@@ -30,14 +30,20 @@ export function NotificationsPage() {
       ) : (
         <Card withBorder padding="md" maw={560}>
           <Stack>
-            <Group align="flex-end" wrap="nowrap">
-              <Select style={{ flex: 1 }} label={t('admin.notifications.applications')} description={t('admin.notifications.applicationsHint')}
-                placeholder={t('admin.notifications.offPlaceholder')} data={(labels.data ?? []).map((l) => ({ value: String(l.id), label: l.name }))}
-                value={labelId} onChange={setLabelId} error={fields.applicationsLabelId} />
-              <Button variant="default" disabled={labelId === null} onClick={() => setLabelId(null)}>
-                {t('admin.notifications.off')}
-              </Button>
-            </Group>
+            {/* The hint sits under the row, so the button lines up with the field. */}
+            <Stack gap={4}>
+              <Group align="flex-end" wrap="nowrap">
+                <Select style={{ flex: 1 }} label={t('admin.notifications.applications')}
+                  placeholder={t('admin.notifications.offPlaceholder')} data={(labels.data ?? []).map((l) => ({ value: String(l.id), label: l.name }))}
+                  value={labelId} onChange={setLabelId} error={fields.applicationsLabelId} />
+                <Button variant="default" disabled={labelId === null} onClick={() => setLabelId(null)}>
+                  {t('admin.notifications.off')}
+                </Button>
+              </Group>
+              <Text size="xs" c="dimmed">
+                {t('admin.notifications.applicationsHint')}
+              </Text>
+            </Stack>
             {chosen && chats.data && !reachesSomeone(chosen, chats.data) && <Alert color="orange" p="xs">{t('admin.notifications.noChat')}</Alert>}
             {message && <Alert color="red">{message}</Alert>}
             {save.isSuccess && <Text size="sm" c="teal">{t('common.saved')}</Text>}
