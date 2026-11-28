@@ -21,13 +21,13 @@ In @BotFather: `/newbot`, then `/setprivacy` → **Disable**. Details: step 1 of
 ## 2. Get the files
 
 From the newest release on the [Releases page](https://github.com/igorrius/homelander-bot/releases),
-download `compose.yaml` and `.env.example` into an empty folder, for example `~/homelander`. The
+download `compose.yaml` and `env.example` (the repository's `.env.example`) into an empty folder, for example `~/homelander`. The
 release's `compose.yaml` is pinned to its minor line (for example `:0.3`), so `pull` brings fixes
 only.
 
 ```bash
 cd ~/homelander
-cp .env.example .env
+cp env.example .env
 chmod 600 .env
 ```
 
@@ -109,7 +109,7 @@ Each release also has a single binary per platform: `homelander_<version>_linux_
 ```bash
 tar -xzf homelander_0.3.1_linux_arm64.tar.gz
 cd homelander_0.3.1_linux_arm64
-cp /path/to/.env.example .env    # fill it in; DATABASE_PATH defaults to ./data/homelander.db
+cp /path/to/env.example .env     # fill it in; DATABASE_PATH defaults to ./data/homelander.db
 set -a; . ./.env; set +a; ./homelander
 ```
 

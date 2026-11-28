@@ -36,7 +36,7 @@ Design: [releases and distribution](superpowers/specs/2026-11-28-releases-and-di
    1. **guard:** the tag is `vX.Y.Z` and on `main`;
    2. **checks:** CI on the tagged commit;
    3. **image:** amd64 + arm64 to `ghcr.io/igorrius/homelander-bot:X.Y.Z`, signed, with provenance;
-   4. **files:** binaries, `compose.yaml` pinned to `X.Y`, `.env.example`, `SHA256SUMS` and its
+   4. **files:** binaries, `compose.yaml` pinned to `X.Y` (a pre-release: its exact version), `env.example`, `SHA256SUMS` and its
       signature, attached to the release;
    5. **promote:** `X.Y` and `latest` move to the new image. Pre-releases skip this job.
 5. Check the release page shows the files, and that the image has a tag for the new version.
@@ -75,10 +75,11 @@ A PR labelled `skip-changelog` is left out.
    ruleset**, named `protect-release-tags`.
    - **Target:** `v*`.
    - **Restrict creations, updates and deletions**, with **Repository admin** in the bypass list.
-3. **After the first release**, make the image public. Open the
-   [package](https://github.com/users/igorrius/packages/container/package/homelander-bot) →
-   **Package settings** → **Change visibility → Public**. Check that the package is linked to the
-   repository; the image's `org.opencontainers.image.source` label does that.
+3. **After the first release**, check the image is public. Open the
+   [package](https://github.com/users/igorrius/packages/container/package/homelander-bot): a
+   package of a public repository is created public, and the image's
+   `org.opencontainers.image.source` label links it to the repository. If it says private, use
+   **Package settings → Change visibility → Public**.
 4. Try the whole path once with a pre-release, `v0.1.0-rc.1`, before `v0.1.0`.
 
 ## Checking a release
