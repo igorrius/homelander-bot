@@ -617,7 +617,6 @@
       "lastSuccess": "Last successful backup",
       "next": "Next scheduled backup",
       "runNow": "Back up now",
-      "running": "A backup is running…",
       "queued": "A backup has already been requested; it starts in a moment.",
       "key": {
         "title": "Encryption",
@@ -643,24 +642,26 @@
         "matches": "This private key opens the backups.",
         "noMatch": "This private key does not match: it cannot open the backups.",
         "replace": "Replace key",
-        "replaceWarning": "New backups will use the new key. The old backups can still be opened only with the old private key, so keep that one too."
+        "replaceWarning": "New backups will use the new key. The old backups can still be opened only with the old private key, so keep that one too.",
+        "public": "Public key"
       },
       "schedule": {
-        "title": "Schedule and history",
+        "title": "Schedule",
         "enabled": "Take backups on schedule",
         "every": "How often",
         "every6": "Every 6 hours",
         "every12": "Every 12 hours",
         "every24": "Once a day",
-        "at": "Time of the first backup of the day",
-        "atHint": "In UTC; your local time is in brackets.",
-        "keepHint": "How many backups to keep: the newest of each day, week and month. The newest backup is never deleted.",
+        "at": "First backup of the day",
+        "keepHint": "The newest backup of each day, week and month. The newest backup is never deleted.",
         "keepDaily": "Daily",
         "keepWeekly": "Weekly",
-        "keepMonthly": "Monthly"
+        "keepMonthly": "Monthly",
+        "description": "When backups are taken and how much history is kept.",
+        "keep": "How many to keep"
       },
       "local": {
-        "title": "Local folder",
+        "title": "Where backups are stored",
         "hint": "Set by the server's BACKUP_DIR variable. On the same disk as the database it does not survive losing that disk: point it at another disk, or copy the files elsewhere.",
         "plain": "Files in this folder are not encrypted."
       },
@@ -684,7 +685,20 @@
           "schedule": "Schedule",
           "manual": "Admin",
           "cli": "Command line"
-        }
+        },
+        "description": "The last 20 backups, newest first."
+      },
+      "health": {
+        "ok": "Backups are working",
+        "stale": "Backups are not working",
+        "off": "Backups are off",
+        "encrypted": "Encrypted",
+        "plain": "Not encrypted"
+      },
+      "tabs": {
+        "schedule": "Schedule",
+        "encryption": "Encryption",
+        "runs": "Runs"
       }
     }
   },
