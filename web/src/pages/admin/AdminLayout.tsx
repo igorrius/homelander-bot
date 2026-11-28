@@ -32,7 +32,7 @@ import { useModuleEnabled } from '../../api/modules'
 import { useLogout, useMe } from '../../api/public'
 import type { Me } from '../../api/types'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
-import { VersionFooter } from '../../components/VersionFooter'
+import { AdminVersion, ReportBugLink } from '../../components/VersionFooter'
 import { fullName } from '../../lib/format'
 
 interface NavItem {
@@ -192,9 +192,12 @@ export function AdminLayout() {
           <Group gap="sm" wrap="nowrap">
             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t('admin.menu')} />
             <Image src="/favicon.svg" alt="" w={28} h={28} />
-            <Title order={1} size="h4" visibleFrom="xs">
-              {t('admin.title')}
-            </Title>
+            <Stack gap={0} visibleFrom="xs">
+              <Title order={1} size="h4" lh={1.2}>
+                {t('admin.title')}
+              </Title>
+              <AdminVersion />
+            </Stack>
           </Group>
           <Group gap="sm" wrap="nowrap">
             <Button component="a" href="/" target="_blank" rel="noopener" variant="default" size="xs"
@@ -211,7 +214,11 @@ export function AdminLayout() {
           <Nav onNavigate={close} />
         </AppShell.Section>
         <AppShell.Section pt="sm" px="sm" style={{ borderTop: '1px solid var(--app-shell-border-color)' }}>
-          <VersionFooter admin />
+          {/* On phones the header has no room for the title, so the version is here. */}
+          <Box hiddenFrom="xs" mb={4}>
+            <AdminVersion />
+          </Box>
+          <ReportBugLink />
         </AppShell.Section>
       </AppShell.Navbar>
       <AppShell.Main bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))">
