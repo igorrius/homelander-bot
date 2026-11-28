@@ -124,7 +124,7 @@ type Destination interface {
 |---|---|---|---|---|
 | Local folder | — (shown read-only) | `BACKUP_DIR` (default `backups/` next to the database) | yes | Always the first step; on the same disk it does not survive losing the disk. On a Pi it can be a USB disk or a NAS mount. |
 | S3-compatible | on/off only; the connection is shown read-only | `BACKUP_S3_ENDPOINT`, `_BUCKET`, `_PREFIX`, `_REGION`, `_PATH_STYLE`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | yes, same rules as local | R2, B2, MinIO, AWS. Requires a key. The panel shows "keys set" and a "Test connection" button. |
-| Telegram | a label; the file goes to the label's accepted chats | — (the bot token) | no | Requires a key. Bot API upload limit 50 MB: over it, the run reports the destination as failed. Old files are not deleted. |
+| Telegram | a label and how often (every backup, daily, weekly) | — (the bot token) | no | Requires a key. The file goes to every chat, topic and person the label reaches. Bot API upload limit 50 MB: over it, the run reports the destination as failed. Old files are not deleted. |
 
 A run writes the snapshot once (to the local folder), then copies it to each other destination.
 One failed destination does not fail the others; the run records each result. A run whose local
@@ -136,6 +136,12 @@ the disk the database with the panel settings is gone too, so a restore on a new
 from the environment alone, and an admin session should not be able to redirect copies (the
 same reason as `BACKUP_DIR`). The local folder stays required: one code path, and a quick restore
 without the network. The client is `minio-go`.
+
+**Telegram decisions (phase 3).** Recipients are a label, so the file reaches the label's chats,
+topics and people, like any message to a label. How often is the admin's choice: every backup, the
+first of a UTC day, or the first of an ISO week; a failed send is tried again by the next backup of
+that period. Files over 50 MB are not sent (no splitting). Files are sent directly, not through the
+outbox, so a backup never ends up in the database it backs up.
 
 ### Schedule and retention
 
@@ -220,7 +226,7 @@ Each phase is one PR.
    Overview warning, the CLI
    (`backup`, `keygen`, `restore` from a file), `docs/backups.md`, `.env.example`.
 2. **S3.** The S3 destination configured in env, "Test", `backup list`, `restore --from s3:…`.
-3. **Telegram.** Sending documents through the messenger, the label choice, the 50 MB limit.
+3. **Telegram.** Sending documents to a label's places, how often, the 50 MB limit.
 
 ## Testing
 
@@ -243,5 +249,4 @@ Each phase is one PR.
 
 ## Open questions
 
-- Telegram recipients: only the label's chats, or also the people carrying the label (admins
-  only)? The draft says chats only.
+None left: phases 2 and 3 settled them (see the S3 and Telegram decisions above).

@@ -688,7 +688,8 @@
           "cli": "Command line"
         },
         "description": "The last 20 backups, newest first.",
-        "copiedS3": "Copied to S3"
+        "copiedS3": "Copied to S3",
+        "sentTelegram": "Sent to Telegram"
       },
       "health": {
         "ok": "Backups are working",
@@ -724,8 +725,24 @@
         "testOk": "The connection works: a test file was written, found and deleted.",
         "lastCopy": "Last copy to S3",
         "lastCopyOk": "sent {{at}}",
-        "lastCopyFailed": "failed {{at}}",
-        "notEncrypted": "No copy was sent to S3: backups are not encrypted. Create an encryption key."
+        "lastCopyFailed": "failed {{at}}"
+      },
+      "notSentPlain": "No copies were sent off the server: backups are not encrypted. Create an encryption key.",
+      "telegram": {
+        "title": "Telegram",
+        "description": "The bot sends the encrypted backup file to every chat, topic and person with the chosen label. It does not delete the messages with files.",
+        "label": "Send to",
+        "labelHint": "Chats, topics and people with this label. Best: a separate label on a private group of the owners.",
+        "none": "Do not send",
+        "every": "How often",
+        "everybackup": "Every backup",
+        "everyday": "Once a day",
+        "everyweek": "Once a week",
+        "places": "Receivers now: {{count}}",
+        "noPlaces": "The label reaches nobody yet. Add it to a group on the Chats page or to a person on their card.",
+        "needsKey": "Only encrypted backups go to Telegram. Create an encryption key, or no files will be sent.",
+        "limit": "Telegram takes files up to 50 MB; a bigger backup is not sent there, use S3 for it.",
+        "lastFile": "Last file in Telegram"
       }
     }
   },

@@ -5,7 +5,9 @@ import type { BackupRun, BackupStatus } from '../../api/backup'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes } from '../../test/fixtures'
+import { adminRoutes as baseRoutes, labels } from '../../test/fixtures'
+
+const adminRoutes = { ...baseRoutes, 'GET /admin/labels': { body: labels } }
 import { renderApp } from '../../test/render'
 import { choose } from '../../test/select'
 
@@ -21,8 +23,8 @@ function run(over: Partial<BackupRun> = {}): BackupRun {
 
 function status(over: Partial<BackupStatus> = {}, settings: Partial<BackupStatus['settings']> = {}): BackupStatus {
   return {
-    settings: { enabled: true, everyHours: 24, atHour: 3, keepDaily: 7, keepWeekly: 4, keepMonthly: 6, publicKey: '', s3Enabled: true, ...settings },
-    dir: '/data/backups', s3: null, disabledByEnv: false, runs: [], lastSuccessAt: null, nextAt: '2026-11-29T03:00:00Z', stale: true, partial: false, ...over,
+    settings: { enabled: true, everyHours: 24, atHour: 3, keepDaily: 7, keepWeekly: 4, keepMonthly: 6, publicKey: '', s3Enabled: true, telegramLabelId: 0, telegramEvery: 'day', ...settings },
+    dir: '/data/backups', s3: null, telegram: null, disabledByEnv: false, runs: [], lastSuccessAt: null, nextAt: '2026-11-29T03:00:00Z', stale: true, partial: false, ...over,
   }
 }
 
@@ -138,9 +140,35 @@ describe('BackupsPage', () => {
     expect(await screen.findByText(uk.admin.backups.s3.needsKey)).toBeInTheDocument()
     expect(screen.getByText(uk.admin.backups.lastPartial.replace(/ \(.*/, ''), { exact: false })).toBeInTheDocument()
     expect(screen.getByText(uk.admin.backups.health.partial)).toBeInTheDocument()
-    expect(screen.getByText(uk.admin.backups.s3.notEncrypted)).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.backups.notSentPlain)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: uk.admin.backups.s3.toKey }))
     expect(await screen.findByRole('button', { name: uk.admin.backups.key.create })).toBeInTheDocument()
+  })
+
+  it('picks a label and frequency for Telegram', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/backup': { body: ok },
+      'PUT /admin/backup/settings': (req) => ({
+        body: { ...ok, settings: req.body, telegram: { labelId: 2, labelName: 'journal', places: 1 } },
+      }),
+    })
+    const { user } = renderApp('/admin/backups?tab=storage')
+    await choose(user, uk.admin.backups.telegram.label, 'journal')
+    await choose(user, uk.admin.backups.telegram.every, uk.admin.backups.telegram.everyweek)
+    await user.click(screen.getAllByRole('button', { name: uk.common.save }).at(-1)!)
+    await waitFor(() =>
+      expect(callsTo(calls, 'PUT /admin/backup/settings')[0]?.body).toEqual({ ...ok.settings, telegramLabelId: 2, telegramEvery: 'week' }),
+    )
+    expect(await screen.findByText(uk.admin.backups.telegram.places.replace('{{count}}', '1'))).toBeInTheDocument()
+  })
+
+  it('warns when the Telegram label reaches nobody or there is no key', async () => {
+    const body = status({ telegram: { labelId: 1, labelName: 'residents', places: 0 } }, { telegramLabelId: 1 })
+    mockApi({ ...adminRoutes, 'GET /admin/backup': { body } })
+    renderApp('/admin/backups?tab=storage')
+    expect(await screen.findByText(uk.admin.backups.telegram.noPlaces)).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.backups.telegram.needsKey)).toBeInTheDocument()
   })
 
   it('runs a backup now', async () => {

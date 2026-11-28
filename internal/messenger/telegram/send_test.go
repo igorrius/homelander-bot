@@ -204,3 +204,26 @@ func TestSlowPhotoUploadIsNotResentSoon(t *testing.T) {
 		t.Errorf("uploads = %d", photos.Load())
 	}
 }
+
+func TestSendFile(t *testing.T) {
+	r := newRig(t)
+	f := domain.OutFile{Name: "homelander-20261128T030000Z.db.age", Caption: "backup", Data: strings.NewReader("ciphertext")}
+	if err := r.bot.SendFile(ctx, domain.Destination{ChatID: "-1001000000001", ThreadID: "7"}, f); err != nil {
+		t.Fatal(err)
+	}
+	r.api.mu.Lock()
+	docs := r.api.documents
+	r.api.mu.Unlock()
+	if len(docs) != 1 {
+		t.Fatalf("documents = %+v", docs)
+	}
+	d := docs[0]
+	if d.chatID != -1001000000001 || d.name != f.Name || string(d.data) != "ciphertext" || d.opts.Caption != "backup" ||
+		d.opts.MessageThreadId != 7 || d.opts.RequestOpts.Timeout != FileTimeout {
+		t.Errorf("document = %+v", d)
+	}
+	var se *domain.SendError
+	if err := r.bot.SendFile(ctx, domain.Destination{ChatID: "x"}, f); !errors.As(err, &se) || se.Kind != domain.SendPermanent {
+		t.Errorf("bad chat id: %v", err)
+	}
+}

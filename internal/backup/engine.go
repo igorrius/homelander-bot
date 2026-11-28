@@ -4,8 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -30,6 +33,9 @@ type Engine struct {
 	// S3 is where encrypted backups are copied after the local folder; nil
 	// when S3 is not set up. The settings' S3Enabled turns it off.
 	S3 Destination
+	// Files sends backup files to a label's chats and people (Telegram); nil:
+	// not available. The settings pick the label and how often.
+	Files LabelSender
 
 	once sync.Once
 	wake chan struct{}
@@ -130,13 +136,18 @@ func (e *Engine) RunOnce(ctx context.Context, trigger string) (domain.BackupRun,
 		}
 		if e.S3 != nil && s.S3Enabled {
 			res := e.copyTo(ctx, e.S3, f, s)
-			run.Destinations = append(run.Destinations, res)
-			if !res.OK {
-				run.Status, run.Error = domain.BackupPartial, res.Name+": "+res.Error
-			}
-			finished = e.Now()
-			run.FinishedAt = &finished
+			addResult(&run, res)
 		}
+		if e.Files != nil && s.TelegramLabelID != 0 {
+			last, err := e.R.Backups.LastDestOK(ctx, telegramDest)
+			if err != nil {
+				e.Log.Warn("backup runs not read", "err", err)
+			} else if s.TelegramDue(last, run.StartedAt) {
+				addResult(&run, e.sendFile(ctx, f, run.Size, s.TelegramLabelID))
+			}
+		}
+		finished = e.Now()
+		run.FinishedAt = &finished
 	}
 	// Record the outcome even if ctx was cancelled during the run.
 	rctx := context.WithoutCancel(ctx)
@@ -155,6 +166,58 @@ func (e *Engine) RunOnce(ctx context.Context, trigger string) (domain.BackupRun,
 		e.Log.Warn("old backup runs not removed", "err", cerr)
 	}
 	return run, err
+}
+
+// addResult records another destination's result; a failure makes the run
+// partial (the local copy exists).
+func addResult(run *domain.BackupRun, res domain.BackupDestResult) {
+	run.Destinations = append(run.Destinations, res)
+	if res.OK {
+		return
+	}
+	run.Status = domain.BackupPartial
+	msg := res.Name + ": " + res.Error
+	if run.Error != "" {
+		msg = run.Error + "; " + msg
+	}
+	run.Error = msg
+}
+
+// LabelSender sends a backup file to the places a label reaches; it returns
+// how many got it (implemented by domain.BackupFiles).
+type LabelSender interface {
+	Send(ctx context.Context, labelID int64, name string, size int64, open func() (io.ReadCloser, error)) (int, error)
+}
+
+const (
+	telegramDest = "telegram"
+	// telegramMaxBytes is the Bot API's upload limit.
+	telegramMaxBytes = 50 << 20
+)
+
+// sendFile sends the finished backup f to the label's places. Only
+// encrypted backups are sent, and only up to Telegram's size limit.
+func (e *Engine) sendFile(ctx context.Context, f File, size int64, labelID int64) domain.BackupDestResult {
+	res := domain.BackupDestResult{Name: telegramDest}
+	switch {
+	case !f.Encrypted:
+		res.Error = errNotEncrypted.Error()
+	case size > telegramMaxBytes:
+		res.Error = fmt.Sprintf("not sent: the backup is %.1f MB, Telegram takes files up to 50 MB; use S3 storage", float64(size)/(1<<20))
+	}
+	if res.Error != "" {
+		e.Log.Warn("database backup not sent", "to", telegramDest, "err", res.Error)
+		return res
+	}
+	n, err := e.Files.Send(ctx, labelID, f.Name, size, func() (io.ReadCloser, error) { return os.Open(filepath.Clean(f.Path)) })
+	if err != nil {
+		res.Error = err.Error()
+		e.Log.Error("database backup not sent", "to", telegramDest, "file", f.Name, "sent", n, "err", err)
+		return res
+	}
+	res.OK = true
+	e.Log.Info("database backup sent", "to", telegramDest, "file", f.Name, "places", n)
+	return res
 }
 
 // errNotEncrypted: a copy that leaves the server must be encrypted.

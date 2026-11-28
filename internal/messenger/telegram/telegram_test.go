@@ -32,10 +32,18 @@ type photo struct {
 	opts   *gotgbot.SendPhotoOpts
 }
 
+type document struct {
+	chatID int64
+	name   string
+	data   []byte
+	opts   *gotgbot.SendDocumentOpts
+}
+
 type fakeAPI struct {
 	mu             sync.Mutex
 	sent           []sent
 	photos         []photo
+	documents      []document
 	updates        [][]gotgbot.Update
 	offsets        []int64
 	webhook        string
@@ -141,6 +149,21 @@ func (f *fakeAPI) SendPhoto(chatID int64, p gotgbot.InputFileOrString, o *gotgbo
 		ph.data, _ = io.ReadAll(nf.Data)
 	}
 	f.photos = append(f.photos, ph)
+	return &gotgbot.Message{}, nil
+}
+
+func (f *fakeAPI) SendDocument(chatID int64, p gotgbot.InputFileOrString, o *gotgbot.SendDocumentOpts) (*gotgbot.Message, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return nil, f.sendErr
+	}
+	d := document{chatID: chatID, opts: o}
+	if nf, ok := p.(*gotgbot.FileReader); ok {
+		d.name = nf.Name
+		d.data, _ = io.ReadAll(nf.Data)
+	}
+	f.documents = append(f.documents, d)
 	return &gotgbot.Message{}, nil
 }
 

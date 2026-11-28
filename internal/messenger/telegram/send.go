@@ -50,6 +50,29 @@ func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage
 	return nil
 }
 
+var _ domain.FileSender = (*Bot)(nil)
+
+// SendFile posts a document to a chat, a forum topic or a person; failures
+// are *domain.SendError.
+func (b *Bot) SendFile(_ context.Context, to domain.Destination, f domain.OutFile) error {
+	chatID, err := strconv.ParseInt(to.ChatID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", to.ChatID, err)}
+	}
+	var thread int64
+	if to.ThreadID != "" {
+		if thread, err = strconv.ParseInt(to.ThreadID, 10, 64); err != nil {
+			return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram thread id %q: %w", to.ThreadID, err)}
+		}
+	}
+	_, err = b.api.SendDocument(chatID, gotgbot.InputFileByReader(f.Name, f.Data), &gotgbot.SendDocumentOpts{
+		Caption: f.Caption, MessageThreadId: thread, RequestOpts: &gotgbot.RequestOpts{Timeout: FileTimeout}})
+	if err != nil {
+		return classify(err)
+	}
+	return nil
+}
+
 // photoName is the file name a photo is uploaded under; Telegram looks at
 // its extension.
 func photoName(contentType string) string {

@@ -13,6 +13,9 @@ export type BackupSettings = {
   publicKey: string
   /** Send backups to the S3 storage set up on the server (only when one is). */
   s3Enabled: boolean
+  /** Label whose chats, topics and people get backup files in Telegram; 0: none. */
+  telegramLabelId: number
+  telegramEvery: 'backup' | 'day' | 'week'
 }
 
 /** The S3 storage set up by the server's BACKUP_S3_* variables; the keys are never sent. */
@@ -43,6 +46,8 @@ export type BackupStatus = {
   dir: string
   /** null: no S3 storage is set up. */
   s3: BackupS3 | null
+  /** The label backup files go to and how many places it reaches; null: none. */
+  telegram: { labelId: number; labelName: string; places: number } | null
   /** BACKUP_DISABLED: nothing runs on schedule. */
   disabledByEnv: boolean
   runs: BackupRun[]
