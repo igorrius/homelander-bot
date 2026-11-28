@@ -1,6 +1,6 @@
 # Publishes a release: runs when the owner publishes a GitHub release with a
 # vX.Y.Z tag (docs/releasing.md). Builds and signs the multi-platform image,
-# attaches binaries, compose.yaml, .env.example and signed checksums, and only
+# attaches binaries, compose.yaml, env.example and signed checksums, and only
 # then moves the X.Y and latest image tags.
 name: Release
 
@@ -132,21 +132,27 @@ jobs:
       - name: Compose file and variables
         env:
           MINOR: ${{ needs.guard.outputs.minor }}
+          VERSION: ${{ needs.guard.outputs.version }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
-          sed "s|^\(\s*image: ghcr.io/[^:]*\):latest$|\1:$MINOR|" deploy/compose.yaml > dist/compose.yaml
-          grep -q ":$MINOR\$" dist/compose.yaml || { echo "::error::compose.yaml image tag not pinned"; exit 1; }
-          cp .env.example dist/.env.example
+          # A release follows its minor line; a pre-release has no X.Y tag (promote
+          # skips it), so its compose.yaml names the exact version.
+          PIN=$MINOR; [ "$PRERELEASE" = true ] && PIN=$VERSION
+          sed "s|^\(\s*image: ghcr.io/[^:]*\):latest$|\1:$PIN|" deploy/compose.yaml > dist/compose.yaml
+          grep -q ":$PIN\$" dist/compose.yaml || { echo "::error::compose.yaml image tag not pinned"; exit 1; }
+          # GitHub renames release files that start with a dot, so it goes up without one.
+          cp .env.example dist/env.example
       - uses: sigstore/cosign-installer@v4.1.4 # no floating major tag
       - name: Checksums, signed
         working-directory: dist
         run: |
-          sha256sum -- * .env.example > ../SHA256SUMS && mv ../SHA256SUMS .
+          sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .
           cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release upload "$TAG" dist/* dist/.env.example --clobber
+        run: gh release upload "$TAG" dist/* --clobber
 
   promote:
     needs: [guard, image, files]
