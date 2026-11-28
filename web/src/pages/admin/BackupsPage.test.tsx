@@ -39,15 +39,18 @@ describe('BackupsPage', () => {
     expect(await screen.findByRole('link', { name: new RegExp(uk.admin.nav.backups) })).toHaveAttribute('href', '/admin/backups')
   })
 
-  it('shows a healthy encrypted setup and the runs', async () => {
+  it('shows a healthy encrypted setup in its tabs', async () => {
     mockApi({ ...adminRoutes, 'GET /admin/backup': { body: ok } })
-    renderApp('/admin/backups')
-    expect(await screen.findByText(key)).toBeInTheDocument()
-    expect(screen.getByText('homelander-20261128T030000Z.db.age')).toBeInTheDocument()
-    expect(screen.getByText(uk.admin.backups.runs.statuses.ok)).toBeInTheDocument()
+    const { user } = renderApp('/admin/backups')
+    expect(await screen.findByText(uk.admin.backups.health.ok)).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.backups.health.encrypted)).toBeInTheDocument()
     expect(screen.getByText('/data/backups')).toBeInTheDocument()
-    expect(screen.queryByText(uk.admin.backups.never)).not.toBeInTheDocument()
     expect(screen.queryByText(uk.admin.backups.local.plain)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: uk.admin.backups.tabs.encryption }))
+    expect(await screen.findByText(key)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: uk.admin.backups.tabs.runs }))
+    expect((await screen.findAllByText('homelander-20261128T030000Z.db.age')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(uk.admin.backups.runs.statuses.ok).length).toBeGreaterThan(0)
   })
 
   it('warns when nothing succeeded and shows the last error', async () => {
@@ -55,7 +58,8 @@ describe('BackupsPage', () => {
     renderApp('/admin/backups')
     expect(await screen.findByText(uk.admin.backups.never)).toBeInTheDocument()
     expect(screen.getAllByText('disk full').length).toBeGreaterThan(0)
-    expect(screen.getByText(uk.admin.backups.key.none)).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.backups.health.stale)).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.backups.health.plain)).toBeInTheDocument()
   })
 
   it('creates a key in the browser and sends only the public key', async () => {
@@ -64,7 +68,7 @@ describe('BackupsPage', () => {
       'GET /admin/backup': { body: status() },
       'PUT /admin/backup/settings': (req) => ({ body: status({}, req.body as BackupStatus['settings']) }),
     })
-    const { user } = renderApp('/admin/backups')
+    const { user } = renderApp('/admin/backups?tab=encryption')
     await user.click(await screen.findByRole('button', { name: uk.admin.backups.key.create }))
     const dialog = await screen.findByRole('dialog')
     const privateKey = (await within(dialog).findByText(/^AGE-SECRET-KEY-1/)).textContent ?? ''
@@ -81,7 +85,7 @@ describe('BackupsPage', () => {
 
   it('checks a pasted private key locally', async () => {
     const { calls } = mockApi({ ...adminRoutes, 'GET /admin/backup': { body: ok } })
-    const { user } = renderApp('/admin/backups')
+    const { user } = renderApp('/admin/backups?tab=encryption')
     await user.click(await screen.findByRole('button', { name: uk.admin.backups.key.checkOpen }))
     await user.type(screen.getByRole('textbox', { name: new RegExp(uk.admin.backups.key.checkLabel) }), 'AGE-SECRET-KEY-1WRONG')
     await user.click(screen.getByRole('button', { name: uk.admin.backups.key.check }))
@@ -96,6 +100,7 @@ describe('BackupsPage', () => {
       'PUT /admin/backup/settings': (req) => ({ body: status({}, req.body as BackupStatus['settings']) }),
     })
     const { user } = renderApp('/admin/backups')
+    expect(await screen.findByRole('button', { name: uk.common.save })).toBeDisabled()
     await choose(user, uk.admin.backups.schedule.every, uk.admin.backups.schedule.every12)
     await user.click(screen.getByRole('button', { name: uk.common.save }))
     await waitFor(() =>
