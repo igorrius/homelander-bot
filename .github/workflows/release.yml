@@ -84,7 +84,7 @@ jobs:
             COMMIT=${{ github.sha }}
           provenance: mode=max
           sbom: true
-      - uses: sigstore/cosign-installer@v4
+      - uses: sigstore/cosign-installer@v4.1.4 # no floating major tag
       - name: Sign the image (keyless)
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -136,7 +136,7 @@ jobs:
           sed "s|^\(\s*image: ghcr.io/[^:]*\):latest$|\1:$MINOR|" deploy/compose.yaml > dist/compose.yaml
           grep -q ":$MINOR\$" dist/compose.yaml || { echo "::error::compose.yaml image tag not pinned"; exit 1; }
           cp .env.example dist/.env.example
-      - uses: sigstore/cosign-installer@v4
+      - uses: sigstore/cosign-installer@v4.1.4 # no floating major tag
       - name: Checksums, signed
         working-directory: dist
         run: |
