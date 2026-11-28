@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -123,8 +124,21 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 	where := []string{"1 = 1"}
 	var args []any
 	for _, tok := range strings.Fields(strings.ToLower(f.Query)) {
-		where = append(where, `search_text LIKE ? ESCAPE '\'`)
-		args = append(args, "%"+likeEscape(tok)+"%")
+		apt, err := strconv.Atoi(tok)
+		if err != nil || apt <= 0 {
+			where = append(where, `search_text LIKE ? ESCAPE '\'`)
+			args = append(args, "%"+likeEscape(tok)+"%")
+			continue
+		}
+		// A number also matches the whole number of an apartment the user lives in;
+		// with a house chosen, the apartment of that house.
+		inHouse := ""
+		args = append(args, "%"+likeEscape(tok)+"%", apt)
+		if f.HouseID != nil {
+			inHouse = ` AND house_id = ?`
+			args = append(args, *f.HouseID)
+		}
+		where = append(where, `(search_text LIKE ? ESCAPE '\' OR id IN (SELECT user_id FROM residencies WHERE apartment_number = ?`+inHouse+`))`)
 	}
 	if f.HouseID != nil {
 		where = append(where, `id IN (SELECT user_id FROM residencies WHERE house_id = ?)`)
