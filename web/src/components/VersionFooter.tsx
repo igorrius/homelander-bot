@@ -9,7 +9,7 @@ const NAME = 'homelander-bot'
 const ext = { target: '_blank', rel: 'noopener' }
 
 /**
- * The bottom of our resident and guest pages: "Powered by homelander-bot · a1b2c3d",
+ * The bottom of the public built-in home page: "Powered by homelander-bot · a1b2c3d",
  * with only the repository linked; the version is plain text.
  */
 export function VersionFooter() {
@@ -26,6 +26,17 @@ export function VersionFooter() {
         {b.version}
       </Text>
     </Group>
+  )
+}
+
+/** The cabinet's quiet version line under its title: the version as plain text. */
+export function ResidentVersion() {
+  const b = useSite().data?.build
+  if (!b) return null
+  return (
+    <Text size="xs" c="dimmed" lh={1.3} data-testid="resident-version">
+      {b.version}
+    </Text>
   )
 }
 

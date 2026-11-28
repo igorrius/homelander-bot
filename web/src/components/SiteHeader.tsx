@@ -1,5 +1,6 @@
-import { Avatar, Box, Button, Container, Group, Image, Loader, Menu, Text, UnstyledButton, useMantineColorScheme, type MantineColorScheme } from '@mantine/core'
+import { Avatar, Box, Button, Container, Group, Image, Loader, Menu, Stack, Text, UnstyledButton, useMantineColorScheme, type MantineColorScheme } from '@mantine/core'
 import { IconCheck, IconChevronDown, IconDeviceDesktop, IconHome2, IconLayoutDashboard, IconLogout, IconMoon, IconSun, IconUserCircle, type Icon } from '@tabler/icons-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useLogout, useMe } from '../api/public'
@@ -101,20 +102,31 @@ export function Account() {
 export const SITE_HEADER_HEIGHT = 60
 
 /** The community icon and name (one line, ellipsis), linking to `to`. */
-export function Brand({ title, to, testId }: { title: string; to: string; testId: string }) {
+export function Brand({ title, to, testId, subtitle }: { title: string; to: string; testId: string; subtitle?: ReactNode }) {
+  const name = (
+    <Text
+      data-testid={testId}
+      title={title}
+      fw={650}
+      size="md"
+      lh={subtitle ? 1.2 : undefined}
+      style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
+    >
+      {title}
+    </Text>
+  )
   return (
     <UnstyledButton component={Link} to={to} style={{ minWidth: 0, flex: '1 1 auto' }}>
       <Group gap={10} wrap="nowrap" style={{ minWidth: 0 }}>
         <Image src="/favicon.svg" alt="" w={28} h={28} style={{ flex: 'none' }} />
-        <Text
-          data-testid={testId}
-          title={title}
-          fw={650}
-          size="md"
-          style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
-        >
-          {title}
-        </Text>
+        {subtitle ? (
+          <Stack gap={0} style={{ minWidth: 0 }}>
+            {name}
+            {subtitle}
+          </Stack>
+        ) : (
+          name
+        )}
       </Group>
     </UnstyledButton>
   )
