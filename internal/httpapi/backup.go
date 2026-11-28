@@ -65,6 +65,7 @@ type backupStatusDTO struct {
 	LastSuccessAt *time.Time        `json:"lastSuccessAt"`
 	NextAt        *time.Time        `json:"nextAt"`
 	Stale         bool              `json:"stale"`
+	Partial       bool              `json:"partial"`
 }
 
 func toBackupRun(r domain.BackupRun) backupRunDTO {
@@ -83,7 +84,7 @@ func (h handlerCtx) getBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := backupStatusDTO{Settings: backupSettingsDTO(st.Settings), Dir: st.Dir, DisabledByEnv: st.DisabledByEnv,
-		Runs: []backupRunDTO{}, NextAt: st.Next, Stale: st.Stale}
+		Runs: []backupRunDTO{}, NextAt: st.Next, Stale: st.Stale, Partial: st.Partial}
 	for _, run := range st.Runs {
 		out.Runs = append(out.Runs, toBackupRun(run))
 	}

@@ -150,7 +150,8 @@ func TestEngineS3FailureIsPartial(t *testing.T) {
 	if runs[0].Status != domain.BackupPartial || len(runs[0].Destinations) != 2 || runs[0].Destinations[1].OK {
 		t.Errorf("recorded %+v", runs[0])
 	}
-	if last, _ := r.Backups.LastOK(ctx); last != nil {
-		t.Error("a partial run counts as a success")
+	// The local copy was written, so it still counts as a backup.
+	if last, _ := r.Backups.LastOK(ctx); last == nil || last.Status != domain.BackupPartial {
+		t.Errorf("last written = %+v", last)
 	}
 }

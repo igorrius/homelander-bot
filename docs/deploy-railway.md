@@ -110,9 +110,12 @@ start. After step 8, open **Settings → Backups** in the admin panel and press 
 key**. Keep the private key it shows outside Railway, for example in a password manager. Details and
 the restore procedure: [backups.md](backups.md).
 
-`/data/backups` is on the same volume as the database. Also turn on Railway's volume backups:
-volume `homelander-data` → **Backups** → a **daily** schedule (and weekly, if you like). They
-survive losing the volume's contents.
+`/data/backups` is on the same volume as the database. To keep copies outside Railway, add the
+`BACKUP_S3_*` variables of a private S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3, …):
+every encrypted backup is then copied there too. See
+[backups.md → S3 storage](backups.md#s3-storage). Also turn on Railway's volume backups: volume
+`homelander-data` → **Backups** → a **daily** schedule (and weekly, if you like). They survive
+losing the volume's contents.
 
 ## 7. Check that it runs
 

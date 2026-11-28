@@ -2,7 +2,6 @@ import {
   Alert,
   Anchor,
   Badge,
-  Box,
   Button,
   Card,
   Checkbox,
@@ -24,11 +23,15 @@ import {
   TextInput,
   ThemeIcon,
   Title,
+  useMatches,
 } from '@mantine/core'
 import {
   IconAlertTriangle,
   IconCircleCheck,
   IconClock,
+  IconCloud,
+  IconCloudCheck,
+  IconCloudOff,
   IconDatabaseExport,
   IconDownload,
   IconFolder,
@@ -37,12 +40,14 @@ import {
   IconLock,
   IconLockOpen,
   IconPlayerPause,
+  IconPlugConnected,
   type Icon,
 } from '@tabler/icons-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useSearchParams } from 'react-router'
-import { useBackup, useRunBackup, useSaveBackupSettings, type BackupRun, type BackupSettings, type BackupStatus } from '../../api/backup'
+import { useBackup, useRunBackup, useSaveBackupSettings, useTestBackupS3, type BackupRun, type BackupS3, type BackupSettings, type BackupStatus } from '../../api/backup'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
 import { createKeyPair, keyFile, keyMatches, looksLikePublicKey } from '../../lib/backupKey'
@@ -50,6 +55,13 @@ import { errorText, useApiErrors } from '../../lib/errors'
 import { formatDateTime, formatSize } from '../../lib/format'
 
 const statusColor: Record<BackupRun['status'], string> = { ok: 'teal', partial: 'orange', failed: 'red', running: 'blue' }
+
+/** A run's error for people: the known "not encrypted" refusal is translated, anything else is the storage's own text. */
+function runError(t: TFunction, run: BackupRun): string {
+  const s3 = run.destinations.find((d) => d.name === 's3')
+  if (run.status === 'partial' && s3 && !s3.ok && !run.encrypted) return t('admin.backups.s3.notEncrypted')
+  return run.error
+}
 
 /** "03:00 UTC" with the admin's local time in brackets when it differs. */
 function hourLabel(h: number, lang: string): string {
@@ -107,10 +119,11 @@ function RunNowButton({ st }: { st: BackupStatus }) {
 function Health({ st }: { st: BackupStatus }) {
   const { t, i18n } = useTranslation()
   const off = !st.settings.enabled || st.disabledByEnv
-  const state = off ? 'off' : st.stale ? 'stale' : 'ok'
+  const state = off ? 'off' : st.stale ? 'stale' : st.partial ? 'partial' : 'ok'
   const look: Record<typeof state, { color: string; icon: Icon }> = {
     ok: { color: 'teal', icon: IconCircleCheck },
     stale: { color: 'red', icon: IconAlertTriangle },
+    partial: { color: 'orange', icon: IconAlertTriangle },
     off: { color: 'orange', icon: IconPlayerPause },
   }
   const IconC = look[state].icon
@@ -163,10 +176,11 @@ function Health({ st }: { st: BackupStatus }) {
             <Text fw={600}>{st.nextAt ? formatDateTime(st.nextAt, i18n.language) : '—'}</Text>
           </Stack>
         </SimpleGrid>
-        {latest?.status === 'failed' && (
-          <Alert color="red" variant="light" title={t('admin.backups.lastFailed', { at: formatDateTime(latest.startedAt, i18n.language) })}>
+        {(latest?.status === 'failed' || latest?.status === 'partial') && (
+          <Alert color={latest.status === 'failed' ? 'red' : 'orange'} variant="light"
+            title={t(latest.status === 'failed' ? 'admin.backups.lastFailed' : 'admin.backups.lastPartial', { at: formatDateTime(latest.startedAt, i18n.language) })}>
             <Text size="sm" style={{ wordBreak: 'break-word' }}>
-              {latest.error}
+              {runError(t, latest)}
             </Text>
           </Alert>
         )}
@@ -394,6 +408,98 @@ function FolderSection({ dir, encrypted }: { dir: string; encrypted: boolean }) 
   )
 }
 
+/** One read-only value of the S3 connection. */
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Stack gap={2} style={{ minWidth: 0 }}>
+      <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+        {label}
+      </Text>
+      {children}
+    </Stack>
+  )
+}
+
+const s3Vars = ['BACKUP_S3_ENDPOINT', 'BACKUP_S3_BUCKET', 'BACKUP_S3_ACCESS_KEY_ID', 'BACKUP_S3_SECRET_ACCESS_KEY']
+
+function S3Section({ s3, settings, runs, onKeyTab }: { s3: BackupS3 | null; settings: BackupSettings; runs: BackupRun[]; onKeyTab(): void }) {
+  const { t, i18n } = useTranslation()
+  const save = useSaveBackupSettings()
+  const test = useTestBackupS3()
+  const { message } = useApiErrors(save.error ?? test.error)
+  if (!s3) {
+    return (
+      <Section icon={IconCloudOff} color="gray" title={t('admin.backups.s3.title')} description={t('admin.backups.s3.off')}>
+        <Code block>{s3Vars.join('\n')}</Code>
+      </Section>
+    )
+  }
+  const on = settings.s3Enabled
+  const hasKey = settings.publicKey !== ''
+  const last = runs.map((r) => ({ run: r, dest: r.destinations.find((d) => d.name === 's3') })).find((x) => x.dest)
+  const mono = (v: string) => (
+    <Text size="sm" ff="monospace" style={{ wordBreak: 'break-all' }}>
+      {v}
+    </Text>
+  )
+  return (
+    <Section icon={on ? IconCloud : IconCloudOff} color={on ? 'teal' : 'gray'} title={t('admin.backups.s3.title')} description={t('admin.backups.s3.on')}>
+      <Switch label={t('admin.backups.s3.enabled')} checked={on} disabled={save.isPending}
+        onChange={(e) => save.mutate({ ...settings, s3Enabled: e.currentTarget.checked })} />
+      {on && !hasKey && (
+        <Alert color="orange" variant="light" icon={<IconLockOpen size={18} />}>
+          <Stack gap="xs" align="flex-start">
+            <Text size="sm">{t('admin.backups.s3.needsKey')}</Text>
+            <Button size="xs" color="orange" onClick={onKeyTab}>
+              {t('admin.backups.s3.toKey')}
+            </Button>
+          </Stack>
+        </Alert>
+      )}
+      <Paper withBorder radius="md" p="md">
+        <Stack gap="md">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+            <Field label={t('admin.backups.s3.endpoint')}>{mono(s3.endpoint)}</Field>
+            <Field label={t('admin.backups.s3.bucket')}>{mono(s3.bucket)}</Field>
+            <Field label={t('admin.backups.s3.prefix')}>{mono(s3.prefix || '/')}</Field>
+            <Field label={t('admin.backups.s3.region')}>{mono(s3.region || t('admin.backups.s3.auto'))}</Field>
+            <Field label={t('admin.backups.s3.keys')}>
+              <Group gap={6}>
+                <Badge variant="light" color="teal" leftSection={<IconKey size={12} />}>
+                  {t('admin.backups.s3.keysSet')}
+                </Badge>
+              </Group>
+            </Field>
+            {last?.dest && (
+              <Field label={t('admin.backups.s3.lastCopy')}>
+                <Text size="sm" c={last.dest.ok ? undefined : 'red'}>
+                  {t(last.dest.ok ? 'admin.backups.s3.lastCopyOk' : 'admin.backups.s3.lastCopyFailed', { at: formatDateTime(last.run.startedAt, i18n.language) })}
+                </Text>
+              </Field>
+            )}
+          </SimpleGrid>
+          <Text size="xs" c="dimmed">
+            {t('admin.backups.s3.fromEnv')}
+          </Text>
+        </Stack>
+      </Paper>
+      {test.data && (
+        <Alert color={test.data.ok ? 'teal' : 'red'} variant="light" icon={test.data.ok ? <IconCircleCheck size={18} /> : <IconAlertTriangle size={18} />}>
+          <Text size="sm" style={{ wordBreak: 'break-word' }}>
+            {test.data.ok ? t('admin.backups.s3.testOk') : test.data.error}
+          </Text>
+        </Alert>
+      )}
+      {message && <Alert color="red">{message}</Alert>}
+      <Group>
+        <Button variant="default" leftSection={<IconPlugConnected size={18} />} loading={test.isPending} onClick={() => test.mutate()}>
+          {t('admin.backups.s3.test')}
+        </Button>
+      </Group>
+    </Section>
+  )
+}
+
 function RunStatus({ run }: { run: BackupRun }) {
   const { t } = useTranslation()
   return (
@@ -412,6 +518,9 @@ function RunFile({ run }: { run: BackupRun }) {
       <Text size="xs" ff="monospace" truncate="end" title={run.file}>
         {run.file}
       </Text>
+      {run.destinations.some((d) => d.name === 's3' && d.ok) && (
+        <IconCloudCheck size={14} style={{ flexShrink: 0 }} aria-label={t('admin.backups.runs.copiedS3')} />
+      )}
     </Group>
   )
 }
@@ -447,8 +556,8 @@ function RunsSection({ runs }: { runs: BackupRun[] }) {
                   <Table.Td>{t(`admin.backups.runs.triggers.${r.trigger}`)}</Table.Td>
                   <Table.Td>
                     {r.error ? (
-                      <Text size="xs" c="red" lineClamp={2} title={r.error}>
-                        {r.error}
+                      <Text size="xs" c={r.status === 'partial' ? 'orange' : 'red'} lineClamp={2} title={runError(t, r)}>
+                        {runError(t, r)}
                       </Text>
                     ) : (
                       <RunFile run={r} />
@@ -481,8 +590,8 @@ function RunsSection({ runs }: { runs: BackupRun[] }) {
                     )}
                   </Group>
                   {r.error ? (
-                    <Text size="xs" c="red" style={{ wordBreak: 'break-word' }}>
-                      {r.error}
+                    <Text size="xs" c={r.status === 'partial' ? 'orange' : 'red'} style={{ wordBreak: 'break-word' }}>
+                      {runError(t, r)}
                     </Text>
                   ) : (
                     <RunFile run={r} />
@@ -497,23 +606,23 @@ function RunsSection({ runs }: { runs: BackupRun[] }) {
   )
 }
 
-type Tab = 'schedule' | 'encryption' | 'runs'
+type Tab = 'schedule' | 'encryption' | 'storage' | 'runs'
 
 function TabIcon({ icon: IconC }: { icon: Icon }) {
-  return (
-    <Box visibleFrom="sm" lh={0}>
-      <IconC size={16} />
-    </Box>
-  )
+  return <IconC size={16} />
 }
 
 /** Database backups: the health summary on top; schedule, encryption and the run history in tabs. */
 export function BackupsPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const tab: Tab = (['encryption', 'runs'] as const).find((x) => x === params.get('tab')) ?? 'schedule'
+  const tab: Tab = (['encryption', 'storage', 'runs'] as const).find((x) => x === params.get('tab')) ?? 'schedule'
   const status = useBackup()
   const st = status.data
+  const go = (v: string | null) => setParams({ tab: v ?? 'schedule' }, { replace: true })
+  // Phones: no icons, tighter tabs, so the four labels fit one row at 375 px.
+  const wide = useMatches({ base: false, sm: true })
+  const icon = (i: Icon) => (wide ? <TabIcon icon={i} /> : undefined)
   return (
     <Stack maw={960}>
       <PageHeader icon={IconDatabaseExport} title={t('admin.backups.title')} description={t('admin.backups.description')}
@@ -525,24 +634,32 @@ export function BackupsPage() {
       ) : st ? (
         <>
           <Health st={st} />
-          <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'schedule' }, { replace: true })} keepMounted={false}>
-            {/* One row on phones too: icons only from "sm" up, so the three labels fit. */}
+          <Tabs value={tab} onChange={go} keepMounted={false}
+            styles={wide ? undefined : { tab: { paddingInline: 8, fontSize: 'var(--mantine-font-size-xs)' } }}>
             <Tabs.List mb="lg" style={{ flexWrap: 'nowrap' }}>
-              <Tabs.Tab value="schedule" leftSection={<TabIcon icon={IconClock} />}>
+              <Tabs.Tab value="schedule" leftSection={icon(IconClock)}>
                 {t('admin.backups.tabs.schedule')}
               </Tabs.Tab>
-              <Tabs.Tab value="encryption" leftSection={<TabIcon icon={st.settings.publicKey ? IconLock : IconLockOpen} />}
+              <Tabs.Tab value="encryption" leftSection={icon(st.settings.publicKey ? IconLock : IconLockOpen)}
                 rightSection={!st.settings.publicKey && <Badge size="xs" circle color="yellow">!</Badge>}>
                 {t('admin.backups.tabs.encryption')}
               </Tabs.Tab>
-              <Tabs.Tab value="runs" leftSection={<TabIcon icon={IconHistory} />}>
+              <Tabs.Tab value="storage" leftSection={icon(st.s3 && st.settings.s3Enabled ? IconCloud : IconFolder)}>
+                {t('admin.backups.tabs.storage')}
+              </Tabs.Tab>
+              <Tabs.Tab value="runs" leftSection={icon(IconHistory)}>
                 {t('admin.backups.tabs.runs')}
               </Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="schedule">
               <Stack>
                 <ScheduleSection key={JSON.stringify(st.settings)} settings={st.settings} />
+              </Stack>
+            </Tabs.Panel>
+            <Tabs.Panel value="storage">
+              <Stack>
                 <FolderSection dir={st.dir} encrypted={st.settings.publicKey !== ''} />
+                <S3Section s3={st.s3} settings={st.settings} runs={st.runs} onKeyTab={() => go('encryption')} />
               </Stack>
             </Tabs.Panel>
             <Tabs.Panel value="encryption">

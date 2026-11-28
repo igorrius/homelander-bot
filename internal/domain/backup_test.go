@@ -102,8 +102,15 @@ func TestBackupServiceSettings(t *testing.T) {
 	id, _ := r.Backups.StartRun(ctx, domain.BackupRun{StartedAt: now.Add(-time.Hour), Trigger: domain.BackupBySchedule})
 	fin := now
 	_ = r.Backups.FinishRun(ctx, domain.BackupRun{ID: id, FinishedAt: &fin, Status: domain.BackupOK, File: "f.db"})
-	if st, _ := svc.Status(ctx); st.Stale || st.LastOK == nil || len(st.Runs) != 1 {
+	if st, _ := svc.Status(ctx); st.Stale || st.Partial || st.LastOK == nil || len(st.Runs) != 1 {
 		t.Errorf("after success = %+v", st)
+	}
+
+	// The local copy was written but S3 failed: still a backup, but partial.
+	id, _ = r.Backups.StartRun(ctx, domain.BackupRun{StartedAt: now, Trigger: domain.BackupBySchedule})
+	_ = r.Backups.FinishRun(ctx, domain.BackupRun{ID: id, FinishedAt: &fin, Status: domain.BackupPartial, File: "g.db"})
+	if st, _ := svc.Status(ctx); st.Stale || !st.Partial || st.LastOK == nil || st.LastOK.File != "g.db" {
+		t.Errorf("after partial = %+v", st)
 	}
 
 	if err := svc.RunNow(ctx, a); err != nil {

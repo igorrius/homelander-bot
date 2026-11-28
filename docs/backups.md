@@ -16,10 +16,13 @@ Design: [database backups](superpowers/specs/2026-11-28-database-backups-design.
   `homelander-*.db.age` is always a complete, checked backup.
 - Backups go to the local folder `BACKUP_DIR`. By default that is `backups/` next to the database
   (`/data/backups` on Railway).
+- With [S3 storage](#s3-storage) set up, every encrypted backup is then copied to a bucket too.
+  If that copy fails, the run is marked **partly done**: the local backup is still there.
 - History: the newest backup of each of the last 7 days, 4 weeks and 6 months is kept (you can
-  change the numbers). The newest backup is never deleted.
+  change the numbers), in the folder and in the bucket alike. The newest backup is never deleted.
 - Every run is listed on the Backups page and in the audit log. The Overview page warns when
-  backups are off or none has succeeded for two periods.
+  backups are off, when none was written for two periods, or when the last one reached only some
+  storages.
 - New installations take daily backups at 03:00 UTC, unencrypted, until an admin changes that.
 
 ## Encryption
@@ -47,40 +50,89 @@ Have your own age key? Choose "I have my own age key" and paste its public key. 
 | Admin panel | on/off, how often (6, 12 or 24 hours), the hour (UTC), how many backups to keep, the encryption key |
 | `BACKUP_DIR` | the local folder; default `backups/` next to `DATABASE_PATH` |
 | `BACKUP_DISABLED=true` | no scheduled backups whatever the panel says (e.g. a staging copy of production data). "Back up now" and the CLI still work. |
+| `BACKUP_S3_*` | the S3 storage backups are copied to; see [S3 storage](#s3-storage). The panel shows it read-only, can pause it, and tests the connection. |
 | `BACKUP_AGE_IDENTITY` | the private key, **only** while restoring on a host where you can set nothing but variables (Railway). Remove it right after. |
 
 ### Keep a copy off the disk
 
 A folder on the same disk as the database survives deletions and bad updates, but not losing the
-disk. Until S3 and Telegram destinations arrive (the next phases of issue #26):
+disk. Keep another copy elsewhere:
 
-- **Docker / Linux box:** mount another disk, a USB stick or a NAS share and set `BACKUP_DIR` to
-  it, or copy the folder elsewhere with your usual tools (rsync, restic, …). Encrypted backups are
-  safe to copy anywhere.
+- **Any host:** set up [S3 storage](#s3-storage). This is the simplest way.
+- **Docker / Linux box:** you can also mount another disk, a USB stick or a NAS share and set
+  `BACKUP_DIR` to it, or copy the folder elsewhere with your usual tools (rsync, restic, …).
+  Encrypted backups are safe to copy anywhere.
 - **Railway:** keep Railway's own volume backups on as well (see
   [deploy-railway.md](deploy-railway.md) step 6).
 
+## S3 storage
+
+Any S3-compatible storage works: Cloudflare R2, Backblaze B2, AWS S3, MinIO, and others. After
+each backup is written to the local folder, it is uploaded to the bucket, and old copies there are
+removed by the same history rules.
+
+**Only encrypted backups are sent.** Create the encryption key on the Backups page first. Without
+a key, runs are marked partly done and nothing leaves the server.
+
+Everything is set with variables on the server, not in the panel. A restore on a new server
+then needs nothing but the same variables, and nobody with an admin session can redirect the
+backups to another bucket.
+
+| Variable | What |
+|---|---|
+| `BACKUP_S3_ENDPOINT` | the storage's address, without the bucket |
+| `BACKUP_S3_BUCKET` | the bucket |
+| `BACKUP_S3_PREFIX` | optional folder in the bucket, such as `homelander/` |
+| `BACKUP_S3_REGION` | optional; by default the storage is asked |
+| `BACKUP_S3_PATH_STYLE` | `auto` (default), `path` (`https://host/bucket`) or `virtual` (`https://bucket.host`) |
+| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | the access key |
+
+The endpoint, bucket and both keys are needed once any of them is set; the service does not start
+with half a setup. Then open **Settings → Backups → Storage** and press **Test connection**: it
+writes, lists and deletes a small file, which checks every permission backups need. The same tab
+can pause the uploads.
+
+Examples (the values in angle brackets are yours):
+
+| Storage | `BACKUP_S3_ENDPOINT` | `BACKUP_S3_REGION` |
+|---|---|---|
+| Cloudflare R2 | `https://<account id>.r2.cloudflarestorage.com` | `auto` |
+| Backblaze B2 | `https://s3.<region>.backblazeb2.com` | `<region>`, e.g. `eu-central-003` |
+| AWS S3 | `https://s3.<region>.amazonaws.com` | `<region>` |
+| MinIO | `http://<host>:9000` | leave empty; set `BACKUP_S3_PATH_STYLE=path` |
+
+Keep the bucket **private**, and give the service a key that can reach only that bucket (R2: an
+API token with "Object Read & Write" for the one bucket; B2: an application key restricted to the
+bucket; AWS: a policy with `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and `s3:ListBucket` on
+the bucket). The service deletes old copies, so the key needs delete rights. For protection against
+a compromised server deleting the copies too, turn on the bucket's versioning or object lock with
+a lifecycle rule; the service does not need to know about it.
+
 ## Commands
 
-The same binary runs them. They need only `DATABASE_PATH` (and `BACKUP_DIR`), not the service's
-secrets, and they work in the distroless image, which has no shell.
+The same binary runs them. They need only `DATABASE_PATH` (and `BACKUP_DIR` and the `BACKUP_S3_*`
+variables), not the service's other secrets, and they work in the distroless image, which has no
+shell.
 
 ```bash
 homelander backup          # one backup now with the stored settings; prints the file name
 homelander backup keygen   # a new age key pair
-homelander restore --from <file> [--identity <key file>] --yes
+homelander backup list     # the backups in the local folder and in S3
+homelander restore --from <file | s3:<name> | s3:latest> [--identity <key file>] --yes
 ```
 
 ## Restore
 
 `homelander restore`:
 
-1. decrypts the backup if it is encrypted (`--identity <file>`, or `BACKUP_AGE_IDENTITY`);
-2. checks it with `PRAGMA integrity_check`, and checks that it was made by this version or an older
+1. downloads the backup first if it is in S3 (`--from s3:homelander-….db.age`, or `s3:latest`
+   for the newest), using the `BACKUP_S3_*` variables;
+2. decrypts the backup if it is encrypted (`--identity <file>`, or `BACKUP_AGE_IDENTITY`);
+3. checks it with `PRAGMA integrity_check`, and checks that it was made by this version or an older
    one;
-3. moves the current database and its `-wal`/`-shm` files to `homelander.db.before-restore-<time>`
+4. moves the current database and its `-wal`/`-shm` files to `homelander.db.before-restore-<time>`
    (nothing is deleted);
-4. puts the backup in place.
+5. puts the backup in place.
 
 On the next start the service runs migrations forward as usual. If something is wrong, stop the
 service and put the `before-restore` file back.
@@ -121,6 +173,20 @@ one deploy:
    expected.
 4. Remove the start command and the `BACKUP_AGE_IDENTITY` variable, and deploy again. The service
    starts on the restored database.
+
+### A new server, from S3
+
+When the disk is gone, start from an empty data folder with the same `BACKUP_S3_*` variables and
+the private key:
+
+```bash
+homelander backup list
+homelander restore --from s3:latest --identity homelander-backup-key.txt --yes
+```
+
+Then start the service as usual. On Docker, run the two commands with `docker compose run --rm
+homelander …` before `docker compose up -d`. On Railway, use the start command
+`/homelander restore --from s3:latest --yes` with `BACKUP_AGE_IDENTITY`, as above.
 
 ### Checking a backup without restoring
 

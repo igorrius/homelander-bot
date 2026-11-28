@@ -112,7 +112,7 @@ type BackupRepo interface {
 	Runs(ctx context.Context, limit int) ([]BackupRun, error)
 	// LastStarted is when the newest run started (any outcome); nil if none.
 	LastStarted(ctx context.Context) (*time.Time, error)
-	// LastOK is the newest run that succeeded; nil if none.
+	// LastOK is the newest run that wrote a backup (ok or partial); nil if none.
 	LastOK(ctx context.Context) (*BackupRun, error)
 	// Interrupt marks runs still "running" as failed (the process stopped
 	// during them).
@@ -162,8 +162,11 @@ type BackupStatus struct {
 	Runs          []BackupRun
 	LastOK        *BackupRun
 	Next          *time.Time
-	// Stale: backups are on but none succeeded within two periods.
+	// Stale: backups are on but none was written within two periods.
 	Stale bool
+	// Partial: the newest finished run wrote the local copy but did not reach
+	// every destination.
+	Partial bool
 }
 
 // BackupService manages the backup settings and reports their health.
@@ -192,6 +195,12 @@ func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
 	}
 	if st.LastOK, err = s.R.Backups.LastOK(ctx); err != nil {
 		return st, err
+	}
+	for _, r := range st.Runs {
+		if r.Status != BackupRunning {
+			st.Partial = r.Status == BackupPartial
+			break
+		}
 	}
 	if st.Settings.Enabled && !s.DisabledByEnv {
 		now := s.Now()

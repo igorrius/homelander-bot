@@ -134,10 +134,11 @@ func (r Backups) LastStarted(ctx context.Context) (*time.Time, error) {
 	return parseTimePtr(s), nil
 }
 
-// LastOK is the newest successful run.
+// LastOK is the newest run that wrote a backup (ok, or partial: the local
+// copy exists but another destination failed).
 func (r Backups) LastOK(ctx context.Context) (*domain.BackupRun, error) {
 	run, err := scanBackupRun(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+backupCols+` FROM backup_runs
-		WHERE status = 'ok' ORDER BY started_at DESC, id DESC LIMIT 1`))
+		WHERE status IN ('ok', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1`))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

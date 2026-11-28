@@ -79,9 +79,10 @@ function BackupWarning() {
   const st = backup.data
   if (!st) return null
   const off = !st.settings.enabled || st.disabledByEnv
-  if (!off && !st.stale) return null
+  if (!off && !st.stale && !st.partial) return null
+  const title = off ? 'offTitle' : st.stale ? 'staleTitle' : 'partialTitle'
   return (
-    <Alert color={off ? 'orange' : 'red'} variant="light" title={off ? t('admin.overview.backup.offTitle') : t('admin.overview.backup.staleTitle')}>
+    <Alert color={st.stale && !off ? 'red' : 'orange'} variant="light" title={t(`admin.overview.backup.${title}`)}>
       <Anchor component={Link} to="/admin/backups" size="sm">
         {t('admin.overview.backup.open')}
       </Anchor>

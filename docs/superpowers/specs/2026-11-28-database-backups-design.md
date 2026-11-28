@@ -123,11 +123,19 @@ type Destination interface {
 | Destination | Settings (panel) | Secrets (env) | Retention | Notes |
 |---|---|---|---|---|
 | Local folder | — (shown read-only) | `BACKUP_DIR` (default `backups/` next to the database) | yes | Always the first step; on the same disk it does not survive losing the disk. On a Pi it can be a USB disk or a NAS mount. |
-| S3-compatible | endpoint, region, bucket, prefix, path-style on/off | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | yes | R2, B2, MinIO, AWS, Railway buckets. Requires a key. The panel shows "keys set: yes/no" and a "Test connection" button. |
+| S3-compatible | on/off only; the connection is shown read-only | `BACKUP_S3_ENDPOINT`, `_BUCKET`, `_PREFIX`, `_REGION`, `_PATH_STYLE`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | yes, same rules as local | R2, B2, MinIO, AWS. Requires a key. The panel shows "keys set" and a "Test connection" button. |
 | Telegram | a label; the file goes to the label's accepted chats | — (the bot token) | no | Requires a key. Bot API upload limit 50 MB: over it, the run reports the destination as failed. Old files are not deleted. |
 
 A run writes the snapshot once (to the local folder), then copies it to each other destination.
-One failed destination does not fail the others; the run records each result.
+One failed destination does not fail the others; the run records each result. A run whose local
+copy was written but another destination failed is `partial`: it counts as a written backup (it
+can be restored), and the panel and the Overview page show it in orange.
+
+**S3 decisions (phase 2).** The whole S3 connection lives in env, not only the keys: after losing
+the disk the database with the panel settings is gone too, so a restore on a new host must work
+from the environment alone, and an admin session should not be able to redirect copies (the
+same reason as `BACKUP_DIR`). The local folder stays required: one code path, and a quick restore
+without the network. The client is `minio-go`.
 
 ### Schedule and retention
 
@@ -141,7 +149,7 @@ One failed destination does not fail the others; the run records each result.
 ### Settings and state
 
 - Settings: one JSON value `backup` in the existing `settings` table (no secrets there by its own
-  rule): enabled, frequency, hour, retention, age public key, destination settings.
+  rule): enabled, frequency, hour, retention, age public key, destination on/off switches.
 - The local folder is set by the operator (`BACKUP_DIR`), not in the panel: where the process may
   write is host configuration (a mounted disk), and an admin session should not pick paths on the
   server.
@@ -149,7 +157,7 @@ One failed destination does not fail the others; the run records each result.
   name, size, encrypted, per-destination results (JSON), error text. Old rows are trimmed with the
   hourly cleanup (keep 90 days).
 - Env stays for what must not be in the database or must work before it opens:
-  `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`. Optional `BACKUP_DISABLED=true` stops
+  the `BACKUP_S3_*` connection and keys. Optional `BACKUP_DISABLED=true` stops
   the scheduler whatever the panel says (for a staging copy of production data).
 
 ### Admin panel
@@ -177,7 +185,8 @@ The same binary, so it works in the distroless image without a shell:
 
 - `homelander backup` — one run with the stored settings, then exit (for an external cron).
 - `homelander backup keygen` — prints a new age key pair (the private key goes to the owner only).
-- `homelander restore --from <file | s3://bucket/key> [--identity <file>] [--yes]`:
+- `homelander backup list` — the backups in the local folder and in S3.
+- `homelander restore --from <file | s3:<name> | s3:latest> [--identity <file>] [--yes]`:
   1. fetch the file, decrypt with the identity (from the file, or from `BACKUP_AGE_IDENTITY` for
      hosts where only env can be set);
   2. `PRAGMA integrity_check`, and check that its migration version is not newer than the binary's;
@@ -210,7 +219,7 @@ Each phase is one PR.
    the Backups page (status, now, schedule, key creation in the browser, local folder), the
    Overview warning, the CLI
    (`backup`, `keygen`, `restore` from a file), `docs/backups.md`, `.env.example`.
-2. **S3.** The S3 destination with env keys, "Test", `restore --from s3://…`.
+2. **S3.** The S3 destination configured in env, "Test", `backup list`, `restore --from s3:…`.
 3. **Telegram.** Sending documents through the messenger, the label choice, the 50 MB limit.
 
 ## Testing
@@ -229,7 +238,6 @@ Each phase is one PR.
 
 ## Left to the builder
 
-- The S3 client library: `minio-go` (smaller) or the AWS SDK v2.
 - How the hour relates to the community's time zone, if the site gets one.
 - Field names in the API and the exact texts.
 
@@ -237,4 +245,3 @@ Each phase is one PR.
 
 - Telegram recipients: only the label's chats, or also the people carrying the label (admins
   only)? The draft says chats only.
-- Should the local folder be required, or may a Pi owner send backups only to S3?
