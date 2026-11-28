@@ -220,8 +220,9 @@ only sorts the list, and an unlabelled PR lands in **Other**.
 community, and there is no staging environment. My call:
 
 - The Dockerfile change goes in its own first PR. BuildKit, which Railway's builder uses, fills in
-  `BUILDPLATFORM`, `TARGETOS` and `TARGETARCH`. The `ARG`s still get safe defaults (`linux`,
-  `amd64`) so the build works if they are empty.
+  `BUILDPLATFORM`, `TARGETOS` and `TARGETARCH`. The `ARG`s are declared **without** defaults: a
+  default overrides BuildKit's value and puts an amd64 binary into the arm64 image. If they are
+  empty, Go builds for the machine it runs on, which is the safe default.
 - The owner watches that one Railway deploy, checks `/healthz` and the footer commit, and reverts
   the PR if the build fails.
 
