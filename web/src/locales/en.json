@@ -746,7 +746,8 @@
         "lastFile": "Last file in Telegram"
       }
     },
-    "reportBug": "Report a bug"
+    "reportBug": "Report a bug",
+    "updateAvailable": "{{version}} available"
   },
   "notFound": {
     "title": "Page not found",

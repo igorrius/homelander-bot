@@ -178,6 +178,8 @@ export interface Summary {
   rejectedUsers: number
   /** Chats the bot is in that no admin has accepted yet. */
   newChats?: number
+  /** A newer release than the running one; null when there is none or this build never checks. */
+  update?: { version: string; url: string } | null
 }
 
 export type ChatState = 'new' | 'accepted' | 'left'
