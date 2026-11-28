@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -63,6 +64,13 @@ type Config struct {
 	// TrustProxy takes the client IP from the rightmost X-Forwarded-For entry
 	// (set it behind Railway's proxy).
 	TrustProxy bool
+	// BackupDir is the local folder for database backups; by default
+	// "backups" next to the database file. The schedule and everything else
+	// are set in the admin panel.
+	BackupDir string
+	// BackupDisabled stops scheduled backups whatever the panel says (for a
+	// staging copy of production data).
+	BackupDisabled bool
 }
 
 // Load reads and validates the configuration. All problems are reported
@@ -91,7 +99,7 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	cfg := Config{
-		DatabasePath:        get("DATABASE_PATH", "./data/homelander.db"),
+		DatabasePath:        DatabasePath(getenv),
 		TelegramBotToken:    need("TELEGRAM_BOT_TOKEN"),
 		BootstrapAdminPhone: get("BOOTSTRAP_ADMIN_PHONE", ""),
 		DefaultLocale:       get("DEFAULT_LOCALE", "uk"),
@@ -169,6 +177,15 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 
+	cfg.BackupDir = BackupDir(getenv, cfg.DatabasePath)
+	switch v := strings.ToLower(get("BACKUP_DISABLED", "false")); v {
+	case "true", "1", "yes":
+		cfg.BackupDisabled = true
+	case "false", "0", "no":
+	default:
+		errs = append(errs, errors.New("BACKUP_DISABLED must be true or false"))
+	}
+
 	if err := cfg.LogLevel.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
 		errs = append(errs, errors.New("LOG_LEVEL must be debug, info, warn or error"))
 	}
@@ -177,6 +194,23 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("configuration: %w", err)
 	}
 	return cfg, nil
+}
+
+// DatabasePath is DATABASE_PATH or its default. The backup and restore
+// commands use it without loading the rest of the configuration.
+func DatabasePath(getenv func(string) string) string {
+	if v := strings.TrimSpace(getenv("DATABASE_PATH")); v != "" {
+		return v
+	}
+	return "./data/homelander.db"
+}
+
+// BackupDir is BACKUP_DIR, or "backups" next to the database file.
+func BackupDir(getenv func(string) string, databasePath string) string {
+	if v := strings.TrimSpace(getenv("BACKUP_DIR")); v != "" {
+		return v
+	}
+	return filepath.Join(filepath.Dir(databasePath), "backups")
 }
 
 func parsePublicURL(raw string) (*url.URL, error) {
@@ -219,5 +253,7 @@ func (c Config) LogValue() slog.Value {
 		slog.String("SessionMaxTTL", c.SessionMaxTTL.String()),
 		slog.String("LogLevel", c.LogLevel.String()),
 		slog.Bool("TrustProxy", c.TrustProxy),
+		slog.String("BackupDir", c.BackupDir),
+		slog.Bool("BackupDisabled", c.BackupDisabled),
 	)
 }

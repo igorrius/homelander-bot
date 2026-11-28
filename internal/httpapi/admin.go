@@ -53,6 +53,7 @@ func RegisterAdmin(s *Server, api API) {
 	registerData(h, routes)
 	registerPages(h, routes)
 	registerModules(h, routes)
+	registerBackup(h, routes)
 	for pattern, fn := range routes {
 		s.API().Handle(pattern, RequireAdmin(fn))
 	}

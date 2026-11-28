@@ -21,6 +21,7 @@ type API struct {
 	Notifier  *domain.Notifier
 	Modules   *domain.ModuleService
 	Feed      *domain.FeedService
+	Backups   *domain.BackupService
 	MCPAuth   *domain.McpAuthService
 	Limits    *ratelimit.Limiter // nil disables the OAuth endpoint limits
 	Messenger domain.Messenger
