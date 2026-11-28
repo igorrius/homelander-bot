@@ -17,7 +17,10 @@ Design: [database backups](superpowers/specs/2026-11-28-database-backups-design.
 - Backups go to the local folder `BACKUP_DIR`. By default that is `backups/` next to the database
   (`/data/backups` on Railway).
 - With [S3 storage](#s3-storage) set up, every encrypted backup is then copied to a bucket too.
-  If that copy fails, the run is marked **partly done**: the local backup is still there.
+- With [Telegram](#telegram) set up, the bot sends the encrypted file to the chats and people
+  with a chosen label: every backup, once a day or once a week.
+- If a copy to S3 or Telegram fails, the run is marked **partly done**: the local backup is still
+  there, and the next run tries again.
 - History: the newest backup of each of the last 7 days, 4 weeks and 6 months is kept (you can
   change the numbers), in the folder and in the bucket alike. The newest backup is never deleted.
 - Every run is listed on the Backups page and in the audit log. The Overview page warns when
@@ -47,7 +50,7 @@ Have your own age key? Choose "I have my own age key" and paste its public key. 
 
 | Where | What |
 |---|---|
-| Admin panel | on/off, how often (6, 12 or 24 hours), the hour (UTC), how many backups to keep, the encryption key |
+| Admin panel | on/off, how often (6, 12 or 24 hours), the hour (UTC), how many backups to keep, the encryption key, the Telegram label and how often files go there |
 | `BACKUP_DIR` | the local folder; default `backups/` next to `DATABASE_PATH` |
 | `BACKUP_DISABLED=true` | no scheduled backups whatever the panel says (e.g. a staging copy of production data). "Back up now" and the CLI still work. |
 | `BACKUP_S3_*` | the S3 storage backups are copied to; see [S3 storage](#s3-storage). The panel shows it read-only, can pause it, and tests the connection. |
@@ -58,7 +61,7 @@ Have your own age key? Choose "I have my own age key" and paste its public key. 
 A folder on the same disk as the database survives deletions and bad updates, but not losing the
 disk. Keep another copy elsewhere:
 
-- **Any host:** set up [S3 storage](#s3-storage). This is the simplest way.
+- **Any host:** set up [S3 storage](#s3-storage), or [Telegram](#telegram) if you have no bucket.
 - **Docker / Linux box:** you can also mount another disk, a USB stick or a NAS share and set
   `BACKUP_DIR` to it, or copy the folder elsewhere with your usual tools (rsync, restic, …).
   Encrypted backups are safe to copy anywhere.
@@ -107,6 +110,28 @@ bucket; AWS: a policy with `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and
 the bucket). The service deletes old copies, so the key needs delete rights. For protection against
 a compromised server deleting the copies too, turn on the bucket's versioning or object lock with
 a lifecycle rule; the service does not need to know about it.
+
+## Telegram
+
+The bot can send each encrypted backup as a file to Telegram. Nothing to set on the server: open
+**Settings → Backups → Storage**, pick a label under **Send to** and how often, and save.
+
+- The file goes to every chat, forum topic and person with that label, the same places a message to
+  that label reaches. The best receiver is a separate label (say `backups`) on a private group of
+  the owners, or on the owners themselves; a person gets the file only with a linked Telegram
+  account.
+- **Only encrypted backups are sent.** Without an encryption key, nothing goes to Telegram and the
+  run is marked partly done.
+- How often: every backup, the first backup of a UTC day, or the first of a week (Monday to
+  Sunday). If sending fails, the next backup of the same day or week tries again.
+- Telegram takes files from bots up to **50 MB**. A bigger backup is not sent (the run says so);
+  use S3 for it. A community database is usually far smaller.
+- The bot does not delete old files (Telegram does not let bots delete old messages). Delete them by
+  hand if the chat gets long; nothing on the server depends on them.
+- The Storage tab shows how many places the label reaches now and when the last file was sent.
+
+To restore from Telegram, download the file from the chat and use it with `homelander restore
+--from <file>` like any other backup.
 
 ## Commands
 
@@ -177,7 +202,8 @@ one deploy:
 ### A new server, from S3
 
 When the disk is gone, start from an empty data folder with the same `BACKUP_S3_*` variables and
-the private key:
+the private key. (No S3? Download the newest file from Telegram instead and use
+`--from <file>`.)
 
 ```bash
 homelander backup list

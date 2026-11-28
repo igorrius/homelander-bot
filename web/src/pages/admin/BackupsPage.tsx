@@ -27,6 +27,7 @@ import {
 } from '@mantine/core'
 import {
   IconAlertTriangle,
+  IconBrandTelegram,
   IconCircleCheck,
   IconClock,
   IconCloud,
@@ -48,6 +49,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useSearchParams } from 'react-router'
 import { useBackup, useRunBackup, useSaveBackupSettings, useTestBackupS3, type BackupRun, type BackupS3, type BackupSettings, type BackupStatus } from '../../api/backup'
+import { useLabels } from '../../api/chats'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
 import { createKeyPair, keyFile, keyMatches, looksLikePublicKey } from '../../lib/backupKey'
@@ -58,9 +60,17 @@ const statusColor: Record<BackupRun['status'], string> = { ok: 'teal', partial: 
 
 /** A run's error for people: the known "not encrypted" refusal is translated, anything else is the storage's own text. */
 function runError(t: TFunction, run: BackupRun): string {
-  const s3 = run.destinations.find((d) => d.name === 's3')
-  if (run.status === 'partial' && s3 && !s3.ok && !run.encrypted) return t('admin.backups.s3.notEncrypted')
+  if (run.status === 'partial' && !run.encrypted) return t('admin.backups.notSentPlain')
   return run.error
+}
+
+/** The newest run that tried the destination, and its result there. */
+function lastAt(runs: BackupRun[], name: string) {
+  for (const run of runs) {
+    const dest = run.destinations.find((d) => d.name === name)
+    if (dest) return { run, dest }
+  }
+  return null
 }
 
 /** "03:00 UTC" with the admin's local time in brackets when it differs. */
@@ -436,7 +446,7 @@ function S3Section({ s3, settings, runs, onKeyTab }: { s3: BackupS3 | null; sett
   }
   const on = settings.s3Enabled
   const hasKey = settings.publicKey !== ''
-  const last = runs.map((r) => ({ run: r, dest: r.destinations.find((d) => d.name === 's3') })).find((x) => x.dest)
+  const last = lastAt(runs, 's3')
   const mono = (v: string) => (
     <Text size="sm" ff="monospace" style={{ wordBreak: 'break-all' }}>
       {v}
@@ -500,6 +510,77 @@ function S3Section({ s3, settings, runs, onKeyTab }: { s3: BackupS3 | null; sett
   )
 }
 
+function TelegramSection({ st, onKeyTab }: { st: BackupStatus; onKeyTab(): void }) {
+  const { t, i18n } = useTranslation()
+  const labels = useLabels()
+  const save = useSaveBackupSettings()
+  const { settings } = st
+  const [labelId, setLabelId] = useState(String(settings.telegramLabelId))
+  const [every, setEvery] = useState(settings.telegramEvery)
+  const { message, fields } = useApiErrors(save.error)
+  const dirty = labelId !== String(settings.telegramLabelId) || every !== settings.telegramEvery
+  const on = settings.telegramLabelId !== 0
+  const last = lastAt(st.runs, 'telegram')
+  const data = [
+    { value: '0', label: t('admin.backups.telegram.none') },
+    ...(labels.data ?? []).map((l) => ({ value: String(l.id), label: l.name })),
+  ]
+  // A deleted label still shows by its id until the admin picks another.
+  if (on && !data.some((d) => d.value === labelId)) data.push({ value: labelId, label: st.telegram?.labelName ?? `#${labelId}` })
+  return (
+    <Section icon={IconBrandTelegram} color={on ? 'blue' : 'gray'} title={t('admin.backups.telegram.title')} description={t('admin.backups.telegram.description')}>
+      <SimpleGrid cols={{ base: 1, sm: 2 }} maw={560}>
+        <Select label={t('admin.backups.telegram.label')} description={t('admin.backups.telegram.labelHint')} allowDeselect={false} searchable value={labelId} data={data}
+          onChange={(v) => v && setLabelId(v)} error={fields.telegramLabelId} />
+        <Select label={t('admin.backups.telegram.every')} allowDeselect={false} value={every} disabled={labelId === '0'}
+          data={(['backup', 'day', 'week'] as const).map((v) => ({ value: v, label: t(`admin.backups.telegram.every${v}`) }))}
+          onChange={(v) => v && setEvery(v as BackupSettings['telegramEvery'])} error={fields.telegramEvery} />
+      </SimpleGrid>
+      {on && st.telegram && !dirty && (
+        st.telegram.places > 0 ? (
+          <Text size="sm">{t('admin.backups.telegram.places', { count: st.telegram.places })}</Text>
+        ) : (
+          <Alert color="orange" variant="light">
+            {t('admin.backups.telegram.noPlaces')}
+          </Alert>
+        )
+      )}
+      {labelId !== '0' && settings.publicKey === '' && (
+        <Alert color="orange" variant="light" icon={<IconLockOpen size={18} />}>
+          <Stack gap="xs" align="flex-start">
+            <Text size="sm">{t('admin.backups.telegram.needsKey')}</Text>
+            <Button size="xs" color="orange" onClick={onKeyTab}>
+              {t('admin.backups.s3.toKey')}
+            </Button>
+          </Stack>
+        </Alert>
+      )}
+      {on && last && (
+        <Text size="sm" c={last.dest.ok ? 'dimmed' : 'red'} style={{ wordBreak: 'break-word' }}>
+          {t('admin.backups.telegram.lastFile')}:{' '}
+          {t(last.dest.ok ? 'admin.backups.s3.lastCopyOk' : 'admin.backups.s3.lastCopyFailed', { at: formatDateTime(last.run.startedAt, i18n.language) })}
+          {!last.dest.ok && last.run.encrypted && ` — ${last.dest.error}`}
+        </Text>
+      )}
+      <Text size="xs" c="dimmed">
+        {t('admin.backups.telegram.limit')}
+      </Text>
+      {message && <Alert color="red">{message}</Alert>}
+      <Group justify="flex-end" gap="sm">
+        {save.isSuccess && !dirty && (
+          <Text size="sm" c="teal">
+            {t('common.saved')}
+          </Text>
+        )}
+        <Button disabled={!dirty} loading={save.isPending}
+          onClick={() => save.mutate({ ...settings, telegramLabelId: Number(labelId), telegramEvery: every })}>
+          {t('common.save')}
+        </Button>
+      </Group>
+    </Section>
+  )
+}
+
 function RunStatus({ run }: { run: BackupRun }) {
   const { t } = useTranslation()
   return (
@@ -520,6 +601,9 @@ function RunFile({ run }: { run: BackupRun }) {
       </Text>
       {run.destinations.some((d) => d.name === 's3' && d.ok) && (
         <IconCloudCheck size={14} style={{ flexShrink: 0 }} aria-label={t('admin.backups.runs.copiedS3')} />
+      )}
+      {run.destinations.some((d) => d.name === 'telegram' && d.ok) && (
+        <IconBrandTelegram size={14} style={{ flexShrink: 0 }} aria-label={t('admin.backups.runs.sentTelegram')} />
       )}
     </Group>
   )
@@ -660,6 +744,7 @@ export function BackupsPage() {
               <Stack>
                 <FolderSection dir={st.dir} encrypted={st.settings.publicKey !== ''} />
                 <S3Section s3={st.s3} settings={st.settings} runs={st.runs} onKeyTab={() => go('encryption')} />
+                <TelegramSection key={`${st.settings.telegramLabelId}-${st.settings.telegramEvery}`} st={st} onKeyTab={() => go('encryption')} />
               </Stack>
             </Tabs.Panel>
             <Tabs.Panel value="encryption">

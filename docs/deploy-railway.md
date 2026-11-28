@@ -113,7 +113,8 @@ the restore procedure: [backups.md](backups.md).
 `/data/backups` is on the same volume as the database. To keep copies outside Railway, add the
 `BACKUP_S3_*` variables of a private S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3, …):
 every encrypted backup is then copied there too. See
-[backups.md → S3 storage](backups.md#s3-storage). Also turn on Railway's volume backups: volume
+[backups.md → S3 storage](backups.md#s3-storage). Without a bucket, the bot can send the files to a
+private Telegram group ([backups.md → Telegram](backups.md#telegram)). Also turn on Railway's volume backups: volume
 `homelander-data` → **Backups** → a **daily** schedule (and weekly, if you like). They survive
 losing the volume's contents.
 
