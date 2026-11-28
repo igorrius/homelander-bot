@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useHouses, useStatuses, useSummary, useUsers } from '../../api/admin'
+import { useBackup } from '../../api/backup'
 import { useSite } from '../../api/public'
 import { InviteLink } from '../../components/InviteLink'
 import { PageHeader } from '../../components/PageHeader'
@@ -71,6 +72,23 @@ function SetupChecklist() {
   )
 }
 
+/** Shown when backups are off or none succeeded lately. */
+function BackupWarning() {
+  const { t } = useTranslation()
+  const backup = useBackup()
+  const st = backup.data
+  if (!st) return null
+  const off = !st.settings.enabled || st.disabledByEnv
+  if (!off && !st.stale) return null
+  return (
+    <Alert color={off ? 'orange' : 'red'} variant="light" title={off ? t('admin.overview.backup.offTitle') : t('admin.overview.backup.staleTitle')}>
+      <Anchor component={Link} to="/admin/backups" size="sm">
+        {t('admin.overview.backup.open')}
+      </Anchor>
+    </Alert>
+  )
+}
+
 function LatestApplications() {
   const { t } = useTranslation()
   const users = useUsers({ status: 'pending_approval', sort: 'newest', pageSize: latestCount })
@@ -112,6 +130,7 @@ export function OverviewPage() {
     <Stack>
       <PageHeader icon={IconLayoutDashboard} title={t('admin.overview.title')} description={t('admin.overview.hint')} />
       <SetupChecklist />
+      <BackupWarning />
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Stat to="/admin/applications" icon={IconInbox} color="teal" label={t('admin.overview.stats.pending')} value={s?.pendingApplications} />
         <Stat to="/admin/users?status=awaiting_activation" icon={IconHourglass} color="yellow" label={t('admin.overview.stats.awaiting')} value={s?.awaitingActivation} />

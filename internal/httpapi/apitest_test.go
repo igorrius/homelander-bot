@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/igorrius/homelander-bot/internal/backup"
 	"github.com/igorrius/homelander-bot/internal/config"
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/httpapi"
@@ -69,6 +70,10 @@ type apiEnv struct {
 	house domain.House
 	owner domain.ResidencyStatus
 	ipSeq int
+	// backups is the real backup engine over the test database (not running
+	// on schedule); backupDir is its folder.
+	backups   *backup.Engine
+	backupDir string
 }
 
 func newAPIEnv(t *testing.T) *apiEnv {
@@ -98,7 +103,10 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
 	}
+	e.backupDir = t.TempDir()
+	e.backups = &backup.Engine{DB: db.DB, R: r, Dir: e.backupDir, Now: clock, Log: silent}
 	e.api = httpapi.API{
+		Backups: &domain.BackupService{R: r, Now: clock, Runner: e.backups, Dir: e.backupDir},
 		Users: &domain.UserService{R: r, Now: clock, Limits: limits, Region: "UA", PendingCap: 200, Locales: locs,
 			Secret: secret, Notifier: notifier, I18n: tr, PublicURL: "https://example.com", DefaultLocale: defLocale},
 		Chats:    &domain.ChatService{R: r, Now: clock, Messengers: domain.Messengers{"telegram": e.msgr}, Log: silent, LeaveGrace: 2 * time.Minute},

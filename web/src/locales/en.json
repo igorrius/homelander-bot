@@ -72,7 +72,8 @@
       "notifications": "Notifications",
       "data": "Data",
       "modules": "Modules",
-      "feed": "Feed"
+      "feed": "Feed",
+      "backups": "Backups"
     },
     "applications": {
       "title": "Applications",
@@ -310,6 +311,11 @@
         "house": "Add a house",
         "status": "Add a residency status",
         "community": "Fill in the community name"
+      },
+      "backup": {
+        "offTitle": "Database backups are off",
+        "staleTitle": "Database backups are not working",
+        "open": "Open backup settings"
       }
     },
     "theme": {
@@ -599,6 +605,87 @@
           "failed": "Failed"
         }
       }
+    },
+    "backups": {
+      "title": "Backups",
+      "description": "Copies of the whole database: people, houses, chats, the site, pages and data. Taken without stopping the service.",
+      "off": "Backups are off. Nothing protects the data if the disk fails or something is deleted by mistake.",
+      "disabledByEnv": "BACKUP_DISABLED is set on the server: scheduled backups do not run, whatever is set here.",
+      "never": "No backup has succeeded yet.",
+      "stale": "No backup has succeeded for more than two periods. Check the last runs below.",
+      "lastFailed": "The last backup failed ({{at}})",
+      "lastSuccess": "Last successful backup",
+      "next": "Next scheduled backup",
+      "runNow": "Back up now",
+      "running": "A backup is running…",
+      "queued": "A backup has already been requested; it starts in a moment.",
+      "key": {
+        "title": "Encryption",
+        "none": "Backups are not encrypted. Create a key before copies leave this server: without it, anyone who gets a backup file can read residents' data.",
+        "on": "Backups are encrypted to this public key. Only the private key, which the server does not have, can open them.",
+        "keepIt": "Without the private key the backups cannot be restored. Keep it outside this server, for example in a password manager.",
+        "create": "Create encryption key",
+        "createTitle": "New encryption key",
+        "createHint": "Your browser made this key pair. Only the public key goes to the server; the private key below stays with you.",
+        "once": "This is the only time the private key is shown. Nobody can show it again, the server included.",
+        "private": "Private key",
+        "download": "Download key file",
+        "savedIt": "I saved the private key somewhere safe",
+        "use": "Encrypt backups with this key",
+        "haveOwn": "I have my own age key",
+        "generated": "Use the generated key",
+        "ownLabel": "Your public key",
+        "ownHint": "The public key from age-keygen, starting with age1. Keep the private key yourself.",
+        "checkOpen": "Check my key",
+        "checkLabel": "Your private key",
+        "checkHint": "Paste the key file or its AGE-SECRET-KEY-1… line. It is checked in this browser and sent nowhere.",
+        "check": "Check",
+        "matches": "This private key opens the backups.",
+        "noMatch": "This private key does not match: it cannot open the backups.",
+        "replace": "Replace key",
+        "replaceWarning": "New backups will use the new key. The old backups can still be opened only with the old private key, so keep that one too."
+      },
+      "schedule": {
+        "title": "Schedule and history",
+        "enabled": "Take backups on schedule",
+        "every": "How often",
+        "every6": "Every 6 hours",
+        "every12": "Every 12 hours",
+        "every24": "Once a day",
+        "at": "Time of the first backup of the day",
+        "atHint": "In UTC; your local time is in brackets.",
+        "keepHint": "How many backups to keep: the newest of each day, week and month. The newest backup is never deleted.",
+        "keepDaily": "Daily",
+        "keepWeekly": "Weekly",
+        "keepMonthly": "Monthly"
+      },
+      "local": {
+        "title": "Local folder",
+        "hint": "Set by the server's BACKUP_DIR variable. On the same disk as the database it does not survive losing that disk: point it at another disk, or copy the files elsewhere.",
+        "plain": "Files in this folder are not encrypted."
+      },
+      "runs": {
+        "title": "Last runs",
+        "empty": "No backups yet.",
+        "at": "Started",
+        "status": "Result",
+        "trigger": "Started by",
+        "file": "File",
+        "size": "Size",
+        "encrypted": "Encrypted",
+        "plain": "Not encrypted",
+        "statuses": {
+          "ok": "Done",
+          "partial": "Partly done",
+          "failed": "Failed",
+          "running": "Running"
+        },
+        "triggers": {
+          "schedule": "Schedule",
+          "manual": "Admin",
+          "cli": "Command line"
+        }
+      }
     }
   },
   "notFound": {
@@ -763,6 +850,11 @@
         "post_published": "Post published",
         "post_updated": "Post changed",
         "post_deleted": "Post deleted"
+      },
+      "backup": {
+        "settings_updated": "Backup settings changed",
+        "requested": "Backup requested",
+        "finished": "Backup finished"
       }
     }
   },

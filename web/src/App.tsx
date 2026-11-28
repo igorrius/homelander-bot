@@ -23,6 +23,7 @@ import { FeedAdminPage } from './pages/admin/FeedAdminPage'
 import { FeedPostEditor } from './pages/admin/FeedPostEditor'
 import { ModulesPage } from './pages/admin/ModulesPage'
 import { NotificationsPage } from './pages/admin/NotificationsPage'
+import { BackupsPage } from './pages/admin/BackupsPage'
 import { OverviewPage } from './pages/admin/OverviewPage'
 import { SiteSection } from './pages/admin/SiteSection'
 import { DataPage } from './pages/admin/DataPage'
@@ -69,6 +70,7 @@ export default function App() {
           <Route path="modules/feed/posts/new" element={<FeedPostEditor />} />
           <Route path="modules/feed/posts/:id" element={<FeedPostEditor />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="backups" element={<BackupsPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

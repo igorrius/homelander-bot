@@ -102,3 +102,19 @@ func apply(ctx context.Context, db *sql.DB, m migration, body string) error {
 	}
 	return tx.Commit()
 }
+
+// LatestVersion is the highest migration version in fsys.
+func LatestVersion(fsys fs.FS) (int, error) {
+	entries, err := fs.ReadDir(fsys, ".")
+	if err != nil {
+		return 0, fmt.Errorf("read migrations: %w", err)
+	}
+	latest := 0
+	for _, e := range entries {
+		if m := migrationName.FindStringSubmatch(e.Name()); m != nil {
+			v, _ := strconv.Atoi(m[1])
+			latest = max(latest, v)
+		}
+	}
+	return latest, nil
+}

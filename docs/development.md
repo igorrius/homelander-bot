@@ -95,6 +95,20 @@ The Vite dev server proxies `/api` and `/healthz` to `localhost:8080`. The sessi
   (the outbox worker loads the asset at send time). The fake Telegram in `cmd/homelander` records
   photos as `[photo] <caption>`.
 
+## Backups
+
+Locally the service backs `./data/homelander.db` up into `./data/backups` once a day, and right
+after the first start. `internal/backup` holds the snapshot, encryption, history and the scheduler;
+`homelander backup` and `homelander restore` are the command line. To try a restore on a
+throwaway copy (the restore needs the service stopped):
+
+```bash
+DATABASE_PATH=/tmp/hl/homelander.db ./homelander backup
+DATABASE_PATH=/tmp/hl/homelander.db ./homelander restore --from /tmp/hl/backups/<file> --yes
+```
+
+Details: [backups.md](backups.md).
+
 ## Deploying on Railway
 
 See [deploy-railway.md](deploy-railway.md): the infrastructure is a local, git-ignored

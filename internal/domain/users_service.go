@@ -37,6 +37,7 @@ type Repos struct {
 	LoginLinks    LoginLinkRepo
 	Modules       ModuleRepo
 	Feed          FeedRepo
+	Backups       BackupRepo
 }
 
 // Actor is who makes a change: a signed-in user, or nobody (the public, the bot).

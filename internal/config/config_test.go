@@ -194,3 +194,15 @@ func TestConfigMCPRedirects(t *testing.T) {
 	}
 	mustFail(t, required(map[string]string{"MCP_REDIRECT_URIS": "not a url"}), "MCP_REDIRECT_URIS")
 }
+
+func TestLoadBackup(t *testing.T) {
+	cfg := mustLoad(t, required(map[string]string{"DATABASE_PATH": "/data/homelander.db"}))
+	if cfg.BackupDir != "/data/backups" || cfg.BackupDisabled {
+		t.Errorf("defaults: BackupDir = %q, BackupDisabled = %v", cfg.BackupDir, cfg.BackupDisabled)
+	}
+	cfg = mustLoad(t, required(map[string]string{"BACKUP_DIR": "/mnt/usb/homelander", "BACKUP_DISABLED": "true"}))
+	if cfg.BackupDir != "/mnt/usb/homelander" || !cfg.BackupDisabled {
+		t.Errorf("override: BackupDir = %q, BackupDisabled = %v", cfg.BackupDir, cfg.BackupDisabled)
+	}
+	mustFail(t, required(map[string]string{"BACKUP_DISABLED": "sometimes"}), "BACKUP_DISABLED")
+}

@@ -11,12 +11,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
 
+	"github.com/igorrius/homelander-bot/internal/backup"
 	"github.com/igorrius/homelander-bot/internal/config"
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/httpapi"
@@ -46,7 +48,19 @@ func main() {
 	defer stop()
 	// After the first signal, restore default handling so a second one kills the process.
 	go func() { <-ctx.Done(); stop() }()
-	if err := run(ctx, os.Getenv, os.Stderr); err != nil {
+	args := os.Args[1:]
+	// A start command that repeats the binary ("/homelander restore …") on
+	// hosts that pass it as arguments to the image's entrypoint.
+	if len(args) > 0 && filepath.Base(args[0]) == "homelander" {
+		args = args[1:]
+	}
+	var err error
+	if len(args) > 0 {
+		err = command(ctx, args, os.Getenv, os.Stdout, os.Stderr)
+	} else {
+		err = run(ctx, os.Getenv, os.Stderr)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		stop()
 		os.Exit(1)
@@ -131,12 +145,15 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	auth.Messenger = bot
 
+	backups := &backup.Engine{DB: rawDB, R: repos, Dir: cfg.BackupDir, Now: now, Log: log, Scheduled: !cfg.BackupDisabled}
+	backupSvc := &domain.BackupService{R: repos, Now: now, Runner: backups, Dir: cfg.BackupDir, DisabledByEnv: cfg.BackupDisabled}
+
 	server := httpapi.New(cfg, httpapi.Deps{DB: rawDB, I18n: tr, Log: log, Static: web.Dist()})
 	server.WithSession(auth)
 	mcpAuth := &domain.McpAuthService{R: repos, Now: now, Allowed: domain.RedirectPolicy(cfg.MCPRedirectURIs),
 		Resource: strings.TrimRight(cfg.PublicURL.String(), "/") + httpapi.MCPPath}
 	api := httpapi.API{Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
+		Notifier: notifier, Modules: modules, Feed: feed, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
 	httpapi.RegisterPublic(server, api)
 	httpapi.RegisterAdmin(server, api)
 	httpapi.RegisterOAuth(server, api)
@@ -178,6 +195,10 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go cleanup(ctx, auth, users, notifier, log)
 	go worker.Run(ctx)
 	go leaveDue(ctx, chats, log)
+	if cfg.BackupDisabled {
+		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")
+	}
+	go backups.Run(ctx)
 
 	select {
 	case err := <-errc:
