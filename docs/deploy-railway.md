@@ -86,11 +86,16 @@ railway config plan   # should show no changes, or only the domain
 `PUBLIC_URL` follows the domain by itself (`https://${{RAILWAY_PUBLIC_DOMAIN}}`). Redeploy the
 service so it starts with the secrets and the domain.
 
-## 6. Turn on volume backups
+## 6. Backups
 
-Volume `homelander-data` → **Backups** → enable a **daily** schedule (and weekly, if you like). This
-is the minimum before residents' phone numbers are in the database (issue #26 tracks a fuller
-backup plan).
+The service backs the database up by itself into `/data/backups`: daily at 03:00 UTC from the first
+start. After step 8, open **Settings → Backups** in the admin panel and press **Create encryption
+key**. Keep the private key it shows outside Railway, for example in a password manager. Details and
+the restore procedure: [backups.md](backups.md).
+
+`/data/backups` is on the same volume as the database. Also turn on Railway's volume backups:
+volume `homelander-data` → **Backups** → a **daily** schedule (and weekly, if you like). They
+survive losing the volume's contents.
 
 ## 7. Check that it runs
 

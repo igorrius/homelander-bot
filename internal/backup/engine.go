@@ -51,7 +51,7 @@ func (e *Engine) Trigger() bool {
 // minute, and right away on start) and when Trigger asks.
 func (e *Engine) Run(ctx context.Context) {
 	e.init()
-	if n, err := e.R.Backups.Interrupt(ctx, e.Now(), "interrupted: the service stopped during the backup"); err != nil {
+	if n, err := e.R.Backups.Interrupt(ctx, e.Now(), "interrupted: the service stopped during the backup, or the database was restored from a backup taken during it"); err != nil {
 		e.Log.Warn("backup runs not checked", "err", err)
 	} else if n > 0 {
 		e.Log.Warn("unfinished backup runs marked failed", "count", n)

@@ -122,7 +122,7 @@ type Destination interface {
 
 | Destination | Settings (panel) | Secrets (env) | Retention | Notes |
 |---|---|---|---|---|
-| Local folder | path (default `backups/` next to the database) | — | yes | Always the first step; on the same disk it does not survive losing the disk. On a Pi it can be a USB disk or a NAS mount. |
+| Local folder | — (shown read-only) | `BACKUP_DIR` (default `backups/` next to the database) | yes | Always the first step; on the same disk it does not survive losing the disk. On a Pi it can be a USB disk or a NAS mount. |
 | S3-compatible | endpoint, region, bucket, prefix, path-style on/off | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | yes | R2, B2, MinIO, AWS, Railway buckets. Requires a key. The panel shows "keys set: yes/no" and a "Test connection" button. |
 | Telegram | a label; the file goes to the label's accepted chats | — (the bot token) | no | Requires a key. Bot API upload limit 50 MB: over it, the run reports the destination as failed. Old files are not deleted. |
 
@@ -142,6 +142,9 @@ One failed destination does not fail the others; the run records each result.
 
 - Settings: one JSON value `backup` in the existing `settings` table (no secrets there by its own
   rule): enabled, frequency, hour, retention, age public key, destination settings.
+- The local folder is set by the operator (`BACKUP_DIR`), not in the panel: where the process may
+  write is host configuration (a mounted disk), and an admin session should not pick paths on the
+  server.
 - New table `backup_runs`: id, started_at, finished_at, status (`ok`, `partial`, `failed`), file
   name, size, encrypted, per-destination results (JSON), error text. Old rows are trimmed with the
   hourly cleanup (keep 90 days).
@@ -197,7 +200,7 @@ The same binary, so it works in the distroless image without a shell:
 - An S3 bucket should be private, with a key limited to that bucket (the docs say how for R2 and
   B2). Pair it with bucket lifecycle rules if you want extra protection against deletion.
 - An admin can point S3 at a bucket they control, but the copy is encrypted to the configured
-  public key. Changing that key is audited and shown on the Overview page for a week.
+  public key. Changing that key is audited (the entry carries the new public key).
 
 ## Phases
 

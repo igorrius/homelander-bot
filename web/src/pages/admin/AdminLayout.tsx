@@ -2,6 +2,7 @@ import { AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColor
 import { useDisclosure } from '@mantine/hooks'
 import {
   IconBell,
+  IconDatabaseExport,
   IconBuildingCommunity,
   IconCheck,
   IconChevronDown,
@@ -80,6 +81,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
         { to: '/admin/data', icon: IconDatabase, label: t('admin.nav.data') },
         { to: '/admin/modules', icon: IconPuzzle, label: t('admin.nav.modules'), exact: true },
         { to: '/admin/notifications', icon: IconBell, label: t('admin.nav.notifications') },
+        { to: '/admin/backups', icon: IconDatabaseExport, label: t('admin.nav.backups') },
         { to: '/admin/statuses', icon: IconTags, label: t('admin.nav.statuses') },
         { to: '/admin/audit', icon: IconHistory, label: t('admin.nav.audit') },
       ],

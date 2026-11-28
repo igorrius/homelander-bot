@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -47,9 +48,15 @@ func main() {
 	defer stop()
 	// After the first signal, restore default handling so a second one kills the process.
 	go func() { <-ctx.Done(); stop() }()
+	args := os.Args[1:]
+	// A start command that repeats the binary ("/homelander restore …") on
+	// hosts that pass it as arguments to the image's entrypoint.
+	if len(args) > 0 && filepath.Base(args[0]) == "homelander" {
+		args = args[1:]
+	}
 	var err error
-	if len(os.Args) > 1 {
-		err = command(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
+	if len(args) > 0 {
+		err = command(ctx, args, os.Getenv, os.Stdout, os.Stderr)
 	} else {
 		err = run(ctx, os.Getenv, os.Stderr)
 	}
