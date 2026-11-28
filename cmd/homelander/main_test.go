@@ -71,6 +71,20 @@ func (f *fakeTelegram) SendPhoto(chat int64, _ gotgbot.InputFileOrString, o *got
 	return &gotgbot.Message{}, nil
 }
 
+// SendDocument records a file as a sent message with its name, marked "[file] ".
+func (f *fakeTelegram) SendDocument(chat int64, d gotgbot.InputFileOrString, o *gotgbot.SendDocumentOpts) (*gotgbot.Message, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	name := ""
+	if nf, ok := d.(*gotgbot.FileReader); ok {
+		name = nf.Name
+	}
+	text := "[file] " + name
+	f.sent = append(f.sent, text)
+	f.sentTo = append(f.sentTo, sentMsg{chat, o.MessageThreadId, text})
+	return &gotgbot.Message{}, nil
+}
+
 func (f *fakeTelegram) SetWebhook(string, *gotgbot.SetWebhookOpts) (bool, error) { return true, nil }
 func (f *fakeTelegram) DeleteWebhook(*gotgbot.DeleteWebhookOpts) (bool, error)   { return true, nil }
 

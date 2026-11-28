@@ -63,5 +63,8 @@
   },
   "feed": {
     "openInCabinet": "📰 Open in the cabinet"
+  },
+  "backup": {
+    "file_caption": "Homelander database backup {{.File}} ({{.Size}}). It is encrypted: only the private key from the panel opens it. To restore, see docs/backups.md."
   }
 }

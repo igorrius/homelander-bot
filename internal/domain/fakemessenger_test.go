@@ -2,12 +2,19 @@ package domain_test
 
 import (
 	"context"
+	"io"
 	"sync"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
 type sentMessage struct{ ChatID, Text string }
+
+type sentFile struct {
+	To            domain.Destination
+	Name, Caption string
+	Data          []byte
+}
 
 type sentTo struct {
 	To  domain.Destination
@@ -21,11 +28,40 @@ type fakeMessenger struct {
 	sent     []sentMessage
 	sends    []sentTo
 	sendErrs []error
+	files    []sentFile
 	left     []string
 	leaveErr error
 }
 
-var _ domain.Messenger = (*fakeMessenger)(nil)
+var (
+	_ domain.Messenger  = (*fakeMessenger)(nil)
+	_ domain.FileSender = (*fakeMessenger)(nil)
+)
+
+// SendFile records the file; it takes errors from sendErrs like Send.
+func (f *fakeMessenger) SendFile(_ context.Context, to domain.Destination, file domain.OutFile) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.sendErrs) > 0 {
+		err := f.sendErrs[0]
+		f.sendErrs = f.sendErrs[1:]
+		if err != nil {
+			return err
+		}
+	}
+	data, err := io.ReadAll(file.Data)
+	if err != nil {
+		return err
+	}
+	f.files = append(f.files, sentFile{to, file.Name, file.Caption, data})
+	return nil
+}
+
+func (f *fakeMessenger) sentFiles() []sentFile {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]sentFile(nil), f.files...)
+}
 
 func (f *fakeMessenger) Type() string   { return "telegram" }
 func (f *fakeMessenger) BotURL() string { return "https://t.me/test_bot" }

@@ -106,7 +106,8 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	e.backupDir = t.TempDir()
 	e.backups = &backup.Engine{DB: db.DB, R: r, Dir: e.backupDir, Now: clock, Log: silent}
 	e.api = httpapi.API{
-		Backups: &domain.BackupService{R: r, Now: clock, Runner: e.backups, Dir: e.backupDir},
+		Backups: &domain.BackupService{R: r, Now: clock, Runner: e.backups, Dir: e.backupDir,
+			Files: &domain.BackupFiles{N: notifier, Messengers: domain.Messengers{"telegram": e.msgr}}},
 		Users: &domain.UserService{R: r, Now: clock, Limits: limits, Region: "UA", PendingCap: 200, Locales: locs,
 			Secret: secret, Notifier: notifier, I18n: tr, PublicURL: "https://example.com", DefaultLocale: defLocale},
 		Chats:    &domain.ChatService{R: r, Now: clock, Messengers: domain.Messengers{"telegram": e.msgr}, Log: silent, LeaveGrace: 2 * time.Minute},

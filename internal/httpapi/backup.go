@@ -25,6 +25,16 @@ type backupSettingsDTO struct {
 	KeepMonthly int    `json:"keepMonthly"`
 	PublicKey   string `json:"publicKey"`
 	S3Enabled   bool   `json:"s3Enabled"`
+	// TelegramLabelID: 0 sends nothing to Telegram.
+	TelegramLabelID int64  `json:"telegramLabelId"`
+	TelegramEvery   string `json:"telegramEvery"`
+}
+
+// backupTelegramDTO is the label backup files go to and how many places it reaches.
+type backupTelegramDTO struct {
+	LabelID   int64  `json:"labelId"`
+	LabelName string `json:"labelName"`
+	Places    int    `json:"places"`
 }
 
 // backupS3DTO is the S3 storage set up in the environment; the keys are never
@@ -57,15 +67,16 @@ type backupRunDTO struct {
 }
 
 type backupStatusDTO struct {
-	Settings      backupSettingsDTO `json:"settings"`
-	Dir           string            `json:"dir"`
-	S3            *backupS3DTO      `json:"s3"`
-	DisabledByEnv bool              `json:"disabledByEnv"`
-	Runs          []backupRunDTO    `json:"runs"`
-	LastSuccessAt *time.Time        `json:"lastSuccessAt"`
-	NextAt        *time.Time        `json:"nextAt"`
-	Stale         bool              `json:"stale"`
-	Partial       bool              `json:"partial"`
+	Settings      backupSettingsDTO  `json:"settings"`
+	Dir           string             `json:"dir"`
+	S3            *backupS3DTO       `json:"s3"`
+	Telegram      *backupTelegramDTO `json:"telegram"`
+	DisabledByEnv bool               `json:"disabledByEnv"`
+	Runs          []backupRunDTO     `json:"runs"`
+	LastSuccessAt *time.Time         `json:"lastSuccessAt"`
+	NextAt        *time.Time         `json:"nextAt"`
+	Stale         bool               `json:"stale"`
+	Partial       bool               `json:"partial"`
 }
 
 func toBackupRun(r domain.BackupRun) backupRunDTO {
@@ -90,6 +101,9 @@ func (h handlerCtx) getBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	if st.S3 != nil {
 		out.S3 = &backupS3DTO{Endpoint: st.S3.Endpoint, Region: st.S3.Region, Bucket: st.S3.Bucket, Prefix: st.S3.Prefix, KeysSet: true}
+	}
+	if st.TelegramLabel != nil {
+		out.Telegram = &backupTelegramDTO{LabelID: st.TelegramLabel.ID, LabelName: st.TelegramLabel.Name, Places: st.TelegramPlaces}
 	}
 	if st.LastOK != nil {
 		out.LastSuccessAt = &st.LastOK.StartedAt

@@ -26,6 +26,7 @@ type API interface {
 	GetUpdates(opts *gotgbot.GetUpdatesOpts) ([]gotgbot.Update, error)
 	SendMessage(chatID int64, text string, opts *gotgbot.SendMessageOpts) (*gotgbot.Message, error)
 	SendPhoto(chatID int64, photo gotgbot.InputFileOrString, opts *gotgbot.SendPhotoOpts) (*gotgbot.Message, error)
+	SendDocument(chatID int64, document gotgbot.InputFileOrString, opts *gotgbot.SendDocumentOpts) (*gotgbot.Message, error)
 	SetWebhook(url string, opts *gotgbot.SetWebhookOpts) (bool, error)
 	DeleteWebhook(opts *gotgbot.DeleteWebhookOpts) (bool, error)
 	SetMyCommands(commands []gotgbot.BotCommand, opts *gotgbot.SetMyCommandsOpts) (bool, error)
@@ -85,6 +86,8 @@ type Bot struct {
 const (
 	SendTimeout  = 20 * time.Second
 	PhotoTimeout = 60 * time.Second
+	// FileTimeout is for documents up to Telegram's 50 MB on a slow uplink.
+	FileTimeout = 5 * time.Minute
 	// AmbiguousRetry is how long the outbox waits before resending after a
 	// send timed out: Telegram may have posted it already, so a quick resend
 	// would likely duplicate it in the chat.

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -24,13 +25,51 @@ type BackupSettings struct {
 	// S3Enabled sends backups to the S3 storage set up in the environment;
 	// it matters only when that storage is set up. On by default.
 	S3Enabled bool
+	// TelegramLabelID sends backup files to every chat, topic and person
+	// carrying the label; 0: not to Telegram.
+	TelegramLabelID int64
+	// TelegramEvery is how often a file goes there: "backup", "day" or "week".
+	TelegramEvery string
 }
 
 // DefaultBackupSettings apply until an admin saves the settings: daily at
 // 03:00 UTC, 7 daily, 4 weekly and 6 monthly copies, no encryption, copies
 // to S3 when S3 is set up.
 func DefaultBackupSettings() BackupSettings {
-	return BackupSettings{Enabled: true, EveryHours: 24, AtHour: 3, KeepDaily: 7, KeepWeekly: 4, KeepMonthly: 6, S3Enabled: true}
+	return BackupSettings{Enabled: true, EveryHours: 24, AtHour: 3, KeepDaily: 7, KeepWeekly: 4, KeepMonthly: 6, S3Enabled: true,
+		TelegramEvery: BackupEveryDay}
+}
+
+// How often backup files go to Telegram.
+const (
+	BackupEveryBackup = "backup"
+	BackupEveryDay    = "day"
+	BackupEveryWeek   = "week"
+)
+
+// BackupTelegramEvery are the allowed Telegram frequencies.
+var BackupTelegramEvery = []string{BackupEveryBackup, BackupEveryDay, BackupEveryWeek}
+
+// TelegramDue says whether a backup taken at now goes to Telegram, given when
+// a file last reached it: every backup, or the first of a UTC day or ISO week.
+func (s BackupSettings) TelegramDue(last *time.Time, now time.Time) bool {
+	if s.TelegramLabelID == 0 {
+		return false
+	}
+	if last == nil {
+		return true
+	}
+	l, n := last.UTC(), now.UTC()
+	switch s.TelegramEvery {
+	case BackupEveryBackup:
+		return true
+	case BackupEveryWeek:
+		ly, lw := l.ISOWeek()
+		ny, nw := n.ISOWeek()
+		return ly != ny || lw != nw
+	default:
+		return l.Format("2006-01-02") != n.Format("2006-01-02")
+	}
 }
 
 // BackupEveryHours are the allowed frequencies.
@@ -117,6 +156,9 @@ type BackupRepo interface {
 	// Interrupt marks runs still "running" as failed (the process stopped
 	// during them).
 	Interrupt(ctx context.Context, at time.Time, msg string) (int, error)
+	// LastDestOK is when the newest run that reached the destination with
+	// that name started; nil if none.
+	LastDestOK(ctx context.Context, name string) (*time.Time, error)
 	// CleanRuns deletes runs that started before t.
 	CleanRuns(ctx context.Context, before time.Time) (int, error)
 }
@@ -157,6 +199,10 @@ type BackupStatus struct {
 	Dir string
 	// S3 is the S3 storage set up in the environment; nil if none.
 	S3 *BackupS3Info
+	// TelegramLabel is the label backup files go to (nil: none, or it was
+	// deleted) and TelegramPlaces how many chats, topics and people it reaches.
+	TelegramLabel  *Label
+	TelegramPlaces int
 	// DisabledByEnv: BACKUP_DISABLED is set, nothing runs on schedule.
 	DisabledByEnv bool
 	Runs          []BackupRun
@@ -179,6 +225,8 @@ type BackupService struct {
 	// S3 and S3Tester are set when S3 storage is set up in the environment.
 	S3       *BackupS3Info
 	S3Tester BackupS3Tester
+	// Files counts the places a label reaches; nil: Telegram is not shown.
+	Files *BackupFiles
 }
 
 const backupRunsShown = 20
@@ -195,6 +243,20 @@ func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
 	}
 	if st.LastOK, err = s.R.Backups.LastOK(ctx); err != nil {
 		return st, err
+	}
+	if id := st.Settings.TelegramLabelID; id != 0 {
+		l, err := s.R.Labels.Get(ctx, id)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return st, err
+		}
+		if err == nil {
+			st.TelegramLabel = &l
+			if s.Files != nil {
+				if st.TelegramPlaces, err = s.Files.Places(ctx, id); err != nil {
+					return st, err
+				}
+			}
+		}
 	}
 	for _, r := range st.Runs {
 		if r.Status != BackupRunning {
@@ -214,6 +276,9 @@ func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
 // SaveSettings validates and stores the settings.
 func (s *BackupService) SaveSettings(ctx context.Context, in BackupSettings, a Actor) error {
 	in.PublicKey = strings.TrimSpace(in.PublicKey)
+	if in.TelegramEvery == "" {
+		in.TelegramEvery = BackupEveryDay
+	}
 	v := validation{}
 	if !slices.Contains(BackupEveryHours, in.EveryHours) {
 		v.add("everyHours", "invalid")
@@ -235,6 +300,16 @@ func (s *BackupService) SaveSettings(ctx context.Context, in BackupSettings, a A
 			v.add("publicKey", "invalid")
 		}
 	}
+	if !slices.Contains(BackupTelegramEvery, in.TelegramEvery) {
+		v.add("telegramEvery", "invalid")
+	}
+	if in.TelegramLabelID != 0 {
+		if _, err := s.R.Labels.Get(ctx, in.TelegramLabelID); errors.Is(err, ErrNotFound) {
+			v.add("telegramLabelId", "not_found")
+		} else if err != nil {
+			return err
+		}
+	}
 	if err := v.err(); err != nil {
 		return err
 	}
@@ -247,7 +322,8 @@ func (s *BackupService) SaveSettings(ctx context.Context, in BackupSettings, a A
 			return err
 		}
 		d := map[string]any{"enabled": in.Enabled, "everyHours": in.EveryHours, "atHour": in.AtHour,
-			"keepDaily": in.KeepDaily, "keepWeekly": in.KeepWeekly, "keepMonthly": in.KeepMonthly, "s3Enabled": in.S3Enabled}
+			"keepDaily": in.KeepDaily, "keepWeekly": in.KeepWeekly, "keepMonthly": in.KeepMonthly, "s3Enabled": in.S3Enabled,
+			"telegramLabelId": in.TelegramLabelID, "telegramEvery": in.TelegramEvery}
 		if old.PublicKey != in.PublicKey {
 			// The public key is not a secret; the entry shows which key backups now go to.
 			d["publicKey"] = in.PublicKey

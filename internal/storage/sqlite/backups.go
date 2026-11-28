@@ -25,6 +25,9 @@ type backupJSON struct {
 	KeepMonthly int    `json:"keepMonthly"`
 	PublicKey   string `json:"publicKey"`
 	S3Enabled   bool   `json:"s3Enabled"`
+	// TelegramLabelID and TelegramEvery: files to a label's places.
+	TelegramLabelID int64  `json:"telegramLabelId"`
+	TelegramEvery   string `json:"telegramEvery"`
 }
 
 type destJSON struct {
@@ -146,6 +149,23 @@ func (r Backups) LastOK(ctx context.Context) (*domain.BackupRun, error) {
 		return nil, err
 	}
 	return &run, nil
+}
+
+// LastDestOK is when the newest run that reached the named destination started.
+func (r Backups) LastDestOK(ctx context.Context, name string) (*time.Time, error) {
+	var raw string
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT started_at FROM backup_runs WHERE EXISTS (
+		SELECT 1 FROM json_each(backup_runs.destinations)
+		WHERE json_extract(value, '$.name') = ? AND json_extract(value, '$.ok') = 1)
+		ORDER BY started_at DESC, id DESC LIMIT 1`, name).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	t := parseTime(raw)
+	return &t, nil
 }
 
 // Interrupt fails the runs left "running".

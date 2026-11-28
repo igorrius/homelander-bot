@@ -106,3 +106,31 @@ func TestBackupS3(t *testing.T) {
 		t.Fatalf("denied test = %v", r)
 	}
 }
+
+func TestBackupTelegramSettings(t *testing.T) {
+	e := newAPIEnv(t)
+	_, tok := e.adminToken()
+	body := e.do("GET", "/api/v1/admin/backup", nil, tok, "").json()
+	settings := body["settings"].(map[string]any)
+	if settings["telegramLabelId"] != float64(0) || settings["telegramEvery"] != "day" || body["telegram"] != nil {
+		t.Fatalf("defaults = %v", body)
+	}
+	in := map[string]any{"enabled": true, "everyHours": 24, "atHour": 3, "keepDaily": 7, "keepWeekly": 4, "keepMonthly": 6,
+		"publicKey": "", "s3Enabled": true, "telegramLabelId": 999, "telegramEvery": "week"}
+	if r := e.do("PUT", "/api/v1/admin/backup/settings", in, tok, ""); r.Code != 422 || !strings.Contains(r.Body.String(), "telegramLabelId") {
+		t.Fatalf("unknown label %d %s", r.Code, r.Body)
+	}
+	label := domain.Label{Name: "backups"}
+	if err := e.r.Labels.Create(ctx, &label); err != nil {
+		t.Fatal(err)
+	}
+	in["telegramLabelId"] = label.ID
+	r := e.do("PUT", "/api/v1/admin/backup/settings", in, tok, "")
+	if r.Code != 200 {
+		t.Fatalf("put %d %s", r.Code, r.Body)
+	}
+	tg := r.json()["telegram"].(map[string]any)
+	if tg["labelName"] != "backups" || tg["places"] != float64(0) || r.json()["settings"].(map[string]any)["telegramEvery"] != "week" {
+		t.Fatalf("telegram = %v", r.json())
+	}
+}
