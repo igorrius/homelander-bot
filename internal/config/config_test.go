@@ -2,6 +2,8 @@ package config
 
 import (
 	"bytes"
+	"fmt"
+	"maps"
 	"log/slog"
 	"strings"
 	"testing"
@@ -205,4 +207,30 @@ func TestLoadBackup(t *testing.T) {
 		t.Errorf("override: BackupDir = %q, BackupDisabled = %v", cfg.BackupDir, cfg.BackupDisabled)
 	}
 	mustFail(t, required(map[string]string{"BACKUP_DISABLED": "sometimes"}), "BACKUP_DISABLED")
+}
+
+func TestLoadBackupS3(t *testing.T) {
+	cfg := mustLoad(t, required(nil))
+	if cfg.BackupS3.Configured() {
+		t.Errorf("S3 set up without variables: %+v", cfg.BackupS3)
+	}
+	s3 := map[string]string{
+		"BACKUP_S3_ENDPOINT": "s3.example.com", "BACKUP_S3_BUCKET": "test-bucket", "BACKUP_S3_PREFIX": "/community",
+		"BACKUP_S3_ACCESS_KEY_ID": "test-key-id", "BACKUP_S3_SECRET_ACCESS_KEY": "test-secret",
+	}
+	cfg = mustLoad(t, required(s3))
+	got := cfg.BackupS3
+	if !got.Configured() || got.Endpoint != "https://s3.example.com" || got.Prefix != "community/" || got.PathStyle != "auto" {
+		t.Errorf("BackupS3 = %+v", got)
+	}
+	if v := fmt.Sprint(cfg.LogValue()); strings.Contains(v, "test-secret") || strings.Contains(v, "test-key-id") {
+		t.Errorf("keys in the log: %s", v)
+	}
+	mustFail(t, required(map[string]string{"BACKUP_S3_BUCKET": "test-bucket"}), "BACKUP_S3_SECRET_ACCESS_KEY")
+	bad := maps.Clone(s3)
+	bad["BACKUP_S3_ENDPOINT"] = "https://s3.example.com/test-bucket"
+	mustFail(t, required(bad), "BACKUP_S3_ENDPOINT")
+	bad = maps.Clone(s3)
+	bad["BACKUP_S3_PATH_STYLE"] = "sideways"
+	mustFail(t, required(bad), "BACKUP_S3_PATH_STYLE")
 }

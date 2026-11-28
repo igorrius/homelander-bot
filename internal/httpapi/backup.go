@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -12,6 +13,7 @@ func registerBackup(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["GET /api/v1/admin/backup"] = h.getBackup
 	routes["PUT /api/v1/admin/backup/settings"] = h.putBackupSettings
 	routes["POST /api/v1/admin/backup/run"] = h.runBackup
+	routes["POST /api/v1/admin/backup/s3/test"] = h.testBackupS3
 }
 
 type backupSettingsDTO struct {
@@ -22,6 +24,17 @@ type backupSettingsDTO struct {
 	KeepWeekly  int    `json:"keepWeekly"`
 	KeepMonthly int    `json:"keepMonthly"`
 	PublicKey   string `json:"publicKey"`
+	S3Enabled   bool   `json:"s3Enabled"`
+}
+
+// backupS3DTO is the S3 storage set up in the environment; the keys are never
+// sent, only that they are set (they must be, for S3 to be set up).
+type backupS3DTO struct {
+	Endpoint string `json:"endpoint"`
+	Region   string `json:"region"`
+	Bucket   string `json:"bucket"`
+	Prefix   string `json:"prefix"`
+	KeysSet  bool   `json:"keysSet"`
 }
 
 type backupDestDTO struct {
@@ -46,6 +59,7 @@ type backupRunDTO struct {
 type backupStatusDTO struct {
 	Settings      backupSettingsDTO `json:"settings"`
 	Dir           string            `json:"dir"`
+	S3            *backupS3DTO      `json:"s3"`
 	DisabledByEnv bool              `json:"disabledByEnv"`
 	Runs          []backupRunDTO    `json:"runs"`
 	LastSuccessAt *time.Time        `json:"lastSuccessAt"`
@@ -73,6 +87,9 @@ func (h handlerCtx) getBackup(w http.ResponseWriter, r *http.Request) {
 	for _, run := range st.Runs {
 		out.Runs = append(out.Runs, toBackupRun(run))
 	}
+	if st.S3 != nil {
+		out.S3 = &backupS3DTO{Endpoint: st.S3.Endpoint, Region: st.S3.Region, Bucket: st.S3.Bucket, Prefix: st.S3.Prefix, KeysSet: true}
+	}
 	if st.LastOK != nil {
 		out.LastSuccessAt = &st.LastOK.StartedAt
 	}
@@ -98,4 +115,24 @@ func (h handlerCtx) runBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusAccepted)
+}
+
+type backupTestDTO struct {
+	OK    bool   `json:"ok"`
+	Error string `json:"error"`
+}
+
+// testBackupS3 answers 200 with the outcome: a failed test is a result for the
+// admin to read, not a failed request.
+func (h handlerCtx) testBackupS3(w http.ResponseWriter, r *http.Request) {
+	err := h.api.Backups.TestS3(r.Context())
+	if errors.Is(err, domain.ErrNotFound) {
+		h.fail(w, err)
+		return
+	}
+	out := backupTestDTO{OK: err == nil}
+	if err != nil {
+		out.Error = err.Error()
+	}
+	WriteJSON(w, http.StatusOK, out)
 }

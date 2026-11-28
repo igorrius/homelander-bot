@@ -24,6 +24,7 @@ type backupJSON struct {
 	KeepWeekly  int    `json:"keepWeekly"`
 	KeepMonthly int    `json:"keepMonthly"`
 	PublicKey   string `json:"publicKey"`
+	S3Enabled   bool   `json:"s3Enabled"`
 }
 
 type destJSON struct {

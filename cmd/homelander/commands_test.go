@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/igorrius/homelander-bot/internal/backup"
+	"github.com/igorrius/homelander-bot/internal/backup/s3fake"
+	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 )
 
@@ -84,5 +87,78 @@ func TestBackupAndRestoreCommands(t *testing.T) {
 	var name string
 	if err := db.QueryRowContext(ctx, `SELECT name FROM houses`).Scan(&name); err != nil || name != "before" {
 		t.Errorf("house after restore = %q, %v", name, err)
+	}
+}
+
+// TestRestoreFromS3 backs up with S3 set up, loses the local folder and the
+// database, and restores "s3:latest" with the key: the data comes back.
+func TestRestoreFromS3(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "homelander.db")
+	srv := s3fake.New(t, "test-bucket")
+	env := map[string]string{"DATABASE_PATH": dbPath, "BACKUP_S3_ENDPOINT": srv.URL, "BACKUP_S3_BUCKET": "test-bucket",
+		"BACKUP_S3_REGION": "us-east-1", "BACKUP_S3_PREFIX": "community", "BACKUP_S3_ACCESS_KEY_ID": "test-key-id",
+		"BACKUP_S3_SECRET_ACCESS_KEY": "test-secret"}
+	getenv := func(k string) string { return env[k] }
+
+	pub, priv, err := backup.Keygen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sqlite.Open(ctx, dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sqlite.Migrate(ctx, db, sqlite.Migrations); err != nil {
+		t.Fatal(err)
+	}
+	r := sqlite.NewRepos(sqlite.DB{DB: db})
+	s := domain.DefaultBackupSettings()
+	s.PublicKey = pub
+	if err := r.Backups.SaveSettings(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO houses (name, apartment_from, apartment_to) VALUES ('kept', 1, 2)`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+
+	var out, errOut bytes.Buffer
+	if err := command(ctx, []string{"backup"}, getenv, &out, &errOut); err != nil {
+		t.Fatalf("backup: %v\n%s", err, errOut.String())
+	}
+	name := strings.TrimSpace(out.String())
+	if _, ok := srv.Object("community/" + name); !ok {
+		t.Fatalf("%s not in S3: %v", name, srv.Keys())
+	}
+	out.Reset()
+	if err := command(ctx, []string{"backup", "list"}, getenv, &out, &errOut); err != nil || !strings.Contains(out.String(), "s3:"+name) {
+		t.Fatalf("list: %q, %v", out.String(), err)
+	}
+
+	// The disk is lost: no database, no local backups.
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	env["BACKUP_AGE_IDENTITY"] = priv
+	out.Reset()
+	if err := command(ctx, []string{"restore", "--from", "s3:latest", "--yes"}, getenv, &out, &errOut); err != nil {
+		t.Fatalf("restore: %v\n%s", err, out.String())
+	}
+	rdb, err := sql.Open("sqlite", "file:"+dbPath+"?mode=ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rdb.Close() }()
+	var house string
+	if err := rdb.QueryRowContext(ctx, `SELECT name FROM houses`).Scan(&house); err != nil || house != "kept" {
+		t.Errorf("house after restore = %q, %v", house, err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "*.download")); len(left) != 0 {
+		t.Errorf("download left behind: %v", left)
+	}
+	if err := command(ctx, []string{"restore", "--from", "s3:../etc/passwd", "--yes"}, getenv, &out, &errOut); err == nil {
+		t.Error("a name that is not a backup was accepted")
 	}
 }

@@ -217,27 +217,42 @@ func List(dir string) ([]File, error) {
 	}
 	var out []File
 	for _, e := range entries {
-		name := e.Name()
-		if e.IsDir() || !strings.HasPrefix(name, prefix) {
+		if e.IsDir() {
 			continue
 		}
-		stamp, encrypted := strings.TrimPrefix(name, prefix), false
-		switch {
-		case strings.HasSuffix(stamp, ageExt):
-			stamp, encrypted = strings.TrimSuffix(stamp, ageExt), true
-		case strings.HasSuffix(stamp, plainExt):
-			stamp = strings.TrimSuffix(stamp, plainExt)
-		default:
-			continue
+		if f, ok := ParseName(e.Name()); ok {
+			f.Path = filepath.Join(dir, f.Name)
+			out = append(out, f)
 		}
-		t, err := time.Parse(timeLayout, stamp)
-		if err != nil {
-			continue
-		}
-		out = append(out, File{Name: name, Path: filepath.Join(dir, name), Time: t, Encrypted: encrypted})
 	}
-	slices.SortFunc(out, func(a, b File) int { return b.Time.Compare(a.Time) })
+	sortNewestFirst(out)
 	return out, nil
+}
+
+// ParseName reads a backup's file name ("homelander-<time>.db[.age]"); false
+// for any other name.
+func ParseName(name string) (File, bool) {
+	if !strings.HasPrefix(name, prefix) {
+		return File{}, false
+	}
+	stamp, encrypted := strings.TrimPrefix(name, prefix), false
+	switch {
+	case strings.HasSuffix(stamp, ageExt):
+		stamp, encrypted = strings.TrimSuffix(stamp, ageExt), true
+	case strings.HasSuffix(stamp, plainExt):
+		stamp = strings.TrimSuffix(stamp, plainExt)
+	default:
+		return File{}, false
+	}
+	t, err := time.Parse(timeLayout, stamp)
+	if err != nil {
+		return File{}, false
+	}
+	return File{Name: name, Time: t, Encrypted: encrypted}, true
+}
+
+func sortNewestFirst(files []File) {
+	slices.SortFunc(files, func(a, b File) int { return b.Time.Compare(a.Time) })
 }
 
 // Retain picks the backups to keep from files (newest first): the newest
