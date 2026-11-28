@@ -19,6 +19,7 @@ import (
 	"github.com/PaulSonOfLars/gotgbot/v2"
 
 	"github.com/igorrius/homelander-bot/internal/backup"
+	"github.com/igorrius/homelander-bot/internal/buildinfo"
 	"github.com/igorrius/homelander-bot/internal/config"
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/httpapi"
@@ -174,7 +175,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
 	errc := make(chan error, 1)
 	go func() {
-		log.Info("listening", "addr", ln.Addr().String())
+		log.Info("listening", "addr", ln.Addr().String(), "version", buildinfo.Display())
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 			errc <- err
 		}

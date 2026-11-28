@@ -7,6 +7,16 @@ volume. The repository is public, so nothing about a particular deployment goes 
   the template [`docs/railway.example.ts`](railway.example.ts) and keep it on your computer;
 - secrets and personal data are typed into the Railway UI only.
 
+Choose where the service comes from (the `source` constant in step 3):
+
+- **A release** (`source = "image"`, recommended for a new community): Railway runs the published
+  image `ghcr.io/igorrius/homelander-bot` and installs fixes of the same minor line by itself. You
+  move to a new minor when you choose. See [upgrading.md](upgrading.md).
+- **`main`** (`source = "github"`): Railway builds every merge to `main`. It follows development
+  as it happens; this is how the project's own community runs.
+
+To run on your own server instead, see [deploy-docker.md](deploy-docker.md).
+
 ## What you need
 
 - A Railway account and the CLI (`railway login`).
@@ -40,15 +50,22 @@ volume. The repository is public, so nothing about a particular deployment goes 
 mkdir -p .railway && cp docs/railway.example.ts .railway/railway.ts
 ```
 
-In `.railway/railway.ts` set `projectName` to the project name exactly as in Railway (leave
-`domain` empty for now). Then:
+In `.railway/railway.ts`:
+
+- set `projectName` to the project name exactly as in Railway;
+- set `source` and, for `"image"`, `imageTag` to the newest release from the
+  [Releases page](https://github.com/igorrius/homelander-bot/releases) (without the `v`);
+- leave `domain` empty for now.
+
+Then:
 
 ```bash
 railway config plan
 ```
 
-Read the plan: it should create the service `homelander` (from GitHub `igorrius/homelander-bot`,
-branch `main`, built from the `Dockerfile`), the volume `homelander-data` mounted at `/data`, and
+Read the plan: it should create the service `homelander` (from the image
+`ghcr.io/igorrius/homelander-bot:<tag>`, or from GitHub `igorrius/homelander-bot` branch `main`
+built from the `Dockerfile`), the volume `homelander-data` mounted at `/data`, and
 the variables listed in `.railway/railway.ts`. Nothing should be deleted. Then:
 
 ```bash
@@ -135,8 +152,12 @@ survive losing the volume's contents.
 
 ## Updating
 
-Every merge into `main` deploys automatically once the GitHub checks pass. Database migrations run
-at start-up and only move forward.
+- **From a release:** Railway installs new patches of your minor line by itself. To move to a new
+  minor, read its upgrade notes, take a backup, change `imageTag`, then run `railway config plan`
+  and `railway config apply`. The steps are in [upgrading.md](upgrading.md).
+- **From `main`:** every merge into `main` deploys automatically once the GitHub checks pass.
+
+Database migrations run at start-up and only move forward.
 
 Before changing `.railway/railway.ts`, always run `railway config plan`. Never remove the volume
 from the file: Railway would delete it and the data with it. When the template in

@@ -8,13 +8,20 @@
 // TELEGRAM_WEBHOOK_SECRET, BOOTSTRAP_ADMIN_PHONE) are set in the Railway UI and
 // kept with preserve(): their values never enter this file.
 // Always run `railway config plan` before `railway config apply`.
-import { defineRailway, github, preserve, project, service, volume } from "railway/iac";
+import { defineRailway, github, image, preserve, project, service, volume } from "railway/iac";
 
 // The Railway project name, exactly as in the Railway UI.
 const projectName = "homelander";
 // The service domain once Railway generated it, e.g. "something.up.railway.app"; "" until then.
 const domain = "";
 const region = "europe-west4-drams3a";
+// Where the service comes from:
+// - "image": a published release from ghcr.io (recommended for a new community; docs/upgrading.md);
+// - "github": builds every merge to main from the repository (follows development).
+const source: "image" | "github" = "github";
+// With source "image": the release to run, e.g. "0.3.1". Railway then installs newer patches of
+// the same minor line by itself; change this to move to a new minor.
+const imageTag = "0.1.0";
 
 export default defineRailway(() => {
   // The SQLite database. Never remove it from this file: Railway would delete the data.
@@ -26,9 +33,18 @@ export default defineRailway(() => {
   });
 
   const app = service("homelander", {
-    // Deploys every push to main, only after the GitHub checks (.github/workflows/ci.yml) pass.
-    source: github("igorrius/homelander-bot", { branch: "main", checkSuites: true }),
-    build: { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
+    ...(source === "image"
+      ? {
+          // A release image; patch updates of the same minor line are applied automatically.
+          source: image(`ghcr.io/igorrius/homelander-bot:${imageTag}`, {
+            autoUpdates: { type: "patch", tagMode: "semver" },
+          }),
+        }
+      : {
+          // Deploys every push to main, only after the GitHub checks (.github/workflows/ci.yml) pass.
+          source: github("igorrius/homelander-bot", { branch: "main", checkSuites: true }),
+          build: { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
+        }),
     deploy: {
       healthcheckPath: "/healthz",
       healthcheckTimeout: 30,

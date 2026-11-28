@@ -1,0 +1,14 @@
+# Groups GitHub's generated release notes by PR label (docs/releasing.md).
+changelog:
+  exclude:
+    labels:
+      - skip-changelog
+  categories:
+    - title: Features
+      labels: [type:feature, enhancement]
+    - title: Fixes
+      labels: [type:bug, bug]
+    - title: Docs
+      labels: [type:docs, documentation]
+    - title: Other
+      labels: ["*"]

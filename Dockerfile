@@ -20,7 +20,15 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=web /src/web/dist ./web/dist
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/homelander ./cmd/homelander \
+# The version shown in the footers and the startup log. A release passes VERSION
+# (the tag) and COMMIT; Railway's build of main passes only its commit variable,
+# which it hands to a build that declares it.
+ARG VERSION
+ARG COMMIT
+ARG RAILWAY_GIT_COMMIT_SHA
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+    -ldflags="-s -w -X github.com/igorrius/homelander-bot/internal/buildinfo.Version=${VERSION} -X github.com/igorrius/homelander-bot/internal/buildinfo.Commit=${COMMIT:-$RAILWAY_GIT_COMMIT_SHA}" \
+    -o /out/homelander ./cmd/homelander \
  && mkdir -p /out/data
 
 FROM gcr.io/distroless/static-debian12:nonroot

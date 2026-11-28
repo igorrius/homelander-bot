@@ -1,6 +1,11 @@
 # Homelander build targets. Run `make help` for the list.
 SHELL := /bin/bash
 BINARY := homelander
+# The version stamped into the binary: the tag when HEAD is exactly on one.
+VERSION ?= $(shell git describe --tags --exact-match 2>/dev/null)
+COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null)
+PKG := github.com/igorrius/homelander-bot/internal/buildinfo
+LDFLAGS := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT)
 
 .PHONY: help web build test lint run docker clean
 
@@ -15,7 +20,7 @@ web: web/node_modules ## Build the web app into web/dist
 	cd web && npm run build
 
 build: web ## Build the binary with the web app embedded
-	CGO_ENABLED=0 go build -trimpath -o $(BINARY) ./cmd/homelander
+	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o $(BINARY) ./cmd/homelander
 
 test: web/node_modules ## Run Go and web tests
 	go test -race ./...
