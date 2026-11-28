@@ -51,7 +51,7 @@ func TestEnvExampleMatchesCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	line := regexp.MustCompile(`^#?\s?([A-Z][A-Z0-9_]+)=`)
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
