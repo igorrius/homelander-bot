@@ -46,3 +46,7 @@ go.work.sum
 
 # Superpowers scratch (brainstorm mockups, plan ledgers)
 .superpowers/
+
+# Release workflow output (CI only).
+/dist/
+/build/
