@@ -21,8 +21,8 @@ function run(over: Partial<BackupRun> = {}): BackupRun {
 
 function status(over: Partial<BackupStatus> = {}, settings: Partial<BackupStatus['settings']> = {}): BackupStatus {
   return {
-    settings: { enabled: true, everyHours: 24, atHour: 3, keepDaily: 7, keepWeekly: 4, keepMonthly: 6, publicKey: '', ...settings },
-    dir: '/data/backups', disabledByEnv: false, runs: [], lastSuccessAt: null, nextAt: '2026-11-29T03:00:00Z', stale: true, ...over,
+    settings: { enabled: true, everyHours: 24, atHour: 3, keepDaily: 7, keepWeekly: 4, keepMonthly: 6, publicKey: '', s3Enabled: true, ...settings },
+    dir: '/data/backups', s3: null, disabledByEnv: false, runs: [], lastSuccessAt: null, nextAt: '2026-11-29T03:00:00Z', stale: true, partial: false, ...over,
   }
 }
 
@@ -44,8 +44,10 @@ describe('BackupsPage', () => {
     const { user } = renderApp('/admin/backups')
     expect(await screen.findByText(uk.admin.backups.health.ok)).toBeInTheDocument()
     expect(screen.getByText(uk.admin.backups.health.encrypted)).toBeInTheDocument()
-    expect(screen.getByText('/data/backups')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: uk.admin.backups.tabs.storage }))
+    expect(await screen.findByText('/data/backups')).toBeInTheDocument()
     expect(screen.queryByText(uk.admin.backups.local.plain)).not.toBeInTheDocument()
+    expect(screen.getByText(/BACKUP_S3_ENDPOINT/)).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: uk.admin.backups.tabs.encryption }))
     expect(await screen.findByText(key)).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: uk.admin.backups.tabs.runs }))
@@ -106,6 +108,39 @@ describe('BackupsPage', () => {
     await waitFor(() =>
       expect(callsTo(calls, 'PUT /admin/backup/settings')[0]?.body).toEqual({ ...ok.settings, everyHours: 12 }),
     )
+  })
+
+  it('shows the S3 storage without keys and tests it', async () => {
+    const s3 = { endpoint: 'https://s3.example.com', region: '', bucket: 'test-bucket', prefix: 'community/', keysSet: true }
+    const copied = run({ destinations: [{ name: 'local', ok: true, error: '' }, { name: 's3', ok: true, error: '' }] })
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/backup': { body: { ...ok, s3, runs: [copied] } },
+      'POST /admin/backup/s3/test': { body: { ok: false, error: 'S3 upload: Access Denied. (AccessDenied)' } },
+      'PUT /admin/backup/settings': (req) => ({ body: { ...ok, s3, settings: req.body } }),
+    })
+    const { user } = renderApp('/admin/backups?tab=storage')
+    expect(await screen.findByText('test-bucket')).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.backups.s3.keysSet)).toBeInTheDocument()
+    expect(screen.queryByText(uk.admin.backups.s3.needsKey)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.admin.backups.s3.test }))
+    expect(await screen.findByText(/AccessDenied/)).toBeInTheDocument()
+    await user.click(screen.getByRole('switch', { name: uk.admin.backups.s3.enabled }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/backup/settings')[0]?.body).toEqual({ ...ok.settings, s3Enabled: false }))
+  })
+
+  it('says S3 needs an encryption key', async () => {
+    const s3 = { endpoint: 'https://s3.example.com', region: 'auto', bucket: 'test-bucket', prefix: '', keysSet: true }
+    const partial = run({ status: 'partial', encrypted: false, error: 's3: not sent: backups are not encrypted',
+      destinations: [{ name: 'local', ok: true, error: '' }, { name: 's3', ok: false, error: 'not sent' }] })
+    mockApi({ ...adminRoutes, 'GET /admin/backup': { body: status({ s3, runs: [partial], stale: false, partial: true, lastSuccessAt: partial.startedAt }) } })
+    const { user } = renderApp('/admin/backups?tab=storage')
+    expect(await screen.findByText(uk.admin.backups.s3.needsKey)).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.backups.lastPartial.replace(/ \(.*/, ''), { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.backups.health.partial)).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.backups.s3.notEncrypted)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.admin.backups.s3.toKey }))
+    expect(await screen.findByRole('button', { name: uk.admin.backups.key.create })).toBeInTheDocument()
   })
 
   it('runs a backup now', async () => {

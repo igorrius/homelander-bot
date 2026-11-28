@@ -3,6 +3,7 @@ package backup
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"os"
 	"sync"
@@ -26,6 +27,9 @@ type Engine struct {
 	Log *slog.Logger
 	// Scheduled false: only requested runs (BACKUP_DISABLED).
 	Scheduled bool
+	// S3 is where encrypted backups are copied after the local folder; nil
+	// when S3 is not set up. The settings' S3Enabled turns it off.
+	S3 Destination
 
 	once sync.Once
 	wake chan struct{}
@@ -124,6 +128,15 @@ func (e *Engine) RunOnce(ctx context.Context, trigger string) (domain.BackupRun,
 		} else if n > 0 {
 			e.Log.Info("old database backups removed", "count", n)
 		}
+		if e.S3 != nil && s.S3Enabled {
+			res := e.copyTo(ctx, e.S3, f, s)
+			run.Destinations = append(run.Destinations, res)
+			if !res.OK {
+				run.Status, run.Error = domain.BackupPartial, res.Name+": "+res.Error
+			}
+			finished = e.Now()
+			run.FinishedAt = &finished
+		}
 	}
 	// Record the outcome even if ctx was cancelled during the run.
 	rctx := context.WithoutCancel(ctx)
@@ -142,4 +155,31 @@ func (e *Engine) RunOnce(ctx context.Context, trigger string) (domain.BackupRun,
 		e.Log.Warn("old backup runs not removed", "err", cerr)
 	}
 	return run, err
+}
+
+// errNotEncrypted: a copy that leaves the server must be encrypted.
+var errNotEncrypted = errors.New("not sent: backups are not encrypted; set an encryption key first")
+
+// copyTo copies the finished backup f to d and prunes d with the same history
+// rules as the local folder. Only encrypted backups leave the server.
+func (e *Engine) copyTo(ctx context.Context, d Destination, f File, s domain.BackupSettings) domain.BackupDestResult {
+	res := domain.BackupDestResult{Name: d.Name()}
+	if !f.Encrypted {
+		res.Error = errNotEncrypted.Error()
+		e.Log.Warn("database backup not copied", "to", d.Name(), "err", errNotEncrypted)
+		return res
+	}
+	if err := d.Put(ctx, f); err != nil {
+		res.Error = err.Error()
+		e.Log.Error("database backup not copied", "to", d.Name(), "file", f.Name, "err", err)
+		return res
+	}
+	res.OK = true
+	e.Log.Info("database backup copied", "to", d.Name(), "file", f.Name)
+	if n, err := PruneAt(ctx, d, s.KeepDaily, s.KeepWeekly, s.KeepMonthly); err != nil {
+		e.Log.Warn("old database backups not removed", "at", d.Name(), "err", err)
+	} else if n > 0 {
+		e.Log.Info("old database backups removed", "at", d.Name(), "count", n)
+	}
+	return res
 }

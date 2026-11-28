@@ -315,6 +315,7 @@
       "backup": {
         "offTitle": "Database backups are off",
         "staleTitle": "Database backups are not working",
+        "partialTitle": "Database backups do not reach every storage",
         "open": "Open backup settings"
       }
     },
@@ -661,7 +662,7 @@
         "keep": "How many to keep"
       },
       "local": {
-        "title": "Where backups are stored",
+        "title": "Local folder",
         "hint": "Set by the server's BACKUP_DIR variable. On the same disk as the database it does not survive losing that disk: point it at another disk, or copy the files elsewhere.",
         "plain": "Files in this folder are not encrypted."
       },
@@ -686,11 +687,13 @@
           "manual": "Admin",
           "cli": "Command line"
         },
-        "description": "The last 20 backups, newest first."
+        "description": "The last 20 backups, newest first.",
+        "copiedS3": "Copied to S3"
       },
       "health": {
         "ok": "Backups are working",
         "stale": "Backups are not working",
+        "partial": "Backups work only partly",
         "off": "Backups are off",
         "encrypted": "Encrypted",
         "plain": "Not encrypted"
@@ -698,7 +701,31 @@
       "tabs": {
         "schedule": "Schedule",
         "encryption": "Encryption",
+        "storage": "Storage",
         "runs": "Runs"
+      },
+      "lastPartial": "The last backup was only partly saved ({{at}})",
+      "s3": {
+        "title": "S3 storage",
+        "off": "Not set up. To keep backups off the server, set these variables on the server (see docs/backups.md):",
+        "on": "Every encrypted backup is copied here after the local folder. The same number of copies is kept.",
+        "enabled": "Send backups to S3",
+        "endpoint": "Address",
+        "bucket": "Bucket",
+        "prefix": "Folder in the bucket",
+        "region": "Region",
+        "keys": "Access keys",
+        "keysSet": "set",
+        "auto": "auto",
+        "fromEnv": "The connection is set by the server's BACKUP_S3_* variables; the keys are not shown here.",
+        "needsKey": "Only encrypted backups go to S3. Create an encryption key, or no copies will be sent there.",
+        "toKey": "Go to encryption",
+        "test": "Test connection",
+        "testOk": "The connection works: a test file was written, found and deleted.",
+        "lastCopy": "Last copy to S3",
+        "lastCopyOk": "sent {{at}}",
+        "lastCopyFailed": "failed {{at}}",
+        "notEncrypted": "No copy was sent to S3: backups are not encrypted. Create an encryption key."
       }
     }
   },

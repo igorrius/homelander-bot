@@ -148,6 +148,13 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 
 	backups := &backup.Engine{DB: rawDB, R: repos, Dir: cfg.BackupDir, Now: now, Log: log, Scheduled: !cfg.BackupDisabled}
 	backupSvc := &domain.BackupService{R: repos, Now: now, Runner: backups, Dir: cfg.BackupDir, DisabledByEnv: cfg.BackupDisabled}
+	if cfg.BackupS3.Configured() {
+		s3, err := backup.NewS3(backup.S3Config(cfg.BackupS3), nil)
+		if err != nil {
+			return err
+		}
+		backups.S3, backupSvc.S3Tester, backupSvc.S3 = s3, s3, s3Info(cfg.BackupS3)
+	}
 
 	server := httpapi.New(cfg, httpapi.Deps{DB: rawDB, I18n: tr, Log: log, Static: web.Dist()})
 	server.WithSession(auth)

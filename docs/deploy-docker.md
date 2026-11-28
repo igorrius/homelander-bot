@@ -87,8 +87,10 @@ Follow steps 8 and 9 of [deploy-railway.md](deploy-railway.md#8-become-the-first
 ## Backups
 
 The service backs itself up into the volume (`/data/backups`) every day. Create an encryption key
-on the **Backups** page and copy the backups off the machine now and then. Everything about
-backups and restoring is in [backups.md](backups.md).
+on the **Backups** page, then keep copies off the machine: add the `BACKUP_S3_*` variables of a
+private S3-compatible bucket to `.env` ([S3 storage](backups.md#s3-storage)), or copy the folder
+elsewhere with your usual tools. Everything about backups and restoring is in
+[backups.md](backups.md).
 
 The volume `homelander-data` holds all data. `docker compose down` keeps it; `docker compose down -v`
 deletes it.

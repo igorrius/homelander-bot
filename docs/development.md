@@ -107,6 +107,11 @@ DATABASE_PATH=/tmp/hl/homelander.db ./homelander backup
 DATABASE_PATH=/tmp/hl/homelander.db ./homelander restore --from /tmp/hl/backups/<file> --yes
 ```
 
+S3 lives in `internal/backup/s3.go` (minio-go). Tests never touch the network: `internal/backup/s3fake`
+is an in-memory S3 server. To try S3 by hand, run MinIO locally
+(`docker run -p 9000:9000 minio/minio server /data`), create a bucket, and set `BACKUP_S3_ENDPOINT=http://localhost:9000`,
+`BACKUP_S3_PATH_STYLE=path` and MinIO's keys.
+
 Details: [backups.md](backups.md).
 
 ## Deploying on Railway

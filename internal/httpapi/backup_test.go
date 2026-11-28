@@ -1,15 +1,19 @@
 package httpapi_test
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/igorrius/homelander-bot/internal/backup"
+	"github.com/igorrius/homelander-bot/internal/backup/s3fake"
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
 func TestBackupRoutesNeedAdmin(t *testing.T) {
 	e := newAPIEnv(t)
 	resident := e.login(e.mkUser("+380501234567"))
-	for _, rt := range [][2]string{{"GET", "/api/v1/admin/backup"}, {"PUT", "/api/v1/admin/backup/settings"}, {"POST", "/api/v1/admin/backup/run"}} {
+	for _, rt := range [][2]string{{"GET", "/api/v1/admin/backup"}, {"PUT", "/api/v1/admin/backup/settings"}, {"POST", "/api/v1/admin/backup/run"},
+		{"POST", "/api/v1/admin/backup/s3/test"}} {
 		if r := e.do(rt[0], rt[1], "{}", "", ""); r.Code != 401 {
 			t.Errorf("%s %s anonymous = %d", rt[0], rt[1], r.Code)
 		}
@@ -64,5 +68,41 @@ func TestBackupRunNow(t *testing.T) {
 	// The engine is not running here, so the first request is still queued.
 	if r := e.do("POST", "/api/v1/admin/backup/run", nil, tok, ""); r.Code != 409 {
 		t.Fatalf("second run %d %s", r.Code, r.Body)
+	}
+}
+
+func TestBackupS3(t *testing.T) {
+	e := newAPIEnv(t)
+	_, tok := e.adminToken()
+	body := e.do("GET", "/api/v1/admin/backup", nil, tok, "").json()
+	if body["s3"] != nil || body["settings"].(map[string]any)["s3Enabled"] != true {
+		t.Fatalf("without S3 = %v", body)
+	}
+	if r := e.do("POST", "/api/v1/admin/backup/s3/test", nil, tok, ""); r.Code != 404 {
+		t.Fatalf("test without S3 = %d", r.Code)
+	}
+
+	srv := s3fake.New(t, "test-bucket")
+	s3, err := backup.NewS3(backup.S3Config{Endpoint: srv.URL, Region: "us-east-1", Bucket: "test-bucket", PathStyle: "path",
+		AccessKeyID: "test-key-id", SecretAccessKey: "test-secret"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.api.Backups.S3 = &domain.BackupS3Info{Endpoint: srv.URL, Bucket: "test-bucket"}
+	e.api.Backups.S3Tester = s3
+	r := e.do("GET", "/api/v1/admin/backup", nil, tok, "")
+	if strings.Contains(r.Body.String(), "test-secret") || strings.Contains(r.Body.String(), "test-key-id") {
+		t.Fatalf("keys in the answer: %s", r.Body)
+	}
+	got := r.json()["s3"].(map[string]any)
+	if got["bucket"] != "test-bucket" || got["keysSet"] != true {
+		t.Fatalf("s3 = %v", got)
+	}
+	if r := e.do("POST", "/api/v1/admin/backup/s3/test", nil, tok, "").json(); r["ok"] != true {
+		t.Fatalf("test = %v", r)
+	}
+	srv.Deny(true)
+	if r := e.do("POST", "/api/v1/admin/backup/s3/test", nil, tok, "").json(); r["ok"] != false || !strings.Contains(r["error"].(string), "AccessDenied") {
+		t.Fatalf("denied test = %v", r)
 	}
 }

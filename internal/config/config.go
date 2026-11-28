@@ -71,6 +71,78 @@ type Config struct {
 	// BackupDisabled stops scheduled backups whatever the panel says (for a
 	// staging copy of production data).
 	BackupDisabled bool
+	// BackupS3 is the S3-compatible storage backups are copied to; zero when
+	// not set up.
+	BackupS3 BackupS3
+}
+
+// BackupS3 is where backups are copied off the server. All of it comes from
+// the environment, not the panel: a restore on a new host needs it before any
+// database exists, and an admin session should not pick where data goes.
+type BackupS3 struct {
+	// Endpoint is the storage's URL, such as https://s3.example.com.
+	Endpoint string
+	// Region; "" lets the client ask the storage.
+	Region string
+	Bucket string
+	// Prefix is put before every object name; "" or ending with "/".
+	Prefix string
+	// PathStyle: "auto", "path" or "virtual" (bucket in the host name).
+	PathStyle       string
+	AccessKeyID     string
+	SecretAccessKey string
+}
+
+// Configured says whether S3 is set up.
+func (s BackupS3) Configured() bool { return s.Bucket != "" }
+
+// LoadBackupS3 reads the BACKUP_S3_* variables. All of the endpoint, bucket and
+// both keys are needed once any of them is set. The backup and restore
+// commands use it without loading the rest of the configuration.
+func LoadBackupS3(getenv func(string) string) (BackupS3, error) {
+	get := func(k string) string { return strings.TrimSpace(getenv(k)) }
+	s := BackupS3{
+		Endpoint:        get("BACKUP_S3_ENDPOINT"),
+		Region:          get("BACKUP_S3_REGION"),
+		Bucket:          get("BACKUP_S3_BUCKET"),
+		Prefix:          strings.TrimLeft(get("BACKUP_S3_PREFIX"), "/"),
+		PathStyle:       strings.ToLower(get("BACKUP_S3_PATH_STYLE")),
+		AccessKeyID:     get("BACKUP_S3_ACCESS_KEY_ID"),
+		SecretAccessKey: get("BACKUP_S3_SECRET_ACCESS_KEY"),
+	}
+	if s.Endpoint == "" && s.Bucket == "" && s.AccessKeyID == "" && s.SecretAccessKey == "" {
+		return BackupS3{}, nil
+	}
+	var errs []error
+	for _, kv := range [][2]string{{"BACKUP_S3_ENDPOINT", s.Endpoint}, {"BACKUP_S3_BUCKET", s.Bucket},
+		{"BACKUP_S3_ACCESS_KEY_ID", s.AccessKeyID}, {"BACKUP_S3_SECRET_ACCESS_KEY", s.SecretAccessKey}} {
+		if kv[1] == "" {
+			errs = append(errs, fmt.Errorf("%s is required when S3 backups are set up", kv[0]))
+		}
+	}
+	if s.Endpoint != "" {
+		if !strings.Contains(s.Endpoint, "://") {
+			s.Endpoint = "https://" + s.Endpoint
+		}
+		u, err := url.Parse(s.Endpoint)
+		if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || (u.Path != "" && u.Path != "/") {
+			errs = append(errs, errors.New("BACKUP_S3_ENDPOINT must be the storage's address such as https://s3.example.com, without the bucket"))
+		}
+	}
+	if s.Prefix != "" && !strings.HasSuffix(s.Prefix, "/") {
+		s.Prefix += "/"
+	}
+	switch s.PathStyle {
+	case "":
+		s.PathStyle = "auto"
+	case "auto", "path", "virtual":
+	default:
+		errs = append(errs, errors.New("BACKUP_S3_PATH_STYLE must be auto, path or virtual"))
+	}
+	if err := errors.Join(errs...); err != nil {
+		return BackupS3{}, err
+	}
+	return s, nil
 }
 
 // Load reads and validates the configuration. All problems are reported
@@ -185,6 +257,11 @@ func Load(getenv func(string) string) (Config, error) {
 	default:
 		errs = append(errs, errors.New("BACKUP_DISABLED must be true or false"))
 	}
+	if s3, err := LoadBackupS3(getenv); err != nil {
+		errs = append(errs, err)
+	} else {
+		cfg.BackupS3 = s3
+	}
 
 	if err := cfg.LogLevel.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
 		errs = append(errs, errors.New("LOG_LEVEL must be debug, info, warn or error"))
@@ -255,5 +332,9 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("TrustProxy", c.TrustProxy),
 		slog.String("BackupDir", c.BackupDir),
 		slog.Bool("BackupDisabled", c.BackupDisabled),
+		slog.String("BackupS3Endpoint", c.BackupS3.Endpoint),
+		slog.String("BackupS3Bucket", c.BackupS3.Bucket),
+		slog.String("BackupS3AccessKeyID", secret(c.BackupS3.AccessKeyID)),
+		slog.String("BackupS3SecretAccessKey", secret(c.BackupS3.SecretAccessKey)),
 	)
 }

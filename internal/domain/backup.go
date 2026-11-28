@@ -21,12 +21,16 @@ type BackupSettings struct {
 	// PublicKey is the age recipient ("age1…") backups are encrypted to; ""
 	// stores them unencrypted. The private key never reaches the server.
 	PublicKey string
+	// S3Enabled sends backups to the S3 storage set up in the environment;
+	// it matters only when that storage is set up. On by default.
+	S3Enabled bool
 }
 
 // DefaultBackupSettings apply until an admin saves the settings: daily at
-// 03:00 UTC, 7 daily, 4 weekly and 6 monthly copies, no encryption.
+// 03:00 UTC, 7 daily, 4 weekly and 6 monthly copies, no encryption, copies
+// to S3 when S3 is set up.
 func DefaultBackupSettings() BackupSettings {
-	return BackupSettings{Enabled: true, EveryHours: 24, AtHour: 3, KeepDaily: 7, KeepWeekly: 4, KeepMonthly: 6}
+	return BackupSettings{Enabled: true, EveryHours: 24, AtHour: 3, KeepDaily: 7, KeepWeekly: 4, KeepMonthly: 6, S3Enabled: true}
 }
 
 // BackupEveryHours are the allowed frequencies.
@@ -108,7 +112,7 @@ type BackupRepo interface {
 	Runs(ctx context.Context, limit int) ([]BackupRun, error)
 	// LastStarted is when the newest run started (any outcome); nil if none.
 	LastStarted(ctx context.Context) (*time.Time, error)
-	// LastOK is the newest run that succeeded; nil if none.
+	// LastOK is the newest run that wrote a backup (ok or partial); nil if none.
 	LastOK(ctx context.Context) (*BackupRun, error)
 	// Interrupt marks runs still "running" as failed (the process stopped
 	// during them).
@@ -131,18 +135,38 @@ type BackupRunner interface {
 	Trigger() bool
 }
 
+// BackupS3Info describes the S3 storage set up in the environment, without
+// the keys.
+type BackupS3Info struct {
+	Endpoint string
+	Region   string
+	Bucket   string
+	Prefix   string
+}
+
+// BackupS3Tester checks the S3 connection by writing, listing and deleting a
+// tiny object.
+type BackupS3Tester interface {
+	Test(ctx context.Context, at time.Time) error
+}
+
 // BackupStatus is what the admin panel shows.
 type BackupStatus struct {
 	Settings BackupSettings
 	// Dir is the local folder (set by the operator, not in the panel).
 	Dir string
+	// S3 is the S3 storage set up in the environment; nil if none.
+	S3 *BackupS3Info
 	// DisabledByEnv: BACKUP_DISABLED is set, nothing runs on schedule.
 	DisabledByEnv bool
 	Runs          []BackupRun
 	LastOK        *BackupRun
 	Next          *time.Time
-	// Stale: backups are on but none succeeded within two periods.
+	// Stale: backups are on but none was written within two periods.
 	Stale bool
+	// Partial: the newest finished run wrote the local copy but did not reach
+	// every destination.
+	Partial bool
 }
 
 // BackupService manages the backup settings and reports their health.
@@ -152,13 +176,16 @@ type BackupService struct {
 	Runner        BackupRunner
 	Dir           string
 	DisabledByEnv bool
+	// S3 and S3Tester are set when S3 storage is set up in the environment.
+	S3       *BackupS3Info
+	S3Tester BackupS3Tester
 }
 
 const backupRunsShown = 20
 
 // Status returns the settings, the recent runs and the health.
 func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
-	st := BackupStatus{Dir: s.Dir, DisabledByEnv: s.DisabledByEnv}
+	st := BackupStatus{Dir: s.Dir, DisabledByEnv: s.DisabledByEnv, S3: s.S3}
 	var err error
 	if st.Settings, err = s.R.Backups.Settings(ctx); err != nil {
 		return st, err
@@ -168,6 +195,12 @@ func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
 	}
 	if st.LastOK, err = s.R.Backups.LastOK(ctx); err != nil {
 		return st, err
+	}
+	for _, r := range st.Runs {
+		if r.Status != BackupRunning {
+			st.Partial = r.Status == BackupPartial
+			break
+		}
 	}
 	if st.Settings.Enabled && !s.DisabledByEnv {
 		now := s.Now()
@@ -214,7 +247,7 @@ func (s *BackupService) SaveSettings(ctx context.Context, in BackupSettings, a A
 			return err
 		}
 		d := map[string]any{"enabled": in.Enabled, "everyHours": in.EveryHours, "atHour": in.AtHour,
-			"keepDaily": in.KeepDaily, "keepWeekly": in.KeepWeekly, "keepMonthly": in.KeepMonthly}
+			"keepDaily": in.KeepDaily, "keepWeekly": in.KeepWeekly, "keepMonthly": in.KeepMonthly, "s3Enabled": in.S3Enabled}
 		if old.PublicKey != in.PublicKey {
 			// The public key is not a secret; the entry shows which key backups now go to.
 			d["publicKey"] = in.PublicKey
@@ -231,4 +264,15 @@ func (s *BackupService) RunNow(ctx context.Context, a Actor) error {
 	}
 	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: ActBackupRequested,
 		Target: BackupTarget, Details: a.AuditDetails(nil), IP: a.IP})
+}
+
+// TestS3 checks the S3 connection. ErrNotFound: no S3 storage is set up. The
+// returned error otherwise is the storage's answer, for the admin to read.
+func (s *BackupService) TestS3(ctx context.Context) error {
+	if s.S3Tester == nil {
+		return ErrNotFound
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	return s.S3Tester.Test(ctx, s.Now())
 }
