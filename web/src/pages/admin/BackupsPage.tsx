@@ -2,6 +2,7 @@ import {
   Alert,
   Anchor,
   Badge,
+  Box,
   Button,
   Card,
   Checkbox,
@@ -11,19 +12,36 @@ import {
   Loader,
   Modal,
   NumberInput,
+  Paper,
   Select,
   SimpleGrid,
   Stack,
   Switch,
   Table,
+  Tabs,
   Text,
   Textarea,
   TextInput,
+  ThemeIcon,
   Title,
 } from '@mantine/core'
-import { IconDatabaseExport, IconDownload, IconFolder, IconKey, IconLock, IconLockOpen } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import {
+  IconAlertTriangle,
+  IconCircleCheck,
+  IconClock,
+  IconDatabaseExport,
+  IconDownload,
+  IconFolder,
+  IconHistory,
+  IconKey,
+  IconLock,
+  IconLockOpen,
+  IconPlayerPause,
+  type Icon,
+} from '@tabler/icons-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
 import { useBackup, useRunBackup, useSaveBackupSettings, type BackupRun, type BackupSettings, type BackupStatus } from '../../api/backup'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
@@ -33,7 +51,7 @@ import { formatDateTime, formatSize } from '../../lib/format'
 
 const statusColor: Record<BackupRun['status'], string> = { ok: 'teal', partial: 'orange', failed: 'red', running: 'blue' }
 
-/** "03:00 UTC" with the admin's local time when it differs. */
+/** "03:00 UTC" with the admin's local time in brackets when it differs. */
 function hourLabel(h: number, lang: string): string {
   const utc = `${String(h).padStart(2, '0')}:00 UTC`
   const d = new Date(Date.UTC(2026, 0, 1, h))
@@ -41,47 +59,117 @@ function hourLabel(h: number, lang: string): string {
   return d.getTimezoneOffset() === 0 ? utc : `${utc} (${local})`
 }
 
-function StatusCard({ st }: { st: BackupStatus }) {
-  const { t, i18n } = useTranslation()
-  const run = useRunBackup()
-  const latest = st.runs[0]
-  const conflict = run.error?.code === 'conflict'
+/** A card section heading in the style of the Modules page: icon tile, title, one line of description. */
+function Section({ icon: IconC, color = 'teal', title, description, children }: { icon: Icon; color?: string; title: string; description?: string; children: ReactNode }) {
   return (
-    <Card withBorder padding="md">
-      <Stack>
-        {st.disabledByEnv && <Alert color="orange">{t('admin.backups.disabledByEnv')}</Alert>}
-        {!st.settings.enabled ? (
-          <Alert color="orange">{t('admin.backups.off')}</Alert>
-        ) : st.stale ? (
-          <Alert color="red">{st.lastSuccessAt ? t('admin.backups.stale') : t('admin.backups.never')}</Alert>
-        ) : null}
-        {latest?.status === 'failed' && (
-          <Alert color="red" title={t('admin.backups.lastFailed', { at: formatDateTime(latest.startedAt, i18n.language) })}>
-            {latest.error}
-          </Alert>
-        )}
-        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+    <Card withBorder padding="lg">
+      <Stack gap="md">
+        <Group gap="sm" wrap="nowrap" align="flex-start">
+          <ThemeIcon variant="light" size={40} radius="md" color={color} aria-hidden>
+            <IconC size={22} stroke={1.6} />
+          </ThemeIcon>
+          <Stack gap={2} style={{ minWidth: 0 }}>
+            <Title order={3} size="h4">
+              {title}
+            </Title>
+            {description && (
+              <Text size="sm" c="dimmed">
+                {description}
+              </Text>
+            )}
+          </Stack>
+        </Group>
+        {children}
+      </Stack>
+    </Card>
+  )
+}
+
+function RunNowButton({ st }: { st: BackupStatus }) {
+  const { t } = useTranslation()
+  const run = useRunBackup()
+  const running = st.runs[0]?.status === 'running'
+  return (
+    <Stack gap={4} align="flex-end">
+      <Button leftSection={<IconDatabaseExport size={18} />} loading={run.isPending || running} onClick={() => run.mutate()}>
+        {t('admin.backups.runNow')}
+      </Button>
+      {run.isError && (
+        <Text size="xs" c={run.error.code === 'conflict' ? 'orange' : 'red'}>
+          {run.error.code === 'conflict' ? t('admin.backups.queued') : errorText(t, run.error)}
+        </Text>
+      )}
+    </Stack>
+  )
+}
+
+/** The page's summary: is the data protected right now, and since when. */
+function Health({ st }: { st: BackupStatus }) {
+  const { t, i18n } = useTranslation()
+  const off = !st.settings.enabled || st.disabledByEnv
+  const state = off ? 'off' : st.stale ? 'stale' : 'ok'
+  const look: Record<typeof state, { color: string; icon: Icon }> = {
+    ok: { color: 'teal', icon: IconCircleCheck },
+    stale: { color: 'red', icon: IconAlertTriangle },
+    off: { color: 'orange', icon: IconPlayerPause },
+  }
+  const IconC = look[state].icon
+  const latest = st.runs[0]
+  const encrypted = st.settings.publicKey !== ''
+  const detail =
+    state === 'off'
+      ? st.disabledByEnv
+        ? t('admin.backups.disabledByEnv')
+        : t('admin.backups.off')
+      : state === 'stale'
+        ? st.lastSuccessAt
+          ? t('admin.backups.stale')
+          : t('admin.backups.never')
+        : null
+  return (
+    <Card withBorder padding="lg">
+      <Stack gap="md">
+        <Group gap="md" wrap="nowrap" align="flex-start">
+          <ThemeIcon variant="light" size={48} radius="md" color={look[state].color} aria-hidden>
+            <IconC size={26} stroke={1.6} />
+          </ThemeIcon>
+          <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
+            <Group gap="xs">
+              <Title order={2} size="h3">
+                {t(`admin.backups.health.${state}`)}
+              </Title>
+              <Badge variant="light" color={encrypted ? 'teal' : 'yellow'} leftSection={encrypted ? <IconLock size={12} /> : <IconLockOpen size={12} />}>
+                {encrypted ? t('admin.backups.health.encrypted') : t('admin.backups.health.plain')}
+              </Badge>
+            </Group>
+            {detail && (
+              <Text size="sm" c="dimmed">
+                {detail}
+              </Text>
+            )}
+          </Stack>
+        </Group>
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="md">
           <Stack gap={2}>
-            <Text size="sm" c="dimmed">
+            <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t('admin.backups.lastSuccess')}
             </Text>
             <Text fw={600}>{st.lastSuccessAt ? formatDateTime(st.lastSuccessAt, i18n.language) : '—'}</Text>
           </Stack>
           <Stack gap={2}>
-            <Text size="sm" c="dimmed">
+            <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t('admin.backups.next')}
             </Text>
             <Text fw={600}>{st.nextAt ? formatDateTime(st.nextAt, i18n.language) : '—'}</Text>
           </Stack>
         </SimpleGrid>
-        <Group justify="space-between">
-          <Text size="sm" c={conflict ? 'orange' : run.isError ? 'red' : 'dimmed'}>
-            {conflict ? t('admin.backups.queued') : run.isError ? errorText(t, run.error) : latest?.status === 'running' ? t('admin.backups.running') : ''}
-          </Text>
-          <Button leftSection={<IconDatabaseExport size={18} />} loading={run.isPending} onClick={() => run.mutate()}>
-            {t('admin.backups.runNow')}
-          </Button>
-        </Group>
+        {latest?.status === 'failed' && (
+          <Alert color="red" variant="light" title={t('admin.backups.lastFailed', { at: formatDateTime(latest.startedAt, i18n.language) })}>
+            <Text size="sm" style={{ wordBreak: 'break-word' }}>
+              {latest.error}
+            </Text>
+          </Alert>
+        )}
       </Stack>
     </Card>
   )
@@ -188,7 +276,8 @@ function CheckKey({ publicKey }: { publicKey: string }) {
   )
 }
 
-function KeyCard({ settings }: { settings: BackupSettings }) {
+
+function KeySection({ settings }: { settings: BackupSettings }) {
   const { t } = useTranslation()
   const save = useSaveBackupSettings()
   const [creating, setCreating] = useState(false)
@@ -197,192 +286,272 @@ function KeyCard({ settings }: { settings: BackupSettings }) {
   const setKey = (publicKey: string) => save.mutate({ ...settings, publicKey }, { onSuccess: () => setCreating(false) })
   const hasKey = settings.publicKey !== ''
   return (
-    <Card withBorder padding="md">
-      <Stack>
-        <Group gap="xs">
-          {hasKey ? <IconLock size={20} /> : <IconLockOpen size={20} />}
-          <Title order={3} size="h4">
-            {t('admin.backups.key.title')}
-          </Title>
-        </Group>
-        {hasKey ? (
-          <>
-            <Text size="sm">{t('admin.backups.key.on')}</Text>
+    <Section icon={hasKey ? IconLock : IconLockOpen} color={hasKey ? 'teal' : 'yellow'} title={t('admin.backups.key.title')}
+      description={hasKey ? t('admin.backups.key.on') : t('admin.backups.key.none')}>
+      {hasKey ? (
+        <>
+          <Stack gap={4}>
+            <Text size="sm" fw={500}>
+              {t('admin.backups.key.public')}
+            </Text>
             <Code block style={{ wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
               {settings.publicKey}
             </Code>
-            <Alert color="blue" p="xs">{t('admin.backups.key.keepIt')}</Alert>
-            {checking ? <CheckKey publicKey={settings.publicKey} /> : null}
-            <Group>
-              {!checking && (
-                <Button variant="default" leftSection={<IconKey size={18} />} onClick={() => setChecking(true)}>
-                  {t('admin.backups.key.checkOpen')}
-                </Button>
-              )}
-              <ConfirmButton variant="default" color="orange" message={t('admin.backups.key.replaceWarning')} onConfirm={() => setCreating(true)}>
-                {t('admin.backups.key.replace')}
-              </ConfirmButton>
-            </Group>
-          </>
-        ) : (
-          <>
-            <Alert color="yellow">{t('admin.backups.key.none')}</Alert>
-            <Group>
-              <Button leftSection={<IconKey size={18} />} onClick={() => setCreating(true)}>
-                {t('admin.backups.key.create')}
+          </Stack>
+          <Alert color="blue" variant="light" icon={<IconKey size={18} />}>
+            {t('admin.backups.key.keepIt')}
+          </Alert>
+          {checking && <CheckKey publicKey={settings.publicKey} />}
+          <Group gap="sm">
+            {!checking && (
+              <Button variant="default" leftSection={<IconKey size={18} />} onClick={() => setChecking(true)}>
+                {t('admin.backups.key.checkOpen')}
               </Button>
-            </Group>
-          </>
-        )}
-        {message && <Alert color="red">{message}</Alert>}
-      </Stack>
+            )}
+            <ConfirmButton variant="default" color="orange" message={t('admin.backups.key.replaceWarning')} onConfirm={() => setCreating(true)}>
+              {t('admin.backups.key.replace')}
+            </ConfirmButton>
+          </Group>
+        </>
+      ) : (
+        <Group>
+          <Button leftSection={<IconKey size={18} />} onClick={() => setCreating(true)}>
+            {t('admin.backups.key.create')}
+          </Button>
+        </Group>
+      )}
+      {message && <Alert color="red">{message}</Alert>}
       <CreateKeyModal opened={creating} onClose={() => setCreating(false)} onSave={setKey} saving={save.isPending} />
-    </Card>
+    </Section>
   )
 }
 
-function ScheduleCard({ settings }: { settings: BackupSettings }) {
+function ScheduleSection({ settings }: { settings: BackupSettings }) {
   const { t, i18n } = useTranslation()
   const save = useSaveBackupSettings()
   const [draft, setDraft] = useState(settings)
   const { message, fields } = useApiErrors(save.error)
   const set = <K extends keyof BackupSettings>(k: K, v: BackupSettings[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const num = (v: string | number) => (typeof v === 'number' ? v : Number.parseInt(v, 10) || 0)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(settings)
+  const keep = (k: 'keepDaily' | 'keepWeekly' | 'keepMonthly', min: number) => (
+    <NumberInput hideControls min={min} max={100} label={t(`admin.backups.schedule.${k}`)} value={draft[k]}
+      onChange={(v) => set(k, num(v))} error={fields[k]} />
+  )
   return (
-    <Card withBorder padding="md">
-      <Stack>
-        <Title order={3} size="h4">
-          {t('admin.backups.schedule.title')}
-        </Title>
-        <Switch label={t('admin.backups.schedule.enabled')} checked={draft.enabled} onChange={(e) => set('enabled', e.currentTarget.checked)} />
-        <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <Select label={t('admin.backups.schedule.every')} allowDeselect={false} value={String(draft.everyHours)}
-            data={[6, 12, 24].map((h) => ({ value: String(h), label: t(`admin.backups.schedule.every${h}`) }))}
-            onChange={(v) => v && set('everyHours', Number(v))} error={fields.everyHours} />
-          <Select label={t('admin.backups.schedule.at')} description={t('admin.backups.schedule.atHint')} allowDeselect={false} value={String(draft.atHour)}
-            data={Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: hourLabel(h, i18n.language) }))}
-            onChange={(v) => v && set('atHour', Number(v))} error={fields.atHour} />
+    <Section icon={IconClock} title={t('admin.backups.schedule.title')} description={t('admin.backups.schedule.description')}>
+      <Switch label={t('admin.backups.schedule.enabled')} checked={draft.enabled} onChange={(e) => set('enabled', e.currentTarget.checked)} />
+      <SimpleGrid cols={{ base: 1, sm: 2 }} maw={560}>
+        <Select label={t('admin.backups.schedule.every')} allowDeselect={false} value={String(draft.everyHours)} disabled={!draft.enabled}
+          data={[6, 12, 24].map((h) => ({ value: String(h), label: t(`admin.backups.schedule.every${h}`) }))}
+          onChange={(v) => v && set('everyHours', Number(v))} error={fields.everyHours} />
+        <Select label={t('admin.backups.schedule.at')} allowDeselect={false} value={String(draft.atHour)} disabled={!draft.enabled}
+          data={Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: hourLabel(h, i18n.language) }))}
+          onChange={(v) => v && set('atHour', Number(v))} error={fields.atHour} />
+      </SimpleGrid>
+      <Stack gap={6}>
+        <Text size="sm" fw={500}>
+          {t('admin.backups.schedule.keep')}
+        </Text>
+        <SimpleGrid cols={3} spacing="sm" maw={400}>
+          {keep('keepDaily', 1)}
+          {keep('keepWeekly', 0)}
+          {keep('keepMonthly', 0)}
         </SimpleGrid>
-        <Text size="sm" c="dimmed">
+        <Text size="xs" c="dimmed" maw={560}>
           {t('admin.backups.schedule.keepHint')}
         </Text>
-        <SimpleGrid cols={3}>
-          <NumberInput label={t('admin.backups.schedule.keepDaily')} min={1} max={100} value={draft.keepDaily} onChange={(v) => set('keepDaily', num(v))} error={fields.keepDaily} />
-          <NumberInput label={t('admin.backups.schedule.keepWeekly')} min={0} max={100} value={draft.keepWeekly} onChange={(v) => set('keepWeekly', num(v))} error={fields.keepWeekly} />
-          <NumberInput label={t('admin.backups.schedule.keepMonthly')} min={0} max={100} value={draft.keepMonthly} onChange={(v) => set('keepMonthly', num(v))} error={fields.keepMonthly} />
-        </SimpleGrid>
-        {message && <Alert color="red">{message}</Alert>}
-        {save.isSuccess && <Text size="sm" c="teal">{t('common.saved')}</Text>}
-        <Group justify="flex-end">
-          {/* The key is changed only in its own card. */}
-          <Button loading={save.isPending} onClick={() => save.mutate({ ...draft, publicKey: settings.publicKey })}>
-            {t('common.save')}
-          </Button>
-        </Group>
       </Stack>
-    </Card>
+      {message && <Alert color="red">{message}</Alert>}
+      <Group justify="flex-end" gap="sm">
+        {save.isSuccess && !dirty && (
+          <Text size="sm" c="teal">
+            {t('common.saved')}
+          </Text>
+        )}
+        {/* The key is changed only on its own tab. */}
+        <Button disabled={!dirty} loading={save.isPending} onClick={() => save.mutate({ ...draft, publicKey: settings.publicKey })}>
+          {t('common.save')}
+        </Button>
+      </Group>
+    </Section>
   )
 }
 
-function LocalCard({ dir, encrypted }: { dir: string; encrypted: boolean }) {
+function FolderSection({ dir, encrypted }: { dir: string; encrypted: boolean }) {
   const { t } = useTranslation()
   return (
-    <Card withBorder padding="md">
-      <Stack gap="xs">
-        <Group gap="xs">
-          <IconFolder size={20} />
-          <Title order={3} size="h4">
-            {t('admin.backups.local.title')}
-          </Title>
-        </Group>
-        <Code block>{dir}</Code>
-        <Text size="sm" c="dimmed">
-          {t('admin.backups.local.hint')}
+    <Section icon={IconFolder} color="gray" title={t('admin.backups.local.title')} description={t('admin.backups.local.hint')}>
+      <Code block style={{ wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
+        {dir}
+      </Code>
+      {!encrypted && (
+        <Text size="sm" c="orange">
+          {t('admin.backups.local.plain')}
         </Text>
-        {!encrypted && <Text size="sm" c="orange">{t('admin.backups.local.plain')}</Text>}
-      </Stack>
-    </Card>
+      )}
+    </Section>
   )
 }
 
-function RunsCard({ runs }: { runs: BackupRun[] }) {
+function RunStatus({ run }: { run: BackupRun }) {
+  const { t } = useTranslation()
+  return (
+    <Badge color={statusColor[run.status]} variant="light">
+      {t(`admin.backups.runs.statuses.${run.status}`)}
+    </Badge>
+  )
+}
+
+function RunFile({ run }: { run: BackupRun }) {
+  const { t } = useTranslation()
+  if (!run.file) return null
+  return (
+    <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
+      {run.encrypted ? <IconLock size={14} aria-label={t('admin.backups.runs.encrypted')} /> : <IconLockOpen size={14} aria-label={t('admin.backups.runs.plain')} />}
+      <Text size="xs" ff="monospace" truncate="end" title={run.file}>
+        {run.file}
+      </Text>
+    </Group>
+  )
+}
+
+function RunsSection({ runs }: { runs: BackupRun[] }) {
   const { t, i18n } = useTranslation()
   return (
-    <Card withBorder padding="md">
-      <Stack gap="xs">
-        <Title order={3} size="h4">
-          {t('admin.backups.runs.title')}
-        </Title>
-        {runs.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            {t('admin.backups.runs.empty')}
-          </Text>
-        ) : (
-          <Table.ScrollContainer minWidth={560}>
-            <Table>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{t('admin.backups.runs.at')}</Table.Th>
-                  <Table.Th>{t('admin.backups.runs.status')}</Table.Th>
-                  <Table.Th>{t('admin.backups.runs.trigger')}</Table.Th>
-                  <Table.Th>{t('admin.backups.runs.file')}</Table.Th>
-                  <Table.Th>{t('admin.backups.runs.size')}</Table.Th>
+    <Section icon={IconHistory} color="gray" title={t('admin.backups.runs.title')} description={t('admin.backups.runs.description')}>
+      {runs.length === 0 ? (
+        <Text size="sm" c="dimmed">
+          {t('admin.backups.runs.empty')}
+        </Text>
+      ) : (
+        <>
+          {/* Wide screens: a table. */}
+          <Table visibleFrom="sm" verticalSpacing="sm" layout="fixed">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th w={150}>{t('admin.backups.runs.at')}</Table.Th>
+                <Table.Th w={130}>{t('admin.backups.runs.status')}</Table.Th>
+                <Table.Th w={140}>{t('admin.backups.runs.trigger')}</Table.Th>
+                <Table.Th>{t('admin.backups.runs.file')}</Table.Th>
+                <Table.Th w={90} ta="right">{t('admin.backups.runs.size')}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {runs.map((r) => (
+                <Table.Tr key={r.id}>
+                  <Table.Td>{formatDateTime(r.startedAt, i18n.language)}</Table.Td>
+                  <Table.Td>
+                    <RunStatus run={r} />
+                  </Table.Td>
+                  <Table.Td>{t(`admin.backups.runs.triggers.${r.trigger}`)}</Table.Td>
+                  <Table.Td>
+                    {r.error ? (
+                      <Text size="xs" c="red" lineClamp={2} title={r.error}>
+                        {r.error}
+                      </Text>
+                    ) : (
+                      <RunFile run={r} />
+                    )}
+                  </Table.Td>
+                  <Table.Td ta="right">{r.size ? formatSize(r.size) : ''}</Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {runs.map((r) => (
-                  <Table.Tr key={r.id}>
-                    <Table.Td>{formatDateTime(r.startedAt, i18n.language)}</Table.Td>
-                    <Table.Td>
-                      <Badge color={statusColor[r.status]} variant="light">
-                        {t(`admin.backups.runs.statuses.${r.status}`)}
-                      </Badge>
-                      {r.error && (
-                        <Text size="xs" c="red">
-                          {r.error}
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td>{t(`admin.backups.runs.triggers.${r.trigger}`)}</Table.Td>
-                    <Table.Td>
-                      <Group gap={4} wrap="nowrap">
-                        {r.file && (r.encrypted ? <IconLock size={14} aria-label={t('admin.backups.runs.encrypted')} /> : <IconLockOpen size={14} aria-label={t('admin.backups.runs.plain')} />)}
-                        <Text size="sm" ff="monospace">
-                          {r.file}
-                        </Text>
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>{r.size ? formatSize(r.size) : ''}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-        )}
-      </Stack>
-    </Card>
+              ))}
+            </Table.Tbody>
+          </Table>
+          {/* Narrow screens: one block per run. */}
+          <Stack hiddenFrom="sm" gap="xs">
+            {runs.map((r) => (
+              <Paper key={r.id} withBorder radius="md" p="sm">
+                <Stack gap={6}>
+                  <Group justify="space-between" wrap="nowrap">
+                    <Text size="sm" fw={500}>
+                      {formatDateTime(r.startedAt, i18n.language)}
+                    </Text>
+                    <RunStatus run={r} />
+                  </Group>
+                  <Group justify="space-between" wrap="nowrap" gap="xs">
+                    <Text size="xs" c="dimmed">
+                      {t(`admin.backups.runs.triggers.${r.trigger}`)}
+                    </Text>
+                    {r.size > 0 && (
+                      <Text size="xs" c="dimmed">
+                        {formatSize(r.size)}
+                      </Text>
+                    )}
+                  </Group>
+                  {r.error ? (
+                    <Text size="xs" c="red" style={{ wordBreak: 'break-word' }}>
+                      {r.error}
+                    </Text>
+                  ) : (
+                    <RunFile run={r} />
+                  )}
+                </Stack>
+              </Paper>
+            ))}
+          </Stack>
+        </>
+      )}
+    </Section>
   )
 }
 
-/** Database backups: health, "back up now", the encryption key, the schedule, the folder and the last runs. */
+type Tab = 'schedule' | 'encryption' | 'runs'
+
+function TabIcon({ icon: IconC }: { icon: Icon }) {
+  return (
+    <Box visibleFrom="sm" lh={0}>
+      <IconC size={16} />
+    </Box>
+  )
+}
+
+/** Database backups: the health summary on top; schedule, encryption and the run history in tabs. */
 export function BackupsPage() {
   const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = (['encryption', 'runs'] as const).find((x) => x === params.get('tab')) ?? 'schedule'
   const status = useBackup()
   const st = status.data
   return (
-    <Stack maw={880}>
-      <PageHeader icon={IconDatabaseExport} title={t('admin.backups.title')} description={t('admin.backups.description')} />
+    <Stack maw={960}>
+      <PageHeader icon={IconDatabaseExport} title={t('admin.backups.title')} description={t('admin.backups.description')}
+        actions={st && <RunNowButton st={st} />} />
       {status.isPending ? (
         <Loader />
       ) : status.isError ? (
         <Alert color="red">{errorText(t, status.error)}</Alert>
       ) : st ? (
         <>
-          <StatusCard st={st} />
-          <KeyCard settings={st.settings} />
-          <ScheduleCard key={JSON.stringify(st.settings)} settings={st.settings} />
-          <LocalCard dir={st.dir} encrypted={st.settings.publicKey !== ''} />
-          <RunsCard runs={st.runs} />
+          <Health st={st} />
+          <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'schedule' }, { replace: true })} keepMounted={false}>
+            {/* One row on phones too: icons only from "sm" up, so the three labels fit. */}
+            <Tabs.List mb="lg" style={{ flexWrap: 'nowrap' }}>
+              <Tabs.Tab value="schedule" leftSection={<TabIcon icon={IconClock} />}>
+                {t('admin.backups.tabs.schedule')}
+              </Tabs.Tab>
+              <Tabs.Tab value="encryption" leftSection={<TabIcon icon={st.settings.publicKey ? IconLock : IconLockOpen} />}
+                rightSection={!st.settings.publicKey && <Badge size="xs" circle color="yellow">!</Badge>}>
+                {t('admin.backups.tabs.encryption')}
+              </Tabs.Tab>
+              <Tabs.Tab value="runs" leftSection={<TabIcon icon={IconHistory} />}>
+                {t('admin.backups.tabs.runs')}
+              </Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="schedule">
+              <Stack>
+                <ScheduleSection key={JSON.stringify(st.settings)} settings={st.settings} />
+                <FolderSection dir={st.dir} encrypted={st.settings.publicKey !== ''} />
+              </Stack>
+            </Tabs.Panel>
+            <Tabs.Panel value="encryption">
+              <KeySection settings={st.settings} />
+            </Tabs.Panel>
+            <Tabs.Panel value="runs">
+              <RunsSection runs={st.runs} />
+            </Tabs.Panel>
+          </Tabs>
         </>
       ) : null}
     </Stack>
