@@ -279,6 +279,26 @@ Ukrainian is the default; write both languages for your own texts.
   or `files: reserved_page_name (path=admin.html)`.
 - To change a live site: `page_list_versions` → `page_get_version` of the published one →
   `page_copy_to_draft` → `page_update_draft` with only the files you change → give the admin the
-  `admin_url`.
+  `admin_url`. A copy may come from a template an admin uploaded without the credit (section 8):
+  your first `page_update_draft` must then add it to every page.
 - The admin opens `admin_url`, previews the draft in the real header and frame, and publishes it.
   Tell them what you changed and what to check.
+
+## 8. Credit: "Powered by homelander-bot"
+
+Every page (every root `*.html`) must show a visible link **Powered by homelander-bot** to
+`{{repo_url}}`, opening in a new tab. Put it near the bottom; small is fine, and style it to fit
+your design, but never hide it (no `display:none`, no zero size or opacity, no text the colour of
+the background). The text is the same in both languages.
+
+```html
+<footer class="credit">
+  <a href="{{repo_url}}" target="_blank" rel="noopener">Powered by homelander-bot</a>
+</footer>
+```
+
+What counts: an `<a>` whose `href` is exactly that address (a trailing `/` is fine) and whose text
+contains `homelander-bot`. `page_create_draft` and `page_update_draft` check the draft as it will be
+after the call and refuse it otherwise, naming every page that lacks it:
+`validation failed: files: missing_credit (path=contacts.html,index.html)`. Files in folders
+(`parts/menu.html`) are not pages and are not checked.

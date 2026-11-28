@@ -64,6 +64,19 @@ export interface Site {
   pages: string[]
   /** Public data items shown as cards on the built-in page, in order. */
   homeItems: HomeItem[]
+  /** The build the server runs. */
+  build: BuildInfo
+}
+
+export interface BuildInfo {
+  /** What people see: the tag, else the short commit, else "dev". */
+  version: string
+  /** Full commit SHA, or "" when unknown. */
+  commit: string
+  /** That build on GitHub (a tag's tree or a commit); "" for a dev build. */
+  url: string
+  /** The repository the build comes from. */
+  repoUrl: string
 }
 
 export interface HomeItem {

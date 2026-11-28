@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/igorrius/homelander-bot/internal/buildinfo"
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
@@ -24,6 +25,11 @@ func TestSiteDefaults(t *testing.T) {
 	}
 	if _, ok := v["communityName"].(map[string]any); !ok {
 		t.Errorf("communityName = %#v", v["communityName"])
+	}
+	b, _ := v["build"].(map[string]any)
+	if b["version"] != buildinfo.Display() || b["commit"] != buildinfo.FullCommit() || b["url"] != buildinfo.Link() ||
+		b["repoUrl"] != "https://github.com/igorrius/homelander-bot" {
+		t.Errorf("build = %#v", v["build"])
 	}
 }
 

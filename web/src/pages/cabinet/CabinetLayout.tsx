@@ -8,6 +8,7 @@ import { useMe, useSite } from '../../api/public'
 import { isSectionActive, useCabinetSections } from '../../cabinet/sections'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { Account, Brand } from '../../components/SiteHeader'
+import { VersionFooter } from '../../components/VersionFooter'
 import { useLocalized } from '../../lib/localized'
 
 /** Mantine's "sm" breakpoint: a sidebar from here up, a bottom bar below. */
@@ -131,6 +132,9 @@ export function CabinetLayout() {
       <AppShell.Main bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))">
         <Container size={640} px={0} py={{ base: 'xs', sm: 'md' }}>
           <Outlet />
+          <Box mt="xl" pb="md">
+            <VersionFooter />
+          </Box>
         </Container>
       </AppShell.Main>
     </AppShell>

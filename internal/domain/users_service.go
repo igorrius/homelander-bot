@@ -40,6 +40,9 @@ type Repos struct {
 	Backups       BackupRepo
 }
 
+// ViaMCP is Actor.Via for writes made by an agent through MCP.
+const ViaMCP = "mcp"
+
 // Actor is who makes a change: a signed-in user, or nobody (the public, the bot).
 type Actor struct {
 	UserID *int64

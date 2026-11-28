@@ -50,3 +50,15 @@ func Display() string {
 	}
 	return "dev"
 }
+
+// Link is where Display points on GitHub: the tag's tree, else the commit,
+// else "" for a dev build.
+func Link() string {
+	if Version != "" {
+		return RepoURL + "/tree/" + Version
+	}
+	if c := FullCommit(); c != "" {
+		return RepoURL + "/commit/" + c
+	}
+	return ""
+}

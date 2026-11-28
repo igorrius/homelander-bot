@@ -11,6 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/igorrius/homelander-bot/internal/buildinfo"
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
@@ -18,7 +19,11 @@ import (
 // and it is the resource GuideURI.
 //
 //go:embed guide.md
-var Guide string
+var guideSource string
+
+// Guide is the page guide with the repository address of this build (a fork
+// shows its own).
+var Guide = strings.ReplaceAll(guideSource, "{{repo_url}}", buildinfo.RepoURL)
 
 // GuideURI is the MCP resource of the page guide.
 const GuideURI = "homelander://guide/page"
@@ -170,7 +175,7 @@ func (t tools) addPages(s *mcp.Server) {
 			return out, nil
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "page_create_draft", Description: "Create a new draft version from files (index.html required; every other root *.html is a page at /<name>). Returns the admin_url where an admin previews and publishes it; you cannot publish."},
+	mcp.AddTool(s, &mcp.Tool{Name: "page_create_draft", Description: "Create a new draft version from files (index.html required; every other root *.html is a page at /<name>; every page must carry the \"Powered by homelander-bot\" link, see page_guide section 8). Returns the admin_url where an admin previews and publishes it; you cannot publish."},
 		handler(t, func(ctx context.Context, a domain.Actor, in createDraftIn) (draftOut, error) {
 			files, err := toFileInputs(in.Files)
 			if err != nil {

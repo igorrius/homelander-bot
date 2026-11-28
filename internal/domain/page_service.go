@@ -162,6 +162,15 @@ func (s *PageService) CreateDraft(ctx context.Context, in []PageFileInput, note 
 	if err := checkTotals(sizes); err != nil {
 		return PageVersion{}, err
 	}
+	if a.Via == ViaMCP {
+		content := map[string][]byte{}
+		for _, f := range files {
+			content[f.Path] = f.Data
+		}
+		if err := checkCredit(content); err != nil {
+			return PageVersion{}, err
+		}
+	}
 	now := s.Now()
 	v := PageVersion{Status: PageDraft, Note: note, CreatedBy: a.UserID, CreatedVia: a.Client, CreatedAt: now, UpdatedAt: now}
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -209,6 +218,26 @@ func (s *PageService) PutFiles(ctx context.Context, id int64, put []PageFileInpu
 		}
 		if err := checkTotals(sizes); err != nil {
 			return err
+		}
+		if a.Via == ViaMCP {
+			// The check is on the version as it will be, so one call can fix several pages.
+			old, err := s.R.Pages.Files(ctx, id)
+			if err != nil {
+				return err
+			}
+			content := map[string][]byte{}
+			for _, f := range old {
+				content[f.Path] = f.Data
+			}
+			for _, p := range del {
+				delete(content, p)
+			}
+			for _, f := range files {
+				content[f.Path] = f.Data
+			}
+			if err := checkCredit(content); err != nil {
+				return err
+			}
 		}
 		if err := s.R.Pages.DeleteFiles(ctx, id, del); err != nil {
 			return err

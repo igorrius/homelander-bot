@@ -745,7 +745,8 @@
         "limit": "Telegram takes files up to 50 MB; a bigger backup is not sent there, use S3 for it.",
         "lastFile": "Last file in Telegram"
       }
-    }
+    },
+    "reportBug": "Report a bug"
   },
   "notFound": {
     "title": "Page not found",
