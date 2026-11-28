@@ -32,6 +32,7 @@ import { useModuleEnabled } from '../../api/modules'
 import { useLogout, useMe } from '../../api/public'
 import type { Me } from '../../api/types'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
+import { VersionFooter } from '../../components/VersionFooter'
 import { fullName } from '../../lib/format'
 
 interface NavItem {
@@ -208,6 +209,9 @@ export function AdminLayout() {
       <AppShell.Navbar p="sm">
         <AppShell.Section grow component={ScrollArea}>
           <Nav onNavigate={close} />
+        </AppShell.Section>
+        <AppShell.Section pt="sm" px="sm" style={{ borderTop: '1px solid var(--app-shell-border-color)' }}>
+          <VersionFooter admin />
         </AppShell.Section>
       </AppShell.Navbar>
       <AppShell.Main bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))">

@@ -13,7 +13,7 @@ func TestAuditViaMCP(t *testing.T) {
 	if _, err := e.data.Create(ctx, textValue("house.address"), a); err != nil {
 		t.Fatal(err)
 	}
-	v, err := e.pages.CreateDraft(ctx, []domain.PageFileInput{index()}, "from agent", a)
+	v, err := e.pages.CreateDraft(ctx, []domain.PageFileInput{credited("index.html")}, "from agent", a)
 	if err != nil {
 		t.Fatal(err)
 	}

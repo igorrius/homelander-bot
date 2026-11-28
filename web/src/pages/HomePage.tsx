@@ -1,9 +1,11 @@
+import { Container } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { useRegisterOptions, useSite } from '../api/public'
 import { usePublicData } from '../api/publicData'
 import { BuiltInHome } from '../components/BuiltInHome'
 import { PageFrame } from '../components/PageFrame'
 import { SiteHeader } from '../components/SiteHeader'
+import { VersionFooter } from '../components/VersionFooter'
 import { useLocalized } from '../lib/localized'
 
 export function HomePage() {
@@ -30,6 +32,9 @@ export function HomePage() {
       <SiteHeader title={name} />
       <BuiltInHome name={name} welcome={welcome} houses={site.isPending ? undefined : options.data?.houses} homeItems={homeItems}
         data={publicData.data} />
+      <Container size="lg" py="lg">
+        <VersionFooter />
+      </Container>
     </>
   )
 }

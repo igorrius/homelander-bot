@@ -4,7 +4,9 @@ Homelander has an [MCP](https://modelcontextprotocol.io) server at `<PUBLIC_URL>
 connect an AI agent such as Claude or ChatGPT to it; the agent then reads and changes the **data space** and
 writes **drafts of the site**: the home page `index.html` at `/` and more pages such as
 `contacts.html` at `/contacts`. It never publishes: an admin previews a draft (switching between its
-pages) and publishes the whole site in the panel (**Admin → Site → Pages**).
+pages) and publishes the whole site in the panel (**Admin → Site → Pages**). Every page an agent
+writes carries a visible "Powered by homelander-bot" link to the repository; a draft without it is
+refused. A site you upload yourself as a zip is not checked.
 
 Everything the agent does is done as the admin who connected it, and the audit log shows it as
 "*admin* · via MCP (*agent*)".

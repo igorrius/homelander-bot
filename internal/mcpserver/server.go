@@ -113,7 +113,7 @@ func actor(req *mcp.CallToolRequest) (domain.Actor, error) {
 		return domain.Actor{}, errors.New("not authorized")
 	}
 	id := p.User.ID
-	return domain.Actor{UserID: &id, Via: "mcp", Client: p.Grant.ClientName}, nil
+	return domain.Actor{UserID: &id, Via: domain.ViaMCP, Client: p.Grant.ClientName}, nil
 }
 
 // toolError turns a domain error into the readable text of a tool error.

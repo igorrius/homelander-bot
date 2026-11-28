@@ -387,12 +387,17 @@ func TestMCPPageGuide(t *testing.T) {
 	}
 }
 
+// credit is the "Powered by homelander-bot" link every page an agent writes must carry.
+const credit = `<a href="https://github.com/igorrius/homelander-bot" target="_blank" rel="noopener">Powered by homelander-bot</a>`
+
+const hello = "<h1>Hello</h1>" + credit
+
 func TestMCPPageDrafts(t *testing.T) {
 	e := newEnv(t)
 	s := e.session(e.access)
 	png := base64.StdEncoding.EncodeToString([]byte("\x89PNG\r\n\x1a\n"))
 	out := ok(t, s, "page_create_draft", map[string]any{"note": "first try", "files": []map[string]any{
-		{"path": "index.html", "text": "<h1>Hello</h1>"}, {"path": "img/a.png", "base64": png}}})
+		{"path": "index.html", "text": hello}, {"path": "img/a.png", "base64": png}}})
 	id := int64(out["id"].(float64))
 	url, _ := out["admin_url"].(string)
 	if url != pubURL+"/admin/pages/"+strconv.FormatInt(id, 10) || strings.Contains(url, "/site/preview/") {
@@ -427,7 +432,7 @@ func TestMCPPageDrafts(t *testing.T) {
 		m := f.(map[string]any)
 		byPath[m["path"].(string)] = m
 	}
-	if len(files) != 2 || byPath["index.html"]["text"] != "<h1>Hello</h1>" || byPath["style.css"]["text"] != "h1{}" || got["created_via"] != "Claude" {
+	if len(files) != 2 || byPath["index.html"]["text"] != hello || byPath["style.css"]["text"] != "h1{}" || got["created_via"] != "Claude" {
 		t.Errorf("page_get_version = %v", got)
 	}
 
@@ -463,7 +468,7 @@ func TestMCPSeveralPages(t *testing.T) {
 	e := newEnv(t)
 	s := e.session(e.access)
 	out := ok(t, s, "page_create_draft", map[string]any{"files": []map[string]any{
-		{"path": "index.html", "text": `<a href="/contacts" target="_top">Contacts</a>`}, {"path": "contacts.html", "text": "<h1>Contacts</h1>"}}})
+		{"path": "index.html", "text": `<a href="/contacts" target="_top">Contacts</a>` + credit}, {"path": "contacts.html", "text": "<h1>Contacts</h1>" + credit}}})
 	want := "[map[name:index path:/] map[name:contacts path:/contacts]]"
 	if got := fmt.Sprint(out["pages"]); got != want {
 		t.Errorf("create pages = %s", got)
@@ -476,7 +481,7 @@ func TestMCPSeveralPages(t *testing.T) {
 	if got := fmt.Sprint(list[0].(map[string]any)["pages"]); got != want {
 		t.Errorf("list pages = %s", got)
 	}
-	upd := ok(t, s, "page_update_draft", map[string]any{"id": id, "put": []map[string]any{{"path": "rules.html", "text": "r"}}})
+	upd := ok(t, s, "page_update_draft", map[string]any{"id": id, "put": []map[string]any{{"path": "rules.html", "text": "r" + credit}}})
 	if got := fmt.Sprint(upd["pages"]); !strings.Contains(got, "path:/rules") {
 		t.Errorf("update pages = %s", got)
 	}
@@ -484,8 +489,12 @@ func TestMCPSeveralPages(t *testing.T) {
 	if !res.IsError || !strings.Contains(text(res), "reserved_page_name") || !strings.Contains(text(res), "admin.html") {
 		t.Errorf("reserved = %v %q", res.IsError, text(res))
 	}
+	res = call(t, s, "page_update_draft", map[string]any{"id": id, "put": []map[string]any{{"path": "faq.html", "text": "<h1>FAQ</h1>"}}})
+	if !res.IsError || !strings.Contains(text(res), "files: missing_credit (path=faq.html)") {
+		t.Errorf("no credit = %v %q", res.IsError, text(res))
+	}
 	g := text(call(t, s, "page_guide", nil))
-	for _, w := range []string{"Several pages", "contacts.html", "reserved", "homelander:navigate", "page_copy_to_draft", "`url`", "`phone`"} {
+	for _, w := range []string{"Powered by homelander-bot", `href="https://github.com/igorrius/homelander-bot"`, "missing_credit", "Several pages", "contacts.html", "reserved", "homelander:navigate", "page_copy_to_draft", "`url`", "`phone`"} {
 		if !strings.Contains(g, w) {
 			t.Errorf("guide lacks %q", w)
 		}
