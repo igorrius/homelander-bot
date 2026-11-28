@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Card, Group, Loader, Pagination, Select, Stack, Table, Tabs, TextInput, Tooltip } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, CloseButton, Group, Loader, Pagination, Select, Stack, Table, Tabs, TextInput, Tooltip } from '@mantine/core'
 import { useDebouncedCallback, useDisclosure } from '@mantine/hooks'
 import { useState } from 'react'
 import { IconBrandTelegram, IconUserPlus, IconUserSearch, IconUsers } from '@tabler/icons-react'
@@ -56,6 +56,12 @@ export function UsersPage() {
   const searchLater = useDebouncedCallback((text: string) => {
     if (text.trim() !== (params.get('q') ?? '')) setParam('q', text.trim() || null)
   }, 300)
+  /** Empties the search box and shows everyone at once, without waiting for the debounce. */
+  const clearSearch = () => {
+    searchLater.cancel()
+    setSearch('')
+    if (params.get('q')) setParam('q', null)
+  }
 
   const yesNo = [
     { value: 'true', label: t('common.yes') },
@@ -81,7 +87,12 @@ export function UsersPage() {
           onChange={(e) => {
             setSearch(e.currentTarget.value)
             searchLater(e.currentTarget.value)
-          }} w={260} />
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && search) clearSearch()
+          }}
+          rightSection={search ? <CloseButton size="sm" aria-label={t('admin.users.clearSearch')} onClick={clearSearch} /> : undefined}
+          w={260} />
         <Select label={t('admin.users.house')} placeholder={t('common.any')} clearable value={params.get('houseId')}
           data={(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name }))} onChange={(v) => setParam('houseId', v)} w={180} />
         <Select label={t('admin.users.isAdmin')} placeholder={t('common.any')} clearable value={params.get('isAdmin')}

@@ -53,6 +53,35 @@ describe('UsersPage', () => {
     expect(callsTo(calls, 'GET /admin/users').filter((c) => c.query.get('q')?.startsWith('Ol')).length).toBe(1)
   })
 
+  it('searches by apartment number', async () => {
+    const { calls } = mockApi(routes)
+    const { user } = renderApp('/admin/users')
+    const box = await screen.findByLabelText(uk.admin.users.search)
+    expect(box).toHaveAttribute('placeholder', uk.admin.users.searchHint)
+    expect(uk.admin.users.searchHint).toMatch(/квартир/)
+    await user.type(box, '12')
+    await waitFor(() => expect(lastQuery(calls).get('q')).toBe('12'))
+  })
+
+  it('clears the search with the button and with Escape', async () => {
+    const { calls } = mockApi(routes)
+    const { user } = renderApp('/admin/users?q=Olena&page=2')
+    const box = await screen.findByLabelText(uk.admin.users.search)
+    expect(box).toHaveValue('Olena')
+    await user.click(screen.getByRole('button', { name: uk.admin.users.clearSearch }))
+    expect(box).toHaveValue('')
+    await waitFor(() => expect(lastQuery(calls).has('q')).toBe(false))
+    expect(lastQuery(calls).get('page')).toBe('1')
+    expect(currentLocation()).not.toContain('q=')
+    expect(screen.queryByRole('button', { name: uk.admin.users.clearSearch })).toBeNull()
+
+    await user.type(box, 'Ivan')
+    await waitFor(() => expect(lastQuery(calls).get('q')).toBe('Ivan'))
+    await user.keyboard('{Escape}')
+    expect(box).toHaveValue('')
+    await waitFor(() => expect(lastQuery(calls).has('q')).toBe(false))
+  })
+
   it('filters by house, status and flags', async () => {
     const { calls } = mockApi(routes)
     const { user } = renderApp('/admin/users')

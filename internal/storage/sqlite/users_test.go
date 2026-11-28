@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -112,6 +113,43 @@ func TestUserListSearch(t *testing.T) {
 	if all[0].LastName != "Shevchenko" || all[1].LastName != "Іваненко" {
 		t.Errorf("order = %v", names(all))
 	}
+}
+
+func TestUserListSearchApartment(t *testing.T) {
+	c := newCatalog(t)
+	owner := c.status(t, "owner")
+	a := c.house(t, "House A", 1, 200)
+	b := c.house(t, "House B", 1, 200)
+	ivan := mkUser(t, c.users, "+380500000001", "Іван", "Петренко")
+	olena := mkUser(t, c.users, "+380500000002", "Olena", "Shevchenko")
+	petro := mkUser(t, c.users, "+380500000003", "Петро", "Іваненко")
+	c.live(t, ivan, a, 12, owner)
+	c.live(t, olena, a, 120, owner)
+	c.live(t, petro, b, 12, owner)
+	c.live(t, petro, a, 45, owner)
+	check := func(name string, f domain.UserFilter, want ...string) {
+		t.Helper()
+		got, total, err := c.users.List(ctx, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(names(got), want) || total != len(want) {
+			t.Errorf("%s: %v (total %d), want %v", name, names(got), total, want)
+		}
+	}
+	// The number is the whole apartment number, not a part of it: 12 is not 120.
+	check("apartment in any house", domain.UserFilter{Query: "12"}, "Петро Іваненко", "Іван Петренко")
+	check("apartment 120", domain.UserFilter{Query: "120"}, "Olena Shevchenko")
+	// With a house chosen, the apartment is looked up in that house.
+	check("apartment in house A", domain.UserFilter{Query: "12", HouseID: &a.ID}, "Іван Петренко")
+	check("apartment in house B", domain.UserFilter{Query: "12", HouseID: &b.ID}, "Петро Іваненко")
+	check("apartment elsewhere than the house", domain.UserFilter{Query: "45", HouseID: &b.ID})
+	// Each word must match: a name and an apartment narrow together.
+	check("name and apartment", domain.UserFilter{Query: "петро 12"}, "Петро Іваненко")
+	check("name and other apartment", domain.UserFilter{Query: "olena 12"})
+	check("no such apartment", domain.UserFilter{Query: "99"})
+	// The phone still matches by its digits.
+	check("phone digits", domain.UserFilter{Query: "0500000003"}, "Петро Іваненко")
 }
 
 func TestUserListFilters(t *testing.T) {
