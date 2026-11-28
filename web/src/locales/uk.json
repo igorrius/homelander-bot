@@ -746,7 +746,8 @@
         "lastFile": "Останній файл у Telegram"
       }
     },
-    "reportBug": "Повідомити про помилку"
+    "reportBug": "Повідомити про помилку",
+    "updateAvailable": "Доступна {{version}}"
   },
   "notFound": {
     "title": "Сторінку не знайдено",

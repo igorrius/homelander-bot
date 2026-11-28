@@ -71,6 +71,8 @@ type Config struct {
 	// BackupDisabled stops scheduled backups whatever the panel says (for a
 	// staging copy of production data).
 	BackupDisabled bool
+	// UpdateCheckDisabled stops the daily check for a newer release.
+	UpdateCheckDisabled bool
 	// BackupS3 is the S3-compatible storage backups are copied to; zero when
 	// not set up.
 	BackupS3 BackupS3
@@ -257,6 +259,13 @@ func Load(getenv func(string) string) (Config, error) {
 	default:
 		errs = append(errs, errors.New("BACKUP_DISABLED must be true or false"))
 	}
+	switch v := strings.ToLower(get("UPDATE_CHECK_DISABLED", "false")); v {
+	case "true", "1", "yes":
+		cfg.UpdateCheckDisabled = true
+	case "false", "0", "no":
+	default:
+		errs = append(errs, errors.New("UPDATE_CHECK_DISABLED must be true or false"))
+	}
 	if s3, err := LoadBackupS3(getenv); err != nil {
 		errs = append(errs, err)
 	} else {
@@ -332,6 +341,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("TrustProxy", c.TrustProxy),
 		slog.String("BackupDir", c.BackupDir),
 		slog.Bool("BackupDisabled", c.BackupDisabled),
+		slog.Bool("UpdateCheckDisabled", c.UpdateCheckDisabled),
 		slog.String("BackupS3Endpoint", c.BackupS3.Endpoint),
 		slog.String("BackupS3Bucket", c.BackupS3.Bucket),
 		slog.String("BackupS3AccessKeyID", secret(c.BackupS3.AccessKeyID)),

@@ -28,6 +28,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/messenger/telegram"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
+	"github.com/igorrius/homelander-bot/internal/updatecheck"
 	"github.com/igorrius/homelander-bot/locales"
 	"github.com/igorrius/homelander-bot/web"
 )
@@ -162,7 +163,11 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	server.WithSession(auth)
 	mcpAuth := &domain.McpAuthService{R: repos, Now: now, Allowed: domain.RedirectPolicy(cfg.MCPRedirectURIs),
 		Resource: strings.TrimRight(cfg.PublicURL.String(), "/") + httpapi.MCPPath}
-	api := httpapi.API{Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
+	var updates *updatecheck.Checker
+	if !cfg.UpdateCheckDisabled {
+		updates = updatecheck.New(buildinfo.Version, buildinfo.RepoURL, log)
+	}
+	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
 		Notifier: notifier, Modules: modules, Feed: feed, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
 	httpapi.RegisterPublic(server, api)
 	httpapi.RegisterAdmin(server, api)
@@ -209,6 +214,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")
 	}
 	go backups.Run(ctx)
+	if updates != nil {
+		go updates.Run(ctx)
+	}
 
 	select {
 	case err := <-errc:

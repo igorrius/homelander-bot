@@ -106,7 +106,7 @@ func page(r *http.Request) (limit, offset int) {
 }
 
 func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
-	out := map[string]int{}
+	out := map[string]any{}
 	for key, st := range map[string]domain.UserStatus{
 		"pendingApplications": domain.StatusPendingApproval,
 		"awaitingActivation":  domain.StatusAwaitingActivation,
@@ -127,6 +127,8 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out["newChats"] = chats
+	// A newer release, for admins only: null when there is none or this build never checks.
+	out["update"] = h.api.Updates.Available()
 	WriteJSON(w, http.StatusOK, out)
 }
 

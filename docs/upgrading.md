@@ -24,7 +24,10 @@ Stay on a minor tag such as `0.3`, and move to the next minor deliberately.
 ## How you find out
 
 - **Watch releases on GitHub:** repository → **Watch → Custom → Releases**.
-- A later version shows the newest release in the admin panel's footer.
+- **In the admin panel:** a release build asks GitHub once a day for the newest release. When it
+  is newer, the bottom of the admin menu shows "v0.4.0 available" with a link to its release notes.
+  Residents never see it. The request is anonymous and carries nothing about your community;
+  `UPDATE_CHECK_DISABLED=true` turns it off. Builds from `main` don't check.
 
 ## Steps
 

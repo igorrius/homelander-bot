@@ -2,6 +2,9 @@ package httpapi_test
 
 import (
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -200,6 +203,27 @@ func TestSummaryNewChats(t *testing.T) {
 	r := e.do("GET", "/api/v1/admin/summary", nil, tok, "")
 	if r.Code != 200 || r.json()["newChats"] != float64(1) || r.json()["pendingApplications"] != float64(0) {
 		t.Fatalf("summary %d %s", r.Code, r.Body)
+	}
+}
+
+func TestSummaryUpdateForAdminsOnly(t *testing.T) {
+	e := newAPIEnv(t)
+	_, tok := e.adminToken()
+	if r := e.do("GET", "/api/v1/admin/summary", nil, tok, ""); r.Code != 200 || r.json()["update"] != nil || !strings.Contains(r.Body.String(), `"update":null`) {
+		t.Fatalf("before a check: %d %s", r.Code, r.Body)
+	}
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"tag_name":"v0.2.0","html_url":"https://github.com/o/r/releases/tag/v0.2.0"}`)
+	}))
+	defer gh.Close()
+	e.updates.APIBase, e.updates.Client = gh.URL, gh.Client()
+	e.updates.Check(ctx)
+	r := e.do("GET", "/api/v1/admin/summary", nil, tok, "")
+	if u, _ := r.json()["update"].(map[string]any); u["version"] != "v0.2.0" || u["url"] != "https://github.com/o/r/releases/tag/v0.2.0" {
+		t.Fatalf("summary update = %s", r.Body)
+	}
+	if strings.Contains(e.do("GET", "/api/v1/site", nil, "", "").Body.String(), "v0.2.0") {
+		t.Error("the public site shows the update")
 	}
 }
 

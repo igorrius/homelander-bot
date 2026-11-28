@@ -7,6 +7,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/config"
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
+	"github.com/igorrius/homelander-bot/internal/updatecheck"
 )
 
 // API bundles what the JSON handlers need.
@@ -25,7 +26,9 @@ type API struct {
 	MCPAuth   *domain.McpAuthService
 	Limits    *ratelimit.Limiter // nil disables the OAuth endpoint limits
 	Messenger domain.Messenger
-	Cfg       config.Config
+	// Updates tells admins about a newer release; nil when this build never checks.
+	Updates *updatecheck.Checker
+	Cfg     config.Config
 }
 
 type handlerCtx struct {

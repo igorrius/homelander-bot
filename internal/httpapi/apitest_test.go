@@ -23,6 +23,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite/sqlitetest"
+	"github.com/igorrius/homelander-bot/internal/updatecheck"
 	"github.com/igorrius/homelander-bot/locales"
 )
 
@@ -60,16 +61,17 @@ func (f *fakeMessenger) last() string {
 }
 
 type apiEnv struct {
-	t     *testing.T
-	db    sqlite.DB
-	r     domain.Repos
-	api   httpapi.API
-	h     http.Handler
-	msgr  *fakeMessenger
-	now   time.Time
-	house domain.House
-	owner domain.ResidencyStatus
-	ipSeq int
+	updates *updatecheck.Checker // a release build on github.com/o/r; never checks unless a test calls Check
+	t       *testing.T
+	db      sqlite.DB
+	r       domain.Repos
+	api     httpapi.API
+	h       http.Handler
+	msgr    *fakeMessenger
+	now     time.Time
+	house   domain.House
+	owner   domain.ResidencyStatus
+	ipSeq   int
 	// backups is the real backup engine over the test database (not running
 	// on schedule); backupDir is its folder.
 	backups   *backup.Engine
@@ -105,7 +107,9 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	}
 	e.backupDir = t.TempDir()
 	e.backups = &backup.Engine{DB: db.DB, R: r, Dir: e.backupDir, Now: clock, Log: silent}
+	e.updates = updatecheck.New("v0.1.0", "https://github.com/o/r", silent)
 	e.api = httpapi.API{
+		Updates: e.updates,
 		Backups: &domain.BackupService{R: r, Now: clock, Runner: e.backups, Dir: e.backupDir,
 			Files: &domain.BackupFiles{N: notifier, Messengers: domain.Messengers{"telegram": e.msgr}}},
 		Users: &domain.UserService{R: r, Now: clock, Limits: limits, Region: "UA", PendingCap: 200, Locales: locs,

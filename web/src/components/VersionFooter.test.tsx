@@ -34,6 +34,30 @@ describe('VersionFooter', () => {
     expect(body).not.toMatch(/Test Community|localhost/)
   })
 
+  it('tells admins about a newer release, and residents never', async () => {
+    mockApi({
+      'GET /site': { body: site },
+      'GET /admin/summary': { body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, disabledUsers: 0, rejectedUsers: 0,
+        update: { version: 'v0.4.0', url: 'https://github.com/igorrius/homelander-bot/releases/tag/v0.4.0' } } },
+    })
+    const { unmount } = renderWithProviders(<VersionFooter admin />)
+    const link = await screen.findByTestId('update-available')
+    expect(link).toHaveTextContent('v0.4.0 available')
+    expect(link).toHaveAttribute('href', 'https://github.com/igorrius/homelander-bot/releases/tag/v0.4.0')
+    expect(link).toHaveAttribute('target', '_blank')
+    unmount()
+    renderWithProviders(<VersionFooter />)
+    await screen.findByTestId('version-footer')
+    expect(screen.queryByTestId('update-available')).toBeNull()
+  })
+
+  it('shows nothing extra when there is no newer release', async () => {
+    mockApi({ 'GET /site': { body: site }, 'GET /admin/summary': { body: { pendingApplications: 0, update: null } } })
+    renderWithProviders(<VersionFooter admin />)
+    await screen.findByTestId('version-footer')
+    expect(screen.queryByTestId('update-available')).toBeNull()
+  })
+
   it('links nothing but the repository for a dev build', async () => {
     mockApi({ 'GET /site': { body: { ...site, build: { version: 'dev', commit: '', url: '', repoUrl: site.build.repoUrl } } } })
     renderWithProviders(<VersionFooter admin />)
