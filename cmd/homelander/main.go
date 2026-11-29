@@ -170,8 +170,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		updates = updatecheck.New(buildinfo.Version, buildinfo.RepoURL, log)
 	}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
 	httpapi.RegisterPublic(server, api)
+	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)
 	httpapi.RegisterOAuth(server, api)
 	httpapi.RegisterCabinet(server, api)

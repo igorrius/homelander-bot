@@ -132,6 +132,9 @@ func (s *SimplePageService) Read(ctx context.Context, slug string, edition *int,
 	if err := v.may(p.Visibility); err != nil {
 		return ReadResult{}, err
 	}
+	if lang == "" || !slices.Contains(s.Locales, lang) {
+		lang = s.defaultLocale(ctx)
+	}
 	body, l, fallback := s.PickLocale(ctx, ver.Body, lang, ver.PublishLocale)
 	title, _, _ := s.PickLocale(ctx, ver.Title, l, ver.PublishLocale)
 	r := ReadResult{Page: p, Version: ver, Lang: l, Fallback: fallback, Title: title, Render: pagemd.Render(body), Withdrawn: withdrawn}

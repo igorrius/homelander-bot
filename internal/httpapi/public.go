@@ -12,20 +12,21 @@ import (
 
 // API bundles what the JSON handlers need.
 type API struct {
-	Users     *domain.UserService
-	Catalog   *domain.CatalogService
-	Data      *domain.DataService
-	Pages     *domain.PageService
-	Auth      *domain.AuthService
-	Chats     *domain.ChatService
-	Labels    *domain.LabelService
-	Notifier  *domain.Notifier
-	Modules   *domain.ModuleService
-	Feed      *domain.FeedService
-	Backups   *domain.BackupService
-	MCPAuth   *domain.McpAuthService
-	Limits    *ratelimit.Limiter // nil disables the OAuth endpoint limits
-	Messenger domain.Messenger
+	Users       *domain.UserService
+	Catalog     *domain.CatalogService
+	Data        *domain.DataService
+	Pages       *domain.PageService
+	Auth        *domain.AuthService
+	Chats       *domain.ChatService
+	Labels      *domain.LabelService
+	Notifier    *domain.Notifier
+	Modules     *domain.ModuleService
+	Feed        *domain.FeedService
+	SimplePages *domain.SimplePageService
+	Backups     *domain.BackupService
+	MCPAuth     *domain.McpAuthService
+	Limits      *ratelimit.Limiter // nil disables the OAuth endpoint limits
+	Messenger   domain.Messenger
 	// Updates tells admins about a newer release; nil when this build never checks.
 	Updates *updatecheck.Checker
 	Cfg     config.Config
@@ -62,6 +63,7 @@ func RegisterPublic(s *Server, api API) {
 	m.HandleFunc("GET /api/v1/assets/{id}", h.asset)
 	m.HandleFunc("GET /api/v1/public/data", h.publicData)
 	m.HandleFunc("GET /api/v1/public/data/{key}", h.publicDataOne)
+	registerSimplePagesPublic(h)
 }
 
 func (h handlerCtx) site(w http.ResponseWriter, r *http.Request) {

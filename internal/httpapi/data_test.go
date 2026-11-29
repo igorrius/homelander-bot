@@ -112,8 +112,8 @@ func TestAdminDataCRUD(t *testing.T) {
 	}
 	var list []map[string]any
 	_ = jsonUnmarshal(e.do("GET", "/api/v1/admin/data", nil, tok, "").Body.Bytes(), &list)
-	// The feed module's own feed.posts sorts first.
-	if len(list) != 2 || list[0]["owner"] != "feed" || list[0]["ownerEnabled"] != true || list[1]["owner"] != nil ||
+	// The feed module's own feed.posts sorts first, the pages module's pages.list last.
+	if len(list) != 3 || list[0]["owner"] != "feed" || list[0]["ownerEnabled"] != true || list[1]["owner"] != nil || list[2]["owner"] != "pages" ||
 		list[1]["kind"] != "value" || list[1]["updatedBy"].(map[string]any)["name"] != "F L" {
 		t.Fatalf("list = %v", list)
 	}
@@ -216,7 +216,8 @@ func TestPublicData(t *testing.T) {
 		t.Fatalf("all = %d %s", r.Code, r.Body)
 	}
 	all := r.json()
-	if _, ok := all["secret"]; ok || len(all) != 2 {
+	// pages.list is the pages module's public item.
+	if _, ok := all["secret"]; ok || len(all) != 3 || all["pages.list"] == nil {
 		t.Fatalf("all = %v", all)
 	}
 	addr := all["house.address"].(map[string]any)
@@ -315,7 +316,7 @@ func TestMyData(t *testing.T) {
 	}
 	resident := e.login(e.mkUser("+380500000001"))
 	r := e.do("GET", "/api/v1/me/data", nil, resident, "")
-	if r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address" {
+	if r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list" {
 		t.Fatalf("resident = %d %s", r.Code, r.Body)
 	}
 	if r.Header().Get("Cache-Control") != "private, no-store" || r.Header().Get("Access-Control-Allow-Origin") != "" {
@@ -330,11 +331,11 @@ func TestMyData(t *testing.T) {
 		t.Fatalf("public image = %v", row["pic"])
 	}
 	adminOnly := e.login(e.mkUser("+380500000002", admin, func(u *domain.User) { u.IsResident = false }))
-	if r := e.do("GET", "/api/v1/me/data", nil, adminOnly, ""); r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address" {
+	if r := e.do("GET", "/api/v1/me/data", nil, adminOnly, ""); r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list" {
 		t.Fatalf("admin = %d %s", r.Code, r.Body)
 	}
 	neither := e.login(e.mkUser("+380500000003", func(u *domain.User) { u.IsResident = false }))
-	if r := e.do("GET", "/api/v1/me/data", nil, neither, ""); r.Code != 200 || keysOf(r.json()) != "contacts house.address" {
+	if r := e.do("GET", "/api/v1/me/data", nil, neither, ""); r.Code != 200 || keysOf(r.json()) != "contacts house.address pages.list" {
 		t.Fatalf("not a resident = %d %s", r.Code, r.Body)
 	}
 }
