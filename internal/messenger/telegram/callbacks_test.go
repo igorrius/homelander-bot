@@ -2,9 +2,13 @@ package telegram
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
 type fakeCallbacks struct {
@@ -58,5 +62,47 @@ func TestCallbackWithoutHandlerIsAnswered(t *testing.T) {
 	r.bot.HandleUpdate(ctx, callback("pen:ban:3"))
 	if len(r.api.mod.answers) != 1 || len(r.api.mod.edits) != 0 {
 		t.Errorf("answers %v edits %v", r.api.mod.answers, r.api.mod.edits)
+	}
+}
+
+type fakeMembers struct{ got []string }
+
+func (f *fakeMembers) MemberChanged(_ context.Context, messenger, chat, user, by string, now domain.Permissions, banned bool) error {
+	f.got = append(f.got, fmt.Sprintf("%s %s %s by %s %+v banned=%v", messenger, chat, user, by, now, banned))
+	return nil
+}
+
+func memberUpdate(from int64, status gotgbot.ChatMember) gotgbot.Update {
+	return gotgbot.Update{UpdateId: 10, ChatMember: &gotgbot.ChatMemberUpdated{
+		Chat: gotgbot.Chat{Id: -1001, Type: "supergroup"}, From: gotgbot.User{Id: from},
+		OldChatMember: gotgbot.ChatMemberRestricted{User: gotgbot.User{Id: 42}},
+		NewChatMember: status}}
+}
+
+func TestReconcileUpdates(t *testing.T) {
+	r := newRig(t)
+	m := &fakeMembers{}
+	r.bot.SetMembers(m)
+	r.bot.HandleUpdate(ctx, memberUpdate(7, gotgbot.ChatMemberMember{User: gotgbot.User{Id: 42}}))
+	r.bot.HandleUpdate(ctx, memberUpdate(7, gotgbot.ChatMemberRestricted{User: gotgbot.User{Id: 42}, IsMember: true, CanSendMessages: true}))
+	r.bot.HandleUpdate(ctx, memberUpdate(7, gotgbot.ChatMemberBanned{User: gotgbot.User{Id: 42}}))
+	r.bot.HandleUpdate(ctx, memberUpdate(7, gotgbot.ChatMemberLeft{User: gotgbot.User{Id: 42}}))
+	want := []string{
+		"telegram -1001 42 by 7 {Messages:true Media:true Other:true Previews:true Polls:true} banned=false",
+		"telegram -1001 42 by 7 {Messages:true Media:false Other:false Previews:false Polls:false} banned=false",
+		"telegram -1001 42 by 7 {Messages:false Media:false Other:false Previews:false Polls:false} banned=true",
+	}
+	if !slices.Equal(m.got, want) {
+		t.Errorf("got\n%v\nwant\n%v", m.got, want)
+	}
+}
+
+func TestReconcileIgnoresOwnBot(t *testing.T) {
+	r := newRig(t)
+	m := &fakeMembers{}
+	r.bot.SetMembers(m)
+	r.bot.HandleUpdate(ctx, memberUpdate(1, gotgbot.ChatMemberMember{User: gotgbot.User{Id: 42}})) // 1 is the test bot
+	if len(m.got) != 0 {
+		t.Errorf("own change reported: %v", m.got)
 	}
 }

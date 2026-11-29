@@ -5,6 +5,8 @@ import (
 	"strconv"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
 // Callbacks answers buttons pressed under the bot's private texts.
@@ -44,5 +46,42 @@ func (b *Bot) handleCallback(ctx context.Context, q *gotgbot.CallbackQuery) {
 	text := m.Text + "\n\n" + answer
 	if _, _, err := b.api.EditMessageText(&gotgbot.EditMessageTextOpts{ChatId: m.Chat.Id, MessageId: m.MessageId, Text: text}); err != nil {
 		b.log.Warn("telegram callback message not edited", "err", err)
+	}
+}
+
+// Members hears about member changes made by hand in a chat.
+type Members interface {
+	MemberChanged(ctx context.Context, messenger, chatExternalID, userExternalID, byExternalID string, now domain.Permissions, banned bool) error
+}
+
+// SetMembers sets who hears about member changes.
+func (b *Bot) SetMembers(m Members) { b.members = m }
+
+// handleChatMember reports a member change somebody else made; the bot's own
+// changes are ours already. A member who left says nothing about rights.
+func (b *Bot) handleChatMember(ctx context.Context, u *gotgbot.ChatMemberUpdated) {
+	if b.members == nil || u.From.Id == b.botID || u.Chat.Type == "private" {
+		return
+	}
+	m := u.NewChatMember.MergeChatMember()
+	var (
+		now    domain.Permissions
+		banned bool
+	)
+	switch m.Status {
+	case "creator", "administrator", "member":
+		now = domain.AllPermissions
+	case "restricted":
+		now = domain.Permissions{Messages: m.CanSendMessages, Other: m.CanSendOtherMessages, Previews: m.CanAddWebPagePreviews,
+			Polls: m.CanSendPolls, Media: m.CanSendPhotos || m.CanSendVideos || m.CanSendDocuments || m.CanSendAudios}
+	case "kicked":
+		banned = true
+	default:
+		return
+	}
+	err := b.members.MemberChanged(ctx, Type, strconv.FormatInt(u.Chat.Id, 10), strconv.FormatInt(m.User.Id, 10),
+		strconv.FormatInt(u.From.Id, 10), now, banned)
+	if err != nil {
+		b.log.Error("telegram member change not recorded", "chat", u.Chat.Id, "err", err)
 	}
 }

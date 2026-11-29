@@ -106,6 +106,7 @@ type Bot struct {
 	chats     domain.ChatEvents
 	sink      GroupSink
 	callbacks Callbacks
+	members   Members
 	tr        *i18n.Bundle
 	locales   []string
 	publicURL string
@@ -178,6 +179,10 @@ func (b *Bot) reply(chatID int64, text string, markup gotgbot.ReplyMarkup) {
 func (b *Bot) HandleUpdate(ctx context.Context, u gotgbot.Update) {
 	if u.MyChatMember != nil {
 		b.handleMyChatMember(ctx, u.MyChatMember)
+		return
+	}
+	if u.ChatMember != nil {
+		b.handleChatMember(ctx, u.ChatMember)
 		return
 	}
 	if u.CallbackQuery != nil {
