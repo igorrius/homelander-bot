@@ -67,6 +67,7 @@ func (r *regEnv) channelOf(external string) (domain.Channel, error) {
 func (r *regEnv) journal() domain.Label {
 	r.t.Helper()
 	r.must(r.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
+	r.must(r.chats.SetMuted(ctx, r.chat(oldGroup).ID, false, domain.Actor{}))
 	l := r.mkLabel("journal")
 	r.bind(l, domain.LabelTarget{Type: domain.TargetChat, ID: r.chat(oldGroup).ID})
 	r.must(r.r.Notifications.Save(ctx, domain.NotificationSettings{ApplicationsLabelID: &l.ID}))

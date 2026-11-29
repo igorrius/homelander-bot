@@ -100,3 +100,49 @@ func TestChatMovedKeepsTheOldSwitch(t *testing.T) {
 		}
 	}
 }
+
+func TestNotifierSkipsMutedChat(t *testing.T) {
+	c := newChatEnv(t)
+	n := c.notifier()
+	ch, tp := c.acceptedForum(superGroup, "9")
+	l := c.mkLabel("news")
+	c.bind(l, domain.LabelTarget{Type: domain.TargetChat, ID: ch.ID}, domain.LabelTarget{Type: domain.TargetTopic, ID: tp.ID})
+	c.must(c.chats.SetMuted(ctx, ch.ID, true, actor(c.admin)))
+	if q, err := n.SendToLabel(ctx, l.ID, domain.OutMessage{Text: "x"}, "t"); err != nil || q != 0 {
+		t.Fatalf("SendToLabel to a muted chat queued %d, %v", q, err)
+	}
+	if _, err := n.TestChat(ctx, ch.ID); !errors.Is(err, domain.ErrChatNotAccepted) {
+		t.Fatalf("TestChat on a muted chat: %v", err)
+	}
+	if _, err := n.TestTopic(ctx, tp.ID); !errors.Is(err, domain.ErrChatNotAccepted) {
+		t.Fatalf("TestTopic in a muted chat: %v", err)
+	}
+	c.must(c.chats.SetMuted(ctx, ch.ID, false, actor(c.admin)))
+	if q, _ := n.SendToLabel(ctx, l.ID, domain.OutMessage{Text: "x"}, "t"); q != 2 {
+		t.Fatalf("after unmute queued %d, want 2", q)
+	}
+}
+
+func TestWorkerDropsRowsForMutedChat(t *testing.T) {
+	c := newChatEnv(t)
+	n := c.notifier()
+	ch, _ := c.acceptedForum(superGroup, "9")
+	queued := c.enqueue(superGroup, "9")
+	private, err := n.SendPrivate(ctx, "telegram", adminTG, domain.OutMessage{Text: "notice"}, "penalty:1")
+	c.must(err)
+	c.must(c.chats.SetMuted(ctx, ch.ID, true, actor(c.admin)))
+	w := c.worker()
+	c.runOnce(w)
+	got := c.row(queued.ID)
+	if got.State != domain.OutboxFailed || got.LastError != "chat muted" {
+		t.Fatalf("row for a muted chat = %+v", got)
+	}
+	if p := c.row(private); p.State != domain.OutboxSent {
+		t.Fatalf("private row = %+v", p)
+	}
+	for _, d := range c.msgr.delivered() {
+		if d.To.ChatID == superGroup {
+			t.Fatalf("sent to the muted chat: %+v", d)
+		}
+	}
+}
