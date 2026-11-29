@@ -36,6 +36,9 @@ func (r Audit) List(ctx context.Context, f domain.AuditFilter) ([]domain.AuditEn
 	if f.TargetUserID != nil {
 		where, args = "target = ?", append(args, domain.UserTarget(*f.TargetUserID))
 	}
+	if f.Target != "" {
+		where, args = where+" AND target = ?", append(args, f.Target)
+	}
 	q := r.DB.Q(ctx)
 	var total int
 	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM audit_log WHERE `+where, args...).Scan(&total); err != nil {
