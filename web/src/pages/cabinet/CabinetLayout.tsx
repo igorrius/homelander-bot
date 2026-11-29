@@ -10,6 +10,7 @@ import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { Account, Brand } from '../../components/SiteHeader'
 import { ResidentVersion } from '../../components/VersionFooter'
 import { useLocalized } from '../../lib/localized'
+import { InstallNavLink } from './InstallCard'
 
 /** Mantine's "sm" breakpoint: a sidebar from here up, a bottom bar below. */
 const WIDE = '(min-width: 48em)'
@@ -123,6 +124,7 @@ export function CabinetLayout() {
       {wide ? (
         <AppShell.Navbar p="sm" aria-label={navLabel}>
           <SideNav entries={entries} />
+          <InstallNavLink />
         </AppShell.Navbar>
       ) : (
         <AppShell.Footer>

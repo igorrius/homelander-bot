@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 
 /** Chromium's install offer; not in the DOM typings. */
 interface BeforeInstallPromptEvent extends Event {
@@ -61,29 +61,54 @@ function readDismissed(): boolean {
   }
 }
 
+// Shared by the home card and the sidebar entry, so closing one shows the other at once.
+let dismissed = typeof window !== 'undefined' && readDismissed()
+
+function setDismissed(on: boolean) {
+  dismissed = on
+  try {
+    if (on) localStorage.setItem(dismissedKey, '1')
+    else localStorage.removeItem(dismissedKey)
+  } catch {
+    // Private mode: remembered until the next visit.
+  }
+  subscribers.forEach((f) => f())
+}
+
 /** How the app can be installed here: the browser's prompt, the iOS share sheet, or not at all (null). */
 export type InstallMode = 'prompt' | 'ios' | null
 
-export function useInstall(): { mode: InstallMode; install(): Promise<void>; dismiss(): void } {
+export interface Install {
+  /** How the app can be installed, whether or not the card was dismissed. */
+  mode: InstallMode
+  /** The resident closed the card; the cabinet then offers a quieter way back. */
+  dismissed: boolean
+  install(): Promise<void>
+  dismiss(): void
+  /** Brings the card back. */
+  restore(): void
+}
+
+export function useInstall(): Install {
   const current = useSyncExternalStore(subscribe, () => offer)
-  const [dismissed, setDismissed] = useState(readDismissed)
+  const isDismissed = useSyncExternalStore(subscribe, () => dismissed)
   let mode: InstallMode = null
-  if (!dismissed && !isStandalone()) mode = current ? 'prompt' : isIOS() ? 'ios' : null
+  if (!isStandalone()) mode = current ? 'prompt' : isIOS() ? 'ios' : null
   return {
     mode,
+    dismissed: isDismissed,
     async install() {
       const e = offer
       if (!e) return
       setOffer(null) // a prompt can be shown only once
       await e.prompt()
     },
-    dismiss() {
-      try {
-        localStorage.setItem(dismissedKey, '1')
-      } catch {
-        // Private mode: hidden until the next visit.
-      }
-      setDismissed(true)
-    },
+    dismiss: () => setDismissed(true),
+    restore: () => setDismissed(false),
   }
+}
+
+/** Test hook: forgets a dismissal made by an earlier test. */
+export function resetInstallDismissed() {
+  dismissed = readDismissed()
 }
