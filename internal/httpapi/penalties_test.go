@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -157,4 +158,258 @@ func TestPenaltiesNonAdmin(t *testing.T) {
 			t.Errorf("%s = %d", path, r.Code)
 		}
 	}
+}
+
+// withRules turns the Pages module on and publishes a default rules page.
+func (p *penEnv) withRules() domain.SimplePage {
+	p.t.Helper()
+	a := domain.Actor{UserID: &p.admin.ID}
+	if _, err := p.api.Modules.SetEnabled(ctx, domain.PagesCode, true, a); err != nil {
+		p.t.Fatal(err)
+	}
+	pages := p.api.SimplePages
+	pg, d, err := pages.CreatePage(ctx, domain.NewPageInput{Slug: "rules", Visibility: domain.VisPublic, Title: domain.LocalizedText{"uk": "Правила"}}, a)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	body := domain.LocalizedText{"uk": "## 3. Respect\n1. No insults"}
+	if d, err = pages.UpdateDraft(ctx, d.ID, domain.DraftInput{Body: &body, UpdatedAt: &d.UpdatedAt}, a); err != nil {
+		p.t.Fatal(err)
+	}
+	if _, err := pages.Publish(ctx, d.ID, a); err != nil {
+		p.t.Fatal(err)
+	}
+	if _, err := pages.SaveSettings(ctx, domain.PagesSettings{DefaultRulesPageID: &pg.ID}, a); err != nil {
+		p.t.Fatal(err)
+	}
+	return pg
+}
+
+func (p *penEnv) issueBody(extra map[string]any) map[string]any {
+	b := map[string]any{"kind": "mute", "messenger": "telegram", "externalId": penTarget, "name": "Test Person",
+		"chatIds": []int64{p.yard.ID}, "duration": "1d", "note": "rude"}
+	for k, v := range extra {
+		b[k] = v
+	}
+	return b
+}
+
+func TestPenaltyIssueFromPanel(t *testing.T) {
+	p := newPenEnv(t)
+	pg := p.withRules()
+	r := p.do("POST", "/api/v1/admin/penalties", p.issueBody(map[string]any{"rule": map[string]any{"pageId": pg.ID, "edition": 1, "anchor": "3.1"}}), p.tok, "")
+	if r.Code != 201 {
+		t.Fatalf("issue = %d %s", r.Code, r.Body)
+	}
+	got := r.json()
+	rule, _ := got["rule"].(map[string]any)
+	if got["kind"] != "mute" || got["issuedVia"] != "panel" || rule == nil || rule["anchor"] != "3.1" || rule["text"] != "No insults" ||
+		rule["url"] != "https://example.com/p/rules?v=1#3.1" || rule["isCurrent"] != true || rule["title"] != "Правила" {
+		t.Fatalf("issued = %v", got)
+	}
+	items, err := p.r.Outbox.ListByOrigin(ctx, domain.PenaltyAdminOrigin(p.admin.ID))
+	if err != nil || len(items) != 0 {
+		t.Errorf("admin got a Telegram confirmation: %+v %v", items, err)
+	}
+}
+
+func TestPenaltyIssueValidation(t *testing.T) {
+	p := newPenEnv(t)
+	p.withRules()
+	for _, c := range []struct {
+		extra map[string]any
+		field string
+	}{
+		{map[string]any{"chatIds": []int64{}}, "chats"},
+		{map[string]any{"rule": map[string]any{"pageId": 999, "edition": 1, "anchor": "3.1"}}, "rule"},
+		{map[string]any{"duration": "3m"}, "duration"},
+	} {
+		r := p.do("POST", "/api/v1/admin/penalties", p.issueBody(c.extra), p.tok, "")
+		if r.Code != 422 || fields(r)[c.field] == nil {
+			t.Errorf("%v → %d %s", c.extra, r.Code, r.Body)
+		}
+	}
+	own := "2000099"
+	if chans, _ := p.r.Channels.ListByUser(ctx, p.admin.ID); len(chans) > 0 {
+		own = chans[0].ExternalID
+	} else if err := p.r.Channels.Create(ctx, &domain.Channel{UserID: p.admin.ID, Type: "telegram", ExternalID: own, ChatID: own}); err != nil {
+		t.Fatal(err)
+	}
+	r := p.do("POST", "/api/v1/admin/penalties", p.issueBody(map[string]any{"externalId": own}), p.tok, "")
+	if r.Code != 422 || fields(r)["person"] != "self" {
+		t.Errorf("self = %d %s", r.Code, r.Body)
+	}
+}
+
+func TestPenaltyPreview(t *testing.T) {
+	p := newPenEnv(t)
+	pg := p.withRules()
+	got := p.do("POST", "/api/v1/admin/penalties/preview", p.issueBody(map[string]any{"rule": map[string]any{"pageId": pg.ID, "edition": 1, "anchor": "3.1"}}), p.tok, "").json()
+	notice, _ := got["notice"].(string)
+	if !strings.Contains(notice, "No insults") || !strings.Contains(notice, "Our yard") || got["recent"].(map[string]any)["warnings"] != float64(0) {
+		t.Fatalf("preview = %v", got)
+	}
+	if r := p.do("PUT", "/api/v1/admin/penalties/settings", map[string]any{"notifyPerson": false, "quickDurations": []string{"1h"}}, p.tok, ""); r.Code != 200 {
+		t.Fatalf("settings = %d %s", r.Code, r.Body)
+	}
+	got = p.do("POST", "/api/v1/admin/penalties/preview", p.issueBody(nil), p.tok, "").json()
+	if got["notice"] != nil {
+		t.Errorf("notices off = %v", got)
+	}
+}
+
+func TestPenaltyPeopleSearch(t *testing.T) {
+	p := newPenEnv(t)
+	if err := p.r.Penalties.SeeMember(ctx, domain.SeenMember{ChatID: p.yard.ID, Messenger: "telegram", ExternalUserID: penTarget,
+		Name: "Seen Person", Username: "seen_one", LastSeenAt: p.now}); err != nil {
+		t.Fatal(err)
+	}
+	got := p.do("GET", "/api/v1/admin/penalties/people?q=seen", nil, p.tok, "").json()
+	list := got["items"].([]any)
+	if len(list) != 1 {
+		t.Fatalf("people = %v", got)
+	}
+	hit := list[0].(map[string]any)
+	if hit["externalId"] != penTarget || hit["username"] != "seen_one" || hit["userId"] != nil || len(hit["chatIds"].([]any)) != 1 {
+		t.Errorf("hit = %v", hit)
+	}
+}
+
+func TestPenaltyPersonChats(t *testing.T) {
+	p := newPenEnv(t)
+	info := domain.ChatInfo{Messenger: "telegram", ExternalID: "-1000000000333", Kind: domain.ChatKindGroup, Title: "Old group"}
+	if err := p.api.Chats.BotAdded(ctx, info, p.admin.Phone, domain.BotRights{Status: domain.BotAdministrator, CanSend: true, CanRestrict: true, CanDelete: true}); err != nil {
+		t.Fatal(err)
+	}
+	got := p.do("GET", "/api/v1/admin/penalties/people/telegram/"+penTarget+"/chats?kind=mute", nil, p.tok, "").json()
+	reasons := map[string]any{}
+	for _, c := range got["items"].([]any) {
+		m := c.(map[string]any)
+		reasons[m["title"].(string)] = m["disabledReason"]
+	}
+	if reasons["Our yard"] != "" || reasons["Old group"] != "needs_supergroup" {
+		t.Errorf("chats = %v", got)
+	}
+}
+
+func TestPenaltyRules(t *testing.T) {
+	p := newPenEnv(t)
+	pg := p.withRules()
+	got := p.do("GET", fmt.Sprintf("/api/v1/admin/penalties/rules?chatId=%d", p.yard.ID), nil, p.tok, "").json()
+	pages := got["pages"].([]any)
+	if len(pages) != 1 {
+		t.Fatalf("rules = %v", got)
+	}
+	page := pages[0].(map[string]any)
+	its := page["items"].([]any)
+	if page["pageId"] != float64(pg.ID) || page["edition"] != float64(1) || len(its) != 2 || its[1].(map[string]any)["anchor"] != "3.1" ||
+		its[1].(map[string]any)["text"] != "No insults" {
+		t.Errorf("page = %v", page)
+	}
+}
+
+func TestPenaltyChangeEnd(t *testing.T) {
+	p := newPenEnv(t)
+	pen := p.issue(domain.PenaltyMute, time.Hour)
+	r := p.do("POST", fmt.Sprintf("/api/v1/admin/penalties/%d/end", pen.ID), map[string]any{"duration": "2d", "reason": "again"}, p.tok, "")
+	if r.Code != 200 {
+		t.Fatalf("end = %d %s", r.Code, r.Body)
+	}
+	rows, _ := p.r.Penalties.Chats(ctx, pen.ID)
+	if !rows[0].EndsAt.Equal(p.now.Add(48 * time.Hour)) {
+		t.Errorf("rows = %+v", rows)
+	}
+	if r := p.do("POST", fmt.Sprintf("/api/v1/admin/penalties/%d/end", pen.ID), map[string]any{"duration": "forever"}, p.tok, ""); r.Code != 200 {
+		t.Errorf("forever = %d", r.Code)
+	}
+	if r := p.do("POST", fmt.Sprintf("/api/v1/admin/penalties/%d/end", pen.ID), map[string]any{"duration": "x"}, p.tok, ""); r.Code != 422 {
+		t.Errorf("bad duration = %d", r.Code)
+	}
+}
+
+func TestPenaltySettingsRoundTrip(t *testing.T) {
+	p := newPenEnv(t)
+	got := p.do("GET", "/api/v1/admin/penalties/settings", nil, p.tok, "").json()
+	if got["notifyPerson"] != true || len(got["quickDurations"].([]any)) != 3 {
+		t.Fatalf("defaults = %v", got)
+	}
+	if r := p.do("PUT", "/api/v1/admin/penalties/settings", map[string]any{"notifyPerson": true, "quickDurations": []string{"forever"}}, p.tok, ""); r.Code != 422 {
+		t.Errorf("forever quick = %d", r.Code)
+	}
+}
+
+func TestPenaltyDTORuleOldEdition(t *testing.T) {
+	p := newPenEnv(t)
+	pg := p.withRules()
+	r := p.do("POST", "/api/v1/admin/penalties", p.issueBody(map[string]any{"rule": map[string]any{"pageId": pg.ID, "edition": 1, "anchor": "3.1"}}), p.tok, "")
+	id := r.json()["id"]
+	a := domain.Actor{UserID: &p.admin.ID}
+	body := domain.LocalizedText{"uk": "## 3. Respect\n1. No insults\n2. New"}
+	d, err := p.api.SimplePages.CreateDraft(ctx, pg.ID, nil, domain.DraftInput{Body: &body}, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.api.SimplePages.Publish(ctx, d.ID, a); err != nil {
+		t.Fatal(err)
+	}
+	got := p.do("GET", fmt.Sprintf("/api/v1/admin/penalties/%v", id), nil, p.tok, "").json()
+	if rule := got["rule"].(map[string]any); rule["isCurrent"] != false || rule["text"] != "No insults" {
+		t.Errorf("rule = %v", rule)
+	}
+	if got["noticeOff"] != false {
+		t.Errorf("noticeOff = %v", got["noticeOff"])
+	}
+}
+
+func TestPenaltyPersonPaging(t *testing.T) {
+	p := newPenEnv(t)
+	for range 3 {
+		p.issue(domain.PenaltyWarning, 0)
+	}
+	got := p.do("GET", "/api/v1/admin/penalties/people/telegram/"+penTarget+"?limit=2&offset=2", nil, p.tok, "").json()
+	if len(got["items"].([]any)) != 1 || got["total"] != float64(3) {
+		t.Errorf("person page = %v", got)
+	}
+	u := p.mkUser("+380500000012")
+	if err := p.r.Channels.Create(ctx, &domain.Channel{UserID: u.ID, Type: "telegram", ExternalID: penTarget, ChatID: penTarget}); err != nil {
+		t.Fatal(err)
+	}
+	got = p.do("GET", fmt.Sprintf("/api/v1/admin/users/%d/penalties?limit=2", u.ID), nil, p.tok, "").json()
+	if len(got["items"].([]any)) != 2 || got["total"] != float64(3) {
+		t.Errorf("user page = %v", got)
+	}
+}
+
+func TestPenaltyNewRoutesGuarded(t *testing.T) {
+	p := newPenEnv(t)
+	tok := p.login(p.mkUser("+380500000013"))
+	routes := [][2]string{{"GET", "/api/v1/admin/penalties/people?q=ab"}, {"GET", "/api/v1/admin/penalties/people/telegram/1/chats"},
+		{"GET", "/api/v1/admin/penalties/rules"}, {"POST", "/api/v1/admin/penalties/preview"}, {"POST", "/api/v1/admin/penalties"},
+		{"POST", "/api/v1/admin/penalties/1/end"}, {"GET", "/api/v1/admin/penalties/settings"}, {"PUT", "/api/v1/admin/penalties/settings"}}
+	for _, rt := range routes {
+		if r := p.do(rt[0], rt[1], map[string]any{}, tok, ""); r.Code != 403 {
+			t.Errorf("non-admin %s %s = %d", rt[0], rt[1], r.Code)
+		}
+	}
+	if _, err := p.api.Modules.SetEnabled(ctx, domain.PenaltiesCode, false, domain.Actor{UserID: &p.admin.ID}); err != nil {
+		t.Fatal(err)
+	}
+	bodies := map[string]any{"/api/v1/admin/penalties/1/end": map[string]any{"duration": "1d"},
+		"/api/v1/admin/penalties/settings": map[string]any{"notifyPerson": true, "quickDurations": []string{"1h"}}}
+	for _, rt := range routes {
+		var body any = p.issueBody(nil)
+		if b, ok := bodies[rt[1]]; ok {
+			body = b
+		}
+		if r := p.do(rt[0], rt[1], body, p.tok, ""); r.Code != 404 {
+			t.Errorf("module off %s %s = %d", rt[0], rt[1], r.Code)
+		}
+	}
+}
+
+// fields returns the per-field reasons of a validation error answer.
+func fields(r resp) map[string]any {
+	e, _ := r.json()["error"].(map[string]any)
+	f, _ := e["fields"].(map[string]any)
+	return f
 }

@@ -349,15 +349,24 @@ func (r Penalties) SeeMember(ctx context.Context, m domain.SeenMember) error {
 func (r Penalties) SeenMembers(ctx context.Context, messenger, externalUserID string) ([]domain.SeenMember, error) {
 	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT chat_id, messenger, external_user_id, name, username, last_seen_at
 		FROM chat_members_seen WHERE messenger = ? AND external_user_id = ? ORDER BY last_seen_at DESC`, messenger, externalUserID)
-	return collect(rows, err, func(s scanner) (domain.SeenMember, error) {
-		var (
-			m    domain.SeenMember
-			last string
-		)
-		if err := s.Scan(&m.ChatID, &m.Messenger, &m.ExternalUserID, &m.Name, &m.Username, &last); err != nil {
-			return m, err
-		}
-		m.LastSeenAt = parseTime(last)
-		return m, nil
-	})
+	return collect(rows, err, scanSeen)
+}
+
+// AllSeen returns every member seen in any chat, most recent first.
+func (r Penalties) AllSeen(ctx context.Context) ([]domain.SeenMember, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT chat_id, messenger, external_user_id, name, username, last_seen_at
+		FROM chat_members_seen ORDER BY last_seen_at DESC`)
+	return collect(rows, err, scanSeen)
+}
+
+func scanSeen(s scanner) (domain.SeenMember, error) {
+	var (
+		m    domain.SeenMember
+		last string
+	)
+	if err := s.Scan(&m.ChatID, &m.Messenger, &m.ExternalUserID, &m.Name, &m.Username, &last); err != nil {
+		return m, err
+	}
+	m.LastSeenAt = parseTime(last)
+	return m, nil
 }

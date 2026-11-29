@@ -103,6 +103,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	penalties := &domain.PenaltyService{R: r, Now: clock, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: defLocale}
 	simplePages := &domain.SimplePageService{R: r, Now: clock, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		Locales: locs, DefaultLocale: defLocale, PublicURL: "https://example.com"}
+	penalties.Pages = simplePages
 	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {

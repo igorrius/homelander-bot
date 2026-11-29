@@ -343,18 +343,27 @@ func (w *PenaltyWorker) restrict(ctx context.Context, m Moderator, chat Chat, p 
 // reached; the outbox row then fails and the penalty page shows it.
 func (w *PenaltyWorker) notify(ctx context.Context, p Penalty, chat Chat) error {
 	n := w.Notifier
+	text, err := noticeText(ctx, w.Pages, n, p, chat.Title)
+	if err != nil {
+		return err
+	}
+	_, err = n.SendPrivate(ctx, p.Messenger, p.ExternalUserID, OutMessage{Text: text}, PenaltyNoticeOrigin(p.ID))
+	return err
+}
+
+// noticeText is the private notice to a punished person, in the community
+// default language.
+func noticeText(ctx context.Context, pages *SimplePageService, n *Notifier, p Penalty, chatTitle string) (string, error) {
 	loc := "uk"
 	if n.DefaultLocale != nil {
 		loc = n.DefaultLocale(ctx)
 	}
-	rule, err := ruleLine(ctx, w.Pages, n.I18n, loc, p, true)
+	rule, err := ruleLine(ctx, pages, n.I18n, loc, p, true)
 	if err != nil {
-		return err
+		return "", err
 	}
-	data := map[string]any{"Chat": chat.Title, "Until": untilText(n.I18n, loc, p), "Note": p.Note, "Rule": rule}
-	text := n.I18n.T(loc, "bot.penalty.notice."+string(p.Kind), data, nil)
-	_, err = n.SendPrivate(ctx, p.Messenger, p.ExternalUserID, OutMessage{Text: text}, PenaltyNoticeOrigin(p.ID))
-	return err
+	data := map[string]any{"Chat": chatTitle, "Until": untilText(n.I18n, loc, p), "Note": p.Note, "Rule": rule}
+	return n.I18n.T(loc, "bot.penalty.notice."+string(p.Kind), data, nil), nil
 }
 
 // effective is what the person may send in a chat now, and when Telegram
