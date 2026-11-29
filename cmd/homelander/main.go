@@ -119,7 +119,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	modules := &domain.ModuleService{R: repos, Now: now}
 	feed := &domain.FeedService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
-	modules.Defs = []domain.ModuleDef{feed.Def()}
+	penalties := &domain.PenaltyService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr,
+		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
+	modules.Defs = []domain.ModuleDef{feed.Def(), penalties.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)

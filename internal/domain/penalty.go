@@ -35,6 +35,7 @@ const (
 	PenaltyReplaced         PenaltyState = "replaced"           // a newer penalty of the same kind took over
 	PenaltyFailed           PenaltyState = "failed"             // the messenger refused
 	PenaltyCancelled        PenaltyState = "cancelled"          // a /ban the admin did not confirm
+	PenaltyDone             PenaltyState = "done"               // a one-off kind (warning, kick, delete) carried out
 )
 
 // Ways a penalty was issued.

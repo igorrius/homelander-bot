@@ -38,7 +38,7 @@ CREATE TABLE penalty_chats (
     id          INTEGER PRIMARY KEY,
     penalty_id  INTEGER NOT NULL REFERENCES penalties(id) ON DELETE CASCADE,
     chat_id     INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-    state       TEXT NOT NULL CHECK (state IN ('pending', 'active', 'expired', 'lifted', 'lifted_in_telegram', 'replaced', 'failed', 'cancelled')),
+    state       TEXT NOT NULL CHECK (state IN ('pending', 'active', 'expired', 'lifted', 'lifted_in_telegram', 'replaced', 'failed', 'cancelled', 'done')),
     ends_at     TEXT,
     lifted_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
     lifted_at   TEXT,
