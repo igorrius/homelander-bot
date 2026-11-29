@@ -1,6 +1,6 @@
 # Penalties (moderation) module — design
 
-Status: draft, owner answered the builder-check questions; waiting for approval of this document. Agreed in a brainstorm with the owner on 2026-11-29.
+Status: approved by the owner on 2026-11-29.
 Related: chat rules spec on branch `claude/chat-rules-011dcc`
 (`docs/superpowers/specs/2026-11-29-chat-rules-design.md`, §7 "Citing rules").
 
