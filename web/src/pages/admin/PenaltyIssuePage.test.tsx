@@ -159,4 +159,36 @@ describe('PenaltyIssuePage', () => {
     await user.click(option)
     await waitFor(async () => expect(await screen.findByRole('checkbox', { name: 'Our yard' })).toBeChecked())
   })
+
+  it('shows a refusal the form has no field for', async () => {
+    mockApi(routes({ 'POST /admin/penalties': { status: 422, body: { error: { code: 'validation', fields: { rights: 'no_restrict' } } } } }))
+    const { user } = renderApp(prefilled)
+    await waitFor(async () => expect(await screen.findByRole('checkbox', { name: 'Our yard' })).toBeChecked())
+    await user.click(screen.getByRole('button', { name: uk.admin.penalties.issue.submit }))
+    expect(await screen.findByText(uk.admin.penalties.issue.error.other)).toBeInTheDocument()
+  })
+
+  it('does not keep the chats of the previous person while the next one loads', async () => {
+    const other = { messenger: 'telegram', externalId: '2000002', name: 'Other Person', username: '', userId: null, house: '', apartment: 0, chatIds: [] }
+    mockApi(routes({
+      'GET /admin/penalties/people': { body: { items: [other] } },
+      'GET /admin/penalties/people/telegram/2000002/chats': { delay: 2000, body: { items: chats.map((c) => ({ ...c, seen: false })) } },
+    }))
+    const { user } = renderApp(prefilled)
+    await waitFor(async () => expect(await screen.findByRole('checkbox', { name: 'Our yard' })).toBeChecked())
+    const field = screen.getByRole('combobox', { name: uk.admin.penalties.issue.person })
+    await user.clear(field)
+    await user.type(field, 'Other')
+    await user.click(await screen.findByRole('option', { name: /Other Person/ }))
+    expect(screen.queryByRole('checkbox', { name: 'Our yard' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: uk.admin.penalties.issue.submit })).toBeDisabled()
+  })
+
+  it('shows a chat the bot cannot reach as disabled', async () => {
+    mockApi(routes({ 'GET /admin/penalties/people/telegram/2000001/chats': { body: { items: [
+      { chatId: 2, title: 'Our yard', kind: 'supergroup', seen: true, disabledReason: 'unreachable' }] } } }))
+    renderApp(prefilled)
+    expect(await screen.findByRole('checkbox', { name: 'Our yard' })).toBeDisabled()
+    expect(screen.getByText(uk.admin.penalties.issue.disabled.unreachable)).toBeInTheDocument()
+  })
 })

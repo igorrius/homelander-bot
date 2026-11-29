@@ -93,3 +93,12 @@ func TestConfirmationHasRule(t *testing.T) {
 		t.Errorf("confirmation = %v", texts)
 	}
 }
+
+func TestPenaltySettingsLowerCase(t *testing.T) {
+	p := newPenaltyEnv(t)
+	st, err := p.pen.SaveSettings(ctx, domain.PenaltySettings{NotifyPerson: true, QuickDurations: []string{" 1D", "2H "}}, p.a)
+	p.must(err)
+	if !slices.Equal(st.QuickDurations, []string{"1d", "2h"}) {
+		t.Errorf("saved = %v", st.QuickDurations)
+	}
+}

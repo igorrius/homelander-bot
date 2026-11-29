@@ -346,8 +346,9 @@ func TestLiveOutline(t *testing.T) {
 	p := newPagesEnv(t)
 	pg := p.published("rules", domain.VisPublic, "## 3. Parking\n1. Cars\n2. Bikes")
 	p.publish(p.draft(pg.ID, "## 3. Parking\n1. Cars\n2. Bikes\n3. Scooters").ID)
-	ed, title, outline, err := p.pages.LiveOutline(ctx, pg.ID)
+	ed, title, r, err := p.pages.LiveOutline(ctx, pg.ID)
 	p.must(err)
+	outline := r.Outline
 	if ed != 2 || title != "Правила" || len(outline) != 4 || outline[3].ID != "3.3" {
 		t.Fatalf("live outline = %d %q %+v", ed, title, outline)
 	}

@@ -518,18 +518,19 @@ func (s *SimplePageService) ChatRulePages(ctx context.Context, chatID int64) ([]
 }
 
 // LiveOutline returns a page's live edition number, its title and its
-// anchors, in the community default locale; ErrNotFound when the page is
-// deleted or has no live edition.
-func (s *SimplePageService) LiveOutline(ctx context.Context, pageID int64) (edition int, title string, outline []pagemd.Anchor, err error) {
+// rendered outline (anchors and warnings, such as numbers used twice), in the
+// community default locale; ErrNotFound when the page is deleted or has no
+// live edition.
+func (s *SimplePageService) LiveOutline(ctx context.Context, pageID int64) (edition int, title string, r pagemd.Result, err error) {
 	if _, err := s.livePage(ctx, pageID); err != nil {
-		return 0, "", nil, err
+		return 0, "", pagemd.Result{}, err
 	}
 	live, err := s.R.SimplePages.Live(ctx, pageID)
 	if err != nil {
-		return 0, "", nil, err
+		return 0, "", pagemd.Result{}, err
 	}
 	def := s.defaultLocale(ctx)
 	title, _, _ = s.PickLocale(ctx, live.Title, def, live.PublishLocale)
 	body, _, _ := s.PickLocale(ctx, live.Body, def, live.PublishLocale)
-	return *live.Edition, title, pagemd.Render(body).Outline, nil
+	return *live.Edition, title, pagemd.Render(body), nil
 }

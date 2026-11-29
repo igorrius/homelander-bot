@@ -149,16 +149,16 @@ func TestIssueRuleStaleEdition(t *testing.T) {
 
 func TestIssueRuleSlugAnchor(t *testing.T) {
 	e := newRulesEnv(t)
-	_, _, outline, err := e.pg.pages.LiveOutline(ctx, e.yardRules.ID)
+	_, _, rendered, err := e.pg.pages.LiveOutline(ctx, e.yardRules.ID)
 	e.must(err)
 	slug := ""
-	for _, a := range outline {
+	for _, a := range rendered.Outline {
 		if a.Kind == "heading" && !domain.RuleNumber.MatchString(a.ID) {
 			slug = a.ID
 		}
 	}
 	if slug == "" {
-		t.Fatalf("no slug heading in %+v", outline)
+		t.Fatalf("no slug heading in %+v", rendered.Outline)
 	}
 	r := e.req(domain.PenaltyMute, time.Hour, e.yard)
 	r.Rule = e.cite(e.yardRules, 1, slug)
@@ -228,5 +228,41 @@ func TestRulePagesGrouped(t *testing.T) {
 	e.must(err)
 	if len(ps) != 1 || len(ps[0].ChatIDs) != 2 {
 		t.Fatalf("same page = %+v", ps)
+	}
+}
+
+func TestRepeatedNumberIsNotCitable(t *testing.T) {
+	e := newRulesEnv(t)
+	// Two lists under unnumbered headings: readers see "1" twice.
+	e.pg.publish(e.pg.draft(e.yardRules.ID, "## Noise\n1. Quiet after 22:00\n## Parking\n1. Park straight").ID)
+	_, err := e.pen.RuleIn(ctx, e.yard.ID, nil, "1")
+	fieldErr(t, err, "rule", "unknown")
+	ps, err := e.pen.RulePages(ctx, []int64{e.yard.ID})
+	e.must(err)
+	for _, it := range ps[0].Items {
+		if it.ID == "1" {
+			t.Errorf("the repeated number is offered: %+v", ps[0].Items)
+		}
+	}
+	r := e.req(domain.PenaltyWarning, 0, e.yard)
+	r.Rule = e.cite(e.yardRules, 2, "1")
+	_, err = e.pen.Issue(ctx, r, e.a)
+	fieldErr(t, err, "rule", "invalid")
+}
+
+func TestChatAdminCheckOutsideTheWriteTransaction(t *testing.T) {
+	e := newRulesEnv(t)
+	var dbErr error
+	e.mod.onAdmin = func() {
+		// Another database user while Telegram is being asked: it must not wait for the issue's transaction.
+		c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_, dbErr = e.r.Chats.List(c)
+	}
+	r := e.req(domain.PenaltyMute, time.Hour, e.yard)
+	r.Via, r.CheckChatAdmin = domain.ViaPanel, true
+	e.issue(r)
+	if dbErr != nil {
+		t.Fatalf("database blocked during the Telegram call: %v", dbErr)
 	}
 }

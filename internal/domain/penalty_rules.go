@@ -29,10 +29,19 @@ type RulePage struct {
 	Items   []pagemd.Anchor // citable anchors only, in page order
 }
 
-func citableItems(outline []pagemd.Anchor) []pagemd.Anchor {
+// citableItems are the anchors a penalty may cite. A number readers see in
+// more than one place (lists under unnumbered headings each start at 1) is
+// left out: it could not say which item is meant.
+func citableItems(r pagemd.Result) []pagemd.Anchor {
+	twice := map[string]bool{}
+	for _, w := range r.Warnings {
+		if w.Code == "duplicate_anchor" {
+			twice[w.Anchor] = true
+		}
+	}
 	out := []pagemd.Anchor{}
-	for _, a := range outline {
-		if Citable(a) {
+	for _, a := range r.Outline {
+		if Citable(a) && !twice[a.ID] {
 			out = append(out, a)
 		}
 	}

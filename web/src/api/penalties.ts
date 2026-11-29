@@ -218,7 +218,8 @@ export function usePersonChats(messenger: string, externalId: string, kind: stri
     queryKey: qk.personChats(messenger, externalId, kind),
     queryFn: () => api<{ items: PersonChat[] }>(`${personPath(messenger, externalId)}/chats?kind=${encodeURIComponent(kind)}`),
     enabled: externalId !== '',
-    placeholderData: keepPreviousData,
+    // Keep the list while only the kind changes; another person's chats must never show.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[4] === messenger && prevQuery.queryKey[5] === externalId ? prev : undefined),
   })
 }
 

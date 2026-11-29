@@ -80,3 +80,27 @@ func TestActiveToAdminNonAdmin(t *testing.T) {
 		t.Error("something was queued")
 	}
 }
+
+func TestActiveToAdminFitsOneMessage(t *testing.T) {
+	p := newPenaltyEnv(t)
+	p.pen.PublicURL = "https://home.example"
+	long := strings.Repeat("Дуже довга назва чату ", 6)
+	for _, ext := range []string{yardTG, yard2TG} {
+		ch := p.chat(ext)
+		ch.Title = long
+		p.must(p.r.Chats.Update(ctx, &ch))
+	}
+	for i := range 20 {
+		r := p.req(domain.PenaltyMute, time.Hour, p.yard, p.yard2)
+		r.ExternalUserID, r.Name = strconv.Itoa(3000000+i), strings.Repeat("Ім'я ", 8)
+		p.issue(r)
+	}
+	p.must(p.pen.ActiveToAdmin(ctx, "telegram", adminTG))
+	m := p.adminTexts()[0].Msg
+	if n := len([]rune(m.Text)); n > 4000 {
+		t.Fatalf("text has %d characters; Telegram takes 4096", n)
+	}
+	if len(m.Buttons) == 20 || !strings.Contains(m.Text, "https://home.example/admin/modules/penalties") {
+		t.Errorf("%d buttons; the rest must point to the panel: %q", len(m.Buttons), m.Text)
+	}
+}

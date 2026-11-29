@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"encoding/json"
+	"strings"
 )
 
 // PenaltySettings are the penalties module's settings.
@@ -46,7 +47,9 @@ func (s *PenaltyService) SaveSettings(ctx context.Context, st PenaltySettings, a
 		return PenaltySettings{}, err
 	}
 	ok := len(st.QuickDurations) > 0 && len(st.QuickDurations) <= maxQuickDurations
-	for _, q := range st.QuickDurations {
+	for i, q := range st.QuickDurations {
+		q = strings.ToLower(strings.TrimSpace(q))
+		st.QuickDurations[i] = q
 		if _, forever, err := ParseDuration(q); err != nil || forever {
 			ok = false
 		}

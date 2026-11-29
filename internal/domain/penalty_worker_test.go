@@ -23,6 +23,9 @@ type fakeModerator struct {
 	errs  map[string][]error
 	// admins are the user ids IsChatAdmin reports as chat admins.
 	admins map[string]bool
+	// adminErr makes IsChatAdmin fail for a chat; onAdmin runs on every IsChatAdmin.
+	adminErr map[string]error
+	onAdmin  func()
 }
 
 var _ domain.Moderator = (*fakeModerator)(nil)
@@ -68,9 +71,15 @@ func (f *fakeModerator) Delete(_ context.Context, chat string, ids []string) err
 	return f.do(fmt.Sprintf("delete%v", ids), chat)
 }
 
-func (f *fakeModerator) IsChatAdmin(_ context.Context, _, user string) (bool, error) {
+func (f *fakeModerator) IsChatAdmin(_ context.Context, chat, user string) (bool, error) {
+	if f.onAdmin != nil {
+		f.onAdmin()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if err := f.adminErr[chat]; err != nil {
+		return false, err
+	}
 	return f.admins[user], nil
 }
 

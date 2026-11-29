@@ -140,17 +140,6 @@ func (s *PenaltyService) validate(ctx context.Context, req IssueRequest, issuer 
 		case req.Kind == PenaltyDelete && !ch.CanDelete:
 			v.add("rights", "no_delete")
 		}
-		if req.CheckChatAdmin && ch.State == ChatAccepted {
-			if m := s.Moderators[ch.Messenger]; m != nil {
-				admin, err := m.IsChatAdmin(ctx, ch.ExternalID, req.ExternalUserID)
-				if err != nil {
-					return nil, err
-				}
-				if admin {
-					v.add("person", "chat_admin")
-				}
-			}
-		}
 		chats = append(chats, ch)
 	}
 	if req.Rule != nil && len(req.ChatIDs) > 0 {
@@ -165,6 +154,30 @@ func (s *PenaltyService) validate(ctx context.Context, req IssueRequest, issuer 
 	return chats, v.err()
 }
 
+// checkChatAdmin refuses a person who is an admin of one of the chats.
+func (s *PenaltyService) checkChatAdmin(ctx context.Context, req IssueRequest) error {
+	for _, id := range req.ChatIDs {
+		ch, err := s.R.Chats.Get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue // validate reports it
+		} else if err != nil {
+			return err
+		}
+		m := s.Moderators[ch.Messenger]
+		if m == nil || ch.State != ChatAccepted {
+			continue
+		}
+		admin, err := m.IsChatAdmin(ctx, ch.ExternalID, req.ExternalUserID)
+		if err != nil {
+			return err
+		}
+		if admin {
+			return &ValidationError{Fields: map[string]string{"person": "chat_admin"}}
+		}
+	}
+	return nil
+}
+
 // Issue gives a penalty. A ban from a chat waits for the admin's answer
 // (ConfirmBan); everything else is queued for the worker at once.
 func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (Penalty, error) {
@@ -174,6 +187,11 @@ func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (
 	issuer, err := s.admin(ctx, a.UserID)
 	if err != nil {
 		return Penalty{}, err
+	}
+	if req.CheckChatAdmin { // asks the messenger: never while holding the database
+		if err := s.checkChatAdmin(ctx, req); err != nil {
+			return Penalty{}, err
+		}
 	}
 	var p Penalty
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {

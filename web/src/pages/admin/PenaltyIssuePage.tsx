@@ -147,7 +147,12 @@ function IssueForm({ initial }: { initial: PersonHit | null }) {
   const fieldError = (f: string) => err?.fields?.[f]
   const personError = fieldError('person') === 'self' || fieldError('person') === 'chat_admin'
     ? t(`admin.penalties.issue.error.${fieldError('person')}`) : undefined
-  const generalError = err && Object.keys(err.fields ?? {}).length === 0 ? errorText(t, err) : null
+  // Fields the form shows next to an input; any other refusal gets a message of its own.
+  const shown = new Set(['chats', 'duration', 'rule', ...(personError ? ['person'] : [])])
+  const unshown = Object.keys(err?.fields ?? {}).filter((f) => !shown.has(f))
+  const generalError = !issue.error ? null
+    : !err || Object.keys(err.fields ?? {}).length === 0 ? errorText(t, issue.error)
+    : unshown.length > 0 ? t('admin.penalties.issue.error.other') : null
 
   const submit = () => {
     if (!input) return

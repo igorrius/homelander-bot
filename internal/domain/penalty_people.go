@@ -101,7 +101,8 @@ type PersonChat struct {
 	Title, Kind string
 	Seen        bool // the person was seen writing there
 	// DisabledReason says why the chat cannot take the penalty:
-	// needs_supergroup, no_restrict, chat_admin; "" when it can.
+	// needs_supergroup, no_restrict, chat_admin, unreachable (the messenger
+	// did not answer about it); "" when it can.
 	DisabledReason string
 }
 
@@ -134,10 +135,10 @@ func (s *PenaltyService) PersonChats(ctx context.Context, messenger, externalUse
 		}
 		if m := s.Moderators[messenger]; m != nil && c.DisabledReason == "" {
 			admin, err := m.IsChatAdmin(ctx, ch.ExternalID, externalUserID)
-			if err != nil {
-				return nil, err
-			}
-			if admin {
+			switch {
+			case err != nil:
+				c.DisabledReason = "unreachable" // one broken chat must not hide the others
+			case admin:
 				c.DisabledReason = "chat_admin"
 			}
 		}

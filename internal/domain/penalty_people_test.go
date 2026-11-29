@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -108,5 +109,24 @@ func TestPersonPaging(t *testing.T) {
 	p.must(err)
 	if total != 3 || len(vs) != 2 {
 		t.Fatalf("user page 1 = %d of %d", len(vs), total)
+	}
+}
+
+func TestPersonChatsUnreachableChat(t *testing.T) {
+	e := newRulesEnv(t)
+	e.mod.adminErr = map[string]error{yard2TG: errors.New("Bad Request: chat not found")}
+	cs, err := e.pen.PersonChats(ctx, "telegram", targetTG, domain.PenaltyMute)
+	e.must(err)
+	for _, c := range cs {
+		switch c.ChatID {
+		case e.yard2.ID:
+			if c.DisabledReason != "unreachable" {
+				t.Errorf("broken chat = %+v", c)
+			}
+		case e.yard.ID:
+			if c.DisabledReason != "" {
+				t.Errorf("working chat = %+v", c)
+			}
+		}
 	}
 }

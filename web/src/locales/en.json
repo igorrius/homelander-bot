@@ -854,7 +854,8 @@
         "disabled": {
           "chat_admin": "chat admin",
           "needs_supergroup": "basic group: warnings only",
-          "no_restrict": "the bot may not restrict members"
+          "no_restrict": "the bot may not restrict members",
+          "unreachable": "Telegram did not answer about this chat"
         },
         "kind": "Kind",
         "duration": "Duration",
@@ -880,7 +881,8 @@
           "self": "You cannot penalise yourself.",
           "chat_admin": "The person is an admin of one of the chosen chats.",
           "rule": "The rules have changed. Pick the item again.",
-          "chats": "Pick at least one chat."
+          "chats": "Pick at least one chat.",
+          "other": "The penalty was not given: check the chosen chats and the bot’s rights there."
         }
       },
       "duration": {
