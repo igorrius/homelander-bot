@@ -108,6 +108,8 @@ func TestM2EndToEnd(t *testing.T) {
 		t.Fatalf("chats = %+v", chats)
 	}
 	journalID := chats[1].ID
+	// New chats start muted; the admin switches the journal on.
+	do(t, "POST", fmt.Sprintf("%s/api/v1/admin/chats/%d/unmute", base, journalID), "", cookie, 204)
 
 	// A label routes application notices to the journal.
 	var label struct {

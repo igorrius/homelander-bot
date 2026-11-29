@@ -19,10 +19,12 @@ func (c *chatEnv) notifier() *domain.Notifier {
 	return &domain.Notifier{R: c.r, Now: c.clock.Now, I18n: tr, DefaultLocale: func(_ ctxT) string { return "en" }}
 }
 
-// acceptedForum makes an accepted forum with one topic and returns the chat and topic.
+// acceptedForum makes an accepted, active (not muted) forum with one topic
+// and returns the chat and topic.
 func (c *chatEnv) acceptedForum(ext, thread string) (domain.Chat, domain.Topic) {
 	c.t.Helper()
 	c.must(c.chats.BotAdded(ctx, forum(ext), adminTG, member))
+	c.must(c.chats.SetMuted(ctx, c.chat(ext).ID, false, actor(c.admin)))
 	c.must(c.chats.TopicSeen(ctx, forum(ext), thread, "News", true))
 	ch := c.chat(ext)
 	tp, err := c.r.Topics.GetByExternal(ctx, ch.ID, thread)

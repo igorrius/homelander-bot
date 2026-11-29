@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -38,7 +39,7 @@ func TestChatsEndpointsAdminOnly(t *testing.T) {
 	e := newAPIEnv(t)
 	resident := e.login(e.mkUser("+380500000001"))
 	routes := [][2]string{
-		{"GET", "/api/v1/admin/chats"}, {"POST", "/api/v1/admin/chats/1/accept"}, {"POST", "/api/v1/admin/chats/1/leave"},
+		{"GET", "/api/v1/admin/chats"}, {"POST", "/api/v1/admin/chats/1/accept"}, {"POST", "/api/v1/admin/chats/1/leave"}, {"POST", "/api/v1/admin/chats/1/mute"}, {"POST", "/api/v1/admin/chats/1/unmute"},
 		{"PUT", "/api/v1/admin/chats/1/labels"}, {"PUT", "/api/v1/admin/topics/1/labels"}, {"PUT", "/api/v1/admin/users/1/labels"}, {"PATCH", "/api/v1/admin/topics/1"},
 		{"POST", "/api/v1/admin/chats/1/test"}, {"POST", "/api/v1/admin/topics/1/test"}, {"POST", "/api/v1/admin/labels/1/test"},
 		{"GET", "/api/v1/admin/outbox/1"}, {"GET", "/api/v1/admin/labels"}, {"POST", "/api/v1/admin/labels"},
@@ -138,6 +139,7 @@ func TestOutboxStatus(t *testing.T) {
 	_, tok := e.adminToken()
 	c := e.seenChat("-1001000000001", "yard")
 	e.do("POST", fmt.Sprintf("/api/v1/admin/chats/%d/accept", c.ID), nil, tok, "")
+	e.do("POST", fmt.Sprintf("/api/v1/admin/chats/%d/unmute", c.ID), nil, tok, "")
 	r := e.do("POST", fmt.Sprintf("/api/v1/admin/chats/%d/test", c.ID), nil, tok, "")
 	if r.Code != 202 {
 		t.Fatalf("test send %d %s", r.Code, r.Body)
@@ -295,5 +297,35 @@ func TestSetUserLabels(t *testing.T) {
 	}
 	if r := e.do("GET", fmt.Sprintf("/api/v1/admin/users/%d", e.mkUser("+380500000004").ID), nil, tok, ""); !strings.Contains(r.Body.String(), `"labelIds":[]`) {
 		t.Fatalf("card without labels %s", r.Body)
+	}
+}
+
+func TestMuteUnmute(t *testing.T) {
+	e := newAPIEnv(t)
+	_, tok := e.adminToken()
+	c := e.seenChat("-1001000000001", "yard")
+	path := fmt.Sprintf("/api/v1/admin/chats/%d", c.ID)
+	muted := func() any {
+		t.Helper()
+		var list []map[string]any
+		if err := json.Unmarshal(e.do("GET", "/api/v1/admin/chats", nil, tok, "").Body.Bytes(), &list); err != nil || len(list) != 1 {
+			t.Fatalf("list %v %v", list, err)
+		}
+		return list[0]["muted"]
+	}
+	if m := muted(); m != true {
+		t.Fatalf("new chat muted = %v", m)
+	}
+	if r := e.do("POST", path+"/unmute", nil, tok, ""); r.Code != 204 {
+		t.Fatalf("unmute %d %s", r.Code, r.Body)
+	}
+	if m := muted(); m != false {
+		t.Fatalf("after unmute muted = %v", m)
+	}
+	if r := e.do("POST", path+"/mute", nil, tok, ""); r.Code != 204 || muted() != true {
+		t.Fatalf("mute %d %s", r.Code, r.Body)
+	}
+	if r := e.do("POST", "/api/v1/admin/chats/999/mute", nil, tok, ""); r.Code != 404 {
+		t.Fatalf("unknown chat %d", r.Code)
 	}
 }

@@ -28,6 +28,8 @@ type ChatEvents interface {
 	TopicSeen(ctx context.Context, c ChatInfo, threadID, name string, authoritative bool) error
 	ChatMoved(ctx context.Context, messenger, oldID, newID string) error
 	IsAccepted(ctx context.Context, messenger, externalID string) (bool, error)
+	// MaySend: accepted and not muted.
+	MaySend(ctx context.Context, messenger, externalID string) (bool, error)
 }
 
 var _ ChatEvents = (*ChatService)(nil)
@@ -100,7 +102,7 @@ func (s *ChatService) getOrCreate(ctx context.Context, c ChatInfo, details map[s
 		return ch, false, err
 	}
 	now := s.Now()
-	ch = Chat{Messenger: c.Messenger, ExternalID: c.ExternalID, State: ChatNew, BotStatus: BotUnknown, FirstSeenAt: now, LastSeenAt: now}
+	ch = Chat{Messenger: c.Messenger, ExternalID: c.ExternalID, State: ChatNew, BotStatus: BotUnknown, Muted: true, FirstSeenAt: now, LastSeenAt: now}
 	applyInfo(&ch, c)
 	if err := s.R.Chats.Create(ctx, &ch); err != nil {
 		return Chat{}, false, err
@@ -123,7 +125,9 @@ func (s *ChatService) BotAdded(ctx context.Context, c ChatInfo, addedBy string, 
 		}
 		now := s.Now()
 		if !existed {
-			ch = Chat{Messenger: c.Messenger, ExternalID: c.ExternalID, FirstSeenAt: now}
+			ch = Chat{Messenger: c.Messenger, ExternalID: c.ExternalID, Muted: true, FirstSeenAt: now}
+		} else if ch.State == ChatLeft {
+			ch.Muted = true // back after leaving: a fresh start, like a new chat
 		}
 		applyInfo(&ch, c)
 		ch.BotStatus, ch.CanSend, ch.LastSeenAt, ch.LeftAt = r.Status, r.CanSend, now, nil
@@ -325,6 +329,7 @@ func (s *ChatService) merge(ctx context.Context, old Chat, nw *Chat) error {
 	if (old.State == ChatAccepted || s.leftForUpgrade(old)) && nw.State != ChatAccepted {
 		nw.State, nw.AcceptedBy, nw.AcceptedAt = ChatAccepted, old.AcceptedBy, old.AcceptedAt
 	}
+	nw.Muted = old.Muted
 	if nw.Title == "" {
 		nw.Title = old.Title
 	}
@@ -345,6 +350,41 @@ func (s *ChatService) IsAccepted(ctx context.Context, messenger, externalID stri
 		return false, nil
 	}
 	return err == nil && ch.State == ChatAccepted, err
+}
+
+// MaySend reports whether the bot may write to a chat: accepted and not muted.
+func (s *ChatService) MaySend(ctx context.Context, messenger, externalID string) (bool, error) {
+	ch, err := s.R.Chats.GetByExternal(ctx, messenger, externalID)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil && ch.State == ChatAccepted && !ch.Muted, err
+}
+
+// SetMuted switches whether the bot may write to a chat; refused for a chat
+// the bot has left. Setting the value it already has changes nothing.
+func (s *ChatService) SetMuted(ctx context.Context, id int64, muted bool, a Actor) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		ch, err := s.R.Chats.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if ch.State == ChatLeft {
+			return ErrConflict
+		}
+		if ch.Muted == muted {
+			return nil
+		}
+		ch.Muted = muted
+		if err := s.R.Chats.Update(ctx, &ch); err != nil {
+			return err
+		}
+		action := ActChatUnmuted
+		if muted {
+			action = ActChatMuted
+		}
+		return s.audit(ctx, a, action, ChatTarget(id), nil)
+	})
 }
 
 // Accept lets a new chat receive messages.

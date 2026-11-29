@@ -91,7 +91,20 @@ func (w *OutboxWorker) RunOnce(ctx context.Context) (int, error) {
 	return n, nil
 }
 
+// outboxMuted is the error of a row whose chat was muted before it was sent.
+const outboxMuted = "chat muted"
+
 func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time) error {
+	// A chat muted after the row was queued gets nothing. Private chats are
+	// not in the chats table and pass.
+	ch, err := w.R.Chats.GetByExternal(ctx, it.Messenger, it.To.ChatID)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	if err == nil && ch.Muted {
+		it.State, it.LastError = OutboxFailed, outboxMuted
+		return w.R.Outbox.Update(ctx, &it)
+	}
 	m, err := w.Messengers.Get(it.Messenger)
 	if err == nil {
 		err = w.loadImage(ctx, &it.Msg)

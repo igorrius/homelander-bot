@@ -216,6 +216,8 @@ export interface Chat {
   canRestrict: boolean
   /** The bot may delete other people's messages (penalties need it). */
   canDelete: boolean
+  /** The bot sends nothing here (it still reads the chat and moderates). New chats start muted. */
+  muted: boolean
   addedBy: { externalId: string; userId: number | null }
   leaveAt: string | null
   leftAt: string | null

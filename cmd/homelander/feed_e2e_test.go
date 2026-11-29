@@ -91,6 +91,7 @@ func TestFeedPostReachesSharedChatOnce(t *testing.T) {
 	var chats []struct {
 		ID    int64  `json:"id"`
 		State string `json:"state"`
+		Muted bool   `json:"muted"`
 	}
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		_ = json.Unmarshal(do(t, "GET", base+"/api/v1/admin/chats", "", cookie, 200), &chats)
@@ -98,9 +99,11 @@ func TestFeedPostReachesSharedChatOnce(t *testing.T) {
 			break
 		}
 	}
-	if len(chats) != 1 || chats[0].State != "accepted" {
+	if len(chats) != 1 || chats[0].State != "accepted" || !chats[0].Muted {
 		t.Fatalf("chats = %+v", chats)
 	}
+	// A new chat starts muted; the admin switches it on.
+	do(t, "POST", fmt.Sprintf("%s/api/v1/admin/chats/%d/unmute", base, chats[0].ID), "", cookie, 204)
 	var labels [2]int64
 	for i, name := range []string{"residents", "news"} {
 		var l struct {

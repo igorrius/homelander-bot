@@ -118,7 +118,12 @@ func (b *Bot) handleGroup(ctx context.Context, m *gotgbot.Message) {
 			if m.IsTopicMessage && m.MessageThreadId != 0 {
 				thread = strconv.FormatInt(m.MessageThreadId, 10)
 			}
-			b.handleRules(ctx, m, info.ExternalID, thread)
+			// A muted chat gets no answer; the command is not passed on either.
+			if may, err := b.chats.MaySend(ctx, Type, info.ExternalID); err != nil {
+				b.log.Error("telegram chat mute unknown", "chat", info.ExternalID, "err", err)
+			} else if may {
+				b.handleRules(ctx, m, info.ExternalID, thread)
+			}
 			return
 		}
 		b.sink.OnGroupMessage(ctx, groupMessage(m))

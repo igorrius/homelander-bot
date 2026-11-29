@@ -187,3 +187,19 @@ func TestRulesGeneralTopicReplyIsTheChat(t *testing.T) {
 		t.Fatalf("asked %v sent %+v", rules.asked, got)
 	}
 }
+
+func TestMutedChatGetsNoRulesButStillReachesSink(t *testing.T) {
+	r, _, _ := rulesRig(t)
+	r.chats.muted = map[string]bool{"-1001000000001": true}
+	r.bot.HandleUpdate(ctx, groupCommand("/rules", 30))
+	if got := r.api.messages(); len(got) != 0 {
+		t.Fatalf("muted chat got %+v", got)
+	}
+	if len(r.sink.msgs) != 0 {
+		t.Fatal("/rules reached the sink")
+	}
+	r.bot.HandleUpdate(ctx, groupCommand("hello", 30))
+	if len(r.sink.msgs) != 1 {
+		t.Fatalf("sink got %d messages, want 1 (moderation still reads a muted chat)", len(r.sink.msgs))
+	}
+}
