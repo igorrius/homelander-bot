@@ -1,4 +1,6 @@
-import { Alert, Anchor, Blockquote, Breadcrumbs, Card, Grid, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Blockquote, Breadcrumbs, Button, Card, Grid, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { IconClockEdit, IconHourglass } from '@tabler/icons-react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
@@ -9,6 +11,8 @@ import { formatDateTime } from '../../lib/format'
 import { AuditTable } from './AuditTable'
 import { ModuleGate } from './ModuleOff'
 import { personName, personPath, useUntil } from '../../lib/penalties'
+import { PenaltyEndModal } from './PenaltyEndModal'
+import { PenaltyRule } from './PenaltyRule'
 import { PenaltyStateBadge } from './PenaltyTable'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -35,10 +39,16 @@ function Summary({ p }: { p: PenaltyDetail }) {
         <Fact label={t('admin.penalties.col.issued')}>
           {p.issuedBy?.name ?? '—'} · {formatDateTime(p.createdAt, i18n.language)} · {t(`admin.penalties.via.${p.issuedVia}`)}
         </Fact>
+        {p.rule && <Fact label={t('admin.penalties.rule.label')}><PenaltyRule rule={p.rule} /></Fact>}
         {p.note && <Fact label={t('admin.penalties.note')}>{p.note}</Fact>}
         {p.notice && (
           <Fact label={t('admin.penalties.notice.label')}>
             <Text span size="sm" c={noticeColor}>{t(`admin.penalties.notice.${p.notice}`)}</Text>
+          </Fact>
+        )}
+        {!p.notice && p.noticeOff && (
+          <Fact label={t('admin.penalties.notice.label')}>
+            <Text span size="sm" c="dimmed">{t('admin.penalties.notice.off')}</Text>
           </Fact>
         )}
       </Stack>
@@ -84,18 +94,51 @@ function Chats({ p }: { p: PenaltyDetail }) {
   )
 }
 
+/** A ban from the chat that waits for the admin's answer in the bot, with a way to cancel it. */
+function WaitingBan({ p }: { p: PenaltyDetail }) {
+  const { t, i18n } = useTranslation()
+  const lift = useLiftPenalty()
+  return (
+    <Alert color="yellow" variant="light" icon={<IconHourglass size={18} />}>
+      <Group justify="space-between" align="center" gap="sm">
+        <Text size="sm" style={{ flex: '1 1 240px' }}>
+          {t('admin.penalties.waitingBan', { time: p.confirmBy ? formatDateTime(p.confirmBy, i18n.language) : '' })}
+        </Text>
+        <ConfirmButton size="xs" color="red" variant="light" message={t('admin.penalties.cancelBanMessage')}
+          onConfirm={() => lift.mutate({ id: p.id })} loading={lift.isPending}>
+          {t('admin.penalties.cancelBan')}
+        </ConfirmButton>
+      </Group>
+      {lift.isError && <Text size="sm" c="red" mt="xs">{errorText(t, lift.error)}</Text>}
+    </Alert>
+  )
+}
+
+const lasting = (k: PenaltyDetail['kind']) => k === 'mute' || k === 'no_media' || k === 'ban'
+
 function Detail({ id }: { id: number }) {
   const { t, i18n } = useTranslation()
   const q = usePenalty(id)
+  const [ending, setEnding] = useState(false)
   if (q.isPending) return <Loader />
   if (q.isError) return <Alert color="red">{errorText(t, q.error)}</Alert>
   const p = q.data
+  const canEnd = lasting(p.kind) && p.state === 'active'
   return (
     <Stack>
-      <Group gap="sm">
-        <Title order={2} size="h3">{t(`admin.penalties.kind.${p.kind}`)}</Title>
-        <PenaltyStateBadge state={p.state} />
+      <Group justify="space-between" align="center" gap="sm">
+        <Group gap="sm">
+          <Title order={2} size="h3">{t(`admin.penalties.kind.${p.kind}`)}</Title>
+          <PenaltyStateBadge state={p.state} />
+        </Group>
+        {canEnd && (
+          <Button variant="light" size="sm" leftSection={<IconClockEdit size={16} />} onClick={() => setEnding(true)}>
+            {t('admin.penalties.end.button')}
+          </Button>
+        )}
       </Group>
+      {canEnd && <PenaltyEndModal id={p.id} opened={ending} onClose={() => setEnding(false)} />}
+      {p.state === 'pending' && p.confirmBy && <WaitingBan p={p} />}
       <Grid gap="md" align="flex-start">
         <Grid.Col span={{ base: 12, md: 4 }}>
           <Summary p={p} />

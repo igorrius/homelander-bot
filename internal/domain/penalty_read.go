@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"errors"
+	"slices"
 )
 
 // PenaltyView is a penalty with its chat rows and, when the account is
@@ -37,7 +38,9 @@ type PenaltyDetail struct {
 	RowErrors map[int64]string
 	// Notice is how the notice to the person stands: pending, sent, failed, or "" when none is sent.
 	Notice OutboxState
-	Audit  []AuditEntry
+	// NoticeOff: no notice was queued because notices were off when it was given.
+	NoticeOff bool
+	Audit     []AuditEntry
 }
 
 // PenaltyPerson is a messenger account as the penalties module knows it.
@@ -117,6 +120,9 @@ func (s *PenaltyService) Detail(ctx context.Context, id int64) (PenaltyDetail, e
 			}
 		}
 	}
+	d.NoticeOff = d.Notice == "" && p.ConfirmBy == nil && !slices.ContainsFunc(v.Rows, func(r PenaltyChat) bool {
+		return r.State == PenaltyPending || r.State == PenaltyFailed || r.State == PenaltyCancelled
+	})
 	items, err := s.R.Outbox.ListByOrigin(ctx, PenaltyNoticeOrigin(p.ID))
 	if err != nil {
 		return PenaltyDetail{}, err
@@ -128,15 +134,16 @@ func (s *PenaltyService) Detail(ctx context.Context, id int64) (PenaltyDetail, e
 	return d, err
 }
 
-// Person returns what is known about an account and its penalties.
-func (s *PenaltyService) Person(ctx context.Context, messenger, externalUserID string) (PenaltyPerson, []PenaltyView, error) {
-	vs, _, err := s.List(ctx, PenaltyFilter{Messenger: messenger, ExternalUserID: externalUserID})
+// Person returns what is known about an account and one page of its
+// penalties (limit 0 = all) with their total.
+func (s *PenaltyService) Person(ctx context.Context, messenger, externalUserID string, limit, offset int) (PenaltyPerson, []PenaltyView, int, error) {
+	vs, total, err := s.List(ctx, PenaltyFilter{Messenger: messenger, ExternalUserID: externalUserID, Limit: limit, Offset: offset})
 	if err != nil {
-		return PenaltyPerson{}, nil, err
+		return PenaltyPerson{}, nil, 0, err
 	}
 	seen, err := s.R.Penalties.SeenMembers(ctx, messenger, externalUserID)
 	if err != nil {
-		return PenaltyPerson{}, nil, err
+		return PenaltyPerson{}, nil, 0, err
 	}
 	who := PenaltyPerson{Messenger: messenger, ExternalUserID: externalUserID, Seen: seen}
 	if len(seen) > 0 {
@@ -149,27 +156,34 @@ func (s *PenaltyService) Person(ctx context.Context, messenger, externalUserID s
 	case err == nil:
 		who.UserID = &ch.UserID
 	case !errors.Is(err, ErrNotFound):
-		return PenaltyPerson{}, nil, err
+		return PenaltyPerson{}, nil, 0, err
 	}
-	return who, vs, nil
+	return who, vs, total, nil
 }
 
-// ForUser returns the penalties of a user's linked accounts, newest first.
-func (s *PenaltyService) ForUser(ctx context.Context, userID int64) ([]PenaltyView, error) {
+// ForUser returns one page of the penalties of a user's linked accounts,
+// newest first (limit 0 = all), with their total.
+func (s *PenaltyService) ForUser(ctx context.Context, userID int64, limit, offset int) ([]PenaltyView, int, error) {
 	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	chans, err := s.R.Channels.ListByUser(ctx, userID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var out []PenaltyView
 	for _, c := range chans {
 		vs, _, err := s.List(ctx, PenaltyFilter{Messenger: c.Type, ExternalUserID: c.ExternalID})
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		out = append(out, vs...)
 	}
-	return out, nil
+	slices.SortStableFunc(out, func(a, b PenaltyView) int { return b.CreatedAt.Compare(a.CreatedAt) })
+	total := len(out)
+	out = out[min(offset, total):]
+	if limit > 0 {
+		out = out[:min(limit, len(out))]
+	}
+	return out, total, nil
 }

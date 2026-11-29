@@ -205,10 +205,11 @@ func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 type channelDTO struct {
-	ID       int64     `json:"id"`
-	Type     string    `json:"type"`
-	Username string    `json:"username"`
-	LinkedAt time.Time `json:"linkedAt"`
+	ID         int64     `json:"id"`
+	Type       string    `json:"type"`
+	ExternalID string    `json:"externalId"` // the messenger's user id; admins only
+	Username   string    `json:"username"`
+	LinkedAt   time.Time `json:"linkedAt"`
 }
 
 type auditDTO struct {
@@ -274,7 +275,7 @@ func (h handlerCtx) writeCard(w http.ResponseWriter, r *http.Request, id int64, 
 	}
 	chans := make([]channelDTO, 0, len(card.Channels))
 	for _, c := range card.Channels {
-		chans = append(chans, channelDTO{c.ID, c.Type, c.Username, c.LinkedAt})
+		chans = append(chans, channelDTO{c.ID, c.Type, c.ExternalID, c.Username, c.LinkedAt})
 	}
 	grants := []mcpGrantDTO{}
 	if h.api.MCPAuth != nil {

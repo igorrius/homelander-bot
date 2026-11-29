@@ -12,9 +12,15 @@ import (
 )
 
 type fakeCallbacks struct {
-	got    []string
-	answer string
-	err    error
+	got     []string
+	answer  string
+	err     error
+	listErr error
+}
+
+func (f *fakeCallbacks) OnPenaltiesCommand(_ context.Context, messenger, from string) error {
+	f.got = append(f.got, messenger+" "+from+" /penalties")
+	return f.listErr
 }
 
 func (f *fakeCallbacks) OnCallback(_ context.Context, messenger, from, data string) (string, error) {
@@ -117,5 +123,20 @@ func TestReconcileManualUnban(t *testing.T) {
 	want := "telegram -1001 42 by 7 {Messages:true Media:true Other:true Previews:true Polls:true} banned=false"
 	if len(m.got) != 1 || m.got[0] != want {
 		t.Errorf("got %v", m.got)
+	}
+}
+
+func TestPrivatePenaltiesCommand(t *testing.T) {
+	r := newRig(t)
+	cb := &fakeCallbacks{}
+	r.bot.SetCallbacks(cb)
+	r.bot.HandleUpdate(ctx, textUpdate(1, 42, "uk", "/penalties"))
+	if len(cb.got) != 1 || cb.got[0] != "telegram 42 /penalties" || len(r.api.messages()) != 0 {
+		t.Fatalf("callbacks %v messages %+v", cb.got, r.api.messages())
+	}
+	cb.listErr = domain.ErrForbidden
+	r.bot.HandleUpdate(ctx, textUpdate(2, 43, "uk", "/penalties"))
+	if msgs := r.api.messages(); len(msgs) != 1 || msgs[0].text != r.tr.T("uk", "bot.help", nil, nil) {
+		t.Errorf("non-admin answer = %+v", msgs)
 	}
 }

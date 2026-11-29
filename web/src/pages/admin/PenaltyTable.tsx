@@ -58,6 +58,9 @@ export function PenaltyTable({ items, withPerson = true, canLift = false }: { it
                     </Anchor>
                     <PenaltyStateBadge state={p.state} />
                   </Group>
+                  {p.rule && (
+                    <Anchor href={p.rule.url} target="_blank" rel="noopener" size="xs">{t('admin.penalties.rule.number', { n: p.rule.anchor })}</Anchor>
+                  )}
                   {p.note && <Text size="xs" c="dimmed" lineClamp={1}>{p.note}</Text>}
                 </Table.Td>
                 <Table.Td>

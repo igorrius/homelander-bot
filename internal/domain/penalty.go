@@ -157,6 +157,8 @@ type PenaltyRepo interface {
 	// SeeMember records or refreshes a member seen in a chat.
 	SeeMember(ctx context.Context, m SeenMember) error
 	SeenMembers(ctx context.Context, messenger, externalUserID string) ([]SeenMember, error)
+	// AllSeen returns every member seen in any chat, most recent first.
+	AllSeen(ctx context.Context) ([]SeenMember, error)
 }
 
 // Penalty audit actions.
@@ -168,6 +170,7 @@ const (
 	ActPenaltyFailed           = "penalty.failed"
 	ActPenaltyMessagesDeleted  = "penalty.messages_deleted"
 	ActPenaltyCancelled        = "penalty.cancelled"
+	ActPenaltyExtended         = "penalty.extended" // the end changed, later or earlier
 )
 
 // PenaltyTarget is the audit target of a penalty.

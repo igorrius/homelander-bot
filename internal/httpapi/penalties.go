@@ -15,6 +15,14 @@ func registerPenaltiesAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["POST /api/v1/admin/penalties/{id}/lift"] = h.liftPenalty
 	routes["GET /api/v1/admin/penalties/people/{messenger}/{externalId}"] = h.penaltyPerson
 	routes["GET /api/v1/admin/users/{id}/penalties"] = h.userPenalties
+	routes["GET /api/v1/admin/penalties/people"] = h.searchPenaltyPeople
+	routes["GET /api/v1/admin/penalties/people/{messenger}/{externalId}/chats"] = h.penaltyPersonChats
+	routes["GET /api/v1/admin/penalties/rules"] = h.penaltyRules
+	routes["POST /api/v1/admin/penalties/preview"] = h.previewPenalty
+	routes["POST /api/v1/admin/penalties"] = h.issuePenalty
+	routes["POST /api/v1/admin/penalties/{id}/end"] = h.changePenaltyEnd
+	routes["GET /api/v1/admin/penalties/settings"] = h.penaltySettings
+	routes["PUT /api/v1/admin/penalties/settings"] = h.savePenaltySettings
 }
 
 type penaltyPersonDTO struct {
@@ -49,24 +57,44 @@ type penaltyDTO struct {
 	IssuedBy  *userRef            `json:"issuedBy"`
 	IssuedVia string              `json:"issuedVia"`
 	CreatedAt time.Time           `json:"createdAt"`
+	Rule      *penaltyRuleDTO     `json:"rule"`
+	// ConfirmBy: a /ban waits for the admin's answer until then.
+	ConfirmBy *time.Time `json:"confirmBy"`
+}
+
+// penaltyRuleDTO is a penalty's citation of an item of the chat rules.
+type penaltyRuleDTO struct {
+	PageID    int64  `json:"pageId"`
+	Edition   int    `json:"edition"`
+	Anchor    string `json:"anchor"`
+	Text      string `json:"text"`
+	Title     string `json:"title"`
+	URL       string `json:"url"`
+	IsCurrent bool   `json:"isCurrent"`
+	PageGone  bool   `json:"pageGone"`
 }
 
 type penaltyDetailDTO struct {
 	penaltyDTO
-	Evidence *domain.Evidence   `json:"evidence"`
-	Notice   domain.OutboxState `json:"notice"`
-	Audit    []auditDTO         `json:"audit"`
+	Evidence  *domain.Evidence   `json:"evidence"`
+	Notice    domain.OutboxState `json:"notice"`
+	NoticeOff bool               `json:"noticeOff"`
+	Audit     []auditDTO         `json:"audit"`
 }
 
 func (h handlerCtx) toPenalty(r *http.Request, n *namer, v domain.PenaltyView, errs map[int64]string) penaltyDTO {
 	ctx := r.Context()
 	n.chatNames(ctx)
 	d := penaltyDTO{ID: v.ID, Kind: v.Kind, State: v.State(), StartsAt: v.StartsAt, EndsAt: v.EndsAt, Note: v.Note,
-		IssuedVia: v.IssuedVia, CreatedAt: v.CreatedAt, Chats: []penaltyChatDTO{},
+		IssuedVia: v.IssuedVia, CreatedAt: v.CreatedAt, Chats: []penaltyChatDTO{}, ConfirmBy: v.ConfirmBy,
 		Person: penaltyPersonDTO{Messenger: v.Messenger, ExternalID: v.ExternalUserID, Name: v.NameSnapshot,
 			Username: v.UsernameSnapshot, UserID: v.UserID}}
 	if v.IssuedBy != nil {
 		d.IssuedBy = &userRef{ID: *v.IssuedBy, Name: n.userName(ctx, *v.IssuedBy)}
+	}
+	if c, err := h.api.Penalties.Cite(ctx, v.Penalty); err == nil && c != nil {
+		d.Rule = &penaltyRuleDTO{PageID: *v.RulesPageID, Edition: *v.RulesEdition, Anchor: v.RulesAnchor, Text: c.AnchorText,
+			Title: c.Title, URL: c.URL, IsCurrent: c.IsCurrent, PageGone: c.PageGone}
 	}
 	for _, row := range v.Rows {
 		c := penaltyChatDTO{ID: row.ID, ChatID: row.ChatID, Title: n.chats[row.ChatID], State: row.State, EndsAt: row.EndsAt,
@@ -95,11 +123,7 @@ func (h handlerCtx) penaltyList(w http.ResponseWriter, r *http.Request, vs []dom
 func (h handlerCtx) listPenalties(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := domain.PenaltyFilter{Messenger: q.Get("messenger"), ExternalUserID: q.Get("externalId"), ActiveOnly: q.Get("active") == "1"}
-	f.Limit, _ = strconv.Atoi(q.Get("limit"))
-	f.Offset, _ = strconv.Atoi(q.Get("offset"))
-	if f.Limit <= 0 || f.Limit > 200 {
-		f.Limit = 50
-	}
+	f.Limit, f.Offset = pageOf(r)
 	vs, total, err := h.api.Penalties.List(r.Context(), f)
 	if err != nil {
 		h.fail(w, err)
@@ -125,7 +149,7 @@ func (h handlerCtx) getPenalty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusOK, penaltyDetailDTO{penaltyDTO: h.toPenalty(r, n, d.PenaltyView, d.RowErrors),
-		Evidence: d.Evidence, Notice: d.Notice, Audit: toAudit(r.Context(), n, d.Audit)})
+		Evidence: d.Evidence, Notice: d.Notice, NoticeOff: d.NoticeOff, Audit: toAudit(r.Context(), n, d.Audit)})
 }
 
 func (h handlerCtx) liftPenalty(w http.ResponseWriter, r *http.Request) {
@@ -141,7 +165,7 @@ func (h handlerCtx) liftPenalty(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if err := h.api.Penalties.Lift(r.Context(), id, in.ChatID, h.actor(r)); err != nil {
+	if err := h.api.Penalties.Lift(r.Context(), id, in.ChatID, domain.ViaPanel, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -149,7 +173,8 @@ func (h handlerCtx) liftPenalty(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlerCtx) penaltyPerson(w http.ResponseWriter, r *http.Request) {
-	who, vs, err := h.api.Penalties.Person(r.Context(), r.PathValue("messenger"), r.PathValue("externalId"))
+	limit, offset := pageOf(r)
+	who, vs, total, err := h.api.Penalties.Person(r.Context(), r.PathValue("messenger"), r.PathValue("externalId"), limit, offset)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -173,7 +198,7 @@ func (h handlerCtx) penaltyPerson(w http.ResponseWriter, r *http.Request) {
 	for _, v := range vs {
 		out = append(out, h.toPenalty(r, n, v, nil))
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "person": map[string]any{
+	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "total": total, "person": map[string]any{
 		"messenger": who.Messenger, "externalId": who.ExternalUserID, "name": who.Name, "username": who.Username,
 		"userId": who.UserID, "chats": seen}})
 }
@@ -184,10 +209,22 @@ func (h handlerCtx) userPenalties(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	vs, err := h.api.Penalties.ForUser(r.Context(), id)
+	limit, offset := pageOf(r)
+	vs, total, err := h.api.Penalties.ForUser(r.Context(), id, limit, offset)
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
-	h.penaltyList(w, r, vs, len(vs))
+	h.penaltyList(w, r, vs, total)
+}
+
+// pageOf reads limit (1–100, default 50) and offset of a penalty list.
+func pageOf(r *http.Request) (limit, offset int) {
+	q := r.URL.Query()
+	limit, _ = strconv.Atoi(q.Get("limit"))
+	offset, _ = strconv.Atoi(q.Get("offset"))
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	return limit, max(offset, 0)
 }

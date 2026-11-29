@@ -22,6 +22,7 @@ import { HousesPage } from './pages/admin/HousesPage'
 import { LabelsPage } from './pages/admin/LabelsPage'
 import { FeedAdminPage } from './pages/admin/FeedAdminPage'
 import { PenaltiesPage } from './pages/admin/PenaltiesPage'
+import { PenaltyIssuePage } from './pages/admin/PenaltyIssuePage'
 import { PenaltyPage } from './pages/admin/PenaltyPage'
 import { PenaltyPersonPage } from './pages/admin/PenaltyPersonPage'
 import { SimplePageEditor } from './pages/admin/SimplePageEditor'
@@ -82,6 +83,7 @@ export default function App() {
           <Route path="modules/feed/posts/new" element={<FeedPostEditor />} />
           <Route path="modules/feed/posts/:id" element={<FeedPostEditor />} />
           <Route path="modules/penalties" element={<PenaltiesPage />} />
+          <Route path="modules/penalties/new" element={<PenaltyIssuePage />} />
           <Route path="modules/penalties/:id" element={<PenaltyPage />} />
           <Route path="modules/penalties/people/:messenger/:externalId" element={<PenaltyPersonPage />} />
           <Route path="notifications" element={<NotificationsPage />} />

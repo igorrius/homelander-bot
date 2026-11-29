@@ -22,7 +22,14 @@ type IssueRequest struct {
 	DeleteMessageIDs          []string // the replied message, or the purged ones
 	SourceChatID              *int64
 	SourceMessageID           string
-	Via                       string // ViaTelegram | ViaPanel
+	Via                       string   // ViaTelegram | ViaPanel
+	Rule                      *PageRef // the cited rule; nil = none
+	// PurgeHours deletes the person's logged messages of the last hours in
+	// every chat (panel; 1–48), whatever the kind.
+	PurgeHours int
+	// CheckChatAdmin asks the messenger whether the person is a chat admin
+	// in each chat (panel; a chat command checks it itself).
+	CheckChatAdmin bool
 }
 
 // PenaltyService gives, confirms and lifts penalties; the PenaltyWorker
@@ -35,7 +42,9 @@ type PenaltyService struct {
 	I18n          Translator
 	DefaultLocale func(ctx context.Context) string
 	PublicURL     string
-	Wake          func() // tells the worker there is work; may be nil
+	Wake          func()               // tells the worker there is work; may be nil
+	Pages         *SimplePageService   // rules lookup; nil = no citations
+	Moderators    map[string]Moderator // chat admin checks for panel issues
 }
 
 // Def is the penalties module's registry entry.
@@ -87,8 +96,16 @@ func (s *PenaltyService) queue(ctx context.Context, rowID int64, op string, mess
 		State: OutboxPending, NextAttemptAt: now, CreatedAt: now})
 }
 
-func (s *PenaltyService) validate(ctx context.Context, req IssueRequest) ([]Chat, error) {
+func (s *PenaltyService) validate(ctx context.Context, req IssueRequest, issuer User) ([]Chat, error) {
 	v := validation{}
+	if req.PurgeHours < 0 || req.PurgeHours > MaxPurgeHours {
+		v.add("purgeHours", "invalid")
+	}
+	if ch, err := s.R.Channels.GetByExternal(ctx, req.Messenger, req.ExternalUserID); err == nil && ch.UserID == issuer.ID {
+		v.add("person", "self")
+	} else if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, err
+	}
 	if !req.Kind.valid() {
 		v.add("kind", "invalid")
 	}
@@ -125,7 +142,40 @@ func (s *PenaltyService) validate(ctx context.Context, req IssueRequest) ([]Chat
 		}
 		chats = append(chats, ch)
 	}
+	if req.Rule != nil && len(req.ChatIDs) > 0 {
+		ok, err := s.checkRule(ctx, *req.Rule, req.ChatIDs)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			v.add("rule", "invalid")
+		}
+	}
 	return chats, v.err()
+}
+
+// checkChatAdmin refuses a person who is an admin of one of the chats.
+func (s *PenaltyService) checkChatAdmin(ctx context.Context, req IssueRequest) error {
+	for _, id := range req.ChatIDs {
+		ch, err := s.R.Chats.Get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue // validate reports it
+		} else if err != nil {
+			return err
+		}
+		m := s.Moderators[ch.Messenger]
+		if m == nil || ch.State != ChatAccepted {
+			continue
+		}
+		admin, err := m.IsChatAdmin(ctx, ch.ExternalID, req.ExternalUserID)
+		if err != nil {
+			return err
+		}
+		if admin {
+			return &ValidationError{Fields: map[string]string{"person": "chat_admin"}}
+		}
+	}
+	return nil
 }
 
 // Issue gives a penalty. A ban from a chat waits for the admin's answer
@@ -138,9 +188,14 @@ func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (
 	if err != nil {
 		return Penalty{}, err
 	}
+	if req.CheckChatAdmin { // asks the messenger: never while holding the database
+		if err := s.checkChatAdmin(ctx, req); err != nil {
+			return Penalty{}, err
+		}
+	}
 	var p Penalty
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		chats, err := s.validate(ctx, req)
+		chats, err := s.validate(ctx, req, issuer)
 		if err != nil {
 			return err
 		}
@@ -148,6 +203,9 @@ func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (
 		p = Penalty{Kind: req.Kind, Messenger: req.Messenger, ExternalUserID: req.ExternalUserID, NameSnapshot: req.Name,
 			UsernameSnapshot: req.Username, StartsAt: now, Note: req.Note, Evidence: req.Evidence, IssuedBy: &issuer.ID,
 			IssuedVia: req.Via, SourceChatID: req.SourceChatID, SourceMessageID: req.SourceMessageID, CreatedAt: now}
+		if req.Rule != nil {
+			p.RulesPageID, p.RulesEdition, p.RulesAnchor = &req.Rule.PageID, &req.Rule.Edition, req.Rule.Anchor
+		}
 		if req.Kind.lasting() && req.Duration != nil {
 			end := now.Add(*req.Duration)
 			p.EndsAt = &end
@@ -171,7 +229,18 @@ func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (
 			if pending {
 				continue
 			}
-			if err := s.start(ctx, p, &row, req.DeleteMessageIDs, i == 0); err != nil {
+			ids := req.DeleteMessageIDs
+			if p.Kind == PenaltyWarning {
+				ids = nil // a warning leaves the replied message
+			}
+			if req.PurgeHours > 0 {
+				logged, err := s.R.Penalties.RecentMessages(ctx, ch.ID, req.ExternalUserID, now.Add(-time.Duration(req.PurgeHours)*time.Hour))
+				if err != nil {
+					return err
+				}
+				ids = append(slices.Clone(ids), logged...)
+			}
+			if err := s.start(ctx, p, &row, ids, i == 0); err != nil {
 				return err
 			}
 		}
@@ -210,7 +279,7 @@ func (s *PenaltyService) start(ctx context.Context, p Penalty, row *PenaltyChat,
 			return err
 		}
 	}
-	if len(deleteIDs) > 0 && p.Kind != PenaltyWarning {
+	if len(deleteIDs) > 0 {
 		if err := s.queue(ctx, row.ID, OpDelete, deleteIDs); err != nil {
 			return err
 		}
@@ -220,10 +289,13 @@ func (s *PenaltyService) start(ctx context.Context, p Penalty, row *PenaltyChat,
 			return err
 		}
 	}
-	if notify {
-		return s.queue(ctx, row.ID, OpNotify, nil)
+	if !notify {
+		return nil
 	}
-	return nil
+	if st, err := s.Settings(ctx); err != nil || !st.NotifyPerson {
+		return err
+	}
+	return s.queue(ctx, row.ID, OpNotify, nil)
 }
 
 // ConfirmBan answers a /ban waiting in a chat: ban, or mute for the same time instead.
@@ -245,6 +317,13 @@ func (s *PenaltyService) ConfirmBan(ctx context.Context, penaltyID int64, asMute
 			return ErrConflict
 		}
 		p.ConfirmBy = nil
+		// The penalty runs from the admin's answer, not from the /ban.
+		now := s.Now()
+		if p.EndsAt != nil {
+			end := now.Add(p.EndsAt.Sub(p.StartsAt))
+			p.EndsAt = &end
+		}
+		p.StartsAt = now
 		var deleteIDs []string
 		if asMute {
 			p.Kind = PenaltyMute
@@ -260,7 +339,7 @@ func (s *PenaltyService) ConfirmBan(ctx context.Context, penaltyID int64, asMute
 			if rows[i].State != PenaltyPending {
 				continue
 			}
-			rows[i].State = PenaltyActive
+			rows[i].State, rows[i].EndsAt = PenaltyActive, p.EndsAt
 			if err := s.R.Penalties.UpdateChat(ctx, &rows[i]); err != nil {
 				return err
 			}
@@ -277,8 +356,9 @@ func (s *PenaltyService) ConfirmBan(ctx context.Context, penaltyID int64, asMute
 	return p, err
 }
 
-// Lift ends a penalty early in one chat, or in every chat where it is active (chatID nil).
-func (s *PenaltyService) Lift(ctx context.Context, penaltyID int64, chatID *int64, a Actor) error {
+// Lift ends a penalty early in one chat, or in every chat where it is active
+// (chatID nil). via says where the admin did it: ViaTelegram or ViaPanel.
+func (s *PenaltyService) Lift(ctx context.Context, penaltyID int64, chatID *int64, via string, a Actor) error {
 	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
 		return err
 	}
@@ -322,12 +402,71 @@ func (s *PenaltyService) Lift(ctx context.Context, penaltyID int64, chatID *int6
 		if len(lifted) == 0 {
 			return ErrConflict
 		}
-		return s.audit(ctx, a, ActPenaltyLifted, p, map[string]any{"chats": lifted})
+		return s.audit(ctx, a, ActPenaltyLifted, p, map[string]any{"chats": lifted, "via": via})
 	})
 	if err == nil {
 		s.wake()
 	}
 	return err
+}
+
+// ChangeEnd gives an active mute, no-media or ban a new end, counted from
+// now (d nil = forever), in every chat where it is still active. The
+// penalty keeps its end as issued; the person is not told again.
+func (s *PenaltyService) ChangeEnd(ctx context.Context, penaltyID int64, d *time.Duration, reason string, a Actor) (Penalty, error) {
+	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
+		return Penalty{}, err
+	}
+	if _, err := s.admin(ctx, a.UserID); err != nil {
+		return Penalty{}, err
+	}
+	if d != nil && *d < MinPenaltyDuration {
+		return Penalty{}, &ValidationError{Fields: map[string]string{"duration": "invalid"}}
+	}
+	var p Penalty
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if p, err = s.R.Penalties.Get(ctx, penaltyID); err != nil {
+			return err
+		}
+		if !p.Kind.lasting() {
+			return &ValidationError{Fields: map[string]string{"kind": "not_lasting"}}
+		}
+		rows, err := s.R.Penalties.Chats(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		now := s.Now()
+		var end *time.Time
+		if d != nil {
+			e := now.Add(*d)
+			end = &e
+		}
+		var old *time.Time
+		changed := []int64{}
+		for _, r := range rows {
+			if r.State != PenaltyActive {
+				continue
+			}
+			old, r.EndsAt = r.EndsAt, end
+			if err := s.R.Penalties.UpdateChat(ctx, &r); err != nil {
+				return err
+			}
+			if err := s.queue(ctx, r.ID, OpApply, nil); err != nil {
+				return err
+			}
+			changed = append(changed, r.ChatID)
+		}
+		if len(changed) == 0 {
+			return ErrConflict
+		}
+		return s.audit(ctx, a, ActPenaltyExtended, p, map[string]any{"chats": changed, "old_ends_at": old,
+			"new_ends_at": end, "reason": reason, "via": ViaPanel})
+	})
+	if err == nil {
+		s.wake()
+	}
+	return p, err
 }
 
 // Recent counts a person's warnings and mutes of the last days.

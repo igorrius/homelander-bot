@@ -15,7 +15,8 @@ type Command struct {
 	Name     string // warn, mute, media, del, purge, kick, ban, lift
 	Duration *time.Duration
 	Forever  bool
-	Hours    int // purge
+	Hours    int    // purge
+	Rule     string // the cited item number, such as 3.1; "" = none
 	Note     string
 }
 
@@ -56,7 +57,9 @@ func ParseCommand(text, botUsername string) (c Command, ok bool, err error) {
 	args := fields[1:]
 	bad := &ValidationError{Fields: map[string]string{"command": "invalid"}}
 	switch c.Name {
-	case "warn", "del", "kick", "lift":
+	case "lift":
+		return c, true, nil // lift takes nothing; extra words are ignored
+	case "warn", "del", "kick":
 	case "mute", "media":
 		if len(args) == 0 {
 			return c, true, bad
@@ -84,6 +87,9 @@ func ParseCommand(text, botUsername string) (c Command, ok bool, err error) {
 		c.Hours, args = h, args[1:]
 	default:
 		return Command{}, false, nil
+	}
+	if len(args) > 0 && RuleNumber.MatchString(args[0]) {
+		c.Rule, args = args[0], args[1:]
 	}
 	c.Note = strings.Join(args, " ")
 	return c, true, nil

@@ -49,7 +49,7 @@ export function adminUser(over: Partial<AdminUser> = {}): AdminUser {
 export function userCard(over: Partial<AdminUser> = {}): UserCard {
   return {
     user: adminUser(over),
-    channels: [{ id: 9, type: 'telegram', username: 'olena_test', linkedAt: '2026-11-21T10:00:00Z' }],
+    channels: [{ id: 9, type: 'telegram', externalId: '2000009', username: 'olena_test', linkedAt: '2026-11-21T10:00:00Z' }],
     residencies: resident.residencies,
     labelIds: [],
     audit: [{ id: 1, at: '2026-11-21T09:00:00Z', action: 'user.approved', target: 'user:5', targetName: 'Olena Test', targetNames: null, actorUserId: 1, actorName: 'Adam Admin', details: null, ip: '127.0.0.1' }],
@@ -166,6 +166,6 @@ export function penalty(over: Partial<Penalty> = {}): Penalty {
     person: { messenger: 'telegram', externalId: '2000001', name: 'Test Person', username: 'tester', userId: null },
     chats: [{ id: 70, chatId: 2, title: 'Our yard', state: 'active', endsAt: '2026-11-28T12:00:00Z', liftedAt: null, liftedBy: null, liftReason: '' }],
     startsAt: '2026-11-27T12:00:00Z', endsAt: '2026-11-28T12:00:00Z', note: 'rude', issuedBy: { id: 1, name: 'Adam Admin' },
-    issuedVia: 'telegram', createdAt: '2026-11-27T12:00:00Z', ...over,
+    issuedVia: 'telegram', createdAt: '2026-11-27T12:00:00Z', rule: null, confirmBy: null, ...over,
   }
 }

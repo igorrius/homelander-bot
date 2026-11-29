@@ -35,6 +35,18 @@ describe('UserCardPage', () => {
     expect(await screen.findByText(uk.admin.penalties.kind.mute)).toBeInTheDocument()
   })
 
+  it('opens the issue page for the user from the penalties tab', async () => {
+    const card = userCard()
+    card.channels = [{ id: 9, type: 'telegram', externalId: '2000005', username: 'olena_test', linkedAt: '2026-11-21T10:00:00Z' }]
+    mockApi(routes(card, {
+      'GET /admin/modules': { body: [feedModule(), penaltiesModule({ enabled: true })] },
+      'GET /admin/users/5/penalties': { body: { items: [], total: 0 } },
+    }))
+    renderApp('/admin/users/5?tab=penalties')
+    expect(await screen.findByRole('link', { name: uk.admin.penalties.issue.new }))
+      .toHaveAttribute('href', '/admin/modules/penalties/new?messenger=telegram&externalId=2000005')
+  })
+
   it('has no penalties tab while the module is off', async () => {
     mockApi(routes(userCard()))
     renderApp('/admin/users/5')

@@ -111,8 +111,25 @@ writes in the group. Commands from anyone else are deleted silently.
 | `/ban [7d] [note]` | Asks you privately first: a ban deletes **every** message of the person in the chat. You can choose a mute for the same time instead. The question is open for 10 minutes. |
 | `/lift` | Lifts the person's active penalties in this chat. |
 
+Every command except `/lift` can cite a rule: put the item number right after the duration (or the hours
+of `/purge`), for example `/mute 24h 3.1 insults`, `/warn 2.4`, `/ban 7d 5`, `/purge 6 3.1`. The number is
+checked against the rules page of this chat or forum topic (the Pages module). An unknown number, or a
+chat without a rules page, refuses the command and tells you why privately. The person's notice then
+quotes the item and links to that edition of the rules.
+
+In your private chat with the bot, `/penalties` lists the active penalties in every chat (up to 20),
+each with a "Lift" button. It is not in the bot's command menu, because that menu is the same for
+everyone.
+
 - Turn **Remain anonymous** off: the bot cannot tell who an anonymous admin is and ignores their commands.
 - Chat owners and chat admins cannot be penalised.
 - The person gets a private notice (without your name) if they have ever started the bot.
 - Penalties end by themselves. An unmute done by hand in Telegram is recorded as "lifted in Telegram".
 - Everything is in **Penalties** in the admin panel and on the person's user card.
+- **From the panel**, "Give a penalty" (on the Penalties page, a person page or the user card) issues one at
+  once in several chats, with a rule picker and a preview of the notice the person gets. A ban from the
+  panel is not asked about again; the form warns about it instead. Panel penalties have no copy of the
+  message. An active mute, no-media or ban can get a new end ("Change end"), and a `/ban` waiting for your
+  answer can be cancelled on its page.
+- **Settings** (a tab of the Penalties page): whether the person gets a notice, and the quick durations the
+  panel offers.

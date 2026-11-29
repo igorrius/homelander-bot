@@ -108,6 +108,16 @@ func (k *PenaltySink) handle(ctx context.Context, e GroupEvent) error {
 		Username: target.FromUsername, ChatIDs: []int64{chat.ID}, Duration: cmd.Duration, Note: cmd.Note,
 		Evidence:     &Evidence{Kind: target.Kind, Text: target.Text, At: target.At, ChatID: chat.ID, MessageID: target.MessageID},
 		SourceChatID: &chat.ID, SourceMessageID: target.MessageID, Via: ViaTelegram, DeleteMessageIDs: []string{target.MessageID}}
+	if cmd.Rule != "" {
+		ref, key, err := k.rule(ctx, chat, e.ThreadID, cmd.Rule)
+		if err != nil {
+			return err
+		}
+		if key != "" {
+			return k.S.tellAdmin(ctx, admin, key, map[string]any{"Rule": cmd.Rule})
+		}
+		req.Rule = &ref
+	}
 	if cmd.Name == "purge" {
 		ids, err := r.Penalties.RecentMessages(ctx, chat.ID, target.FromExternalID, k.S.Now().Add(-time.Duration(cmd.Hours)*time.Hour))
 		if err != nil {
@@ -126,6 +136,30 @@ func (k *PenaltySink) handle(ctx context.Context, e GroupEvent) error {
 		return k.S.askBan(ctx, admin, p)
 	}
 	return k.S.confirmToAdmin(ctx, admin, p, chat)
+}
+
+// rule finds a rule number in the rules of the chat or topic a command came
+// from; key names the private explanation when it is not there.
+func (k *PenaltySink) rule(ctx context.Context, chat Chat, threadID, number string) (PageRef, string, error) {
+	var topic *int64
+	if threadID != "" {
+		t, err := k.S.R.Topics.GetByExternal(ctx, chat.ID, threadID)
+		switch {
+		case err == nil:
+			topic = &t.ID
+		case !errors.Is(err, ErrNotFound):
+			return PageRef{}, "", err
+		}
+	}
+	ref, err := k.S.RuleIn(ctx, chat.ID, topic, number)
+	var ve *ValidationError
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return PageRef{}, "bot.penalty.error.no_rules", nil
+	case errors.As(err, &ve):
+		return PageRef{}, "bot.penalty.error.rule_unknown", nil
+	}
+	return ref, "", err
 }
 
 // drop deletes a command message at once: the chat shows nothing of it.
@@ -150,7 +184,7 @@ func (k *PenaltySink) lift(ctx context.Context, chat Chat, target GroupEvent, ad
 			continue
 		}
 		done[p.ID] = true
-		if err := k.S.Lift(ctx, p.ID, &chat.ID, a); err != nil && !errors.Is(err, ErrConflict) {
+		if err := k.S.Lift(ctx, p.ID, &chat.ID, ViaTelegram, a); err != nil && !errors.Is(err, ErrConflict) {
 			return err
 		}
 	}
@@ -211,8 +245,12 @@ func (s *PenaltyService) confirmToAdmin(ctx context.Context, u User, p Penalty, 
 		return err
 	}
 	loc := s.adminLocale(ctx, u)
+	rule, err := s.RuleLine(ctx, loc, p, false)
+	if err != nil {
+		return err
+	}
 	data := map[string]any{"Name": p.NameSnapshot, "Kind": s.I18n.T(loc, "bot.penalty.kind."+string(p.Kind), nil, nil),
-		"Chat": chat.Title, "Until": s.until(loc, p), "Warnings": warnings, "Mutes": mutes}
+		"Chat": chat.Title, "Until": s.until(loc, p), "Warnings": warnings, "Mutes": mutes, "Rule": rule}
 	m := OutMessage{Text: s.I18n.T(loc, "bot.penalty.confirmed", data, nil)}
 	if p.Kind.lasting() {
 		m.Buttons = []LinkButton{{Text: s.I18n.T(loc, "bot.penalty.button.lift", nil, nil), Data: penaltyButton("lift", p.ID)}}
@@ -251,6 +289,11 @@ func PenaltyNoticeOrigin(penaltyID int64) string {
 // Callback data of the buttons under the bot's private texts to admins.
 func penaltyButton(op string, id int64) string { return "pen:" + op + ":" + strconv.FormatInt(id, 10) }
 
+// OnPenaltiesCommand answers /penalties in a private chat.
+func (s *PenaltyService) OnPenaltiesCommand(ctx context.Context, messenger, fromExternalID string) error {
+	return s.ActiveToAdmin(ctx, messenger, fromExternalID)
+}
+
 // OnCallback answers a button an admin pressed under a private text; it
 // returns the short answer to show. ErrNotFound: not one of ours.
 func (s *PenaltyService) OnCallback(ctx context.Context, messenger, fromExternalID, data string) (string, error) {
@@ -274,7 +317,7 @@ func (s *PenaltyService) OnCallback(ctx context.Context, messenger, fromExternal
 		_, err = s.ConfirmBan(ctx, id, op == "mute", a)
 		key = map[string]string{"ban": "bot.penalty.answer.banned", "mute": "bot.penalty.answer.muted"}[op]
 	case "lift":
-		err, key = s.Lift(ctx, id, nil, a), "bot.penalty.answer.lifted"
+		err, key = s.Lift(ctx, id, nil, ViaTelegram, a), "bot.penalty.answer.lifted"
 	default:
 		return "", ErrNotFound
 	}

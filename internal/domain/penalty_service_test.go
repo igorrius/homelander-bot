@@ -270,10 +270,62 @@ func TestConfirmBanAsMute(t *testing.T) {
 	}
 }
 
+func TestConfirmBanStartsAtConfirmation(t *testing.T) {
+	p := newPenaltyEnv(t)
+	pen := p.issue(p.req(domain.PenaltyBan, 24*time.Hour, p.yard))
+	p.clock.Advance(8 * time.Minute)
+	got, err := p.pen.ConfirmBan(ctx, pen.ID, false, p.a)
+	p.must(err)
+	want := p.clock.t.Add(24 * time.Hour)
+	row := p.rows(pen.ID)[0]
+	if !got.StartsAt.Equal(p.clock.t) || got.EndsAt == nil || !got.EndsAt.Equal(want) || !row.EndsAt.Equal(want) {
+		t.Errorf("starts %v ends %v row ends %v, want start %v end %v", got.StartsAt, got.EndsAt, row.EndsAt, p.clock.t, want)
+	}
+	stored, err := p.r.Penalties.Get(ctx, pen.ID)
+	p.must(err)
+	if !stored.StartsAt.Equal(p.clock.t) || !stored.EndsAt.Equal(want) {
+		t.Errorf("stored = %+v", stored)
+	}
+}
+
+func TestConfirmMuteInsteadStartsAtConfirmation(t *testing.T) {
+	p := newPenaltyEnv(t)
+	pen := p.issue(p.req(domain.PenaltyBan, time.Hour, p.yard))
+	p.clock.Advance(9 * time.Minute)
+	got, err := p.pen.ConfirmBan(ctx, pen.ID, true, p.a)
+	p.must(err)
+	want := p.clock.t.Add(time.Hour)
+	if got.Kind != domain.PenaltyMute || !got.EndsAt.Equal(want) || !p.rows(pen.ID)[0].EndsAt.Equal(want) {
+		t.Errorf("mute instead = %+v row %+v", got, p.rows(pen.ID)[0])
+	}
+}
+
+func TestConfirmForeverBanStaysForever(t *testing.T) {
+	p := newPenaltyEnv(t)
+	pen := p.issue(p.req(domain.PenaltyBan, 0, p.yard))
+	p.clock.Advance(time.Minute)
+	got, err := p.pen.ConfirmBan(ctx, pen.ID, false, p.a)
+	p.must(err)
+	if got.EndsAt != nil || p.rows(pen.ID)[0].EndsAt != nil || !got.StartsAt.Equal(p.clock.t) {
+		t.Errorf("forever = %+v", got)
+	}
+}
+
+func TestLiftAuditVia(t *testing.T) {
+	p := newPenaltyEnv(t)
+	pen := p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard))
+	p.must(p.pen.Lift(ctx, pen.ID, nil, domain.ViaPanel, p.a))
+	es, _, err := p.r.Audit.List(ctx, domain.AuditFilter{Limit: 1})
+	p.must(err)
+	if es[0].Action != domain.ActPenaltyLifted || es[0].Details["via"] != domain.ViaPanel {
+		t.Errorf("audit = %+v", es[0])
+	}
+}
+
 func TestLiftOneChat(t *testing.T) {
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard, p.yard2))
-	p.must(p.pen.Lift(ctx, pen.ID, &p.yard.ID, p.a))
+	p.must(p.pen.Lift(ctx, pen.ID, &p.yard.ID, domain.ViaPanel, p.a))
 	rows := p.rows(pen.ID)
 	if rows[0].State != domain.PenaltyLifted || rows[0].LiftedBy == nil || *rows[0].LiftedBy != p.admin.ID || rows[1].State != domain.PenaltyActive {
 		t.Fatalf("rows = %+v", rows)
@@ -281,7 +333,7 @@ func TestLiftOneChat(t *testing.T) {
 	if ops := p.ops(rows[0]); ops[len(ops)-1] != domain.OpLift {
 		t.Errorf("ops = %v", ops)
 	}
-	p.must(p.pen.Lift(ctx, pen.ID, nil, p.a))
+	p.must(p.pen.Lift(ctx, pen.ID, nil, domain.ViaPanel, p.a))
 	if rows := p.rows(pen.ID); rows[1].State != domain.PenaltyLifted {
 		t.Errorf("after lifting all = %+v", rows)
 	}

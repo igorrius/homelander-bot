@@ -267,6 +267,13 @@ func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {
 		b.askContact(m.Chat.Id, lang)
 	case b.isCommand(m.Text, "cabinet"):
 		b.handleCabinet(ctx, m, lang)
+	case b.isCommand(m.Text, "penalties") && b.callbacks != nil:
+		if err := b.callbacks.OnPenaltiesCommand(ctx, Type, strconv.FormatInt(m.From.Id, 10)); err != nil {
+			if !errors.Is(err, domain.ErrForbidden) {
+				b.log.Warn("telegram /penalties failed", "err", err)
+			}
+			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
+		}
 	case b.isCommand(m.Text, "rules"):
 		if !b.handleRules(ctx, m, "", "") {
 			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)

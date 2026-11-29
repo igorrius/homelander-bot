@@ -303,3 +303,57 @@ func TestRulesLinkGeneralTopic(t *testing.T) {
 	p.must(err)
 	check("", "", "")
 }
+
+func TestChatRulePages(t *testing.T) {
+	p := newPagesEnv(t)
+	def := p.published("rules", domain.VisPublic, "1. a")
+	chatPage := p.published("chat", domain.VisPublic, "1. a")
+	topicPage := p.published("topic", domain.VisPublic, "1. a")
+	ch, tp := p.acceptedForum("-100", "7")
+	other, _ := p.acceptedForum("-200", "8")
+	_, err := p.pages.SaveSettings(ctx, domain.PagesSettings{DefaultRulesPageID: &def.ID, RulesOverrides: []domain.RulesOverride{
+		{ChatID: ch.ID, PageID: chatPage.ID}, {ChatID: ch.ID, TopicID: &tp.ID, PageID: topicPage.ID},
+	}}, p.a)
+	p.must(err)
+	slugs := func(chatID int64) []string {
+		t.Helper()
+		ps, err := p.pages.ChatRulePages(ctx, chatID)
+		p.must(err)
+		out := []string{}
+		for _, pg := range ps {
+			out = append(out, pg.Slug)
+		}
+		return out
+	}
+	if got := slugs(ch.ID); len(got) != 2 || got[0] != "chat" || got[1] != "topic" {
+		t.Fatalf("chat with overrides = %v", got)
+	}
+	if got := slugs(other.ID); len(got) != 1 || got[0] != "rules" {
+		t.Fatalf("plain chat = %v", got)
+	}
+	p.must(p.pages.DeletePage(ctx, topicPage.ID, p.a))
+	if got := slugs(ch.ID); len(got) != 1 || got[0] != "chat" {
+		t.Fatalf("after deleting the topic page = %v", got)
+	}
+	_, err = p.modules.SetEnabled(ctx, domain.PagesCode, false, p.a)
+	p.must(err)
+	if got := slugs(ch.ID); len(got) != 0 {
+		t.Fatalf("module off = %v", got)
+	}
+}
+
+func TestLiveOutline(t *testing.T) {
+	p := newPagesEnv(t)
+	pg := p.published("rules", domain.VisPublic, "## 3. Parking\n1. Cars\n2. Bikes")
+	p.publish(p.draft(pg.ID, "## 3. Parking\n1. Cars\n2. Bikes\n3. Scooters").ID)
+	ed, title, r, err := p.pages.LiveOutline(ctx, pg.ID)
+	p.must(err)
+	outline := r.Outline
+	if ed != 2 || title != "Правила" || len(outline) != 4 || outline[3].ID != "3.3" {
+		t.Fatalf("live outline = %d %q %+v", ed, title, outline)
+	}
+	draftOnly, _ := p.page("draft", domain.VisPublic, "1. a")
+	if _, _, _, err := p.pages.LiveOutline(ctx, draftOnly.ID); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("draft only = %v", err)
+	}
+}

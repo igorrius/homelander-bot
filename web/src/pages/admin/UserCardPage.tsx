@@ -17,6 +17,8 @@ import { formatDateTime, fullName } from '../../lib/format'
 import { useLocalized } from '../../lib/localized'
 import { useLabels } from '../../api/chats'
 import { AuditTable } from './AuditTable'
+import { PenaltyPager } from './PenaltiesPage'
+import { IssueButton } from './PenaltyPersonPage'
 import { PenaltyTable } from './PenaltyTable'
 import { useModuleEnabled } from '../../api/modules'
 import { useUserPenalties } from '../../api/penalties'
@@ -308,7 +310,8 @@ export function UserCardPage() {
   const card = useUserCard(id)
   const me = useMe()
   const penaltiesOn = useModuleEnabled('penalties') === true
-  const penalties = useUserPenalties(id, penaltiesOn)
+  const [penaltyPage, setPenaltyPage] = useState(1)
+  const penalties = useUserPenalties(id, penaltiesOn, penaltyPage)
   const [params, setParams] = useSearchParams()
   const raw = params.get('tab')
   const tab: Tab = (tabs as readonly string[]).includes(raw ?? '') ? (raw as Tab) : 'details'
@@ -324,6 +327,7 @@ export function UserCardPage() {
   if (card.isPending) return <Loader />
   if (card.isError) return <Alert color="red">{errorText(t, card.error)}</Alert>
   const { user } = card.data
+  const tg = card.data.channels.find((c) => c.type === 'telegram')
   const detailsKey = [user.firstName, user.lastName, user.phone, user.locale].join('|')
   // key: sections keep form and error state; never show them on another user's card.
   return (
@@ -353,7 +357,7 @@ export function UserCardPage() {
                 {t('admin.user.tabs.channels')}
               </Tabs.Tab>
               {penaltiesOn && (
-                <Tabs.Tab value="penalties" leftSection={<IconGavel size={16} />} rightSection={<Count n={penalties.data?.items.length ?? 0} />}>
+                <Tabs.Tab value="penalties" leftSection={<IconGavel size={16} />} rightSection={<Count n={penalties.data?.total ?? 0} />}>
                   {t('admin.user.tabs.penalties')}
                 </Tabs.Tab>
               )}
@@ -380,9 +384,21 @@ export function UserCardPage() {
             {penaltiesOn && (
               <Tabs.Panel value="penalties">
                 <Card>
-                  {penalties.isPending ? <Loader /> : penalties.isError ? <Alert color="red">{errorText(t, penalties.error)}</Alert>
-                    : penalties.data.items.length === 0 ? <Text c="dimmed">{t('admin.penalties.empty.person')}</Text>
-                    : <PenaltyTable items={penalties.data.items} withPerson={false} canLift />}
+                  <Stack>
+                    {tg && (
+                      <Group justify="flex-end">
+                        <IssueButton messenger={tg.type} externalId={tg.externalId} />
+                      </Group>
+                    )}
+                    {penalties.isPending ? <Loader /> : penalties.isError ? <Alert color="red">{errorText(t, penalties.error)}</Alert>
+                      : penalties.data.items.length === 0 ? <Text c="dimmed">{t('admin.penalties.empty.person')}</Text>
+                      : (
+                        <Stack gap={0}>
+                          <PenaltyTable items={penalties.data.items} withPerson={false} canLift />
+                          <PenaltyPager total={penalties.data.total} page={penaltyPage} onChange={setPenaltyPage} />
+                        </Stack>
+                      )}
+                  </Stack>
                 </Card>
               </Tabs.Panel>
             )}

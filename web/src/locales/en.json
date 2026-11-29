@@ -813,7 +813,8 @@
         "label": "Notice to the person",
         "pending": "Sending",
         "sent": "Delivered",
-        "failed": "Not delivered: the person never wrote to the bot"
+        "failed": "Not delivered: the person never wrote to the bot",
+        "off": "Notices were off in the settings"
       },
       "empty": {
         "title": "No active penalties",
@@ -840,6 +841,93 @@
           "purge": "delete the person's messages of the last 6 hours",
           "lift": "lift penalties"
         }
+      },
+      "issue": {
+        "new": "Give a penalty",
+        "title": "Give a penalty",
+        "description": "A penalty from the panel takes effect at once. The person gets the bot's notice if they have ever written to it.",
+        "person": "Person",
+        "personPlaceholder": "Name, @username or phone",
+        "personNothing": "Nobody found",
+        "notRegistered": "not registered",
+        "flat": "{{house}}, flat {{apartment}}",
+        "chats": "Chats",
+        "chatsHint": "Chats where the person was seen are ticked.",
+        "chatsNone": "The person was not seen in any chat yet: tick the chats yourself.",
+        "chatsPickPerson": "Pick a person first.",
+        "disabled": {
+          "chat_admin": "chat admin",
+          "needs_supergroup": "basic group: warnings only",
+          "no_restrict": "the bot may not restrict members",
+          "unreachable": "Telegram did not answer about this chat"
+        },
+        "kind": "Kind",
+        "duration": "Duration",
+        "rule": "Rule",
+        "rulePlaceholder": "No rule",
+        "noRules": "These chats have no rules.",
+        "note": "Note",
+        "noteHint": "The person sees it in the notice.",
+        "purge": "Also delete their messages",
+        "purgeHours": "Of the last, hours",
+        "purgeHint": "1 to 48 hours: Telegram does not delete older messages.",
+        "banWarning": "A ban deletes every message of the person in the chat and stops them reading it. A mute for the same time may be enough.",
+        "submit": "Give",
+        "cancel": "Cancel",
+        "preview": {
+          "title": "What the person gets",
+          "empty": "Pick a person and chats to see the notice.",
+          "off": "Notices to the person are off in the module settings.",
+          "recent": "Last 30 days: {{warnings}} warnings, {{mutes}} mutes.",
+          "hint": "The bot sends this privately. It does not say who gave the penalty."
+        },
+        "error": {
+          "self": "You cannot penalise yourself.",
+          "chat_admin": "The person is an admin of one of the chosen chats.",
+          "rule": "The rules have changed. Pick the item again.",
+          "chats": "Pick at least one chat.",
+          "other": "The penalty was not given: check the chosen chats and the bot’s rights there."
+        }
+      },
+      "duration": {
+        "custom": "Other duration",
+        "customPlaceholder": "Other: 30m, 2h, 3d",
+        "invalid": "A number with m, h or d, at least 5 minutes.",
+        "unit": {
+          "m": "{{n}} min",
+          "h": "{{n}} h",
+          "d": "{{n}} d"
+        }
+      },
+      "rule": {
+        "label": "Rule",
+        "number": "rule {{n}}",
+        "oldEdition": "old edition",
+        "pageGone": "page withdrawn",
+        "edition": "{{title}}, edition {{edition}}"
+      },
+      "end": {
+        "button": "Change end",
+        "title": "Change the end",
+        "hint": "The new end counts from now. It can be earlier too.",
+        "duration": "Lasts another",
+        "reason": "Reason",
+        "reasonHint": "For the audit log; the person does not see it.",
+        "save": "Save",
+        "cancel": "Cancel"
+      },
+      "waitingBan": "Waits for the admin's answer in the bot until {{time}}. Without an answer the ban is cancelled.",
+      "cancelBan": "Cancel the ban",
+      "cancelBanMessage": "Cancel the ban that waits for an answer?",
+      "settings": {
+        "tab": "Settings",
+        "notify": "Send the person a notice",
+        "notifyHint": "The bot tells the punished person privately what happened, until when and which rule. It does not say who gave the penalty.",
+        "quick": "Quick durations",
+        "quickHint": "1 to 6 durations offered in the issue form, such as 30m, 2h, 1d. “Forever” is always offered.",
+        "quickInvalid": "1 to 6 durations like 30m, 2h or 1d, at least 5 minutes.",
+        "save": "Save",
+        "saved": "Saved"
       }
     },
     "simplePages": {
@@ -1148,7 +1236,8 @@
         "lifted_in_telegram": "Penalty lifted in Telegram",
         "failed": "Penalty failed",
         "messages_deleted": "Messages deleted",
-        "cancelled": "Ban not confirmed"
+        "cancelled": "Ban not confirmed",
+        "extended": "Penalty end changed"
       },
       "pages": {
         "page_created": "Page created",
