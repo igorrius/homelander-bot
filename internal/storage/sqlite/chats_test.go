@@ -41,7 +41,7 @@ func TestChatsCRUD(t *testing.T) {
 	}
 	acc, leave := t0.Add(time.Minute), t0.Add(2*time.Minute)
 	c := domain.Chat{Messenger: "telegram", ExternalID: "-1001000000001", Kind: domain.ChatKindSupergroup, Title: "log",
-		IsForum: true, State: domain.ChatAccepted, BotStatus: domain.BotAdministrator, CanSend: true,
+		IsForum: true, State: domain.ChatAccepted, BotStatus: domain.BotAdministrator, CanSend: true, Muted: true,
 		AddedByExternalID: "1000001", AddedByUserID: &u.ID, AcceptedBy: &u.ID, AcceptedAt: &acc, LeaveAt: &leave,
 		FirstSeenAt: t0, LastSeenAt: t0.Add(time.Hour)}
 	if err := r.chats.Create(ctx, &c); err != nil {

@@ -380,7 +380,11 @@
       "emptyText": "A chat appears here when an administrator adds the bot to it, or when someone writes in a chat the bot is already in.",
       "setupGuide": "Bot setup guide",
       "leftWarning": "The bot is not in this chat: it receives nothing, whatever labels it has. Add the bot again to bring it back.",
-      "noModerationRights": "Penalties will not work here: give the bot the admin rights “Ban users” and “Delete messages”."
+      "noModerationRights": "Penalties will not work here: give the bot the admin rights “Ban users” and “Delete messages”.",
+      "muted": "Muted",
+      "writesHere": "Bot writes here",
+      "mutedHint": "The bot sends nothing here: no broadcasts, feed, pages or /rules answers. Moderation still works.",
+      "writesHereIn": "Bot writes to “{{title}}”"
     },
     "labels": {
       "title": "Labels",
@@ -1085,7 +1089,9 @@
         "accepted": "Chat accepted",
         "left": "Bot left the chat",
         "removed": "Bot removed from the chat",
-        "moved": "Chat got a new ID"
+        "moved": "Chat got a new ID",
+        "muted": "Chat muted",
+        "unmuted": "Chat unmuted"
       },
       "topic": {
         "renamed": "Topic renamed"

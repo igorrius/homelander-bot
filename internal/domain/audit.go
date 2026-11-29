@@ -70,6 +70,8 @@ const (
 	ActChatLeft           = "chat.left"
 	ActChatRemoved        = "chat.removed"
 	ActChatMoved          = "chat.moved"
+	ActChatMuted          = "chat.muted"
+	ActChatUnmuted        = "chat.unmuted"
 	ActTopicRenamed       = "topic.renamed"
 	ActLabelCreated       = "label.created"
 	ActLabelUpdated       = "label.updated"

@@ -91,7 +91,7 @@ func (n *Notifier) target(ctx context.Context, t LabelTarget) (destination, bool
 	if err != nil {
 		return destination{}, false, err
 	}
-	if ch.State != ChatAccepted {
+	if ch.State != ChatAccepted || ch.Muted {
 		return destination{}, false, nil
 	}
 	return destination{ch.Messenger, Destination{ChatID: ch.ExternalID, ThreadID: thread}, 0}, true, nil

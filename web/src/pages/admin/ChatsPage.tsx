@@ -1,5 +1,5 @@
-import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, Stack, Text, TextInput, Title } from '@mantine/core'
-import { IconAlertTriangle, IconChevronDown, IconChevronRight, IconMessages } from '@tabler/icons-react'
+import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, Stack, Switch, Text, TextInput, Title } from '@mantine/core'
+import { IconAlertTriangle, IconChevronDown, IconChevronRight, IconMessages, IconVolumeOff } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useChatAction, useChats, useLabels, useRenameTopic } from '../../api/chats'
@@ -49,6 +49,7 @@ function ChatCard({ chat, labels, onLabels, onRename }: { chat: Chat; labels: La
   const { t, i18n } = useTranslation()
   const action = useChatAction()
   const left = chat.state === 'left'
+  const writes = chat.state === 'accepted' && !chat.muted
   const moderation = useModuleEnabled('penalties') === true
   return (
     <Card withBorder padding="md" data-chat data-testid="chat-card">
@@ -59,6 +60,7 @@ function ChatCard({ chat, labels, onLabels, onRename }: { chat: Chat; labels: La
               <Text fw={600}>{chat.title || chat.addedBy.externalId}</Text>
               <Badge variant="outline" color="gray" radius="sm" tt="none">{chatKind(t, chat)}</Badge>
               <Badge color={stateColor[chat.state]} radius="sm" tt="none">{t(`admin.chats.state.${chat.state}`)}</Badge>
+              {!left && chat.muted && <Badge color="orange" radius="sm" tt="none">{t('admin.chats.muted')}</Badge>}
               {!left && <Badge variant="light" color="gray" radius="sm" tt="none">{t(`admin.chats.bot.${chat.botStatus}`)}</Badge>}
             </Group>
             {chat.addedBy.externalId && chat.addedBy.userId === null && (
@@ -66,7 +68,11 @@ function ChatCard({ chat, labels, onLabels, onRename }: { chat: Chat; labels: La
             )}
           </Stack>
           <Group gap="xs">
-            {chat.state === 'accepted' && <TestSendButton target={{ type: 'chat', id: chat.id }} />}
+            {!left && (
+              <Switch size="sm" label={t('admin.chats.writesHere')} aria-label={t('admin.chats.writesHereIn', { title: chat.title })} checked={!chat.muted} disabled={action.isPending}
+                onChange={(e) => action.mutate({ id: chat.id, action: e.currentTarget.checked ? 'unmute' : 'mute' })} />
+            )}
+            {writes && <TestSendButton target={{ type: 'chat', id: chat.id }} />}
             {chat.state === 'new' && (
               <Button size="xs" loading={action.isPending} onClick={() => action.mutate({ id: chat.id, action: 'accept' })}>
                 {t('admin.chats.accept')}
@@ -84,6 +90,9 @@ function ChatCard({ chat, labels, onLabels, onRename }: { chat: Chat; labels: La
           <Text size="sm" c="orange">{t('admin.chats.leaveSoon', { time: formatDateTime(chat.leaveAt, i18n.language) })}</Text>
         )}
         {left && <Text size="sm" c="dimmed">{t('admin.chats.leftWarning')}</Text>}
+        {!left && chat.muted && (
+          <Alert color="orange" variant="light" icon={<IconVolumeOff size={16} />} p="xs">{t('admin.chats.mutedHint')}</Alert>
+        )}
         {chat.state !== 'left' && !chat.canSend && chat.botStatus !== 'unknown' && (
           <Alert color="orange" icon={<IconAlertTriangle size={16} />} p="xs">{t('admin.chats.cannotSend')}</Alert>
         )}
@@ -112,7 +121,7 @@ function ChatCard({ chat, labels, onLabels, onRename }: { chat: Chat; labels: La
                     {t('admin.chats.editLabels')}
                   </Button>
                   <Button size="xs" variant="subtle" onClick={() => onRename(tp)}>{t('admin.chats.rename')}</Button>
-                  {chat.state === 'accepted' && !tp.gone && <TestSendButton target={{ type: 'topic', id: tp.id }} />}
+                  {writes && !tp.gone && <TestSendButton target={{ type: 'topic', id: tp.id }} />}
                 </Group>
               </Group>
             ))}

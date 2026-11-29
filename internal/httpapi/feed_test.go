@@ -15,6 +15,9 @@ func feedChat(t *testing.T, e *apiEnv, tok string) (int64, int64) {
 	if r := e.do("POST", fmt.Sprintf("/api/v1/admin/chats/%d/accept", c.ID), nil, tok, ""); r.Code != 204 {
 		t.Fatalf("accept = %d %s", r.Code, r.Body)
 	}
+	if r := e.do("POST", fmt.Sprintf("/api/v1/admin/chats/%d/unmute", c.ID), nil, tok, ""); r.Code != 204 {
+		t.Fatalf("unmute = %d %s", r.Code, r.Body)
+	}
 	tp, err := e.r.Topics.GetByExternal(ctx, c.ID, "9")
 	if err != nil {
 		t.Fatal(err)

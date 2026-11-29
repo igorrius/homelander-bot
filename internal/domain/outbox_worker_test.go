@@ -113,6 +113,7 @@ func TestWorkerGivesUpAfter24h(t *testing.T) {
 func TestWorkerChatMovedRetriesAtNewID(t *testing.T) {
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
+	c.must(c.chats.SetMuted(ctx, c.chat(oldGroup).ID, false, actor(c.admin)))
 	w := c.worker()
 	it := c.enqueue(oldGroup, "")
 	c.msgr.sendErrs = []error{&domain.SendError{Kind: domain.SendChatMoved, NewChatID: superGroup, Err: errors.New("moved")}}
@@ -134,6 +135,7 @@ func TestWorkerChatMovedRetriesAtNewID(t *testing.T) {
 func TestWorkerChatGoneMarksChatLeft(t *testing.T) {
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
+	c.must(c.chats.SetMuted(ctx, c.chat(oldGroup).ID, false, actor(c.admin)))
 	it := c.enqueue(oldGroup, "")
 	c.msgr.sendErrs = []error{sendErr(domain.SendChatGone)}
 	c.runOnce(c.worker())
