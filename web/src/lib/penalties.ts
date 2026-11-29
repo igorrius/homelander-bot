@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { MyPenalty } from '../api/myPenalties'
-import type { Penalty } from '../api/penalties'
+import type { Penalty, PenaltyState } from '../api/penalties'
 import { formatDateTime } from './format'
 
 /** Where the person's page is: their user card when registered, else the person page. */
@@ -16,7 +16,7 @@ export function personName(p: Penalty['person']): string {
  * When a penalty ends now: the latest end of the chats where it still holds
  * (an admin may have changed it), else its end as issued; null = forever.
  */
-export function currentEnd(p: Penalty): string | null {
+export function currentEnd(p: { endsAt: string | null; chats: { state: PenaltyState; endsAt: string | null }[] }): string | null {
   const live = p.chats.filter((c) => c.state === 'active' || c.state === 'pending')
   if (live.length === 0) return p.endsAt
   if (live.some((c) => c.endsAt === null)) return null
@@ -44,14 +44,6 @@ export function showPenaltiesCard(items: MyPenalty[], now: Date): boolean {
   return items.some((p) => p.state === 'active' || p.appeal?.state === 'open' || Date.parse(p.startsAt) >= since)
 }
 
-/** When the person's penalty ends now; null = forever or not timed. */
-export function myEnd(p: MyPenalty): string | null {
-  const live = p.chats.filter((c) => c.state === 'active')
-  if (live.length === 0) return p.endsAt
-  if (live.some((c) => c.endsAt === null)) return null
-  return live.map((c) => c.endsAt as string).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a))
-}
-
 export const lastingKind = (k: Penalty['kind']) => k === 'mute' || k === 'no_media' || k === 'ban'
 
 /** One line about how a penalty stands. */
@@ -61,7 +53,7 @@ export function usePenaltyStatus() {
     if (p.annulled) return { label: t('cabinet.penalties.annulled'), color: 'grape' }
     if (p.state !== 'active') return { label: t('cabinet.penalties.over'), color: 'gray' }
     if (!lastingKind(p.kind)) return { label: t('cabinet.penalties.given'), color: 'gray' }
-    const end = myEnd(p)
+    const end = currentEnd(p)
     return { label: end ? t('cabinet.penalties.until', { date: formatDateTime(end, i18n.language) }) : t('cabinet.penalties.untilActive'), color: 'red' }
   }
 }

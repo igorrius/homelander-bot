@@ -9,7 +9,7 @@ import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { ModuleGate } from './ModuleOff'
 import { personName } from '../../lib/penalties'
-import { PenaltyPager } from './PenaltiesPage'
+import { PenaltyPager } from './PenaltyPager'
 import { PenaltyTable } from './PenaltyTable'
 
 /** Opens the issue page with this person already picked. */

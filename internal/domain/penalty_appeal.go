@@ -33,7 +33,7 @@ func PenaltyAppealAdminsOrigin(penaltyID int64) string {
 }
 
 // Appealable reports whether the person may appeal the penalty at now, and
-// until when: until is nil when it can be appealed only while it is in force.
+// until when: until is nil while it is in force (appealable as long as it lasts).
 // A waiting appeal (the bot waits for the text) does not stop it.
 func (s *PenaltyService) Appealable(ctx context.Context, v PenaltyView, now time.Time) (bool, *time.Time, error) {
 	if !TookEffect(v.Penalty, v.Rows) || v.AnnulledAt != nil {
@@ -46,10 +46,13 @@ func (s *PenaltyService) Appealable(ctx context.Context, v PenaltyView, now time
 	case err != nil && !errors.Is(err, ErrNotFound):
 		return false, nil, err
 	}
+	if v.State() == PenaltyActive {
+		return true, nil, nil // in force: appealable for as long as it lasts
+	}
 	if end := v.CreatedAt.Add(AppealWindow); now.Before(end) {
 		return true, &end, nil
 	}
-	return v.State() == PenaltyActive, nil, nil
+	return false, nil, nil
 }
 
 // appealText checks and trims a text the person wrote.
@@ -123,8 +126,11 @@ func (s *PenaltyService) openAppeal(ctx context.Context, v PenaltyView, ap *Pena
 		if err := s.R.PenaltyAppeals.Create(ctx, ap); err != nil {
 			return err
 		}
-	} else if err := s.R.PenaltyAppeals.Update(ctx, ap); err != nil {
-		return err
+	} else {
+		ap.CreatedAt = now // submitted when the text came, not when the button was pressed
+		if err := s.R.PenaltyAppeals.Update(ctx, ap); err != nil {
+			return err
+		}
 	}
 	actor := penaltiesActor
 	if v.UserID != nil {

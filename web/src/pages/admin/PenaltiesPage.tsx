@@ -1,16 +1,17 @@
-import { Alert, Badge, Button, Card, Code, Group, List, Loader, Pagination, Stack, Tabs, Text } from '@mantine/core'
+import { Alert, Badge, Button, Card, Code, Group, List, Loader, Stack, Tabs, Text } from '@mantine/core'
 import { IconGavel, IconHistory, IconMessageReport, IconPlus, IconSettings, IconShieldCheck } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { useModuleEnabled } from '../../api/modules'
 import { useState } from 'react'
-import { penaltyPageSize, useAppeals, usePenalties } from '../../api/penalties'
+import { useAppealCount, usePenalties } from '../../api/penalties'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { ModuleGate } from './ModuleOff'
 import { PenaltiesSettings } from './PenaltiesSettings'
 import { PenaltyAppeals } from './PenaltyAppeals'
+import { PenaltyPager } from './PenaltyPager'
 import { PenaltyTable } from './PenaltyTable'
 
 type Tab = 'active' | 'history' | 'appeals' | 'settings'
@@ -40,17 +41,6 @@ function HowTo() {
   )
 }
 
-/** Page links under a list, when it has more than one page. */
-export function PenaltyPager({ total, page, onChange }: { total: number; page: number; onChange: (p: number) => void }) {
-  const pages = Math.ceil(total / penaltyPageSize)
-  if (pages <= 1) return null
-  return (
-    <Group justify="center" mt="md">
-      <Pagination total={pages} value={page} onChange={onChange} size="sm" siblings={1} />
-    </Group>
-  )
-}
-
 function ListTab({ active }: { active: boolean }) {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
@@ -76,7 +66,7 @@ function ListTab({ active }: { active: boolean }) {
 /** The Appeals tab label, with how many wait for a decision. */
 function AppealsLabel() {
   const { t } = useTranslation()
-  const open = useAppeals(1).data?.open ?? 0
+  const open = useAppealCount().data ?? 0
   return (
     <Group gap={6} wrap="nowrap">
       {t('admin.penalties.tabs.appeals')}

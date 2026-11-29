@@ -117,8 +117,9 @@ type SeenMember struct {
 
 // PenaltyFilter narrows a penalty listing.
 type PenaltyFilter struct {
-	Messenger, ExternalUserID string // both or neither
-	ActiveOnly                bool   // only penalties with an active or pending chat row
+	Messenger, ExternalUserID string    // both or neither
+	ActiveOnly                bool      // only penalties with an active or pending chat row
+	CreatedFrom               time.Time // only penalties created at or after it (zero = all)
 	Limit, Offset             int
 }
 
