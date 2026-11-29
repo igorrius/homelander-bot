@@ -33,7 +33,9 @@ func TestRulesEndToEnd(t *testing.T) {
 	}()
 	defer func() {
 		cancel()
-		<-done
+		if err := <-done; err != nil {
+			t.Errorf("runWith = %v", err)
+		}
 	}()
 	base := "http://" + addr
 	waitUp(t, base+"/healthz")
