@@ -1,6 +1,6 @@
 # Penalties module, phase 2 (panel issuing and rules) — design
 
-Status: draft, agreed in conversation with the owner on 2026-11-29; awaiting approval of this document.
+Status: approved by the owner on 2026-11-29.
 Parent spec: `docs/superpowers/specs/2026-11-29-penalties-module-design.md` (§11 item 2).
 Phase 1: merged in PR #86; plan `docs/superpowers/plans/2026-11-29-penalties-phase-1.md`.
 
