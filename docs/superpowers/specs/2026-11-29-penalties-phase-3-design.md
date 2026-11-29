@@ -1,6 +1,6 @@
 # Penalties module, phase 3 (appeals, cabinet, statistics) — design
 
-Status: draft, agreed in conversation with the owner on 2026-11-29; awaiting approval of this document.
+Status: approved by the owner on 2026-11-29.
 Parent spec: `docs/superpowers/specs/2026-11-29-penalties-module-design.md` (§8, §9, §11 item 3).
 Phase 2: `docs/superpowers/specs/2026-11-29-penalties-phase-2-design.md`, merged in PR #88.
 
