@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 )
 
@@ -55,8 +56,16 @@ func (s *PenaltyService) Settings(ctx context.Context) (PenaltySettings, error) 
 	if raw.AppealsTo == AppealsToLabels {
 		st.AppealsTo = AppealsToLabels
 	}
-	if raw.AppealLabelIDs != nil {
-		st.AppealLabelIDs = raw.AppealLabelIDs
+	// Labels deleted since are dropped; with none left, appeals go to the admins.
+	for _, id := range raw.AppealLabelIDs {
+		if _, err := s.R.Labels.Get(ctx, id); err == nil {
+			st.AppealLabelIDs = append(st.AppealLabelIDs, id)
+		} else if !errors.Is(err, ErrNotFound) {
+			return PenaltySettings{}, err
+		}
+	}
+	if len(st.AppealLabelIDs) == 0 {
+		st.AppealsTo = AppealsToAdmins
 	}
 	return st, nil
 }

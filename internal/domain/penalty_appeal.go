@@ -143,24 +143,17 @@ func (s *PenaltyService) tellAboutAppeal(ctx context.Context, v PenaltyView, ap 
 	if err != nil {
 		return err
 	}
-	var labels []int64
-	if st.AppealsTo == AppealsToLabels {
-		for _, id := range st.AppealLabelIDs {
-			if _, err := s.R.Labels.Get(ctx, id); err == nil {
-				labels = append(labels, id)
-			} else if !errors.Is(err, ErrNotFound) {
-				return err
-			}
-		}
-	}
 	origin := PenaltyAppealAdminsOrigin(v.ID)
-	if len(labels) > 0 {
+	if st.AppealsTo == AppealsToLabels {
 		m, err := s.appealNotice(ctx, s.siteLocale(ctx), v, ap)
 		if err != nil {
 			return err
 		}
-		_, err = s.Notifier.SendToLabels(ctx, labels, m, origin)
-		return err
+		ids, err := s.Notifier.SendToLabels(ctx, st.AppealLabelIDs, m, origin)
+		if err != nil || len(ids) > 0 {
+			return err
+		}
+		// The labels reach no place now (a muted or left chat): tell the admins instead.
 	}
 	active := StatusActive
 	yes := true
@@ -345,11 +338,30 @@ func (s *PenaltyService) StartAppeal(ctx context.Context, messenger, fromExterna
 			key = "bot.penalty.appeal.notAppealable"
 			return nil
 		}
+		// Only the latest press waits: a later text must not become an appeal
+		// against another penalty.
+		for {
+			other, err := s.R.PenaltyAppeals.Waiting(ctx, messenger, fromExternalID, now)
+			if errors.Is(err, ErrNotFound) || (err == nil && other.ID == ap.ID) {
+				break
+			} else if err != nil {
+				return err
+			}
+			other.State = AppealExpired
+			if err := s.R.PenaltyAppeals.Update(ctx, &other); err != nil {
+				return err
+			}
+		}
+		until := now.Add(AppealWait) // a press again starts the wait anew
 		if ap.ID == 0 {
-			until := now.Add(AppealWait)
 			ap = PenaltyAppeal{PenaltyID: p.ID, Via: ViaTelegram, State: AppealWaiting, WaitingUntil: &until, CreatedAt: now}
 			if err := s.R.PenaltyAppeals.Create(ctx, &ap); err != nil && !errors.Is(err, ErrConflict) {
 				return err // a conflict: another press got there first, it waits already
+			}
+		} else {
+			ap.WaitingUntil = &until
+			if err := s.R.PenaltyAppeals.Update(ctx, &ap); err != nil {
+				return err
 			}
 		}
 		return s.tellPerson(ctx, p, "bot.penalty.appeal.prompt")
@@ -480,6 +492,9 @@ func (s *PenaltyService) Mine(ctx context.Context, userID int64) ([]MyPenalty, e
 	now := s.Now()
 	out := make([]MyPenalty, 0, len(vs))
 	for _, v := range vs {
+		if !TookEffect(v.Penalty, v.Rows) {
+			continue // a /ban waiting for the admin, cancelled, or refused everywhere: nothing happened
+		}
 		m := MyPenalty{PenaltyView: v}
 		if m.Rule, err = s.Cite(ctx, v.Penalty); err != nil {
 			return nil, err

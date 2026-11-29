@@ -392,3 +392,46 @@ func TestMine(t *testing.T) {
 		t.Fatalf("someone else = %+v, %v", mine, err)
 	}
 }
+
+func TestAppealSettingsAfterLabelDeleted(t *testing.T) {
+	e := newAppealEnv(t)
+	l := e.labelOnYard()
+	e.must(e.labels().Delete(ctx, l.ID, e.a))
+	st, err := e.pen.Settings(ctx)
+	e.must(err)
+	if st.AppealsTo != "admins" || len(st.AppealLabelIDs) != 0 {
+		t.Fatalf("settings = %+v", st)
+	}
+	st.QuickDurations = []string{"2h"}
+	if _, err := e.pen.SaveSettings(ctx, st, e.a); err != nil {
+		t.Fatalf("save after the label went: %v", err)
+	}
+}
+
+func TestMineSkipsWhatNeverHappened(t *testing.T) {
+	e := newAppealEnv(t)
+	e.issue(e.req(domain.PenaltyBan, time.Hour, e.yard)) // waits for the admin
+	cancelled := e.issue(e.req(domain.PenaltyBan, time.Hour, e.yard))
+	e.must(e.pen.Lift(ctx, cancelled.ID, nil, domain.ViaPanel, e.a))
+	warn := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
+	mine, err := e.pen.Mine(ctx, e.person.ID)
+	e.must(err)
+	if len(mine) != 1 || mine[0].ID != warn.ID {
+		t.Fatalf("mine = %+v", mine)
+	}
+}
+
+func TestAppealNoticeLabelReachesNobody(t *testing.T) {
+	e := newAppealEnv(t)
+	e.labelOnYard()
+	yard, _ := e.r.Chats.Get(ctx, e.yard.ID)
+	yard.Muted = true
+	e.must(e.r.Chats.Update(ctx, &yard))
+	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
+	_, err := e.pen.AppealFromCabinet(ctx, e.person.ID, pen.ID, "unfair")
+	e.must(err)
+	items := e.outbox(domain.PenaltyAppealAdminsOrigin(pen.ID))
+	if len(items) != 1 || items[0].UserID == nil || *items[0].UserID != e.admin.ID {
+		t.Fatalf("notices = %+v", items)
+	}
+}

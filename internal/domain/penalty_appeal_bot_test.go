@@ -171,3 +171,34 @@ func TestAppealWaitExpires(t *testing.T) {
 		t.Fatalf("new appeal = %+v", ap)
 	}
 }
+
+func TestPressAgainRestartsTheWait(t *testing.T) {
+	e := newAppealEnv(t)
+	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
+	e.press(pen.ID)
+	e.clock.Advance(29 * time.Minute)
+	e.press(pen.ID)
+	e.clock.Advance(2 * time.Minute)
+	if handled, _ := e.pen.OnPrivateText(ctx, "telegram", targetTG, "unfair"); !handled {
+		t.Fatal("text after the second prompt not taken")
+	}
+}
+
+func TestOnlyTheLastPressWaits(t *testing.T) {
+	e := newAppealEnv(t)
+	a := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
+	b := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
+	e.press(a.ID)
+	e.press(b.ID)
+	handled, err := e.pen.OnPrivateText(ctx, "telegram", targetTG, "unfair")
+	e.must(err)
+	if ap, _ := e.r.PenaltyAppeals.Of(ctx, b.ID); !handled || ap.State != domain.AppealOpen {
+		t.Fatalf("b = %+v", ap)
+	}
+	if handled, _ := e.pen.OnPrivateText(ctx, "telegram", targetTG, "дякую"); handled {
+		t.Fatal("a thank-you became an appeal")
+	}
+	if _, err := e.r.PenaltyAppeals.Of(ctx, a.ID); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("a still has an appeal: %v", err)
+	}
+}
