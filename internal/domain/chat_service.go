@@ -28,6 +28,8 @@ type ChatEvents interface {
 	TopicSeen(ctx context.Context, c ChatInfo, threadID, name string, authoritative bool) error
 	ChatMoved(ctx context.Context, messenger, oldID, newID string) error
 	IsAccepted(ctx context.Context, messenger, externalID string) (bool, error)
+	// MaySend: accepted and not muted.
+	MaySend(ctx context.Context, messenger, externalID string) (bool, error)
 }
 
 var _ ChatEvents = (*ChatService)(nil)

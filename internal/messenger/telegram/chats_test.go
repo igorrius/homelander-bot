@@ -21,6 +21,7 @@ type fakeChats struct {
 	mu       sync.Mutex
 	calls    []string
 	accepted map[string]bool
+	muted    map[string]bool
 	known    map[string]bool // chats ChatSeen has reported before
 }
 
@@ -77,6 +78,12 @@ func (f *fakeChats) IsAccepted(_ context.Context, _, ext string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.accepted[ext], nil
+}
+
+func (f *fakeChats) MaySend(_ context.Context, _, ext string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.accepted[ext] && !f.muted[ext], nil
 }
 
 func (f *fakeChats) got() []string {
