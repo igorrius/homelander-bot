@@ -166,6 +166,6 @@ export function penalty(over: Partial<Penalty> = {}): Penalty {
     person: { messenger: 'telegram', externalId: '2000001', name: 'Test Person', username: 'tester', userId: null },
     chats: [{ id: 70, chatId: 2, title: 'Our yard', state: 'active', endsAt: '2026-11-28T12:00:00Z', liftedAt: null, liftedBy: null, liftReason: '' }],
     startsAt: '2026-11-27T12:00:00Z', endsAt: '2026-11-28T12:00:00Z', note: 'rude', issuedBy: { id: 1, name: 'Adam Admin' },
-    issuedVia: 'telegram', createdAt: '2026-11-27T12:00:00Z', ...over,
+    issuedVia: 'telegram', createdAt: '2026-11-27T12:00:00Z', rule: null, ...over,
   }
 }
