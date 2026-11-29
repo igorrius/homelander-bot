@@ -20,6 +20,9 @@ import { HousePage } from './pages/admin/HousePage'
 import { HousesPage } from './pages/admin/HousesPage'
 import { LabelsPage } from './pages/admin/LabelsPage'
 import { FeedAdminPage } from './pages/admin/FeedAdminPage'
+import { SimplePagePage } from './pages/admin/SimplePagePage'
+import { SimplePagesPage } from './pages/admin/SimplePagesPage'
+import { SimplePagesSettings } from './pages/admin/SimplePagesSettings'
 import { FeedPostEditor } from './pages/admin/FeedPostEditor'
 import { ModulesPage } from './pages/admin/ModulesPage'
 import { NotificationsPage } from './pages/admin/NotificationsPage'
@@ -67,6 +70,9 @@ export default function App() {
           <Route path="pages/:id" element={<PagePreviewPage />} />
           <Route path="modules" element={<ModulesPage />} />
           <Route path="modules/feed" element={<FeedAdminPage />} />
+          <Route path="modules/pages" element={<SimplePagesPage />} />
+          <Route path="modules/pages/settings" element={<SimplePagesSettings />} />
+          <Route path="modules/pages/:id" element={<SimplePagePage />} />
           <Route path="modules/feed/posts/new" element={<FeedPostEditor />} />
           <Route path="modules/feed/posts/:id" element={<FeedPostEditor />} />
           <Route path="notifications" element={<NotificationsPage />} />
