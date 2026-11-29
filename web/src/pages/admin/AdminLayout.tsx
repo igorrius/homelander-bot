@@ -10,6 +10,7 @@ import {
   IconDatabase,
   IconDeviceDesktop,
   IconExternalLink,
+  IconFileText,
   IconHistory,
   IconHome,
   IconInbox,
@@ -60,6 +61,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
   const newChats = summary.data?.newChats ?? 0
   const feedOn = useModuleEnabled('feed') === true
   const penaltiesOn = useModuleEnabled('penalties') === true
+  const pagesOn = useModuleEnabled('pages') === true
   const groups: NavGroup[] = [
     { items: [{ to: '/admin', icon: IconLayoutDashboard, label: t('admin.nav.overview'), exact: true }] },
     {
@@ -76,6 +78,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
         { to: '/admin/chats', icon: IconMessages, label: t('admin.nav.chats'), badge: newChats },
         ...(feedOn ? [{ to: '/admin/modules/feed', icon: IconNews, label: t('admin.nav.feed') }] : []),
         ...(penaltiesOn ? [{ to: '/admin/modules/penalties', icon: IconGavel, label: t('admin.nav.penalties') }] : []),
+        ...(pagesOn ? [{ to: '/admin/modules/pages', icon: IconFileText, label: t('admin.nav.simplePages') }] : []),
       ],
     },
     {

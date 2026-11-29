@@ -29,6 +29,8 @@ const (
 	SendThreadGone SendErrorKind = "thread_gone" // the forum topic was deleted
 	SendChatMoved  SendErrorKind = "chat_moved"  // the chat has a new id (NewChatID)
 	SendPermanent  SendErrorKind = "permanent"   // anything else that will not get better
+	// SendSentWarning: the message was delivered, a follow-up step (pinning) failed.
+	SendSentWarning SendErrorKind = "sent_warning"
 )
 
 // SendError is a classified send failure.

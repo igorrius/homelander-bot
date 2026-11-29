@@ -71,7 +71,7 @@ type SitePage struct {
 // route. Keep in sync with web/src/lib/reservedPages.ts.
 var ReservedPageNames = []string{
 	"admin", "login", "register", "oauth", "site", "api", "mcp", "healthz", "my",
-	"assets", "telegram", "favicon", "robots", "sitemap",
+	"assets", "telegram", "favicon", "robots", "sitemap", "p",
 }
 
 var pageNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)

@@ -33,6 +33,7 @@ type Server struct {
 	// prefixes serve every path under a prefix (page files under /site/).
 	prefixes []prefixMount
 	auth     Authenticator
+	spaMeta  SPAMeta
 }
 
 // New builds a server. API routes are registered later on API().
@@ -40,8 +41,13 @@ func New(cfg config.Config, d Deps) *Server {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
-	return &Server{cfg: cfg, deps: d, api: http.NewServeMux(), spa: newSPA(d.Static), mounts: map[string]http.Handler{}}
+	s := &Server{cfg: cfg, deps: d, api: http.NewServeMux(), mounts: map[string]http.Handler{}}
+	s.spa = newSPA(d.Static, func() SPAMeta { return s.spaMeta })
+	return s
 }
+
+// SetSPAMeta sets the link-preview title and description of /p/<slug> pages.
+func (s *Server) SetSPAMeta(f SPAMeta) { s.spaMeta = f }
 
 // API returns the mux for JSON routes. Patterns are full paths, e.g.
 // "POST /api/v1/register".

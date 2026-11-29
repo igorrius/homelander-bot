@@ -385,3 +385,96 @@ export interface CabinetPost {
   /** The author's first name. */
   authorName: string
 }
+
+/** A simple page of the Pages module (/p/<slug>). */
+export interface SimplePage {
+  id: number
+  slug: string
+  visibility: Visibility
+  createdAt: string
+  updatedAt: string
+}
+
+/** A simple page in the admin list. */
+export interface SimplePageItem extends SimplePage {
+  /** In the community's default language. */
+  title: string
+  live: { edition: number; publishedAt: string } | null
+  drafts: number
+}
+
+export type SimpleVersionStatus = 'draft' | 'published' | 'archived'
+
+/** A draft or an edition of a simple page. */
+export interface SimpleVersion {
+  id: number
+  pageId: number
+  status: SimpleVersionStatus
+  /** null for a draft. */
+  edition: number | null
+  note: string
+  title: LocalizedText
+  createdBy: { id: number; name: string } | null
+  /** The agent's name when written through MCP. */
+  createdVia: string
+  updatedBy: { id: number; name: string } | null
+  publishedBy: { id: number; name: string } | null
+  createdAt: string
+  updatedAt: string
+  publishedAt: string | null
+}
+
+/** A place on a page that can be linked: "3.2" or a heading. */
+export interface PageAnchor {
+  id: string
+  kind: 'item' | 'heading'
+  level: number
+  text: string
+}
+
+export interface PageWarning {
+  code: 'duplicate_anchor'
+  anchor: string
+}
+
+/** Markdown rendered by the server. */
+export interface RenderedMarkdown {
+  html: string
+  outline: PageAnchor[]
+  warnings: PageWarning[]
+}
+
+/** A version with its Markdown and its rendering per language. */
+export interface SimpleVersionFull extends SimpleVersion {
+  body: LocalizedText
+  render: Record<string, RenderedMarkdown>
+}
+
+export interface PagesSettings {
+  defaultRulesPageId: number | null
+  rulesOverrides: { chatId: number; topicId: number | null; pageId: number }[]
+}
+
+/** A page as a reader gets it. */
+export interface SimplePageRead {
+  slug: string
+  title: string
+  edition: number
+  publishedAt: string
+  /** The live edition; null when the page is withdrawn. */
+  current: { edition: number; publishedAt: string } | null
+  withdrawn: boolean
+  lang: Locale
+  /** The text is not in the language asked for. */
+  fallback: boolean
+  visibility: Visibility
+  html: string
+  outline: PageAnchor[]
+}
+
+/** A page the signed-in user may read, for the cabinet. */
+export interface VisibleSimplePage {
+  slug: string
+  title: string
+  url: string
+}

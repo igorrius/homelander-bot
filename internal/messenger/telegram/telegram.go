@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
@@ -39,6 +40,7 @@ type API interface {
 	DeleteMessages(chatId int64, messageIds []int64, opts *gotgbot.DeleteMessagesOpts) (bool, error)
 	AnswerCallbackQuery(callbackQueryId string, opts *gotgbot.AnswerCallbackQueryOpts) (bool, error)
 	EditMessageText(opts *gotgbot.EditMessageTextOpts) (*gotgbot.Message, bool, error)
+	PinChatMessage(chatId int64, messageId int64, opts *gotgbot.PinChatMessageOpts) (bool, error)
 }
 
 // Activator links a Telegram account to the user with the verified phone and
@@ -116,6 +118,11 @@ type Bot struct {
 	// How long Send waits for Telegram: a photo upload of a few MB needs
 	// far more than gotgbot's default 5 s on a slow uplink.
 	sendTimeout, photoTimeout time.Duration
+	// /rules: the rules pages, when it was last answered per chat/topic, and the clock.
+	rulesMu sync.Mutex
+	rules   RulesProvider
+	rulesAt map[string]time.Time
+	now     func() time.Time
 }
 
 // Send timeouts.
@@ -147,7 +154,7 @@ func NewWithLocales(api API, act Activator, chats domain.ChatEvents, sink GroupS
 		sink = NopSink{}
 	}
 	return &Bot{api: api, act: act, chats: chats, sink: sink, tr: tr, locales: locales, publicURL: strings.TrimRight(publicURL, "/"),
-		username: me.Username, botID: me.Id, log: log, sendTimeout: SendTimeout, photoTimeout: PhotoTimeout}, nil
+		username: me.Username, botID: me.Id, log: log, sendTimeout: SendTimeout, photoTimeout: PhotoTimeout, now: time.Now}, nil
 }
 
 // Type returns "telegram".
@@ -260,6 +267,10 @@ func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {
 		b.askContact(m.Chat.Id, lang)
 	case b.isCommand(m.Text, "cabinet"):
 		b.handleCabinet(ctx, m, lang)
+	case b.isCommand(m.Text, "rules"):
+		if !b.handleRules(ctx, m, "", "") {
+			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
+		}
 	default:
 		b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
 	}
@@ -366,20 +377,35 @@ func (b *Bot) offerLink(chatID int64, text, button, url string, plain gotgbot.Re
 // menu for; their default-scope menus are removed.
 var legacyMenuLocales = []string{"", "uk", "en", "ru"}
 
-// SetCommands sets the bot's command menu for private chats in every locale and
-// removes menus other software left in the default scope (shown in groups, where
-// the bot does not take commands in M1).
+// SetCommands sets the bot's command menu for private chats in every locale,
+// offers /rules in groups while there is a default rules page, and removes
+// menus other software left in the default scope.
 func (b *Bot) SetCommands(_ context.Context) error {
 	for _, lang := range legacyMenuLocales {
 		if _, err := b.api.DeleteMyCommands(&gotgbot.DeleteMyCommandsOpts{Scope: gotgbot.BotCommandScopeDefault{}, LanguageCode: lang}); err != nil {
 			return fmt.Errorf("telegram deleteMyCommands %q: %w", lang, err)
 		}
 	}
+	rules := false
+	if p := b.rulesProvider(); p != nil {
+		ok, err := p.HasDefault(context.Background())
+		if err != nil {
+			return fmt.Errorf("rules page: %w", err)
+		}
+		rules = ok
+	}
 	menu := func(lang string) []gotgbot.BotCommand {
-		return []gotgbot.BotCommand{
+		cmds := []gotgbot.BotCommand{
 			{Command: "start", Description: b.tr.T(lang, "bot.commands.start", nil, nil)},
 			{Command: "cabinet", Description: b.tr.T(lang, "bot.commands.cabinet", nil, nil)},
 		}
+		if rules {
+			cmds = append(cmds, gotgbot.BotCommand{Command: "rules", Description: b.tr.T(lang, "bot.commands.rules", nil, nil)})
+		}
+		return cmds
+	}
+	if err := b.setGroupMenu(rules); err != nil {
+		return err
 	}
 	if _, err := b.api.SetMyCommands(menu(b.tr.Default()), &gotgbot.SetMyCommandsOpts{Scope: gotgbot.BotCommandScopeAllPrivateChats{}}); err != nil {
 		return fmt.Errorf("telegram setMyCommands: %w", err)

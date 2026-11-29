@@ -39,17 +39,24 @@ func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage
 		}
 		markup = kb
 	}
+	var msg *gotgbot.Message
 	if m.Image != nil {
 		// The text is a plain caption, like a plain message: no parse mode.
 		photo := gotgbot.InputFileByReader(photoName(m.Image.ContentType), bytes.NewReader(m.Image.Data))
-		_, err = b.api.SendPhoto(chatID, photo, &gotgbot.SendPhotoOpts{Caption: m.Text, MessageThreadId: thread, ReplyMarkup: markup,
+		msg, err = b.api.SendPhoto(chatID, photo, &gotgbot.SendPhotoOpts{Caption: m.Text, MessageThreadId: thread, ReplyMarkup: markup,
 			RequestOpts: &gotgbot.RequestOpts{Timeout: b.photoTimeout}})
 	} else {
-		_, err = b.api.SendMessage(chatID, m.Text, &gotgbot.SendMessageOpts{MessageThreadId: thread, ReplyMarkup: markup,
+		msg, err = b.api.SendMessage(chatID, m.Text, &gotgbot.SendMessageOpts{MessageThreadId: thread, ReplyMarkup: markup,
 			RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}})
 	}
 	if err != nil {
 		return classify(err)
+	}
+	if m.Pin && msg != nil {
+		if _, err := b.api.PinChatMessage(chatID, msg.MessageId, &gotgbot.PinChatMessageOpts{DisableNotification: true,
+			RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
+			return &domain.SendError{Kind: domain.SendSentWarning, Err: fmt.Errorf("pin: %w", err)}
+		}
 	}
 	return nil
 }

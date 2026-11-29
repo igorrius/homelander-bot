@@ -135,3 +135,19 @@ const (
 
 // FeedPostTarget is the audit target of a feed post.
 func FeedPostTarget(id int64) string { return "feed_post:" + strconv.FormatInt(id, 10) }
+
+// Simple pages (module "pages") audit actions.
+const (
+	ActPagesPageCreated  = "pages.page_created"
+	ActPagesPageUpdated  = "pages.page_updated"
+	ActPagesPageDeleted  = "pages.page_deleted"
+	ActPagesDraftCreated = "pages.draft_created"
+	ActPagesDraftUpdated = "pages.draft_updated"
+	ActPagesDraftDeleted = "pages.draft_deleted"
+	ActPagesPublished    = "pages.published"
+	ActPagesUnpublished  = "pages.unpublished"
+	ActPagesSent         = "pages.sent"
+)
+
+// SimplePageTarget is the audit target of a simple page.
+func SimplePageTarget(id int64) string { return "simple_page:" + strconv.FormatInt(id, 10) }

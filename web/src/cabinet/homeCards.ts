@@ -3,6 +3,7 @@ import { FeedCard } from '../pages/cabinet/FeedCard'
 import { InstallCard } from '../pages/cabinet/InstallCard'
 import { MyHomeCard } from '../pages/cabinet/MyHomeCard'
 import { ProfileCard } from '../pages/cabinet/ProfileCard'
+import { SimplePagesCard } from '../pages/cabinet/SimplePagesCard'
 
 /** One card of the cabinet home page. A card that has nothing to show renders null. */
 export interface HomeCard {
@@ -16,6 +17,7 @@ export interface HomeCard {
  */
 export const cabinetHomeCards: readonly HomeCard[] = [
   { key: 'feed', Component: FeedCard },
+  { key: 'pages', Component: SimplePagesCard },
   { key: 'install', Component: InstallCard },
   { key: 'myHome', Component: MyHomeCard },
   { key: 'profile', Component: ProfileCard },

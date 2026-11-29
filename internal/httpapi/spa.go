@@ -1,9 +1,12 @@
 package httpapi
 
 import (
+	"context"
+	"html"
 	"io/fs"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 )
 
@@ -24,7 +27,7 @@ var fileExts = map[string]bool{
 
 // newSPA serves files of the built web app. Paths that match no file and do
 // not look like a file get index.html, so client-side routes survive a reload.
-func newSPA(static fs.FS) http.Handler {
+func newSPA(static fs.FS, meta func() SPAMeta) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if static == nil {
 			notBuilt(w)
@@ -63,6 +66,13 @@ func newSPA(static fs.FS) http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
+		if m := simplePageSlug.FindStringSubmatch(r.URL.Path); m != nil && meta != nil {
+			if f := meta(); f != nil {
+				if title, desc, ok := f(r.Context(), m[1]); ok {
+					index = withMeta(index, title, desc)
+				}
+			}
+		}
 		_, _ = w.Write(index)
 	})
 }
@@ -71,4 +81,30 @@ func notBuilt(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusServiceUnavailable)
 	_, _ = w.Write([]byte("web app is not built: run `make web`\n"))
+}
+
+// SPAMeta gives a simple page's link-preview title and description; ok is
+// false for pages that keep the generic ones (not public, missing).
+type SPAMeta func(ctx context.Context, slug string) (title, desc string, ok bool)
+
+var (
+	simplePageSlug = regexp.MustCompile(`^/p/([a-z0-9][a-z0-9-]{0,62})$`)
+	titleTag       = regexp.MustCompile(`(?s)<title>.*?</title>`)
+)
+
+// withMeta puts a page's title and Open Graph tags into index.html.
+func withMeta(index []byte, title, desc string) []byte {
+	t, d := html.EscapeString(title), html.EscapeString(desc)
+	tags := `<meta property="og:title" content="` + t + `"><meta property="og:description" content="` + d + `">` +
+		`<meta name="description" content="` + d + `">`
+	out := string(index)
+	if titleTag.MatchString(out) {
+		out = titleTag.ReplaceAllLiteralString(out, "<title>"+t+"</title>")
+	} else {
+		tags = "<title>" + t + "</title>" + tags
+	}
+	if i := strings.Index(out, "</head>"); i >= 0 {
+		return []byte(out[:i] + tags + out[i:])
+	}
+	return []byte(tags + out)
 }

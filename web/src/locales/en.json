@@ -74,7 +74,8 @@
       "modules": "Modules",
       "feed": "Feed",
       "backups": "Backups",
-      "penalties": "Penalties"
+      "penalties": "Penalties",
+      "simplePages": "Pages"
     },
     "applications": {
       "title": "Applications",
@@ -836,6 +837,130 @@
           "lift": "lift penalties"
         }
       }
+    },
+    "simplePages": {
+      "title": "Pages",
+      "description": "The community's text pages in the site's design: chat rules, contacts, how-tos.",
+      "newPage": "New page",
+      "settings": "Rules settings",
+      "empty": "No pages yet",
+      "emptyHint": "Create the first one, for example the house chat rules, or ask an AI agent to write it through MCP.",
+      "state": {
+        "live": "Edition {{edition}}, {{date}}",
+        "draftOnly": "Draft only",
+        "notPublished": "Not published",
+        "drafts": "Drafts: {{count}}"
+      },
+      "new": {
+        "title": "New page",
+        "pageTitle": "Title",
+        "slug": "Address",
+        "slugHint": "Lowercase Latin letters, digits and hyphens. It cannot change after the first publication: chat links point to it.",
+        "visibility": "Who can read",
+        "create": "Create"
+      },
+      "visibility": {
+        "label": "Who can read",
+        "hint": "Anyone with the link reads a public page, even without signing in. A residents page is for signed-in residents only."
+      },
+      "tabs": {
+        "live": "Current edition",
+        "drafts": "Drafts",
+        "history": "History",
+        "settings": "Settings"
+      },
+      "live": {
+        "edition": "Edition {{edition}}",
+        "publishedAt": "Published {{date}}",
+        "by": "Published by {{name}}",
+        "open": "Open",
+        "copyLink": "Copy link",
+        "unpublish": "Unpublish",
+        "unpublishConfirm": "The page leaves lists and the bot. Links to specific editions (in penalties, for example) still open, marked as withdrawn.",
+        "none": "The page is not published",
+        "noneHint": "Open a draft, check it and publish it."
+      },
+      "drafts": {
+        "new": "New draft",
+        "newHint": "A copy of the current edition",
+        "empty": "No drafts",
+        "item": "Draft #{{id}}",
+        "updated": "changed {{date}}",
+        "via": "via {{agent}}",
+        "open": "Open"
+      },
+      "history": {
+        "empty": "No published editions yet",
+        "current": "Current",
+        "archived": "Archived",
+        "view": "View",
+        "republish": "Publish again",
+        "republishConfirm": "Make edition {{edition}} current again? Readers will see it at once.",
+        "copy": "Copy to a new draft"
+      },
+      "pageSettings": {
+        "slugFrozen": "The address cannot change after the first publication.",
+        "save": "Save",
+        "delete": "Delete page",
+        "deleteConfirm": "The page leaves the admin panel, lists and the bot. Cited editions stay reachable by their links. This cannot be undone."
+      },
+      "editor": {
+        "back": "Back to the page",
+        "draft": "Draft #{{id}}",
+        "edition": "Edition {{edition}}",
+        "via": "via {{agent}}",
+        "required": "required",
+        "pageTitle": "Title",
+        "note": "What changed",
+        "notePlaceholder": "In short, for the history",
+        "source": "Text",
+        "preview": "Preview",
+        "items": "Items",
+        "noItems": "No numbered items or headings",
+        "save": "Save",
+        "publish": "Publish",
+        "publishConfirm": "Publish edition {{edition}}? Readers will see it at once.",
+        "delete": "Delete draft",
+        "deleteConfirm": "Delete this draft? This cannot be undone.",
+        "conflict": "The draft was changed elsewhere (another admin or an AI agent). Reload it so you do not overwrite their changes.",
+        "reload": "Reload",
+        "readOnly": "This is a published or archived edition: it cannot change. Copy it to a new draft.",
+        "copy": "Copy to a new draft",
+        "unsaved": "Unsaved changes",
+        "help": "Markdown tips",
+        "warning": {
+          "duplicate_anchor": "Item {{anchor}} appears twice: links go to the first one."
+        },
+        "cheat": "## 1. General — a numbered heading\n1. Item — becomes 1.1\n2. Item — 1.2\n   1. Nested — 1.2.1\n\n**bold**, *italic*, [link](https://…)\n- a list without numbers"
+      },
+      "rules": {
+        "title": "Chat rules",
+        "description": "Which page the bot sends on /rules in each chat.",
+        "default": "Default rules",
+        "defaultHint": "For every chat without its own choice.",
+        "none": "Not chosen",
+        "overrides": "Own rules for chats and topics",
+        "overridesHint": "When a chat or topic has different rules.",
+        "useDefault": "Same as default",
+        "chat": "Chat",
+        "topic": "Topic",
+        "noChats": "No accepted chats yet."
+      },
+      "send": {
+        "open": "Send to chat",
+        "title": "Send the link to chats",
+        "labels": "Where",
+        "labelsHint": "Chats and topics with these labels get a message with a button to the page, each once.",
+        "noLabels": "No labels lead to accepted chats. Add them under Chats.",
+        "text": "Message text",
+        "pin": "Pin in the chat",
+        "pinHint": "The bot pins the message silently when it is allowed to. Otherwise the message still arrives and a warning shows here.",
+        "submit": "Send",
+        "done": "Queued: {{count}}",
+        "history": "Earlier sends",
+        "noHistory": "Not sent yet.",
+        "pinned": "pinned"
+      }
     }
   },
   "notFound": {
@@ -877,7 +1002,9 @@
     "token_invalid": "This link has expired or was already used.",
     "module_disabled": "This module is turned off.",
     "module_owned": "A module manages this data: only who can see it can be changed.",
-    "link_other_user": "You are signed in to another account."
+    "link_other_user": "You are signed in to another account.",
+    "needs_login": "Sign in to read this page.",
+    "residents_only": "This page is for residents only."
   },
   "validation": {
     "required": "Required",
@@ -894,7 +1021,9 @@
     "index_required": "index.html is required",
     "too_large": "Too large",
     "key_reserved": "Keys with this prefix belong to a module",
-    "published": "A published post can't be sent anywhere else"
+    "published": "A published post can't be sent anywhere else",
+    "frozen": "Cannot change after the first publication",
+    "reserved_page_name": "This address is reserved"
   },
   "qr": {
     "title": "QR code"
@@ -1014,6 +1143,17 @@
         "failed": "Penalty failed",
         "messages_deleted": "Messages deleted",
         "cancelled": "Ban not confirmed"
+      },
+      "pages": {
+        "page_created": "Page created",
+        "page_updated": "Page changed",
+        "page_deleted": "Page deleted",
+        "draft_created": "Page draft created",
+        "draft_updated": "Page draft changed",
+        "draft_deleted": "Page draft deleted",
+        "published": "Page edition published",
+        "unpublished": "Page unpublished",
+        "sent": "Page link sent to chats"
       }
     }
   },
@@ -1080,6 +1220,10 @@
       "image": "Image of the post",
       "byline": "{{date}} · {{name}}",
       "open": "Open the post"
+    },
+    "pages": {
+      "title": "Community pages",
+      "hint": "Rules, contacts and other information."
     }
   },
   "modules": {
@@ -1090,6 +1234,22 @@
     "penalties": {
       "name": "Penalties",
       "description": "Warnings, mutes, bans and message deletion in house chats. Homelander admins give penalties by replying to a message in the chat; penalties end by themselves on time."
+    },
+    "pages": {
+      "name": "Pages",
+      "description": "Simple text pages in the site's design at /p/…: house chat rules, useful contacts, how-tos. Written in Markdown by hand or by an AI agent, with editions and history. The bot posts the rules link to chats."
     }
+  },
+  "simplePage": {
+    "edition": "Edition {{edition}} · {{date}}",
+    "oldEdition": "This is an old edition ({{edition}} of {{date}}).",
+    "current": "Current edition",
+    "withdrawn": "This page has been withdrawn. Below is edition {{edition}} of {{date}}.",
+    "contents": "Contents",
+    "fallback": "No translation; shown in {{lang}}.",
+    "copyLink": "Copy a link to this item",
+    "copied": "Link copied",
+    "residentsOnly": "This page is for residents only.",
+    "residentsOnlyHint": "If you live here, ask an admin to confirm your account."
   }
 }

@@ -14,6 +14,7 @@ func registerModules(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["PUT /api/v1/admin/modules/{code}"] = h.setModule
 	registerFeedAdmin(h, routes)
 	registerPenaltiesAdmin(h, routes)
+	registerSimplePagesAdmin(h, routes)
 }
 
 type moduleNavDTO struct {

@@ -7,6 +7,7 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OAuthAuthorizePage } from './pages/OAuthAuthorizePage'
 import { RegisterPage } from './pages/RegisterPage'
+import { SimplePageRoute } from './pages/SimplePageRoute'
 import { SitePageRoute } from './pages/SitePageRoute'
 import { CabinetHome } from './pages/cabinet/CabinetHome'
 import { CabinetLayout } from './pages/cabinet/CabinetLayout'
@@ -23,6 +24,10 @@ import { FeedAdminPage } from './pages/admin/FeedAdminPage'
 import { PenaltiesPage } from './pages/admin/PenaltiesPage'
 import { PenaltyPage } from './pages/admin/PenaltyPage'
 import { PenaltyPersonPage } from './pages/admin/PenaltyPersonPage'
+import { SimplePageEditor } from './pages/admin/SimplePageEditor'
+import { SimplePagePage } from './pages/admin/SimplePagePage'
+import { SimplePagesPage } from './pages/admin/SimplePagesPage'
+import { SimplePagesSettings } from './pages/admin/SimplePagesSettings'
 import { FeedPostEditor } from './pages/admin/FeedPostEditor'
 import { ModulesPage } from './pages/admin/ModulesPage'
 import { NotificationsPage } from './pages/admin/NotificationsPage'
@@ -70,6 +75,10 @@ export default function App() {
           <Route path="pages/:id" element={<PagePreviewPage />} />
           <Route path="modules" element={<ModulesPage />} />
           <Route path="modules/feed" element={<FeedAdminPage />} />
+          <Route path="modules/pages" element={<SimplePagesPage />} />
+          <Route path="modules/pages/settings" element={<SimplePagesSettings />} />
+          <Route path="modules/pages/:id" element={<SimplePagePage />} />
+          <Route path="modules/pages/:id/versions/:vid" element={<SimplePageEditor />} />
           <Route path="modules/feed/posts/new" element={<FeedPostEditor />} />
           <Route path="modules/feed/posts/:id" element={<FeedPostEditor />} />
           <Route path="modules/penalties" element={<PenaltiesPage />} />
@@ -81,6 +90,7 @@ export default function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         {/* A published page at its own address; after every named route. */}
+        <Route path="/p/:slug" element={<SimplePageRoute />} />
         <Route path="/:page" element={<SitePageRoute />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
