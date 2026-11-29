@@ -111,3 +111,10 @@ everyone.
 - The person gets a private notice (without your name) if they have ever started the bot.
 - Penalties end by themselves. An unmute done by hand in Telegram is recorded as "lifted in Telegram".
 - Everything is in **Penalties** in the admin panel and on the person's user card.
+- **From the panel**, "Give a penalty" (on the Penalties page, a person page or the user card) issues one at
+  once in several chats, with a rule picker and a preview of the notice the person gets. A ban from the
+  panel is not asked about again; the form warns about it instead. Panel penalties have no copy of the
+  message. An active mute, no-media or ban can get a new end ("Change end"), and a `/ban` waiting for your
+  answer can be cancelled on its page.
+- **Settings** (a tab of the Penalties page): whether the person gets a notice, and the quick durations the
+  panel offers.

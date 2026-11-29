@@ -303,7 +303,9 @@ The scope is large; three PRs, each useful on its own.
    History, Lift; Penalties tab on the user card; person page. The citation columns exist but stay empty
    until the rules module is merged.
 2. **Panel issuing and rules.** Issue modal with person picker and multi-chat scope; extend; rule picker
-   and `Resolve` validation (needs the chat rules module merged); module settings.
+   and `Resolve` validation (needs the chat rules module merged); module settings. *Built as designed in
+   `2026-11-29-penalties-phase-2-design.md`: the issue form is its own page with a preview, and "extend"
+   became "change end" on the same record instead of a replace.*
 3. **Appeals, cabinet, stats.** Appeals via bot and cabinet, Appeals tab, appeal notices to a label;
    `/my/penalties`; `penalties.stats` data table.
 
