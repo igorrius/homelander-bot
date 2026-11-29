@@ -128,6 +128,8 @@ export interface HouseStats {
 export interface Channel {
   id: number
   type: string
+  /** The messenger's user id (admins only). */
+  externalId: string
   username: string
   linkedAt: string
 }

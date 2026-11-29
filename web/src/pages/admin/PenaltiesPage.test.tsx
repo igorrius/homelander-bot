@@ -53,6 +53,20 @@ describe('PenaltiesPage', () => {
     expect(screen.getByText(/\/mute 24h/)).toBeInTheDocument()
   })
 
+  it('has a button to give a penalty from the panel', async () => {
+    mockApi({ ...adminRoutes, ...on, 'GET /admin/penalties': { body: { items: [], total: 0 } } })
+    renderApp('/admin/modules/penalties')
+    expect(await screen.findByRole('link', { name: uk.admin.penalties.issue.new })).toHaveAttribute('href', '/admin/modules/penalties/new')
+  })
+
+  it('opens the issue page for a person from their page', async () => {
+    mockApi({ ...adminRoutes, ...on, 'GET /admin/penalties/people/telegram/2000001': { body: {
+      person: { messenger: 'telegram', externalId: '2000001', name: 'Test Person', username: '', userId: null, chats: [] }, items: [], total: 0 } } })
+    renderApp('/admin/modules/penalties/people/telegram/2000001')
+    expect(await screen.findByRole('link', { name: uk.admin.penalties.issue.new }))
+      .toHaveAttribute('href', '/admin/modules/penalties/new?messenger=telegram&externalId=2000001')
+  })
+
   it('is in the menu only while the module is on', async () => {
     mockApi({ ...adminRoutes, ...on, 'GET /admin/penalties': { body: { items: [], total: 0 } } })
     renderApp('/admin')

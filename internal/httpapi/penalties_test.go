@@ -413,3 +413,15 @@ func fields(r resp) map[string]any {
 	f, _ := e["fields"].(map[string]any)
 	return f
 }
+
+func TestUserCardChannelExternalID(t *testing.T) {
+	p := newPenEnv(t)
+	u := p.mkUser("+380500000014")
+	if err := p.r.Channels.Create(ctx, &domain.Channel{UserID: u.ID, Type: "telegram", ExternalID: penTarget, ChatID: penTarget}); err != nil {
+		t.Fatal(err)
+	}
+	got := p.do("GET", fmt.Sprintf("/api/v1/admin/users/%d", u.ID), nil, p.tok, "").json()
+	if ch := got["channels"].([]any); len(ch) != 1 || ch[0].(map[string]any)["externalId"] != penTarget {
+		t.Errorf("channels = %v", got["channels"])
+	}
+}

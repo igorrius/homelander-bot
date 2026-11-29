@@ -1,5 +1,5 @@
-import { Alert, Anchor, Badge, Breadcrumbs, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
-import { IconShieldCheck } from '@tabler/icons-react'
+import { Alert, Anchor, Badge, Breadcrumbs, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { IconGavel, IconShieldCheck } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { usePenaltyPerson } from '../../api/penalties'
@@ -9,6 +9,17 @@ import { formatDateTime } from '../../lib/format'
 import { ModuleGate } from './ModuleOff'
 import { personName } from '../../lib/penalties'
 import { PenaltyTable } from './PenaltyTable'
+
+/** Opens the issue page with this person already picked. */
+export function IssueButton({ messenger, externalId }: { messenger: string; externalId: string }) {
+  const { t } = useTranslation()
+  const to = `/admin/modules/penalties/new?messenger=${encodeURIComponent(messenger)}&externalId=${encodeURIComponent(externalId)}`
+  return (
+    <Button component={Link} to={to} size="sm" variant="light" leftSection={<IconGavel size={16} />}>
+      {t('admin.penalties.issue.new')}
+    </Button>
+  )
+}
 
 function Person({ messenger, externalId }: { messenger: string; externalId: string }) {
   const { t, i18n } = useTranslation()
@@ -20,6 +31,7 @@ function Person({ messenger, externalId }: { messenger: string; externalId: stri
     <Stack>
       <Card withBorder padding="md">
         <Stack gap="xs">
+          <Group justify="space-between" align="flex-start" gap="sm">
           <Group gap="sm" wrap="wrap">
             <Title order={2} size="h3">{personName(person)}</Title>
             {person.userId ? (
@@ -27,6 +39,8 @@ function Person({ messenger, externalId }: { messenger: string; externalId: stri
             ) : (
               <Badge variant="light" color="gray">{t('admin.penalties.person.notRegistered')}</Badge>
             )}
+          </Group>
+            <IssueButton messenger={person.messenger} externalId={person.externalId} />
           </Group>
           <Group gap="md">
             {person.username && person.name && <Text size="sm">@{person.username}</Text>}

@@ -836,6 +836,61 @@
           "purge": "delete the person's messages of the last 6 hours",
           "lift": "lift penalties"
         }
+      },
+      "issue": {
+        "new": "Give a penalty",
+        "title": "Give a penalty",
+        "description": "A penalty from the panel takes effect at once. The person gets the bot's notice if they have ever written to it.",
+        "person": "Person",
+        "personPlaceholder": "Name, @username or phone",
+        "personNothing": "Nobody found",
+        "notRegistered": "not registered",
+        "flat": "{{house}}, flat {{apartment}}",
+        "chats": "Chats",
+        "chatsHint": "Chats where the person was seen are ticked.",
+        "chatsNone": "The person was not seen in any chat yet: tick the chats yourself.",
+        "chatsPickPerson": "Pick a person first.",
+        "disabled": {
+          "chat_admin": "chat admin",
+          "needs_supergroup": "basic group: warnings only",
+          "no_restrict": "the bot may not restrict members"
+        },
+        "kind": "Kind",
+        "duration": "Duration",
+        "rule": "Rule",
+        "rulePlaceholder": "No rule",
+        "noRules": "These chats have no rules.",
+        "note": "Note",
+        "noteHint": "The person sees it in the notice.",
+        "purge": "Also delete their messages",
+        "purgeHours": "Of the last, hours",
+        "purgeHint": "1 to 48 hours: Telegram does not delete older messages.",
+        "banWarning": "A ban deletes every message of the person in the chat and stops them reading it. A mute for the same time may be enough.",
+        "submit": "Give",
+        "cancel": "Cancel",
+        "preview": {
+          "title": "What the person gets",
+          "empty": "Pick a person and chats to see the notice.",
+          "off": "Notices to the person are off in the module settings.",
+          "recent": "Last 30 days: {{warnings}} warnings, {{mutes}} mutes.",
+          "hint": "The bot sends this privately. It does not say who gave the penalty."
+        },
+        "error": {
+          "self": "You cannot penalise yourself.",
+          "chat_admin": "The person is an admin of one of the chosen chats.",
+          "rule": "The rules have changed. Pick the item again.",
+          "chats": "Pick at least one chat."
+        }
+      },
+      "duration": {
+        "custom": "Other duration",
+        "customPlaceholder": "Other: 30m, 2h, 3d",
+        "invalid": "A number with m, h or d, at least 5 minutes.",
+        "unit": {
+          "m": "{{n}} min",
+          "h": "{{n}} h",
+          "d": "{{n}} d"
+        }
       }
     },
     "simplePages": {

@@ -1,7 +1,8 @@
-import { Alert, Card, Code, List, Loader, Stack, Tabs, Text } from '@mantine/core'
-import { IconGavel, IconHistory, IconShieldCheck } from '@tabler/icons-react'
+import { Alert, Button, Card, Code, List, Loader, Stack, Tabs, Text } from '@mantine/core'
+import { IconGavel, IconHistory, IconPlus, IconShieldCheck } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { useModuleEnabled } from '../../api/modules'
 import { usePenalties } from '../../api/penalties'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
@@ -55,9 +56,15 @@ export function PenaltiesPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const tab: Tab = params.get('tab') === 'history' ? 'history' : 'active'
+  const on = useModuleEnabled('penalties') === true
   return (
     <Stack>
-      <PageHeader icon={IconGavel} title={t('admin.penalties.title')} description={t('admin.penalties.description')} />
+      <PageHeader icon={IconGavel} title={t('admin.penalties.title')} description={t('admin.penalties.description')}
+        actions={on && (
+          <Button component={Link} to="/admin/modules/penalties/new" leftSection={<IconPlus size={16} />}>
+            {t('admin.penalties.issue.new')}
+          </Button>
+        )} />
       <ModuleGate code="penalties">
         <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'active' }, { replace: true })} keepMounted={false}>
           <Tabs.List mb="lg">

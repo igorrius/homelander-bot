@@ -17,6 +17,7 @@ import { formatDateTime, fullName } from '../../lib/format'
 import { useLocalized } from '../../lib/localized'
 import { useLabels } from '../../api/chats'
 import { AuditTable } from './AuditTable'
+import { IssueButton } from './PenaltyPersonPage'
 import { PenaltyTable } from './PenaltyTable'
 import { useModuleEnabled } from '../../api/modules'
 import { useUserPenalties } from '../../api/penalties'
@@ -324,6 +325,7 @@ export function UserCardPage() {
   if (card.isPending) return <Loader />
   if (card.isError) return <Alert color="red">{errorText(t, card.error)}</Alert>
   const { user } = card.data
+  const tg = card.data.channels.find((c) => c.type === 'telegram')
   const detailsKey = [user.firstName, user.lastName, user.phone, user.locale].join('|')
   // key: sections keep form and error state; never show them on another user's card.
   return (
@@ -380,9 +382,16 @@ export function UserCardPage() {
             {penaltiesOn && (
               <Tabs.Panel value="penalties">
                 <Card>
-                  {penalties.isPending ? <Loader /> : penalties.isError ? <Alert color="red">{errorText(t, penalties.error)}</Alert>
-                    : penalties.data.items.length === 0 ? <Text c="dimmed">{t('admin.penalties.empty.person')}</Text>
-                    : <PenaltyTable items={penalties.data.items} withPerson={false} canLift />}
+                  <Stack>
+                    {tg && (
+                      <Group justify="flex-end">
+                        <IssueButton messenger={tg.type} externalId={tg.externalId} />
+                      </Group>
+                    )}
+                    {penalties.isPending ? <Loader /> : penalties.isError ? <Alert color="red">{errorText(t, penalties.error)}</Alert>
+                      : penalties.data.items.length === 0 ? <Text c="dimmed">{t('admin.penalties.empty.person')}</Text>
+                      : <PenaltyTable items={penalties.data.items} withPerson={false} canLift />}
+                  </Stack>
                 </Card>
               </Tabs.Panel>
             )}
