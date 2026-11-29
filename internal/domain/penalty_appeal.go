@@ -456,3 +456,58 @@ func (s *PenaltyService) appealOf(ctx context.Context, id int64) (*PenaltyAppeal
 	}
 	return &ap, delivery, nil
 }
+
+// MyPenalty is a penalty as the punished person sees it in the cabinet.
+type MyPenalty struct {
+	PenaltyView
+	// Rule is the cited rule; nil when none or the rules page is for admins only.
+	Rule *ResolvedRef
+	// Appeal is the person's appeal; nil when none (or the bot still waits for its text).
+	Appeal      *PenaltyAppeal
+	Appealable  bool
+	AppealUntil *time.Time
+}
+
+// myPenaltiesShown is how many penalties the cabinet lists.
+const myPenaltiesShown = 50
+
+// Mine returns the latest penalties of the user's linked accounts, newest first.
+func (s *PenaltyService) Mine(ctx context.Context, userID int64) ([]MyPenalty, error) {
+	vs, _, err := s.ForUser(ctx, userID, myPenaltiesShown, 0)
+	if err != nil {
+		return nil, err
+	}
+	now := s.Now()
+	out := make([]MyPenalty, 0, len(vs))
+	for _, v := range vs {
+		m := MyPenalty{PenaltyView: v}
+		if m.Rule, err = s.Cite(ctx, v.Penalty); err != nil {
+			return nil, err
+		}
+		if m.Rule != nil && m.Rule.Visibility == VisAdmins {
+			m.Rule = nil
+		}
+		if m.Appeal, _, err = s.appealOf(ctx, v.ID); err != nil {
+			return nil, err
+		}
+		if m.Appealable, m.AppealUntil, err = s.Appealable(ctx, v, now); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// MyPenalty returns one of the user's penalties; ErrNotFound when it is not theirs.
+func (s *PenaltyService) MyPenalty(ctx context.Context, userID, penaltyID int64) (MyPenalty, error) {
+	mine, err := s.Mine(ctx, userID)
+	if err != nil {
+		return MyPenalty{}, err
+	}
+	for _, m := range mine {
+		if m.ID == penaltyID {
+			return m, nil
+		}
+	}
+	return MyPenalty{}, ErrNotFound
+}

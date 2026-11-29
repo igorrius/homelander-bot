@@ -350,3 +350,45 @@ func TestAppealSettings(t *testing.T) {
 	fieldErr(t, save("labels", []int64{9999}), "appealLabelIds", "invalid")
 	fieldErr(t, save("other", nil), "appealsTo", "invalid")
 }
+
+func TestMine(t *testing.T) {
+	e := newAppealEnv(t)
+	r := e.req(domain.PenaltyWarning, 0, e.yard)
+	r.Rule = e.cite(e.yardRules, 1, "3.1")
+	warn := e.issue(r)
+	e.issue(e.req(domain.PenaltyMute, 0, e.yard2))
+	find := func() domain.MyPenalty {
+		t.Helper()
+		mine, err := e.pen.Mine(ctx, e.person.ID)
+		e.must(err)
+		if len(mine) != 2 {
+			t.Fatalf("mine = %d", len(mine))
+		}
+		for _, m := range mine {
+			if m.ID == warn.ID {
+				return m
+			}
+		}
+		t.Fatal("warning missing")
+		return domain.MyPenalty{}
+	}
+	m := find()
+	if m.Rule == nil || m.Rule.AnchorText != "No insults" || !m.Appealable || m.AppealUntil == nil || m.Appeal != nil {
+		t.Fatalf("warning = %+v", m)
+	}
+	pg := e.yardRules
+	pg.Visibility = domain.VisAdmins
+	e.must(e.r.SimplePages.UpdatePage(ctx, &pg))
+	if m := find(); m.Rule != nil {
+		t.Fatalf("admins-only rule shown: %+v", m.Rule)
+	}
+	_, err := e.pen.AppealFromCabinet(ctx, e.person.ID, warn.ID, "unfair")
+	e.must(err)
+	if m := find(); m.Appeal == nil || m.Appeal.State != domain.AppealOpen || m.Appealable {
+		t.Fatalf("after appeal = %+v", m)
+	}
+	other := e.mkUser("+380500000034")
+	if mine, err := e.pen.Mine(ctx, other.ID); err != nil || len(mine) != 0 {
+		t.Fatalf("someone else = %+v, %v", mine, err)
+	}
+}
