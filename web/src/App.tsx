@@ -7,6 +7,7 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OAuthAuthorizePage } from './pages/OAuthAuthorizePage'
 import { RegisterPage } from './pages/RegisterPage'
+import { SimplePageRoute } from './pages/SimplePageRoute'
 import { SitePageRoute } from './pages/SitePageRoute'
 import { CabinetHome } from './pages/cabinet/CabinetHome'
 import { CabinetLayout } from './pages/cabinet/CabinetLayout'
@@ -20,6 +21,7 @@ import { HousePage } from './pages/admin/HousePage'
 import { HousesPage } from './pages/admin/HousesPage'
 import { LabelsPage } from './pages/admin/LabelsPage'
 import { FeedAdminPage } from './pages/admin/FeedAdminPage'
+import { SimplePageEditor } from './pages/admin/SimplePageEditor'
 import { SimplePagePage } from './pages/admin/SimplePagePage'
 import { SimplePagesPage } from './pages/admin/SimplePagesPage'
 import { SimplePagesSettings } from './pages/admin/SimplePagesSettings'
@@ -73,6 +75,7 @@ export default function App() {
           <Route path="modules/pages" element={<SimplePagesPage />} />
           <Route path="modules/pages/settings" element={<SimplePagesSettings />} />
           <Route path="modules/pages/:id" element={<SimplePagePage />} />
+          <Route path="modules/pages/:id/versions/:vid" element={<SimplePageEditor />} />
           <Route path="modules/feed/posts/new" element={<FeedPostEditor />} />
           <Route path="modules/feed/posts/:id" element={<FeedPostEditor />} />
           <Route path="notifications" element={<NotificationsPage />} />
@@ -81,6 +84,7 @@ export default function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         {/* A published page at its own address; after every named route. */}
+        <Route path="/p/:slug" element={<SimplePageRoute />} />
         <Route path="/:page" element={<SitePageRoute />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

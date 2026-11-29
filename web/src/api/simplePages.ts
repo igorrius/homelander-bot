@@ -163,8 +163,8 @@ export function useSavePagesSettings() {
 }
 
 /** Published pages the signed-in user may read (the cabinet card). */
-export function useVisibleSimplePages() {
-  return useQuery({ queryKey: qks.visible, queryFn: () => api<VisibleSimplePage[]>('/simple-pages/visible') })
+export function useVisibleSimplePages(enabled = true) {
+  return useQuery({ queryKey: qks.visible, queryFn: () => api<VisibleSimplePage[]>('/simple-pages/visible'), enabled })
 }
 
 /** A page as a reader gets it: the live edition, or v. */
