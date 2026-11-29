@@ -59,6 +59,7 @@ type fakeAPI struct {
 	memberN        int
 	allowed        []string // AllowedUpdates of the last GetUpdates
 	webhookAllowed []string
+	mod            modCalls
 }
 
 func (f *fakeAPI) LeaveChat(chatID int64, _ *gotgbot.LeaveChatOpts) (bool, error) {
@@ -68,10 +69,13 @@ func (f *fakeAPI) LeaveChat(chatID int64, _ *gotgbot.LeaveChatOpts) (bool, error
 	return f.leaveErr == nil, f.leaveErr
 }
 
-func (f *fakeAPI) GetChatMember(chatID, _ int64, _ *gotgbot.GetChatMemberOpts) (gotgbot.ChatMember, error) {
+func (f *fakeAPI) GetChatMember(chatID, userID int64, _ *gotgbot.GetChatMemberOpts) (gotgbot.ChatMember, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.memberN++
+	if m, ok := f.mod.userMembers[[2]int64{chatID, userID}]; ok {
+		return m, nil
+	}
 	if m, ok := f.members[chatID]; ok {
 		return m, nil
 	}

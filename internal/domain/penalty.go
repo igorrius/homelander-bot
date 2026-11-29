@@ -171,3 +171,59 @@ const (
 
 // PenaltyTarget is the audit target of a penalty.
 func PenaltyTarget(id int64) string { return "penalty:" + strconv.FormatInt(id, 10) }
+
+// Permissions is what a restricted member may still send; false = taken away.
+type Permissions struct {
+	Messages bool // text messages
+	Media    bool // photos, videos, audio, documents, voice and video notes
+	Other    bool // stickers, GIFs, games, inline bots
+	Previews bool // link previews
+	Polls    bool
+}
+
+// AllPermissions is a member with nothing taken away.
+var AllPermissions = Permissions{Messages: true, Media: true, Other: true, Previews: true, Polls: true}
+
+// ModerationErrorKind tells the penalty worker what to do about a failed call.
+type ModerationErrorKind string
+
+// Moderation error kinds.
+const (
+	ModRetry     ModerationErrorKind = "retry"     // rate limit, server or network trouble
+	ModRefused   ModerationErrorKind = "refused"   // the target is the chat owner or an admin
+	ModNoRights  ModerationErrorKind = "no_rights" // the bot lacks the admin right
+	ModChatGone  ModerationErrorKind = "chat_gone" // the bot is not in the chat any more
+	ModTooOld    ModerationErrorKind = "too_old"   // the message cannot be deleted (gone or older than 48 h)
+	ModPermanent ModerationErrorKind = "permanent" // anything else that will not get better
+)
+
+// ModerationError is a classified moderation failure.
+type ModerationError struct {
+	Kind       ModerationErrorKind
+	RetryAfter time.Duration
+	Err        error
+}
+
+func (e *ModerationError) Error() string {
+	return "moderation " + string(e.Kind) + ": " + e.Err.Error()
+}
+
+// Unwrap returns the messenger's own error.
+func (e *ModerationError) Unwrap() error { return e.Err }
+
+// Moderator restricts, removes and cleans up after members of a chat.
+// Implemented by internal/messenger/telegram; failures are *ModerationError.
+type Moderator interface {
+	// Restrict sets what a member may send; until nil = forever.
+	Restrict(ctx context.Context, chatID, userID string, p Permissions, until *time.Time) error
+	// Ban removes a member and keeps them out; until nil = forever.
+	Ban(ctx context.Context, chatID, userID string, until *time.Time) error
+	// Unban lets a banned member come back (they do not return by themselves).
+	Unban(ctx context.Context, chatID, userID string) error
+	// Kick removes a member who may come back by an invite link.
+	Kick(ctx context.Context, chatID, userID string) error
+	// Delete removes messages; missing ones are skipped.
+	Delete(ctx context.Context, chatID string, messageIDs []string) error
+	// IsChatAdmin reports whether a user is the chat's owner or an admin.
+	IsChatAdmin(ctx context.Context, chatID, userID string) (bool, error)
+}

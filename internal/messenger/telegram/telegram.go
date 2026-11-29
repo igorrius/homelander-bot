@@ -33,6 +33,10 @@ type API interface {
 	DeleteMyCommands(opts *gotgbot.DeleteMyCommandsOpts) (bool, error)
 	LeaveChat(chatId int64, opts *gotgbot.LeaveChatOpts) (bool, error)
 	GetChatMember(chatId int64, userId int64, opts *gotgbot.GetChatMemberOpts) (gotgbot.ChatMember, error)
+	RestrictChatMember(chatId int64, userId int64, permissions gotgbot.ChatPermissions, opts *gotgbot.RestrictChatMemberOpts) (bool, error)
+	BanChatMember(chatId int64, userId int64, opts *gotgbot.BanChatMemberOpts) (bool, error)
+	UnbanChatMember(chatId int64, userId int64, opts *gotgbot.UnbanChatMemberOpts) (bool, error)
+	DeleteMessages(chatId int64, messageIds []int64, opts *gotgbot.DeleteMessagesOpts) (bool, error)
 }
 
 // Activator links a Telegram account to the user with the verified phone and
