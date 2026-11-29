@@ -23,6 +23,9 @@ type OutMessage struct {
 	// outbox keeps, the worker loads Image from it at send time.
 	ImageAssetID int64
 	Image        *OutImage
+	// Pin asks the messenger to pin the message once it is sent (without a
+	// notification); a failed pin is a SendSentWarning, not a failed send.
+	Pin bool
 }
 
 // OutImage is the file of a photo message, loaded from the asset store.

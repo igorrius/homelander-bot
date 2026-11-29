@@ -196,3 +196,15 @@ func TestOutboxImageAndOrigin(t *testing.T) {
 		t.Errorf("none = %+v, %v", none, err)
 	}
 }
+
+func TestOutboxPayloadPinRoundTrip(t *testing.T) {
+	o := newOutbox(t)
+	it := domain.OutboxItem{Messenger: "telegram", To: domain.Destination{ChatID: "1"}, Msg: domain.OutMessage{Text: "rules", Pin: true},
+		State: domain.OutboxPending, NextAttemptAt: t0, CreatedAt: t0}
+	if err := o.Add(ctx, &it); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := o.Get(ctx, it.ID); err != nil || !got.Msg.Pin {
+		t.Fatalf("got %+v %v", got, err)
+	}
+}

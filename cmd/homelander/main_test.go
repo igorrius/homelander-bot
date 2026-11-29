@@ -95,6 +95,10 @@ func (f *fakeTelegram) DeleteMyCommands(*gotgbot.DeleteMyCommandsOpts) (bool, er
 	return true, nil
 }
 func (f *fakeTelegram) LeaveChat(int64, *gotgbot.LeaveChatOpts) (bool, error) { return true, nil }
+func (f *fakeTelegram) PinChatMessage(int64, int64, *gotgbot.PinChatMessageOpts) (bool, error) {
+	return true, nil
+}
+
 func (f *fakeTelegram) GetChatMember(int64, int64, *gotgbot.GetChatMemberOpts) (gotgbot.ChatMember, error) {
 	return gotgbot.ChatMemberMember{}, nil
 }

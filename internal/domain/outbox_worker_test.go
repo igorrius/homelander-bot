@@ -320,3 +320,14 @@ func TestWorkerMissingPhotoFailsAtOnce(t *testing.T) {
 		t.Fatalf("row = %+v", got)
 	}
 }
+
+func TestWorkerSentWarning(t *testing.T) {
+	c := newChatEnv(t)
+	it := c.enqueue(superGroup, "")
+	c.msgr.sendErrs = []error{&domain.SendError{Kind: domain.SendSentWarning, Err: errors.New("pin: not enough rights")}}
+	c.runOnce(c.worker())
+	got := c.row(it.ID)
+	if got.State != domain.OutboxSent || got.SentAt == nil || !strings.Contains(got.LastError, "pin:") {
+		t.Fatalf("row = %+v", got)
+	}
+}

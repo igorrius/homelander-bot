@@ -59,6 +59,29 @@ type fakeAPI struct {
 	memberN        int
 	allowed        []string // AllowedUpdates of the last GetUpdates
 	webhookAllowed []string
+	pins           []pin
+	pinErr         error
+}
+
+type pin struct {
+	chatID, messageID int64
+	opts              *gotgbot.PinChatMessageOpts
+}
+
+func (f *fakeAPI) PinChatMessage(chatID, messageID int64, o *gotgbot.PinChatMessageOpts) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.pinErr != nil {
+		return false, f.pinErr
+	}
+	f.pins = append(f.pins, pin{chatID, messageID, o})
+	return true, nil
+}
+
+func (f *fakeAPI) pinned() []pin {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]pin(nil), f.pins...)
 }
 
 func (f *fakeAPI) LeaveChat(chatID int64, _ *gotgbot.LeaveChatOpts) (bool, error) {
@@ -134,7 +157,7 @@ func (f *fakeAPI) SendMessage(chatID int64, text string, o *gotgbot.SendMessageO
 		return nil, f.sendErr
 	}
 	f.sent = append(f.sent, sent{chatID, text, o})
-	return &gotgbot.Message{}, nil
+	return &gotgbot.Message{MessageId: int64(len(f.sent))}, nil
 }
 
 func (f *fakeAPI) SendPhoto(chatID int64, p gotgbot.InputFileOrString, o *gotgbot.SendPhotoOpts) (*gotgbot.Message, error) {

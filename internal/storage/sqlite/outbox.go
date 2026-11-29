@@ -32,6 +32,7 @@ type payloadJSON struct {
 	Text    string       `json:"text"`
 	Buttons []buttonJSON `json:"buttons,omitempty"`
 	Image   int64        `json:"image,omitempty"` // asset id of a photo
+	Pin     bool         `json:"pin,omitempty"`
 }
 
 type buttonJSON struct {
@@ -40,7 +41,7 @@ type buttonJSON struct {
 }
 
 func encodePayload(m domain.OutMessage) (string, error) {
-	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID}
+	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID, Pin: m.Pin}
 	for _, b := range m.Buttons {
 		p.Buttons = append(p.Buttons, buttonJSON(b))
 	}
@@ -63,7 +64,7 @@ func scanOutbox(s scanner) (domain.OutboxItem, error) {
 	if err := json.Unmarshal([]byte(payload), &p); err != nil {
 		return domain.OutboxItem{}, err
 	}
-	it.Msg.Text, it.Msg.ImageAssetID = p.Text, p.Image
+	it.Msg.Text, it.Msg.ImageAssetID, it.Msg.Pin = p.Text, p.Image, p.Pin
 	for _, b := range p.Buttons {
 		it.Msg.Buttons = append(it.Msg.Buttons, domain.LinkButton(b))
 	}
