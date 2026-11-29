@@ -22,6 +22,7 @@ type PenaltyWorker struct {
 	Moderators map[string]Moderator
 	Notifier   *Notifier
 	Log        *slog.Logger
+	Pages      *SimplePageService // cited rules in notices; may be nil
 
 	Tick       time.Duration
 	MaxAge     time.Duration // give up retrying this long after an action was queued
@@ -346,9 +347,13 @@ func (w *PenaltyWorker) notify(ctx context.Context, p Penalty, chat Chat) error 
 	if n.DefaultLocale != nil {
 		loc = n.DefaultLocale(ctx)
 	}
-	data := map[string]any{"Chat": chat.Title, "Until": untilText(n.I18n, loc, p), "Note": p.Note}
+	rule, err := ruleLine(ctx, w.Pages, n.I18n, loc, p, true)
+	if err != nil {
+		return err
+	}
+	data := map[string]any{"Chat": chat.Title, "Until": untilText(n.I18n, loc, p), "Note": p.Note, "Rule": rule}
 	text := n.I18n.T(loc, "bot.penalty.notice."+string(p.Kind), data, nil)
-	_, err := n.SendPrivate(ctx, p.Messenger, p.ExternalUserID, OutMessage{Text: text}, PenaltyNoticeOrigin(p.ID))
+	_, err = n.SendPrivate(ctx, p.Messenger, p.ExternalUserID, OutMessage{Text: text}, PenaltyNoticeOrigin(p.ID))
 	return err
 }
 

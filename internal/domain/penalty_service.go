@@ -271,10 +271,13 @@ func (s *PenaltyService) start(ctx context.Context, p Penalty, row *PenaltyChat,
 			return err
 		}
 	}
-	if notify {
-		return s.queue(ctx, row.ID, OpNotify, nil)
+	if !notify {
+		return nil
 	}
-	return nil
+	if st, err := s.Settings(ctx); err != nil || !st.NotifyPerson {
+		return err
+	}
+	return s.queue(ctx, row.ID, OpNotify, nil)
 }
 
 // ConfirmBan answers a /ban waiting in a chat: ban, or mute for the same time instead.

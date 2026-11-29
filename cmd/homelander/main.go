@@ -153,6 +153,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	notifier.Wake = worker.Wake
 	penaltyWorker := domain.NewPenaltyWorker(repos, now, moderators, notifier, log)
+	penaltyWorker.Pages = pagesSvc
 	penalties.Wake = penaltyWorker.Wake
 	bot.SetRules(pagesSvc)
 	if err := bot.SetCommands(ctx); err != nil {

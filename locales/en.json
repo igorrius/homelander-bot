@@ -51,7 +51,7 @@
       "nothingToLift": "This person has no active penalties in this chat.",
       "lifted": "Penalties for {{.Name}} in “{{.Chat}}” are lifted.",
       "forever": "forever",
-      "confirmed": "{{.Kind}}: {{.Name}}, chat “{{.Chat}}”{{if .Until}}, until {{.Until}}{{end}}.\nLast 30 days: {{.Warnings}} warnings, {{.Mutes}} mutes.",
+      "confirmed": "{{.Kind}}: {{.Name}}, chat “{{.Chat}}”{{if .Until}}, until {{.Until}}{{end}}.\nLast 30 days: {{.Warnings}} warnings, {{.Mutes}} mutes.{{if .Rule}}\n{{.Rule}}{{end}}",
       "kind": {
         "warning": "Warning",
         "mute": "Mute",
@@ -82,12 +82,16 @@
         "stale": "Already decided, or the time is up."
       },
       "notice": {
-        "warning": "A warning in the chat “{{.Chat}}”.{{if .Note}}\nReason: {{.Note}}{{end}}\nPlease follow the chat rules.",
-        "mute": "You cannot write in the chat “{{.Chat}}” until {{.Until}}. You can still read it.{{if .Note}}\nReason: {{.Note}}{{end}}",
-        "no_media": "You cannot send media, stickers or links in the chat “{{.Chat}}” until {{.Until}}.{{if .Note}}\nReason: {{.Note}}{{end}}",
-        "kick": "You were removed from the chat “{{.Chat}}”. You can come back with an invite.{{if .Note}}\nReason: {{.Note}}{{end}}",
-        "ban": "You are banned from the chat “{{.Chat}}” until {{.Until}}.{{if .Note}}\nReason: {{.Note}}{{end}}",
-        "delete": "Your message in the chat “{{.Chat}}” was deleted.{{if .Note}}\nReason: {{.Note}}{{end}}"
+        "warning": "A warning in the chat “{{.Chat}}”.{{if .Rule}}\n{{.Rule}}{{end}}{{if .Note}}\nReason: {{.Note}}{{end}}\nPlease follow the chat rules.",
+        "mute": "You cannot write in the chat “{{.Chat}}” until {{.Until}}. You can still read it.{{if .Rule}}\n{{.Rule}}{{end}}{{if .Note}}\nReason: {{.Note}}{{end}}",
+        "no_media": "You cannot send media, stickers or links in the chat “{{.Chat}}” until {{.Until}}.{{if .Rule}}\n{{.Rule}}{{end}}{{if .Note}}\nReason: {{.Note}}{{end}}",
+        "kick": "You were removed from the chat “{{.Chat}}”. You can come back with an invite.{{if .Rule}}\n{{.Rule}}{{end}}{{if .Note}}\nReason: {{.Note}}{{end}}",
+        "ban": "You are banned from the chat “{{.Chat}}” until {{.Until}}.{{if .Rule}}\n{{.Rule}}{{end}}{{if .Note}}\nReason: {{.Note}}{{end}}",
+        "delete": "Your message in the chat “{{.Chat}}” was deleted.{{if .Rule}}\n{{.Rule}}{{end}}{{if .Note}}\nReason: {{.Note}}{{end}}"
+      },
+      "rule": {
+        "full": "Rule {{.Number}}: {{.Text}}",
+        "short": "Rule {{.Number}}"
       }
     }
   },

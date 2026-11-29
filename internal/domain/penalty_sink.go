@@ -245,8 +245,12 @@ func (s *PenaltyService) confirmToAdmin(ctx context.Context, u User, p Penalty, 
 		return err
 	}
 	loc := s.adminLocale(ctx, u)
+	rule, err := s.RuleLine(ctx, loc, p, false)
+	if err != nil {
+		return err
+	}
 	data := map[string]any{"Name": p.NameSnapshot, "Kind": s.I18n.T(loc, "bot.penalty.kind."+string(p.Kind), nil, nil),
-		"Chat": chat.Title, "Until": s.until(loc, p), "Warnings": warnings, "Mutes": mutes}
+		"Chat": chat.Title, "Until": s.until(loc, p), "Warnings": warnings, "Mutes": mutes, "Rule": rule}
 	m := OutMessage{Text: s.I18n.T(loc, "bot.penalty.confirmed", data, nil)}
 	if p.Kind.lasting() {
 		m.Buttons = []LinkButton{{Text: s.I18n.T(loc, "bot.penalty.button.lift", nil, nil), Data: penaltyButton("lift", p.ID)}}

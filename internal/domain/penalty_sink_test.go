@@ -208,7 +208,9 @@ func TestSinkBasicGroupRefusal(t *testing.T) {
 
 func newRulesSinkEnv(t *testing.T) (*sinkEnv, *rulesEnv) {
 	s := newSinkEnv(t)
-	return s, withRules(s.penaltyEnv, s.mod)
+	r := withRules(s.penaltyEnv, s.mod)
+	s.w.Pages = r.pg.pages
+	return s, r
 }
 
 func TestSinkMuteWithRule(t *testing.T) {

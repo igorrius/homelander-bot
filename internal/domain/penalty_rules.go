@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/igorrius/homelander-bot/internal/pagemd"
 )
@@ -110,10 +111,14 @@ func (s *PenaltyService) checkRule(ctx context.Context, ref PageRef, chatIDs []i
 // Cite resolves a penalty's citation for showing; nil when it has none or
 // the page no longer exists at all.
 func (s *PenaltyService) Cite(ctx context.Context, p Penalty) (*ResolvedRef, error) {
-	if p.RulesPageID == nil || p.RulesEdition == nil || s.Pages == nil {
+	return cite(ctx, s.Pages, p)
+}
+
+func cite(ctx context.Context, pages *SimplePageService, p Penalty) (*ResolvedRef, error) {
+	if p.RulesPageID == nil || p.RulesEdition == nil || pages == nil {
 		return nil, nil
 	}
-	r, err := s.Pages.Resolve(ctx, PageRef{PageID: *p.RulesPageID, Edition: *p.RulesEdition, Anchor: p.RulesAnchor})
+	r, err := pages.Resolve(ctx, PageRef{PageID: *p.RulesPageID, Edition: *p.RulesEdition, Anchor: p.RulesAnchor})
 	var ve *ValidationError
 	if errors.Is(err, ErrNotFound) || errors.As(err, &ve) {
 		return nil, nil
@@ -122,4 +127,29 @@ func (s *PenaltyService) Cite(ctx context.Context, p Penalty) (*ResolvedRef, err
 		return nil, err
 	}
 	return &r, nil
+}
+
+// RuleLine is the citation as the bot writes it: the item number with its
+// text (withText) or alone, then the link, which is left out for a page only
+// admins may read. "" when the penalty cites nothing.
+func (s *PenaltyService) RuleLine(ctx context.Context, loc string, p Penalty, withText bool) (string, error) {
+	return ruleLine(ctx, s.Pages, s.I18n, loc, p, withText)
+}
+
+func ruleLine(ctx context.Context, pages *SimplePageService, tr Translator, loc string, p Penalty, withText bool) (string, error) {
+	r, err := cite(ctx, pages, p)
+	if err != nil || r == nil {
+		return "", err
+	}
+	data := map[string]any{"Number": p.RulesAnchor}
+	key := "bot.penalty.rule.short"
+	if withText {
+		// A numbered heading's text starts with its own number.
+		data["Text"], key = strings.TrimSpace(strings.TrimPrefix(r.AnchorText, p.RulesAnchor+".")), "bot.penalty.rule.full"
+	}
+	line := tr.T(loc, key, data, nil)
+	if r.Visibility != VisAdmins && r.URL != "" {
+		line += "\n" + r.URL
+	}
+	return line, nil
 }
