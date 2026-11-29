@@ -392,6 +392,65 @@ func (s *PenaltyService) Lift(ctx context.Context, penaltyID int64, chatID *int6
 	return err
 }
 
+// ChangeEnd gives an active mute, no-media or ban a new end, counted from
+// now (d nil = forever), in every chat where it is still active. The
+// penalty keeps its end as issued; the person is not told again.
+func (s *PenaltyService) ChangeEnd(ctx context.Context, penaltyID int64, d *time.Duration, reason string, a Actor) (Penalty, error) {
+	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
+		return Penalty{}, err
+	}
+	if _, err := s.admin(ctx, a.UserID); err != nil {
+		return Penalty{}, err
+	}
+	if d != nil && *d < MinPenaltyDuration {
+		return Penalty{}, &ValidationError{Fields: map[string]string{"duration": "invalid"}}
+	}
+	var p Penalty
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if p, err = s.R.Penalties.Get(ctx, penaltyID); err != nil {
+			return err
+		}
+		if !p.Kind.lasting() {
+			return &ValidationError{Fields: map[string]string{"kind": "not_lasting"}}
+		}
+		rows, err := s.R.Penalties.Chats(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		now := s.Now()
+		var end *time.Time
+		if d != nil {
+			e := now.Add(*d)
+			end = &e
+		}
+		var old *time.Time
+		changed := []int64{}
+		for _, r := range rows {
+			if r.State != PenaltyActive {
+				continue
+			}
+			old, r.EndsAt = r.EndsAt, end
+			if err := s.R.Penalties.UpdateChat(ctx, &r); err != nil {
+				return err
+			}
+			if err := s.queue(ctx, r.ID, OpApply, nil); err != nil {
+				return err
+			}
+			changed = append(changed, r.ChatID)
+		}
+		if len(changed) == 0 {
+			return ErrConflict
+		}
+		return s.audit(ctx, a, ActPenaltyExtended, p, map[string]any{"chats": changed, "old_ends_at": old,
+			"new_ends_at": end, "reason": reason, "via": ViaPanel})
+	})
+	if err == nil {
+		s.wake()
+	}
+	return p, err
+}
+
 // Recent counts a person's warnings and mutes of the last days.
 func (s *PenaltyService) Recent(ctx context.Context, messenger, externalUserID string, days int) (warnings, mutes int, err error) {
 	ps, _, err := s.R.Penalties.List(ctx, PenaltyFilter{Messenger: messenger, ExternalUserID: externalUserID})

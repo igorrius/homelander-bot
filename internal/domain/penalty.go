@@ -168,6 +168,7 @@ const (
 	ActPenaltyFailed           = "penalty.failed"
 	ActPenaltyMessagesDeleted  = "penalty.messages_deleted"
 	ActPenaltyCancelled        = "penalty.cancelled"
+	ActPenaltyExtended         = "penalty.extended" // the end changed, later or earlier
 )
 
 // PenaltyTarget is the audit target of a penalty.

@@ -1142,7 +1142,8 @@
         "lifted_in_telegram": "Покарання знято в Telegram",
         "failed": "Покарання не вдалося",
         "messages_deleted": "Видалено повідомлення",
-        "cancelled": "Бан не підтверджено"
+        "cancelled": "Бан не підтверджено",
+        "extended": "Змінено строк покарання"
       },
       "pages": {
         "page_created": "Створено сторінку",

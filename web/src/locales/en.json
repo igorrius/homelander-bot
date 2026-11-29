@@ -1142,7 +1142,8 @@
         "lifted_in_telegram": "Penalty lifted in Telegram",
         "failed": "Penalty failed",
         "messages_deleted": "Messages deleted",
-        "cancelled": "Ban not confirmed"
+        "cancelled": "Ban not confirmed",
+        "extended": "Penalty end changed"
       },
       "pages": {
         "page_created": "Page created",
