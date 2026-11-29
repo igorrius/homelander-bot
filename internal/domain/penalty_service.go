@@ -22,7 +22,7 @@ type IssueRequest struct {
 	DeleteMessageIDs          []string // the replied message, or the purged ones
 	SourceChatID              *int64
 	SourceMessageID           string
-	Via                       string // ViaTelegram | ViaPanel
+	Via                       string   // ViaTelegram | ViaPanel
 	Rule                      *PageRef // the cited rule; nil = none
 	// PurgeHours deletes the person's logged messages of the last hours in
 	// every chat (panel; 1–48), whatever the kind.
@@ -42,7 +42,7 @@ type PenaltyService struct {
 	I18n          Translator
 	DefaultLocale func(ctx context.Context) string
 	PublicURL     string
-	Wake          func() // tells the worker there is work; may be nil
+	Wake          func()               // tells the worker there is work; may be nil
 	Pages         *SimplePageService   // rules lookup; nil = no citations
 	Moderators    map[string]Moderator // chat admin checks for panel issues
 }

@@ -809,7 +809,8 @@
         "label": "Notice to the person",
         "pending": "Sending",
         "sent": "Delivered",
-        "failed": "Not delivered: the person never wrote to the bot"
+        "failed": "Not delivered: the person never wrote to the bot",
+        "off": "Notices were off in the settings"
       },
       "empty": {
         "title": "No active penalties",
@@ -891,6 +892,36 @@
           "h": "{{n}} h",
           "d": "{{n}} d"
         }
+      },
+      "rule": {
+        "label": "Rule",
+        "number": "rule {{n}}",
+        "oldEdition": "old edition",
+        "pageGone": "page withdrawn",
+        "edition": "{{title}}, edition {{edition}}"
+      },
+      "end": {
+        "button": "Change end",
+        "title": "Change the end",
+        "hint": "The new end counts from now. It can be earlier too.",
+        "duration": "Lasts another",
+        "reason": "Reason",
+        "reasonHint": "For the audit log; the person does not see it.",
+        "save": "Save",
+        "cancel": "Cancel"
+      },
+      "waitingBan": "Waits for the admin's answer in the bot until {{time}}. Without an answer the ban is cancelled.",
+      "cancelBan": "Cancel the ban",
+      "cancelBanMessage": "Cancel the ban that waits for an answer?",
+      "settings": {
+        "tab": "Settings",
+        "notify": "Send the person a notice",
+        "notifyHint": "The bot tells the punished person privately what happened, until when and which rule. It does not say who gave the penalty.",
+        "quick": "Quick durations",
+        "quickHint": "1 to 6 durations offered in the issue form, such as 30m, 2h, 1d. “Forever” is always offered.",
+        "quickInvalid": "1 to 6 durations like 30m, 2h or 1d, at least 5 minutes.",
+        "save": "Save",
+        "saved": "Saved"
       }
     },
     "simplePages": {

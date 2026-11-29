@@ -1,5 +1,6 @@
 import { Alert, Anchor, Badge, Breadcrumbs, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { IconGavel, IconShieldCheck } from '@tabler/icons-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { usePenaltyPerson } from '../../api/penalties'
@@ -8,6 +9,7 @@ import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { ModuleGate } from './ModuleOff'
 import { personName } from '../../lib/penalties'
+import { PenaltyPager } from './PenaltiesPage'
 import { PenaltyTable } from './PenaltyTable'
 
 /** Opens the issue page with this person already picked. */
@@ -23,10 +25,11 @@ export function IssueButton({ messenger, externalId }: { messenger: string; exte
 
 function Person({ messenger, externalId }: { messenger: string; externalId: string }) {
   const { t, i18n } = useTranslation()
-  const q = usePenaltyPerson(messenger, externalId)
+  const [page, setPage] = useState(1)
+  const q = usePenaltyPerson(messenger, externalId, page)
   if (q.isPending) return <Loader />
   if (q.isError) return <Alert color="red">{errorText(t, q.error)}</Alert>
-  const { person, items } = q.data
+  const { person, items, total } = q.data
   return (
     <Stack>
       <Card withBorder padding="md">
@@ -54,7 +57,12 @@ function Person({ messenger, externalId }: { messenger: string; externalId: stri
           )}
         </Stack>
       </Card>
-      {items.length === 0 ? <EmptyState icon={IconShieldCheck} title={t('admin.penalties.empty.person')} /> : <PenaltyTable items={items} withPerson={false} canLift />}
+      {items.length === 0 ? <EmptyState icon={IconShieldCheck} title={t('admin.penalties.empty.person')} /> : (
+        <Stack gap={0}>
+          <PenaltyTable items={items} withPerson={false} canLift />
+          <PenaltyPager total={total} page={page} onChange={setPage} />
+        </Stack>
+      )}
     </Stack>
   )
 }

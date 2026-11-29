@@ -13,8 +13,8 @@ import (
 // rulesEnv is a penalties env with the Pages module on and a rules page per chat.
 type rulesEnv struct {
 	*penaltyEnv
-	pg   *pagesEnv
-	mod  *fakeModerator
+	pg                    *pagesEnv
+	mod                   *fakeModerator
 	yardRules, yard2Rules domain.SimplePage
 }
 

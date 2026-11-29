@@ -59,6 +59,8 @@ export interface Penalty {
   issuedVia: 'telegram' | 'panel'
   createdAt: string
   rule: PenaltyRule | null
+  /** A /ban from the chat waits for the admin's answer until then. */
+  confirmBy: string | null
 }
 
 /** A copy of the punished message, admins only. */

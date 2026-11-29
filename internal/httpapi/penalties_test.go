@@ -425,3 +425,17 @@ func TestUserCardChannelExternalID(t *testing.T) {
 		t.Errorf("channels = %v", got["channels"])
 	}
 }
+
+func TestPenaltyDTOConfirmBy(t *testing.T) {
+	p := newPenEnv(t)
+	d := time.Hour
+	pen, err := p.api.Penalties.Issue(ctx, domain.IssueRequest{Kind: domain.PenaltyBan, Messenger: "telegram", ExternalUserID: penTarget,
+		ChatIDs: []int64{p.yard.ID}, Duration: &d, Via: domain.ViaTelegram}, domain.Actor{UserID: &p.admin.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := p.do("GET", fmt.Sprintf("/api/v1/admin/penalties/%d", pen.ID), nil, p.tok, "").json()
+	if got["state"] != "pending" || got["confirmBy"] != pen.ConfirmBy.Format(time.RFC3339) {
+		t.Errorf("waiting ban = %v", got)
+	}
+}

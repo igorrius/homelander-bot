@@ -58,6 +58,8 @@ type penaltyDTO struct {
 	IssuedVia string              `json:"issuedVia"`
 	CreatedAt time.Time           `json:"createdAt"`
 	Rule      *penaltyRuleDTO     `json:"rule"`
+	// ConfirmBy: a /ban waits for the admin's answer until then.
+	ConfirmBy *time.Time `json:"confirmBy"`
 }
 
 // penaltyRuleDTO is a penalty's citation of an item of the chat rules.
@@ -74,7 +76,7 @@ type penaltyRuleDTO struct {
 
 type penaltyDetailDTO struct {
 	penaltyDTO
-	Evidence *domain.Evidence   `json:"evidence"`
+	Evidence  *domain.Evidence   `json:"evidence"`
 	Notice    domain.OutboxState `json:"notice"`
 	NoticeOff bool               `json:"noticeOff"`
 	Audit     []auditDTO         `json:"audit"`
@@ -84,7 +86,7 @@ func (h handlerCtx) toPenalty(r *http.Request, n *namer, v domain.PenaltyView, e
 	ctx := r.Context()
 	n.chatNames(ctx)
 	d := penaltyDTO{ID: v.ID, Kind: v.Kind, State: v.State(), StartsAt: v.StartsAt, EndsAt: v.EndsAt, Note: v.Note,
-		IssuedVia: v.IssuedVia, CreatedAt: v.CreatedAt, Chats: []penaltyChatDTO{},
+		IssuedVia: v.IssuedVia, CreatedAt: v.CreatedAt, Chats: []penaltyChatDTO{}, ConfirmBy: v.ConfirmBy,
 		Person: penaltyPersonDTO{Messenger: v.Messenger, ExternalID: v.ExternalUserID, Name: v.NameSnapshot,
 			Username: v.UsernameSnapshot, UserID: v.UserID}}
 	if v.IssuedBy != nil {

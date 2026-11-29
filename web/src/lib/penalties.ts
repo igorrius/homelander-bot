@@ -11,11 +11,23 @@ export function personName(p: Penalty['person']): string {
   return p.name || (p.username ? `@${p.username}` : p.externalId)
 }
 
+/**
+ * When a penalty ends now: the latest end of the chats where it still holds
+ * (an admin may have changed it), else its end as issued; null = forever.
+ */
+export function currentEnd(p: Penalty): string | null {
+  const live = p.chats.filter((c) => c.state === 'active' || c.state === 'pending')
+  if (live.length === 0) return p.endsAt
+  if (live.some((c) => c.endsAt === null)) return null
+  return live.map((c) => c.endsAt as string).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a))
+}
+
 /** Until when a penalty runs, as one line. */
 export function useUntil() {
   const { t, i18n } = useTranslation()
   return (p: Penalty) => {
     if (p.kind !== 'mute' && p.kind !== 'no_media' && p.kind !== 'ban') return '—'
-    return p.endsAt ? formatDateTime(p.endsAt, i18n.language) : t('admin.penalties.forever')
+    const end = currentEnd(p)
+    return end ? formatDateTime(end, i18n.language) : t('admin.penalties.forever')
   }
 }

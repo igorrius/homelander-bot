@@ -17,6 +17,7 @@ import { formatDateTime, fullName } from '../../lib/format'
 import { useLocalized } from '../../lib/localized'
 import { useLabels } from '../../api/chats'
 import { AuditTable } from './AuditTable'
+import { PenaltyPager } from './PenaltiesPage'
 import { IssueButton } from './PenaltyPersonPage'
 import { PenaltyTable } from './PenaltyTable'
 import { useModuleEnabled } from '../../api/modules'
@@ -309,7 +310,8 @@ export function UserCardPage() {
   const card = useUserCard(id)
   const me = useMe()
   const penaltiesOn = useModuleEnabled('penalties') === true
-  const penalties = useUserPenalties(id, penaltiesOn)
+  const [penaltyPage, setPenaltyPage] = useState(1)
+  const penalties = useUserPenalties(id, penaltiesOn, penaltyPage)
   const [params, setParams] = useSearchParams()
   const raw = params.get('tab')
   const tab: Tab = (tabs as readonly string[]).includes(raw ?? '') ? (raw as Tab) : 'details'
@@ -355,7 +357,7 @@ export function UserCardPage() {
                 {t('admin.user.tabs.channels')}
               </Tabs.Tab>
               {penaltiesOn && (
-                <Tabs.Tab value="penalties" leftSection={<IconGavel size={16} />} rightSection={<Count n={penalties.data?.items.length ?? 0} />}>
+                <Tabs.Tab value="penalties" leftSection={<IconGavel size={16} />} rightSection={<Count n={penalties.data?.total ?? 0} />}>
                   {t('admin.user.tabs.penalties')}
                 </Tabs.Tab>
               )}
@@ -390,7 +392,12 @@ export function UserCardPage() {
                     )}
                     {penalties.isPending ? <Loader /> : penalties.isError ? <Alert color="red">{errorText(t, penalties.error)}</Alert>
                       : penalties.data.items.length === 0 ? <Text c="dimmed">{t('admin.penalties.empty.person')}</Text>
-                      : <PenaltyTable items={penalties.data.items} withPerson={false} canLift />}
+                      : (
+                        <Stack gap={0}>
+                          <PenaltyTable items={penalties.data.items} withPerson={false} canLift />
+                          <PenaltyPager total={penalties.data.total} page={penaltyPage} onChange={setPenaltyPage} />
+                        </Stack>
+                      )}
                   </Stack>
                 </Card>
               </Tabs.Panel>

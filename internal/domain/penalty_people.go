@@ -188,4 +188,3 @@ func (s *PenaltyService) Preview(ctx context.Context, req IssueRequest) (Preview
 	out.Notice = &text
 	return out, nil
 }
-

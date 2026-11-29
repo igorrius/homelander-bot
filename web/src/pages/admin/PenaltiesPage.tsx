@@ -1,16 +1,18 @@
-import { Alert, Button, Card, Code, List, Loader, Stack, Tabs, Text } from '@mantine/core'
-import { IconGavel, IconHistory, IconPlus, IconShieldCheck } from '@tabler/icons-react'
+import { Alert, Button, Card, Code, Group, List, Loader, Pagination, Stack, Tabs, Text } from '@mantine/core'
+import { IconGavel, IconHistory, IconPlus, IconSettings, IconShieldCheck } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { useModuleEnabled } from '../../api/modules'
-import { usePenalties } from '../../api/penalties'
+import { useState } from 'react'
+import { penaltyPageSize, usePenalties } from '../../api/penalties'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { ModuleGate } from './ModuleOff'
+import { PenaltiesSettings } from './PenaltiesSettings'
 import { PenaltyTable } from './PenaltyTable'
 
-type Tab = 'active' | 'history'
+type Tab = 'active' | 'history' | 'settings'
 
 const commands = ['/mute 24h', '/media 2h', '/ban 7d', '/kick', '/warn', '/del', '/purge 6', '/lift']
 
@@ -35,9 +37,21 @@ function HowTo() {
   )
 }
 
+/** Page links under a list, when it has more than one page. */
+export function PenaltyPager({ total, page, onChange }: { total: number; page: number; onChange: (p: number) => void }) {
+  const pages = Math.ceil(total / penaltyPageSize)
+  if (pages <= 1) return null
+  return (
+    <Group justify="center" mt="md">
+      <Pagination total={pages} value={page} onChange={onChange} size="sm" siblings={1} />
+    </Group>
+  )
+}
+
 function ListTab({ active }: { active: boolean }) {
   const { t } = useTranslation()
-  const q = usePenalties(active)
+  const [page, setPage] = useState(1)
+  const q = usePenalties(active, page)
   if (q.isPending) return <Loader />
   if (q.isError) return <Alert color="red">{errorText(t, q.error)}</Alert>
   if (q.data.items.length === 0) {
@@ -48,14 +62,20 @@ function ListTab({ active }: { active: boolean }) {
       </Stack>
     )
   }
-  return <PenaltyTable items={q.data.items} canLift />
+  return (
+    <Stack gap={0}>
+      <PenaltyTable items={q.data.items} canLift />
+      <PenaltyPager total={q.data.total} page={page} onChange={setPage} />
+    </Stack>
+  )
 }
 
 /** The penalties module's admin page: active penalties and the history. */
 export function PenaltiesPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const tab: Tab = params.get('tab') === 'history' ? 'history' : 'active'
+  const raw = params.get('tab')
+  const tab: Tab = raw === 'history' || raw === 'settings' ? raw : 'active'
   const on = useModuleEnabled('penalties') === true
   return (
     <Stack>
@@ -70,12 +90,16 @@ export function PenaltiesPage() {
           <Tabs.List mb="lg">
             <Tabs.Tab value="active" leftSection={<IconGavel size={16} />}>{t('admin.penalties.tabs.active')}</Tabs.Tab>
             <Tabs.Tab value="history" leftSection={<IconHistory size={16} />}>{t('admin.penalties.tabs.history')}</Tabs.Tab>
+            <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.penalties.settings.tab')}</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value="active">
             <ListTab active />
           </Tabs.Panel>
           <Tabs.Panel value="history">
             <ListTab active={false} />
+          </Tabs.Panel>
+          <Tabs.Panel value="settings">
+            <PenaltiesSettings />
           </Tabs.Panel>
         </Tabs>
       </ModuleGate>
