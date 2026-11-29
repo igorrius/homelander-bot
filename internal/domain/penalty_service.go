@@ -23,6 +23,13 @@ type IssueRequest struct {
 	SourceChatID              *int64
 	SourceMessageID           string
 	Via                       string // ViaTelegram | ViaPanel
+	Rule                      *PageRef // the cited rule; nil = none
+	// PurgeHours deletes the person's logged messages of the last hours in
+	// every chat (panel; 1–48), whatever the kind.
+	PurgeHours int
+	// CheckChatAdmin asks the messenger whether the person is a chat admin
+	// in each chat (panel; a chat command checks it itself).
+	CheckChatAdmin bool
 }
 
 // PenaltyService gives, confirms and lifts penalties; the PenaltyWorker
@@ -36,6 +43,8 @@ type PenaltyService struct {
 	DefaultLocale func(ctx context.Context) string
 	PublicURL     string
 	Wake          func() // tells the worker there is work; may be nil
+	Pages         *SimplePageService   // rules lookup; nil = no citations
+	Moderators    map[string]Moderator // chat admin checks for panel issues
 }
 
 // Def is the penalties module's registry entry.
@@ -87,8 +96,16 @@ func (s *PenaltyService) queue(ctx context.Context, rowID int64, op string, mess
 		State: OutboxPending, NextAttemptAt: now, CreatedAt: now})
 }
 
-func (s *PenaltyService) validate(ctx context.Context, req IssueRequest) ([]Chat, error) {
+func (s *PenaltyService) validate(ctx context.Context, req IssueRequest, issuer User) ([]Chat, error) {
 	v := validation{}
+	if req.PurgeHours < 0 || req.PurgeHours > MaxPurgeHours {
+		v.add("purgeHours", "invalid")
+	}
+	if ch, err := s.R.Channels.GetByExternal(ctx, req.Messenger, req.ExternalUserID); err == nil && ch.UserID == issuer.ID {
+		v.add("person", "self")
+	} else if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, err
+	}
 	if !req.Kind.valid() {
 		v.add("kind", "invalid")
 	}
@@ -123,7 +140,27 @@ func (s *PenaltyService) validate(ctx context.Context, req IssueRequest) ([]Chat
 		case req.Kind == PenaltyDelete && !ch.CanDelete:
 			v.add("rights", "no_delete")
 		}
+		if req.CheckChatAdmin && ch.State == ChatAccepted {
+			if m := s.Moderators[ch.Messenger]; m != nil {
+				admin, err := m.IsChatAdmin(ctx, ch.ExternalID, req.ExternalUserID)
+				if err != nil {
+					return nil, err
+				}
+				if admin {
+					v.add("person", "chat_admin")
+				}
+			}
+		}
 		chats = append(chats, ch)
+	}
+	if req.Rule != nil && len(req.ChatIDs) > 0 {
+		ok, err := s.checkRule(ctx, *req.Rule, req.ChatIDs)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			v.add("rule", "invalid")
+		}
 	}
 	return chats, v.err()
 }
@@ -140,7 +177,7 @@ func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (
 	}
 	var p Penalty
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		chats, err := s.validate(ctx, req)
+		chats, err := s.validate(ctx, req, issuer)
 		if err != nil {
 			return err
 		}
@@ -148,6 +185,9 @@ func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (
 		p = Penalty{Kind: req.Kind, Messenger: req.Messenger, ExternalUserID: req.ExternalUserID, NameSnapshot: req.Name,
 			UsernameSnapshot: req.Username, StartsAt: now, Note: req.Note, Evidence: req.Evidence, IssuedBy: &issuer.ID,
 			IssuedVia: req.Via, SourceChatID: req.SourceChatID, SourceMessageID: req.SourceMessageID, CreatedAt: now}
+		if req.Rule != nil {
+			p.RulesPageID, p.RulesEdition, p.RulesAnchor = &req.Rule.PageID, &req.Rule.Edition, req.Rule.Anchor
+		}
 		if req.Kind.lasting() && req.Duration != nil {
 			end := now.Add(*req.Duration)
 			p.EndsAt = &end
@@ -171,7 +211,18 @@ func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (
 			if pending {
 				continue
 			}
-			if err := s.start(ctx, p, &row, req.DeleteMessageIDs, i == 0); err != nil {
+			ids := req.DeleteMessageIDs
+			if p.Kind == PenaltyWarning {
+				ids = nil // a warning leaves the replied message
+			}
+			if req.PurgeHours > 0 {
+				logged, err := s.R.Penalties.RecentMessages(ctx, ch.ID, req.ExternalUserID, now.Add(-time.Duration(req.PurgeHours)*time.Hour))
+				if err != nil {
+					return err
+				}
+				ids = append(slices.Clone(ids), logged...)
+			}
+			if err := s.start(ctx, p, &row, ids, i == 0); err != nil {
 				return err
 			}
 		}
@@ -210,7 +261,7 @@ func (s *PenaltyService) start(ctx context.Context, p Penalty, row *PenaltyChat,
 			return err
 		}
 	}
-	if len(deleteIDs) > 0 && p.Kind != PenaltyWarning {
+	if len(deleteIDs) > 0 {
 		if err := s.queue(ctx, row.ID, OpDelete, deleteIDs); err != nil {
 			return err
 		}

@@ -147,6 +147,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	messengers[telegram.Type] = bot
 	moderators := map[string]domain.Moderator{telegram.Type: bot}
 	penaltySink.Moderators, penaltySink.BotUsername = moderators, bot.Username()
+	penalties.Pages, penalties.Moderators = pagesSvc, moderators
 	bot.SetCallbacks(penalties)
 	bot.SetMembers(penalties)
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)

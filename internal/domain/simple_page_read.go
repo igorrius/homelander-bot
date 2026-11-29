@@ -476,3 +476,60 @@ func (s *SimplePageService) HasDefault(ctx context.Context) (bool, error) {
 	_, ok, err := s.RulesLink(ctx, "", "", "")
 	return ok, err
 }
+
+// ChatRulePages returns the pages that serve as rules in a chat: its own
+// (RulesFor without a topic) and its topics' overrides, each live and not
+// deleted, without repeats, the chat's own first.
+func (s *SimplePageService) ChatRulePages(ctx context.Context, chatID int64) ([]SimplePage, error) {
+	own, ok, err := s.RulesFor(ctx, chatID, nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []SimplePage
+	seen := map[int64]bool{}
+	if ok {
+		out, seen[own.ID] = append(out, own), true
+	}
+	if on, err := s.Modules.Enabled(ctx, PagesCode); err != nil || !on {
+		return out, err
+	}
+	st, err := s.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range st.RulesOverrides {
+		if o.ChatID != chatID || o.TopicID == nil || seen[o.PageID] {
+			continue
+		}
+		p, err := s.livePage(ctx, o.PageID)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		if _, err := s.R.SimplePages.Live(ctx, p.ID); errors.Is(err, ErrNotFound) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		out, seen[p.ID] = append(out, p), true
+	}
+	return out, nil
+}
+
+// LiveOutline returns a page's live edition number, its title and its
+// anchors, in the community default locale; ErrNotFound when the page is
+// deleted or has no live edition.
+func (s *SimplePageService) LiveOutline(ctx context.Context, pageID int64) (edition int, title string, outline []pagemd.Anchor, err error) {
+	if _, err := s.livePage(ctx, pageID); err != nil {
+		return 0, "", nil, err
+	}
+	live, err := s.R.SimplePages.Live(ctx, pageID)
+	if err != nil {
+		return 0, "", nil, err
+	}
+	def := s.defaultLocale(ctx)
+	title, _, _ = s.PickLocale(ctx, live.Title, def, live.PublishLocale)
+	body, _, _ := s.PickLocale(ctx, live.Body, def, live.PublishLocale)
+	return *live.Edition, title, pagemd.Render(body).Outline, nil
+}
