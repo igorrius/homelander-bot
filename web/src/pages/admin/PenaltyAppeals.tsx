@@ -8,7 +8,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { personName, personPath } from '../../lib/penalties'
-import { PenaltyPager } from './PenaltiesPage'
+import { PenaltyPager } from './PenaltyPager'
 import { AnnulledBadge, AppealStateBadge } from './PenaltyAppealCard'
 
 /** The Appeals tab: open appeals first (oldest first), then decided ones. */

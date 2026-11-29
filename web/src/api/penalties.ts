@@ -188,6 +188,7 @@ const qk = {
   preview: (input: IssueInput) => ['admin', 'penalties', 'preview', input] as const,
   settings: ['admin', 'penalties', 'settings'] as const,
   appeals: (page: number) => ['admin', 'penalties', 'appeals', page] as const,
+  appealCount: ['admin', 'penalties', 'appeals', 'count'] as const,
 }
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
@@ -325,5 +326,15 @@ export function useDecideAppeal() {
   return useMutation<PenaltyAppeal, ApiError, { id: number; accept: boolean; answer: string }>({
     mutationFn: ({ id, ...body }) => api<PenaltyAppeal>(`/admin/penalties/${id}/appeal`, json('POST', body)),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.all }),
+  })
+}
+
+/** How many appeals wait for a decision (one row asked for: the count comes with any page). */
+export function useAppealCount() {
+  return useQuery({
+    queryKey: qk.appealCount,
+    queryFn: () => api<{ open: number }>('/admin/penalties/appeals?limit=1'),
+    select: (d) => d.open,
+    retry: noRetry404,
   })
 }

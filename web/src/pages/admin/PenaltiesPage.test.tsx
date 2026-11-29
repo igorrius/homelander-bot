@@ -151,11 +151,13 @@ describe('PenaltyPersonPage', () => {
   it('lists appeals with the open count', async () => {
     const appeal = (id: number, state: 'open' | 'rejected') => ({ appeal: { id, via: 'telegram', state, text: `Appeal ${id}`, answer: '',
       createdAt: '2026-11-27T13:00:00Z', decidedAt: null, decidedBy: null, delivery: '' }, penalty: penalty({ id: 10 + id }) })
-    mockApi({ ...adminRoutes, ...on, 'GET /admin/penalties': { body: { items: [], total: 0 } },
+    const { calls } = mockApi({ ...adminRoutes, ...on, 'GET /admin/penalties': { body: { items: [], total: 0 } },
       'GET /admin/penalties/appeals': { body: { items: [appeal(1, 'open'), appeal(2, 'rejected')], total: 2, open: 1 } } })
     const { user } = renderApp('/admin/modules/penalties')
     const tab = await screen.findByRole('tab', { name: new RegExp(uk.admin.penalties.tabs.appeals) })
     await waitFor(() => expect(tab.textContent).toContain('1'))
+    // The badge asks for one row only: it needs the count, not the list.
+    expect(callsTo(calls, 'GET /admin/penalties/appeals').every((c) => c.query.get('limit') === '1')).toBe(true)
     await user.click(tab)
     expect(await screen.findByText('Appeal 1')).toBeInTheDocument()
     expect(screen.getByText(uk.admin.penalties.appeal.state.open)).toBeInTheDocument()
