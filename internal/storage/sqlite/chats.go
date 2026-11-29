@@ -19,7 +19,7 @@ var (
 	_ domain.TopicRepo = Topics{}
 )
 
-const chatColumns = `id, messenger, external_id, kind, is_forum, title, state, bot_status, can_send, can_restrict, can_delete,
+const chatColumns = `id, messenger, external_id, kind, is_forum, title, state, bot_status, can_send, can_restrict, can_delete, muted,
 	added_by_external_id, added_by_user_id, accepted_by, accepted_at, leave_at, left_at, first_seen_at, last_seen_at`
 
 func scanChat(s scanner) (domain.Chat, error) {
@@ -27,16 +27,17 @@ func scanChat(s scanner) (domain.Chat, error) {
 		c                         domain.Chat
 		isForum, canSend          int
 		canRestrict, canDelete    int
+		muted                     int
 		addedBy, acceptedBy       sql.NullInt64
 		acceptedAt, leaveAt, left sql.NullString
 		first, last               string
 	)
-	if err := s.Scan(&c.ID, &c.Messenger, &c.ExternalID, &c.Kind, &isForum, &c.Title, &c.State, &c.BotStatus, &canSend, &canRestrict, &canDelete,
+	if err := s.Scan(&c.ID, &c.Messenger, &c.ExternalID, &c.Kind, &isForum, &c.Title, &c.State, &c.BotStatus, &canSend, &canRestrict, &canDelete, &muted,
 		&c.AddedByExternalID, &addedBy, &acceptedBy, &acceptedAt, &leaveAt, &left, &first, &last); err != nil {
 		return domain.Chat{}, mapErr(err)
 	}
 	c.IsForum, c.CanSend = isForum == 1, canSend == 1
-	c.CanRestrict, c.CanDelete = canRestrict == 1, canDelete == 1
+	c.CanRestrict, c.CanDelete, c.Muted = canRestrict == 1, canDelete == 1, muted == 1
 	c.AddedByUserID, c.AcceptedBy = intPtr(addedBy), intPtr(acceptedBy)
 	c.AcceptedAt, c.LeaveAt, c.LeftAt = parseTimePtr(acceptedAt), parseTimePtr(leaveAt), parseTimePtr(left)
 	c.FirstSeenAt, c.LastSeenAt = parseTime(first), parseTime(last)
@@ -44,7 +45,7 @@ func scanChat(s scanner) (domain.Chat, error) {
 }
 
 func chatArgs(c *domain.Chat) []any {
-	return []any{c.Messenger, c.ExternalID, c.Kind, boolInt(c.IsForum), c.Title, string(c.State), c.BotStatus, boolInt(c.CanSend), boolInt(c.CanRestrict), boolInt(c.CanDelete),
+	return []any{c.Messenger, c.ExternalID, c.Kind, boolInt(c.IsForum), c.Title, string(c.State), c.BotStatus, boolInt(c.CanSend), boolInt(c.CanRestrict), boolInt(c.CanDelete), boolInt(c.Muted),
 		c.AddedByExternalID, nullInt(c.AddedByUserID), nullInt(c.AcceptedBy), fmtTimePtr(c.AcceptedAt), fmtTimePtr(c.LeaveAt),
 		fmtTimePtr(c.LeftAt), fmtTime(c.FirstSeenAt), fmtTime(c.LastSeenAt)}
 }
@@ -52,8 +53,8 @@ func chatArgs(c *domain.Chat) []any {
 // Create inserts c and sets its ID.
 func (r Chats) Create(ctx context.Context, c *domain.Chat) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO chats (messenger, external_id, kind, is_forum, title, state,
-		bot_status, can_send, can_restrict, can_delete, added_by_external_id, added_by_user_id, accepted_by, accepted_at, leave_at, left_at,
-		first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, chatArgs(c)...)
+		bot_status, can_send, can_restrict, can_delete, muted, added_by_external_id, added_by_user_id, accepted_by, accepted_at, leave_at, left_at,
+		first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, chatArgs(c)...)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -64,7 +65,7 @@ func (r Chats) Create(ctx context.Context, c *domain.Chat) error {
 // Update writes every field of c.
 func (r Chats) Update(ctx context.Context, c *domain.Chat) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE chats SET messenger = ?, external_id = ?, kind = ?, is_forum = ?,
-		title = ?, state = ?, bot_status = ?, can_send = ?, can_restrict = ?, can_delete = ?, added_by_external_id = ?, added_by_user_id = ?, accepted_by = ?,
+		title = ?, state = ?, bot_status = ?, can_send = ?, can_restrict = ?, can_delete = ?, muted = ?, added_by_external_id = ?, added_by_user_id = ?, accepted_by = ?,
 		accepted_at = ?, leave_at = ?, left_at = ?, first_seen_at = ?, last_seen_at = ? WHERE id = ?`,
 		append(chatArgs(c), c.ID)...)
 	if err != nil {

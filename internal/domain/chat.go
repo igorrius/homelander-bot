@@ -52,10 +52,12 @@ type Chat struct {
 	BotStatus                          string
 	CanSend                            bool
 	CanRestrict, CanDelete             bool // the bot's moderation rights, see BotRights
-	AddedByExternalID                  string
-	AddedByUserID, AcceptedBy          *int64
-	AcceptedAt, LeaveAt, LeftAt        *time.Time
-	FirstSeenAt, LastSeenAt            time.Time
+	// Muted: the bot sends nothing here; it still reads the chat and moderates.
+	Muted                       bool
+	AddedByExternalID           string
+	AddedByUserID, AcceptedBy   *int64
+	AcceptedAt, LeaveAt, LeftAt *time.Time
+	FirstSeenAt, LastSeenAt     time.Time
 }
 
 // Topic is a forum topic inside a chat. The General topic is the chat itself.
