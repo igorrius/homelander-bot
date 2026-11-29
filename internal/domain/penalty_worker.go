@@ -78,6 +78,9 @@ func (w *PenaltyWorker) RunOnce(ctx context.Context) (int, error) {
 	if err := w.expire(ctx, now); err != nil {
 		return 0, err
 	}
+	if _, err := w.R.PenaltyAppeals.ExpireWaiting(ctx, now); err != nil {
+		return 0, err
+	}
 	due, err := w.R.Penalties.DueActions(ctx, now, penaltyBatch)
 	if err != nil {
 		return 0, err
@@ -356,7 +359,14 @@ func (w *PenaltyWorker) notify(ctx context.Context, p Penalty, chat Chat) error 
 	if err != nil {
 		return err
 	}
-	_, err = n.SendPrivate(ctx, p.Messenger, p.ExternalUserID, OutMessage{Text: text}, PenaltyNoticeOrigin(p.ID))
+	loc := "uk"
+	if n.DefaultLocale != nil {
+		loc = n.DefaultLocale(ctx)
+	}
+	// The person decides later whether to appeal; the press is checked then.
+	m := OutMessage{Text: text, Buttons: []LinkButton{{Text: n.I18n.T(loc, "bot.penalty.button.appeal", nil, nil),
+		Data: penaltyButton("appeal", p.ID)}}}
+	_, err = n.SendPrivate(ctx, p.Messenger, p.ExternalUserID, m, PenaltyNoticeOrigin(p.ID))
 	return err
 }
 

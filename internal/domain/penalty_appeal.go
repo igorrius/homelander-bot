@@ -308,3 +308,96 @@ func (s *PenaltyService) tellDecision(ctx context.Context, p Penalty, ap Penalty
 		PenaltyAppealOrigin(p.ID))
 	return err
 }
+
+// StartAppeal answers a press of «Оскаржити» under the notice: the bot asks
+// for the text and waits AppealWait for it. It returns the key of a short
+// answer to show, or "" when the prompt went as its own message.
+// ErrNotFound: the presser is not the punished account.
+func (s *PenaltyService) StartAppeal(ctx context.Context, messenger, fromExternalID string, penaltyID int64) (string, error) {
+	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
+		return "", err
+	}
+	var key string
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		p, err := s.R.Penalties.Get(ctx, penaltyID)
+		if err != nil {
+			return err
+		}
+		if p.Messenger != messenger || p.ExternalUserID != fromExternalID {
+			return ErrNotFound
+		}
+		ap, err := s.R.PenaltyAppeals.Of(ctx, p.ID)
+		switch {
+		case err == nil && ap.State != AppealWaiting:
+			key = "bot.penalty.appeal.already"
+			return nil
+		case err != nil && !errors.Is(err, ErrNotFound):
+			return err
+		}
+		v, err := s.view(ctx, p)
+		if err != nil {
+			return err
+		}
+		now := s.Now()
+		if ok, _, err := s.Appealable(ctx, v, now); err != nil {
+			return err
+		} else if !ok {
+			key = "bot.penalty.appeal.notAppealable"
+			return nil
+		}
+		if ap.ID == 0 {
+			until := now.Add(AppealWait)
+			ap = PenaltyAppeal{PenaltyID: p.ID, Via: ViaTelegram, State: AppealWaiting, WaitingUntil: &until, CreatedAt: now}
+			if err := s.R.PenaltyAppeals.Create(ctx, &ap); err != nil && !errors.Is(err, ErrConflict) {
+				return err // a conflict: another press got there first, it waits already
+			}
+		}
+		return s.tellPerson(ctx, p, "bot.penalty.appeal.prompt")
+	})
+	return key, err
+}
+
+// OnPrivateText takes a private text as the text of the appeal the bot waits
+// for from this account; false when there is none or the text is a command.
+func (s *PenaltyService) OnPrivateText(ctx context.Context, messenger, fromExternalID, text string) (bool, error) {
+	if strings.HasPrefix(strings.TrimSpace(text), "/") {
+		return false, nil
+	}
+	if on, err := s.Modules.Enabled(ctx, PenaltiesCode); err != nil || !on {
+		return false, err
+	}
+	taken := false
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		ap, err := s.R.PenaltyAppeals.Waiting(ctx, messenger, fromExternalID, s.Now())
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		taken = true
+		p, err := s.R.Penalties.Get(ctx, ap.PenaltyID)
+		if err != nil {
+			return err
+		}
+		clean, err := appealText("text", text, true)
+		if err != nil {
+			return s.tellPerson(ctx, p, "bot.penalty.appeal.tooLong")
+		}
+		v, err := s.view(ctx, p)
+		if err != nil {
+			return err
+		}
+		if err := s.openAppeal(ctx, v, &ap, ViaTelegram, clean); err != nil {
+			return err
+		}
+		return s.tellPerson(ctx, p, "bot.penalty.appeal.received")
+	})
+	return taken, err
+}
+
+// tellPerson sends the punished person a short text about their appeal.
+func (s *PenaltyService) tellPerson(ctx context.Context, p Penalty, key string) error {
+	_, err := s.Notifier.SendPrivate(ctx, p.Messenger, p.ExternalUserID,
+		OutMessage{Text: s.I18n.T(s.siteLocale(ctx), key, nil, nil)}, PenaltyAppealOrigin(p.ID))
+	return err
+}

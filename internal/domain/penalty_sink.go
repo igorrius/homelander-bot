@@ -306,6 +306,13 @@ func (s *PenaltyService) OnCallback(ctx context.Context, messenger, fromExternal
 	if err != nil {
 		return "", ErrNotFound
 	}
+	if op == "appeal" { // pressed by the punished person, not an admin
+		key, err := s.StartAppeal(ctx, messenger, fromExternalID, id)
+		if err != nil || key == "" {
+			return "", err
+		}
+		return s.I18n.T(s.siteLocale(ctx), key, nil, nil), nil
+	}
 	u, err := s.Issuer(ctx, messenger, fromExternalID)
 	if err != nil {
 		return "", err
