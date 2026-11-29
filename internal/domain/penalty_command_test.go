@@ -17,6 +17,7 @@ func TestParseCommand(t *testing.T) {
 		forever bool
 		hours   int
 		note    string
+		rule    string
 	}{
 		{text: "/mute 24h rude words", ok: true, name: "mute", dur: 24 * time.Hour, note: "rude words"},
 		{text: "/mute@HomeBot 1d", ok: true, name: "mute", dur: day},
@@ -37,6 +38,15 @@ func TestParseCommand(t *testing.T) {
 		{text: "/del", ok: true, name: "del"},
 		{text: "/kick flood", ok: true, name: "kick", note: "flood"},
 		{text: "/lift", ok: true, name: "lift"},
+		{text: "/mute 24h 3.1 rude", ok: true, name: "mute", dur: 24 * time.Hour, rule: "3.1", note: "rude"},
+		{text: "/warn 2.4", ok: true, name: "warn", rule: "2.4"},
+		{text: "/ban 3.1", ok: true, name: "ban", forever: true, rule: "3.1"},
+		{text: "/ban 7d 5", ok: true, name: "ban", dur: 7 * day, rule: "5"},
+		{text: "/purge 6 3.1", ok: true, name: "purge", hours: 6, rule: "3.1"},
+		{text: "/del 3.1", ok: true, name: "del", rule: "3.1"},
+		{text: "/kick 12.4.2 flood", ok: true, name: "kick", rule: "12.4.2", note: "flood"},
+		{text: "/lift 3.1", ok: true, name: "lift"},
+		{text: "/mute 24h 3.1.", ok: true, name: "mute", dur: 24 * time.Hour, note: "3.1."},
 		{text: "/start"},
 		{text: "hello"},
 		{text: ""},
@@ -53,7 +63,7 @@ func TestParseCommand(t *testing.T) {
 		if c.Duration != nil {
 			dur = *c.Duration
 		}
-		if c.Name != tc.name || dur != tc.dur || c.Forever != tc.forever || c.Hours != tc.hours || c.Note != tc.note {
+		if c.Name != tc.name || dur != tc.dur || c.Forever != tc.forever || c.Hours != tc.hours || c.Note != tc.note || c.Rule != tc.rule {
 			t.Errorf("%q = %+v (dur %v)", tc.text, c, dur)
 		}
 	}

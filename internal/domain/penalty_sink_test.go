@@ -205,3 +205,69 @@ func TestSinkBasicGroupRefusal(t *testing.T) {
 		t.Errorf("admin texts = %v", texts)
 	}
 }
+
+func newRulesSinkEnv(t *testing.T) (*sinkEnv, *rulesEnv) {
+	s := newSinkEnv(t)
+	return s, withRules(s.penaltyEnv, s.mod)
+}
+
+func TestSinkMuteWithRule(t *testing.T) {
+	s, r := newRulesSinkEnv(t)
+	s.send(s.command(adminTG, "/mute 1h 3.1 rude"))
+	ps := s.penalties()
+	if len(ps) != 1 || ps[0].RulesPageID == nil || *ps[0].RulesPageID != r.yardRules.ID || ps[0].RulesAnchor != "3.1" || ps[0].Note != "rude" {
+		t.Fatalf("penalties = %+v", ps)
+	}
+}
+
+func TestSinkRuleInTopic(t *testing.T) {
+	s, r := newRulesSinkEnv(t)
+	s.must(s.chats.TopicSeen(ctx, forum(yardTG), "42", "Parking", true))
+	tp, err := s.r.Topics.GetByExternal(ctx, s.yard.ID, "42")
+	s.must(err)
+	st, err := r.pg.pages.Settings(ctx)
+	s.must(err)
+	st.RulesOverrides = append(st.RulesOverrides, domain.RulesOverride{ChatID: s.yard.ID, TopicID: &tp.ID, PageID: r.yard2Rules.ID})
+	_, err = r.pg.pages.SaveSettings(ctx, st, s.a)
+	s.must(err)
+	e := s.command(adminTG, "/warn 7.1")
+	e.ThreadID = "42"
+	s.send(e)
+	if ps := s.penalties(); len(ps) != 1 || *ps[0].RulesPageID != r.yard2Rules.ID {
+		t.Fatalf("penalties = %+v", ps)
+	}
+}
+
+func TestSinkRuleUnknown(t *testing.T) {
+	s, _ := newRulesSinkEnv(t)
+	s.send(s.command(adminTG, "/mute 1h 9.9"))
+	if len(s.penalties()) != 0 {
+		t.Fatal("a penalty was given with an unknown rule")
+	}
+	want := s.pen.I18n.T("en", "bot.penalty.error.rule_unknown", map[string]any{"Rule": "9.9"}, nil)
+	if texts := s.toAdmin(); len(texts) != 1 || texts[0] != want || !strings.Contains(want, "9.9") {
+		t.Errorf("admin texts = %v", texts)
+	}
+	if got := s.calls(); len(got) != 1 || got[0] != "delete[90] "+yardTG {
+		t.Errorf("calls = %v (only the command is deleted)", got)
+	}
+}
+
+func TestSinkRuleFromOtherChatRefused(t *testing.T) {
+	s, _ := newRulesSinkEnv(t)
+	s.send(s.command(adminTG, "/warn 7.1")) // 7.1 is in the parking chat's rules only
+	if len(s.penalties()) != 0 {
+		t.Fatal("cited another chat's rules")
+	}
+}
+
+func TestSinkNoRulesPage(t *testing.T) {
+	s := newSinkEnv(t)
+	s.send(s.command(adminTG, "/warn 3.1"))
+	if len(s.penalties()) != 0 {
+		t.Fatal("a penalty was given without rules")
+	}
+	if texts := s.toAdmin(); len(texts) != 1 || texts[0] != s.tr("bot.penalty.error.no_rules") {
+		t.Errorf("admin texts = %v", texts)
+	}
+}

@@ -61,11 +61,13 @@
         "delete": "Message deleted"
       },
       "error": {
-        "command": "Could not read the command. Examples: /mute 24h, /media 2h, /ban 7d, /purge 6, /warn, /del, /kick, /lift.",
+        "command": "Could not read the command. Examples: /mute 24h, /mute 24h 3.1, /media 2h, /ban 7d, /purge 6, /warn, /del, /kick, /lift.",
         "kind_needs_supergroup": "This is a basic group: mute, no media, kick and ban work only in a supergroup. Convert the chat to a supergroup in its settings.",
         "module_off": "The Penalties module is off.",
         "failed": "Could not give the penalty. Try again or use the admin panel.",
-        "no_rights": "The bot lacks the rights it needs in this chat. Give it the admin rights “Ban users” and “Delete messages”."
+        "no_rights": "The bot lacks the rights it needs in this chat. Give it the admin rights “Ban users” and “Delete messages”.",
+        "rule_unknown": "There is no item {{.Rule}} in this chat's rules. Check the number on the rules page; nothing was done.",
+        "no_rules": "This chat has no rules page, so a rule number cannot be cited. Send the command without it, or set the rules in the Pages module."
       },
       "banQuestion": "A ban deletes every message of this person in the chat, ever. A mute for the same time instead? This question is open for 10 minutes.",
       "button": {

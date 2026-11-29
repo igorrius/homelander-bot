@@ -108,6 +108,16 @@ func (k *PenaltySink) handle(ctx context.Context, e GroupEvent) error {
 		Username: target.FromUsername, ChatIDs: []int64{chat.ID}, Duration: cmd.Duration, Note: cmd.Note,
 		Evidence:     &Evidence{Kind: target.Kind, Text: target.Text, At: target.At, ChatID: chat.ID, MessageID: target.MessageID},
 		SourceChatID: &chat.ID, SourceMessageID: target.MessageID, Via: ViaTelegram, DeleteMessageIDs: []string{target.MessageID}}
+	if cmd.Rule != "" {
+		ref, key, err := k.rule(ctx, chat, e.ThreadID, cmd.Rule)
+		if err != nil {
+			return err
+		}
+		if key != "" {
+			return k.S.tellAdmin(ctx, admin, key, map[string]any{"Rule": cmd.Rule})
+		}
+		req.Rule = &ref
+	}
 	if cmd.Name == "purge" {
 		ids, err := r.Penalties.RecentMessages(ctx, chat.ID, target.FromExternalID, k.S.Now().Add(-time.Duration(cmd.Hours)*time.Hour))
 		if err != nil {
@@ -126,6 +136,30 @@ func (k *PenaltySink) handle(ctx context.Context, e GroupEvent) error {
 		return k.S.askBan(ctx, admin, p)
 	}
 	return k.S.confirmToAdmin(ctx, admin, p, chat)
+}
+
+// rule finds a rule number in the rules of the chat or topic a command came
+// from; key names the private explanation when it is not there.
+func (k *PenaltySink) rule(ctx context.Context, chat Chat, threadID, number string) (PageRef, string, error) {
+	var topic *int64
+	if threadID != "" {
+		t, err := k.S.R.Topics.GetByExternal(ctx, chat.ID, threadID)
+		switch {
+		case err == nil:
+			topic = &t.ID
+		case !errors.Is(err, ErrNotFound):
+			return PageRef{}, "", err
+		}
+	}
+	ref, err := k.S.RuleIn(ctx, chat.ID, topic, number)
+	var ve *ValidationError
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return PageRef{}, "bot.penalty.error.no_rules", nil
+	case errors.As(err, &ve):
+		return PageRef{}, "bot.penalty.error.rule_unknown", nil
+	}
+	return ref, "", err
 }
 
 // drop deletes a command message at once: the chat shows nothing of it.

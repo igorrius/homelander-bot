@@ -22,7 +22,12 @@ const yardBody = "## 3. Respect\n1. No insults\n2. No shouting\n## Quiet hours\n
 
 func newRulesEnv(t *testing.T) *rulesEnv {
 	t.Helper()
-	p := newPenaltyEnv(t)
+	return withRules(newPenaltyEnv(t), &fakeModerator{errs: map[string][]error{}, admins: map[string]bool{}})
+}
+
+// withRules turns the Pages module on, gives the yard chats rules pages and
+// lets the service ask mod about chat admins.
+func withRules(p *penaltyEnv, mod *fakeModerator) *rulesEnv {
 	n := p.notifier()
 	pages := &domain.SimplePageService{R: p.r, Now: p.clock.Now, Modules: p.modules, Data: p.data, Notifier: n, I18n: n.I18n,
 		Locales: []string{"uk", "en"}, DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: "https://home.example"}
@@ -30,7 +35,9 @@ func newRulesEnv(t *testing.T) *rulesEnv {
 	p.data.Modules = p.modules
 	p.must(p.modules.EnsureAll(ctx))
 	p.pen.Pages = pages
-	mod := &fakeModerator{errs: map[string][]error{}, admins: map[string]bool{}}
+	if mod.admins == nil {
+		mod.admins = map[string]bool{}
+	}
 	p.pen.Moderators = map[string]domain.Moderator{"telegram": mod}
 	e := &rulesEnv{penaltyEnv: p, mod: mod, pg: &pagesEnv{chatEnv: p.chatEnv, modules: p.modules, pages: pages, a: p.a, def: "uk"}}
 	e.yardRules = e.pg.published("rules", domain.VisPublic, yardBody)
