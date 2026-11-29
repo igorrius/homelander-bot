@@ -1,0 +1,310 @@
+package domain
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+// AppealWindow is how long after it was given any penalty can be appealed;
+// a penalty still in force can be appealed at any time.
+const AppealWindow = 14 * 24 * time.Hour
+
+// AppealWait is how long the bot takes the person's text after they pressed «Оскаржити».
+const AppealWait = 30 * time.Minute
+
+const (
+	maxAppealText     = 1000
+	appealNoticeRunes = 500 // of the appeal text in the admins' notice
+)
+
+// PenaltyAppealOrigin is the outbox origin of the bot's texts to the person about their appeal.
+func PenaltyAppealOrigin(penaltyID int64) string {
+	return "penalty-appeal:" + strconv.FormatInt(penaltyID, 10)
+}
+
+// PenaltyAppealAdminsOrigin is the outbox origin of the notices about a new appeal.
+func PenaltyAppealAdminsOrigin(penaltyID int64) string {
+	return "penalty-appeal-admins:" + strconv.FormatInt(penaltyID, 10)
+}
+
+// Appealable reports whether the person may appeal the penalty at now, and
+// until when: until is nil when it can be appealed only while it is in force.
+// A waiting appeal (the bot waits for the text) does not stop it.
+func (s *PenaltyService) Appealable(ctx context.Context, v PenaltyView, now time.Time) (bool, *time.Time, error) {
+	if !TookEffect(v.Penalty, v.Rows) || v.AnnulledAt != nil {
+		return false, nil, nil
+	}
+	ap, err := s.R.PenaltyAppeals.Of(ctx, v.ID)
+	switch {
+	case err == nil && ap.State != AppealWaiting:
+		return false, nil, nil
+	case err != nil && !errors.Is(err, ErrNotFound):
+		return false, nil, err
+	}
+	if end := v.CreatedAt.Add(AppealWindow); now.Before(end) {
+		return true, &end, nil
+	}
+	return v.State() == PenaltyActive, nil, nil
+}
+
+// appealText checks and trims a text the person wrote.
+func appealText(field, text string, required bool) (string, error) {
+	text = strings.TrimSpace(text)
+	switch {
+	case required && text == "":
+		return "", &ValidationError{Fields: map[string]string{field: "required"}}
+	case utf8.RuneCountInString(text) > maxAppealText:
+		return "", &ValidationError{Fields: map[string]string{field: "too_long"}}
+	}
+	return text, nil
+}
+
+// owns reports whether the penalty is on one of the user's linked accounts.
+func (s *PenaltyService) owns(ctx context.Context, userID int64, p Penalty) (bool, error) {
+	chans, err := s.R.Channels.ListByUser(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(chans, func(c Channel) bool {
+		return c.Type == p.Messenger && c.ExternalID == p.ExternalUserID
+	}), nil
+}
+
+// AppealFromCabinet is the person appealing their penalty in the cabinet.
+// ErrNotFound unless the penalty is on one of the user's accounts.
+func (s *PenaltyService) AppealFromCabinet(ctx context.Context, userID, penaltyID int64, text string) (PenaltyAppeal, error) {
+	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
+		return PenaltyAppeal{}, err
+	}
+	text, err := appealText("text", text, true)
+	if err != nil {
+		return PenaltyAppeal{}, err
+	}
+	var ap PenaltyAppeal
+	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		p, err := s.R.Penalties.Get(ctx, penaltyID)
+		if err != nil {
+			return err
+		}
+		if mine, err := s.owns(ctx, userID, p); err != nil {
+			return err
+		} else if !mine {
+			return ErrNotFound
+		}
+		v, err := s.view(ctx, p)
+		if err != nil {
+			return err
+		}
+		if ok, _, err := s.Appealable(ctx, v, s.Now()); err != nil {
+			return err
+		} else if !ok {
+			return ErrNotAppealable
+		}
+		if ap, err = s.R.PenaltyAppeals.Of(ctx, p.ID); err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		return s.openAppeal(ctx, v, &ap, ViaCabinet, text)
+	})
+	return ap, err
+}
+
+// openAppeal makes ap (new, ID 0, or waiting) the penalty's open appeal,
+// records it and tells the admins.
+func (s *PenaltyService) openAppeal(ctx context.Context, v PenaltyView, ap *PenaltyAppeal, via, text string) error {
+	now := s.Now()
+	ap.State, ap.Via, ap.Text, ap.WaitingUntil = AppealOpen, via, text, nil
+	if ap.ID == 0 {
+		ap.PenaltyID, ap.CreatedAt = v.ID, now
+		if err := s.R.PenaltyAppeals.Create(ctx, ap); err != nil {
+			return err
+		}
+	} else if err := s.R.PenaltyAppeals.Update(ctx, ap); err != nil {
+		return err
+	}
+	actor := penaltiesActor
+	if v.UserID != nil {
+		actor = Actor{UserID: v.UserID}
+	}
+	if err := s.audit(ctx, actor, ActPenaltyAppealed, v.Penalty, map[string]any{"via": via}); err != nil {
+		return err
+	}
+	return s.tellAboutAppeal(ctx, v, *ap)
+}
+
+// tellAboutAppeal sends the notice about a new appeal to the places the
+// settings name, or to every active admin.
+func (s *PenaltyService) tellAboutAppeal(ctx context.Context, v PenaltyView, ap PenaltyAppeal) error {
+	st, err := s.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	var labels []int64
+	if st.AppealsTo == AppealsToLabels {
+		for _, id := range st.AppealLabelIDs {
+			if _, err := s.R.Labels.Get(ctx, id); err == nil {
+				labels = append(labels, id)
+			} else if !errors.Is(err, ErrNotFound) {
+				return err
+			}
+		}
+	}
+	origin := PenaltyAppealAdminsOrigin(v.ID)
+	if len(labels) > 0 {
+		m, err := s.appealNotice(ctx, s.siteLocale(ctx), v, ap)
+		if err != nil {
+			return err
+		}
+		_, err = s.Notifier.SendToLabels(ctx, labels, m, origin)
+		return err
+	}
+	active := StatusActive
+	yes := true
+	admins, _, err := s.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
+	if err != nil {
+		return err
+	}
+	for _, u := range admins {
+		m, err := s.appealNotice(ctx, s.adminLocale(ctx, u), v, ap)
+		if err != nil {
+			return err
+		}
+		if _, err := s.Notifier.SendToUser(ctx, u.ID, m, origin); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *PenaltyService) siteLocale(ctx context.Context) string {
+	if s.DefaultLocale != nil {
+		return s.DefaultLocale(ctx)
+	}
+	return "uk"
+}
+
+// PenaltyPageURL is the absolute panel address of a penalty ("" without a public URL).
+func (s *PenaltyService) PenaltyPageURL(id int64) string {
+	if s.PublicURL == "" {
+		return ""
+	}
+	return strings.TrimRight(s.PublicURL, "/") + "/admin/modules/penalties/" + strconv.FormatInt(id, 10)
+}
+
+func (s *PenaltyService) appealNotice(ctx context.Context, loc string, v PenaltyView, ap PenaltyAppeal) (OutMessage, error) {
+	titles := make([]string, 0, len(v.Rows))
+	for _, r := range v.Rows {
+		ch, err := s.R.Chats.Get(ctx, r.ChatID)
+		if err != nil {
+			return OutMessage{}, err
+		}
+		titles = append(titles, ch.Title)
+	}
+	data := map[string]any{"Name": v.NameSnapshot, "Kind": s.I18n.T(loc, "bot.penalty.kind."+string(v.Kind), nil, nil),
+		"Chats": strings.Join(titles, ", "), "Text": truncateRunes(ap.Text, appealNoticeRunes)}
+	m := OutMessage{Text: s.I18n.T(loc, "bot.penalty.appeal.toAdmins", data, nil)}
+	if u := s.PenaltyPageURL(v.ID); u != "" {
+		m.Buttons = []LinkButton{{Text: s.I18n.T(loc, "bot.penalty.button.openPanel", nil, nil), URL: u}}
+	}
+	return m, nil
+}
+
+// DecideAppeal accepts or rejects a penalty's open appeal and tells the
+// person, even when notices are off (they asked). Accepting lifts the
+// penalty where it is still in force and annuls it: it no longer counts.
+func (s *PenaltyService) DecideAppeal(ctx context.Context, penaltyID int64, accept bool, answer string, a Actor) (PenaltyAppeal, error) {
+	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
+		return PenaltyAppeal{}, err
+	}
+	u, err := s.admin(ctx, a.UserID)
+	if err != nil {
+		return PenaltyAppeal{}, err
+	}
+	if answer, err = appealText("answer", answer, !accept); err != nil {
+		return PenaltyAppeal{}, err
+	}
+	var ap PenaltyAppeal
+	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		p, err := s.R.Penalties.Get(ctx, penaltyID)
+		if err != nil {
+			return err
+		}
+		if ap, err = s.R.PenaltyAppeals.Of(ctx, p.ID); err != nil {
+			return err
+		}
+		if ap.State != AppealOpen {
+			return ErrConflict
+		}
+		now := s.Now()
+		action, details := ActPenaltyAppealRejected, map[string]any{"via": ViaPanel, "answer": answer}
+		ap.State = AppealRejected
+		if accept {
+			action, ap.State = ActPenaltyAppealAccepted, AppealAccepted
+			if details["chats"], err = s.liftForAppeal(ctx, p, u, now); err != nil {
+				return err
+			}
+			p.AnnulledAt = &now
+			if err := s.R.Penalties.Update(ctx, &p); err != nil {
+				return err
+			}
+		}
+		ap.Answer, ap.DecidedBy, ap.DecidedAt = answer, &u.ID, &now
+		if err := s.R.PenaltyAppeals.Update(ctx, &ap); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, a, action, p, details); err != nil {
+			return err
+		}
+		if accept {
+			if err := s.RefreshStats(ctx); err != nil {
+				return err
+			}
+		}
+		return s.tellDecision(ctx, p, ap)
+	})
+	if err == nil {
+		s.wake()
+	}
+	return ap, err
+}
+
+// liftForAppeal ends the penalty in every chat where it is in force and
+// returns those chats.
+func (s *PenaltyService) liftForAppeal(ctx context.Context, p Penalty, u User, now time.Time) ([]int64, error) {
+	rows, err := s.R.Penalties.Chats(ctx, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	lifted := []int64{}
+	for _, r := range rows {
+		if r.State != PenaltyActive {
+			continue
+		}
+		r.State, r.LiftedBy, r.LiftedAt, r.LiftReason = PenaltyLifted, &u.ID, &now, "appeal"
+		if err := s.R.Penalties.UpdateChat(ctx, &r); err != nil {
+			return nil, err
+		}
+		if err := s.queue(ctx, r.ID, OpLift, nil); err != nil {
+			return nil, err
+		}
+		lifted = append(lifted, r.ChatID)
+	}
+	return lifted, nil
+}
+
+// tellDecision sends the person the decision, never naming the admin.
+func (s *PenaltyService) tellDecision(ctx context.Context, p Penalty, ap PenaltyAppeal) error {
+	loc := s.siteLocale(ctx)
+	key := "bot.penalty.appeal.rejected"
+	if ap.State == AppealAccepted {
+		key = "bot.penalty.appeal.accepted"
+	}
+	data := map[string]any{"Kind": s.I18n.T(loc, "bot.penalty.kind."+string(p.Kind), nil, nil), "Answer": ap.Answer}
+	_, err := s.Notifier.SendPrivate(ctx, p.Messenger, p.ExternalUserID, OutMessage{Text: s.I18n.T(loc, key, data, nil)},
+		PenaltyAppealOrigin(p.ID))
+	return err
+}

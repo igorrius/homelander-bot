@@ -27,6 +27,8 @@ var (
 	// ErrLinkOtherUser: a login link was opened in a browser signed in as
 	// someone else; the link is still unspent.
 	ErrLinkOtherUser = errors.New("link_other_user")
+	// ErrNotAppealable: the penalty cannot be appealed (any more).
+	ErrNotAppealable = errors.New("not_appealable")
 )
 
 // ValidationError maps field names to reason codes such as "required",

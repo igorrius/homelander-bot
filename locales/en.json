@@ -74,7 +74,9 @@
         "lift": "Lift",
         "ban": "Ban",
         "muteInstead": "Mute instead",
-        "liftName": "Lift: {{.Name}}"
+        "liftName": "Lift: {{.Name}}",
+        "appeal": "Appeal",
+        "openPanel": "Open in the panel"
       },
       "answer": {
         "banned": "Banned.",
@@ -97,7 +99,17 @@
       "activeList": "Active penalties: {{.Count}}",
       "activeItem": "• {{.Name}} — {{.Kind}}, {{.Chats}}{{if .Until}}, until {{.Until}}{{end}}{{if .Rule}}, {{.Rule}}{{end}}",
       "activeMore": "{{.Count}} more in the admin panel: {{.URL}}",
-      "activeNone": "No active penalties."
+      "activeNone": "No active penalties.",
+      "appeal": {
+        "prompt": "Write in one message why the penalty is unfair (up to 1000 characters). I will wait 30 minutes.",
+        "tooLong": "Too long: up to 1000 characters. Shorten it and send it again — I am still waiting.",
+        "received": "Your appeal has been received. The answer will come here.",
+        "notAppealable": "This penalty can no longer be appealed.",
+        "already": "An appeal against this penalty has already been sent.",
+        "accepted": "Your appeal was accepted: the penalty \"{{.Kind}}\" is cancelled.{{if .Answer}}\nAnswer: {{.Answer}}{{end}}",
+        "rejected": "Your appeal against the penalty \"{{.Kind}}\" was rejected.\nAnswer: {{.Answer}}",
+        "toAdmins": "New appeal: {{.Name}}, \"{{.Kind}}\", {{.Chats}}.\n\n{{.Text}}"
+      }
     }
   },
   "notify": {

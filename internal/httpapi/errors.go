@@ -68,6 +68,8 @@ func writeDomainError(w http.ResponseWriter, log *slog.Logger, err error) {
 		WriteError(w, http.StatusConflict, "chat_not_accepted")
 	case errors.Is(err, domain.ErrModuleOff):
 		WriteError(w, http.StatusNotFound, "module_disabled")
+	case errors.Is(err, domain.ErrNotAppealable):
+		WriteError(w, http.StatusConflict, "not_appealable")
 	case errors.Is(err, domain.ErrOwned):
 		WriteError(w, http.StatusConflict, "module_owned")
 	case errors.Is(err, domain.ErrUnauthorized):
