@@ -191,6 +191,9 @@ func TestSinkLift(t *testing.T) {
 	if rows := s.rows(s.penalties()[0].ID); rows[0].State != domain.PenaltyLifted {
 		t.Errorf("rows = %+v", rows)
 	}
+	if es, _, _ := s.r.Audit.List(ctx, domain.AuditFilter{Limit: 1}); es[0].Action != domain.ActPenaltyLifted || es[0].Details["via"] != domain.ViaTelegram {
+		t.Errorf("lift audit = %+v", es[0])
+	}
 }
 
 func TestSinkBasicGroupRefusal(t *testing.T) {

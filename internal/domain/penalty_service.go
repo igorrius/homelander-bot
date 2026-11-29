@@ -245,6 +245,13 @@ func (s *PenaltyService) ConfirmBan(ctx context.Context, penaltyID int64, asMute
 			return ErrConflict
 		}
 		p.ConfirmBy = nil
+		// The penalty runs from the admin's answer, not from the /ban.
+		now := s.Now()
+		if p.EndsAt != nil {
+			end := now.Add(p.EndsAt.Sub(p.StartsAt))
+			p.EndsAt = &end
+		}
+		p.StartsAt = now
 		var deleteIDs []string
 		if asMute {
 			p.Kind = PenaltyMute
@@ -260,7 +267,7 @@ func (s *PenaltyService) ConfirmBan(ctx context.Context, penaltyID int64, asMute
 			if rows[i].State != PenaltyPending {
 				continue
 			}
-			rows[i].State = PenaltyActive
+			rows[i].State, rows[i].EndsAt = PenaltyActive, p.EndsAt
 			if err := s.R.Penalties.UpdateChat(ctx, &rows[i]); err != nil {
 				return err
 			}
@@ -277,8 +284,9 @@ func (s *PenaltyService) ConfirmBan(ctx context.Context, penaltyID int64, asMute
 	return p, err
 }
 
-// Lift ends a penalty early in one chat, or in every chat where it is active (chatID nil).
-func (s *PenaltyService) Lift(ctx context.Context, penaltyID int64, chatID *int64, a Actor) error {
+// Lift ends a penalty early in one chat, or in every chat where it is active
+// (chatID nil). via says where the admin did it: ViaTelegram or ViaPanel.
+func (s *PenaltyService) Lift(ctx context.Context, penaltyID int64, chatID *int64, via string, a Actor) error {
 	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
 		return err
 	}
@@ -322,7 +330,7 @@ func (s *PenaltyService) Lift(ctx context.Context, penaltyID int64, chatID *int6
 		if len(lifted) == 0 {
 			return ErrConflict
 		}
-		return s.audit(ctx, a, ActPenaltyLifted, p, map[string]any{"chats": lifted})
+		return s.audit(ctx, a, ActPenaltyLifted, p, map[string]any{"chats": lifted, "via": via})
 	})
 	if err == nil {
 		s.wake()

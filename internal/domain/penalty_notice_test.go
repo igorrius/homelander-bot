@@ -86,6 +86,9 @@ func TestCallbackLift(t *testing.T) {
 	if r := s.rows(p.ID)[0]; r.State != domain.PenaltyLifted {
 		t.Errorf("row = %+v", r)
 	}
+	if es, _, _ := s.r.Audit.List(ctx, domain.AuditFilter{Limit: 1}); es[0].Action != domain.ActPenaltyLifted || es[0].Details["via"] != domain.ViaTelegram {
+		t.Errorf("lift audit = %+v", es[0])
+	}
 }
 
 func TestCallbackFromNonAdminRefused(t *testing.T) {

@@ -195,19 +195,67 @@ func TestWorkerLiftsBanWithUnban(t *testing.T) {
 	r.Via = domain.ViaPanel
 	pen := w.issue(r)
 	w.run()
-	w.must(w.pen.Lift(ctx, pen.ID, nil, w.a))
+	w.must(w.pen.Lift(ctx, pen.ID, nil, domain.ViaPanel, w.a))
 	w.run()
 	if got := w.calls(); len(got) != 2 || got[0] != "ban "+yardTG || got[1] != "unban "+yardTG {
 		t.Errorf("calls = %v", got)
 	}
 }
 
-func TestWorkerKicks(t *testing.T) {
+func TestWorkerKickTwoSteps(t *testing.T) {
 	w := newWorkerEnv(t)
 	pen := w.issue(w.req(domain.PenaltyKick, 0, w.yard))
 	w.run()
-	if got := w.calls(); len(got) != 1 || got[0] != "kick "+yardTG || w.rows(pen.ID)[0].State != domain.PenaltyDone {
+	row := w.rows(pen.ID)[0]
+	if got := w.calls(); len(got) != 1 || got[0] != "ban "+yardTG || w.mod.until[0] != nil || row.State != domain.PenaltyDone {
+		t.Fatalf("calls = %v until %v row %+v", got, w.mod.until, row)
+	}
+	if ops := w.ops(row); ops[len(ops)-1] != domain.OpLift {
+		t.Fatalf("ops = %v (the unban step must be queued)", ops)
+	}
+	w.run()
+	if got := w.calls(); len(got) != 2 || got[1] != "unban "+yardTG {
 		t.Errorf("calls = %v", got)
+	}
+}
+
+func TestWorkerKickUnbanRetriesPastMaxAge(t *testing.T) {
+	w := newWorkerEnv(t)
+	pen := w.issue(w.req(domain.PenaltyKick, 0, w.yard))
+	w.run()
+	retry := func() error { return &domain.ModerationError{Kind: domain.ModRetry, Err: errors.New("timeout")} }
+	w.mod.errs["unban "+yardTG] = []error{retry(), retry(), retry()}
+	for range 3 {
+		w.clock.Advance(w.w.MaxAge)
+		w.run()
+	}
+	row := w.rows(pen.ID)[0]
+	as, err := w.r.Penalties.Actions(ctx, row.ID)
+	w.must(err)
+	last := as[len(as)-1]
+	if row.State != domain.PenaltyDone || last.Op != domain.OpLift || last.State != domain.OutboxPending {
+		t.Fatalf("row %+v last action %+v (a kick must never end as a forever ban)", row, last)
+	}
+	w.clock.Advance(w.w.MaxAge)
+	w.run()
+	if as, _ := w.r.Penalties.Actions(ctx, row.ID); as[len(as)-1].State != domain.OutboxSent {
+		t.Errorf("unban not done after the errors stopped: %+v", as[len(as)-1])
+	}
+}
+
+func TestWorkerKickUnbanRefused(t *testing.T) {
+	w := newWorkerEnv(t)
+	pen := w.issue(w.req(domain.PenaltyKick, 0, w.yard))
+	w.run()
+	w.mod.errs["unban "+yardTG] = []error{&domain.ModerationError{Kind: domain.ModNoRights, Err: errors.New("not enough rights")}}
+	w.run()
+	row := w.rows(pen.ID)[0]
+	if row.State != domain.PenaltyFailed || row.LiftReason != "refused:unban" {
+		t.Fatalf("row = %+v", row)
+	}
+	es, _, _ := w.r.Audit.List(ctx, domain.AuditFilter{Limit: 1})
+	if es[0].Action != domain.ActPenaltyFailed || es[0].ActorService != domain.PenaltiesCode {
+		t.Errorf("audit = %+v", es[0])
 	}
 }
 
@@ -321,7 +369,8 @@ func TestWorkerKickReappliesMute(t *testing.T) {
 	w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
 	w.issue(w.req(domain.PenaltyKick, 0, w.yard))
 	w.run()
-	if got := w.calls(); len(got) != 3 || got[1] != "kick "+yardTG || got[2] != "restrict "+yardTG {
+	w.run()
+	if got := w.calls(); len(got) != 4 || got[1] != "ban "+yardTG || got[2] != "unban "+yardTG || got[3] != "restrict "+yardTG {
 		t.Errorf("calls = %v", got)
 	}
 }
@@ -341,7 +390,7 @@ func TestWorkerLateBanApplyAfterLiftIsSkipped(t *testing.T) {
 	w.mod.errs["ban "+yardTG] = []error{&domain.ModerationError{Kind: domain.ModRetry, RetryAfter: time.Minute, Err: errors.New("429")}}
 	pen := w.panelBan(time.Hour)
 	w.run()
-	w.must(w.pen.Lift(ctx, pen.ID, nil, w.a))
+	w.must(w.pen.Lift(ctx, pen.ID, nil, domain.ViaPanel, w.a))
 	w.run()
 	w.clock.Advance(2 * time.Minute)
 	w.run()

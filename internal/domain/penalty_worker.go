@@ -190,6 +190,17 @@ func (w *PenaltyWorker) carryOut(ctx context.Context, a PenaltyAction, now time.
 	a.Attempts++
 	if callErr == nil {
 		a.State, a.LastError = OutboxSent, ""
+		if p.Kind == PenaltyKick && a.Op == OpApply {
+			return w.R.Tx.InTx(ctx, func(ctx context.Context) error {
+				if err := w.R.Penalties.UpdateAction(ctx, &a); err != nil {
+					return err
+				}
+				defer w.Wake()
+				// The second half of a kick: let the person come back.
+				return w.R.Penalties.AddAction(ctx, &PenaltyAction{PenaltyChatID: row.ID, Op: OpLift, State: OutboxPending,
+					NextAttemptAt: now, CreatedAt: now})
+			})
+		}
 		if a.Op == OpDelete {
 			if err := penaltyAudit(ctx, w.R, now, penaltiesActor, ActPenaltyMessagesDeleted, p,
 				map[string]any{"chat": chat.ID, "count": len(a.MessageIDs)}); err != nil {
@@ -199,6 +210,9 @@ func (w *PenaltyWorker) carryOut(ctx context.Context, a PenaltyAction, now time.
 		return w.R.Penalties.UpdateAction(ctx, &a)
 	}
 	a.LastError = truncateRunes(callErr.Error(), maxErrorRunes)
+	// A kick's unban is retried for as long as it takes: giving up would
+	// leave the person banned forever.
+	unbanAfterKick := p.Kind == PenaltyKick && a.Op == OpLift
 	var me *ModerationError
 	if !errors.As(callErr, &me) {
 		me = &ModerationError{Kind: ModRetry, Err: callErr}
@@ -207,7 +221,7 @@ func (w *PenaltyWorker) carryOut(ctx context.Context, a PenaltyAction, now time.
 	case me.Kind == ModTooOld:
 		a.State = OutboxSent // nothing is left to delete
 		return w.R.Penalties.UpdateAction(ctx, &a)
-	case me.Kind == ModRetry && now.Sub(a.CreatedAt) < w.MaxAge:
+	case me.Kind == ModRetry && (now.Sub(a.CreatedAt) < w.MaxAge || unbanAfterKick):
 		a.NextAttemptAt = now.Add(max(me.RetryAfter, w.backoff(a.Attempts)))
 		return w.R.Penalties.UpdateAction(ctx, &a)
 	}
@@ -217,7 +231,13 @@ func (w *PenaltyWorker) carryOut(ctx context.Context, a PenaltyAction, now time.
 		if err := w.R.Penalties.UpdateAction(ctx, &a); err != nil {
 			return err
 		}
-		if a.Op == OpApply {
+		switch {
+		case unbanAfterKick:
+			row.State, row.LiftedAt, row.LiftReason = PenaltyFailed, &now, "refused:unban"
+			if err := w.R.Penalties.UpdateChat(ctx, &row); err != nil {
+				return err
+			}
+		case a.Op == OpApply:
 			row.State, row.LiftedAt, row.LiftReason = PenaltyFailed, &now, "refused:"+string(me.Kind)
 			if err := w.R.Penalties.UpdateChat(ctx, &row); err != nil {
 				return err
@@ -261,9 +281,15 @@ func (w *PenaltyWorker) call(ctx context.Context, a PenaltyAction, p Penalty, ch
 		return w.restrict(ctx, m, chat, p)
 	case p.Kind == PenaltyKick && a.Op == OpApply:
 		if banned {
-			return nil // a kick would lift the ban
+			return nil // a kick would lift the ban; the unban step skips too
 		}
-		if err := m.Kick(ctx, chat.ExternalID, p.ExternalUserID); err != nil {
+		// A kick is a ban, then an unban as its own retried step (below).
+		return m.Ban(ctx, chat.ExternalID, p.ExternalUserID, nil)
+	case p.Kind == PenaltyKick && a.Op == OpLift:
+		if banned {
+			return nil // a ban came meanwhile; it decides
+		}
+		if err := m.Unban(ctx, chat.ExternalID, p.ExternalUserID); err != nil {
 			return err
 		}
 		return w.restrict(ctx, m, chat, p)

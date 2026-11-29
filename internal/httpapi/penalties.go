@@ -141,7 +141,7 @@ func (h handlerCtx) liftPenalty(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if err := h.api.Penalties.Lift(r.Context(), id, in.ChatID, h.actor(r)); err != nil {
+	if err := h.api.Penalties.Lift(r.Context(), id, in.ChatID, domain.ViaPanel, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}

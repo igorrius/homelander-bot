@@ -150,7 +150,7 @@ func (k *PenaltySink) lift(ctx context.Context, chat Chat, target GroupEvent, ad
 			continue
 		}
 		done[p.ID] = true
-		if err := k.S.Lift(ctx, p.ID, &chat.ID, a); err != nil && !errors.Is(err, ErrConflict) {
+		if err := k.S.Lift(ctx, p.ID, &chat.ID, ViaTelegram, a); err != nil && !errors.Is(err, ErrConflict) {
 			return err
 		}
 	}
@@ -274,7 +274,7 @@ func (s *PenaltyService) OnCallback(ctx context.Context, messenger, fromExternal
 		_, err = s.ConfirmBan(ctx, id, op == "mute", a)
 		key = map[string]string{"ban": "bot.penalty.answer.banned", "mute": "bot.penalty.answer.muted"}[op]
 	case "lift":
-		err, key = s.Lift(ctx, id, nil, a), "bot.penalty.answer.lifted"
+		err, key = s.Lift(ctx, id, nil, ViaTelegram, a), "bot.penalty.answer.lifted"
 	default:
 		return "", ErrNotFound
 	}
