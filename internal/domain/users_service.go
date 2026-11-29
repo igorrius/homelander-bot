@@ -51,6 +51,8 @@ type Actor struct {
 	// agent's client name in Client.
 	Via    string
 	Client string
+	// Service is the code of a module acting by itself (its service account).
+	Service string
 }
 
 // AuditDetails returns d with "via" and "client" added when the actor acted

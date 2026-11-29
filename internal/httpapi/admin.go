@@ -220,6 +220,8 @@ type auditDTO struct {
 	TargetNames domain.LocalizedText `json:"targetNames"`
 	ActorUserID *int64               `json:"actorUserId"`
 	ActorName   string               `json:"actorName"`
+	// ActorService is the module that acted by itself, "" otherwise.
+	ActorService string `json:"actorService"`
 	Details     map[string]any       `json:"details"`
 	IP          string               `json:"ip"`
 }
@@ -229,7 +231,7 @@ type auditDTO struct {
 func toAudit(ctx context.Context, n *namer, es []domain.AuditEntry) []auditDTO {
 	out := make([]auditDTO, 0, len(es))
 	for _, e := range es {
-		d := auditDTO{ID: e.ID, At: e.At, Action: e.Action, Target: e.Target, ActorUserID: e.ActorUserID, Details: e.Details, IP: e.IP}
+		d := auditDTO{ID: e.ID, At: e.At, Action: e.Action, Target: e.Target, ActorUserID: e.ActorUserID, ActorService: e.ActorService, Details: e.Details, IP: e.IP}
 		if e.ActorUserID != nil {
 			d.ActorName = n.userName(ctx, *e.ActorUserID)
 		}

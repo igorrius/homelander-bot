@@ -277,9 +277,10 @@ admin can widen it)*. The MCP agent reads it like any other data item; it gets n
 
 ## 10. Service account and audit
 
-No service-account mechanism exists yet. This module introduces it for all modules: a module may declare
-that it needs one; it is created on first enable as a user row that cannot log in, has no phone, and is
-hidden from user lists (`Source = "service"`). Audit actor:
+No service-account mechanism exists yet. This module introduces it for all modules. A user row would need a
+phone and a rebuilt `users` table, so a module's service account is its **code in the audit log**
+(`audit_log.actor_service`, `Actor.Service`, `ModuleActor(code)`); the audit shows "Module «Penalties»".
+(Changed while planning phase 1; the owner did not object.) Audit actor:
 
 - an admin acting (panel or Telegram) → the admin, with `via: telegram|panel` in details;
 - the module acting by itself (expiry, reconcile from Telegram, delivery failures) → the module's service

@@ -1,10 +1,12 @@
 package httpapi_test
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
@@ -388,5 +390,16 @@ func TestSitePictureGone(t *testing.T) {
 		if _, ok := e.do("GET", path, nil, tok, "").json()["pictureUrl"]; ok {
 			t.Errorf("%s still has pictureUrl", path)
 		}
+	}
+}
+
+func TestAuditModuleActor(t *testing.T) {
+	e, tok := adminEnv(t)
+	if err := e.r.Audit.Add(context.Background(), domain.AuditEntry{At: time.Now(), ActorService: "penalties", Action: "penalty.expired", Target: "penalty:1"}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := items(t, e.do("GET", "/api/v1/admin/audit", nil, tok, ""))
+	if got := list[0].(map[string]any); got["actorService"] != "penalties" || got["actorUserId"] != nil {
+		t.Errorf("audit[0] = %v", got)
 	}
 }

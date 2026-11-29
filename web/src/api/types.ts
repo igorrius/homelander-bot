@@ -143,6 +143,8 @@ export interface AuditEntry {
   targetNames: LocalizedText | null
   actorUserId: number | null
   actorName: string
+  /** The module that acted by itself (its service account); absent or '' for people. */
+  actorService?: string
   details: Record<string, unknown> | null
   ip: string
 }

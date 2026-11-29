@@ -84,3 +84,20 @@ func TestAuditListByTargetUser(t *testing.T) {
 		t.Errorf("all = %+v total %d", all, total)
 	}
 }
+
+func TestAuditActorService(t *testing.T) {
+	audit := sqlite.Audit{DB: sqlitetest.New(t)}
+	if err := audit.Add(ctx, domain.AuditEntry{At: t0, ActorService: "penalties", Action: "penalty.expired", Target: "penalty:1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := audit.Add(ctx, domain.AuditEntry{At: t0.Add(1), Action: domain.ActHouseCreated, Target: domain.HouseTarget(1)}); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := audit.List(ctx, domain.AuditFilter{Limit: 10})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("List = %+v, %v", got, err)
+	}
+	if got[1].ActorService != "penalties" || got[1].ActorUserID != nil || got[0].ActorService != "" {
+		t.Errorf("entries = %+v", got)
+	}
+}

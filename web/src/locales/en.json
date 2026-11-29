@@ -200,7 +200,8 @@
       "title": "Audit log",
       "clearFilter": "Show all entries",
       "viaMcp": "via MCP ({{client}})",
-      "viaBotLink": "with a link from the bot"
+      "viaBotLink": "with a link from the bot",
+      "moduleActor": "Module “{{name}}”"
     },
     "houses": {
       "title": "Houses",
@@ -988,6 +989,10 @@
     "feed": {
       "name": "News feed",
       "description": "Admins' announcements in the residents' cabinet. Each post can also go to Telegram chats by label, and the site can show the latest posts."
+    },
+    "penalties": {
+      "name": "Penalties",
+      "description": "Warnings, mutes, bans and message deletion in house chats. Homelander admins give penalties by replying to a message in the chat; penalties end by themselves on time."
     }
   }
 }

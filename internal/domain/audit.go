@@ -11,6 +11,9 @@ type AuditEntry struct {
 	ID          int64
 	At          time.Time
 	ActorUserID *int64
+	// ActorService is the code of a module that acted by itself (its service
+	// account); empty for people and the bot.
+	ActorService string
 	Action      string
 	Target      string
 	Details     map[string]any

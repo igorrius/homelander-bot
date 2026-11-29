@@ -25,8 +25,8 @@ func (r Audit) Add(ctx context.Context, e domain.AuditEntry) error {
 	if e.At.IsZero() {
 		e.At = now()
 	}
-	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO audit_log (at, actor_user_id, action, target, details, ip)
-		VALUES (?, ?, ?, ?, ?, ?)`, fmtTime(e.At), nullInt(e.ActorUserID), e.Action, e.Target, string(details), e.IP)
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO audit_log (at, actor_user_id, actor_service, action, target, details, ip)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, fmtTime(e.At), nullInt(e.ActorUserID), nullStr(e.ActorService), e.Action, e.Target, string(details), e.IP)
 	return err
 }
 
@@ -45,7 +45,7 @@ func (r Audit) List(ctx context.Context, f domain.AuditFilter) ([]domain.AuditEn
 	if limit <= 0 {
 		limit = -1
 	}
-	rows, err := q.QueryContext(ctx, `SELECT id, at, actor_user_id, action, target, details, ip FROM audit_log
+	rows, err := q.QueryContext(ctx, `SELECT id, at, actor_user_id, coalesce(actor_service, ''), action, target, details, ip FROM audit_log
 		WHERE `+where+` ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`, append(args, limit, f.Offset)...)
 	if err != nil {
 		return nil, 0, err
@@ -56,7 +56,7 @@ func (r Audit) List(ctx context.Context, f domain.AuditFilter) ([]domain.AuditEn
 		var e domain.AuditEntry
 		var at, details string
 		var actor sql.NullInt64
-		if err := rows.Scan(&e.ID, &at, &actor, &e.Action, &e.Target, &details, &e.IP); err != nil {
+		if err := rows.Scan(&e.ID, &at, &actor, &e.ActorService, &e.Action, &e.Target, &details, &e.IP); err != nil {
 			return nil, 0, err
 		}
 		e.At, e.ActorUserID = parseTime(at), intPtr(actor)

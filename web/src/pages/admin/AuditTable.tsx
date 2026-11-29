@@ -1,5 +1,5 @@
-import { Anchor, Table, Text } from '@mantine/core'
-import { IconHistory } from '@tabler/icons-react'
+import { Anchor, Group, Table, Text } from '@mantine/core'
+import { IconHistory, IconRobot } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useModuleName } from '../../api/modules'
@@ -82,6 +82,12 @@ export function AuditTable({ entries }: { entries: AuditEntry[] }) {
                 <Target target={e.target} name={text(e.targetNames ?? {}) || e.targetName} />
               </Table.Td>
               <Table.Td>
+                {e.actorService ? (
+                  <Group gap={4} wrap="nowrap">
+                    <IconRobot size={16} />
+                    <Text span size="sm">{t('admin.audit.moduleActor', { name: t(`modules.${e.actorService}.name`) })}</Text>
+                  </Group>
+                ) : null}
                 {e.actorUserId ? <Target target={`user:${e.actorUserId}`} name={e.actorName} /> : null}
                 {e.details?.via === 'bot_link' && (
                   <Text span size="xs" c="dimmed" ml={4}>
