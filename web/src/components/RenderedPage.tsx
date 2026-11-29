@@ -34,10 +34,10 @@ export function RenderedPage({ html, linkBase, hash }: { html: string; linkBase?
         b.dataset.copied = ''
         window.setTimeout(() => delete b.dataset.copied, 1500)
       })
-      // After an item's number, at the end of a heading.
-      const num = el.querySelector(':scope > .pm-num')
-      if (num) num.after(b)
-      else el.append(b)
+      // At the end of an item's own text (before a nested list), or of a heading.
+      const block = el.querySelector(':scope > p') ?? el
+      const nested = block === el ? el.querySelector(':scope > ol, :scope > ul') : null
+      block.insertBefore(b, nested)
       buttons.push(b)
     }
     return () => buttons.forEach((b) => b.remove())

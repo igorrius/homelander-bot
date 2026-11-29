@@ -1,5 +1,5 @@
 import {
-  Alert, Badge, Button, Card, Code, Group, Loader, Popover, SegmentedControl, SimpleGrid, Stack, Tabs, Text, Textarea, TextInput, Title,
+  ActionIcon, Alert, Badge, Button, Card, Code, Group, Loader, Popover, SegmentedControl, SimpleGrid, Stack, Tabs, Text, Textarea, TextInput, Title,
 } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { IconHelp } from '@tabler/icons-react'
@@ -87,10 +87,16 @@ function Editor({ v, nextEdition, onReload }: { v: SimpleVersionFull; nextEditio
   const edition = v.edition ?? nextEdition
   const input = { title, body, note, updatedAt: v.updatedAt }
 
-  const doPublish = () => {
-    const go = () => publish.mutate(undefined, { onSuccess: () => navigate(`/admin/modules/pages/${v.pageId}`) })
-    if (dirty && !readOnly) save.mutate(input, { onSuccess: go })
-    else go()
+  // mutateAsync, not mutate with callbacks: saving remounts the editor (its key
+  // is the draft's updatedAt), and per-call callbacks of an unmounted editor never run.
+  const doPublish = async () => {
+    try {
+      if (dirty && !readOnly) await save.mutateAsync(input)
+      await publish.mutateAsync()
+      navigate(`/admin/modules/pages/${v.pageId}`)
+    } catch {
+      // shown from save.error / publish.error
+    }
   }
 
   const source = (
@@ -123,7 +129,9 @@ function Editor({ v, nextEdition, onReload }: { v: SimpleVersionFull; nextEditio
         <Group gap="xs">
           <Popover width={320} position="bottom-end" withArrow>
             <Popover.Target>
-              <Button variant="subtle" color="gray" leftSection={<IconHelp size={16} />}>{t('admin.simplePages.editor.help')}</Button>
+              <ActionIcon variant="subtle" color="gray" size="lg" aria-label={t('admin.simplePages.editor.help')} title={t('admin.simplePages.editor.help')}>
+                <IconHelp size={20} />
+              </ActionIcon>
             </Popover.Target>
             <Popover.Dropdown>
               <Code block>{t('admin.simplePages.editor.cheat')}</Code>
@@ -132,7 +140,7 @@ function Editor({ v, nextEdition, onReload }: { v: SimpleVersionFull; nextEditio
           {readOnly ? (
             <>
               {v.status === 'archived' && (
-                <ConfirmButton variant="light" loading={publish.isPending} onConfirm={doPublish}
+                <ConfirmButton variant="light" loading={publish.isPending} onConfirm={() => void doPublish()}
                   message={t('admin.simplePages.history.republishConfirm', { edition: v.edition })}>
                   {t('admin.simplePages.history.republish')}
                 </ConfirmButton>
@@ -153,7 +161,7 @@ function Editor({ v, nextEdition, onReload }: { v: SimpleVersionFull; nextEditio
               <Button variant="default" loading={save.isPending} disabled={!dirty} onClick={() => save.mutate(input)}>
                 {t('admin.simplePages.editor.save')}
               </Button>
-              <ConfirmButton loading={publish.isPending} message={t('admin.simplePages.editor.publishConfirm', { edition })} onConfirm={doPublish}>
+              <ConfirmButton loading={publish.isPending} message={t('admin.simplePages.editor.publishConfirm', { edition })} onConfirm={() => void doPublish()}>
                 {t('admin.simplePages.editor.publish')}
               </ConfirmButton>
             </>

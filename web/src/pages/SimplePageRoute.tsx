@@ -78,7 +78,7 @@ export function SimplePageRoute() {
       <Grid.Col span={{ base: 12, md: headings.length > 0 ? 9 : 12 }}>
         <Stack gap="md" maw={760}>
           <Stack gap={4}>
-            <Title order={1}>{p.title}</Title>
+            <Title order={1} fz={{ base: 'h2', sm: 'h1' }}>{p.title}</Title>
             <Text c="dimmed" size="sm">
               {t('simplePage.edition', { edition: p.edition, date })}
             </Text>

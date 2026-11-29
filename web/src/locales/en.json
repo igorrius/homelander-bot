@@ -756,13 +756,6 @@
       "settings": "Rules settings",
       "empty": "No pages yet",
       "emptyHint": "Create the first one, for example the house chat rules, or ask an AI agent to write it through MCP.",
-      "col": {
-        "title": "Title",
-        "address": "Address",
-        "visibility": "Who can read",
-        "state": "State",
-        "updated": "Changed"
-      },
       "state": {
         "live": "Edition {{edition}}, {{date}}",
         "draftOnly": "Draft only",

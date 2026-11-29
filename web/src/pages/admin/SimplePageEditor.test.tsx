@@ -78,6 +78,22 @@ describe('SimplePageEditor', () => {
     expect(callsTo(calls, 'POST /admin/simple-pages/versions/13/publish')).toHaveLength(1)
   })
 
+  it('saves unsaved changes before publishing, then opens the page', async () => {
+    const { calls } = mockApi({
+      ...routes(draft()),
+      'PATCH /admin/simple-pages/versions/13': (req) => ({ body: draft({ ...(req.body as object), updatedAt: '2026-11-27T11:00:00Z' }) }),
+      // A real server answers after the editor has re-rendered with the saved draft.
+      'POST /admin/simple-pages/versions/13/publish': { body: draft({ status: 'published', edition: 1 }), delay: 100 },
+    })
+    const { user } = renderApp('/admin/modules/pages/1/versions/13')
+    await user.type(await screen.findByRole('textbox', { name: uk.admin.simplePages.editor.source }), '!')
+    await user.click(screen.getByRole('button', { name: uk.admin.simplePages.editor.publish }))
+    await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(currentLocation()).toBe('/admin/modules/pages/1'))
+    expect(callsTo(calls, 'PATCH /admin/simple-pages/versions/13')).toHaveLength(1)
+    expect(callsTo(calls, 'POST /admin/simple-pages/versions/13/publish')).toHaveLength(1)
+  })
+
   it('names edition 1 for a first publication', async () => {
     mockApi(routes(draft()))
     const { user } = renderApp('/admin/modules/pages/1/versions/13')

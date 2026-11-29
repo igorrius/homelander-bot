@@ -1,6 +1,7 @@
-import { Alert, Anchor, Badge, Button, Card, Code, Group, Loader, Stack, Table, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Code, Divider, Group, Loader, Stack, Text } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconFileText, IconPlus, IconSettings } from '@tabler/icons-react'
+import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useModuleEnabled } from '../../api/modules'
@@ -52,47 +53,29 @@ function List() {
   }
   return (
     <Card withBorder p={0}>
-      <Table.ScrollContainer minWidth={720}>
-        <Table verticalSpacing="sm" horizontalSpacing="md">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{t('admin.simplePages.col.title')}</Table.Th>
-              <Table.Th>{t('admin.simplePages.col.address')}</Table.Th>
-              <Table.Th>{t('admin.simplePages.col.visibility')}</Table.Th>
-              <Table.Th>{t('admin.simplePages.col.state')}</Table.Th>
-              <Table.Th>{t('admin.simplePages.col.updated')}</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {pages.data.map((p) => (
-              <Table.Tr key={p.id} data-testid={`simple-page-${p.id}`}>
-                <Table.Td>
-                  <Anchor component={Link} to={`/admin/modules/pages/${p.id}`} fw={500}>
-                    {p.title || p.slug}
-                  </Anchor>
-                </Table.Td>
-                <Table.Td>
-                  <Group gap={4} wrap="nowrap">
-                    <Code>/p/{p.slug}</Code>
-                    <CopyLinkButton value={`${window.location.origin}/p/${p.slug}`} label={t('admin.simplePages.live.copyLink')} />
-                  </Group>
-                </Table.Td>
-                <Table.Td>
-                  <VisibilityBadge value={p.visibility} />
-                </Table.Td>
-                <Table.Td>
-                  <SimplePageState page={p} />
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm" c="dimmed">
-                    {formatDateTime(p.updatedAt, i18n.language)}
-                  </Text>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
+      {pages.data.map((p, i) => (
+        <Fragment key={p.id}>
+          {i > 0 && <Divider />}
+          <Group justify="space-between" align="flex-start" gap="sm" p="md" data-testid={`simple-page-${p.id}`}>
+            <Stack gap={4} style={{ flex: '1 1 260px', minWidth: 0 }}>
+              <Anchor component={Link} to={`/admin/modules/pages/${p.id}`} fw={500}>
+                {p.title || p.slug}
+              </Anchor>
+              <Group gap={4} wrap="nowrap">
+                <Code>/p/{p.slug}</Code>
+                <CopyLinkButton value={`${window.location.origin}/p/${p.slug}`} label={t('admin.simplePages.live.copyLink')} />
+                <Text size="xs" c="dimmed">
+                  {formatDateTime(p.updatedAt, i18n.language)}
+                </Text>
+              </Group>
+            </Stack>
+            <Group gap={6} justify="flex-end">
+              <VisibilityBadge value={p.visibility} />
+              <SimplePageState page={p} />
+            </Group>
+          </Group>
+        </Fragment>
+      ))}
     </Card>
   )
 }
