@@ -289,6 +289,11 @@ func PenaltyNoticeOrigin(penaltyID int64) string {
 // Callback data of the buttons under the bot's private texts to admins.
 func penaltyButton(op string, id int64) string { return "pen:" + op + ":" + strconv.FormatInt(id, 10) }
 
+// OnPenaltiesCommand answers /penalties in a private chat.
+func (s *PenaltyService) OnPenaltiesCommand(ctx context.Context, messenger, fromExternalID string) error {
+	return s.ActiveToAdmin(ctx, messenger, fromExternalID)
+}
+
 // OnCallback answers a button an admin pressed under a private text; it
 // returns the short answer to show. ErrNotFound: not one of ours.
 func (s *PenaltyService) OnCallback(ctx context.Context, messenger, fromExternalID, data string) (string, error) {

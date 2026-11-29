@@ -13,6 +13,9 @@ import (
 type Callbacks interface {
 	// OnCallback returns the short answer to show; an error means nothing to say.
 	OnCallback(ctx context.Context, messenger, fromExternalID, data string) (string, error)
+	// OnPenaltiesCommand answers /penalties in a private chat; ErrForbidden
+	// for someone who may not use it.
+	OnPenaltiesCommand(ctx context.Context, messenger, fromExternalID string) error
 }
 
 // SetCallbacks sets who answers pressed buttons.

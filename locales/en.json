@@ -73,7 +73,8 @@
       "button": {
         "lift": "Lift",
         "ban": "Ban",
-        "muteInstead": "Mute instead"
+        "muteInstead": "Mute instead",
+        "liftName": "Lift: {{.Name}}"
       },
       "answer": {
         "banned": "Banned.",
@@ -92,7 +93,11 @@
       "rule": {
         "full": "Rule {{.Number}}: {{.Text}}",
         "short": "Rule {{.Number}}"
-      }
+      },
+      "activeList": "Active penalties: {{.Count}}",
+      "activeItem": "• {{.Name}} — {{.Kind}}, {{.Chats}}{{if .Until}}, until {{.Until}}{{end}}{{if .Rule}}, {{.Rule}}{{end}}",
+      "activeMore": "{{.Count}} more in the admin panel: {{.URL}}",
+      "activeNone": "No active penalties."
     }
   },
   "notify": {

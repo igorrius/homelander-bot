@@ -75,7 +75,8 @@
       "button": {
         "lift": "Зняти",
         "ban": "Забанити",
-        "muteInstead": "Мут натомість"
+        "muteInstead": "Мут натомість",
+        "liftName": "Зняти: {{.Name}}"
       },
       "answer": {
         "banned": "Забанено.",
@@ -93,8 +94,12 @@
       },
       "rule": {
         "full": "п. {{.Number}} правил: {{.Text}}",
-        "short": "Пункт {{.Number}} правил"
-      }
+        "short": "п. {{.Number}} правил"
+      },
+      "activeList": "Активні покарання: {{.Count}}",
+      "activeItem": "• {{.Name}} — {{.Kind}}, {{.Chats}}{{if .Until}}, до {{.Until}}{{end}}{{if .Rule}}, {{.Rule}}{{end}}",
+      "activeMore": "Ще {{.Count}} — в адмін-панелі: {{.URL}}",
+      "activeNone": "Активних покарань немає."
     }
   },
   "notify": {
