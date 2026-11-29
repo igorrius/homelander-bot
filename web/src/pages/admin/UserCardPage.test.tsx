@@ -4,7 +4,7 @@ import type { UserCard } from '../../api/types'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi, type Route } from '../../test/api'
-import { adminRoutes, houses, labels, site, statuses, userCard } from '../../test/fixtures'
+import { adminRoutes, feedModule, houses, labels, penaltiesModule, penalty, site, statuses, userCard } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 import { choose } from '../../test/select'
 
@@ -21,6 +21,25 @@ function routes(card: UserCard, extra: Record<string, Route> = {}) {
 describe('UserCardPage', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('uk')
+  })
+
+  it('has a penalties tab with a count while the module is on', async () => {
+    mockApi(routes(userCard(), {
+      'GET /admin/modules': { body: [feedModule(), penaltiesModule({ enabled: true })] },
+      'GET /admin/users/5/penalties': { body: { items: [penalty({ person: { ...penalty().person, userId: 5 } })], total: 1 } },
+    }))
+    const { user } = renderApp('/admin/users/5')
+    const tab = await screen.findByRole('tab', { name: new RegExp(uk.admin.user.tabs.penalties) })
+    await waitFor(() => expect(tab.textContent).toContain('1'))
+    await user.click(tab)
+    expect(await screen.findByText(uk.admin.penalties.kind.mute)).toBeInTheDocument()
+  })
+
+  it('has no penalties tab while the module is off', async () => {
+    mockApi(routes(userCard()))
+    renderApp('/admin/users/5')
+    await screen.findByRole('tab', { name: uk.admin.user.tabs.details })
+    expect(screen.queryByRole('tab', { name: new RegExp(uk.admin.user.tabs.penalties) })).not.toBeInTheDocument()
   })
 
   it("shows and edits the person's labels", async () => {

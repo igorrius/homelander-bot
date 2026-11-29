@@ -12,11 +12,14 @@ import { useLocalized } from '../../lib/localized'
 /** Where an audit target links to, by its kind ("user:5" → that user's card). */
 function targetHref(target: string): string | null {
   if (target === 'module:feed') return '/admin/modules/feed'
-  const m = /^(user|house|status|chat|topic|label|feed_post):(\d+)$/.exec(target)
+  if (target === 'module:penalties') return '/admin/modules/penalties'
+  const m = /^(user|house|status|chat|topic|label|feed_post|penalty):(\d+)$/.exec(target)
   if (!m) return null
   switch (m[1]) {
     case 'feed_post':
       return `/admin/modules/feed/posts/${m[2]}`
+    case 'penalty':
+      return `/admin/modules/penalties/${m[2]}`
     case 'user':
       return `/admin/users/${m[2]}`
     case 'house':
@@ -38,8 +41,8 @@ function Target({ target, name: given }: { target: string; name: string }) {
   const href = targetHref(target)
   const moduleCode = /^module:(.+)$/.exec(target)?.[1] ?? ''
   const moduleName = useModuleName(moduleCode)
-  // A module is named by its own title; a feed post is linked even without a name (its text may be long).
-  const name = given || (moduleCode ? moduleName : target.startsWith('feed_post:') ? target : '')
+  // A module is named by its own title; a feed post or a penalty is linked even without a name.
+  const name = given || (moduleCode ? moduleName : target.startsWith('feed_post:') || target.startsWith('penalty:') ? target : '')
   if (!name || !href) return <>{target}</>
   const user = /^user:(\d+)$/.exec(target)
   return (

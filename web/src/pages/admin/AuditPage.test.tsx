@@ -47,6 +47,8 @@ describe('AuditPage', () => {
     mockApi({ ...adminRoutes, 'GET /admin/audit': { body: { items: byModule, total: 1 } } })
     renderApp('/admin/audit')
     expect(await screen.findByText(i18n.t('admin.audit.moduleActor', { name: uk.modules.penalties.name }))).toBeInTheDocument()
+    expect(screen.getByText(uk.audit.action.penalty.expired)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'penalty:1' })).toHaveAttribute('href', '/admin/modules/penalties/1')
   })
 
   it('names houses and statuses with links', async () => {

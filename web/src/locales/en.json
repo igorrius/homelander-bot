@@ -73,7 +73,8 @@
       "data": "Data",
       "modules": "Modules",
       "feed": "Feed",
-      "backups": "Backups"
+      "backups": "Backups",
+      "penalties": "Penalties"
     },
     "applications": {
       "title": "Applications",
@@ -154,7 +155,8 @@
         "details": "Details",
         "apartments": "Apartments",
         "channels": "Messengers",
-        "history": "History"
+        "history": "History",
+        "penalties": "Penalties"
       },
       "copyPhone": "Copy phone",
       "copyLink": "Copy link",
@@ -749,7 +751,92 @@
       }
     },
     "reportBug": "Report a bug",
-    "updateAvailable": "{{version}} available"
+    "updateAvailable": "{{version}} available",
+    "penalties": {
+      "title": "Penalties",
+      "description": "Warnings, mutes and bans in house chats. Penalties end by themselves on time.",
+      "tabs": {
+        "active": "Active",
+        "history": "History"
+      },
+      "col": {
+        "person": "Who",
+        "kind": "What",
+        "chats": "Chats",
+        "until": "Until",
+        "issued": "Given by"
+      },
+      "kind": {
+        "warning": "Warning",
+        "mute": "Mute",
+        "no_media": "No media",
+        "kick": "Kick",
+        "ban": "Ban",
+        "delete": "Deletion"
+      },
+      "state": {
+        "pending": "Awaiting answer",
+        "active": "Active",
+        "expired": "Ended",
+        "lifted": "Lifted",
+        "lifted_in_telegram": "Lifted in Telegram",
+        "replaced": "Replaced by a newer one",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "done": "Done"
+      },
+      "via": {
+        "telegram": "from the chat",
+        "panel": "from the admin panel"
+      },
+      "forever": "Forever",
+      "lift": "Lift",
+      "liftMessage": "Lift the penalty for {{name}} in every chat?",
+      "liftChatMessage": "Lift the penalty in “{{chat}}”?",
+      "note": "Note",
+      "evidence": "The punished message",
+      "evidenceHint": "A copy kept by the bot; only admins see it.",
+      "messageKind": {
+        "photo": "[photo]",
+        "video": "[video]",
+        "sticker": "[sticker]",
+        "voice": "[voice]",
+        "document": "[file]",
+        "other": "[message]"
+      },
+      "notice": {
+        "label": "Notice to the person",
+        "pending": "Sending",
+        "sent": "Delivered",
+        "failed": "Not delivered: the person never wrote to the bot"
+      },
+      "empty": {
+        "title": "No active penalties",
+        "history": "No penalties yet",
+        "person": "No penalties"
+      },
+      "person": {
+        "notRegistered": "Not registered in Homelander",
+        "card": "User card",
+        "telegramId": "Telegram ID: {{id}}",
+        "seen": "Seen in chats:"
+      },
+      "howTo": {
+        "title": "How to give a penalty",
+        "text": "A Homelander admin replies to the offending message in the chat with one of the commands. The bot deletes the command, carries out the penalty and tells you privately.",
+        "rights": "The bot must be a chat admin with the rights “Ban users” and “Delete messages”. Anonymous admins cannot give commands.",
+        "cmd": {
+          "mute": "cannot write for 24 hours",
+          "media": "no photos, videos, stickers or links for 2 hours",
+          "ban": "ban for 7 days (the bot asks first)",
+          "kick": "remove from the chat",
+          "warn": "a warning",
+          "del": "delete the message",
+          "purge": "delete the person's messages of the last 6 hours",
+          "lift": "lift penalties"
+        }
+      }
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -918,6 +1005,15 @@
         "settings_updated": "Backup settings changed",
         "requested": "Backup requested",
         "finished": "Backup finished"
+      },
+      "penalty": {
+        "issued": "Penalty given",
+        "lifted": "Penalty lifted",
+        "expired": "Penalty ended",
+        "lifted_in_telegram": "Penalty lifted in Telegram",
+        "failed": "Penalty failed",
+        "messages_deleted": "Messages deleted",
+        "cancelled": "Ban not confirmed"
       }
     }
   },

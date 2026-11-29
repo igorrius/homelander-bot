@@ -1,5 +1,5 @@
 import { ActionIcon, Alert, Anchor, Badge, Breadcrumbs, Button, Card, Code, Grid, Group, List, Loader, Select, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
-import { IconHistory, IconHome, IconId, IconMessages, IconPencil, IconTrash } from '@tabler/icons-react'
+import { IconGavel, IconHistory, IconHome, IconId, IconMessages, IconPencil, IconTrash } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -17,6 +17,9 @@ import { formatDateTime, fullName } from '../../lib/format'
 import { useLocalized } from '../../lib/localized'
 import { useLabels } from '../../api/chats'
 import { AuditTable } from './AuditTable'
+import { PenaltyTable } from './PenaltyTable'
+import { useModuleEnabled } from '../../api/modules'
+import { useUserPenalties } from '../../api/penalties'
 import { LabelBadges } from './LabelBadges'
 import { LabelsModal } from './LabelsModal'
 import { ResidencyEditor } from './ResidencyEditor'
@@ -288,7 +291,7 @@ function Residencies({ card }: { card: UserCard }) {
   )
 }
 
-const tabs = ['details', 'apartments', 'channels', 'history'] as const
+const tabs = ['details', 'apartments', 'channels', 'penalties', 'history'] as const
 type Tab = (typeof tabs)[number]
 
 function Count({ n }: { n: number }) {
@@ -304,6 +307,8 @@ export function UserCardPage() {
   const id = Number(useParams().id)
   const card = useUserCard(id)
   const me = useMe()
+  const penaltiesOn = useModuleEnabled('penalties') === true
+  const penalties = useUserPenalties(id, penaltiesOn)
   const [params, setParams] = useSearchParams()
   const raw = params.get('tab')
   const tab: Tab = (tabs as readonly string[]).includes(raw ?? '') ? (raw as Tab) : 'details'
@@ -347,6 +352,11 @@ export function UserCardPage() {
               <Tabs.Tab value="channels" leftSection={<IconMessages size={16} />} rightSection={<Count n={card.data.channels.length} />}>
                 {t('admin.user.tabs.channels')}
               </Tabs.Tab>
+              {penaltiesOn && (
+                <Tabs.Tab value="penalties" leftSection={<IconGavel size={16} />} rightSection={<Count n={penalties.data?.items.length ?? 0} />}>
+                  {t('admin.user.tabs.penalties')}
+                </Tabs.Tab>
+              )}
               <Tabs.Tab value="history" leftSection={<IconHistory size={16} />}>
                 {t('admin.user.tabs.history')}
               </Tabs.Tab>
@@ -367,6 +377,15 @@ export function UserCardPage() {
                 {user.isAdmin && me.data?.id === user.id && <ConnectAgent user={user} />}
               </Stack>
             </Tabs.Panel>
+            {penaltiesOn && (
+              <Tabs.Panel value="penalties">
+                <Card>
+                  {penalties.isPending ? <Loader /> : penalties.isError ? <Alert color="red">{errorText(t, penalties.error)}</Alert>
+                    : penalties.data.items.length === 0 ? <Text c="dimmed">{t('admin.penalties.empty.person')}</Text>
+                    : <PenaltyTable items={penalties.data.items} withPerson={false} canLift />}
+                </Card>
+              </Tabs.Panel>
+            )}
             <Tabs.Panel value="history">
               <Card>
                 <Stack>
