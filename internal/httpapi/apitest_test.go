@@ -100,7 +100,9 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	modules := &domain.ModuleService{R: r, Now: clock}
 	feed := &domain.FeedService{R: r, Now: clock, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: defLocale, PublicURL: "https://example.com"}
-	modules.Defs = []domain.ModuleDef{feed.Def()}
+	simplePages := &domain.SimplePageService{R: r, Now: clock, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
+		Locales: locs, DefaultLocale: defLocale, PublicURL: "https://example.com"}
+	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -114,14 +116,15 @@ func newAPIEnv(t *testing.T) *apiEnv {
 			Files: &domain.BackupFiles{N: notifier, Messengers: domain.Messengers{"telegram": e.msgr}}},
 		Users: &domain.UserService{R: r, Now: clock, Limits: limits, Region: "UA", PendingCap: 200, Locales: locs,
 			Secret: secret, Notifier: notifier, I18n: tr, PublicURL: "https://example.com", DefaultLocale: defLocale},
-		Chats:    &domain.ChatService{R: r, Now: clock, Messengers: domain.Messengers{"telegram": e.msgr}, Log: silent, LeaveGrace: 2 * time.Minute},
-		Labels:   &domain.LabelService{R: r, Now: clock},
-		Notifier: notifier,
-		Catalog:  &domain.CatalogService{R: r, Now: clock, Locales: locs},
-		Data:     data,
-		Modules:  modules,
-		Feed:     feed,
-		Pages:    &domain.PageService{R: r, Now: clock, Secret: secret},
+		Chats:       &domain.ChatService{R: r, Now: clock, Messengers: domain.Messengers{"telegram": e.msgr}, Log: silent, LeaveGrace: 2 * time.Minute},
+		Labels:      &domain.LabelService{R: r, Now: clock},
+		Notifier:    notifier,
+		Catalog:     &domain.CatalogService{R: r, Now: clock, Locales: locs},
+		Data:        data,
+		Modules:     modules,
+		Feed:        feed,
+		SimplePages: simplePages,
+		Pages:       &domain.PageService{R: r, Now: clock, Secret: secret},
 		Auth: &domain.AuthService{R: r, Now: clock, Limits: limits, Secret: secret,
 			Region: "UA", Messenger: e.msgr, I18n: tr, CodeTTL: 5 * time.Minute, MaxAttempts: 5,
 			IdleTTL: 12 * time.Hour, MaxTTL: 168 * time.Hour, Deliver: func(f func()) { f() },

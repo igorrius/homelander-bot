@@ -37,3 +37,8 @@ export function cleanLocalized(v: LocalizedText): LocalizedText {
   }
   return out
 }
+
+/** A title in the given language, else the first non-empty one. */
+export function pickTitle(t: Partial<Record<string, string>>, locale: string): string {
+  return t[locale] || Object.values(t).find(Boolean) || ''
+}

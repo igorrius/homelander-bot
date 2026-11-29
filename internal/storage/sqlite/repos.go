@@ -12,5 +12,6 @@ func NewRepos(db DB) domain.Repos {
 		Outbox: Outbox{DB: db}, RegTokens: RegTokens{DB: db}, Notifications: Notifications{DB: db},
 		Data: Data{DB: db}, Pages: Pages{DB: db}, MCP: MCP{DB: db}, LoginLinks: LoginLinks{DB: db},
 		Modules: Modules{DB: db}, Feed: Feed{DB: db}, Backups: Backups{DB: db},
+		SimplePages: SimplePages{DB: db},
 	}
 }

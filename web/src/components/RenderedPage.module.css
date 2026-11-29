@@ -1,0 +1,67 @@
+/* Markdown rendered by the server (internal/pagemd): full item numbers,
+   anchors and the "copy link" buttons added by RenderedPage. */
+.root :global(.pm-ol) {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+/* A hanging indent: the number in the gutter, wrapped lines under the text. */
+.root :global(.pm-ol > li) {
+  position: relative;
+  margin-block: 0.4rem;
+  padding-inline-start: 2.6em;
+}
+
+.root :global(.pm-ol .pm-ol) {
+  padding-inline-start: 0;
+  margin-block: 0.25rem 0;
+}
+
+.root :global(.pm-ol .pm-ol > li) {
+  padding-inline-start: 3.4em;
+}
+
+.root :global(.pm-num) {
+  position: absolute;
+  inset-inline-start: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.root :global([id^='r-']) {
+  scroll-margin-top: 88px;
+  border-radius: var(--mantine-radius-sm);
+  transition: background-color 1.2s ease;
+}
+
+.root :global(.pm-hl) {
+  background-color: var(--mantine-color-yellow-light);
+}
+
+.root :global(.pm-copy) {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--mantine-color-dimmed);
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0 0.3em;
+  opacity: 0;
+  vertical-align: baseline;
+}
+
+.root :global(*:hover > .pm-copy),
+.root :global(.pm-copy:focus-visible) {
+  opacity: 1;
+}
+
+.root :global(.pm-copy[data-copied]) {
+  color: var(--mantine-color-teal-filled);
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .root :global(.pm-copy) {
+    opacity: 0.45;
+  }
+}

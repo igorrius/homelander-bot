@@ -89,6 +89,9 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `page_guide` | how a page is built here (also the resource `homelander://guide/page`) |
 | `page_list_versions`, `page_get_version` | read site versions, their pages (with addresses) and files |
 | `page_create_draft`, `page_update_draft`, `page_copy_to_draft` | write drafts |
+| `simple_page_guide` | how simple pages are written: Markdown, numbering and anchors (also the resource `homelander://guide/simple-page`) |
+| `simple_page_list`, `simple_page_get`, `simple_page_list_versions` | read simple pages (`/p/<slug>`), their editions and drafts |
+| `simple_page_create`, `simple_page_create_draft`, `simple_page_update_draft` | create a simple page and write its drafts |
 
 Every data item has a **visibility**:
 
@@ -112,9 +115,15 @@ New items are `admins` unless the agent or the admin sets another visibility. A 
 show `residents` data to any logged-in resident (and its script could pass it on, for example in a
 link it opens), so publish only pages you have looked at.
 
-There is no tool to publish, unpublish or delete a page version. Page names `admin`, `login`,
-`register`, `oauth`, `site`, `api`, `mcp`, `healthz`, `assets`, `telegram`, `favicon`, `robots` and
-`sitemap` are reserved; `data_set_value` takes `url` and `phone` values as well.
+**Simple pages** (the Pages module) are Markdown text in Homelander's own design at `/p/<slug>`,
+such as the house chat rules. Each has drafts and numbered editions; numbered items get stable
+anchors (`#3.2`) that links and other modules cite. The agent writes drafts; an admin publishes,
+rolls back and deletes them, and only an admin changes who can read a published page. The Pages
+module keeps the public item `pages.list` (published public pages with their links).
+
+There is no tool to publish, unpublish or delete a page version or a simple page edition. Page names `admin`, `login`,
+`register`, `oauth`, `site`, `api`, `mcp`, `healthz`, `my`, `p`, `assets`, `telegram`, `favicon`, `robots`
+and `sitemap` are reserved; `data_set_value` takes `url` and `phone` values as well.
 
 ## Technical notes
 

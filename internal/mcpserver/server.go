@@ -24,14 +24,15 @@ import (
 
 // Deps are the services the tools call.
 type Deps struct {
-	Auth      *domain.McpAuthService
-	Data      *domain.DataService
-	Pages     *domain.PageService
-	Catalog   *domain.CatalogService
-	Limits    *ratelimit.Limiter
-	PublicURL string
-	Now       domain.Clock
-	Log       *slog.Logger // nil discards
+	Auth        *domain.McpAuthService
+	Data        *domain.DataService
+	Pages       *domain.PageService
+	SimplePages *domain.SimplePageService
+	Catalog     *domain.CatalogService
+	Limits      *ratelimit.Limiter
+	PublicURL   string
+	Now         domain.Clock
+	Log         *slog.Logger // nil discards
 }
 
 const (
@@ -43,6 +44,7 @@ const (
 const instructions = `Homelander is the website and bot of one resident community. Through these tools you act as the admin who connected you.
 - The data space holds named values and tables (keys like "house.address"). Each item has a visibility: public (anyone), residents (signed-in residents and admins) or admins (only admins). Site pages read public items themselves and get residents items from the header when a resident is logged in. Items with an owner (e.g. "feed.posts", owner module:feed) are written by a built-in module: read-only except their visibility.
 - Before writing or changing the site (index.html is the home page, every other root *.html is a page at /<name>), call page_guide (also the resource homelander://guide/page): the page runs in a sandbox with strict rules.
+- Simple pages (house chat rules and other text pages at /p/<slug>) are Markdown in Homelander's own design, written with the simple_page_* tools; call simple_page_guide first.
 - You can only write drafts. An admin previews and publishes them in the admin panel; give them the admin_url you get back.
 - Everything you change is recorded in the audit log as the admin, via MCP.`
 
@@ -57,6 +59,9 @@ func New(d Deps) http.Handler {
 	t := tools{d}
 	t.addData(s)
 	t.addPages(s)
+	if d.SimplePages != nil {
+		t.addSimplePages(s)
+	}
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: maxBodySize})
 	verify := func(ctx context.Context, token string, _ *http.Request) (*auth.TokenInfo, error) {
@@ -141,10 +146,12 @@ func (t tools) toolError(err error) error {
 		return errors.New(msg)
 	case errors.Is(err, domain.ErrOwned):
 		return errors.New("a module writes this item (see its owner): it is read-only except its visibility (data_set_visibility), and it cannot be deleted")
+	case errors.Is(err, domain.ErrModuleOff):
+		return errors.New("module_off: the Pages module is turned off; an admin can turn it on in the admin panel")
 	case errors.Is(err, domain.ErrNotFound):
 		return errors.New("not found")
 	case errors.Is(err, domain.ErrConflict):
-		return errors.New("conflict: the item is in a state that does not allow this (e.g. a published page version cannot be edited)")
+		return errors.New("conflict: the item is in a state that does not allow this (e.g. a published page version cannot be edited, or the draft changed since you read it)")
 	case errors.Is(err, domain.ErrRateLimited):
 		return errors.New("rate limited")
 	case errors.Is(err, errInput):

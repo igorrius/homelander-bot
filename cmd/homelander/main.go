@@ -119,7 +119,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	modules := &domain.ModuleService{R: repos, Now: now}
 	feed := &domain.FeedService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
-	modules.Defs = []domain.ModuleDef{feed.Def()}
+	pagesSvc := &domain.SimplePageService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
+		Locales: config.SupportedLocales, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
+	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
@@ -168,12 +170,13 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		updates = updatecheck.New(buildinfo.Version, buildinfo.RepoURL, log)
 	}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
 	httpapi.RegisterPublic(server, api)
+	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)
 	httpapi.RegisterOAuth(server, api)
 	httpapi.RegisterCabinet(server, api)
-	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Pages: pages, Catalog: catalog,
+	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Pages: pages, SimplePages: pagesSvc, Catalog: catalog,
 		Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))
 	webhookPath := telegram.WebhookPath(cfg.AppSecret)

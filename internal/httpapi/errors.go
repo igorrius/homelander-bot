@@ -40,6 +40,10 @@ func writeDomainError(w http.ResponseWriter, log *slog.Logger, err error) {
 		WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": body})
 	case errors.Is(err, errBadRequest):
 		WriteError(w, http.StatusBadRequest, "bad_request")
+	case errors.Is(err, domain.ErrNeedsLogin):
+		WriteError(w, http.StatusUnauthorized, "needs_login")
+	case errors.Is(err, domain.ErrResidentsOnly):
+		WriteError(w, http.StatusForbidden, "residents_only")
 	case errors.Is(err, domain.ErrNotFound):
 		WriteError(w, http.StatusNotFound, "not_found")
 	case errors.Is(err, domain.ErrLastAdmin):

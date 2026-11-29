@@ -29,3 +29,10 @@ export function prettyKey(key: string): string {
   const s = key.replace(/[._]+/g, ' ').trim()
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
+
+/** A date in the UI language, e.g. "27.11.2026". */
+export function formatDate(iso: string | undefined | null, lang: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat(lang, { dateStyle: 'short' }).format(d)
+}

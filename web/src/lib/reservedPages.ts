@@ -4,5 +4,5 @@
  */
 export const reservedPages: readonly string[] = [
   'admin', 'login', 'register', 'oauth', 'site', 'api', 'mcp', 'healthz', 'my',
-  'assets', 'telegram', 'favicon', 'robots', 'sitemap',
+  'assets', 'telegram', 'favicon', 'robots', 'sitemap', 'p',
 ]

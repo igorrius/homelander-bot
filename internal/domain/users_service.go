@@ -38,6 +38,7 @@ type Repos struct {
 	Modules       ModuleRepo
 	Feed          FeedRepo
 	Backups       BackupRepo
+	SimplePages   SimplePageRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.
