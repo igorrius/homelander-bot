@@ -89,3 +89,21 @@ func TestModuleSaveSettingsAudits(t *testing.T) {
 		t.Errorf("view = %+v", v)
 	}
 }
+
+func TestModuleChangedHook(t *testing.T) {
+	e := newEnv(t)
+	ensured := 0
+	m := newModules(e, &ensured)
+	var got []string
+	m.Changed = func(code string) { got = append(got, code) }
+	adm := e.mkUser("+380500000001", admin)
+	if _, err := m.SetEnabled(ctx, "feed", false, actor(adm)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.SetEnabled(ctx, "feed", false, actor(adm)); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != "feed" {
+		t.Fatalf("changed = %v", got)
+	}
+}

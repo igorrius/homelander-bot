@@ -111,6 +111,14 @@ func (b *Bot) handleGroup(ctx context.Context, m *gotgbot.Message) {
 	if ok, err := b.chats.IsAccepted(ctx, Type, info.ExternalID); err != nil {
 		b.log.Error("telegram chat state unknown", "chat", info.ExternalID, "err", err)
 	} else if ok {
+		if b.isCommand(m.Text, "rules") {
+			thread := ""
+			if m.IsTopicMessage && m.MessageThreadId != 0 {
+				thread = strconv.FormatInt(m.MessageThreadId, 10)
+			}
+			b.handleRules(ctx, m, info.ExternalID, thread)
+			return
+		}
 		b.sink.OnGroupMessage(ctx, groupMessage(m))
 	}
 }

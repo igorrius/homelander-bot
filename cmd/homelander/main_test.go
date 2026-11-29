@@ -26,6 +26,7 @@ type fakeTelegram struct {
 	sent   []string
 	sentTo []sentMsg
 	nextID int64
+	pins   []int64 // chats a message was pinned in
 }
 
 type sentMsg struct {
@@ -95,7 +96,10 @@ func (f *fakeTelegram) DeleteMyCommands(*gotgbot.DeleteMyCommandsOpts) (bool, er
 	return true, nil
 }
 func (f *fakeTelegram) LeaveChat(int64, *gotgbot.LeaveChatOpts) (bool, error) { return true, nil }
-func (f *fakeTelegram) PinChatMessage(int64, int64, *gotgbot.PinChatMessageOpts) (bool, error) {
+func (f *fakeTelegram) PinChatMessage(chat, _ int64, _ *gotgbot.PinChatMessageOpts) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pins = append(f.pins, chat)
 	return true, nil
 }
 

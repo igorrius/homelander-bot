@@ -105,6 +105,8 @@ func scopeName(s gotgbot.BotCommandScope) string {
 	switch s.(type) {
 	case gotgbot.BotCommandScopeAllPrivateChats:
 		return "private"
+	case gotgbot.BotCommandScopeAllGroupChats:
+		return "groups"
 	case nil, gotgbot.BotCommandScopeDefault:
 		return "default"
 	}

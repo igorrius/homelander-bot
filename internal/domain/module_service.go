@@ -12,6 +12,8 @@ type ModuleService struct {
 	R    Repos
 	Now  Clock
 	Defs []ModuleDef
+	// Changed is called after a module was turned on or off; may be nil.
+	Changed func(code string)
 }
 
 func (s *ModuleService) def(code string) (ModuleDef, bool) {
@@ -92,12 +94,14 @@ func (s *ModuleService) audit(ctx context.Context, a Actor, action, code string,
 // SetEnabled turns a module on or off. Turning it on creates its data items.
 func (s *ModuleService) SetEnabled(ctx context.Context, code string, on bool, a Actor) (ModuleView, error) {
 	var out ModuleView
+	changed := false
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		v, err := s.Get(ctx, code)
 		if err != nil {
 			return err
 		}
 		was := v.Enabled
+		changed = was != on
 		v.Enabled = on
 		if err := s.save(ctx, v, a); err != nil {
 			return err
@@ -119,6 +123,9 @@ func (s *ModuleService) SetEnabled(ctx context.Context, code string, on bool, a 
 		out, err = s.Get(ctx, code)
 		return err
 	})
+	if err == nil && changed && s.Changed != nil {
+		s.Changed(code)
+	}
 	return out, err
 }
 
