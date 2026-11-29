@@ -13,6 +13,7 @@ import { CabinetHome } from './pages/cabinet/CabinetHome'
 import { CabinetLayout } from './pages/cabinet/CabinetLayout'
 import { FeedPage } from './pages/cabinet/FeedPage'
 import { FeedPostPage } from './pages/cabinet/FeedPostPage'
+import { MyPenaltiesPage } from './pages/cabinet/MyPenaltiesPage'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { ApplicationsPage } from './pages/admin/ApplicationsPage'
 import { AuditPage } from './pages/admin/AuditPage'
@@ -56,6 +57,7 @@ export default function App() {
         <Route path="/my" element={<CabinetLayout />}>
           <Route index element={<CabinetHome />} />
           <Route path="feed" element={<FeedPage />} />
+          <Route path="penalties" element={<MyPenaltiesPage />} />
           <Route path="feed/:id" element={<FeedPostPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

@@ -1364,6 +1364,35 @@
     "pages": {
       "title": "Community pages",
       "hint": "Rules, contacts and other information."
+    },
+    "penalties": {
+      "title": "My penalties",
+      "subtitle": "Penalties in the community chats. If you think a penalty is unfair, you can appeal it.",
+      "card": "Penalties",
+      "open": "View",
+      "empty": "No penalties.",
+      "annulled": "Annulled on appeal",
+      "over": "Over",
+      "given": "Given",
+      "until": "Until {{date}}",
+      "untilActive": "In force, no end",
+      "note": "Reason: {{note}}",
+      "appeal": {
+        "title": "Appeal",
+        "label": "Why the penalty is unfair",
+        "until": "Can be appealed until {{date}}.",
+        "whileActive": "Can be appealed while the penalty is in force.",
+        "submit": "Appeal",
+        "open": "Under review",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "answer": "Answer: {{answer}}",
+        "notAppealable": "This penalty can no longer be appealed.",
+        "error": {
+          "required": "Write a few words.",
+          "too_long": "1000 characters at most."
+        }
+      }
     }
   },
   "modules": {
