@@ -61,6 +61,29 @@ export interface Penalty {
   rule: PenaltyRule | null
   /** A /ban from the chat waits for the admin's answer until then. */
   confirmBy: string | null
+  /** An appeal against it was accepted then: it no longer counts. */
+  annulledAt: string | null
+}
+
+export type AppealState = 'open' | 'accepted' | 'rejected'
+
+/** The punished person's appeal, as admins see it. */
+export interface PenaltyAppeal {
+  id: number
+  via: 'telegram' | 'cabinet'
+  state: AppealState
+  text: string
+  answer: string
+  createdAt: string
+  decidedAt: string | null
+  decidedBy: { id: number; name: string } | null
+  /** How the decision reached the person: '' before a decision. */
+  delivery: '' | 'pending' | 'sent' | 'failed'
+}
+
+export interface AppealRow {
+  appeal: PenaltyAppeal
+  penalty: Penalty
 }
 
 /** A copy of the punished message, admins only. */
@@ -79,6 +102,8 @@ export interface PenaltyDetail extends Penalty {
   /** No notice was queued: notices were off when it was given. */
   noticeOff: boolean
   audit: AuditEntry[]
+  /** The person's appeal; null when none. */
+  appeal: PenaltyAppeal | null
 }
 
 export interface PenaltyPersonPage {
@@ -122,6 +147,9 @@ export interface RulePage {
 export interface PenaltySettings {
   notifyPerson: boolean
   quickDurations: string[]
+  /** Who hears about new appeals: every admin privately, or the places with the chosen labels. */
+  appealsTo: 'admins' | 'labels'
+  appealLabelIds: number[]
 }
 
 /** A penalty as the panel gives it. duration: '1d', 'forever' or '' (not timed). */
@@ -159,6 +187,7 @@ const qk = {
   rules: (chatIds: number[]) => ['admin', 'penalties', 'rules', ...chatIds] as const,
   preview: (input: IssueInput) => ['admin', 'penalties', 'preview', input] as const,
   settings: ['admin', 'penalties', 'settings'] as const,
+  appeals: (page: number) => ['admin', 'penalties', 'appeals', page] as const,
 }
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
@@ -276,6 +305,25 @@ export function useLiftPenalty() {
   const qc = useQueryClient()
   return useMutation<void, ApiError, { id: number; chatId?: number }>({
     mutationFn: ({ id, chatId }) => api<void>(`/admin/penalties/${id}/lift`, { method: 'POST', body: JSON.stringify(chatId ? { chatId } : {}) }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.all }),
+  })
+}
+
+/** One page (from 1) of appeals, open ones first, with how many are open. */
+export function useAppeals(page = 1) {
+  return useQuery({
+    queryKey: qk.appeals(page),
+    queryFn: () => api<{ items: AppealRow[]; total: number; open: number }>(`/admin/penalties/appeals?${pageQuery(page)}`),
+    placeholderData: keepPreviousData,
+    retry: noRetry404,
+  })
+}
+
+/** Accepts (answer optional) or rejects (answer required) a penalty's open appeal. */
+export function useDecideAppeal() {
+  const qc = useQueryClient()
+  return useMutation<PenaltyAppeal, ApiError, { id: number; accept: boolean; answer: string }>({
+    mutationFn: ({ id, ...body }) => api<PenaltyAppeal>(`/admin/penalties/${id}/appeal`, json('POST', body)),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.all }),
   })
 }

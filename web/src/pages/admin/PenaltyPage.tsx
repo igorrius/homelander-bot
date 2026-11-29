@@ -11,6 +11,7 @@ import { formatDateTime } from '../../lib/format'
 import { AuditTable } from './AuditTable'
 import { ModuleGate } from './ModuleOff'
 import { personName, personPath, useUntil } from '../../lib/penalties'
+import { AnnulledBadge, PenaltyAppealCard } from './PenaltyAppealCard'
 import { PenaltyEndModal } from './PenaltyEndModal'
 import { PenaltyRule } from './PenaltyRule'
 import { PenaltyStateBadge } from './PenaltyTable'
@@ -130,6 +131,7 @@ function Detail({ id }: { id: number }) {
         <Group gap="sm">
           <Title order={2} size="h3">{t(`admin.penalties.kind.${p.kind}`)}</Title>
           <PenaltyStateBadge state={p.state} />
+          {p.annulledAt && <AnnulledBadge />}
         </Group>
         {canEnd && (
           <Button variant="light" size="sm" leftSection={<IconClockEdit size={16} />} onClick={() => setEnding(true)}>
@@ -145,6 +147,7 @@ function Detail({ id }: { id: number }) {
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Stack>
+            {p.appeal && <PenaltyAppealCard penaltyId={p.id} appeal={p.appeal} />}
             {p.evidence && (
               <Card withBorder padding="md">
                 <Stack gap="xs">

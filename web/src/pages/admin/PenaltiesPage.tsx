@@ -1,18 +1,21 @@
-import { Alert, Button, Card, Code, Group, List, Loader, Pagination, Stack, Tabs, Text } from '@mantine/core'
-import { IconGavel, IconHistory, IconPlus, IconSettings, IconShieldCheck } from '@tabler/icons-react'
+import { Alert, Badge, Button, Card, Code, Group, List, Loader, Pagination, Stack, Tabs, Text } from '@mantine/core'
+import { IconGavel, IconHistory, IconMessageReport, IconPlus, IconSettings, IconShieldCheck } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { useModuleEnabled } from '../../api/modules'
 import { useState } from 'react'
-import { penaltyPageSize, usePenalties } from '../../api/penalties'
+import { penaltyPageSize, useAppeals, usePenalties } from '../../api/penalties'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { ModuleGate } from './ModuleOff'
 import { PenaltiesSettings } from './PenaltiesSettings'
+import { PenaltyAppeals } from './PenaltyAppeals'
 import { PenaltyTable } from './PenaltyTable'
 
-type Tab = 'active' | 'history' | 'settings'
+type Tab = 'active' | 'history' | 'appeals' | 'settings'
+
+const tabs: readonly Tab[] = ['active', 'history', 'appeals', 'settings']
 
 const commands = ['/mute 24h', '/media 2h', '/ban 7d', '/kick', '/warn', '/del', '/purge 6', '/lift']
 
@@ -70,12 +73,24 @@ function ListTab({ active }: { active: boolean }) {
   )
 }
 
-/** The penalties module's admin page: active penalties and the history. */
+/** The Appeals tab label, with how many wait for a decision. */
+function AppealsLabel() {
+  const { t } = useTranslation()
+  const open = useAppeals(1).data?.open ?? 0
+  return (
+    <Group gap={6} wrap="nowrap">
+      {t('admin.penalties.tabs.appeals')}
+      {open > 0 && <Badge size="sm" color="yellow" variant="filled" circle={open < 10}>{open}</Badge>}
+    </Group>
+  )
+}
+
+/** The penalties module's admin page: active penalties, the history, appeals and settings. */
 export function PenaltiesPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const raw = params.get('tab')
-  const tab: Tab = raw === 'history' || raw === 'settings' ? raw : 'active'
+  const tab: Tab = tabs.find((x) => x === raw) ?? 'active'
   const on = useModuleEnabled('penalties') === true
   return (
     <Stack>
@@ -90,6 +105,7 @@ export function PenaltiesPage() {
           <Tabs.List mb="lg">
             <Tabs.Tab value="active" leftSection={<IconGavel size={16} />}>{t('admin.penalties.tabs.active')}</Tabs.Tab>
             <Tabs.Tab value="history" leftSection={<IconHistory size={16} />}>{t('admin.penalties.tabs.history')}</Tabs.Tab>
+            <Tabs.Tab value="appeals" leftSection={<IconMessageReport size={16} />}><AppealsLabel /></Tabs.Tab>
             <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.penalties.settings.tab')}</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value="active">
@@ -97,6 +113,9 @@ export function PenaltiesPage() {
           </Tabs.Panel>
           <Tabs.Panel value="history">
             <ListTab active={false} />
+          </Tabs.Panel>
+          <Tabs.Panel value="appeals">
+            <PenaltyAppeals />
           </Tabs.Panel>
           <Tabs.Panel value="settings">
             <PenaltiesSettings />
