@@ -174,3 +174,16 @@ func TestSetCommandsGroupMenuWhenDefault(t *testing.T) {
 		t.Fatalf("after removing the default: %+v deleted %v", r.api.commands, r.api.deleted2)
 	}
 }
+
+// A reply in a forum's General topic carries a thread id but is not a topic
+// message: it is the chat itself, so the chat's rules apply.
+func TestRulesGeneralTopicReplyIsTheChat(t *testing.T) {
+	r, rules, _ := rulesRig(t)
+	u := groupCommand("/rules", 0)
+	u.Message.MessageThreadId, u.Message.IsTopicMessage = 61, false
+	r.bot.HandleUpdate(ctx, u)
+	got := r.api.messages()
+	if len(got) != 1 || strings.Join(rules.asked, ",") != "-1001000000001/" || (got[0].opts != nil && got[0].opts.MessageThreadId != 0) {
+		t.Fatalf("asked %v sent %+v", rules.asked, got)
+	}
+}
