@@ -64,6 +64,26 @@
         "kind_needs_supergroup": "This is a basic group: mute, no media, kick and ban work only in a supergroup. Convert the chat to a supergroup in its settings.",
         "module_off": "The Penalties module is off.",
         "failed": "Could not give the penalty. Try again or use the admin panel."
+      },
+      "banQuestion": "A ban deletes every message of this person in the chat, ever. A mute for the same time instead? This question is open for 10 minutes.",
+      "button": {
+        "lift": "Lift",
+        "ban": "Ban",
+        "muteInstead": "Mute instead"
+      },
+      "answer": {
+        "banned": "Banned.",
+        "muted": "Muted instead of a ban.",
+        "lifted": "Penalty lifted.",
+        "stale": "Already decided, or the time is up."
+      },
+      "notice": {
+        "warning": "A warning in the chat “{{.Chat}}”.{{if .Note}}\nReason: {{.Note}}{{end}}\nPlease follow the chat rules.",
+        "mute": "You cannot write in the chat “{{.Chat}}” until {{.Until}}. You can still read it.{{if .Note}}\nReason: {{.Note}}{{end}}",
+        "no_media": "You cannot send media, stickers or links in the chat “{{.Chat}}” until {{.Until}}.{{if .Note}}\nReason: {{.Note}}{{end}}",
+        "kick": "You were removed from the chat “{{.Chat}}”. You can come back with an invite.{{if .Note}}\nReason: {{.Note}}{{end}}",
+        "ban": "You are banned from the chat “{{.Chat}}” until {{.Until}}.{{if .Note}}\nReason: {{.Note}}{{end}}",
+        "delete": "Your message in the chat “{{.Chat}}” was deleted.{{if .Note}}\nReason: {{.Note}}{{end}}"
       }
     }
   },

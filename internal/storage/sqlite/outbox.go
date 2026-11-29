@@ -37,6 +37,7 @@ type payloadJSON struct {
 type buttonJSON struct {
 	Text string `json:"text"`
 	URL  string `json:"url"`
+	Data string `json:"data,omitempty"`
 }
 
 func encodePayload(m domain.OutMessage) (string, error) {

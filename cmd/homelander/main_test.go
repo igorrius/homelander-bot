@@ -103,11 +103,25 @@ func (f *fakeTelegram) RestrictChatMember(int64, int64, gotgbot.ChatPermissions,
 	return true, nil
 }
 
-func (f *fakeTelegram) BanChatMember(int64, int64, *gotgbot.BanChatMemberOpts) (bool, error) { return true, nil }
+func (f *fakeTelegram) BanChatMember(int64, int64, *gotgbot.BanChatMemberOpts) (bool, error) {
+	return true, nil
+}
 
-func (f *fakeTelegram) UnbanChatMember(int64, int64, *gotgbot.UnbanChatMemberOpts) (bool, error) { return true, nil }
+func (f *fakeTelegram) UnbanChatMember(int64, int64, *gotgbot.UnbanChatMemberOpts) (bool, error) {
+	return true, nil
+}
 
-func (f *fakeTelegram) DeleteMessages(int64, []int64, *gotgbot.DeleteMessagesOpts) (bool, error) { return true, nil }
+func (f *fakeTelegram) DeleteMessages(int64, []int64, *gotgbot.DeleteMessagesOpts) (bool, error) {
+	return true, nil
+}
+
+func (f *fakeTelegram) AnswerCallbackQuery(string, *gotgbot.AnswerCallbackQueryOpts) (bool, error) {
+	return true, nil
+}
+
+func (f *fakeTelegram) EditMessageText(*gotgbot.EditMessageTextOpts) (*gotgbot.Message, bool, error) {
+	return nil, true, nil
+}
 
 func (f *fakeTelegram) push(m *gotgbot.Message) { f.pushUpdate(gotgbot.Update{Message: m}) }
 

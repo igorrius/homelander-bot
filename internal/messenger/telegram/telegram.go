@@ -37,6 +37,8 @@ type API interface {
 	BanChatMember(chatId int64, userId int64, opts *gotgbot.BanChatMemberOpts) (bool, error)
 	UnbanChatMember(chatId int64, userId int64, opts *gotgbot.UnbanChatMemberOpts) (bool, error)
 	DeleteMessages(chatId int64, messageIds []int64, opts *gotgbot.DeleteMessagesOpts) (bool, error)
+	AnswerCallbackQuery(callbackQueryId string, opts *gotgbot.AnswerCallbackQueryOpts) (bool, error)
+	EditMessageText(opts *gotgbot.EditMessageTextOpts) (*gotgbot.Message, bool, error)
 }
 
 // Activator links a Telegram account to the user with the verified phone and
@@ -103,6 +105,7 @@ type Bot struct {
 	act       Activator
 	chats     domain.ChatEvents
 	sink      GroupSink
+	callbacks Callbacks
 	tr        *i18n.Bundle
 	locales   []string
 	publicURL string
@@ -175,6 +178,10 @@ func (b *Bot) reply(chatID int64, text string, markup gotgbot.ReplyMarkup) {
 func (b *Bot) HandleUpdate(ctx context.Context, u gotgbot.Update) {
 	if u.MyChatMember != nil {
 		b.handleMyChatMember(ctx, u.MyChatMember)
+		return
+	}
+	if u.CallbackQuery != nil {
+		b.handleCallback(ctx, u.CallbackQuery)
 		return
 	}
 	m := u.Message

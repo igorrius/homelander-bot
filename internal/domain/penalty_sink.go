@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -121,6 +122,9 @@ func (k *PenaltySink) handle(ctx context.Context, e GroupEvent) error {
 	if err != nil {
 		return k.S.tellAdmin(ctx, admin, issueErrorKey(err), nil)
 	}
+	if p.ConfirmBy != nil {
+		return k.S.askBan(ctx, admin, p)
+	}
 	return k.S.confirmToAdmin(ctx, admin, p, chat)
 }
 
@@ -207,16 +211,76 @@ func (s *PenaltyService) confirmToAdmin(ctx context.Context, u User, p Penalty, 
 	loc := s.adminLocale(ctx, u)
 	data := map[string]any{"Name": p.NameSnapshot, "Kind": s.I18n.T(loc, "bot.penalty.kind."+string(p.Kind), nil, nil),
 		"Chat": chat.Title, "Until": s.until(loc, p), "Warnings": warnings, "Mutes": mutes}
-	return s.tellAdminMsg(ctx, u, OutMessage{Text: s.I18n.T(loc, "bot.penalty.confirmed", data, nil)})
+	m := OutMessage{Text: s.I18n.T(loc, "bot.penalty.confirmed", data, nil)}
+	if p.Kind.lasting() {
+		m.Buttons = []LinkButton{{Text: s.I18n.T(loc, "bot.penalty.button.lift", nil, nil), Data: penaltyButton("lift", p.ID)}}
+	}
+	return s.tellAdminMsg(ctx, u, m)
+}
+
+// askBan asks the admin whether a /ban should really ban: it deletes every
+// message of the person in the chat.
+func (s *PenaltyService) askBan(ctx context.Context, u User, p Penalty) error {
+	loc := s.adminLocale(ctx, u)
+	return s.tellAdminMsg(ctx, u, OutMessage{Text: s.I18n.T(loc, "bot.penalty.banQuestion", nil, nil), Buttons: []LinkButton{
+		{Text: s.I18n.T(loc, "bot.penalty.button.ban", nil, nil), Data: penaltyButton("ban", p.ID)},
+		{Text: s.I18n.T(loc, "bot.penalty.button.muteInstead", nil, nil), Data: penaltyButton("mute", p.ID)},
+	}})
 }
 
 // until is a penalty's end as the bot writes it.
-func (s *PenaltyService) until(loc string, p Penalty) string {
+func (s *PenaltyService) until(loc string, p Penalty) string { return untilText(s.I18n, loc, p) }
+
+func untilText(tr Translator, loc string, p Penalty) string {
 	switch {
 	case !p.Kind.lasting():
 		return ""
 	case p.EndsAt == nil:
-		return s.I18n.T(loc, "bot.penalty.forever", nil, nil)
+		return tr.T(loc, "bot.penalty.forever", nil, nil)
 	}
 	return p.EndsAt.UTC().Format("2006-01-02 15:04 UTC")
+}
+
+// PenaltyNoticeOrigin is the outbox origin of the private notice to a punished person.
+func PenaltyNoticeOrigin(penaltyID int64) string {
+	return "penalty-notice:" + strconv.FormatInt(penaltyID, 10)
+}
+
+// Callback data of the buttons under the bot's private texts to admins.
+func penaltyButton(op string, id int64) string { return "pen:" + op + ":" + strconv.FormatInt(id, 10) }
+
+// OnCallback answers a button an admin pressed under a private text; it
+// returns the short answer to show. ErrNotFound: not one of ours.
+func (s *PenaltyService) OnCallback(ctx context.Context, messenger, fromExternalID, data string) (string, error) {
+	rest, ok := strings.CutPrefix(data, "pen:")
+	if !ok {
+		return "", ErrNotFound
+	}
+	op, raw, _ := strings.Cut(rest, ":")
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return "", ErrNotFound
+	}
+	u, err := s.Issuer(ctx, messenger, fromExternalID)
+	if err != nil {
+		return "", err
+	}
+	a, loc := Actor{UserID: &u.ID}, s.adminLocale(ctx, u)
+	var key string
+	switch op {
+	case "ban", "mute":
+		_, err = s.ConfirmBan(ctx, id, op == "mute", a)
+		key = map[string]string{"ban": "bot.penalty.answer.banned", "mute": "bot.penalty.answer.muted"}[op]
+	case "lift":
+		err, key = s.Lift(ctx, id, nil, a), "bot.penalty.answer.lifted"
+	default:
+		return "", ErrNotFound
+	}
+	switch {
+	case errors.Is(err, ErrConflict), errors.Is(err, ErrNotFound):
+		key = "bot.penalty.answer.stale"
+	case err != nil:
+		return "", err
+	}
+	return s.I18n.T(loc, key, nil, nil), nil
 }

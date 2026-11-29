@@ -12,7 +12,12 @@ type Destination struct {
 }
 
 // LinkButton is a URL button under a message.
-type LinkButton struct{ Text, URL string }
+type LinkButton struct {
+	Text, URL string
+	// Data, when URL is empty, makes it a button the bot answers itself
+	// (Telegram callback data, at most 64 bytes).
+	Data string
+}
 
 // OutMessage is a message to send, already localized. With an image it is a
 // photo and Text is its caption.

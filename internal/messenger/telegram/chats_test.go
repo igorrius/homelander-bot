@@ -127,7 +127,7 @@ func TestAllowedUpdates(t *testing.T) {
 	if err := r.bot.StartWebhook(ctx, "https://example.com/hook", "s"); err != nil {
 		t.Fatal(err)
 	}
-	w := []string{"message", "my_chat_member"}
+	w := []string{"message", "my_chat_member", "callback_query"}
 	if !reflect.DeepEqual(gotPoll, w) || !reflect.DeepEqual(r.api.webhookAllowed, w) {
 		t.Fatalf("polling %v, webhook %v; want %v", gotPoll, r.api.webhookAllowed, w)
 	}

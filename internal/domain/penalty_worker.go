@@ -217,7 +217,7 @@ func (w *PenaltyWorker) carryOut(ctx context.Context, a PenaltyAction, now time.
 // call makes the messenger call one action stands for.
 func (w *PenaltyWorker) call(ctx context.Context, a PenaltyAction, p Penalty, chat Chat) error {
 	if a.Op == OpNotify {
-		return nil // private notices: see notify
+		return w.notify(ctx, p, chat)
 	}
 	m, ok := w.Moderators[chat.Messenger]
 	if !ok {
@@ -253,6 +253,21 @@ func (w *PenaltyWorker) call(ctx context.Context, a PenaltyAction, p Penalty, ch
 		return m.Unban(ctx, chat.ExternalID, p.ExternalUserID)
 	}
 	return nil
+}
+
+// notify queues the private notice to the punished person. Who gave the
+// penalty is never said. A person who never started the bot cannot be
+// reached; the outbox row then fails and the penalty page shows it.
+func (w *PenaltyWorker) notify(ctx context.Context, p Penalty, chat Chat) error {
+	n := w.Notifier
+	loc := "uk"
+	if n.DefaultLocale != nil {
+		loc = n.DefaultLocale(ctx)
+	}
+	data := map[string]any{"Chat": chat.Title, "Until": untilText(n.I18n, loc, p), "Note": p.Note}
+	text := n.I18n.T(loc, "bot.penalty.notice."+string(p.Kind), data, nil)
+	_, err := n.SendPrivate(ctx, p.Messenger, p.ExternalUserID, OutMessage{Text: text}, PenaltyNoticeOrigin(p.ID))
+	return err
 }
 
 // effective is what the person may send in a chat now, and when Telegram

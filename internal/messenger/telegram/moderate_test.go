@@ -23,6 +23,8 @@ type modCalls struct {
 	deletes     [][]int64
 	modErr      error
 	userMembers map[[2]int64]gotgbot.ChatMember
+	answers     []string
+	edits       []string
 }
 
 func (f *fakeAPI) RestrictChatMember(chat, user int64, p gotgbot.ChatPermissions, o *gotgbot.RestrictChatMemberOpts) (bool, error) {
