@@ -3,6 +3,7 @@ import { IconAlertTriangle, IconChevronDown, IconChevronRight, IconMessages } fr
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useChatAction, useChats, useLabels, useRenameTopic } from '../../api/chats'
+import { useModuleEnabled } from '../../api/modules'
 import type { Chat, Label, LabelTargetType, Topic } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
@@ -48,6 +49,7 @@ function ChatCard({ chat, labels, onLabels, onRename }: { chat: Chat; labels: La
   const { t, i18n } = useTranslation()
   const action = useChatAction()
   const left = chat.state === 'left'
+  const moderation = useModuleEnabled('penalties') === true
   return (
     <Card withBorder padding="md" data-chat data-testid="chat-card">
       <Stack gap="sm">
@@ -84,6 +86,9 @@ function ChatCard({ chat, labels, onLabels, onRename }: { chat: Chat; labels: La
         {left && <Text size="sm" c="dimmed">{t('admin.chats.leftWarning')}</Text>}
         {chat.state !== 'left' && !chat.canSend && chat.botStatus !== 'unknown' && (
           <Alert color="orange" icon={<IconAlertTriangle size={16} />} p="xs">{t('admin.chats.cannotSend')}</Alert>
+        )}
+        {moderation && chat.state === 'accepted' && chat.kind !== 'channel' && (!chat.canRestrict || !chat.canDelete) && (
+          <Alert color="orange" icon={<IconAlertTriangle size={16} />} p="xs">{t('admin.chats.noModerationRights')}</Alert>
         )}
         {action.isError && <Alert color="red" p="xs">{errorText(t, action.error)}</Alert>}
         <Group gap="xs">

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes, chat, labels, yard } from '../../test/fixtures'
+import { adminRoutes, chat, labels, penaltiesModule, yard } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
 const routes = (chats = [chat(), yard]) => ({
@@ -78,6 +78,21 @@ describe('ChatsPage', () => {
     mockApi(routes([chat({ state: 'accepted', canSend: false, botStatus: 'restricted' })]))
     renderApp('/admin/chats')
     expect(await screen.findByText(uk.admin.chats.cannotSend)).toBeInTheDocument()
+  })
+
+  it('warns about missing moderation rights while penalties are on', async () => {
+    const weak = chat({ id: 3, title: 'Weak bot', kind: 'supergroup', state: 'accepted', botStatus: 'administrator', canRestrict: false, canDelete: true })
+    mockApi({ ...routes([weak]), 'GET /admin/modules': { body: [penaltiesModule({ enabled: true })] } })
+    renderApp('/admin/chats')
+    expect(await screen.findByText(uk.admin.chats.noModerationRights)).toBeInTheDocument()
+  })
+
+  it('says nothing about moderation rights while penalties are off', async () => {
+    const weak = chat({ id: 3, title: 'Weak bot', kind: 'supergroup', state: 'accepted', botStatus: 'administrator', canRestrict: false, canDelete: true })
+    mockApi({ ...routes([weak]), 'GET /admin/modules': { body: [penaltiesModule()] } })
+    renderApp('/admin/chats')
+    await screen.findByText('Weak bot')
+    expect(screen.queryByText(uk.admin.chats.noModerationRights)).not.toBeInTheDocument()
   })
 
   it('keeps left chats in a collapsed block with who added the bot', async () => {

@@ -152,6 +152,12 @@ func (n *Notifier) SendToLabels(ctx context.Context, labelIDs []int64, m OutMess
 	return ids, nil
 }
 
+// SendPrivate queues m for a person's private chat with the bot, also for
+// people who are not registered (the chat id is their messenger id).
+func (n *Notifier) SendPrivate(ctx context.Context, messenger, chatID string, m OutMessage, origin string) (int64, error) {
+	return n.add(ctx, destination{messenger, Destination{ChatID: chatID}, 0}, m, origin, nil, nil)
+}
+
 // SendToUser queues m for the user's linked messenger account; false when there is none.
 func (n *Notifier) SendToUser(ctx context.Context, userID int64, m OutMessage, origin string) (bool, error) {
 	chans, err := n.R.Channels.ListByUser(ctx, userID)

@@ -290,6 +290,18 @@ func TestBotRightsChanged(t *testing.T) {
 	}
 }
 
+func TestBotRightsChangedStoresModeration(t *testing.T) {
+	c := newChatEnv(t)
+	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, domain.BotRights{Status: domain.BotAdministrator, CanSend: true, CanRestrict: true}))
+	if ch := c.chat(oldGroup); !ch.CanRestrict || ch.CanDelete {
+		t.Fatalf("after add = %+v", ch)
+	}
+	c.must(c.chats.BotRightsChanged(ctx, group(oldGroup), domain.BotRights{Status: domain.BotAdministrator, CanSend: true, CanDelete: true}))
+	if ch := c.chat(oldGroup); ch.CanRestrict || !ch.CanDelete {
+		t.Fatalf("after change = %+v", ch)
+	}
+}
+
 func TestUpgradeByNonAdminKeepsBot(t *testing.T) {
 	for _, order := range []string{"added-then-moved", "moved-then-added"} {
 		t.Run(order, func(t *testing.T) {

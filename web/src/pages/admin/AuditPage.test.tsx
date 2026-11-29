@@ -42,6 +42,15 @@ describe('AuditPage', () => {
     expect(link.closest('td')!.textContent).toContain(i18n.t('admin.audit.viaMcp', { client: 'Claude' }))
   })
 
+  it('names a module acting by itself', async () => {
+    const byModule = [{ ...base, id: 8, at: '2026-11-29T10:00:00Z', action: 'penalty.expired', target: 'penalty:1', actorService: 'penalties' }]
+    mockApi({ ...adminRoutes, 'GET /admin/audit': { body: { items: byModule, total: 1 } } })
+    renderApp('/admin/audit')
+    expect(await screen.findByText(i18n.t('admin.audit.moduleActor', { name: uk.modules.penalties.name }))).toBeInTheDocument()
+    expect(screen.getByText(uk.audit.action.penalty.expired)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'penalty:1' })).toHaveAttribute('href', '/admin/modules/penalties/1')
+  })
+
   it('names houses and statuses with links', async () => {
     const named = [
       { ...base, id: 3, at: '2026-11-21T09:00:00Z', action: 'house.created', target: 'house:2', targetName: 'House B' },

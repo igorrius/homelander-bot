@@ -43,6 +43,11 @@ chat then waits in **Chats** as **new** until an admin accepts it.
 
 If the bot is restricted so that it cannot send, **Chats** shows a warning on that chat.
 
+With the **Penalties** module on, a community group or forum also needs the rights **Ban users**
+and **Delete messages**; **Chats** warns about chats where one is missing. Mute and media
+restrictions work only in supergroups (every forum is one); in a basic group only warnings and
+message deletion work.
+
 ## 4. Check that it works
 
 1. As an admin of the system, add the bot to a test group. It appears in **Chats** as **accepted**.
@@ -72,3 +77,27 @@ one-hour link to the registration form with the number already filled in. After 
 approves the application, the person can log in at once; the bot tells them about the decision.
 Links in bot messages are buttons when `PUBLIC_URL` is `https`, plain text otherwise (local
 development).
+
+## Penalties
+
+Turn the module on in **Settings → Modules**. A Homelander admin (an active admin with a linked
+Telegram account) replies to the offending message in the chat with a command. The bot deletes the
+command at once, carries out the penalty, and answers only in the admin's private chat; it never
+writes in the group. Commands from anyone else are deleted silently.
+
+| Command | What it does |
+|---|---|
+| `/mute 24h [note]` | The person reads but cannot write until the time is up (`30m`, `2h`, `1d`, `7d`, `forever`; at least 5 minutes). |
+| `/media 2h [note]` | Text only: no photos, videos, stickers or links. |
+| `/warn [note]` | A warning; nothing is restricted. |
+| `/del` | Deletes the replied message. |
+| `/purge 6` | Deletes the person's messages of the last 6 hours (at most 48: Telegram cannot delete older ones). |
+| `/kick [note]` | Removes the person; they may come back by an invite. |
+| `/ban [7d] [note]` | Asks you privately first: a ban deletes **every** message of the person in the chat. You can choose a mute for the same time instead. The question is open for 10 minutes. |
+| `/lift` | Lifts the person's active penalties in this chat. |
+
+- Turn **Remain anonymous** off: the bot cannot tell who an anonymous admin is and ignores their commands.
+- Chat owners and chat admins cannot be penalised.
+- The person gets a private notice (without your name) if they have ever started the bot.
+- Penalties end by themselves. An unmute done by hand in Telegram is recorded as "lifted in Telegram".
+- Everything is in **Penalties** in the admin panel and on the person's user card.

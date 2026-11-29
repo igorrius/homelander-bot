@@ -34,6 +34,12 @@ type API interface {
 	DeleteMyCommands(opts *gotgbot.DeleteMyCommandsOpts) (bool, error)
 	LeaveChat(chatId int64, opts *gotgbot.LeaveChatOpts) (bool, error)
 	GetChatMember(chatId int64, userId int64, opts *gotgbot.GetChatMemberOpts) (gotgbot.ChatMember, error)
+	RestrictChatMember(chatId int64, userId int64, permissions gotgbot.ChatPermissions, opts *gotgbot.RestrictChatMemberOpts) (bool, error)
+	BanChatMember(chatId int64, userId int64, opts *gotgbot.BanChatMemberOpts) (bool, error)
+	UnbanChatMember(chatId int64, userId int64, opts *gotgbot.UnbanChatMemberOpts) (bool, error)
+	DeleteMessages(chatId int64, messageIds []int64, opts *gotgbot.DeleteMessagesOpts) (bool, error)
+	AnswerCallbackQuery(callbackQueryId string, opts *gotgbot.AnswerCallbackQueryOpts) (bool, error)
+	EditMessageText(opts *gotgbot.EditMessageTextOpts) (*gotgbot.Message, bool, error)
 	PinChatMessage(chatId int64, messageId int64, opts *gotgbot.PinChatMessageOpts) (bool, error)
 }
 
@@ -49,8 +55,36 @@ type Activator interface {
 type GroupMessage struct {
 	ChatID, ChatTitle, MessageID, ThreadID               string // ThreadID: forum topic, "" outside topics
 	FromExternalID, FromUsername, FromName, LanguageCode string
-	Text                                                 string
+	FromBot                                              bool
+	AnonymousAdmin                                       bool   // posted on behalf of the chat
+	Text                                                 string // the text, or a media caption
+	Kind                                                 string // text, photo, video, sticker, voice, document, other
 	At                                                   time.Time
+	Reply                                                *GroupMessage // the replied message, one level deep
+}
+
+// Event is the message as the domain sees it.
+func (g GroupMessage) Event() domain.GroupEvent {
+	e := domain.GroupEvent{Messenger: Type, ChatID: g.ChatID, MessageID: g.MessageID, ThreadID: g.ThreadID,
+		FromExternalID: g.FromExternalID, FromName: g.FromName, FromUsername: g.FromUsername, FromBot: g.FromBot,
+		AnonymousAdmin: g.AnonymousAdmin, Text: g.Text, Kind: g.Kind, At: g.At}
+	if g.Reply != nil {
+		r := g.Reply.Event()
+		e.Reply = &r
+	}
+	return e
+}
+
+// EventSink passes group messages to a domain sink.
+type EventSink struct {
+	Sink interface {
+		OnGroupEvent(ctx context.Context, e domain.GroupEvent)
+	}
+}
+
+// OnGroupMessage hands m over as a domain event.
+func (s EventSink) OnGroupMessage(ctx context.Context, m GroupMessage) {
+	s.Sink.OnGroupEvent(ctx, m.Event())
 }
 
 // GroupSink receives group messages.
@@ -73,6 +107,8 @@ type Bot struct {
 	act       Activator
 	chats     domain.ChatEvents
 	sink      GroupSink
+	callbacks Callbacks
+	members   Members
 	tr        *i18n.Bundle
 	locales   []string
 	publicURL string
@@ -124,6 +160,9 @@ func NewWithLocales(api API, act Activator, chats domain.ChatEvents, sink GroupS
 // Type returns "telegram".
 func (b *Bot) Type() string { return Type }
 
+// Username is the bot's Telegram username.
+func (b *Bot) Username() string { return b.username }
+
 // BotURL is the public link to the bot.
 func (b *Bot) BotURL() string { return "https://t.me/" + b.username }
 
@@ -149,6 +188,14 @@ func (b *Bot) HandleUpdate(ctx context.Context, u gotgbot.Update) {
 		b.handleMyChatMember(ctx, u.MyChatMember)
 		return
 	}
+	if u.ChatMember != nil {
+		b.handleChatMember(ctx, u.ChatMember)
+		return
+	}
+	if u.CallbackQuery != nil {
+		b.handleCallback(ctx, u.CallbackQuery)
+		return
+	}
 	m := u.Message
 	if m == nil {
 		return
@@ -163,17 +210,52 @@ func (b *Bot) HandleUpdate(ctx context.Context, u gotgbot.Update) {
 	}
 }
 
+// anonymousAdminID is GroupAnonymousBot, the sender of messages admins post on behalf of the chat.
+const anonymousAdminID = 1087968824
+
 func groupMessage(m *gotgbot.Message) GroupMessage {
 	g := GroupMessage{
 		ChatID: strconv.FormatInt(m.Chat.Id, 10), ChatTitle: m.Chat.Title, MessageID: strconv.FormatInt(m.MessageId, 10),
-		FromExternalID: strconv.FormatInt(m.From.Id, 10), FromUsername: m.From.Username,
-		FromName: strings.TrimSpace(m.From.FirstName + " " + m.From.LastName), LanguageCode: m.From.LanguageCode,
-		Text: m.Text, At: time.Unix(m.Date, 0).UTC(),
+		Text: m.Text, Kind: messageKind(m), At: time.Unix(m.Date, 0).UTC(),
+	}
+	if g.Text == "" {
+		g.Text = m.Caption
+	}
+	if m.From != nil {
+		g.FromExternalID, g.FromUsername = strconv.FormatInt(m.From.Id, 10), m.From.Username
+		g.FromName = strings.TrimSpace(m.From.FirstName + " " + m.From.LastName)
+		g.LanguageCode, g.FromBot = m.From.LanguageCode, m.From.IsBot
+		g.AnonymousAdmin = m.From.Id == anonymousAdminID || (m.SenderChat != nil && m.SenderChat.Id == m.Chat.Id)
 	}
 	if m.IsTopicMessage && m.MessageThreadId != 0 {
 		g.ThreadID = strconv.FormatInt(m.MessageThreadId, 10)
 	}
+	// In a forum a message that replies to nothing points at its topic's
+	// creation; that is not a reply.
+	if r := m.ReplyToMessage; r != nil && r.ForumTopicCreated == nil {
+		rg := groupMessage(r)
+		rg.Reply = nil
+		g.Reply = &rg
+	}
 	return g
+}
+
+func messageKind(m *gotgbot.Message) string {
+	switch {
+	case m.Text != "":
+		return "text"
+	case len(m.Photo) > 0:
+		return "photo"
+	case m.Video != nil || m.Animation != nil || m.VideoNote != nil:
+		return "video"
+	case m.Sticker != nil:
+		return "sticker"
+	case m.Voice != nil || m.Audio != nil:
+		return "voice"
+	case m.Document != nil:
+		return "document"
+	}
+	return "other"
 }
 
 func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {

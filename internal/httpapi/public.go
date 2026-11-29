@@ -23,6 +23,7 @@ type API struct {
 	Modules     *domain.ModuleService
 	Feed        *domain.FeedService
 	SimplePages *domain.SimplePageService
+	Penalties   *domain.PenaltyService
 	Backups     *domain.BackupService
 	MCPAuth     *domain.McpAuthService
 	Limits      *ratelimit.Limiter // nil disables the OAuth endpoint limits

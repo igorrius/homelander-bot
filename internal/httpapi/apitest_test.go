@@ -100,9 +100,10 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	modules := &domain.ModuleService{R: r, Now: clock}
 	feed := &domain.FeedService{R: r, Now: clock, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: defLocale, PublicURL: "https://example.com"}
+	penalties := &domain.PenaltyService{R: r, Now: clock, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: defLocale}
 	simplePages := &domain.SimplePageService{R: r, Now: clock, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		Locales: locs, DefaultLocale: defLocale, PublicURL: "https://example.com"}
-	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def()}
+	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -124,6 +125,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Modules:     modules,
 		Feed:        feed,
 		SimplePages: simplePages,
+		Penalties:   penalties,
 		Pages:       &domain.PageService{R: r, Now: clock, Secret: secret},
 		Auth: &domain.AuthService{R: r, Now: clock, Limits: limits, Secret: secret,
 			Region: "UA", Messenger: e.msgr, I18n: tr, CodeTTL: 5 * time.Minute, MaxAttempts: 5,

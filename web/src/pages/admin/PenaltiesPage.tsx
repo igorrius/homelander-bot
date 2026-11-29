@@ -1,0 +1,77 @@
+import { Alert, Card, Code, List, Loader, Stack, Tabs, Text } from '@mantine/core'
+import { IconGavel, IconHistory, IconShieldCheck } from '@tabler/icons-react'
+import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
+import { usePenalties } from '../../api/penalties'
+import { EmptyState } from '../../components/EmptyState'
+import { PageHeader } from '../../components/PageHeader'
+import { errorText } from '../../lib/errors'
+import { ModuleGate } from './ModuleOff'
+import { PenaltyTable } from './PenaltyTable'
+
+type Tab = 'active' | 'history'
+
+const commands = ['/mute 24h', '/media 2h', '/ban 7d', '/kick', '/warn', '/del', '/purge 6', '/lift']
+
+/** How penalties are given in phase 1: by replying in the chat. */
+function HowTo() {
+  const { t } = useTranslation()
+  return (
+    <Card withBorder padding="md" maw={720}>
+      <Stack gap="xs">
+        <Text fw={600}>{t('admin.penalties.howTo.title')}</Text>
+        <Text size="sm">{t('admin.penalties.howTo.text')}</Text>
+        <List size="sm" spacing={4}>
+          {commands.map((c) => (
+            <List.Item key={c}>
+              <Code>{c}</Code> — {t(`admin.penalties.howTo.cmd.${c.slice(1).split(' ')[0]}`)}
+            </List.Item>
+          ))}
+        </List>
+        <Text size="xs" c="dimmed">{t('admin.penalties.howTo.rights')}</Text>
+      </Stack>
+    </Card>
+  )
+}
+
+function ListTab({ active }: { active: boolean }) {
+  const { t } = useTranslation()
+  const q = usePenalties(active)
+  if (q.isPending) return <Loader />
+  if (q.isError) return <Alert color="red">{errorText(t, q.error)}</Alert>
+  if (q.data.items.length === 0) {
+    return (
+      <Stack>
+        <EmptyState icon={IconShieldCheck} title={t(active ? 'admin.penalties.empty.title' : 'admin.penalties.empty.history')} />
+        {active && <HowTo />}
+      </Stack>
+    )
+  }
+  return <PenaltyTable items={q.data.items} canLift />
+}
+
+/** The penalties module's admin page: active penalties and the history. */
+export function PenaltiesPage() {
+  const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = params.get('tab') === 'history' ? 'history' : 'active'
+  return (
+    <Stack>
+      <PageHeader icon={IconGavel} title={t('admin.penalties.title')} description={t('admin.penalties.description')} />
+      <ModuleGate code="penalties">
+        <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'active' }, { replace: true })} keepMounted={false}>
+          <Tabs.List mb="lg">
+            <Tabs.Tab value="active" leftSection={<IconGavel size={16} />}>{t('admin.penalties.tabs.active')}</Tabs.Tab>
+            <Tabs.Tab value="history" leftSection={<IconHistory size={16} />}>{t('admin.penalties.tabs.history')}</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="active">
+            <ListTab active />
+          </Tabs.Panel>
+          <Tabs.Panel value="history">
+            <ListTab active={false} />
+          </Tabs.Panel>
+        </Tabs>
+      </ModuleGate>
+    </Stack>
+  )
+}

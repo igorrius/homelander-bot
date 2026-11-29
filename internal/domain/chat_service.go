@@ -127,6 +127,7 @@ func (s *ChatService) BotAdded(ctx context.Context, c ChatInfo, addedBy string, 
 		}
 		applyInfo(&ch, c)
 		ch.BotStatus, ch.CanSend, ch.LastSeenAt, ch.LeftAt = r.Status, r.CanSend, now, nil
+		ch.CanRestrict, ch.CanDelete = r.CanRestrict, r.CanDelete
 		ch.AddedByExternalID, ch.AddedByUserID = addedBy, adminID
 		accepted := false
 		switch {
@@ -171,6 +172,7 @@ func (s *ChatService) BotRightsChanged(ctx context.Context, c ChatInfo, r BotRig
 		ch.LastSeenAt = s.Now()
 		if ch.State != ChatLeft { // a late update must not revive a chat the bot left
 			ch.BotStatus, ch.CanSend = r.Status, r.CanSend
+			ch.CanRestrict, ch.CanDelete = r.CanRestrict, r.CanDelete
 		}
 		return s.R.Chats.Update(ctx, &ch)
 	})
@@ -196,6 +198,7 @@ func (s *ChatService) BotRemoved(ctx context.Context, c ChatInfo) error {
 func (s *ChatService) setLeft(ctx context.Context, ch *Chat) error {
 	now := s.Now()
 	ch.State, ch.LeftAt, ch.LeaveAt, ch.BotStatus, ch.CanSend = ChatLeft, &now, nil, BotUnknown, false
+	ch.CanRestrict, ch.CanDelete = false, false
 	return s.R.Chats.Update(ctx, ch)
 }
 

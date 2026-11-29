@@ -119,9 +119,11 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	modules := &domain.ModuleService{R: repos, Now: now}
 	feed := &domain.FeedService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
+	penalties := &domain.PenaltyService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr,
+		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	pagesSvc := &domain.SimplePageService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		Locales: config.SupportedLocales, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
-	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def()}
+	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
@@ -137,13 +139,20 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	messengers := domain.Messengers{}
 	chats := &domain.ChatService{R: repos, Now: now, Messengers: messengers, Log: log, LeaveGrace: leaveGrace}
-	bot, err := telegram.NewWithLocales(tgAPI, auth, chats, telegram.NopSink{}, tr, config.SupportedLocales, cfg.PublicURL.String(), log)
+	penaltySink := &domain.PenaltySink{S: penalties, Log: log}
+	bot, err := telegram.NewWithLocales(tgAPI, auth, chats, telegram.EventSink{Sink: penaltySink}, tr, config.SupportedLocales, cfg.PublicURL.String(), log)
 	if err != nil {
 		return err
 	}
 	messengers[telegram.Type] = bot
+	moderators := map[string]domain.Moderator{telegram.Type: bot}
+	penaltySink.Moderators, penaltySink.BotUsername = moderators, bot.Username()
+	bot.SetCallbacks(penalties)
+	bot.SetMembers(penalties)
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	notifier.Wake = worker.Wake
+	penaltyWorker := domain.NewPenaltyWorker(repos, now, moderators, notifier, log)
+	penalties.Wake = penaltyWorker.Wake
 	bot.SetRules(pagesSvc)
 	if err := bot.SetCommands(ctx); err != nil {
 		log.Warn("telegram command menu not set", "err", err)
@@ -185,7 +194,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		updates = updatecheck.New(buildinfo.Version, buildinfo.RepoURL, log)
 	}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
 	httpapi.RegisterPublic(server, api)
 	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)
@@ -227,6 +236,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	go cleanup(ctx, auth, users, notifier, log)
 	go worker.Run(ctx)
+	go penaltyWorker.Run(ctx)
 	go leaveDue(ctx, chats, log)
 	if cfg.BackupDisabled {
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")

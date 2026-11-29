@@ -11,15 +11,19 @@ type AuditEntry struct {
 	ID          int64
 	At          time.Time
 	ActorUserID *int64
-	Action      string
-	Target      string
-	Details     map[string]any
-	IP          string
+	// ActorService is the code of a module that acted by itself (its service
+	// account); empty for people and the bot.
+	ActorService string
+	Action       string
+	Target       string
+	Details      map[string]any
+	IP           string
 }
 
 // AuditFilter narrows an audit listing; TargetUserID selects "user:<id>".
 type AuditFilter struct {
 	TargetUserID *int64
+	Target       string // one exact target, e.g. "penalty:3"
 	Limit        int
 	Offset       int
 }

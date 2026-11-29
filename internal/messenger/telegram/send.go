@@ -31,7 +31,11 @@ func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage
 	if len(m.Buttons) > 0 {
 		kb := gotgbot.InlineKeyboardMarkup{}
 		for _, btn := range m.Buttons {
-			kb.InlineKeyboard = append(kb.InlineKeyboard, []gotgbot.InlineKeyboardButton{{Text: btn.Text, Url: btn.URL}})
+			b := gotgbot.InlineKeyboardButton{Text: btn.Text, Url: btn.URL}
+			if btn.URL == "" {
+				b.CallbackData = btn.Data
+			}
+			kb.InlineKeyboard = append(kb.InlineKeyboard, []gotgbot.InlineKeyboardButton{b})
 		}
 		markup = kb
 	}

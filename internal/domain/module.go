@@ -63,5 +63,8 @@ func ModuleOf(owner string) string {
 	return code
 }
 
+// ModuleActor is a module acting by itself: the audit shows it under the module's name.
+func ModuleActor(code string) Actor { return Actor{Service: code} }
+
 // ModuleTarget is the audit target of a module.
 func ModuleTarget(code string) string { return "module:" + code }

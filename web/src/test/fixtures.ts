@@ -1,4 +1,5 @@
 import type { AdminModule, AdminPost, AdminUser, CabinetModule, CabinetPost, Chat, DataItem, DataRow, House, Label, Me, MyHome, RegisterOptions, ResidencyStatus, Site, UserCard } from '../api/types'
+import type { Penalty } from '../api/penalties'
 
 // Synthetic data only: no real names, phones or addresses.
 export const site: Site = {
@@ -82,6 +83,14 @@ export function feedModule(over: Partial<AdminModule> = {}): AdminModule {
   }
 }
 
+/** The penalties module in the admin "Modules" section (off by default). */
+export function penaltiesModule(over: Partial<AdminModule> = {}): AdminModule {
+  return {
+    code: 'penalties', nameKey: 'modules.penalties.name', descriptionKey: 'modules.penalties.description', enabled: false,
+    defaultEnabled: false, updatedAt: null, updatedBy: null, ...over,
+  }
+}
+
 /** Routes for a resident session in the cabinet (no module turned on). */
 export const residentRoutes = {
   ...publicRoutes,
@@ -118,7 +127,7 @@ export function cabinetPost(over: Partial<CabinetPost> = {}): CabinetPost {
 /** A chat the bot is in that nobody accepted yet. */
 export function chat(over: Partial<Chat> = {}): Chat {
   return {
-    id: 1, messenger: 'telegram', kind: 'group', title: 'log', isForum: false, state: 'new', botStatus: 'member', canSend: true,
+    id: 1, messenger: 'telegram', kind: 'group', title: 'log', isForum: false, state: 'new', botStatus: 'member', canSend: true, canRestrict: false, canDelete: false,
     addedBy: { externalId: '', userId: null }, leaveAt: null, leftAt: null, firstSeenAt: '2026-11-27T10:00:00Z',
     lastSeenAt: '2026-11-27T10:00:00Z', labelIds: [], topics: [], ...over,
   }
@@ -149,3 +158,14 @@ export const contactRows: DataRow[] = [
   { id: 7, position: 0, cells: { name: 'Office', phone: '+380 44 000 00 00' } },
   { id: 8, position: 1, cells: { name: 'Guard' } },
 ]
+
+/** A penalty as the admin list shows it: an active 24-hour mute in "Our yard". */
+export function penalty(over: Partial<Penalty> = {}): Penalty {
+  return {
+    id: 7, kind: 'mute', state: 'active',
+    person: { messenger: 'telegram', externalId: '2000001', name: 'Test Person', username: 'tester', userId: null },
+    chats: [{ id: 70, chatId: 2, title: 'Our yard', state: 'active', endsAt: '2026-11-28T12:00:00Z', liftedAt: null, liftedBy: null, liftReason: '' }],
+    startsAt: '2026-11-27T12:00:00Z', endsAt: '2026-11-28T12:00:00Z', note: 'rude', issuedBy: { id: 1, name: 'Adam Admin' },
+    issuedVia: 'telegram', createdAt: '2026-11-27T12:00:00Z', ...over,
+  }
+}

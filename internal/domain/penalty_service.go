@@ -1,0 +1,352 @@
+package domain
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+)
+
+// BanConfirmWindow is how long a /ban from a chat waits for the admin's answer.
+const BanConfirmWindow = 10 * time.Minute
+
+// IssueRequest is a penalty to give.
+type IssueRequest struct {
+	Kind                      PenaltyKind
+	Messenger, ExternalUserID string
+	Name, Username            string
+	ChatIDs                   []int64        // our chat ids
+	Duration                  *time.Duration // nil = forever (mute, no_media, ban) or not timed
+	Note                      string
+	Evidence                  *Evidence
+	DeleteMessageIDs          []string // the replied message, or the purged ones
+	SourceChatID              *int64
+	SourceMessageID           string
+	Via                       string // ViaTelegram | ViaPanel
+}
+
+// PenaltyService gives, confirms and lifts penalties; the PenaltyWorker
+// carries out what it queues.
+type PenaltyService struct {
+	R             Repos
+	Now           Clock
+	Modules       *ModuleService
+	Notifier      *Notifier
+	I18n          Translator
+	DefaultLocale func(ctx context.Context) string
+	PublicURL     string
+	Wake          func() // tells the worker there is work; may be nil
+}
+
+// Def is the penalties module's registry entry.
+func (s *PenaltyService) Def() ModuleDef {
+	return ModuleDef{Code: PenaltiesCode, NameKey: "modules.penalties.name", DescriptionKey: "modules.penalties.description"}
+}
+
+func (s *PenaltyService) wake() {
+	if s.Wake != nil {
+		s.Wake()
+	}
+}
+
+// Issuer returns the Homelander admin behind a messenger account; ErrForbidden
+// unless the account is linked to an active admin.
+func (s *PenaltyService) Issuer(ctx context.Context, messenger, externalUserID string) (User, error) {
+	ch, err := s.R.Channels.GetByExternal(ctx, messenger, externalUserID)
+	if errors.Is(err, ErrNotFound) {
+		return User{}, ErrForbidden
+	} else if err != nil {
+		return User{}, err
+	}
+	return s.admin(ctx, &ch.UserID)
+}
+
+func (s *PenaltyService) admin(ctx context.Context, id *int64) (User, error) {
+	if id == nil {
+		return User{}, ErrForbidden
+	}
+	u, err := s.R.Users.Get(ctx, *id)
+	if errors.Is(err, ErrNotFound) {
+		return User{}, ErrForbidden
+	} else if err != nil {
+		return User{}, err
+	}
+	if !u.IsAdmin || u.Status != StatusActive {
+		return User{}, ErrForbidden
+	}
+	return u, nil
+}
+
+func (s *PenaltyService) audit(ctx context.Context, a Actor, action string, p Penalty, details map[string]any) error {
+	return penaltyAudit(ctx, s.R, s.Now(), a, action, p, details)
+}
+
+func (s *PenaltyService) queue(ctx context.Context, rowID int64, op string, messageIDs []string) error {
+	now := s.Now()
+	return s.R.Penalties.AddAction(ctx, &PenaltyAction{PenaltyChatID: rowID, Op: op, MessageIDs: messageIDs,
+		State: OutboxPending, NextAttemptAt: now, CreatedAt: now})
+}
+
+func (s *PenaltyService) validate(ctx context.Context, req IssueRequest) ([]Chat, error) {
+	v := validation{}
+	if !req.Kind.valid() {
+		v.add("kind", "invalid")
+	}
+	if req.ExternalUserID == "" || req.Messenger == "" {
+		v.add("person", "required")
+	}
+	if req.Via != ViaTelegram && req.Via != ViaPanel {
+		v.add("via", "invalid")
+	}
+	if req.Duration != nil && *req.Duration < MinPenaltyDuration {
+		v.add("duration", "invalid")
+	}
+	if len(req.ChatIDs) == 0 {
+		v.add("chats", "required")
+	}
+	chats := make([]Chat, 0, len(req.ChatIDs))
+	for _, id := range req.ChatIDs {
+		ch, err := s.R.Chats.Get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			v.add("chats", "invalid")
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		switch {
+		case ch.State != ChatAccepted || ch.Messenger != req.Messenger || ch.Kind == ChatKindChannel:
+			v.add("chats", "invalid")
+		case ch.Kind == ChatKindGroup && req.Kind.needsSupergroup():
+			v.add("kind", "needs_supergroup")
+		case req.Kind.needsSupergroup() && !ch.CanRestrict:
+			v.add("rights", "no_restrict")
+		case req.Kind == PenaltyDelete && !ch.CanDelete:
+			v.add("rights", "no_delete")
+		}
+		chats = append(chats, ch)
+	}
+	return chats, v.err()
+}
+
+// Issue gives a penalty. A ban from a chat waits for the admin's answer
+// (ConfirmBan); everything else is queued for the worker at once.
+func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (Penalty, error) {
+	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
+		return Penalty{}, err
+	}
+	issuer, err := s.admin(ctx, a.UserID)
+	if err != nil {
+		return Penalty{}, err
+	}
+	var p Penalty
+	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		chats, err := s.validate(ctx, req)
+		if err != nil {
+			return err
+		}
+		now := s.Now()
+		p = Penalty{Kind: req.Kind, Messenger: req.Messenger, ExternalUserID: req.ExternalUserID, NameSnapshot: req.Name,
+			UsernameSnapshot: req.Username, StartsAt: now, Note: req.Note, Evidence: req.Evidence, IssuedBy: &issuer.ID,
+			IssuedVia: req.Via, SourceChatID: req.SourceChatID, SourceMessageID: req.SourceMessageID, CreatedAt: now}
+		if req.Kind.lasting() && req.Duration != nil {
+			end := now.Add(*req.Duration)
+			p.EndsAt = &end
+		}
+		pending := req.Kind == PenaltyBan && req.Via == ViaTelegram
+		if pending {
+			by := now.Add(BanConfirmWindow)
+			p.ConfirmBy = &by
+		}
+		if err := s.R.Penalties.Create(ctx, &p); err != nil {
+			return err
+		}
+		for i, ch := range chats {
+			row := PenaltyChat{PenaltyID: p.ID, ChatID: ch.ID, State: PenaltyActive, EndsAt: p.EndsAt}
+			if pending {
+				row.State = PenaltyPending
+			}
+			if err := s.R.Penalties.AddChat(ctx, &row); err != nil {
+				return err
+			}
+			if pending {
+				continue
+			}
+			if err := s.start(ctx, p, &row, req.DeleteMessageIDs, i == 0); err != nil {
+				return err
+			}
+		}
+		if pending {
+			return nil
+		}
+		return s.audit(ctx, a, ActPenaltyIssued, p, map[string]any{"chats": req.ChatIDs, "ends_at": p.EndsAt, "via": req.Via})
+	})
+	if err == nil {
+		s.wake()
+	}
+	return p, err
+}
+
+// start makes a freshly active row take effect: older rows of the same kind
+// give way, and the worker is told what to do.
+func (s *PenaltyService) start(ctx context.Context, p Penalty, row *PenaltyChat, deleteIDs []string, notify bool) error {
+	if p.Kind.lasting() {
+		rows, ps, err := s.R.Penalties.ActiveIn(ctx, row.ChatID, p.Messenger, p.ExternalUserID)
+		if err != nil {
+			return err
+		}
+		now := s.Now()
+		for i, old := range rows {
+			if old.ID == row.ID || ps[i].Kind != p.Kind {
+				continue
+			}
+			old.State, old.LiftedAt, old.LiftReason = PenaltyReplaced, &now, "replaced"
+			if err := s.R.Penalties.UpdateChat(ctx, &old); err != nil {
+				return err
+			}
+		}
+	} else {
+		row.State = PenaltyDone
+		if err := s.R.Penalties.UpdateChat(ctx, row); err != nil {
+			return err
+		}
+	}
+	if len(deleteIDs) > 0 && p.Kind != PenaltyWarning {
+		if err := s.queue(ctx, row.ID, OpDelete, deleteIDs); err != nil {
+			return err
+		}
+	}
+	if p.Kind != PenaltyWarning && p.Kind != PenaltyDelete {
+		if err := s.queue(ctx, row.ID, OpApply, nil); err != nil {
+			return err
+		}
+	}
+	if notify {
+		return s.queue(ctx, row.ID, OpNotify, nil)
+	}
+	return nil
+}
+
+// ConfirmBan answers a /ban waiting in a chat: ban, or mute for the same time instead.
+func (s *PenaltyService) ConfirmBan(ctx context.Context, penaltyID int64, asMute bool, a Actor) (Penalty, error) {
+	if _, err := s.admin(ctx, a.UserID); err != nil {
+		return Penalty{}, err
+	}
+	var p Penalty
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if p, err = s.R.Penalties.Get(ctx, penaltyID); err != nil {
+			return err
+		}
+		rows, err := s.R.Penalties.Chats(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		if p.ConfirmBy == nil || !slices.ContainsFunc(rows, func(r PenaltyChat) bool { return r.State == PenaltyPending }) {
+			return ErrConflict
+		}
+		p.ConfirmBy = nil
+		var deleteIDs []string
+		if asMute {
+			p.Kind = PenaltyMute
+			if p.SourceMessageID != "" {
+				deleteIDs = []string{p.SourceMessageID}
+			}
+		}
+		if err := s.R.Penalties.Update(ctx, &p); err != nil {
+			return err
+		}
+		first := true
+		for i := range rows {
+			if rows[i].State != PenaltyPending {
+				continue
+			}
+			rows[i].State = PenaltyActive
+			if err := s.R.Penalties.UpdateChat(ctx, &rows[i]); err != nil {
+				return err
+			}
+			if err := s.start(ctx, p, &rows[i], deleteIDs, first); err != nil {
+				return err
+			}
+			first = false
+		}
+		return s.audit(ctx, a, ActPenaltyIssued, p, map[string]any{"ends_at": p.EndsAt, "via": p.IssuedVia, "confirmed": true})
+	})
+	if err == nil {
+		s.wake()
+	}
+	return p, err
+}
+
+// Lift ends a penalty early in one chat, or in every chat where it is active (chatID nil).
+func (s *PenaltyService) Lift(ctx context.Context, penaltyID int64, chatID *int64, a Actor) error {
+	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
+		return err
+	}
+	u, err := s.admin(ctx, a.UserID)
+	if err != nil {
+		return err
+	}
+	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		p, err := s.R.Penalties.Get(ctx, penaltyID)
+		if err != nil {
+			return err
+		}
+		rows, err := s.R.Penalties.Chats(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		now, lifted := s.Now(), []int64{}
+		for _, r := range rows {
+			if chatID != nil && r.ChatID != *chatID {
+				continue
+			}
+			switch r.State {
+			case PenaltyActive:
+				r.State = PenaltyLifted
+			case PenaltyPending:
+				r.State = PenaltyCancelled
+			default:
+				continue
+			}
+			r.LiftedBy, r.LiftedAt, r.LiftReason = &u.ID, &now, "admin"
+			if err := s.R.Penalties.UpdateChat(ctx, &r); err != nil {
+				return err
+			}
+			if r.State == PenaltyLifted {
+				if err := s.queue(ctx, r.ID, OpLift, nil); err != nil {
+					return err
+				}
+			}
+			lifted = append(lifted, r.ChatID)
+		}
+		if len(lifted) == 0 {
+			return ErrConflict
+		}
+		return s.audit(ctx, a, ActPenaltyLifted, p, map[string]any{"chats": lifted})
+	})
+	if err == nil {
+		s.wake()
+	}
+	return err
+}
+
+// Recent counts a person's warnings and mutes of the last days.
+func (s *PenaltyService) Recent(ctx context.Context, messenger, externalUserID string, days int) (warnings, mutes int, err error) {
+	ps, _, err := s.R.Penalties.List(ctx, PenaltyFilter{Messenger: messenger, ExternalUserID: externalUserID})
+	if err != nil {
+		return 0, 0, err
+	}
+	since := s.Now().Add(-time.Duration(days) * 24 * time.Hour)
+	for _, p := range ps {
+		if p.CreatedAt.Before(since) || p.ConfirmBy != nil {
+			continue
+		}
+		switch p.Kind {
+		case PenaltyWarning:
+			warnings++
+		case PenaltyMute:
+			mutes++
+		}
+	}
+	return warnings, mutes, nil
+}

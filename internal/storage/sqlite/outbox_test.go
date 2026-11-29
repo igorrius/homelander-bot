@@ -27,7 +27,7 @@ func TestOutboxRoundTrip(t *testing.T) {
 	o := newOutbox(t)
 	sent := t0.Add(time.Minute)
 	it := domain.OutboxItem{Messenger: "telegram", To: domain.Destination{ChatID: "-1001000000001", ThreadID: "7"},
-		Msg:    domain.OutMessage{Text: "📝 New application", Buttons: []domain.LinkButton{{Text: "Open", URL: "https://example.test/admin"}}},
+		Msg:    domain.OutMessage{Text: "📝 New application", Buttons: []domain.LinkButton{{Text: "Open", URL: "https://example.test/admin"}, {Text: "Lift", Data: "pen:lift:1"}}},
 		Origin: "application:1", State: domain.OutboxPending, NextAttemptAt: t0, CreatedAt: t0}
 	if err := o.Add(ctx, &it); err != nil {
 		t.Fatal(err)

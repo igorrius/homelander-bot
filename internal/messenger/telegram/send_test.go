@@ -49,6 +49,18 @@ func TestSendButtonsAsInlineKeyboard(t *testing.T) {
 	}
 }
 
+func TestSendCallbackButton(t *testing.T) {
+	r := newRig(t)
+	m := domain.OutMessage{Text: "x", Buttons: []domain.LinkButton{{Text: "Lift", Data: "pen:lift:5"}}}
+	if err := r.bot.Send(ctx, domain.Destination{ChatID: "1000001"}, m); err != nil {
+		t.Fatal(err)
+	}
+	kb := r.api.messages()[0].opts.ReplyMarkup.(gotgbot.InlineKeyboardMarkup)
+	if b := kb.InlineKeyboard[0][0]; b.CallbackData != "pen:lift:5" || b.Url != "" {
+		t.Fatalf("button = %+v", b)
+	}
+}
+
 func TestSendBadChatID(t *testing.T) {
 	r := newRig(t)
 	err := r.bot.Send(ctx, domain.Destination{ChatID: "abc"}, domain.OutMessage{Text: "x"})

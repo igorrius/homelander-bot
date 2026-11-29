@@ -127,7 +127,7 @@ func TestAllowedUpdates(t *testing.T) {
 	if err := r.bot.StartWebhook(ctx, "https://example.com/hook", "s"); err != nil {
 		t.Fatal(err)
 	}
-	w := []string{"message", "my_chat_member"}
+	w := []string{"message", "my_chat_member", "chat_member", "callback_query"}
 	if !reflect.DeepEqual(gotPoll, w) || !reflect.DeepEqual(r.api.webhookAllowed, w) {
 		t.Fatalf("polling %v, webhook %v; want %v", gotPoll, r.api.webhookAllowed, w)
 	}
@@ -222,4 +222,22 @@ func TestBotOwnLeftMessageIgnored(t *testing.T) {
 		Chat: gotgbot.Chat{Id: -1000000001, Type: "group", Title: "log"}, From: &gotgbot.User{Id: 1000099},
 		LeftChatMember: &gotgbot.User{Id: 1, IsBot: true}}})
 	want(t, r.chats.got())
+}
+
+func TestRightsModeration(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		m             gotgbot.MergedChatMember
+		restrict, del bool
+	}{
+		{"admin restrict only", gotgbot.MergedChatMember{Status: "administrator", CanRestrictMembers: true}, true, false},
+		{"admin delete only", gotgbot.MergedChatMember{Status: "administrator", CanDeleteMessages: true}, false, true},
+		{"creator", gotgbot.MergedChatMember{Status: "creator"}, true, true},
+		{"member", gotgbot.MergedChatMember{Status: "member"}, false, false},
+	} {
+		r := rights(tc.m, "supergroup")
+		if r.CanRestrict != tc.restrict || r.CanDelete != tc.del {
+			t.Errorf("%s: rights = %+v", tc.name, r)
+		}
+	}
 }
