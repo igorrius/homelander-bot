@@ -1,8 +1,8 @@
 # Simple pages module and house chat rules: design
 
 - **Date:** 2026-11-29
-- **Status:** Direction agreed with the owner in a brainstorm on 2026-11-29, including the two
-  follow-up questions from the builder check. This document waits for the owner's approval
+- **Status:** Approved by the owner on 2026-11-29, after a brainstorm that settled the direction and
+  the two follow-up questions from the builder check
 - **Owner:** Igor Artasevych
 - **Builds on:** [resident cabinet, data visibility, base modules and feed](2026-11-28-resident-cabinet-and-feed-design.md),
   [site data, pages and MCP](2026-11-27-site-data-pages-and-mcp-design.md),
