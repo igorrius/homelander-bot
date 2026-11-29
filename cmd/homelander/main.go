@@ -144,6 +144,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	messengers[telegram.Type] = bot
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	notifier.Wake = worker.Wake
+	penaltyWorker := domain.NewPenaltyWorker(repos, now, map[string]domain.Moderator{telegram.Type: bot}, notifier, log)
+	penalties.Wake = penaltyWorker.Wake
 	if err := bot.SetCommands(ctx); err != nil {
 		log.Warn("telegram command menu not set", "err", err)
 	}
@@ -211,6 +213,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	go cleanup(ctx, auth, users, notifier, log)
 	go worker.Run(ctx)
+	go penaltyWorker.Run(ctx)
 	go leaveDue(ctx, chats, log)
 	if cfg.BackupDisabled {
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")

@@ -78,17 +78,7 @@ func (s *PenaltyService) admin(ctx context.Context, id *int64) (User, error) {
 }
 
 func (s *PenaltyService) audit(ctx context.Context, a Actor, action string, p Penalty, details map[string]any) error {
-	if details == nil {
-		details = map[string]any{}
-	}
-	details["kind"] = string(p.Kind)
-	if ch, err := s.R.Channels.GetByExternal(ctx, p.Messenger, p.ExternalUserID); err == nil {
-		details["user_id"] = ch.UserID
-	} else if !errors.Is(err, ErrNotFound) {
-		return err
-	}
-	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action,
-		Target: PenaltyTarget(p.ID), Details: a.AuditDetails(details), IP: a.IP})
+	return penaltyAudit(ctx, s.R, s.Now(), a, action, p, details)
 }
 
 func (s *PenaltyService) queue(ctx context.Context, rowID int64, op string, messageIDs []string) error {
