@@ -83,6 +83,10 @@ func newEnv(t *testing.T) *env {
 		PublicURL: pubURL,
 		Now:       c.Now,
 	}
+	modules := &domain.ModuleService{R: r, Now: c.Now}
+	e.deps.SimplePages = &domain.SimplePageService{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data, Locales: []string{"uk", "en"},
+		DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: pubURL}
+	modules.Defs = []domain.ModuleDef{e.deps.SimplePages.Def()}
 	e.srv = httptest.NewServer(mcpserver.New(e.deps))
 	t.Cleanup(e.srv.Close)
 	e.admin = e.mkUser("+380500000099", func(u *domain.User) { u.IsAdmin, u.IsMCP = true, true })
@@ -378,7 +382,10 @@ func TestMCPPageGuide(t *testing.T) {
 		}
 	}
 	rs, err := s.ListResources(ctx, nil)
-	if err != nil || len(rs.Resources) != 1 || rs.Resources[0].URI != "homelander://guide/page" || rs.Resources[0].MIMEType != "text/markdown" {
+	// The page guide and the simple page guide.
+	if err != nil || len(rs.Resources) != 2 || !slices.ContainsFunc(rs.Resources, func(r *mcp.Resource) bool {
+		return r.URI == "homelander://guide/page" && r.MIMEType == "text/markdown"
+	}) {
 		t.Fatalf("resources = %+v, %v", rs, err)
 	}
 	rr, err := s.ReadResource(ctx, &mcp.ReadResourceParams{URI: "homelander://guide/page"})
