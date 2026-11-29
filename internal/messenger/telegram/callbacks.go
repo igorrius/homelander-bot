@@ -76,6 +76,12 @@ func (b *Bot) handleChatMember(ctx context.Context, u *gotgbot.ChatMemberUpdated
 			Polls: m.CanSendPolls, Media: m.CanSendPhotos || m.CanSendVideos || m.CanSendDocuments || m.CanSendAudios}
 	case "kicked":
 		banned = true
+	case "left":
+		// Unbanned by hand: kicked → left. Any other leaving says nothing about rights.
+		if u.OldChatMember.GetStatus() != "kicked" {
+			return
+		}
+		now = domain.AllPermissions
 	default:
 		return
 	}

@@ -63,7 +63,8 @@
         "command": "Could not read the command. Examples: /mute 24h, /media 2h, /ban 7d, /purge 6, /warn, /del, /kick, /lift.",
         "kind_needs_supergroup": "This is a basic group: mute, no media, kick and ban work only in a supergroup. Convert the chat to a supergroup in its settings.",
         "module_off": "The Penalties module is off.",
-        "failed": "Could not give the penalty. Try again or use the admin panel."
+        "failed": "Could not give the penalty. Try again or use the admin panel.",
+        "no_rights": "The bot lacks the rights it needs in this chat. Give it the admin rights “Ban users” and “Delete messages”."
       },
       "banQuestion": "A ban deletes every message of this person in the chat, ever. A mute for the same time instead? This question is open for 10 minutes.",
       "button": {

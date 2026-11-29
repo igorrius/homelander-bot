@@ -315,3 +315,17 @@ func TestRecentCounts(t *testing.T) {
 		t.Errorf("Recent = %d %d, %v", w, m, err)
 	}
 }
+
+func TestIssueNeedsModerationRights(t *testing.T) {
+	p := newPenaltyEnv(t)
+	weak := domain.ChatInfo{Messenger: "telegram", ExternalID: "-1001000000444", Kind: domain.ChatKindSupergroup, Title: "weak"}
+	p.must(p.chats.BotAdded(ctx, weak, adminTG, domain.BotRights{Status: domain.BotAdministrator, CanSend: true, CanDelete: true}))
+	_, err := p.pen.Issue(ctx, p.req(domain.PenaltyMute, time.Hour, p.chat(weak.ExternalID)), p.a)
+	var ve *domain.ValidationError
+	if !errors.As(err, &ve) || ve.Fields["rights"] != "no_restrict" {
+		t.Errorf("mute without the restrict right = %v", err)
+	}
+	if _, err := p.pen.Issue(ctx, p.req(domain.PenaltyWarning, 0, p.chat(weak.ExternalID)), p.a); err != nil {
+		t.Errorf("a warning needs no rights: %v", err)
+	}
+}

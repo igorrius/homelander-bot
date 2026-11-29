@@ -162,6 +162,8 @@ func issueErrorKey(err error) string {
 	switch {
 	case errors.As(err, &ve) && ve.Fields["kind"] == "needs_supergroup":
 		return "bot.penalty.error.kind_needs_supergroup"
+	case errors.As(err, &ve) && ve.Fields["rights"] != "":
+		return "bot.penalty.error.no_rights"
 	case errors.Is(err, ErrModuleOff):
 		return "bot.penalty.error.module_off"
 	}

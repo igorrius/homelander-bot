@@ -278,3 +278,96 @@ func TestWorkerAuditsAsModule(t *testing.T) {
 	}
 	t.Errorf("no penalty.expired in %+v", es)
 }
+
+func (w *workerEnv) panelBan(d time.Duration) domain.Penalty {
+	w.t.Helper()
+	r := w.req(domain.PenaltyBan, d, w.yard)
+	r.Via = domain.ViaPanel
+	return w.issue(r)
+}
+
+func TestWorkerMuteExpiryUnderBanKeepsBan(t *testing.T) {
+	w := newWorkerEnv(t)
+	w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
+	w.run()
+	w.panelBan(7 * 24 * time.Hour)
+	w.run()
+	w.clock.Advance(2 * time.Hour)
+	w.run()
+	if got := w.calls(); len(got) != 2 || got[0] != "restrict "+yardTG || got[1] != "ban "+yardTG {
+		t.Errorf("calls = %v (no restrict may overwrite an active ban)", got)
+	}
+}
+
+func TestWorkerBanEndRestoresRestriction(t *testing.T) {
+	w := newWorkerEnv(t)
+	w.issue(w.req(domain.PenaltyNoMedia, 30*24*time.Hour, w.yard))
+	w.run()
+	w.panelBan(24 * time.Hour)
+	w.run()
+	w.clock.Advance(25 * time.Hour)
+	w.run()
+	got := w.calls()
+	if len(got) != 4 || got[2] != "unban "+yardTG || got[3] != "restrict "+yardTG {
+		t.Fatalf("calls = %v", got)
+	}
+	if last := w.mod.perms[len(w.mod.perms)-1]; !last.Messages || last.Media {
+		t.Errorf("after the ban: %+v (no_media must come back)", last)
+	}
+}
+
+func TestWorkerKickReappliesMute(t *testing.T) {
+	w := newWorkerEnv(t)
+	w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
+	w.issue(w.req(domain.PenaltyKick, 0, w.yard))
+	w.run()
+	if got := w.calls(); len(got) != 3 || got[1] != "kick "+yardTG || got[2] != "restrict "+yardTG {
+		t.Errorf("calls = %v", got)
+	}
+}
+
+func TestWorkerKickSkippedWhileBanned(t *testing.T) {
+	w := newWorkerEnv(t)
+	w.panelBan(0)
+	w.issue(w.req(domain.PenaltyKick, 0, w.yard))
+	w.run()
+	if got := w.calls(); len(got) != 1 || got[0] != "ban "+yardTG {
+		t.Errorf("calls = %v (a kick would unban)", got)
+	}
+}
+
+func TestWorkerLateBanApplyAfterLiftIsSkipped(t *testing.T) {
+	w := newWorkerEnv(t)
+	w.mod.errs["ban "+yardTG] = []error{&domain.ModerationError{Kind: domain.ModRetry, RetryAfter: time.Minute, Err: errors.New("429")}}
+	pen := w.panelBan(time.Hour)
+	w.run()
+	w.must(w.pen.Lift(ctx, pen.ID, nil, w.a))
+	w.run()
+	w.clock.Advance(2 * time.Minute)
+	w.run()
+	if got := w.calls(); len(got) != 2 || got[1] != "unban "+yardTG {
+		t.Errorf("calls = %v (the retried ban must not run after the lift)", got)
+	}
+}
+
+func TestWorkerNoNoticeWhenApplyFailed(t *testing.T) {
+	w := newWorkerEnv(t)
+	w.mod.errs["restrict "+yardTG] = []error{&domain.ModerationError{Kind: domain.ModNoRights, Err: errors.New("not enough rights")}}
+	pen := w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
+	w.run()
+	if items, _ := w.r.Outbox.ListByOrigin(ctx, domain.PenaltyNoticeOrigin(pen.ID)); len(items) != 0 {
+		t.Errorf("told the person about a penalty that failed: %+v", items)
+	}
+}
+
+func TestWorkerCancelDoesNotUndoMuteInstead(t *testing.T) {
+	w := newWorkerEnv(t)
+	pen := w.issue(w.req(domain.PenaltyBan, time.Hour, w.yard))
+	w.clock.Advance(10 * time.Minute) // due for cancelling exactly now
+	_, err := w.pen.ConfirmBan(ctx, pen.ID, true, w.a)
+	w.must(err)
+	w.run()
+	if got, _ := w.r.Penalties.Get(ctx, pen.ID); got.Kind != domain.PenaltyMute || w.rows(pen.ID)[0].State != domain.PenaltyActive {
+		t.Errorf("penalty = %+v rows %+v", got, w.rows(pen.ID))
+	}
+}

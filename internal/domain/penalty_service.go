@@ -118,6 +118,10 @@ func (s *PenaltyService) validate(ctx context.Context, req IssueRequest) ([]Chat
 			v.add("chats", "invalid")
 		case ch.Kind == ChatKindGroup && req.Kind.needsSupergroup():
 			v.add("kind", "needs_supergroup")
+		case req.Kind.needsSupergroup() && !ch.CanRestrict:
+			v.add("rights", "no_restrict")
+		case req.Kind == PenaltyDelete && !ch.CanDelete:
+			v.add("rights", "no_delete")
 		}
 		chats = append(chats, ch)
 	}

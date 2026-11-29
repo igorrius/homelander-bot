@@ -105,6 +105,13 @@ func (w *PenaltyWorker) cancelUnanswered(ctx context.Context, now time.Time) err
 	}
 	for _, p := range ps {
 		err := w.R.Tx.InTx(ctx, func(ctx context.Context) error {
+			p, err := w.R.Penalties.Get(ctx, p.ID) // the admin may have answered meanwhile
+			if err != nil {
+				return err
+			}
+			if p.ConfirmBy == nil || p.ConfirmBy.After(now) {
+				return nil
+			}
 			rows, err := w.R.Penalties.Chats(ctx, p.ID)
 			if err != nil {
 				return err
@@ -138,6 +145,13 @@ func (w *PenaltyWorker) expire(ctx context.Context, now time.Time) error {
 	}
 	for _, r := range rows {
 		err := w.R.Tx.InTx(ctx, func(ctx context.Context) error {
+			r, err := w.R.Penalties.GetChat(ctx, r.ID) // it may have been lifted or replaced meanwhile
+			if err != nil {
+				return err
+			}
+			if r.State != PenaltyActive || r.EndsAt == nil || r.EndsAt.After(now) {
+				return nil
+			}
 			p, err := w.R.Penalties.Get(ctx, r.PenaltyID)
 			if err != nil {
 				return err
@@ -216,43 +230,85 @@ func (w *PenaltyWorker) carryOut(ctx context.Context, a PenaltyAction, now time.
 
 // call makes the messenger call one action stands for.
 func (w *PenaltyWorker) call(ctx context.Context, a PenaltyAction, p Penalty, chat Chat) error {
+	row, err := w.R.Penalties.GetChat(ctx, a.PenaltyChatID)
+	if err != nil {
+		return err
+	}
 	if a.Op == OpNotify {
+		if row.State == PenaltyFailed || row.State == PenaltyCancelled {
+			return nil // nothing happened to tell the person about
+		}
 		return w.notify(ctx, p, chat)
 	}
 	m, ok := w.Moderators[chat.Messenger]
 	if !ok {
 		return &ModerationError{Kind: ModPermanent, Err: errors.New("no moderator for " + chat.Messenger)}
 	}
+	// Telegram keeps one status per member: a ban, a kick and a restriction
+	// each replace the others. While a ban holds nothing else is sent; when a
+	// ban or kick is over, the restrictions still active are put back.
+	banned, err := w.banned(ctx, chat.ID, p)
+	if err != nil {
+		return err
+	}
 	switch {
 	case a.Op == OpDelete:
 		return m.Delete(ctx, chat.ExternalID, a.MessageIDs)
 	case p.Kind.restricts():
-		perms, until, err := w.effective(ctx, chat.ID, p)
-		if err != nil {
+		if banned {
+			return nil
+		}
+		return w.restrict(ctx, m, chat, p)
+	case p.Kind == PenaltyKick && a.Op == OpApply:
+		if banned {
+			return nil // a kick would lift the ban
+		}
+		if err := m.Kick(ctx, chat.ExternalID, p.ExternalUserID); err != nil {
 			return err
 		}
-		return m.Restrict(ctx, chat.ExternalID, p.ExternalUserID, perms, until)
-	case p.Kind == PenaltyKick && a.Op == OpApply:
-		return m.Kick(ctx, chat.ExternalID, p.ExternalUserID)
+		return w.restrict(ctx, m, chat, p)
 	case p.Kind == PenaltyBan && a.Op == OpApply:
-		row, err := w.R.Penalties.GetChat(ctx, a.PenaltyChatID)
-		if err != nil {
-			return err
+		if row.State != PenaltyActive {
+			return nil // lifted or ended while this waited: banning now would ban forever
 		}
 		return m.Ban(ctx, chat.ExternalID, p.ExternalUserID, row.EndsAt)
 	case p.Kind == PenaltyBan && a.Op == OpLift:
-		_, active, err := w.R.Penalties.ActiveIn(ctx, chat.ID, p.Messenger, p.ExternalUserID)
-		if err != nil {
+		if banned {
+			return nil // another ban still holds
+		}
+		if err := m.Unban(ctx, chat.ExternalID, p.ExternalUserID); err != nil {
 			return err
 		}
-		for _, x := range active {
-			if x.Kind == PenaltyBan {
-				return nil // another ban still holds
-			}
-		}
-		return m.Unban(ctx, chat.ExternalID, p.ExternalUserID)
+		return w.restrict(ctx, m, chat, p)
 	}
 	return nil
+}
+
+// banned reports whether a ban of the person is active in the chat.
+func (w *PenaltyWorker) banned(ctx context.Context, chatID int64, p Penalty) (bool, error) {
+	_, active, err := w.R.Penalties.ActiveIn(ctx, chatID, p.Messenger, p.ExternalUserID)
+	if err != nil {
+		return false, err
+	}
+	for _, x := range active {
+		if x.Kind == PenaltyBan {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// restrict sends what the person may do now given the active restrictions.
+// After a ban or kick it is sent only when a restriction is left.
+func (w *PenaltyWorker) restrict(ctx context.Context, m Moderator, chat Chat, p Penalty) error {
+	perms, until, err := w.effective(ctx, chat.ID, p)
+	if err != nil {
+		return err
+	}
+	if !p.Kind.restricts() && perms == AllPermissions {
+		return nil
+	}
+	return m.Restrict(ctx, chat.ExternalID, p.ExternalUserID, perms, until)
 }
 
 // notify queues the private notice to the punished person. Who gave the

@@ -106,3 +106,16 @@ func TestReconcileIgnoresOwnBot(t *testing.T) {
 		t.Errorf("own change reported: %v", m.got)
 	}
 }
+
+func TestReconcileManualUnban(t *testing.T) {
+	r := newRig(t)
+	m := &fakeMembers{}
+	r.bot.SetMembers(m)
+	u := memberUpdate(7, gotgbot.ChatMemberLeft{User: gotgbot.User{Id: 42}})
+	u.ChatMember.OldChatMember = gotgbot.ChatMemberBanned{User: gotgbot.User{Id: 42}}
+	r.bot.HandleUpdate(ctx, u)
+	want := "telegram -1001 42 by 7 {Messages:true Media:true Other:true Previews:true Polls:true} banned=false"
+	if len(m.got) != 1 || m.got[0] != want {
+		t.Errorf("got %v", m.got)
+	}
+}
