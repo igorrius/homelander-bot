@@ -33,6 +33,18 @@ is disabled nobody, you included, can add the bot to a group.
 If a group admin adds the bot while "remain anonymous" is on, Telegram does not say who did it; the
 chat then waits in **Chats** as **new** until an admin accepts it.
 
+### Active or muted
+
+Every chat in **Chats** has a **Bot writes here** switch. A **muted** chat gets nothing from the
+bot: no messages to labels, no feed posts, no "Send to chat" of a page, no test messages and no
+answer to `/rules`. Messages that were waiting to be sent when you muted it are dropped (their
+error says "chat muted"). The bot still reads a muted chat: it notices new topics and its own
+rights, and the **Penalties** module keeps moderating there.
+
+**Every new chat starts muted**, also one an admin of the system added. Experiment in it safely,
+then turn the switch on when the bot should start writing there. Chats that existed before this
+version stay active. Each change is written to the audit log.
+
 ## 3. Rights per chat
 
 | Chat | What the bot needs |
@@ -50,7 +62,8 @@ message deletion work.
 
 ## 4. Check that it works
 
-1. As an admin of the system, add the bot to a test group. It appears in **Chats** as **accepted**.
+1. As an admin of the system, add the bot to a test group. It appears in **Chats** as **accepted**
+   and **muted**. Turn on **Bot writes here** for the next steps.
 2. In a group the bot was already in, write any message. The group appears as **new**: accept it or
    make the bot leave.
 3. In a forum, write in a topic. The topic appears under its forum; a topic the bot has never seen
@@ -69,6 +82,8 @@ group (for example the admins' journal):
 - either write a message there and accept the group in **Chats**;
 - or remove the bot from the group and add it again as an admin of the system — it is accepted
   at once, and step 1's privacy caveat is taken care of at the same time.
+
+Either way the group comes back muted: turn on **Bot writes here** in **Chats**.
 
 ## Registration from the bot
 
