@@ -11,10 +11,10 @@ export function topicTitle(t: TFunction, tp: Topic): string {
   return tp.title || t('admin.chats.unnamedTopic', { id: tp.externalId })
 }
 
-/** Whether messages sent to a label reach anyone now: an accepted chat or topic, or a person with the bot. */
+/** Whether messages sent to a label reach anyone now: an accepted, active chat or topic, or a person with the bot. */
 export function reachesSomeone(l: Label, chats: Chat[]): boolean {
   const reachesChat = l.targets.some((tg) =>
-    chats.some((c) => c.state === 'accepted' && (tg.type === 'chat' ? c.id === tg.id : tg.type === 'chat_topic' && c.topics.some((tp) => tp.id === tg.id && !tp.gone))),
+    chats.some((c) => c.state === 'accepted' && !c.muted && (tg.type === 'chat' ? c.id === tg.id : tg.type === 'chat_topic' && c.topics.some((tp) => tp.id === tg.id && !tp.gone))),
   )
   return reachesChat || l.users.some((u) => u.reachable)
 }

@@ -117,4 +117,38 @@ describe('ChatsPage', () => {
     await user.click(within(forum).getAllByRole('button', { name: uk.admin.chats.test })[0])
     expect(await within(forum).findByText(/not enough rights/)).toBeInTheDocument()
   })
+
+  it('mutes an active chat with its switch', async () => {
+    const { calls } = mockApi({ ...routes(), 'POST /admin/chats/2/mute': { status: 204 } })
+    const { user } = renderApp('/admin/chats')
+    const forum = await card('Our yard')
+    const sw = within(forum).getByRole('switch', { name: uk.admin.chats.writesHere })
+    expect(sw).toBeChecked()
+    expect(within(forum).queryByText(uk.admin.chats.muted)).not.toBeInTheDocument()
+    await user.click(sw)
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/chats/2/mute')).toHaveLength(1))
+  })
+
+  it('shows a muted chat and unmutes it', async () => {
+    const { calls } = mockApi({ ...routes([chat(), { ...yard, muted: true }]), 'POST /admin/chats/2/unmute': { status: 204 } })
+    const { user } = renderApp('/admin/chats')
+    const forum = await card('Our yard')
+    expect(within(forum).getByText(uk.admin.chats.muted)).toBeInTheDocument()
+    expect(within(forum).getByText(uk.admin.chats.mutedHint)).toBeInTheDocument()
+    expect(within(forum).queryByRole('button', { name: uk.admin.chats.test })).not.toBeInTheDocument()
+    const sw = within(forum).getByRole('switch', { name: uk.admin.chats.writesHere })
+    expect(sw).not.toBeChecked()
+    await user.click(sw)
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/chats/2/unmute')).toHaveLength(1))
+  })
+
+  it('has no switch on a left chat', async () => {
+    mockApi(routes([chat({ id: 3, title: 'gone', state: 'left', leftAt: '2026-11-28T10:00:00Z' }), yard]))
+    const { user } = renderApp('/admin/chats')
+    await card('Our yard')
+    const toggle = screen.queryByRole('button', { name: new RegExp(uk.admin.chats.leftChats) })
+    if (toggle) await user.click(toggle)
+    const left = await card('gone')
+    expect(within(left).queryByRole('switch')).not.toBeInTheDocument()
+  })
 })
