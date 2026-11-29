@@ -41,6 +41,10 @@ type PenaltyDetail struct {
 	// NoticeOff: no notice was queued because notices were off when it was given.
 	NoticeOff bool
 	Audit     []AuditEntry
+	// Appeal is the person's appeal; nil when none (or the bot still waits for its text).
+	Appeal *PenaltyAppeal
+	// AppealDelivery is how the decision reached the person: pending, sent, failed, or "".
+	AppealDelivery OutboxState
 }
 
 // PenaltyPerson is a messenger account as the penalties module knows it.
@@ -129,6 +133,9 @@ func (s *PenaltyService) Detail(ctx context.Context, id int64) (PenaltyDetail, e
 	}
 	if len(items) > 0 {
 		d.Notice = items[len(items)-1].State
+	}
+	if d.Appeal, d.AppealDelivery, err = s.appealOf(ctx, p.ID); err != nil {
+		return PenaltyDetail{}, err
 	}
 	d.Audit, _, err = s.R.Audit.List(ctx, AuditFilter{Target: PenaltyTarget(p.ID)})
 	return d, err

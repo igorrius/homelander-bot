@@ -401,3 +401,58 @@ func (s *PenaltyService) tellPerson(ctx context.Context, p Penalty, key string) 
 		OutMessage{Text: s.I18n.T(s.siteLocale(ctx), key, nil, nil)}, PenaltyAppealOrigin(p.ID))
 	return err
 }
+
+// AppealView is an appeal with its penalty.
+type AppealView struct {
+	PenaltyAppeal
+	Penalty PenaltyView
+}
+
+// Appeals returns one page of open and decided appeals (open first), their
+// total and how many are open.
+func (s *PenaltyService) Appeals(ctx context.Context, limit, offset int) ([]AppealView, int, int, error) {
+	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
+		return nil, 0, 0, err
+	}
+	aps, total, open, err := s.R.PenaltyAppeals.List(ctx, limit, offset)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	out := make([]AppealView, 0, len(aps))
+	for _, ap := range aps {
+		p, err := s.R.Penalties.Get(ctx, ap.PenaltyID)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		v, err := s.view(ctx, p)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		out = append(out, AppealView{PenaltyAppeal: ap, Penalty: v})
+	}
+	return out, total, open, nil
+}
+
+// appealOf returns the penalty's appeal as admins see it: nil when there is
+// none or the bot still waits for the text; with how the decision was delivered.
+func (s *PenaltyService) appealOf(ctx context.Context, id int64) (*PenaltyAppeal, OutboxState, error) {
+	ap, err := s.R.PenaltyAppeals.Of(ctx, id)
+	if errors.Is(err, ErrNotFound) || (err == nil && ap.State == AppealWaiting) {
+		return nil, "", nil
+	} else if err != nil {
+		return nil, "", err
+	}
+	var delivery OutboxState
+	if ap.DecidedAt != nil {
+		items, err := s.R.Outbox.ListByOrigin(ctx, PenaltyAppealOrigin(id))
+		if err != nil {
+			return nil, "", err
+		}
+		for _, it := range items {
+			if !it.CreatedAt.Before(*ap.DecidedAt) {
+				delivery = it.State
+			}
+		}
+	}
+	return &ap, delivery, nil
+}
