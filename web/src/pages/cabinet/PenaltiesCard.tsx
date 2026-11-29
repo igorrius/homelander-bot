@@ -20,7 +20,7 @@ export function PenaltiesCard() {
   const items = q.data?.items ?? []
   if (!on || !showPenaltiesCard(items, now)) return null
   return (
-    <Card withBorder padding="md" data-testid="cabinet-penalties">
+    <Card data-testid="cabinet-penalties">
       <Stack gap="sm">
         <Group justify="space-between" align="center" wrap="nowrap">
           <Group gap="xs" wrap="nowrap">
@@ -35,10 +35,13 @@ export function PenaltiesCard() {
         {items.slice(0, shown).map((p) => {
           const s = status(p)
           return (
-            <Group key={p.id} justify="space-between" gap="xs" wrap="nowrap">
-              <Text size="sm" style={{ minWidth: 0 }} truncate>
-                {t(`admin.penalties.kind.${p.kind}`)} · {p.chats.map((c) => c.title).join(', ')} · {formatDate(p.startsAt, i18n.language)}
-              </Text>
+            <Group key={p.id} justify="space-between" align="flex-start" gap="xs" wrap="nowrap">
+              <Stack gap={0} style={{ minWidth: 0 }}>
+                <Text size="sm" fw={500}>{t(`admin.penalties.kind.${p.kind}`)}</Text>
+                <Text size="xs" c="dimmed" truncate>
+                  {p.chats.map((c) => c.title).join(', ')} · {formatDate(p.startsAt, i18n.language)}
+                </Text>
+              </Stack>
               <Badge variant="light" color={s.color} style={{ flexShrink: 0, maxWidth: 'none' }}>{s.label}</Badge>
             </Group>
           )

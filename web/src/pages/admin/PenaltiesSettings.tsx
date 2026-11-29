@@ -31,12 +31,15 @@ function Form({ initial }: { initial: PenaltySettings }) {
         <TagsInput label={t('admin.penalties.settings.quick')} description={t('admin.penalties.settings.quickHint')} value={quick}
           onChange={setQuick} maxTags={6} error={quickError} clearable />
         <Divider />
-        <Input.Wrapper label={t('admin.penalties.settings.appealsTo')} description={t('admin.penalties.settings.appealsToHint')}>
-          <SegmentedControl mt={6} value={appealsTo} onChange={(v) => setAppealsTo(v as PenaltySettings['appealsTo'])}
-            data={[
-              { value: 'admins', label: t('admin.penalties.settings.appealsAdmins') },
-              { value: 'labels', label: t('admin.penalties.settings.appealsLabels') },
-            ]} />
+        <Input.Wrapper label={t('admin.penalties.settings.appealsTo')} description={t('admin.penalties.settings.appealsToHint')}
+          inputWrapperOrder={['label', 'input', 'description']}>
+          <div>
+            <SegmentedControl mt={4} mb={4} value={appealsTo} onChange={(v) => setAppealsTo(v as PenaltySettings['appealsTo'])}
+              data={[
+                { value: 'admins', label: t('admin.penalties.settings.appealsAdmins') },
+                { value: 'labels', label: t('admin.penalties.settings.appealsLabels') },
+              ]} />
+          </div>
         </Input.Wrapper>
         {appealsTo === 'labels' && (
           <MultiSelect label={t('admin.penalties.settings.appealLabels')} description={t('admin.penalties.settings.appealLabelsHint')}

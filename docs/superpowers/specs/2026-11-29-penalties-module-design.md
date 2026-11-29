@@ -307,7 +307,9 @@ The scope is large; three PRs, each useful on its own.
    `2026-11-29-penalties-phase-2-design.md`: the issue form is its own page with a preview, and "extend"
    became "change end" on the same record instead of a replace.*
 3. **Appeals, cabinet, stats.** Appeals via bot and cabinet, Appeals tab, appeal notices to a label;
-   `/my/penalties`; `penalties.stats` data table.
+   `/my/penalties`; `penalties.stats` data table. *Built as designed in
+   `2026-11-29-penalties-phase-3-design.md`: appeal notices go to admins privately or to chosen labels, and
+   an accepted appeal annuls the penalty.*
 
 Later: escalation ladders (option C from the brainstorm: configurable, off by default), Telegram chat admins
 as issuers, content filters.

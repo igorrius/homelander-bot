@@ -22,7 +22,7 @@ export function AppealStateBadge({ state }: { state: AppealState }) {
 export function AnnulledBadge() {
   const { t } = useTranslation()
   return (
-    <Badge variant="light" color="grape" style={{ flexShrink: 0, maxWidth: 'none' }}>
+    <Badge variant="light" color="grape" style={{ flexShrink: 0, maxWidth: 'none', minWidth: 'max-content' }}>
       {t('admin.penalties.annulled')}
     </Badge>
   )

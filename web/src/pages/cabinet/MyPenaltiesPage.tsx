@@ -63,7 +63,7 @@ function PenaltyItem({ p }: { p: MyPenalty }) {
   return (
     <Card withBorder padding="md" data-testid={`my-penalty-${p.id}`}>
       <Stack gap="sm">
-        <Group justify="space-between" align="flex-start" gap="xs">
+        <Group justify="space-between" align="flex-start" gap="xs" wrap="nowrap">
           <Stack gap={2} style={{ minWidth: 0 }}>
             <Text fw={600}>{t(`admin.penalties.kind.${p.kind}`)}</Text>
             <Text size="sm" c="dimmed">{p.chats.map((c) => c.title).join(', ')} · {formatDate(p.startsAt, i18n.language)}</Text>
