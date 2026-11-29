@@ -31,6 +31,7 @@ there.
   That includes a chat an active admin added, which is accepted at once but
   stays silent until someone switches it on.
 - Chats that exist when the migration runs stay active.
+- A chat the bot is added to again after it left starts muted too (implementer's call after review: a fresh start, like a new chat).
 - When a group becomes a supergroup (a new chat id), the merged chat keeps
   the old chat's switch.
 

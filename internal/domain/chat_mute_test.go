@@ -146,3 +146,24 @@ func TestWorkerDropsRowsForMutedChat(t *testing.T) {
 		}
 	}
 }
+
+func TestReAddedAfterLeavingStartsMuted(t *testing.T) {
+	c := newChatEnv(t)
+	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
+	c.must(c.chats.SetMuted(ctx, c.chat(oldGroup).ID, false, actor(c.admin)))
+	c.must(c.chats.BotRemoved(ctx, group(oldGroup)))
+	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
+	if ch := c.chat(oldGroup); !ch.Muted || ch.State != domain.ChatAccepted {
+		t.Fatalf("re-added chat = %+v, want accepted and muted", ch)
+	}
+}
+
+func TestBotAddedAgainKeepsSwitchOfPresentChat(t *testing.T) {
+	c := newChatEnv(t)
+	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
+	c.must(c.chats.SetMuted(ctx, c.chat(oldGroup).ID, false, actor(c.admin)))
+	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member)) // e.g. promoted to admin
+	if c.chat(oldGroup).Muted {
+		t.Fatal("an active chat the bot never left got muted")
+	}
+}

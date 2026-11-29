@@ -122,7 +122,7 @@ describe('ChatsPage', () => {
     const { calls } = mockApi({ ...routes(), 'POST /admin/chats/2/mute': { status: 204 } })
     const { user } = renderApp('/admin/chats')
     const forum = await card('Our yard')
-    const sw = within(forum).getByRole('switch', { name: uk.admin.chats.writesHere })
+    const sw = within(forum).getByRole('switch', { name: i18n.t('admin.chats.writesHereIn', { title: 'Our yard' }) })
     expect(sw).toBeChecked()
     expect(within(forum).queryByText(uk.admin.chats.muted)).not.toBeInTheDocument()
     await user.click(sw)
@@ -136,10 +136,17 @@ describe('ChatsPage', () => {
     expect(within(forum).getByText(uk.admin.chats.muted)).toBeInTheDocument()
     expect(within(forum).getByText(uk.admin.chats.mutedHint)).toBeInTheDocument()
     expect(within(forum).queryByRole('button', { name: uk.admin.chats.test })).not.toBeInTheDocument()
-    const sw = within(forum).getByRole('switch', { name: uk.admin.chats.writesHere })
+    const sw = within(forum).getByRole('switch', { name: i18n.t('admin.chats.writesHereIn', { title: 'Our yard' }) })
     expect(sw).not.toBeChecked()
     await user.click(sw)
     await waitFor(() => expect(callsTo(calls, 'POST /admin/chats/2/unmute')).toHaveLength(1))
+  })
+
+  it('names each switch after its chat', async () => {
+    mockApi(routes())
+    renderApp('/admin/chats')
+    const forum = await card('Our yard')
+    expect(within(forum).getByRole('switch')).toHaveAccessibleName(i18n.t('admin.chats.writesHereIn', { title: 'Our yard' }))
   })
 
   it('has no switch on a left chat', async () => {

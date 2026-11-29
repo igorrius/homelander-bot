@@ -383,7 +383,8 @@
       "noModerationRights": "Penalties will not work here: give the bot the admin rights “Ban users” and “Delete messages”.",
       "muted": "Muted",
       "writesHere": "Bot writes here",
-      "mutedHint": "The bot sends nothing here: no broadcasts, feed, pages or /rules answers. Moderation still works."
+      "mutedHint": "The bot sends nothing here: no broadcasts, feed, pages or /rules answers. Moderation still works.",
+      "writesHereIn": "Bot writes to “{{title}}”"
     },
     "labels": {
       "title": "Labels",

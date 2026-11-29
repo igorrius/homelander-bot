@@ -41,7 +41,7 @@ answer to `/rules`. Messages that were waiting to be sent when you muted it are 
 error says "chat muted"). The bot still reads a muted chat: it notices new topics and its own
 rights, and the **Penalties** module keeps moderating there.
 
-**Every new chat starts muted**, also one an admin of the system added. Experiment in it safely,
+**Every new chat starts muted**, also one an admin of the system added, and so does a chat the bot is added to again after it left. Experiment in it safely,
 then turn the switch on when the bot should start writing there. Chats that existed before this
 version stay active. Each change is written to the audit log.
 

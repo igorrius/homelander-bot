@@ -126,6 +126,8 @@ func (s *ChatService) BotAdded(ctx context.Context, c ChatInfo, addedBy string, 
 		now := s.Now()
 		if !existed {
 			ch = Chat{Messenger: c.Messenger, ExternalID: c.ExternalID, Muted: true, FirstSeenAt: now}
+		} else if ch.State == ChatLeft {
+			ch.Muted = true // back after leaving: a fresh start, like a new chat
 		}
 		applyInfo(&ch, c)
 		ch.BotStatus, ch.CanSend, ch.LastSeenAt, ch.LeftAt = r.Status, r.CanSend, now, nil

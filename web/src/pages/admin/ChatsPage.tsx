@@ -69,7 +69,7 @@ function ChatCard({ chat, labels, onLabels, onRename }: { chat: Chat; labels: La
           </Stack>
           <Group gap="xs">
             {!left && (
-              <Switch size="sm" label={t('admin.chats.writesHere')} checked={!chat.muted} disabled={action.isPending}
+              <Switch size="sm" label={t('admin.chats.writesHere')} aria-label={t('admin.chats.writesHereIn', { title: chat.title })} checked={!chat.muted} disabled={action.isPending}
                 onChange={(e) => action.mutate({ id: chat.id, action: e.currentTarget.checked ? 'unmute' : 'mute' })} />
             )}
             {writes && <TestSendButton target={{ type: 'chat', id: chat.id }} />}
