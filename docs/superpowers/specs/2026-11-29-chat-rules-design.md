@@ -351,7 +351,7 @@ func (s *SimplePageService) RulesFor(ctx context.Context, chatID int64, topicID 
 ```
 
   - On a phone the source and the preview are tabs ("Text | Preview"), not side by side.
-  - The preview calls `POST /api/v1/admin/pages-module/render` with `{markdown}` and gets back
+  - The preview calls `POST /api/v1/admin/simple-pages/render` with `{markdown}` and gets back
     `{html, outline, warnings}`. It uses the same renderer, so what the admin sees is what readers
     get.
   - Publish confirms with "Publish edition N? Readers will see it at once."
