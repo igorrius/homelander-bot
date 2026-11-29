@@ -42,11 +42,11 @@ func (r PenaltyAppeals) Create(ctx context.Context, a *domain.PenaltyAppeal) err
 	return err
 }
 
-// Update writes every field but the penalty and the creation time.
+// Update writes every field but the penalty.
 func (r PenaltyAppeals) Update(ctx context.Context, a *domain.PenaltyAppeal) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE penalty_appeals SET via = ?, state = ?, text = ?, waiting_until = ?,
-		answer = ?, decided_by = ?, decided_at = ? WHERE id = ?`, a.Via, string(a.State), a.Text, fmtTimePtr(a.WaitingUntil),
-		a.Answer, nullInt(a.DecidedBy), fmtTimePtr(a.DecidedAt), a.ID)
+		answer = ?, decided_by = ?, decided_at = ?, created_at = ? WHERE id = ?`, a.Via, string(a.State), a.Text,
+		fmtTimePtr(a.WaitingUntil), a.Answer, nullInt(a.DecidedBy), fmtTimePtr(a.DecidedAt), fmtTime(a.CreatedAt), a.ID)
 	if err != nil {
 		return mapErr(err)
 	}

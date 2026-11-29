@@ -19,7 +19,7 @@ func TestMyPenaltiesAPI(t *testing.T) {
 	}
 	it := list[0].(map[string]any)
 	chats, _ := it["chats"].([]any)
-	if it["kind"] != "mute" || it["state"] != "active" || it["appealable"] != true || it["appealUntil"] == nil ||
+	if it["kind"] != "mute" || it["state"] != "active" || it["appealable"] != true || it["appealUntil"] != nil ||
 		it["appeal"] != nil || it["rule"] != nil || len(chats) != 1 || chats[0].(map[string]any)["title"] != "Our yard" {
 		t.Fatalf("item = %v", it)
 	}

@@ -70,18 +70,15 @@ func (s *PenaltyService) RefreshStats(ctx context.Context) error {
 	if s.Data == nil {
 		return nil
 	}
-	ps, _, err := s.R.Penalties.List(ctx, PenaltyFilter{})
+	now := s.Now().UTC()
+	from := time.Date(now.Year(), now.Month()-penaltyStatsMonths+1, 1, 0, 0, 0, 0, time.UTC)
+	ps, _, err := s.R.Penalties.List(ctx, PenaltyFilter{CreatedFrom: from})
 	if err != nil {
 		return err
 	}
-	now := s.Now().UTC()
-	from := time.Date(now.Year(), now.Month()-penaltyStatsMonths+1, 1, 0, 0, 0, 0, time.UTC)
 	counts := map[statsKey]int{}
 	slugs := map[int64]string{}
 	for _, p := range ps {
-		if p.CreatedAt.Before(from) {
-			continue
-		}
 		rows, err := s.R.Penalties.Chats(ctx, p.ID)
 		if err != nil {
 			return err

@@ -129,6 +129,9 @@ func (r Penalties) List(ctx context.Context, f domain.PenaltyFilter) ([]domain.P
 	if f.ExternalUserID != "" {
 		where, args = where+" AND p.messenger = ? AND p.external_user_id = ?", append(args, f.Messenger, f.ExternalUserID)
 	}
+	if !f.CreatedFrom.IsZero() {
+		where, args = where+" AND p.created_at >= ?", append(args, fmtTime(f.CreatedFrom))
+	}
 	if f.ActiveOnly {
 		where += " AND EXISTS (SELECT 1 FROM penalty_chats c WHERE c.penalty_id = p.id AND c.state IN ('active', 'pending'))"
 	}
