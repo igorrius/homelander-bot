@@ -223,3 +223,21 @@ func TestBotOwnLeftMessageIgnored(t *testing.T) {
 		LeftChatMember: &gotgbot.User{Id: 1, IsBot: true}}})
 	want(t, r.chats.got())
 }
+
+func TestRightsModeration(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		m             gotgbot.MergedChatMember
+		restrict, del bool
+	}{
+		{"admin restrict only", gotgbot.MergedChatMember{Status: "administrator", CanRestrictMembers: true}, true, false},
+		{"admin delete only", gotgbot.MergedChatMember{Status: "administrator", CanDeleteMessages: true}, false, true},
+		{"creator", gotgbot.MergedChatMember{Status: "creator"}, true, true},
+		{"member", gotgbot.MergedChatMember{Status: "member"}, false, false},
+	} {
+		r := rights(tc.m, "supergroup")
+		if r.CanRestrict != tc.restrict || r.CanDelete != tc.del {
+			t.Errorf("%s: rights = %+v", tc.name, r)
+		}
+	}
+}

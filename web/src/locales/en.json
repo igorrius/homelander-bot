@@ -376,7 +376,8 @@
       "emptyTitle": "The bot is not in any chat yet",
       "emptyText": "A chat appears here when an administrator adds the bot to it, or when someone writes in a chat the bot is already in.",
       "setupGuide": "Bot setup guide",
-      "leftWarning": "The bot is not in this chat: it receives nothing, whatever labels it has. Add the bot again to bring it back."
+      "leftWarning": "The bot is not in this chat: it receives nothing, whatever labels it has. Add the bot again to bring it back.",
+      "noModerationRights": "Penalties will not work here: give the bot the admin rights “Ban users” and “Delete messages”."
     },
     "labels": {
       "title": "Labels",

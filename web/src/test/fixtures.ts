@@ -82,6 +82,14 @@ export function feedModule(over: Partial<AdminModule> = {}): AdminModule {
   }
 }
 
+/** The penalties module in the admin "Modules" section (off by default). */
+export function penaltiesModule(over: Partial<AdminModule> = {}): AdminModule {
+  return {
+    code: 'penalties', nameKey: 'modules.penalties.name', descriptionKey: 'modules.penalties.description', enabled: false,
+    defaultEnabled: false, updatedAt: null, updatedBy: null, ...over,
+  }
+}
+
 /** Routes for a resident session in the cabinet (no module turned on). */
 export const residentRoutes = {
   ...publicRoutes,
@@ -118,7 +126,7 @@ export function cabinetPost(over: Partial<CabinetPost> = {}): CabinetPost {
 /** A chat the bot is in that nobody accepted yet. */
 export function chat(over: Partial<Chat> = {}): Chat {
   return {
-    id: 1, messenger: 'telegram', kind: 'group', title: 'log', isForum: false, state: 'new', botStatus: 'member', canSend: true,
+    id: 1, messenger: 'telegram', kind: 'group', title: 'log', isForum: false, state: 'new', botStatus: 'member', canSend: true, canRestrict: false, canDelete: false,
     addedBy: { externalId: '', userId: null }, leaveAt: null, leftAt: null, firstSeenAt: '2026-11-27T10:00:00Z',
     lastSeenAt: '2026-11-27T10:00:00Z', labelIds: [], topics: [], ...over,
   }

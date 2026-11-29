@@ -210,6 +210,10 @@ export interface Chat {
   state: ChatState
   botStatus: BotStatus
   canSend: boolean
+  /** The bot may restrict and ban members (penalties need it). */
+  canRestrict: boolean
+  /** The bot may delete other people's messages (penalties need it). */
+  canDelete: boolean
   addedBy: { externalId: string; userId: number | null }
   leaveAt: string | null
   leftAt: string | null

@@ -221,9 +221,9 @@ type auditDTO struct {
 	ActorUserID *int64               `json:"actorUserId"`
 	ActorName   string               `json:"actorName"`
 	// ActorService is the module that acted by itself, "" otherwise.
-	ActorService string `json:"actorService"`
-	Details     map[string]any       `json:"details"`
-	IP          string               `json:"ip"`
+	ActorService string         `json:"actorService"`
+	Details      map[string]any `json:"details"`
+	IP           string         `json:"ip"`
 }
 
 // toAudit adds the names of the people, houses and statuses the entries mention.

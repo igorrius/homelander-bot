@@ -14,10 +14,10 @@ type AuditEntry struct {
 	// ActorService is the code of a module that acted by itself (its service
 	// account); empty for people and the bot.
 	ActorService string
-	Action      string
-	Target      string
-	Details     map[string]any
-	IP          string
+	Action       string
+	Target       string
+	Details      map[string]any
+	IP           string
 }
 
 // AuditFilter narrows an audit listing; TargetUserID selects "user:<id>".

@@ -31,7 +31,9 @@ func rights(m gotgbot.MergedChatMember, chatType string) domain.BotRights {
 		if chatType == "channel" {
 			canSend = m.CanPostMessages
 		}
-		return domain.BotRights{Status: domain.BotAdministrator, CanSend: canSend}
+		owner := m.Status == "creator"
+		return domain.BotRights{Status: domain.BotAdministrator, CanSend: canSend,
+			CanRestrict: owner || m.CanRestrictMembers, CanDelete: owner || m.CanDeleteMessages}
 	case "member":
 		return domain.BotRights{Status: domain.BotMember, CanSend: true}
 	case "restricted":

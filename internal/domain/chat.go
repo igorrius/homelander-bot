@@ -38,6 +38,9 @@ type ChatInfo struct {
 type BotRights struct {
 	Status  string // member|administrator|restricted|unknown
 	CanSend bool
+	// CanRestrict and CanDelete are the admin rights moderation needs:
+	// restricting or banning members, and deleting their messages.
+	CanRestrict, CanDelete bool
 }
 
 // Chat is a group, forum or channel the bot is or was in.
@@ -48,6 +51,7 @@ type Chat struct {
 	State                              ChatState
 	BotStatus                          string
 	CanSend                            bool
+	CanRestrict, CanDelete             bool // the bot's moderation rights, see BotRights
 	AddedByExternalID                  string
 	AddedByUserID, AcceptedBy          *int64
 	AcceptedAt, LeaveAt, LeftAt        *time.Time

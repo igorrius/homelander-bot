@@ -53,6 +53,8 @@ type chatDTO struct {
 	State       string     `json:"state"`
 	BotStatus   string     `json:"botStatus"`
 	CanSend     bool       `json:"canSend"`
+	CanRestrict bool       `json:"canRestrict"`
+	CanDelete   bool       `json:"canDelete"`
 	AddedBy     addedByDTO `json:"addedBy"`
 	LeaveAt     *time.Time `json:"leaveAt"`
 	LeftAt      *time.Time `json:"leftAt"`
@@ -71,7 +73,7 @@ func ids(v []int64) []int64 {
 
 func toChat(c domain.ChatView) chatDTO {
 	out := chatDTO{ID: c.ID, Messenger: c.Messenger, Kind: c.Kind, Title: c.Title, IsForum: c.IsForum, State: string(c.State),
-		BotStatus: c.BotStatus, CanSend: c.CanSend, AddedBy: addedByDTO{c.AddedByExternalID, c.AddedByUserID},
+		BotStatus: c.BotStatus, CanSend: c.CanSend, CanRestrict: c.CanRestrict, CanDelete: c.CanDelete, AddedBy: addedByDTO{c.AddedByExternalID, c.AddedByUserID},
 		LeaveAt: c.LeaveAt, LeftAt: c.LeftAt, FirstSeenAt: c.FirstSeenAt, LastSeenAt: c.LastSeenAt,
 		LabelIDs: ids(c.LabelIDs), Topics: []topicDTO{}}
 	for _, t := range c.Topics {
