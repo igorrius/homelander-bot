@@ -28,14 +28,14 @@ export function SimplePageNewModal({ opened, onClose }: { opened: boolean; onClo
   const create = useCreateSimplePage()
   const [title, setTitle] = useState('')
   const [slug, setSlug] = useState<string | null>(null) // null: follow the title
-  const [visibility, setVisibility] = useState<Visibility>('public')
+  const [visibility, setVisibility] = useState<Visibility>('residents')
   const { message, fields } = useApiErrors(create.error)
   const shownSlug = slug ?? suggestSlug(title)
   const close = () => {
     create.reset()
     setTitle('')
     setSlug(null)
-    setVisibility('public')
+    setVisibility('residents')
     onClose()
   }
   return (

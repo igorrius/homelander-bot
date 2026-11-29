@@ -94,6 +94,21 @@ describe('SimplePageEditor', () => {
     expect(callsTo(calls, 'POST /admin/simple-pages/versions/13/publish')).toHaveLength(1)
   })
 
+  it('stays on the language tab after saving', async () => {
+    mockApi({
+      ...routes(draft()),
+      'PATCH /admin/simple-pages/versions/13': (req) => ({ body: draft({ ...(req.body as object), updatedAt: '2026-11-27T11:00:00Z' }), delay: 50 }),
+    })
+    const { user } = renderApp('/admin/modules/pages/1/versions/13')
+    await user.click(await screen.findByRole('tab', { name: /English/ }))
+    await user.type(screen.getByRole('textbox', { name: uk.admin.simplePages.editor.source }), '1. b')
+    await user.click(screen.getByRole('button', { name: uk.admin.simplePages.editor.save }))
+    expect(screen.getByRole('textbox', { name: uk.admin.simplePages.editor.source })).toHaveAttribute('readonly')
+    await waitFor(() => expect(screen.getByRole('button', { name: uk.admin.simplePages.editor.save })).toBeDisabled())
+    expect(screen.getByRole('tab', { name: /English/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('textbox', { name: uk.admin.simplePages.editor.source })).toHaveValue('1. b')
+  })
+
   it('names edition 1 for a first publication', async () => {
     mockApi(routes(draft()))
     const { user } = renderApp('/admin/modules/pages/1/versions/13')

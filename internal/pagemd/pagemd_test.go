@@ -142,3 +142,13 @@ func TestPlainText(t *testing.T) {
 		t.Fatalf("plain = %q", got)
 	}
 }
+
+func TestHeadingAttributesOnlyID(t *testing.T) {
+	r := pagemd.Render("## T {style=\"position:fixed;background:url(https://x.example/p.png)\" class=\"mantine-Modal-root\" data-x=\"1\"}\n## U {#own .cls}")
+	if strings.Contains(r.HTML, "style=") || strings.Contains(r.HTML, "class=") || strings.Contains(r.HTML, "data-x") {
+		t.Fatalf("html = %s", r.HTML)
+	}
+	if !strings.Contains(r.HTML, `<h2 id="r-t">T</h2>`) || !strings.Contains(r.HTML, `<h2 id="r-own">U</h2>`) {
+		t.Fatalf("html = %s", r.HTML)
+	}
+}

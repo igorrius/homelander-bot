@@ -77,6 +77,9 @@ func (o *outliner) heading(h *ast.Heading) {
 			id = string(b)
 		}
 	}
+	// {#id} is the only attribute an author may set: style, class and the
+	// rest would let a page restyle itself or load remote resources.
+	h.RemoveAttributes()
 	if id == "" {
 		id = number
 	}

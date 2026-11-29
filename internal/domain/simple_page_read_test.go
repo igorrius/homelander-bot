@@ -245,3 +245,24 @@ func TestVisibleForViewer(t *testing.T) {
 		t.Fatalf("visible = %+v", got)
 	}
 }
+
+func TestRulesForSkipsDeletedOverride(t *testing.T) {
+	p := newPagesEnv(t)
+	def := p.published("rules", domain.VisPublic, "1. a")
+	chatPage := p.published("chat", domain.VisPublic, "1. a")
+	topicPage := p.published("topic", domain.VisPublic, "1. a")
+	ch, tp := p.acceptedForum("-100", "7")
+	_, err := p.pages.SaveSettings(ctx, domain.PagesSettings{DefaultRulesPageID: &def.ID, RulesOverrides: []domain.RulesOverride{
+		{ChatID: ch.ID, PageID: chatPage.ID}, {ChatID: ch.ID, TopicID: &tp.ID, PageID: topicPage.ID},
+	}}, p.a)
+	p.must(err)
+	p.must(p.pages.DeletePage(ctx, topicPage.ID, p.a))
+	got, ok, err := p.pages.RulesFor(ctx, ch.ID, &tp.ID)
+	if err != nil || !ok || got.Slug != "chat" {
+		t.Fatalf("deleted topic page: %+v %v %v, want the chat's rules", got, ok, err)
+	}
+	p.must(p.pages.DeletePage(ctx, chatPage.ID, p.a))
+	if got, ok, _ := p.pages.RulesFor(ctx, ch.ID, &tp.ID); !ok || got.Slug != "rules" {
+		t.Fatalf("deleted chat page: %+v %v, want the default", got, ok)
+	}
+}

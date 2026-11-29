@@ -63,18 +63,28 @@ function Outline({ r }: { r: RenderedMarkdown | undefined }) {
   )
 }
 
-function Editor({ v, nextEdition, onReload }: { v: SimpleVersionFull; nextEdition: number; onReload(): void }) {
+interface EditorProps {
+  v: SimpleVersionFull
+  nextEdition: number
+  onReload(): void
+  /** The language tab and the phone's text/preview switch outlive a save (it remounts the editor). */
+  locale: Locale | null
+  setLocale(l: Locale): void
+  view: 'source' | 'preview'
+  setView(v: 'source' | 'preview'): void
+}
+
+function Editor({ v, nextEdition, onReload, locale: chosen, setLocale, view, setView }: EditorProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const def = (useSite().data?.defaultLocale ?? 'uk') as Locale
   const locales = [def, ...supportedLocales.filter((l) => l !== def)]
   const wide = useMediaQuery('(min-width: 62em)', true, { getInitialValueInEffect: false })
   const readOnly = v.status !== 'draft'
-  const [locale, setLocale] = useState<Locale>(def)
+  const locale = chosen ?? def
   const [title, setTitle] = useState<LocalizedText>(v.title)
   const [body, setBody] = useState<LocalizedText>(v.body)
   const [note, setNote] = useState(v.note)
-  const [view, setView] = useState<'source' | 'preview'>('source')
   const save = useSaveSimpleVersion(v.id)
   const publish = usePublishSimpleVersion(v.id)
   const del = useDeleteSimpleVersion(v.id)
@@ -83,6 +93,8 @@ function Editor({ v, nextEdition, onReload }: { v: SimpleVersionFull; nextEditio
   const preview = usePreview(md, v.render[locale], !readOnly)
   const dirty = JSON.stringify(title) !== JSON.stringify(v.title) || JSON.stringify(body) !== JSON.stringify(v.body) || note !== v.note
   const conflict = save.error instanceof ApiError && save.error.status === 409
+  // Fields are locked while a save is on its way: the editor reloads from its answer.
+  const locked = readOnly || save.isPending || publish.isPending
   const { message, fields } = useApiErrors(conflict ? null : (save.error ?? publish.error))
   const edition = v.edition ?? nextEdition
   const input = { title, body, note, updatedAt: v.updatedAt }
@@ -100,7 +112,7 @@ function Editor({ v, nextEdition, onReload }: { v: SimpleVersionFull; nextEditio
   }
 
   const source = (
-    <Textarea label={t('admin.simplePages.editor.source')} value={md} readOnly={readOnly} autosize minRows={16} maxRows={40}
+    <Textarea label={t('admin.simplePages.editor.source')} value={md} readOnly={locked} autosize minRows={16} maxRows={40}
       styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)', fontSize: 14 } }} error={fields[`body.${locale}`]}
       onChange={(e) => {
         const value = e.currentTarget.value
@@ -190,7 +202,7 @@ function Editor({ v, nextEdition, onReload }: { v: SimpleVersionFull; nextEditio
         </Tabs.List>
       </Tabs>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        <TextInput label={t('admin.simplePages.editor.pageTitle')} value={title[locale] ?? ''} readOnly={readOnly} maxLength={120}
+        <TextInput label={t('admin.simplePages.editor.pageTitle')} value={title[locale] ?? ''} readOnly={locked} maxLength={120}
           error={fields[`title.${locale}`]}
           onChange={(e) => {
             const value = e.currentTarget.value
@@ -198,7 +210,7 @@ function Editor({ v, nextEdition, onReload }: { v: SimpleVersionFull; nextEditio
             setTitle((x) => ({ ...x, [locale]: value }))
           }} />
         <TextInput label={t('admin.simplePages.editor.note')} placeholder={t('admin.simplePages.editor.notePlaceholder')} value={note}
-          readOnly={readOnly} maxLength={200} error={fields.note} onChange={(e) => setNote(e.currentTarget.value)} />
+          readOnly={locked} maxLength={200} error={fields.note} onChange={(e) => setNote(e.currentTarget.value)} />
       </SimpleGrid>
       {wide ? (
         <SimpleGrid cols={2} spacing="lg">
@@ -226,12 +238,14 @@ function Content({ pageId, id }: { pageId: number; id: number }) {
   const page = useSimplePage(pageId)
   // Remount the editor (its local texts) when the version is reloaded or saved.
   const [generation, setGeneration] = useState(0)
+  const [locale, setLocale] = useState<Locale | null>(null)
+  const [view, setView] = useState<'source' | 'preview'>('source')
   if (v.isPending || page.isPending) return <Loader />
   if (v.isError) return <Alert color="red">{errorText(t, v.error)}</Alert>
   if (page.isError) return <Alert color="red">{errorText(t, page.error)}</Alert>
   const next = Math.max(0, ...page.data.versions.map((x) => x.edition ?? 0)) + 1
   return (
-    <Editor key={`${v.data.updatedAt}-${generation}`} v={v.data} nextEdition={next}
+    <Editor key={`${v.data.updatedAt}-${generation}`} v={v.data} nextEdition={next} locale={locale} setLocale={setLocale} view={view} setView={setView}
       onReload={() => void v.refetch().then(() => setGeneration((g) => g + 1))} />
   )
 }

@@ -90,7 +90,7 @@ describe('Simple pages admin', () => {
     expect(screen.getByLabelText(new RegExp(uk.admin.simplePages.new.slug))).toHaveValue('pravyla-chatu')
     await user.click(screen.getByRole('button', { name: uk.admin.simplePages.new.create }))
     await waitFor(() => expect(currentLocation()).toBe('/admin/modules/pages/5/versions/50'))
-    expect(callsTo(calls, 'POST /admin/simple-pages')[0].body).toEqual({ slug: 'pravyla-chatu', visibility: 'public', title: { uk: 'Правила чату' } })
+    expect(callsTo(calls, 'POST /admin/simple-pages')[0].body).toEqual({ slug: 'pravyla-chatu', visibility: 'residents', title: { uk: 'Правила чату' } })
   })
 
   it('shows a reserved address under the field', async () => {

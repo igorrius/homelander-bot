@@ -328,18 +328,29 @@ func (s *SimplePageService) RulesFor(ctx context.Context, chatID int64, topicID 
 	if err != nil {
 		return SimplePage{}, false, err
 	}
-	pageID := st.DefaultRulesPageID
+	// Overrides whose page is gone are ignored when read (spec §8); a page
+	// that exists but is not published still makes /rules silent.
+	usable := func(o RulesOverride) bool {
+		ok, err := s.pageExists(ctx, o.PageID)
+		return err == nil && ok
+	}
+	var pageID *int64
 	if topicID != nil {
 		if i := slices.IndexFunc(st.RulesOverrides, func(o RulesOverride) bool {
-			return o.ChatID == chatID && o.TopicID != nil && *o.TopicID == *topicID
+			return o.ChatID == chatID && o.TopicID != nil && *o.TopicID == *topicID && usable(o)
 		}); i >= 0 {
 			pageID = &st.RulesOverrides[i].PageID
 		}
 	}
-	if pageID == st.DefaultRulesPageID {
-		if i := slices.IndexFunc(st.RulesOverrides, func(o RulesOverride) bool { return o.ChatID == chatID && o.TopicID == nil }); i >= 0 {
+	if pageID == nil {
+		if i := slices.IndexFunc(st.RulesOverrides, func(o RulesOverride) bool {
+			return o.ChatID == chatID && o.TopicID == nil && usable(o)
+		}); i >= 0 {
 			pageID = &st.RulesOverrides[i].PageID
 		}
+	}
+	if pageID == nil {
+		pageID = st.DefaultRulesPageID
 	}
 	if pageID == nil {
 		return SimplePage{}, false, nil
