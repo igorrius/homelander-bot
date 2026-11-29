@@ -4,7 +4,7 @@ import {
 } from '@mantine/core'
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks'
 import { IconAlertTriangle, IconGavel } from '@tabler/icons-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
@@ -14,7 +14,8 @@ import {
 } from '../../api/penalties'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
-import { DurationPicker, validDuration } from './DurationPicker'
+import { validDuration } from '../../lib/durations'
+import { DurationPicker } from './DurationPicker'
 import { ModuleGate } from './ModuleOff'
 
 type Kind = IssueInput['kind']
@@ -114,9 +115,10 @@ function IssueForm({ initial }: { initial: PersonHit | null }) {
   const quick = settings.data?.quickDurations ?? ['1h', '1d', '7d']
   const [person, setPerson] = useState<PersonHit | null>(initial)
   const [kind, setKind] = useState<Kind>('mute')
-  const [duration, setDuration] = useState('')
-  const [chatIds, setChatIds] = useState<number[]>([])
-  const [ticked, setTicked] = useState<string | null>(null) // whose seen chats were ticked already
+  const [picked, setDuration] = useState<string | null>(null)
+  const duration = picked ?? quick[0] ?? '1d'
+  // null until the admin touches the chats: then the chats the person was seen in.
+  const [chatIds, setChatIds] = useState<number[] | null>(null)
   const [rule, setRule] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [purge, setPurge] = useState(false)
@@ -125,28 +127,12 @@ function IssueForm({ initial }: { initial: PersonHit | null }) {
   const chats = usePersonChats(person?.messenger ?? 'telegram', person?.externalId ?? '', kind)
   const offered = chats.data?.items ?? []
   const usable = offered.filter((c) => !c.disabledReason).map((c) => c.chatId)
-  const chosen = chatIds.filter((id) => usable.includes(id))
+  const chosen = (chatIds ?? offered.filter((c) => c.seen).map((c) => c.chatId)).filter((id) => usable.includes(id))
   const rules = useRulePages(chosen)
   const pages = rules.data?.pages ?? []
 
-  useEffect(() => {
-    if (!duration && settings.data) setDuration(settings.data.quickDurations[0] ?? '1d')
-  }, [settings.data, duration])
-  // A newly picked person starts with the chats they were seen in.
-  useEffect(() => {
-    if (!person || !chats.data || ticked === hitKey(person)) return
-    setTicked(hitKey(person))
-    setChatIds(chats.data.items.filter((c) => c.seen && !c.disabledReason).map((c) => c.chatId))
-  }, [person, chats.data, ticked])
-
-  const ruleRef = useMemo(() => {
-    for (const p of pages) {
-      for (const it of p.items) {
-        if (rule === ruleKey({ pageId: p.pageId, edition: p.edition, anchor: it.anchor })) return { pageId: p.pageId, edition: p.edition, anchor: it.anchor }
-      }
-    }
-    return null
-  }, [pages, rule])
+  const ruleRef = pages.flatMap((p) => p.items.map((it) => ({ pageId: p.pageId, edition: p.edition, anchor: it.anchor })))
+    .find((r) => ruleKey(r) === rule) ?? null
 
   const durationOK = !timed(kind) || duration === 'forever' || validDuration(duration)
   const hours = typeof purgeHours === 'number' ? purgeHours : Number(purgeHours)
@@ -188,7 +174,7 @@ function IssueForm({ initial }: { initial: PersonHit | null }) {
       <Grid.Col span={{ base: 12, md: 7 }}>
         <Card withBorder padding="lg">
           <Stack gap="md">
-            <PersonPicker value={person} error={personError} onChange={(h) => { setPerson(h); setTicked(null); setChatIds([]) }} />
+            <PersonPicker value={person} error={personError} onChange={(h) => { setPerson(h); setChatIds(null) }} />
 
             <Checkbox.Group label={t('admin.penalties.issue.chats')} required error={fieldError('chats') ? t('admin.penalties.issue.error.chats') : undefined}
               description={!person ? t('admin.penalties.issue.chatsPickPerson') : chats.data && !offered.some((c) => c.seen)

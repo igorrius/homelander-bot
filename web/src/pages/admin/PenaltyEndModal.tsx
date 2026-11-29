@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useChangePenaltyEnd, usePenaltySettings } from '../../api/penalties'
 import { errorText } from '../../lib/errors'
-import { DurationPicker, validDuration } from './DurationPicker'
+import { validDuration } from '../../lib/durations'
+import { DurationPicker } from './DurationPicker'
 
 /** Gives an active penalty a new end, counted from now. */
 export function PenaltyEndModal({ id, opened, onClose }: { id: number; opened: boolean; onClose: () => void }) {
