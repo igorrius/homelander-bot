@@ -121,7 +121,16 @@ func (r Outbox) Due(ctx context.Context, now time.Time, limit int) ([]domain.Out
 
 // ListByOrigin returns the rows of one origin by id.
 func (r Outbox) ListByOrigin(ctx context.Context, origin string) ([]domain.OutboxItem, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+outboxColumns+` FROM outbox WHERE origin = ? ORDER BY id`, origin)
+	return r.list(ctx, `origin = ?`, origin)
+}
+
+// ListByOriginPrefix returns the rows whose origin starts with prefix, by id.
+func (r Outbox) ListByOriginPrefix(ctx context.Context, prefix string) ([]domain.OutboxItem, error) {
+	return r.list(ctx, `substr(origin, 1, ?) = ?`, len(prefix), prefix)
+}
+
+func (r Outbox) list(ctx context.Context, where string, args ...any) ([]domain.OutboxItem, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+outboxColumns+` FROM outbox WHERE `+where+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, err
 	}

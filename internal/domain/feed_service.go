@@ -138,19 +138,7 @@ func (s *FeedService) Settings(ctx context.Context) (FeedSettings, error) {
 // checkLabels returns the labels without duplicates, or a validation error
 // on field when one does not exist.
 func (s *FeedService) checkLabels(ctx context.Context, field string, ids []int64) ([]int64, error) {
-	out := make([]int64, 0, len(ids))
-	for _, id := range ids {
-		if slices.Contains(out, id) {
-			continue
-		}
-		if _, err := s.R.Labels.Get(ctx, id); errors.Is(err, ErrNotFound) {
-			return nil, &ValidationError{Fields: map[string]string{field: "invalid"}}
-		} else if err != nil {
-			return nil, err
-		}
-		out = append(out, id)
-	}
-	return out, nil
+	return checkLabelIDs(ctx, s.R, field, ids)
 }
 
 // SaveSettings changes the feed's settings.

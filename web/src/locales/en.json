@@ -856,6 +856,21 @@
         "chat": "Chat",
         "topic": "Topic",
         "noChats": "No accepted chats yet."
+      },
+      "send": {
+        "open": "Send to chat",
+        "title": "Send the link to chats",
+        "labels": "Where",
+        "labelsHint": "Chats and topics with these labels get a message with a button to the page, each once.",
+        "noLabels": "No labels lead to accepted chats. Add them under Chats.",
+        "text": "Message text",
+        "pin": "Pin in the chat",
+        "pinHint": "The bot pins the message silently when it is allowed to. Otherwise the message still arrives and a warning shows here.",
+        "submit": "Send",
+        "done": "Queued: {{count}}",
+        "history": "Earlier sends",
+        "noHistory": "Not sent yet.",
+        "pinned": "pinned"
       }
     }
   },

@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
 import type {
-  LocalizedText, PagesSettings, RenderedMarkdown, SimplePage, SimplePageItem, SimplePageRead, SimpleVersion, SimpleVersionFull,
+  LocalizedText, PagesSettings, PostDelivery, RenderedMarkdown, SimplePage, SimplePageItem, SimplePageRead, SimpleVersion, SimpleVersionFull,
   Visibility, VisibleSimplePage,
 } from './types'
 
@@ -176,5 +176,24 @@ export function useSimplePageRead(slug: string, v: number | null, lang: string) 
     queryFn: () => api<SimplePageRead>(`/p/${encodeURIComponent(slug)}?${q}`),
     retry: retryUnless4xx,
     placeholderData: keepPreviousData,
+  })
+}
+
+/** One "Send to chat" of a page and where it went. */
+export interface PageSend {
+  at: string
+  pin: boolean
+  deliveries: PostDelivery[]
+}
+
+export function usePageSends(id: number, enabled: boolean) {
+  return useQuery({ queryKey: [...qks.page(id), 'sends'], queryFn: () => api<PageSend[]>(`/admin/simple-pages/${id}/send/history`), enabled })
+}
+
+export function useSendSimplePage(id: number) {
+  const qc = useQueryClient()
+  return useMutation<{ destinations: number }, ApiError, { labelIds: number[]; text: string; pin: boolean }>({
+    mutationFn: (in_) => api(`/admin/simple-pages/${id}/send`, json('POST', in_)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: [...qks.page(id), 'sends'] }),
   })
 }

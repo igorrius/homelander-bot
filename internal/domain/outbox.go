@@ -69,6 +69,8 @@ type OutboxRepo interface {
 	Due(ctx context.Context, now time.Time, limit int) ([]OutboxItem, error)
 	// ListByOrigin returns the rows of one origin (e.g. "feed:3") by id.
 	ListByOrigin(ctx context.Context, origin string) ([]OutboxItem, error)
+	// ListByOriginPrefix returns the rows whose origin starts with prefix, by id.
+	ListByOriginPrefix(ctx context.Context, prefix string) ([]OutboxItem, error)
 	Update(ctx context.Context, it *OutboxItem) error
 	// RepointChat moves pending rows from a chat's old id to its new one.
 	RepointChat(ctx context.Context, messenger, oldChatID, newChatID string) error
