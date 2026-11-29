@@ -368,7 +368,7 @@ func TestGroupMessageGoesToSinkWithoutReply(t *testing.T) {
 	}
 	got := r.sink.msgs[0]
 	want := GroupMessage{ChatID: "-100123", ChatTitle: "Будинок", MessageID: "77", ThreadID: "12", FromExternalID: "42",
-		FromUsername: "ivan", FromName: "Іван П", LanguageCode: "uk", Text: "Світла немає?", At: time.Unix(1764244800, 0).UTC()}
+		FromUsername: "ivan", FromName: "Іван П", LanguageCode: "uk", Text: "Світла немає?", Kind: "text", At: time.Unix(1764244800, 0).UTC()}
 	if got != want {
 		t.Errorf("group message = %+v\nwant %+v", got, want)
 	}
@@ -542,5 +542,30 @@ func TestContactPendingLinkedReply(t *testing.T) {
 	r.bot.HandleUpdate(ctx, contactUpdate(42, 42, "+380500000001"))
 	if got := r.api.messages()[0].text; got != r.tr.T("en", "bot.pendingLinked", nil, nil) {
 		t.Fatalf("reply = %q", got)
+	}
+}
+
+func TestGroupMessageReplyAndAnonymous(t *testing.T) {
+	chat := gotgbot.Chat{Id: -100123, Type: "supergroup", Title: "Будинок", IsForum: true}
+	reply := &gotgbot.Message{MessageId: 70, Date: 1764244000, Chat: chat, Caption: "look", Photo: []gotgbot.PhotoSize{{FileId: "x"}},
+		From: &gotgbot.User{Id: 43, FirstName: "Петро"}}
+	g := groupMessage(&gotgbot.Message{MessageId: 77, Date: 1764244800, Chat: chat, Text: "/mute 1h", ReplyToMessage: reply,
+		From: &gotgbot.User{Id: 42, FirstName: "Іван"}})
+	if g.Reply == nil || g.Reply.MessageID != "70" || g.Reply.FromExternalID != "43" || g.Reply.Kind != "photo" || g.Reply.Text != "look" {
+		t.Errorf("reply = %+v", g.Reply)
+	}
+	topic := &gotgbot.Message{MessageId: 40, Chat: chat, ForumTopicCreated: &gotgbot.ForumTopicCreated{Name: "Parking"},
+		From: &gotgbot.User{Id: 1}}
+	if g := groupMessage(&gotgbot.Message{MessageId: 78, Chat: chat, Text: "hi", ReplyToMessage: topic, From: &gotgbot.User{Id: 42}}); g.Reply != nil {
+		t.Errorf("a topic's first message is not a reply: %+v", g.Reply)
+	}
+	anon := groupMessage(&gotgbot.Message{MessageId: 79, Chat: chat, Text: "/mute 1h", SenderChat: &chat,
+		From: &gotgbot.User{Id: 1087968824, IsBot: true, FirstName: "Group", Username: "GroupAnonymousBot"}})
+	if !anon.AnonymousAdmin {
+		t.Errorf("anonymous admin not seen: %+v", anon)
+	}
+	e := g.Event()
+	if e.Messenger != Type || e.Reply == nil || e.Reply.Kind != "photo" || e.ChatID != "-100123" {
+		t.Errorf("event = %+v", e)
 	}
 }

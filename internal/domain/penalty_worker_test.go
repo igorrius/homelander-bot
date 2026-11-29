@@ -21,6 +21,8 @@ type fakeModerator struct {
 	perms []domain.Permissions
 	until []*time.Time
 	errs  map[string][]error
+	// admins are the user ids IsChatAdmin reports as chat admins.
+	admins map[string]bool
 }
 
 var _ domain.Moderator = (*fakeModerator)(nil)
@@ -66,7 +68,11 @@ func (f *fakeModerator) Delete(_ context.Context, chat string, ids []string) err
 	return f.do(fmt.Sprintf("delete%v", ids), chat)
 }
 
-func (f *fakeModerator) IsChatAdmin(context.Context, string, string) (bool, error) { return false, nil }
+func (f *fakeModerator) IsChatAdmin(_ context.Context, _, user string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.admins[user], nil
+}
 
 type workerEnv struct {
 	*penaltyEnv

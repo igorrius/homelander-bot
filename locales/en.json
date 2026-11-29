@@ -43,6 +43,28 @@
     "cabinet": {
       "offer": "Your resident cabinet is one tap away. The link logs you in, works once and only for 5 minutes — do not forward it.",
       "button": "🏠 Open cabinet"
+    },
+    "penalty": {
+      "needsReply": "Send the command as a reply to the offending message.",
+      "targetAdmin": "This person cannot be penalised: they own or administer the chat (or it is a bot).",
+      "nothingToLift": "This person has no active penalties in this chat.",
+      "lifted": "Penalties for {{.Name}} in “{{.Chat}}” are lifted.",
+      "forever": "forever",
+      "confirmed": "{{.Kind}}: {{.Name}}, chat “{{.Chat}}”{{if .Until}}, until {{.Until}}{{end}}.\nLast 30 days: {{.Warnings}} warnings, {{.Mutes}} mutes.",
+      "kind": {
+        "warning": "Warning",
+        "mute": "Mute",
+        "no_media": "No media",
+        "kick": "Kicked from the chat",
+        "ban": "Ban",
+        "delete": "Message deleted"
+      },
+      "error": {
+        "command": "Could not read the command. Examples: /mute 24h, /media 2h, /ban 7d, /purge 6, /warn, /del, /kick, /lift.",
+        "kind_needs_supergroup": "This is a basic group: mute, no media, kick and ban work only in a supergroup. Convert the chat to a supergroup in its settings.",
+        "module_off": "The Penalties module is off.",
+        "failed": "Could not give the penalty. Try again or use the admin panel."
+      }
     }
   },
   "notify": {

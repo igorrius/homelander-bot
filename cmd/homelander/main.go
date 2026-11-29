@@ -137,14 +137,17 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	messengers := domain.Messengers{}
 	chats := &domain.ChatService{R: repos, Now: now, Messengers: messengers, Log: log, LeaveGrace: leaveGrace}
-	bot, err := telegram.NewWithLocales(tgAPI, auth, chats, telegram.NopSink{}, tr, config.SupportedLocales, cfg.PublicURL.String(), log)
+	penaltySink := &domain.PenaltySink{S: penalties, Log: log}
+	bot, err := telegram.NewWithLocales(tgAPI, auth, chats, telegram.EventSink{Sink: penaltySink}, tr, config.SupportedLocales, cfg.PublicURL.String(), log)
 	if err != nil {
 		return err
 	}
 	messengers[telegram.Type] = bot
+	moderators := map[string]domain.Moderator{telegram.Type: bot}
+	penaltySink.Moderators, penaltySink.BotUsername = moderators, bot.Username()
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	notifier.Wake = worker.Wake
-	penaltyWorker := domain.NewPenaltyWorker(repos, now, map[string]domain.Moderator{telegram.Type: bot}, notifier, log)
+	penaltyWorker := domain.NewPenaltyWorker(repos, now, moderators, notifier, log)
 	penalties.Wake = penaltyWorker.Wake
 	if err := bot.SetCommands(ctx); err != nil {
 		log.Warn("telegram command menu not set", "err", err)
