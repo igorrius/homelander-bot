@@ -42,6 +42,7 @@ const (
 const (
 	ViaTelegram = "telegram"
 	ViaPanel    = "panel"
+	ViaCabinet  = "cabinet" // an appeal written in the cabinet
 )
 
 // Evidence is a copy of the punished message, for admins only. No media files.
@@ -72,6 +73,7 @@ type Penalty struct {
 	SourceChatID                   *int64
 	SourceMessageID                string
 	ConfirmBy                      *time.Time // set while a /ban waits for the admin's answer
+	AnnulledAt                     *time.Time // set when an appeal was accepted
 	CreatedAt                      time.Time
 }
 
@@ -161,6 +163,47 @@ type PenaltyRepo interface {
 	AllSeen(ctx context.Context) ([]SeenMember, error)
 }
 
+// AppealState is where an appeal stands.
+type AppealState string
+
+// Appeal states. A waiting appeal is the bot waiting for the person's text.
+const (
+	AppealWaiting  AppealState = "waiting"
+	AppealOpen     AppealState = "open"
+	AppealAccepted AppealState = "accepted"
+	AppealRejected AppealState = "rejected"
+	AppealExpired  AppealState = "expired" // the text never came; does not count
+)
+
+// PenaltyAppeal is the punished person saying a penalty was unfair.
+type PenaltyAppeal struct {
+	ID, PenaltyID int64
+	Via           string // ViaTelegram | ViaCabinet
+	State         AppealState
+	Text, Answer  string
+	WaitingUntil  *time.Time // while waiting: the bot takes the person's text until then
+	DecidedBy     *int64
+	DecidedAt     *time.Time
+	CreatedAt     time.Time
+}
+
+// PenaltyAppealRepo stores appeals; a penalty has at most one that is not expired.
+type PenaltyAppealRepo interface {
+	// Create inserts a; ErrConflict when the penalty already has an appeal that is not expired.
+	Create(ctx context.Context, a *PenaltyAppeal) error
+	Update(ctx context.Context, a *PenaltyAppeal) error
+	Get(ctx context.Context, id int64) (PenaltyAppeal, error)
+	// Of returns the penalty's appeal that is not expired; ErrNotFound when none.
+	Of(ctx context.Context, penaltyID int64) (PenaltyAppeal, error)
+	// Waiting returns the newest waiting appeal of an account whose time has not passed; ErrNotFound when none.
+	Waiting(ctx context.Context, messenger, externalUserID string, now time.Time) (PenaltyAppeal, error)
+	// ExpireWaiting turns waiting appeals past their time into expired ones and returns how many.
+	ExpireWaiting(ctx context.Context, now time.Time) (int, error)
+	// List returns open and decided appeals, open first (oldest first), then decided (newest decision
+	// first), with their total and the number of open ones; limit 0 = all.
+	List(ctx context.Context, limit, offset int) (items []PenaltyAppeal, total, open int, err error)
+}
+
 // Penalty audit actions.
 const (
 	ActPenaltyIssued           = "penalty.issued"
@@ -171,6 +214,9 @@ const (
 	ActPenaltyMessagesDeleted  = "penalty.messages_deleted"
 	ActPenaltyCancelled        = "penalty.cancelled"
 	ActPenaltyExtended         = "penalty.extended" // the end changed, later or earlier
+	ActPenaltyAppealed         = "penalty.appealed"
+	ActPenaltyAppealAccepted   = "penalty.appeal_accepted"
+	ActPenaltyAppealRejected   = "penalty.appeal_rejected"
 )
 
 // PenaltyTarget is the audit target of a penalty.
