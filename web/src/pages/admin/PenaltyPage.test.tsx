@@ -11,7 +11,7 @@ import { renderApp } from '../../test/render'
 const on = { 'GET /admin/modules': { body: [feedModule(), penaltiesModule({ enabled: true })] } }
 const rule = { pageId: 5, edition: 2, anchor: '3.1', text: 'Без образ', title: 'Правила чату', url: 'https://example.com/p/rules?v=2#3.1',
   isCurrent: true, pageGone: false }
-const detail = (over: Partial<PenaltyDetail> = {}): PenaltyDetail => ({ ...penalty(), evidence: null, notice: 'sent', noticeOff: false, audit: [], ...over })
+const detail = (over: Partial<PenaltyDetail> = {}): PenaltyDetail => ({ ...penalty(), evidence: null, notice: 'sent', noticeOff: false, audit: [], appeal: null, ...over })
 const routes = (d: PenaltyDetail, over: Record<string, Route> = {}): Record<string, Route> => ({
   ...adminRoutes, ...on, 'GET /admin/penalties/7': { body: d },
   'GET /admin/penalties/settings': { body: { notifyPerson: true, quickDurations: ['1h', '1d', '7d'] } }, ...over,
@@ -78,5 +78,42 @@ describe('PenaltyPage', () => {
     mockApi(routes(changed))
     renderApp('/admin/modules/penalties/7')
     expect(await screen.findByText(formatDateTime('2026-12-01T12:00:00Z', 'uk'))).toBeInTheDocument()
+  })
+
+  it('rejects an appeal only with an answer', async () => {
+    const appeal = { id: 3, via: 'telegram' as const, state: 'open' as const, text: 'It was a joke', answer: '',
+      createdAt: '2026-11-27T13:00:00Z', decidedAt: null, decidedBy: null, delivery: '' as const }
+    const { calls } = mockApi(routes(detail({ appeal }), { 'POST /admin/penalties/7/appeal': (req) => ({ body: { ...appeal, state: 'rejected', answer: (req.body as { answer: string }).answer } }) }))
+    const { user } = renderApp('/admin/modules/penalties/7')
+    expect(await screen.findByText('It was a joke')).toBeInTheDocument()
+    const reject = screen.getByRole('button', { name: uk.admin.penalties.appeal.reject })
+    expect(reject).toBeDisabled()
+    await user.type(screen.getByRole('textbox', { name: new RegExp(uk.admin.penalties.appeal.answer) }), 'Rules are rules')
+    await user.click(reject)
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/penalties/7/appeal')).toHaveLength(1))
+    expect(callsTo(calls, 'POST /admin/penalties/7/appeal')[0].body).toEqual({ accept: false, answer: 'Rules are rules' })
+  })
+
+  it('accepts an appeal without an answer', async () => {
+    const appeal = { id: 3, via: 'cabinet' as const, state: 'open' as const, text: 'It was a joke', answer: '',
+      createdAt: '2026-11-27T13:00:00Z', decidedAt: null, decidedBy: null, delivery: '' as const }
+    const { calls } = mockApi(routes(detail({ appeal }), { 'POST /admin/penalties/7/appeal': { body: { ...appeal, state: 'accepted' } } }))
+    const { user } = renderApp('/admin/modules/penalties/7')
+    await user.click(await screen.findByRole('button', { name: uk.admin.penalties.appeal.accept }))
+    await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/penalties/7/appeal')).toHaveLength(1))
+    expect(callsTo(calls, 'POST /admin/penalties/7/appeal')[0].body).toEqual({ accept: true, answer: '' })
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/penalties/7').length).toBeGreaterThan(1))
+  })
+
+  it('shows a decided appeal and the annulled badge', async () => {
+    const appeal = { id: 3, via: 'cabinet' as const, state: 'accepted' as const, text: 'It was a joke', answer: 'Sorry',
+      createdAt: '2026-11-27T13:00:00Z', decidedAt: '2026-11-27T14:00:00Z', decidedBy: { id: 1, name: 'Adam Admin' }, delivery: 'sent' as const }
+    mockApi(routes(detail({ appeal, state: 'lifted', annulledAt: '2026-11-27T14:00:00Z' })))
+    renderApp('/admin/modules/penalties/7')
+    expect(await screen.findByText('Sorry')).toBeInTheDocument()
+    expect(screen.getAllByText(uk.admin.penalties.annulled).length).toBeGreaterThan(0)
+    expect(screen.getByText(uk.admin.penalties.appeal.state.accepted)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: uk.admin.penalties.appeal.accept })).not.toBeInTheDocument()
   })
 })

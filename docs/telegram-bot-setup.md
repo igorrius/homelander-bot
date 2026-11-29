@@ -131,5 +131,28 @@ everyone.
   panel is not asked about again; the form warns about it instead. Panel penalties have no copy of the
   message. An active mute, no-media or ban can get a new end ("Change end"), and a `/ban` waiting for your
   answer can be cancelled on its page.
-- **Settings** (a tab of the Penalties page): whether the person gets a notice, and the quick durations the
-  panel offers.
+- **Settings** (a tab of the Penalties page): whether the person gets a notice, the quick durations the
+  panel offers, and where notices about appeals go.
+
+### Appeals
+
+The notice to the person has an **Оскаржити** (appeal) button. Pressing it makes the bot ask for one
+message explaining why the penalty is unfair (up to 1000 characters) and wait 30 minutes for it.
+Commands keep working while it waits. A person signed in to the cabinet can appeal on **My penalties**
+instead (a card on "My home" leads there while they have a recent penalty).
+
+- Any penalty can be appealed within 14 days, and one still in force at any time. One appeal per
+  penalty. A `/ban` that was never confirmed, or one Telegram refused everywhere, cannot be appealed.
+- New appeals are announced with an "Open in the panel" button: by default privately to every admin with
+  a linked Telegram account; or, in **Settings**, to the chats with chosen labels. Put such a label only
+  on an admins' chat: the message has the person's name and their text.
+- Decide on the penalty's page (or from the **Appeals** tab). **Accept** lifts the penalty wherever it is
+  still in force and marks it "annulled on appeal": it no longer counts in the 30-day numbers or the
+  statistics. **Reject** needs an answer. Either way the bot sends the person the decision and your
+  answer, without your name, even when notices are switched off.
+
+### Statistics
+
+The module keeps the data item `penalties.stats` (Data): penalties per month (UTC), kind and cited rule
+for the last 24 months, with no names. It is visible to admins only until you widen it, and the site
+agent can read it like any other data item.

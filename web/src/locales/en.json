@@ -762,7 +762,8 @@
       "description": "Warnings, mutes and bans in house chats. Penalties end by themselves on time.",
       "tabs": {
         "active": "Active",
-        "history": "History"
+        "history": "History",
+        "appeals": "Appeals"
       },
       "col": {
         "person": "Who",
@@ -927,7 +928,51 @@
         "quickHint": "1 to 6 durations offered in the issue form, such as 30m, 2h, 1d. “Forever” is always offered.",
         "quickInvalid": "1 to 6 durations like 30m, 2h or 1d, at least 5 minutes.",
         "save": "Save",
-        "saved": "Saved"
+        "saved": "Saved",
+        "appealsTo": "Where appeals go",
+        "appealsToHint": "The bot tells about a new appeal, with a button that opens it in the panel.",
+        "appealsAdmins": "To admins privately",
+        "appealsLabels": "To chats with labels",
+        "appealLabels": "Labels",
+        "appealLabelsHint": "Pick only the admins’ chat: the message has the person’s name and the appeal text.",
+        "appealLabelsRequired": "Choose at least one label.",
+        "appealLabelsInvalid": "That label no longer exists."
+      },
+      "annulled": "Annulled on appeal",
+      "appeal": {
+        "title": "Appeal",
+        "answer": "Answer to the person",
+        "answerHint": "Required to reject. The bot sends it to the person; who decided is not said.",
+        "answerError": {
+          "required": "Write an answer: an appeal cannot be rejected without one.",
+          "too_long": "1000 characters at most."
+        },
+        "accept": "Accept",
+        "reject": "Reject",
+        "acceptMessage": "The penalty will be lifted in every chat where it is still in force and marked annulled: it no longer counts. The person gets the answer from the bot.",
+        "state": {
+          "open": "Open",
+          "accepted": "Accepted",
+          "rejected": "Rejected"
+        },
+        "via": {
+          "telegram": "via the bot",
+          "cabinet": "via the cabinet"
+        },
+        "delivery": {
+          "pending": "Answer being sent",
+          "sent": "Answer delivered",
+          "failed": "Answer not delivered: the person has not written to the bot yet"
+        }
+      },
+      "appeals": {
+        "empty": "No appeals",
+        "col": {
+          "penalty": "Penalty",
+          "text": "Appeal",
+          "submitted": "Submitted",
+          "state": "State"
+        }
       }
     },
     "simplePages": {
@@ -1319,6 +1364,35 @@
     "pages": {
       "title": "Community pages",
       "hint": "Rules, contacts and other information."
+    },
+    "penalties": {
+      "title": "My penalties",
+      "subtitle": "Penalties in the community chats. If you think a penalty is unfair, you can appeal it.",
+      "card": "Penalties",
+      "open": "View",
+      "empty": "No penalties.",
+      "annulled": "Annulled on appeal",
+      "over": "Over",
+      "given": "Given",
+      "until": "Until {{date}}",
+      "untilActive": "In force, no end",
+      "note": "Reason: {{note}}",
+      "appeal": {
+        "title": "Appeal",
+        "label": "Why the penalty is unfair",
+        "until": "Can be appealed until {{date}}.",
+        "whileActive": "Can be appealed while the penalty is in force.",
+        "submit": "Appeal",
+        "open": "Under review",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "answer": "Answer: {{answer}}",
+        "notAppealable": "This penalty can no longer be appealed.",
+        "error": {
+          "required": "Write a few words.",
+          "too_long": "1000 characters at most."
+        }
+      }
     }
   },
   "modules": {

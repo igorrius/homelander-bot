@@ -279,8 +279,23 @@ func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {
 			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
 		}
 	default:
-		b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
+		if !b.takePrivateText(ctx, m) {
+			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
+		}
 	}
+}
+
+// takePrivateText offers a non-command text to the callbacks; true when they took it.
+func (b *Bot) takePrivateText(ctx context.Context, m *gotgbot.Message) bool {
+	if b.callbacks == nil || m.Text == "" || strings.HasPrefix(m.Text, "/") {
+		return false
+	}
+	taken, err := b.callbacks.OnPrivateText(ctx, Type, strconv.FormatInt(m.From.Id, 10), m.Text)
+	if err != nil {
+		b.log.Warn("telegram private text not handled", "err", err)
+		return false
+	}
+	return taken
 }
 
 // isCommand reports whether text is /name, /name@<this bot> or either

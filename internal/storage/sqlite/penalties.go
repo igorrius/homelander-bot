@@ -16,22 +16,23 @@ var _ domain.PenaltyRepo = Penalties{}
 
 const penaltyColumns = `p.id, p.kind, p.messenger, p.external_user_id, p.name_snapshot, p.username_snapshot, p.starts_at,
 	p.ends_at, p.rules_page_id, p.rules_edition, p.rules_anchor, p.note, p.evidence, p.issued_by, p.issued_via,
-	p.source_chat_id, p.source_message_id, p.confirm_by, p.created_at`
+	p.source_chat_id, p.source_message_id, p.confirm_by, p.annulled_at, p.created_at`
 
 func scanPenalty(s scanner) (domain.Penalty, error) {
 	var (
 		p                         domain.Penalty
 		kind, starts, created     string
 		ends, evidence, confirm   sql.NullString
+		annulled                  sql.NullString
 		page, edition, by, source sql.NullInt64
 	)
 	if err := s.Scan(&p.ID, &kind, &p.Messenger, &p.ExternalUserID, &p.NameSnapshot, &p.UsernameSnapshot, &starts,
 		&ends, &page, &edition, &p.RulesAnchor, &p.Note, &evidence, &by, &p.IssuedVia,
-		&source, &p.SourceMessageID, &confirm, &created); err != nil {
+		&source, &p.SourceMessageID, &confirm, &annulled, &created); err != nil {
 		return domain.Penalty{}, mapErr(err)
 	}
 	p.Kind, p.StartsAt, p.CreatedAt = domain.PenaltyKind(kind), parseTime(starts), parseTime(created)
-	p.EndsAt, p.ConfirmBy = parseTimePtr(ends), parseTimePtr(confirm)
+	p.EndsAt, p.ConfirmBy, p.AnnulledAt = parseTimePtr(ends), parseTimePtr(confirm), parseTimePtr(annulled)
 	p.RulesPageID, p.IssuedBy, p.SourceChatID = intPtr(page), intPtr(by), intPtr(source)
 	if edition.Valid {
 		v := int(edition.Int64)
@@ -62,7 +63,7 @@ func penaltyArgs(p *domain.Penalty) ([]any, error) {
 	}
 	return []any{string(p.Kind), p.Messenger, p.ExternalUserID, p.NameSnapshot, p.UsernameSnapshot, fmtTime(p.StartsAt),
 		fmtTimePtr(p.EndsAt), nullInt(p.RulesPageID), edition, p.RulesAnchor, p.Note, evidence, nullInt(p.IssuedBy), p.IssuedVia,
-		nullInt(p.SourceChatID), p.SourceMessageID, fmtTimePtr(p.ConfirmBy)}, nil
+		nullInt(p.SourceChatID), p.SourceMessageID, fmtTimePtr(p.ConfirmBy), fmtTimePtr(p.AnnulledAt)}, nil
 }
 
 // Create inserts p and sets its ID.
@@ -73,8 +74,8 @@ func (r Penalties) Create(ctx context.Context, p *domain.Penalty) error {
 	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO penalties (kind, messenger, external_user_id, name_snapshot,
 		username_snapshot, starts_at, ends_at, rules_page_id, rules_edition, rules_anchor, note, evidence, issued_by,
-		issued_via, source_chat_id, source_message_id, confirm_by, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, append(args, fmtTime(p.CreatedAt))...)
+		issued_via, source_chat_id, source_message_id, confirm_by, annulled_at, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, append(args, fmtTime(p.CreatedAt))...)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -96,7 +97,7 @@ func (r Penalties) Update(ctx context.Context, p *domain.Penalty) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE penalties SET kind = ?, messenger = ?, external_user_id = ?,
 		name_snapshot = ?, username_snapshot = ?, starts_at = ?, ends_at = ?, rules_page_id = ?, rules_edition = ?,
 		rules_anchor = ?, note = ?, evidence = ?, issued_by = ?, issued_via = ?, source_chat_id = ?, source_message_id = ?,
-		confirm_by = ? WHERE id = ?`, append(args, p.ID)...)
+		confirm_by = ?, annulled_at = ? WHERE id = ?`, append(args, p.ID)...)
 	if err != nil {
 		return mapErr(err)
 	}

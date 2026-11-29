@@ -16,6 +16,9 @@ type Callbacks interface {
 	// OnPenaltiesCommand answers /penalties in a private chat; ErrForbidden
 	// for someone who may not use it.
 	OnPenaltiesCommand(ctx context.Context, messenger, fromExternalID string) error
+	// OnPrivateText offers a private text that is not a command (an appeal
+	// the bot waits for); false = not taken, answer as usual.
+	OnPrivateText(ctx context.Context, messenger, fromExternalID, text string) (bool, error)
 }
 
 // SetCallbacks sets who answers pressed buttons.

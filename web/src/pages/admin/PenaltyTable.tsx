@@ -6,6 +6,7 @@ import { ConfirmButton } from '../../components/ConfirmButton'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { personName, personPath, useUntil } from '../../lib/penalties'
+import { AnnulledBadge } from './PenaltyAppealCard'
 
 const stateColor: Record<PenaltyState, string> = {
   pending: 'yellow', active: 'red', expired: 'gray', lifted: 'teal', lifted_in_telegram: 'teal', replaced: 'gray',
@@ -57,6 +58,7 @@ export function PenaltyTable({ items, withPerson = true, canLift = false }: { it
                       {t(`admin.penalties.kind.${p.kind}`)}
                     </Anchor>
                     <PenaltyStateBadge state={p.state} />
+                    {p.annulledAt && <AnnulledBadge />}
                   </Group>
                   {p.rule && (
                     <Anchor href={p.rule.url} target="_blank" rel="noopener" size="xs">{t('admin.penalties.rule.number', { n: p.rule.anchor })}</Anchor>

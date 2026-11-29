@@ -7,6 +7,7 @@ import { adminRoutes, feedModule, penaltiesModule, penalty } from '../../test/fi
 import { renderApp } from '../../test/render'
 
 const on = { 'GET /admin/modules': { body: [feedModule(), penaltiesModule({ enabled: true })] } }
+const settings = { notifyPerson: true, quickDurations: ['1h', '1d', '7d'], appealsTo: 'admins', appealLabelIds: [] }
 const warned = penalty({ id: 8, kind: 'warning', state: 'done', chats: [{ ...penalty().chats[0], id: 80, state: 'done', endsAt: null }], endsAt: null })
 
 describe('PenaltiesPage', () => {
@@ -77,18 +78,19 @@ describe('PenaltiesPage', () => {
 
   it('saves the module settings', async () => {
     const { calls } = mockApi({ ...adminRoutes, ...on,
-      'GET /admin/penalties/settings': { body: { notifyPerson: true, quickDurations: ['1h', '1d', '7d'] } },
+      'GET /admin/penalties/settings': { body: settings },
       'PUT /admin/penalties/settings': (req) => ({ body: req.body }) })
     const { user } = renderApp('/admin/modules/penalties?tab=settings')
     await user.click(await screen.findByRole('switch', { name: new RegExp(uk.admin.penalties.settings.notify) }))
     await user.click(screen.getByRole('button', { name: uk.admin.penalties.settings.save }))
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/penalties/settings')).toHaveLength(1))
-    expect(callsTo(calls, 'PUT /admin/penalties/settings')[0].body).toEqual({ notifyPerson: false, quickDurations: ['1h', '1d', '7d'] })
+    expect(callsTo(calls, 'PUT /admin/penalties/settings')[0].body).toEqual({ notifyPerson: false, quickDurations: ['1h', '1d', '7d'],
+      appealsTo: 'admins', appealLabelIds: [] })
   })
 
   it('shows the server refusing forever as a quick duration', async () => {
     mockApi({ ...adminRoutes, ...on,
-      'GET /admin/penalties/settings': { body: { notifyPerson: true, quickDurations: ['1h'] } },
+      'GET /admin/penalties/settings': { body: { ...settings, quickDurations: ['1h'] } },
       'PUT /admin/penalties/settings': { status: 422, body: { error: { code: 'validation', fields: { quickDurations: 'invalid' } } } } })
     const { user } = renderApp('/admin/modules/penalties?tab=settings')
     await user.click(await screen.findByRole('button', { name: uk.admin.penalties.settings.save }))
@@ -144,5 +146,44 @@ describe('PenaltyPersonPage', () => {
     expect(await screen.findByRole('heading', { name: 'Test Person' })).toBeInTheDocument()
     expect(screen.getByText(uk.admin.penalties.person.notRegistered)).toBeInTheDocument()
     expect(screen.getByText('@tester')).toBeInTheDocument()
+  })
+
+  it('lists appeals with the open count', async () => {
+    const appeal = (id: number, state: 'open' | 'rejected') => ({ appeal: { id, via: 'telegram', state, text: `Appeal ${id}`, answer: '',
+      createdAt: '2026-11-27T13:00:00Z', decidedAt: null, decidedBy: null, delivery: '' }, penalty: penalty({ id: 10 + id }) })
+    mockApi({ ...adminRoutes, ...on, 'GET /admin/penalties': { body: { items: [], total: 0 } },
+      'GET /admin/penalties/appeals': { body: { items: [appeal(1, 'open'), appeal(2, 'rejected')], total: 2, open: 1 } } })
+    const { user } = renderApp('/admin/modules/penalties')
+    const tab = await screen.findByRole('tab', { name: new RegExp(uk.admin.penalties.tabs.appeals) })
+    await waitFor(() => expect(tab.textContent).toContain('1'))
+    await user.click(tab)
+    expect(await screen.findByText('Appeal 1')).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.penalties.appeal.state.open)).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.penalties.appeal.state.rejected)).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: uk.admin.penalties.kind.mute })[0]).toHaveAttribute('href', '/admin/modules/penalties/11')
+  })
+
+  it('says when there are no appeals', async () => {
+    mockApi({ ...adminRoutes, ...on, 'GET /admin/penalties/appeals': { body: { items: [], total: 0, open: 0 } } })
+    renderApp('/admin/modules/penalties?tab=appeals')
+    expect(await screen.findByText(uk.admin.penalties.appeals.empty)).toBeInTheDocument()
+  })
+
+  it('sends appeals to chosen labels', async () => {
+    const { calls } = mockApi({ ...adminRoutes, ...on,
+      'GET /admin/penalties/settings': { body: settings },
+      'GET /admin/labels': { body: [{ id: 4, name: 'Admins chat', description: '', targets: [{ type: 'chat', id: 2 }], users: [], usedByApplications: false }] },
+      'PUT /admin/penalties/settings': (req) => ((req.body as { appealLabelIds: number[] }).appealLabelIds.length === 0
+        ? { status: 422, body: { error: { code: 'validation', fields: { appealLabelIds: 'required' } } } }
+        : { body: req.body }) })
+    const { user } = renderApp('/admin/modules/penalties?tab=settings')
+    await user.click(await screen.findByRole('radio', { name: uk.admin.penalties.settings.appealsLabels }))
+    await user.click(screen.getByRole('button', { name: uk.admin.penalties.settings.save }))
+    expect(await screen.findByText(uk.admin.penalties.settings.appealLabelsRequired)).toBeInTheDocument()
+    await user.click(screen.getByRole('combobox', { name: uk.admin.penalties.settings.appealLabels }))
+    await user.click(await screen.findByRole('option', { name: 'Admins chat' }))
+    await user.click(screen.getByRole('button', { name: uk.admin.penalties.settings.save }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/penalties/settings')).toHaveLength(2))
+    expect(callsTo(calls, 'PUT /admin/penalties/settings')[1].body).toEqual({ ...settings, appealsTo: 'labels', appealLabelIds: [4] })
   })
 })

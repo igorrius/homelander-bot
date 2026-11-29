@@ -23,6 +23,8 @@ type PenaltyWorker struct {
 	Notifier   *Notifier
 	Log        *slog.Logger
 	Pages      *SimplePageService // cited rules in notices; may be nil
+	// OnFailed is called after a row was marked failed (the stats move); may be nil.
+	OnFailed func(ctx context.Context) error
 
 	Tick       time.Duration
 	MaxAge     time.Duration // give up retrying this long after an action was queued
@@ -74,6 +76,9 @@ func (w *PenaltyWorker) RunOnce(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	if err := w.expire(ctx, now); err != nil {
+		return 0, err
+	}
+	if _, err := w.R.PenaltyAppeals.ExpireWaiting(ctx, now); err != nil {
 		return 0, err
 	}
 	due, err := w.R.Penalties.DueActions(ctx, now, penaltyBatch)
@@ -228,7 +233,8 @@ func (w *PenaltyWorker) carryOut(ctx context.Context, a PenaltyAction, now time.
 	}
 	a.State = OutboxFailed
 	w.Log.Warn("penalty action failed", "penalty", p.ID, "chat", chat.ID, "op", a.Op, "err", callErr)
-	return w.R.Tx.InTx(ctx, func(ctx context.Context) error {
+	rowFailed := unbanAfterKick || a.Op == OpApply
+	err = w.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if err := w.R.Penalties.UpdateAction(ctx, &a); err != nil {
 			return err
 		}
@@ -247,6 +253,12 @@ func (w *PenaltyWorker) carryOut(ctx context.Context, a PenaltyAction, now time.
 		return penaltyAudit(ctx, w.R, now, penaltiesActor, ActPenaltyFailed, p,
 			map[string]any{"chat": chat.ID, "op": a.Op, "reason": string(me.Kind)})
 	})
+	if err == nil && rowFailed && w.OnFailed != nil {
+		if err := w.OnFailed(ctx); err != nil {
+			w.Log.Warn("penalty stats not refreshed", "err", err)
+		}
+	}
+	return err
 }
 
 // call makes the messenger call one action stands for.
@@ -347,7 +359,14 @@ func (w *PenaltyWorker) notify(ctx context.Context, p Penalty, chat Chat) error 
 	if err != nil {
 		return err
 	}
-	_, err = n.SendPrivate(ctx, p.Messenger, p.ExternalUserID, OutMessage{Text: text}, PenaltyNoticeOrigin(p.ID))
+	loc := "uk"
+	if n.DefaultLocale != nil {
+		loc = n.DefaultLocale(ctx)
+	}
+	// The person decides later whether to appeal; the press is checked then.
+	m := OutMessage{Text: text, Buttons: []LinkButton{{Text: n.I18n.T(loc, "bot.penalty.button.appeal", nil, nil),
+		Data: penaltyButton("appeal", p.ID)}}}
+	_, err = n.SendPrivate(ctx, p.Messenger, p.ExternalUserID, m, PenaltyNoticeOrigin(p.ID))
 	return err
 }
 

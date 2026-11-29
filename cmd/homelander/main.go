@@ -120,7 +120,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	feed := &domain.FeedService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	penalties := &domain.PenaltyService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr,
-		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
+		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Data: data}
 	pagesSvc := &domain.SimplePageService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		Locales: config.SupportedLocales, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def()}
@@ -154,6 +154,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	notifier.Wake = worker.Wake
 	penaltyWorker := domain.NewPenaltyWorker(repos, now, moderators, notifier, log)
 	penaltyWorker.Pages = pagesSvc
+	penaltyWorker.OnFailed = penalties.RefreshStats
 	penalties.Wake = penaltyWorker.Wake
 	bot.SetRules(pagesSvc)
 	if err := bot.SetCommands(ctx); err != nil {

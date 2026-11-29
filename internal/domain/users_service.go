@@ -39,7 +39,9 @@ type Repos struct {
 	Feed          FeedRepo
 	Backups       BackupRepo
 	Penalties     PenaltyRepo
-	SimplePages   SimplePageRepo
+	// PenaltyAppeals are the appeals against penalties.
+	PenaltyAppeals PenaltyAppealRepo
+	SimplePages    SimplePageRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

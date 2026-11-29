@@ -23,6 +23,8 @@ func registerPenaltiesAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["POST /api/v1/admin/penalties/{id}/end"] = h.changePenaltyEnd
 	routes["GET /api/v1/admin/penalties/settings"] = h.penaltySettings
 	routes["PUT /api/v1/admin/penalties/settings"] = h.savePenaltySettings
+	routes["GET /api/v1/admin/penalties/appeals"] = h.listAppeals
+	routes["POST /api/v1/admin/penalties/{id}/appeal"] = h.decideAppeal
 }
 
 type penaltyPersonDTO struct {
@@ -60,6 +62,8 @@ type penaltyDTO struct {
 	Rule      *penaltyRuleDTO     `json:"rule"`
 	// ConfirmBy: a /ban waits for the admin's answer until then.
 	ConfirmBy *time.Time `json:"confirmBy"`
+	// AnnulledAt: an appeal against it was accepted.
+	AnnulledAt *time.Time `json:"annulledAt"`
 }
 
 // penaltyRuleDTO is a penalty's citation of an item of the chat rules.
@@ -80,13 +84,14 @@ type penaltyDetailDTO struct {
 	Notice    domain.OutboxState `json:"notice"`
 	NoticeOff bool               `json:"noticeOff"`
 	Audit     []auditDTO         `json:"audit"`
+	Appeal    *appealDTO         `json:"appeal"`
 }
 
 func (h handlerCtx) toPenalty(r *http.Request, n *namer, v domain.PenaltyView, errs map[int64]string) penaltyDTO {
 	ctx := r.Context()
 	n.chatNames(ctx)
 	d := penaltyDTO{ID: v.ID, Kind: v.Kind, State: v.State(), StartsAt: v.StartsAt, EndsAt: v.EndsAt, Note: v.Note,
-		IssuedVia: v.IssuedVia, CreatedAt: v.CreatedAt, Chats: []penaltyChatDTO{}, ConfirmBy: v.ConfirmBy,
+		IssuedVia: v.IssuedVia, CreatedAt: v.CreatedAt, Chats: []penaltyChatDTO{}, ConfirmBy: v.ConfirmBy, AnnulledAt: v.AnnulledAt,
 		Person: penaltyPersonDTO{Messenger: v.Messenger, ExternalID: v.ExternalUserID, Name: v.NameSnapshot,
 			Username: v.UsernameSnapshot, UserID: v.UserID}}
 	if v.IssuedBy != nil {
@@ -148,8 +153,14 @@ func (h handlerCtx) getPenalty(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, penaltyDetailDTO{penaltyDTO: h.toPenalty(r, n, d.PenaltyView, d.RowErrors),
-		Evidence: d.Evidence, Notice: d.Notice, NoticeOff: d.NoticeOff, Audit: toAudit(r.Context(), n, d.Audit)})
+	out := penaltyDetailDTO{penaltyDTO: h.toPenalty(r, n, d.PenaltyView, d.RowErrors),
+		Evidence: d.Evidence, Notice: d.Notice, NoticeOff: d.NoticeOff, Audit: toAudit(r.Context(), n, d.Audit)}
+	if d.Appeal != nil {
+		a := toAppeal(r, n, *d.Appeal)
+		a.Delivery = d.AppealDelivery
+		out.Appeal = &a
+	}
+	WriteJSON(w, http.StatusOK, out)
 }
 
 func (h handlerCtx) liftPenalty(w http.ResponseWriter, r *http.Request) {

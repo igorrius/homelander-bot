@@ -16,6 +16,12 @@ type fakeCallbacks struct {
 	answer  string
 	err     error
 	listErr error
+	taken   bool // OnPrivateText takes the text
+}
+
+func (f *fakeCallbacks) OnPrivateText(_ context.Context, messenger, from, text string) (bool, error) {
+	f.got = append(f.got, messenger+" "+from+" text "+text)
+	return f.taken, nil
 }
 
 func (f *fakeCallbacks) OnPenaltiesCommand(_ context.Context, messenger, from string) error {
@@ -138,5 +144,25 @@ func TestPrivatePenaltiesCommand(t *testing.T) {
 	r.bot.HandleUpdate(ctx, textUpdate(2, 43, "uk", "/penalties"))
 	if msgs := r.api.messages(); len(msgs) != 1 || msgs[0].text != r.tr.T("uk", "bot.help", nil, nil) {
 		t.Errorf("non-admin answer = %+v", msgs)
+	}
+}
+
+func TestPrivateTextGoesToAppeals(t *testing.T) {
+	r := newRig(t)
+	cb := &fakeCallbacks{taken: true}
+	r.bot.SetCallbacks(cb)
+	r.bot.HandleUpdate(ctx, textUpdate(1, 42, "uk", "it was a joke"))
+	if len(cb.got) != 1 || cb.got[0] != "telegram 42 text it was a joke" || len(r.api.messages()) != 0 {
+		t.Fatalf("taken: callbacks %v messages %+v", cb.got, r.api.messages())
+	}
+	cb.taken = false
+	r.bot.HandleUpdate(ctx, textUpdate(2, 42, "uk", "hello"))
+	if msgs := r.api.messages(); len(cb.got) != 2 || len(msgs) != 1 || msgs[0].text != r.tr.T("uk", "bot.help", nil, nil) {
+		t.Fatalf("not taken: callbacks %v messages %+v", cb.got, msgs)
+	}
+	r.bot.HandleUpdate(ctx, textUpdate(3, 42, "uk", "/unknown"))
+	r.bot.HandleUpdate(ctx, textUpdate(4, 42, "uk", ""))
+	if len(cb.got) != 2 || len(r.api.messages()) != 3 {
+		t.Fatalf("commands and empty text: callbacks %v messages %d", cb.got, len(r.api.messages()))
 	}
 }

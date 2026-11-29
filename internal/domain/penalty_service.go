@@ -45,11 +45,13 @@ type PenaltyService struct {
 	Wake          func()               // tells the worker there is work; may be nil
 	Pages         *SimplePageService   // rules lookup; nil = no citations
 	Moderators    map[string]Moderator // chat admin checks for panel issues
+	Data          *DataService         // keeps penalties.stats; nil = no stats
 }
 
 // Def is the penalties module's registry entry.
 func (s *PenaltyService) Def() ModuleDef {
-	return ModuleDef{Code: PenaltiesCode, NameKey: "modules.penalties.name", DescriptionKey: "modules.penalties.description"}
+	return ModuleDef{Code: PenaltiesCode, NameKey: "modules.penalties.name", DescriptionKey: "modules.penalties.description",
+		Ensure: s.ensureStats}
 }
 
 func (s *PenaltyService) wake() {
@@ -247,7 +249,10 @@ func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (
 		if pending {
 			return nil
 		}
-		return s.audit(ctx, a, ActPenaltyIssued, p, map[string]any{"chats": req.ChatIDs, "ends_at": p.EndsAt, "via": req.Via})
+		if err := s.audit(ctx, a, ActPenaltyIssued, p, map[string]any{"chats": req.ChatIDs, "ends_at": p.EndsAt, "via": req.Via}); err != nil {
+			return err
+		}
+		return s.RefreshStats(ctx)
 	})
 	if err == nil {
 		s.wake()
@@ -348,7 +353,10 @@ func (s *PenaltyService) ConfirmBan(ctx context.Context, penaltyID int64, asMute
 			}
 			first = false
 		}
-		return s.audit(ctx, a, ActPenaltyIssued, p, map[string]any{"ends_at": p.EndsAt, "via": p.IssuedVia, "confirmed": true})
+		if err := s.audit(ctx, a, ActPenaltyIssued, p, map[string]any{"ends_at": p.EndsAt, "via": p.IssuedVia, "confirmed": true}); err != nil {
+			return err
+		}
+		return s.RefreshStats(ctx)
 	})
 	if err == nil {
 		s.wake()
@@ -469,7 +477,8 @@ func (s *PenaltyService) ChangeEnd(ctx context.Context, penaltyID int64, d *time
 	return p, err
 }
 
-// Recent counts a person's warnings and mutes of the last days.
+// Recent counts a person's warnings and mutes of the last days that count
+// (they took effect and were not annulled).
 func (s *PenaltyService) Recent(ctx context.Context, messenger, externalUserID string, days int) (warnings, mutes int, err error) {
 	ps, _, err := s.R.Penalties.List(ctx, PenaltyFilter{Messenger: messenger, ExternalUserID: externalUserID})
 	if err != nil {
@@ -477,13 +486,19 @@ func (s *PenaltyService) Recent(ctx context.Context, messenger, externalUserID s
 	}
 	since := s.Now().Add(-time.Duration(days) * 24 * time.Hour)
 	for _, p := range ps {
-		if p.CreatedAt.Before(since) || p.ConfirmBy != nil {
+		if p.CreatedAt.Before(since) || (p.Kind != PenaltyWarning && p.Kind != PenaltyMute) {
 			continue
 		}
-		switch p.Kind {
-		case PenaltyWarning:
+		rows, err := s.R.Penalties.Chats(ctx, p.ID)
+		if err != nil {
+			return 0, 0, err
+		}
+		if !Counted(p, rows) {
+			continue
+		}
+		if p.Kind == PenaltyWarning {
 			warnings++
-		case PenaltyMute:
+		} else {
 			mutes++
 		}
 	}

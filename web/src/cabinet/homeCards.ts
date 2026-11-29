@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import { FeedCard } from '../pages/cabinet/FeedCard'
 import { InstallCard } from '../pages/cabinet/InstallCard'
 import { MyHomeCard } from '../pages/cabinet/MyHomeCard'
+import { PenaltiesCard } from '../pages/cabinet/PenaltiesCard'
 import { ProfileCard } from '../pages/cabinet/ProfileCard'
 import { SimplePagesCard } from '../pages/cabinet/SimplePagesCard'
 
@@ -17,6 +18,7 @@ export interface HomeCard {
  */
 export const cabinetHomeCards: readonly HomeCard[] = [
   { key: 'feed', Component: FeedCard },
+  { key: 'penalties', Component: PenaltiesCard },
   { key: 'pages', Component: SimplePagesCard },
   { key: 'install', Component: InstallCard },
   { key: 'myHome', Component: MyHomeCard },
