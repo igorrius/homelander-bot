@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
@@ -24,6 +24,12 @@ function offerInstall() {
 function standalone(on: boolean) {
   const real = window.matchMedia
   vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ ...real(q), matches: on && q.includes('standalone') }))
+}
+
+/** Makes the cabinet lay out for a wide screen, with the sidebar. */
+function wideScreen() {
+  const real = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ ...real(q), matches: q.includes('min-width: 48em') }))
 }
 
 describe('InstallCard', () => {
@@ -62,11 +68,11 @@ describe('InstallCard', () => {
     offerInstall()
     const { user, unmount } = renderApp('/my')
     await user.click(await screen.findByRole('button', { name: uk.cabinet.install.later }))
-    expect(screen.queryByText(uk.cabinet.install.title)).not.toBeInTheDocument()
+    expect(screen.queryByText(uk.cabinet.install.text)).not.toBeInTheDocument()
     unmount()
     renderApp('/my')
     await screen.findByTestId('cabinet-home-11')
-    expect(screen.queryByText(uk.cabinet.install.title)).not.toBeInTheDocument()
+    expect(screen.queryByText(uk.cabinet.install.text)).not.toBeInTheDocument()
   })
 
   it('is hidden when already running as the installed app', async () => {
@@ -75,5 +81,35 @@ describe('InstallCard', () => {
     renderApp('/my')
     await screen.findByTestId('cabinet-home-11')
     expect(screen.queryByText(uk.cabinet.install.title)).not.toBeInTheDocument()
+  })
+
+  it('moves to the sidebar once dismissed and installs from there', async () => {
+    wideScreen()
+    const { prompt } = offerInstall()
+    const { user } = renderApp('/my')
+    const nav = await screen.findByRole('navigation', { name: uk.cabinet.nav.label })
+    expect(within(nav).queryByText(uk.cabinet.install.title)).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: uk.cabinet.install.later }))
+    await user.click(within(nav).getByText(uk.cabinet.install.title))
+    expect(prompt).toHaveBeenCalledTimes(1)
+  })
+
+  it('brings the iOS steps back from the sidebar', async () => {
+    wideScreen()
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(iPhone)
+    const { user } = renderApp('/my')
+    await user.click(await screen.findByRole('button', { name: uk.cabinet.install.later }))
+    expect(screen.queryByText(uk.cabinet.install.iosText)).not.toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: uk.cabinet.nav.label })
+    await user.click(within(nav).getByText(uk.cabinet.install.title))
+    expect(await screen.findByText(uk.cabinet.install.iosText)).toBeInTheDocument()
+  })
+
+  it('leaves a button at the end of the home page on phones once dismissed', async () => {
+    const { prompt } = offerInstall()
+    const { user } = renderApp('/my')
+    await user.click(await screen.findByRole('button', { name: uk.cabinet.install.later }))
+    await user.click(screen.getByRole('button', { name: uk.cabinet.install.title }))
+    expect(prompt).toHaveBeenCalledTimes(1)
   })
 })
