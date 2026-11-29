@@ -144,8 +144,23 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	messengers[telegram.Type] = bot
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	notifier.Wake = worker.Wake
+	bot.SetRules(pagesSvc)
 	if err := bot.SetCommands(ctx); err != nil {
 		log.Warn("telegram command menu not set", "err", err)
+	}
+	// What /rules can answer changed: refresh the command menus (in the background).
+	refreshMenu := func() {
+		go func() {
+			if err := bot.SetCommands(context.Background()); err != nil {
+				log.Warn("telegram command menu not refreshed", "err", err)
+			}
+		}()
+	}
+	pagesSvc.OnRulesChanged = refreshMenu
+	modules.Changed = func(code string) {
+		if code == domain.PagesCode {
+			refreshMenu()
+		}
 	}
 	auth.Messenger = bot
 

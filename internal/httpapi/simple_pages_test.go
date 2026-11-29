@@ -201,3 +201,24 @@ func TestPagesSettingsAPI(t *testing.T) {
 		t.Fatalf("get = %s", g.Body)
 	}
 }
+
+func TestSimplePageSendAPI(t *testing.T) {
+	e := newAPIEnv(t)
+	_, tok := e.adminToken()
+	id := e.simplePage(tok, "rules", "public", "1. a")
+	l, err := e.api.Labels.Create(ctx, "residents", "", domain.Actor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.do("POST", "/api/v1/admin/simple-pages/"+id+"/send", map[string]any{"labelIds": []int64{l.ID}, "text": "Правила", "pin": true}, tok, "")
+	if r.Code != 200 || r.json()["destinations"].(float64) != 0 {
+		t.Fatalf("send = %d %s", r.Code, r.Body)
+	}
+	if s := e.do("GET", "/api/v1/admin/simple-pages/"+id+"/send/history", nil, tok, ""); s.Code != 200 || !strings.HasPrefix(s.Body.String(), "[") {
+		t.Fatalf("sends = %d %s", s.Code, s.Body)
+	}
+	e.do("POST", "/api/v1/admin/simple-pages/"+id+"/unpublish", nil, tok, "")
+	if r := e.do("POST", "/api/v1/admin/simple-pages/"+id+"/send", map[string]any{"labelIds": []int64{l.ID}, "text": "x"}, tok, ""); r.Code != 409 {
+		t.Fatalf("unpublished send = %d", r.Code)
+	}
+}

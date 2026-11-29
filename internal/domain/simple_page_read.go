@@ -426,3 +426,53 @@ func (s *SimplePageService) rulesChanged() {
 		s.OnRulesChanged()
 	}
 }
+
+// RulesLink is what /rules answers with: the page title in the community
+// default locale (fallback order), that locale and the page's address.
+type RulesLink struct{ Title, URL, Locale string }
+
+// RulesLink returns the rules link for a messenger chat (external ids; "" for
+// a private chat) and forum topic ("" for the chat itself, the General topic
+// included). False when there is no published rules page readers may see, the
+// page is for admins only, or the site has no public address.
+func (s *SimplePageService) RulesLink(ctx context.Context, messenger, chatID, threadID string) (RulesLink, bool, error) {
+	var chat int64
+	var topic *int64
+	if chatID != "" {
+		c, err := s.R.Chats.GetByExternal(ctx, messenger, chatID)
+		switch {
+		case err == nil:
+			chat = c.ID
+			if threadID != "" {
+				if t, err := s.R.Topics.GetByExternal(ctx, c.ID, threadID); err == nil {
+					topic = &t.ID
+				} else if !errors.Is(err, ErrNotFound) {
+					return RulesLink{}, false, err
+				}
+			}
+		case !errors.Is(err, ErrNotFound):
+			return RulesLink{}, false, err
+		}
+	}
+	p, ok, err := s.RulesFor(ctx, chat, topic)
+	if err != nil || !ok || p.Visibility == VisAdmins {
+		return RulesLink{}, false, err
+	}
+	live, err := s.R.SimplePages.Live(ctx, p.ID)
+	if err != nil {
+		return RulesLink{}, false, err
+	}
+	u := s.PageURL(p.Slug, nil, "")
+	if u == "" {
+		return RulesLink{}, false, nil
+	}
+	def := s.defaultLocale(ctx)
+	title, _, _ := s.PickLocale(ctx, live.Title, def, live.PublishLocale)
+	return RulesLink{Title: title, URL: u, Locale: def}, true, nil
+}
+
+// HasDefault reports whether /rules has a page to answer with outside chat overrides.
+func (s *SimplePageService) HasDefault(ctx context.Context) (bool, error) {
+	_, ok, err := s.RulesLink(ctx, "", "", "")
+	return ok, err
+}

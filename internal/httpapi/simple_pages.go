@@ -29,6 +29,8 @@ func registerSimplePagesAdmin(h handlerCtx, routes map[string]http.HandlerFunc) 
 	routes["DELETE /api/v1/admin/simple-pages/{id}"] = h.deleteSimplePage
 	routes["POST /api/v1/admin/simple-pages/{id}/drafts"] = h.createSimpleDraft
 	routes["POST /api/v1/admin/simple-pages/{id}/unpublish"] = h.unpublishSimplePage
+	routes["POST /api/v1/admin/simple-pages/{id}/send"] = h.sendSimplePage
+	routes["GET /api/v1/admin/simple-pages/{id}/send/history"] = h.simplePageSends
 	routes["GET /api/v1/admin/simple-pages/versions/{vid}"] = h.getSimpleVersion
 	routes["PATCH /api/v1/admin/simple-pages/versions/{vid}"] = h.patchSimpleVersion
 	routes["DELETE /api/v1/admin/simple-pages/versions/{vid}"] = h.deleteSimpleVersion
@@ -442,4 +444,55 @@ func writeJSONCached(w http.ResponseWriter, cache string, v any) {
 	w.Header().Set("Cache-Control", cache)
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (h handlerCtx) sendSimplePage(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		LabelIDs []int64 `json:"labelIds"`
+		Text     string  `json:"text"`
+		Pin      bool    `json:"pin"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	ids, err := h.api.SimplePages.Send(r.Context(), id, in.LabelIDs, in.Text, in.Pin, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"destinations": len(ids)})
+}
+
+func (h handlerCtx) simplePageSends(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	sends, err := h.api.SimplePages.Sends(r.Context(), id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	type sendDTO struct {
+		At         time.Time     `json:"at"`
+		Pin        bool          `json:"pin"`
+		Deliveries []deliveryDTO `json:"deliveries"`
+	}
+	out := make([]sendDTO, 0, len(sends))
+	for _, s := range sends {
+		out = append(out, sendDTO{At: s.At, Pin: len(s.Items) > 0 && s.Items[0].Msg.Pin, Deliveries: h.deliveryRows(r.Context(), n, s.Items)})
+	}
+	WriteJSON(w, http.StatusOK, out)
 }

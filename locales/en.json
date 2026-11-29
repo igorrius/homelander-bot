@@ -33,7 +33,8 @@
     "help": "To connect your account or apply for registration, send /start and share your phone number. To open your resident cabinet, send /cabinet.",
     "commands": {
       "start": "Connect your account",
-      "cabinet": "Open my cabinet"
+      "cabinet": "Open my cabinet",
+      "rules": "Chat rules"
     },
     "apply": {
       "offer": "You are not registered yet. Fill in the application — your number is already in it. The link works for 1 hour.",
@@ -66,5 +67,11 @@
   },
   "backup": {
     "file_caption": "Homelander database backup {{.File}} ({{.Size}}). It is encrypted: only the private key from the panel opens it. To restore, see docs/backups.md."
+  },
+  "pages": {
+    "openRules": "📜 Open the rules",
+    "rules": {
+      "message": "📜 Chat rules: {{.Title}}"
+    }
   }
 }

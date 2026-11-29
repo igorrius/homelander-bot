@@ -1,5 +1,5 @@
 import { Alert, Anchor, Badge, Button, Card, Divider, Group, Loader, Stack, Tabs, Text, TextInput, ThemeIcon } from '@mantine/core'
-import { IconExternalLink, IconFileText, IconHistory, IconPencil, IconPlus, IconSettings, IconWorld } from '@tabler/icons-react'
+import { IconExternalLink, IconFileText, IconHistory, IconPencil, IconPlus, IconSend, IconSettings, IconWorld } from '@tabler/icons-react'
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -17,6 +17,7 @@ import { formatDateTime } from '../../lib/format'
 import { pickTitle } from '../../lib/localized'
 import { ModuleGate } from './ModuleOff'
 import { PageVisibilityControl } from './SimplePageNewModal'
+import { SimplePageSendModal } from './SimplePageSendModal'
 import { VisibilityBadge } from './VisibilityControl'
 
 type Tab = 'live' | 'drafts' | 'history' | 'settings'
@@ -37,10 +38,11 @@ function Who({ v }: { v: SimpleVersion }) {
   )
 }
 
-function LiveTab({ page, versions }: { page: SimplePage; versions: SimpleVersion[] }) {
+function LiveTab({ page, versions, title }: { page: SimplePage; versions: SimpleVersion[]; title: string }) {
   const { t, i18n } = useTranslation()
   const live = versions.find((v) => v.status === 'published')
   const unpublish = useUnpublishSimplePage(page.id)
+  const [sending, setSending] = useState(false)
   if (!live) {
     return (
       <Card withBorder radius="lg" padding="lg" style={{ borderStyle: 'dashed' }} data-testid="simple-live">
@@ -80,6 +82,9 @@ function LiveTab({ page, versions }: { page: SimplePage; versions: SimpleVersion
             {t('admin.simplePages.live.open')}
           </Button>
           <CopyLinkButton value={`${window.location.origin}/p/${page.slug}`} label={t('admin.simplePages.live.copyLink')} />
+          <Button variant="light" leftSection={<IconSend size={16} />} onClick={() => setSending(true)}>
+            {t('admin.simplePages.send.open')}
+          </Button>
           <Button variant="default" component={Link} to={editorPath(live)} leftSection={<IconPencil size={16} />}>
             {t('admin.simplePages.history.view')}
           </Button>
@@ -90,6 +95,7 @@ function LiveTab({ page, versions }: { page: SimplePage; versions: SimpleVersion
         </Group>
         {unpublish.error && <Alert color="red">{errorText(t, unpublish.error)}</Alert>}
       </Stack>
+      {sending && <SimplePageSendModal pageId={page.id} title={title} opened onClose={() => setSending(false)} />}
     </Card>
   )
 }
@@ -245,7 +251,7 @@ function Content({ id }: { id: number }) {
           <Tabs.Tab value="history" leftSection={<IconHistory size={16} />}>{t('admin.simplePages.tabs.history')}</Tabs.Tab>
           <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.simplePages.tabs.settings')}</Tabs.Tab>
         </Tabs.List>
-        <Tabs.Panel value="live"><LiveTab page={page} versions={versions} /></Tabs.Panel>
+        <Tabs.Panel value="live"><LiveTab page={page} versions={versions} title={title} /></Tabs.Panel>
         <Tabs.Panel value="drafts"><DraftsTab page={page} versions={versions} /></Tabs.Panel>
         <Tabs.Panel value="history"><HistoryTab versions={versions} /></Tabs.Panel>
         <Tabs.Panel value="settings"><SettingsTab key={page.updatedAt} page={page} versions={versions} /></Tabs.Panel>

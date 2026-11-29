@@ -32,6 +32,7 @@ type payloadJSON struct {
 	Text    string       `json:"text"`
 	Buttons []buttonJSON `json:"buttons,omitempty"`
 	Image   int64        `json:"image,omitempty"` // asset id of a photo
+	Pin     bool         `json:"pin,omitempty"`
 }
 
 type buttonJSON struct {
@@ -40,7 +41,7 @@ type buttonJSON struct {
 }
 
 func encodePayload(m domain.OutMessage) (string, error) {
-	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID}
+	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID, Pin: m.Pin}
 	for _, b := range m.Buttons {
 		p.Buttons = append(p.Buttons, buttonJSON(b))
 	}
@@ -63,7 +64,7 @@ func scanOutbox(s scanner) (domain.OutboxItem, error) {
 	if err := json.Unmarshal([]byte(payload), &p); err != nil {
 		return domain.OutboxItem{}, err
 	}
-	it.Msg.Text, it.Msg.ImageAssetID = p.Text, p.Image
+	it.Msg.Text, it.Msg.ImageAssetID, it.Msg.Pin = p.Text, p.Image, p.Pin
 	for _, b := range p.Buttons {
 		it.Msg.Buttons = append(it.Msg.Buttons, domain.LinkButton(b))
 	}
@@ -120,7 +121,16 @@ func (r Outbox) Due(ctx context.Context, now time.Time, limit int) ([]domain.Out
 
 // ListByOrigin returns the rows of one origin by id.
 func (r Outbox) ListByOrigin(ctx context.Context, origin string) ([]domain.OutboxItem, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+outboxColumns+` FROM outbox WHERE origin = ? ORDER BY id`, origin)
+	return r.list(ctx, `origin = ?`, origin)
+}
+
+// ListByOriginPrefix returns the rows whose origin starts with prefix, by id.
+func (r Outbox) ListByOriginPrefix(ctx context.Context, prefix string) ([]domain.OutboxItem, error) {
+	return r.list(ctx, `substr(origin, 1, ?) = ?`, len(prefix), prefix)
+}
+
+func (r Outbox) list(ctx context.Context, where string, args ...any) ([]domain.OutboxItem, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+outboxColumns+` FROM outbox WHERE `+where+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, err
 	}

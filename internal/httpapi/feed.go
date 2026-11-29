@@ -139,22 +139,28 @@ func (h handlerCtx) toAdminPost(r *http.Request, n *namer, p domain.FeedPost, ro
 	}
 	d.DeliveryExpired = p.State == domain.PostPublished && len(p.LabelIDs) > 0 && len(rows) == 0 && !h.api.Feed.DeliveryKept(p)
 	if withRows {
-		names := h.placeNames(r.Context())
-		d.Deliveries = []deliveryDTO{}
-		for _, it := range rows {
-			key := it.Messenger + "/" + it.To.ChatID
-			dd := deliveryDTO{ID: it.ID, ChatTitle: names.chats[key], LabelID: it.LabelID, State: string(it.State),
-				Error: it.LastError, SentAt: it.SentAt}
-			if it.To.ThreadID != "" {
-				dd.TopicTitle = names.topics[key+"/"+it.To.ThreadID]
-			}
-			if it.UserID != nil { // a private message to a person carrying the label
-				dd.ChatTitle = n.userName(r.Context(), *it.UserID)
-			}
-			d.Deliveries = append(d.Deliveries, dd)
-		}
+		d.Deliveries = h.deliveryRows(r.Context(), n, rows)
 	}
 	return d
+}
+
+// deliveryRows names where each outbox row went: a chat, a topic, or a person.
+func (h handlerCtx) deliveryRows(ctx context.Context, n *namer, rows []domain.OutboxItem) []deliveryDTO {
+	names := h.placeNames(ctx)
+	out := []deliveryDTO{}
+	for _, it := range rows {
+		key := it.Messenger + "/" + it.To.ChatID
+		dd := deliveryDTO{ID: it.ID, ChatTitle: names.chats[key], LabelID: it.LabelID, State: string(it.State),
+			Error: it.LastError, SentAt: it.SentAt}
+		if it.To.ThreadID != "" {
+			dd.TopicTitle = names.topics[key+"/"+it.To.ThreadID]
+		}
+		if it.UserID != nil { // a private message to a person carrying the label
+			dd.ChatTitle = n.userName(ctx, *it.UserID)
+		}
+		out = append(out, dd)
+	}
+	return out
 }
 
 func (h handlerCtx) writePost(w http.ResponseWriter, r *http.Request, status int, p domain.FeedPost) {

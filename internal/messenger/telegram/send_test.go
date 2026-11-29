@@ -227,3 +227,33 @@ func TestSendFile(t *testing.T) {
 		t.Errorf("bad chat id: %v", err)
 	}
 }
+
+func TestSendPins(t *testing.T) {
+	r := newRig(t)
+	if err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001", ThreadID: "7"}, domain.OutMessage{Text: "rules", Pin: true}); err != nil {
+		t.Fatal(err)
+	}
+	pins := r.api.pinned()
+	if len(pins) != 1 || pins[0].chatID != -1001000000001 || pins[0].messageID != 1 || pins[0].opts == nil || !pins[0].opts.DisableNotification {
+		t.Fatalf("pins = %+v", pins)
+	}
+	if err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "no pin"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.api.pinned()) != 1 {
+		t.Fatal("pinned without Pin")
+	}
+}
+
+func TestSendPinFailsIsWarning(t *testing.T) {
+	r := newRig(t)
+	r.api.pinErr = errors.New("Bad Request: not enough rights to manage pinned messages in the chat")
+	err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "rules", Pin: true})
+	var se *domain.SendError
+	if !errors.As(err, &se) || se.Kind != domain.SendSentWarning || !strings.Contains(err.Error(), "pin:") {
+		t.Fatalf("err = %v", err)
+	}
+	if len(r.api.messages()) != 1 {
+		t.Fatal("message not sent")
+	}
+}

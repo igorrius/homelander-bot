@@ -110,6 +110,8 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 		se = &SendError{Kind: SendRetry, Err: err}
 	}
 	switch se.Kind {
+	case SendSentWarning:
+		it.State, it.SentAt = OutboxSent, &now
 	case SendChatMoved:
 		if err := w.Chats.ChatMoved(ctx, it.Messenger, it.To.ChatID, se.NewChatID); err != nil {
 			return err

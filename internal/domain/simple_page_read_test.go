@@ -266,3 +266,40 @@ func TestRulesForSkipsDeletedOverride(t *testing.T) {
 		t.Fatalf("deleted chat page: %+v %v, want the default", got, ok)
 	}
 }
+
+func TestRulesLinkGeneralTopic(t *testing.T) {
+	p := newPagesEnv(t)
+	def := p.published("rules", domain.VisPublic, "1. a")
+	chatPage := p.published("chat", domain.VisPublic, "1. a")
+	topicPage := p.published("topic", domain.VisResidents, "1. a")
+	ch, tp := p.acceptedForum("-100", "7")
+	_, err := p.pages.SaveSettings(ctx, domain.PagesSettings{DefaultRulesPageID: &def.ID, RulesOverrides: []domain.RulesOverride{
+		{ChatID: ch.ID, PageID: chatPage.ID}, {ChatID: ch.ID, TopicID: &tp.ID, PageID: topicPage.ID},
+	}}, p.a)
+	p.must(err)
+	check := func(chat, thread, wantURL string) {
+		t.Helper()
+		l, ok, err := p.pages.RulesLink(ctx, "telegram", chat, thread)
+		p.must(err)
+		if wantURL == "" && ok || wantURL != "" && (!ok || l.URL != wantURL || l.Title != "Правила" || l.Locale != "uk") {
+			t.Fatalf("%s/%s = %+v %v, want %s", chat, thread, l, ok, wantURL)
+		}
+	}
+	check("-100", "", "https://home.example/p/chat")    // the General topic: the chat's own rules
+	check("-100", "7", "https://home.example/p/topic")  // a topic with its own page
+	check("-100", "999", "https://home.example/p/chat") // an unknown topic
+	check("-555", "", "https://home.example/p/rules")   // a chat without an override
+	check("", "", "https://home.example/p/rules")       // private chat
+	if ok, err := p.pages.HasDefault(ctx); err != nil || !ok {
+		t.Fatalf("HasDefault = %v %v", ok, err)
+	}
+	p.must(p.pages.Unpublish(ctx, def.ID, p.a))
+	check("", "", "")
+	if ok, _ := p.pages.HasDefault(ctx); ok {
+		t.Fatal("HasDefault with an unpublished default")
+	}
+	adm := p.published("adm", domain.VisAdmins, "1. a")
+	_, err = p.pages.SaveSettings(ctx, domain.PagesSettings{DefaultRulesPageID: &adm.ID}, p.a)
+	p.must(err)
+	check("", "", "")
+}
