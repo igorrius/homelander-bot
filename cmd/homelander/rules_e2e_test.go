@@ -54,6 +54,7 @@ func TestRulesEndToEnd(t *testing.T) {
 	var chats []struct {
 		ID    int64  `json:"id"`
 		State string `json:"state"`
+		Muted bool   `json:"muted"`
 	}
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		_ = json.Unmarshal(do(t, "GET", base+"/api/v1/admin/chats", "", cookie, 200), &chats)
@@ -61,6 +62,10 @@ func TestRulesEndToEnd(t *testing.T) {
 			break
 		}
 	}
+	if len(chats) != 1 {
+		t.Fatalf("chats = %+v", chats)
+	}
+	do(t, "POST", fmt.Sprintf("%s/api/v1/admin/chats/%d/unmute", base, chats[0].ID), "", cookie, 204)
 
 	var created struct {
 		Page    struct{ ID int64 } `json:"page"`

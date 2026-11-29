@@ -13,6 +13,12 @@ func registerChats(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["GET /api/v1/admin/chats"] = h.listChats
 	routes["POST /api/v1/admin/chats/{id}/accept"] = h.chatAction(h.api.Chats.Accept)
 	routes["POST /api/v1/admin/chats/{id}/leave"] = h.chatAction(h.api.Chats.Leave)
+	routes["POST /api/v1/admin/chats/{id}/mute"] = h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
+		return h.api.Chats.SetMuted(ctx, id, true, a)
+	})
+	routes["POST /api/v1/admin/chats/{id}/unmute"] = h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
+		return h.api.Chats.SetMuted(ctx, id, false, a)
+	})
 	routes["PUT /api/v1/admin/chats/{id}/labels"] = h.setLabels(domain.TargetChat)
 	routes["PUT /api/v1/admin/topics/{id}/labels"] = h.setLabels(domain.TargetTopic)
 	routes["PUT /api/v1/admin/users/{id}/labels"] = h.setLabels(domain.TargetUser)
@@ -55,6 +61,7 @@ type chatDTO struct {
 	CanSend     bool       `json:"canSend"`
 	CanRestrict bool       `json:"canRestrict"`
 	CanDelete   bool       `json:"canDelete"`
+	Muted       bool       `json:"muted"`
 	AddedBy     addedByDTO `json:"addedBy"`
 	LeaveAt     *time.Time `json:"leaveAt"`
 	LeftAt      *time.Time `json:"leftAt"`
@@ -73,7 +80,7 @@ func ids(v []int64) []int64 {
 
 func toChat(c domain.ChatView) chatDTO {
 	out := chatDTO{ID: c.ID, Messenger: c.Messenger, Kind: c.Kind, Title: c.Title, IsForum: c.IsForum, State: string(c.State),
-		BotStatus: c.BotStatus, CanSend: c.CanSend, CanRestrict: c.CanRestrict, CanDelete: c.CanDelete, AddedBy: addedByDTO{c.AddedByExternalID, c.AddedByUserID},
+		BotStatus: c.BotStatus, CanSend: c.CanSend, CanRestrict: c.CanRestrict, CanDelete: c.CanDelete, Muted: c.Muted, AddedBy: addedByDTO{c.AddedByExternalID, c.AddedByUserID},
 		LeaveAt: c.LeaveAt, LeftAt: c.LeftAt, FirstSeenAt: c.FirstSeenAt, LastSeenAt: c.LastSeenAt,
 		LabelIDs: ids(c.LabelIDs), Topics: []topicDTO{}}
 	for _, t := range c.Topics {
