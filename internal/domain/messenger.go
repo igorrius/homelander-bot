@@ -38,9 +38,10 @@ type ButtonReply struct {
 }
 
 // ButtonHandler answers the buttons whose data starts with its prefix;
-// ErrNotFound means the data is not one of its own.
+// ErrNotFound means the data is not one of its own. messageID is the message
+// the button was under ("" when the messenger does not say).
 type ButtonHandler interface {
-	OnButton(ctx context.Context, messenger, fromExternalID, data string) (ButtonReply, error)
+	OnButton(ctx context.Context, messenger, fromExternalID, messageID, data string) (ButtonReply, error)
 }
 
 // StartHandler answers "/start <payload>" deep links in a private chat;

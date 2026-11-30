@@ -61,7 +61,11 @@ func (b *Bot) routeButton(ctx context.Context, q *gotgbot.CallbackQuery) bool {
 		lang := b.tr.Pick(q.From.LanguageCode)
 		b.editRaw(m, &gotgbot.EditMessageTextOpts{Text: b.tr.T(lang, route.busyKey, nil, nil)})
 	}
-	reply, err := route.h.OnButton(ctx, Type, strconv.FormatInt(q.From.Id, 10), q.Data)
+	msgID := ""
+	if m != nil {
+		msgID = strconv.FormatInt(m.MessageId, 10)
+	}
+	reply, err := route.h.OnButton(ctx, Type, strconv.FormatInt(q.From.Id, 10), msgID, q.Data)
 	if err != nil {
 		if !errors.Is(err, domain.ErrNotFound) {
 			b.log.Warn("telegram button not handled", "data", q.Data, "err", err)

@@ -19,8 +19,8 @@ type fakeButtons struct {
 	api       *fakeAPI
 }
 
-func (f *fakeButtons) OnButton(_ context.Context, messenger, from, data string) (domain.ButtonReply, error) {
-	f.got = append(f.got, messenger+" "+from+" "+data)
+func (f *fakeButtons) OnButton(_ context.Context, messenger, from, msgID, data string) (domain.ButtonReply, error) {
+	f.got = append(f.got, messenger+" "+from+" "+msgID+" "+data)
 	f.api.mu.Lock()
 	f.seenEdits = len(f.api.mod.edits)
 	f.api.mu.Unlock()
@@ -63,7 +63,7 @@ func TestButtonRouteBusyThenReply(t *testing.T) {
 		Keyboard: [][]domain.LinkButton{{{Text: "Change vote", Data: "poll:e:1"}}}}}
 	r.bot.HandleButtons("poll:", h, "bot.busy.vote")
 	r.bot.HandleUpdate(ctx, pollCallback("poll:v:1"))
-	if len(h.got) != 1 || h.got[0] != "telegram 1000001 poll:v:1" {
+	if len(h.got) != 1 || h.got[0] != "telegram 1000001 5 poll:v:1" {
 		t.Fatalf("handler got %v", h.got)
 	}
 	ed := r.api.mod.editOpts

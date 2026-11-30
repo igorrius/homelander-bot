@@ -1,0 +1,266 @@
+package domain_test
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+// botPollEnv is a poll env whose outbox worker records poll messages and a
+// forum chat carrying the "residents" label.
+type botPollEnv struct {
+	*pollEnv
+	w         *domain.OutboxWorker
+	residents domain.Label
+}
+
+func newBotPollEnv(t *testing.T) *botPollEnv {
+	t.Helper()
+	p := newPollEnv(t)
+	b := &botPollEnv{pollEnv: p, w: p.worker()}
+	b.w.OnSent("poll:", p.polls.Sent)
+	ch, _ := p.acceptedForum(superGroup, "9")
+	b.residents = p.mkLabel("residents")
+	p.bind(b.residents, domain.LabelTarget{Type: domain.TargetChat, ID: ch.ID})
+	return b
+}
+
+// voter is a linked resident of a flat of the env's house.
+func (b *botPollEnv) voter(phone, tg string, apt int, st domain.ResidencyStatus) domain.User {
+	b.t.Helper()
+	u := b.resident(phone, b.house, apt, st)
+	b.link(u, tg)
+	return u
+}
+
+// sendsTo returns what was sent to a chat id, in order.
+func (b *botPollEnv) sendsTo(chat string) []domain.OutMessage {
+	b.msgr.mu.Lock()
+	defer b.msgr.mu.Unlock()
+	var out []domain.OutMessage
+	for _, s := range b.msgr.sends {
+		if s.To.ChatID == chat {
+			out = append(out, s.Msg)
+		}
+	}
+	return out
+}
+
+// lastBallotID is the id of the last ballot message sent to a chat.
+func (b *botPollEnv) lastBallotID(chat string) string {
+	b.msgr.mu.Lock()
+	defer b.msgr.mu.Unlock()
+	id := ""
+	for _, s := range b.msgr.sends {
+		if s.To.ChatID == chat {
+			id = s.ID
+		}
+	}
+	return id
+}
+
+func (b *botPollEnv) press(tg, msgID, data string) domain.ButtonReply {
+	b.t.Helper()
+	r, err := b.polls.OnButton(ctx, "telegram", tg, msgID, data)
+	b.must(err)
+	return r
+}
+
+func button(m domain.ButtonReply, text string) string {
+	for _, row := range m.Keyboard {
+		for _, btn := range row {
+			if strings.Contains(btn.Text, text) {
+				return btn.Data
+			}
+		}
+	}
+	return ""
+}
+
+func TestPollPublishDeliversBallotsAndAnnouncement(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	b.voter("+380501000002", "2002", 6, b.tenant)
+	b.resident("+380501000003", b.house, 7, b.owner) // not linked: nothing to send to
+	o := b.open(func(in *domain.PollInput) {
+		in.StatusIDs, in.LabelIDs = ptr([]int64{b.owner.ID}), ptr([]int64{b.residents.ID})
+	})
+	b.drain(b.w)
+	if got := b.sendsTo("2001"); len(got) != 1 || !strings.Contains(got[0].Text, "Cameras in the yard?") || len(got[0].Keyboard) != 1 {
+		t.Fatalf("owner ballot = %+v", got)
+	}
+	if got := b.sendsTo("2002"); len(got) != 0 {
+		t.Fatalf("tenant got %+v", got)
+	}
+	ann := b.sendsTo(superGroup)
+	if len(ann) != 1 || !ann[0].Pin || !strings.Contains(ann[0].Keyboard[0][0].URL, "start=poll_"+strconv.FormatInt(o.ID, 10)) {
+		t.Fatalf("announcement = %+v", ann)
+	}
+	msgs, _ := b.r.Polls.Messages(ctx, o.ID, "")
+	if len(msgs) != 2 || msgs[0].Kind != domain.PollMsgBallot || msgs[0].Unit == "" || msgs[1].Kind != domain.PollMsgAnnouncement {
+		t.Fatalf("recorded = %+v", msgs)
+	}
+}
+
+func TestPollVoteFlowWithSecondPersonOfFlat(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	b.voter("+380501000002", "2002", 5, b.reg)
+	o := b.open()
+	b.drain(b.w)
+	first := domain.ButtonReply{Keyboard: b.sendsTo("2001")[0].Keyboard}
+	r := b.press("2001", b.lastBallotID("2001"), button(first, "For"))
+	if !strings.Contains(r.Text, "For") || r.Toast == "" || button(r, "Change") == "" {
+		t.Fatalf("accepted = %+v", r)
+	}
+	second := domain.ButtonReply{Keyboard: b.sendsTo("2002")[0].Keyboard}
+	r = b.press("2002", b.lastBallotID("2002"), button(second, "Against"))
+	if !strings.Contains(r.Text, "already voted") || !strings.Contains(r.Text, "Olena01") || button(r, "Yes") == "" {
+		t.Fatalf("confirm = %+v", r)
+	}
+	yes := button(r, "Yes")
+	// Meanwhile the first person changes the vote twice: B's Yes is stale.
+	a1 := b.press("2001", b.lastBallotID("2001"), button(first, "For"))
+	a2 := b.press("2001", b.lastBallotID("2001"), button(b.press("2001", b.lastBallotID("2001"), button(a1, "Change")), "Against"))
+	if !strings.Contains(a2.Text, "Your vote: Against") {
+		t.Fatalf("A changed = %+v", a2)
+	}
+	b.press("2001", b.lastBallotID("2001"), button(b.press("2001", b.lastBallotID("2001"), button(a2, "Change")), "For"))
+	r = b.press("2002", b.lastBallotID("2002"), yes)
+	if !strings.Contains(r.Text, "already voted") {
+		t.Fatalf("stale yes = %+v", r)
+	}
+	r = b.press("2002", b.lastBallotID("2002"), button(r, "Yes"))
+	if !strings.Contains(r.Text, "Your vote: Against") {
+		t.Fatalf("changed = %+v", r)
+	}
+	bl, _ := b.r.Polls.Ballots(ctx, o.ID)
+	if len(bl) != 1 || bl[0].Mask != 2 {
+		t.Fatalf("ballots = %+v", bl)
+	}
+}
+
+func TestPollPressOnSupersededBallot(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	o := b.open()
+	b.drain(b.w)
+	old := b.lastBallotID("2001")
+	oldKb := domain.ButtonReply{Keyboard: b.sendsTo("2001")[0].Keyboard}
+	ok, err := b.polls.OnStart(ctx, "telegram", "2001", "2001", "poll_"+strconv.FormatInt(o.ID, 10))
+	if err != nil || !ok {
+		t.Fatalf("OnStart = %v, %v", ok, err)
+	}
+	b.drain(b.w)
+	if b.lastBallotID("2001") == old {
+		t.Fatal("no fresh ballot")
+	}
+	r := b.press("2001", old, button(oldKb, "For"))
+	if !strings.Contains(r.Text, "old message") || len(r.Keyboard) != 0 {
+		t.Fatalf("stale = %+v", r)
+	}
+	if bl, _ := b.r.Polls.Ballots(ctx, o.ID); len(bl) != 0 {
+		t.Fatal("stale press voted")
+	}
+}
+
+func TestPollStartForTenantOnOwnersPoll(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000002", "2002", 6, b.tenant)
+	o := b.open(func(in *domain.PollInput) { in.StatusIDs = ptr([]int64{b.owner.ID}) })
+	ok, err := b.polls.OnStart(ctx, "telegram", "2002", "2002", "poll_"+strconv.FormatInt(o.ID, 10))
+	b.drain(b.w)
+	got := b.sendsTo("2002")
+	if err != nil || !ok || len(got) != 1 || !strings.Contains(got[0].Text, "cannot vote") || len(got[0].Keyboard) != 0 {
+		t.Fatalf("tenant start = %v %v %+v", ok, err, got)
+	}
+	if ok, _ := b.polls.OnStart(ctx, "telegram", "9999", "9999", "poll_1"); ok {
+		t.Fatal("unknown person's start was taken")
+	}
+}
+
+func TestPollsCommandListsVotable(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	b.open(func(in *domain.PollInput) { in.Question = ptr("Mine?") })
+	b.open(func(in *domain.PollInput) { in.Question, in.StatusIDs = ptr("Tenants only?"), ptr([]int64{b.tenant.ID}) })
+	b.drain(b.w)
+	before := len(b.sendsTo("2001"))
+	ok, err := b.polls.OnCommand(ctx, "telegram", "2001", "2001")
+	b.drain(b.w)
+	got := b.sendsTo("2001")[before:]
+	if err != nil || !ok || len(got) != 1 || len(got[0].Keyboard) != 1 || !strings.Contains(got[0].Keyboard[0][0].Text, "Mine?") {
+		t.Fatalf("/polls = %v %v %+v", ok, err, got)
+	}
+	if !b.polls.InMenu(ctx) {
+		t.Fatal("not in menu while on")
+	}
+}
+
+func TestPollCloseFinishes(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	o := b.open(func(in *domain.PollInput) { in.LabelIDs = ptr([]int64{b.residents.ID}) })
+	b.drain(b.w)
+	b.press("2001", b.lastBallotID("2001"), button(domain.ButtonReply{Keyboard: b.sendsTo("2001")[0].Keyboard}, "For"))
+	b.must(b.polls.Close(ctx, o.ID, b.a))
+	b.drain(b.w)
+	ann := b.sendsTo(superGroup)
+	if len(ann) != 2 || !strings.Contains(ann[1].Text, "<pre>") || ann[1].Pin {
+		t.Fatalf("results = %+v", ann)
+	}
+	if u := b.msgr.unpinnedMsgs(); len(u) != 1 {
+		t.Fatalf("unpins = %+v", u)
+	}
+	edits := b.msgr.editsMade()
+	sawAnn, sawBallot := false, false
+	for _, e := range edits {
+		if e.To.ChatID == superGroup && strings.Contains(e.Msg.Text, "ended") && len(e.Msg.Keyboard) == 0 {
+			sawAnn = true
+		}
+		if e.To.ChatID == "2001" && strings.Contains(e.Msg.Text, "ended") {
+			sawBallot = true
+		}
+	}
+	if !sawAnn || !sawBallot {
+		t.Fatalf("edits = %+v", edits)
+	}
+	r := b.press("2001", b.lastBallotID("2001"), "poll:v:"+strconv.FormatInt(o.ID, 10)+":h"+strconv.FormatInt(b.house.ID, 10)+"a5:2:1")
+	if !strings.Contains(r.Text, "ended") || len(r.Keyboard) != 0 {
+		t.Fatalf("press after close = %+v", r)
+	}
+}
+
+func TestPollAnnouncementWithoutPinRight(t *testing.T) {
+	b := newBotPollEnv(t)
+	o := b.open(func(in *domain.PollInput) { in.LabelIDs = ptr([]int64{b.residents.ID}) })
+	b.msgr.sentWarnings = []error{&domain.SendError{Kind: domain.SendSentWarning, Err: errors.New("not enough rights")}}
+	b.drain(b.w)
+	if m, _ := b.r.Polls.Messages(ctx, o.ID, domain.PollMsgAnnouncement); len(m) != 1 {
+		t.Fatalf("announcement not recorded: %+v", m)
+	}
+	b.must(b.polls.Close(ctx, o.ID, b.a))
+	b.drain(b.w)
+	if len(b.msgr.editsMade()) == 0 || len(b.sendsTo(superGroup)) != 2 {
+		t.Fatal("no final edit or results without a pin")
+	}
+}
+
+func TestPollButtonsWhileModuleOff(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	o := b.open()
+	_, err := b.modules.SetEnabled(ctx, domain.PollsCode, false, b.a)
+	b.must(err)
+	r := b.press("2001", "1", "poll:v:"+strconv.FormatInt(o.ID, 10)+":h"+strconv.FormatInt(b.house.ID, 10)+"a5:1:0")
+	if !strings.Contains(r.Text, "switched off") || len(r.Keyboard) != 0 {
+		t.Fatalf("off = %+v", r)
+	}
+	if _, err := b.polls.OnButton(context.Background(), "telegram", "2001", "1", "pen:ban:1"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("foreign data = %v", err)
+	}
+}
