@@ -95,6 +95,9 @@ func (w *OutboxWorker) RunOnce(ctx context.Context) (int, error) {
 const outboxMuted = "chat muted"
 
 func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time) error {
+	if it.Msg.Unpin != "" {
+		return w.deliverUnpin(ctx, it, now)
+	}
 	// A chat muted after the row was queued gets nothing. Private chats are
 	// not in the chats table and pass.
 	ch, err := w.R.Chats.GetByExternal(ctx, it.Messenger, it.To.ChatID)
@@ -109,9 +112,53 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 	if err == nil {
 		err = w.loadImage(ctx, &it.Msg)
 	}
+	var sent SentMessage
 	if err == nil {
-		_, err = m.Send(ctx, it.To, it.Msg)
+		sent, err = m.Send(ctx, it.To, it.Msg)
 	}
+	// Only pinned messages are recorded: a pin Telegram refused is not, one
+	// whose answer never came may have happened and is.
+	var se *SendError
+	if it.Msg.Pin && sent.ID != "" && (err == nil || (errors.As(err, &se) && se.Kind == SendSentWarning && se.MaybePinned)) {
+		p := PinnedMessage{Origin: it.Origin, Messenger: it.Messenger, To: it.To, MessageID: sent.ID, OutboxID: &it.ID, PinnedAt: now}
+		if err := w.R.Pins.Add(ctx, &p); err != nil {
+			return err
+		}
+	}
+	return w.settle(ctx, it, err, now)
+}
+
+// deliverUnpin unpins the pins the row's origin left in its place. A pin
+// that cannot be unpinned for good keeps the error and counts as done.
+func (w *OutboxWorker) deliverUnpin(ctx context.Context, it OutboxItem, now time.Time) error {
+	pins, err := w.R.Pins.ActiveAt(ctx, it.Msg.Unpin, it.Messenger, it.To)
+	if err != nil {
+		return err
+	}
+	m, err := w.Messengers.Get(it.Messenger)
+	left := pins
+	for err == nil && len(left) > 0 {
+		if err = m.Unpin(ctx, it.To, left[0].MessageID); err == nil {
+			if err := w.R.Pins.MarkUnpinned(ctx, left[0].ID, now, ""); err != nil {
+				return err
+			}
+			left = left[1:]
+		}
+	}
+	var se *SendError
+	if err != nil && !(errors.As(err, &se) && se.Kind == SendRetry) {
+		msg := truncateRunes(err.Error(), maxErrorRunes)
+		for _, p := range left {
+			if err := w.R.Pins.MarkUnpinned(ctx, p.ID, now, msg); err != nil {
+				return err
+			}
+		}
+	}
+	return w.settle(ctx, it, err, now)
+}
+
+// settle records how a send (or an unpin) went: sent, retried later, or failed.
+func (w *OutboxWorker) settle(ctx context.Context, it OutboxItem, err error, now time.Time) error {
 	it.Attempts++
 	if err == nil {
 		it.State, it.SentAt, it.LastError = OutboxSent, &now, ""

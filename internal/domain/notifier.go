@@ -224,7 +224,55 @@ func (n *Notifier) Status(ctx context.Context, id int64) (OutboxItem, error) {
 	return n.R.Outbox.Get(ctx, id)
 }
 
-// Clean deletes sent and failed rows older than 30 days.
+// Clean deletes sent and failed rows older than 30 days, and pins unpinned
+// more than 30 days ago.
 func (n *Notifier) Clean(ctx context.Context) (int, error) {
-	return n.R.Outbox.DeleteFinishedBefore(ctx, n.Now().Add(-outboxRetention))
+	before := n.Now().Add(-outboxRetention)
+	rows, err := n.R.Outbox.DeleteFinishedBefore(ctx, before)
+	if err != nil {
+		return rows, err
+	}
+	pins, err := n.R.Pins.DeleteUnpinnedBefore(ctx, before)
+	return rows + pins, err
+}
+
+// Unpin queues one unpin row for every place the origin's messages may be
+// pinned in: places with a recorded pin, and places whose pinned copy is
+// still pending (the row runs after it, in the chat's order). It returns
+// how many rows it queued.
+func (n *Notifier) Unpin(ctx context.Context, origin string) (int, error) {
+	type place struct {
+		messenger string
+		to        Destination
+	}
+	var places []place
+	seen := map[place]bool{}
+	add := func(p place) {
+		if !seen[p] {
+			seen[p] = true
+			places = append(places, p)
+		}
+	}
+	pins, err := n.R.Pins.Active(ctx, origin)
+	if err != nil {
+		return 0, err
+	}
+	for _, p := range pins {
+		add(place{p.Messenger, p.To})
+	}
+	rows, err := n.R.Outbox.ListByOrigin(ctx, origin)
+	if err != nil {
+		return 0, err
+	}
+	for _, r := range rows {
+		if r.State == OutboxPending && r.Msg.Pin {
+			add(place{r.Messenger, r.To})
+		}
+	}
+	for _, p := range places {
+		if _, err := n.add(ctx, destination{p.messenger, p.to, 0}, OutMessage{Unpin: origin}, origin, nil, nil); err != nil {
+			return 0, err
+		}
+	}
+	return len(places), nil
 }
