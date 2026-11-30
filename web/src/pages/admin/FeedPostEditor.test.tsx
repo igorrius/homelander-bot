@@ -297,5 +297,36 @@ describe('FeedPostEditor', () => {
       await waitFor(() => expect(screen.queryByRole('button', { name: uk.admin.feed.editor.unpin })).not.toBeInTheDocument())
       expect(within(screen.getByTestId('post-pins')).getByText(uk.admin.feed.pins.unpinned)).toBeInTheDocument()
     })
+
+    it('says a pin is still in Telegram when unpinning it failed', async () => {
+      mockApi({ ...routes, 'GET /admin/feed/posts/11': { body: { ...pinnedPost, pinned: false, unpinnedAt: '2026-11-28T12:00:00Z',
+        pins: [{ ...pinnedPost.pins![0], unpinnedAt: '2026-11-28T12:00:10Z', error: 'Bad Request: not enough rights' }] } } })
+      renderApp('/admin/modules/feed/posts/11')
+      const pins = await screen.findByTestId('post-pins')
+      expect(within(pins).getByText(uk.admin.feed.pins.failed)).toBeInTheDocument()
+      expect(within(pins).getByText(uk.admin.feed.pins.failedHint)).toBeInTheDocument()
+      expect(within(pins).queryByText(uk.admin.feed.pins.unpinned)).not.toBeInTheDocument()
+    })
+
+    it('explains a passed date instead of "invalid value"', async () => {
+      const draft = adminPost({ id: 4, body: 'Water', important: true, relevantUntil: iso })
+      mockApi({
+        ...routes,
+        'GET /admin/feed/posts/4': { body: draft },
+        'POST /admin/feed/posts/4/publish': { status: 422, body: { error: { code: 'validation', fields: { relevantUntil: 'past' } } } },
+      })
+      const { user } = renderApp('/admin/modules/feed/posts/4')
+      await untilField()
+      await user.click(screen.getByRole('button', { name: uk.admin.feed.editor.publish }))
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: uk.common.confirm }))
+      expect(await screen.findByText(uk.validation.past)).toBeInTheDocument()
+    })
+
+    it('says a cabinet-only important post has nothing to pin', async () => {
+      mockApi({ ...routes, 'GET /admin/feed/posts/11': { body: { ...pinnedPost, labelIds: [], pins: [] } } })
+      renderApp('/admin/modules/feed/posts/11')
+      const pins = await screen.findByTestId('post-pins')
+      expect(within(pins).getByText(uk.admin.feed.pins.cabinetOnly)).toBeInTheDocument()
+    })
   })
 })

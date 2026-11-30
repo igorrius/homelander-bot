@@ -633,7 +633,12 @@
         "none": "Nothing is pinned yet: copies are being sent.",
         "pinned": "Pinned",
         "unpinned": "Unpinned",
-        "notPinnedHint": "A copy that was sent but not pinned shows why under Delivery to Telegram (usually the bot lacks the \"Pin messages\" right)."
+        "notPinnedHint": "A copy that was sent but not pinned shows why under Delivery to Telegram (usually the bot lacks the \"Pin messages\" right).",
+        "failed": "Still pinned",
+        "failedHint": "The bot could not unpin this copy: unpin it by hand in Telegram.",
+        "cabinetOnly": "The post went to the cabinet only: nothing was pinned in Telegram.",
+        "expired": "Pin details are no longer kept.",
+        "noneSent": "No copy was pinned: see why under Delivery to Telegram."
       },
       "pinState": {
         "pinned": "Pinned",
@@ -1184,7 +1189,10 @@
     "key_reserved": "Keys with this prefix belong to a module",
     "published": "A published post can't be sent anywhere else",
     "frozen": "Cannot change after the first publication",
-    "reserved_page_name": "This address is reserved"
+    "reserved_page_name": "This address is reserved",
+    "past": "Must be in the future",
+    "unpinned": "The post is already unpinned",
+    "not_important": "Only an important post has a date"
   },
   "qr": {
     "title": "QR code"

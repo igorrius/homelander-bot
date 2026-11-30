@@ -2,6 +2,8 @@ package domain_test
 
 import (
 	"errors"
+	"io"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -242,5 +244,39 @@ func TestNotifierCleanRemovesOldUnpinnedPins(t *testing.T) {
 	}
 	if len(c.pins("feed:1")) != 0 || len(c.pins("feed:2")) != 1 {
 		t.Fatal("wrong pins removed")
+	}
+}
+
+func TestWorkerUnpinGivingUpMarksPins(t *testing.T) {
+	c := newChatEnv(t)
+	w := c.worker()
+	c.enqueueMsg(superGroup, "", "feed:1", pinMsg)
+	c.drain(w)
+	un := c.enqueueMsg(superGroup, "", "feed:1", domain.OutMessage{Unpin: "feed:1"})
+	c.clock.Advance(25 * time.Hour)
+	c.msgr.unpinErrs = []error{sendErr(domain.SendRetry)}
+	c.runOnce(w)
+	if got := c.row(un.ID); got.State != domain.OutboxFailed {
+		t.Fatalf("row = %+v", got)
+	}
+	p := c.pins("feed:1")
+	if len(p) != 1 || p[0].UnpinnedAt == nil || p[0].UnpinError == "" {
+		t.Fatalf("pins = %+v", p)
+	}
+}
+
+func TestWorkerUnpinWithoutMessengerRetriesAndKeepsPins(t *testing.T) {
+	c := newChatEnv(t)
+	c.enqueueMsg(superGroup, "", "feed:1", pinMsg)
+	c.drain(c.worker())
+	un := c.enqueueMsg(superGroup, "", "feed:1", domain.OutMessage{Unpin: "feed:1"})
+	c.clock.Advance(5 * time.Second)
+	none := domain.NewOutboxWorker(c.r, c.clock.Now, domain.Messengers{}, c.chats, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	c.runOnce(none)
+	if got := c.row(un.ID); got.State != domain.OutboxPending {
+		t.Fatalf("row = %+v", got)
+	}
+	if act := c.activePins("feed:1"); len(act) != 1 || act[0].UnpinError != "" {
+		t.Fatalf("pins = %+v", act)
 	}
 }

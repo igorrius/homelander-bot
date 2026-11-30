@@ -73,6 +73,10 @@ function Deliveries({ post }: { post: AdminPost }) {
 function Pins({ post }: { post: AdminPost }) {
   const { t, i18n } = useTranslation()
   const pins = post.pins ?? []
+  // Why nothing is listed: no Telegram copies, details gone, nothing pinned, or still sending.
+  const empty = post.labelIds.length === 0 ? 'cabinetOnly'
+    : post.deliveryExpired ? 'expired'
+      : post.delivery.pending === 0 && (post.deliveries?.length ?? 0) > 0 ? 'noneSent' : 'none'
   return (
     <Card withBorder data-testid="post-pins">
       <Stack gap="sm">
@@ -80,7 +84,7 @@ function Pins({ post }: { post: AdminPost }) {
           {t('admin.feed.pins.title')}
         </Title>
         {pins.length === 0 ? (
-          <Text size="sm" c="dimmed">{t('admin.feed.pins.none')}</Text>
+          <Text size="sm" c="dimmed">{t(`admin.feed.pins.${empty}`)}</Text>
         ) : (
           pins.map((p, i) => (
             <Stack key={i} gap={2}>
@@ -88,11 +92,12 @@ function Pins({ post }: { post: AdminPost }) {
                 <Text size="sm" fw={500} style={{ minWidth: 0 }} truncate>
                   {p.topicTitle ? `${p.chatTitle} › ${p.topicTitle}` : p.chatTitle}
                 </Text>
-                <Badge variant="light" color={p.unpinnedAt ? 'gray' : 'orange'} style={{ flex: 'none' }}>
-                  {t(p.unpinnedAt ? 'admin.feed.pins.unpinned' : 'admin.feed.pins.pinned')}
+                <Badge variant="light" color={p.error ? 'red' : p.unpinnedAt ? 'gray' : 'orange'} style={{ flex: 'none' }}>
+                  {t(p.error ? 'admin.feed.pins.failed' : p.unpinnedAt ? 'admin.feed.pins.unpinned' : 'admin.feed.pins.pinned')}
                 </Badge>
               </Group>
-              {p.error && <Text size="xs" c="red">{p.error}</Text>}
+              {p.error && <Text size="xs" c="red">{t('admin.feed.pins.failedHint')}</Text>}
+              {p.error && <Text size="xs" c="dimmed">{p.error}</Text>}
               <Text size="xs" c="dimmed">{formatDateTime(p.unpinnedAt ?? p.pinnedAt, i18n.language)}</Text>
             </Stack>
           ))

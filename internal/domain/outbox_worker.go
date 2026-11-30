@@ -145,8 +145,15 @@ func (w *OutboxWorker) deliverUnpin(ctx context.Context, it OutboxItem, now time
 			left = left[1:]
 		}
 	}
+	// A pin is done for good when the error will not get better, or when the
+	// row gives up retrying; anything else (also an error that is not a
+	// SendError) is retried with the pins still waiting.
 	var se *SendError
-	if err != nil && !(errors.As(err, &se) && se.Kind == SendRetry) {
+	final := err != nil && errors.As(err, &se) && se.Kind != SendRetry
+	if err != nil && !final && now.Sub(it.CreatedAt) >= w.MaxAge {
+		final = true
+	}
+	if final {
 		msg := truncateRunes(err.Error(), maxErrorRunes)
 		for _, p := range left {
 			if err := w.R.Pins.MarkUnpinned(ctx, p.ID, now, msg); err != nil {
