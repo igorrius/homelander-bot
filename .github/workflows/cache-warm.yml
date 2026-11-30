@@ -1,0 +1,54 @@
+# Keeps the Go, golangci-lint and npm caches that pull requests read fresh.
+#
+# CI runs on pull requests only, and a cache saved in a pull request is visible
+# to that pull request alone. Pull requests can also read caches saved on main,
+# so this saves them there: when the dependencies change (new cache keys), and
+# weekly, since golangci-lint rotates its cache key every 7 days and GitHub
+# evicts caches that nobody reads for 7 days.
+name: Cache warm-up
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - go.mod
+      - go.sum
+      - web/package-lock.json
+      - .github/workflows/cache-warm.yml
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache-warm
+  cancel-in-progress: true
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Compiles every package and test binary with -race, as CI does, without
+      # running a test, so the saved build cache matches what CI needs.
+      - run: go test -race -run '^$' ./...
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
