@@ -83,6 +83,10 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	log := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	log.Info("starting", "config", cfg)
+	if cfg.PublicURLLocal() {
+		log.Warn("PUBLIC_URL works only on this computer: residents cannot open registration and login links",
+			"public_url", cfg.PublicURL.String(), "help", config.NoDomainDocsURL)
+	}
 
 	rawDB, err := sqlite.Open(ctx, cfg.DatabasePath)
 	if err != nil {
