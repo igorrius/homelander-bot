@@ -41,11 +41,14 @@ Railway з образу ([deploy-railway.md](deploy-railway.md)) або біна
 3. **Оновіть.**
    - **У межах своєї мінорної гілки:**
      - Compose: `docker compose pull && docker compose up -d`.
-     - Railway: зробіть повторний деплой сервісу. Якщо в шаблоні ввімкнено автооновлення патчів,
-       Railway зробить це сам.
+     - Railway: із [шаблону в один клік](deploy-railway.md#one-click) або з увімкненим
+       автооновленням патчів нічого робити не треба: Railway встановить патч уночі. Інакше зробіть
+       повторний деплой сервісу.
    - **На нову мінорну версію:** спершу змініть тег, а потім зробіть те саме.
      - Compose: змініть тег у `compose.yaml`, наприклад `:0.3` → `:0.4`.
-     - Railway: змініть `imageTag` у `.railway/railway.ts`, потім виконайте `railway config plan` і
+     - Railway із шаблону: сервіс → **Settings → Source**, змініть тег образу, наприклад
+       `ghcr.io/igorrius/homelander-bot:0.3` → `:0.4`, і зробіть деплой.
+     - Railway з `.railway/railway.ts`: змініть `imageTag`, потім виконайте `railway config plan` і
        `railway config apply`.
      - Бінарний файл: завантажте новий архів і замініть файл.
 4. **Перевірте**, що `/healthz` відповідає `{"status":"ok"}`, у журналі видно нову версію і ви

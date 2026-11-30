@@ -40,11 +40,13 @@ Stay on a minor tag such as `0.3`, and move to the next minor deliberately.
 3. **Upgrade.**
    - **Within your minor line:**
      - Compose: `docker compose pull && docker compose up -d`.
-     - Railway: redeploy the service. With the template's patch auto-updates on, Railway does it
-       by itself.
+     - Railway: nothing to do with the [one-click template](deploy-railway.md#one-click) or with
+       patch auto-updates on: Railway installs the patch at night. Otherwise redeploy the service.
    - **To a new minor:** first change the tag, then do the same.
      - Compose: change the tag in `compose.yaml`, for example `:0.3` → `:0.4`.
-     - Railway: change `imageTag` in `.railway/railway.ts`, then run `railway config plan` and
+     - Railway from the template: service → **Settings → Source**, change the image tag, for
+       example `ghcr.io/igorrius/homelander-bot:0.3` → `:0.4`, and deploy.
+     - Railway with `.railway/railway.ts`: change `imageTag`, then run `railway config plan` and
        `railway config apply`.
      - Binary: download the new archive and replace the file.
 4. **Check** that `/healthz` answers `{"status":"ok"}`, the log shows the new version, and you can

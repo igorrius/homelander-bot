@@ -40,6 +40,12 @@ Design: [releases and distribution](https://github.com/igorrius/homelander-bot/b
       signature, attached to the release;
    5. **promote:** `X.Y` and `latest` move to the new image. Pre-releases skip this job.
 5. Check the release page shows the files, and that the image has a tag for the new version.
+6. **A new minor only** (`v0.3.x` → `v0.4.0`): move the Railway template to it, so new communities
+   start on the newest line. [railway.com/workspace/templates](https://railway.com/workspace/templates)
+   → **Homelander** → **Edit** → service `homelander` → **Settings → Source**: change the image tag
+   (`:0.3` → `:0.4`), apply, and update the minor line mentioned in the template's overview
+   (**Marketplace** tab). Communities already running keep their tag until they change it
+   themselves. Patch releases need nothing here: the template follows the moving `X.Y` tag.
 
 ## If the workflow fails
 

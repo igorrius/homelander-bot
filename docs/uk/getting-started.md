@@ -7,7 +7,7 @@
 - **Telegram-бот.** Створіть його в [@BotFather](https://t.me/BotFather) командою `/newbot`, потім
   вимкніть режим приватності (`/setprivacy` → **Disable**), щоб бот бачив повідомлення в групах.
 - **Місце, де він працюватиме.** Будь-яка 64-бітна машина з Linux і Docker (VPS, домашній сервер,
-  Raspberry Pi 4/5) або акаунт Railway.
+  Raspberry Pi 4/5) або акаунт Railway для встановлення в один клік.
 - **Публічна адреса HTTPS.** Мешканці відкривають посилання для входу й реєстрації з Telegram. Її
   дасть зворотний проксі, наприклад Caddy, або тунель, якщо машина стоїть за NAT; без власного
   домену див. [Без власного домену](no-domain.md).
@@ -15,12 +15,12 @@
 
 ## Оберіть, як запускати {#choose-how-to-run-it}
 
-| | [Docker Compose](deploy-docker.md) | [Railway](deploy-railway.md) |
+| | [Docker Compose](deploy-docker.md) | [Railway, в один клік](deploy-railway.md#one-click) |
 |---|---|---|
 | Де | Ваш власний сервер або Raspberry Pi | Хмара Railway |
 | HTTPS | Ви ставите перед ним Caddy чи тунель | Railway дає домен |
 | Оновлення | `docker compose pull && docker compose up -d` | Виправлення встановлюються самі |
-| Вартість | Ваше обладнання | Тарифи Railway |
+| Вартість | Ваше обладнання | 30 днів безкоштовно, далі $5 на місяць ([деталі](deploy-railway.md#cost)) |
 
 До кожного [релізу](https://github.com/igorrius/homelander-bot/releases) також додано окремий
 виконуваний файл для Linux (`amd64`, `arm64`) і macOS (`arm64`) з вбудованим вебзастосунком. Див.

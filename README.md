@@ -66,8 +66,19 @@ Made with `make screenshots` from a made-up demo community: every name and phone
 
 ## Quick start
 
-You need a bot from [@BotFather](https://t.me/BotFather) (with privacy mode off), a Linux machine
-with Docker, and a public HTTPS address.
+You need a bot from [@BotFather](https://t.me/BotFather) with privacy mode off
+(`/setprivacy` → **Disable**) and a phone with Telegram.
+
+**In one click on Railway** — no server, no terminal:
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RBf7kI?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
+
+Paste the bot token and your phone, press **Deploy**. Railway gives the first 30 days free, then the
+Hobby plan ($5 a month) covers it; prices are Railway's, see
+[railway.com/pricing](https://railway.com/pricing). Step by step:
+[Railway → One click](https://igorrius.github.io/homelander-bot/deploy-railway#one-click).
+
+**On your own server** — a Linux machine with Docker and a public HTTPS address:
 
 ```bash
 mkdir ~/homelander && cd ~/homelander
@@ -82,7 +93,7 @@ Then share your phone with the bot to become the first admin, and follow
 | Run it on | Guide |
 |---|---|
 | Your server or a Raspberry Pi (Docker Compose) | [deploy-docker](https://igorrius.github.io/homelander-bot/deploy-docker) |
-| Railway | [deploy-railway](https://igorrius.github.io/homelander-bot/deploy-railway) |
+| Railway, in one click | [deploy-railway](https://igorrius.github.io/homelander-bot/deploy-railway#one-click) |
 | At home, without a domain | [no-domain](https://igorrius.github.io/homelander-bot/no-domain) |
 | A single binary | [without Docker](https://igorrius.github.io/homelander-bot/deploy-docker#without-docker) |
 
