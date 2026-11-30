@@ -1,33 +1,112 @@
+<div align="center">
+
+<img src="web/public/favicon.svg" width="96" height="96" alt="Homelander logo">
+
 # Homelander
 
-A bot and a web system for a residential community: the people of one or several houses who share
-common chats. It knows who the residents are (verified phone number and messenger account), lets a
-few admins manage houses, apartments and people, and will post automatic information into the
-community chats through optional modules.
+**A Telegram bot and a website for a residential community.**
 
-Status: early development. See the [design](docs/superpowers/specs/2026-11-27-m0-m1-foundation-and-identity-design.md)
-and the [project board](https://github.com/users/igorrius/projects/15).
+It knows who the residents are, keeps the house chats in order,<br>
+and gives the house its own site and resident cabinet.
 
-## Run it
+[![CI](https://github.com/igorrius/homelander-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/igorrius/homelander-bot/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/igorrius/homelander-bot?sort=semver)](https://github.com/igorrius/homelander-bot/releases)
+[![Docs](https://img.shields.io/badge/docs-igorrius.github.io-228be6)](https://igorrius.github.io/homelander-bot/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Each [release](https://github.com/igorrius/homelander-bot/releases) publishes a signed image for
-`amd64` and `arm64` (`ghcr.io/igorrius/homelander-bot`), binaries, and a ready `compose.yaml`.
+**English** · [Українська](README.uk.md)
 
-- Your own server or a Raspberry Pi: [docs/deploy-docker.md](docs/deploy-docker.md).
-- Railway: [docs/deploy-railway.md](docs/deploy-railway.md).
-- Upgrading: [docs/upgrading.md](docs/upgrading.md). Cutting a release: [docs/releasing.md](docs/releasing.md).
+[Documentation](https://igorrius.github.io/homelander-bot/) ·
+[Getting started](https://igorrius.github.io/homelander-bot/getting-started) ·
+[Admin guide](https://igorrius.github.io/homelander-bot/guide/) ·
+[Releases](https://github.com/igorrius/homelander-bot/releases)
 
-## Quick start (development)
+</div>
+
+---
+
+## Why
+
+Every house chat runs into the same questions: who here is actually a resident, how do we keep the
+chat civil, and where does the information live once it scrolls away. Homelander answers them for
+one community — the people of one or several houses who share common chats — and runs on a
+machine as small as a Raspberry Pi.
+
+## Features
+
+- 🪪 **Verified residents.** People apply with phone, house and apartment; an admin approves them
+  and the bot links their Telegram account. Sign-in is a one-time code in Telegram, no passwords.
+- 💬 **Chats and labels.** The bot tracks the groups, forums and topics it is in. Hang labels on
+  them and send to a label, not to a chat ID. New chats start muted.
+- ⚖️ **Penalties and appeals.** `/warn`, `/mute 24h 3.1`, `/ban 7d`, `/purge 6` as a reply in the
+  chat, citing the house rules by item number. The person gets a private notice and can appeal.
+- 📰 **Feed and pages.** Post news to chats by label; keep the rules as numbered Markdown pages
+  with stable anchors.
+- 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
+- 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site and fill in data. The
+  agent writes drafts; an admin publishes.
+- 🛟 **Encrypted backups.** Daily, to disk, S3 or a Telegram group, with a key that never leaves
+  your computer.
+- 🌐 **Ukrainian and English** everywhere: panel, cabinet, bot and the texts admins write.
+
+## Quick start
+
+You need a bot from [@BotFather](https://t.me/BotFather) (with privacy mode off), a Linux machine
+with Docker, and a public HTTPS address.
 
 ```bash
-cp .env.example .env
-make build
-make run
+mkdir ~/homelander && cd ~/homelander
+# download compose.yaml and env.example from the newest release
+cp env.example .env && chmod 600 .env   # fill in the required values
+docker compose up -d
 ```
 
-Configuration comes only from environment variables; see [.env.example](.env.example).
-Details: [docs/development.md](docs/development.md). Deploying: [docs/deploy-railway.md](docs/deploy-railway.md). Connecting an AI agent (Claude) through MCP: [docs/mcp.md](docs/mcp.md). Backups and restore: [docs/backups.md](docs/backups.md). Decisions: [docs/adr](docs/adr/README.md).
+Then share your phone with the bot to become the first admin, and follow
+[First steps](https://igorrius.github.io/homelander-bot/guide/).
 
-## Licence
+| Run it on | Guide |
+|---|---|
+| Your server or a Raspberry Pi (Docker Compose) | [deploy-docker](https://igorrius.github.io/homelander-bot/deploy-docker) |
+| Railway | [deploy-railway](https://igorrius.github.io/homelander-bot/deploy-railway) |
+| A single binary | [without Docker](https://igorrius.github.io/homelander-bot/deploy-docker#without-docker) |
+
+Every release publishes a signed image for `amd64` and `arm64`
+(`ghcr.io/igorrius/homelander-bot`), binaries and a ready `compose.yaml`.
+
+## Documentation
+
+The full documentation is at **[igorrius.github.io/homelander-bot](https://igorrius.github.io/homelander-bot/)**,
+in English and Ukrainian. Its source is the [`docs/`](docs) folder:
+
+- **Install and run:** [Docker](docs/deploy-docker.md), [Railway](docs/deploy-railway.md),
+  [configuration](docs/configuration.md), [Telegram bot setup](docs/telegram-bot-setup.md)
+- **Admin guide:** [first steps](docs/guide/index.md), [people](docs/guide/people.md),
+  [chats](docs/guide/chats.md), [modules](docs/guide/modules.md), [penalties](docs/guide/penalties.md),
+  [site](docs/guide/site.md), [cabinet](docs/guide/cabinet.md), [bot commands](docs/guide/bot-commands.md)
+- **Operate:** [backups](docs/backups.md), [upgrading](docs/upgrading.md), [AI agents (MCP)](docs/mcp.md)
+
+## Tech stack
+
+| | |
+|---|---|
+| Backend | Go, one process, SQLite (one file) |
+| Web | React, Mantine, TanStack Query, Vite — built into the binary |
+| Bot | Telegram Bot API, long polling or webhook |
+| Docs | VitePress, published to GitHub Pages |
+
+## Development
+
+```bash
+cp .env.example .env   # a test bot token goes here; never commit it
+make build             # the web app and the binary
+make run               # http://localhost:8080
+make test              # Go and web tests
+make docs-dev          # the docs site with live reload
+```
+
+Prerequisites: Go 1.27, Node.js 26. Details: [docs/development.md](docs/development.md).
+Decisions are recorded as [ADRs](docs/adr/README.md). `main` is protected: open a pull request.
+
+## License
 
 [MIT](LICENSE)

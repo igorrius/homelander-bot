@@ -7,7 +7,7 @@ COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null)
 PKG := github.com/igorrius/homelander-bot/internal/buildinfo
 LDFLAGS := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT)
 
-.PHONY: help web build test lint run docker clean
+.PHONY: help web build test lint run docker docs docs-dev clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -36,6 +36,16 @@ run: build ## Build and run with variables from .env
 
 docker: ## Build the container image
 	docker build -t homelander:dev .
+
+node_modules: package-lock.json
+	npm ci
+	@touch node_modules
+
+docs: node_modules ## Build the docs site into docs/.vitepress/dist
+	npm run docs:build
+
+docs-dev: node_modules ## Serve the docs site with live reload
+	npm run docs:dev
 
 clean: ## Remove build output
 	rm -f $(BINARY)

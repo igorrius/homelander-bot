@@ -1,7 +1,7 @@
 # Cutting a release
 
 Releases are for communities other than the one that deploys `main`. The owner cuts them by hand.
-Design: [releases and distribution](superpowers/specs/2026-11-28-releases-and-distribution-design.md).
+Design: [releases and distribution](https://github.com/igorrius/homelander-bot/blob/main/docs/superpowers/specs/2026-11-28-releases-and-distribution-design.md).
 
 ## Version numbers
 
@@ -32,7 +32,7 @@ Design: [releases and distribution](superpowers/specs/2026-11-28-releases-and-di
    See docs/upgrading.md.
    ```
 
-4. **Publish release.** The [Release workflow](../.github/workflows/release.yml) runs these jobs:
+4. **Publish release.** The [Release workflow](https://github.com/igorrius/homelander-bot/blob/main/.github/workflows/release.yml) runs these jobs:
    1. **guard:** the tag is `vX.Y.Z` and on `main`;
    2. **checks:** CI on the tagged commit;
    3. **image:** amd64 + arm64 to `ghcr.io/igorrius/homelander-bot:X.Y.Z`, signed, with provenance;
@@ -54,7 +54,7 @@ If **promote** itself failed, re-run that job from the workflow run page.
 
 ## Sorting the release notes
 
-[.github/release.yml](../.github/release.yml) sorts the generated list by PR label:
+[.github/release.yml](https://github.com/igorrius/homelander-bot/blob/main/.github/release.yml) sorts the generated list by PR label:
 
 - **Features:** `type:feature`, `enhancement`;
 - **Fixes:** `type:bug`, `bug`;

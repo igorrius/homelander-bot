@@ -88,71 +88,12 @@ Either way the group comes back muted: turn on **Bot writes here** in **Chats**.
 ## Registration from the bot
 
 Nothing to configure. A person who shares their phone with the bot and is not registered gets a
-one-hour link to the registration form with the number already filled in. After an administrator
-approves the application, the person can log in at once; the bot tells them about the decision.
-Links in bot messages are buttons when `PUBLIC_URL` is `https`, plain text otherwise (local
-development).
+one-hour link to the registration form with the number already filled in. Links in bot messages
+are buttons when `PUBLIC_URL` is `https`, plain text otherwise (local development). The whole flow
+is in [People and registration](guide/people.md).
 
 ## Penalties
 
-Turn the module on in **Settings → Modules**. A Homelander admin (an active admin with a linked
-Telegram account) replies to the offending message in the chat with a command. The bot deletes the
-command at once, carries out the penalty, and answers only in the admin's private chat; it never
-writes in the group. Commands from anyone else are deleted silently.
-
-| Command | What it does |
-|---|---|
-| `/mute 24h [note]` | The person reads but cannot write until the time is up (`30m`, `2h`, `1d`, `7d`, `forever`; at least 5 minutes). |
-| `/media 2h [note]` | Text only: no photos, videos, stickers or links. |
-| `/warn [note]` | A warning; nothing is restricted. |
-| `/del` | Deletes the replied message. |
-| `/purge 6` | Deletes the person's messages of the last 6 hours (at most 48: Telegram cannot delete older ones). |
-| `/kick [note]` | Removes the person; they may come back by an invite. |
-| `/ban [7d] [note]` | Asks you privately first: a ban deletes **every** message of the person in the chat. You can choose a mute for the same time instead. The question is open for 10 minutes. |
-| `/lift` | Lifts the person's active penalties in this chat. |
-
-Every command except `/lift` can cite a rule: put the item number right after the duration (or the hours
-of `/purge`), for example `/mute 24h 3.1 insults`, `/warn 2.4`, `/ban 7d 5`, `/purge 6 3.1`. The number is
-checked against the rules page of this chat or forum topic (the Pages module). An unknown number, or a
-chat without a rules page, refuses the command and tells you why privately. The person's notice then
-quotes the item and links to that edition of the rules.
-
-In your private chat with the bot, `/penalties` lists the active penalties in every chat (up to 20),
-each with a "Lift" button. It is not in the bot's command menu, because that menu is the same for
-everyone.
-
-- Turn **Remain anonymous** off: the bot cannot tell who an anonymous admin is and ignores their commands.
-- Chat owners and chat admins cannot be penalised.
-- The person gets a private notice (without your name) if they have ever started the bot.
-- Penalties end by themselves. An unmute done by hand in Telegram is recorded as "lifted in Telegram".
-- Everything is in **Penalties** in the admin panel and on the person's user card.
-- **From the panel**, "Give a penalty" (on the Penalties page, a person page or the user card) issues one at
-  once in several chats, with a rule picker and a preview of the notice the person gets. A ban from the
-  panel is not asked about again; the form warns about it instead. Panel penalties have no copy of the
-  message. An active mute, no-media or ban can get a new end ("Change end"), and a `/ban` waiting for your
-  answer can be cancelled on its page.
-- **Settings** (a tab of the Penalties page): whether the person gets a notice, the quick durations the
-  panel offers, and where notices about appeals go.
-
-### Appeals
-
-The notice to the person has an **Оскаржити** (appeal) button. Pressing it makes the bot ask for one
-message explaining why the penalty is unfair (up to 1000 characters) and wait 30 minutes for it.
-Commands keep working while it waits. A person signed in to the cabinet can appeal on **My penalties**
-instead (a card on "My home" leads there while they have a recent penalty).
-
-- Any penalty can be appealed within 14 days, and one still in force at any time. One appeal per
-  penalty. A `/ban` that was never confirmed, or one Telegram refused everywhere, cannot be appealed.
-- New appeals are announced with an "Open in the panel" button: by default privately to every admin with
-  a linked Telegram account; or, in **Settings**, to the chats with chosen labels. Put such a label only
-  on an admins' chat: the message has the person's name and their text.
-- Decide on the penalty's page (or from the **Appeals** tab). **Accept** lifts the penalty wherever it is
-  still in force and marks it "annulled on appeal": it no longer counts in the 30-day numbers or the
-  statistics. **Reject** needs an answer. Either way the bot sends the person the decision and your
-  answer, without your name, even when notices are switched off.
-
-### Statistics
-
-The module keeps the data item `penalties.stats` (Data): penalties per month (UTC), kind and cited rule
-for the last 24 months, with no names. It is visible to admins only until you widen it, and the site
-agent can read it like any other data item.
+Turn the module on in **Settings → Modules**, and give the bot **Ban users** and **Delete
+messages** in each community group or forum (step 3). Commands, rule citations, appeals and
+settings are in [Penalties](guide/penalties.md).

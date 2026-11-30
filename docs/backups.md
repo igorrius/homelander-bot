@@ -1,10 +1,10 @@
 # Backups
 
 Everything Homelander stores is in one SQLite file (`DATABASE_PATH`): people, houses, chats,
-labels, the site and its picture, pages with their files, the data space and module data. A backup
+labels, the site, pages with their files, the data space and module data. A backup
 is one copy of that file, so a restore brings everything back at once.
 
-Design: [database backups](superpowers/specs/2026-11-28-database-backups-design.md).
+Design: [database backups](https://github.com/igorrius/homelander-bot/blob/main/docs/superpowers/specs/2026-11-28-database-backups-design.md).
 
 ## How it works
 

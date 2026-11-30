@@ -7,3 +7,5 @@ web/node_modules
 web/dist
 node_modules
 .railway
+docs/.vitepress/dist
+docs/.vitepress/cache

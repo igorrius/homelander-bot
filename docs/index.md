@@ -1,0 +1,41 @@
+---
+layout: home
+
+hero:
+  name: Homelander
+  text: A bot and a website for your house
+  tagline: Knows who the residents are, keeps the community chats in order, and gives the house its own site and resident cabinet. Self-hosted, one container, one SQLite file.
+  image:
+    src: /favicon.svg
+    alt: Homelander
+  actions:
+    - theme: brand
+      text: Get started
+      link: /getting-started
+    - theme: alt
+      text: Admin guide
+      link: /guide/
+    - theme: alt
+      text: GitHub
+      link: https://github.com/igorrius/homelander-bot
+
+features:
+  - icon: 🪪
+    title: Verified residents
+    details: People register with their phone and apartment; an admin approves them, and the bot links their Telegram account. Logins are one-time codes in Telegram, no passwords.
+  - icon: 💬
+    title: Chats and labels
+    details: The bot keeps a list of the groups, forums and topics it is in. You hang labels on them and send to a label, not to a chat ID. New chats start muted.
+  - icon: ⚖️
+    title: Penalties and appeals
+    details: Warn, mute, ban, kick or clean up with a reply command; cite the house rules by item number. Residents can appeal from the bot or the cabinet.
+  - icon: 📰
+    title: Feed, pages and the site
+    details: Post news to chats by label, keep the house rules as numbered pages, and publish a home page — written by you or by an AI agent through MCP.
+  - icon: 🏠
+    title: Resident cabinet
+    details: An installable web app (PWA) where residents see their home, the feed, rules and their own penalties, in Ukrainian or English.
+  - icon: 🛟
+    title: Easy to run and keep safe
+    details: One Docker image for amd64 and arm64 (a Raspberry Pi will do), or Railway. Encrypted daily backups to disk, S3 or Telegram.
+---

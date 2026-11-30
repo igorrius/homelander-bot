@@ -1,0 +1,77 @@
+# Chats and labels
+
+**Chats** in the panel lists every group, forum, topic and channel the bot is in. Homelander never
+writes to a chat ID: it writes to a **label**, and you decide which chats, topics and people carry
+that label. "Send news to `residents`", "announce applications to `journal`", "send backups to
+`backups`".
+
+Before you start, set the bot up as described in [Telegram bot setup](../telegram-bot-setup.md):
+privacy mode off, and the right rights in each chat.
+
+## Adding the bot to a chat
+
+| Who added the bot | What happens |
+|---|---|
+| An active admin of the system, with Telegram linked | The chat is **accepted** at once. |
+| Anyone else | The chat waits as **New**. If no admin accepts it within two minutes, the bot leaves. |
+| A group admin with "remain anonymous" on | Telegram does not say who; the chat waits as **New**. |
+
+A chat that was in the group before the bot noticed it (for example, from an older version)
+appears as **New** after anyone writes a message there.
+
+On each chat: **Accept** or **Leave**. Chats the bot has left are under **Left chats**.
+
+## Active or muted
+
+Each chat has a **Bot writes here** switch.
+
+- **Every new chat starts muted**, including one an admin added and one the bot rejoined. Try
+  things out safely, then turn the switch on.
+- A **muted** chat gets nothing from the bot: no messages to labels, no feed posts, no "Send to
+  chat", no test messages, no answer to `/rules`. Messages waiting to be sent when you mute it are
+  dropped.
+- The bot still reads a muted chat (new topics, its own rights), and **penalties still work**
+  there.
+
+## Forums and topics
+
+In a forum, each topic is listed under its forum and can carry its own labels. A topic the bot has
+not seen created shows as "Topic #N (no name yet)" until someone replies in it or renames it. You
+can **Rename** it yourself.
+
+## Labels
+
+The **Labels** tab creates, renames, describes and deletes labels. For each it shows **Where** it
+hangs (chats, topics, people) and **Used by** (which setting or module sends to it).
+
+A label can also be put on a **person** (on their user card): they then get those messages
+privately from the bot.
+
+**Send test** sends a test message to everything the label reaches and shows the result next to
+the button: delivered, or why not.
+
+Typical labels:
+
+| Label | On | Used for |
+|---|---|---|
+| `journal` | the private admins' group | **Notifications → New applications** |
+| `residents` | the community group, or its "News" topic | Feed posts |
+| `backups` | a private group of the owners, or the owners themselves | Encrypted backup files |
+| `appeals` | the admins' group | Penalty appeals (optional) |
+
+::: tip
+Put labels that carry personal data (applications, appeals) only on admins' chats.
+:::
+
+## Warnings
+
+**Chats** warns when:
+
+- the bot cannot send messages in a chat (it is restricted there);
+- the **Penalties** module is on and the bot lacks **Ban users** or **Delete messages** in a chat.
+
+## Notifications
+
+**Settings → Notifications** chooses the label for **New applications**: each new application is
+announced there with the name, house, apartment and status, never the phone number. **Turn off**
+stops the notices. The page warns when the label reaches no accepted chat or person.

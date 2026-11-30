@@ -52,7 +52,7 @@ connection has not been tried yet.)*
 
 ## See and revoke connected agents
 
-The user card shows **Channels → Connected agents**: the agent's name, when it was connected and
+The user card shows **Messengers → Connected agents**: the agent's name, when it was connected and
 last used. **Revoke** disconnects it at once (its tokens stop working); connecting again needs a new
 approval.
 
