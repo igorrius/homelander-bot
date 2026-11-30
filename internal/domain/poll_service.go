@@ -721,7 +721,9 @@ func (s *PollService) Cast(ctx context.Context, pollID, userID int64, unit PollU
 		if err := s.audit(ctx, Actor{UserID: &userID}, action, pollID, details); err != nil {
 			return err
 		}
-		if !p.Dirty {
+		// Only what the chats show makes the poll dirty: turnout, or the
+		// results when they are live. A changed vote changes neither.
+		if !p.Dirty && (from == 0 || p.LiveResults) {
 			p.Dirty = true
 			if err := s.R.Polls.Update(ctx, &p); err != nil {
 				return err
