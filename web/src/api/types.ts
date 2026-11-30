@@ -380,6 +380,25 @@ export interface AdminPost {
   deliveryExpired: boolean
   /** Only in the answer for one post. */
   deliveries?: PostDelivery[]
+  /** Important posts start with ⚠️ in Telegram and are pinned there. */
+  important: boolean
+  /** When the post unpins itself; null: until an admin unpins it. */
+  relevantUntil: string | null
+  /** Important, published and not unpinned yet. */
+  pinned: boolean
+  unpinnedAt: string | null
+  /** Where its copies were pinned; only in the answer for one important post. */
+  pins?: AdminPin[]
+}
+
+/** One place a post's copy was pinned in. */
+export interface AdminPin {
+  chatTitle: string
+  topicTitle: string
+  pinnedAt: string
+  unpinnedAt: string | null
+  /** Why unpinning failed; '' when it worked. */
+  error: string
 }
 
 /** A published feed post in the cabinet. */
@@ -390,6 +409,11 @@ export interface CabinetPost {
   publishedAt: string
   /** The author's first name. */
   authorName: string
+  important: boolean
+  /** Important and still pinned: highlighted and first on the cabinet home. */
+  pinned: boolean
+  /** When a pinned post unpins itself, if it has a date. */
+  relevantUntil: string | null
 }
 
 /** A simple page of the Pages module (/p/<slug>). */

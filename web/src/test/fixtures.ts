@@ -116,13 +116,13 @@ export function adminPost(over: Partial<AdminPost> = {}): AdminPost {
   return {
     id: 1, body: 'Water is off on Friday', imageAssetId: null, imageUrl: null, state: 'draft', publishedAt: null, labelIds: [],
     createdAt: '2026-11-27T10:00:00Z', updatedAt: '2026-11-27T10:00:00Z', createdBy: { id: 1, name: 'Adam Admin' }, updatedBy: null,
-    delivery: { pending: 0, sent: 0, failed: 0 }, deliveryExpired: false, ...over,
+    delivery: { pending: 0, sent: 0, failed: 0 }, deliveryExpired: false, important: false, relevantUntil: null, pinned: false, unpinnedAt: null, ...over,
   }
 }
 
 /** A published post in the cabinet. */
 export function cabinetPost(over: Partial<CabinetPost> = {}): CabinetPost {
-  return { id: 1, body: 'Water is off on Friday', imageUrl: null, publishedAt: '2026-11-27T10:00:00Z', authorName: 'Adam', ...over }
+  return { id: 1, body: 'Water is off on Friday', imageUrl: null, publishedAt: '2026-11-27T10:00:00Z', authorName: 'Adam', important: false, pinned: false, relevantUntil: null, ...over }
 }
 
 /** A chat the bot is in that nobody accepted yet. */

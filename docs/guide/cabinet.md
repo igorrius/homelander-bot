@@ -20,7 +20,7 @@ sections of modules that are on (today **News**, from the feed).
 
 | Card | Shows |
 |---|---|
-| **Latest news** | The newest feed posts, with **All posts**. |
+| **Latest news** | Pinned [important posts](modules.md#important-posts) first, highlighted, then the newest feed posts, with **All posts**. |
 | **Penalties** | When the person has an active penalty, an open appeal, or a penalty in the last 90 days. Leads to **My penalties**. |
 | **Community pages** | Published pages the person may read: rules, contacts, how-tos. |
 | **Install the app** | Installs the cabinet. On iPhone: **Share → Add to Home Screen**. |

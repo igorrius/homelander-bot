@@ -1,5 +1,5 @@
 import { Alert, Anchor, Badge, Button, Card, Divider, Group, Loader, MultiSelect, Pagination, Stack, Tabs, Text } from '@mantine/core'
-import { IconList, IconNews, IconPhoto, IconPlus, IconSettings } from '@tabler/icons-react'
+import { IconAlertTriangle, IconList, IconNews, IconPhoto, IconPlus, IconSettings } from '@tabler/icons-react'
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -29,6 +29,22 @@ export function PostStateBadge({ post }: { post: AdminPost }) {
   return (
     <Badge variant="light" color={post.state === 'published' ? 'teal' : 'gray'}>
       {t(`admin.feed.state.${post.state}`)}
+    </Badge>
+  )
+}
+
+/** Pinned (until when) or unpinned, for a published important post. */
+function PinBadge({ post }: { post: AdminPost }) {
+  const { t, i18n } = useTranslation()
+  if (!post.important || post.state !== 'published') return null
+  const text = post.pinned
+    ? post.relevantUntil
+      ? t('admin.feed.pinState.pinnedUntil', { date: formatDateTime(post.relevantUntil, i18n.language) })
+      : t('admin.feed.pinState.pinned')
+    : t('admin.feed.pinState.unpinned')
+  return (
+    <Badge variant="light" color={post.pinned ? 'orange' : 'gray'}>
+      {text}
     </Badge>
   )
 }
@@ -75,9 +91,15 @@ function PostRow({ post }: { post: AdminPost }) {
   return (
     <Group justify="space-between" align="flex-start" gap="sm" p="md" data-testid={`post-${post.id}`}>
       <Stack gap={4} style={{ flex: '1 1 260px', minWidth: 0 }}>
-        <Anchor component={Link} to={`/admin/modules/feed/posts/${post.id}`} fw={500} c="inherit" lineClamp={2}>
-          {excerpt(post.body) || t('admin.feed.noText')}
-        </Anchor>
+        <Group gap={6} wrap="nowrap" align="flex-start">
+          {post.important && (
+            <IconAlertTriangle size={18} stroke={1.8} color="var(--mantine-color-orange-filled)" aria-label={t('cabinet.feed.important')} role="img"
+              style={{ flex: 'none', marginTop: 2 }} />
+          )}
+          <Anchor component={Link} to={`/admin/modules/feed/posts/${post.id}`} fw={500} c="inherit" lineClamp={2}>
+            {excerpt(post.body) || t('admin.feed.noText')}
+          </Anchor>
+        </Group>
         <Group gap={6} wrap="nowrap">
           {post.imageAssetId !== null && <IconPhoto size={14} stroke={1.6} color="var(--mantine-color-dimmed)" aria-hidden />}
           <Text size="xs" c="dimmed">
@@ -88,6 +110,7 @@ function PostRow({ post }: { post: AdminPost }) {
       </Stack>
       <Group gap={6} justify="flex-end">
         <PostStateBadge post={post} />
+        <PinBadge post={post} />
         <DeliverySummary post={post} />
       </Group>
     </Group>

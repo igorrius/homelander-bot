@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -19,10 +20,10 @@ import (
 
 func TestSendPlainAndThread(t *testing.T) {
 	r := newRig(t)
-	if err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "hello"}); err != nil {
+	if _, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "hello"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001", ThreadID: "7"}, domain.OutMessage{Text: "topic"}); err != nil {
+	if _, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001", ThreadID: "7"}, domain.OutMessage{Text: "topic"}); err != nil {
 		t.Fatal(err)
 	}
 	got := r.api.messages()
@@ -40,7 +41,7 @@ func TestSendPlainAndThread(t *testing.T) {
 func TestSendButtonsAsInlineKeyboard(t *testing.T) {
 	r := newRig(t)
 	m := domain.OutMessage{Text: "x", Buttons: []domain.LinkButton{{Text: "A", URL: "https://example.com/a"}, {Text: "B", URL: "https://example.com/b"}}}
-	if err := r.bot.Send(ctx, domain.Destination{ChatID: "1000001"}, m); err != nil {
+	if _, err := r.bot.Send(ctx, domain.Destination{ChatID: "1000001"}, m); err != nil {
 		t.Fatal(err)
 	}
 	kb, ok := r.api.messages()[0].opts.ReplyMarkup.(gotgbot.InlineKeyboardMarkup)
@@ -52,7 +53,7 @@ func TestSendButtonsAsInlineKeyboard(t *testing.T) {
 func TestSendCallbackButton(t *testing.T) {
 	r := newRig(t)
 	m := domain.OutMessage{Text: "x", Buttons: []domain.LinkButton{{Text: "Lift", Data: "pen:lift:5"}}}
-	if err := r.bot.Send(ctx, domain.Destination{ChatID: "1000001"}, m); err != nil {
+	if _, err := r.bot.Send(ctx, domain.Destination{ChatID: "1000001"}, m); err != nil {
 		t.Fatal(err)
 	}
 	kb := r.api.messages()[0].opts.ReplyMarkup.(gotgbot.InlineKeyboardMarkup)
@@ -63,7 +64,7 @@ func TestSendCallbackButton(t *testing.T) {
 
 func TestSendBadChatID(t *testing.T) {
 	r := newRig(t)
-	err := r.bot.Send(ctx, domain.Destination{ChatID: "abc"}, domain.OutMessage{Text: "x"})
+	_, err := r.bot.Send(ctx, domain.Destination{ChatID: "abc"}, domain.OutMessage{Text: "x"})
 	var se *domain.SendError
 	if !errors.As(err, &se) || se.Kind != domain.SendPermanent {
 		t.Fatalf("err = %v", err)
@@ -95,7 +96,7 @@ func TestClassifyTelegramErrors(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			r := newRig(t)
 			r.api.sendErr = c.err
-			err := r.bot.Send(ctx, domain.Destination{ChatID: "-1"}, domain.OutMessage{Text: "x"})
+			_, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1"}, domain.OutMessage{Text: "x"})
 			var se *domain.SendError
 			if !errors.As(err, &se) {
 				t.Fatalf("err = %v, want *domain.SendError", err)
@@ -139,7 +140,7 @@ func TestSendPhotoWithCaptionAndButton(t *testing.T) {
 	r := newRig(t)
 	m := domain.OutMessage{Text: "caption <b>plain</b>", Buttons: []domain.LinkButton{{Text: "Open", URL: "https://example.com/my/feed/1"}},
 		ImageAssetID: 3, Image: &domain.OutImage{Data: []byte{1, 2}, ContentType: "image/png"}}
-	if err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001", ThreadID: "7"}, m); err != nil {
+	if _, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001", ThreadID: "7"}, m); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.api.messages()) != 0 {
@@ -166,7 +167,7 @@ func TestSendPhotoWithCaptionAndButton(t *testing.T) {
 
 func TestSendTextHasTimeout(t *testing.T) {
 	r := newRig(t)
-	if err := r.bot.Send(ctx, domain.Destination{ChatID: "1000001"}, domain.OutMessage{Text: "x"}); err != nil {
+	if _, err := r.bot.Send(ctx, domain.Destination{ChatID: "1000001"}, domain.OutMessage{Text: "x"}); err != nil {
 		t.Fatal(err)
 	}
 	if o := r.api.messages()[0].opts; o.RequestOpts == nil || o.RequestOpts.Timeout != SendTimeout {
@@ -206,7 +207,7 @@ func TestSlowPhotoUploadIsNotResentSoon(t *testing.T) {
 		t.Fatal(err)
 	}
 	bot.photoTimeout = 100 * time.Millisecond
-	err = bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "caption",
+	_, err = bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "caption",
 		Image: &domain.OutImage{Data: bytes.Repeat([]byte{1}, 64<<10), ContentType: "image/jpeg"}})
 	var se *domain.SendError
 	if !errors.As(err, &se) || se.Kind != domain.SendRetry || se.RetryAfter != AmbiguousRetry || !strings.Contains(err.Error(), "may have posted") {
@@ -242,14 +243,14 @@ func TestSendFile(t *testing.T) {
 
 func TestSendPins(t *testing.T) {
 	r := newRig(t)
-	if err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001", ThreadID: "7"}, domain.OutMessage{Text: "rules", Pin: true}); err != nil {
+	if _, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001", ThreadID: "7"}, domain.OutMessage{Text: "rules", Pin: true}); err != nil {
 		t.Fatal(err)
 	}
 	pins := r.api.pinned()
 	if len(pins) != 1 || pins[0].chatID != -1001000000001 || pins[0].messageID != 1 || pins[0].opts == nil || !pins[0].opts.DisableNotification {
 		t.Fatalf("pins = %+v", pins)
 	}
-	if err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "no pin"}); err != nil {
+	if _, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "no pin"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.api.pinned()) != 1 {
@@ -260,12 +261,81 @@ func TestSendPins(t *testing.T) {
 func TestSendPinFailsIsWarning(t *testing.T) {
 	r := newRig(t)
 	r.api.pinErr = errors.New("Bad Request: not enough rights to manage pinned messages in the chat")
-	err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "rules", Pin: true})
+	_, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "rules", Pin: true})
 	var se *domain.SendError
 	if !errors.As(err, &se) || se.Kind != domain.SendSentWarning || !strings.Contains(err.Error(), "pin:") {
 		t.Fatalf("err = %v", err)
 	}
 	if len(r.api.messages()) != 1 {
 		t.Fatal("message not sent")
+	}
+}
+
+func TestSendReturnsMessageID(t *testing.T) {
+	r := newRig(t)
+	got, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "a"})
+	if err != nil || got.ID != "1" {
+		t.Fatalf("text: %+v, %v; want id 1", got, err)
+	}
+	m := domain.OutMessage{Text: "cap", Image: &domain.OutImage{Data: []byte("png"), ContentType: "image/png"}}
+	got, err = r.bot.Send(ctx, domain.Destination{ChatID: "1000001"}, m)
+	if err != nil || got.ID == "" {
+		t.Fatalf("photo: %+v, %v; want an id", got, err)
+	}
+}
+
+func TestPinRefusedIsWarningNotMaybePinned(t *testing.T) {
+	r := newRig(t)
+	r.api.pinErr = tgErr(400, "Bad Request: not enough rights to manage pinned messages in the chat", nil)
+	got, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "x", Pin: true})
+	var se *domain.SendError
+	if !errors.As(err, &se) || se.Kind != domain.SendSentWarning || se.MaybePinned || got.ID != "1" {
+		t.Fatalf("got %+v, err = %#v", got, err)
+	}
+}
+
+func TestPinTimeoutIsMaybePinned(t *testing.T) {
+	r := newRig(t)
+	r.api.pinErr = context.DeadlineExceeded
+	got, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "x", Pin: true})
+	var se *domain.SendError
+	if !errors.As(err, &se) || se.Kind != domain.SendSentWarning || !se.MaybePinned || got.ID != "1" {
+		t.Fatalf("got %+v, err = %#v", got, err)
+	}
+}
+
+func TestUnpinCallsTelegram(t *testing.T) {
+	r := newRig(t)
+	if err := r.bot.Unpin(ctx, domain.Destination{ChatID: "-100", ThreadID: "7"}, "77"); err != nil {
+		t.Fatal(err)
+	}
+	u := r.api.unpinned()
+	if len(u) != 1 || u[0].chatID != -100 || u[0].messageID != 77 {
+		t.Fatalf("unpins = %+v", u)
+	}
+}
+
+func TestUnpinAlreadyGoneIsNil(t *testing.T) {
+	for _, desc := range []string{"Bad Request: message to unpin not found", "Bad Request: message not found",
+		"Bad Request: MESSAGE_ID_INVALID", "Bad Request: message is not modified"} {
+		r := newRig(t)
+		r.api.unpinErr = tgErr(400, desc, nil)
+		if err := r.bot.Unpin(ctx, domain.Destination{ChatID: "-100"}, "77"); err != nil {
+			t.Fatalf("%s: %v", desc, err)
+		}
+	}
+}
+
+func TestUnpinNoRightsIsPermanent(t *testing.T) {
+	r := newRig(t)
+	r.api.unpinErr = tgErr(400, "Bad Request: not enough rights to manage pinned messages in the chat", nil)
+	err := r.bot.Unpin(ctx, domain.Destination{ChatID: "-100"}, "77")
+	var se *domain.SendError
+	if !errors.As(err, &se) || se.Kind != domain.SendPermanent {
+		t.Fatalf("err = %v", err)
+	}
+	r.api.unpinErr = tgErr(403, "Forbidden: bot was kicked from the supergroup chat", nil)
+	if err := r.bot.Unpin(ctx, domain.Destination{ChatID: "-100"}, "77"); !errors.As(err, &se) || se.Kind != domain.SendChatGone {
+		t.Fatalf("kicked: %v", err)
 	}
 }

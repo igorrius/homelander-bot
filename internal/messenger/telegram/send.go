@@ -16,15 +16,15 @@ import (
 )
 
 // Send posts m to a chat or a forum topic; failures are *domain.SendError.
-func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage) error {
+func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage) (domain.SentMessage, error) {
 	chatID, err := strconv.ParseInt(to.ChatID, 10, 64)
 	if err != nil {
-		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", to.ChatID, err)}
+		return domain.SentMessage{}, &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", to.ChatID, err)}
 	}
 	var thread int64
 	if to.ThreadID != "" {
 		if thread, err = strconv.ParseInt(to.ThreadID, 10, 64); err != nil {
-			return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram thread id %q: %w", to.ThreadID, err)}
+			return domain.SentMessage{}, &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram thread id %q: %w", to.ThreadID, err)}
 		}
 	}
 	var markup gotgbot.ReplyMarkup
@@ -50,13 +50,47 @@ func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage
 			RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}})
 	}
 	if err != nil {
-		return classify(err)
+		return domain.SentMessage{}, classify(err)
+	}
+	var sent domain.SentMessage
+	if msg != nil {
+		sent.ID = strconv.FormatInt(msg.MessageId, 10)
 	}
 	if m.Pin && msg != nil {
 		if _, err := b.api.PinChatMessage(chatID, msg.MessageId, &gotgbot.PinChatMessageOpts{DisableNotification: true,
 			RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
-			return &domain.SendError{Kind: domain.SendSentWarning, Err: fmt.Errorf("pin: %w", err)}
+			// A refusal is Telegram's answer; anything else may have pinned it.
+			var te *gotgbot.TelegramError
+			return sent, &domain.SendError{Kind: domain.SendSentWarning, MaybePinned: !errors.As(err, &te), Err: fmt.Errorf("pin: %w", err)}
 		}
+	}
+	return sent, nil
+}
+
+// Unpin unpins a message the bot pinned; nil when it is already gone.
+func (b *Bot) Unpin(_ context.Context, to domain.Destination, messageID string) error {
+	chatID, err := strconv.ParseInt(to.ChatID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", to.ChatID, err)}
+	}
+	id, err := strconv.ParseInt(messageID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram message id %q: %w", messageID, err)}
+	}
+	if _, err := b.api.UnpinChatMessage(chatID, &gotgbot.UnpinChatMessageOpts{MessageId: &id,
+		RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
+		var te *gotgbot.TelegramError
+		if errors.As(err, &te) {
+			desc := strings.ToLower(te.Description)
+			// The message is gone (deleted, or an id Telegram no longer knows)
+			// or already not pinned: there is nothing left to unpin.
+			for _, gone := range []string{"message to unpin not found", "message not found", "message_id_invalid", "message is not modified"} {
+				if strings.Contains(desc, gone) {
+					return nil
+				}
+			}
+		}
+		return classify(err)
 	}
 	return nil
 }

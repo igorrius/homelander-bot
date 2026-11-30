@@ -33,8 +33,27 @@ data tables.
 - **Delivery to Telegram** on the post shows how many copies are sent, queued or failed.
 - The **Settings** tab chooses the labels new posts start with.
 
+### Important posts
+
+For what residents must not miss (a water or power shutoff, a general meeting, an emergency),
+switch on **Important ⚠️** before publishing:
+
+- Every Telegram copy starts with ⚠️ and is **pinned**, silently, in each chat, topic and private
+  chat it goes to. In groups and forums the bot needs the **Pin messages** right (see
+  [Telegram bot setup](../telegram-bot-setup.md#3-rights-per-chat)); without it the copy is still
+  sent, and **Delivery to Telegram** says why it was not pinned.
+- **Relevant until** (optional): at that time the post unpins itself everywhere. Without a date it
+  stays pinned until you press **Unpin everywhere** on the post. Deleting a pinned post unpins it
+  too.
+- In the cabinet the post is highlighted and stands first under **Latest news** while it is pinned.
+- **Important** can't change after publishing; **Relevant until** can, while the post is pinned.
+- **Pinned in Telegram** on the post lists where each copy is pinned and when it was unpinned. The
+  posts list shows **Pinned until …**, **Pinned** or **Unpinned**. Unpinning by date is done by
+  **Module "News feed"** in the audit log.
+
 Residents read posts in the cabinet under **News**. The module keeps the data table `feed.posts`
-(the latest 20 posts), visible to residents by default, so the site can show them.
+(the latest 20 posts, plus any post still pinned), visible to residents by default, so the site
+can show them.
 
 ## Pages
 

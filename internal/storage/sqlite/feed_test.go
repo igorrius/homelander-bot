@@ -109,3 +109,67 @@ func TestFeedCursorString(t *testing.T) {
 		}
 	}
 }
+
+func TestFeedImportantFieldsRoundTrip(t *testing.T) {
+	r := sqlite.Feed{DB: sqlitetest.New(t)}
+	until := t0.Add(time.Hour)
+	p := domain.FeedPost{Body: "water", State: domain.PostDraft, LabelIDs: []int64{}, Important: true, RelevantUntil: &until,
+		CreatedAt: t0, UpdatedAt: t0}
+	if err := r.Create(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.Get(ctx, p.ID)
+	if err != nil || !reflect.DeepEqual(got, p) {
+		t.Fatalf("Get = %+v, %v; want %+v", got, err, p)
+	}
+	at := t0.Add(time.Minute)
+	p.State, p.PublishedAt, p.UnpinnedAt, p.RelevantUntil = domain.PostPublished, &at, &at, nil
+	if err := r.Update(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = r.Get(ctx, p.ID); !reflect.DeepEqual(got, p) {
+		t.Fatalf("after Update = %+v; want %+v", got, p)
+	}
+}
+
+func TestFeedPinnedPostsAndDueUnpins(t *testing.T) {
+	r := sqlite.Feed{DB: sqlitetest.New(t)}
+	mk := func(body string, published *time.Time, until, unpinned *time.Time, deleted bool) domain.FeedPost {
+		t.Helper()
+		p := domain.FeedPost{Body: body, State: domain.PostDraft, LabelIDs: []int64{}, Important: true,
+			RelevantUntil: until, UnpinnedAt: unpinned, CreatedAt: t0, UpdatedAt: t0}
+		if published != nil {
+			p.State, p.PublishedAt = domain.PostPublished, published
+		}
+		if deleted {
+			p.DeletedAt = published
+		}
+		if err := r.Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	at := func(m int) *time.Time { v := t0.Add(time.Duration(m) * time.Minute); return &v }
+	a := mk("A", at(1), at(60), nil, false)
+	b := mk("B", at(2), nil, nil, false)
+	mk("C", at(3), nil, at(4), false) // unpinned
+	mk("D", nil, at(60), nil, false)  // draft
+	mk("E", at(5), at(10), nil, true) // deleted
+	mkPost(t, r, "everyday", at(6))   // not important
+	pinned, err := r.PinnedPosts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pinned) != 2 || pinned[0].ID != b.ID || pinned[1].ID != a.ID {
+		t.Fatalf("PinnedPosts = %+v; want B, A", pinned)
+	}
+	if !pinned[0].Pinned() {
+		t.Fatal("B should be Pinned()")
+	}
+	if due, err := r.DueUnpins(ctx, t0.Add(30*time.Minute)); err != nil || len(due) != 0 {
+		t.Fatalf("DueUnpins(+30m) = %+v, %v; want none", due, err)
+	}
+	if due, err := r.DueUnpins(ctx, t0.Add(time.Hour)); err != nil || len(due) != 1 || due[0].ID != a.ID {
+		t.Fatalf("DueUnpins(+1h) = %+v, %v; want A", due, err)
+	}
+}

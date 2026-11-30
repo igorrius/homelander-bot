@@ -244,6 +244,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go cleanup(ctx, auth, users, notifier, log)
 	go worker.Run(ctx)
 	go penaltyWorker.Run(ctx)
+	go domain.NewFeedPinTimer(feed, log).Run(ctx)
 	go leaveDue(ctx, chats, log)
 	if cfg.BackupDisabled {
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")

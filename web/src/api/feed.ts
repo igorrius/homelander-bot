@@ -13,6 +13,7 @@ export const qkf = {
   cabinet: ['cabinet', 'feed'] as const,
   cabinetList: ['cabinet', 'feed', 'list'] as const,
   cabinetPost: (id: number) => ['cabinet', 'feed', 'post', id] as const,
+  cabinetPinned: ['cabinet', 'feed', 'pinned'] as const,
 }
 
 /** A 404 (missing post or the module turned off) will not change on a retry. */
@@ -23,6 +24,10 @@ export interface PostInput {
   body: string
   imageAssetId: number | null
   labelIds?: number[]
+  /** Only for a draft: a published post keeps it. */
+  important?: boolean
+  /** An ISO time; null clears it; absent leaves it. */
+  relevantUntil?: string | null
 }
 
 /** After any change to a post: lists and the cabinet show it differently. */
@@ -91,6 +96,18 @@ export function usePublishPost() {
   })
 }
 
+/** Unpins an important post in every place it was pinned. */
+export function useUnpinPost() {
+  const qc = useQueryClient()
+  return useMutation<AdminPost, ApiError, number>({
+    mutationFn: (id) => api<AdminPost>(`/admin/feed/posts/${id}/unpin`, json('POST')),
+    onSuccess: (post) => {
+      postsChanged(qc, post)
+      void qc.invalidateQueries({ queryKey: qkf.post(post.id) })
+    },
+  })
+}
+
 export function useDeletePost() {
   const qc = useQueryClient()
   return useMutation<null, ApiError, number>({
@@ -120,6 +137,16 @@ export function useCabinetPost(id: number) {
     queryKey: qkf.cabinetPost(id),
     queryFn: () => api<CabinetPost>(`/feed/posts/${id}`),
     enabled: id > 0,
+    retry: retryUnless404,
+  })
+}
+
+/** The pinned posts for the top of the cabinet home. */
+export function useCabinetPinned(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: qkf.cabinetPinned,
+    queryFn: () => api<{ items: CabinetPost[] }>('/feed/posts?pinned=1').then((r) => r.items),
     retry: retryUnless404,
   })
 }

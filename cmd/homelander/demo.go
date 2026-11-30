@@ -367,11 +367,17 @@ func (s *seeder) run() (demoOutput, error) {
 	s.page(cookie, "contacts", "residents", t.contactsTitle, t.contactsBody, t.contactsNote)
 	s.call("PUT", "/api/v1/admin/simple-pages/settings", cookie, map[string]any{"defaultRulesPageId": rules, "rulesOverrides": []any{}}, nil)
 
-	// The feed: published posts reach the news topic; one draft waits.
+	// The feed: published posts reach the news topic; one draft waits. The
+	// first (the hot water) is important: pinned for three more days.
 	s.call("PUT", "/api/v1/admin/feed/settings", cookie, map[string]any{"defaultLabelIds": []int64{label["residents"]}}, nil)
 	for i, body := range t.posts {
 		var p struct{ ID int64 }
-		s.call("POST", "/api/v1/admin/feed/posts", cookie, map[string]any{"body": body}, &p)
+		post := map[string]any{"body": body}
+		if i == 0 {
+			post["important"] = true
+			post["relevantUntil"] = time.Now().Add(72 * time.Hour).Truncate(time.Hour).UTC().Format(time.RFC3339)
+		}
+		s.call("POST", "/api/v1/admin/feed/posts", cookie, post, &p)
 		if i < len(t.posts)-1 {
 			s.call("POST", fmt.Sprintf("/api/v1/admin/feed/posts/%d/publish", p.ID), cookie, map[string]any{"labelIds": []int64{label["residents"]}}, nil)
 		}

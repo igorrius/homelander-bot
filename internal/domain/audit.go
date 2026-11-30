@@ -133,6 +133,8 @@ const (
 	ActFeedPostPublished = "feed.post_published"
 	ActFeedPostUpdated   = "feed.post_updated"
 	ActFeedPostDeleted   = "feed.post_deleted"
+	// ActFeedPostUnpinned: an important post was unpinned in Telegram.
+	ActFeedPostUnpinned = "feed.post_unpinned"
 )
 
 // FeedPostTarget is the audit target of a feed post.

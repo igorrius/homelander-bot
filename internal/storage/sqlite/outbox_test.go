@@ -208,3 +208,16 @@ func TestOutboxPayloadPinRoundTrip(t *testing.T) {
 		t.Fatalf("got %+v %v", got, err)
 	}
 }
+
+func TestOutboxUnpinPayloadRoundTrip(t *testing.T) {
+	o := newOutbox(t)
+	it := domain.OutboxItem{Messenger: "telegram", To: domain.Destination{ChatID: "-1"}, Msg: domain.OutMessage{Unpin: "feed:3"},
+		Origin: "feed:3", State: domain.OutboxPending, NextAttemptAt: t0, CreatedAt: t0}
+	if err := o.Add(ctx, &it); err != nil {
+		t.Fatal(err)
+	}
+	got, err := o.Get(ctx, it.ID)
+	if err != nil || !reflect.DeepEqual(got, it) {
+		t.Fatalf("Get = %+v, %v; want %+v", got, err, it)
+	}
+}

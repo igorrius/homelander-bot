@@ -70,7 +70,7 @@ func TestFeedEnsureMakesOwnedTable(t *testing.T) {
 	for _, c := range v.Item.Columns {
 		names = append(names, c.Name+":"+string(c.Type))
 	}
-	if got := strings.Join(names, " "); got != "id:number date:text text:text image:image url:url" {
+	if got := strings.Join(names, " "); got != "id:number date:text text:text image:image url:url important:bool until:text pinned:bool" {
 		t.Errorf("columns = %s", got)
 	}
 	if len(v.Rows) != 0 {

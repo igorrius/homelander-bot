@@ -94,6 +94,15 @@ The Vite dev server proxies `/api` and `/healthz` to `localhost:8080`. The sessi
   labels reach (`Notifier.SendToLabels`, outbox origin `feed:<id>`), as a photo when it has an image
   (the outbox worker loads the asset at send time). The fake Telegram in `cmd/homelander` records
   photos as `[photo] <caption>`.
+- Pinned messages (`internal/domain/pin.go`, table `pinned_messages`): when the outbox worker sends
+  a row with `Pin` and the pin succeeds (or its answer never came), it records the message id under
+  the row's origin. Only pinned messages are recorded. `Notifier.Unpin(origin)` queues one outbox row
+  per place with `Msg.Unpin = origin`; the worker unpins that origin's pins in the row's place (not
+  skipped in muted chats). Per-chat order in the outbox means an unpin queued behind a pending pin
+  runs after it. Unpinned pins are removed 30 days later with the outbox clean-up.
+- Important feed posts (`internal/domain/feed_pins.go`): an important post's copies start with ⚠️
+  and are sent with `Pin`; `FeedPinTimer` (every minute) unpins posts whose `relevant_until` has
+  come, as `ModuleActor("feed")`, and does nothing while the module is off.
 
 ## Backups
 

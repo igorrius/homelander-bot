@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"time"
@@ -18,6 +19,7 @@ func registerFeedAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["PATCH /api/v1/admin/feed/posts/{id}"] = h.patchPost
 	routes["POST /api/v1/admin/feed/posts/{id}/publish"] = h.publishPost
 	routes["DELETE /api/v1/admin/feed/posts/{id}"] = h.deletePost
+	routes["POST /api/v1/admin/feed/posts/{id}/unpin"] = h.unpinPost
 }
 
 // registerFeedCabinet adds the cabinet's feed routes (any signed-in user).
@@ -89,6 +91,39 @@ type adminPostDTO struct {
 	Delivery        deliveryCountDTO `json:"delivery"`
 	DeliveryExpired bool             `json:"deliveryExpired"`
 	Deliveries      []deliveryDTO    `json:"deliveries,omitempty"`
+	Important       bool             `json:"important"`
+	RelevantUntil   *time.Time       `json:"relevantUntil"`
+	Pinned          bool             `json:"pinned"`
+	UnpinnedAt      *time.Time       `json:"unpinnedAt"`
+	Pins            []pinDTO         `json:"pins,omitempty"`
+}
+
+// pinDTO is one place a post's copy was pinned in.
+type pinDTO struct {
+	ChatTitle  string     `json:"chatTitle"`
+	TopicTitle string     `json:"topicTitle"`
+	PinnedAt   time.Time  `json:"pinnedAt"`
+	UnpinnedAt *time.Time `json:"unpinnedAt"`
+	Error      string     `json:"error"`
+}
+
+// pinRows names the places a post's copies were pinned in; a private chat is
+// named by the person it went to.
+func (h handlerCtx) pinRows(ctx context.Context, n *namer, pins []domain.PinnedMessage) []pinDTO {
+	names := h.placeNames(ctx)
+	out := []pinDTO{}
+	for _, p := range pins {
+		key := p.Messenger + "/" + p.To.ChatID
+		d := pinDTO{ChatTitle: names.chats[key], PinnedAt: p.PinnedAt, UnpinnedAt: p.UnpinnedAt, Error: p.UnpinError}
+		if p.To.ThreadID != "" {
+			d.TopicTitle = names.topics[key+"/"+p.To.ThreadID]
+		}
+		if p.UserID != nil { // a private message to a person carrying the label
+			d.ChatTitle = n.userName(ctx, *p.UserID)
+		}
+		out = append(out, d)
+	}
+	return out
 }
 
 // placeNames names outbox destinations: chat titles by messenger and
@@ -115,7 +150,8 @@ func (h handlerCtx) placeNames(ctx context.Context) placeNames {
 // toAdminPost fills the delivery counts from rows; withRows also lists them.
 func (h handlerCtx) toAdminPost(r *http.Request, n *namer, p domain.FeedPost, rows []domain.OutboxItem, withRows bool) adminPostDTO {
 	d := adminPostDTO{ID: p.ID, Body: p.Body, ImageAssetID: p.ImageAssetID, State: p.State, PublishedAt: p.PublishedAt,
-		LabelIDs: ids(p.LabelIDs), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+		LabelIDs: ids(p.LabelIDs), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+		Important: p.Important, RelevantUntil: p.RelevantUntil, Pinned: p.Pinned(), UnpinnedAt: p.UnpinnedAt}
 	if p.ImageAssetID != nil {
 		u := adminAssetURL(*p.ImageAssetID)
 		d.ImageURL = &u
@@ -140,6 +176,11 @@ func (h handlerCtx) toAdminPost(r *http.Request, n *namer, p domain.FeedPost, ro
 	d.DeliveryExpired = p.State == domain.PostPublished && len(p.LabelIDs) > 0 && len(rows) == 0 && !h.api.Feed.DeliveryKept(p)
 	if withRows {
 		d.Deliveries = h.deliveryRows(r.Context(), n, rows)
+		if p.Important {
+			if pins, err := h.api.Feed.Pins(r.Context(), p.ID); err == nil {
+				d.Pins = h.pinRows(r.Context(), n, pins)
+			}
+		}
 	}
 	return d
 }
@@ -207,10 +248,28 @@ type postIn struct {
 	Body         string   `json:"body"`
 	ImageAssetID *int64   `json:"imageAssetId"`
 	LabelIDs     *[]int64 `json:"labelIds"`
+	Important    *bool    `json:"important"`
+	// RelevantUntil: absent leaves it, null clears it, an RFC 3339 time sets it.
+	RelevantUntil json.RawMessage `json:"relevantUntil"`
 }
 
-func (in postIn) input() domain.PostInput {
-	return domain.PostInput{Body: in.Body, ImageAssetID: in.ImageAssetID, LabelIDs: in.LabelIDs}
+func (in postIn) input() (domain.PostInput, error) {
+	out := domain.PostInput{Body: in.Body, ImageAssetID: in.ImageAssetID, LabelIDs: in.LabelIDs, Important: in.Important}
+	if len(in.RelevantUntil) > 0 {
+		out.RelevantUntil = &domain.OptionalTime{}
+		if string(in.RelevantUntil) != "null" {
+			var s string
+			t, err := time.Time{}, json.Unmarshal(in.RelevantUntil, &s)
+			if err == nil {
+				t, err = time.Parse(time.RFC3339, s)
+			}
+			if err != nil {
+				return out, &domain.ValidationError{Fields: map[string]string{"relevantUntil": "invalid"}}
+			}
+			out.RelevantUntil.At = &t
+		}
+	}
+	return out, nil
 }
 
 func (h handlerCtx) createPost(w http.ResponseWriter, r *http.Request) {
@@ -219,7 +278,12 @@ func (h handlerCtx) createPost(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	p, err := h.api.Feed.Create(r.Context(), in.input(), h.actor(r))
+	pin, err := in.input()
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	p, err := h.api.Feed.Create(r.Context(), pin, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -252,7 +316,12 @@ func (h handlerCtx) patchPost(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	p, err := h.api.Feed.Update(r.Context(), id, in.input(), h.actor(r))
+	pin, err := in.input()
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	p, err := h.api.Feed.Update(r.Context(), id, pin, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -281,6 +350,20 @@ func (h handlerCtx) publishPost(w http.ResponseWriter, r *http.Request) {
 	h.writePost(w, r, http.StatusOK, p)
 }
 
+func (h handlerCtx) unpinPost(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	p, err := h.api.Feed.Unpin(r.Context(), id, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writePost(w, r, http.StatusOK, p)
+}
+
 func (h handlerCtx) deletePost(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r, "id")
 	if err == nil {
@@ -294,11 +377,14 @@ func (h handlerCtx) deletePost(w http.ResponseWriter, r *http.Request) {
 }
 
 type cabinetPostDTO struct {
-	ID          int64     `json:"id"`
-	Body        string    `json:"body"`
-	ImageURL    *string   `json:"imageUrl"`
-	PublishedAt time.Time `json:"publishedAt"`
-	AuthorName  string    `json:"authorName"`
+	ID            int64      `json:"id"`
+	Body          string     `json:"body"`
+	ImageURL      *string    `json:"imageUrl"`
+	PublishedAt   time.Time  `json:"publishedAt"`
+	AuthorName    string     `json:"authorName"`
+	Important     bool       `json:"important"`
+	Pinned        bool       `json:"pinned"`
+	RelevantUntil *time.Time `json:"relevantUntil"`
 }
 
 // authors caches the first names of post authors for one request.
@@ -323,7 +409,10 @@ func (a authors) name(ctx context.Context, id *int64) string {
 }
 
 func (a authors) post(ctx context.Context, p domain.FeedPost) cabinetPostDTO {
-	d := cabinetPostDTO{ID: p.ID, Body: p.Body, AuthorName: a.name(ctx, p.CreatedBy)}
+	d := cabinetPostDTO{ID: p.ID, Body: p.Body, AuthorName: a.name(ctx, p.CreatedBy), Important: p.Important, Pinned: p.Pinned()}
+	if p.Pinned() {
+		d.RelevantUntil = p.RelevantUntil
+	}
 	if p.PublishedAt != nil {
 		d.PublishedAt = *p.PublishedAt
 	}
@@ -335,7 +424,16 @@ func (a authors) post(ctx context.Context, p domain.FeedPost) cabinetPostDTO {
 }
 
 func (h handlerCtx) cabinetPosts(w http.ResponseWriter, r *http.Request) {
-	posts, next, err := h.api.Feed.Published(r.Context(), r.URL.Query().Get("cursor"), domain.FeedPageSize)
+	var (
+		posts []domain.FeedPost
+		next  string
+		err   error
+	)
+	if r.URL.Query().Get("pinned") == "1" {
+		posts, err = h.api.Feed.PinnedPosts(r.Context())
+	} else {
+		posts, next, err = h.api.Feed.Published(r.Context(), r.URL.Query().Get("cursor"), domain.FeedPageSize)
+	}
 	if err != nil {
 		h.fail(w, err)
 		return

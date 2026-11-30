@@ -12,11 +12,20 @@ type Messenger interface {
 	Type() string
 	// SendText sends a plain text (login codes).
 	SendText(ctx context.Context, chatID, text string) error
-	// Send posts m to a chat or topic; a failure is a *SendError.
-	Send(ctx context.Context, to Destination, m OutMessage) error
+	// Send posts m to a chat or topic and returns what it sent; a failure is
+	// a *SendError (a SendSentWarning still comes with the SentMessage).
+	Send(ctx context.Context, to Destination, m OutMessage) (SentMessage, error)
+	// Unpin unpins a message the bot pinned; nil when it is unpinned or
+	// already gone, a *SendError otherwise.
+	Unpin(ctx context.Context, to Destination, messageID string) error
 	// LeaveChat makes the bot leave a chat; nil when it is already not there.
 	LeaveChat(ctx context.Context, chatID string) error
 	BotURL() string
+}
+
+// SentMessage is what a messenger posted.
+type SentMessage struct {
+	ID string // the messenger's message id
 }
 
 // SendErrorKind tells the outbox what to do about a failed send.
@@ -38,7 +47,10 @@ type SendError struct {
 	Kind       SendErrorKind
 	RetryAfter time.Duration
 	NewChatID  string
-	Err        error
+	// MaybePinned, on a SendSentWarning, says the pin call got no answer
+	// (a timeout or a network error): Telegram may have pinned it anyway.
+	MaybePinned bool
+	Err         error
 }
 
 func (e *SendError) Error() string { return fmt.Sprintf("send %s: %v", e.Kind, e.Err) }
