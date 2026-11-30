@@ -174,7 +174,9 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
   const remove = () => post && del.mutate(post.id, { onSuccess: () => navigate('/admin/modules/feed') })
 
   const author = post ? (post.createdBy?.name.split(' ')[0] ?? '') : (me.data?.firstName ?? '')
-  const preview = { body: body.trim(), imageUrl: imageAssetId !== null ? adminAssetUrl(imageAssetId) : null, publishedAt: post?.publishedAt ?? now, authorName: author }
+  const previewPinned = important && (!published || !!post?.pinned)
+  const preview = { body: body.trim(), imageUrl: imageAssetId !== null ? adminAssetUrl(imageAssetId) : null, publishedAt: post?.publishedAt ?? now, authorName: author,
+    important, pinned: previewPinned, relevantUntil: previewPinned ? fromDateTimeLocal(until) : null }
   const title = !post ? t('admin.feed.editor.titleNew') : published ? t('admin.feed.editor.titlePublished') : t('admin.feed.editor.titleDraft')
   const saved = (update.isSuccess && !dirty) || false
 

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
+import { formatDateTime } from '../../lib/format'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
 import { cabinetPost, feedCabinetModule, residentRoutes } from '../../test/fixtures'
@@ -61,7 +62,8 @@ describe('Cabinet feed', () => {
     unmount()
     const { calls } = mockApi({ ...routes, 'GET /feed/posts': { body: { items: [], nextCursor: null } } })
     renderApp('/my')
-    await waitFor(() => expect(callsTo(calls, 'GET /feed/posts')).toHaveLength(1))
+    // The latest posts and the pinned ones.
+    await waitFor(() => expect(callsTo(calls, 'GET /feed/posts')).toHaveLength(2))
     await screen.findByRole('heading', { name: uk.cabinet.myHome.title })
     expect(screen.queryByTestId('cabinet-feed')).not.toBeInTheDocument()
   })
@@ -118,5 +120,44 @@ describe('Cabinet feed', () => {
     second.unmount()
     renderApp('/my/feed/7')
     expect(await screen.findByText(uk.notFound.title)).toBeInTheDocument()
+  })
+
+  describe('important posts', () => {
+    const until = '2026-12-03T16:00:00Z'
+    const pinnedA = cabinetPost({ id: 50, body: 'Water is off', important: true, pinned: true, relevantUntil: until, publishedAt: '2026-11-20T10:00:00Z' })
+    const feedWith = (pinned: ReturnType<typeof cabinetPost>[], latest: ReturnType<typeof cabinetPost>[]) => ({
+      ...routes,
+      'GET /feed/posts': (req: { query: URLSearchParams }) => ({ body: { items: req.query.get('pinned') === '1' ? pinned : latest, nextCursor: null } }),
+    })
+    const bodies = (card: HTMLElement) => within(card).getAllByRole('article').map((a) => a.textContent)
+
+    it('puts pinned posts first on the home card, each once', async () => {
+      mockApi(feedWith([pinnedA], [cabinetPost({ id: 1, body: 'Post 1' }), pinnedA, cabinetPost({ id: 2, body: 'Post 2' }), cabinetPost({ id: 3, body: 'Post 3' })]))
+      renderApp('/my')
+      const card = await screen.findByTestId('cabinet-feed')
+      await screen.findByText('Water is off')
+      const got = bodies(card)
+      expect(got.map((x) => /Water is off|Post \d/.exec(x ?? '')?.[0])).toEqual(['Water is off', 'Post 1', 'Post 2'])
+    })
+
+    it('marks important posts and highlights only pinned ones', async () => {
+      const old = cabinetPost({ id: 60, body: 'Power was off', important: true })
+      mockApi(feedWith([pinnedA], [pinnedA, old]))
+      renderApp('/my/feed')
+      const pinned = (await screen.findByText('Water is off')).closest('article')!
+      expect(within(pinned).getByLabelText(uk.cabinet.feed.important)).toBeInTheDocument()
+      expect(pinned).toHaveAttribute('data-pinned', 'true')
+      expect(within(pinned).getByText(i18n.t('cabinet.feed.until', { date: formatDateTime(until, 'uk') }))).toBeInTheDocument()
+      const past = screen.getByText('Power was off').closest('article')!
+      expect(within(past).getByLabelText(uk.cabinet.feed.important)).toBeInTheDocument()
+      expect(past).not.toHaveAttribute('data-pinned')
+    })
+
+    it('shows the home card when only a pinned post exists', async () => {
+      mockApi(feedWith([pinnedA], []))
+      renderApp('/my')
+      const card = await screen.findByTestId('cabinet-feed')
+      await waitFor(() => expect(within(card).getAllByRole('article')).toHaveLength(1))
+    })
   })
 })
