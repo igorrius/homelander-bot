@@ -3,6 +3,7 @@ package domain_test
 import (
 	"context"
 	"io"
+	"strconv"
 	"sync"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -19,6 +20,12 @@ type sentFile struct {
 type sentTo struct {
 	To  domain.Destination
 	Msg domain.OutMessage
+	ID  string // the message id Send returned
+}
+
+type unpinned struct {
+	To        domain.Destination
+	MessageID string
 }
 
 // fakeMessenger records what it is asked to send. sendErrs are returned by
@@ -28,9 +35,15 @@ type fakeMessenger struct {
 	sent     []sentMessage
 	sends    []sentTo
 	sendErrs []error
-	files    []sentFile
-	left     []string
-	leaveErr error
+	// sentWarnings, when set, is returned by Send after recording a message
+	// (a pin that failed after the send), one per call, in order.
+	sentWarnings []error
+	n            int // messages sent so far: the next id is n+1
+	unpins       []unpinned
+	unpinErrs    []error // returned by Unpin one per call, in order
+	files        []sentFile
+	left         []string
+	leaveErr     error
 }
 
 var (
@@ -72,18 +85,46 @@ func (f *fakeMessenger) SendText(_ context.Context, chatID, text string) error {
 	return nil
 }
 
-func (f *fakeMessenger) Send(_ context.Context, to domain.Destination, m domain.OutMessage) error {
+func (f *fakeMessenger) Send(_ context.Context, to domain.Destination, m domain.OutMessage) (domain.SentMessage, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.sendErrs) > 0 {
 		err := f.sendErrs[0]
 		f.sendErrs = f.sendErrs[1:]
 		if err != nil {
+			return domain.SentMessage{}, err
+		}
+	}
+	f.n++
+	id := strconv.Itoa(f.n)
+	f.sends = append(f.sends, sentTo{to, m, id})
+	if len(f.sentWarnings) > 0 {
+		err := f.sentWarnings[0]
+		f.sentWarnings = f.sentWarnings[1:]
+		return domain.SentMessage{ID: id}, err
+	}
+	return domain.SentMessage{ID: id}, nil
+}
+
+// Unpin records the unpin; it takes errors from unpinErrs.
+func (f *fakeMessenger) Unpin(_ context.Context, to domain.Destination, messageID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.unpinErrs) > 0 {
+		err := f.unpinErrs[0]
+		f.unpinErrs = f.unpinErrs[1:]
+		if err != nil {
 			return err
 		}
 	}
-	f.sends = append(f.sends, sentTo{to, m})
+	f.unpins = append(f.unpins, unpinned{to, messageID})
 	return nil
+}
+
+func (f *fakeMessenger) unpinnedMsgs() []unpinned {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]unpinned(nil), f.unpins...)
 }
 
 func (f *fakeMessenger) LeaveChat(_ context.Context, chatID string) error {

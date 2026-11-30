@@ -110,6 +110,11 @@ func (f *offlineTelegram) PinChatMessage(chat, _ int64, _ *gotgbot.PinChatMessag
 	return true, nil
 }
 
+// UnpinChatMessage accepts every unpin: the demo keeps no pinned state.
+func (f *offlineTelegram) UnpinChatMessage(int64, *gotgbot.UnpinChatMessageOpts) (bool, error) {
+	return true, nil
+}
+
 func (f *offlineTelegram) GetChatMember(_ int64, user int64, _ *gotgbot.GetChatMemberOpts) (gotgbot.ChatMember, error) {
 	if f.botAdmin && user == 1 {
 		return gotgbot.ChatMemberAdministrator{User: gotgbot.User{Id: 1, IsBot: true},

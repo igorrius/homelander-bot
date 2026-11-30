@@ -41,6 +41,7 @@ type API interface {
 	AnswerCallbackQuery(callbackQueryId string, opts *gotgbot.AnswerCallbackQueryOpts) (bool, error)
 	EditMessageText(opts *gotgbot.EditMessageTextOpts) (*gotgbot.Message, bool, error)
 	PinChatMessage(chatId int64, messageId int64, opts *gotgbot.PinChatMessageOpts) (bool, error)
+	UnpinChatMessage(chatId int64, opts *gotgbot.UnpinChatMessageOpts) (bool, error)
 }
 
 // Activator links a Telegram account to the user with the verified phone and

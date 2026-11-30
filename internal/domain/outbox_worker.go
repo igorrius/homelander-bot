@@ -110,7 +110,7 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 		err = w.loadImage(ctx, &it.Msg)
 	}
 	if err == nil {
-		err = m.Send(ctx, it.To, it.Msg)
+		_, err = m.Send(ctx, it.To, it.Msg)
 	}
 	it.Attempts++
 	if err == nil {

@@ -62,6 +62,8 @@ type fakeAPI struct {
 	mod            modCalls
 	pins           []pin
 	pinErr         error
+	unpins         []pin
+	unpinErr       error
 }
 
 type pin struct {
@@ -77,6 +79,26 @@ func (f *fakeAPI) PinChatMessage(chatID, messageID int64, o *gotgbot.PinChatMess
 	}
 	f.pins = append(f.pins, pin{chatID, messageID, o})
 	return true, nil
+}
+
+func (f *fakeAPI) UnpinChatMessage(chatID int64, o *gotgbot.UnpinChatMessageOpts) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.unpinErr != nil {
+		return false, f.unpinErr
+	}
+	var id int64
+	if o != nil && o.MessageId != nil {
+		id = *o.MessageId
+	}
+	f.unpins = append(f.unpins, pin{chatID: chatID, messageID: id})
+	return true, nil
+}
+
+func (f *fakeAPI) unpinned() []pin {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]pin(nil), f.unpins...)
 }
 
 func (f *fakeAPI) pinned() []pin {

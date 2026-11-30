@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -43,13 +44,15 @@ func (f *fakeMessenger) SendText(_ context.Context, _, text string) error {
 	return nil
 }
 
-func (f *fakeMessenger) Send(_ context.Context, _ domain.Destination, m domain.OutMessage) error {
+func (f *fakeMessenger) Send(_ context.Context, _ domain.Destination, m domain.OutMessage) (domain.SentMessage, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sent = append(f.sent, m.Text)
-	return nil
+	return domain.SentMessage{ID: strconv.Itoa(len(f.sent))}, nil
 }
-func (f *fakeMessenger) LeaveChat(context.Context, string) error { return nil }
+
+func (f *fakeMessenger) Unpin(context.Context, domain.Destination, string) error { return nil }
+func (f *fakeMessenger) LeaveChat(context.Context, string) error                 { return nil }
 
 func (f *fakeMessenger) last() string {
 	f.mu.Lock()
