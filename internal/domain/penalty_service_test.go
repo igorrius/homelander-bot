@@ -82,6 +82,7 @@ func (p *penaltyEnv) ops(row domain.PenaltyChat) []string {
 }
 
 func TestParseDuration(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		in      string
 		want    time.Duration
@@ -100,6 +101,7 @@ func TestParseDuration(t *testing.T) {
 }
 
 func TestEffectivePermissionsStack(t *testing.T) {
+	t.Parallel()
 	mute := domain.Penalty{Kind: domain.PenaltyMute}
 	noMedia := domain.Penalty{Kind: domain.PenaltyNoMedia}
 	if got := domain.Effective([]domain.Penalty{mute, noMedia}); got != (domain.Permissions{}) {
@@ -118,6 +120,7 @@ func TestEffectivePermissionsStack(t *testing.T) {
 }
 
 func TestIssueRequiresModule(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	_, err := p.modules.SetEnabled(ctx, domain.PenaltiesCode, false, p.a)
 	p.must(err)
@@ -127,6 +130,7 @@ func TestIssueRequiresModule(t *testing.T) {
 }
 
 func TestIssueRequiresHomelanderAdmin(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	resident := p.mkUser("+380500000002")
 	p.link(resident, "1000002")
@@ -151,6 +155,7 @@ func TestIssueRequiresHomelanderAdmin(t *testing.T) {
 }
 
 func TestIssueBasicGroupRefusesMute(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	for _, k := range []domain.PenaltyKind{domain.PenaltyMute, domain.PenaltyNoMedia, domain.PenaltyKick, domain.PenaltyBan} {
 		_, err := p.pen.Issue(ctx, p.req(k, time.Hour, p.basic), p.a)
@@ -165,6 +170,7 @@ func TestIssueBasicGroupRefusesMute(t *testing.T) {
 }
 
 func TestIssueMuteQueuesApplyDeleteNotify(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	r := p.req(domain.PenaltyMute, 24*time.Hour, p.yard)
 	r.DeleteMessageIDs = []string{"77"}
@@ -182,6 +188,7 @@ func TestIssueMuteQueuesApplyDeleteNotify(t *testing.T) {
 }
 
 func TestWarningQueuesNoApply(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	r := p.req(domain.PenaltyWarning, 0, p.yard)
 	r.DeleteMessageIDs = []string{"77"}
@@ -196,6 +203,7 @@ func TestWarningQueuesNoApply(t *testing.T) {
 }
 
 func TestIssueReplacesSameKind(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	first := p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard))
 	second := p.issue(p.req(domain.PenaltyMute, 3*time.Hour, p.yard))
@@ -208,6 +216,7 @@ func TestIssueReplacesSameKind(t *testing.T) {
 }
 
 func TestIssueStacksDifferentKinds(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	media := p.issue(p.req(domain.PenaltyNoMedia, 24*time.Hour, p.yard))
 	p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard))
@@ -221,6 +230,7 @@ func TestIssueStacksDifferentKinds(t *testing.T) {
 }
 
 func TestBanWaitsForConfirmation(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyBan, 24*time.Hour, p.yard))
 	if pen.ConfirmBy == nil || !pen.ConfirmBy.Equal(p.clock.t.Add(10*time.Minute)) {
@@ -245,6 +255,7 @@ func TestBanWaitsForConfirmation(t *testing.T) {
 }
 
 func TestBanFromPanelActsAtOnce(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	r := p.req(domain.PenaltyBan, 0, p.yard)
 	r.Via = domain.ViaPanel
@@ -255,6 +266,7 @@ func TestBanFromPanelActsAtOnce(t *testing.T) {
 }
 
 func TestConfirmBanAsMute(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	r := p.req(domain.PenaltyBan, 24*time.Hour, p.yard)
 	r.SourceMessageID = "77"
@@ -271,6 +283,7 @@ func TestConfirmBanAsMute(t *testing.T) {
 }
 
 func TestConfirmBanStartsAtConfirmation(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyBan, 24*time.Hour, p.yard))
 	p.clock.Advance(8 * time.Minute)
@@ -289,6 +302,7 @@ func TestConfirmBanStartsAtConfirmation(t *testing.T) {
 }
 
 func TestConfirmMuteInsteadStartsAtConfirmation(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyBan, time.Hour, p.yard))
 	p.clock.Advance(9 * time.Minute)
@@ -301,6 +315,7 @@ func TestConfirmMuteInsteadStartsAtConfirmation(t *testing.T) {
 }
 
 func TestConfirmForeverBanStaysForever(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyBan, 0, p.yard))
 	p.clock.Advance(time.Minute)
@@ -312,6 +327,7 @@ func TestConfirmForeverBanStaysForever(t *testing.T) {
 }
 
 func TestLiftAuditVia(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard))
 	p.must(p.pen.Lift(ctx, pen.ID, nil, domain.ViaPanel, p.a))
@@ -323,6 +339,7 @@ func TestLiftAuditVia(t *testing.T) {
 }
 
 func TestLiftOneChat(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard, p.yard2))
 	p.must(p.pen.Lift(ctx, pen.ID, &p.yard.ID, domain.ViaPanel, p.a))
@@ -340,6 +357,7 @@ func TestLiftOneChat(t *testing.T) {
 }
 
 func TestIssueAudit(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	target := p.mkUser("+380500000009")
 	p.link(target, targetTG)
@@ -356,6 +374,7 @@ func TestIssueAudit(t *testing.T) {
 }
 
 func TestRecentCounts(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	p.issue(p.req(domain.PenaltyWarning, 0, p.yard))
 	p.clock.Advance(40 * 24 * time.Hour)
@@ -369,6 +388,7 @@ func TestRecentCounts(t *testing.T) {
 }
 
 func TestIssueNeedsModerationRights(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	weak := domain.ChatInfo{Messenger: "telegram", ExternalID: "-1001000000444", Kind: domain.ChatKindSupergroup, Title: "weak"}
 	p.must(p.chats.BotAdded(ctx, weak, adminTG, domain.BotRights{Status: domain.BotAdministrator, CanSend: true, CanDelete: true}))

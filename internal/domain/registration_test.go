@@ -103,6 +103,7 @@ func (r *regEnv) withToken(token string) domain.Application {
 // --- the bot's decision order -------------------------------------------
 
 func TestBotUnknownPhoneGetsLink(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	tok := tokenOf(t, r.share("2001", "+380500000011"))
 	if len(tok) < 40 {
@@ -114,12 +115,14 @@ func TestBotUnknownPhoneGetsLink(t *testing.T) {
 }
 
 func TestBotRejectedGetsLink(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	r.setStatus("+380500000011", domain.StatusRejected)
 	tokenOf(t, r.share("2001", "+380500000011"))
 }
 
 func TestBotRejectedWithOtherAccountNeutral(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	u := r.setStatus("+380500000011", domain.StatusRejected)
 	r.link(u, "2002")
@@ -129,6 +132,7 @@ func TestBotRejectedWithOtherAccountNeutral(t *testing.T) {
 }
 
 func TestBotRejectedWithThisAccountGetsLink(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	u := r.setStatus("+380500000011", domain.StatusRejected)
 	r.link(u, "2001")
@@ -136,6 +140,7 @@ func TestBotRejectedWithThisAccountGetsLink(t *testing.T) {
 }
 
 func TestBotPendingGetsLinked(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	u := r.setStatus("+380500000011", domain.StatusPendingApproval)
 	if a := r.share("2001", "+380500000011"); a.Result != domain.PendingLinked {
@@ -154,6 +159,7 @@ func TestBotPendingGetsLinked(t *testing.T) {
 }
 
 func TestBotPendingWithOtherAccountNeutral(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	u := r.setStatus("+380500000011", domain.StatusPendingApproval)
 	r.link(u, "2002")
@@ -163,6 +169,7 @@ func TestBotPendingWithOtherAccountNeutral(t *testing.T) {
 }
 
 func TestBotAccountOfRejectedOtherPhoneIsFree(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	old := r.setStatus("+380500000012", domain.StatusRejected)
 	r.link(old, "2001")
@@ -180,6 +187,7 @@ func TestBotAccountOfRejectedOtherPhoneIsFree(t *testing.T) {
 }
 
 func TestBotAccountOfActiveOtherPhoneNeutral(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	other := r.mkUser("+380500000012")
 	r.link(other, "2001")
@@ -189,6 +197,7 @@ func TestBotAccountOfActiveOtherPhoneNeutral(t *testing.T) {
 }
 
 func TestBotAwaitingActivationActivates(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	r.setStatus("+380500000011", domain.StatusAwaitingActivation)
 	if a := r.share("2001", "+380500000011"); a.Result != domain.Activated {
@@ -197,6 +206,7 @@ func TestBotAwaitingActivationActivates(t *testing.T) {
 }
 
 func TestBotDisabledNeutral(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	r.setStatus("+380500000011", domain.StatusDisabled)
 	if a := r.share("2001", "+380500000011"); a.Result != domain.NotRegistered {
@@ -207,6 +217,7 @@ func TestBotDisabledNeutral(t *testing.T) {
 // --- tokens ---------------------------------------------------------------
 
 func TestNewLinkInvalidatesOld(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	first := tokenOf(t, r.share("2001", "+380500000011"))
 	second := tokenOf(t, r.share("2001", "+380500000011"))
@@ -219,6 +230,7 @@ func TestNewLinkInvalidatesOld(t *testing.T) {
 }
 
 func TestPrefill(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	tok := tokenOf(t, r.share("2001", "+380500000011"))
 	if phone, err := r.users.PrefillRegistration(ctx, tok); err != nil || phone != "+380500000011" {
@@ -234,6 +246,7 @@ func TestPrefill(t *testing.T) {
 }
 
 func TestApplyWithTokenUsesTokenPhoneAndLinks(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	tok := tokenOf(t, r.share("2001", "+380500000011"))
 	a := r.withToken(tok)
@@ -261,6 +274,7 @@ func TestApplyWithTokenUsesTokenPhoneAndLinks(t *testing.T) {
 }
 
 func TestApplyWithInvalidToken(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	if err := r.users.Apply(ctx, r.withToken("nope"), public); !errors.Is(err, domain.ErrTokenInvalid) {
 		t.Fatalf("Apply = %v", err)
@@ -268,6 +282,7 @@ func TestApplyWithInvalidToken(t *testing.T) {
 }
 
 func TestTokenReuseIsSilent(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	tok := tokenOf(t, r.share("2001", "+380500000011"))
 	r.must(r.users.Apply(ctx, r.withToken(tok), public))
@@ -280,6 +295,7 @@ func TestTokenReuseIsSilent(t *testing.T) {
 }
 
 func TestApplyWithTokenAfterPhoneBecameActive(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	tok := tokenOf(t, r.share("2001", "+380500000011"))
 	u := r.mkUser("+380500000011") // registered by an admin meanwhile
@@ -295,6 +311,7 @@ func TestApplyWithTokenAfterPhoneBecameActive(t *testing.T) {
 // --- approval and notices -------------------------------------------------
 
 func TestApproveWithChannelActivatesAndNotifies(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	tok := tokenOf(t, r.share("2001", "+380500000011"))
 	a := r.withToken(tok)
@@ -319,6 +336,7 @@ func TestApproveWithChannelActivatesAndNotifies(t *testing.T) {
 }
 
 func TestApproveWithoutChannelAwaitsActivation(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	r.must(r.users.Apply(ctx, r.application("+380500000011"), public))
 	u, _ := r.r.Users.GetByPhone(ctx, "+380500000011")
@@ -332,6 +350,7 @@ func TestApproveWithoutChannelAwaitsActivation(t *testing.T) {
 }
 
 func TestRejectWithChannelNotifies(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	u := r.setStatus("+380500000011", domain.StatusPendingApproval)
 	r.share("2001", "+380500000011") // links while pending
@@ -345,6 +364,7 @@ func TestRejectWithChannelNotifies(t *testing.T) {
 }
 
 func TestApplicationNoticeQueuedWithoutPhone(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	r.journal()
 	a := r.application("+380500000011")
@@ -369,6 +389,7 @@ func TestApplicationNoticeQueuedWithoutPhone(t *testing.T) {
 }
 
 func TestSameApplicationNotifiedOnce(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	r.journal()
 	r.must(r.users.Apply(ctx, r.application("+380500000011"), public))
@@ -379,6 +400,7 @@ func TestSameApplicationNotifiedOnce(t *testing.T) {
 }
 
 func TestNoNoticeWhenSettingUnset(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	r.must(r.users.Apply(ctx, r.application("+380500000011"), public))
 	if n := r.pending(); len(n) != 0 {
@@ -387,6 +409,7 @@ func TestNoNoticeWhenSettingUnset(t *testing.T) {
 }
 
 func TestApplySucceedsWhenMessengerDown(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	r.journal()
 	r.msgr.sendErrs = []error{&domain.SendError{Kind: domain.SendRetry, Err: errors.New("down")}}
@@ -401,6 +424,7 @@ func TestApplySucceedsWhenMessengerDown(t *testing.T) {
 }
 
 func TestPhoneEditRefusedForPendingWithChannel(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	u := r.setStatus("+380500000011", domain.StatusPendingApproval)
 	r.share("2001", "+380500000011")
@@ -410,6 +434,7 @@ func TestPhoneEditRefusedForPendingWithChannel(t *testing.T) {
 }
 
 func TestLinkButtonBecomesTextForPlainHTTP(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	r.users.PublicURL = "http://localhost:8080"
 	u := r.setStatus("+380500000011", domain.StatusPendingApproval)
@@ -422,6 +447,7 @@ func TestLinkButtonBecomesTextForPlainHTTP(t *testing.T) {
 }
 
 func TestExpiredRegistrationTokensAreDeleted(t *testing.T) {
+	t.Parallel()
 	r := newRegEnv(t)
 	tokenOf(t, r.share("2001", "+380500000011"))
 	if n, err := r.users.CleanRegistrationTokens(ctx); err != nil || n != 0 {

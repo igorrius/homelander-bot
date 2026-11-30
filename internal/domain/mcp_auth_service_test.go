@@ -66,6 +66,7 @@ func (m *mcpEnv) tokens() domain.MCPTokens {
 }
 
 func TestRedirectPolicy(t *testing.T) {
+	t.Parallel()
 	for uri, want := range map[string]bool{
 		claudeCB: true,
 		"https://claude.com/api/mcp/auth_callback":         true,
@@ -93,6 +94,7 @@ func TestRedirectPolicy(t *testing.T) {
 }
 
 func TestMCPRegister(t *testing.T) {
+	t.Parallel()
 	m := newMCPEnv(t)
 	if _, err := m.auth.Register(ctx, "Evil", []string{"https://evil.example/cb"}); !errors.Is(err, domain.ErrInvalidRedirect) {
 		t.Errorf("foreign redirect = %v", err)
@@ -107,6 +109,7 @@ func TestMCPRegister(t *testing.T) {
 }
 
 func TestMCPAuthFlow(t *testing.T) {
+	t.Parallel()
 	m := newMCPEnv(t)
 	tk := m.tokens()
 	if tk.Access == "" || tk.Refresh == "" || tk.ExpiresIn != 3600 {
@@ -147,6 +150,7 @@ func TestMCPAuthFlow(t *testing.T) {
 }
 
 func TestMCPCodeRules(t *testing.T) {
+	t.Parallel()
 	m := newMCPEnv(t)
 	code := m.code()
 	if _, err := m.auth.Exchange(ctx, code, m.client.ID, claudeCB, "wrong-verifier-wrong-verifier-wrong-verifier-00"); !errors.Is(err, domain.ErrInvalidGrant) {
@@ -185,6 +189,7 @@ func TestMCPCodeRules(t *testing.T) {
 }
 
 func TestMCPApproveRequest(t *testing.T) {
+	t.Parallel()
 	m := newMCPEnv(t)
 	bad := m.req()
 	bad.Method = "plain"
@@ -223,6 +228,7 @@ func TestMCPApproveRequest(t *testing.T) {
 }
 
 func TestMCPApproveRequiresFlag(t *testing.T) {
+	t.Parallel()
 	m := newMCPEnv(t)
 	resident := m.mkUser("+380500000001")
 	noMCP := m.mkUser("+380500000002", admin)
@@ -234,6 +240,7 @@ func TestMCPApproveRequiresFlag(t *testing.T) {
 }
 
 func TestMCPVerifyChecksUser(t *testing.T) {
+	t.Parallel()
 	m := newMCPEnv(t)
 	other := m.mkUser("+380500000097", admin)
 	steps := []struct {
@@ -304,6 +311,7 @@ func TestMCPVerifyChecksUser(t *testing.T) {
 }
 
 func TestMCPCutOffRevokesOldTokens(t *testing.T) {
+	t.Parallel()
 	m := newMCPEnv(t)
 	other := m.mkUser("+380500000097", admin)
 	m.link(m.admin, "777")
@@ -354,6 +362,7 @@ func TestMCPCutOffRevokesOldTokens(t *testing.T) {
 }
 
 func TestMCPRefreshReuseAndReconsent(t *testing.T) {
+	t.Parallel()
 	m := newMCPEnv(t)
 	tk := m.tokens()
 	next, err := m.auth.Refresh(ctx, tk.Refresh, m.client.ID)

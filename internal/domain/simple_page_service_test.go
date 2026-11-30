@@ -72,6 +72,7 @@ func (p *pagesEnv) draft(pageID int64, body string) domain.SimplePageVersion {
 }
 
 func TestCreatePageMakesEmptyDraft(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, d, err := p.pages.CreatePage(ctx, domain.NewPageInput{Slug: "rules", Visibility: domain.VisPublic, Title: *lt("uk", "Правила")}, p.a)
 	p.must(err)
@@ -84,6 +85,7 @@ func TestCreatePageMakesEmptyDraft(t *testing.T) {
 }
 
 func TestSlugRules(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	mk := func(slug string) error {
 		_, _, err := p.pages.CreatePage(ctx, domain.NewPageInput{Slug: slug, Visibility: domain.VisPublic, Title: *lt("uk", "x")}, p.a)
@@ -99,6 +101,7 @@ func TestSlugRules(t *testing.T) {
 }
 
 func TestSlugFrozenAfterPublish(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, d := p.page("rules", domain.VisPublic, "1. a")
 	s := "chat-rules"
@@ -119,6 +122,7 @@ func TestSlugFrozenAfterPublish(t *testing.T) {
 }
 
 func TestUpdateDraftConflictOnStaleUpdatedAt(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	_, d := p.page("rules", domain.VisPublic, "1. a")
 	stale := d.UpdatedAt
@@ -135,6 +139,7 @@ func TestUpdateDraftConflictOnStaleUpdatedAt(t *testing.T) {
 }
 
 func TestUpdateDraftReplacesOnlyGivenLocales(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	_, d := p.page("rules", domain.VisPublic, "1. а")
 	p.tick()
@@ -155,6 +160,7 @@ func TestUpdateDraftReplacesOnlyGivenLocales(t *testing.T) {
 }
 
 func TestPublishNeedsDefaultLocale(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, _, err := p.pages.CreatePage(ctx, domain.NewPageInput{Slug: "rules", Visibility: domain.VisPublic, Title: *lt("en", "Rules")}, p.a)
 	p.must(err)
@@ -165,6 +171,7 @@ func TestPublishNeedsDefaultLocale(t *testing.T) {
 }
 
 func TestPublishAssignsEditionAndLocale(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, d := p.page("rules", domain.VisPublic, "1. a")
 	v1 := p.publish(d.ID)
@@ -183,6 +190,7 @@ func TestPublishAssignsEditionAndLocale(t *testing.T) {
 }
 
 func TestRepublishArchivedKeepsEditionAndDate(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, d := p.page("rules", domain.VisPublic, "1. a")
 	v1 := p.publish(d.ID)
@@ -199,6 +207,7 @@ func TestRepublishArchivedKeepsEditionAndDate(t *testing.T) {
 }
 
 func TestNonDraftImmutable(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	_, d := p.page("rules", domain.VisPublic, "1. a")
 	v := p.publish(d.ID)
@@ -214,6 +223,7 @@ func TestNonDraftImmutable(t *testing.T) {
 }
 
 func TestCreateDraftFromEdition(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, d := p.page("rules", domain.VisPublic, "1. first")
 	p.publish(d.ID)
@@ -236,6 +246,7 @@ func TestCreateDraftFromEdition(t *testing.T) {
 }
 
 func TestUnpublishArchivesLive(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, d := p.page("rules", domain.VisPublic, "1. a")
 	v := p.publish(d.ID)
@@ -252,6 +263,7 @@ func TestUnpublishArchivesLive(t *testing.T) {
 }
 
 func TestDeletePageSoft(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, _ := p.page("rules", domain.VisPublic, "1. a")
 	p.must(p.pages.DeletePage(ctx, pg.ID, p.a))
@@ -268,6 +280,7 @@ func TestDeletePageSoft(t *testing.T) {
 }
 
 func TestPagesSummary(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, d := p.page("rules", domain.VisPublic, "1. a")
 	p.publish(d.ID)
@@ -280,6 +293,7 @@ func TestPagesSummary(t *testing.T) {
 }
 
 func TestPagesModuleOff(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, d := p.page("rules", domain.VisPublic, "1. a")
 	_, err := p.modules.SetEnabled(ctx, domain.PagesCode, false, p.a)
@@ -300,6 +314,7 @@ func TestPagesModuleOff(t *testing.T) {
 }
 
 func TestSimplePageAuditViaMCP(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, _ := p.page("rules", domain.VisPublic, "1. a")
 	a := p.a
@@ -317,6 +332,7 @@ func TestSimplePageAuditViaMCP(t *testing.T) {
 }
 
 func TestTooLong(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	_, d := p.page("rules", domain.VisPublic, "1. a")
 	p.tick()

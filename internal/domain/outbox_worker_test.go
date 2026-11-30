@@ -46,6 +46,7 @@ func sendErr(kind domain.SendErrorKind) error {
 }
 
 func TestWorkerSendsAndMarksSent(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	it := c.enqueue(superGroup, "9")
 	if n := c.runOnce(c.worker()); n != 1 {
@@ -62,6 +63,7 @@ func TestWorkerSendsAndMarksSent(t *testing.T) {
 }
 
 func TestWorkerRetryBackoff(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	w := c.worker()
 	it := c.enqueue(superGroup, "")
@@ -86,6 +88,7 @@ func TestWorkerRetryBackoff(t *testing.T) {
 }
 
 func TestWorkerBackoffCapped(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	w := c.worker()
 	it := c.enqueue(superGroup, "")
@@ -99,6 +102,7 @@ func TestWorkerBackoffCapped(t *testing.T) {
 }
 
 func TestWorkerGivesUpAfter24h(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	w := c.worker()
 	it := c.enqueue(superGroup, "")
@@ -111,6 +115,7 @@ func TestWorkerGivesUpAfter24h(t *testing.T) {
 }
 
 func TestWorkerChatMovedRetriesAtNewID(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	c.must(c.chats.SetMuted(ctx, c.chat(oldGroup).ID, false, actor(c.admin)))
@@ -133,6 +138,7 @@ func TestWorkerChatMovedRetriesAtNewID(t *testing.T) {
 }
 
 func TestWorkerChatGoneMarksChatLeft(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	c.must(c.chats.SetMuted(ctx, c.chat(oldGroup).ID, false, actor(c.admin)))
@@ -148,6 +154,7 @@ func TestWorkerChatGoneMarksChatLeft(t *testing.T) {
 }
 
 func TestWorkerThreadGoneMarksTopic(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	ch, _ := c.acceptedForum(superGroup, "9")
 	it := c.enqueue(superGroup, "9")
@@ -162,6 +169,7 @@ func TestWorkerThreadGoneMarksTopic(t *testing.T) {
 }
 
 func TestWorkerPermanentFails(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	it := c.enqueue(superGroup, "")
 	c.msgr.sendErrs = []error{sendErr(domain.SendPermanent)}
@@ -172,6 +180,7 @@ func TestWorkerPermanentFails(t *testing.T) {
 }
 
 func TestWorkerSpacesSendsPerChat(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	w := c.worker()
 	a := c.enqueue(superGroup, "")
@@ -194,6 +203,7 @@ func TestWorkerSpacesSendsPerChat(t *testing.T) {
 }
 
 func TestWorkerRetriesUntilMessengerRecovers(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	w := c.worker()
 	first := c.enqueue(superGroup, "")
@@ -240,6 +250,7 @@ func TestWorkerRunStopsAndWakes(t *testing.T) {
 }
 
 func TestWorkerKeepsOrderAfterOutage(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	w := c.worker()
 	var ids []int64
@@ -283,6 +294,7 @@ func TestWorkerKeepsOrderAfterOutage(t *testing.T) {
 }
 
 func TestWorkerBacklogDoesNotStarveOtherChats(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	w := c.worker()
 	for i := 0; i < 60; i++ {
@@ -296,6 +308,7 @@ func TestWorkerBacklogDoesNotStarveOtherChats(t *testing.T) {
 }
 
 func TestWorkerSendsPhotoFromAsset(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	pic := c.asset("image/png")
 	it := domain.OutboxItem{Messenger: "telegram", To: domain.Destination{ChatID: superGroup},
@@ -312,6 +325,7 @@ func TestWorkerSendsPhotoFromAsset(t *testing.T) {
 }
 
 func TestWorkerMissingPhotoFailsAtOnce(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	it := domain.OutboxItem{Messenger: "telegram", To: domain.Destination{ChatID: superGroup},
 		Msg: domain.OutMessage{Text: "caption", ImageAssetID: 4242}, State: domain.OutboxPending, NextAttemptAt: c.clock.t, CreatedAt: c.clock.t}
@@ -324,6 +338,7 @@ func TestWorkerMissingPhotoFailsAtOnce(t *testing.T) {
 }
 
 func TestWorkerSentWarning(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	it := c.enqueue(superGroup, "")
 	c.msgr.sendErrs = []error{&domain.SendError{Kind: domain.SendSentWarning, Err: errors.New("pin: not enough rights")}}

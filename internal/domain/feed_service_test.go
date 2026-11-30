@@ -60,6 +60,7 @@ func (f *feedEnv) feedRows() []map[string]any {
 }
 
 func TestFeedEnsureMakesOwnedTable(t *testing.T) {
+	t.Parallel()
 	f := newFeedEnv(t, "https://example.com")
 	v, err := f.data.Get(ctx, "feed.posts")
 	if err != nil || v.Item.Owner != "module:feed" || v.Item.Visibility != domain.VisResidents || v.Item.Kind != domain.DataTable {
@@ -78,6 +79,7 @@ func TestFeedEnsureMakesOwnedTable(t *testing.T) {
 }
 
 func TestFeedPostValidation(t *testing.T) {
+	t.Parallel()
 	f := newFeedEnv(t, "https://example.com")
 	pic, doc := f.asset("image/png"), f.asset("application/pdf")
 	cases := map[string]struct {
@@ -106,6 +108,7 @@ func TestFeedPostValidation(t *testing.T) {
 }
 
 func TestFeedPublishQueuesOncePerPlace(t *testing.T) {
+	t.Parallel()
 	f := newFeedEnv(t, "https://example.com")
 	ch, topic := f.acceptedForum(superGroup, "9")
 	residents, journal := f.mkLabel("residents"), f.mkLabel("journal")
@@ -152,6 +155,7 @@ func TestFeedPublishQueuesOncePerPlace(t *testing.T) {
 }
 
 func TestFeedEditDeleteRewriteWithoutSending(t *testing.T) {
+	t.Parallel()
 	f := newFeedEnv(t, "https://example.com")
 	ch, _ := f.acceptedForum(superGroup, "9")
 	l := f.mkLabel("residents")
@@ -186,6 +190,7 @@ func TestFeedEditDeleteRewriteWithoutSending(t *testing.T) {
 }
 
 func TestFeedKeepsLatest20AndPages(t *testing.T) {
+	t.Parallel()
 	f := newFeedEnv(t, "http://localhost:8080")
 	for i := range 25 {
 		p := f.post("post "+strconv.Itoa(i), nil)
@@ -216,6 +221,7 @@ func TestFeedKeepsLatest20AndPages(t *testing.T) {
 }
 
 func TestFeedHTTPPublicURLHasNoButton(t *testing.T) {
+	t.Parallel()
 	f := newFeedEnv(t, "http://localhost:8080")
 	ch, _ := f.acceptedForum(superGroup, "9")
 	l := f.mkLabel("residents")
@@ -230,6 +236,7 @@ func TestFeedHTTPPublicURLHasNoButton(t *testing.T) {
 }
 
 func TestFeedOffRefusesEverything(t *testing.T) {
+	t.Parallel()
 	f := newFeedEnv(t, "https://example.com")
 	p := f.post("hi", nil)
 	if _, err := f.modules.SetEnabled(ctx, "feed", false, f.a); err != nil {
@@ -254,6 +261,7 @@ func TestFeedOffRefusesEverything(t *testing.T) {
 }
 
 func TestFeedSettings(t *testing.T) {
+	t.Parallel()
 	f := newFeedEnv(t, "https://example.com")
 	l := f.mkLabel("residents")
 	var ve *domain.ValidationError

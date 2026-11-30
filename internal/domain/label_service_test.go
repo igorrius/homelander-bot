@@ -22,6 +22,7 @@ func fieldErr(t *testing.T, err error, field, reason string) {
 }
 
 func TestLabelCreateValidation(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	ls := c.labels()
 	a := actor(c.admin)
@@ -43,6 +44,7 @@ func TestLabelCreateValidation(t *testing.T) {
 }
 
 func TestLabelRename(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	ls := c.labels()
 	a := actor(c.admin)
@@ -60,6 +62,7 @@ func TestLabelRename(t *testing.T) {
 }
 
 func TestSetLabelsOnChatAndTopic(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	ls := c.labels()
 	a := actor(c.admin)
@@ -88,6 +91,7 @@ func TestSetLabelsOnChatAndTopic(t *testing.T) {
 }
 
 func TestSetLabelsUnknownTarget(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	ls := c.labels()
 	for _, tg := range []domain.LabelTarget{{Type: domain.TargetChat, ID: 42}, {Type: domain.TargetTopic, ID: 42}} {
@@ -98,6 +102,7 @@ func TestSetLabelsUnknownTarget(t *testing.T) {
 }
 
 func TestDeleteLabelClearsSettingKeepsQueue(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	ls := c.labels()
 	a := actor(c.admin)
@@ -124,6 +129,7 @@ func TestDeleteLabelClearsSettingKeepsQueue(t *testing.T) {
 }
 
 func TestSaveNotificationsValidates(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	ls := c.labels()
 	bad := int64(999)

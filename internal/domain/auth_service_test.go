@@ -65,6 +65,7 @@ func activate(a *authEnv, external, phone string) (domain.ActivationResult, doma
 }
 
 func TestActivateAwaitingUser(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	u := a.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
 	res, got, err := activate(a, "111", "+380500000001")
@@ -85,6 +86,7 @@ func TestActivateAwaitingUser(t *testing.T) {
 }
 
 func TestActivateStatuses(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	set := func(s domain.UserStatus) func(*domain.User) { return func(u *domain.User) { u.Status = s } }
 	a.mkUser("+380500000001", set(domain.StatusPendingApproval))
@@ -111,6 +113,7 @@ func TestActivateStatuses(t *testing.T) {
 }
 
 func TestActivatePhoneWithoutPlus(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	a.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
 	if res, _, err := activate(a, "111", "380500000001"); err != nil || res != domain.Activated {
@@ -119,6 +122,7 @@ func TestActivatePhoneWithoutPlus(t *testing.T) {
 }
 
 func TestActivateTelegramAccountAlreadyUsed(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	other := a.mkUser("+380500000002")
 	a.link(other, "111")
@@ -129,6 +133,7 @@ func TestActivateTelegramAccountAlreadyUsed(t *testing.T) {
 }
 
 func TestActivateRateLimited(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	for range 5 {
 		_, _, _ = activate(a, "111", "+380500000001")
@@ -139,6 +144,7 @@ func TestActivateRateLimited(t *testing.T) {
 }
 
 func TestBootstrapOnlyWithoutAdmins(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	a.auth.BootstrapPhone = "+380500000001"
 	res, u, err := activate(a, "111", "380500000001")
@@ -156,6 +162,7 @@ func TestBootstrapOnlyWithoutAdmins(t *testing.T) {
 }
 
 func TestBootstrapReusesExistingRow(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	a.auth.BootstrapPhone = "+380500000001"
 	u := a.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
@@ -166,6 +173,7 @@ func TestBootstrapReusesExistingRow(t *testing.T) {
 }
 
 func TestRequestCodeSendsOnlyToActive(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	act := a.mkUser("+380500000001")
 	a.link(act, "111")
@@ -187,6 +195,7 @@ func TestRequestCodeSendsOnlyToActive(t *testing.T) {
 }
 
 func TestCodeMessageLocalized(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	u := a.mkUser("+380500000001", func(u *domain.User) { u.Locale = "en" })
 	a.link(u, "111")
@@ -204,6 +213,7 @@ func activeWithChannel(a *authEnv, phone, external string) domain.User {
 }
 
 func TestVerifyCodeWrongThenRight(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	u := activeWithChannel(a, "+380500000001", "111")
 	code := a.requestCode("+380500000001")
@@ -228,6 +238,7 @@ func TestVerifyCodeWrongThenRight(t *testing.T) {
 }
 
 func TestVerifyCodeExpires(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	activeWithChannel(a, "+380500000001", "111")
 	code := a.requestCode("+380500000001")
@@ -238,6 +249,7 @@ func TestVerifyCodeExpires(t *testing.T) {
 }
 
 func TestVerifyCodeAttemptsExhausted(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	activeWithChannel(a, "+380500000001", "111")
 	code := a.requestCode("+380500000001")
@@ -254,6 +266,7 @@ func TestVerifyCodeAttemptsExhausted(t *testing.T) {
 }
 
 func TestVerifyCodeIsSingleUse(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	activeWithChannel(a, "+380500000001", "111")
 	code := a.requestCode("+380500000001")
@@ -270,6 +283,7 @@ func TestVerifyCodeIsSingleUse(t *testing.T) {
 }
 
 func TestNewCodeInvalidatesOld(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	activeWithChannel(a, "+380500000001", "111")
 	a.auth.Rand = bytes.NewReader(append(bytes.Repeat([]byte{1}, 8), bytes.Repeat([]byte{2}, 8)...))
@@ -285,6 +299,7 @@ func TestNewCodeInvalidatesOld(t *testing.T) {
 }
 
 func TestAuthenticateIdleAndMax(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	activeWithChannel(a, "+380500000001", "111")
 	_, token, err := a.auth.VerifyCode(ctx, "+380500000001", a.requestCode("+380500000001"), "", public)
@@ -313,6 +328,7 @@ func TestAuthenticateIdleAndMax(t *testing.T) {
 }
 
 func TestAuthenticateDisabledUser(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	u := activeWithChannel(a, "+380500000001", "111")
 	_, token, _ := a.auth.VerifyCode(ctx, "+380500000001", a.requestCode("+380500000001"), "", public)
@@ -327,6 +343,7 @@ func TestAuthenticateDisabledUser(t *testing.T) {
 }
 
 func TestLogoutDeletesSession(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	activeWithChannel(a, "+380500000001", "111")
 	_, token, _ := a.auth.VerifyCode(ctx, "+380500000001", a.requestCode("+380500000001"), "", public)
@@ -339,6 +356,7 @@ func TestLogoutDeletesSession(t *testing.T) {
 }
 
 func TestRequestCodeRateLimited(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	activeWithChannel(a, "+380500000001", "111")
 	for i := range 3 {
@@ -368,6 +386,7 @@ func (b *blockingMessenger) SendText(ctx context.Context, chatID, text string) e
 }
 
 func TestRequestCodeHidesDeliveryFailure(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	activeWithChannel(a, "+380500000001", "111")
 	a.auth.Messenger = &failingMessenger{}
@@ -403,6 +422,7 @@ func TestRequestCodeDoesNotWaitForDelivery(t *testing.T) {
 }
 
 func TestVerifyCapPerPhone(t *testing.T) {
+	t.Parallel()
 	a := newAuthEnv(t)
 	activeWithChannel(a, "+380500000001", "111")
 	// Many IPs and many fresh codes: the per-phone daily cap still stops guessing.

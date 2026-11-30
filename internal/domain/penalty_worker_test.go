@@ -111,6 +111,7 @@ func (w *workerEnv) calls() []string {
 }
 
 func TestWorkerAppliesMute(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	pen := w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
 	w.run()
@@ -127,6 +128,7 @@ func TestWorkerAppliesMute(t *testing.T) {
 }
 
 func TestWorkerDeletesBeforeApplying(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	r := w.req(domain.PenaltyMute, time.Hour, w.yard)
 	r.DeleteMessageIDs = []string{"77"}
@@ -138,6 +140,7 @@ func TestWorkerDeletesBeforeApplying(t *testing.T) {
 }
 
 func TestWorkerExpiryKeepsOtherRestriction(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	media := w.issue(w.req(domain.PenaltyNoMedia, 24*time.Hour, w.yard))
 	mute := w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
@@ -157,6 +160,7 @@ func TestWorkerExpiryKeepsOtherRestriction(t *testing.T) {
 }
 
 func TestWorkerExpiryFreesWhenNothingLeft(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
 	w.run()
@@ -168,6 +172,7 @@ func TestWorkerExpiryFreesWhenNothingLeft(t *testing.T) {
 }
 
 func TestWorkerRefusedMarksOnlyThatChat(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.mod.errs["restrict "+yardTG] = []error{&domain.ModerationError{Kind: domain.ModRefused, Err: errors.New("user is an administrator")}}
 	pen := w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard, w.yard2))
@@ -183,6 +188,7 @@ func TestWorkerRefusedMarksOnlyThatChat(t *testing.T) {
 }
 
 func TestWorkerRetryBacksOff(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.mod.errs["restrict "+yardTG] = []error{&domain.ModerationError{Kind: domain.ModRetry, RetryAfter: time.Minute, Err: errors.New("429")}}
 	pen := w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
@@ -199,6 +205,7 @@ func TestWorkerRetryBacksOff(t *testing.T) {
 }
 
 func TestWorkerLiftsBanWithUnban(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	r := w.req(domain.PenaltyBan, time.Hour, w.yard)
 	r.Via = domain.ViaPanel
@@ -212,6 +219,7 @@ func TestWorkerLiftsBanWithUnban(t *testing.T) {
 }
 
 func TestWorkerKickTwoSteps(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	pen := w.issue(w.req(domain.PenaltyKick, 0, w.yard))
 	w.run()
@@ -229,6 +237,7 @@ func TestWorkerKickTwoSteps(t *testing.T) {
 }
 
 func TestWorkerKickUnbanRetriesPastMaxAge(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	pen := w.issue(w.req(domain.PenaltyKick, 0, w.yard))
 	w.run()
@@ -253,6 +262,7 @@ func TestWorkerKickUnbanRetriesPastMaxAge(t *testing.T) {
 }
 
 func TestWorkerKickUnbanRefused(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	pen := w.issue(w.req(domain.PenaltyKick, 0, w.yard))
 	w.run()
@@ -269,6 +279,7 @@ func TestWorkerKickUnbanRefused(t *testing.T) {
 }
 
 func TestWorkerTooOldDeleteIsDone(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.mod.errs["delete[77] "+yardTG] = []error{&domain.ModerationError{Kind: domain.ModTooOld, Err: errors.New("message can't be deleted")}}
 	r := w.req(domain.PenaltyDelete, 0, w.yard)
@@ -282,6 +293,7 @@ func TestWorkerTooOldDeleteIsDone(t *testing.T) {
 }
 
 func TestWorkerCancelsUnansweredBan(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	pen := w.issue(w.req(domain.PenaltyBan, time.Hour, w.yard))
 	w.clock.Advance(11 * time.Minute)
@@ -295,6 +307,7 @@ func TestWorkerCancelsUnansweredBan(t *testing.T) {
 }
 
 func TestWorkerRunsWhileModuleOff(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	pen := w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
 	w.run()
@@ -308,6 +321,7 @@ func TestWorkerRunsWhileModuleOff(t *testing.T) {
 }
 
 func TestWorkerPrunesMessageLog(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.must(w.r.Penalties.LogMessage(ctx, w.yard.ID, "1", "", targetTG, w.clock.t.Add(-49*time.Hour)))
 	w.must(w.r.Penalties.LogMessage(ctx, w.yard.ID, "2", "", targetTG, w.clock.t))
@@ -319,6 +333,7 @@ func TestWorkerPrunesMessageLog(t *testing.T) {
 }
 
 func TestWorkerAuditsAsModule(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	pen := w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
 	w.run()
@@ -344,6 +359,7 @@ func (w *workerEnv) panelBan(d time.Duration) domain.Penalty {
 }
 
 func TestWorkerMuteExpiryUnderBanKeepsBan(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
 	w.run()
@@ -357,6 +373,7 @@ func TestWorkerMuteExpiryUnderBanKeepsBan(t *testing.T) {
 }
 
 func TestWorkerBanEndRestoresRestriction(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.issue(w.req(domain.PenaltyNoMedia, 30*24*time.Hour, w.yard))
 	w.run()
@@ -374,6 +391,7 @@ func TestWorkerBanEndRestoresRestriction(t *testing.T) {
 }
 
 func TestWorkerKickReappliesMute(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
 	w.issue(w.req(domain.PenaltyKick, 0, w.yard))
@@ -385,6 +403,7 @@ func TestWorkerKickReappliesMute(t *testing.T) {
 }
 
 func TestWorkerKickSkippedWhileBanned(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.panelBan(0)
 	w.issue(w.req(domain.PenaltyKick, 0, w.yard))
@@ -395,6 +414,7 @@ func TestWorkerKickSkippedWhileBanned(t *testing.T) {
 }
 
 func TestWorkerLateBanApplyAfterLiftIsSkipped(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.mod.errs["ban "+yardTG] = []error{&domain.ModerationError{Kind: domain.ModRetry, RetryAfter: time.Minute, Err: errors.New("429")}}
 	pen := w.panelBan(time.Hour)
@@ -409,6 +429,7 @@ func TestWorkerLateBanApplyAfterLiftIsSkipped(t *testing.T) {
 }
 
 func TestWorkerNoNoticeWhenApplyFailed(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.mod.errs["restrict "+yardTG] = []error{&domain.ModerationError{Kind: domain.ModNoRights, Err: errors.New("not enough rights")}}
 	pen := w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
@@ -419,6 +440,7 @@ func TestWorkerNoNoticeWhenApplyFailed(t *testing.T) {
 }
 
 func TestWorkerCancelDoesNotUndoMuteInstead(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	pen := w.issue(w.req(domain.PenaltyBan, time.Hour, w.yard))
 	w.clock.Advance(10 * time.Minute) // due for cancelling exactly now

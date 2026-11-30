@@ -6,6 +6,7 @@ import (
 )
 
 func TestNormalizePhone(t *testing.T) {
+	t.Parallel()
 	ok := map[string]string{
 		"050 000 00 01":       "+380500000001",
 		"+380500000001":       "+380500000001",

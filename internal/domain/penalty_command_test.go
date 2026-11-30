@@ -8,6 +8,7 @@ import (
 )
 
 func TestParseCommand(t *testing.T) {
+	t.Parallel()
 	day := 24 * time.Hour
 	for _, tc := range []struct {
 		text    string
@@ -70,6 +71,7 @@ func TestParseCommand(t *testing.T) {
 }
 
 func TestCommandKind(t *testing.T) {
+	t.Parallel()
 	for name, want := range map[string]domain.PenaltyKind{"warn": domain.PenaltyWarning, "mute": domain.PenaltyMute,
 		"media": domain.PenaltyNoMedia, "del": domain.PenaltyDelete, "purge": domain.PenaltyDelete,
 		"kick": domain.PenaltyKick, "ban": domain.PenaltyBan, "lift": ""} {

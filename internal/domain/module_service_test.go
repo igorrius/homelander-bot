@@ -16,6 +16,7 @@ func newModules(e *env, ensured *int) *domain.ModuleService {
 }
 
 func TestModuleDefaultsAndToggle(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ensured := 0
 	m := newModules(e, &ensured)
@@ -63,6 +64,7 @@ func TestModuleDefaultsAndToggle(t *testing.T) {
 }
 
 func TestModuleReservedKeys(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	n := 0
 	m := newModules(e, &n)
@@ -78,6 +80,7 @@ func TestModuleReservedKeys(t *testing.T) {
 }
 
 func TestModuleSaveSettingsAudits(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	n := 0
 	m := newModules(e, &n)
@@ -91,6 +94,7 @@ func TestModuleSaveSettingsAudits(t *testing.T) {
 }
 
 func TestModuleChangedHook(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ensured := 0
 	m := newModules(e, &ensured)

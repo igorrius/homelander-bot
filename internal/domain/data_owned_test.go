@@ -28,6 +28,7 @@ func ownedEnv(t *testing.T) (e *env, m *domain.ModuleService, pic int64) {
 }
 
 func TestDataReservedKeys(t *testing.T) {
+	t.Parallel()
 	e, _, _ := ownedEnv(t)
 	a := e.dataAdmin()
 	var ve *domain.ValidationError
@@ -40,6 +41,7 @@ func TestDataReservedKeys(t *testing.T) {
 }
 
 func TestDataOwnedItemIsReadOnly(t *testing.T) {
+	t.Parallel()
 	e, _, _ := ownedEnv(t)
 	a := e.dataAdmin()
 	v, err := e.data.Get(ctx, "feed.posts")
@@ -88,6 +90,7 @@ func TestDataOwnedItemIsReadOnly(t *testing.T) {
 }
 
 func TestDataOfDisabledModuleIsNotServed(t *testing.T) {
+	t.Parallel()
 	e, m, pic := ownedEnv(t)
 	a := e.dataAdmin()
 	if _, err := e.data.Patch(ctx, "feed.posts", domain.DataInput{Visibility: ptr(domain.VisPublic)}, a); err != nil {

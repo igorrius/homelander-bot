@@ -25,6 +25,7 @@ func (p *penaltyEnv) adminLoc() string {
 }
 
 func TestActiveToAdminLists(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	var ids []int64
 	for _, who := range []string{"2000011", "2000012", "2000013"} {
@@ -48,6 +49,7 @@ func TestActiveToAdminLists(t *testing.T) {
 }
 
 func TestActiveToAdminCaps(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	p.pen.PublicURL = "https://home.example"
 	for i := range 25 {
@@ -64,6 +66,7 @@ func TestActiveToAdminCaps(t *testing.T) {
 }
 
 func TestActiveToAdminNone(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	p.must(p.pen.ActiveToAdmin(ctx, "telegram", adminTG))
 	if items := p.adminTexts(); len(items) != 1 || items[0].Msg.Text != p.pen.I18n.T(p.adminLoc(), "bot.penalty.activeNone", nil, nil) {
@@ -72,6 +75,7 @@ func TestActiveToAdminNone(t *testing.T) {
 }
 
 func TestActiveToAdminNonAdmin(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	if err := p.pen.ActiveToAdmin(ctx, "telegram", targetTG); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("non-admin = %v", err)
@@ -82,6 +86,7 @@ func TestActiveToAdminNonAdmin(t *testing.T) {
 }
 
 func TestActiveToAdminFitsOneMessage(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	p.pen.PublicURL = "https://home.example"
 	long := strings.Repeat("Дуже довга назва чату ", 6)

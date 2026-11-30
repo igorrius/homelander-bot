@@ -8,6 +8,7 @@ import (
 )
 
 func TestFirstAdminProtected(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	first := e.mkUser("+380500000099", admin, func(u *domain.User) { u.Source = domain.SourceBootstrap })
 	ch := e.link(first, "999")

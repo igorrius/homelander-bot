@@ -7,6 +7,7 @@ import (
 )
 
 func TestAuditViaMCP(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	a := domain.Actor{UserID: &adm.ID, Via: "mcp", Client: "Claude"}

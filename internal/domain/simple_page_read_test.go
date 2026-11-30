@@ -18,6 +18,7 @@ func (p *pagesEnv) published(slug string, vis domain.Visibility, body string) do
 func viewer(u domain.User) domain.Viewer { return domain.Viewer{User: &u} }
 
 func TestReadVisibilityMatrix(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	p.published("pub", domain.VisPublic, "1. a")
 	p.published("res", domain.VisResidents, "1. a")
@@ -45,6 +46,7 @@ func TestReadVisibilityMatrix(t *testing.T) {
 }
 
 func TestReadOldEditionBanner(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg := p.published("rules", domain.VisPublic, "1. old")
 	p.publish(p.draft(pg.ID, "1. new").ID)
@@ -62,6 +64,7 @@ func TestReadOldEditionBanner(t *testing.T) {
 }
 
 func TestReadWithdrawn(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg := p.published("rules", domain.VisPublic, "1. a")
 	one := 1
@@ -80,6 +83,7 @@ func TestReadWithdrawn(t *testing.T) {
 }
 
 func TestReadDraftNeverServed(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg := p.published("rules", domain.VisPublic, "1. a")
 	d := p.draft(pg.ID, "1. secret")
@@ -94,6 +98,7 @@ func TestReadDraftNeverServed(t *testing.T) {
 }
 
 func TestReadModuleOff(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	p.published("rules", domain.VisPublic, "1. a")
 	_, err := p.modules.SetEnabled(ctx, domain.PagesCode, false, p.a)
@@ -104,6 +109,7 @@ func TestReadModuleOff(t *testing.T) {
 }
 
 func TestLocaleFallbackOrder(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	p.published("rules", domain.VisPublic, "1. а")
 	p.def = "en"
@@ -128,6 +134,7 @@ func TestLocaleFallbackOrder(t *testing.T) {
 }
 
 func TestResolve(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg := p.published("rules", domain.VisPublic, "## 3. Parking\n1. Cars\n2. Bikes")
 	got, err := p.pages.Resolve(ctx, domain.PageRef{PageID: pg.ID, Edition: 1, Anchor: "3.2"})
@@ -161,6 +168,7 @@ func TestResolve(t *testing.T) {
 }
 
 func TestRulesForOrder(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	def := p.published("rules", domain.VisPublic, "1. a")
 	chatPage := p.published("chat", domain.VisPublic, "1. a")
@@ -188,6 +196,7 @@ func TestRulesForOrder(t *testing.T) {
 }
 
 func TestSaveSettingsDropsStaleOverrides(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg := p.published("rules", domain.VisPublic, "1. a")
 	ch, _ := p.acceptedForum("-100", "7")
@@ -210,6 +219,7 @@ func TestSaveSettingsDropsStaleOverrides(t *testing.T) {
 }
 
 func TestPagesListPublicOnly(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pub := p.published("rules", domain.VisPublic, "1. a")
 	p.published("res", domain.VisResidents, "1. a")
@@ -227,6 +237,7 @@ func TestPagesListPublicOnly(t *testing.T) {
 }
 
 func TestPagesKeyPrefixReserved(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	if !p.modules.Reserved("pages.x") {
 		t.Fatal("pages. not reserved")
@@ -234,6 +245,7 @@ func TestPagesKeyPrefixReserved(t *testing.T) {
 }
 
 func TestVisibleForViewer(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	p.published("rules", domain.VisPublic, "1. a")
 	p.published("res", domain.VisResidents, "1. a")
@@ -247,6 +259,7 @@ func TestVisibleForViewer(t *testing.T) {
 }
 
 func TestRulesForSkipsDeletedOverride(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	def := p.published("rules", domain.VisPublic, "1. a")
 	chatPage := p.published("chat", domain.VisPublic, "1. a")
@@ -268,6 +281,7 @@ func TestRulesForSkipsDeletedOverride(t *testing.T) {
 }
 
 func TestRulesLinkGeneralTopic(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	def := p.published("rules", domain.VisPublic, "1. a")
 	chatPage := p.published("chat", domain.VisPublic, "1. a")
@@ -305,6 +319,7 @@ func TestRulesLinkGeneralTopic(t *testing.T) {
 }
 
 func TestChatRulePages(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	def := p.published("rules", domain.VisPublic, "1. a")
 	chatPage := p.published("chat", domain.VisPublic, "1. a")
@@ -343,6 +358,7 @@ func TestChatRulePages(t *testing.T) {
 }
 
 func TestLiveOutline(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg := p.published("rules", domain.VisPublic, "## 3. Parking\n1. Cars\n2. Bikes")
 	p.publish(p.draft(pg.ID, "## 3. Parking\n1. Cars\n2. Bikes\n3. Scooters").ID)

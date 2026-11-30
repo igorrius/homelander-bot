@@ -62,6 +62,7 @@ func (c *chatEnv) pending() []domain.OutboxItem {
 }
 
 func TestSendToLabelResolvesAcceptedOnly(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	n := c.notifier()
 	accepted, topic := c.acceptedForum(superGroup, "9")
@@ -95,6 +96,7 @@ func TestSendToLabelResolvesAcceptedOnly(t *testing.T) {
 }
 
 func TestSendToUser(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	n := c.notifier()
 	ok, err := n.SendToUser(ctx, c.admin.ID, domain.OutMessage{Text: "approved"}, "user")
@@ -108,6 +110,7 @@ func TestSendToUser(t *testing.T) {
 }
 
 func TestSendToUserNoChannel(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	u := c.mkUser("+380500000002")
 	if ok, err := c.notifier().SendToUser(ctx, u.ID, domain.OutMessage{Text: "x"}, "user"); err != nil || ok {
@@ -119,6 +122,7 @@ func TestSendToUserNoChannel(t *testing.T) {
 }
 
 func TestTestSends(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	n := c.notifier()
 	ch, tp := c.acceptedForum(superGroup, "9")
@@ -141,6 +145,7 @@ func TestTestSends(t *testing.T) {
 }
 
 func TestTestChatNotAccepted(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	n := c.notifier()
 	if _, err := c.chats.ChatSeen(ctx, group(oldGroup)); err != nil {
@@ -159,6 +164,7 @@ func TestTestChatNotAccepted(t *testing.T) {
 }
 
 func TestNotifierCleanKeepsPending(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	old := c.clock.t.Add(-31 * 24 * time.Hour)
 	for _, st := range []domain.OutboxState{domain.OutboxSent, domain.OutboxPending} {
@@ -172,6 +178,7 @@ func TestNotifierCleanKeepsPending(t *testing.T) {
 }
 
 func TestSendToLabelsOnceEachPlace(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	n := c.notifier()
 	ch, topic := c.acceptedForum(superGroup, "9")

@@ -11,6 +11,7 @@ import (
 func dur(d time.Duration) *time.Duration { return &d }
 
 func TestChangeEndLater(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard, p.yard2))
 	p.clock.Advance(10 * time.Minute)
@@ -31,6 +32,7 @@ func TestChangeEndLater(t *testing.T) {
 }
 
 func TestChangeEndShorter(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyNoMedia, 7*24*time.Hour, p.yard))
 	_, err := p.pen.ChangeEnd(ctx, pen.ID, dur(time.Hour), "", p.a)
@@ -43,6 +45,7 @@ func TestChangeEndShorter(t *testing.T) {
 }
 
 func TestChangeEndForever(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	r := p.req(domain.PenaltyBan, time.Hour, p.yard)
 	r.Via = domain.ViaPanel
@@ -55,6 +58,7 @@ func TestChangeEndForever(t *testing.T) {
 }
 
 func TestChangeEndSkipsLiftedRows(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard, p.yard2))
 	p.must(p.pen.Lift(ctx, pen.ID, &p.yard.ID, domain.ViaPanel, p.a))
@@ -71,6 +75,7 @@ func TestChangeEndSkipsLiftedRows(t *testing.T) {
 }
 
 func TestChangeEndWarningRefused(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyWarning, 0, p.yard))
 	_, err := p.pen.ChangeEnd(ctx, pen.ID, dur(time.Hour), "", p.a)
@@ -78,6 +83,7 @@ func TestChangeEndWarningRefused(t *testing.T) {
 }
 
 func TestChangeEndAudit(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard))
 	_, err := p.pen.ChangeEnd(ctx, pen.ID, dur(2*time.Hour), "kept going", p.a)
@@ -92,6 +98,7 @@ func TestChangeEndAudit(t *testing.T) {
 }
 
 func TestWorkerReappliesNewEnd(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	pen := w.issue(w.req(domain.PenaltyMute, time.Hour, w.yard))
 	w.run()
