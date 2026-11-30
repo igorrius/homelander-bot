@@ -35,19 +35,27 @@ if [[ "${1:-}" == "--fresh" ]]; then
 	rm -rf "$DIR/backups"
 fi
 
+# The token is found in whatever was pasted (a whole BotFather message works
+# too). An empty answer takes it from the clipboard.
+TOKEN_RE='[0-9]{5,}:[A-Za-z0-9_-]{30,}'
 if [[ -z "${TELEGRAM_BOT_TOKEN:-}" ]]; then
-	read -rsp "Test bot token (from @BotFather, hidden): " TELEGRAM_BOT_TOKEN
+	read -rsp "Test bot token (from @BotFather, hidden; Enter alone takes it from the clipboard): " TELEGRAM_BOT_TOKEN || true
 	echo
+	if [[ -z "$TELEGRAM_BOT_TOKEN" ]]; then
+		for paste in "wl-paste -n" "xclip -o -selection clipboard" "xsel -ob" "pbpaste"; do
+			command -v "${paste%% *}" >/dev/null && TELEGRAM_BOT_TOKEN=$($paste 2>/dev/null) && break
+		done
+	fi
 fi
-# A pasted token may carry the terminal's paste markers, spaces or a newline.
-TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN//$'\e[200~'/}
-TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN//$'\e[201~'/}
-TELEGRAM_BOT_TOKEN=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '[:space:][:cntrl:]')
-if [[ ! "$TELEGRAM_BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]]; then
-	echo "That does not look like a bot token (${#TELEGRAM_BOT_TOKEN} characters; a token is digits, a colon," >&2
-	echo "then letters, digits, _ and -). Copy it from @BotFather → /mybots → your bot → API Token." >&2
+FOUND=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | grep -oE "$TOKEN_RE" | head -1 || true)
+if [[ -z "$FOUND" ]]; then
+	CLEAN=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '[:space:][:cntrl:]')
+	echo "No bot token in what came in (${#CLEAN} characters, $( [[ "$CLEAN" == *:* ]] && echo "with" || echo "without") a colon)." >&2
+	echo "A token looks like 123456789:AAH… Copy it from @BotFather → /mybots → your bot → API Token," >&2
+	echo "then run this again and press Enter at the question to take it from the clipboard." >&2
 	exit 1
 fi
+TELEGRAM_BOT_TOKEN=$FOUND
 BOT=$(curl -fs "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getMe" | jq -r '.result.username // empty' || true)
 [[ -n "$BOT" ]] || { echo "Telegram refused this token." >&2; exit 1; }
 echo "Bot: @$BOT"
