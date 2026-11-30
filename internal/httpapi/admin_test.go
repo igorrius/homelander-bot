@@ -228,7 +228,7 @@ func TestStatusCRUD(t *testing.T) {
 	}
 	var all []any
 	_ = jsonUnmarshal(e.do("GET", "/api/v1/admin/statuses", nil, tok, "").Body.Bytes(), &all)
-	if len(all) != 3 {
+	if len(all) != 4 {
 		t.Errorf("statuses incl. archived = %d", len(all))
 	}
 }
