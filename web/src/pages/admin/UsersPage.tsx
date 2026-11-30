@@ -2,6 +2,7 @@ import { Alert, Anchor, Badge, Button, Card, CloseButton, Group, Loader, Paginat
 import { useDebouncedCallback, useDisclosure } from '@mantine/hooks'
 import { useState } from 'react'
 import { IconBrandTelegram, IconUserPlus, IconUserSearch, IconUsers } from '@tabler/icons-react'
+import { CountBadge } from '../../components/CountBadge'
 import { EmptyState } from '../../components/EmptyState'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -76,7 +77,7 @@ export function UsersPage() {
         <Tabs.List>
           <Tabs.Tab value="all">{t('admin.users.tabs.all')}</Tabs.Tab>
           {userStatuses.map((s) => (
-            <Tabs.Tab key={s} value={s} rightSection={counts[s] !== undefined ? <Badge size="xs" variant="light" circle>{counts[s]}</Badge> : undefined}>
+            <Tabs.Tab key={s} value={s} rightSection={counts[s] !== undefined ? <CountBadge size="xs" variant="light" n={counts[s]} /> : undefined}>
               {t(`userStatus.${s}`)}
             </Tabs.Tab>
           ))}

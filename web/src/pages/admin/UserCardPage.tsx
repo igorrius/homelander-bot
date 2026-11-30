@@ -10,6 +10,7 @@ import {
   type UserPatch,
 } from '../../api/admin'
 import type { AdminUser, Residency, UserCard } from '../../api/types'
+import { CountBadge } from '../../components/CountBadge'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { supportedLocales } from '../../i18n'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -298,9 +299,7 @@ type Tab = (typeof tabs)[number]
 
 function Count({ n }: { n: number }) {
   return (
-    <Badge size="xs" variant="light" circle>
-      {n}
-    </Badge>
+    <CountBadge size="xs" variant="light" n={n} />
   )
 }
 
