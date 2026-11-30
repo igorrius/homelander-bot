@@ -3,6 +3,9 @@
 Homelander is a Telegram bot and a website for a residential community: the people of one or
 several houses who share common chats. One installation serves one community.
 
+![Admin panel: overview](/screenshots/en/admin-overview-light.webp){.shot .light-only}
+![Admin panel: overview](/screenshots/en/admin-overview-dark.webp){.shot .dark-only}
+
 It answers three questions every house chat runs into sooner or later:
 
 - **Who is actually a resident?** People apply with their phone number, house and apartment. An
@@ -24,6 +27,9 @@ It answers three questions every house chat runs into sooner or later:
 | **Residents** | Apply once, then use the bot and the [resident cabinet](guide/cabinet.md) at `/my`. |
 | **Guests** | See the public home page and public pages. |
 | **AI agents** | Optional. An admin can connect Claude or ChatGPT through [MCP](mcp.md) to design the site and fill in data. The agent writes drafts only; an admin publishes. |
+
+![The resident cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
+![The resident cabinet on a phone](/screenshots/en/cabinet-home-dark.webp){.shot .phone .dark-only}
 
 ## How it is built
 

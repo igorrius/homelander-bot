@@ -6,6 +6,9 @@ at `/<name>`, and the Markdown [simple pages](modules.md#pages) at `/p/<slug>`. 
 
 ## The built-in home page
 
+![The built-in home page](/screenshots/en/home-light.webp){.shot .light-only}
+![The built-in home page](/screenshots/en/home-dark.webp){.shot .dark-only}
+
 Until you publish your own site, `/` shows the built-in page: the community name, the welcome text,
 a drawn map of the houses, and "Good to know" cards. **Community → Site → Built-in page** sets:
 
@@ -14,6 +17,9 @@ a drawn map of the houses, and "Good to know" cards. **Community → Site → Bu
 - **Show under the quarter**: public data items to show as cards, with an optional card title and
   order;
 - a live **Preview**.
+
+![Settings of the built-in home page](/screenshots/en/admin-site-light.webp){.shot .light-only}
+![Settings of the built-in home page](/screenshots/en/admin-site-dark.webp){.shot .dark-only}
 
 The header shows **Log in** and **Register** to guests; signed-in people see their apartment, **My
 cabinet** and, for admins, **Admin panel**.

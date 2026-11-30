@@ -5,6 +5,9 @@ writes to a chat ID: it writes to a **label**, and you decide which chats, topic
 that label. "Send news to `residents`", "announce applications to `journal`", "send backups to
 `backups`".
 
+![Chats, topics and labels](/screenshots/en/admin-chats-light.webp){.shot .light-only}
+![Chats, topics and labels](/screenshots/en/admin-chats-dark.webp){.shot .dark-only}
+
 Before you start, set the bot up as described in [Telegram bot setup](../telegram-bot-setup.md):
 privacy mode off, and the right rights in each chat.
 

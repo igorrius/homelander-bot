@@ -23,6 +23,8 @@
 
 </div>
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/uk/admin-overview-dark.webp"><img src="docs/public/screenshots/uk/admin-overview-light.webp" alt="Панель адміністратора: огляд із новими заявками й посиланням для реєстрації"></picture></p>
+
 ---
 
 ## Навіщо
@@ -50,6 +52,19 @@
 - 🛟 **Зашифровані резервні копії.** Щодня — на диск, в S3 або в групу Telegram, з ключем, який
   ніколи не залишає вашого компʼютера.
 - 🌐 **Українська та англійська** всюди: панель, кабінет, бот і тексти, які пишуть адміністратори.
+
+## Скриншоти
+
+<table>
+<tr><td align="center" width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/uk/cabinet-home-dark.webp"><img src="docs/public/screenshots/uk/cabinet-home-light.webp" alt="Кабінет мешканця" width="240"></picture><br><sub>Кабінет мешканця</sub></td> <td align="center" width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/uk/cabinet-penalties-dark.webp"><img src="docs/public/screenshots/uk/cabinet-penalties-light.webp" alt="Мої покарання й оскарження" width="240"></picture><br><sub>Мої покарання й оскарження</sub></td> <td align="center" width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/uk/register-dark.webp"><img src="docs/public/screenshots/uk/register-light.webp" alt="Реєстрація" width="240"></picture><br><sub>Реєстрація</sub></td></tr>
+</table>
+
+<table>
+<tr><td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/uk/admin-chats-dark.webp"><img src="docs/public/screenshots/uk/admin-chats-light.webp" alt="Чати, теми й мітки"></picture><br><sub>Чати, теми й мітки</sub></td><td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/uk/admin-penalties-dark.webp"><img src="docs/public/screenshots/uk/admin-penalties-light.webp" alt="Покарання"></picture><br><sub>Покарання</sub></td></tr>
+<tr><td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/uk/home-dark.webp"><img src="docs/public/screenshots/uk/home-light.webp" alt="Вбудована головна сторінка"></picture><br><sub>Вбудована головна сторінка</sub></td><td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/uk/rules-dark.webp"><img src="docs/public/screenshots/uk/rules-light.webp" alt="Правила з нумерованими пунктами"></picture><br><sub>Правила з нумерованими пунктами</sub></td></tr>
+</table>
+
+Знято командою `make screenshots` на вигаданій демо-громаді: усі імена й телефони вигадані.
 
 ## Швидкий старт
 
@@ -101,11 +116,12 @@ docker compose up -d
 ## Розробка
 
 ```bash
-cp .env.example .env   # a test bot token goes here; never commit it
-make build             # the web app and the binary
+cp .env.example .env   # сюди — токен тестового бота; ніколи не комітьте його
+make build             # вебзастосунок і бінарник
 make run               # http://localhost:8080
-make test              # Go and web tests
-make docs-dev          # the docs site with live reload
+make test              # тести Go і вебзастосунку
+make docs-dev          # сайт документації з живим оновленням
+make screenshots       # перезняти скриншоти на вигаданій демо-громаді
 ```
 
 Потрібні Go 1.27 і Node.js 26. Подробиці (англійською): [docs/development.md](docs/development.md).

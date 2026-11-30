@@ -13,6 +13,9 @@ phone's home screen. Every active account can open it; admins have **My cabinet*
 On a wide screen the sections are in a sidebar, on a phone in a bottom bar: **My home** and the
 sections of modules that are on (today **News**, from the feed).
 
+![The resident cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
+![The resident cabinet on a phone](/screenshots/en/cabinet-home-dark.webp){.shot .phone .dark-only}
+
 **My home** is a column of cards. Each appears only when it has something to show:
 
 | Card | Shows |

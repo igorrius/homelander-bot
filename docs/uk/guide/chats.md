@@ -5,6 +5,9 @@
 і людях вона висить. «Надсилати новини на `residents`», «повідомляти про заявки в `journal`»,
 «надсилати резервні копії в `backups`».
 
+![Чати, теми й мітки](/screenshots/uk/admin-chats-light.webp){.shot .light-only}
+![Чати, теми й мітки](/screenshots/uk/admin-chats-dark.webp){.shot .dark-only}
+
 Перш ніж почати, налаштуйте бота, як описано в [Налаштуванні Telegram-бота](../telegram-bot-setup.md):
 вимкніть режим приватності й дайте боту потрібні права в кожному чаті.
 

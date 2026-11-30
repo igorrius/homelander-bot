@@ -22,6 +22,9 @@ Telegram. Nobody can remove the last active admin either.
 
 The panel lives at `/admin`. The side menu has four groups:
 
+![Admin panel: overview](/screenshots/en/admin-overview-light.webp){.shot .light-only}
+![Admin panel: overview](/screenshots/en/admin-overview-dark.webp){.shot .dark-only}
+
 | Group | Items |
 |---|---|
 | **Overview** | What matters today: new applications, the registration link, setup and backup warnings. |

@@ -21,6 +21,9 @@ data tables.
 
 **Community → Feed** is the information feed: short news for residents.
 
+![The feed in the admin panel](/screenshots/en/admin-feed-light.webp){.shot .light-only}
+![The feed in the admin panel](/screenshots/en/admin-feed-dark.webp){.shot .dark-only}
+
 - A post is plain text, up to 4000 characters, with an optional image (then up to 1000
   characters, Telegram's caption limit).
 - **Also post to**: labels whose chats, topics and people get one copy each (people privately in
@@ -37,6 +40,9 @@ Residents read posts in the cabinet under **News**. The module keeps the data ta
 
 **Community → Pages** holds simple text pages in Homelander's own design, at `/p/<slug>`: the
 house chat rules, contacts, how-tos.
+
+![A rules page with numbered items](/screenshots/en/rules-light.webp){.shot .light-only}
+![A rules page with numbered items](/screenshots/en/rules-dark.webp){.shot .dark-only}
 
 - **New page**: a title, an address (it cannot change after the first publication) and **Who can
   read**: everyone, or residents only. Guests get "Sign in to read this page".

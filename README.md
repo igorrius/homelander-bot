@@ -23,6 +23,8 @@ and gives the house its own site and resident cabinet.
 
 </div>
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/en/admin-overview-dark.webp"><img src="docs/public/screenshots/en/admin-overview-light.webp" alt="The admin panel: overview with new applications and the registration link"></picture></p>
+
 ---
 
 ## Why
@@ -48,6 +50,19 @@ machine as small as a Raspberry Pi.
 - 🛟 **Encrypted backups.** Daily, to disk, S3 or a Telegram group, with a key that never leaves
   your computer.
 - 🌐 **Ukrainian and English** everywhere: panel, cabinet, bot and the texts admins write.
+
+## Screenshots
+
+<table>
+<tr><td align="center" width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/en/cabinet-home-dark.webp"><img src="docs/public/screenshots/en/cabinet-home-light.webp" alt="Resident cabinet" width="240"></picture><br><sub>Resident cabinet</sub></td> <td align="center" width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/en/cabinet-penalties-dark.webp"><img src="docs/public/screenshots/en/cabinet-penalties-light.webp" alt="My penalties and an appeal" width="240"></picture><br><sub>My penalties and an appeal</sub></td> <td align="center" width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/en/register-dark.webp"><img src="docs/public/screenshots/en/register-light.webp" alt="Registration" width="240"></picture><br><sub>Registration</sub></td></tr>
+</table>
+
+<table>
+<tr><td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/en/admin-chats-dark.webp"><img src="docs/public/screenshots/en/admin-chats-light.webp" alt="Chats, topics and labels"></picture><br><sub>Chats, topics and labels</sub></td><td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/en/admin-penalties-dark.webp"><img src="docs/public/screenshots/en/admin-penalties-light.webp" alt="Penalties"></picture><br><sub>Penalties</sub></td></tr>
+<tr><td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/en/home-dark.webp"><img src="docs/public/screenshots/en/home-light.webp" alt="The built-in home page"></picture><br><sub>The built-in home page</sub></td><td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/en/rules-dark.webp"><img src="docs/public/screenshots/en/rules-light.webp" alt="House rules with numbered items"></picture><br><sub>House rules with numbered items</sub></td></tr>
+</table>
+
+Made with `make screenshots` from a made-up demo community: every name and phone is invented.
 
 ## Quick start
 
@@ -102,6 +117,7 @@ make build             # the web app and the binary
 make run               # http://localhost:8080
 make test              # Go and web tests
 make docs-dev          # the docs site with live reload
+make screenshots       # retake the screenshots from a made-up demo community
 ```
 
 Prerequisites: Go 1.27, Node.js 26. Details: [docs/development.md](docs/development.md).

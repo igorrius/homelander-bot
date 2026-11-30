@@ -39,3 +39,28 @@ features:
     title: Просто запустити, легко вберегти
     details: Один образ Docker для amd64 і arm64 (вистачить і Raspberry Pi) або Railway. Щоденні зашифровані резервні копії на диск, у S3 чи в Telegram.
 ---
+
+<div class="home-shots">
+
+## Як це виглядає
+
+### Панель адміністратора
+
+![Панель адміністратора: огляд](/screenshots/uk/admin-overview-light.webp){.shot .light-only}
+![Панель адміністратора: огляд](/screenshots/uk/admin-overview-dark.webp){.shot .dark-only}
+
+### Кабінет мешканця
+
+<div class="shots-row">
+
+![Кабінет на телефоні](/screenshots/uk/cabinet-home-light.webp){.shot .phone .light-only}
+![Кабінет на телефоні](/screenshots/uk/cabinet-home-dark.webp){.shot .phone .dark-only}
+
+![«Мої покарання» з оскарженням](/screenshots/uk/cabinet-penalties-light.webp){.shot .phone .light-only}
+![«Мої покарання» з оскарженням](/screenshots/uk/cabinet-penalties-dark.webp){.shot .phone .dark-only}
+
+![Форма реєстрації](/screenshots/uk/register-light.webp){.shot .phone .light-only}
+![Форма реєстрації](/screenshots/uk/register-dark.webp){.shot .phone .dark-only}
+
+</div>
+</div>

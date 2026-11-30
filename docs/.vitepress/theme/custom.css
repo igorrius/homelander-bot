@@ -22,3 +22,48 @@
     display: none;
   }
 }
+
+/* Screenshots: one picture per theme, shown to match the reader's theme. Phone shots stay narrow. */
+.vp-doc img.shot {
+  display: block;
+  margin: 16px auto 24px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+}
+.vp-doc img.shot.phone {
+  width: 300px;
+  max-width: 80%;
+  border-radius: 18px;
+}
+html:not(.dark) img.dark-only,
+html.dark img.light-only {
+  display: none;
+}
+
+/* The screenshots section under the features on the home page. */
+.home-shots {
+  max-width: 1152px;
+  margin: 48px auto 0;
+}
+.home-shots h2 {
+  border-top: none;
+  text-align: center;
+}
+.home-shots h3 {
+  text-align: center;
+  color: var(--vp-c-text-2);
+}
+.shots-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+.shots-row p {
+  margin: 0;
+}
+.shots-row img.shot.phone {
+  width: 260px;
+  margin: 0;
+}

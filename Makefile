@@ -7,7 +7,7 @@ COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null)
 PKG := github.com/igorrius/homelander-bot/internal/buildinfo
 LDFLAGS := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT)
 
-.PHONY: help web build test lint run docker docs docs-dev clean
+.PHONY: help web build test lint run docker docs docs-dev screenshots clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -46,6 +46,9 @@ docs: node_modules ## Build the docs site into docs/.vitepress/dist
 
 docs-dev: node_modules ## Serve the docs site with live reload
 	npm run docs:dev
+
+screenshots: build node_modules ## Retake the docs and README screenshots from the demo
+	PW_CHANNEL=$${PW_CHANNEL-chrome} node scripts/screenshots.mjs
 
 clean: ## Remove build output
 	rm -f $(BINARY)

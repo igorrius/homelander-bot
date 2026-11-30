@@ -8,6 +8,9 @@ password: people sign in with a one-time code that the bot sends.
 **Waiting for approval** → an admin approves → **Awaiting activation** → the person shares their
 phone in the bot → **Active**
 
+![The registration form on a phone](/screenshots/en/register-light.webp){.shot .phone .light-only}
+![The registration form on a phone](/screenshots/en/register-dark.webp){.shot .phone .dark-only}
+
 1. **Apply.** The person opens the registration link (`/register`, pinned in the chat) and fills in
    phone, name, house, apartment and **I am** (owner, tenant, …), and agrees to the terms.
 2. **Approve.** The application appears in **Applications** and on **Overview**, and the label chosen
@@ -39,6 +42,9 @@ waiting right now"), which protects you from floods.
 **Users** lists everyone, with a tab per status, a search by name, phone or apartment, and filters
 by house and role. **Add user** creates an account directly (phone, name, Resident and Admin): it
 starts as Awaiting activation, and the card shows a bot link to send the person.
+
+![Users in the admin panel](/screenshots/en/admin-users-light.webp){.shot .light-only}
+![Users in the admin panel](/screenshots/en/admin-users-dark.webp){.shot .dark-only}
 
 ### The user card
 
