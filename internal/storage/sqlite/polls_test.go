@@ -18,7 +18,7 @@ func mkPoll(t *testing.T, r sqlite.Polls, state domain.PollState, ends time.Time
 		Question: "Cameras in the yard?", Description: "Two cameras", Standard: true,
 		Options:  []domain.PollOption{{Index: 0, Text: "for"}, {Index: 1, Text: "against"}},
 		HouseIDs: []int64{1}, StatusIDs: []int64{1, 2}, LabelIDs: []int64{3},
-		Count:    domain.CountApartment, EndsAt: ends, ShowOnSite: true,
+		Count: domain.CountApartment, EndsAt: ends, ShowOnSite: true,
 		RuleOption: &opt, RulePercent: 50, RuleBase: domain.RuleOfEligible,
 		State: state, CreatedAt: t0, UpdatedAt: t0,
 	}

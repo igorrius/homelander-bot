@@ -52,7 +52,10 @@ func (f *fakeMessenger) Send(_ context.Context, _ domain.Destination, m domain.O
 }
 
 func (f *fakeMessenger) Unpin(context.Context, domain.Destination, string) error { return nil }
-func (f *fakeMessenger) LeaveChat(context.Context, string) error                 { return nil }
+func (f *fakeMessenger) Edit(context.Context, domain.Destination, string, domain.OutMessage) error {
+	return nil
+}
+func (f *fakeMessenger) LeaveChat(context.Context, string) error { return nil }
 
 func (f *fakeMessenger) last() string {
 	f.mu.Lock()
