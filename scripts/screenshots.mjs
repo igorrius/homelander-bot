@@ -31,10 +31,12 @@ const shots = [
   { name: 'admin-chats', path: '/admin/chats', who: 'admin', size: desktop },
   { name: 'admin-feed', path: '/admin/modules/feed', who: 'admin', size: desktop },
   { name: 'admin-penalties', path: '/admin/modules/penalties', who: 'admin', size: desktop },
+  { name: 'admin-poll', path: '/admin/modules/polls/2', who: 'admin', size: desktop },
   { name: 'admin-site', path: '/admin/site?tab=home', who: 'admin', size: desktop },
   { name: 'rules', path: '/p/rules', who: 'guest', size: desktop },
   { name: 'cabinet-home', path: '/my', who: 'resident', size: phone },
   { name: 'cabinet-penalties', path: '/my/penalties', who: 'resident', size: phone },
+  { name: 'cabinet-poll', path: '/my/polls/2', who: 'resident', size: phone },
   { name: 'register', path: '/register', who: 'guest', size: phone },
 ]
 

@@ -46,8 +46,9 @@ least one house and one residency status.
 2. **Houses → Add house.** One per building or section: name, address, the first and last apartment
    number, floors. Latitude and longitude place it on the map of the home page. An archived house
    is hidden from registration.
-3. **Residency statuses.** Owner and tenant exist; add others if you need them (the code cannot
-   change later).
+3. **Residency statuses.** Owner, tenant and registered (lives or is registered at the flat but
+   does not own it) exist; add others if you need them (the code cannot change later). [Polls](polls.md)
+   choose who votes by these statuses.
 4. **Chats.** Add the bot to the community group or forum and to a private admins' group, as an
    admin of the system. See [Chats and labels](chats.md) and
    [Telegram bot setup](../telegram-bot-setup.md).

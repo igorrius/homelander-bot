@@ -9,6 +9,7 @@ module's own admin page.
 | **Feed** | on | News posts for the cabinet and the chats. |
 | **Pages** | on | Markdown pages at `/p/<slug>`, such as the house rules. |
 | **Penalties** | off | Moderation in the chats, with appeals. See [Penalties](penalties.md). |
+| **Polls** | on | Residents vote privately with the bot or in the cabinet; the chat gets a pinned announcement and the results. See [Polls](polls.md). |
 
 While a module is off, residents don't see its section in the cabinet, its menu item is hidden in
 the panel, and its data doesn't reach the site. Everything it saved stays and comes back when you

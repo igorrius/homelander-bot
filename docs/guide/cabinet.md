@@ -11,7 +11,7 @@ phone's home screen. Every active account can open it; admins have **My cabinet*
 ## What residents see
 
 On a wide screen the sections are in a sidebar, on a phone in a bottom bar: **My home** and the
-sections of modules that are on (today **News**, from the feed).
+sections of modules that are on (**News** from the feed, **Polls**).
 
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-dark.webp){.shot .phone .dark-only}
@@ -21,6 +21,7 @@ sections of modules that are on (today **News**, from the feed).
 | Card | Shows |
 |---|---|
 | **Latest news** | Pinned [important posts](modules.md#important-posts) first, highlighted, then the newest feed posts, with **All posts**. |
+| **Waiting for your vote** | Open [polls](polls.md) where the person's apartment has not voted yet. |
 | **Penalties** | When the person has an active penalty, an open appeal, or a penalty in the last 90 days. Leads to **My penalties**. |
 | **Community pages** | Published pages the person may read: rules, contacts, how-tos. |
 | **Install the app** | Installs the cabinet. On iPhone: **Share → Add to Home Screen**. |
