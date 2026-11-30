@@ -332,7 +332,7 @@ func TestMyData(t *testing.T) {
 		t.Fatalf("public image = %v", row["pic"])
 	}
 	adminOnly := e.login(e.mkUser("+380500000002", admin, func(u *domain.User) { u.IsResident = false }))
-	if r := e.do("GET", "/api/v1/me/data", nil, adminOnly, ""); r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list" {
+	if r := e.do("GET", "/api/v1/me/data", nil, adminOnly, ""); r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list polls.list" {
 		t.Fatalf("admin = %d %s", r.Code, r.Body)
 	}
 	neither := e.login(e.mkUser("+380500000003", func(u *domain.User) { u.IsResident = false }))
