@@ -29,7 +29,7 @@ const base = process.env.DOCS_BASE ?? '/homelander-bot/'
 const siteUrl = process.env.DOCS_URL ?? `https://igorrius.github.io${base}`
 // Google Search Console: the content of the verification <meta> tag of the property
 // https://igorrius.github.io/homelander-bot/ (a public value, not a secret). Empty: no tag.
-const googleSiteVerification = ''
+const googleSiteVerification = 'QSt8JM1__wHTgyq3mF9K9yonbqg-neXTRlVxzSVfKq0'
 
 // The page's address as the site serves it (cleanUrls): "guide/index.md" -> "guide/".
 function pageUrl(relativePath: string): string {
