@@ -92,6 +92,14 @@ export function penaltiesModule(over: Partial<AdminModule> = {}): AdminModule {
   }
 }
 
+/** The simple pages module in the admin "Modules" section (on by default). */
+export function pagesModule(over: Partial<AdminModule> = {}): AdminModule {
+  return {
+    code: 'pages', nameKey: 'modules.pages.name', descriptionKey: 'modules.pages.description', enabled: true, defaultEnabled: true,
+    updatedAt: null, updatedBy: null, ...over,
+  }
+}
+
 /** Routes for a resident session in the cabinet (no module turned on). */
 export const residentRoutes = {
   ...publicRoutes,

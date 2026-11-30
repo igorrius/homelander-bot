@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes, feedModule, penaltiesModule } from '../../test/fixtures'
+import { adminRoutes, feedModule, pagesModule, penaltiesModule } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
 describe('ModulesPage', () => {
@@ -28,6 +28,15 @@ describe('ModulesPage', () => {
     const grid = await screen.findByTestId('modules-grid')
     const cards = within(grid).getAllByTestId(/^module-/)
     expect(cards.map((c) => c.dataset.testid)).toEqual(['module-feed', 'module-penalties'])
+  })
+
+  it('links every module with an admin page to it, the switch on or off', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/modules': { body: [feedModule(), penaltiesModule(), pagesModule({ enabled: false })] } })
+    renderApp('/admin/modules')
+    for (const [code, href] of [['feed', '/admin/modules/feed'], ['penalties', '/admin/modules/penalties'], ['pages', '/admin/modules/pages']]) {
+      const card = await screen.findByTestId(`module-${code}`)
+      expect(within(card).getByRole('link', { name: uk.admin.modules.open })).toHaveAttribute('href', href)
+    }
   })
 
   it('turns the feed off', async () => {
