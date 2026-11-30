@@ -68,6 +68,7 @@ export interface AdminPoll {
 /** One unit's vote with its history, for admins. */
 export interface PollBallot {
   unit: string
+  houseId: number
   houseName: string
   apartment: number
   /** The person, in person mode. */
@@ -156,9 +157,9 @@ export const qkp = {
   admin: ['admin', 'polls'] as const,
   list: (tab: PollTab, page: number) => ['admin', 'polls', 'list', tab, page] as const,
   poll: (id: number) => ['admin', 'polls', 'poll', id] as const,
-  ballots: (id: number) => ['admin', 'polls', 'ballots', id] as const,
+  ballots: (id: number, f: BallotFilter = {}) => ['admin', 'polls', 'ballots', id, f] as const,
   cabinet: ['cabinet', 'polls'] as const,
-  cabinetList: (tab: 'open' | 'finished') => ['cabinet', 'polls', 'list', tab] as const,
+  cabinetList: (tab: 'open' | 'finished', page: number) => ['cabinet', 'polls', 'list', tab, page] as const,
   cabinetPoll: (id: number) => ['cabinet', 'polls', 'poll', id] as const,
 }
 
@@ -190,11 +191,27 @@ export function usePoll(id: number | null) {
   })
 }
 
-export function usePollBallots(id: number, enabled: boolean) {
+/** Which votes to list: a page, a house, an answer, an apartment number or a name. */
+export interface BallotFilter {
+  page?: number
+  house?: number
+  option?: number
+  q?: string
+}
+
+export const ballotsPageSize = 50
+
+/** One page of a poll's votes, filtered on the server. */
+export function usePollBallots(id: number, f: BallotFilter, enabled: boolean) {
+  const qs = new URLSearchParams({ page: String(f.page ?? 1), pageSize: String(ballotsPageSize) })
+  if (f.house) qs.set('house', String(f.house))
+  if (f.option !== undefined) qs.set('option', String(f.option))
+  if (f.q) qs.set('q', f.q)
   return useQuery({
-    queryKey: qkp.ballots(id),
-    queryFn: () => api<{ items: PollBallot[] }>(`/admin/polls/${id}/ballots`).then((r) => r.items),
+    queryKey: qkp.ballots(id, f),
+    queryFn: () => api<Page<PollBallot>>(`/admin/polls/${id}/ballots?${qs}`),
     enabled,
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -235,12 +252,16 @@ export function useDeletePoll() {
   })
 }
 
-export function useCabinetPolls(tab: 'open' | 'finished', enabled = true) {
+export const cabinetPageSize = 20
+
+/** One page of the community's polls of a tab. */
+export function useCabinetPolls(tab: 'open' | 'finished', page = 1, enabled = true) {
   return useQuery({
     enabled,
-    queryKey: qkp.cabinetList(tab),
-    queryFn: () => api<{ items: CabinetPoll[] }>(`/polls?tab=${tab}`).then((r) => r.items),
+    queryKey: qkp.cabinetList(tab, page),
+    queryFn: () => api<Page<CabinetPoll>>(`/polls?tab=${tab}&page=${page}&pageSize=${cabinetPageSize}`),
     retry: retryUnless404,
+    placeholderData: keepPreviousData,
   })
 }
 

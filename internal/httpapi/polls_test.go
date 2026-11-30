@@ -169,3 +169,76 @@ func TestPollCabinetAfterEndsAt(t *testing.T) {
 		t.Fatalf("late vote = %d %s", r.Code, r.Body)
 	}
 }
+
+func TestPollBallotsPagedAndFiltered(t *testing.T) {
+	e, tok := adminEnv(t)
+	other := domain.House{Name: "2", ApartmentFrom: 1, ApartmentTo: 10}
+	if err := e.r.Houses.Create(ctx, &other); err != nil {
+		t.Fatal(err)
+	}
+	id := newPoll(t, e, tok, map[string]any{"houseIds": []int64{}})
+	for apt := 1; apt <= 7; apt++ {
+		house, phone := e.house, fmt.Sprintf("+38050222000%d", apt)
+		if apt > 5 {
+			house = other
+		}
+		u := e.mkUser(phone)
+		if err := e.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, HouseID: house.ID, Apartment: apt, StatusID: e.owner.ID, CreatedAt: e.now}); err != nil {
+			t.Fatal(err)
+		}
+		mask := uint16(1)
+		if apt%2 == 0 {
+			mask = 2
+		}
+		if _, err := e.api.Polls.Cast(ctx, id, u.ID, domain.PollUnit{HouseID: house.ID, Apartment: apt}, mask, 0, "cabinet"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	base := fmt.Sprintf("/api/v1/admin/polls/%d/ballots", id)
+	list, total := items(t, e.do("GET", base+"?pageSize=3&page=2", nil, tok, ""))
+	if total != 7 || len(list) != 3 || list[0].(map[string]any)["apartment"] != float64(4) {
+		t.Fatalf("page 2 = %v of %v", list, total)
+	}
+	list, total = items(t, e.do("GET", fmt.Sprintf("%s?house=%d", base, other.ID), nil, tok, ""))
+	if total != 2 || len(list) != 2 {
+		t.Fatalf("house filter = %v", list)
+	}
+	list, total = items(t, e.do("GET", base+"?option=1", nil, tok, ""))
+	if total != 3 {
+		t.Fatalf("option filter = %v of %v", list, total)
+	}
+	list, total = items(t, e.do("GET", base+"?q=6", nil, tok, ""))
+	if total != 1 || list[0].(map[string]any)["apartment"] != float64(6) {
+		t.Fatalf("search = %v", list)
+	}
+}
+
+func TestPollAdminDetailListsOnlyFailedDeliveries(t *testing.T) {
+	e, tok := adminEnv(t)
+	for apt := 1; apt <= 3; apt++ {
+		u, _ := pollUser(t, e, fmt.Sprintf("+38050333000%d", apt), apt, e.owner)
+		_ = u
+	}
+	id := newPoll(t, e, tok, nil)
+	r := e.do("GET", fmt.Sprintf("/api/v1/admin/polls/%d", id), nil, tok, "")
+	d := r.json()
+	if pending := d["delivery"].(map[string]any)["pending"]; pending != float64(3) {
+		t.Fatalf("delivery = %v", d["delivery"])
+	}
+	if rows, _ := d["deliveries"].([]any); len(rows) != 0 {
+		t.Fatalf("every delivery row sent: %d", len(rows))
+	}
+}
+
+func TestPollCabinetListPages(t *testing.T) {
+	e, tok := adminEnv(t)
+	_, res := pollUser(t, e, "+380501110001", 5, e.owner)
+	for range 3 {
+		newPoll(t, e, tok, nil)
+	}
+	r := e.do("GET", "/api/v1/polls?tab=open&pageSize=2&page=2", nil, res, "")
+	list, total := items(t, r)
+	if r.Code != 200 || total != 3 || len(list) != 1 {
+		t.Fatalf("page 2 = %d %s", r.Code, r.Body)
+	}
+}

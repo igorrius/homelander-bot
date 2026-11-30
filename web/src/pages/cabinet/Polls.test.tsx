@@ -9,7 +9,7 @@ import { renderApp } from '../../test/render'
 const routes = {
   ...residentRoutes,
   'GET /modules': { body: [pollsCabinetModule] },
-  'GET /polls': { body: { items: [cabinetPoll()] } },
+  'GET /polls': { body: { items: [cabinetPoll()], total: 1 } },
   'GET /polls/7': { body: cabinetPoll() },
 }
 
@@ -77,5 +77,24 @@ describe('Cabinet polls', () => {
     expect(callsTo(calls, 'POST /polls/7/vote')).toHaveLength(0)
     await user.click(within(dialog).getByRole('button', { name: uk.cabinet.polls.changeConfirm }))
     await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')[0]?.body).toEqual({ unit: 'h1a3', options: [0], version: 2 }))
+  })
+
+  it('pages and searches the flats of a finished open vote', async () => {
+    const apartments = Array.from({ length: 60 }, (_, i) => ({ houseName: '1', apartment: i + 1, options: [0] }))
+    mockApi({ ...routes, 'GET /polls/7': { body: cabinetPoll({ state: 'closed', openVote: true, myTurn: false, mine: [],
+      results: { counts: [60, 0], cast: 60, eligible: 60, passed: null }, apartments }) } })
+    const { user } = renderApp('/my/polls/7')
+    const list = await screen.findByTestId('poll-apartments')
+    expect(within(list).getAllByTestId('poll-apartment')).toHaveLength(50)
+    await user.type(within(list).getByRole('textbox'), '57')
+    expect(within(list).getAllByTestId('poll-apartment')).toHaveLength(1)
+  })
+
+  it('pages the list of finished polls', async () => {
+    const { calls } = mockApi({ ...routes, 'GET /polls': { body: { items: Array.from({ length: 20 }, (_, i) => cabinetPoll({ id: i + 1, state: 'closed' })), total: 45 } } })
+    const { user } = renderApp('/my/polls?tab=finished')
+    await screen.findAllByTestId(/cabinet-poll-/)
+    await user.click(screen.getByRole('button', { name: '3' }))
+    await waitFor(() => expect(callsTo(calls, 'GET /polls').some((c) => c.query.get('page') === '3' && c.query.get('tab') === 'finished')).toBe(true))
   })
 })

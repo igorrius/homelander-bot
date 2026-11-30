@@ -54,7 +54,8 @@ live results, an open vote or the site; nothing can be switched off. **Close now
 once; **Cancel poll** stops it with a reason, without results.
 
 Admins always see the live results, the turnout per house, and **Votes**: each apartment's vote, who
-cast it and when, and every change. **Export CSV** downloads them.
+cast it and when, and every change, 50 a page, filtered by house, answer, or an apartment number or name.
+**Export CSV** downloads all of them.
 
 ## Voting in the bot
 

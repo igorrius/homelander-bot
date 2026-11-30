@@ -15,6 +15,7 @@ const routes = {
   'GET /admin/polls/7': { body: adminPoll() },
   'GET /admin/polls/7/ballots': {
     body: {
+      total: 1,
       items: [{ unit: 'h1a3', houseName: '1', apartment: 3, person: '', options: [1], castBy: { id: 5, name: 'Olena K' }, castAt: '2026-12-01T16:40:00Z',
         via: 'telegram', history: [
           { from: [], to: [0], by: { id: 4, name: 'Taras K' }, via: 'telegram', at: '2026-12-01T10:00:00Z' },
@@ -64,7 +65,7 @@ describe('Polls in the admin panel', () => {
     expect(screen.getByTestId('poll-turnout')).toHaveTextContent('4 / 10')
     const ballots = await screen.findByTestId('poll-ballots')
     expect(within(ballots).getByText('Olena K')).toBeInTheDocument()
-    expect(within(ballots).getByText('Проти')).toBeInTheDocument()
+    expect(within(ballots).getByRole('cell', { name: 'Проти' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: uk.admin.polls.page.exportCsv })).toHaveAttribute('href', '/api/v1/admin/polls/7/export.csv')
     // Options are frozen once open: no option inputs.
     expect(screen.queryByLabelText(new RegExp(uk.admin.polls.form.question))).not.toBeInTheDocument()
@@ -80,5 +81,23 @@ describe('Polls in the admin panel', () => {
     await user.type(within(dialog).getByLabelText(uk.admin.polls.page.cancelReason), 'Wrong date')
     await user.click(confirm)
     await waitFor(() => expect(callsTo(calls, 'POST /admin/polls/7/cancel')[0]?.body).toEqual({ reason: 'Wrong date' }))
+  })
+
+  it('pages and filters the votes on the server', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => ({ unit: `h1a${i + 1}`, houseId: 1, houseName: '1', apartment: i + 1, person: '', options: [i % 2],
+      castBy: { id: i + 10, name: `Person ${i + 1}` }, castAt: '2026-12-01T10:00:00Z', via: 'telegram', history: [] }))
+    const { calls } = mockApi({ ...routes, 'GET /admin/polls/7/ballots': { body: { items: many, total: 120 } } })
+    const { user } = renderApp('/admin/modules/polls/7')
+    const ballots = await screen.findByTestId('poll-ballots')
+    expect(await within(ballots).findByText('Person 50')).toBeInTheDocument()
+    expect(within(ballots).getByText(/50 \/ 120/)).toBeInTheDocument()
+    await user.click(within(ballots).getByRole('button', { name: '2' }))
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/polls/7/ballots').some((c) => c.query.get('page') === '2')).toBe(true))
+    await user.type(within(ballots).getByRole('textbox', { name: uk.admin.polls.page.search }), '81')
+    await waitFor(() => {
+      const last = callsTo(calls, 'GET /admin/polls/7/ballots').at(-1)!
+      expect(last.query.get('q')).toBe('81')
+      expect(last.query.get('page')).toBe('1')
+    })
   })
 })

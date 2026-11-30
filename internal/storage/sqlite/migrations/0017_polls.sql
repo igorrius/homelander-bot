@@ -78,4 +78,4 @@ CREATE TABLE poll_messages (
     superseded INTEGER NOT NULL DEFAULT 0 CHECK (superseded IN (0, 1)),
     created_at TEXT NOT NULL
 ) STRICT;
-CREATE INDEX poll_messages_poll ON poll_messages(poll_id, kind);
+CREATE INDEX poll_messages_poll ON poll_messages(poll_id, kind, user_id);

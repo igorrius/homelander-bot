@@ -1,9 +1,10 @@
-import { Alert, Badge, Card, Group, Skeleton, Stack, Tabs, Text, Title, UnstyledButton } from '@mantine/core'
+import { Alert, Badge, Card, Group, Pagination, Skeleton, Stack, Tabs, Text, Title, UnstyledButton } from '@mantine/core'
 import { IconChartBar } from '@tabler/icons-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
-import { useCabinetPolls, type CabinetPoll } from '../../api/polls'
+import { cabinetPageSize, useCabinetPolls, type CabinetPoll } from '../../api/polls'
 import { EmptyState } from '../../components/EmptyState'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -35,11 +36,12 @@ export function PollListCard({ poll }: { poll: CabinetPoll }) {
 
 function List({ tab }: { tab: 'open' | 'finished' }) {
   const { t } = useTranslation()
-  const polls = useCabinetPolls(tab)
+  const [page, setPage] = useState(1)
+  const polls = useCabinetPolls(tab, page)
   if (polls.error instanceof ApiError && polls.error.status === 404) return <NotFoundPage />
   if (polls.isPending) return <Skeleton h={90} radius="md" />
   if (polls.isError) return <Alert color="red">{errorText(t, polls.error)}</Alert>
-  if (polls.data.length === 0) {
+  if (polls.data.items.length === 0) {
     return (
       <Card>
         <EmptyState icon={IconChartBar} title={t(`cabinet.polls.empty.${tab}`)} />
@@ -48,9 +50,12 @@ function List({ tab }: { tab: 'open' | 'finished' }) {
   }
   return (
     <Stack>
-      {polls.data.map((p) => (
+      {polls.data.items.map((p) => (
         <PollListCard key={p.id} poll={p} />
       ))}
+      {polls.data.total > cabinetPageSize && (
+        <Pagination total={Math.ceil(polls.data.total / cabinetPageSize)} value={page} onChange={setPage} style={{ alignSelf: 'center' }} />
+      )}
     </Stack>
   )
 }

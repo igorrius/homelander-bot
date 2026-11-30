@@ -1,10 +1,10 @@
-import { Alert, Anchor, Badge, Button, Card, Grid, Group, Loader, Modal, Progress, Stack, Switch, Table, Text, Textarea, TextInput, Title } from '@mantine/core'
-import { useDisclosure } from '@mantine/hooks'
+import { Alert, Anchor, Badge, Button, Card, Grid, Group, Loader, Modal, Pagination, Progress, Select, Stack, Switch, Table, Text, Textarea, TextInput, Title } from '@mantine/core'
+import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
 import { IconChartBar, IconDownload, IconPlayerStop, IconX } from '@tabler/icons-react'
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
-import { usePoll, usePollAction, usePollBallots, useUpdatePoll, type AdminPoll } from '../../api/polls'
+import { ballotsPageSize, usePoll, usePollAction, usePollBallots, useUpdatePoll, type AdminPoll } from '../../api/polls'
 import type { DeliveryState } from '../../api/types'
 import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
@@ -24,14 +24,29 @@ const answer = (poll: AdminPoll, idx: number[]) => idx.map((i) => poll.options[i
 
 function Ballots({ poll }: { poll: AdminPoll }) {
   const { t, i18n } = useTranslation()
-  const ballots = usePollBallots(poll.id, poll.state !== 'draft')
+  const [page, setPage] = useState(1)
+  const [house, setHouse] = useState<string | null>(null)
+  const [option, setOption] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [q] = useDebouncedValue(search.trim(), 300)
+  const filter = { page, house: house ? Number(house) : undefined, option: option === null ? undefined : Number(option), q: q || undefined }
+  const ballots = usePollBallots(poll.id, filter, poll.state !== 'draft')
   const [open, setOpen] = useState<string | null>(null)
+  // A new filter starts from the first page.
+  const refilter = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v)
+    setPage(1)
+  }
+  const houses = poll.houses ?? []
   let body
   if (ballots.isPending) body = <Loader size="sm" />
   else if (ballots.isError) body = <Alert color="red">{errorText(t, ballots.error)}</Alert>
-  else if (ballots.data.length === 0) body = <Text size="sm" c="dimmed">{t('admin.polls.page.noBallots')}</Text>
+  else if (ballots.data.total === 0) body = <Text size="sm" c="dimmed">{t(house || option !== null || q ? 'admin.polls.page.noMatch' : 'admin.polls.page.noBallots')}</Text>
   else {
+    const items = ballots.data.items
+    const pages = Math.ceil(ballots.data.total / ballotsPageSize)
     body = (
+      <Stack gap="sm">
       <Table.ScrollContainer minWidth={520}>
         <Table verticalSpacing="xs">
           <Table.Thead>
@@ -43,7 +58,7 @@ function Ballots({ poll }: { poll: AdminPoll }) {
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {ballots.data.map((b) => (
+            {items.map((b) => (
               <Fragment key={b.unit}>
                 <Table.Tr>
                   <Table.Td>{b.person || t('admin.polls.page.flat', { apartment: b.apartment, house: b.houseName })}</Table.Td>
@@ -76,8 +91,25 @@ function Ballots({ poll }: { poll: AdminPoll }) {
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
+      <Group justify="space-between" gap="xs">
+        <Text size="xs" c="dimmed">{t('admin.polls.page.shown', { shown: items.length, total: ballots.data.total })}</Text>
+        {pages > 1 && <Pagination size="sm" total={pages} value={page} onChange={setPage} />}
+      </Group>
+      </Stack>
     )
   }
+  const filters = (
+    <Group gap="xs" align="flex-end">
+      {houses.length > 1 && (
+        <Select size="xs" w={150} placeholder={t('admin.polls.page.allHouses')} aria-label={t('admin.polls.page.allHouses')} clearable value={house}
+          data={houses.map((h) => ({ value: String(h.houseId), label: h.name }))} onChange={refilter(setHouse)} />
+      )}
+      <Select size="xs" w={150} placeholder={t('admin.polls.page.allAnswers')} aria-label={t('admin.polls.page.allAnswers')} clearable value={option}
+        data={poll.options.map((o) => ({ value: String(o.index), label: o.text }))} onChange={refilter(setOption)} />
+      <TextInput size="xs" style={{ flex: '1 1 140px' }} placeholder={t('admin.polls.page.search')} aria-label={t('admin.polls.page.search')} value={search}
+        onChange={(e) => refilter(setSearch)(e.currentTarget.value)} />
+    </Group>
+  )
   return (
     <Card withBorder data-testid="poll-ballots">
       <Stack gap="sm">
@@ -88,6 +120,7 @@ function Ballots({ poll }: { poll: AdminPoll }) {
             {t('admin.polls.page.exportCsv')}
           </Anchor>
         </Group>
+        {filters}
         {body}
       </Stack>
     </Card>

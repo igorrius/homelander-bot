@@ -362,6 +362,24 @@ func (r Polls) Messages(ctx context.Context, pollID int64, kind string) ([]domai
 	return out, rows.Err()
 }
 
+// BallotMessage returns a person's ballot message by its id.
+func (r Polls) BallotMessage(ctx context.Context, pollID, userID int64, messageID string) (domain.PollMessage, error) {
+	var (
+		m  domain.PollMessage
+		u  sql.NullInt64
+		at string
+	)
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT id, poll_id, kind, user_id, unit, messenger, chat_id, thread_id, message_id,
+		superseded, created_at FROM poll_messages WHERE poll_id = ? AND user_id = ? AND message_id = ? AND kind = 'ballot'
+		ORDER BY id DESC LIMIT 1`, pollID, userID, messageID).
+		Scan(&m.ID, &m.PollID, &m.Kind, &u, &m.Unit, &m.Messenger, &m.To.ChatID, &m.To.ThreadID, &m.MessageID, &m.Superseded, &at)
+	if err != nil {
+		return domain.PollMessage{}, mapErr(err)
+	}
+	m.UserID, m.CreatedAt = intPtr(u), parseTime(at)
+	return m, nil
+}
+
 // SetMessageUnit records which unit a person's ballot message now shows.
 func (r Polls) SetMessageUnit(ctx context.Context, pollID, userID int64, messageID, unit string) error {
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE poll_messages SET unit = ?

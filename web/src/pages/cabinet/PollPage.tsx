@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, Checkbox, Group, Modal, Radio, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { Alert, Badge, Button, Card, Checkbox, Group, Modal, Pagination, Radio, Skeleton, Stack, Text, TextInput, Title } from '@mantine/core'
 import { IconCheck } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -99,6 +99,44 @@ function UnitVote({ poll, unit }: { poll: CabinetPoll; unit: UnitBallot }) {
   )
 }
 
+const flatsPageSize = 50
+
+/** How each flat voted in an open vote: searchable by apartment number, 50 a page. */
+function Apartments({ poll }: { poll: CabinetPoll }) {
+  const { t } = useTranslation()
+  const [q, setQ] = useState('')
+  const [page, setPage] = useState(1)
+  const all = poll.apartments ?? []
+  const found = q.trim() === '' ? all : all.filter((a) => String(a.apartment).startsWith(q.trim()))
+  const pages = Math.ceil(found.length / flatsPageSize)
+  const shown = found.slice((page - 1) * flatsPageSize, page * flatsPageSize)
+  return (
+    <Card withBorder data-testid="poll-apartments">
+      <Stack gap="sm">
+        <Group justify="space-between" align="flex-end">
+          <Text fw={600}>{t('cabinet.polls.byFlat')}</Text>
+          {all.length > 10 && (
+            <TextInput size="xs" maw={180} placeholder={t('cabinet.polls.searchFlat')} aria-label={t('cabinet.polls.searchFlat')} value={q} inputMode="numeric"
+              onChange={(e) => {
+                setQ(e.currentTarget.value)
+                setPage(1)
+              }} />
+          )}
+        </Group>
+        <Stack gap={4}>
+          {shown.map((a) => (
+            <Text key={`${a.houseName}-${a.apartment}`} size="sm" data-testid="poll-apartment">
+              {t('cabinet.polls.flat', { apartment: a.apartment, house: a.houseName })}: {answerOf(poll, a.options)}
+            </Text>
+          ))}
+          {found.length === 0 && <Text size="sm" c="dimmed">{t('cabinet.polls.noFlat')}</Text>}
+        </Stack>
+        {pages > 1 && <Pagination size="sm" total={pages} value={page} onChange={setPage} />}
+      </Stack>
+    </Card>
+  )
+}
+
 function Loaded({ poll }: { poll: CabinetPoll }) {
   const { t, i18n } = useTranslation()
   const open = poll.state === 'open'
@@ -135,18 +173,7 @@ function Loaded({ poll }: { poll: CabinetPoll }) {
       ) : (
         <Alert color="gray">{t('cabinet.polls.cannotVote')}</Alert>
       ))}
-      {poll.apartments && poll.apartments.length > 0 && (
-        <Card withBorder data-testid="poll-apartments">
-          <Stack gap={4}>
-            <Text fw={600}>{t('cabinet.polls.byFlat')}</Text>
-            {poll.apartments.map((a) => (
-              <Text key={`${a.houseName}-${a.apartment}`} size="sm">
-                {t('cabinet.polls.flat', { apartment: a.apartment, house: a.houseName })}: {answerOf(poll, a.options)}
-              </Text>
-            ))}
-          </Stack>
-        </Card>
-      )}
+      {poll.apartments && poll.apartments.length > 0 && <Apartments poll={poll} />}
     </Stack>
   )
 }

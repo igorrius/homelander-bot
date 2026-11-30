@@ -10,7 +10,7 @@ import { PollListCard } from './PollsPage'
 export function PollsHomeCard() {
   const { t } = useTranslation()
   const on = useMyModules().data?.some((m) => m.code === 'polls') ?? false
-  const waiting = (useCabinetPolls('open', on).data ?? []).filter((p) => p.myTurn)
+  const waiting = (useCabinetPolls('open', 1, on).data?.items ?? []).filter((p) => p.myTurn)
   if (!on || waiting.length === 0) return null
   return (
     <Stack gap="sm" data-testid="cabinet-polls">

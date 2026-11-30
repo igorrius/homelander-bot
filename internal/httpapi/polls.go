@@ -12,6 +12,9 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
+// maxListedFailures caps the failed deliveries listed on a poll's page.
+const maxListedFailures = 50
+
 func registerPollsAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["GET /api/v1/admin/polls"] = h.listPolls
 	routes["POST /api/v1/admin/polls"] = h.createPoll
@@ -151,7 +154,14 @@ func (h handlerCtx) toAdminPoll(r *http.Request, n *namer, p domain.Poll, detail
 		}
 	}
 	if detail {
-		d.Deliveries = h.deliveryRows(ctx, n, rows)
+		// Only the failed ones are listed: a poll sends a ballot to every voter.
+		failed := make([]domain.OutboxItem, 0)
+		for _, it := range rows {
+			if it.State == domain.OutboxFailed && len(failed) < maxListedFailures {
+				failed = append(failed, it)
+			}
+		}
+		d.Deliveries = h.deliveryRows(ctx, n, failed)
 		turnout, err := h.api.Polls.TurnoutByHouse(ctx, p)
 		if err != nil {
 			return d, err
@@ -333,6 +343,7 @@ type ballotChangeDTO struct {
 
 type adminBallotDTO struct {
 	Unit      string            `json:"unit"`
+	HouseID   int64             `json:"houseId"`
 	HouseName string            `json:"houseName"`
 	Apartment int               `json:"apartment"`
 	Person    string            `json:"person"`
@@ -360,7 +371,7 @@ func (h handlerCtx) adminBallots(ctx context.Context, n *namer, id int64) ([]adm
 	}
 	out := make([]adminBallotDTO, 0, len(ballots))
 	for _, b := range ballots {
-		d := adminBallotDTO{Unit: b.Unit.Key(), HouseName: n.houses[b.Unit.HouseID].Name, Apartment: b.Unit.Apartment,
+		d := adminBallotDTO{Unit: b.Unit.Key(), HouseID: b.Unit.HouseID, HouseName: n.houses[b.Unit.HouseID].Name, Apartment: b.Unit.Apartment,
 			Options: domain.MaskOptions(b.Mask), CastBy: ref(b.CastBy), CastAt: b.CastAt, Via: b.Via, History: []ballotChangeDTO{}}
 		if b.Unit.UserID != 0 {
 			d.Person = n.userName(ctx, b.Unit.UserID)
@@ -395,12 +406,40 @@ func (h handlerCtx) pollBallots(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	out, err := h.adminBallots(r.Context(), n, id)
+	all, err := h.adminBallots(r.Context(), n, id)
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"items": out})
+	// Filters: house (id), option (index), q (apartment number or a part of a name).
+	q := r.URL.Query()
+	house, _ := strconv.ParseInt(q.Get("house"), 10, 64)
+	option, optErr := strconv.Atoi(q.Get("option"))
+	search := strings.ToLower(strings.TrimSpace(q.Get("q")))
+	out := []adminBallotDTO{}
+	for _, b := range all {
+		switch {
+		case house > 0 && b.HouseID != house:
+			continue
+		case optErr == nil && !slices.Contains(b.Options, option):
+			continue
+		case search != "" && strconv.Itoa(b.Apartment) != search &&
+			!strings.Contains(strings.ToLower(b.Person), search) && !strings.Contains(strings.ToLower(refName(b.CastBy)), search):
+			continue
+		}
+		out = append(out, b)
+	}
+	limit, offset := page(r)
+	total := len(out)
+	out = out[min(offset, total):min(offset+limit, total)]
+	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "total": total})
+}
+
+func refName(r *userRef) string {
+	if r == nil {
+		return ""
+	}
+	return r.Name
 }
 
 // pollCSV exports a poll's ballots: unit, vote (option texts), who, when.
@@ -601,7 +640,8 @@ func (h handlerCtx) cabinetPolls(w http.ResponseWriter, r *http.Request) {
 	if tab != "open" && tab != "finished" {
 		tab = "open"
 	}
-	polls, _, err := h.api.Polls.List(r.Context(), tab, 50, 0)
+	limit, offset := page(r)
+	polls, total, err := h.api.Polls.List(r.Context(), tab, limit, offset)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -620,7 +660,7 @@ func (h handlerCtx) cabinetPolls(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, d)
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"items": out})
+	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "total": total})
 }
 
 // cabinetPublished returns a published poll; drafts are not there for residents.

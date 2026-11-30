@@ -1256,7 +1256,12 @@
         "closeConfirm": "Close the voting now? The results are fixed and go to the chats.",
         "cancelledNote": "The poll was cancelled: {{reason}}",
         "passed": "Decision passed",
-        "failed": "Decision not passed"
+        "failed": "Decision not passed",
+        "search": "Apartment or name",
+        "allHouses": "All houses",
+        "allAnswers": "All answers",
+        "shown": "Showing {{shown}} / {{total}}",
+        "noMatch": "Nothing found."
       }
     }
   },
@@ -1617,7 +1622,9 @@
       "byFlat": "How the apartments voted",
       "back": "Back to polls",
       "waiting": "Waiting for your vote",
-      "all": "All polls"
+      "all": "All polls",
+      "searchFlat": "Apartment number",
+      "noFlat": "No apartment with this number voted."
     }
   },
   "modules": {

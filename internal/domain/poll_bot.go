@@ -371,16 +371,11 @@ func (s *PollService) staleBallot(ctx context.Context, pollID, userID int64, mes
 	if messageID == "" {
 		return false, nil
 	}
-	msgs, err := s.R.Polls.Messages(ctx, pollID, PollMsgBallot)
-	if err != nil {
-		return false, err
+	m, err := s.R.Polls.BallotMessage(ctx, pollID, userID, messageID)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
 	}
-	for _, m := range msgs {
-		if m.MessageID == messageID && m.UserID != nil && *m.UserID == userID {
-			return m.Superseded, nil
-		}
-	}
-	return false, nil
+	return m.Superseded, err
 }
 
 // OnStart answers the deep link "poll_<id>" of an announcement's Vote button

@@ -380,3 +380,27 @@ func TestPollBusyTextOnlyForVotesInTheUsersLanguage(t *testing.T) {
 		}
 	}
 }
+
+// countingMessages counts reads of a poll's whole message list.
+type countingMessages struct {
+	domain.PollRepo
+	n *int
+}
+
+func (c countingMessages) Messages(ctx context.Context, pollID int64, kind string) ([]domain.PollMessage, error) {
+	*c.n++
+	return c.PollRepo.Messages(ctx, pollID, kind)
+}
+
+func TestPollPressReadsOnlyItsOwnMessage(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	b.open()
+	b.drain(b.w)
+	n := 0
+	b.polls.R.Polls = countingMessages{PollRepo: b.r.Polls, n: &n}
+	b.press("2001", b.lastBallotID("2001"), button(domain.ButtonReply{Keyboard: b.sendsTo("2001")[0].Keyboard}, "For"))
+	if n != 0 {
+		t.Fatalf("a press listed the poll's messages %d times", n)
+	}
+}
