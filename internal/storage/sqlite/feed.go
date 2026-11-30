@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
@@ -13,16 +14,19 @@ type Feed struct{ DB DB }
 
 var _ domain.FeedRepo = Feed{}
 
-const feedColumns = `id, body, image_asset_id, state, published_at, labels, created_by, updated_by, created_at, updated_at, deleted_at`
+const feedColumns = `id, body, image_asset_id, state, published_at, labels, created_by, updated_by, created_at, updated_at, deleted_at,
+	important, relevant_until, unpinned_at`
 
 func scanPost(s scanner) (domain.FeedPost, error) {
 	var (
 		p                      domain.FeedPost
 		image, by1, by2        sql.NullInt64
 		published, deleted     sql.NullString
+		until, unpinned        sql.NullString
 		state, labels, cr, upd string
 	)
-	if err := s.Scan(&p.ID, &p.Body, &image, &state, &published, &labels, &by1, &by2, &cr, &upd, &deleted); err != nil {
+	if err := s.Scan(&p.ID, &p.Body, &image, &state, &published, &labels, &by1, &by2, &cr, &upd, &deleted,
+		&p.Important, &until, &unpinned); err != nil {
 		return domain.FeedPost{}, mapErr(err)
 	}
 	if err := json.Unmarshal([]byte(labels), &p.LabelIDs); err != nil {
@@ -35,6 +39,7 @@ func scanPost(s scanner) (domain.FeedPost, error) {
 	p.PublishedAt, p.DeletedAt = parseTimePtr(published), parseTimePtr(deleted)
 	p.CreatedBy, p.UpdatedBy = intPtr(by1), intPtr(by2)
 	p.CreatedAt, p.UpdatedAt = parseTime(cr), parseTime(upd)
+	p.RelevantUntil, p.UnpinnedAt = parseTimePtr(until), parseTimePtr(unpinned)
 	return p, nil
 }
 
@@ -53,9 +58,11 @@ func (r Feed) Create(ctx context.Context, p *domain.FeedPost) error {
 		return err
 	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO feed_posts (body, image_asset_id, state, published_at, labels,
-		created_by, updated_by, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		created_by, updated_by, created_at, updated_at, deleted_at, important, relevant_until, unpinned_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.Body, nullInt(p.ImageAssetID), string(p.State), fmtTimePtr(p.PublishedAt), labels,
-		nullInt(p.CreatedBy), nullInt(p.UpdatedBy), fmtTime(p.CreatedAt), fmtTime(p.UpdatedAt), fmtTimePtr(p.DeletedAt))
+		nullInt(p.CreatedBy), nullInt(p.UpdatedBy), fmtTime(p.CreatedAt), fmtTime(p.UpdatedAt), fmtTimePtr(p.DeletedAt),
+		p.Important, fmtTimePtr(p.RelevantUntil), fmtTimePtr(p.UnpinnedAt))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -70,9 +77,10 @@ func (r Feed) Update(ctx context.Context, p *domain.FeedPost) error {
 		return err
 	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE feed_posts SET body = ?, image_asset_id = ?, state = ?, published_at = ?,
-		labels = ?, updated_by = ?, updated_at = ?, deleted_at = ? WHERE id = ?`,
+		labels = ?, updated_by = ?, updated_at = ?, deleted_at = ?, important = ?, relevant_until = ?, unpinned_at = ? WHERE id = ?`,
 		p.Body, nullInt(p.ImageAssetID), string(p.State), fmtTimePtr(p.PublishedAt), labels,
-		nullInt(p.UpdatedBy), fmtTime(p.UpdatedAt), fmtTimePtr(p.DeletedAt), p.ID)
+		nullInt(p.UpdatedBy), fmtTime(p.UpdatedAt), fmtTimePtr(p.DeletedAt),
+		p.Important, fmtTimePtr(p.RelevantUntil), fmtTimePtr(p.UnpinnedAt), p.ID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -124,4 +132,18 @@ func (r Feed) Published(ctx context.Context, after *domain.FeedCursor, limit int
 		args = append(args, at, at, after.ID)
 	}
 	return r.query(ctx, q+` ORDER BY published_at DESC, id DESC LIMIT ?`, append(args, limit)...)
+}
+
+// pinnedWhere selects the posts FeedPost.Pinned is true for.
+const pinnedWhere = `important = 1 AND state = 'published' AND deleted_at IS NULL AND unpinned_at IS NULL`
+
+// PinnedPosts returns the pinned posts, newest published first.
+func (r Feed) PinnedPosts(ctx context.Context) ([]domain.FeedPost, error) {
+	return r.query(ctx, `SELECT `+feedColumns+` FROM feed_posts WHERE `+pinnedWhere+` ORDER BY published_at DESC, id DESC`)
+}
+
+// DueUnpins returns pinned posts whose relevant_until is not after now, oldest date first.
+func (r Feed) DueUnpins(ctx context.Context, now time.Time) ([]domain.FeedPost, error) {
+	return r.query(ctx, `SELECT `+feedColumns+` FROM feed_posts WHERE `+pinnedWhere+`
+		AND relevant_until IS NOT NULL AND relevant_until <= ? ORDER BY relevant_until, id`, fmtTime(now))
 }

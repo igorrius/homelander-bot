@@ -31,6 +31,17 @@ type FeedPost struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	DeletedAt    *time.Time
+	// Important posts start with ⚠️ in Telegram and are pinned there until
+	// RelevantUntil, an admin's unpin, or deletion; UnpinnedAt says when.
+	Important     bool
+	RelevantUntil *time.Time
+	UnpinnedAt    *time.Time
+}
+
+// Pinned reports whether the post is an important published post that has
+// not been unpinned (nor deleted) yet.
+func (p FeedPost) Pinned() bool {
+	return p.Important && p.State == PostPublished && p.DeletedAt == nil && p.UnpinnedAt == nil
 }
 
 // FeedCursor is where a page of published posts ends: the last post's
@@ -72,4 +83,8 @@ type FeedRepo interface {
 	// Published returns published, not deleted posts, newest published first,
 	// after the cursor when one is given.
 	Published(ctx context.Context, after *FeedCursor, limit int) ([]FeedPost, error)
+	// PinnedPosts returns the pinned posts (see FeedPost.Pinned), newest published first.
+	PinnedPosts(ctx context.Context) ([]FeedPost, error)
+	// DueUnpins returns pinned posts whose RelevantUntil is not after now, oldest date first.
+	DueUnpins(ctx context.Context, now time.Time) ([]FeedPost, error)
 }

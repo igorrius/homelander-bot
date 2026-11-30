@@ -31,6 +31,9 @@ type OutMessage struct {
 	// Pin asks the messenger to pin the message once it is sent (without a
 	// notification); a failed pin is a SendSentWarning, not a failed send.
 	Pin bool
+	// Unpin, when set, makes the row unpin the pins this origin left in the
+	// row's place instead of sending anything.
+	Unpin string
 }
 
 // OutImage is the file of a photo message, loaded from the asset store.

@@ -42,6 +42,8 @@ type Repos struct {
 	// PenaltyAppeals are the appeals against penalties.
 	PenaltyAppeals PenaltyAppealRepo
 	SimplePages    SimplePageRepo
+	// Pins are the messages the bot pinned.
+	Pins PinRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.
