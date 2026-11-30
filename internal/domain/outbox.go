@@ -34,6 +34,14 @@ type OutMessage struct {
 	// Unpin, when set, makes the row unpin the pins this origin left in the
 	// row's place instead of sending anything.
 	Unpin string
+	// HTML says Text is Telegram HTML (<b>, <i>, <pre>); every text that did
+	// not come from us must be escaped.
+	HTML bool
+	// Keyboard, when not nil, replaces Buttons: rows of buttons as given.
+	Keyboard [][]LinkButton
+	// Edit, when set, makes the row edit that message (its id) in the row's
+	// place instead of sending a new one.
+	Edit string
 }
 
 // OutImage is the file of a photo message, loaded from the asset store.

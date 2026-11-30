@@ -16,5 +16,6 @@ func NewRepos(db DB) domain.Repos {
 		PenaltyAppeals: PenaltyAppeals{DB: db},
 		SimplePages:    SimplePages{DB: db},
 		Pins:           Pins{DB: db},
+		Polls:          Polls{DB: db},
 	}
 }

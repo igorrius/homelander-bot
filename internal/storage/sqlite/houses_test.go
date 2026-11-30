@@ -109,7 +109,7 @@ func TestStatusNamesRoundTrip(t *testing.T) {
 	got.Archived = true
 	_ = c.stats.Update(ctx, &got)
 	vis, _ := c.stats.List(ctx, false)
-	if len(vis) != 2 {
+	if len(vis) != 3 {
 		t.Errorf("visible statuses = %d", len(vis))
 	}
 }

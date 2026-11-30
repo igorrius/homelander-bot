@@ -24,6 +24,7 @@ type API struct {
 	Feed        *domain.FeedService
 	SimplePages *domain.SimplePageService
 	Penalties   *domain.PenaltyService
+	Polls       *domain.PollService
 	Backups     *domain.BackupService
 	MCPAuth     *domain.McpAuthService
 	Limits      *ratelimit.Limiter // nil disables the OAuth endpoint limits

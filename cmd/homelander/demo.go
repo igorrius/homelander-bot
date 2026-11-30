@@ -428,10 +428,64 @@ func (s *seeder) run() (demoOutput, error) {
 	if len(mine.Items) > 0 {
 		s.call("POST", fmt.Sprintf("/api/v1/me/penalties/%d/appeal", mine.Items[0].ID), rc.Name+"="+rc.Value, map[string]string{"text": t.appeal}, nil)
 	}
+	s.polls(cookie, people, status["owner"], label["residents"])
 	if s.err != nil {
 		return demoOutput{}, s.err
 	}
 	return demoOutput{URL: s.base, Admin: ac, Resident: rc}, nil
+}
+
+// polls makes a finished poll with results and an open owners' poll a few
+// owners voted in; the demo resident (people[0], an owner) has not voted yet.
+func (s *seeder) polls(cookie string, people []demoPerson, owner, residents int64) {
+	t := s.t
+	var all []struct {
+		ID int64 `json:"id"`
+	}
+	s.call("GET", "/api/v1/admin/statuses", cookie, nil, &all)
+	statuses := make([]int64, 0, len(all))
+	for _, st := range all {
+		statuses = append(statuses, st.ID)
+	}
+	create := func(in map[string]any) int64 {
+		var p struct {
+			ID int64 `json:"id"`
+		}
+		s.call("POST", "/api/v1/admin/polls", cookie, in, &p)
+		s.call("POST", fmt.Sprintf("/api/v1/admin/polls/%d/publish", p.ID), cookie, nil, nil)
+		return p.ID
+	}
+	// People vote with the buttons of the ballot the bot sent them, as in Telegram.
+	answer := map[string][2]string{"uk": {"За", "Проти"}, "en": {"For", "Against"}}[t.lang]
+	vote := func(id int64, who []int, answers []int) {
+		for i, n := range who {
+			p := people[n]
+			from := gotgbot.User{Id: p.tg, FirstName: p.first, LanguageCode: t.lang}
+			if !s.tg.pressPoll(p.tg, id, answer[answers[i%len(answers)]], from, 10*time.Second) && s.err == nil {
+				s.err = fmt.Errorf("no ballot of poll %d for %s", id, p.first)
+			}
+		}
+		// Wait until the bot counted them.
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline) && s.err == nil; time.Sleep(50 * time.Millisecond) {
+			var p struct {
+				Result struct {
+					Cast int `json:"cast"`
+				} `json:"result"`
+			}
+			s.call("GET", fmt.Sprintf("/api/v1/admin/polls/%d", id), cookie, nil, &p)
+			if p.Result.Cast >= len(who) {
+				return
+			}
+		}
+	}
+	ends := func(d time.Duration) string { return time.Now().Add(d).Truncate(time.Hour).UTC().Format(time.RFC3339) }
+	done := create(map[string]any{"question": t.pollDone, "statusIds": statuses, "labelIds": []int64{residents}, "endsAt": ends(48 * time.Hour),
+		"ruleOption": 0, "rulePercent": 50, "ruleBase": "cast", "openVote": true})
+	vote(done, []int{1, 2, 3, 4, 5, 6, 7}, []int{0, 0, 1})
+	s.call("POST", fmt.Sprintf("/api/v1/admin/polls/%d/close", done), cookie, nil, nil)
+	open := create(map[string]any{"question": t.pollOpen, "description": t.pollOpenDescription, "statusIds": []int64{owner},
+		"labelIds": []int64{residents}, "endsAt": ends(5 * 24 * time.Hour)})
+	vote(open, []int{1, 2, 4, 5}, []int{0, 1, 0})
 }
 
 // page creates a simple page and publishes its first edition; it returns the page id.
@@ -489,6 +543,7 @@ type demoText struct {
 	emergency                                 [][2]string
 	notes                                     []string
 	appeal                                    string
+	pollOpen, pollOpenDescription, pollDone   string
 }
 
 func people(names ...string) []demoPerson {
@@ -544,9 +599,12 @@ var demoTexts = map[string]demoText{
 		office:               map[string]string{"uk": "Офіс у будинку 2: пн–пт, 9:00–18:00", "en": "Office in house 2: Mon–Fri, 9:00–18:00"},
 		emergencyDescription: "Аварійні телефони для всіх мешканців",
 		serviceColumn:        "Служба", phoneColumn: "Телефон",
-		emergency: [][2]string{{"Диспетчер", "+380000000101"}, {"Ліфти", "+380000000102"}, {"Сантехнік", "+380000000103"}},
-		notes:     []string{"Образи в темі про паркінг", "Реклама в Барахолці", "Нагадування про правила", "Фото не за темою"},
-		appeal:    "Це було фото зламаного ліхтаря, щоб показати, де саме він висить. Прошу зняти попередження.",
+		emergency:           [][2]string{{"Диспетчер", "+380000000101"}, {"Ліфти", "+380000000102"}, {"Сантехнік", "+380000000103"}},
+		notes:               []string{"Образи в темі про паркінг", "Реклама в Барахолці", "Нагадування про правила", "Фото не за темою"},
+		pollOpen:            "Ставимо дві камери на вʼїзді у двір?",
+		pollOpenDescription: "Камери дивляться на шлагбаум і паркінг. Кошторис — 18 000 грн на всі квартири, збір після рішення.",
+		pollDone:            "Купуємо запасний акумулятор для ліфтів?",
+		appeal:              "Це було фото зламаного ліхтаря, щоб показати, де саме він висить. Прошу зняти попередження.",
 	},
 	"en": {
 		lang:       "en",
@@ -590,8 +648,11 @@ var demoTexts = map[string]demoText{
 		office:               map[string]string{"uk": "Офіс у будинку 2: пн–пт, 9:00–18:00", "en": "Office in house 2: Mon–Fri, 9:00–18:00"},
 		emergencyDescription: "Emergency phones for every resident",
 		serviceColumn:        "Service", phoneColumn: "Phone",
-		emergency: [][2]string{{"Dispatcher", "+380000000101"}, {"Lifts", "+380000000102"}, {"Plumber", "+380000000103"}},
-		notes:     []string{"Insults in the parking topic", "Ads in the Marketplace", "A reminder of the rules", "Off-topic photos"},
-		appeal:    "It was a photo of the broken lamp, to show where exactly it hangs. Please lift the warning.",
+		emergency:           [][2]string{{"Dispatcher", "+380000000101"}, {"Lifts", "+380000000102"}, {"Plumber", "+380000000103"}},
+		notes:               []string{"Insults in the parking topic", "Ads in the Marketplace", "A reminder of the rules", "Off-topic photos"},
+		pollOpen:            "Do we put up two cameras at the yard entrance?",
+		pollOpenDescription: "The cameras watch the barrier and the parking. The estimate is 18,000 UAH for all apartments, collected after the decision.",
+		pollDone:            "Do we buy a spare battery for the lifts?",
+		appeal:              "It was a photo of the broken lamp, to show where exactly it hangs. Please lift the warning.",
 	},
 }

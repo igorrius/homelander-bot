@@ -7,6 +7,7 @@
 | `/start` | Anyone | Asks to share the phone with the **📱 Share my phone number** button. |
 | `/cabinet` | Active people | A one-time link to the cabinet, valid 5 minutes. |
 | `/rules` | Anyone | The default rules page. Shown in the menu only while one is set. |
+| `/polls` | Active residents | Open [polls](polls.md) the person may vote in, each with a button to a fresh ballot. In the menu while the module is on. |
 | `/penalties` | Admins | Active penalties in every chat, up to 20, each with **Lift**. Not in the menu. |
 
 ### Sharing the phone
@@ -33,5 +34,5 @@ Any other message gets a short help text, unless the bot is waiting for an
 | `/mute`, `/media`, `/warn`, `/del`, `/purge`, `/kick`, `/ban`, `/lift` | Admins of the system, as a reply | Moderation. See [Penalties](penalties.md#commands-in-the-chat). |
 
 Apart from moderation replies to admins in private and `/rules`, the bot never writes in groups on
-its own: everything else (feed posts, notices, test messages) goes to the chats by
+its own: everything else (feed posts, poll announcements and results, notices, test messages) goes to the chats by
 [label](chats.md#labels), and only to chats where **Bot writes here** is on.

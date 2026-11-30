@@ -1,0 +1,447 @@
+package domain_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+type pollEnv struct {
+	*chatEnv
+	modules  *domain.ModuleService
+	polls    *domain.PollService
+	a        domain.Actor
+	houseB   domain.House
+	tenant   domain.ResidencyStatus
+	reg      domain.ResidencyStatus
+	statuses []int64 // all three
+}
+
+func newPollEnv(t *testing.T) *pollEnv {
+	t.Helper()
+	c := newChatEnv(t)
+	p := &pollEnv{chatEnv: c, a: actor(c.admin)}
+	p.modules = &domain.ModuleService{R: c.r, Now: c.clock.Now}
+	n := c.notifier()
+	p.polls = &domain.PollService{R: c.r, Now: c.clock.Now, Modules: p.modules, Data: c.data, Notifier: n, I18n: n.I18n,
+		DefaultLocale: n.DefaultLocale, PublicURL: "https://home.example", BotURL: func() string { return "https://t.me/test_bot" }}
+	p.modules.Defs = []domain.ModuleDef{p.polls.Def()}
+	c.data.Modules = p.modules
+	c.must(p.modules.EnsureAll(ctx))
+	sts, err := c.r.Statuses.List(ctx, false)
+	c.must(err)
+	for _, s := range sts {
+		p.statuses = append(p.statuses, s.ID)
+		switch s.Code {
+		case "tenant":
+			p.tenant = s
+		case "registered":
+			p.reg = s
+		}
+	}
+	p.houseB = c.mkHouse("2", 1, 20)
+	return p
+}
+
+// resident makes an active resident living in the flats given as house, apartment, status.
+func (p *pollEnv) resident(phone string, flats ...any) domain.User {
+	p.t.Helper()
+	u := p.mkUser(phone, func(u *domain.User) { u.FirstName = "Olena" + phone[len(phone)-2:] })
+	for i := 0; i < len(flats); i += 3 {
+		r := domain.Residency{UserID: u.ID, HouseID: flats[i].(domain.House).ID, Apartment: flats[i+1].(int),
+			StatusID: flats[i+2].(domain.ResidencyStatus).ID, CreatedAt: p.clock.t}
+		p.must(p.r.Residencies.Create(ctx, &r))
+	}
+	return u
+}
+
+func (p *pollEnv) input(mod ...func(*domain.PollInput)) domain.PollInput {
+	in := domain.PollInput{Question: ptr("Cameras in the yard?"), StatusIDs: ptr(append([]int64(nil), p.statuses...)),
+		EndsAt: ptr(p.clock.t.Add(72 * time.Hour))}
+	for _, m := range mod {
+		m(&in)
+	}
+	return in
+}
+
+func (p *pollEnv) open(mod ...func(*domain.PollInput)) domain.Poll {
+	p.t.Helper()
+	d, err := p.polls.Create(ctx, p.input(mod...), p.a)
+	p.must(err)
+	p.must(p.polls.Publish(ctx, d.ID, p.a))
+	got, err := p.r.Polls.Get(ctx, d.ID)
+	p.must(err)
+	return got
+}
+
+func TestPollDraftValidation(t *testing.T) {
+	p := newPollEnv(t)
+	_, err := p.polls.Create(ctx, p.input(func(in *domain.PollInput) { in.Question = ptr("  ") }), p.a)
+	fieldErr(t, err, "question", "required")
+	_, err = p.polls.Create(ctx, p.input(func(in *domain.PollInput) { in.Question = ptr(strings.Repeat("я", 301)) }), p.a)
+	fieldErr(t, err, "question", "too_long")
+	_, err = p.polls.Create(ctx, p.input(func(in *domain.PollInput) { in.Standard, in.Options = ptr(false), ptr([]string{"one"}) }), p.a)
+	fieldErr(t, err, "options", "out_of_range")
+	_, err = p.polls.Create(ctx, p.input(func(in *domain.PollInput) {
+		in.Standard, in.Options = ptr(false), ptr([]string{"a", strings.Repeat("b", 101)})
+	}), p.a)
+	fieldErr(t, err, "options", "too_long")
+	_, err = p.polls.Create(ctx, p.input(func(in *domain.PollInput) { in.StatusIDs = ptr([]int64{}) }), p.a)
+	fieldErr(t, err, "statusIds", "required")
+	_, err = p.polls.Create(ctx, p.input(func(in *domain.PollInput) { in.HouseIDs = ptr([]int64{999}) }), p.a)
+	fieldErr(t, err, "houseIds", "invalid")
+	_, err = p.polls.Create(ctx, p.input(func(in *domain.PollInput) { in.Multiple, in.RuleOption = ptr(true), ptr(0) }), p.a)
+	fieldErr(t, err, "ruleOption", "out_of_range")
+	d, err := p.polls.Create(ctx, p.input(), p.a)
+	if err != nil || d.State != domain.PollDraft || !d.Standard || len(d.Options) != 2 || d.Options[0].Text != "for" ||
+		d.Count != domain.CountApartment || !d.ShowOnSite || p.auditCount(domain.ActPollCreated) != 1 {
+		t.Fatalf("draft = %+v, %v", d, err)
+	}
+	p.clock.Advance(80 * time.Hour)
+	fieldErr(t, p.polls.Publish(ctx, d.ID, p.a), "endsAt", "past")
+}
+
+func TestOpenVoteApartmentOnly(t *testing.T) {
+	p := newPollEnv(t)
+	_, err := p.polls.Create(ctx, p.input(func(in *domain.PollInput) {
+		in.Count, in.OpenVote = ptr(domain.CountPerson), ptr(true)
+	}), p.a)
+	fieldErr(t, err, "openVote", "out_of_range")
+}
+
+func TestPollPublishLimitAndFreeze(t *testing.T) {
+	p := newPollEnv(t)
+	d, err := p.polls.Create(ctx, p.input(func(in *domain.PollInput) { in.EndsAt = ptr(p.clock.t.Add(91 * 24 * time.Hour)) }), p.a)
+	p.must(err)
+	fieldErr(t, p.polls.Publish(ctx, d.ID, p.a), "endsAt", "out_of_range")
+	o := p.open()
+	_, err = p.polls.Update(ctx, o.ID, domain.PollInput{Standard: ptr(false), Options: ptr([]string{"x", "y"})}, p.a)
+	fieldErr(t, err, "options", "frozen")
+	_, err = p.polls.Update(ctx, o.ID, domain.PollInput{LiveResults: ptr(true)}, p.a)
+	p.must(err)
+	_, err = p.polls.Update(ctx, o.ID, domain.PollInput{LiveResults: ptr(false)}, p.a)
+	fieldErr(t, err, "liveResults", "frozen")
+	_, err = p.polls.Update(ctx, o.ID, domain.PollInput{EndsAt: ptr(o.EndsAt.Add(-time.Hour))}, p.a)
+	fieldErr(t, err, "endsAt", "out_of_range")
+	got, err := p.polls.Update(ctx, o.ID, domain.PollInput{EndsAt: ptr(o.EndsAt.Add(24 * time.Hour)), Description: ptr("Two cameras")}, p.a)
+	if err != nil || !got.EndsAt.Equal(o.EndsAt.Add(24*time.Hour)) || got.Description != "Two cameras" || p.auditCount(domain.ActPollExtended) != 1 {
+		t.Fatalf("extend = %+v, %v", got, err)
+	}
+	if err := p.polls.Delete(ctx, o.ID, p.a); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("delete open = %v", err)
+	}
+}
+
+func TestEligibleByHouseAndStatus(t *testing.T) {
+	p := newPollEnv(t)
+	owner := p.resident("+380501000001", p.house, 5, p.owner)
+	tenant := p.resident("+380501000002", p.house, 6, p.tenant)
+	other := p.resident("+380501000003", p.houseB, 7, p.owner)
+	off := p.resident("+380501000004", p.house, 8, p.owner)
+	off.Status = domain.StatusDisabled
+	p.must(p.r.Users.Update(ctx, &off))
+	o := p.open(func(in *domain.PollInput) {
+		in.HouseIDs, in.StatusIDs = ptr([]int64{p.house.ID}), ptr([]int64{p.owner.ID})
+	})
+	for _, c := range []struct {
+		u    domain.User
+		want int
+	}{{owner, 1}, {tenant, 0}, {other, 0}, {off, 0}} {
+		units, err := p.polls.Eligible(ctx, o, c.u.ID)
+		if err != nil || len(units) != c.want {
+			t.Errorf("%s: units %+v, %v", c.u.Phone, units, err)
+		}
+	}
+	if n, _ := p.polls.EligibleUnits(ctx, o); n != 1 {
+		t.Fatalf("eligible units = %d", n)
+	}
+}
+
+func TestCastApartmentMode(t *testing.T) {
+	p := newPollEnv(t)
+	a := p.resident("+380501000001", p.house, 5, p.owner)
+	b := p.resident("+380501000002", p.house, 5, p.reg)
+	o := p.open()
+	unit := domain.PollUnit{HouseID: p.house.ID, Apartment: 5}
+	r, err := p.polls.Cast(ctx, o.ID, a.ID, unit, 1, 0, "telegram")
+	if err != nil || !r.Changed || r.Ballot.Version != 1 || r.Conflict != nil {
+		t.Fatalf("first = %+v, %v", r, err)
+	}
+	r, err = p.polls.Cast(ctx, o.ID, b.ID, unit, 2, 0, "telegram")
+	if err != nil || r.Changed || r.Conflict == nil || r.Conflict.Mask != 1 || r.Conflict.CastBy != a.ID {
+		t.Fatalf("second without seeing = %+v, %v", r, err)
+	}
+	r, err = p.polls.Cast(ctx, o.ID, b.ID, unit, 2, 1, "cabinet")
+	if err != nil || !r.Changed || r.Ballot.Version != 2 || r.Ballot.CastBy != b.ID {
+		t.Fatalf("change = %+v, %v", r, err)
+	}
+	h, _ := p.r.Polls.Changes(ctx, o.ID, unit.Key())
+	if len(h) != 2 || h[1].From != 1 || h[1].To != 2 || h[1].Via != "cabinet" {
+		t.Fatalf("history = %+v", h)
+	}
+	if p.auditCount(domain.ActPollVoteCast) != 1 || p.auditCount(domain.ActPollVoteChanged) != 1 {
+		t.Fatal("audit rows missing")
+	}
+	if got, _ := p.r.Polls.Get(ctx, o.ID); !got.Dirty {
+		t.Fatal("poll not marked dirty")
+	}
+}
+
+func TestCastSameMaskNoop(t *testing.T) {
+	p := newPollEnv(t)
+	a := p.resident("+380501000001", p.house, 5, p.owner)
+	o := p.open()
+	unit := domain.PollUnit{HouseID: p.house.ID, Apartment: 5}
+	_, err := p.polls.Cast(ctx, o.ID, a.ID, unit, 1, 0, "telegram")
+	p.must(err)
+	r, err := p.polls.Cast(ctx, o.ID, a.ID, unit, 1, 1, "telegram")
+	if err != nil || r.Changed || r.Ballot.Version != 1 || p.auditCount(domain.ActPollVoteCast)+p.auditCount(domain.ActPollVoteChanged) != 1 {
+		t.Fatalf("same = %+v, %v", r, err)
+	}
+}
+
+func TestCastPersonModeAndTwoFlats(t *testing.T) {
+	p := newPollEnv(t)
+	u := p.resident("+380501000001", p.house, 5, p.owner, p.houseB, 7, p.owner)
+	per := p.open(func(in *domain.PollInput) { in.Count = ptr(domain.CountPerson) })
+	units, _ := p.polls.Eligible(ctx, per, u.ID)
+	if len(units) != 1 || units[0] != (domain.PollUnit{UserID: u.ID}) {
+		t.Fatalf("person units = %+v", units)
+	}
+	apt := p.open()
+	units, _ = p.polls.Eligible(ctx, apt, u.ID)
+	if len(units) != 2 {
+		t.Fatalf("apartment units = %+v", units)
+	}
+	for _, unit := range units {
+		if _, err := p.polls.Cast(ctx, apt.ID, u.ID, unit, 1, 0, "telegram"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if b, _ := p.r.Polls.Ballots(ctx, apt.ID); len(b) != 2 {
+		t.Fatalf("ballots = %+v", b)
+	}
+	mine, err := p.polls.MyBallots(ctx, apt.ID, u.ID)
+	if err != nil || len(mine) != 2 || mine[0].Ballot == nil || mine[0].HouseName != "1" || mine[0].CastByName == "" {
+		t.Fatalf("MyBallots = %+v, %v", mine, err)
+	}
+}
+
+func TestCastClosedOrModuleOff(t *testing.T) {
+	p := newPollEnv(t)
+	a := p.resident("+380501000001", p.house, 5, p.owner)
+	o := p.open()
+	unit := domain.PollUnit{HouseID: p.house.ID, Apartment: 5}
+	_, err := p.modules.SetEnabled(ctx, domain.PollsCode, false, p.a)
+	p.must(err)
+	if _, err := p.polls.Cast(ctx, o.ID, a.ID, unit, 1, 0, "telegram"); !errors.Is(err, domain.ErrModuleOff) {
+		t.Fatalf("off = %v", err)
+	}
+	_, err = p.modules.SetEnabled(ctx, domain.PollsCode, true, p.a)
+	p.must(err)
+	p.must(p.polls.Close(ctx, o.ID, p.a))
+	if _, err := p.polls.Cast(ctx, o.ID, a.ID, unit, 1, 0, "telegram"); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("closed = %v", err)
+	}
+	if b, _ := p.r.Polls.Ballots(ctx, o.ID); len(b) != 0 {
+		t.Fatal("a ballot was written")
+	}
+}
+
+func TestCastMultipleMaxChoices(t *testing.T) {
+	p := newPollEnv(t)
+	a := p.resident("+380501000001", p.house, 5, p.owner)
+	o := p.open(func(in *domain.PollInput) {
+		in.Standard, in.Options, in.Multiple, in.MaxChoices = ptr(false), ptr([]string{"Sat", "Sun", "Mon"}), ptr(true), ptr(2)
+	})
+	unit := domain.PollUnit{HouseID: p.house.ID, Apartment: 5}
+	for _, bad := range []uint16{0, 0b111, 0b1000} {
+		_, err := p.polls.Cast(ctx, o.ID, a.ID, unit, bad, 0, "telegram")
+		fieldErr(t, err, "options", "invalid")
+	}
+	if _, err := p.polls.Cast(ctx, o.ID, a.ID, unit, 0b101, 0, "telegram"); err != nil {
+		t.Fatal(err)
+	}
+	single := p.open()
+	_, err := p.polls.Cast(ctx, single.ID, a.ID, unit, 0b11, 0, "telegram")
+	fieldErr(t, err, "options", "invalid")
+}
+
+func TestEligibilityAtVoteTime(t *testing.T) {
+	p := newPollEnv(t)
+	o := p.open()
+	late := p.resident("+380501000009", p.house, 9, p.owner)
+	unit := domain.PollUnit{HouseID: p.house.ID, Apartment: 9}
+	if _, err := p.polls.Cast(ctx, o.ID, late.ID, unit, 1, 0, "telegram"); err != nil {
+		t.Fatalf("late resident = %v", err)
+	}
+	rs, _ := p.r.Residencies.ListByUser(ctx, late.ID)
+	p.must(p.r.Residencies.Delete(ctx, rs[0].ID))
+	if _, err := p.polls.Cast(ctx, o.ID, late.ID, unit, 2, 1, "telegram"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("moved out = %v", err)
+	}
+	if b, _ := p.r.Polls.Ballots(ctx, o.ID); len(b) != 1 || b[0].Mask != 1 {
+		t.Fatalf("ballots = %+v", b)
+	}
+}
+
+func TestTallyRules(t *testing.T) {
+	p := newPollEnv(t)
+	var us []domain.User
+	for i, phone := range []string{"+380501000001", "+380501000002", "+380501000003", "+380501000004"} {
+		us = append(us, p.resident(phone, p.house, i+1, p.owner))
+	}
+	vote := func(o domain.Poll, i int, mask uint16) {
+		_, err := p.polls.Cast(ctx, o.ID, us[i].ID, domain.PollUnit{HouseID: p.house.ID, Apartment: i + 1}, mask, 0, "telegram")
+		p.must(err)
+	}
+	of := p.open(func(in *domain.PollInput) { in.RuleOption, in.RulePercent = ptr(0), ptr(50) })
+	vote(of, 0, 1)
+	vote(of, 1, 1)
+	vote(of, 2, 2)
+	r, err := p.polls.Tally(ctx, of)
+	if err != nil || r.Cast != 3 || r.Eligible != 4 || r.Counts[0] != 2 || r.Counts[1] != 1 || r.Passed == nil || !*r.Passed {
+		t.Fatalf("2 of 4 eligible at 50%% = %+v, %v", r, err)
+	}
+	cast := p.open(func(in *domain.PollInput) {
+		in.RuleOption, in.RulePercent, in.RuleBase = ptr(0), ptr(67), ptr(domain.RuleOfCast)
+	})
+	vote(cast, 0, 1)
+	vote(cast, 1, 1)
+	vote(cast, 2, 2)
+	if r, _ := p.polls.Tally(ctx, cast); r.Passed == nil || *r.Passed {
+		t.Fatalf("2 of 3 cast at 67%% = %+v", r)
+	}
+	if r, _ := p.polls.Tally(ctx, p.open()); r.Passed != nil {
+		t.Fatal("no rule, but a decision")
+	}
+}
+
+func TestPollsListRows(t *testing.T) {
+	p := newPollEnv(t)
+	a := p.resident("+380501000001", p.house, 5, p.owner)
+	o := p.open()
+	_, err := p.polls.Cast(ctx, o.ID, a.ID, domain.PollUnit{HouseID: p.house.ID, Apartment: 5}, 1, 0, "telegram")
+	p.must(err)
+	p.open(func(in *domain.PollInput) { in.ShowOnSite = ptr(false) })
+	p.must(p.polls.Refresh(ctx))
+	rows := p.pollRows()
+	if len(rows) != 1 || rows[0]["question"] != "Cameras in the yard?" || rows[0]["voted"] != float64(1) || rows[0]["results"] != nil {
+		t.Fatalf("open rows = %+v", rows)
+	}
+	p.must(p.polls.Close(ctx, o.ID, p.a))
+	rows = p.pollRows()
+	raw, _ := json.Marshal(rows)
+	if rows[0]["state"] != "closed" || rows[0]["results"] == nil || strings.Contains(string(raw), "Olena") || strings.Contains(string(raw), "h1a5") {
+		t.Fatalf("closed rows = %s", raw)
+	}
+}
+
+func (p *pollEnv) pollRows() []map[string]any {
+	p.t.Helper()
+	v, err := p.data.Get(ctx, domain.PollsListKey)
+	p.must(err)
+	out := []map[string]any{}
+	for _, r := range v.Rows {
+		m := map[string]any{}
+		for k, c := range r.Cells {
+			var x any
+			p.must(json.Unmarshal(c, &x))
+			m[k] = x
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func TestConcurrentCast(t *testing.T) {
+	p := newPollEnv(t)
+	a := p.resident("+380501000001", p.house, 5, p.owner)
+	b := p.resident("+380501000002", p.house, 5, p.owner)
+	o := p.open()
+	unit := domain.PollUnit{HouseID: p.house.ID, Apartment: 5}
+	var wg sync.WaitGroup
+	results := make([]domain.CastResult, 2)
+	errs := make([]error, 2)
+	for i, u := range []domain.User{a, b} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i], errs[i] = p.polls.Cast(ctx, o.ID, u.ID, unit, uint16(i+1), 0, "telegram")
+		}()
+	}
+	wg.Wait()
+	changed, conflicts := 0, 0
+	for i := range results {
+		if errs[i] != nil {
+			t.Fatalf("cast %d: %v", i, errs[i])
+		}
+		if results[i].Changed {
+			changed++
+		}
+		if results[i].Conflict != nil {
+			conflicts++
+		}
+	}
+	if changed != 1 || conflicts != 1 {
+		t.Fatalf("results = %+v", results)
+	}
+}
+
+func TestCastAfterEndsAtBeforeTick(t *testing.T) {
+	p := newPollEnv(t)
+	a := p.resident("+380501000001", p.house, 5, p.owner)
+	o := p.open()
+	p.clock.Advance(73 * time.Hour) // past ends_at, the timer has not closed it yet
+	_, err := p.polls.Cast(ctx, o.ID, a.ID, domain.PollUnit{HouseID: p.house.ID, Apartment: 5}, 1, 0, "telegram")
+	if !errors.Is(err, domain.ErrPollClosed) {
+		t.Fatalf("late vote = %v", err)
+	}
+}
+
+func TestOpenPollEditableAfterItsLabelIsDeleted(t *testing.T) {
+	p := newPollEnv(t)
+	l := p.mkLabel("residents")
+	o := p.open(func(in *domain.PollInput) { in.LabelIDs = ptr([]int64{l.ID}) })
+	p.must(p.r.Labels.Delete(ctx, l.ID))
+	got, err := p.polls.Update(ctx, o.ID, domain.PollInput{Description: ptr("New details"), EndsAt: ptr(o.EndsAt.Add(time.Hour))}, p.a)
+	if err != nil || got.Description != "New details" {
+		t.Fatalf("update = %+v, %v", got, err)
+	}
+	_, err = p.polls.Update(ctx, o.ID, domain.PollInput{Description: ptr(strings.Repeat("я", 2001))}, p.a)
+	fieldErr(t, err, "description", "too_long")
+}
+
+// countingResidencies counts per-person residency reads.
+type countingResidencies struct {
+	domain.ResidencyRepo
+	byUser *int
+}
+
+func (c countingResidencies) ListByUser(ctx context.Context, userID int64) ([]domain.Residency, error) {
+	*c.byUser++
+	return c.ResidencyRepo.ListByUser(ctx, userID)
+}
+
+func TestTurnoutReadsResidenciesOnce(t *testing.T) {
+	p := newPollEnv(t)
+	for i, phone := range []string{"+380501000001", "+380501000002", "+380501000003"} {
+		p.resident(phone, p.house, i+1, p.owner)
+	}
+	o := p.open()
+	n := 0
+	p.polls.R.Residencies = countingResidencies{ResidencyRepo: p.r.Residencies, byUser: &n}
+	got, err := p.polls.EligibleUnits(ctx, o)
+	if err != nil || got != 3 {
+		t.Fatalf("eligible = %d, %v", got, err)
+	}
+	if n != 0 {
+		t.Fatalf("read residencies person by person: %d times", n)
+	}
+}

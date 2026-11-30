@@ -46,6 +46,9 @@ machine as small as a Raspberry Pi.
 - 📰 **Feed and pages.** Post news to chats by label, and pin important announcements (shutoffs,
   meetings) in Telegram until they stop being relevant; keep the rules as numbered Markdown pages
   with stable anchors.
+- 🗳 **Polls.** Only the residents you choose vote, a flat can count as one vote, everyone votes
+  privately with the bot or in the cabinet; the chat gets a pinned announcement with the turnout
+  and the results at the end.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site and fill in data. The
   agent writes drafts; an admin publishes.

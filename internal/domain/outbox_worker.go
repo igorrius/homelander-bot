@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -31,6 +32,19 @@ type OutboxWorker struct {
 
 	wake     chan struct{}
 	lastSent map[string]time.Time
+	onSent   []sentHook
+}
+
+type sentHook struct {
+	prefix string
+	fn     func(ctx context.Context, it OutboxItem, sent SentMessage) error
+}
+
+// OnSent makes fn hear about every message sent for an origin starting with
+// prefix, with the id the messenger gave it, so a module can edit it later.
+// An error is logged, not retried. Set it before Run.
+func (w *OutboxWorker) OnSent(prefix string, fn func(ctx context.Context, it OutboxItem, sent SentMessage) error) {
+	w.onSent = append(w.onSent, sentHook{prefix, fn})
 }
 
 // NewOutboxWorker returns a worker with the default timings.
@@ -98,6 +112,9 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 	if it.Msg.Unpin != "" {
 		return w.deliverUnpin(ctx, it, now)
 	}
+	if it.Msg.Edit != "" {
+		return w.deliverEdit(ctx, it, now)
+	}
 	// A chat muted after the row was queued gets nothing. Private chats are
 	// not in the chats table and pass.
 	ch, err := w.R.Chats.GetByExternal(ctx, it.Messenger, it.To.ChatID)
@@ -125,6 +142,27 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 		if err := w.R.Pins.Add(ctx, &p); err != nil {
 			return err
 		}
+	}
+	if sent.ID != "" && (err == nil || (errors.As(err, &se) && se.Kind == SendSentWarning)) {
+		for _, h := range w.onSent {
+			if strings.HasPrefix(it.Origin, h.prefix) {
+				if herr := h.fn(ctx, it, sent); herr != nil {
+					w.Log.Warn("outbox sent hook failed", "origin", it.Origin, "err", herr)
+				}
+			}
+		}
+	}
+	return w.settle(ctx, it, err, now)
+}
+
+// deliverEdit edits a message the bot sent. Like unpinning, it is not
+// skipped in a muted chat: it changes what is there, it adds nothing.
+func (w *OutboxWorker) deliverEdit(ctx context.Context, it OutboxItem, now time.Time) error {
+	m, err := w.Messengers.Get(it.Messenger)
+	if err == nil {
+		msg := it.Msg
+		msg.Edit = ""
+		err = m.Edit(ctx, it.To, it.Msg.Edit, msg)
 	}
 	return w.settle(ctx, it, err, now)
 }

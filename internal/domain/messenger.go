@@ -18,9 +18,50 @@ type Messenger interface {
 	// Unpin unpins a message the bot pinned; nil when it is unpinned or
 	// already gone, a *SendError otherwise.
 	Unpin(ctx context.Context, to Destination, messageID string) error
+	// Edit replaces the text and buttons of a message the bot sent; nil also
+	// when nothing changed, a *SendError otherwise (SendPermanent when the
+	// message is gone).
+	Edit(ctx context.Context, to Destination, messageID string, m OutMessage) error
 	// LeaveChat makes the bot leave a chat; nil when it is already not there.
 	LeaveChat(ctx context.Context, chatID string) error
 	BotURL() string
+}
+
+// ButtonReply is what a module answers to a pressed button: a short toast
+// and what the message becomes. Keep leaves the message as it was.
+type ButtonReply struct {
+	Toast    string
+	Text     string
+	HTML     bool
+	Keyboard [][]LinkButton
+	Keep     bool
+}
+
+// ButtonHandler answers the buttons whose data starts with its prefix;
+// ErrNotFound means the data is not one of its own. messageID is the message
+// the button was under ("" when the messenger does not say).
+type ButtonHandler interface {
+	OnButton(ctx context.Context, messenger, fromExternalID, messageID, data string) (ButtonReply, error)
+}
+
+// ButtonBusy is a ButtonHandler that chooses the busy text of each press
+// itself (in the person's language); "" shows none, for presses that only
+// change what the message shows.
+type ButtonBusy interface {
+	BusyText(ctx context.Context, messenger, fromExternalID, data string) string
+}
+
+// StartHandler answers "/start <payload>" deep links in a private chat;
+// false means not taken (the bot then answers /start as usual).
+type StartHandler interface {
+	OnStart(ctx context.Context, messenger, fromExternalID, chatID, payload string) (bool, error)
+}
+
+// CommandHandler answers a private command; false means not taken (the bot
+// answers with its help). InMenu says whether the command is in the menu now.
+type CommandHandler interface {
+	OnCommand(ctx context.Context, messenger, fromExternalID, chatID string) (bool, error)
+	InMenu(ctx context.Context) bool
 }
 
 // SentMessage is what a messenger posted.

@@ -41,7 +41,7 @@ func TestRegisterOptionsHidesArchived(t *testing.T) {
 	houses := v["houses"].([]any)
 	statuses := v["statuses"].([]any)
 	h := houses[0].(map[string]any)
-	if len(houses) != 1 || h["name"] != "1" || h["apartmentFrom"] != float64(1) || h["apartmentTo"] != float64(10) || len(statuses) != 2 {
+	if len(houses) != 1 || h["name"] != "1" || h["apartmentFrom"] != float64(1) || h["apartmentTo"] != float64(10) || len(statuses) != 3 {
 		t.Errorf("options = %v", v)
 	}
 	if names := statuses[0].(map[string]any)["names"].(map[string]any); names["uk"] != "Власник" {

@@ -44,6 +44,8 @@ type Repos struct {
 	SimplePages    SimplePageRepo
 	// Pins are the messages the bot pinned.
 	Pins PinRepo
+	// Polls are the polls module's polls, ballots and messages.
+	Polls PollRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

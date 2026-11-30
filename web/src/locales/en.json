@@ -76,7 +76,8 @@
       "feed": "Feed",
       "backups": "Backups",
       "penalties": "Penalties",
-      "simplePages": "Pages"
+      "simplePages": "Pages",
+      "polls": "Polls"
     },
     "applications": {
       "title": "Applications",
@@ -1128,6 +1129,140 @@
         "noHistory": "Not sent yet.",
         "pinned": "pinned"
       }
+    },
+    "polls": {
+      "title": "Polls",
+      "description": "Residents vote: privately with the bot in Telegram and in the cabinet.",
+      "newPoll": "New poll",
+      "back": "Back to polls",
+      "tabs": {
+        "open": "Open",
+        "drafts": "Drafts",
+        "finished": "Finished"
+      },
+      "state": {
+        "draft": "Draft",
+        "open": "Open",
+        "closed": "Closed",
+        "cancelled": "Cancelled"
+      },
+      "list": {
+        "created": "Created {{date}}",
+        "ends": "Until {{date}}",
+        "turnout": {
+          "apartment": "{{voted}} / {{eligible}} apartments",
+          "person": "{{voted}} / {{eligible}} people"
+        },
+        "empty": {
+          "open": "No polls right now",
+          "drafts": "No drafts",
+          "finished": "No finished polls yet"
+        },
+        "emptyHint": "Create one with New poll."
+      },
+      "form": {
+        "titleNew": "New poll",
+        "titleDraft": "Draft poll",
+        "question": "Question",
+        "description": "Description",
+        "descriptionHint": "Optional: details, price, links.",
+        "answers": "Answers",
+        "standardAnswers": "Standard: For / Against",
+        "ownAnswers": "Own answers",
+        "answer": "Answer {{n}}",
+        "removeAnswer": "Remove answer",
+        "addAnswer": "Add answer",
+        "multiple": "Several can be chosen",
+        "maxChoices": "At most",
+        "maxChoicesHint": "0: no limit",
+        "for": "For",
+        "against": "Against",
+        "whoVotes": "Who votes",
+        "statuses": "Statuses",
+        "statusesHint": "Residents with the ticked statuses vote.",
+        "houses": "Houses",
+        "housesHint": "Empty: every house.",
+        "allHouses": "Every house",
+        "count": "How votes count",
+        "countApartment": "1 apartment = 1 vote",
+        "countApartmentHint": "Anyone of the apartment may vote; the last vote counts.",
+        "countPerson": "1 person = 1 vote",
+        "when": "End and chats",
+        "endsAt": "Ends",
+        "endsAtHint": "At most 90 days after publishing.",
+        "labels": "Announce in chats",
+        "labelsHint": "The chats and topics of these labels get a pinned announcement with the turnout.",
+        "labelsPlaceholder": "No chat announcement",
+        "results": "Results",
+        "liveResults": "Show results while voting",
+        "liveResultsHint": "Otherwise only the turnout shows until the end.",
+        "openVote": "Open vote",
+        "openVoteHint": "Residents see how each apartment voted (no names).",
+        "openVotePerson": "Only with 1 apartment = 1 vote.",
+        "showOnSite": "Show on the site",
+        "showOnSiteHint": "The results go into the data table polls.list.",
+        "rule": "Decision rule",
+        "ruleHint": "For example: For needs more than half of all apartments.",
+        "ruleOption": "Answer",
+        "rulePercent": "At least",
+        "ruleBase": "Of",
+        "ruleOfEligible": "everyone who may vote",
+        "ruleOfCast": "those who voted",
+        "delete": "Delete",
+        "deleteConfirm": "Delete this draft for good?",
+        "saveDraft": "Save draft",
+        "publish": "Publish",
+        "publishConfirm": "Publish? Voters get a ballot in the bot, and the chats of the labels ({{labels}}) a pinned announcement. After publishing, answers and rules cannot change.",
+        "publishConfirmNoChats": "Publish? Voters get a ballot in the bot. After publishing, answers and rules cannot change."
+      },
+      "page": {
+        "person": "Person",
+        "apartment": "Apartment",
+        "vote": "Vote",
+        "castBy": "By",
+        "castAt": "When",
+        "flat": "{{house}}, apt {{apartment}}",
+        "history": "Changes: {{count}}",
+        "via": {
+          "telegram": "Telegram",
+          "cabinet": "cabinet"
+        },
+        "ballots": "Votes",
+        "exportCsv": "Export CSV",
+        "noBallots": "Nobody has voted yet.",
+        "delivery": "Delivery to Telegram",
+        "change": "What can still change",
+        "frozenHint": "Answers, who votes and how votes count are fixed: people already voted on them.",
+        "extend": "Ends",
+        "extendHint": "The end can only move later.",
+        "cancel": "Cancel poll",
+        "cancelText": "The results will not count, the announcement is unpinned, and the chats get a message with the reason.",
+        "cancelReason": "Reason",
+        "cancelConfirm": "Cancel the poll",
+        "countMode": {
+          "apartment": "1 apartment = 1 vote",
+          "person": "1 person = 1 vote"
+        },
+        "endsAt": "Ends {{date}}",
+        "closedAt": "Closed {{date}}",
+        "turnout": {
+          "apartment": "apartments voted",
+          "person": "people voted"
+        },
+        "houseTurnout": "{{house}}: {{voted}} of {{eligible}}",
+        "results": "Results",
+        "adminsOnly": "Only admins see them now; residents see them at the end.",
+        "close": "Close now",
+        "closeConfirm": "Close the voting now? The results are fixed and go to the chats.",
+        "cancelledNote": "The poll was cancelled: {{reason}}",
+        "passed": "Decision passed",
+        "failed": "Decision not passed",
+        "search": "Apartment or name",
+        "allHouses": "All houses",
+        "allAnswers": "All answers",
+        "shown": "Showing {{shown}} / {{total}}",
+        "noMatch": "Nothing found."
+      }
     }
   },
   "notFound": {
@@ -1328,6 +1463,17 @@
         "published": "Page edition published",
         "unpublished": "Page unpublished",
         "sent": "Page link sent to chats"
+      },
+      "poll": {
+        "created": "Poll created",
+        "updated": "Poll changed",
+        "published": "Poll published",
+        "extended": "Poll extended",
+        "closed": "Poll closed",
+        "cancelled": "Poll cancelled",
+        "deleted": "Poll deleted",
+        "vote_cast": "Vote in a poll",
+        "vote_changed": "Vote changed in a poll"
       }
     }
   },
@@ -1351,7 +1497,8 @@
       "label": "Cabinet sections",
       "home": "My home",
       "site": "Site",
-      "feed": "News"
+      "feed": "News",
+      "polls": "Polls"
     },
     "home": {
       "greeting": "Hello, {{name}}!",
@@ -1429,6 +1576,55 @@
           "too_long": "1000 characters at most."
         }
       }
+    },
+    "polls": {
+      "title": "Polls",
+      "subtitle": "Votes of your community.",
+      "tabs": {
+        "open": "Open",
+        "finished": "Finished"
+      },
+      "yourTurn": "Waiting for your vote",
+      "state": {
+        "open": "Open",
+        "closed": "Closed",
+        "cancelled": "Cancelled"
+      },
+      "until": "Until {{date}}",
+      "closed": "Closed {{date}}",
+      "turnout": {
+        "apartment": "Apartments voted: {{voted}} of {{eligible}}",
+        "person": "People voted: {{voted}} of {{eligible}}"
+      },
+      "empty": {
+        "open": "No polls right now",
+        "finished": "No finished polls yet"
+      },
+      "flat": "{{house}}, apartment {{apartment}}",
+      "yourVote": "Your vote: {{answer}}",
+      "castBy": "{{name}}, {{date}}",
+      "change": "Change vote",
+      "pickMax": "Choose up to {{count}} answers.",
+      "pickAny": "Choose every answer that fits.",
+      "vote": "Vote",
+      "changeTitle": "The apartment already voted",
+      "alreadyVoted": "Your apartment already voted: «{{answer}}» ({{name}}, {{date}}).",
+      "changeTo": "Change the apartment's vote to «{{answer}}»?",
+      "changeConfirm": "Yes, change it",
+      "count": {
+        "apartment": "1 apartment = 1 vote",
+        "person": "1 person = 1 vote"
+      },
+      "who": "Voting: {{who}}",
+      "cancelled": "The poll was cancelled: {{reason}}",
+      "resultsLater": "The results show when voting ends.",
+      "cannotVote": "You cannot vote in this poll, but you can follow its turnout and results.",
+      "byFlat": "How the apartments voted",
+      "back": "Back to polls",
+      "waiting": "Waiting for your vote",
+      "all": "All polls",
+      "searchFlat": "Apartment number",
+      "noFlat": "No apartment with this number voted."
     }
   },
   "modules": {
@@ -1443,6 +1639,10 @@
     "pages": {
       "name": "Pages",
       "description": "Simple text pages in the site's design at /p/…: house chat rules, useful contacts, how-tos. Written in Markdown by hand or by an AI agent, with editions and history. The bot posts the rules link to chats."
+    },
+    "polls": {
+      "name": "Polls",
+      "description": "Residents vote in the bot and the cabinet: only the people you choose vote, a flat can count as one vote, the chat gets a pinned announcement with the turnout, and the results at the end."
     }
   },
   "simplePage": {
@@ -1456,5 +1656,9 @@
     "copied": "Link copied",
     "residentsOnly": "This page is for residents only.",
     "residentsOnlyHint": "If you live here, ask an admin to confirm your account."
+  },
+  "polls": {
+    "passed": "Decision passed",
+    "failed": "Decision not passed"
   }
 }

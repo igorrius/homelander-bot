@@ -1,5 +1,6 @@
 import type { AdminModule, AdminPost, AdminUser, CabinetModule, CabinetPost, Chat, DataItem, DataRow, House, Label, Me, MyHome, RegisterOptions, ResidencyStatus, Site, UserCard } from '../api/types'
 import type { Penalty } from '../api/penalties'
+import type { AdminPoll, CabinetPoll } from '../api/polls'
 
 // Synthetic data only: no real names, phones or addresses.
 export const site: Site = {
@@ -176,5 +177,43 @@ export function penalty(over: Partial<Penalty> = {}): Penalty {
     chats: [{ id: 70, chatId: 2, title: 'Our yard', state: 'active', endsAt: '2026-11-28T12:00:00Z', liftedAt: null, liftedBy: null, liftReason: '' }],
     startsAt: '2026-11-27T12:00:00Z', endsAt: '2026-11-28T12:00:00Z', note: 'rude', issuedBy: { id: 1, name: 'Adam Admin' },
     issuedVia: 'telegram', createdAt: '2026-11-27T12:00:00Z', rule: null, confirmBy: null, annulledAt: null, ...over,
+  }
+}
+
+/** The polls module in the admin "Modules" section (on by default). */
+export function pollsModule(over: Partial<AdminModule> = {}): AdminModule {
+  return {
+    code: 'polls', nameKey: 'modules.polls.name', descriptionKey: 'modules.polls.description', enabled: true, defaultEnabled: true,
+    updatedAt: null, updatedBy: null, ...over,
+  }
+}
+
+export const pollsCabinetModule: CabinetModule = {
+  code: 'polls',
+  nav: [{ key: 'polls', path: '/my/polls', labelKey: 'cabinet.nav.polls', icon: 'poll' }],
+}
+
+/** A poll as admins see it: an open standard For/Against poll by default. */
+export function adminPoll(over: Partial<AdminPoll> = {}): AdminPoll {
+  return {
+    id: 7, question: 'Cameras in the yard?', description: '', standard: true,
+    options: [{ index: 0, text: 'За' }, { index: 1, text: 'Проти' }], multiple: false, maxChoices: 0,
+    houseIds: [], statusIds: [1], labelIds: [1], count: 'apartment', endsAt: '2026-12-05T18:00:00Z',
+    liveResults: false, openVote: false, showOnSite: true, ruleOption: null, rulePercent: 0, ruleBase: 'eligible',
+    state: 'open', publishedAt: '2026-11-30T10:00:00Z', closedAt: null, cancelReason: '',
+    result: { counts: [3, 1], cast: 4, eligible: 10, passed: null }, houses: [{ houseId: 1, name: '1', voted: 4, eligible: 10 }],
+    createdAt: '2026-11-30T09:00:00Z', updatedAt: '2026-11-30T10:00:00Z', createdBy: { id: 1, name: 'Adam Admin' }, updatedBy: null,
+    delivery: { pending: 0, sent: 11, failed: 0 }, deliveries: [], ...over,
+  }
+}
+
+/** A poll as the cabinet shows it: open, the resident's flat has not voted. */
+export function cabinetPoll(over: Partial<CabinetPoll> = {}): CabinetPoll {
+  return {
+    id: 7, question: 'Cameras in the yard?', description: 'Two cameras at the gate', options: [{ index: 0, text: 'За' }, { index: 1, text: 'Проти' }],
+    multiple: false, maxChoices: 0, count: 'apartment', statuses: ['Власник'], houses: [], endsAt: '2026-12-05T18:00:00Z', state: 'open',
+    closedAt: null, cancelReason: '', liveResults: false, openVote: false, voted: 4, eligible: 10, results: null,
+    ruleOption: null, rulePercent: 0, ruleBase: 'eligible', myTurn: true,
+    mine: [{ unit: 'h1a3', houseName: '1', apartment: 3, options: null, version: 0, castByName: '', castByMe: false, castAt: null }], ...over,
   }
 }

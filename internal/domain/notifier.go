@@ -152,6 +152,31 @@ func (n *Notifier) SendToLabels(ctx context.Context, labelIDs []int64, m OutMess
 	return ids, nil
 }
 
+// SendToLabelChats is SendToLabels for the chats and topics only: people
+// carrying the labels get nothing.
+func (n *Notifier) SendToLabelChats(ctx context.Context, labelIDs []int64, m OutMessage, origin string) ([]int64, error) {
+	var ids []int64
+	seen := map[destination]bool{}
+	for _, labelID := range labelIDs {
+		dests, err := n.resolve(ctx, labelID)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range dests {
+			if d.user != 0 || seen[d] {
+				continue
+			}
+			seen[d] = true
+			id, err := n.add(ctx, d, m, origin, &labelID, nil)
+			if err != nil {
+				return nil, err
+			}
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
 // SendPrivate queues m for a person's private chat with the bot, also for
 // people who are not registered (the chat id is their messenger id).
 func (n *Notifier) SendPrivate(ctx context.Context, messenger, chatID string, m OutMessage, origin string) (int64, error) {
@@ -167,6 +192,13 @@ func (n *Notifier) SendToUser(ctx context.Context, userID int64, m OutMessage, o
 	c := chans[0]
 	_, err = n.add(ctx, destination{c.Type, Destination{ChatID: c.ChatID}, userID}, m, origin, nil, &userID)
 	return err == nil, err
+}
+
+// Edit queues an edit of a message the bot sent at to (its messenger id).
+func (n *Notifier) Edit(ctx context.Context, messenger string, to Destination, messageID string, m OutMessage, origin string) error {
+	m.Edit = messageID
+	_, err := n.add(ctx, destination{messenger, to, 0}, m, origin, nil, nil)
+	return err
 }
 
 func (n *Notifier) testMessage(ctx context.Context) OutMessage {

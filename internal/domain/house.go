@@ -84,4 +84,6 @@ type ResidencyRepo interface {
 	Get(ctx context.Context, id int64) (Residency, error)
 	Delete(ctx context.Context, id int64) error
 	ListByUser(ctx context.Context, userID int64) ([]Residency, error)
+	// List returns every residency, by user and id.
+	List(ctx context.Context) ([]Residency, error)
 }

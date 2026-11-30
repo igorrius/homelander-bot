@@ -1,4 +1,4 @@
-import { IconHome, IconNews, IconPuzzle, type Icon } from '@tabler/icons-react'
+import { IconChartBar, IconHome, IconNews, IconPuzzle, type Icon } from '@tabler/icons-react'
 import { useMyModules } from '../api/modules'
 
 /** One entry of the cabinet navigation (sidebar on wide screens, bottom bar on phones). */
@@ -20,6 +20,7 @@ export const baseSections: readonly CabinetSection[] = [
 /** Icons the API names for module sections; an unknown name gets the generic module icon. */
 const moduleIcons: Record<string, Icon> = {
   news: IconNews,
+  poll: IconChartBar,
 }
 
 /**

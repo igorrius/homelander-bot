@@ -23,6 +23,12 @@ type sentTo struct {
 	ID  string // the message id Send returned
 }
 
+type edited struct {
+	To        domain.Destination
+	MessageID string
+	Msg       domain.OutMessage
+}
+
 type unpinned struct {
 	To        domain.Destination
 	MessageID string
@@ -41,6 +47,8 @@ type fakeMessenger struct {
 	n            int // messages sent so far: the next id is n+1
 	unpins       []unpinned
 	unpinErrs    []error // returned by Unpin one per call, in order
+	edits        []edited
+	editErrs     []error // returned by Edit one per call, in order
 	files        []sentFile
 	left         []string
 	leaveErr     error
@@ -119,6 +127,27 @@ func (f *fakeMessenger) Unpin(_ context.Context, to domain.Destination, messageI
 	}
 	f.unpins = append(f.unpins, unpinned{to, messageID})
 	return nil
+}
+
+// Edit records the edit; it takes errors from editErrs.
+func (f *fakeMessenger) Edit(_ context.Context, to domain.Destination, messageID string, m domain.OutMessage) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.editErrs) > 0 {
+		err := f.editErrs[0]
+		f.editErrs = f.editErrs[1:]
+		if err != nil {
+			return err
+		}
+	}
+	f.edits = append(f.edits, edited{to, messageID, m})
+	return nil
+}
+
+func (f *fakeMessenger) editsMade() []edited {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]edited(nil), f.edits...)
 }
 
 func (f *fakeMessenger) unpinnedMsgs() []unpinned {

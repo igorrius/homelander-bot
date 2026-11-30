@@ -3,6 +3,7 @@ import { FeedCard } from '../pages/cabinet/FeedCard'
 import { InstallCard } from '../pages/cabinet/InstallCard'
 import { MyHomeCard } from '../pages/cabinet/MyHomeCard'
 import { PenaltiesCard } from '../pages/cabinet/PenaltiesCard'
+import { PollsHomeCard } from '../pages/cabinet/PollsHomeCard'
 import { ProfileCard } from '../pages/cabinet/ProfileCard'
 import { SimplePagesCard } from '../pages/cabinet/SimplePagesCard'
 
@@ -18,6 +19,7 @@ export interface HomeCard {
  */
 export const cabinetHomeCards: readonly HomeCard[] = [
   { key: 'feed', Component: FeedCard },
+  { key: 'polls', Component: PollsHomeCard },
   { key: 'penalties', Component: PenaltiesCard },
   { key: 'pages', Component: SimplePagesCard },
   { key: 'install', Component: InstallCard },

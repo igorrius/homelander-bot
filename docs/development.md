@@ -69,6 +69,16 @@ The Vite dev server proxies `/api` and `/healthz` to `localhost:8080`. The sessi
 - Locally the bot uses long polling (`TELEGRAM_UPDATES=polling`); on Railway use `webhook`. The
   webhook path is derived from `APP_SECRET`, and Telegram's calls must carry `TELEGRAM_WEBHOOK_SECRET`.
 
+### Trying polls with a test bot
+
+`scripts/try-polls.sh` runs everything a poll needs against your test bot in one command: it
+builds, starts Homelander on `http://localhost:8088` with long polling, signs you in (your phone and
+a code from the bot), makes you an owner of apartment 1 of a test house, puts the label
+`test-polls` on the test group you add the bot to (optional: without one the poll goes only to the
+bot), publishes a 15-minute poll, and prints what to check. It asks for the token without showing it (Enter alone takes it from the clipboard; a pasted
+BotFather message works too) and never stores it; the data stays in
+`~/.cache/homelander-try-polls` between runs (`--fresh` starts over). Needs `curl` and `jq`.
+
 ## Resident cabinet and PWA
 
 - `/my` is the resident cabinet (`web/src/pages/cabinet/`). Its navigation comes from
