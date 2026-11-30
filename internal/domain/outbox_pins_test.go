@@ -209,7 +209,7 @@ func TestNotifierUnpinQueuesOncePerPlace(t *testing.T) {
 	c.enqueueMsg(superGroup, "", "feed:1", pinMsg)
 	c.enqueueMsg(superGroup, "", "feed:1", pinMsg)
 	c.drain(w)
-	c.enqueueMsg(oldGroup, "", "feed:1", pinMsg)                       // still pending
+	c.enqueueMsg(oldGroup, "", "feed:1", pinMsg)                        // still pending
 	c.enqueueMsg(oldGroup, "7", "feed:1", domain.OutMessage{Text: "x"}) // pending, not a pin
 	n, err := c.notifier().Unpin(ctx, "feed:1")
 	if err != nil || n != 2 {
