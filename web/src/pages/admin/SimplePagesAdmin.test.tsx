@@ -1,17 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { AdminModule, SimplePageItem, SimpleVersion } from '../../api/types'
+import type { SimplePageItem, SimpleVersion } from '../../api/types'
 import { i18n } from '../../i18n'
 import { suggestSlug } from '../../lib/slug'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes, chat, feedModule, yard } from '../../test/fixtures'
+import { adminRoutes, chat, feedModule, pagesModule, yard } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
-
-const pagesModule = (over: Partial<AdminModule> = {}): AdminModule => ({
-  code: 'pages', nameKey: 'modules.pages.name', descriptionKey: 'modules.pages.description', enabled: true, defaultEnabled: true,
-  updatedAt: null, updatedBy: null, ...over,
-})
 
 const item = (over: Partial<SimplePageItem> = {}): SimplePageItem => ({
   id: 1, slug: 'rules', visibility: 'public', title: 'Правила чату', createdAt: '2026-11-27T10:00:00Z', updatedAt: '2026-11-28T10:00:00Z',

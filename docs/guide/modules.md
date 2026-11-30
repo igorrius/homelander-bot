@@ -1,7 +1,8 @@
 # Modules
 
 Features beyond the core are built-in **modules**. **Settings → Modules** lists them, each with an
-on/off switch, whether it is on by default, and who changed it last.
+on/off switch, whether it is on by default, who changed it last, and an **Open** button to the
+module's own admin page.
 
 | Module | Default | What it does |
 |---|---|---|
