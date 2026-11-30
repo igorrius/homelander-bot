@@ -140,6 +140,22 @@ const (
 // FeedPostTarget is the audit target of a feed post.
 func FeedPostTarget(id int64) string { return "feed_post:" + strconv.FormatInt(id, 10) }
 
+// Polls (module "polls") audit actions.
+const (
+	ActPollCreated     = "poll.created"
+	ActPollUpdated     = "poll.updated"
+	ActPollPublished   = "poll.published"
+	ActPollExtended    = "poll.extended"
+	ActPollClosed      = "poll.closed"
+	ActPollCancelled   = "poll.cancelled"
+	ActPollDeleted     = "poll.deleted"
+	ActPollVoteCast    = "poll.vote_cast"
+	ActPollVoteChanged = "poll.vote_changed"
+)
+
+// PollTarget is the audit target of a poll.
+func PollTarget(id int64) string { return "poll:" + strconv.FormatInt(id, 10) }
+
 // Simple pages (module "pages") audit actions.
 const (
 	ActPagesPageCreated  = "pages.page_created"
