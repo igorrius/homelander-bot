@@ -35,6 +35,9 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer) error
 	addr := fs.String("addr", "127.0.0.1:8090", "listen address")
 	lang := fs.String("lang", "uk", "language of the demo content: uk or en")
 	dir := fs.String("dir", "", "data folder (default: a new temporary folder, removed on exit)")
+	// A public-looking address keeps the screenshots free of the "works only on this computer"
+	// warning; the demo itself is still served on addr.
+	publicURL := fs.String("public-url", "https://homes.example.org", "PUBLIC_URL the demo pretends to have")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -54,7 +57,7 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer) error
 	secret := make([]byte, 32)
 	_, _ = rand.Read(secret)
 	env := map[string]string{
-		"APP_SECRET": hex.EncodeToString(secret), "PUBLIC_URL": "http://localhost:" + port,
+		"APP_SECRET": hex.EncodeToString(secret), "PUBLIC_URL": *publicURL,
 		"TELEGRAM_BOT_TOKEN": "1:demo", "HTTP_ADDR": *addr, "DATABASE_PATH": *dir + "/homelander.db",
 		"BOOTSTRAP_ADMIN_PHONE": demoAdminPhone, "DEFAULT_LOCALE": *lang, "UPDATE_CHECK_DISABLED": "true",
 		"LOG_LEVEL": "error",

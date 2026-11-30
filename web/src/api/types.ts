@@ -58,6 +58,8 @@ export interface Site {
   defaultLocale: Locale
   botUrl: string
   registerUrl: string
+  /** PUBLIC_URL opens only on the server's own computer (localhost), not on residents' phones. */
+  publicUrlLocal: boolean
   /** The published home page, framed under our header; null shows the built-in page. */
   pageUrl: string | null
   /** Site paths of the published pages ("/", "/contacts"); [] when nothing is published. */

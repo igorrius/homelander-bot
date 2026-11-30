@@ -72,6 +72,26 @@ function SetupChecklist() {
   )
 }
 
+const noDomainGuide = 'https://igorrius.github.io/homelander-bot/'
+
+/** Shown while PUBLIC_URL opens only on this computer: the bot's links don't reach residents. */
+function LocalAddressWarning() {
+  const { t, i18n } = useTranslation()
+  const site = useSite()
+  if (!site.data?.publicUrlLocal) return null
+  const href = noDomainGuide + (i18n.language.startsWith('uk') ? 'uk/' : '') + 'no-domain'
+  return (
+    <Alert color="yellow" variant="light" title={t('admin.overview.localUrl.title')}>
+      <Stack gap="xs">
+        <Text size="sm">{t('admin.overview.localUrl.text')}</Text>
+        <Anchor href={href} target="_blank" rel="noreferrer" size="sm">
+          {t('admin.overview.localUrl.link')}
+        </Anchor>
+      </Stack>
+    </Alert>
+  )
+}
+
 /** Shown when backups are off or none succeeded lately. */
 function BackupWarning() {
   const { t } = useTranslation()
@@ -130,6 +150,7 @@ export function OverviewPage() {
   return (
     <Stack>
       <PageHeader icon={IconLayoutDashboard} title={t('admin.overview.title')} description={t('admin.overview.hint')} />
+      <LocalAddressWarning />
       <SetupChecklist />
       <BackupWarning />
       <SimpleGrid cols={{ base: 2, md: 4 }}>

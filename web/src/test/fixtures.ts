@@ -8,6 +8,7 @@ export const site: Site = {
   defaultLocale: 'uk',
   botUrl: 'https://t.me/test_bot',
   registerUrl: 'http://localhost/register',
+  publicUrlLocal: false,
   pageUrl: null,
   pages: [],
   homeItems: [],
