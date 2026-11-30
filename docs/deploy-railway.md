@@ -1,7 +1,55 @@
 # Deploying on Railway
 
 One Homelander deployment serves one community: one Railway project with one service and one
-volume. The repository is public, so nothing about a particular deployment goes into it:
+volume. There are two ways to set it up:
+
+- **[One click](#one-click)** from the Railway template — recommended. No terminal, no files: you
+  paste the bot token and your phone and press Deploy.
+- **[Infrastructure as code](#infrastructure-as-code)** with the Railway CLI — for the project's
+  own community and for those who want to build from `main`.
+
+To run on your own server instead, see [deploy-docker.md](deploy-docker.md).
+
+## Cost {#cost}
+
+Railway's trial gives the first 30 days free. After that the **Hobby** plan, $5 a month, covers one
+community with room to spare. The Free plan puts a service to sleep when nobody uses it, and a
+sleeping service makes no scheduled backups, so it does not suit a live community. These are
+Railway's prices, not ours: check [railway.com/pricing](https://railway.com/pricing) for the
+current ones.
+
+## One click {#one-click}
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RBf7kI?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
+
+The template runs the newest release image `ghcr.io/igorrius/homelander-bot:0.1` with a volume at
+`/data`, a `*.up.railway.app` domain, a health check and generated secrets.
+
+1. **Create the bot** as in [step 1](#1-create-the-production-bot) below: `/newbot` in @BotFather,
+   then `/setprivacy` → your bot → **Disable**.
+2. **Press Deploy on Railway** (the button above), sign in to Railway, then **Configure** the
+   `homelander` service:
+   - `TELEGRAM_BOT_TOKEN`: the token from @BotFather;
+   - `BOOTSTRAP_ADMIN_PHONE`: your phone, e.g. `+380…`; it becomes the first admin.
+
+   Leave the other variables as they are: `APP_SECRET` and `TELEGRAM_WEBHOOK_SECRET` are generated
+   for you, and `PUBLIC_URL` follows the service's domain. Press **Deploy**.
+3. **Check** that the deployment is **Active**, and that `https://<domain>/healthz` answers
+   `{"status":"ok"}`. The domain is on the service's **Deployments** tab.
+4. **Become the first admin** ([step 8](#8-become-the-first-admin)), turn on
+   [backups](#6-backups) and [configure the community](#9-configure-the-community).
+
+**Updates.** The template turns on Railway's image auto-updates: when a patch release of 0.1 comes
+out, Railway installs it at night (02:00–06:00 UTC). A new minor release (0.2, …) may need
+something from you, so it is never installed by itself: read its upgrade notes, then change the
+image tag in the service's **Settings → Source**. See [upgrading.md](upgrading.md).
+
+**Your own domain.** Service → **Settings → Networking → Custom Domain**, then set `PUBLIC_URL` to
+`https://<your domain>` and redeploy.
+
+## Infrastructure as code {#infrastructure-as-code}
+
+The repository is public, so nothing about a particular deployment goes into it:
 
 - the infrastructure lives in `.railway/railway.ts`, which is **git-ignored** — you create it from
   the template [`docs/railway.example.ts`](https://github.com/igorrius/homelander-bot/blob/main/docs/railway.example.ts) and keep it on your computer;
@@ -14,8 +62,6 @@ Choose where the service comes from (the `source` constant in step 3):
   move to a new minor when you choose. See [upgrading.md](upgrading.md).
 - **`main`** (`source = "github"`): Railway builds every merge to `main`. It follows development
   as it happens; this is how the project's own community runs.
-
-To run on your own server instead, see [deploy-docker.md](deploy-docker.md).
 
 ## What you need
 
@@ -156,7 +202,10 @@ losing the volume's contents.
 
 ## Updating
 
-- **From a release:** Railway installs new patches of your minor line by itself. To move to a new
+- **From the template:** patches install by themselves at night. To move to a new minor, read its
+  upgrade notes, take a backup, then change the image tag in the service's **Settings → Source**,
+  for example `:0.1` → `:0.2`. See [upgrading.md](upgrading.md).
+- **From a release with `.railway/railway.ts`:** Railway installs new patches of your minor line by itself. To move to a new
   minor, read its upgrade notes, take a backup, change `imageTag`, then run `railway config plan`
   and `railway config apply`. The steps are in [upgrading.md](upgrading.md).
 - **From `main`:** every merge into `main` deploys automatically once the GitHub checks pass.

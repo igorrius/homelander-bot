@@ -7,7 +7,7 @@ From nothing to a working community in about half an hour.
 - **A Telegram bot.** Create it in [@BotFather](https://t.me/BotFather) with `/newbot`, then turn
   privacy mode off (`/setprivacy` → **Disable**) so the bot sees group messages.
 - **A place to run it.** Any 64-bit Linux machine with Docker (a VPS, a home server, a Raspberry Pi
-  4/5), or a Railway account.
+  4/5), or a Railway account for the one-click install.
 - **A public HTTPS address.** Residents open login and registration links from Telegram. A reverse
   proxy such as Caddy, or a tunnel for a machine behind NAT, gives you one; with no domain of your
   own, see [Without your own domain](no-domain.md).
@@ -15,12 +15,12 @@ From nothing to a working community in about half an hour.
 
 ## Choose how to run it
 
-| | [Docker Compose](deploy-docker.md) | [Railway](deploy-railway.md) |
+| | [Docker Compose](deploy-docker.md) | [Railway, one click](deploy-railway.md#one-click) |
 |---|---|---|
 | Where | Your own server or a Raspberry Pi | Railway's cloud |
 | HTTPS | You put Caddy or a tunnel in front | Railway gives a domain |
 | Updates | `docker compose pull && docker compose up -d` | Patches install by themselves |
-| Cost | Your hardware | Railway's pricing |
+| Cost | Your hardware | 30 days free, then $5 a month ([details](deploy-railway.md#cost)) |
 
 Each [release](https://github.com/igorrius/homelander-bot/releases) also has a single binary for
 Linux (`amd64`, `arm64`) and macOS (`arm64`), with the web app built in. See

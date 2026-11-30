@@ -68,8 +68,19 @@
 
 ## Швидкий старт
 
-Вам знадобиться бот від [@BotFather](https://t.me/BotFather) (з вимкненим режимом приватності),
-Linux-машина з Docker і публічна адреса HTTPS.
+Вам знадобиться бот від [@BotFather](https://t.me/BotFather) з вимкненим режимом приватності
+(`/setprivacy` → **Disable**) і телефон із Telegram.
+
+**В один клік на Railway** — без сервера й терміналу:
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RBf7kI?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
+
+Вставте токен бота й свій телефон, натисніть **Deploy**. Перші 30 днів на Railway безкоштовні, далі
+вистачає тарифу Hobby ($5 на місяць); ціни встановлює Railway, актуальні — на
+[railway.com/pricing](https://railway.com/pricing). Покроково:
+[Railway → В один клік](https://igorrius.github.io/homelander-bot/uk/deploy-railway#one-click).
+
+**На власному сервері** — Linux-машина з Docker і публічна адреса HTTPS:
 
 ```bash
 mkdir ~/homelander && cd ~/homelander
@@ -84,7 +95,7 @@ docker compose up -d
 | Де запускати | Інструкція |
 |---|---|
 | Ваш сервер або Raspberry Pi (Docker Compose) | [deploy-docker](https://igorrius.github.io/homelander-bot/uk/deploy-docker) |
-| Railway | [deploy-railway](https://igorrius.github.io/homelander-bot/uk/deploy-railway) |
+| Railway, в один клік | [deploy-railway](https://igorrius.github.io/homelander-bot/uk/deploy-railway#one-click) |
 | Вдома, без домену | [no-domain](https://igorrius.github.io/homelander-bot/uk/no-domain) |
 | Один бінарний файл | [без Docker](https://igorrius.github.io/homelander-bot/uk/deploy-docker#without-docker) |
 
