@@ -180,3 +180,25 @@ func TestFeedPostsKeepsPinnedBeyond20(t *testing.T) {
 		t.Errorf("everyday row has until: %+v", rs[0])
 	}
 }
+
+func TestFeedRelevantUntilRoundsToTheMinute(t *testing.T) {
+	f := newFeedEnv(t, "https://example.com")
+	at := f.clock.t.Add(time.Hour + 42*time.Second + 5)
+	p := f.importantDraft("water", &at)
+	if want := at.Truncate(time.Minute); !p.RelevantUntil.Equal(want) {
+		t.Fatalf("relevantUntil = %v; want %v", p.RelevantUntil, want)
+	}
+	// The same minute with other seconds is no change.
+	same := at.Add(-30 * time.Second)
+	before := f.auditCount(domain.ActFeedPostUpdated)
+	if _, err := f.feed.Update(ctx, p.ID, domain.PostInput{Body: "water", RelevantUntil: &domain.OptionalTime{At: &same}}, f.a); err != nil {
+		t.Fatal(err)
+	}
+	if f.auditCount(domain.ActFeedPostUpdated) != before {
+		t.Error("same minute counted as a change")
+	}
+	// A time later in the current minute rounds into the past.
+	soon := f.clock.t.Add(30 * time.Second)
+	_, err := f.feed.Create(ctx, domain.PostInput{Body: "x", Important: ptr(true), RelevantUntil: &domain.OptionalTime{At: &soon}}, f.a)
+	wantField(t, err, "relevantUntil", "past")
+}

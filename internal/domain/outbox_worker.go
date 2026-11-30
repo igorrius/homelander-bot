@@ -120,7 +120,8 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 	// whose answer never came may have happened and is.
 	var se *SendError
 	if it.Msg.Pin && sent.ID != "" && (err == nil || (errors.As(err, &se) && se.Kind == SendSentWarning && se.MaybePinned)) {
-		p := PinnedMessage{Origin: it.Origin, Messenger: it.Messenger, To: it.To, MessageID: sent.ID, OutboxID: &it.ID, PinnedAt: now}
+		p := PinnedMessage{Origin: it.Origin, Messenger: it.Messenger, To: it.To, MessageID: sent.ID, OutboxID: &it.ID,
+			UserID: it.UserID, PinnedAt: now}
 		if err := w.R.Pins.Add(ctx, &p); err != nil {
 			return err
 		}

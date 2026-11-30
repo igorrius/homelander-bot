@@ -13,28 +13,29 @@ type Pins struct{ DB DB }
 
 var _ domain.PinRepo = Pins{}
 
-const pinColumns = `id, origin, messenger, chat_id, thread_id, message_id, outbox_id, pinned_at, unpinned_at, unpin_error`
+const pinColumns = `id, origin, messenger, chat_id, thread_id, message_id, outbox_id, user_id, pinned_at, unpinned_at, unpin_error`
 
 func scanPin(s scanner) (domain.PinnedMessage, error) {
 	var (
 		p        domain.PinnedMessage
 		outbox   sql.NullInt64
+		user     sql.NullInt64
 		pinned   string
 		unpinned sql.NullString
 	)
-	if err := s.Scan(&p.ID, &p.Origin, &p.Messenger, &p.To.ChatID, &p.To.ThreadID, &p.MessageID, &outbox, &pinned,
+	if err := s.Scan(&p.ID, &p.Origin, &p.Messenger, &p.To.ChatID, &p.To.ThreadID, &p.MessageID, &outbox, &user, &pinned,
 		&unpinned, &p.UnpinError); err != nil {
 		return domain.PinnedMessage{}, mapErr(err)
 	}
-	p.OutboxID, p.PinnedAt, p.UnpinnedAt = intPtr(outbox), parseTime(pinned), parseTimePtr(unpinned)
+	p.OutboxID, p.UserID, p.PinnedAt, p.UnpinnedAt = intPtr(outbox), intPtr(user), parseTime(pinned), parseTimePtr(unpinned)
 	return p, nil
 }
 
 // Add inserts p and sets its ID.
 func (r Pins) Add(ctx context.Context, p *domain.PinnedMessage) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO pinned_messages (origin, messenger, chat_id, thread_id, message_id,
-		outbox_id, pinned_at, unpinned_at, unpin_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.Origin, p.Messenger, p.To.ChatID, p.To.ThreadID, p.MessageID, nullInt(p.OutboxID), fmtTime(p.PinnedAt),
+		outbox_id, user_id, pinned_at, unpinned_at, unpin_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.Origin, p.Messenger, p.To.ChatID, p.To.ThreadID, p.MessageID, nullInt(p.OutboxID), nullInt(p.UserID), fmtTime(p.PinnedAt),
 		fmtTimePtr(p.UnpinnedAt), p.UnpinError)
 	if err != nil {
 		return mapErr(err)

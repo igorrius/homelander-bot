@@ -280,3 +280,15 @@ func TestWorkerUnpinWithoutMessengerRetriesAndKeepsPins(t *testing.T) {
 		t.Fatalf("pins = %+v", act)
 	}
 }
+
+func TestWorkerPinRemembersThePerson(t *testing.T) {
+	c := newChatEnv(t)
+	it := domain.OutboxItem{Messenger: "telegram", To: domain.Destination{ChatID: "333"}, Msg: pinMsg, Origin: "feed:1",
+		UserID: &c.admin.ID, State: domain.OutboxPending, NextAttemptAt: c.clock.t, CreatedAt: c.clock.t}
+	c.must(c.r.Outbox.Add(ctx, &it))
+	c.runOnce(c.worker())
+	p := c.pins("feed:1")
+	if len(p) != 1 || p[0].UserID == nil || *p[0].UserID != c.admin.ID {
+		t.Fatalf("pins = %+v", p)
+	}
+}

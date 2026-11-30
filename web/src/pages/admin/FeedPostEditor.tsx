@@ -132,13 +132,15 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
   const [labelIds, setLabelIds] = useState<string[]>(initialLabels.map(String))
   const [important, setImportant] = useState(post?.important ?? false)
   const [until, setUntil] = useState(toDateTimeLocal(post?.relevantUntil))
+  // An unfinished date reads as '' too: it must not save as "no date".
+  const [untilIncomplete, setUntilIncomplete] = useState(false)
   const [now] = useState(() => new Date().toISOString())
   const published = post?.state === 'published'
   const ids = labelIds.map(Number)
   const length = [...body].length
   const max = imageAssetId !== null ? maxCaption : maxBody
   const tooLong = length > max
-  const valid = body.trim() !== '' && !tooLong
+  const valid = body.trim() !== '' && !tooLong && !(important && untilIncomplete)
   // The date can change while the post is a draft or still pinned.
   const untilEditable = !published || !!post?.pinned
   const dirty = !post || body !== post.body || imageAssetId !== post.imageAssetId || (!published && !sameIds(ids, post.labelIds)) ||
@@ -240,7 +242,12 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
                 onChange={(e) => setImportant(e.currentTarget.checked)} disabled={published} error={fields.important} />
               {important && (
                 <TextInput type="datetime-local" label={t('admin.feed.editor.relevantUntil')} description={t('admin.feed.editor.relevantUntilHint')}
-                  value={until} onChange={(e) => setUntil(e.currentTarget.value)} disabled={!untilEditable} error={fields.relevantUntil} maw={280} />
+                  value={until} disabled={!untilEditable} maw={280}
+                  onChange={(e) => {
+                    setUntil(e.currentTarget.value)
+                    setUntilIncomplete(e.currentTarget.validity.badInput)
+                  }}
+                  error={untilIncomplete ? t('admin.feed.editor.relevantUntilIncomplete') : fields.relevantUntil} />
               )}
               {message && <Alert color="red">{message}</Alert>}
               {saved && <Text size="sm" c="teal">{t('admin.feed.editor.saved')}</Text>}

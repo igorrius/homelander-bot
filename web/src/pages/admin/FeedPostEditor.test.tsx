@@ -328,5 +328,20 @@ describe('FeedPostEditor', () => {
       const pins = await screen.findByTestId('post-pins')
       expect(within(pins).getByText(uk.admin.feed.pins.cabinetOnly)).toBeInTheDocument()
     })
+
+    it('does not save a half-typed date as "no date"', async () => {
+      const draft = adminPost({ id: 4, body: 'Water', important: true, relevantUntil: iso })
+      const { calls } = mockApi({ ...routes, 'GET /admin/feed/posts/4': { body: draft } })
+      const { user } = renderApp('/admin/modules/feed/posts/4')
+      const field = await untilField()
+      // The browser reports an unfinished date as an empty value with badInput.
+      Object.defineProperty(field, 'validity', { configurable: true, value: { badInput: true, valid: false } })
+      fireEvent.change(field, { target: { value: '' } })
+      expect(await screen.findByText(uk.admin.feed.editor.relevantUntilIncomplete)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: uk.admin.feed.editor.saveDraft })).toBeDisabled()
+      await user.click(screen.getByRole('button', { name: uk.admin.feed.editor.publish }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(callsTo(calls, 'PATCH /admin/feed/posts/4')).toHaveLength(0)
+    })
   })
 })

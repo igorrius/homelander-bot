@@ -285,7 +285,7 @@ func (s *FeedService) Update(ctx context.Context, id int64, in PostInput, a Acto
 			p.Important = *in.Important
 			changed = append(changed, "important")
 		}
-		if in.RelevantUntil != nil && !equalTime(in.RelevantUntil.At, p.RelevantUntil) {
+		if in.RelevantUntil != nil && !equalTime(toMinute(in.RelevantUntil.At), p.RelevantUntil) {
 			if err := s.setRelevantUntil(&p, in.RelevantUntil.At); err != nil {
 				return err
 			}
@@ -329,18 +329,25 @@ func (s *FeedService) Update(ctx context.Context, id int64, in PostInput, a Acto
 // setRelevantUntil changes the date an important post unpins itself at. It
 // must be in the future and cannot change once the post was unpinned.
 func (s *FeedService) setRelevantUntil(p *FeedPost, at *time.Time) error {
+	at = toMinute(at)
 	switch {
 	case p.UnpinnedAt != nil:
 		return &ValidationError{Fields: map[string]string{"relevantUntil": "unpinned"}}
 	case at != nil && !at.After(s.Now()):
 		return &ValidationError{Fields: map[string]string{"relevantUntil": "past"}}
 	}
-	if at != nil {
-		t := at.UTC()
-		at = &t
-	}
 	p.RelevantUntil = at
 	return nil
+}
+
+// toMinute drops the seconds: admins pick a minute, and seconds would make
+// every save of the same date look like a change.
+func toMinute(at *time.Time) *time.Time {
+	if at == nil {
+		return nil
+	}
+	t := at.UTC().Truncate(time.Minute)
+	return &t
 }
 
 func equalTime(a, b *time.Time) bool {

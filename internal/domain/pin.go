@@ -14,6 +14,7 @@ type PinnedMessage struct {
 	To         Destination
 	MessageID  string
 	OutboxID   *int64 // the row that sent it, while the outbox keeps it
+	UserID     *int64 // the person, when it is a private chat
 	PinnedAt   time.Time
 	UnpinnedAt *time.Time // set when unpinned, or when unpinning failed for good
 	UnpinError string     // why unpinning failed; "" when it worked

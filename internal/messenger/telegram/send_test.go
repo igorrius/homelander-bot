@@ -316,7 +316,8 @@ func TestUnpinCallsTelegram(t *testing.T) {
 }
 
 func TestUnpinAlreadyGoneIsNil(t *testing.T) {
-	for _, desc := range []string{"Bad Request: message to unpin not found", "Bad Request: message not found"} {
+	for _, desc := range []string{"Bad Request: message to unpin not found", "Bad Request: message not found",
+		"Bad Request: MESSAGE_ID_INVALID", "Bad Request: message is not modified"} {
 		r := newRig(t)
 		r.api.unpinErr = tgErr(400, desc, nil)
 		if err := r.bot.Unpin(ctx, domain.Destination{ChatID: "-100"}, "77"); err != nil {

@@ -19,9 +19,11 @@ CREATE TABLE pinned_messages (
     thread_id   TEXT NOT NULL DEFAULT '',
     message_id  TEXT NOT NULL,
     outbox_id   INTEGER REFERENCES outbox(id) ON DELETE SET NULL,
+    user_id     INTEGER REFERENCES users(id) ON DELETE SET NULL, -- the person, for a private chat
     pinned_at   TEXT NOT NULL,
     unpinned_at TEXT,
     unpin_error TEXT NOT NULL DEFAULT ''
 ) STRICT;
 CREATE INDEX pinned_messages_origin ON pinned_messages(origin);
 CREATE INDEX pinned_messages_place ON pinned_messages(messenger, chat_id, thread_id);
+CREATE INDEX pinned_messages_outbox ON pinned_messages(outbox_id);

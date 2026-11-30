@@ -52,3 +52,11 @@ func TestPinsAddActiveMarkAndClean(t *testing.T) {
 		t.Fatalf("after clean = %+v; want b", all)
 	}
 }
+
+func TestPinsIndexOnOutbox(t *testing.T) {
+	db := sqlitetest.New(t)
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM pragma_index_list('pinned_messages') WHERE name = 'pinned_messages_outbox'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("index = %d, %v", n, err)
+	}
+}

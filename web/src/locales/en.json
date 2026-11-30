@@ -615,7 +615,8 @@
         "relevantUntil": "Relevant until",
         "relevantUntilHint": "Then the post unpins itself. Without a date, it stays pinned until you unpin it.",
         "unpin": "Unpin everywhere",
-        "unpinConfirm": "Unpin the post in every chat, topic and private chat it is pinned in? In the cabinet it stops standing first. It can't be pinned again."
+        "unpinConfirm": "Unpin the post in every chat, topic and private chat it is pinned in? In the cabinet it stops standing first. It can't be pinned again.",
+        "relevantUntilIncomplete": "Enter the whole date and time, or clear the field."
       },
       "deliveries": {
         "title": "Delivery to Telegram",

@@ -108,7 +108,7 @@ type pinDTO struct {
 }
 
 // pinRows names the places a post's copies were pinned in; a private chat is
-// named by the person while the outbox still has the row that sent it.
+// named by the person it went to.
 func (h handlerCtx) pinRows(ctx context.Context, n *namer, pins []domain.PinnedMessage) []pinDTO {
 	names := h.placeNames(ctx)
 	out := []pinDTO{}
@@ -118,10 +118,8 @@ func (h handlerCtx) pinRows(ctx context.Context, n *namer, pins []domain.PinnedM
 		if p.To.ThreadID != "" {
 			d.TopicTitle = names.topics[key+"/"+p.To.ThreadID]
 		}
-		if d.ChatTitle == "" && p.OutboxID != nil {
-			if it, err := h.api.Notifier.Status(ctx, *p.OutboxID); err == nil && it.UserID != nil {
-				d.ChatTitle = n.userName(ctx, *it.UserID)
-			}
+		if p.UserID != nil { // a private message to a person carrying the label
+			d.ChatTitle = n.userName(ctx, *p.UserID)
 		}
 		out = append(out, d)
 	}

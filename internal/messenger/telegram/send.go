@@ -82,8 +82,12 @@ func (b *Bot) Unpin(_ context.Context, to domain.Destination, messageID string) 
 		var te *gotgbot.TelegramError
 		if errors.As(err, &te) {
 			desc := strings.ToLower(te.Description)
-			if strings.Contains(desc, "message to unpin not found") || strings.Contains(desc, "message not found") {
-				return nil
+			// The message is gone (deleted, or an id Telegram no longer knows)
+			// or already not pinned: there is nothing left to unpin.
+			for _, gone := range []string{"message to unpin not found", "message not found", "message_id_invalid", "message is not modified"} {
+				if strings.Contains(desc, gone) {
+					return nil
+				}
 			}
 		}
 		return classify(err)
