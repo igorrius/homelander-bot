@@ -173,7 +173,7 @@ export default defineConfig({
         ],
         sidebar: sidebarEn(),
         editLink: { pattern: `${repo}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
-        footer: { message: 'Released under the MIT License.', copyright: 'Homelander contributors' },
+        footer: { message: 'Released under the Apache License 2.0.', copyright: 'Homelander contributors' },
       },
     },
     uk: {
@@ -190,7 +190,7 @@ export default defineConfig({
         ],
         sidebar: sidebarUk(),
         editLink: { pattern: `${repo}/edit/main/docs/:path`, text: 'Редагувати сторінку на GitHub' },
-        footer: { message: 'Поширюється за ліцензією MIT.', copyright: 'Автори Homelander' },
+        footer: { message: 'Поширюється за ліцензією Apache 2.0.', copyright: 'Автори Homelander' },
         outline: { label: 'На цій сторінці' },
         docFooter: { prev: 'Назад', next: 'Далі' },
         lastUpdated: { text: 'Оновлено' },

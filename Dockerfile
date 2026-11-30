@@ -32,6 +32,9 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
  && mkdir -p /out/data
 
 FROM gcr.io/distroless/static-debian12:nonroot
+LABEL org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.source="https://github.com/igorrius/homelander-bot"
+COPY LICENSE NOTICE /
 COPY --from=go /out/homelander /homelander
 # The database directory must belong to the unprivileged user; a fresh volume
 # mounted here takes these permissions.
