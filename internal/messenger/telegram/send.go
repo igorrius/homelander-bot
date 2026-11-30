@@ -28,15 +28,7 @@ func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage
 		}
 	}
 	var markup gotgbot.ReplyMarkup
-	if len(m.Buttons) > 0 {
-		kb := gotgbot.InlineKeyboardMarkup{}
-		for _, btn := range m.Buttons {
-			b := gotgbot.InlineKeyboardButton{Text: btn.Text, Url: btn.URL}
-			if btn.URL == "" {
-				b.CallbackData = btn.Data
-			}
-			kb.InlineKeyboard = append(kb.InlineKeyboard, []gotgbot.InlineKeyboardButton{b})
-		}
+	if kb, ok := keyboard(m); ok {
 		markup = kb
 	}
 	var msg *gotgbot.Message
@@ -47,7 +39,7 @@ func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage
 			RequestOpts: &gotgbot.RequestOpts{Timeout: b.photoTimeout}})
 	} else {
 		msg, err = b.api.SendMessage(chatID, m.Text, &gotgbot.SendMessageOpts{MessageThreadId: thread, ReplyMarkup: markup,
-			RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}})
+			ParseMode: parseMode(m), RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}})
 	}
 	if err != nil {
 		return domain.SentMessage{}, classify(err)
@@ -65,6 +57,60 @@ func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage
 		}
 	}
 	return sent, nil
+}
+
+// keyboard builds the inline keyboard of m: its Keyboard rows, or one row
+// per button. false when there are no buttons.
+func keyboard(m domain.OutMessage) (gotgbot.InlineKeyboardMarkup, bool) {
+	rows := m.Keyboard
+	if rows == nil {
+		for _, btn := range m.Buttons {
+			rows = append(rows, []domain.LinkButton{btn})
+		}
+	}
+	kb := gotgbot.InlineKeyboardMarkup{InlineKeyboard: [][]gotgbot.InlineKeyboardButton{}}
+	for _, row := range rows {
+		r := make([]gotgbot.InlineKeyboardButton, 0, len(row))
+		for _, btn := range row {
+			b := gotgbot.InlineKeyboardButton{Text: btn.Text, Url: btn.URL}
+			if btn.URL == "" {
+				b.CallbackData = btn.Data
+			}
+			r = append(r, b)
+		}
+		kb.InlineKeyboard = append(kb.InlineKeyboard, r)
+	}
+	return kb, len(kb.InlineKeyboard) > 0
+}
+
+func parseMode(m domain.OutMessage) string {
+	if m.HTML {
+		return "HTML"
+	}
+	return ""
+}
+
+// Edit replaces the text and buttons of a message the bot sent; a message
+// without buttons loses the ones it had. "Not modified" is no error.
+func (b *Bot) Edit(_ context.Context, to domain.Destination, messageID string, m domain.OutMessage) error {
+	chatID, err := strconv.ParseInt(to.ChatID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", to.ChatID, err)}
+	}
+	id, err := strconv.ParseInt(messageID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram message id %q: %w", messageID, err)}
+	}
+	kb, _ := keyboard(m)
+	if _, _, err := b.api.EditMessageText(&gotgbot.EditMessageTextOpts{ChatId: chatID, MessageId: id, Text: m.Text,
+		ParseMode: parseMode(m), ReplyMarkup: kb, RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
+		var te *gotgbot.TelegramError
+		if errors.As(err, &te) && strings.Contains(strings.ToLower(te.Description), "message is not modified") {
+			return nil
+		}
+		return classify(err)
+	}
+	return nil
 }
 
 // Unpin unpins a message the bot pinned; nil when it is already gone.

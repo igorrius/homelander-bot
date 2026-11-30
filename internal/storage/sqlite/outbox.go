@@ -34,6 +34,10 @@ type payloadJSON struct {
 	Image   int64        `json:"image,omitempty"` // asset id of a photo
 	Pin     bool         `json:"pin,omitempty"`
 	Unpin   string       `json:"unpin,omitempty"` // the origin whose pins this row removes
+	HTML    bool         `json:"html,omitempty"`
+	// Keyboard rows replace Buttons when set.
+	Keyboard [][]buttonJSON `json:"keyboard,omitempty"`
+	Edit     string         `json:"edit,omitempty"` // the message id this row edits
 }
 
 type buttonJSON struct {
@@ -43,9 +47,16 @@ type buttonJSON struct {
 }
 
 func encodePayload(m domain.OutMessage) (string, error) {
-	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID, Pin: m.Pin, Unpin: m.Unpin}
+	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID, Pin: m.Pin, Unpin: m.Unpin, HTML: m.HTML, Edit: m.Edit}
 	for _, b := range m.Buttons {
 		p.Buttons = append(p.Buttons, buttonJSON(b))
+	}
+	for _, row := range m.Keyboard {
+		r := make([]buttonJSON, 0, len(row))
+		for _, b := range row {
+			r = append(r, buttonJSON(b))
+		}
+		p.Keyboard = append(p.Keyboard, r)
 	}
 	raw, err := json.Marshal(p)
 	return string(raw), err
@@ -67,8 +78,16 @@ func scanOutbox(s scanner) (domain.OutboxItem, error) {
 		return domain.OutboxItem{}, err
 	}
 	it.Msg.Text, it.Msg.ImageAssetID, it.Msg.Pin, it.Msg.Unpin = p.Text, p.Image, p.Pin, p.Unpin
+	it.Msg.HTML, it.Msg.Edit = p.HTML, p.Edit
 	for _, b := range p.Buttons {
 		it.Msg.Buttons = append(it.Msg.Buttons, domain.LinkButton(b))
+	}
+	for _, row := range p.Keyboard {
+		r := make([]domain.LinkButton, 0, len(row))
+		for _, b := range row {
+			r = append(r, domain.LinkButton(b))
+		}
+		it.Msg.Keyboard = append(it.Msg.Keyboard, r)
 	}
 	it.LabelID, it.UserID = intPtr(labelID), intPtr(userID)
 	it.NextAttemptAt, it.CreatedAt, it.SentAt = parseTime(next), parseTime(created), parseTimePtr(sent)

@@ -18,6 +18,10 @@ type Messenger interface {
 	// Unpin unpins a message the bot pinned; nil when it is unpinned or
 	// already gone, a *SendError otherwise.
 	Unpin(ctx context.Context, to Destination, messageID string) error
+	// Edit replaces the text and buttons of a message the bot sent; nil also
+	// when nothing changed, a *SendError otherwise (SendPermanent when the
+	// message is gone).
+	Edit(ctx context.Context, to Destination, messageID string, m OutMessage) error
 	// LeaveChat makes the bot leave a chat; nil when it is already not there.
 	LeaveChat(ctx context.Context, chatID string) error
 	BotURL() string

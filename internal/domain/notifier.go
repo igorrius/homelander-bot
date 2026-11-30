@@ -169,6 +169,13 @@ func (n *Notifier) SendToUser(ctx context.Context, userID int64, m OutMessage, o
 	return err == nil, err
 }
 
+// Edit queues an edit of a message the bot sent at to (its messenger id).
+func (n *Notifier) Edit(ctx context.Context, messenger string, to Destination, messageID string, m OutMessage, origin string) error {
+	m.Edit = messageID
+	_, err := n.add(ctx, destination{messenger, to, 0}, m, origin, nil, nil)
+	return err
+}
+
 func (n *Notifier) testMessage(ctx context.Context) OutMessage {
 	return OutMessage{Text: n.I18n.T(n.DefaultLocale(ctx), "notify.test", nil, nil)}
 }

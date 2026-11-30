@@ -25,6 +25,8 @@ type modCalls struct {
 	userMembers map[[2]int64]gotgbot.ChatMember
 	answers     []string
 	edits       []string
+	editOpts    []*gotgbot.EditMessageTextOpts
+	editErr     error
 }
 
 func (f *fakeAPI) RestrictChatMember(chat, user int64, p gotgbot.ChatPermissions, o *gotgbot.RestrictChatMemberOpts) (bool, error) {

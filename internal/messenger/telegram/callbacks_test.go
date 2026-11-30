@@ -44,7 +44,11 @@ func (f *fakeAPI) AnswerCallbackQuery(id string, o *gotgbot.AnswerCallbackQueryO
 func (f *fakeAPI) EditMessageText(o *gotgbot.EditMessageTextOpts) (*gotgbot.Message, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.mod.editErr != nil {
+		return nil, false, f.mod.editErr
+	}
 	f.mod.edits = append(f.mod.edits, o.Text)
+	f.mod.editOpts = append(f.mod.editOpts, o)
 	return nil, true, nil
 }
 
