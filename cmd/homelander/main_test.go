@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -19,127 +18,8 @@ import (
 	"github.com/igorrius/homelander-bot/internal/messenger/telegram"
 )
 
-// fakeTelegram serves queued updates and records sent messages.
-type fakeTelegram struct {
-	mu     sync.Mutex
-	queue  []gotgbot.Update
-	sent   []string
-	sentTo []sentMsg
-	nextID int64
-	pins   []int64 // chats a message was pinned in
-}
-
-type sentMsg struct {
-	chat   int64
-	thread int64
-	text   string
-}
-
-func (f *fakeTelegram) GetMe(*gotgbot.GetMeOpts) (*gotgbot.User, error) {
-	return &gotgbot.User{Id: 1, Username: "test_bot", IsBot: true}, nil
-}
-
-func (f *fakeTelegram) GetUpdates(*gotgbot.GetUpdatesOpts) ([]gotgbot.Update, error) {
-	f.mu.Lock()
-	q := f.queue
-	f.queue = nil
-	f.mu.Unlock()
-	if len(q) == 0 {
-		time.Sleep(10 * time.Millisecond)
-	}
-	return q, nil
-}
-
-func (f *fakeTelegram) SendMessage(chat int64, text string, o *gotgbot.SendMessageOpts) (*gotgbot.Message, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.sent = append(f.sent, text)
-	var thread int64
-	if o != nil {
-		thread = o.MessageThreadId
-	}
-	f.sentTo = append(f.sentTo, sentMsg{chat, thread, text})
-	return &gotgbot.Message{}, nil
-}
-
-// SendPhoto records a photo as a sent message with its caption, marked "[photo] ".
-func (f *fakeTelegram) SendPhoto(chat int64, _ gotgbot.InputFileOrString, o *gotgbot.SendPhotoOpts) (*gotgbot.Message, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	text := "[photo] " + o.Caption
-	f.sent = append(f.sent, text)
-	f.sentTo = append(f.sentTo, sentMsg{chat, o.MessageThreadId, text})
-	return &gotgbot.Message{}, nil
-}
-
-// SendDocument records a file as a sent message with its name, marked "[file] ".
-func (f *fakeTelegram) SendDocument(chat int64, d gotgbot.InputFileOrString, o *gotgbot.SendDocumentOpts) (*gotgbot.Message, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	name := ""
-	if nf, ok := d.(*gotgbot.FileReader); ok {
-		name = nf.Name
-	}
-	text := "[file] " + name
-	f.sent = append(f.sent, text)
-	f.sentTo = append(f.sentTo, sentMsg{chat, o.MessageThreadId, text})
-	return &gotgbot.Message{}, nil
-}
-
-func (f *fakeTelegram) SetWebhook(string, *gotgbot.SetWebhookOpts) (bool, error) { return true, nil }
-func (f *fakeTelegram) DeleteWebhook(*gotgbot.DeleteWebhookOpts) (bool, error)   { return true, nil }
-
-func (f *fakeTelegram) SetMyCommands([]gotgbot.BotCommand, *gotgbot.SetMyCommandsOpts) (bool, error) {
-	return true, nil
-}
-func (f *fakeTelegram) DeleteMyCommands(*gotgbot.DeleteMyCommandsOpts) (bool, error) {
-	return true, nil
-}
-func (f *fakeTelegram) LeaveChat(int64, *gotgbot.LeaveChatOpts) (bool, error) { return true, nil }
-func (f *fakeTelegram) PinChatMessage(chat, _ int64, _ *gotgbot.PinChatMessageOpts) (bool, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.pins = append(f.pins, chat)
-	return true, nil
-}
-
-func (f *fakeTelegram) GetChatMember(int64, int64, *gotgbot.GetChatMemberOpts) (gotgbot.ChatMember, error) {
-	return gotgbot.ChatMemberMember{}, nil
-}
-
-func (f *fakeTelegram) RestrictChatMember(int64, int64, gotgbot.ChatPermissions, *gotgbot.RestrictChatMemberOpts) (bool, error) {
-	return true, nil
-}
-
-func (f *fakeTelegram) BanChatMember(int64, int64, *gotgbot.BanChatMemberOpts) (bool, error) {
-	return true, nil
-}
-
-func (f *fakeTelegram) UnbanChatMember(int64, int64, *gotgbot.UnbanChatMemberOpts) (bool, error) {
-	return true, nil
-}
-
-func (f *fakeTelegram) DeleteMessages(int64, []int64, *gotgbot.DeleteMessagesOpts) (bool, error) {
-	return true, nil
-}
-
-func (f *fakeTelegram) AnswerCallbackQuery(string, *gotgbot.AnswerCallbackQueryOpts) (bool, error) {
-	return true, nil
-}
-
-func (f *fakeTelegram) EditMessageText(*gotgbot.EditMessageTextOpts) (*gotgbot.Message, bool, error) {
-	return nil, true, nil
-}
-
-func (f *fakeTelegram) push(m *gotgbot.Message) { f.pushUpdate(gotgbot.Update{Message: m}) }
-
-func (f *fakeTelegram) pushUpdate(u gotgbot.Update) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.nextID++
-	u.UpdateId = f.nextID
-	f.queue = append(f.queue, u)
-}
+// fakeTelegram is the offline Telegram the demo uses; tests read what it sent.
+type fakeTelegram = offlineTelegram
 
 // waitForChat waits for a message sent to chat whose text matches re.
 func (f *fakeTelegram) waitForChat(t *testing.T, chat int64, re *regexp.Regexp) sentMsg {

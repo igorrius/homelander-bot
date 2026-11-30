@@ -9,3 +9,4 @@ node_modules
 .railway
 docs/.vitepress/dist
 docs/.vitepress/cache
+docs/public/screenshots

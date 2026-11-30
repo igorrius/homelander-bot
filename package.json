@@ -8,7 +8,9 @@
     "docs:preview": "vitepress preview docs"
   },
   "devDependencies": {
+    "playwright": "^1.65.1",
     "railway": "^3.19.1",
+    "sharp": "^0.35.6",
     "vitepress": "^1.6.4"
   },
   "overrides": {

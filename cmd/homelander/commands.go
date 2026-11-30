@@ -24,7 +24,10 @@ const usage = `usage:
   homelander backup keygen   print a new age key pair for encrypted backups
   homelander backup list     list the backups in the local folder and in S3
   homelander restore --from <file | s3:<name> | s3:latest> [--identity <key file>] --yes
-                             replace the database with a backup (service stopped)`
+                             replace the database with a backup (service stopped)
+  homelander demo [--addr 127.0.0.1:8090] [--lang uk|en] [--dir <folder>]
+                             run a made-up community on a throwaway database with an offline
+                             Telegram, for screenshots and trying the panel; never with real data`
 
 // command runs a subcommand. They need only DATABASE_PATH (and BACKUP_DIR and
 // the BACKUP_S3_* variables), not the service's secrets.
@@ -43,6 +46,8 @@ func command(ctx context.Context, args []string, getenv func(string) string, std
 		}
 	case "restore":
 		return restoreCmd(ctx, args[1:], getenv, stdout, stderr)
+	case "demo":
+		return runDemo(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		_, err := fmt.Fprintln(stdout, usage)
 		return err

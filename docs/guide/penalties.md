@@ -60,6 +60,9 @@ Chat owners, chat admins and bots.
 **Community → Penalties** has the tabs **Active**, **History**, **Appeals** and **Settings**, and a
 "How to give a penalty" help panel.
 
+![Active penalties in the admin panel](/screenshots/en/admin-penalties-light.webp){.shot .light-only}
+![Active penalties in the admin panel](/screenshots/en/admin-penalties-dark.webp){.shot .dark-only}
+
 - **Give a penalty** (also on a person's page and on the user card) issues a penalty in several
   chats at once. Pick the person (name, @username or phone, registered or not) and the chats; chats
   where the person was seen are ticked already. Then the kind, duration, rule and note, optionally
@@ -87,6 +90,9 @@ Penalties end by themselves. An unmute done by hand in Telegram is recorded as "
 The person's notice has an **Appeal** button. The bot then asks for one message explaining why
 the penalty is unfair (up to 1000 characters) and waits 30 minutes. A person signed in to the
 [cabinet](cabinet.md) can appeal on **My penalties** instead.
+
+![My penalties in the resident cabinet, with an appeal](/screenshots/en/cabinet-penalties-light.webp){.shot .phone .light-only}
+![My penalties in the resident cabinet, with an appeal](/screenshots/en/cabinet-penalties-dark.webp){.shot .phone .dark-only}
 
 - Any penalty can be appealed within 14 days, and one still in force at any time. One appeal per
   penalty. A `/ban` that was never confirmed, or one Telegram refused everywhere, cannot be appealed.

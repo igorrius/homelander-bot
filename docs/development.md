@@ -133,6 +133,22 @@ dead link fails the build), and the Docs workflow publishes it to GitHub Pages o
 - Bold UI labels match the locale files exactly.
 - A new page goes into the sidebar of both languages in the config.
 
+### Screenshots
+
+The pictures in the docs and the README come from a made-up community, never from a real one.
+`./homelander demo` runs the service on a throwaway database filled with invented houses, people,
+chats, posts, rules and penalties, with an offline Telegram, and prints the address and two session
+cookies (an admin and a resident). `make screenshots` builds the binary, runs the demo once per
+language and photographs the pages with Playwright in light and dark themes into
+`docs/public/screenshots/<lang>/<name>-<theme>.webp`. It uses the installed Google Chrome; set
+`PW_CHANNEL=` (empty) to use Playwright's own Chromium after `npx playwright install chromium`.
+
+- Retake them when a pictured page changes. The list of pages is at the top of
+  `scripts/screenshots.mjs`; the demo content is in `cmd/homelander/demo.go`, in both languages.
+- In a page, a picture is two images, one per theme:
+  `![Alt](/screenshots/en/admin-chats-light.webp){.shot .light-only}` and the same with `dark`.
+  Add `.phone` for a phone-sized shot.
+
 ## Conventions
 
 - Every feature or behaviour change updates the docs in the same pull request: the admin guide,

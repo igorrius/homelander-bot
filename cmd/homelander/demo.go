@@ -1,0 +1,588 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/PaulSonOfLars/gotgbot/v2"
+
+	"github.com/igorrius/homelander-bot/internal/messenger/telegram"
+)
+
+// The demo runs the whole service on a throwaway database filled with a made-up community, with
+// an offline Telegram instead of the real one. It is for screenshots and for trying the panel;
+// every name, phone and address in it is invented. Never point it at real data.
+
+const demoBotID = 1 // offlineTelegram's own user id
+
+// runDemo seeds the demo community, prints one JSON line with the address and the session cookies
+// of an admin and a resident, and serves until ctx ends.
+func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("demo", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	addr := fs.String("addr", "127.0.0.1:8090", "listen address")
+	lang := fs.String("lang", "uk", "language of the demo content: uk or en")
+	dir := fs.String("dir", "", "data folder (default: a new temporary folder, removed on exit)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	text, ok := demoTexts[*lang]
+	if !ok {
+		return fmt.Errorf("demo: --lang must be uk or en")
+	}
+	if *dir == "" {
+		d, err := os.MkdirTemp("", "homelander-demo-")
+		if err != nil {
+			return err
+		}
+		defer func() { _ = os.RemoveAll(d) }()
+		*dir = d
+	}
+	port := (*addr)[strings.LastIndex(*addr, ":")+1:]
+	secret := make([]byte, 32)
+	_, _ = rand.Read(secret)
+	env := map[string]string{
+		"APP_SECRET": hex.EncodeToString(secret), "PUBLIC_URL": "http://localhost:" + port,
+		"TELEGRAM_BOT_TOKEN": "1:demo", "HTTP_ADDR": *addr, "DATABASE_PATH": *dir + "/homelander.db",
+		"BOOTSTRAP_ADMIN_PHONE": demoAdminPhone, "DEFAULT_LOCALE": *lang, "UPDATE_CHECK_DISABLED": "true",
+		"LOG_LEVEL": "error",
+	}
+	tg := &offlineTelegram{username: "homelander_demo_bot", botAdmin: true}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- runWith(ctx, func(k string) string { return env[k] }, stderr, func(string) (telegram.API, error) { return tg, nil })
+	}()
+
+	base := "http://localhost:" + port
+	if err := waitHealthy(ctx, base, done); err != nil {
+		return err
+	}
+	s := &seeder{base: base, tg: tg, t: text}
+	out, err := s.run()
+	if err != nil {
+		cancel()
+		return errors.Join(fmt.Errorf("demo: %w", err), <-done)
+	}
+	line, _ := json.Marshal(out)
+	if _, err := fmt.Fprintln(stdout, string(line)); err != nil {
+		return err
+	}
+	return <-done
+}
+
+func waitHealthy(ctx context.Context, base string, done <-chan error) error {
+	for range 400 {
+		select {
+		case err := <-done:
+			return fmt.Errorf("demo: the service stopped: %w", err)
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+		if r, err := http.Get(base + "/healthz"); err == nil {
+			_ = r.Body.Close()
+			if r.StatusCode == http.StatusOK {
+				return nil
+			}
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	return errors.New("demo: the service did not start")
+}
+
+// demoOutput is what the screenshot script needs.
+type demoOutput struct {
+	URL      string     `json:"url"`
+	Admin    demoCookie `json:"admin"`
+	Resident demoCookie `json:"resident"`
+}
+
+type demoCookie struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// seeder drives the HTTP API like the admin panel would. The first error stops every later call.
+type seeder struct {
+	base string
+	tg   *offlineTelegram
+	t    demoText
+	err  error
+	msg  int64
+}
+
+func (s *seeder) call(method, path, cookie string, body, out any) {
+	if s.err != nil {
+		return
+	}
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, s.base+path, rd)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Requested-With", "homelander")
+	if cookie != "" {
+		req.Header.Set("Cookie", cookie)
+	}
+	r, err := http.DefaultClient.Do(req)
+	if err != nil {
+		s.err = err
+		return
+	}
+	defer func() { _ = r.Body.Close() }()
+	b, _ := io.ReadAll(r.Body)
+	if r.StatusCode >= 300 {
+		s.err = fmt.Errorf("%s %s = %d %s", method, path, r.StatusCode, b)
+		return
+	}
+	if out != nil && len(b) > 0 {
+		if err := json.Unmarshal(b, out); err != nil {
+			s.err = fmt.Errorf("%s %s: %w", method, path, err)
+		}
+	}
+}
+
+// login signs a linked person in with the code the bot sends them.
+func (s *seeder) login(phone string, chat int64) demoCookie {
+	if s.err != nil {
+		return demoCookie{}
+	}
+	s.call("POST", "/api/v1/auth/code", "", map[string]string{"phone": phone}, nil)
+	code, ok := s.tg.await(chat, regexp.MustCompile(`\b\d{6}\b`), 10*time.Second)
+	if !ok {
+		s.err = fmt.Errorf("no login code for %s", phone)
+		return demoCookie{}
+	}
+	body, _ := json.Marshal(map[string]string{"phone": phone, "code": code})
+	req, _ := http.NewRequest("POST", s.base+"/api/v1/auth/verify", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Requested-With", "homelander")
+	r, err := http.DefaultClient.Do(req)
+	if err != nil {
+		s.err = err
+		return demoCookie{}
+	}
+	_ = r.Body.Close()
+	for _, c := range r.Cookies() {
+		return demoCookie{c.Name, c.Value}
+	}
+	s.err = fmt.Errorf("no session cookie for %s", phone)
+	return demoCookie{}
+}
+
+// share makes a Telegram user share their own phone with the bot.
+func (s *seeder) share(id int64, first, phone string) {
+	s.msg++
+	s.tg.push(&gotgbot.Message{MessageId: s.msg, Chat: gotgbot.Chat{Id: id, Type: "private"},
+		From:    &gotgbot.User{Id: id, FirstName: first, LanguageCode: s.t.lang},
+		Contact: &gotgbot.Contact{PhoneNumber: strings.TrimPrefix(phone, "+"), UserId: id, FirstName: first}})
+}
+
+// say posts a message in a group or a forum topic.
+func (s *seeder) say(chat gotgbot.Chat, topic int64, from demoPerson, text string) {
+	s.msg++
+	m := &gotgbot.Message{MessageId: s.msg, Chat: chat, From: &gotgbot.User{Id: from.tg, FirstName: from.first, LastName: from.last}, Text: text}
+	if topic != 0 {
+		m.MessageThreadId, m.IsTopicMessage = topic, true
+	}
+	s.tg.push(m)
+}
+
+const demoAdminPhone = "+380500000001"
+
+func (s *seeder) run() (demoOutput, error) {
+	t := s.t
+	admin := demoPerson{tg: 42, first: t.adminFirst, last: t.adminLast, phone: demoAdminPhone}
+
+	// The first admin activates in the bot and signs in.
+	s.share(admin.tg, admin.first, admin.phone)
+	if _, ok := s.tg.await(admin.tg, regexp.MustCompile(`/admin`), 10*time.Second); !ok {
+		return demoOutput{}, errors.New("the bootstrap admin was not created")
+	}
+	ac := s.login(admin.phone, admin.tg)
+	cookie := ac.Name + "=" + ac.Value
+	var me struct{ ID int64 }
+	s.call("GET", "/api/v1/me", cookie, nil, &me)
+	s.call("PATCH", fmt.Sprintf("/api/v1/admin/users/%d", me.ID), cookie, map[string]any{"firstName": admin.first, "lastName": admin.last}, nil)
+
+	// Houses; owner and tenant exist from the start.
+	var houses []int64
+	for i, h := range t.houses {
+		var out struct{ ID int64 }
+		floors := h.floors
+		s.call("POST", "/api/v1/admin/houses", cookie, map[string]any{"name": h.name, "address": h.address, "floors": floors,
+			"apartmentFrom": h.from, "apartmentTo": h.to, "sortOrder": i}, &out)
+		houses = append(houses, out.ID)
+	}
+	var statuses []struct {
+		ID   int64  `json:"id"`
+		Code string `json:"code"`
+	}
+	s.call("GET", "/api/v1/admin/statuses", cookie, nil, &statuses)
+	status := map[string]int64{}
+	for _, st := range statuses {
+		status[st.Code] = st.ID
+	}
+
+	// Chats: the community forum and the admins' journal, both added by the admin.
+	forum := gotgbot.Chat{Id: -1001000000101, Type: "supergroup", Title: t.forumTitle, IsForum: true}
+	journal := gotgbot.Chat{Id: -1001000000102, Type: "supergroup", Title: t.journalTitle}
+	adminUser := gotgbot.User{Id: admin.tg, FirstName: admin.first}
+	botAdmin := gotgbot.ChatMemberAdministrator{User: gotgbot.User{Id: demoBotID, IsBot: true, FirstName: "Bot"},
+		CanRestrictMembers: true, CanDeleteMessages: true, CanPinMessages: true, CanManageTopics: true}
+	for _, c := range []gotgbot.Chat{forum, journal} {
+		s.tg.pushUpdate(gotgbot.Update{MyChatMember: &gotgbot.ChatMemberUpdated{Chat: c, From: adminUser, Date: time.Now().Unix(),
+			OldChatMember: gotgbot.ChatMemberLeft{User: botAdmin.User}, NewChatMember: botAdmin}})
+	}
+	// The forum's topics show up from messages in them.
+	topics := []int64{11, 12, 13}
+	for i, name := range t.topics {
+		s.msg++
+		s.tg.push(&gotgbot.Message{MessageId: s.msg, Chat: forum, From: &adminUser, MessageThreadId: topics[i], IsTopicMessage: true,
+			Text: t.topicHello[i], ReplyToMessage: &gotgbot.Message{MessageId: topics[i], Chat: forum,
+				ForumTopicCreated: &gotgbot.ForumTopicCreated{Name: name}}})
+	}
+	type chatJSON struct {
+		ID         int64  `json:"id"`
+		ExternalID string `json:"externalId"`
+		Title      string `json:"title"`
+		Topics     []struct {
+			ID    int64  `json:"id"`
+			Title string `json:"title"`
+		} `json:"topics"`
+	}
+	var chats []chatJSON
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline) && s.err == nil; time.Sleep(50 * time.Millisecond) {
+		s.call("GET", "/api/v1/admin/chats", cookie, nil, &chats)
+		if len(chats) == 2 {
+			for _, c := range chats {
+				if c.Title == forum.Title && len(c.Topics) == len(topics) {
+					deadline = time.Time{}
+				}
+			}
+		}
+	}
+	byTitle := map[string]chatJSON{}
+	for _, c := range chats {
+		byTitle[c.Title] = c
+	}
+	forumID, journalID := byTitle[forum.Title].ID, byTitle[journal.Title].ID
+	if forumID == 0 || journalID == 0 || len(byTitle[forum.Title].Topics) != len(topics) {
+		return demoOutput{}, fmt.Errorf("chats did not show up: %+v (%w)", chats, s.err)
+	}
+	var newsTopic int64
+	for _, tp := range byTitle[forum.Title].Topics {
+		if tp.Title == t.topics[0] {
+			newsTopic = tp.ID
+		}
+	}
+	for _, title := range []string{forum.Title, journal.Title} {
+		s.call("POST", fmt.Sprintf("/api/v1/admin/chats/%d/unmute", byTitle[title].ID), cookie, nil, nil)
+	}
+
+	// Labels: where the news, the application notices and the backups go.
+	label := map[string]int64{}
+	for _, l := range t.labels {
+		var out struct{ ID int64 }
+		s.call("POST", "/api/v1/admin/labels", cookie, map[string]string{"name": l.name, "description": l.description}, &out)
+		label[l.name] = out.ID
+	}
+	s.call("PUT", fmt.Sprintf("/api/v1/admin/topics/%d/labels", newsTopic), cookie, map[string]any{"labelIds": []int64{label["residents"]}}, nil)
+	s.call("PUT", fmt.Sprintf("/api/v1/admin/chats/%d/labels", journalID), cookie, map[string]any{"labelIds": []int64{label["journal"], label["backups"]}}, nil)
+	s.call("PUT", "/api/v1/admin/settings/notifications", cookie, map[string]any{"applicationsLabelId": label["journal"]}, nil)
+
+	// Residents: added by the admin, then activated in the bot by sharing their phone.
+	var people []demoPerson
+	for i, p := range t.residents {
+		p.tg = int64(1001 + i)
+		p.phone = fmt.Sprintf("+3805000001%02d", i+1)
+		var card struct {
+			User struct{ ID int64 } `json:"user"`
+		}
+		s.call("POST", "/api/v1/admin/users", cookie, map[string]any{"phone": p.phone, "firstName": p.first, "lastName": p.last, "isResident": true}, &card)
+		st := status["owner"]
+		if i%4 == 3 {
+			st = status["tenant"]
+		}
+		s.call("POST", fmt.Sprintf("/api/v1/admin/users/%d/residencies", card.User.ID), cookie,
+			map[string]any{"houseId": houses[i%len(houses)], "apartment": t.houses[i%len(houses)].from + 3 + i*5, "statusId": st}, nil)
+		s.share(p.tg, p.first, p.phone)
+		people = append(people, p)
+	}
+	for _, p := range people {
+		if _, ok := s.tg.await(p.tg, regexp.MustCompile(`.`), 10*time.Second); !ok && s.err == nil {
+			s.err = fmt.Errorf("%s was not activated", p.first)
+		}
+	}
+	// Applications that wait for a decision: people who started in the bot and filled in the form.
+	var opts struct {
+		Statuses []struct {
+			ID int64 `json:"id"`
+		} `json:"statuses"`
+	}
+	s.call("GET", "/api/v1/register/options", "", nil, &opts)
+	for i, p := range t.applicants {
+		p.tg = int64(2001 + i)
+		p.phone = fmt.Sprintf("+3805000002%02d", i+1)
+		s.share(p.tg, p.first, p.phone)
+		link, ok := s.tg.await(p.tg, regexp.MustCompile(`#t=([A-Za-z0-9_-]+)`), 10*time.Second)
+		if !ok {
+			if s.err == nil {
+				s.err = fmt.Errorf("no registration link for %s", p.first)
+			}
+			break
+		}
+		s.call("POST", "/api/v1/register", "", map[string]any{"token": strings.TrimPrefix(link, "#t="), "firstName": p.first, "lastName": p.last,
+			"houseId": houses[(i+1)%len(houses)], "apartment": t.houses[(i+1)%len(houses)].from + 20 + i*7,
+			"statusId": opts.Statuses[i%len(opts.Statuses)].ID, "consent": true, "locale": t.lang}, nil)
+	}
+
+	// Neighbours talk in the forum, so the bot has seen them there.
+	for i, line := range t.chatter {
+		p := people[i%len(people)]
+		s.say(forum, topics[1+i%2], p, line)
+	}
+
+	// Pages: the chat rules (cited by penalties) and the contacts for residents.
+	rules := s.page(cookie, "rules", "public", t.rulesTitle, t.rulesBody, t.rulesNote)
+	s.page(cookie, "contacts", "residents", t.contactsTitle, t.contactsBody, t.contactsNote)
+	s.call("PUT", "/api/v1/admin/simple-pages/settings", cookie, map[string]any{"defaultRulesPageId": rules, "rulesOverrides": []any{}}, nil)
+
+	// The feed: published posts reach the news topic; one draft waits.
+	s.call("PUT", "/api/v1/admin/feed/settings", cookie, map[string]any{"defaultLabelIds": []int64{label["residents"]}}, nil)
+	for i, body := range t.posts {
+		var p struct{ ID int64 }
+		s.call("POST", "/api/v1/admin/feed/posts", cookie, map[string]any{"body": body}, &p)
+		if i < len(t.posts)-1 {
+			s.call("POST", fmt.Sprintf("/api/v1/admin/feed/posts/%d/publish", p.ID), cookie, map[string]any{"labelIds": []int64{label["residents"]}}, nil)
+		}
+	}
+
+	// Data shown on the home page and to residents.
+	s.call("POST", "/api/v1/admin/data", cookie, map[string]any{"key": "house.office", "kind": "value", "valueType": "localized_text",
+		"description": t.officeDescription, "visibility": "public", "value": t.office}, nil)
+	s.call("POST", "/api/v1/admin/data", cookie, map[string]any{"key": "house.emergency", "kind": "table", "description": t.emergencyDescription,
+		"visibility": "public", "columns": []map[string]string{{"name": "service", "label": t.serviceColumn, "type": "text"},
+			{"name": "phone", "label": t.phoneColumn, "type": "phone"}}}, nil)
+	var rows []map[string]any
+	for i, r := range t.emergency {
+		rows = append(rows, map[string]any{"position": i, "cells": map[string]string{"service": r[0], "phone": r[1]}})
+	}
+	s.call("PUT", "/api/v1/admin/data/house.emergency/rows", cookie, map[string]any{"rows": rows}, nil)
+	s.call("PUT", "/api/v1/admin/site", cookie, map[string]any{
+		"communityName": map[string]string{"uk": demoTexts["uk"].community, "en": demoTexts["en"].community},
+		"welcomeText":   map[string]string{"uk": demoTexts["uk"].welcome, "en": demoTexts["en"].welcome},
+		"defaultLocale": t.lang,
+		"homeItems": []map[string]any{{"key": "house.office", "title": map[string]string{"uk": "Офіс", "en": "Office"}},
+			{"key": "house.emergency", "title": map[string]string{"uk": "Аварійні служби", "en": "Emergency services"}}},
+	}, nil)
+
+	// Penalties: on, with a few given from the panel citing the rules.
+	s.call("PUT", "/api/v1/admin/modules/penalties", cookie, map[string]any{"enabled": true}, nil)
+	resident := people[0]
+	give := func(p demoPerson, kind, duration, anchor, note string) {
+		in := map[string]any{"kind": kind, "messenger": "telegram", "externalId": fmt.Sprint(p.tg), "name": p.first + " " + p.last,
+			"chatIds": []int64{forumID}, "duration": duration, "note": note}
+		if anchor != "" {
+			in["rule"] = map[string]any{"pageId": rules, "edition": 1, "anchor": anchor}
+		}
+		s.call("POST", "/api/v1/admin/penalties", cookie, in, nil)
+	}
+	give(people[3], "mute", "1d", "2.1", t.notes[0])
+	give(people[5], "no_media", "7d", "2.2", t.notes[1])
+	give(people[6], "warning", "", "1.2", t.notes[2])
+	give(resident, "warning", "", "2.3", t.notes[3])
+
+	rc := s.login(resident.phone, resident.tg)
+	var mine struct {
+		Items []struct {
+			ID int64 `json:"id"`
+		} `json:"items"`
+	}
+	s.call("GET", "/api/v1/me/penalties", rc.Name+"="+rc.Value, nil, &mine)
+	if len(mine.Items) > 0 {
+		s.call("POST", fmt.Sprintf("/api/v1/me/penalties/%d/appeal", mine.Items[0].ID), rc.Name+"="+rc.Value, map[string]string{"text": t.appeal}, nil)
+	}
+	if s.err != nil {
+		return demoOutput{}, s.err
+	}
+	return demoOutput{URL: s.base, Admin: ac, Resident: rc}, nil
+}
+
+// page creates a simple page and publishes its first edition; it returns the page id.
+func (s *seeder) page(cookie, slug, visibility, title, body, note string) int64 {
+	var created struct {
+		Page struct {
+			ID int64 `json:"id"`
+		} `json:"page"`
+		DraftID int64 `json:"draftId"`
+	}
+	s.call("POST", "/api/v1/admin/simple-pages", cookie, map[string]any{"slug": slug, "visibility": visibility,
+		"title": map[string]string{s.t.lang: title}}, &created)
+	draft := fmt.Sprintf("/api/v1/admin/simple-pages/versions/%d", created.DraftID)
+	var v struct {
+		UpdatedAt string `json:"updatedAt"`
+	}
+	s.call("GET", draft, cookie, nil, &v)
+	s.call("PATCH", draft, cookie, map[string]any{"body": map[string]string{s.t.lang: body}, "note": note, "updatedAt": v.UpdatedAt}, nil)
+	s.call("POST", draft+"/publish", cookie, nil, nil)
+	return created.Page.ID
+}
+
+type demoPerson struct {
+	tg          int64
+	first, last string
+	phone       string
+}
+
+type demoHouse struct {
+	name, address string
+	floors        int
+	from, to      int
+}
+
+type demoLabel struct{ name, description string }
+
+// demoText is everything the demo community says, in one language. All of it is invented.
+type demoText struct {
+	lang                                      string
+	community, welcome                        string
+	adminFirst, adminLast                     string
+	houses                                    []demoHouse
+	forumTitle, journalTitle                  string
+	topics, topicHello                        []string
+	labels                                    []demoLabel
+	residents, applicants                     []demoPerson
+	chatter                                   []string
+	rulesTitle, rulesBody, rulesNote          string
+	contactsTitle, contactsBody, contactsNote string
+	posts                                     []string
+	officeDescription                         string
+	office                                    map[string]string
+	emergencyDescription                      string
+	serviceColumn, phoneColumn                string
+	emergency                                 [][2]string
+	notes                                     []string
+	appeal                                    string
+}
+
+func people(names ...string) []demoPerson {
+	out := make([]demoPerson, 0, len(names))
+	for _, n := range names {
+		first, last, _ := strings.Cut(n, " ")
+		out = append(out, demoPerson{first: first, last: last})
+	}
+	return out
+}
+
+var demoTexts = map[string]demoText{
+	"uk": {
+		lang:       "uk",
+		community:  "Липовий квартал",
+		welcome:    "Сайт мешканців трьох будинків Липового кварталу: новини, правила й контакти в одному місці.",
+		adminFirst: "Ганна", adminLast: "Демченко",
+		houses: []demoHouse{
+			{"Будинок 1", "вул. Прикладна, 1", 9, 1, 72},
+			{"Будинок 2", "вул. Прикладна, 3", 16, 73, 200},
+			{"Будинок 3", "вул. Прикладна, 5", 12, 201, 296},
+		},
+		forumTitle: "Липовий квартал · мешканці", journalTitle: "Адміністратори · журнал",
+		topics:     []string{"Новини", "Двір і паркінг", "Барахолка"},
+		topicHello: []string{"Тут будуть новини кварталу.", "Пишіть про двір і паркінг сюди.", "Віддам, продам, обміняю."},
+		labels: []demoLabel{
+			{"residents", "Новини для всіх мешканців"},
+			{"journal", "Закритий журнал адміністраторів"},
+			{"backups", "Зашифровані резервні копії"},
+		},
+		residents: people("Олена Коваленко", "Андрій Мельник", "Ірина Бондар", "Тарас Шевчук", "Марія Ткаченко", "Дмитро Кравець",
+			"Наталія Олійник", "Сергій Поліщук", "Юлія Савченко", "Богдан Руденко", "Оксана Лисенко", "Віктор Гончар"),
+		applicants: people("Катерина Мороз", "Павло Ковальчук", "Софія Литвин"),
+		chatter: []string{"Хтось бачив, хто лишив машину біля шлагбаума?", "Віддам дитячий велосипед, 16 дюймів.",
+			"Дякую всім, хто вийшов на прибирання!", "Коли полагодять ліхтар біля другого підʼїзду?"},
+		rulesTitle: "Правила чату",
+		rulesBody: "## 1. Загальне\n1. Чат — для мешканців Липового кварталу.\n2. Пишіть по темі: двір, будинок, сусідські справи.\n" +
+			"3. Не публікуйте чужі телефони й адреси.\n\n## 2. Повага\n1. Без образ, погроз і переходу на особистості.\n" +
+			"2. Без реклами й розсилок.\n3. Медіа — лише за темою чату.\n\n## 3. Модерація\n1. Адміністратори можуть видати попередження, " +
+			"обмеження або бан.\n2. Покарання можна оскаржити кнопкою в повідомленні від бота.\n",
+		rulesNote:     "Перша редакція",
+		contactsTitle: "Контакти",
+		contactsBody: "## Керівна компанія\nПн–Пт, 9:00–18:00, офіс у будинку 2.\n\n## Аварійні служби\n" +
+			"Телефони — на головній сторінці сайту.\n",
+		contactsNote: "Перша редакція",
+		posts: []string{
+			"3 грудня з 10:00 до 16:00 не буде гарячої води в будинках 1 і 2: планові роботи на тепловому пункті.",
+			"У суботу об 11:00 — толока у дворі. Рукавички й мішки будуть, приходьте з дітьми!",
+			"Нові коди домофона роздамо в чаті кожного підʼїзду до кінця тижня.",
+			"Загальні збори співвласників — 14 грудня о 18:00 у холі будинку 2. Порядок денний — згодом.",
+		},
+		officeDescription:    "Години роботи офісу керівної компанії",
+		office:               map[string]string{"uk": "Офіс у будинку 2: пн–пт, 9:00–18:00", "en": "Office in house 2: Mon–Fri, 9:00–18:00"},
+		emergencyDescription: "Аварійні телефони для всіх мешканців",
+		serviceColumn:        "Служба", phoneColumn: "Телефон",
+		emergency: [][2]string{{"Диспетчер", "+380000000101"}, {"Ліфти", "+380000000102"}, {"Сантехнік", "+380000000103"}},
+		notes:     []string{"Образи в темі про паркінг", "Реклама в Барахолці", "Нагадування про правила", "Фото не за темою"},
+		appeal:    "Це було фото зламаного ліхтаря, щоб показати, де саме він висить. Прошу зняти попередження.",
+	},
+	"en": {
+		lang:       "en",
+		community:  "Linden Quarter",
+		welcome:    "The residents' site of the three Linden Quarter houses: news, rules and contacts in one place.",
+		adminFirst: "Anna", adminLast: "Dempsey",
+		houses: []demoHouse{
+			{"House 1", "1 Example Street", 9, 1, 72},
+			{"House 2", "3 Example Street", 16, 73, 200},
+			{"House 3", "5 Example Street", 12, 201, 296},
+		},
+		forumTitle: "Linden Quarter · residents", journalTitle: "Admins · journal",
+		topics:     []string{"News", "Yard and parking", "Marketplace"},
+		topicHello: []string{"Quarter news go here.", "Write about the yard and parking here.", "Give away, sell, swap."},
+		labels: []demoLabel{
+			{"residents", "News for every resident"},
+			{"journal", "The admins' private journal"},
+			{"backups", "Encrypted backups"},
+		},
+		residents: people("Emma Collins", "Liam Parker", "Olivia Hayes", "Noah Turner", "Ava Mitchell", "Ethan Brooks",
+			"Sophia Reed", "Mason Gray", "Isabella Ward", "Lucas Bennett", "Mia Foster", "James Cole"),
+		applicants: people("Grace Hill", "Henry Lane", "Chloe Price"),
+		chatter: []string{"Has anyone seen who left a car by the barrier?", "Giving away a kid's bike, 16 inch.",
+			"Thanks to everyone who came to the clean-up!", "When will the lamp by entrance 2 be fixed?"},
+		rulesTitle: "Chat rules",
+		rulesBody: "## 1. General\n1. The chat is for Linden Quarter residents.\n2. Stay on topic: the yard, the houses, neighbours' matters.\n" +
+			"3. Don't post other people's phones or addresses.\n\n## 2. Respect\n1. No insults, threats or personal attacks.\n" +
+			"2. No ads or mass messages.\n3. Media only on the chat's topic.\n\n## 3. Moderation\n1. Admins may give a warning, " +
+			"a restriction or a ban.\n2. A penalty can be appealed with the button in the bot's message.\n",
+		rulesNote:     "First edition",
+		contactsTitle: "Contacts",
+		contactsBody:  "## Management company\nMon–Fri, 9:00–18:00, office in house 2.\n\n## Emergency services\nPhones are on the site's home page.\n",
+		contactsNote:  "First edition",
+		posts: []string{
+			"No hot water in houses 1 and 2 on 3 December, 10:00–16:00: planned works at the heating station.",
+			"Yard clean-up this Saturday at 11:00. Gloves and bags provided, bring the kids!",
+			"New intercom codes will be shared in each entrance's chat by the end of the week.",
+			"General meeting of co-owners on 14 December at 18:00 in the hall of house 2. Agenda to follow.",
+		},
+		officeDescription:    "Opening hours of the management company's office",
+		office:               map[string]string{"uk": "Офіс у будинку 2: пн–пт, 9:00–18:00", "en": "Office in house 2: Mon–Fri, 9:00–18:00"},
+		emergencyDescription: "Emergency phones for every resident",
+		serviceColumn:        "Service", phoneColumn: "Phone",
+		emergency: [][2]string{{"Dispatcher", "+380000000101"}, {"Lifts", "+380000000102"}, {"Plumber", "+380000000103"}},
+		notes:     []string{"Insults in the parking topic", "Ads in the Marketplace", "A reminder of the rules", "Off-topic photos"},
+		appeal:    "It was a photo of the broken lamp, to show where exactly it hangs. Please lift the warning.",
+	},
+}

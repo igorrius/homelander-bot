@@ -39,3 +39,28 @@ features:
     title: Easy to run and keep safe
     details: One Docker image for amd64 and arm64 (a Raspberry Pi will do), or Railway. Encrypted daily backups to disk, S3 or Telegram.
 ---
+
+<div class="home-shots">
+
+## See it
+
+### The admin panel
+
+![Admin panel: overview](/screenshots/en/admin-overview-light.webp){.shot .light-only}
+![Admin panel: overview](/screenshots/en/admin-overview-dark.webp){.shot .dark-only}
+
+### The resident cabinet
+
+<div class="shots-row">
+
+![The cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
+![The cabinet on a phone](/screenshots/en/cabinet-home-dark.webp){.shot .phone .dark-only}
+
+![My penalties with an appeal](/screenshots/en/cabinet-penalties-light.webp){.shot .phone .light-only}
+![My penalties with an appeal](/screenshots/en/cabinet-penalties-dark.webp){.shot .phone .dark-only}
+
+![The registration form](/screenshots/en/register-light.webp){.shot .phone .light-only}
+![The registration form](/screenshots/en/register-dark.webp){.shot .phone .dark-only}
+
+</div>
+</div>
