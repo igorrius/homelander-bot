@@ -16,6 +16,10 @@ hero:
       text: Посібник адміністратора
       link: /uk/guide/
     - theme: alt
+      text: Презентація
+      link: /uk/presentation/
+      target: _self
+    - theme: alt
       text: GitHub
       link: https://github.com/igorrius/homelander-bot
 
