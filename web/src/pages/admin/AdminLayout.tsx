@@ -35,7 +35,7 @@ import { useLogout, useMe } from '../../api/public'
 import type { Me } from '../../api/types'
 import { CountBadge } from '../../components/CountBadge'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
-import { AdminVersion, ReportBugLink } from '../../components/VersionFooter'
+import { AdminVersion, PoweredBy, ReportBugLink } from '../../components/VersionFooter'
 import { fullName } from '../../lib/format'
 
 interface NavItem {
@@ -226,6 +226,9 @@ export function AdminLayout() {
             <AdminVersion />
           </Box>
           <ReportBugLink />
+          <Box mt={4} mb={2}>
+            <PoweredBy />
+          </Box>
         </AppShell.Section>
       </AppShell.Navbar>
       <AppShell.Main bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))">

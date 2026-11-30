@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "Homelander"
+    "name": "Homelander",
+    "poweredBy": "Працює на"
   },
   "language": {
     "label": "Мова",
