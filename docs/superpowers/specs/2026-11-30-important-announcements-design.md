@@ -208,7 +208,7 @@ by turning the module off.
 - Domain: important/relevant-until validation (draft vs published, past date), publish queues
   `Pin` rows with the ⚠️ text, unpin by button / date / delete, timer catch-up after the module is
   turned on, audit actors (admin vs Module "Feed").
-- Outbox: a sent `Pin` row records a `pinned_messages` row; `SendSentWarning` records nothing; an
+- Outbox: a sent `Pin` row records a `pinned_messages` row; a refused pin records nothing; an
   unpin row unpins only its chat/thread's pins and sets `unpinned_at`; an unpin queued behind a
   pending pin runs after it; "not found" counts as unpinned; unpin in a muted chat is sent; cleanup.
 - Telegram adapter (fake API): `Send` returns the message id for text and photo; `Unpin` calls
