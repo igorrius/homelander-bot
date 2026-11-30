@@ -57,7 +57,7 @@ jobs:
   # COPY source, a base image older than go.mod, the arm64 build. Runs alongside
   # them rather than after, so it does not add to the wait.
   docker:
-    if: inputs.docker != false
+    if: github.event_name == 'pull_request' || inputs.docker
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
