@@ -1,6 +1,8 @@
 package domain_test
 
 import (
+	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"strings"
@@ -143,5 +145,32 @@ func TestPollTimerBatchesTurnoutEdits(t *testing.T) {
 	b.tick(tm)
 	if n := b.announcementEdits(); n != 2 {
 		t.Fatalf("edited for a changed vote: %d", n)
+	}
+}
+
+// brokenPolls fails reading the ballots of one poll.
+type brokenPolls struct {
+	domain.PollRepo
+	id int64
+}
+
+func (b brokenPolls) Ballots(ctx context.Context, pollID int64) ([]domain.Ballot, error) {
+	if pollID == b.id {
+		return nil, errors.New("disk on fire")
+	}
+	return b.PollRepo.Ballots(ctx, pollID)
+}
+
+func TestPollTimerCarriesOnAfterAFailingPoll(t *testing.T) {
+	b := newBotPollEnv(t)
+	broken := b.open()
+	good := b.open()
+	b.polls.R.Polls = brokenPolls{PollRepo: b.r.Polls, id: broken.ID}
+	b.clock.Advance(73 * time.Hour)
+	if _, err := b.timer().RunOnce(ctx); err == nil {
+		t.Fatal("the failing poll's error was lost")
+	}
+	if got, _ := b.r.Polls.Get(ctx, good.ID); got.State != domain.PollClosed {
+		t.Fatalf("the good poll stayed %s", got.State)
 	}
 }

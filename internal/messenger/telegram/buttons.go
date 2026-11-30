@@ -57,9 +57,14 @@ func (b *Bot) routeButton(ctx context.Context, q *gotgbot.CallbackQuery) bool {
 		return false
 	}
 	m := callbackMessage(q)
-	if m != nil && route.busyKey != "" {
-		lang := b.tr.Pick(q.From.LanguageCode)
-		b.editRaw(m, &gotgbot.EditMessageTextOpts{Text: b.tr.T(lang, route.busyKey, nil, nil)})
+	busy := ""
+	if bb, ok := route.h.(domain.ButtonBusy); ok {
+		busy = bb.BusyText(ctx, Type, strconv.FormatInt(q.From.Id, 10), q.Data)
+	} else if route.busyKey != "" {
+		busy = b.tr.T(b.tr.Pick(q.From.LanguageCode), route.busyKey, nil, nil)
+	}
+	if m != nil && busy != "" {
+		b.editRaw(m, &gotgbot.EditMessageTextOpts{Text: busy})
 	}
 	msgID := ""
 	if m != nil {
@@ -78,7 +83,7 @@ func (b *Bot) routeButton(ctx context.Context, q *gotgbot.CallbackQuery) bool {
 	switch {
 	case m == nil:
 	case reply.Keep:
-		if route.busyKey != "" { // put back what the busy text replaced
+		if busy != "" { // put back what the busy text replaced
 			opts := &gotgbot.EditMessageTextOpts{Text: m.Text, Entities: m.Entities}
 			if m.ReplyMarkup != nil {
 				opts.ReplyMarkup = *m.ReplyMarkup

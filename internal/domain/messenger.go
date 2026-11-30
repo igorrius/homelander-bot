@@ -44,6 +44,13 @@ type ButtonHandler interface {
 	OnButton(ctx context.Context, messenger, fromExternalID, messageID, data string) (ButtonReply, error)
 }
 
+// ButtonBusy is a ButtonHandler that chooses the busy text of each press
+// itself (in the person's language); "" shows none, for presses that only
+// change what the message shows.
+type ButtonBusy interface {
+	BusyText(ctx context.Context, messenger, fromExternalID, data string) string
+}
+
 // StartHandler answers "/start <payload>" deep links in a private chat;
 // false means not taken (the bot then answers /start as usual).
 type StartHandler interface {

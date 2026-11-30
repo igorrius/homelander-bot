@@ -343,6 +343,12 @@ func (s *PollService) Update(ctx context.Context, id int64, in PollInput, a Acto
 					v.add(f, "out_of_range")
 				}
 			}
+			// Only what may still change is checked: the frozen fields were
+			// valid at publishing, and a label or status deleted since must
+			// not block the description or a later end.
+			if utf8.RuneCountInString(p.Description) > maxPollDescription {
+				v.add("description", "too_long")
+			}
 			if err := v.err(); err != nil {
 				return err
 			}
@@ -350,8 +356,7 @@ func (s *PollService) Update(ctx context.Context, id int64, in PollInput, a Acto
 				action = ActPollExtended
 			}
 			p.Dirty = true
-		}
-		if err := s.check(ctx, &p, false); err != nil {
+		} else if err := s.check(ctx, &p, false); err != nil {
 			return err
 		}
 		p.UpdatedBy, p.UpdatedAt = a.UserID, s.Now()
@@ -540,22 +545,27 @@ func (s *PollService) Eligible(ctx context.Context, p Poll, userID int64) ([]Pol
 	if err != nil {
 		return nil, err
 	}
-	if !u.IsResident || u.Status != StatusActive {
-		return nil, nil
-	}
 	rs, err := s.R.Residencies.ListByUser(ctx, userID)
 	if err != nil {
 		return nil, err
+	}
+	return eligibleUnits(p, u, rs), nil
+}
+
+// eligibleUnits are the units u may vote for in p, given u's residencies.
+func eligibleUnits(p Poll, u User, rs []Residency) []PollUnit {
+	if !u.IsResident || u.Status != StatusActive {
+		return nil
 	}
 	var units []PollUnit
 	for _, r := range rs {
 		if (len(p.HouseIDs) > 0 && !slices.Contains(p.HouseIDs, r.HouseID)) || !slices.Contains(p.StatusIDs, r.StatusID) {
 			continue
 		}
-		unit := PollUnit{HouseID: r.HouseID, Apartment: r.Apartment}
 		if p.Count == CountPerson {
-			return []PollUnit{{UserID: userID}}, nil
+			return []PollUnit{{UserID: u.ID}}
 		}
+		unit := PollUnit{HouseID: r.HouseID, Apartment: r.Apartment}
 		if !slices.Contains(units, unit) {
 			units = append(units, unit)
 		}
@@ -566,22 +576,27 @@ func (s *PollService) Eligible(ctx context.Context, p Poll, userID int64) ([]Pol
 		}
 		return a.Apartment - b.Apartment
 	})
-	return units, nil
+	return units
 }
 
-// Voters returns every active resident who may vote in p now, with their units.
+// Voters returns every active resident who may vote in p now, with their
+// units, reading the residents and their residencies once.
 func (s *PollService) Voters(ctx context.Context, p Poll) (map[int64][]PollUnit, error) {
 	users, _, err := s.R.Users.List(ctx, UserFilter{IsResident: ptrTo(true), Status: ptrTo(StatusActive)})
 	if err != nil {
 		return nil, err
 	}
+	all, err := s.R.Residencies.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byUser := map[int64][]Residency{}
+	for _, r := range all {
+		byUser[r.UserID] = append(byUser[r.UserID], r)
+	}
 	out := map[int64][]PollUnit{}
 	for _, u := range users {
-		units, err := s.Eligible(ctx, p, u.ID)
-		if err != nil {
-			return nil, err
-		}
-		if len(units) > 0 {
+		if units := eligibleUnits(p, u, byUser[u.ID]); len(units) > 0 {
 			out[u.ID] = units
 		}
 	}
@@ -835,11 +850,11 @@ func (s *PollService) Refresh(ctx context.Context) error {
 		}
 		r := p.Result
 		if r == nil && p.State == PollOpen {
-			t, err := s.Tally(ctx, p)
-			if err != nil {
-				return err
+			// A poll that cannot be counted now keeps its row without numbers
+			// rather than holding up the table for every other poll.
+			if t, err := s.Tally(ctx, p); err == nil {
+				r = &t
 			}
-			r = &t
 		}
 		cells := map[string]json.RawMessage{
 			"id":         json.RawMessage(strconv.FormatInt(p.ID, 10)),

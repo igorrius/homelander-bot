@@ -169,3 +169,26 @@ func TestMenuIncludesHandledCommand(t *testing.T) {
 		t.Fatalf("menu with polls off = %+v", r.api.commands["private/uk"])
 	}
 }
+
+// busyButtons decides the busy text itself.
+type busyButtons struct {
+	fakeButtons
+	busy string
+}
+
+func (f *busyButtons) BusyText(_ context.Context, _, _, _ string) string { return f.busy }
+
+func TestButtonRouteHandlerChoosesBusyText(t *testing.T) {
+	r := newRig(t)
+	h := &busyButtons{fakeButtons: fakeButtons{api: r.api, reply: domain.ButtonReply{Text: "ok"}}, busy: "⏳ Приймаю…"}
+	r.bot.HandleButtons("poll:", h, "bot.busy.vote")
+	r.bot.HandleUpdate(ctx, pollCallback("poll:v:1"))
+	if ed := r.api.mod.editOpts; len(ed) != 2 || ed[0].Text != "⏳ Приймаю…" {
+		t.Fatalf("edits = %+v", ed)
+	}
+	h.busy = ""
+	r.bot.HandleUpdate(ctx, pollCallback("poll:t:1"))
+	if ed := r.api.mod.editOpts; len(ed) != 3 || ed[2].Text != "ok" {
+		t.Fatalf("a press without a busy text was flashed: %+v", ed)
+	}
+}

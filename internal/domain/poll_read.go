@@ -9,12 +9,23 @@ import (
 // PollOrigin is the outbox origin of everything sent for a poll.
 func PollOrigin(id int64) string { return PollTarget(id) }
 
-// Deliveries returns the outbox rows of a poll (ballots, announcements, results).
+// Deliveries returns the messages sent for a poll (ballots, announcements,
+// results and notices); edits and unpins of them are not deliveries.
 func (s *PollService) Deliveries(ctx context.Context, id int64) ([]OutboxItem, error) {
 	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return nil, err
 	}
-	return s.R.Outbox.ListByOrigin(ctx, PollOrigin(id))
+	rows, err := s.R.Outbox.ListByOrigin(ctx, PollOrigin(id))
+	if err != nil {
+		return nil, err
+	}
+	out := rows[:0]
+	for _, r := range rows {
+		if r.Msg.Edit == "" && r.Msg.Unpin == "" {
+			out = append(out, r)
+		}
+	}
+	return out, nil
 }
 
 // History returns every cast and change of a poll's ballots, oldest first.

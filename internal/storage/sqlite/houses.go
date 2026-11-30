@@ -328,7 +328,16 @@ func (r Residencies) Delete(ctx context.Context, id int64) error {
 
 // ListByUser returns a user's residencies.
 func (r Residencies) ListByUser(ctx context.Context, userID int64) ([]domain.Residency, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+residencyColumns+` FROM residencies WHERE user_id = ? ORDER BY id`, userID)
+	return r.query(ctx, `SELECT `+residencyColumns+` FROM residencies WHERE user_id = ? ORDER BY id`, userID)
+}
+
+// List returns every residency, by user and id.
+func (r Residencies) List(ctx context.Context) ([]domain.Residency, error) {
+	return r.query(ctx, `SELECT `+residencyColumns+` FROM residencies ORDER BY user_id, id`)
+}
+
+func (r Residencies) query(ctx context.Context, q string, args ...any) ([]domain.Residency, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}

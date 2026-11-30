@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -401,5 +402,46 @@ func TestCastAfterEndsAtBeforeTick(t *testing.T) {
 	_, err := p.polls.Cast(ctx, o.ID, a.ID, domain.PollUnit{HouseID: p.house.ID, Apartment: 5}, 1, 0, "telegram")
 	if !errors.Is(err, domain.ErrPollClosed) {
 		t.Fatalf("late vote = %v", err)
+	}
+}
+
+func TestOpenPollEditableAfterItsLabelIsDeleted(t *testing.T) {
+	p := newPollEnv(t)
+	l := p.mkLabel("residents")
+	o := p.open(func(in *domain.PollInput) { in.LabelIDs = ptr([]int64{l.ID}) })
+	p.must(p.r.Labels.Delete(ctx, l.ID))
+	got, err := p.polls.Update(ctx, o.ID, domain.PollInput{Description: ptr("New details"), EndsAt: ptr(o.EndsAt.Add(time.Hour))}, p.a)
+	if err != nil || got.Description != "New details" {
+		t.Fatalf("update = %+v, %v", got, err)
+	}
+	_, err = p.polls.Update(ctx, o.ID, domain.PollInput{Description: ptr(strings.Repeat("я", 2001))}, p.a)
+	fieldErr(t, err, "description", "too_long")
+}
+
+// countingResidencies counts per-person residency reads.
+type countingResidencies struct {
+	domain.ResidencyRepo
+	byUser *int
+}
+
+func (c countingResidencies) ListByUser(ctx context.Context, userID int64) ([]domain.Residency, error) {
+	*c.byUser++
+	return c.ResidencyRepo.ListByUser(ctx, userID)
+}
+
+func TestTurnoutReadsResidenciesOnce(t *testing.T) {
+	p := newPollEnv(t)
+	for i, phone := range []string{"+380501000001", "+380501000002", "+380501000003"} {
+		p.resident(phone, p.house, i+1, p.owner)
+	}
+	o := p.open()
+	n := 0
+	p.polls.R.Residencies = countingResidencies{ResidencyRepo: p.r.Residencies, byUser: &n}
+	got, err := p.polls.EligibleUnits(ctx, o)
+	if err != nil || got != 3 {
+		t.Fatalf("eligible = %d, %v", got, err)
+	}
+	if n != 0 {
+		t.Fatalf("read residencies person by person: %d times", n)
 	}
 }

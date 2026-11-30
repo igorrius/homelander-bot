@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 )
@@ -50,6 +51,7 @@ func (t *PollTimer) RunOnce(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	n := 0
+	var errs []error
 	due, err := s.R.Polls.Due(ctx, s.Now())
 	if err != nil {
 		return 0, err
@@ -62,13 +64,15 @@ func (t *PollTimer) RunOnce(ctx context.Context) (int, error) {
 			}
 			return s.close(ctx, p, ModuleActor(PollsCode))
 		}); err != nil {
-			return n, err
+			// One poll that fails must not hold up the others.
+			errs = append(errs, fmt.Errorf("close poll %d: %w", p.ID, err))
+			continue
 		}
 		n++
 	}
 	open, err := s.R.Polls.Open(ctx)
 	if err != nil {
-		return n, err
+		return n, errors.Join(append(errs, err)...)
 	}
 	for _, p := range open {
 		touched := false
@@ -101,13 +105,14 @@ func (t *PollTimer) RunOnce(ctx context.Context) (int, error) {
 			}
 			return nil
 		}); err != nil {
-			return n, err
+			errs = append(errs, fmt.Errorf("poll %d: %w", p.ID, err))
+			continue
 		}
 		if touched {
 			n++
 		}
 	}
-	return n, nil
+	return n, errors.Join(errs...)
 }
 
 func (s *PollService) reminderDue(p Poll) bool {

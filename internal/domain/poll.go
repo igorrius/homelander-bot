@@ -205,4 +205,6 @@ type PollRepo interface {
 	Messages(ctx context.Context, pollID int64, kind string) ([]PollMessage, error)
 	// SupersedeBallots marks a person's ballot messages of a poll as old.
 	SupersedeBallots(ctx context.Context, pollID, userID int64) error
+	// SetMessageUnit records which unit a person's ballot message now shows.
+	SetMessageUnit(ctx context.Context, pollID, userID int64, messageID, unit string) error
 }

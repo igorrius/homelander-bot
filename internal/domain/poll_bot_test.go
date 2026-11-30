@@ -260,7 +260,8 @@ func TestPollButtonsWhileModuleOff(t *testing.T) {
 	_, err := b.modules.SetEnabled(ctx, domain.PollsCode, false, b.a)
 	b.must(err)
 	r := b.press("2001", "1", "poll:v:"+strconv.FormatInt(o.ID, 10)+":h"+strconv.FormatInt(b.house.ID, 10)+"a5:1:0")
-	if !strings.Contains(r.Text, "switched off") || len(r.Keyboard) != 0 {
+	// The ballot keeps its buttons: they work again once the module is back on.
+	if !r.Keep || !strings.Contains(r.Toast, "switched off") {
 		t.Fatalf("off = %+v", r)
 	}
 	if _, err := b.polls.OnButton(context.Background(), "telegram", "2001", "1", "pen:ban:1"); !errors.Is(err, domain.ErrNotFound) {
@@ -310,5 +311,72 @@ func TestPollPressAfterEndsAtBeforeTick(t *testing.T) {
 	}
 	if bl, _ := b.r.Polls.Ballots(ctx, o.ID); len(bl) != 0 {
 		t.Fatal("a late press voted")
+	}
+}
+
+func TestPollPressWhenNoLongerEligibleKeepsBallot(t *testing.T) {
+	b := newBotPollEnv(t)
+	u := b.voter("+380501000001", "2001", 5, b.owner)
+	o := b.open()
+	rs, _ := b.r.Residencies.ListByUser(ctx, u.ID)
+	b.must(b.r.Residencies.Delete(ctx, rs[0].ID))
+	r := b.press("2001", "1", "poll:v:"+strconv.FormatInt(o.ID, 10)+":h"+strconv.FormatInt(b.house.ID, 10)+"a5:1:0")
+	if !r.Keep || !strings.Contains(r.Toast, "cannot vote") {
+		t.Fatalf("not eligible = %+v", r)
+	}
+}
+
+func TestPollDeliveriesLeaveOutEditsAndUnpins(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	o := b.open(func(in *domain.PollInput) { in.LabelIDs = ptr([]int64{b.residents.ID}) })
+	b.drain(b.w)
+	b.must(b.polls.Close(ctx, o.ID, b.a))
+	b.drain(b.w)
+	rows, err := b.polls.Deliveries(ctx, o.ID)
+	b.must(err)
+	// The ballot, the announcement and the results: no edits, no unpin.
+	if len(rows) != 3 {
+		t.Fatalf("deliveries = %d", len(rows))
+	}
+	for _, r := range rows {
+		if r.Msg.Edit != "" || r.Msg.Unpin != "" {
+			t.Fatalf("counted %+v", r.Msg)
+		}
+	}
+}
+
+func TestPollChooserRemembersTheChosenFlat(t *testing.T) {
+	b := newBotPollEnv(t)
+	u := b.resident("+380501000001", b.house, 5, b.owner, b.houseB, 7, b.owner)
+	b.link(u, "2001")
+	o := b.open()
+	b.drain(b.w)
+	chooser := domain.ButtonReply{Keyboard: b.sendsTo("2001")[0].Keyboard}
+	msg := b.lastBallotID("2001")
+	r := b.press("2001", msg, button(chooser, "Apartment 5"))
+	b.press("2001", msg, button(r, "For"))
+	b.must(b.polls.Close(ctx, o.ID, b.a))
+	b.drain(b.w)
+	for _, e := range b.msgr.editsMade() {
+		if e.To.ChatID == "2001" && e.MessageID == msg && strings.Contains(e.Msg.Text, "Your vote: For") {
+			return
+		}
+	}
+	t.Fatalf("closing edit of the chooser shows no answer: %+v", b.msgr.editsMade())
+}
+
+func TestPollBusyTextOnlyForVotesInTheUsersLanguage(t *testing.T) {
+	b := newBotPollEnv(t)
+	u := b.voter("+380501000001", "2001", 5, b.owner)
+	u.Locale = "uk"
+	b.must(b.r.Users.Update(ctx, &u))
+	if got := b.polls.BusyText(ctx, "telegram", "2001", "poll:v:1:h1a5:1:0"); got != "⏳ Приймаю голос…" {
+		t.Fatalf("vote busy = %q", got)
+	}
+	for _, d := range []string{"poll:t:1:h1a5:3:0", "poll:s:1:h1a5:0:0", "poll:u:1::0:0", "poll:e:1:h1a5:0:1", "poll:n:1:h1a5:0:1"} {
+		if got := b.polls.BusyText(ctx, "telegram", "2001", d); got != "" {
+			t.Fatalf("%s busy = %q", d, got)
+		}
 	}
 }

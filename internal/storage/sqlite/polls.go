@@ -362,6 +362,13 @@ func (r Polls) Messages(ctx context.Context, pollID int64, kind string) ([]domai
 	return out, rows.Err()
 }
 
+// SetMessageUnit records which unit a person's ballot message now shows.
+func (r Polls) SetMessageUnit(ctx context.Context, pollID, userID int64, messageID, unit string) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE poll_messages SET unit = ?
+		WHERE poll_id = ? AND user_id = ? AND message_id = ? AND kind = 'ballot'`, unit, pollID, userID, messageID)
+	return err
+}
+
 // SupersedeBallots marks a person's ballot messages of a poll as old.
 func (r Polls) SupersedeBallots(ctx context.Context, pollID, userID int64) error {
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE poll_messages SET superseded = 1

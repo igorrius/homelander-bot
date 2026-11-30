@@ -195,8 +195,28 @@ func (s *PollService) userOf(ctx context.Context, messenger, externalID string) 
 	return s.R.Users.Get(ctx, ch.UserID)
 }
 
+// toast keeps the ballot as it is (its buttons work again once the reason
+// goes away) and says why nothing happened.
+func (s *PollService) toast(loc, key string) ButtonReply {
+	return ButtonReply{Keep: true, Toast: tr(s.I18n, loc, key, nil)}
+}
+
 func (s *PollService) textReply(loc, key string) ButtonReply {
 	return ButtonReply{Text: esc(tr(s.I18n, loc, key, nil)), HTML: true}
+}
+
+// BusyText is what a ballot shows while a vote is stored, in the voter's
+// language; presses that only change the view show nothing.
+func (s *PollService) BusyText(ctx context.Context, messenger, fromExternalID, data string) string {
+	b, err := parsePollButton(data)
+	if err != nil || (b.Op != "v" && b.Op != "d" && b.Op != "c" && b.Op != "o") {
+		return ""
+	}
+	loc := s.locale(ctx)
+	if u, err := s.userOf(ctx, messenger, fromExternalID); err == nil {
+		loc = s.userLocale(ctx, u)
+	}
+	return tr(s.I18n, loc, "bot.busy.vote", nil)
 }
 
 // OnButton answers a press under a ballot.
@@ -207,7 +227,7 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 	}
 	u, err := s.userOf(ctx, messenger, fromExternalID)
 	if errors.Is(err, ErrNotFound) {
-		return s.textReply(s.locale(ctx), "polls.ballot.notEligible"), nil
+		return s.toast(s.locale(ctx), "polls.ballot.notEligible"), nil
 	}
 	if err != nil {
 		return ButtonReply{}, err
@@ -218,7 +238,7 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 		return ButtonReply{}, err
 	}
 	if !on {
-		return s.textReply(loc, "polls.ballot.off"), nil
+		return s.toast(loc, "polls.ballot.off"), nil
 	}
 	p, err := s.R.Polls.Get(ctx, b.PollID)
 	if errors.Is(err, ErrNotFound) || (err == nil && p.State == PollDraft) {
@@ -241,7 +261,7 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 		return s.finalReply(ctx, loc, p, unit, unitErr == nil)
 	}
 	if len(units) == 0 {
-		return s.textReply(loc, "polls.ballot.notEligible"), nil
+		return s.toast(loc, "polls.ballot.notEligible"), nil
 	}
 	multi := len(units) > 1
 	switch b.Op {
@@ -255,10 +275,13 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 		if err != nil {
 			return ButtonReply{}, err
 		}
+		if err := s.R.Polls.SetMessageUnit(ctx, p.ID, u.ID, messageID, ""); err != nil {
+			return ButtonReply{}, err
+		}
 		return s.reply(m, ""), nil
 	}
 	if unitErr != nil || !slices.Contains(units, unit) {
-		return s.textReply(loc, "polls.ballot.notEligible"), nil
+		return s.toast(loc, "polls.ballot.notEligible"), nil
 	}
 	ub, err := s.unitBallot(ctx, p.ID, unit)
 	if err != nil {
@@ -267,6 +290,11 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 	ub.ByOther = ub.Ballot != nil && ub.Ballot.CastBy != u.ID
 	view := func(step ballotStep, mask uint16, toast string) (ButtonReply, error) {
 		return s.reply(renderBallot(s.I18n, loc, p, ub, step, mask, multi, s.Location), toast), nil
+	}
+	if b.Op == "s" && messageID != "" { // the chooser becomes this unit's ballot
+		if err := s.R.Polls.SetMessageUnit(ctx, p.ID, u.ID, messageID, unit.Key()); err != nil {
+			return ButtonReply{}, err
+		}
 	}
 	switch b.Op {
 	case "s", "n":
@@ -297,7 +325,7 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 			p, _ = s.R.Polls.Get(ctx, p.ID)
 			return s.finalReply(ctx, loc, p, unit, true)
 		case errors.Is(err, ErrForbidden):
-			return s.textReply(loc, "polls.ballot.notEligible"), nil
+			return s.toast(loc, "polls.ballot.notEligible"), nil
 		case errors.As(err, &ve):
 			return ButtonReply{Keep: true, Toast: tr(s.I18n, loc, "polls.ballot.toastPick", nil)}, nil
 		case err != nil:
