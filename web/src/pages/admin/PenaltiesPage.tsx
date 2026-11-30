@@ -1,10 +1,11 @@
-import { Alert, Badge, Button, Card, Code, Group, List, Loader, Stack, Tabs, Text } from '@mantine/core'
+import { Alert, Button, Card, Code, Group, List, Loader, Stack, Tabs, Text } from '@mantine/core'
 import { IconGavel, IconHistory, IconMessageReport, IconPlus, IconSettings, IconShieldCheck } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { useModuleEnabled } from '../../api/modules'
 import { useState } from 'react'
 import { useAppealCount, usePenalties } from '../../api/penalties'
+import { CountBadge } from '../../components/CountBadge'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
@@ -70,7 +71,7 @@ function AppealsLabel() {
   return (
     <Group gap={6} wrap="nowrap">
       {t('admin.penalties.tabs.appeals')}
-      {open > 0 && <Badge size="sm" color="yellow" variant="filled" circle={open < 10}>{open}</Badge>}
+      {open > 0 && <CountBadge size="sm" color="yellow" variant="filled" n={open} />}
     </Group>
   )
 }

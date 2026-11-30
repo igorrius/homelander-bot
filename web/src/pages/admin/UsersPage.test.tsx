@@ -117,6 +117,13 @@ describe('UsersPage', () => {
     expect(screen.getByRole('tab', { name: new RegExp(`${uk.userStatus.disabled}\\s*2`) })).toBeInTheDocument()
   })
 
+  it('shows a two-digit count in full, not cut to a circle', async () => {
+    mockApi({ ...routes, 'GET /admin/summary': { body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 13, disabledUsers: 0, rejectedUsers: 0 } } })
+    renderApp('/admin/users')
+    const tab = await screen.findByRole('tab', { name: new RegExp(`${uk.userStatus.active}\\s*13`) })
+    expect(within(tab).getByText('13').closest('.mantine-Badge-root')).not.toHaveAttribute('data-circle')
+  })
+
   it('keeps the tabs when the counts fail', async () => {
     mockApi({ ...routes, 'GET /admin/summary': { status: 500, body: { error: { code: 'internal' } } } })
     renderApp('/admin/users')

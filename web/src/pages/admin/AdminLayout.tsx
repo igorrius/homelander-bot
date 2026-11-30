@@ -1,4 +1,4 @@
-import { AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Badge, Burger, Center, Group, Image, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
+import { AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Image, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import {
   IconGavel,
@@ -33,6 +33,7 @@ import { useSummary } from '../../api/admin'
 import { useModuleEnabled } from '../../api/modules'
 import { useLogout, useMe } from '../../api/public'
 import type { Me } from '../../api/types'
+import { CountBadge } from '../../components/CountBadge'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { AdminVersion, ReportBugLink } from '../../components/VersionFooter'
 import { fullName } from '../../lib/format'
@@ -112,7 +113,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
               leftSection={<it.icon size={18} stroke={1.6} />}
               active={it.exact ? pathname === it.to : pathname.startsWith(it.to) || (!!it.also && pathname.startsWith(it.also))}
               onClick={onNavigate}
-              rightSection={it.badge ? <Badge size="sm" circle>{it.badge}</Badge> : undefined}
+              rightSection={it.badge ? <CountBadge size="sm" n={it.badge} /> : undefined}
             />
           ))}
         </Stack>
