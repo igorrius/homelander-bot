@@ -32,6 +32,9 @@ var feedColumns = []DataColumn{
 	{Name: "text", Label: "Text", Type: DataText},
 	{Name: "image", Label: "Image", Type: DataImage},
 	{Name: "url", Label: "Link", Type: DataURL},
+	{Name: "important", Label: "Important", Type: DataBool},
+	{Name: "until", Label: "Relevant until", Type: DataText},
+	{Name: "pinned", Label: "Pinned", Type: DataBool},
 }
 
 const feedPostsDescription = "The latest published posts of the information feed. Kept by the feed module."
@@ -42,11 +45,20 @@ type FeedSettings struct {
 	DefaultLabelIDs []int64 `json:"defaultLabelIds"`
 }
 
-// PostInput is a post's content. LabelIDs nil leaves the labels as they are.
+// importantSign starts the Telegram copy of an important post.
+const importantSign = "⚠️ "
+
+// OptionalTime is a time that may be cleared: At nil clears it.
+type OptionalTime struct{ At *time.Time }
+
+// PostInput is a post's content. LabelIDs, Important and RelevantUntil nil
+// leave them as they are.
 type PostInput struct {
-	Body         string
-	ImageAssetID *int64
-	LabelIDs     *[]int64
+	Body          string
+	ImageAssetID  *int64
+	LabelIDs      *[]int64
+	Important     *bool
+	RelevantUntil *OptionalTime
 }
 
 // FeedService runs the information feed: admins write posts, a published
@@ -93,12 +105,37 @@ func (s *FeedService) refresh(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Pinned posts stay in the table even when older than the latest ones.
+	pinned, err := s.R.Feed.PinnedPosts(ctx)
+	if err != nil {
+		return err
+	}
+	have := map[int64]bool{}
+	for _, p := range posts {
+		have[p.ID] = true
+	}
+	for _, p := range pinned {
+		if !have[p.ID] {
+			posts = append(posts, p)
+		}
+	}
+	slices.SortStableFunc(posts, func(a, b FeedPost) int {
+		if c := b.PublishedAt.Compare(*a.PublishedAt); c != 0 {
+			return c
+		}
+		return int(b.ID - a.ID)
+	})
 	rows := make([]DataRow, 0, len(posts))
 	for _, p := range posts {
 		cells := map[string]json.RawMessage{
-			"id":   json.RawMessage(strconv.FormatInt(p.ID, 10)),
-			"date": jsonString(p.PublishedAt.UTC().Format(time.RFC3339)),
-			"text": jsonString(p.Body),
+			"id":        json.RawMessage(strconv.FormatInt(p.ID, 10)),
+			"date":      jsonString(p.PublishedAt.UTC().Format(time.RFC3339)),
+			"text":      jsonString(p.Body),
+			"important": json.RawMessage(strconv.FormatBool(p.Important)),
+			"pinned":    json.RawMessage(strconv.FormatBool(p.Pinned())),
+		}
+		if p.RelevantUntil != nil {
+			cells["until"] = jsonString(p.RelevantUntil.UTC().Format(time.RFC3339))
 		}
 		if p.ImageAssetID != nil {
 			cells["image"] = json.RawMessage(strconv.FormatInt(*p.ImageAssetID, 10))
@@ -117,7 +154,7 @@ func jsonString(v string) json.RawMessage {
 }
 
 func (s *FeedService) audit(ctx context.Context, a Actor, action string, id int64, details map[string]any) error {
-	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: action, Target: FeedPostTarget(id),
+	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action, Target: FeedPostTarget(id),
 		Details: a.AuditDetails(details), IP: a.IP})
 }
 
@@ -175,6 +212,9 @@ func (s *FeedService) check(ctx context.Context, p *FeedPost) error {
 			return err
 		}
 	}
+	if p.RelevantUntil != nil && !p.Important {
+		v.add("relevantUntil", "not_important")
+	}
 	switch n := utf8.RuneCountInString(p.Body); {
 	case n == 0:
 		v.add("body", "required")
@@ -192,7 +232,15 @@ func (s *FeedService) Create(ctx context.Context, in PostInput, a Actor) (FeedPo
 	now := s.Now()
 	p := FeedPost{Body: in.Body, ImageAssetID: in.ImageAssetID, State: PostDraft, LabelIDs: []int64{},
 		CreatedBy: a.UserID, UpdatedBy: a.UserID, CreatedAt: now, UpdatedAt: now}
+	if in.Important != nil {
+		p.Important = *in.Important
+	}
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		if in.RelevantUntil != nil {
+			if err := s.setRelevantUntil(&p, in.RelevantUntil.At); err != nil {
+				return err
+			}
+		}
 		if err := s.check(ctx, &p); err != nil {
 			return err
 		}
@@ -230,6 +278,19 @@ func (s *FeedService) Update(ctx context.Context, id int64, in PostInput, a Acto
 		if !equalPtr(in.ImageAssetID, p.ImageAssetID) {
 			changed = append(changed, "image")
 		}
+		if in.Important != nil && *in.Important != p.Important {
+			if p.State == PostPublished {
+				return &ValidationError{Fields: map[string]string{"important": "published"}}
+			}
+			p.Important = *in.Important
+			changed = append(changed, "important")
+		}
+		if in.RelevantUntil != nil && !equalTime(in.RelevantUntil.At, p.RelevantUntil) {
+			if err := s.setRelevantUntil(&p, in.RelevantUntil.At); err != nil {
+				return err
+			}
+			changed = append(changed, "relevant_until")
+		}
 		p.Body, p.ImageAssetID = in.Body, in.ImageAssetID
 		if err := s.check(ctx, &p); err != nil {
 			return err
@@ -265,6 +326,30 @@ func (s *FeedService) Update(ctx context.Context, id int64, in PostInput, a Acto
 	return p, err
 }
 
+// setRelevantUntil changes the date an important post unpins itself at. It
+// must be in the future and cannot change once the post was unpinned.
+func (s *FeedService) setRelevantUntil(p *FeedPost, at *time.Time) error {
+	switch {
+	case p.UnpinnedAt != nil:
+		return &ValidationError{Fields: map[string]string{"relevantUntil": "unpinned"}}
+	case at != nil && !at.After(s.Now()):
+		return &ValidationError{Fields: map[string]string{"relevantUntil": "past"}}
+	}
+	if at != nil {
+		t := at.UTC()
+		at = &t
+	}
+	p.RelevantUntil = at
+	return nil
+}
+
+func equalTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
+}
+
 func equalPtr(a, b *int64) bool {
 	if a == nil || b == nil {
 		return a == b
@@ -276,6 +361,9 @@ func equalPtr(a, b *int64) bool {
 // a button to the post in the cabinet, a plain address that logs nobody in.
 func (s *FeedService) message(ctx context.Context, p FeedPost) OutMessage {
 	m := OutMessage{Text: p.Body}
+	if p.Important {
+		m.Text, m.Pin = importantSign+p.Body, true
+	}
 	if p.ImageAssetID != nil {
 		m.ImageAssetID = *p.ImageAssetID
 	}
@@ -309,6 +397,9 @@ func (s *FeedService) Publish(ctx context.Context, id int64, labelIDs []int64, a
 		if err := s.check(ctx, &p); err != nil {
 			return err
 		}
+		if p.RelevantUntil != nil && !p.RelevantUntil.After(s.Now()) {
+			return &ValidationError{Fields: map[string]string{"relevantUntil": "past"}}
+		}
 		if p.LabelIDs, err = s.checkLabels(ctx, "labelIds", labelIDs); err != nil {
 			return err
 		}
@@ -321,7 +412,11 @@ func (s *FeedService) Publish(ctx context.Context, id int64, labelIDs []int64, a
 		if err != nil {
 			return err
 		}
-		if err := s.audit(ctx, a, ActFeedPostPublished, id, map[string]any{"labelIds": p.LabelIDs, "destinations": len(queued)}); err != nil {
+		details := map[string]any{"labelIds": p.LabelIDs, "destinations": len(queued)}
+		if p.Important {
+			details["important"] = true
+		}
+		if err := s.audit(ctx, a, ActFeedPostPublished, id, details); err != nil {
 			return err
 		}
 		return s.refresh(ctx)
