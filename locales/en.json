@@ -143,5 +143,11 @@
     "rules": {
       "message": "📜 Chat rules: {{.Title}}"
     }
+  },
+  "polls": {
+    "option": {
+      "for": "For",
+      "against": "Against"
+    }
   }
 }

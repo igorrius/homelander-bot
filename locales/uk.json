@@ -145,5 +145,11 @@
     "rules": {
       "message": "📜 Правила чату: {{.Title}}"
     }
+  },
+  "polls": {
+    "option": {
+      "for": "За",
+      "against": "Проти"
+    }
   }
 }

@@ -27,6 +27,7 @@ func RegisterCabinet(s *Server, api API) {
 	s.Mount("/site.webmanifest", http.HandlerFunc(h.manifest))
 	registerFeedCabinet(h)
 	registerPenaltiesCabinet(h)
+	registerPollsCabinet(h)
 }
 
 // authLink spends a login link from the bot and opens a session. Only this

@@ -3,10 +3,14 @@ package domain
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
 )
+
+// ErrPollClosed says the poll is not open (any more) for votes; it is an ErrConflict.
+var ErrPollClosed = fmt.Errorf("poll_closed: %w", ErrConflict)
 
 // PollState is where a poll is in its life.
 type PollState string

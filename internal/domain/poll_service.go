@@ -667,7 +667,7 @@ func (s *PollService) Cast(ctx context.Context, pollID, userID int64, unit PollU
 			return err
 		}
 		if p.State != PollOpen {
-			return ErrConflict
+			return ErrPollClosed
 		}
 		units, err := s.Eligible(ctx, p, userID)
 		if err != nil {

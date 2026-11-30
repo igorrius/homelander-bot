@@ -110,7 +110,9 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	simplePages := &domain.SimplePageService{R: r, Now: clock, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		Locales: locs, DefaultLocale: defLocale, PublicURL: "https://example.com"}
 	penalties.Pages = simplePages
-	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def()}
+	polls := &domain.PollService{R: r, Now: clock, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
+		DefaultLocale: defLocale, PublicURL: "https://example.com", BotURL: func() string { return "https://t.me/test_bot" }}
+	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -133,6 +135,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Feed:        feed,
 		SimplePages: simplePages,
 		Penalties:   penalties,
+		Polls:       polls,
 		Pages:       &domain.PageService{R: r, Now: clock, Secret: secret},
 		Auth: &domain.AuthService{R: r, Now: clock, Limits: limits, Secret: secret,
 			Region: "UA", Messenger: e.msgr, I18n: tr, CodeTTL: 5 * time.Minute, MaxAttempts: 5,

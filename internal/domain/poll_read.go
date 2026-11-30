@@ -1,0 +1,101 @@
+package domain
+
+import (
+	"context"
+	"slices"
+)
+
+// PollOrigin is the outbox origin of everything sent for a poll.
+func PollOrigin(id int64) string { return PollTarget(id) }
+
+// Deliveries returns the outbox rows of a poll (ballots, announcements, results).
+func (s *PollService) Deliveries(ctx context.Context, id int64) ([]OutboxItem, error) {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
+		return nil, err
+	}
+	return s.R.Outbox.ListByOrigin(ctx, PollOrigin(id))
+}
+
+// History returns every cast and change of a poll's ballots, oldest first.
+func (s *PollService) History(ctx context.Context, id int64) ([]BallotChange, error) {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
+		return nil, err
+	}
+	return s.R.Polls.Changes(ctx, id, "")
+}
+
+// Ballots returns a poll's ballots by unit.
+func (s *PollService) Ballots(ctx context.Context, id int64) ([]Ballot, error) {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
+		return nil, err
+	}
+	return s.R.Polls.Ballots(ctx, id)
+}
+
+// HouseTurnout is how many apartments of a house voted, of those that may.
+type HouseTurnout struct {
+	HouseID  int64
+	Voted    int
+	Eligible int
+}
+
+// TurnoutByHouse splits an apartment-mode poll's turnout by house (nil in person mode).
+func (s *PollService) TurnoutByHouse(ctx context.Context, p Poll) ([]HouseTurnout, error) {
+	if p.Count != CountApartment {
+		return nil, nil
+	}
+	voters, err := s.Voters(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	ballots, err := s.R.Polls.Ballots(ctx, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	by := map[int64]*HouseTurnout{}
+	get := func(id int64) *HouseTurnout {
+		if by[id] == nil {
+			by[id] = &HouseTurnout{HouseID: id}
+		}
+		return by[id]
+	}
+	seen := map[PollUnit]bool{}
+	for _, units := range voters {
+		for _, u := range units {
+			if !seen[u] {
+				seen[u] = true
+				get(u.HouseID).Eligible++
+			}
+		}
+	}
+	for _, b := range ballots {
+		get(b.Unit.HouseID).Voted++
+	}
+	out := make([]HouseTurnout, 0, len(by))
+	for _, t := range by {
+		out = append(out, *t)
+	}
+	slices.SortFunc(out, func(a, b HouseTurnout) int { return int(a.HouseID - b.HouseID) })
+	return out, nil
+}
+
+// ResultsVisible says whether residents may see p's results now.
+func (p Poll) ResultsVisible() bool {
+	return p.State == PollClosed || (p.State == PollOpen && p.LiveResults)
+}
+
+// Results returns what residents may see of p's results: the frozen result
+// of a closed poll, the live tally of an open poll that shows it, else nil.
+func (s *PollService) Results(ctx context.Context, p Poll) (*PollResult, error) {
+	switch {
+	case p.State == PollClosed:
+		return p.Result, nil
+	case p.ResultsVisible():
+		r, err := s.Tally(ctx, p)
+		return &r, err
+	}
+	return nil, nil
+}
+
+// MaskOptions lists the option indexes of a ballot mask.
+func MaskOptions(mask uint16) []int { return maskOptions(mask) }
