@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata" // TZ works in a scratch image too: poll dates are shown in it
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
 

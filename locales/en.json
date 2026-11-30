@@ -148,6 +148,52 @@
     "option": {
       "for": "For",
       "against": "Against"
+    },
+    "vote": "🗳 Vote",
+    "who": "Voting: {{.Statuses}}",
+    "count": {
+      "apartment": "1 apartment = 1 vote",
+      "person": "1 person = 1 vote"
+    },
+    "until": "until {{.Until}}",
+    "turnout": {
+      "apartment": "Apartments voted: {{.Voted}} of {{.Eligible}}",
+      "person": "People voted: {{.Voted}} of {{.Eligible}}"
+    },
+    "ended": "Voting has ended.",
+    "cancelled": "❌ The poll was cancelled: {{.Reason}}",
+    "results": {
+      "title": "📊 <b>Results: {{.Question}}</b>",
+      "passed": "Decision: passed ✅",
+      "failed": "Decision: not passed ❌"
+    },
+    "ballot": {
+      "flat": "Apartment {{.Apartment}} · house {{.House}}",
+      "choose": "Choose your answer:",
+      "pickAny": "Tick every answer that fits and press Done.",
+      "pickMax": "Tick up to {{.N}} answers and press Done.",
+      "chooseUnit": "Which apartment do you vote for?",
+      "accepted": "✅ Your vote: {{.Answer}}",
+      "change": "Change vote",
+      "alreadyVoted": "Your apartment already voted: «{{.Answer}}» ({{.Name}}, {{.At}}).",
+      "confirm": "Change the apartment's vote to «{{.Answer}}»?",
+      "yes": "Yes, change it",
+      "no": "No",
+      "done": "Done",
+      "otherFlat": "Other apartment",
+      "stale": "This is an old message: there is a newer one about this poll below.",
+      "notEligible": "You cannot vote in this poll.",
+      "off": "Polls are switched off now.",
+      "toastAccepted": "Vote accepted",
+      "toastSame": "Your vote did not change",
+      "toastChanged": "The apartment's vote was just changed",
+      "toastPick": "Choose at least one answer"
+    },
+    "reminder": "⏰ The poll ends {{.Until}} and your apartment has not voted yet.",
+    "reminderPerson": "⏰ The poll ends {{.Until}} and you have not voted yet.",
+    "list": {
+      "title": "Open polls you can vote in:",
+      "empty": "There are no polls you can vote in right now."
     }
   }
 }

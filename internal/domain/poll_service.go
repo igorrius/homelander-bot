@@ -75,6 +75,9 @@ type PollService struct {
 	PublicURL     string
 	// BotURL is the bot's t.me address, for the Vote button of an announcement.
 	BotURL func() string
+	// Location is the time zone dates are shown in Telegram; nil = the
+	// process's (TZ).
+	Location *time.Location
 }
 
 // Def is the polls module's registry entry.
