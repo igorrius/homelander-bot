@@ -27,6 +27,9 @@ func (b *Bot) SetCallbacks(c Callbacks) { b.callbacks = c }
 // handleCallback answers a pressed button and, when there is an answer,
 // writes it under the message and removes the buttons so it is not pressed twice.
 func (b *Bot) handleCallback(ctx context.Context, q *gotgbot.CallbackQuery) {
+	if b.routeButton(ctx, q) {
+		return
+	}
 	var answer string
 	if b.callbacks != nil {
 		var err error
@@ -39,13 +42,7 @@ func (b *Bot) handleCallback(ctx context.Context, q *gotgbot.CallbackQuery) {
 	if _, err := b.api.AnswerCallbackQuery(q.Id, &gotgbot.AnswerCallbackQueryOpts{Text: answer}); err != nil {
 		b.log.Warn("telegram callback not answered", "err", err)
 	}
-	var m *gotgbot.Message
-	switch v := q.Message.(type) {
-	case gotgbot.Message:
-		m = &v
-	case *gotgbot.Message:
-		m = v
-	}
+	m := callbackMessage(q)
 	if answer == "" || m == nil {
 		return
 	}

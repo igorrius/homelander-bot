@@ -34,7 +34,8 @@
     "commands": {
       "start": "Connect your account",
       "cabinet": "Open my cabinet",
-      "rules": "Chat rules"
+      "rules": "Chat rules",
+      "polls": "My polls"
     },
     "apply": {
       "offer": "You are not registered yet. Fill in the application — your number is already in it. The link works for 1 hour.",
@@ -110,6 +111,9 @@
         "rejected": "Your appeal against the penalty \"{{.Kind}}\" was rejected.\nAnswer: {{.Answer}}",
         "toAdmins": "New appeal: {{.Name}}, \"{{.Kind}}\", {{.Chats}}.\n\n{{.Text}}"
       }
+    },
+    "busy": {
+      "vote": "⏳ Accepting your vote…"
     }
   },
   "notify": {

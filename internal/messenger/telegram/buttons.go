@@ -1,0 +1,159 @@
+package telegram
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+
+	"github.com/PaulSonOfLars/gotgbot/v2"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+type buttonRoute struct {
+	prefix  string
+	h       domain.ButtonHandler
+	busyKey string
+}
+
+type startRoute struct {
+	prefix string
+	h      domain.StartHandler
+}
+
+type commandRoute struct {
+	name string
+	h    domain.CommandHandler
+}
+
+// HandleButtons routes presses whose data starts with prefix to h. With a
+// busyKey the message first turns into that text, without buttons, so it
+// cannot be pressed again while h works. Set it before the bot runs.
+func (b *Bot) HandleButtons(prefix string, h domain.ButtonHandler, busyKey string) {
+	b.buttons = append(b.buttons, buttonRoute{prefix, h, busyKey})
+}
+
+// HandleStart routes "/start <payload>" with a payload starting with prefix to h.
+func (b *Bot) HandleStart(prefix string, h domain.StartHandler) {
+	b.starts = append(b.starts, startRoute{prefix, h})
+}
+
+// HandleCommand routes the private command /name to h.
+func (b *Bot) HandleCommand(name string, h domain.CommandHandler) {
+	b.commands = append(b.commands, commandRoute{name, h})
+}
+
+// routeButton answers a press a routed handler owns; false when none does.
+func (b *Bot) routeButton(ctx context.Context, q *gotgbot.CallbackQuery) bool {
+	var route *buttonRoute
+	for i := range b.buttons {
+		if strings.HasPrefix(q.Data, b.buttons[i].prefix) {
+			route = &b.buttons[i]
+			break
+		}
+	}
+	if route == nil {
+		return false
+	}
+	m := callbackMessage(q)
+	if m != nil && route.busyKey != "" {
+		lang := b.tr.Pick(q.From.LanguageCode)
+		b.editRaw(m, &gotgbot.EditMessageTextOpts{Text: b.tr.T(lang, route.busyKey, nil, nil)})
+	}
+	reply, err := route.h.OnButton(ctx, Type, strconv.FormatInt(q.From.Id, 10), q.Data)
+	if err != nil {
+		if !errors.Is(err, domain.ErrNotFound) {
+			b.log.Warn("telegram button not handled", "data", q.Data, "err", err)
+		}
+		reply = domain.ButtonReply{Keep: true}
+	}
+	if _, err := b.api.AnswerCallbackQuery(q.Id, &gotgbot.AnswerCallbackQueryOpts{Text: reply.Toast}); err != nil {
+		b.log.Warn("telegram callback not answered", "err", err)
+	}
+	switch {
+	case m == nil:
+	case reply.Keep:
+		if route.busyKey != "" { // put back what the busy text replaced
+			opts := &gotgbot.EditMessageTextOpts{Text: m.Text, Entities: m.Entities}
+			if m.ReplyMarkup != nil {
+				opts.ReplyMarkup = *m.ReplyMarkup
+			}
+			b.editRaw(m, opts)
+		}
+	default:
+		kb, _ := keyboard(domain.OutMessage{Keyboard: reply.Keyboard})
+		b.editRaw(m, &gotgbot.EditMessageTextOpts{Text: reply.Text, ParseMode: parseMode(domain.OutMessage{HTML: reply.HTML}),
+			ReplyMarkup: kb})
+	}
+	return true
+}
+
+// editRaw edits the message a button was pressed under; "not modified" is fine.
+func (b *Bot) editRaw(m *gotgbot.Message, o *gotgbot.EditMessageTextOpts) {
+	o.ChatId, o.MessageId = m.Chat.Id, m.MessageId
+	o.RequestOpts = &gotgbot.RequestOpts{Timeout: b.sendTimeout}
+	if _, _, err := b.api.EditMessageText(o); err != nil {
+		var te *gotgbot.TelegramError
+		if !errors.As(err, &te) || !strings.Contains(strings.ToLower(te.Description), "message is not modified") {
+			b.log.Warn("telegram button message not edited", "err", err)
+		}
+	}
+}
+
+func callbackMessage(q *gotgbot.CallbackQuery) *gotgbot.Message {
+	switch v := q.Message.(type) {
+	case gotgbot.Message:
+		return &v
+	case *gotgbot.Message:
+		return v
+	}
+	return nil
+}
+
+// routeStart offers "/start <payload>" to its handler; true when it was taken.
+func (b *Bot) routeStart(ctx context.Context, m *gotgbot.Message) bool {
+	payload, ok := strings.CutPrefix(m.Text, "/start ")
+	if !ok {
+		return false
+	}
+	payload = strings.TrimSpace(payload)
+	for _, r := range b.starts {
+		if !strings.HasPrefix(payload, r.prefix) {
+			continue
+		}
+		taken, err := r.h.OnStart(ctx, Type, strconv.FormatInt(m.From.Id, 10), strconv.FormatInt(m.Chat.Id, 10), payload)
+		if err != nil {
+			b.log.Warn("telegram start payload not handled", "payload", payload, "err", err)
+		}
+		return taken && err == nil
+	}
+	return false
+}
+
+// routeCommand runs a routed private command; handled is false when the
+// text is none of them, taken false when its handler did not take it.
+func (b *Bot) routeCommand(ctx context.Context, m *gotgbot.Message) (handled, taken bool) {
+	for _, r := range b.commands {
+		if !b.isCommand(m.Text, r.name) {
+			continue
+		}
+		ok, err := r.h.OnCommand(ctx, Type, strconv.FormatInt(m.From.Id, 10), strconv.FormatInt(m.Chat.Id, 10))
+		if err != nil {
+			b.log.Warn("telegram command not handled", "command", r.name, "err", err)
+		}
+		return true, ok && err == nil
+	}
+	return false, false
+}
+
+// menuCommands are the routed commands in the menu now.
+func (b *Bot) menuCommands(ctx context.Context, lang string) []gotgbot.BotCommand {
+	var out []gotgbot.BotCommand
+	for _, r := range b.commands {
+		if r.h.InMenu(ctx) {
+			out = append(out, gotgbot.BotCommand{Command: r.name, Description: b.tr.T(lang, "bot.commands."+r.name, nil, nil)})
+		}
+	}
+	return out
+}

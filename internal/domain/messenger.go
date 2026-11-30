@@ -27,6 +27,35 @@ type Messenger interface {
 	BotURL() string
 }
 
+// ButtonReply is what a module answers to a pressed button: a short toast
+// and what the message becomes. Keep leaves the message as it was.
+type ButtonReply struct {
+	Toast    string
+	Text     string
+	HTML     bool
+	Keyboard [][]LinkButton
+	Keep     bool
+}
+
+// ButtonHandler answers the buttons whose data starts with its prefix;
+// ErrNotFound means the data is not one of its own.
+type ButtonHandler interface {
+	OnButton(ctx context.Context, messenger, fromExternalID, data string) (ButtonReply, error)
+}
+
+// StartHandler answers "/start <payload>" deep links in a private chat;
+// false means not taken (the bot then answers /start as usual).
+type StartHandler interface {
+	OnStart(ctx context.Context, messenger, fromExternalID, chatID, payload string) (bool, error)
+}
+
+// CommandHandler answers a private command; false means not taken (the bot
+// answers with its help). InMenu says whether the command is in the menu now.
+type CommandHandler interface {
+	OnCommand(ctx context.Context, messenger, fromExternalID, chatID string) (bool, error)
+	InMenu(ctx context.Context) bool
+}
+
 // SentMessage is what a messenger posted.
 type SentMessage struct {
 	ID string // the messenger's message id

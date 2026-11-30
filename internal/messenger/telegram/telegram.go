@@ -109,6 +109,9 @@ type Bot struct {
 	chats     domain.ChatEvents
 	sink      GroupSink
 	callbacks Callbacks
+	buttons   []buttonRoute
+	starts    []startRoute
+	commands  []commandRoute
 	members   Members
 	tr        *i18n.Bundle
 	locales   []string
@@ -265,7 +268,9 @@ func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {
 	case m.Contact != nil:
 		b.handleContact(ctx, m, lang)
 	case m.Text == "/start" || strings.HasPrefix(m.Text, "/start "):
-		b.askContact(m.Chat.Id, lang)
+		if !b.routeStart(ctx, m) {
+			b.askContact(m.Chat.Id, lang)
+		}
 	case b.isCommand(m.Text, "cabinet"):
 		b.handleCabinet(ctx, m, lang)
 	case b.isCommand(m.Text, "penalties") && b.callbacks != nil:
@@ -280,6 +285,12 @@ func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {
 			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
 		}
 	default:
+		if handled, taken := b.routeCommand(ctx, m); handled {
+			if !taken {
+				b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
+			}
+			return
+		}
 		if !b.takePrivateText(ctx, m) {
 			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
 		}
@@ -403,7 +414,7 @@ var legacyMenuLocales = []string{"", "uk", "en", "ru"}
 // SetCommands sets the bot's command menu for private chats in every locale,
 // offers /rules in groups while there is a default rules page, and removes
 // menus other software left in the default scope.
-func (b *Bot) SetCommands(_ context.Context) error {
+func (b *Bot) SetCommands(ctx context.Context) error {
 	for _, lang := range legacyMenuLocales {
 		if _, err := b.api.DeleteMyCommands(&gotgbot.DeleteMyCommandsOpts{Scope: gotgbot.BotCommandScopeDefault{}, LanguageCode: lang}); err != nil {
 			return fmt.Errorf("telegram deleteMyCommands %q: %w", lang, err)
@@ -425,7 +436,7 @@ func (b *Bot) SetCommands(_ context.Context) error {
 		if rules {
 			cmds = append(cmds, gotgbot.BotCommand{Command: "rules", Description: b.tr.T(lang, "bot.commands.rules", nil, nil)})
 		}
-		return cmds
+		return append(cmds, b.menuCommands(ctx, lang)...)
 	}
 	if err := b.setGroupMenu(rules); err != nil {
 		return err
