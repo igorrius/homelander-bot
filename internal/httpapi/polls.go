@@ -486,13 +486,15 @@ type cabinetPollDTO struct {
 }
 
 type unitBallotDTO struct {
-	Unit       string     `json:"unit"`
-	HouseName  string     `json:"houseName"`
-	Apartment  int        `json:"apartment"`
-	Options    []int      `json:"options"`
-	Version    int        `json:"version"`
-	CastByName string     `json:"castByName"`
-	CastAt     *time.Time `json:"castAt"`
+	Unit       string `json:"unit"`
+	HouseName  string `json:"houseName"`
+	Apartment  int    `json:"apartment"`
+	Options    []int  `json:"options"`
+	Version    int    `json:"version"`
+	CastByName string `json:"castByName"`
+	// CastByMe is false when someone else of the flat cast the vote.
+	CastByMe bool       `json:"castByMe"`
+	CastAt   *time.Time `json:"castAt"`
 }
 
 type apartmentVoteDTO struct {
@@ -502,7 +504,8 @@ type apartmentVoteDTO struct {
 }
 
 func toUnitBallot(ub domain.UnitBallot) unitBallotDTO {
-	d := unitBallotDTO{Unit: ub.Unit.Key(), HouseName: ub.HouseName, Apartment: ub.Unit.Apartment, CastByName: ub.CastByName}
+	d := unitBallotDTO{Unit: ub.Unit.Key(), HouseName: ub.HouseName, Apartment: ub.Unit.Apartment, CastByName: ub.CastByName,
+		CastByMe: ub.Ballot != nil && !ub.ByOther}
 	if ub.Ballot != nil {
 		d.Options, d.Version, d.CastAt = domain.MaskOptions(ub.Ballot.Mask), ub.Ballot.Version, &ub.Ballot.CastAt
 	}
@@ -548,7 +551,7 @@ func (h handlerCtx) toCabinetPoll(r *http.Request, n *namer, u domain.User, p do
 		return d, err
 	}
 	d.Results = resultDTO(res)
-	if p.State == domain.PollOpen {
+	if p.AcceptsVotes(h.api.Polls.Now()) {
 		mine, err := h.api.Polls.MyBallots(ctx, p.ID, u.ID)
 		if err != nil {
 			return d, err

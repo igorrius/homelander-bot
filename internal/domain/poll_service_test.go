@@ -392,3 +392,14 @@ func TestConcurrentCast(t *testing.T) {
 		t.Fatalf("results = %+v", results)
 	}
 }
+
+func TestCastAfterEndsAtBeforeTick(t *testing.T) {
+	p := newPollEnv(t)
+	a := p.resident("+380501000001", p.house, 5, p.owner)
+	o := p.open()
+	p.clock.Advance(73 * time.Hour) // past ends_at, the timer has not closed it yet
+	_, err := p.polls.Cast(ctx, o.ID, a.ID, domain.PollUnit{HouseID: p.house.ID, Apartment: 5}, 1, 0, "telegram")
+	if !errors.Is(err, domain.ErrPollClosed) {
+		t.Fatalf("late vote = %v", err)
+	}
+}

@@ -214,6 +214,6 @@ export function cabinetPoll(over: Partial<CabinetPoll> = {}): CabinetPoll {
     multiple: false, maxChoices: 0, count: 'apartment', statuses: ['Власник'], houses: [], endsAt: '2026-12-05T18:00:00Z', state: 'open',
     closedAt: null, cancelReason: '', liveResults: false, openVote: false, voted: 4, eligible: 10, results: null,
     ruleOption: null, rulePercent: 0, ruleBase: 'eligible', myTurn: true,
-    mine: [{ unit: 'h1a3', houseName: '1', apartment: 3, options: null, version: 0, castByName: '', castAt: null }], ...over,
+    mine: [{ unit: 'h1a3', houseName: '1', apartment: 3, options: null, version: 0, castByName: '', castByMe: false, castAt: null }], ...over,
   }
 }

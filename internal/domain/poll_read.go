@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"slices"
+	"time"
 )
 
 // PollOrigin is the outbox origin of everything sent for a poll.
@@ -78,6 +79,10 @@ func (s *PollService) TurnoutByHouse(ctx context.Context, p Poll) ([]HouseTurnou
 	slices.SortFunc(out, func(a, b HouseTurnout) int { return int(a.HouseID - b.HouseID) })
 	return out, nil
 }
+
+// AcceptsVotes says whether p takes votes at now: open and before its end
+// (the timer closes it within a minute of the end, but the end is the end).
+func (p Poll) AcceptsVotes(now time.Time) bool { return p.State == PollOpen && now.Before(p.EndsAt) }
 
 // ResultsVisible says whether residents may see p's results now.
 func (p Poll) ResultsVisible() bool {

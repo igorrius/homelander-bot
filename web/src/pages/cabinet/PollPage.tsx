@@ -21,6 +21,11 @@ function UnitVote({ poll, unit }: { poll: CabinetPoll; unit: UnitBallot }) {
   const [conflict, setConflict] = useState<UnitBallot | null>(null)
   const [editing, setEditing] = useState(unit.options === null)
   const voted = unit.options !== null
+  // Someone else of the flat voted: ask before changing their vote.
+  const submit = () => {
+    if (voted && !unit.castByMe && answerOf(poll, picked.map(Number)) !== answerOf(poll, unit.options)) setConflict(unit)
+    else send(unit.version)
+  }
   const send = (version: number) => {
     vote.mutate({ unit: unit.unit, options: picked.map(Number), version }, {
       onSuccess: () => {
@@ -68,7 +73,7 @@ function UnitVote({ poll, unit }: { poll: CabinetPoll; unit: UnitBallot }) {
             {vote.error && !(vote.error instanceof VoteConflict) && <Alert color="red">{errorText(t, vote.error)}</Alert>}
             <Group justify="flex-end">
               {voted && <Button variant="default" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>}
-              <Button disabled={picked.length === 0 || tooMany} loading={vote.isPending} onClick={() => send(unit.version)}>
+              <Button disabled={picked.length === 0 || tooMany} loading={vote.isPending} onClick={submit}>
                 {t('cabinet.polls.vote')}
               </Button>
             </Group>

@@ -232,7 +232,12 @@ func renderBallot(tr Translator, loc string, p Poll, ub UnitBallot, step ballotS
 		if ub.Ballot != nil {
 			answer = answerText(tr, loc, p, ub.Ballot.Mask)
 		}
-		lines = append(lines, tr.T(loc, "polls.ballot.accepted", map[string]any{"Answer": esc(answer)}, nil))
+		if ub.ByOther && ub.Ballot != nil {
+			lines = append(lines, tr.T(loc, "polls.ballot.flatVoted", map[string]any{"Answer": esc(answer), "Name": esc(ub.CastByName),
+				"At": pollTime(ub.Ballot.CastAt, tz)}, nil))
+		} else {
+			lines = append(lines, tr.T(loc, "polls.ballot.accepted", map[string]any{"Answer": esc(answer)}, nil))
+		}
 		m.Keyboard = [][]LinkButton{{{Text: tr.T(loc, "polls.ballot.change", nil, nil), Data: pollButton("e", p.ID, key, 0, version)}}}
 		if multiUnit {
 			m.Keyboard = append(m.Keyboard, other)

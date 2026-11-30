@@ -113,6 +113,9 @@ func TestPollCabinetVisibilityAndVote(t *testing.T) {
 		t.Fatalf("change = %d %s", r.Code, r.Body)
 	}
 	r = e.do("GET", path, nil, aTok, "")
+	if mine := r.json()["mine"].([]any); len(mine) != 1 || mine[0].(map[string]any)["castByMe"] != false {
+		t.Fatalf("A sees B's vote as own: %s", r.Body)
+	}
 	if r.Code != 200 || r.json()["voted"] != float64(1) || r.json()["results"] != nil || r.json()["apartments"] != nil {
 		t.Fatalf("open, turnout only = %d %s", r.Code, r.Body)
 	}
@@ -148,5 +151,21 @@ func TestPollCabinetModuleOff(t *testing.T) {
 	}
 	if r := e.do("GET", "/api/v1/polls", nil, res, ""); r.Code != 404 {
 		t.Fatalf("list off = %d", r.Code)
+	}
+}
+
+func TestPollCabinetAfterEndsAt(t *testing.T) {
+	e, tok := adminEnv(t)
+	_, res := pollUser(t, e, "+380501110001", 5, e.owner)
+	id := newPoll(t, e, tok, map[string]any{"endsAt": e.now.Add(time.Hour).Format(time.RFC3339)})
+	e.now = e.now.Add(2 * time.Hour) // past the end, sessions still alive
+	r := e.do("GET", fmt.Sprintf("/api/v1/polls/%d", id), nil, res, "")
+	if r.Code != 200 || len(r.json()["mine"].([]any)) != 0 || r.json()["myTurn"] != false {
+		t.Fatalf("overdue poll offers voting: %s", r.Body)
+	}
+	unit := fmt.Sprintf("h%da5", e.house.ID)
+	if r := e.do("POST", fmt.Sprintf("/api/v1/polls/%d/vote", id), map[string]any{"unit": unit, "options": []int{0}, "version": 0}, res, ""); r.Code != 409 ||
+		r.errCode() != "poll_closed" {
+		t.Fatalf("late vote = %d %s", r.Code, r.Body)
 	}
 }

@@ -110,6 +110,7 @@ func (s *PollService) ballotMessage(ctx context.Context, u User, p Poll, units [
 		if err != nil {
 			return m, err
 		}
+		ub.ByOther = ub.Ballot != nil && ub.Ballot.CastBy != u.ID
 		step := stepChoose
 		if ub.Ballot != nil {
 			step = stepAccepted
@@ -236,7 +237,7 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 		return ButtonReply{}, err
 	}
 	unit, unitErr := ParsePollUnit(b.Unit)
-	if p.State != PollOpen {
+	if !p.AcceptsVotes(s.Now()) {
 		return s.finalReply(ctx, loc, p, unit, unitErr == nil)
 	}
 	if len(units) == 0 {
@@ -263,6 +264,7 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 	if err != nil {
 		return ButtonReply{}, err
 	}
+	ub.ByOther = ub.Ballot != nil && ub.Ballot.CastBy != u.ID
 	view := func(step ballotStep, mask uint16, toast string) (ButtonReply, error) {
 		return s.reply(renderBallot(s.I18n, loc, p, ub, step, mask, multi, s.Location), toast), nil
 	}
@@ -284,6 +286,10 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 		if b.Mask == 0 {
 			return ButtonReply{Keep: true, Toast: tr(s.I18n, loc, "polls.ballot.toastPick", nil)}, nil
 		}
+		// Someone else of the flat voted: ask before changing their vote.
+		if b.Op != "c" && ub.ByOther && ub.Ballot.Mask != b.Mask {
+			return view(stepConfirm, b.Mask, "")
+		}
 		res, err := s.Cast(ctx, p.ID, u.ID, unit, b.Mask, b.Version, ViaTelegram)
 		var ve *ValidationError
 		switch {
@@ -300,6 +306,7 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 		if ub, err = s.unitBallot(ctx, p.ID, unit); err != nil {
 			return ButtonReply{}, err
 		}
+		ub.ByOther = ub.Ballot != nil && ub.Ballot.CastBy != u.ID
 		switch {
 		case res.Conflict != nil:
 			return view(stepConfirm, b.Mask, tr(s.I18n, loc, "polls.ballot.toastChanged", nil))
@@ -378,7 +385,7 @@ func (s *PollService) OnStart(ctx context.Context, messenger, fromExternalID, _ 
 	if err != nil {
 		return false, err
 	}
-	if p.State != PollOpen {
+	if !p.AcceptsVotes(s.Now()) {
 		return notice("polls.ended")
 	}
 	units, err := s.Eligible(ctx, p, u.ID)
@@ -410,6 +417,9 @@ func (s *PollService) OnCommand(ctx context.Context, messenger, fromExternalID, 
 	}
 	m := OutMessage{Text: tr(s.I18n, loc, "polls.list.title", nil)}
 	for _, p := range open {
+		if !p.AcceptsVotes(s.Now()) {
+			continue
+		}
 		units, err := s.Eligible(ctx, p, u.ID)
 		if err != nil {
 			return false, err

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
@@ -187,7 +188,9 @@ func TestPollsCommandListsVotable(t *testing.T) {
 	b := newBotPollEnv(t)
 	b.voter("+380501000001", "2001", 5, b.owner)
 	b.open(func(in *domain.PollInput) { in.Question = ptr("Mine?") })
-	b.open(func(in *domain.PollInput) { in.Question, in.StatusIDs = ptr("Tenants only?"), ptr([]int64{b.tenant.ID}) })
+	b.open(func(in *domain.PollInput) {
+		in.Question, in.StatusIDs = ptr("Tenants only?"), ptr([]int64{b.tenant.ID})
+	})
 	b.drain(b.w)
 	before := len(b.sendsTo("2001"))
 	ok, err := b.polls.OnCommand(ctx, "telegram", "2001", "2001")
@@ -262,5 +265,50 @@ func TestPollButtonsWhileModuleOff(t *testing.T) {
 	}
 	if _, err := b.polls.OnButton(context.Background(), "telegram", "2001", "1", "pen:ban:1"); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("foreign data = %v", err)
+	}
+}
+
+func TestPollSecondPersonSeesWhoVotedAndConfirms(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	b.voter("+380501000002", "2002", 5, b.reg)
+	o := b.open()
+	b.drain(b.w)
+	b.press("2001", b.lastBallotID("2001"), button(domain.ButtonReply{Keyboard: b.sendsTo("2001")[0].Keyboard}, "For"))
+	// B opens a fresh ballot after A voted: it says who voted, not "Your vote".
+	ok, err := b.polls.OnStart(ctx, "telegram", "2002", "2002", "poll_"+strconv.FormatInt(o.ID, 10))
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	b.drain(b.w)
+	got := b.sendsTo("2002")
+	fresh := got[len(got)-1]
+	if strings.Contains(fresh.Text, "Your vote") || !strings.Contains(fresh.Text, "Olena01") {
+		t.Fatalf("B's ballot = %s", fresh.Text)
+	}
+	// Change → Against asks to confirm instead of overwriting A's vote.
+	r := b.press("2002", b.lastBallotID("2002"), button(domain.ButtonReply{Keyboard: fresh.Keyboard}, "Change"))
+	r = b.press("2002", b.lastBallotID("2002"), button(r, "Against"))
+	if !strings.Contains(r.Text, "already voted") || button(r, "Yes") == "" {
+		t.Fatalf("no confirmation: %+v", r)
+	}
+	if bl, _ := b.r.Polls.Ballots(ctx, o.ID); bl[0].Mask != 1 {
+		t.Fatal("A's vote was overwritten without confirmation")
+	}
+}
+
+func TestPollPressAfterEndsAtBeforeTick(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	o := b.open()
+	b.drain(b.w)
+	kb := domain.ButtonReply{Keyboard: b.sendsTo("2001")[0].Keyboard}
+	b.clock.Advance(73 * time.Hour)
+	r := b.press("2001", b.lastBallotID("2001"), button(kb, "For"))
+	if !strings.Contains(r.Text, "ended") || len(r.Keyboard) != 0 {
+		t.Fatalf("late press = %+v", r)
+	}
+	if bl, _ := b.r.Polls.Ballots(ctx, o.ID); len(bl) != 0 {
+		t.Fatal("a late press voted")
 	}
 }

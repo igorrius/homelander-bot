@@ -669,7 +669,7 @@ func (s *PollService) Cast(ctx context.Context, pollID, userID int64, unit PollU
 		if err != nil {
 			return err
 		}
-		if p.State != PollOpen {
+		if !p.AcceptsVotes(s.Now()) {
 			return ErrPollClosed
 		}
 		units, err := s.Eligible(ctx, p, userID)
@@ -753,6 +753,8 @@ type UnitBallot struct {
 	HouseName  string // "" in person mode
 	Ballot     *Ballot
 	CastByName string
+	// ByOther says the ballot was cast by someone other than the person viewing it.
+	ByOther bool
 }
 
 // MyBallots returns the units userID may vote for in a poll, with their ballots.
@@ -774,6 +776,7 @@ func (s *PollService) MyBallots(ctx context.Context, pollID, userID int64) ([]Un
 		if err != nil {
 			return nil, err
 		}
+		ub.ByOther = ub.Ballot != nil && ub.Ballot.CastBy != userID
 		out = append(out, ub)
 	}
 	return out, nil

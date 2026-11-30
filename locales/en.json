@@ -187,7 +187,8 @@
       "toastAccepted": "Vote accepted",
       "toastSame": "Your vote did not change",
       "toastChanged": "The apartment's vote was just changed",
-      "toastPick": "Choose at least one answer"
+      "toastPick": "Choose at least one answer",
+      "flatVoted": "✅ The apartment voted: «{{.Answer}}» ({{.Name}}, {{.At}})."
     },
     "reminder": "⏰ The poll ends {{.Until}} and your apartment has not voted yet.",
     "reminderPerson": "⏰ The poll ends {{.Until}} and you have not voted yet.",

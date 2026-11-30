@@ -63,4 +63,19 @@ describe('Cabinet polls', () => {
     const card = await screen.findByTestId('cabinet-polls')
     expect(within(card).getByText('Cameras in the yard?')).toBeInTheDocument()
   })
+
+  it('asks before changing a vote someone else of the flat cast', async () => {
+    const byOlena = { unit: 'h1a3', houseName: '1', apartment: 3, options: [1], version: 2, castByName: 'Olena K', castByMe: false, castAt: '2026-12-01T16:40:00Z' }
+    const { calls } = mockApi({ ...routes, 'GET /polls/7': { body: cabinetPoll({ myTurn: false, mine: [byOlena] }) },
+      'POST /polls/7/vote': { body: { ...byOlena, options: [0], version: 3, castByMe: true } } })
+    const { user } = renderApp('/my/polls/7')
+    await user.click(await screen.findByRole('button', { name: uk.cabinet.polls.change }))
+    await user.click(screen.getByRole('radio', { name: 'За' }))
+    await user.click(screen.getByRole('button', { name: uk.cabinet.polls.vote }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Olena K/)).toBeInTheDocument()
+    expect(callsTo(calls, 'POST /polls/7/vote')).toHaveLength(0)
+    await user.click(within(dialog).getByRole('button', { name: uk.cabinet.polls.changeConfirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')[0]?.body).toEqual({ unit: 'h1a3', options: [0], version: 2 }))
+  })
 })

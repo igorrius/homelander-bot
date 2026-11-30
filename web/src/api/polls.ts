@@ -88,6 +88,8 @@ export interface UnitBallot {
   options: number[] | null
   version: number
   castByName: string
+  /** false when someone else of the flat cast it. */
+  castByMe: boolean
   castAt: string | null
 }
 
