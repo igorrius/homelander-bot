@@ -408,7 +408,7 @@ func (s *FeedService) Publish(ctx context.Context, id int64, labelIDs []int64, a
 		if err := s.R.Feed.Update(ctx, &p); err != nil {
 			return err
 		}
-		queued, err := s.Notifier.SendToLabels(ctx, p.LabelIDs, s.message(ctx, p), "feed:"+strconv.FormatInt(p.ID, 10))
+		queued, err := s.Notifier.SendToLabels(ctx, p.LabelIDs, s.message(ctx, p), feedOrigin(p.ID))
 		if err != nil {
 			return err
 		}
@@ -433,6 +433,12 @@ func (s *FeedService) Delete(ctx context.Context, id int64, a Actor) error {
 		p, err := s.R.Feed.Get(ctx, id)
 		if err != nil {
 			return err
+		}
+		// A deleted post must not stay pinned in Telegram.
+		if p.Pinned() {
+			if err := s.unpin(ctx, &p, "delete", a); err != nil {
+				return err
+			}
 		}
 		now := s.Now()
 		p.DeletedAt, p.UpdatedBy, p.UpdatedAt = &now, a.UserID, now
@@ -470,7 +476,18 @@ func (s *FeedService) Deliveries(ctx context.Context, id int64) ([]OutboxItem, e
 	if err := s.Modules.Require(ctx, FeedCode); err != nil {
 		return nil, err
 	}
-	return s.R.Outbox.ListByOrigin(ctx, "feed:"+strconv.FormatInt(id, 10))
+	rows, err := s.R.Outbox.ListByOrigin(ctx, feedOrigin(id))
+	if err != nil {
+		return nil, err
+	}
+	// Unpin rows share the origin but are not copies of the post.
+	out := rows[:0]
+	for _, r := range rows {
+		if r.Msg.Unpin == "" {
+			out = append(out, r)
+		}
+	}
+	return out, nil
 }
 
 // DeliveryKept reports whether the outbox may still have a published post's

@@ -1,8 +1,8 @@
 package telegram
 
 import (
-	"context"
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"log/slog"
