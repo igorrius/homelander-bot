@@ -136,36 +136,37 @@ LABEL=$(api GET /admin/labels | jq -r '[.[] | select(.name=="test-polls")][0].id
 
 cat <<EOF
 
-3. Add @$BOT to a test group from your Telegram account and make it an admin
-   with the right to pin messages. (Skip if it is already there from a run before.)
+3. Optional: add @$BOT to a test group from your Telegram account and make it an
+   admin with the right to pin messages. Without a group you still test the ballot
+   in the bot, the cabinet and closing; the chat announcement and results are skipped.
 EOF
-read -rp "   Press Enter when it is in the group… "
+read -rp "   Press Enter when it is in the group, or Enter right away to go without one… "
 CHAT=""
-for _ in $(seq 20); do
+for _ in $(seq 5); do
 	CHAT=$(api GET /admin/chats | jq -c '[.[] | select(.state!="left" and .kind!="private")] | last // empty')
 	[[ -n "$CHAT" ]] && break
 	sleep 1
 done
-[[ -n "$CHAT" ]] || { echo "No group showed up in Chats. Is the bot in it?" >&2; exit 1; }
-CHATID=$(jq -r .id <<<"$CHAT")
-echo "   Group: $(jq -r .title <<<"$CHAT")"
-[[ $(jq -r .state <<<"$CHAT") == accepted ]] || api POST "/admin/chats/$CHATID/accept" >/dev/null
-api POST "/admin/chats/$CHATID/unmute" >/dev/null || true
-api PUT "/admin/chats/$CHATID/labels" "{\"labelIds\":[$LABEL]}" >/dev/null
+LABELS="[]"
+if [[ -n "$CHAT" ]]; then
+	CHATID=$(jq -r .id <<<"$CHAT")
+	echo "   Group: $(jq -r .title <<<"$CHAT")"
+	[[ $(jq -r .state <<<"$CHAT") == accepted ]] || api POST "/admin/chats/$CHATID/accept" >/dev/null
+	api POST "/admin/chats/$CHATID/unmute" >/dev/null || true
+	api PUT "/admin/chats/$CHATID/labels" "{\"labelIds\":[$LABEL]}" >/dev/null
+	LABELS="[$LABEL]"
+else
+	echo "   No group: the poll goes to your private chat with the bot only."
+fi
 
 # The poll: owners vote, one apartment = one vote, ends in 15 minutes.
 ENDS=$(date -u -d '+15 minutes' +%Y-%m-%dT%H:%M:00Z 2>/dev/null || date -u -v+15M +%Y-%m-%dT%H:%M:00Z)
-POLL=$(api POST /admin/polls "{\"question\":\"Тест: ставимо лавку біля підʼїзду?\",\"description\":\"Перевірка опитувань на тестовому боті.\",\"statusIds\":[$OWNER],\"labelIds\":[$LABEL],\"endsAt\":\"$ENDS\"}" | jq -r .id)
+POLL=$(api POST /admin/polls "{\"question\":\"Тест: ставимо лавку біля підʼїзду?\",\"description\":\"Перевірка опитувань на тестовому боті.\",\"statusIds\":[$OWNER],\"labelIds\":$LABELS,\"endsAt\":\"$ENDS\"}" | jq -r .id)
 api POST "/admin/polls/$POLL/publish" >/dev/null
 
 cat <<EOF
 
 Ready. Poll #$POLL is open for 15 minutes. Check:
-
-  In the group
-    □ the announcement is pinned silently, with the turnout and «🗳 Голосувати»
-    □ «🗳 Голосувати» opens the bot with a fresh ballot
-    □ within ~1.5 minutes of your vote the turnout in the announcement changes
 
   In the private chat with @$BOT
     □ a ballot came: «За» / «Проти»
@@ -175,8 +176,7 @@ Ready. Poll #$POLL is open for 15 minutes. Check:
 
   In the panel: $BASE/admin/modules/polls/$POLL
     □ the vote, who cast it and its history; CSV export
-    □ «Завершити зараз»: the announcement becomes «Голосування завершено» and is unpinned,
-      the group gets the results with bars, the ballot shows the final state
+    □ «Завершити зараз»: the ballot in the bot shows the final state
   In the cabinet: $BASE/my/polls/$POLL
 
   A second person of the same flat (another Telegram account): add them in the panel
@@ -186,4 +186,15 @@ Ready. Poll #$POLL is open for 15 minutes. Check:
 The admin panel at $BASE/admin signs in with your phone and a code from the bot.
 Ctrl+C stops Homelander; run the script again to start another poll on the same data.
 EOF
+if [[ -n "$CHAT" ]]; then
+	cat <<EOF
+  In the group too
+    □ the announcement is pinned silently, with the turnout and «🗳 Голосувати»
+    □ «🗳 Голосувати» opens the bot with a fresh ballot
+    □ within ~1.5 minutes of your vote the turnout in the announcement changes
+    □ after «Завершити зараз» the announcement becomes «Голосування завершено», is unpinned,
+      and the group gets the results with bars
+
+EOF
+fi
 wait "$SERVER"
