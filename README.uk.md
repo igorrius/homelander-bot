@@ -19,6 +19,7 @@
 [Документація](https://igorrius.github.io/homelander-bot/uk/) ·
 [З чого почати](https://igorrius.github.io/homelander-bot/uk/getting-started) ·
 [Посібник адміністратора](https://igorrius.github.io/homelander-bot/uk/guide/) ·
+[Презентація](https://igorrius.github.io/homelander-bot/uk/presentation/) ·
 [Релізи](https://github.com/igorrius/homelander-bot/releases)
 
 </div>

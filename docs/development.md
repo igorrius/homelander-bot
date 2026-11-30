@@ -126,6 +126,18 @@ The docs site is [VitePress](https://vitepress.dev) built from `docs/` itself; i
 dead link fails the build), and the Docs workflow publishes it to GitHub Pages on every merge to
 `main`. `docs/superpowers/` is left out.
 
+The build also writes `sitemap.xml` and gives every page a canonical link and, where an English page
+has a Ukrainian copy, `hreflang` links between the two. `DOCS_URL` sets the public address they use
+(default `https://igorrius.github.io/homelander-bot/`), together with `DOCS_BASE` for another host.
+The Google Search Console verification tag is in the config's `head`.
+
+The presentation is two static pages outside VitePress: `docs/public/presentation/index.html`
+(English) and `docs/public/uk/presentation/index.html` (Ukrainian), with the shared `deck.css`,
+`deck.js` and the Railway QR code in `docs/public/presentation/`. Their screenshots are the docs'
+own, so `make screenshots` updates them too. A change to one language goes into the other as well.
+VitePress's dev server does not open a folder's `index.html` by itself: in `make docs-dev`, open
+`/homelander-bot/presentation/index.html`.
+
 - User-facing pages have a Ukrainian copy under `docs/uk/` with the same path. Change both in the
   same pull request. Developer pages (this one, releasing, ADRs) are English only.
 - Ukrainian headings keep the English anchor as a custom id (`## Відновлення {#restore}`), so

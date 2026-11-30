@@ -19,6 +19,7 @@ and gives the house its own site and resident cabinet.
 [Documentation](https://igorrius.github.io/homelander-bot/) ·
 [Getting started](https://igorrius.github.io/homelander-bot/getting-started) ·
 [Admin guide](https://igorrius.github.io/homelander-bot/guide/) ·
+[Presentation](https://igorrius.github.io/homelander-bot/presentation/) ·
 [Releases](https://github.com/igorrius/homelander-bot/releases)
 
 </div>

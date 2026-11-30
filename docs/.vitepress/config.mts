@@ -1,4 +1,6 @@
-import { defineConfig, type DefaultTheme } from 'vitepress'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { defineConfig, type DefaultTheme, type HeadConfig } from 'vitepress'
 
 // The docs site is built from docs/ itself: the Markdown guides there are the pages, so a link
 // from the repository (README, .env.example, release notes) and the site show the same text.
@@ -22,6 +24,35 @@ function slugify(text: string): string {
 }
 // GitHub Pages serves the site at /homelander-bot/; DOCS_BASE overrides it (e.g. "/" for a custom domain).
 const base = process.env.DOCS_BASE ?? '/homelander-bot/'
+// The public address of the site, for the sitemap and the canonical and hreflang links.
+// DOCS_URL overrides it together with DOCS_BASE (e.g. "https://docs.example.com/").
+const siteUrl = process.env.DOCS_URL ?? `https://igorrius.github.io${base}`
+// Google Search Console: the content of the verification <meta> tag of the property
+// https://igorrius.github.io/homelander-bot/ (a public value, not a secret). Empty: no tag.
+const googleSiteVerification = ''
+
+// The page's address as the site serves it (cleanUrls): "guide/index.md" -> "guide/".
+function pageUrl(relativePath: string): string {
+  return siteUrl + relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
+}
+
+// An English page and its Ukrainian copy under uk/ are one page in two languages; tell search
+// engines so. Pages with no copy (the developer pages) get only their canonical link.
+function languageLinks(relativePath: string): HeadConfig[] {
+  const links: HeadConfig[] = [['link', { rel: 'canonical', href: pageUrl(relativePath) }]]
+  const en = relativePath.startsWith('uk/') ? relativePath.slice(3) : relativePath
+  const uk = `uk/${en}`
+  if (!existsSync(resolve(__dirname, '..', en)) || !existsSync(resolve(__dirname, '..', uk))) return links
+  links.push(
+    ['link', { rel: 'alternate', hreflang: 'en', href: pageUrl(en) }],
+    ['link', { rel: 'alternate', hreflang: 'uk', href: pageUrl(uk) }],
+    ['link', { rel: 'alternate', hreflang: 'x-default', href: pageUrl(en) }],
+  )
+  return links
+}
+
+// The presentation is a static page in public/, outside the Markdown pages the sitemap lists.
+const presentations = { en: 'presentation/', uk: 'uk/presentation/' }
 
 function sidebarEn(): DefaultTheme.SidebarItem[] {
   return [
@@ -141,7 +172,21 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
     ['meta', { name: 'theme-color', content: '#228be6' }],
+    ...(googleSiteVerification
+      ? [['meta', { name: 'google-site-verification', content: googleSiteVerification }] as HeadConfig]
+      : []),
   ],
+  transformHead: ({ pageData }) => (pageData.isNotFound ? [] : languageLinks(pageData.relativePath)),
+  sitemap: {
+    hostname: siteUrl,
+    transformItems: (items) => [
+      ...items,
+      ...Object.entries(presentations).map(([, url]) => ({
+        url,
+        links: Object.entries(presentations).map(([lang, href]) => ({ lang, url: href })),
+      })),
+    ],
+  },
   themeConfig: {
     logo: '/favicon.svg',
     socialLinks: [{ icon: 'github', link: repo }],
