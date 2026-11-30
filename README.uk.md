@@ -9,7 +9,7 @@
 Він знає, хто мешканці, тримає лад у чатах будинку<br>
 і дає будинку власний сайт і кабінет мешканця.
 
-[![CI](https://github.com/igorrius/homelander-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/igorrius/homelander-bot/actions/workflows/ci.yml)
+[![CI](https://github.com/igorrius/homelander-bot/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/igorrius/homelander-bot/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/igorrius/homelander-bot?sort=semver)](https://github.com/igorrius/homelander-bot/releases)
 [![Docs](https://img.shields.io/badge/docs-igorrius.github.io-228be6)](https://igorrius.github.io/homelander-bot/uk/)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)

@@ -46,6 +46,8 @@ jobs:
   checks:
     needs: guard
     uses: ./.github/workflows/ci.yml
+    with:
+      docker: false # the image job below builds the real image
 
   image:
     needs: [guard, checks]
