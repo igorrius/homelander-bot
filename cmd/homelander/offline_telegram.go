@@ -2,6 +2,7 @@ package main
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -173,6 +174,29 @@ func (f *offlineTelegram) EditMessageText(o *gotgbot.EditMessageTextOpts) (*gotg
 	f.edits = append(f.edits, sentMsg{o.ChatId, 0, o.Text})
 	f.keep(o.ChatId, o.MessageId, o.ReplyMarkup)
 	return nil, true, nil
+}
+
+// pressPoll waits for a vote button of poll id whose text contains label in
+// chat and presses it; false when none came in time.
+func (f *offlineTelegram) pressPoll(chat, id int64, label string, from gotgbot.User, wait time.Duration) bool {
+	prefix := "poll:v:" + strconv.FormatInt(id, 10) + ":"
+	for deadline := time.Now().Add(wait); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		f.mu.Lock()
+		var hit *callbackButton
+		for i := len(f.callbacks) - 1; i >= 0; i-- {
+			if b := f.callbacks[i]; b.chat == chat && strings.HasPrefix(b.data, prefix) && strings.Contains(b.text, label) {
+				hit = &b
+				break
+			}
+		}
+		f.mu.Unlock()
+		if hit != nil {
+			f.pushUpdate(gotgbot.Update{CallbackQuery: &gotgbot.CallbackQuery{Id: "cb", From: from, Data: hit.data,
+				Message: &gotgbot.Message{MessageId: hit.id, Chat: gotgbot.Chat{Id: chat, Type: "private"}}}})
+			return true
+		}
+	}
+	return false
 }
 
 // press pushes a press of the newest button under a message in chat whose

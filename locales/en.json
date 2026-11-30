@@ -168,7 +168,7 @@
       "failed": "Decision: not passed ❌"
     },
     "ballot": {
-      "flat": "Apartment {{.Apartment}} · house {{.House}}",
+      "flat": "Apartment {{.Apartment}} · {{.House}}",
       "choose": "Choose your answer:",
       "pickAny": "Tick every answer that fits and press Done.",
       "pickMax": "Tick up to {{.N}} answers and press Done.",

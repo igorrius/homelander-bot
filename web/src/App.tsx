@@ -42,6 +42,10 @@ import { PagePreviewPage } from './pages/admin/PagePreviewPage'
 import { StatusesPage } from './pages/admin/StatusesPage'
 import { UserCardPage } from './pages/admin/UserCardPage'
 import { UsersPage } from './pages/admin/UsersPage'
+import { PollPage } from './pages/admin/PollPage'
+import { PollsAdminPage } from './pages/admin/PollsAdminPage'
+import { PollPage as CabinetPollPage } from './pages/cabinet/PollPage'
+import { PollsPage as CabinetPollsPage } from './pages/cabinet/PollsPage'
 
 export default function App() {
   return (
@@ -59,6 +63,8 @@ export default function App() {
           <Route path="feed" element={<FeedPage />} />
           <Route path="penalties" element={<MyPenaltiesPage />} />
           <Route path="feed/:id" element={<FeedPostPage />} />
+          <Route path="polls" element={<CabinetPollsPage />} />
+          <Route path="polls/:id" element={<CabinetPollPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route path="/admin" element={<AdminLayout />}>
@@ -85,6 +91,9 @@ export default function App() {
           <Route path="modules/feed/posts/new" element={<FeedPostEditor />} />
           <Route path="modules/feed/posts/:id" element={<FeedPostEditor />} />
           <Route path="modules/penalties" element={<PenaltiesPage />} />
+          <Route path="modules/polls" element={<PollsAdminPage />} />
+          <Route path="modules/polls/new" element={<PollPage />} />
+          <Route path="modules/polls/:id" element={<PollPage />} />
           <Route path="modules/penalties/new" element={<PenaltyIssuePage />} />
           <Route path="modules/penalties/:id" element={<PenaltyPage />} />
           <Route path="modules/penalties/people/:messenger/:externalId" element={<PenaltyPersonPage />} />

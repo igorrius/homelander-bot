@@ -1,16 +1,17 @@
 import { AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Image, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import {
-  IconGavel,
   IconBell,
-  IconDatabaseExport,
   IconBuildingCommunity,
+  IconChartBar,
   IconCheck,
   IconChevronDown,
   IconDatabase,
+  IconDatabaseExport,
   IconDeviceDesktop,
   IconExternalLink,
   IconFileText,
+  IconGavel,
   IconHistory,
   IconHome,
   IconInbox,
@@ -63,6 +64,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
   const feedOn = useModuleEnabled('feed') === true
   const penaltiesOn = useModuleEnabled('penalties') === true
   const pagesOn = useModuleEnabled('pages') === true
+  const pollsOn = useModuleEnabled('polls') === true
   const groups: NavGroup[] = [
     { items: [{ to: '/admin', icon: IconLayoutDashboard, label: t('admin.nav.overview'), exact: true }] },
     {
@@ -78,6 +80,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
         { to: '/admin/houses', icon: IconBuildingCommunity, label: t('admin.nav.houses') },
         { to: '/admin/chats', icon: IconMessages, label: t('admin.nav.chats'), badge: newChats },
         ...(feedOn ? [{ to: '/admin/modules/feed', icon: IconNews, label: t('admin.nav.feed') }] : []),
+        ...(pollsOn ? [{ to: '/admin/modules/polls', icon: IconChartBar, label: t('admin.nav.polls') }] : []),
         ...(penaltiesOn ? [{ to: '/admin/modules/penalties', icon: IconGavel, label: t('admin.nav.penalties') }] : []),
         ...(pagesOn ? [{ to: '/admin/modules/pages', icon: IconFileText, label: t('admin.nav.simplePages') }] : []),
       ],

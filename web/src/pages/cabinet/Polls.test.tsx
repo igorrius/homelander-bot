@@ -1,0 +1,66 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { i18n } from '../../i18n'
+import uk from '../../locales/uk.json'
+import { callsTo, mockApi } from '../../test/api'
+import { cabinetPoll, pollsCabinetModule, residentRoutes } from '../../test/fixtures'
+import { renderApp } from '../../test/render'
+
+const routes = {
+  ...residentRoutes,
+  'GET /modules': { body: [pollsCabinetModule] },
+  'GET /polls': { body: { items: [cabinetPoll()] } },
+  'GET /polls/7': { body: cabinetPoll() },
+}
+
+describe('Cabinet polls', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+
+  it('votes for the flat', async () => {
+    const voted = { unit: 'h1a3', houseName: '1', apartment: 3, options: [0], version: 1, castByName: 'F L', castAt: '2026-12-01T10:00:00Z' }
+    const { calls } = mockApi({ ...routes, 'POST /polls/7/vote': { body: voted } })
+    const { user } = renderApp('/my/polls/7')
+    expect(await screen.findByRole('heading', { name: 'Cameras in the yard?' })).toBeInTheDocument()
+    expect(screen.getByText(/4 з 10/)).toBeInTheDocument()
+    // Turnout only while it runs: no results.
+    expect(screen.queryByTestId('poll-results')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'За' }))
+    await user.click(screen.getByRole('button', { name: uk.cabinet.polls.vote }))
+    await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')[0]?.body).toEqual({ unit: 'h1a3', options: [0], version: 0 }))
+  })
+
+  it('asks before changing the vote someone of the flat already cast', async () => {
+    const conflict = { unit: 'h1a3', houseName: '1', apartment: 3, options: [1], version: 2, castByName: 'Olena K', castAt: '2026-12-01T16:40:00Z' }
+    let n = 0
+    const { calls } = mockApi({
+      ...routes,
+      'POST /polls/7/vote': () => (n++ === 0 ? { status: 409, body: { error: { code: 'conflict' }, conflict } } : { body: { ...conflict, options: [0], version: 3 } }),
+    })
+    const { user } = renderApp('/my/polls/7')
+    await user.click(await screen.findByRole('radio', { name: 'За' }))
+    await user.click(screen.getByRole('button', { name: uk.cabinet.polls.vote }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Olena K/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Проти/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: uk.cabinet.polls.changeConfirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')[1]?.body).toEqual({ unit: 'h1a3', options: [0], version: 2 }))
+  })
+
+  it('shows results and the flats of a finished open vote', async () => {
+    mockApi({ ...routes, 'GET /polls/7': { body: cabinetPoll({ state: 'closed', openVote: true, myTurn: false, mine: [],
+      results: { counts: [7, 3], cast: 10, eligible: 12, passed: null }, apartments: [{ houseName: '1', apartment: 3, options: [0] }] }) } })
+    renderApp('/my/polls/7')
+    const results = await screen.findByTestId('poll-results')
+    expect(within(results).getByText('70%')).toBeInTheDocument()
+    expect(screen.getByTestId('poll-apartments')).toHaveTextContent('3')
+  })
+
+  it('lists open polls on the home page when the flat has not voted', async () => {
+    mockApi(routes)
+    renderApp('/my')
+    const card = await screen.findByTestId('cabinet-polls')
+    expect(within(card).getByText('Cameras in the yard?')).toBeInTheDocument()
+  })
+})

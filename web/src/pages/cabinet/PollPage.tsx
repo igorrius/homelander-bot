@@ -1,0 +1,161 @@
+import { Alert, Badge, Button, Card, Checkbox, Group, Modal, Radio, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { IconCheck } from '@tabler/icons-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useParams } from 'react-router'
+import { ApiError } from '../../api/client'
+import { useCabinetPoll, useVote, VoteConflict, type CabinetPoll, type UnitBallot } from '../../api/polls'
+import { BackLink } from '../../components/BackLink'
+import { PollResults } from '../../components/PollResults'
+import { errorText } from '../../lib/errors'
+import { formatDateTime } from '../../lib/format'
+import { NotFoundPage } from '../NotFoundPage'
+
+const answerOf = (poll: CabinetPoll, idx: number[] | null) => (idx ?? []).map((i) => poll.options[i]?.text ?? '').join(', ')
+
+/** Voting for one unit (an apartment, or the person in person mode). */
+function UnitVote({ poll, unit }: { poll: CabinetPoll; unit: UnitBallot }) {
+  const { t, i18n } = useTranslation()
+  const vote = useVote(poll.id)
+  const [picked, setPicked] = useState<string[]>((unit.options ?? []).map(String))
+  const [conflict, setConflict] = useState<UnitBallot | null>(null)
+  const [editing, setEditing] = useState(unit.options === null)
+  const voted = unit.options !== null
+  const send = (version: number) => {
+    vote.mutate({ unit: unit.unit, options: picked.map(Number), version }, {
+      onSuccess: () => {
+        setConflict(null)
+        setEditing(false)
+      },
+      onError: (err) => {
+        if (err instanceof VoteConflict) setConflict(err.current)
+      },
+    })
+  }
+  const tooMany = poll.maxChoices > 0 && picked.length > poll.maxChoices
+  const label = unit.apartment ? t('cabinet.polls.flat', { apartment: unit.apartment, house: unit.houseName }) : null
+  return (
+    <Card withBorder data-testid={`vote-${unit.unit}`}>
+      <Stack gap="sm">
+        {label && <Text fw={600}>{label}</Text>}
+        {voted && !editing ? (
+          <Group justify="space-between" gap="sm">
+            <Group gap="xs">
+              <IconCheck size={18} color="var(--mantine-color-teal-filled)" aria-hidden />
+              <Text>{t('cabinet.polls.yourVote', { answer: answerOf(poll, unit.options) })}</Text>
+              {unit.castByName && (
+                <Text size="xs" c="dimmed">{t('cabinet.polls.castBy', { name: unit.castByName, date: formatDateTime(unit.castAt, i18n.language) })}</Text>
+              )}
+            </Group>
+            <Button variant="light" size="xs" onClick={() => setEditing(true)}>{t('cabinet.polls.change')}</Button>
+          </Group>
+        ) : (
+          <>
+            {poll.multiple ? (
+              <Checkbox.Group value={picked} onChange={setPicked}
+                description={poll.maxChoices > 0 ? t('cabinet.polls.pickMax', { count: poll.maxChoices }) : t('cabinet.polls.pickAny')}>
+                <Stack gap="xs" mt="xs">
+                  {poll.options.map((o) => <Checkbox key={o.index} value={String(o.index)} label={o.text} />)}
+                </Stack>
+              </Checkbox.Group>
+            ) : (
+              <Radio.Group value={picked[0] ?? null} onChange={(v) => setPicked([v])}>
+                <Stack gap="xs">
+                  {poll.options.map((o) => <Radio key={o.index} value={String(o.index)} label={o.text} />)}
+                </Stack>
+              </Radio.Group>
+            )}
+            {vote.error && !(vote.error instanceof VoteConflict) && <Alert color="red">{errorText(t, vote.error)}</Alert>}
+            <Group justify="flex-end">
+              {voted && <Button variant="default" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>}
+              <Button disabled={picked.length === 0 || tooMany} loading={vote.isPending} onClick={() => send(unit.version)}>
+                {t('cabinet.polls.vote')}
+              </Button>
+            </Group>
+          </>
+        )}
+      </Stack>
+      <Modal opened={conflict !== null} onClose={() => setConflict(null)} title={t('cabinet.polls.changeTitle')} centered>
+        {conflict && (
+          <Stack>
+            <Text>
+              {t('cabinet.polls.alreadyVoted', { answer: answerOf(poll, conflict.options), name: conflict.castByName,
+                date: formatDateTime(conflict.castAt, i18n.language) })}
+            </Text>
+            <Text>{t('cabinet.polls.changeTo', { answer: answerOf(poll, picked.map(Number)) })}</Text>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => setConflict(null)}>{t('common.cancel')}</Button>
+              <Button loading={vote.isPending} onClick={() => send(conflict.version)}>{t('cabinet.polls.changeConfirm')}</Button>
+            </Group>
+          </Stack>
+        )}
+      </Modal>
+    </Card>
+  )
+}
+
+function Loaded({ poll }: { poll: CabinetPoll }) {
+  const { t, i18n } = useTranslation()
+  const open = poll.state === 'open'
+  const who = [poll.statuses.join(', '), t(`cabinet.polls.count.${poll.count}`)].filter(Boolean).join(' · ')
+  return (
+    <Stack gap="lg">
+      <Stack gap={4}>
+        <Group gap="sm">
+          <Title order={1} size="h2">{poll.question}</Title>
+          {!open && <Badge variant="light" color={poll.state === 'cancelled' ? 'red' : 'gray'}>{t(`cabinet.polls.state.${poll.state}`)}</Badge>}
+        </Group>
+        {poll.description && <Text style={{ whiteSpace: 'pre-wrap' }}>{poll.description}</Text>}
+        <Text size="sm" c="dimmed">{t('cabinet.polls.who', { who })}{poll.houses.length > 0 && ` · ${poll.houses.join(', ')}`}</Text>
+        <Text size="sm" c="dimmed">
+          {open ? t('cabinet.polls.until', { date: formatDateTime(poll.endsAt, i18n.language) })
+            : t('cabinet.polls.closed', { date: formatDateTime(poll.closedAt, i18n.language) })}
+        </Text>
+      </Stack>
+      {poll.state === 'cancelled' && <Alert color="red">{t('cabinet.polls.cancelled', { reason: poll.cancelReason })}</Alert>}
+      {poll.state !== 'cancelled' && (
+        <Card withBorder>
+          <Stack gap="sm">
+            <Text fw={600}>{t(`cabinet.polls.turnout.${poll.count}`, { voted: poll.voted, eligible: poll.eligible })}</Text>
+            {poll.results ? (
+              <PollResults options={poll.options} result={poll.results} testId="poll-results" />
+            ) : (
+              <Text size="sm" c="dimmed">{t('cabinet.polls.resultsLater')}</Text>
+            )}
+          </Stack>
+        </Card>
+      )}
+      {open && (poll.mine.length > 0 ? (
+        poll.mine.map((u) => <UnitVote key={u.unit} poll={poll} unit={u} />)
+      ) : (
+        <Alert color="gray">{t('cabinet.polls.cannotVote')}</Alert>
+      ))}
+      {poll.apartments && poll.apartments.length > 0 && (
+        <Card withBorder data-testid="poll-apartments">
+          <Stack gap={4}>
+            <Text fw={600}>{t('cabinet.polls.byFlat')}</Text>
+            {poll.apartments.map((a) => (
+              <Text key={`${a.houseName}-${a.apartment}`} size="sm">
+                {t('cabinet.polls.flat', { apartment: a.apartment, house: a.houseName })}: {answerOf(poll, a.options)}
+              </Text>
+            ))}
+          </Stack>
+        </Card>
+      )}
+    </Stack>
+  )
+}
+
+/** One poll: its rules, turnout, results when allowed, and voting. */
+export function PollPage() {
+  const { t } = useTranslation()
+  const { id } = useParams()
+  const poll = useCabinetPoll(Number(id))
+  if (poll.error instanceof ApiError && poll.error.status === 404) return <NotFoundPage />
+  return (
+    <Stack>
+      <BackLink to="/my/polls">{t('cabinet.polls.back')}</BackLink>
+      {poll.isPending ? <Skeleton h={200} radius="md" /> : poll.isError ? <Alert color="red">{errorText(t, poll.error)}</Alert> : <Loaded poll={poll.data} />}
+    </Stack>
+  )
+}
