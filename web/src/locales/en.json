@@ -318,6 +318,11 @@
         "status": "Add a residency status",
         "community": "Fill in the community name"
       },
+      "localUrl": {
+        "title": "Residents can't open the site",
+        "text": "PUBLIC_URL points to this computer, so registration and login links from the bot don't open on residents' phones. Get a free public address, for example with Tailscale Funnel.",
+        "link": "How to get an address without a domain"
+      },
       "backup": {
         "offTitle": "Database backups are off",
         "staleTitle": "Database backups are not working",

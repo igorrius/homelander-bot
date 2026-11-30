@@ -651,8 +651,9 @@ func (h handlerCtx) writeSite(w http.ResponseWriter, r *http.Request, st domain.
 	WriteJSON(w, http.StatusOK, map[string]any{"communityName": st.CommunityName, "welcomeText": st.WelcomeText,
 		"defaultLocale": st.DefaultLocale,
 		"registerUrl":   h.api.Cfg.PublicURL.String() + "/register", "botUrl": h.api.Messenger.BotURL(), "pageUrl": pageURL, "pages": pages,
-		"homeItems": toHomeItems(st.HomeItems),
-		"build":     map[string]string{"version": buildinfo.Display(), "commit": buildinfo.FullCommit(), "url": buildinfo.Link(), "repoUrl": buildinfo.RepoURL}})
+		"publicUrlLocal": h.api.Cfg.PublicURLLocal(),
+		"homeItems":      toHomeItems(st.HomeItems),
+		"build":          map[string]string{"version": buildinfo.Display(), "commit": buildinfo.FullCommit(), "url": buildinfo.Link(), "repoUrl": buildinfo.RepoURL}})
 }
 
 type homeItemDTO struct {

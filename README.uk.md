@@ -85,6 +85,7 @@ docker compose up -d
 |---|---|
 | Ваш сервер або Raspberry Pi (Docker Compose) | [deploy-docker](https://igorrius.github.io/homelander-bot/uk/deploy-docker) |
 | Railway | [deploy-railway](https://igorrius.github.io/homelander-bot/uk/deploy-railway) |
+| Вдома, без домену | [no-domain](https://igorrius.github.io/homelander-bot/uk/no-domain) |
 | Один бінарний файл | [без Docker](https://igorrius.github.io/homelander-bot/uk/deploy-docker#without-docker) |
 
 Кожен реліз публікує підписаний образ для `amd64` і `arm64` (`ghcr.io/igorrius/homelander-bot`),

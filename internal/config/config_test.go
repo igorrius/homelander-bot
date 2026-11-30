@@ -234,3 +234,20 @@ func TestLoadBackupS3(t *testing.T) {
 	bad["BACKUP_S3_PATH_STYLE"] = "sideways"
 	mustFail(t, required(bad), "BACKUP_S3_PATH_STYLE")
 }
+
+func TestPublicURLLocal(t *testing.T) {
+	for url, want := range map[string]bool{
+		"http://localhost:8080":       true,
+		"http://127.0.0.1:8080":       true,
+		"https://localhost:8443":      true,
+		"https://homes.example.com":   false,
+		"https://box.tail1234.ts.net": false,
+	} {
+		if got := mustLoad(t, required(map[string]string{"PUBLIC_URL": url})).PublicURLLocal(); got != want {
+			t.Errorf("%s: PublicURLLocal = %v, want %v", url, got, want)
+		}
+	}
+	if (Config{}).PublicURLLocal() {
+		t.Error("no PUBLIC_URL counts as local")
+	}
+}

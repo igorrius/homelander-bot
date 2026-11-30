@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -426,5 +427,18 @@ func TestPreviewInjectsIntoLegacyEncoding(t *testing.T) {
 	k := e.get("/site/preview/" + tok + "/k.html").Body.String()
 	if !strings.HasPrefix(k, "<p>KKK</p><script>") || !strings.HasSuffix(k, "</script></body>") {
 		t.Fatalf("kelvin = %q", k)
+	}
+}
+
+func TestAdminSitePublicURLLocal(t *testing.T) {
+	e := newAPIEnv(t)
+	tok := e.login(e.mkUser("+380501110001", admin))
+	if got := e.do("GET", "/api/v1/admin/site", nil, tok, "").json()["publicUrlLocal"]; got != false {
+		t.Fatalf("public address: publicUrlLocal = %v", got)
+	}
+	// The handlers share the config's URL, so changing it in place is what they see.
+	*e.api.Cfg.PublicURL = url.URL{Scheme: "http", Host: "localhost:8080"}
+	if got := e.do("GET", "/api/v1/admin/site", nil, tok, "").json()["publicUrlLocal"]; got != true {
+		t.Fatalf("localhost: publicUrlLocal = %v", got)
 	}
 }

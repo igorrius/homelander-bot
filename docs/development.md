@@ -138,7 +138,9 @@ dead link fails the build), and the Docs workflow publishes it to GitHub Pages o
 The pictures in the docs and the README come from a made-up community, never from a real one.
 `./homelander demo` runs the service on a throwaway database filled with invented houses, people,
 chats, posts, rules and penalties, with an offline Telegram, and prints the address and two session
-cookies (an admin and a resident). `make screenshots` builds the binary, runs the demo once per
+cookies (an admin and a resident). It pretends to live at `https://homes.example.org`
+(`--public-url` changes that), so the pictures show a public address and no "works only on this
+computer" warning. `make screenshots` builds the binary, runs the demo once per
 language and photographs the pages with Playwright in light and dark themes into
 `docs/public/screenshots/<lang>/<name>-<theme>.webp`. It uses the installed Google Chrome; set
 `PW_CHANNEL=` (empty) to use Playwright's own Chromium after `npx playwright install chromium`.

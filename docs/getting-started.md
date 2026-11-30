@@ -9,7 +9,8 @@ From nothing to a working community in about half an hour.
 - **A place to run it.** Any 64-bit Linux machine with Docker (a VPS, a home server, a Raspberry Pi
   4/5), or a Railway account.
 - **A public HTTPS address.** Residents open login and registration links from Telegram. A reverse
-  proxy such as Caddy, or a tunnel for a machine behind NAT, gives you one.
+  proxy such as Caddy, or a tunnel for a machine behind NAT, gives you one; with no domain of your
+  own, see [Without your own domain](no-domain.md).
 - **Your phone with Telegram.** Its number becomes the first admin.
 
 ## Choose how to run it

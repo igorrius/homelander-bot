@@ -83,6 +83,7 @@ Then share your phone with the bot to become the first admin, and follow
 |---|---|
 | Your server or a Raspberry Pi (Docker Compose) | [deploy-docker](https://igorrius.github.io/homelander-bot/deploy-docker) |
 | Railway | [deploy-railway](https://igorrius.github.io/homelander-bot/deploy-railway) |
+| At home, without a domain | [no-domain](https://igorrius.github.io/homelander-bot/no-domain) |
 | A single binary | [without Docker](https://igorrius.github.io/homelander-bot/deploy-docker#without-docker) |
 
 Every release publishes a signed image for `amd64` and `arm64`

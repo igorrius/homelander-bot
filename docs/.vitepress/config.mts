@@ -37,6 +37,7 @@ function sidebarEn(): DefaultTheme.SidebarItem[] {
       items: [
         { text: 'Docker Compose', link: '/deploy-docker' },
         { text: 'Railway', link: '/deploy-railway' },
+        { text: 'Without your own domain', link: '/no-domain' },
         { text: 'Configuration', link: '/configuration' },
         { text: 'Telegram bot setup', link: '/telegram-bot-setup' },
       ],
@@ -88,6 +89,7 @@ function sidebarUk(): DefaultTheme.SidebarItem[] {
       items: [
         { text: 'Docker Compose', link: '/uk/deploy-docker' },
         { text: 'Railway', link: '/uk/deploy-railway' },
+        { text: 'Без власного домену', link: '/uk/no-domain' },
         { text: 'Налаштування', link: '/uk/configuration' },
         { text: 'Налаштування Telegram-бота', link: '/uk/telegram-bot-setup' },
       ],

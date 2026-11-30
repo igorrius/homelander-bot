@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
+import en from '../../locales/en.json'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
 import { adminRoutes, adminUser, site, userCard } from '../../test/fixtures'
@@ -89,5 +90,34 @@ describe('OverviewPage', () => {
     expect(await screen.findByText('http://localhost/register')).toBeInTheDocument()
     const pendingCard = screen.getByRole('link', { name: new RegExp(uk.admin.overview.stats.pending) })
     expect(await within(pendingCard).findByText('—')).toBeInTheDocument()
+  })
+
+  it('warns when the address works only on this computer', async () => {
+    mockApi({ ...adminRoutes, 'GET /site': { body: { ...site, publicUrlLocal: true } } })
+    renderApp('/admin')
+    expect(await screen.findByText(uk.admin.overview.localUrl.title)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: uk.admin.overview.localUrl.link })).toHaveAttribute('href', 'https://igorrius.github.io/homelander-bot/uk/no-domain')
+  })
+
+  it('links the English guide in English', async () => {
+    await i18n.changeLanguage('en')
+    // The site's default language would switch the page back to Ukrainian.
+    mockApi({ ...adminRoutes, 'GET /site': { body: { ...site, defaultLocale: 'en', publicUrlLocal: true } } })
+    renderApp('/admin')
+    expect(await screen.findByRole('link', { name: en.admin.overview.localUrl.link })).toHaveAttribute('href', 'https://igorrius.github.io/homelander-bot/no-domain')
+  })
+
+  it('no address warning for a public address', async () => {
+    mockApi(adminRoutes)
+    renderApp('/admin')
+    await screen.findByText('http://localhost/register')
+    expect(screen.queryByText(uk.admin.overview.localUrl.title)).toBeNull()
+  })
+
+  it('shows the address warning together with the setup list', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/houses': { body: [] }, 'GET /site': { body: { ...site, publicUrlLocal: true } } })
+    renderApp('/admin')
+    expect(await screen.findByText(uk.admin.overview.localUrl.title)).toBeInTheDocument()
+    expect(await screen.findByText(uk.admin.overview.setup.title)).toBeInTheDocument()
   })
 })

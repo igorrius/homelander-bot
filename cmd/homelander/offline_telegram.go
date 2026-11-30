@@ -17,6 +17,7 @@ type offlineTelegram struct {
 	queue    []gotgbot.Update
 	sent     []string
 	sentTo   []sentMsg
+	buttons  []sentMsg // addresses of link buttons, searched by await
 	nextID   int64
 	pins     []int64 // chats a message was pinned in
 }
@@ -53,6 +54,16 @@ func (f *offlineTelegram) SendMessage(chat int64, text string, o *gotgbot.SendMe
 	var thread int64
 	if o != nil {
 		thread = o.MessageThreadId
+		// With an https PUBLIC_URL links come as buttons: keep their addresses for await.
+		if kb, ok := o.ReplyMarkup.(gotgbot.InlineKeyboardMarkup); ok {
+			for _, row := range kb.InlineKeyboard {
+				for _, b := range row {
+					if b.Url != "" {
+						f.buttons = append(f.buttons, sentMsg{chat, thread, b.Url})
+					}
+				}
+			}
+		}
 	}
 	f.sentTo = append(f.sentTo, sentMsg{chat, thread, text})
 	return &gotgbot.Message{}, nil
@@ -145,7 +156,7 @@ func (f *offlineTelegram) pushUpdate(u gotgbot.Update) {
 func (f *offlineTelegram) await(chat int64, re *regexp.Regexp, d time.Duration) (string, bool) {
 	for deadline := time.Now().Add(d); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		f.mu.Lock()
-		for _, m := range f.sentTo {
+		for _, m := range append(f.sentTo[:len(f.sentTo):len(f.sentTo)], f.buttons...) {
 			if m.chat == chat {
 				if s := re.FindString(m.text); s != "" {
 					f.mu.Unlock()

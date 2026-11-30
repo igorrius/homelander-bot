@@ -74,7 +74,8 @@ The container speaks plain HTTP on port 8080, so put something in front that ter
 
   The domain must point at the machine, and ports 80 and 443 must be reachable.
 - **A tunnel**, when the machine is behind NAT at home: a tunnel service gives you a public HTTPS
-  name that forwards to `localhost:8080`, with no open ports.
+  name that forwards to `localhost:8080`, with no open ports. No domain needed: see
+  [Without your own domain](no-domain.md) (Tailscale Funnel).
 
 In both cases set `TRUST_PROXY=true`, then check the client IP after step 5. If you then publish
 only through the proxy, change `ports` to `"127.0.0.1:8080:8080"`.

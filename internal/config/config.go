@@ -304,12 +304,23 @@ func parsePublicURL(raw string) (*url.URL, error) {
 	if err != nil || u.Host == "" {
 		return nil, errors.New("PUBLIC_URL must be an absolute URL such as https://example.com")
 	}
-	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"
-	if u.Scheme != "https" && (u.Scheme != "http" || !local) {
+	if u.Scheme != "https" && (u.Scheme != "http" || !thisComputer(u)) {
 		return nil, errors.New("PUBLIC_URL must use https (http is allowed only for localhost)")
 	}
 	return u, nil
 }
+
+// NoDomainDocsURL is the guide to getting a public address without a domain.
+const NoDomainDocsURL = "https://igorrius.github.io/homelander-bot/no-domain"
+
+// thisComputer reports whether u opens only on the machine itself.
+func thisComputer(u *url.URL) bool {
+	return u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"
+}
+
+// PublicURLLocal reports whether PUBLIC_URL works only on this computer, so
+// residents cannot open the links the bot hands out.
+func (c Config) PublicURLLocal() bool { return c.PublicURL != nil && thisComputer(c.PublicURL) }
 
 // LogValue keeps secrets out of logs.
 func (c Config) LogValue() slog.Value {
