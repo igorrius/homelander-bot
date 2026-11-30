@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
+import { formatDateTime } from '../../lib/format'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
 import { adminPost, adminRoutes, chat, feedModule, labels, yard } from '../../test/fixtures'
@@ -65,6 +66,26 @@ describe('FeedAdminPage', () => {
     expect(within(draft).queryByText(/Надіслано/)).not.toBeInTheDocument()
     expect(within(screen.getByTestId('post-3')).getByText(uk.admin.feed.delivery.cabinetOnly)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: uk.admin.nav.feed })).toHaveAttribute('data-active')
+  })
+
+  it('shows pinned status badges in the posts list', async () => {
+    const until = '2026-12-03T16:00:00Z'
+    const posts = [
+      adminPost({ id: 21, body: 'Water', state: 'published', publishedAt: '2026-11-27T12:00:00Z', important: true, pinned: true, relevantUntil: until }),
+      adminPost({ id: 22, body: 'Meeting', state: 'published', publishedAt: '2026-11-27T11:00:00Z', important: true, pinned: true }),
+      adminPost({ id: 23, body: 'Power', state: 'published', publishedAt: '2026-11-27T10:00:00Z', important: true, unpinnedAt: '2026-11-28T10:00:00Z' }),
+      adminPost({ id: 24, body: 'News', state: 'published', publishedAt: '2026-11-27T09:00:00Z' }),
+    ]
+    mockApi({ ...routes, 'GET /admin/feed/posts': { body: { items: posts, total: 4 } } })
+    renderApp('/admin/modules/feed')
+    const water = await screen.findByTestId('post-21')
+    expect(within(water).getByText(i18n.t('admin.feed.pinState.pinnedUntil', { date: formatDateTime(until, 'uk') }))).toBeInTheDocument()
+    expect(within(water).getByLabelText(uk.cabinet.feed.important)).toBeInTheDocument()
+    expect(within(screen.getByTestId('post-22')).getByText(uk.admin.feed.pinState.pinned)).toBeInTheDocument()
+    expect(within(screen.getByTestId('post-23')).getByText(uk.admin.feed.pinState.unpinned)).toBeInTheDocument()
+    const news = screen.getByTestId('post-24')
+    expect(within(news).queryByLabelText(uk.cabinet.feed.important)).not.toBeInTheDocument()
+    expect(within(news).queryByText(uk.admin.feed.pinState.unpinned)).not.toBeInTheDocument()
   })
 
   it('explains an empty feed and opens a new post', async () => {

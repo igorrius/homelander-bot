@@ -609,7 +609,13 @@
         "deleteConfirm": "Delete the post? It disappears from the cabinet and the site.",
         "deleteConfirmPublished": "Delete the post? It disappears from the cabinet and the site. Copies already sent to Telegram stay.",
         "saved": "Saved",
-        "author": "By {{name}}"
+        "author": "By {{name}}",
+        "important": "Important ⚠️",
+        "importantHint": "Pinned in Telegram wherever it goes and first in the cabinet. Can't change after publishing.",
+        "relevantUntil": "Relevant until",
+        "relevantUntilHint": "Then the post unpins itself. Without a date, it stays pinned until you unpin it.",
+        "unpin": "Unpin everywhere",
+        "unpinConfirm": "Unpin the post in every chat, topic and private chat it is pinned in? In the cabinet it stops standing first. It can't be pinned again."
       },
       "deliveries": {
         "title": "Delivery to Telegram",
@@ -621,6 +627,18 @@
           "sent": "Sent",
           "failed": "Failed"
         }
+      },
+      "pins": {
+        "title": "Pinned in Telegram",
+        "none": "Nothing is pinned yet: copies are being sent.",
+        "pinned": "Pinned",
+        "unpinned": "Unpinned",
+        "notPinnedHint": "A copy that was sent but not pinned shows why under Delivery to Telegram (usually the bot lacks the \"Pin messages\" right)."
+      },
+      "pinState": {
+        "pinned": "Pinned",
+        "pinnedUntil": "Pinned until {{date}}",
+        "unpinned": "Unpinned"
       }
     },
     "backups": {
@@ -1273,7 +1291,8 @@
         "post_created": "Post created",
         "post_published": "Post published",
         "post_updated": "Post changed",
-        "post_deleted": "Post deleted"
+        "post_deleted": "Post deleted",
+        "post_unpinned": "Post unpinned"
       },
       "backup": {
         "settings_updated": "Backup settings changed",
@@ -1365,7 +1384,9 @@
       "back": "Back to all news",
       "image": "Image of the post",
       "byline": "{{date}} · {{name}}",
-      "open": "Open the post"
+      "open": "Open the post",
+      "important": "Important",
+      "until": "Until {{date}}"
     },
     "pages": {
       "title": "Community pages",

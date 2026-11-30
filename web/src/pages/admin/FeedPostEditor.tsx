@@ -1,12 +1,12 @@
-import { Alert, Badge, Button, Card, FileButton, Grid, Group, Image, Input, Loader, MultiSelect, Stack, Text, Textarea, Title } from '@mantine/core'
+import { Alert, Badge, Button, Card, FileButton, Grid, Group, Image, Input, Loader, MultiSelect, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconInfoCircle, IconNews, IconPhoto, IconSend, IconTrash } from '@tabler/icons-react'
+import { IconInfoCircle, IconNews, IconPhoto, IconPinnedOff, IconSend, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { useChats, useLabels } from '../../api/chats'
 import { adminAssetUrl, useUploadDataImage } from '../../api/data'
-import { useCreatePost, useDeletePost, useFeedPost, useFeedSettings, usePublishPost, useUpdatePost, type PostInput } from '../../api/feed'
+import { useCreatePost, useDeletePost, useFeedPost, useFeedSettings, usePublishPost, useUnpinPost, useUpdatePost, type PostInput } from '../../api/feed'
 import { useMe } from '../../api/public'
 import type { AdminPost, DeliveryState, Label } from '../../api/types'
 import { BackLink } from '../../components/BackLink'
@@ -14,6 +14,7 @@ import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
 import { reachesSomeone } from '../../lib/chats'
 import { errorText, useApiErrors } from '../../lib/errors'
+import { fromDateTimeLocal, toDateTimeLocal } from '../../lib/datetimeLocal'
 import { formatDateTime } from '../../lib/format'
 import { PostCard } from '../cabinet/PostCard'
 import { PostStateBadge } from './FeedAdminPage'
@@ -68,6 +69,40 @@ function Deliveries({ post }: { post: AdminPost }) {
   )
 }
 
+/** Where an important post's copies were pinned, and whether they still are. */
+function Pins({ post }: { post: AdminPost }) {
+  const { t, i18n } = useTranslation()
+  const pins = post.pins ?? []
+  return (
+    <Card withBorder data-testid="post-pins">
+      <Stack gap="sm">
+        <Title order={3} size="h5">
+          {t('admin.feed.pins.title')}
+        </Title>
+        {pins.length === 0 ? (
+          <Text size="sm" c="dimmed">{t('admin.feed.pins.none')}</Text>
+        ) : (
+          pins.map((p, i) => (
+            <Stack key={i} gap={2}>
+              <Group justify="space-between" wrap="nowrap" gap="xs">
+                <Text size="sm" fw={500} style={{ minWidth: 0 }} truncate>
+                  {p.topicTitle ? `${p.chatTitle} › ${p.topicTitle}` : p.chatTitle}
+                </Text>
+                <Badge variant="light" color={p.unpinnedAt ? 'gray' : 'orange'} style={{ flex: 'none' }}>
+                  {t(p.unpinnedAt ? 'admin.feed.pins.unpinned' : 'admin.feed.pins.pinned')}
+                </Badge>
+              </Group>
+              {p.error && <Text size="xs" c="red">{p.error}</Text>}
+              <Text size="xs" c="dimmed">{formatDateTime(p.unpinnedAt ?? p.pinnedAt, i18n.language)}</Text>
+            </Stack>
+          ))
+        )}
+        <Text size="xs" c="dimmed">{t('admin.feed.pins.notPinnedHint')}</Text>
+      </Stack>
+    </Card>
+  )
+}
+
 interface EditorProps {
   /** Absent for a new post. */
   post?: AdminPost
@@ -85,10 +120,13 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
   const update = useUpdatePost()
   const publish = usePublishPost()
   const del = useDeletePost()
+  const unpin = useUnpinPost()
   const upload = useUploadDataImage()
   const [body, setBody] = useState(post?.body ?? '')
   const [imageAssetId, setImageAssetId] = useState<number | null>(post?.imageAssetId ?? null)
   const [labelIds, setLabelIds] = useState<string[]>(initialLabels.map(String))
+  const [important, setImportant] = useState(post?.important ?? false)
+  const [until, setUntil] = useState(toDateTimeLocal(post?.relevantUntil))
   const [now] = useState(() => new Date().toISOString())
   const published = post?.state === 'published'
   const ids = labelIds.map(Number)
@@ -96,11 +134,21 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
   const max = imageAssetId !== null ? maxCaption : maxBody
   const tooLong = length > max
   const valid = body.trim() !== '' && !tooLong
-  const dirty = !post || body !== post.body || imageAssetId !== post.imageAssetId || (!published && !sameIds(ids, post.labelIds))
-  const busy = create.isPending || update.isPending || publish.isPending || del.isPending
-  const lastError = create.error ?? update.error ?? publish.error ?? del.error ?? upload.error
+  // The date can change while the post is a draft or still pinned.
+  const untilEditable = !published || !!post?.pinned
+  const dirty = !post || body !== post.body || imageAssetId !== post.imageAssetId || (!published && !sameIds(ids, post.labelIds)) ||
+    (!published && important !== post.important) || (untilEditable && until !== toDateTimeLocal(post.relevantUntil))
+  const busy = create.isPending || update.isPending || publish.isPending || del.isPending || unpin.isPending
+  const lastError = create.error ?? update.error ?? publish.error ?? del.error ?? unpin.error ?? upload.error
   const { message, fields } = useApiErrors(lastError)
-  const input = (): PostInput => (published ? { body: body.trim(), imageAssetId } : { body: body.trim(), imageAssetId, labelIds: ids })
+  const input = (): PostInput => {
+    const base = { body: body.trim(), imageAssetId }
+    if (published) return post?.pinned ? { ...base, relevantUntil: fromDateTimeLocal(until) } : base
+    const draft: PostInput = { ...base, labelIds: ids }
+    // Everyday posts send nothing about importance.
+    if (important || post?.important) Object.assign(draft, { important, relevantUntil: important ? fromDateTimeLocal(until) : null })
+    return draft
+  }
   const names = ids.map((id) => offered.find((l) => l.id === id)?.name ?? `#${id}`)
 
   const save = () => {
@@ -181,10 +229,22 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
                 placeholder={labelIds.length === 0 ? t('admin.feed.editor.labelsPlaceholder') : undefined}
                 data={offered.map((l) => ({ value: String(l.id), label: l.name }))} value={labelIds} onChange={setLabelIds}
                 disabled={published} clearable={!published} error={fields.labelIds} name="labelIds" />
+              <Switch label={t('admin.feed.editor.important')} description={t('admin.feed.editor.importantHint')} checked={important}
+                onChange={(e) => setImportant(e.currentTarget.checked)} disabled={published} error={fields.important} />
+              {important && (
+                <TextInput type="datetime-local" label={t('admin.feed.editor.relevantUntil')} description={t('admin.feed.editor.relevantUntilHint')}
+                  value={until} onChange={(e) => setUntil(e.currentTarget.value)} disabled={!untilEditable} error={fields.relevantUntil} maw={280} />
+              )}
               {message && <Alert color="red">{message}</Alert>}
               {saved && <Text size="sm" c="teal">{t('admin.feed.editor.saved')}</Text>}
               <Group justify="space-between" gap="sm">
                 <Group>
+                  {post?.pinned && (
+                    <ConfirmButton color="orange" variant="light" leftSection={<IconPinnedOff size={16} />} disabled={busy} loading={unpin.isPending}
+                      message={t('admin.feed.editor.unpinConfirm')} onConfirm={() => unpin.mutate(post.id)}>
+                      {t('admin.feed.editor.unpin')}
+                    </ConfirmButton>
+                  )}
                   {post && (
                     <ConfirmButton color="red" variant="subtle" leftSection={<IconTrash size={16} />} disabled={busy}
                       message={published ? t('admin.feed.editor.deleteConfirmPublished') : t('admin.feed.editor.deleteConfirm')} onConfirm={remove}>
@@ -229,6 +289,7 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
                 </Card>
               )}
             </Stack>
+            {published && post.important && <Pins post={post} />}
             {published && <Deliveries post={post} />}
           </Stack>
         </Grid.Col>

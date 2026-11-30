@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { AdminPost } from '../../api/types'
 import { i18n } from '../../i18n'
@@ -211,5 +211,91 @@ describe('FeedPostEditor', () => {
     renderApp('/admin/modules/feed/posts/new')
     expect(await screen.findByText(uk.admin.moduleOff.title)).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: uk.admin.feed.editor.body })).not.toBeInTheDocument()
+  })
+
+  describe('important posts', () => {
+    const local = '2026-12-03T18:00'
+    const iso = new Date(local).toISOString()
+    // Mantine's label wraps the description too: the name starts with the label.
+    const importantField = () => screen.findByRole('switch', { name: (n) => n.startsWith(uk.admin.feed.editor.important) })
+    const untilField = () => screen.findByLabelText(uk.admin.feed.editor.relevantUntil)
+    const pinnedPost = adminPost({
+      id: 11, body: 'Water is off', state: 'published', publishedAt: '2026-11-27T12:00:00Z', labelIds: [1], important: true,
+      pinned: true, relevantUntil: iso, deliveries: [],
+      pins: [{ chatTitle: 'Our yard', topicTitle: '', pinnedAt: '2026-11-27T12:00:05Z', unpinnedAt: null, error: '' }],
+    })
+
+    it('sends important and relevantUntil in UTC from the local datetime input', async () => {
+      const { calls } = mockApi({
+        ...routes,
+        'POST /admin/feed/posts': (req) => created(req, { important: true, relevantUntil: iso }),
+        'GET /admin/feed/posts/5': { body: adminPost({ id: 5, body: 'Water', labelIds: [1], important: true, relevantUntil: iso }) },
+      })
+      const { user } = renderApp('/admin/modules/feed/posts/new')
+      await user.type(await bodyField(), 'Water')
+      expect(screen.queryByLabelText(uk.admin.feed.editor.relevantUntil)).not.toBeInTheDocument()
+      await user.click(await importantField())
+      fireEvent.change(await untilField(), { target: { value: local } })
+      await user.click(screen.getByRole('button', { name: uk.admin.feed.editor.saveDraft }))
+      await waitFor(() =>
+        expect(callsTo(calls, 'POST /admin/feed/posts')[0]?.body).toEqual({ body: 'Water', imageAssetId: null, labelIds: [1], important: true, relevantUntil: iso }),
+      )
+      await waitFor(() => expect(currentLocation()).toBe('/admin/modules/feed/posts/5'))
+      expect(await untilField()).toHaveValue(local)
+    })
+
+    it('clears relevantUntil with null when the date is emptied', async () => {
+      const draft = adminPost({ id: 4, body: 'Water', important: true, relevantUntil: iso })
+      const { calls } = mockApi({
+        ...routes,
+        'GET /admin/feed/posts/4': { body: draft },
+        'PATCH /admin/feed/posts/4': (req) => ({ body: { ...draft, ...(req.body as object) } }),
+      })
+      const { user } = renderApp('/admin/modules/feed/posts/4')
+      fireEvent.change(await untilField(), { target: { value: '' } })
+      await user.click(screen.getByRole('button', { name: uk.admin.feed.editor.saveDraft }))
+      await waitFor(() =>
+        expect(callsTo(calls, 'PATCH /admin/feed/posts/4')[0]?.body).toEqual({ body: 'Water', imageAssetId: null, labelIds: [], important: true, relevantUntil: null }),
+      )
+    })
+
+    it('locks Important after publishing but keeps the date editable while pinned', async () => {
+      mockApi({
+        ...routes,
+        'GET /admin/feed/posts/11': { body: pinnedPost },
+        'GET /admin/feed/posts/12': { body: { ...pinnedPost, id: 12, pinned: false, unpinnedAt: '2026-11-28T12:00:00Z' } },
+      })
+      const { unmount } = renderApp('/admin/modules/feed/posts/11')
+      expect(await importantField()).toBeDisabled()
+      expect(await untilField()).toBeEnabled()
+      unmount()
+      renderApp('/admin/modules/feed/posts/12')
+      expect(await untilField()).toBeDisabled()
+      expect(screen.queryByRole('button', { name: uk.admin.feed.editor.unpin })).not.toBeInTheDocument()
+    })
+
+    it('unpins a pinned post after confirmation', async () => {
+      const unpinned = { ...pinnedPost, pinned: false, unpinnedAt: '2026-11-28T12:00:00Z',
+        pins: [{ ...pinnedPost.pins![0], unpinnedAt: '2026-11-28T12:00:10Z' }] }
+      let done = false
+      const { calls } = mockApi({
+        ...routes,
+        'GET /admin/feed/posts/11': () => ({ body: done ? unpinned : pinnedPost }),
+        'POST /admin/feed/posts/11/unpin': () => {
+          done = true
+          return { body: unpinned }
+        },
+      })
+      const { user } = renderApp('/admin/modules/feed/posts/11')
+      const pins = await screen.findByTestId('post-pins')
+      expect(within(pins).getByText('Our yard')).toBeInTheDocument()
+      expect(within(pins).getByText(uk.admin.feed.pins.pinned)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: uk.admin.feed.editor.unpin }))
+      const dialog = await screen.findByRole('dialog')
+      await user.click(within(dialog).getByRole('button', { name: uk.common.confirm }))
+      await waitFor(() => expect(callsTo(calls, 'POST /admin/feed/posts/11/unpin')).toHaveLength(1))
+      await waitFor(() => expect(screen.queryByRole('button', { name: uk.admin.feed.editor.unpin })).not.toBeInTheDocument())
+      expect(within(screen.getByTestId('post-pins')).getByText(uk.admin.feed.pins.unpinned)).toBeInTheDocument()
+    })
   })
 })
