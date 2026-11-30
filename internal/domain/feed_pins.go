@@ -116,3 +116,11 @@ func (t *FeedPinTimer) Run(ctx context.Context) {
 
 // RunOnce unpins the posts that are due and returns how many.
 func (t *FeedPinTimer) RunOnce(ctx context.Context) (int, error) { return t.Feed.UnpinDue(ctx) }
+
+// PinnedPosts returns the pinned posts for the cabinet, newest first.
+func (s *FeedService) PinnedPosts(ctx context.Context) ([]FeedPost, error) {
+	if err := s.Modules.Require(ctx, FeedCode); err != nil {
+		return nil, err
+	}
+	return s.R.Feed.PinnedPosts(ctx)
+}
