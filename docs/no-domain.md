@@ -33,6 +33,11 @@ including the personal one, needs no open ports and no domain, and the certifica
    on HTTPS certificates and adds Funnel to the tailnet policy. Then it prints the address, for
    example `https://homes-box.tail1234.ts.net`. It keeps running after a reboot.
 3. Set `PUBLIC_URL` to that address and `TRUST_PROXY=true`, then restart Homelander.
+4. Keep Homelander reachable only through Funnel: with `TRUST_PROXY=true` anyone who reaches port
+   8080 directly could pretend to be any address and get around the login rate limits. Run it on
+   `127.0.0.1:8080`; with Docker Compose change `ports` to `"127.0.0.1:8080:8080"` (Funnel runs on
+   the host and forwards to its own `localhost`, so this still works). Then check the client IP as in
+   [Docker Compose](deploy-docker.md#https).
 
 `tailscale funnel status` shows what is published; `tailscale funnel reset` turns it off. Public DNS
 for a new address can take up to 10 minutes.
@@ -41,8 +46,7 @@ Good to know: Funnel is in beta; it listens only on ports 443, 8443 and 10000 (4
 its traffic has a bandwidth limit that Tailscale does not publish, which is plenty for a community
 site.
 
-With Docker Compose, keep the service published on the host's port 8080 (the default `ports` line)
-and run Tailscale on the host.
+With Docker Compose, run Tailscale on the host, not in the container.
 
 ## Cloudflare Tunnel (if you already have a domain on Cloudflare) {#cloudflare-tunnel}
 
@@ -54,7 +58,8 @@ gives it to the machine with no open ports:
    install command it shows on your machine. Wait until the tunnel is **Healthy**.
 2. In the tunnel, **Routes → Add route → Published application**: choose a subdomain and your
    domain, and set the service URL to `http://localhost:8080`.
-3. Set `PUBLIC_URL` to `https://<subdomain>.<your domain>` and `TRUST_PROXY=true`.
+3. Set `PUBLIC_URL` to `https://<subdomain>.<your domain>` and `TRUST_PROXY=true`, and publish
+   Homelander only on `127.0.0.1:8080`, as with Funnel above.
 
 ## Cloudflare Quick Tunnel: only to try things {#quick-tunnel}
 
