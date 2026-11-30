@@ -1,0 +1,24 @@
+/* Brand colour of the Homelander logo (Mantine blue). */
+:root {
+  --vp-c-brand-1: #1971c2;
+  --vp-c-brand-2: #1c7ed6;
+  --vp-c-brand-3: #228be6;
+  --vp-c-brand-soft: rgba(34, 139, 230, 0.14);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #1971c2 20%, #12b886);
+  --vp-home-hero-image-background-image: linear-gradient(135deg, rgba(34, 139, 230, 0.35), rgba(18, 184, 134, 0.35));
+  --vp-home-hero-image-filter: blur(56px);
+}
+
+.dark {
+  --vp-c-brand-1: #74c0fc;
+  --vp-c-brand-2: #4dabf7;
+  --vp-c-brand-3: #339af0;
+}
+
+/* On a phone the hero logo pushes the text below the fold; the nav bar already shows it. */
+@media (max-width: 639px) {
+  .VPHero .image {
+    display: none;
+  }
+}

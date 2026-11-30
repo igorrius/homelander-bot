@@ -1,0 +1,37 @@
+# Bot commands
+
+## In a private chat with the bot
+
+| Command | Who | What it does |
+|---|---|---|
+| `/start` | Anyone | Asks to share the phone with the **📱 Share my phone number** button. |
+| `/cabinet` | Active people | A one-time link to the cabinet, valid 5 minutes. |
+| `/rules` | Anyone | The default rules page. Shown in the menu only while one is set. |
+| `/penalties` | Admins | Active penalties in every chat, up to 20, each with **Lift**. Not in the menu. |
+
+### Sharing the phone
+
+The bot accepts only the person's own contact, not a forwarded one, and at most 5 tries an hour.
+What it answers depends on who the number belongs to:
+
+| The number is… | The bot |
+|---|---|
+| `BOOTSTRAP_ADMIN_PHONE`, and there is no admin yet | Makes the person the first admin. |
+| Approved or added by an admin | Links Telegram: the account is active. |
+| Already linked | Suggests `/cabinet`. |
+| In an application that is waiting | Links Telegram and says it will write once the application is decided. |
+| Unknown or rejected | Sends a one-hour link to the application form with the number filled in. |
+
+Any other message gets a short help text, unless the bot is waiting for an
+[appeal](penalties.md#appeals).
+
+## In groups and forums
+
+| Command | Who | What it does |
+|---|---|---|
+| `/rules` | Anyone | Posts a button to the rules of this chat or topic (or the default rules). At most once a minute per chat or topic; nothing in a muted chat. |
+| `/mute`, `/media`, `/warn`, `/del`, `/purge`, `/kick`, `/ban`, `/lift` | Admins of the system, as a reply | Moderation. See [Penalties](penalties.md#commands-in-the-chat). |
+
+Apart from moderation replies to admins in private and `/rules`, the bot never writes in groups on
+its own: everything else (feed posts, notices, test messages) goes to the chats by
+[label](chats.md#labels), and only to chats where **Bot writes here** is on.

@@ -39,7 +39,7 @@ The Vite dev server proxies `/api` and `/healthz` to `localhost:8080`. The sessi
 2. Log in at `/login` (the code arrives in Telegram) and fill in your name on your user card.
 3. Add the houses (Admin → Houses) and, if needed, residency statuses; registration opens once at
    least one house and one status exist.
-4. Set the community name, welcome text and picture (Admin → Site). The admin home page (Admin →
+4. Set the community name and welcome text (Admin → Site). The admin home page (Admin →
    Overview) lists what is still missing and shows the registration link with its QR code: pin it
    in the community chat.
 
@@ -118,6 +118,20 @@ Details: [backups.md](backups.md).
 
 See [deploy-railway.md](deploy-railway.md): the infrastructure is a local, git-ignored
 `.railway/railway.ts` made from `docs/railway.example.ts`; secrets are set in the Railway UI.
+
+## Documentation site
+
+The docs site is [VitePress](https://vitepress.dev) built from `docs/` itself; its config is
+`docs/.vitepress/config.mts`. `make docs-dev` serves it with live reload, `make docs` builds it (a
+dead link fails the build), and the Docs workflow publishes it to GitHub Pages on every merge to
+`main`. `docs/superpowers/` is left out.
+
+- User-facing pages have a Ukrainian copy under `docs/uk/` with the same path. Change both in the
+  same pull request. Developer pages (this one, releasing, ADRs) are English only.
+- Ukrainian headings keep the English anchor as a custom id (`## Відновлення {#restore}`), so
+  `#anchor` links work in both languages.
+- Bold UI labels match the locale files exactly.
+- A new page goes into the sidebar of both languages in the config.
 
 ## Conventions
 

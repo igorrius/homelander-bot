@@ -1,0 +1,78 @@
+# People and registration
+
+Homelander knows each person by a verified phone number and a linked Telegram account. Nobody has a
+password: people sign in with a one-time code that the bot sends.
+
+## How a resident joins
+
+**Waiting for approval** → an admin approves → **Awaiting activation** → the person shares their
+phone in the bot → **Active**
+
+1. **Apply.** The person opens the registration link (`/register`, pinned in the chat) and fills in
+   phone, name, house, apartment and **I am** (owner, tenant, …), and agrees to the terms.
+2. **Approve.** The application appears in **Applications** and on **Overview**, and the label chosen
+   in **Notifications** gets a short notice (never the phone number). Open the person to correct the
+   details, then **Approve** or **Reject**.
+3. **Activate.** The person opens the bot, presses **Start** and shares their phone. The account is
+   now **Active**, and the bot says so with a link to their house page.
+
+A person who starts in the bot instead (shares the phone before applying) gets a one-hour link to
+the form with the number already filled in and marked "Confirmed in Telegram". Their account is
+linked already, so approving it makes them active at once. Either way the bot tells them the
+decision.
+
+Too many pending applications at once close the form for a while ("Too many applications are
+waiting right now"), which protects you from floods.
+
+## Account statuses
+
+| Status | Meaning |
+|---|---|
+| **Waiting for approval** | Applied; an admin has not decided yet. |
+| **Awaiting activation** | Approved or added by an admin; Telegram is not linked yet. |
+| **Active** | Can sign in and gets messages from the bot. |
+| **Rejected** | The application was not approved. Sharing the phone with the bot again offers a new application. |
+| **Disabled** | Signed out and cannot sign in until enabled again. |
+
+## Users
+
+**Users** lists everyone, with a tab per status, a search by name, phone or apartment, and filters
+by house and role. **Add user** creates an account directly (phone, name, Resident and Admin): it
+starts as Awaiting activation, and the card shows a bot link to send the person.
+
+### The user card
+
+| Tab | What is there |
+|---|---|
+| **Details** | Name, phone and the **Language of bot messages**. Roles: **Resident**, **Admin**, **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**. **Labels**: messages sent to these labels reach this person in the bot. |
+| **Apartments** | **Add apartment** (house, apartment, residency status), change or remove. |
+| **Messengers** | The linked Telegram account and **Unlink** (the person goes back to Awaiting activation). **Connected agents** with **Revoke**, and how to connect an AI agent. |
+| **History** | The person's recent actions from the audit log. |
+| **Penalties** | The person's penalties, when the module is on. |
+
+The phone cannot change while Telegram is linked: unlink first.
+
+## Roles
+
+| Role | What it gives |
+|---|---|
+| **Resident** | Reads data and pages meant for residents. Applicants get it automatically. Without it a person can still open the cabinet but sees no residents-only content, and their apartments are ignored. |
+| **Admin** | The whole admin panel. Admins can grant and remove admin, approve, reject and disable people. |
+| **MCP (AI agent)** | Lets an admin connect an AI agent. Has no effect without Admin. Turning it or Admin off disconnects that person's agents. See [AI agents](../mcp.md). |
+
+## Houses and apartments
+
+A house page (**Houses** → a house) shows how many apartments have residents, people by residency
+status and by account status, and a grid of apartments. Click an apartment to see who lives there.
+People's apartments are changed on their user card.
+
+## Signing in
+
+| Way | How |
+|---|---|
+| **Code** | `/login`: phone → **Send code** → the six-digit code from the bot. Valid 5 minutes, 5 tries. |
+| **Link from the bot** | `/cabinet` in the bot sends a one-time link, valid 5 minutes. |
+
+Only active people with a linked Telegram get a code; the page never says whether a number exists.
+Sessions end after 12 hours without activity or 7 days in all (`SESSION_IDLE_TTL`,
+`SESSION_MAX_TTL`). Admins land in the panel, everyone else in the [cabinet](cabinet.md).

@@ -1,0 +1,68 @@
+# Site, pages and data
+
+The community's public site has three parts: the **home page** at `/`, any number of **site pages**
+at `/<name>`, and the Markdown [simple pages](modules.md#pages) at `/p/<slug>`. Behind them is the
+**data space**: named values and tables that pages show.
+
+## The built-in home page
+
+Until you publish your own site, `/` shows the built-in page: the community name, the welcome text,
+a drawn map of the houses, and "Good to know" cards. **Community → Site → Built-in page** sets:
+
+- **Community name** and **Welcome text**, per language;
+- the site's **Default language**;
+- **Show under the quarter**: public data items to show as cards, with an optional card title and
+  order;
+- a live **Preview**.
+
+The header shows **Log in** and **Register** to guests; signed-in people see their apartment, **My
+cabinet** and, for admins, **Admin panel**.
+
+## Your own site
+
+**Community → Site → Pages** manages site versions. A version is a set of files: `index.html` for
+the home page and any other root `*.html` page (`contacts.html` is served at `/contacts`).
+
+- **Upload zip**: a folder with `index.html`, other pages and their files. Up to 20 MB, 200 files,
+  5 MB per file; HTML, CSS, JS, JSON, SVG, PNG, JPEG, WebP, GIF and WOFF2.
+- Or let an [AI agent](../mcp.md) write it: it creates **Drafts**.
+- **Preview and publish** a draft, switching between its pages. **Publish** replaces the live site
+  as a whole. Older versions go to the **Archive**, from where they can be restored. **Back to the
+  built-in page** unpublishes your site.
+
+Pages run in a sandbox. Names such as `admin`, `login`, `register`, `my`, `p`, `api` and `mcp` are
+reserved. A page written by an agent must carry the "Powered by homelander-bot" link; a zip you
+upload yourself is not checked.
+
+::: warning
+A published page can show residents-only data to any logged-in resident. Publish only pages you have
+looked at.
+:::
+
+## The data space
+
+**Community → Data** holds what pages and agents read: the house address, the manager's phone, a
+table of contractors, the feed.
+
+**New data** asks for a key (such as `house.address`; it cannot change later) and a kind:
+
+- **Value**: text, text in several languages, number, yes/no, image, JSON, link or phone;
+- **Table**: columns and up to 1000 rows.
+
+The **Description** is shown to admins and to the AI agent; write what the item is for.
+
+### Who sees it
+
+| Visibility | Who |
+|---|---|
+| **Everyone** | Guests too. Pages read it from `/api/v1/public/data`. |
+| **Residents** | Signed-in residents and admins. The site header hands it to the page. |
+| **Admins** | Only admins, in the panel and through MCP. Never served to the site. |
+
+New items are **Admins** until you change that.
+
+### Module data
+
+Modules keep their own items: `feed.posts`, `pages.list`, `penalties.stats`. They are marked
+"Managed by module": you can change only who sees them, and their key prefixes are reserved. While
+a module is off its items are kept but not served.

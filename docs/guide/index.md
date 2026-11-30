@@ -1,0 +1,61 @@
+# First steps
+
+This guide is for the admins of a community: the few people who run the admin panel. It assumes
+Homelander is already running ([Getting started](../getting-started.md)).
+
+## Become the first admin
+
+1. In Telegram, open your bot, press **Start** and then **📱 Share my phone number**, from the phone
+   set in `BOOTSTRAP_ADMIN_PHONE`. The bot answers that you are the system's first administrator,
+   with a link to the panel.
+2. Open `https://<your address>/login`, type the phone and press **Send code**. A six-digit code
+   arrives in the bot; it is valid for 5 minutes.
+3. In the panel, open your user card (**Users** → you) and fill in your first and last name.
+4. Open the **Audit log**. The IP of your login should be your real address. If it is an internal
+   one (`10.x`, `172.x`, `100.64.x`), set `TRUST_PROXY=true`: otherwise every visitor shares one
+   rate limit.
+
+The first admin is protected: they cannot be disabled, lose admin rights or be unlinked from
+Telegram. Nobody can remove the last active admin either.
+
+## Find your way around the panel
+
+The panel lives at `/admin`. The side menu has four groups:
+
+| Group | Items |
+|---|---|
+| **Overview** | What matters today: new applications, the registration link, setup and backup warnings. |
+| **People** | **Applications**, **Users**, **Houses** |
+| **Community** | **Chats**, **Site**, **Data**, and the pages of modules that are on: **Feed**, **Penalties**, **Pages** |
+| **Settings** | **Modules**, **Notifications**, **Backups**, **Residency statuses**, **Audit log** |
+
+The user menu (top right) switches the theme and the language, opens the site and logs you out.
+When a newer release exists, the bottom of the menu shows "v0.x.y available".
+
+## Set up the community
+
+**Overview** keeps a checklist until these are done. Registration opens only once there is at
+least one house and one residency status.
+
+1. **Site → Built-in page.** The community name and welcome text, in Ukrainian and English, and the
+   site's default language. See [Site, pages and data](site.md).
+2. **Houses → Add house.** One per building or section: name, address, the first and last apartment
+   number, floors. Latitude and longitude place it on the map of the home page. An archived house
+   is hidden from registration.
+3. **Residency statuses.** Owner and tenant exist; add others if you need them (the code cannot
+   change later).
+4. **Chats.** Add the bot to the community group or forum and to a private admins' group, as an
+   admin of the system. See [Chats and labels](chats.md) and
+   [Telegram bot setup](../telegram-bot-setup.md).
+5. **Notifications.** Pick the label whose chats hear about each new application.
+6. **Backups.** Create the encryption key and keep the private key safe. See
+   [Backups](../backups.md).
+7. **Invite residents.** **Overview → Invite residents** has the registration link
+   (`/register`) and a QR code. Pin it in the community chat.
+
+## Then, day to day
+
+- Review **Applications** as they come in ([People and registration](people.md)).
+- Turn on the [modules](modules.md) you want: the feed, pages (house rules) and penalties.
+- Look at the **Audit log** now and then: every action of admins, the bot, modules and AI agents is
+  there.

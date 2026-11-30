@@ -50,3 +50,7 @@ go.work.sum
 # Release workflow output (CI only).
 /dist/
 /build/
+
+# Docs site build output and cache (VitePress)
+/docs/.vitepress/dist/
+/docs/.vitepress/cache/

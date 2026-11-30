@@ -1,0 +1,205 @@
+import { defineConfig, type DefaultTheme } from 'vitepress'
+
+// The docs site is built from docs/ itself: the Markdown guides there are the pages, so a link
+// from the repository (README, .env.example, release notes) and the site show the same text.
+// English pages sit at the top level; Ukrainian copies of the user-facing pages under uk/.
+// Developer pages (development, releasing, ADRs) are English only.
+
+const repo = 'https://github.com/igorrius/homelander-bot'
+
+// VitePress's own slugify (from @mdit-vue/shared), minus the "_" it puts before a leading digit:
+// "1. Create the bot" becomes #1-create-the-bot as on GitHub, so links from the repository and
+// between pages work in both places.
+function slugify(text: string): string {
+  return text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036F]/g, '')
+    .replace(/[\u0000-\u001f]/g, '')
+    .replace(/[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase()
+}
+// GitHub Pages serves the site at /homelander-bot/; DOCS_BASE overrides it (e.g. "/" for a custom domain).
+const base = process.env.DOCS_BASE ?? '/homelander-bot/'
+
+function sidebarEn(): DefaultTheme.SidebarItem[] {
+  return [
+    {
+      text: 'Start here',
+      items: [
+        { text: 'What is Homelander', link: '/introduction' },
+        { text: 'Getting started', link: '/getting-started' },
+      ],
+    },
+    {
+      text: 'Install and run',
+      items: [
+        { text: 'Docker Compose', link: '/deploy-docker' },
+        { text: 'Railway', link: '/deploy-railway' },
+        { text: 'Configuration', link: '/configuration' },
+        { text: 'Telegram bot setup', link: '/telegram-bot-setup' },
+      ],
+    },
+    {
+      text: 'Admin guide',
+      items: [
+        { text: 'First steps', link: '/guide/' },
+        { text: 'People and registration', link: '/guide/people' },
+        { text: 'Chats and labels', link: '/guide/chats' },
+        { text: 'Modules', link: '/guide/modules' },
+        { text: 'Penalties', link: '/guide/penalties' },
+        { text: 'Site, pages and data', link: '/guide/site' },
+        { text: 'Resident cabinet', link: '/guide/cabinet' },
+        { text: 'Bot commands', link: '/guide/bot-commands' },
+      ],
+    },
+    {
+      text: 'Operate',
+      items: [
+        { text: 'Backups and restore', link: '/backups' },
+        { text: 'Upgrading', link: '/upgrading' },
+        { text: 'AI agents (MCP)', link: '/mcp' },
+      ],
+    },
+    {
+      text: 'Develop',
+      collapsed: true,
+      items: [
+        { text: 'Development', link: '/development' },
+        { text: 'Cutting a release', link: '/releasing' },
+        { text: 'Decisions (ADR)', link: '/adr/README' },
+      ],
+    },
+  ]
+}
+
+function sidebarUk(): DefaultTheme.SidebarItem[] {
+  return [
+    {
+      text: 'Почніть тут',
+      items: [
+        { text: 'Що таке Homelander', link: '/uk/introduction' },
+        { text: 'З чого почати', link: '/uk/getting-started' },
+      ],
+    },
+    {
+      text: 'Встановлення',
+      items: [
+        { text: 'Docker Compose', link: '/uk/deploy-docker' },
+        { text: 'Railway', link: '/uk/deploy-railway' },
+        { text: 'Налаштування', link: '/uk/configuration' },
+        { text: 'Налаштування Telegram-бота', link: '/uk/telegram-bot-setup' },
+      ],
+    },
+    {
+      text: 'Посібник адміністратора',
+      items: [
+        { text: 'Перші кроки', link: '/uk/guide/' },
+        { text: 'Люди та реєстрація', link: '/uk/guide/people' },
+        { text: 'Чати та мітки', link: '/uk/guide/chats' },
+        { text: 'Модулі', link: '/uk/guide/modules' },
+        { text: 'Покарання', link: '/uk/guide/penalties' },
+        { text: 'Сайт, сторінки й дані', link: '/uk/guide/site' },
+        { text: 'Кабінет мешканця', link: '/uk/guide/cabinet' },
+        { text: 'Команди бота', link: '/uk/guide/bot-commands' },
+      ],
+    },
+    {
+      text: 'Обслуговування',
+      items: [
+        { text: 'Резервні копії', link: '/uk/backups' },
+        { text: 'Оновлення', link: '/uk/upgrading' },
+        { text: 'ШІ-агенти (MCP)', link: '/uk/mcp' },
+      ],
+    },
+    {
+      text: 'Для розробників (англ.)',
+      collapsed: true,
+      items: [
+        { text: 'Development', link: '/development' },
+        { text: 'Cutting a release', link: '/releasing' },
+        { text: 'Decisions (ADR)', link: '/adr/README' },
+      ],
+    },
+  ]
+}
+
+export default defineConfig({
+  title: 'Homelander',
+  description: 'A Telegram bot and website for a residential community',
+  base,
+  cleanUrls: true,
+  lastUpdated: true,
+  markdown: { anchor: { slugify } },
+  // Design notes and plans are working documents, not user docs.
+  srcExclude: ['superpowers/**', 'README.md'],
+  // Local addresses in the guides (http://localhost:8080) are examples, not links to check.
+  ignoreDeadLinks: 'localhostLinks',
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
+    ['meta', { name: 'theme-color', content: '#228be6' }],
+  ],
+  themeConfig: {
+    logo: '/favicon.svg',
+    socialLinks: [{ icon: 'github', link: repo }],
+    search: {
+      provider: 'local',
+      options: {
+        locales: {
+          uk: {
+            translations: {
+              button: { buttonText: 'Пошук', buttonAriaLabel: 'Пошук' },
+              modal: {
+                noResultsText: 'Нічого не знайдено',
+                resetButtonTitle: 'Очистити',
+                footer: { selectText: 'вибрати', navigateText: 'перейти', closeText: 'закрити' },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  locales: {
+    root: {
+      label: 'English',
+      lang: 'en',
+      themeConfig: {
+        nav: [
+          { text: 'Get started', link: '/getting-started' },
+          { text: 'Admin guide', link: '/guide/' },
+          { text: 'Releases', link: `${repo}/releases` },
+        ],
+        sidebar: sidebarEn(),
+        editLink: { pattern: `${repo}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
+        footer: { message: 'Released under the MIT License.', copyright: 'Homelander contributors' },
+      },
+    },
+    uk: {
+      label: 'Українська',
+      lang: 'uk',
+      link: '/uk/',
+      title: 'Homelander',
+      description: 'Telegram-бот і сайт для мешканців будинку',
+      themeConfig: {
+        nav: [
+          { text: 'З чого почати', link: '/uk/getting-started' },
+          { text: 'Посібник', link: '/uk/guide/' },
+          { text: 'Релізи', link: `${repo}/releases` },
+        ],
+        sidebar: sidebarUk(),
+        editLink: { pattern: `${repo}/edit/main/docs/:path`, text: 'Редагувати сторінку на GitHub' },
+        footer: { message: 'Поширюється за ліцензією MIT.', copyright: 'Автори Homelander' },
+        outline: { label: 'На цій сторінці' },
+        docFooter: { prev: 'Назад', next: 'Далі' },
+        lastUpdated: { text: 'Оновлено' },
+        returnToTopLabel: 'Нагору',
+        sidebarMenuLabel: 'Меню',
+        darkModeSwitchLabel: 'Тема',
+        langMenuLabel: 'Мова',
+        notFound: { title: 'Сторінку не знайдено', quote: '', linkText: 'На головну' },
+      },
+    },
+  },
+})

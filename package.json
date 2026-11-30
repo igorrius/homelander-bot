@@ -1,8 +1,14 @@
 {
   "private": true,
   "type": "module",
-  "description": "Tooling only: the Railway SDK used by `railway config plan/apply` for .railway/railway.ts. The web app has its own package.json in web/.",
+  "description": "Tooling only: the Railway SDK used by `railway config plan/apply` for .railway/railway.ts, and VitePress for the docs site (docs/). The web app has its own package.json in web/.",
+  "scripts": {
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs"
+  },
   "devDependencies": {
-    "railway": "^3.19.1"
+    "railway": "^3.19.1",
+    "vitepress": "^1.6.4"
   }
 }

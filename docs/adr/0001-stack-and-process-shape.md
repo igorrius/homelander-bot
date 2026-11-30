@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-27
 - **Deciders:** Igor Artasevych
-- **Spec:** [M0 + M1 design](../superpowers/specs/2026-11-27-m0-m1-foundation-and-identity-design.md), sections 3 and 4
+- **Spec:** [M0 + M1 design](https://github.com/igorrius/homelander-bot/blob/main/docs/superpowers/specs/2026-11-27-m0-m1-foundation-and-identity-design.md), sections 3 and 4
 
 ## Context
 

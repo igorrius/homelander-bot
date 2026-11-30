@@ -4,7 +4,7 @@ One Homelander deployment serves one community: one Railway project with one ser
 volume. The repository is public, so nothing about a particular deployment goes into it:
 
 - the infrastructure lives in `.railway/railway.ts`, which is **git-ignored** — you create it from
-  the template [`docs/railway.example.ts`](railway.example.ts) and keep it on your computer;
+  the template [`docs/railway.example.ts`](https://github.com/igorrius/homelander-bot/blob/main/docs/railway.example.ts) and keep it on your computer;
 - secrets and personal data are typed into the Railway UI only.
 
 Choose where the service comes from (the `source` constant in step 3):
@@ -142,8 +142,8 @@ losing the volume's contents.
 
 ## 9. Configure the community
 
-1. **Site**: community name and welcome text (Ukrainian and English), optionally a picture of the
-   houses (PNG, JPEG or WebP up to 5 MB). Without a picture the page draws the houses itself.
+1. **Site → Built-in page**: community name, welcome text (Ukrainian and English) and the default
+   language. The home page draws a map of the houses by itself.
 2. **Houses**: one per building or section — name, address, floors, the apartment number range.
 3. **Residency statuses**: owner and tenant exist; add others if you need them.
 4. Add the bot to the community group or forum and to the admins' journal, as an admin of the
