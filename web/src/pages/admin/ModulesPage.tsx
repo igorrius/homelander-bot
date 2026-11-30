@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Group, Loader, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Alert, Button, Card, Group, Loader, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconArrowRight, IconNews, IconPuzzle, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -35,8 +35,8 @@ function ModuleCard({ module: m }: { module: AdminModule }) {
   const page = modulePages[m.code]
   const IconC = page?.icon ?? IconPuzzle
   return (
-    <Card withBorder padding="lg" data-testid={`module-${m.code}`}>
-      <Stack gap="md">
+    <Card withBorder padding="lg" h="100%" data-testid={`module-${m.code}`}>
+      <Stack gap="md" flex={1}>
         <Group justify="space-between" align="center" gap="sm">
           <Group gap="sm" wrap="nowrap" align="center" style={{ minWidth: 0 }}>
             <ThemeIcon variant="light" size={40} radius="md" color={m.enabled ? 'teal' : 'gray'} aria-hidden>
@@ -51,7 +51,7 @@ function ModuleCard({ module: m }: { module: AdminModule }) {
         <Text size="sm" c="dimmed" maw={620}>
           {t(m.descriptionKey)}
         </Text>
-        <Group justify="space-between" align="center" gap="xs">
+        <Group justify="space-between" align="center" gap="xs" mt="auto">
           <LastChange module={m} />
           {page && (
             <Button component={Link} to={page.to} variant="light" size="xs" rightSection={<IconArrowRight size={14} />}>
@@ -78,11 +78,12 @@ export function ModulesPage() {
       ) : modules.data.length === 0 ? (
         <EmptyState icon={IconPuzzle} title={t('admin.modules.empty')} />
       ) : (
-        <Stack maw={760}>
+        // Two cards a row once the content area (not the window: the menu takes room) is wide enough.
+        <SimpleGrid type="container" cols={{ base: 1, '720px': 2 }} spacing="md" maw={1280} data-testid="modules-grid">
           {modules.data.map((m) => (
             <ModuleCard key={m.code} module={m} />
           ))}
-        </Stack>
+        </SimpleGrid>
       )}
     </Stack>
   )

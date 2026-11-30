@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes, feedModule } from '../../test/fixtures'
+import { adminRoutes, feedModule, penaltiesModule } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
 describe('ModulesPage', () => {
@@ -20,6 +20,14 @@ describe('ModulesPage', () => {
     expect(within(card).getByRole('switch')).toBeChecked()
     expect(within(card).getByRole('link', { name: uk.admin.modules.open })).toHaveAttribute('href', '/admin/modules/feed')
     expect(within(card).getByText(/Adam Admin/)).toBeInTheDocument()
+  })
+
+  it('puts every module card in one grid, in the order the server gives', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/modules': { body: [feedModule(), penaltiesModule()] } })
+    renderApp('/admin/modules')
+    const grid = await screen.findByTestId('modules-grid')
+    const cards = within(grid).getAllByTestId(/^module-/)
+    expect(cards.map((c) => c.dataset.testid)).toEqual(['module-feed', 'module-penalties'])
   })
 
   it('turns the feed off', async () => {
