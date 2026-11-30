@@ -12,7 +12,7 @@
 [![CI](https://github.com/igorrius/homelander-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/igorrius/homelander-bot/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/igorrius/homelander-bot?sort=semver)](https://github.com/igorrius/homelander-bot/releases)
 [![Docs](https://img.shields.io/badge/docs-igorrius.github.io-228be6)](https://igorrius.github.io/homelander-bot/uk/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 [English](README.md) · **Українська**
 
@@ -129,4 +129,6 @@ make screenshots       # перезняти скриншоти на вигада
 
 ## Ліцензія
 
-[MIT](LICENSE)
+Homelander поширюється за [ліцензією Apache 2.0](LICENSE). Якщо ви поширюєте його або форк,
+збережіть файл [NOTICE](NOTICE): у ньому назва проєкту й посилання на цей репозиторій.
+Чому саме ця ліцензія (англійською): [ADR-0002](docs/adr/0002-apache-2-license.md).

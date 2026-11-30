@@ -12,7 +12,7 @@ and gives the house its own site and resident cabinet.
 [![CI](https://github.com/igorrius/homelander-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/igorrius/homelander-bot/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/igorrius/homelander-bot?sort=semver)](https://github.com/igorrius/homelander-bot/releases)
 [![Docs](https://img.shields.io/badge/docs-igorrius.github.io-228be6)](https://igorrius.github.io/homelander-bot/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 **English** · [Українська](README.uk.md)
 
@@ -125,4 +125,6 @@ Decisions are recorded as [ADRs](docs/adr/README.md). `main` is protected: open 
 
 ## License
 
-[MIT](LICENSE)
+Homelander is licensed under the [Apache License 2.0](LICENSE). If you redistribute it or a fork,
+keep the [NOTICE](NOTICE) file: it names the project and links back to this repository.
+Why this license: [ADR-0002](docs/adr/0002-apache-2-license.md).
