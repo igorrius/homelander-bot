@@ -135,7 +135,11 @@ dead link fails the build), and the Docs workflow publishes it to GitHub Pages o
 
 ## Conventions
 
-- Documentation, code comments and commit messages are in English.
+- Every feature or behaviour change updates the docs in the same pull request: the admin guide,
+  configuration, bot commands, setup pages — whatever it touches — in English and in `docs/uk/`,
+  and the README when the feature list or quick start changes. Docs are part of "done".
+- Documentation, code comments and commit messages are in English, except the Ukrainian copies
+  under `docs/uk/` and `README.uk.md`.
 - No real addresses, phone numbers or community names anywhere in the repository, tests included.
   Use synthetic values such as `+380000000000`.
 - Every user-facing text goes through the locale files: `locales/*.json` for the backend and bot,
