@@ -21,6 +21,7 @@ func (c *chatEnv) auditOn(action, target string) int {
 }
 
 func TestSetLabelsOnUser(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	ls := c.labels()
 	a := actor(c.admin)
@@ -39,6 +40,7 @@ func TestSetLabelsOnUser(t *testing.T) {
 }
 
 func TestSetLabelsUnknownUser(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	ls := c.labels()
 	l := c.mkLabel("testers")
@@ -52,6 +54,7 @@ func TestSetLabelsUnknownUser(t *testing.T) {
 }
 
 func TestLabelListUsersReachable(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	l := c.mkLabel("testers")
 	linked := c.mkUser("+380500000011")
@@ -78,6 +81,7 @@ func TestLabelListUsersReachable(t *testing.T) {
 }
 
 func TestCardHasLabelIDs(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	u := c.mkUser("+380500000014")
 	card, err := c.users.Card(ctx, u.ID)
@@ -92,6 +96,7 @@ func TestCardHasLabelIDs(t *testing.T) {
 }
 
 func TestSendToLabelReachesUsers(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	ch, _ := c.acceptedForum(superGroup, "9")
 	u := c.mkUser("+380500000015")
@@ -112,6 +117,7 @@ func TestSendToLabelReachesUsers(t *testing.T) {
 }
 
 func TestSendToLabelSkipsUnreachableUsers(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	l := c.mkLabel("testers")
 	for i, s := range []domain.UserStatus{domain.StatusDisabled, domain.StatusRejected, domain.StatusAwaitingActivation, domain.StatusPendingApproval} {
@@ -126,6 +132,7 @@ func TestSendToLabelSkipsUnreachableUsers(t *testing.T) {
 }
 
 func TestSendToLabelUserDisabledAfterBinding(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	l := c.mkLabel("testers")
 	u := c.mkUser("+380500000030")
@@ -139,6 +146,7 @@ func TestSendToLabelUserDisabledAfterBinding(t *testing.T) {
 }
 
 func TestSendToLabelsUserOnce(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	a, b := c.mkLabel("testers"), c.mkLabel("engineers")
 	u := c.mkUser("+380500000031")
@@ -155,6 +163,7 @@ func TestSendToLabelsUserOnce(t *testing.T) {
 }
 
 func TestSendToLabelUserAndTheirChatBoth(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	ch, _ := c.acceptedForum(superGroup, "9")
 	l := c.mkLabel("residents")
@@ -166,6 +175,7 @@ func TestSendToLabelUserAndTheirChatBoth(t *testing.T) {
 }
 
 func TestTestLabelUserOnly(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	l := c.mkLabel("testers")
 	c.bind(l, userT(c.admin))

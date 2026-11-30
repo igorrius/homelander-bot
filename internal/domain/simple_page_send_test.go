@@ -9,6 +9,7 @@ import (
 )
 
 func TestSendDedupes(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg := p.published("rules", domain.VisPublic, "1. a")
 	ch, topic := p.acceptedForum(superGroup, "9")
@@ -38,6 +39,7 @@ func TestSendDedupes(t *testing.T) {
 }
 
 func TestSendNeedsLive(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	pg, _ := p.page("rules", domain.VisPublic, "1. a")
 	l := p.mkLabel("residents")
@@ -56,6 +58,7 @@ func TestSendNeedsLive(t *testing.T) {
 }
 
 func TestSendHTTPPublicURLPutsLinkInText(t *testing.T) {
+	t.Parallel()
 	p := newPagesEnv(t)
 	p.pages.PublicURL = "http://localhost:8080"
 	pg := p.published("rules", domain.VisPublic, "1. a")

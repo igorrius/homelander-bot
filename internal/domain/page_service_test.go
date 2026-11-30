@@ -27,6 +27,7 @@ func wantPageErr(t *testing.T, err error, reason string) {
 }
 
 func TestPagePaths(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := actor(e.mkUser("+380501110001", admin))
 	for path, reason := range map[string]string{
@@ -66,6 +67,7 @@ func TestPagePaths(t *testing.T) {
 }
 
 func TestPageErrorNamesTheFile(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := actor(e.mkUser("+380501110001", admin))
 	_, err := e.pages.CreateDraft(ctx, []domain.PageFileInput{index(), pin("favicon.ico", "x")}, "", a)
@@ -81,6 +83,7 @@ func TestPageErrorNamesTheFile(t *testing.T) {
 }
 
 func TestPageLimits(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := actor(e.mkUser("+380501110001", admin))
 	big := domain.PageFileInput{Path: "big.png", Data: make([]byte, 5<<20+1)}
@@ -143,6 +146,7 @@ func auditActions(t *testing.T, e *env) []string {
 }
 
 func TestPageLifecycle(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	u := e.mkUser("+380501110001", admin)
 	a := actor(u)
@@ -229,6 +233,7 @@ func TestPageLifecycle(t *testing.T) {
 }
 
 func TestPreviewToken(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := actor(e.mkUser("+380501110001", admin))
 	va, _ := e.pages.CreateDraft(ctx, []domain.PageFileInput{pin("index.html", "A")}, "", a)
@@ -269,6 +274,7 @@ func TestPreviewToken(t *testing.T) {
 }
 
 func TestPagePutFilesCapsDeletes(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := actor(e.mkUser("+380501110009", admin))
 	v, err := e.pages.CreateDraft(ctx, []domain.PageFileInput{index()}, "", a)
@@ -284,6 +290,7 @@ func TestPagePutFilesCapsDeletes(t *testing.T) {
 }
 
 func TestPagesOf(t *testing.T) {
+	t.Parallel()
 	var files []domain.PageFile
 	for _, p := range []string{"app.js", "contacts.html", "Rules.html", "admin.html", ".x.html", "css/a.html", "index.html", "a_b.html", "-x.html"} {
 		files = append(files, domain.PageFile{Path: p})
@@ -299,6 +306,7 @@ func TestPagesOf(t *testing.T) {
 }
 
 func TestPageNameRules(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := actor(e.mkUser("+380501110001", admin))
 	for path, reason := range map[string]string{
@@ -322,6 +330,7 @@ func TestPageNameRules(t *testing.T) {
 }
 
 func TestRestoreOldNames(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := actor(e.mkUser("+380501110001", admin))
 	now := e.clock.t

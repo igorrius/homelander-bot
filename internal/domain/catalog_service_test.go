@@ -11,6 +11,7 @@ import (
 )
 
 func TestHouseValidation(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	cases := []struct {
@@ -36,6 +37,7 @@ func TestHouseValidation(t *testing.T) {
 }
 
 func TestNarrowRangeWithResidentsRefused(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	_ = e.users.Apply(ctx, e.application("+380500000001"), public) // apartment 3
@@ -53,6 +55,7 @@ func TestNarrowRangeWithResidentsRefused(t *testing.T) {
 }
 
 func TestHouseDetail(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	_ = e.users.Apply(ctx, e.application("+380500000001"), public)
 	h, st, err := e.catalog.HouseDetail(ctx, e.house.ID)
@@ -66,6 +69,7 @@ func TestHouseDetail(t *testing.T) {
 }
 
 func TestStatusValidation(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	_, err := e.catalog.CreateStatus(ctx, domain.ResidencyStatus{Code: "Bad Code", Names: domain.LocalizedText{"uk": "x"}}, actor(adm))
@@ -83,6 +87,7 @@ func TestStatusValidation(t *testing.T) {
 }
 
 func TestSiteValidation(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	_, err := e.catalog.SaveSite(ctx, domain.SiteSettings{DefaultLocale: "de"}, actor(adm))
@@ -98,6 +103,7 @@ func TestSiteValidation(t *testing.T) {
 }
 
 func TestCatalogAudit(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	h, _ := e.catalog.CreateHouse(ctx, domain.House{Name: "2", ApartmentFrom: 1, ApartmentTo: 5}, actor(adm))
@@ -111,6 +117,7 @@ func TestCatalogAudit(t *testing.T) {
 }
 
 func TestSiteHomeItems(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	items := []domain.HomeItem{

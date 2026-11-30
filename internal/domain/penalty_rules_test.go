@@ -53,6 +53,7 @@ func (e *rulesEnv) cite(pg domain.SimplePage, edition int, anchor string) *domai
 }
 
 func TestCitable(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		a    pagemd.Anchor
 		want bool
@@ -69,6 +70,7 @@ func TestCitable(t *testing.T) {
 }
 
 func TestRuleIn(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	ref, err := e.pen.RuleIn(ctx, e.yard.ID, nil, "3.1")
 	e.must(err)
@@ -90,6 +92,7 @@ func TestRuleIn(t *testing.T) {
 }
 
 func TestRuleInTopicOverride(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	e.must(e.chats.TopicSeen(ctx, forum(yardTG), "42", "Parking", true))
 	tp, err := e.r.Topics.GetByExternal(ctx, e.yard.ID, "42")
@@ -107,6 +110,7 @@ func TestRuleInTopicOverride(t *testing.T) {
 }
 
 func TestIssueStoresRule(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	r := e.req(domain.PenaltyMute, time.Hour, e.yard)
 	r.Rule = e.cite(e.yardRules, 1, "3.1")
@@ -127,6 +131,7 @@ func TestIssueStoresRule(t *testing.T) {
 }
 
 func TestIssueRuleNotChatsPage(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	r := e.req(domain.PenaltyMute, time.Hour, e.yard)
 	r.Rule = e.cite(e.yard2Rules, 1, "7.1")
@@ -139,6 +144,7 @@ func TestIssueRuleNotChatsPage(t *testing.T) {
 }
 
 func TestIssueRuleStaleEdition(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	e.pg.publish(e.pg.draft(e.yardRules.ID, yardBody+"\n2. Later").ID)
 	r := e.req(domain.PenaltyMute, time.Hour, e.yard)
@@ -148,6 +154,7 @@ func TestIssueRuleStaleEdition(t *testing.T) {
 }
 
 func TestIssueRuleSlugAnchor(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	_, _, rendered, err := e.pg.pages.LiveOutline(ctx, e.yardRules.ID)
 	e.must(err)
@@ -167,6 +174,7 @@ func TestIssueRuleSlugAnchor(t *testing.T) {
 }
 
 func TestIssueRefusesSelf(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	r := e.req(domain.PenaltyMute, time.Hour, e.yard)
 	r.ExternalUserID = adminTG
@@ -175,6 +183,7 @@ func TestIssueRefusesSelf(t *testing.T) {
 }
 
 func TestIssuePanelRefusesChatAdmin(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	e.mod.admins[targetTG] = true
 	r := e.req(domain.PenaltyMute, time.Hour, e.yard)
@@ -184,6 +193,7 @@ func TestIssuePanelRefusesChatAdmin(t *testing.T) {
 }
 
 func TestIssuePurgeHours(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	now := e.clock.t
 	for i, ago := range []time.Duration{time.Hour, 2 * time.Hour, 5 * time.Hour, 7 * time.Hour} {
@@ -210,6 +220,7 @@ func TestIssuePurgeHours(t *testing.T) {
 }
 
 func TestRulePagesGrouped(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	ps, err := e.pen.RulePages(ctx, []int64{e.yard.ID, e.yard2.ID})
 	e.must(err)
@@ -232,6 +243,7 @@ func TestRulePagesGrouped(t *testing.T) {
 }
 
 func TestRepeatedNumberIsNotCitable(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	// Two lists under unnumbered headings: readers see "1" twice.
 	e.pg.publish(e.pg.draft(e.yardRules.ID, "## Noise\n1. Quiet after 22:00\n## Parking\n1. Park straight").ID)

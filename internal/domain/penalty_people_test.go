@@ -16,6 +16,7 @@ func (p *penaltyEnv) seen(chat domain.Chat, ext, name, username string) {
 }
 
 func TestSearchPeople(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	olena := p.mkUser("+380500000020", func(u *domain.User) { u.FirstName, u.LastName = "Олена", "Тестова" })
 	p.link(olena, "2000020")
@@ -50,6 +51,7 @@ func TestSearchPeople(t *testing.T) {
 }
 
 func TestPersonChats(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	e.seen(e.yard, targetTG, "Test Person", "")
 	e.mod.admins[targetTG] = true
@@ -74,6 +76,7 @@ func TestPersonChats(t *testing.T) {
 }
 
 func TestPreview(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	r := e.req(domain.PenaltyMute, time.Hour, e.yard)
 	r.Rule, r.Note = e.cite(e.yardRules, 1, "3.1"), "rude"
@@ -94,6 +97,7 @@ func TestPreview(t *testing.T) {
 }
 
 func TestPersonPaging(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	for range 3 {
 		p.issue(p.req(domain.PenaltyWarning, 0, p.yard))
@@ -113,6 +117,7 @@ func TestPersonPaging(t *testing.T) {
 }
 
 func TestPersonChatsUnreachableChat(t *testing.T) {
+	t.Parallel()
 	e := newRulesEnv(t)
 	e.mod.adminErr = map[string]error{yard2TG: errors.New("Bad Request: chat not found")}
 	cs, err := e.pen.PersonChats(ctx, "telegram", targetTG, domain.PenaltyMute)

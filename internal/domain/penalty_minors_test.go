@@ -9,6 +9,7 @@ import (
 )
 
 func TestAppealableWhileInForceHasNoDeadline(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	forever := e.issue(e.req(domain.PenaltyMute, 0, e.yard))
 	if ok, until := e.appealable(forever.ID, e.clock.Now()); !ok || until != nil {
@@ -21,6 +22,7 @@ func TestAppealableWhileInForceHasNoDeadline(t *testing.T) {
 }
 
 func TestBotAppealSubmittedWhenTheTextCame(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	e.press(pen.ID)
@@ -36,6 +38,7 @@ func TestBotAppealSubmittedWhenTheTextCame(t *testing.T) {
 }
 
 func TestStatsListsOnlyTheWindow(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	p.clock.t = time.Date(2024, 1, 10, 12, 0, 0, 0, time.UTC)
 	p.issue(p.req(domain.PenaltyWarning, 0, p.yard))
@@ -49,6 +52,7 @@ func TestStatsListsOnlyTheWindow(t *testing.T) {
 }
 
 func TestWorkerApplyRetriedAfterAppealDoesNotMute(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	mod := e.mod
 	mod.errs["restrict "+yardTG] = []error{&domain.ModerationError{Kind: domain.ModRetry, Err: errors.New("429")}}

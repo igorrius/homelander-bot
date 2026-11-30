@@ -71,6 +71,7 @@ func (c *chatEnv) mkLabel(name string) domain.Label {
 }
 
 func TestAddedByAdminIsAccepted(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	ch := c.chat(oldGroup)
@@ -86,6 +87,7 @@ func TestAddedByAdminIsAccepted(t *testing.T) {
 }
 
 func TestAddedByDisabledAdminIsNotTrusted(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	u := c.mkUser("+380500000002", admin, func(u *domain.User) { u.Status = domain.StatusDisabled })
 	c.link(u, "1000002")
@@ -96,6 +98,7 @@ func TestAddedByDisabledAdminIsNotTrusted(t *testing.T) {
 }
 
 func TestAddedByStrangerLeavesAfterGrace(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), strangerTG, member))
 	ch := c.chat(oldGroup)
@@ -122,6 +125,7 @@ func TestAddedByStrangerLeavesAfterGrace(t *testing.T) {
 }
 
 func TestLeaveDueKeepsChatWhenLeaveFails(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), strangerTG, member))
 	c.clock.Advance(3 * time.Minute)
@@ -135,6 +139,7 @@ func TestLeaveDueKeepsChatWhenLeaveFails(t *testing.T) {
 }
 
 func TestAddedByAnonymousAdminWaitsAsNew(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), domain.AnonymousAdminExternalID, member))
 	if ch := c.chat(oldGroup); ch.State != domain.ChatNew || ch.LeaveAt != nil {
@@ -143,6 +148,7 @@ func TestAddedByAnonymousAdminWaitsAsNew(t *testing.T) {
 }
 
 func TestReAddedByAdminKeepsLabels(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	ch := c.chat(oldGroup)
@@ -163,6 +169,7 @@ func TestReAddedByAdminKeepsLabels(t *testing.T) {
 }
 
 func TestSeenWithoutAddIsNew(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	created, err := c.chats.ChatSeen(ctx, group(oldGroup))
 	if err != nil || !created {
@@ -177,6 +184,7 @@ func TestSeenWithoutAddIsNew(t *testing.T) {
 }
 
 func TestSeenAfterLeftStaysLeft(t *testing.T) {
+	t.Parallel()
 	// A message processed after the bot left (a redelivery, a late update)
 	// does not bring the chat back: only a real add does.
 	c := newChatEnv(t)
@@ -195,6 +203,7 @@ func TestSeenAfterLeftStaysLeft(t *testing.T) {
 }
 
 func TestUpgradeWhenOldGroupReportedLeft(t *testing.T) {
+	t.Parallel()
 	// Telegram may report the bot gone from the old group during an upgrade.
 	for _, order := range []string{"added-then-moved", "moved-then-added"} {
 		t.Run(order, func(t *testing.T) {
@@ -218,6 +227,7 @@ func TestUpgradeWhenOldGroupReportedLeft(t *testing.T) {
 }
 
 func TestMovedLongAfterLeavingStaysLeft(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	c.must(c.chats.BotRemoved(ctx, group(oldGroup)))
@@ -229,6 +239,7 @@ func TestMovedLongAfterLeavingStaysLeft(t *testing.T) {
 }
 
 func TestAcceptCancelsGrace(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), strangerTG, member))
 	c.must(c.chats.Accept(ctx, c.chat(oldGroup).ID, actor(c.admin)))
@@ -246,6 +257,7 @@ func TestAcceptCancelsGrace(t *testing.T) {
 }
 
 func TestLeaveCallsMessengerThenSetsLeft(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	id := c.chat(oldGroup).ID
@@ -270,6 +282,7 @@ func TestLeaveCallsMessengerThenSetsLeft(t *testing.T) {
 }
 
 func TestLeaveWhenAlreadyGone(t *testing.T) {
+	t.Parallel()
 	// The messenger answers nil when the bot is already not there (Task 3).
 	c := newChatEnv(t)
 	if _, err := c.chats.ChatSeen(ctx, group(oldGroup)); err != nil {
@@ -282,6 +295,7 @@ func TestLeaveWhenAlreadyGone(t *testing.T) {
 }
 
 func TestBotRightsChanged(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	c.must(c.chats.BotRightsChanged(ctx, group(oldGroup), domain.BotRights{Status: domain.BotRestricted, CanSend: false}))
@@ -291,6 +305,7 @@ func TestBotRightsChanged(t *testing.T) {
 }
 
 func TestBotRightsChangedStoresModeration(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, domain.BotRights{Status: domain.BotAdministrator, CanSend: true, CanRestrict: true}))
 	if ch := c.chat(oldGroup); !ch.CanRestrict || ch.CanDelete {
@@ -303,6 +318,7 @@ func TestBotRightsChangedStoresModeration(t *testing.T) {
 }
 
 func TestUpgradeByNonAdminKeepsBot(t *testing.T) {
+	t.Parallel()
 	for _, order := range []string{"added-then-moved", "moved-then-added"} {
 		t.Run(order, func(t *testing.T) {
 			c := newChatEnv(t)
@@ -337,6 +353,7 @@ func TestUpgradeByNonAdminKeepsBot(t *testing.T) {
 }
 
 func TestChatMovedEitherOrderAndTwice(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	old := c.chat(oldGroup)
@@ -360,6 +377,7 @@ func TestChatMovedEitherOrderAndTwice(t *testing.T) {
 }
 
 func TestChatMovedRenamesInPlace(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	id := c.chat(oldGroup).ID
@@ -371,6 +389,7 @@ func TestChatMovedRenamesInPlace(t *testing.T) {
 }
 
 func TestChatMovedRepointsPendingOutbox(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	it := domain.OutboxItem{Messenger: "telegram", To: domain.Destination{ChatID: oldGroup}, Msg: domain.OutMessage{Text: "x"},
@@ -383,6 +402,7 @@ func TestChatMovedRepointsPendingOutbox(t *testing.T) {
 }
 
 func TestTopicNaming(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	f := forum(superGroup)
 	c.must(c.chats.TopicSeen(ctx, f, "9", "", true))
@@ -415,6 +435,7 @@ func TestTopicNaming(t *testing.T) {
 }
 
 func TestChatSeenAndTopicSeenAreIdempotent(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	for i := 0; i < 2; i++ {
 		if _, err := c.chats.ChatSeen(ctx, forum(superGroup)); err != nil {
@@ -432,6 +453,7 @@ func TestChatSeenAndTopicSeenAreIdempotent(t *testing.T) {
 }
 
 func TestIsAcceptedOnlyForAccepted(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	if _, err := c.chats.ChatSeen(ctx, group(oldGroup)); err != nil {
 		t.Fatal(err)
@@ -449,6 +471,7 @@ func TestIsAcceptedOnlyForAccepted(t *testing.T) {
 }
 
 func TestMarkGoneAndTopicGone(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, forum(superGroup), adminTG, member))
 	c.must(c.chats.TopicSeen(ctx, forum(superGroup), "9", "News", true))
@@ -467,6 +490,7 @@ func TestMarkGoneAndTopicGone(t *testing.T) {
 }
 
 func TestTopicNameHintOnlyFillsEmptyTitle(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	f := forum(superGroup)
 	c.must(c.chats.TopicSeen(ctx, f, "9", "Parking", false)) // first message: the hint names it

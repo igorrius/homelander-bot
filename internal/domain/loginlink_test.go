@@ -27,6 +27,7 @@ func newLinkEnv(t *testing.T) *authEnv {
 }
 
 func TestLoginLinkSingleUse(t *testing.T) {
+	t.Parallel()
 	a := newLinkEnv(t)
 	u := a.mkUser("+380500000001")
 	link, err := a.auth.CreateLoginLink(ctx, u.ID, "/my/feed/3")
@@ -64,6 +65,7 @@ func TestLoginLinkSingleUse(t *testing.T) {
 // the person confirms the switch: a forwarded link must not quietly move the
 // victim into the sender's account.
 func TestLoginLinkOtherSignedInUser(t *testing.T) {
+	t.Parallel()
 	a := newLinkEnv(t)
 	owner := a.mkUser("+380500000001")
 	other := a.mkUser("+380500000002")
@@ -93,6 +95,7 @@ func must(s string, err error) string {
 }
 
 func TestLoginLinkExpires(t *testing.T) {
+	t.Parallel()
 	a := newLinkEnv(t)
 	u := a.mkUser("+380500000001")
 	early, _ := a.auth.CreateLoginLink(ctx, u.ID, "/my")
@@ -115,6 +118,7 @@ func TestLoginLinkExpires(t *testing.T) {
 }
 
 func TestLoginLinkNextValidation(t *testing.T) {
+	t.Parallel()
 	a := newLinkEnv(t)
 	u := a.mkUser("+380500000001")
 	for _, next := range []string{"/my", "/my/", "/my/feed/3", "/my/feed/42?x=1", "/my?tab=1", "/my#top", "/my/a.b", "/my/feed/..x"} {
@@ -136,6 +140,7 @@ func TestLoginLinkNextValidation(t *testing.T) {
 }
 
 func TestLoginLinkUserDisabledAfterMint(t *testing.T) {
+	t.Parallel()
 	a := newLinkEnv(t)
 	u := a.mkUser("+380500000001")
 	link, _ := a.auth.CreateLoginLink(ctx, u.ID, "/my")
@@ -155,6 +160,7 @@ func TestLoginLinkUserDisabledAfterMint(t *testing.T) {
 }
 
 func TestLoginLinkRateLimitedPerUser(t *testing.T) {
+	t.Parallel()
 	a := newLinkEnv(t)
 	u := a.mkUser("+380500000001")
 	other := a.mkUser("+380500000002")
@@ -172,6 +178,7 @@ func TestLoginLinkRateLimitedPerUser(t *testing.T) {
 }
 
 func TestCabinetLink(t *testing.T) {
+	t.Parallel()
 	a := newLinkEnv(t)
 	u := a.mkUser("+380500000001")
 	a.link(u, "111")

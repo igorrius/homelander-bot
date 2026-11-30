@@ -63,6 +63,7 @@ func (s *sinkEnv) toAdmin() []string {
 }
 
 func TestSinkLogsAndSeesMembers(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.message("5", targetTG, "hi"))
 	ids, err := s.r.Penalties.RecentMessages(ctx, s.yard.ID, targetTG, s.clock.t.Add(-time.Hour))
@@ -76,6 +77,7 @@ func TestSinkLogsAndSeesMembers(t *testing.T) {
 }
 
 func TestSinkOffDoesNothing(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	_, err := s.modules.SetEnabled(ctx, domain.PenaltiesCode, false, s.a)
 	s.must(err)
@@ -90,6 +92,7 @@ func TestSinkOffDoesNothing(t *testing.T) {
 }
 
 func TestSinkIgnoresNonAdmin(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command("3000003", "/mute 1h"))
 	if got := s.calls(); !slices.Equal(got, []string{"delete[90] " + yardTG}) {
@@ -104,6 +107,7 @@ func TestSinkIgnoresNonAdmin(t *testing.T) {
 }
 
 func TestSinkAnonymousAdmin(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	e := s.command("", "/mute 1h")
 	e.AnonymousAdmin = true
@@ -114,6 +118,7 @@ func TestSinkAnonymousAdmin(t *testing.T) {
 }
 
 func TestSinkMuteByReply(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/mute 24h rude"))
 	ps := s.penalties()
@@ -138,6 +143,7 @@ func TestSinkMuteByReply(t *testing.T) {
 }
 
 func TestSinkPurgeUsesLog(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.clock.Advance(-3 * time.Hour)
 	s.send(s.message("10", targetTG, "old"))
@@ -154,6 +160,7 @@ func TestSinkPurgeUsesLog(t *testing.T) {
 }
 
 func TestSinkRefusesChatAdminTarget(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.mod.admins = map[string]bool{targetTG: true}
 	s.send(s.command(adminTG, "/mute 1h"))
@@ -166,6 +173,7 @@ func TestSinkRefusesChatAdminTarget(t *testing.T) {
 }
 
 func TestSinkNeedsReply(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.message("90", adminTG, "/mute 1h"))
 	if len(s.penalties()) != 0 {
@@ -177,6 +185,7 @@ func TestSinkNeedsReply(t *testing.T) {
 }
 
 func TestSinkBadArguments(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/mute"))
 	if texts := s.toAdmin(); len(texts) != 1 || texts[0] != s.tr("bot.penalty.error.command") {
@@ -185,6 +194,7 @@ func TestSinkBadArguments(t *testing.T) {
 }
 
 func TestSinkLift(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/mute 1h"))
 	s.send(s.command(adminTG, "/lift"))
@@ -197,6 +207,7 @@ func TestSinkLift(t *testing.T) {
 }
 
 func TestSinkBasicGroupRefusal(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	e := s.command(adminTG, "/mute 1h")
 	e.ChatID = basicTG
@@ -214,6 +225,7 @@ func newRulesSinkEnv(t *testing.T) (*sinkEnv, *rulesEnv) {
 }
 
 func TestSinkMuteWithRule(t *testing.T) {
+	t.Parallel()
 	s, r := newRulesSinkEnv(t)
 	s.send(s.command(adminTG, "/mute 1h 3.1 rude"))
 	ps := s.penalties()
@@ -223,6 +235,7 @@ func TestSinkMuteWithRule(t *testing.T) {
 }
 
 func TestSinkRuleInTopic(t *testing.T) {
+	t.Parallel()
 	s, r := newRulesSinkEnv(t)
 	s.must(s.chats.TopicSeen(ctx, forum(yardTG), "42", "Parking", true))
 	tp, err := s.r.Topics.GetByExternal(ctx, s.yard.ID, "42")
@@ -241,6 +254,7 @@ func TestSinkRuleInTopic(t *testing.T) {
 }
 
 func TestSinkRuleUnknown(t *testing.T) {
+	t.Parallel()
 	s, _ := newRulesSinkEnv(t)
 	s.send(s.command(adminTG, "/mute 1h 9.9"))
 	if len(s.penalties()) != 0 {
@@ -256,6 +270,7 @@ func TestSinkRuleUnknown(t *testing.T) {
 }
 
 func TestSinkRuleFromOtherChatRefused(t *testing.T) {
+	t.Parallel()
 	s, _ := newRulesSinkEnv(t)
 	s.send(s.command(adminTG, "/warn 7.1")) // 7.1 is in the parking chat's rules only
 	if len(s.penalties()) != 0 {
@@ -264,6 +279,7 @@ func TestSinkRuleFromOtherChatRefused(t *testing.T) {
 }
 
 func TestSinkNoRulesPage(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/warn 3.1"))
 	if len(s.penalties()) != 0 {

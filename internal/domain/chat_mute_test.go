@@ -8,6 +8,7 @@ import (
 )
 
 func TestNewChatsStartMuted(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	if _, err := c.chats.ChatSeen(ctx, group(oldGroup)); err != nil {
 		t.Fatal(err)
@@ -22,6 +23,7 @@ func TestNewChatsStartMuted(t *testing.T) {
 }
 
 func TestSetMutedTogglesAndAudits(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	id := c.chat(oldGroup).ID
@@ -40,6 +42,7 @@ func TestSetMutedTogglesAndAudits(t *testing.T) {
 }
 
 func TestSetMutedRefusedForLeftChat(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	c.must(c.chats.BotRemoved(ctx, group(oldGroup)))
@@ -52,6 +55,7 @@ func TestSetMutedRefusedForLeftChat(t *testing.T) {
 }
 
 func TestMaySend(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	may := func() bool {
 		t.Helper()
@@ -86,6 +90,7 @@ func TestMaySend(t *testing.T) {
 }
 
 func TestChatMovedKeepsTheOldSwitch(t *testing.T) {
+	t.Parallel()
 	for _, muted := range []bool{false, true} {
 		c := newChatEnv(t)
 		c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
@@ -102,6 +107,7 @@ func TestChatMovedKeepsTheOldSwitch(t *testing.T) {
 }
 
 func TestNotifierSkipsMutedChat(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	n := c.notifier()
 	ch, tp := c.acceptedForum(superGroup, "9")
@@ -124,6 +130,7 @@ func TestNotifierSkipsMutedChat(t *testing.T) {
 }
 
 func TestWorkerDropsRowsForMutedChat(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	n := c.notifier()
 	ch, _ := c.acceptedForum(superGroup, "9")
@@ -148,6 +155,7 @@ func TestWorkerDropsRowsForMutedChat(t *testing.T) {
 }
 
 func TestReAddedAfterLeavingStartsMuted(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	c.must(c.chats.SetMuted(ctx, c.chat(oldGroup).ID, false, actor(c.admin)))
@@ -159,6 +167,7 @@ func TestReAddedAfterLeavingStartsMuted(t *testing.T) {
 }
 
 func TestBotAddedAgainKeepsSwitchOfPresentChat(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	c.must(c.chats.BotAdded(ctx, group(oldGroup), adminTG, member))
 	c.must(c.chats.SetMuted(ctx, c.chat(oldGroup).ID, false, actor(c.admin)))

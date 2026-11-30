@@ -10,6 +10,7 @@ import (
 )
 
 func TestPenaltySettingsDefaults(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	st, err := p.pen.Settings(ctx)
 	p.must(err)
@@ -26,6 +27,7 @@ func TestPenaltySettingsDefaults(t *testing.T) {
 }
 
 func TestPenaltySettingsValidate(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	for _, q := range [][]string{{}, {"1h", "2h", "3h", "4h", "5h", "6h", "7h"}, {"forever"}, {"3m"}, {"abc"}} {
 		_, err := p.pen.SaveSettings(ctx, domain.PenaltySettings{NotifyPerson: true, QuickDurations: q}, p.a)
@@ -34,6 +36,7 @@ func TestPenaltySettingsValidate(t *testing.T) {
 }
 
 func TestNotifyOffQueuesNoNotice(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	_, err := p.pen.SaveSettings(ctx, domain.PenaltySettings{NotifyPerson: false, QuickDurations: []string{"1h"}}, p.a)
 	p.must(err)
@@ -44,6 +47,7 @@ func TestNotifyOffQueuesNoNotice(t *testing.T) {
 }
 
 func TestNoticeHasRule(t *testing.T) {
+	t.Parallel()
 	s, r := newRulesSinkEnv(t)
 	s.send(s.command(adminTG, "/mute 1h 3.1"))
 	p := s.penalties()[0]
@@ -62,6 +66,7 @@ func TestNoticeHasRule(t *testing.T) {
 }
 
 func TestNoticeRuleHeadingNotRepeated(t *testing.T) {
+	t.Parallel()
 	s, _ := newRulesSinkEnv(t)
 	s.send(s.command(adminTG, "/warn 3"))
 	s.run()
@@ -72,6 +77,7 @@ func TestNoticeRuleHeadingNotRepeated(t *testing.T) {
 }
 
 func TestNoticeRuleAdminsOnlyNoLink(t *testing.T) {
+	t.Parallel()
 	s, r := newRulesSinkEnv(t)
 	vis := domain.VisAdmins
 	_, err := r.pg.pages.UpdatePage(ctx, r.yardRules.ID, nil, &vis, s.a)
@@ -85,6 +91,7 @@ func TestNoticeRuleAdminsOnlyNoLink(t *testing.T) {
 }
 
 func TestConfirmationHasRule(t *testing.T) {
+	t.Parallel()
 	s, _ := newRulesSinkEnv(t)
 	s.send(s.command(adminTG, "/mute 1h 3.1"))
 	texts := s.toAdmin()
@@ -95,6 +102,7 @@ func TestConfirmationHasRule(t *testing.T) {
 }
 
 func TestPenaltySettingsLowerCase(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	st, err := p.pen.SaveSettings(ctx, domain.PenaltySettings{NotifyPerson: true, QuickDurations: []string{" 1D", "2H "}}, p.a)
 	p.must(err)

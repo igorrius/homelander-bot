@@ -14,6 +14,7 @@ import (
 )
 
 func TestTookEffect(t *testing.T) {
+	t.Parallel()
 	by := time.Now()
 	rows := func(states ...domain.PenaltyState) []domain.PenaltyChat {
 		var out []domain.PenaltyChat
@@ -51,6 +52,7 @@ func TestTookEffect(t *testing.T) {
 }
 
 func TestRecentSkipsUncounted(t *testing.T) {
+	t.Parallel()
 	w := newWorkerEnv(t)
 	w.issue(w.req(domain.PenaltyWarning, 0, w.yard))
 	annulled := w.issue(w.req(domain.PenaltyWarning, 0, w.yard))
@@ -98,6 +100,7 @@ func (e *rulesEnv) stats() (domain.DataItem, []string) {
 }
 
 func TestStatsTable(t *testing.T) {
+	t.Parallel()
 	e := newStatsEnv(t)
 	it, rows := e.stats()
 	var cols []string
@@ -125,6 +128,7 @@ func TestStatsTable(t *testing.T) {
 }
 
 func TestStatsRefreshedOnIssueAndConfirm(t *testing.T) {
+	t.Parallel()
 	e := newStatsEnv(t)
 	pen := e.issue(e.req(domain.PenaltyBan, time.Hour, e.yard)) // from the chat: waits
 	if _, rows := e.stats(); len(rows) != 0 {
@@ -138,6 +142,7 @@ func TestStatsRefreshedOnIssueAndConfirm(t *testing.T) {
 }
 
 func TestStatsRefreshedWhenWorkerFails(t *testing.T) {
+	t.Parallel()
 	e := newStatsEnv(t)
 	w := domain.NewPenaltyWorker(e.r, e.clock.Now, e.pen.Moderators, e.notifier(), discardLog())
 	w.OnFailed = e.pen.RefreshStats
@@ -176,6 +181,7 @@ func TestStatsWindowAndCap(t *testing.T) {
 }
 
 func TestStatsKeepsAdminVisibility(t *testing.T) {
+	t.Parallel()
 	e := newStatsEnv(t)
 	it, _ := e.stats()
 	it.Visibility = domain.VisResidents

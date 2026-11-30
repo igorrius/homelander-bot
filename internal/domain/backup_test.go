@@ -12,6 +12,7 @@ import (
 )
 
 func TestBackupSlots(t *testing.T) {
+	t.Parallel()
 	d := func(day, h, m int) time.Time { return time.Date(2026, 11, day, h, m, 0, 0, time.UTC) }
 	cases := []struct {
 		every, at int
@@ -38,6 +39,7 @@ func TestBackupSlots(t *testing.T) {
 }
 
 func TestBackupDue(t *testing.T) {
+	t.Parallel()
 	s := domain.DefaultBackupSettings()
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	before := time.Date(2026, 11, 28, 2, 0, 0, 0, time.UTC)
@@ -62,6 +64,7 @@ type queued struct{ n int }
 func (q *queued) Trigger() bool { q.n++; return q.n == 1 }
 
 func TestBackupServiceSettings(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	r := sqlite.NewRepos(sqlitetest.New(t))
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)

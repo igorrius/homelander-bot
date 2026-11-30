@@ -22,6 +22,7 @@ func wantFields(t *testing.T, err error, want map[string]string) {
 }
 
 func TestApplyCreatesPendingResident(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	if err := e.users.Apply(ctx, e.application("050 000 00 01"), public); err != nil {
 		t.Fatal(err)
@@ -43,6 +44,7 @@ func TestApplyCreatesPendingResident(t *testing.T) {
 }
 
 func TestApplyValidation(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	archived := e.mkHouse("old", 1, 5)
 	archived.Archived = true
@@ -69,6 +71,7 @@ func TestApplyValidation(t *testing.T) {
 }
 
 func TestApplyKnownPhoneChangesNothing(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	u := e.mkUser("+380500000001")
 	if err := e.users.Apply(ctx, e.application("+380500000001"), public); err != nil {
@@ -82,6 +85,7 @@ func TestApplyKnownPhoneChangesNothing(t *testing.T) {
 }
 
 func TestApplyRejectedReapplies(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	u := e.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusRejected; u.IsResident = false })
 	if err := e.users.Apply(ctx, e.application("+380500000001"), public); err != nil {
@@ -94,6 +98,7 @@ func TestApplyRejectedReapplies(t *testing.T) {
 }
 
 func TestApplyRateLimited(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	for i := 1; i <= 5; i++ {
 		if err := e.users.Apply(ctx, e.application("+38050000000"+string(rune('0'+i))), public); err != nil {
@@ -106,6 +111,7 @@ func TestApplyRateLimited(t *testing.T) {
 }
 
 func TestApplyPendingCap(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.users.PendingCap = 2
 	_ = e.users.Apply(ctx, e.application("+380500000001"), domain.Actor{IP: "a"})
@@ -116,6 +122,7 @@ func TestApplyPendingCap(t *testing.T) {
 }
 
 func TestApplySecondResidentSameApartment(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	if err := e.users.Apply(ctx, e.application("+380500000001"), public); err != nil {
 		t.Fatal(err)
@@ -130,6 +137,7 @@ func TestApplySecondResidentSameApartment(t *testing.T) {
 }
 
 func TestApproveReject(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	_ = e.users.Apply(ctx, e.application("+380500000001"), public)
@@ -155,6 +163,7 @@ func TestApproveReject(t *testing.T) {
 }
 
 func TestAddUserAwaitsActivation(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	u, err := e.users.AddUser(ctx, domain.NewUser{Phone: "0500000001", FirstName: "A", LastName: "B", IsAdmin: true}, actor(adm))
@@ -169,6 +178,7 @@ func TestAddUserAwaitsActivation(t *testing.T) {
 }
 
 func TestPhoneEditRules(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	free := e.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
@@ -185,6 +195,7 @@ func TestPhoneEditRules(t *testing.T) {
 }
 
 func TestLastAdminProtected(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	ch := e.link(adm, "999")
@@ -207,6 +218,7 @@ func TestLastAdminProtected(t *testing.T) {
 }
 
 func TestSessionsEndedOnSensitiveChanges(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	e.link(adm, "999")
@@ -246,6 +258,7 @@ func TestSessionsEndedOnSensitiveChanges(t *testing.T) {
 }
 
 func TestUnlinkReturnsToAwaitingActivation(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	u := e.mkUser("+380500000001")
@@ -262,6 +275,7 @@ func TestUnlinkReturnsToAwaitingActivation(t *testing.T) {
 }
 
 func TestEnableRestoresStatus(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	withCh := e.mkUser("+380500000001")
@@ -281,6 +295,7 @@ func TestEnableRestoresStatus(t *testing.T) {
 }
 
 func TestResidencyRules(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	u := e.mkUser("+380500000001")
@@ -302,6 +317,7 @@ func TestResidencyRules(t *testing.T) {
 }
 
 func TestCardHasAuditNewestFirst(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	_ = e.users.Apply(ctx, e.application("+380500000001"), public)
@@ -318,6 +334,7 @@ func TestCardHasAuditNewestFirst(t *testing.T) {
 }
 
 func TestMCPFlag(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	other := e.mkUser("+380500000098", admin)

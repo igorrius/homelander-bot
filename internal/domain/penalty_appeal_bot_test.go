@@ -32,6 +32,7 @@ func (e *appealEnv) texts(id int64) []string {
 }
 
 func TestNoticeHasAppealButton(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	_, err := e.worker().RunOnce(ctx)
@@ -45,6 +46,7 @@ func TestNoticeHasAppealButton(t *testing.T) {
 }
 
 func TestStartAppeal(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	if ans := e.press(pen.ID); ans != "" {
@@ -62,6 +64,7 @@ func TestStartAppeal(t *testing.T) {
 }
 
 func TestStartAppealOtherAccount(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	_, err := e.pen.StartAppeal(ctx, "telegram", "2000099", pen.ID)
@@ -74,6 +77,7 @@ func TestStartAppealOtherAccount(t *testing.T) {
 }
 
 func TestStartAppealTwice(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	e.press(pen.ID)
@@ -94,6 +98,7 @@ func TestStartAppealTwice(t *testing.T) {
 }
 
 func TestStartAppealWindow(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	warn := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	forever := e.issue(e.req(domain.PenaltyMute, 0, e.yard))
@@ -111,6 +116,7 @@ func TestStartAppealWindow(t *testing.T) {
 }
 
 func TestAppealTextFromBot(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	e.press(pen.ID)
@@ -140,6 +146,7 @@ func TestAppealTextFromBot(t *testing.T) {
 }
 
 func TestAppealTextIgnoresCommands(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	e.press(pen.ID)
@@ -151,6 +158,7 @@ func TestAppealTextIgnoresCommands(t *testing.T) {
 }
 
 func TestAppealWaitExpires(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	e.press(pen.ID)
@@ -173,6 +181,7 @@ func TestAppealWaitExpires(t *testing.T) {
 }
 
 func TestPressAgainRestartsTheWait(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	e.press(pen.ID)
@@ -185,6 +194,7 @@ func TestPressAgainRestartsTheWait(t *testing.T) {
 }
 
 func TestOnlyTheLastPressWaits(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	a := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	b := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))

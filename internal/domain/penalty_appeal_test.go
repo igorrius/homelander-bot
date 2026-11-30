@@ -65,6 +65,7 @@ func (e *appealEnv) appealable(id int64, at time.Time) (bool, *time.Time) {
 }
 
 func TestAppealable(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	t0 := e.clock.Now()
 	warn := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
@@ -108,6 +109,7 @@ func TestAppealable(t *testing.T) {
 }
 
 func TestAppealFromCabinet(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	other := e.mkUser("+380500000031")
@@ -133,6 +135,7 @@ func TestAppealFromCabinet(t *testing.T) {
 }
 
 func TestAppealFromCabinetOverWaiting(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	until := e.clock.Now().Add(30 * time.Minute)
@@ -147,6 +150,7 @@ func TestAppealFromCabinetOverWaiting(t *testing.T) {
 }
 
 func TestAppealNoticeToAdmins(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	second := e.mkUser("+380500000032", admin)
 	e.link(second, "2000032")
@@ -185,6 +189,7 @@ func (e *appealEnv) labelOnYard() domain.Label {
 }
 
 func TestAppealNoticeToLabels(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	e.labelOnYard()
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
@@ -197,6 +202,7 @@ func TestAppealNoticeToLabels(t *testing.T) {
 }
 
 func TestAppealNoticeFallsBackToAdmins(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	l := e.labelOnYard()
 	e.must(e.labels().Delete(ctx, l.ID, e.a))
@@ -210,6 +216,7 @@ func TestAppealNoticeFallsBackToAdmins(t *testing.T) {
 }
 
 func TestAcceptAppealLiftsActiveRowsOnly(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyMute, time.Hour, e.yard, e.yard2))
 	e.must(e.pen.Lift(ctx, pen.ID, &e.yard2.ID, domain.ViaPanel, e.a))
@@ -258,6 +265,7 @@ func TestAcceptAppealLiftsActiveRowsOnly(t *testing.T) {
 }
 
 func TestAcceptAppealOnDoneWarning(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	_, err := e.pen.AppealFromCabinet(ctx, e.person.ID, pen.ID, "unfair")
@@ -280,6 +288,7 @@ func TestAcceptAppealOnDoneWarning(t *testing.T) {
 }
 
 func TestRejectAppeal(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	_, err := e.pen.AppealFromCabinet(ctx, e.person.ID, pen.ID, "unfair")
@@ -307,6 +316,7 @@ func TestRejectAppeal(t *testing.T) {
 }
 
 func TestAppealDecisionSentWhenNoticesOff(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	_, err := e.pen.SaveSettings(ctx, domain.PenaltySettings{NotifyPerson: false, QuickDurations: []string{"1h"}}, e.a)
 	e.must(err)
@@ -321,6 +331,7 @@ func TestAppealDecisionSentWhenNoticesOff(t *testing.T) {
 }
 
 func TestDecideNeedsAdmin(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
 	_, err := e.pen.AppealFromCabinet(ctx, e.person.ID, pen.ID, "unfair")
@@ -331,6 +342,7 @@ func TestDecideNeedsAdmin(t *testing.T) {
 }
 
 func TestAppealSettings(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	st, err := e.pen.Settings(ctx)
 	e.must(err)
@@ -352,6 +364,7 @@ func TestAppealSettings(t *testing.T) {
 }
 
 func TestMine(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	r := e.req(domain.PenaltyWarning, 0, e.yard)
 	r.Rule = e.cite(e.yardRules, 1, "3.1")
@@ -394,6 +407,7 @@ func TestMine(t *testing.T) {
 }
 
 func TestAppealSettingsAfterLabelDeleted(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	l := e.labelOnYard()
 	e.must(e.labels().Delete(ctx, l.ID, e.a))
@@ -409,6 +423,7 @@ func TestAppealSettingsAfterLabelDeleted(t *testing.T) {
 }
 
 func TestMineSkipsWhatNeverHappened(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	e.issue(e.req(domain.PenaltyBan, time.Hour, e.yard)) // waits for the admin
 	cancelled := e.issue(e.req(domain.PenaltyBan, time.Hour, e.yard))
@@ -422,6 +437,7 @@ func TestMineSkipsWhatNeverHappened(t *testing.T) {
 }
 
 func TestAppealNoticeLabelReachesNobody(t *testing.T) {
+	t.Parallel()
 	e := newAppealEnv(t)
 	e.labelOnYard()
 	yard, _ := e.r.Chats.Get(ctx, e.yard.ID)

@@ -8,6 +8,7 @@ import (
 )
 
 func TestReconcileManualLift(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard))
 	p.must(p.pen.MemberChanged(ctx, "telegram", yardTG, targetTG, "1000099", domain.AllPermissions, false))
@@ -22,6 +23,7 @@ func TestReconcileManualLift(t *testing.T) {
 }
 
 func TestReconcilePartial(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	media := p.issue(p.req(domain.PenaltyNoMedia, 24*time.Hour, p.yard))
 	mute := p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard))
@@ -36,6 +38,7 @@ func TestReconcilePartial(t *testing.T) {
 }
 
 func TestReconcileBan(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	r := p.req(domain.PenaltyBan, 0, p.yard)
 	r.Via = domain.ViaPanel
@@ -51,6 +54,7 @@ func TestReconcileBan(t *testing.T) {
 }
 
 func TestReconcileManualRestrictIgnored(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	p.must(p.pen.MemberChanged(ctx, "telegram", yardTG, targetTG, "1000099", domain.Permissions{}, false))
 	if ps, _, _ := p.r.Penalties.List(ctx, domain.PenaltyFilter{}); len(ps) != 0 {
@@ -59,6 +63,7 @@ func TestReconcileManualRestrictIgnored(t *testing.T) {
 }
 
 func TestReconcileRunsWhileModuleOff(t *testing.T) {
+	t.Parallel()
 	p := newPenaltyEnv(t)
 	pen := p.issue(p.req(domain.PenaltyMute, time.Hour, p.yard))
 	_, err := p.modules.SetEnabled(ctx, domain.PenaltiesCode, false, p.a)

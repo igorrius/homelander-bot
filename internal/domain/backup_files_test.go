@@ -11,6 +11,7 @@ import (
 )
 
 func TestTelegramDue(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 28, 15, 0, 0, 0, time.UTC) // a Saturday
 	at := func(s string) *time.Time { v, _ := time.Parse(time.RFC3339, s); return &v }
 	cases := []struct {
@@ -42,6 +43,7 @@ func opener(body string) func() (io.ReadCloser, error) {
 }
 
 func TestBackupFilesSendToLabel(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	files := &domain.BackupFiles{N: c.notifier(), Messengers: domain.Messengers{"telegram": c.msgr}, RetryWait: time.Second}
 	ch, topic := c.acceptedForum(superGroup, "9")
@@ -81,6 +83,7 @@ func TestBackupFilesSendToLabel(t *testing.T) {
 }
 
 func TestBackupSettingsTelegramValidation(t *testing.T) {
+	t.Parallel()
 	c := newChatEnv(t)
 	svc := &domain.BackupService{R: c.r, Now: c.clock.Now, Files: &domain.BackupFiles{N: c.notifier(), Messengers: domain.Messengers{"telegram": c.msgr}}}
 	a := domain.Actor{UserID: &c.admin.ID}

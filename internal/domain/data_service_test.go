@@ -45,6 +45,7 @@ func cells(kv ...string) map[string]json.RawMessage {
 }
 
 func TestDataKeyValidation(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.dataAdmin()
 	for _, k := range []string{"contacts", "house.address", "a1.b_2"} {
@@ -70,6 +71,7 @@ func TestDataKeyValidation(t *testing.T) {
 }
 
 func TestDataValueTypes(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.dataAdmin()
 	img, doc := e.asset("image/png"), e.asset("application/pdf")
@@ -99,6 +101,7 @@ func TestDataValueTypes(t *testing.T) {
 }
 
 func TestDataColumnsAndRows(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.dataAdmin()
 	if _, err := e.data.Create(ctx, contactsTable(), a); err != nil {
@@ -154,6 +157,7 @@ func TestDataColumnsAndRows(t *testing.T) {
 }
 
 func TestDataAudit(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.dataAdmin()
 	if _, err := e.data.Create(ctx, contactsTable(), a); err != nil {
@@ -208,6 +212,7 @@ func TestDataAudit(t *testing.T) {
 }
 
 func TestDataPublic(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.dataAdmin()
 	if _, err := e.data.Create(ctx, textValue("house.address"), a); err != nil {
@@ -245,6 +250,7 @@ func TestDataPublic(t *testing.T) {
 }
 
 func TestDataAssetRefs(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.dataAdmin()
 	img1, img2 := e.asset("image/png"), e.asset("image/webp")
@@ -280,6 +286,7 @@ func TestDataAssetRefs(t *testing.T) {
 }
 
 func TestDataPatchRows(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.dataAdmin()
 	cols := []domain.DataColumn{{Name: "name", Label: "Name", Type: domain.DataText}, {Name: "phone", Label: "Phone", Type: domain.DataPhone}}
@@ -315,6 +322,7 @@ func TestDataPatchRows(t *testing.T) {
 }
 
 func TestDataValueURLPhone(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.dataAdmin()
 	for _, c := range []struct {
@@ -334,6 +342,7 @@ func TestDataValueURLPhone(t *testing.T) {
 }
 
 func TestDataVisibility(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.dataAdmin()
 	it, err := e.data.Create(ctx, textValue("plain"), a)
@@ -375,6 +384,7 @@ func TestDataVisibility(t *testing.T) {
 }
 
 func TestDataForUser(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.dataAdmin()
 	for key, vis := range map[string]domain.Visibility{"pub": domain.VisPublic, "res": domain.VisResidents, "adm": domain.VisAdmins} {
@@ -427,6 +437,7 @@ func TestDataForUser(t *testing.T) {
 }
 
 func TestSignedAssetURL(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parse := func(u string) (id, exp, sig string) {
 		t.Helper()

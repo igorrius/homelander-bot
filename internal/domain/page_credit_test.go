@@ -20,6 +20,7 @@ func wantMissing(t *testing.T, err error, paths string) {
 }
 
 func TestPageCreditOnMCPDrafts(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := actor(e.mkUser("+380501110001", admin))
 	agent := a

@@ -20,6 +20,7 @@ func (s *sinkEnv) adminItems() []domain.OutboxItem {
 }
 
 func TestConfirmationToAdmin(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/mute 24h"))
 	items := s.adminItems()
@@ -33,6 +34,7 @@ func TestConfirmationToAdmin(t *testing.T) {
 }
 
 func TestBanQuestionButtons(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/ban 1d"))
 	p := s.penalties()[0]
@@ -47,6 +49,7 @@ func TestBanQuestionButtons(t *testing.T) {
 }
 
 func TestCallbackConfirmBan(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/ban 1d"))
 	p := s.penalties()[0]
@@ -64,6 +67,7 @@ func TestCallbackConfirmBan(t *testing.T) {
 }
 
 func TestCallbackMuteInstead(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/ban 1d"))
 	p := s.penalties()[0]
@@ -77,6 +81,7 @@ func TestCallbackMuteInstead(t *testing.T) {
 }
 
 func TestCallbackLift(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/mute 1h"))
 	p := s.penalties()[0]
@@ -92,6 +97,7 @@ func TestCallbackLift(t *testing.T) {
 }
 
 func TestCallbackFromNonAdminRefused(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/ban 1d"))
 	p := s.penalties()[0]
@@ -111,6 +117,7 @@ func noticeItems(s *sinkEnv, p domain.Penalty) []domain.OutboxItem {
 }
 
 func TestNoticeToPerson(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/mute 24h rude"))
 	p := s.penalties()[0]
@@ -130,6 +137,7 @@ func TestNoticeToPerson(t *testing.T) {
 }
 
 func TestNoticeUndeliverable(t *testing.T) {
+	t.Parallel()
 	s := newSinkEnv(t)
 	s.send(s.command(adminTG, "/warn"))
 	p := s.penalties()[0]
