@@ -44,7 +44,8 @@ TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN//$'\e[200~'/}
 TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN//$'\e[201~'/}
 TELEGRAM_BOT_TOKEN=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '[:space:][:cntrl:]')
 if [[ ! "$TELEGRAM_BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]]; then
-	echo "That does not look like a bot token (digits, a colon, then letters, digits, _ and -)." >&2
+	echo "That does not look like a bot token (${#TELEGRAM_BOT_TOKEN} characters; a token is digits, a colon," >&2
+	echo "then letters, digits, _ and -). Copy it from @BotFather → /mybots → your bot → API Token." >&2
 	exit 1
 fi
 BOT=$(curl -fs "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getMe" | jq -r '.result.username // empty' || true)
