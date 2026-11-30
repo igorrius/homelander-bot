@@ -138,7 +138,7 @@ func TestFeedCabinet(t *testing.T) {
 		t.Fatalf("no image = %d", r.Code)
 	}
 	r = e.do("GET", "/api/v1/modules", nil, resident, "")
-	if r.Code != 200 || r.Body.String() != `[{"code":"feed","nav":[{"key":"feed","path":"/my/feed","labelKey":"cabinet.nav.feed","icon":"news"}]},{"code":"pages","nav":[]}]`+"\n" {
+	if r.Code != 200 || r.Body.String() != `[{"code":"feed","nav":[{"key":"feed","path":"/my/feed","labelKey":"cabinet.nav.feed","icon":"news"}]},{"code":"pages","nav":[]},{"code":"polls","nav":[{"key":"polls","path":"/my/polls","labelKey":"cabinet.nav.polls","icon":"poll"}]}]`+"\n" {
 		t.Fatalf("modules = %d %s", r.Code, r.Body)
 	}
 }
@@ -169,7 +169,7 @@ func TestModuleOffEffects(t *testing.T) {
 	if r := e.do("PUT", "/api/v1/admin/modules/nope", map[string]any{"enabled": false}, tok, ""); r.Code != 404 {
 		t.Fatalf("unknown module = %d", r.Code)
 	}
-	if r := e.do("GET", "/api/v1/modules", nil, resident, ""); r.Code != 200 || r.Body.String() != `[{"code":"pages","nav":[]}]`+"\n" {
+	if r := e.do("GET", "/api/v1/modules", nil, resident, ""); r.Code != 200 || r.Body.String() != `[{"code":"pages","nav":[]},{"code":"polls","nav":[{"key":"polls","path":"/my/polls","labelKey":"cabinet.nav.polls","icon":"poll"}]}]`+"\n" {
 		t.Fatalf("modules = %d %s", r.Code, r.Body)
 	}
 	for _, path := range []string{"/api/v1/feed/posts", fmt.Sprintf("/api/v1/feed/posts/%d", id)} {

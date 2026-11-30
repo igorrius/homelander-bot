@@ -112,8 +112,9 @@ func TestAdminDataCRUD(t *testing.T) {
 	}
 	var list []map[string]any
 	_ = jsonUnmarshal(e.do("GET", "/api/v1/admin/data", nil, tok, "").Body.Bytes(), &list)
-	// The feed module's own feed.posts sorts first, the pages module's pages.list last.
-	if len(list) != 3 || list[0]["owner"] != "feed" || list[0]["ownerEnabled"] != true || list[1]["owner"] != nil || list[2]["owner"] != "pages" ||
+	// The feed module's own feed.posts sorts first, then house.address, pages.list and polls.list.
+	if len(list) != 4 || list[0]["owner"] != "feed" || list[0]["ownerEnabled"] != true || list[1]["owner"] != nil || list[2]["owner"] != "pages" ||
+		list[3]["owner"] != "polls" ||
 		list[1]["kind"] != "value" || list[1]["updatedBy"].(map[string]any)["name"] != "F L" {
 		t.Fatalf("list = %v", list)
 	}
@@ -316,7 +317,7 @@ func TestMyData(t *testing.T) {
 	}
 	resident := e.login(e.mkUser("+380500000001"))
 	r := e.do("GET", "/api/v1/me/data", nil, resident, "")
-	if r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list" {
+	if r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list polls.list" {
 		t.Fatalf("resident = %d %s", r.Code, r.Body)
 	}
 	if r.Header().Get("Cache-Control") != "private, no-store" || r.Header().Get("Access-Control-Allow-Origin") != "" {
