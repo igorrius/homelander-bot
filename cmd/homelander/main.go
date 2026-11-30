@@ -128,7 +128,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Data: data}
 	pagesSvc := &domain.SimplePageService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		Locales: config.SupportedLocales, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
-	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def()}
+	polls := &domain.PollService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
+		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
+	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
@@ -155,7 +157,12 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	penalties.Pages, penalties.Moderators = pagesSvc, moderators
 	bot.SetCallbacks(penalties)
 	bot.SetMembers(penalties)
+	polls.BotURL = bot.BotURL
+	bot.HandleButtons("poll:", polls, "bot.busy.vote")
+	bot.HandleStart("poll_", polls)
+	bot.HandleCommand("polls", polls)
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
+	worker.OnSent("poll:", polls.Sent)
 	notifier.Wake = worker.Wake
 	penaltyWorker := domain.NewPenaltyWorker(repos, now, moderators, notifier, log)
 	penaltyWorker.Pages = pagesSvc
@@ -175,7 +182,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	pagesSvc.OnRulesChanged = refreshMenu
 	modules.Changed = func(code string) {
-		if code == domain.PagesCode {
+		if code == domain.PagesCode || code == domain.PollsCode {
 			refreshMenu()
 		}
 	}
@@ -202,7 +209,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		updates = updatecheck.New(buildinfo.Version, buildinfo.RepoURL, log)
 	}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
 	httpapi.RegisterPublic(server, api)
 	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)
@@ -246,6 +253,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go worker.Run(ctx)
 	go penaltyWorker.Run(ctx)
 	go domain.NewFeedPinTimer(feed, log).Run(ctx)
+	go domain.NewPollTimer(polls, log).Run(ctx)
 	go leaveDue(ctx, chats, log)
 	if cfg.BackupDisabled {
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")

@@ -2,6 +2,7 @@ package main
 
 import (
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,12 +21,33 @@ type offlineTelegram struct {
 	buttons  []sentMsg // addresses of link buttons, searched by await
 	nextID   int64
 	pins     []int64 // chats a message was pinned in
+	msgSeq   int64   // the last message id given out
+	// callbacks are the bot's callback buttons, by the message they are under.
+	callbacks []callbackButton
+	edits     []sentMsg // texts messages were edited to
 }
 
 type sentMsg struct {
 	chat   int64
 	thread int64
 	text   string
+}
+
+// callbackButton is a button the bot answers itself, under message id in chat.
+type callbackButton struct {
+	chat, id   int64
+	text, data string
+}
+
+// keep records the callback buttons of a keyboard under message id.
+func (f *offlineTelegram) keep(chat, id int64, kb gotgbot.InlineKeyboardMarkup) {
+	for _, row := range kb.InlineKeyboard {
+		for _, b := range row {
+			if b.CallbackData != "" {
+				f.callbacks = append(f.callbacks, callbackButton{chat, id, b.Text, b.CallbackData})
+			}
+		}
+	}
 }
 
 func (f *offlineTelegram) GetMe(*gotgbot.GetMeOpts) (*gotgbot.User, error) {
@@ -56,6 +78,7 @@ func (f *offlineTelegram) SendMessage(chat int64, text string, o *gotgbot.SendMe
 		thread = o.MessageThreadId
 		// With an https PUBLIC_URL links come as buttons: keep their addresses for await.
 		if kb, ok := o.ReplyMarkup.(gotgbot.InlineKeyboardMarkup); ok {
+			f.keep(chat, f.msgSeq+1, kb)
 			for _, row := range kb.InlineKeyboard {
 				for _, b := range row {
 					if b.Url != "" {
@@ -66,7 +89,8 @@ func (f *offlineTelegram) SendMessage(chat int64, text string, o *gotgbot.SendMe
 		}
 	}
 	f.sentTo = append(f.sentTo, sentMsg{chat, thread, text})
-	return &gotgbot.Message{}, nil
+	f.msgSeq++
+	return &gotgbot.Message{MessageId: f.msgSeq, Chat: gotgbot.Chat{Id: chat}}, nil
 }
 
 // SendPhoto records a photo as a sent message with its caption, marked "[photo] ".
@@ -143,8 +167,32 @@ func (f *offlineTelegram) AnswerCallbackQuery(string, *gotgbot.AnswerCallbackQue
 	return true, nil
 }
 
-func (f *offlineTelegram) EditMessageText(*gotgbot.EditMessageTextOpts) (*gotgbot.Message, bool, error) {
+func (f *offlineTelegram) EditMessageText(o *gotgbot.EditMessageTextOpts) (*gotgbot.Message, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.edits = append(f.edits, sentMsg{o.ChatId, 0, o.Text})
+	f.keep(o.ChatId, o.MessageId, o.ReplyMarkup)
 	return nil, true, nil
+}
+
+// press pushes a press of the newest button under a message in chat whose
+// text contains label, from user; false when there is none.
+func (f *offlineTelegram) press(chat int64, label string, from gotgbot.User) bool {
+	f.mu.Lock()
+	var hit *callbackButton
+	for i := len(f.callbacks) - 1; i >= 0; i-- {
+		if b := f.callbacks[i]; b.chat == chat && strings.Contains(b.text, label) {
+			hit = &b
+			break
+		}
+	}
+	f.mu.Unlock()
+	if hit == nil {
+		return false
+	}
+	f.pushUpdate(gotgbot.Update{CallbackQuery: &gotgbot.CallbackQuery{Id: "cb", From: from, Data: hit.data,
+		Message: &gotgbot.Message{MessageId: hit.id, Chat: gotgbot.Chat{Id: chat, Type: "private"}}}})
+	return true
 }
 
 func (f *offlineTelegram) push(m *gotgbot.Message) { f.pushUpdate(gotgbot.Update{Message: m}) }
