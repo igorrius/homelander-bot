@@ -106,7 +106,8 @@ Every data item has a **visibility**:
 - `admins` — only admins, in the panel and through MCP; never served to the site.
 
 Built-in modules keep their own items: the information feed owns every key starting with `feed.`
-and publishes the latest 20 posts as the table `feed.posts` (`residents` by default). Such items
+and publishes the latest 20 posts, plus any post still pinned, as the table `feed.posts`
+(`residents` by default; columns `important`, `pinned` and `until` mark important posts). Such items
 carry an `owner` (`module:feed`) and are read-only for the agent except their visibility; new keys
 under a module's prefix are refused (`key_reserved`). Items of a module that is turned off stay in
 the database but are not served to the site.

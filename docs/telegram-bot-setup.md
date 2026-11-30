@@ -60,6 +60,10 @@ and **Delete messages**; **Chats** warns about chats where one is missing. Mute 
 restrictions work only in supergroups (every forum is one); in a basic group only warnings and
 message deletion work.
 
+A group or forum that gets [important feed posts](guide/modules.md#important-posts), or pages sent
+with **Pin**, also needs **Pin messages**: the bot pins those copies and unpins them later. Without
+the right the copy is still sent, just not pinned.
+
 ## 4. Check that it works
 
 1. As an admin of the system, add the bot to a test group. It appears in **Chats** as **accepted**

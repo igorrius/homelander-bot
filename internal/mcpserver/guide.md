@@ -177,8 +177,9 @@ only its visibility (`data_set_visibility`), and you cannot create new keys unde
 (`key: key_reserved`). When an admin turns a module off, its items are not served to the site at all,
 so a page must cope with the key being missing.
 
-`feed.posts` is a table of the latest 20 published feed posts, newest first; it is `residents` unless
-an admin changed that, so it arrives in the `homelander:data` message, not from `/public/data`:
+`feed.posts` is a table of the latest 20 published feed posts, newest first, plus every important
+post that is still pinned (even when older); it is `residents` unless an admin changed that, so it
+arrives in the `homelander:data` message, not from `/public/data`:
 
 | Column | Type | Content |
 |---|---|---|
@@ -187,6 +188,9 @@ an admin changed that, so it arrives in the `homelander:data` message, not from 
 | `text` | text | the post, plain text with line breaks |
 | `image` | image | the post's image URL, or missing |
 | `url` | url | the post in the resident cabinet; link to it with `target="_top"` |
+| `important` | bool | an important announcement (a shutoff, a meeting, an emergency) |
+| `pinned` | bool | important and still pinned in Telegram: show it prominently, e.g. as a banner |
+| `until` | text | when a pinned post stops being relevant, ISO 8601 UTC, or missing |
 
 ```js
 function renderNews(items) {
@@ -202,6 +206,14 @@ function renderNews(items) {
     list.append(a)
   }
 }
+```
+
+A banner for what is pinned right now:
+
+```js
+const pinned = posts.rows.filter((row) => row.pinned)
+banner.hidden = pinned.length === 0
+banner.textContent = pinned.map((row) => '⚠️ ' + row.text.split('\n')[0]).join('  ·  ')
 ```
 
 Pages only read. Anything a resident does (reading the whole post included) happens in the cabinet,

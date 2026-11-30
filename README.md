@@ -43,7 +43,8 @@ machine as small as a Raspberry Pi.
   them and send to a label, not to a chat ID. New chats start muted.
 - ⚖️ **Penalties and appeals.** `/warn`, `/mute 24h 3.1`, `/ban 7d`, `/purge 6` as a reply in the
   chat, citing the house rules by item number. The person gets a private notice and can appeal.
-- 📰 **Feed and pages.** Post news to chats by label; keep the rules as numbered Markdown pages
+- 📰 **Feed and pages.** Post news to chats by label, and pin important announcements (shutoffs,
+  meetings) in Telegram until they stop being relevant; keep the rules as numbered Markdown pages
   with stable anchors.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site and fill in data. The
