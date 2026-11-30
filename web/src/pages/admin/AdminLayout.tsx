@@ -31,11 +31,11 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate, Outlet, useLocation } from 'react-router'
 import { useSummary } from '../../api/admin'
 import { useModuleEnabled } from '../../api/modules'
-import { useLogout, useMe } from '../../api/public'
+import { useLogout, useMe, useSite } from '../../api/public'
 import type { Me } from '../../api/types'
 import { CountBadge } from '../../components/CountBadge'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
-import { AdminVersion, PoweredBy, ReportBugLink } from '../../components/VersionFooter'
+import { AdminVersion, ReportBugLink } from '../../components/VersionFooter'
 import { fullName } from '../../lib/format'
 
 interface NavItem {
@@ -137,6 +137,7 @@ function UserMenu({ me }: { me: Me }) {
   const { t } = useTranslation()
   const logout = useLogout()
   const { colorScheme, setColorScheme } = useMantineColorScheme()
+  const repoUrl = useSite().data?.build?.repoUrl
   return (
     <Menu position="bottom-end" width={220}>
       <Menu.Target>
@@ -173,6 +174,16 @@ function UserMenu({ me }: { me: Me }) {
         <Menu.Item color="red" leftSection={<IconLogout size={16} />} disabled={logout.isPending} onClick={() => logout.mutate()}>
           {t('home.logout')}
         </Menu.Item>
+        {/* The credit (NOTICE, ADR-0002): quiet, at the very end, out of the sidebar's way. */}
+        {repoUrl && (
+          <>
+            <Menu.Divider />
+            <Menu.Item component="a" href={repoUrl} target="_blank" rel="noopener" c="dimmed" fz="xs" py={6}
+              rightSection={<IconExternalLink size={12} />} data-testid="powered-by">
+              {t('app.poweredBy')} {t('app.name')}
+            </Menu.Item>
+          </>
+        )}
       </Menu.Dropdown>
     </Menu>
   )
@@ -226,9 +237,6 @@ export function AdminLayout() {
             <AdminVersion />
           </Box>
           <ReportBugLink />
-          <Box mt={4} mb={2}>
-            <PoweredBy />
-          </Box>
         </AppShell.Section>
       </AppShell.Navbar>
       <AppShell.Main bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))">

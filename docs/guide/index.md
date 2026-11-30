@@ -33,7 +33,8 @@ The panel lives at `/admin`. The side menu has four groups:
 | **Settings** | **Modules**, **Notifications**, **Backups**, **Residency statuses**, **Audit log** |
 
 The user menu (top right) switches the theme and the language, opens the site and logs you out.
-When a newer release exists, the bottom of the menu shows "v0.x.y available".
+Its last line, "Powered by Homelander", links to the project on GitHub. When a newer release exists,
+the version under the title (on phones, at the bottom of the side menu) shows "v0.x.y available".
 
 ## Set up the community
 

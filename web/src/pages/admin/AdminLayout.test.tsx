@@ -69,6 +69,17 @@ describe('AdminLayout', () => {
     await waitFor(() => expect(callsTo(calls, 'POST /auth/logout')).toHaveLength(1))
   })
 
+  it('keeps Powered by Homelander in the user menu, not in the sidebar', async () => {
+    mockApi(adminRoutes)
+    const { user } = renderApp('/admin/users')
+    await screen.findByRole('link', { name: uk.admin.nav.users })
+    expect(screen.queryByTestId('powered-by')).toBeNull()
+    await user.click(await screen.findByRole('button', { name: /Adam Admin/ }))
+    const item = await screen.findByRole('menuitem', { name: `${uk.app.poweredBy} Homelander` })
+    expect(item).toHaveAttribute('href', 'https://github.com/igorrius/homelander-bot')
+    expect(item).toHaveAttribute('target', '_blank')
+  })
+
   it('switches the colour theme from the user menu', async () => {
     mockApi(adminRoutes)
     const { user } = renderApp('/admin/users')

@@ -26,7 +26,9 @@ below is compatible with them.
 ## Decision
 
 Apache-2.0 (option 2). `NOTICE` names Homelander and links the original repository. The web app
-and the admin panel show a small "Powered by Homelander" link in the footer.
+shows a small "Powered by Homelander" link: at the bottom of the built-in home page and the resident
+cabinet, and as the last line of the admin panel's user menu. Pages an agent writes carry their own
+"Powered by homelander-bot" link.
 
 ## Consequences
 
