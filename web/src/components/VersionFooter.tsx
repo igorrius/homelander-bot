@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Anchor, Group, Text } from '@mantine/core'
 import { IconArrowUpCircle, IconBug } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
@@ -5,26 +6,41 @@ import { useSummary } from '../api/admin'
 import { useSite } from '../api/public'
 import { bugReportUrl } from '../lib/bugReport'
 
-const NAME = 'homelander-bot'
 const ext = { target: '_blank', rel: 'noopener' }
 
 /**
- * The bottom of the public built-in home page: "Powered by homelander-bot · a1b2c3d",
- * with only the repository linked; the version is plain text.
+ * "Powered by Homelander", linked to the original repository. It keeps the
+ * source visible wherever the app runs (NOTICE, ADR-0002); `children` follow it
+ * on the same line.
+ */
+export function PoweredBy({ children }: { children?: ReactNode }) {
+  const { t } = useTranslation()
+  const b = useSite().data?.build
+  if (!b) return null
+  return (
+    <Text size="xs" c="dimmed" component="span" data-testid="powered-by">
+      {t('app.poweredBy')}{' '}
+      <Anchor href={b.repoUrl} {...ext} c="dimmed" inherit>
+        {t('app.name')}
+      </Anchor>
+      {children}
+    </Text>
+  )
+}
+
+/**
+ * The bottom of the public built-in home page and simple pages:
+ * "Powered by Homelander · a1b2c3d", with only the repository linked.
  */
 export function VersionFooter() {
   const b = useSite().data?.build
   if (!b) return null
   return (
     <Group component="footer" justify="center" data-testid="version-footer">
-      <Text size="xs" c="dimmed" component="span">
-        Powered by{' '}
-        <Anchor href={b.repoUrl} {...ext} c="dimmed" inherit>
-          {NAME}
-        </Anchor>
+      <PoweredBy>
         {' · '}
         {b.version}
-      </Text>
+      </PoweredBy>
     </Group>
   )
 }

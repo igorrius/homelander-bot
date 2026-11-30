@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "Homelander"
+    "name": "Homelander",
+    "poweredBy": "Powered by"
   },
   "language": {
     "label": "Language",
