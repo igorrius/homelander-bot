@@ -50,7 +50,9 @@ fi
 FOUND=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | grep -oE "$TOKEN_RE" | head -1 || true)
 if [[ -z "$FOUND" ]]; then
 	CLEAN=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '[:space:][:cntrl:]')
-	echo "No bot token in what came in (${#CLEAN} characters, $( [[ "$CLEAN" == *:* ]] && echo "with" || echo "without") a colon)." >&2
+	# Only when it is not a token: its shape (9 digit, a Latin letter, • anything else) helps tell what was pasted.
+	SHAPE=$(printf '%s' "$CLEAN" | head -c 60 | sed -E 's/[0-9]/9/g; s/[A-Za-z]/a/g; s/[^9a:_-]/•/g')
+	echo "No bot token in what came in: ${#CLEAN} characters shaped like $SHAPE" >&2
 	echo "A token looks like 123456789:AAH… Copy it from @BotFather → /mybots → your bot → API Token," >&2
 	echo "then run this again and press Enter at the question to take it from the clipboard." >&2
 	exit 1
