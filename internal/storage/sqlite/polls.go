@@ -206,20 +206,19 @@ func (r Polls) Delete(ctx context.Context, id int64) error {
 
 func scanBallot(s scanner) (domain.Ballot, error) {
 	var (
-		b       domain.Ballot
-		unit    string
-		by      sql.NullInt64
-		castAt  string
-		maskInt int64
+		b      domain.Ballot
+		unit   string
+		by     sql.NullInt64
+		castAt string
 	)
-	if err := s.Scan(&b.PollID, &unit, &maskInt, &by, &b.Via, &b.Version, &castAt); err != nil {
+	if err := s.Scan(&b.PollID, &unit, &b.Mask, &by, &b.Via, &b.Version, &castAt); err != nil {
 		return domain.Ballot{}, mapErr(err)
 	}
 	u, err := domain.ParsePollUnit(unit)
 	if err != nil {
 		return domain.Ballot{}, err
 	}
-	b.Unit, b.Mask, b.CastBy, b.CastAt = u, uint16(maskInt), by.Int64, parseTime(castAt)
+	b.Unit, b.CastBy, b.CastAt = u, by.Int64, parseTime(castAt)
 	return b, nil
 }
 
@@ -304,19 +303,18 @@ func (r Polls) Changes(ctx context.Context, pollID int64, unit string) ([]domain
 	out := []domain.BallotChange{}
 	for rows.Next() {
 		var (
-			c        domain.BallotChange
-			u, at    string
-			from, to int64
-			by       sql.NullInt64
+			c     domain.BallotChange
+			u, at string
+			by    sql.NullInt64
 		)
-		if err := rows.Scan(&c.ID, &c.PollID, &u, &from, &to, &by, &c.Via, &at); err != nil {
+		if err := rows.Scan(&c.ID, &c.PollID, &u, &c.From, &c.To, &by, &c.Via, &at); err != nil {
 			return nil, err
 		}
 		unit, err := domain.ParsePollUnit(u)
 		if err != nil {
 			return nil, err
 		}
-		c.Unit, c.From, c.To, c.By, c.At = unit, uint16(from), uint16(to), by.Int64, parseTime(at)
+		c.Unit, c.By, c.At = unit, by.Int64, parseTime(at)
 		out = append(out, c)
 	}
 	return out, rows.Err()
