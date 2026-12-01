@@ -81,7 +81,8 @@
       "penalties": "Penalties",
       "simplePages": "Pages",
       "polls": "Polls",
-      "stock": "Housing stock"
+      "stock": "Housing stock",
+      "property": "Property"
     },
     "applications": {
       "title": "Applications",
@@ -802,6 +803,14 @@
         "needsKey": "Only encrypted backups go to Telegram. Create an encryption key, or no files will be sent.",
         "limit": "Telegram takes files up to 50 MB; a bigger backup is not sent there, use S3 for it.",
         "lastFile": "Last file in Telegram"
+      },
+      "documents": {
+        "title": "Ownership documents",
+        "line": "{{backedUp}} of {{total}} backed up",
+        "waiting": "{{count}} waiting: {{reason}}",
+        "hint": "Each scan is encrypted with the backup key and copied once on its own: to S3, or as a file to the Telegram backup label. The database backup does not contain them.",
+        "noKey": "set an encryption key above",
+        "noPlace": "set up S3 storage or a Telegram label below"
       }
     },
     "reportBug": "Report a bug",
@@ -1370,7 +1379,8 @@
       "entranceNameHint": "Empty shows “{{label}}”. The name changes everywhere.",
       "entranceInUse": "The entrance has premises: it cannot be removed.",
       "addHereEntrance": "Add a premise: {{entrance}}, floor {{floor}}",
-      "entranceRemoved": "Entrance removed"
+      "entranceRemoved": "Entrance removed",
+      "byOwnership": "Ownership"
     },
     "premises": {
       "title": "Premises",
@@ -1397,7 +1407,8 @@
       "areaLiving": "Living",
       "rooms": "Rooms",
       "filters": "Filters",
-      "entrance": "Entrance"
+      "entrance": "Entrance",
+      "ownershipFilter": "Ownership"
     },
     "areas": {
       "title": "Areas of the houses",
@@ -1459,6 +1470,135 @@
       "why": "Why it was skipped",
       "newEntrances": "Entrances to create: {{list}}",
       "newEntrancesAfter": "Entrances created: {{list}}"
+    },
+    "property": {
+      "title": "Property",
+      "description": "Who owns each premise and in what share, powers of attorney and the documents behind them. Each record is checked against its papers.",
+      "queue": "To check",
+      "owners": "Owners",
+      "queueEmpty": "Nothing to check.",
+      "allHouses": "All houses",
+      "allEntrances": "All entrances",
+      "pick": "Pick a record to check it against its documents.",
+      "kind": {
+        "ownership": "Ownership",
+        "poa": "Power of attorney"
+      },
+      "state": {
+        "pending": "To check",
+        "verified": "Verified",
+        "rejected": "Rejected"
+      },
+      "grid": {
+        "verified": "Verified",
+        "pending": "To check",
+        "none": "No verified owners"
+      },
+      "verify": "Verified",
+      "verifyHint": "Attach a document first",
+      "reject": "Reject…",
+      "rejectTitle": "Reject the record",
+      "reason": "Reason",
+      "rejectHint": "The reason stays with the record and in the audit log.",
+      "rejectedBecause": "Rejected: {{reason}}",
+      "verifiedBy": "Verified by {{name}}, {{date}}",
+      "share": "Share",
+      "owner": "Owner",
+      "premise": "Premise",
+      "from": "From",
+      "ownershipTo": "Ended on",
+      "ownershipToHint": "The day of the sale: from that day the next owner's record holds.",
+      "poaTo": "Valid until",
+      "poaToHint": "The last day it acts. Empty: no end.",
+      "since": "since {{date}}",
+      "period": "{{from}} – {{to}}",
+      "until": "until {{date}}",
+      "sharesWarning": "Verified shares on {{date}} add up to {{sum}}, not 1. Saving is allowed: papers are often incomplete.",
+      "sharesLine": "Verified shares: {{sum}}",
+      "documents": "Documents",
+      "noDocuments": "No documents",
+      "documentKind": {
+        "extract": "Register extract",
+        "contract": "Contract",
+        "inheritance": "Inheritance certificate",
+        "poa": "Power of attorney",
+        "other": "Other"
+      },
+      "openDocument": "Open the document",
+      "ownersSection": "Owners",
+      "history": "History ({{count}})",
+      "historyHint": "Closed and rejected records stay here: nothing is overwritten.",
+      "onDate": "Owners on",
+      "onDateHint": "Who owned the premise that day (verified records).",
+      "nobodyOnDate": "No verified owner on that day.",
+      "noOwners": "No ownership records yet.",
+      "addOwner": "Owner",
+      "addPoa": "Power of attorney",
+      "upload": "Upload",
+      "poas": "Powers of attorney",
+      "noPoas": "No powers of attorney.",
+      "expired": "Ended ({{count}})",
+      "rep": "Representative",
+      "repUser": "A user",
+      "repName": "Representative's name",
+      "repNameHint": "When the representative is not a user of the system.",
+      "repIsUser": "The representative is a user",
+      "scope": "Scope",
+      "scopePlaceholder": "Voting at general meetings",
+      "edit": "Edit",
+      "close": "Close…",
+      "closeTitle": "Close the record",
+      "closeHint": "Sold, or the paper ended: the record keeps its state and stays in the history.",
+      "delete": "Delete…",
+      "deleteTitle": "Delete the record",
+      "deleteHint": "Only a record entered by mistake. The audit log keeps it with your reason.",
+      "resetWarning": "This changes what a verified record says: it goes back to checking.",
+      "ownerNew": "New owner",
+      "ownerExisting": "Existing owner",
+      "ownerKind": {
+        "person": "Person",
+        "organisation": "Organisation"
+      },
+      "ownerName": "Name",
+      "ownerNamePerson": "Full name as in the papers",
+      "ownerNameOrganisation": "Name as in the papers",
+      "notes": "Notes",
+      "notesHint": "Contacts, where they live. Only admins see it.",
+      "pickOwner": "Pick an owner",
+      "linkDocuments": "Documents behind it",
+      "noDocumentsToLink": "Upload a document of this premise first; you can also attach one later.",
+      "file": "File",
+      "fileHint": "PDF, JPEG, PNG or WebP, up to 10 MB",
+      "fileType": "Only PDF, JPEG, PNG or WebP",
+      "fileSize": "The file is larger than 10 MB",
+      "uploadTitle": "Upload a document",
+      "documentKindLabel": "Kind",
+      "linkTo": "It backs",
+      "deleteDocument": "Delete the document",
+      "deleteDocumentHint": "The file is removed from the server (and from S3). The fact that it existed stays, with your reason.",
+      "deletedDocument": "Deleted by {{name}}, {{date}}: {{reason}}",
+      "backedUp": "Backed up",
+      "notBackedUp": "Waiting for its backup",
+      "backs": "Backs: {{list}}",
+      "notLinked": "Not attached to a record",
+      "attach": "Attach to records",
+      "saved": "Saved",
+      "user": "User",
+      "linkUser": "Link to a user",
+      "suggestions": "May be:",
+      "unlink": "Unlink",
+      "noUser": "Not a user of the system",
+      "records": "Records",
+      "search": "Search by name or notes",
+      "noResults": "Nobody found.",
+      "givenPoas": "Powers of attorney given",
+      "ownerOf": "{{share}} of {{premise}}",
+      "colorAdminOnly": "Only admins see the owners.",
+      "module": "The Property module is off: turn it on on the Modules page to keep owners and documents.",
+      "premisesCount": "Premises: {{count}}",
+      "enteredBy": "Entered by",
+      "house": "House",
+      "entrance": "Entrance"
     }
   },
   "notFound": {
@@ -1524,14 +1664,20 @@
     "past": "Must be in the future",
     "unpinned": "The post is already unpinned",
     "not_important": "Only an important post has a date",
-    "in_use": "It has residents or votes",
+    "in_use": "It has residents, votes or ownership records",
     "overlap": "Two rules make the same number",
     "more_than_total": "The living area cannot be larger than the total",
     "duplicate": "This number is already on an earlier line",
     "unknown": "There is no house with this name",
     "columns": "The file has no \"number\" column",
     "empty": "The file has no data lines",
-    "too_many_rows": "Too many lines: at most 5000"
+    "too_many_rows": "Too many lines: at most 5000",
+    "not_owner": "This owner has no ownership record on the premise",
+    "before_from": "Earlier than the start",
+    "last_of_verified": "It is the only document of a verified record: attach another one first",
+    "not_pending": "Only a record still to check can be deleted",
+    "other_premise": "It belongs to another premise",
+    "deleted": "The document was deleted"
   },
   "qr": {
     "title": "QR code"
@@ -1686,6 +1832,33 @@
       "premises": {
         "rules_applied": "House rules applied",
         "imported": "Premises imported from a file"
+      },
+      "owner": {
+        "created": "Owner added",
+        "updated": "Owner changed",
+        "linked": "Owner linked to a user"
+      },
+      "ownership": {
+        "created": "Ownership recorded",
+        "updated": "Ownership changed (back to checking)",
+        "verified": "Ownership verified",
+        "rejected": "Ownership rejected",
+        "closed": "Ownership closed",
+        "deleted": "Ownership deleted"
+      },
+      "poa": {
+        "created": "Power of attorney recorded",
+        "updated": "Power of attorney changed (back to checking)",
+        "verified": "Power of attorney verified",
+        "rejected": "Power of attorney rejected",
+        "closed": "Power of attorney end changed",
+        "deleted": "Power of attorney deleted"
+      },
+      "document": {
+        "uploaded": "Document uploaded",
+        "linked": "Document attached",
+        "unlinked": "Document detached",
+        "deleted": "Document deleted"
       }
     }
   },
@@ -1860,6 +2033,10 @@
     "polls": {
       "name": "Polls",
       "description": "Residents vote in the bot and the cabinet: only the people you choose vote, a flat can count as one vote, the chat gets a pinned announcement with the turnout, and the results at the end."
+    },
+    "property": {
+      "name": "Property",
+      "description": "Owners of every premise with their shares, powers of attorney and scanned documents, each record checked by an admin against its papers, with the full history in the audit log. Scans are kept as files on the server and backed up one by one."
     }
   },
   "simplePage": {

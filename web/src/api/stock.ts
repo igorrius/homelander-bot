@@ -35,6 +35,8 @@ export interface PremiseQuery {
   entrance?: number | 'none'
   /** known: with a total area; missing: without. */
   area?: 'known' | 'missing'
+  /** The premise's ownership today (property module). */
+  ownership?: 'verified' | 'pending' | 'none'
   q?: string
   page?: number
   pageSize?: number

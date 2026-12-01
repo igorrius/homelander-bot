@@ -284,6 +284,8 @@ export interface Summary {
   newChats?: number
   /** A newer release than the running one; null when there is none or this build never checks. */
   update?: { version: string; url: string } | null
+  /** Ownership records and powers of attorney waiting for a check (0 while the property module is off). */
+  pendingProperty?: number
 }
 
 export type ChatState = 'new' | 'accepted' | 'left'

@@ -1,5 +1,5 @@
 import { Alert, Button, Card, Group, Loader, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
-import { IconArrowRight, IconChartBar, IconFileText, IconGavel, IconNews, IconPuzzle, type Icon } from '@tabler/icons-react'
+import { IconArrowRight, IconChartBar, IconFileCertificate, IconFileText, IconGavel, IconNews, IconPuzzle, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useAdminModules } from '../../api/modules'
@@ -16,6 +16,7 @@ const modulePages: Record<string, { icon: Icon; to: string }> = {
   penalties: { icon: IconGavel, to: '/admin/modules/penalties' },
   pages: { icon: IconFileText, to: '/admin/modules/pages' },
   polls: { icon: IconChartBar, to: '/admin/modules/polls' },
+  property: { icon: IconFileCertificate, to: '/admin/property' },
 }
 
 function LastChange({ module: m }: { module: AdminModule }) {
