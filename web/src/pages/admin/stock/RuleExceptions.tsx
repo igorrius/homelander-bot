@@ -13,12 +13,14 @@ export interface ExceptionDraft {
  * A rule's exceptions, "entrance · floor · N premises" (N may be 0), as rows of small inputs under
  * the rule. The entrance input shows only when the rule numbers entrances.
  */
-export function RuleExceptions({ value, onChange, withEntrances, defaults }: {
+export function RuleExceptions({ value, onChange, withEntrances, defaults, errors = {} }: {
   value: ExceptionDraft[]
   onChange(v: ExceptionDraft[]): void
   withEntrances: boolean
   /** A new exception: the rule's first entrance and floor, one premise fewer. */
   defaults: ExceptionDraft
+  /** What is wrong with an exception, by index, already translated. */
+  errors?: Record<number, string>
 }) {
   const { t } = useTranslation()
   const set = (i: number, patch: Partial<ExceptionDraft>) => onChange(value.map((x, j) => (j === i ? { ...x, ...patch } : x)))
@@ -31,21 +33,24 @@ export function RuleExceptions({ value, onChange, withEntrances, defaults }: {
         </div>
       )}
       {value.map((x, i) => (
-        <Group key={i} align="flex-end" gap="xs" wrap="nowrap" data-testid="rule-exception">
+        <div key={i}>
+        <Group align="flex-end" gap="xs" wrap="nowrap" data-testid="rule-exception" data-invalid={errors[i] ? 'true' : undefined}>
           <SimpleGrid cols={withEntrances ? 3 : 2} spacing="xs" style={{ flex: 1, minWidth: 0 }} maw={withEntrances ? 330 : 220}>
             {withEntrances && (
               <NumberInput size="xs" label={i === 0 ? t('admin.stock.entrance') : undefined} aria-label={t('admin.stock.entrance')} value={x.entrance} onChange={(v) => set(i, { entrance: v })}
-                allowDecimal={false} allowNegative={false} min={1} max={50} />
+                allowDecimal={false} allowNegative={false} min={1} max={50} error={!!errors[i]} />
             )}
-            <NumberInput size="xs" label={i === 0 ? t('admin.stock.floor') : undefined} aria-label={t('admin.stock.floor')} value={x.floor} onChange={(v) => set(i, { floor: v })} allowDecimal={false} min={-200} max={200} />
+            <NumberInput size="xs" label={i === 0 ? t('admin.stock.floor') : undefined} aria-label={t('admin.stock.floor')} value={x.floor} onChange={(v) => set(i, { floor: v })} allowDecimal={false} min={-200} max={200} error={!!errors[i]} />
             <NumberInput size="xs" label={i === 0 ? t('admin.stock.exceptionCount') : undefined} aria-label={t('admin.stock.exceptionCount')} value={x.count} onChange={(v) => set(i, { count: v })}
-              allowDecimal={false} allowNegative={false} min={0} max={100} />
+              allowDecimal={false} allowNegative={false} min={0} max={100} error={!!errors[i]} />
           </SimpleGrid>
           <ActionIcon variant="subtle" color="red" aria-label={t('admin.stock.removeException')} mb={2}
             onClick={() => onChange(value.filter((_, j) => j !== i))}>
             <IconTrash size={16} />
           </ActionIcon>
         </Group>
+        {errors[i] && <Text size="xs" c="red" mt={2} role="alert">{errors[i]}</Text>}
+        </div>
       ))}
       <div>
         <Button variant="subtle" size="compact-xs" leftSection={<IconPlus size={14} />} onClick={() => onChange([...value, defaults])}>

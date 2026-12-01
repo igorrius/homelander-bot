@@ -46,7 +46,7 @@ function HomeBlock({ home }: { home: Home }) {
         {home.entranceNumber != null && (
           <Fact label={t('cabinet.myHome.entrance')}>{entranceLabel(t, { number: home.entranceNumber, name: home.entranceName ?? '' })}</Fact>
         )}
-        {home.floor != null && <Fact label={t('cabinet.myHome.floor')}>{home.floor}</Fact>}
+        {home.floor != null && <Fact label={t('cabinet.myHome.floor')}>{home.floor === 0 ? t('admin.stock.groundFloor') : home.floor}</Fact>}
         {home.floors != null && <Fact label={t('cabinet.myHome.floors')}>{home.floors}</Fact>}
         {home.areaTotal != null && <Fact label={t('cabinet.myHome.areaTotal')}>{formatArea(home.areaTotal, i18n.language)}</Fact>}
         {home.areaLiving != null && <Fact label={t('cabinet.myHome.areaLiving')}>{formatArea(home.areaLiving, i18n.language)}</Fact>}

@@ -56,14 +56,14 @@ func TestGenerateStockContinuesAcrossFloors(t *testing.T) {
 	}
 }
 
-func TestGenerateStockSkipsFloorZeroAndSkips(t *testing.T) {
+func TestGenerateStockFloorZeroAndSkips(t *testing.T) {
 	t.Parallel()
 	rules := []domain.PremiseRule{{ID: 1, FloorFrom: -2, FloorTo: 1, PerFloor: 2, Type: domain.PremiseParking, Prefix: "П-", Start: 1}}
 	ps, err := domain.GenerateStock(rules, map[int64][]string{1: {"П-3"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []placed{{-2, "П-1"}, {-2, "П-2"}, {-1, "П-4"}, {1, "П-5"}, {1, "П-6"}}
+	want := []placed{{-2, "П-1"}, {-2, "П-2"}, {-1, "П-4"}, {0, "П-5"}, {0, "П-6"}, {1, "П-7"}, {1, "П-8"}}
 	if got := layout(ps); !slices.Equal(got, want) {
 		t.Errorf("layout = %v, want %v", got, want)
 	}
@@ -75,7 +75,6 @@ func TestGenerateStockRejectsBadRules(t *testing.T) {
 		"per floor":  {FloorFrom: 1, FloorTo: 2, PerFloor: 0, Type: domain.PremiseApartment, Start: 1},
 		"floors":     {FloorFrom: 3, FloorTo: 2, PerFloor: 1, Type: domain.PremiseApartment, Start: 1},
 		"type":       {FloorFrom: 1, FloorTo: 2, PerFloor: 1, Type: "garage", Start: 1},
-		"zero floor": {FloorFrom: 0, FloorTo: 0, PerFloor: 1, Type: domain.PremiseApartment, Start: 1},
 		"too high":   {FloorFrom: 1, FloorTo: 201, PerFloor: 1, Type: domain.PremiseApartment, Start: 1},
 	} {
 		var ve *domain.ValidationError

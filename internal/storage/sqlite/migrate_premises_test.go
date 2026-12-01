@@ -91,11 +91,8 @@ func TestMigrationPremisesFromRanges(t *testing.T) {
 	if n := count(t, db, `SELECT floors FROM houses WHERE id = 1`); n != 9 {
 		t.Errorf("floors = %d", n)
 	}
-	// The schema holds: no floor 0, one number per house, foreign keys intact.
-	if _, err := db.Exec(`INSERT INTO premises (house_id, floor, number, type, sort_key, origin, created_at, updated_at)
-		VALUES (1, 0, 'x', 'apartment', 'x', 'manual', ?, ?)`, premisesAt, premisesAt); err == nil {
-		t.Error("floor 0 accepted")
-	}
+	// The schema holds: one number per house, foreign keys intact (floor 0 is
+	// allowed since migration 21, see TestMigrationAllowsFloorZero).
 	if _, err := db.Exec(`INSERT INTO premises (house_id, number, type, sort_key, origin, created_at, updated_at)
 		VALUES (1, '5', 'apartment', 'x', 'manual', ?, ?)`, premisesAt, premisesAt); err == nil {
 		t.Error("duplicate number accepted")

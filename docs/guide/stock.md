@@ -43,8 +43,8 @@ cannot be removed.
 
 ## Rules
 
-A house's premises are made from floor **rules**. A rule says: floors *from* … *to* (floor 0 is
-skipped, floors below ground are negative), so many premises **per floor**, of a **type**, numbered
+A house's premises are made from floor **rules**. A rule says: floors *from* … *to* (floors below
+ground are negative; floor 0 is a ground floor, see below), so many premises **per floor**, of a **type**, numbered
 with a **prefix** from the **first number**. Numbers run floor by floor upwards and continue from
 floor to floor: with 6 per floor from 470, the 3rd floor gets 470–475 and the 4th 476–481.
 
@@ -57,7 +57,16 @@ A typical section:
 | 3 … 25 | 6 | Apartment | | 470 | 470 … 607 |
 
 Below the rules a summary shows what they make ("Will be: Apartments: 138 · Non-residential: 8 ·
-Parking places: 16"). Changing rules changes nothing until you apply them.
+Parking places: 16"). Changing rules changes nothing until you apply them. A rule or exception that
+cannot work (an exception outside its rule's floors or entrances, floors backwards) is marked red on
+its own row, and the summary waits until it is fixed.
+
+Once a house has rules, they are shown folded, one line each, so the floor grid stays in view;
+**Edit rules** opens them and **Collapse** folds them again.
+
+**Floor 0, the ground floor.** A house on a slope often has a floor below the first in some
+entrances, with flats in it. Use floor 0 for it: the grid calls it **Ground floor** and shows that
+row only when something is on it. Parking and cellars stay at −1, −2…
 
 ![Rules and the floor grid of a section](/screenshots/en/admin-stock-light.webp){.shot .light-only}
 ![Rules and the floor grid of a section](/screenshots/en/admin-stock-dark.webp){.shot .dark-only}
@@ -87,6 +96,10 @@ entrance 2 has a single flat on the first floor. One rule and one exception desc
 with one exception under it: entrance **2** · floor **1** · **1** premise.
 
 Numbers by entrance: entrance 1: 1–10, entrance 2: 11–19, entrance 3: 20–29, entrance 4: 30–39.
+
+If entrance 5 of the same street stands lower and has a ground floor with three flats below its
+first floor, give it its own rule with floors **0** … **5** and an exception: entrance **5** · floor
+**0** · **3** premises. Its numbers then start on the ground floor and run on upwards.
 
 ![A house with four entrances: one rule, one exception, and the numbers of each entrance](/screenshots/en/admin-stock-entrances-light.webp){.shot .light-only}
 ![A house with four entrances: one rule, one exception, and the numbers of each entrance](/screenshots/en/admin-stock-entrances-dark.webp){.shot .dark-only}
@@ -206,7 +219,7 @@ The columns (their order does not matter, extra columns are ignored):
 | `house` | The house's name as in **Houses**. Empty for a premise of the whole community. |
 | `entrance` | The entrance's number or name: `3`, `Section A`, `entrance 3`. Case and the kind of apostrophe do not matter. A premise of the whole community cannot have one. |
 | `number` | The premise's number. **Required.** |
-| `floor` | A whole number, negative below ground, never 0. |
+| `floor` | A whole number: negative below ground, 0 for a ground floor. |
 | `type` | `apartment`, `nonresidential`, `technical`, `parking` or `storage` (Ukrainian names work too). Needed for a new premise. |
 | `area_total`, `area_living` | Square metres: 45.5 or 45,5. |
 | `rooms` | A whole number. |

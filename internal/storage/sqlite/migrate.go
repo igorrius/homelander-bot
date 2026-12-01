@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -95,6 +96,19 @@ func apply(ctx context.Context, db *sql.DB, m migration, body string) error {
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, body); err != nil {
 		return err
+	}
+	if strings.Contains(body, "writable_schema") {
+		// A migration that edits table definitions in place must bump the
+		// schema version, or a connection that already parsed the old
+		// definitions keeps using them (sqlite.org/pragma.html#pragma_writable_schema).
+		// SQL cannot add one to it, so it is done here.
+		var v int
+		if err := tx.QueryRowContext(ctx, `PRAGMA schema_version`).Scan(&v); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`PRAGMA schema_version = %d`, v+1)); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)`,
 		m.version, m.name, time.Now().UTC().Format(time.RFC3339)); err != nil {

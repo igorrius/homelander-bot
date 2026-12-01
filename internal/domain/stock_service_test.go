@@ -121,7 +121,7 @@ func TestEditMakesManual(t *testing.T) {
 	}
 	_, err = s.UpdatePremise(ctx, id, domain.PremiseInput{Number: ptr("4")}, actor(adm))
 	wantFields(t, err, map[string]string{"number": "taken"})
-	_, err = s.UpdatePremise(ctx, id, domain.PremiseInput{Floor: ptr(0)}, actor(adm))
+	_, err = s.UpdatePremise(ctx, id, domain.PremiseInput{Floor: ptr(201)}, actor(adm))
 	wantFields(t, err, map[string]string{"floor": "out_of_range"})
 	_, err = s.CreatePremise(ctx, domain.PremiseInput{HouseID: &e.house.ID, Number: ptr(" "), Type: ptr(domain.PremiseApartment)}, actor(adm))
 	wantFields(t, err, map[string]string{"number": "required"})

@@ -1,12 +1,12 @@
 import { ActionIcon, Alert, Button, Card, Group, NumberInput, Paper, Select, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconEye, IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconChevronUp, IconEye, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react'
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useApplyRules, type ApplyPlan } from '../../../api/stock'
 import { premiseTypes, type Entrance, type House, type PremiseRule, type PremiseType } from '../../../api/types'
 import { useApiErrors } from '../../../lib/errors'
-import { entranceLabel, entranceRanges, ruleSummary } from '../../../lib/premises'
+import { entranceLabel, entranceRanges, hasProblems, ruleProblems, ruleSummary, type RuleProblems } from '../../../lib/premises'
 import { ApplyPreview } from './ApplyPreview'
 import { RuleExceptions, type ExceptionDraft } from './RuleExceptions'
 
@@ -52,25 +52,52 @@ function nextRule(rules: Draft[]): Draft {
   if (!last) return { id: 0, floorFrom: 1, floorTo: 9, perFloor: 4, type: 'apartment', prefix: '', start: 1, entranceFrom: '', entranceTo: '', exceptions: [] }
   const to = num(last.floorTo)
   const floors = to - num(last.floorFrom) + 1
-  const from = Number.isFinite(to) ? (to + 1 === 0 ? 1 : to + 1) : 1
+  const from = Number.isFinite(to) ? to + 1 : 1
   return { id: 0, floorFrom: from, floorTo: from, perFloor: last.perFloor, type: 'apartment', prefix: '',
     start: last.prefix === '' && Number.isFinite(floors) ? num(last.start) + floors * num(last.perFloor) : 1,
     entranceFrom: last.entranceFrom, entranceTo: last.entranceTo, exceptions: [] }
 }
 
+const noProblems: RuleProblems = { exceptions: {} }
+
+/** One line about a saved rule, for the folded panel. */
+function RuleLine({ r }: { r: PremiseRule }) {
+  const { t } = useTranslation()
+  const where = r.entranceFrom !== null && r.entranceTo !== null ? t('admin.stock.ruleLineEntrances', { from: r.entranceFrom, to: r.entranceTo }) : ''
+  const line = t('admin.stock.ruleLine', { where, from: r.floorFrom, to: r.floorTo, per: r.perFloor,
+    type: t(`premise.types.${r.type}`).toLowerCase(), start: `${r.prefix}${r.start}` })
+  const extra = r.exceptions.length > 0 ? ` · ${t('admin.stock.ruleLineExceptions', { count: r.exceptions.length })}` : ''
+  return <Text size="sm" data-testid="rule-line">{line}{extra}</Text>
+}
+
 /**
  * A house's floor rules as rows of inputs, with a live summary. Nothing changes
  * until Apply: "Preview changes" shows what would be created, updated, removed and kept.
+ * A house that has rules shows them folded, one line each, so the grid stays in view.
  */
 export function RulesPanel({ house, rules, entrances = [] }: { house: House; rules: PremiseRule[]; entrances?: Entrance[] }) {
   const { t } = useTranslation()
   const [drafts, setDrafts] = useState<Draft[]>(() => rules.map(toDraft))
   const [plan, setPlan] = useState<ApplyPlan | null>(null)
+  const [open, setOpen] = useState(rules.length === 0)
   const apply = useApplyRules(house.id)
   const { message, fields } = useApiErrors(apply.error)
   const set = (i: number, patch: Partial<Draft>) => setDrafts((ds) => ds.map((d, j) => (j === i ? { ...d, ...patch } : d)))
   const cleaned = drafts.map(clean)
   const ready = cleaned.every(complete)
+  // Problems the server would report, shown on their rows as you type; and the one the server did.
+  const problems = cleaned.map((r) => (complete(r) ? ruleProblems(r) : noProblems))
+  const anyProblem = problems.some(hasProblems)
+  const badRule = apply.error?.details?.rule ? Number(apply.error.details.rule) - 1 : -1
+  const badException = apply.error?.details?.exception ? Number(apply.error.details.exception) - 1 : -1
+  const exceptionErrors = (i: number) => {
+    const out: Record<number, string> = Object.fromEntries(Object.entries(problems[i].exceptions).map(([k, v]) => [k, t(`admin.stock.${v}`)]))
+    if (badRule === i && badException >= 0 && !out[badException]) out[badException] = fields.rules ?? message ?? ''
+    return out
+  }
+  const ruleError = (i: number) =>
+    problems[i].rule ? t(`admin.stock.${problems[i].rule}`) : badRule === i && badException < 0 ? (fields.rules ?? message) : undefined
+  const where = badRule >= 0 ? `${t('admin.stock.ruleN', { n: badRule + 1 })}${badException >= 0 ? `, ${t('admin.stock.exceptionN', { n: badException + 1 })}` : ''}: ` : ''
   const summary = ruleSummary(cleaned)
   const parts = premiseTypes.filter((x) => summary[x] > 0).map((x) => `${t(`premise.types.${x}`)}: ${summary[x]}`)
   const names = new Map(entrances.map((e) => [e.number, e.name]))
@@ -85,16 +112,42 @@ export function RulesPanel({ house, rules, entrances = [] }: { house: House; rul
         notifications.show({ color: 'green', message: t('admin.stock.applied', { create: p.create.length, update: p.update.length, remove: p.remove.length }) })
       },
     })
+  if (!open) {
+    return (
+      <Card withBorder>
+        <Stack gap="xs">
+          <Group justify="space-between" gap="xs">
+            <Title order={3} size="h4">{t('admin.stock.rules')}</Title>
+            <Button variant="default" size="xs" leftSection={<IconPencil size={14} />} onClick={() => setOpen(true)} data-testid="rules-edit">
+              {t('admin.stock.editRules')}
+            </Button>
+          </Group>
+          {rules.map((r) => <RuleLine key={r.id} r={r} />)}
+          {ranges.length > 0 && (
+            <Text size="sm" c="dimmed" data-testid="entrance-ranges">{`${t('admin.stock.ranges')}: ${ranges.join(' · ')}`}</Text>
+          )}
+        </Stack>
+      </Card>
+    )
+  }
   return (
     <Card withBorder>
       <Stack gap="sm">
-        <div>
-          <Title order={3} size="h4">{t('admin.stock.rules')}</Title>
-          <Text size="sm" c="dimmed">{t('admin.stock.rulesHint')}</Text>
-        </div>
+        <Group justify="space-between" align="flex-start" gap="xs">
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Title order={3} size="h4">{t('admin.stock.rules')}</Title>
+            <Text size="sm" c="dimmed">{t('admin.stock.rulesHint')}</Text>
+          </div>
+          {rules.length > 0 && (
+            <Button variant="subtle" size="xs" leftSection={<IconChevronUp size={14} />} onClick={() => setOpen(false)}>
+              {t('admin.stock.collapseRules')}
+            </Button>
+          )}
+        </Group>
         {drafts.length === 0 && <Text size="sm">{t('admin.stock.noRules')}</Text>}
         {drafts.map((d, i) => (
-          <Paper key={i} withBorder p="xs" data-testid="rule-row">
+          <Paper key={i} withBorder p="xs" data-testid="rule-row" data-invalid={hasProblems(problems[i]) || badRule === i ? 'true' : undefined}
+            style={hasProblems(problems[i]) || badRule === i ? { borderColor: 'var(--mantine-color-red-filled)' } : undefined}>
             <Group align="flex-start" gap="xs" wrap="nowrap">
               <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
               <SimpleGrid cols={{ base: 2, xs: 4, lg: 8 }} spacing="xs" verticalSpacing="xs">
@@ -110,9 +163,10 @@ export function RulesPanel({ house, rules, entrances = [] }: { house: House; rul
                 <NumberInput size="xs" label={t('admin.stock.entranceTo')} value={d.entranceTo} onChange={(v) => set(i, { entranceTo: v })}
                   allowDecimal={false} allowNegative={false} min={1} max={50} placeholder="—" />
               </SimpleGrid>
+              {ruleError(i) && <Text size="xs" c="red" role="alert">{ruleError(i)}</Text>}
               <RuleExceptions value={d.exceptions} onChange={(exceptions) => set(i, { exceptions })}
-                withEntrances={d.entranceFrom !== '' || d.entranceTo !== ''}
-                defaults={{ entrance: d.entranceFrom, floor: num(d.floorFrom) === 0 ? 1 : d.floorFrom,
+                withEntrances={d.entranceFrom !== '' || d.entranceTo !== ''} errors={exceptionErrors(i)}
+                defaults={{ entrance: d.entranceFrom, floor: d.floorFrom,
                   count: Number.isFinite(num(d.perFloor)) ? Math.max(0, num(d.perFloor) - 1) : 0 }} />
               </Stack>
               <ActionIcon variant="subtle" color="red" aria-label={t('admin.stock.removeRule')} onClick={() => setDrafts((ds) => ds.filter((_, j) => j !== i))} mt={21}>
@@ -121,10 +175,10 @@ export function RulesPanel({ house, rules, entrances = [] }: { house: House; rul
             </Group>
           </Paper>
         ))}
-        <Text size="sm" data-testid="rule-summary">
-          {parts.length > 0 ? t('admin.stock.summary', { list: parts.join(' · ') }) : t('admin.stock.summaryEmpty')}
+        <Text size="sm" data-testid="rule-summary" c={anyProblem ? 'red' : undefined}>
+          {anyProblem ? t('admin.stock.fixRows') : parts.length > 0 ? t('admin.stock.summary', { list: parts.join(' · ') }) : t('admin.stock.summaryEmpty')}
         </Text>
-        {ranges.length > 0 && (
+        {ranges.length > 0 && !anyProblem && (
           <Text size="sm" data-testid="entrance-ranges">
             <Text span size="sm" c="dimmed">{`${t('admin.stock.ranges')}: `}</Text>
             {ranges.map((r, i) => (
@@ -137,14 +191,14 @@ export function RulesPanel({ house, rules, entrances = [] }: { house: House; rul
         )}
         {apply.error && !plan && (
           <Alert color="red" p="xs">
-            {overlap ? `${t('validation.overlap')}: ${apply.error?.details.number ?? ''}` : (message ?? fields.rules)}
+            {overlap ? `${t('validation.overlap')}: ${apply.error?.details.number ?? ''}` : `${where}${message ?? fields.rules ?? ''}`}
           </Alert>
         )}
         <Group gap="xs">
           <Button variant="default" size="sm" leftSection={<IconPlus size={16} />} onClick={() => setDrafts((ds) => [...ds, nextRule(ds)])}>
             {t('admin.stock.addRule')}
           </Button>
-          <Button size="sm" leftSection={<IconEye size={16} />} onClick={preview} loading={apply.isPending && !plan} disabled={!ready}>
+          <Button size="sm" leftSection={<IconEye size={16} />} onClick={preview} loading={apply.isPending && !plan} disabled={!ready || anyProblem}>
             {t('admin.stock.preview')}
           </Button>
         </Group>

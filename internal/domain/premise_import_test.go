@@ -81,7 +81,7 @@ func TestParseImportUkrainianHeaderAndTypes(t *testing.T) {
 }
 
 func TestParseImportCellErrors(t *testing.T) {
-	rows := parse(t, "number,floor,type,area_total,area_living,rooms\n1,0,garage,abc,45.555,x\n2,201,apartment,0,,51\n3,−2,apartment,,,\n")
+	rows := parse(t, "number,floor,type,area_total,area_living,rooms\n1,-201,garage,abc,45.555,x\n2,201,apartment,0,,51\n3,−2,apartment,,,\n")
 	want := map[string]string{"floor": "out_of_range", "type": "invalid", "areaTotal": "invalid", "areaLiving": "invalid", "rooms": "invalid"}
 	for k, v := range want {
 		if rows[0].Errors[k] != v {

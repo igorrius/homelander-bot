@@ -57,11 +57,10 @@ export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved =
   const trimmed = number.trim()
   const taken = trimmed !== '' && siblings.some((p) => p.number === trimmed && p.id !== premise?.id)
   const floorValue = floor === '' ? null : Number(floor)
-  const floorBad = floorValue === 0
   const total = numberToArea(areaTotal)
   const living = numberToArea(areaLiving)
   const livingBad = card && total !== null && living !== null && living > total
-  const blocked = taken || floorBad || livingBad || trimmed === ''
+  const blocked = taken || livingBad || trimmed === ''
   const done = () => {
     notifications.show({ message: t('admin.stock.saved'), color: 'green' })
     onDone()
@@ -84,7 +83,7 @@ export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved =
           <TextInput label={t('admin.stock.number')} value={number} onChange={(e) => setNumber(e.currentTarget.value)} data-autofocus
             error={taken ? t('admin.stock.numberTaken') : fields.number} maxLength={16} miw={0} />
           <NumberInput label={t('admin.stock.floor')} value={floor} onChange={setFloor} allowDecimal={false} min={-200} max={200}
-            error={floorBad ? t('validation.out_of_range') : fields.floor} miw={0} />
+            error={fields.floor} miw={0} />
         </Group>
         <Group grow align="flex-start" gap="xs" wrap="nowrap">
           {entrances.length > 0 && (

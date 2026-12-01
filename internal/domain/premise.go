@@ -58,7 +58,7 @@ type Premise struct {
 	ID int64
 	// HouseID is the premise's house; 0 = it belongs to the whole community.
 	HouseID int64
-	Floor   *int // never 0; nil = not known (migrated)
+	Floor   *int // 0 is a ground or basement floor; nil = not known (migrated)
 	// EntranceID is the premise's entrance (one of its house's); nil = none.
 	EntranceID *int64
 	// EntranceNumber and EntranceName are read with the premise; the generator
@@ -83,7 +83,7 @@ type Premise struct {
 	Residents int
 }
 
-// PremiseRule makes a house's premises: floors FloorFrom..FloorTo (0 skipped),
+// PremiseRule makes a house's premises: floors FloorFrom..FloorTo (0 included),
 // PerFloor premises each, numbered Prefix + Start, Start+1, … floor by floor
 // upwards. With entrances (EntranceFrom..EntranceTo, 0 = none) it numbers
 // entrance by entrance, each bottom to top, continuing between them. An
@@ -156,36 +156,46 @@ func cleanNumber(n string) (string, string) {
 	return n, ""
 }
 
-func validFloor(f *int) bool { return f == nil || (*f != 0 && *f >= -MaxFloor && *f <= MaxFloor) }
+func validFloor(f *int) bool { return f == nil || (*f >= -MaxFloor && *f <= MaxFloor) }
 
 func checkRule(r PremiseRule) bool {
 	entrances := (r.EntranceFrom == 0 && r.EntranceTo == 0) ||
 		(r.EntranceFrom >= 1 && r.EntranceFrom <= r.EntranceTo && r.EntranceTo <= MaxEntrance)
 	return entrances && r.Type.Valid() && r.PerFloor >= 1 && r.PerFloor <= maxPerFloor && r.FloorFrom <= r.FloorTo &&
-		r.FloorFrom >= -MaxFloor && r.FloorTo <= MaxFloor && (r.FloorFrom != 0 || r.FloorTo != 0) &&
+		r.FloorFrom >= -MaxFloor && r.FloorTo <= MaxFloor &&
 		r.Start >= 0 && r.Start < maxPremiseNumbers && utf8.RuneCountInString(r.Prefix) <= maxRulePrefix &&
 		len(r.Exceptions) <= maxExceptions
 }
 
 type place struct{ entrance, floor int }
 
-// ruleExceptions returns a rule's exceptions by entrance and floor, and the
-// problem with them: "out_of_range" for one outside the rule's entrances and
-// floors, "duplicate" for two on one place.
-func ruleExceptions(r PremiseRule) (map[place]int, string) {
+// ruleExceptions returns a rule's exceptions by entrance and floor, or the
+// problem with one and its index: "out_of_range" for one outside the rule's
+// entrances and floors, "duplicate" for two on one place.
+func ruleExceptions(r PremiseRule) (map[place]int, string, int) {
 	out := make(map[place]int, len(r.Exceptions))
-	for _, e := range r.Exceptions {
+	for i, e := range r.Exceptions {
 		inEntrances := (e.Entrance == 0 && r.EntranceFrom == 0) || (r.EntranceFrom != 0 && e.Entrance >= r.EntranceFrom && e.Entrance <= r.EntranceTo)
-		if !inEntrances || e.Floor == 0 || e.Floor < r.FloorFrom || e.Floor > r.FloorTo || e.Count < 0 || e.Count > maxPerFloor {
-			return nil, "out_of_range"
+		if !inEntrances || e.Floor < r.FloorFrom || e.Floor > r.FloorTo || e.Count < 0 || e.Count > maxPerFloor {
+			return nil, "out_of_range", i
 		}
 		k := place{e.Entrance, e.Floor}
 		if _, dup := out[k]; dup {
-			return nil, "duplicate"
+			return nil, "duplicate", i
 		}
 		out[k] = e.Count
 	}
-	return out, ""
+	return out, "", 0
+}
+
+// ruleError is a problem with rule i (0-based) and, when exception >= 0, with
+// that exception of it; the details name both 1-based for the panel.
+func ruleError(code string, i, exception int) error {
+	d := map[string]string{"rule": strconv.Itoa(i + 1)}
+	if exception >= 0 {
+		d["exception"] = strconv.Itoa(exception + 1)
+	}
+	return &ValidationError{Fields: map[string]string{"rules": code}, Details: d}
 }
 
 // RuleEntrances returns the entrance numbers a rule numbers through: none
@@ -206,22 +216,23 @@ func RuleEntrances(r PremiseRule) []int {
 // entrances one after another (each bottom to top), or the floors alone when
 // it has none; an exception sets how many premises one entrance's floor has.
 // A rule or exception out of bounds is "rules: out_of_range", two exceptions
-// for one place "rules: duplicate"; two rules making one number is
-// "rules: overlap" with that number in the details.
+// for one place "rules: duplicate", with the rule (and exception) in the
+// details, 1-based; two rules making one number is "rules: overlap" with that
+// number in the details.
 func GenerateStock(rules []PremiseRule, skips map[int64][]string) ([]Premise, error) {
 	if len(rules) > maxRules {
 		return nil, &ValidationError{Fields: map[string]string{"rules": "too_many"}}
 	}
 	var out []Premise
 	seen := map[string]bool{}
-	for _, r := range rules {
+	for i, r := range rules {
 		r.Prefix = strings.TrimSpace(r.Prefix)
 		if !checkRule(r) {
-			return nil, &ValidationError{Fields: map[string]string{"rules": "out_of_range"}}
+			return nil, ruleError("out_of_range", i, -1)
 		}
-		exceptions, problem := ruleExceptions(r)
+		exceptions, problem, bad := ruleExceptions(r)
 		if problem != "" {
-			return nil, &ValidationError{Fields: map[string]string{"rules": problem}}
+			return nil, ruleError(problem, i, bad)
 		}
 		entrances := RuleEntrances(r)
 		if entrances == nil {
@@ -230,9 +241,6 @@ func GenerateStock(rules []PremiseRule, skips map[int64][]string) ([]Premise, er
 		n := r.Start
 		for _, e := range entrances {
 			for f := r.FloorFrom; f <= r.FloorTo; f++ {
-				if f == 0 {
-					continue
-				}
 				count, ok := exceptions[place{e, f}]
 				if !ok {
 					count = r.PerFloor

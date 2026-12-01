@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { ApplyPlan } from '../../../api/stock'
 import type { Premise } from '../../../api/types'
 import { useApiErrors } from '../../../lib/errors'
-import { premiseEntrance, premiseLabel } from '../../../lib/premises'
+import { floorText, premiseEntrance, premiseLabel } from '../../../lib/premises'
 
 const pageSize = 20
 
@@ -35,7 +35,7 @@ export function ApplyPreview({ plan, busy, error, onClose, onApply }: {
   const { t } = useTranslation()
   const { message } = useApiErrors(error)
   if (!plan) return <Modal opened={false} onClose={onClose} />
-  const where = (p: Premise) => [premiseLabel(t, p), premiseEntrance(t, p), p.floor !== null ? t('admin.stock.floorLabel', { n: p.floor }) : '']
+  const where = (p: Premise) => [premiseLabel(t, p), premiseEntrance(t, p), p.floor !== null ? floorText(t, p.floor) : '']
     .filter(Boolean).join(' · ')
   const change = (c: ApplyPlan['update'][number]) => {
     const parts: string[] = []
