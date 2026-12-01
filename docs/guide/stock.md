@@ -88,6 +88,11 @@ with one exception under it: entrance **2** · floor **1** · **1** premise.
 
 Numbers by entrance: entrance 1: 1–10, entrance 2: 11–19, entrance 3: 20–29, entrance 4: 30–39.
 
+![A house with four entrances: one rule, one exception, and the numbers of each entrance](/screenshots/en/admin-stock-entrances-light.webp){.shot .light-only}
+![A house with four entrances: one rule, one exception, and the numbers of each entrance](/screenshots/en/admin-stock-entrances-dark.webp){.shot .dark-only}
+![The entrances scroll sideways on a phone](/screenshots/en/admin-stock-entrances-phone-light.webp){.shot .phone .light-only}
+![The entrances scroll sideways on a phone](/screenshots/en/admin-stock-entrances-phone-dark.webp){.shot .phone .dark-only}
+
 ## Apply
 
 **Preview changes** compares what the rules make with the house's premises, by number:

@@ -89,6 +89,11 @@
 
 Номери за підʼїздами: підʼїзд 1: 1–10, підʼїзд 2: 11–19, підʼїзд 3: 20–29, підʼїзд 4: 30–39.
 
+![Будинок із чотирма підʼїздами: одне правило, один виняток і номери кожного підʼїзду](/screenshots/uk/admin-stock-entrances-light.webp){.shot .light-only}
+![Будинок із чотирма підʼїздами: одне правило, один виняток і номери кожного підʼїзду](/screenshots/uk/admin-stock-entrances-dark.webp){.shot .dark-only}
+![На телефоні підʼїзди гортаються вбік](/screenshots/uk/admin-stock-entrances-phone-light.webp){.shot .phone .light-only}
+![На телефоні підʼїзди гортаються вбік](/screenshots/uk/admin-stock-entrances-phone-dark.webp){.shot .phone .dark-only}
+
 ## Застосування {#apply}
 
 **Переглянути зміни** порівнює те, що створюють правила, з наявними приміщеннями будинку за
