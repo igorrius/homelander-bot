@@ -32,13 +32,13 @@ export function RuleExceptions({ value, onChange, withEntrances, defaults }: {
       )}
       {value.map((x, i) => (
         <Group key={i} align="flex-end" gap="xs" wrap="nowrap" data-testid="rule-exception">
-          <SimpleGrid cols={withEntrances ? 3 : 2} spacing="xs" style={{ flex: 1, minWidth: 0 }} maw={withEntrances ? 420 : 280}>
+          <SimpleGrid cols={withEntrances ? 3 : 2} spacing="xs" style={{ flex: 1, minWidth: 0 }} maw={withEntrances ? 330 : 220}>
             {withEntrances && (
-              <NumberInput size="xs" label={t('admin.stock.entrance')} value={x.entrance} onChange={(v) => set(i, { entrance: v })}
+              <NumberInput size="xs" label={i === 0 ? t('admin.stock.entrance') : undefined} aria-label={t('admin.stock.entrance')} value={x.entrance} onChange={(v) => set(i, { entrance: v })}
                 allowDecimal={false} allowNegative={false} min={1} max={50} />
             )}
-            <NumberInput size="xs" label={t('admin.stock.floor')} value={x.floor} onChange={(v) => set(i, { floor: v })} allowDecimal={false} min={-200} max={200} />
-            <NumberInput size="xs" label={t('admin.stock.exceptionCount')} value={x.count} onChange={(v) => set(i, { count: v })}
+            <NumberInput size="xs" label={i === 0 ? t('admin.stock.floor') : undefined} aria-label={t('admin.stock.floor')} value={x.floor} onChange={(v) => set(i, { floor: v })} allowDecimal={false} min={-200} max={200} />
+            <NumberInput size="xs" label={i === 0 ? t('admin.stock.exceptionCount') : undefined} aria-label={t('admin.stock.exceptionCount')} value={x.count} onChange={(v) => set(i, { count: v })}
               allowDecimal={false} allowNegative={false} min={0} max={100} />
           </SimpleGrid>
           <ActionIcon variant="subtle" color="red" aria-label={t('admin.stock.removeException')} mb={2}

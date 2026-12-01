@@ -33,18 +33,30 @@ function startDemo(lang, port) {
   return { proc, ready }
 }
 
-async function api(demo, path) {
+async function api(demo, path, method = 'GET', body = undefined) {
   const c = demo.admin
-  const r = await fetch(demo.url + '/api/v1' + path, { headers: { Cookie: `${c.name}=${c.value}` } })
-  if (!r.ok) throw new Error(`${path}: ${r.status}`)
+  const r = await fetch(demo.url + '/api/v1' + path, {
+    method, headers: { Cookie: `${c.name}=${c.value}`, 'Content-Type': 'application/json', 'X-Requested-With': 'homelander' }, body: body && JSON.stringify(body),
+  })
+  if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${await r.text()}`)
   return r.json()
+}
+
+/** A big house made for the check: eight entrances of nine floors, four flats a floor, two exceptions. */
+async function wideHouse(demo) {
+  const h = await api(demo, '/admin/houses', 'POST', { name: 'Layout 8', address: '', floors: 9, sortOrder: 99 })
+  const rule = { floorFrom: 1, floorTo: 9, perFloor: 4, type: 'apartment', prefix: '', start: 1, entranceFrom: 1, entranceTo: 8,
+    exceptions: [{ entrance: 3, floor: 1, count: 2 }, { entrance: 6, floor: 1, count: 0 }] }
+  await api(demo, `/admin/houses/${h.id}/premises/apply`, 'POST', { rules: [rule] })
+  return h
 }
 
 /** The pages to check, with the ids of the demo's houses, a lived-in premise and a resident. */
 async function shotsFor(demo) {
   const houses = await api(demo, '/admin/houses')
   const byKind = (k) => houses.filter((h) => h.kind === k)
-  const [h1, h2, h3] = byKind('residential')
+  const [h1, h2, h3, h4] = byKind('residential')
+  const wide = await wideHouse(demo)
   const parking = byKind('other')[0]
   const lived = (await api(demo, '/admin/premises?occupied=true&pageSize=1')).items[0]
   const unset = (await api(demo, '/admin/premises?area=missing&pageSize=1')).items[0]
@@ -90,6 +102,28 @@ async function shotsFor(demo) {
         await page.locator('[data-testid^=preview-]:not([data-disabled]):not([disabled])').first().click()
         await page.waitForTimeout(400)
       } },
+    // Houses with entrances: four (the demo's, one flat on floor 1 of entrance 2) and eight.
+    { name: 'stock-entrances', who: 'admin', path: `/admin/stock/${h4.id}` },
+    { name: 'stock-entrances-8', who: 'admin', path: `/admin/stock/${wide.id}` },
+    { name: 'stock-entrance-rename', who: 'admin', path: `/admin/stock/${h4.id}`, popover: true,
+      act2: async (page) => {
+        await page.locator('[role=grid] [role=columnheader] button').nth(1).click()
+        await page.getByTestId('entrance-popover').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'stock-entrance-popover', who: 'admin', path: `/admin/stock/${h4.id}`, popover: true,
+      act2: async (page) => {
+        // A flat in the last entrance, on the top floor.
+        await page.locator('[role=grid] [role=row]').nth(1).locator('[role=gridcell]').last().locator('button').first().click()
+        await page.waitForTimeout(400)
+      } },
+    { name: 'stock-entrances-8-rules', who: 'admin', path: `/admin/stock/${wide.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('entrance-ranges').scrollIntoViewIfNeeded()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'stock-list-entrances', who: 'admin', path: `/admin/stock/list?house=${h4.id}` },
+    { name: 'house-entrances', who: 'admin', path: `/admin/houses/${h4.id}` },
     { name: 'stock-list', who: 'admin', path: '/admin/stock/list' },
     { name: 'stock-areas', who: 'admin', path: '/admin/stock/areas' },
     { name: 'stock-import', who: 'admin', path: '/admin/stock/import' },

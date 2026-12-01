@@ -222,7 +222,7 @@ describe('Housing stock', () => {
       'GET /admin/premises': { body: { items: stockB.premises, total: 3 } } })
     const { user } = renderApp('/admin/stock/list')
     expect(await screen.findByRole('columnheader', { name: uk.admin.premises.entrance })).toBeInTheDocument()
-    expect(screen.getAllByRole('cell', { name: "під'їзд 1" })).toHaveLength(2)
+    expect(screen.getAllByRole('cell', { name: "Під'їзд 1" })).toHaveLength(2)
     expect(screen.queryByRole('combobox', { name: uk.admin.premises.entrance })).not.toBeInTheDocument()
     await choose(user, uk.admin.premises.house, 'House B')
     await choose(user, uk.admin.premises.entrance, 'Секція Б')

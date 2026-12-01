@@ -10,7 +10,7 @@ import { premiseTypes, type PremiseType } from '../../../api/types'
 import { EmptyState } from '../../../components/EmptyState'
 import { formatArea } from '../../../lib/area'
 import { errorText } from '../../../lib/errors'
-import { entranceLabel, orderedHouses, premiseEntrance, premiseLabel } from '../../../lib/premises'
+import { entranceLabel, orderedHouses, premiseLabel } from '../../../lib/premises'
 import { light, strong, typeColor } from './colors'
 import { StockHeader } from './StockHeader'
 
@@ -140,7 +140,7 @@ export function PremisesListPage() {
                       <Anchor component={Link} to={`/admin/premises/${p.id}`} aria-label={premiseLabel(t, p)}>{p.number}</Anchor>
                     </Table.Td>
                     <Table.Td>{p.houseName || t('premise.common')}</Table.Td>
-                    {withEntrances && <Table.Td style={{ whiteSpace: 'nowrap' }}>{premiseEntrance(t, p) || '—'}</Table.Td>}
+                    {withEntrances && <Table.Td style={{ whiteSpace: 'nowrap' }}>{p.entranceNumber ? entranceLabel(t, { number: p.entranceNumber, name: p.entranceName }) : '—'}</Table.Td>}
                     <Table.Td>{p.floor ?? '—'}</Table.Td>
                     <Table.Td>
                       <Badge variant="light" style={{ background: light(typeColor[p.type]), color: strong(typeColor[p.type]) }}>

@@ -1,7 +1,7 @@
 import { ActionIcon, Alert, Button, Card, Group, NumberInput, Paper, Select, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconEye, IconPlus, IconTrash } from '@tabler/icons-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useApplyRules, type ApplyPlan } from '../../../api/stock'
 import { premiseTypes, type Entrance, type House, type PremiseRule, type PremiseType } from '../../../api/types'
@@ -95,7 +95,7 @@ export function RulesPanel({ house, rules, entrances = [] }: { house: House; rul
         {drafts.length === 0 && <Text size="sm">{t('admin.stock.noRules')}</Text>}
         {drafts.map((d, i) => (
           <Paper key={i} withBorder p="xs" data-testid="rule-row">
-            <Group align="flex-end" gap="xs" wrap="nowrap">
+            <Group align="flex-start" gap="xs" wrap="nowrap">
               <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
               <SimpleGrid cols={{ base: 2, xs: 4, lg: 8 }} spacing="xs" verticalSpacing="xs">
                 <NumberInput size="xs" label={t('admin.stock.floorFrom')} value={d.floorFrom} onChange={(v) => set(i, { floorFrom: v })} allowDecimal={false} min={-200} max={200} />
@@ -115,7 +115,7 @@ export function RulesPanel({ house, rules, entrances = [] }: { house: House; rul
                 defaults={{ entrance: d.entranceFrom, floor: num(d.floorFrom) === 0 ? 1 : d.floorFrom,
                   count: Number.isFinite(num(d.perFloor)) ? Math.max(0, num(d.perFloor) - 1) : 0 }} />
               </Stack>
-              <ActionIcon variant="subtle" color="red" aria-label={t('admin.stock.removeRule')} onClick={() => setDrafts((ds) => ds.filter((_, j) => j !== i))} mb={2}>
+              <ActionIcon variant="subtle" color="red" aria-label={t('admin.stock.removeRule')} onClick={() => setDrafts((ds) => ds.filter((_, j) => j !== i))} mt={21}>
                 <IconTrash size={16} />
               </ActionIcon>
             </Group>
@@ -127,7 +127,12 @@ export function RulesPanel({ house, rules, entrances = [] }: { house: House; rul
         {ranges.length > 0 && (
           <Text size="sm" data-testid="entrance-ranges">
             <Text span size="sm" c="dimmed">{`${t('admin.stock.ranges')}: `}</Text>
-            {ranges.join(' · ')}
+            {ranges.map((r, i) => (
+              <Fragment key={i}>
+                {i > 0 && ' · '}
+                <span style={{ whiteSpace: 'nowrap' }}>{r}</span>
+              </Fragment>
+            ))}
           </Text>
         )}
         {apply.error && !plan && (
