@@ -8,6 +8,7 @@ import { ballotsPageSize, usePoll, usePollAction, usePollBallots, useUpdatePoll,
 import type { DeliveryState } from '../../api/types'
 import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
+import { DateTimeInput } from '../../components/DateTimeInput'
 import { PageHeader } from '../../components/PageHeader'
 import { PollResults } from '../../components/PollResults'
 import { percent } from '../../lib/percent'
@@ -170,8 +171,8 @@ function OpenEdits({ poll }: { poll: AdminPoll }) {
         <Text size="xs" c="dimmed">{t('admin.polls.page.frozenHint')}</Text>
         <Textarea label={t('admin.polls.form.description')} value={description} onChange={(e) => setDescription(e.currentTarget.value)} autosize minRows={2}
           error={fields.description} />
-        <TextInput type="datetime-local" label={t('admin.polls.page.extend')} description={t('admin.polls.page.extendHint')} value={endsAt} maw={280}
-          onChange={(e) => setEndsAt(e.currentTarget.value)} error={fields.endsAt} />
+        <DateTimeInput label={t('admin.polls.page.extend')} description={t('admin.polls.page.extendHint')} value={endsAt} maw={280}
+          onChange={setEndsAt} error={fields.endsAt} />
         <Switch label={t('admin.polls.form.liveResults')} checked={liveResults} disabled={poll.liveResults} onChange={(e) => setLiveResults(e.currentTarget.checked)} />
         {poll.count === 'apartment' && (
           <Switch label={t('admin.polls.form.openVote')} checked={openVote} disabled={poll.openVote} onChange={(e) => setOpenVote(e.currentTarget.checked)} />

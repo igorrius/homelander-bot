@@ -45,9 +45,9 @@ switch on **Important ⚠️** before publishing:
   chat it goes to. In groups and forums the bot needs the **Pin messages** right (see
   [Telegram bot setup](../telegram-bot-setup.md#3-rights-per-chat)); without it the copy is still
   sent, and **Delivery to Telegram** says why it was not pinned.
-- **Relevant until** (optional): at that time the post unpins itself everywhere. Without a date it
-  stays pinned until you press **Unpin everywhere** on the post. Deleting a pinned post unpins it
-  too.
+- **Relevant until** (optional, date and time as the interface writes them, or from the calendar button):
+  at that time the post unpins itself everywhere. Without a date it stays pinned until you press
+  **Unpin everywhere** on the post. Deleting a pinned post unpins it too.
 - In the cabinet the post is highlighted and stands first under **Latest news** while it is pinned.
 - **Important** can't change after publishing; **Relevant until** can, while the post is pinned.
 - **Pinned in Telegram** on the post lists where each copy is pinned and when it was unpinned. The

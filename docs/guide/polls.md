@@ -28,7 +28,7 @@ a poll is not a legally binding general meeting of a residents' association.
 | **Entrances** | Shown once any house has [entrances](stock.md#entrances). Residents of the chosen houses **and** of the chosen entrances vote: living in either is enough. With neither chosen, everyone does. This decides only who votes; where the poll is announced is still chosen with **Announce in chats**. |
 | **How votes count** | **1 apartment = 1 vote**: each premise votes once; anyone registered in it may vote and the last vote counts. **1 person = 1 vote**: each eligible person votes once. |
 | **Which premises vote** | With 1 apartment = 1 vote: the [premise types](stock.md) that vote. Apartments and non-residential premises by default; parking places and storage rooms vote only when ticked. Common premises (no house) vote only in a poll for every house. |
-| **Ends** | Date and time; at most 90 days after publishing. |
+| **Ends** | Date and time, typed the way the interface writes them (12/15/2026 6:00 PM in English, 15.12.2026 18:00 in Ukrainian) or picked with the calendar button; at most 90 days after publishing. |
 | **Announce in chats** | The chats and topics of these [labels](chats.md#labels) get a pinned announcement. Empty: no chat message, residents still get their ballots. |
 | **Show results while voting** | Off: until the end residents and chats see only the turnout. |
 | **Open vote** | Residents see how each apartment voted (never names), once results show. Only with 1 apartment = 1 vote. |

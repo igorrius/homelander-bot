@@ -215,6 +215,7 @@ describe('FeedPostEditor', () => {
 
   describe('important posts', () => {
     const local = '2026-12-03T18:00'
+    const typed = '03.12.2026 18:00'
     const iso = new Date(local).toISOString()
     // Mantine's label wraps the description too: the name starts with the label.
     const importantField = () => screen.findByRole('switch', { name: (n) => n.startsWith(uk.admin.feed.editor.important) })
@@ -225,7 +226,7 @@ describe('FeedPostEditor', () => {
       pins: [{ chatTitle: 'Our yard', topicTitle: '', pinnedAt: '2026-11-27T12:00:05Z', unpinnedAt: null, error: '' }],
     })
 
-    it('sends important and relevantUntil in UTC from the local datetime input', async () => {
+    it('sends important and relevantUntil in UTC from the date and time typed as dd.mm.yyyy hh:mm', async () => {
       const { calls } = mockApi({
         ...routes,
         'POST /admin/feed/posts': (req) => created(req, { important: true, relevantUntil: iso }),
@@ -235,13 +236,13 @@ describe('FeedPostEditor', () => {
       await user.type(await bodyField(), 'Water')
       expect(screen.queryByLabelText(uk.admin.feed.editor.relevantUntil)).not.toBeInTheDocument()
       await user.click(await importantField())
-      fireEvent.change(await untilField(), { target: { value: local } })
+      await user.type(await untilField(), typed)
       await user.click(screen.getByRole('button', { name: uk.admin.feed.editor.saveDraft }))
       await waitFor(() =>
         expect(callsTo(calls, 'POST /admin/feed/posts')[0]?.body).toEqual({ body: 'Water', imageAssetId: null, labelIds: [1], important: true, relevantUntil: iso }),
       )
       await waitFor(() => expect(currentLocation()).toBe('/admin/modules/feed/posts/5'))
-      expect(await untilField()).toHaveValue(local)
+      expect(await untilField()).toHaveValue(typed)
     })
 
     it('clears relevantUntil with null when the date is emptied', async () => {
@@ -334,9 +335,8 @@ describe('FeedPostEditor', () => {
       const { calls } = mockApi({ ...routes, 'GET /admin/feed/posts/4': { body: draft } })
       const { user } = renderApp('/admin/modules/feed/posts/4')
       const field = await untilField()
-      // The browser reports an unfinished date as an empty value with badInput.
-      Object.defineProperty(field, 'validity', { configurable: true, value: { badInput: true, valid: false } })
-      fireEvent.change(field, { target: { value: '' } })
+      await user.clear(field)
+      await user.type(field, '03.12.2026')
       expect(await screen.findByText(uk.admin.feed.editor.relevantUntilIncomplete)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: uk.admin.feed.editor.saveDraft })).toBeDisabled()
       await user.click(screen.getByRole('button', { name: uk.admin.feed.editor.publish }))
