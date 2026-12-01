@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, FileButton, Grid, Group, Image, Input, Loader, MultiSelect, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core'
+import { Alert, Badge, Button, Card, FileButton, Grid, Group, Image, Input, Loader, MultiSelect, Stack, Switch, Text, Textarea, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconInfoCircle, IconNews, IconPhoto, IconPinnedOff, IconSend, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -11,6 +11,7 @@ import { useMe } from '../../api/public'
 import type { AdminPost, DeliveryState, Label } from '../../api/types'
 import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
+import { DateTimeInput } from '../../components/DateTimeInput'
 import { PageHeader } from '../../components/PageHeader'
 import { reachesSomeone } from '../../lib/chats'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -241,11 +242,11 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
               <Switch label={t('admin.feed.editor.important')} description={t('admin.feed.editor.importantHint')} checked={important}
                 onChange={(e) => setImportant(e.currentTarget.checked)} disabled={published} error={fields.important} />
               {important && (
-                <TextInput type="datetime-local" label={t('admin.feed.editor.relevantUntil')} description={t('admin.feed.editor.relevantUntilHint')}
+                <DateTimeInput label={t('admin.feed.editor.relevantUntil')} description={t('admin.feed.editor.relevantUntilHint')}
                   value={until} disabled={!untilEditable} maw={280}
-                  onChange={(e) => {
-                    setUntil(e.currentTarget.value)
-                    setUntilIncomplete(e.currentTarget.validity.badInput)
+                  onChange={(v, bad) => {
+                    setUntil(v)
+                    setUntilIncomplete(bad)
                   }}
                   error={untilIncomplete ? t('admin.feed.editor.relevantUntilIncomplete') : fields.relevantUntil} />
               )}

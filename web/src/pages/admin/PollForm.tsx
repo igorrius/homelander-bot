@@ -10,6 +10,7 @@ import { useEntrances } from '../../api/stock'
 import { entranceLabel } from '../../lib/premises'
 import { useCreatePoll, useDeletePoll, usePollAction, useUpdatePoll, type AdminPoll, type CountMode, type PollInput, type RuleBase } from '../../api/polls'
 import { ConfirmButton } from '../../components/ConfirmButton'
+import { DateTimeInput } from '../../components/DateTimeInput'
 import { reachesSomeone } from '../../lib/chats'
 import { fromDateTimeLocal, toDateTimeLocal } from '../../lib/datetimeLocal'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -163,8 +164,8 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
         )}
 
         <Title order={3} size="h5" mt="xs">{t('admin.polls.form.when')}</Title>
-        <TextInput type="datetime-local" label={t('admin.polls.form.endsAt')} description={t('admin.polls.form.endsAtHint')} value={endsAt} required
-          maw={280} onChange={(e) => setEndsAt(e.currentTarget.value)} error={fields.endsAt} />
+        <DateTimeInput label={t('admin.polls.form.endsAt')} description={t('admin.polls.form.endsAtHint')} value={endsAt} required
+          maw={280} onChange={setEndsAt} error={fields.endsAt} />
         <MultiSelect label={t('admin.polls.form.labels')} description={t('admin.polls.form.labelsHint')}
           placeholder={labelIds.length === 0 ? t('admin.polls.form.labelsPlaceholder') : undefined}
           data={offeredLabels.map((l) => ({ value: String(l.id), label: l.name }))} value={labelIds} onChange={setLabelIds} clearable error={fields.labelIds} />

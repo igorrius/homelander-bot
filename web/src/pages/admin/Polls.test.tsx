@@ -49,7 +49,7 @@ describe('Polls in the admin panel', () => {
     expect(screen.getByText(uk.admin.polls.form.standardAnswers)).toBeInTheDocument()
     expect(screen.queryByText(/утрима/i)).not.toBeInTheDocument()
     for (const s of ['Власник', 'Орендар']) expect(screen.getByRole('checkbox', { name: s })).toBeChecked()
-    await user.type(screen.getByLabelText(new RegExp(uk.admin.polls.form.endsAt)), '2026-12-10T20:00')
+    await user.type(screen.getByLabelText(new RegExp(uk.admin.polls.form.endsAt)), '10.12.2026 20:00')
     await user.click(screen.getByRole('button', { name: uk.admin.polls.form.saveDraft }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/polls')).toHaveLength(1))
     const body = callsTo(calls, 'POST /admin/polls')[0].body as Record<string, unknown>
@@ -64,7 +64,7 @@ describe('Polls in the admin panel', () => {
       'GET /admin/entrances': { body: [{ id: 3, houseId: 2, houseName: 'House B', number: 2, name: '', premises: 9 }] } })
     const { user } = renderApp('/admin/modules/polls/new')
     await user.type(await screen.findByLabelText(new RegExp(uk.admin.polls.form.question)), 'Paint the hall?')
-    await user.type(screen.getByLabelText(new RegExp(uk.admin.polls.form.endsAt)), '2026-12-10T20:00')
+    await user.type(screen.getByLabelText(new RegExp(uk.admin.polls.form.endsAt)), '10.12.2026 20:00')
     const field = await screen.findByRole('combobox', { name: uk.admin.polls.form.entrances })
     await user.click(field)
     await user.click(await screen.findByRole('option', { name: "House B · під'їзд 2" }))
@@ -84,6 +84,21 @@ describe('Polls in the admin panel', () => {
     expect(screen.getByRole('link', { name: uk.admin.polls.page.exportCsv })).toHaveAttribute('href', '/api/v1/admin/polls/7/export.csv')
     // Options are frozen once open: no option inputs.
     expect(screen.queryByLabelText(new RegExp(uk.admin.polls.form.question))).not.toBeInTheDocument()
+  })
+
+  it('moves an open poll\'s end, shown and typed as dd.mm.yyyy hh:mm', async () => {
+    const { calls } = mockApi({ ...routes, 'PATCH /admin/polls/7': (req) => ({ body: { ...adminPoll(), ...(req.body as object) } }) })
+    const { user } = renderApp('/admin/modules/polls/7')
+    const field = await screen.findByRole('textbox', { name: uk.admin.polls.page.extend })
+    const shown = new Date('2026-12-05T18:00:00Z')
+    const p2 = (n: number) => String(n).padStart(2, '0')
+    expect(field).toHaveValue(`${p2(shown.getDate())}.${p2(shown.getMonth() + 1)}.${shown.getFullYear()} ${p2(shown.getHours())}:${p2(shown.getMinutes())}`)
+    await user.clear(field)
+    await user.type(field, '07.12.2026 21:30')
+    await user.click(screen.getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/polls/7')).toHaveLength(1))
+    const body = callsTo(calls, 'PATCH /admin/polls/7')[0].body as Record<string, unknown>
+    expect(body.endsAt).toBe(new Date('2026-12-07T21:30').toISOString())
   })
 
   it('cancels an open poll only with a reason', async () => {
