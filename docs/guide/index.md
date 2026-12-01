@@ -29,7 +29,7 @@ The panel lives at `/admin`. The side menu has four groups:
 |---|---|
 | **Overview** | What matters today: new applications, the registration link, setup and backup warnings. |
 | **People** | **Applications**, **Users**, **Houses** |
-| **Community** | **Chats**, **Site**, **Data**, and the pages of modules that are on: **Feed**, **Penalties**, **Pages** |
+| **Community** | **Chats**, **Site**, **Data**, and the pages of modules that are on: **Feed**, **Penalties**, **Pages**, **Property** |
 | **Settings** | **Modules**, **Notifications**, **Backups**, **Residency statuses**, **Audit log** |
 
 The user menu (top right) switches the theme and the language, opens the site and logs you out.
@@ -65,5 +65,7 @@ least one house and one residency status.
 
 - Review **Applications** as they come in ([People and registration](people.md)).
 - Turn on the [modules](modules.md) you want: the feed, pages (house rules) and penalties.
+- Enter owners and their documents, and check new records under **Community → Property**
+  ([Property](property.md)).
 - Look at the **Audit log** now and then: every action of admins, the bot, modules and AI agents is
   there.

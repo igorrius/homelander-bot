@@ -80,6 +80,20 @@ one with residents or votes). Mark a separate parking building or boiler house a
 **Non-residential building** on its house page. Until you do, everything keeps working as before;
 the floor grid just shows the apartments in a row without a floor.
 
+### Property {#property}
+
+The release with the [Property](guide/property.md) module only adds new tables: nothing that
+exists changes, and no residency, vote or premise is touched.
+
+- The module is **on** after the upgrade. Turn it off in **Settings → Modules** if your community
+  will not keep owners and scans.
+- Scans are files in `DOCUMENTS_DIR`, by default `documents/` next to the database (`/data/documents`
+  on Docker and Railway, the volume you already have). Nothing to set.
+- Each scan is backed up once, encrypted, to S3 or to the Telegram backup label. If the Backups page
+  has no encryption key yet, **create one**: until then, documents wait for their backup. See
+  [backups.md → Ownership documents](backups.md#ownership-documents).
+- On Railway, scans grow the volume: see [the volume's size](deploy-railway.md#volume-size).
+
 ## Checking that an image is genuine (optional)
 
 Each release image is signed in GitHub Actions without a stored key. With

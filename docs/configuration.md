@@ -50,6 +50,7 @@ into a file in the repository.
 |---|---|---|
 | `DATABASE_PATH` | `./data/homelander.db` | The SQLite file; its folder is created on start. The Docker image sets `/data/homelander.db` (the volume), so leave it unset there. |
 | `BACKUP_DIR` | `backups/` next to the database | Local folder for backups. |
+| `DOCUMENTS_DIR` | `documents/` next to the database | Folder for the scans of the [Property](guide/property.md) module. Keep it on the same volume as the database (`/data/documents` on Docker and Railway). Each file is backed up once on its own, encrypted; the database backup does not contain them. See [Ownership documents](backups.md#ownership-documents). |
 | `BACKUP_DISABLED` | `false` | `true`: no scheduled backups whatever the panel says (e.g. a staging copy of production data). Manual backups still work. |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | — | An S3-compatible bucket every encrypted backup is copied to. All four are needed once any is set. |
 | `BACKUP_S3_PREFIX` | bucket root | Folder inside the bucket, such as `homelander/`. |
@@ -88,9 +89,10 @@ The same binary runs the service and a few maintenance commands. In the containe
 | `homelander backup` | Takes one backup now with the stored settings. |
 | `homelander backup keygen` | Prints a new age key pair for backup encryption. |
 | `homelander backup list` | Lists backups in the local folder and in S3. |
-| `homelander restore --from <file \| s3:<name> \| s3:latest> [--identity <key file>] --yes` | Restores a backup. Stop the service first. |
+| `homelander restore --from <file \| s3:<name> \| s3:latest> [--identity <key file>] --yes` | Restores a backup. Stop the service first. With S3 set up, also brings back the ownership documents missing on the volume. |
+| `homelander restore documents --from <folder \| s3> [--identity <key file>] --yes` | Brings back the [ownership documents](backups.md#bringing-the-documents-back) missing in `DOCUMENTS_DIR`: from a folder of files saved from the Telegram backup chat, or from S3. |
 
-The maintenance commands need only `DATABASE_PATH`, `BACKUP_DIR` and the `BACKUP_S3_*` variables.
+The maintenance commands need only `DATABASE_PATH`, `BACKUP_DIR`, `DOCUMENTS_DIR` and the `BACKUP_S3_*` variables.
 
 ## Endpoints
 

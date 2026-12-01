@@ -93,7 +93,8 @@ S3-сумісного бакета ([Сховище S3](backups.md#s3-storage)),
 приватну групу Telegram ([Telegram](backups.md#telegram)), або копіюйте папку деінде звичними
 інструментами. Усе про резервні копії й відновлення — у [backups.md](backups.md).
 
-Том `homelander-data` містить усі дані. `docker compose down` його зберігає, а `docker compose down -v`
+Том `homelander-data` містить усі дані: базу, `backups/` і скани модуля
+[Власність](guide/property.md) у `documents/`. `docker compose down` його зберігає, а `docker compose down -v`
 видаляє.
 
 ## Оновлення {#upgrading}
