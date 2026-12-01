@@ -11,15 +11,18 @@ import (
 // residencyDTO is a residency with the names the web shows. HouseID is null
 // (and HouseName "") for a community premise.
 type residencyDTO struct {
-	ID          int64                `json:"id"`
-	PremiseID   int64                `json:"premiseId"`
-	Number      string               `json:"number"`
-	Type        domain.PremiseType   `json:"type"`
-	Floor       *int                 `json:"floor"`
-	HouseID     *int64               `json:"houseId"`
-	HouseName   string               `json:"houseName"`
-	StatusID    int64                `json:"statusId"`
-	StatusNames domain.LocalizedText `json:"statusNames"`
+	ID        int64              `json:"id"`
+	PremiseID int64              `json:"premiseId"`
+	Number    string             `json:"number"`
+	Type      domain.PremiseType `json:"type"`
+	Floor     *int               `json:"floor"`
+	HouseID   *int64             `json:"houseId"`
+	HouseName string             `json:"houseName"`
+	// EntranceNumber is the premise's entrance (null: none); EntranceName "" shows "entrance N".
+	EntranceNumber *int                 `json:"entranceNumber"`
+	EntranceName   string               `json:"entranceName"`
+	StatusID       int64                `json:"statusId"`
+	StatusNames    domain.LocalizedText `json:"statusNames"`
 }
 
 // houseRef is a house id for JSON: null for 0 (community premises).
@@ -177,7 +180,8 @@ func (n *namer) residencies(rs []domain.Residency) []residencyDTO {
 	out := make([]residencyDTO, 0, len(rs))
 	for _, r := range rs {
 		out = append(out, residencyDTO{ID: r.ID, PremiseID: r.PremiseID, Number: r.Number, Type: r.PremiseType, Floor: r.Floor,
-			HouseID: houseRef(r.HouseID), HouseName: n.houses[r.HouseID].Name, StatusID: r.StatusID, StatusNames: n.statuses[r.StatusID].Names})
+			HouseID: houseRef(r.HouseID), HouseName: n.houses[r.HouseID].Name, EntranceNumber: entranceRef(r.EntranceNumber),
+			EntranceName: r.EntranceName, StatusID: r.StatusID, StatusNames: n.statuses[r.StatusID].Names})
 	}
 	return out
 }
