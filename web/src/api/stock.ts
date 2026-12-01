@@ -31,6 +31,8 @@ export interface PremiseQuery {
   floor?: number
   type?: PremiseType
   occupied?: boolean
+  /** An entrance id, or "none" for premises without an entrance. */
+  entrance?: number | 'none'
   /** known: with a total area; missing: without. */
   area?: 'known' | 'missing'
   q?: string
@@ -92,6 +94,8 @@ export interface ImportLine {
 
 export interface ImportResult {
   dryRun: boolean
+  /** Entrances the file's numbers add to their houses (created on Apply). */
+  newEntrances?: { houseId: number; houseName: string; number: number }[]
   created: number
   updated: number
   unchanged: number

@@ -7,6 +7,7 @@ import type { Entrance, Premise, PremiseRule } from '../../../api/types'
 import { callsTo, mockApi } from '../../../test/api'
 import { adminRoutes, adminUser, houses, premiseOf, resident } from '../../../test/fixtures'
 import { currentLocation, renderApp } from '../../../test/render'
+import { choose } from '../../../test/select'
 
 // House A: parking on −1, two apartments on floor 1, 1000 added by hand on floor 3, a migrated 99 without a floor.
 const noEntrances = { entranceFrom: null, entranceTo: null, exceptions: [] }
@@ -214,6 +215,18 @@ describe('Housing stock', () => {
     await user.click(await screen.findByRole('option', { name: uk.premise.type.parking }))
     await waitFor(() => expect(callsTo(calls, 'GET /admin/premises').at(-1)?.query.get('type')).toBe('parking'))
     expect(callsTo(calls, 'GET /admin/premises').at(-1)?.query.get('pageSize')).toBe('20')
+  })
+
+  it('lists the entrance and filters by it in a house with entrances', async () => {
+    const { calls } = mockApi({ ...routes, 'GET /admin/entrances': { body: entrances.map((e) => ({ ...e, houseName: 'House B' })) },
+      'GET /admin/premises': { body: { items: stockB.premises, total: 3 } } })
+    const { user } = renderApp('/admin/stock/list')
+    expect(await screen.findByRole('columnheader', { name: uk.admin.premises.entrance })).toBeInTheDocument()
+    expect(screen.getAllByRole('cell', { name: "під'їзд 1" })).toHaveLength(2)
+    expect(screen.queryByRole('combobox', { name: uk.admin.premises.entrance })).not.toBeInTheDocument()
+    await choose(user, uk.admin.premises.house, 'House B')
+    await choose(user, uk.admin.premises.entrance, 'Секція Б')
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/premises').at(-1)?.query.get('entrance')).toBe('8'))
   })
 
   it('shows a premise card with its residents', async () => {

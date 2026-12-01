@@ -145,6 +145,7 @@ export const adminRoutes = {
   'GET /admin/houses': { body: houses },
   'GET /admin/statuses': { body: statuses },
   'GET /admin/modules': { body: [feedModule()] },
+  'GET /admin/entrances': { body: [] },
 }
 
 /** A feed post as admins see it: a draft by default. */

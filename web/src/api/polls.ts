@@ -40,6 +40,8 @@ export interface AdminPoll {
   maxChoices: number
   /** Empty: every house. */
   houseIds: number[]
+  /** Entrances whose residents vote too (with houses: either); empty with no houses: everyone. */
+  entranceIds?: number[]
   statusIds: number[]
   labelIds: number[]
   /** The premise types that vote in apartment mode. */
@@ -143,6 +145,7 @@ export interface PollInput {
   multiple?: boolean
   maxChoices?: number
   houseIds?: number[]
+  entranceIds?: number[]
   statusIds?: number[]
   labelIds?: number[]
   premiseTypes?: PremiseType[]

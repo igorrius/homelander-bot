@@ -5,12 +5,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { useHouses } from '../../../api/admin'
-import { usePremises, type PremiseQuery } from '../../../api/stock'
+import { useEntrances, usePremises, type PremiseQuery } from '../../../api/stock'
 import { premiseTypes, type PremiseType } from '../../../api/types'
 import { EmptyState } from '../../../components/EmptyState'
 import { formatArea } from '../../../lib/area'
 import { errorText } from '../../../lib/errors'
-import { orderedHouses, premiseLabel } from '../../../lib/premises'
+import { entranceLabel, orderedHouses, premiseEntrance, premiseLabel } from '../../../lib/premises'
 import { light, strong, typeColor } from './colors'
 import { StockHeader } from './StockHeader'
 
@@ -27,12 +27,18 @@ export function PremisesListPage() {
   const type = params.get('type')
   const occupied = params.get('occupied')
   const area = params.get('area')
+  const entrance = params.get('entrance')
+  const allEntrances = useEntrances()
+  // The entrance column shows once any house has entrances; the filter, for a house that has them.
+  const withEntrances = (allEntrances.data ?? []).length > 0
+  const houseEntrances = (allEntrances.data ?? []).filter((e) => String(e.houseId) === house)
   const q: PremiseQuery = {
     q: params.get('q') || undefined,
     house: house === 'common' ? 'common' : house ? Number(house) : undefined,
     floor: params.get('floor') ? Number(params.get('floor')) : undefined,
     type: premiseTypes.includes(type as PremiseType) ? (type as PremiseType) : undefined,
     occupied: occupied === 'true' ? true : occupied === 'false' ? false : undefined,
+    entrance: entrance === 'none' ? 'none' : Number(entrance) > 0 ? Number(entrance) : undefined,
     area: area === 'known' || area === 'missing' ? area : undefined,
     page: Number(params.get('page')) > 0 ? Number(params.get('page')) : 1,
     pageSize,
@@ -44,6 +50,7 @@ export function PremisesListPage() {
       if (value) next.set(key, value)
       else next.delete(key)
       if (key !== 'page') next.delete('page')
+      if (key === 'house') next.delete('entrance')
       return next
     }, { replace: true })
   const searchLater = useDebouncedCallback((v: string) => setParam('q', v.trim() || null), 300)
@@ -52,12 +59,17 @@ export function PremisesListPage() {
   // On a phone the filters fold under a button, so the list starts on the first screen.
   const phone = useMediaQuery('(max-width: 48em)')
   const [filtersOpen, filters] = useDisclosure(false)
-  const active = [house, params.get('floor'), type, occupied, area].filter(Boolean).length
+  const active = [house, entrance, params.get('floor'), type, occupied, area].filter(Boolean).length
   const filterFields = (
     <>
       <Select label={t('admin.premises.house')} placeholder={t('admin.premises.any')} clearable value={house} w={180}
         data={[...orderedHouses(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name })), { value: 'common', label: t('premise.common') }]}
         onChange={(v) => setParam('house', v)} />
+      {houseEntrances.length > 0 && (
+        <Select label={t('admin.premises.entrance')} placeholder={t('admin.premises.any')} clearable value={entrance} w={150}
+          data={[...houseEntrances.map((e) => ({ value: String(e.id), label: entranceLabel(t, e) })), { value: 'none', label: t('premise.noEntrance') }]}
+          onChange={(v) => setParam('entrance', v)} />
+      )}
       <NumberInput label={t('admin.premises.floor')} value={floor} allowDecimal={false} w={100}
         onChange={(v) => {
           setFloor(v)
@@ -111,6 +123,7 @@ export function PremisesListPage() {
                 <Table.Tr>
                   <Table.Th>{t('admin.stock.number')}</Table.Th>
                   <Table.Th>{t('admin.premises.house')}</Table.Th>
+                  {withEntrances && <Table.Th>{t('admin.premises.entrance')}</Table.Th>}
                   <Table.Th>{t('admin.premises.floor')}</Table.Th>
                   <Table.Th>{t('admin.premises.type')}</Table.Th>
                   <Table.Th ta="right">{t('admin.premises.areaTotal')}</Table.Th>
@@ -127,6 +140,7 @@ export function PremisesListPage() {
                       <Anchor component={Link} to={`/admin/premises/${p.id}`} aria-label={premiseLabel(t, p)}>{p.number}</Anchor>
                     </Table.Td>
                     <Table.Td>{p.houseName || t('premise.common')}</Table.Td>
+                    {withEntrances && <Table.Td style={{ whiteSpace: 'nowrap' }}>{premiseEntrance(t, p) || '—'}</Table.Td>}
                     <Table.Td>{p.floor ?? '—'}</Table.Td>
                     <Table.Td>
                       <Badge variant="light" style={{ background: light(typeColor[p.type]), color: strong(typeColor[p.type]) }}>

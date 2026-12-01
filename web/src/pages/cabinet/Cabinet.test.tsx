@@ -50,6 +50,15 @@ describe('Cabinet', () => {
     expect(screen.getByText(uk.cabinet.profile.notLinked)).toBeInTheDocument()
   })
 
+  it('shows the entrance of a home in a house with entrances', async () => {
+    const home = { ...myHome.homes[0], entranceNumber: 2, entranceName: 'Секція Б' }
+    mockApi({ ...residentRoutes, 'GET /me/home': { body: { ...myHome, homes: [home] } } })
+    renderApp('/my')
+    const block = await screen.findByTestId('cabinet-home-11')
+    expect(within(block).getByText(uk.cabinet.myHome.entrance)).toBeInTheDocument()
+    expect(within(block).getByText('Секція Б')).toBeInTheDocument()
+  })
+
   it('has navigation to my home and back to the site', async () => {
     mockApi(residentRoutes)
     const { user } = renderApp('/my')

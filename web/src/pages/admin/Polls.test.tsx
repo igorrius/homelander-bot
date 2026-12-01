@@ -58,6 +58,21 @@ describe('Polls in the admin panel', () => {
     await waitFor(() => expect(currentLocation()).toBe('/admin/modules/polls/9'))
   })
 
+  it('limits a poll to entrances next to houses', async () => {
+    const { calls } = mockApi({ ...routes, 'POST /admin/polls': { status: 201, body: adminPoll({ id: 9, state: 'draft', result: null }) },
+      'GET /admin/polls/9': { body: adminPoll({ id: 9, state: 'draft', result: null }) },
+      'GET /admin/entrances': { body: [{ id: 3, houseId: 2, houseName: 'House B', number: 2, name: '', premises: 9 }] } })
+    const { user } = renderApp('/admin/modules/polls/new')
+    await user.type(await screen.findByLabelText(new RegExp(uk.admin.polls.form.question)), 'Paint the hall?')
+    await user.type(screen.getByLabelText(new RegExp(uk.admin.polls.form.endsAt)), '2026-12-10T20:00')
+    const field = await screen.findByRole('combobox', { name: uk.admin.polls.form.entrances })
+    await user.click(field)
+    await user.click(await screen.findByRole('option', { name: "House B · під'їзд 2" }))
+    await user.click(screen.getByRole('button', { name: uk.admin.polls.form.saveDraft }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/polls')).toHaveLength(1))
+    expect(callsTo(calls, 'POST /admin/polls')[0].body).toMatchObject({ houseIds: [], entranceIds: [3] })
+  }, 20000)
+
   it('shows an open poll: turnout, results, ballots with history, CSV', async () => {
     mockApi(routes)
     renderApp('/admin/modules/polls/7')
