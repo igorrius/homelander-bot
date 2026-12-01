@@ -1413,8 +1413,6 @@
       "problem": "{{field}}: {{reason}}",
       "apply": "Apply",
       "applyHint": "Everything is saved at once, with one entry in the audit log.",
-      "skipHint_one": "{{count}} line with errors will be skipped.",
-      "skipHint_other": "{{count}} lines with errors will be skipped.",
       "nothing": "Nothing to apply: every line is unchanged or has errors.",
       "another": "Another file",
       "done": "Imported: {{created}} created, {{updated}} updated, {{unchanged}} unchanged, {{skipped}} skipped.",
@@ -1429,7 +1427,8 @@
         "notes": "notes",
         "file": "file"
       },
-      "empty": "—"
+      "empty": "—",
+      "skipHint": "Lines with errors: {{count}}. They will be skipped; the rest is saved."
     }
   },
   "notFound": {
