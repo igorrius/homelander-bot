@@ -16,6 +16,16 @@ const (
 	ActPremiseUpdated       = "premise.updated"
 	ActPremiseDeleted       = "premise.deleted"
 	ActPremisesRulesApplied = "premises.rules_applied"
+	ActPremisesImported     = "premises.imported"
+)
+
+// PremisesTarget is the audit target of changes to the whole stock (an import).
+const PremisesTarget = "premises"
+
+// Limits of areas and rooms: areas in hundredths of m² (0,01 … 100 000 m²).
+const (
+	MaxPremiseArea  = 10_000_000
+	MaxPremiseRooms = 50
 )
 
 // PremiseTarget is the audit target of a premise.
@@ -28,7 +38,7 @@ const StockOwner = "core:premises"
 // PremisesStatsKey is the public data item with premise counts by type.
 const PremisesStatsKey = "premises.stats"
 
-const premisesStatsDescription = "Premises by type per house and in total (counts only). Kept by the housing stock."
+const premisesStatsDescription = "Premises by type per house and in total (counts and total area in m² only). Kept by the housing stock."
 
 var premisesStatsColumns = []DataColumn{
 	{Name: "scope", Label: "Row", Type: DataText}, // house, community or total
@@ -39,6 +49,7 @@ var premisesStatsColumns = []DataColumn{
 	{Name: "parking", Label: "Parking places", Type: DataNumber},
 	{Name: "storage", Label: "Storage rooms", Type: DataNumber},
 	{Name: "total", Label: "Total", Type: DataNumber},
+	{Name: "area_total", Label: "Total area, m²", Type: DataNumber},
 }
 
 // StockService keeps the housing stock: premises, the rules that make them,
@@ -66,6 +77,35 @@ type PremiseInput struct {
 	Number     *string
 	Type       *PremiseType
 	Notes      *string
+	// Areas in hundredths of m²; nil keeps, Clear* sets to not known.
+	AreaTotal       *int64
+	AreaLiving      *int64
+	Rooms           *int
+	ClearAreaTotal  bool
+	ClearAreaLiving bool
+	ClearRooms      bool
+}
+
+// applyAreas sets the areas and rooms the input carries.
+func (in PremiseInput) applyAreas(p *Premise) {
+	switch {
+	case in.ClearAreaTotal:
+		p.AreaTotal = nil
+	case in.AreaTotal != nil:
+		p.AreaTotal = ptrTo(*in.AreaTotal)
+	}
+	switch {
+	case in.ClearAreaLiving:
+		p.AreaLiving = nil
+	case in.AreaLiving != nil:
+		p.AreaLiving = ptrTo(*in.AreaLiving)
+	}
+	switch {
+	case in.ClearRooms:
+		p.Rooms = nil
+	case in.Rooms != nil:
+		p.Rooms = ptrTo(*in.Rooms)
+	}
 }
 
 // PremiseHit is a premise found by the registration search.
@@ -105,9 +145,15 @@ func (s *StockService) Refresh(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	areas, err := s.R.Premises.AreaByHouse(ctx)
+	if err != nil {
+		return err
+	}
 	total := map[PremiseType]int{}
-	row := func(scope, house string, c map[PremiseType]int) DataRow {
-		cells := map[string]json.RawMessage{"scope": jsonString(scope), "house": jsonString(house)}
+	var totalArea int64
+	row := func(scope, house string, c map[PremiseType]int, area int64) DataRow {
+		cells := map[string]json.RawMessage{"scope": jsonString(scope), "house": jsonString(house),
+			"area_total": json.RawMessage(SquareMetres(area))}
 		sum := 0
 		for _, t := range PremiseTypes {
 			cells[string(t)] = json.RawMessage(strconv.Itoa(c[t]))
@@ -123,15 +169,53 @@ func (s *StockService) Refresh(ctx context.Context) error {
 		}
 	}
 	for _, h := range houses {
-		rows = append(rows, row("house", h.Name, counts[h.ID]))
+		rows = append(rows, row("house", h.Name, counts[h.ID], areas[h.ID].Total))
 		add(counts[h.ID])
+		totalArea += areas[h.ID].Total
 	}
 	if len(counts[0]) > 0 {
-		rows = append(rows, row("community", "", counts[0]))
+		rows = append(rows, row("community", "", counts[0], areas[0].Total))
 		add(counts[0])
+		totalArea += areas[0].Total
 	}
-	rows = append(rows, row("total", "", total))
+	rows = append(rows, row("total", "", total, totalArea))
 	return s.Data.ReplaceOwnedRows(ctx, StockOwner, PremisesStatsKey, rows)
+}
+
+// SquareMetres writes hundredths of m² as m² with at most two decimals: 4550 → "45.5".
+func SquareMetres(hundredths int64) string {
+	return strconv.FormatFloat(float64(hundredths)/100, 'f', -1, 64)
+}
+
+// HouseArea is the area statistics of one house (HouseID 0: the community premises).
+type HouseArea struct {
+	HouseID   int64
+	HouseName string
+	AreaStats
+}
+
+// Areas returns area statistics per active house in their order, then the
+// community premises when there are any, and the total of those.
+func (s *StockService) Areas(ctx context.Context) ([]HouseArea, AreaStats, error) {
+	var total AreaStats
+	houses, err := s.R.Houses.List(ctx, false)
+	if err != nil {
+		return nil, total, err
+	}
+	areas, err := s.R.Premises.AreaByHouse(ctx)
+	if err != nil {
+		return nil, total, err
+	}
+	out := make([]HouseArea, 0, len(houses)+1)
+	for _, h := range houses {
+		out = append(out, HouseArea{h.ID, h.Name, areas[h.ID]})
+		total.Add(areas[h.ID])
+	}
+	if a, ok := areas[0]; ok && a.Premises > 0 {
+		out = append(out, HouseArea{0, "", a})
+		total.Add(a)
+	}
+	return out, total, nil
 }
 
 // HouseStock returns a house's rules and premises (houseID 0: community premises, no rules).
@@ -252,6 +336,7 @@ func (s *StockService) checkPremise(ctx context.Context, p *Premise) error {
 	if utf8.RuneCountInString(p.Notes) > maxPremiseNotes {
 		v.add("notes", "too_long")
 	}
+	checkAreas(v, *p)
 	if p.HouseID != 0 {
 		if _, err := s.R.Houses.Get(ctx, p.HouseID); errors.Is(err, ErrNotFound) {
 			v.add("houseId", "invalid")
@@ -261,6 +346,22 @@ func (s *StockService) checkPremise(ctx context.Context, p *Premise) error {
 	}
 	p.SortKey = PremiseSortKey(p.Number)
 	return v.err()
+}
+
+// checkAreas reports areas and rooms out of range, and a living area larger than the total.
+func checkAreas(v validation, p Premise) {
+	bad := func(a *int64) bool { return a != nil && (*a <= 0 || *a > MaxPremiseArea) }
+	if bad(p.AreaTotal) {
+		v.add("areaTotal", "out_of_range")
+	}
+	if bad(p.AreaLiving) {
+		v.add("areaLiving", "out_of_range")
+	} else if p.AreaLiving != nil && p.AreaTotal != nil && *p.AreaLiving > *p.AreaTotal {
+		v.add("areaLiving", "more_than_total")
+	}
+	if p.Rooms != nil && (*p.Rooms < 0 || *p.Rooms > MaxPremiseRooms) {
+		v.add("rooms", "out_of_range")
+	}
 }
 
 func takenNumber(err error) error {
@@ -280,6 +381,15 @@ func premiseDetails(p Premise) map[string]any {
 	}
 	if p.Notes != "" {
 		d["notes"] = p.Notes
+	}
+	if p.AreaTotal != nil {
+		d["areaTotal"] = *p.AreaTotal
+	}
+	if p.AreaLiving != nil {
+		d["areaLiving"] = *p.AreaLiving
+	}
+	if p.Rooms != nil {
+		d["rooms"] = *p.Rooms
 	}
 	return d
 }
@@ -303,6 +413,7 @@ func (s *StockService) CreatePremise(ctx context.Context, in PremiseInput, a Act
 	if !in.ClearFloor {
 		p.Floor = in.Floor
 	}
+	in.applyAreas(&p)
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if err := s.checkPremise(ctx, &p); err != nil {
 			return err
@@ -343,6 +454,7 @@ func (s *StockService) UpdatePremise(ctx context.Context, id int64, in PremiseIn
 		case in.Floor != nil:
 			p.Floor = in.Floor
 		}
+		in.applyAreas(&p)
 		if err := s.checkPremise(ctx, &p); err != nil {
 			return err
 		}
