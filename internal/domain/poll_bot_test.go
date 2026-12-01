@@ -298,6 +298,30 @@ func TestPollSecondPersonSeesWhoVotedAndConfirms(t *testing.T) {
 	}
 }
 
+// A press on an ended poll shows a unit's vote only to someone of that unit,
+// whatever unit the button data names.
+func TestPollPressAfterCloseHidesOtherUnitsVote(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	b.voter("+380501000002", "2002", 6, b.owner)
+	o := b.open()
+	b.drain(b.w)
+	b.press("2002", b.lastBallotID("2002"), button(domain.ButtonReply{Keyboard: b.sendsTo("2002")[0].Keyboard}, "Against"))
+	b.must(b.polls.Close(ctx, o.ID, b.a))
+	b.drain(b.w)
+	unit := func(apt string) string {
+		return "poll:v:" + strconv.FormatInt(o.ID, 10) + ":h" + strconv.FormatInt(b.house.ID, 10) + "a" + apt + ":2:0"
+	}
+	r := b.press("2001", b.lastBallotID("2001"), unit("6"))
+	if !strings.Contains(r.Text, "ended") || strings.Contains(r.Text, "Against") {
+		t.Fatalf("flat 5 pressing for flat 6 = %+v", r)
+	}
+	r = b.press("2002", b.lastBallotID("2002"), unit("6"))
+	if !strings.Contains(r.Text, "Against") {
+		t.Fatalf("flat 6 pressing for itself = %+v", r)
+	}
+}
+
 func TestPollPressAfterEndsAtBeforeTick(t *testing.T) {
 	b := newBotPollEnv(t)
 	b.voter("+380501000001", "2001", 5, b.owner)

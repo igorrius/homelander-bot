@@ -53,7 +53,8 @@ switch on **Important ⚠️** before publishing:
   posts list shows **Pinned until …**, **Pinned** or **Unpinned**. Unpinning by date is done by
   **Module "News feed"** in the audit log.
 
-Residents read posts in the cabinet under **News**. The module keeps the data table `feed.posts`
+Residents and admins read posts in the cabinet under **News**; other signed-in accounts (an admin
+added them with "resident" off) do not. The module keeps the data table `feed.posts`
 (the latest 20 posts, plus any post still pinned), visible to residents by default, so the site
 can show them.
 
