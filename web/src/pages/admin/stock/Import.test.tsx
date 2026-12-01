@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../../../i18n'
 import uk from '../../../locales/uk.json'
 import type { AreasView, ImportResult } from '../../../api/stock'
@@ -41,7 +41,7 @@ describe('Import and areas pages', () => {
     expect(await screen.findByRole('link', { name: uk.admin.import.downloadAll })).toHaveAttribute('href', '/api/v1/admin/premises/export.csv?lang=uk')
     const input = document.querySelector('input[type=file]') as HTMLInputElement
     expect(input).not.toBeNull()
-    await user.upload(input, new File(['house;number\n'], 'stock.csv', { type: 'text/csv' }))
+    await user.upload(input, new File(['house;number\nHouse A;1\nHouse A;Н-1\nNowhere;5\n'], 'stock.csv', { type: 'text/csv' }))
     const preview = await screen.findByTestId('import-preview')
     expect(callsTo(calls, 'POST /admin/premises/import')[0].query.get('dryRun')).toBe('true')
     expect(within(preview).getByText(`${uk.admin.import.create} · 1`)).toBeInTheDocument()
@@ -56,6 +56,17 @@ describe('Import and areas pages', () => {
     expect(await screen.findByTestId('import-done')).toHaveTextContent(i18n.t('admin.import.done', { created: 1, updated: 1, unchanged: 30, skipped: 1 }))
     expect(callsTo(calls, 'POST /admin/premises/import').map((c) => c.query.get('dryRun'))).toEqual(['true', null])
     expect(screen.queryByTestId('import-preview')).not.toBeInTheDocument()
+    // The skipped line stays on screen with its reason, and downloads as a file to fix.
+    const skipped = screen.getByTestId('import-skipped')
+    expect(within(skipped).getByText(i18n.t('admin.import.skippedAfter', { count: 1 }))).toBeInTheDocument()
+    expect(within(skipped).getAllByTestId('import-line')).toHaveLength(1)
+    expect(within(skipped).getByTestId('import-line')).toHaveTextContent(`будинок: ${uk.validation.unknown}`)
+    const saved: Blob[] = []
+    URL.createObjectURL = vi.fn((b: Blob) => { saved.push(b); return 'blob:x' })
+    URL.revokeObjectURL = vi.fn()
+    await user.click(within(skipped).getByRole('button', { name: uk.admin.import.downloadSkipped }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(await saved[0].text()).toBe('house;number\nNowhere;5\n')
   })
 
   it('shows a file problem under the input', async () => {

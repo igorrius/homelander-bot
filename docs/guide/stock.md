@@ -144,9 +144,9 @@ The columns (their order does not matter, extra columns are ignored):
 | `rooms` | A whole number. |
 | `notes` | Any text. |
 
-Lines match existing premises by house and number. A matched line changes only the cells that are
-filled in: **an empty cell keeps what is stored**. A line with no match creates a new premise (made
-by hand). Commas or semicolons, a decimal point or comma, UTF-8 or the Windows Cyrillic encoding are
+Lines match existing premises by house and number; a line with no match creates a new premise (made
+by hand). **Lines with errors are skipped and the rest is imported, and an empty cell never changes
+anything, so an import cannot clear a value (clear it on the premise's card).** Commas or semicolons, a decimal point or comma, UTF-8 or the Windows Cyrillic encoding are
 all read; Ukrainian column names (`будинок`, `номер`, `загальна площа`…) too. A file has at most
 5000 lines.
 
@@ -160,8 +160,9 @@ The preview counts the lines by result and lists them 10 a page, with a filter:
 | **Errors** | The line is skipped, and says why: no house with that name, the same number twice in the file, no type for a new premise, a living area larger than the total, a value that is not a number. |
 
 **Apply** saves the created and updated lines at once, with one entry in the audit log ("Premises
-imported from a file", with the counts). Lines with errors are skipped; fix them in the file and
-import it again: lines already saved show up as unchanged. Changing the floor or type of a premise
+imported from a file", with the counts). The skipped lines stay on the page with their reasons;
+**Download the lines with errors** saves just those lines (with the header, as they were in your
+file) to fix and upload again. Changing the floor or type of a premise
 made by a rule makes it hand-made, as editing it does.
 
 Sample files: [English](/samples/premises-sample-en.csv) (commas, decimal point) and

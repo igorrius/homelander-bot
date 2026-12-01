@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useHouses } from '../../../api/admin'
 import { exportUrl, useImportPremises, type ImportResult } from '../../../api/stock'
+import { pickLines, saveBlob } from '../../../lib/csvLines'
 import { useApiErrors } from '../../../lib/errors'
 import { orderedHouses } from '../../../lib/premises'
 import { ImportPreview } from './ImportPreview'
@@ -22,6 +23,8 @@ export function ImportPage() {
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<ImportResult | null>(null)
   const [done, setDone] = useState<ImportResult | null>(null)
+  // The applied file, to hand back the lines it skipped.
+  const [doneFile, setDoneFile] = useState<File | null>(null)
   const run = useImportPremises()
   const { message, fields } = useApiErrors(run.error)
   // A problem with the file shows under the input; anything else (a number taken meanwhile) above the preview.
@@ -32,6 +35,7 @@ export function ImportPage() {
     setFile(f)
     setPreview(null)
     setDone(null)
+    setDoneFile(null)
     run.reset()
     if (f) run.mutate({ file: f, dryRun: true }, { onSuccess: setPreview })
   }
@@ -40,10 +44,17 @@ export function ImportPage() {
     run.mutate({ file, dryRun: false }, {
       onSuccess: (res) => {
         setDone(res)
+        setDoneFile(file)
         setPreview(null)
         setFile(null)
       },
     })
+  }
+  /** Saves the skipped lines of `from` with its header, as they were in the file. */
+  const downloadSkipped = (res: ImportResult, from: File | null) => {
+    if (!from) return
+    const lines = res.lines.filter((l) => l.outcome === 'error').map((l) => l.line)
+    void pickLines(from, lines).then((blob) => saveBlob(blob, from.name.replace(/\.csv$/i, '') + '-errors.csv'))
   }
   return (
     <Stack>
@@ -86,7 +97,14 @@ export function ImportPage() {
           </Stack>
         </Card>
       </SimpleGrid>
-      {preview && <ImportPreview result={preview} busy={run.isPending} onApply={apply} onCancel={() => choose(null)} />}
+      {preview && (
+        <ImportPreview result={preview} busy={run.isPending} onApply={apply} onCancel={() => choose(null)}
+          onDownloadSkipped={() => downloadSkipped(preview, file)} />
+      )}
+      {done && done.skipped > 0 && (
+        <ImportPreview key={`done-${done.skipped}`} result={done} applied onCancel={() => choose(null)}
+          onDownloadSkipped={() => downloadSkipped(done, doneFile)} />
+      )}
     </Stack>
   )
 }

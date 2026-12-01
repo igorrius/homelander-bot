@@ -1,4 +1,5 @@
 import { Badge, Button, Card, Chip, Group, Pagination, Stack, Table, Text } from '@mantine/core'
+import { IconDownload } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -49,10 +50,21 @@ function lineResult(t: TFunction, lang: string, l: ImportLine): string[] {
   }
 }
 
-/** The dry run of an import: counts, a filter by result and the lines, 10 a page; Apply writes the valid lines. */
-export function ImportPreview({ result, busy, onApply, onCancel }: { result: ImportResult; busy: boolean; onApply(): void; onCancel(): void }) {
+/**
+ * The dry run of an import: counts, a filter by result and the lines, 10 a page; Apply writes the
+ * valid lines. After Apply (`applied`) it shows only the skipped lines with their reasons.
+ */
+export function ImportPreview({ result, busy = false, applied = false, onApply, onCancel, onDownloadSkipped }: {
+  result: ImportResult
+  busy?: boolean
+  applied?: boolean
+  onApply?(): void
+  onCancel(): void
+  /** Saves the lines with errors as a CSV file to fix and upload again. */
+  onDownloadSkipped(): void
+}) {
   const { t, i18n } = useTranslation()
-  const [filter, setFilter] = useState<'all' | ImportOutcome>('all')
+  const [filter, setFilter] = useState<'all' | ImportOutcome>(applied ? 'error' : 'all')
   const [page, setPage] = useState(1)
   const counts: Record<ImportOutcome, number> = { create: result.created, update: result.updated, unchanged: result.unchanged, error: result.skipped }
   const lines = filter === 'all' ? result.lines : result.lines.filter((l) => l.outcome === filter)
@@ -60,22 +72,33 @@ export function ImportPreview({ result, busy, onApply, onCancel }: { result: Imp
   const shown = lines.slice((page - 1) * pageSize, page * pageSize)
   const writes = result.created + result.updated
   return (
-    <Stack data-testid="import-preview">
-      <Chip.Group multiple={false} value={filter} onChange={(v) => { setFilter(v as typeof filter); setPage(1) }}>
-        <Group gap="xs">
-          <Chip value="all" size="sm">{`${t('admin.import.all')} · ${result.lines.length}`}</Chip>
-          {outcomes.map((o) => (
-            <Chip key={o} value={o} size="sm" color={outcomeColor[o]}>{`${t(`admin.import.${o}`)} · ${counts[o]}`}</Chip>
-          ))}
-        </Group>
-      </Chip.Group>
+    <Stack data-testid={applied ? 'import-skipped' : 'import-preview'}>
+      {!applied && (
+        <Chip.Group multiple={false} value={filter} onChange={(v) => { setFilter(v as typeof filter); setPage(1) }}>
+          <Group gap="xs">
+            <Chip value="all" size="sm">{`${t('admin.import.all')} · ${result.lines.length}`}</Chip>
+            {outcomes.map((o) => (
+              <Chip key={o} value={o} size="sm" color={outcomeColor[o]}>{`${t(`admin.import.${o}`)} · ${counts[o]}`}</Chip>
+            ))}
+          </Group>
+        </Chip.Group>
+      )}
       <Group gap="sm" justify="space-between" align="center">
-        <Stack gap={2}>
-          {result.skipped > 0 && <Text size="sm" c="orange.8">{t('admin.import.skipHint', { count: result.skipped })}</Text>}
-          <Text size="sm" c="dimmed">{writes > 0 ? t('admin.import.applyHint') : t('admin.import.nothing')}</Text>
+        <Stack gap={2} align="flex-start">
+          {result.skipped > 0 && (
+            <Text size="sm" c="orange.8">
+              {t(applied ? 'admin.import.skippedAfter' : 'admin.import.skipHint', { count: result.skipped })}
+            </Text>
+          )}
+          {!applied && <Text size="sm" c="dimmed">{writes > 0 ? t('admin.import.applyHint') : t('admin.import.nothing')}</Text>}
+          {result.skipped > 0 && (
+            <Button variant="subtle" size="compact-sm" px={0} leftSection={<IconDownload size={14} />} onClick={onDownloadSkipped}>
+              {t('admin.import.downloadSkipped')}
+            </Button>
+          )}
         </Stack>
         <Group gap="sm">
-          <Button onClick={onApply} loading={busy} disabled={writes === 0}>{t('admin.import.apply')}</Button>
+          {!applied && <Button onClick={onApply} loading={busy} disabled={writes === 0}>{t('admin.import.apply')}</Button>}
           <Button variant="default" onClick={onCancel}>{t('admin.import.another')}</Button>
         </Group>
       </Group>
@@ -84,7 +107,7 @@ export function ImportPreview({ result, busy, onApply, onCancel }: { result: Imp
           <Table.Thead>
             <Table.Tr>
               <Table.Th w={64}>{t('admin.import.line')}</Table.Th>
-              <Table.Th>{t('admin.import.result')}</Table.Th>
+              <Table.Th>{t(applied ? 'admin.import.why' : 'admin.import.result')}</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>

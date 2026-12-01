@@ -129,6 +129,19 @@ async function shotsFor(demo) {
     { name: 'home', who: 'guest', path: '/' },
     { name: 'cabinet', who: 'resident', path: '/my' },
     { name: 'cabinet-poll', who: 'resident', path: `/my/polls/${poll}` },
+    // Last: it writes the file's valid lines (later shots of this width see house 3 with areas).
+    { name: 'stock-import-applied', who: 'admin', path: '/admin/stock/import',
+      act2: async (page) => {
+        // A new storage room each time, so Apply always has something to write.
+        const fresh = `${out}applied-${Date.now()}.csv`
+        await writeFile(fresh, [...lines, `${h3.name};S-${Date.now() % 100000};-1;storage;5;;;`].join('\n'))
+        await page.locator('input[type=file]').setInputFiles(fresh)
+        const preview = page.getByTestId('import-preview')
+        await preview.waitFor({ timeout: 10000 })
+        await preview.getByRole('button').filter({ hasText: /Застосувати|Apply/ }).click()
+        await page.getByTestId('import-skipped').waitFor({ timeout: 10000 })
+        await page.waitForTimeout(300)
+      } },
   ]
 }
 
