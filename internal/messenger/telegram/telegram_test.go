@@ -349,10 +349,39 @@ func TestContactFromSomeoneElseIsRefused(t *testing.T) {
 	}
 }
 
+// A just-activated person gets a one-time login link, so the first visit to
+// the cabinet needs no code.
+func TestOwnContactActivatesWithLoginLink(t *testing.T) {
+	r := newRig(t)
+	r.act.result = domain.Activated
+	r.act.user = domain.User{FirstName: "Olena", Locale: "en"}
+	r.act.cabinetURL = "https://example.com/login/link?t=abc"
+	r.bot.HandleUpdate(ctx, contactUpdate(42, 42, "380500000001"))
+	if len(r.act.calls) != 1 || r.act.calls[0] != (activation{"telegram", "42", "42", "tester", "380500000001"}) {
+		t.Fatalf("calls = %+v", r.act.calls)
+	}
+	if len(r.act.cabinetCalls) != 1 || r.act.cabinetCalls[0] != "telegram:42" {
+		t.Errorf("cabinet calls = %+v", r.act.cabinetCalls)
+	}
+	msgs := r.api.messages()
+	if len(msgs) != 1 {
+		t.Fatalf("messages = %+v", msgs)
+	}
+	if want := r.tr.T("en", "bot.activatedLink", map[string]any{"Name": "Olena"}, nil); msgs[0].text != want {
+		t.Errorf("reply = %q, want %q", msgs[0].text, want)
+	}
+	kb, ok := msgs[0].opts.ReplyMarkup.(gotgbot.InlineKeyboardMarkup)
+	if !ok || kb.InlineKeyboard[0][0].Url != r.act.cabinetURL || kb.InlineKeyboard[0][0].Text != r.tr.T("en", "bot.cabinet.button", nil, nil) {
+		t.Errorf("markup = %#v", msgs[0].opts.ReplyMarkup)
+	}
+}
+
+// When no login link can be made, the greeting carries the house page.
 func TestOwnContactActivates(t *testing.T) {
 	r := newRig(t)
 	r.act.result = domain.Activated
 	r.act.user = domain.User{FirstName: "Олена", Locale: "uk"}
+	r.act.cabinetErr = domain.ErrRateLimited
 	r.bot.HandleUpdate(ctx, contactUpdate(42, 42, "380500000001"))
 	if len(r.act.calls) != 1 || r.act.calls[0] != (activation{"telegram", "42", "42", "tester", "380500000001"}) {
 		t.Fatalf("calls = %+v", r.act.calls)
@@ -518,16 +547,10 @@ func TestPollingAdvancesOffset(t *testing.T) {
 	}
 }
 
-func TestBotURLAndSendText(t *testing.T) {
+func TestBotURL(t *testing.T) {
 	r := newRig(t)
 	if r.bot.BotURL() != "https://t.me/test_bot" || r.bot.Type() != "telegram" {
 		t.Errorf("BotURL %q", r.bot.BotURL())
-	}
-	if err := r.bot.SendText(ctx, "42", "hello"); err != nil || r.api.messages()[0].chatID != 42 {
-		t.Errorf("SendText err %v", err)
-	}
-	if err := r.bot.SendText(ctx, "not-a-number", "x"); err == nil {
-		t.Error("bad chat id accepted")
 	}
 }
 

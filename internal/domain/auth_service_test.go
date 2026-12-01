@@ -371,8 +371,8 @@ func TestRequestCodeRateLimited(t *testing.T) {
 
 type failingMessenger struct{ fakeMessenger }
 
-func (f *failingMessenger) SendText(context.Context, string, string) error {
-	return errors.New("telegram: Forbidden: bot was blocked by the user")
+func (f *failingMessenger) Send(context.Context, domain.Destination, domain.OutMessage) (domain.SentMessage, error) {
+	return domain.SentMessage{}, &domain.SendError{Kind: domain.SendChatGone, Err: errors.New("telegram: Forbidden: bot was blocked by the user")}
 }
 
 type blockingMessenger struct {
@@ -380,9 +380,9 @@ type blockingMessenger struct {
 	release chan struct{}
 }
 
-func (b *blockingMessenger) SendText(ctx context.Context, chatID, text string) error {
+func (b *blockingMessenger) Send(ctx context.Context, to domain.Destination, m domain.OutMessage) (domain.SentMessage, error) {
 	<-b.release
-	return b.fakeMessenger.SendText(ctx, chatID, text)
+	return b.fakeMessenger.Send(ctx, to, m)
 }
 
 func TestRequestCodeHidesDeliveryFailure(t *testing.T) {

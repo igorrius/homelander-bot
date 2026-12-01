@@ -1,11 +1,12 @@
 import { Alert, Button, Group, PinInput, Stack, Text, TextInput } from '@mantine/core'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
-import { useMe, useRequestCode, useVerifyCode } from '../api/public'
+import { useMe, useRequestCode, useSite, useVerifyCode } from '../api/public'
 import type { Me } from '../api/types'
 import { PageShell } from '../components/PageShell'
 import { errorText, fieldErrors } from '../lib/errors'
+import { forgetPendingCode, pendingCodePhone, rememberPendingCode } from '../lib/pendingCode'
 import { safeNext } from '../lib/redirect'
 import { useOnce } from '../lib/useOnce'
 
@@ -21,21 +22,31 @@ export function LoginPage() {
   const next = safeNext(params.get('next'))
   const linkExpired = params.get('link') === 'expired'
   const me = useMe()
+  const botUrl = useSite().data?.botUrl
   const requestCode = useRequestCode()
   const verify = useVerifyCode()
-  const [phone, setPhone] = useState('')
+  // A code sent a moment ago brings the page back to the code step: in
+  // Telegram the page is closed to read the code and opened again.
+  const [pending] = useState(() => pendingCodePhone())
+  const [phone, setPhone] = useState(pending ?? '')
   const [code, setCode] = useState('')
-  const [step, setStep] = useState<'phone' | 'code'>('phone')
+  const [step, setStep] = useState<'phone' | 'code'>(pending ? 'code' : 'phone')
+
+  useEffect(() => {
+    if (me.data) forgetPendingCode()
+  }, [me.data])
 
   const sendCode = useOnce(async () => {
     verify.reset()
     await requestCode.mutateAsync({ phone: phone.trim() })
+    rememberPendingCode(phone.trim())
     setCode('')
     setStep('code')
   })
   const submitCode = useOnce(async () => {
     try {
       const { user } = await verify.mutateAsync({ phone: phone.trim(), code })
+      forgetPendingCode()
       navigate(next ?? home(user), { replace: true })
     } catch (err) {
       setCode('')
@@ -48,6 +59,10 @@ export function LoginPage() {
   const onPhone = (e: FormEvent) => {
     e.preventDefault()
     sendCode()
+  }
+  const changePhone = () => {
+    forgetPendingCode()
+    setStep('phone')
   }
   const onCode = (e: FormEvent) => {
     e.preventDefault()
@@ -106,13 +121,21 @@ export function LoginPage() {
                 {t('login.submit')}
               </Button>
               <Group justify="space-between">
-                <Button variant="subtle" size="xs" onClick={() => setStep('phone')}>
+                <Button variant="subtle" size="xs" onClick={changePhone}>
                   {t('login.changePhone')}
                 </Button>
                 <Button variant="subtle" size="xs" loading={requestCode.isPending} onClick={() => sendCode()}>
                   {t('login.resend')}
                 </Button>
               </Group>
+              <Text size="sm" c="dimmed">
+                {t('login.telegramHint')}
+              </Text>
+              {botUrl && (
+                <Button component="a" href={botUrl} target="_blank" rel="noopener noreferrer" variant="light" size="xs" w="fit-content">
+                  {t('login.openBot')}
+                </Button>
+              )}
             </Stack>
           </form>
         )}

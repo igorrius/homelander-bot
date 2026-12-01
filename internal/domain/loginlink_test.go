@@ -197,3 +197,57 @@ func TestCabinetLink(t *testing.T) {
 		}
 	}
 }
+
+// The login code comes with a one-time login link: in Telegram's in-app
+// browser the chat with the code is hidden, so one tap must be enough.
+func TestCodeMessageCarriesLoginLink(t *testing.T) {
+	t.Parallel()
+	a := newLinkEnv(t)
+	u := activeWithChannel(a, "+380500000001", "111")
+	code := a.requestCode("+380500000001")
+	sent := a.msgr.delivered()
+	if len(sent) != 1 || sent[0].To.ChatID != "111" || len(sent[0].Msg.Buttons) != 1 {
+		t.Fatalf("sent = %+v", sent)
+	}
+	msg := sent[0].Msg
+	if !strings.Contains(msg.Text, code) || !strings.Contains(msg.Text, "кнопку") || msg.Buttons[0].Text != "🔑 Увійти без коду" {
+		t.Errorf("message = %+v", msg)
+	}
+	got, _, next, err := a.auth.UseLoginLink(ctx, linkToken(t, msg.Buttons[0].URL), "", public, false)
+	if err != nil || got.ID != u.ID || next != "/my" {
+		t.Errorf("UseLoginLink = %+v %q %v", got, next, err)
+	}
+	// The code still works for another device.
+	if _, _, err := a.auth.VerifyCode(ctx, "+380500000001", code, "", public); err != nil {
+		t.Errorf("code after the link: %v", err)
+	}
+}
+
+func TestCodeMessageWithoutLinkWhenLinksRunOut(t *testing.T) {
+	t.Parallel()
+	a := newLinkEnv(t)
+	u := activeWithChannel(a, "+380500000001", "111")
+	for range 10 {
+		if _, err := a.auth.CreateLoginLink(ctx, u.ID, "/my"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code := a.requestCode("+380500000001")
+	msg := a.msgr.delivered()[0].Msg
+	if len(msg.Buttons) != 0 || !strings.Contains(msg.Text, code) || strings.Contains(msg.Text, "кнопку") {
+		t.Errorf("message = %+v", msg)
+	}
+}
+
+// Without https (a local run) Telegram refuses link buttons: the link goes into the text.
+func TestCodeMessageLinkInTextWithoutHTTPS(t *testing.T) {
+	t.Parallel()
+	a := newAuthEnv(t)
+	a.auth.PublicURL = "http://localhost:8080"
+	activeWithChannel(a, "+380500000001", "111")
+	a.requestCode("+380500000001")
+	msg := a.msgr.delivered()[0].Msg
+	if len(msg.Buttons) != 0 || !strings.Contains(msg.Text, "http://localhost:8080/login/link?t=") {
+		t.Errorf("message = %+v", msg)
+	}
+}

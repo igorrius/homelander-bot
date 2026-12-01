@@ -38,7 +38,6 @@ type unpinned struct {
 // Send one per call, in order; nil entries and an empty queue mean success.
 type fakeMessenger struct {
 	mu       sync.Mutex
-	sent     []sentMessage
 	sends    []sentTo
 	sendErrs []error
 	// sentWarnings, when set, is returned by Send after recording a message
@@ -86,12 +85,6 @@ func (f *fakeMessenger) sentFiles() []sentFile {
 
 func (f *fakeMessenger) Type() string   { return "telegram" }
 func (f *fakeMessenger) BotURL() string { return "https://t.me/test_bot" }
-func (f *fakeMessenger) SendText(_ context.Context, chatID, text string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.sent = append(f.sent, sentMessage{chatID, text})
-	return nil
-}
 
 func (f *fakeMessenger) Send(_ context.Context, to domain.Destination, m domain.OutMessage) (domain.SentMessage, error) {
 	f.mu.Lock()
@@ -163,10 +156,15 @@ func (f *fakeMessenger) LeaveChat(_ context.Context, chatID string) error {
 	return f.leaveErr
 }
 
+// messages is what Send posted, as chat and text.
 func (f *fakeMessenger) messages() []sentMessage {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]sentMessage(nil), f.sent...)
+	out := make([]sentMessage, 0, len(f.sends))
+	for _, s := range f.sends {
+		out = append(out, sentMessage{s.To.ChatID, s.Msg.Text})
+	}
+	return out
 }
 
 func (f *fakeMessenger) delivered() []sentTo {

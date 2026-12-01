@@ -363,11 +363,28 @@ func (s *AuthService) sendCode(ctx context.Context, u User, chatID string, actor
 	if err := s.R.Codes.Replace(ctx, &lc); err != nil {
 		return err
 	}
-	text := s.I18n.T(s.I18n.Pick(u.Locale), "bot.login.code", map[string]any{"Code": code, "Time": now.UTC().Format("15:04") + " UTC"}, nil)
-	if err := s.Messenger.SendText(ctx, chatID, text); err != nil {
+	if _, err := s.Messenger.Send(ctx, Destination{ChatID: chatID}, s.codeMessage(ctx, u, code, now)); err != nil {
 		return fmt.Errorf("send login code: %w", err)
 	}
 	return s.audit(ctx, actor, ActAuthCodeSent, UserTarget(u.ID), nil)
+}
+
+// codeMessage is the login code with a one-time login link beside it: in
+// Telegram a link opens in the in-app browser, which hides the chat, so
+// typing the code there means leaving the page and losing it. The link logs
+// in on the device that opens it; the code stays for another device. When no
+// link can be made (rate limit), the code comes alone.
+func (s *AuthService) codeMessage(ctx context.Context, u User, code string, now time.Time) OutMessage {
+	loc := s.I18n.Pick(u.Locale)
+	data := map[string]any{"Code": code, "Time": now.UTC().Format("15:04") + " UTC"}
+	link, err := s.CreateLoginLink(ctx, u.ID, "/my")
+	if err != nil {
+		if s.Log != nil {
+			s.Log.Warn("login link not made for the code message", "user", u.ID, "err", err)
+		}
+		return OutMessage{Text: s.I18n.T(loc, "bot.login.code", data, nil)}
+	}
+	return linkMessage(s.I18n.T(loc, "bot.login.codeWithLink", data, nil), s.I18n.T(loc, "bot.login.button", nil, nil), link)
 }
 
 // VerifyCode checks a login code and opens a session; it returns the raw session token.
