@@ -28,6 +28,7 @@ func RegisterCabinet(s *Server, api API) {
 	registerFeedCabinet(h)
 	registerPenaltiesCabinet(h)
 	registerPollsCabinet(h)
+	registerPropertyCabinet(h)
 }
 
 // authLink spends a login link from the bot and opens a session. Only this
@@ -69,6 +70,7 @@ func (h handlerCtx) authLink(w http.ResponseWriter, r *http.Request) {
 
 type homeDTO struct {
 	ID        int64              `json:"id"`
+	PremiseID int64              `json:"premiseId"`
 	HouseName string             `json:"houseName"`
 	Address   string             `json:"address"`
 	Floors    *int               `json:"floors"`
@@ -115,7 +117,7 @@ func (h handlerCtx) myHome(w http.ResponseWriter, r *http.Request) {
 		if names == nil {
 			names = domain.LocalizedText{}
 		}
-		homes = append(homes, homeDTO{ID: rs.ID, HouseName: house.Name, Address: house.Address, Floors: house.Floors,
+		homes = append(homes, homeDTO{ID: rs.ID, PremiseID: rs.PremiseID, HouseName: house.Name, Address: house.Address, Floors: house.Floors,
 			Number: rs.Number, Type: rs.PremiseType, Floor: rs.Floor, EntranceNumber: entranceRef(rs.EntranceNumber), EntranceName: rs.EntranceName,
 			AreaTotal: p.AreaTotal, AreaLiving: p.AreaLiving, Rooms: p.Rooms,
 			StatusNames: names})
