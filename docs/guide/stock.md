@@ -45,6 +45,9 @@ A typical section:
 Below the rules a summary shows what they make ("Will be: Apartments: 138 · Non-residential: 8 ·
 Parking places: 16"). Changing rules changes nothing until you apply them.
 
+![Rules and the floor grid of a section](/screenshots/en/admin-stock-light.webp){.shot .light-only}
+![Rules and the floor grid of a section](/screenshots/en/admin-stock-dark.webp){.shot .dark-only}
+
 ## Apply
 
 **Preview changes** compares what the rules make with the house's premises, by number:
@@ -81,11 +84,19 @@ Exceptions are made right on the grid: an apartment added later on a technical f
 that floor and type its number), a shop among the flats of the first floor (click the flat, change
 its type), a storage room that was never built (delete it).
 
+![Editing a premise in its popover](/screenshots/en/admin-stock-popover-light.webp){.shot .light-only}
+![Editing a premise in its popover](/screenshots/en/admin-stock-popover-dark.webp){.shot .dark-only}
+![The editor on a phone opens from the bottom](/screenshots/en/admin-stock-phone-light.webp){.shot .phone .light-only}
+![The editor on a phone opens from the bottom](/screenshots/en/admin-stock-phone-dark.webp){.shot .phone .dark-only}
+
 ## List and card
 
 **List** shows every premise with a search by number and filters by house, floor, type and
 residents, 50 a page. A premise's **card** shows its fields, how it was made (from a rule, by hand,
 from the apartment range) and the people registered in it, with links to their cards.
+
+![The list of premises](/screenshots/en/admin-premises-light.webp){.shot .light-only}
+![The list of premises](/screenshots/en/admin-premises-dark.webp){.shot .dark-only}
 
 ## Who sees what
 
@@ -113,6 +124,7 @@ may pick any type.
 Before the housing stock, a house was a range of apartment numbers. The upgrade turns every number
 of every range into an apartment **without a floor** (and keeps every number someone lives in or
 voted for, even outside the range). Residents, votes and bot buttons keep working as before.
+
 
 At leisure, open each house, add its rules and apply them: matching numbers get their floors, and
 leftover numbers nobody uses are removed (a section stored as 470–1000 to fit apartment 1000 loses
