@@ -8,6 +8,7 @@ import { useHouses } from '../../../api/admin'
 import { usePremises, type PremiseQuery } from '../../../api/stock'
 import { premiseTypes, type PremiseType } from '../../../api/types'
 import { EmptyState } from '../../../components/EmptyState'
+import { formatArea } from '../../../lib/area'
 import { errorText } from '../../../lib/errors'
 import { orderedHouses, premiseLabel } from '../../../lib/premises'
 import { light, strong, typeColor } from './colors'
@@ -17,7 +18,7 @@ const pageSize = 50
 
 /** Every premise as a table: search by number, filters by house, floor, type and residents, 50 a page. */
 export function PremisesListPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState(params.get('q') ?? '')
   const [floor, setFloor] = useState<number | string>(params.get('floor') ?? '')
@@ -25,12 +26,14 @@ export function PremisesListPage() {
   const house = params.get('house')
   const type = params.get('type')
   const occupied = params.get('occupied')
+  const area = params.get('area')
   const q: PremiseQuery = {
     q: params.get('q') || undefined,
     house: house === 'common' ? 'common' : house ? Number(house) : undefined,
     floor: params.get('floor') ? Number(params.get('floor')) : undefined,
     type: premiseTypes.includes(type as PremiseType) ? (type as PremiseType) : undefined,
     occupied: occupied === 'true' ? true : occupied === 'false' ? false : undefined,
+    area: area === 'known' || area === 'missing' ? area : undefined,
     page: Number(params.get('page')) > 0 ? Number(params.get('page')) : 1,
     pageSize,
   }
@@ -69,6 +72,9 @@ export function PremisesListPage() {
         <Select label={t('admin.premises.occupied')} placeholder={t('admin.premises.any')} clearable value={occupied} w={160}
           data={[{ value: 'true', label: t('admin.premises.withResidents') }, { value: 'false', label: t('admin.premises.noResidents') }]}
           onChange={(v) => setParam('occupied', v)} />
+        <Select label={t('admin.premises.area')} placeholder={t('admin.premises.any')} clearable value={area} w={150}
+          data={[{ value: 'known', label: t('admin.premises.areaKnown') }, { value: 'missing', label: t('admin.premises.areaMissing') }]}
+          onChange={(v) => setParam('area', v)} />
       </Group>
       {list.isPending ? (
         <Loader />
@@ -80,7 +86,7 @@ export function PremisesListPage() {
         </Card>
       ) : (
         <Card p={0}>
-          <Table.ScrollContainer minWidth={560}>
+          <Table.ScrollContainer minWidth={820}>
             <Table striped>
               <Table.Thead>
                 <Table.Tr>
@@ -88,6 +94,9 @@ export function PremisesListPage() {
                   <Table.Th>{t('admin.premises.house')}</Table.Th>
                   <Table.Th>{t('admin.premises.floor')}</Table.Th>
                   <Table.Th>{t('admin.premises.type')}</Table.Th>
+                  <Table.Th ta="right">{t('admin.premises.areaTotal')}</Table.Th>
+                  <Table.Th ta="right">{t('admin.premises.areaLiving')}</Table.Th>
+                  <Table.Th ta="right">{t('admin.premises.rooms')}</Table.Th>
                   <Table.Th>{t('admin.premises.residents')}</Table.Th>
                   <Table.Th>{t('admin.premises.origin')}</Table.Th>
                 </Table.Tr>
@@ -105,6 +114,9 @@ export function PremisesListPage() {
                         {t(`premise.type.${p.type}`)}
                       </Badge>
                     </Table.Td>
+                    <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{formatArea(p.areaTotal, i18n.language)}</Table.Td>
+                    <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>{formatArea(p.areaLiving, i18n.language)}</Table.Td>
+                    <Table.Td ta="right">{p.rooms ?? '—'}</Table.Td>
                     <Table.Td>{p.residents || '—'}</Table.Td>
                     <Table.Td><Text size="sm" c="dimmed">{t(`premise.origin.${p.origin}`)}</Text></Table.Td>
                   </Table.Tr>

@@ -64,7 +64,7 @@ describe('Housing stock', () => {
     expect(within(popover).getByRole('button', { name: uk.common.save })).toBeDisabled()
     await user.type(number, 'а')
     await user.click(within(popover).getByRole('button', { name: uk.common.save }))
-    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/premises/2')[0]?.body).toEqual({ number: '1а', type: 'apartment', floor: 1, notes: '' }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/premises/2')[0]?.body).toEqual({ number: '1а', type: 'apartment', floor: 1, notes: '', areaTotal: null }))
   })
 
   it('"+" proposes the next free number; Esc closes without creating anything', async () => {
