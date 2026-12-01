@@ -128,6 +128,9 @@ Submit** (see [Resident cabinet](cabinet.md#ownership-documents)). A submission 
 - 1–5 files, the same checks as an upload in the panel. The document kind is the one the resident
   picked (a power of attorney is always **Power of attorney**).
 
+![A submission from the cabinet in the queue](/screenshots/en/admin-property-queue-cabinet-light.webp){.shot .light-only}
+![A submission from the cabinet in the queue](/screenshots/en/admin-property-queue-cabinet-dark.webp){.shot .dark-only}
+
 In the queue, a submission carries **From a resident**. Check it like any other record: compare
 it with the papers, edit what the resident got wrong, then **Verified** or **Reject…** with a
 reason the resident will understand. The bot then tells the resident the decision in their language,

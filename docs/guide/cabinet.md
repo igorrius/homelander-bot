@@ -47,6 +47,9 @@ documents** block. It shows:
   owners' names, shares and documents are never shown;
 - premises the person has records on but does not live in, after the homes, without **Submit**.
 
+![Ownership documents of a storage room: a rejected submission and the new one being checked](/screenshots/en/cabinet-property-light.webp){.shot .phone .light-only}
+![Ownership documents of a storage room: a rejected submission and the new one being checked](/screenshots/en/cabinet-property-dark.webp){.shot .phone .dark-only}
+
 ### Submitting documents
 
 1. Press **Submit** in the premise's block.
@@ -56,6 +59,9 @@ documents** block. It shows:
    **What for**, **Valid from** and **Valid until** (empty: no end date).
 3. **Add files**: 1 to 5 scans or photos of the pages, PDF, JPEG, PNG or WebP, up to 10 MB each.
 4. **Send for a check**.
+
+![The submit form on a phone](/screenshots/en/cabinet-submit-light.webp){.shot .phone .light-only}
+![The submit form on a phone](/screenshots/en/cabinet-submit-dark.webp){.shot .phone .dark-only}
 
 The record appears as **Being checked** and goes to the admins'
 [verification queue](property.md#submissions-from-the-cabinet). When an admin verifies or rejects it,

@@ -59,7 +59,8 @@ async function openCabinetItem(page) {
 /** Scrolls the cabinet to the demo resident's storage room: a rejected and a pending submission. */
 async function storageRoom(page) {
   await page.locator('[data-testid^=ownership-]').last().scrollIntoViewIfNeeded()
-  await page.locator('[data-testid^=ownership-]').last().evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  // The block's title just below the sticky header.
+  await page.locator('[data-testid^=ownership-]').last().evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 90))
   await page.waitForTimeout(400)
 }
 
