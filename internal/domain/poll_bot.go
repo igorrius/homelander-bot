@@ -258,7 +258,9 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 	}
 	unit, unitErr := ParsePollUnit(b.Unit)
 	if !p.AcceptsVotes(s.Now()) {
-		return s.finalReply(ctx, loc, p, unit, unitErr == nil)
+		// Show a unit's vote only to someone of that unit: the button data
+		// names the unit, and a ballot is secret unless the poll is open-vote.
+		return s.finalReply(ctx, loc, p, unit, unitErr == nil && slices.Contains(units, unit))
 	}
 	if len(units) == 0 {
 		return s.toast(loc, "polls.ballot.notEligible"), nil

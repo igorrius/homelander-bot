@@ -3,8 +3,10 @@ package config
 import (
 	"bytes"
 	"fmt"
-	"maps"
 	"log/slog"
+	"maps"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -106,6 +108,20 @@ func TestLoadReportsAllMissing(t *testing.T) {
 func TestLoadRejectsShortSecret(t *testing.T) {
 	mustFail(t, required(map[string]string{"APP_SECRET": strings.Repeat("x", 31)}), "APP_SECRET")
 	mustLoad(t, required(map[string]string{"APP_SECRET": strings.Repeat("x", 32)}))
+}
+
+// The example value in the public .env.example must not start a server; the
+// check follows the file if the example changes.
+func TestLoadRejectsExampleSecret(t *testing.T) {
+	raw, err := os.ReadFile("../../.env.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^APP_SECRET=(.*)$`).FindSubmatch(raw)
+	if m == nil || string(m[1]) != exampleSecret {
+		t.Fatalf(".env.example APP_SECRET = %q, want %q", m, exampleSecret)
+	}
+	mustFail(t, required(map[string]string{"APP_SECRET": exampleSecret}), "APP_SECRET")
 }
 
 func TestLoadPublicURL(t *testing.T) {

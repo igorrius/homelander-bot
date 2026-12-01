@@ -29,6 +29,10 @@ var SupportedLocales = []string{"uk", "en"}
 
 const minSecretLen = 32
 
+// exampleSecret is APP_SECRET in .env.example. The file is public, so a
+// server that kept it would sign links anyone can forge: it does not start.
+const exampleSecret = "change-me-to-32-random-bytes-or-more" //nolint:gosec // G101: the public placeholder, refused below
+
 // DefaultMCPRedirectURIs covers Claude (web, Desktop, mobile), ChatGPT (its
 // stable callback, used because we support RFC 9207) and loopback redirects
 // of local clients such as Claude Code.
@@ -183,8 +187,11 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	if s := need("APP_SECRET"); s != "" {
-		if len(s) < minSecretLen {
+		switch {
+		case len(s) < minSecretLen:
 			errs = append(errs, fmt.Errorf("APP_SECRET must be at least %d bytes", minSecretLen))
+		case s == exampleSecret:
+			errs = append(errs, errors.New("APP_SECRET is the example from .env.example; set your own (openssl rand -hex 32)"))
 		}
 		cfg.AppSecret = []byte(s)
 	}

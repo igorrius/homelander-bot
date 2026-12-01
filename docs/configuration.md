@@ -19,7 +19,7 @@ into a file in the repository.
 
 | Variable | What it is |
 |---|---|
-| `APP_SECRET` | HMAC key for login codes and tokens, at least 32 bytes. Generate it with `openssl rand -hex 32`. Changing it later breaks links already sent and moves the Telegram webhook path. |
+| `APP_SECRET` | HMAC key for login codes and tokens, at least 32 bytes. Generate it with `openssl rand -hex 32`. The example value from `.env.example` is refused: the file is public. Changing it later breaks links already sent and moves the Telegram webhook path. |
 | `PUBLIC_URL` | The base address people open, e.g. `https://homes.example.com`. Must be `https`; plain `http` is allowed only for `localhost`. On Railway it follows the generated domain. No domain of your own? See [Without your own domain](no-domain.md). |
 | `TELEGRAM_BOT_TOKEN` | The bot token from @BotFather. Use a separate bot for development. |
 
