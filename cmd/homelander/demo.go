@@ -475,6 +475,7 @@ func (s *seeder) run() (demoOutput, error) {
 		s.call("POST", fmt.Sprintf("/api/v1/me/penalties/%d/appeal", mine.Items[0].ID), rc.Name+"="+rc.Value, map[string]string{"text": t.appeal}, nil)
 	}
 	s.polls(cookie, people, status["owner"], label["residents"])
+	s.property(cookie, houses, premise, people)
 	if s.err != nil {
 		return demoOutput{}, s.err
 	}
