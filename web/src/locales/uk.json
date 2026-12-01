@@ -1410,7 +1410,7 @@
       "result": "Що буде",
       "newPremise": "нове: {{list}}",
       "noChange": "без змін",
-      "change": "{{field}}: {{from}} → {{to}}",
+      "change": "{{field}}: {{from}} → {{to}}",
       "problem": "{{field}}: {{reason}}",
       "apply": "Застосувати",
       "applyHint": "Усе запишеться разом, одним записом у журналі.",

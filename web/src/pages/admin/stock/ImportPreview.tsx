@@ -99,10 +99,7 @@ export function ImportPreview({ result, busy, onApply, onCancel }: { result: Imp
                     </Text>
                   </Group>
                   <Text size="sm" c={l.outcome === 'error' ? 'red' : 'dimmed'} mt={4} style={{ overflowWrap: 'anywhere' }}>
-                    {lineResult(t, i18n.language, l).map((part, i, all) => (
-                      // A short part never breaks inside ("кімнат: — → 2"); long ones (notes) wrap.
-                      <span key={i} style={part.length <= 40 ? { whiteSpace: 'nowrap' } : undefined}>{part}{i < all.length - 1 ? '; ' : ''}</span>
-                    ))}
+                    {lineResult(t, i18n.language, l).join('; ')}
                   </Text>
                 </Table.Td>
               </Table.Tr>

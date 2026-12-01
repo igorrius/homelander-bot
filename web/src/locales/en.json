@@ -1410,7 +1410,7 @@
       "result": "What happens",
       "newPremise": "new: {{list}}",
       "noChange": "no change",
-      "change": "{{field}}: {{from}} → {{to}}",
+      "change": "{{field}}: {{from}} → {{to}}",
       "problem": "{{field}}: {{reason}}",
       "apply": "Apply",
       "applyHint": "Everything is saved at once, with one entry in the audit log.",
