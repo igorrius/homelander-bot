@@ -75,6 +75,9 @@ type homeDTO struct {
 	Number      string               `json:"number"`
 	Type        domain.PremiseType   `json:"type"`
 	Floor       *int                 `json:"floor"`
+	AreaTotal   *int64               `json:"areaTotal"` // hundredths of m²
+	AreaLiving  *int64               `json:"areaLiving"`
+	Rooms       *int                 `json:"rooms"`
 	StatusNames domain.LocalizedText `json:"statusNames"`
 }
 
@@ -92,15 +95,26 @@ func (h handlerCtx) myHome(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	ids := make([]int64, len(card.Residencies))
+	for i, rs := range card.Residencies {
+		ids[i] = rs.PremiseID
+	}
+	premises, err := h.api.Stock.PremisesByID(r.Context(), ids)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
 	homes := make([]homeDTO, 0, len(card.Residencies))
 	for _, rs := range card.Residencies {
+		p := premises[rs.PremiseID]
 		house := n.houses[rs.HouseID]
 		names := n.statuses[rs.StatusID].Names
 		if names == nil {
 			names = domain.LocalizedText{}
 		}
 		homes = append(homes, homeDTO{ID: rs.ID, HouseName: house.Name, Address: house.Address, Floors: house.Floors,
-			Number: rs.Number, Type: rs.PremiseType, Floor: rs.Floor, StatusNames: names})
+			Number: rs.Number, Type: rs.PremiseType, Floor: rs.Floor, AreaTotal: p.AreaTotal, AreaLiving: p.AreaLiving, Rooms: p.Rooms,
+			StatusNames: names})
 	}
 	linked := false
 	for _, c := range card.Channels {
