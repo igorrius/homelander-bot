@@ -81,7 +81,6 @@ export function generate(r: RuleShape): Made[] {
   let n = Number.isInteger(r.start) ? (r.start as number) : 1
   for (const e of entrances) {
     for (let f = r.floorFrom; f <= r.floorTo; f++) {
-      if (f === 0) continue
       const count = special.get(`${e ?? 0}:${f}`) ?? r.perFloor
       for (let i = 0; i < count && out.length <= 5000; i++) out.push({ entrance: e, floor: f, number: `${r.prefix ?? ''}${n++}` })
     }
@@ -89,7 +88,7 @@ export function generate(r: RuleShape): Made[] {
   return out
 }
 
-/** How many premises of each type the rules make (floor 0 is skipped; exceptions count). */
+/** How many premises of each type the rules make (exceptions count). */
 export function ruleSummary(rules: RuleShape[]): Record<PremiseType, number> {
   const out = Object.fromEntries(premiseTypes.map((t) => [t, 0])) as Record<PremiseType, number>
   for (const r of rules) out[r.type] = (out[r.type] ?? 0) + generate(r).length
@@ -114,4 +113,42 @@ export function entranceRanges(rules: RuleShape[]): { entrance: number; ranges: 
 /** Sections and houses first, then other buildings (parking, boiler house). */
 export function orderedHouses(houses: House[]): House[] {
   return [...houses.filter((h) => h.kind !== 'other'), ...houses.filter((h) => h.kind === 'other')]
+}
+
+/** A floor as people say it: "Поверх 3", or "Цоколь" for floor 0. */
+export function floorText(t: TFunction, n: number): string {
+  return n === 0 ? t('admin.stock.groundFloor') : t('admin.stock.floorLabel', { n })
+}
+
+/** What is wrong with a rule, as the server checks it: the rule itself, and its exceptions by index. */
+export interface RuleProblems {
+  rule?: 'ruleInvalid'
+  exceptions: Record<number, 'exceptionOutside' | 'exceptionCountInvalid' | 'exceptionDuplicate'>
+}
+
+/** The problems of a filled-in rule (see GenerateStock on the server); none when it is fine. */
+export function ruleProblems(r: RuleShape): RuleProblems {
+  const out: RuleProblems = { exceptions: {} }
+  const from = r.entranceFrom ?? null
+  const to = r.entranceTo ?? null
+  const entrancesOk = (from === null && to === null) || (from !== null && to !== null && from >= 1 && from <= to && to <= 50)
+  if (!(r.floorFrom <= r.floorTo && r.floorFrom >= -200 && r.floorTo <= 200 && r.perFloor >= 1 && r.perFloor <= 100 && entrancesOk)) {
+    out.rule = 'ruleInvalid'
+    return out
+  }
+  const seen = new Set<string>()
+  ;(r.exceptions ?? []).forEach((x, i) => {
+    const e = x.entrance ?? null
+    const inEntrances = from === null ? e === null || e === 0 : e !== null && e >= from && e <= (to as number)
+    if (!inEntrances || x.floor < r.floorFrom || x.floor > r.floorTo) out.exceptions[i] = 'exceptionOutside'
+    else if (!(x.count >= 0 && x.count <= 100)) out.exceptions[i] = 'exceptionCountInvalid'
+    else if (seen.has(`${e ?? 0}:${x.floor}`)) out.exceptions[i] = 'exceptionDuplicate'
+    seen.add(`${e ?? 0}:${x.floor}`)
+  })
+  return out
+}
+
+/** Whether a rule has any problem. */
+export function hasProblems(p: RuleProblems): boolean {
+  return p.rule !== undefined || Object.keys(p.exceptions).length > 0
 }
