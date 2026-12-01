@@ -1644,6 +1644,11 @@
       "month": "mm",
       "year": "yyyy"
     },
+    "timePart": {
+      "hour": "hh",
+      "minute": "mm",
+      "period": "AM/PM"
+    },
     "pickDate": "Pick a date"
   },
   "errors": {
@@ -1706,7 +1711,8 @@
     "not_yours": "You do not live in this premise",
     "already_pending": "You have already submitted documents for this premise: wait for the check",
     "already_verified": "Your ownership of this premise is already verified",
-    "too_many_pending": "Too many of your submissions are waiting for a check: wait for an answer"
+    "too_many_pending": "Too many of your submissions are waiting for a check: wait for an answer",
+    "invalidDateTime": "Not a date and time"
   },
   "qr": {
     "title": "QR code"

@@ -61,7 +61,7 @@ async function groundFloorHouse(demo) {
 }
 
 /** The pages to check, with the ids of the demo's houses, a lived-in premise and a resident. */
-async function shotsFor(demo) {
+async function shotsFor(demo, lang) {
   const houses = await api(demo, '/admin/houses')
   const byKind = (k) => houses.filter((h) => h.kind === k)
   const [h1, h2, h3, h4] = byKind('residential')
@@ -240,6 +240,14 @@ async function shotsFor(demo) {
     { name: 'poll-new', who: 'admin', path: '/admin/modules/polls/new' },
     { name: 'poll', who: 'admin', path: `/admin/modules/polls/${poll}` },
     { name: 'data', who: 'admin', path: '/admin/data' },
+    // The Feed editor with Important on: the date-and-time field typed as the language writes it.
+    { name: 'feed-post-important', who: 'admin', path: '/admin/modules/feed/posts/new',
+      act2: async (page) => {
+        await page.getByRole('switch', { name: /Важливе|Important/ }).click()
+        const until = page.getByRole('textbox', { name: /Актуально до|Relevant until/ })
+        await until.fill(lang === 'uk' ? '24.12.2030 18:00' : '12/24/2030 6:00 PM')
+        await page.waitForTimeout(300)
+      } },
     { name: 'register', who: 'guest', path: '/register', popover: true,
       act2: async (page) => {
         await page.getByRole('combobox').first().waitFor()
@@ -342,7 +350,7 @@ function problems() {
 async function check(browser, demo, lang) {
   const dir = `${out}${lang}`
   await mkdir(dir, { recursive: true })
-  const shots = await shotsFor(demo)
+  const shots = await shotsFor(demo, lang)
   const found = []
   for (const size of widths) {
     for (const shot of shots) {
