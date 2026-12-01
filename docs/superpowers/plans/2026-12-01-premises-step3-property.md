@@ -6,7 +6,7 @@
 powers of attorney and scanned documents, verify every record against its papers in a queue, and keep a full
 audited history; scans live as files on the volume and each is backed up once, encrypted, to S3 or Telegram.
 
-**Architecture:** One additive migration (`0021_property.sql`) adds owner parties, ownerships, powers of attorney,
+**Architecture:** One additive migration (`0022_property.sql`) adds owner parties, ownerships, powers of attorney,
 documents and document links. `domain.PropertyService` holds every rule of §10.2 (verification needs a document,
 asserting changes reset to `pending`, closing keeps the state, deletion only with a reason) and writes the audit.
 File bytes go through a small `domain.DocumentStore` interface implemented by a folder (`internal/docstore`);
@@ -83,7 +83,7 @@ Vitest, Playwright, VitePress EN + UK.
 ## File structure
 
 Backend
-- `internal/storage/sqlite/migrations/0021_property.sql` — tables (Task 1).
+- `internal/storage/sqlite/migrations/0022_property.sql` — tables (Task 1).
 - `internal/domain/property.go` — types, `Share`, dates, repo interfaces (Task 1).
 - `internal/storage/sqlite/property.go` (+ test) — repos (Task 1); `premises.go` `InUse` and list filter (Task 2).
 - `internal/domain/property_service.go`, `property_documents.go` (+ tests) — rules, audit (Tasks 2–3).
@@ -107,7 +107,7 @@ deploy-railway, modules, upgrading, README(.uk), VitePress sidebars (Tasks 9–1
 
 ### Task 1: Tables, domain types, repositories
 
-**Files:** Create `migrations/0021_property.sql`, `internal/domain/property.go`, `internal/storage/sqlite/property.go`,
+**Files:** Create `migrations/0022_property.sql`, `internal/domain/property.go`, `internal/storage/sqlite/property.go`,
 `property_test.go`; Modify `repos.go`, `domain/users_service.go` (Repos), `migrate_test.go` if it counts versions.
 
 **Interfaces — Produces:**
