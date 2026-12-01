@@ -437,3 +437,18 @@ func (s *StockService) Search(ctx context.Context, q string, types []PremiseType
 	}
 	return out, nil
 }
+
+// PremisesByID returns the premises with these ids that exist.
+func (s *StockService) PremisesByID(ctx context.Context, ids []int64) (map[int64]Premise, error) {
+	return s.R.Premises.GetMany(ctx, ids)
+}
+
+// Counts returns premise counts by type per house (0 = community premises).
+func (s *StockService) Counts(ctx context.Context) (map[int64]map[PremiseType]int, error) {
+	return s.R.Premises.CountByHouse(ctx)
+}
+
+// TopFloors returns each house's highest premise floor.
+func (s *StockService) TopFloors(ctx context.Context) (map[int64]int, error) {
+	return s.R.Premises.MaxFloor(ctx)
+}

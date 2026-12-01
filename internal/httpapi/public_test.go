@@ -11,8 +11,8 @@ import (
 )
 
 func (e *apiEnv) registration(phone string) map[string]any {
-	return map[string]any{"phone": phone, "firstName": "Тест", "lastName": "Мешканець", "houseId": e.house.ID,
-		"apartment": 3, "statusId": e.owner.ID, "consent": true, "locale": "uk"}
+	return map[string]any{"phone": phone, "firstName": "Тест", "lastName": "Мешканець", "premiseId": e.apt(e.house, 3),
+		"statusId": e.owner.ID, "consent": true, "locale": "uk"}
 }
 
 func TestSiteDefaults(t *testing.T) {
@@ -35,13 +35,13 @@ func TestSiteDefaults(t *testing.T) {
 
 func TestRegisterOptionsHidesArchived(t *testing.T) {
 	e := newAPIEnv(t)
-	old := domain.House{Name: "old", ApartmentFrom: 1, ApartmentTo: 2, Archived: true}
+	old := domain.House{Name: "old", Archived: true}
 	_ = e.r.Houses.Create(ctx, &old)
 	v := e.do("GET", "/api/v1/register/options", nil, "", "").json()
 	houses := v["houses"].([]any)
 	statuses := v["statuses"].([]any)
 	h := houses[0].(map[string]any)
-	if len(houses) != 1 || h["name"] != "1" || h["apartmentFrom"] != float64(1) || h["apartmentTo"] != float64(10) || len(statuses) != 3 {
+	if len(houses) != 1 || h["name"] != "1" || h["kind"] != "residential" || h["apartmentFrom"] != nil || len(statuses) != 3 {
 		t.Errorf("options = %v", v)
 	}
 	if names := statuses[0].(map[string]any)["names"].(map[string]any); names["uk"] != "Власник" {
@@ -63,11 +63,11 @@ func TestRegisterAccepted(t *testing.T) {
 func TestRegisterValidation422(t *testing.T) {
 	e := newAPIEnv(t)
 	body := e.registration("12")
-	body["apartment"] = 99
+	body["premiseId"] = 99999
 	r := e.do("POST", "/api/v1/register", body, "", "")
 	v := r.json()
 	fields, _ := v["error"].(map[string]any)["fields"].(map[string]any)
-	if r.Code != 422 || r.errCode() != "validation" || fields["phone"] != "invalid" || fields["apartment"] != "out_of_range" {
+	if r.Code != 422 || r.errCode() != "validation" || fields["phone"] != "invalid" || fields["premiseId"] != "invalid" {
 		t.Errorf("register = %d %v", r.Code, v)
 	}
 }
@@ -125,7 +125,7 @@ func TestAuthCodeSameAnswer(t *testing.T) {
 func TestVerifySetsCookieAndMe(t *testing.T) {
 	e := newAPIEnv(t)
 	u := e.mkUser("+380500000001", admin)
-	res := domain.Residency{UserID: u.ID, HouseID: e.house.ID, Apartment: 3, StatusID: e.owner.ID}
+	res := domain.Residency{UserID: u.ID, PremiseID: e.apt(e.house, 3), StatusID: e.owner.ID}
 	_ = e.r.Residencies.Create(ctx, &res)
 	token := e.login(u)
 	r := e.do("GET", "/api/v1/me", nil, token, "")
@@ -134,7 +134,7 @@ func TestVerifySetsCookieAndMe(t *testing.T) {
 		t.Fatalf("me = %d %v", r.Code, v)
 	}
 	rs := v["residencies"].([]any)
-	if len(rs) != 1 || rs[0].(map[string]any)["houseName"] != "1" || rs[0].(map[string]any)["apartment"] != float64(3) {
+	if len(rs) != 1 || rs[0].(map[string]any)["houseName"] != "1" || rs[0].(map[string]any)["number"] != "3" {
 		t.Errorf("residencies = %v", rs)
 	}
 }
@@ -225,12 +225,22 @@ func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 func TestRegisterOptionsFloors(t *testing.T) {
 	e := newAPIEnv(t)
 	nine := 9
-	tall := domain.House{Name: "tall", ApartmentFrom: 100, ApartmentTo: 120, Floors: &nine}
+	tall := domain.House{Name: "tall", Floors: &nine}
 	if err := e.r.Houses.Create(ctx, &tall); err != nil {
 		t.Fatal(err)
 	}
+	// A house without floors set by hand gets its stock's highest floor.
+	parking := domain.House{Name: "parking", Kind: domain.HouseOther}
+	if err := e.r.Houses.Create(ctx, &parking); err != nil {
+		t.Fatal(err)
+	}
+	p := domain.Premise{HouseID: parking.ID, Number: "П-1", Type: domain.PremiseParking, Floor: &nine, SortKey: "П", Origin: domain.OriginManual}
+	if err := e.r.Premises.Create(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
 	body := e.do("GET", "/api/v1/register/options", nil, "", "").Body.String()
-	if !strings.Contains(body, `"name":"tall","apartmentFrom":100,"apartmentTo":120,"floors":9`) || !strings.Contains(body, `"floors":null`) {
+	if !strings.Contains(body, `"name":"tall","kind":"residential","floors":9`) || !strings.Contains(body, `"name":"1","kind":"residential","floors":null`) ||
+		!strings.Contains(body, `"name":"parking","kind":"other","floors":9`) {
 		t.Fatalf("options = %s", body)
 	}
 }

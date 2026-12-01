@@ -21,7 +21,8 @@ func TestAdminRoutesRequireAdmin(t *testing.T) {
 		{"DELETE", "/api/v1/admin/users/1/channels/1"}, {"POST", "/api/v1/admin/users/1/residencies"},
 		{"PATCH", "/api/v1/admin/residencies/1"}, {"DELETE", "/api/v1/admin/residencies/1"},
 		{"GET", "/api/v1/admin/houses"}, {"POST", "/api/v1/admin/houses"}, {"GET", "/api/v1/admin/houses/1"},
-		{"PATCH", "/api/v1/admin/houses/1"}, {"GET", "/api/v1/admin/houses/1/apartments/3"},
+		{"PATCH", "/api/v1/admin/houses/1"}, {"GET", "/api/v1/admin/stock/1"}, {"GET", "/api/v1/admin/premises"},
+		{"POST", "/api/v1/admin/houses/1/premises/apply"}, {"DELETE", "/api/v1/admin/premises/1"},
 		{"GET", "/api/v1/admin/statuses"}, {"POST", "/api/v1/admin/statuses"}, {"PATCH", "/api/v1/admin/statuses/1"},
 		{"GET", "/api/v1/admin/site"}, {"PUT", "/api/v1/admin/site"}, {"GET", "/api/v1/admin/audit"},
 	}
@@ -156,17 +157,17 @@ func TestUnlinkChannel(t *testing.T) {
 func TestResidencyCRUD(t *testing.T) {
 	e, tok := adminEnv(t)
 	u := e.mkUser("+380500000001")
-	r := e.do("POST", fmt.Sprintf("/api/v1/admin/users/%d/residencies", u.ID), map[string]any{"houseId": e.house.ID, "apartment": 4, "statusId": e.owner.ID}, tok, "")
+	r := e.do("POST", fmt.Sprintf("/api/v1/admin/users/%d/residencies", u.ID), map[string]any{"premiseId": e.apt(e.house, 4), "statusId": e.owner.ID}, tok, "")
 	if r.Code != 201 {
 		t.Fatalf("add residency = %d %s", r.Code, r.Body)
 	}
 	res := r.json()["residencies"].([]any)[0].(map[string]any)
 	rid := int64(res["id"].(float64))
-	if res["houseName"] != "1" || res["apartment"] != float64(4) {
+	if res["houseName"] != "1" || res["number"] != "4" || res["type"] != "apartment" || res["houseId"] != float64(e.house.ID) {
 		t.Errorf("residency = %v", res)
 	}
-	r = e.do("PATCH", fmt.Sprintf("/api/v1/admin/residencies/%d", rid), map[string]any{"houseId": e.house.ID, "apartment": 5, "statusId": e.owner.ID}, tok, "")
-	if r.Code != 200 || r.json()["residencies"].([]any)[0].(map[string]any)["apartment"] != float64(5) {
+	r = e.do("PATCH", fmt.Sprintf("/api/v1/admin/residencies/%d", rid), map[string]any{"premiseId": e.apt(e.house, 5), "statusId": e.owner.ID}, tok, "")
+	if r.Code != 200 || r.json()["residencies"].([]any)[0].(map[string]any)["number"] != "5" {
 		t.Errorf("patch residency = %d %s", r.Code, r.Body)
 	}
 	r = e.do("DELETE", fmt.Sprintf("/api/v1/admin/residencies/%d", rid), nil, tok, "")
@@ -178,40 +179,34 @@ func TestResidencyCRUD(t *testing.T) {
 func TestHouseDetailStats(t *testing.T) {
 	e, tok := adminEnv(t)
 	r := e.do("POST", "/api/v1/admin/houses", map[string]any{"name": "24", "address": "Test st. 24", "latitude": 50.4, "longitude": 30.5,
-		"floors": 16, "apartmentFrom": 121, "apartmentTo": 240, "sortOrder": 2, "archived": false}, tok, "")
-	if r.Code != 201 {
+		"floors": 16, "kind": "residential", "sortOrder": 2, "archived": false}, tok, "")
+	if r.Code != 201 || r.json()["kind"] != "residential" {
 		t.Fatalf("create house = %d %s", r.Code, r.Body)
 	}
 	hid := int64(r.json()["id"].(float64))
-	e.do("POST", "/api/v1/register", map[string]any{"phone": "+380500000001", "firstName": "A", "lastName": "B", "houseId": hid,
-		"apartment": 130, "statusId": e.owner.ID, "consent": true, "locale": "uk"}, "", "")
+	r = e.do("POST", fmt.Sprintf("/api/v1/admin/houses/%d/premises/apply", hid), map[string]any{"rules": []map[string]any{
+		{"floorFrom": 1, "floorTo": 2, "perFloor": 4, "type": "apartment", "start": 121},
+		{"floorFrom": -1, "floorTo": -1, "perFloor": 2, "type": "parking", "prefix": "П-", "start": 1}}}, tok, "")
+	if r.Code != 200 || len(r.json()["create"].([]any)) != 10 {
+		t.Fatalf("apply = %d %s", r.Code, r.Body)
+	}
+	pid := e.apt(domain.House{ID: hid, Name: "24"}, 125)
+	e.do("POST", "/api/v1/register", map[string]any{"phone": "+380500000001", "firstName": "A", "lastName": "B", "premiseId": pid,
+		"statusId": e.owner.ID, "consent": true, "locale": "uk"}, "", "")
 	v := e.do("GET", fmt.Sprintf("/api/v1/admin/houses/%d", hid), nil, tok, "").json()
 	st := v["stats"].(map[string]any)
-	if v["house"].(map[string]any)["floors"] != float64(16) || st["apartmentsTotal"] != float64(120) || st["people"] != float64(1) ||
-		st["apartments"].(map[string]any)["130"] != float64(1) || st["byUserStatus"].(map[string]any)["pending_approval"] != float64(1) ||
+	apts := st["byType"].(map[string]any)["apartment"].(map[string]any)
+	if v["house"].(map[string]any)["floors"] != float64(16) || apts["total"] != float64(8) || apts["withResidents"] != float64(1) ||
+		st["byType"].(map[string]any)["parking"].(map[string]any)["total"] != float64(2) || st["people"] != float64(1) ||
+		st["byUserStatus"].(map[string]any)["pending_approval"] != float64(1) ||
 		st["byResidencyStatus"].(map[string]any)[strconv.FormatInt(e.owner.ID, 10)] != float64(1) {
 		t.Errorf("house detail = %v", v)
 	}
-	r = e.do("PATCH", fmt.Sprintf("/api/v1/admin/houses/%d", hid), map[string]any{"name": "24", "apartmentFrom": 121, "apartmentTo": 125}, tok, "")
-	if r.Code != 422 {
-		t.Errorf("narrowing = %d %s", r.Code, r.Body)
-	}
 	list := e.do("GET", "/api/v1/admin/houses", nil, tok, "")
-	var hs []any
+	var hs []map[string]any
 	_ = jsonUnmarshal(list.Body.Bytes(), &hs)
-	if len(hs) != 2 {
+	if len(hs) != 2 || hs[1]["premises"] != float64(10) {
 		t.Errorf("houses = %v", hs)
-	}
-}
-
-func TestApartmentResidents(t *testing.T) {
-	e, tok := adminEnv(t)
-	e.do("POST", "/api/v1/register", e.registration("+380500000001"), "", "")
-	r := e.do("GET", fmt.Sprintf("/api/v1/admin/houses/%d/apartments/3", e.house.ID), nil, tok, "")
-	var list []map[string]any
-	_ = jsonUnmarshal(r.Body.Bytes(), &list)
-	if r.Code != 200 || len(list) != 1 || list[0]["user"].(map[string]any)["phone"] != "+380500000001" {
-		t.Errorf("residents = %d %s", r.Code, r.Body)
 	}
 }
 
@@ -253,7 +248,7 @@ func TestAuditNames(t *testing.T) {
 	list, _ := items(t, e.do("GET", "/api/v1/admin/users?status=pending_approval", nil, tok, ""))
 	id := int64(list[0].(map[string]any)["id"].(float64))
 	e.do("POST", "/api/v1/admin/users/"+strconv.FormatInt(id, 10)+"/approve", nil, tok, "")
-	e.do("POST", "/api/v1/admin/houses", map[string]any{"name": "House Z", "apartmentFrom": 1, "apartmentTo": 5}, tok, "")
+	e.do("POST", "/api/v1/admin/houses", map[string]any{"name": "House Z"}, tok, "")
 	e.do("PATCH", "/api/v1/admin/statuses/"+strconv.FormatInt(e.owner.ID, 10), map[string]any{"code": e.owner.Code, "names": map[string]string{"uk": "Власник", "en": "Owner"}, "sortOrder": 1}, tok, "")
 	if err := e.r.Audit.Add(ctx, domain.AuditEntry{At: e.now, Action: domain.ActUserApproved, Target: domain.UserTarget(9999)}); err != nil {
 		t.Fatal(err)

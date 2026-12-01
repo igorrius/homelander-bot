@@ -96,6 +96,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	silent := slog.New(slog.NewTextHandler(io.Discard, nil))
 	notifier := &domain.Notifier{R: r, Now: clock, I18n: tr, DefaultLocale: defLocale}
 	data := &domain.DataService{R: r, Now: clock, Limits: limits, Locales: locs, Secret: secret}
+	stock := &domain.StockService{R: r, Now: clock, Data: data}
 	modules := &domain.ModuleService{R: r, Now: clock}
 	feed := &domain.FeedService{R: r, Now: clock, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: defLocale, PublicURL: "https://example.com"}
@@ -122,7 +123,8 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Chats:       &domain.ChatService{R: r, Now: clock, Messengers: domain.Messengers{"telegram": e.msgr}, Log: silent, LeaveGrace: 2 * time.Minute},
 		Labels:      &domain.LabelService{R: r, Now: clock},
 		Notifier:    notifier,
-		Catalog:     &domain.CatalogService{R: r, Now: clock, Locales: locs},
+		Catalog:     &domain.CatalogService{R: r, Now: clock, Locales: locs, HousesChanged: stock.Refresh},
+		Stock:       stock,
 		Data:        data,
 		Modules:     modules,
 		Feed:        feed,
@@ -150,11 +152,41 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	e.h = s.Handler()
 	sts, _ := r.Statuses.List(ctx, false)
 	e.owner = sts[0]
-	e.house = domain.House{Name: "1", ApartmentFrom: 1, ApartmentTo: 10}
-	if err := r.Houses.Create(ctx, &e.house); err != nil {
+	if err := stock.Ensure(ctx); err != nil {
 		t.Fatal(err)
 	}
+	e.house = e.mkHouse("1", 1, 10)
 	return e
+}
+
+// mkHouse adds a house with apartments from..to.
+func (e *apiEnv) mkHouse(name string, from, to int) domain.House {
+	e.t.Helper()
+	h := domain.House{Name: name}
+	if err := e.r.Houses.Create(ctx, &h); err != nil {
+		e.t.Fatal(err)
+	}
+	for n := from; n <= to; n++ {
+		p := domain.Premise{HouseID: h.ID, Number: strconv.Itoa(n), Type: domain.PremiseApartment,
+			SortKey: domain.PremiseSortKey(strconv.Itoa(n)), Origin: domain.OriginMigrated}
+		if err := e.r.Premises.Create(ctx, &p); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+	if err := e.api.Stock.Refresh(ctx); err != nil {
+		e.t.Fatal(err)
+	}
+	return h
+}
+
+// apt is the id of premise n of house h.
+func (e *apiEnv) apt(h domain.House, n int) int64 {
+	e.t.Helper()
+	ps, _, err := e.r.Premises.List(ctx, domain.PremiseFilter{HouseID: &h.ID, Query: strconv.Itoa(n), Limit: 1})
+	if err != nil || len(ps) == 0 || ps[0].Number != strconv.Itoa(n) {
+		e.t.Fatalf("no premise %d in %s: %v", n, h.Name, err)
+	}
+	return ps[0].ID
 }
 
 type resp struct {

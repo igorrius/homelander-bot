@@ -254,7 +254,7 @@ func TestPrefillValidAndInvalid(t *testing.T) {
 func TestRegisterWithToken(t *testing.T) {
 	e := newAPIEnv(t)
 	tok := e.botLink("2001", "+380500000011")
-	body := map[string]any{"token": tok, "firstName": "Ivan", "lastName": "P", "houseId": e.house.ID, "apartment": 3,
+	body := map[string]any{"token": tok, "firstName": "Ivan", "lastName": "P", "premiseId": e.apt(e.house, 3),
 		"statusId": e.owner.ID, "consent": true, "locale": "uk"}
 	if r := e.do("POST", "/api/v1/register", body, "", ""); r.Code != 202 {
 		t.Fatalf("register %d %s", r.Code, r.Body)

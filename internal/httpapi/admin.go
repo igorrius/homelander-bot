@@ -42,7 +42,6 @@ func RegisterAdmin(s *Server, api API) {
 		"POST /api/v1/admin/houses":                            h.createHouse,
 		"GET /api/v1/admin/houses/{id}":                        h.houseDetail,
 		"PATCH /api/v1/admin/houses/{id}":                      h.patchHouse,
-		"GET /api/v1/admin/houses/{id}/apartments/{n}":         h.apartment,
 		"GET /api/v1/admin/statuses":                           h.listStatuses,
 		"POST /api/v1/admin/statuses":                          h.createStatus,
 		"PATCH /api/v1/admin/statuses/{id}":                    h.patchStatus,
@@ -55,6 +54,7 @@ func RegisterAdmin(s *Server, api API) {
 	registerPages(h, routes)
 	registerModules(h, routes)
 	registerBackup(h, routes)
+	registerPremises(h, routes)
 	for pattern, fn := range routes {
 		s.API().Handle(pattern, RequireAdmin(fn))
 	}
@@ -423,8 +423,7 @@ func (h handlerCtx) unlink(w http.ResponseWriter, r *http.Request) {
 }
 
 type residencyIn struct {
-	HouseID   int64 `json:"houseId"`
-	Apartment int   `json:"apartment"`
+	PremiseID int64 `json:"premiseId"`
 	StatusID  int64 `json:"statusId"`
 }
 
@@ -439,7 +438,7 @@ func (h handlerCtx) addResidency(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if _, err := h.api.Users.AddResidency(r.Context(), id, domain.Residency{HouseID: in.HouseID, Apartment: in.Apartment, StatusID: in.StatusID}, h.actor(r)); err != nil {
+	if _, err := h.api.Users.AddResidency(r.Context(), id, domain.Residency{PremiseID: in.PremiseID, StatusID: in.StatusID}, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -462,7 +461,7 @@ func (h handlerCtx) patchResidency(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if err := h.api.Users.UpdateResidency(r.Context(), domain.Residency{ID: id, HouseID: in.HouseID, Apartment: in.Apartment, StatusID: in.StatusID}, h.actor(r)); err != nil {
+	if err := h.api.Users.UpdateResidency(r.Context(), domain.Residency{ID: id, PremiseID: in.PremiseID, StatusID: in.StatusID}, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -493,9 +492,19 @@ func (h handlerCtx) listHouses(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	counts, err := h.api.Stock.Counts(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
 	out := make([]houseDTO, 0, len(hs))
 	for _, x := range hs {
-		out = append(out, toHouse(x))
+		d, n := toHouse(x), 0
+		for _, c := range counts[x.ID] {
+			n += c
+		}
+		d.Premises = &n
+		out = append(out, d)
 	}
 	WriteJSON(w, http.StatusOK, out)
 }
@@ -549,51 +558,17 @@ func (h handlerCtx) houseDetail(w http.ResponseWriter, r *http.Request) {
 	for k, v := range st.ByResidencyStatus {
 		byStatus[strconv.FormatInt(k, 10)] = v
 	}
-	apts := map[string]int{}
-	for k, v := range st.Apartments {
-		apts[strconv.Itoa(k)] = v
+	type typeCount struct {
+		Total         int `json:"total"`
+		WithResidents int `json:"withResidents"`
+	}
+	byType := map[domain.PremiseType]typeCount{}
+	for t, c := range st.ByType {
+		byType[t] = typeCount{c.Total, c.WithResidents}
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"house": toHouse(house), "stats": map[string]any{
-		"apartmentsTotal": st.ApartmentsTotal, "apartmentsWithResidents": st.ApartmentsWithResidents, "people": st.People,
-		"byResidencyStatus": byStatus, "byUserStatus": st.ByUserStatus, "apartments": apts,
+		"people": st.People, "byResidencyStatus": byStatus, "byUserStatus": st.ByUserStatus, "byType": byType,
 	}})
-}
-
-func (h handlerCtx) apartment(w http.ResponseWriter, r *http.Request) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		h.fail(w, err)
-		return
-	}
-	num, err := strconv.Atoi(r.PathValue("n"))
-	if err != nil {
-		h.fail(w, domain.ErrNotFound)
-		return
-	}
-	res, err := h.api.Catalog.ApartmentResidents(r.Context(), id, num)
-	if err != nil {
-		h.fail(w, err)
-		return
-	}
-	n, err := newNamer(r.Context(), h.api)
-	if err != nil {
-		h.fail(w, err)
-		return
-	}
-	type item struct {
-		User      userDTO      `json:"user"`
-		Residency residencyDTO `json:"residency"`
-	}
-	out := make([]item, 0, len(res))
-	for _, ar := range res {
-		u, err := h.adminUser(r.Context(), n, ar.User)
-		if err != nil {
-			h.fail(w, err)
-			return
-		}
-		out = append(out, item{u, n.residencies([]domain.Residency{ar.Residency})[0]})
-	}
-	WriteJSON(w, http.StatusOK, out)
 }
 
 func (h handlerCtx) listStatuses(w http.ResponseWriter, r *http.Request) {

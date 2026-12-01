@@ -18,6 +18,15 @@ type CatalogService struct {
 	Now           Clock
 	Locales       []string // supported locales
 	DefaultLocale string   // the locale whose status name is required; defaults to Locales[0]
+	// HousesChanged runs in the transaction of a house change (the stock's public counts name houses).
+	HousesChanged func(ctx context.Context) error
+}
+
+func (s *CatalogService) housesChanged(ctx context.Context) error {
+	if s.HousesChanged == nil {
+		return nil
+	}
+	return s.HousesChanged(ctx)
 }
 
 const (
@@ -87,7 +96,10 @@ func (s *CatalogService) CreateHouse(ctx context.Context, h House, actor Actor) 
 		if err := s.R.Houses.Create(ctx, &h); err != nil {
 			return err
 		}
-		return s.audit(ctx, actor, ActHouseCreated, HouseTarget(h.ID), map[string]any{"name": h.Name})
+		if err := s.audit(ctx, actor, ActHouseCreated, HouseTarget(h.ID), map[string]any{"name": h.Name}); err != nil {
+			return err
+		}
+		return s.housesChanged(ctx)
 	})
 	return h, err
 }
@@ -101,7 +113,10 @@ func (s *CatalogService) UpdateHouse(ctx context.Context, h House, actor Actor) 
 		if err := s.R.Houses.Update(ctx, &h); err != nil {
 			return err
 		}
-		return s.audit(ctx, actor, ActHouseUpdated, HouseTarget(h.ID), nil)
+		if err := s.audit(ctx, actor, ActHouseUpdated, HouseTarget(h.ID), nil); err != nil {
+			return err
+		}
+		return s.housesChanged(ctx)
 	})
 	return h, err
 }

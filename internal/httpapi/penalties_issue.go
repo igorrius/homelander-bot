@@ -142,18 +142,19 @@ func (h handlerCtx) searchPenaltyPeople(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	type hitDTO struct {
-		Messenger  string  `json:"messenger"`
-		ExternalID string  `json:"externalId"`
-		Name       string  `json:"name"`
-		Username   string  `json:"username"`
-		UserID     *int64  `json:"userId"`
-		House      string  `json:"house"`
-		Apartment  int     `json:"apartment"`
-		ChatIDs    []int64 `json:"chatIds"`
+		Messenger   string             `json:"messenger"`
+		ExternalID  string             `json:"externalId"`
+		Name        string             `json:"name"`
+		Username    string             `json:"username"`
+		UserID      *int64             `json:"userId"`
+		House       string             `json:"house"`
+		Premise     string             `json:"premise"`
+		PremiseType domain.PremiseType `json:"premiseType"`
+		ChatIDs     []int64            `json:"chatIds"`
 	}
 	out := make([]hitDTO, 0, len(hits))
 	for _, x := range hits {
-		out = append(out, hitDTO{x.Messenger, x.ExternalUserID, x.Name, x.Username, x.UserID, x.House, x.Apartment, x.ChatIDs})
+		out = append(out, hitDTO{x.Messenger, x.ExternalUserID, x.Name, x.Username, x.UserID, x.House, x.Premise, x.PremiseType, x.ChatIDs})
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"items": out})
 }

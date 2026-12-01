@@ -298,7 +298,7 @@ func TestTallyRules(t *testing.T) {
 		us = append(us, p.resident(phone, p.house, i+1, p.owner))
 	}
 	vote := func(o domain.Poll, i int, mask uint16) {
-		_, err := p.polls.Cast(ctx, o.ID, us[i].ID, p.unit(p.house, i + 1), mask, 0, "telegram")
+		_, err := p.polls.Cast(ctx, o.ID, us[i].ID, p.unit(p.house, i+1), mask, 0, "telegram")
 		p.must(err)
 	}
 	of := p.open(func(in *domain.PollInput) { in.RuleOption, in.RulePercent = ptr(0), ptr(50) })

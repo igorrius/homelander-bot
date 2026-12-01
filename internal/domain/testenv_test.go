@@ -92,7 +92,9 @@ func (e *env) apt(h domain.House, n int) int64 {
 }
 
 // unit is the poll unit of premise n of house h.
-func (e *env) unit(h domain.House, n int) domain.PollUnit { return domain.PollUnit{PremiseID: e.apt(h, n)} }
+func (e *env) unit(h domain.House, n int) domain.PollUnit {
+	return domain.PollUnit{PremiseID: e.apt(h, n)}
+}
 
 func (e *env) application(phone string) domain.Application {
 	return domain.Application{Phone: phone, FirstName: "Тест", LastName: "Мешканець", PremiseID: e.apt(e.house, 3),
