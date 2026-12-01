@@ -131,7 +131,7 @@ describe('Housing stock', () => {
     await user.click(screen.getByRole('combobox', { name: uk.admin.premises.type }))
     await user.click(await screen.findByRole('option', { name: uk.premise.type.parking }))
     await waitFor(() => expect(callsTo(calls, 'GET /admin/premises').at(-1)?.query.get('type')).toBe('parking'))
-    expect(callsTo(calls, 'GET /admin/premises').at(-1)?.query.get('pageSize')).toBe('50')
+    expect(callsTo(calls, 'GET /admin/premises').at(-1)?.query.get('pageSize')).toBe('20')
   })
 
   it('shows a premise card with its residents', async () => {

@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Card, FileInput, Group, Loader, Select, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Card, FileInput, Group, Loader, Select, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { IconDownload, IconFileTypeCsv } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -48,39 +48,44 @@ export function ImportPage() {
   return (
     <Stack>
       <StockHeader view="import" />
-      <Card>
-        <Stack gap="sm">
-          <Title order={3} size="h4">{t('admin.import.download')}</Title>
-          <Text size="sm" c="dimmed">{t('admin.import.downloadHint')}</Text>
-          <Group align="flex-end" gap="sm">
-            <Select label={t('admin.import.house')} value={house} onChange={setHouse} clearable placeholder={t('admin.import.allHouses')} w={220}
-              data={[...orderedHouses(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name })), { value: 'common', label: t('premise.common') }]} />
-            <Button component="a" href={exportUrl(lang, houseKey)} download="premises.csv" variant="light" leftSection={<IconDownload size={16} />}>
-              {t('admin.import.downloadAll')}
-            </Button>
-          </Group>
-          <Anchor href={`${docs}${lang === 'uk' ? 'uk/' : ''}guide/stock#import`} target="_blank" rel="noreferrer" size="sm">
-            {t('admin.import.sample')}
-          </Anchor>
-        </Stack>
-      </Card>
-      <Card>
-        <Stack gap="sm">
-          <Title order={3} size="h4">{t('admin.import.upload')}</Title>
-          <Text size="sm" c="dimmed">{t('admin.import.uploadHint')}</Text>
-          <FileInput label={t('admin.import.file')} placeholder={t('admin.import.choose')} accept=".csv,text/csv" value={file} onChange={choose}
-            clearable leftSection={<IconFileTypeCsv size={16} />} maw={420} error={fields.file} />
-          {run.isPending && !preview && (
-            <Group gap="xs"><Loader size="sm" /><Text size="sm">{t('admin.import.checking')}</Text></Group>
-          )}
-          {problem && <Alert color="red">{problem}</Alert>}
-          {done && (
-            <Alert color="green" data-testid="import-done">
-              {t('admin.import.done', { created: done.created, updated: done.updated, unchanged: done.unchanged, skipped: done.skipped })}
-            </Alert>
-          )}
-        </Stack>
-      </Card>
+      <SimpleGrid cols={{ base: 1, md: preview ? 1 : 2 }}>
+        {/* Once a file is checked the download step is done: the page keeps to the file and its preview. */}
+        {!preview && (
+          <Card>
+            <Stack gap="sm">
+              <Title order={3} size="h4">{t('admin.import.download')}</Title>
+              <Text size="sm" c="dimmed">{t('admin.import.downloadHint')}</Text>
+              <Group align="flex-end" gap="sm">
+                <Select label={t('admin.import.house')} value={house} onChange={setHouse} clearable placeholder={t('admin.import.allHouses')} w={200}
+                  data={[...orderedHouses(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name })), { value: 'common', label: t('premise.common') }]} />
+                <Button component="a" href={exportUrl(lang, houseKey)} download="premises.csv" variant="light" leftSection={<IconDownload size={16} />}>
+                  {t('admin.import.downloadAll')}
+                </Button>
+              </Group>
+              <Anchor href={`${docs}${lang === 'uk' ? 'uk/' : ''}guide/stock#import`} target="_blank" rel="noreferrer" size="sm">
+                {t('admin.import.sample')}
+              </Anchor>
+            </Stack>
+          </Card>
+        )}
+        <Card>
+          <Stack gap="sm">
+            <Title order={3} size="h4">{t('admin.import.upload')}</Title>
+            <Text size="sm" c="dimmed">{t('admin.import.uploadHint')}</Text>
+            <FileInput label={t('admin.import.file')} placeholder={t('admin.import.choose')} accept=".csv,text/csv" value={file} onChange={choose}
+              clearable leftSection={<IconFileTypeCsv size={16} />} error={fields.file} />
+            {run.isPending && !preview && (
+              <Group gap="xs"><Loader size="sm" /><Text size="sm">{t('admin.import.checking')}</Text></Group>
+            )}
+            {problem && <Alert color="red">{problem}</Alert>}
+            {done && (
+              <Alert color="green" data-testid="import-done">
+                {t('admin.import.done', { created: done.created, updated: done.updated, unchanged: done.unchanged, skipped: done.skipped })}
+              </Alert>
+            )}
+          </Stack>
+        </Card>
+      </SimpleGrid>
       {preview && <ImportPreview result={preview} busy={run.isPending} onApply={apply} onCancel={() => choose(null)} />}
     </Stack>
   )

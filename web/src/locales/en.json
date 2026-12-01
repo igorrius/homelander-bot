@@ -1373,7 +1373,8 @@
       "areaMissing": "Missing",
       "areaTotal": "Total",
       "areaLiving": "Living",
-      "rooms": "Rooms"
+      "rooms": "Rooms",
+      "filters": "Filters"
     },
     "areas": {
       "title": "Areas of the houses",
@@ -1391,7 +1392,7 @@
     "import": {
       "download": "Spreadsheet to fill in",
       "downloadHint": "A CSV file with every premise. Fill in areas, rooms and notes or add new lines, then upload it below.",
-      "downloadAll": "Download the stock",
+      "downloadAll": "Download CSV",
       "house": "House",
       "allHouses": "All houses",
       "sample": "A sample file and the columns explained",

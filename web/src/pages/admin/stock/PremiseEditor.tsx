@@ -90,7 +90,7 @@ export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved =
             <AreaInput label={t('admin.stock.areaLivingShort')} value={areaLiving} onChange={setAreaLiving}
               error={livingBad ? t('validation.more_than_total') : fields.areaLiving} />
             <NumberInput label={t('admin.stock.rooms')} value={rooms} onChange={setRooms} allowDecimal={false} allowNegative={false}
-              min={0} max={50} error={fields.rooms} miw={0} />
+              min={0} max={50} hideControls error={fields.rooms} miw={0} />
           </Group>
         ) : (
           <AreaInput label={t('admin.stock.areaTotal')} value={areaTotal} onChange={setAreaTotal} error={fields.areaTotal ?? fields.areaLiving} />

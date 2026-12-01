@@ -1,6 +1,6 @@
-import { Alert, Anchor, Badge, Card, CloseButton, Group, Loader, NumberInput, Pagination, Select, Stack, Table, Text, TextInput } from '@mantine/core'
-import { useDebouncedCallback } from '@mantine/hooks'
-import { IconSearch } from '@tabler/icons-react'
+import { Alert, Anchor, Badge, Button, Card, CloseButton, Collapse, Group, Loader, NumberInput, Pagination, Select, Stack, Table, Text, TextInput } from '@mantine/core'
+import { useDebouncedCallback, useDisclosure, useMediaQuery } from '@mantine/hooks'
+import { IconFilter, IconSearch } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -14,9 +14,9 @@ import { orderedHouses, premiseLabel } from '../../../lib/premises'
 import { light, strong, typeColor } from './colors'
 import { StockHeader } from './StockHeader'
 
-const pageSize = 50
+const pageSize = 20
 
-/** Every premise as a table: search by number, filters by house, floor, type and residents, 50 a page. */
+/** Every premise as a table: search by number, filters by house, floor, type and residents and area, 20 a page. */
 export function PremisesListPage() {
   const { t, i18n } = useTranslation()
   const [params, setParams] = useSearchParams()
@@ -49,6 +49,30 @@ export function PremisesListPage() {
   const searchLater = useDebouncedCallback((v: string) => setParam('q', v.trim() || null), 300)
   const floorLater = useDebouncedCallback((v: number | string) => setParam('floor', v === '' || v === 0 ? null : String(v)), 300)
   const total = list.data?.total ?? 0
+  // On a phone the filters fold under a button, so the list starts on the first screen.
+  const phone = useMediaQuery('(max-width: 48em)')
+  const [filtersOpen, filters] = useDisclosure(false)
+  const active = [house, params.get('floor'), type, occupied, area].filter(Boolean).length
+  const filterFields = (
+    <>
+      <Select label={t('admin.premises.house')} placeholder={t('admin.premises.any')} clearable value={house} w={180}
+        data={[...orderedHouses(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name })), { value: 'common', label: t('premise.common') }]}
+        onChange={(v) => setParam('house', v)} />
+      <NumberInput label={t('admin.premises.floor')} value={floor} allowDecimal={false} w={100}
+        onChange={(v) => {
+          setFloor(v)
+          floorLater(v)
+        }} />
+      <Select label={t('admin.premises.type')} placeholder={t('admin.premises.any')} clearable value={type} w={170}
+        data={premiseTypes.map((x) => ({ value: x, label: t(`premise.type.${x}`) }))} onChange={(v) => setParam('type', v)} />
+      <Select label={t('admin.premises.occupied')} placeholder={t('admin.premises.any')} clearable value={occupied} w={160}
+        data={[{ value: 'true', label: t('admin.premises.withResidents') }, { value: 'false', label: t('admin.premises.noResidents') }]}
+        onChange={(v) => setParam('occupied', v)} />
+      <Select label={t('admin.premises.area')} placeholder={t('admin.premises.any')} clearable value={area} w={150}
+        data={[{ value: 'known', label: t('admin.premises.areaKnown') }, { value: 'missing', label: t('admin.premises.areaMissing') }]}
+        onChange={(v) => setParam('area', v)} />
+    </>
+  )
   return (
     <Stack>
       <StockHeader view="list" />
@@ -59,23 +83,18 @@ export function PremisesListPage() {
             searchLater(e.currentTarget.value)
           }}
           rightSection={search ? <CloseButton size="sm" aria-label={t('common.clear')} onClick={() => { setSearch(''); setParam('q', null) }} /> : undefined} />
-        <Select label={t('admin.premises.house')} placeholder={t('admin.premises.any')} clearable value={house} w={180}
-          data={[...orderedHouses(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name })), { value: 'common', label: t('premise.common') }]}
-          onChange={(v) => setParam('house', v)} />
-        <NumberInput label={t('admin.premises.floor')} value={floor} allowDecimal={false} w={100}
-          onChange={(v) => {
-            setFloor(v)
-            floorLater(v)
-          }} />
-        <Select label={t('admin.premises.type')} placeholder={t('admin.premises.any')} clearable value={type} w={170}
-          data={premiseTypes.map((x) => ({ value: x, label: t(`premise.type.${x}`) }))} onChange={(v) => setParam('type', v)} />
-        <Select label={t('admin.premises.occupied')} placeholder={t('admin.premises.any')} clearable value={occupied} w={160}
-          data={[{ value: 'true', label: t('admin.premises.withResidents') }, { value: 'false', label: t('admin.premises.noResidents') }]}
-          onChange={(v) => setParam('occupied', v)} />
-        <Select label={t('admin.premises.area')} placeholder={t('admin.premises.any')} clearable value={area} w={150}
-          data={[{ value: 'known', label: t('admin.premises.areaKnown') }, { value: 'missing', label: t('admin.premises.areaMissing') }]}
-          onChange={(v) => setParam('area', v)} />
+        {phone && (
+          <Button variant={active ? 'light' : 'default'} leftSection={<IconFilter size={16} />} onClick={filters.toggle} aria-expanded={filtersOpen}>
+            {active ? `${t('admin.premises.filters')} · ${active}` : t('admin.premises.filters')}
+          </Button>
+        )}
+        {!phone && filterFields}
       </Group>
+      {phone && (
+        <Collapse expanded={filtersOpen}>
+          <Group align="flex-end" gap="sm">{filterFields}</Group>
+        </Collapse>
+      )}
       {list.isPending ? (
         <Loader />
       ) : list.isError ? (
@@ -128,7 +147,10 @@ export function PremisesListPage() {
       )}
       <Group justify="space-between">
         <Text size="sm" c="dimmed">{t('admin.premises.total', { count: total })}</Text>
-        {total > pageSize && <Pagination total={Math.ceil(total / pageSize)} value={q.page} onChange={(p) => setParam('page', String(p))} />}
+        {total > pageSize && (
+          <Pagination total={Math.ceil(total / pageSize)} value={q.page} onChange={(p) => setParam('page', String(p))}
+            size={phone ? 'sm' : 'md'} siblings={phone ? 0 : 1} />
+        )}
       </Group>
     </Stack>
   )

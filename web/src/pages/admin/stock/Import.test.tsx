@@ -45,7 +45,7 @@ describe('Import and areas pages', () => {
     const preview = await screen.findByTestId('import-preview')
     expect(callsTo(calls, 'POST /admin/premises/import')[0].query.get('dryRun')).toBe('true')
     expect(within(preview).getByText(`${uk.admin.import.create} · 1`)).toBeInTheDocument()
-    expect(within(preview).getAllByTestId('import-line')).toHaveLength(20)
+    expect(within(preview).getAllByTestId('import-line')).toHaveLength(10)
     expect(within(preview).getByText(/загальна площа: — → 45,5\s?м²/)).toBeInTheDocument()
     await user.click(within(preview).getByText(`${uk.admin.import.error} · 1`))
     const errorLines = within(preview).getAllByTestId('import-line')
