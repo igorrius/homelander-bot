@@ -186,3 +186,27 @@ func TestMigrationPremisesKeepsOutOfRange(t *testing.T) {
 		t.Errorf("%d old units left", n)
 	}
 }
+
+func TestMigrationPremiseAreasKeepsRows(t *testing.T) {
+	db := oldCommunity(t)
+	if err := Migrate(context.Background(), db, upTo(t, 18)); err != nil {
+		t.Fatal(err)
+	}
+	before := count(t, db, `SELECT count(*) FROM premises`)
+	residencies := count(t, db, `SELECT count(*) FROM residencies`)
+	if err := Migrate(context.Background(), db, Migrations); err != nil {
+		t.Fatal(err)
+	}
+	if got := count(t, db, `SELECT count(*) FROM premises`); got != before || before == 0 {
+		t.Errorf("premises %d → %d", before, got)
+	}
+	if got := count(t, db, `SELECT count(*) FROM residencies`); got != residencies {
+		t.Errorf("residencies %d → %d", residencies, got)
+	}
+	if n := count(t, db, `SELECT count(*) FROM premises WHERE area_total IS NOT NULL OR area_living IS NOT NULL OR rooms IS NOT NULL`); n != 0 {
+		t.Errorf("%d premises got areas", n)
+	}
+	if _, err := db.Exec(`UPDATE premises SET area_total = 0 WHERE id = (SELECT min(id) FROM premises)`); err == nil {
+		t.Error("a zero area was accepted")
+	}
+}

@@ -57,18 +57,22 @@ const (
 type Premise struct {
 	ID int64
 	// HouseID is the premise's house; 0 = it belongs to the whole community.
-	HouseID   int64
-	Floor     *int // never 0; nil = not known (migrated)
-	Number    string
-	Type      PremiseType
-	SortKey   string
-	Notes     string
-	Origin    PremiseOrigin
-	RuleID    *int64 // the rule that made it, while Origin is rule
-	CreatedBy *int64
-	UpdatedBy *int64
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	HouseID int64
+	Floor   *int // never 0; nil = not known (migrated)
+	Number  string
+	Type    PremiseType
+	SortKey string
+	Notes   string
+	// AreaTotal and AreaLiving are in hundredths of m² (4550 = 45,50 m²); nil = not known.
+	AreaTotal  *int64
+	AreaLiving *int64
+	Rooms      *int // nil = not known
+	Origin     PremiseOrigin
+	RuleID     *int64 // the rule that made it, while Origin is rule
+	CreatedBy  *int64
+	UpdatedBy  *int64
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 	// Residents is how many people are registered in it (read-only, filled by reads).
 	Residents int
 }
@@ -264,12 +268,46 @@ type PremiseFilter struct {
 	Type     *PremiseType
 	Types    []PremiseType
 	Occupied *bool
+	// HasArea: true keeps premises with a total area, false those without.
+	HasArea *bool
 	// Query matches numbers that start with it.
 	Query string
 	// ActiveHouses skips premises of archived houses.
 	ActiveHouses bool
 	Limit        int
 	Offset       int
+}
+
+// AreaStats sums the areas of one house's premises (hundredths of m²).
+type AreaStats struct {
+	Premises int // all premises
+	WithArea int // those with a total area
+	Total    int64
+	Living   int64
+	// Apartments counts apartments; ApartmentArea sums the total area of those that have one.
+	Apartments         int
+	ApartmentsWithArea int
+	ApartmentArea      int64
+}
+
+// ApartmentAverage is the average total area of the apartments whose area is known, rounded; 0 when none.
+func (a AreaStats) ApartmentAverage() int64 {
+	if a.ApartmentsWithArea == 0 {
+		return 0
+	}
+	n := int64(a.ApartmentsWithArea)
+	return (a.ApartmentArea + n/2) / n
+}
+
+// Add sums b into a.
+func (a *AreaStats) Add(b AreaStats) {
+	a.Premises += b.Premises
+	a.WithArea += b.WithArea
+	a.Total += b.Total
+	a.Living += b.Living
+	a.Apartments += b.Apartments
+	a.ApartmentsWithArea += b.ApartmentsWithArea
+	a.ApartmentArea += b.ApartmentArea
 }
 
 // PremiseResident is a user registered in a premise.
@@ -303,6 +341,8 @@ type PremiseRepo interface {
 	CountByHouse(ctx context.Context) (map[int64]map[PremiseType]int, error)
 	// MaxFloor returns the highest floor of each house's premises.
 	MaxFloor(ctx context.Context) (map[int64]int, error)
+	// AreaByHouse sums areas per house (0 = community premises).
+	AreaByHouse(ctx context.Context) (map[int64]AreaStats, error)
 	// LegacyUnit maps a poll unit key from before the upgrade ("h<house>a<n>") to its premise.
 	LegacyUnit(ctx context.Context, key string) (int64, error)
 }
