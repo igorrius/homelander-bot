@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import { api, ApiError } from './client'
 import { json, queryString } from './admin'
 import { qk } from './public'
-import type { AdminUser, House, Page, Premise, PremiseHit, PremiseRule, PremiseType, Residency } from './types'
+import type { AdminUser, Entrance, House, Page, Premise, PremiseHit, PremiseRule, PremiseType, Residency } from './types'
 
 /** A house id, or "common" for the premises of the whole community. */
 export type HouseKey = number | 'common'
@@ -12,6 +12,8 @@ export interface StockView {
   house: House | null
   rules: PremiseRule[]
   premises: Premise[]
+  /** The house's entrances by number (none for most houses and for the community premises). */
+  entrances: Entrance[]
 }
 
 export interface ApplyPlan {
@@ -20,6 +22,8 @@ export interface ApplyPlan {
   update: { before: Premise; after: Premise }[]
   remove: Premise[]
   kept: { premise: Premise; reason: 'manual' | 'in_use' }[]
+  /** Entrance numbers the rules mention that the house does not have yet: Apply creates them. */
+  newEntrances: number[]
 }
 
 export interface PremiseQuery {

@@ -1348,7 +1348,19 @@
       "areas": "Areas",
       "import": "Import",
       "areaTotalShort": "Total, m²",
-      "areaLivingShort": "Living, m²"
+      "areaLivingShort": "Living, m²",
+      "entranceFrom": "Entrances from",
+      "entranceTo": "to",
+      "entrance": "Entrance",
+      "exceptions": "Exceptions",
+      "addException": "Exception",
+      "removeException": "Remove exception",
+      "exceptionCount": "Premises",
+      "exceptionsHint": "A different number of premises on one floor: one flat on the ground floor of an entrance, say. 0 means none.",
+      "ranges": "Numbers by entrance",
+      "rangeLine": "{{entrance}}: {{ranges}}",
+      "newEntrances": "New entrances: {{list}}",
+      "entranceChange": "entrance {{from}} → {{to}}"
     },
     "premises": {
       "title": "Premises",
@@ -1882,6 +1894,9 @@
     "kind": {
       "residential": "Residential house or section",
       "other": "Non-residential building"
-    }
+    },
+    "entrance": "Entrance {{n}}",
+    "entranceInline": "entrance {{n}}",
+    "noEntrance": "No entrance"
   }
 }

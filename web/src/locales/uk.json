@@ -1348,7 +1348,19 @@
       "areas": "Площі",
       "import": "Імпорт",
       "areaTotalShort": "Загальна, м²",
-      "areaLivingShort": "Житлова, м²"
+      "areaLivingShort": "Житлова, м²",
+      "entranceFrom": "Під'їзди з",
+      "entranceTo": "по",
+      "entrance": "Під'їзд",
+      "exceptions": "Винятки",
+      "addException": "Виняток",
+      "removeException": "Видалити виняток",
+      "exceptionCount": "Приміщень",
+      "exceptionsHint": "Інша кількість приміщень на поверсі: наприклад, одна квартира на першому поверсі під'їзду. 0 — жодного.",
+      "ranges": "Номери за під'їздами",
+      "rangeLine": "{{entrance}}: {{ranges}}",
+      "newEntrances": "Нові під'їзди: {{list}}",
+      "entranceChange": "під'їзд {{from}} → {{to}}"
     },
     "premises": {
       "title": "Приміщення",
@@ -1882,6 +1894,9 @@
     "kind": {
       "residential": "Житловий будинок або секція",
       "other": "Нежитлова будівля"
-    }
+    },
+    "entrance": "Під'їзд {{n}}",
+    "entranceInline": "під'їзд {{n}}",
+    "noEntrance": "Без під'їзду"
   }
 }

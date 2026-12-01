@@ -9,7 +9,8 @@ import { adminRoutes, adminUser, houses, premiseOf, resident } from '../../../te
 import { currentLocation, renderApp } from '../../../test/render'
 
 // House A: parking on −1, two apartments on floor 1, 1000 added by hand on floor 3, a migrated 99 without a floor.
-const rules: PremiseRule[] = [{ id: 5, floorFrom: 1, floorTo: 1, perFloor: 2, type: 'apartment', prefix: '', start: 1 }]
+const noEntrances = { entranceFrom: null, entranceTo: null, exceptions: [] }
+const rules: PremiseRule[] = [{ id: 5, floorFrom: 1, floorTo: 1, perFloor: 2, type: 'apartment', prefix: '', start: 1, ...noEntrances }]
 const premises: Premise[] = [
   premiseOf({ id: 31, houseId: 1, houseName: 'House A', number: 'П-1', type: 'parking' }, { floor: -1, origin: 'manual' }),
   premiseOf({ id: 1, houseId: 1, houseName: 'House A', number: '1', type: 'apartment' }, { floor: 1, origin: 'rule', ruleId: 5, residents: 2 }),
@@ -17,11 +18,11 @@ const premises: Premise[] = [
   premiseOf({ id: 3, houseId: 1, houseName: 'House A', number: '1000', type: 'apartment' }, { floor: 3, origin: 'manual' }),
   premiseOf({ id: 4, houseId: 1, houseName: 'House A', number: '99', type: 'apartment' }),
 ]
-const stock: StockView = { house: { ...houses[0], floors: 2 }, rules, premises }
+const stock: StockView = { house: { ...houses[0], floors: 2 }, rules, premises, entrances: [] }
 const routes = {
   ...adminRoutes,
   'GET /admin/stock/1': { body: stock },
-  'GET /admin/stock/common': { body: { house: null, rules: [], premises: [] } },
+  'GET /admin/stock/common': { body: { house: null, rules: [], premises: [], entrances: [] } },
 }
 const cell = (label: string, count: number) => i18n.t('admin.stock.cell', { label, count })
 
@@ -92,7 +93,7 @@ describe('Housing stock', () => {
     const plan: ApplyPlan = {
       dryRun: true, create: [premiseOf({ id: 0, houseId: 1, houseName: 'House A', number: '3', type: 'apartment' }, { floor: 2 })],
       update: [{ before: premises[4], after: { ...premises[4], floor: 2, origin: 'rule' } }], remove: [],
-      kept: [{ premise: premises[3], reason: 'manual' }],
+      kept: [{ premise: premises[3], reason: 'manual' }], newEntrances: [],
     }
     const { calls } = mockApi({
       ...routes,
@@ -112,7 +113,36 @@ describe('Housing stock', () => {
     await user.click(within(dialog).getByRole('button', { name: uk.admin.stock.apply }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/houses/1/premises/apply').map((c) => (c.body as { dryRun: boolean }).dryRun)).toEqual([true, false]))
     const sent = callsTo(calls, 'POST /admin/houses/1/premises/apply')[1].body as { rules: PremiseRule[] }
-    expect(sent.rules).toEqual([rules[0], { id: 0, floorFrom: 2, floorTo: 2, perFloor: 2, type: 'apartment', prefix: '', start: 3 }])
+    expect(sent.rules).toEqual([rules[0], { id: 0, floorFrom: 2, floorTo: 2, perFloor: 2, type: 'apartment', prefix: '', start: 3, ...noEntrances }])
+  })
+
+  it('numbers entrances with an exception and shows the numbers of each entrance', async () => {
+    const plan: ApplyPlan = { dryRun: true, create: [], update: [], remove: [], kept: [], newEntrances: [1, 2, 3, 4] }
+    const { calls } = mockApi({ ...routes, 'POST /admin/houses/1/premises/apply': { body: plan } })
+    const { user } = renderApp('/admin/stock/1')
+    const row = (await screen.findAllByTestId('rule-row'))[0]
+    const fill = async (label: string, value: string, nth = 0) => {
+      const input = within(row).getAllByLabelText(label)[nth]
+      await user.clear(input)
+      await user.type(input, value)
+    }
+    await fill(uk.admin.stock.floorTo, '5')
+    await fill(uk.admin.stock.entranceFrom, '1')
+    await fill(uk.admin.stock.entranceTo, '4', 1)
+    expect(screen.getByTestId('entrance-ranges')).toHaveTextContent("Під'їзд 2: 11–20")
+    await user.click(within(row).getByRole('button', { name: uk.admin.stock.addException }))
+    const exception = within(row).getByTestId('rule-exception')
+    expect(within(exception).getByLabelText(uk.admin.stock.entrance)).toHaveValue('1')
+    await fill(uk.admin.stock.entrance, '2')
+    expect(within(exception).getByLabelText(uk.admin.stock.exceptionCount)).toHaveValue('1')
+    expect(screen.getByTestId('entrance-ranges')).toHaveTextContent("Під'їзд 2: 11–19")
+    expect(screen.getByTestId('entrance-ranges')).toHaveTextContent("Під'їзд 3: 20–29")
+    expect(screen.getByTestId('rule-summary')).toHaveTextContent('Квартири: 39')
+    await user.click(screen.getByRole('button', { name: uk.admin.stock.preview }))
+    const dialog = await screen.findByRole('dialog', { name: uk.admin.stock.previewTitle })
+    expect(within(dialog).getByText(i18n.t('admin.stock.newEntrances', { list: '1, 2, 3, 4' }))).toBeInTheDocument()
+    const sent = callsTo(calls, 'POST /admin/houses/1/premises/apply')[0].body as { rules: PremiseRule[] }
+    expect(sent.rules[0]).toMatchObject({ floorTo: 5, entranceFrom: 1, entranceTo: 4, exceptions: [{ entrance: 2, floor: 1, count: 1 }] })
   })
 
   it('shows the community premises without rules', async () => {

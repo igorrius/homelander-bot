@@ -12,7 +12,7 @@ const premises: Premise[] = [
   premiseOf({ id: 1, houseId: 1, houseName: 'House A', number: '1', type: 'apartment' }, { floor: 1, origin: 'rule', ruleId: 5, areaTotal: 4550, areaLiving: 3000, rooms: 2 }),
   premiseOf({ id: 2, houseId: 1, houseName: 'House A', number: '2', type: 'apartment' }, { floor: 1, origin: 'rule', ruleId: 5 }),
 ]
-const stock: StockView = { house: houses[0], rules: [], premises }
+const stock: StockView = { house: houses[0], rules: [], premises, entrances: [] }
 const areas: AreasView = {
   houses: [{ houseId: 1, houseName: 'House A', premises: 2, withArea: 1, areaTotal: 4550, areaLiving: 3000, apartments: 2, apartmentsWithArea: 1, apartmentAverage: 4550 }],
   total: { premises: 2, withArea: 1, areaTotal: 4550, areaLiving: 3000, apartments: 2, apartmentsWithArea: 1, apartmentAverage: 4550 },

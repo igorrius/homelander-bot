@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { nextFreeNumber, ruleSummary } from './premises'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { i18n } from '../i18n'
+import type { PremiseRule } from '../api/types'
+import { entranceLabel, entranceRanges, generate, nextFreeNumber, premisePlace, ruleSummary } from './premises'
 
 const at = (floor: number | null, ...numbers: string[]) => numbers.map((number) => ({ number, floor }))
 
@@ -33,5 +35,53 @@ describe('ruleSummary', () => {
   })
   it('ignores a rule that is not filled in', () => {
     expect(ruleSummary([{ floorFrom: 5, floorTo: 2, perFloor: 4, type: 'apartment' }]).apartment).toBe(0)
+  })
+})
+
+/** A five-storey house with four entrances, two flats a floor, one flat on floor 1 of entrance 2. */
+const fourEntrances: PremiseRule = {
+  id: 0, floorFrom: 1, floorTo: 5, perFloor: 2, type: 'apartment', prefix: '', start: 1, entranceFrom: 1, entranceTo: 4,
+  exceptions: [{ entrance: 2, floor: 1, count: 1 }],
+}
+
+describe('rules with entrances', () => {
+  it('number entrance by entrance, and an exception shifts the numbers after it', () => {
+    const made = generate(fourEntrances)
+    expect(made).toHaveLength(39)
+    expect(made.find((p) => p.number === '11')).toEqual({ entrance: 2, floor: 1, number: '11' })
+    expect(made.find((p) => p.number === '12')).toEqual({ entrance: 2, floor: 2, number: '12' })
+    expect(made.find((p) => p.number === '20')).toEqual({ entrance: 3, floor: 1, number: '20' })
+    expect(ruleSummary([fourEntrances]).apartment).toBe(39)
+  })
+  it('show the range of every entrance', () => {
+    const shops: PremiseRule = { ...fourEntrances, floorFrom: 1, floorTo: 1, perFloor: 1, type: 'nonresidential', prefix: 'Н-', exceptions: [] }
+    expect(entranceRanges([fourEntrances, shops])).toEqual([
+      { entrance: 1, ranges: ['1–10', 'Н-1'] },
+      { entrance: 2, ranges: ['11–19', 'Н-2'] },
+      { entrance: 3, ranges: ['20–29', 'Н-3'] },
+      { entrance: 4, ranges: ['30–39', 'Н-4'] },
+    ])
+  })
+  it('without entrances honour exceptions too', () => {
+    const plain: PremiseRule = { ...fourEntrances, entranceFrom: null, entranceTo: null, perFloor: 4, floorTo: 3, exceptions: [{ entrance: null, floor: 1, count: 0 }] }
+    expect(generate(plain).map((p) => p.floor)).toEqual([2, 2, 2, 2, 3, 3, 3, 3])
+    expect(entranceRanges([plain])).toEqual([])
+  })
+})
+
+describe('entrance labels', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+  const t = i18n.t.bind(i18n)
+  it('name an entrance by its name or number', () => {
+    expect(entranceLabel(t, { number: 2, name: '' })).toBe("Під'їзд 2")
+    expect(entranceLabel(t, { number: 2, name: '' }, true)).toBe("під'їзд 2")
+    expect(entranceLabel(t, { number: 1, name: 'Секція А' }, true)).toBe('Секція А')
+  })
+  it('add the entrance to a premise with its house', () => {
+    expect(premisePlace(t, { houseName: 'Будинок 2', entranceNumber: 2, entranceName: '', number: '17', type: 'apartment' })).toBe("Будинок 2 · під'їзд 2 · кв. 17")
+    expect(premisePlace(t, { houseName: 'Будинок 1', entranceNumber: 1, entranceName: 'Секція А', number: '5', type: 'apartment' })).toBe('Будинок 1 · Секція А · кв. 5')
+    expect(premisePlace(t, { houseName: 'Будинок 1', number: '5', type: 'apartment' })).toBe('Будинок 1 · кв. 5')
   })
 })
