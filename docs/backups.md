@@ -4,6 +4,9 @@ Everything Homelander stores is in one SQLite file (`DATABASE_PATH`): people, ho
 labels, the site, pages with their files, the data space and module data. A backup
 is one copy of that file, so a restore brings everything back at once.
 
+The one exception is the scans of the [Property](guide/property.md) module: they are files next to
+the database, and each is backed up once on its own. See [Ownership documents](#ownership-documents).
+
 Design: [database backups](https://github.com/igorrius/homelander-bot/blob/main/docs/superpowers/specs/2026-11-28-database-backups-design.md).
 
 ## How it works
@@ -133,10 +136,66 @@ The bot can send each encrypted backup as a file to Telegram. Nothing to set on 
 To restore from Telegram, download the file from the chat and use it with `homelander restore
 --from <file>` like any other backup.
 
+## Ownership documents
+
+The [Property](guide/property.md) module keeps scans of extracts, contracts and powers of attorney.
+They are not in the database, so the database backup stays small.
+
+- **Where:** files on the server's volume, in `DOCUMENTS_DIR`. By default that is `documents/` next
+  to the database (`/data/documents` on Docker and Railway, the same volume).
+- **How they are backed up:** each new document is backed up **once**, on its own, encrypted with
+  the backup key:
+  - to S3 when [S3 storage](#s3-storage) is set up and on, as
+    `<BACKUP_S3_PREFIX>documents/homelander-doc-<id>-<hash>.<ext>.age`, next to the database backups
+    but not mixed with them; the history rules never remove them;
+  - otherwise as a file of its own to the [Telegram](#telegram) backup label.
+- **Nothing leaves the server unencrypted.** Without an encryption key, or with neither S3 nor a
+  Telegram label, documents wait. When that is fixed, they go out by themselves.
+- A failed copy is tried again: after 1 minute, then twice as long each time, at most every 6 hours.
+- The module works without S3.
+
+The **Backups** page shows a block **Ownership documents** once there is any: "N of M backed up",
+and when some wait, how many and why ("set an encryption key above", "set up S3 storage or a
+Telegram label below").
+
+**Deleting a document** (by an admin, with a reason) removes the file from the server and its copy
+from S3. A copy in Telegram cannot be deleted by the bot: delete it in the chat by hand. The audit
+log entry `document.deleted` names the file.
+
+### Bringing the documents back
+
+The database backup knows which documents existed; the files come back separately.
+
+- **From S3:** `homelander restore --from …` brings back the documents missing on the volume by
+  itself, right after the database, when the `BACKUP_S3_*` variables are set. It uses the same
+  `--identity` key.
+- **From Telegram:**
+  1. Save the document files from the backup chat into a folder. In Telegram Desktop: the chat's
+     menu → **Export chat history** → tick **Files**. Or download them one by one.
+  2. Run:
+
+     ```bash
+     homelander restore documents --from <folder> --identity <key file> --yes
+     ```
+
+- `homelander restore documents --from s3 --identity <key file> --yes` does the same from S3, for
+  example after only the volume was lost.
+
+`restore documents`:
+
+- searches the folder and its sub-folders (a Telegram Desktop export has them);
+- skips files already on the volume, and never replaces anything;
+- checks each restored file against its SHA-256;
+- lists the documents still missing and exits with an error when any is missing.
+
+It needs `DATABASE_PATH` and `DOCUMENTS_DIR` (and `BACKUP_S3_*` for `--from s3`). Without
+`--identity` it reads the key from `BACKUP_AGE_IDENTITY`. On Docker, run it as `docker compose run
+--rm homelander restore documents …` with the folder mounted, as for a [restore](#docker).
+
 ## Commands
 
-The same binary runs them. They need only `DATABASE_PATH` (and `BACKUP_DIR` and the `BACKUP_S3_*`
-variables), not the service's other secrets, and they work in the distroless image, which has no
+The same binary runs them. They need only `DATABASE_PATH` (and `BACKUP_DIR`, `DOCUMENTS_DIR` and the
+`BACKUP_S3_*` variables), not the service's other secrets, and they work in the distroless image, which has no
 shell.
 
 ```bash
@@ -144,6 +203,7 @@ homelander backup          # one backup now with the stored settings; prints the
 homelander backup keygen   # a new age key pair
 homelander backup list     # the backups in the local folder and in S3
 homelander restore --from <file | s3:<name> | s3:latest> [--identity <key file>] --yes
+homelander restore documents --from <folder | s3> [--identity <key file>] --yes
 ```
 
 ## Restore
@@ -157,7 +217,10 @@ homelander restore --from <file | s3:<name> | s3:latest> [--identity <key file>]
    one;
 4. moves the current database and its `-wal`/`-shm` files to `homelander.db.before-restore-<time>`
    (nothing is deleted);
-5. puts the backup in place.
+5. puts the backup in place;
+6. with the `BACKUP_S3_*` variables set, brings back from S3 the
+   [ownership documents](#bringing-the-documents-back) missing on the volume. Without S3 it says how
+   many are missing and how to bring them back from Telegram.
 
 On the next start the service runs migrations forward as usual. If something is wrong, stop the
 service and put the `before-restore` file back.

@@ -1,0 +1,188 @@
+# Property
+
+The **Property** module records who owns each premise and in what share, the powers of attorney
+owners give, and the scanned documents behind every record. An admin checks each record against
+its papers before it counts. Nothing is ever overwritten: a sale closes the old record and opens a
+new one, and the audit log keeps every change.
+
+It is on by default. Find it in the admin panel under **Community → Property**; the number next to
+it is how many records wait to be checked. The premises themselves are the
+[housing stock](stock.md), which is always on.
+
+![The verification queue: the record on one side, its document on the other](/screenshots/en/admin-property-queue-light.webp){.shot .light-only}
+![The verification queue: the record on one side, its document on the other](/screenshots/en/admin-property-queue-dark.webp){.shot .dark-only}
+
+## Who sees what
+
+| Who | Sees |
+|---|---|
+| Admins | Everything: owners, shares, powers of attorney, documents, history, the grid coloured by ownership. |
+| Residents | Nothing of it yet. Residents sending their own documents from the cabinet comes later. |
+| The site, AI-built pages, AI agents (MCP) | Nothing. Owners, shares and documents never reach the data space or MCP. |
+
+## What is recorded
+
+### Owners
+
+An owner is a **Person** or an **Organisation**, with its name as in the papers ("Ivan Sample",
+"Demo Market LLC"). One owner can own several premises.
+
+- **Notes**: contacts, where they live. Only admins see them.
+- **Link to a user**: an owner does not have to be a user of the system (someone who lives abroad,
+  a company). When they are, link them by hand on the owner's card. Under **May be:** the card
+  suggests users whose name matches or whose phone is written in the owner's notes.
+
+**Community → Property → Owners** lists every owner, with a search by name or notes. An owner's
+card shows the notes, the linked user and all their records on every premise, and the powers of
+attorney they gave.
+
+### Ownership
+
+An ownership record says: this owner holds this **Share** of this premise **From** this date.
+
+- The share is a fraction: `1/1`, `1/2`, `1/3`, `2/5`. Never a percent.
+- **Ended on** is the day of the sale: from that day the next owner's record holds. For a sale,
+  enter the same date as the old record's end and as the new record's start.
+- The state is **To check**, **Verified** or **Rejected** (with a reason).
+
+### Powers of attorney
+
+A power of attorney is given by an owner of the premise to a **Representative**:
+
+- **Owner**: who gives it. They must have an ownership record on the same premise.
+- **Representative**: a user of the system, or just a name when they are not one.
+- **Scope**: what they may do, as text, for example "Voting at general meetings".
+- **From** and **Valid until**: the last day it acts (that day included). Empty: no end.
+- The state works as for an ownership.
+
+An ended power of attorney simply stops acting and stays in the history.
+
+### Documents
+
+A document is a scan or a photo of the papers. Its **Kind** is **Register extract**, **Contract**,
+**Inheritance certificate**, **Power of attorney** or **Other**.
+
+- PDF, JPEG, PNG or WebP, up to 10 MB each. The type is checked by the file's content, not its name.
+- One document can back several records of the same premise (one contract for two co-owners).
+- Documents live as files on the server, not in the database. See [Where the files live](#files).
+
+## Adding records
+
+Open the premise: **Community → Housing stock**, a premise, **Card**. Its **Property** section has
+three buttons:
+
+1. **Upload**: choose the file, its **Kind**, and under **It backs** the records it backs (you can
+   attach it later too).
+2. **+ Owner**: pick an existing owner or a **New owner** (person or organisation, name as in the
+   papers), the **Share**, **From**, and under **Documents behind it** the documents to attach.
+3. **+ Power of attorney**: the owner who gives it, the representative, the scope, the dates and
+   the documents.
+
+A new record is **To check**. It goes to the queue.
+
+![The Property section of a premise card](/screenshots/en/admin-premise-property-light.webp){.shot .light-only}
+![The Property section of a premise card](/screenshots/en/admin-premise-property-dark.webp){.shot .dark-only}
+
+The section has three cards:
+
+- **Owners**: the current records with share, state and start date, and the shares check. **History**
+  (collapsed) keeps closed and rejected records; **Owners on** a date answers who owned the premise
+  that day.
+- **Powers of attorney**: current ones; ended ones are collapsed below.
+- **Documents**: each with its kind, the records it backs, and **Backed up** or **Waiting for its
+  backup**. Its menu has **Attach to records** and **Delete…**.
+
+Every record has a **⋯** menu: **Verified**, **Reject…**, **Edit**, **Close…** and **Delete…**
+(only while it is To check).
+
+## Checking records
+
+**Community → Property → To check** is the verification queue: every record To check, newest
+first, 10 a page. Filter it by house (**All houses**) and entrance (**All entrances**).
+
+1. Pick a record. Its data is on one side, the document on the other. A PDF opens right in the page
+   on a computer; on a phone, press **Open the document**. With several documents, switch between
+   them above the viewer.
+2. Compare the name, the premise, the share and the date with the paper.
+3. Press **Verified** when they match. Without a document the button is off ("Attach a document
+   first").
+4. Otherwise press **Reject…** and write the reason. The reason stays with the record and in the
+   audit log.
+
+![The queue on a phone](/screenshots/en/admin-property-queue-phone-light.webp){.shot .phone .light-only}
+![The queue on a phone](/screenshots/en/admin-property-queue-phone-dark.webp){.shot .phone .dark-only}
+
+## The rules
+
+- A record can be **Verified** only with at least one document.
+- Changing what a verified record says sends it back to **To check**: the owner, the share or the
+  start date; for a power of attorney also the representative and the scope. The audit log keeps
+  the values before and after.
+- These keep the state: closing a record (its end date), attaching a document, fixing the owner's
+  name, linking the owner to a user.
+- The only document of a verified record cannot be deleted or detached. Attach another one first.
+- Records are never deleted. The one exception is a record still **To check** that was entered by
+  mistake: an admin deletes it with a reason, and the audit log keeps the whole record.
+- Documents are deleted only by an admin, with a reason. The file disappears from the server (and
+  from S3); the fact that it existed stays, with who deleted it, when and why.
+- A sale is never an overwrite: close the old record and add the new one.
+- On any date, the verified shares of a premise should add up to exactly 1. When they do not, the
+  card and the queue say so ("Verified shares on … add up to 2/3, not 1"). Saving is still
+  allowed: papers are often incomplete.
+
+### A sale
+
+Olena Sample owned flat 21 and sold it to Ivan Sample on 2023-06-15.
+
+1. On Olena Sample's record, **⋯ → Close…**, **Ended on** `2023-06-15`. It keeps its state and
+   moves to the History.
+2. **+ Owner**: Ivan Sample, share `1/1`, **From** `2023-06-15`. Upload the new extract and attach
+   it.
+3. Check the new record in the queue.
+
+**Owners on** `2023-06-14` shows Olena Sample, **Owners on** `2023-06-15` shows Ivan Sample. On no
+day do both count, so the shares add up to 1 every day.
+
+### Shares
+
+Flat 34 has two owners: Ivan Sample with `1/3` and Olena Sample with `2/3`. Once both records are
+verified, the shares add up to `1/1` and the card shows no warning. While only one is verified, the
+card shows the sum (`1/3`) and says it is not 1.
+
+## The floor grid and the list
+
+- On the [floor grid](stock.md#the-floor-grid), **Colour → Ownership** colours each premise:
+  green **Verified**, yellow **To check**, grey **No verified owners**. Only admins see it.
+- The [list of premises](stock.md#list-and-card) has an **Ownership** filter with the same three
+  values.
+
+## The audit log
+
+Every change is in the audit log, with the premise:
+
+| Records | Actions |
+|---|---|
+| Owners | `owner.created`, `owner.updated`, `owner.linked` |
+| Ownerships | `ownership.created`, `ownership.updated`, `ownership.verified`, `ownership.rejected`, `ownership.closed`, `ownership.deleted` |
+| Powers of attorney | `poa.created`, `poa.updated`, `poa.verified`, `poa.rejected`, `poa.closed`, `poa.deleted` |
+| Documents | `document.uploaded`, `document.linked`, `document.unlinked`, `document.deleted` |
+
+## Where the files live {#files}
+
+The scans are files on the server's volume, in `DOCUMENTS_DIR` (by default `documents` next to the
+database; `/data/documents` on Docker and Railway). They are not in the database, so the database
+backup stays small.
+
+Each new document is backed up once, on its own, encrypted with the backup key: to S3 when S3
+storage is set up, otherwise as a file to the Telegram backup label. Nothing leaves the server
+unencrypted. Without an encryption key, or with neither S3 nor a Telegram label, documents wait,
+and the **Backups** page says why. The module works without S3.
+
+How it works, what the Backups page shows and how to bring the files back:
+[Backups → Ownership documents](../backups.md#ownership-documents).
+
+## Turning it off
+
+**Settings → Modules → Property**. While it is off, the **Property** menu item, the premise card's
+Property section and the **Ownership** colouring disappear. The records and documents stay and come
+back when you turn it on again. The housing stock is not affected.

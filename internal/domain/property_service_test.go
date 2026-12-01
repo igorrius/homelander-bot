@@ -1,0 +1,495 @@
+package domain_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/docstore"
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+var (
+	pdfBytes = []byte("%PDF-1.4\n% sample document\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n")
+	pngBytes = append([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), make([]byte, 32)...)
+)
+
+type propEnv struct {
+	*env
+	s       *domain.PropertyService
+	mods    *domain.ModuleService
+	adm     domain.User
+	a       domain.Actor
+	dir     string
+	removed []domain.Document
+}
+
+func newProp(t *testing.T) *propEnv {
+	t.Helper()
+	e := newEnv(t)
+	p := &propEnv{env: e, dir: t.TempDir()}
+	p.mods = &domain.ModuleService{R: e.r, Now: e.clock.Now}
+	p.s = &domain.PropertyService{R: e.r, Now: e.clock.Now, Modules: p.mods, Store: docstore.New(p.dir), Location: time.UTC}
+	p.s.RemoveBackup = func(_ context.Context, d domain.Document) error { p.removed = append(p.removed, d); return nil }
+	p.mods.Defs = []domain.ModuleDef{p.s.Def()}
+	p.adm = e.mkUser("+380500000099", admin)
+	p.a = actor(p.adm)
+	return p
+}
+
+func ptrOf[T any](v T) *T { return &v }
+
+// own records a share of premise n of the test house for a new owner.
+func (p *propEnv) own(n int, name string, share domain.Share, from string) domain.Ownership {
+	p.t.Helper()
+	o, err := p.s.CreateOwnership(ctx, domain.OwnershipInput{PremiseID: p.apt(p.house, n),
+		NewOwner: &domain.OwnerInput{Name: ptrOf(name)}, Share: &share, ValidFrom: &from}, p.a)
+	p.must(err)
+	return o
+}
+
+func (p *propEnv) upload(n int, data []byte, ownerships ...int64) domain.Document {
+	p.t.Helper()
+	d, err := p.s.Upload(ctx, domain.UploadInput{PremiseID: p.apt(p.house, n), Kind: domain.DocExtract, FileName: "extract.pdf",
+		Data: data, OwnershipIDs: ownerships}, p.a)
+	p.must(err)
+	return d
+}
+
+func (p *propEnv) verified(n int, name string, share domain.Share, from string) domain.Ownership {
+	p.t.Helper()
+	o := p.own(n, name, share, from)
+	p.upload(n, pdfBytes, o.ID)
+	v, err := p.s.VerifyOwnership(ctx, o.ID, p.a)
+	p.must(err)
+	return v
+}
+
+func field(err error, name, reason string) bool {
+	var ve *domain.ValidationError
+	return errors.As(err, &ve) && ve.Fields[name] == reason
+}
+
+func (p *propEnv) details(action string) map[string]any {
+	var d map[string]any
+	_ = json.Unmarshal([]byte(p.lastAuditDetails(action)), &d)
+	return d
+}
+
+func TestCreateOwnershipNewOwner(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.own(1, "  Ivan   Sample ", domain.Share{Num: 1, Den: 2}, "2020-03-01")
+	if o.State != domain.StatePending || o.Share.String() != "1/2" {
+		t.Fatalf("ownership = %+v", o)
+	}
+	owner, _, _, err := p.s.OwnerCard(ctx, o.OwnerID)
+	if err != nil || owner.Name != "Ivan Sample" || owner.Kind != domain.OwnerPerson {
+		t.Fatalf("owner = %+v, %v", owner, err)
+	}
+	if p.auditCount(domain.ActOwnerCreated) != 1 || p.auditCount(domain.ActOwnershipCreated) != 1 {
+		t.Error("not audited")
+	}
+	if d := p.details(domain.ActOwnershipCreated); d["share"] != "1/2" || d["ownerName"] != "Ivan Sample" {
+		t.Errorf("details = %v", d)
+	}
+	_, err = p.s.CreateOwnership(ctx, domain.OwnershipInput{PremiseID: p.apt(p.house, 1), OwnerID: &o.OwnerID,
+		Share: &domain.Share{Num: 3, Den: 2}, ValidFrom: ptrOf("2020-13-01")}, p.a)
+	if !field(err, "share", "invalid") || !field(err, "validFrom", "invalid") {
+		t.Errorf("bad input = %v", err)
+	}
+}
+
+func TestVerifyNeedsDocument(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.own(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	if _, err := p.s.VerifyOwnership(ctx, o.ID, p.a); !field(err, "document", "required") {
+		t.Fatalf("verify without document = %v", err)
+	}
+	d := p.upload(1, pdfBytes, o.ID)
+	p.must(p.s.DeleteDocument(ctx, d.ID, "wrong file", p.a))
+	if _, err := p.s.VerifyOwnership(ctx, o.ID, p.a); !field(err, "document", "required") {
+		t.Fatalf("verify with a deleted document = %v", err)
+	}
+}
+
+func TestVerifyAndReject(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.verified(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	if o.State != domain.StateVerified || *o.VerifiedBy != p.adm.ID || o.VerifiedAt == nil {
+		t.Fatalf("verified = %+v", o)
+	}
+	if _, err := p.s.RejectOwnership(ctx, o.ID, "  ", p.a); !field(err, "reason", "required") {
+		t.Errorf("reject without reason = %v", err)
+	}
+	r, err := p.s.RejectOwnership(ctx, o.ID, "the share in the extract is 1/2", p.a)
+	if err != nil || r.State != domain.StateRejected || r.VerifiedBy != nil || r.RejectReason != "the share in the extract is 1/2" {
+		t.Fatalf("rejected = %+v, %v", r, err)
+	}
+	if p.auditCount(domain.ActOwnershipVerified) != 1 || p.auditCount(domain.ActOwnershipRejected) != 1 {
+		t.Error("not audited")
+	}
+}
+
+func TestAssertingChangeResetsToPending(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.verified(1, "Ivan Sample", domain.Share{Num: 1, Den: 2}, "2020-01-01")
+	got, err := p.s.UpdateOwnership(ctx, o.ID, domain.OwnershipInput{Share: &domain.Share{Num: 1, Den: 3}}, p.a)
+	if err != nil || got.State != domain.StatePending || got.VerifiedBy != nil || got.VerifiedAt != nil {
+		t.Fatalf("after share change = %+v, %v", got, err)
+	}
+	d := p.details(domain.ActOwnershipUpdated)
+	before, after := d["before"].(map[string]any), d["after"].(map[string]any)
+	if before["share"] != "1/2" || after["share"] != "1/3" || before["state"] != "verified" || after["state"] != "pending" {
+		t.Errorf("audit = %v", d)
+	}
+	// The same values again change nothing and write nothing.
+	if _, err := p.s.UpdateOwnership(ctx, o.ID, domain.OwnershipInput{Share: &domain.Share{Num: 1, Den: 3}}, p.a); err != nil {
+		t.Fatal(err)
+	}
+	if p.auditCount(domain.ActOwnershipUpdated) != 1 {
+		t.Error("a no-op was audited")
+	}
+	// A new owner is an asserting change too.
+	v, _ := p.s.VerifyOwnership(ctx, o.ID, p.a)
+	other, _ := p.s.CreateOwner(ctx, domain.OwnerInput{Name: ptrOf("Petro Sample")}, p.a)
+	got, _ = p.s.UpdateOwnership(ctx, v.ID, domain.OwnershipInput{OwnerID: &other.ID}, p.a)
+	if got.State != domain.StatePending || got.OwnerID != other.ID {
+		t.Errorf("after owner change = %+v", got)
+	}
+}
+
+func TestClosingKeepsState(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.verified(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	got, err := p.s.UpdateOwnership(ctx, o.ID, domain.OwnershipInput{ValidTo: ptrOf("2024-05-10")}, p.a)
+	if err != nil || got.State != domain.StateVerified || *got.ValidTo != "2024-05-10" {
+		t.Fatalf("closed = %+v, %v", got, err)
+	}
+	if p.auditCount(domain.ActOwnershipClosed) != 1 || p.auditCount(domain.ActOwnershipUpdated) != 0 {
+		t.Error("closing audited wrong")
+	}
+	if _, err := p.s.UpdateOwnership(ctx, o.ID, domain.OwnershipInput{ValidTo: ptrOf("2019-01-01")}, p.a); !field(err, "validTo", "before_from") {
+		t.Errorf("end before start = %v", err)
+	}
+}
+
+func TestRenamingOwnerKeepsState(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.verified(1, "Ivan Smple", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	if _, err := p.s.UpdateOwner(ctx, o.OwnerID, domain.OwnerInput{Name: ptrOf("Ivan Sample")}, p.a); err != nil {
+		t.Fatal(err)
+	}
+	again, _ := p.r.Property.Ownership(ctx, o.ID)
+	if again.State != domain.StateVerified || p.auditCount(domain.ActOwnerUpdated) != 1 {
+		t.Errorf("after rename = %+v", again)
+	}
+}
+
+func TestLinkUserKeepsState(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.verified(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	u := p.mkUser("+380500000010")
+	owner, err := p.s.UpdateOwner(ctx, o.OwnerID, domain.OwnerInput{UserID: &u.ID}, p.a)
+	if err != nil || *owner.UserID != u.ID {
+		t.Fatalf("linked = %+v, %v", owner, err)
+	}
+	again, _ := p.r.Property.Ownership(ctx, o.ID)
+	if again.State != domain.StateVerified || p.auditCount(domain.ActOwnerLinked) != 1 || p.auditCount(domain.ActOwnerUpdated) != 0 {
+		t.Errorf("after link = %+v", again)
+	}
+	if _, err := p.s.UpdateOwner(ctx, o.OwnerID, domain.OwnerInput{UserID: ptrOf(int64(9999))}, p.a); !field(err, "userId", "not_found") {
+		t.Errorf("unknown user = %v", err)
+	}
+}
+
+func TestDeleteOnlyPending(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	v := p.verified(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	if err := p.s.DeleteOwnership(ctx, v.ID, "mistake", p.a); !field(err, "record", "not_pending") {
+		t.Errorf("delete verified = %v", err)
+	}
+	o := p.own(2, "Petro Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	if err := p.s.DeleteOwnership(ctx, o.ID, "", p.a); !field(err, "reason", "required") {
+		t.Errorf("delete without reason = %v", err)
+	}
+	p.must(p.s.DeleteOwnership(ctx, o.ID, "entered for the wrong flat", p.a))
+	if _, err := p.r.Property.Ownership(ctx, o.ID); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("still there: %v", err)
+	}
+	if d := p.details(domain.ActOwnershipDeleted); d["reason"] != "entered for the wrong flat" || d["ownerName"] != "Petro Sample" {
+		t.Errorf("audit = %v", d)
+	}
+}
+
+func TestOwnersOnSaleDay(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	a := p.verified(1, "Seller Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	_, err := p.s.UpdateOwnership(ctx, a.ID, domain.OwnershipInput{ValidTo: ptrOf("2024-05-10")}, p.a)
+	p.must(err)
+	b := p.verified(1, "Buyer Sample", domain.Share{Num: 1, Den: 1}, "2024-05-10")
+	for day, want := range map[string]int64{"2024-05-09": a.ID, "2024-05-10": b.ID, "2026-01-01": b.ID} {
+		got, err := p.s.OwnersOn(ctx, p.apt(p.house, 1), day)
+		if err != nil || len(got) != 1 || got[0].ID != want {
+			t.Errorf("on %s = %+v, %v", day, got, err)
+		}
+		pp, _ := p.s.Premise(ctx, p.apt(p.house, 1), day)
+		if !pp.Shares.OK || pp.Shares.Text() != "1/1" {
+			t.Errorf("sum on %s = %s", day, pp.Shares.Text())
+		}
+	}
+	if got, _ := p.s.OwnersOn(ctx, p.apt(p.house, 1), "2019-12-31"); len(got) != 0 {
+		t.Errorf("before the first = %+v", got)
+	}
+}
+
+func TestSharesWarning(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	p.verified(1, "One Sample", domain.Share{Num: 1, Den: 3}, "2020-01-01")
+	p.verified(1, "Two Sample", domain.Share{Num: 1, Den: 3}, "2020-01-01")
+	p.own(1, "Three Sample", domain.Share{Num: 1, Den: 3}, "2020-01-01") // pending: does not count
+	pp, err := p.s.Premise(ctx, p.apt(p.house, 1), "")
+	if err != nil || pp.Shares.OK || pp.Shares.Text() != "2/3" || pp.Shares.Day != "2026-11-27" {
+		t.Fatalf("shares = %+v, %v", pp.Shares, err)
+	}
+	if len(pp.Ownerships) != 3 || len(pp.Owners) != 3 || len(pp.Documents) != 2 {
+		t.Errorf("premise property = %d/%d/%d", len(pp.Ownerships), len(pp.Owners), len(pp.Documents))
+	}
+	items, total, err := p.s.Queue(ctx, domain.QueueFilter{Limit: 10})
+	if err != nil || total != 1 || items[0].Shares.Text() != "2/3" || items[0].Owner.Name != "Three Sample" {
+		t.Errorf("queue = %+v, %d, %v", items, total, err)
+	}
+}
+
+func TestPOAOwnerMustOwn(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.own(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	stranger, _ := p.s.CreateOwner(ctx, domain.OwnerInput{Name: ptrOf("Stranger Sample")}, p.a)
+	in := domain.POAInput{PremiseID: p.apt(p.house, 1), OwnerID: &stranger.ID, RepName: ptrOf("Rep Sample"),
+		Scope: ptrOf("voting at meetings"), ValidFrom: ptrOf("2025-01-01")}
+	if _, err := p.s.CreatePOA(ctx, in, p.a); !field(err, "ownerId", "not_owner") {
+		t.Errorf("stranger = %v", err)
+	}
+	in.OwnerID = &o.OwnerID
+	in.RepName = nil
+	if _, err := p.s.CreatePOA(ctx, in, p.a); !field(err, "rep", "required") {
+		t.Errorf("no representative = %v", err)
+	}
+	in.RepName = ptrOf("Rep Sample")
+	poa, err := p.s.CreatePOA(ctx, in, p.a)
+	if err != nil || poa.State != domain.StatePending || poa.RepName != "Rep Sample" {
+		t.Fatalf("poa = %+v, %v", poa, err)
+	}
+}
+
+func TestPOAValidToInclusive(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.own(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	poa, err := p.s.CreatePOA(ctx, domain.POAInput{PremiseID: o.PremiseID, OwnerID: &o.OwnerID, RepName: ptrOf("Rep Sample"),
+		Scope: ptrOf("voting"), ValidFrom: ptrOf("2025-01-01"), ValidTo: ptrOf("2025-12-31")}, p.a)
+	p.must(err)
+	if !poa.HeldOn("2025-12-31") || poa.HeldOn("2026-01-01") || poa.HeldOn("2024-12-31") {
+		t.Errorf("HeldOn wrong: %+v", poa)
+	}
+}
+
+func TestPOAAssertingChange(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.own(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	poa, err := p.s.CreatePOA(ctx, domain.POAInput{PremiseID: o.PremiseID, OwnerID: &o.OwnerID, RepName: ptrOf("Rep Sample"),
+		Scope: ptrOf("voting"), ValidFrom: ptrOf("2025-01-01")}, p.a)
+	p.must(err)
+	d := p.upload(1, pdfBytes)
+	_, err = p.s.SetLinks(ctx, d.ID, nil, []int64{poa.ID}, p.a)
+	p.must(err)
+	v, err := p.s.VerifyPOA(ctx, poa.ID, p.a)
+	if err != nil || v.State != domain.StateVerified {
+		t.Fatalf("verify = %+v, %v", v, err)
+	}
+	closed, err := p.s.UpdatePOA(ctx, poa.ID, domain.POAInput{ValidTo: ptrOf("2025-06-30")}, p.a)
+	if err != nil || closed.State != domain.StateVerified || p.auditCount(domain.ActPOAClosed) != 1 {
+		t.Fatalf("closed = %+v, %v", closed, err)
+	}
+	got, err := p.s.UpdatePOA(ctx, poa.ID, domain.POAInput{Scope: ptrOf("voting and signing")}, p.a)
+	if err != nil || got.State != domain.StatePending || p.auditCount(domain.ActPOAUpdated) != 1 {
+		t.Fatalf("scope change = %+v, %v", got, err)
+	}
+	u := p.mkUser("+380500000011")
+	got, _ = p.s.UpdatePOA(ctx, poa.ID, domain.POAInput{RepUserID: &u.ID}, p.a)
+	if got.RepName != "" || *got.RepUserID != u.ID {
+		t.Errorf("rep user = %+v", got)
+	}
+}
+
+func TestPremiseInUseWithOwnership(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	p.own(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	p.upload(2, pdfBytes)
+	st := p.stock()
+	for _, n := range []int{1, 2} {
+		if err := st.DeletePremise(ctx, p.apt(p.house, n), p.a); !field(err, "premise", "in_use") {
+			t.Errorf("delete premise %d = %v", n, err)
+		}
+	}
+}
+
+func TestPropertyModuleOff(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.own(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	_, err := p.mods.SetEnabled(ctx, domain.PropertyCode, false, p.a)
+	p.must(err)
+	checks := []error{
+		func() error { _, err := p.s.VerifyOwnership(ctx, o.ID, p.a); return err }(),
+		func() error { _, _, err := p.s.Owners(ctx, domain.OwnerFilter{}); return err }(),
+		func() error { _, err := p.s.Premise(ctx, o.PremiseID, ""); return err }(),
+		func() error { _, _, err := p.s.Queue(ctx, domain.QueueFilter{}); return err }(),
+		func() error {
+			_, err := p.s.Upload(ctx, domain.UploadInput{PremiseID: o.PremiseID, Kind: domain.DocOther, Data: pdfBytes}, p.a)
+			return err
+		}(),
+	}
+	for i, err := range checks {
+		if !errors.Is(err, domain.ErrModuleOff) {
+			t.Errorf("call %d = %v", i, err)
+		}
+	}
+	if n, err := p.s.PendingCount(ctx); n != 0 || err != nil {
+		t.Errorf("PendingCount off = %d, %v", n, err)
+	}
+}
+
+func TestSuggestions(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	byPhone := p.mkUser("+380670000001", func(u *domain.User) { u.FirstName, u.LastName = "Someone", "Else" })
+	byName := p.mkUser("+380670000002", func(u *domain.User) { u.FirstName, u.LastName = "Olena", "Ivanenko" })
+	p.mkUser("+380670000003", func(u *domain.User) { u.FirstName, u.LastName = "Petro", "Ivanenko" })
+	owner, err := p.s.CreateOwner(ctx, domain.OwnerInput{Name: ptrOf("Ivanenko Olena Petrivna"), Notes: ptrOf("call +380 67 000 00 01")}, p.a)
+	p.must(err)
+	got, err := p.s.Suggestions(ctx, owner.ID)
+	if err != nil || len(got) != 2 || got[0].ID != byPhone.ID || got[1].ID != byName.ID {
+		t.Fatalf("Suggestions = %+v, %v", got, err)
+	}
+}
+
+func TestUploadSniffs(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	d, err := p.s.Upload(ctx, domain.UploadInput{PremiseID: p.apt(p.house, 1), Kind: domain.DocOther, FileName: `C:\scans\x.pdf`, Data: pngBytes}, p.a)
+	if err != nil || d.ContentType != "image/png" || !strings.HasSuffix(d.StoredName, ".png") || d.FileName != "x.pdf" || d.Size != int64(len(pngBytes)) {
+		t.Fatalf("upload = %+v, %v", d, err)
+	}
+	if _, err := os.Stat(p.dir + "/" + d.StoredName); err != nil {
+		t.Errorf("file: %v", err)
+	}
+	if p.auditCount(domain.ActDocumentUploaded) != 1 {
+		t.Error("not audited")
+	}
+}
+
+func TestUploadRejectsHTML(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	_, err := p.s.Upload(ctx, domain.UploadInput{PremiseID: p.apt(p.house, 1), Kind: domain.DocOther, FileName: "x.pdf",
+		Data: []byte("<html><script>alert(1)</script></html>")}, p.a)
+	if !field(err, "file", "type") {
+		t.Errorf("html = %v", err)
+	}
+	if entries, _ := os.ReadDir(p.dir); len(entries) != 0 {
+		t.Errorf("written: %v", entries)
+	}
+}
+
+func TestUploadTooLarge(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	big := append(append([]byte{}, pdfBytes...), make([]byte, domain.MaxDocumentSize+1-len(pdfBytes))...)
+	if _, err := p.s.Upload(ctx, domain.UploadInput{PremiseID: p.apt(p.house, 1), Kind: domain.DocOther, Data: big}, p.a); !field(err, "file", "size") {
+		t.Errorf("too large = %v", err)
+	}
+	if _, err := p.s.Upload(ctx, domain.UploadInput{PremiseID: p.apt(p.house, 1), Kind: domain.DocOther, Data: big[:domain.MaxDocumentSize]}, p.a); err != nil {
+		t.Errorf("exactly 10 MB = %v", err)
+	}
+}
+
+func TestUploadLinksOtherPremise(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.own(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	if _, err := p.s.Upload(ctx, domain.UploadInput{PremiseID: p.apt(p.house, 2), Kind: domain.DocOther, Data: pdfBytes,
+		OwnershipIDs: []int64{o.ID}}, p.a); !field(err, "ownershipIds", "other_premise") {
+		t.Errorf("other premise = %v", err)
+	}
+	if entries, _ := os.ReadDir(p.dir); len(entries) != 0 {
+		t.Errorf("written: %v", entries)
+	}
+}
+
+func TestDeleteOnlyDocumentOfVerified(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.verified(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	first := o.DocumentIDs[0]
+	p.must(p.r.Property.BackupDone(ctx, first, "s3", "homelander-doc-x.age", p.clock.Now()))
+	if err := p.s.DeleteDocument(ctx, first, "passport by mistake", p.a); !field(err, "document", "last_of_verified") {
+		t.Fatalf("delete only = %v", err)
+	}
+	if _, err := p.s.SetLinks(ctx, first, nil, nil, p.a); !field(err, "document", "last_of_verified") {
+		t.Fatalf("unlink only = %v", err)
+	}
+	p.upload(1, pngBytes, o.ID)
+	p.must(p.s.DeleteDocument(ctx, first, "passport by mistake", p.a))
+	d, _ := p.r.Property.Document(ctx, first)
+	if !d.Deleted() || d.DeleteReason != "passport by mistake" || *d.DeletedBy != p.adm.ID {
+		t.Errorf("deleted = %+v", d)
+	}
+	if _, err := os.Stat(p.dir + "/" + d.StoredName); !os.IsNotExist(err) {
+		t.Errorf("file stays: %v", err)
+	}
+	if len(p.removed) != 1 || p.removed[0].ID != first {
+		t.Errorf("backup copy not removed: %+v", p.removed)
+	}
+	if p.auditCount(domain.ActDocumentDeleted) != 1 {
+		t.Error("not audited")
+	}
+	again, _ := p.r.Property.Ownership(ctx, o.ID)
+	if again.State != domain.StateVerified || len(again.DocumentIDs) != 2 {
+		t.Errorf("record after delete = %+v", again)
+	}
+	if _, _, err := p.s.OpenDocument(ctx, first); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("open deleted = %v", err)
+	}
+}
+
+func TestLinkingKeepsState(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.verified(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	d := p.upload(1, pngBytes)
+	got, err := p.s.SetLinks(ctx, d.ID, []int64{o.ID}, nil, p.a)
+	if err != nil || len(got.OwnershipIDs) != 1 || p.auditCount(domain.ActDocumentLinked) != 1 {
+		t.Fatalf("link = %+v, %v", got, err)
+	}
+	again, _ := p.r.Property.Ownership(ctx, o.ID)
+	if again.State != domain.StateVerified {
+		t.Errorf("state = %s", again.State)
+	}
+}

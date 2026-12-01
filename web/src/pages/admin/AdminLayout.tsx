@@ -11,6 +11,7 @@ import {
   IconDatabaseExport,
   IconDeviceDesktop,
   IconExternalLink,
+  IconFileCertificate,
   IconFileText,
   IconGavel,
   IconHistory,
@@ -66,6 +67,8 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
   const penaltiesOn = useModuleEnabled('penalties') === true
   const pagesOn = useModuleEnabled('pages') === true
   const pollsOn = useModuleEnabled('polls') === true
+  const propertyOn = useModuleEnabled('property') === true
+  const pendingProperty = summary.data?.pendingProperty ?? 0
   const groups: NavGroup[] = [
     { items: [{ to: '/admin', icon: IconLayoutDashboard, label: t('admin.nav.overview'), exact: true }] },
     {
@@ -80,6 +83,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
       items: [
         { to: '/admin/houses', icon: IconBuildingCommunity, label: t('admin.nav.houses') },
         { to: '/admin/stock', icon: IconBuildingWarehouse, label: t('admin.nav.stock'), also: '/admin/premises' },
+        ...(propertyOn ? [{ to: '/admin/property', icon: IconFileCertificate, label: t('admin.nav.property'), badge: pendingProperty }] : []),
         { to: '/admin/chats', icon: IconMessages, label: t('admin.nav.chats'), badge: newChats },
         ...(feedOn ? [{ to: '/admin/modules/feed', icon: IconNews, label: t('admin.nav.feed') }] : []),
         ...(pollsOn ? [{ to: '/admin/modules/polls', icon: IconChartBar, label: t('admin.nav.polls') }] : []),

@@ -94,7 +94,8 @@ them to a private Telegram group ([Telegram](backups.md#telegram)), or copy the 
 with your usual tools. Everything about backups and restoring is in
 [backups.md](backups.md).
 
-The volume `homelander-data` holds all data. `docker compose down` keeps it; `docker compose down -v`
+The volume `homelander-data` holds all data: the database, `backups/` and the scans of the
+[Property](guide/property.md) module in `documents/`. `docker compose down` keeps it; `docker compose down -v`
 deletes it.
 
 ## Upgrading

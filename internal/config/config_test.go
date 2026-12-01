@@ -225,6 +225,17 @@ func TestLoadBackup(t *testing.T) {
 	mustFail(t, required(map[string]string{"BACKUP_DISABLED": "sometimes"}), "BACKUP_DISABLED")
 }
 
+func TestDocumentsDirDefault(t *testing.T) {
+	cfg := mustLoad(t, required(map[string]string{"DATABASE_PATH": "/data/homelander.db"}))
+	if cfg.DocumentsDir != "/data/documents" {
+		t.Errorf("default = %q", cfg.DocumentsDir)
+	}
+	cfg = mustLoad(t, required(map[string]string{"DOCUMENTS_DIR": "/mnt/scans"}))
+	if cfg.DocumentsDir != "/mnt/scans" {
+		t.Errorf("override = %q", cfg.DocumentsDir)
+	}
+}
+
 func TestLoadBackupS3(t *testing.T) {
 	cfg := mustLoad(t, required(nil))
 	if cfg.BackupS3.Configured() {

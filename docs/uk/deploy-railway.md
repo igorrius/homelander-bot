@@ -166,6 +166,15 @@ railway config plan   # should show no changes, or only the domain
 у Railway: том `homelander-data` → **Backups** → розклад **daily** (і weekly, якщо хочете). Вони
 переживуть втрату вмісту тому.
 
+### Розмір тому {#volume-size}
+
+Один том, змонтований у `/data`, містить усе: базу `homelander.db`, резервні копії в `backups/` і
+скани модуля [Власність](guide/property.md) у `documents/`. Скани займають місце: приблизно
+0,3–2 МБ кожен, тож 500 квартир по два скани — це близько 1–2 ГБ. Час від часу перевіряйте розмір
+тому в налаштуваннях сервісу на Railway (том `homelander-data`) і збільшуйте його, коли він
+заповнюється. Кожен скан також має одну окрему зашифровану копію в S3 або Telegram
+([backups.md → Документи про власність](backups.md#ownership-documents)).
+
 ## 7. Перевірте, що все працює {#7-check-that-it-runs}
 
 - `https://<domain>/healthz` відповідає `{"status":"ok"}`.

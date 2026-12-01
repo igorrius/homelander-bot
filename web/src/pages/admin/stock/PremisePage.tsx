@@ -9,6 +9,7 @@ import { fullName } from '../../../lib/format'
 import { useLocalized } from '../../../lib/localized'
 import { premiseEntrance, premiseLabel } from '../../../lib/premises'
 import { StatusBadge } from '../StatusBadge'
+import { PremiseProperty } from '../property/PremiseProperty'
 import { PremiseEditor } from './PremiseEditor'
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -80,6 +81,7 @@ export function PremisePage() {
           </Stack>
         </Card>
       </SimpleGrid>
+      <PremiseProperty premiseId={p.id} />
     </Stack>
   )
 }

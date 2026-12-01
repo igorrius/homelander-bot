@@ -295,6 +295,14 @@ func (h handlerCtx) listPremises(w http.ResponseWriter, r *http.Request) {
 	default:
 		v["area"] = "invalid"
 	}
+	if raw := q.Get("ownership"); raw != "" {
+		st := domain.OwnershipState(raw)
+		if st.Valid() && h.api.Property != nil {
+			f.Ownership, f.OwnershipDay = &st, h.api.Property.Today()
+		} else {
+			v["ownership"] = "invalid"
+		}
+	}
 	if err := v.err(); err != nil {
 		h.fail(w, err)
 		return

@@ -18,6 +18,7 @@ import (
 
 	"github.com/igorrius/homelander-bot/internal/backup"
 	"github.com/igorrius/homelander-bot/internal/config"
+	"github.com/igorrius/homelander-bot/internal/docstore"
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/httpapi"
 	"github.com/igorrius/homelander-bot/internal/i18n"
@@ -106,7 +107,8 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	penalties.Pages = simplePages
 	polls := &domain.PollService{R: r, Now: clock, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: defLocale, PublicURL: "https://example.com", BotURL: func() string { return "https://t.me/test_bot" }}
-	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def()}
+	property := &domain.PropertyService{R: r, Now: clock, Modules: modules, Store: docstore.New(t.TempDir()), Location: time.UTC}
+	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def(), property.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -125,6 +127,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Notifier:    notifier,
 		Catalog:     &domain.CatalogService{R: r, Now: clock, Locales: locs, HousesChanged: stock.Refresh},
 		Stock:       stock,
+		Property:    property,
 		Data:        data,
 		Modules:     modules,
 		Feed:        feed,

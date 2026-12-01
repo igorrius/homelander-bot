@@ -143,6 +143,8 @@ without a floor stay in the bottom row. Many entrances scroll sideways inside th
 - On a phone the window opens from the bottom of the screen.
 - **Colour** by **Type** or by **Registration** (has residents / empty). Colours are for admins only;
   residents and the site never see who lives where or which premises are empty.
+- With the [Property](property.md) module on, **Colour** also has **Ownership**: green **Verified**,
+  yellow **To check**, grey **No verified owners**.
 - A small red corner marks a premise **edited by hand**.
 
 Editing the number, type, floor or entrance of a premise made by a rule makes it hand-made: from then
@@ -167,6 +169,11 @@ a **Filters** button. Once any house has entrances, the list gets an **Entrance*
 the entrance, the total and living area and the rooms), how it was made (from a rule, by hand, from
 the apartment range) and the people registered in it, with links to their cards. The entrance can
 be changed on the card too.
+
+With the [Property](property.md) module on, the list has an **Ownership** filter (verified, to
+check, no verified owners), and the card has a **Property** section: the owners with their shares,
+the powers of attorney and the documents, with the buttons **+ Owner**, **+ Power of attorney** and
+**Upload**. See [Property](property.md#adding-records).
 
 The house page of a house with entrances counts its apartments by entrance, with how many have
 residents.
@@ -254,7 +261,7 @@ Ukrainian).
 
 | Who | Sees |
 |---|---|
-| Admins | Everything: grids with colours, lists, cards, who lives where. |
+| Admins | Everything: grids with colours, lists, cards, who lives where, and with the [Property](property.md) module the owners and their documents. |
 | Residents | Their own premises in the cabinet's **My home**: house, entrance, number, floor, type, areas, rooms. |
 | The site, AI-built pages, AI agents | The `premises.stats` data item: how many premises of each type per house and in total, and their total area in m². No numbers, no occupancy. |
 

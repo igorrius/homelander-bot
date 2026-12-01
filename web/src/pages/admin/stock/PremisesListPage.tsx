@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { useHouses } from '../../../api/admin'
+import { useModuleEnabled } from '../../../api/modules'
 import { useEntrances, usePremises, type PremiseQuery } from '../../../api/stock'
 import { premiseTypes, type PremiseType } from '../../../api/types'
 import { EmptyState } from '../../../components/EmptyState'
@@ -28,6 +29,8 @@ export function PremisesListPage() {
   const occupied = params.get('occupied')
   const area = params.get('area')
   const entrance = params.get('entrance')
+  const ownership = params.get('ownership')
+  const propertyOn = useModuleEnabled('property') === true
   const allEntrances = useEntrances()
   // The entrance column shows once any house has entrances; the filter, for a house that has them.
   const withEntrances = (allEntrances.data ?? []).length > 0
@@ -40,6 +43,7 @@ export function PremisesListPage() {
     occupied: occupied === 'true' ? true : occupied === 'false' ? false : undefined,
     entrance: entrance === 'none' ? 'none' : Number(entrance) > 0 ? Number(entrance) : undefined,
     area: area === 'known' || area === 'missing' ? area : undefined,
+    ownership: propertyOn && (ownership === 'verified' || ownership === 'pending' || ownership === 'none') ? ownership : undefined,
     page: Number(params.get('page')) > 0 ? Number(params.get('page')) : 1,
     pageSize,
   }
@@ -59,7 +63,7 @@ export function PremisesListPage() {
   // On a phone the filters fold under a button, so the list starts on the first screen.
   const phone = useMediaQuery('(max-width: 48em)')
   const [filtersOpen, filters] = useDisclosure(false)
-  const active = [house, entrance, params.get('floor'), type, occupied, area].filter(Boolean).length
+  const active = [house, entrance, params.get('floor'), type, occupied, area, propertyOn ? ownership : null].filter(Boolean).length
   const filterFields = (
     <>
       <Select label={t('admin.premises.house')} placeholder={t('admin.premises.any')} clearable value={house} w={180}
@@ -83,6 +87,11 @@ export function PremisesListPage() {
       <Select label={t('admin.premises.area')} placeholder={t('admin.premises.any')} clearable value={area} w={150}
         data={[{ value: 'known', label: t('admin.premises.areaKnown') }, { value: 'missing', label: t('admin.premises.areaMissing') }]}
         onChange={(v) => setParam('area', v)} />
+      {propertyOn && (
+        <Select label={t('admin.premises.ownershipFilter')} placeholder={t('admin.premises.any')} clearable value={ownership} w={190}
+          data={(['verified', 'pending', 'none'] as const).map((x) => ({ value: x, label: t(`admin.property.grid.${x}`) }))}
+          onChange={(v) => setParam('ownership', v)} />
+      )}
     </>
   )
   return (

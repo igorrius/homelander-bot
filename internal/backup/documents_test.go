@@ -1,0 +1,287 @@
+package backup_test
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"filippo.io/age"
+
+	"github.com/igorrius/homelander-bot/internal/backup"
+	"github.com/igorrius/homelander-bot/internal/docstore"
+	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
+	"github.com/igorrius/homelander-bot/internal/storage/sqlite/sqlitetest"
+)
+
+type docEnv struct {
+	t     *testing.T
+	r     domain.Repos
+	store *docstore.Dir
+	b     *backup.DocumentBackup
+	clock time.Time
+	pub   string
+	priv  string
+	prem  int64
+}
+
+func newDocEnv(t *testing.T, publicKey bool) *docEnv {
+	t.Helper()
+	db := sqlitetest.New(t)
+	e := &docEnv{t: t, r: sqlite.NewRepos(db), store: docstore.New(t.TempDir()), clock: at}
+	e.pub, e.priv, _ = backup.Keygen()
+	s := domain.DefaultBackupSettings()
+	if publicKey {
+		s.PublicKey = e.pub
+	}
+	if err := e.r.Backups.SaveSettings(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	p := domain.Premise{Number: "1", Type: domain.PremiseApartment, SortKey: "1", Origin: domain.OriginManual}
+	if err := e.r.Premises.Create(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	e.prem = p.ID
+	e.b = &backup.DocumentBackup{R: e.r, Store: e.store, Now: func() time.Time { return e.clock }, Log: silent()}
+	return e
+}
+
+func (e *docEnv) settings(mod func(*domain.BackupSettings)) {
+	e.t.Helper()
+	s, _ := e.r.Backups.Settings(ctx)
+	mod(&s)
+	if err := e.r.Backups.SaveSettings(ctx, s); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// doc stores a document's row and file, as an upload does.
+func (e *docEnv) doc(body string) domain.Document {
+	e.t.Helper()
+	sum := sha256.Sum256([]byte(body))
+	d := domain.Document{PremiseID: e.prem, Kind: domain.DocExtract, FileName: "a.pdf", ContentType: "application/pdf",
+		Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:])}
+	if err := e.r.Property.CreateDocument(ctx, &d); err != nil {
+		e.t.Fatal(err)
+	}
+	d.StoredName = domain.StoredDocumentName(d)
+	if err := e.r.Property.SetStoredName(ctx, d.ID, d.StoredName); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.store.Put(d.StoredName, []byte(body)); err != nil {
+		e.t.Fatal(err)
+	}
+	return d
+}
+
+func (e *docEnv) get(id int64) domain.Document {
+	d, err := e.r.Property.Document(ctx, id)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return d
+}
+
+func decrypt(t *testing.T, priv string, data []byte) string {
+	t.Helper()
+	id, err := age.ParseX25519Identity(priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := age.Decrypt(bytes.NewReader(data), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(r)
+	return string(b)
+}
+
+func TestDocumentBackupToS3(t *testing.T) {
+	e := newDocEnv(t, true)
+	srv, s3 := newS3(t)
+	e.b.S3, e.b.Files = s3, &fakeFiles{}
+	e.settings(func(s *domain.BackupSettings) { s.TelegramLabelID = 7 })
+	d := e.doc("%PDF-1.4 first")
+	n, err := e.b.RunOnce(ctx)
+	if err != nil || n != 1 {
+		t.Fatalf("RunOnce = %d, %v", n, err)
+	}
+	name := backup.DocumentBackupName(d)
+	if !strings.HasPrefix(name, "homelander-doc-") || !strings.HasSuffix(name, ".pdf.age") {
+		t.Errorf("name = %s", name)
+	}
+	obj, ok := srv.Object("community/documents/" + name)
+	if !ok || decrypt(t, e.priv, obj) != "%PDF-1.4 first" {
+		t.Fatalf("object = %v", ok)
+	}
+	got := e.get(d.ID)
+	if got.BackupDest != "s3" || got.BackupName != name || got.BackedUpAt == nil {
+		t.Errorf("row = %+v", got)
+	}
+	if files, _ := s3.List(ctx); len(files) != 0 {
+		t.Errorf("database backup listing sees documents: %+v", files)
+	}
+	if n, _ := e.b.RunOnce(ctx); n != 0 {
+		t.Errorf("backed up twice")
+	}
+	if err := e.b.Remove(ctx, got); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := srv.Object("community/documents/" + name); ok {
+		t.Error("S3 copy not removed")
+	}
+}
+
+func TestDocumentBackupToTelegram(t *testing.T) {
+	e := newDocEnv(t, true)
+	files := &fakeFiles{}
+	e.b.Files = files
+	e.settings(func(s *domain.BackupSettings) { s.TelegramLabelID = 7 })
+	d := e.doc("%PDF-1.4 second")
+	if n, err := e.b.RunOnce(ctx); err != nil || n != 1 {
+		t.Fatalf("RunOnce = %d, %v", n, err)
+	}
+	if len(files.sent) != 1 || files.sent[0] != backup.DocumentBackupName(d) || e.get(d.ID).BackupDest != "telegram" {
+		t.Errorf("sent = %v, row = %+v", files.sent, e.get(d.ID))
+	}
+}
+
+func TestDocumentBackupWaitsWithoutKey(t *testing.T) {
+	e := newDocEnv(t, false)
+	_, s3 := newS3(t)
+	e.b.S3 = s3
+	d := e.doc("%PDF-1.4 x")
+	if n, err := e.b.RunOnce(ctx); err != nil || n != 0 {
+		t.Fatalf("RunOnce = %d, %v", n, err)
+	}
+	got := e.get(d.ID)
+	if got.BackedUpAt != nil || got.BackupError != backup.DocWaitNoKey || got.BackupAttempts != 0 {
+		t.Errorf("row = %+v", got)
+	}
+	st, _ := e.r.Property.BackupStats(ctx)
+	if st.Waiting != 1 || st.LastError != backup.DocWaitNoKey {
+		t.Errorf("stats = %+v", st)
+	}
+}
+
+func TestDocumentBackupNoPlace(t *testing.T) {
+	e := newDocEnv(t, true)
+	d := e.doc("%PDF-1.4 x")
+	if _, err := e.b.RunOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.get(d.ID); got.BackupError != backup.DocWaitNoPlace || got.BackedUpAt != nil {
+		t.Errorf("row = %+v", got)
+	}
+	// A place set up later: the next pass after the wait copies it.
+	files := &fakeFiles{}
+	e.b.Files = files
+	e.settings(func(s *domain.BackupSettings) { s.TelegramLabelID = 7 })
+	e.clock = e.clock.Add(2 * time.Hour)
+	if n, _ := e.b.RunOnce(ctx); n != 1 {
+		t.Errorf("after setup = %d", n)
+	}
+}
+
+func TestDocumentBackupRetryBackoff(t *testing.T) {
+	e := newDocEnv(t, true)
+	e.b.Files = &fakeFiles{err: errors.New("telegram down")}
+	e.settings(func(s *domain.BackupSettings) { s.TelegramLabelID = 7 })
+	d := e.doc("%PDF-1.4 x")
+	for i, wait := range []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute} {
+		if _, err := e.b.RunOnce(ctx); err != nil {
+			t.Fatal(err)
+		}
+		got := e.get(d.ID)
+		if got.BackupAttempts != i+1 || !got.NextBackupAt.Equal(e.clock.Add(wait)) || !strings.Contains(got.BackupError, "telegram down") {
+			t.Fatalf("attempt %d: %+v", i+1, got)
+		}
+		e.clock = *got.NextBackupAt
+	}
+}
+
+func TestDocumentBackupSkipsDeleted(t *testing.T) {
+	e := newDocEnv(t, true)
+	files := &fakeFiles{}
+	e.b.Files = files
+	e.settings(func(s *domain.BackupSettings) { s.TelegramLabelID = 7 })
+	d := e.doc("%PDF-1.4 x")
+	if err := e.r.Property.MarkDocumentDeleted(ctx, d.ID, nil, at, "wrong"); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := e.b.RunOnce(ctx); n != 0 || len(files.sent) != 0 {
+		t.Errorf("deleted document sent")
+	}
+}
+
+// encryptTo writes body encrypted to pub at path.
+func encryptTo(t *testing.T, pub, path, body string) {
+	t.Helper()
+	r, _ := age.ParseX25519Recipient(pub)
+	var buf bytes.Buffer
+	w, _ := age.Encrypt(&buf, r)
+	_, _ = w.Write([]byte(body))
+	_ = w.Close()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, buf.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRestoreDocumentsFromFolder(t *testing.T) {
+	e := newDocEnv(t, true)
+	ok, bad, absent, there := e.doc("%PDF-1.4 ok"), e.doc("%PDF-1.4 bad"), e.doc("%PDF-1.4 absent"), e.doc("%PDF-1.4 there")
+	for _, d := range []domain.Document{ok, bad, absent} {
+		if err := e.store.Remove(d.StoredName); err != nil {
+			t.Fatal(err)
+		}
+	}
+	export := t.TempDir()
+	encryptTo(t, e.pub, filepath.Join(export, "ChatExport_2026-12-01", "files", backup.DocumentBackupName(ok)), "%PDF-1.4 ok")
+	encryptTo(t, e.pub, filepath.Join(export, backup.DocumentBackupName(bad)), "%PDF-1.4 tampered")
+	var out bytes.Buffer
+	docs, _ := e.r.Property.AllDocuments(ctx)
+	rep, err := backup.DocumentRestore{Store: e.store, Folder: export, Identity: e.priv, Out: &out}.Run(ctx, docs)
+	if err != nil || rep != (backup.RestoreReport{Restored: 1, Present: 1, Missing: 1, Failed: 1}) {
+		t.Fatalf("report = %+v, %v", rep, err)
+	}
+	if !e.store.Exists(ok.StoredName) || e.store.Exists(bad.StoredName) || !e.store.Exists(there.StoredName) {
+		t.Error("wrong files restored")
+	}
+	if !strings.Contains(out.String(), "missing  "+backup.DocumentBackupName(absent)) || !strings.Contains(out.String(), "checksum") {
+		t.Errorf("output = %s", out.String())
+	}
+}
+
+func TestRestoreDocumentsFromS3(t *testing.T) {
+	e := newDocEnv(t, true)
+	_, s3 := newS3(t)
+	e.b.S3 = s3
+	d := e.doc("%PDF-1.4 from s3")
+	if n, _ := e.b.RunOnce(ctx); n != 1 {
+		t.Fatal("not backed up")
+	}
+	if err := e.store.Remove(d.StoredName); err != nil {
+		t.Fatal(err)
+	}
+	docs, _ := e.r.Property.AllDocuments(ctx)
+	rep, err := backup.DocumentRestore{Store: e.store, S3: s3, Identity: e.priv}.Run(ctx, docs)
+	if err != nil || rep.Restored != 1 || rep.Problems() != 0 {
+		t.Fatalf("report = %+v, %v", rep, err)
+	}
+	f, _ := e.store.Open(d.StoredName)
+	body, _ := io.ReadAll(f)
+	_ = f.Close()
+	if string(body) != "%PDF-1.4 from s3" {
+		t.Errorf("body = %q", body)
+	}
+}

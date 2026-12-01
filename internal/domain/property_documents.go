@@ -1,0 +1,341 @@
+package domain
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
+
+// MaxDocumentSize is the largest document file: 10 MB (design call 9).
+const MaxDocumentSize = 10 << 20
+
+const maxDocumentName = 200
+
+// DocumentStore keeps the documents' files, outside the database.
+type DocumentStore interface {
+	// Put writes a new file atomically (temporary file, then rename).
+	Put(name string, data []byte) error
+	Open(name string) (io.ReadCloser, error)
+	// Remove deletes a file; a missing one is not an error.
+	Remove(name string) error
+	Exists(name string) bool
+}
+
+// UploadInput is a new document of a premise and the records it backs.
+type UploadInput struct {
+	PremiseID    int64
+	Kind         DocumentKind
+	FileName     string
+	Data         []byte
+	OwnershipIDs []int64
+	POAIDs       []int64
+}
+
+// SniffDocument returns the content type of a document file when it is one of the allowed ones (PDF, JPEG,
+// PNG, WebP), judged by its bytes, never by its name.
+func SniffDocument(data []byte) (string, bool) {
+	t := http.DetectContentType(data)
+	if i := strings.IndexByte(t, ';'); i >= 0 {
+		t = t[:i]
+	}
+	_, ok := documentExt[t]
+	return t, ok
+}
+
+func documentDetails(d Document) map[string]any {
+	return map[string]any{"premise": d.PremiseID, "kind": d.Kind, "fileName": d.FileName, "contentType": d.ContentType,
+		"size": d.Size, "sha256": d.SHA256}
+}
+
+// checkRecordsOf checks that the records exist and are of the premise.
+func (s *PropertyService) checkRecordsOf(ctx context.Context, premiseID int64, ownershipIDs, poaIDs []int64) error {
+	for _, id := range ownershipIDs {
+		o, err := s.R.Property.Ownership(ctx, id)
+		if errors.Is(err, ErrNotFound) || (err == nil && o.PremiseID != premiseID) {
+			return &ValidationError{Fields: map[string]string{"ownershipIds": "other_premise"}}
+		} else if err != nil {
+			return err
+		}
+	}
+	for _, id := range poaIDs {
+		p, err := s.R.Property.POA(ctx, id)
+		if errors.Is(err, ErrNotFound) || (err == nil && p.PremiseID != premiseID) {
+			return &ValidationError{Fields: map[string]string{"poaIds": "other_premise"}}
+		} else if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Upload stores a document of a premise and links it to records of that premise. Linking never changes a
+// record's state. The file goes to the store, its one encrypted copy to the backup (in the background).
+func (s *PropertyService) Upload(ctx context.Context, in UploadInput, a Actor) (Document, error) {
+	if err := s.require(ctx); err != nil {
+		return Document{}, err
+	}
+	v := validation{}
+	if !in.Kind.Valid() {
+		v.add("kind", "invalid")
+	}
+	contentType := ""
+	switch {
+	case len(in.Data) == 0:
+		v.add("file", "required")
+	case len(in.Data) > MaxDocumentSize:
+		v.add("file", "size")
+	default:
+		t, ok := SniffDocument(in.Data)
+		if !ok {
+			v.add("file", "type")
+		}
+		contentType = t
+	}
+	name := strings.TrimSpace(filepath.Base(strings.ReplaceAll(in.FileName, `\`, "/")))
+	if name == "." || name == "/" || name == "" {
+		name = "document"
+	}
+	if utf8.RuneCountInString(name) > maxDocumentName {
+		name = string([]rune(name)[:maxDocumentName])
+	}
+	if err := v.err(); err != nil {
+		return Document{}, err
+	}
+	sum := sha256.Sum256(in.Data)
+	d := Document{PremiseID: in.PremiseID, Kind: in.Kind, FileName: name, ContentType: contentType, Size: int64(len(in.Data)),
+		SHA256: hex.EncodeToString(sum[:]), UploadedBy: a.UserID, UploadedAt: s.Now()}
+	written := ""
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		if _, err := s.R.Premises.Get(ctx, in.PremiseID); errors.Is(err, ErrNotFound) {
+			return &ValidationError{Fields: map[string]string{"premiseId": "not_found"}}
+		} else if err != nil {
+			return err
+		}
+		if err := s.checkRecordsOf(ctx, in.PremiseID, in.OwnershipIDs, in.POAIDs); err != nil {
+			return err
+		}
+		if err := s.R.Property.CreateDocument(ctx, &d); err != nil {
+			return err
+		}
+		d.StoredName = StoredDocumentName(d)
+		if err := s.R.Property.SetStoredName(ctx, d.ID, d.StoredName); err != nil {
+			return err
+		}
+		if err := s.Store.Put(d.StoredName, in.Data); err != nil {
+			return err
+		}
+		written = d.StoredName
+		for _, id := range in.OwnershipIDs {
+			if err := s.R.Property.Link(ctx, d.ID, &id, nil); err != nil {
+				return err
+			}
+		}
+		for _, id := range in.POAIDs {
+			if err := s.R.Property.Link(ctx, d.ID, nil, &id); err != nil {
+				return err
+			}
+		}
+		details := documentDetails(d)
+		details["ownerships"], details["poas"] = nonNil(in.OwnershipIDs), nonNil(in.POAIDs)
+		if err := s.audit(ctx, a, ActDocumentUploaded, DocumentTarget(d.ID), details); err != nil {
+			return err
+		}
+		var err error
+		d, err = s.R.Property.Document(ctx, d.ID)
+		return err
+	})
+	if err != nil {
+		if written != "" {
+			_ = s.Store.Remove(written)
+		}
+		return Document{}, err
+	}
+	if s.WakeBackup != nil {
+		s.WakeBackup()
+	}
+	return d, nil
+}
+
+func nonNil(ids []int64) []int64 {
+	if ids == nil {
+		return []int64{}
+	}
+	return ids
+}
+
+// lastOfVerified reports whether removing document docID from the records it backs would leave a verified
+// record with no live document.
+func (s *PropertyService) lastOfVerified(ctx context.Context, docID int64, ownershipIDs, poaIDs []int64) (bool, error) {
+	check := func(state RecordState, ids []int64) (bool, error) {
+		if state != StateVerified {
+			return false, nil
+		}
+		rest := slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return id == docID })
+		n, err := s.liveDocuments(ctx, rest)
+		return n == 0, err
+	}
+	for _, id := range ownershipIDs {
+		o, err := s.R.Property.Ownership(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if last, err := check(o.State, o.DocumentIDs); last || err != nil {
+			return last, err
+		}
+	}
+	for _, id := range poaIDs {
+		p, err := s.R.Property.POA(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if last, err := check(p.State, p.DocumentIDs); last || err != nil {
+			return last, err
+		}
+	}
+	return false, nil
+}
+
+var errLastOfVerified = &ValidationError{Fields: map[string]string{"document": "last_of_verified"}}
+
+// SetLinks sets which records of its premise a live document backs. Linking keeps the records' state; unlinking
+// the only document of a verified record is refused.
+func (s *PropertyService) SetLinks(ctx context.Context, docID int64, ownershipIDs, poaIDs []int64, a Actor) (Document, error) {
+	if err := s.require(ctx); err != nil {
+		return Document{}, err
+	}
+	var out Document
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		d, err := s.R.Property.Document(ctx, docID)
+		if err != nil {
+			return err
+		}
+		if d.Deleted() {
+			return &ValidationError{Fields: map[string]string{"document": "deleted"}}
+		}
+		if err := s.checkRecordsOf(ctx, d.PremiseID, ownershipIDs, poaIDs); err != nil {
+			return err
+		}
+		gone := func(have, want []int64) []int64 {
+			var out []int64
+			for _, id := range have {
+				if !slices.Contains(want, id) {
+					out = append(out, id)
+				}
+			}
+			return out
+		}
+		dropO, dropP := gone(d.OwnershipIDs, ownershipIDs), gone(d.POAIDs, poaIDs)
+		addO, addP := gone(ownershipIDs, d.OwnershipIDs), gone(poaIDs, d.POAIDs)
+		if last, err := s.lastOfVerified(ctx, docID, dropO, dropP); err != nil {
+			return err
+		} else if last {
+			return errLastOfVerified
+		}
+		for _, id := range dropO {
+			if err := s.R.Property.Unlink(ctx, docID, &id, nil); err != nil {
+				return err
+			}
+		}
+		for _, id := range dropP {
+			if err := s.R.Property.Unlink(ctx, docID, nil, &id); err != nil {
+				return err
+			}
+		}
+		for _, id := range addO {
+			if err := s.R.Property.Link(ctx, docID, &id, nil); err != nil {
+				return err
+			}
+		}
+		for _, id := range addP {
+			if err := s.R.Property.Link(ctx, docID, nil, &id); err != nil {
+				return err
+			}
+		}
+		if len(addO)+len(addP) > 0 {
+			if err := s.audit(ctx, a, ActDocumentLinked, DocumentTarget(docID), map[string]any{"premise": d.PremiseID,
+				"ownerships": nonNil(addO), "poas": nonNil(addP)}); err != nil {
+				return err
+			}
+		}
+		if len(dropO)+len(dropP) > 0 {
+			if err := s.audit(ctx, a, ActDocumentUnlinked, DocumentTarget(docID), map[string]any{"premise": d.PremiseID,
+				"ownerships": nonNil(dropO), "poas": nonNil(dropP)}); err != nil {
+				return err
+			}
+		}
+		out, err = s.R.Property.Document(ctx, docID)
+		return err
+	})
+	return out, err
+}
+
+// DeleteDocument removes a document's file (and its S3 copy) for a reason; the row stays as the fact that it
+// existed, with who deleted it, when and why. The only document of a verified record cannot be deleted.
+func (s *PropertyService) DeleteDocument(ctx context.Context, id int64, reason string, a Actor) error {
+	if err := s.require(ctx); err != nil {
+		return err
+	}
+	r, err := checkReason(reason)
+	if err != nil {
+		return err
+	}
+	var d Document
+	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if d, err = s.R.Property.Document(ctx, id); err != nil {
+			return err
+		}
+		if d.Deleted() {
+			return ErrNotFound
+		}
+		if last, err := s.lastOfVerified(ctx, id, d.OwnershipIDs, d.POAIDs); err != nil {
+			return err
+		} else if last {
+			return errLastOfVerified
+		}
+		if err := s.R.Property.MarkDocumentDeleted(ctx, id, a.UserID, s.Now(), r); err != nil {
+			return err
+		}
+		details := documentDetails(d)
+		details["reason"], details["ownerships"], details["poas"] = r, d.OwnershipIDs, d.POAIDs
+		if d.BackedUpAt != nil {
+			details["backup"] = d.BackupDest + ":" + d.BackupName
+		}
+		if s.RemoveBackup != nil && d.BackedUpAt != nil {
+			if err := s.RemoveBackup(ctx, d); err != nil {
+				details["backupRemoveError"] = err.Error()
+			}
+		}
+		return s.audit(ctx, a, ActDocumentDeleted, DocumentTarget(id), details)
+	})
+	if err != nil {
+		return err
+	}
+	return s.Store.Remove(d.StoredName)
+}
+
+// OpenDocument returns a live document and its file.
+func (s *PropertyService) OpenDocument(ctx context.Context, id int64) (Document, io.ReadCloser, error) {
+	if err := s.require(ctx); err != nil {
+		return Document{}, nil, err
+	}
+	d, err := s.R.Property.Document(ctx, id)
+	if err != nil {
+		return Document{}, nil, err
+	}
+	if d.Deleted() {
+		return Document{}, nil, ErrNotFound
+	}
+	f, err := s.Store.Open(d.StoredName)
+	if err != nil {
+		return Document{}, nil, err
+	}
+	return d, f, nil
+}

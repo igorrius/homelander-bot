@@ -197,6 +197,23 @@ func (r Premises) List(ctx context.Context, f domain.PremiseFilter) ([]domain.Pr
 		}
 		from += ` AND ` + occupied
 	}
+	if f.Ownership != nil {
+		held := func(state string) string {
+			return `EXISTS (SELECT 1 FROM ownerships o WHERE o.premise_id = p.id AND o.state = '` + state + `'
+				AND o.valid_from <= ? AND (o.valid_to IS NULL OR o.valid_to > ?))`
+		}
+		switch *f.Ownership {
+		case domain.OwnershipPending:
+			from += ` AND ` + held("pending")
+			args = append(args, f.OwnershipDay, f.OwnershipDay)
+		case domain.OwnershipVerified:
+			from += ` AND NOT ` + held("pending") + ` AND ` + held("verified")
+			args = append(args, f.OwnershipDay, f.OwnershipDay, f.OwnershipDay, f.OwnershipDay)
+		default:
+			from += ` AND NOT ` + held("pending") + ` AND NOT ` + held("verified")
+			args = append(args, f.OwnershipDay, f.OwnershipDay, f.OwnershipDay, f.OwnershipDay)
+		}
+	}
 	var total int
 	if err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*)`+from, args...).Scan(&total); err != nil {
 		return nil, 0, err
@@ -241,7 +258,7 @@ func int64Args(ids []int64) []any {
 	return out
 }
 
-// InUse says which premises have residents, poll ballots or ballot history.
+// InUse says which premises have residents, poll ballots or ballot history, or property records or documents.
 func (r Premises) InUse(ctx context.Context, ids []int64) (map[int64]bool, error) {
 	out := map[int64]bool{}
 	for chunk := range slices.Chunk(ids, 500) {
@@ -252,9 +269,15 @@ func (r Premises) InUse(ctx context.Context, ids []int64) (map[int64]bool, error
 		ph := placeholders(len(chunk))
 		args := append(int64Args(chunk), units...)
 		args = append(args, units...)
+		args = append(args, int64Args(chunk)...)
+		args = append(args, int64Args(chunk)...)
+		args = append(args, int64Args(chunk)...)
 		rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT premise_id FROM residencies WHERE premise_id IN (`+ph+`)
 			UNION SELECT CAST(substr(unit, 2) AS INTEGER) FROM poll_ballots WHERE unit IN (`+ph+`)
-			UNION SELECT CAST(substr(unit, 2) AS INTEGER) FROM poll_changes WHERE unit IN (`+ph+`)`, args...)
+			UNION SELECT CAST(substr(unit, 2) AS INTEGER) FROM poll_changes WHERE unit IN (`+ph+`)
+			UNION SELECT premise_id FROM ownerships WHERE premise_id IN (`+ph+`)
+			UNION SELECT premise_id FROM powers_of_attorney WHERE premise_id IN (`+ph+`)
+			UNION SELECT premise_id FROM property_documents WHERE premise_id IN (`+ph+`)`, args...)
 		if err != nil {
 			return nil, err
 		}

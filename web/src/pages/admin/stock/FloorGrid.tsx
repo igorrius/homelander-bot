@@ -4,12 +4,14 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { premiseTypes, type Entrance, type House, type Premise, type PremiseType } from '../../../api/types'
 import { entranceLabel, floorText, nextFreeNumber, premiseLabel } from '../../../lib/premises'
-import { light, registrationColor, strong, typeColor } from './colors'
+import { useModuleEnabled } from '../../../api/modules'
+import { usePropertyStates } from '../../../api/property'
+import { light, ownershipColor, registrationColor, strong, typeColor } from './colors'
 import { EntranceHeader } from './EntranceHeader'
 import classes from './FloorGrid.module.css'
 import { PremiseEditor } from './PremiseEditor'
 
-type ColorBy = 'type' | 'registration'
+type ColorBy = 'type' | 'registration' | 'ownership'
 
 /** What the editor is open for: a premise, or a new one on a floor (key "+<floor>") of an entrance. */
 interface Open {
@@ -54,6 +56,8 @@ export function FloorGrid({ house, premises, entrances = [] }: { house: House | 
   const { t } = useTranslation()
   const phone = useMediaQuery('(max-width: 48em)')
   const [colorBy, setColorBy] = useState<ColorBy>('type')
+  const propertyOn = useModuleEnabled('property') === true
+  const states = usePropertyStates(house ? house.id : 'common', propertyOn && colorBy === 'ownership')
   const [open, setOpen] = useState<Open | null>(null)
   const byFloor = useMemo(() => {
     const m = new Map<number | null, Premise[]>()
@@ -94,7 +98,9 @@ export function FloorGrid({ house, premises, entrances = [] }: { house: House | 
     )
 
   const cellStyle = (p: Premise) => {
-    const color = colorBy === 'type' ? typeColor[p.type] : p.residents > 0 ? registrationColor.registered : registrationColor.empty
+    const color = colorBy === 'type' ? typeColor[p.type]
+      : colorBy === 'ownership' ? ownershipColor[states.data?.[String(p.id)] ?? 'none']
+        : p.residents > 0 ? registrationColor.registered : registrationColor.empty
     return { background: light(color), color: strong(color) }
   }
 
@@ -127,7 +133,9 @@ export function FloorGrid({ house, premises, entrances = [] }: { house: House | 
 
   const legend = colorBy === 'type'
     ? premiseTypes.filter((x) => premises.some((p) => p.type === x)).map((x) => ({ key: x, color: typeColor[x], label: t(`premise.type.${x}`) }))
-    : [
+    : colorBy === 'ownership'
+      ? (['verified', 'pending', 'none'] as const).map((x) => ({ key: x, color: ownershipColor[x], label: t(`admin.property.grid.${x}`) }))
+      : [
         { key: 'registered', color: registrationColor.registered, label: t('admin.stock.registered') },
         { key: 'empty', color: registrationColor.empty, label: t('admin.stock.emptyPremise') },
       ]
@@ -140,7 +148,8 @@ export function FloorGrid({ house, premises, entrances = [] }: { house: House | 
           <Group gap="xs">
             <Text size="sm" c="dimmed">{t('admin.stock.colorBy')}</Text>
             <SegmentedControl size="xs" value={colorBy} onChange={(v) => setColorBy(v as ColorBy)}
-              data={[{ value: 'type', label: t('admin.stock.byType') }, { value: 'registration', label: t('admin.stock.byRegistration') }]} />
+              data={[{ value: 'type', label: t('admin.stock.byType') }, { value: 'registration', label: t('admin.stock.byRegistration') },
+                ...(propertyOn ? [{ value: 'ownership', label: t('admin.stock.byOwnership') }] : [])]} />
           </Group>
         </Group>
         <Group gap="md" aria-label={t('admin.stock.legend')} data-testid="grid-legend">

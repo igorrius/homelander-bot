@@ -125,6 +125,23 @@ function RunNowButton({ st }: { st: BackupStatus }) {
   )
 }
 
+/** How far the ownership documents' own backups are; why some wait. */
+function DocumentsLine({ docs }: { docs: NonNullable<BackupStatus['documents']> }) {
+  const { t } = useTranslation()
+  const reason = docs.lastError.startsWith('waiting: set an encryption key') ? t('admin.backups.documents.noKey')
+    : docs.lastError.startsWith('waiting: set up S3') ? t('admin.backups.documents.noPlace') : docs.lastError
+  return (
+    <Stack gap={2} data-testid="documents-backup">
+      <Text size="xs" c="dimmed" tt="uppercase" fw={600}>{t('admin.backups.documents.title')}</Text>
+      <Text fw={600}>{t('admin.backups.documents.line', { backedUp: docs.backedUp, total: docs.total })}</Text>
+      {docs.waiting > 0 && (
+        <Text size="sm" c="orange" style={{ wordBreak: 'break-word' }}>{t('admin.backups.documents.waiting', { count: docs.waiting, reason })}</Text>
+      )}
+      <Text size="xs" c="dimmed">{t('admin.backups.documents.hint')}</Text>
+    </Stack>
+  )
+}
+
 /** The page's summary: is the data protected right now, and since when. */
 function Health({ st }: { st: BackupStatus }) {
   const { t, i18n } = useTranslation()
@@ -186,6 +203,7 @@ function Health({ st }: { st: BackupStatus }) {
             <Text fw={600}>{st.nextAt ? formatDateTime(st.nextAt, i18n.language) : '—'}</Text>
           </Stack>
         </SimpleGrid>
+        {st.documents && st.documents.total > 0 && <DocumentsLine docs={st.documents} />}
         {(latest?.status === 'failed' || latest?.status === 'partial') && (
           <Alert color={latest.status === 'failed' ? 'red' : 'orange'} variant="light"
             title={t(latest.status === 'failed' ? 'admin.backups.lastFailed' : 'admin.backups.lastPartial', { at: formatDateTime(latest.startedAt, i18n.language) })}>

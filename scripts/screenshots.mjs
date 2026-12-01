@@ -34,6 +34,13 @@ const clickCell = (n) => async (page) => {
   await page.waitForTimeout(500)
 }
 
+/** Opens the queue item with two scanned pages. */
+async function openQueueItem(page) {
+  await page.getByTestId('queue-item').nth(2).click()
+  await page.getByTestId('queue-detail').waitFor()
+  await page.waitForTimeout(500)
+}
+
 /** Chooses the docs' sample import file in the language and waits for the preview. */
 async function importSample(page, lang) {
   await page.locator('input[type=file]').setInputFiles(new URL(`../docs/public/samples/premises-sample-${lang}.csv`, import.meta.url).pathname)
@@ -75,6 +82,16 @@ const allShots = [
   // The docs' sample file against the demo: areas for house 3, a new café, lines already as stored.
   { name: 'admin-stock-import', path: '/admin/stock/import', who: 'admin', size: desktop,
     act: (page, lang) => importSample(page, lang) },
+  // Property: the queue with the item whose contract is two photographed pages (the third newest), and
+  // premise 37 (flat 17 of the first house: co-owners with 1/3 and 2/3) with its history opened.
+  { name: 'admin-property-queue', path: '/admin/property', who: 'admin', size: desktop, act: openQueueItem },
+  { name: 'admin-property-queue-phone', path: '/admin/property', who: 'admin', size: narrow, act: openQueueItem },
+  { name: 'admin-premise-property', path: '/admin/premises/37', who: 'admin', size: desktop,
+    act: async (page) => {
+      await page.getByTestId('owners-card').locator('.mantine-Accordion-control').click()
+      await page.getByTestId('premise-property').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      await page.waitForTimeout(400)
+    } },
   { name: 'rules', path: '/p/rules', who: 'guest', size: desktop },
   { name: 'cabinet-home', path: '/my', who: 'resident', size: phone },
   { name: 'cabinet-penalties', path: '/my/penalties', who: 'resident', size: phone },

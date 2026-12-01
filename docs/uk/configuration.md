@@ -50,6 +50,7 @@ Homelander налаштовується лише змінними середов
 |---|---|---|
 | `DATABASE_PATH` | `./data/homelander.db` | Файл SQLite; його папка створюється під час запуску. Образ Docker задає `/data/homelander.db` (том), тож там цю змінну не задавайте. |
 | `BACKUP_DIR` | `backups/` поруч із базою даних | Локальна папка для резервних копій. |
+| `DOCUMENTS_DIR` | `documents/` поруч із базою даних | Папка для сканів модуля [Власність](guide/property.md). Тримайте її на тому самому томі, що й базу (`/data/documents` у Docker і на Railway). Кожен файл отримує одну окрему зашифровану копію; у резервній копії бази їх немає. Див. [Документи про власність](backups.md#ownership-documents). |
 | `BACKUP_DISABLED` | `false` | `true`: жодних резервних копій за розкладом, що б не було вказано в панелі (наприклад, на тестовій копії робочих даних). Ручні резервні копії працюють. |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | — | S3-сумісний бакет, куди копіюється кожна зашифрована резервна копія. Якщо задано одну з цих змінних, потрібні всі чотири. |
 | `BACKUP_S3_PREFIX` | корінь бакета | Папка всередині бакета, наприклад `homelander/`. |
@@ -88,9 +89,10 @@ Homelander налаштовується лише змінними середов
 | `homelander backup` | Одразу робить одну резервну копію зі збереженими налаштуваннями. |
 | `homelander backup keygen` | Виводить нову пару ключів age для шифрування резервних копій. |
 | `homelander backup list` | Показує резервні копії в локальній папці та в S3. |
-| `homelander restore --from <file \| s3:<name> \| s3:latest> [--identity <key file>] --yes` | Відновлює резервну копію. Спершу зупиніть сервіс. |
+| `homelander restore --from <file \| s3:<name> \| s3:latest> [--identity <key file>] --yes` | Відновлює резервну копію. Спершу зупиніть сервіс. Якщо налаштовано S3, повертає й документи про власність, яких бракує на томі. |
+| `homelander restore documents --from <folder \| s3> [--identity <key file>] --yes` | Повертає [документи про власність](backups.md#bringing-the-documents-back), яких бракує в `DOCUMENTS_DIR`: із теки з файлами, збереженими з чату бекапів у Telegram, або з S3. |
 
-Службовим командам потрібні лише `DATABASE_PATH`, `BACKUP_DIR` і змінні `BACKUP_S3_*`.
+Службовим командам потрібні лише `DATABASE_PATH`, `BACKUP_DIR`, `DOCUMENTS_DIR` і змінні `BACKUP_S3_*`.
 
 ## Адреси {#endpoints}
 

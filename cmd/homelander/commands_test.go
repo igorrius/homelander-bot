@@ -9,8 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"filippo.io/age"
+
 	"github.com/igorrius/homelander-bot/internal/backup"
 	"github.com/igorrius/homelander-bot/internal/backup/s3fake"
+	"github.com/igorrius/homelander-bot/internal/docstore"
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 )
@@ -160,5 +163,70 @@ func TestRestoreFromS3(t *testing.T) {
 	}
 	if err := command(ctx, []string{"restore", "--from", "s3:../etc/passwd", "--yes"}, getenv, &out, &errOut); err == nil {
 		t.Error("a name that is not a backup was accepted")
+	}
+}
+
+// TestRestoreDocumentsCommand brings a missing document back from a folder of Telegram copies.
+func TestRestoreDocumentsCommand(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "homelander.db")
+	keyFile := filepath.Join(dir, "key.txt")
+	pub, priv, _ := backup.Keygen()
+	if err := os.WriteFile(keyFile, []byte(priv+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"DATABASE_PATH": dbPath}
+	getenv := func(k string) string { return env[k] }
+	db, err := sqlite.Open(ctx, dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sqlite.Migrate(ctx, db, sqlite.Migrations); err != nil {
+		t.Fatal(err)
+	}
+	r := sqlite.NewRepos(sqlite.DB{DB: db})
+	p := domain.Premise{Number: "1", Type: domain.PremiseApartment, SortKey: "1", Origin: domain.OriginManual}
+	if err := r.Premises.Create(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	body := "%PDF-1.4 restored"
+	store := docstore.New(filepath.Join(dir, "documents"))
+	docs := &domain.PropertyService{R: r, Now: domain.SystemClock, Store: store}
+	d, err := docs.Upload(ctx, domain.UploadInput{PremiseID: p.ID, Kind: domain.DocExtract, FileName: "x.pdf", Data: []byte(body)}, domain.Actor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	if err := store.Remove(d.StoredName); err != nil {
+		t.Fatal(err)
+	}
+	// The copy as saved from the Telegram chat.
+	export := filepath.Join(dir, "export", "files")
+	if err := os.MkdirAll(export, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f, _ := os.Create(filepath.Join(export, backup.DocumentBackupName(d)))
+	rcp, _ := age.ParseX25519Recipient(pub)
+	w, _ := age.Encrypt(f, rcp)
+	_, _ = w.Write([]byte(body))
+	_ = w.Close()
+	_ = f.Close()
+
+	var out, errOut bytes.Buffer
+	args := []string{"restore", "documents", "--from", filepath.Join(dir, "export"), "--identity", keyFile}
+	if err := command(ctx, args, getenv, &out, &errOut); err == nil || !strings.Contains(err.Error(), "--yes") {
+		t.Fatalf("without --yes: %v", err)
+	}
+	if err := command(ctx, append(args, "--yes"), getenv, &out, &errOut); err != nil {
+		t.Fatalf("restore documents: %v\n%s", err, out.String())
+	}
+	if !store.Exists(d.StoredName) || !strings.Contains(out.String(), "1 restored") {
+		t.Errorf("not restored: %s", out.String())
+	}
+	// Run again: nothing missing, nothing to do.
+	out.Reset()
+	if err := command(ctx, append(args, "--yes"), getenv, &out, &errOut); err != nil || !strings.Contains(out.String(), "1 already there") {
+		t.Errorf("second run: %v %s", err, out.String())
 	}
 }

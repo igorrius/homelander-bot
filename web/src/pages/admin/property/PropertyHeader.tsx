@@ -1,0 +1,26 @@
+import { Tabs } from '@mantine/core'
+import { IconChecklist, IconFileCertificate, IconUsers } from '@tabler/icons-react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
+import { PageHeader } from '../../../components/PageHeader'
+
+export type PropertyView = 'queue' | 'owners'
+
+const paths: Record<PropertyView, string> = { queue: '/admin/property', owners: '/admin/property/owners' }
+
+/** The top of the property pages: title and the queue / owners switch. */
+export function PropertyHeader({ view }: { view: PropertyView }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  return (
+    <>
+      <PageHeader icon={IconFileCertificate} title={t('admin.property.title')} description={t('admin.property.description')} />
+      <Tabs value={view} onChange={(v) => navigate(paths[(v as PropertyView) ?? 'queue'])}>
+        <Tabs.List>
+          <Tabs.Tab value="queue" leftSection={<IconChecklist size={16} />}>{t('admin.property.queue')}</Tabs.Tab>
+          <Tabs.Tab value="owners" leftSection={<IconUsers size={16} />}>{t('admin.property.owners')}</Tabs.Tab>
+        </Tabs.List>
+      </Tabs>
+    </>
+  )
+}

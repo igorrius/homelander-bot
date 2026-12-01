@@ -82,6 +82,35 @@ func TestDemoSeeds(t *testing.T) {
 				areas.Houses[2].WithArea != 0 || areas.Houses[4].Premises != 39 || areas.Houses[5].AreaTotal == 0 {
 				t.Errorf("areas = %+v", areas)
 			}
+			// Property: four records to check, co-owners with 1/3 and 2/3, an organisation, a closed sale,
+			// an expired power of attorney.
+			get := func(path string, v any) {
+				t.Helper()
+				req, _ := http.NewRequest("GET", out.URL+path, nil)
+				req.Header.Set("Cookie", out.Admin.Name+"="+out.Admin.Value)
+				r, err := http.DefaultClient.Do(req)
+				if err != nil || r.StatusCode != 200 {
+					t.Fatalf("GET %s = %v %v", path, r, err)
+				}
+				_ = json.NewDecoder(r.Body).Decode(v)
+				_ = r.Body.Close()
+			}
+			var queue struct{ Total int }
+			get("/api/v1/admin/property/queue", &queue)
+			var owners struct {
+				Items []struct{ Kind string } `json:"items"`
+				Total int
+			}
+			get("/api/v1/admin/property/owners?pageSize=100", &owners)
+			orgs := 0
+			for _, o := range owners.Items {
+				if o.Kind == "organisation" {
+					orgs++
+				}
+			}
+			if queue.Total != 4 || owners.Total < 10 || orgs != 1 {
+				t.Errorf("property: queue %d, owners %d, organisations %d", queue.Total, owners.Total, orgs)
+			}
 			cancel()
 			if err := <-done; err != nil {
 				t.Fatalf("runDemo = %v", err)

@@ -56,6 +56,8 @@ export type BackupStatus = {
   stale: boolean
   /** The newest finished run wrote the local copy but did not reach every storage. */
   partial: boolean
+  /** The property module's documents: each is backed up once on its own (S3 or Telegram). */
+  documents?: { total: number; backedUp: number; waiting: number; lastError: string }
 }
 
 export const qkb = { status: ['admin', 'backup'] as const }

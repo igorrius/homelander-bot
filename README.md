@@ -43,6 +43,9 @@ machine as small as a Raspberry Pi.
 - 🏢 **Housing stock.** Every apartment, shop, parking place and storage room of every house, built
   from floor rules in minutes and corrected on a floor grid. Areas and rooms come from a spreadsheet
   with a preview before anything is saved; the site shows only counts and the total area.
+- 📜 **Property.** Who owns each premise and in what share, powers of attorney and scanned
+  documents, each record checked by an admin against its papers, with the full history. Admins
+  only; scans are backed up one by one, encrypted.
 - 💬 **Chats and labels.** The bot tracks the groups, forums and topics it is in. Hang labels on
   them and send to a label, not to a chat ID. New chats start muted.
 - ⚖️ **Penalties and appeals.** `/warn`, `/mute 24h 3.1`, `/ban 7d`, `/purge 6` as a reply in the

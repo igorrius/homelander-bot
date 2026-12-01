@@ -164,6 +164,15 @@ private Telegram group ([backups.md → Telegram](backups.md#telegram)). Also tu
 `homelander-data` → **Backups** → a **daily** schedule (and weekly, if you like). They survive
 losing the volume's contents.
 
+### The volume's size {#volume-size}
+
+The one volume mounted at `/data` holds everything: the database `homelander.db`, the backups in
+`backups/` and the scans of the [Property](guide/property.md) module in `documents/`. Scans take
+room: roughly 0.3–2 MB each, so 500 flats with two scans each come to about 1–2 GB. Check the
+volume's size in the service's settings on Railway (volume `homelander-data`) now and then, and
+grow it when it fills up. Each scan is also backed up once on its own, encrypted, to S3 or
+Telegram ([backups.md → Ownership documents](backups.md#ownership-documents)).
+
 ## 7. Check that it runs
 
 - `https://<domain>/healthz` answers `{"status":"ok"}`.
