@@ -379,7 +379,7 @@ func TestApplicationNoticeQueuedWithoutPhone(t *testing.T) {
 		t.Fatalf("notice text = %q", text)
 	}
 	want := r.tr.T("uk", "notify.application.text", map[string]any{"Name": "Ivan Petrenko", "House": r.house.Name,
-		"Apartment": 3, "Status": r.owner.Names["uk"], "Via": r.tr.T("uk", "notify.via.site", nil, nil), "Pending": 1}, nil)
+		"Premise": "кв. 3", "Status": r.owner.Names["uk"], "Via": r.tr.T("uk", "notify.via.site", nil, nil), "Pending": 1}, nil)
 	if text != want {
 		t.Fatalf("notice = %q\nwant %q", text, want)
 	}

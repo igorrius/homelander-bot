@@ -175,7 +175,13 @@ func (r Premises) List(ctx context.Context, f domain.PremiseFilter) ([]domain.Pr
 		limit = -1
 	}
 	sel := strings.Replace(premiseSelect, "FROM premises p", "", 1)
-	out, err := r.query(ctx, sel+from+premiseOrder+` LIMIT ? OFFSET ?`, append(args, limit, f.Offset)...)
+	order := premiseOrder
+	if q := strings.TrimSpace(f.Query); q != "" {
+		// Exact numbers first: "51" before "510".
+		order = strings.Replace(order, "ORDER BY", "ORDER BY p.number NOT IN (?, ?),", 1)
+		args = append(args, q, strings.ToUpper(q))
+	}
+	out, err := r.query(ctx, sel+from+order+` LIMIT ? OFFSET ?`, append(args, limit, f.Offset)...)
 	return out, total, err
 }
 

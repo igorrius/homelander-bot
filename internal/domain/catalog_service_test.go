@@ -18,39 +18,23 @@ func TestHouseValidation(t *testing.T) {
 		h    domain.House
 		want map[string]string
 	}{
-		{domain.House{Name: "", ApartmentFrom: 1, ApartmentTo: 2}, map[string]string{"name": "required"}},
-		{domain.House{Name: "x", ApartmentFrom: 0, ApartmentTo: 2}, map[string]string{"apartmentFrom": "out_of_range"}},
-		{domain.House{Name: "x", ApartmentFrom: 5, ApartmentTo: 2}, map[string]string{"apartmentTo": "out_of_range"}},
-		{domain.House{Name: "x", ApartmentFrom: 1, ApartmentTo: 2001}, map[string]string{"apartmentTo": "out_of_range"}},
-		{domain.House{Name: "x", ApartmentFrom: 1, ApartmentTo: 2, Floors: ptr(0)}, map[string]string{"floors": "out_of_range"}},
-		{domain.House{Name: "x", ApartmentFrom: 1, ApartmentTo: 2, Latitude: ptr(91.0)}, map[string]string{"latitude": "out_of_range"}},
-		{domain.House{Name: "x", ApartmentFrom: 1, ApartmentTo: 2, Longitude: ptr(-181.0)}, map[string]string{"longitude": "out_of_range"}},
+		{domain.House{Name: ""}, map[string]string{"name": "required"}},
+		{domain.House{Name: "x", Kind: "garage"}, map[string]string{"kind": "invalid"}},
+		{domain.House{Name: "x", Floors: ptr(0)}, map[string]string{"floors": "out_of_range"}},
+		{domain.House{Name: "x", Latitude: ptr(91.0)}, map[string]string{"latitude": "out_of_range"}},
+		{domain.House{Name: "x", Longitude: ptr(-181.0)}, map[string]string{"longitude": "out_of_range"}},
 	}
 	for _, c := range cases {
 		_, err := e.catalog.CreateHouse(ctx, c.h, actor(adm))
 		wantFields(t, err, c.want)
 	}
-	h, err := e.catalog.CreateHouse(ctx, domain.House{Name: " 24 ", ApartmentFrom: 121, ApartmentTo: 240, Floors: ptr(16)}, actor(adm))
-	if err != nil || h.ID == 0 || h.Name != "24" {
+	h, err := e.catalog.CreateHouse(ctx, domain.House{Name: " 24 ", Floors: ptr(16)}, actor(adm))
+	if err != nil || h.ID == 0 || h.Name != "24" || h.Kind != domain.HouseResidential {
 		t.Fatalf("CreateHouse = %+v, %v", h, err)
 	}
-}
-
-func TestNarrowRangeWithResidentsRefused(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	adm := e.mkUser("+380500000099", admin)
-	_ = e.users.Apply(ctx, e.application("+380500000001"), public) // apartment 3
-	h := e.house
-	h.ApartmentFrom = 4
-	_, err := e.catalog.UpdateHouse(ctx, h, actor(adm))
-	wantFields(t, err, map[string]string{"apartmentFrom": "has_residents"})
-	h.ApartmentFrom, h.ApartmentTo = 1, 2
-	_, err = e.catalog.UpdateHouse(ctx, h, actor(adm))
-	wantFields(t, err, map[string]string{"apartmentTo": "has_residents"})
-	h.ApartmentTo = 20
-	if _, err := e.catalog.UpdateHouse(ctx, h, actor(adm)); err != nil {
-		t.Errorf("widening = %v", err)
+	p, err := e.catalog.CreateHouse(ctx, domain.House{Name: "Parking", Kind: domain.HouseOther}, actor(adm))
+	if err != nil || p.Kind != domain.HouseOther {
+		t.Fatalf("CreateHouse other = %+v, %v", p, err)
 	}
 }
 
@@ -59,12 +43,9 @@ func TestHouseDetail(t *testing.T) {
 	e := newEnv(t)
 	_ = e.users.Apply(ctx, e.application("+380500000001"), public)
 	h, st, err := e.catalog.HouseDetail(ctx, e.house.ID)
-	if err != nil || h.ID != e.house.ID || st.People != 1 || st.Apartments[3] != 1 {
+	want := domain.TypeCount{Total: 10, WithResidents: 1}
+	if err != nil || h.ID != e.house.ID || st.People != 1 || st.ByType[domain.PremiseApartment] != want {
 		t.Errorf("HouseDetail = %+v %+v %v", h, st, err)
-	}
-	res, err := e.catalog.ApartmentResidents(ctx, e.house.ID, 3)
-	if err != nil || len(res) != 1 {
-		t.Errorf("ApartmentResidents = %+v, %v", res, err)
 	}
 }
 
@@ -106,7 +87,7 @@ func TestCatalogAudit(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
-	h, _ := e.catalog.CreateHouse(ctx, domain.House{Name: "2", ApartmentFrom: 1, ApartmentTo: 5}, actor(adm))
+	h, _ := e.catalog.CreateHouse(ctx, domain.House{Name: "2"}, actor(adm))
 	_, _ = e.catalog.UpdateHouse(ctx, h, actor(adm))
 	_, _ = e.catalog.SaveSite(ctx, domain.SiteSettings{DefaultLocale: "uk"}, actor(adm))
 	for _, a := range []string{domain.ActHouseCreated, domain.ActHouseUpdated, domain.ActSiteUpdated} {

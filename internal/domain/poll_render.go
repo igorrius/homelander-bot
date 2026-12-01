@@ -168,7 +168,7 @@ func renderResults(tr Translator, loc string, p Poll, statuses []string, r PollR
 }
 
 func unitLine(tr Translator, loc string, ub UnitBallot) string {
-	if ub.Unit.UserID != 0 {
+	if ub.Unit.UserID != 0 || ub.Number == "" {
 		return ""
 	}
 	return esc(flatText(tr, loc, ub))

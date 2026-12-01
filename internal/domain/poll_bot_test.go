@@ -232,7 +232,7 @@ func TestPollCloseFinishes(t *testing.T) {
 	if !sawAnn || !sawBallot {
 		t.Fatalf("edits = %+v", edits)
 	}
-	r := b.press("2001", b.lastBallotID("2001"), "poll:v:"+strconv.FormatInt(o.ID, 10)+":h"+strconv.FormatInt(b.house.ID, 10)+"a5:2:1")
+	r := b.press("2001", b.lastBallotID("2001"), "poll:v:"+strconv.FormatInt(o.ID, 10)+":"+b.unit(b.house, 5).Key()+":2:1")
 	if !strings.Contains(r.Text, "ended") || len(r.Keyboard) != 0 {
 		t.Fatalf("press after close = %+v", r)
 	}
@@ -259,7 +259,7 @@ func TestPollButtonsWhileModuleOff(t *testing.T) {
 	o := b.open()
 	_, err := b.modules.SetEnabled(ctx, domain.PollsCode, false, b.a)
 	b.must(err)
-	r := b.press("2001", "1", "poll:v:"+strconv.FormatInt(o.ID, 10)+":h"+strconv.FormatInt(b.house.ID, 10)+"a5:1:0")
+	r := b.press("2001", "1", "poll:v:"+strconv.FormatInt(o.ID, 10)+":"+b.unit(b.house, 5).Key()+":1:0")
 	// The ballot keeps its buttons: they work again once the module is back on.
 	if !r.Keep || !strings.Contains(r.Toast, "switched off") {
 		t.Fatalf("off = %+v", r)
@@ -310,7 +310,8 @@ func TestPollPressAfterCloseHidesOtherUnitsVote(t *testing.T) {
 	b.must(b.polls.Close(ctx, o.ID, b.a))
 	b.drain(b.w)
 	unit := func(apt string) string {
-		return "poll:v:" + strconv.FormatInt(o.ID, 10) + ":h" + strconv.FormatInt(b.house.ID, 10) + "a" + apt + ":2:0"
+		n, _ := strconv.Atoi(apt)
+		return "poll:v:" + strconv.FormatInt(o.ID, 10) + ":" + b.unit(b.house, n).Key() + ":2:0"
 	}
 	r := b.press("2001", b.lastBallotID("2001"), unit("6"))
 	if !strings.Contains(r.Text, "ended") || strings.Contains(r.Text, "Against") {
@@ -344,7 +345,7 @@ func TestPollPressWhenNoLongerEligibleKeepsBallot(t *testing.T) {
 	o := b.open()
 	rs, _ := b.r.Residencies.ListByUser(ctx, u.ID)
 	b.must(b.r.Residencies.Delete(ctx, rs[0].ID))
-	r := b.press("2001", "1", "poll:v:"+strconv.FormatInt(o.ID, 10)+":h"+strconv.FormatInt(b.house.ID, 10)+"a5:1:0")
+	r := b.press("2001", "1", "poll:v:"+strconv.FormatInt(o.ID, 10)+":"+b.unit(b.house, 5).Key()+":1:0")
 	if !r.Keep || !strings.Contains(r.Toast, "cannot vote") {
 		t.Fatalf("not eligible = %+v", r)
 	}
@@ -378,7 +379,7 @@ func TestPollChooserRemembersTheChosenFlat(t *testing.T) {
 	b.drain(b.w)
 	chooser := domain.ButtonReply{Keyboard: b.sendsTo("2001")[0].Keyboard}
 	msg := b.lastBallotID("2001")
-	r := b.press("2001", msg, button(chooser, "Apartment 5"))
+	r := b.press("2001", msg, button(chooser, "apt 5 · 1"))
 	b.press("2001", msg, button(r, "For"))
 	b.must(b.polls.Close(ctx, o.ID, b.a))
 	b.drain(b.w)
@@ -426,5 +427,26 @@ func TestPollPressReadsOnlyItsOwnMessage(t *testing.T) {
 	b.press("2001", b.lastBallotID("2001"), button(domain.ButtonReply{Keyboard: b.sendsTo("2001")[0].Keyboard}, "For"))
 	if n != 0 {
 		t.Fatalf("a press listed the poll's messages %d times", n)
+	}
+}
+
+func TestPollButtonLegacyUnitKey(t *testing.T) {
+	b := newBotPollEnv(t)
+	b.voter("+380501000001", "2001", 5, b.owner)
+	o := b.open()
+	b.drain(b.w)
+	// What the upgrade stores for a message sent before it.
+	old := "h" + strconv.FormatInt(b.house.ID, 10) + "a5"
+	_, err := b.db.Exec(`INSERT INTO premise_legacy_units (unit, premise_id) VALUES (?, ?)`, old, b.apt(b.house, 5))
+	b.must(err)
+	b.press("2001", b.lastBallotID("2001"), "poll:v:"+strconv.FormatInt(o.ID, 10)+":"+old+":1:0")
+	ballot, err := b.r.Polls.Ballot(ctx, o.ID, b.unit(b.house, 5).Key())
+	if err != nil || ballot.Mask != 1 {
+		t.Fatalf("ballot = %+v, %v", ballot, err)
+	}
+	// An old key the upgrade did not know is refused, not an error (press fails the test on an error).
+	r := b.press("2001", b.lastBallotID("2001"), "poll:v:"+strconv.FormatInt(o.ID, 10)+":h99a1:2:0")
+	if r.Toast == "" {
+		t.Errorf("unknown old key = %+v", r)
 	}
 }

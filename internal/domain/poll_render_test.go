@@ -91,16 +91,16 @@ func TestRenderAnnouncement(t *testing.T) {
 func TestRenderBallotSteps(t *testing.T) {
 	tr := renderTr(t)
 	p := standardPoll()
-	unit := domain.PollUnit{HouseID: 1, Apartment: 12}
-	ub := domain.UnitBallot{Unit: unit, HouseName: "1"}
+	unit := domain.PollUnit{PremiseID: 12}
+	ub := domain.UnitBallot{Unit: unit, HouseName: "1", Number: "12", Type: domain.PremiseApartment}
 	m := domain.RenderBallot(tr, "en", p, ub, domain.StepChoose, 0, false, kyiv)
-	if len(m.Keyboard) != 1 || len(m.Keyboard[0]) != 2 || m.Keyboard[0][0].Text != "For" || m.Keyboard[0][0].Data != "poll:v:7:h1a12:1:0" ||
-		!strings.Contains(m.Text, "Apartment 12") {
+	if len(m.Keyboard) != 1 || len(m.Keyboard[0]) != 2 || m.Keyboard[0][0].Text != "For" || m.Keyboard[0][0].Data != "poll:v:7:p12:1:0" ||
+		!strings.Contains(m.Text, "apt 12 · 1") {
 		t.Fatalf("choose = %+v", m)
 	}
 	ub.Ballot = &domain.Ballot{Mask: 1, Version: 3}
 	m = domain.RenderBallot(tr, "en", p, ub, domain.StepAccepted, 1, true, kyiv)
-	if !strings.Contains(m.Text, "Your vote: For") || len(m.Keyboard) != 2 || m.Keyboard[0][0].Data != "poll:e:7:h1a12:0:3" ||
+	if !strings.Contains(m.Text, "Your vote: For") || len(m.Keyboard) != 2 || m.Keyboard[0][0].Data != "poll:e:7:p12:0:3" ||
 		m.Keyboard[1][0].Data != "poll:u:7::0:0" {
 		t.Fatalf("accepted = %+v", m)
 	}
@@ -108,7 +108,7 @@ func TestRenderBallotSteps(t *testing.T) {
 	ub.Ballot.CastAt = time.Date(2026, 12, 1, 16, 40, 0, 0, time.UTC)
 	m = domain.RenderBallot(tr, "en", p, ub, domain.StepConfirm, 2, false, kyiv)
 	if !strings.Contains(m.Text, "already voted: «For» (Olena, 01.12.2026 18:40 EET)") || !strings.Contains(m.Text, "«Against»") ||
-		m.Keyboard[0][0].Data != "poll:c:7:h1a12:2:3" || m.Keyboard[0][1].Data != "poll:n:7:h1a12:0:3" {
+		m.Keyboard[0][0].Data != "poll:c:7:p12:2:3" || m.Keyboard[0][1].Data != "poll:n:7:p12:0:3" {
 		t.Fatalf("confirm = %+v", m)
 	}
 	p.State = domain.PollClosed
