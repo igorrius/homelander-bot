@@ -1,10 +1,11 @@
-import { Accordion, ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Loader, Menu, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core'
+import { Accordion, ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Loader, Menu, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconCloudCheck, IconCloudUpload, IconDots, IconFileText, IconPlus, IconUpload } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useModuleEnabled } from '../../../api/modules'
+import { DayInput } from '../../../components/DayInput'
 import { documentUrl, formatDay, ownershipCurrent, recordLabel, today, useDeleteDocument, usePremiseProperty, useRecordAction, type Owner,
   type Ownership, type PowerOfAttorney, type PremiseProperty as Data, type PropertyDocument, type RecordKind } from '../../../api/property'
 import { errorText } from '../../../lib/errors'
@@ -111,8 +112,9 @@ function OwnersCard({ data, onDialog }: { data: Data; onDialog(d: Dialog): void 
                 <Stack gap="sm">
                   <Text size="xs" c="dimmed">{t('admin.property.historyHint')}</Text>
                   {past.map((o) => <RecordRow key={o.id} rec={o} owners={data.owners} onDialog={onDialog} />)}
-                  <TextInput type="date" label={t('admin.property.onDate')} description={t('admin.property.onDateHint')} value={day}
-                    onChange={(e) => setDay(e.currentTarget.value)} maw={220} />
+                  <div style={{ maxWidth: 220 }}>
+                    <DayInput label={t('admin.property.onDate')} description={t('admin.property.onDateHint')} value={day} onChange={setDay} />
+                  </div>
                   {day && (
                     <Stack gap={4} data-testid="owners-on-date">
                       {held.length === 0 ? <Text size="sm" c="dimmed">{t('admin.property.nobodyOnDate')}</Text> : held.map((o) => (

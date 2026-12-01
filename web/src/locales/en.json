@@ -1622,7 +1622,13 @@
     "back": "Back",
     "copy": "Copy",
     "copied": "Copied",
-    "close": "Close"
+    "close": "Close",
+    "datePart": {
+      "day": "dd",
+      "month": "mm",
+      "year": "yyyy"
+    },
+    "pickDate": "Pick a date"
   },
   "errors": {
     "validation": "Please check the highlighted fields.",
@@ -1679,7 +1685,8 @@
     "last_of_verified": "It is the only document of a verified record: attach another one first",
     "not_pending": "Only a record still to check can be deleted",
     "other_premise": "It belongs to another premise",
-    "deleted": "The document was deleted"
+    "deleted": "The document was deleted",
+    "invalidDate": "Not a date"
   },
   "qr": {
     "title": "QR code"

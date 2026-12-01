@@ -2,6 +2,7 @@ import { Alert, Button, Group, Modal, Stack, Switch, Text, TextInput } from '@ma
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DayInput } from '../../../components/DayInput'
 import { useSaveRecord, type Owner, type PowerOfAttorney, type PropertyDocument } from '../../../api/property'
 import { useApiErrors } from '../../../lib/errors'
 import { DocumentChecks } from './OwnershipModal'
@@ -66,10 +67,9 @@ export function PoaModal({ opened, onClose, premiseId, poa, owners, documents }:
           <TextInput label={t('admin.property.scope')} placeholder={t('admin.property.scopePlaceholder')} required maxLength={500}
             value={scope} onChange={(e) => setScope(e.currentTarget.value)} error={fields.scope} />
           <Group gap="md" align="flex-start" grow preventGrowOverflow={false} wrap="wrap">
-            <TextInput type="date" label={t('admin.property.from')} required value={from} onChange={(e) => setFrom(e.currentTarget.value)}
-              error={fields.validFrom} miw={170} />
-            <TextInput type="date" label={t('admin.property.poaTo')} description={t('admin.property.poaToHint')} value={to} min={from || undefined}
-              onChange={(e) => setTo(e.currentTarget.value)} error={fields.validTo} miw={170} />
+            <DayInput label={t('admin.property.from')} required value={from} onChange={setFrom} error={fields.validFrom} miw={170} />
+            <DayInput label={t('admin.property.poaTo')} description={t('admin.property.poaToHint')} value={to} min={from || undefined}
+              onChange={setTo} error={fields.validTo} miw={170} />
           </Group>
           {!poa && <DocumentChecks documents={documents} value={docs} onChange={setDocs} />}
           {changesAssertion && <Alert color="yellow" p="xs"><Text size="sm">{t('admin.property.resetWarning')}</Text></Alert>}

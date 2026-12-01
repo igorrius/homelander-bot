@@ -114,6 +114,12 @@ describe('Property', () => {
     expect(within(owners).queryByText('Olena Sample')).toBeNull() // closed: in the history
     await user.click(within(owners).getByRole('button', { name: /Історія \(1\)/ }))
     expect(await within(owners).findByText('Olena Sample')).toBeInTheDocument()
+    // Owners on a date, typed as Ukrainians write dates: both held in 2021 (Olena sold in 2023).
+    await user.type(await within(owners).findByRole('textbox', { name: p.onDate }), '01.03.2021')
+    const onDate = await within(owners).findByTestId('owners-on-date')
+    expect(onDate).toHaveTextContent('Ivan Sample · 1/3')
+    expect(onDate).toHaveTextContent('Olena Sample · 1/3')
+    expect(onDate).toHaveTextContent('2/3')
     expect(within(screen.getByTestId('poas-card')).getByRole('button', { name: /Закінчилися \(1\)/ })).toBeInTheDocument()
     const docs = screen.getByTestId('documents-card')
     expect(within(docs).getByRole('link', { name: 'extract-5.pdf' })).toHaveAttribute('href', '/api/v1/admin/property/documents/5/file')

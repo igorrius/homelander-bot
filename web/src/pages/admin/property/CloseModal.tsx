@@ -1,6 +1,7 @@
-import { Alert, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DayInput } from '../../../components/DayInput'
 import { useSaveRecord, type Ownership, type PowerOfAttorney } from '../../../api/property'
 import { useApiErrors } from '../../../lib/errors'
 
@@ -27,9 +28,9 @@ export function CloseModal({ opened, onClose, record, kind }: {
       <form onSubmit={submit} data-testid="close-modal">
         <Stack>
           <Text size="sm" c="dimmed">{t('admin.property.closeHint')}</Text>
-          <TextInput type="date" label={kind === 'ownership' ? t('admin.property.ownershipTo') : t('admin.property.poaTo')}
+          <DayInput label={kind === 'ownership' ? t('admin.property.ownershipTo') : t('admin.property.poaTo')}
             description={kind === 'ownership' ? t('admin.property.ownershipToHint') : t('admin.property.poaToHint')}
-            value={to} min={record.validFrom} onChange={(e) => setTo(e.currentTarget.value)} error={fields.validTo} data-autofocus />
+            value={to} min={record.validFrom} onChange={setTo} error={fields.validTo} data-autofocus />
           {message && <Alert color="red">{message}</Alert>}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>

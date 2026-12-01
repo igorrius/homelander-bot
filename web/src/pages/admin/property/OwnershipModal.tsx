@@ -2,6 +2,7 @@ import { Alert, Button, Checkbox, Group, Input, Modal, NumberInput, SegmentedCon
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DayInput } from '../../../components/DayInput'
 import { useSaveRecord, type Owner, type OwnerKind, type Ownership, type PropertyDocument } from '../../../api/property'
 import { useApiErrors } from '../../../lib/errors'
 import { formatSize } from '../../../lib/format'
@@ -108,8 +109,7 @@ export function OwnershipModal({ opened, onClose, premiseId, ownership, owners, 
           )}
           <Group gap="md" align="flex-start" wrap="wrap">
             <ShareInput num={num} den={den} onNum={setNum} onDen={setDen} error={fields.share} />
-            <TextInput type="date" label={t('admin.property.from')} required value={from} miw={170}
-              onChange={(e) => setFrom(e.currentTarget.value)} error={fields.validFrom} />
+            <DayInput label={t('admin.property.from')} required value={from} miw={170} onChange={setFrom} error={fields.validFrom} />
           </Group>
           {!ownership && <DocumentChecks documents={documents} value={docs} onChange={setDocs} />}
           {changesAssertion && <Alert color="yellow" p="xs"><Text size="sm">{t('admin.property.resetWarning')}</Text></Alert>}
