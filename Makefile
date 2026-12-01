@@ -7,7 +7,7 @@ COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null)
 PKG := github.com/igorrius/homelander-bot/internal/buildinfo
 LDFLAGS := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT)
 
-.PHONY: help web build test lint run docker docs docs-dev screenshots clean
+.PHONY: help web build test lint run docker docs docs-dev screenshots layout clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -49,6 +49,9 @@ docs-dev: node_modules ## Serve the docs site with live reload
 
 screenshots: build node_modules ## Retake the docs and README screenshots from the demo
 	PW_CHANNEL=$${PW_CHANNEL-chrome} node scripts/screenshots.mjs
+
+layout: build node_modules ## Check the housing stock pages at 1280 and 375 px on the demo (screenshots in layout-check/)
+	node scripts/layout-check.mjs
 
 clean: ## Remove build output
 	rm -f $(BINARY)

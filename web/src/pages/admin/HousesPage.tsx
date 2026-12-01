@@ -41,6 +41,7 @@ export function HousesPage() {
         </Card>
       ) : (
         <Card p={0}>
+        <Table.ScrollContainer minWidth={520}>
         <Table striped>
           <Table.Thead>
             <Table.Tr>
@@ -68,6 +69,7 @@ export function HousesPage() {
             ))}
           </Table.Tbody>
         </Table>
+        </Table.ScrollContainer>
         </Card>
       )}
       <Modal opened={adding} onClose={close} title={t('admin.houses.add')} size="lg" centered>

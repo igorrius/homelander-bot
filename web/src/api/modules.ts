@@ -26,6 +26,9 @@ export function useModuleEnabled(code: string): boolean | undefined {
 }
 
 /** A module's localized name by its code; the code itself until the list loads. */
+/** Owners of data items that are parts of the system, not modules (they cannot be turned off). */
+export const isCoreOwner = (code: string | null | undefined) => code === 'premises'
+
 export function useModuleName(code: string): string {
   const { t } = useTranslation()
   const m = useAdminModules().data?.find((x) => x.code === code)

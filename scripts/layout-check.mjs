@@ -1,0 +1,202 @@
+// Layout check: opens the housing stock pages (and the pages that show premises) on the demo
+// community at 1280 and 375 px wide, saves a screenshot of each, and fails when
+//   - the page scrolls sideways, or
+//   - an element sticks out of its card (anything inside a box that scrolls or clips is fine:
+//     the floor grid scrolls inside its card on purpose), or
+//   - a popover, bottom sheet or dialog leaves the screen.
+//
+//   make layout                       # builds the binary first
+//   node scripts/layout-check.mjs     # with ./homelander already built
+//
+// Output: layout-check/<lang>/<name>-<width>.png. LANGS=uk,en (default both); PW_CHANNEL=chrome
+// uses the installed Google Chrome instead of Playwright's Chromium. Exits 1 on any problem.
+
+import { spawn } from 'node:child_process'
+import { mkdir, rm } from 'node:fs/promises'
+import { createInterface } from 'node:readline'
+import { chromium } from 'playwright'
+
+const out = new URL('../layout-check/', import.meta.url).pathname
+const langs = (process.env.LANGS ?? 'uk,en').split(',')
+const widths = [
+  { width: 1280, height: 900 },
+  { width: 375, height: 812 },
+]
+
+/** Starts the demo and resolves with its first output line: the address and the session cookies. */
+function startDemo(lang, port) {
+  const proc = spawn('./homelander', ['demo', '--addr', `127.0.0.1:${port}`, '--lang', lang], { stdio: ['ignore', 'pipe', 'inherit'] })
+  const ready = new Promise((resolve, reject) => {
+    proc.on('exit', (code) => reject(new Error(`homelander demo exited with ${code}`)))
+    createInterface({ input: proc.stdout }).once('line', (line) => resolve(JSON.parse(line)))
+  })
+  return { proc, ready }
+}
+
+async function api(demo, path) {
+  const c = demo.admin
+  const r = await fetch(demo.url + '/api/v1' + path, { headers: { Cookie: `${c.name}=${c.value}` } })
+  if (!r.ok) throw new Error(`${path}: ${r.status}`)
+  return r.json()
+}
+
+/** The pages to check, with the ids of the demo's houses, a lived-in premise and a resident. */
+async function shotsFor(demo) {
+  const houses = await api(demo, '/admin/houses')
+  const byKind = (k) => houses.filter((h) => h.kind === k)
+  const [h1, h2, h3] = byKind('residential')
+  const parking = byKind('other')[0]
+  const lived = (await api(demo, '/admin/premises?occupied=true&pageSize=1')).items[0]
+  const resident = (await api(demo, '/admin/users?isResident=true&status=active&pageSize=1')).items[0]
+  const polls = await api(demo, '/admin/polls?tab=open')
+  const poll = polls.items?.[0]?.id ?? 2
+  return [
+    { name: 'stock-house1', who: 'admin', path: `/admin/stock/${h1.id}` },
+    { name: 'stock-house2', who: 'admin', path: `/admin/stock/${h2.id}` },
+    { name: 'stock-house3-unset', who: 'admin', path: `/admin/stock/${h3.id}` },
+    { name: 'stock-parking', who: 'admin', path: `/admin/stock/${parking.id}` },
+    { name: 'stock-common', who: 'admin', path: '/admin/stock/common' },
+    { name: 'stock-popover', who: 'admin', path: `/admin/stock/${h2.id}`, popover: true,
+      act2: async (page) => {
+        // A premise on a middle floor of section 2.
+        await page.locator('[role=grid] button').nth(40).click()
+        await page.waitForTimeout(400)
+      } },
+    { name: 'stock-popover-bottom', who: 'admin', path: `/admin/stock/${h1.id}`, popover: true,
+      act2: async (page) => {
+        await page.locator('[role=grid] button').last().click()
+        await page.waitForTimeout(400)
+      } },
+    { name: 'stock-add', who: 'admin', path: `/admin/stock/${h2.id}`, popover: true,
+      act2: async (page) => {
+        await page.locator('[role=grid] [role=row]').first().locator('button').last().click()
+        await page.waitForTimeout(400)
+      } },
+    { name: 'stock-preview', who: 'admin', path: `/admin/stock/${h3.id}`, popover: true,
+      act2: async (page) => {
+        // House 3 has no rules yet: add one, then preview.
+        await page.locator('button:has(svg.tabler-icon-plus)').first().click()
+        await page.locator('button:has(svg.tabler-icon-eye)').first().click()
+        await page.getByRole('dialog').waitFor()
+        await page.locator('[data-testid^=preview-]:not([data-disabled]):not([disabled])').first().click()
+        await page.waitForTimeout(400)
+      } },
+    { name: 'stock-list', who: 'admin', path: '/admin/stock/list' },
+    { name: 'premise-card', who: 'admin', path: `/admin/premises/${lived.id}` },
+    { name: 'houses', who: 'admin', path: '/admin/houses' },
+    { name: 'house', who: 'admin', path: `/admin/houses/${h1.id}` },
+    { name: 'users', who: 'admin', path: '/admin/users' },
+    { name: 'user-premises', who: 'admin', path: `/admin/users/${resident.id}?tab=apartments` },
+    { name: 'applications', who: 'admin', path: '/admin/applications' },
+    { name: 'poll-new', who: 'admin', path: '/admin/modules/polls/new' },
+    { name: 'poll', who: 'admin', path: `/admin/modules/polls/${poll}` },
+    { name: 'data', who: 'admin', path: '/admin/data' },
+    { name: 'register', who: 'guest', path: '/register', popover: true,
+      act2: async (page) => {
+        await page.getByRole('combobox').first().waitFor()
+        const picker = page.locator('input[aria-haspopup=listbox]').first()
+        await picker.click()
+        await picker.fill('1')
+        await page.getByRole('option').first().waitFor({ timeout: 5000 })
+        await page.waitForTimeout(300)
+      } },
+    { name: 'home', who: 'guest', path: '/' },
+    { name: 'cabinet', who: 'resident', path: '/my' },
+    { name: 'cabinet-poll', who: 'resident', path: `/my/polls/${poll}` },
+  ]
+}
+
+/** Runs in the page: what is out of place. */
+function problems() {
+  const out = []
+  const doc = document.documentElement
+  if (doc.scrollWidth > doc.clientWidth + 1) out.push(`the page scrolls sideways: ${doc.scrollWidth}px in ${doc.clientWidth}px`)
+  const name = (el) => {
+    const id = el.getAttribute('data-testid') || el.getAttribute('aria-label') || (el.textContent ?? '').trim().slice(0, 40)
+    return `<${el.tagName.toLowerCase()} class="${String(el.className).slice(0, 60)}"> ${JSON.stringify(id)}`
+  }
+  const clips = (el, stop) => {
+    for (let p = el.parentElement; p && p !== stop; p = p.parentElement) {
+      if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(p).overflowX)) return true
+    }
+    return false
+  }
+  for (const card of document.querySelectorAll('.mantine-Card-root, .mantine-Paper-root')) {
+    const c = card.getBoundingClientRect()
+    if (c.width === 0 || c.height === 0) continue
+    for (const el of card.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect()
+      if (r.width <= 1 || r.height <= 1) continue // hidden or visually hidden
+      const st = getComputedStyle(el)
+      if (st.position === 'fixed' || st.visibility === 'hidden') continue
+      if (clips(el, card)) continue
+      if (r.right > c.right + 1 || r.left < c.left - 1) {
+        out.push(`${name(el)} sticks out of its card by ${Math.round(Math.max(r.right - c.right, c.left - r.left))}px`)
+        break // one per card is enough
+      }
+    }
+  }
+  for (const d of document.querySelectorAll('.mantine-Popover-dropdown, .mantine-Drawer-content, .mantine-Modal-content')) {
+    const r = d.getBoundingClientRect()
+    if (r.width === 0) continue
+    if (r.left < -1 || r.right > window.innerWidth + 1) out.push(`${name(d)} leaves the screen: ${Math.round(r.left)}..${Math.round(r.right)} of ${window.innerWidth}`)
+  }
+  return out
+}
+
+async function check(browser, demo, lang) {
+  const dir = `${out}${lang}`
+  await mkdir(dir, { recursive: true })
+  const shots = await shotsFor(demo)
+  const found = []
+  for (const size of widths) {
+    for (const shot of shots) {
+      const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: lang === 'uk' ? 'uk-UA' : 'en-GB' })
+      await context.addInitScript((l) => {
+        localStorage.setItem('locale', l)
+        localStorage.setItem('homelander.installDismissed', '1')
+      }, lang)
+      if (shot.who !== 'guest') {
+        const c = demo[shot.who]
+        await context.setExtraHTTPHeaders({ Cookie: `${c.name}=${c.value}` })
+      }
+      const page = await context.newPage()
+      const label = `${lang} ${shot.name} @${size.width}`
+      try {
+        await page.goto(demo.url + shot.path, { waitUntil: 'networkidle' })
+        await page.waitForTimeout(300)
+        if (shot.act2) await shot.act2(page)
+        const file = `${dir}/${shot.name}-${size.width}.png`
+        await page.screenshot({ path: file, fullPage: !shot.popover })
+        for (const p of await page.evaluate(problems)) found.push(`${label}: ${p}`)
+        console.log(`${label}: ok → ${file.replace(out, 'layout-check/')}`)
+      } catch (err) {
+        found.push(`${label}: ${err.message.split('\n')[0]}`)
+      } finally {
+        await context.close()
+      }
+    }
+  }
+  return found
+}
+
+await rm(out, { recursive: true, force: true })
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined })
+const all = []
+try {
+  for (const [i, lang] of langs.entries()) {
+    const { proc, ready } = startDemo(lang, 8190 + i)
+    try {
+      all.push(...(await check(browser, await ready, lang)))
+    } finally {
+      proc.kill('SIGTERM')
+    }
+  }
+} finally {
+  await browser.close()
+}
+if (all.length > 0) {
+  console.error(`\n${all.length} layout problem(s):\n${all.map((p) => `  - ${p}`).join('\n')}`)
+  process.exit(1)
+}
+console.log('\nLayout check passed.')

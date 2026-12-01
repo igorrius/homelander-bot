@@ -65,3 +65,6 @@ go.work.sum
 # Docs site build output and cache (VitePress)
 /docs/.vitepress/dist/
 /docs/.vitepress/cache/
+
+# Screenshots of the layout check (make layout)
+/layout-check/

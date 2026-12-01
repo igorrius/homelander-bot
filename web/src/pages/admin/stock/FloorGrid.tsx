@@ -158,7 +158,7 @@ export function FloorGrid({ house, premises }: { house: House | null; premises: 
           </Stack>
         )}
       </Stack>
-      <Drawer opened={phone === true && open !== null} onClose={close} position="bottom" size="auto" padding="md"
+      <Drawer opened={phone === true && open !== null} onClose={close} position="bottom" size={420} padding="md" radius="md"
         title={open?.premise ? premiseLabel(t, open.premise) : t('admin.stock.newPremise')}>
         <div data-testid="premise-sheet">{editor}</div>
       </Drawer>

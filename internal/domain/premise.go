@@ -135,7 +135,7 @@ func validFloor(f *int) bool { return f == nil || (*f != 0 && *f >= -MaxFloor &&
 
 func checkRule(r PremiseRule) bool {
 	return r.Type.Valid() && r.PerFloor >= 1 && r.PerFloor <= maxPerFloor && r.FloorFrom <= r.FloorTo &&
-		r.FloorFrom >= -MaxFloor && r.FloorTo <= MaxFloor && !(r.FloorFrom == 0 && r.FloorTo == 0) &&
+		r.FloorFrom >= -MaxFloor && r.FloorTo <= MaxFloor && (r.FloorFrom != 0 || r.FloorTo != 0) &&
 		r.Start >= 0 && r.Start < maxPremiseNumbers && utf8.RuneCountInString(r.Prefix) <= maxRulePrefix
 }
 

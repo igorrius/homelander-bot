@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { BackLink } from '../../components/BackLink'
 import { useNavigate, useParams } from 'react-router'
 import { publicDataUrl, useDataItem, useDeleteDataItem, usePatchDataItem } from '../../api/data'
-import { useModuleName } from '../../api/modules'
+import { isCoreOwner, useModuleName } from '../../api/modules'
 import type { DataItem } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
@@ -60,7 +60,7 @@ function OwnedNote({ item }: { item: DataItem }) {
   return (
     <Alert color="grape" icon={<IconLock size={18} />}>
       <Stack gap={4}>
-        <Text size="sm">{t('admin.data.ownedAlert', { name })}</Text>
+        <Text size="sm">{t(isCoreOwner(item.owner) ? 'admin.data.ownedAlertCore' : 'admin.data.ownedAlert', { name })}</Text>
         {item.ownerEnabled === false && <Text size="sm" c="dimmed">{t('admin.data.ownedOffAlert')}</Text>}
       </Stack>
     </Alert>

@@ -20,6 +20,7 @@ import (
 	"github.com/PaulSonOfLars/gotgbot/v2"
 
 	"github.com/igorrius/homelander-bot/internal/messenger/telegram"
+	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 )
 
 // The demo runs the whole service on a throwaway database filled with a made-up community, with
@@ -77,6 +78,9 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer) error
 	}
 	s := &seeder{base: base, tg: tg, t: text}
 	out, err := s.run()
+	if err == nil {
+		err = markMigrated(ctx, *dir+"/homelander.db", s.migrated)
+	}
 	if err != nil {
 		cancel()
 		return errors.Join(fmt.Errorf("demo: %w", err), <-done)
@@ -86,6 +90,18 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer) error
 		return err
 	}
 	return <-done
+}
+
+// markMigrated makes the premises of a house look as the upgrade from apartment ranges leaves them
+// (origin "migrated", not hand-made): the API can only add premises by hand. Demo database only.
+func markMigrated(ctx context.Context, path string, house int64) error {
+	db, err := sqlite.Open(ctx, path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	_, err = db.ExecContext(ctx, `UPDATE premises SET origin = 'migrated' WHERE house_id = ?`, house)
+	return err
 }
 
 func waitHealthy(ctx context.Context, base string, done <-chan error) error {
@@ -127,6 +143,8 @@ type seeder struct {
 	t    demoText
 	err  error
 	msg  int64
+	// migrated is the house left as the upgrade from apartment ranges leaves it.
+	migrated int64
 }
 
 func (s *seeder) call(method, path, cookie string, body, out any) {
@@ -722,6 +740,7 @@ func (s *seeder) stock(cookie string) ([]int64, func(house int64, number string)
 	apply(houses[1], rule(-1, -1, 10, "storage", "S", 1), rule(1, 1, 3, "nonresidential", "C", 1), rule(2, 16, 6, "apartment", "", 43))
 	apply(houses[3], rule(-2, -1, 20, "parking", "P", 1), rule(1, 1, 1, "technical", "T", 1))
 	// House 3 right after the upgrade: its apartment range became numbers without floors.
+	s.migrated = houses[2]
 	for n := 133; n <= 180; n++ {
 		s.call("POST", "/api/v1/admin/premises", cookie, map[string]any{"houseId": houses[2], "number": fmt.Sprint(n), "type": "apartment"}, nil)
 	}

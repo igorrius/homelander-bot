@@ -5,7 +5,7 @@ offices), technical rooms, parking places and storage rooms. Each premise has it
 number and type. People register in a premise, polls count votes by premise, and the site shows
 counts of premises.
 
-Find it in the admin panel under **People → Housing stock**. It has two views: **Floors** (one
+Find it in the admin panel under **Community → Housing stock**. It has two views: **Floors** (one
 floor grid per house) and **List**.
 
 ## Houses

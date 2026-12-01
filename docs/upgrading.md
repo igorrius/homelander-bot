@@ -73,7 +73,7 @@ What the upgrade does by itself, in one step that is undone completely if anythi
   would be;
 - existing polls get the default "which premises vote": apartments and non-residential premises.
 
-What you do afterwards, at leisure: open **People → Housing stock**, and for each house add its
+What you do afterwards, at leisure: open **Community → Housing stock**, and for each house add its
 floor rules and apply them. Apply gives the apartments their floors and removes empty leftover
 numbers (a house stored as 470–1000 to fit apartment 1000 loses the unused numbers in between, never
 one with residents or votes). Mark a separate parking building or boiler house as a

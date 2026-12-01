@@ -496,7 +496,9 @@
       "ownedOffAlert": "The module is off, so this data reaches neither the site nor residents now.",
       "coreOwner": {
         "premises": "Housing stock"
-      }
+      },
+      "ownerCore": "System: {{name}}",
+      "ownedAlertCore": "Managed by the system (\"{{name}}\"): only who can see it can be changed here."
     },
     "pages": {
       "title": "Site page",

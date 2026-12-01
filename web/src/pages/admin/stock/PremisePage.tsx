@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Breadcrumbs, Card, Loader, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Breadcrumbs, Card, Group, Loader, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { IconDoor } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -45,13 +45,9 @@ export function PremisePage() {
         <Card withBorder>
           <Stack gap="sm">
             <Title order={3} size="h4">{t('admin.premises.edit')}</Title>
-            <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
-              <Fact label={t('admin.premises.type')}>{t(`premise.type.${p.type}`)}</Fact>
-              <Fact label={t('admin.premises.floor')}>{p.floor ?? '—'}</Fact>
-              <Fact label={t('admin.premises.origin')}>
-                <Badge variant="light" color={p.origin === 'manual' ? 'red' : p.origin === 'rule' ? 'blue' : 'gray'}>{t(`premise.origin.${p.origin}`)}</Badge>
-              </Fact>
-            </SimpleGrid>
+            <Fact label={t('admin.premises.origin')}>
+              <Badge variant="light" color={p.origin === 'manual' ? 'red' : p.origin === 'rule' ? 'blue' : 'gray'}>{t(`premise.origin.${p.origin}`)}</Badge>
+            </Fact>
             <PremiseEditor key={p.updatedAt} premise={p} siblings={siblings.data?.premises ?? []} showCardLink={false}
               defaults={{ houseId: p.houseId, floor: p.floor, number: p.number, type: p.type }}
               onDone={() => undefined} onRemoved={() => navigate(gridLink, { replace: true })} />
@@ -64,22 +60,20 @@ export function PremisePage() {
             {residents.length === 0 ? (
               <Text size="sm" c="dimmed">{t('admin.premises.noResidentsCard')}</Text>
             ) : (
-              <Table.ScrollContainer minWidth={360}>
-                <Table>
-                  <Table.Tbody>
-                    {residents.map(({ user, residency }) => (
-                      <Table.Tr key={residency.id}>
-                        <Table.Td>
-                          <Anchor component={Link} to={`/admin/users/${user.id}`}>{fullName(user)}</Anchor>
-                          <Text size="xs" c="dimmed">{user.phone}</Text>
-                        </Table.Td>
-                        <Table.Td>{text(residency.statusNames)}</Table.Td>
-                        <Table.Td><StatusBadge status={user.status} /></Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Table.ScrollContainer>
+              <Stack gap="sm">
+                {residents.map(({ user, residency }) => (
+                  <Group key={residency.id} justify="space-between" gap="xs" wrap="wrap">
+                    <div>
+                      <Anchor component={Link} to={`/admin/users/${user.id}`}>{fullName(user)}</Anchor>
+                      <Text size="xs" c="dimmed">{user.phone}</Text>
+                    </div>
+                    <Group gap="xs">
+                      <Text size="sm">{text(residency.statusNames)}</Text>
+                      <StatusBadge status={user.status} />
+                    </Group>
+                  </Group>
+                ))}
+              </Stack>
             )}
           </Stack>
         </Card>

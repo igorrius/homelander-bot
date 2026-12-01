@@ -17,7 +17,7 @@ func TestPremiseSortKey(t *testing.T) {
 			t.Errorf("PremiseSortKey(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if !(domain.PremiseSortKey("9") < domain.PremiseSortKey("10")) || !(domain.PremiseSortKey("12") < domain.PremiseSortKey("12а")) {
+	if domain.PremiseSortKey("9") >= domain.PremiseSortKey("10") || domain.PremiseSortKey("12") >= domain.PremiseSortKey("12а") {
 		t.Error("numbers do not sort numerically")
 	}
 }

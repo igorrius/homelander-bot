@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useDataItems } from '../../api/data'
-import { useModuleName } from '../../api/modules'
+import { isCoreOwner, useModuleName } from '../../api/modules'
 import { visibilities, type DataItem, type Visibility } from '../../api/types'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
@@ -20,7 +20,7 @@ function OwnerBadges({ item }: { item: DataItem }) {
   return (
     <Group gap={4} mt={4}>
       <Badge size="sm" variant="light" color="grape" leftSection={<IconPuzzle size={12} />}>
-        {t('admin.data.owner', { name })}
+        {t(isCoreOwner(item.owner) ? 'admin.data.ownerCore' : 'admin.data.owner', { name })}
       </Badge>
       {item.ownerEnabled === false && (
         <Badge size="sm" variant="outline" color="gray">
@@ -53,6 +53,7 @@ export function DataPage() {
         <SegmentedControl aria-label={t('admin.data.filterLabel')} size="xs" style={{ alignSelf: 'flex-start' }} value={filter}
           onChange={(v) => setFilter(v as Visibility | 'all')}
           data={[{ value: 'all', label: t('admin.data.filterAll') }, ...visibilities.map((v) => ({ value: v, label: t(`admin.data.visibility.${v}`) }))]} />
+        <Table.ScrollContainer minWidth={640}>
         <Table striped>
           <Table.Thead>
             <Table.Tr>
@@ -87,6 +88,7 @@ export function DataPage() {
             ))}
           </Table.Tbody>
         </Table>
+        </Table.ScrollContainer>
         </>
       )}
       <DataCreateModal opened={creating} onClose={() => setCreating(false)} />

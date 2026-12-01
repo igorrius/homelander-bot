@@ -275,6 +275,7 @@ function Residencies({ card }: { card: UserCard }) {
           )}
         </Group>
         {!card.user.isResident && card.residencies.length > 0 && <Alert color="yellow">{t('admin.user.notResidentHint')}</Alert>}
+        <Table.ScrollContainer minWidth={440}>
         <Table aria-label={t('admin.user.residencies')}>
           <Table.Thead>
             <Table.Tr>
@@ -286,6 +287,7 @@ function Residencies({ card }: { card: UserCard }) {
           </Table.Thead>
           <Table.Tbody>{card.residencies.map(row)}</Table.Tbody>
         </Table>
+        </Table.ScrollContainer>
         {card.residencies.length === 0 && editing !== 'new' && <Text c="dimmed">{t('admin.user.noResidencies')}</Text>}
         {editing === 'new' && (
           <ResidencyEditor {...lists} busy={add.isPending} error={add.error} onSave={(v) => add.mutate(v, { onSuccess: done })} onCancel={() => setEditing(null)} />
