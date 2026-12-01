@@ -27,8 +27,11 @@ const premiseSelect = `SELECT p.id, p.house_id, p.floor, p.number, p.type, p.sor
 // premiseEntranceJoin reads a premise's entrance number and name.
 const premiseEntranceJoin = ` LEFT JOIN entrances e ON e.id = p.entrance_id`
 
-// premiseOrder lists houses in their order, community premises last, floors bottom up.
-const premiseOrder = ` ORDER BY h.sort_order IS NULL, h.sort_order, h.name, p.house_id, p.floor IS NULL, p.floor, p.sort_key, p.id`
+// premiseOrder lists houses in their order, community premises last; inside a
+// house entrance by entrance (premises without one after them), each bottom up,
+// as the floor grid reads.
+const premiseOrder = ` ORDER BY h.sort_order IS NULL, h.sort_order, h.name, p.house_id,
+	e.number IS NULL, e.number, p.floor IS NULL, p.floor, p.sort_key, p.id`
 
 func scanPremise(s scanner) (domain.Premise, error) {
 	var (
