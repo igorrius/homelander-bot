@@ -121,3 +121,41 @@ func TestRulesWithExceptions(t *testing.T) {
 		t.Errorf("Rules after the second save = %+v", got)
 	}
 }
+
+// The premises list reads a house entrance by entrance, each bottom to top,
+// as the grid does: through-numbered flats come out in number order.
+func TestPremiseListOrderByEntrance(t *testing.T) {
+	c := newCatalog(t)
+	h := c.house(t, "A", 1, 0)
+	e1, e2 := c.entrance(t, h.ID, 1, ""), c.entrance(t, h.ID, 2, "")
+	add := func(number string, floor int, e *domain.Entrance) {
+		t.Helper()
+		p := domain.Premise{HouseID: h.ID, Number: number, Type: domain.PremiseApartment, Floor: ptr(floor),
+			SortKey: domain.PremiseSortKey(number), Origin: domain.OriginRule}
+		if e != nil {
+			p.EntranceID = &e.ID
+		}
+		if err := c.premises.Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("7", 2, &e2)
+	add("1", 1, &e1)
+	add("Т-1", 1, nil)
+	add("5", 1, &e2)
+	add("4", 2, &e1)
+	add("2", 1, &e1)
+	add("6", 2, &e2)
+	add("3", 2, &e1)
+	got, _, err := c.premises.List(ctx, domain.PremiseFilter{HouseID: &h.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nums []string
+	for _, p := range got {
+		nums = append(nums, p.Number)
+	}
+	if want := []string{"1", "2", "3", "4", "5", "6", "7", "Т-1"}; !slices.Equal(nums, want) {
+		t.Errorf("order = %v, want %v", nums, want)
+	}
+}
