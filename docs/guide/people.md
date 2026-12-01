@@ -12,7 +12,10 @@ phone in the bot → **Active**
 ![The registration form on a phone](/screenshots/en/register-dark.webp){.shot .phone .dark-only}
 
 1. **Apply.** The person opens the registration link (`/register`, pinned in the chat) and fills in
-   phone, name, house, apartment and **I am** (owner, tenant, …), and agrees to the terms.
+   phone, name, their apartment and **I am** (owner, tenant, …), and agrees to the terms. The
+   apartment is found by its number: typing "512" offers "Section 3 · apt 512", so there is no house
+   to pick. Parking places, storage rooms and non-residential premises can be found the same way (see
+   [Housing stock](stock.md#registration)).
 2. **Approve.** The application appears in **Applications** and on **Overview**, and the label chosen
    in **Notifications** gets a short notice (never the phone number). Open the person to correct the
    details, then **Approve** or **Reject**.
@@ -39,7 +42,7 @@ waiting right now"), which protects you from floods.
 
 ## Users
 
-**Users** lists everyone, with a tab per status, a search by name, phone or apartment, and filters
+**Users** lists everyone, with a tab per status, a search by name, phone or premise number, and filters
 by house and role. **Add user** creates an account directly (phone, name, Resident and Admin): it
 starts as Awaiting activation, and the card shows a bot link to send the person.
 
@@ -51,7 +54,7 @@ starts as Awaiting activation, and the card shows a bot link to send the person.
 | Tab | What is there |
 |---|---|
 | **Details** | Name, phone and the **Language of bot messages**. Roles: **Resident**, **Admin**, **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**. **Labels**: messages sent to these labels reach this person in the bot. |
-| **Apartments** | **Add apartment** (house, apartment, residency status), change or remove. |
+| **Premises** | **Add premise** (found by its number, any type; and the residency status), change or remove. A premise links to its card. |
 | **Messengers** | The linked Telegram account and **Unlink** (the person goes back to Awaiting activation). **Connected agents** with **Revoke**, and how to connect an AI agent. |
 | **History** | The person's recent actions from the audit log. |
 | **Penalties** | The person's penalties, when the module is on. |
@@ -62,15 +65,19 @@ The phone cannot change while Telegram is linked: unlink first.
 
 | Role | What it gives |
 |---|---|
-| **Resident** | Reads data and pages meant for residents. Applicants get it automatically. Without it a person can still open the cabinet but sees no residents-only content, and their apartments are ignored. |
+| **Resident** | Reads data and pages meant for residents. Applicants get it automatically. Without it a person can still open the cabinet but sees no residents-only content, and their premises are ignored. |
 | **Admin** | The whole admin panel. Admins can grant and remove admin, approve, reject and disable people. |
 | **MCP (AI agent)** | Lets an admin connect an AI agent. Has no effect without Admin. Turning it or Admin off disconnects that person's agents. See [AI agents](../mcp.md). |
 
-## Houses and apartments
+## Houses and premises
 
-A house page (**Houses** → a house) shows how many apartments have residents, people by residency
-status and by account status, and a grid of apartments. Click an apartment to see who lives there.
-People's apartments are changed on their user card.
+A house page (**Houses** → a house) shows how many apartments have residents (and the other premise
+types below), people by residency status and by account status, and the house's settings. **Open
+floor grid** leads to its premises in the [housing stock](stock.md), where clicking a premise shows
+who is registered in it. People's premises are changed on their user card.
+
+The residency status a person picks ("I am owner") is their own statement. It is not a check of
+ownership.
 
 ## Signing in
 

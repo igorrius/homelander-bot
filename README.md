@@ -37,8 +37,11 @@ machine as small as a Raspberry Pi.
 
 ## Features
 
-- 🪪 **Verified residents.** People apply with phone, house and apartment; an admin approves them
-  and the bot links their Telegram account. Sign-in is a one-time code in Telegram, no passwords.
+- 🪪 **Verified residents.** People apply with phone and their apartment, found by its number; an
+  admin approves them and the bot links their Telegram account. Sign-in is a one-time code in
+  Telegram, no passwords.
+- 🏢 **Housing stock.** Every apartment, shop, parking place and storage room of every house, built
+  from floor rules in minutes and corrected on a floor grid; the site shows only counts.
 - 💬 **Chats and labels.** The bot tracks the groups, forums and topics it is in. Hang labels on
   them and send to a label, not to a chat ID. New chats start muted.
 - ⚖️ **Penalties and appeals.** `/warn`, `/mute 24h 3.1`, `/ban 7d`, `/purge 6` as a reply in the
@@ -46,7 +49,8 @@ machine as small as a Raspberry Pi.
 - 📰 **Feed and pages.** Post news to chats by label, and pin important announcements (shutoffs,
   meetings) in Telegram until they stop being relevant; keep the rules as numbered Markdown pages
   with stable anchors.
-- 🗳 **Polls.** Only the residents you choose vote, a flat can count as one vote, everyone votes
+- 🗳 **Polls.** Only the residents you choose vote, a flat can count as one vote (you pick which
+  premise types vote), everyone votes
   privately with the bot or in the cabinet; the chat gets a pinned announcement with the turnout
   and the results at the end.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.

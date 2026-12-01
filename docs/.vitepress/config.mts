@@ -78,6 +78,7 @@ function sidebarEn(): DefaultTheme.SidebarItem[] {
       items: [
         { text: 'First steps', link: '/guide/' },
         { text: 'People and registration', link: '/guide/people' },
+        { text: 'Housing stock', link: '/guide/stock' },
         { text: 'Chats and labels', link: '/guide/chats' },
         { text: 'Modules', link: '/guide/modules' },
         { text: 'Penalties', link: '/guide/penalties' },
@@ -131,6 +132,7 @@ function sidebarUk(): DefaultTheme.SidebarItem[] {
       items: [
         { text: 'Перші кроки', link: '/uk/guide/' },
         { text: 'Люди та реєстрація', link: '/uk/guide/people' },
+        { text: 'Житловий фонд', link: '/uk/guide/stock' },
         { text: 'Чати та мітки', link: '/uk/guide/chats' },
         { text: 'Модулі', link: '/uk/guide/modules' },
         { text: 'Покарання', link: '/uk/guide/penalties' },
