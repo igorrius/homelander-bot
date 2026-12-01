@@ -196,3 +196,6 @@ language and photographs the pages with Playwright in light and dark themes into
 - Database changes are new files in `internal/storage/sqlite/migrations/` named `NNNN_name.sql`;
   migrations only move forward.
 - `main` is protected: work on a branch and open a pull request (squash merge).
+- Workflow actions are pinned to a commit SHA with the version in a comment
+  (`uses: actions/checkout@<sha> # v7.0.1`), never a tag: a tag can be moved to other code that
+  then runs with our tokens. Dependabot opens one grouped pull request a week to update the pins.
