@@ -233,7 +233,7 @@ func restoreCmd(ctx context.Context, args []string, getenv func(string) string, 
 func readIdentity(file string, getenv func(string) string) (string, error) {
 	identity := strings.TrimSpace(getenv("BACKUP_AGE_IDENTITY"))
 	if file != "" {
-		raw, err := os.ReadFile(file)
+		raw, err := os.ReadFile(file) //nolint:gosec // G304: the admin names the key file
 		if err != nil {
 			return "", fmt.Errorf("identity: %w", err)
 		}

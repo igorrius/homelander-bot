@@ -55,6 +55,7 @@ func RegisterAdmin(s *Server, api API) {
 	registerModules(h, routes)
 	registerBackup(h, routes)
 	registerPremises(h, routes)
+	registerProperty(h, routes)
 	for pattern, fn := range routes {
 		s.API().Handle(pattern, RequireAdmin(fn))
 	}
@@ -127,6 +128,13 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out["newChats"] = chats
+	// Records waiting for a check in the property module (0 while it is off).
+	pending, err := h.api.Property.PendingCount(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out["pendingProperty"] = pending
 	// A newer release, for admins only: null when there is none or this build never checks.
 	out["update"] = h.api.Updates.Available()
 	WriteJSON(w, http.StatusOK, out)
@@ -697,28 +705,39 @@ func (h handlerCtx) saveSite(w http.ResponseWriter, r *http.Request) {
 // readUpload reads the multipart file field, capped at maxUpload; problems are
 // reported on that field and ok is false.
 func (h handlerCtx) readUpload(w http.ResponseWriter, r *http.Request, field string) ([]byte, bool) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxUpload+64<<10)
-	if err := r.ParseMultipartForm(maxUpload); err != nil { //nolint:gosec // G120: the body is capped by MaxBytesReader above
+	data, _, ok := h.readUploadLimit(w, r, field, maxUpload)
+	return data, ok
+}
+
+// readUploadLimit reads the multipart file field of at most limit bytes and its file name; a bigger one is
+// reported as {field: "size"}.
+func (h handlerCtx) readUploadLimit(w http.ResponseWriter, r *http.Request, field string, limit int64) ([]byte, string, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, limit+64<<10)
+	if err := r.ParseMultipartForm(min(limit, maxUpload)); err != nil { //nolint:gosec // G120: the body is capped by MaxBytesReader above
 		var mbe *http.MaxBytesError
 		if errors.As(err, &mbe) {
 			h.fail(w, &domain.ValidationError{Fields: map[string]string{field: "size"}})
-			return nil, false
+			return nil, "", false
 		}
 		h.fail(w, errBadRequest)
-		return nil, false
+		return nil, "", false
 	}
-	f, _, err := r.FormFile(field)
+	f, hdr, err := r.FormFile(field)
 	if err != nil {
 		h.fail(w, &domain.ValidationError{Fields: map[string]string{field: "required"}})
-		return nil, false
+		return nil, "", false
 	}
 	defer func() { _ = f.Close() }()
-	data, err := io.ReadAll(io.LimitReader(f, maxUpload))
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {
 		h.fail(w, errBadRequest)
-		return nil, false
+		return nil, "", false
 	}
-	return data, true
+	if int64(len(data)) > limit {
+		h.fail(w, &domain.ValidationError{Fields: map[string]string{field: "size"}})
+		return nil, "", false
+	}
+	return data, hdr.Filename, true
 }
 
 func (h handlerCtx) audit(w http.ResponseWriter, r *http.Request) {

@@ -62,7 +62,7 @@ const MaxShareDen = 10000
 // Share is a fraction of a premise: Num/Den.
 type Share struct{ Num, Den int }
 
-// Valid: 1 ≤ Num ≤ Den ≤ MaxShareDen.
+// Valid reports 1 ≤ Num ≤ Den ≤ MaxShareDen.
 func (s Share) Valid() bool { return s.Num >= 1 && s.Den >= s.Num && s.Den <= MaxShareDen }
 
 // String writes "2/5".

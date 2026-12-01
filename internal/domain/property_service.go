@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// The property module: who owns each premise, powers of attorney and their documents (design §10).
+// PropertyCode is the property module: who owns each premise, powers of attorney and their documents (design §10).
 const PropertyCode = "property"
 
 // Limits of the property module's texts.
