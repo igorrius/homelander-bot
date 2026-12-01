@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -224,15 +225,8 @@ func (s *seeder) run() (demoOutput, error) {
 	s.call("GET", "/api/v1/me", cookie, nil, &me)
 	s.call("PATCH", fmt.Sprintf("/api/v1/admin/users/%d", me.ID), cookie, map[string]any{"firstName": admin.first, "lastName": admin.last}, nil)
 
-	// Houses; owner and tenant exist from the start.
-	var houses []int64
-	for i, h := range t.houses {
-		var out struct{ ID int64 }
-		floors := h.floors
-		s.call("POST", "/api/v1/admin/houses", cookie, map[string]any{"name": h.name, "address": h.address, "floors": floors,
-			"apartmentFrom": h.from, "apartmentTo": h.to, "sortOrder": i}, &out)
-		houses = append(houses, out.ID)
-	}
+	// Houses and their housing stock; owner and tenant exist from the start.
+	houses, premise := s.stock(cookie)
 	var statuses []struct {
 		ID   int64  `json:"id"`
 		Code string `json:"code"`
@@ -323,8 +317,14 @@ func (s *seeder) run() (demoOutput, error) {
 		if i%4 == 3 {
 			st = status["tenant"]
 		}
+		home := demoHomes[i%len(demoHomes)]
 		s.call("POST", fmt.Sprintf("/api/v1/admin/users/%d/residencies", card.User.ID), cookie,
-			map[string]any{"houseId": houses[i%len(houses)], "apartment": t.houses[i%len(houses)].from + 3 + i*5, "statusId": st}, nil)
+			map[string]any{"premiseId": premise(houses[home.house], home.number), "statusId": st}, nil)
+		// A few have a second premise that does not vote by default: a storage room, a parking place.
+		if extra, ok := demoExtras[i]; ok {
+			s.call("POST", fmt.Sprintf("/api/v1/admin/users/%d/residencies", card.User.ID), cookie,
+				map[string]any{"premiseId": premise(houses[extra.house], t.prefix(extra.number)), "statusId": st}, nil)
+		}
 		s.share(p.tg, p.first, p.phone)
 		people = append(people, p)
 	}
@@ -352,8 +352,8 @@ func (s *seeder) run() (demoOutput, error) {
 			break
 		}
 		s.call("POST", "/api/v1/register", "", map[string]any{"token": strings.TrimPrefix(link, "#t="), "firstName": p.first, "lastName": p.last,
-			"houseId": houses[(i+1)%len(houses)], "apartment": t.houses[(i+1)%len(houses)].from + 20 + i*7,
-			"statusId": opts.Statuses[i%len(opts.Statuses)].ID, "consent": true, "locale": t.lang}, nil)
+			"premiseId": premise(houses[demoApplicants[i%len(demoApplicants)].house], demoApplicants[i%len(demoApplicants)].number),
+			"statusId":  opts.Statuses[i%len(opts.Statuses)].ID, "consent": true, "locale": t.lang}, nil)
 	}
 
 	// Neighbours talk in the forum, so the bot has seen them there.
@@ -517,10 +517,28 @@ type demoPerson struct {
 type demoHouse struct {
 	name, address string
 	floors        int
-	from, to      int
 }
 
 type demoLabel struct{ name, description string }
+
+// demoHome is where a demo resident lives: a house (by its place in demoText.houses) and a number.
+type demoHome struct {
+	house  int
+	number string
+}
+
+// Where the demo residents live, in turn; the first is the demo resident. They all vote in the
+// demo's polls, so each has exactly one apartment.
+var demoHomes = []demoHome{{0, "17"}, {1, "58"}, {0, "23"}, {1, "77"}, {0, "31"}, {1, "96"}, {0, "38"}, {1, "120"},
+	{1, "1000"}, {0, "40"}, {1, "64"}, {0, "12"}}
+
+// demoApplicants are the flats people applied for.
+var demoApplicants = []demoHome{{0, "20"}, {1, "51"}, {1, "101"}}
+
+// demoExtras are second premises of some residents (by their index), of people who do not vote
+// twice in the demo polls: prefixed numbers get the
+// language's prefix ("П-", "P-"…).
+var demoExtras = map[int]demoHome{0: {1, "S-4"}, 1: {0, "P-7"}, 8: {0, "C-2"}}
 
 // demoText is everything the demo community says, in one language. All of it is invented.
 type demoText struct {
@@ -528,6 +546,9 @@ type demoText struct {
 	community, welcome                        string
 	adminFirst, adminLast                     string
 	houses                                    []demoHouse
+	parking                                   demoHouse // a separate parking building
+	prefixes                                  map[string]string
+	shopNote, boilerNote, boilerNumber        string
 	forumTitle, journalTitle                  string
 	topics, topicHello                        []string
 	labels                                    []demoLabel
@@ -562,10 +583,13 @@ var demoTexts = map[string]demoText{
 		welcome:    "Сайт мешканців трьох будинків Липового кварталу: новини, правила й контакти в одному місці.",
 		adminFirst: "Ганна", adminLast: "Демченко",
 		houses: []demoHouse{
-			{"Будинок 1", "вул. Прикладна, 1", 9, 1, 72},
-			{"Будинок 2", "вул. Прикладна, 3", 16, 73, 200},
-			{"Будинок 3", "вул. Прикладна, 5", 12, 201, 296},
+			{"Будинок 1", "вул. Прикладна, 1", 9},
+			{"Будинок 2", "вул. Прикладна, 3", 16},
+			{"Будинок 3", "вул. Прикладна, 5", 12},
 		},
+		parking:  demoHouse{"Паркінг", "вул. Прикладна, 7", 0},
+		prefixes: map[string]string{"P": "П-", "C": "Н-", "S": "К-", "T": "Т-"},
+		shopNote: "Аптека, вхід з вулиці", boilerNote: "Котельня на весь квартал", boilerNumber: "Т-К1",
 		forumTitle: "Липовий квартал · мешканці", journalTitle: "Адміністратори · журнал",
 		topics:     []string{"Новини", "Двір і паркінг", "Барахолка"},
 		topicHello: []string{"Тут будуть новини кварталу.", "Пишіть про двір і паркінг сюди.", "Віддам, продам, обміняю."},
@@ -612,10 +636,13 @@ var demoTexts = map[string]demoText{
 		welcome:    "The residents' site of the three Linden Quarter houses: news, rules and contacts in one place.",
 		adminFirst: "Anna", adminLast: "Dempsey",
 		houses: []demoHouse{
-			{"House 1", "1 Example Street", 9, 1, 72},
-			{"House 2", "3 Example Street", 16, 73, 200},
-			{"House 3", "5 Example Street", 12, 201, 296},
+			{"House 1", "1 Example Street", 9},
+			{"House 2", "3 Example Street", 16},
+			{"House 3", "5 Example Street", 12},
 		},
+		parking:  demoHouse{"Parking", "7 Example Street", 0},
+		prefixes: map[string]string{"P": "P-", "C": "C-", "S": "S-", "T": "T-"},
+		shopNote: "Pharmacy, entrance from the street", boilerNote: "Boiler room of the whole quarter", boilerNumber: "T-B1",
 		forumTitle: "Linden Quarter · residents", journalTitle: "Admins · journal",
 		topics:     []string{"News", "Yard and parking", "Marketplace"},
 		topicHello: []string{"Quarter news go here.", "Write about the yard and parking here.", "Give away, sell, swap."},
@@ -655,4 +682,77 @@ var demoTexts = map[string]demoText{
 		pollDone:            "Do we buy a spare battery for the lifts?",
 		appeal:              "It was a photo of the broken lamp, to show where exactly it hangs. Please lift the warning.",
 	},
+}
+
+// prefix turns a demo number like "P-7" into the language's ("П-7"); plain numbers stay.
+func (t demoText) prefix(number string) string {
+	if p, rest, ok := strings.Cut(number, "-"); ok {
+		return t.prefixes[p] + rest
+	}
+	return number
+}
+
+// stock makes the houses and their premises: two sections set up with floor rules (parking and
+// storage below ground, commercial floors, an apartment added later on a technical floor, a shop
+// among the flats), a third house just after the upgrade (numbers without floors, no rules yet),
+// a parking building and the quarter's boiler room. It returns the house ids (houses first, then
+// the parking building) and a lookup of premise ids by house and number.
+func (s *seeder) stock(cookie string) ([]int64, func(house int64, number string) int64) {
+	t := s.t
+	var houses []int64
+	for i, h := range append(slices.Clone(t.houses), t.parking) {
+		in := map[string]any{"name": h.name, "address": h.address, "sortOrder": i}
+		if h.floors > 0 {
+			in["floors"] = h.floors
+		}
+		if h == t.parking {
+			in["kind"] = "other"
+		}
+		var out struct{ ID int64 }
+		s.call("POST", "/api/v1/admin/houses", cookie, in, &out)
+		houses = append(houses, out.ID)
+	}
+	rule := func(from, to, per int, typ, prefix string, start int) map[string]any {
+		return map[string]any{"floorFrom": from, "floorTo": to, "perFloor": per, "type": typ, "prefix": t.prefix(prefix + "-"), "start": start}
+	}
+	apply := func(house int64, rules ...map[string]any) {
+		s.call("POST", fmt.Sprintf("/api/v1/admin/houses/%d/premises/apply", house), cookie, map[string]any{"rules": rules}, nil)
+	}
+	apply(houses[0], rule(-1, -1, 12, "parking", "P", 1), rule(1, 2, 4, "nonresidential", "C", 1), rule(3, 9, 6, "apartment", "", 1))
+	apply(houses[1], rule(-1, -1, 10, "storage", "S", 1), rule(1, 1, 3, "nonresidential", "C", 1), rule(2, 16, 6, "apartment", "", 43))
+	apply(houses[3], rule(-2, -1, 20, "parking", "P", 1), rule(1, 1, 1, "technical", "T", 1))
+	// House 3 right after the upgrade: its apartment range became numbers without floors.
+	for n := 133; n <= 180; n++ {
+		s.call("POST", "/api/v1/admin/premises", cookie, map[string]any{"houseId": houses[2], "number": fmt.Sprint(n), "type": "apartment"}, nil)
+	}
+	s.call("POST", "/api/v1/admin/premises", cookie, map[string]any{"number": t.boilerNumber, "type": "technical", "floor": 1, "notes": t.boilerNote}, nil)
+	// Exceptions in house 2: apartment 1000 on the technical floor, a pharmacy instead of flat 44.
+	s.call("POST", "/api/v1/admin/premises", cookie, map[string]any{"houseId": houses[1], "number": "1000", "type": "apartment", "floor": 17}, nil)
+
+	ids := map[int64]map[string]int64{}
+	premise := func(house int64, number string) int64 {
+		if ids[house] == nil {
+			var v struct {
+				Premises []struct {
+					ID     int64  `json:"id"`
+					Number string `json:"number"`
+				} `json:"premises"`
+			}
+			s.call("GET", fmt.Sprintf("/api/v1/admin/stock/%d", house), cookie, nil, &v)
+			ids[house] = map[string]int64{}
+			for _, p := range v.Premises {
+				ids[house][p.Number] = p.ID
+			}
+		}
+		if id, ok := ids[house][number]; ok {
+			return id
+		}
+		if s.err == nil {
+			s.err = fmt.Errorf("demo: no premise %s in house %d", number, house)
+		}
+		return 0
+	}
+	s.call("PATCH", fmt.Sprintf("/api/v1/admin/premises/%d", premise(houses[1], "44")), cookie,
+		map[string]any{"type": "nonresidential", "notes": t.shopNote}, nil)
+	return houses, premise
 }

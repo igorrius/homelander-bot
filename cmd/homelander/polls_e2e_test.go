@@ -84,10 +84,8 @@ func TestPollEndToEnd(t *testing.T) {
 	code := tg.waitFor(t, regexp.MustCompile(`\b\d{6}\b`))
 	cookie := post(t, base+"/api/v1/auth/verify", `{"phone":"+380500000001","code":"`+code+`"}`, "", 200).cookie
 
-	var house struct {
-		ID int64 `json:"id"`
-	}
-	_ = json.Unmarshal(post(t, base+"/api/v1/admin/houses", `{"name":"1","apartmentFrom":1,"apartmentTo":10}`, cookie, 201).body, &house)
+	house := mkHouse(t, base, cookie, "1")
+	flat5 := premiseID(t, base, house, 5)
 	var statuses []struct {
 		ID   int64  `json:"id"`
 		Code string `json:"code"`
@@ -105,7 +103,7 @@ func TestPollEndToEnd(t *testing.T) {
 		_ = json.Unmarshal(do(t, "POST", base+"/api/v1/admin/users", fmt.Sprintf(`{"phone":%q,"firstName":%q,"lastName":"K","isResident":true}`,
 			phone, p.FirstName), cookie, 201), &card)
 		do(t, "POST", fmt.Sprintf("%s/api/v1/admin/users/%d/residencies", base, card.User.ID),
-			fmt.Sprintf(`{"houseId":%d,"apartment":5,"statusId":%d}`, house.ID, owner), cookie, 201)
+			fmt.Sprintf(`{"premiseId":%d,"statusId":%d}`, flat5, owner), cookie, 201)
 		tg.push(&gotgbot.Message{MessageId: 10 + int64(i), Chat: gotgbot.Chat{Id: p.Id, Type: "private"}, From: &p,
 			Contact: &gotgbot.Contact{PhoneNumber: strings.TrimPrefix(phone, "+"), UserId: p.Id, FirstName: p.FirstName}})
 		tg.waitForChat(t, p.Id, regexp.MustCompile(`.`))
