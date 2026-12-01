@@ -129,6 +129,21 @@ func (s *S3) Get(ctx context.Context, name, dst string) error {
 	return nil
 }
 
+// PutObject stores data under key (below the prefix), e.g. "documents/<name>".
+func (s *S3) PutObject(ctx context.Context, key string, data []byte) error {
+	_, err := s.c.PutObject(ctx, s.bucket, s.prefix+key, bytes.NewReader(data), int64(len(data)),
+		minio.PutObjectOptions{ContentType: "application/octet-stream"})
+	return s3Err("upload", err)
+}
+
+// GetObject downloads the object at key (below the prefix) to dst, which must not exist.
+func (s *S3) GetObject(ctx context.Context, key, dst string) error { return s.Get(ctx, key, dst) }
+
+// RemoveObject deletes the object at key (below the prefix).
+func (s *S3) RemoveObject(ctx context.Context, key string) error {
+	return s3Err("delete", s.c.RemoveObject(ctx, s.bucket, s.prefix+key, minio.RemoveObjectOptions{}))
+}
+
 // Test writes, lists and deletes a tiny object, so every permission backups
 // need is checked.
 func (s *S3) Test(ctx context.Context, at time.Time) error {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/igorrius/homelander-bot/internal/backup"
 	"github.com/igorrius/homelander-bot/internal/config"
+	"github.com/igorrius/homelander-bot/internal/docstore"
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 )
@@ -24,13 +25,17 @@ const usage = `usage:
   homelander backup keygen   print a new age key pair for encrypted backups
   homelander backup list     list the backups in the local folder and in S3
   homelander restore --from <file | s3:<name> | s3:latest> [--identity <key file>] --yes
-                             replace the database with a backup (service stopped)
+                             replace the database with a backup (service stopped); with S3 set up,
+                             the ownership documents missing on the volume come back from S3 too
+  homelander restore documents --from <folder | s3> [--identity <key file>] --yes
+                             bring back the ownership documents missing in DOCUMENTS_DIR: from S3, or
+                             from a folder of files saved from the Telegram backup chat
   homelander demo [--addr 127.0.0.1:8090] [--lang uk|en] [--dir <folder>]
                              run a made-up community on a throwaway database with an offline
                              Telegram, for screenshots and trying the panel; never with real data`
 
-// command runs a subcommand. They need only DATABASE_PATH (and BACKUP_DIR and
-// the BACKUP_S3_* variables), not the service's secrets.
+// command runs a subcommand. They need only DATABASE_PATH (and BACKUP_DIR,
+// DOCUMENTS_DIR and the BACKUP_S3_* variables), not the service's secrets.
 func command(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) error {
 	switch args[0] {
 	case "backup":
@@ -45,6 +50,9 @@ func command(ctx context.Context, args []string, getenv func(string) string, std
 			return errors.New(usage)
 		}
 	case "restore":
+		if len(args) > 1 && args[1] == "documents" {
+			return restoreDocumentsCmd(ctx, args[2:], getenv, stdout, stderr)
+		}
 		return restoreCmd(ctx, args[1:], getenv, stdout, stderr)
 	case "demo":
 		return runDemo(ctx, args[1:], stdout, stderr)
@@ -191,13 +199,9 @@ func restoreCmd(ctx context.Context, args []string, getenv func(string) string, 
 	if !*yes {
 		return errors.New("restore replaces the database; stop the service and add --yes")
 	}
-	identity := strings.TrimSpace(getenv("BACKUP_AGE_IDENTITY"))
-	if *identityFile != "" {
-		raw, err := os.ReadFile(*identityFile)
-		if err != nil {
-			return fmt.Errorf("identity: %w", err)
-		}
-		identity = string(raw)
+	identity, err := readIdentity(*identityFile, getenv)
+	if err != nil {
+		return err
 	}
 	latest, err := sqlite.LatestVersion(sqlite.Migrations)
 	if err != nil {
@@ -220,6 +224,125 @@ func restoreCmd(ctx context.Context, args []string, getenv func(string) string, 
 	if aside != "" {
 		_, _ = fmt.Fprintf(stdout, "the previous database was moved to %s\n", aside)
 	}
-	_, err = fmt.Fprintf(stdout, "restored %s to %s; start the service to finish (migrations run on start)\n", *from, dbPath)
-	return err
+	if _, err := fmt.Fprintf(stdout, "restored %s to %s; start the service to finish (migrations run on start)\n", *from, dbPath); err != nil {
+		return err
+	}
+	return afterRestore(ctx, dbPath, identity, getenv, stdout)
+}
+
+func readIdentity(file string, getenv func(string) string) (string, error) {
+	identity := strings.TrimSpace(getenv("BACKUP_AGE_IDENTITY"))
+	if file != "" {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			return "", fmt.Errorf("identity: %w", err)
+		}
+		identity = string(raw)
+	}
+	return identity, nil
+}
+
+// restoredDocuments lists the documents a database knows (none before the property module existed).
+func restoredDocuments(ctx context.Context, dbPath string) ([]domain.Document, error) {
+	db, err := sqlite.Open(ctx, dbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = db.Close() }()
+	var n int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'property_documents'`).Scan(&n); err != nil || n == 0 {
+		return nil, err
+	}
+	return sqlite.Property{DB: sqlite.DB{DB: db}}.AllDocuments(ctx)
+}
+
+// afterRestore brings back from S3 the documents of the restored database that are missing on the volume, or
+// says how to bring them back from Telegram.
+func afterRestore(ctx context.Context, dbPath, identity string, getenv func(string) string, stdout io.Writer) error {
+	docs, err := restoredDocuments(ctx, dbPath)
+	if err != nil || len(docs) == 0 {
+		return err
+	}
+	store := docstore.New(config.DocumentsDir(getenv, dbPath))
+	missing := 0
+	for _, d := range docs {
+		if !store.Exists(d.StoredName) {
+			missing++
+		}
+	}
+	if missing == 0 {
+		return nil
+	}
+	s3, err := s3From(getenv)
+	if err != nil {
+		return err
+	}
+	if s3 == nil || strings.TrimSpace(identity) == "" {
+		_, err := fmt.Fprintf(stdout, "%d ownership documents are missing in %s; bring them back with\n"+
+			"  homelander restore documents --from <folder with the files from the Telegram backup chat | s3> --identity <key file> --yes\n",
+			missing, store.Path())
+		return err
+	}
+	return runDocumentRestore(ctx, backup.DocumentRestore{Store: store, S3: s3, Identity: identity, Out: stdout}, docs, stdout)
+}
+
+func runDocumentRestore(ctx context.Context, r backup.DocumentRestore, docs []domain.Document, stdout io.Writer) error {
+	rep, err := r.Run(ctx, docs)
+	if err != nil {
+		return fmt.Errorf("restore documents: %w", err)
+	}
+	if _, err := fmt.Fprintf(stdout, "documents: %d restored, %d already there, %d missing, %d failed\n",
+		rep.Restored, rep.Present, rep.Missing, rep.Failed); err != nil {
+		return err
+	}
+	if rep.Problems() > 0 {
+		return fmt.Errorf("restore documents: %d documents are still missing", rep.Problems())
+	}
+	return nil
+}
+
+func restoreDocumentsCmd(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("restore documents", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	from := fs.String("from", "", "a folder with the document copies (homelander-doc-….age, searched in sub-folders), or s3")
+	identityFile := fs.String("identity", "", "age private key file; default: the BACKUP_AGE_IDENTITY variable")
+	yes := fs.Bool("yes", false, "confirm: missing documents are written to DOCUMENTS_DIR (nothing there is replaced)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *from == "" {
+		return errors.New("restore documents: --from is required\n" + usage)
+	}
+	if !*yes {
+		return errors.New("restore documents writes to DOCUMENTS_DIR; add --yes")
+	}
+	identity, err := readIdentity(*identityFile, getenv)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(identity) == "" {
+		return errors.New("restore documents: give the private key (--identity or BACKUP_AGE_IDENTITY)")
+	}
+	dbPath := config.DatabasePath(getenv)
+	if _, err := os.Stat(dbPath); err != nil {
+		return fmt.Errorf("database %s: %w", dbPath, err)
+	}
+	docs, err := restoredDocuments(ctx, dbPath)
+	if err != nil {
+		return err
+	}
+	r := backup.DocumentRestore{Store: docstore.New(config.DocumentsDir(getenv, dbPath)), Identity: identity, Out: stdout}
+	if *from == "s3" {
+		s3, err := s3From(getenv)
+		if err != nil {
+			return err
+		}
+		if s3 == nil {
+			return errors.New("--from s3 needs the BACKUP_S3_* variables")
+		}
+		r.S3 = s3
+	} else {
+		r.Folder = *from
+	}
+	return runDocumentRestore(ctx, r, docs, stdout)
 }

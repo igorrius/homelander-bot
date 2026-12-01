@@ -77,6 +77,15 @@ type backupStatusDTO struct {
 	NextAt        *time.Time         `json:"nextAt"`
 	Stale         bool               `json:"stale"`
 	Partial       bool               `json:"partial"`
+	// Documents counts the property documents and their own backups (each file once, S3 or Telegram).
+	Documents documentBackupDTO `json:"documents"`
+}
+
+type documentBackupDTO struct {
+	Total     int    `json:"total"`
+	BackedUp  int    `json:"backedUp"`
+	Waiting   int    `json:"waiting"`
+	LastError string `json:"lastError"`
 }
 
 func toBackupRun(r domain.BackupRun) backupRunDTO {
@@ -95,7 +104,7 @@ func (h handlerCtx) getBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := backupStatusDTO{Settings: backupSettingsDTO(st.Settings), Dir: st.Dir, DisabledByEnv: st.DisabledByEnv,
-		Runs: []backupRunDTO{}, NextAt: st.Next, Stale: st.Stale, Partial: st.Partial}
+		Runs: []backupRunDTO{}, NextAt: st.Next, Stale: st.Stale, Partial: st.Partial, Documents: documentBackupDTO(st.Documents)}
 	for _, run := range st.Runs {
 		out.Runs = append(out.Runs, toBackupRun(run))
 	}

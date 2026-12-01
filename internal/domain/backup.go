@@ -213,6 +213,8 @@ type BackupStatus struct {
 	// Partial: the newest finished run wrote the local copy but did not reach
 	// every destination.
 	Partial bool
+	// Documents is how far the property documents' own backups are.
+	Documents DocumentBackupStats
 }
 
 // BackupService manages the backup settings and reports their health.
@@ -256,6 +258,11 @@ func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
 					return st, err
 				}
 			}
+		}
+	}
+	if s.R.Property != nil {
+		if st.Documents, err = s.R.Property.BackupStats(ctx); err != nil {
+			return st, err
 		}
 	}
 	for _, r := range st.Runs {

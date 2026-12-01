@@ -22,6 +22,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/backup"
 	"github.com/igorrius/homelander-bot/internal/buildinfo"
 	"github.com/igorrius/homelander-bot/internal/config"
+	"github.com/igorrius/homelander-bot/internal/docstore"
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/httpapi"
 	"github.com/igorrius/homelander-bot/internal/i18n"
@@ -132,7 +133,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Locales: config.SupportedLocales, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	polls := &domain.PollService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
-	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def()}
+	documents := docstore.New(cfg.DocumentsDir)
+	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents}
+	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
@@ -197,13 +200,15 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	backupSvc := &domain.BackupService{R: repos, Now: now, Runner: backups, Dir: cfg.BackupDir, DisabledByEnv: cfg.BackupDisabled}
 	files := &domain.BackupFiles{N: notifier, Messengers: messengers, RetryWait: 30 * time.Second}
 	backups.Files, backupSvc.Files = files, files
+	docBackup := &backup.DocumentBackup{R: repos, Store: documents, Files: files, Now: now, Log: log}
 	if cfg.BackupS3.Configured() {
 		s3, err := backup.NewS3(backup.S3Config(cfg.BackupS3), nil)
 		if err != nil {
 			return err
 		}
-		backups.S3, backupSvc.S3Tester, backupSvc.S3 = s3, s3, s3Info(cfg.BackupS3)
+		backups.S3, backupSvc.S3Tester, backupSvc.S3, docBackup.S3 = s3, s3, s3Info(cfg.BackupS3), s3
 	}
+	property.WakeBackup, property.RemoveBackup = docBackup.Wake, docBackup.Remove
 
 	server := httpapi.New(cfg, httpapi.Deps{DB: rawDB, I18n: tr, Log: log, Static: web.Dist()})
 	server.WithSession(auth)
@@ -214,7 +219,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		updates = updatecheck.New(buildinfo.Version, buildinfo.RepoURL, log)
 	}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
 	httpapi.RegisterPublic(server, api)
 	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)
@@ -264,6 +269,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")
 	}
 	go backups.Run(ctx)
+	go docBackup.Run(ctx)
 	if updates != nil {
 		go updates.Run(ctx)
 	}

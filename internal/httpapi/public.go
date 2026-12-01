@@ -27,6 +27,7 @@ type API struct {
 	Penalties   *domain.PenaltyService
 	Polls       *domain.PollService
 	Stock       *domain.StockService
+	Property    *domain.PropertyService
 	Backups     *domain.BackupService
 	MCPAuth     *domain.McpAuthService
 	Limits      *ratelimit.Limiter // nil disables the OAuth endpoint limits
