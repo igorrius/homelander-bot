@@ -85,9 +85,9 @@ export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved =
           data={premiseTypes.map((x) => ({ value: x, label: t(`premise.type.${x}`) }))} error={fields.type}
           comboboxProps={{ withinPortal: false }} />
         {card ? (
-          <Group grow align="flex-start" gap="xs">
-            <AreaInput label={t('admin.stock.areaTotal')} value={areaTotal} onChange={setAreaTotal} error={fields.areaTotal} />
-            <AreaInput label={t('admin.stock.areaLiving')} value={areaLiving} onChange={setAreaLiving}
+          <Group grow align="flex-end" gap="xs" wrap="nowrap">
+            <AreaInput label={t('admin.stock.areaTotalShort')} value={areaTotal} onChange={setAreaTotal} error={fields.areaTotal} />
+            <AreaInput label={t('admin.stock.areaLivingShort')} value={areaLiving} onChange={setAreaLiving}
               error={livingBad ? t('validation.more_than_total') : fields.areaLiving} />
             <NumberInput label={t('admin.stock.rooms')} value={rooms} onChange={setRooms} allowDecimal={false} allowNegative={false}
               min={0} max={50} error={fields.rooms} miw={0} />

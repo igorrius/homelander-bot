@@ -12,7 +12,7 @@
 // uses the installed Google Chrome instead of Playwright's Chromium. Exits 1 on any problem.
 
 import { spawn } from 'node:child_process'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { chromium } from 'playwright'
 
@@ -47,7 +47,16 @@ async function shotsFor(demo) {
   const [h1, h2, h3] = byKind('residential')
   const parking = byKind('other')[0]
   const lived = (await api(demo, '/admin/premises?occupied=true&pageSize=1')).items[0]
+  const unset = (await api(demo, '/admin/premises?area=missing&pageSize=1')).items[0]
   const resident = (await api(demo, '/admin/users?isResident=true&status=active&pageSize=1')).items[0]
+  // An import file with every kind of line for the preview: areas for house 3 (left without them),
+  // a new shop, a line for an unknown house, a living area larger than the total, 40 lines in all.
+  const sample = `${out}import-${h3.id}.csv`
+  const lines = ['house;number;floor;type;area_total;area_living;rooms;notes']
+  for (let n = 133; n < 168; n++) lines.push(`${h3.name};${n};;;${(40 + (n % 7) * 6.35).toFixed(2).replace('.', ',')};;${1 + (n % 3)};`)
+  lines.push(`${h3.name};Н-1;1;nonresidential;86,4;;;a long note about the shop that faces the street and has its own entrance`)
+  lines.push(`Nowhere;1;;;45;;;`, `${h3.name};170;;;40;45;;`, `${h3.name};171;0;garage;abc;;;`)
+  await writeFile(sample, lines.join('\n'))
   const polls = await api(demo, '/admin/polls?tab=open')
   const poll = polls.items?.[0]?.id ?? 2
   return [
@@ -82,7 +91,24 @@ async function shotsFor(demo) {
         await page.waitForTimeout(400)
       } },
     { name: 'stock-list', who: 'admin', path: '/admin/stock/list' },
+    { name: 'stock-areas', who: 'admin', path: '/admin/stock/areas' },
+    { name: 'stock-import', who: 'admin', path: '/admin/stock/import' },
+    { name: 'stock-import-preview', who: 'admin', path: '/admin/stock/import',
+      act2: async (page) => {
+        await page.locator('input[type=file]').setInputFiles(sample)
+        await page.getByTestId('import-preview').waitFor({ timeout: 10000 })
+        await page.waitForTimeout(300)
+      } },
+    { name: 'stock-import-errors', who: 'admin', path: '/admin/stock/import',
+      act2: async (page) => {
+        await page.locator('input[type=file]').setInputFiles(sample)
+        const preview = page.getByTestId('import-preview')
+        await preview.waitFor({ timeout: 10000 })
+        await preview.locator('label').last().click() // the "errors" filter
+        await page.waitForTimeout(300)
+      } },
     { name: 'premise-card', who: 'admin', path: `/admin/premises/${lived.id}` },
+    { name: 'premise-card-unset', who: 'admin', path: `/admin/premises/${unset.id}` },
     { name: 'houses', who: 'admin', path: '/admin/houses' },
     { name: 'house', who: 'admin', path: `/admin/houses/${h1.id}` },
     { name: 'users', who: 'admin', path: '/admin/users' },

@@ -48,7 +48,7 @@ function Stats({ houseId, stats }: { houseId: number; stats: HouseStats }) {
   const apartments = stats.byType.apartment ?? { total: 0, withResidents: 0 }
   const others = premiseTypes.filter((x) => x !== 'apartment' && stats.byType[x])
   return (
-    <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
+    <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
       <Card withBorder>
         <Text size="sm" c="dimmed">{t('admin.house.withResidents')}</Text>
         <Text size="xl" fw={700}>{`${apartments.withResidents} / ${apartments.total}`}</Text>

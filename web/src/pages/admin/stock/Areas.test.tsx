@@ -47,9 +47,9 @@ describe('Areas', () => {
   it('the card edits total, living and rooms and refuses living over total', async () => {
     const { calls } = mockApi({ ...routes, 'PATCH /admin/premises/1': { body: { premise: premises[0], residents: [] } } })
     const { user } = renderApp('/admin/premises/1')
-    const total = await screen.findByLabelText(uk.admin.stock.areaTotal)
+    const total = await screen.findByLabelText(uk.admin.stock.areaTotalShort)
     expect(total).toHaveValue('45,5')
-    const living = screen.getByLabelText(uk.admin.stock.areaLiving)
+    const living = screen.getByLabelText(uk.admin.stock.areaLivingShort)
     await user.clear(living)
     await user.type(living, '50')
     expect(screen.getByText(uk.validation.more_than_total)).toBeInTheDocument()

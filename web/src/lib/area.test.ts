@@ -4,9 +4,9 @@ import { areaToNumber, decimalSeparator, formatArea, formatAreaNumber, numberToA
 describe('area', () => {
   it('formats hundredths of m² per language', () => {
     expect(formatArea(4550, 'uk')).toMatch(/^45,5\s?м²$/)
-    expect(formatArea(4550, 'en')).toBe('45.5 m²')
-    expect(formatArea(123456789, 'en')).toBe('1,234,567.89 m²')
-    expect(formatArea(100, 'en')).toBe('1 m²')
+    expect(formatArea(4550, 'en')).toBe('45.5\u00a0m²')
+    expect(formatArea(123456789, 'en')).toBe('1,234,567.89\u00a0m²')
+    expect(formatArea(100, 'en')).toBe('1\u00a0m²')
     expect(formatArea(null, 'en')).toBe('—')
     expect(formatAreaNumber(4550, 'uk')).toBe('45,5')
   })

@@ -71,33 +71,32 @@ export function ImportPreview({ result, busy, onApply, onCancel }: { result: Imp
         </Group>
       </Chip.Group>
       <Card p={0}>
-        <Table.ScrollContainer minWidth={600}>
-          <Table striped>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th w={64}>{t('admin.import.line')}</Table.Th>
-                <Table.Th>{t('admin.import.house_')}</Table.Th>
-                <Table.Th>{t('admin.import.number')}</Table.Th>
-                <Table.Th>{t('admin.import.result')}</Table.Th>
+        <Table striped verticalSpacing="xs">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th w={64}>{t('admin.import.line')}</Table.Th>
+              <Table.Th>{t('admin.import.result')}</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {shown.map((l) => (
+              <Table.Tr key={l.line} data-testid="import-line">
+                <Table.Td valign="top">{l.line}</Table.Td>
+                <Table.Td>
+                  <Group gap="xs" wrap="wrap">
+                    <Badge variant="light" color={outcomeColor[l.outcome]}>{t(`admin.import.${l.outcome}`)}</Badge>
+                    <Text size="sm" fw={600}>
+                      {`${l.houseName || (l.errors.house ? '—' : t('premise.common'))} · ${l.number || '—'}`}
+                    </Text>
+                  </Group>
+                  <Text size="sm" c={l.outcome === 'error' ? 'red' : 'dimmed'} mt={4} style={{ overflowWrap: 'anywhere' }}>
+                    {lineResult(t, i18n.language, l)}
+                  </Text>
+                </Table.Td>
               </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {shown.map((l) => (
-                <Table.Tr key={l.line} data-testid="import-line">
-                  <Table.Td>{l.line}</Table.Td>
-                  <Table.Td>{l.houseName || (l.errors.house ? '—' : t('premise.common'))}</Table.Td>
-                  <Table.Td>{l.number || '—'}</Table.Td>
-                  <Table.Td>
-                    <Group gap="xs" wrap="nowrap" align="flex-start">
-                      <Badge variant="light" color={outcomeColor[l.outcome]} style={{ flexShrink: 0 }}>{t(`admin.import.${l.outcome}`)}</Badge>
-                      <Text size="sm">{lineResult(t, i18n.language, l)}</Text>
-                    </Group>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+            ))}
+          </Table.Tbody>
+        </Table>
       </Card>
       {pages > 1 && <Pagination total={pages} value={page} onChange={setPage} />}
       {result.skipped > 0 && <Alert color="yellow" p="xs">{t('admin.import.skipHint', { count: result.skipped })}</Alert>}

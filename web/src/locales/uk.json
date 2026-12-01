@@ -1346,7 +1346,9 @@
       "areaLiving": "Житлова площа, м²",
       "rooms": "Кімнат",
       "areas": "Площі",
-      "import": "Імпорт"
+      "import": "Імпорт",
+      "areaTotalShort": "Загальна, м²",
+      "areaLivingShort": "Житлова, м²"
     },
     "premises": {
       "title": "Приміщення",
@@ -1404,8 +1406,6 @@
       "error": "Помилки",
       "all": "Усі",
       "line": "Рядок",
-      "house_": "Будинок",
-      "number": "Номер",
       "result": "Що буде",
       "newPremise": "нове: {{list}}",
       "noChange": "без змін",

@@ -1346,7 +1346,9 @@
       "areaLiving": "Living area, m²",
       "rooms": "Rooms",
       "areas": "Areas",
-      "import": "Import"
+      "import": "Import",
+      "areaTotalShort": "Total, m²",
+      "areaLivingShort": "Living, m²"
     },
     "premises": {
       "title": "Premises",
@@ -1404,8 +1406,6 @@
       "error": "Errors",
       "all": "All",
       "line": "Line",
-      "house_": "House",
-      "number": "Number",
       "result": "What happens",
       "newPremise": "new: {{list}}",
       "noChange": "no change",

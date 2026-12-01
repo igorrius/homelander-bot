@@ -13,7 +13,8 @@ export function formatAreaNumber(hundredths: number, lang: string): string {
 /** "45,5 м²", or "—" when the area is not known. */
 export function formatArea(hundredths: number | null | undefined, lang: string): string {
   if (hundredths == null) return '—'
-  return `${formatAreaNumber(hundredths, lang)} ${lang === 'uk' ? 'м²' : 'm²'}`
+  // A non-breaking space keeps the unit on the number's line.
+  return `${formatAreaNumber(hundredths, lang)}\u00a0${lang === 'uk' ? 'м²' : 'm²'}`
 }
 
 /** For a NumberInput: 4550 → 45.5; not known → ''. */

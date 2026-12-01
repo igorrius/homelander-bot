@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"regexp"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
 
+	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/messenger/telegram"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 )
@@ -145,6 +147,32 @@ type seeder struct {
 	msg  int64
 	// migrated is the house left as the upgrade from apartment ranges leaves it.
 	migrated int64
+}
+
+// upload posts a file as the multipart field "file".
+func (s *seeder) upload(path, cookie, name string, data []byte) {
+	if s.err != nil {
+		return
+	}
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, _ := mw.CreateFormFile("file", name)
+	_, _ = fw.Write(data)
+	_ = mw.Close()
+	req, _ := http.NewRequest("POST", s.base+path, &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("X-Requested-With", "homelander")
+	req.Header.Set("Cookie", cookie)
+	r, err := http.DefaultClient.Do(req)
+	if err != nil {
+		s.err = err
+		return
+	}
+	defer func() { _ = r.Body.Close() }()
+	if r.StatusCode >= 300 {
+		b, _ := io.ReadAll(r.Body)
+		s.err = fmt.Errorf("POST %s = %d %s", path, r.StatusCode, b)
+	}
 }
 
 func (s *seeder) call(method, path, cookie string, body, out any) {
@@ -773,5 +801,78 @@ func (s *seeder) stock(cookie string) ([]int64, func(house int64, number string)
 	}
 	s.call("PATCH", fmt.Sprintf("/api/v1/admin/premises/%d", premise(houses[1], "44")), cookie,
 		map[string]any{"type": "nonresidential", "notes": t.shopNote}, nil)
+	s.areas(cookie, houses)
 	return houses, premise
+}
+
+// demoFlats are the total areas (hundredths of m²) and rooms of the flats on a floor, left to right.
+var demoFlats = []struct {
+	area  int64
+	rooms int
+}{{4120, 1}, {6350, 2}, {7890, 3}, {5230, 2}, {3860, 1}, {9140, 3}}
+
+// demoArea is a made-up but plausible area for a premise (hundredths of m²): flats by their place on
+// the floor, living area a bit over half of it; shops 60–140 m²; parking places 13,25 m².
+func demoArea(p domain.Premise, i int) (total, living int64, rooms *int) {
+	switch p.Type {
+	case domain.PremiseApartment:
+		f := demoFlats[i%len(demoFlats)]
+		if p.Floor != nil && *p.Floor > 16 { // the apartment added later on the technical floor
+			f.area, f.rooms = 11270, 4
+		}
+		return f.area, f.area * 56 / 100, &f.rooms
+	case domain.PremiseNonresidential:
+		return []int64{6480, 11830, 8720, 14160}[i%4], 0, nil
+	case domain.PremiseParking:
+		return 1325, 0, nil
+	case domain.PremiseStorage:
+		return 410 + int64(i%3)*90, 0, nil
+	default:
+		return 2450, 0, nil
+	}
+}
+
+// areas fills in the areas of every house but the third (left as right after the upgrade) and of the
+// community premises, through the CSV import as an admin would.
+func (s *seeder) areas(cookie string, houses []int64) {
+	names := map[int64]string{}
+	for i, h := range append(slices.Clone(s.t.houses), s.t.parking) {
+		names[houses[i]] = h.name
+	}
+	var all []domain.Premise
+	for _, key := range []string{fmt.Sprint(houses[0]), fmt.Sprint(houses[1]), fmt.Sprint(houses[3]), "common"} {
+		var v struct {
+			Premises []struct {
+				HouseID *int64             `json:"houseId"`
+				Floor   *int               `json:"floor"`
+				Number  string             `json:"number"`
+				Type    domain.PremiseType `json:"type"`
+				Notes   string             `json:"notes"`
+			} `json:"premises"`
+		}
+		s.call("GET", "/api/v1/admin/stock/"+key, cookie, nil, &v)
+		onFloor := map[int]int{}
+		for _, x := range v.Premises {
+			p := domain.Premise{Floor: x.Floor, Number: x.Number, Type: x.Type, Notes: x.Notes}
+			if x.HouseID != nil {
+				p.HouseID = *x.HouseID
+			}
+			floor := 0
+			if p.Floor != nil {
+				floor = *p.Floor
+			}
+			total, living, rooms := demoArea(p, onFloor[floor])
+			onFloor[floor]++
+			p.AreaTotal, p.Rooms = &total, rooms
+			if living > 0 {
+				p.AreaLiving = &living
+			}
+			all = append(all, p)
+		}
+	}
+	var csv bytes.Buffer
+	if err := domain.WritePremiseCSV(&csv, "en", all, names); err != nil && s.err == nil {
+		s.err = err
+	}
+	s.upload("/api/v1/admin/premises/import", cookie, "premises.csv", csv.Bytes())
 }
