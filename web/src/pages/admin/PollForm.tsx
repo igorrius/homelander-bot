@@ -11,6 +11,7 @@ import { ConfirmButton } from '../../components/ConfirmButton'
 import { reachesSomeone } from '../../lib/chats'
 import { fromDateTimeLocal, toDateTimeLocal } from '../../lib/datetimeLocal'
 import { errorText, useApiErrors } from '../../lib/errors'
+import { premiseTypes } from '../../api/types'
 
 const maxOptions = 10
 const pollPath = (id: number) => `/admin/modules/polls/${id}`
@@ -37,6 +38,7 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
   const [houseIds, setHouseIds] = useState<string[]>(poll?.houseIds.map(String) ?? [])
   const [labelIds, setLabelIds] = useState<string[]>(poll?.labelIds.map(String) ?? [])
   const [count, setCount] = useState<CountMode>(poll?.count ?? 'apartment')
+  const [types, setTypes] = useState<string[]>(poll?.premiseTypes ?? ['apartment', 'nonresidential'])
   const [endsAt, setEndsAt] = useState(toDateTimeLocal(poll?.endsAt))
   const [liveResults, setLiveResults] = useState(poll?.liveResults ?? false)
   const [openVote, setOpenVote] = useState(poll?.openVote ?? false)
@@ -58,6 +60,7 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
   const input = (): PollInput => ({
     question: question.trim(), description: description.trim(), standard, ...(standard ? {} : { options: options.map((o) => o.trim()) }),
     multiple, maxChoices: multiple ? maxChoices : 0, statusIds: ticked.map(Number), houseIds: houseIds.map(Number), labelIds: labelIds.map(Number),
+    ...(personMode ? {} : { premiseTypes: premiseTypes.filter((x) => types.includes(x)) }),
     count, endsAt: fromDateTimeLocal(endsAt) ?? undefined, liveResults, openVote: personMode ? false : openVote, showOnSite,
     ...(rule && !multiple ? { ruleOption: Number(ruleOption), rulePercent, ruleBase } : { ruleOption: -1 }),
   })
@@ -139,6 +142,16 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
             <Radio value="person" label={t('admin.polls.form.countPerson')} />
           </Stack>
         </Radio.Group>
+        {!personMode && (
+          <Checkbox.Group label={t('admin.polls.form.premiseTypes')} description={t('admin.polls.form.premiseTypesHint')} value={types}
+            onChange={setTypes} error={fields.premiseTypes}>
+            <Group mt="xs">
+              {premiseTypes.map((x) => (
+                <Checkbox key={x} value={x} label={t(`premise.types.${x}`)} />
+              ))}
+            </Group>
+          </Checkbox.Group>
+        )}
 
         <Title order={3} size="h5" mt="xs">{t('admin.polls.form.when')}</Title>
         <TextInput type="datetime-local" label={t('admin.polls.form.endsAt')} description={t('admin.polls.form.endsAtHint')} value={endsAt} required

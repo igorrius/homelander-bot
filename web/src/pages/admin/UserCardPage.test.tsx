@@ -4,9 +4,9 @@ import type { UserCard } from '../../api/types'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi, type Route } from '../../test/api'
-import { adminRoutes, feedModule, houses, labels, penaltiesModule, penalty, site, statuses, userCard } from '../../test/fixtures'
+import { adminPremiseSearch, adminRoutes, feedModule, houses, labels, penaltiesModule, penalty, site, statuses, userCard } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
-import { choose } from '../../test/select'
+import { choose, pickPremise } from '../../test/select'
 
 function routes(card: UserCard, extra: Record<string, Route> = {}) {
   return {
@@ -14,6 +14,7 @@ function routes(card: UserCard, extra: Record<string, Route> = {}) {
     'GET /admin/houses': { body: houses },
     'GET /admin/statuses': { body: statuses },
     'GET /admin/users/5': { body: card },
+    'GET /admin/premises': adminPremiseSearch,
     ...extra,
   }
 }
@@ -77,7 +78,7 @@ describe('UserCardPage', () => {
     expect(screen.getAllByText('@olena_test').length).toBeGreaterThan(0)
     const residencies = screen.getByRole('table', { name: uk.admin.user.residencies })
     expect(within(residencies).getByText('House A')).toBeInTheDocument()
-    expect(within(residencies).getByText('12')).toBeInTheDocument()
+    expect(within(residencies).getByRole('link', { name: 'кв. 12' })).toHaveAttribute('href', '/admin/premises/112')
     expect(within(residencies).getByRole('columnheader', { name: uk.admin.user.residencyStatus })).toBeInTheDocument()
   })
 
@@ -252,12 +253,11 @@ describe('UserCardPage', () => {
     const { calls } = mockApi(routes(userCard(), { 'POST /admin/users/5/residencies': { status: 201, body: userCard() } }))
     const { user } = renderApp('/admin/users/5?tab=apartments')
     await user.click(await screen.findByRole('button', { name: uk.admin.user.addResidency }))
-    await choose(user, uk.register.house, 'House B')
-    await choose(user, uk.register.apartment, '41')
+    await pickPremise(user, uk.admin.user.premise, '12', 'House B · кв. 12')
     await choose(user, uk.admin.user.residencyStatus, 'Орендар')
     await user.click(screen.getByRole('button', { name: uk.admin.user.saveResidency }))
     await waitFor(() =>
-      expect(callsTo(calls, 'POST /admin/users/5/residencies').map((c) => c.body)).toEqual([{ houseId: 2, apartment: 41, statusId: 2 }]),
+      expect(callsTo(calls, 'POST /admin/users/5/residencies').map((c) => c.body)).toEqual([{ premiseId: 212, statusId: 2 }]),
     )
   })
 
@@ -265,10 +265,13 @@ describe('UserCardPage', () => {
     const { calls } = mockApi(routes(userCard(), { 'PATCH /admin/residencies/11': { body: userCard() } }))
     const { user } = renderApp('/admin/users/5?tab=apartments')
     await user.click(await screen.findByRole('button', { name: uk.admin.user.editResidency }))
-    await choose(user, uk.register.apartment, '13')
+    const box = await screen.findByRole('combobox', { name: uk.admin.user.premise })
+    expect(box).toHaveValue('House A · кв. 12')
+    await user.clear(box)
+    await pickPremise(user, uk.admin.user.premise, '120', 'House A · кв. 120')
     await user.click(screen.getByRole('button', { name: uk.admin.user.saveResidency }))
     await waitFor(() =>
-      expect(callsTo(calls, 'PATCH /admin/residencies/11').map((c) => c.body)).toEqual([{ houseId: 1, apartment: 13, statusId: 1 }]),
+      expect(callsTo(calls, 'PATCH /admin/residencies/11').map((c) => c.body)).toEqual([{ premiseId: 120, statusId: 1 }]),
     )
   })
 

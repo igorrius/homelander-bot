@@ -26,9 +26,8 @@
     "phone": "Phone number",
     "firstName": "First name",
     "lastName": "Last name",
-    "house": "House",
-    "apartment": "Apartment",
-    "noApartment": "No such apartment",
+    "apartment": "Apartment or premise",
+    "noApartment": "No such number",
     "status": "I am",
     "consent": "I agree that my data is stored to check that I live here",
     "submit": "Submit application",
@@ -38,7 +37,9 @@
     "openBot": "Open the bot",
     "qrHint": "Scan with your phone if you are on a computer",
     "phoneConfirmed": "Confirmed in Telegram",
-    "linkExpired": "This link has expired or was already used. Get a new one in the bot, or fill in the form yourself."
+    "linkExpired": "This link has expired or was already used. Get a new one in the bot, or fill in the form yourself.",
+    "apartmentPlaceholder": "Start typing the number, e.g. 512",
+    "apartmentHint": "We show the house once the number is found"
   },
   "login": {
     "title": "Log in",
@@ -79,7 +80,8 @@
       "backups": "Backups",
       "penalties": "Penalties",
       "simplePages": "Pages",
-      "polls": "Polls"
+      "polls": "Polls",
+      "stock": "Housing stock"
     },
     "applications": {
       "title": "Applications",
@@ -93,7 +95,7 @@
     "users": {
       "name": "Name",
       "phone": "Phone",
-      "apartments": "Apartments",
+      "apartments": "Premises",
       "title": "Users",
       "add": "Add user",
       "search": "Search",
@@ -131,14 +133,14 @@
       },
       "unlink": "Unlink",
       "unlinkHint": "The user goes back to awaiting activation and must share the phone in the bot again.",
-      "residencies": "Apartments",
-      "noResidencies": "No apartments.",
-      "addResidency": "Add apartment",
-      "saveResidency": "Save apartment",
-      "editResidency": "Change apartment",
-      "removeResidency": "Remove apartment",
-      "removeResidencyConfirm": "Remove {{house}}, apt {{n}} from this user?",
-      "notResidentHint": "The Resident flag is off: these apartments are kept but ignored.",
+      "residencies": "Premises",
+      "noResidencies": "No premises.",
+      "addResidency": "Add premise",
+      "saveResidency": "Save",
+      "editResidency": "Change premise",
+      "removeResidency": "Remove premise",
+      "removeResidencyConfirm": "Remove {{place}} from this user?",
+      "notResidentHint": "Not marked as a resident: the premises are kept but not counted.",
       "audit": "Recent actions",
       "allAudit": "All entries",
       "created": "Created {{at}}",
@@ -158,7 +160,7 @@
       "roles": "Roles",
       "tabs": {
         "details": "Details",
-        "apartments": "Apartments",
+        "apartments": "Premises",
         "channels": "Messengers",
         "history": "History",
         "penalties": "Penalties"
@@ -195,7 +197,8 @@
       "labels": "Labels",
       "noLabels": "No labels",
       "editLabels": "Edit labels",
-      "labelsHint": "Messages sent to these labels come to this person in the bot."
+      "labelsHint": "Messages sent to these labels come to this person in the bot.",
+      "premise": "Premise"
     },
     "audit": {
       "empty": "No entries.",
@@ -215,7 +218,7 @@
       "add": "Add house",
       "showArchived": "Show archived",
       "archived": "Archived",
-      "apartments": "Apartments",
+      "apartments": "Premises",
       "empty": "No houses yet.",
       "emptyHint": "Add the community houses: registration does not open without them."
     },
@@ -223,8 +226,6 @@
       "name": "Name",
       "nameHint": "As residents know it, e.g. \"12\" or \"7, section 1\"",
       "address": "Address",
-      "apartmentFrom": "First apartment",
-      "apartmentTo": "Last apartment",
       "floors": "Floors",
       "sortOrder": "Order",
       "latitude": "Latitude",
@@ -235,9 +236,12 @@
       "people": "People",
       "byResidencyStatus": "By residency status",
       "byUserStatus": "By account status",
-      "grid": "Apartments",
-      "apartmentCell": "Apartment {{n}}, residents: {{count}}",
-      "apartmentTitle": "Apartment {{n}}"
+      "kind": "Building",
+      "kindHint": "A non-residential building (parking, boiler house) is not offered as a house at registration, but its premises can be found.",
+      "floorsHint": "Empty: the highest floor of its premises.",
+      "premises": "Premises by type",
+      "openGrid": "Open floor grid",
+      "typeLine": "{{type}}: {{with}} with residents of {{total}}"
     },
     "statuses": {
       "title": "Residency statuses",
@@ -489,7 +493,10 @@
       "owner": "Module: {{name}}",
       "ownerOff": "module off",
       "ownedAlert": "Managed by module \"{{name}}\": only who can see it can be changed here.",
-      "ownedOffAlert": "The module is off, so this data reaches neither the site nor residents now."
+      "ownedOffAlert": "The module is off, so this data reaches neither the site nor residents now.",
+      "coreOwner": {
+        "premises": "Housing stock"
+      }
     },
     "pages": {
       "title": "Site page",
@@ -884,7 +891,7 @@
         "personPlaceholder": "Name, @username or phone",
         "personNothing": "Nobody found",
         "notRegistered": "not registered",
-        "flat": "{{house}}, flat {{apartment}}",
+        "flat": "{{house}}, {{premise}}",
         "chats": "Chats",
         "chatsHint": "Chats where the person was seen are ticked.",
         "chatsNone": "The person was not seen in any chat yet: tick the chats yourself.",
@@ -1215,7 +1222,9 @@
         "saveDraft": "Save draft",
         "publish": "Publish",
         "publishConfirm": "Publish? Voters get a ballot in the bot, and the chats of the labels ({{labels}}) a pinned announcement. After publishing, answers and rules cannot change.",
-        "publishConfirmNoChats": "Publish? Voters get a ballot in the bot. After publishing, answers and rules cannot change."
+        "publishConfirmNoChats": "Publish? Voters get a ballot in the bot. After publishing, answers and rules cannot change.",
+        "premiseTypes": "Which premises vote",
+        "premiseTypesHint": "Parking places and storage rooms vote only when chosen. Common premises (no house) vote only in polls not limited to some houses."
       },
       "page": {
         "person": "Person",
@@ -1223,7 +1232,7 @@
         "vote": "Vote",
         "castBy": "By",
         "castAt": "When",
-        "flat": "{{house}}, apt {{apartment}}",
+        "flat": "{{house}}, {{premise}}",
         "history": "Changes: {{count}}",
         "via": {
           "telegram": "Telegram",
@@ -1263,8 +1272,88 @@
         "allHouses": "All houses",
         "allAnswers": "All answers",
         "shown": "Showing {{shown}} / {{total}}",
-        "noMatch": "Nothing found."
+        "noMatch": "Nothing found.",
+        "common": "Common premises"
       }
+    },
+    "stock": {
+      "title": "Housing stock",
+      "description": "Apartments, non-residential premises, parking places, storage and technical rooms of every house.",
+      "grid": "Floors",
+      "list": "List",
+      "houses": "Houses",
+      "rules": "Rules",
+      "rulesHint": "Rules describe the floors of the house. Premises change only when you press Apply.",
+      "noRules": "No rules yet. Add the first one to lay the numbers out on floors.",
+      "addRule": "Rule",
+      "removeRule": "Remove rule",
+      "floorFrom": "Floors from",
+      "floorTo": "to",
+      "perFloor": "Per floor",
+      "type": "Type",
+      "prefix": "Prefix",
+      "start": "First number",
+      "summary": "Will be: {{list}}",
+      "summaryEmpty": "The rules make nothing yet.",
+      "preview": "Preview changes",
+      "previewTitle": "What changes",
+      "apply": "Apply",
+      "applyHint": "Everything happens at once, with one audit log entry.",
+      "create": "Create",
+      "update": "Update",
+      "remove": "Remove",
+      "kept": "Keep as is",
+      "none": "Nothing",
+      "nothing": "Nothing changes.",
+      "floorChange": "floor {{from}} → {{to}}",
+      "typeChange": "type {{from}} → {{to}}",
+      "becomesRule": "becomes rule-made",
+      "keptManual": "edited by hand",
+      "keptInUse": "has residents or votes",
+      "applied": "Applied: {{create}} created, {{update}} updated, {{remove}} removed.",
+      "colorBy": "Colour",
+      "byType": "Type",
+      "byRegistration": "Registration",
+      "registered": "Has residents",
+      "emptyPremise": "Empty",
+      "manualMark": "Edited by hand",
+      "noFloor": "No floor",
+      "floorLabel": "Floor {{n}}",
+      "addHere": "Add a premise on floor {{floor}}",
+      "addNoFloor": "Add a premise without a floor",
+      "cell": "{{label}}, residents: {{count}}",
+      "empty": "No premises here yet.",
+      "emptyCommon": "No common premises yet: a boiler room or parking of the whole quarter that belongs to no house.",
+      "adminOnly": "Only admins see the colours.",
+      "card": "Card",
+      "numberTaken": "This number is taken",
+      "newPremise": "New premise",
+      "floor": "Floor",
+      "number": "Number",
+      "notes": "Notes",
+      "removeConfirm": "Remove {{label}}?",
+      "inUse": "It has residents or votes: it cannot be removed.",
+      "saved": "Saved",
+      "legend": "Legend"
+    },
+    "premises": {
+      "title": "Premises",
+      "search": "Number",
+      "house": "House",
+      "floor": "Floor",
+      "type": "Type",
+      "occupied": "Residents",
+      "any": "Any",
+      "withResidents": "With residents",
+      "noResidents": "Empty",
+      "empty": "Nothing found.",
+      "residents": "Residents",
+      "noResidentsCard": "Nobody is registered here yet.",
+      "origin": "Origin",
+      "edit": "Edit",
+      "total": "Found: {{count}}",
+      "grid": "On the floor grid",
+      "house_common": "Common"
     }
   },
   "notFound": {
@@ -1317,7 +1406,6 @@
     "out_of_range": "Out of the allowed range",
     "taken": "Already in use",
     "linked": "Unlink the messenger first to change the phone",
-    "has_residents": "Residents are registered in apartments outside this range",
     "type": "Only PNG, JPEG or WebP images",
     "size": "The file is larger than 5 MB",
     "too_many": "Too many rows: 1000 at most",
@@ -1330,7 +1418,9 @@
     "reserved_page_name": "This address is reserved",
     "past": "Must be in the future",
     "unpinned": "The post is already unpinned",
-    "not_important": "Only an important post has a date"
+    "not_important": "Only an important post has a date",
+    "in_use": "It has residents or votes",
+    "overlap": "Two rules make the same number"
   },
   "qr": {
     "title": "QR code"
@@ -1476,6 +1566,14 @@
         "deleted": "Poll deleted",
         "vote_cast": "Vote in a poll",
         "vote_changed": "Vote changed in a poll"
+      },
+      "premise": {
+        "created": "Premise created",
+        "updated": "Premise changed",
+        "deleted": "Premise removed"
+      },
+      "premises": {
+        "rules_applied": "House rules applied"
       }
     }
   },
@@ -1509,11 +1607,12 @@
     },
     "myHome": {
       "title": "My home",
-      "apartment": "Apartment",
       "floors": "Floors",
       "status": "Status",
-      "empty": "No apartment is linked to your account yet.",
-      "emptyHint": "If you live in the community, ask an administrator to add your apartment."
+      "empty": "No premise is linked to your account yet.",
+      "emptyHint": "If you live in the community, ask an administrator to add your apartment.",
+      "premise": "Premise",
+      "floor": "Floor"
     },
     "profile": {
       "title": "Profile",
@@ -1602,7 +1701,7 @@
         "open": "No polls right now",
         "finished": "No finished polls yet"
       },
-      "flat": "{{house}}, apartment {{apartment}}",
+      "flat": "{{house}}, {{premise}}",
       "yourVote": "Your vote: {{answer}}",
       "castBy": "{{name}}, {{date}}",
       "change": "Change vote",
@@ -1662,5 +1761,38 @@
   "polls": {
     "passed": "Decision passed",
     "failed": "Decision not passed"
+  },
+  "premise": {
+    "common": "Common",
+    "label": {
+      "apartment": "apt {{n}}",
+      "nonresidential": "unit {{n}}",
+      "technical": "tech room {{n}}",
+      "parking": "parking {{n}}",
+      "storage": "storage {{n}}"
+    },
+    "type": {
+      "apartment": "Apartment",
+      "nonresidential": "Non-residential",
+      "technical": "Technical",
+      "parking": "Parking place",
+      "storage": "Storage room"
+    },
+    "types": {
+      "apartment": "Apartments",
+      "nonresidential": "Non-residential",
+      "technical": "Technical",
+      "parking": "Parking places",
+      "storage": "Storage rooms"
+    },
+    "origin": {
+      "rule": "From a rule",
+      "manual": "By hand",
+      "migrated": "From the apartment range"
+    },
+    "kind": {
+      "residential": "Residential house or section",
+      "other": "Non-residential building"
+    }
   }
 }

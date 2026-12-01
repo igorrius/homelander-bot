@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
 import { qk } from './public'
-import type { AdminUser, AuditEntry, House, HouseStats, HomeItem, Locale, LocalizedText, Me, Page, Residency, ResidencyStatus, Site, Summary, UserCard, UserStatus } from './types'
+import type { AdminUser, AuditEntry, House, HouseStats, HomeItem, Locale, LocalizedText, Me, Page, ResidencyStatus, Site, Summary, UserCard, UserStatus } from './types'
 
 /** Query keys of the admin API; all start with 'admin' so logout can drop them together. */
 export const qka = {
@@ -12,7 +12,6 @@ export const qka = {
   houses: (archived = false) => ['admin', 'houses', archived] as const,
   statuses: ['admin', 'statuses'] as const,
   house: (id: number) => ['admin', 'house', id] as const,
-  apartment: (houseId: number, n: number | null) => ['admin', 'house', houseId, 'apartment', n] as const,
   site: ['admin', 'site'] as const,
   audit: (q: AuditQuery) => ['admin', 'audit', q] as const,
 }
@@ -125,8 +124,7 @@ export function useUnlinkChannel(userId: number) {
 }
 
 export interface ResidencyInput {
-  houseId: number
-  apartment: number
+  premiseId: number
   statusId: number
 }
 
@@ -158,12 +156,13 @@ export function useStatuses() {
   return useQuery({ queryKey: qka.statuses, queryFn: () => api<ResidencyStatus[]>('/admin/statuses') })
 }
 
-export type HouseInput = Omit<House, 'id'>
+export type HouseInput = Omit<House, 'id' | 'premises'>
 
 /** After a house change: refresh house lists, details and the public register options. */
 function housesChanged(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: ['admin', 'houses'] })
   void qc.invalidateQueries({ queryKey: ['admin', 'house'] })
+  void qc.invalidateQueries({ queryKey: ['admin', 'stock'] })
   void qc.invalidateQueries({ queryKey: qk.registerOptions })
 }
 
@@ -185,14 +184,6 @@ export function useUpdateHouse(id: number) {
 
 export function useHouse(id: number) {
   return useQuery({ queryKey: qka.house(id), queryFn: () => api<{ house: House; stats: HouseStats }>(`/admin/houses/${id}`) })
-}
-
-export function useApartment(houseId: number, n: number | null) {
-  return useQuery({
-    queryKey: qka.apartment(houseId, n),
-    queryFn: () => api<{ user: AdminUser; residency: Residency }[]>(`/admin/houses/${houseId}/apartments/${n}`),
-    enabled: n !== null,
-  })
 }
 
 export type StatusInput = Omit<ResidencyStatus, 'id'>

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
-import type { Page, PostDelivery } from './types'
+import type { Page, PostDelivery, PremiseType } from './types'
 
 export type PollState = 'draft' | 'open' | 'closed' | 'cancelled'
 export type CountMode = 'apartment' | 'person'
@@ -20,7 +20,8 @@ export interface PollResult {
 }
 
 export interface HouseTurnout {
-  houseId: number
+  /** null: premises of the whole community. */
+  houseId: number | null
   name: string
   voted: number
   eligible: number
@@ -41,6 +42,8 @@ export interface AdminPoll {
   houseIds: number[]
   statusIds: number[]
   labelIds: number[]
+  /** The premise types that vote in apartment mode. */
+  premiseTypes: PremiseType[]
   count: CountMode
   endsAt: string
   liveResults: boolean
@@ -68,9 +71,11 @@ export interface AdminPoll {
 /** One unit's vote with its history, for admins. */
 export interface PollBallot {
   unit: string
-  houseId: number
+  /** null in person mode and for a community premise. */
+  houseId: number | null
   houseName: string
-  apartment: number
+  number: string
+  type: PremiseType
   /** The person, in person mode. */
   person: string
   options: number[]
@@ -83,8 +88,10 @@ export interface PollBallot {
 /** A unit the signed-in person may vote for, with its current vote. */
 export interface UnitBallot {
   unit: string
+  /** '' for a community premise. */
   houseName: string
-  apartment: number
+  number: string
+  type: PremiseType
   /** null: not voted yet. */
   options: number[] | null
   version: number
@@ -124,7 +131,7 @@ export interface CabinetPoll {
   myTurn: boolean
   mine: UnitBallot[]
   /** How each flat voted, in an open vote once results show. */
-  apartments?: { houseName: string; apartment: number; options: number[] }[]
+  apartments?: { houseName: string; number: string; type: PremiseType; options: number[] }[]
 }
 
 /** What an admin sets; absent fields stay as they are. ruleOption -1 removes the rule. */
@@ -138,6 +145,7 @@ export interface PollInput {
   houseIds?: number[]
   statusIds?: number[]
   labelIds?: number[]
+  premiseTypes?: PremiseType[]
   count?: CountMode
   endsAt?: string
   liveResults?: boolean
@@ -191,10 +199,10 @@ export function usePoll(id: number | null) {
   })
 }
 
-/** Which votes to list: a page, a house, an answer, an apartment number or a name. */
+/** Which votes to list: a page, a house ("common": community premises), an answer, a premise number or a name. */
 export interface BallotFilter {
   page?: number
-  house?: number
+  house?: number | 'common'
   option?: number
   q?: string
 }

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useMe } from '../../api/public'
 import {
-  useAddResidency, useDeleteResidency, useHouses, usePatchUser, useRevokeGrant, useStatuses, useUnlinkChannel, useUpdateResidency, useUserCard,
+  useAddResidency, useDeleteResidency, usePatchUser, useRevokeGrant, useStatuses, useUnlinkChannel, useUpdateResidency, useUserCard,
   type UserPatch,
 } from '../../api/admin'
 import type { AdminUser, Residency, UserCard } from '../../api/types'
@@ -26,6 +26,7 @@ import { useUserPenalties } from '../../api/penalties'
 import { LabelBadges } from './LabelBadges'
 import { LabelsModal } from './LabelsModal'
 import { ResidencyEditor } from './ResidencyEditor'
+import { premiseLabel, premisePlace } from '../../lib/premises'
 import { Copy, UserSummary } from './UserSummary'
 
 function useSaved() {
@@ -217,14 +218,13 @@ function ConnectAgent({ user }: { user: AdminUser }) {
 function Residencies({ card }: { card: UserCard }) {
   const { t } = useTranslation()
   const text = useLocalized()
-  const houses = useHouses(true)
   const statuses = useStatuses()
   const add = useAddResidency(card.user.id)
   const update = useUpdateResidency()
   const remove = useDeleteResidency()
   const saved = useSaved()
   const [editing, setEditing] = useState<number | 'new' | null>(null)
-  const lists = { houses: houses.data ?? [], statuses: statuses.data ?? [] }
+  const lists = { statuses: statuses.data ?? [] }
   const done = () => {
     setEditing(null)
     saved()
@@ -233,14 +233,16 @@ function Residencies({ card }: { card: UserCard }) {
     editing === r.id ? (
       <Table.Tr key={r.id}>
         <Table.Td colSpan={4}>
-          <ResidencyEditor {...lists} initial={r} busy={update.isPending} error={update.error}
+          <ResidencyEditor {...lists} initial={{ premiseId: r.premiseId, statusId: r.statusId, premise: { id: r.premiseId, houseId: r.houseId, houseName: r.houseName, number: r.number, type: r.type } }} busy={update.isPending} error={update.error}
             onSave={(v) => update.mutate({ id: r.id, ...v }, { onSuccess: done })} onCancel={() => setEditing(null)} />
         </Table.Td>
       </Table.Tr>
     ) : (
       <Table.Tr key={r.id}>
-        <Table.Td>{r.houseName}</Table.Td>
-        <Table.Td>{r.apartment}</Table.Td>
+        <Table.Td>{r.houseName || t('premise.common')}</Table.Td>
+        <Table.Td>
+          <Anchor component={Link} to={`/admin/premises/${r.premiseId}`}>{premiseLabel(t, r)}</Anchor>
+        </Table.Td>
         <Table.Td>{text(r.statusNames)}</Table.Td>
         <Table.Td>
           <Group gap="xs" justify="flex-end" wrap="nowrap">
@@ -251,7 +253,7 @@ function Residencies({ card }: { card: UserCard }) {
               <IconPencil size={16} />
             </ActionIcon>
             <ConfirmButton size="xs" variant="subtle" color="red" aria-label={t('admin.user.removeResidency')} title={t('admin.user.removeResidency')}
-              message={t('admin.user.removeResidencyConfirm', { house: r.houseName, n: r.apartment })} onConfirm={() => remove.mutate(r.id, { onSuccess: saved })}>
+              message={t('admin.user.removeResidencyConfirm', { place: premisePlace(t, r) })} onConfirm={() => remove.mutate(r.id, { onSuccess: saved })}>
               <IconTrash size={16} />
             </ConfirmButton>
           </Group>
@@ -276,8 +278,8 @@ function Residencies({ card }: { card: UserCard }) {
         <Table aria-label={t('admin.user.residencies')}>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>{t('register.house')}</Table.Th>
-              <Table.Th>{t('register.apartment')}</Table.Th>
+              <Table.Th>{t('admin.premises.house')}</Table.Th>
+              <Table.Th>{t('admin.user.premise')}</Table.Th>
               <Table.Th>{t('admin.user.residencyStatus')}</Table.Th>
               <Table.Th />
             </Table.Tr>

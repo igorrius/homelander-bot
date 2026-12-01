@@ -1,0 +1,92 @@
+import { Alert, Anchor, Button, Group, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
+import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { useCreatePremise, useDeletePremise, useUpdatePremise } from '../../../api/stock'
+import { premiseTypes, type Premise, type PremiseType } from '../../../api/types'
+import { useApiErrors } from '../../../lib/errors'
+import { premiseLabel } from '../../../lib/premises'
+
+/**
+ * The fields of one premise: in the floor grid's popover (or bottom sheet) and on its card.
+ * A new premise (no `premise`) starts from `defaults`; closing without saving creates nothing.
+ * `siblings` are the other premises of the house, to check the number as it is typed.
+ */
+export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved = onDone, showCardLink = true }: {
+  premise?: Premise
+  defaults: { houseId: number | null; floor: number | null; number: string; type: PremiseType }
+  siblings: Premise[]
+  onDone(): void
+  /** After the premise is removed; onDone by default. */
+  onRemoved?(): void
+  showCardLink?: boolean
+}) {
+  const { t } = useTranslation()
+  const [number, setNumber] = useState(premise?.number ?? defaults.number)
+  const [type, setType] = useState<PremiseType>(premise?.type ?? defaults.type)
+  const [floor, setFloor] = useState<number | string>(premise ? (premise.floor ?? '') : (defaults.floor ?? ''))
+  const [notes, setNotes] = useState(premise?.notes ?? '')
+  // Removing asks right here: a dialog would count as a click outside the popover and close it.
+  const [confirming, setConfirming] = useState(false)
+  const create = useCreatePremise()
+  const update = useUpdatePremise()
+  const remove = useDeletePremise()
+  const busy = create.isPending || update.isPending
+  const { message, fields } = useApiErrors(create.error ?? update.error ?? remove.error)
+  const trimmed = number.trim()
+  const taken = trimmed !== '' && siblings.some((p) => p.number === trimmed && p.id !== premise?.id)
+  const floorValue = floor === '' ? null : Number(floor)
+  const floorBad = floorValue === 0
+  const done = () => {
+    notifications.show({ message: t('admin.stock.saved'), color: 'green' })
+    onDone()
+  }
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (taken || floorBad || trimmed === '') return
+    const body = { number: trimmed, type, floor: floorValue, notes: notes.trim() }
+    if (premise) update.mutate({ id: premise.id, ...body }, { onSuccess: done })
+    else create.mutate({ houseId: defaults.houseId, ...body }, { onSuccess: done })
+  }
+  return (
+    <form onSubmit={onSubmit}>
+      <Stack gap="xs">
+        <Group grow align="flex-start" gap="xs" wrap="nowrap">
+          <TextInput label={t('admin.stock.number')} value={number} onChange={(e) => setNumber(e.currentTarget.value)} data-autofocus
+            error={taken ? t('admin.stock.numberTaken') : fields.number} maxLength={16} miw={0} />
+          <NumberInput label={t('admin.stock.floor')} value={floor} onChange={setFloor} allowDecimal={false} min={-200} max={200}
+            error={floorBad ? t('validation.out_of_range') : fields.floor} miw={0} />
+        </Group>
+        <Select label={t('admin.stock.type')} value={type} onChange={(v) => v && setType(v as PremiseType)} allowDeselect={false}
+          data={premiseTypes.map((x) => ({ value: x, label: t(`premise.type.${x}`) }))} error={fields.type}
+          comboboxProps={{ withinPortal: false }} />
+        <TextInput label={t('admin.stock.notes')} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} error={fields.notes} maxLength={500} />
+        {(message || fields.premise) && <Alert color="red" p="xs">{fields.premise ? t('admin.stock.inUse') : message}</Alert>}
+        {premise && confirming ? (
+          <Group justify="space-between" gap="xs" wrap="nowrap">
+            <Text size="sm">{t('admin.stock.removeConfirm', { label: premiseLabel(t, premise) })}</Text>
+            <Group gap="xs" wrap="nowrap">
+              <Button size="xs" variant="default" onClick={() => setConfirming(false)}>{t('common.cancel')}</Button>
+              <Button size="xs" color="red" loading={remove.isPending} onClick={() => remove.mutate(premise.id, { onSuccess: onRemoved })}>
+                {t('common.delete')}
+              </Button>
+            </Group>
+          </Group>
+        ) : (
+        <Group justify="space-between" gap="xs">
+          <Group gap="xs">
+            <Button type="submit" size="xs" loading={busy} disabled={taken || floorBad || trimmed === ''}>{t('common.save')}</Button>
+            {premise && (
+              <Button size="xs" variant="subtle" color="red" onClick={() => setConfirming(true)}>{t('common.delete')}</Button>
+            )}
+          </Group>
+          {premise && showCardLink && (
+            <Anchor component={Link} to={`/admin/premises/${premise.id}`} size="sm">{t('admin.stock.card')}</Anchor>
+          )}
+        </Group>
+        )}
+      </Stack>
+    </form>
+  )
+}

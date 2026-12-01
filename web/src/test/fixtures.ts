@@ -1,4 +1,5 @@
-import type { AdminModule, AdminPost, AdminUser, CabinetModule, CabinetPost, Chat, DataItem, DataRow, House, Label, Me, MyHome, RegisterOptions, ResidencyStatus, Site, UserCard } from '../api/types'
+import type { AdminModule, AdminPost, AdminUser, CabinetModule, CabinetPost, Chat, DataItem, DataRow, House, Label, Me, MyHome, Premise, PremiseHit, RegisterOptions, ResidencyStatus, Site, UserCard } from '../api/types'
+import type { MockRequest } from './api'
 import type { Penalty } from '../api/penalties'
 import type { AdminPoll, CabinetPoll } from '../api/polls'
 
@@ -22,12 +23,12 @@ export const statuses: ResidencyStatus[] = [
 ]
 
 export const houses: House[] = [
-  { id: 1, name: 'House A', address: '', latitude: null, longitude: null, floors: null, apartmentFrom: 1, apartmentTo: 40, sortOrder: 0, archived: false },
-  { id: 2, name: 'House B', address: '', latitude: null, longitude: null, floors: null, apartmentFrom: 41, apartmentTo: 80, sortOrder: 1, archived: false },
+  { id: 1, name: 'House A', kind: 'residential', address: '', latitude: null, longitude: null, floors: null, sortOrder: 0, archived: false, premises: 40 },
+  { id: 2, name: 'House B', kind: 'residential', address: '', latitude: null, longitude: null, floors: null, sortOrder: 1, archived: false, premises: 40 },
 ]
 
 export const registerOptions: RegisterOptions = {
-  houses: houses.map(({ id, name, apartmentFrom, apartmentTo, floors }) => ({ id, name, apartmentFrom, apartmentTo, floors })),
+  houses: houses.map(({ id, name, kind, floors }) => ({ id, name, kind, floors })),
   statuses,
 }
 
@@ -39,7 +40,7 @@ export const resident: Me = {
   locale: 'uk',
   isAdmin: false,
   isResident: true,
-  residencies: [{ id: 11, houseId: 1, houseName: 'House A', apartment: 12, statusId: 1, statusNames: statuses[0].names }],
+  residencies: [{ id: 11, premiseId: 112, number: '12', type: 'apartment', floor: 3, houseId: 1, houseName: 'House A', statusId: 1, statusNames: statuses[0].names }],
 }
 
 export const admin: Me = { ...resident, id: 1, phone: '+380500000001', firstName: 'Adam', lastName: 'Admin', isAdmin: true, isResident: false, residencies: [] }
@@ -59,16 +60,42 @@ export function userCard(over: Partial<AdminUser> = {}): UserCard {
 }
 
 /** Routes every page needs: site, register options and a guest /me. */
+/** Premises the registration search finds (synthetic). */
+export const premiseHits: PremiseHit[] = [
+  { id: 112, houseId: 1, houseName: 'House A', number: '12', type: 'apartment' },
+  { id: 120, houseId: 1, houseName: 'House A', number: '120', type: 'apartment' },
+  { id: 212, houseId: 2, houseName: 'House B', number: '12', type: 'apartment' },
+  { id: 301, houseId: null, houseName: '', number: 'П-1', type: 'parking' },
+]
+
+/** GET /register/premises: the hits whose number starts with q. */
+export const premiseSearch = (req: MockRequest) => {
+  const q = (req.query.get('q') ?? '').toLowerCase()
+  return { body: { items: q ? premiseHits.filter((p) => p.number.toLowerCase().startsWith(q)) : [] } }
+}
+
+/** A premise as admins see it (residents 0, migrated) from a search hit. */
+export function premiseOf(h: PremiseHit, over: Partial<Premise> = {}): Premise {
+  return { ...h, floor: null, notes: '', origin: 'migrated', ruleId: null, residents: 0, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z', ...over }
+}
+
+/** GET /admin/premises with q: a page of the matching premises. */
+export const adminPremiseSearch = (req: MockRequest) => {
+  const items = premiseSearch(req).body.items.map((h) => premiseOf(h))
+  return { body: { items, total: items.length } }
+}
+
 export const publicRoutes = {
   'GET /site': { body: site },
   'GET /register/options': { body: registerOptions },
+  'GET /register/premises': premiseSearch,
   'GET /me': { status: 401, body: { error: { code: 'unauthorized' } } },
 }
 
 /** The resident's "My home" in the cabinet. */
 export const myHome: MyHome = {
   telegramLinked: true,
-  homes: [{ id: 11, houseName: 'House A', address: '1 Test Street', floors: 9, apartment: 12, statusNames: statuses[0].names }],
+  homes: [{ id: 11, houseName: 'House A', address: '1 Test Street', floors: 9, number: '12', type: 'apartment', floor: 3, statusNames: statuses[0].names }],
 }
 
 /** The feed as GET /modules lists it when it is on. */
@@ -198,7 +225,7 @@ export function adminPoll(over: Partial<AdminPoll> = {}): AdminPoll {
   return {
     id: 7, question: 'Cameras in the yard?', description: '', standard: true,
     options: [{ index: 0, text: 'За' }, { index: 1, text: 'Проти' }], multiple: false, maxChoices: 0,
-    houseIds: [], statusIds: [1], labelIds: [1], count: 'apartment', endsAt: '2026-12-05T18:00:00Z',
+    houseIds: [], statusIds: [1], labelIds: [1], premiseTypes: ['apartment', 'nonresidential'], count: 'apartment', endsAt: '2026-12-05T18:00:00Z',
     liveResults: false, openVote: false, showOnSite: true, ruleOption: null, rulePercent: 0, ruleBase: 'eligible',
     state: 'open', publishedAt: '2026-11-30T10:00:00Z', closedAt: null, cancelReason: '',
     result: { counts: [3, 1], cast: 4, eligible: 10, passed: null }, houses: [{ houseId: 1, name: '1', voted: 4, eligible: 10 }],
@@ -214,6 +241,6 @@ export function cabinetPoll(over: Partial<CabinetPoll> = {}): CabinetPoll {
     multiple: false, maxChoices: 0, count: 'apartment', statuses: ['Власник'], houses: [], endsAt: '2026-12-05T18:00:00Z', state: 'open',
     closedAt: null, cancelReason: '', liveResults: false, openVote: false, voted: 4, eligible: 10, results: null,
     ruleOption: null, rulePercent: 0, ruleBase: 'eligible', myTurn: true,
-    mine: [{ unit: 'h1a3', houseName: '1', apartment: 3, options: null, version: 0, castByName: '', castByMe: false, castAt: null }], ...over,
+    mine: [{ unit: 'p3', houseName: '1', number: '3', type: 'apartment', options: null, version: 0, castByName: '', castByMe: false, castAt: null }], ...over,
   }
 }

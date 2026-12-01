@@ -5,7 +5,7 @@ import uk from '../locales/uk.json'
 import { callsTo, mockApi } from '../test/api'
 import { publicRoutes } from '../test/fixtures'
 import { currentLocation, renderApp } from '../test/render'
-import { choose } from '../test/select'
+import { choose, pickPremise } from '../test/select'
 
 type User = ReturnType<typeof renderApp>['user']
 
@@ -13,8 +13,7 @@ async function fillForm(user: User) {
   await user.type(await screen.findByLabelText(uk.register.phone), '+380500000002')
   await user.type(screen.getByLabelText(uk.register.firstName), 'Olena')
   await user.type(screen.getByLabelText(uk.register.lastName), 'Test')
-  await choose(user, uk.register.house, 'House A')
-  await choose(user, uk.register.apartment, '12')
+  await pickPremise(user, uk.register.apartment, '12', 'House A · кв. 12')
   await choose(user, uk.register.status, 'Власник')
   await user.click(screen.getByRole('checkbox', { name: uk.register.consent }))
 }
@@ -33,31 +32,29 @@ describe('RegisterPage', () => {
     await user.click(submit())
     expect(await screen.findByText(uk.register.doneTitle)).toBeInTheDocument()
     expect(callsTo(calls, 'POST /register').map((c) => c.body)).toEqual([
-      { phone: '+380500000002', firstName: 'Olena', lastName: 'Test', houseId: 1, apartment: 12, statusId: 1, consent: true, locale: 'uk' },
+      { phone: '+380500000002', firstName: 'Olena', lastName: 'Test', premiseId: 112, statusId: 1, consent: true, locale: 'uk' },
     ])
     expect(screen.getByRole('link', { name: uk.register.openBot })).toHaveAttribute('href', 'https://t.me/test_bot')
     expect(screen.getByTitle(uk.qr.title)).toBeInTheDocument()
   })
 
-  it("offers only the chosen house's apartments", async () => {
-    mockApi(publicRoutes)
+  it('finds premises by number with their house, without a house select', async () => {
+    const { calls } = mockApi(publicRoutes)
     const { user } = renderApp('/register')
-    await choose(user, uk.register.house, 'House B')
-    await user.click(screen.getByRole('combobox', { name: uk.register.apartment }))
-    expect(await screen.findByRole('option', { name: '41' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: '80' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: '40' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: '81' })).not.toBeInTheDocument()
+    const box = await screen.findByRole('combobox', { name: uk.register.apartment })
+    expect(screen.queryByRole('combobox', { name: /Будинок/ })).not.toBeInTheDocument()
+    await user.type(box, '12')
+    expect(await screen.findByRole('option', { name: 'House A · кв. 12' }, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'House B · кв. 12' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'House A · кв. 120' })).toBeInTheDocument()
+    expect(callsTo(calls, 'GET /register/premises').at(-1)?.query.get('q')).toBe('12')
   })
 
-  it('clears the apartment when the house changes', async () => {
+  it('names a community premise "Common"', async () => {
     mockApi(publicRoutes)
     const { user } = renderApp('/register')
-    await fillForm(user)
-    expect(submit()).toBeEnabled()
-    await choose(user, uk.register.house, 'House B')
-    expect(screen.getByRole('combobox', { name: uk.register.apartment })).toHaveValue('')
-    expect(submit()).toBeDisabled()
+    await user.type(await screen.findByRole('combobox', { name: uk.register.apartment }), 'п')
+    expect(await screen.findByRole('option', { name: 'Спільне · м/м П-1' }, { timeout: 2000 })).toBeInTheDocument()
   })
 
   it('keeps submit disabled until consent is given', async () => {
@@ -71,13 +68,13 @@ describe('RegisterPage', () => {
   it('shows field errors from the server', async () => {
     mockApi({
       ...publicRoutes,
-      'POST /register': { status: 422, body: { error: { code: 'validation', fields: { phone: 'invalid', apartment: 'out_of_range' } } } },
+      'POST /register': { status: 422, body: { error: { code: 'validation', fields: { phone: 'invalid', premiseId: 'taken' } } } },
     })
     const { user } = renderApp('/register')
     await fillForm(user)
     await user.click(submit())
     expect(await screen.findByText(uk.validation.invalid)).toBeInTheDocument()
-    expect(screen.getByText(uk.validation.out_of_range)).toBeInTheDocument()
+    expect(screen.getByText(uk.validation.taken)).toBeInTheDocument()
     expect(screen.getByLabelText(uk.register.phone)).toHaveAccessibleDescription(uk.validation.invalid)
     expect(screen.getByLabelText(uk.register.firstName)).toHaveValue('Olena')
   })
@@ -100,8 +97,7 @@ describe('RegisterPage', () => {
     const fillRest = async (user: User) => {
       await user.type(screen.getByLabelText(uk.register.firstName), 'Olena')
       await user.type(screen.getByLabelText(uk.register.lastName), 'Test')
-      await choose(user, uk.register.house, 'House A')
-      await choose(user, uk.register.apartment, '12')
+      await pickPremise(user, uk.register.apartment, '12', 'House A · кв. 12')
       await choose(user, uk.register.status, 'Власник')
       await user.click(screen.getByRole('checkbox', { name: uk.register.consent }))
     }

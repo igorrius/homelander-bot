@@ -1,0 +1,125 @@
+/* The grid scrolls sideways inside its card; the page never does. */
+.scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  padding-bottom: 4px;
+}
+
+.grid {
+  display: table;
+  border-collapse: separate;
+  border-spacing: 0 4px;
+}
+
+.row {
+  display: table-row;
+}
+
+/* Floor labels stay in view while the row scrolls. */
+.label {
+  display: table-cell;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 72px;
+  padding-right: 8px;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+  background: var(--mantine-color-body);
+}
+
+.cells {
+  display: table-cell;
+  white-space: nowrap;
+}
+
+/* The row without a floor holds leftovers in no order: it wraps instead of scrolling. */
+.wrap {
+  white-space: normal;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: min(100%, 960px);
+}
+
+.cell {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 40px;
+  margin-right: 4px;
+  border-radius: var(--mantine-radius-sm);
+  border: 1px solid transparent;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wrap .cell {
+  margin-right: 0;
+}
+
+.cell:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
+.active {
+  border-color: var(--mantine-primary-color-filled);
+}
+
+.count {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+/* A hand-made premise: a small corner mark. */
+.manual::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-style: solid;
+  border-width: 0 8px 8px 0;
+  border-color: transparent var(--mantine-color-red-5) transparent transparent;
+}
+
+.add {
+  border: 1px dashed var(--mantine-color-default-border);
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-md);
+}
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.swatchManual {
+  composes: swatch;
+  position: relative;
+  border: 1px solid var(--mantine-color-default-border);
+}
+
+.swatchManual::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  border-style: solid;
+  border-width: 0 7px 7px 0;
+  border-color: transparent var(--mantine-color-red-5) transparent transparent;
+}

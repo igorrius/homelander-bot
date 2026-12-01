@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
 import { myDataKey } from './publicData'
-import type { Me, RegisterOptions, Site } from './types'
+import type { Me, PremiseHit, RegisterOptions, Site } from './types'
 
 /** Query keys of the public API. Admin keys all start with 'admin' (see api/admin.ts). */
 export const qk = { site: ['site'], me: ['me'], registerOptions: ['registerOptions'] } as const
@@ -67,8 +67,7 @@ export interface Application {
   phone: string
   firstName: string
   lastName: string
-  houseId: number
-  apartment: number
+  premiseId: number
   statusId: number
   consent: boolean
   locale: string
@@ -91,4 +90,9 @@ export function useRegister() {
   return useMutation<void, ApiError, Application>({
     mutationFn: (body) => api<void>('/register', { method: 'POST', body: JSON.stringify(body) }),
   })
+}
+
+/** Premises a person can register in whose number starts with q: at most 20, never who lives there. */
+export function searchPublicPremises(q: string): Promise<PremiseHit[]> {
+  return api<{ items: PremiseHit[] }>(`/register/premises?q=${encodeURIComponent(q)}`).then((r) => r.items)
 }

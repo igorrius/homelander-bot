@@ -151,7 +151,7 @@ describe('PenaltyIssuePage', () => {
 
   it('finds a person by search', async () => {
     mockApi(routes({ 'GET /admin/penalties/people': (req) => ({ body: { items: req.query.get('q') === 'Те' ? [] : [
-      { messenger: 'telegram', externalId: '2000001', name: 'Test Person', username: 'tester', userId: 9, house: 'Будинок 1', apartment: 12, chatIds: [2] }] } }) }))
+      { messenger: 'telegram', externalId: '2000001', name: 'Test Person', username: 'tester', userId: 9, house: 'Будинок 1', premise: '12', premiseType: 'apartment', chatIds: [2] }] } }) }))
     const { user } = renderApp('/admin/modules/penalties/new')
     await user.type(await screen.findByRole('combobox', { name: uk.admin.penalties.issue.person }), 'Test')
     const option = await screen.findByRole('option', { name: /Test Person/ })
@@ -169,7 +169,7 @@ describe('PenaltyIssuePage', () => {
   })
 
   it('does not keep the chats of the previous person while the next one loads', async () => {
-    const other = { messenger: 'telegram', externalId: '2000002', name: 'Other Person', username: '', userId: null, house: '', apartment: 0, chatIds: [] }
+    const other = { messenger: 'telegram', externalId: '2000002', name: 'Other Person', username: '', userId: null, house: '', premise: '', premiseType: '' as const, chatIds: [] }
     mockApi(routes({
       'GET /admin/penalties/people': { body: { items: [other] } },
       'GET /admin/penalties/people/telegram/2000002/chats': { delay: 2000, body: { items: chats.map((c) => ({ ...c, seen: false })) } },

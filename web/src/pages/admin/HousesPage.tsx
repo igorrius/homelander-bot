@@ -59,8 +59,11 @@ export function HousesPage() {
                   </Anchor>
                 </Table.Td>
                 <Table.Td>{h.address}</Table.Td>
-                <Table.Td>{`${h.apartmentFrom}–${h.apartmentTo}`}</Table.Td>
-                <Table.Td>{h.archived && <Badge color="gray">{t('admin.houses.archived')}</Badge>}</Table.Td>
+                <Table.Td>{h.premises ?? 0}</Table.Td>
+                <Table.Td>
+                  {h.kind === 'other' && <Badge color="orange" variant="light" mr={4}>{t('premise.kind.other')}</Badge>}
+                  {h.archived && <Badge color="gray">{t('admin.houses.archived')}</Badge>}
+                </Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
-import type { AuditEntry } from './types'
+import type { AuditEntry, PremiseType } from './types'
 
 export type PenaltyKind = 'warning' | 'mute' | 'no_media' | 'kick' | 'ban' | 'delete'
 export type PenaltyState = 'pending' | 'active' | 'expired' | 'lifted' | 'lifted_in_telegram' | 'replaced' | 'failed' | 'cancelled' | 'done'
@@ -119,9 +119,10 @@ export interface PersonHit {
   name: string
   username: string
   userId: number | null
-  /** The user's first home; '' and 0 for people who are not registered. */
+  /** The user's first premise: its house and number; '' for people who are not registered. */
   house: string
-  apartment: number
+  premise: string
+  premiseType: PremiseType | ''
   /** Chats the person was seen writing in. */
   chatIds: number[]
 }

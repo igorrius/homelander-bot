@@ -17,6 +17,7 @@ import { errorText } from '../../lib/errors'
 import { validDuration } from '../../lib/durations'
 import { DurationPicker } from './DurationPicker'
 import { ModuleGate } from './ModuleOff'
+import { premiseLabel } from '../../lib/premises'
 
 type Kind = IssueInput['kind']
 const kinds: Kind[] = ['mute', 'no_media', 'warning', 'kick', 'ban']
@@ -37,7 +38,7 @@ function PersonPicker({ value, onChange, error }: { value: PersonHit | null; onC
   const byKey = new Map(hits.map((h) => [hitKey(h), h]))
   const sub = (h: PersonHit) => [
     h.username && `@${h.username}`,
-    h.userId ? h.house && t('admin.penalties.issue.flat', { house: h.house, apartment: h.apartment }) : t('admin.penalties.issue.notRegistered'),
+    h.userId ? h.premise && t('admin.penalties.issue.flat', { house: h.house || t('premise.common'), premise: premiseLabel(t, { number: h.premise, type: h.premiseType || 'apartment' }) }) : t('admin.penalties.issue.notRegistered'),
   ].filter(Boolean).join(' · ')
   return (
     <Select label={t('admin.penalties.issue.person')} placeholder={t('admin.penalties.issue.personPlaceholder')} searchable required
@@ -104,7 +105,7 @@ function usePrefill(): PersonHit | null | undefined {
   if (q.isError) return null
   const p = q.data.person
   return { messenger: p.messenger, externalId: p.externalId, name: p.name, username: p.username, userId: p.userId, house: '',
-    apartment: 0, chatIds: p.chats.map((c) => c.chatId) }
+    premise: '', premiseType: '', chatIds: p.chats.map((c) => c.chatId) }
 }
 
 function IssueForm({ initial }: { initial: PersonHit | null }) {

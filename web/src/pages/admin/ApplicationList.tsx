@@ -7,6 +7,7 @@ import type { AdminUser } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { errorText } from '../../lib/errors'
 import { formatDateTime, fullName } from '../../lib/format'
+import { premisePlace } from '../../lib/premises'
 
 function Item({ u }: { u: AdminUser }) {
   const { t, i18n } = useTranslation()
@@ -22,7 +23,7 @@ function Item({ u }: { u: AdminUser }) {
           <Group gap="xs" c="dimmed" fz="sm" wrap="wrap">
             <Text span inherit>{u.phone}</Text>
             {u.residencies.length > 0 && (
-              <Text span inherit>{u.residencies.map((r) => t('home.apartment', { house: r.houseName, n: r.apartment })).join('; ')}</Text>
+              <Text span inherit>{u.residencies.map((r) => premisePlace(t, r)).join('; ')}</Text>
             )}
             <Text span inherit>{formatDateTime(u.createdAt, i18n.language)}</Text>
           </Group>
