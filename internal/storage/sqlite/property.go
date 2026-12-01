@@ -130,9 +130,14 @@ func (r Property) OwnersByID(ctx context.Context, ids []int64) (map[int64]domain
 	return out, err
 }
 
+// OwnersByUser returns the parties linked to a user, oldest first.
+func (r Property) OwnersByUser(ctx context.Context, userID int64) ([]domain.Owner, error) {
+	return r.owners(ctx, ownerSelect+` WHERE o.user_id = ? ORDER BY o.id`, userID)
+}
+
 // --- records (ownerships and powers of attorney share the check columns)
 
-const checkCols = `state, verified_by, verified_at, reject_reason, created_by, created_at, updated_at`
+const checkCols = `state, verified_by, verified_at, reject_reason, created_by, created_at, updated_at, source`
 
 type checkScan struct {
 	verifiedBy, createdBy sql.NullInt64
@@ -140,12 +145,16 @@ type checkScan struct {
 	createdAt, updatedAt  string
 }
 
-func checkDest(state *domain.RecordState, reason *string, c *checkScan) []any {
-	return []any{state, &c.verifiedBy, &c.verifiedAt, reason, &c.createdBy, &c.createdAt, &c.updatedAt}
+func checkDest(state *domain.RecordState, reason *string, source *domain.RecordSource, c *checkScan) []any {
+	return []any{state, &c.verifiedBy, &c.verifiedAt, reason, &c.createdBy, &c.createdAt, &c.updatedAt, source}
 }
 
-func checkArgs(state domain.RecordState, by *int64, at *time.Time, reason string, createdBy *int64, createdAt, updatedAt time.Time) []any {
-	return []any{state, nullInt(by), fmtTimePtr(at), reason, nullInt(createdBy), fmtTime(createdAt), fmtTime(updatedAt)}
+func checkArgs(state domain.RecordState, by *int64, at *time.Time, reason string, createdBy *int64, createdAt, updatedAt time.Time,
+	source domain.RecordSource) []any {
+	if source == "" {
+		source = domain.RecordFromAdmin
+	}
+	return []any{state, nullInt(by), fmtTimePtr(at), reason, nullInt(createdBy), fmtTime(createdAt), fmtTime(updatedAt), source}
 }
 
 const ownershipSelect = `SELECT id, premise_id, owner_id, share_num, share_den, valid_from, valid_to, ` + checkCols + `,
@@ -173,7 +182,7 @@ func scanOwnership(s scanner) (domain.Ownership, error) {
 		c       checkScan
 	)
 	dest := append([]any{&o.ID, &o.PremiseID, &o.OwnerID, &o.Share.Num, &o.Share.Den, &o.ValidFrom, &to},
-		checkDest(&o.State, &o.RejectReason, &c)...)
+		checkDest(&o.State, &o.RejectReason, &o.Source, &c)...)
 	if err := s.Scan(append(dest, &ids)...); err != nil {
 		return o, mapErr(err)
 	}
@@ -213,9 +222,9 @@ func stamp(created, updated *time.Time) {
 func (r Property) CreateOwnership(ctx context.Context, o *domain.Ownership) error {
 	stamp(&o.CreatedAt, &o.UpdatedAt)
 	args := append([]any{o.PremiseID, o.OwnerID, o.Share.Num, o.Share.Den, o.ValidFrom, nullText(o.ValidTo)},
-		checkArgs(o.State, o.VerifiedBy, o.VerifiedAt, o.RejectReason, o.CreatedBy, o.CreatedAt, o.UpdatedAt)...)
+		checkArgs(o.State, o.VerifiedBy, o.VerifiedAt, o.RejectReason, o.CreatedBy, o.CreatedAt, o.UpdatedAt, o.Source)...)
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO ownerships (premise_id, owner_id, share_num, share_den, valid_from, valid_to, `+
-		checkCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
+		checkCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -254,6 +263,12 @@ func (r Property) OwnershipsByOwner(ctx context.Context, ownerID int64) ([]domai
 	return r.ownerships(ctx, ownershipSelect+` WHERE owner_id = ? ORDER BY valid_to IS NOT NULL, valid_from DESC, id`, ownerID)
 }
 
+// OwnershipsByUser returns the ownerships of the parties linked to a user.
+func (r Property) OwnershipsByUser(ctx context.Context, userID int64) ([]domain.Ownership, error) {
+	return r.ownerships(ctx, ownershipSelect+` WHERE owner_id IN (SELECT id FROM property_owners WHERE user_id = ?)
+		ORDER BY premise_id, valid_to IS NOT NULL, valid_from DESC, id`, userID)
+}
+
 const poaSelect = `SELECT id, premise_id, owner_id, rep_user_id, rep_name, scope, valid_from, valid_to, ` + checkCols + `,
 	(SELECT group_concat(document_id) FROM property_document_links WHERE poa_id = powers_of_attorney.id) FROM powers_of_attorney`
 
@@ -265,7 +280,7 @@ func scanPOA(s scanner) (domain.PowerOfAttorney, error) {
 		c       checkScan
 	)
 	dest := append([]any{&p.ID, &p.PremiseID, &p.OwnerID, &rep, &p.RepName, &p.Scope, &p.ValidFrom, &to},
-		checkDest(&p.State, &p.RejectReason, &c)...)
+		checkDest(&p.State, &p.RejectReason, &p.Source, &c)...)
 	if err := s.Scan(append(dest, &ids)...); err != nil {
 		return p, mapErr(err)
 	}
@@ -296,9 +311,9 @@ func (r Property) poas(ctx context.Context, q string, args ...any) ([]domain.Pow
 func (r Property) CreatePOA(ctx context.Context, p *domain.PowerOfAttorney) error {
 	stamp(&p.CreatedAt, &p.UpdatedAt)
 	args := append([]any{p.PremiseID, p.OwnerID, nullInt(p.RepUserID), p.RepName, p.Scope, p.ValidFrom, nullText(p.ValidTo)},
-		checkArgs(p.State, p.VerifiedBy, p.VerifiedAt, p.RejectReason, p.CreatedBy, p.CreatedAt, p.UpdatedAt)...)
+		checkArgs(p.State, p.VerifiedBy, p.VerifiedAt, p.RejectReason, p.CreatedBy, p.CreatedAt, p.UpdatedAt, p.Source)...)
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO powers_of_attorney (premise_id, owner_id, rep_user_id, rep_name, scope,
-		valid_from, valid_to, `+checkCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
+		valid_from, valid_to, `+checkCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -335,6 +350,20 @@ func (r Property) POAsByPremise(ctx context.Context, premiseID int64) ([]domain.
 // POAsByOwner returns the powers of attorney an owner gave.
 func (r Property) POAsByOwner(ctx context.Context, ownerID int64) ([]domain.PowerOfAttorney, error) {
 	return r.poas(ctx, poaSelect+` WHERE owner_id = ? ORDER BY valid_to IS NOT NULL, valid_to DESC, valid_from DESC, id`, ownerID)
+}
+
+// POAsByRep returns the powers of attorney a user is the representative in.
+func (r Property) POAsByRep(ctx context.Context, userID int64) ([]domain.PowerOfAttorney, error) {
+	return r.poas(ctx, poaSelect+` WHERE rep_user_id = ? ORDER BY premise_id, valid_to IS NOT NULL, valid_to DESC, valid_from DESC, id`, userID)
+}
+
+// PendingBySubmitter counts the pending records a user submitted from the cabinet.
+func (r Property) PendingBySubmitter(ctx context.Context, userID int64) (int, error) {
+	var n int
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT
+		(SELECT count(*) FROM ownerships WHERE created_by = ?1 AND source = 'cabinet' AND state = 'pending')
+		+ (SELECT count(*) FROM powers_of_attorney WHERE created_by = ?1 AND source = 'cabinet' AND state = 'pending')`, userID).Scan(&n)
+	return n, err
 }
 
 // --- queue

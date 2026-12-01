@@ -31,6 +31,15 @@ const (
 	StateRejected RecordState = "rejected"
 )
 
+// RecordSource is where a record was entered: by an admin in the panel or by a resident from the cabinet.
+type RecordSource string
+
+// Record sources.
+const (
+	RecordFromAdmin   RecordSource = "admin"
+	RecordFromCabinet RecordSource = "cabinet"
+)
+
 // DocumentKind is what a document is.
 type DocumentKind string
 
@@ -123,9 +132,11 @@ type recordCheck struct {
 	VerifiedBy   *int64
 	VerifiedAt   *time.Time
 	RejectReason string
-	CreatedBy    *int64
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// Source is where the record was entered; "" on create means RecordFromAdmin.
+	Source    RecordSource
+	CreatedBy *int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
 	// DocumentIDs are the documents linked to the record, deleted ones too (read only).
 	DocumentIDs []int64
 }
@@ -263,6 +274,8 @@ type PropertyRepo interface {
 	Owner(ctx context.Context, id int64) (Owner, error)
 	Owners(ctx context.Context, f OwnerFilter) ([]Owner, int, error)
 	OwnersByID(ctx context.Context, ids []int64) (map[int64]Owner, error)
+	// OwnersByUser returns the parties linked to a user, oldest first.
+	OwnersByUser(ctx context.Context, userID int64) ([]Owner, error)
 
 	CreateOwnership(ctx context.Context, o *Ownership) error
 	UpdateOwnership(ctx context.Context, o *Ownership) error
@@ -270,6 +283,8 @@ type PropertyRepo interface {
 	DeleteOwnership(ctx context.Context, id int64) error
 	OwnershipsByPremise(ctx context.Context, premiseID int64) ([]Ownership, error)
 	OwnershipsByOwner(ctx context.Context, ownerID int64) ([]Ownership, error)
+	// OwnershipsByUser returns the ownerships of the parties linked to a user.
+	OwnershipsByUser(ctx context.Context, userID int64) ([]Ownership, error)
 
 	CreatePOA(ctx context.Context, p *PowerOfAttorney) error
 	UpdatePOA(ctx context.Context, p *PowerOfAttorney) error
@@ -277,6 +292,10 @@ type PropertyRepo interface {
 	DeletePOA(ctx context.Context, id int64) error
 	POAsByPremise(ctx context.Context, premiseID int64) ([]PowerOfAttorney, error)
 	POAsByOwner(ctx context.Context, ownerID int64) ([]PowerOfAttorney, error)
+	// POAsByRep returns the powers of attorney a user is the representative in.
+	POAsByRep(ctx context.Context, userID int64) ([]PowerOfAttorney, error)
+	// PendingBySubmitter counts the pending records a user submitted from the cabinet.
+	PendingBySubmitter(ctx context.Context, userID int64) (int, error)
 
 	// Queue returns the pending records, the latest changed first.
 	Queue(ctx context.Context, f QueueFilter) ([]QueueEntry, int, error)

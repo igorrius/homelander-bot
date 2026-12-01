@@ -52,7 +52,7 @@
 - Test: `internal/storage/sqlite/property_test.go`
 
 **Interfaces:**
-- Produces: `type RecordSource string`; `SourceAdmin = "admin"`, `SourceCabinet = "cabinet"`; `recordCheck.Source RecordSource` (empty on create means admin); repo methods `OwnersByUser(ctx, userID) ([]Owner, error)` (oldest first), `OwnershipsByUser(ctx, userID) ([]Ownership, error)` (ownerships of parties linked to the user), `POAsByRep(ctx, userID) ([]PowerOfAttorney, error)`, `PendingBySubmitter(ctx, userID) (int, error)` (cabinet records, state pending, created_by = user).
+- Produces: `type RecordSource string`; `RecordFromAdmin = "admin"`, `RecordFromCabinet = "cabinet"`; `recordCheck.Source RecordSource` (empty on create means admin); repo methods `OwnersByUser(ctx, userID) ([]Owner, error)` (oldest first), `OwnershipsByUser(ctx, userID) ([]Ownership, error)` (ownerships of parties linked to the user), `POAsByRep(ctx, userID) ([]PowerOfAttorney, error)`, `PendingBySubmitter(ctx, userID) (int, error)` (cabinet records, state pending, created_by = user).
 
 - [ ] **Step 1:** Test `TestRecordSourceRoundTrip`: create an ownership with `Source: SourceCabinet` and a POA without a source → read back `cabinet` and `admin`; `PendingBySubmitter` counts only the cabinet pending one; `OwnershipsByUser`/`POAsByRep` return them.
 - [ ] **Step 2:** Run `go test ./internal/storage/sqlite/ -run RecordSource` → FAIL.
