@@ -19,8 +19,10 @@ const MaxImportRows = 5000
 // ImportRow is one data line of an import file as read, before it is matched
 // with the stock. A nil field is an empty cell (or a missing column).
 type ImportRow struct {
-	Line       int // line in the file; the header is line 1
-	House      string
+	Line  int // line in the file; the header is line 1
+	House string
+	// Entrance is the entrance cell as typed: a number or a name ("" = keep).
+	Entrance   string
 	Number     string
 	Floor      *int
 	Type       *PremiseType
@@ -35,6 +37,7 @@ type ImportRow struct {
 // The import's columns, by the API's field names.
 const (
 	colHouse      = "house"
+	colEntrance   = "entrance"
 	colNumber     = "number"
 	colFloor      = "floor"
 	colType       = "type"
@@ -44,20 +47,20 @@ const (
 	colNotes      = "notes"
 )
 
-var importColumns = []string{colHouse, colNumber, colFloor, colType, colAreaTotal, colAreaLiving, colRooms, colNotes}
+var importColumns = []string{colHouse, colEntrance, colNumber, colFloor, colType, colAreaTotal, colAreaLiving, colRooms, colNotes}
 
 // columnHeaders are the header names the export writes, by language; any of
 // them (and the aliases) is read back, in any case.
 var columnHeaders = map[string]map[string]string{
-	"en": {colHouse: "house", colNumber: "number", colFloor: "floor", colType: "type", colAreaTotal: "area_total",
+	"en": {colHouse: "house", colEntrance: "entrance", colNumber: "number", colFloor: "floor", colType: "type", colAreaTotal: "area_total",
 		colAreaLiving: "area_living", colRooms: "rooms", colNotes: "notes"},
-	"uk": {colHouse: "будинок", colNumber: "номер", colFloor: "поверх", colType: "тип", colAreaTotal: "загальна площа",
+	"uk": {colHouse: "будинок", colEntrance: "під'їзд", colNumber: "номер", colFloor: "поверх", colType: "тип", colAreaTotal: "загальна площа",
 		colAreaLiving: "житлова площа", colRooms: "кімнати", colNotes: "примітки"},
 }
 
 var headerAliases = map[string]string{
 	"area total": colAreaTotal, "total area": colAreaTotal, "area living": colAreaLiving, "living area": colAreaLiving,
-	"секція": colHouse, "кількість кімнат": colRooms, "загальна": colAreaTotal, "житлова": colAreaLiving,
+	"секція": colHouse, "кількість кімнат": colRooms, "підїзд": colEntrance, "entrance number": colEntrance, "номер під'їзду": colEntrance, "загальна": colAreaTotal, "житлова": colAreaLiving,
 }
 
 // typeNames are the type names the export writes, by language.
@@ -74,8 +77,16 @@ var typeAliases = map[string]PremiseType{
 	"кладова": PremiseStorage, "кв": PremiseApartment, "кв.": PremiseApartment,
 }
 
+// apostrophes are the ways people type the Ukrainian apostrophe ("під’їзд").
+var apostrophes = strings.NewReplacer("’", "'", "ʼ", "'", "`", "'", "‘", "'", "′", "'")
+
 func normHeader(s string) string {
-	return strings.Join(strings.Fields(strings.ReplaceAll(strings.ToLower(strings.TrimSpace(s)), "_", " ")), " ")
+	return normText(strings.ReplaceAll(s, "_", " "))
+}
+
+// normText lower-cases s, folds apostrophes and collapses spaces.
+func normText(s string) string {
+	return strings.Join(strings.Fields(apostrophes.Replace(strings.ToLower(strings.TrimSpace(s)))), " ")
 }
 
 func headerColumn(h string) (string, bool) {
@@ -218,7 +229,7 @@ func ParsePremiseCSV(data []byte) ([]ImportRow, error) {
 }
 
 func parseRow(line int, cell func(string) string) ImportRow {
-	row := ImportRow{Line: line, House: cell(colHouse), Number: cell(colNumber), Errors: map[string]string{}}
+	row := ImportRow{Line: line, House: cell(colHouse), Entrance: cell(colEntrance), Number: cell(colNumber), Errors: map[string]string{}}
 	if s := cell(colFloor); s != "" {
 		f, ok := parseInt(s)
 		switch {
@@ -313,7 +324,11 @@ func WritePremiseCSV(w io.Writer, lang string, ps []Premise, houseNames map[int6
 		if p.Rooms != nil {
 			rooms = strconv.Itoa(*p.Rooms)
 		}
-		if err := cw.Write([]string{houseNames[p.HouseID], p.Number, floor, typeNames[lang][p.Type],
+		entrance := ""
+		if p.EntranceNumber != 0 {
+			entrance = strconv.Itoa(p.EntranceNumber)
+		}
+		if err := cw.Write([]string{houseNames[p.HouseID], entrance, p.Number, floor, typeNames[lang][p.Type],
 			formatArea(p.AreaTotal, lang), formatArea(p.AreaLiving, lang), rooms, p.Notes}); err != nil {
 			return err
 		}

@@ -152,3 +152,10 @@ func TestWriteParseRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestParseEntranceColumn(t *testing.T) {
+	rows := parse(t, "Будинок;Під’їзд;Номер\nА;2;5\nА;;6\n")
+	if len(rows) != 2 || rows[0].Entrance != "2" || rows[1].Entrance != "" {
+		t.Errorf("rows = %+v", rows)
+	}
+}

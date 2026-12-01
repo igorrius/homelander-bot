@@ -50,7 +50,7 @@ func TestPremisesImportExport(t *testing.T) {
 	r := e.do("GET", "/api/v1/admin/premises/export.csv?lang=uk", nil, tok, "")
 	if r.Code != 200 || !strings.HasPrefix(r.Header().Get("Content-Type"), "text/csv") ||
 		!strings.Contains(r.Header().Get("Content-Disposition"), "attachment") ||
-		!strings.HasPrefix(r.Body.String(), "\ufeffбудинок;номер;") || strings.Count(r.Body.String(), "\n") != 11 {
+		!strings.HasPrefix(r.Body.String(), "\ufeffбудинок;під'їзд;номер;") || strings.Count(r.Body.String(), "\n") != 11 {
 		t.Fatalf("export = %d %v %q", r.Code, r.Header(), r.Body.String())
 	}
 	file := []byte("house;number;area_total\n1;3;45,5\n1;Н-1;10\nX;1;10\n")

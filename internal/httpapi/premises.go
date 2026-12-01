@@ -554,8 +554,17 @@ func (h handlerCtx) importPremises(w http.ResponseWriter, r *http.Request) {
 		}
 		lines = append(lines, d)
 	}
+	type newEntrance struct {
+		HouseID   int64  `json:"houseId"`
+		HouseName string `json:"houseName"`
+		Number    int    `json:"number"`
+	}
+	entrances := make([]newEntrance, 0, len(res.NewEntrances))
+	for _, x := range res.NewEntrances {
+		entrances = append(entrances, newEntrance{x.HouseID, n.houses[x.HouseID].Name, x.Number})
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"dryRun": res.DryRun, "created": res.Created, "updated": res.Updated,
-		"unchanged": res.Unchanged, "skipped": res.Skipped, "lines": lines})
+		"unchanged": res.Unchanged, "skipped": res.Skipped, "lines": lines, "newEntrances": entrances})
 }
 
 // listEntrances returns every entrance of every house, for filters and polls.

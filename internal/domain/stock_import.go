@@ -3,6 +3,8 @@ package domain
 import (
 	"context"
 	"io"
+	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -36,14 +38,23 @@ type ImportLine struct {
 	Changed []string
 }
 
+// ImportEntrance is an entrance an import creates: a number the file uses that the house lacks.
+type ImportEntrance struct {
+	HouseID   int64
+	HouseName string
+	Number    int
+}
+
 // ImportResult is an import's plan (DryRun) or what it did.
 type ImportResult struct {
-	DryRun    bool
-	Lines     []ImportLine
-	Created   int
-	Updated   int
-	Unchanged int
-	Skipped   int // lines with errors
+	DryRun bool
+	Lines  []ImportLine
+	// NewEntrances are created on Apply (in the order the file first uses them).
+	NewEntrances []ImportEntrance
+	Created      int
+	Updated      int
+	Unchanged    int
+	Skipped      int // lines with errors
 }
 
 type importKey struct {
@@ -51,12 +62,64 @@ type importKey struct {
 	number string
 }
 
+type importEntranceKey struct {
+	house  int64
+	number int
+}
+
 // importer matches the lines of one file with the stock.
 type importer struct {
-	houses   map[string]House // by lower-cased name
-	premises map[int64]map[string]Premise
-	seen     map[importKey]bool
-	s        *StockService
+	houses    map[string]House // by lower-cased name
+	premises  map[int64]map[string]Premise
+	entrances map[int64][]Entrance
+	seen      map[importKey]bool
+	created   []ImportEntrance
+	s         *StockService
+}
+
+// entranceWords are what an entrance's default name may be typed as ("під'їзд 2", "entrance 2").
+var entranceWords = []string{"під'їзд", "підїзд", "п-д", "entrance"}
+
+// entrance matches an entrance cell in a house: a number (an unknown one is
+// created on Apply), a name, or a default name. It returns the entrance's
+// number and name, or the problem: out_of_range, unknown, invalid.
+func (im *importer) entrance(ctx context.Context, house int64, cell string) (int, string, string, error) {
+	if house == 0 {
+		return 0, "", "invalid", nil
+	}
+	es, ok := im.entrances[house]
+	if !ok {
+		var err error
+		if es, err = im.s.R.Entrances.ByHouse(ctx, house); err != nil {
+			return 0, "", "", err
+		}
+		im.entrances[house] = es
+	}
+	text := normText(cell)
+	for _, w := range entranceWords {
+		if rest, ok := strings.CutPrefix(text, w); ok {
+			if _, err := strconv.Atoi(strings.TrimSpace(rest)); err == nil {
+				text = strings.TrimSpace(rest)
+			}
+		}
+	}
+	if n, err := strconv.Atoi(text); err == nil {
+		for _, e := range es {
+			if e.Number == n {
+				return e.Number, e.Name, "", nil
+			}
+		}
+		if n < 1 || n > MaxEntrance {
+			return 0, "", "out_of_range", nil
+		}
+		return n, "", "", nil
+	}
+	for _, e := range es {
+		if e.Name != "" && normText(e.Name) == text {
+			return e.Number, e.Name, "", nil
+		}
+	}
+	return 0, "", "unknown", nil
 }
 
 func (im *importer) premisesOf(ctx context.Context, house int64) (map[string]Premise, error) {
@@ -131,6 +194,25 @@ func (im *importer) plan(ctx context.Context, row ImportRow) (ImportLine, error)
 		set(colFloor, !equalIntPtr(after.Floor, row.Floor))
 		after.Floor = ptrTo(*row.Floor)
 	}
+	newEntrance := 0
+	if row.Entrance != "" && houseKnown {
+		n, name, problem, err := im.entrance(ctx, l.HouseID, row.Entrance)
+		if err != nil {
+			return l, err
+		}
+		if problem != "" {
+			l.Errors[colEntrance] = problem
+		} else {
+			set(colEntrance, after.EntranceNumber != n)
+			if after.EntranceNumber != n {
+				after.EntranceID = nil
+			}
+			after.EntranceNumber, after.EntranceName = n, name
+			if !slices.ContainsFunc(im.entrances[l.HouseID], func(e Entrance) bool { return e.Number == n }) {
+				newEntrance = n
+			}
+		}
+	}
 	if row.Type != nil {
 		set(colType, after.Type != *row.Type)
 		after.Type = *row.Type
@@ -153,7 +235,8 @@ func (im *importer) plan(ctx context.Context, row ImportRow) (ImportLine, error)
 	}
 	// An empty cell (nil above) keeps what is stored: it never clears a field.
 	checkAreas(validation(l.Errors), after)
-	if found && after.Origin != OriginManual && (after.Type != existing.Type || !equalIntPtr(after.Floor, existing.Floor)) {
+	if found && after.Origin != OriginManual && (after.Type != existing.Type || !equalIntPtr(after.Floor, existing.Floor) ||
+		after.EntranceNumber != existing.EntranceNumber) {
 		after.Origin, after.RuleID = OriginManual, nil
 	}
 	l.After = after
@@ -166,6 +249,12 @@ func (im *importer) plan(ctx context.Context, row ImportRow) (ImportLine, error)
 		l.Outcome = ImportUnchanged
 	default:
 		l.Outcome = ImportUpdate
+	}
+	if newEntrance != 0 && l.Outcome != ImportError {
+		e := ImportEntrance{HouseID: l.HouseID, HouseName: l.HouseName, Number: newEntrance}
+		if !slices.Contains(im.created, e) {
+			im.created = append(im.created, e)
+		}
 	}
 	return l, nil
 }
@@ -187,7 +276,8 @@ func (s *StockService) Import(ctx context.Context, data []byte, dryRun bool, a A
 		if err != nil {
 			return err
 		}
-		im := &importer{houses: map[string]House{}, premises: map[int64]map[string]Premise{}, seen: map[importKey]bool{}, s: s}
+		im := &importer{houses: map[string]House{}, premises: map[int64]map[string]Premise{}, entrances: map[int64][]Entrance{},
+			seen: map[importKey]bool{}, s: s}
 		for _, h := range houses {
 			im.houses[strings.ToLower(strings.TrimSpace(h.Name))] = h
 		}
@@ -209,12 +299,29 @@ func (s *StockService) Import(ctx context.Context, data []byte, dryRun bool, a A
 			}
 			res.Lines = append(res.Lines, l)
 		}
+		res.NewEntrances = im.created
 		if dryRun {
 			return nil
+		}
+		ids := map[importEntranceKey]int64{}
+		for _, ne := range im.created {
+			e := Entrance{HouseID: ne.HouseID, Number: ne.Number, SortOrder: ne.Number}
+			if err := s.R.Entrances.Create(ctx, &e); err != nil {
+				return err
+			}
+			ids[importEntranceKey{ne.HouseID, ne.Number}] = e.ID
+		}
+		for h, es := range im.entrances {
+			for _, e := range es {
+				ids[importEntranceKey{h, e.Number}] = e.ID
+			}
 		}
 		now := s.Now()
 		for i := range res.Lines {
 			l := &res.Lines[i]
+			if l.After.EntranceNumber != 0 && l.After.EntranceID == nil {
+				l.After.EntranceID = ptrTo(ids[importEntranceKey{l.After.HouseID, l.After.EntranceNumber}])
+			}
 			switch l.Outcome {
 			case ImportCreate:
 				l.After.CreatedBy, l.After.UpdatedBy, l.After.CreatedAt, l.After.UpdatedAt = a.UserID, a.UserID, now, now
@@ -229,7 +336,7 @@ func (s *StockService) Import(ctx context.Context, data []byte, dryRun bool, a A
 			}
 		}
 		if err := s.audit(ctx, a, ActPremisesImported, PremisesTarget, map[string]any{"created": res.Created,
-			"updated": res.Updated, "unchanged": res.Unchanged, "skipped": res.Skipped}); err != nil {
+			"updated": res.Updated, "unchanged": res.Unchanged, "skipped": res.Skipped, "entrances": len(res.NewEntrances)}); err != nil {
 			return err
 		}
 		return s.Refresh(ctx)
