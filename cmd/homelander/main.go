@@ -134,7 +134,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	polls := &domain.PollService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	documents := docstore.New(cfg.DocumentsDir)
-	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents}
+	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents, Limits: limits,
+		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {

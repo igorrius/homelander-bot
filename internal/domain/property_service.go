@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/igorrius/homelander-bot/internal/ratelimit"
 )
 
 // PropertyCode is the property module: who owns each premise, powers of attorney and their documents (design §10).
@@ -44,6 +46,9 @@ const (
 	ActDocumentLinked    = "document.linked"
 	ActDocumentUnlinked  = "document.unlinked"
 	ActDocumentDeleted   = "document.deleted"
+	// A resident took back their own pending submission (design §11).
+	ActOwnershipWithdrawn = "ownership.withdrawn"
+	ActPOAWithdrawn       = "poa.withdrawn"
 )
 
 // OwnerTarget is the audit target of an owner party.
@@ -72,6 +77,13 @@ type PropertyService struct {
 	RemoveBackup func(ctx context.Context, d Document) error
 	// Location is the time zone "today" is taken in; nil = the process's (TZ).
 	Location *time.Location
+	// Limits counts residents' submissions per user (design §11); nil = no limit.
+	Limits *ratelimit.Limiter
+	// Notifier tells a resident how their submission was checked; nil = nobody is told.
+	Notifier      *Notifier
+	I18n          Translator
+	DefaultLocale func(ctx context.Context) string
+	PublicURL     string
 }
 
 // Def is the property module's registry entry: on by default, no cabinet pages yet (step 4), no data items.
@@ -409,6 +421,8 @@ type OwnershipInput struct {
 	ValidTo      *string
 	ClearValidTo bool
 	DocumentIDs  []int64
+	// Source is set on create only: RecordFromCabinet for a resident's submission.
+	Source RecordSource
 }
 
 func ownershipDetails(o Ownership, owner Owner) map[string]any {
@@ -460,7 +474,7 @@ func (s *PropertyService) CreateOwnership(ctx context.Context, in OwnershipInput
 		}
 		v := validation{}
 		o := Ownership{PremiseID: in.PremiseID}
-		o.State, o.CreatedBy, o.CreatedAt = StatePending, a.UserID, s.Now()
+		o.State, o.CreatedBy, o.CreatedAt, o.Source = StatePending, a.UserID, s.Now(), in.Source
 		if in.Share == nil || !in.Share.Valid() {
 			v.add("share", "invalid")
 		} else {
@@ -653,6 +667,9 @@ func (s *PropertyService) checkOwnership(ctx context.Context, id int64, state Re
 		if err := s.audit(ctx, a, action, OwnershipTarget(id), d); err != nil {
 			return err
 		}
+		if err := s.notifyCheck(ctx, SubmitOwnership, id, o.PremiseID, o.Source, o.CreatedBy, state, o.RejectReason); err != nil {
+			return err
+		}
 		out, err = s.R.Property.Ownership(ctx, id)
 		return err
 	})
@@ -703,6 +720,9 @@ type POAInput struct {
 	ValidTo      *string
 	ClearValidTo bool
 	DocumentIDs  []int64
+	// Source is set on create only: RecordFromCabinet for a resident's submission, whose grantor may not be on
+	// record yet (the queue warns the admin).
+	Source RecordSource
 }
 
 func poaDetails(p PowerOfAttorney, owner Owner) map[string]any {
@@ -791,7 +811,7 @@ func (s *PropertyService) CreatePOA(ctx context.Context, in POAInput, a Actor) (
 		}
 		v := validation{}
 		p := PowerOfAttorney{PremiseID: in.PremiseID}
-		p.State, p.CreatedBy, p.CreatedAt = StatePending, a.UserID, s.Now()
+		p.State, p.CreatedBy, p.CreatedAt, p.Source = StatePending, a.UserID, s.Now(), in.Source
 		s.applyPOA(ctx, in, &p, v)
 		validTo(&p.ValidTo, in.ValidTo, false, p.ValidFrom, v)
 		var owner Owner
@@ -804,8 +824,10 @@ func (s *PropertyService) CreatePOA(ctx context.Context, in POAInput, a Actor) (
 				v.add("ownerId", "not_found")
 			} else if err != nil {
 				return err
-			} else if err := s.checkGrantor(ctx, in.PremiseID, owner.ID, v); err != nil {
-				return err
+			} else if in.Source != RecordFromCabinet {
+				if err := s.checkGrantor(ctx, in.PremiseID, owner.ID, v); err != nil {
+					return err
+				}
 			}
 		}
 		if err := v.err(); err != nil {
