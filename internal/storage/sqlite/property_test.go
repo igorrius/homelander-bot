@@ -228,3 +228,58 @@ func TestPendingBackupsHonoursNextAt(t *testing.T) {
 		t.Errorf("AllDocuments = %d", len(all))
 	}
 }
+
+func TestRecordSourceAndUserQueries(t *testing.T) {
+	c := newCatalog(t)
+	u := mkUser(t, c.users, "+380500000001", "Olena", "Demo")
+	other := mkUser(t, c.users, "+380500000002", "Ivan", "Sample")
+	h := c.house(t, "A", 1, 3)
+	p1, p2 := c.apt(t, h, 1).ID, c.apt(t, h, 2).ID
+	mine := domain.Owner{Kind: domain.OwnerPerson, Name: "Olena Demo", UserID: &u.ID}
+	if err := c.property().CreateOwner(ctx, &mine); err != nil {
+		t.Fatal(err)
+	}
+	stranger := c.owner(t, "Somebody Else")
+	sub := domain.Ownership{PremiseID: p1, OwnerID: mine.ID, Share: domain.Share{Num: 1, Den: 2}, ValidFrom: "2020-01-01"}
+	sub.State, sub.Source, sub.CreatedBy = domain.StatePending, domain.RecordFromCabinet, &u.ID
+	if err := c.property().CreateOwnership(ctx, &sub); err != nil {
+		t.Fatal(err)
+	}
+	adm := c.ownership(t, p1, stranger.ID, domain.Share{Num: 1, Den: 2}, "2020-01-01", domain.StatePending)
+	poa := domain.PowerOfAttorney{PremiseID: p2, OwnerID: stranger.ID, RepUserID: &u.ID, Scope: "voting", ValidFrom: "2025-01-01"}
+	poa.State, poa.Source, poa.CreatedBy = domain.StatePending, domain.RecordFromCabinet, &u.ID
+	if err := c.property().CreatePOA(ctx, &poa); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.property().Ownership(ctx, sub.ID)
+	if err != nil || got.Source != domain.RecordFromCabinet {
+		t.Fatalf("cabinet ownership = %+v, %v", got, err)
+	}
+	if got, _ := c.property().Ownership(ctx, adm.ID); got.Source != domain.RecordFromAdmin {
+		t.Fatalf("admin ownership source = %q", got.Source)
+	}
+	if got, _ := c.property().POA(ctx, poa.ID); got.Source != domain.RecordFromCabinet || got.CreatedBy == nil || *got.CreatedBy != u.ID {
+		t.Fatalf("poa = %+v", got)
+	}
+	if n, err := c.property().PendingBySubmitter(ctx, u.ID); err != nil || n != 2 {
+		t.Fatalf("PendingBySubmitter = %d, %v", n, err)
+	}
+	if n, _ := c.property().PendingBySubmitter(ctx, other.ID); n != 0 {
+		t.Fatalf("PendingBySubmitter(other) = %d", n)
+	}
+	owners, err := c.property().OwnersByUser(ctx, u.ID)
+	if err != nil || len(owners) != 1 || owners[0].ID != mine.ID {
+		t.Fatalf("OwnersByUser = %+v, %v", owners, err)
+	}
+	os, err := c.property().OwnershipsByUser(ctx, u.ID)
+	if err != nil || len(os) != 1 || os[0].ID != sub.ID {
+		t.Fatalf("OwnershipsByUser = %+v, %v", os, err)
+	}
+	ps, err := c.property().POAsByRep(ctx, u.ID)
+	if err != nil || len(ps) != 1 || ps[0].ID != poa.ID {
+		t.Fatalf("POAsByRep = %+v, %v", ps, err)
+	}
+	if ps, _ := c.property().POAsByRep(ctx, other.ID); len(ps) != 0 {
+		t.Fatalf("POAsByRep(other) = %+v", ps)
+	}
+}

@@ -36,7 +36,8 @@ const clickCell = (n) => async (page) => {
 
 /** Opens the queue item with two scanned pages. */
 async function openQueueItem(page) {
-  await page.getByTestId('queue-item').nth(2).click()
+  // Flat 96 of section 2: a contract photographed in two pages.
+  await page.getByTestId('queue-item').filter({ hasText: /\b96\b/ }).first().click()
   await page.getByTestId('queue-detail').waitFor()
   await page.waitForTimeout(500)
 }
@@ -46,6 +47,33 @@ async function importSample(page, lang) {
   await page.locator('input[type=file]').setInputFiles(new URL(`../docs/public/samples/premises-sample-${lang}.csv`, import.meta.url).pathname)
   await page.getByTestId('import-preview').waitFor({ timeout: 10000 })
   await page.waitForTimeout(300)
+}
+
+/** Opens the queue item the demo resident sent from the cabinet. */
+async function openCabinetItem(page) {
+  await page.getByTestId('queue-item').filter({ has: page.getByTestId('from-cabinet') }).first().click()
+  await page.getByTestId('queue-detail').waitFor()
+  await page.waitForTimeout(500)
+}
+
+/** Scrolls the cabinet to the demo resident's storage room: a rejected and a pending submission. */
+async function storageRoom(page) {
+  await page.locator('[data-testid^=ownership-]').last().scrollIntoViewIfNeeded()
+  // The block's title just below the sticky header.
+  await page.locator('[data-testid^=ownership-]').last().evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 90))
+  await page.waitForTimeout(400)
+}
+
+/** Opens the submit form for the storage room with two files chosen. */
+async function submitForm(page) {
+  await page.getByTestId('submit-documents').last().click()
+  const form = page.getByTestId('submit-modal')
+  await form.waitFor()
+  await form.locator('input[type=file]').setInputFiles([
+    { name: 'extract.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% sample\n'.padEnd(180000, ' ')) },
+    { name: 'page-2.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(420000) },
+  ])
+  await page.waitForTimeout(400)
 }
 
 // who: guest, admin or resident. full: the whole page, not just the first screen. act: what to do
@@ -86,6 +114,7 @@ const allShots = [
   // premise 37 (flat 17 of the first house: co-owners with 1/3 and 2/3) with its history opened.
   { name: 'admin-property-queue', path: '/admin/property', who: 'admin', size: desktop, act: openQueueItem },
   { name: 'admin-property-queue-phone', path: '/admin/property', who: 'admin', size: narrow, act: openQueueItem },
+  { name: 'admin-property-queue-cabinet', path: '/admin/property', who: 'admin', size: desktop, act: openCabinetItem },
   { name: 'admin-premise-property', path: '/admin/premises/37', who: 'admin', size: desktop,
     act: async (page) => {
       await page.getByTestId('owners-card').locator('.mantine-Accordion-control').click()
@@ -96,6 +125,8 @@ const allShots = [
   { name: 'cabinet-home', path: '/my', who: 'resident', size: phone },
   { name: 'cabinet-penalties', path: '/my/penalties', who: 'resident', size: phone },
   { name: 'cabinet-poll', path: '/my/polls/2', who: 'resident', size: phone },
+  { name: 'cabinet-property', path: '/my', who: 'resident', size: phone, act: storageRoom },
+  { name: 'cabinet-submit', path: '/my', who: 'resident', size: phone, act: submitForm },
   { name: 'register', path: '/register', who: 'guest', size: phone,
     act: async (page) => {
       const picker = page.locator('input[aria-haspopup=listbox]').first()

@@ -17,7 +17,7 @@ it is how many records wait to be checked. The premises themselves are the
 | Who | Sees |
 |---|---|
 | Admins | Everything: owners, shares, powers of attorney, documents, history, the grid coloured by ownership. |
-| Residents | Nothing of it yet. Residents sending their own documents from the cabinet comes later. |
+| Residents | In the cabinet, their own records and documents (names only) and, as a co-owner, how many owners are verified. Never other owners' names, shares or documents. See [Submissions from the cabinet](#submissions-from-the-cabinet). |
 | The site, AI-built pages, AI agents (MCP) | Nothing. Owners, shares and documents never reach the data space or MCP. |
 
 ## What is recorded
@@ -112,6 +112,38 @@ first, 10 a page. Filter it by house (**All houses**) and entrance (**All entran
 ![The queue on a phone](/screenshots/en/admin-property-queue-phone-light.webp){.shot .phone .light-only}
 ![The queue on a phone](/screenshots/en/admin-property-queue-phone-dark.webp){.shot .phone .dark-only}
 
+## Submissions from the cabinet
+
+Residents send their own papers from the cabinet: under **My home**, **Ownership documents →
+Submit** (see [Resident cabinet](cabinet.md#ownership-documents)). A submission is an ordinary record
+**To check** with its documents:
+
+- **I am an owner**: an ownership of the share the resident entered, from the date they entered,
+  for their own owner. When an admin has linked an owner to the resident, that owner is used;
+  otherwise a new person named after the resident and linked to them.
+- **Power of attorney**: the resident is the representative. The owner who gave it is the owner of
+  a record on that premise with the same name; otherwise a new owner of that name, not linked to
+  anyone. Such an owner may have no ownership record yet: the queue then says so ("…has no ownership
+  record on this premise"); check the papers and add the owner's share too.
+- 1–5 files, the same checks as an upload in the panel. The document kind is the one the resident
+  picked (a power of attorney is always **Power of attorney**).
+
+![A submission from the cabinet in the queue](/screenshots/en/admin-property-queue-cabinet-light.webp){.shot .light-only}
+![A submission from the cabinet in the queue](/screenshots/en/admin-property-queue-cabinet-dark.webp){.shot .dark-only}
+
+In the queue, a submission carries **From a resident**. Check it like any other record: compare
+it with the papers, edit what the resident got wrong, then **Verified** or **Reject…** with a
+reason the resident will understand. The bot then tells the resident the decision in their language,
+with the reason of a rejection and a button to the cabinet (when they have Telegram linked).
+
+The resident can **Withdraw** a submission while it is To check. The record is deleted
+(`ownership.withdrawn` or `poa.withdrawn` in the audit log, with the resident as the actor); its
+files stay on the premise card, not attached to any record, until an admin deletes them.
+
+Limits per resident: a premise they are registered in only, one submission per premise and kind at
+a time, no ownership submission while their ownership is verified, at most 5 submissions an hour,
+20 a day and 10 waiting at once.
+
 ## The rules
 
 - A record can be **Verified** only with at least one document.
@@ -166,6 +198,10 @@ Every change is in the audit log, with the premise:
 | Ownerships | `ownership.created`, `ownership.updated`, `ownership.verified`, `ownership.rejected`, `ownership.closed`, `ownership.deleted` |
 | Powers of attorney | `poa.created`, `poa.updated`, `poa.verified`, `poa.rejected`, `poa.closed`, `poa.deleted` |
 | Documents | `document.uploaded`, `document.linked`, `document.unlinked`, `document.deleted` |
+| Withdrawn submissions | `ownership.withdrawn`, `poa.withdrawn` |
+
+A resident's submission is logged with the resident as the actor: the owner made for them, the
+record and each uploaded file.
 
 ## Where the files live {#files}
 
@@ -184,5 +220,5 @@ How it works, what the Backups page shows and how to bring the files back:
 ## Turning it off
 
 **Settings → Modules → Property**. While it is off, the **Property** menu item, the premise card's
-Property section and the **Ownership** colouring disappear. The records and documents stay and come
+Property section, the **Ownership** colouring and the cabinet's **Ownership documents** disappear. The records and documents stay and come
 back when you turn it on again. The housing stock is not affected.

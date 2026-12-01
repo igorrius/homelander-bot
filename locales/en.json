@@ -133,6 +133,17 @@
     "via": {
       "bot": "bot",
       "site": "site"
+    },
+    "property": {
+      "verified": {
+        "ownership": "✅ Your ownership documents were checked: {{.House}}, {{.Premise}}. An admin confirmed the record.",
+        "poa": "✅ Your power of attorney was checked: {{.House}}, {{.Premise}}. An admin confirmed the record."
+      },
+      "rejected": {
+        "ownership": "❌ Your ownership documents were not accepted: {{.House}}, {{.Premise}}.\nReason: {{.Reason}}\nYou can submit the documents again in your cabinet, under “My home”.",
+        "poa": "❌ Your power of attorney was not accepted: {{.House}}, {{.Premise}}.\nReason: {{.Reason}}\nYou can submit it again in your cabinet, under “My home”."
+      },
+      "button": "Open the cabinet"
     }
   },
   "feed": {

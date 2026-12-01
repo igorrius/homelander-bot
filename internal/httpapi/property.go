@@ -75,15 +75,17 @@ type checkDTO struct {
 	VerifiedBy   *userRef           `json:"verifiedBy"`
 	VerifiedAt   *time.Time         `json:"verifiedAt"`
 	RejectReason string             `json:"rejectReason"`
-	CreatedBy    *userRef           `json:"createdBy"`
-	DocumentIDs  []int64            `json:"documentIds"`
-	CreatedAt    time.Time          `json:"createdAt"`
-	UpdatedAt    time.Time          `json:"updatedAt"`
+	// Source is where the record was entered: "admin" (the panel) or "cabinet" (a resident's submission).
+	Source      domain.RecordSource `json:"source"`
+	CreatedBy   *userRef            `json:"createdBy"`
+	DocumentIDs []int64             `json:"documentIds"`
+	CreatedAt   time.Time           `json:"createdAt"`
+	UpdatedAt   time.Time           `json:"updatedAt"`
 }
 
-func (n *namer) check(ctx context.Context, state domain.RecordState, by *int64, at *time.Time, reason string, createdBy *int64,
-	docs []int64, created, updated time.Time) checkDTO {
-	return checkDTO{State: state, VerifiedBy: n.ref(ctx, by), VerifiedAt: at, RejectReason: reason, CreatedBy: n.ref(ctx, createdBy),
+func (n *namer) check(ctx context.Context, state domain.RecordState, by *int64, at *time.Time, reason string, source domain.RecordSource,
+	createdBy *int64, docs []int64, created, updated time.Time) checkDTO {
+	return checkDTO{State: state, VerifiedBy: n.ref(ctx, by), VerifiedAt: at, RejectReason: reason, Source: source, CreatedBy: n.ref(ctx, createdBy),
 		DocumentIDs: docs, CreatedAt: created, UpdatedAt: updated}
 }
 
@@ -102,7 +104,7 @@ type ownershipDTO struct {
 func (n *namer) ownership(ctx context.Context, o domain.Ownership) ownershipDTO {
 	return ownershipDTO{ID: o.ID, PremiseID: o.PremiseID, OwnerID: o.OwnerID, Share: o.Share.String(), ShareNum: o.Share.Num,
 		ShareDen: o.Share.Den, ValidFrom: o.ValidFrom, ValidTo: o.ValidTo,
-		checkDTO: n.check(ctx, o.State, o.VerifiedBy, o.VerifiedAt, o.RejectReason, o.CreatedBy, o.DocumentIDs, o.CreatedAt, o.UpdatedAt)}
+		checkDTO: n.check(ctx, o.State, o.VerifiedBy, o.VerifiedAt, o.RejectReason, o.Source, o.CreatedBy, o.DocumentIDs, o.CreatedAt, o.UpdatedAt)}
 }
 
 type poaDTO struct {
@@ -121,7 +123,7 @@ type poaDTO struct {
 func (n *namer) poa(ctx context.Context, p domain.PowerOfAttorney) poaDTO {
 	d := poaDTO{ID: p.ID, PremiseID: p.PremiseID, OwnerID: p.OwnerID, RepUserID: p.RepUserID, RepName: p.RepName, Scope: p.Scope,
 		ValidFrom: p.ValidFrom, ValidTo: p.ValidTo,
-		checkDTO: n.check(ctx, p.State, p.VerifiedBy, p.VerifiedAt, p.RejectReason, p.CreatedBy, p.DocumentIDs, p.CreatedAt, p.UpdatedAt)}
+		checkDTO: n.check(ctx, p.State, p.VerifiedBy, p.VerifiedAt, p.RejectReason, p.Source, p.CreatedBy, p.DocumentIDs, p.CreatedAt, p.UpdatedAt)}
 	if p.RepUserID != nil {
 		d.RepUserName = n.userName(ctx, *p.RepUserID)
 	}
@@ -218,11 +220,14 @@ func (h handlerCtx) propertyQueue(w http.ResponseWriter, r *http.Request) {
 		Owner     ownerDTO      `json:"owner"`
 		Documents []documentDTO `json:"documents"`
 		Shares    sharesDTO     `json:"shares"`
+		// GrantorOwns: false for a power of attorney whose owner has no ownership record on the premise.
+		GrantorOwns bool `json:"grantorOwns"`
 	}
 	ctx := r.Context()
 	out := make([]item, 0, len(items))
 	for _, x := range items {
-		it := item{Premise: n.premise(x.Premise), Owner: n.owner(ctx, x.Owner), Documents: []documentDTO{}, Shares: toShares(x.Shares)}
+		it := item{Premise: n.premise(x.Premise), Owner: n.owner(ctx, x.Owner), Documents: []documentDTO{}, Shares: toShares(x.Shares),
+			GrantorOwns: x.GrantorOwns}
 		if x.Ownership != nil {
 			o := n.ownership(ctx, *x.Ownership)
 			it.Kind, it.Ownership = "ownership", &o
@@ -459,18 +464,18 @@ func (h handlerCtx) ownerSuggestions(w http.ResponseWriter, r *http.Request) {
 
 // recordIn is an ownership's or a power of attorney's fields; a missing one stays, "validTo": null reopens.
 type recordIn struct {
-	PremiseID   int64     `json:"premiseId"`
-	OwnerID     *int64    `json:"ownerId"`
-	NewOwner    *ownerIn  `json:"newOwner"`
-	ShareNum    *int      `json:"shareNum"`
-	ShareDen    *int      `json:"shareDen"`
-	ValidFrom   *string   `json:"validFrom"`
-	ValidTo     rawField  `json:"validTo"`
-	RepUserID   *int64    `json:"repUserId"`
-	RepName     *string   `json:"repName"`
-	Scope       *string   `json:"scope"`
-	DocumentIDs []int64   `json:"documentIds"`
-	Reason      string    `json:"reason"`
+	PremiseID   int64    `json:"premiseId"`
+	OwnerID     *int64   `json:"ownerId"`
+	NewOwner    *ownerIn `json:"newOwner"`
+	ShareNum    *int     `json:"shareNum"`
+	ShareDen    *int     `json:"shareDen"`
+	ValidFrom   *string  `json:"validFrom"`
+	ValidTo     rawField `json:"validTo"`
+	RepUserID   *int64   `json:"repUserId"`
+	RepName     *string  `json:"repName"`
+	Scope       *string  `json:"scope"`
+	DocumentIDs []int64  `json:"documentIds"`
+	Reason      string   `json:"reason"`
 }
 
 func (in recordIn) validTo(v validationFields) (*string, bool) {

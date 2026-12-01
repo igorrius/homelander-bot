@@ -91,6 +91,17 @@ async function shotsFor(demo, lang) {
   const p58 = await premiseNo(h2.id, '58')
   const p77 = await premiseNo(h2.id, '77')
   const abroad = (await api(demo, `/admin/premises/${p58.id}/property`)).ownerships[0].ownerId
+  const cabinetItem = queue.find((it) => (it.ownership ?? it.poa).source === 'cabinet')
+  // Files for the cabinet's submit form: a small PDF and a PNG.
+  const scanPDF = `${out}extract.pdf`
+  const scanPNG = `${out}photo-of-page-2.png`
+  await writeFile(scanPDF, '%PDF-1.4\n% layout check\ntrailer << >>\n%%EOF\n')
+  await writeFile(scanPNG, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'))
+  const openSubmit = async (page) => {
+    // The last premise of "My home" with Submit: the demo resident's storage room.
+    await page.getByTestId('submit-documents').last().click()
+    await page.getByTestId('submit-modal').waitFor()
+  }
   const polls = await api(demo, '/admin/polls?tab=open')
   const poll = polls.items?.[0]?.id ?? 2
   return [
@@ -249,6 +260,39 @@ async function shotsFor(demo, lang) {
     { name: 'home', who: 'guest', path: '/' },
     { name: 'cabinet', who: 'resident', path: '/my' },
     { name: 'cabinet-poll', who: 'resident', path: `/my/polls/${poll}` },
+    // Cabinet submissions (step 4): the blocks under My home, the form for an owner with two files, the form for a
+    // power of attorney, the form's errors, withdrawing, and the submission in the admin queue.
+    { name: 'cabinet-property', who: 'resident', path: '/my', popover: true,
+      act2: async (page) => {
+        await page.locator('[data-testid^=my-record-]').last().scrollIntoViewIfNeeded()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-submit-owner', who: 'resident', path: '/my', popover: true,
+      act2: async (page) => {
+        await openSubmit(page)
+        await page.getByTestId('submit-modal').locator('input[type=file]').setInputFiles([scanPDF, scanPNG])
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-submit-poa', who: 'resident', path: '/my', popover: true,
+      act2: async (page) => {
+        await openSubmit(page)
+        await page.getByTestId('submit-kind').locator('label').nth(1).click()
+        await page.getByTestId('submit-modal').locator('input[type=file]').setInputFiles([scanPDF])
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-submit-errors', who: 'resident', path: '/my', popover: true,
+      act2: async (page) => {
+        await openSubmit(page)
+        await page.getByTestId('submit-send').click()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-withdraw', who: 'resident', path: '/my', popover: true,
+      act2: async (page) => {
+        await page.getByTestId('withdraw').first().click()
+        await page.getByRole('dialog').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'property-queue-cabinet', who: 'admin', path: `/admin/property?item=${queueKey(cabinetItem)}` },
     // Last: it writes the file's valid lines (later shots of this width see house 3 with areas).
     { name: 'stock-import-applied', who: 'admin', path: '/admin/stock/import',
       act2: async (page) => {

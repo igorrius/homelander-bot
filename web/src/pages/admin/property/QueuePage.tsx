@@ -57,6 +57,16 @@ export function RecordFacts({ item }: { item: QueueItem }) {
   )
 }
 
+/** Marks a record a resident submitted from the cabinet. */
+function CabinetBadge({ size }: { size?: 'sm' }) {
+  const { t } = useTranslation()
+  return (
+    <Tooltip label={t('admin.property.fromCabinetHint')} withinPortal>
+      <Badge variant="outline" color="grape" size={size} data-testid="from-cabinet">{t('admin.property.fromCabinet')}</Badge>
+    </Tooltip>
+  )
+}
+
 /** One pending record opened: the data and the actions next to its documents. */
 function QueueDetail({ item, onDone }: { item: QueueItem; onDone(): void }) {
   const { t, i18n } = useTranslation()
@@ -77,10 +87,16 @@ function QueueDetail({ item, onDone }: { item: QueueItem; onDone(): void }) {
       <Card withBorder>
         <Stack gap="md">
           <Group justify="space-between" gap="xs">
-            <Badge variant="light">{t(`admin.property.kind.${kind}`)}</Badge>
+            <Group gap="xs">
+              <Badge variant="light">{t(`admin.property.kind.${kind}`)}</Badge>
+              {(item.ownership ?? item.poa!).source === 'cabinet' && <CabinetBadge />}
+            </Group>
             <StateBadge state="pending" />
           </Group>
           <RecordFacts item={item} />
+          {item.poa && !item.grantorOwns && (
+            <Alert color="yellow" p="xs" data-testid="grantor-warning"><Text size="sm">{t('admin.property.grantorNotOnRecord')}</Text></Alert>
+          )}
           {item.ownership && (
             <Alert color={item.shares.ok ? 'green' : item.shares.sum === '0/1' ? 'gray' : 'yellow'} p="xs">
               <Text size="sm">
@@ -128,6 +144,7 @@ function QueueRow({ item, onOpen }: { item: QueueItem; onOpen(): void }) {
         </Stack>
         <Stack gap={4} align="flex-end" style={{ flexShrink: 0 }}>
           <Badge variant="light" size="sm">{t(`admin.property.kind.${item.kind}`)}</Badge>
+          {rec.source === 'cabinet' && <CabinetBadge size="sm" />}
           <Group gap={4} c={item.documents.length ? undefined : 'red'}>
             <IconPaperclip size={14} />
             <Text size="xs">{item.documents.length}</Text>

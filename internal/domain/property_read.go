@@ -119,6 +119,9 @@ func (s *PropertyService) checkPOA(ctx context.Context, id int64, state RecordSt
 		if err := s.audit(ctx, a, action, POATarget(id), d); err != nil {
 			return err
 		}
+		if err := s.notifyCheck(ctx, SubmitPOA, id, p.PremiseID, p.Source, p.CreatedBy, state, p.RejectReason); err != nil {
+			return err
+		}
 		out, err = s.R.Property.POA(ctx, id)
 		return err
 	})
@@ -255,6 +258,9 @@ type QueueItem struct {
 	Documents []Document
 	// Shares is the premise's sum of verified shares today.
 	Shares ShareSum
+	// GrantorOwns: the owner has an ownership record on the premise (always true for an ownership). A power of
+	// attorney a resident submitted may name an owner who is not on record yet.
+	GrantorOwns bool
 }
 
 // Queue returns the records waiting for a check, the latest changed first.
@@ -297,6 +303,10 @@ func (s *PropertyService) Queue(ctx context.Context, f QueueFilter) ([]QueueItem
 			return nil, 0, err
 		}
 		it.Shares = sumOn(os, today)
+		it.GrantorOwns = e.Ownership != nil
+		for _, o := range os {
+			it.GrantorOwns = it.GrantorOwns || o.OwnerID == ownerID
+		}
 		out = append(out, it)
 	}
 	return out, total, nil

@@ -32,8 +32,49 @@ sections of modules that are on (**News** from the feed, **Polls**).
 | **Penalties** | When the person has an active penalty, an open appeal, or a penalty in the last 90 days. Leads to **My penalties**. |
 | **Community pages** | Published pages the person may read: rules, contacts, how-tos. |
 | **Install the app** | Installs the cabinet. On iPhone: **Share → Add to Home Screen**. |
-| **My home** | Each of the person's premises: house, entrance (when the house has them), number and type ("apt 512", "parking П-14"), floor, the house's floors, the total and living area and rooms (when an admin filled them in), and the residency status. Never anyone else's. |
+| **My home** | Each of the person's premises: house, entrance (when the house has them), number and type ("apt 512", "parking П-14"), floor, the house's floors, the total and living area and rooms (when an admin filled them in), and the residency status. Never anyone else's. While the [Property](property.md) module is on, each premise also has **Ownership documents** (below). |
 | **Profile** | Name, phone, whether Telegram is linked, language. Changes go through an admin. |
+
+## Ownership documents
+
+While the [Property](property.md) module is on, every premise under **My home** has an **Ownership
+documents** block. It shows:
+
+- the person's own records on that premise: **Owner · share 1/3** or **Power of attorney from …**,
+  the dates, the state (**Being checked**, **Verified**, **Rejected** with the admin's reason) and
+  the names of the files;
+- for a co-owner whose own share is verified, a count such as **Verified owners: 1 of 2**. Other
+  owners' names, shares and documents are never shown;
+- premises the person has records on but does not live in, after the homes, without **Submit**.
+
+![Ownership documents of a storage room: a rejected submission and the new one being checked](/screenshots/en/cabinet-property-light.webp){.shot .phone .light-only}
+![Ownership documents of a storage room: a rejected submission and the new one being checked](/screenshots/en/cabinet-property-dark.webp){.shot .phone .dark-only}
+
+### Submitting documents
+
+1. Press **Submit** in the premise's block.
+2. Choose **I am an owner** and fill in **Your share** (as in the document: `1/1` for the whole
+   premise, `1/2` for half), **Owner since** and **Document**. Or choose **Power of attorney** when
+   the person acts for an owner: **From whom** (the owner's full name, as in the power of attorney),
+   **What for**, **Valid from** and **Valid until** (empty: no end date).
+3. **Add files**: 1 to 5 scans or photos of the pages, PDF, JPEG, PNG or WebP, up to 10 MB each.
+4. **Send for a check**.
+
+![The submit form on a phone](/screenshots/en/cabinet-submit-light.webp){.shot .phone .light-only}
+![The submit form on a phone](/screenshots/en/cabinet-submit-dark.webp){.shot .phone .dark-only}
+
+The record appears as **Being checked** and goes to the admins'
+[verification queue](property.md#submissions-from-the-cabinet). When an admin verifies or rejects it,
+the bot sends the person a message in their language, with the reason of a rejection. After a
+rejection the person can submit the documents again.
+
+While a submission is being checked, **Withdraw** takes it back: the record leaves the queue. The
+files already sent stay with the admins, who can delete them. Nothing else can be changed from the
+cabinet: a verified record is changed only by an admin.
+
+A person can submit only for a premise they are registered in, one submission per premise at a
+time, and not as an owner when their ownership of it is already verified. At most 5 submissions an
+hour, 20 a day and 10 waiting at once.
 
 **My penalties** lists the person's penalties with status, end and reason, and lets them
 [appeal](penalties.md#appeals).

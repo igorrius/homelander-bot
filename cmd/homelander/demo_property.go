@@ -17,7 +17,8 @@ import (
 // demoPropertyText is the property module's invented owners and words in one language.
 type demoPropertyText struct {
 	coOwner, organisation, abroad, abroadNotes, seller, heirA, heirB, newcomer, noDocs, rejected string
-	oldRep, scope, billsScope, rejectReason, wrongUpload                                           string
+	oldRep, scope, billsScope, rejectReason, wrongUpload                                         string
+	rejectScan                                                                                   string
 }
 
 var demoPropertyTexts = map[string]demoPropertyText{
@@ -27,6 +28,7 @@ var demoPropertyTexts = map[string]demoPropertyText{
 		heirA: "Юрій Лисенко", heirB: "Оксана Лисенко", newcomer: "Олександр Руденко", noDocs: "Василь Петренко", rejected: "Анна Кузьменко",
 		oldRep: "Ігор Литвин", scope: "Голосування на загальних зборах", billsScope: "Отримання рахунків і листів",
 		rejectReason: "У витягу інша частка: 1/2", wrongUpload: "Помилково завантажено паспорт",
+		rejectScan: "На фото не видно номера приміщення: надішліть, будь ласка, повний витяг",
 	},
 	"en": {
 		coOwner: "Peter Collins", organisation: "Demo Market LLC", abroad: "George Sample",
@@ -34,6 +36,7 @@ var demoPropertyTexts = map[string]demoPropertyText{
 		heirA: "Robert Lane", heirB: "Alice Lane", newcomer: "Alex Rudd", noDocs: "Victor Peel", rejected: "Anna Kemp",
 		oldRep: "Ian Little", scope: "Voting at general meetings", billsScope: "Receiving bills and letters",
 		rejectReason: "The extract says a different share: 1/2", wrongUpload: "A passport uploaded by mistake",
+		rejectScan: "The photo does not show the premise number: please send the whole extract",
 	},
 }
 
@@ -270,4 +273,70 @@ func (s *seeder) property(cookie string, houses []int64, premise func(int64, str
 	q4 := poa(p31, q1.OwnerID, map[string]any{"repName": t.newcomer}, t.billsScope, "2025-09-01", "2026-08-31")
 	s.uploadDocument(cookie, p31, "poa", "poa-31.pdf", demoPDF("Power of attorney", "Premise: 31", "From: "+ascii(9), "To: "+ascii(10),
 		"Valid until 31.08.2026"), nil, []int64{q4.ID})
+}
+
+// demoFile is a file a demo resident attaches to a submission.
+type demoFile struct {
+	name string
+	data []byte
+}
+
+// submit sends a resident's ownership documents from the cabinet; it returns the new record's id.
+func (s *seeder) submit(cookie string, fields map[string]string, files ...demoFile) int64 {
+	if s.err != nil {
+		return 0
+	}
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	for k, v := range fields {
+		_ = mw.WriteField(k, v)
+	}
+	for _, f := range files {
+		fw, _ := mw.CreateFormFile("files", f.name)
+		_, _ = fw.Write(f.data)
+	}
+	_ = mw.Close()
+	const path = "/api/v1/me/property/submissions"
+	req, _ := http.NewRequest("POST", s.base+path, &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("X-Requested-With", "homelander")
+	req.Header.Set("Cookie", cookie)
+	r, err := http.DefaultClient.Do(req)
+	if err != nil {
+		s.err = err
+		return 0
+	}
+	defer func() { _ = r.Body.Close() }()
+	b, _ := io.ReadAll(r.Body)
+	if r.StatusCode >= 300 {
+		s.err = fmt.Errorf("POST %s = %d %s", path, r.StatusCode, b)
+		return 0
+	}
+	var out struct{ ID int64 }
+	_ = json.Unmarshal(b, &out)
+	return out.ID
+}
+
+// cabinetSubmissions has residents send their papers from the cabinet (design §11): the demo resident's storage
+// room was rejected once (an unreadable photo) and is waiting again with the whole extract; another resident's
+// flat was verified. The demo resident's flat 17 is her verified 1/3 from the admin side.
+func (s *seeder) cabinetSubmissions(cookie string, resident demoCookie, houses []int64, premise func(int64, string) int64, people []demoPerson) {
+	t := demoPropertyTexts[s.t.lang]
+	rc := resident.Name + "=" + resident.Value
+	storage := premise(houses[1], s.t.prefix("S-4"))
+	owner := func(premiseID int64, from string) map[string]string {
+		return map[string]string{"premiseId": fmt.Sprint(premiseID), "kind": "ownership", "shareNum": "1", "shareDen": "1",
+			"validFrom": from, "documentKind": "extract"}
+	}
+	first := s.submit(rc, owner(storage, "2022-07-14"), demoFile{"photo-extract.png", demoScan(5)})
+	s.call("POST", fmt.Sprintf("/api/v1/admin/property/ownerships/%d/reject", first), cookie, map[string]any{"reason": t.rejectScan}, nil)
+	s.submit(rc, owner(storage, "2022-07-14"),
+		demoFile{"extract-storage.pdf", demoPDF("Extract from the property register", "Premise: storage S-4", "Owner: Owner 11", "Share: 1/1")},
+		demoFile{"extract-page-2.png", demoScan(6)})
+
+	// A neighbour in flat 40 sent the contract; an admin verified it.
+	other := s.login(people[9].phone, people[9].tg)
+	flat40 := s.submit(other.Name+"="+other.Value, owner(premise(houses[0], "40"), "2016-10-03"),
+		demoFile{"contract-40.pdf", demoPDF("Purchase contract", "Premise: 40", "Buyer: Owner 12", "Date: 03.10.2016")})
+	s.call("POST", fmt.Sprintf("/api/v1/admin/property/ownerships/%d/verify", flat40), cookie, nil, nil)
 }
