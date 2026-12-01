@@ -91,12 +91,11 @@ export function SubmitModal({ opened, onClose, premiseId, title }: { opened: boo
           {kind === 'ownership' ? (
             <>
               <Group gap="md" align="flex-start" wrap="wrap">
-                <ShareInput label={t('cabinet.property.form.share')} num={num} den={den} onNum={setNum} onDen={setDen}
+                <ShareInput label={t('cabinet.property.form.share')} description={t('cabinet.property.form.shareHint')} num={num} den={den} onNum={setNum} onDen={setDen}
                   error={fields.share ?? (tried && shareBad ? t('cabinet.property.form.shareBad') : undefined)} />
                 <DayInput label={t('cabinet.property.form.ownerSince')} required value={since} miw={170} onChange={setSince}
                   error={fields.validFrom ?? (tried && !since ? t('validation.required') : undefined)} />
               </Group>
-              <Text size="xs" c="dimmed" mt={-8}>{t('cabinet.property.form.shareHint')}</Text>
               <Select label={t('cabinet.property.form.documentKind')} allowDeselect={false} value={docKind} onChange={(v) => setDocKind((v as DocumentKind) ?? 'extract')}
                 data={ownerKinds.map((k) => ({ value: k, label: t(`admin.property.documentKind.${k}`) }))} comboboxProps={{ withinPortal: true }} />
             </>

@@ -2073,7 +2073,7 @@
         "kindOwner": "I am an owner",
         "kindPoa": "Power of attorney",
         "share": "Your share",
-        "shareHint": "As in the document: 1/1 is the whole premise, 1/2 is half.",
+        "shareHint": "As in the document: 1/1 is the whole premise, 1/2 is half",
         "shareBad": "A share from 1/1 to 1/10000, the first number not above the second",
         "ownerSince": "Owner since",
         "documentKind": "Document",

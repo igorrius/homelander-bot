@@ -98,10 +98,10 @@ export function OwnershipBlock({ premise, premiseId, canSubmit, title }: {
   return (
     <Stack gap="xs" data-testid={`ownership-${premiseId}`}>
       <Divider />
-      <Group justify="space-between" gap="xs" wrap="nowrap">
-        <Group gap={6} wrap="nowrap" miw={0}>
-          <IconFileCertificate size={18} stroke={1.7} color="var(--mantine-color-teal-filled)" style={{ flexShrink: 0 }} aria-hidden />
-          <Text fw={600} truncate="end">{t('cabinet.property.title')}</Text>
+      <Group justify="space-between" gap="xs" wrap="nowrap" align="flex-start">
+        <Group gap={6} wrap="nowrap" miw={0} align="flex-start">
+          <IconFileCertificate size={18} stroke={1.7} color="var(--mantine-color-teal-filled)" style={{ flexShrink: 0, marginTop: 3 }} aria-hidden />
+          <Text fw={600} style={{ overflowWrap: 'anywhere' }}>{t('cabinet.property.title')}</Text>
         </Group>
         {canSubmit && (
           <Button size="compact-sm" variant="light" leftSection={<IconUpload size={14} />} onClick={() => setOpen(true)} style={{ flexShrink: 0 }}
