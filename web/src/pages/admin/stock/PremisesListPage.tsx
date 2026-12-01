@@ -54,7 +54,7 @@ export function PremisesListPage() {
       return next
     }, { replace: true })
   const searchLater = useDebouncedCallback((v: string) => setParam('q', v.trim() || null), 300)
-  const floorLater = useDebouncedCallback((v: number | string) => setParam('floor', v === '' || v === 0 ? null : String(v)), 300)
+  const floorLater = useDebouncedCallback((v: number | string) => setParam('floor', v === '' ? null : String(v)), 300)
   const total = list.data?.total ?? 0
   // On a phone the filters fold under a button, so the list starts on the first screen.
   const phone = useMediaQuery('(max-width: 48em)')
@@ -141,7 +141,7 @@ export function PremisesListPage() {
                     </Table.Td>
                     <Table.Td>{p.houseName || t('premise.common')}</Table.Td>
                     {withEntrances && <Table.Td style={{ whiteSpace: 'nowrap' }}>{p.entranceNumber ? entranceLabel(t, { number: p.entranceNumber, name: p.entranceName }) : '—'}</Table.Td>}
-                    <Table.Td>{p.floor ?? '—'}</Table.Td>
+                    <Table.Td>{p.floor === null ? '—' : p.floor === 0 ? t('admin.stock.groundFloor') : p.floor}</Table.Td>
                     <Table.Td>
                       <Badge variant="light" style={{ background: light(typeColor[p.type]), color: strong(typeColor[p.type]) }}>
                         {t(`premise.type.${p.type}`)}

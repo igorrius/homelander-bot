@@ -118,7 +118,7 @@ building is ever needed; it is not part of this work.
 | Field | Notes |
 |---|---|
 | `house_id` | nullable: no house = belongs to the whole community (shared boiler room, common parking) |
-| `floor` | integer, may be negative, never 0; nullable only for premises migrated without a floor |
+| `floor` | integer, may be negative; 0 is a ground floor ("цоколь", allowed since 2026-12-01, migration 21); nullable only for premises migrated without a floor |
 | `number` | text: "512", "12а", "Н-1", "П-14"; unique within its house (or within the community-level set) |
 | `type` | `apartment`, `nonresidential`, `technical`, `parking`, `storage` |
 | `sort_key` | order on the floor (derived from the number by default: numeric part, then the rest) |

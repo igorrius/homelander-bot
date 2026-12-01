@@ -112,6 +112,7 @@ describe('Housing stock', () => {
       'POST /admin/houses/1/premises/apply': (req) => ({ body: { ...plan, dryRun: (req.body as { dryRun: boolean }).dryRun } }),
     })
     const { user } = renderApp('/admin/stock/1')
+    await user.click(await screen.findByRole('button', { name: uk.admin.stock.editRules }))
     expect(await screen.findByTestId('rule-summary')).toHaveTextContent('Квартири: 2')
     await user.click(screen.getByRole('button', { name: uk.admin.stock.addRule }))
     expect(screen.getAllByTestId('rule-row')).toHaveLength(2)
@@ -132,6 +133,7 @@ describe('Housing stock', () => {
     const plan: ApplyPlan = { dryRun: true, create: [], update: [], remove: [], kept: [], newEntrances: [1, 2, 3, 4] }
     const { calls } = mockApi({ ...routes, 'POST /admin/houses/1/premises/apply': { body: plan } })
     const { user } = renderApp('/admin/stock/1')
+    await user.click(await screen.findByRole('button', { name: uk.admin.stock.editRules }))
     const row = (await screen.findAllByTestId('rule-row'))[0]
     const fill = async (label: string, value: string, nth = 0) => {
       const input = within(row).getAllByLabelText(label)[nth]
@@ -235,5 +237,42 @@ describe('Housing stock', () => {
     expect(await screen.findByRole('heading', { name: 'кв. 1' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Olena Test' })).toHaveAttribute('href', '/admin/users/5')
     expect(screen.getByText(uk.premise.origin.rule)).toBeInTheDocument()
+  })
+  it('folds saved rules into lines and opens them to edit', async () => {
+    mockApi(routes)
+    const { user } = renderApp('/admin/stock/1')
+    expect(await screen.findByTestId('rule-line')).toHaveTextContent('поверхи 1–1 · по 2')
+    expect(screen.queryByTestId('rule-row')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.admin.stock.editRules }))
+    expect(screen.getAllByTestId('rule-row')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: uk.admin.stock.collapseRules }))
+    expect(screen.queryByTestId('rule-row')).not.toBeInTheDocument()
+  })
+
+  it('marks an exception outside its rule and holds the preview until it is fixed', async () => {
+    const { calls } = mockApi(routes)
+    const { user } = renderApp('/admin/stock/1')
+    await user.click(await screen.findByRole('button', { name: uk.admin.stock.editRules }))
+    const row = screen.getAllByTestId('rule-row')[0]
+    await user.click(within(row).getByRole('button', { name: uk.admin.stock.addException }))
+    const floor = within(within(row).getByTestId('rule-exception')).getByLabelText(uk.admin.stock.floor)
+    await user.clear(floor)
+    await user.type(floor, '4')
+    expect(within(row).getByRole('alert')).toHaveTextContent(uk.admin.stock.exceptionOutside)
+    expect(row).toHaveAttribute('data-invalid', 'true')
+    expect(screen.getByTestId('rule-summary')).toHaveTextContent(uk.admin.stock.fixRows)
+    expect(screen.getByRole('button', { name: uk.admin.stock.preview })).toBeDisabled()
+    await user.clear(floor)
+    await user.type(floor, '1')
+    expect(within(row).queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: uk.admin.stock.preview })).toBeEnabled()
+    expect(callsTo(calls, 'POST /admin/houses/1/premises/apply')).toHaveLength(0)
+  })
+
+  it('names the ground floor in the grid', async () => {
+    mockApi({ ...routes, 'GET /admin/stock/1': { body: { house: houses[0], rules, entrances: [],
+      premises: [...premises, premiseOf({ id: 40, houseId: 1, houseName: 'House A', number: '0-1', type: 'apartment' }, { floor: 0, origin: 'manual' })] } } })
+    renderApp('/admin/stock/1')
+    expect(await screen.findByRole('rowheader', { name: uk.admin.stock.groundFloor })).toBeInTheDocument()
   })
 })

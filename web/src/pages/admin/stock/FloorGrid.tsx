@@ -3,7 +3,7 @@ import { useMediaQuery } from '@mantine/hooks'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { premiseTypes, type Entrance, type House, type Premise, type PremiseType } from '../../../api/types'
-import { entranceLabel, nextFreeNumber, premiseLabel } from '../../../lib/premises'
+import { entranceLabel, floorText, nextFreeNumber, premiseLabel } from '../../../lib/premises'
 import { light, registrationColor, strong, typeColor } from './colors'
 import { EntranceHeader } from './EntranceHeader'
 import classes from './FloorGrid.module.css'
@@ -27,14 +27,15 @@ interface Column {
 }
 
 /** Floors to draw, top first: every floor between the lowest and the highest (the house's own
- * floor count counts too) and one above, so "+" can start a new floor; 0 never. */
+ * floor count counts too) and one above, so "+" can start a new floor. The ground floor 0 only
+ * when something is on it, so a house with parking below has no empty "Цоколь" row. */
 function floorsOf(house: House | null, premises: Premise[]): number[] {
   const known = premises.flatMap((p) => (p.floor === null ? [] : [p.floor]))
   if (!house) return [...new Set(known)].sort((a, b) => b - a)
   const low = Math.min(1, ...known)
   const high = Math.max(house.floors ?? 0, ...known, 0) + 1
   const out: number[] = []
-  for (let f = high; f >= low; f--) if (f !== 0) out.push(f)
+  for (let f = high; f >= low; f--) if (f !== 0 || known.includes(0)) out.push(f)
   return out
 }
 
@@ -172,7 +173,7 @@ export function FloorGrid({ house, premises, entrances = [] }: { house: House | 
             )}
             {floors.map((f) => (
               <div key={f} className={classes.row} role="row">
-                <div className={classes.label} role="rowheader">{t('admin.stock.floorLabel', { n: f })}</div>
+                <div className={classes.label} role="rowheader">{floorText(t, f)}</div>
                 {columns ? (
                   columns.map((c) => (
                     <div key={c.key} className={`${classes.cells} ${classes.group}`} role="gridcell">

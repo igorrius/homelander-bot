@@ -51,12 +51,22 @@ async function wideHouse(demo) {
   return h
 }
 
+/** A house on a slope: two entrances from the ground floor 0, the second with three flats on it. */
+async function groundFloorHouse(demo) {
+  const h = await api(demo, '/admin/houses', 'POST', { name: 'Layout ground', address: '', floors: 5, sortOrder: 100 })
+  const rule = { floorFrom: 0, floorTo: 5, perFloor: 2, type: 'apartment', prefix: '', start: 1, entranceFrom: 1, entranceTo: 2,
+    exceptions: [{ entrance: 1, floor: 0, count: 0 }, { entrance: 2, floor: 0, count: 3 }] }
+  await api(demo, `/admin/houses/${h.id}/premises/apply`, 'POST', { rules: [rule] })
+  return h
+}
+
 /** The pages to check, with the ids of the demo's houses, a lived-in premise and a resident. */
 async function shotsFor(demo) {
   const houses = await api(demo, '/admin/houses')
   const byKind = (k) => houses.filter((h) => h.kind === k)
   const [h1, h2, h3, h4] = byKind('residential')
   const wide = await wideHouse(demo)
+  const ground = await groundFloorHouse(demo)
   const parking = byKind('other')[0]
   const lived = (await api(demo, '/admin/premises?occupied=true&pageSize=1')).items[0]
   const unset = (await api(demo, '/admin/premises?area=missing&pageSize=1')).items[0]
@@ -120,6 +130,15 @@ async function shotsFor(demo) {
     { name: 'stock-entrances-8-rules', who: 'admin', path: `/admin/stock/${wide.id}`, popover: true,
       act2: async (page) => {
         await page.getByTestId('entrance-ranges').scrollIntoViewIfNeeded()
+        await page.waitForTimeout(300)
+      } },
+    // The ground floor 0, and the rules opened with one exception outside its rule.
+    { name: 'stock-ground-floor', who: 'admin', path: `/admin/stock/${ground.id}` },
+    { name: 'stock-rules-error', who: 'admin', path: `/admin/stock/${ground.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('rules-edit').click()
+        await page.getByTestId('rule-exception').first().getByRole('textbox').nth(1).fill('9')
+        await page.getByTestId('rule-summary').scrollIntoViewIfNeeded()
         await page.waitForTimeout(300)
       } },
     { name: 'stock-list-entrances', who: 'admin', path: `/admin/stock/list?house=${h4.id}` },

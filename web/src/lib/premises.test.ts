@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../i18n'
 import type { PremiseRule } from '../api/types'
-import { entranceLabel, entranceRanges, generate, nextFreeNumber, premisePlace, ruleSummary } from './premises'
+import { entranceLabel, entranceRanges, generate, hasProblems, nextFreeNumber, premisePlace, ruleProblems, ruleSummary } from './premises'
 
 const at = (floor: number | null, ...numbers: string[]) => numbers.map((number) => ({ number, floor }))
 
@@ -25,13 +25,18 @@ describe('nextFreeNumber', () => {
 })
 
 describe('ruleSummary', () => {
-  it('counts floors without floor 0', () => {
+  it('counts every floor, the ground floor 0 too', () => {
     const s = ruleSummary([
       { floorFrom: -2, floorTo: -1, perFloor: 8, type: 'parking' },
       { floorFrom: -1, floorTo: 1, perFloor: 1, type: 'technical' },
       { floorFrom: 3, floorTo: 25, perFloor: 6, type: 'apartment' },
     ])
-    expect(s).toMatchObject({ parking: 16, technical: 2, apartment: 138, nonresidential: 0, storage: 0 })
+    expect(s).toMatchObject({ parking: 16, technical: 3, apartment: 138, nonresidential: 0, storage: 0 })
+  })
+  it('numbers through a ground floor exception, as the server does', () => {
+    const made = generate({ floorFrom: 0, floorTo: 2, perFloor: 2, type: 'apartment', start: 26, entranceFrom: 4, entranceTo: 4,
+      exceptions: [{ entrance: 4, floor: 0, count: 3 }] })
+    expect(made.map((m) => `${m.floor}:${m.number}`)).toEqual(['0:26', '0:27', '0:28', '1:29', '1:30', '2:31', '2:32'])
   })
   it('ignores a rule that is not filled in', () => {
     expect(ruleSummary([{ floorFrom: 5, floorTo: 2, perFloor: 4, type: 'apartment' }]).apartment).toBe(0)
@@ -83,5 +88,23 @@ describe('entrance labels', () => {
     expect(premisePlace(t, { houseName: 'Будинок 2', entranceNumber: 2, entranceName: '', number: '17', type: 'apartment' })).toBe("Будинок 2 · під'їзд 2 · кв. 17")
     expect(premisePlace(t, { houseName: 'Будинок 1', entranceNumber: 1, entranceName: 'Секція А', number: '5', type: 'apartment' })).toBe('Будинок 1 · Секція А · кв. 5')
     expect(premisePlace(t, { houseName: 'Будинок 1', number: '5', type: 'apartment' })).toBe('Будинок 1 · кв. 5')
+  })
+})
+
+describe('ruleProblems', () => {
+  const rule = { floorFrom: 1, floorTo: 5, perFloor: 2, type: 'apartment' as const, entranceFrom: 1, entranceTo: 3 }
+  it('finds nothing wrong with a good rule', () => {
+    expect(hasProblems(ruleProblems({ ...rule, exceptions: [{ entrance: 2, floor: 1, count: 1 }] }))).toBe(false)
+  })
+  it('marks exceptions outside the rule, with bad counts and twice on one place', () => {
+    const p = ruleProblems({ ...rule, exceptions: [
+      { entrance: 4, floor: 0, count: 3 }, { entrance: 1, floor: 0, count: 1 }, { entrance: 1, floor: 2, count: 101 },
+      { entrance: 2, floor: 1, count: 1 }, { entrance: 2, floor: 1, count: 0 },
+    ] })
+    expect(p.exceptions).toEqual({ 0: 'exceptionOutside', 1: 'exceptionOutside', 2: 'exceptionCountInvalid', 4: 'exceptionDuplicate' })
+  })
+  it('marks a rule with floors backwards or half an entrance range', () => {
+    expect(ruleProblems({ ...rule, floorFrom: 5, floorTo: 1 }).rule).toBe('ruleInvalid')
+    expect(ruleProblems({ ...rule, entranceTo: null }).rule).toBe('ruleInvalid')
   })
 })

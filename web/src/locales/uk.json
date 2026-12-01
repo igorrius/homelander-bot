@@ -1370,7 +1370,20 @@
       "entranceNameHint": "Порожньо — «{{label}}». Назва змінюється всюди.",
       "entranceInUse": "У під'їзді є приміщення: видалити не можна.",
       "addHereEntrance": "Додати приміщення: {{entrance}}, поверх {{floor}}",
-      "entranceRemoved": "Під'їзд видалено"
+      "entranceRemoved": "Під'їзд видалено",
+      "groundFloor": "Цоколь",
+      "editRules": "Змінити правила",
+      "collapseRules": "Згорнути",
+      "ruleLine": "{{where}}поверхи {{from}}–{{to}} · по {{per}} · {{type}} · з № {{start}}",
+      "ruleLineEntrances": "під'їзди {{from}}–{{to}} · ",
+      "ruleLineExceptions": "винятків: {{count}}",
+      "fixRows": "Виправте позначені рядки, тоді покажемо, що вийде.",
+      "ruleN": "Правило {{n}}",
+      "exceptionN": "виняток {{n}}",
+      "ruleInvalid": "Перевірте поверхи, кількість на поверсі й під'їзди правила",
+      "exceptionOutside": "Поза поверхами чи під'їздами цього правила",
+      "exceptionCountInvalid": "Від 0 до 100 приміщень",
+      "exceptionDuplicate": "Такий виняток уже є"
     },
     "premises": {
       "title": "Приміщення",
