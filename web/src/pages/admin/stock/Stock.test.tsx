@@ -1,0 +1,144 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { i18n } from '../../../i18n'
+import uk from '../../../locales/uk.json'
+import type { ApplyPlan, StockView } from '../../../api/stock'
+import type { Premise, PremiseRule } from '../../../api/types'
+import { callsTo, mockApi } from '../../../test/api'
+import { adminRoutes, adminUser, houses, premiseOf, resident } from '../../../test/fixtures'
+import { currentLocation, renderApp } from '../../../test/render'
+
+// House A: parking on −1, two apartments on floor 1, 1000 added by hand on floor 3, a migrated 99 without a floor.
+const rules: PremiseRule[] = [{ id: 5, floorFrom: 1, floorTo: 1, perFloor: 2, type: 'apartment', prefix: '', start: 1 }]
+const premises: Premise[] = [
+  premiseOf({ id: 31, houseId: 1, houseName: 'House A', number: 'П-1', type: 'parking' }, { floor: -1, origin: 'manual' }),
+  premiseOf({ id: 1, houseId: 1, houseName: 'House A', number: '1', type: 'apartment' }, { floor: 1, origin: 'rule', ruleId: 5, residents: 2 }),
+  premiseOf({ id: 2, houseId: 1, houseName: 'House A', number: '2', type: 'apartment' }, { floor: 1, origin: 'rule', ruleId: 5 }),
+  premiseOf({ id: 3, houseId: 1, houseName: 'House A', number: '1000', type: 'apartment' }, { floor: 3, origin: 'manual' }),
+  premiseOf({ id: 4, houseId: 1, houseName: 'House A', number: '99', type: 'apartment' }),
+]
+const stock: StockView = { house: { ...houses[0], floors: 2 }, rules, premises }
+const routes = {
+  ...adminRoutes,
+  'GET /admin/stock/1': { body: stock },
+  'GET /admin/stock/common': { body: { house: null, rules: [], premises: [] } },
+}
+const cell = (label: string, count: number) => i18n.t('admin.stock.cell', { label, count })
+
+describe('Housing stock', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+
+  it('opens the first house and lists the houses and "Common" as chips', async () => {
+    mockApi(routes)
+    renderApp('/admin/stock')
+    await waitFor(() => expect(currentLocation()).toBe('/admin/stock/1'))
+    expect(await screen.findByRole('radio', { name: 'House A' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'House B' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: uk.premise.common })).toBeInTheDocument()
+  })
+
+  it('draws floors top first, a row without a floor, and marks hand-made premises', async () => {
+    mockApi(routes)
+    renderApp('/admin/stock/1')
+    const grid = await screen.findByRole('grid', { name: uk.admin.stock.grid })
+    const floors = within(grid).getAllByRole('rowheader').map((r) => r.textContent)
+    expect(floors).toEqual(['Поверх 4', 'Поверх 3', 'Поверх 2', 'Поверх 1', 'Поверх -1'])
+    expect(screen.getByRole('group', { name: uk.admin.stock.noFloor })).toHaveTextContent('99')
+    expect(screen.getByRole('button', { name: cell('кв. 1000', 0) }).className).toMatch(/manual/)
+    expect(screen.getByRole('button', { name: cell('кв. 1', 2) }).className).not.toMatch(/manual/)
+  })
+
+  it('edits a premise in a popover anchored to its cell', async () => {
+    const { calls } = mockApi({ ...routes, 'PATCH /admin/premises/2': { body: { premise: premises[2], residents: [] } } })
+    const { user } = renderApp('/admin/stock/1')
+    await user.click(await screen.findByRole('button', { name: cell('кв. 2', 0) }))
+    const popover = await screen.findByTestId('premise-popover')
+    expect(within(popover).getByLabelText(uk.admin.stock.number)).toHaveValue('2')
+    expect(within(popover).getByRole('link', { name: uk.admin.stock.card })).toHaveAttribute('href', '/admin/premises/2')
+    const number = within(popover).getByLabelText(uk.admin.stock.number)
+    await user.clear(number)
+    await user.type(number, '1')
+    expect(within(popover).getByText(uk.admin.stock.numberTaken)).toBeInTheDocument()
+    expect(within(popover).getByRole('button', { name: uk.common.save })).toBeDisabled()
+    await user.type(number, 'а')
+    await user.click(within(popover).getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/premises/2')[0]?.body).toEqual({ number: '1а', type: 'apartment', floor: 1, notes: '' }))
+  })
+
+  it('"+" proposes the next free number; Esc closes without creating anything', async () => {
+    const { calls } = mockApi(routes)
+    const { user } = renderApp('/admin/stock/1')
+    await user.click(await screen.findByRole('button', { name: i18n.t('admin.stock.addHere', { floor: 1 }) }))
+    const popover = await screen.findByTestId('premise-popover')
+    expect(within(popover).getByLabelText(uk.admin.stock.number)).toHaveValue('3')
+    expect(within(popover).getByLabelText(uk.admin.stock.floor)).toHaveValue('1')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByTestId('premise-popover')).not.toBeInTheDocument())
+    expect(callsTo(calls, 'POST /admin/premises')).toHaveLength(0)
+  })
+
+  it('colours by registration on demand', async () => {
+    mockApi(routes)
+    const { user } = renderApp('/admin/stock/1')
+    await user.click(await screen.findByText(uk.admin.stock.byRegistration))
+    const legend = screen.getByTestId('grid-legend')
+    expect(within(legend).getByText(uk.admin.stock.registered)).toBeInTheDocument()
+    expect(within(legend).getByText(uk.admin.stock.emptyPremise)).toBeInTheDocument()
+  })
+
+  it('previews the rules, then applies them', async () => {
+    const plan: ApplyPlan = {
+      dryRun: true, create: [premiseOf({ id: 0, houseId: 1, houseName: 'House A', number: '3', type: 'apartment' }, { floor: 2 })],
+      update: [{ before: premises[4], after: { ...premises[4], floor: 2, origin: 'rule' } }], remove: [],
+      kept: [{ premise: premises[3], reason: 'manual' }],
+    }
+    const { calls } = mockApi({
+      ...routes,
+      'POST /admin/houses/1/premises/apply': (req) => ({ body: { ...plan, dryRun: (req.body as { dryRun: boolean }).dryRun } }),
+    })
+    const { user } = renderApp('/admin/stock/1')
+    expect(await screen.findByTestId('rule-summary')).toHaveTextContent('Квартири: 2')
+    await user.click(screen.getByRole('button', { name: uk.admin.stock.addRule }))
+    expect(screen.getAllByTestId('rule-row')).toHaveLength(2)
+    expect(screen.getByTestId('rule-summary')).toHaveTextContent('Квартири: 4')
+    await user.click(screen.getByRole('button', { name: uk.admin.stock.preview }))
+    const dialog = await screen.findByRole('dialog', { name: uk.admin.stock.previewTitle })
+    expect(within(dialog).getByTestId('preview-create')).toHaveTextContent('1')
+    expect(within(dialog).getByTestId('preview-kept')).toHaveTextContent('1')
+    await user.click(within(dialog).getByTestId('preview-kept'))
+    expect(await within(dialog).findByText(`кв. 1000 · Поверх 3 — ${uk.admin.stock.keptManual}`)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: uk.admin.stock.apply }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/houses/1/premises/apply').map((c) => (c.body as { dryRun: boolean }).dryRun)).toEqual([true, false]))
+    const sent = callsTo(calls, 'POST /admin/houses/1/premises/apply')[1].body as { rules: PremiseRule[] }
+    expect(sent.rules).toEqual([rules[0], { id: 0, floorFrom: 2, floorTo: 2, perFloor: 2, type: 'apartment', prefix: '', start: 3 }])
+  })
+
+  it('shows the community premises without rules', async () => {
+    mockApi(routes)
+    renderApp('/admin/stock/common')
+    expect(await screen.findByText(uk.admin.stock.emptyCommon)).toBeInTheDocument()
+    expect(screen.queryByText(uk.admin.stock.rules)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: uk.admin.stock.addNoFloor })).toBeInTheDocument()
+  })
+
+  it('lists premises with filters and pages', async () => {
+    const { calls } = mockApi({ ...routes, 'GET /admin/premises': { body: { items: premises, total: 120 } } })
+    const { user } = renderApp('/admin/stock/list')
+    expect(await screen.findByRole('link', { name: 'кв. 1000' })).toHaveAttribute('href', '/admin/premises/3')
+    expect(screen.getByText(i18n.t('admin.premises.total', { count: 120 }))).toBeInTheDocument()
+    await user.click(screen.getByRole('combobox', { name: uk.admin.premises.type }))
+    await user.click(await screen.findByRole('option', { name: uk.premise.type.parking }))
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/premises').at(-1)?.query.get('type')).toBe('parking'))
+    expect(callsTo(calls, 'GET /admin/premises').at(-1)?.query.get('pageSize')).toBe('50')
+  })
+
+  it('shows a premise card with its residents', async () => {
+    mockApi({ ...routes, 'GET /admin/premises/1': { body: { premise: premises[1], residents: [{ user: adminUser(), residency: resident.residencies[0] }] } } })
+    renderApp('/admin/premises/1')
+    expect(await screen.findByRole('heading', { name: 'кв. 1' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Olena Test' })).toHaveAttribute('href', '/admin/users/5')
+    expect(screen.getByText(uk.premise.origin.rule)).toBeInTheDocument()
+  })
+})

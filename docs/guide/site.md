@@ -21,7 +21,7 @@ a drawn map of the houses, and "Good to know" cards. **Community → Site → Bu
 ![Settings of the built-in home page](/screenshots/en/admin-site-light.webp){.shot .light-only}
 ![Settings of the built-in home page](/screenshots/en/admin-site-dark.webp){.shot .dark-only}
 
-The header shows **Log in** and **Register** to guests; signed-in people see their apartment, **My
+The header shows **Log in** and **Register** to guests; signed-in people see their premises, **My
 cabinet** and, for admins, **Admin panel**.
 
 ## Your own site
@@ -72,3 +72,8 @@ New items are **Admins** until you change that.
 Modules keep their own items: `feed.posts`, `pages.list`, `penalties.stats`. They are marked
 "Managed by module": you can change only who sees them, and their key prefixes are reserved. While
 a module is off its items are kept but not served.
+
+The [housing stock](stock.md) keeps `premises.stats` the same way: how many apartments,
+non-residential premises, technical rooms, parking places and storage rooms each house has, and in
+total. It is public by default, shows no numbers and nobody's occupancy, and is what AI agents see of
+the stock too. It cannot be turned off.

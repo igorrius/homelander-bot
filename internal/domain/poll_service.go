@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -53,6 +54,7 @@ type PollInput struct {
 	MaxChoices            *int
 	HouseIDs, StatusIDs   *[]int64
 	LabelIDs              *[]int64
+	PremiseTypes          *[]PremiseType
 	Count                 *CountMode
 	EndsAt                *time.Time
 	LiveResults, OpenVote *bool
@@ -154,6 +156,20 @@ func (in PollInput) apply(p *Poll) []string {
 	if in.StatusIDs != nil {
 		ids := uniqueIDs(*in.StatusIDs)
 		set("statusIds", !slices.Equal(ids, p.StatusIDs), func() { p.StatusIDs = ids })
+	}
+	if in.PremiseTypes != nil {
+		types := []PremiseType{}
+		for _, t := range PremiseTypes { // known types in their order; unknown ones are kept to be refused
+			if slices.Contains(*in.PremiseTypes, t) {
+				types = append(types, t)
+			}
+		}
+		for _, t := range *in.PremiseTypes {
+			if !t.Valid() && !slices.Contains(types, t) {
+				types = append(types, t)
+			}
+		}
+		set("premiseTypes", !slices.Equal(types, p.PremiseTypes), func() { p.PremiseTypes = types })
 	}
 	if in.LabelIDs != nil {
 		ids := uniqueIDs(*in.LabelIDs)
@@ -257,6 +273,14 @@ func (s *PollService) check(ctx context.Context, p *Poll, publishing bool) error
 	if len(p.StatusIDs) == 0 {
 		v.add("statusIds", "required")
 	}
+	for _, t := range p.PremiseTypes {
+		if !t.Valid() {
+			v.add("premiseTypes", "invalid")
+		}
+	}
+	if p.Count == CountApartment && len(p.PremiseTypes) == 0 {
+		v.add("premiseTypes", "required")
+	}
 	for _, id := range p.StatusIDs {
 		if _, err := s.R.Statuses.Get(ctx, id); errors.Is(err, ErrNotFound) {
 			v.add("statusIds", "invalid")
@@ -291,7 +315,7 @@ func (s *PollService) Create(ctx context.Context, in PollInput, a Actor) (Poll, 
 	}
 	now := s.Now()
 	p := Poll{Standard: true, Count: CountApartment, ShowOnSite: true, RuleBase: RuleOfEligible, State: PollDraft,
-		HouseIDs: []int64{}, StatusIDs: []int64{}, LabelIDs: []int64{},
+		HouseIDs: []int64{}, StatusIDs: []int64{}, LabelIDs: []int64{}, PremiseTypes: slices.Clone(DefaultVotingTypes),
 		CreatedBy: a.UserID, UpdatedBy: a.UserID, CreatedAt: now, UpdatedAt: now}
 	in.apply(&p)
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -552,11 +576,28 @@ func (s *PollService) Eligible(ctx context.Context, p Poll, userID int64) ([]Pol
 	return eligibleUnits(p, u, rs), nil
 }
 
-// eligibleUnits are the units u may vote for in p, given u's residencies.
+// eligibleUnits are the units u may vote for in p, given u's residencies:
+// in apartment mode the premises of the poll's houses, statuses and premise
+// types, by house and number. A community premise (no house) counts only in a
+// poll not limited to some houses.
 func eligibleUnits(p Poll, u User, rs []Residency) []PollUnit {
 	if !u.IsResident || u.Status != StatusActive {
 		return nil
 	}
+	types := p.PremiseTypes
+	if len(types) == 0 {
+		types = DefaultVotingTypes
+	}
+	rs = slices.Clone(rs)
+	slices.SortFunc(rs, func(a, b Residency) int {
+		if a.HouseID != b.HouseID {
+			return cmp.Compare(a.HouseID, b.HouseID)
+		}
+		if c := cmp.Compare(PremiseSortKey(a.Number), PremiseSortKey(b.Number)); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.PremiseID, b.PremiseID)
+	})
 	var units []PollUnit
 	for _, r := range rs {
 		if (len(p.HouseIDs) > 0 && !slices.Contains(p.HouseIDs, r.HouseID)) || !slices.Contains(p.StatusIDs, r.StatusID) {
@@ -565,17 +606,14 @@ func eligibleUnits(p Poll, u User, rs []Residency) []PollUnit {
 		if p.Count == CountPerson {
 			return []PollUnit{{UserID: u.ID}}
 		}
-		unit := PollUnit{HouseID: r.HouseID, Apartment: r.Apartment}
+		if !slices.Contains(types, r.PremiseType) {
+			continue
+		}
+		unit := PollUnit{PremiseID: r.PremiseID}
 		if !slices.Contains(units, unit) {
 			units = append(units, unit)
 		}
 	}
-	slices.SortFunc(units, func(a, b PollUnit) int {
-		if a.HouseID != b.HouseID {
-			return int(a.HouseID - b.HouseID)
-		}
-		return a.Apartment - b.Apartment
-	})
 	return units
 }
 
@@ -764,8 +802,12 @@ func maskOptions(mask uint16) []int {
 // UnitBallot is one unit a person may vote for, with its ballot (nil when
 // it has not voted) and who cast it.
 type UnitBallot struct {
-	Unit       PollUnit
-	HouseName  string // "" in person mode
+	Unit PollUnit
+	// HouseName, Number and Type describe the premise in apartment mode;
+	// HouseName is "" for a community premise.
+	HouseName  string
+	Number     string
+	Type       PremiseType
 	Ballot     *Ballot
 	CastByName string
 	// ByOther says the ballot was cast by someone other than the person viewing it.
@@ -799,12 +841,19 @@ func (s *PollService) MyBallots(ctx context.Context, pollID, userID int64) ([]Un
 
 func (s *PollService) unitBallot(ctx context.Context, pollID int64, u PollUnit) (UnitBallot, error) {
 	ub := UnitBallot{Unit: u}
-	if u.HouseID != 0 {
-		h, err := s.R.Houses.Get(ctx, u.HouseID)
+	if u.PremiseID != 0 {
+		p, err := s.R.Premises.Get(ctx, u.PremiseID)
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return ub, err
 		}
-		ub.HouseName = h.Name
+		ub.Number, ub.Type = p.Number, p.Type
+		if p.HouseID != 0 {
+			h, err := s.R.Houses.Get(ctx, p.HouseID)
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				return ub, err
+			}
+			ub.HouseName = h.Name
+		}
 	}
 	b, err := s.R.Polls.Ballot(ctx, pollID, u.Key())
 	if errors.Is(err, ErrNotFound) {

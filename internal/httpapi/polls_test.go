@@ -13,7 +13,7 @@ import (
 func pollUser(t *testing.T, e *apiEnv, phone string, apt int, st domain.ResidencyStatus) (domain.User, string) {
 	t.Helper()
 	u := e.mkUser(phone)
-	r := domain.Residency{UserID: u.ID, HouseID: e.house.ID, Apartment: apt, StatusID: st.ID, CreatedAt: e.now}
+	r := domain.Residency{UserID: u.ID, PremiseID: e.apt(e.house, apt), StatusID: st.ID, CreatedAt: e.now}
 	if err := e.r.Residencies.Create(ctx, &r); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestPollCabinetVisibilityAndVote(t *testing.T) {
 	if r.Code != 200 || len(r.json()["mine"].([]any)) != 0 || r.json()["results"] != nil || r.json()["apartments"] != nil {
 		t.Fatalf("tenant detail = %d %s", r.Code, r.Body)
 	}
-	unit := fmt.Sprintf("h%da5", e.house.ID)
+	unit := fmt.Sprintf("p%d", e.apt(e.house, 5))
 	if r := e.do("POST", path+"/vote", map[string]any{"unit": unit, "options": []int{0}, "version": 0}, tenTok, ""); r.Code != 403 {
 		t.Fatalf("tenant vote = %d %s", r.Code, r.Body)
 	}
@@ -163,7 +163,7 @@ func TestPollCabinetAfterEndsAt(t *testing.T) {
 	if r.Code != 200 || len(r.json()["mine"].([]any)) != 0 || r.json()["myTurn"] != false {
 		t.Fatalf("overdue poll offers voting: %s", r.Body)
 	}
-	unit := fmt.Sprintf("h%da5", e.house.ID)
+	unit := fmt.Sprintf("p%d", e.apt(e.house, 5))
 	if r := e.do("POST", fmt.Sprintf("/api/v1/polls/%d/vote", id), map[string]any{"unit": unit, "options": []int{0}, "version": 0}, res, ""); r.Code != 409 ||
 		r.errCode() != "poll_closed" {
 		t.Fatalf("late vote = %d %s", r.Code, r.Body)
@@ -172,10 +172,7 @@ func TestPollCabinetAfterEndsAt(t *testing.T) {
 
 func TestPollBallotsPagedAndFiltered(t *testing.T) {
 	e, tok := adminEnv(t)
-	other := domain.House{Name: "2", ApartmentFrom: 1, ApartmentTo: 10}
-	if err := e.r.Houses.Create(ctx, &other); err != nil {
-		t.Fatal(err)
-	}
+	other := e.mkHouse("2", 1, 10)
 	id := newPoll(t, e, tok, map[string]any{"houseIds": []int64{}})
 	for apt := 1; apt <= 7; apt++ {
 		house, phone := e.house, fmt.Sprintf("+38050222000%d", apt)
@@ -183,20 +180,20 @@ func TestPollBallotsPagedAndFiltered(t *testing.T) {
 			house = other
 		}
 		u := e.mkUser(phone)
-		if err := e.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, HouseID: house.ID, Apartment: apt, StatusID: e.owner.ID, CreatedAt: e.now}); err != nil {
+		if err := e.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, PremiseID: e.apt(house, apt), StatusID: e.owner.ID, CreatedAt: e.now}); err != nil {
 			t.Fatal(err)
 		}
 		mask := uint16(1)
 		if apt%2 == 0 {
 			mask = 2
 		}
-		if _, err := e.api.Polls.Cast(ctx, id, u.ID, domain.PollUnit{HouseID: house.ID, Apartment: apt}, mask, 0, "cabinet"); err != nil {
+		if _, err := e.api.Polls.Cast(ctx, id, u.ID, domain.PollUnit{PremiseID: e.apt(house, apt)}, mask, 0, "cabinet"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	base := fmt.Sprintf("/api/v1/admin/polls/%d/ballots", id)
 	list, total := items(t, e.do("GET", base+"?pageSize=3&page=2", nil, tok, ""))
-	if total != 7 || len(list) != 3 || list[0].(map[string]any)["apartment"] != float64(4) {
+	if total != 7 || len(list) != 3 || list[0].(map[string]any)["number"] != "4" {
 		t.Fatalf("page 2 = %v of %v", list, total)
 	}
 	list, total = items(t, e.do("GET", fmt.Sprintf("%s?house=%d", base, other.ID), nil, tok, ""))
@@ -208,7 +205,7 @@ func TestPollBallotsPagedAndFiltered(t *testing.T) {
 		t.Fatalf("option filter = %v of %v", list, total)
 	}
 	list, total = items(t, e.do("GET", base+"?q=6", nil, tok, ""))
-	if total != 1 || list[0].(map[string]any)["apartment"] != float64(6) {
+	if total != 1 || list[0].(map[string]any)["number"] != "6" {
 		t.Fatalf("search = %v", list)
 	}
 }

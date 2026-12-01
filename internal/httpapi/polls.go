@@ -49,43 +49,44 @@ type pollResultDTO struct {
 }
 
 type houseTurnoutDTO struct {
-	HouseID  int64  `json:"houseId"`
+	HouseID  *int64 `json:"houseId"` // null: community premises
 	Name     string `json:"name"`
 	Voted    int    `json:"voted"`
 	Eligible int    `json:"eligible"`
 }
 
 type adminPollDTO struct {
-	ID           int64             `json:"id"`
-	Question     string            `json:"question"`
-	Description  string            `json:"description"`
-	Standard     bool              `json:"standard"`
-	Options      []pollOptionDTO   `json:"options"`
-	Multiple     bool              `json:"multiple"`
-	MaxChoices   int               `json:"maxChoices"`
-	HouseIDs     []int64           `json:"houseIds"`
-	StatusIDs    []int64           `json:"statusIds"`
-	LabelIDs     []int64           `json:"labelIds"`
-	Count        domain.CountMode  `json:"count"`
-	EndsAt       time.Time         `json:"endsAt"`
-	LiveResults  bool              `json:"liveResults"`
-	OpenVote     bool              `json:"openVote"`
-	ShowOnSite   bool              `json:"showOnSite"`
-	RuleOption   *int              `json:"ruleOption"`
-	RulePercent  int               `json:"rulePercent"`
-	RuleBase     domain.RuleBase   `json:"ruleBase"`
-	State        domain.PollState  `json:"state"`
-	PublishedAt  *time.Time        `json:"publishedAt"`
-	ClosedAt     *time.Time        `json:"closedAt"`
-	CancelReason string            `json:"cancelReason"`
-	Result       *pollResultDTO    `json:"result"`
-	Houses       []houseTurnoutDTO `json:"houses,omitempty"`
-	CreatedAt    time.Time         `json:"createdAt"`
-	UpdatedAt    time.Time         `json:"updatedAt"`
-	CreatedBy    *userRef          `json:"createdBy"`
-	UpdatedBy    *userRef          `json:"updatedBy"`
-	Delivery     deliveryCountDTO  `json:"delivery"`
-	Deliveries   []deliveryDTO     `json:"deliveries,omitempty"`
+	ID           int64                `json:"id"`
+	Question     string               `json:"question"`
+	Description  string               `json:"description"`
+	Standard     bool                 `json:"standard"`
+	Options      []pollOptionDTO      `json:"options"`
+	Multiple     bool                 `json:"multiple"`
+	MaxChoices   int                  `json:"maxChoices"`
+	HouseIDs     []int64              `json:"houseIds"`
+	StatusIDs    []int64              `json:"statusIds"`
+	LabelIDs     []int64              `json:"labelIds"`
+	PremiseTypes []domain.PremiseType `json:"premiseTypes"`
+	Count        domain.CountMode     `json:"count"`
+	EndsAt       time.Time            `json:"endsAt"`
+	LiveResults  bool                 `json:"liveResults"`
+	OpenVote     bool                 `json:"openVote"`
+	ShowOnSite   bool                 `json:"showOnSite"`
+	RuleOption   *int                 `json:"ruleOption"`
+	RulePercent  int                  `json:"rulePercent"`
+	RuleBase     domain.RuleBase      `json:"ruleBase"`
+	State        domain.PollState     `json:"state"`
+	PublishedAt  *time.Time           `json:"publishedAt"`
+	ClosedAt     *time.Time           `json:"closedAt"`
+	CancelReason string               `json:"cancelReason"`
+	Result       *pollResultDTO       `json:"result"`
+	Houses       []houseTurnoutDTO    `json:"houses,omitempty"`
+	CreatedAt    time.Time            `json:"createdAt"`
+	UpdatedAt    time.Time            `json:"updatedAt"`
+	CreatedBy    *userRef             `json:"createdBy"`
+	UpdatedBy    *userRef             `json:"updatedBy"`
+	Delivery     deliveryCountDTO     `json:"delivery"`
+	Deliveries   []deliveryDTO        `json:"deliveries,omitempty"`
 }
 
 // userLocale is the language to show a signed-in person texts in.
@@ -115,7 +116,8 @@ func (h handlerCtx) toAdminPoll(r *http.Request, n *namer, p domain.Poll, detail
 	ctx := r.Context()
 	d := adminPollDTO{ID: p.ID, Question: p.Question, Description: p.Description, Standard: p.Standard,
 		Options: h.pollOptions(h.userLocale(r), p), Multiple: p.Multiple, MaxChoices: p.MaxChoices,
-		HouseIDs: ids(p.HouseIDs), StatusIDs: ids(p.StatusIDs), LabelIDs: ids(p.LabelIDs), Count: p.Count, EndsAt: p.EndsAt,
+		HouseIDs: ids(p.HouseIDs), StatusIDs: ids(p.StatusIDs), LabelIDs: ids(p.LabelIDs), PremiseTypes: premiseTypes(p.PremiseTypes),
+		Count: p.Count, EndsAt: p.EndsAt,
 		LiveResults: p.LiveResults, OpenVote: p.OpenVote, ShowOnSite: p.ShowOnSite, RuleOption: p.RuleOption,
 		RulePercent: p.RulePercent, RuleBase: p.RuleBase, State: p.State, PublishedAt: p.PublishedAt, ClosedAt: p.ClosedAt,
 		CancelReason: p.CancelReason, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
@@ -167,7 +169,7 @@ func (h handlerCtx) toAdminPoll(r *http.Request, n *namer, p domain.Poll, detail
 			return d, err
 		}
 		for _, t := range turnout {
-			d.Houses = append(d.Houses, houseTurnoutDTO{t.HouseID, n.houses[t.HouseID].Name, t.Voted, t.Eligible})
+			d.Houses = append(d.Houses, houseTurnoutDTO{houseRef(t.HouseID), n.houses[t.HouseID].Name, t.Voted, t.Eligible})
 		}
 	}
 	return d, nil
@@ -213,20 +215,22 @@ func (h handlerCtx) listPolls(w http.ResponseWriter, r *http.Request) {
 
 // pollIn is a poll's settings in a request; absent fields stay as they are.
 type pollIn struct {
-	Question    *string           `json:"question"`
-	Description *string           `json:"description"`
-	Standard    *bool             `json:"standard"`
-	Options     *[]string         `json:"options"`
-	Multiple    *bool             `json:"multiple"`
-	MaxChoices  *int              `json:"maxChoices"`
-	HouseIDs    *[]int64          `json:"houseIds"`
-	StatusIDs   *[]int64          `json:"statusIds"`
-	LabelIDs    *[]int64          `json:"labelIds"`
-	Count       *domain.CountMode `json:"count"`
-	EndsAt      *time.Time        `json:"endsAt"`
-	LiveResults *bool             `json:"liveResults"`
-	OpenVote    *bool             `json:"openVote"`
-	ShowOnSite  *bool             `json:"showOnSite"`
+	Question    *string   `json:"question"`
+	Description *string   `json:"description"`
+	Standard    *bool     `json:"standard"`
+	Options     *[]string `json:"options"`
+	Multiple    *bool     `json:"multiple"`
+	MaxChoices  *int      `json:"maxChoices"`
+	HouseIDs    *[]int64  `json:"houseIds"`
+	StatusIDs   *[]int64  `json:"statusIds"`
+	LabelIDs    *[]int64  `json:"labelIds"`
+	// PremiseTypes are the premise types that vote in apartment mode.
+	PremiseTypes *[]domain.PremiseType `json:"premiseTypes"`
+	Count        *domain.CountMode     `json:"count"`
+	EndsAt       *time.Time            `json:"endsAt"`
+	LiveResults  *bool                 `json:"liveResults"`
+	OpenVote     *bool                 `json:"openVote"`
+	ShowOnSite   *bool                 `json:"showOnSite"`
 	// RuleOption: -1 removes the decision rule.
 	RuleOption  *int             `json:"ruleOption"`
 	RulePercent *int             `json:"rulePercent"`
@@ -236,7 +240,7 @@ type pollIn struct {
 func (in pollIn) input() domain.PollInput {
 	return domain.PollInput{Question: in.Question, Description: in.Description, Standard: in.Standard, Options: in.Options,
 		Multiple: in.Multiple, MaxChoices: in.MaxChoices, HouseIDs: in.HouseIDs, StatusIDs: in.StatusIDs, LabelIDs: in.LabelIDs,
-		Count: in.Count, EndsAt: in.EndsAt, LiveResults: in.LiveResults, OpenVote: in.OpenVote, ShowOnSite: in.ShowOnSite,
+		PremiseTypes: in.PremiseTypes, Count: in.Count, EndsAt: in.EndsAt, LiveResults: in.LiveResults, OpenVote: in.OpenVote, ShowOnSite: in.ShowOnSite,
 		RuleOption: in.RuleOption, RulePercent: in.RulePercent, RuleBase: in.RuleBase}
 }
 
@@ -342,10 +346,12 @@ type ballotChangeDTO struct {
 }
 
 type adminBallotDTO struct {
-	Unit      string            `json:"unit"`
-	HouseID   int64             `json:"houseId"`
-	HouseName string            `json:"houseName"`
-	Apartment int               `json:"apartment"`
+	Unit      string             `json:"unit"`
+	HouseID   *int64             `json:"houseId"`
+	HouseName string             `json:"houseName"`
+	Number    string             `json:"number"`
+	Type      domain.PremiseType `json:"type"`
+	sortKey   string
 	Person    string            `json:"person"`
 	Options   []int             `json:"options"`
 	CastBy    *userRef          `json:"castBy"`
@@ -369,12 +375,18 @@ func (h handlerCtx) adminBallots(ctx context.Context, n *namer, id int64) ([]adm
 		}
 		return &userRef{ID: uid, Name: n.userName(ctx, uid)}
 	}
+	if err := n.loadPremises(ctx, ballotPremises(ballots)); err != nil {
+		return nil, err
+	}
 	out := make([]adminBallotDTO, 0, len(ballots))
 	for _, b := range ballots {
-		d := adminBallotDTO{Unit: b.Unit.Key(), HouseID: b.Unit.HouseID, HouseName: n.houses[b.Unit.HouseID].Name, Apartment: b.Unit.Apartment,
+		pr := n.premises[b.Unit.PremiseID]
+		d := adminBallotDTO{Unit: b.Unit.Key(), HouseName: n.houses[pr.HouseID].Name, Number: pr.Number, Type: pr.Type, sortKey: pr.SortKey,
 			Options: domain.MaskOptions(b.Mask), CastBy: ref(b.CastBy), CastAt: b.CastAt, Via: b.Via, History: []ballotChangeDTO{}}
 		if b.Unit.UserID != 0 {
 			d.Person = n.userName(ctx, b.Unit.UserID)
+		} else {
+			d.HouseID = houseRef(pr.HouseID)
 		}
 		for _, c := range history {
 			if c.Unit == b.Unit {
@@ -387,8 +399,8 @@ func (h handlerCtx) adminBallots(ctx context.Context, n *namer, id int64) ([]adm
 		if c := strings.Compare(a.HouseName, b.HouseName); c != 0 {
 			return c
 		}
-		if a.Apartment != b.Apartment {
-			return a.Apartment - b.Apartment
+		if c := strings.Compare(a.sortKey, b.sortKey); c != 0 {
+			return c
 		}
 		return strings.Compare(a.Person, b.Person)
 	})
@@ -411,19 +423,23 @@ func (h handlerCtx) pollBallots(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	// Filters: house (id), option (index), q (apartment number or a part of a name).
+	// Filters: house (id, or "common" for community premises), option (index),
+	// q (a premise number or a part of a name).
 	q := r.URL.Query()
 	house, _ := strconv.ParseInt(q.Get("house"), 10, 64)
+	common := q.Get("house") == "common"
 	option, optErr := strconv.Atoi(q.Get("option"))
 	search := strings.ToLower(strings.TrimSpace(q.Get("q")))
 	out := []adminBallotDTO{}
 	for _, b := range all {
 		switch {
-		case house > 0 && b.HouseID != house:
+		case house > 0 && (b.HouseID == nil || *b.HouseID != house):
+			continue
+		case common && (b.HouseID != nil || b.Number == ""):
 			continue
 		case optErr == nil && !slices.Contains(b.Options, option):
 			continue
-		case search != "" && strconv.Itoa(b.Apartment) != search &&
+		case search != "" && strings.ToLower(b.Number) != search &&
 			!strings.Contains(strings.ToLower(b.Person), search) && !strings.Contains(strings.ToLower(refName(b.CastBy)), search):
 			continue
 		}
@@ -472,7 +488,7 @@ func (h handlerCtx) pollCSV(w http.ResponseWriter, r *http.Request) {
 	for _, b := range rows {
 		unit := b.Person
 		if unit == "" {
-			unit = b.HouseName + " / " + strconv.Itoa(b.Apartment)
+			unit = b.HouseName + " / " + b.Number
 		}
 		var vote []string
 		for _, i := range b.Options {
@@ -525,25 +541,28 @@ type cabinetPollDTO struct {
 }
 
 type unitBallotDTO struct {
-	Unit       string `json:"unit"`
-	HouseName  string `json:"houseName"`
-	Apartment  int    `json:"apartment"`
-	Options    []int  `json:"options"`
-	Version    int    `json:"version"`
-	CastByName string `json:"castByName"`
+	Unit       string             `json:"unit"`
+	HouseName  string             `json:"houseName"`
+	Number     string             `json:"number"`
+	Type       domain.PremiseType `json:"type"`
+	Options    []int              `json:"options"`
+	Version    int                `json:"version"`
+	CastByName string             `json:"castByName"`
 	// CastByMe is false when someone else of the flat cast the vote.
 	CastByMe bool       `json:"castByMe"`
 	CastAt   *time.Time `json:"castAt"`
 }
 
 type apartmentVoteDTO struct {
-	HouseName string `json:"houseName"`
-	Apartment int    `json:"apartment"`
-	Options   []int  `json:"options"`
+	HouseName string             `json:"houseName"`
+	Number    string             `json:"number"`
+	Type      domain.PremiseType `json:"type"`
+	Options   []int              `json:"options"`
+	sortKey   string
 }
 
 func toUnitBallot(ub domain.UnitBallot) unitBallotDTO {
-	d := unitBallotDTO{Unit: ub.Unit.Key(), HouseName: ub.HouseName, Apartment: ub.Unit.Apartment, CastByName: ub.CastByName,
+	d := unitBallotDTO{Unit: ub.Unit.Key(), HouseName: ub.HouseName, Number: ub.Number, Type: ub.Type, CastByName: ub.CastByName,
 		CastByMe: ub.Ballot != nil && !ub.ByOther}
 	if ub.Ballot != nil {
 		d.Options, d.Version, d.CastAt = domain.MaskOptions(ub.Ballot.Mask), ub.Ballot.Version, &ub.Ballot.CastAt
@@ -607,14 +626,18 @@ func (h handlerCtx) toCabinetPoll(r *http.Request, n *namer, u domain.User, p do
 		if err != nil {
 			return d, err
 		}
+		if err := n.loadPremises(ctx, ballotPremises(ballots)); err != nil {
+			return d, err
+		}
 		for _, b := range ballots {
-			d.Apartments = append(d.Apartments, apartmentVoteDTO{n.houses[b.Unit.HouseID].Name, b.Unit.Apartment, domain.MaskOptions(b.Mask)})
+			pr := n.premises[b.Unit.PremiseID]
+			d.Apartments = append(d.Apartments, apartmentVoteDTO{n.houses[pr.HouseID].Name, pr.Number, pr.Type, domain.MaskOptions(b.Mask), pr.SortKey})
 		}
 		slices.SortFunc(d.Apartments, func(a, b apartmentVoteDTO) int {
 			if c := strings.Compare(a.HouseName, b.HouseName); c != 0 {
 				return c
 			}
-			return a.Apartment - b.Apartment
+			return strings.Compare(a.sortKey, b.sortKey)
 		})
 	}
 	return d, nil
@@ -754,4 +777,23 @@ func (h handlerCtx) cabinetVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusOK, now)
+}
+
+// ballotPremises lists the premises the ballots were cast for.
+func ballotPremises(bs []domain.Ballot) []int64 {
+	out := make([]int64, 0, len(bs))
+	for _, b := range bs {
+		if b.Unit.PremiseID != 0 {
+			out = append(out, b.Unit.PremiseID)
+		}
+	}
+	return out
+}
+
+// premiseTypes never encodes as null.
+func premiseTypes(ts []domain.PremiseType) []domain.PremiseType {
+	if ts == nil {
+		return []domain.PremiseType{}
+	}
+	return ts
 }

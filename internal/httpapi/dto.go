@@ -8,14 +8,26 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-// residencyDTO is a residency with the names the web shows.
+// residencyDTO is a residency with the names the web shows. HouseID is null
+// (and HouseName "") for a community premise.
 type residencyDTO struct {
 	ID          int64                `json:"id"`
-	HouseID     int64                `json:"houseId"`
+	PremiseID   int64                `json:"premiseId"`
+	Number      string               `json:"number"`
+	Type        domain.PremiseType   `json:"type"`
+	Floor       *int                 `json:"floor"`
+	HouseID     *int64               `json:"houseId"`
 	HouseName   string               `json:"houseName"`
-	Apartment   int                  `json:"apartment"`
 	StatusID    int64                `json:"statusId"`
 	StatusNames domain.LocalizedText `json:"statusNames"`
+}
+
+// houseRef is a house id for JSON: null for 0 (community premises).
+func houseRef(id int64) *int64 {
+	if id == 0 {
+		return nil
+	}
+	return &id
 }
 
 type userDTO struct {
@@ -37,25 +49,27 @@ type userDTO struct {
 }
 
 type houseDTO struct {
-	ID            int64    `json:"id"`
-	Name          string   `json:"name"`
-	Address       string   `json:"address"`
-	Latitude      *float64 `json:"latitude"`
-	Longitude     *float64 `json:"longitude"`
-	Floors        *int     `json:"floors"`
-	ApartmentFrom int      `json:"apartmentFrom"`
-	ApartmentTo   int      `json:"apartmentTo"`
-	SortOrder     int      `json:"sortOrder"`
-	Archived      bool     `json:"archived"`
+	ID        int64            `json:"id"`
+	Name      string           `json:"name"`
+	Address   string           `json:"address"`
+	Latitude  *float64         `json:"latitude"`
+	Longitude *float64         `json:"longitude"`
+	Floors    *int             `json:"floors"`
+	Kind      domain.HouseKind `json:"kind"`
+	SortOrder int              `json:"sortOrder"`
+	Archived  bool             `json:"archived"`
+	// Premises is how many premises the house has (lists only).
+	Premises *int `json:"premises,omitempty"`
 }
 
 func toHouse(h domain.House) houseDTO {
-	return houseDTO{h.ID, h.Name, h.Address, h.Latitude, h.Longitude, h.Floors, h.ApartmentFrom, h.ApartmentTo, h.SortOrder, h.Archived}
+	return houseDTO{ID: h.ID, Name: h.Name, Address: h.Address, Latitude: h.Latitude, Longitude: h.Longitude, Floors: h.Floors,
+		Kind: h.Kind, SortOrder: h.SortOrder, Archived: h.Archived}
 }
 
 func (h houseDTO) domain() domain.House {
 	return domain.House{ID: h.ID, Name: h.Name, Address: h.Address, Latitude: h.Latitude, Longitude: h.Longitude, Floors: h.Floors,
-		ApartmentFrom: h.ApartmentFrom, ApartmentTo: h.ApartmentTo, SortOrder: h.SortOrder, Archived: h.Archived}
+		Kind: h.Kind, SortOrder: h.SortOrder, Archived: h.Archived}
 }
 
 type statusDTO struct {
@@ -78,6 +92,28 @@ type namer struct {
 	users    map[int64]string // display names looked up so far
 	// Chat, topic and label names, loaded on first use (nil until then).
 	chats, topics, labels map[int64]string
+	premises              map[int64]domain.Premise // loaded by loadPremises
+}
+
+// loadPremises reads the premises with these ids into n.premises.
+func (n *namer) loadPremises(ctx context.Context, ids []int64) error {
+	if n.premises == nil {
+		n.premises = map[int64]domain.Premise{}
+	}
+	var missing []int64
+	for _, id := range ids {
+		if _, ok := n.premises[id]; !ok && id != 0 {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	got, err := n.api.Stock.PremisesByID(ctx, missing)
+	for id, p := range got {
+		n.premises[id] = p
+	}
+	return err
 }
 
 func newNamer(ctx context.Context, api API) (*namer, error) {
@@ -140,8 +176,8 @@ func (n *namer) chatNames(ctx context.Context) {
 func (n *namer) residencies(rs []domain.Residency) []residencyDTO {
 	out := make([]residencyDTO, 0, len(rs))
 	for _, r := range rs {
-		out = append(out, residencyDTO{ID: r.ID, HouseID: r.HouseID, HouseName: n.houses[r.HouseID].Name, Apartment: r.Apartment,
-			StatusID: r.StatusID, StatusNames: n.statuses[r.StatusID].Names})
+		out = append(out, residencyDTO{ID: r.ID, PremiseID: r.PremiseID, Number: r.Number, Type: r.PremiseType, Floor: r.Floor,
+			HouseID: houseRef(r.HouseID), HouseName: n.houses[r.HouseID].Name, StatusID: r.StatusID, StatusNames: n.statuses[r.StatusID].Names})
 	}
 	return out
 }

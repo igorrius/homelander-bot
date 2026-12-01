@@ -15,7 +15,7 @@ describe('SiteHeader', () => {
 
   it('keeps a long community name on one line and the account in a menu', async () => {
     expect(longName.length).toBeGreaterThanOrEqual(80)
-    const three = [1, 2, 3].map((n) => ({ ...resident.residencies[0], id: 20 + n, apartment: 10 + n }))
+    const three = [1, 2, 3].map((n) => ({ ...resident.residencies[0], id: 20 + n, number: String(10 + n) }))
     mockApi({
       ...publicRoutes,
       'GET /site': { body: { ...site, communityName: { uk: longName } } },
@@ -28,11 +28,11 @@ describe('SiteHeader', () => {
     expect(name).toHaveAttribute('title', longName)
     expect(name).toHaveStyle({ textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflow: 'hidden' })
     // Account details are hidden until the menu opens.
-    expect(screen.queryByText('House A, кв. 11')).not.toBeInTheDocument()
+    expect(screen.queryByText('House A · кв. 11')).not.toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: uk.home.admin })).not.toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Adam Admin' }))
-    expect(await screen.findByText('House A, кв. 11')).toBeInTheDocument()
-    expect(screen.getByText('House A, кв. 13')).toBeInTheDocument()
+    expect(await screen.findByText('House A · кв. 11')).toBeInTheDocument()
+    expect(screen.getByText('House A · кв. 13')).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: uk.home.admin })).toHaveAttribute('href', '/admin')
     expect(screen.getByRole('menuitem', { name: uk.home.logout })).toBeInTheDocument()
     // "My cabinet" comes right above "Admin panel".
@@ -52,7 +52,7 @@ describe('SiteHeader', () => {
     const { calls } = mockApi({ ...publicRoutes, 'GET /me': { body: resident }, 'POST /auth/logout': { status: 204 } })
     const { user } = renderApp('/')
     await user.click(await screen.findByRole('button', { name: 'Olena Test' }))
-    expect(screen.getByText('House A, кв. 12')).toBeInTheDocument()
+    expect(screen.getByText('House A · кв. 12')).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: uk.home.admin })).not.toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: uk.home.cabinet })).toHaveAttribute('href', '/my')
     await user.click(screen.getByRole('menuitem', { name: uk.home.logout }))

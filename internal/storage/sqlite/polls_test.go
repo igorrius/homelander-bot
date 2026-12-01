@@ -76,7 +76,7 @@ func TestBallotVersion(t *testing.T) {
 	r := sqlite.Polls{DB: db}
 	u := mkUser(t, sqlite.Users{DB: db}, "+380501112233", "Olena", "K")
 	p := mkPoll(t, r, domain.PollOpen, t0.Add(time.Hour))
-	unit := domain.PollUnit{HouseID: 1, Apartment: 12}
+	unit := domain.PollUnit{PremiseID: 12}
 	b := domain.Ballot{PollID: p.ID, Unit: unit, Mask: 1, CastBy: u.ID, Via: "telegram", CastAt: t0}
 	if err := r.PutBallot(ctx, &b, 0); err != nil || b.Version != 1 {
 		t.Fatalf("insert: version %d, %v", b.Version, err)
@@ -171,7 +171,7 @@ func TestRegisteredStatusSeeded(t *testing.T) {
 }
 
 func TestPollUnitKey(t *testing.T) {
-	for _, u := range []domain.PollUnit{{HouseID: 3, Apartment: 12}, {UserID: 42}} {
+	for _, u := range []domain.PollUnit{{PremiseID: 12}, {UserID: 42}} {
 		got, err := domain.ParsePollUnit(u.Key())
 		if err != nil || got != u {
 			t.Fatalf("ParsePollUnit(%q) = %+v, %v", u.Key(), got, err)

@@ -70,7 +70,7 @@ func TestM2EndToEnd(t *testing.T) {
 	post(t, base+"/api/v1/auth/code", `{"phone":"+380500000001"}`, "", 202)
 	code := tg.waitFor(t, regexp.MustCompile(`\b\d{6}\b`))
 	cookie := post(t, base+"/api/v1/auth/verify", `{"phone":"+380500000001","code":"`+code+`"}`, "", 200).cookie
-	do(t, "POST", base+"/api/v1/admin/houses", `{"name":"A","apartmentFrom":1,"apartmentTo":10}`, cookie, 201)
+	houseA := mkHouse(t, base, cookie, "A")
 
 	// The admin adds the bot to the journal group: accepted at once.
 	journal := gotgbot.Chat{Id: -1000000001, Type: "group", Title: "journal"}
@@ -141,8 +141,8 @@ func TestM2EndToEnd(t *testing.T) {
 		} `json:"houses"`
 	}
 	_ = json.Unmarshal(get(t, base+"/api/v1/register/options"), &opts)
-	do(t, "POST", base+"/api/v1/register", fmt.Sprintf(`{"token":%q,"firstName":"Olena","lastName":"Test","houseId":%d,"apartment":3,"statusId":%d,"consent":true,"locale":"uk"}`,
-		token, opts.Houses[0].ID, opts.Statuses[0].ID), "", 202)
+	do(t, "POST", base+"/api/v1/register", fmt.Sprintf(`{"token":%q,"firstName":"Olena","lastName":"Test","premiseId":%d,"statusId":%d,"consent":true,"locale":"uk"}`,
+		token, premiseID(t, base, houseA, 3), opts.Statuses[0].ID), "", 202)
 
 	// The journal (now at the supergroup's id) gets the notice, without the phone.
 	notice := tg.waitForChat(t, super.Id, regexp.MustCompile(`Olena Test`))

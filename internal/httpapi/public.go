@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/config"
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -25,6 +26,7 @@ type API struct {
 	SimplePages *domain.SimplePageService
 	Penalties   *domain.PenaltyService
 	Polls       *domain.PollService
+	Stock       *domain.StockService
 	Backups     *domain.BackupService
 	MCPAuth     *domain.McpAuthService
 	Limits      *ratelimit.Limiter // nil disables the OAuth endpoint limits
@@ -56,6 +58,7 @@ func RegisterPublic(s *Server, api API) {
 	m.HandleFunc("GET /api/v1/site", h.site)
 	m.HandleFunc("GET /api/v1/register/options", h.registerOptions)
 	m.HandleFunc("POST /api/v1/register", h.register)
+	m.HandleFunc("GET /api/v1/register/premises", h.registerPremises)
 	m.HandleFunc("POST /api/v1/register/prefill", h.prefill)
 	m.HandleFunc("POST /api/v1/auth/code", h.authCode)
 	m.HandleFunc("POST /api/v1/auth/verify", h.authVerify)
@@ -88,16 +91,26 @@ func (h handlerCtx) registerOptions(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	top, err := h.api.Stock.TopFloors(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	// The built-in page's quarter draws every house; a house without floors
+	// set by hand gets the highest floor of its premises.
 	type houseOpt struct {
-		ID            int64  `json:"id"`
-		Name          string `json:"name"`
-		ApartmentFrom int    `json:"apartmentFrom"`
-		ApartmentTo   int    `json:"apartmentTo"`
-		Floors        *int   `json:"floors"` // for the built-in page's quarter
+		ID     int64            `json:"id"`
+		Name   string           `json:"name"`
+		Kind   domain.HouseKind `json:"kind"`
+		Floors *int             `json:"floors"`
 	}
 	ho := make([]houseOpt, 0, len(houses))
 	for _, x := range houses {
-		ho = append(ho, houseOpt{x.ID, x.Name, x.ApartmentFrom, x.ApartmentTo, x.Floors})
+		floors := x.Floors
+		if f, ok := top[x.ID]; floors == nil && ok && f > 0 {
+			floors = &f
+		}
+		ho = append(ho, houseOpt{x.ID, x.Name, x.Kind, floors})
 	}
 	so := make([]statusDTO, 0, len(statuses))
 	for _, x := range statuses {
@@ -111,8 +124,7 @@ func (h handlerCtx) register(w http.ResponseWriter, r *http.Request) {
 		Phone     string `json:"phone"`
 		FirstName string `json:"firstName"`
 		LastName  string `json:"lastName"`
-		HouseID   int64  `json:"houseId"`
-		Apartment int    `json:"apartment"`
+		PremiseID int64  `json:"premiseId"`
 		StatusID  int64  `json:"statusId"`
 		Consent   bool   `json:"consent"`
 		Locale    string `json:"locale"`
@@ -123,12 +135,33 @@ func (h handlerCtx) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := h.api.Users.Apply(r.Context(), domain.Application{Phone: in.Phone, FirstName: in.FirstName, LastName: in.LastName,
-		HouseID: in.HouseID, Apartment: in.Apartment, StatusID: in.StatusID, Consent: in.Consent, Locale: in.Locale, Token: in.Token}, h.actor(r))
+		PremiseID: in.PremiseID, StatusID: in.StatusID, Consent: in.Consent, Locale: in.Locale, Token: in.Token}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
 	WriteJSON(w, http.StatusAccepted, map[string]string{"status": "received"})
+}
+
+// The registration page's premise search: per address, like the other public endpoints.
+const (
+	premiseSearchLimit  = 60
+	premiseSearchWindow = time.Minute
+)
+
+// registerPremises finds premises a person can register in by the start of
+// their number: at most 20, with house, number and type only, never who lives there.
+func (h handlerCtx) registerPremises(w http.ResponseWriter, r *http.Request) {
+	if h.api.Limits != nil && !h.api.Limits.Allow("premises:"+ClientIP(r, h.api.Cfg.TrustProxy), premiseSearchLimit, premiseSearchWindow) {
+		h.fail(w, domain.ErrRateLimited)
+		return
+	}
+	hits, err := h.api.Stock.Search(r.Context(), r.URL.Query().Get("q"), domain.RegistrationTypes, 20)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": premiseHits(hits)})
 }
 
 // prefill returns the phone a registration link from the bot proved.

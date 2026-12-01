@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -50,18 +51,54 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
+// mkHouse adds a house with apartments from..to (no floor, as migrated).
 func (e *env) mkHouse(name string, from, to int) domain.House {
 	e.t.Helper()
-	h := domain.House{Name: name, ApartmentFrom: from, ApartmentTo: to}
+	h := domain.House{Name: name}
 	if err := e.r.Houses.Create(ctx, &h); err != nil {
 		e.t.Fatal(err)
+	}
+	for n := from; n <= to; n++ {
+		e.mkPremise(h.ID, strconv.Itoa(n), domain.PremiseApartment, nil)
 	}
 	return h
 }
 
+// mkPremise stores a premise directly (house 0 = a community premise).
+func (e *env) mkPremise(house int64, number string, typ domain.PremiseType, floor *int) domain.Premise {
+	e.t.Helper()
+	p := domain.Premise{HouseID: house, Number: number, Type: typ, Floor: floor, SortKey: domain.PremiseSortKey(number),
+		Origin: domain.OriginMigrated}
+	if err := e.r.Premises.Create(ctx, &p); err != nil {
+		e.t.Fatal(err)
+	}
+	return p
+}
+
+// apt is the id of premise n of house h.
+func (e *env) apt(h domain.House, n int) int64 {
+	e.t.Helper()
+	ps, err := e.r.Premises.ByHouse(ctx, h.ID)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	for _, p := range ps {
+		if p.Number == strconv.Itoa(n) {
+			return p.ID
+		}
+	}
+	e.t.Fatalf("no premise %d in house %s", n, h.Name)
+	return 0
+}
+
+// unit is the poll unit of premise n of house h.
+func (e *env) unit(h domain.House, n int) domain.PollUnit {
+	return domain.PollUnit{PremiseID: e.apt(h, n)}
+}
+
 func (e *env) application(phone string) domain.Application {
-	return domain.Application{Phone: phone, FirstName: "Тест", LastName: "Мешканець", HouseID: e.house.ID,
-		Apartment: 3, StatusID: e.owner.ID, Consent: true, Locale: "uk"}
+	return domain.Application{Phone: phone, FirstName: "Тест", LastName: "Мешканець", PremiseID: e.apt(e.house, 3),
+		StatusID: e.owner.ID, Consent: true, Locale: "uk"}
 }
 
 // mkUser stores a user directly.

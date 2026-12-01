@@ -195,7 +195,7 @@ func TestModuleOffEffects(t *testing.T) {
 	if r := e.do("GET", "/api/v1/public/data/feed.posts", nil, "", ""); r.Code != 404 {
 		t.Fatalf("public off = %d", r.Code)
 	}
-	if r := e.do("GET", "/api/v1/public/data", nil, "", ""); r.Code != 200 || keysOf(r.json()) != "pages.list" {
+	if r := e.do("GET", "/api/v1/public/data", nil, "", ""); r.Code != 200 || keysOf(r.json()) != "pages.list premises.stats" {
 		t.Fatalf("public list off = %s", r.Body)
 	}
 	if r := e.do("GET", fmt.Sprintf("/api/v1/assets/%d", img), nil, "", ""); r.Code != 404 {

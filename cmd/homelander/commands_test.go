@@ -56,7 +56,7 @@ func TestBackupAndRestoreCommands(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(`INSERT INTO houses (name, apartment_from, apartment_to) VALUES ('before', 1, 2)`)
+	exec(`INSERT INTO houses (name) VALUES ('before')`)
 
 	var out, errOut bytes.Buffer
 	if err := command(ctx, []string{"backup"}, getenv, &out, &errOut); err != nil {
@@ -119,7 +119,7 @@ func TestRestoreFromS3(t *testing.T) {
 	if err := r.Backups.SaveSettings(ctx, s); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO houses (name, apartment_from, apartment_to) VALUES ('kept', 1, 2)`); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO houses (name) VALUES ('kept')`); err != nil {
 		t.Fatal(err)
 	}
 	_ = db.Close()

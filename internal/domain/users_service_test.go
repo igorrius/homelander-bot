@@ -35,7 +35,7 @@ func TestApplyCreatesPendingResident(t *testing.T) {
 		t.Errorf("user = %+v", u)
 	}
 	res, _ := e.r.Residencies.ListByUser(ctx, u.ID)
-	if len(res) != 1 || res[0].Apartment != 3 || res[0].HouseID != e.house.ID {
+	if len(res) != 1 || res[0].Number != "3" || res[0].HouseID != e.house.ID || res[0].PremiseID != e.apt(e.house, 3) {
 		t.Errorf("residencies = %+v", res)
 	}
 	if e.auditCount(domain.ActUserApplied) != 1 {
@@ -49,6 +49,7 @@ func TestApplyValidation(t *testing.T) {
 	archived := e.mkHouse("old", 1, 5)
 	archived.Archived = true
 	_ = e.r.Houses.Update(ctx, &archived)
+	tech := e.mkPremise(e.house.ID, "Т-1", domain.PremiseTechnical, ptr(-1))
 	cases := []struct {
 		mod  func(*domain.Application)
 		want map[string]string
@@ -56,9 +57,9 @@ func TestApplyValidation(t *testing.T) {
 		{func(a *domain.Application) { a.Phone = "12" }, map[string]string{"phone": "invalid"}},
 		{func(a *domain.Application) { a.FirstName = " " }, map[string]string{"firstName": "required"}},
 		{func(a *domain.Application) { a.LastName = strings.Repeat("я", 101) }, map[string]string{"lastName": "too_long"}},
-		{func(a *domain.Application) { a.HouseID = 999 }, map[string]string{"houseId": "invalid"}},
-		{func(a *domain.Application) { a.HouseID = archived.ID }, map[string]string{"houseId": "invalid"}},
-		{func(a *domain.Application) { a.Apartment = 11 }, map[string]string{"apartment": "out_of_range"}},
+		{func(a *domain.Application) { a.PremiseID = 999 }, map[string]string{"premiseId": "invalid"}},
+		{func(a *domain.Application) { a.PremiseID = e.apt(archived, 1) }, map[string]string{"premiseId": "invalid"}},
+		{func(a *domain.Application) { a.PremiseID = tech.ID }, map[string]string{"premiseId": "invalid"}},
 		{func(a *domain.Application) { a.StatusID = 999 }, map[string]string{"statusId": "invalid"}},
 		{func(a *domain.Application) { a.Consent = false }, map[string]string{"consent": "required"}},
 	}
@@ -130,9 +131,9 @@ func TestApplySecondResidentSameApartment(t *testing.T) {
 	if err := e.users.Apply(ctx, e.application("+380500000002"), public); err != nil {
 		t.Fatal(err)
 	}
-	st, _ := e.r.Houses.Stats(ctx, e.house.ID)
-	if st.Apartments[3] != 2 {
-		t.Errorf("apartment 3 has %d people", st.Apartments[3])
+	ps, _, _ := e.r.Premises.List(ctx, domain.PremiseFilter{Query: "3", HouseID: &e.house.ID, Limit: 1})
+	if len(ps) != 1 || ps[0].Residents != 2 {
+		t.Errorf("apartment 3: %+v", ps)
 	}
 }
 
@@ -299,15 +300,20 @@ func TestResidencyRules(t *testing.T) {
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	u := e.mkUser("+380500000001")
-	_, err := e.users.AddResidency(ctx, u.ID, domain.Residency{HouseID: e.house.ID, Apartment: 11, StatusID: e.owner.ID}, actor(adm))
-	wantFields(t, err, map[string]string{"apartment": "out_of_range"})
-	r, err := e.users.AddResidency(ctx, u.ID, domain.Residency{HouseID: e.house.ID, Apartment: 4, StatusID: e.owner.ID}, actor(adm))
+	_, err := e.users.AddResidency(ctx, u.ID, domain.Residency{PremiseID: 999, StatusID: e.owner.ID}, actor(adm))
+	wantFields(t, err, map[string]string{"premiseId": "invalid"})
+	r, err := e.users.AddResidency(ctx, u.ID, domain.Residency{PremiseID: e.apt(e.house, 4), StatusID: e.owner.ID}, actor(adm))
 	if err != nil || r.UserID != u.ID {
 		t.Fatalf("AddResidency = %+v, %v", r, err)
 	}
-	_, err = e.users.AddResidency(ctx, u.ID, domain.Residency{HouseID: e.house.ID, Apartment: 4, StatusID: e.owner.ID}, actor(adm))
-	wantFields(t, err, map[string]string{"apartment": "taken"})
-	r.Apartment = 5
+	_, err = e.users.AddResidency(ctx, u.ID, domain.Residency{PremiseID: e.apt(e.house, 4), StatusID: e.owner.ID}, actor(adm))
+	wantFields(t, err, map[string]string{"premiseId": "taken"})
+	// An admin may register someone in a technical room; a registration may not.
+	tech := e.mkPremise(e.house.ID, "Т-1", domain.PremiseTechnical, nil)
+	if _, err := e.users.AddResidency(ctx, u.ID, domain.Residency{PremiseID: tech.ID, StatusID: e.owner.ID}, actor(adm)); err != nil {
+		t.Errorf("technical by admin: %v", err)
+	}
+	r.PremiseID = e.apt(e.house, 5)
 	if err := e.users.UpdateResidency(ctx, r, actor(adm)); err != nil {
 		t.Fatal(err)
 	}

@@ -55,6 +55,31 @@ Stay on a minor tag such as `0.3`, and move to the next minor deliberately.
    and then running the older version. Database migrations only move forward, so an older version
    does not start on a database that a newer one has migrated.
 
+## Release notes that need you
+
+### Housing stock {#housing-stock}
+
+The release with the [housing stock](guide/stock.md) replaces each house's apartment range with
+stored premises. **Back up before upgrading** (step 2 above): the upgrade rewrites residencies and
+poll votes.
+
+What the upgrade does by itself, in one step that is undone completely if anything fails:
+
+- every number of every house's range becomes an apartment without a floor; a number someone lives
+  in or voted for outside the range is kept too;
+- every residency points at its premise, and every vote at the premise it was cast for; ballot
+  buttons in messages the bot sent before keep working;
+- it checks that no residency and no vote is lost, and stops (leaving the database as it was) if one
+  would be;
+- existing polls get the default "which premises vote": apartments and non-residential premises.
+
+What you do afterwards, at leisure: open **Community → Housing stock**, and for each house add its
+floor rules and apply them. Apply gives the apartments their floors and removes empty leftover
+numbers (a house stored as 470–1000 to fit apartment 1000 loses the unused numbers in between, never
+one with residents or votes). Mark a separate parking building or boiler house as a
+**Non-residential building** on its house page. Until you do, everything keeps working as before;
+the floor grid just shows the apartments in a row without a floor.
+
 ## Checking that an image is genuine (optional)
 
 Each release image is signed in GitHub Actions without a stored key. With

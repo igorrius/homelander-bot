@@ -23,9 +23,10 @@ a poll is not a legally binding general meeting of a residents' association.
 |---|---|
 | **Question**, **Description** | What residents see. The description is optional: details, price, links. |
 | **Answers** | **Standard: For / Against** (translated for each person), or **Own answers**: 2–10 of them, with **Several can be chosen** and **At most**. There is no "abstain". |
-| **Statuses** | Who votes: residents whose apartment has one of the ticked [residency statuses](people.md#houses-and-apartments). All are ticked at first. |
+| **Statuses** | Who votes: residents whose premise has one of the ticked [residency statuses](people.md#houses-and-premises). All are ticked at first. |
 | **Houses** | Empty: every house. |
-| **How votes count** | **1 apartment = 1 vote**: anyone of the apartment may vote and the last vote counts. **1 person = 1 vote**: each eligible person votes once. |
+| **How votes count** | **1 apartment = 1 vote**: each premise votes once; anyone registered in it may vote and the last vote counts. **1 person = 1 vote**: each eligible person votes once. |
+| **Which premises vote** | With 1 apartment = 1 vote: the [premise types](stock.md) that vote. Apartments and non-residential premises by default; parking places and storage rooms vote only when ticked. Common premises (no house) vote only in a poll for every house. |
 | **Ends** | Date and time; at most 90 days after publishing. |
 | **Announce in chats** | The chats and topics of these [labels](chats.md#labels) get a pinned announcement. Empty: no chat message, residents still get their ballots. |
 | **Show results while voting** | Off: until the end residents and chats see only the turnout. |
@@ -54,14 +55,14 @@ live results, an open vote or the site; nothing can be switched off. **Close now
 once; **Cancel poll** stops it with a reason, without results.
 
 Admins always see the live results, the turnout per house, and **Votes**: each apartment's vote, who
-cast it and when, and every change, 50 a page, filtered by house, answer, or an apartment number or name.
+cast it and when, and every change, 50 a page, filtered by house (or **Common premises**), answer, or a premise number or name.
 **Export CSV** downloads all of them.
 
 ## Voting in the bot
 
 The ballot has a button for each answer. On a press the buttons disappear, the message shows
 "⏳ Accepting your vote…", then "✅ Your vote: For" with **Change vote**. Several answers work as
-tiles that tick and untick, then **Done**. A person with two apartments first picks one; **Other
+tiles that tick and untick, then **Done**. A person with two voting premises first picks one; **Other
 apartment** switches.
 
 When someone of the same apartment already voted, the next person sees who voted and how, and is

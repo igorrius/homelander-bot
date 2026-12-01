@@ -7,6 +7,7 @@ import { useLogout, useMe } from '../api/public'
 import type { Me } from '../api/types'
 import { fullName } from '../lib/format'
 import { LanguageSwitcher } from './LanguageSwitcher'
+import { premisePlace } from '../lib/premises'
 
 const themes: { value: MantineColorScheme; icon: Icon }[] = [
   { value: 'light', icon: IconSun },
@@ -48,7 +49,7 @@ function AccountMenu({ me }: { me: Me }) {
             <Group key={r.id} gap={6} wrap="nowrap" mt={4}>
               <IconHome2 size={14} color="var(--mantine-color-dimmed)" />
               <Text size="xs" c="dimmed">
-                {t('home.apartment', { house: r.houseName, n: r.apartment })}
+                {premisePlace(t, r)}
               </Text>
             </Group>
           ))}

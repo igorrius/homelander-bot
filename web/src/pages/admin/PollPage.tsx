@@ -17,6 +17,7 @@ import { formatDateTime } from '../../lib/format'
 import { ModuleGate } from './ModuleOff'
 import { PollForm } from './PollForm'
 import { PollStateBadge } from './PollsAdminPage'
+import { premiseLabel } from '../../lib/premises'
 
 const deliveryColors: Record<DeliveryState, string> = { pending: 'yellow', sent: 'teal', failed: 'red' }
 
@@ -29,7 +30,7 @@ function Ballots({ poll }: { poll: AdminPoll }) {
   const [option, setOption] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [q] = useDebouncedValue(search.trim(), 300)
-  const filter = { page, house: house ? Number(house) : undefined, option: option === null ? undefined : Number(option), q: q || undefined }
+  const filter = { page, house: house === 'common' ? ('common' as const) : house ? Number(house) : undefined, option: option === null ? undefined : Number(option), q: q || undefined }
   const ballots = usePollBallots(poll.id, filter, poll.state !== 'draft')
   const [open, setOpen] = useState<string | null>(null)
   // A new filter starts from the first page.
@@ -61,7 +62,7 @@ function Ballots({ poll }: { poll: AdminPoll }) {
             {items.map((b) => (
               <Fragment key={b.unit}>
                 <Table.Tr>
-                  <Table.Td>{b.person || t('admin.polls.page.flat', { apartment: b.apartment, house: b.houseName })}</Table.Td>
+                  <Table.Td>{b.person || t('admin.polls.page.flat', { premise: premiseLabel(t, b), house: b.houseName || t('premise.common') })}</Table.Td>
                   <Table.Td>{answer(poll, b.options)}</Table.Td>
                   <Table.Td>{b.castBy?.name}</Table.Td>
                   <Table.Td>
@@ -102,7 +103,7 @@ function Ballots({ poll }: { poll: AdminPoll }) {
     <Group gap="xs" align="flex-end">
       {houses.length > 1 && (
         <Select size="xs" w={150} placeholder={t('admin.polls.page.allHouses')} aria-label={t('admin.polls.page.allHouses')} clearable value={house}
-          data={houses.map((h) => ({ value: String(h.houseId), label: h.name }))} onChange={refilter(setHouse)} />
+          data={houses.map((h) => ({ value: h.houseId === null ? 'common' : String(h.houseId), label: h.houseId === null ? t('admin.polls.page.common') : h.name }))} onChange={refilter(setHouse)} />
       )}
       <Select size="xs" w={150} placeholder={t('admin.polls.page.allAnswers')} aria-label={t('admin.polls.page.allAnswers')} clearable value={option}
         data={poll.options.map((o) => ({ value: String(o.index), label: o.text }))} onChange={refilter(setOption)} />
@@ -251,7 +252,7 @@ function Dashboard({ poll }: { poll: AdminPoll }) {
                 {(poll.houses ?? []).length > 1 && (
                   <Stack gap={2}>
                     {poll.houses!.map((h) => (
-                      <Text key={h.houseId} size="xs" c="dimmed">{t('admin.polls.page.houseTurnout', { house: h.name, voted: h.voted, eligible: h.eligible })}</Text>
+                      <Text key={h.houseId ?? 'common'} size="xs" c="dimmed">{t('admin.polls.page.houseTurnout', { house: h.houseId === null ? t('admin.polls.page.common') : h.name, voted: h.voted, eligible: h.eligible })}</Text>
                     ))}
                   </Stack>
                 )}

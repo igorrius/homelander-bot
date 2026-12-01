@@ -19,7 +19,7 @@ describe('Cabinet polls', () => {
   })
 
   it('votes for the flat', async () => {
-    const voted = { unit: 'h1a3', houseName: '1', apartment: 3, options: [0], version: 1, castByName: 'F L', castAt: '2026-12-01T10:00:00Z' }
+    const voted = { unit: 'p3', houseName: '1', number: '3', type: 'apartment' as const, options: [0], version: 1, castByName: 'F L', castAt: '2026-12-01T10:00:00Z' }
     const { calls } = mockApi({ ...routes, 'POST /polls/7/vote': { body: voted } })
     const { user } = renderApp('/my/polls/7')
     expect(await screen.findByRole('heading', { name: 'Cameras in the yard?' })).toBeInTheDocument()
@@ -28,11 +28,11 @@ describe('Cabinet polls', () => {
     expect(screen.queryByTestId('poll-results')).not.toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'За' }))
     await user.click(screen.getByRole('button', { name: uk.cabinet.polls.vote }))
-    await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')[0]?.body).toEqual({ unit: 'h1a3', options: [0], version: 0 }))
+    await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')[0]?.body).toEqual({ unit: 'p3', options: [0], version: 0 }))
   })
 
   it('asks before changing the vote someone of the flat already cast', async () => {
-    const conflict = { unit: 'h1a3', houseName: '1', apartment: 3, options: [1], version: 2, castByName: 'Olena K', castAt: '2026-12-01T16:40:00Z' }
+    const conflict = { unit: 'p3', houseName: '1', number: '3', type: 'apartment' as const, options: [1], version: 2, castByName: 'Olena K', castAt: '2026-12-01T16:40:00Z' }
     let n = 0
     const { calls } = mockApi({
       ...routes,
@@ -45,12 +45,12 @@ describe('Cabinet polls', () => {
     expect(within(dialog).getByText(/Olena K/)).toBeInTheDocument()
     expect(within(dialog).getByText(/Проти/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: uk.cabinet.polls.changeConfirm }))
-    await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')[1]?.body).toEqual({ unit: 'h1a3', options: [0], version: 2 }))
+    await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')[1]?.body).toEqual({ unit: 'p3', options: [0], version: 2 }))
   })
 
   it('shows results and the flats of a finished open vote', async () => {
     mockApi({ ...routes, 'GET /polls/7': { body: cabinetPoll({ state: 'closed', openVote: true, myTurn: false, mine: [],
-      results: { counts: [7, 3], cast: 10, eligible: 12, passed: null }, apartments: [{ houseName: '1', apartment: 3, options: [0] }] }) } })
+      results: { counts: [7, 3], cast: 10, eligible: 12, passed: null }, apartments: [{ houseName: '1', number: '3', type: 'apartment', options: [0] }] }) } })
     renderApp('/my/polls/7')
     const results = await screen.findByTestId('poll-results')
     expect(within(results).getByText('70%')).toBeInTheDocument()
@@ -65,7 +65,7 @@ describe('Cabinet polls', () => {
   })
 
   it('asks before changing a vote someone else of the flat cast', async () => {
-    const byOlena = { unit: 'h1a3', houseName: '1', apartment: 3, options: [1], version: 2, castByName: 'Olena K', castByMe: false, castAt: '2026-12-01T16:40:00Z' }
+    const byOlena = { unit: 'p3', houseName: '1', number: '3', type: 'apartment' as const, options: [1], version: 2, castByName: 'Olena K', castByMe: false, castAt: '2026-12-01T16:40:00Z' }
     const { calls } = mockApi({ ...routes, 'GET /polls/7': { body: cabinetPoll({ myTurn: false, mine: [byOlena] }) },
       'POST /polls/7/vote': { body: { ...byOlena, options: [0], version: 3, castByMe: true } } })
     const { user } = renderApp('/my/polls/7')
@@ -76,11 +76,11 @@ describe('Cabinet polls', () => {
     expect(within(dialog).getByText(/Olena K/)).toBeInTheDocument()
     expect(callsTo(calls, 'POST /polls/7/vote')).toHaveLength(0)
     await user.click(within(dialog).getByRole('button', { name: uk.cabinet.polls.changeConfirm }))
-    await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')[0]?.body).toEqual({ unit: 'h1a3', options: [0], version: 2 }))
+    await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')[0]?.body).toEqual({ unit: 'p3', options: [0], version: 2 }))
   })
 
   it('pages and searches the flats of a finished open vote', async () => {
-    const apartments = Array.from({ length: 60 }, (_, i) => ({ houseName: '1', apartment: i + 1, options: [0] }))
+    const apartments = Array.from({ length: 60 }, (_, i) => ({ houseName: '1', number: String(i + 1), type: 'apartment' as const, options: [0] }))
     mockApi({ ...routes, 'GET /polls/7': { body: cabinetPoll({ state: 'closed', openVote: true, myTurn: false, mine: [],
       results: { counts: [60, 0], cast: 60, eligible: 60, passed: null }, apartments }) } })
     const { user } = renderApp('/my/polls/7')

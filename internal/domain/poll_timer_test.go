@@ -82,7 +82,7 @@ func TestPollTimerRemindsOnce(t *testing.T) {
 	long, _ := b.r.Polls.Open(ctx)
 	for _, p := range long {
 		if p.ID != short.ID {
-			_, err := b.polls.Cast(ctx, p.ID, b.sendsToUser("2002"), domain.PollUnit{HouseID: b.house.ID, Apartment: 6}, 1, 0, "telegram")
+			_, err := b.polls.Cast(ctx, p.ID, b.sendsToUser("2002"), b.unit(b.house, 6), 1, 0, "telegram")
 			b.must(err)
 		}
 	}
@@ -118,7 +118,7 @@ func TestPollTimerBatchesTurnoutEdits(t *testing.T) {
 	o := b.open(func(in *domain.PollInput) { in.LabelIDs = ptr([]int64{b.residents.ID}) })
 	b.drain(b.w)
 	tm := b.timer()
-	unit5, unit6 := domain.PollUnit{HouseID: b.house.ID, Apartment: 5}, domain.PollUnit{HouseID: b.house.ID, Apartment: 6}
+	unit5, unit6 := b.unit(b.house, 5), b.unit(b.house, 6)
 	_, err := b.polls.Cast(ctx, o.ID, b.sendsToUser("2001"), unit5, 1, 0, "telegram")
 	b.must(err)
 	b.tick(tm)

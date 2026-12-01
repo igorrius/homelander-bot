@@ -9,6 +9,7 @@
 //
 // Output: docs/public/screenshots/<lang>/<name>-<theme>.webp (near-lossless: sharp text, small files)
 // PW_CHANNEL=chrome uses the installed Google Chrome instead of Playwright's Chromium.
+// ONLY=register,admin-stock retakes only those pictures.
 
 import { spawn } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
@@ -22,9 +23,19 @@ const themes = ['light', 'dark']
 
 const desktop = { width: 1280, height: 800 }
 const phone = { width: 390, height: 844 }
+const narrow = { width: 375, height: 812 }
 
-// who: guest, admin or resident. full: the whole page, not just the first screen.
-const shots = [
+// The demo's second house (section 2): rules, commercial floor, an apartment added on floor 17.
+const stockHouse = '/admin/stock/2'
+const clickCell = (n) => async (page) => {
+  await page.locator('[role=grid] button').nth(n).click()
+  await page.waitForTimeout(500)
+}
+
+// who: guest, admin or resident. full: the whole page, not just the first screen. act: what to do
+// on the page before the picture (open a popover, type a search).
+const only = process.env.ONLY?.split(',')
+const allShots = [
   { name: 'home', path: '/', who: 'guest', size: desktop },
   { name: 'admin-overview', path: '/admin', who: 'admin', size: desktop },
   { name: 'admin-users', path: '/admin/users', who: 'admin', size: desktop },
@@ -33,12 +44,25 @@ const shots = [
   { name: 'admin-penalties', path: '/admin/modules/penalties', who: 'admin', size: desktop },
   { name: 'admin-poll', path: '/admin/modules/polls/2', who: 'admin', size: desktop },
   { name: 'admin-site', path: '/admin/site?tab=home', who: 'admin', size: desktop },
+  { name: 'admin-stock', path: stockHouse, who: 'admin', size: desktop },
+  { name: 'admin-stock-popover', path: stockHouse, who: 'admin', size: desktop, act: clickCell(40) },
+  { name: 'admin-stock-phone', path: stockHouse, who: 'admin', size: narrow, act: clickCell(40) },
+  { name: 'admin-premises', path: '/admin/stock/list', who: 'admin', size: desktop },
   { name: 'rules', path: '/p/rules', who: 'guest', size: desktop },
   { name: 'cabinet-home', path: '/my', who: 'resident', size: phone },
   { name: 'cabinet-penalties', path: '/my/penalties', who: 'resident', size: phone },
   { name: 'cabinet-poll', path: '/my/polls/2', who: 'resident', size: phone },
-  { name: 'register', path: '/register', who: 'guest', size: phone },
+  { name: 'register', path: '/register', who: 'guest', size: phone,
+    act: async (page) => {
+      const picker = page.locator('input[aria-haspopup=listbox]').first()
+      await picker.click()
+      await picker.fill('5')
+      await page.getByRole('option').first().waitFor({ timeout: 5000 })
+      await page.waitForTimeout(300)
+    } },
 ]
+
+const shots = only ? allShots.filter((s) => only.includes(s.name)) : allShots
 
 /** Starts the demo and resolves with its first output line: the address and the session cookies. */
 function startDemo(lang, port) {
@@ -75,6 +99,7 @@ async function shoot(browser, demo, lang, theme) {
     const page = await context.newPage()
     await page.goto(demo.url + shot.path, { waitUntil: 'networkidle' })
     await page.waitForTimeout(400)
+    if (shot.act) await shot.act(page)
     const file = `${dir}/${shot.name}-${theme}.webp`
     const png = await page.screenshot({ fullPage: Boolean(shot.full) })
     await sharp(png).webp({ nearLossless: true, quality: 60, effort: 6 }).toFile(file)

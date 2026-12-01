@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -67,6 +68,9 @@ func (h handlerCtx) toDataItem(r *http.Request, n *namer, it domain.DataItem) da
 		if h.api.Modules != nil {
 			d.OwnerEnabled, _ = h.api.Modules.Enabled(r.Context(), code)
 		}
+	} else if core, ok := strings.CutPrefix(it.Owner, "core:"); ok {
+		// A part of the system that cannot be turned off (the housing stock).
+		d.Owner, d.OwnerEnabled = &core, true
 	}
 	return d
 }

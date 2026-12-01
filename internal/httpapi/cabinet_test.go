@@ -105,7 +105,7 @@ func TestMyHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	u := e.mkUser("+380500000002")
-	if err := e.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, HouseID: e.house.ID, Apartment: 7, StatusID: e.owner.ID}); err != nil {
+	if err := e.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, PremiseID: e.apt(e.house, 7), StatusID: e.owner.ID}); err != nil {
 		t.Fatal(err)
 	}
 	tok := e.login(u) // links a Telegram channel
@@ -119,7 +119,8 @@ func TestMyHome(t *testing.T) {
 			HouseName   string            `json:"houseName"`
 			Address     string            `json:"address"`
 			Floors      *int              `json:"floors"`
-			Apartment   int               `json:"apartment"`
+			Number      string            `json:"number"`
+			Type        string            `json:"type"`
 			StatusNames map[string]string `json:"statusNames"`
 		} `json:"homes"`
 	}
@@ -130,7 +131,7 @@ func TestMyHome(t *testing.T) {
 		t.Fatalf("home = %+v", got)
 	}
 	h := got.Homes[0]
-	if h.HouseName != "1" || h.Address != "1 Test Street" || h.Floors == nil || *h.Floors != 9 || h.Apartment != 7 || h.StatusNames["uk"] == "" {
+	if h.HouseName != "1" || h.Address != "1 Test Street" || h.Floors == nil || *h.Floors != 9 || h.Number != "7" || h.Type != "apartment" || h.StatusNames["uk"] == "" {
 		t.Errorf("home = %+v", h)
 	}
 	if guest := e.do("GET", "/api/v1/me/home", nil, "", ""); guest.Code != 401 {

@@ -43,19 +43,22 @@ least one house and one residency status.
 
 1. **Site → Built-in page.** The community name and welcome text, in Ukrainian and English, and the
    site's default language. See [Site, pages and data](site.md).
-2. **Houses → Add house.** One per building or section: name, address, the first and last apartment
-   number, floors. Latitude and longitude place it on the map of the home page. An archived house
-   is hidden from registration.
-3. **Residency statuses.** Owner, tenant and registered (lives or is registered at the flat but
+2. **Houses → Add house.** One per building or section: name, address, floors, and whether it is a
+   residential house or a separate non-residential building (parking, boiler house). Latitude and
+   longitude place it on the map of the home page. An archived house is hidden from registration.
+3. **Housing stock.** For each house add the floor rules (which floors, how many premises, which
+   numbers) and apply them; fix the exceptions on the floor grid. People register in these premises.
+   See [Housing stock](stock.md).
+4. **Residency statuses.** Owner, tenant and registered (lives or is registered at the flat but
    does not own it) exist; add others if you need them (the code cannot change later). [Polls](polls.md)
    choose who votes by these statuses.
-4. **Chats.** Add the bot to the community group or forum and to a private admins' group, as an
+5. **Chats.** Add the bot to the community group or forum and to a private admins' group, as an
    admin of the system. See [Chats and labels](chats.md) and
    [Telegram bot setup](../telegram-bot-setup.md).
-5. **Notifications.** Pick the label whose chats hear about each new application.
-6. **Backups.** Create the encryption key and keep the private key safe. See
+6. **Notifications.** Pick the label whose chats hear about each new application.
+7. **Backups.** Create the encryption key and keep the private key safe. See
    [Backups](../backups.md).
-7. **Invite residents.** **Overview → Invite residents** has the registration link
+8. **Invite residents.** **Overview → Invite residents** has the registration link
    (`/register`) and a QR code. Pin it in the community chat.
 
 ## Then, day to day

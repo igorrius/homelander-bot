@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -102,7 +104,7 @@ func TestRunEndToEnd(t *testing.T) {
 		t.Fatalf("verify body %s", resp.body)
 	}
 	cookie := resp.cookie
-	post(t, base+"/api/v1/admin/houses", `{"name":"1","apartmentFrom":1,"apartmentTo":10}`, cookie, 201)
+	mkHouse(t, base, cookie, "1")
 	opts := get(t, base+"/api/v1/register/options")
 	if !strings.Contains(string(opts), `"name":"1"`) {
 		t.Errorf("options %s", opts)
@@ -180,4 +182,36 @@ func get(t *testing.T, url string) []byte {
 	defer func() { _ = r.Body.Close() }()
 	b, _ := io.ReadAll(r.Body)
 	return b
+}
+
+// mkHouse adds a house with apartments 1–10 on floor 1 through the admin API and returns its id.
+func mkHouse(t *testing.T, base, cookie, name string) int64 {
+	t.Helper()
+	var house struct {
+		ID int64 `json:"id"`
+	}
+	_ = json.Unmarshal(post(t, base+"/api/v1/admin/houses", `{"name":"`+name+`"}`, cookie, 201).body, &house)
+	post(t, fmt.Sprintf("%s/api/v1/admin/houses/%d/premises/apply", base, house.ID),
+		`{"rules":[{"floorFrom":1,"floorTo":1,"perFloor":10,"type":"apartment","start":1}]}`, cookie, 200)
+	return house.ID
+}
+
+// premiseID finds apartment n of a house through the registration search.
+func premiseID(t *testing.T, base string, house int64, n int) int64 {
+	t.Helper()
+	var hits struct {
+		Items []struct {
+			ID      int64  `json:"id"`
+			HouseID int64  `json:"houseId"`
+			Number  string `json:"number"`
+		} `json:"items"`
+	}
+	_ = json.Unmarshal(get(t, fmt.Sprintf("%s/api/v1/register/premises?q=%d", base, n)), &hits)
+	for _, h := range hits.Items {
+		if h.HouseID == house && h.Number == strconv.Itoa(n) {
+			return h.ID
+		}
+	}
+	t.Fatalf("no apartment %d in house %d", n, house)
+	return 0
 }

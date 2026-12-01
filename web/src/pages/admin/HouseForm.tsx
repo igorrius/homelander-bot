@@ -1,8 +1,8 @@
-import { Alert, Button, Group, NumberInput, SimpleGrid, Stack, Switch, TextInput } from '@mantine/core'
+import { Alert, Button, Group, NumberInput, Select, SimpleGrid, Stack, Switch, TextInput } from '@mantine/core'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { HouseInput } from '../../api/admin'
-import type { House } from '../../api/types'
+import type { House, HouseKind } from '../../api/types'
 import { useApiErrors } from '../../lib/errors'
 
 type Num = number | string
@@ -17,8 +17,7 @@ export function HouseForm({ initial, busy, error, onSave }: { initial?: House; b
   const [latitude, setLatitude] = useState<Num>(initial?.latitude ?? '')
   const [longitude, setLongitude] = useState<Num>(initial?.longitude ?? '')
   const [floors, setFloors] = useState<Num>(initial?.floors ?? '')
-  const [from, setFrom] = useState<Num>(initial?.apartmentFrom ?? '')
-  const [to, setTo] = useState<Num>(initial?.apartmentTo ?? '')
+  const [kind, setKind] = useState<HouseKind>(initial?.kind ?? 'residential')
   const [sortOrder, setSortOrder] = useState<Num>(initial?.sortOrder ?? 0)
   const [archived, setArchived] = useState(initial?.archived ?? false)
   const { message, fields } = useApiErrors(error)
@@ -30,8 +29,7 @@ export function HouseForm({ initial, busy, error, onSave }: { initial?: House; b
       latitude: optional(latitude),
       longitude: optional(longitude),
       floors: optional(floors),
-      apartmentFrom: required(from),
-      apartmentTo: required(to),
+      kind,
       sortOrder: required(sortOrder),
       archived,
     })
@@ -42,9 +40,10 @@ export function HouseForm({ initial, busy, error, onSave }: { initial?: House; b
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <TextInput label={t('admin.house.name')} description={t('admin.house.nameHint')} value={name} onChange={(e) => setName(e.currentTarget.value)} error={fields.name} />
           <TextInput label={t('admin.house.address')} value={address} onChange={(e) => setAddress(e.currentTarget.value)} error={fields.address} />
-          <NumberInput label={t('admin.house.apartmentFrom')} value={from} onChange={setFrom} min={1} allowDecimal={false} error={fields.apartmentFrom} />
-          <NumberInput label={t('admin.house.apartmentTo')} value={to} onChange={setTo} min={1} allowDecimal={false} error={fields.apartmentTo} />
-          <NumberInput label={t('admin.house.floors')} value={floors} onChange={setFloors} min={1} allowDecimal={false} error={fields.floors} />
+          <Select label={t('admin.house.kind')} description={t('admin.house.kindHint')} value={kind} allowDeselect={false}
+            onChange={(v) => v && setKind(v as HouseKind)} error={fields.kind}
+            data={(['residential', 'other'] as const).map((k) => ({ value: k, label: t(`premise.kind.${k}`) }))} />
+          <NumberInput label={t('admin.house.floors')} description={t('admin.house.floorsHint')} value={floors} onChange={setFloors} min={1} allowDecimal={false} error={fields.floors} />
           <NumberInput label={t('admin.house.sortOrder')} value={sortOrder} onChange={setSortOrder} allowDecimal={false} error={fields.sortOrder} />
           <NumberInput label={t('admin.house.latitude')} value={latitude} onChange={setLatitude} decimalScale={6} min={-90} max={90} error={fields.latitude} />
           <NumberInput label={t('admin.house.longitude')} value={longitude} onChange={setLongitude} decimalScale={6} min={-180} max={180} error={fields.longitude} />

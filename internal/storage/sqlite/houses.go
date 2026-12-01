@@ -13,7 +13,7 @@ type Houses struct{ DB DB }
 
 var _ domain.HouseRepo = Houses{}
 
-const houseColumns = `id, name, address, latitude, longitude, floors, apartment_from, apartment_to, sort_order, archived`
+const houseColumns = `id, name, address, latitude, longitude, floors, kind, sort_order, archived`
 
 func nullFloat(p *float64) any {
 	if p == nil {
@@ -36,7 +36,7 @@ func scanHouse(s scanner) (domain.House, error) {
 		floors   sql.NullInt64
 		archived int
 	)
-	if err := s.Scan(&h.ID, &h.Name, &h.Address, &lat, &lon, &floors, &h.ApartmentFrom, &h.ApartmentTo, &h.SortOrder, &archived); err != nil {
+	if err := s.Scan(&h.ID, &h.Name, &h.Address, &lat, &lon, &floors, &h.Kind, &h.SortOrder, &archived); err != nil {
 		return domain.House{}, mapErr(err)
 	}
 	if lat.Valid {
@@ -53,12 +53,20 @@ func scanHouse(s scanner) (domain.House, error) {
 	return h, nil
 }
 
+// houseKind stores an unset kind as residential.
+func houseKind(k domain.HouseKind) string {
+	if k == "" {
+		return string(domain.HouseResidential)
+	}
+	return string(k)
+}
+
 // Create inserts a house.
 func (r Houses) Create(ctx context.Context, h *domain.House) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO houses (name, address, latitude, longitude, floors,
-		apartment_from, apartment_to, sort_order, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		kind, sort_order, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		h.Name, h.Address, nullFloat(h.Latitude), nullFloat(h.Longitude), nullIntVal(h.Floors),
-		h.ApartmentFrom, h.ApartmentTo, h.SortOrder, boolInt(h.Archived))
+		houseKind(h.Kind), h.SortOrder, boolInt(h.Archived))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -69,9 +77,9 @@ func (r Houses) Create(ctx context.Context, h *domain.House) error {
 // Update writes every field of h.
 func (r Houses) Update(ctx context.Context, h *domain.House) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE houses SET name = ?, address = ?, latitude = ?, longitude = ?,
-		floors = ?, apartment_from = ?, apartment_to = ?, sort_order = ?, archived = ? WHERE id = ?`,
+		floors = ?, kind = ?, sort_order = ?, archived = ? WHERE id = ?`,
 		h.Name, h.Address, nullFloat(h.Latitude), nullFloat(h.Longitude), nullIntVal(h.Floors),
-		h.ApartmentFrom, h.ApartmentTo, h.SortOrder, boolInt(h.Archived), h.ID)
+		houseKind(h.Kind), h.SortOrder, boolInt(h.Archived), h.ID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -105,22 +113,20 @@ func (r Houses) List(ctx context.Context, includeArchived bool) ([]domain.House,
 	return out, rows.Err()
 }
 
-// countedResidents selects the residencies of a house that statistics count.
-const countedResidents = `FROM residencies r JOIN users u ON u.id = r.user_id
-	WHERE r.house_id = ? AND u.is_resident = 1
+// countedResidents selects the residencies of a house's premises that statistics count.
+const countedResidents = `FROM residencies r JOIN users u ON u.id = r.user_id JOIN premises p ON p.id = r.premise_id
+	WHERE p.house_id = ? AND u.is_resident = 1
 	AND u.status IN ('pending_approval', 'awaiting_activation', 'active')`
 
-// Stats summarises the house's residents.
+// Stats summarises the house's premises and residents.
 func (r Houses) Stats(ctx context.Context, houseID int64) (domain.HouseStats, error) {
-	h, err := r.Get(ctx, houseID)
-	if err != nil {
+	if _, err := r.Get(ctx, houseID); err != nil {
 		return domain.HouseStats{}, err
 	}
 	s := domain.HouseStats{
-		ApartmentsTotal:   h.ApartmentTo - h.ApartmentFrom + 1,
 		ByResidencyStatus: map[int64]int{},
 		ByUserStatus:      map[domain.UserStatus]int{},
-		Apartments:        map[int]int{},
+		ByType:            map[domain.PremiseType]domain.TypeCount{},
 	}
 	q := r.DB.Q(ctx)
 	if err := q.QueryRowContext(ctx, `SELECT count(DISTINCT r.user_id) `+countedResidents, houseID).Scan(&s.People); err != nil {
@@ -130,8 +136,18 @@ func (r Houses) Stats(ctx context.Context, houseID int64) (domain.HouseStats, er
 		sql string
 		add func(k any, n int)
 	}{
-		{`SELECT r.apartment_number, count(DISTINCT r.user_id) ` + countedResidents + ` GROUP BY 1`,
-			func(k any, n int) { s.Apartments[int(k.(int64))] = n }},
+		{`SELECT type, count(*) FROM premises p WHERE p.house_id = ? GROUP BY 1`, func(k any, n int) {
+			t := domain.PremiseType(k.(string))
+			c := s.ByType[t]
+			c.Total = n
+			s.ByType[t] = c
+		}},
+		{`SELECT p.type, count(DISTINCT p.id) ` + countedResidents + ` GROUP BY 1`, func(k any, n int) {
+			t := domain.PremiseType(k.(string))
+			c := s.ByType[t]
+			c.WithResidents = n
+			s.ByType[t] = c
+		}},
 		{`SELECT r.status_id, count(DISTINCT r.user_id) ` + countedResidents + ` GROUP BY 1`,
 			func(k any, n int) { s.ByResidencyStatus[k.(int64)] = n }},
 		{`SELECT u.status, count(DISTINCT r.user_id) ` + countedResidents + ` GROUP BY 1`,
@@ -142,7 +158,6 @@ func (r Houses) Stats(ctx context.Context, houseID int64) (domain.HouseStats, er
 			return s, err
 		}
 	}
-	s.ApartmentsWithResidents = len(s.Apartments)
 	return s, nil
 }
 
@@ -161,41 +176,6 @@ func groupCount(ctx context.Context, q Querier, query string, houseID int64, add
 		add(k, n)
 	}
 	return rows.Err()
-}
-
-// Residents lists the users registered in one apartment.
-func (r Houses) Residents(ctx context.Context, houseID int64, apartment int) ([]domain.ApartmentResident, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+prefixed("u.", userColumns)+`,
-		r.id, r.user_id, r.house_id, r.apartment_number, r.status_id, r.created_at
-		FROM residencies r JOIN users u ON u.id = r.user_id
-		WHERE r.house_id = ? AND r.apartment_number = ? ORDER BY u.last_name, u.first_name, u.id`, houseID, apartment)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []domain.ApartmentResident
-	for rows.Next() {
-		var ar domain.ApartmentResident
-		var created string
-		row := &userRow{u: &ar.User}
-		dest := append(row.dest(), &ar.Residency.ID, &ar.Residency.UserID, &ar.Residency.HouseID,
-			&ar.Residency.Apartment, &ar.Residency.StatusID, &created)
-		if err := rows.Scan(dest...); err != nil {
-			return nil, err
-		}
-		row.finish()
-		ar.Residency.CreatedAt = parseTime(created)
-		out = append(out, ar)
-	}
-	return out, rows.Err()
-}
-
-// ResidenciesOutside counts the house's residencies outside from..to.
-func (r Houses) ResidenciesOutside(ctx context.Context, houseID int64, from, to int) (int, error) {
-	var n int
-	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM residencies WHERE house_id = ?
-		AND (apartment_number < ? OR apartment_number > ?)`, houseID, from, to).Scan(&n)
-	return n, err
 }
 
 // Statuses implements domain.StatusRepo.
@@ -276,15 +256,33 @@ type Residencies struct{ DB DB }
 
 var _ domain.ResidencyRepo = Residencies{}
 
-const residencyColumns = `id, user_id, house_id, apartment_number, status_id, created_at`
+// residencySelect reads residencies with their premise's house, number, type and floor.
+const residencySelect = `SELECT r.id, r.user_id, r.premise_id, r.status_id, r.created_at, p.house_id, p.number, p.type, p.floor
+	FROM residencies r JOIN premises p ON p.id = r.premise_id`
+
+func residencyDest(r *domain.Residency, created *string, house, floor *sql.NullInt64) []any {
+	return []any{&r.ID, &r.UserID, &r.PremiseID, &r.StatusID, created, house, &r.Number, &r.PremiseType, floor}
+}
+
+func finishResidency(r *domain.Residency, created string, house, floor sql.NullInt64) {
+	r.CreatedAt = parseTime(created)
+	r.HouseID = house.Int64
+	if floor.Valid {
+		f := int(floor.Int64)
+		r.Floor = &f
+	}
+}
 
 func scanResidency(s scanner) (domain.Residency, error) {
-	var r domain.Residency
-	var created string
-	if err := s.Scan(&r.ID, &r.UserID, &r.HouseID, &r.Apartment, &r.StatusID, &created); err != nil {
+	var (
+		r            domain.Residency
+		created      string
+		house, floor sql.NullInt64
+	)
+	if err := s.Scan(residencyDest(&r, &created, &house, &floor)...); err != nil {
 		return r, mapErr(err)
 	}
-	r.CreatedAt = parseTime(created)
+	finishResidency(&r, created, house, floor)
 	return r, nil
 }
 
@@ -293,8 +291,8 @@ func (r Residencies) Create(ctx context.Context, res *domain.Residency) error {
 	if res.CreatedAt.IsZero() {
 		res.CreatedAt = now()
 	}
-	out, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO residencies (user_id, house_id, apartment_number, status_id, created_at)
-		VALUES (?, ?, ?, ?, ?)`, res.UserID, res.HouseID, res.Apartment, res.StatusID, fmtTime(res.CreatedAt))
+	out, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO residencies (user_id, premise_id, status_id, created_at)
+		VALUES (?, ?, ?, ?)`, res.UserID, res.PremiseID, res.StatusID, fmtTime(res.CreatedAt))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -302,10 +300,10 @@ func (r Residencies) Create(ctx context.Context, res *domain.Residency) error {
 	return err
 }
 
-// Update moves a residency to another house/apartment/status.
+// Update moves a residency to another premise or status.
 func (r Residencies) Update(ctx context.Context, res *domain.Residency) error {
-	out, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE residencies SET house_id = ?, apartment_number = ?, status_id = ?
-		WHERE id = ?`, res.HouseID, res.Apartment, res.StatusID, res.ID)
+	out, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE residencies SET premise_id = ?, status_id = ?
+		WHERE id = ?`, res.PremiseID, res.StatusID, res.ID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -317,7 +315,7 @@ func (r Residencies) Update(ctx context.Context, res *domain.Residency) error {
 
 // Get returns a residency or domain.ErrNotFound.
 func (r Residencies) Get(ctx context.Context, id int64) (domain.Residency, error) {
-	return scanResidency(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+residencyColumns+` FROM residencies WHERE id = ?`, id))
+	return scanResidency(r.DB.Q(ctx).QueryRowContext(ctx, residencySelect+` WHERE r.id = ?`, id))
 }
 
 // Delete removes a residency.
@@ -328,12 +326,12 @@ func (r Residencies) Delete(ctx context.Context, id int64) error {
 
 // ListByUser returns a user's residencies.
 func (r Residencies) ListByUser(ctx context.Context, userID int64) ([]domain.Residency, error) {
-	return r.query(ctx, `SELECT `+residencyColumns+` FROM residencies WHERE user_id = ? ORDER BY id`, userID)
+	return r.query(ctx, residencySelect+` WHERE r.user_id = ? ORDER BY r.id`, userID)
 }
 
 // List returns every residency, by user and id.
 func (r Residencies) List(ctx context.Context) ([]domain.Residency, error) {
-	return r.query(ctx, `SELECT `+residencyColumns+` FROM residencies ORDER BY user_id, id`)
+	return r.query(ctx, residencySelect+` ORDER BY r.user_id, r.id`)
 }
 
 func (r Residencies) query(ctx context.Context, q string, args ...any) ([]domain.Residency, error) {

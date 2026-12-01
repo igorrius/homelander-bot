@@ -3,10 +3,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
-import { usePrefill, useRegister, useRegisterOptions, useSite } from '../api/public'
+import { searchPublicPremises, usePrefill, useRegister, useRegisterOptions, useSite } from '../api/public'
 import { PageShell } from '../components/PageShell'
 import { QrLink } from '../components/QrLink'
-import { apartmentOptions } from '../lib/apartments'
+import { PremisePicker } from '../components/PremisePicker'
 import { useApiErrors } from '../lib/errors'
 import { useLocalized } from '../lib/localized'
 import { useOnce } from '../lib/useOnce'
@@ -68,8 +68,7 @@ export function RegisterPage() {
   const [ownPhone, setOwnPhone] = useState<string | null>(null)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
-  const [houseId, setHouseId] = useState<string | null>(null)
-  const [apartment, setApartment] = useState<string | null>(null)
+  const [premiseId, setPremiseId] = useState<number | null>(null)
   const [statusId, setStatusId] = useState<string | null>(null)
   const [consent, setConsent] = useState(false)
   const { message, fields } = useApiErrors(isTokenInvalid(register.error) ? null : register.error)
@@ -87,8 +86,7 @@ export function RegisterPage() {
       phone: phone.trim(),
       firstName: firstName.trim(),
       lastName: lastName.trim(),
-      houseId: Number(houseId),
-      apartment: Number(apartment),
+      premiseId: premiseId ?? 0,
       statusId: Number(statusId),
       consent,
       locale: i18n.language,
@@ -105,8 +103,7 @@ export function RegisterPage() {
     const { houses, statuses } = options.data
     if (houses.length === 0 || statuses.length === 0) return <Alert>{t('register.unavailable')}</Alert>
     if (register.isSuccess) return <Done botUrl={site.data?.botUrl ?? ''} />
-    const house = houses.find((h) => String(h.id) === houseId)
-    const complete = phone.trim() && firstName.trim() && lastName.trim() && houseId && apartment && statusId && consent
+    const complete = phone.trim() && firstName.trim() && lastName.trim() && premiseId && statusId && consent
     const onSubmit = (e: FormEvent) => {
       e.preventDefault()
       if (complete) submit()
@@ -123,14 +120,9 @@ export function RegisterPage() {
             onChange={(e) => setFirstName(e.currentTarget.value)} error={fields.firstName} />
           <TextInput label={t('register.lastName')} autoComplete="family-name" value={lastName}
             onChange={(e) => setLastName(e.currentTarget.value)} error={fields.lastName} />
-          <Select label={t('register.house')} data={houses.map((h) => ({ value: String(h.id), label: h.name }))} value={houseId}
-            onChange={(v) => {
-              setHouseId(v)
-              setApartment(null)
-            }}
-            error={fields.houseId} allowDeselect={false} />
-          <Select label={t('register.apartment')} data={apartmentOptions(house)} value={apartment} onChange={setApartment}
-            disabled={!house} searchable error={fields.apartment} allowDeselect={false} nothingFoundMessage={t('register.noApartment')} />
+          <PremisePicker label={t('register.apartment')} placeholder={t('register.apartmentPlaceholder')}
+            description={t('register.apartmentHint')} value={premiseId} onChange={(id) => setPremiseId(id)}
+            search={searchPublicPremises} error={fields.premiseId} />
           <Select label={t('register.status')} data={statuses.map((s) => ({ value: String(s.id), label: text(s.names) || s.code }))}
             value={statusId} onChange={setStatusId} error={fields.statusId} allowDeselect={false} />
           <Checkbox label={t('register.consent')} checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} error={fields.consent} />

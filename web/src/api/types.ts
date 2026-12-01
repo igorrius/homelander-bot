@@ -6,11 +6,22 @@ export type LocalizedText = Partial<Record<Locale, string>>
 export type UserStatus = 'pending_approval' | 'awaiting_activation' | 'active' | 'rejected' | 'disabled'
 export const userStatuses: UserStatus[] = ['pending_approval', 'awaiting_activation', 'active', 'rejected', 'disabled']
 
+export type PremiseType = 'apartment' | 'nonresidential' | 'technical' | 'parking' | 'storage'
+export const premiseTypes: PremiseType[] = ['apartment', 'nonresidential', 'technical', 'parking', 'storage']
+/** The types a person can register in (not technical rooms). */
+export const registrationTypes: PremiseType[] = ['apartment', 'nonresidential', 'parking', 'storage']
+export type PremiseOrigin = 'rule' | 'manual' | 'migrated'
+export type HouseKind = 'residential' | 'other'
+
 export interface Residency {
   id: number
-  houseId: number
+  premiseId: number
+  number: string
+  type: PremiseType
+  floor: number | null
+  /** null: a premise of the whole community. */
+  houseId: number | null
   houseName: string
-  apartment: number
   statusId: number
   statusNames: LocalizedText
 }
@@ -26,13 +37,16 @@ export interface Me {
   residencies: Residency[]
 }
 
-/** One apartment of the signed-in user, with its house: the cabinet's "My home". */
+/** One premise of the signed-in user, with its house: the cabinet's "My home". */
 export interface Home {
   id: number
+  /** '' for a premise of the whole community. */
   houseName: string
   address: string
   floors: number | null
-  apartment: number
+  number: string
+  type: PremiseType
+  floor: number | null
   statusNames: LocalizedText
 }
 
@@ -90,9 +104,8 @@ export interface HomeItem {
 export interface HouseOption {
   id: number
   name: string
-  apartmentFrom: number
-  apartmentTo: number
-  /** For the built-in page's quarter; null draws a default height. */
+  kind: HouseKind
+  /** For the built-in page's quarter (set by hand or the stock's top floor); null draws a default height. */
   floors: number | null
 }
 
@@ -116,15 +129,52 @@ export interface House extends HouseOption {
   floors: number | null
   sortOrder: number
   archived: boolean
+  /** How many premises the house has (lists only). */
+  premises?: number
 }
 
 export interface HouseStats {
-  apartmentsTotal: number
-  apartmentsWithResidents: number
   people: number
   byResidencyStatus: Record<string, number>
   byUserStatus: Record<string, number>
-  apartments: Record<string, number>
+  byType: Partial<Record<PremiseType, { total: number; withResidents: number }>>
+}
+
+export interface Premise {
+  id: number
+  /** null: a premise of the whole community. */
+  houseId: number | null
+  houseName: string
+  floor: number | null
+  number: string
+  type: PremiseType
+  notes: string
+  origin: PremiseOrigin
+  ruleId: number | null
+  /** People registered in it (admins only). */
+  residents: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PremiseRule {
+  /** 0 for a rule not saved yet. */
+  id: number
+  floorFrom: number
+  floorTo: number
+  perFloor: number
+  type: PremiseType
+  prefix: string
+  start: number
+}
+
+/** A premise the registration search found: never who lives there. */
+export interface PremiseHit {
+  id: number
+  houseId: number | null
+  houseName: string
+  number: string
+  type: PremiseType
 }
 
 export interface Channel {

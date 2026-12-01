@@ -72,11 +72,13 @@ type homeDTO struct {
 	HouseName   string               `json:"houseName"`
 	Address     string               `json:"address"`
 	Floors      *int                 `json:"floors"`
-	Apartment   int                  `json:"apartment"`
+	Number      string               `json:"number"`
+	Type        domain.PremiseType   `json:"type"`
+	Floor       *int                 `json:"floor"`
 	StatusNames domain.LocalizedText `json:"statusNames"`
 }
 
-// myHome returns the signed-in user's apartments with their houses, and
+// myHome returns the signed-in user's premises with their houses, and
 // whether a messenger is linked: the cabinet's "My home" section.
 func (h handlerCtx) myHome(w http.ResponseWriter, r *http.Request) {
 	u, _ := CurrentUser(r)
@@ -98,7 +100,7 @@ func (h handlerCtx) myHome(w http.ResponseWriter, r *http.Request) {
 			names = domain.LocalizedText{}
 		}
 		homes = append(homes, homeDTO{ID: rs.ID, HouseName: house.Name, Address: house.Address, Floors: house.Floors,
-			Apartment: rs.Apartment, StatusNames: names})
+			Number: rs.Number, Type: rs.PremiseType, Floor: rs.Floor, StatusNames: names})
 	}
 	linked := false
 	for _, c := range card.Channels {

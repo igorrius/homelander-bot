@@ -13,6 +13,7 @@ import { fullName } from '../../lib/format'
 import { AddUserModal } from './AddUserModal'
 import { StatusBadge } from './StatusBadge'
 import { PageHeader } from '../../components/PageHeader'
+import { premisePlace } from '../../lib/premises'
 
 const pageSize = 25
 const boolParam = (v: string | null) => (v === 'true' ? true : v === 'false' ? false : undefined)
@@ -149,7 +150,7 @@ export function UsersPage() {
                       </Tooltip>
                     )}
                   </Table.Td>
-                  <Table.Td>{u.residencies.map((r) => t('home.apartment', { house: r.houseName, n: r.apartment })).join('; ')}</Table.Td>
+                  <Table.Td>{u.residencies.map((r) => premisePlace(t, r)).join('; ')}</Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>

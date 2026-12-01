@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -53,12 +53,14 @@ type Poll struct {
 	MaxChoices  int // 0 = no limit (multiple choice only)
 	HouseIDs    []int64
 	StatusIDs   []int64
-	LabelIDs    []int64
-	Count       CountMode
-	EndsAt      time.Time
-	LiveResults bool
-	OpenVote    bool
-	ShowOnSite  bool
+	// PremiseTypes are the premise types that vote in apartment mode.
+	PremiseTypes []PremiseType
+	LabelIDs     []int64
+	Count        CountMode
+	EndsAt       time.Time
+	LiveResults  bool
+	OpenVote     bool
+	ShowOnSite   bool
 	// RuleOption is the option a decision rule is about; nil = no rule.
 	RuleOption   *int
 	RulePercent  int
@@ -92,48 +94,42 @@ type PollResult struct {
 	Passed   *bool `json:"passed,omitempty"`
 }
 
-// PollUnit is what votes: an apartment (house and number) in apartment mode,
-// a person in person mode.
+// PollUnit is what votes: a premise in apartment mode, a person in person mode.
 type PollUnit struct {
-	HouseID   int64
-	Apartment int
+	PremiseID int64
 	UserID    int64
 }
 
-// Key is the unit's stored form: "h<house>a<apartment>" or "u<user>".
+// Key is the unit's stored form: "p<premise>" or "u<user>".
 func (u PollUnit) Key() string {
 	if u.UserID != 0 {
 		return "u" + strconv.FormatInt(u.UserID, 10)
 	}
-	return "h" + strconv.FormatInt(u.HouseID, 10) + "a" + strconv.Itoa(u.Apartment)
+	return "p" + strconv.FormatInt(u.PremiseID, 10)
 }
 
 var errBadUnit = errors.New("bad poll unit")
 
 // ParsePollUnit reads a key made by PollUnit.Key.
 func ParsePollUnit(s string) (PollUnit, error) {
-	positive := func(v string) (int64, bool) {
-		n, err := strconv.ParseInt(v, 10, 64)
-		return n, err == nil && n > 0 && strconv.FormatInt(n, 10) == v
-	}
-	if rest, ok := strings.CutPrefix(s, "u"); ok {
-		if id, ok := positive(rest); ok {
-			return PollUnit{UserID: id}, nil
-		}
+	if len(s) < 2 {
 		return PollUnit{}, errBadUnit
 	}
-	rest, ok := strings.CutPrefix(s, "h")
-	if !ok {
+	n, err := strconv.ParseInt(s[1:], 10, 64)
+	if err != nil || n <= 0 || strconv.FormatInt(n, 10) != s[1:] {
 		return PollUnit{}, errBadUnit
 	}
-	h, a, ok := strings.Cut(rest, "a")
-	house, ok1 := positive(h)
-	apt, ok2 := positive(a)
-	if !ok || !ok1 || !ok2 {
-		return PollUnit{}, errBadUnit
+	switch s[0] {
+	case 'u':
+		return PollUnit{UserID: n}, nil
+	case 'p':
+		return PollUnit{PremiseID: n}, nil
 	}
-	return PollUnit{HouseID: house, Apartment: int(apt)}, nil
+	return PollUnit{}, errBadUnit
 }
+
+// legacyUnit matches a unit key from before the premises register: "h<house>a<apartment>".
+var legacyUnit = regexp.MustCompile(`^h[1-9][0-9]*a[1-9][0-9]*$`)
 
 // Ballot is a unit's current vote. Mask bit i is option i; Version grows with
 // every change, so a stale press can be told from a fresh one.

@@ -3,6 +3,7 @@ import { useDisclosure } from '@mantine/hooks'
 import {
   IconBell,
   IconBuildingCommunity,
+  IconBuildingWarehouse,
   IconChartBar,
   IconCheck,
   IconChevronDown,
@@ -78,6 +79,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
       label: t('admin.navGroup.community'),
       items: [
         { to: '/admin/houses', icon: IconBuildingCommunity, label: t('admin.nav.houses') },
+        { to: '/admin/stock', icon: IconBuildingWarehouse, label: t('admin.nav.stock'), also: '/admin/premises' },
         { to: '/admin/chats', icon: IconMessages, label: t('admin.nav.chats'), badge: newChats },
         ...(feedOn ? [{ to: '/admin/modules/feed', icon: IconNews, label: t('admin.nav.feed') }] : []),
         ...(pollsOn ? [{ to: '/admin/modules/polls', icon: IconChartBar, label: t('admin.nav.polls') }] : []),

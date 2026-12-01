@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -123,25 +122,21 @@ func likeEscape(s string) string {
 func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, int, error) {
 	where := []string{"1 = 1"}
 	var args []any
-	for _, tok := range strings.Fields(strings.ToLower(f.Query)) {
-		apt, err := strconv.Atoi(tok)
-		if err != nil || apt <= 0 {
-			where = append(where, `search_text LIKE ? ESCAPE '\'`)
-			args = append(args, "%"+likeEscape(tok)+"%")
-			continue
-		}
-		// A number also matches the whole number of an apartment the user lives in;
-		// with a house chosen, the apartment of that house.
+	for _, raw := range strings.Fields(f.Query) {
+		tok := strings.ToLower(raw)
+		// A word also matches the whole number of a premise the user lives in
+		// ("512", "Н-3"); with a house chosen, a premise of that house.
 		inHouse := ""
-		args = append(args, "%"+likeEscape(tok)+"%", apt)
+		args = append(args, "%"+likeEscape(tok)+"%", raw, strings.ToUpper(raw), tok)
 		if f.HouseID != nil {
-			inHouse = ` AND house_id = ?`
+			inHouse = ` AND p.house_id = ?`
 			args = append(args, *f.HouseID)
 		}
-		where = append(where, `(search_text LIKE ? ESCAPE '\' OR id IN (SELECT user_id FROM residencies WHERE apartment_number = ?`+inHouse+`))`)
+		where = append(where, `(search_text LIKE ? ESCAPE '\' OR id IN (SELECT r.user_id FROM residencies r
+			JOIN premises p ON p.id = r.premise_id WHERE p.number IN (?, ?, ?)`+inHouse+`))`)
 	}
 	if f.HouseID != nil {
-		where = append(where, `id IN (SELECT user_id FROM residencies WHERE house_id = ?)`)
+		where = append(where, `id IN (SELECT r.user_id FROM residencies r JOIN premises p ON p.id = r.premise_id WHERE p.house_id = ?)`)
 		args = append(args, *f.HouseID)
 	}
 	if f.Status != nil {

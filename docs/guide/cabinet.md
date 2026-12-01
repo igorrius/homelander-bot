@@ -28,11 +28,11 @@ sections of modules that are on (**News** from the feed, **Polls**).
 | Card | Shows |
 |---|---|
 | **Latest news** | Pinned [important posts](modules.md#important-posts) first, highlighted, then the newest feed posts, with **All posts**. |
-| **Waiting for your vote** | Open [polls](polls.md) where the person's apartment has not voted yet. |
+| **Waiting for your vote** | Open [polls](polls.md) where one of the person's premises has not voted yet. |
 | **Penalties** | When the person has an active penalty, an open appeal, or a penalty in the last 90 days. Leads to **My penalties**. |
 | **Community pages** | Published pages the person may read: rules, contacts, how-tos. |
 | **Install the app** | Installs the cabinet. On iPhone: **Share → Add to Home Screen**. |
-| **My home** | Apartment, house, floors and residency status. |
+| **My home** | Each of the person's premises: house, number and type ("apt 512", "parking П-14"), floor, the house's floors, and the residency status. Never anyone else's. |
 | **Profile** | Name, phone, whether Telegram is linked, language. Changes go through an admin. |
 
 **My penalties** lists the person's penalties with status, end and reason, and lets them

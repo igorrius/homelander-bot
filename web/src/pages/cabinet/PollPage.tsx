@@ -10,6 +10,7 @@ import { PollResults } from '../../components/PollResults'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { NotFoundPage } from '../NotFoundPage'
+import { premiseLabel } from '../../lib/premises'
 
 const answerOf = (poll: CabinetPoll, idx: number[] | null) => (idx ?? []).map((i) => poll.options[i]?.text ?? '').join(', ')
 
@@ -38,7 +39,7 @@ function UnitVote({ poll, unit }: { poll: CabinetPoll; unit: UnitBallot }) {
     })
   }
   const tooMany = poll.maxChoices > 0 && picked.length > poll.maxChoices
-  const label = unit.apartment ? t('cabinet.polls.flat', { apartment: unit.apartment, house: unit.houseName }) : null
+  const label = unit.number ? t('cabinet.polls.flat', { premise: premiseLabel(t, unit), house: unit.houseName || t('premise.common') }) : null
   return (
     <Card withBorder data-testid={`vote-${unit.unit}`}>
       <Stack gap="sm">
@@ -101,13 +102,13 @@ function UnitVote({ poll, unit }: { poll: CabinetPoll; unit: UnitBallot }) {
 
 const flatsPageSize = 50
 
-/** How each flat voted in an open vote: searchable by apartment number, 50 a page. */
+/** How each premise voted in an open vote: searchable by number, 50 a page. */
 function Apartments({ poll }: { poll: CabinetPoll }) {
   const { t } = useTranslation()
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const all = poll.apartments ?? []
-  const found = q.trim() === '' ? all : all.filter((a) => String(a.apartment).startsWith(q.trim()))
+  const found = q.trim() === '' ? all : all.filter((a) => a.number.toLowerCase().startsWith(q.trim().toLowerCase()))
   const pages = Math.ceil(found.length / flatsPageSize)
   const shown = found.slice((page - 1) * flatsPageSize, page * flatsPageSize)
   return (
@@ -116,7 +117,7 @@ function Apartments({ poll }: { poll: CabinetPoll }) {
         <Group justify="space-between" align="flex-end">
           <Text fw={600}>{t('cabinet.polls.byFlat')}</Text>
           {all.length > 10 && (
-            <TextInput size="xs" maw={180} placeholder={t('cabinet.polls.searchFlat')} aria-label={t('cabinet.polls.searchFlat')} value={q} inputMode="numeric"
+            <TextInput size="xs" maw={180} placeholder={t('cabinet.polls.searchFlat')} aria-label={t('cabinet.polls.searchFlat')} value={q}
               onChange={(e) => {
                 setQ(e.currentTarget.value)
                 setPage(1)
@@ -125,8 +126,8 @@ function Apartments({ poll }: { poll: CabinetPoll }) {
         </Group>
         <Stack gap={4}>
           {shown.map((a) => (
-            <Text key={`${a.houseName}-${a.apartment}`} size="sm" data-testid="poll-apartment">
-              {t('cabinet.polls.flat', { apartment: a.apartment, house: a.houseName })}: {answerOf(poll, a.options)}
+            <Text key={`${a.houseName}-${a.number}`} size="sm" data-testid="poll-apartment">
+              {t('cabinet.polls.flat', { premise: premiseLabel(t, a), house: a.houseName || t('premise.common') })}: {answerOf(poll, a.options)}
             </Text>
           ))}
           {found.length === 0 && <Text size="sm" c="dimmed">{t('cabinet.polls.noFlat')}</Text>}

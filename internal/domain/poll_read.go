@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -44,9 +45,9 @@ func (s *PollService) Ballots(ctx context.Context, id int64) ([]Ballot, error) {
 	return s.R.Polls.Ballots(ctx, id)
 }
 
-// HouseTurnout is how many apartments of a house voted, of those that may.
+// HouseTurnout is how many premises of a house voted, of those that may.
 type HouseTurnout struct {
-	HouseID  int64
+	HouseID  int64 // 0 = community premises
 	Voted    int
 	Eligible int
 }
@@ -64,30 +65,48 @@ func (s *PollService) TurnoutByHouse(ctx context.Context, p Poll) ([]HouseTurnou
 	if err != nil {
 		return nil, err
 	}
+	seen := map[PollUnit]bool{}
+	var ids []int64
+	for _, units := range voters {
+		for _, u := range units {
+			if !seen[u] {
+				seen[u] = true
+				ids = append(ids, u.PremiseID)
+			}
+		}
+	}
+	for _, b := range ballots {
+		ids = append(ids, b.Unit.PremiseID)
+	}
+	premises, err := s.R.Premises.GetMany(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	by := map[int64]*HouseTurnout{}
-	get := func(id int64) *HouseTurnout {
+	get := func(premise int64) *HouseTurnout {
+		id := premises[premise].HouseID
 		if by[id] == nil {
 			by[id] = &HouseTurnout{HouseID: id}
 		}
 		return by[id]
 	}
-	seen := map[PollUnit]bool{}
-	for _, units := range voters {
-		for _, u := range units {
-			if !seen[u] {
-				seen[u] = true
-				get(u.HouseID).Eligible++
-			}
-		}
+	for u := range seen {
+		get(u.PremiseID).Eligible++
 	}
 	for _, b := range ballots {
-		get(b.Unit.HouseID).Voted++
+		get(b.Unit.PremiseID).Voted++
 	}
 	out := make([]HouseTurnout, 0, len(by))
 	for _, t := range by {
 		out = append(out, *t)
 	}
-	slices.SortFunc(out, func(a, b HouseTurnout) int { return int(a.HouseID - b.HouseID) })
+	// Houses by id, community premises last.
+	slices.SortFunc(out, func(a, b HouseTurnout) int {
+		if (a.HouseID == 0) != (b.HouseID == 0) {
+			return cmp.Compare(b.HouseID, a.HouseID) // 0 after any id
+		}
+		return cmp.Compare(a.HouseID, b.HouseID)
+	})
 	return out, nil
 }
 

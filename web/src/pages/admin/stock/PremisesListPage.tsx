@@ -1,0 +1,123 @@
+import { Alert, Anchor, Badge, Card, CloseButton, Group, Loader, NumberInput, Pagination, Select, Stack, Table, Text, TextInput } from '@mantine/core'
+import { useDebouncedCallback } from '@mantine/hooks'
+import { IconSearch } from '@tabler/icons-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useSearchParams } from 'react-router'
+import { useHouses } from '../../../api/admin'
+import { usePremises, type PremiseQuery } from '../../../api/stock'
+import { premiseTypes, type PremiseType } from '../../../api/types'
+import { EmptyState } from '../../../components/EmptyState'
+import { errorText } from '../../../lib/errors'
+import { orderedHouses, premiseLabel } from '../../../lib/premises'
+import { light, strong, typeColor } from './colors'
+import { StockHeader } from './StockHeader'
+
+const pageSize = 50
+
+/** Every premise as a table: search by number, filters by house, floor, type and residents, 50 a page. */
+export function PremisesListPage() {
+  const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const [search, setSearch] = useState(params.get('q') ?? '')
+  const [floor, setFloor] = useState<number | string>(params.get('floor') ?? '')
+  const houses = useHouses(true)
+  const house = params.get('house')
+  const type = params.get('type')
+  const occupied = params.get('occupied')
+  const q: PremiseQuery = {
+    q: params.get('q') || undefined,
+    house: house === 'common' ? 'common' : house ? Number(house) : undefined,
+    floor: params.get('floor') ? Number(params.get('floor')) : undefined,
+    type: premiseTypes.includes(type as PremiseType) ? (type as PremiseType) : undefined,
+    occupied: occupied === 'true' ? true : occupied === 'false' ? false : undefined,
+    page: Number(params.get('page')) > 0 ? Number(params.get('page')) : 1,
+    pageSize,
+  }
+  const list = usePremises(q)
+  const setParam = (key: string, value: string | null) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (value) next.set(key, value)
+      else next.delete(key)
+      if (key !== 'page') next.delete('page')
+      return next
+    }, { replace: true })
+  const searchLater = useDebouncedCallback((v: string) => setParam('q', v.trim() || null), 300)
+  const floorLater = useDebouncedCallback((v: number | string) => setParam('floor', v === '' || v === 0 ? null : String(v)), 300)
+  const total = list.data?.total ?? 0
+  return (
+    <Stack>
+      <StockHeader view="list" />
+      <Group align="flex-end" gap="sm">
+        <TextInput label={t('admin.premises.search')} value={search} leftSection={<IconSearch size={16} />} w={160}
+          onChange={(e) => {
+            setSearch(e.currentTarget.value)
+            searchLater(e.currentTarget.value)
+          }}
+          rightSection={search ? <CloseButton size="sm" aria-label={t('common.clear')} onClick={() => { setSearch(''); setParam('q', null) }} /> : undefined} />
+        <Select label={t('admin.premises.house')} placeholder={t('admin.premises.any')} clearable value={house} w={180}
+          data={[...orderedHouses(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name })), { value: 'common', label: t('premise.common') }]}
+          onChange={(v) => setParam('house', v)} />
+        <NumberInput label={t('admin.premises.floor')} value={floor} allowDecimal={false} w={100}
+          onChange={(v) => {
+            setFloor(v)
+            floorLater(v)
+          }} />
+        <Select label={t('admin.premises.type')} placeholder={t('admin.premises.any')} clearable value={type} w={170}
+          data={premiseTypes.map((x) => ({ value: x, label: t(`premise.type.${x}`) }))} onChange={(v) => setParam('type', v)} />
+        <Select label={t('admin.premises.occupied')} placeholder={t('admin.premises.any')} clearable value={occupied} w={160}
+          data={[{ value: 'true', label: t('admin.premises.withResidents') }, { value: 'false', label: t('admin.premises.noResidents') }]}
+          onChange={(v) => setParam('occupied', v)} />
+      </Group>
+      {list.isPending ? (
+        <Loader />
+      ) : list.isError ? (
+        <Alert color="red">{errorText(t, list.error)}</Alert>
+      ) : list.data.items.length === 0 ? (
+        <Card>
+          <EmptyState icon={IconSearch} title={t('admin.premises.empty')} />
+        </Card>
+      ) : (
+        <Card p={0}>
+          <Table.ScrollContainer minWidth={560}>
+            <Table striped>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t('admin.stock.number')}</Table.Th>
+                  <Table.Th>{t('admin.premises.house')}</Table.Th>
+                  <Table.Th>{t('admin.premises.floor')}</Table.Th>
+                  <Table.Th>{t('admin.premises.type')}</Table.Th>
+                  <Table.Th>{t('admin.premises.residents')}</Table.Th>
+                  <Table.Th>{t('admin.premises.origin')}</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {list.data.items.map((p) => (
+                  <Table.Tr key={p.id}>
+                    <Table.Td>
+                      <Anchor component={Link} to={`/admin/premises/${p.id}`} aria-label={premiseLabel(t, p)}>{p.number}</Anchor>
+                    </Table.Td>
+                    <Table.Td>{p.houseName || t('premise.common')}</Table.Td>
+                    <Table.Td>{p.floor ?? '—'}</Table.Td>
+                    <Table.Td>
+                      <Badge variant="light" style={{ background: light(typeColor[p.type]), color: strong(typeColor[p.type]) }}>
+                        {t(`premise.type.${p.type}`)}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>{p.residents || '—'}</Table.Td>
+                    <Table.Td><Text size="sm" c="dimmed">{t(`premise.origin.${p.origin}`)}</Text></Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Card>
+      )}
+      <Group justify="space-between">
+        <Text size="sm" c="dimmed">{t('admin.premises.total', { count: total })}</Text>
+        {total > pageSize && <Pagination total={Math.ceil(total / pageSize)} value={q.page} onChange={(p) => setParam('page', String(p))} />}
+      </Group>
+    </Stack>
+  )
+}

@@ -14,8 +14,9 @@ type PersonHit struct {
 	Messenger, ExternalUserID string
 	Name, Username            string
 	UserID                    *int64
-	House                     string // the user's first home, when registered
-	Apartment                 int
+	House                     string // the house of the user's first premise, when registered
+	Premise                   string // its number
+	PremiseType               PremiseType
 	ChatIDs                   []int64 // chats the account was seen in
 }
 
@@ -78,8 +79,8 @@ func (s *PenaltyService) SearchPeople(ctx context.Context, q string, limit int) 
 		}
 		h := PersonHit{Name: strings.TrimSpace(u.FirstName + " " + u.LastName), UserID: &u.ID}
 		if rs, err := s.R.Residencies.ListByUser(ctx, u.ID); err == nil && len(rs) > 0 {
-			if house, err := s.R.Houses.Get(ctx, rs[0].HouseID); err == nil {
-				h.House, h.Apartment = house.Name, rs[0].Apartment
+			if house, err := s.R.Houses.Get(ctx, rs[0].HouseID); err == nil || rs[0].HouseID == 0 {
+				h.House, h.Premise, h.PremiseType = house.Name, rs[0].Number, rs[0].PremiseType
 			}
 		}
 		for _, c := range chans {

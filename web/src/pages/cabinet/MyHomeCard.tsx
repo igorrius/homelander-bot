@@ -6,6 +6,7 @@ import { useMyHome } from '../../api/cabinet'
 import type { Home } from '../../api/types'
 import { errorText } from '../../lib/errors'
 import { useLocalized } from '../../lib/localized'
+import { premiseLabel } from '../../lib/premises'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -31,7 +32,7 @@ function HomeBlock({ home }: { home: Home }) {
           <IconBuilding size={22} stroke={1.6} />
         </ThemeIcon>
         <Stack gap={0} style={{ minWidth: 0 }}>
-          <Text fw={650}>{home.houseName}</Text>
+          <Text fw={650}>{home.houseName || t('premise.common')}</Text>
           {home.address && (
             <Text size="sm" c="dimmed">
               {home.address}
@@ -39,8 +40,9 @@ function HomeBlock({ home }: { home: Home }) {
           )}
         </Stack>
       </Group>
-      <SimpleGrid cols={3} spacing="sm" mt="md">
-        <Fact label={t('cabinet.myHome.apartment')}>{home.apartment}</Fact>
+      <SimpleGrid cols={{ base: 2, xs: 4 }} spacing="sm" mt="md">
+        <Fact label={t('cabinet.myHome.premise')}>{premiseLabel(t, home)}</Fact>
+        {home.floor != null && <Fact label={t('cabinet.myHome.floor')}>{home.floor}</Fact>}
         {home.floors != null && <Fact label={t('cabinet.myHome.floors')}>{home.floors}</Fact>}
         {status && (
           <Fact label={t('cabinet.myHome.status')}>
@@ -54,7 +56,7 @@ function HomeBlock({ home }: { home: Home }) {
   )
 }
 
-/** "My home": every apartment of the signed-in user, with its house. */
+/** "My home": every premise of the signed-in user, with its house. */
 export function MyHomeCard() {
   const { t } = useTranslation()
   const home = useMyHome()
