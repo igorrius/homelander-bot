@@ -62,9 +62,10 @@ type StockService struct {
 
 // StockView is one house's stock for the floor grid (House nil = community premises).
 type StockView struct {
-	House    *House
-	Rules    []PremiseRule
-	Premises []Premise
+	House     *House
+	Rules     []PremiseRule
+	Premises  []Premise
+	Entrances []Entrance
 }
 
 // PremiseInput is a premise's fields; nil ones stay as they are. HouseID nil
@@ -74,9 +75,12 @@ type PremiseInput struct {
 	Floor   *int
 	// ClearFloor sets the floor to none.
 	ClearFloor bool
-	Number     *string
-	Type       *PremiseType
-	Notes      *string
+	// EntranceID puts the premise in one of its house's entrances; ClearEntrance in none.
+	EntranceID    *int64
+	ClearEntrance bool
+	Number        *string
+	Type          *PremiseType
+	Notes         *string
 	// Areas in hundredths of m²; nil keeps, Clear* sets to not known.
 	AreaTotal       *int64
 	AreaLiving      *int64
@@ -220,7 +224,7 @@ func (s *StockService) Areas(ctx context.Context) ([]HouseArea, AreaStats, error
 
 // HouseStock returns a house's rules and premises (houseID 0: community premises, no rules).
 func (s *StockService) HouseStock(ctx context.Context, houseID int64) (StockView, error) {
-	v := StockView{Rules: []PremiseRule{}}
+	v := StockView{Rules: []PremiseRule{}, Entrances: []Entrance{}}
 	if houseID != 0 {
 		h, err := s.R.Houses.Get(ctx, houseID)
 		if err != nil {
@@ -228,6 +232,9 @@ func (s *StockService) HouseStock(ctx context.Context, houseID int64) (StockView
 		}
 		v.House = &h
 		if v.Rules, err = s.R.Premises.Rules(ctx, houseID); err != nil {
+			return v, err
+		}
+		if v.Entrances, err = s.R.Entrances.ByHouse(ctx, houseID); err != nil {
 			return v, err
 		}
 	}
@@ -276,10 +283,42 @@ func (s *StockService) Apply(ctx context.Context, houseID int64, rules []Premise
 		if err != nil {
 			return err
 		}
+		entrances, err := s.R.Entrances.ByHouse(ctx, houseID)
+		if err != nil {
+			return err
+		}
+		byNumber := make(map[int]int64, len(entrances))
+		for _, e := range entrances {
+			byNumber[e.Number] = e.ID
+		}
+		var missing []int
+		for _, r := range rules {
+			for _, n := range RuleEntrances(r) {
+				if _, ok := byNumber[n]; !ok && !slices.Contains(missing, n) {
+					missing = append(missing, n)
+				}
+			}
+		}
+		slices.Sort(missing)
 		if dryRun {
 			generated, _ := GenerateStock(rules, skips)
 			plan = PlanApply(generated, current, inUse)
+			plan.NewEntrances = missing
 			return nil
+		}
+		for _, n := range missing {
+			e := Entrance{HouseID: houseID, Number: n, SortOrder: n}
+			if err := s.R.Entrances.Create(ctx, &e); err != nil {
+				return err
+			}
+			byNumber[n] = e.ID
+		}
+		// entranceOf points a planned premise at its house's entrance by number.
+		entranceOf := func(p *Premise) {
+			p.EntranceID = nil
+			if id, ok := byNumber[p.EntranceNumber]; ok && p.EntranceNumber != 0 {
+				p.EntranceID = ptrTo(id)
+			}
 		}
 		saved, err := s.R.Premises.SaveRules(ctx, houseID, rules)
 		if err != nil {
@@ -290,6 +329,7 @@ func (s *StockService) Apply(ctx context.Context, houseID int64, rules []Premise
 			return err
 		}
 		plan = PlanApply(generated, current, inUse)
+		plan.NewEntrances = missing
 		now := s.Now()
 		for _, p := range plan.Remove {
 			if err := s.R.Premises.Delete(ctx, p.ID); err != nil {
@@ -297,6 +337,7 @@ func (s *StockService) Apply(ctx context.Context, houseID int64, rules []Premise
 			}
 		}
 		for i, c := range plan.Update {
+			entranceOf(&c.After)
 			c.After.UpdatedBy, c.After.UpdatedAt = a.UserID, now
 			if err := s.R.Premises.Update(ctx, &c.After); err != nil {
 				return err
@@ -306,12 +347,14 @@ func (s *StockService) Apply(ctx context.Context, houseID int64, rules []Premise
 		for i := range plan.Create {
 			p := &plan.Create[i]
 			p.HouseID, p.CreatedBy, p.UpdatedBy, p.CreatedAt, p.UpdatedAt = houseID, a.UserID, a.UserID, now, now
+			entranceOf(p)
 			if err := s.R.Premises.Create(ctx, p); err != nil {
 				return err
 			}
 		}
 		if err := s.audit(ctx, a, ActPremisesRulesApplied, HouseTarget(houseID), map[string]any{"rules": len(saved),
-			"created": len(plan.Create), "updated": len(plan.Update), "removed": len(plan.Remove), "kept": len(plan.Kept)}); err != nil {
+			"created": len(plan.Create), "updated": len(plan.Update), "removed": len(plan.Remove), "kept": len(plan.Kept),
+			"entrances": len(plan.NewEntrances)}); err != nil {
 			return err
 		}
 		return s.Refresh(ctx)
@@ -342,6 +385,18 @@ func (s *StockService) checkPremise(ctx context.Context, p *Premise) error {
 			v.add("houseId", "invalid")
 		} else if err != nil {
 			return err
+		}
+	}
+	p.EntranceNumber, p.EntranceName = 0, ""
+	if p.EntranceID != nil {
+		e, err := s.R.Entrances.Get(ctx, *p.EntranceID)
+		switch {
+		case errors.Is(err, ErrNotFound) || (err == nil && (p.HouseID == 0 || e.HouseID != p.HouseID)):
+			v.add("entranceId", "invalid")
+		case err != nil:
+			return err
+		default:
+			p.EntranceNumber, p.EntranceName = e.Number, e.Name
 		}
 	}
 	p.SortKey = PremiseSortKey(p.Number)
@@ -379,6 +434,9 @@ func premiseDetails(p Premise) map[string]any {
 	if p.Floor != nil {
 		d["floor"] = *p.Floor
 	}
+	if p.EntranceNumber != 0 {
+		d["entrance"] = p.EntranceNumber
+	}
 	if p.Notes != "" {
 		d["notes"] = p.Notes
 	}
@@ -413,6 +471,9 @@ func (s *StockService) CreatePremise(ctx context.Context, in PremiseInput, a Act
 	if !in.ClearFloor {
 		p.Floor = in.Floor
 	}
+	if !in.ClearEntrance && in.EntranceID != nil {
+		p.EntranceID = ptrTo(*in.EntranceID)
+	}
 	in.applyAreas(&p)
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if err := s.checkPremise(ctx, &p); err != nil {
@@ -429,7 +490,7 @@ func (s *StockService) CreatePremise(ctx context.Context, in PremiseInput, a Act
 	return p, err
 }
 
-// UpdatePremise changes a premise. Changing the number, type or floor of a
+// UpdatePremise changes a premise. Changing the number, type, floor or entrance of a
 // rule-made or migrated premise makes it a hand-made one that Apply leaves alone.
 func (s *StockService) UpdatePremise(ctx context.Context, id int64, in PremiseInput, a Actor) (Premise, error) {
 	var p Premise
@@ -454,11 +515,17 @@ func (s *StockService) UpdatePremise(ctx context.Context, id int64, in PremiseIn
 		case in.Floor != nil:
 			p.Floor = in.Floor
 		}
+		switch {
+		case in.ClearEntrance:
+			p.EntranceID = nil
+		case in.EntranceID != nil:
+			p.EntranceID = ptrTo(*in.EntranceID)
+		}
 		in.applyAreas(&p)
 		if err := s.checkPremise(ctx, &p); err != nil {
 			return err
 		}
-		if p.Number != old.Number || p.Type != old.Type || !equalIntPtr(p.Floor, old.Floor) {
+		if p.Number != old.Number || p.Type != old.Type || !equalIntPtr(p.Floor, old.Floor) || !equalPtr(p.EntranceID, old.EntranceID) {
 			p.Origin, p.RuleID = OriginManual, nil
 		}
 		p.UpdatedBy, p.UpdatedAt = a.UserID, s.Now()

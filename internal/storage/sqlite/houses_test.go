@@ -197,6 +197,7 @@ func TestHouseStats(t *testing.T) {
 		ByUserStatus:      map[domain.UserStatus]int{domain.StatusActive: 2, domain.StatusPendingApproval: 1},
 		ByType: map[domain.PremiseType]domain.TypeCount{
 			domain.PremiseApartment: {Total: 10, WithResidents: 2}, domain.PremiseNonresidential: {Total: 1}},
+		ByEntrance: []domain.EntranceStats{},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Stats = %+v\nwant   %+v", got, want)

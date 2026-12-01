@@ -2,7 +2,10 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 )
 
 // Entrance is an optional part of a house (a під'їзд): premises may belong to
@@ -52,4 +55,66 @@ func EntranceLabel(t Translator, loc string, number int, name string) string {
 		return strconv.Itoa(number)
 	}
 	return t.T(loc, "premise.entrance", map[string]any{"Number": number}, nil)
+}
+
+// The entrances' audit actions (Apply creates entrances within its own entry).
+const (
+	ActEntranceUpdated = "entrance.updated"
+	ActEntranceDeleted = "entrance.deleted"
+)
+
+// EntranceStats counts one entrance's premises and its apartments (with residents).
+type EntranceStats struct {
+	Entrance   Entrance
+	Premises   int
+	Apartments TypeCount
+}
+
+// Entrances returns every entrance of every house, for filters and polls.
+func (s *StockService) Entrances(ctx context.Context) ([]Entrance, error) {
+	return s.R.Entrances.All(ctx)
+}
+
+// RenameEntrance sets an entrance's name; an empty one shows "Entrance N".
+func (s *StockService) RenameEntrance(ctx context.Context, id int64, name string, a Actor) (Entrance, error) {
+	var e Entrance
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		old, err := s.R.Entrances.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		e = old
+		e.Name = strings.TrimSpace(name)
+		if utf8.RuneCountInString(e.Name) > maxEntranceName {
+			return &ValidationError{Fields: map[string]string{"name": "too_long"}}
+		}
+		if e.Name == old.Name {
+			return nil
+		}
+		if err := s.R.Entrances.Update(ctx, &e); err != nil {
+			return err
+		}
+		return s.audit(ctx, a, ActEntranceUpdated, EntranceTarget(id), map[string]any{"houseId": e.HouseID, "number": e.Number,
+			"before": old.Name, "after": e.Name})
+	})
+	return e, err
+}
+
+// DeleteEntrance removes an entrance no premise is in ("entrance: in_use" otherwise).
+func (s *StockService) DeleteEntrance(ctx context.Context, id int64, a Actor) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		e, err := s.R.Entrances.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if e.Premises > 0 {
+			return &ValidationError{Fields: map[string]string{"entrance": "in_use"}}
+		}
+		if err := s.R.Entrances.Delete(ctx, id); errors.Is(err, ErrConflict) {
+			return &ValidationError{Fields: map[string]string{"entrance": "in_use"}}
+		} else if err != nil {
+			return err
+		}
+		return s.audit(ctx, a, ActEntranceDeleted, EntranceTarget(id), map[string]any{"houseId": e.HouseID, "number": e.Number, "name": e.Name})
+	})
 }

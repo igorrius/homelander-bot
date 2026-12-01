@@ -62,6 +62,8 @@ type HouseStats struct {
 	ByResidencyStatus map[int64]int
 	ByUserStatus      map[UserStatus]int
 	ByType            map[PremiseType]TypeCount
+	// ByEntrance counts premises per entrance, by number; empty for a house without entrances.
+	ByEntrance []EntranceStats
 }
 
 // HouseRepo stores houses.

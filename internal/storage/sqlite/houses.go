@@ -158,6 +158,21 @@ func (r Houses) Stats(ctx context.Context, houseID int64) (domain.HouseStats, er
 			return s, err
 		}
 	}
+	es, err := Entrances(r).ByHouse(ctx, houseID)
+	if err != nil {
+		return s, err
+	}
+	s.ByEntrance = make([]domain.EntranceStats, 0, len(es))
+	for _, e := range es {
+		st := domain.EntranceStats{Entrance: e, Premises: e.Premises}
+		if err := q.QueryRowContext(ctx, `SELECT count(*), count(*) FILTER (WHERE EXISTS (SELECT 1 FROM residencies r
+			JOIN users u ON u.id = r.user_id WHERE r.premise_id = p.id AND u.is_resident = 1
+			AND u.status IN ('pending_approval', 'awaiting_activation', 'active')))
+			FROM premises p WHERE p.entrance_id = ? AND p.type = 'apartment'`, e.ID).Scan(&st.Apartments.Total, &st.Apartments.WithResidents); err != nil {
+			return s, err
+		}
+		s.ByEntrance = append(s.ByEntrance, st)
+	}
 	return s, nil
 }
 
