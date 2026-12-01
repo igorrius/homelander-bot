@@ -19,6 +19,11 @@ function period(t: TFunction, r: MyRecord, lang: string): string {
   return r.validTo ? t('cabinet.property.period', { from, to: formatDay(r.validTo, lang) }) : t('cabinet.property.since', { date: from })
 }
 
+/** The local calendar day of a moment, in the interface language's format (dd.mm.yyyy in Ukrainian). */
+function localDay(at: string, lang: string): string {
+  return new Intl.DateTimeFormat(lang, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(at))
+}
+
 /** One of the resident's records: what it says, its state, the reason of a rejection, its files. */
 function RecordRow({ rec }: { rec: MyRecord }) {
   const { t, i18n } = useTranslation()
@@ -45,7 +50,7 @@ function RecordRow({ rec }: { rec: MyRecord }) {
           </Stack>
         )}
         {rec.state === 'pending' && rec.fromCabinet && (
-          <Text size="xs" c="dimmed">{t('cabinet.property.sent', { date: formatDay(rec.createdAt.slice(0, 10), lang) })}</Text>
+          <Text size="xs" c="dimmed">{t('cabinet.property.sent', { date: localDay(rec.createdAt, lang) })}</Text>
         )}
         {rec.documents.length > 0 && (
           <Stack gap={2}>
