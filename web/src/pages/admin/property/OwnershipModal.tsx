@@ -1,4 +1,4 @@
-import { Alert, Button, Checkbox, Group, Modal, NumberInput, SegmentedControl, Stack, Text, TextInput, Textarea } from '@mantine/core'
+import { Alert, Button, Checkbox, Group, Input, Modal, NumberInput, SegmentedControl, Stack, Text, TextInput, Textarea } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -28,8 +28,7 @@ export function DocumentChecks({ documents, value, onChange }: { documents: Prop
 export function ShareInput({ num, den, onNum, onDen, error }: { num: number | string; den: number | string; onNum(v: number | string): void; onDen(v: number | string): void; error?: string }) {
   const { t } = useTranslation()
   return (
-    <div>
-      <Text size="sm" fw={500} mb={4}>{t('admin.property.share')}</Text>
+    <Input.Wrapper label={t('admin.property.share')} required error={error}>
       <Group gap="xs" wrap="nowrap" align="center">
         <NumberInput aria-label={`${t('admin.property.share')} 1`} value={num} onChange={onNum} min={1} max={10000} allowDecimal={false}
           allowNegative={false} hideControls w={90} error={!!error} />
@@ -37,8 +36,7 @@ export function ShareInput({ num, den, onNum, onDen, error }: { num: number | st
         <NumberInput aria-label={`${t('admin.property.share')} 2`} value={den} onChange={onDen} min={1} max={10000} allowDecimal={false}
           allowNegative={false} hideControls w={90} error={!!error} />
       </Group>
-      {error && <Text size="xs" c="red" mt={4}>{error}</Text>}
-    </div>
+    </Input.Wrapper>
   )
 }
 

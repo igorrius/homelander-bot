@@ -1,4 +1,4 @@
-// Layout check: opens the housing stock pages (and the pages that show premises) on the demo
+// Layout check: opens the housing stock and property pages (and the pages that show premises) on the demo
 // community at 1280 and 375 px wide, saves a screenshot of each, and fails when
 //   - the page scrolls sideways, or
 //   - an element sticks out of its card (anything inside a box that scrolls or clips is fine:
@@ -69,6 +69,18 @@ async function shotsFor(demo) {
   lines.push(`${h3.name};Н-1;1;nonresidential;86,4;;;a long note about the shop that faces the street and has its own entrance`)
   lines.push(`Nowhere;1;;;45;;;`, `${h3.name};170;;;40;45;;`, `${h3.name};171;0;garage;abc;;;`)
   await writeFile(sample, lines.join('\n'))
+  // Property: the queue's items, and premises with co-owners (17), an owner abroad with powers of attorney (58),
+  // shares that add up to 1/2 (77).
+  const queue = (await api(demo, '/admin/property/queue?pageSize=20')).items
+  const queueKey = (it) => (it.ownership ? `o${it.ownership.id}` : `p${it.poa.id}`)
+  const pdfItem = queue.find((it) => it.documents.some((d) => d.contentType === 'application/pdf') && it.ownership)
+  const imageItem = queue.find((it) => it.documents.length > 1)
+  const poaItem = queue.find((it) => it.poa)
+  const premiseNo = async (house, number) => (await api(demo, `/admin/premises?house=${house}&q=${encodeURIComponent(number)}&pageSize=1`)).items[0]
+  const p17 = await premiseNo(h1.id, '17')
+  const p58 = await premiseNo(h2.id, '58')
+  const p77 = await premiseNo(h2.id, '77')
+  const abroad = (await api(demo, `/admin/premises/${p58.id}/property`)).ownerships[0].ownerId
   const polls = await api(demo, '/admin/polls?tab=open')
   const poll = polls.items?.[0]?.id ?? 2
   return [
@@ -143,6 +155,53 @@ async function shotsFor(demo) {
       } },
     { name: 'premise-card', who: 'admin', path: `/admin/premises/${lived.id}` },
     { name: 'premise-card-unset', who: 'admin', path: `/admin/premises/${unset.id}` },
+    { name: 'property-queue', who: 'admin', path: '/admin/property' },
+    { name: 'property-queue-pdf', who: 'admin', path: `/admin/property?item=${queueKey(pdfItem)}` },
+    { name: 'property-queue-images', who: 'admin', path: `/admin/property?item=${queueKey(imageItem)}` },
+    { name: 'property-queue-poa', who: 'admin', path: `/admin/property?item=${queueKey(poaItem)}` },
+    { name: 'property-reject', who: 'admin', path: `/admin/property?item=${queueKey(pdfItem)}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('reject').click()
+        await page.getByTestId('reason-modal').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'premise-property', who: 'admin', path: `/admin/premises/${p17.id}`,
+      act2: async (page) => {
+        await page.getByTestId('owners-card').locator('.mantine-Accordion-control').click()
+        await page.waitForTimeout(400)
+      } },
+    { name: 'premise-property-poa', who: 'admin', path: `/admin/premises/${p58.id}`,
+      act2: async (page) => {
+        await page.getByTestId('poas-card').locator('.mantine-Accordion-control').click()
+        await page.waitForTimeout(400)
+      } },
+    { name: 'premise-property-warning', who: 'admin', path: `/admin/premises/${p77.id}` },
+    { name: 'property-upload', who: 'admin', path: `/admin/premises/${p17.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('upload-document').click()
+        await page.getByTestId('upload-modal').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'property-owner-new', who: 'admin', path: `/admin/premises/${p17.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('add-owner').click()
+        await page.getByTestId('ownership-modal').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'property-poa-new', who: 'admin', path: `/admin/premises/${p58.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('add-poa').click()
+        await page.getByTestId('poa-modal').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'property-owners', who: 'admin', path: '/admin/property/owners' },
+    { name: 'property-owner', who: 'admin', path: `/admin/property/owners/${abroad}` },
+    { name: 'stock-ownership', who: 'admin', path: `/admin/stock/${h1.id}`,
+      act2: async (page) => {
+        await page.locator('.mantine-SegmentedControl-root label').nth(2).click()
+        await page.waitForTimeout(400)
+      } },
+    { name: 'backups', who: 'admin', path: '/admin/backups' },
     { name: 'houses', who: 'admin', path: '/admin/houses' },
     { name: 'house', who: 'admin', path: `/admin/houses/${h1.id}` },
     { name: 'users', who: 'admin', path: '/admin/users' },

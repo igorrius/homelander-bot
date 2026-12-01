@@ -30,10 +30,12 @@ export function OwnerSelect({ value, onChange, known = [], label, error, limitTo
 }
 
 /** A user picked by searching their name or phone (10 at a time). */
-export function UserSelect({ value, onChange, label, current }: {
+export function UserSelect({ value, onChange, label, current, hideLabel = false }: {
   value: number | null
   onChange(id: number | null): void
   label: string
+  /** The label for screen readers only, with a search placeholder. */
+  hideLabel?: boolean
   /** The current user's name, listed before any search. */
   current?: { id: number; name: string } | null
 }) {
@@ -44,7 +46,8 @@ export function UserSelect({ value, onChange, label, current }: {
   const data = (users.data?.items ?? []).map((u) => ({ value: String(u.id), label: `${fullName(u)} · ${u.phone}` }))
   if (current && !data.some((d) => d.value === String(current.id))) data.unshift({ value: String(current.id), label: current.name })
   return (
-    <Select label={label} searchable clearable data={data} value={value === null ? null : String(value)}
+    <Select label={hideLabel ? undefined : label} aria-label={label} placeholder={hideLabel ? t('admin.property.searchUser') : undefined}
+      searchable clearable data={data} value={value === null ? null : String(value)}
       onChange={(v) => onChange(v ? Number(v) : null)} onSearchChange={setSearch} filter={({ options }) => options}
       nothingFoundMessage={t('admin.property.noResults')} comboboxProps={{ withinPortal: true }} />
   )

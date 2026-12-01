@@ -75,9 +75,9 @@ function UserLink({ owner }: { owner: Owner }) {
           ))}
         </Group>
       )}
-      <Group gap="xs" align="flex-end" wrap="wrap">
+      <Group gap="xs" align="center" wrap="wrap">
         <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-          <UserSelect label={t('admin.property.linkUser')} value={picked} onChange={setPicked} />
+          <UserSelect label={t('admin.property.linkUser')} value={picked} onChange={setPicked} hideLabel />
         </div>
         <Button onClick={() => picked && link(picked)} disabled={!picked} loading={update.isPending}>{t('admin.property.linkUser')}</Button>
       </Group>

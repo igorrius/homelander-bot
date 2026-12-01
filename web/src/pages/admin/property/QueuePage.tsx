@@ -82,10 +82,11 @@ function QueueDetail({ item, onDone }: { item: QueueItem; onDone(): void }) {
           </Group>
           <RecordFacts item={item} />
           {item.ownership && (
-            <Alert color={item.shares.ok ? 'green' : 'yellow'} p="xs">
+            <Alert color={item.shares.ok ? 'green' : item.shares.sum === '0/1' ? 'gray' : 'yellow'} p="xs">
               <Text size="sm">
                 {item.shares.ok ? t('admin.property.sharesLine', { sum: item.shares.sum })
-                  : t('admin.property.sharesWarning', { sum: item.shares.sum, date: formatDay(item.shares.day, i18n.language) })}
+                  : item.shares.sum === '0/1' ? t('admin.property.noVerifiedShares')
+                    : t('admin.property.sharesWarning', { sum: item.shares.sum, date: formatDay(item.shares.day, i18n.language) })}
               </Text>
             </Alert>
           )}
@@ -97,7 +98,7 @@ function QueueDetail({ item, onDone }: { item: QueueItem; onDone(): void }) {
                 {t('admin.property.verify')}
               </Button>
             </Tooltip>
-            <Button color="red" variant="light" onClick={() => setRejecting(true)}>{t('admin.property.reject')}</Button>
+            <Button color="red" variant="light" onClick={() => setRejecting(true)} data-testid="reject">{t('admin.property.reject')}</Button>
           </Group>
         </Stack>
       </Card>

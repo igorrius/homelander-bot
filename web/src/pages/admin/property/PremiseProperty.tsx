@@ -280,10 +280,10 @@ export function PremiseProperty({ premiseId }: { premiseId: number }) {
       <Group justify="space-between" gap="xs">
         <Title order={2} size="h3">{t('admin.property.title')}</Title>
         <Group gap="xs">
-          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setDialog({ type: 'ownership' })}>{t('admin.property.addOwner')}</Button>
-          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setDialog({ type: 'poa' })}
+          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setDialog({ type: 'ownership' })} data-testid="add-owner">{t('admin.property.addOwner')}</Button>
+          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setDialog({ type: 'poa' })} data-testid="add-poa"
             disabled={data.data.ownerships.length === 0}>{t('admin.property.addPoa')}</Button>
-          <Button size="xs" variant="light" leftSection={<IconUpload size={14} />} onClick={() => setDialog({ type: 'upload' })}>{t('admin.property.upload')}</Button>
+          <Button size="xs" variant="light" leftSection={<IconUpload size={14} />} onClick={() => setDialog({ type: 'upload' })} data-testid="upload-document">{t('admin.property.upload')}</Button>
         </Group>
       </Group>
       <SimpleGrid cols={{ base: 1, md: 2 }}>

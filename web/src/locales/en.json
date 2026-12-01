@@ -1598,7 +1598,9 @@
       "premisesCount": "Premises: {{count}}",
       "enteredBy": "Entered by",
       "house": "House",
-      "entrance": "Entrance"
+      "entrance": "Entrance",
+      "noVerifiedShares": "No verified owners of this premise yet.",
+      "searchUser": "Find a user by name or phone"
     }
   },
   "notFound": {

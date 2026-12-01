@@ -308,7 +308,7 @@ export function today(): string {
 export function formatDay(day: string | null | undefined, lang: string): string {
   if (!day) return ''
   const [y, m, d] = day.split('-').map(Number)
-  return new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)))
+  return new Intl.DateTimeFormat(lang, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)))
 }
 
 /** Whether an ownership holds today (from ≤ today < to). */
