@@ -1,0 +1,7 @@
+house,number,floor,type,area_total,area_living,rooms,notes
+House 3,133,,apartment,41.20,23.10,1,
+House 3,134,,apartment,63.50,35.60,2,
+House 3,135,,apartment,78.90,44.20,3,"corner flat, two balconies"
+House 3,C-1,1,nonresidential,86.40,,,Café with an entrance from the street
+Parking,P-1,-2,parking,13.25,,,
+,T-B1,1,technical,24.50,,,Boiler room of the whole quarter
