@@ -26,8 +26,10 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
+# env files: real values never go in the repo; .env.example holds placeholders
 .env
+.env.*
+!.env.example
 
 # Editor/IDE
 # .idea/
@@ -35,6 +37,15 @@ go.work.sum
 
 # Homelander
 /data/
+# Databases and backups anywhere in the tree: residents' personal data
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.db.age
+# Claude Code: local settings and worktrees
+/.claude/settings.local.json
+/.claude/worktrees/
 /homelander
 /node_modules/
 /web/node_modules/

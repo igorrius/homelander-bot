@@ -423,7 +423,13 @@ func (a authors) post(ctx context.Context, p domain.FeedPost) cabinetPostDTO {
 	return d
 }
 
+// cabinetPosts lists published posts. The feed is residents-level, like the
+// feed.posts data item: residents and admins read it.
 func (h handlerCtx) cabinetPosts(w http.ResponseWriter, r *http.Request) {
+	if _, err := h.cabinetUser(r); err != nil {
+		h.fail(w, err)
+		return
+	}
 	var (
 		posts []domain.FeedPost
 		next  string
@@ -451,6 +457,10 @@ func (h handlerCtx) cabinetPosts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlerCtx) cabinetPost(w http.ResponseWriter, r *http.Request) {
+	if _, err := h.cabinetUser(r); err != nil {
+		h.fail(w, err)
+		return
+	}
 	id, err := pathID(r, "id")
 	if err != nil {
 		h.fail(w, err)
@@ -467,6 +477,10 @@ func (h handlerCtx) cabinetPost(w http.ResponseWriter, r *http.Request) {
 // cabinetPostImage serves a published post's image to a signed-in user; older
 // posts are not in feed.posts, so their images are served from here.
 func (h handlerCtx) cabinetPostImage(w http.ResponseWriter, r *http.Request) {
+	if _, err := h.cabinetUser(r); err != nil {
+		h.fail(w, err)
+		return
+	}
 	id, err := pathID(r, "id")
 	if err != nil {
 		h.fail(w, err)

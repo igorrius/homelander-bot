@@ -1,6 +1,11 @@
 .git
 .superpowers
 .env
+.env.*
+*.db
+*.db-*
+*.db.age
+.claude
 data
 homelander
 web/node_modules
