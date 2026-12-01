@@ -10,6 +10,14 @@
 | `/polls` | Active residents | Open [polls](polls.md) the person may vote in, each with a button to a fresh ballot. In the menu while the module is on. |
 | `/penalties` | Admins | Active penalties in every chat, up to 20, each with **Lift**. Not in the menu. |
 
+### Messages the bot sends
+
+Besides answers to commands, the bot writes to a person in private, in the language set on their
+card: the decision on their application, poll ballots, penalties and appeals, and the result of the
+check of [ownership documents](cabinet.md#ownership-documents) they submitted from the cabinet:
+**✅ Your ownership documents were checked** or **❌ …were not accepted** with the reason, and an
+**Open the cabinet** button.
+
 ### Sharing the phone
 
 The bot accepts only the person's own contact, not a forwarded one, and at most 5 tries an hour.
