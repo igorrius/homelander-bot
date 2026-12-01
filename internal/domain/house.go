@@ -42,6 +42,10 @@ type Residency struct {
 	Number      string
 	PremiseType PremiseType
 	Floor       *int
+	// EntranceID is the premise's entrance (0 = none), with its number and name.
+	EntranceID     int64
+	EntranceNumber int
+	EntranceName   string
 }
 
 // TypeCount is how many premises of one type a house has, and how many of

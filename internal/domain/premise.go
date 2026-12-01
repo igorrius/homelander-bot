@@ -59,10 +59,16 @@ type Premise struct {
 	// HouseID is the premise's house; 0 = it belongs to the whole community.
 	HouseID int64
 	Floor   *int // never 0; nil = not known (migrated)
-	Number  string
-	Type    PremiseType
-	SortKey string
-	Notes   string
+	// EntranceID is the premise's entrance (one of its house's); nil = none.
+	EntranceID *int64
+	// EntranceNumber and EntranceName are read with the premise; the generator
+	// and the import plan with EntranceNumber alone (0 = none).
+	EntranceNumber int
+	EntranceName   string
+	Number         string
+	Type           PremiseType
+	SortKey        string
+	Notes          string
 	// AreaTotal and AreaLiving are in hundredths of m² (4550 = 45,50 m²); nil = not known.
 	AreaTotal  *int64
 	AreaLiving *int64
@@ -78,17 +84,31 @@ type Premise struct {
 }
 
 // PremiseRule makes a house's premises: floors FloorFrom..FloorTo (0 skipped),
-// PerFloor premises each, numbered Prefix + Start, Start+1, … floor by floor upwards.
+// PerFloor premises each, numbered Prefix + Start, Start+1, … floor by floor
+// upwards. With entrances (EntranceFrom..EntranceTo, 0 = none) it numbers
+// entrance by entrance, each bottom to top, continuing between them. An
+// exception makes Count premises instead of PerFloor on one entrance and floor.
 type PremiseRule struct {
-	ID        int64
-	HouseID   int64
-	FloorFrom int
-	FloorTo   int
-	PerFloor  int
-	Type      PremiseType
-	Prefix    string
-	Start     int
-	SortOrder int
+	ID           int64
+	HouseID      int64
+	FloorFrom    int
+	FloorTo      int
+	PerFloor     int
+	Type         PremiseType
+	Prefix       string
+	Start        int
+	SortOrder    int
+	EntranceFrom int
+	EntranceTo   int
+	Exceptions   []RuleException
+}
+
+// RuleException is "entrance · floor · Count premises" of a rule (Entrance 0
+// when the rule has no entrances; Count may be 0).
+type RuleException struct {
+	Entrance int
+	Floor    int
+	Count    int
 }
 
 // Limits of the stock.
@@ -270,6 +290,8 @@ type PremiseFilter struct {
 	Occupied *bool
 	// HasArea: true keeps premises with a total area, false those without.
 	HasArea *bool
+	// EntranceID limits to one entrance; a pointer to 0 means premises without one.
+	EntranceID *int64
 	// Query matches numbers that start with it.
 	Query string
 	// ActiveHouses skips premises of archived houses.

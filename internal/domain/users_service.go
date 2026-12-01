@@ -22,6 +22,7 @@ type Repos struct {
 	Statuses      StatusRepo
 	Residencies   ResidencyRepo
 	Premises      PremiseRepo
+	Entrances     EntranceRepo
 	Codes         CodeRepo
 	Sessions      SessionRepo
 	Site          SiteRepo

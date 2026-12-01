@@ -257,32 +257,45 @@ type Residencies struct{ DB DB }
 var _ domain.ResidencyRepo = Residencies{}
 
 // residencySelect reads residencies with their premise's house, number, type and floor.
-const residencySelect = `SELECT r.id, r.user_id, r.premise_id, r.status_id, r.created_at, p.house_id, p.number, p.type, p.floor
-	FROM residencies r JOIN premises p ON p.id = r.premise_id`
+const residencySelect = `SELECT ` + residencyColumns + `
+	FROM residencies r JOIN premises p ON p.id = r.premise_id` + premiseEntranceJoin
 
-func residencyDest(r *domain.Residency, created *string, house, floor *sql.NullInt64) []any {
-	return []any{&r.ID, &r.UserID, &r.PremiseID, &r.StatusID, created, house, &r.Number, &r.PremiseType, floor}
+// residencyColumns are a residency's columns with its premise's house, number,
+// type, floor and entrance (premises p, entrances e).
+const residencyColumns = `r.id, r.user_id, r.premise_id, r.status_id, r.created_at, p.house_id, p.number, p.type, p.floor,
+	p.entrance_id, e.number, e.name`
+
+// residencyNulls holds the nullable columns of a residency while it is scanned.
+type residencyNulls struct {
+	created                     string
+	house, floor, entrance, eNo sql.NullInt64
+	eName                       sql.NullString
 }
 
-func finishResidency(r *domain.Residency, created string, house, floor sql.NullInt64) {
-	r.CreatedAt = parseTime(created)
-	r.HouseID = house.Int64
-	if floor.Valid {
-		f := int(floor.Int64)
+func residencyDest(r *domain.Residency, n *residencyNulls) []any {
+	return []any{&r.ID, &r.UserID, &r.PremiseID, &r.StatusID, &n.created, &n.house, &r.Number, &r.PremiseType, &n.floor,
+		&n.entrance, &n.eNo, &n.eName}
+}
+
+func finishResidency(r *domain.Residency, n residencyNulls) {
+	r.CreatedAt = parseTime(n.created)
+	r.HouseID = n.house.Int64
+	if n.floor.Valid {
+		f := int(n.floor.Int64)
 		r.Floor = &f
 	}
+	r.EntranceID, r.EntranceNumber, r.EntranceName = n.entrance.Int64, int(n.eNo.Int64), n.eName.String
 }
 
 func scanResidency(s scanner) (domain.Residency, error) {
 	var (
-		r            domain.Residency
-		created      string
-		house, floor sql.NullInt64
+		r domain.Residency
+		n residencyNulls
 	)
-	if err := s.Scan(residencyDest(&r, &created, &house, &floor)...); err != nil {
+	if err := s.Scan(residencyDest(&r, &n)...); err != nil {
 		return r, mapErr(err)
 	}
-	finishResidency(&r, created, house, floor)
+	finishResidency(&r, n)
 	return r, nil
 }
 
