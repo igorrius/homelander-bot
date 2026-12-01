@@ -171,7 +171,16 @@ func unitLine(tr Translator, loc string, ub UnitBallot) string {
 	if ub.Unit.UserID != 0 {
 		return ""
 	}
-	return tr.T(loc, "polls.ballot.flat", map[string]any{"Apartment": ub.Unit.Apartment, "House": esc(ub.HouseName)}, nil)
+	return esc(flatText(tr, loc, ub))
+}
+
+// flatText names the premise of a unit ballot: "кв. 512 · Будинок 1".
+func flatText(tr Translator, loc string, ub UnitBallot) string {
+	house := ub.HouseName
+	if house == "" {
+		house = tr.T(loc, "premise.common", nil, nil)
+	}
+	return tr.T(loc, "polls.ballot.flat", map[string]any{"Premise": PremiseLabel(tr, loc, ub.Type, ub.Number), "House": house}, nil)
 }
 
 // renderBallot is a voter's private message about one unit. mask is what the

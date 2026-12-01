@@ -21,6 +21,7 @@ type Repos struct {
 	Houses        HouseRepo
 	Statuses      StatusRepo
 	Residencies   ResidencyRepo
+	Premises      PremiseRepo
 	Codes         CodeRepo
 	Sessions      SessionRepo
 	Site          SiteRepo
@@ -82,8 +83,7 @@ type Application struct {
 	Phone     string
 	FirstName string
 	LastName  string
-	HouseID   int64
-	Apartment int
+	PremiseID int64
 	StatusID  int64
 	Consent   bool
 	Locale    string
@@ -158,16 +158,26 @@ func checkName(v validation, field, value string) string {
 	return value
 }
 
-// checkResidency validates house, apartment and status of a residency.
-func (s *UserService) checkResidency(ctx context.Context, v validation, houseID int64, apartment int, statusID int64) error {
-	h, err := s.R.Houses.Get(ctx, houseID)
+// checkResidency validates the premise and status of a residency. A person
+// registering can pick only premises they can live in or use (not technical
+// rooms) in a house that is not archived.
+func (s *UserService) checkResidency(ctx context.Context, v validation, premiseID, statusID int64, registering bool) error {
+	p, err := s.R.Premises.Get(ctx, premiseID)
 	switch {
-	case errors.Is(err, ErrNotFound) || (err == nil && h.Archived):
-		v.add("houseId", "invalid")
+	case errors.Is(err, ErrNotFound):
+		v.add("premiseId", "invalid")
 	case err != nil:
 		return err
-	case apartment < h.ApartmentFrom || apartment > h.ApartmentTo:
-		v.add("apartment", "out_of_range")
+	case registering && !slices.Contains(RegistrationTypes, p.Type):
+		v.add("premiseId", "invalid")
+	case p.HouseID != 0:
+		h, err := s.R.Houses.Get(ctx, p.HouseID)
+		if err != nil {
+			return err
+		}
+		if h.Archived {
+			v.add("premiseId", "invalid")
+		}
 	}
 	st, err := s.R.Statuses.Get(ctx, statusID)
 	switch {
@@ -203,7 +213,7 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 	}
 	first := checkName(v, "firstName", a.FirstName)
 	last := checkName(v, "lastName", a.LastName)
-	if err := s.checkResidency(ctx, v, a.HouseID, a.Apartment, a.StatusID); err != nil {
+	if err := s.checkResidency(ctx, v, a.PremiseID, a.StatusID, true); err != nil {
 		return err
 	}
 	if !a.Consent {
@@ -258,7 +268,7 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 		default:
 			return err
 		}
-		r := Residency{UserID: u.ID, HouseID: a.HouseID, Apartment: a.Apartment, StatusID: a.StatusID, CreatedAt: s.Now()}
+		r := Residency{UserID: u.ID, PremiseID: a.PremiseID, StatusID: a.StatusID, CreatedAt: s.Now()}
 		if err := s.R.Residencies.Create(ctx, &r); err != nil {
 			return err
 		}
@@ -270,7 +280,7 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 			}
 		}
 		if err := s.audit(ctx, actor, ActUserApplied, UserTarget(u.ID),
-			map[string]any{"houseId": a.HouseID, "apartment": a.Apartment, "via": via}); err != nil {
+			map[string]any{"premiseId": a.PremiseID, "via": via}); err != nil {
 			return err
 		}
 		return s.announceApplication(ctx, u, r, via, pending+1)
@@ -364,7 +374,12 @@ func (s *UserService) announceApplication(ctx context.Context, u User, r Residen
 	if err != nil || n.ApplicationsLabelID == nil {
 		return err
 	}
-	h, err := s.R.Houses.Get(ctx, r.HouseID)
+	loc := s.defaultLocale(ctx)
+	p, err := s.R.Premises.Get(ctx, r.PremiseID)
+	if err != nil {
+		return err
+	}
+	house, err := houseName(ctx, s.R, s.I18n, loc, p.HouseID)
 	if err != nil {
 		return err
 	}
@@ -372,13 +387,12 @@ func (s *UserService) announceApplication(ctx context.Context, u User, r Residen
 	if err != nil {
 		return err
 	}
-	loc := s.defaultLocale(ctx)
 	status := st.Names[loc]
 	if status == "" {
 		status = st.Code
 	}
 	text := s.I18n.T(loc, "notify.application.text", map[string]any{
-		"Name": strings.TrimSpace(u.FirstName + " " + u.LastName), "House": h.Name, "Apartment": r.Apartment, "Status": status,
+		"Name": strings.TrimSpace(u.FirstName + " " + u.LastName), "House": house, "Premise": PremiseLabel(s.I18n, loc, p.Type, p.Number), "Status": status,
 		"Via": s.I18n.T(loc, "notify.via."+via, nil, nil), "Pending": pending}, nil)
 	m := linkMessage(text, s.I18n.T(loc, "notify.application.button", nil, nil), s.url("/admin/applications"))
 	_, err = s.Notifier.SendToLabel(ctx, *n.ApplicationsLabelID, m, "application:"+strconv.FormatInt(u.ID, 10))
@@ -701,7 +715,7 @@ func (s *UserService) UnlinkChannel(ctx context.Context, userID, channelID int64
 
 func (s *UserService) saveResidency(ctx context.Context, r *Residency, create bool) error {
 	v := validation{}
-	if err := s.checkResidency(ctx, v, r.HouseID, r.Apartment, r.StatusID); err != nil {
+	if err := s.checkResidency(ctx, v, r.PremiseID, r.StatusID, false); err != nil {
 		return err
 	}
 	if err := v.err(); err != nil {
@@ -714,12 +728,12 @@ func (s *UserService) saveResidency(ctx context.Context, r *Residency, create bo
 		err = s.R.Residencies.Update(ctx, r)
 	}
 	if errors.Is(err, ErrConflict) {
-		return &ValidationError{Fields: map[string]string{"apartment": "taken"}}
+		return &ValidationError{Fields: map[string]string{"premiseId": "taken"}}
 	}
 	return err
 }
 
-// AddResidency registers a user in another apartment.
+// AddResidency registers a user in another premise.
 func (s *UserService) AddResidency(ctx context.Context, userID int64, r Residency, actor Actor) (Residency, error) {
 	r.UserID, r.CreatedAt = userID, s.Now()
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -734,7 +748,7 @@ func (s *UserService) AddResidency(ctx context.Context, userID int64, r Residenc
 	return r, err
 }
 
-// UpdateResidency changes a residency's house, apartment or status.
+// UpdateResidency changes a residency's premise or status.
 func (s *UserService) UpdateResidency(ctx context.Context, r Residency, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		old, err := s.R.Residencies.Get(ctx, r.ID)

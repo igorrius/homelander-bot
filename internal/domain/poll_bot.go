@@ -128,7 +128,21 @@ func (s *PollService) ballotMessage(ctx context.Context, u User, p Poll, units [
 	return m, nil
 }
 
-// chooser asks which apartment a person votes for.
+// unit reads a unit key from a button. A key from before the premises
+// register ("h<house>a<n>", on messages sent before the upgrade) is mapped to
+// its premise through the upgrade's own mapping.
+func (s *PollService) unit(ctx context.Context, key string) (PollUnit, error) {
+	if !legacyUnit.MatchString(key) {
+		return ParsePollUnit(key)
+	}
+	id, err := s.R.Premises.LegacyUnit(ctx, key)
+	if errors.Is(err, ErrNotFound) {
+		return PollUnit{}, errBadUnit
+	}
+	return PollUnit{PremiseID: id}, err
+}
+
+// chooser asks which premise a person votes for.
 func (s *PollService) chooser(ctx context.Context, loc string, p Poll, units []PollUnit) (OutMessage, error) {
 	m := OutMessage{HTML: true, Text: pollHeader(p) + "\n" + tr(s.I18n, loc, "polls.until", map[string]any{"Until": pollTime(p.EndsAt, s.Location)}) +
 		"\n\n" + esc(tr(s.I18n, loc, "polls.ballot.chooseUnit", nil))}
@@ -137,7 +151,7 @@ func (s *PollService) chooser(ctx context.Context, loc string, p Poll, units []P
 		if err != nil {
 			return m, err
 		}
-		text := tr(s.I18n, loc, "polls.ballot.flat", map[string]any{"Apartment": u.Apartment, "House": ub.HouseName})
+		text := flatText(s.I18n, loc, ub)
 		if ub.Ballot != nil {
 			text = "✅ " + text
 		}
@@ -256,7 +270,10 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 	if err != nil {
 		return ButtonReply{}, err
 	}
-	unit, unitErr := ParsePollUnit(b.Unit)
+	unit, unitErr := s.unit(ctx, b.Unit)
+	if unitErr != nil && !errors.Is(unitErr, errBadUnit) {
+		return ButtonReply{}, unitErr
+	}
 	if !p.AcceptsVotes(s.Now()) {
 		// Show a unit's vote only to someone of that unit: the button data
 		// names the unit, and a ballot is secret unless the poll is open-vote.

@@ -21,7 +21,6 @@ type CatalogService struct {
 }
 
 const (
-	maxApartments = 2000
 	maxFloors     = 200
 	maxHouseText  = 200
 	maxSiteName   = 200
@@ -47,7 +46,7 @@ func (s *CatalogService) defaultLocale() string {
 	return "uk"
 }
 
-func (s *CatalogService) checkHouse(ctx context.Context, h *House, existing bool) error {
+func (s *CatalogService) checkHouse(h *House) error {
 	v := validation{}
 	h.Name, h.Address = strings.TrimSpace(h.Name), strings.TrimSpace(h.Address)
 	switch {
@@ -59,11 +58,12 @@ func (s *CatalogService) checkHouse(ctx context.Context, h *House, existing bool
 	if utf8.RuneCountInString(h.Address) > maxHouseText {
 		v.add("address", "too_long")
 	}
-	if h.ApartmentFrom < 1 {
-		v.add("apartmentFrom", "out_of_range")
-	}
-	if h.ApartmentTo < h.ApartmentFrom || h.ApartmentTo-h.ApartmentFrom >= maxApartments {
-		v.add("apartmentTo", "out_of_range")
+	switch h.Kind {
+	case "":
+		h.Kind = HouseResidential
+	case HouseResidential, HouseOther:
+	default:
+		v.add("kind", "invalid")
 	}
 	if h.Floors != nil && (*h.Floors < 1 || *h.Floors > maxFloors) {
 		v.add("floors", "out_of_range")
@@ -74,26 +74,6 @@ func (s *CatalogService) checkHouse(ctx context.Context, h *House, existing bool
 	if h.Longitude != nil && (*h.Longitude < -180 || *h.Longitude > 180) {
 		v.add("longitude", "out_of_range")
 	}
-	if existing && len(v) == 0 {
-		old, err := s.R.Houses.Get(ctx, h.ID)
-		if err != nil {
-			return err
-		}
-		if h.ApartmentFrom > old.ApartmentFrom {
-			if n, err := s.R.Houses.ResidenciesOutside(ctx, h.ID, h.ApartmentFrom, old.ApartmentTo); err != nil {
-				return err
-			} else if n > 0 {
-				v.add("apartmentFrom", "has_residents")
-			}
-		}
-		if h.ApartmentTo < old.ApartmentTo {
-			if n, err := s.R.Houses.ResidenciesOutside(ctx, h.ID, old.ApartmentFrom, h.ApartmentTo); err != nil {
-				return err
-			} else if n > 0 {
-				v.add("apartmentTo", "has_residents")
-			}
-		}
-	}
 	return v.err()
 }
 
@@ -101,7 +81,7 @@ func (s *CatalogService) checkHouse(ctx context.Context, h *House, existing bool
 func (s *CatalogService) CreateHouse(ctx context.Context, h House, actor Actor) (House, error) {
 	h.ID = 0
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		if err := s.checkHouse(ctx, &h, false); err != nil {
+		if err := s.checkHouse(&h); err != nil {
 			return err
 		}
 		if err := s.R.Houses.Create(ctx, &h); err != nil {
@@ -112,10 +92,10 @@ func (s *CatalogService) CreateHouse(ctx context.Context, h House, actor Actor) 
 	return h, err
 }
 
-// UpdateHouse changes a house; a range that would leave residents outside is refused.
+// UpdateHouse changes a house.
 func (s *CatalogService) UpdateHouse(ctx context.Context, h House, actor Actor) (House, error) {
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		if err := s.checkHouse(ctx, &h, true); err != nil {
+		if err := s.checkHouse(&h); err != nil {
 			return err
 		}
 		if err := s.R.Houses.Update(ctx, &h); err != nil {
@@ -139,14 +119,6 @@ func (s *CatalogService) HouseDetail(ctx context.Context, id int64) (House, Hous
 	}
 	st, err := s.R.Houses.Stats(ctx, id)
 	return h, st, err
-}
-
-// ApartmentResidents lists who is registered in an apartment.
-func (s *CatalogService) ApartmentResidents(ctx context.Context, houseID int64, apartment int) ([]ApartmentResident, error) {
-	if _, err := s.R.Houses.Get(ctx, houseID); err != nil {
-		return nil, err
-	}
-	return s.R.Houses.Residents(ctx, houseID, apartment)
 }
 
 // checkTexts validates per-locale texts: only supported locales, each within max runes.

@@ -127,7 +127,7 @@
     },
     "rejected": "Your application was not approved. For questions, contact the administrators.",
     "application": {
-      "text": "📝 New application\n{{.Name}} — house {{.House}}, apt {{.Apartment}}, {{.Status}}\nVia: {{.Via}} · Waiting: {{.Pending}}",
+      "text": "📝 New application\n{{.Name}} — {{.House}}, {{.Premise}}, {{.Status}}\nVia: {{.Via}} · Waiting: {{.Pending}}",
       "button": "Open applications"
     },
     "via": {
@@ -171,7 +171,7 @@
       "failed": "Decision: not passed ❌"
     },
     "ballot": {
-      "flat": "Apartment {{.Apartment}} · {{.House}}",
+      "flat": "{{.Premise}} · {{.House}}",
       "choose": "Choose your answer:",
       "pickAny": "Tick every answer that fits and press Done.",
       "pickMax": "Tick up to {{.N}} answers and press Done.",
@@ -198,6 +198,16 @@
     "list": {
       "title": "Open polls you can vote in:",
       "empty": "There are no polls you can vote in right now."
+    }
+  },
+  "premise": {
+    "common": "Common",
+    "label": {
+      "apartment": "apt {{.Number}}",
+      "nonresidential": "unit {{.Number}}",
+      "technical": "tech room {{.Number}}",
+      "parking": "parking {{.Number}}",
+      "storage": "storage {{.Number}}"
     }
   }
 }

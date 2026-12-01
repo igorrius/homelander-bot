@@ -269,7 +269,7 @@ type PremiseFilter struct {
 	// ActiveHouses skips premises of archived houses.
 	ActiveHouses bool
 	Limit        int
-	Offset int
+	Offset       int
 }
 
 // PremiseResident is a user registered in a premise.
@@ -305,4 +305,24 @@ type PremiseRepo interface {
 	MaxFloor(ctx context.Context) (map[int64]int, error)
 	// LegacyUnit maps a poll unit key from before the upgrade ("h<house>a<n>") to its premise.
 	LegacyUnit(ctx context.Context, key string) (int64, error)
+}
+
+// PremiseLabel is a premise as people say it: "кв. 512", "м/м П-14".
+func PremiseLabel(t Translator, loc string, typ PremiseType, number string) string {
+	if t == nil {
+		return number
+	}
+	return t.T(loc, "premise.label."+string(typ), map[string]any{"Number": number}, nil)
+}
+
+// houseName is a house's name, or the translated "Common" for community premises (house 0).
+func houseName(ctx context.Context, r Repos, t Translator, loc string, houseID int64) (string, error) {
+	if houseID == 0 {
+		if t == nil {
+			return "", nil
+		}
+		return t.T(loc, "premise.common", nil, nil), nil
+	}
+	h, err := r.Houses.Get(ctx, houseID)
+	return h.Name, err
 }

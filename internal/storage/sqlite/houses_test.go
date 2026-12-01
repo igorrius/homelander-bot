@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"errors"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -11,15 +12,16 @@ import (
 )
 
 type catalog struct {
-	users  sqlite.Users
-	houses sqlite.Houses
-	stats  sqlite.Statuses
-	res    sqlite.Residencies
+	users    sqlite.Users
+	houses   sqlite.Houses
+	stats    sqlite.Statuses
+	res      sqlite.Residencies
+	premises sqlite.Premises
 }
 
 func newCatalog(t *testing.T) catalog {
 	db := sqlitetest.New(t)
-	return catalog{sqlite.Users{DB: db}, sqlite.Houses{DB: db}, sqlite.Statuses{DB: db}, sqlite.Residencies{DB: db}}
+	return catalog{sqlite.Users{DB: db}, sqlite.Houses{DB: db}, sqlite.Statuses{DB: db}, sqlite.Residencies{DB: db}, sqlite.Premises{DB: db}}
 }
 
 func (c catalog) status(t *testing.T, code string) domain.ResidencyStatus {
@@ -37,18 +39,47 @@ func (c catalog) status(t *testing.T, code string) domain.ResidencyStatus {
 	return domain.ResidencyStatus{}
 }
 
+// house adds a house with apartments from..to (no floor).
 func (c catalog) house(t *testing.T, name string, from, to int) domain.House {
 	t.Helper()
-	h := domain.House{Name: name, ApartmentFrom: from, ApartmentTo: to}
+	h := domain.House{Name: name}
 	if err := c.houses.Create(ctx, &h); err != nil {
 		t.Fatal(err)
+	}
+	for n := from; n <= to; n++ {
+		c.premise(t, h.ID, strconv.Itoa(n), domain.PremiseApartment, nil)
 	}
 	return h
 }
 
+func (c catalog) premise(t *testing.T, house int64, number string, typ domain.PremiseType, floor *int) domain.Premise {
+	t.Helper()
+	p := domain.Premise{HouseID: house, Number: number, Type: typ, Floor: floor, SortKey: domain.PremiseSortKey(number), Origin: domain.OriginManual}
+	if err := c.premises.Create(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// apt returns the premise of house h with number n.
+func (c catalog) apt(t *testing.T, h domain.House, n int) domain.Premise {
+	t.Helper()
+	ps, err := c.premises.ByHouse(ctx, h.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range ps {
+		if p.Number == strconv.Itoa(n) {
+			return p
+		}
+	}
+	t.Fatalf("no premise %d in %s", n, h.Name)
+	return domain.Premise{}
+}
+
 func (c catalog) live(t *testing.T, u domain.User, h domain.House, apt int, st domain.ResidencyStatus) domain.Residency {
 	t.Helper()
-	r := domain.Residency{UserID: u.ID, HouseID: h.ID, Apartment: apt, StatusID: st.ID}
+	r := domain.Residency{UserID: u.ID, PremiseID: c.apt(t, h, apt).ID, StatusID: st.ID}
 	if err := c.res.Create(ctx, &r); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +89,7 @@ func (c catalog) live(t *testing.T, u domain.User, h domain.House, apt int, st d
 func TestHouseCRUD(t *testing.T) {
 	c := newCatalog(t)
 	lat, lon, floors := 50.45, 30.52, 9
-	h := domain.House{Name: "1", Address: "Test street 1", Latitude: &lat, Longitude: &lon, Floors: &floors, ApartmentFrom: 1, ApartmentTo: 120, SortOrder: 2}
+	h := domain.House{Name: "1", Address: "Test street 1", Latitude: &lat, Longitude: &lon, Floors: &floors, Kind: domain.HouseOther, SortOrder: 2}
 	if err := c.houses.Create(ctx, &h); err != nil || h.ID == 0 {
 		t.Fatalf("Create = %+v, %v", h, err)
 	}
@@ -66,12 +97,12 @@ func TestHouseCRUD(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, h) {
 		t.Fatalf("Get = %+v, %v; want %+v", got, err, h)
 	}
-	got.Name, got.Latitude, got.ApartmentTo = "1A", nil, 130
+	got.Name, got.Latitude, got.Kind = "1A", nil, domain.HouseResidential
 	if err := c.houses.Update(ctx, &got); err != nil {
 		t.Fatal(err)
 	}
 	again, _ := c.houses.Get(ctx, h.ID)
-	if again.Name != "1A" || again.Latitude != nil || again.ApartmentTo != 130 {
+	if again.Name != "1A" || again.Latitude != nil || again.Kind != domain.HouseResidential {
 		t.Errorf("after Update = %+v", again)
 	}
 	if _, err := c.houses.Get(ctx, 999); !errors.Is(err, domain.ErrNotFound) {
@@ -121,17 +152,17 @@ func TestResidencyDuplicate(t *testing.T) {
 	a := mkUser(t, c.users, "+380500000001", "A", "A")
 	b := mkUser(t, c.users, "+380500000002", "B", "B")
 	r := c.live(t, a, h, 3, owner)
-	dup := domain.Residency{UserID: a.ID, HouseID: h.ID, Apartment: 3, StatusID: owner.ID}
+	dup := domain.Residency{UserID: a.ID, PremiseID: r.PremiseID, StatusID: owner.ID}
 	if err := c.res.Create(ctx, &dup); !errors.Is(err, domain.ErrConflict) {
 		t.Errorf("duplicate err = %v", err)
 	}
 	c.live(t, b, h, 3, owner) // a second person in the same apartment is fine
-	r.Apartment = 4
+	r.PremiseID = c.apt(t, h, 4).ID
 	if err := c.res.Update(ctx, &r); err != nil {
 		t.Fatal(err)
 	}
 	list, _ := c.res.ListByUser(ctx, a.ID)
-	if len(list) != 1 || list[0].Apartment != 4 {
+	if len(list) != 1 || list[0].Number != "4" || list[0].HouseID != h.ID || list[0].PremiseType != domain.PremiseApartment {
 		t.Errorf("ListByUser = %+v", list)
 	}
 	if err := c.res.Delete(ctx, r.ID); err != nil {
@@ -145,6 +176,7 @@ func TestResidencyDuplicate(t *testing.T) {
 func TestHouseStats(t *testing.T) {
 	c := newCatalog(t)
 	h := c.house(t, "1", 1, 10)
+	c.premise(t, h.ID, "Н-1", domain.PremiseNonresidential, ptr(1))
 	other := c.house(t, "2", 11, 20)
 	owner, tenant := c.status(t, "owner"), c.status(t, "tenant")
 	set := func(s domain.UserStatus) func(*domain.User) { return func(u *domain.User) { u.Status = s } }
@@ -160,10 +192,11 @@ func TestHouseStats(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := domain.HouseStats{
-		ApartmentsTotal: 10, ApartmentsWithResidents: 2, People: 3,
+		People:            3,
 		ByResidencyStatus: map[int64]int{owner.ID: 2, tenant.ID: 1},
 		ByUserStatus:      map[domain.UserStatus]int{domain.StatusActive: 2, domain.StatusPendingApproval: 1},
-		Apartments:        map[int]int{3: 2, 5: 1},
+		ByType: map[domain.PremiseType]domain.TypeCount{
+			domain.PremiseApartment: {Total: 10, WithResidents: 2}, domain.PremiseNonresidential: {Total: 1}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Stats = %+v\nwant   %+v", got, want)
@@ -175,29 +208,15 @@ func TestHouseStats(t *testing.T) {
 	}
 }
 
-func TestResidentsOfApartment(t *testing.T) {
+func TestResidentsOfPremise(t *testing.T) {
 	c := newCatalog(t)
 	h := c.house(t, "1", 1, 10)
 	owner := c.status(t, "owner")
 	c.live(t, mkUser(t, c.users, "+380500000001", "A", "Bee"), h, 3, owner)
 	c.live(t, mkUser(t, c.users, "+380500000002", "B", "Ant"), h, 3, owner)
 	c.live(t, mkUser(t, c.users, "+380500000003", "C", "Cat"), h, 4, owner)
-	got, err := c.houses.Residents(ctx, h.ID, 3)
-	if err != nil || len(got) != 2 || got[0].User.LastName != "Ant" || got[0].Residency.Apartment != 3 {
+	got, err := c.premises.Residents(ctx, c.apt(t, h, 3).ID)
+	if err != nil || len(got) != 2 || got[0].User.LastName != "Ant" || got[0].Residency.Number != "3" {
 		t.Errorf("Residents = %+v, %v", got, err)
-	}
-}
-
-func TestResidenciesOutside(t *testing.T) {
-	c := newCatalog(t)
-	h := c.house(t, "1", 1, 10)
-	owner := c.status(t, "owner")
-	c.live(t, mkUser(t, c.users, "+380500000001", "A", "A"), h, 3, owner)
-	c.live(t, mkUser(t, c.users, "+380500000002", "B", "B"), h, 8, owner)
-	if n, err := c.houses.ResidenciesOutside(ctx, h.ID, 1, 4); err != nil || n != 1 {
-		t.Errorf("outside 1-4 = %d, %v", n, err)
-	}
-	if n, _ := c.houses.ResidenciesOutside(ctx, h.ID, 1, 10); n != 0 {
-		t.Errorf("outside 1-10 = %d", n)
 	}
 }

@@ -10,16 +10,15 @@ type LocalizedText map[string]string
 
 // House is one building (or one section of a big building).
 type House struct {
-	ID            int64
-	Name          string
-	Address       string
-	Latitude      *float64
-	Longitude     *float64
-	Floors        *int
-	ApartmentFrom int
-	ApartmentTo   int
-	SortOrder     int
-	Archived      bool
+	ID        int64
+	Name      string
+	Address   string
+	Latitude  *float64
+	Longitude *float64
+	Floors    *int
+	Kind      HouseKind
+	SortOrder int
+	Archived  bool
 }
 
 // ResidencyStatus is a dictionary entry such as owner or tenant.
@@ -31,31 +30,34 @@ type ResidencyStatus struct {
 	Archived  bool
 }
 
-// Residency ties a user to an apartment with a status.
+// Residency ties a user to a premise with a status.
 type Residency struct {
 	ID        int64
 	UserID    int64
-	HouseID   int64
-	Apartment int
+	PremiseID int64
 	StatusID  int64
 	CreatedAt time.Time
+	// Read from the premise; not written.
+	HouseID     int64 // 0 = a community premise
+	Number      string
+	PremiseType PremiseType
+	Floor       *int
+}
+
+// TypeCount is how many premises of one type a house has, and how many of
+// them have residents.
+type TypeCount struct {
+	Total         int
+	WithResidents int
 }
 
 // HouseStats summarises who lives in a house. Only residents who are pending
 // approval, awaiting activation or active are counted.
 type HouseStats struct {
-	ApartmentsTotal         int
-	ApartmentsWithResidents int
-	People                  int
-	ByResidencyStatus       map[int64]int
-	ByUserStatus            map[UserStatus]int
-	Apartments              map[int]int // apartment number → people; only non-zero
-}
-
-// ApartmentResident is a user registered in an apartment.
-type ApartmentResident struct {
-	User      User
-	Residency Residency
+	People            int
+	ByResidencyStatus map[int64]int
+	ByUserStatus      map[UserStatus]int
+	ByType            map[PremiseType]TypeCount
 }
 
 // HouseRepo stores houses.
@@ -65,8 +67,6 @@ type HouseRepo interface {
 	Get(ctx context.Context, id int64) (House, error)
 	List(ctx context.Context, includeArchived bool) ([]House, error)
 	Stats(ctx context.Context, houseID int64) (HouseStats, error)
-	Residents(ctx context.Context, houseID int64, apartment int) ([]ApartmentResident, error)
-	ResidenciesOutside(ctx context.Context, houseID int64, from, to int) (int, error)
 }
 
 // StatusRepo stores residency statuses.
