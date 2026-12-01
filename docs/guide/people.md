@@ -72,7 +72,7 @@ The phone cannot change while Telegram is linked: unlink first.
 ## Houses and premises
 
 A house page (**Houses** → a house) shows how many apartments have residents (and the other premise
-types below), people by residency status and by account status, and the house's settings. **Open
+types below; by entrance too, when the house has [entrances](stock.md#entrances)), people by residency status and by account status, and the house's settings. **Open
 floor grid** leads to its premises in the [housing stock](stock.md), where clicking a premise shows
 who is registered in it. People's premises are changed on their user card.
 

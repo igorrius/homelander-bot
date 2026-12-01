@@ -66,6 +66,22 @@ Typical labels:
 Put labels that carry personal data (applications, appeals) only on admins' chats.
 :::
 
+## Houses, sections and entrances {#houses-sections-and-entrances}
+
+There is no setting that ties a house or an [entrance](stock.md#entrances) to a chat: labels
+already decide where messages go, so any layout works. Three common setups:
+
+| Setup | Labels |
+|---|---|
+| Two small houses share one chat | One label on that chat, for example `houses-3-4`. |
+| A forum with a topic per section | A label per section topic: "Section 3" on the Section 3 topic. |
+| A forum with a topic per entrance | A label per entrance topic: "Entrance 2" on the Entrance 2 topic. |
+
+You then pick those labels where you send. A poll's **Announce in chats** takes the labels of the
+chats or topics where it should be announced: for a poll of entrance 2, the "Entrance 2" label. **Also
+post to** in the [Feed](modules.md#feed) works the same way. Who may vote is set separately, by the poll's
+[Houses and Entrances](polls.md#creating-a-poll).
+
 ## Warnings
 
 **Chats** warns when:

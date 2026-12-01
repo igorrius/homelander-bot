@@ -24,7 +24,8 @@ a poll is not a legally binding general meeting of a residents' association.
 | **Question**, **Description** | What residents see. The description is optional: details, price, links. |
 | **Answers** | **Standard: For / Against** (translated for each person), or **Own answers**: 2–10 of them, with **Several can be chosen** and **At most**. There is no "abstain". |
 | **Statuses** | Who votes: residents whose premise has one of the ticked [residency statuses](people.md#houses-and-premises). All are ticked at first. |
-| **Houses** | Empty: every house. |
+| **Houses** | Empty, with no entrances chosen either: every house. |
+| **Entrances** | Shown once any house has [entrances](stock.md#entrances). Residents of the chosen houses **and** of the chosen entrances vote: living in either is enough. With neither chosen, everyone does. This decides only who votes; where the poll is announced is still chosen with **Announce in chats**. |
 | **How votes count** | **1 apartment = 1 vote**: each premise votes once; anyone registered in it may vote and the last vote counts. **1 person = 1 vote**: each eligible person votes once. |
 | **Which premises vote** | With 1 apartment = 1 vote: the [premise types](stock.md) that vote. Apartments and non-residential premises by default; parking places and storage rooms vote only when ticked. Common premises (no house) vote only in a poll for every house. |
 | **Ends** | Date and time; at most 90 days after publishing. |
