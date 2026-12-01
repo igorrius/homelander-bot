@@ -37,6 +37,17 @@ Stay on a minor tag such as `0.3`, and move to the next minor deliberately.
 2. **Take a backup.** On the admin panel's **Backups** page, or with
    `docker compose exec homelander /homelander backup`. See [backups.md](backups.md). Keep a copy
    off the server for a minor upgrade.
+   **Optional, for a minor whose notes mention a data change:** rehearse it on a copy first. With a
+   checkout of the repository, Go and Python 3 on your computer, download that backup and run
+
+   ```bash
+   scripts/rehearse-upgrade.sh --from homelander-….db.age --identity backup-key.txt --to v0.4.0
+   ```
+
+   It opens the backup in a temporary folder, lets the new version migrate the copy and compares
+   people, apartments and votes before and after; `OK` means nothing was lost. The server is not
+   touched. `--to` takes a tag, a branch or `pr:<number>`; `--from s3:latest` works with the
+   `BACKUP_S3_*` variables set. Delete the folder it prints afterwards: it holds residents' data.
 3. **Upgrade.**
    - **Within your minor line:**
      - Compose: `docker compose pull && docker compose up -d`.
