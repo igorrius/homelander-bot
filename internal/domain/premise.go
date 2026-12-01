@@ -358,6 +358,9 @@ type PremiseFilter struct {
 	Query string
 	// ActiveHouses skips premises of archived houses.
 	ActiveHouses bool
+	// Ownership keeps premises whose ownership on OwnershipDay ("YYYY-MM-DD") sums up so (property module).
+	Ownership    *OwnershipState
+	OwnershipDay string
 	Limit        int
 	Offset       int
 }

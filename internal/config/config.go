@@ -72,6 +72,9 @@ type Config struct {
 	// "backups" next to the database file. The schedule and everything else
 	// are set in the admin panel.
 	BackupDir string
+	// DocumentsDir is the folder of the property module's scanned documents; by default "documents" next to the
+	// database file (the same volume). Each file is backed up once on its own, not in the database backup.
+	DocumentsDir string
 	// BackupDisabled stops scheduled backups whatever the panel says (for a
 	// staging copy of production data).
 	BackupDisabled bool
@@ -259,6 +262,7 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	cfg.BackupDir = BackupDir(getenv, cfg.DatabasePath)
+	cfg.DocumentsDir = DocumentsDir(getenv, cfg.DatabasePath)
 	switch v := strings.ToLower(get("BACKUP_DISABLED", "false")); v {
 	case "true", "1", "yes":
 		cfg.BackupDisabled = true
@@ -304,6 +308,14 @@ func BackupDir(getenv func(string) string, databasePath string) string {
 		return v
 	}
 	return filepath.Join(filepath.Dir(databasePath), "backups")
+}
+
+// DocumentsDir is DOCUMENTS_DIR, or "documents" next to the database file.
+func DocumentsDir(getenv func(string) string, databasePath string) string {
+	if v := strings.TrimSpace(getenv("DOCUMENTS_DIR")); v != "" {
+		return v
+	}
+	return filepath.Join(filepath.Dir(databasePath), "documents")
 }
 
 func parsePublicURL(raw string) (*url.URL, error) {
@@ -358,6 +370,7 @@ func (c Config) LogValue() slog.Value {
 		slog.String("LogLevel", c.LogLevel.String()),
 		slog.Bool("TrustProxy", c.TrustProxy),
 		slog.String("BackupDir", c.BackupDir),
+		slog.String("DocumentsDir", c.DocumentsDir),
 		slog.Bool("BackupDisabled", c.BackupDisabled),
 		slog.Bool("UpdateCheckDisabled", c.UpdateCheckDisabled),
 		slog.String("BackupS3Endpoint", c.BackupS3.Endpoint),

@@ -228,4 +228,3 @@ func TestPendingBackupsHonoursNextAt(t *testing.T) {
 		t.Errorf("AllDocuments = %d", len(all))
 	}
 }
-
