@@ -64,7 +64,7 @@ describe('Housing stock', () => {
     expect(within(popover).getByRole('button', { name: uk.common.save })).toBeDisabled()
     await user.type(number, 'а')
     await user.click(within(popover).getByRole('button', { name: uk.common.save }))
-    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/premises/2')[0]?.body).toEqual({ number: '1а', type: 'apartment', floor: 1, notes: '' }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/premises/2')[0]?.body).toEqual({ number: '1а', type: 'apartment', floor: 1, notes: '', areaTotal: null }))
   })
 
   it('"+" proposes the next free number; Esc closes without creating anything', async () => {
@@ -131,7 +131,7 @@ describe('Housing stock', () => {
     await user.click(screen.getByRole('combobox', { name: uk.admin.premises.type }))
     await user.click(await screen.findByRole('option', { name: uk.premise.type.parking }))
     await waitFor(() => expect(callsTo(calls, 'GET /admin/premises').at(-1)?.query.get('type')).toBe('parking'))
-    expect(callsTo(calls, 'GET /admin/premises').at(-1)?.query.get('pageSize')).toBe('50')
+    expect(callsTo(calls, 'GET /admin/premises').at(-1)?.query.get('pageSize')).toBe('20')
   })
 
   it('shows a premise card with its residents', async () => {

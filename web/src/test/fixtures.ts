@@ -76,7 +76,7 @@ export const premiseSearch = (req: MockRequest) => {
 
 /** A premise as admins see it (residents 0, migrated) from a search hit. */
 export function premiseOf(h: PremiseHit, over: Partial<Premise> = {}): Premise {
-  return { ...h, floor: null, notes: '', origin: 'migrated', ruleId: null, residents: 0, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z', ...over }
+  return { ...h, floor: null, notes: '', areaTotal: null, areaLiving: null, rooms: null, origin: 'migrated', ruleId: null, residents: 0, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z', ...over }
 }
 
 /** GET /admin/premises with q: a page of the matching premises. */
@@ -95,7 +95,7 @@ export const publicRoutes = {
 /** The resident's "My home" in the cabinet. */
 export const myHome: MyHome = {
   telegramLinked: true,
-  homes: [{ id: 11, houseName: 'House A', address: '1 Test Street', floors: 9, number: '12', type: 'apartment', floor: 3, statusNames: statuses[0].names }],
+  homes: [{ id: 11, houseName: 'House A', address: '1 Test Street', floors: 9, number: '12', type: 'apartment', floor: 3, areaTotal: 6230, areaLiving: 3410, rooms: 2, statusNames: statuses[0].names }],
 }
 
 /** The feed as GET /modules lists it when it is on. */

@@ -41,7 +41,8 @@ machine as small as a Raspberry Pi.
   admin approves them and the bot links their Telegram account. Sign-in is a one-time code in
   Telegram, no passwords.
 - 🏢 **Housing stock.** Every apartment, shop, parking place and storage room of every house, built
-  from floor rules in minutes and corrected on a floor grid; the site shows only counts.
+  from floor rules in minutes and corrected on a floor grid. Areas and rooms come from a spreadsheet
+  with a preview before anything is saved; the site shows only counts and the total area.
 - 💬 **Chats and labels.** The bot tracks the groups, forums and topics it is in. Hang labels on
   them and send to a label, not to a chat ID. New chats start muted.
 - ⚖️ **Penalties and appeals.** `/warn`, `/mute 24h 3.1`, `/ban 7d`, `/purge 6` as a reply in the

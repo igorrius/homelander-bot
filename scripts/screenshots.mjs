@@ -32,6 +32,13 @@ const clickCell = (n) => async (page) => {
   await page.waitForTimeout(500)
 }
 
+/** Chooses the docs' sample import file in the language and waits for the preview. */
+async function importSample(page, lang) {
+  await page.locator('input[type=file]').setInputFiles(new URL(`../docs/public/samples/premises-sample-${lang}.csv`, import.meta.url).pathname)
+  await page.getByTestId('import-preview').waitFor({ timeout: 10000 })
+  await page.waitForTimeout(300)
+}
+
 // who: guest, admin or resident. full: the whole page, not just the first screen. act: what to do
 // on the page before the picture (open a popover, type a search).
 const only = process.env.ONLY?.split(',')
@@ -48,6 +55,13 @@ const allShots = [
   { name: 'admin-stock-popover', path: stockHouse, who: 'admin', size: desktop, act: clickCell(40) },
   { name: 'admin-stock-phone', path: stockHouse, who: 'admin', size: narrow, act: clickCell(40) },
   { name: 'admin-premises', path: '/admin/stock/list', who: 'admin', size: desktop },
+  { name: 'admin-areas', path: '/admin/stock/areas', who: 'admin', size: desktop },
+  // Premise 21 is apartment 1 of the demo's first house (made by its third rule), with areas.
+  { name: 'admin-premise-phone', path: '/admin/premises/21', who: 'admin', size: narrow },
+  { name: 'admin-stock-import-phone', path: '/admin/stock/import', who: 'admin', size: narrow, act: (page, lang) => importSample(page, lang) },
+  // The docs' sample file against the demo: areas for house 3, a new café, lines already as stored.
+  { name: 'admin-stock-import', path: '/admin/stock/import', who: 'admin', size: desktop,
+    act: (page, lang) => importSample(page, lang) },
   { name: 'rules', path: '/p/rules', who: 'guest', size: desktop },
   { name: 'cabinet-home', path: '/my', who: 'resident', size: phone },
   { name: 'cabinet-penalties', path: '/my/penalties', who: 'resident', size: phone },
@@ -99,7 +113,7 @@ async function shoot(browser, demo, lang, theme) {
     const page = await context.newPage()
     await page.goto(demo.url + shot.path, { waitUntil: 'networkidle' })
     await page.waitForTimeout(400)
-    if (shot.act) await shot.act(page)
+    if (shot.act) await shot.act(page, lang)
     const file = `${dir}/${shot.name}-${theme}.webp`
     const png = await page.screenshot({ fullPage: Boolean(shot.full) })
     await sharp(png).webp({ nearLossless: true, quality: 60, effort: 6 }).toFile(file)

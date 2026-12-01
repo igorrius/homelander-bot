@@ -5,8 +5,9 @@ offices), technical rooms, parking places and storage rooms. Each premise has it
 number and type. People register in a premise, polls count votes by premise, and the site shows
 counts of premises.
 
-Find it in the admin panel under **Community → Housing stock**. It has two views: **Floors** (one
-floor grid per house) and **List**.
+Find it in the admin panel under **Community → Housing stock**. It has four tabs: **Floors** (one
+floor grid per house), **List**, **Areas** (statistics) and **Import** (areas and premises from a
+spreadsheet).
 
 ## Houses
 
@@ -66,7 +67,7 @@ Check the lists and press **Apply**. Everything happens at once, with one entry 
 Floors are rows, the highest at the top; premises without a floor are in a row of their own at the
 bottom. Each row ends with **+**.
 
-- **Click a premise** to edit it in a small window next to it: number, type, floor, notes, **Save**,
+- **Click a premise** to edit it in a small window next to it: number, type, floor, total area, notes, **Save**,
   **Delete**, and **Card**. The number is checked as you type: two premises of one house cannot share a
   number.
 - **Click +** to add a premise on that floor. The next free number is proposed; closing the window
@@ -91,20 +92,93 @@ its type), a storage room that was never built (delete it).
 
 ## List and card
 
-**List** shows every premise with a search by number and filters by house, floor, type and
-residents, 50 a page. A premise's **card** shows its fields, how it was made (from a rule, by hand,
-from the apartment range) and the people registered in it, with links to their cards.
+**List** shows every premise with its areas and rooms, a search by number and filters by house,
+floor, type, residents and area (filled in or missing), 20 a page. On a phone the filters fold under
+a **Filters** button. A premise's **card** shows its fields (with the total and living area and the
+rooms), how it was made (from a rule, by hand, from the apartment range) and the people registered in
+it, with links to their cards.
 
 ![The list of premises](/screenshots/en/admin-premises-light.webp){.shot .light-only}
 ![The list of premises](/screenshots/en/admin-premises-dark.webp){.shot .dark-only}
+
+## Areas {#areas}
+
+Each premise can have a **total area**, a **living area** and a number of **rooms**. Areas are in
+square metres with up to two decimals: 45.5 or 45.55 (in Ukrainian with a decimal comma, 45,5). The
+living area cannot be larger than the total. Leave a field empty when it is not known.
+
+- On the grid, the premise's window has the total area.
+- On the card, all three; the list shows them as columns.
+- The house page has an **Area** card: total and living area, the average apartment, and how many
+  premises have an area.
+- **Areas** (next to **Floors** and **List**) is the same per house and for the whole community.
+  The average apartment counts only apartments whose area is known.
+
+Changing an area does not make a rule-made premise hand-made: only its number, type or floor do.
+
+![Areas per house](/screenshots/en/admin-areas-light.webp){.shot .light-only}
+![Areas per house](/screenshots/en/admin-areas-dark.webp){.shot .dark-only}
+![A premise card on a phone](/screenshots/en/admin-premise-phone-light.webp){.shot .phone .light-only}
+![A premise card on a phone](/screenshots/en/admin-premise-phone-dark.webp){.shot .phone .dark-only}
+
+## Import from a spreadsheet {#import}
+
+Typing hundreds of areas by hand is slow. **Import** fills them in from a CSV file, which Excel,
+LibreOffice and Google Sheets all save.
+
+1. **Download CSV**: the stock as a file to fill in, for all houses or one. Every premise is a line,
+   so the file already has the right houses and numbers.
+2. Fill in the areas, rooms and notes; add lines for premises that are missing.
+3. Choose the file under **Filled-in file**. Nothing is saved yet: you see what every line would do.
+4. Check the lines and press **Apply**.
+
+The columns (their order does not matter, extra columns are ignored):
+
+| Column | What goes in it |
+|---|---|
+| `house` | The house's name as in **Houses**. Empty for a premise of the whole community. |
+| `number` | The premise's number. **Required.** |
+| `floor` | A whole number, negative below ground, never 0. |
+| `type` | `apartment`, `nonresidential`, `technical`, `parking` or `storage` (Ukrainian names work too). Needed for a new premise. |
+| `area_total`, `area_living` | Square metres: 45.5 or 45,5. |
+| `rooms` | A whole number. |
+| `notes` | Any text. |
+
+Lines match existing premises by house and number; a line with no match creates a new premise (made
+by hand). **Lines with errors are skipped and the rest is imported, and an empty cell never changes
+anything, so an import cannot clear a value (clear it on the premise's card).** Commas or semicolons, a decimal point or comma, UTF-8 or the Windows Cyrillic encoding are
+all read; Ukrainian column names (`будинок`, `номер`, `загальна площа`…) too. A file has at most
+5000 lines.
+
+The preview counts the lines by result and lists them 10 a page, with a filter:
+
+| Result | Meaning |
+|---|---|
+| **Create** | A new premise. |
+| **Update** | A premise that changes; the line says what changes ("total area: — → 45.5 m²"). |
+| **Unchanged** | The file says what is already stored. |
+| **Errors** | The line is skipped, and says why: no house with that name, the same number twice in the file, no type for a new premise, a living area larger than the total, a value that is not a number. |
+
+**Apply** saves the created and updated lines at once, with one entry in the audit log ("Premises
+imported from a file", with the counts). The skipped lines stay on the page with their reasons;
+**Download the lines with errors** saves just those lines (with the header, as they were in your
+file) to fix and upload again. Changing the floor or type of a premise
+made by a rule makes it hand-made, as editing it does.
+
+Sample files: [English](/samples/premises-sample-en.csv) (commas, decimal point) and
+[Ukrainian](/samples/premises-sample-uk.csv) (semicolons, decimal comma, as Excel saves it in
+Ukrainian).
+
+![The import preview](/screenshots/en/admin-stock-import-light.webp){.shot .light-only}
+![The import preview](/screenshots/en/admin-stock-import-dark.webp){.shot .dark-only}
 
 ## Who sees what
 
 | Who | Sees |
 |---|---|
 | Admins | Everything: grids with colours, lists, cards, who lives where. |
-| Residents | Their own premises in the cabinet's **My home**: house, number, floor, type. |
-| The site, AI-built pages, AI agents | The `premises.stats` data item: how many premises of each type per house and in total. No numbers, no occupancy. |
+| Residents | Their own premises in the cabinet's **My home**: house, number, floor, type, areas, rooms. |
+| The site, AI-built pages, AI agents | The `premises.stats` data item: how many premises of each type per house and in total, and their total area in m². No numbers, no occupancy. |
 
 `premises.stats` is kept by the system and is public by default; on **Community → Data** you can
 change only its visibility.

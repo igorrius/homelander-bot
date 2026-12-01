@@ -75,5 +75,5 @@ a module is off its items are kept but not served.
 
 The [housing stock](stock.md) keeps `premises.stats` the same way: how many apartments,
 non-residential premises, technical rooms, parking places and storage rooms each house has, and in
-total. It is public by default, shows no numbers and nobody's occupancy, and is what AI agents see of
+total, and their total area in m² (`area_total`). It is public by default, shows no numbers and nobody's occupancy, and is what AI agents see of
 the stock too. It cannot be turned off.

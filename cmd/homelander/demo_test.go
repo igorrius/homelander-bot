@@ -63,6 +63,24 @@ func TestDemoSeeds(t *testing.T) {
 			if r.StatusCode != 200 || len(mine.Items) != 1 || mine.Items[0].Appeal == nil {
 				t.Fatalf("resident penalties = %d %+v", r.StatusCode, mine)
 			}
+			// The stock has areas (filled in by an import), except house 3, left as after the upgrade.
+			req, _ = http.NewRequest("GET", out.URL+"/api/v1/admin/stock/areas", nil)
+			req.Header.Set("Cookie", out.Admin.Name+"="+out.Admin.Value)
+			if r, err = http.DefaultClient.Do(req); err != nil {
+				t.Fatal(err)
+			}
+			var areas struct {
+				Houses []struct {
+					Premises, WithArea int
+					AreaTotal          int64
+				} `json:"houses"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&areas)
+			_ = r.Body.Close()
+			if len(areas.Houses) != 5 || areas.Houses[0].WithArea != areas.Houses[0].Premises || areas.Houses[0].AreaTotal == 0 ||
+				areas.Houses[2].WithArea != 0 || areas.Houses[4].AreaTotal == 0 {
+				t.Errorf("areas = %+v", areas)
+			}
 			cancel()
 			if err := <-done; err != nil {
 				t.Fatalf("runDemo = %v", err)

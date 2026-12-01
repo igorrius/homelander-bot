@@ -241,7 +241,12 @@
       "floorsHint": "Empty: the highest floor of its premises.",
       "premises": "Premises by type",
       "openGrid": "Open floor grid",
-      "typeLine": "{{type}}: {{with}} with residents of {{total}}"
+      "typeLine": "{{type}}: {{with}} with residents of {{total}}",
+      "area": "Area",
+      "areaLiving": "living {{area}}",
+      "areaAverage": "average apartment {{area}}",
+      "areaKnown": "known for {{with}} of {{total}} premises",
+      "areaNone": "No areas yet."
     },
     "statuses": {
       "title": "Residency statuses",
@@ -1336,7 +1341,14 @@
       "removeConfirm": "Remove {{label}}?",
       "inUse": "It has residents or votes: it cannot be removed.",
       "saved": "Saved",
-      "legend": "Legend"
+      "legend": "Legend",
+      "areaTotal": "Total area, m²",
+      "areaLiving": "Living area, m²",
+      "rooms": "Rooms",
+      "areas": "Areas",
+      "import": "Import",
+      "areaTotalShort": "Total, m²",
+      "areaLivingShort": "Living, m²"
     },
     "premises": {
       "title": "Premises",
@@ -1355,7 +1367,72 @@
       "edit": "Edit",
       "total": "Found: {{count}}",
       "grid": "On the floor grid",
-      "house_common": "Common"
+      "house_common": "Common",
+      "area": "Area",
+      "areaKnown": "Filled in",
+      "areaMissing": "Missing",
+      "areaTotal": "Total",
+      "areaLiving": "Living",
+      "rooms": "Rooms",
+      "filters": "Filters"
+    },
+    "areas": {
+      "title": "Areas of the houses",
+      "hint": "\"With area\" is how many premises have a total area. The average apartment counts only apartments whose area is known.",
+      "house": "House",
+      "premises": "Premises",
+      "withArea": "With area",
+      "total": "Total area",
+      "living": "Living area",
+      "average": "Average apartment",
+      "sum": "Total",
+      "empty": "No premises yet.",
+      "fill": "Fill in areas from a spreadsheet"
+    },
+    "import": {
+      "download": "Spreadsheet to fill in",
+      "downloadHint": "A CSV file with every premise. Fill in areas, rooms and notes or add new lines, then upload it below.",
+      "downloadAll": "Download CSV",
+      "house": "House",
+      "allHouses": "All houses",
+      "sample": "A sample file and the columns explained",
+      "upload": "Filled-in file",
+      "uploadHint": "CSV: comma or semicolon separated, decimal comma or point. First you see what will change; nothing is saved until you press Apply.",
+      "file": "CSV file",
+      "choose": "Choose a file",
+      "checking": "Checking the file…",
+      "create": "Create",
+      "update": "Update",
+      "unchanged": "Unchanged",
+      "error": "Errors",
+      "all": "All",
+      "line": "Line",
+      "result": "What happens",
+      "newPremise": "new: {{list}}",
+      "noChange": "no change",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "problem": "{{field}}: {{reason}}",
+      "apply": "Apply",
+      "applyHint": "Everything is saved at once, with one entry in the audit log.",
+      "nothing": "Nothing to apply: every line is unchanged or has errors.",
+      "another": "Another file",
+      "done": "Imported: {{created}} created, {{updated}} updated, {{unchanged}} unchanged, {{skipped}} skipped.",
+      "fields": {
+        "house": "house",
+        "number": "number",
+        "floor": "floor",
+        "type": "type",
+        "areaTotal": "total area",
+        "areaLiving": "living area",
+        "rooms": "rooms",
+        "notes": "notes",
+        "file": "file"
+      },
+      "empty": "—",
+      "skipHint": "Lines with errors: {{count}}. They will be skipped; the rest is saved.",
+      "downloadSkipped": "Download the lines with errors (CSV)",
+      "skippedAfter": "Lines skipped because of errors: {{count}}. Fix them in the file and upload it again.",
+      "why": "Why it was skipped"
     }
   },
   "notFound": {
@@ -1422,7 +1499,13 @@
     "unpinned": "The post is already unpinned",
     "not_important": "Only an important post has a date",
     "in_use": "It has residents or votes",
-    "overlap": "Two rules make the same number"
+    "overlap": "Two rules make the same number",
+    "more_than_total": "The living area cannot be larger than the total",
+    "duplicate": "This number is already on an earlier line",
+    "unknown": "There is no house with this name",
+    "columns": "The file has no \"number\" column",
+    "empty": "The file has no data lines",
+    "too_many_rows": "Too many lines: at most 5000"
   },
   "qr": {
     "title": "QR code"
@@ -1575,7 +1658,8 @@
         "deleted": "Premise removed"
       },
       "premises": {
-        "rules_applied": "House rules applied"
+        "rules_applied": "House rules applied",
+        "imported": "Premises imported from a file"
       }
     }
   },
@@ -1614,7 +1698,10 @@
       "empty": "No premise is linked to your account yet.",
       "emptyHint": "If you live in the community, ask an administrator to add your apartment.",
       "premise": "Premise",
-      "floor": "Floor"
+      "floor": "Floor",
+      "areaTotal": "Total area",
+      "areaLiving": "Living area",
+      "rooms": "Rooms"
     },
     "profile": {
       "title": "Profile",

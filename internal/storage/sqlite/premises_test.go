@@ -156,3 +156,94 @@ func TestPremiseCountsAndFloors(t *testing.T) {
 		t.Errorf("LegacyUnit on a fresh database: %v", err)
 	}
 }
+
+func TestPremiseAreasRoundTrip(t *testing.T) {
+	c := newCatalog(t)
+	h := c.house(t, "A", 1, 1)
+	p := c.apt(t, h, 1)
+	p.AreaTotal, p.AreaLiving, p.Rooms = ptr64(4550), ptr64(3800), ptr(2)
+	if err := c.premises.Update(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.premises.Get(ctx, p.ID)
+	if err != nil || got.AreaTotal == nil || *got.AreaTotal != 4550 || *got.AreaLiving != 3800 || *got.Rooms != 2 {
+		t.Fatalf("Get = %+v, %v", got, err)
+	}
+	made := domain.Premise{HouseID: h.ID, Number: "2", Type: domain.PremiseApartment, SortKey: "2", Origin: domain.OriginManual,
+		AreaTotal: ptr64(6200), Rooms: ptr(0)}
+	if err := c.premises.Create(ctx, &made); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := c.premises.Get(ctx, made.ID); *again.AreaTotal != 6200 || again.AreaLiving != nil || *again.Rooms != 0 {
+		t.Errorf("created %+v", again)
+	}
+	got.AreaTotal, got.AreaLiving, got.Rooms = nil, nil, nil
+	if err := c.premises.Update(ctx, &got); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := c.premises.Get(ctx, p.ID); again.AreaTotal != nil || again.AreaLiving != nil || again.Rooms != nil {
+		t.Errorf("after clearing %+v", again)
+	}
+}
+
+func TestListHasArea(t *testing.T) {
+	c := newCatalog(t)
+	h := c.house(t, "A", 1, 3)
+	p := c.apt(t, h, 2)
+	p.AreaTotal = ptr64(4550)
+	if err := c.premises.Update(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		has  bool
+		want []string
+	}{{true, []string{"2"}}, {false, []string{"1", "3"}}} {
+		ps, total, err := c.premises.List(ctx, domain.PremiseFilter{HasArea: &tc.has})
+		var got []string
+		for _, x := range ps {
+			got = append(got, x.Number)
+		}
+		if err != nil || total != len(tc.want) || !slices.Equal(got, tc.want) {
+			t.Errorf("HasArea=%v: %v (%d), %v", tc.has, got, total, err)
+		}
+	}
+}
+
+func TestAreaByHouse(t *testing.T) {
+	c := newCatalog(t)
+	h := c.house(t, "A", 1, 2)
+	for n, area := range map[int]int64{1: 4550, 2: 6200} {
+		p := c.apt(t, h, n)
+		p.AreaTotal, p.AreaLiving = ptr64(area), ptr64(area/2)
+		if err := c.premises.Update(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.premise(t, h.ID, "П-1", domain.PremiseParking, ptr(-1))
+	shop := c.premise(t, h.ID, "Н-1", domain.PremiseNonresidential, ptr(1))
+	shop.AreaTotal = ptr64(10000)
+	if err := c.premises.Update(ctx, &shop); err != nil {
+		t.Fatal(err)
+	}
+	boiler := c.premise(t, 0, "K-1", domain.PremiseTechnical, nil)
+	boiler.AreaTotal = ptr64(2000)
+	if err := c.premises.Update(ctx, &boiler); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.premises.AreaByHouse(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := domain.AreaStats{Premises: 4, WithArea: 3, Total: 20750, Living: 5375, Apartments: 2, ApartmentsWithArea: 2, ApartmentArea: 10750}
+	if got[h.ID] != want {
+		t.Errorf("house = %+v, want %+v", got[h.ID], want)
+	}
+	if got[h.ID].ApartmentAverage() != 5375 {
+		t.Errorf("average = %d", got[h.ID].ApartmentAverage())
+	}
+	if got[0].Total != 2000 || got[0].Premises != 1 {
+		t.Errorf("community = %+v", got[0])
+	}
+}
+
+func ptr64(v int64) *int64 { return &v }

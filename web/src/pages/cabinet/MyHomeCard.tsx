@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMyHome } from '../../api/cabinet'
 import type { Home } from '../../api/types'
+import { formatArea } from '../../lib/area'
 import { errorText } from '../../lib/errors'
 import { useLocalized } from '../../lib/localized'
 import { premiseLabel } from '../../lib/premises'
@@ -22,7 +23,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function HomeBlock({ home }: { home: Home }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const text = useLocalized()
   const status = text(home.statusNames)
   return (
@@ -44,6 +45,9 @@ function HomeBlock({ home }: { home: Home }) {
         <Fact label={t('cabinet.myHome.premise')}>{premiseLabel(t, home)}</Fact>
         {home.floor != null && <Fact label={t('cabinet.myHome.floor')}>{home.floor}</Fact>}
         {home.floors != null && <Fact label={t('cabinet.myHome.floors')}>{home.floors}</Fact>}
+        {home.areaTotal != null && <Fact label={t('cabinet.myHome.areaTotal')}>{formatArea(home.areaTotal, i18n.language)}</Fact>}
+        {home.areaLiving != null && <Fact label={t('cabinet.myHome.areaLiving')}>{formatArea(home.areaLiving, i18n.language)}</Fact>}
+        {home.rooms != null && <Fact label={t('cabinet.myHome.rooms')}>{home.rooms}</Fact>}
         {status && (
           <Fact label={t('cabinet.myHome.status')}>
             <Badge variant="light" size="md" radius="sm">

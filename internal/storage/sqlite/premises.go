@@ -16,8 +16,8 @@ type Premises struct{ DB DB }
 var _ domain.PremiseRepo = Premises{}
 
 // premiseSelect reads premises with the number of residents counted like house statistics.
-const premiseSelect = `SELECT p.id, p.house_id, p.floor, p.number, p.type, p.sort_key, p.notes, p.origin, p.rule_id,
-	p.created_by, p.updated_by, p.created_at, p.updated_at,
+const premiseSelect = `SELECT p.id, p.house_id, p.floor, p.number, p.type, p.sort_key, p.notes, p.area_total, p.area_living, p.rooms, p.origin,
+	p.rule_id, p.created_by, p.updated_by, p.created_at, p.updated_at,
 	(SELECT count(DISTINCT r.user_id) FROM residencies r JOIN users u ON u.id = r.user_id WHERE r.premise_id = p.id
 		AND u.is_resident = 1 AND u.status IN ('pending_approval', 'awaiting_activation', 'active'))
 	FROM premises p`
@@ -29,10 +29,11 @@ func scanPremise(s scanner) (domain.Premise, error) {
 	var (
 		p                    domain.Premise
 		house, floor, rule   sql.NullInt64
+		total, living, rooms sql.NullInt64
 		createdBy, updatedBy sql.NullInt64
 		createdAt, updatedAt string
 	)
-	if err := s.Scan(&p.ID, &house, &floor, &p.Number, &p.Type, &p.SortKey, &p.Notes, &p.Origin, &rule,
+	if err := s.Scan(&p.ID, &house, &floor, &p.Number, &p.Type, &p.SortKey, &p.Notes, &total, &living, &rooms, &p.Origin, &rule,
 		&createdBy, &updatedBy, &createdAt, &updatedAt, &p.Residents); err != nil {
 		return p, mapErr(err)
 	}
@@ -42,6 +43,11 @@ func scanPremise(s scanner) (domain.Premise, error) {
 		p.Floor = &f
 	}
 	p.RuleID, p.CreatedBy, p.UpdatedBy = intPtr(rule), intPtr(createdBy), intPtr(updatedBy)
+	p.AreaTotal, p.AreaLiving = intPtr(total), intPtr(living)
+	if rooms.Valid {
+		n := int(rooms.Int64)
+		p.Rooms = &n
+	}
 	p.CreatedAt, p.UpdatedAt = parseTime(createdAt), parseTime(updatedAt)
 	return p, nil
 }
@@ -78,9 +84,11 @@ func (r Premises) Create(ctx context.Context, p *domain.Premise) error {
 	if p.UpdatedAt.IsZero() {
 		p.UpdatedAt = p.CreatedAt
 	}
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO premises (house_id, floor, number, type, sort_key, notes, origin,
-		rule_id, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		houseArg(p.HouseID), nullIntVal(p.Floor), p.Number, p.Type, p.SortKey, p.Notes, p.Origin, nullInt(p.RuleID),
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO premises (house_id, floor, number, type, sort_key, notes, area_total,
+		area_living, rooms, origin, rule_id, created_by, updated_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		houseArg(p.HouseID), nullIntVal(p.Floor), p.Number, p.Type, p.SortKey, p.Notes, nullInt(p.AreaTotal),
+		nullInt(p.AreaLiving), nullIntVal(p.Rooms), p.Origin, nullInt(p.RuleID),
 		nullInt(p.CreatedBy), nullInt(p.UpdatedBy), fmtTime(p.CreatedAt), fmtTime(p.UpdatedAt))
 	if err != nil {
 		return mapErr(err)
@@ -95,8 +103,10 @@ func (r Premises) Update(ctx context.Context, p *domain.Premise) error {
 		p.UpdatedAt = now()
 	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE premises SET house_id = ?, floor = ?, number = ?, type = ?,
-		sort_key = ?, notes = ?, origin = ?, rule_id = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
-		houseArg(p.HouseID), nullIntVal(p.Floor), p.Number, p.Type, p.SortKey, p.Notes, p.Origin, nullInt(p.RuleID),
+		sort_key = ?, notes = ?, area_total = ?, area_living = ?, rooms = ?, origin = ?, rule_id = ?, updated_by = ?,
+		updated_at = ? WHERE id = ?`,
+		houseArg(p.HouseID), nullIntVal(p.Floor), p.Number, p.Type, p.SortKey, p.Notes, nullInt(p.AreaTotal),
+		nullInt(p.AreaLiving), nullIntVal(p.Rooms), p.Origin, nullInt(p.RuleID),
 		nullInt(p.UpdatedBy), fmtTime(p.UpdatedAt), p.ID)
 	if err != nil {
 		return mapErr(err)
@@ -146,6 +156,13 @@ func (r Premises) List(ctx context.Context, f domain.PremiseFilter) ([]domain.Pr
 		where = append(where, `p.type IN (`+strings.TrimSuffix(strings.Repeat("?, ", len(f.Types)), ", ")+`)`)
 		for _, t := range f.Types {
 			args = append(args, t)
+		}
+	}
+	if f.HasArea != nil {
+		if *f.HasArea {
+			where = append(where, `p.area_total IS NOT NULL`)
+		} else {
+			where = append(where, `p.area_total IS NULL`)
 		}
 	}
 	if f.ActiveHouses {
@@ -401,6 +418,31 @@ func (r Premises) MaxFloor(ctx context.Context) (map[int64]int, error) {
 			return nil, err
 		}
 		out[h] = f
+	}
+	return out, rows.Err()
+}
+
+// AreaByHouse sums areas per house (0 = community premises).
+func (r Premises) AreaByHouse(ctx context.Context) (map[int64]domain.AreaStats, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT coalesce(house_id, 0), count(*), count(area_total),
+		coalesce(sum(area_total), 0), coalesce(sum(area_living), 0), count(*) FILTER (WHERE type = 'apartment'),
+		count(area_total) FILTER (WHERE type = 'apartment'), coalesce(sum(area_total) FILTER (WHERE type = 'apartment'), 0)
+		FROM premises GROUP BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[int64]domain.AreaStats{}
+	for rows.Next() {
+		var (
+			h int64
+			a domain.AreaStats
+		)
+		if err := rows.Scan(&h, &a.Premises, &a.WithArea, &a.Total, &a.Living, &a.Apartments, &a.ApartmentsWithArea,
+			&a.ApartmentArea); err != nil {
+			return nil, err
+		}
+		out[h] = a
 	}
 	return out, rows.Err()
 }

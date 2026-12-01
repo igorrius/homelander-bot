@@ -27,6 +27,8 @@ export interface PremiseQuery {
   floor?: number
   type?: PremiseType
   occupied?: boolean
+  /** known: with a total area; missing: without. */
+  area?: 'known' | 'missing'
   q?: string
   page?: number
   pageSize?: number
@@ -44,6 +46,53 @@ export interface PremiseInput {
   number?: string
   type?: PremiseType
   notes?: string
+  /** Hundredths of m²; null clears. */
+  areaTotal?: number | null
+  areaLiving?: number | null
+  rooms?: number | null
+}
+
+/** Area statistics of one house, the community premises or all (areas in hundredths of m²). */
+export interface AreaStats {
+  premises: number
+  withArea: number
+  areaTotal: number
+  areaLiving: number
+  apartments: number
+  apartmentsWithArea: number
+  apartmentAverage: number
+}
+
+export interface AreasView {
+  /** houseId null: the community premises. */
+  houses: (AreaStats & { houseId: number | null; houseName: string })[]
+  total: AreaStats
+}
+
+export type ImportOutcome = 'create' | 'update' | 'unchanged' | 'error'
+
+/** One line of an import file: what it does (or did). */
+export interface ImportLine {
+  line: number
+  houseId: number | null
+  houseName: string
+  number: string
+  outcome: ImportOutcome
+  /** field → code: house unknown, number duplicate, type required, areaLiving more_than_total… */
+  errors: Record<string, string>
+  before: Premise | null
+  after: Premise
+  /** The fields an update changes: floor, type, areaTotal, areaLiving, rooms, notes. */
+  changed: string[]
+}
+
+export interface ImportResult {
+  dryRun: boolean
+  created: number
+  updated: number
+  unchanged: number
+  skipped: number
+  lines: ImportLine[]
 }
 
 export const qks = {
@@ -51,6 +100,7 @@ export const qks = {
   house: (key: HouseKey) => ['admin', 'stock', 'house', key] as const,
   list: (q: PremiseQuery) => ['admin', 'stock', 'list', q] as const,
   premise: (id: number) => ['admin', 'stock', 'premise', id] as const,
+  areas: ['admin', 'stock', 'areas'] as const,
 }
 
 /** After any stock change: grids, lists, cards, house stats and the register options (floors). */
@@ -113,6 +163,30 @@ export function useDeletePremise() {
     mutationFn: (id) => api<void>(`/admin/premises/${id}`, json('DELETE')),
     onSuccess: () => stockChanged(qc),
   })
+}
+
+export function useAreas() {
+  return useQuery({ queryKey: qks.areas, queryFn: () => api<AreasView>('/admin/stock/areas') })
+}
+
+/** Uploads a CSV file: a dry run plans, otherwise the valid lines are written. */
+export function useImportPremises() {
+  const qc = useQueryClient()
+  return useMutation<ImportResult, ApiError, { file: File; dryRun: boolean }>({
+    mutationFn: ({ file, dryRun }) => {
+      const body = new FormData()
+      body.append('file', file)
+      return api<ImportResult>(`/admin/premises/import${dryRun ? '?dryRun=true' : ''}`, { method: 'POST', body })
+    },
+    onSuccess: (res) => {
+      if (!res.dryRun) stockChanged(qc)
+    },
+  })
+}
+
+/** Where the stock downloads as a CSV file to fill in (one house, or all). */
+export function exportUrl(lang: string, house?: HouseKey): string {
+  return `/api/v1/admin/premises/export.csv${queryString({ lang, house })}`
 }
 
 /** Any premise (every type) whose number starts with q, for the residency editor: at most 20. */

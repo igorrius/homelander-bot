@@ -1,20 +1,26 @@
 import { Tabs } from '@mantine/core'
-import { IconBuildingWarehouse, IconLayoutGrid, IconList } from '@tabler/icons-react'
+import { IconBuildingWarehouse, IconFileImport, IconLayoutGrid, IconList, IconRuler2 } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { PageHeader } from '../../../components/PageHeader'
 
-/** The top of the housing stock pages: title and the floor grid / list switch. */
-export function StockHeader({ view }: { view: 'grid' | 'list' }) {
+export type StockView = 'grid' | 'list' | 'areas' | 'import'
+
+const paths: Record<StockView, string> = { grid: '/admin/stock', list: '/admin/stock/list', areas: '/admin/stock/areas', import: '/admin/stock/import' }
+
+/** The top of the housing stock pages: title and the floor grid / list / areas / import switch. */
+export function StockHeader({ view }: { view: StockView }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   return (
     <>
       <PageHeader icon={IconBuildingWarehouse} title={t('admin.stock.title')} description={t('admin.stock.description')} />
-      <Tabs value={view} onChange={(v) => navigate(v === 'list' ? '/admin/stock/list' : '/admin/stock')}>
+      <Tabs value={view} onChange={(v) => navigate(paths[(v as StockView) ?? 'grid'])}>
         <Tabs.List>
           <Tabs.Tab value="grid" leftSection={<IconLayoutGrid size={16} />}>{t('admin.stock.grid')}</Tabs.Tab>
           <Tabs.Tab value="list" leftSection={<IconList size={16} />}>{t('admin.stock.list')}</Tabs.Tab>
+          <Tabs.Tab value="areas" leftSection={<IconRuler2 size={16} />}>{t('admin.stock.areas')}</Tabs.Tab>
+          <Tabs.Tab value="import" leftSection={<IconFileImport size={16} />}>{t('admin.stock.import')}</Tabs.Tab>
         </Tabs.List>
       </Tabs>
     </>

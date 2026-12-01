@@ -47,6 +47,10 @@ export interface Home {
   number: string
   type: PremiseType
   floor: number | null
+  /** Hundredths of m² (4550 = 45,5 m²); null when not known. */
+  areaTotal: number | null
+  areaLiving: number | null
+  rooms: number | null
   statusNames: LocalizedText
 }
 
@@ -149,6 +153,10 @@ export interface Premise {
   number: string
   type: PremiseType
   notes: string
+  /** Hundredths of m² (4550 = 45,5 m²); null when not known. */
+  areaTotal: number | null
+  areaLiving: number | null
+  rooms: number | null
   origin: PremiseOrigin
   ruleId: number | null
   /** People registered in it (admins only). */

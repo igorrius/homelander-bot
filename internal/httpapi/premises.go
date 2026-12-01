@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -12,7 +13,10 @@ import (
 func registerPremises(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["GET /api/v1/admin/stock/{house}"] = h.houseStock
 	routes["POST /api/v1/admin/houses/{id}/premises/apply"] = h.applyRules
+	routes["GET /api/v1/admin/stock/areas"] = h.stockAreas
 	routes["GET /api/v1/admin/premises"] = h.listPremises
+	routes["GET /api/v1/admin/premises/export.csv"] = h.exportPremises
+	routes["POST /api/v1/admin/premises/import"] = h.importPremises
 	routes["POST /api/v1/admin/premises"] = h.createPremise
 	routes["GET /api/v1/admin/premises/{id}"] = h.getPremise
 	routes["PATCH /api/v1/admin/premises/{id}"] = h.patchPremise
@@ -20,23 +24,27 @@ func registerPremises(h handlerCtx, routes map[string]http.HandlerFunc) {
 }
 
 type premiseDTO struct {
-	ID        int64                `json:"id"`
-	HouseID   *int64               `json:"houseId"` // null: a community premise
-	HouseName string               `json:"houseName"`
-	Floor     *int                 `json:"floor"`
-	Number    string               `json:"number"`
-	Type      domain.PremiseType   `json:"type"`
-	Notes     string               `json:"notes"`
-	Origin    domain.PremiseOrigin `json:"origin"`
-	RuleID    *int64               `json:"ruleId"`
-	Residents int                  `json:"residents"`
-	CreatedAt time.Time            `json:"createdAt"`
-	UpdatedAt time.Time            `json:"updatedAt"`
+	ID        int64              `json:"id"`
+	HouseID   *int64             `json:"houseId"` // null: a community premise
+	HouseName string             `json:"houseName"`
+	Floor     *int               `json:"floor"`
+	Number    string             `json:"number"`
+	Type      domain.PremiseType `json:"type"`
+	Notes     string             `json:"notes"`
+	// AreaTotal and AreaLiving are hundredths of m² (4550 = 45,50 m²); null = not known.
+	AreaTotal  *int64               `json:"areaTotal"`
+	AreaLiving *int64               `json:"areaLiving"`
+	Rooms      *int                 `json:"rooms"`
+	Origin     domain.PremiseOrigin `json:"origin"`
+	RuleID     *int64               `json:"ruleId"`
+	Residents  int                  `json:"residents"`
+	CreatedAt  time.Time            `json:"createdAt"`
+	UpdatedAt  time.Time            `json:"updatedAt"`
 }
 
 func (n *namer) premise(p domain.Premise) premiseDTO {
 	return premiseDTO{ID: p.ID, HouseID: houseRef(p.HouseID), HouseName: n.houses[p.HouseID].Name, Floor: p.Floor, Number: p.Number,
-		Type: p.Type, Notes: p.Notes, Origin: p.Origin, RuleID: p.RuleID, Residents: p.Residents, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+		Type: p.Type, Notes: p.Notes, AreaTotal: p.AreaTotal, AreaLiving: p.AreaLiving, Rooms: p.Rooms, Origin: p.Origin, RuleID: p.RuleID, Residents: p.Residents, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
 }
 
 func (n *namer) premiseList(ps []domain.Premise) []premiseDTO {
@@ -190,6 +198,16 @@ func (h handlerCtx) listPremises(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	f.Occupied = queryBool(r, "occupied", v)
+	switch q.Get("area") {
+	case "":
+	case "known":
+		f.HasArea = new(bool)
+		*f.HasArea = true
+	case "missing":
+		f.HasArea = new(bool)
+	default:
+		v["area"] = "invalid"
+	}
 	if err := v.err(); err != nil {
 		h.fail(w, err)
 		return
@@ -207,29 +225,43 @@ func (h handlerCtx) listPremises(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{"items": n.premiseList(ps), "total": total})
 }
 
-// premiseIn is a premise's fields; a missing one stays, "floor": null clears the floor.
+// premiseIn is a premise's fields; a missing one stays, null clears floor, areas and rooms.
 type premiseIn struct {
-	HouseID *int64              `json:"houseId"`
-	Floor   json.RawMessage     `json:"floor"`
-	Number  *string             `json:"number"`
-	Type    *domain.PremiseType `json:"type"`
-	Notes   *string             `json:"notes"`
+	HouseID    *int64              `json:"houseId"`
+	Floor      json.RawMessage     `json:"floor"`
+	Number     *string             `json:"number"`
+	Type       *domain.PremiseType `json:"type"`
+	Notes      *string             `json:"notes"`
+	AreaTotal  json.RawMessage     `json:"areaTotal"`
+	AreaLiving json.RawMessage     `json:"areaLiving"`
+	Rooms      json.RawMessage     `json:"rooms"`
+}
+
+// nullable reads an optional integer field: absent (nil, false), null (nil,
+// true) or a whole number; anything else is reported on the field.
+func nullable[T int | int64](raw json.RawMessage, field string, v validationFields) (*T, bool) {
+	switch string(raw) {
+	case "":
+		return nil, false
+	case "null":
+		return nil, true
+	}
+	var n T
+	if err := json.Unmarshal(raw, &n); err != nil {
+		v[field] = "invalid"
+		return nil, false
+	}
+	return &n, false
 }
 
 func (in premiseIn) input() (domain.PremiseInput, error) {
 	out := domain.PremiseInput{HouseID: in.HouseID, Number: in.Number, Type: in.Type, Notes: in.Notes}
-	switch string(in.Floor) {
-	case "":
-	case "null":
-		out.ClearFloor = true
-	default:
-		var f int
-		if err := json.Unmarshal(in.Floor, &f); err != nil {
-			return out, &domain.ValidationError{Fields: map[string]string{"floor": "invalid"}}
-		}
-		out.Floor = &f
-	}
-	return out, nil
+	v := validationFields{}
+	out.Floor, out.ClearFloor = nullable[int](in.Floor, "floor", v)
+	out.AreaTotal, out.ClearAreaTotal = nullable[int64](in.AreaTotal, "areaTotal", v)
+	out.AreaLiving, out.ClearAreaLiving = nullable[int64](in.AreaLiving, "areaLiving", v)
+	out.Rooms, out.ClearRooms = nullable[int](in.Rooms, "rooms", v)
+	return out, v.err()
 }
 
 func (h handlerCtx) writePremise(w http.ResponseWriter, r *http.Request, id int64, status int) {
@@ -322,4 +354,117 @@ func (h handlerCtx) deletePremise(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+type areaDTO struct {
+	HouseID            *int64 `json:"houseId,omitempty"`
+	HouseName          string `json:"houseName,omitempty"`
+	Premises           int    `json:"premises"`
+	WithArea           int    `json:"withArea"`
+	AreaTotal          int64  `json:"areaTotal"`
+	AreaLiving         int64  `json:"areaLiving"`
+	Apartments         int    `json:"apartments"`
+	ApartmentsWithArea int    `json:"apartmentsWithArea"`
+	ApartmentAverage   int64  `json:"apartmentAverage"`
+}
+
+func toArea(a domain.AreaStats) areaDTO {
+	return areaDTO{Premises: a.Premises, WithArea: a.WithArea, AreaTotal: a.Total, AreaLiving: a.Living, Apartments: a.Apartments,
+		ApartmentsWithArea: a.ApartmentsWithArea, ApartmentAverage: a.ApartmentAverage()}
+}
+
+// stockAreas returns area statistics per house and in total (areas in hundredths of m²).
+func (h handlerCtx) stockAreas(w http.ResponseWriter, r *http.Request) {
+	houses, total, err := h.api.Stock.Areas(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	type row struct {
+		HouseID   *int64 `json:"houseId"`
+		HouseName string `json:"houseName"`
+		areaDTO
+	}
+	out := make([]row, 0, len(houses))
+	for _, x := range houses {
+		out = append(out, row{houseRef(x.HouseID), x.HouseName, toArea(x.AreaStats)})
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"houses": out, "total": toArea(total)})
+}
+
+// exportPremises downloads the stock (or one house's premises: ?house=<id>|common)
+// as a CSV file in ?lang (uk: semicolons and a decimal comma).
+func (h handlerCtx) exportPremises(w http.ResponseWriter, r *http.Request) {
+	var house *int64
+	switch raw := r.URL.Query().Get("house"); raw {
+	case "":
+	case "common":
+		house = new(int64)
+	default:
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id <= 0 {
+			h.fail(w, &domain.ValidationError{Fields: map[string]string{"house": "invalid"}})
+			return
+		}
+		house = &id
+	}
+	var buf bytes.Buffer
+	if err := h.api.Stock.Export(r.Context(), &buf, r.URL.Query().Get("lang"), house); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="premises.csv"`)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(buf.Bytes())
+}
+
+type importLineDTO struct {
+	Line      int                  `json:"line"`
+	HouseID   *int64               `json:"houseId"`
+	HouseName string               `json:"houseName"`
+	Number    string               `json:"number"`
+	Outcome   domain.ImportOutcome `json:"outcome"`
+	Errors    map[string]string    `json:"errors"`
+	Before    *premiseDTO          `json:"before"`
+	After     premiseDTO           `json:"after"`
+	Changed   []string             `json:"changed"`
+}
+
+// importPremises reads a CSV file (multipart field "file"): ?dryRun=true only
+// plans; otherwise the valid lines are written in one go.
+func (h handlerCtx) importPremises(w http.ResponseWriter, r *http.Request) {
+	dryRun := r.URL.Query().Get("dryRun") == "true"
+	data, ok := h.readUpload(w, r, "file")
+	if !ok {
+		return
+	}
+	res, err := h.api.Stock.Import(r.Context(), data, dryRun, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	lines := make([]importLineDTO, 0, len(res.Lines))
+	for _, l := range res.Lines {
+		d := importLineDTO{Line: l.Line, HouseID: houseRef(l.HouseID), HouseName: l.HouseName, Number: l.Number, Outcome: l.Outcome,
+			Errors: l.Errors, After: n.premise(l.After), Changed: l.Changed}
+		if l.Errors["house"] != "" {
+			d.HouseID = nil
+		}
+		if d.Changed == nil {
+			d.Changed = []string{}
+		}
+		if l.Before != nil {
+			b := n.premise(*l.Before)
+			d.Before = &b
+		}
+		lines = append(lines, d)
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"dryRun": res.DryRun, "created": res.Created, "updated": res.Updated,
+		"unchanged": res.Unchanged, "skipped": res.Skipped, "lines": lines})
 }

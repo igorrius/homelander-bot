@@ -21,6 +21,8 @@ import { ChatsPage } from './pages/admin/ChatsPage'
 import { HousePage } from './pages/admin/HousePage'
 import { PremisePage } from './pages/admin/stock/PremisePage'
 import { PremisesListPage } from './pages/admin/stock/PremisesListPage'
+import { AreasPage } from './pages/admin/stock/AreasPage'
+import { ImportPage } from './pages/admin/stock/ImportPage'
 import { StockPage } from './pages/admin/stock/StockPage'
 import { HousesPage } from './pages/admin/HousesPage'
 import { LabelsPage } from './pages/admin/LabelsPage'
@@ -79,6 +81,8 @@ export default function App() {
           <Route path="houses/:id" element={<HousePage />} />
           <Route path="stock" element={<StockPage />} />
           <Route path="stock/list" element={<PremisesListPage />} />
+          <Route path="stock/areas" element={<AreasPage />} />
+          <Route path="stock/import" element={<ImportPage />} />
           <Route path="stock/:house" element={<StockPage />} />
           <Route path="premises/:id" element={<PremisePage />} />
           <Route path="chats" element={<ChatsPage />} />

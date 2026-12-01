@@ -48,7 +48,7 @@ export function PremisePage() {
             <Fact label={t('admin.premises.origin')}>
               <Badge variant="light" color={p.origin === 'manual' ? 'red' : p.origin === 'rule' ? 'blue' : 'gray'}>{t(`premise.origin.${p.origin}`)}</Badge>
             </Fact>
-            <PremiseEditor key={p.updatedAt} premise={p} siblings={siblings.data?.premises ?? []} showCardLink={false}
+            <PremiseEditor key={p.updatedAt} premise={p} siblings={siblings.data?.premises ?? []} showCardLink={false} variant="card"
               defaults={{ houseId: p.houseId, floor: p.floor, number: p.number, type: p.type }}
               onDone={() => undefined} onRemoved={() => navigate(gridLink, { replace: true })} />
             <Anchor component={Link} to={gridLink} size="sm">{t('admin.premises.grid')}</Anchor>

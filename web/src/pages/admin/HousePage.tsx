@@ -4,13 +4,40 @@ import { IconBuilding, IconLayoutGrid } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { useHouse, useStatuses, useUpdateHouse } from '../../api/admin'
+import { useAreas } from '../../api/stock'
+import { formatArea } from '../../lib/area'
 import { premiseTypes, userStatuses, type HouseStats } from '../../api/types'
 import { errorText } from '../../lib/errors'
 import { useLocalized } from '../../lib/localized'
 import { HouseForm } from './HouseForm'
 import { PageHeader } from '../../components/PageHeader'
 
-function Stats({ stats }: { stats: HouseStats }) {
+/** The house's areas: total, living, the average apartment and how many premises have an area. */
+function AreaCard({ houseId }: { houseId: number }) {
+  const { t, i18n } = useTranslation()
+  const areas = useAreas()
+  const a = areas.data?.houses.find((h) => h.houseId === houseId)
+  const area = (v: number) => formatArea(v, i18n.language)
+  return (
+    <Card withBorder data-testid="house-area">
+      <Text size="sm" c="dimmed">{t('admin.house.area')}</Text>
+      {!a || a.withArea === 0 ? (
+        <Text size="sm" mt={4}>{areas.isPending ? '…' : t('admin.house.areaNone')}</Text>
+      ) : (
+        <>
+          <Text size="xl" fw={700} style={{ whiteSpace: 'nowrap' }}>{area(a.areaTotal)}</Text>
+          <List size="xs" listStyleType="none" mt={4} c="dimmed">
+            {a.areaLiving > 0 && <List.Item>{t('admin.house.areaLiving', { area: area(a.areaLiving) })}</List.Item>}
+            {a.apartmentsWithArea > 0 && <List.Item>{t('admin.house.areaAverage', { area: area(a.apartmentAverage) })}</List.Item>}
+            <List.Item>{t('admin.house.areaKnown', { with: a.withArea, total: a.premises })}</List.Item>
+          </List>
+        </>
+      )}
+    </Card>
+  )
+}
+
+function Stats({ houseId, stats }: { houseId: number; stats: HouseStats }) {
   const { t } = useTranslation()
   const text = useLocalized()
   const statuses = useStatuses()
@@ -21,7 +48,7 @@ function Stats({ stats }: { stats: HouseStats }) {
   const apartments = stats.byType.apartment ?? { total: 0, withResidents: 0 }
   const others = premiseTypes.filter((x) => x !== 'apartment' && stats.byType[x])
   return (
-    <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
+    <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
       <Card withBorder>
         <Text size="sm" c="dimmed">{t('admin.house.withResidents')}</Text>
         <Text size="xl" fw={700}>{`${apartments.withResidents} / ${apartments.total}`}</Text>
@@ -35,6 +62,7 @@ function Stats({ stats }: { stats: HouseStats }) {
           </List>
         )}
       </Card>
+      <AreaCard houseId={houseId} />
       <Card withBorder>
         <Text size="sm" c="dimmed">{t('admin.house.people')}</Text>
         <Text size="xl" fw={700}>{stats.people}</Text>
@@ -79,7 +107,7 @@ export function HousePage() {
             {t('admin.house.openGrid')}
           </Button>
         } />
-      <Stats stats={stats} />
+      <Stats houseId={house.id} stats={stats} />
       <Card withBorder>
         <Stack>
           <Group justify="space-between">

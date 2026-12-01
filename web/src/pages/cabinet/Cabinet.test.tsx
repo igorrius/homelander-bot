@@ -29,6 +29,9 @@ describe('Cabinet', () => {
     expect(within(home).getByText('9')).toBeInTheDocument()
     expect(within(home).getByText('3')).toBeInTheDocument()
     expect(within(home).getByText('Власник')).toBeInTheDocument()
+    expect(within(home).getByText(/^62,3\s?м²$/)).toBeInTheDocument()
+    expect(within(home).getByText(/^34,1\s?м²$/)).toBeInTheDocument()
+    expect(within(home).getByText(uk.cabinet.myHome.rooms)).toBeInTheDocument()
     const profile = screen.getByTestId('cabinet-profile')
     expect(within(profile).getByText('Olena Test')).toBeInTheDocument()
     expect(within(profile).getByText('+••••••••0002')).toBeInTheDocument()
@@ -63,6 +66,7 @@ describe('Cabinet', () => {
     renderApp('/my')
     expect(await screen.findByRole('heading', { name: en.cabinet.myHome.title })).toBeInTheDocument()
     expect(await screen.findByText('Owner')).toBeInTheDocument()
+    expect(screen.getByText('62.3 m²')).toBeInTheDocument()
   })
 
   it('shows a page that does not exist inside the cabinet frame', async () => {
