@@ -50,6 +50,8 @@
     "submit": "Log in",
     "changePhone": "Change number",
     "resend": "Send again",
+    "telegramHint": "In Telegram, the code comes with a “Log in without the code” button that opens your cabinet right away. You can switch to the bot and come back: this page remembers your number for 5 minutes.",
+    "openBot": "Open the bot",
     "linkExpired": "This login link has expired or was already used.",
     "linkHint": "Send /cabinet to the bot for a new link, or log in with your phone number below.",
     "linkOpening": "Logging you in…",

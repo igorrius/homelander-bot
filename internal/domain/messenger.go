@@ -10,8 +10,6 @@ import (
 // localized. Implemented by internal/messenger/telegram.
 type Messenger interface {
 	Type() string
-	// SendText sends a plain text (login codes).
-	SendText(ctx context.Context, chatID, text string) error
 	// Send posts m to a chat or topic and returns what it sent; a failure is
 	// a *SendError (a SendSentWarning still comes with the SentMessage).
 	Send(ctx context.Context, to Destination, m OutMessage) (SentMessage, error)

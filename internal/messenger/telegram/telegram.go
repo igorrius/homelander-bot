@@ -170,15 +170,6 @@ func (b *Bot) Username() string { return b.username }
 // BotURL is the public link to the bot.
 func (b *Bot) BotURL() string { return "https://t.me/" + b.username }
 
-// SendText sends a plain text message.
-func (b *Bot) SendText(_ context.Context, chatID, text string) error {
-	id, err := strconv.ParseInt(chatID, 10, 64)
-	if err != nil {
-		return fmt.Errorf("telegram chat id %q: %w", chatID, err)
-	}
-	_, err = b.api.SendMessage(id, text, nil)
-	return err
-}
 
 func (b *Bot) reply(chatID int64, text string, markup gotgbot.ReplyMarkup) {
 	if _, err := b.api.SendMessage(chatID, text, &gotgbot.SendMessageOpts{ReplyMarkup: markup}); err != nil {
@@ -364,6 +355,9 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 		b.offerApplication(m.Chat.Id, lang, act.RegistrationURL)
 		return
 	}
+	if err == nil && res == domain.Activated && b.offerFirstLogin(ctx, m, lang, user) {
+		return
+	}
 	var key string
 	var data map[string]any
 	switch {
@@ -386,6 +380,21 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 		key = "bot.notRegistered"
 	}
 	b.reply(m.Chat.Id, b.tr.T(lang, key, data, nil), remove)
+}
+
+// offerFirstLogin greets a just-activated person with a one-time login link
+// to the cabinet, so the first visit needs no code: a link opened in
+// Telegram's in-app browser hides the chat the code would come to. False when
+// no link could be made; the caller then sends the plain greeting.
+func (b *Bot) offerFirstLogin(ctx context.Context, m *gotgbot.Message, lang string, user domain.User) bool {
+	_, url, err := b.act.CabinetLink(ctx, Type, strconv.FormatInt(m.From.Id, 10))
+	if err != nil {
+		b.log.Warn("telegram first login link failed", "err", err)
+		return false
+	}
+	b.offerLink(m.Chat.Id, b.tr.T(lang, "bot.activatedLink", map[string]any{"Name": user.FirstName}, nil),
+		b.tr.T(lang, "bot.cabinet.button", nil, nil), url, gotgbot.ReplyKeyboardRemove{RemoveKeyboard: true})
+	return true
 }
 
 // offerApplication sends the registration link as a button, or in the text

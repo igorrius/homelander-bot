@@ -15,7 +15,9 @@
   },
   "bot": {
     "login": {
-      "code": "Your login code: {{.Code}}\nRequested at {{.Time}}. If it wasn't you, just ignore this message."
+      "code": "Your login code: {{.Code}}\nRequested at {{.Time}}. If it wasn't you, just ignore this message.",
+      "codeWithLink": "Your login code: {{.Code}}\nRequested at {{.Time}}. If it wasn't you, just ignore this message.\n\nIn Telegram it is easier to tap the button below: it opens your cabinet right away. It works once and for 5 minutes — do not forward it.",
+      "button": "🔑 Log in without the code"
     },
     "start": {
       "prompt": "Hello! To connect your account, share your phone number with the button below.",
@@ -25,6 +27,7 @@
       "notOwn": "Please share your own phone number with the button below, not a forwarded contact."
     },
     "activated": "Done, {{.Name}}! Your account is connected. Your house page: {{.URL}}",
+    "activatedLink": "Done, {{.Name}}! Your account is connected. The button below opens your resident cabinet right away, no code needed. It works once and for 5 minutes; later, send /cabinet and I will give you a new one.",
     "bootstrap": "You are the system's first administrator. Log in to the admin panel and fill in your name: {{.URL}}",
     "alreadyConnected": "Your account is already connected. Send /cabinet to open your resident cabinet.",
     "pending": "An administrator is still reviewing your application. Share your number again once it is approved.",
@@ -119,7 +122,7 @@
   "notify": {
     "test": "✅ Test message. Messages for this place will arrive here.",
     "approved": {
-      "text": "Your application is approved! You can now log in.",
+      "text": "Your application is approved! To log in from Telegram, send me /cabinet and I will give you a button that opens your cabinet right away. On another device, log in with the button below.",
       "button": "Log in"
     },
     "rejected": "Your application was not approved. For questions, contact the administrators.",

@@ -37,13 +37,6 @@ type fakeMessenger struct {
 
 func (f *fakeMessenger) Type() string   { return "telegram" }
 func (f *fakeMessenger) BotURL() string { return "https://t.me/test_bot" }
-func (f *fakeMessenger) SendText(_ context.Context, _, text string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.sent = append(f.sent, text)
-	return nil
-}
-
 func (f *fakeMessenger) Send(_ context.Context, _ domain.Destination, m domain.OutMessage) (domain.SentMessage, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

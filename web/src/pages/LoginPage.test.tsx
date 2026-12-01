@@ -1,6 +1,7 @@
-import { screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../i18n'
+import { pendingCodeTTL, rememberPendingCode } from '../lib/pendingCode'
 import uk from '../locales/uk.json'
 import { callsTo, mockApi } from '../test/api'
 import { admin, publicRoutes, resident, residentRoutes } from '../test/fixtures'
@@ -136,5 +137,43 @@ describe('LoginPage', () => {
     await enterCode(user, '123456')
     await user.click(screen.getByRole('button', { name: uk.login.submit }))
     await waitFor(() => expect(currentLocation()).toBe('/admin'))
+  })
+
+  // In Telegram's in-app browser the page is closed to read the code in the
+  // chat; opening it again must not ask for the phone and send a new code.
+  it('comes back to the code step when opened again, without a new code', async () => {
+    const { calls } = mockApi(residentLogin())
+    const first = renderApp('/login')
+    await enterPhone(first.user)
+    expect(await screen.findByText(uk.login.codeSent)).toBeInTheDocument()
+    cleanup()
+    const { user } = renderApp('/login')
+    expect(await screen.findByText(uk.login.codeSent)).toBeInTheDocument()
+    expect(screen.getByText(uk.login.telegramHint)).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: uk.login.openBot })).toHaveAttribute('href', 'https://t.me/test_bot')
+    await enterCode(user, '123456')
+    await user.click(screen.getByRole('button', { name: uk.login.submit }))
+    await waitFor(() => expect(currentLocation()).toBe('/my'))
+    expect(callsTo(calls, 'POST /auth/code')).toHaveLength(1)
+    expect(callsTo(calls, 'POST /auth/verify').map((c) => c.body)).toEqual([{ phone: '+380500000001', code: '123456' }])
+    expect(localStorage.getItem('login.pendingCode')).toBeNull()
+  })
+
+  it('starts from the phone once the code has expired', async () => {
+    rememberPendingCode('+380500000001', Date.now() - pendingCodeTTL - 1)
+    mockApi(publicRoutes)
+    renderApp('/login')
+    expect(await screen.findByLabelText(uk.login.phone)).toHaveValue('')
+    expect(localStorage.getItem('login.pendingCode')).toBeNull()
+  })
+
+  it('forgets the sent code when the number is changed', async () => {
+    mockApi({ ...publicRoutes, 'POST /auth/code': codeOk })
+    const { user } = renderApp('/login')
+    await enterPhone(user)
+    await user.click(await screen.findByRole('button', { name: uk.login.changePhone }))
+    cleanup()
+    renderApp('/login')
+    expect(await screen.findByLabelText(uk.login.phone)).toHaveValue('')
   })
 })

@@ -17,7 +17,7 @@ phone in the bot → **Active**
    in **Notifications** gets a short notice (never the phone number). Open the person to correct the
    details, then **Approve** or **Reject**.
 3. **Activate.** The person opens the bot, presses **Start** and shares their phone. The account is
-   now **Active**, and the bot says so with a link to their house page.
+   now **Active**, and the bot says so with a one-time link that opens their cabinet without a code.
 
 A person who starts in the bot instead (shares the phone before applying) gets a one-hour link to
 the form with the number already filled in and marked "Confirmed in Telegram". Their account is
@@ -76,8 +76,8 @@ People's apartments are changed on their user card.
 
 | Way | How |
 |---|---|
-| **Code** | `/login`: phone → **Send code** → the six-digit code from the bot. Valid 5 minutes, 5 tries. |
-| **Link from the bot** | `/cabinet` in the bot sends a one-time link, valid 5 minutes. |
+| **Code** | `/login`: phone → **Send code** → the six-digit code from the bot. Valid 5 minutes, 5 tries. The page remembers the sent code for those 5 minutes, so closing it to read the code costs nothing. |
+| **Link from the bot** | `/cabinet` in the bot sends a one-time link, valid 5 minutes. The code message and the greeting after activation carry one too. |
 
 Only active people with a linked Telegram get a code; the page never says whether a number exists.
 Sessions end after 12 hours without activity or 7 days in all (`SESSION_IDLE_TTL`,

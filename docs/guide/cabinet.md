@@ -6,7 +6,14 @@ phone's home screen. Every active account can open it; admins have **My cabinet*
 ## Getting in
 
 - `/cabinet` in the bot sends a one-time link (5 minutes): one tap and they are in.
-- Or `/login`, the phone and a code from the bot.
+- Right after a person shares their phone in the bot, the bot sends the same kind of link, so the
+  first visit needs no code.
+- Or `/login`, the phone and a code from the bot. The code comes with a **🔑 Log in without the code**
+  button, so in Telegram one tap is enough.
+
+Telegram opens links in its own browser, which hides the chat. The login page remembers for
+5 minutes that a code was sent: a person can close it, read the code in the bot and open the page
+again without being asked for the phone or getting a new code.
 
 ## What residents see
 
