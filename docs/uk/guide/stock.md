@@ -121,6 +121,11 @@
 Зміна площі не робить приміщення, створене за правилом, зміненим вручну: це роблять лише номер, тип
 чи поверх.
 
+![Площі будинків](/screenshots/uk/admin-areas-light.webp){.shot .light-only}
+![Площі будинків](/screenshots/uk/admin-areas-dark.webp){.shot .dark-only}
+![Картка приміщення на телефоні](/screenshots/uk/admin-premise-phone-light.webp){.shot .phone .light-only}
+![Картка приміщення на телефоні](/screenshots/uk/admin-premise-phone-dark.webp){.shot .phone .dark-only}
+
 ## Імпорт із таблиці {#import}
 
 Вводити сотні площ вручну довго. **Імпорт** заповнює їх із файлу CSV, який уміють зберігати Excel,

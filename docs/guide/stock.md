@@ -116,6 +116,11 @@ living area cannot be larger than the total. Leave a field empty when it is not 
 
 Changing an area does not make a rule-made premise hand-made: only its number, type or floor do.
 
+![Areas per house](/screenshots/en/admin-areas-light.webp){.shot .light-only}
+![Areas per house](/screenshots/en/admin-areas-dark.webp){.shot .dark-only}
+![A premise card on a phone](/screenshots/en/admin-premise-phone-light.webp){.shot .phone .light-only}
+![A premise card on a phone](/screenshots/en/admin-premise-phone-dark.webp){.shot .phone .dark-only}
+
 ## Import from a spreadsheet {#import}
 
 Typing hundreds of areas by hand is slow. **Import** fills them in from a CSV file, which Excel,

@@ -38,7 +38,7 @@ sees what), §12 (layout), §14 (`premises.imported`), §15, §16 calls 2, 3 and
   `premises`, details `created`, `updated`, `unchanged`, `skipped`).
 - Public `premises.stats` and MCP gain `area_total` (m², two decimals) per row; still no numbers, no occupancy.
 - Migration must be safe on the live test client: `ALTER TABLE … ADD COLUMN` only, nothing dropped or rewritten.
-- Every list is paginated (import preview 20 per page); the page never scrolls sideways; checked at 1280 and 375,
+- Every list is paginated (premises list 20, import preview 10 per page); the page never scrolls sideways; checked at 1280 and 375,
   UK and EN, by `scripts/layout-check.mjs`.
 - Public repo: invented names and addresses only. Docs EN + UK with the feature; the presentation is not touched.
 
@@ -49,7 +49,7 @@ sees what), §12 (layout), §14 (`premises.imported`), §15, §16 calls 2, 3 and
 2. **Two lines for the same house + number in one file**: the second is an error `number: duplicate`, not a silent
    overwrite; test `TestImportDuplicateLine`.
 3. **Living area larger than total** (in the file, or file total smaller than the stored living area): error
-   `area_living: more_than_total`; test `TestImportLivingMoreThanTotal`, `TestUpdatePremiseLivingMoreThanTotal`.
+   `areaLiving: more_than_total`; test `TestImportLivingMoreThanTotal`, `TestUpdatePremiseLivingMoreThanTotal`.
 4. **A file with only a header, or without a `number` column, or with 5 001 lines**: one file-level error
    (`file: empty | columns | too_many_rows`) instead of an empty preview or a timeout; test `TestParseImportFileErrors`.
 5. **A 300-line preview at 375 px**: paginated table scrolls inside its card, the page does not; layout check shot
@@ -177,7 +177,7 @@ decimal comma, UK header and type names; otherwise `,`, point, EN names; sorted 
 
 - [ ] **Step 1: Failing tests:** `TestParseImportCommaPoint`, `TestParseImportSemicolonDecimalComma`
   (`"45,5"` → 4550), `TestParseImportWindows1251Semicolon`, `TestParseImportUkrainianHeaderAndTypes`,
-  `TestParseImportCellErrors` (`"abc"` area → `area_total: invalid`, `"45.555"` → invalid, floor `0` →
+  `TestParseImportCellErrors` (`"abc"` area → `areaTotal: invalid`, `"45.555"` → invalid, floor `0` →
   `floor: out_of_range`, unknown type → `type: invalid`), `TestParseImportFileErrors` (empty, header only, no number
   column, 5 001 lines), `TestWriteParseRoundTrip` (uk and en: write then parse gives the same values).
 - [ ] **Step 2:** `go test ./internal/domain -run 'ParseImport|WriteParse'` → FAIL.
@@ -293,7 +293,7 @@ useAreas(); useImportPremises() // mutation (file, dryRun) → ImportResult; exp
   inside its card.
 - Import page: card 1 "Download": language-aware export link (whole stock or a house) and a sample-file link to the
   docs; card 2 "Upload": Mantine `FileInput` (accept `.csv,text/csv`) → dry run automatically; then the preview:
-  counts as badges (create / update / unchanged / errors), a `SegmentedControl` filter by outcome, a table 20 per
+  counts as badges (create / update / unchanged / errors), a `SegmentedControl` filter by outcome, a table 10 per
   page (line, house, number, result, what changes "45,5 → 46 м²" or the error reasons translated), and buttons
   "Apply" (disabled when nothing to create or update; label says how many lines are skipped) and "Choose another
   file". After apply: a green alert with counts, preview cleared.
