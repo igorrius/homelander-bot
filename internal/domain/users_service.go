@@ -48,6 +48,8 @@ type Repos struct {
 	Pins PinRepo
 	// Polls are the polls module's polls, ballots and messages.
 	Polls PollRepo
+	// Property is the property module's owners, records and documents.
+	Property PropertyRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.
