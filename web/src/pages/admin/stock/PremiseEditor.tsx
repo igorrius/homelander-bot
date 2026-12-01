@@ -4,10 +4,10 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useCreatePremise, useDeletePremise, useUpdatePremise } from '../../../api/stock'
-import { premiseTypes, type Premise, type PremiseType } from '../../../api/types'
+import { premiseTypes, type Entrance, type Premise, type PremiseType } from '../../../api/types'
 import { areaToNumber, decimalSeparator, numberToArea } from '../../../lib/area'
 import { useApiErrors } from '../../../lib/errors'
-import { premiseLabel } from '../../../lib/premises'
+import { entranceLabel, premiseLabel } from '../../../lib/premises'
 
 /** An area input in m² with the language's decimal separator (two decimals at most). */
 function AreaInput({ label, value, onChange, error }: { label: string; value: number | string; onChange(v: number | string): void; error?: string }) {
@@ -23,9 +23,9 @@ function AreaInput({ label, value, onChange, error }: { label: string; value: nu
  * A new premise (no `premise`) starts from `defaults`; closing without saving creates nothing.
  * `siblings` are the other premises of the house, to check the number as it is typed.
  */
-export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved = onDone, showCardLink = true, variant = 'popover' }: {
+export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved = onDone, showCardLink = true, variant = 'popover', entrances = [] }: {
   premise?: Premise
-  defaults: { houseId: number | null; floor: number | null; number: string; type: PremiseType }
+  defaults: { houseId: number | null; floor: number | null; number: string; type: PremiseType; entranceId?: number | null }
   siblings: Premise[]
   onDone(): void
   /** After the premise is removed; onDone by default. */
@@ -33,11 +33,15 @@ export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved =
   showCardLink?: boolean
   /** The popover shows the total area only; the card also the living area and rooms. */
   variant?: 'popover' | 'card'
+  /** The house's entrances: when there are any, the editor picks one (or none). */
+  entrances?: Entrance[]
 }) {
   const { t } = useTranslation()
   const [number, setNumber] = useState(premise?.number ?? defaults.number)
   const [type, setType] = useState<PremiseType>(premise?.type ?? defaults.type)
   const [floor, setFloor] = useState<number | string>(premise ? (premise.floor ?? '') : (defaults.floor ?? ''))
+  const firstEntrance = premise ? premise.entranceId : (defaults.entranceId ?? null)
+  const [entrance, setEntrance] = useState<string>(firstEntrance === null ? 'none' : String(firstEntrance))
   const [notes, setNotes] = useState(premise?.notes ?? '')
   const [areaTotal, setAreaTotal] = useState<number | string>(areaToNumber(premise?.areaTotal))
   const [areaLiving, setAreaLiving] = useState<number | string>(areaToNumber(premise?.areaLiving))
@@ -68,6 +72,7 @@ export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved =
     const body = {
       number: trimmed, type, floor: floorValue, notes: notes.trim(), areaTotal: total,
       ...(card ? { areaLiving: living, rooms: rooms === '' ? null : Number(rooms) } : {}),
+      ...(entrances.length > 0 ? { entranceId: entrance === 'none' ? null : Number(entrance) } : {}),
     }
     if (premise) update.mutate({ id: premise.id, ...body }, { onSuccess: done })
     else create.mutate({ houseId: defaults.houseId, ...body }, { onSuccess: done })
@@ -81,9 +86,16 @@ export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved =
           <NumberInput label={t('admin.stock.floor')} value={floor} onChange={setFloor} allowDecimal={false} min={-200} max={200}
             error={floorBad ? t('validation.out_of_range') : fields.floor} miw={0} />
         </Group>
-        <Select label={t('admin.stock.type')} value={type} onChange={(v) => v && setType(v as PremiseType)} allowDeselect={false}
-          data={premiseTypes.map((x) => ({ value: x, label: t(`premise.type.${x}`) }))} error={fields.type}
-          comboboxProps={{ withinPortal: false }} />
+        <Group grow align="flex-start" gap="xs" wrap="nowrap">
+          {entrances.length > 0 && (
+            <Select label={t('admin.stock.entrance')} value={entrance} onChange={(v) => v && setEntrance(v)} allowDeselect={false}
+              data={[...entrances.map((e) => ({ value: String(e.id), label: entranceLabel(t, e) })), { value: 'none', label: t('premise.noEntrance') }]}
+              error={fields.entranceId} comboboxProps={{ withinPortal: false }} miw={0} />
+          )}
+          <Select label={t('admin.stock.type')} value={type} onChange={(v) => v && setType(v as PremiseType)} allowDeselect={false}
+            data={premiseTypes.map((x) => ({ value: x, label: t(`premise.type.${x}`) }))} error={fields.type}
+            comboboxProps={{ withinPortal: false }} miw={0} />
+        </Group>
         {card ? (
           <Group grow align="flex-end" gap="xs" wrap="nowrap">
             <AreaInput label={t('admin.stock.areaTotalShort')} value={areaTotal} onChange={setAreaTotal} error={fields.areaTotal} />

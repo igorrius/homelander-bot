@@ -48,7 +48,7 @@ export function StockPage() {
                 entrances={stock.data.entrances} />
             </>
           )}
-          <FloorGrid house={stock.data.house} premises={stock.data.premises} />
+          <FloorGrid house={stock.data.house} premises={stock.data.premises} entrances={stock.data.entrances} />
         </>
       )}
     </Stack>

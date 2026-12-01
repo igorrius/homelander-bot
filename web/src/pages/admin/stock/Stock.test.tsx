@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../../i18n'
 import uk from '../../../locales/uk.json'
 import type { ApplyPlan, StockView } from '../../../api/stock'
-import type { Premise, PremiseRule } from '../../../api/types'
+import type { Entrance, Premise, PremiseRule } from '../../../api/types'
 import { callsTo, mockApi } from '../../../test/api'
 import { adminRoutes, adminUser, houses, premiseOf, resident } from '../../../test/fixtures'
 import { currentLocation, renderApp } from '../../../test/render'
@@ -25,6 +25,17 @@ const routes = {
   'GET /admin/stock/common': { body: { house: null, rules: [], premises: [], entrances: [] } },
 }
 const cell = (label: string, count: number) => i18n.t('admin.stock.cell', { label, count })
+
+// House B: entrances 1 and 2 ("Секція Б", empty), flats 1–2 in entrance 1, 3 in no entrance, all on floor 1.
+const entrances: Entrance[] = [
+  { id: 7, houseId: 2, number: 1, name: '', premises: 2 },
+  { id: 8, houseId: 2, number: 2, name: 'Секція Б', premises: 0 },
+]
+const inB = (id: number, number: string, entrance: Entrance | null) =>
+  premiseOf({ id, houseId: 2, houseName: 'House B', number, type: 'apartment' },
+    { floor: 1, origin: 'rule', entranceId: entrance?.id ?? null, entranceNumber: entrance?.number ?? null, entranceName: entrance?.name ?? '' })
+const stockB: StockView = { house: houses[1], rules: [], entrances,
+  premises: [inB(51, '1', entrances[0]), inB(52, '2', entrances[0]), inB(53, '3', null)] }
 
 describe('Housing stock', () => {
   beforeEach(async () => {
@@ -143,6 +154,47 @@ describe('Housing stock', () => {
     expect(within(dialog).getByText(i18n.t('admin.stock.newEntrances', { list: '1, 2, 3, 4' }))).toBeInTheDocument()
     const sent = callsTo(calls, 'POST /admin/houses/1/premises/apply')[0].body as { rules: PremiseRule[] }
     expect(sent.rules[0]).toMatchObject({ floorTo: 5, entranceFrom: 1, entranceTo: 4, exceptions: [{ entrance: 2, floor: 1, count: 1 }] })
+  })
+
+  it('draws entrances side by side, with a group for premises without one', async () => {
+    mockApi({ ...routes, 'GET /admin/stock/2': { body: stockB } })
+    renderApp('/admin/stock/2')
+    const grid = await screen.findByRole('grid', { name: uk.admin.stock.grid })
+    expect(within(grid).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(["Під'їзд 1", 'Секція Б', uk.premise.noEntrance])
+    expect(within(grid).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['Поверх 2', 'Поверх 1'])
+    const floor1 = within(grid).getAllByRole('row')[2]
+    const [first, second, none] = within(floor1).getAllByRole('gridcell')
+    expect(within(first).getAllByRole('button').map((b) => b.textContent)).toEqual(['1', '2', '+'])
+    expect(within(second).getAllByRole('button').map((b) => b.textContent)).toEqual(['+'])
+    expect(within(none).getAllByRole('button').map((b) => b.textContent)).toEqual(['3', '+'])
+  })
+
+  it('renames an entrance from its header; one with premises cannot be removed', async () => {
+    const { calls } = mockApi({ ...routes, 'GET /admin/stock/2': { body: stockB },
+      'PATCH /admin/entrances/7': { body: { ...entrances[0], name: 'Секція А' } } })
+    const { user } = renderApp('/admin/stock/2')
+    await user.click(await screen.findByRole('button', { name: i18n.t('admin.stock.entranceRename', { label: "Під'їзд 1" }) }))
+    const popover = await screen.findByTestId('entrance-popover')
+    expect(within(popover).getByRole('button', { name: uk.common.delete })).toBeDisabled()
+    await user.type(within(popover).getByLabelText(uk.admin.stock.entranceName), 'Секція А')
+    await user.click(within(popover).getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/entrances/7')[0]?.body).toEqual({ name: 'Секція А' }))
+  })
+
+  it('moves a premise to another entrance in the popover, and "+" adds into an entrance', async () => {
+    const { calls } = mockApi({ ...routes, 'GET /admin/stock/2': { body: stockB },
+      'PATCH /admin/premises/51': { body: { premise: stockB.premises[0], residents: [] } } })
+    const { user } = renderApp('/admin/stock/2')
+    await user.click(await screen.findByRole('button', { name: cell('кв. 1', 0) }))
+    const popover = await screen.findByTestId('premise-popover')
+    await user.click(within(popover).getByRole('combobox', { name: uk.admin.stock.entrance }))
+    await user.click(await screen.findByRole('option', { name: 'Секція Б' }))
+    await user.click(within(popover).getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/premises/51')[0]?.body).toMatchObject({ entranceId: 8 }))
+    await user.click(screen.getByRole('button', { name: i18n.t('admin.stock.addHereEntrance', { entrance: 'Секція Б', floor: 1 }) }))
+    const add = await screen.findByTestId('premise-popover')
+    expect(within(add).getByRole('combobox', { name: uk.admin.stock.entrance })).toHaveValue('Секція Б')
+    expect(within(add).getByLabelText(uk.admin.stock.number)).toHaveValue('4')
   })
 
   it('shows the community premises without rules', async () => {

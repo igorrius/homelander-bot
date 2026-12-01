@@ -105,6 +105,7 @@ export const qks = {
   list: (q: PremiseQuery) => ['admin', 'stock', 'list', q] as const,
   premise: (id: number) => ['admin', 'stock', 'premise', id] as const,
   areas: ['admin', 'stock', 'areas'] as const,
+  entrances: ['admin', 'stock', 'entrances'] as const,
 }
 
 /** After any stock change: grids, lists, cards, house stats and the register options (floors). */
@@ -165,6 +166,27 @@ export function useDeletePremise() {
   const qc = useQueryClient()
   return useMutation<void, ApiError, number>({
     mutationFn: (id) => api<void>(`/admin/premises/${id}`, json('DELETE')),
+    onSuccess: () => stockChanged(qc),
+  })
+}
+
+/** Every entrance of every house (with house names), for filters and polls. */
+export function useEntrances() {
+  return useQuery({ queryKey: qks.entrances, queryFn: () => api<Entrance[]>('/admin/entrances') })
+}
+
+export function useRenameEntrance() {
+  const qc = useQueryClient()
+  return useMutation<Entrance, ApiError, { id: number; name: string }>({
+    mutationFn: ({ id, name }) => api<Entrance>(`/admin/entrances/${id}`, json('PATCH', { name })),
+    onSuccess: () => stockChanged(qc),
+  })
+}
+
+export function useDeleteEntrance() {
+  const qc = useQueryClient()
+  return useMutation<void, ApiError, number>({
+    mutationFn: (id) => api<void>(`/admin/entrances/${id}`, json('DELETE')),
     onSuccess: () => stockChanged(qc),
   })
 }

@@ -1360,7 +1360,13 @@
       "ranges": "Номери за під'їздами",
       "rangeLine": "{{entrance}}: {{ranges}}",
       "newEntrances": "Нові під'їзди: {{list}}",
-      "entranceChange": "під'їзд {{from}} → {{to}}"
+      "entranceChange": "під'їзд {{from}} → {{to}}",
+      "entranceRename": "Перейменувати: {{label}}",
+      "entranceName": "Назва під'їзду",
+      "entranceNameHint": "Порожньо — «{{label}}». Назва змінюється всюди.",
+      "entranceInUse": "У під'їзді є приміщення: видалити не можна.",
+      "addHereEntrance": "Додати приміщення: {{entrance}}, поверх {{floor}}",
+      "entranceRemoved": "Під'їзд видалено"
     },
     "premises": {
       "title": "Приміщення",

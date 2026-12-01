@@ -32,12 +32,16 @@ function parse(number: string): { prefix: string; n: number } | null {
 /**
  * The number "+" proposes on a floor: the next one after the floor's highest
  * (keeping its prefix, "П-15"), or after the house's highest plain number on an
- * empty floor; never a number the house already has.
+ * empty floor; never a number the house already has. With an entrance (null =
+ * none) only that entrance's premises lead.
  */
-export function nextFreeNumber(premises: Pick<Premise, 'number' | 'floor'>[], floor: number | null): string {
+export function nextFreeNumber(premises: (Pick<Premise, 'number' | 'floor'> & { entranceId?: number | null })[], floor: number | null,
+  entrance?: number | null): string {
   const taken = new Set(premises.map((p) => p.number))
-  const onFloor = premises.filter((p) => p.floor === floor).map((p) => parse(p.number)).filter((x) => x !== null)
-  const pool = onFloor.length > 0 ? onFloor : premises.map((p) => parse(p.number)).filter((x) => x !== null && x.prefix === '')
+  const inGroup = entrance === undefined ? premises : premises.filter((p) => (p.entranceId ?? null) === entrance)
+  const onFloor = inGroup.filter((p) => p.floor === floor).map((p) => parse(p.number)).filter((x) => x !== null)
+  const plain = (ps: typeof premises) => ps.map((p) => parse(p.number)).filter((x) => x !== null && x.prefix === '')
+  const pool = onFloor.length > 0 ? onFloor : plain(inGroup).length > 0 ? plain(inGroup) : plain(premises)
   const base = pool.reduce<{ prefix: string; n: number }>((a, b) => (b && b.n > a.n ? b : a), { prefix: pool[0]?.prefix ?? '', n: 0 })
   let n = base.n + 1
   while (taken.has(base.prefix + n)) n++

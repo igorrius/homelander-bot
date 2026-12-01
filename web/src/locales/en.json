@@ -1360,7 +1360,13 @@
       "ranges": "Numbers by entrance",
       "rangeLine": "{{entrance}}: {{ranges}}",
       "newEntrances": "New entrances: {{list}}",
-      "entranceChange": "entrance {{from}} → {{to}}"
+      "entranceChange": "entrance {{from}} → {{to}}",
+      "entranceRename": "Rename: {{label}}",
+      "entranceName": "Entrance name",
+      "entranceNameHint": "Empty shows “{{label}}”. The name changes everywhere.",
+      "entranceInUse": "The entrance has premises: it cannot be removed.",
+      "addHereEntrance": "Add a premise: {{entrance}}, floor {{floor}}",
+      "entranceRemoved": "Entrance removed"
     },
     "premises": {
       "title": "Premises",
