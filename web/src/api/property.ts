@@ -33,6 +33,8 @@ interface Check {
   verifiedBy: UserRef | null
   verifiedAt: string | null
   rejectReason: string
+  /** Where the record was entered: the admin panel or a resident's submission from the cabinet. */
+  source: 'admin' | 'cabinet'
   createdBy: UserRef | null
   documentIds: number[]
   createdAt: string
@@ -104,6 +106,8 @@ export interface QueueItem {
   owner: Owner
   documents: PropertyDocument[]
   shares: Shares
+  /** False for a power of attorney whose owner has no ownership record on the premise. */
+  grantorOwns: boolean
 }
 
 export interface OwnerCard {

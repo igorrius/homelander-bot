@@ -1613,7 +1613,10 @@
       "house": "House",
       "entrance": "Entrance",
       "noVerifiedShares": "No verified owners of this premise yet.",
-      "searchUser": "Find a user by name or phone"
+      "searchUser": "Find a user by name or phone",
+      "fromCabinet": "From a resident",
+      "fromCabinetHint": "Submitted from the cabinet: the bot tells the resident the decision",
+      "grantorNotOnRecord": "The owner who gave this power of attorney has no ownership record on this premise. Check the papers and add their share."
     }
   },
   "notFound": {
@@ -1699,7 +1702,11 @@
     "not_pending": "Only a record still to check can be deleted",
     "other_premise": "It belongs to another premise",
     "deleted": "The document was deleted",
-    "invalidDate": "Not a date"
+    "invalidDate": "Not a date",
+    "not_yours": "You do not live in this premise",
+    "already_pending": "You have already submitted documents for this premise: wait for the check",
+    "already_verified": "Your ownership of this premise is already verified",
+    "too_many_pending": "Too many of your submissions are waiting for a check: wait for an answer"
   },
   "qr": {
     "title": "QR code"
@@ -2037,6 +2044,58 @@
       "all": "All polls",
       "searchFlat": "Apartment number",
       "noFlat": "No apartment with this number voted."
+    },
+    "property": {
+      "title": "Ownership documents",
+      "submit": "Submit",
+      "empty": "No documents yet. If you own this premise or represent its owner with a power of attorney, submit the papers: an admin will check them.",
+      "emptyNotResident": "No documents.",
+      "summary": "Verified owners: {{verified}} of {{count}}",
+      "ownership": "Owner · share {{share}}",
+      "poa": "Power of attorney from {{name}}",
+      "since": "since {{date}}",
+      "period": "{{from}} – {{to}}",
+      "scopeLine": "For: {{scope}}",
+      "sent": "Sent on {{date}}, waiting for a check",
+      "rejectedBecause": "Reason: {{reason}}",
+      "rejectedHint": "You can submit the documents again with “Submit”.",
+      "state": {
+        "pending": "Being checked",
+        "verified": "Verified",
+        "rejected": "Rejected"
+      },
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw the submission",
+      "withdrawConfirm": "Withdraw this submission? The record leaves the check queue. The files you sent stay with the admin, who can delete them.",
+      "withdrawn": "Submission withdrawn",
+      "form": {
+        "title": "Ownership documents",
+        "kindOwner": "I am an owner",
+        "kindPoa": "Power of attorney",
+        "share": "Your share",
+        "shareHint": "As in the document: 1/1 is the whole premise, 1/2 is half.",
+        "shareBad": "A share from 1/1 to 1/10000, the first number not above the second",
+        "ownerSince": "Owner since",
+        "documentKind": "Document",
+        "grantor": "From whom",
+        "grantorHint": "The owner’s full name, as in the power of attorney",
+        "scope": "What for",
+        "scopeDefault": "Voting at general meetings",
+        "poaFrom": "Valid from",
+        "poaTo": "Valid until",
+        "poaToHint": "Empty: no end date",
+        "files": "Files",
+        "filesHint": "1–5 files: PDF, JPEG, PNG or WebP, up to 10 MB each. Photos of the pages are fine.",
+        "addFiles": "Add files",
+        "remove": "Remove {{name}}",
+        "noFiles": "Add at least one file",
+        "tooMany": "At most 5 files",
+        "fileType": "Only PDF, JPEG, PNG or WebP",
+        "fileSize": "The file is larger than 10 MB",
+        "note": "An admin compares the details with the documents. When they have checked them, the bot sends you a message.",
+        "send": "Send for a check",
+        "sent": "Documents sent for a check"
+      }
     }
   },
   "modules": {

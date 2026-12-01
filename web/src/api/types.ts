@@ -43,6 +43,7 @@ export interface Me {
 /** One premise of the signed-in user, with its house: the cabinet's "My home". */
 export interface Home {
   id: number
+  premiseId: number
   /** '' for a premise of the whole community. */
   houseName: string
   address: string

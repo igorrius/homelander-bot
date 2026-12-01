@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../../i18n'
 import uk from '../../../locales/uk.json'
-import type { Owner, Ownership, PremiseProperty, PropertyDocument, QueueItem } from '../../../api/property'
+import type { Owner, Ownership, PowerOfAttorney, PremiseProperty, PropertyDocument, QueueItem } from '../../../api/property'
 import type { AdminModule } from '../../../api/types'
 import { callsTo, mockApi } from '../../../test/api'
 import { adminRoutes, houses, premiseOf } from '../../../test/fixtures'
@@ -18,7 +18,7 @@ function propertyModule(over: Partial<AdminModule> = {}): AdminModule {
 const premise = premiseOf({ id: 21, houseId: 1, houseName: 'House A', number: '21', type: 'apartment' }, { floor: 3, origin: 'rule' })
 const ivan: Owner = { id: 1, kind: 'person', name: 'Ivan Sample', userId: null, userName: '', notes: 'lives abroad', premises: 1, createdAt: '2026-11-01T10:00:00Z' }
 const olena: Owner = { ...ivan, id: 2, name: 'Olena Sample', notes: '' }
-const check = { verifiedBy: null, verifiedAt: null, rejectReason: '', createdBy: { id: 1, name: 'Adam Admin' }, createdAt: '2026-11-30T10:00:00Z',
+const check = { verifiedBy: null, verifiedAt: null, rejectReason: '', source: 'admin' as const, createdBy: { id: 1, name: 'Adam Admin' }, createdAt: '2026-11-30T10:00:00Z',
   updatedAt: '2026-11-30T10:00:00Z' }
 const own = (id: number, owner: Owner, num: number, den: number, over: Partial<Ownership> = {}): Ownership => ({
   id, premiseId: 21, ownerId: owner.id, share: `${num}/${den}`, shareNum: num, shareDen: den, validFrom: '2020-01-01', validTo: null,
@@ -30,7 +30,7 @@ const doc = (id: number, over: Partial<PropertyDocument> = {}): PropertyDocument
 })
 const queueItem = (over: Partial<QueueItem> = {}): QueueItem => ({
   kind: 'ownership', ownership: own(12, olena, 1, 3, { state: 'pending', documentIds: [6] }), poa: null, premise, owner: olena,
-  documents: [doc(6, { ownershipIds: [12] })], shares: { day: '2026-12-01', sum: '1/3', ok: false }, ...over,
+  documents: [doc(6, { ownershipIds: [12] })], shares: { day: '2026-12-01', sum: '1/3', ok: false }, grantorOwns: true, ...over,
 })
 
 const routes = {
@@ -67,6 +67,19 @@ describe('Property', () => {
     expect(within(screen.getByTestId('document-viewer')).getByText(/extract-6\.pdf/)).toBeInTheDocument()
     await user.click(within(detail).getByTestId('verify'))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/property/ownerships/12/verify')).toHaveLength(1))
+  })
+
+  it('marks a power of attorney a resident sent from the cabinet and warns when its owner is not on record', async () => {
+    const poa: PowerOfAttorney = { id: 4, premiseId: 21, ownerId: olena.id, repUserId: 9, repUserName: 'Ivan Resident', repName: '', scope: 'voting',
+      validFrom: '2025-01-01', validTo: null, documentIds: [6], ...check, state: 'pending', source: 'cabinet' }
+    mockApi({ ...routes, 'GET /admin/property/queue': { body: { items: [queueItem({ kind: 'poa', ownership: null, poa, grantorOwns: false })], total: 1 } } })
+    const { user } = renderApp('/admin/property')
+    const row = await screen.findByTestId('queue-item')
+    expect(within(row).getByText(p.fromCabinet)).toBeInTheDocument()
+    await user.click(row)
+    const detail = await screen.findByTestId('queue-detail')
+    expect(within(detail).getByTestId('from-cabinet')).toBeInTheDocument()
+    expect(within(detail).getByTestId('grantor-warning')).toHaveTextContent(p.grantorNotOnRecord)
   })
 
   it('cannot verify without a document', async () => {

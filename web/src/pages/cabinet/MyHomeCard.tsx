@@ -1,13 +1,16 @@
-import { Alert, Badge, Card, Group, Paper, SimpleGrid, Skeleton, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Alert, Badge, Box, Card, Group, Paper, SimpleGrid, Skeleton, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconBuilding, IconHome } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMyHome } from '../../api/cabinet'
+import { useMyModules } from '../../api/modules'
+import { useMyProperty, type MyPremise } from '../../api/myProperty'
 import type { Home } from '../../api/types'
 import { formatArea } from '../../lib/area'
 import { errorText } from '../../lib/errors'
 import { useLocalized } from '../../lib/localized'
 import { entranceLabel, premiseLabel } from '../../lib/premises'
+import { OwnershipBlock } from './OwnershipBlock'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -22,7 +25,10 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function HomeBlock({ home }: { home: Home }) {
+/** Ownership documents of a premise: hidden while the Property module is off; a placeholder while loading. */
+type PropertyState = { on: false } | { on: true; loading: boolean; byId: Map<number, MyPremise> }
+
+function HomeBlock({ home, property }: { home: Home; property: PropertyState }) {
   const { t, i18n } = useTranslation()
   const text = useLocalized()
   const status = text(home.statusNames)
@@ -59,6 +65,31 @@ function HomeBlock({ home }: { home: Home }) {
           </Fact>
         )}
       </SimpleGrid>
+      {property.on && (
+        <Box mt="md">
+          {property.loading ? <Skeleton h={60} /> : (
+            <OwnershipBlock premise={property.byId.get(home.premiseId)} premiseId={home.premiseId} canSubmit
+              title={[home.houseName || t('premise.common'), premiseLabel(t, home)].join(' · ')} />
+          )}
+        </Box>
+      )}
+    </Paper>
+  )
+}
+
+/** A premise the user has records on but does not live in (a flat they own elsewhere): its records only. */
+function RecordsOnly({ premise }: { premise: MyPremise }) {
+  const { t } = useTranslation()
+  const label = [premise.houseName || t('premise.common'), premiseLabel(t, premise)].join(' · ')
+  return (
+    <Paper withBorder p="md" data-testid={`cabinet-records-${premise.premiseId}`}>
+      <Group gap="sm" wrap="nowrap" mb="sm">
+        <ThemeIcon variant="light" color="gray" size={40} radius="md">
+          <IconBuilding size={22} stroke={1.6} />
+        </ThemeIcon>
+        <Text fw={650} style={{ overflowWrap: 'anywhere' }}>{label}</Text>
+      </Group>
+      <OwnershipBlock premise={premise} premiseId={premise.premiseId} canSubmit={false} title={label} />
     </Paper>
   )
 }
@@ -67,6 +98,12 @@ function HomeBlock({ home }: { home: Home }) {
 export function MyHomeCard() {
   const { t } = useTranslation()
   const home = useMyHome()
+  const on = useMyModules().data?.some((m) => m.code === 'property') ?? false
+  const mine = useMyProperty(on)
+  const list = mine.data?.premises ?? []
+  const property: PropertyState = on ? { on, loading: mine.isPending, byId: new Map(list.map((p) => [p.premiseId, p])) } : { on }
+  const lived = new Set((home.data?.homes ?? []).map((h) => h.premiseId))
+  const elsewhere = list.filter((p) => !lived.has(p.premiseId) && p.records.length > 0)
   return (
     <Card>
       <Group gap="xs" mb="md">
@@ -89,8 +126,9 @@ export function MyHomeCard() {
       ) : (
         <Stack gap="sm">
           {home.data.homes.map((h) => (
-            <HomeBlock key={h.id} home={h} />
+            <HomeBlock key={h.id} home={h} property={property} />
           ))}
+          {elsewhere.map((p) => <RecordsOnly key={p.premiseId} premise={p} />)}
         </Stack>
       )}
     </Card>

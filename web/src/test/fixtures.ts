@@ -95,7 +95,7 @@ export const publicRoutes = {
 /** The resident's "My home" in the cabinet. */
 export const myHome: MyHome = {
   telegramLinked: true,
-  homes: [{ id: 11, houseName: 'House A', address: '1 Test Street', floors: 9, number: '12', type: 'apartment', floor: 3, areaTotal: 6230, areaLiving: 3410, rooms: 2, statusNames: statuses[0].names }],
+  homes: [{ id: 11, premiseId: 21, houseName: 'House A', address: '1 Test Street', floors: 9, number: '12', type: 'apartment', floor: 3, areaTotal: 6230, areaLiving: 3410, rooms: 2, statusNames: statuses[0].names }],
 }
 
 /** The feed as GET /modules lists it when it is on. */

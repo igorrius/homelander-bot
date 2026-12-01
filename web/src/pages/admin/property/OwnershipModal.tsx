@@ -1,8 +1,9 @@
-import { Alert, Button, Checkbox, Group, Input, Modal, NumberInput, SegmentedControl, Stack, Text, TextInput, Textarea } from '@mantine/core'
+import { Alert, Button, Checkbox, Group, Modal, SegmentedControl, Stack, Text, TextInput, Textarea } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DayInput } from '../../../components/DayInput'
+import { ShareInput } from '../../../components/ShareInput'
 import { useSaveRecord, type Owner, type OwnerKind, type Ownership, type PropertyDocument } from '../../../api/property'
 import { useApiErrors } from '../../../lib/errors'
 import { formatSize } from '../../../lib/format'
@@ -22,22 +23,6 @@ export function DocumentChecks({ documents, value, onChange }: { documents: Prop
         ))}
       </Stack>
     </Checkbox.Group>
-  )
-}
-
-/** Two whole numbers, "num / den", with the share's limits. */
-export function ShareInput({ num, den, onNum, onDen, error }: { num: number | string; den: number | string; onNum(v: number | string): void; onDen(v: number | string): void; error?: string }) {
-  const { t } = useTranslation()
-  return (
-    <Input.Wrapper label={t('admin.property.share')} required error={error}>
-      <Group gap="xs" wrap="nowrap" align="center">
-        <NumberInput aria-label={`${t('admin.property.share')} 1`} value={num} onChange={onNum} min={1} max={10000} allowDecimal={false}
-          allowNegative={false} hideControls w={90} error={!!error} />
-        <Text size="lg" c="dimmed">/</Text>
-        <NumberInput aria-label={`${t('admin.property.share')} 2`} value={den} onChange={onDen} min={1} max={10000} allowDecimal={false}
-          allowNegative={false} hideControls w={90} error={!!error} />
-      </Group>
-    </Input.Wrapper>
   )
 }
 
