@@ -3,6 +3,7 @@ package domain
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"time"
 )
@@ -134,3 +135,22 @@ func (s *PollService) Results(ctx context.Context, p Poll) (*PollResult, error) 
 
 // MaskOptions lists the option indexes of a ballot mask.
 func MaskOptions(mask uint16) []int { return maskOptions(mask) }
+
+// EntranceNames are a poll's entrances as people say them, "Будинок 2 · під'їзд 3", in loc.
+func (s *PollService) EntranceNames(ctx context.Context, loc string, p Poll) ([]string, error) {
+	out := make([]string, 0, len(p.EntranceIDs))
+	for _, id := range p.EntranceIDs {
+		e, err := s.R.Entrances.Get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		h, err := s.R.Houses.Get(ctx, e.HouseID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, h.Name+" · "+EntranceLabel(s.I18n, loc, e.Number, e.Name))
+	}
+	return out, nil
+}

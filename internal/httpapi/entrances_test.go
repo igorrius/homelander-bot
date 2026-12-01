@@ -36,6 +36,10 @@ func TestStockEntrancesAPI(t *testing.T) {
 	if eleven["entranceNumber"] != float64(2) || eleven["entranceName"] != "" || eleven["entranceId"] != es[1].(map[string]any)["id"] {
 		t.Fatalf("premise 11 = %v", eleven)
 	}
+	hits := e.do("GET", "/api/v1/register/premises?q=11", nil, "", "").json()["items"].([]any)
+	if hit := hits[0].(map[string]any); hit["number"] != "11" || hit["entranceNumber"] != float64(2) {
+		t.Errorf("registration search hit = %v", hit)
+	}
 	id := int64(eleven["id"].(float64))
 	r = e.do("PATCH", fmt.Sprintf("/api/v1/admin/premises/%d", id), map[string]any{"entranceId": nil}, tok, "")
 	if p := r.json()["premise"].(map[string]any); r.Code != 200 || p["entranceId"] != nil || p["origin"] != "manual" {
