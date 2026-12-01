@@ -44,10 +44,11 @@ export function StockPage() {
                 <Anchor component={Link} to={`/admin/houses/${stock.data.house.id}`}>{stock.data.house.name}</Anchor>
                 {stock.data.house.address && <Text span c="dimmed">{` · ${stock.data.house.address}`}</Text>}
               </Text>
-              <RulesPanel key={`${stock.data.house.id}:${JSON.stringify(stock.data.rules)}`} house={stock.data.house} rules={stock.data.rules} />
+              <RulesPanel key={`${stock.data.house.id}:${JSON.stringify(stock.data.rules)}`} house={stock.data.house} rules={stock.data.rules}
+                entrances={stock.data.entrances} />
             </>
           )}
-          <FloorGrid house={stock.data.house} premises={stock.data.premises} />
+          <FloorGrid house={stock.data.house} premises={stock.data.premises} entrances={stock.data.entrances} />
         </>
       )}
     </Stack>

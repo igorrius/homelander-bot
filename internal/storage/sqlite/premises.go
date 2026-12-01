@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,8 +20,12 @@ var _ domain.PremiseRepo = Premises{}
 const premiseSelect = `SELECT p.id, p.house_id, p.floor, p.number, p.type, p.sort_key, p.notes, p.area_total, p.area_living, p.rooms, p.origin,
 	p.rule_id, p.created_by, p.updated_by, p.created_at, p.updated_at,
 	(SELECT count(DISTINCT r.user_id) FROM residencies r JOIN users u ON u.id = r.user_id WHERE r.premise_id = p.id
-		AND u.is_resident = 1 AND u.status IN ('pending_approval', 'awaiting_activation', 'active'))
-	FROM premises p`
+		AND u.is_resident = 1 AND u.status IN ('pending_approval', 'awaiting_activation', 'active')),
+	p.entrance_id, e.number, e.name
+	FROM premises p` + premiseEntranceJoin
+
+// premiseEntranceJoin reads a premise's entrance number and name.
+const premiseEntranceJoin = ` LEFT JOIN entrances e ON e.id = p.entrance_id`
 
 // premiseOrder lists houses in their order, community premises last, floors bottom up.
 const premiseOrder = ` ORDER BY h.sort_order IS NULL, h.sort_order, h.name, p.house_id, p.floor IS NULL, p.floor, p.sort_key, p.id`
@@ -30,11 +35,13 @@ func scanPremise(s scanner) (domain.Premise, error) {
 		p                    domain.Premise
 		house, floor, rule   sql.NullInt64
 		total, living, rooms sql.NullInt64
+		entrance, entranceNo sql.NullInt64
+		entranceName         sql.NullString
 		createdBy, updatedBy sql.NullInt64
 		createdAt, updatedAt string
 	)
 	if err := s.Scan(&p.ID, &house, &floor, &p.Number, &p.Type, &p.SortKey, &p.Notes, &total, &living, &rooms, &p.Origin, &rule,
-		&createdBy, &updatedBy, &createdAt, &updatedAt, &p.Residents); err != nil {
+		&createdBy, &updatedBy, &createdAt, &updatedAt, &p.Residents, &entrance, &entranceNo, &entranceName); err != nil {
 		return p, mapErr(err)
 	}
 	p.HouseID = house.Int64
@@ -43,6 +50,7 @@ func scanPremise(s scanner) (domain.Premise, error) {
 		p.Floor = &f
 	}
 	p.RuleID, p.CreatedBy, p.UpdatedBy = intPtr(rule), intPtr(createdBy), intPtr(updatedBy)
+	p.EntranceID, p.EntranceNumber, p.EntranceName = intPtr(entrance), int(entranceNo.Int64), entranceName.String
 	p.AreaTotal, p.AreaLiving = intPtr(total), intPtr(living)
 	if rooms.Valid {
 		n := int(rooms.Int64)
@@ -85,10 +93,10 @@ func (r Premises) Create(ctx context.Context, p *domain.Premise) error {
 		p.UpdatedAt = p.CreatedAt
 	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO premises (house_id, floor, number, type, sort_key, notes, area_total,
-		area_living, rooms, origin, rule_id, created_by, updated_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		area_living, rooms, origin, rule_id, entrance_id, created_by, updated_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		houseArg(p.HouseID), nullIntVal(p.Floor), p.Number, p.Type, p.SortKey, p.Notes, nullInt(p.AreaTotal),
-		nullInt(p.AreaLiving), nullIntVal(p.Rooms), p.Origin, nullInt(p.RuleID),
+		nullInt(p.AreaLiving), nullIntVal(p.Rooms), p.Origin, nullInt(p.RuleID), nullInt(p.EntranceID),
 		nullInt(p.CreatedBy), nullInt(p.UpdatedBy), fmtTime(p.CreatedAt), fmtTime(p.UpdatedAt))
 	if err != nil {
 		return mapErr(err)
@@ -103,10 +111,10 @@ func (r Premises) Update(ctx context.Context, p *domain.Premise) error {
 		p.UpdatedAt = now()
 	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE premises SET house_id = ?, floor = ?, number = ?, type = ?,
-		sort_key = ?, notes = ?, area_total = ?, area_living = ?, rooms = ?, origin = ?, rule_id = ?, updated_by = ?,
-		updated_at = ? WHERE id = ?`,
+		sort_key = ?, notes = ?, area_total = ?, area_living = ?, rooms = ?, origin = ?, rule_id = ?, entrance_id = ?,
+		updated_by = ?, updated_at = ? WHERE id = ?`,
 		houseArg(p.HouseID), nullIntVal(p.Floor), p.Number, p.Type, p.SortKey, p.Notes, nullInt(p.AreaTotal),
-		nullInt(p.AreaLiving), nullIntVal(p.Rooms), p.Origin, nullInt(p.RuleID),
+		nullInt(p.AreaLiving), nullIntVal(p.Rooms), p.Origin, nullInt(p.RuleID), nullInt(p.EntranceID),
 		nullInt(p.UpdatedBy), fmtTime(p.UpdatedAt), p.ID)
 	if err != nil {
 		return mapErr(err)
@@ -149,6 +157,9 @@ func (r Premises) List(ctx context.Context, f domain.PremiseFilter) ([]domain.Pr
 	if f.Floor != nil {
 		where, args = append(where, `p.floor = ?`), append(args, *f.Floor)
 	}
+	if f.EntranceID != nil {
+		where, args = append(where, `p.entrance_id IS ?`), append(args, houseArg(*f.EntranceID))
+	}
 	if f.Type != nil {
 		where, args = append(where, `p.type = ?`), append(args, *f.Type)
 	}
@@ -174,7 +185,7 @@ func (r Premises) List(ctx context.Context, f domain.PremiseFilter) ([]domain.Pr
 		where = append(where, `(p.number LIKE ? ESCAPE '\' OR p.number LIKE ? ESCAPE '\')`)
 		args = append(args, likeEscape(q)+"%", likeEscape(strings.ToUpper(q))+"%")
 	}
-	from := ` FROM premises p LEFT JOIN houses h ON h.id = p.house_id WHERE ` + strings.Join(where, " AND ")
+	from := ` FROM premises p LEFT JOIN houses h ON h.id = p.house_id` + premiseEntranceJoin + ` WHERE ` + strings.Join(where, " AND ")
 	if f.Occupied != nil {
 		occupied := `EXISTS (SELECT 1 FROM residencies r JOIN users u ON u.id = r.user_id WHERE r.premise_id = p.id
 			AND u.is_resident = 1 AND u.status IN ('pending_approval', 'awaiting_activation', 'active'))`
@@ -191,7 +202,7 @@ func (r Premises) List(ctx context.Context, f domain.PremiseFilter) ([]domain.Pr
 	if limit <= 0 {
 		limit = -1
 	}
-	sel := strings.Replace(premiseSelect, "FROM premises p", "", 1)
+	sel := strings.Replace(premiseSelect, "FROM premises p"+premiseEntranceJoin, "", 1)
 	order := premiseOrder
 	if q := strings.TrimSpace(f.Query); q != "" {
 		// Exact numbers first: "51" before "510".
@@ -262,8 +273,8 @@ func (r Premises) InUse(ctx context.Context, ids []int64) (map[int64]bool, error
 // Residents lists the users registered in a premise.
 func (r Premises) Residents(ctx context.Context, premiseID int64) ([]domain.PremiseResident, error) {
 	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+prefixed("u.", userColumns)+`,
-		r.id, r.user_id, r.premise_id, r.status_id, r.created_at, p.house_id, p.number, p.type, p.floor
-		FROM residencies r JOIN users u ON u.id = r.user_id JOIN premises p ON p.id = r.premise_id
+		`+residencyColumns+`
+		FROM residencies r JOIN users u ON u.id = r.user_id JOIN premises p ON p.id = r.premise_id`+premiseEntranceJoin+`
 		WHERE r.premise_id = ? ORDER BY u.last_name, u.first_name, u.id`, premiseID)
 	if err != nil {
 		return nil, err
@@ -272,16 +283,15 @@ func (r Premises) Residents(ctx context.Context, premiseID int64) ([]domain.Prem
 	var out []domain.PremiseResident
 	for rows.Next() {
 		var (
-			pr           domain.PremiseResident
-			created      string
-			house, floor sql.NullInt64
+			pr domain.PremiseResident
+			n  residencyNulls
 		)
 		row := &userRow{u: &pr.User}
-		if err := rows.Scan(append(row.dest(), residencyDest(&pr.Residency, &created, &house, &floor)...)...); err != nil {
+		if err := rows.Scan(append(row.dest(), residencyDest(&pr.Residency, &n)...)...); err != nil {
 			return nil, err
 		}
 		row.finish()
-		finishResidency(&pr.Residency, created, house, floor)
+		finishResidency(&pr.Residency, n)
 		out = append(out, pr)
 	}
 	return out, rows.Err()
@@ -290,20 +300,51 @@ func (r Premises) Residents(ctx context.Context, premiseID int64) ([]domain.Prem
 // Rules returns a house's rules in their order.
 func (r Premises) Rules(ctx context.Context, houseID int64) ([]domain.PremiseRule, error) {
 	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT id, house_id, floor_from, floor_to, per_floor, type, prefix, start,
-		sort_order FROM premise_rules WHERE house_id = ? ORDER BY sort_order, id`, houseID)
+		sort_order, coalesce(entrance_from, 0), coalesce(entrance_to, 0) FROM premise_rules WHERE house_id = ? ORDER BY sort_order, id`, houseID)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	out := []domain.PremiseRule{}
 	for rows.Next() {
-		var x domain.PremiseRule
-		if err := rows.Scan(&x.ID, &x.HouseID, &x.FloorFrom, &x.FloorTo, &x.PerFloor, &x.Type, &x.Prefix, &x.Start, &x.SortOrder); err != nil {
+		x := domain.PremiseRule{Exceptions: []domain.RuleException{}}
+		if err := rows.Scan(&x.ID, &x.HouseID, &x.FloorFrom, &x.FloorTo, &x.PerFloor, &x.Type, &x.Prefix, &x.Start, &x.SortOrder,
+			&x.EntranceFrom, &x.EntranceTo); err != nil {
+			_ = rows.Close()
 			return nil, err
 		}
 		out = append(out, x)
 	}
-	return out, rows.Err()
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	exc, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT x.rule_id, x.entrance, x.floor, x.count FROM premise_rule_exceptions x
+		JOIN premise_rules r ON r.id = x.rule_id WHERE r.house_id = ? ORDER BY x.rule_id, x.entrance, x.floor`, houseID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = exc.Close() }()
+	for exc.Next() {
+		var (
+			id int64
+			e  domain.RuleException
+		)
+		if err := exc.Scan(&id, &e.Entrance, &e.Floor, &e.Count); err != nil {
+			return nil, err
+		}
+		for i := range out {
+			if out[i].ID == id {
+				out[i].Exceptions = append(out[i].Exceptions, e)
+			}
+		}
+	}
+	return out, exc.Err()
+}
+
+func entranceArg(n int) any {
+	if n == 0 {
+		return nil
+	}
+	return n
 }
 
 // SaveRules makes the house's rules exactly these, keeping the ids of rules
@@ -331,20 +372,32 @@ func (r Premises) SaveRules(ctx context.Context, houseID int64, rules []domain.P
 		known := slices.ContainsFunc(old, func(o domain.PremiseRule) bool { return o.ID == x.ID })
 		if known {
 			if _, err := q.ExecContext(ctx, `UPDATE premise_rules SET floor_from = ?, floor_to = ?, per_floor = ?, type = ?,
-				prefix = ?, start = ?, sort_order = ? WHERE id = ?`, x.FloorFrom, x.FloorTo, x.PerFloor, x.Type, x.Prefix,
-				x.Start, x.SortOrder, x.ID); err != nil {
+				prefix = ?, start = ?, sort_order = ?, entrance_from = ?, entrance_to = ? WHERE id = ?`, x.FloorFrom, x.FloorTo,
+				x.PerFloor, x.Type, x.Prefix, x.Start, x.SortOrder, entranceArg(x.EntranceFrom), entranceArg(x.EntranceTo), x.ID); err != nil {
 				return nil, err
 			}
 		} else {
 			res, err := q.ExecContext(ctx, `INSERT INTO premise_rules (house_id, floor_from, floor_to, per_floor, type, prefix,
-				start, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, houseID, x.FloorFrom, x.FloorTo, x.PerFloor, x.Type, x.Prefix,
-				x.Start, x.SortOrder)
+				start, sort_order, entrance_from, entrance_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, houseID, x.FloorFrom, x.FloorTo,
+				x.PerFloor, x.Type, x.Prefix, x.Start, x.SortOrder, entranceArg(x.EntranceFrom), entranceArg(x.EntranceTo))
 			if err != nil {
 				return nil, mapErr(err)
 			}
 			if x.ID, err = res.LastInsertId(); err != nil {
 				return nil, err
 			}
+		}
+		if _, err := q.ExecContext(ctx, `DELETE FROM premise_rule_exceptions WHERE rule_id = ?`, x.ID); err != nil {
+			return nil, err
+		}
+		for _, e := range x.Exceptions {
+			if _, err := q.ExecContext(ctx, `INSERT INTO premise_rule_exceptions (rule_id, entrance, floor, count) VALUES (?, ?, ?, ?)`,
+				x.ID, e.Entrance, e.Floor, e.Count); err != nil {
+				return nil, mapErr(err)
+			}
+		}
+		if x.Exceptions == nil {
+			x.Exceptions = []domain.RuleException{}
 		}
 		out = append(out, x)
 	}

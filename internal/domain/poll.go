@@ -52,6 +52,8 @@ type Poll struct {
 	Multiple    bool
 	MaxChoices  int // 0 = no limit (multiple choice only)
 	HouseIDs    []int64
+	// EntranceIDs limit the poll to these entrances' residents too (with HouseIDs: either).
+	EntranceIDs []int64
 	StatusIDs   []int64
 	// PremiseTypes are the premise types that vote in apartment mode.
 	PremiseTypes []PremiseType

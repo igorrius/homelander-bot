@@ -7,7 +7,7 @@ import type { Home } from '../../api/types'
 import { formatArea } from '../../lib/area'
 import { errorText } from '../../lib/errors'
 import { useLocalized } from '../../lib/localized'
-import { premiseLabel } from '../../lib/premises'
+import { entranceLabel, premiseLabel } from '../../lib/premises'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -43,6 +43,9 @@ function HomeBlock({ home }: { home: Home }) {
       </Group>
       <SimpleGrid cols={{ base: 2, xs: 4 }} spacing="sm" mt="md">
         <Fact label={t('cabinet.myHome.premise')}>{premiseLabel(t, home)}</Fact>
+        {home.entranceNumber != null && (
+          <Fact label={t('cabinet.myHome.entrance')}>{entranceLabel(t, { number: home.entranceNumber, name: home.entranceName ?? '' })}</Fact>
+        )}
         {home.floor != null && <Fact label={t('cabinet.myHome.floor')}>{home.floor}</Fact>}
         {home.floors != null && <Fact label={t('cabinet.myHome.floors')}>{home.floors}</Fact>}
         {home.areaTotal != null && <Fact label={t('cabinet.myHome.areaTotal')}>{formatArea(home.areaTotal, i18n.language)}</Fact>}

@@ -53,6 +53,7 @@ type PollInput struct {
 	Multiple              *bool
 	MaxChoices            *int
 	HouseIDs, StatusIDs   *[]int64
+	EntranceIDs           *[]int64
 	LabelIDs              *[]int64
 	PremiseTypes          *[]PremiseType
 	Count                 *CountMode
@@ -152,6 +153,10 @@ func (in PollInput) apply(p *Poll) []string {
 	if in.HouseIDs != nil {
 		ids := uniqueIDs(*in.HouseIDs)
 		set("houseIds", !slices.Equal(ids, p.HouseIDs), func() { p.HouseIDs = ids })
+	}
+	if in.EntranceIDs != nil {
+		ids := uniqueIDs(*in.EntranceIDs)
+		set("entranceIds", !slices.Equal(ids, p.EntranceIDs), func() { p.EntranceIDs = ids })
 	}
 	if in.StatusIDs != nil {
 		ids := uniqueIDs(*in.StatusIDs)
@@ -270,6 +275,13 @@ func (s *PollService) check(ctx context.Context, p *Poll, publishing bool) error
 			return err
 		}
 	}
+	for _, id := range p.EntranceIDs {
+		if _, err := s.R.Entrances.Get(ctx, id); errors.Is(err, ErrNotFound) {
+			v.add("entranceIds", "invalid")
+		} else if err != nil {
+			return err
+		}
+	}
 	if len(p.StatusIDs) == 0 {
 		v.add("statusIds", "required")
 	}
@@ -315,7 +327,7 @@ func (s *PollService) Create(ctx context.Context, in PollInput, a Actor) (Poll, 
 	}
 	now := s.Now()
 	p := Poll{Standard: true, Count: CountApartment, ShowOnSite: true, RuleBase: RuleOfEligible, State: PollDraft,
-		HouseIDs: []int64{}, StatusIDs: []int64{}, LabelIDs: []int64{}, PremiseTypes: slices.Clone(DefaultVotingTypes),
+		HouseIDs: []int64{}, EntranceIDs: []int64{}, StatusIDs: []int64{}, LabelIDs: []int64{}, PremiseTypes: slices.Clone(DefaultVotingTypes),
 		CreatedBy: a.UserID, UpdatedBy: a.UserID, CreatedAt: now, UpdatedAt: now}
 	in.apply(&p)
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -577,9 +589,9 @@ func (s *PollService) Eligible(ctx context.Context, p Poll, userID int64) ([]Pol
 }
 
 // eligibleUnits are the units u may vote for in p, given u's residencies:
-// in apartment mode the premises of the poll's houses, statuses and premise
-// types, by house and number. A community premise (no house) counts only in a
-// poll not limited to some houses.
+// in apartment mode the premises of the poll's houses or entrances (either
+// one), statuses and premise types, by house and number. A community premise
+// (no house) counts only in a poll not limited to some houses or entrances.
 func eligibleUnits(p Poll, u User, rs []Residency) []PollUnit {
 	if !u.IsResident || u.Status != StatusActive {
 		return nil
@@ -600,7 +612,9 @@ func eligibleUnits(p Poll, u User, rs []Residency) []PollUnit {
 	})
 	var units []PollUnit
 	for _, r := range rs {
-		if (len(p.HouseIDs) > 0 && !slices.Contains(p.HouseIDs, r.HouseID)) || !slices.Contains(p.StatusIDs, r.StatusID) {
+		limited := len(p.HouseIDs) > 0 || len(p.EntranceIDs) > 0
+		inScope := slices.Contains(p.HouseIDs, r.HouseID) || (r.EntranceID != 0 && slices.Contains(p.EntranceIDs, r.EntranceID))
+		if (limited && !inScope) || !slices.Contains(p.StatusIDs, r.StatusID) {
 			continue
 		}
 		if p.Count == CountPerson {

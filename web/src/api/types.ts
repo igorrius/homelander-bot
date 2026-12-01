@@ -22,6 +22,9 @@ export interface Residency {
   /** null: a premise of the whole community. */
   houseId: number | null
   houseName: string
+  /** The premise's entrance (null or absent: none); entranceName '' shows "entrance N". */
+  entranceNumber?: number | null
+  entranceName?: string
   statusId: number
   statusNames: LocalizedText
 }
@@ -47,6 +50,9 @@ export interface Home {
   number: string
   type: PremiseType
   floor: number | null
+  /** The premise's entrance (null or absent: none); entranceName '' shows "entrance N". */
+  entranceNumber?: number | null
+  entranceName?: string
   /** Hundredths of m² (4550 = 45,5 m²); null when not known. */
   areaTotal: number | null
   areaLiving: number | null
@@ -142,6 +148,21 @@ export interface HouseStats {
   byResidencyStatus: Record<string, number>
   byUserStatus: Record<string, number>
   byType: Partial<Record<PremiseType, { total: number; withResidents: number }>>
+  /** Per entrance, by number; empty for a house without entrances. */
+  byEntrance?: { id: number; number: number; name: string; premises: number; apartments: { total: number; withResidents: number } }[]
+}
+
+/** An optional part of a house: premises may belong to one. */
+export interface Entrance {
+  id: number
+  houseId: number
+  /** In a list of every house's entrances. */
+  houseName?: string
+  number: number
+  /** '' shows "Entrance N". */
+  name: string
+  /** How many premises are in it. */
+  premises: number
 }
 
 export interface Premise {
@@ -150,6 +171,11 @@ export interface Premise {
   houseId: number | null
   houseName: string
   floor: number | null
+  /** null: no entrance. */
+  entranceId: number | null
+  entranceNumber: number | null
+  /** '' shows "Entrance N". */
+  entranceName: string
   number: string
   type: PremiseType
   notes: string
@@ -174,6 +200,17 @@ export interface PremiseRule {
   type: PremiseType
   prefix: string
   start: number
+  /** The entrances the rule numbers through, one after another; null: none. */
+  entranceFrom: number | null
+  entranceTo: number | null
+  /** "entrance · floor · count premises" (entrance null for a rule without entrances). */
+  exceptions: RuleException[]
+}
+
+export interface RuleException {
+  entrance: number | null
+  floor: number
+  count: number
 }
 
 /** A premise the registration search found: never who lives there. */
@@ -181,6 +218,9 @@ export interface PremiseHit {
   id: number
   houseId: number | null
   houseName: string
+  /** The premise's entrance (null or absent: none); entranceName '' shows "entrance N". */
+  entranceNumber?: number | null
+  entranceName?: string
   number: string
   type: PremiseType
 }

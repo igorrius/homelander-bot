@@ -208,6 +208,7 @@
       "technical": "tech room {{.Number}}",
       "parking": "parking {{.Number}}",
       "storage": "storage {{.Number}}"
-    }
+    },
+    "entrance": "entrance {{.Number}}"
   }
 }

@@ -9,6 +9,7 @@ import { formatArea } from '../../lib/area'
 import { premiseTypes, userStatuses, type HouseStats } from '../../api/types'
 import { errorText } from '../../lib/errors'
 import { useLocalized } from '../../lib/localized'
+import { entranceLabel } from '../../lib/premises'
 import { HouseForm } from './HouseForm'
 import { PageHeader } from '../../components/PageHeader'
 
@@ -62,6 +63,18 @@ function Stats({ houseId, stats }: { houseId: number; stats: HouseStats }) {
           </List>
         )}
       </Card>
+      {(stats.byEntrance ?? []).length > 0 && (
+        <Card withBorder>
+          <Text size="sm" c="dimmed">{t('admin.house.byEntrance')}</Text>
+          <List size="sm" listStyleType="none" mt={4} data-testid="house-entrances">
+            {(stats.byEntrance ?? []).map((e) => (
+              <List.Item key={e.id}>
+                {t('admin.house.entranceLine', { entrance: entranceLabel(t, e), with: e.apartments.withResidents, total: e.apartments.total })}
+              </List.Item>
+            ))}
+          </List>
+        </Card>
+      )}
       <AreaCard houseId={houseId} />
       <Card withBorder>
         <Text size="sm" c="dimmed">{t('admin.house.people')}</Text>

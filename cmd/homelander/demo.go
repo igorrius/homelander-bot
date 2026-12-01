@@ -574,9 +574,9 @@ type demoHome struct {
 }
 
 // Where the demo residents live, in turn; the first is the demo resident. They all vote in the
-// demo's polls, so each has exactly one apartment.
+// demo's polls, so each has exactly one apartment. House 4 is the house with entrances (stock).
 var demoHomes = []demoHome{{0, "17"}, {1, "58"}, {0, "23"}, {1, "77"}, {0, "31"}, {1, "96"}, {0, "38"}, {1, "120"},
-	{1, "1000"}, {0, "40"}, {1, "64"}, {0, "12"}}
+	{1, "1000"}, {0, "40"}, {1, "64"}, {4, "12"}}
 
 // demoApplicants are the flats people applied for.
 var demoApplicants = []demoHome{{0, "20"}, {1, "51"}, {1, "101"}}
@@ -593,6 +593,7 @@ type demoText struct {
 	adminFirst, adminLast                     string
 	houses                                    []demoHouse
 	parking                                   demoHouse // a separate parking building
+	entrances                                 demoHouse // a small five-storey house with four entrances
 	prefixes                                  map[string]string
 	shopNote, boilerNote, boilerNumber        string
 	forumTitle, journalTitle                  string
@@ -626,16 +627,17 @@ var demoTexts = map[string]demoText{
 	"uk": {
 		lang:       "uk",
 		community:  "Липовий квартал",
-		welcome:    "Сайт мешканців трьох будинків Липового кварталу: новини, правила й контакти в одному місці.",
+		welcome:    "Сайт мешканців чотирьох будинків Липового кварталу: новини, правила й контакти в одному місці.",
 		adminFirst: "Ганна", adminLast: "Демченко",
 		houses: []demoHouse{
 			{"Будинок 1", "вул. Прикладна, 1", 9},
 			{"Будинок 2", "вул. Прикладна, 3", 16},
 			{"Будинок 3", "вул. Прикладна, 5", 12},
 		},
-		parking:  demoHouse{"Паркінг", "вул. Прикладна, 7", 0},
-		prefixes: map[string]string{"P": "П-", "C": "Н-", "S": "К-", "T": "Т-"},
-		shopNote: "Аптека, вхід з вулиці", boilerNote: "Котельня на весь квартал", boilerNumber: "Т-К1",
+		parking:   demoHouse{"Паркінг", "вул. Прикладна, 7", 0},
+		entrances: demoHouse{"Будинок 4", "вул. Прикладна, 9", 5},
+		prefixes:  map[string]string{"P": "П-", "C": "Н-", "S": "К-", "T": "Т-"},
+		shopNote:  "Аптека, вхід з вулиці", boilerNote: "Котельня на весь квартал", boilerNumber: "Т-К1",
 		forumTitle: "Липовий квартал · мешканці", journalTitle: "Адміністратори · журнал",
 		topics:     []string{"Новини", "Двір і паркінг", "Барахолка"},
 		topicHello: []string{"Тут будуть новини кварталу.", "Пишіть про двір і паркінг сюди.", "Віддам, продам, обміняю."},
@@ -679,16 +681,17 @@ var demoTexts = map[string]demoText{
 	"en": {
 		lang:       "en",
 		community:  "Linden Quarter",
-		welcome:    "The residents' site of the three Linden Quarter houses: news, rules and contacts in one place.",
+		welcome:    "The residents' site of the four Linden Quarter houses: news, rules and contacts in one place.",
 		adminFirst: "Anna", adminLast: "Dempsey",
 		houses: []demoHouse{
 			{"House 1", "1 Example Street", 9},
 			{"House 2", "3 Example Street", 16},
 			{"House 3", "5 Example Street", 12},
 		},
-		parking:  demoHouse{"Parking", "7 Example Street", 0},
-		prefixes: map[string]string{"P": "P-", "C": "C-", "S": "S-", "T": "T-"},
-		shopNote: "Pharmacy, entrance from the street", boilerNote: "Boiler room of the whole quarter", boilerNumber: "T-B1",
+		parking:   demoHouse{"Parking", "7 Example Street", 0},
+		entrances: demoHouse{"House 4", "9 Example Street", 5},
+		prefixes:  map[string]string{"P": "P-", "C": "C-", "S": "S-", "T": "T-"},
+		shopNote:  "Pharmacy, entrance from the street", boilerNote: "Boiler room of the whole quarter", boilerNumber: "T-B1",
 		forumTitle: "Linden Quarter · residents", journalTitle: "Admins · journal",
 		topics:     []string{"News", "Yard and parking", "Marketplace"},
 		topicHello: []string{"Quarter news go here.", "Write about the yard and parking here.", "Give away, sell, swap."},
@@ -741,8 +744,10 @@ func (t demoText) prefix(number string) string {
 // stock makes the houses and their premises: two sections set up with floor rules (parking and
 // storage below ground, commercial floors, an apartment added later on a technical floor, a shop
 // among the flats), a third house just after the upgrade (numbers without floors, no rules yet),
-// a parking building and the quarter's boiler room. It returns the house ids (houses first, then
-// the parking building) and a lookup of premise ids by house and number.
+// a parking building, the quarter's boiler room, and a small five-storey house with four entrances
+// numbered through (one flat on floor 1 of entrance 2). It returns the house ids (houses first,
+// then the parking building, then the house with entrances) and a lookup of premise ids by house
+// and number.
 func (s *seeder) stock(cookie string) ([]int64, func(house int64, number string) int64) {
 	t := s.t
 	var houses []int64
@@ -758,6 +763,10 @@ func (s *seeder) stock(cookie string) ([]int64, func(house int64, number string)
 		s.call("POST", "/api/v1/admin/houses", cookie, in, &out)
 		houses = append(houses, out.ID)
 	}
+	var withEntrances struct{ ID int64 }
+	s.call("POST", "/api/v1/admin/houses", cookie, map[string]any{"name": t.entrances.name, "address": t.entrances.address,
+		"floors": t.entrances.floors, "sortOrder": len(houses)}, &withEntrances)
+	houses = append(houses, withEntrances.ID)
 	rule := func(from, to, per int, typ, prefix string, start int) map[string]any {
 		return map[string]any{"floorFrom": from, "floorTo": to, "perFloor": per, "type": typ, "prefix": t.prefix(prefix + "-"), "start": start}
 	}
@@ -767,6 +776,10 @@ func (s *seeder) stock(cookie string) ([]int64, func(house int64, number string)
 	apply(houses[0], rule(-1, -1, 12, "parking", "P", 1), rule(1, 2, 4, "nonresidential", "C", 1), rule(3, 9, 6, "apartment", "", 1))
 	apply(houses[1], rule(-1, -1, 10, "storage", "S", 1), rule(1, 1, 3, "nonresidential", "C", 1), rule(2, 16, 6, "apartment", "", 43))
 	apply(houses[3], rule(-2, -1, 20, "parking", "P", 1), rule(1, 1, 1, "technical", "T", 1))
+	flats := rule(1, 5, 2, "apartment", "", 1)
+	flats["entranceFrom"], flats["entranceTo"] = 1, 4
+	flats["exceptions"] = []map[string]any{{"entrance": 2, "floor": 1, "count": 1}}
+	apply(houses[4], flats)
 	// House 3 right after the upgrade: its apartment range became numbers without floors.
 	s.migrated = houses[2]
 	for n := 133; n <= 180; n++ {
@@ -836,11 +849,11 @@ func demoArea(p domain.Premise, i int) (total, living int64, rooms *int) {
 // community premises, through the CSV import as an admin would.
 func (s *seeder) areas(cookie string, houses []int64) {
 	names := map[int64]string{}
-	for i, h := range append(slices.Clone(s.t.houses), s.t.parking) {
+	for i, h := range append(slices.Clone(s.t.houses), s.t.parking, s.t.entrances) {
 		names[houses[i]] = h.name
 	}
 	var all []domain.Premise
-	for _, key := range []string{fmt.Sprint(houses[0]), fmt.Sprint(houses[1]), fmt.Sprint(houses[3]), "common"} {
+	for _, key := range []string{fmt.Sprint(houses[0]), fmt.Sprint(houses[1]), fmt.Sprint(houses[3]), fmt.Sprint(houses[4]), "common"} {
 		var v struct {
 			Premises []struct {
 				HouseID *int64             `json:"houseId"`

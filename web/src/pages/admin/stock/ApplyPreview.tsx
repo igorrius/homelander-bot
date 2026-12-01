@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { ApplyPlan } from '../../../api/stock'
 import type { Premise } from '../../../api/types'
 import { useApiErrors } from '../../../lib/errors'
-import { premiseLabel } from '../../../lib/premises'
+import { premiseEntrance, premiseLabel } from '../../../lib/premises'
 
 const pageSize = 20
 
@@ -35,10 +35,14 @@ export function ApplyPreview({ plan, busy, error, onClose, onApply }: {
   const { t } = useTranslation()
   const { message } = useApiErrors(error)
   if (!plan) return <Modal opened={false} onClose={onClose} />
-  const where = (p: Premise) => `${premiseLabel(t, p)}${p.floor !== null ? ` · ${t('admin.stock.floorLabel', { n: p.floor })}` : ''}`
+  const where = (p: Premise) => [premiseLabel(t, p), premiseEntrance(t, p), p.floor !== null ? t('admin.stock.floorLabel', { n: p.floor }) : '']
+    .filter(Boolean).join(' · ')
   const change = (c: ApplyPlan['update'][number]) => {
     const parts: string[] = []
     if (c.before.floor !== c.after.floor) parts.push(t('admin.stock.floorChange', { from: c.before.floor ?? '—', to: c.after.floor ?? '—' }))
+    if ((c.before.entranceNumber ?? null) !== (c.after.entranceNumber ?? null)) {
+      parts.push(t('admin.stock.entranceChange', { from: c.before.entranceNumber ?? '—', to: c.after.entranceNumber ?? '—' }))
+    }
     if (c.before.type !== c.after.type) parts.push(t('admin.stock.typeChange', { from: t(`premise.type.${c.before.type}`), to: t(`premise.type.${c.after.type}`) }))
     if (parts.length === 0) parts.push(t('admin.stock.becomesRule'))
     return `${premiseLabel(t, c.before)}: ${parts.join(', ')}`
@@ -49,11 +53,13 @@ export function ApplyPreview({ plan, busy, error, onClose, onApply }: {
     { key: 'remove', color: 'red', lines: plan.remove.map(where) },
     { key: 'kept', color: 'gray', lines: plan.kept.map((k) => `${where(k.premise)} — ${t(k.reason === 'manual' ? 'admin.stock.keptManual' : 'admin.stock.keptInUse')}`) },
   ]
-  const changes = plan.create.length + plan.update.length + plan.remove.length
+  const newEntrances = plan.newEntrances ?? []
+  const changes = plan.create.length + plan.update.length + plan.remove.length + newEntrances.length
   return (
     <Modal opened onClose={onClose} title={t('admin.stock.previewTitle')} size="lg" centered>
       <Stack>
         {changes === 0 && <Text>{t('admin.stock.nothing')}</Text>}
+        {newEntrances.length > 0 && <Text size="sm">{t('admin.stock.newEntrances', { list: newEntrances.join(', ') })}</Text>}
         <Accordion variant="separated" multiple defaultValue={[]}>
           {sections.map((s) => (
             <Accordion.Item key={s.key} value={s.key}>

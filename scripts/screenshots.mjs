@@ -27,6 +27,8 @@ const narrow = { width: 375, height: 812 }
 
 // The demo's second house (section 2): rules, commercial floor, an apartment added on floor 17.
 const stockHouse = '/admin/stock/2'
+// The demo's house with four entrances (made after the parking building).
+const entranceHouse = '/admin/stock/5'
 const clickCell = (n) => async (page) => {
   await page.locator('[role=grid] button').nth(n).click()
   await page.waitForTimeout(500)
@@ -54,6 +56,17 @@ const allShots = [
   { name: 'admin-stock', path: stockHouse, who: 'admin', size: desktop },
   { name: 'admin-stock-popover', path: stockHouse, who: 'admin', size: desktop, act: clickCell(40) },
   { name: 'admin-stock-phone', path: stockHouse, who: 'admin', size: narrow, act: clickCell(40) },
+  // House 4: four entrances numbered through, one flat on floor 1 of entrance 2 (one rule, one exception).
+  { name: 'admin-stock-entrances', path: entranceHouse, who: 'admin', size: desktop,
+    act: async (page) => {
+      await page.getByTestId('rule-exception').first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      await page.waitForTimeout(300)
+    } },
+  { name: 'admin-stock-entrances-phone', path: entranceHouse, who: 'admin', size: narrow,
+    act: async (page) => {
+      await page.getByRole('grid').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await page.waitForTimeout(300)
+    } },
   { name: 'admin-premises', path: '/admin/stock/list', who: 'admin', size: desktop },
   { name: 'admin-areas', path: '/admin/stock/areas', who: 'admin', size: desktop },
   // Premise 21 is apartment 1 of the demo's first house (made by its third rule), with areas.

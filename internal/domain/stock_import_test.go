@@ -2,6 +2,8 @@ package domain_test
 
 import (
 	"bytes"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -213,5 +215,89 @@ func TestExportRoundTrip(t *testing.T) {
 	e.must(s.Export(ctx, &one, "en", ptr(int64(0))))
 	if rows, err := domain.ParsePremiseCSV(one.Bytes()); err != nil || len(rows) != 1 || rows[0].Number != "К-1" {
 		t.Errorf("community export = %+v, %v", rows, err)
+	}
+}
+
+const entranceHeader = "house,entrance,number,floor,type\n"
+
+// entranceHouse is a house with entrances 1–2 (entrance 1 named "Секція А") and flats 1–4, two in each.
+func (e *env) entranceHouse(s *domain.StockService) domain.House {
+	e.t.Helper()
+	h := e.mkHouse("A", 1, 0)
+	rule := domain.PremiseRule{FloorFrom: 1, FloorTo: 1, PerFloor: 2, Type: domain.PremiseApartment, Start: 1, EntranceFrom: 1, EntranceTo: 2}
+	_, err := s.Apply(ctx, h.ID, []domain.PremiseRule{rule}, false, domain.Actor{IP: "10.0.0.2"})
+	e.must(err)
+	es, _ := e.r.Entrances.ByHouse(ctx, h.ID)
+	_, err = s.RenameEntrance(ctx, es[0].ID, "Секція А", domain.Actor{IP: "10.0.0.2"})
+	e.must(err)
+	return h
+}
+
+func TestImportEntrances(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	s := e.stock()
+	h := e.entranceHouse(s)
+	file := entranceHeader + "A,2,1,,\n" + // into entrance 2
+		"A,5,99,1,apartment\n" + // a new entrance 5
+		"A,СЕКЦІЯ А,3,,\n" + // by name, any case
+		"A,під’їзд 2,4,,\n" + // by the default name
+		"A,Nowhere,77,1,apartment\n" + // unknown name
+		",1,К-9,1,technical\n" + // community premises have no entrances
+		"A,51,98,1,apartment\n" + // out of range
+		"A,,2,,\n" // empty: keeps
+	res, err := s.Import(ctx, []byte(file), true, domain.Actor{IP: "10.0.0.2"})
+	e.must(err)
+	want := []domain.ImportOutcome{domain.ImportUpdate, domain.ImportCreate, domain.ImportUpdate, domain.ImportUnchanged,
+		domain.ImportError, domain.ImportError, domain.ImportError, domain.ImportUnchanged}
+	if got := outcomes(res); !slices.Equal(got, want) {
+		t.Fatalf("outcomes = %v, want %v", got, want)
+	}
+	if l := res.Lines[0]; !slices.Equal(l.Changed, []string{"entrance"}) || l.After.EntranceNumber != 2 {
+		t.Errorf("line 2 = %+v", l)
+	}
+	for i, code := range map[int]string{4: "unknown", 5: "invalid", 6: "out_of_range"} {
+		if res.Lines[i].Errors["entrance"] != code {
+			t.Errorf("line %d errors = %v, want entrance: %s", i+2, res.Lines[i].Errors, code)
+		}
+	}
+	if len(res.NewEntrances) != 1 || res.NewEntrances[0] != (domain.ImportEntrance{HouseID: h.ID, HouseName: "A", Number: 5}) {
+		t.Errorf("new entrances = %+v", res.NewEntrances)
+	}
+	if es, _ := e.r.Entrances.ByHouse(ctx, h.ID); len(es) != 2 {
+		t.Fatal("the dry run made an entrance")
+	}
+	_, err = s.Import(ctx, []byte(file), false, domain.Actor{IP: "10.0.0.2"})
+	e.must(err)
+	if p, _ := e.premiseByNumber(h.ID, "99"); p.EntranceNumber != 5 || p.EntranceID == nil {
+		t.Errorf("premise 99 = %+v", p)
+	}
+	if p, _ := e.premiseByNumber(h.ID, "1"); p.EntranceNumber != 2 || p.Origin != domain.OriginManual {
+		t.Errorf("premise 1 = %+v", p)
+	}
+	if p, _ := e.premiseByNumber(h.ID, "3"); p.EntranceName != "Секція А" {
+		t.Errorf("premise 3 = %+v", p)
+	}
+}
+
+func TestExportEntranceColumn(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	s := e.stock()
+	h := e.entranceHouse(s)
+	var buf bytes.Buffer
+	e.must(s.Export(ctx, &buf, "en", &h.ID))
+	lines := strings.Split(strings.TrimPrefix(buf.String(), "\ufeff"), "\r\n")
+	if lines[0] != "house,entrance,number,floor,type,area_total,area_living,rooms,notes" || !strings.HasPrefix(lines[3], "A,2,3,1,") {
+		t.Errorf("export = %q", lines)
+	}
+	var other bytes.Buffer
+	e.must(s.Export(ctx, &other, "uk", &e.house.ID))
+	if !strings.HasPrefix(strings.Split(other.String(), "\r\n")[1], "1;;1;") {
+		t.Errorf("a premise without an entrance = %q", other.String())
+	}
+	res, err := s.Import(ctx, buf.Bytes(), true, domain.Actor{IP: "10.0.0.2"})
+	if err != nil || res.Unchanged != 4 {
+		t.Errorf("export read back = %+v, %v", res, err)
 	}
 }

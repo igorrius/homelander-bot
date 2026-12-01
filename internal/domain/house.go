@@ -42,6 +42,10 @@ type Residency struct {
 	Number      string
 	PremiseType PremiseType
 	Floor       *int
+	// EntranceID is the premise's entrance (0 = none), with its number and name.
+	EntranceID     int64
+	EntranceNumber int
+	EntranceName   string
 }
 
 // TypeCount is how many premises of one type a house has, and how many of
@@ -58,6 +62,8 @@ type HouseStats struct {
 	ByResidencyStatus map[int64]int
 	ByUserStatus      map[UserStatus]int
 	ByType            map[PremiseType]TypeCount
+	// ByEntrance counts premises per entrance, by number; empty for a house without entrances.
+	ByEntrance []EntranceStats
 }
 
 // HouseRepo stores houses.

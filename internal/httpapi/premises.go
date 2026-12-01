@@ -21,16 +21,23 @@ func registerPremises(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["GET /api/v1/admin/premises/{id}"] = h.getPremise
 	routes["PATCH /api/v1/admin/premises/{id}"] = h.patchPremise
 	routes["DELETE /api/v1/admin/premises/{id}"] = h.deletePremise
+	routes["GET /api/v1/admin/entrances"] = h.listEntrances
+	routes["PATCH /api/v1/admin/entrances/{id}"] = h.renameEntrance
+	routes["DELETE /api/v1/admin/entrances/{id}"] = h.deleteEntrance
 }
 
 type premiseDTO struct {
-	ID        int64              `json:"id"`
-	HouseID   *int64             `json:"houseId"` // null: a community premise
-	HouseName string             `json:"houseName"`
-	Floor     *int               `json:"floor"`
-	Number    string             `json:"number"`
-	Type      domain.PremiseType `json:"type"`
-	Notes     string             `json:"notes"`
+	ID        int64  `json:"id"`
+	HouseID   *int64 `json:"houseId"` // null: a community premise
+	HouseName string `json:"houseName"`
+	Floor     *int   `json:"floor"`
+	// EntranceID is the premise's entrance (null: none), with its number and name ("" = "Entrance N").
+	EntranceID     *int64             `json:"entranceId"`
+	EntranceNumber *int               `json:"entranceNumber"`
+	EntranceName   string             `json:"entranceName"`
+	Number         string             `json:"number"`
+	Type           domain.PremiseType `json:"type"`
+	Notes          string             `json:"notes"`
 	// AreaTotal and AreaLiving are hundredths of m² (4550 = 45,50 m²); null = not known.
 	AreaTotal  *int64               `json:"areaTotal"`
 	AreaLiving *int64               `json:"areaLiving"`
@@ -43,7 +50,8 @@ type premiseDTO struct {
 }
 
 func (n *namer) premise(p domain.Premise) premiseDTO {
-	return premiseDTO{ID: p.ID, HouseID: houseRef(p.HouseID), HouseName: n.houses[p.HouseID].Name, Floor: p.Floor, Number: p.Number,
+	return premiseDTO{ID: p.ID, HouseID: houseRef(p.HouseID), HouseName: n.houses[p.HouseID].Name, Floor: p.Floor,
+		EntranceID: p.EntranceID, EntranceNumber: entranceRef(p.EntranceNumber), EntranceName: p.EntranceName, Number: p.Number,
 		Type: p.Type, Notes: p.Notes, AreaTotal: p.AreaTotal, AreaLiving: p.AreaLiving, Rooms: p.Rooms, Origin: p.Origin, RuleID: p.RuleID, Residents: p.Residents, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
 }
 
@@ -63,29 +71,93 @@ type ruleDTO struct {
 	Type      domain.PremiseType `json:"type"`
 	Prefix    string             `json:"prefix"`
 	Start     int                `json:"start"`
+	// EntranceFrom and EntranceTo are the entrances the rule numbers through (null: none).
+	EntranceFrom *int           `json:"entranceFrom"`
+	EntranceTo   *int           `json:"entranceTo"`
+	Exceptions   []exceptionDTO `json:"exceptions"`
+}
+
+// exceptionDTO is "entrance · floor · count premises" of a rule (entrance null without entrances).
+type exceptionDTO struct {
+	Entrance *int `json:"entrance"`
+	Floor    int  `json:"floor"`
+	Count    int  `json:"count"`
+}
+
+// entranceRef is an entrance number for JSON: null for 0 (none).
+func entranceRef(n int) *int {
+	if n == 0 {
+		return nil
+	}
+	return &n
+}
+
+func entranceNumber(n *int) int {
+	if n == nil {
+		return 0
+	}
+	return *n
 }
 
 func toRules(rs []domain.PremiseRule) []ruleDTO {
 	out := make([]ruleDTO, 0, len(rs))
 	for _, x := range rs {
-		out = append(out, ruleDTO{x.ID, x.FloorFrom, x.FloorTo, x.PerFloor, x.Type, x.Prefix, x.Start})
+		d := ruleDTO{x.ID, x.FloorFrom, x.FloorTo, x.PerFloor, x.Type, x.Prefix, x.Start, entranceRef(x.EntranceFrom),
+			entranceRef(x.EntranceTo), make([]exceptionDTO, 0, len(x.Exceptions))}
+		for _, e := range x.Exceptions {
+			d.Exceptions = append(d.Exceptions, exceptionDTO{entranceRef(e.Entrance), e.Floor, e.Count})
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+func (x ruleDTO) rule() domain.PremiseRule {
+	r := domain.PremiseRule{ID: x.ID, FloorFrom: x.FloorFrom, FloorTo: x.FloorTo, PerFloor: x.PerFloor, Type: x.Type, Prefix: x.Prefix,
+		Start: x.Start, EntranceFrom: entranceNumber(x.EntranceFrom), EntranceTo: entranceNumber(x.EntranceTo)}
+	for _, e := range x.Exceptions {
+		r.Exceptions = append(r.Exceptions, domain.RuleException{Entrance: entranceNumber(e.Entrance), Floor: e.Floor, Count: e.Count})
+	}
+	return r
+}
+
+type entranceDTO struct {
+	ID        int64  `json:"id"`
+	HouseID   int64  `json:"houseId"`
+	HouseName string `json:"houseName,omitempty"`
+	Number    int    `json:"number"`
+	Name      string `json:"name"`
+	Premises  int    `json:"premises"`
+}
+
+func toEntrances(es []domain.Entrance, n *namer) []entranceDTO {
+	out := make([]entranceDTO, 0, len(es))
+	for _, e := range es {
+		d := entranceDTO{ID: e.ID, HouseID: e.HouseID, Number: e.Number, Name: e.Name, Premises: e.Premises}
+		if n != nil {
+			d.HouseName = n.houses[e.HouseID].Name
+		}
+		out = append(out, d)
 	}
 	return out
 }
 
 // premiseHitDTO is what the registration search shows: no occupancy, ever.
 type premiseHitDTO struct {
-	ID        int64              `json:"id"`
-	HouseID   *int64             `json:"houseId"`
-	HouseName string             `json:"houseName"`
-	Number    string             `json:"number"`
-	Type      domain.PremiseType `json:"type"`
+	ID             int64              `json:"id"`
+	HouseID        *int64             `json:"houseId"`
+	HouseName      string             `json:"houseName"`
+	EntranceNumber *int               `json:"entranceNumber"`
+	EntranceName   string             `json:"entranceName"`
+	Number         string             `json:"number"`
+	Type           domain.PremiseType `json:"type"`
 }
 
 func premiseHits(hs []domain.PremiseHit) []premiseHitDTO {
 	out := make([]premiseHitDTO, 0, len(hs))
 	for _, x := range hs {
-		out = append(out, premiseHitDTO{x.Premise.ID, houseRef(x.Premise.HouseID), x.HouseName, x.Premise.Number, x.Premise.Type})
+		out = append(out, premiseHitDTO{x.Premise.ID, houseRef(x.Premise.HouseID), x.HouseName, entranceRef(x.Premise.EntranceNumber),
+			x.Premise.EntranceName, x.Premise.Number, x.Premise.Type})
 	}
 	return out
 }
@@ -115,7 +187,8 @@ func (h handlerCtx) houseStock(w http.ResponseWriter, r *http.Request) {
 		d := toHouse(*v.House)
 		house = &d
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"house": house, "rules": toRules(v.Rules), "premises": n.premiseList(v.Premises)})
+	WriteJSON(w, http.StatusOK, map[string]any{"house": house, "rules": toRules(v.Rules), "premises": n.premiseList(v.Premises),
+		"entrances": toEntrances(v.Entrances, nil)})
 }
 
 func (h handlerCtx) applyRules(w http.ResponseWriter, r *http.Request) {
@@ -134,8 +207,7 @@ func (h handlerCtx) applyRules(w http.ResponseWriter, r *http.Request) {
 	}
 	rules := make([]domain.PremiseRule, 0, len(in.Rules))
 	for _, x := range in.Rules {
-		rules = append(rules, domain.PremiseRule{ID: x.ID, FloorFrom: x.FloorFrom, FloorTo: x.FloorTo, PerFloor: x.PerFloor,
-			Type: x.Type, Prefix: x.Prefix, Start: x.Start})
+		rules = append(rules, x.rule())
 	}
 	plan, err := h.api.Stock.Apply(r.Context(), id, rules, in.DryRun, h.actor(r))
 	if err != nil {
@@ -163,8 +235,12 @@ func (h handlerCtx) applyRules(w http.ResponseWriter, r *http.Request) {
 	for _, k := range plan.Kept {
 		keeps = append(keeps, kept{n.premise(k.Premise), k.Reason})
 	}
+	newEntrances := plan.NewEntrances
+	if newEntrances == nil {
+		newEntrances = []int{}
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"dryRun": in.DryRun, "create": n.premiseList(plan.Create), "update": updates,
-		"remove": n.premiseList(plan.Remove), "kept": keeps})
+		"remove": n.premiseList(plan.Remove), "kept": keeps, "newEntrances": newEntrances})
 }
 
 func (h handlerCtx) listPremises(w http.ResponseWriter, r *http.Request) {
@@ -187,6 +263,17 @@ func (h handlerCtx) listPremises(w http.ResponseWriter, r *http.Request) {
 			f.Floor = &fl
 		} else {
 			v["floor"] = "invalid"
+		}
+	}
+	switch raw := q.Get("entrance"); raw {
+	case "":
+	case "none":
+		f.EntranceID = new(int64)
+	default:
+		if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
+			f.EntranceID = &id
+		} else {
+			v["entrance"] = "invalid"
 		}
 	}
 	if raw := q.Get("type"); raw != "" {
@@ -229,6 +316,7 @@ func (h handlerCtx) listPremises(w http.ResponseWriter, r *http.Request) {
 type premiseIn struct {
 	HouseID    *int64              `json:"houseId"`
 	Floor      json.RawMessage     `json:"floor"`
+	EntranceID json.RawMessage     `json:"entranceId"`
 	Number     *string             `json:"number"`
 	Type       *domain.PremiseType `json:"type"`
 	Notes      *string             `json:"notes"`
@@ -258,6 +346,7 @@ func (in premiseIn) input() (domain.PremiseInput, error) {
 	out := domain.PremiseInput{HouseID: in.HouseID, Number: in.Number, Type: in.Type, Notes: in.Notes}
 	v := validationFields{}
 	out.Floor, out.ClearFloor = nullable[int](in.Floor, "floor", v)
+	out.EntranceID, out.ClearEntrance = nullable[int64](in.EntranceID, "entranceId", v)
 	out.AreaTotal, out.ClearAreaTotal = nullable[int64](in.AreaTotal, "areaTotal", v)
 	out.AreaLiving, out.ClearAreaLiving = nullable[int64](in.AreaLiving, "areaLiving", v)
 	out.Rooms, out.ClearRooms = nullable[int](in.Rooms, "rooms", v)
@@ -465,6 +554,64 @@ func (h handlerCtx) importPremises(w http.ResponseWriter, r *http.Request) {
 		}
 		lines = append(lines, d)
 	}
+	type newEntrance struct {
+		HouseID   int64  `json:"houseId"`
+		HouseName string `json:"houseName"`
+		Number    int    `json:"number"`
+	}
+	entrances := make([]newEntrance, 0, len(res.NewEntrances))
+	for _, x := range res.NewEntrances {
+		entrances = append(entrances, newEntrance{x.HouseID, n.houses[x.HouseID].Name, x.Number})
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"dryRun": res.DryRun, "created": res.Created, "updated": res.Updated,
-		"unchanged": res.Unchanged, "skipped": res.Skipped, "lines": lines})
+		"unchanged": res.Unchanged, "skipped": res.Skipped, "lines": lines, "newEntrances": entrances})
+}
+
+// listEntrances returns every entrance of every house, for filters and polls.
+func (h handlerCtx) listEntrances(w http.ResponseWriter, r *http.Request) {
+	es, err := h.api.Stock.Entrances(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, toEntrances(es, n))
+}
+
+func (h handlerCtx) renameEntrance(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		Name string `json:"name"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	e, err := h.api.Stock.RenameEntrance(r.Context(), id, in.Name, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, toEntrances([]domain.Entrance{e}, nil)[0])
+}
+
+func (h handlerCtx) deleteEntrance(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.api.Stock.DeleteEntrance(r.Context(), id, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

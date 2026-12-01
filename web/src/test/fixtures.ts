@@ -76,7 +76,7 @@ export const premiseSearch = (req: MockRequest) => {
 
 /** A premise as admins see it (residents 0, migrated) from a search hit. */
 export function premiseOf(h: PremiseHit, over: Partial<Premise> = {}): Premise {
-  return { ...h, floor: null, notes: '', areaTotal: null, areaLiving: null, rooms: null, origin: 'migrated', ruleId: null, residents: 0, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z', ...over }
+  return { ...h, floor: null, entranceId: null, entranceNumber: null, entranceName: '', notes: '', areaTotal: null, areaLiving: null, rooms: null, origin: 'migrated', ruleId: null, residents: 0, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z', ...over }
 }
 
 /** GET /admin/premises with q: a page of the matching premises. */
@@ -145,6 +145,7 @@ export const adminRoutes = {
   'GET /admin/houses': { body: houses },
   'GET /admin/statuses': { body: statuses },
   'GET /admin/modules': { body: [feedModule()] },
+  'GET /admin/entrances': { body: [] },
 }
 
 /** A feed post as admins see it: a draft by default. */

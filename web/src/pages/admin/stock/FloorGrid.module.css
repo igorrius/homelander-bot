@@ -35,6 +35,52 @@
   white-space: nowrap;
 }
 
+/* An entrance's column group: a line on its left separates it from the previous one. */
+.group {
+  padding-left: 8px;
+  padding-right: 4px;
+  border-left: 1px solid var(--mantine-color-default-border);
+}
+
+/* The entrances' headers line up with their groups. */
+.head {
+  display: table-cell;
+  vertical-align: bottom;
+  padding-bottom: 2px;
+  white-space: nowrap;
+}
+
+.headButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 160px;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border-radius: var(--mantine-radius-sm);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+}
+
+.headButton:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.headText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.headIcon {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+
+.headPlain {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+}
+
 /* The row without a floor holds leftovers in no order: it wraps instead of scrolling. */
 .wrap {
   white-space: normal;

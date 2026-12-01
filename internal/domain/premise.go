@@ -59,10 +59,16 @@ type Premise struct {
 	// HouseID is the premise's house; 0 = it belongs to the whole community.
 	HouseID int64
 	Floor   *int // never 0; nil = not known (migrated)
-	Number  string
-	Type    PremiseType
-	SortKey string
-	Notes   string
+	// EntranceID is the premise's entrance (one of its house's); nil = none.
+	EntranceID *int64
+	// EntranceNumber and EntranceName are read with the premise; the generator
+	// and the import plan with EntranceNumber alone (0 = none).
+	EntranceNumber int
+	EntranceName   string
+	Number         string
+	Type           PremiseType
+	SortKey        string
+	Notes          string
 	// AreaTotal and AreaLiving are in hundredths of m² (4550 = 45,50 m²); nil = not known.
 	AreaTotal  *int64
 	AreaLiving *int64
@@ -78,17 +84,31 @@ type Premise struct {
 }
 
 // PremiseRule makes a house's premises: floors FloorFrom..FloorTo (0 skipped),
-// PerFloor premises each, numbered Prefix + Start, Start+1, … floor by floor upwards.
+// PerFloor premises each, numbered Prefix + Start, Start+1, … floor by floor
+// upwards. With entrances (EntranceFrom..EntranceTo, 0 = none) it numbers
+// entrance by entrance, each bottom to top, continuing between them. An
+// exception makes Count premises instead of PerFloor on one entrance and floor.
 type PremiseRule struct {
-	ID        int64
-	HouseID   int64
-	FloorFrom int
-	FloorTo   int
-	PerFloor  int
-	Type      PremiseType
-	Prefix    string
-	Start     int
-	SortOrder int
+	ID           int64
+	HouseID      int64
+	FloorFrom    int
+	FloorTo      int
+	PerFloor     int
+	Type         PremiseType
+	Prefix       string
+	Start        int
+	SortOrder    int
+	EntranceFrom int
+	EntranceTo   int
+	Exceptions   []RuleException
+}
+
+// RuleException is "entrance · floor · Count premises" of a rule (Entrance 0
+// when the rule has no entrances; Count may be 0).
+type RuleException struct {
+	Entrance int
+	Floor    int
+	Count    int
 }
 
 // Limits of the stock.
@@ -96,6 +116,7 @@ const (
 	MaxFloor          = 200
 	maxPerFloor       = 100
 	maxRules          = 20
+	maxExceptions     = 200
 	maxRulePrefix     = 8
 	maxStockPerHouse  = 5000
 	maxPremiseNumber  = 16
@@ -138,15 +159,55 @@ func cleanNumber(n string) (string, string) {
 func validFloor(f *int) bool { return f == nil || (*f != 0 && *f >= -MaxFloor && *f <= MaxFloor) }
 
 func checkRule(r PremiseRule) bool {
-	return r.Type.Valid() && r.PerFloor >= 1 && r.PerFloor <= maxPerFloor && r.FloorFrom <= r.FloorTo &&
+	entrances := (r.EntranceFrom == 0 && r.EntranceTo == 0) ||
+		(r.EntranceFrom >= 1 && r.EntranceFrom <= r.EntranceTo && r.EntranceTo <= MaxEntrance)
+	return entrances && r.Type.Valid() && r.PerFloor >= 1 && r.PerFloor <= maxPerFloor && r.FloorFrom <= r.FloorTo &&
 		r.FloorFrom >= -MaxFloor && r.FloorTo <= MaxFloor && (r.FloorFrom != 0 || r.FloorTo != 0) &&
-		r.Start >= 0 && r.Start < maxPremiseNumbers && utf8.RuneCountInString(r.Prefix) <= maxRulePrefix
+		r.Start >= 0 && r.Start < maxPremiseNumbers && utf8.RuneCountInString(r.Prefix) <= maxRulePrefix &&
+		len(r.Exceptions) <= maxExceptions
+}
+
+type place struct{ entrance, floor int }
+
+// ruleExceptions returns a rule's exceptions by entrance and floor, and the
+// problem with them: "out_of_range" for one outside the rule's entrances and
+// floors, "duplicate" for two on one place.
+func ruleExceptions(r PremiseRule) (map[place]int, string) {
+	out := make(map[place]int, len(r.Exceptions))
+	for _, e := range r.Exceptions {
+		inEntrances := (e.Entrance == 0 && r.EntranceFrom == 0) || (r.EntranceFrom != 0 && e.Entrance >= r.EntranceFrom && e.Entrance <= r.EntranceTo)
+		if !inEntrances || e.Floor == 0 || e.Floor < r.FloorFrom || e.Floor > r.FloorTo || e.Count < 0 || e.Count > maxPerFloor {
+			return nil, "out_of_range"
+		}
+		k := place{e.Entrance, e.Floor}
+		if _, dup := out[k]; dup {
+			return nil, "duplicate"
+		}
+		out[k] = e.Count
+	}
+	return out, ""
+}
+
+// RuleEntrances returns the entrance numbers a rule numbers through: none
+// for a rule without entrances.
+func RuleEntrances(r PremiseRule) []int {
+	if r.EntranceFrom == 0 {
+		return nil
+	}
+	out := make([]int, 0, r.EntranceTo-r.EntranceFrom+1)
+	for e := r.EntranceFrom; e <= r.EntranceTo; e++ {
+		out = append(out, e)
+	}
+	return out
 }
 
 // GenerateStock returns the premises the rules make, in rule order, without
-// the numbers each rule had removed (skips, by rule id). A rule out of bounds
-// is "rules: out_of_range"; two rules making one number is "rules: overlap"
-// with that number in the details.
+// the numbers each rule had removed (skips, by rule id). A rule numbers its
+// entrances one after another (each bottom to top), or the floors alone when
+// it has none; an exception sets how many premises one entrance's floor has.
+// A rule or exception out of bounds is "rules: out_of_range", two exceptions
+// for one place "rules: duplicate"; two rules making one number is
+// "rules: overlap" with that number in the details.
 func GenerateStock(rules []PremiseRule, skips map[int64][]string) ([]Premise, error) {
 	if len(rules) > maxRules {
 		return nil, &ValidationError{Fields: map[string]string{"rules": "too_many"}}
@@ -158,29 +219,43 @@ func GenerateStock(rules []PremiseRule, skips map[int64][]string) ([]Premise, er
 		if !checkRule(r) {
 			return nil, &ValidationError{Fields: map[string]string{"rules": "out_of_range"}}
 		}
+		exceptions, problem := ruleExceptions(r)
+		if problem != "" {
+			return nil, &ValidationError{Fields: map[string]string{"rules": problem}}
+		}
+		entrances := RuleEntrances(r)
+		if entrances == nil {
+			entrances = []int{0}
+		}
 		n := r.Start
-		for f := r.FloorFrom; f <= r.FloorTo; f++ {
-			if f == 0 {
-				continue
-			}
-			for range r.PerFloor {
-				number := r.Prefix + strconv.Itoa(n)
-				n++
-				if r.ID != 0 && slices.Contains(skips[r.ID], number) {
+		for _, e := range entrances {
+			for f := r.FloorFrom; f <= r.FloorTo; f++ {
+				if f == 0 {
 					continue
 				}
-				if seen[number] {
-					return nil, &ValidationError{Fields: map[string]string{"rules": "overlap"}, Details: map[string]string{"number": number}}
+				count, ok := exceptions[place{e, f}]
+				if !ok {
+					count = r.PerFloor
 				}
-				seen[number] = true
-				p := Premise{HouseID: r.HouseID, Floor: ptrTo(f), Number: number, Type: r.Type, SortKey: PremiseSortKey(number),
-					Origin: OriginRule}
-				if r.ID != 0 {
-					p.RuleID = ptrTo(r.ID)
-				}
-				out = append(out, p)
-				if len(out) > maxStockPerHouse {
-					return nil, &ValidationError{Fields: map[string]string{"rules": "too_many"}}
+				for range count {
+					number := r.Prefix + strconv.Itoa(n)
+					n++
+					if r.ID != 0 && slices.Contains(skips[r.ID], number) {
+						continue
+					}
+					if seen[number] {
+						return nil, &ValidationError{Fields: map[string]string{"rules": "overlap"}, Details: map[string]string{"number": number}}
+					}
+					seen[number] = true
+					p := Premise{HouseID: r.HouseID, Floor: ptrTo(f), EntranceNumber: e, Number: number, Type: r.Type,
+						SortKey: PremiseSortKey(number), Origin: OriginRule}
+					if r.ID != 0 {
+						p.RuleID = ptrTo(r.ID)
+					}
+					out = append(out, p)
+					if len(out) > maxStockPerHouse {
+						return nil, &ValidationError{Fields: map[string]string{"rules": "too_many"}}
+					}
 				}
 			}
 		}
@@ -212,6 +287,8 @@ type ApplyPlan struct {
 	Update []PremiseChange
 	Remove []Premise
 	Kept   []KeptPremise
+	// NewEntrances are the entrance numbers the rules mention that the house does not have yet.
+	NewEntrances []int
 }
 
 func sameRule(a, b *int64) bool {
@@ -224,7 +301,7 @@ func sameRule(a, b *int64) bool {
 // PlanApply compares the generated premises with the current ones by number.
 // Only rule-made and migrated premises are matched: a generated number that
 // exists as a manual premise is kept as it is; a matched premise takes the
-// rule's floor and type and becomes rule-made; rule-made and migrated premises
+// rule's floor, entrance and type and becomes rule-made; rule-made and migrated premises
 // the rules no longer make are removed, unless in use.
 func PlanApply(generated, current []Premise, inUse map[int64]bool) ApplyPlan {
 	var plan ApplyPlan
@@ -241,9 +318,14 @@ func PlanApply(generated, current []Premise, inUse map[int64]bool) ApplyPlan {
 			plan.Create = append(plan.Create, g)
 		case cur.Origin == OriginManual:
 			plan.Kept = append(plan.Kept, KeptPremise{cur, KeptManual})
-		case cur.Origin != OriginRule || cur.Type != g.Type || !equalIntPtr(cur.Floor, g.Floor) || !sameRule(cur.RuleID, g.RuleID):
+		case cur.Origin != OriginRule || cur.Type != g.Type || !equalIntPtr(cur.Floor, g.Floor) || !sameRule(cur.RuleID, g.RuleID) ||
+			cur.EntranceNumber != g.EntranceNumber:
 			after := cur
 			after.Floor, after.Type, after.Origin, after.RuleID, after.SortKey = g.Floor, g.Type, OriginRule, g.RuleID, g.SortKey
+			if after.EntranceNumber != g.EntranceNumber {
+				// The service resolves the number to the house's entrance when writing.
+				after.EntranceID, after.EntranceNumber, after.EntranceName = nil, g.EntranceNumber, ""
+			}
 			plan.Update = append(plan.Update, PremiseChange{cur, after})
 		}
 	}
@@ -270,6 +352,8 @@ type PremiseFilter struct {
 	Occupied *bool
 	// HasArea: true keeps premises with a total area, false those without.
 	HasArea *bool
+	// EntranceID limits to one entrance; a pointer to 0 means premises without one.
+	EntranceID *int64
 	// Query matches numbers that start with it.
 	Query string
 	// ActiveHouses skips premises of archived houses.

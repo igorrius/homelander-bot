@@ -246,7 +246,9 @@
       "areaLiving": "living {{area}}",
       "areaAverage": "average apartment {{area}}",
       "areaKnown": "known for {{with}} of {{total}} premises",
-      "areaNone": "No areas yet."
+      "areaNone": "No areas yet.",
+      "byEntrance": "Apartments by entrance",
+      "entranceLine": "{{entrance}}: {{with}} with residents of {{total}}"
     },
     "statuses": {
       "title": "Residency statuses",
@@ -1231,7 +1233,9 @@
         "publishConfirm": "Publish? Voters get a ballot in the bot, and the chats of the labels ({{labels}}) a pinned announcement. After publishing, answers and rules cannot change.",
         "publishConfirmNoChats": "Publish? Voters get a ballot in the bot. After publishing, answers and rules cannot change.",
         "premiseTypes": "Which premises vote",
-        "premiseTypesHint": "Parking places and storage rooms vote only when chosen. Common premises (no house) vote only in polls not limited to some houses."
+        "premiseTypesHint": "Parking places and storage rooms vote only when chosen. Common premises (no house) vote only in polls not limited to some houses.",
+        "entrances": "Entrances",
+        "entrancesHint": "Residents of the chosen houses and entrances vote. Where the poll is announced is set by labels."
       },
       "page": {
         "person": "Person",
@@ -1348,7 +1352,25 @@
       "areas": "Areas",
       "import": "Import",
       "areaTotalShort": "Total, m²",
-      "areaLivingShort": "Living, m²"
+      "areaLivingShort": "Living, m²",
+      "entranceFrom": "Entrances from",
+      "entranceTo": "to",
+      "entrance": "Entrance",
+      "exceptions": "Exceptions",
+      "addException": "Exception",
+      "removeException": "Remove exception",
+      "exceptionCount": "Premises",
+      "exceptionsHint": "A different number of premises on one floor: one flat on the ground floor of an entrance, say. 0 means none.",
+      "ranges": "Numbers by entrance",
+      "rangeLine": "{{entrance}}: {{ranges}}",
+      "newEntrances": "New entrances: {{list}}",
+      "entranceChange": "entrance {{from}} → {{to}}",
+      "entranceRename": "Rename: {{label}}",
+      "entranceName": "Entrance name",
+      "entranceNameHint": "Empty shows “{{label}}”. The name changes everywhere.",
+      "entranceInUse": "The entrance has premises: it cannot be removed.",
+      "addHereEntrance": "Add a premise: {{entrance}}, floor {{floor}}",
+      "entranceRemoved": "Entrance removed"
     },
     "premises": {
       "title": "Premises",
@@ -1374,7 +1396,8 @@
       "areaTotal": "Total",
       "areaLiving": "Living",
       "rooms": "Rooms",
-      "filters": "Filters"
+      "filters": "Filters",
+      "entrance": "Entrance"
     },
     "areas": {
       "title": "Areas of the houses",
@@ -1426,13 +1449,16 @@
         "areaLiving": "living area",
         "rooms": "rooms",
         "notes": "notes",
-        "file": "file"
+        "file": "file",
+        "entrance": "entrance"
       },
       "empty": "—",
       "skipHint": "Lines with errors: {{count}}. They will be skipped; the rest is saved.",
       "downloadSkipped": "Download the lines with errors (CSV)",
       "skippedAfter": "Lines skipped because of errors: {{count}}. Fix them in the file and upload it again.",
-      "why": "Why it was skipped"
+      "why": "Why it was skipped",
+      "newEntrances": "Entrances to create: {{list}}",
+      "newEntrancesAfter": "Entrances created: {{list}}"
     }
   },
   "notFound": {
@@ -1701,7 +1727,8 @@
       "floor": "Floor",
       "areaTotal": "Total area",
       "areaLiving": "Living area",
-      "rooms": "Rooms"
+      "rooms": "Rooms",
+      "entrance": "Entrance"
     },
     "profile": {
       "title": "Profile",
@@ -1882,6 +1909,9 @@
     "kind": {
       "residential": "Residential house or section",
       "other": "Non-residential building"
-    }
+    },
+    "entrance": "Entrance {{n}}",
+    "entranceInline": "entrance {{n}}",
+    "noEntrance": "No entrance"
   }
 }

@@ -64,6 +64,7 @@ type adminPollDTO struct {
 	Multiple     bool                 `json:"multiple"`
 	MaxChoices   int                  `json:"maxChoices"`
 	HouseIDs     []int64              `json:"houseIds"`
+	EntranceIDs  []int64              `json:"entranceIds"`
 	StatusIDs    []int64              `json:"statusIds"`
 	LabelIDs     []int64              `json:"labelIds"`
 	PremiseTypes []domain.PremiseType `json:"premiseTypes"`
@@ -116,7 +117,7 @@ func (h handlerCtx) toAdminPoll(r *http.Request, n *namer, p domain.Poll, detail
 	ctx := r.Context()
 	d := adminPollDTO{ID: p.ID, Question: p.Question, Description: p.Description, Standard: p.Standard,
 		Options: h.pollOptions(h.userLocale(r), p), Multiple: p.Multiple, MaxChoices: p.MaxChoices,
-		HouseIDs: ids(p.HouseIDs), StatusIDs: ids(p.StatusIDs), LabelIDs: ids(p.LabelIDs), PremiseTypes: premiseTypes(p.PremiseTypes),
+		HouseIDs: ids(p.HouseIDs), EntranceIDs: ids(p.EntranceIDs), StatusIDs: ids(p.StatusIDs), LabelIDs: ids(p.LabelIDs), PremiseTypes: premiseTypes(p.PremiseTypes),
 		Count: p.Count, EndsAt: p.EndsAt,
 		LiveResults: p.LiveResults, OpenVote: p.OpenVote, ShowOnSite: p.ShowOnSite, RuleOption: p.RuleOption,
 		RulePercent: p.RulePercent, RuleBase: p.RuleBase, State: p.State, PublishedAt: p.PublishedAt, ClosedAt: p.ClosedAt,
@@ -222,6 +223,7 @@ type pollIn struct {
 	Multiple    *bool     `json:"multiple"`
 	MaxChoices  *int      `json:"maxChoices"`
 	HouseIDs    *[]int64  `json:"houseIds"`
+	EntranceIDs *[]int64  `json:"entranceIds"`
 	StatusIDs   *[]int64  `json:"statusIds"`
 	LabelIDs    *[]int64  `json:"labelIds"`
 	// PremiseTypes are the premise types that vote in apartment mode.
@@ -239,7 +241,7 @@ type pollIn struct {
 
 func (in pollIn) input() domain.PollInput {
 	return domain.PollInput{Question: in.Question, Description: in.Description, Standard: in.Standard, Options: in.Options,
-		Multiple: in.Multiple, MaxChoices: in.MaxChoices, HouseIDs: in.HouseIDs, StatusIDs: in.StatusIDs, LabelIDs: in.LabelIDs,
+		Multiple: in.Multiple, MaxChoices: in.MaxChoices, HouseIDs: in.HouseIDs, EntranceIDs: in.EntranceIDs, StatusIDs: in.StatusIDs, LabelIDs: in.LabelIDs,
 		PremiseTypes: in.PremiseTypes, Count: in.Count, EndsAt: in.EndsAt, LiveResults: in.LiveResults, OpenVote: in.OpenVote, ShowOnSite: in.ShowOnSite,
 		RuleOption: in.RuleOption, RulePercent: in.RulePercent, RuleBase: in.RuleBase}
 }
@@ -595,6 +597,11 @@ func (h handlerCtx) toCabinetPoll(r *http.Request, n *namer, u domain.User, p do
 	for _, id := range p.HouseIDs {
 		d.Houses = append(d.Houses, n.houses[id].Name)
 	}
+	entrances, err := h.api.Polls.EntranceNames(ctx, loc, p)
+	if err != nil {
+		return d, err
+	}
+	d.Houses = append(d.Houses, entrances...)
 	if p.Result != nil {
 		d.Voted, d.Eligible = p.Result.Cast, p.Result.Eligible
 	} else if p.State == domain.PollOpen {

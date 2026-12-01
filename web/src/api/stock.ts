@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import { api, ApiError } from './client'
 import { json, queryString } from './admin'
 import { qk } from './public'
-import type { AdminUser, House, Page, Premise, PremiseHit, PremiseRule, PremiseType, Residency } from './types'
+import type { AdminUser, Entrance, House, Page, Premise, PremiseHit, PremiseRule, PremiseType, Residency } from './types'
 
 /** A house id, or "common" for the premises of the whole community. */
 export type HouseKey = number | 'common'
@@ -12,6 +12,8 @@ export interface StockView {
   house: House | null
   rules: PremiseRule[]
   premises: Premise[]
+  /** The house's entrances by number (none for most houses and for the community premises). */
+  entrances: Entrance[]
 }
 
 export interface ApplyPlan {
@@ -20,6 +22,8 @@ export interface ApplyPlan {
   update: { before: Premise; after: Premise }[]
   remove: Premise[]
   kept: { premise: Premise; reason: 'manual' | 'in_use' }[]
+  /** Entrance numbers the rules mention that the house does not have yet: Apply creates them. */
+  newEntrances: number[]
 }
 
 export interface PremiseQuery {
@@ -27,6 +31,8 @@ export interface PremiseQuery {
   floor?: number
   type?: PremiseType
   occupied?: boolean
+  /** An entrance id, or "none" for premises without an entrance. */
+  entrance?: number | 'none'
   /** known: with a total area; missing: without. */
   area?: 'known' | 'missing'
   q?: string
@@ -88,6 +94,8 @@ export interface ImportLine {
 
 export interface ImportResult {
   dryRun: boolean
+  /** Entrances the file's numbers add to their houses (created on Apply). */
+  newEntrances?: { houseId: number; houseName: string; number: number }[]
   created: number
   updated: number
   unchanged: number
@@ -101,6 +109,7 @@ export const qks = {
   list: (q: PremiseQuery) => ['admin', 'stock', 'list', q] as const,
   premise: (id: number) => ['admin', 'stock', 'premise', id] as const,
   areas: ['admin', 'stock', 'areas'] as const,
+  entrances: ['admin', 'stock', 'entrances'] as const,
 }
 
 /** After any stock change: grids, lists, cards, house stats and the register options (floors). */
@@ -161,6 +170,27 @@ export function useDeletePremise() {
   const qc = useQueryClient()
   return useMutation<void, ApiError, number>({
     mutationFn: (id) => api<void>(`/admin/premises/${id}`, json('DELETE')),
+    onSuccess: () => stockChanged(qc),
+  })
+}
+
+/** Every entrance of every house (with house names), for filters and polls. */
+export function useEntrances() {
+  return useQuery({ queryKey: qks.entrances, queryFn: () => api<Entrance[]>('/admin/entrances') })
+}
+
+export function useRenameEntrance() {
+  const qc = useQueryClient()
+  return useMutation<Entrance, ApiError, { id: number; name: string }>({
+    mutationFn: ({ id, name }) => api<Entrance>(`/admin/entrances/${id}`, json('PATCH', { name })),
+    onSuccess: () => stockChanged(qc),
+  })
+}
+
+export function useDeleteEntrance() {
+  const qc = useQueryClient()
+  return useMutation<void, ApiError, number>({
+    mutationFn: (id) => api<void>(`/admin/entrances/${id}`, json('DELETE')),
     onSuccess: () => stockChanged(qc),
   })
 }

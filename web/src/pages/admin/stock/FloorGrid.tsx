@@ -2,19 +2,28 @@ import { Card, Drawer, Group, Popover, SegmentedControl, Stack, Text, Title } fr
 import { useMediaQuery } from '@mantine/hooks'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { premiseTypes, type House, type Premise, type PremiseType } from '../../../api/types'
-import { nextFreeNumber, premiseLabel } from '../../../lib/premises'
+import { premiseTypes, type Entrance, type House, type Premise, type PremiseType } from '../../../api/types'
+import { entranceLabel, nextFreeNumber, premiseLabel } from '../../../lib/premises'
 import { light, registrationColor, strong, typeColor } from './colors'
+import { EntranceHeader } from './EntranceHeader'
 import classes from './FloorGrid.module.css'
 import { PremiseEditor } from './PremiseEditor'
 
 type ColorBy = 'type' | 'registration'
 
-/** What the editor is open for: a premise, or a new one on a floor (key "+<floor>"). */
+/** What the editor is open for: a premise, or a new one on a floor (key "+<floor>") of an entrance. */
 interface Open {
   key: string
   premise?: Premise
   floor: number | null
+  /** The entrance a new premise goes to (null: none). */
+  entranceId: number | null
+}
+
+/** A column group of the grid: an entrance, or (entrance null) the premises without one. */
+interface Column {
+  key: string
+  entrance: Entrance | null
 }
 
 /** Floors to draw, top first: every floor between the lowest and the highest (the house's own
@@ -40,7 +49,7 @@ function mostCommonType(ps: Premise[]): PremiseType {
  * Clicking a premise or "+" opens the editor anchored to that cell; on a phone it is a bottom sheet.
  * Colours are for admins only.
  */
-export function FloorGrid({ house, premises }: { house: House | null; premises: Premise[] }) {
+export function FloorGrid({ house, premises, entrances = [] }: { house: House | null; premises: Premise[]; entrances?: Entrance[] }) {
   const { t } = useTranslation()
   const phone = useMediaQuery('(max-width: 48em)')
   const [colorBy, setColorBy] = useState<ColorBy>('type')
@@ -51,13 +60,24 @@ export function FloorGrid({ house, premises }: { house: House | null; premises: 
     return m
   }, [premises])
   const floors = useMemo(() => floorsOf(house, premises), [house, premises])
+  // In a house with entrances, each floor row is split into the entrances' column groups, and one
+  // more for the premises (with a floor) that are in none.
+  const columns: Column[] | null = useMemo(() => {
+    if (!house || entrances.length === 0) return null
+    const out: Column[] = entrances.map((e) => ({ key: `e${e.id}`, entrance: e }))
+    if (premises.some((p) => p.floor !== null && p.entranceId === null)) out.push({ key: 'none', entrance: null })
+    return out
+  }, [house, entrances, premises])
   const noFloor = byFloor.get(null) ?? []
   const close = () => setOpen(null)
+  const editorEntranceId = open ? (open.premise ? open.premise.entranceId : open.entranceId) : null
+  const sameEntrance = premises.filter((p) => p.entranceId === editorEntranceId)
 
   const editor = open && (
-    <PremiseEditor key={open.key} premise={open.premise} siblings={premises} onDone={close}
-      defaults={{ houseId: house?.id ?? null, floor: open.floor, number: nextFreeNumber(premises, open.floor),
-        type: mostCommonType(byFloor.get(open.floor) ?? premises) }} />
+    <PremiseEditor key={open.key} premise={open.premise} siblings={premises} onDone={close} entrances={entrances}
+      defaults={{ houseId: house?.id ?? null, floor: open.floor, entranceId: open.entranceId,
+        number: columns ? nextFreeNumber(premises, open.floor, open.entranceId) : nextFreeNumber(premises, open.floor),
+        type: mostCommonType((byFloor.get(open.floor) ?? []).length > 0 ? (byFloor.get(open.floor) ?? []) : columns ? sameEntrance : premises) }} />
   )
 
   /** Wraps the active cell in the popover; other cells stay plain buttons. */
@@ -83,19 +103,22 @@ export function FloorGrid({ house, premises }: { house: House | null; premises: 
     return anchored(key,
       <button key={key} type="button" className={`${classes.cell} ${p.origin === 'manual' ? classes.manual : ''} ${open?.key === key ? classes.active : ''}`}
         style={cellStyle(p)} title={label} aria-label={t('admin.stock.cell', { label, count: p.residents })}
-        onClick={() => setOpen({ key, premise: p, floor: p.floor })}>
+        onClick={() => setOpen({ key, premise: p, floor: p.floor, entranceId: p.entranceId })}>
         <span>{p.number}</span>
         {colorBy === 'registration' && p.residents > 0 && <span className={classes.count}>{p.residents}</span>}
       </button>,
     )
   }
 
-  const add = (floor: number | null) => {
-    const key = `+${floor ?? 'none'}`
+  const add = (floor: number | null, column?: Column) => {
+    const entrance = column?.entrance ?? null
+    const key = `+${floor ?? 'none'}${column ? `|${column.key}` : ''}`
+    const where = column ? (entrance ? entranceLabel(t, entrance) : t('premise.noEntrance')) : null
     return anchored(key,
       <button key={key} type="button" className={`${classes.cell} ${classes.add} ${open?.key === key ? classes.active : ''}`}
-        aria-label={floor === null ? t('admin.stock.addNoFloor') : t('admin.stock.addHere', { floor })}
-        onClick={() => setOpen({ key, floor })}>
+        aria-label={floor === null ? t('admin.stock.addNoFloor')
+          : where ? t('admin.stock.addHereEntrance', { entrance: where, floor }) : t('admin.stock.addHere', { floor })}
+        onClick={() => setOpen({ key, floor, entranceId: entrance?.id ?? null })}>
         +
       </button>,
     )
@@ -137,13 +160,32 @@ export function FloorGrid({ house, premises }: { house: House | null; premises: 
         )}
         <div className={classes.scroll} data-testid="floor-grid-scroll">
           <div className={classes.grid} role="grid" aria-label={t('admin.stock.grid')}>
+            {columns && (
+              <div className={classes.row} role="row">
+                <div className={classes.label} />
+                {columns.map((c) => (
+                  <div key={c.key} className={`${classes.head} ${classes.group}`} role="columnheader">
+                    {c.entrance ? <EntranceHeader entrance={c.entrance} /> : <span className={classes.headPlain}>{t('premise.noEntrance')}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
             {floors.map((f) => (
               <div key={f} className={classes.row} role="row">
                 <div className={classes.label} role="rowheader">{t('admin.stock.floorLabel', { n: f })}</div>
-                <div className={classes.cells} role="gridcell">
-                  {(byFloor.get(f) ?? []).map(cell)}
-                  {add(f)}
-                </div>
+                {columns ? (
+                  columns.map((c) => (
+                    <div key={c.key} className={`${classes.cells} ${classes.group}`} role="gridcell">
+                      {(byFloor.get(f) ?? []).filter((p) => p.entranceId === (c.entrance?.id ?? null)).map(cell)}
+                      {add(f, c)}
+                    </div>
+                  ))
+                ) : (
+                  <div className={classes.cells} role="gridcell">
+                    {(byFloor.get(f) ?? []).map(cell)}
+                    {add(f)}
+                  </div>
+                )}
               </div>
             ))}
           </div>

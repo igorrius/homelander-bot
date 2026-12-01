@@ -3,6 +3,7 @@ import { IconDownload } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { entranceLabel, premiseEntrance } from '../../../lib/premises'
 import type { ImportLine, ImportOutcome, ImportResult } from '../../../api/stock'
 import type { Premise } from '../../../api/types'
 import { formatArea } from '../../../lib/area'
@@ -16,6 +17,8 @@ const outcomes: ImportOutcome[] = ['create', 'update', 'unchanged', 'error']
 function show(t: TFunction, lang: string, field: string, p: Premise | null): string {
   if (!p) return '—'
   switch (field) {
+    case 'entrance':
+      return premiseEntrance(t, p) || '—'
     case 'floor':
       return p.floor == null ? '—' : String(p.floor)
     case 'type':
@@ -42,7 +45,7 @@ function lineResult(t: TFunction, lang: string, l: ImportLine): string[] {
     case 'unchanged':
       return [t('admin.import.noChange')]
     case 'create': {
-      const fields = ['type', 'floor', 'areaTotal', 'areaLiving', 'rooms'].filter((f) => show(t, lang, f, l.after) !== '—')
+      const fields = ['type', 'entrance', 'floor', 'areaTotal', 'areaLiving', 'rooms'].filter((f) => show(t, lang, f, l.after) !== '—')
       return [t('admin.import.newPremise', { list: fields.map((f) => `${field(f)} ${show(t, lang, f, l.after)}`).join(', ') })]
     }
     case 'update':
@@ -91,6 +94,13 @@ export function ImportPreview({ result, busy = false, applied = false, onApply, 
             </Text>
           )}
           {!applied && <Text size="sm" c="dimmed">{writes > 0 ? t('admin.import.applyHint') : t('admin.import.nothing')}</Text>}
+          {(result.newEntrances ?? []).length > 0 && (
+            <Text size="sm" data-testid="import-new-entrances">
+              {t(applied || !result.dryRun ? 'admin.import.newEntrancesAfter' : 'admin.import.newEntrances', {
+                list: (result.newEntrances ?? []).map((e) => `${e.houseName} · ${entranceLabel(t, { number: e.number, name: '' }, true)}`).join(', '),
+              })}
+            </Text>
+          )}
           {result.skipped > 0 && (
             <Button variant="subtle" size="compact-sm" px={0} leftSection={<IconDownload size={14} />} onClick={onDownloadSkipped}>
               {t('admin.import.downloadSkipped')}

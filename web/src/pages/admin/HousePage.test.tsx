@@ -46,6 +46,18 @@ describe('HousePage', () => {
     expect(screen.getByText(`${uk.userStatus.pending_approval}: 1`)).toBeInTheDocument()
   })
 
+  it('counts apartments by entrance where the house has entrances', async () => {
+    const byEntrance = [
+      { id: 7, number: 1, name: '', premises: 10, apartments: { total: 10, withResidents: 7 } },
+      { id: 8, number: 2, name: 'Секція Б', premises: 9, apartments: { total: 9, withResidents: 0 } },
+    ]
+    mockApi({ ...routes, 'GET /admin/houses/1': { body: { house: houses[0], stats: { ...stats, byEntrance } } } })
+    renderApp('/admin/houses/1')
+    const list = await screen.findByTestId('house-entrances')
+    expect(within(list).getByText(i18n.t('admin.house.entranceLine', { entrance: "Під'їзд 1", with: 7, total: 10 }))).toBeInTheDocument()
+    expect(within(list).getByText(i18n.t('admin.house.entranceLine', { entrance: 'Секція Б', with: 0, total: 9 }))).toBeInTheDocument()
+  })
+
   it('links to the floor grid', async () => {
     mockApi(routes)
     renderApp('/admin/houses/1')

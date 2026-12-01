@@ -17,7 +17,7 @@ var _ domain.PollRepo = Polls{}
 
 const pollColumns = `id, question, description, standard, options, multiple, max_choices, houses, statuses, labels,
 	count_mode, ends_at, live_results, open_vote, show_on_site, rule_option, rule_percent, rule_base, state,
-	published_at, closed_at, cancel_reason, result, dirty, reminded_at, edited_at, created_by, updated_by, created_at, updated_at, premise_types`
+	published_at, closed_at, cancel_reason, result, dirty, reminded_at, edited_at, created_by, updated_by, created_at, updated_at, premise_types, entrances`
 
 func jsonArg(v any) (string, error) {
 	b, err := json.Marshal(v)
@@ -28,7 +28,7 @@ func scanPoll(s scanner) (domain.Poll, error) {
 	var (
 		p                                 domain.Poll
 		options, houses, statuses, labels string
-		types                             string
+		types, entrances                  string
 		count, ends, base, state          string
 		cr, upd                           string
 		ruleOpt, by1, by2                 sql.NullInt64
@@ -38,13 +38,13 @@ func scanPoll(s scanner) (domain.Poll, error) {
 	if err := s.Scan(&p.ID, &p.Question, &p.Description, &p.Standard, &options, &p.Multiple, &p.MaxChoices,
 		&houses, &statuses, &labels, &count, &ends, &p.LiveResults, &p.OpenVote, &p.ShowOnSite, &ruleOpt,
 		&p.RulePercent, &base, &state, &published, &closed, &p.CancelReason, &result, &p.Dirty, &reminded, &ed,
-		&by1, &by2, &cr, &upd, &types); err != nil {
+		&by1, &by2, &cr, &upd, &types, &entrances); err != nil {
 		return domain.Poll{}, mapErr(err)
 	}
 	for _, f := range []struct {
 		src string
 		dst any
-	}{{options, &p.Options}, {houses, &p.HouseIDs}, {statuses, &p.StatusIDs}, {labels, &p.LabelIDs}, {types, &p.PremiseTypes}} {
+	}{{options, &p.Options}, {houses, &p.HouseIDs}, {statuses, &p.StatusIDs}, {labels, &p.LabelIDs}, {types, &p.PremiseTypes}, {entrances, &p.EntranceIDs}} {
 		if err := json.Unmarshal([]byte(f.src), f.dst); err != nil {
 			return domain.Poll{}, err
 		}
@@ -69,7 +69,7 @@ func scanPoll(s scanner) (domain.Poll, error) {
 
 // pollArgs returns the values of every column but id and created_*, in pollColumns order.
 func pollArgs(p *domain.Poll) ([]any, error) {
-	for _, s := range []*[]int64{&p.HouseIDs, &p.StatusIDs, &p.LabelIDs} {
+	for _, s := range []*[]int64{&p.HouseIDs, &p.StatusIDs, &p.LabelIDs, &p.EntranceIDs} {
 		if *s == nil {
 			*s = []int64{}
 		}
@@ -80,8 +80,8 @@ func pollArgs(p *domain.Poll) ([]any, error) {
 	if p.PremiseTypes == nil {
 		p.PremiseTypes = []domain.PremiseType{}
 	}
-	var enc [5]string
-	for i, v := range []any{p.Options, p.HouseIDs, p.StatusIDs, p.LabelIDs, p.PremiseTypes} {
+	var enc [6]string
+	for i, v := range []any{p.Options, p.HouseIDs, p.StatusIDs, p.LabelIDs, p.PremiseTypes, p.EntranceIDs} {
 		s, err := jsonArg(v)
 		if err != nil {
 			return nil, err
@@ -103,13 +103,13 @@ func pollArgs(p *domain.Poll) ([]any, error) {
 	return []any{p.Question, p.Description, p.Standard, enc[0], p.Multiple, p.MaxChoices, enc[1], enc[2], enc[3],
 		string(p.Count), fmtTime(p.EndsAt), p.LiveResults, p.OpenVote, p.ShowOnSite, ruleOpt, p.RulePercent,
 		string(p.RuleBase), string(p.State), fmtTimePtr(p.PublishedAt), fmtTimePtr(p.ClosedAt), p.CancelReason,
-		result, p.Dirty, fmtTimePtr(p.RemindedAt), fmtTimePtr(p.EditedAt), nullInt(p.UpdatedBy), fmtTime(p.UpdatedAt), enc[4]}, nil
+		result, p.Dirty, fmtTimePtr(p.RemindedAt), fmtTimePtr(p.EditedAt), nullInt(p.UpdatedBy), fmtTime(p.UpdatedAt), enc[4], enc[5]}, nil
 }
 
 const pollSet = `question = ?, description = ?, standard = ?, options = ?, multiple = ?, max_choices = ?, houses = ?,
 	statuses = ?, labels = ?, count_mode = ?, ends_at = ?, live_results = ?, open_vote = ?, show_on_site = ?,
 	rule_option = ?, rule_percent = ?, rule_base = ?, state = ?, published_at = ?, closed_at = ?, cancel_reason = ?,
-	result = ?, dirty = ?, reminded_at = ?, edited_at = ?, updated_by = ?, updated_at = ?, premise_types = ?`
+	result = ?, dirty = ?, reminded_at = ?, edited_at = ?, updated_by = ?, updated_at = ?, premise_types = ?, entrances = ?`
 
 // Create inserts p and sets its ID.
 func (r Polls) Create(ctx context.Context, p *domain.Poll) error {

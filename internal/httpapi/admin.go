@@ -566,8 +566,21 @@ func (h handlerCtx) houseDetail(w http.ResponseWriter, r *http.Request) {
 	for t, c := range st.ByType {
 		byType[t] = typeCount{c.Total, c.WithResidents}
 	}
+	type entranceCount struct {
+		ID         int64     `json:"id"`
+		Number     int       `json:"number"`
+		Name       string    `json:"name"`
+		Premises   int       `json:"premises"`
+		Apartments typeCount `json:"apartments"`
+	}
+	byEntrance := make([]entranceCount, 0, len(st.ByEntrance))
+	for _, x := range st.ByEntrance {
+		byEntrance = append(byEntrance, entranceCount{x.Entrance.ID, x.Entrance.Number, x.Entrance.Name, x.Premises,
+			typeCount{x.Apartments.Total, x.Apartments.WithResidents}})
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"house": toHouse(house), "stats": map[string]any{
 		"people": st.People, "byResidencyStatus": byStatus, "byUserStatus": st.ByUserStatus, "byType": byType,
+		"byEntrance": byEntrance,
 	}})
 }
 

@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { useHouses, useStatuses } from '../../api/admin'
 import { useChats, useLabels } from '../../api/chats'
+import { useEntrances } from '../../api/stock'
+import { entranceLabel } from '../../lib/premises'
 import { useCreatePoll, useDeletePoll, usePollAction, useUpdatePoll, type AdminPoll, type CountMode, type PollInput, type RuleBase } from '../../api/polls'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { reachesSomeone } from '../../lib/chats'
@@ -36,6 +38,8 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
   const [maxChoices, setMaxChoices] = useState<number>(poll?.maxChoices ?? 0)
   const [statusIds, setStatusIds] = useState<string[] | null>(poll ? poll.statusIds.map(String) : null)
   const [houseIds, setHouseIds] = useState<string[]>(poll?.houseIds.map(String) ?? [])
+  const [entranceIds, setEntranceIds] = useState<string[]>(poll?.entranceIds?.map(String) ?? [])
+  const entrances = useEntrances()
   const [labelIds, setLabelIds] = useState<string[]>(poll?.labelIds.map(String) ?? [])
   const [count, setCount] = useState<CountMode>(poll?.count ?? 'apartment')
   const [types, setTypes] = useState<string[]>(poll?.premiseTypes ?? ['apartment', 'nonresidential'])
@@ -59,7 +63,7 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
 
   const input = (): PollInput => ({
     question: question.trim(), description: description.trim(), standard, ...(standard ? {} : { options: options.map((o) => o.trim()) }),
-    multiple, maxChoices: multiple ? maxChoices : 0, statusIds: ticked.map(Number), houseIds: houseIds.map(Number), labelIds: labelIds.map(Number),
+    multiple, maxChoices: multiple ? maxChoices : 0, statusIds: ticked.map(Number), houseIds: houseIds.map(Number), entranceIds: entranceIds.map(Number), labelIds: labelIds.map(Number),
     ...(personMode ? {} : { premiseTypes: premiseTypes.filter((x) => types.includes(x)) }),
     count, endsAt: fromDateTimeLocal(endsAt) ?? undefined, liveResults, openVote: personMode ? false : openVote, showOnSite,
     ...(rule && !multiple ? { ruleOption: Number(ruleOption), rulePercent, ruleBase } : { ruleOption: -1 }),
@@ -136,6 +140,11 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
           placeholder={houseIds.length === 0 ? t('admin.polls.form.allHouses') : undefined}
           data={(houses.data ?? []).filter((h) => !h.archived).map((h) => ({ value: String(h.id), label: h.name }))} value={houseIds}
           onChange={setHouseIds} clearable error={fields.houseIds} />
+        {((entrances.data ?? []).length > 0 || entranceIds.length > 0) && (
+          <MultiSelect label={t('admin.polls.form.entrances')} description={t('admin.polls.form.entrancesHint')} searchable
+            data={(entrances.data ?? []).map((e) => ({ value: String(e.id), label: `${e.houseName ?? ''} · ${entranceLabel(t, e, true)}` }))}
+            value={entranceIds} onChange={setEntranceIds} clearable error={fields.entranceIds} />
+        )}
         <Radio.Group label={t('admin.polls.form.count')} value={count} onChange={(v) => setCount(v as CountMode)}>
           <Stack gap="xs" mt="xs">
             <Radio value="apartment" label={t('admin.polls.form.countApartment')} description={t('admin.polls.form.countApartmentHint')} />

@@ -68,17 +68,20 @@ func (h handlerCtx) authLink(w http.ResponseWriter, r *http.Request) {
 }
 
 type homeDTO struct {
-	ID          int64                `json:"id"`
-	HouseName   string               `json:"houseName"`
-	Address     string               `json:"address"`
-	Floors      *int                 `json:"floors"`
-	Number      string               `json:"number"`
-	Type        domain.PremiseType   `json:"type"`
-	Floor       *int                 `json:"floor"`
-	AreaTotal   *int64               `json:"areaTotal"` // hundredths of m²
-	AreaLiving  *int64               `json:"areaLiving"`
-	Rooms       *int                 `json:"rooms"`
-	StatusNames domain.LocalizedText `json:"statusNames"`
+	ID        int64              `json:"id"`
+	HouseName string             `json:"houseName"`
+	Address   string             `json:"address"`
+	Floors    *int               `json:"floors"`
+	Number    string             `json:"number"`
+	Type      domain.PremiseType `json:"type"`
+	Floor     *int               `json:"floor"`
+	// EntranceNumber is the premise's entrance (null: none); EntranceName "" shows "entrance N".
+	EntranceNumber *int                 `json:"entranceNumber"`
+	EntranceName   string               `json:"entranceName"`
+	AreaTotal      *int64               `json:"areaTotal"` // hundredths of m²
+	AreaLiving     *int64               `json:"areaLiving"`
+	Rooms          *int                 `json:"rooms"`
+	StatusNames    domain.LocalizedText `json:"statusNames"`
 }
 
 // myHome returns the signed-in user's premises with their houses, and
@@ -113,7 +116,8 @@ func (h handlerCtx) myHome(w http.ResponseWriter, r *http.Request) {
 			names = domain.LocalizedText{}
 		}
 		homes = append(homes, homeDTO{ID: rs.ID, HouseName: house.Name, Address: house.Address, Floors: house.Floors,
-			Number: rs.Number, Type: rs.PremiseType, Floor: rs.Floor, AreaTotal: p.AreaTotal, AreaLiving: p.AreaLiving, Rooms: p.Rooms,
+			Number: rs.Number, Type: rs.PremiseType, Floor: rs.Floor, EntranceNumber: entranceRef(rs.EntranceNumber), EntranceName: rs.EntranceName,
+			AreaTotal: p.AreaTotal, AreaLiving: p.AreaLiving, Rooms: p.Rooms,
 			StatusNames: names})
 	}
 	linked := false

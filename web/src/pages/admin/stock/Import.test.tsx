@@ -69,6 +69,16 @@ describe('Import and areas pages', () => {
     expect(await saved[0].text()).toBe('house;number\nNowhere;5\n')
   })
 
+  it('lists the entrances an import creates', async () => {
+    const withEntrance = (dryRun: boolean): ImportResult => ({ ...result(dryRun), newEntrances: [{ houseId: 1, houseName: 'House A', number: 5 }] })
+    mockApi({ ...adminRoutes, 'POST /admin/premises/import': (req) => ({ body: withEntrance(req.query.get('dryRun') === 'true') }) })
+    const { user } = renderApp('/admin/stock/import')
+    await screen.findByRole('link', { name: uk.admin.import.downloadAll })
+    await user.upload(document.querySelector('input[type=file]') as HTMLInputElement,
+      new File(["house;entrance;number\nHouse A;5;1\n"], 'stock.csv', { type: 'text/csv' }))
+    expect(await screen.findByTestId('import-new-entrances')).toHaveTextContent(i18n.t('admin.import.newEntrances', { list: "House A · під'їзд 5" }))
+  })
+
   it('shows a file problem under the input', async () => {
     mockApi({
       ...adminRoutes,

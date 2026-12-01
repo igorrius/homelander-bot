@@ -7,7 +7,7 @@ import { PageHeader } from '../../../components/PageHeader'
 import { errorText } from '../../../lib/errors'
 import { fullName } from '../../../lib/format'
 import { useLocalized } from '../../../lib/localized'
-import { premiseLabel } from '../../../lib/premises'
+import { premiseEntrance, premiseLabel } from '../../../lib/premises'
 import { StatusBadge } from '../StatusBadge'
 import { PremiseEditor } from './PremiseEditor'
 
@@ -40,7 +40,8 @@ export function PremisePage() {
         <Anchor component={Link} to={gridLink} size="sm">{p.houseName || t('premise.common')}</Anchor>
         <Text size="sm" c="dimmed">{p.number}</Text>
       </Breadcrumbs>
-      <PageHeader icon={IconDoor} title={premiseLabel(t, p)} description={p.houseName || t('premise.common')} />
+      <PageHeader icon={IconDoor} title={premiseLabel(t, p)}
+        description={[p.houseName || t('premise.common'), premiseEntrance(t, p)].filter(Boolean).join(' · ')} />
       <SimpleGrid cols={{ base: 1, md: 2 }}>
         <Card withBorder>
           <Stack gap="sm">
@@ -49,7 +50,8 @@ export function PremisePage() {
               <Badge variant="light" color={p.origin === 'manual' ? 'red' : p.origin === 'rule' ? 'blue' : 'gray'}>{t(`premise.origin.${p.origin}`)}</Badge>
             </Fact>
             <PremiseEditor key={p.updatedAt} premise={p} siblings={siblings.data?.premises ?? []} showCardLink={false} variant="card"
-              defaults={{ houseId: p.houseId, floor: p.floor, number: p.number, type: p.type }}
+              defaults={{ houseId: p.houseId, floor: p.floor, number: p.number, type: p.type, entranceId: p.entranceId }}
+              entrances={siblings.data?.entrances ?? []}
               onDone={() => undefined} onRemoved={() => navigate(gridLink, { replace: true })} />
             <Anchor component={Link} to={gridLink} size="sm">{t('admin.premises.grid')}</Anchor>
           </Stack>

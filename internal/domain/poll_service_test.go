@@ -497,3 +497,43 @@ func TestEligibleCommunityPremiseOnlyWithoutHouseFilter(t *testing.T) {
 		t.Errorf("turnout = %+v, %v", turnout, err)
 	}
 }
+
+// A poll may be limited to entrances next to houses: residents of the chosen houses and of the
+// chosen entrances vote (a union); without either, everyone does.
+func TestEligibleEntrances(t *testing.T) {
+	p := newPollEnv(t)
+	e2 := domain.Entrance{HouseID: p.houseB.ID, Number: 2}
+	p.must(p.r.Entrances.Create(ctx, &e2))
+	inside := p.r.Premises
+	flat, err := inside.Get(ctx, p.apt(p.houseB, 7))
+	p.must(err)
+	flat.EntranceID = &e2.ID
+	p.must(inside.Update(ctx, &flat))
+	inEntrance := p.resident("+380501000001", p.houseB, 7, p.owner)
+	elsewhere := p.resident("+380501000002", p.houseB, 8, p.owner)
+	inHouseA := p.resident("+380501000003", p.house, 5, p.owner)
+	votes := func(o domain.Poll, u domain.User) bool {
+		t.Helper()
+		units, err := p.polls.Eligible(ctx, o, u.ID)
+		p.must(err)
+		return len(units) > 0
+	}
+	only := p.open(func(in *domain.PollInput) { in.EntranceIDs = ptr([]int64{e2.ID}) })
+	if !votes(only, inEntrance) || votes(only, elsewhere) || votes(only, inHouseA) {
+		t.Error("a poll of one entrance")
+	}
+	union := p.open(func(in *domain.PollInput) {
+		in.HouseIDs, in.EntranceIDs = ptr([]int64{p.house.ID}), ptr([]int64{e2.ID})
+	})
+	if !votes(union, inEntrance) || votes(union, elsewhere) || !votes(union, inHouseA) {
+		t.Error("house A and entrance 2 of house B")
+	}
+	if all := p.open(); !votes(all, elsewhere) || !votes(all, inEntrance) {
+		t.Error("a poll of everyone")
+	}
+	if only.EntranceIDs[0] != e2.ID {
+		t.Errorf("entrances not kept: %+v", only.EntranceIDs)
+	}
+	_, err = p.polls.Create(ctx, p.input(func(in *domain.PollInput) { in.EntranceIDs = ptr([]int64{999}) }), p.a)
+	wantFields(t, err, map[string]string{"entranceIds": "invalid"})
+}

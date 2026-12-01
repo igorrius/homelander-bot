@@ -77,8 +77,9 @@ func TestDemoSeeds(t *testing.T) {
 			}
 			_ = json.NewDecoder(r.Body).Decode(&areas)
 			_ = r.Body.Close()
-			if len(areas.Houses) != 5 || areas.Houses[0].WithArea != areas.Houses[0].Premises || areas.Houses[0].AreaTotal == 0 ||
-				areas.Houses[2].WithArea != 0 || areas.Houses[4].AreaTotal == 0 {
+			// Houses 1–3, the parking, the house with four entrances (39 flats), the community premises.
+			if len(areas.Houses) != 6 || areas.Houses[0].WithArea != areas.Houses[0].Premises || areas.Houses[0].AreaTotal == 0 ||
+				areas.Houses[2].WithArea != 0 || areas.Houses[4].Premises != 39 || areas.Houses[5].AreaTotal == 0 {
 				t.Errorf("areas = %+v", areas)
 			}
 			cancel()
