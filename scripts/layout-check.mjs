@@ -362,55 +362,69 @@ function problems() {
   return out
 }
 
-async function check(browser, demo, lang) {
+/** Checks every shot of one language at one width on its own demo, and prints each problem as soon as it is found. */
+async function check(browser, demo, lang, size) {
   const dir = `${out}${lang}`
   await mkdir(dir, { recursive: true })
   const shots = await shotsFor(demo, lang)
   const found = []
-  for (const size of widths) {
-    for (const shot of shots) {
-      const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: lang === 'uk' ? 'uk-UA' : 'en-GB' })
-      await context.addInitScript((l) => {
-        localStorage.setItem('locale', l)
-        localStorage.setItem('homelander.installDismissed', '1')
-      }, lang)
-      if (shot.who !== 'guest') {
-        const c = demo[shot.who]
-        await context.setExtraHTTPHeaders({ Cookie: `${c.name}=${c.value}` })
-      }
-      const page = await context.newPage()
-      const label = `${lang} ${shot.name} @${size.width}`
-      try {
-        if (shot.before) await shot.before(page)
-        await page.goto(demo.url + shot.path, { waitUntil: 'networkidle' })
-        await page.waitForTimeout(300)
-        if (shot.act2) await shot.act2(page)
-        const file = `${dir}/${shot.name}-${size.width}.png`
-        await page.screenshot({ path: file, fullPage: !shot.popover })
-        for (const p of await page.evaluate(problems)) found.push(`${label}: ${p}`)
-        console.log(`${label}: ok → ${file.replace(out, 'layout-check/')}`)
-      } catch (err) {
-        found.push(`${label}: ${err.message.split('\n')[0]}`)
-      } finally {
-        await context.close()
-      }
+  const problem = (p) => {
+    found.push(p)
+    console.error(`✗ ${p}`)
+  }
+  for (const shot of shots) {
+    const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: lang === 'uk' ? 'uk-UA' : 'en-GB' })
+    await context.addInitScript((l) => {
+      localStorage.setItem('locale', l)
+      localStorage.setItem('homelander.installDismissed', '1')
+    }, lang)
+    if (shot.who !== 'guest') {
+      const c = demo[shot.who]
+      await context.setExtraHTTPHeaders({ Cookie: `${c.name}=${c.value}` })
+    }
+    const page = await context.newPage()
+    const label = `${lang} ${shot.name} @${size.width}`
+    try {
+      if (shot.before) await shot.before(page)
+      await page.goto(demo.url + shot.path, { waitUntil: 'networkidle' })
+      await page.waitForTimeout(300)
+      if (shot.act2) await shot.act2(page)
+      const file = `${dir}/${shot.name}-${size.width}.png`
+      await page.screenshot({ path: file, fullPage: !shot.popover })
+      for (const p of await page.evaluate(problems)) problem(`${label}: ${p}`)
+      console.log(`${label}: ok → ${file.replace(out, 'layout-check/')}`)
+    } catch (err) {
+      problem(`${label}: ${err.message.split('\n')[0]}`)
+    } finally {
+      await context.close()
     }
   }
   return found
 }
 
+// Every language × width runs at the same time on a demo of its own, so no run sees another's changes.
+// WORKERS limits how many run at once (default: all of them, four with two languages).
+const runs = langs.flatMap((lang) => widths.map((size) => ({ lang, size })))
+const workers = Math.max(1, Number(process.env.WORKERS) || runs.length)
+
 await rm(out, { recursive: true, force: true })
 const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined })
 const all = []
 try {
-  for (const [i, lang] of langs.entries()) {
-    const { proc, ready } = startDemo(lang, 8190 + i)
-    try {
-      all.push(...(await check(browser, await ready, lang)))
-    } finally {
-      proc.kill('SIGTERM')
+  let next = 0
+  const worker = async () => {
+    while (next < runs.length) {
+      const i = next++
+      const { lang, size } = runs[i]
+      const { proc, ready } = startDemo(lang, 8190 + i)
+      try {
+        all.push(...(await check(browser, await ready, lang, size)))
+      } finally {
+        proc.kill('SIGTERM')
+      }
     }
   }
+  await Promise.all(Array.from({ length: Math.min(workers, runs.length) }, worker))
 } finally {
   await browser.close()
 }
