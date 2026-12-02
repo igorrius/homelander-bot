@@ -335,7 +335,7 @@ func TestProjectValidation(t *testing.T) {
 	}
 	// Good values are normalised: IBAN without spaces, upper case; other fields of a kind dropped.
 	d, err := p.svc.Update(ctx, pr.ID, domain.ProjectInput{
-		PayWays: &[]domain.PayWay{{Kind: domain.PayAccount, Recipient: " ОСББ ", IBAN: "ua21 3223 1300 0002 6007 2335 6600 1", Purpose: "Камери", Text: "dropped"}},
+		PayWays:  &[]domain.PayWay{{Kind: domain.PayAccount, Recipient: " ОСББ ", IBAN: "ua21 3223 1300 0002 6007 2335 6600 1", Purpose: "Камери", Text: "dropped"}},
 		SitePage: ptr("/cameras"), PlannedStart: ptr("2026-12-01")}, p.admin, act(p.admin))
 	if err != nil {
 		t.Fatal(err)

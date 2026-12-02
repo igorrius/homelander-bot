@@ -112,9 +112,10 @@ func TestAdminDataCRUD(t *testing.T) {
 	}
 	var list []map[string]any
 	_ = jsonUnmarshal(e.do("GET", "/api/v1/admin/data", nil, tok, "").Body.Bytes(), &list)
-	// The feed module's own feed.posts sorts first, then house.address, pages.list, polls.list and the stock's premises.stats.
-	if len(list) != 5 || list[0]["owner"] != "feed" || list[0]["ownerEnabled"] != true || list[1]["owner"] != nil || list[2]["owner"] != "pages" ||
-		list[3]["owner"] != "polls" || list[4]["owner"] != "premises" || list[4]["ownerEnabled"] != true ||
+	// The feed module's own feed.posts sorts first, then house.address, pages.list, polls.list, the stock's
+	// premises.stats and projects.list.
+	if len(list) != 6 || list[0]["owner"] != "feed" || list[0]["ownerEnabled"] != true || list[1]["owner"] != nil || list[2]["owner"] != "pages" ||
+		list[3]["owner"] != "polls" || list[4]["owner"] != "premises" || list[4]["ownerEnabled"] != true || list[5]["owner"] != "projects" ||
 		list[1]["kind"] != "value" || list[1]["updatedBy"].(map[string]any)["name"] != "F L" {
 		t.Fatalf("list = %v", list)
 	}
@@ -217,8 +218,8 @@ func TestPublicData(t *testing.T) {
 		t.Fatalf("all = %d %s", r.Code, r.Body)
 	}
 	all := r.json()
-	// pages.list is the pages module's public item, premises.stats the housing stock's.
-	if _, ok := all["secret"]; ok || len(all) != 4 || all["pages.list"] == nil || all["premises.stats"] == nil {
+	// pages.list is the pages module's public item, premises.stats the housing stock's, projects.list the projects'.
+	if _, ok := all["secret"]; ok || len(all) != 5 || all["pages.list"] == nil || all["premises.stats"] == nil || all["projects.list"] == nil {
 		t.Fatalf("all = %v", all)
 	}
 	addr := all["house.address"].(map[string]any)
@@ -317,7 +318,7 @@ func TestMyData(t *testing.T) {
 	}
 	resident := e.login(e.mkUser("+380500000001"))
 	r := e.do("GET", "/api/v1/me/data", nil, resident, "")
-	if r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list polls.list premises.stats" {
+	if r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list polls.list premises.stats projects.list" {
 		t.Fatalf("resident = %d %s", r.Code, r.Body)
 	}
 	if r.Header().Get("Cache-Control") != "private, no-store" || r.Header().Get("Access-Control-Allow-Origin") != "" {
@@ -332,11 +333,11 @@ func TestMyData(t *testing.T) {
 		t.Fatalf("public image = %v", row["pic"])
 	}
 	adminOnly := e.login(e.mkUser("+380500000002", admin, func(u *domain.User) { u.IsResident = false }))
-	if r := e.do("GET", "/api/v1/me/data", nil, adminOnly, ""); r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list polls.list premises.stats" {
+	if r := e.do("GET", "/api/v1/me/data", nil, adminOnly, ""); r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list polls.list premises.stats projects.list" {
 		t.Fatalf("admin = %d %s", r.Code, r.Body)
 	}
 	neither := e.login(e.mkUser("+380500000003", func(u *domain.User) { u.IsResident = false }))
-	if r := e.do("GET", "/api/v1/me/data", nil, neither, ""); r.Code != 200 || keysOf(r.json()) != "contacts house.address pages.list premises.stats" {
+	if r := e.do("GET", "/api/v1/me/data", nil, neither, ""); r.Code != 200 || keysOf(r.json()) != "contacts house.address pages.list premises.stats projects.list" {
 		t.Fatalf("not a resident = %d %s", r.Code, r.Body)
 	}
 }

@@ -28,6 +28,7 @@ type API struct {
 	Polls       *domain.PollService
 	Stock       *domain.StockService
 	Property    *domain.PropertyService
+	Projects    *domain.ProjectService
 	Backups     *domain.BackupService
 	MCPAuth     *domain.McpAuthService
 	Limits      *ratelimit.Limiter // nil disables the OAuth endpoint limits
@@ -286,6 +287,11 @@ func (h handlerCtx) serveAsset(w http.ResponseWriter, r *http.Request, id int64,
 		h.fail(w, err)
 		return
 	}
+	h.serveAssetData(w, a, cache)
+}
+
+// serveAssetData writes an asset already read.
+func (h handlerCtx) serveAssetData(w http.ResponseWriter, a domain.Asset, cache string) {
 	w.Header().Set("Content-Type", a.ContentType)
 	w.Header().Set("Cache-Control", cache)
 	w.Header().Set("X-Content-Type-Options", "nosniff")

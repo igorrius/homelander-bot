@@ -21,8 +21,8 @@ func TestProjectsRoundTrip(t *testing.T) {
 	p := domain.Project{Title: "Cameras", Summary: "Two cameras", Description: "Line 1\nLine 2", Status: domain.ProjectPreparation,
 		Scope: domain.ScopeHouses, HouseIDs: []int64{h.ID}, EntranceIDs: []int64{e.ID}, PremiseTypes: []domain.PremiseType{domain.PremiseApartment},
 		PlannedStart: "2026-12-01", PlannedEnd: "2027-01-31",
-		PayWays:      []domain.PayWay{{Kind: domain.PayJar, URL: "https://example.com/jar"}, {Kind: domain.PayAccount, Recipient: "R", IBAN: "UA00", Purpose: "P"}},
-		ShowOnSite:   true, ShowExpenses: true, SitePage: "/cameras", PollIDs: []int64{poll.ID}, PublishedAt: &at,
+		PayWays:    []domain.PayWay{{Kind: domain.PayJar, URL: "https://example.com/jar"}, {Kind: domain.PayAccount, Recipient: "R", IBAN: "UA00", Purpose: "P"}},
+		ShowOnSite: true, ShowExpenses: true, SitePage: "/cameras", PollIDs: []int64{poll.ID}, PublishedAt: &at,
 		CreatedBy: &u.ID, UpdatedBy: &u.ID, CreatedAt: t0, UpdatedAt: t0}
 	if err := r.Create(ctx, &p); err != nil {
 		t.Fatal(err)
