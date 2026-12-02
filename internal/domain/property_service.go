@@ -3,10 +3,12 @@ package domain
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -84,6 +86,15 @@ type PropertyService struct {
 	I18n          Translator
 	DefaultLocale func(ctx context.Context) string
 	PublicURL     string
+	// Exports keeps the exports prepared in the background (design §10.5); nil = none can be prepared.
+	Exports ExportFiles
+	// ExportLimit is the largest export downloaded straight away; 0 = ExportStreamLimit.
+	ExportLimit int64
+	// Log reports background export failures; may be nil.
+	Log *slog.Logger
+
+	exportMu sync.Mutex
+	exportWG sync.WaitGroup
 }
 
 // Def is the property module's registry entry: on by default, no cabinet pages yet (step 4), no data items.

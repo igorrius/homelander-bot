@@ -37,6 +37,7 @@ func registerProperty(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["GET /api/v1/admin/property/documents/{id}/file"] = h.documentFile
 	routes["PUT /api/v1/admin/property/documents/{id}/links"] = h.setDocumentLinks
 	routes["DELETE /api/v1/admin/property/documents/{id}"] = h.deleteDocument
+	registerPropertyExport(h, routes)
 }
 
 // documentCSP lets the admin panel show a document in a frame of its own origin; nothing in it runs scripts.

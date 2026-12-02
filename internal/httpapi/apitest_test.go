@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -108,7 +109,8 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	polls := &domain.PollService{R: r, Now: clock, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: defLocale, PublicURL: "https://example.com", BotURL: func() string { return "https://t.me/test_bot" }}
 	property := &domain.PropertyService{R: r, Now: clock, Modules: modules, Store: docstore.New(t.TempDir()), Location: time.UTC,
-		Limits: limits, Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://example.com"}
+		Exports: docstore.NewExports(filepath.Join(t.TempDir(), "exports")),
+		Limits:  limits, Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://example.com"}
 	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def(), property.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {

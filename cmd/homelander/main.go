@@ -135,7 +135,12 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	documents := docstore.New(cfg.DocumentsDir)
 	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents, Limits: limits,
-		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
+		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(),
+		Exports: docstore.NewExports(filepath.Join(filepath.Dir(cfg.DatabasePath), "exports")), Log: log}
+	// Exports a restart cut short, expired ones and stray files go before anyone can ask for them.
+	if err := property.SweepExports(ctx, true); err != nil {
+		log.Warn("register exports not cleaned", "err", err)
+	}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
@@ -271,6 +276,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	go backups.Run(ctx)
 	go docBackup.Run(ctx)
+	go property.RunExportSweeper(ctx, log)
 	if updates != nil {
 		go updates.Run(ctx)
 	}
