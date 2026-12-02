@@ -71,6 +71,11 @@ async function shotsFor(demo, lang) {
   const lived = (await api(demo, '/admin/premises?occupied=true&pageSize=1')).items[0]
   const unset = (await api(demo, '/admin/premises?area=missing&pageSize=1')).items[0]
   const resident = (await api(demo, '/admin/users?isResident=true&status=active&pageSize=1')).items[0]
+  // An export prepared in the background (step 5), so the list of prepared exports has a ready one.
+  await api(demo, '/admin/property/exports', 'POST', { house: String(h1.id), lang })
+  for (let i = 0; i < 50 && (await api(demo, '/admin/property/exports')).items.some((e) => e.status === 'building'); i++) {
+    await new Promise((r) => setTimeout(r, 100))
+  }
   // An import file with every kind of line for the preview: areas for house 3 (left without them),
   // a new shop, a line for an unknown house, a living area larger than the total, 40 lines in all.
   const sample = `${out}import-${h3.id}.csv`
@@ -225,6 +230,16 @@ async function shotsFor(demo, lang) {
         await page.waitForTimeout(300)
       } },
     { name: 'property-owners', who: 'admin', path: '/admin/property/owners' },
+    // The audit export (step 5): the demo is small, so it downloads at once; a large one is prepared in the background.
+    { name: 'property-export', who: 'admin', path: '/admin/property/export' },
+    { name: 'property-export-large', who: 'admin', path: '/admin/property/export',
+      before: async (page) => {
+        await page.route('**/api/v1/admin/property/export/estimate*', async (route) => {
+          const res = await route.fetch()
+          const body = await res.json()
+          await route.fulfill({ response: res, json: { ...body, size: 184_000_000, documentBytes: 183_500_000, background: true } })
+        })
+      } },
     { name: 'property-owner', who: 'admin', path: `/admin/property/owners/${abroad}` },
     { name: 'stock-ownership', who: 'admin', path: `/admin/stock/${h1.id}`,
       act2: async (page) => {
@@ -366,6 +381,7 @@ async function check(browser, demo, lang) {
       const page = await context.newPage()
       const label = `${lang} ${shot.name} @${size.width}`
       try {
+        if (shot.before) await shot.before(page)
         await page.goto(demo.url + shot.path, { waitUntil: 'networkidle' })
         await page.waitForTimeout(300)
         if (shot.act2) await shot.act2(page)

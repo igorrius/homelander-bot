@@ -321,6 +321,20 @@ type PropertyRepo interface {
 
 	// PremiseStates sums up the ownership of the premises of a house (0 = community premises; nil = all) on day.
 	PremiseStates(ctx context.Context, houseID *int64, day string) (map[int64]OwnershipState, error)
+
+	// ExportOwnerships, ExportPOAs and ExportDocuments read every record and document (deleted ones too) of the
+	// premises of a house (0 = community premises; nil = all), for the audit export.
+	ExportOwnerships(ctx context.Context, houseID *int64) ([]Ownership, error)
+	ExportPOAs(ctx context.Context, houseID *int64) ([]PowerOfAttorney, error)
+	ExportDocuments(ctx context.Context, houseID *int64) ([]Document, error)
+
+	// The exports prepared in the background (design §10.5).
+	CreateExport(ctx context.Context, e *RegisterExport) error
+	UpdateExport(ctx context.Context, e *RegisterExport) error
+	ExportByToken(ctx context.Context, token string) (RegisterExport, error)
+	// ListExports returns every prepared export, newest first.
+	ListExports(ctx context.Context) ([]RegisterExport, error)
+	DeleteExport(ctx context.Context, id int64) error
 }
 
 // cleanText trims s and folds runs of whitespace inside it to one space.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"strings"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
@@ -38,6 +39,12 @@ func (r Audit) List(ctx context.Context, f domain.AuditFilter) ([]domain.AuditEn
 	}
 	if f.Target != "" {
 		where, args = where+" AND target = ?", append(args, f.Target)
+	}
+	if len(f.Actions) > 0 {
+		where += " AND action IN (?" + strings.Repeat(", ?", len(f.Actions)-1) + ")"
+		for _, a := range f.Actions {
+			args = append(args, a)
+		}
 	}
 	q := r.DB.Q(ctx)
 	var total int

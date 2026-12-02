@@ -20,6 +20,7 @@ import { AuditPage } from './pages/admin/AuditPage'
 import { ChatsPage } from './pages/admin/ChatsPage'
 import { HousePage } from './pages/admin/HousePage'
 import { PremisePage } from './pages/admin/stock/PremisePage'
+import { ExportPage } from './pages/admin/property/ExportPage'
 import { OwnerPage } from './pages/admin/property/OwnerPage'
 import { OwnersPage } from './pages/admin/property/OwnersPage'
 import { QueuePage } from './pages/admin/property/QueuePage'
@@ -91,6 +92,7 @@ export default function App() {
           <Route path="property" element={<QueuePage />} />
           <Route path="property/owners" element={<OwnersPage />} />
           <Route path="property/owners/:id" element={<OwnerPage />} />
+          <Route path="property/export" element={<ExportPage />} />
           <Route path="chats" element={<ChatsPage />} />
           <Route path="chats/labels" element={<LabelsPage />} />
           <Route path="statuses" element={<StatusesPage />} />

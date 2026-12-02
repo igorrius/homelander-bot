@@ -24,8 +24,10 @@ type AuditEntry struct {
 type AuditFilter struct {
 	TargetUserID *int64
 	Target       string // one exact target, e.g. "penalty:3"
-	Limit        int
-	Offset       int
+	// Actions keeps entries with one of these actions; empty = any.
+	Actions []string
+	Limit   int
+	Offset  int
 }
 
 // AuditRepo stores audit entries; they are never changed or deleted.
