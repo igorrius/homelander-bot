@@ -14,6 +14,7 @@ import {
   IconFileCertificate,
   IconFileText,
   IconGavel,
+  IconHammer,
   IconHistory,
   IconHome,
   IconInbox,
@@ -67,6 +68,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
   const penaltiesOn = useModuleEnabled('penalties') === true
   const pagesOn = useModuleEnabled('pages') === true
   const pollsOn = useModuleEnabled('polls') === true
+  const projectsOn = useModuleEnabled('projects') === true
   const propertyOn = useModuleEnabled('property') === true
   const pendingProperty = summary.data?.pendingProperty ?? 0
   const groups: NavGroup[] = [
@@ -87,6 +89,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
         { to: '/admin/chats', icon: IconMessages, label: t('admin.nav.chats'), badge: newChats },
         ...(feedOn ? [{ to: '/admin/modules/feed', icon: IconNews, label: t('admin.nav.feed') }] : []),
         ...(pollsOn ? [{ to: '/admin/modules/polls', icon: IconChartBar, label: t('admin.nav.polls') }] : []),
+        ...(projectsOn ? [{ to: '/admin/modules/projects', icon: IconHammer, label: t('admin.nav.projects') }] : []),
         ...(penaltiesOn ? [{ to: '/admin/modules/penalties', icon: IconGavel, label: t('admin.nav.penalties') }] : []),
         ...(pagesOn ? [{ to: '/admin/modules/pages', icon: IconFileText, label: t('admin.nav.simplePages') }] : []),
       ],

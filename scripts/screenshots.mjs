@@ -136,6 +136,12 @@ const allShots = [
       await page.getByTestId('premise-property').evaluate((el) => el.scrollIntoView({ block: 'start' }))
       await page.waitForTimeout(400)
     } },
+  // Projects: the demo makes benches (1), radiators (2), the barrier draft (3), the battery (4) and the cameras (5).
+  { name: 'admin-projects', path: '/admin/modules/projects', who: 'admin', size: desktop },
+  { name: 'admin-project', path: '/admin/modules/projects/4', who: 'admin', size: desktop },
+  { name: 'cabinet-project', path: '/my/projects/5', who: 'resident', size: phone },
+  { name: 'cabinet-project-manage', path: '/my/projects/4/manage', who: 'resident', size: desktop },
+  { name: 'site-projects', path: '/projects', who: 'guest', size: desktop },
   { name: 'rules', path: '/p/rules', who: 'guest', size: desktop },
   { name: 'cabinet-home', path: '/my', who: 'resident', size: phone },
   { name: 'cabinet-penalties', path: '/my/penalties', who: 'resident', size: phone },

@@ -106,6 +106,28 @@ func toFiles(in []PageFileInput) ([]PageFile, error) {
 	return out, nil
 }
 
+// checkModulePages refuses a root page that takes a module page's address (see
+// ModulePageNames) unless the published site already has that page.
+func (s *PageService) checkModulePages(ctx context.Context, files []PageFile) error {
+	for _, f := range files {
+		if modulePageName(f.Path) == "" {
+			continue
+		}
+		v, ok, err := s.Published(ctx)
+		if err != nil {
+			return err
+		}
+		kept := false
+		for _, pf := range v.Files {
+			kept = kept || (ok && pf.Path == f.Path)
+		}
+		if !kept {
+			return &ValidationError{Fields: map[string]string{"files": "reserved_page_name"}, Details: map[string]string{"path": f.Path}}
+		}
+	}
+	return nil
+}
+
 // checkTotals checks the whole version: files by path after the change.
 func checkTotals(sizes map[string]int) error {
 	v := validation{}
@@ -155,6 +177,9 @@ func (s *PageService) CreateDraft(ctx context.Context, in []PageFileInput, note 
 	if err != nil {
 		return PageVersion{}, err
 	}
+	if err := s.checkModulePages(ctx, files); err != nil {
+		return PageVersion{}, err
+	}
 	sizes := map[string]int{}
 	for _, f := range files {
 		sizes[f.Path] = f.Size
@@ -196,6 +221,9 @@ func (s *PageService) PutFiles(ctx context.Context, id int64, put []PageFileInpu
 	}
 	files, err := toFiles(put)
 	if err != nil {
+		return PageVersion{}, err
+	}
+	if err := s.checkModulePages(ctx, files); err != nil {
 		return PageVersion{}, err
 	}
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {

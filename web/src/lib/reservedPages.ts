@@ -6,3 +6,9 @@ export const reservedPages: readonly string[] = [
   'admin', 'login', 'register', 'oauth', 'site', 'api', 'mcp', 'healthz', 'my',
   'assets', 'telegram', 'favicon', 'robots', 'sitemap', 'p',
 ]
+
+/**
+ * Names of the app's own default pages (the Projects list at /projects): a new site page may not take one, but a
+ * site that already publishes one keeps it and wins. Keep in sync with ModulePageNames in internal/domain/page.go.
+ */
+export const modulePages: readonly string[] = ['projects']

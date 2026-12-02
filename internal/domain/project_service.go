@@ -1,0 +1,874 @@
+package domain
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// The projects module.
+const (
+	ProjectsCode          = "projects"
+	ProjectsListKey       = "projects.list" // the module's data item: published projects for the site
+	maxProjectTitle       = 120
+	maxProjectSummary     = 300
+	maxProjectDescription = 5000
+	maxPayWays            = 5
+	maxPayText            = 300
+	maxPayShort           = 200
+	maxSitePage           = 300
+	maxLinkedPolls        = 10
+	maxProjectTeam        = 30
+	maxDeleteReason       = 500
+	// DefaultCurrency is the module's currency until an admin picks another (§5.2).
+	DefaultCurrency = "UAH"
+)
+
+// ProjectsOwner is the data owner of the projects module's items.
+var ProjectsOwner = ModuleOwner(ProjectsCode)
+
+var (
+	currencyRe = regexp.MustCompile(`^[A-Z]{3}$`)
+	ibanRe     = regexp.MustCompile(`^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$`)
+	sitePathRe = regexp.MustCompile(`^/[A-Za-z0-9][A-Za-z0-9._~/-]*$`)
+)
+
+// ProjectService runs projects: admins create them and set their teams, the teams run
+// them from the cabinet, residents follow them (§8).
+type ProjectService struct {
+	R             Repos
+	Now           Clock
+	Modules       *ModuleService
+	Data          *DataService
+	Catalog       *CatalogService // stores cover images
+	I18n          Translator
+	DefaultLocale func(ctx context.Context) string
+}
+
+// Def is the projects module's registry entry.
+func (s *ProjectService) Def() ModuleDef {
+	return ModuleDef{Code: ProjectsCode, NameKey: "modules.projects.name", DescriptionKey: "modules.projects.description", DefaultEnabled: true,
+		Nav:    []ModuleNav{{Key: "projects", Path: "/my/projects", LabelKey: "cabinet.nav.projects", Icon: "project"}},
+		Ensure: s.ensure}
+}
+
+func (s *ProjectService) locale(ctx context.Context) string {
+	if s.DefaultLocale != nil {
+		return s.DefaultLocale(ctx)
+	}
+	return "uk"
+}
+
+func (s *ProjectService) audit(ctx context.Context, a Actor, action string, id int64, details map[string]any) error {
+	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action,
+		Target: ProjectTarget(id), Details: a.AuditDetails(details), IP: a.IP})
+}
+
+// ProjectSettings are the module's settings.
+type ProjectSettings struct {
+	Currency string `json:"currency"`
+}
+
+// Settings returns the module's settings with their defaults filled in.
+func (s *ProjectService) Settings(ctx context.Context) (ProjectSettings, error) {
+	out := ProjectSettings{Currency: DefaultCurrency}
+	v, err := s.Modules.Get(ctx, ProjectsCode)
+	if err != nil {
+		return out, err
+	}
+	if len(v.Settings) > 0 {
+		_ = json.Unmarshal(v.Settings, &out)
+	}
+	if out.Currency == "" {
+		out.Currency = DefaultCurrency
+	}
+	return out, nil
+}
+
+// SaveSettings stores the module's settings: the currency is a three-letter code (ISO 4217).
+func (s *ProjectService) SaveSettings(ctx context.Context, in ProjectSettings, a Actor) (ProjectSettings, error) {
+	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
+		return in, err
+	}
+	in.Currency = strings.ToUpper(strings.TrimSpace(in.Currency))
+	if !currencyRe.MatchString(in.Currency) {
+		return in, &ValidationError{Fields: map[string]string{"currency": "invalid"}}
+	}
+	raw, err := json.Marshal(in)
+	if err != nil {
+		return in, err
+	}
+	return in, s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Modules.SaveSettings(ctx, ProjectsCode, raw, a); err != nil {
+			return err
+		}
+		return s.Refresh(ctx)
+	})
+}
+
+// ProjectInput is what changes in a project; nil fields stay as they are.
+type ProjectInput struct {
+	Title, Summary, Description *string
+	Status                      *ProjectStatus
+	Scope                       *ProjectScope
+	HouseIDs, EntranceIDs       *[]int64
+	PremiseTypes                *[]PremiseType
+	// Days "YYYY-MM-DD"; "" clears.
+	PlannedStart, PlannedEnd, ActualEnd *string
+	PayWays                             *[]PayWay
+	ShowContributors, ShowExpenses      *bool
+	ShowOnSite                          *bool
+	SitePage                            *string
+	PollIDs                             *[]int64
+	// Collection is the project's own collection while it has no stages (its hidden stage).
+	Collection *StageInput
+}
+
+// fieldChange is a field's value before and after a change, for the audit.
+type fieldChange struct {
+	From any `json:"from"`
+	To   any `json:"to"`
+}
+
+// apply copies the set fields of in into p and returns what changed, by the input's JSON name.
+func (in ProjectInput) apply(p *Project) map[string]fieldChange {
+	changed := map[string]fieldChange{}
+	str := func(name string, v *string, dst *string) {
+		if v == nil {
+			return
+		}
+		if t := strings.TrimSpace(*v); t != *dst {
+			changed[name] = fieldChange{*dst, t}
+			*dst = t
+		}
+	}
+	flag := func(name string, v *bool, dst *bool) {
+		if v != nil && *v != *dst {
+			changed[name] = fieldChange{*dst, *v}
+			*dst = *v
+		}
+	}
+	idList := func(name string, v *[]int64, dst *[]int64, keepOrder bool) {
+		if v == nil {
+			return
+		}
+		ids := []int64{}
+		for _, id := range *v {
+			if !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
+		if !keepOrder {
+			slices.Sort(ids)
+		}
+		if !slices.Equal(ids, *dst) {
+			changed[name] = fieldChange{*dst, ids}
+			*dst = ids
+		}
+	}
+	str("title", in.Title, &p.Title)
+	str("summary", in.Summary, &p.Summary)
+	if in.Description != nil {
+		// Line breaks are kept; only the ends are trimmed.
+		if d := strings.TrimSpace(strings.ReplaceAll(*in.Description, "\r\n", "\n")); d != p.Description {
+			changed["description"] = fieldChange{p.Description, d}
+			p.Description = d
+		}
+	}
+	if in.Status != nil && *in.Status != p.Status {
+		changed["status"] = fieldChange{p.Status, *in.Status}
+		p.Status = *in.Status
+	}
+	if in.Scope != nil && *in.Scope != p.Scope {
+		changed["scope"] = fieldChange{p.Scope, *in.Scope}
+		p.Scope = *in.Scope
+	}
+	idList("houseIds", in.HouseIDs, &p.HouseIDs, false)
+	idList("entranceIds", in.EntranceIDs, &p.EntranceIDs, false)
+	idList("pollIds", in.PollIDs, &p.PollIDs, true)
+	// A scope keeps only its own list.
+	if p.Scope != ScopeHouses && len(p.HouseIDs) > 0 {
+		changed["houseIds"] = fieldChange{p.HouseIDs, []int64{}}
+		p.HouseIDs = []int64{}
+	}
+	if p.Scope != ScopeEntrances && len(p.EntranceIDs) > 0 {
+		changed["entranceIds"] = fieldChange{p.EntranceIDs, []int64{}}
+		p.EntranceIDs = []int64{}
+	}
+	if in.PremiseTypes != nil {
+		types := []PremiseType{}
+		for _, t := range PremiseTypes { // known types in their order; unknown ones are kept to be refused
+			if slices.Contains(*in.PremiseTypes, t) {
+				types = append(types, t)
+			}
+		}
+		for _, t := range *in.PremiseTypes {
+			if !t.Valid() && !slices.Contains(types, t) {
+				types = append(types, t)
+			}
+		}
+		if !slices.Equal(types, p.PremiseTypes) {
+			changed["premiseTypes"] = fieldChange{p.PremiseTypes, types}
+			p.PremiseTypes = types
+		}
+	}
+	str("plannedStart", in.PlannedStart, &p.PlannedStart)
+	str("plannedEnd", in.PlannedEnd, &p.PlannedEnd)
+	str("actualEnd", in.ActualEnd, &p.ActualEnd)
+	if in.PayWays != nil {
+		ways := make([]PayWay, 0, len(*in.PayWays))
+		for _, w := range *in.PayWays {
+			ways = append(ways, w.normalized())
+		}
+		if !slices.Equal(ways, p.PayWays) {
+			changed["payWays"] = fieldChange{p.PayWays, ways}
+			p.PayWays = ways
+		}
+	}
+	flag("showContributors", in.ShowContributors, &p.ShowContributors)
+	flag("showExpenses", in.ShowExpenses, &p.ShowExpenses)
+	flag("showOnSite", in.ShowOnSite, &p.ShowOnSite)
+	str("sitePage", in.SitePage, &p.SitePage)
+	return changed
+}
+
+// normalized trims a way to pay and keeps only its kind's fields.
+func (w PayWay) normalized() PayWay {
+	out := PayWay{Kind: w.Kind}
+	switch w.Kind {
+	case PayJar:
+		out.URL = strings.TrimSpace(w.URL)
+	case PayAccount:
+		out.Recipient = strings.TrimSpace(w.Recipient)
+		out.IBAN = strings.ToUpper(strings.Join(strings.Fields(w.IBAN), ""))
+		out.Purpose = strings.TrimSpace(w.Purpose)
+	default:
+		out.Text = strings.TrimSpace(w.Text)
+	}
+	return out
+}
+
+func textLen(v validation, field, s string, limit int, required bool) {
+	switch n := utf8.RuneCountInString(s); {
+	case n == 0 && required:
+		v.add(field, "required")
+	case n > limit:
+		v.add(field, "too_long")
+	}
+}
+
+// webURL reports whether s is an absolute http(s) address with a host.
+func webURL(s string, httpsOnly bool) bool {
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	return u.Scheme == "https" || (!httpsOnly && u.Scheme == "http")
+}
+
+// checkPayWays validates the ways to pay; errors name the entry: "payWays.1.iban".
+func checkPayWays(v validation, ways []PayWay) {
+	if len(ways) > maxPayWays {
+		v.add("payWays", "too_many")
+	}
+	for i, w := range ways {
+		f := "payWays." + strconv.Itoa(i) + "."
+		switch w.Kind {
+		case PayJar:
+			if w.URL == "" {
+				v.add(f+"url", "required")
+			} else if len(w.URL) > maxPayText || !webURL(w.URL, false) {
+				v.add(f+"url", "invalid")
+			}
+		case PayAccount:
+			textLen(v, f+"recipient", w.Recipient, maxProjectTitle, true)
+			if w.IBAN == "" {
+				v.add(f+"iban", "required")
+			} else if !ibanRe.MatchString(w.IBAN) {
+				v.add(f+"iban", "invalid")
+			}
+			textLen(v, f+"purpose", w.Purpose, maxPayShort, false)
+		case PayCash:
+			textLen(v, f+"text", w.Text, maxPayShort, true)
+		case PayOther:
+			textLen(v, f+"text", w.Text, maxPayText, true)
+		default:
+			v.add(f+"kind", "invalid")
+		}
+	}
+}
+
+// checkSitePage accepts "", a site path ("/cameras") or an https address.
+func checkSitePage(s string) bool {
+	if s == "" {
+		return true
+	}
+	if len(s) > maxSitePage {
+		return false
+	}
+	if strings.HasPrefix(s, "/") {
+		return sitePathRe.MatchString(s) && !strings.Contains(s, "//") && !strings.Contains(s, "..")
+	}
+	return webURL(s, true)
+}
+
+// check validates a project; changed are the fields being changed (nil: all), so a house
+// archived or a poll turned draft since does not block other edits.
+func (s *ProjectService) check(ctx context.Context, p *Project, changed map[string]fieldChange) error {
+	v := validation{}
+	touched := func(name string) bool {
+		if changed == nil {
+			return true
+		}
+		_, ok := changed[name]
+		return ok
+	}
+	textLen(v, "title", p.Title, maxProjectTitle, true)
+	textLen(v, "summary", p.Summary, maxProjectSummary, false)
+	textLen(v, "description", p.Description, maxProjectDescription, false)
+	if !p.Status.Valid() {
+		v.add("status", "invalid")
+	}
+	if !p.Scope.Valid() {
+		v.add("scope", "invalid")
+	}
+	if p.Scope == ScopeHouses && len(p.HouseIDs) == 0 {
+		v.add("houseIds", "required")
+	}
+	if p.Scope == ScopeEntrances && len(p.EntranceIDs) == 0 {
+		v.add("entranceIds", "required")
+	}
+	if touched("houseIds") {
+		for _, id := range p.HouseIDs {
+			h, err := s.R.Houses.Get(ctx, id)
+			if errors.Is(err, ErrNotFound) || (err == nil && h.Archived) {
+				v.add("houseIds", "invalid")
+			} else if err != nil {
+				return err
+			}
+		}
+	}
+	if touched("entranceIds") {
+		for _, id := range p.EntranceIDs {
+			if _, err := s.R.Entrances.Get(ctx, id); errors.Is(err, ErrNotFound) {
+				v.add("entranceIds", "invalid")
+			} else if err != nil {
+				return err
+			}
+		}
+	}
+	if len(p.PremiseTypes) == 0 {
+		v.add("premiseTypes", "required")
+	}
+	for _, t := range p.PremiseTypes {
+		if !t.Valid() {
+			v.add("premiseTypes", "invalid")
+		}
+	}
+	for _, d := range []struct {
+		name, day string
+	}{{"plannedStart", p.PlannedStart}, {"plannedEnd", p.PlannedEnd}, {"actualEnd", p.ActualEnd}} {
+		if d.day != "" {
+			if _, err := ParseDay(d.day); err != nil {
+				v.add(d.name, "invalid")
+			}
+		}
+	}
+	if p.PlannedStart != "" && p.PlannedEnd != "" && p.PlannedEnd < p.PlannedStart {
+		v.add("plannedEnd", "before_start")
+	}
+	checkPayWays(v, p.PayWays)
+	if !checkSitePage(p.SitePage) {
+		v.add("sitePage", "invalid")
+	}
+	if len(p.PollIDs) > maxLinkedPolls {
+		v.add("pollIds", "too_many")
+	}
+	if touched("pollIds") {
+		for _, id := range p.PollIDs {
+			poll, err := s.R.Polls.Get(ctx, id)
+			if errors.Is(err, ErrNotFound) || (err == nil && poll.State == PollDraft) {
+				v.add("pollIds", "invalid")
+			} else if err != nil {
+				return err
+			}
+		}
+	}
+	return v.err()
+}
+
+// Create adds a draft project for the whole community, apartments and non-residential
+// premises, shown on the site once published. Admins only.
+func (s *ProjectService) Create(ctx context.Context, in ProjectInput, u User, a Actor) (Project, error) {
+	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
+		return Project{}, err
+	}
+	if !u.IsAdmin {
+		return Project{}, ErrForbidden
+	}
+	now := s.Now()
+	p := Project{Status: ProjectIdea, Scope: ScopeCommunity, HouseIDs: []int64{}, EntranceIDs: []int64{}, PollIDs: []int64{},
+		PremiseTypes: slices.Clone(DefaultVotingTypes), PayWays: []PayWay{}, ShowOnSite: true,
+		CreatedBy: a.UserID, UpdatedBy: a.UserID, CreatedAt: now, UpdatedAt: now}
+	in.Collection = nil
+	in.apply(&p)
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		if err := s.check(ctx, &p, nil); err != nil {
+			return err
+		}
+		if err := s.R.Projects.Create(ctx, &p); err != nil {
+			return err
+		}
+		hidden := ProjectStage{ProjectID: p.ID, Hidden: true, Status: ProjectIdea, Suggest: SuggestNone, CreatedAt: now, UpdatedAt: now}
+		if err := s.R.Projects.CreateStage(ctx, &hidden); err != nil {
+			return err
+		}
+		return s.audit(ctx, a, ActProjectCreated, p.ID, map[string]any{"title": p.Title})
+	})
+	return p, err
+}
+
+// ProjectDetail is a project with its stages (the hidden one included), team and the
+// number of premises that count for it.
+type ProjectDetail struct {
+	Project
+	Stages  []ProjectStage
+	Team    []TeamMember
+	Counted int
+	Access  ProjectAccess
+}
+
+// VisibleStages are the stages people see: none while the project has only its hidden one.
+func (d ProjectDetail) VisibleStages() []ProjectStage {
+	out := []ProjectStage{}
+	for _, st := range d.Stages {
+		if !st.Hidden {
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
+// HiddenStage is the project's own stage while it has no stages; nil once it has some.
+func (d ProjectDetail) HiddenStage() *ProjectStage {
+	for i := range d.Stages {
+		if d.Stages[i].Hidden {
+			return &d.Stages[i]
+		}
+	}
+	return nil
+}
+
+// AllStagesFinished reports whether the project has stages and every one is Done or Cancelled.
+func (d ProjectDetail) AllStagesFinished() bool {
+	vis := d.VisibleStages()
+	for _, st := range vis {
+		if !st.Status.Finished() {
+			return false
+		}
+	}
+	return len(vis) > 0
+}
+
+// Counted returns how many premises count for the project (§4.2).
+func (s *ProjectService) Counted(ctx context.Context, p Project) (int, error) {
+	return s.R.Projects.CountPremises(ctx, p.Scope, p.HouseIDs, p.EntranceIDs, p.PremiseTypes)
+}
+
+func (s *ProjectService) detail(ctx context.Context, p Project, acc ProjectAccess) (ProjectDetail, error) {
+	d := ProjectDetail{Project: p, Access: acc}
+	var err error
+	if d.Stages, err = s.R.Projects.Stages(ctx, p.ID); err != nil {
+		return d, err
+	}
+	if d.Team, err = s.R.Projects.Team(ctx, p.ID); err != nil {
+		return d, err
+	}
+	d.Counted, err = s.Counted(ctx, p)
+	return d, err
+}
+
+// Get returns a project as u may see it, with what u may do.
+func (s *ProjectService) Get(ctx context.Context, id int64, u User) (ProjectDetail, error) {
+	p, acc, err := s.authorize(ctx, id, u, OpProjectView)
+	if err != nil {
+		return ProjectDetail{}, err
+	}
+	return s.detail(ctx, p, acc)
+}
+
+// Project tabs.
+const (
+	ProjectTabActive   = "active"
+	ProjectTabFinished = "finished"
+	ProjectTabDrafts   = "drafts"
+)
+
+func tabStatuses(tab string) []ProjectStatus {
+	if tab == ProjectTabFinished {
+		return []ProjectStatus{ProjectDone, ProjectCancelled}
+	}
+	return []ProjectStatus{ProjectIdea, ProjectPreparation, ProjectExecution}
+}
+
+// List returns the published projects of a tab ("active" or "finished") for the cabinet:
+// residents and admins only.
+func (s *ProjectService) List(ctx context.Context, tab string, u User, limit, offset int) ([]ProjectDetail, int, error) {
+	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
+		return nil, 0, err
+	}
+	if !u.IsResident && !u.IsAdmin {
+		return nil, 0, ErrResidentsOnly
+	}
+	yes := true
+	list, total, err := s.R.Projects.List(ctx, ProjectFilter{Statuses: tabStatuses(tab), Published: &yes, Limit: limit, Offset: offset})
+	if err != nil {
+		return nil, 0, err
+	}
+	out, err := s.details(ctx, list, u)
+	return out, total, err
+}
+
+func (s *ProjectService) details(ctx context.Context, list []Project, u User) ([]ProjectDetail, error) {
+	out := make([]ProjectDetail, 0, len(list))
+	for _, p := range list {
+		acc, err := s.access(ctx, p, u)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.detail(ctx, p, acc)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+// AdminList returns an admin's tab: "drafts", "active" (published) or "finished" (published).
+func (s *ProjectService) AdminList(ctx context.Context, tab string, u User, limit, offset int) ([]ProjectDetail, int, error) {
+	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
+		return nil, 0, err
+	}
+	if !u.IsAdmin {
+		return nil, 0, ErrForbidden
+	}
+	f := ProjectFilter{Limit: limit, Offset: offset}
+	published := tab != ProjectTabDrafts
+	f.Published = &published
+	if published {
+		f.Statuses = tabStatuses(tab)
+	}
+	list, total, err := s.R.Projects.List(ctx, f)
+	if err != nil {
+		return nil, 0, err
+	}
+	out, err := s.details(ctx, list, u)
+	return out, total, err
+}
+
+// Mine returns the projects u manages: every project for an admin, the projects of
+// their teams for anyone else; drafts included, newest first.
+func (s *ProjectService) Mine(ctx context.Context, u User) ([]ProjectDetail, error) {
+	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
+		return nil, err
+	}
+	if u.Status != StatusActive {
+		return []ProjectDetail{}, nil
+	}
+	f := ProjectFilter{}
+	if !u.IsAdmin {
+		teams, err := s.R.Projects.TeamOf(ctx, u.ID)
+		if err != nil {
+			return nil, err
+		}
+		f.IDs = []int64{}
+		for id := range teams {
+			f.IDs = append(f.IDs, id)
+		}
+	}
+	list, _, err := s.R.Projects.List(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	return s.details(ctx, list, u)
+}
+
+// ManagesAny reports whether u may manage at least one project (admins always).
+func (s *ProjectService) ManagesAny(ctx context.Context, u User) (bool, error) {
+	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
+		return false, err
+	}
+	if u.Status != StatusActive {
+		return false, nil
+	}
+	if u.IsAdmin {
+		return true, nil
+	}
+	teams, err := s.R.Projects.TeamOf(ctx, u.ID)
+	return len(teams) > 0, err
+}
+
+// Update changes a project: the "Project" tick or an admin. A Done or Cancelled
+// project changes only by an admin. The project's own collection (Collection) can be
+// set only while it has no stages.
+func (s *ProjectService) Update(ctx context.Context, id int64, in ProjectInput, u User, a Actor) (ProjectDetail, error) {
+	var out ProjectDetail
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		p, acc, err := s.authorize(ctx, id, u, OpProjectEdit)
+		if err != nil {
+			return err
+		}
+		changed := in.apply(&p)
+		statusChange, statusChanged := changed["status"]
+		delete(changed, "status")
+		if statusChanged && p.Status == ProjectDone && p.ActualEnd == "" {
+			p.ActualEnd = Day(s.Now())
+			changed["actualEnd"] = fieldChange{"", p.ActualEnd}
+		}
+		if err := s.check(ctx, &p, changed); err != nil {
+			return err
+		}
+		if len(changed) > 0 || statusChanged {
+			p.UpdatedBy, p.UpdatedAt = a.UserID, s.Now()
+			if err := s.R.Projects.Update(ctx, &p); err != nil {
+				return err
+			}
+		}
+		if len(changed) > 0 {
+			if err := s.audit(ctx, a, ActProjectUpdated, p.ID, map[string]any{"changes": changed}); err != nil {
+				return err
+			}
+		}
+		if statusChanged {
+			if err := s.audit(ctx, a, ActProjectStatusChanged, p.ID, map[string]any{"from": statusChange.From, "to": statusChange.To}); err != nil {
+				return err
+			}
+		}
+		if in.Collection != nil {
+			if err := s.updateHidden(ctx, p, *in.Collection, a); err != nil {
+				return err
+			}
+		}
+		if out, err = s.detail(ctx, p, acc); err != nil {
+			return err
+		}
+		return s.Refresh(ctx)
+	})
+	return out, err
+}
+
+// Publish makes a draft visible to residents (and the site). Admins only.
+func (s *ProjectService) Publish(ctx context.Context, id int64, u User, a Actor) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		p, _, err := s.authorize(ctx, id, u, OpProjectAdmin)
+		if err != nil {
+			return err
+		}
+		if p.Published() {
+			return ErrConflict
+		}
+		if err := s.check(ctx, &p, map[string]fieldChange{}); err != nil {
+			return err
+		}
+		now := s.Now()
+		p.PublishedAt, p.UpdatedBy, p.UpdatedAt = &now, a.UserID, now
+		if err := s.R.Projects.Update(ctx, &p); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, a, ActProjectPublished, p.ID, map[string]any{"title": p.Title}); err != nil {
+			return err
+		}
+		return s.Refresh(ctx)
+	})
+}
+
+// Delete removes a project. A published one needs a reason. Admins only. (From step 2 it
+// is refused while the project has confirmed contributions: cancel it instead.)
+func (s *ProjectService) Delete(ctx context.Context, id int64, reason string, u User, a Actor) error {
+	reason = strings.TrimSpace(reason)
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		p, _, err := s.authorize(ctx, id, u, OpProjectAdmin)
+		if err != nil {
+			return err
+		}
+		v := validation{}
+		textLen(v, "reason", reason, maxDeleteReason, p.Published())
+		if err := v.err(); err != nil {
+			return err
+		}
+		if err := s.R.Projects.Delete(ctx, p.ID); err != nil {
+			return err
+		}
+		details := map[string]any{"title": p.Title, "published": p.Published()}
+		if reason != "" {
+			details["reason"] = reason
+		}
+		if err := s.audit(ctx, a, ActProjectDeleted, p.ID, details); err != nil {
+			return err
+		}
+		return s.Refresh(ctx)
+	})
+}
+
+// Reopen sets a Done or Cancelled project back to Idea, Preparation or Execution. Admins only.
+func (s *ProjectService) Reopen(ctx context.Context, id int64, status ProjectStatus, u User, a Actor) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		p, _, err := s.authorize(ctx, id, u, OpProjectAdmin)
+		if err != nil {
+			return err
+		}
+		if !p.Status.Finished() {
+			return ErrConflict
+		}
+		if !status.Valid() || status.Finished() {
+			return &ValidationError{Fields: map[string]string{"status": "invalid"}}
+		}
+		from := p.Status
+		p.Status, p.UpdatedBy, p.UpdatedAt = status, a.UserID, s.Now()
+		if err := s.R.Projects.Update(ctx, &p); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, a, ActProjectStatusChanged, p.ID, map[string]any{"from": from, "to": status, "reopened": true}); err != nil {
+			return err
+		}
+		return s.Refresh(ctx)
+	})
+}
+
+// SetTeam makes a project's team exactly these members: active users with at least one
+// tick. Admins only (§8).
+func (s *ProjectService) SetTeam(ctx context.Context, id int64, members []TeamMember, u User, a Actor) ([]TeamMember, error) {
+	var out []TeamMember
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		p, _, err := s.authorize(ctx, id, u, OpProjectAdmin)
+		if err != nil {
+			return err
+		}
+		old, err := s.R.Projects.Team(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		since := map[int64]TeamMember{}
+		for _, m := range old {
+			since[m.UserID] = m
+		}
+		v := validation{}
+		if len(members) > maxProjectTeam {
+			v.add("members", "too_many")
+		}
+		now := s.Now()
+		seen := map[int64]bool{}
+		next := []TeamMember{}
+		for _, m := range members {
+			if seen[m.UserID] {
+				continue
+			}
+			seen[m.UserID] = true
+			if !m.Perms.Any() {
+				v.add("members", "no_permissions")
+				continue
+			}
+			usr, err := s.R.Users.Get(ctx, m.UserID)
+			if errors.Is(err, ErrNotFound) || (err == nil && usr.Status != StatusActive) {
+				v.add("members", "invalid")
+				continue
+			} else if err != nil {
+				return err
+			}
+			nm := TeamMember{ProjectID: p.ID, UserID: m.UserID, Perms: m.Perms, AddedBy: a.UserID, AddedAt: now}
+			if was, ok := since[m.UserID]; ok {
+				nm.AddedBy, nm.AddedAt = was.AddedBy, was.AddedAt
+			}
+			next = append(next, nm)
+		}
+		if err := v.err(); err != nil {
+			return err
+		}
+		slices.SortFunc(next, func(x, y TeamMember) int { return int(x.UserID - y.UserID) })
+		if teamEqual(old, next) {
+			out = next
+			return nil
+		}
+		if err := s.R.Projects.SetTeam(ctx, p.ID, next); err != nil {
+			return err
+		}
+		type entry struct {
+			User int64 `json:"user"`
+			ProjectPerms
+		}
+		list := func(ms []TeamMember) []entry {
+			out := make([]entry, 0, len(ms))
+			for _, m := range ms {
+				out = append(out, entry{m.UserID, m.Perms})
+			}
+			return out
+		}
+		out = next
+		return s.audit(ctx, a, ActProjectTeamChanged, p.ID, map[string]any{"before": list(old), "after": list(next)})
+	})
+	return out, err
+}
+
+func teamEqual(a, b []TeamMember) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].UserID != b[i].UserID || a[i].Perms != b[i].Perms {
+			return false
+		}
+	}
+	return true
+}
+
+// SetCover stores an image as the project's cover; nil data removes the cover.
+func (s *ProjectService) SetCover(ctx context.Context, id int64, data []byte, u User, a Actor) (Project, error) {
+	var p Project
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if p, _, err = s.authorize(ctx, id, u, OpProjectEdit); err != nil {
+			return err
+		}
+		from := p.CoverAssetID
+		if data == nil {
+			if p.CoverAssetID == nil {
+				return nil
+			}
+			p.CoverAssetID = nil
+		} else {
+			as, err := s.Catalog.UploadImage(ctx, data, a)
+			if err != nil {
+				return err
+			}
+			p.CoverAssetID = &as.ID
+		}
+		p.UpdatedBy, p.UpdatedAt = a.UserID, s.Now()
+		if err := s.R.Projects.Update(ctx, &p); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, a, ActProjectUpdated, p.ID, map[string]any{"changes": map[string]fieldChange{"cover": {from, p.CoverAssetID}}}); err != nil {
+			return err
+		}
+		return s.Refresh(ctx)
+	})
+	return p, err
+}
+
+// Cover returns the cover image of a project u may see.
+func (s *ProjectService) Cover(ctx context.Context, id int64, u User) (Asset, error) {
+	p, _, err := s.authorize(ctx, id, u, OpProjectView)
+	if err != nil {
+		return Asset{}, err
+	}
+	if p.CoverAssetID == nil {
+		return Asset{}, ErrNotFound
+	}
+	return s.R.Site.GetAsset(ctx, *p.CoverAssetID)
+}

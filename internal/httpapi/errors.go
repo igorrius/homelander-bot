@@ -52,6 +52,8 @@ func writeDomainError(w http.ResponseWriter, log *slog.Logger, err error) {
 		WriteError(w, http.StatusConflict, "first_admin")
 	case errors.Is(err, domain.ErrPollClosed):
 		WriteError(w, http.StatusConflict, "poll_closed")
+	case errors.Is(err, domain.ErrProjectFinished):
+		WriteError(w, http.StatusConflict, "project_finished")
 	case errors.Is(err, domain.ErrConflict):
 		WriteError(w, http.StatusConflict, "conflict")
 	case errors.Is(err, domain.ErrForbidden):

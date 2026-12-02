@@ -1,0 +1,243 @@
+import { Anchor, Button, Card, Center, Container, Group, Image, Loader, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { Link, useParams } from 'react-router'
+import { api, ApiError } from '../../api/client'
+import type { PayWay, ProjectStatus } from '../../api/projects'
+import { useMe, useSite } from '../../api/public'
+import { useMyData, type PublicItem } from '../../api/publicData'
+import { BackLink } from '../../components/BackLink'
+import { PayWays, ProjectProgress, ProjectStatusBadge } from '../../components/ProjectParts'
+import { useDays } from '../../lib/projects'
+import { SiteHeader } from '../../components/SiteHeader'
+import { VersionFooter } from '../../components/VersionFooter'
+import { useLocalized } from '../../lib/localized'
+import { toMinor } from '../../lib/money'
+import { NotFoundPage } from '../NotFoundPage'
+import { SitePageRoute } from '../SitePageRoute'
+
+/** One row of projects.list as the site reads it: amounts in currency units, stages and ways to pay as JSON text. */
+export interface PublicProject {
+  id: number
+  title: string
+  summary: string
+  description: string
+  status: ProjectStatus
+  scope: string
+  cover?: string
+  planned_start?: string
+  planned_end?: string
+  actual_end?: string
+  currency: string
+  target?: number
+  collected: number
+  counted: number
+  stages: string
+  pay_ways: string
+  page: string
+}
+
+interface PublicStage {
+  title: string
+  status: ProjectStatus
+  target: number | null
+}
+
+const parse = <T,>(s: string | undefined, fallback: T): T => {
+  try {
+    return s ? (JSON.parse(s) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+/**
+ * projects.list as this visitor may read it: public items for anyone, residents items for signed-in residents
+ * (§10). undefined while loading, null when the visitor may not read it.
+ */
+function useProjectsList(): { rows: PublicProject[] | null | undefined; signedIn: boolean } {
+  const me = useMe()
+  const signedIn = !!me.data
+  const mine = useMyData(me.data?.id)
+  const guest = useQuery({
+    queryKey: ['publicData', 'projects.list'],
+    queryFn: async () => {
+      try {
+        return await api<PublicItem>('/public/data/projects.list')
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return null
+        throw err
+      }
+    },
+    enabled: me.isSuccess && !signedIn,
+    staleTime: 60_000,
+  })
+  if (me.isPending) return { rows: undefined, signedIn }
+  const item = signedIn ? (mine.data ? (mine.data['projects.list'] ?? null) : mine.isError ? null : undefined)
+    : guest.data !== undefined ? guest.data : guest.isError ? null : undefined
+  if (item === undefined || item === null) return { rows: item, signedIn }
+  return { rows: item.kind === 'table' ? (item.rows as unknown as PublicProject[]) : null, signedIn }
+}
+
+const finished = (s: ProjectStatus) => s === 'done' || s === 'cancelled'
+
+function Frame({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation()
+  const site = useSite()
+  const text = useLocalized()
+  return (
+    <>
+      <SiteHeader title={text(site.data?.communityName) || t('home.title')} />
+      <Container size="lg" py="xl">
+        {children}
+        <Center mt="xl"><VersionFooter /></Center>
+      </Container>
+    </>
+  )
+}
+
+/** Why the list is not here: residents only (with a login link), or not shown at all. */
+function Unavailable({ signedIn }: { signedIn: boolean }) {
+  const { t } = useTranslation()
+  if (signedIn) return <NotFoundPage />
+  return (
+    <Frame>
+      <Card withBorder maw={560}>
+        <Stack gap="sm">
+          <Text>{t('projects.site.residentsOnly')}</Text>
+          <Group><Button component={Link} to={`/login?next=${encodeURIComponent(location.pathname)}`}>{t('projects.site.login')}</Button></Group>
+        </Stack>
+      </Card>
+    </Frame>
+  )
+}
+
+function PageLink({ p, children }: { p: PublicProject; children: React.ReactNode }) {
+  return p.page.startsWith('/') ? <Anchor component={Link} to={p.page} c="inherit" underline="never">{children}</Anchor>
+    : <Anchor href={p.page} target="_blank" rel="noopener noreferrer" c="inherit" underline="never">{children}</Anchor>
+}
+
+function PublicCard({ p }: { p: PublicProject }) {
+  return (
+    <PageLink p={p}>
+      <Card withBorder h="100%" data-testid={`public-project-${p.id}`}>
+        {p.cover && <Card.Section mb="sm"><Image src={p.cover} h={160} alt="" fit="cover" /></Card.Section>}
+        <Stack gap={6}>
+          <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
+            <Text fw={600} style={{ minWidth: 0 }}>{p.title}</Text>
+            <ProjectStatusBadge status={p.status} />
+          </Group>
+          {p.summary && <Text size="sm" lineClamp={3}>{p.summary}</Text>}
+          <Text size="xs" c="dimmed">{p.scope}</Text>
+          {(p.target || p.collected > 0) && (
+            <ProjectProgress collected={toMinor(p.collected)} target={p.target ? toMinor(p.target) : null} currency={p.currency} size="sm" />
+          )}
+        </Stack>
+      </Card>
+    </PageLink>
+  )
+}
+
+function Group2({ title, rows }: { title: string; rows: PublicProject[] }) {
+  if (rows.length === 0) return null
+  return (
+    <Stack gap="sm">
+      <Title order={2} size="h3">{title}</Title>
+      <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="md">
+        {rows.map((p) => <PublicCard key={p.id} p={p} />)}
+      </SimpleGrid>
+    </Stack>
+  )
+}
+
+/** /projects: the site's own page of that name, else our default list (§10). */
+export function ProjectsSiteRoute() {
+  const site = useSite()
+  if (site.data?.pages?.includes('/projects')) return <SitePageRoute page="projects" />
+  return <ProjectsList />
+}
+
+function ProjectsList() {
+  const { t } = useTranslation()
+  const { rows, signedIn } = useProjectsList()
+  if (rows === null) return <Unavailable signedIn={signedIn} />
+  return (
+    <Frame>
+      <Stack gap="xl">
+        <Stack gap={4}>
+          <Title order={1}>{t('projects.site.title')}</Title>
+          <Text c="dimmed">{t('projects.site.subtitle')}</Text>
+        </Stack>
+        {rows === undefined ? <Loader /> : rows.length === 0 ? <Text c="dimmed">{t('projects.site.none')}</Text> : (
+          <>
+            <Group2 title={t('cabinet.projects.tabs.active')} rows={rows.filter((p) => !finished(p.status))} />
+            <Group2 title={t('cabinet.projects.tabs.finished')} rows={rows.filter((p) => finished(p.status))} />
+          </>
+        )}
+      </Stack>
+    </Frame>
+  )
+}
+
+/** /projects/<id>: one project from projects.list, only what the public may see (§6). */
+export function PublicProjectPage() {
+  const { t } = useTranslation()
+  const { id } = useParams()
+  const { rows, signedIn } = useProjectsList()
+  const { range, day } = useDays()
+  if (rows === null) return <Unavailable signedIn={signedIn} />
+  if (rows === undefined) return <Frame><Loader /></Frame>
+  const p = rows.find((r) => String(r.id) === id)
+  if (!p) return <NotFoundPage />
+  const stages = parse<PublicStage[]>(p.stages, [])
+  const ways = parse<PayWay[]>(p.pay_ways, [])
+  const planned = range(p.planned_start ?? '', p.planned_end ?? '')
+  return (
+    <Frame>
+      <Stack gap="lg" maw={760}>
+        <BackLink to="/projects">{t('projects.site.back')}</BackLink>
+        <Stack gap="xs">
+          <Group justify="space-between" align="flex-start" gap="sm">
+            <Title order={1} style={{ minWidth: 0, flex: '1 1 240px' }}>{p.title}</Title>
+            <ProjectStatusBadge status={p.status} />
+          </Group>
+          {p.summary && <Text size="lg">{p.summary}</Text>}
+          <Text size="sm" c="dimmed">
+            {[t('projects.forWhom', { scope: p.scope }), planned && t('projects.dates.planned', { dates: planned }),
+              p.actual_end && t('projects.dates.finished', { date: day(p.actual_end) })].filter(Boolean).join(' · ')}
+          </Text>
+        </Stack>
+        {p.cover && <Image src={p.cover} radius="md" mah={320} fit="cover" alt="" />}
+        <Card withBorder>
+          <Stack gap="sm">
+            <ProjectProgress collected={toMinor(p.collected)} target={p.target ? toMinor(p.target) : null} currency={p.currency} />
+            <Text size="sm" c="dimmed">{t('projects.counted', { count: p.counted })}</Text>
+          </Stack>
+        </Card>
+        {p.description && <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{p.description}</Text>}
+        {stages.length > 0 && (
+          <Card withBorder data-testid="public-stages">
+            <Stack gap="sm">
+              <Text fw={600}>{t('projects.stages')}</Text>
+              {stages.map((s, i) => (
+                <Group key={i} justify="space-between" gap="sm" wrap="nowrap">
+                  <Text style={{ minWidth: 0 }}>{i + 1}. {s.title}</Text>
+                  <ProjectStatusBadge status={s.status} size="sm" />
+                </Group>
+              ))}
+            </Stack>
+          </Card>
+        )}
+        {ways.length > 0 && (
+          <Card withBorder>
+            <Stack gap="sm">
+              <Text fw={600}>{t('projects.howToPay')}</Text>
+              <PayWays ways={ways} />
+            </Stack>
+          </Card>
+        )}
+        {signedIn && <Anchor component={Link} to={`/my/projects/${p.id}`}>{t('projects.site.openInCabinet')}</Anchor>}
+      </Stack>
+    </Frame>
+  )
+}

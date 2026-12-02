@@ -111,7 +111,9 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	property := &domain.PropertyService{R: r, Now: clock, Modules: modules, Store: docstore.New(t.TempDir()), Location: time.UTC,
 		Exports: docstore.NewExports(filepath.Join(t.TempDir(), "exports")),
 		Limits:  limits, Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://example.com"}
-	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def(), property.Def()}
+	catalog := &domain.CatalogService{R: r, Now: clock, Locales: locs, HousesChanged: stock.Refresh}
+	projects := &domain.ProjectService{R: r, Now: clock, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: defLocale}
+	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -128,7 +130,8 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Chats:       &domain.ChatService{R: r, Now: clock, Messengers: domain.Messengers{"telegram": e.msgr}, Log: silent, LeaveGrace: 2 * time.Minute},
 		Labels:      &domain.LabelService{R: r, Now: clock},
 		Notifier:    notifier,
-		Catalog:     &domain.CatalogService{R: r, Now: clock, Locales: locs, HousesChanged: stock.Refresh},
+		Catalog:     catalog,
+		Projects:    projects,
 		Stock:       stock,
 		Property:    property,
 		Data:        data,

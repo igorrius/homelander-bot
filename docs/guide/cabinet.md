@@ -18,7 +18,7 @@ again without being asked for the phone or getting a new code.
 ## What residents see
 
 On a wide screen the sections are in a sidebar, on a phone in a bottom bar: **My home** and the
-sections of modules that are on (**News** from the feed, **Polls**).
+sections of modules that are on (**News** from the feed, **Polls**, **Projects**).
 
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-dark.webp){.shot .phone .dark-only}
@@ -78,6 +78,24 @@ hour, 20 a day and 10 waiting at once.
 
 **My penalties** lists the person's penalties with status, end and reason, and lets them
 [appeal](penalties.md#appeals).
+
+## Projects
+
+While the [Projects](projects.md) module is on, the **Projects** section has three tabs:
+
+- **Active** (Idea, Preparation, Execution) and **Finished** (Done, Cancelled): published projects,
+  for residents and admins. Every resident sees every published project, also one for another house.
+- **My projects**: for the people in a project's team, with their drafts too. Admins see every
+  project here. A team member who is not a resident sees only this tab.
+
+A **project page** shows the status, cover, summary and description, who it is for, the dates, the
+target and what is collected, the stages with their status and target, the ways to pay (an IBAN has
+a copy button), linked polls, the team's names with what each does ("money", "work", "project"), and
+a link to the project's own site page when it has one.
+
+Team members and admins also see **Manage**. It opens only the parts the person's
+[ticks](projects.md#the-team) allow: a lead changes everything, someone with only **Work** sets the
+stages' statuses.
 
 ## Languages
 

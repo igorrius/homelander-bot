@@ -1,4 +1,4 @@
-// Layout check: opens the housing stock and property pages (and the pages that show premises) on the demo
+// Layout check: opens the housing stock, property and projects pages (and the pages that show premises) on the demo
 // community at 1280 and 375 px wide, saves a screenshot of each, and fails when
 //   - the page scrolls sideways, or
 //   - an element sticks out of its card (anything inside a box that scrolls or clips is fine:
@@ -8,7 +8,8 @@
 //   make layout                       # builds the binary first
 //   node scripts/layout-check.mjs     # with ./homelander already built
 //
-// Output: layout-check/<lang>/<name>-<width>.png. LANGS=uk,en (default both); PW_CHANNEL=chrome
+// Output: layout-check/<lang>/<name>-<width>.png. LANGS=uk,en (default both); ONLY=<regexp> checks only the shots
+// whose name matches; PW_CHANNEL=chrome
 // uses the installed Google Chrome instead of Playwright's Chromium. Exits 1 on any problem.
 
 import { spawn } from 'node:child_process'
@@ -109,6 +110,12 @@ async function shotsFor(demo, lang) {
   }
   const polls = await api(demo, '/admin/polls?tab=open')
   const poll = polls.items?.[0]?.id ?? 2
+  // Projects (demo): the battery in two stages led by the demo resident, the cameras with three ways to pay
+  // where the resident does the work, a draft barrier.
+  const active = (await api(demo, '/admin/projects?tab=active')).items
+  const battery = active.find((p) => p.stages.length === 2)
+  const cameras = active.find((p) => p.payWays.length === 3)
+  const barrier = (await api(demo, '/admin/projects?tab=drafts')).items[0]
   return [
     { name: 'stock-house1', who: 'admin', path: `/admin/stock/${h1.id}` },
     { name: 'stock-house2', who: 'admin', path: `/admin/stock/${h2.id}` },
@@ -309,6 +316,40 @@ async function shotsFor(demo, lang) {
       } },
     { name: 'property-queue-cabinet', who: 'admin', path: `/admin/property?item=${queueKey(cabinetItem)}` },
     // Last: it writes the file's valid lines (later shots of this width see house 3 with areas).
+    { name: 'admin-projects', who: 'admin', path: '/admin/modules/projects' },
+    { name: 'admin-projects-new', who: 'admin', path: '/admin/modules/projects', popover: true,
+      act2: async (page) => {
+        await page.getByRole('button', { name: /Новий проєкт|New project/ }).click()
+        await page.getByRole('dialog').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'admin-projects-settings', who: 'admin', path: '/admin/modules/projects/settings' },
+    { name: 'admin-project', who: 'admin', path: `/admin/modules/projects/${battery.id}` },
+    { name: 'admin-project-draft', who: 'admin', path: `/admin/modules/projects/${barrier.id}` },
+    { name: 'admin-project-delete', who: 'admin', path: `/admin/modules/projects/${cameras.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByRole('button', { name: /^(Видалити|Delete)$/ }).click()
+        await page.getByRole('dialog').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-projects', who: 'resident', path: '/my/projects' },
+    { name: 'cabinet-projects-mine', who: 'resident', path: '/my/projects?tab=mine' },
+    { name: 'cabinet-projects-finished', who: 'resident', path: '/my/projects?tab=finished' },
+    { name: 'cabinet-project', who: 'resident', path: `/my/projects/${cameras.id}` },
+    { name: 'cabinet-project-stages', who: 'resident', path: `/my/projects/${battery.id}` },
+    { name: 'cabinet-manage-lead', who: 'resident', path: `/my/projects/${battery.id}/manage` },
+    { name: 'cabinet-manage-work', who: 'resident', path: `/my/projects/${cameras.id}/manage` },
+    { name: 'cabinet-manage-admin', who: 'admin', path: `/my/projects/${cameras.id}/manage` },
+    { name: 'cabinet-manage-draft', who: 'admin', path: `/my/projects/${barrier.id}/manage` },
+    { name: 'cabinet-stage-new', who: 'resident', path: `/my/projects/${battery.id}/manage`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('add-stage').click()
+        await page.getByRole('dialog').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'public-projects', who: 'guest', path: '/projects' },
+    { name: 'public-project', who: 'guest', path: `/projects/${cameras.id}` },
+    { name: 'public-project-stages', who: 'guest', path: `/projects/${battery.id}` },
     { name: 'stock-import-applied', who: 'admin', path: '/admin/stock/import',
       act2: async (page) => {
         // A new storage room each time, so Apply always has something to write.
@@ -365,7 +406,8 @@ function problems() {
 async function check(browser, demo, lang) {
   const dir = `${out}${lang}`
   await mkdir(dir, { recursive: true })
-  const shots = await shotsFor(demo, lang)
+  const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null
+  const shots = (await shotsFor(demo, lang)).filter((s) => !only || only.test(s.name))
   const found = []
   for (const size of widths) {
     for (const shot of shots) {
