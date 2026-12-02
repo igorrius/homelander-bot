@@ -1,5 +1,5 @@
 import { ActionIcon, Alert, Badge, Button, Card, Checkbox, FileButton, Group, Image, Modal, MultiSelect, NumberInput, Radio, Select, SimpleGrid, Skeleton, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core'
-import { IconPhoto, IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconPencil, IconPhoto, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useParams } from 'react-router'
@@ -314,13 +314,13 @@ function StagesBlock({ p }: { p: Project }) {
             </Stack>
             <Group gap="xs" wrap="nowrap">
               {p.can.stageStatus ? (
-                <Select aria-label={t('manage.stages.status', { name: s.title })} w={160} value={s.status} allowDeselect={false} disabled={update.isPending}
+                <Select aria-label={t('manage.stages.status', { name: s.title })} w={150} value={s.status} allowDeselect={false} disabled={update.isPending}
                   data={projectStatuses.map((x) => ({ value: x, label: t(`projects.status.${x}`) }))}
                   onChange={(v) => v && v !== s.status && update.mutate({ stageId: s.id, input: { status: v as ProjectStatus } })} />
               ) : <ProjectStatusBadge status={s.status} />}
               {edit && (
                 <>
-                  <Button variant="subtle" size="xs" onClick={() => setEditing(s)}>{t('common.edit')}</Button>
+                  <ActionIcon variant="subtle" color="gray" onClick={() => setEditing(s)} aria-label={t('manage.stages.edit')}><IconPencil size={16} /></ActionIcon>
                   <ConfirmButton variant="subtle" color="red" size="xs" px={6} title={t('manage.stages.delete')} message={t('manage.stages.deleteConfirm', { name: s.title })}
                     onConfirm={() => del.mutate(s.id)} aria-label={t('manage.stages.delete')}>
                     <IconTrash size={16} />

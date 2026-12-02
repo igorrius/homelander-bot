@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, Loader, Menu, Modal, Select, Stack, Table, Text, Textarea, Title } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, Loader, Menu, Modal, Select, Stack, Text, Textarea, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconChevronDown, IconExternalLink, IconRefresh, IconSend, IconTrash, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -43,37 +43,24 @@ function TeamCard({ p }: { p: Project }) {
           <Text size="sm" c="dimmed">{t('admin.projects.team.hint')}</Text>
         </Stack>
         {members.length === 0 ? <Text size="sm" c="dimmed">{t('admin.projects.team.none')}</Text> : (
-          <Table.ScrollContainer minWidth={420}>
-            <Table verticalSpacing="xs">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{t('admin.projects.team.person')}</Table.Th>
-                  {perms.map((k) => <Table.Th key={k} ta="center" w={90}>{t(`projects.perm.${k}`)}</Table.Th>)}
-                  <Table.Th w={40} />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {members.map((m) => (
-                  <Table.Tr key={m.userId} data-testid={`member-${m.userId}`}>
-                    <Table.Td><Text size="sm">{m.name}</Text></Table.Td>
-                    {perms.map((k) => (
-                      <Table.Td key={k}>
-                        <Group justify="center">
-                          <Checkbox aria-label={`${m.name}: ${t(`projects.perm.${k}`)}`} checked={m[k]} onChange={(e) => set(m.userId, k, e.currentTarget.checked)} />
-                        </Group>
-                      </Table.Td>
-                    ))}
-                    <Table.Td>
-                      <ActionIcon variant="subtle" color="red" aria-label={t('admin.projects.team.remove', { name: m.name })}
-                        onClick={() => setMembers(members.filter((x) => x.userId !== m.userId))}>
-                        <IconX size={16} />
-                      </ActionIcon>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+          <Stack gap={0}>
+            {members.map((m, i) => (
+              <Group key={m.userId} justify="space-between" gap="xs" py="xs" data-testid={`member-${m.userId}`}
+                style={i > 0 ? { borderTop: '1px solid var(--mantine-color-default-border)' } : undefined}>
+                <Text size="sm" fw={500} style={{ flex: '1 1 160px', minWidth: 0 }}>{m.name}</Text>
+                <Group gap="md" wrap="nowrap">
+                  {perms.map((k) => (
+                    <Checkbox key={k} size="sm" label={t(`projects.perm.${k}`)} aria-label={`${m.name}: ${t(`projects.perm.${k}`)}`} checked={m[k]}
+                      onChange={(e) => set(m.userId, k, e.currentTarget.checked)} />
+                  ))}
+                  <ActionIcon variant="subtle" color="red" aria-label={t('admin.projects.team.remove', { name: m.name })}
+                    onClick={() => setMembers(members.filter((x) => x.userId !== m.userId))}>
+                    <IconX size={16} />
+                  </ActionIcon>
+                </Group>
+              </Group>
+            ))}
+          </Stack>
         )}
         <Text size="xs" c="dimmed">{t('admin.projects.team.perms')}</Text>
         <Select label={t('admin.projects.team.add')} placeholder={t('admin.projects.team.search')} searchable data={offered} value={null}

@@ -16,8 +16,8 @@ contributions, "I contributed", expenses and the status message in the chats com
 ## How a project starts
 
 1. **Community → Projects → New project**: a title and a short summary. The project is a **draft**.
-2. Open it and press **Team**: add the people who will run it and tick what each may do (see
-   [The team](#the-team)).
+2. Open it and, under **Team**, add the people who will run it, tick what each may do and press
+   **Save the team** (see [The team](#the-team)).
 3. **Manage in the cabinet** opens the project's management view, where you or the team fill in the
    rest: description, cover, dates, who it is for, stages, ways to pay, linked polls.
 4. **Publish**. Residents now see it in the cabinet and, with **Show on the site**, on the site.
@@ -37,7 +37,7 @@ A project's admin page holds only what is reserved for admins:
 | Button | What it does |
 |---|---|
 | **Publish** | Drafts only. Makes the project visible to residents. |
-| **Team** | Who runs the project and what each person may do. |
+| **Save the team** | Who runs the project and what each person may do (the **Team** card). |
 | **Reopen** | A Done or Cancelled project goes back to Idea, Preparation or Execution, as you choose. |
 | **Delete** | Removes the project with its stages and team. A published project asks for a reason, which goes to the audit log. |
 | **Manage in the cabinet** | Everything else: the management screens are the same for admins and the team, and live in the cabinet. |
