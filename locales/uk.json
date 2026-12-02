@@ -223,5 +223,10 @@
       "storage": "комора {{.Number}}"
     },
     "entrance": "під'їзд {{.Number}}"
+  },
+  "projects": {
+    "scope": {
+      "community": "уся громада"
+    }
   }
 }

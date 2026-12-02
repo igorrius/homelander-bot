@@ -82,7 +82,8 @@
       "simplePages": "Pages",
       "polls": "Polls",
       "stock": "Housing stock",
-      "property": "Property"
+      "property": "Property",
+      "projects": "Projects"
     },
     "applications": {
       "title": "Applications",
@@ -1652,6 +1653,56 @@
           "building": "It is still being prepared."
         }
       }
+    },
+    "projects": {
+      "title": "Projects",
+      "description": "Create projects and their teams; the teams run them from the cabinet.",
+      "settings": "Settings",
+      "settingsTitle": "Projects settings",
+      "new": "New project",
+      "create": "Create a draft",
+      "newHint": "A draft: only admins and its team see it. Add the team, fill it in the cabinet, then publish.",
+      "teamCount": "team: {{count}}",
+      "updated": "changed {{date}}",
+      "tabs": {
+        "active": "Active",
+        "drafts": "Drafts",
+        "finished": "Finished"
+      },
+      "empty": {
+        "active": "No published projects in progress",
+        "drafts": "No drafts",
+        "finished": "No finished projects"
+      },
+      "emptyHint": "Press New project to start one.",
+      "back": "All projects",
+      "manageHint": "Details, stages, ways to pay and statuses are managed in the cabinet, where the team works.",
+      "manage": "Manage in the cabinet",
+      "view": "View as residents",
+      "publish": "Publish",
+      "publishConfirm": "Publish the project? Residents will see it, and the site too if “Show on the site” is on.",
+      "reopen": "Reopen",
+      "reopenAs": "Reopen as “{{status}}”",
+      "delete": "Delete",
+      "deleteReason": "Reason",
+      "deletePublished": "Delete “{{title}}”? Residents saw it, so say why. It cannot be undone.",
+      "deleteDraft": "Delete the draft “{{title}}”? It cannot be undone.",
+      "currency": "Currency",
+      "currencyHint": "A three-letter code. It only changes how amounts are shown.",
+      "currencyExample": "Example: {{amount}}",
+      "team": {
+        "title": "Team",
+        "hint": "People who run the project from their cabinet. All three ticks make the project’s lead.",
+        "none": "Nobody yet: only admins can manage the project.",
+        "person": "Person",
+        "remove": "Remove {{name}}",
+        "perms": "Money: contributions and expenses (next updates). Work: stage statuses. Project: everything else about the project.",
+        "add": "Add a person",
+        "search": "Name or phone",
+        "nobody": "Nobody found",
+        "needTick": "Tick at least one permission for every member.",
+        "save": "Save the team"
+      }
     }
   },
   "notFound": {
@@ -1706,7 +1757,8 @@
     "module_owned": "A module manages this data: only who can see it can be changed.",
     "link_other_user": "You are signed in to another account.",
     "needs_login": "Sign in to read this page.",
-    "residents_only": "This page is for residents only."
+    "residents_only": "This page is for residents only.",
+    "project_finished": "The project is finished: only an admin can change it."
   },
   "validation": {
     "required": "Required",
@@ -1747,7 +1799,12 @@
     "already_pending": "You have already submitted documents for this premise: wait for the check",
     "already_verified": "Your ownership of this premise is already verified",
     "too_many_pending": "Too many of your submissions are waiting for a check: wait for an answer",
-    "invalidDateTime": "Not a date and time"
+    "invalidDateTime": "Not a date and time",
+    "before_start": "Earlier than the planned start",
+    "open_elsewhere": "Another stage is collecting now: close its collection first",
+    "has_stages": "The project has stages: set the collection on a stage",
+    "collection_open": "Close the stage’s collection before deleting it",
+    "no_permissions": "Tick at least one permission for every member"
   },
   "qr": {
     "title": "QR code"
@@ -1929,6 +1986,20 @@
         "linked": "Document attached",
         "unlinked": "Document detached",
         "deleted": "Document deleted"
+      },
+      "project": {
+        "created": "Project created",
+        "updated": "Project changed",
+        "published": "Project published",
+        "deleted": "Project deleted",
+        "status_changed": "Project status changed",
+        "team_changed": "Project team changed"
+      },
+      "stage": {
+        "created": "Stage added",
+        "updated": "Stage changed",
+        "deleted": "Stage deleted",
+        "status_changed": "Stage status changed"
       }
     }
   },
@@ -1953,7 +2024,8 @@
       "home": "My home",
       "site": "Site",
       "feed": "News",
-      "polls": "Polls"
+      "polls": "Polls",
+      "projects": "Projects"
     },
     "home": {
       "greeting": "Hello, {{name}}!",
@@ -2137,6 +2209,23 @@
         "send": "Send for a check",
         "sent": "Documents sent for a check"
       }
+    },
+    "projects": {
+      "title": "Projects",
+      "subtitle": "What the community is doing together and how it goes.",
+      "tabs": {
+        "active": "Active",
+        "finished": "Finished",
+        "mine": "My projects"
+      },
+      "empty": {
+        "active": "No active projects yet",
+        "finished": "No finished projects yet",
+        "mine": "You are not in any project’s team"
+      },
+      "manage": "Manage",
+      "back": "All projects",
+      "allStagesDone": "All stages are finished — mark the project Done?"
     }
   },
   "modules": {
@@ -2159,6 +2248,10 @@
     "property": {
       "name": "Property",
       "description": "Owners of every premise with their shares, powers of attorney and scanned documents, each record checked by an admin against its papers, with the full history in the audit log. Scans are kept as files on the server and backed up one by one."
+    },
+    "projects": {
+      "name": "Projects",
+      "description": "Common work in one place: cameras, a battery for the entrance lights, new radiators. A project has a team that runs it from the cabinet, optional stages, ways to pay and a page residents and the site can see."
     }
   },
   "simplePage": {
@@ -2212,5 +2305,152 @@
     "entrance": "Entrance {{n}}",
     "entranceInline": "entrance {{n}}",
     "noEntrance": "No entrance"
+  },
+  "projects": {
+    "status": {
+      "idea": "Idea",
+      "preparation": "Preparation",
+      "execution": "Execution",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "perm": {
+      "money": "money",
+      "work": "work",
+      "manage": "project"
+    },
+    "draft": "Draft",
+    "collectedOf": "Collected {{collected}} of {{target}}",
+    "collected": "Collected {{collected}}",
+    "progress": "{{pct}}% collected",
+    "target": "target {{amount}}",
+    "collectionOpen": "collection open",
+    "counted": "Premises that count: {{count}}",
+    "forWhom": "For {{scope}}",
+    "yourPart": "you: {{perms}}",
+    "asAdmin": "you manage it as an admin",
+    "about": "About the project",
+    "stages": "Stages",
+    "howToPay": "How to pay",
+    "polls": "Polls",
+    "team": "Team",
+    "sitePage": "The project’s page on the site",
+    "pay": {
+      "jar": "Jar",
+      "account": "Bank account",
+      "cash": "Cash",
+      "other": "Other"
+    },
+    "purpose": "Purpose: {{purpose}}",
+    "copyIban": "Copy IBAN",
+    "copyPurpose": "Copy the purpose",
+    "dates": {
+      "range": "{{from}} – {{to}}",
+      "from": "from {{from}}",
+      "until": "until {{to}}",
+      "planned": "planned {{dates}}",
+      "finished": "finished on {{date}}"
+    },
+    "site": {
+      "title": "Projects",
+      "subtitle": "What the community is doing together.",
+      "none": "No projects yet.",
+      "back": "All projects",
+      "residentsOnly": "Projects are shown to residents. Log in to see them.",
+      "login": "Log in",
+      "openInCabinet": "Open in the cabinet"
+    }
+  },
+  "manage": {
+    "back": "Back to the project",
+    "subtitle": "Managing the project. Residents see it once an admin publishes it.",
+    "locked": "The project is finished. Only an admin can change it or reopen it.",
+    "nothingYet": "Your part in this project (money) starts with the next update: contributions and expenses.",
+    "status": {
+      "title": "Status",
+      "hint": "Set by hand, in any direction. Done and Cancelled lock the project for the team.",
+      "label": "Project status",
+      "published": "Published",
+      "markDone": "Mark Done"
+    },
+    "about": {
+      "title": "About the project",
+      "name": "Title",
+      "summary": "Summary",
+      "summaryHint": "One or two sentences for lists and cards.",
+      "description": "Description",
+      "plannedStart": "Planned start",
+      "plannedEnd": "Planned end",
+      "actualEnd": "Finished on",
+      "cover": "Cover image",
+      "coverAdd": "Add an image",
+      "coverReplace": "Replace the image",
+      "coverRemove": "Remove",
+      "coverHint": "PNG, JPEG or WebP up to 5 MB. Shown on the project page and the site."
+    },
+    "scope": {
+      "title": "Who it is for",
+      "hint": "Decides which premises count. Every resident sees the project anyway.",
+      "community": "The whole community",
+      "houses": "Chosen houses",
+      "entrances": "Chosen entrances",
+      "types": "Premise types that count",
+      "typesHint": "Usually apartments and non-residential premises."
+    },
+    "money": {
+      "title": "Money",
+      "hintNoStages": "The collection of the project and the ways to pay. Contributions come with the next update.",
+      "hintStages": "The project has stages: each stage has its own collection. The ways to pay are shared.",
+      "target": "Target, {{currency}}",
+      "suggest": "Suggested amount per premise",
+      "suggestMode": {
+        "none": "None",
+        "equal": "Equal",
+        "area": "By area"
+      },
+      "open": "Collection is open",
+      "openHint": "Residents can say they contributed. One collection at a time per project."
+    },
+    "pay": {
+      "title": "Ways to pay",
+      "none": "No ways to pay yet.",
+      "add": "Add a way to pay",
+      "kind": "Way to pay",
+      "remove": "Remove this way to pay",
+      "url": "Link",
+      "recipient": "Recipient",
+      "purposeLabel": "Purpose of payment",
+      "toWhom": "To whom",
+      "text": "How"
+    },
+    "stages": {
+      "title": "Stages",
+      "hint": "Optional. Each stage has its status and its own collection.",
+      "hintWork": "Set each stage’s status as the work goes.",
+      "none": "No stages: the project is one piece of work.",
+      "add": "Add a stage",
+      "edit": "Edit the stage",
+      "name": "Stage title",
+      "firstTakesOver": "The first stage takes over the project’s collection and target.",
+      "noTarget": "no target",
+      "status": "Status of “{{name}}”",
+      "delete": "Delete the stage",
+      "deleteConfirm": "Delete the stage “{{name}}”?"
+    },
+    "residents": {
+      "title": "Residents and the site",
+      "contributors": "Show which premises contributed",
+      "contributorsHint": "Residents see the premises, never amounts or names.",
+      "expenses": "Show expense lines",
+      "expensesHint": "Otherwise residents see only the totals.",
+      "onSite": "Show on the site",
+      "onSiteHint": "The project is in projects.list and has a public page.",
+      "sitePage": "Site page",
+      "sitePageHint": "A custom page for the project: a site path like /cameras or an https:// address.",
+      "polls": "Linked polls",
+      "pollsHint": "Shown on the project page.",
+      "noPolls": "No polls"
+    },
+    "subtitlePublished": "Managing the project. Residents see your changes at once."
   }
 }

@@ -129,8 +129,11 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 
 Інструментів, щоб опублікувати, зняти з публікації чи видалити версію сторінки або редакцію
 простої сторінки, немає. Назви сторінок `admin`, `login`, `register`, `oauth`, `site`, `api`,
-`mcp`, `healthz`, `my`, `p`, `assets`, `telegram`, `favicon`, `robots` і `sitemap` зарезервовано;
-`data_set_value` приймає також значення типів `url` і `phone`.
+`mcp`, `healthz`, `my`, `p`, `assets`, `telegram`, `favicon`, `robots` і `sitemap` зарезервовано.
+`projects` — адреса стандартного списку модуля [Проєкти](guide/projects.md#on-the-site): чернетка
+не може додати `projects.html`, якщо його ще немає в опублікованому сайті, а якщо є, ця сторінка
+показується замість стандартного списку. `data_set_value` приймає також значення типів `url` і
+`phone`.
 
 ## Технічні подробиці {#technical-notes}
 

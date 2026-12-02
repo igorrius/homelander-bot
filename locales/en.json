@@ -221,5 +221,10 @@
       "storage": "storage {{.Number}}"
     },
     "entrance": "entrance {{.Number}}"
+  },
+  "projects": {
+    "scope": {
+      "community": "the whole community"
+    }
   }
 }

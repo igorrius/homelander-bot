@@ -74,6 +74,23 @@ var ReservedPageNames = []string{
 	"assets", "telegram", "favicon", "robots", "sitemap", "p",
 }
 
+// ModulePageNames are the addresses of the app's own default pages (the Projects
+// module's /projects list). A site may not add a page with one of these names, but a
+// site that already publishes one keeps it, and that page wins over the default one.
+// Keep in sync with modulePages in web/src/lib/reservedPages.ts.
+var ModulePageNames = []string{"projects"}
+
+// modulePageName returns the name of a root *.html file that takes a module page's address, or "".
+func modulePageName(file string) string {
+	if strings.Contains(file, "/") || !strings.HasSuffix(file, ".html") {
+		return ""
+	}
+	if name := strings.TrimSuffix(file, ".html"); slices.Contains(ModulePageNames, name) {
+		return name
+	}
+	return ""
+}
+
 var pageNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 // checkPageName returns why a root *.html file cannot be a page: "" (it can,

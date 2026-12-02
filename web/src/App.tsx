@@ -55,6 +55,13 @@ import { PollPage } from './pages/admin/PollPage'
 import { PollsAdminPage } from './pages/admin/PollsAdminPage'
 import { PollPage as CabinetPollPage } from './pages/cabinet/PollPage'
 import { PollsPage as CabinetPollsPage } from './pages/cabinet/PollsPage'
+import { ProjectsPage } from './pages/cabinet/projects/ProjectsPage'
+import { ProjectPage } from './pages/cabinet/projects/ProjectPage'
+import { ProjectManagePage } from './pages/cabinet/projects/ProjectManagePage'
+import { ProjectsAdminPage } from './pages/admin/projects/ProjectsAdminPage'
+import { ProjectAdminPage } from './pages/admin/projects/ProjectAdminPage'
+import { ProjectsSettings } from './pages/admin/projects/ProjectsSettings'
+import { ProjectsSiteRoute, PublicProjectPage } from './pages/projects/PublicProjects'
 
 export default function App() {
   return (
@@ -74,6 +81,9 @@ export default function App() {
           <Route path="feed/:id" element={<FeedPostPage />} />
           <Route path="polls" element={<CabinetPollsPage />} />
           <Route path="polls/:id" element={<CabinetPollPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="projects/:id" element={<ProjectPage />} />
+          <Route path="projects/:id/manage" element={<ProjectManagePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route path="/admin" element={<AdminLayout />}>
@@ -113,6 +123,9 @@ export default function App() {
           <Route path="modules/polls" element={<PollsAdminPage />} />
           <Route path="modules/polls/new" element={<PollPage />} />
           <Route path="modules/polls/:id" element={<PollPage />} />
+          <Route path="modules/projects" element={<ProjectsAdminPage />} />
+          <Route path="modules/projects/settings" element={<ProjectsSettings />} />
+          <Route path="modules/projects/:id" element={<ProjectAdminPage />} />
           <Route path="modules/penalties/new" element={<PenaltyIssuePage />} />
           <Route path="modules/penalties/:id" element={<PenaltyPage />} />
           <Route path="modules/penalties/people/:messenger/:externalId" element={<PenaltyPersonPage />} />
@@ -123,6 +136,8 @@ export default function App() {
         </Route>
         {/* A published page at its own address; after every named route. */}
         <Route path="/p/:slug" element={<SimplePageRoute />} />
+        <Route path="/projects" element={<ProjectsSiteRoute />} />
+        <Route path="/projects/:id" element={<PublicProjectPage />} />
         <Route path="/:page" element={<SitePageRoute />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

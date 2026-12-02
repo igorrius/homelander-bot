@@ -124,7 +124,9 @@ module keeps the public item `pages.list` (published public pages with their lin
 
 There is no tool to publish, unpublish or delete a page version or a simple page edition. Page names `admin`, `login`,
 `register`, `oauth`, `site`, `api`, `mcp`, `healthz`, `my`, `p`, `assets`, `telegram`, `favicon`, `robots`
-and `sitemap` are reserved; `data_set_value` takes `url` and `phone` values as well.
+and `sitemap` are reserved. `projects` is the address of the [Projects](guide/projects.md#on-the-site)
+module's default list: a draft may not add `projects.html` unless the published site already has it,
+and then that page wins over the default list. `data_set_value` takes `url` and `phone` values as well.
 
 ## Technical notes
 

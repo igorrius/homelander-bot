@@ -9,6 +9,10 @@ in the repository (each release ships it as `env.example`). A test keeps that fi
 code, so it is always complete. Everything else (the community name, houses, modules, backup
 schedule, notifications) is set in the admin panel and kept in the database.
 
+Module settings live there too. For example, the currency of the [Projects](guide/projects.md)
+module is set under **Projects → Settings** (a three-letter code, `UAH` by default); there is no
+environment variable for it.
+
 ::: warning Secrets
 `APP_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, the `BACKUP_S3_*` keys and
 `BACKUP_AGE_IDENTITY` are secrets. Never commit them, paste them into a chat or an issue, or put them
@@ -103,5 +107,6 @@ The maintenance commands need only `DATABASE_PATH`, `BACKUP_DIR`, `DOCUMENTS_DIR
 | `/admin` | The admin panel |
 | `/my` | The resident cabinet (installable as an app) |
 | `/p/<slug>` | Simple pages, such as the house rules |
+| `/projects`, `/projects/<id>` | The default pages of the [Projects](guide/projects.md#on-the-site) module |
 | `/mcp` | The MCP server for AI agents |
 | `/healthz` | Health check: `{"status":"ok"}` |

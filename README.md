@@ -59,6 +59,10 @@ machine as small as a Raspberry Pi.
   premise types vote), everyone votes
   privately with the bot or in the cabinet; the chat gets a pinned announcement with the turnout
   and the results at the end.
+- 🏗 **Projects.** Cameras, a new battery for the entrance lights, radiators in stages: each project
+  says who it is for (the community, houses or entrances), has stages with statuses and ways to pay,
+  and is run from the cabinet by its own team with per-project permissions. Residents follow it in
+  the cabinet and on the site's `/projects` pages; collecting contributions comes next.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site and fill in data. The
   agent writes drafts; an admin publishes.
