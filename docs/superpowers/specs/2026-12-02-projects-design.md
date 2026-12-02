@@ -43,7 +43,7 @@ So the module records contributions **per premise**, not just a total.
    optional **open collection** shows residents which premises gave (no amounts, no names).
 6. A default project page in our own design (cabinet and public site), live numbers in the data
    space for an AI page built through MCP.
-7. Telegram: a live status message in chats with an "I contributed" button; team notifications.
+7. Telegram as a full channel: a live status message in chats; `/projects` and project cards in the bot; "I contributed" as a bot dialog; the team records contributions, expenses with receipt photos and stage closings from the bot (§9.1).
 8. CSV of contributions and expenses for the team and admins.
 9. Everything audited.
 
@@ -278,15 +278,54 @@ Never phones. People appear only as team members and as "recorded by / confirmed
   (at most every 30 seconds, skipped when the text is the same). When the collection closes the button
   disappears; when the project is Done or Cancelled the message gets its final state and is unpinned.
   Posting again replaces the previous message in those chats **(call)**.
-- **Buttons:** both are URL buttons to `t.me/<bot>?start=project_<id>`; the bot answers in private with
-  a one-time login link to the project's cabinet page (the existing login links), where the resident
-  types the amount **(call)**.
+- **Buttons:** both are URL buttons to `t.me/<bot>?start=project_<id>`. Until step 5 the bot answers in
+  private with a one-time login link to the project's cabinet page (the existing login links); from
+  step 5 it opens the project card in the bot (§9.1), where "I contributed" runs as a dialog.
 - **Team notifications** in the bot: a new "I contributed" to Money members, with Confirm / Reject.
   The resident gets the result.
 - **Updates.** The Project team or an admin writes an update on the project page; it is published as a
   **Feed post linked to the project** (with the Feed's labels and the important flag), shown on the
   project page and in the Feed **(call)**. While the Feed module is off, the update button is hidden.
-- No new bot command in this version **(call)**; `/projects` can come later.
+- **No private broadcasts** to residents (owner's agreement): the status message in the chats informs
+  everyone; private messages go only to the person concerned (their contribution's result) and to the
+  team (what needs their action).
+
+### 9.1 The bot as a full channel (step 5, owner's decision)
+
+The bot can do everything a resident and a team member need from a phone, like voting in polls,
+without opening the cabinet. Dialogs are step-by-step in private chat, with **Cancel** at every step
+and a timeout, like the poll ballot flow; each ends in the same domain call as the cabinet, so rules,
+audit and visibility are the same.
+
+**Residents**
+
+- **`/projects`** lists active published projects with a one-line progress each ("Battery and inverter
+  · 74% · Execution"); tapping one opens its **card**: status, open stage, collected of target,
+  contributed N of M, ways to pay (links, IBAN as copyable text), the suggested amount for the person's
+  counted premises and their own contributions with states, linked poll, and buttons **I contributed**
+  and **Open in cabinet** (login link).
+- **I contributed:** premise (asked only when the person has several counted premises) → amount
+  (number, validated) → way (jar / account / cash / other) → optional note (or **Skip**) → summary and
+  **Send**. The contribution is `pending`; the bot confirms "Waiting for the team to confirm" and later
+  sends "Confirmed" or "Rejected: reason". **Withdraw** is offered on the card while pending.
+- Without an open collection the card shows totals and no button.
+
+**Team (by permission)**
+
+- The card shows the team member a **Team** row of buttons for their permissions.
+- **Money:** the confirmation messages with **Confirm** / **Reject** (reject asks for a reason);
+  **Record contribution**: premise number (type-ahead by text: the bot offers matches as buttons,
+  scoped to the community) or **Other source** with a name → amount → way → optional date (default
+  today) → **Save** (confirmed at once); **Add expense**: a photo or PDF of the receipt (or **No file**)
+  → amount → what → **Save**; it goes to the open stage, or asks which stage when the project has
+  several not finished **(call)**.
+- **Work:** **Close stage**: pick the stage (only stages not done) → photos / acts (send several, then
+  **Done**, or **Skip**) → optional note → **Close** (status → Done with the closing record).
+- **Project:** **Post status to chats** (§9) and **Open / close collection** for the next stage.
+- Files sent to the bot go through the same checks as uploads (types, 10 MB, up to 5 / 10) and into
+  the module's file store with backup.
+- A user who is not in the team (and not an admin) never sees team buttons; a press after losing the
+  permission answers "you no longer have access".
 
 ## 10. Pages and the site
 
@@ -360,8 +399,11 @@ Each in its own session, coordinated from the brainstorm session, as with the re
 2. **Collection:** contributions, other sources, suggested amounts, "I contributed" with confirmation
    and bot notifications, open collection, totals everywhere.
 3. **Expenses and closing:** expenses, stage closing records, files with backup, CSV export.
-4. **Telegram and updates:** the live status message, deep link with login link, updates as Feed
-   posts.
+4. **Telegram and updates:** the live status message, deep link with login link, team notifications,
+   updates as Feed posts.
+5. **The bot as a full channel (§9.1):** `/projects` and cards, "I contributed" in the bot, team
+   dialogs (record a contribution, add an expense with a receipt photo, close a stage with photos,
+   post the status, open / close the collection).
 
 Then the presentation once (Projects from "next" to "works today"), as with the register.
 
@@ -394,10 +436,11 @@ Then the presentation once (Projects from "next" to "works today"), as with the 
     notes in the cabinet only.
 11. Only admins change the team, publish, delete and reopen.
 12. Files in the Property file store, same limits and backups.
-13. Status message posted by hand, live-edited, posting again replaces it; buttons go through the bot to
-    a login link.
+13. Status message posted by hand, live-edited, posting again replaces it; its buttons open the bot card
+    (step 5; before that, a login link to the cabinet).
 14. Updates are Feed posts linked to the project; hidden while Feed is off.
-15. No `/projects` bot command yet.
+15. Bot dialogs: an expense goes to the open stage, or the bot asks which stage when several are not
+    finished; a recorded contribution's premise is found by typed number with matches as buttons.
 16. Public default pages `/projects` and `/projects/<id>`; `projects.list` visibility "all" by default.
 17. Module on by default.
 
@@ -406,4 +449,5 @@ Then the presentation once (Projects from "next" to "works today"), as with the 
 - Exact table and column names, indexes, the hidden default stage's handling.
 - Component structure of the cabinet management views and the bottom sheet on phones.
 - How the batching worker is shared with polls.
+- How bot dialog state is kept (reuse of the poll / registration flow state), timeouts and texts.
 - The premise picker reuse (registration / stock type-ahead).
