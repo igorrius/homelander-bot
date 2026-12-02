@@ -1616,7 +1616,42 @@
       "searchUser": "Find a user by name or phone",
       "fromCabinet": "From a resident",
       "fromCabinetHint": "Submitted from the cabinet: the bot tells the resident the decision",
-      "grantorNotOnRecord": "The owner who gave this power of attorney has no ownership record on this premise. Check the papers and add their share."
+      "grantorNotOnRecord": "The owner who gave this power of attorney has no ownership record on this premise. Check the papers and add their share.",
+      "export": {
+        "tab": "Export",
+        "heading": "Export for an audit",
+        "hint": "A ZIP with the register on the chosen date (register.csv), every record ever with deleted documents (history.csv) and every current document file (documents/). The CSV files open in Excel and LibreOffice.",
+        "more": "What is inside",
+        "scope": "Premises",
+        "all": "All premises",
+        "date": "Register on",
+        "counts": "{{premises}} premises · {{ownerships}} ownerships · {{poas}} powers of attorney · {{documents}} documents",
+        "deleted": "{{count}} deleted (listed in the history)",
+        "size": "About {{size}}",
+        "downloadZip": "Download ZIP",
+        "backgroundHint": "Larger than {{limit}}: it is prepared on the server. The download link appears below and is kept for a day.",
+        "prepare": "Prepare in the background",
+        "prepared": "Prepared exports",
+        "preparedHint": "Each one is kept for a day, then deleted from the server. Only admins can download them.",
+        "none": "Nothing prepared",
+        "title": "{{scope}} on {{date}}",
+        "by": "by {{name}}",
+        "until": "until {{at}}",
+        "download": "Download",
+        "delete": "Delete",
+        "deleteConfirm": "Delete this export from the server? You can prepare it again.",
+        "missing": "Document files not on the server, so not in the ZIP: {{count}}.",
+        "status": {
+          "building": "Preparing",
+          "ready": "Ready",
+          "failed": "Failed"
+        },
+        "error": {
+          "busy": "Another export is being prepared. Wait until it is ready.",
+          "too_many": "{{max}} exports are kept already. Delete one first.",
+          "building": "It is still being prepared."
+        }
+      }
     }
   },
   "notFound": {
