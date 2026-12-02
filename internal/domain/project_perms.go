@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// ErrProjectFinished: the project is Done or Cancelled, so only an admin may change it (§4.1).
+// ErrProjectFinished says the project is Done or Cancelled, so only an admin may change it (§4.1).
 var ErrProjectFinished = fmt.Errorf("project_finished: %w", ErrConflict)
 
 // ProjectOp is what someone wants to do with a project. Every project call checks one

@@ -37,7 +37,9 @@ the home page and any other root `*.html` page (`contacts.html` is served at `/c
   built-in page** unpublishes your site.
 
 Pages run in a sandbox. Names such as `admin`, `login`, `register`, `my`, `p`, `api` and `mcp` are
-reserved. A page written by an agent must carry the "Powered by homelander-bot" link; a zip you
+reserved. `projects` is taken by the [Projects](projects.md#on-the-site) module's default list: a new
+version cannot add `projects.html`, but a site that already publishes one keeps it, and that page
+wins over the default list. A page written by an agent must carry the "Powered by homelander-bot" link; a zip you
 upload yourself is not checked.
 
 ::: warning
@@ -69,7 +71,8 @@ New items are **Admins** until you change that.
 
 ### Module data
 
-Modules keep their own items: `feed.posts`, `pages.list`, `penalties.stats`. They are marked
+Modules keep their own items: `feed.posts`, `pages.list`, `penalties.stats`,
+[`projects.list`](projects.md#projects-list). They are marked
 "Managed by module": you can change only who sees them, and their key prefixes are reserved. While
 a module is off its items are kept but not served.
 

@@ -7,10 +7,11 @@ import { SiteHeader } from '../components/SiteHeader'
 import { useLocalized } from '../lib/localized'
 import { NotFoundPage } from './NotFoundPage'
 
-/** A published page at its own address (/contacts → contacts.html), or not found. */
-export function SitePageRoute() {
+/** A published page at its own address (/contacts → contacts.html), or not found; page names it on a fixed route. */
+export function SitePageRoute({ page: fixed }: { page?: string }) {
   const { t, i18n } = useTranslation()
-  const { page = '' } = useParams()
+  const params = useParams()
+  const page = fixed ?? params.page ?? ''
   const site = useSite()
   const text = useLocalized()
   const name = text(site.data?.communityName) || t('home.title')

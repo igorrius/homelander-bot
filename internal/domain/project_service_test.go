@@ -98,7 +98,7 @@ func TestProjectPermissionMatrix(t *testing.T) {
 		who  domain.User
 		want error
 	}{{p.admin, nil}, {money, nil}, {work, nil}, {lead, nil}, {helper, nil}, {outsider, domain.ErrNotFound}} {
-		if _, err := p.svc.Get(ctx, pr.ID, tc.who); !errors.Is(err, tc.want) && err != tc.want {
+		if _, err := p.svc.Get(ctx, pr.ID, tc.who); (tc.want == nil && err != nil) || !errors.Is(err, tc.want) {
 			t.Errorf("draft Get by %d = %v, want %v", tc.who.ID, err, tc.want)
 		}
 	}
