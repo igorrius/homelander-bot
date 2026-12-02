@@ -69,7 +69,7 @@ func (e *Exports) Create(id int64) (domain.ExportFile, error) {
 		return nil, fmt.Errorf("exports folder: %w", err)
 	}
 	final := e.file(id)
-	f, err := os.OpenFile(final+".part", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(filepath.Clean(final+".part"), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("write export: %w", err)
 	}
