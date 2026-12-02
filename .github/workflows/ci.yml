@@ -57,8 +57,8 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Layout check: the housing stock pages (and the pages that show premises) on the demo community
-  # at 1280 and 375 px. Fails when a page scrolls sideways or something sticks out of its card. The
+  # Layout check: the pages on the demo community at 1280 and 375 px, both languages, the four runs
+  # at the same time. Fails when a page scrolls sideways or something sticks out of its card. The
   # screenshots are kept as an artifact to look at.
   layout:
     runs-on: ubuntu-latest
@@ -78,10 +78,22 @@ jobs:
             package-lock.json
       - name: Build the binary with the web app
         run: make build
+      - run: npm ci
+      # The browser is cached by Playwright's version; the system libraries it needs are installed
+      # every time (they are not in the cache).
+      - id: pw
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - name: Install Playwright with Chromium
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install Chromium's system libraries
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - run: node scripts/layout-check.mjs
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
