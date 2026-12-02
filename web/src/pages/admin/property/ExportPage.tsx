@@ -37,8 +37,8 @@ function Prepared({ e }: { e: RegisterExport }) {
     <Card withBorder p="sm" data-testid="prepared-export">
       <Group justify="space-between" gap="xs" wrap="wrap">
         <Stack gap={2} miw={0} style={{ flex: '1 1 16rem' }}>
-          <Group gap="xs" wrap="nowrap" miw={0}>
-            <Text fw={500} truncate="end">{t('admin.property.export.title', { scope, date: formatDay(e.date, i18n.language) })}</Text>
+          <Group gap="xs" miw={0}>
+            <Text fw={500} style={{ overflowWrap: 'anywhere' }}>{t('admin.property.export.title', { scope, date: formatDay(e.date, i18n.language) })}</Text>
             <Badge variant="light" color={statusColor[e.status]} style={{ flexShrink: 0 }}>{t(`admin.property.export.status.${e.status}`)}</Badge>
           </Group>
           <Text size="xs" c="dimmed">{meta}</Text>
