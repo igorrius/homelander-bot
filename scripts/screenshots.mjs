@@ -115,6 +115,21 @@ const allShots = [
   { name: 'admin-property-queue', path: '/admin/property', who: 'admin', size: desktop, act: openQueueItem },
   { name: 'admin-property-queue-phone', path: '/admin/property', who: 'admin', size: narrow, act: openQueueItem },
   { name: 'admin-property-queue-cabinet', path: '/admin/property', who: 'admin', size: desktop, act: openCabinetItem },
+  // The audit export, with one export of the first house prepared in the background.
+  { name: 'admin-property-export', path: '/admin/property/export', who: 'admin', size: desktop,
+    act: async (page, lang) => {
+      await page.evaluate(async (l) => {
+        const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'homelander' }
+        const prepared = await (await fetch('/api/v1/admin/property/exports', { headers })).json()
+        if (prepared.items.length > 0) return // the other theme made it
+        const houses = await (await fetch('/api/v1/admin/houses', { headers })).json()
+        await fetch('/api/v1/admin/property/exports', { method: 'POST', headers, body: JSON.stringify({ house: String(houses[0].id), lang: l }) })
+      }, lang)
+      await page.waitForTimeout(500)
+      await page.reload({ waitUntil: 'networkidle' })
+      await page.getByTestId('prepared-export').waitFor()
+      await page.waitForTimeout(300)
+    } },
   { name: 'admin-premise-property', path: '/admin/premises/37', who: 'admin', size: desktop,
     act: async (page) => {
       await page.getByTestId('owners-card').locator('.mantine-Accordion-control').click()

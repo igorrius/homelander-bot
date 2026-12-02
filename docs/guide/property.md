@@ -188,6 +188,51 @@ card shows the sum (`1/3`) and says it is not 1.
 - The [list of premises](stock.md#list-and-card) has an **Ownership** filter with the same three
   values.
 
+## Export for an audit {#export}
+
+**Property → Export** puts the register and its papers into one ZIP file, for an auditor, a general
+meeting or your own archive. Only admins can open it.
+
+![The export: what to include, the size, and an export prepared on the server](/screenshots/en/admin-property-export-light.webp){.shot .light-only}
+![The export: what to include, the size, and an export prepared on the server](/screenshots/en/admin-property-export-dark.webp){.shot .dark-only}
+
+1. Choose **Premises**: all of them, one house, or **Common** (premises of the whole community).
+2. Choose **Register on**: the date the register is taken on (today by default). Use the date of a
+   meeting or the end of a year to see who owned what then.
+3. The page counts what goes in and shows **about** how large the file will be.
+4. Up to **25 MB**, **Download ZIP** gives you the file at once. A larger export is prepared on the
+   server: press **Prepare in the background**, and it appears under **Prepared exports** with a
+   **Download** button when it is ready. A prepared export is kept for **one day**, then deleted from
+   the server; you can also delete it yourself. One is prepared at a time, and at most three are kept.
+
+Every export is in the audit log as `register.exported`: who, which premises, the date and how many
+records and files.
+
+### What is inside {#export-contents}
+
+| File | What it holds |
+|---|---|
+| `register.csv` | Every premise on the chosen date: house, entrance, number, type, total area, and each owner whose record holds on that date (not rejected): owner, person or organisation, share, valid from, state, who verified it and when, its documents. A premise without an owner has one row with the owner columns empty. |
+| `history.csv` | Everything ever recorded, premise by premise: every ownership and power of attorney (current, closed, rejected), records an admin deleted or a resident withdrew (from the audit log, with who, when and why), and every document: its kind, the name it was uploaded with, size, SHA-256, who uploaded it and which records it backs. A deleted document is listed with who deleted it, when and why; its file is not in the ZIP. |
+| `documents/` | The file of every document that is not deleted. |
+
+The CSV files are UTF-8 with a BOM, so Excel and LibreOffice show Cyrillic correctly. In Ukrainian
+they use `;` between columns and a decimal comma, in English `,` and a point, like the
+[stock's CSV file](stock.md#import). A cell that starts with `=`, `+`, `-` or `@` gets a leading
+`'`, so a spreadsheet never runs it as a formula.
+
+Files in `documents/` are named `<house>-<number>-<record>-<kind>.<ext>`, for example
+`Section_3-512-ownership42-extract.pdf`: the house (or `common`), the premise number, the record
+the document backs (`ownership42`, `poa7`, or `unlinked`), and its kind (`extract`, `contract`,
+`inheritance`, `poa`, `other`). Spaces and signs become `_`. A second document with the same name
+gets `-2`, `-3`. `register.csv` and `history.csv` use these names, so you can find each file.
+
+If a document's file is missing on the server (for example, documents not restored after a move),
+the export still works: the file is left out and the CSV files say "file missing" in its place.
+
+Prepared exports wait in the `exports` folder next to the database on the server's volume, never in
+a public folder. Files left by a restart are removed when the bot starts.
+
 ## The audit log
 
 Every change is in the audit log, with the premise:
@@ -199,6 +244,7 @@ Every change is in the audit log, with the premise:
 | Powers of attorney | `poa.created`, `poa.updated`, `poa.verified`, `poa.rejected`, `poa.closed`, `poa.deleted` |
 | Documents | `document.uploaded`, `document.linked`, `document.unlinked`, `document.deleted` |
 | Withdrawn submissions | `ownership.withdrawn`, `poa.withdrawn` |
+| Export | `register.exported` |
 
 A resident's submission is logged with the resident as the actor: the owner made for them, the
 record and each uploaded file.

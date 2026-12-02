@@ -46,7 +46,8 @@ machine as small as a Raspberry Pi.
 - 📜 **Property.** Who owns each premise and in what share, powers of attorney and scanned
   documents, each record checked by an admin against its papers, with the full history. Residents
   send their own papers from the cabinet and the bot tells them the result; they never see other
-  owners. Scans are backed up one by one, encrypted.
+  owners. Scans are backed up one by one, encrypted. One click exports the register on any date with
+  its full history and every scan as a ZIP for an audit.
 - 💬 **Chats and labels.** The bot tracks the groups, forums and topics it is in. Hang labels on
   them and send to a label, not to a chat ID. New chats start muted.
 - ⚖️ **Penalties and appeals.** `/warn`, `/mute 24h 3.1`, `/ban 7d`, `/purge 6` as a reply in the
