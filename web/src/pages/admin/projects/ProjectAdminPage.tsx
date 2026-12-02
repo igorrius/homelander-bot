@@ -48,11 +48,13 @@ function TeamCard({ p }: { p: Project }) {
               <Group key={m.userId} justify="space-between" gap="xs" py="xs" data-testid={`member-${m.userId}`}
                 style={i > 0 ? { borderTop: '1px solid var(--mantine-color-default-border)' } : undefined}>
                 <Text size="sm" fw={500} style={{ flex: '1 1 160px', minWidth: 0 }}>{m.name}</Text>
-                <Group gap="md" wrap="nowrap">
-                  {perms.map((k) => (
-                    <Checkbox key={k} size="sm" label={t(`projects.perm.${k}`)} aria-label={`${m.name}: ${t(`projects.perm.${k}`)}`} checked={m[k]}
-                      onChange={(e) => set(m.userId, k, e.currentTarget.checked)} />
-                  ))}
+                <Group gap="xs" wrap="nowrap" align="flex-start" style={{ minWidth: 0 }}>
+                  <Group gap="sm" wrap="wrap" style={{ minWidth: 0 }}>
+                    {perms.map((k) => (
+                      <Checkbox key={k} size="sm" label={t(`projects.perm.${k}`)} aria-label={`${m.name}: ${t(`projects.perm.${k}`)}`} checked={m[k]}
+                        onChange={(e) => set(m.userId, k, e.currentTarget.checked)} />
+                    ))}
+                  </Group>
                   <ActionIcon variant="subtle" color="red" aria-label={t('admin.projects.team.remove', { name: m.name })}
                     onClick={() => setMembers(members.filter((x) => x.userId !== m.userId))}>
                     <IconX size={16} />
