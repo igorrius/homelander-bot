@@ -50,6 +50,8 @@ type Repos struct {
 	Polls PollRepo
 	// Property is the property module's owners, records and documents.
 	Property PropertyRepo
+	// Projects are the projects module's projects, stages and teams.
+	Projects ProjectRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.
