@@ -383,7 +383,7 @@ function Loaded({ p }: { p: Project }) {
           <Title order={1} size="h2" style={{ minWidth: 0, flex: '1 1 240px' }}>{p.title}</Title>
           <ProjectStatusBadge status={p.status} />
         </Group>
-        <Text size="sm" c="dimmed">{t('manage.subtitle')}</Text>
+        <Text size="sm" c="dimmed">{t(p.published ? 'manage.subtitlePublished' : 'manage.subtitle')}</Text>
       </Stack>
       {locked && <Alert color="gray">{t('manage.locked')}</Alert>}
       {p.can.edit && <StatusBlock p={p} />}

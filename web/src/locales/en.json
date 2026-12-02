@@ -2450,6 +2450,7 @@
       "polls": "Linked polls",
       "pollsHint": "Shown on the project page.",
       "noPolls": "No polls"
-    }
+    },
+    "subtitlePublished": "Managing the project. Residents see your changes at once."
   }
 }

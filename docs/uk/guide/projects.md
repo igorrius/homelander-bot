@@ -30,6 +30,9 @@
 
 ## У панелі адміністратора {#in-the-admin-panel}
 
+![Проєкти в панелі адміністратора](/screenshots/uk/admin-projects-light.webp){.shot .light-only}
+![Проєкти в панелі адміністратора](/screenshots/uk/admin-projects-dark.webp){.shot .dark-only}
+
 **Громада → Проєкти** має три вкладки: **Чернетки**, **Активні** (Ідея, Підготовка, Виконання) і
 **Завершені** (Готово, Скасовано), а ще кнопки **Новий проєкт** і **Налаштування**.
 
@@ -84,6 +87,9 @@
 публікація його не змінює.
 
 ## Команда {#the-team}
+
+![Проєкт у панелі адміністратора: керування в кабінеті й команда](/screenshots/uk/admin-project-light.webp){.shot .light-only}
+![Проєкт у панелі адміністратора: керування в кабінеті й команда](/screenshots/uk/admin-project-dark.webp){.shot .dark-only}
 
 Команда — це люди, які ведуть проєкт: в ОСББ це правління, у будинку без ОСББ — кілька
 волонтерів. Змінює команду лише адміністратор. Кожен учасник — активний користувач із будь-яким
@@ -170,6 +176,11 @@ Homelander ніколи не приймає гроші: він лише пока
 
 ## У кабінеті {#in-the-cabinet}
 
+![Проєкт у кабінеті на телефоні](/screenshots/uk/cabinet-project-light.webp){.shot .phone .light-only}
+![Проєкт у кабінеті на телефоні](/screenshots/uk/cabinet-project-dark.webp){.shot .phone .dark-only}
+![Керування проєктом у кабінеті](/screenshots/uk/cabinet-project-manage-light.webp){.shot .light-only}
+![Керування проєктом у кабінеті](/screenshots/uk/cabinet-project-manage-dark.webp){.shot .dark-only}
+
 Розділ **Проєкти** в кабінеті має три вкладки:
 
 - **Активні** й **Завершені**: опубліковані проєкти, для мешканців та адміністраторів.
@@ -199,6 +210,9 @@ Homelander ніколи не приймає гроші: він лише пока
 Приміщення, люди й телефони ніколи не потрапляють на сайт, у `projects.list` чи до ШІ-агентів.
 
 ## На сайті {#on-the-site}
+
+![Стандартна сторінка проєктів на сайті](/screenshots/uk/site-projects-light.webp){.shot .light-only}
+![Стандартна сторінка проєктів на сайті](/screenshots/uk/site-projects-dark.webp){.shot .dark-only}
 
 На сайті є дві стандартні сторінки у власному оформленні Homelander:
 

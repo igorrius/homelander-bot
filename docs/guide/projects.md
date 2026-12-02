@@ -29,6 +29,9 @@ go back to a draft.
 
 ## In the admin panel
 
+![The projects in the admin panel](/screenshots/en/admin-projects-light.webp){.shot .light-only}
+![The projects in the admin panel](/screenshots/en/admin-projects-dark.webp){.shot .dark-only}
+
 **Community → Projects** has three tabs: **Drafts**, **Active** (Idea, Preparation, Execution) and
 **Finished** (Done, Cancelled), plus **New project** and **Settings**.
 
@@ -83,6 +86,9 @@ Draft or published is separate from the status: a draft can be in any status, an
 change it.
 
 ## The team {#the-team}
+
+![A project in the admin panel: Manage in the cabinet and the team](/screenshots/en/admin-project-light.webp){.shot .light-only}
+![A project in the admin panel: Manage in the cabinet and the team](/screenshots/en/admin-project-dark.webp){.shot .dark-only}
 
 The team is the people who run the project: in a residents' association the board, in a house
 without one a few volunteers. Only an admin changes the team. Each member is an active user with
@@ -168,6 +174,11 @@ Homelander never takes the money: it only shows people how to pay.
 
 ## In the cabinet
 
+![A project in the cabinet on a phone](/screenshots/en/cabinet-project-light.webp){.shot .phone .light-only}
+![A project in the cabinet on a phone](/screenshots/en/cabinet-project-dark.webp){.shot .phone .dark-only}
+![Managing a project in the cabinet](/screenshots/en/cabinet-project-manage-light.webp){.shot .light-only}
+![Managing a project in the cabinet](/screenshots/en/cabinet-project-manage-dark.webp){.shot .dark-only}
+
 The cabinet's **Projects** section has three tabs:
 
 - **Active** and **Finished**: published projects, for residents and admins.
@@ -197,6 +208,9 @@ everything, a member with only **Work** sees just the stages with their status s
 Premises, people and phones never reach the site, `projects.list` or AI agents.
 
 ## On the site
+
+![The default projects page of the site](/screenshots/en/site-projects-light.webp){.shot .light-only}
+![The default projects page of the site](/screenshots/en/site-projects-dark.webp){.shot .dark-only}
 
 The site has two default pages in Homelander's own design:
 
