@@ -10,7 +10,7 @@ vote, so a closed poll's report never drifts.
 **Architecture:** `internal/domain/poll_report.go` turns a poll, its ballots and the units that could vote into a
 `domain.Report` at a level; every privacy rule of §5.1 is decided there and tested field by field. Sections come from
 a new `PollService.TurnoutBySection` (entrances where premises have them, else houses, community premises their own
-section). A new table `poll_eligible` stores the units that could vote at closing (migration 0031). HTTP renders
+section). A new table `poll_eligible` stores the units that could vote at closing (migration 0032). HTTP renders
 through one `report.Renderer` per server (`API.Reports`), into a buffer, so busy / timeout errors become JSON with
 friendly texts; closed-level downloads go to the audit log as `report.exported`.
 
@@ -29,7 +29,7 @@ cabinet button), Vitest, Playwright layout check, VitePress docs EN + UK.
 - Person mode: no grid, no per-flat table at either level (call 5).
 - No report on the public site (call 4); `/api/v1/public/*` and `/site/*` gain nothing.
 - A download is in the reader's language: `User.Locale`, else the community's (`SiteSettings.DefaultLocale`) (call 7).
-- Migrations additive only; the next number is 0031.
+- Migrations additive only; the next free number is 0032 (main took 0031).
 - Repo is public: demo data only.
 
 ## Builder calls (for the PR description)
@@ -82,7 +82,7 @@ cabinet button), Vitest, Playwright layout check, VitePress docs EN + UK.
 
 ### Task 1: Keep who could vote (storage + closing)
 
-**Files:** `internal/storage/sqlite/migrations/0031_poll_eligible.sql`, `internal/storage/sqlite/polls.go`,
+**Files:** `internal/storage/sqlite/migrations/0032_poll_eligible.sql`, `internal/storage/sqlite/polls.go`,
 `internal/storage/sqlite/polls_test.go`, `internal/domain/poll.go`, `internal/domain/poll_service.go`,
 `internal/domain/poll_service_test.go`.
 
