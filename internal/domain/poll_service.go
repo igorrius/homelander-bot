@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/igorrius/homelander-bot/internal/privacy"
 )
 
 // The polls module.
@@ -87,8 +89,13 @@ type PollService struct {
 func (s *PollService) Def() ModuleDef {
 	return ModuleDef{Code: PollsCode, NameKey: "modules.polls.name", DescriptionKey: "modules.polls.description", DefaultEnabled: true,
 		Nav:    []ModuleNav{{Key: "polls", Path: "/my/polls", LabelKey: "cabinet.nav.polls", Icon: "poll"}},
-		Ensure: s.ensure}
+		Ensure: s.ensure,
+		Purposes: []Purpose{{Code: PurposeOpenVote, Category: privacy.CategoryVisibility, TitleKey: "privacy.purpose.openVote.title",
+			DescriptionKey: "privacy.purpose.openVote.about", DataKeys: []string{"privacy.data.name", "privacy.data.choice"}}}}
 }
+
+// PurposeOpenVote is showing who voted how in an open poll.
+const PurposeOpenVote = "polls.open_vote"
 
 func (s *PollService) ensure(ctx context.Context) error {
 	if _, err := s.Data.EnsureOwnedTable(ctx, PollsOwner, PollsListKey, pollsListDescription, slices.Clone(pollsColumns), VisResidents); err != nil {

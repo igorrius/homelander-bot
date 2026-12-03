@@ -56,6 +56,8 @@ type Repos struct {
 	Contributions ContributionRepo
 	// Expenses are the projects module's expenses and files.
 	Expenses ExpenseRepo
+	// Privacy holds the personal data rules, the consent texts and the consent log.
+	Privacy PrivacyRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

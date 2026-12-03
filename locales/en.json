@@ -263,5 +263,79 @@
     "scope": {
       "community": "the whole community"
     }
+  },
+  "privacy": {
+    "controller": {
+      "fallback": "the community's administration",
+      "contactFallback": "the community's admins (write to the bot or in the cabinet)"
+    },
+    "purpose": {
+      "account": {
+        "title": "Membership in the community",
+        "about": "so that you are a member of the community in the system: sign-in, messages from the bot, polls and other modules"
+      },
+      "security": {
+        "title": "Sign-in security",
+        "about": "to protect accounts: sign-in sessions, confirmation codes and the log of admins' actions"
+      },
+      "backup": {
+        "title": "Backups",
+        "about": "so that the community's data is not lost: encrypted copies of the database and documents in storage the community chose"
+      },
+      "agents": {
+        "title": "Admins' AI assistants",
+        "about": "admins may connect an AI assistant that sees what an admin sees"
+      },
+      "propertyVerification": {
+        "title": "Ownership check",
+        "about": "to check your ownership of a premise or your representation under a power of attorney"
+      },
+      "contributions": {
+        "title": "Contribution records",
+        "about": "so that a project's team keeps a record of premises' voluntary contributions"
+      },
+      "openCollection": {
+        "title": "Showing your premise in an open collection",
+        "about": "so that other residents see that your premise contributed to a project (no amounts, no names)"
+      },
+      "team": {
+        "title": "Being on a project team",
+        "about": "so that residents see your name in a project's team"
+      },
+      "openVote": {
+        "title": "Open voting",
+        "about": "in open polls other members see who voted how"
+      },
+      "moderation": {
+        "title": "Order in chats",
+        "about": "to apply the community's chat rules: warnings, restrictions, appeals"
+      }
+    },
+    "data": {
+      "name": "first and last name",
+      "phone": "phone number",
+      "premise": "premise",
+      "residency": "status (owner, tenant, registered)",
+      "messenger": "Telegram account",
+      "ip": "IP address",
+      "browser": "browser and device",
+      "actions": "actions in the system",
+      "everything": "the whole database and documents",
+      "adminVisible": "data an admin sees",
+      "ownershipDocuments": "scans of ownership documents",
+      "share": "share and dates",
+      "poa": "power of attorney: scope and dates",
+      "grantor": "the grantor's name",
+      "amount": "amount",
+      "payDate": "contribution date",
+      "payWay": "way of payment",
+      "note": "note",
+      "premiseContributed": "the premise that contributed",
+      "teamRole": "role in the team",
+      "choice": "your choice in a poll",
+      "messengerAccount": "name, username and ID in Telegram",
+      "chatActivity": "when you wrote in the community's chats",
+      "evidence": "messages a restriction was applied for"
+    }
   }
 }

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/igorrius/homelander-bot/internal/privacy"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
 )
 
@@ -68,8 +69,25 @@ type ProjectService struct {
 func (s *ProjectService) Def() ModuleDef {
 	return ModuleDef{Code: ProjectsCode, NameKey: "modules.projects.name", DescriptionKey: "modules.projects.description", DefaultEnabled: true,
 		Nav:    []ModuleNav{{Key: "projects", Path: "/my/projects", LabelKey: "cabinet.nav.projects", Icon: "project"}},
-		Ensure: s.ensure}
+		Ensure: s.ensure,
+		Purposes: []Purpose{
+			{Code: PurposeContributions, Category: privacy.CategoryFinance, TitleKey: "privacy.purpose.contributions.title",
+				DescriptionKey: "privacy.purpose.contributions.about",
+				DataKeys:       []string{"privacy.data.amount", "privacy.data.payDate", "privacy.data.payWay", "privacy.data.note", "privacy.data.premise"}},
+			{Code: PurposeOpenCollectionListing, Category: privacy.CategoryVisibility, Optional: true,
+				TitleKey: "privacy.purpose.openCollection.title", DescriptionKey: "privacy.purpose.openCollection.about",
+				DataKeys: []string{"privacy.data.premiseContributed"}},
+			{Code: PurposeTeamListing, Category: privacy.CategoryVisibility, TitleKey: "privacy.purpose.team.title",
+				DescriptionKey: "privacy.purpose.team.about", DataKeys: []string{"privacy.data.name", "privacy.data.teamRole"}},
+		}}
 }
+
+// Purposes of the projects module.
+const (
+	PurposeContributions         = "projects.contributions"
+	PurposeOpenCollectionListing = "projects.open_collection_listing"
+	PurposeTeamListing           = "projects.team_listing"
+)
 
 func (s *ProjectService) locale(ctx context.Context) string {
 	if s.DefaultLocale != nil {

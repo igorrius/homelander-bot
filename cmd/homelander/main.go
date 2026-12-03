@@ -28,6 +28,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/i18n"
 	"github.com/igorrius/homelander-bot/internal/mcpserver"
 	"github.com/igorrius/homelander-bot/internal/messenger/telegram"
+	"github.com/igorrius/homelander-bot/internal/privacy"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 	"github.com/igorrius/homelander-bot/internal/updatecheck"
@@ -147,6 +148,16 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
+	}
+	packs, err := privacy.Builtin()
+	if err != nil {
+		return fmt.Errorf("privacy packs: %w", err)
+	}
+	privacySvc := &domain.PrivacyService{R: repos, Now: now, Modules: modules, I18n: tr, Packs: packs,
+		DefaultPack: strings.ToLower(cfg.DefaultPhoneRegion), Core: domain.CorePurposes(), Locales: config.SupportedLocales,
+		PublicURL: cfg.PublicURL.String(), DefaultLocale: siteLocale}
+	if err := privacySvc.Ensure(ctx); err != nil {
+		return fmt.Errorf("privacy rules: %w", err)
 	}
 	if err := repos.Tx.InTx(ctx, stock.Ensure); err != nil {
 		return fmt.Errorf("housing stock data: %w", err)
