@@ -477,6 +477,15 @@ func (s *PollService) close(ctx context.Context, p Poll, a Actor) error {
 	if err != nil {
 		return err
 	}
+	// Who could vote is kept with the counts, so the report of a closed poll
+	// still matches them after people move.
+	units, err := s.eligibleNow(ctx, p)
+	if err != nil {
+		return err
+	}
+	if err := s.R.Polls.KeepEligible(ctx, p.ID, units); err != nil {
+		return err
+	}
 	now := s.Now()
 	p.State, p.ClosedAt, p.Result, p.Dirty, p.UpdatedAt = PollClosed, &now, &r, false, now
 	if a.UserID != nil {
@@ -603,6 +612,17 @@ func (s *PollService) Eligible(ctx context.Context, p Poll, userID int64) ([]Pol
 // one), statuses and premise types, by house and number. A community premise
 // (no house) counts only in a poll not limited to some houses or entrances.
 func eligibleUnits(p Poll, u User, rs []Residency) []PollUnit {
+	in := eligibleIn(p, u, rs)
+	out := make([]PollUnit, 0, len(in))
+	for _, e := range in {
+		out = append(out, e.Unit)
+	}
+	return out
+}
+
+// eligibleIn is eligibleUnits with the premise each unit counts in: its own,
+// or, in person mode, the person's first residency in the poll's scope.
+func eligibleIn(p Poll, u User, rs []Residency) []EligibleUnit {
 	if !u.IsResident || u.Status != StatusActive {
 		return nil
 	}
@@ -620,7 +640,7 @@ func eligibleUnits(p Poll, u User, rs []Residency) []PollUnit {
 		}
 		return cmp.Compare(a.PremiseID, b.PremiseID)
 	})
-	var units []PollUnit
+	var units []EligibleUnit
 	for _, r := range rs {
 		limited := len(p.HouseIDs) > 0 || len(p.EntranceIDs) > 0
 		inScope := slices.Contains(p.HouseIDs, r.HouseID) || (r.EntranceID != 0 && slices.Contains(p.EntranceIDs, r.EntranceID))
@@ -628,17 +648,59 @@ func eligibleUnits(p Poll, u User, rs []Residency) []PollUnit {
 			continue
 		}
 		if p.Count == CountPerson {
-			return []PollUnit{{UserID: u.ID}}
+			return []EligibleUnit{{Unit: PollUnit{UserID: u.ID}, PremiseID: r.PremiseID}}
 		}
 		if !slices.Contains(types, r.PremiseType) {
 			continue
 		}
-		unit := PollUnit{PremiseID: r.PremiseID}
+		unit := EligibleUnit{Unit: PollUnit{PremiseID: r.PremiseID}, PremiseID: r.PremiseID}
 		if !slices.Contains(units, unit) {
 			units = append(units, unit)
 		}
 	}
 	return units
+}
+
+// eligibleNow is every unit that may vote in p now, each once, by key.
+func (s *PollService) eligibleNow(ctx context.Context, p Poll) ([]EligibleUnit, error) {
+	users, _, err := s.R.Users.List(ctx, UserFilter{IsResident: ptrTo(true), Status: ptrTo(StatusActive)})
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.R.Residencies.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byUser := map[int64][]Residency{}
+	for _, r := range all {
+		byUser[r.UserID] = append(byUser[r.UserID], r)
+	}
+	seen := map[PollUnit]bool{}
+	var out []EligibleUnit
+	for _, u := range users {
+		for _, e := range eligibleIn(p, u, byUser[u.ID]) {
+			if !seen[e.Unit] {
+				seen[e.Unit] = true
+				out = append(out, e)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b EligibleUnit) int { return strings.Compare(a.Unit.Key(), b.Unit.Key()) })
+	return out, nil
+}
+
+// EligibleAt returns the units that could vote in p: those kept when it
+// closed (kept true), else the ones that may vote now (a poll still open, or
+// one closed before the units were kept).
+func (s *PollService) EligibleAt(ctx context.Context, p Poll) (units []EligibleUnit, kept bool, err error) {
+	if p.State == PollClosed {
+		units, kept, err = s.R.Polls.KeptEligible(ctx, p.ID)
+		if err != nil || kept {
+			return units, kept, err
+		}
+	}
+	units, err = s.eligibleNow(ctx, p)
+	return units, false, err
 }
 
 // Voters returns every active resident who may vote in p now, with their

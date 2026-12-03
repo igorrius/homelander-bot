@@ -537,3 +537,68 @@ func TestEligibleEntrances(t *testing.T) {
 	_, err = p.polls.Create(ctx, p.input(func(in *domain.PollInput) { in.EntranceIDs = ptr([]int64{999}) }), p.a)
 	wantFields(t, err, map[string]string{"entranceIds": "invalid"})
 }
+
+// moveOut ends every residency of u.
+func (p *pollEnv) moveOut(u domain.User) {
+	p.t.Helper()
+	rs, err := p.r.Residencies.ListByUser(ctx, u.ID)
+	p.must(err)
+	for _, r := range rs {
+		p.must(p.r.Residencies.Delete(ctx, r.ID))
+	}
+}
+
+func TestPollCloseKeepsEligible(t *testing.T) {
+	p := newPollEnv(t)
+	a := p.resident("+380501110001", p.house, 1, p.tenant)
+	p.resident("+380501110002", p.house, 2, p.tenant)
+	poll := p.open()
+	if _, kept, err := p.polls.EligibleAt(ctx, poll); err != nil || kept {
+		t.Fatalf("open poll kept = %v %v", kept, err)
+	}
+	p.must(p.polls.Close(ctx, poll.ID, p.a))
+	// People move after the closing: the poll still knows who could vote.
+	p.moveOut(a)
+	p.resident("+380501110003", p.house, 3, p.tenant)
+	closed, err := p.polls.Get(ctx, poll.ID)
+	p.must(err)
+	units, kept, err := p.polls.EligibleAt(ctx, closed)
+	p.must(err)
+	want := []domain.EligibleUnit{{Unit: p.unit(p.house, 1), PremiseID: p.apt(p.house, 1)}, {Unit: p.unit(p.house, 2), PremiseID: p.apt(p.house, 2)}}
+	if !kept || !sameUnits(units, want) || closed.Result.Eligible != 2 {
+		t.Fatalf("kept = %v %v, eligible %d", kept, units, closed.Result.Eligible)
+	}
+
+	// Person mode: the unit is the person, counted in their first flat in scope.
+	two := p.resident("+380501110004", p.houseB, 5, p.tenant, p.house, 4, p.tenant)
+	person := p.open(func(in *domain.PollInput) { in.Count = ptr(domain.CountPerson) })
+	p.must(p.polls.Close(ctx, person.ID, p.a))
+	person, _ = p.polls.Get(ctx, person.ID)
+	units, kept, err = p.polls.EligibleAt(ctx, person)
+	p.must(err)
+	var got *domain.EligibleUnit
+	for i, u := range units {
+		if u.Unit.UserID == two.ID {
+			got = &units[i]
+		}
+	}
+	if !kept || got == nil || got.PremiseID != p.apt(p.house, 4) {
+		t.Fatalf("person = %v %+v", kept, units)
+	}
+}
+
+func sameUnits(a, b []domain.EligibleUnit) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	seen := map[domain.EligibleUnit]bool{}
+	for _, u := range a {
+		seen[u] = true
+	}
+	for _, u := range b {
+		if !seen[u] {
+			return false
+		}
+	}
+	return true
+}
