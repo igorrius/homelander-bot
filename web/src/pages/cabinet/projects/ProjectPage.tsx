@@ -5,10 +5,11 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { useProject, type Project } from '../../../api/projects'
 import { BackLink } from '../../../components/BackLink'
-import { PayWays, ProjectProgress, ProjectStatusBadge, StageList } from '../../../components/ProjectParts'
+import { PayWays, ProjectStatusBadge, StageList } from '../../../components/ProjectParts'
 import { permWords, useDays } from '../../../lib/projects'
 import { errorText } from '../../../lib/errors'
 import { NotFoundPage } from '../../NotFoundPage'
+import { CollectionCard, Contributors } from './ProjectMoney'
 
 /** A card with a small heading. */
 export function Section({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
@@ -52,12 +53,7 @@ function Loaded({ project: p }: { project: Project }) {
       </Stack>
       {p.allStagesFinished && p.can.edit && <Alert color="teal">{t('cabinet.projects.allStagesDone')}</Alert>}
       {p.coverUrl && <Image src={p.coverUrl} radius="md" mah={280} fit="cover" alt="" />}
-      <Card withBorder>
-        <Stack gap="sm">
-          <ProjectProgress collected={p.totals.collected} target={p.totals.target} currency={p.currency} />
-          <Text size="sm" c="dimmed">{t('projects.counted', { count: p.totals.counted })}</Text>
-        </Stack>
-      </Card>
+      <CollectionCard p={p} />
       {p.description && (
         <Section title={t('projects.about')}>
           <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{p.description}</Text>
@@ -66,6 +62,12 @@ function Loaded({ project: p }: { project: Project }) {
       {p.stages.length > 0 && (
         <Section title={t('projects.stages')} testId="project-stages">
           <StageList stages={p.stages} currency={p.currency} />
+        </Section>
+      )}
+      {p.contributors && (
+        <Section title={t('projects.money.contributors')} testId="project-contributors">
+          <Text size="sm" c="dimmed">{t(p.showContributors ? 'projects.money.contributorsHint' : 'projects.money.contributorsTeam')}</Text>
+          <Contributors premises={p.contributors} />
         </Section>
       )}
       {p.payWays.length > 0 && (

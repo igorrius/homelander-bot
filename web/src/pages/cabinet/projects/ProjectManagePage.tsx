@@ -17,6 +17,7 @@ import { ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { formatMoney, fromMinor, toMinor } from '../../../lib/money'
 import { NotFoundPage } from '../../NotFoundPage'
+import { ContributionsBlock } from './ContributionsBlock'
 
 /** A management card: a title, a hint, the fields and its own Save. */
 function Block({ title, hint, children, testId }: { title: string; hint?: string; children: ReactNode; testId: string }) {
@@ -387,12 +388,13 @@ function Loaded({ p }: { p: Project }) {
       </Stack>
       {locked && <Alert color="gray">{t('manage.locked')}</Alert>}
       {p.can.edit && <StatusBlock p={p} />}
+      {p.can.seeMoney && <ContributionsBlock p={p} />}
       {p.can.edit && <AboutBlock p={p} />}
       {(p.can.edit || p.can.stageStatus) && <StagesBlock p={p} />}
       {p.can.edit && <MoneyBlock p={p} />}
       {p.can.edit && <ScopeBlock p={p} />}
       {p.can.edit && <ResidentsBlock p={p} />}
-      {!p.can.edit && !p.can.stageStatus && !locked && <Alert color="gray">{t('manage.nothingYet')}</Alert>}
+      {!p.can.edit && !p.can.stageStatus && !p.can.seeMoney && !locked && <Alert color="gray">{t('manage.nothingYet')}</Alert>}
     </Stack>
   )
 }

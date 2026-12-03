@@ -10,7 +10,7 @@ import { isFinished, useAdminProject, useProjectAdminAction, useSetTeam, type Pr
 import { BackLink } from '../../../components/BackLink'
 import { ConfirmButton } from '../../../components/ConfirmButton'
 import { PageHeader } from '../../../components/PageHeader'
-import { ProjectStatusBadge } from '../../../components/ProjectParts'
+import { MoneyLines, ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { fullName, maskPhone } from '../../../lib/format'
 import { NotFoundPage } from '../../NotFoundPage'
@@ -123,6 +123,11 @@ function Loaded({ p }: { p: Project }) {
       <Card withBorder>
         <Stack gap="sm">
           <Text size="sm">{t('projects.forWhom', { scope: p.scopeText })} · {t('projects.counted', { count: p.totals.counted })}</Text>
+          <Stack gap={6} data-testid="admin-totals">
+            <ProjectProgress collected={p.totals.collected} target={p.totals.target} currency={p.currency} size="sm" />
+            <MoneyLines others={p.totals.others} contributed={p.totals.contributed} counted={p.totals.counted} pending={p.totals.pending}
+              currency={p.currency} />
+          </Stack>
           <Text size="sm" c="dimmed">{t('admin.projects.manageHint')}</Text>
           <Group gap="sm">
             <Button component={Link} to={`/my/projects/${p.id}/manage`} leftSection={<IconExternalLink size={16} />} data-testid="manage-in-cabinet">

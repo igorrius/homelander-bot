@@ -5,12 +5,13 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { useMe } from '../../../api/public'
-import { pageSize, useProjects, type CabinetTab, type Project } from '../../../api/projects'
+import { pageSize, useProjects, useQueue, type CabinetTab, type Project } from '../../../api/projects'
 import { EmptyState } from '../../../components/EmptyState'
 import { ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText } from '../../../lib/errors'
 import { permWords } from '../../../lib/projects'
 import { NotFoundPage } from '../../NotFoundPage'
+import { QueueList } from './ContributionsBlock'
 
 /** One project in a list: cover, title, status, summary, who it is for and the money. */
 export function ProjectCard({ project: p, mine }: { project: Project; mine?: boolean }) {
@@ -76,28 +77,43 @@ export function ProjectsPage() {
   // "My projects" shows once the answer says the person manages one.
   const mine = useProjects('mine')
   const managesAny = mine.data?.managesAny === true
+  // "To confirm" shows for whoever may confirm contributions somewhere (the Money tick, admins).
+  const queue = useQueue()
+  const canConfirm = queue.data?.canConfirm === true
+  const waiting = queue.data?.items.length ?? 0
   // A team member who is neither a resident nor an admin sees only the projects of their teams.
   const onlyMine = me.data ? !me.data.isResident && !me.data.isAdmin : false
   const raw = params.get('tab')
-  const tab: CabinetTab = raw === 'finished' || (raw === 'mine' && managesAny) ? raw : 'active'
+  const tab: CabinetTab | 'queue' = raw === 'finished' || (raw === 'mine' && managesAny) || (raw === 'queue' && canConfirm) ? raw : 'active'
   return (
     <Stack gap="lg">
       <Stack gap={2}>
         <Title order={1} size="h2">{t(onlyMine ? 'cabinet.projects.tabs.mine' : 'cabinet.projects.title')}</Title>
         <Text c="dimmed">{t('cabinet.projects.subtitle')}</Text>
       </Stack>
-      {raw === 'mine' && mine.isPending ? <Skeleton h={120} radius="md" /> : onlyMine ? (
-        <List tab="mine" />
+      {(raw === 'mine' && mine.isPending) || (raw === 'queue' && queue.isPending) ? <Skeleton h={120} radius="md" /> : onlyMine ? (
+        canConfirm ? (
+          <Tabs value={tab === 'queue' ? 'queue' : 'mine'} onChange={(v) => setParams({ tab: v ?? 'mine' }, { replace: true })} keepMounted={false}>
+            <Tabs.List mb="md">
+              <Tabs.Tab value="mine">{t('cabinet.projects.tabs.mine')}</Tabs.Tab>
+              <Tabs.Tab value="queue" data-testid="tab-queue">{t('cabinet.projects.tabs.queue')}{waiting > 0 ? ` · ${waiting}` : ''}</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="mine"><List tab="mine" /></Tabs.Panel>
+            <Tabs.Panel value="queue"><QueueList /></Tabs.Panel>
+          </Tabs>
+        ) : <List tab="mine" />
       ) : (
         <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'active' }, { replace: true })} keepMounted={false}>
           <Tabs.List mb="md">
             <Tabs.Tab value="active">{t('cabinet.projects.tabs.active')}</Tabs.Tab>
             <Tabs.Tab value="finished">{t('cabinet.projects.tabs.finished')}</Tabs.Tab>
             {managesAny && <Tabs.Tab value="mine" data-testid="tab-mine">{t('cabinet.projects.tabs.mine')}</Tabs.Tab>}
+            {canConfirm && <Tabs.Tab value="queue" data-testid="tab-queue">{t('cabinet.projects.tabs.queue')}{waiting > 0 ? ` · ${waiting}` : ''}</Tabs.Tab>}
           </Tabs.List>
           <Tabs.Panel value="active"><List tab="active" /></Tabs.Panel>
           <Tabs.Panel value="finished"><List tab="finished" /></Tabs.Panel>
           {managesAny && <Tabs.Panel value="mine"><List tab="mine" /></Tabs.Panel>}
+          {canConfirm && <Tabs.Panel value="queue"><QueueList /></Tabs.Panel>}
         </Tabs>
       )}
     </Stack>
