@@ -263,7 +263,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		updates = updatecheck.New(buildinfo.Version, buildinfo.RepoURL, log)
 	}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects, Privacy: privacySvc, Backups: backupSvc, Reports: report.New(tr), Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects,
+		CommunityReports: &domain.CommunityReportService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale},
+		Privacy: privacySvc, Backups: backupSvc, Reports: report.New(tr), Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
 	httpapi.RegisterPublic(server, api)
 	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)

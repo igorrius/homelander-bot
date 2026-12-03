@@ -673,6 +673,96 @@
         "spent": "Spent",
         "update": "Latest update"
       }
+    },
+    "types": {
+      "apartment": "Apartments",
+      "nonresidential": "Non-residential",
+      "technical": "Technical rooms",
+      "parking": "Parking places",
+      "storage": "Storage rooms"
+    },
+    "community": {
+      "common": "Community premises",
+      "otherSections": "Others",
+      "nOf": "{{.N}} of {{.Of}}",
+      "col": {
+        "premise": "Premise"
+      },
+      "note": {
+        "folded": "Entrances and houses with fewer than three premises are not shown on their own: they are together in \"Others\", and when even together they are fewer than three they are left out. So a number never points at one premise."
+      }
+    },
+    "coverage": {
+      "title": "Who is in Homelander",
+      "subtitle": {
+        "apartments": "Houses: {{.Houses}} · apartments: {{.Premises}}",
+        "premises": "Houses: {{.Houses}} · premises: {{.Premises}}"
+      },
+      "covered": {
+        "apartments": "Apartments with residents",
+        "premises": "Premises with residents"
+      },
+      "applications": "Applications waiting",
+      "donut": "Coverage",
+      "hasResidents": "Has residents",
+      "registered": "Has residents",
+      "applicationOnly": "Only an application waiting",
+      "nobody": "Nobody registered",
+      "apartments": {
+        "byEntrance": "Apartments with residents: by entrance",
+        "byHouse": "Apartments with residents: by house",
+        "bySection": "Apartments with residents: by house and entrance"
+      },
+      "premises": {
+        "byEntrance": "Premises with residents: by entrance",
+        "byHouse": "Premises with residents: by house",
+        "bySection": "Premises with residents: by house and entrance"
+      },
+      "otherTypes": "Other premises with residents",
+      "col": {
+        "residents": "Residents",
+        "applications": "Applications waiting"
+      },
+      "note": {
+        "open": "Which apartments have residents is in the admins' report only: here are the counts.",
+        "counted": "A premise counts when at least one resident is registered in it: active, awaiting activation or with an application waiting for approval, as house statistics count.",
+        "allTypes": "The community has no apartments, so every premise counts."
+      },
+      "people": "Residents registered"
+    },
+    "register": {
+      "title": "Register of ownership",
+      "subtitle": "Houses: {{.Houses}} · premises: {{.Premises}}",
+      "premises": "Premises",
+      "verified": "Ownership verified",
+      "pending": "Awaiting verification",
+      "areaKnown": "Area known",
+      "donut": "Ownership",
+      "state": {
+        "verified": "Verified",
+        "pending": "Awaiting verification",
+        "none": "No records"
+      },
+      "byEntrance": "Ownership verified: by entrance",
+      "byHouse": "Ownership verified: by house",
+      "bySection": "Ownership verified: by house and entrance",
+      "waiting": "awaiting verification: {{.N}}",
+      "byType": "Premises by type",
+      "areas": "Areas",
+      "areaTotal": "Total area",
+      "areaLiving": "Living area",
+      "areaKnownFor": "Area known for",
+      "areaMissing": "Area missing",
+      "col": {
+        "area": "Area, m²",
+        "state": "Ownership",
+        "owners": "Verified owners",
+        "shares": "Shares"
+      },
+      "note": {
+        "open": "Which premises are verified is in the admins' report only: residents see the counts.",
+        "shares": "“Shares” is the sum of the verified shares held today; 1/1 means the whole premise is accounted for. Who the owners are is on the Property pages, not in reports."
+      }
     }
   }
 }

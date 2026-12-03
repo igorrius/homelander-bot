@@ -29,6 +29,8 @@ type API struct {
 	Stock       *domain.StockService
 	Property    *domain.PropertyService
 	Projects    *domain.ProjectService
+	// CommunityReports builds the register and coverage reports.
+	CommunityReports *domain.CommunityReportService
 	// Privacy holds the personal data rules and consents; nil serves none of it.
 	Privacy *domain.PrivacyService
 	Backups *domain.BackupService
