@@ -6,6 +6,9 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
+	"mime/multipart"
+	"net/http"
 	"strings"
 	"time"
 )
@@ -19,11 +22,14 @@ type demoProjectText struct {
 // demoProjectTexts are the projects module's invented projects and words in one language.
 type demoProjectTexts struct {
 	cameras, battery, barrier, radiators, benches, cleanup demoProjectText
-	cashTo, recipient, purpose                    string
+	cashTo, recipient, purpose                             string
 	// sponsor, hoaFunds and stateAid are other sources of money; notes and reject are what people wrote.
 	sponsor, hoaFunds, stateAid string
 	notes                       []string
 	reject                      string
+	// What the projects spent (battery, radiators, clean-up) and the notes of closed stages (battery, radiators).
+	batteryCosts, radiatorCosts, cleanupCosts []string
+	batteryClosed, radiatorsClosed            string
 }
 
 var demoProjectWords = map[string]demoProjectTexts{
@@ -39,10 +45,15 @@ var demoProjectWords = map[string]demoProjectTexts{
 		benches: demoProjectText{title: "Нові лавки біля майданчика", summary: "Думаємо про чотири лавки зі спинками. Пишіть ідеї в чат."},
 		cleanup: demoProjectText{title: "Весняне прибирання двору", summary: "Прибираємо двір, фарбуємо паркан і висаджуємо кущі вздовж доріжки.",
 			description: "Збираємося щосуботи о 10:00 біля майданчика. Рукавички, мішки й фарбу дає ОСББ: купувати нічого не треба.\nПриходьте з дітьми — для них окреме завдання."},
-		cashTo:  "Олені Коваленко, кв. 17", recipient: "ОСББ «Липовий квартал»", purpose: "Благодійний внесок на камери",
+		cashTo: "Олені Коваленко, кв. 17", recipient: "ОСББ «Липовий квартал»", purpose: "Благодійний внесок на камери",
 		sponsor: "Спонсор: кавʼярня «Ранок» на розі", hoaFunds: "Кошти ОСББ", stateAid: "Програма «Світло в підʼїздах»",
-		notes:  []string{"Переказала в банку, скріншот можу надіслати", "Готівкою Олені біля підʼїзду", "За себе і сусідку з 24-ї"},
-		reject: "У банці такого переказу немає — перевірте, будь ласка, і надішліть ще раз",
+		notes:           []string{"Переказала в банку, скріншот можу надіслати", "Готівкою Олені біля підʼїзду", "За себе і сусідку з 24-ї"},
+		reject:          "У банці такого переказу немає — перевірте, будь ласка, і надішліть ще раз",
+		batteryCosts:    []string{"Акумулятор LiFePO4 200 А·год", "Інвертор 3 кВт", "Кабель і автомати"},
+		radiatorCosts:   []string{"Радіатори, поверхи 1–8", "Радіатори, поверхи 9–16", "Монтаж"},
+		cleanupCosts:    []string{"Фарба для паркану, 10 л", "Кущі, 15 шт."},
+		batteryClosed:   "Встановлено в підвалі першого підʼїзду; світло в підʼїздах перемикається саме. Гарантія 5 років.",
+		radiatorsClosed: "Прийнято правлінням, акт підписано.",
 	},
 	"en": {
 		cameras: demoProjectText{title: "Cameras at the yard entrance", summary: "Two cameras with 30 days of recording for the entrance and the playground.",
@@ -56,10 +67,15 @@ var demoProjectWords = map[string]demoProjectTexts{
 		benches: demoProjectText{title: "New benches by the playground", summary: "Thinking about four benches with backs. Share ideas in the chat."},
 		cleanup: demoProjectText{title: "Spring clean-up of the yard", summary: "We clean the yard, paint the fence and plant shrubs along the path.",
 			description: "We meet every Saturday at 10:00 by the playground. The HOA provides gloves, bags and paint: nothing to buy.\nBring the children — they get their own task."},
-		cashTo:  "Emma Collins, flat 17", recipient: "Linden Quarter HOA", purpose: "Donation for the cameras",
+		cashTo: "Emma Collins, flat 17", recipient: "Linden Quarter HOA", purpose: "Donation for the cameras",
 		sponsor: "Sponsor: the Morning café on the corner", hoaFunds: "HOA funds", stateAid: "Lights in the Entrances programme",
-		notes:  []string{"Sent to the jar, I can share the screenshot", "Cash to Emma by the entrance", "For me and my neighbour in flat 24"},
-		reject: "There is no such payment in the jar — please check and send it again",
+		notes:           []string{"Sent to the jar, I can share the screenshot", "Cash to Emma by the entrance", "For me and my neighbour in flat 24"},
+		reject:          "There is no such payment in the jar — please check and send it again",
+		batteryCosts:    []string{"Battery LiFePO4 200 Ah", "Inverter 3 kW", "Cable and breakers"},
+		radiatorCosts:   []string{"Radiators, floors 1–8", "Radiators, floors 9–16", "Installation"},
+		cleanupCosts:    []string{"Paint for the fence, 10 l", "Shrubs, 15 pcs"},
+		batteryClosed:   "Installed in the basement of entrance 1; the entrance lights switch over by themselves. 5-year warranty.",
+		radiatorsClosed: "Accepted by the board, act signed.",
 	},
 }
 
@@ -163,7 +179,12 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 	var radiatorStages []int64
 	for i, title := range t.radiators.stages {
 		st := stage(radiators, map[string]any{"title": title, "target": []int64{6000000, 7500000}[i]})
-		s.call("PATCH", path(radiators, fmt.Sprintf("/stages/%d", st)), cookie, map[string]any{"status": "done"}, nil)
+		if i == 0 {
+			s.form("POST", path(radiators, fmt.Sprintf("/stages/%d/close", st)), cookie, map[string]string{"note": t.radiatorsClosed},
+				demoFile{"act-floors-1-8.pdf", demoPDF("Act of acceptance", "Radiators, floors 1-8", "Sample HOA")})
+		} else {
+			s.call("PATCH", path(radiators, fmt.Sprintf("/stages/%d", st)), cookie, map[string]any{"status": "done"}, nil)
+		}
 		radiatorStages = append(radiatorStages, st)
 	}
 	team(radiators, map[string]any{"userId": second, "money": true, "work": true, "manage": true})
@@ -179,7 +200,8 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 		"status": "execution", "plannedStart": "2026-11-01", "plannedEnd": "2027-01-31",
 		"payWays": []map[string]any{{"kind": "jar", "url": "https://send.monobank.ua/jar/demo-battery"}, {"kind": "cash", "text": t.cashTo}}})
 	first := stage(battery, map[string]any{"title": t.battery.stages[0], "target": 1200000})
-	s.call("PATCH", path(battery, fmt.Sprintf("/stages/%d", first)), cookie, map[string]any{"status": "done"}, nil)
+	s.form("POST", path(battery, fmt.Sprintf("/stages/%d/close", first)), cookie, map[string]string{"note": t.batteryClosed},
+		demoFile{"inverter.png", demoCover(3)}, demoFile{"act.pdf", demoPDF("Act of acceptance", "Battery and inverter installed", "Sample HOA")})
 	second2 := stage(battery, map[string]any{"title": t.battery.stages[1], "target": 1300000, "collectionOpen": true, "status": "execution", "suggest": "equal"})
 	s.upload(path(battery, "/cover"), cookie, "battery.png", demoCover(1))
 	team(battery, map[string]any{"userId": residentID, "money": true, "work": true, "manage": true},
@@ -276,12 +298,67 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 	contribute(neighbour, battery, 31000, "cash", t.notes[1], 1)
 	contribute(far, battery, 50000, "account", t.notes[2], 0)
 
+	// Expenses. The battery shows its lines to residents; the radiators keep them for the team; the clean-up has no
+	// collection and is paid from the HOA's funds, so residents see only what was spent.
+	expense := func(project, stage int64, what string, amount int64, daysAgo int, files ...demoFile) {
+		f := map[string]string{"what": what, "amount": fmt.Sprint(amount), "day": day(daysAgo)}
+		if stage != 0 {
+			f["stageId"] = fmt.Sprint(stage)
+		}
+		s.form("POST", path(project, "/expenses"), cookie, f, files...)
+	}
+	receipt := func(name, what string, amount int64) demoFile {
+		return demoFile{name, demoPDF("Receipt", what, fmt.Sprintf("Total: %d.%02d", amount/100, amount%100), "Sample shop")}
+	}
+	patch(battery, map[string]any{"expensesOn": true, "showExpenses": true})
+	expense(battery, first, t.batteryCosts[0], 900000, 28, receipt("receipt-battery.pdf", "Battery LiFePO4 200 Ah", 900000))
+	expense(battery, first, t.batteryCosts[1], 280000, 27, receipt("receipt-inverter.pdf", "Inverter 3 kW", 280000))
+	expense(battery, second2, t.batteryCosts[2], 45000, 3, demoFile{"receipt-cable.png", demoScan(4)})
+	patch(cleanup, map[string]any{"expensesOn": true})
+	expense(cleanup, 0, t.cleanupCosts[0], 120000, 12, receipt("receipt-paint.pdf", "Paint 10 l", 120000))
+	expense(cleanup, 0, t.cleanupCosts[1], 225000, 5)
+
 	// Radiators: paid in full long ago.
 	if len(radiatorStages) == 2 {
+		patch(radiators, map[string]any{"expensesOn": true})
+		expense(radiators, radiatorStages[0], t.radiatorCosts[0], 5400000, 125, receipt("invoice-1.pdf", "Radiators x 16", 5400000))
+		expense(radiators, radiatorStages[1], t.radiatorCosts[1], 6600000, 90, receipt("invoice-2.pdf", "Radiators x 16", 6600000))
+		expense(radiators, radiatorStages[1], t.radiatorCosts[2], 1200000, 70)
 		for i, n := range []string{"45", "50", "58", "63", "70", "77", "85", "96", "110", "124"} {
 			record(radiators, radiatorStages[i%2], 1, n, 200000+int64(i%3)*50000, "account", 120-i)
 		}
 		other(radiators, radiatorStages[0], t.hoaFunds, 3800000, 110)
 		other(radiators, radiatorStages[1], t.hoaFunds, 5000000, 80)
+	}
+}
+
+// form sends a multipart form with fields and "files", as the panel does for expenses and stage closings.
+func (s *seeder) form(method, path, cookie string, fields map[string]string, files ...demoFile) {
+	if s.err != nil {
+		return
+	}
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	for k, v := range fields {
+		_ = mw.WriteField(k, v)
+	}
+	for _, f := range files {
+		fw, _ := mw.CreateFormFile("files", f.name)
+		_, _ = fw.Write(f.data)
+	}
+	_ = mw.Close()
+	req, _ := http.NewRequest(method, s.base+path, &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("X-Requested-With", "homelander")
+	req.Header.Set("Cookie", cookie)
+	r, err := http.DefaultClient.Do(req)
+	if err != nil {
+		s.err = err
+		return
+	}
+	defer func() { _ = r.Body.Close() }()
+	if r.StatusCode >= 300 {
+		b, _ := io.ReadAll(r.Body)
+		s.err = fmt.Errorf("%s %s = %d %s", method, path, r.StatusCode, b)
 	}
 }

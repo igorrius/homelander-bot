@@ -2626,6 +2626,7 @@
       "title": "Close the stage “{{name}}”",
       "editTitle": "Closing record: “{{name}}”",
       "hint": "The stage becomes Done; who and when is recorded. A note and photos or acts are optional: residents see them in the cabinet, the public site does not.",
+      "editHint": "Residents see the note and the photos in the cabinet; the public site does not.",
       "note": "Note",
       "photos": "Photos and acts",
       "addPhotos": "Add photos or acts",

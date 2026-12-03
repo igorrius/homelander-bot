@@ -124,24 +124,28 @@ function ExpenseRow({ p, e, onEdit, onDelete, onHistory }: { p: Project; e: Expe
           </Stack>
           <Text fw={700} style={{ flex: 'none' }} td={deleted ? 'line-through' : undefined}>{formatMoney(e.amount, p.currency, i18n.language)}</Text>
         </Group>
-        <FileList files={e.files} />
         {deleted && <Text size="xs" c="red">{t('manage.expenses.deleted', { reason: e.reason, name: e.deletedBy ?? '' })}</Text>}
-        {(onEdit || onHistory) && (
-          <Group gap={4} justify="flex-end">
-            {onHistory && (
-              <Tooltip label={t('manage.expenses.history')}>
-                <ActionIcon variant="subtle" color="gray" onClick={onHistory} aria-label={t('manage.expenses.history')}><IconHistory size={16} /></ActionIcon>
-              </Tooltip>
-            )}
-            {onEdit && !deleted && (
-              <Tooltip label={t('manage.expenses.edit')}>
-                <ActionIcon variant="subtle" color="gray" onClick={onEdit} aria-label={t('manage.expenses.edit')}><IconPencil size={16} /></ActionIcon>
-              </Tooltip>
-            )}
-            {onDelete && !deleted && (
-              <Tooltip label={t('manage.expenses.delete')}>
-                <ActionIcon variant="subtle" color="red" onClick={onDelete} aria-label={t('manage.expenses.delete')}><IconTrash size={16} /></ActionIcon>
-              </Tooltip>
+        {(e.files.length > 0 || onEdit || onHistory) && (
+          <Group justify="space-between" align="flex-end" gap="xs" wrap="nowrap">
+            <div style={{ minWidth: 0, flex: 1 }}><FileList files={e.files} /></div>
+            {(onEdit || onHistory) && (
+              <Group gap={4} wrap="nowrap" ml="auto">
+                {onHistory && (
+                  <Tooltip label={t('manage.expenses.history')}>
+                    <ActionIcon variant="subtle" color="gray" onClick={onHistory} aria-label={t('manage.expenses.history')}><IconHistory size={16} /></ActionIcon>
+                  </Tooltip>
+                )}
+                {onEdit && !deleted && (
+                  <Tooltip label={t('manage.expenses.edit')}>
+                    <ActionIcon variant="subtle" color="gray" onClick={onEdit} aria-label={t('manage.expenses.edit')}><IconPencil size={16} /></ActionIcon>
+                  </Tooltip>
+                )}
+                {onDelete && !deleted && (
+                  <Tooltip label={t('manage.expenses.delete')}>
+                    <ActionIcon variant="subtle" color="red" onClick={onDelete} aria-label={t('manage.expenses.delete')}><IconTrash size={16} /></ActionIcon>
+                  </Tooltip>
+                )}
+              </Group>
             )}
           </Group>
         )}

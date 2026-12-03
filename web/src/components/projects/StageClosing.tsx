@@ -39,7 +39,7 @@ export function CloseStageModal({ p, stage, onClose }: { p: Project; stage: Proj
   return (
     <Modal opened onClose={onClose} title={t(done ? 'manage.closing.editTitle' : 'manage.closing.title', { name: stage.title })} centered size="lg">
       <Stack gap="sm" data-testid="close-stage-modal">
-        <Text size="sm" c="dimmed">{t('manage.closing.hint')}</Text>
+        <Text size="sm" c="dimmed">{t(done ? 'manage.closing.editHint' : 'manage.closing.hint')}</Text>
         <Textarea label={t('manage.closing.note')} value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={3} maxLength={2000}
           error={fields.note} data-autofocus />
         {current.length > 0 && (
