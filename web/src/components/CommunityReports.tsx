@@ -5,6 +5,8 @@ import { useSearchParams } from 'react-router'
 import {
   cabinetCommunityReportPath, communityReportFile, communityReportPath, useCommunitySummary, type CommunityReportKind,
 } from '../api/communityReports'
+import { adminCardBase } from '../api/reportCards'
+import { PostToChats } from './PostToChats'
 import { ReportPanel, ReportPdfButton } from './ReportPanel'
 
 /** One community report in the admin panel: what it is, then the card's preview, the level and the downloads. */
@@ -14,6 +16,7 @@ export function CommunityReportPanel({ kind }: { kind: CommunityReportKind }) {
     <Stack gap="sm">
       <Text size="sm" c="dimmed">{t(`reports.${kind}.description`)}</Text>
       <ReportPanel testId={`${kind}-report`} closedHint={t(`reports.${kind}.closedHint`)}
+        post={<PostToChats base={adminCardBase(kind)} pickLabels />}
         files={{ key: ['admin', 'reports', kind], path: (f, l, lang) => communityReportPath(kind, f, l, lang), file: (f, l) => communityReportFile(kind, f, l) }} />
     </Stack>
   )

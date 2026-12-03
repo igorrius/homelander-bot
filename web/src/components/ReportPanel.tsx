@@ -1,6 +1,6 @@
 import { Alert, Button, Card, Group, SegmentedControl, Skeleton, Stack, Text } from '@mantine/core'
 import { IconDownload, IconReportAnalytics } from '@tabler/icons-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { apiBlob } from '../api/client'
 import { useReportPreview, type ReportFormat, type ReportLevel } from '../api/reports'
@@ -37,13 +37,15 @@ export interface ReportFiles {
  * A report's panel: the card's preview, the level (when there is a choice) with what it means, and the downloads.
  * The admin panel's Report tabs and the team's report in the cabinet.
  */
-export function ReportPanel({ files, levels = ['open', 'closed'], formats = ['pdf', 'png', 'csv'], closedHint, testId }: {
+export function ReportPanel({ files, levels = ['open', 'closed'], formats = ['pdf', 'png', 'csv'], closedHint, testId, post }: {
   files: ReportFiles
   levels?: ReportLevel[]
   formats?: ReportFormat[]
   /** What the closed level shows, in words (each report says it its own way). */
   closedHint: string
   testId?: string
+  /** Post to chats, for those who may post the report's card. */
+  post?: ReactNode
 }) {
   const { t, i18n } = useTranslation()
   const [level, setLevel] = useState<ReportLevel>(levels[0] ?? 'open')
@@ -65,6 +67,7 @@ export function ReportPanel({ files, levels = ['open', 'closed'], formats = ['pd
                 {t(`reports.format.${f}`)}
               </Button>
             ))}
+            {post}
           </Group>
         </Group>
         <Text size="sm" c="dimmed">{level === 'closed' ? closedHint : t('reports.level.openHint')}</Text>

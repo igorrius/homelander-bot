@@ -2176,7 +2176,8 @@
         "status_changed": "Stage status changed"
       },
       "report": {
-        "exported": "Closed report downloaded"
+        "exported": "Closed report downloaded",
+        "posted": "Report card posted to chats"
       }
     }
   },
@@ -2956,6 +2957,22 @@
       "description": "Apartments with at least one registered resident, by entrance and house, and the other premises with residents.",
       "closedHint": "Adds the grid of apartments painted by who is registered and the table per apartment: residents and applications waiting. No names or phones. Not for chats: downloads go to the audit log.",
       "button": "Coverage report (PDF)"
+    },
+    "post": {
+      "button": "Post to chats",
+      "title": "Post the report to chats",
+      "intro": "The chats get the report's card: the picture of the open level, in the community's language, with a short caption and a button to it in the bot. No names, phones or closed numbers.",
+      "labels": "Labels",
+      "labelsHint": "The chats and topics carrying these labels get the card.",
+      "places": "Chats and topics: {{count}}",
+      "replaces": "Chats that have this report's card already: {{count}}. The card is replaced there, not posted twice.",
+      "pin": "Pin the card",
+      "pinHint": "Silently, without a notification. A card pinned earlier stays pinned.",
+      "confirm": "Post",
+      "sent": "Posted to chats: {{count}}.",
+      "replacedN": "The old card was replaced in {{count}} of them.",
+      "noLabels": "Set the labels first, so the report has somewhere to go.",
+      "noChats": "The labels lead to no accepted chat, so the report has nowhere to go."
     }
   }
 }

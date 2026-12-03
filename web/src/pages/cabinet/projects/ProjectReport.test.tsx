@@ -25,7 +25,7 @@ describe('The project report', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('has a Report tab in the admin panel: preview, level switch, PDF, PNG and CSV', async () => {
-    const live = project({ report: { levels: ['open', 'closed'], formats: ['svg', 'pdf', 'png', 'csv'] } })
+    const live = project({ report: { levels: ['open', 'closed'], formats: ['svg', 'pdf', 'png', 'csv'], post: true } })
     const { calls } = mockApi({
       ...adminRoutes, 'GET /admin/modules': { body: [adminModule] }, 'GET /admin/projects/5': { body: live },
       'GET /admin/projects/5/expenses': { body: { items: [], full: true } }, 'GET /admin/projects/5/contributions': { body: { items: [], total: 0 } },
@@ -56,7 +56,7 @@ describe('The project report', () => {
 
   it('gives a resident the open PDF in the cabinet', async () => {
     const { calls } = mockApi({ ...residentRoutes, 'GET /modules': { body: [projectsModule] },
-      'GET /projects/5': { body: project({ report: { levels: ['open'], formats: ['pdf'] } }) }, ...files('/projects/5') })
+      'GET /projects/5': { body: project({ report: { levels: ['open'], formats: ['pdf'], post: false } }) }, ...files('/projects/5') })
     const { user } = renderApp('/my/projects/5')
     await user.click(await screen.findByRole('button', { name: uk.reports.button }))
     await waitFor(() => expect(saved).toEqual(['project-5-report-open.pdf']))
@@ -75,7 +75,7 @@ describe('The project report', () => {
 
   it('gives the Money team both levels with PDF and CSV in the cabinet', async () => {
     const { calls } = mockApi({ ...residentRoutes, 'GET /modules': { body: [projectsModule] },
-      'GET /projects/5': { body: project({ report: { levels: ['open', 'closed'], formats: ['svg', 'pdf', 'csv'] } }) }, ...files('/projects/5') })
+      'GET /projects/5': { body: project({ report: { levels: ['open', 'closed'], formats: ['svg', 'pdf', 'csv'], post: false } }) }, ...files('/projects/5') })
     const { user } = renderApp('/my/projects/5')
     await user.click(await screen.findByTestId('project-report-open'))
     const dialog = await screen.findByRole('dialog')
@@ -89,7 +89,7 @@ describe('The project report', () => {
 
   it('says the server is busy in words', async () => {
     mockApi({ ...residentRoutes, 'GET /modules': { body: [projectsModule] },
-      'GET /projects/5': { body: project({ report: { levels: ['open'], formats: ['pdf'] } }) },
+      'GET /projects/5': { body: project({ report: { levels: ['open'], formats: ['pdf'], post: false } }) },
       'GET /projects/5/report/pdf': { status: 503, body: { error: { code: 'report_busy' } } } })
     const { user } = renderApp('/my/projects/5')
     await user.click(await screen.findByRole('button', { name: uk.reports.button }))

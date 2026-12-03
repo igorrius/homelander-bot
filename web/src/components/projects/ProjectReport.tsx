@@ -3,6 +3,8 @@ import { useDisclosure } from '@mantine/hooks'
 import { IconReportAnalytics } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { projectReportFile, projectReportPath, useProjectsPlace, type Project } from '../../api/projects'
+import { adminCardBase, cabinetCardBase } from '../../api/reportCards'
+import { PostToChats } from '../PostToChats'
 import { ReportPanel, ReportPdfButton } from '../ReportPanel'
 
 /**
@@ -15,6 +17,7 @@ export function ProjectReportPanel({ p }: { p: Project }) {
   if (!p.report) return null
   return (
     <ReportPanel testId="project-report" closedHint={t('reports.project.closedHint')} levels={p.report.levels}
+      post={p.report.post ? <PostToChats base={place === 'admin' ? adminCardBase('project', p.id) : cabinetCardBase(p.id)} /> : undefined}
       formats={p.report.formats.filter((f) => f !== 'svg')}
       files={{ key: [place, 'projects', p.id, 'report'], path: (f, l, lang) => projectReportPath(place, p.id, f, l, lang), file: (f, l) => projectReportFile(p.id, f, l) }} />
   )

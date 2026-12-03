@@ -302,7 +302,7 @@ function Dashboard({ poll }: { poll: AdminPoll }) {
             <Tabs.Tab value="report" data-testid="poll-tab-report">{t('admin.polls.page.tabs.report')}</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value="overview">{overview}</Tabs.Panel>
-          <Tabs.Panel value="report"><AdminPollReport pollId={poll.id} /></Tabs.Panel>
+          <Tabs.Panel value="report"><AdminPollReport pollId={poll.id} canPost={poll.state === 'open' || poll.state === 'closed'} /></Tabs.Panel>
         </Tabs>
       )}
     </Stack>

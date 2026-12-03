@@ -16,6 +16,8 @@ import (
 type projectReportDTO struct {
 	Levels  []domain.ReportLevel `json:"levels"`
 	Formats []string             `json:"formats"`
+	// Post says the viewer may post the report's card to the chats: admins, and the Project tick in the cabinet.
+	Post bool `json:"post"`
 }
 
 func projectReport(acc domain.ProjectAccess, p domain.Project) *projectReportDTO {
@@ -23,7 +25,7 @@ func projectReport(acc domain.ProjectAccess, p domain.Project) *projectReportDTO
 	if len(levels) == 0 {
 		return nil
 	}
-	return &projectReportDTO{Levels: levels, Formats: acc.ReportFormats(p)}
+	return &projectReportDTO{Levels: levels, Formats: acc.ReportFormats(p), Post: acc.CanPostReport(p) == nil}
 }
 
 // projectReport draws a project's report at a level in a format; the closed level's downloads (not the preview)
