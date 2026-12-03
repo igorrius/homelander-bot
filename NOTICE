@@ -7,3 +7,9 @@ Original source: https://github.com/igorrius/homelander-bot
 Licensed under the Apache License, Version 2.0 (see LICENSE). If you
 redistribute this work or a derivative of it, keep this NOTICE file with it,
 as section 4(d) of the License requires.
+
+Third-party font: the reports embed Noto Sans (regular and bold), Copyright
+2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic),
+licensed under the SIL Open Font License, Version 1.1. The font files and the
+licence are in internal/report/fonts; the licence ships as NotoSans-OFL.txt
+next to this file in the release archives and the container image.

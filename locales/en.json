@@ -453,5 +453,25 @@
     "scope": {
       "community": "the whole community"
     }
+  },
+  "report": {
+    "poweredBy": "Powered by Homelander",
+    "page": "Page {{.N}} of {{.Of}}",
+    "generated": "Generated {{.Time}}",
+    "level": {
+      "open": "Open report",
+      "closed": "Closed report: not for chats"
+    },
+    "of": "of {{.Of}}",
+    "sqm": "m²",
+    "groundFloor": "Ground",
+    "noFloor": "No floor",
+    "noEntrance": "No entrance",
+    "more": "+{{.N}} more",
+    "continued": "{{.Title}} (continued)",
+    "table": "By premises",
+    "empty": "Nothing to show yet.",
+    "busy": "The server is drawing another report. Try again in a minute.",
+    "timeout": "The report took too long to draw. Try again in a minute."
   }
 }

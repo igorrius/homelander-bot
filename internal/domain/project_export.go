@@ -2,7 +2,6 @@ package domain
 
 import (
 	"context"
-	"encoding/csv"
 	"errors"
 	"fmt"
 	"io"
@@ -80,13 +79,9 @@ func (s *ProjectService) ExportCSV(ctx context.Context, id int64, kind, lang str
 	if err := s.audit(ctx, a, ActProjectExported, p.ID, map[string]any{"kind": kind, "lang": lang, "rows": len(rows)}); err != nil {
 		return err
 	}
-	if _, err := io.WriteString(w, "\ufeff"); err != nil {
+	cw, err := NewCSV(w, lang)
+	if err != nil {
 		return err
-	}
-	cw := csv.NewWriter(w)
-	cw.UseCRLF = true
-	if lang == "uk" {
-		cw.Comma = ';'
 	}
 	if err := cw.Write(projectCSVHeaders[kind][lang]); err != nil {
 		return err

@@ -495,15 +495,8 @@ func cell(s string) string {
 type csvWriter struct{ cw *csv.Writer }
 
 func (d *exportData) newCSV(w io.Writer) (csvWriter, error) {
-	if _, err := io.WriteString(w, "\ufeff"); err != nil {
-		return csvWriter{}, err
-	}
-	cw := csv.NewWriter(w)
-	cw.UseCRLF = true
-	if d.req.Lang == "uk" {
-		cw.Comma = ';'
-	}
-	return csvWriter{cw}, nil
+	cw, err := NewCSV(w, d.req.Lang)
+	return csvWriter{cw}, err
 }
 
 func (c csvWriter) row(cells ...string) error {

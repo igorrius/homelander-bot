@@ -122,6 +122,34 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   and are sent with `Pin`; `FeedPinTimer` (every minute) unpins posts whose `relevant_until` has
   come, as `ModuleActor("feed")`, and does nothing while the module is off.
 
+## Reports
+
+Reports (#132) are drawn on the server in pure Go, without a browser, so they fit a 0.5 GB service.
+
+- **The model** is `domain.Report` (`internal/domain/report.go`): header data, KPIs, a donut, a ranking
+  of sections, bars, grids of premises, a per-flat table and notes. Colours are not in it: cells and
+  bars carry a **tone** (`done`, `pending`, `partial`, `none`, `accent`, `option-1`…`option-8`). There
+  is no field for a name or a phone; a report is about premises. `domain.BuildGrid` lays premises out
+  as the admin floor grid does (entrances left to right, floors top-down, a "no floor" row) and counts
+  the legend; `domain.SortRanking` orders sections by share, then count.
+- **The renderer** is `internal/report` (`github.com/tdewolff/canvas`, font Noto Sans in
+  `internal/report/fonts`, OFL). `Renderer.PDF` draws A4 pages (summary, bars, grids, the table),
+  `Renderer.PNG` the 1280 × 1280 card for chats and `Renderer.SVG` the same card for pages, with text
+  as outlines. Its own words (footer, page numbers, level, floor labels) are `report.*` in
+  `locales/*.json`. One `Renderer` per server draws one report at a time: a render waits 3 s for the
+  running one, then fails with `report.ErrBusy` (text `report.busy`); it stops after 20 s with
+  `report.ErrTimeout`. `domain.WriteReportCSV` writes the table (BOM, CRLF, `;` and a decimal comma in
+  Ukrainian, as every CSV through `domain.NewCSV`).
+- **A module plugs in** with one function per report that turns its state into a `domain.Report` at a
+  level (`domain.ReportOpen` for residents and chats, `domain.ReportClosed` for admins and the team).
+  Everything a level may not show is left out there, and that function is tested field by field: the
+  renderer draws whatever it is given. Texts in the model are already in the report's language
+  (`Report.Lang`); amounts stay numbers (`domain.Amount`) so the PDF and the CSV each format them.
+- **Try it:** `go run ./cmd/homelander report demo --dir /tmp/reports` draws the samples of
+  `internal/report/samples` (a poll, a collection, a 500-premise house, a person-mode poll) in UK and
+  EN as PDF, PNG, SVG and CSV. The renderer's tests compare the SVG cards with golden files: after an
+  intended change run `go test ./internal/report -update` and look at the demo's PNGs.
+
 ## Backups
 
 Locally the service backs `./data/homelander.db` up into `./data/backups` once a day, and right
