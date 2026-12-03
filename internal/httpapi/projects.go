@@ -51,6 +51,9 @@ func (h handlerCtx) projectManageRoutes() map[string]http.HandlerFunc {
 		"POST /{id}/contributions/{cid}/reject":  h.rejectContribution,
 		"POST /{id}/contributions/{cid}/cancel":  h.cancelContribution,
 	}
+	for route, fn := range h.expenseRoutes() {
+		shared[route] = fn
+	}
 	out := make(map[string]http.HandlerFunc, len(shared))
 	for route, fn := range shared {
 		method, path, _ := strings.Cut(route, " ")
@@ -98,6 +101,8 @@ type projectStageDTO struct {
 	Status domain.ProjectStatus `json:"status"`
 	*stageMoneyDTO
 	Spent *int64 `json:"spent,omitempty"`
+	// Closing is a Done stage's closing record, for signed-in viewers.
+	Closing *stageClosingDTO `json:"closing,omitempty"`
 }
 
 type stageMoneyDTO struct {
@@ -154,9 +159,12 @@ type projectCanDTO struct {
 	Edit        bool `json:"edit"`        // the "Project" tick (or an admin)
 	StageStatus bool `json:"stageStatus"` // the "Work" or "Project" tick
 	Admin       bool `json:"admin"`
-	Money       bool `json:"money"`      // record, confirm, reject, edit, cancel contributions
-	SeeMoney    bool `json:"seeMoney"`   // who gave how much, pending, history
-	Contribute  bool `json:"contribute"` // say "I contributed" now
+	Money       bool `json:"money"`       // record, confirm, reject, edit, cancel contributions
+	SeeMoney    bool `json:"seeMoney"`    // who gave how much, pending, history
+	Contribute  bool `json:"contribute"`  // say "I contributed" now
+	Expenses    bool `json:"expenses"`    // record, edit and delete expenses
+	SeeExpenses bool `json:"seeExpenses"` // the expense lines and receipts (§6)
+	Export      bool `json:"export"`      // the CSVs
 }
 
 type projectDTO struct {
@@ -191,8 +199,10 @@ type projectDTO struct {
 	Totals       *projectTotalsDTO `json:"totals"`
 	// Counted is how many premises count for the collection (§4.2).
 	Counted *int `json:"counted"`
-	// Spent is the expenses' total while they are on (step 3 fills it); null while off.
+	// Spent is the live expenses' total while they are on; null while off.
 	Spent *int64 `json:"spent"`
+	// Balance is collected − spent, for the Money and Project team and admins while both parts are on.
+	Balance *int64 `json:"balance,omitempty"`
 	// Progress is how far the work is (§4.3); null when only the status says it. ProgressPercent is the team's
 	// setting for a project without stages.
 	Progress        *projectProgressDTO `json:"progress"`
@@ -244,13 +254,19 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 			out.Progress.Kind, out.Progress.Done, out.Progress.Total = "stages", &pg.Done, &pg.Total
 		}
 	}
-	if p.ExpensesOn {
-		out.Spent = new(int64(0)) // step 3 fills it
-	}
 	m := d.Money
+	if p.ExpensesOn {
+		out.Spent = new(d.SpentTotal)
+		if p.CollectionOn && m.SeesMoney {
+			out.Balance = new(m.Totals.Collected - d.SpentTotal)
+		}
+	}
+	seesMoney := acc.UserID != 0 && acc.SeesMoney(p)
 	out.Can = projectCanDTO{Manage: acc.Manages(p), Edit: acc.Can(p, domain.OpProjectEdit) == nil,
 		StageStatus: acc.Can(p, domain.OpStageStatus) == nil, Admin: acc.Admin,
-		Money: p.CollectionOn && acc.Can(p, domain.OpProjectMoney) == nil, SeeMoney: m.SeesMoney, Contribute: m.CanContribute}
+		Money: p.CollectionOn && acc.Can(p, domain.OpProjectMoney) == nil, SeeMoney: m.SeesMoney, Contribute: m.CanContribute,
+		Expenses: p.ExpensesOn && acc.Can(p, domain.OpExpenses) == nil, SeeExpenses: acc.SeesExpenseLines(p),
+		Export: seesMoney && (p.CollectionOn || p.ExpensesOn)}
 	var err error
 	if out.ScopeText, err = h.api.Projects.ScopeText(ctx, h.userLocale(r), p); err != nil {
 		return out, err
@@ -280,7 +296,11 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 			}
 		}
 		if p.ExpensesOn {
-			dto.Spent = new(int64(0))
+			dto.Spent = new(d.Spent[st.ID])
+		}
+		if st.Status == domain.ProjectDone && st.ClosedAt != nil && acc.UserID != 0 {
+			dto.Closing = &stageClosingDTO{Note: st.ClosedNote, ClosedBy: n.name(r, st.ClosedBy), ClosedAt: st.ClosedAt,
+				Files: fileDTOs(r, d.Closing[st.ID])}
 		}
 		out.Stages = append(out.Stages, dto)
 	}

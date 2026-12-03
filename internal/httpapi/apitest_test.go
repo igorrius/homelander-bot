@@ -112,7 +112,8 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Exports: docstore.NewExports(filepath.Join(t.TempDir(), "exports")),
 		Limits:  limits, Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://example.com"}
 	catalog := &domain.CatalogService{R: r, Now: clock, Locales: locs, HousesChanged: stock.Refresh}
-	projects := &domain.ProjectService{R: r, Now: clock, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: defLocale}
+	projects := &domain.ProjectService{R: r, Now: clock, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: defLocale,
+		Store: docstore.New(t.TempDir())}
 	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {

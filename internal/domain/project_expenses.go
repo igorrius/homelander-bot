@@ -341,7 +341,9 @@ func (s *ProjectService) EditExpense(ctx context.Context, id, eid int64, in Expe
 			}
 			dropped = append(dropped, f.StoredName)
 		}
-		e.Files = slices.DeleteFunc(e.Files, func(f ProjectFile) bool { return slices.ContainsFunc(remove, func(r ProjectFile) bool { return r.ID == f.ID }) })
+		e.Files = slices.DeleteFunc(e.Files, func(f ProjectFile) bool {
+			return slices.ContainsFunc(remove, func(r ProjectFile) bool { return r.ID == f.ID })
+		})
 		added, err := s.putFiles(ctx, p, &e.ID, nil, files, a, &written)
 		if err != nil {
 			return err

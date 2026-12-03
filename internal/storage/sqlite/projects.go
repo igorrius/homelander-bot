@@ -273,8 +273,8 @@ const stageColumns = `id, project_id, position, hidden, title, status, target, c
 
 func scanStage(s scanner) (domain.ProjectStage, error) {
 	var (
-		st              domain.ProjectStage
-		status, suggest string
+		st               domain.ProjectStage
+		status, suggest  string
 		target, closedBy sql.NullInt64
 		closedAt         sql.NullString
 		cr, upd          string
