@@ -1434,7 +1434,8 @@
       "ruleInvalid": "Check the rule's floors, premises per floor and entrances",
       "exceptionOutside": "Outside this rule's floors or entrances",
       "exceptionCountInvalid": "From 0 to 100 premises",
-      "exceptionDuplicate": "This exception is already there"
+      "exceptionDuplicate": "This exception is already there",
+      "reports": "Reports"
     },
     "premises": {
       "title": "Premises",
@@ -1692,7 +1693,8 @@
           "too_many": "{{max}} exports are kept already. Delete one first.",
           "building": "It is still being prepared."
         }
-      }
+      },
+      "report": "Report"
     },
     "projects": {
       "title": "Projects",
@@ -2422,6 +2424,15 @@
     "queue": {
       "hint": "Residents’ “I contributed” waiting for you, oldest first. Check the jar or the account, then confirm or reject.",
       "empty": "Nothing to confirm"
+    },
+    "numbers": {
+      "title": "Our community in numbers",
+      "hint": "Counts only: which flat is which is never shown.",
+      "coverage": "Apartments with residents in Homelander",
+      "coveragePremises": "Premises with residents in Homelander",
+      "ownership": "Premises with verified ownership",
+      "of": "of {{of}} · {{pct}}%",
+      "pending": "Awaiting verification: {{count}}"
     }
   },
   "modules": {
@@ -2933,6 +2944,18 @@
       "button": "Report",
       "title": "Project report",
       "closedHint": "Everything about the premises: who gave how much, what awaits confirmation, suggested amounts. No names or phones, but not for chats: downloads are written to the log."
+    },
+    "register": {
+      "title": "Register of ownership",
+      "description": "Premises by type, their areas, and how many have their ownership verified, by entrance and house.",
+      "closedHint": "Adds the grid of premises painted by ownership and the table per premise: area, state, the number of verified owners and their shares. Never who the owners are. Not for chats: downloads go to the audit log.",
+      "button": "Ownership report (PDF)"
+    },
+    "coverage": {
+      "title": "Who is in Homelander",
+      "description": "Apartments with at least one registered resident, by entrance and house, and the other premises with residents.",
+      "closedHint": "Adds the grid of apartments painted by who is registered and the table per apartment: residents and applications waiting. No names or phones. Not for chats: downloads go to the audit log.",
+      "button": "Coverage report (PDF)"
     }
   }
 }

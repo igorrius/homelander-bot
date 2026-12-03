@@ -109,6 +109,15 @@ const allShots = [
       await page.getByTestId('project-report-open').click()
       await reportPreview(page)
     } },
+  // The community reports (reports step 3): Housing stock → Reports, both cards, and the counts on My home.
+  { name: 'admin-stock-reports', path: '/admin/stock/reports', who: 'admin', size: desktop, full: true, act: reportPreview },
+  { name: 'report-register-card', card: '/admin/reports/register/png?level=open', who: 'admin' },
+  { name: 'report-coverage-card', card: '/admin/reports/coverage/png?level=open', who: 'admin' },
+  { name: 'cabinet-community-numbers', path: '/my', who: 'resident', size: narrow,
+    act: async (page) => {
+      await page.getByTestId('community-numbers').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await page.waitForTimeout(400)
+    } },
   { name: 'admin-site', path: '/admin/site?tab=home', who: 'admin', size: desktop },
   { name: 'admin-stock', path: stockHouse, who: 'admin', size: desktop },
   { name: 'admin-stock-popover', path: stockHouse, who: 'admin', size: desktop, act: clickCell(40) },

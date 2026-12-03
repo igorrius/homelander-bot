@@ -83,14 +83,14 @@ export function ReportPanel({ files, levels = ['open', 'closed'], formats = ['pd
 }
 
 /** A button that downloads the open level as a PDF in the person's language: the cabinet's Report. */
-export function ReportPdfButton({ path, file }: { path: (lang: string) => string; file: string }) {
+export function ReportPdfButton({ path, file, label }: { path: (lang: string) => string; file: string; label?: string }) {
   const { t, i18n } = useTranslation()
   const { busy, error, download } = useReportDownload()
   return (
     <Stack gap="xs" align="flex-start">
       <Button variant="light" leftSection={<IconReportAnalytics size={18} />} loading={busy !== null}
         onClick={() => download('pdf', path(i18n.language), file)}>
-        {t('reports.button')}
+        {label ?? t('reports.button')}
       </Button>
       {error !== null && <Alert color="red" data-testid="report-error">{errorText(t, error)}</Alert>}
     </Stack>

@@ -206,6 +206,12 @@
 ![Картка приміщення на телефоні](/screenshots/uk/admin-premise-phone-light.webp){.shot .phone .light-only}
 ![Картка приміщення на телефоні](/screenshots/uk/admin-premise-phone-dark.webp){.shot .phone .dark-only}
 
+## Звіти {#reports}
+
+**Звіти** (поруч із **Площами**) малюють [хто в Homelander](/uk/guide/reports#coverage) і, поки
+увімкнено «Власність», [реєстр власності](/uk/guide/reports#register): PDF, картку PNG для чату й CSV,
+на відкритому рівні (кількість, можна в чати) або закритому (сітка й таблиця за приміщеннями).
+
 ## Імпорт із таблиці {#import}
 
 Вводити сотні площ вручну довго. **Імпорт** заповнює їх із файлу CSV, який уміють зберігати Excel,

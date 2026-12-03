@@ -201,6 +201,13 @@ Changing an area does not make a rule-made premise hand-made: only its number, t
 ![A premise card on a phone](/screenshots/en/admin-premise-phone-light.webp){.shot .phone .light-only}
 ![A premise card on a phone](/screenshots/en/admin-premise-phone-dark.webp){.shot .phone .dark-only}
 
+## Reports {#reports}
+
+**Reports** (next to **Areas**) draws [who is in Homelander](/guide/reports#coverage) and, while
+Property is on, the [register of ownership](/guide/reports#register): a PDF, a PNG card for a chat and
+a CSV, at the open level (counts, fit for chats) or the closed one (the grid and the per-premises
+table).
+
 ## Import from a spreadsheet {#import}
 
 Typing hundreds of areas by hand is slow. **Import** fills them in from a CSV file, which Excel,

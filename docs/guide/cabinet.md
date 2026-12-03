@@ -32,7 +32,7 @@ sections of modules that are on (**News** from the feed, **Polls**, **Projects**
 | **Penalties** | When the person has an active penalty, an open appeal, or a penalty in the last 90 days. Leads to **My penalties**. |
 | **Community pages** | Published pages the person may read: rules, contacts, how-tos. |
 | **Install the app** | Installs the cabinet. On iPhone: **Share → Add to Home Screen**. |
-| **My home** | Each of the person's premises: house, entrance (when the house has them), number and type ("apt 512", "parking П-14"), floor, the house's floors, the total and living area and rooms (when an admin filled them in), and the residency status. Never anyone else's. While the [Property](property.md) module is on, each premise also has **Ownership documents** (below). |
+| **My home** | Each of the person's premises: house, entrance (when the house has them), number and type ("apt 512", "parking П-14"), floor, the house's floors, the total and living area and rooms (when an admin filled them in), and the residency status. Never anyone else's. While the [Property](property.md) module is on, each premise also has **Ownership documents** (below). At the bottom, **Our community in numbers**: apartments with residents and premises with verified ownership as counts, each with its [report](reports.md#community-cabinet) as a PDF. |
 | **Profile** | Name, phone, whether Telegram is linked, language. Changes go through an admin. |
 
 ## Ownership documents

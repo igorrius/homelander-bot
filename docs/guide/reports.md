@@ -7,8 +7,9 @@ more, how each flat voted. Homelander draws it on the server, without a browser,
 - a **PNG card** (1280 × 1280) for a chat;
 - a **CSV** of its per-premises table, for a spreadsheet.
 
-Every report and card says "Powered by Homelander" at the bottom. Today there are the **poll
-report** and the **project report**; reports for the register and who is in the system come next.
+Every report and card says "Powered by Homelander" at the bottom. There are four: the
+[**poll report**](#poll), the [**project report**](#project), the [**register of ownership**](#register)
+and [**who is in Homelander**](#coverage).
 
 ![A poll report's card](/screenshots/en/report-poll-card.webp){.shot}
 
@@ -20,6 +21,9 @@ Each report comes in two levels:
 |---|---|---|
 | **Open** | Residents (in the cabinet), and anything posted to chats | What residents may see anyway, by the module's own rules. |
 | **Closed** | Admins; for a project also its team with **Money** or **Project** | Everything about the premises. Still no names or phones. |
+
+The register and coverage reports are about the whole community: their open level is counts only (the
+ring and the sections), and their closed level, for admins, adds the grid and the per-premises table.
 
 No report ever has a name or a phone number: a report is about premises, not people. The public
 site gets no reports.
@@ -149,3 +153,72 @@ level is on the admin panel's **Report** tab.
 
 ![The team's report in the cabinet](/screenshots/en/cabinet-project-report-light.webp){.shot .light-only}
 ![The team's report in the cabinet](/screenshots/en/cabinet-project-report-dark.webp){.shot .dark-only}
+
+## The community reports {#community}
+
+Two reports are about the whole community rather than one poll or project: the **register of
+ownership** and **who is in Homelander**. Admins find them on **Community → Housing stock → Reports**
+(a tab per report), and the register also on **Property → Report**. Each has the card's preview,
+**Open** / **Closed**, and **PDF**, **PNG**, **CSV** (the CSV only at the closed level: the open level
+has no per-premises table).
+
+![The housing stock's Reports](/screenshots/en/admin-stock-reports-light.webp){.shot .light-only}
+![The housing stock's Reports](/screenshots/en/admin-stock-reports-dark.webp){.shot .dark-only}
+
+Both cover every premise of the houses that are not archived, and the community premises. Sections
+follow the poll's rules: entrances when a house has them, else the house, community premises on their
+own; at the open level a section with fewer than three premises is added up as **Other** (left out
+when even together they are fewer than three).
+
+### The register of ownership {#register}
+
+Only while the [Property](/guide/property) module is on: with it off the report, its tab and its line
+in the cabinet are gone (the coverage report stays).
+
+| In the report | Open level | Closed level |
+|---|---|---|
+| Premises, ownership verified of all, awaiting verification, area known | yes | yes |
+| Ownership as a ring: verified / awaiting verification / no records | yes | yes |
+| Verified by section, ranked, with how many await verification | yes | yes |
+| Premises by type (bars); areas: total, living, known for, missing | yes | yes |
+| Grid of premises painted by ownership | never | yes |
+| Per-premises table: area, ownership, verified owners, their shares' sum | never | yes |
+
+"Verified" means every current ownership record of the premise is verified (as **Colour → Ownership**
+on the floor grid). **Verified owners** is how many owners hold a verified share today, and **Shares**
+their sum ("1/1" when the whole premise is accounted for, "1/2" when half is). Who the owners are is
+never in a report, closed level included: it stays on the Property pages. As decided for the register
+(#110), residents see the counts only.
+
+![A register report's card](/screenshots/en/report-register-card.webp){.shot}
+
+### Who is in Homelander {#coverage}
+
+How many apartments have at least one registered resident. A resident counts as house statistics count
+them: active, awaiting activation, or with an application waiting for approval. Parking places,
+storage rooms and the like have their own lines (**Other premises with residents**: "Parking places:
+3 of 40"); a community without apartments counts every premise.
+
+| In the report | Open level | Closed level |
+|---|---|---|
+| Apartments with residents of all, residents registered | yes | yes |
+| Coverage as a ring, by section ranked | yes | yes |
+| Other premises with residents, by type | types of at least three premises | all |
+| Applications waiting | no | yes |
+| Grid of apartments: has residents / only an application waiting / nobody | never | yes |
+| Per-apartment table: residents, applications waiting | never | yes |
+
+No names or phones: the table counts people, it does not list them.
+
+![A coverage report's card](/screenshots/en/report-coverage-card.webp){.shot}
+
+### In the cabinet {#community-cabinet}
+
+At the bottom of **My home** every resident sees **Our community in numbers**: apartments with
+residents, and (with Property on) premises with verified ownership, each with **Report (PDF)** — the
+open level, in the language they read the page in. Which flat is which is never shown there.
+
+![Our community in numbers](/screenshots/en/cabinet-community-numbers-light.webp){.shot .phone .light-only}
+![Our community in numbers](/screenshots/en/cabinet-community-numbers-dark.webp){.shot .phone .dark-only}
+
+Closed downloads of both reports go to the audit log as "Closed report downloaded" on **premises**.
