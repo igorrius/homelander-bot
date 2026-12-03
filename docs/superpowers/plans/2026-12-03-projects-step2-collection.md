@@ -75,7 +75,9 @@ Playwright layout check, VitePress docs EN + UK.
     messages to the outcome, without buttons, through the outbox. The resident gets "confirmed" / "rejected: reason"
     with a button to the project in the cabinet. Plain text, the recipient's language.
 13. **Queue.** `/my/projects?tab=queue` ("To confirm") lists pending contributions of the projects where the person has
-    the Money tick (an admin: of every project), oldest first; the tab shows when the person can confirm somewhere. The
+    the Money tick, oldest first; an admin's holds the projects without an active Money member (owner's decision,
+    2026-12-03: the same rule as the bot); an admin still confirms any project's from its page. A Money member may
+    confirm their own "I contributed" (owner's decision: allowed, audited). The
     management page's **Contributions** block lists every contribution of the project with filters and history.
 14. **Money in bot texts** is formatted on the server like the cabinet: grouped digits, a comma (uk) or a point (en)
     before kopecks only when there are any, and the currency's sign (₴, $, €) or its code.

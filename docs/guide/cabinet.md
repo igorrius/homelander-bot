@@ -87,8 +87,8 @@ While the [Projects](projects.md) module is on, the **Projects** section has the
   for residents and admins. Every resident sees every published project, also one for another house.
 - **My projects**: for the people in a project's team, with their drafts too. Admins see every
   project here. A team member who is not a resident sees only this tab.
-- **To confirm**: residents' "I contributed" waiting for the people with the **Money** tick (and for
-  admins), oldest first, with **Confirm** and **Reject**.
+- **To confirm**: residents' "I contributed" waiting for the people with the **Money** tick, oldest
+  first, with **Confirm** and **Reject**. Admins see here the projects without an active Money member.
 
 A **project page** shows the status, cover, summary and description, who it is for, the dates, the
 money (collected of the target, other sources by name, "contributed: N of M premises"), the stages

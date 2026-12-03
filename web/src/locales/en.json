@@ -2247,7 +2247,8 @@
     },
     "queue": {
       "hint": "Residents’ “I contributed” waiting for you, oldest first. Check the jar or the account, then confirm or reject.",
-      "empty": "Nothing to confirm"
+      "empty": "Nothing to confirm",
+      "admin": "As an admin you see here the projects without an active Money member: the bot sends their “I contributed” to the admins. A project with a Money team confirms its own; you can still do it on its page."
     }
   },
   "modules": {

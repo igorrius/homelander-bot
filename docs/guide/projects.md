@@ -230,7 +230,10 @@ Each new "I contributed" goes to the team members with the **Money** tick as a b
   (**Back** returns to the buttons). The resident gets the reason.
 
 The same contributions are in the cabinet: **Projects → To confirm** lists every waiting one of the
-projects where you have the Money tick (an admin sees all of them), oldest first. Whichever way
+projects where you have the Money tick, oldest first. An admin's list holds the projects without an
+active Money member (the ones the bot sends to the admins); an admin can still confirm any project's
+contribution under its **Manage → Contributions**. A Money member may confirm their own "I contributed";
+the audit log shows who did. Whichever way
 someone decides, in the bot or the cabinet, every team member's bot message turns into the outcome
 ("✅ Confirmed by Olena") without buttons, so nobody confirms twice.
 
@@ -301,7 +304,8 @@ The cabinet's **Projects** section has these tabs:
 - **Active** and **Finished**: published projects, for residents and admins.
 - **My projects**: shown to team members and admins. A member sees the projects they are in,
   drafts included; an admin sees every project there.
-- **To confirm**: for people with the Money tick somewhere and admins, see [Confirming](#confirming).
+- **To confirm**: for people with the Money tick somewhere and admins (the projects without an active
+  Money member), see [Confirming](#confirming).
 
 A team member who is not a resident sees only **My projects**.
 
