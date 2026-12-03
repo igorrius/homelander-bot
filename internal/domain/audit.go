@@ -153,6 +153,8 @@ const (
 	ActPollDeleted     = "poll.deleted"
 	ActPollVoteCast    = "poll.vote_cast"
 	ActPollVoteChanged = "poll.vote_changed"
+	// ActReportExported is a closed-level report downloaded (details: kind, level, format).
+	ActReportExported = "report.exported"
 )
 
 // PollTarget is the audit target of a poll.
