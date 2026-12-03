@@ -35,3 +35,17 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return body as T
 }
+
+/**
+ * Downloads a file from the API under /api/v1 (a report, an export) as a
+ * Blob; throws ApiError with the server's code on a non-2xx answer, so a busy
+ * renderer reads as a sentence and not as a broken file.
+ */
+export async function apiBlob(path: string): Promise<Blob> {
+  const res = await fetch(`/api/v1${path}`, { headers: { 'X-Requested-With': 'homelander' }, credentials: 'same-origin' })
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null
+    throw new ApiError(res.status, body?.error?.code ?? 'unknown')
+  }
+  return res.blob()
+}

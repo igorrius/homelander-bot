@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
@@ -117,5 +117,41 @@ describe('Cabinet polls', () => {
     await screen.findAllByTestId(/cabinet-poll-/)
     await user.click(screen.getByRole('button', { name: '3' }))
     await waitFor(() => expect(callsTo(calls, 'GET /polls').some((c) => c.query.get('page') === '3' && c.query.get('tab') === 'finished')).toBe(true))
+  })
+})
+
+describe('The poll report in the cabinet', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+
+  it('offers the PDF to a resident in the poll\'s scope', async () => {
+    const saved: string[] = []
+    URL.createObjectURL = vi.fn(() => 'blob:report')
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download)
+    })
+    const { calls } = mockApi({ ...routes, 'GET /polls/7': { body: cabinetPoll({ report: true }) }, 'GET /polls/7/report/pdf': { body: '%PDF' } })
+    const { user } = renderApp('/my/polls/7')
+    await user.click(await screen.findByRole('button', { name: uk.reports.button }))
+    await waitFor(() => expect(callsTo(calls, 'GET /polls/7/report/pdf')).toHaveLength(1))
+    await waitFor(() => expect(saved).toEqual(['poll-7-report-open.pdf']))
+    vi.restoreAllMocks()
+  })
+
+  it('shows no button out of scope', async () => {
+    mockApi(routes)
+    renderApp('/my/polls/7')
+    expect(await screen.findByRole('heading', { name: 'Cameras in the yard?' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: uk.reports.button })).not.toBeInTheDocument()
+  })
+
+  it('says the server is busy in words', async () => {
+    mockApi({ ...routes, 'GET /polls/7': { body: cabinetPoll({ report: true }) },
+      'GET /polls/7/report/pdf': { status: 503, body: { error: { code: 'report_timeout' } } } })
+    const { user } = renderApp('/my/polls/7')
+    await user.click(await screen.findByRole('button', { name: uk.reports.button }))
+    expect(await screen.findByTestId('report-error')).toHaveTextContent(uk.errors.report_timeout)
   })
 })

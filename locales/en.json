@@ -567,6 +567,50 @@
     "table": "By premises",
     "empty": "Nothing to show yet.",
     "busy": "The server is drawing another report. Try again in a minute.",
-    "timeout": "The report took too long to draw. Try again in a minute."
+    "timeout": "The report took too long to draw. Try again in a minute.",
+    "poll": {
+      "open": "Open until {{.Until}}",
+      "closed": "Closed {{.At}}",
+      "voted": {
+        "apartment": "Apartments voted",
+        "person": "People voted"
+      },
+      "rule": "“{{.Option}}”: {{.Percent}}% needed",
+      "leading": "Most votes: “{{.Option}}”",
+      "turnout": "Turnout",
+      "votedPart": "Voted",
+      "notVoted": "Did not vote",
+      "byEntrance": "Turnout by entrance",
+      "byHouse": "Turnout by house",
+      "bySection": "Turnout by house and entrance",
+      "otherSections": "Other",
+      "common": "Community premises",
+      "results": "Results",
+      "passed": "passed",
+      "failed": "not passed",
+      "col": {
+        "premise": "Premises",
+        "voted": "Voted",
+        "option": "Answer",
+        "when": "When",
+        "channel": "Channel"
+      },
+      "yes": "yes",
+      "no": "no",
+      "via": {
+        "telegram": "Telegram",
+        "cabinet": "cabinet"
+      },
+      "note": {
+        "resultsLater": "Results are shown once the poll closes.",
+        "perFlatLater": "How each flat voted is shown together with the results.",
+        "secret": "The vote is secret: how each flat voted is not here.",
+        "closedSecret": "The vote is secret: this report shows how each flat voted. Do not share it.",
+        "multiple": "Several answers could be chosen, so there are more answers than votes.",
+        "person": "People vote, not flats, so there is no grid of flats. A person counts in the entrance or house of their first premises.",
+        "folded": "Entrances and houses where fewer than three could vote are not shown on their own: they are together in “Other”, and left out when even together they are fewer than three. So no number points at one flat.",
+        "legacy": "Who could vote is today's residents here: the poll closed before Homelander kept this."
+      }
+    }
   }
 }

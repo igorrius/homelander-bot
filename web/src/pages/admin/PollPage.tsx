@@ -1,9 +1,9 @@
-import { Alert, Anchor, Badge, Button, Card, Grid, Group, Loader, Modal, Pagination, Progress, Select, Stack, Switch, Table, Text, Textarea, TextInput, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Grid, Group, Loader, Modal, Pagination, Progress, Select, Stack, Switch, Table, Tabs, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
 import { IconChartBar, IconDownload, IconPlayerStop, IconX } from '@tabler/icons-react'
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { ballotsPageSize, usePoll, usePollAction, usePollBallots, useUpdatePoll, type AdminPoll } from '../../api/polls'
 import type { DeliveryState } from '../../api/types'
 import { BackLink } from '../../components/BackLink'
@@ -11,6 +11,7 @@ import { ConfirmButton } from '../../components/ConfirmButton'
 import { DateTimeInput } from '../../components/DateTimeInput'
 import { PageHeader } from '../../components/PageHeader'
 import { PollResults } from '../../components/PollResults'
+import { AdminPollReport } from '../../components/PollReport'
 import { percent } from '../../lib/percent'
 import { fromDateTimeLocal, toDateTimeLocal } from '../../lib/datetimeLocal'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -223,73 +224,87 @@ function Dashboard({ poll }: { poll: AdminPoll }) {
   const { t, i18n } = useTranslation()
   const close = usePollAction()
   const r = poll.result
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'report' ? 'report' : 'overview'
+  const overview = (
+    <Grid gap="lg">
+      <Grid.Col span={{ base: 12, md: 7 }}>
+        <Stack>
+          <Card withBorder>
+            <Stack gap="sm">
+              <Group justify="space-between" align="flex-start">
+                <Stack gap={2}>
+                  <Text size="sm">{t(`admin.polls.page.countMode.${poll.count}`)}</Text>
+                  <Text size="sm" c="dimmed">
+                    {poll.state === 'open'
+                      ? t('admin.polls.page.endsAt', { date: formatDateTime(poll.endsAt, i18n.language) })
+                      : t('admin.polls.page.closedAt', { date: formatDateTime(poll.closedAt, i18n.language) })}
+                  </Text>
+                </Stack>
+                {r && (
+                  <Stack gap={0} align="flex-end" data-testid="poll-turnout">
+                    <Text fw={700} size="xl">{`${r.cast} / ${r.eligible}`}</Text>
+                    <Text size="xs" c="dimmed">{t(`admin.polls.page.turnout.${poll.count}`)}</Text>
+                  </Stack>
+                )}
+              </Group>
+              {r && <Progress value={percent(r.cast, r.eligible)} color="teal" aria-label={t(`admin.polls.page.turnout.${poll.count}`)} />}
+              {(poll.houses ?? []).length > 1 && (
+                <Stack gap={2}>
+                  {poll.houses!.map((h) => (
+                    <Text key={h.houseId ?? 'common'} size="xs" c="dimmed">{t('admin.polls.page.houseTurnout', { house: h.houseId === null ? t('admin.polls.page.common') : h.name, voted: h.voted, eligible: h.eligible })}</Text>
+                  ))}
+                </Stack>
+              )}
+            </Stack>
+          </Card>
+          {r && poll.state !== 'cancelled' && (
+            <Card withBorder>
+              <Stack gap="sm">
+                <Title order={3} size="h5">{t('admin.polls.page.results')}</Title>
+                {poll.state === 'open' && !poll.liveResults && <Text size="xs" c="dimmed">{t('admin.polls.page.adminsOnly')}</Text>}
+                <PollResults options={poll.options} result={r} />
+              </Stack>
+            </Card>
+          )}
+          <Ballots poll={poll} />
+        </Stack>
+      </Grid.Col>
+      <Grid.Col span={{ base: 12, md: 5 }}>
+        <Stack>
+          {poll.state === 'open' && (
+            <Card withBorder>
+              <Group gap="sm">
+                <ConfirmButton leftSection={<IconPlayerStop size={16} />} loading={close.isPending} message={t('admin.polls.page.closeConfirm')}
+                  onConfirm={() => close.mutate({ id: poll.id, action: 'close' })}>
+                  {t('admin.polls.page.close')}
+                </ConfirmButton>
+                <CancelButton poll={poll} />
+              </Group>
+              {close.error && <Alert color="red" mt="sm">{errorText(t, close.error)}</Alert>}
+            </Card>
+          )}
+          {poll.state === 'open' && <OpenEdits key={poll.updatedAt} poll={poll} />}
+          {poll.labelIds.length > 0 && <Deliveries poll={poll} />}
+        </Stack>
+      </Grid.Col>
+    </Grid>
+  )
   return (
     <Stack>
       <PageHeader icon={IconChartBar} title={poll.question} actions={<PollStateBadge state={poll.state} />}
         description={poll.description || undefined} />
       {poll.state === 'cancelled' && <Alert color="red">{t('admin.polls.page.cancelledNote', { reason: poll.cancelReason })}</Alert>}
-      <Grid gap="lg">
-        <Grid.Col span={{ base: 12, md: 7 }}>
-          <Stack>
-            <Card withBorder>
-              <Stack gap="sm">
-                <Group justify="space-between" align="flex-start">
-                  <Stack gap={2}>
-                    <Text size="sm">{t(`admin.polls.page.countMode.${poll.count}`)}</Text>
-                    <Text size="sm" c="dimmed">
-                      {poll.state === 'open'
-                        ? t('admin.polls.page.endsAt', { date: formatDateTime(poll.endsAt, i18n.language) })
-                        : t('admin.polls.page.closedAt', { date: formatDateTime(poll.closedAt, i18n.language) })}
-                    </Text>
-                  </Stack>
-                  {r && (
-                    <Stack gap={0} align="flex-end" data-testid="poll-turnout">
-                      <Text fw={700} size="xl">{`${r.cast} / ${r.eligible}`}</Text>
-                      <Text size="xs" c="dimmed">{t(`admin.polls.page.turnout.${poll.count}`)}</Text>
-                    </Stack>
-                  )}
-                </Group>
-                {r && <Progress value={percent(r.cast, r.eligible)} color="teal" aria-label={t(`admin.polls.page.turnout.${poll.count}`)} />}
-                {(poll.houses ?? []).length > 1 && (
-                  <Stack gap={2}>
-                    {poll.houses!.map((h) => (
-                      <Text key={h.houseId ?? 'common'} size="xs" c="dimmed">{t('admin.polls.page.houseTurnout', { house: h.houseId === null ? t('admin.polls.page.common') : h.name, voted: h.voted, eligible: h.eligible })}</Text>
-                    ))}
-                  </Stack>
-                )}
-              </Stack>
-            </Card>
-            {r && poll.state !== 'cancelled' && (
-              <Card withBorder>
-                <Stack gap="sm">
-                  <Title order={3} size="h5">{t('admin.polls.page.results')}</Title>
-                  {poll.state === 'open' && !poll.liveResults && <Text size="xs" c="dimmed">{t('admin.polls.page.adminsOnly')}</Text>}
-                  <PollResults options={poll.options} result={r} />
-                </Stack>
-              </Card>
-            )}
-            <Ballots poll={poll} />
-          </Stack>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 5 }}>
-          <Stack>
-            {poll.state === 'open' && (
-              <Card withBorder>
-                <Group gap="sm">
-                  <ConfirmButton leftSection={<IconPlayerStop size={16} />} loading={close.isPending} message={t('admin.polls.page.closeConfirm')}
-                    onConfirm={() => close.mutate({ id: poll.id, action: 'close' })}>
-                    {t('admin.polls.page.close')}
-                  </ConfirmButton>
-                  <CancelButton poll={poll} />
-                </Group>
-                {close.error && <Alert color="red" mt="sm">{errorText(t, close.error)}</Alert>}
-              </Card>
-            )}
-            {poll.state === 'open' && <OpenEdits key={poll.updatedAt} poll={poll} />}
-            {poll.labelIds.length > 0 && <Deliveries poll={poll} />}
-          </Stack>
-        </Grid.Col>
-      </Grid>
+      {poll.state === 'cancelled' ? overview : (
+        <Tabs value={tab} onChange={(v) => setParams(v === 'report' ? { tab: 'report' } : {}, { replace: true })} keepMounted={false}>
+          <Tabs.List mb="lg">
+            <Tabs.Tab value="overview">{t('admin.polls.page.tabs.overview')}</Tabs.Tab>
+            <Tabs.Tab value="report" data-testid="poll-tab-report">{t('admin.polls.page.tabs.report')}</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="overview">{overview}</Tabs.Panel>
+          <Tabs.Panel value="report"><AdminPollReport pollId={poll.id} /></Tabs.Panel>
+        </Tabs>
+      )}
     </Stack>
   )
 }

@@ -110,6 +110,14 @@ func (u PollUnit) Key() string {
 	return "p" + strconv.FormatInt(u.PremiseID, 10)
 }
 
+// EligibleUnit is a unit that could vote in a poll and the premise it counts
+// in: its own premise, or a person's first residency in the poll's scope (0
+// when unknown).
+type EligibleUnit struct {
+	Unit      PollUnit
+	PremiseID int64
+}
+
 var errBadUnit = errors.New("bad poll unit")
 
 // ParsePollUnit reads a key made by PollUnit.Key.
@@ -207,4 +215,10 @@ type PollRepo interface {
 	BallotMessage(ctx context.Context, pollID, userID int64, messageID string) (PollMessage, error)
 	// SetMessageUnit records which unit a person's ballot message now shows.
 	SetMessageUnit(ctx context.Context, pollID, userID int64, messageID, unit string) error
+	// KeepEligible stores the units that could vote in a poll at its closing
+	// (replacing any stored before) and marks them kept.
+	KeepEligible(ctx context.Context, pollID int64, units []EligibleUnit) error
+	// KeptEligible returns the stored units; kept is false for a poll closed
+	// before they were stored. ErrNotFound for an unknown poll.
+	KeptEligible(ctx context.Context, pollID int64) (units []EligibleUnit, kept bool, err error)
 }

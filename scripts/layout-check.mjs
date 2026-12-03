@@ -110,6 +110,7 @@ async function shotsFor(demo, lang) {
   }
   const polls = await api(demo, '/admin/polls?tab=open')
   const poll = polls.items?.[0]?.id ?? 2
+  const finished = (await api(demo, '/admin/polls?tab=finished')).items?.[0]?.id ?? 1
   // Projects (demo): the battery in two stages led by the demo resident, the cameras with three ways to pay
   // where the resident does the work, a draft barrier.
   const active = (await api(demo, '/admin/projects?tab=active')).items
@@ -263,6 +264,20 @@ async function shotsFor(demo, lang) {
     { name: 'applications', who: 'admin', path: '/admin/applications' },
     { name: 'poll-new', who: 'admin', path: '/admin/modules/polls/new' },
     { name: 'poll', who: 'admin', path: `/admin/modules/polls/${poll}` },
+    // The Report tab (reports step 1): the card's preview, the level switch and the downloads.
+    { name: 'poll-report', who: 'admin', path: `/admin/modules/polls/${poll}?tab=report`,
+      act2: async (page) => {
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.waitForTimeout(300)
+      } },
+    { name: 'poll-report-closed', who: 'admin', path: `/admin/modules/polls/${finished}?tab=report`,
+      act2: async (page) => {
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.getByTestId('report-level').locator('label').nth(1).click()
+        await page.waitForTimeout(300)
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.waitForTimeout(500)
+      } },
     { name: 'data', who: 'admin', path: '/admin/data' },
     // The Feed editor with Important on: the date-and-time field typed as the language writes it.
     { name: 'feed-post-important', who: 'admin', path: '/admin/modules/feed/posts/new',
@@ -284,6 +299,7 @@ async function shotsFor(demo, lang) {
     { name: 'home', who: 'guest', path: '/' },
     { name: 'cabinet', who: 'resident', path: '/my' },
     { name: 'cabinet-poll', who: 'resident', path: `/my/polls/${poll}` },
+    { name: 'cabinet-poll-finished', who: 'resident', path: `/my/polls/${finished}` },
     // Cabinet submissions (step 4): the blocks under My home, the form for an owner with two files, the form for a
     // power of attorney, the form's errors, withdrawing, and the submission in the admin queue.
     { name: 'cabinet-property', who: 'resident', path: '/my', popover: true,

@@ -26,6 +26,7 @@ func registerPollsAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["POST /api/v1/admin/polls/{id}/cancel"] = h.pollAction("cancel")
 	routes["GET /api/v1/admin/polls/{id}/ballots"] = h.pollBallots
 	routes["GET /api/v1/admin/polls/{id}/export.csv"] = h.pollCSV
+	routes["GET /api/v1/admin/polls/{id}/report/{format}"] = h.adminPollReport
 }
 
 // registerPollsCabinet adds the cabinet's poll routes (residents and admins).
@@ -34,6 +35,7 @@ func registerPollsCabinet(h handlerCtx) {
 	m.Handle("GET /api/v1/polls", RequireUser(http.HandlerFunc(h.cabinetPolls)))
 	m.Handle("GET /api/v1/polls/{id}", RequireUser(http.HandlerFunc(h.cabinetPoll)))
 	m.Handle("POST /api/v1/polls/{id}/vote", RequireUser(http.HandlerFunc(h.cabinetVote)))
+	m.Handle("GET /api/v1/polls/{id}/report/pdf", RequireUser(http.HandlerFunc(h.cabinetPollReport)))
 }
 
 type pollOptionDTO struct {
@@ -540,6 +542,8 @@ type cabinetPollDTO struct {
 	MyTurn       bool               `json:"myTurn"`
 	Mine         []unitBallotDTO    `json:"mine"`
 	Apartments   []apartmentVoteDTO `json:"apartments,omitempty"`
+	// Report says the person may download the poll's report (open level).
+	Report bool `json:"report"`
 }
 
 type unitBallotDTO struct {
@@ -626,6 +630,11 @@ func (h handlerCtx) toCabinetPoll(r *http.Request, n *namer, u domain.User, p do
 			if ub.Ballot == nil {
 				d.MyTurn = true
 			}
+		}
+	}
+	if detail && (p.State == domain.PollOpen || p.State == domain.PollClosed) {
+		if d.Report, err = h.api.Polls.InReportScope(ctx, p, u); err != nil {
+			return d, err
 		}
 	}
 	if detail && p.OpenVote && res != nil {

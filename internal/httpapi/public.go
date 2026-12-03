@@ -30,8 +30,10 @@ type API struct {
 	Property    *domain.PropertyService
 	Projects    *domain.ProjectService
 	// Privacy holds the personal data rules and consents; nil serves none of it.
-	Privacy   *domain.PrivacyService
-	Backups   *domain.BackupService
+	Privacy *domain.PrivacyService
+	Backups *domain.BackupService
+	// Reports draws reports; one per server.
+	Reports   ReportRenderer
 	MCPAuth   *domain.McpAuthService
 	Limits    *ratelimit.Limiter // nil disables the OAuth endpoint limits
 	Messenger domain.Messenger

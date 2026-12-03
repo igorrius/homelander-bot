@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { api, ApiError } from './client'
+import { api, apiBlob, ApiError } from './client'
 import type { Page, PostDelivery, PremiseType } from './types'
 
 export type PollState = 'draft' | 'open' | 'closed' | 'cancelled'
@@ -134,6 +134,8 @@ export interface CabinetPoll {
   mine: UnitBallot[]
   /** How each flat voted, in an open vote once results show. */
   apartments?: { houseName: string; number: string; type: PremiseType; options: number[] }[]
+  /** This person may download the poll's report (open level). */
+  report?: boolean
 }
 
 /** What an admin sets; absent fields stay as they are. ruleOption -1 removes the rule. */
@@ -223,6 +225,36 @@ export function usePollBallots(id: number, f: BallotFilter, enabled: boolean) {
     queryFn: () => api<Page<PollBallot>>(`/admin/polls/${id}/ballots?${qs}`),
     enabled,
     placeholderData: keepPreviousData,
+  })
+}
+
+/** A report's level: open (what residents see, fit for chats) or closed (admins). */
+export type ReportLevel = 'open' | 'closed'
+export type ReportFormat = 'pdf' | 'png' | 'svg' | 'csv'
+
+/** The admin path of a poll's report in a format, level and language (the page's). */
+export const pollReportPath = (id: number, format: ReportFormat, level: ReportLevel, lang: string) =>
+  `/admin/polls/${id}/report/${format}?level=${level}&lang=${lang}`
+
+/** The file name a report downloads as. */
+export const pollReportFile = (id: number, format: ReportFormat, level: ReportLevel) => `poll-${id}-report-${level}.${format}`
+
+/** A blob as a data: URL, which needs no revoking. */
+function dataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result))
+    r.onerror = () => reject(r.error)
+    r.readAsDataURL(blob)
+  })
+}
+
+/** The report's card as an SVG data: URL, for the preview. */
+export function usePollReportPreview(id: number, level: ReportLevel, lang: string) {
+  return useQuery<string, ApiError>({
+    queryKey: ['admin', 'polls', id, 'report', level, lang],
+    queryFn: async () => dataUrl(await apiBlob(pollReportPath(id, 'svg', level, lang))),
+    retry: false,
   })
 }
 

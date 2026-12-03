@@ -397,3 +397,58 @@ func (r Polls) SupersedeBallots(ctx context.Context, pollID, userID int64) error
 		WHERE poll_id = ? AND user_id = ? AND kind = 'ballot'`, pollID, userID)
 	return err
 }
+
+// KeepEligible stores the units that could vote at closing and marks the poll's units kept.
+func (r Polls) KeepEligible(ctx context.Context, pollID int64, units []domain.EligibleUnit) error {
+	q := r.DB.Q(ctx)
+	if _, err := q.ExecContext(ctx, `DELETE FROM poll_eligible WHERE poll_id = ?`, pollID); err != nil {
+		return err
+	}
+	for _, u := range units {
+		var premise any
+		if u.PremiseID != 0 {
+			premise = u.PremiseID
+		}
+		if _, err := q.ExecContext(ctx, `INSERT INTO poll_eligible (poll_id, unit, premise_id) VALUES (?, ?, ?)`,
+			pollID, u.Unit.Key(), premise); err != nil {
+			return mapErr(err)
+		}
+	}
+	res, err := q.ExecContext(ctx, `UPDATE polls SET eligible_kept = 1 WHERE id = ?`, pollID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+// KeptEligible returns the units kept at closing, and whether they were kept.
+func (r Polls) KeptEligible(ctx context.Context, pollID int64) ([]domain.EligibleUnit, bool, error) {
+	var kept bool
+	if err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT eligible_kept FROM polls WHERE id = ?`, pollID).Scan(&kept); err != nil {
+		return nil, false, mapErr(err)
+	}
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT unit, premise_id FROM poll_eligible WHERE poll_id = ? ORDER BY unit`, pollID)
+	if err != nil {
+		return nil, false, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.EligibleUnit
+	for rows.Next() {
+		var (
+			key     string
+			premise sql.NullInt64
+		)
+		if err := rows.Scan(&key, &premise); err != nil {
+			return nil, false, err
+		}
+		u, err := domain.ParsePollUnit(key)
+		if err != nil {
+			return nil, false, err
+		}
+		out = append(out, domain.EligibleUnit{Unit: u, PremiseID: premise.Int64})
+	}
+	return out, kept, rows.Err()
+}

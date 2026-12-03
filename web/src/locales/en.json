@@ -1330,7 +1330,11 @@
         "allAnswers": "All answers",
         "shown": "Showing {{shown}} / {{total}}",
         "noMatch": "Nothing found.",
-        "common": "Common premises"
+        "common": "Common premises",
+        "tabs": {
+          "overview": "Overview",
+          "report": "Report"
+        }
       }
     },
     "stock": {
@@ -1909,7 +1913,10 @@
     "expense_deleted": "This expense was deleted: it cannot be changed.",
     "project_has_expenses": "The project has expenses: cancel it instead of deleting.",
     "consent_required": "We need your consent to process your data.",
-    "project_draft": "The project is not published yet."
+    "project_draft": "The project is not published yet.",
+    "report_busy": "The server is drawing another report. Try again in a minute.",
+    "report_timeout": "The report took too long to draw. Try again in a minute.",
+    "report_no_table": "This level of the report has no per-premises table: the vote is secret or the results are not shown yet."
   },
   "validation": {
     "required": "Required",
@@ -2161,6 +2168,9 @@
         "updated": "Stage changed",
         "deleted": "Stage deleted",
         "status_changed": "Stage status changed"
+      },
+      "report": {
+        "exported": "Closed report downloaded"
       }
     }
   },
@@ -2898,6 +2908,22 @@
       "renewalTitle": "The consent text changed",
       "text": "The community keeps your name, phone and premise so you can be a member. Read the text and confirm your consent.",
       "read": "Read and agree"
+    }
+  },
+  "reports": {
+    "button": "Report (PDF)",
+    "preview": "Report card",
+    "level": {
+      "label": "Report level",
+      "open": "Open",
+      "closed": "Closed",
+      "openHint": "What residents see: fit for chats. No names or phones.",
+      "closedHint": "Everything about the premises, including how each flat voted. No names or phones, but not for chats: downloads go to the audit log."
+    },
+    "format": {
+      "pdf": "PDF",
+      "png": "PNG",
+      "csv": "CSV"
     }
   }
 }

@@ -183,3 +183,32 @@ func TestPollUnitKey(t *testing.T) {
 		}
 	}
 }
+
+func TestPollEligibleKept(t *testing.T) {
+	r := sqlite.NewRepos(sqlitetest.New(t)).Polls.(sqlite.Polls)
+	p := mkPoll(t, r, domain.PollClosed, t0)
+	units, kept, err := r.KeptEligible(ctx, p.ID)
+	if err != nil || kept || len(units) != 0 {
+		t.Fatalf("before = %v %v %v", units, kept, err)
+	}
+	want := []domain.EligibleUnit{{Unit: domain.PollUnit{PremiseID: 7}, PremiseID: 7}, {Unit: domain.PollUnit{UserID: 3}, PremiseID: 9},
+		{Unit: domain.PollUnit{UserID: 4}}}
+	if err := r.KeepEligible(ctx, p.ID, want); err != nil {
+		t.Fatal(err)
+	}
+	units, kept, err = r.KeptEligible(ctx, p.ID)
+	if err != nil || !kept || !reflect.DeepEqual(units, want) {
+		t.Fatalf("after = %v %v %v", units, kept, err)
+	}
+	// Keeping again replaces the list; an empty list is still kept.
+	q := mkPoll(t, r, domain.PollClosed, t0)
+	if err := r.KeepEligible(ctx, q.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if units, kept, err := r.KeptEligible(ctx, q.ID); err != nil || !kept || len(units) != 0 {
+		t.Fatalf("empty = %v %v %v", units, kept, err)
+	}
+	if _, _, err := r.KeptEligible(ctx, 999); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("unknown poll = %v", err)
+	}
+}

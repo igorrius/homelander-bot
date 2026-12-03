@@ -33,7 +33,7 @@ const usage = `usage:
   homelander demo [--addr 127.0.0.1:8090] [--lang uk|en] [--dir <folder>]
                              run a made-up community on a throwaway database with an offline
                              Telegram, for screenshots and trying the panel; never with real data
-  homelander report demo [--dir <folder>] [--only poll,collection,large-house,person-poll]
+  homelander report demo [--dir <folder>] [--only poll,collection,large-house,person-poll,poll-houses]
                              draw sample reports from made-up data (UK and EN) as PDF, PNG, SVG and CSV`
 
 // command runs a subcommand. They need only DATABASE_PATH (and BACKUP_DIR,
