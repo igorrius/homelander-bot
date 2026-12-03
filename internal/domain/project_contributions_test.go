@@ -37,8 +37,8 @@ func newMoneyEnv(t *testing.T) *moneyEnv {
 	m.pr = p.create("Cameras", func(in *domain.ProjectInput) {
 		in.Collection = nil
 	})
-	target, open, equal := int64(100000), true, domain.SuggestEqual
-	if _, err := p.svc.Update(ctx, m.pr.ID, domain.ProjectInput{Collection: &domain.StageInput{Target: &target, CollectionOpen: &open, Suggest: &equal}},
+	target, open, equal, on := int64(100000), true, domain.SuggestEqual, true
+	if _, err := p.svc.Update(ctx, m.pr.ID, domain.ProjectInput{CollectionOn: &on, Collection: &domain.StageInput{Target: &target, CollectionOpen: &open, Suggest: &equal}},
 		p.admin, act(p.admin)); err != nil {
 		t.Fatal(err)
 	}

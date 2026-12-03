@@ -16,11 +16,12 @@ var _ domain.ProjectRepo = Projects{}
 
 const projectColumns = `id, title, summary, description, cover_asset_id, status, scope, premise_types, planned_start,
 	planned_end, actual_end, pay_ways, show_contributors, show_expenses, show_on_site, site_page, published_at,
-	created_by, updated_by, created_at, updated_at`
+	collection_on, expenses_on, progress, created_by, updated_by, created_at, updated_at`
 
 const projectSet = `title = ?, summary = ?, description = ?, cover_asset_id = ?, status = ?, scope = ?, premise_types = ?,
 	planned_start = ?, planned_end = ?, actual_end = ?, pay_ways = ?, show_contributors = ?, show_expenses = ?,
-	show_on_site = ?, site_page = ?, published_at = ?, updated_by = ?, updated_at = ?`
+	show_on_site = ?, site_page = ?, published_at = ?, collection_on = ?, expenses_on = ?, progress = ?, updated_by = ?,
+	updated_at = ?`
 
 func nullDay(s string) any {
 	if s == "" {
@@ -33,6 +34,7 @@ func scanProject(s scanner) (domain.Project, error) {
 	var (
 		p                     domain.Project
 		cover, by1, by2       sql.NullInt64
+		progress              sql.NullInt64
 		status, scope         string
 		types, ways           string
 		start, end, actualEnd sql.NullString
@@ -40,7 +42,8 @@ func scanProject(s scanner) (domain.Project, error) {
 		cr, upd               string
 	)
 	if err := s.Scan(&p.ID, &p.Title, &p.Summary, &p.Description, &cover, &status, &scope, &types, &start, &end, &actualEnd,
-		&ways, &p.ShowContributors, &p.ShowExpenses, &p.ShowOnSite, &p.SitePage, &published, &by1, &by2, &cr, &upd); err != nil {
+		&ways, &p.ShowContributors, &p.ShowExpenses, &p.ShowOnSite, &p.SitePage, &published,
+		&p.CollectionOn, &p.ExpensesOn, &progress, &by1, &by2, &cr, &upd); err != nil {
 		return domain.Project{}, mapErr(err)
 	}
 	if err := json.Unmarshal([]byte(types), &p.PremiseTypes); err != nil {
@@ -50,6 +53,10 @@ func scanProject(s scanner) (domain.Project, error) {
 		return domain.Project{}, err
 	}
 	p.CoverAssetID, p.CreatedBy, p.UpdatedBy = intPtr(cover), intPtr(by1), intPtr(by2)
+	if progress.Valid {
+		v := int(progress.Int64)
+		p.Progress = &v
+	}
 	p.Status, p.Scope = domain.ProjectStatus(status), domain.ProjectScope(scope)
 	p.PlannedStart, p.PlannedEnd, p.ActualEnd = start.String, end.String, actualEnd.String
 	p.PublishedAt, p.CreatedAt, p.UpdatedAt = parseTimePtr(published), parseTime(cr), parseTime(upd)
@@ -73,7 +80,15 @@ func projectArgs(p *domain.Project) ([]any, error) {
 	}
 	return []any{p.Title, p.Summary, p.Description, nullInt(p.CoverAssetID), string(p.Status), string(p.Scope), types,
 		nullDay(p.PlannedStart), nullDay(p.PlannedEnd), nullDay(p.ActualEnd), ways, p.ShowContributors, p.ShowExpenses,
-		p.ShowOnSite, p.SitePage, fmtTimePtr(p.PublishedAt), nullInt(p.UpdatedBy), fmtTime(p.UpdatedAt)}, nil
+		p.ShowOnSite, p.SitePage, fmtTimePtr(p.PublishedAt), p.CollectionOn, p.ExpensesOn, progressArg(p.Progress), nullInt(p.UpdatedBy),
+		fmtTime(p.UpdatedAt)}, nil
+}
+
+func progressArg(v *int) any {
+	if v == nil {
+		return nil
+	}
+	return *v
 }
 
 // Create inserts p with its links and sets its ID.

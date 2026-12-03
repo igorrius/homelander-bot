@@ -116,7 +116,6 @@ func (h handlerCtx) fillMoney(r *http.Request, n *namer, out *projectDTO, d doma
 	if err := n.loadPremises(r.Context(), ids); err != nil {
 		return err
 	}
-	out.Mine, out.MySubmissions = []projectHomeDTO{}, []mySubmissionDTO{}
 	for _, pp := range m.Premises {
 		ref := n.premiseRef(pp.PremiseID)
 		if ref == nil {

@@ -125,6 +125,10 @@ func openStage(stages []ProjectStage) *ProjectStage {
 // money works out d's collection as d.Access may see it.
 func (s *ProjectService) money(ctx context.Context, d ProjectDetail) (ProjectMoney, error) {
 	acc, p := d.Access, d.Project
+	if !p.CollectionOn {
+		// No collection (§4.3): nothing about money for anyone; the contributions stay, hidden.
+		return ProjectMoney{Stages: map[int64]MoneyTotals{}}, nil
+	}
 	m := ProjectMoney{Stages: map[int64]MoneyTotals{}, SeesMoney: acc.UserID != 0 && acc.SeesMoney(p), Open: openStage(d.Stages)}
 	sums, err := s.R.Contributions.Sums(ctx, p.ID)
 	if err != nil {
@@ -338,6 +342,9 @@ func (s *ProjectService) Submit(ctx context.Context, id int64, in ContributionIn
 		if p.Status.Finished() {
 			return ErrProjectFinished
 		}
+		if !p.CollectionOn {
+			return &ValidationError{Fields: map[string]string{"collection": "off"}}
+		}
 		stages, err := s.R.Projects.Stages(ctx, p.ID)
 		if err != nil {
 			return err
@@ -478,6 +485,9 @@ func (s *ProjectService) Record(ctx context.Context, id int64, in ContributionIn
 	var c Contribution
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		p, _, err := s.authorize(ctx, id, u, OpProjectMoney)
+		if err == nil {
+			err = moneyOn(p)
+		}
 		if err != nil {
 			return err
 		}
@@ -514,6 +524,9 @@ func (s *ProjectService) decide(ctx context.Context, id, cid int64, confirm bool
 	}
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		p, _, err := s.authorize(ctx, id, u, OpProjectMoney)
+		if err == nil {
+			err = moneyOn(p)
+		}
 		if err != nil {
 			return err
 		}
@@ -562,6 +575,9 @@ func (s *ProjectService) EditContribution(ctx context.Context, id, cid int64, in
 	reason, rerr := contribReason(reason)
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		p, _, err := s.authorize(ctx, id, u, OpProjectMoney)
+		if err == nil {
+			err = moneyOn(p)
+		}
 		if err != nil {
 			return err
 		}
@@ -619,6 +635,9 @@ func (s *ProjectService) CancelContribution(ctx context.Context, id, cid int64, 
 	}
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		p, _, err := s.authorize(ctx, id, u, OpProjectMoney)
+		if err == nil {
+			err = moneyOn(p)
+		}
 		if err != nil {
 			return err
 		}
@@ -644,6 +663,9 @@ func (s *ProjectService) CancelContribution(ctx context.Context, id, cid int64, 
 // Project team and admins.
 func (s *ProjectService) Contributions(ctx context.Context, id int64, f ContributionFilter, u User) ([]Contribution, int, error) {
 	p, _, err := s.authorize(ctx, id, u, OpMoneyView)
+	if err == nil {
+		err = moneyOn(p)
+	}
 	if err != nil {
 		return nil, 0, err
 	}
@@ -658,6 +680,9 @@ func (s *ProjectService) Contributions(ctx context.Context, id int64, f Contribu
 // admins.
 func (s *ProjectService) ContributionHistory(ctx context.Context, id, cid int64, u User) (Contribution, []ContributionEvent, error) {
 	p, _, err := s.authorize(ctx, id, u, OpMoneyView)
+	if err == nil {
+		err = moneyOn(p)
+	}
 	if err != nil {
 		return Contribution{}, nil, err
 	}
@@ -696,7 +721,7 @@ func (s *ProjectService) confirmable(ctx context.Context, u User) ([]int64, erro
 		if err != nil {
 			return nil, err
 		}
-		if !p.Status.Finished() || u.IsAdmin {
+		if p.CollectionOn && (!p.Status.Finished() || u.IsAdmin) {
 			ids = append(ids, id)
 		}
 	}
@@ -706,7 +731,7 @@ func (s *ProjectService) confirmable(ctx context.Context, u User) ([]int64, erro
 			return nil, err
 		}
 		for _, p := range all {
-			if slices.Contains(ids, p.ID) {
+			if !p.CollectionOn || slices.Contains(ids, p.ID) {
 				continue
 			}
 			money, err := s.moneyMembers(ctx, p)

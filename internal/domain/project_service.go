@@ -133,6 +133,11 @@ type ProjectInput struct {
 	ShowOnSite                          *bool
 	SitePage                            *string
 	PollIDs                             *[]int64
+	// CollectionOn and ExpensesOn switch the parts of the project (§4.3).
+	CollectionOn, ExpensesOn *bool
+	// Progress sets the team's percentage (0–100) for a project without stages; ClearProgress removes it.
+	Progress      *int
+	ClearProgress bool
 	// Collection is the project's own collection while it has no stages (its hidden stage).
 	Collection *StageInput
 }
@@ -241,7 +246,15 @@ func (in ProjectInput) apply(p *Project) map[string]fieldChange {
 	flag("showContributors", in.ShowContributors, &p.ShowContributors)
 	flag("showExpenses", in.ShowExpenses, &p.ShowExpenses)
 	flag("showOnSite", in.ShowOnSite, &p.ShowOnSite)
+	flag("collectionOn", in.CollectionOn, &p.CollectionOn)
+	flag("expensesOn", in.ExpensesOn, &p.ExpensesOn)
 	str("sitePage", in.SitePage, &p.SitePage)
+	if next := in.Progress; next != nil || in.ClearProgress {
+		if !equalPtr(next, p.Progress) {
+			changed["progress"] = fieldChange{p.Progress, next}
+			p.Progress = next
+		}
+	}
 	return changed
 }
 
@@ -394,6 +407,9 @@ func (s *ProjectService) check(ctx context.Context, p *Project, changed map[stri
 	if !checkSitePage(p.SitePage) {
 		v.add("sitePage", "invalid")
 	}
+	if p.Progress != nil && (*p.Progress < 0 || *p.Progress > 100) {
+		v.add("progressPercent", "out_of_range")
+	}
 	if len(p.PollIDs) > maxLinkedPolls {
 		v.add("pollIds", "too_many")
 	}
@@ -483,6 +499,41 @@ func (d ProjectDetail) AllStagesFinished() bool {
 		}
 	}
 	return len(vis) > 0
+}
+
+// ProjectProgress is how far the work is (§4.3): from the stages, or the team's percentage without stages.
+type ProjectProgress struct {
+	// FromStages: Done of Total stages (Cancelled ones left out of both); otherwise Percent is the team's.
+	FromStages  bool
+	Done, Total int
+	Percent     int
+}
+
+// Progress is the project's progress from its work, never from money; nil when only the status says it: no
+// stages and no percentage, or every stage cancelled.
+func (d ProjectDetail) Progress() *ProjectProgress {
+	vis := d.VisibleStages()
+	if len(vis) == 0 {
+		if d.Project.Progress == nil {
+			return nil
+		}
+		return &ProjectProgress{Percent: *d.Project.Progress}
+	}
+	out := ProjectProgress{FromStages: true}
+	for _, st := range vis {
+		switch st.Status {
+		case ProjectCancelled:
+			continue
+		case ProjectDone:
+			out.Done++
+		}
+		out.Total++
+	}
+	if out.Total == 0 {
+		return nil
+	}
+	out.Percent = out.Done * 100 / out.Total
+	return &out
 }
 
 // Counted returns how many premises count for the project (§4.2).
@@ -647,6 +698,9 @@ func (s *ProjectService) Update(ctx context.Context, id int64, in ProjectInput, 
 		if err := s.check(ctx, &p, changed); err != nil {
 			return err
 		}
+		if err := s.checkParts(ctx, p, changed); err != nil {
+			return err
+		}
 		if len(changed) > 0 || statusChanged {
 			p.UpdatedBy, p.UpdatedAt = a.UserID, s.Now()
 			if err := s.R.Projects.Update(ctx, &p); err != nil {
@@ -663,6 +717,11 @@ func (s *ProjectService) Update(ctx context.Context, id int64, in ProjectInput, 
 				return err
 			}
 		}
+		if c, ok := changed["collectionOn"]; ok && c.To == false {
+			if err := s.closeCollection(ctx, p, a); err != nil {
+				return err
+			}
+		}
 		if in.Collection != nil {
 			if err := s.updateHidden(ctx, p, *in.Collection, a); err != nil {
 				return err
@@ -674,6 +733,56 @@ func (s *ProjectService) Update(ctx context.Context, id int64, in ProjectInput, 
 		return s.Refresh(ctx)
 	})
 	return out, err
+}
+
+// checkParts refuses switching the collection off while contributions wait for confirmation, and a percentage
+// on a project whose progress comes from its stages (§4.3).
+func (s *ProjectService) checkParts(ctx context.Context, p Project, changed map[string]fieldChange) error {
+	v := validation{}
+	if c, ok := changed["collectionOn"]; ok && c.To == false {
+		sums, err := s.R.Contributions.Sums(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		for _, sm := range sums {
+			if sm.PendingCount > 0 {
+				v.add("collectionOn", "pending")
+				break
+			}
+		}
+	}
+	if c, ok := changed["progress"]; ok && c.To != (*int)(nil) {
+		stages, err := s.R.Projects.Stages(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(stages, func(st ProjectStage) bool { return !st.Hidden }) {
+			v.add("progressPercent", "from_stages")
+		}
+	}
+	return v.err()
+}
+
+// closeCollection closes the open collection of a project whose collection was switched off, so switching it on
+// again never reopens "I contributed" by surprise; its target and suggestion stay.
+func (s *ProjectService) closeCollection(ctx context.Context, p Project, a Actor) error {
+	stages, err := s.R.Projects.Stages(ctx, p.ID)
+	if err != nil {
+		return err
+	}
+	for _, st := range stages {
+		if !st.CollectionOpen {
+			continue
+		}
+		st.CollectionOpen, st.UpdatedAt = false, s.Now()
+		if err := s.R.Projects.UpdateStage(ctx, &st); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, a, ActStageUpdated, p.ID, stageDetails(st, map[string]fieldChange{"collectionOpen": {true, false}})); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Publish makes a draft visible to residents (and the site). Admins only.

@@ -357,7 +357,7 @@ func equalTime(a, b *time.Time) bool {
 	return a.Equal(*b)
 }
 
-func equalPtr(a, b *int64) bool {
+func equalPtr[T comparable](a, b *T) bool {
 	if a == nil || b == nil {
 		return a == b
 	}

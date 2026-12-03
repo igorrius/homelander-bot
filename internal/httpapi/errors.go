@@ -58,6 +58,8 @@ func writeDomainError(w http.ResponseWriter, log *slog.Logger, err error) {
 		WriteError(w, http.StatusConflict, "contribution_not_pending")
 	case errors.Is(err, domain.ErrNotConfirmed):
 		WriteError(w, http.StatusConflict, "contribution_not_confirmed")
+	case errors.Is(err, domain.ErrCollectionOff):
+		WriteError(w, http.StatusConflict, "collection_off")
 	case errors.Is(err, domain.ErrProjectHasMoney):
 		WriteError(w, http.StatusConflict, "project_has_contributions")
 	case errors.Is(err, domain.ErrConflict):

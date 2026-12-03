@@ -103,6 +103,13 @@ type Project struct {
 	ShowContributors bool
 	ShowExpenses     bool
 	ShowOnSite       bool
+	// CollectionOn: the collection from residents is a part of the project (§4.3). While off no money is shown
+	// anywhere; the contributions stay, hidden.
+	CollectionOn bool
+	// ExpensesOn: the project keeps expenses (§4.3, §7), independent of the collection.
+	ExpensesOn bool
+	// Progress is the team's percentage (0–100) for a project without stages; nil = not set.
+	Progress *int
 	// SitePage is a custom page an agent built for the project: a site path or an https address.
 	SitePage    string
 	PollIDs     []int64

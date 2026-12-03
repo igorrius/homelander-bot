@@ -86,6 +86,19 @@ func checkStage(st ProjectStage, all []ProjectStage) error {
 	return v.err()
 }
 
+// moneyChanged refuses a change of a stage's collection settings while the project has no collection (§4.3).
+func moneyChanged(p Project, changed map[string]fieldChange) error {
+	if p.CollectionOn {
+		return nil
+	}
+	for _, k := range []string{"target", "collectionOpen", "suggest"} {
+		if _, ok := changed[k]; ok {
+			return &ValidationError{Fields: map[string]string{"collection": "off"}}
+		}
+	}
+	return nil
+}
+
 func stageDetails(st ProjectStage, changed map[string]fieldChange) map[string]any {
 	d := map[string]any{"stage": st.ID, "title": st.Title}
 	if st.Hidden {
@@ -117,6 +130,9 @@ func (s *ProjectService) updateHidden(ctx context.Context, p Project, in StageIn
 	changed := in.apply(st)
 	if len(changed) == 0 {
 		return nil
+	}
+	if err := moneyChanged(p, changed); err != nil {
+		return err
 	}
 	if err := checkStage(*st, stages); err != nil {
 		return err
@@ -155,7 +171,9 @@ func (s *ProjectService) AddStage(ctx context.Context, id int64, in StageInput, 
 				st.Position = max(st.Position, o.Position+1)
 			}
 		}
-		in.apply(&st)
+		if err := moneyChanged(p, in.apply(&st)); err != nil {
+			return err
+		}
 		if err := checkStage(st, stages); err != nil {
 			return err
 		}
@@ -209,6 +227,9 @@ func (s *ProjectService) UpdateStage(ctx context.Context, id, stageID int64, in 
 		changed := in.apply(&st)
 		if len(changed) == 0 {
 			return nil
+		}
+		if err := moneyChanged(p, changed); err != nil {
+			return err
 		}
 		if err := checkStage(st, stages); err != nil {
 			return err

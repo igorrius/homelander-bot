@@ -18,6 +18,9 @@ type moneyRig struct {
 func newMoneyRig(t *testing.T) *moneyRig {
 	rg := &moneyRig{projectRig: newProjectRig(t)}
 	rg.publish()
+	if r := rg.do("PATCH", rg.cab(""), map[string]any{"collectionOn": true}, rg.lead, ""); r.Code != 200 {
+		t.Fatalf("collection on = %d %s", r.Code, r.Body)
+	}
 	if r := rg.do("PATCH", rg.cab(fmt.Sprintf("/stages/%d", rg.stage)), map[string]any{"collectionOpen": true, "target": 100000, "suggest": "equal"},
 		rg.lead, ""); r.Code != 200 {
 		t.Fatalf("open collection = %d %s", r.Code, r.Body)

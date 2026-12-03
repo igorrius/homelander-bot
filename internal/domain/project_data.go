@@ -24,6 +24,11 @@ var projectsColumns = []DataColumn{
 	{Name: "planned_start", Label: "Planned start", Type: DataText},
 	{Name: "planned_end", Label: "Planned end", Type: DataText},
 	{Name: "actual_end", Label: "Finished on", Type: DataText},
+	{Name: "progress", Label: "Progress, %", Type: DataNumber},
+	{Name: "stages_done", Label: "Stages done", Type: DataNumber},
+	{Name: "stages_total", Label: "Stages counted", Type: DataNumber},
+	{Name: "collection", Label: "Collection from residents", Type: DataBool},
+	{Name: "expenses", Label: "Expenses", Type: DataBool},
 	{Name: "currency", Label: "Currency", Type: DataText},
 	{Name: "target", Label: "Target", Type: DataNumber},
 	{Name: "collected", Label: "Collected", Type: DataNumber},
@@ -37,8 +42,11 @@ var projectsColumns = []DataColumn{
 	{Name: "updated_at", Label: "Updated at", Type: DataText},
 }
 
-const projectsListDescription = "Published projects with their status, stages, money totals (in currency units) and ways to pay. " +
-	"stages and pay_ways are JSON lists. No people and no premises. Kept by the projects module."
+const projectsListDescription = "Published projects with their status, progress, stages and, when the project collects money " +
+	"(collection = true), money totals (in currency units) and ways to pay; the money columns are empty otherwise, and spent " +
+	"is empty unless expenses = true. progress is 0–100: Done stages of the stages not cancelled, or the team's percentage " +
+	"without stages; empty when only the status says it. stages and pay_ways are JSON lists. No people and no premises. " +
+	"Kept by the projects module."
 
 func (s *ProjectService) ensure(ctx context.Context) error {
 	// Totals are public by the owner's decision (§10): the item starts public; admins may change it.
@@ -124,13 +132,20 @@ func (s *ProjectService) Refresh(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		null := json.RawMessage("null")
+		money := func(v int64) json.RawMessage {
+			if !p.CollectionOn {
+				return null
+			}
+			return amountNumber(v)
+		}
 		type stageRow struct {
 			Title       string          `json:"title"`
 			Status      ProjectStatus   `json:"status"`
 			Target      json.RawMessage `json:"target"`
 			Collected   json.RawMessage `json:"collected"`
 			Spent       json.RawMessage `json:"spent"`
-			Contributed int             `json:"contributed"`
+			Contributed json.RawMessage `json:"contributed"`
 		}
 		var target int64
 		hasTarget := false
@@ -144,22 +159,19 @@ func (s *ProjectService) Refresh(ctx context.Context) error {
 				continue
 			}
 			sm := d.Money.Stages[st.ID]
-			r := stageRow{Title: st.Title, Status: st.Status, Target: json.RawMessage("null"), Collected: amountNumber(sm.Collected),
-				Spent: amountNumber(0), Contributed: sm.Contributed}
-			if st.Target != nil {
-				r.Target = amountNumber(*st.Target)
+			r := stageRow{Title: st.Title, Status: st.Status, Target: null, Collected: money(sm.Collected), Spent: null, Contributed: null}
+			if p.CollectionOn {
+				r.Contributed = json.RawMessage(strconv.Itoa(sm.Contributed))
+				if st.Target != nil {
+					r.Target = amountNumber(*st.Target)
+				}
+			}
+			if p.ExpensesOn {
+				r.Spent = amountNumber(0) // step 3 fills it
 			}
 			stages = append(stages, r)
 		}
 		stagesJSON, err := json.Marshal(stages)
-		if err != nil {
-			return err
-		}
-		ways := p.PayWays
-		if ways == nil {
-			ways = []PayWay{}
-		}
-		waysJSON, err := json.Marshal(ways)
 		if err != nil {
 			return err
 		}
@@ -168,22 +180,46 @@ func (s *ProjectService) Refresh(ctx context.Context) error {
 			page = "/projects/" + strconv.FormatInt(p.ID, 10)
 		}
 		cells := map[string]json.RawMessage{
-			"id":            json.RawMessage(strconv.FormatInt(p.ID, 10)),
-			"title":         jsonString(p.Title),
-			"summary":       jsonString(p.Summary),
-			"description":   jsonString(p.Description),
-			"status":        jsonString(string(p.Status)),
-			"scope":         jsonString(scope),
-			"currency":      jsonString(set.Currency),
-			"collected":     amountNumber(d.Money.Totals.Collected),
-			"other_sources": amountNumber(d.Money.Totals.OtherSources),
-			"spent":         amountNumber(0),
-			"contributed":   json.RawMessage(strconv.Itoa(d.Money.Totals.Contributed)),
-			"counted":       json.RawMessage(strconv.Itoa(d.Counted)),
-			"stages":        jsonString(string(stagesJSON)),
-			"pay_ways":      jsonString(string(waysJSON)),
-			"page":          jsonString(page),
-			"updated_at":    jsonString(p.UpdatedAt.UTC().Format(time.RFC3339)),
+			"id":          json.RawMessage(strconv.FormatInt(p.ID, 10)),
+			"title":       jsonString(p.Title),
+			"summary":     jsonString(p.Summary),
+			"description": jsonString(p.Description),
+			"status":      jsonString(string(p.Status)),
+			"scope":       jsonString(scope),
+			"collection":  json.RawMessage(strconv.FormatBool(p.CollectionOn)),
+			"expenses":    json.RawMessage(strconv.FormatBool(p.ExpensesOn)),
+			"currency":    jsonString(set.Currency),
+			"stages":      jsonString(string(stagesJSON)),
+			"page":        jsonString(page),
+			"updated_at":  jsonString(p.UpdatedAt.UTC().Format(time.RFC3339)),
+		}
+		if pr := d.Progress(); pr != nil {
+			cells["progress"] = json.RawMessage(strconv.Itoa(pr.Percent))
+			if pr.FromStages {
+				cells["stages_done"] = json.RawMessage(strconv.Itoa(pr.Done))
+				cells["stages_total"] = json.RawMessage(strconv.Itoa(pr.Total))
+			}
+		}
+		if p.CollectionOn {
+			ways := p.PayWays
+			if ways == nil {
+				ways = []PayWay{}
+			}
+			waysJSON, err := json.Marshal(ways)
+			if err != nil {
+				return err
+			}
+			cells["collected"] = amountNumber(d.Money.Totals.Collected)
+			cells["other_sources"] = amountNumber(d.Money.Totals.OtherSources)
+			cells["contributed"] = json.RawMessage(strconv.Itoa(d.Money.Totals.Contributed))
+			cells["counted"] = json.RawMessage(strconv.Itoa(d.Counted))
+			cells["pay_ways"] = jsonString(string(waysJSON))
+			if hasTarget {
+				cells["target"] = amountNumber(target)
+			}
+		}
+		if p.ExpensesOn {
+			cells["spent"] = amountNumber(0) // step 3 fills it
 		}
 		if p.CoverAssetID != nil {
 			cells["cover"] = json.RawMessage(strconv.FormatInt(*p.CoverAssetID, 10))
@@ -192,9 +228,6 @@ func (s *ProjectService) Refresh(ctx context.Context) error {
 			if day != "" {
 				cells[name] = jsonString(day)
 			}
-		}
-		if hasTarget {
-			cells["target"] = amountNumber(target)
 		}
 		rows = append(rows, DataRow{Cells: cells})
 	}
