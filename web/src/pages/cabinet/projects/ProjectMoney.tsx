@@ -8,7 +8,7 @@ import { ConfirmButton } from '../../../components/ConfirmButton'
 import { DayInput } from '../../../components/DayInput'
 import { MoneyLines, ProjectProgress } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
-import { formatMoney, toMinor } from '../../../lib/money'
+import { currencySign, formatMoney, toMinor } from '../../../lib/money'
 import { premiseLabel, premisePlace } from '../../../lib/premises'
 import { today, useDays } from '../../../lib/projects'
 
@@ -29,7 +29,7 @@ function wayOptions(p: Project, t: (k: string) => string) {
 
 /** "I contributed": the premise (only with several), the amount, the way, the day and a note (§5.2). */
 function ContributeModal({ p, onClose }: { p: Project; onClose(): void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const contribute = useContribute(p.id)
   const homes = p.mine.filter((h) => h.counted)
   const [premise, setPremise] = useState<string | null>(homes.length === 1 ? String(homes[0].premise.id) : null)
@@ -49,7 +49,7 @@ function ContributeModal({ p, onClose }: { p: Project; onClose(): void }) {
             value={premise} onChange={setPremise} allowDeselect={false} error={fields.premiseId} required />
         )}
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-          <NumberInput label={t('cabinet.contribute.amount', { currency: p.currency })} value={amount} min={0} decimalScale={2} thousandSeparator=" "
+          <NumberInput label={t('cabinet.contribute.amount', { currency: currencySign(p.currency, i18n.language) })} value={amount} min={0} decimalScale={2} thousandSeparator=" "
             onChange={(v) => setAmount(typeof v === 'number' ? v : '')} error={fields.amount} required data-autofocus />
           <Select label={t('cabinet.contribute.way')} data={wayOptions(p, t)} value={way} allowDeselect={false}
             onChange={(v) => setWay((v ?? 'jar') as PayWayKind)} error={fields.way} />

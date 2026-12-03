@@ -13,7 +13,7 @@ import { EmptyState } from '../../../components/EmptyState'
 import { PremisePicker } from '../../../components/PremisePicker'
 import { MoneyLines, ProjectProgress } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
-import { formatMoney, fromMinor, toMinor } from '../../../lib/money'
+import { currencySign, formatMoney, fromMinor, toMinor } from '../../../lib/money'
 import { premisePlace } from '../../../lib/premises'
 import { today, useDays } from '../../../lib/projects'
 import { ReasonModal } from '../../admin/property/ReasonModal'
@@ -26,7 +26,7 @@ function sourceText(t: TFunction, c: { premise: Contribution['premise']; otherNa
 
 /** Record a contribution the team received, or correct a confirmed one (with a reason). */
 function RecordModal({ p, editing, onClose }: { p: Project; editing?: Contribution; onClose(): void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const record = useRecordContribution(p.id)
   const edit = useEditContribution(p.id)
   const [kind, setKind] = useState<'premise' | 'other'>(editing && !editing.premise ? 'other' : 'premise')
@@ -68,7 +68,7 @@ function RecordModal({ p, editing, onClose }: { p: Project; editing?: Contributi
             data={p.stages.map((s, i) => ({ value: String(s.id), label: `${i + 1}. ${s.title}` }))} />
         )}
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-          <NumberInput label={t('cabinet.contribute.amount', { currency: p.currency })} value={amount} min={0} decimalScale={2} thousandSeparator=" "
+          <NumberInput label={t('cabinet.contribute.amount', { currency: currencySign(p.currency, i18n.language) })} value={amount} min={0} decimalScale={2} thousandSeparator=" "
             onChange={(v) => setAmount(typeof v === 'number' ? v : '')} error={fields.amount} required />
           <Select label={t('cabinet.contribute.way')} value={way} allowDeselect={false} onChange={(v) => setWay((v ?? 'cash') as PayWayKind)}
             data={payWayKinds.map((k) => ({ value: k, label: t(`projects.pay.${k}`) }))} error={fields.way} />

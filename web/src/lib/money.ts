@@ -26,3 +26,13 @@ export function percentOf(collected: number, target: number | null): number {
   if (!target || target <= 0) return 0
   return Math.min(100, Math.floor((collected * 100) / target))
 }
+
+/** The currency as money shows it in the UI language: "грн" in Ukrainian, "UAH" in English, "$" for USD. */
+export function currencySign(currency: string, lang: string): string {
+  try {
+    const part = new Intl.NumberFormat(lang, { style: 'currency', currency, currencyDisplay: 'symbol' }).formatToParts(0).find((x) => x.type === 'currency')
+    return part?.value ?? currency
+  } catch {
+    return currency
+  }
+}

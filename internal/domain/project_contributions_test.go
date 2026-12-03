@@ -299,7 +299,7 @@ func TestContributionPermissions(t *testing.T) {
 		{"another project's lead (a resident)", otherLead, domain.ErrForbidden, domain.ErrForbidden},
 	} {
 		_, err := m.record(tc.u, domain.ContributionInput{PremiseID: &flat2, Amount: 100})
-		if !errors.Is(err, tc.record) && !(tc.record == nil && err == nil) {
+		if !errors.Is(err, tc.record) { // errors.Is(nil, nil) is true
 			t.Errorf("%s record: %v, want %v", tc.name, err, tc.record)
 		}
 		_, err = m.svc.Confirm(ctx, m.pr.ID, pending.ID, tc.u, act(tc.u))
@@ -307,7 +307,7 @@ func TestContributionPermissions(t *testing.T) {
 			t.Errorf("%s confirm: %v, want %v", tc.name, err, tc.record)
 		}
 		_, _, err = m.svc.Contributions(ctx, m.pr.ID, domain.ContributionFilter{}, tc.u)
-		if !errors.Is(err, tc.view) && !(tc.view == nil && err == nil) {
+		if !errors.Is(err, tc.view) {
 			t.Errorf("%s list: %v, want %v", tc.name, err, tc.view)
 		}
 	}

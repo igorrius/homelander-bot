@@ -15,7 +15,7 @@ import { ConfirmButton } from '../../../components/ConfirmButton'
 import { DayInput } from '../../../components/DayInput'
 import { ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
-import { formatMoney, fromMinor, toMinor } from '../../../lib/money'
+import { currencySign, formatMoney, fromMinor, toMinor } from '../../../lib/money'
 import { NotFoundPage } from '../../NotFoundPage'
 import { ContributionsBlock } from './ContributionsBlock'
 
@@ -173,11 +173,11 @@ function CollectionFields({ target, open, suggest, onTarget, onOpen, onSuggest, 
   target: number | ''; open: boolean; suggest: SuggestMode; currency: string
   onTarget(v: number | ''): void; onOpen(v: boolean): void; onSuggest(v: SuggestMode): void; errors: Record<string, string>
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <>
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-        <NumberInput label={t('manage.money.target', { currency })} value={target} min={0} decimalScale={2} thousandSeparator=" "
+        <NumberInput label={t('manage.money.target', { currency: currencySign(currency, i18n.language) })} value={target} min={0} decimalScale={2} thousandSeparator=" "
           onChange={(v) => onTarget(typeof v === 'number' ? v : '')} error={errors.target} />
         <Select label={t('manage.money.suggest')} value={suggest} allowDeselect={false} onChange={(v) => onSuggest((v ?? 'none') as SuggestMode)}
           data={(['none', 'equal', 'area'] as const).map((m) => ({ value: m, label: t(`manage.money.suggestMode.${m}`) }))} error={errors.suggest} />
