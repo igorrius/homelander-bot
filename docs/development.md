@@ -147,7 +147,9 @@ Reports (#132) are drawn on the server in pure Go, without a browser, so they fi
   the legend; `domain.SortRanking` orders sections by share, then count.
 - **The renderer** is `internal/report` (`github.com/tdewolff/canvas`, font Noto Sans in
   `internal/report/fonts`, OFL). `Renderer.PDF` draws A4 pages (summary, bars, grids, the table),
-  `Renderer.PNG` the 1280 × 1280 card for chats and `Renderer.SVG` the same card for pages, with text
+  `Renderer.PNG` the 1280 × 1280 card for chats (the grid of flats when the report has one of at most 120
+  premises that fits readably — one block per house, side by side or stacked, floors without premises skipped — then
+  the results bars and, with room, the ranking; otherwise the ranking and the bars) and `Renderer.SVG` the same card for pages, with text
   as outlines. Its own words (footer, page numbers, level, floor labels) are `report.*` in
   `locales/*.json`. One `Renderer` per server draws one report at a time: a render waits 3 s for the
   running one, then fails with `report.ErrBusy` (text `report.busy`); it stops after 20 s with
@@ -168,7 +170,7 @@ Reports (#132) are drawn on the server in pure Go, without a browser, so they fi
   Renders go into a buffer, so `report.ErrBusy` / `ErrTimeout` answer 503 `report_busy` /
   `report_timeout`; closed-level downloads are audited as `report.exported`.
 - **Try it:** `go run ./cmd/homelander report demo --dir /tmp/reports` draws the samples of
-  `internal/report/samples` (a poll, a collection, a 500-premise house, a person-mode poll) in UK and
+  `internal/report/samples` (a poll, a collection, a 500-premise house, a person-mode poll, a poll over two houses) in UK and
   EN as PDF, PNG, SVG and CSV. The renderer's tests compare the SVG cards with golden files: after an
   intended change run `go test ./internal/report -update` and look at the demo's PNGs.
 

@@ -46,6 +46,10 @@ var words = map[string]map[string]string{
 		"pp.byHouse": "Явка за будинками", "pp.opt1": "Субота", "pp.opt2": "Неділя", "pp.opt3": "Будь-який день",
 		"pp.leading": "лідирує",
 		"pp.note":    "Голосують люди, а не квартири: у кожного мешканця один голос, тому сітки квартир немає.",
+
+		"ph.title":    "Ремонтуємо дитячий майданчик цього літа?",
+		"ph.subtitle": "Завершено 01.12.2026 · два будинки й комори · 1 квартира = 1 голос",
+		"ph.bySection": "Явка за будинками й під'їздами",
 	},
 	"en": {
 		"community": "Linden Quarter",
@@ -90,5 +94,9 @@ var words = map[string]map[string]string{
 		"pp.byHouse": "Turnout by house", "pp.opt1": "Saturday", "pp.opt2": "Sunday", "pp.opt3": "Any day",
 		"pp.leading": "leading",
 		"pp.note":    "People vote, not flats: every resident has one vote, so there is no grid of flats.",
+
+		"ph.title":    "Do we repair the playground this summer?",
+		"ph.subtitle": "Closed 1 Dec 2026 · two houses and storage rooms · 1 apartment = 1 vote",
+		"ph.bySection": "Turnout by house and entrance",
 	},
 }

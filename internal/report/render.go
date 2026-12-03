@@ -118,6 +118,19 @@ func (r *Renderer) Pages(ctx context.Context, rep domain.Report) ([][]string, er
 	return out, err
 }
 
+// CardTexts is the texts on rep's card (for tests).
+func (r *Renderer) CardTexts(ctx context.Context, rep domain.Report) ([]string, error) {
+	var out []string
+	err := r.run(ctx, io.Discard, rep, func(d *doc, _ *bytes.Buffer) error {
+		s, err := d.card()
+		if s != nil {
+			out = s.texts
+		}
+		return err
+	})
+	return out, err
+}
+
 // run takes the slot, draws within the limit and writes the result only when
 // it is complete. The slot is freed when the drawing has really stopped, so a
 // timed-out drawing still counts as the one running.

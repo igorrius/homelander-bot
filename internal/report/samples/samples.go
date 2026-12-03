@@ -20,7 +20,7 @@ type Sample struct {
 }
 
 // Names are the samples in order.
-var Names = []string{"poll", "collection", "large-house", "person-poll"}
+var Names = []string{"poll", "collection", "large-house", "person-poll", "poll-houses"}
 
 // All returns every sample in lang ("uk" or "en"), generated at now.
 func All(lang string, now time.Time) []Sample {
@@ -34,6 +34,7 @@ func All(lang string, now time.Time) []Sample {
 		{"collection", b.collection()},
 		{"large-house", b.largeHouse()},
 		{"person-poll", b.personPoll()},
+		{"poll-houses", b.pollHouses()},
 	}
 }
 
@@ -404,5 +405,102 @@ func (b builder) personPoll() domain.Report {
 		{Label: b.w["pp.opt3"], Value: 27, Tone: domain.ToneOption(3)},
 	}}}
 	r.Notes = []string{b.w["pp.note"]}
+	return r
+}
+
+// pollHouses is an open-vote poll over two houses and community storage rooms
+// at the open level: one grid per house, which the card draws side by side.
+func (b builder) pollHouses() domain.Report {
+	r := b.base(domain.ReportPoll, domain.ReportOpen, b.w["ph.title"], b.w["ph.subtitle"])
+	options := [...]string{b.w["poll.yes"], b.w["poll.no"]}
+	legend := []domain.Legend{{Tone: domain.ToneOption(1), Label: options[0]}, {Tone: domain.ToneOption(2), Label: options[1]},
+		{Tone: domain.ToneNone, Label: b.w["poll.notVoted"]}}
+	votes := make([]int, len(options))
+	voted, total := 0, 0
+	var rank []domain.RankRow
+	var rows [][]domain.TableCell
+	paint := func(seed, n uint64, share float64) (domain.Tone, int) {
+		if roll(seed, n) >= share {
+			return domain.ToneNone, -1
+		}
+		c := 0
+		if roll(seed+1, n) > 0.7 {
+			c = 1
+		}
+		votes[c]++
+		voted++
+		return domain.ToneOption(c + 1), c
+	}
+	add := func(house, number string, tone domain.Tone, c int) {
+		total++
+		vote, how := domain.TableCell{Text: b.w["no"], Tone: domain.ToneNone}, domain.TextCell("")
+		if c >= 0 {
+			vote, how = domain.TableCell{Text: b.w["yes"], Tone: domain.ToneDone}, domain.TableCell{Text: options[c], Tone: tone}
+		}
+		rows = append(rows, []domain.TableCell{domain.TextCell(house + ", " + number), vote, how})
+	}
+	// House 1: two entrances of five floors, two flats a floor.
+	var h1 []domain.GridPremise
+	sec := map[int]*domain.RankRow{}
+	for _, f := range flats(2, 5, 2) {
+		tone, c := paint(20, f.n, map[int]float64{1: 0.8, 2: 0.55}[f.entrance])
+		h1 = append(h1, domain.GridPremise{Number: f.number, Floor: f.floor, Entrance: f.entrance, EntranceName: b.f("entrance", f.entrance), Tone: tone})
+		if sec[f.entrance] == nil {
+			sec[f.entrance] = &domain.RankRow{Section: b.w["house1"] + ", " + b.f("entrance", f.entrance)}
+		}
+		sec[f.entrance].Of++
+		if c >= 0 {
+			sec[f.entrance].Done++
+		}
+		add(b.w["house1"], b.f("flat", f.number), tone, c)
+	}
+	rank = append(rank, *sec[1], *sec[2])
+	// House 2: no entrances, six floors of three flats, numbered on from 21.
+	var h2 []domain.GridPremise
+	row2 := domain.RankRow{Section: b.w["house2"]}
+	for _, f := range flats(1, 6, 3) {
+		number := strconv.FormatUint(f.n+20, 10)
+		tone, c := paint(22, f.n, 0.62)
+		h2 = append(h2, domain.GridPremise{Number: number, Floor: f.floor, Tone: tone})
+		row2.Of++
+		if c >= 0 {
+			row2.Done++
+		}
+		add(b.w["house2"], b.f("flat", number), tone, c)
+	}
+	rank = append(rank, row2)
+	// Community storage rooms: no floor; three of them, so their section shows.
+	var common []domain.GridPremise
+	rowC := domain.RankRow{Section: b.w["common"]}
+	for i := 1; i <= 3; i++ {
+		tone, c := paint(24, uint64(i), 0.5)
+		common = append(common, domain.GridPremise{Number: b.f("storage", i), Tone: tone})
+		rowC.Of++
+		if c >= 0 {
+			rowC.Done++
+		}
+		add(b.w["common"], b.f("storage", i), tone, c)
+	}
+	rank = append(rank, rowC)
+	domain.SortRanking(rank)
+	r.KPIs = []domain.KPI{
+		{Label: b.w["poll.voted"], Value: domain.Count(voted), Of: &domain.Amount{V: int64(total)}, Tone: domain.ToneDone},
+		{Label: b.w["poll.for"], Value: domain.Count(votes[0]), Of: &domain.Amount{V: int64(voted)}, Tone: domain.ToneOption(1)},
+	}
+	r.Donut = &domain.Donut{Title: b.w["poll.turnout"], Parts: []domain.DonutPart{
+		{Label: b.w["poll.votedPart"], Value: int64(voted), Tone: domain.ToneDone},
+		{Label: b.w["poll.notVoted"], Value: int64(total - voted), Tone: domain.ToneNone},
+	}}
+	r.Ranking = &domain.Ranking{Title: b.w["ph.bySection"], Rows: rank}
+	bars := domain.Bars{Title: b.w["poll.results"]}
+	for i, o := range options {
+		bars.Rows = append(bars.Rows, domain.Bar{Label: o, Value: int64(votes[i]), Of: int64(voted), Tone: domain.ToneOption(i + 1)})
+	}
+	r.Bars = []domain.Bars{bars}
+	r.Grids = []domain.Grid{domain.BuildGrid(b.w["house1"], h1, legend), domain.BuildGrid(b.w["house2"], h2, legend),
+		domain.BuildGrid(b.w["common"], common, legend)}
+	r.Table = &domain.Table{Columns: []domain.Column{{Title: b.w["col.premise"], Wide: true}, {Title: b.w["col.voted"]},
+		{Title: b.w["col.option"], Wide: true}}, Rows: rows}
+	r.Notes = []string{b.w["poll.note"]}
 	return r
 }

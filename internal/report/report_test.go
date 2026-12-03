@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"runtime"
 	"strconv"
 	"strings"
@@ -337,4 +338,47 @@ func peakHeap(f func() error) (uint64, error) {
 	close(stop)
 	<-done
 	return peak, err
+}
+
+// A poll over several houses: the card draws each house's grid with its name
+// (floorless storage rooms under the houses) instead of the ranking, which
+// stays in the PDF; with a grid that leaves room, the results stay too.
+func TestCardGridOfSeveralHouses(t *testing.T) {
+	r := renderer(t)
+	var rep domain.Report
+	for _, s := range samples.All("uk", at) {
+		if s.Name == "poll-houses" {
+			rep = s.Report
+		}
+	}
+	texts, err := r.CardTexts(context.Background(), rep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Будинок 1", "Будинок 2", "Спільні приміщення", "Під'їзд 1", "Під'їзд 2", "К-1", "21", "38", "Не голосували"} {
+		if !slices.Contains(texts, want) {
+			t.Errorf("card has no %q: %v", want, texts)
+		}
+	}
+	if slices.Contains(texts, "Явка за будинками й під'їздами") {
+		t.Errorf("the ranking is on the card with the grid: %v", texts)
+	}
+	// One house with room to spare: the grid and the results.
+	one := rep
+	one.Grids = rep.Grids[:1]
+	if texts, err = r.CardTexts(context.Background(), one); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(texts, "Під'їзд 2") || !slices.Contains(texts, "Результати") {
+		t.Errorf("one house: %v", texts)
+	}
+	// Without grids the same report shows the ranking instead.
+	none := rep
+	none.Grids = nil
+	if texts, err = r.CardTexts(context.Background(), none); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(texts, "Явка за будинками й під'їздами") || slices.Contains(texts, "Під'їзд 1") {
+		t.Errorf("no grids: %v", texts)
+	}
 }

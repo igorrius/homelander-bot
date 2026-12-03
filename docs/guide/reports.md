@@ -48,6 +48,10 @@ Open a published poll in **Community → Polls** and choose the **Report** tab: 
 | Grid of flats: who voted and how (a colour per answer) | with **Open vote**, once residents see results | always |
 | Per-premises table (the PDF's last pages, the CSV): premises, voted, answer | with **Open vote**, once residents see results | always, plus when and how (Telegram or cabinet) |
 
+The PNG card shows the grid of flats whenever the level has one of at most 120 premises that fits readably,
+one block per house, with the results under it while they fit; otherwise it shows the turnout by section.
+The PDF always has everything of its level.
+
 So a secret poll's open report never shows how a flat voted, and a running poll without live results
 shows only the turnout: nobody is pressed by a public list of who has not voted yet.
 
