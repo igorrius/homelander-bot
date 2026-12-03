@@ -1842,7 +1842,7 @@
       "discardConfirm": "Delete the draft with all its changes?",
       "publish": "Publish",
       "publishConfirm": "Publish the rules and texts? They apply at once.",
-      "offsite": "Backups are copied off the server: {{host}}, region {{region}}. If the storage is in another country, check the \"Backups\" rule (the transfer category).",
+      "offsite": "Backups are copied off the server: {{host}}, region {{region}}. If the storage is in another country, check the \"Backups\" rule (the Transfer category).",
       "offsiteNoRegion": "not set",
       "offsiteNone": "Backups are not copied to S3 storage off the server."
     }
