@@ -3,7 +3,8 @@
 The **Projects** module gives each piece of common work one place: a clean-up day in the yard,
 cameras at the yard entrance, a battery and inverter for the entrance lights, radiators replaced in
 several stages. Residents see what is planned, what is being done and how far it is; the people who
-actually run the project keep it up to date from the [resident cabinet](cabinet.md). Money is an
+actually run the project keep it up to date from the [resident cabinet](cabinet.md); admins manage
+every project from the admin panel, whether or not they are in its team. Money is an
 optional part: a project collects from residents only when its team switches the
 [collection](#parts) on. It is on by default; turn it off in
 **Settings → Modules**.
@@ -19,11 +20,11 @@ in the chats come in [later steps](#what-comes-later).
 ## How a project starts
 
 1. **Community → Projects → New project**: a title and a short summary. The project is a **draft**.
-2. Open it and, under **Team**, add the people who will run it, tick what each may do and press
-   **Save the team** (see [The team](#the-team)).
-3. **Manage in the cabinet** opens the project's management view, where you or the team fill in the
-   rest: description, cover, dates, who it is for, stages or progress, linked polls and, when the
-   project needs money from residents, the collection with its ways to pay.
+2. The project's page opens. Fill in what you know (description, cover, dates, who it is for, stages or
+   progress, linked polls and, when the project needs money from residents, the collection with its
+   ways to pay), or leave it to the team.
+3. Under **Team**, add the people who will run it, tick what each may do and press **Save the team**
+   (see [The team](#the-team)). They fill in the rest from their cabinet.
 4. **Publish**. Residents now see it in the cabinet and, with **Show on the site**, on the site.
 
 A draft is seen only by admins and the project's team, so the team can prepare it before anyone else
@@ -36,10 +37,14 @@ go back to a draft.
 ![The projects in the admin panel](/screenshots/en/admin-projects-light.webp){.shot .light-only}
 ![The projects in the admin panel](/screenshots/en/admin-projects-dark.webp){.shot .dark-only}
 
-**Community → Projects** has three tabs: **Drafts**, **Active** (Idea, Preparation, Execution) and
-**Finished** (Done, Cancelled), plus **New project** and **Settings**.
+**Community → Projects** has the tabs **Active** (Idea, Preparation, Execution), **Drafts**,
+**Finished** (Done, Cancelled) and **To confirm** (see [Confirming](#confirming)), plus **New project**
+and **Settings**.
 
-A project's admin page holds only what is reserved for admins:
+**An admin manages everything about every project here**, whether or not they are in its team. A
+project's admin page has the same management cards the team has in the cabinet (status and progress,
+contributions, about, stages, money, who it is for, residents and the site), all of them open to you,
+plus what only admins do:
 
 | Button | What it does |
 |---|---|
@@ -47,7 +52,10 @@ A project's admin page holds only what is reserved for admins:
 | **Save the team** | Who runs the project and what each person may do (the **Team** card). |
 | **Reopen** | A Done or Cancelled project goes back to Idea, Preparation or Execution, as you choose. |
 | **Delete** | Removes the project with its stages and team. A published project asks for a reason, which goes to the audit log. A project with confirmed contributions is not deleted: cancel it instead. |
-| **Manage in the cabinet** | Everything else: the management screens are the same for admins and the team, and live in the cabinet. |
+| **View as residents** | Published projects: the project's page in the cabinet, as residents see it. |
+
+In your own cabinet an admin is a resident: you see published projects as everyone does, and only the
+projects of your own teams under **My projects**, with your ticks there.
 
 **Settings** holds the **currency**: a three-letter code such as `UAH`, `EUR` or `USD`, `UAH` by
 default. It only changes how amounts are shown; nothing is converted.
@@ -82,7 +90,8 @@ is a part the **Project** tick or an admin switches on, never the base of the pr
 | **Collection from residents** | off | No money is shown anywhere: no "collected", no "contributed: N of M", no ways to pay, no suggested amount, no **I contributed**, no list of who contributed. The site and `projects.list` get no money either. |
 | **Expenses** | off | Nothing yet: expenses come in a [later step](#what-comes-later). The part is independent of the collection: a project can keep expenses paid from the association's funds without collecting anything. |
 
-Turn the collection on under **Manage → Collection from residents**. Then the block shows the
+Turn the collection on under **Manage → Collection from residents** (on the project's admin page for
+an admin). Then the block shows the
 collection's settings, the ways to pay and **Show which premises contributed**.
 
 - **Switching it off** hides all of that again and closes an open collection. Contributions already
@@ -134,8 +143,8 @@ change it.
 
 ## The team {#the-team}
 
-![A project in the admin panel: Manage in the cabinet and the team](/screenshots/en/admin-project-light.webp){.shot .light-only}
-![A project in the admin panel: Manage in the cabinet and the team](/screenshots/en/admin-project-dark.webp){.shot .dark-only}
+![A project in the admin panel: the admin's card and the management](/screenshots/en/admin-project-light.webp){.shot .light-only}
+![A project in the admin panel: the admin's card and the management](/screenshots/en/admin-project-dark.webp){.shot .dark-only}
 
 The team is the people who run the project: in a residents' association the board, in a house
 without one a few volunteers. Only an admin changes the team. Each member is an active user with
@@ -149,7 +158,8 @@ any combination of three ticks:
 
 All three ticks make the person the project's lead. A team has at most 30 members.
 
-- Admins can do everything in every project without being in its team.
+- Admins can do everything in every project without being in its team, from the admin panel. The
+  team works in the cabinet.
 - Only admins change the team, publish, delete and reopen a project.
 - A blocked user loses their team rights; what they did keeps their name in the audit log.
 - Everything the team does is in the audit log under the person's own name.
@@ -279,11 +289,12 @@ Each new "I contributed" goes to the team members with the **Money** tick as a b
   (**Back** returns to the buttons). The resident gets the reason.
 
 The same contributions are in the cabinet: **Projects → To confirm** lists every waiting one of the
-projects where you have the Money tick, oldest first. An admin's list holds the projects without an
-active Money member (the ones the bot sends to the admins); an admin can still confirm any project's
-contribution under its **Manage → Contributions**. A Money member may confirm their own "I contributed";
+running projects where you have the Money tick, oldest first. The admins' list is in the admin panel,
+**Community → Projects → To confirm**: the projects without an active Money member (the ones the bot
+sends to the admins, whose message links there). An admin can still confirm any project's contribution
+under **Contributions** on the project's admin page. A Money member may confirm their own "I contributed";
 the audit log shows who did. Whichever way
-someone decides, in the bot or the cabinet, every team member's bot message turns into the outcome
+someone decides, in the bot, the cabinet or the admin panel, every team member's bot message turns into the outcome
 ("✅ Confirmed by Olena") without buttons, so nobody confirms twice.
 
 Check the jar or the account before you confirm: the resident's word is not proof of payment.
@@ -350,11 +361,11 @@ team always see this list.
 
 The cabinet's **Projects** section has these tabs:
 
-- **Active** and **Finished**: published projects, for residents and admins.
-- **My projects**: shown to team members and admins. A member sees the projects they are in,
-  drafts included; an admin sees every project there.
-- **To confirm**: for people with the Money tick somewhere and admins (the projects without an active
-  Money member), see [Confirming](#confirming).
+- **Active** and **Finished**: published projects, for residents (an admin counts as one here).
+- **My projects**: shown to team members: the projects they are in, drafts included. An admin sees
+  only the projects of their own teams there; every project is in the admin panel.
+- **To confirm**: for people with the Money tick in a running project, see [Confirming](#confirming).
+  The admins' list is in the admin panel.
 
 A team member who is not a resident sees only **My projects**.
 
@@ -368,7 +379,8 @@ page when one is set.
 
 **Manage** opens the management view with only the sections the person's ticks allow: a lead sees
 everything, a member with only **Work** sees just the stages with their status selectors, the Money
-and Project ticks see **Contributions** while the project collects. Admins see **Manage** on every project.
+and Project ticks see **Contributions** while the project collects. An admin outside the team sees no
+**Manage** in the cabinet: the same view, with everything open, is the project's admin page.
 
 ## Who sees what
 
