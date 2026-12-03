@@ -301,13 +301,9 @@ func formatArea(a *int64, lang string) string {
 // have an empty house.
 func WritePremiseCSV(w io.Writer, lang string, ps []Premise, houseNames map[int64]string) error {
 	lang = csvLang(lang)
-	if _, err := io.WriteString(w, "\ufeff"); err != nil {
+	cw, err := NewCSV(w, lang)
+	if err != nil {
 		return err
-	}
-	cw := csv.NewWriter(w)
-	cw.UseCRLF = true
-	if lang == "uk" {
-		cw.Comma = ';'
 	}
 	header := make([]string, len(importColumns))
 	for i, c := range importColumns {

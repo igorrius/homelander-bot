@@ -134,6 +134,7 @@ jobs:
               -ldflags="-s -w -X $BUILDINFO.Version=$TAG -X $BUILDINFO.Commit=$GITHUB_SHA" \
               -o "build/$name/homelander" ./cmd/homelander
             cp LICENSE NOTICE README.md "build/$name/"
+            cp internal/report/fonts/OFL.txt "build/$name/NotoSans-OFL.txt"
             tar -C build -czf "dist/$name.tar.gz" "$name"
           done
       - name: Compose file and variables

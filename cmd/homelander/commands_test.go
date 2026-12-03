@@ -230,3 +230,33 @@ func TestRestoreDocumentsCommand(t *testing.T) {
 		t.Errorf("second run: %v %s", err, out.String())
 	}
 }
+
+func TestReportDemoCommand(t *testing.T) {
+	dir := t.TempDir()
+	var out bytes.Buffer
+	// One small sample keeps the test quick under -race; the renderer's own
+	// tests draw all of them.
+	if err := command(context.Background(), []string{"report", "demo", "--dir", dir, "--only", "person-poll"},
+		func(string) string { return "" }, &out, &out); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	for _, name := range []string{"person-poll"} {
+		for _, lang := range []string{"uk", "en"} {
+			for _, ext := range []string{"pdf", "png", "svg", "csv"} {
+				st, err := os.Stat(filepath.Join(dir, name+"."+lang+"."+ext))
+				if err != nil || st.Size() == 0 {
+					t.Errorf("%s.%s.%s: %v", name, lang, ext, err)
+				}
+			}
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "collection.uk.pdf")); err == nil {
+		t.Error("--only drew a sample it was not asked for")
+	}
+	if err := command(context.Background(), []string{"report", "frobnicate"}, func(string) string { return "" }, &out, &out); err == nil {
+		t.Error("an unknown report command is accepted")
+	}
+	if err := command(context.Background(), []string{"report", "demo", "--dir", dir, "--only", "nope"}, func(string) string { return "" }, &out, &out); err == nil {
+		t.Error("an unknown sample is accepted")
+	}
+}
