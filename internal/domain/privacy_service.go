@@ -538,11 +538,11 @@ func (s *PrivacyService) audit(ctx context.Context, a Actor, action string, e Co
 		Details: a.AuditDetails(d), IP: a.IP})
 }
 
-// Withdraw records that a user withdrew consent for a purpose and lets the purpose's module handle
-// its data, in the same transaction. ErrNotFound when there is no consent to withdraw.
+// Withdraw records that a user withdrew consent for a purpose. The purpose's data is handled once the
+// rule's retention passes: at once when there is none (see Sweep). ErrNotFound when there is no
+// consent to withdraw.
 func (s *PrivacyService) Withdraw(ctx context.Context, userID int64, purpose, via string, a Actor) (ConsentEvent, error) {
-	p, ok := s.Purpose(purpose)
-	if !ok {
+	if _, ok := s.Purpose(purpose); !ok {
 		return ConsentEvent{}, ErrNotFound
 	}
 	if !slices.Contains([]string{ViaWeb, ViaBot, ViaPaper}, via) {
@@ -569,13 +569,12 @@ func (s *PrivacyService) Withdraw(ctx context.Context, userID int64, purpose, vi
 		if err := s.R.Privacy.AddEvent(ctx, &e); err != nil {
 			return err
 		}
-		if p.OnWithdraw != nil {
-			if err := p.OnWithdraw(ctx, userID, rule.OnWithdraw); err != nil {
-				return err
-			}
-		}
 		return s.audit(ctx, a, "privacy.consent.withdrawn", e)
 	})
+	if err != nil {
+		return e, err
+	}
+	_, err = s.Sweep(ctx)
 	return e, err
 }
 

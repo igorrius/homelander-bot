@@ -75,7 +75,11 @@ func (s *ProjectService) Def() ModuleDef {
 		Purposes: []Purpose{
 			{Code: PurposeContributions, Category: privacy.CategoryFinance, TitleKey: "privacy.purpose.contributions.title",
 				DescriptionKey: "privacy.purpose.contributions.about",
-				DataKeys:       []string{"privacy.data.amount", "privacy.data.payDate", "privacy.data.payWay", "privacy.data.note", "privacy.data.premise"}},
+				// The money stays in the accounts, without the person: deleting and anonymizing alike.
+				OnWithdraw: func(ctx context.Context, userID int64, _ string) error {
+					return s.R.Contributions.AnonymizeBy(ctx, userID)
+				},
+				DataKeys: []string{"privacy.data.amount", "privacy.data.payDate", "privacy.data.payWay", "privacy.data.note", "privacy.data.premise"}},
 			{Code: PurposeOpenCollectionListing, Category: privacy.CategoryVisibility, Optional: true,
 				TitleKey: "privacy.purpose.openCollection.title", DescriptionKey: "privacy.purpose.openCollection.about",
 				DataKeys: []string{"privacy.data.premiseContributed"}},

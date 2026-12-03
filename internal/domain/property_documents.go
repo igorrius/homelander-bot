@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -345,4 +346,65 @@ func (s *PropertyService) OpenDocument(ctx context.Context, id int64) (Document,
 		return Document{}, nil, err
 	}
 	return d, f, nil
+}
+
+// forgetDocuments deletes the scans of a person's own records (their ownerships, the powers of
+// attorney they are the representative in) after their consent to checking papers ended. A scan
+// linked to anyone else's record stays. The records stay: the register keeps what was checked.
+func (s *PropertyService) forgetDocuments(ctx context.Context, userID int64, _ string) error {
+	mine := map[string]bool{}
+	premises := map[int64]bool{}
+	own, err := s.R.Property.OwnershipsByUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, o := range own {
+		mine["o"+strconv.FormatInt(o.ID, 10)], premises[o.PremiseID] = true, true
+	}
+	poas, err := s.R.Property.POAsByRep(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, p := range poas {
+		mine["p"+strconv.FormatInt(p.ID, 10)], premises[p.PremiseID] = true, true
+	}
+	const reason = "privacy: consent ended"
+	for premise := range premises {
+		docs, err := s.R.Property.DocumentsByPremise(ctx, premise)
+		if err != nil {
+			return err
+		}
+		for _, d := range docs {
+			if d.Deleted() || len(d.OwnershipIDs)+len(d.POAIDs) == 0 {
+				continue
+			}
+			only := true
+			for _, id := range d.OwnershipIDs {
+				only = only && mine["o"+strconv.FormatInt(id, 10)]
+			}
+			for _, id := range d.POAIDs {
+				only = only && mine["p"+strconv.FormatInt(id, 10)]
+			}
+			if !only {
+				continue
+			}
+			if err := s.R.Property.MarkDocumentDeleted(ctx, d.ID, nil, s.Now(), reason); err != nil {
+				return err
+			}
+			details := documentDetails(d)
+			details["reason"] = reason
+			if s.RemoveBackup != nil && d.BackedUpAt != nil {
+				if err := s.RemoveBackup(ctx, d); err != nil {
+					details["backupRemoveError"] = err.Error()
+				}
+			}
+			if err := s.audit(ctx, Actor{}, ActDocumentDeleted, DocumentTarget(d.ID), details); err != nil {
+				return err
+			}
+			if s.Store != nil {
+				_ = s.Store.Remove(d.StoredName)
+			}
+		}
+	}
+	return nil
 }

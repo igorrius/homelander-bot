@@ -20,8 +20,9 @@ type Purpose struct {
 	Optional bool
 	// ThirdParty: people enter other people's data for it, so they confirm they may (an attestation).
 	ThirdParty bool
-	// OnWithdraw handles the purpose's data after consent is withdrawn, in the rule's mode
-	// (privacy.WithdrawDelete, ...). It runs in the withdrawal's transaction. May be nil.
+	// OnWithdraw handles the purpose's data once consent was withdrawn (or expired) and the rule's
+	// retention passed, in the rule's mode (privacy.WithdrawDelete, privacy.WithdrawAnonymize; never
+	// called for privacy.WithdrawKeep). It must be safe to run again. May be nil.
 	OnWithdraw func(ctx context.Context, userID int64, mode string) error
 }
 
@@ -145,6 +146,11 @@ type PrivacyRepo interface {
 	LastEvent(ctx context.Context, userID int64, purpose string) (ConsentEvent, error)
 	// LastEvents returns each user's latest given / withdrawn / expired event for a purpose.
 	LastEvents(ctx context.Context, purpose string) ([]ConsentEvent, error)
+	// Unhandled returns withdrawn and expired events still in force (each user's latest for the
+	// purpose) whose data was not handled yet, oldest first.
+	Unhandled(ctx context.Context) ([]ConsentEvent, error)
+	// MarkHandled records that a withdrawn or expired consent's data was handled in mode.
+	MarkHandled(ctx context.Context, eventID int64, mode string, at time.Time) error
 	// Events returns a user's consent log, oldest first.
 	Events(ctx context.Context, userID int64) ([]ConsentEvent, error)
 }

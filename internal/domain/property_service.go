@@ -105,7 +105,8 @@ func (s *PropertyService) Def() ModuleDef {
 	return ModuleDef{Code: PropertyCode, NameKey: "modules.property.name", DescriptionKey: "modules.property.description", DefaultEnabled: true,
 		Purposes: []Purpose{{Code: PurposePropertyVerification, Category: privacy.CategoryVerification, ThirdParty: true,
 			TitleKey: "privacy.purpose.propertyVerification.title", DescriptionKey: "privacy.purpose.propertyVerification.about",
-			DataKeys: []string{"privacy.data.ownershipDocuments", "privacy.data.share", "privacy.data.poa", "privacy.data.grantor"}}}}
+			DataKeys:   []string{"privacy.data.ownershipDocuments", "privacy.data.share", "privacy.data.poa", "privacy.data.grantor"},
+			OnWithdraw: s.forgetDocuments}}}
 }
 
 // PurposePropertyVerification is checking ownership and powers of attorney from people's papers.

@@ -105,3 +105,28 @@ func TestTeamNamesNeedConsent(t *testing.T) {
 		t.Errorf("asked = %+v", items)
 	}
 }
+
+func TestWithdrawingMoneyConsentAnonymizesContributions(t *testing.T) {
+	m := newMoneyEnv(t)
+	p := m.withPrivacy()
+	m.consent(p, m.resident, domain.PurposeContributions)
+	in := domain.ContributionInput{Amount: 50000, Way: domain.PayJar, Note: "from Iryna, card 4444"}
+	c, err := m.svc.Submit(ctx, m.pr.ID, in, m.resident, act(m.resident))
+	m.must(err)
+	_, err = m.svc.Confirm(ctx, m.pr.ID, c.ID, m.money, act(m.money))
+	m.must(err)
+	_, err = p.Withdraw(ctx, m.resident.ID, domain.PurposeContributions, domain.ViaWeb, act(m.resident))
+	m.must(err)
+	got, err := m.r.Contributions.Get(ctx, c.ID)
+	m.must(err)
+	if got.CreatedBy != nil || got.Note != "" || got.Amount != 50000 || got.State != domain.ContribConfirmed || got.ConfirmedBy == nil {
+		t.Errorf("after withdrawal = %+v", got)
+	}
+	_, hist, err := m.svc.ContributionHistory(ctx, m.pr.ID, c.ID, m.money)
+	m.must(err)
+	for _, h := range hist {
+		if h.Snapshot.Note != "" || (h.By != nil && *h.By == m.resident.ID) {
+			t.Errorf("history keeps the person: %+v", h)
+		}
+	}
+}

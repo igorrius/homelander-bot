@@ -60,3 +60,10 @@ CREATE TABLE consent_events (
 CREATE INDEX consent_events_user ON consent_events(user_id, purpose, id);
 CREATE INDEX consent_events_subject ON consent_events(subject_ref, purpose, id) WHERE subject_ref <> '';
 CREATE INDEX consent_events_purpose ON consent_events(purpose, action);
+
+-- A withdrawn or expired consent whose data was handled (deleted or anonymized) after its retention.
+CREATE TABLE consent_handled (
+    event_id   INTEGER PRIMARY KEY REFERENCES consent_events(id),
+    mode       TEXT NOT NULL,
+    handled_at TEXT NOT NULL
+) STRICT;

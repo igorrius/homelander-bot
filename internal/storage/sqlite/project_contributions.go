@@ -394,3 +394,17 @@ func (r Contributions) DropWait(ctx context.Context, messenger, externalID strin
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM project_reason_waits WHERE messenger = ? AND external_id = ?`, messenger, externalID)
 	return err
 }
+
+// AnonymizeBy takes a resident off the contributions they entered.
+func (r Contributions) AnonymizeBy(ctx context.Context, userID int64) error {
+	q := r.DB.Q(ctx)
+	if _, err := q.ExecContext(ctx, `UPDATE project_contribution_history
+		SET by_user = CASE WHEN by_user = ? THEN NULL ELSE by_user END, snapshot = json_set(snapshot, '$.note', '')
+		WHERE contribution_id IN (SELECT id FROM project_contributions WHERE created_by = ? AND origin = 'resident')`,
+		userID, userID); err != nil {
+		return err
+	}
+	_, err := q.ExecContext(ctx, `UPDATE project_contributions SET note = '', created_by = NULL,
+		updated_by = CASE WHEN updated_by = ? THEN NULL ELSE updated_by END WHERE created_by = ? AND origin = 'resident'`, userID, userID)
+	return err
+}

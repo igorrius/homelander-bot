@@ -334,3 +334,33 @@ func (p Privacy) Events(ctx context.Context, userID int64) ([]domain.ConsentEven
 	}
 	return out, rows.Err()
 }
+
+// Unhandled returns withdrawn and expired events that are still each user's latest for their purpose
+// and whose data was not handled yet, oldest first.
+func (p Privacy) Unhandled(ctx context.Context) ([]domain.ConsentEvent, error) {
+	rows, err := p.DB.Q(ctx).QueryContext(ctx, `SELECT `+eventColumns+` FROM consent_events e
+		WHERE action IN ('withdrawn', 'expired') AND user_id IS NOT NULL
+		AND NOT EXISTS (SELECT 1 FROM consent_handled h WHERE h.event_id = e.id)
+		AND id = (SELECT MAX(id) FROM consent_events x WHERE x.user_id = e.user_id AND x.purpose = e.purpose AND x.action <> 'attested')
+		ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.ConsentEvent
+	for rows.Next() {
+		e, err := scanEvent(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// MarkHandled records that a withdrawn or expired consent's data was handled.
+func (p Privacy) MarkHandled(ctx context.Context, eventID int64, mode string, at time.Time) error {
+	_, err := p.DB.Q(ctx).ExecContext(ctx, `INSERT INTO consent_handled (event_id, mode, handled_at) VALUES (?, ?, ?)
+		ON CONFLICT (event_id) DO NOTHING`, eventID, mode, fmtTime(at))
+	return mapErr(err)
+}

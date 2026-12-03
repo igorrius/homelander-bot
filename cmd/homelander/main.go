@@ -302,6 +302,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go backups.Run(ctx)
 	go docBackup.Run(ctx)
 	go property.RunExportSweeper(ctx, log)
+	go privacySvc.RunSweeper(ctx, log)
 	if updates != nil {
 		go updates.Run(ctx)
 	}

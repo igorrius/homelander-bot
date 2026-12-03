@@ -172,6 +172,9 @@ type ContributionRepo interface {
 	PremiseTotals(ctx context.Context, projectID int64, premiseIDs []int64) (map[int64]int64, error)
 	// Contributors returns the premises with a confirmed contribution to the project.
 	Contributors(ctx context.Context, projectID int64) ([]int64, error)
+	// AnonymizeBy takes a resident off the contributions they entered: who entered them, their notes,
+	// and the history's actor and notes. The amounts, days and premises stay for the accounts.
+	AnonymizeBy(ctx context.Context, userID int64) error
 	// StageInUse reports whether a stage has contributions that are not withdrawn.
 	StageInUse(ctx context.Context, stageID int64) (bool, error)
 	AddMessage(ctx context.Context, m ContributionMessage) error

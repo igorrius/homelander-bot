@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/i18n"
@@ -60,5 +61,44 @@ func TestPropertySubmissionNeedsConsentAndAttestation(t *testing.T) {
 	last := events[len(events)-1]
 	if last.Action != domain.ConsentAttested || last.Target != "poa:"+itoa(rec.POA.ID) || *last.DocumentID != att.ID {
 		t.Errorf("attestation = %+v", last)
+	}
+}
+
+func TestEndedConsentDeletesThePersonsScans(t *testing.T) {
+	p := newProp(t)
+	ps := p.withPrivacy()
+	u := p.resident("+380500000001", "Olena", "Demo", 1)
+	err := ps.Require(ctx, u.ID, domain.PurposePropertyVerification, "uk")
+	var cr *domain.ConsentRequiredError
+	if !errors.As(err, &cr) {
+		t.Fatal(err)
+	}
+	_, err = ps.Give(ctx, domain.GiveInput{Purpose: cr.Purpose, UserID: &u.ID, DocumentID: cr.Document.ID, Via: domain.ViaWeb}, actor(u))
+	p.must(err)
+	rec, err := p.s.Submit(ctx, u.ID, ownerSubmission(p.apt(p.house, 1), domain.Share{Num: 1, Den: 1}, pdfBytes), actor(u))
+	p.must(err)
+	// Someone else's record on the same flat keeps its scan.
+	other := p.own(1, "Ivan Sample", domain.Share{Num: 1, Den: 2}, "2010-01-01")
+	kept := p.upload(1, pdfBytes, other.ID)
+	_, err = p.s.VerifyOwnership(ctx, rec.Ownership.ID, p.a)
+	p.must(err)
+
+	_, err = ps.Withdraw(ctx, u.ID, domain.PurposePropertyVerification, domain.ViaWeb, actor(u))
+	p.must(err)
+	if d, _ := p.r.Property.Document(ctx, rec.Documents[0].ID); d.Deleted() {
+		t.Fatal("deleted before the retention")
+	}
+	p.clock.Advance(31 * 24 * time.Hour)
+	if n, err := ps.Sweep(ctx); n != 1 || err != nil {
+		t.Fatalf("sweep = %d, %v", n, err)
+	}
+	if d, _ := p.r.Property.Document(ctx, rec.Documents[0].ID); !d.Deleted() || d.DeleteReason == "" {
+		t.Errorf("the person's scan = %+v", d)
+	}
+	if d, _ := p.r.Property.Document(ctx, kept.ID); d.Deleted() {
+		t.Error("deleted another owner's scan")
+	}
+	if o, _ := p.r.Property.Ownership(ctx, rec.Ownership.ID); o.State != domain.StateVerified {
+		t.Errorf("the record changed: %+v", o)
 	}
 }

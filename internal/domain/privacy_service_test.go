@@ -43,7 +43,7 @@ func newPrivacyEnv(t *testing.T) *privacyEnv {
 			{Code: "t.money", Category: privacy.CategoryFinance, TitleKey: "privacy.purpose.contributions.title",
 				DataKeys: []string{"privacy.data.amount"}, OnWithdraw: onWithdraw("t.money")},
 			{Code: "t.papers", Category: privacy.CategoryVerification, TitleKey: "privacy.purpose.propertyVerification.title",
-				DataKeys: []string{"privacy.data.ownershipDocuments"}, ThirdParty: true},
+				DataKeys: []string{"privacy.data.ownershipDocuments"}, ThirdParty: true, OnWithdraw: onWithdraw("t.papers")},
 			{Code: domain.PurposeOpenVote, Category: privacy.CategoryVisibility, TitleKey: "privacy.purpose.openVote.title"},
 			{Code: domain.PurposeModeration, Category: privacy.CategoryModeration, TitleKey: "privacy.purpose.moderation.title"},
 		}}}}
