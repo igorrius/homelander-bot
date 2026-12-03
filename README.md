@@ -62,7 +62,9 @@ machine as small as a Raspberry Pi.
 - 🏗 **Projects.** Cameras, a new battery for the entrance lights, radiators in stages: each project
   says who it is for (the community, houses or entrances), has stages with statuses and ways to pay,
   and is run from the cabinet by its own team with per-project permissions. Residents follow it in
-  the cabinet and on the site's `/projects` pages; collecting contributions comes next.
+  the cabinet and on the site's `/projects` pages. Residents say "I contributed" and the team
+  confirms it in the cabinet or with a tap in the bot; everyone sees the totals and a suggested
+  amount (never a debt), only the team sees who gave how much.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site and fill in data. The
   agent writes drafts; an admin publishes.

@@ -132,7 +132,7 @@ type projectDTO struct {
 	// OpenCollection is the collection "I contributed" goes to; null when none is open.
 	OpenCollection *openCollectionDTO `json:"openCollection"`
 	// Mine are the viewer's homes with what they gave and the suggestion; MySubmissions their own "I contributed".
-	Mine              []projectHomeDTO    `json:"mine"`
+	Mine              []projectHomeDTO  `json:"mine"`
 	MySubmissions     []mySubmissionDTO `json:"mySubmissions"`
 	Contributors      []premiseHitDTO   `json:"contributors,omitempty"` // the team, and residents with Open collection
 	TeamSuggest       *teamSuggestDTO   `json:"teamSuggest,omitempty"`  // the team

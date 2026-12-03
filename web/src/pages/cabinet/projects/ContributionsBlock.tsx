@@ -162,11 +162,11 @@ function ContributionRow({ p, c, d, onEdit, onHistory }: {
           {c.note && <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>{c.note}</Text>}
           {c.reason && <Text size="xs">{t('projects.money.reason', { reason: c.reason })}</Text>}
         </Stack>
-        <Group gap={6} wrap="nowrap">
+        <Group gap={6} wrap="wrap" justify="flex-end">
           <ContributionStateBadge state={c.state} />
           {p.can.money && c.state === 'pending' && (
             <>
-              <Button size="compact-sm" color="teal" leftSection={<IconCheck size={14} />} loading={d.decide.isPending}
+              <Button size="compact-sm" color="teal" leftSection={<IconCheck size={14} />} loading={d.decide.isPending} style={{ flex: 'none' }}
                 onClick={() => d.run(p.id, c.id, { action: 'confirm' })} data-testid={`confirm-${c.id}`}>
                 {t('manage.contributions.confirm')}
               </Button>

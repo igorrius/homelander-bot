@@ -81,21 +81,40 @@ hour, 20 a day and 10 waiting at once.
 
 ## Projects
 
-While the [Projects](projects.md) module is on, the **Projects** section has three tabs:
+While the [Projects](projects.md) module is on, the **Projects** section has these tabs:
 
 - **Active** (Idea, Preparation, Execution) and **Finished** (Done, Cancelled): published projects,
   for residents and admins. Every resident sees every published project, also one for another house.
 - **My projects**: for the people in a project's team, with their drafts too. Admins see every
   project here. A team member who is not a resident sees only this tab.
+- **To confirm**: residents' "I contributed" waiting for the people with the **Money** tick (and for
+  admins), oldest first, with **Confirm** and **Reject**.
 
 A **project page** shows the status, cover, summary and description, who it is for, the dates, the
-target and what is collected, the stages with their status and target, the ways to pay (an IBAN has
-a copy button), linked polls, the team's names with what each does ("money", "work", "project"), and
-a link to the project's own site page when it has one.
+money (collected of the target, other sources by name, "contributed: N of M premises"), the stages
+with their status and money, the ways to pay (an IBAN has a copy button), linked polls, the team's
+names with what each does ("money", "work", "project"), and a link to the project's own site page
+when it has one.
+
+### I contributed
+
+While a project collects money, a resident of a premise that counts for it sees:
+
+- the **suggested amount** for their premise, when the project has one, next to what the premise has
+  contributed: "Suggested for your apt 17: 625 ₴ · you contributed 500 ₴". It is a hint, never a debt;
+- **I contributed**: the premise (only when they live in several), the amount, how they paid, the date
+  and a note. The team confirms it after checking the money; until then it says **Waiting for
+  confirmation** and can be **withdrawn**. The bot tells the resident when it is confirmed or not
+  (with the reason);
+- with the project's **open collection** on, which premises contributed, without amounts or names.
+
+A resident sees their premise's total and their own contributions, never what flatmates or neighbours
+gave. See [The collection](projects.md#the-collection).
 
 Team members and admins also see **Manage**. It opens only the parts the person's
 [ticks](projects.md#the-team) allow: a lead changes everything, someone with only **Work** sets the
-stages' statuses.
+stages' statuses, the **Money** and **Project** ticks see **Contributions** (who gave how much), and
+**Money** records, confirms, corrects and cancels them.
 
 ## Languages
 

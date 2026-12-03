@@ -7,10 +7,11 @@ it up to date from the [resident cabinet](cabinet.md). It is on by default; turn
 **Settings → Modules**.
 
 ::: info What works today
-This is the first part of the module: projects with who they are for, stages, statuses, a team with
-permissions, ways to pay, linked polls, the cabinet pages and the public pages. Recording
-contributions, "I contributed", expenses and the status message in the chats come in
-[later steps](#what-comes-later). Until then a project shows its target with "collected 0".
+Projects with who they are for, stages, statuses, a team with permissions, ways to pay, linked
+polls, the cabinet pages and the public pages, and the [collection](#the-collection): "I
+contributed" from residents, confirmed by the team in the cabinet or with buttons in the bot,
+contributions the team records itself, totals and suggested amounts. Expenses and the status message
+in the chats come in [later steps](#what-comes-later).
 :::
 
 ## How a project starts
@@ -42,7 +43,7 @@ A project's admin page holds only what is reserved for admins:
 | **Publish** | Drafts only. Makes the project visible to residents. |
 | **Save the team** | Who runs the project and what each person may do (the **Team** card). |
 | **Reopen** | A Done or Cancelled project goes back to Idea, Preparation or Execution, as you choose. |
-| **Delete** | Removes the project with its stages and team. A published project asks for a reason, which goes to the audit log. |
+| **Delete** | Removes the project with its stages and team. A published project asks for a reason, which goes to the audit log. A project with confirmed contributions is not deleted: cancel it instead. |
 | **Manage in the cabinet** | Everything else: the management screens are the same for admins and the team, and live in the cabinet. |
 
 **Settings** holds the **currency**: a three-letter code such as `UAH`, `EUR` or `USD`, `UAH` by
@@ -96,9 +97,9 @@ any combination of three ticks:
 
 | Tick | Today they can | Later |
 |---|---|---|
-| **Project** | Change everything of the project: title, summary, description, cover, dates, who it is for, premise types, ways to pay, stages and their collection settings, switches, the site page, linked polls and the project's status. | Updates, the status message in chats. |
-| **Work** | Change the stages' statuses. | Stage closing records with photos and acts. |
-| **Money** | Nothing yet. | Contributions (record, confirm, reject) and expenses. |
+| **Project** | Change everything of the project: title, summary, description, cover, dates, who it is for, premise types, ways to pay, stages and their collection settings, switches, the site page, linked polls and the project's status. See who gave how much, without changing it. | Updates, the status message in chats. |
+| **Work** | Change the stages' statuses. Otherwise they see what residents see. | Stage closing records with photos and acts. |
+| **Money** | [Contributions](#the-collection): confirm or reject residents' "I contributed" (also with buttons in the bot), record money the team received, correct and cancel contributions. | Expenses. |
 
 All three ticks make the person the project's lead. A team has at most 30 members.
 
@@ -113,8 +114,8 @@ All three ticks make the person the project's lead. A team has at most 30 member
 houses). **Premise types** says which premises count: apartments and non-residential premises by
 default, as in [polls](polls.md); tick parking places or storage rooms when they share the cost.
 
-Together they decide which premises **count**: the "of M premises" on the project page, and from
-the next step the base of "contributed: N of M" and of the suggested amount.
+Together they decide which premises **count**: the "of M premises" of "contributed: N of M premises",
+the base of the [suggested amount](#suggested-amount), and who gets the **I contributed** button.
 
 - Premises of [archived houses](stock.md) do not count.
 - Common premises (with no house) count only when the project is for the whole community.
@@ -135,7 +136,7 @@ The **collection** settings are:
 |---|---|
 | **Target** | The amount to collect. Without it, the page shows only what was collected, with no bar. |
 | **Collection is open** | Whether money is being collected now. |
-| **Suggested amount** | **None**, **Equal** (the target divided between the counted premises) or **By area**. A hint only, never a debt; the suggestion itself appears with contributions in the next step. |
+| **Suggested amount** | **None**, **Equal** or **By area**: a hint for each premise, never a debt. See [Suggested amount](#suggested-amount). |
 
 - A project **without stages** has these settings on the project itself.
 - **Adding the first stage** moves them to that stage; the project's target is then the sum of its
@@ -144,6 +145,8 @@ The **collection** settings are:
 - **One collection at a time:** only one stage may have its collection open. Close one before you
   open the next.
 - A stage whose collection is open cannot be deleted. Close the collection first.
+- A stage with contributions cannot be deleted, unless it is the last one: then it turns back into the
+  project's own collection, with its contributions.
 - Stages stay in the order they were added. To change the order, delete a stage and add it again.
   A project has at most 20 stages.
 
@@ -167,10 +170,124 @@ Homelander never takes the money: it only shows people how to pay.
 
 | Switch | Default | What it does |
 |---|---|---|
-| **Show which premises contributed** | off | Residents see which premises contributed, never the amounts or names. Takes effect with contributions in the next step. |
+| **Show which premises contributed** | off | The **open collection**: residents see which premises contributed, never the amounts or names. In the cabinet only. See [Open collection](#open-collection). |
 | **Show expense lines** | off | Residents see each expense, not only the totals. Takes effect with expenses in a later step. |
 | **Show on the site** | on | The project is in `projects.list` and has a public page. |
 | **Site page** | empty | A custom page for the project: a site path such as `/cameras`, or an `https://` address of a page an [AI agent](../mcp.md) built. The project list and the cabinet then link there instead of the default page. |
+
+## The collection {#the-collection}
+
+A collection is bookkeeping: Homelander never takes the money. People pay as the
+[ways to pay](#ways-to-pay) say, and the project records **who contributed**, per premise, so that
+everyone sees the totals and the team knows who gave what.
+
+Each **contribution** has a source, an amount, a date, a way (jar, bank account, cash or other), an
+optional note and a state:
+
+| State | Means |
+|---|---|
+| **Waiting for confirmation** | A resident said "I contributed"; it does not count yet. |
+| **Confirmed** | It counts. A contribution the team records itself is confirmed at once. |
+| **Not confirmed** | The team rejected it, with a reason the resident sees. |
+| **Withdrawn** | The resident took it back while it was waiting. |
+| **Cancelled** | The team cancelled a confirmed one, with a reason. It no longer counts. |
+
+The **source** is a premise (the normal case) or **another source** with a name the team types:
+"State programme", "Sponsor: the café on the corner", "HOA funds". Another source counts in the total
+and is shown by name ("of which State programme 10 000"), but not in "contributed: N of M premises".
+
+A premise **contributed** when it has at least one confirmed contribution. Several flatmates may
+contribute for the same flat.
+
+### I contributed
+
+![I contributed on a phone](/screenshots/en/cabinet-contribute-light.webp){.shot .phone .light-only}
+![I contributed on a phone](/screenshots/en/cabinet-contribute-dark.webp){.shot .phone .dark-only}
+
+While a collection is open, a resident who lives in a premise that [counts](#who-it-is-for) sees
+**I contributed** on the project page:
+
+1. The premise: asked only when they live in several that count.
+2. The amount, the way, the date (today by default, never in the future) and an optional note.
+3. **Send**. The contribution waits for confirmation; the page lists it under **Your contributions**.
+
+While it waits, the resident can **Withdraw** it. They get a bot message when it is confirmed or
+rejected (with the reason). A person may have at most 5 contributions waiting in a project.
+
+"I contributed" always goes to the **open** collection: the stage that is collecting now, or the
+project itself when it has no stages.
+
+### Confirming {#confirming}
+
+![The confirmation queue on a phone](/screenshots/en/cabinet-projects-queue-light.webp){.shot .phone .light-only}
+![The confirmation queue on a phone](/screenshots/en/cabinet-projects-queue-dark.webp){.shot .phone .dark-only}
+
+Each new "I contributed" goes to the team members with the **Money** tick as a bot message with
+**Confirm** and **Reject**. When the project has no Money member, it goes to the admins.
+
+- **Confirm** counts it at once.
+- **Reject** asks for the reason: write it to the bot as your next message within 10 minutes
+  (**Back** returns to the buttons). The resident gets the reason.
+
+The same contributions are in the cabinet: **Projects → To confirm** lists every waiting one of the
+projects where you have the Money tick (an admin sees all of them), oldest first. Whichever way
+someone decides, in the bot or the cabinet, every team member's bot message turns into the outcome
+("✅ Confirmed by Olena") without buttons, so nobody confirms twice.
+
+Check the jar or the account before you confirm: the resident's word is not proof of payment.
+
+### Recorded by the team
+
+![The contributions of a project](/screenshots/en/cabinet-contributions-light.webp){.shot .light-only}
+![The contributions of a project](/screenshots/en/cabinet-contributions-dark.webp){.shot .dark-only}
+
+Money the team received itself (cash at the entrance, a transfer it found in the account) is
+recorded under **Manage → Contributions → Record a contribution**: a premise, found by typing its
+number, or another source by name; the stage (the open collection by default); the amount, way, date
+and note. It is confirmed at once.
+
+The premise may be any premise of the housing stock, also one outside the project's scope, such as
+a neighbour from the next house: it counts in "collected", not in "contributed: N of M".
+
+### Correcting and cancelling
+
+A confirmed contribution can be **corrected** (premise or source, stage, amount, way, date, note) or
+**cancelled** by the Money team or an admin, always with a reason. **History** shows every version:
+who did what, when and why. A premise with contributions cannot be deleted from the
+[housing stock](stock.md).
+
+### Totals
+
+Per stage and for the whole project:
+
+| | Who sees it |
+|---|---|
+| **Collected** (confirmed money), with the target and a bar | everyone, also the site |
+| **Of which other sources**, by name | everyone in the cabinet; the site gets the sum |
+| **Contributed: N of M premises** | everyone, also the site |
+| **Waiting for confirmation** (money and count) | the Money and Project team, admins |
+| **Who gave how much**, history, who recorded it | the Money and Project team, admins |
+
+### Suggested amount {#suggested-amount}
+
+A collection with a target may suggest an amount per premise. It is a hint only: there are no debts,
+no lists of who did not pay and no reminders.
+
+- **Equal:** the target divided by the premises that count, rounded up to whole hryvnias (or the
+  module's currency).
+- **By area:** the target × the premise's total area ÷ the total area of the premises that count,
+  rounded up. Premises without an area in the [housing stock](stock.md) get no suggestion; the team
+  sees how many there are ("Premises without an area: 12").
+
+A resident sees it next to what their premise gave: "Suggested for your apt 17: 625 ₴ · you
+contributed 500 ₴". Without a target, or without an open collection, there is no suggestion.
+
+### Open collection {#open-collection}
+
+With **Show which premises contributed** on, the project page shows residents the premises that
+contributed, by house: labels such as "apt 17", never amounts, names or who did not contribute. It is
+shown in the cabinet only, never on the site, in `projects.list` or to AI agents. The Money and Project
+team always see this list.
 
 ## In the cabinet
 
@@ -179,22 +296,25 @@ Homelander never takes the money: it only shows people how to pay.
 ![Managing a project in the cabinet](/screenshots/en/cabinet-project-manage-light.webp){.shot .light-only}
 ![Managing a project in the cabinet](/screenshots/en/cabinet-project-manage-dark.webp){.shot .dark-only}
 
-The cabinet's **Projects** section has three tabs:
+The cabinet's **Projects** section has these tabs:
 
 - **Active** and **Finished**: published projects, for residents and admins.
 - **My projects**: shown to team members and admins. A member sees the projects they are in,
   drafts included; an admin sees every project there.
+- **To confirm**: for people with the Money tick somewhere and admins, see [Confirming](#confirming).
 
 A team member who is not a resident sees only **My projects**.
 
 The **project page** shows the status, cover, summary and description, who it is for, the dates,
-the target with "collected 0", the stages with their status and target, the ways to pay, linked
-polls, the team's names with their permission words ("money", "work", "project"), and a link to the
-site page when one is set.
+the money (collected of the target, other sources, "contributed: N of M premises"), the resident's
+suggested amount and their own contributions with **I contributed**, the stages with their status
+and money, the ways to pay, linked polls, the team's names with their permission words ("money",
+"work", "project"), the [open collection](#open-collection) when it is on, and a link to the site
+page when one is set.
 
 **Manage** opens the management view with only the sections the person's ticks allow: a lead sees
-everything, a member with only **Work** sees just the stages with their status selectors. Admins see
-**Manage** on every project.
+everything, a member with only **Work** sees just the stages with their status selectors, the Money
+and Project ticks see **Contributions**. Admins see **Manage** on every project.
 
 ## Who sees what
 
@@ -203,9 +323,16 @@ everything, a member with only **Work** sees just the stages with their status s
 | Drafts | never | never | yes |
 | Title, summary, description, cover, status, who it is for, dates | yes, with **Show on the site** | yes | yes |
 | Stages with status and target, totals, ways to pay | yes, with **Show on the site** | yes | yes |
+| Other sources by name | only their sum | yes | yes |
+| Their own contributions, their premise's total, the suggested amount | — | yes | yes |
+| Which premises contributed (no amounts) | never | only with **Show which premises contributed** | Money and Project ticks, admins |
+| Who gave how much, waiting money, history | never | never | Money and Project ticks, admins |
 | Team members' names and ticks | never | names and permission words | yes |
 
-Premises, people and phones never reach the site, `projects.list` or AI agents.
+A resident sees their premise's confirmed total (also what the team recorded) and their own
+"I contributed", not which flatmate gave what, nor anyone else's waiting or rejected ones. A team
+member with only **Work** sees what residents see. Premises, people and phones never reach the site,
+`projects.list` or AI agents.
 
 ## On the site
 
@@ -238,9 +365,9 @@ The module keeps the table `projects.list` in the [data space](site.md#module-da
 | `cover` | The cover image. |
 | `planned_start`, `planned_end`, `actual_end` | Dates as `YYYY-MM-DD`. |
 | `currency` | The module's currency, such as `UAH`. |
-| `target`, `collected`, `other_sources`, `spent` | Amounts in currency units (`250.5`), not kopecks. Collected and spent are 0 until the next steps. |
-| `contributed`, `counted` | Premises that contributed (0 until the next step) and premises that count. |
-| `stages` | JSON text: a list of stages with `title`, `status`, `target`, `collected`, `spent`. |
+| `target`, `collected`, `other_sources`, `spent` | Amounts in currency units (`250.5`), not kopecks. `collected` counts confirmed contributions only; `spent` is 0 until expenses come. |
+| `contributed`, `counted` | Premises that count and contributed, and premises that count. |
+| `stages` | JSON text: a list of stages with `title`, `status`, `target`, `collected`, `contributed`, `spent`. |
 | `pay_ways` | JSON text: the ways to pay. |
 | `page` | The project's page: its site page when set, otherwise `/projects/<id>`. |
 | `updated_at` | When the project last changed. |
@@ -258,14 +385,12 @@ whole history:
 |---|---|
 | Projects | `project.created`, `project.updated` (with the changed fields before and after), `project.published`, `project.deleted`, `project.status_changed`, `project.team_changed` |
 | Stages | `stage.created`, `stage.updated`, `stage.deleted`, `stage.status_changed` (the stage is named in the details) |
+| Contributions | `contribution.submitted`, `contribution.withdrawn`, `contribution.recorded`, `contribution.confirmed`, `contribution.rejected`, `contribution.updated` (with the version before), `contribution.cancelled` (the contribution, premise or source, amount and reason in the details) |
 
 ## What comes later {#what-comes-later}
 
 The module grows in steps:
 
-- **Contributions:** "I contributed" from residents, confirmed by the Money team; contributions
-  recorded by the team, also from other sources (a sponsor, a state programme); suggested amounts;
-  the list of premises that contributed.
 - **Expenses and closing:** expenses with receipts, closing records for stages, CSV export.
 - **Telegram:** a live status message in the chats and project updates as Feed posts.
 - **The bot as a full channel:** `/projects`, project cards and "I contributed" right in the bot.
@@ -273,6 +398,6 @@ The module grows in steps:
 ## Turning it off
 
 **Settings → Modules → Projects**. While it is off, the **Projects** menu item and the cabinet
-section disappear, and `projects.list` is not served to the site, so the default site pages show no
-projects. Projects, stages and teams
-stay and come back when you turn it on again.
+section disappear, the bot's Confirm and Reject buttons answer that projects are off, and
+`projects.list` is not served to the site, so the default site pages show no projects. Projects,
+stages, teams and contributions stay and come back when you turn it on again.
