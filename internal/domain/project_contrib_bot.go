@@ -375,8 +375,11 @@ func (s *ProjectService) OnButton(ctx context.Context, messenger, fromExternalID
 		return ButtonReply{}, err
 	}
 	p, _, err := s.authorize(ctx, c.ProjectID, u, OpProjectMoney)
+	if err == nil {
+		err = moneyOn(p)
+	}
 	switch {
-	case errors.Is(err, ErrNotFound), errors.Is(err, ErrForbidden), errors.Is(err, ErrProjectFinished):
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrForbidden), errors.Is(err, ErrProjectFinished), errors.Is(err, ErrCollectionOff):
 		return toast("notify.projects.bot.noAccess")
 	case err != nil:
 		return ButtonReply{}, err
@@ -460,7 +463,8 @@ func (s *ProjectService) OnText(ctx context.Context, messenger, fromExternalID, 
 	case errors.Is(err, ErrNotPending):
 		_ = s.R.Contributions.DropWait(ctx, messenger, fromExternalID)
 		return true, say("notify.projects.bot.alreadyDecided")
-	case errors.Is(err, ErrNotFound), errors.Is(err, ErrForbidden), errors.Is(err, ErrProjectFinished), errors.Is(err, ErrModuleOff):
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrForbidden), errors.Is(err, ErrProjectFinished), errors.Is(err, ErrModuleOff),
+		errors.Is(err, ErrCollectionOff):
 		_ = s.R.Contributions.DropWait(ctx, messenger, fromExternalID)
 		return true, say("notify.projects.bot.noAccess")
 	case err != nil:

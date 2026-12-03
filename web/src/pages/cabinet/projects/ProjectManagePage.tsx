@@ -59,6 +59,37 @@ function usePatch(p: Project) {
   }
 }
 
+/** The percentage of a project without stages; with stages, what they say. */
+function ProgressField({ p }: { p: Project }) {
+  const { t } = useTranslation()
+  const patch = usePatch(p)
+  const [pct, setPct] = useState<number | ''>(p.progressPercent ?? '')
+  if (p.stages.length > 0) {
+    return (
+      <Text size="sm" c="dimmed" data-testid="progress-from-stages">
+        {p.progress?.kind === 'stages' ? t('manage.status.progressStages', { done: p.progress.done, total: p.progress.total }) : t('manage.status.progressNone')}
+      </Text>
+    )
+  }
+  return (
+    <Stack gap={4}>
+      <Group align="flex-end" gap="sm">
+        <NumberInput label={t('manage.status.progress')} value={pct} min={0} max={100} clampBehavior="strict"
+          allowDecimal={false} w={160} maw="100%" onChange={(v) => setPct(typeof v === 'number' ? v : '')} error={patch.fields.progressPercent}
+          data-testid="progress-percent" />
+        <Group gap="sm" mb={patch.fields.progressPercent ? 24 : 0}>
+          <Button variant="default" onClick={() => patch.save({ progressPercent: pct === '' ? null : pct })} loading={patch.busy}
+            disabled={(pct === '' ? null : pct) === p.progressPercent}>
+            {t('common.save')}
+          </Button>
+          {patch.saved && !patch.busy && <Text size="sm" c="teal">{t('common.saved')}</Text>}
+        </Group>
+      </Group>
+      <Text size="xs" c="dimmed">{t('manage.status.progressHint')}</Text>
+    </Stack>
+  )
+}
+
 function StatusBlock({ p }: { p: Project }) {
   const { t } = useTranslation()
   const patch = usePatch(p)
@@ -79,6 +110,7 @@ function StatusBlock({ p }: { p: Project }) {
         </Alert>
       )}
       {patch.error && <Alert color="red">{patch.error}</Alert>}
+      <ProgressField p={p} />
     </Block>
   )
 }
@@ -141,7 +173,7 @@ function ScopeBlock({ p }: { p: Project }) {
   const [types, setTypes] = useState<string[]>(p.premiseTypes)
   const f = patch.fields
   return (
-    <Block title={t('manage.scope.title')} hint={t('manage.scope.hint')} testId="manage-scope">
+    <Block title={t('manage.scope.title')} hint={t(p.collectionOn ? 'manage.scope.hintMoney' : 'manage.scope.hint')} testId="manage-scope">
       <Radio.Group value={scope} onChange={(v) => setScope(v as ProjectScope)}>
         <Stack gap="xs">
           {(['community', 'houses', 'entrances'] as const).map((s) => <Radio key={s} value={s} label={t(`manage.scope.${s}`)} />)}
@@ -160,7 +192,7 @@ function ScopeBlock({ p }: { p: Project }) {
           {premiseTypes.map((x) => <Checkbox key={x} value={x} label={t(`premise.types.${x}`)} />)}
         </Group>
       </Checkbox.Group>
-      <Text size="sm" c="dimmed" data-testid="counted">{t('projects.counted', { count: p.totals.counted })}</Text>
+      {p.counted !== null && <Text size="sm" c="dimmed" data-testid="counted">{t('projects.counted', { count: p.counted })}</Text>}
       <SaveRow busy={patch.busy} saved={patch.saved} error={patch.error}
         onSave={() => patch.save({ scope, houseIds: scope === 'houses' ? houses.map(Number) : [], entranceIds: scope === 'entrances' ? entrances.map(Number) : [],
           premiseTypes: premiseTypes.filter((x) => types.includes(x)) as PremiseType[] })} />
@@ -219,7 +251,8 @@ function PayWayRow({ way, index, onChange, onRemove, errors }: { way: PayWay; in
   )
 }
 
-function MoneyBlock({ p }: { p: Project }) {
+/** The collection's settings while it is on: target, open, suggestion (no stages), ways to pay, open collection. */
+function MoneyFields({ p }: { p: Project }) {
   const { t } = useTranslation()
   const patch = usePatch(p)
   const c = p.collection
@@ -227,18 +260,22 @@ function MoneyBlock({ p }: { p: Project }) {
   const [open, setOpen] = useState(c?.open ?? false)
   const [suggest, setSuggest] = useState<SuggestMode>(c?.suggest ?? 'none')
   const [ways, setWays] = useState<PayWay[]>(p.payWays)
+  const [contributors, setContributors] = useState(p.showContributors)
   const save = () => {
-    const input: ProjectInput = { payWays: ways }
+    const input: ProjectInput = { payWays: ways, showContributors: contributors }
     if (c) input.collection = { target: target === '' ? 0 : toMinor(target), collectionOpen: open, suggest }
     patch.save(input)
   }
   const collectionErrors = Object.fromEntries(Object.entries(patch.fields).filter(([k]) => !k.startsWith('payWays')))
   return (
-    <Block title={t('manage.money.title')} hint={t(c ? 'manage.money.hintNoStages' : 'manage.money.hintStages')} testId="manage-money">
+    <>
+      <Text size="sm" c="dimmed">{t(c ? 'manage.money.hintNoStages' : 'manage.money.hintStages')}</Text>
       {c && (
         <CollectionFields target={target} open={open} suggest={suggest} currency={p.currency} onTarget={setTarget} onOpen={setOpen}
           onSuggest={setSuggest} errors={collectionErrors} />
       )}
+      <Switch label={t('manage.residents.contributors')} description={t('manage.residents.contributorsHint')} checked={contributors}
+        onChange={(e) => setContributors(e.currentTarget.checked)} />
       <Stack gap="xs">
         <Text size="sm" fw={500}>{t('manage.pay.title')}</Text>
         {ways.length === 0 && <Text size="sm" c="dimmed">{t('manage.pay.none')}</Text>}
@@ -255,6 +292,20 @@ function MoneyBlock({ p }: { p: Project }) {
         </Group>
       </Stack>
       <SaveRow busy={patch.busy} saved={patch.saved} error={patch.error} onSave={save} />
+    </>
+  )
+}
+
+/** The collection from residents: a part the project may have or not (§4.3), and its settings while on. */
+function MoneyBlock({ p }: { p: Project }) {
+  const { t } = useTranslation()
+  const toggle = usePatch(p)
+  return (
+    <Block title={t('manage.money.title')} testId="manage-money">
+      <Switch label={t('manage.money.switch')} description={t('manage.money.switchHint')} checked={p.collectionOn} disabled={toggle.busy}
+        onChange={(e) => toggle.save({ collectionOn: e.currentTarget.checked })} error={toggle.fields.collectionOn} data-testid="collection-switch" />
+      {toggle.error && !toggle.fields.collectionOn && <Alert color="red">{toggle.error}</Alert>}
+      {p.collectionOn && <MoneyFields p={p} />}
     </Block>
   )
 }
@@ -266,11 +317,11 @@ function StageEditModal({ p, stage, onClose }: { p: Project; stage: ProjectStage
   const isNew = stage === 'new'
   const [title, setTitle] = useState(isNew ? '' : stage.title)
   const [target, setTarget] = useState<number | ''>(isNew ? '' : fromMinor(stage.target))
-  const [open, setOpen] = useState(isNew ? false : stage.collectionOpen)
-  const [suggest, setSuggest] = useState<SuggestMode>(isNew ? 'none' : stage.suggest)
+  const [open, setOpen] = useState(isNew ? false : stage.collectionOpen ?? false)
+  const [suggest, setSuggest] = useState<SuggestMode>(isNew ? 'none' : stage.suggest ?? 'none')
   const { message, fields } = useApiErrors(add.error ?? update.error)
   const save = () => {
-    const input = { title, target: target === '' ? 0 : toMinor(target), collectionOpen: open, suggest }
+    const input = p.collectionOn ? { title, target: target === '' ? 0 : toMinor(target), collectionOpen: open, suggest } : { title }
     const done = { onSuccess: onClose }
     if (isNew) add.mutate(input, done)
     else update.mutate({ stageId: stage.id, input }, done)
@@ -278,12 +329,14 @@ function StageEditModal({ p, stage, onClose }: { p: Project; stage: ProjectStage
   return (
     <Modal opened onClose={onClose} title={t(isNew ? 'manage.stages.add' : 'manage.stages.edit')} centered>
       <Stack gap="sm">
-        {isNew && p.stages.length === 0 && <Alert color="blue">{t('manage.stages.firstTakesOver')}</Alert>}
+        {isNew && p.stages.length === 0 && p.collectionOn && <Alert color="blue">{t('manage.stages.firstTakesOver')}</Alert>}
         <TextInput label={t('manage.stages.name')} value={title} onChange={(e) => setTitle(e.currentTarget.value)} required maxLength={120}
           error={fields.title} data-autofocus />
-        <CollectionFields target={target} open={open} suggest={suggest} currency={p.currency} onTarget={setTarget} onOpen={setOpen}
-          onSuggest={setSuggest} errors={fields} />
-        {(message || fields.stages) && <Alert color="red">{message ?? fields.stages}</Alert>}
+        {p.collectionOn && (
+          <CollectionFields target={target} open={open} suggest={suggest} currency={p.currency} onTarget={setTarget} onOpen={setOpen}
+            onSuggest={setSuggest} errors={fields} />
+        )}
+        {(message || fields.stages || fields.collection) && <Alert color="red">{message ?? fields.stages ?? fields.collection}</Alert>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={save} loading={add.isPending || update.isPending} disabled={title.trim() === ''}>{t('common.save')}</Button>
@@ -301,17 +354,20 @@ function StagesBlock({ p }: { p: Project }) {
   const { message, fields } = useApiErrors(update.error ?? del.error)
   const edit = p.can.edit
   return (
-    <Block title={t('manage.stages.title')} hint={t(edit ? 'manage.stages.hint' : 'manage.stages.hintWork')} testId="manage-stages">
+    <Block title={t('manage.stages.title')} hint={t(!edit ? 'manage.stages.hintWork' : p.collectionOn ? 'manage.stages.hintMoney' : 'manage.stages.hint')}
+      testId="manage-stages">
       {p.stages.length === 0 && <Text size="sm" c="dimmed">{t('manage.stages.none')}</Text>}
       {p.stages.map((s, i) => (
         <Card key={s.id} withBorder padding="sm" data-testid={`manage-stage-${s.id}`}>
           <Group justify="space-between" align="center" gap="sm">
             <Stack gap={2} style={{ minWidth: 0, flex: '1 1 200px' }}>
               <Text fw={500}>{i + 1}. {s.title}</Text>
-              <Text size="xs" c="dimmed">
-                {[s.target ? t('projects.target', { amount: formatMoney(s.target, p.currency, i18n.language) }) : t('manage.stages.noTarget'),
-                  s.collectionOpen ? t('projects.collectionOpen') : ''].filter(Boolean).join(' · ')}
-              </Text>
+              {p.collectionOn && (
+                <Text size="xs" c="dimmed">
+                  {[s.target ? t('projects.target', { amount: formatMoney(s.target, p.currency, i18n.language) }) : t('manage.stages.noTarget'),
+                    s.collectionOpen ? t('projects.collectionOpen') : ''].filter(Boolean).join(' · ')}
+                </Text>
+              )}
             </Stack>
             <Group gap="xs" wrap="nowrap">
               {p.can.stageStatus ? (
@@ -347,8 +403,6 @@ function ResidentsBlock({ p }: { p: Project }) {
   const { t } = useTranslation()
   const patch = usePatch(p)
   const options = useProjectOptions()
-  const [contributors, setContributors] = useState(p.showContributors)
-  const [expenses, setExpenses] = useState(p.showExpenses)
   const [onSite, setOnSite] = useState(p.showOnSite)
   const [sitePage, setSitePage] = useState(p.sitePage)
   const [polls, setPolls] = useState(p.polls.map((x) => String(x.id)))
@@ -357,10 +411,6 @@ function ResidentsBlock({ p }: { p: Project }) {
   for (const x of p.polls) if (!pollData.some((d) => d.value === String(x.id))) pollData.push({ value: String(x.id), label: x.question })
   return (
     <Block title={t('manage.residents.title')} testId="manage-residents">
-      <Switch label={t('manage.residents.contributors')} description={t('manage.residents.contributorsHint')} checked={contributors}
-        onChange={(e) => setContributors(e.currentTarget.checked)} />
-      <Switch label={t('manage.residents.expenses')} description={t('manage.residents.expensesHint')} checked={expenses}
-        onChange={(e) => setExpenses(e.currentTarget.checked)} />
       <Switch label={t('manage.residents.onSite')} description={t('manage.residents.onSiteHint')} checked={onSite}
         onChange={(e) => setOnSite(e.currentTarget.checked)} />
       <TextInput label={t('manage.residents.sitePage')} description={t('manage.residents.sitePageHint')} placeholder="/cameras" value={sitePage}
@@ -368,7 +418,7 @@ function ResidentsBlock({ p }: { p: Project }) {
       <MultiSelect label={t('manage.residents.polls')} description={t('manage.residents.pollsHint')} data={pollData} value={polls} onChange={setPolls}
         searchable clearable maxValues={10} error={patch.fields.pollIds} nothingFoundMessage={t('manage.residents.noPolls')} />
       <SaveRow busy={patch.busy} saved={patch.saved} error={patch.error}
-        onSave={() => patch.save({ showContributors: contributors, showExpenses: expenses, showOnSite: onSite, sitePage, pollIds: polls.map(Number) })} />
+        onSave={() => patch.save({ showOnSite: onSite, sitePage, pollIds: polls.map(Number) })} />
     </Block>
   )
 }

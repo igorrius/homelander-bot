@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -43,18 +44,33 @@ func registerProjectsCabinet(h handlerCtx) {
 	}
 }
 
+// projectStageDTO is a stage; its money fields are there only while the project's collection is on, and spent
+// only while its expenses are on (§4.3).
 type projectStageDTO struct {
-	ID             int64                `json:"id"`
-	Title          string               `json:"title"`
-	Status         domain.ProjectStatus `json:"status"`
-	Target         *int64               `json:"target"`
-	CollectionOpen bool                 `json:"collectionOpen"`
-	Suggest        domain.SuggestMode   `json:"suggest"`
-	Collected      int64                `json:"collected"`
-	OtherSources   []otherSourceDTO     `json:"otherSources"`
-	Contributed    int                  `json:"contributed"`
-	Pending        *pendingDTO          `json:"pending,omitempty"` // the Money and Project team, admins
-	Spent          int64                `json:"spent"`
+	ID     int64                `json:"id"`
+	Title  string               `json:"title"`
+	Status domain.ProjectStatus `json:"status"`
+	*stageMoneyDTO
+	Spent *int64 `json:"spent,omitempty"`
+}
+
+type stageMoneyDTO struct {
+	Target         *int64             `json:"target"`
+	CollectionOpen bool               `json:"collectionOpen"`
+	Suggest        domain.SuggestMode `json:"suggest"`
+	Collected      int64              `json:"collected"`
+	OtherSources   []otherSourceDTO   `json:"otherSources"`
+	Contributed    int                `json:"contributed"`
+	Pending        *pendingDTO        `json:"pending,omitempty"` // the Money and Project team, admins
+}
+
+// projectProgressDTO is how far the work is: "stages" (done of total, cancelled ones left out) or the team's
+// "percent".
+type projectProgressDTO struct {
+	Kind    string `json:"kind"`
+	Done    int    `json:"done,omitempty"`
+	Total   int    `json:"total,omitempty"`
+	Percent int    `json:"percent"`
 }
 
 type projectCollectionDTO struct {
@@ -81,9 +97,7 @@ type projectTotalsDTO struct {
 	OtherSources int64  `json:"otherSources"`
 	// Others are the other sources by name (§5.3).
 	Others      []otherSourceDTO `json:"others"`
-	Spent       int64            `json:"spent"`
 	Contributed int              `json:"contributed"`
-	Counted     int              `json:"counted"`
 	Pending     *pendingDTO      `json:"pending,omitempty"` // the Money and Project team, admins
 }
 
@@ -123,7 +137,19 @@ type projectDTO struct {
 	Polls            []projectPollDTO      `json:"polls"`
 	Stages           []projectStageDTO     `json:"stages"`
 	Collection       *projectCollectionDTO `json:"collection"` // the project's own, while it has no stages
-	Totals           projectTotalsDTO      `json:"totals"`
+	// CollectionOn and ExpensesOn are the project's parts (§4.3). While the collection is off Totals, Collection,
+	// Counted and OpenCollection are null, PayWays and Mine are empty and the stages carry no money.
+	CollectionOn bool              `json:"collectionOn"`
+	ExpensesOn   bool              `json:"expensesOn"`
+	Totals       *projectTotalsDTO `json:"totals"`
+	// Counted is how many premises count for the collection (§4.2).
+	Counted *int `json:"counted"`
+	// Spent is the expenses' total while they are on (step 3 fills it); null while off.
+	Spent *int64 `json:"spent"`
+	// Progress is how far the work is (§4.3); null when only the status says it. ProgressPercent is the team's
+	// setting for a project without stages.
+	Progress        *projectProgressDTO `json:"progress"`
+	ProgressPercent *int                `json:"progressPercent"`
 	Team             []projectMemberDTO    `json:"team"`
 	Currency         string                `json:"currency"`
 	Can              projectCanDTO         `json:"can"`
@@ -161,41 +187,62 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 		ShowExpenses: p.ShowExpenses, ShowOnSite: p.ShowOnSite, SitePage: p.SitePage, Polls: []projectPollDTO{},
 		Stages: []projectStageDTO{}, Team: []projectMemberDTO{}, Currency: currency, MyPerms: acc.Perms,
 		AllStagesFinished: d.AllStagesFinished() && !p.Status.Finished(), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
-	if out.PayWays == nil {
+	if out.PayWays == nil || !p.CollectionOn {
 		out.PayWays = []domain.PayWay{}
+	}
+	out.CollectionOn, out.ExpensesOn, out.ProgressPercent = p.CollectionOn, p.ExpensesOn, p.Progress
+	if pg := d.Progress(); pg != nil {
+		out.Progress = &projectProgressDTO{Kind: "percent", Percent: pg.Percent}
+		if pg.FromStages {
+			out.Progress.Kind, out.Progress.Done, out.Progress.Total = "stages", pg.Done, pg.Total
+		}
+	}
+	if p.ExpensesOn {
+		out.Spent = new(int64(0)) // step 3 fills it
 	}
 	m := d.Money
 	out.Can = projectCanDTO{Manage: acc.Manages(p), Edit: acc.Can(p, domain.OpProjectEdit) == nil,
-		StageStatus: acc.Can(p, domain.OpStageStatus) == nil, Admin: acc.Admin, Money: acc.Can(p, domain.OpProjectMoney) == nil,
-		SeeMoney: m.SeesMoney, Contribute: m.CanContribute}
+		StageStatus: acc.Can(p, domain.OpStageStatus) == nil, Admin: acc.Admin,
+		Money: p.CollectionOn && acc.Can(p, domain.OpProjectMoney) == nil, SeeMoney: m.SeesMoney, Contribute: m.CanContribute}
 	var err error
 	if out.ScopeText, err = h.api.Projects.ScopeText(ctx, h.userLocale(r), p); err != nil {
 		return out, err
 	}
+	var totals projectTotalsDTO
 	for _, st := range d.Stages {
 		if st.Target != nil {
 			t := *st.Target
-			if out.Totals.Target != nil {
-				t += *out.Totals.Target
+			if totals.Target != nil {
+				t += *totals.Target
 			}
-			out.Totals.Target = &t
+			totals.Target = &t
 		}
 		if st.Hidden {
-			out.Collection = &projectCollectionDTO{Target: st.Target, Open: st.CollectionOpen, Suggest: st.Suggest}
+			if p.CollectionOn {
+				out.Collection = &projectCollectionDTO{Target: st.Target, Open: st.CollectionOpen, Suggest: st.Suggest}
+			}
 			continue
 		}
-		sm := m.Stages[st.ID]
-		dto := projectStageDTO{ID: st.ID, Title: st.Title, Status: st.Status, Target: st.Target,
-			CollectionOpen: st.CollectionOpen, Suggest: st.Suggest, Collected: sm.Collected, OtherSources: otherSources(sm.Others),
-			Contributed: sm.Contributed}
-		if m.SeesMoney {
-			dto.Pending = &pendingDTO{sm.Pending, sm.PendingCount}
+		dto := projectStageDTO{ID: st.ID, Title: st.Title, Status: st.Status}
+		if p.CollectionOn {
+			sm := m.Stages[st.ID]
+			dto.stageMoneyDTO = &stageMoneyDTO{Target: st.Target, CollectionOpen: st.CollectionOpen, Suggest: st.Suggest,
+				Collected: sm.Collected, OtherSources: otherSources(sm.Others), Contributed: sm.Contributed}
+			if m.SeesMoney {
+				dto.Pending = &pendingDTO{sm.Pending, sm.PendingCount}
+			}
+		}
+		if p.ExpensesOn {
+			dto.Spent = new(int64(0))
 		}
 		out.Stages = append(out.Stages, dto)
 	}
-	out.Totals.Counted = d.Counted
-	if err := h.fillMoney(r, n, &out, d); err != nil {
-		return out, err
+	out.Mine, out.MySubmissions = []projectHomeDTO{}, []mySubmissionDTO{}
+	if p.CollectionOn {
+		out.Totals, out.Counted = &totals, &d.Counted
+		if err := h.fillMoney(r, n, &out, d); err != nil {
+			return out, err
+		}
 	}
 	for _, m := range d.Team {
 		u, err := h.api.Users.Get(ctx, m.UserID)
@@ -510,15 +557,25 @@ func (h handlerCtx) patchProject(w http.ResponseWriter, r *http.Request) {
 		SitePage         *string               `json:"sitePage"`
 		PollIDs          *[]int64              `json:"pollIds"`
 		Collection       *stageInputDTO        `json:"collection"`
+		CollectionOn     *bool                 `json:"collectionOn"`
+		ExpensesOn       *bool                 `json:"expensesOn"`
+		ProgressPercent  json.RawMessage       `json:"progressPercent"` // a number, or null to clear
 	}
 	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	v := validationFields{}
+	progress, clearProgress := nullable[int](in.ProgressPercent, "progressPercent", v)
+	if err := v.err(); err != nil {
 		h.fail(w, err)
 		return
 	}
 	pin := domain.ProjectInput{Title: in.Title, Summary: in.Summary, Description: in.Description, Status: in.Status, Scope: in.Scope,
 		HouseIDs: in.HouseIDs, EntranceIDs: in.EntranceIDs, PremiseTypes: in.PremiseTypes, PlannedStart: in.PlannedStart,
 		PlannedEnd: in.PlannedEnd, ActualEnd: in.ActualEnd, PayWays: in.PayWays, ShowContributors: in.ShowContributors,
-		ShowExpenses: in.ShowExpenses, ShowOnSite: in.ShowOnSite, SitePage: in.SitePage, PollIDs: in.PollIDs}
+		ShowExpenses: in.ShowExpenses, ShowOnSite: in.ShowOnSite, SitePage: in.SitePage, PollIDs: in.PollIDs,
+		CollectionOn: in.CollectionOn, ExpensesOn: in.ExpensesOn, Progress: progress, ClearProgress: clearProgress}
 	if in.Collection != nil {
 		c := in.Collection.domain()
 		pin.Collection = &c

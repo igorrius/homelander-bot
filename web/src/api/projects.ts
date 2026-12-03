@@ -33,21 +33,25 @@ export interface OtherSource {
   amount: number
 }
 
+/** A stage. Its money fields are there only while the project's collection is on; spent only with expenses. */
 export interface ProjectStage {
   id: number
   title: string
   status: ProjectStatus
   /** Minor units (kopecks); null: no target. */
-  target: number | null
-  collectionOpen: boolean
-  suggest: SuggestMode
-  collected: number
-  otherSources: OtherSource[]
+  target?: number | null
+  collectionOpen?: boolean
+  suggest?: SuggestMode
+  collected?: number
+  otherSources?: OtherSource[]
   /** Premises that count and gave to this stage. */
-  contributed: number
+  contributed?: number
   pending?: Pending
-  spent: number
+  spent?: number
 }
+
+/** How far the work is: Done of the stages not cancelled, or the team's percentage without stages. */
+export type WorkProgress = { kind: 'stages'; done: number; total: number; percent: number } | { kind: 'percent'; percent: number }
 
 export type ContributionState = 'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'withdrawn'
 export type ContributionWay = PayWayKind
@@ -169,12 +173,24 @@ export interface Project {
   sitePage: string
   polls: { id: number; question: string; state: string }[]
   stages: ProjectStage[]
-  /** The project's own collection while it has no stages; null once it has some. */
+  /** The parts of the project (§4.3): while the collection is off no money is anywhere in it. */
+  collectionOn: boolean
+  expensesOn: boolean
+  /** The project's own collection while it has no stages and collects; null otherwise. */
   collection: { target: number | null; open: boolean; suggest: SuggestMode } | null
+  /** The collection's totals; null while the collection is off. */
   totals: {
-    target: number | null; collected: number; otherSources: number; others: OtherSource[]; spent: number; contributed: number; counted: number
+    target: number | null; collected: number; otherSources: number; others: OtherSource[]; contributed: number
     pending?: Pending
-  }
+  } | null
+  /** Premises that count for the collection; null while it is off. */
+  counted: number | null
+  /** Spent on expenses; null while they are off. */
+  spent: number | null
+  /** How far the work is; null when only the status says it. */
+  progress: WorkProgress | null
+  /** The team's percentage for a project without stages. */
+  progressPercent: number | null
   team: ProjectMember[]
   currency: string
   can: {
@@ -221,6 +237,10 @@ export interface ProjectInput {
   sitePage?: string
   pollIds?: number[]
   collection?: StageInput
+  collectionOn?: boolean
+  expensesOn?: boolean
+  /** null clears it. */
+  progressPercent?: number | null
 }
 
 /** A stage's change; target 0 clears it. */

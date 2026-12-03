@@ -116,6 +116,8 @@ async function shotsFor(demo, lang) {
   const battery = active.find((p) => p.stages.length === 2)
   const cameras = active.find((p) => p.payWays.length === 3)
   const barrier = (await api(demo, '/admin/projects?tab=drafts')).items[0]
+  // The yard clean-up: no money at all, the team's percentage (§4.3).
+  const cleanup = active.find((p) => !p.collectionOn && p.progress?.kind === 'percent')
   return [
     { name: 'stock-house1', who: 'admin', path: `/admin/stock/${h1.id}` },
     { name: 'stock-house2', who: 'admin', path: `/admin/stock/${h2.id}` },
@@ -337,10 +339,15 @@ async function shotsFor(demo, lang) {
     { name: 'cabinet-projects-finished', who: 'resident', path: '/my/projects?tab=finished' },
     { name: 'cabinet-project', who: 'resident', path: `/my/projects/${cameras.id}` },
     { name: 'cabinet-project-stages', who: 'resident', path: `/my/projects/${battery.id}` },
+    { name: 'cabinet-project-nomoney', who: 'resident', path: `/my/projects/${cleanup.id}` },
+    { name: 'cabinet-manage-nomoney', who: 'resident', path: `/my/projects/${cleanup.id}/manage` },
+    { name: 'admin-project-nomoney', who: 'admin', path: `/admin/modules/projects/${cleanup.id}` },
     { name: 'cabinet-manage-lead', who: 'resident', path: `/my/projects/${battery.id}/manage` },
     { name: 'cabinet-manage-work', who: 'resident', path: `/my/projects/${cameras.id}/manage` },
     { name: 'cabinet-manage-admin', who: 'admin', path: `/my/projects/${cameras.id}/manage` },
     { name: 'cabinet-manage-draft', who: 'admin', path: `/my/projects/${barrier.id}/manage` },
+    // A fresh draft without money, as the admin previews it (badges Draft, Idea, Manage): no money card.
+    { name: 'cabinet-project-draft', who: 'admin', path: `/my/projects/${barrier.id}` },
     { name: 'cabinet-stage-new', who: 'resident', path: `/my/projects/${battery.id}/manage`, popover: true,
       act2: async (page) => {
         await page.getByTestId('add-stage').click()
@@ -392,6 +399,7 @@ async function shotsFor(demo, lang) {
     { name: 'public-projects', who: 'guest', path: '/projects' },
     { name: 'public-project', who: 'guest', path: `/projects/${cameras.id}` },
     { name: 'public-project-stages', who: 'guest', path: `/projects/${battery.id}` },
+    { name: 'public-project-nomoney', who: 'guest', path: `/projects/${cleanup.id}` },
     { name: 'stock-import-applied', who: 'admin', path: '/admin/stock/import',
       act2: async (page) => {
         // A new storage room each time, so Apply always has something to write.

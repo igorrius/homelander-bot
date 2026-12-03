@@ -10,7 +10,7 @@ import { isFinished, useAdminProject, useProjectAdminAction, useSetTeam, type Pr
 import { BackLink } from '../../../components/BackLink'
 import { ConfirmButton } from '../../../components/ConfirmButton'
 import { PageHeader } from '../../../components/PageHeader'
-import { MoneyLines, ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
+import { CollectedBar, MoneyLines, ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { fullName, maskPhone } from '../../../lib/format'
 import { NotFoundPage } from '../../NotFoundPage'
@@ -122,12 +122,17 @@ function Loaded({ p }: { p: Project }) {
         actions={<Group gap={6}>{!p.published && <Badge variant="outline" color="gray">{t('projects.draft')}</Badge>}<ProjectStatusBadge status={p.status} /></Group>} />
       <Card withBorder>
         <Stack gap="sm">
-          <Text size="sm">{t('projects.forWhom', { scope: p.scopeText })} · {t('projects.counted', { count: p.totals.counted })}</Text>
-          <Stack gap={6} data-testid="admin-totals">
-            <ProjectProgress collected={p.totals.collected} target={p.totals.target} currency={p.currency} size="sm" />
-            <MoneyLines others={p.totals.others} contributed={p.totals.contributed} counted={p.totals.counted} pending={p.totals.pending}
-              currency={p.currency} />
-          </Stack>
+          <Text size="sm">
+            {[t('projects.forWhom', { scope: p.scopeText }), p.counted !== null ? t('projects.counted', { count: p.counted }) : ''].filter(Boolean).join(' · ')}
+          </Text>
+          {p.progress && <ProjectProgress progress={p.progress} size="sm" />}
+          {p.totals && (
+            <Stack gap={6} data-testid="admin-totals">
+              <CollectedBar collected={p.totals.collected} target={p.totals.target} currency={p.currency} size="sm" />
+              <MoneyLines others={p.totals.others} contributed={p.totals.contributed} counted={p.counted ?? 0} pending={p.totals.pending}
+                currency={p.currency} />
+            </Stack>
+          )}
           <Text size="sm" c="dimmed">{t('admin.projects.manageHint')}</Text>
           <Group gap="sm">
             <Button component={Link} to={`/my/projects/${p.id}/manage`} leftSection={<IconExternalLink size={16} />} data-testid="manage-in-cabinet">

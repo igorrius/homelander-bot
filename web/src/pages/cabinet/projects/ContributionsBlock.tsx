@@ -11,7 +11,7 @@ import {
 import { DayInput } from '../../../components/DayInput'
 import { EmptyState } from '../../../components/EmptyState'
 import { PremisePicker } from '../../../components/PremisePicker'
-import { MoneyLines, ProjectProgress } from '../../../components/ProjectParts'
+import { CollectedBar, MoneyLines } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { currencySign, formatMoney, fromMinor, toMinor } from '../../../lib/money'
 import { premisePlace } from '../../../lib/premises'
@@ -199,7 +199,7 @@ function ContributionRow({ p, c, d, onEdit, onHistory }: {
  */
 export function ContributionsBlock({ p }: { p: Project }) {
   const { t, i18n } = useTranslation()
-  const [filter, setFilter] = useState<ContributionFilter>(p.totals.pending && p.totals.pending.count > 0 ? 'pending' : 'all')
+  const [filter, setFilter] = useState<ContributionFilter>(p.totals?.pending && p.totals.pending.count > 0 ? 'pending' : 'all')
   const list = useContributions(p.id, filter)
   const d = useDecisions()
   const [recording, setRecording] = useState<Contribution | 'new' | null>(null)
@@ -212,8 +212,12 @@ export function ContributionsBlock({ p }: { p: Project }) {
           <Title order={2} size="h4">{t('manage.contributions.title')}</Title>
           <Text size="sm" c="dimmed">{t(p.can.money ? 'manage.contributions.hint' : 'manage.contributions.hintView')}</Text>
         </Stack>
-        <ProjectProgress collected={p.totals.collected} target={p.totals.target} currency={p.currency} />
-        <MoneyLines others={p.totals.others} contributed={p.totals.contributed} counted={p.totals.counted} pending={p.totals.pending} currency={p.currency} />
+        {p.totals && (
+          <>
+            <CollectedBar collected={p.totals.collected} target={p.totals.target} currency={p.currency} />
+            <MoneyLines others={p.totals.others} contributed={p.totals.contributed} counted={p.counted ?? 0} pending={p.totals.pending} currency={p.currency} />
+          </>
+        )}
         {ts?.perPremise ? <Text size="sm" c="dimmed">{t('projects.money.perPremise', { amount: formatMoney(ts.perPremise, p.currency, i18n.language) })}</Text> : null}
         {ts && ts.areaMissing > 0 && <Alert color="yellow" data-testid="area-missing">{t('manage.contributions.areaMissing', { n: ts.areaMissing })}</Alert>}
         <Group justify="space-between" gap="sm">

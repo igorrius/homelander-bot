@@ -212,7 +212,7 @@ func TestProjectFinishedIsReadOnlyForTheTeam(t *testing.T) {
 
 func TestProjectHiddenStage(t *testing.T) {
 	p := newProjEnv(t)
-	pr := p.create("Battery")
+	pr := p.create("Battery", func(in *domain.ProjectInput) { in.CollectionOn = ptr(true) })
 	target := int64(2500000)
 	d, err := p.svc.Update(ctx, pr.ID, domain.ProjectInput{Collection: &domain.StageInput{Target: &target, CollectionOpen: ptr(true)}}, p.admin, act(p.admin))
 	if err != nil {
@@ -417,6 +417,7 @@ func TestProjectsListData(t *testing.T) {
 	hidden := p.create("Not on site", func(in *domain.ProjectInput) { in.ShowOnSite = ptr(false) })
 	p.publish(hidden.ID)
 	pr := p.create("Battery", func(in *domain.ProjectInput) {
+		in.CollectionOn = ptr(true)
 		in.Summary = ptr("For the entrance lights")
 		in.PayWays = &[]domain.PayWay{{Kind: domain.PayCash, Text: "to the house committee"}}
 	})

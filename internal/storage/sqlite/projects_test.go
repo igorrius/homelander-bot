@@ -23,6 +23,7 @@ func TestProjectsRoundTrip(t *testing.T) {
 		PlannedStart: "2026-12-01", PlannedEnd: "2027-01-31",
 		PayWays:    []domain.PayWay{{Kind: domain.PayJar, URL: "https://example.com/jar"}, {Kind: domain.PayAccount, Recipient: "R", IBAN: "UA00", Purpose: "P"}},
 		ShowOnSite: true, ShowExpenses: true, SitePage: "/cameras", PollIDs: []int64{poll.ID}, PublishedAt: &at,
+		CollectionOn: true, ExpensesOn: true, Progress: new(40),
 		CreatedBy: &u.ID, UpdatedBy: &u.ID, CreatedAt: t0, UpdatedAt: t0}
 	if err := r.Create(ctx, &p); err != nil {
 		t.Fatal(err)
@@ -32,6 +33,7 @@ func TestProjectsRoundTrip(t *testing.T) {
 		t.Fatalf("Get = %+v, %v\nwant %+v", got, err, p)
 	}
 	p.Scope, p.HouseIDs, p.PollIDs, p.PublishedAt, p.ActualEnd = domain.ScopeCommunity, []int64{}, []int64{}, nil, "2027-02-01"
+	p.CollectionOn, p.Progress = false, nil
 	if err := r.Update(ctx, &p); err != nil {
 		t.Fatal(err)
 	}

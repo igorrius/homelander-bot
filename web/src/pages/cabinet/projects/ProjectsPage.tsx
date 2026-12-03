@@ -7,13 +7,13 @@ import { ApiError } from '../../../api/client'
 import { useMe } from '../../../api/public'
 import { pageSize, useProjects, useQueue, type CabinetTab, type Project } from '../../../api/projects'
 import { EmptyState } from '../../../components/EmptyState'
-import { ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
+import { CollectedBar, ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText } from '../../../lib/errors'
 import { permWords } from '../../../lib/projects'
 import { NotFoundPage } from '../../NotFoundPage'
 import { QueueList } from './ContributionsBlock'
 
-/** One project in a list: cover, title, status, summary, who it is for and the money. */
+/** One project in a list: cover, title, status, summary, who it is for, progress and — when it collects — the money. */
 export function ProjectCard({ project: p, mine }: { project: Project; mine?: boolean }) {
   const { t } = useTranslation()
   const to = mine && p.can.manage ? `/my/projects/${p.id}/manage` : `/my/projects/${p.id}`
@@ -36,8 +36,9 @@ export function ProjectCard({ project: p, mine }: { project: Project; mine?: boo
           </Group>
           {p.summary && <Text size="sm" lineClamp={2}>{p.summary}</Text>}
           <Text size="xs" c="dimmed">{p.scopeText}{mine && (perms ? ` · ${t('projects.yourPart', { perms })}` : p.can.admin ? ` · ${t('projects.asAdmin')}` : '')}</Text>
-          {(p.totals.target || p.totals.collected > 0) && (
-            <ProjectProgress collected={p.totals.collected} target={p.totals.target} currency={p.currency} size="sm" />
+          {p.progress && <ProjectProgress progress={p.progress} size="sm" />}
+          {p.totals && (p.totals.target || p.totals.collected > 0) && (
+            <CollectedBar collected={p.totals.collected} target={p.totals.target} currency={p.currency} size="sm" />
           )}
         </Stack>
       </Card>

@@ -10,6 +10,7 @@ import { PageHeader } from '../../../components/PageHeader'
 import { ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { formatDateTime } from '../../../lib/format'
+import { progressText } from '../../../lib/projects'
 import { ModuleGate } from '../ModuleOff'
 
 const projectAdminPath = (id: number) => `/admin/modules/projects/${id}`
@@ -49,7 +50,8 @@ function ProjectRow({ project: p }: { project: Project }) {
       <Stack gap={4} style={{ flex: '1 1 260px', minWidth: 0 }}>
         <Anchor component={Link} to={projectAdminPath(p.id)} fw={500} c="inherit" lineClamp={2}>{p.title}</Anchor>
         <Text size="xs" c="dimmed">
-          {[p.scopeText, t('admin.projects.teamCount', { count: p.team.length }), t('admin.projects.updated', { date: formatDateTime(p.updatedAt, i18n.language) })].join(' · ')}
+          {[p.scopeText, p.progress ? progressText(t, p.progress) : '', t('admin.projects.teamCount', { count: p.team.length }),
+            t('admin.projects.updated', { date: formatDateTime(p.updatedAt, i18n.language) })].filter(Boolean).join(' · ')}
         </Text>
       </Stack>
       <Group gap={6} justify="flex-end">

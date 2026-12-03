@@ -18,7 +18,7 @@ type demoProjectText struct {
 
 // demoProjectTexts are the projects module's invented projects and words in one language.
 type demoProjectTexts struct {
-	cameras, battery, barrier, radiators, benches demoProjectText
+	cameras, battery, barrier, radiators, benches, cleanup demoProjectText
 	cashTo, recipient, purpose                    string
 	// sponsor, hoaFunds and stateAid are other sources of money; notes and reject are what people wrote.
 	sponsor, hoaFunds, stateAid string
@@ -37,6 +37,8 @@ var demoProjectWords = map[string]demoProjectTexts{
 		radiators: demoProjectText{title: "Заміна радіаторів у сходових клітинах", summary: "Нові радіатори на всіх поверхах, у два етапи.",
 			stages: []string{"Поверхи 1–8", "Поверхи 9–16"}},
 		benches: demoProjectText{title: "Нові лавки біля майданчика", summary: "Думаємо про чотири лавки зі спинками. Пишіть ідеї в чат."},
+		cleanup: demoProjectText{title: "Весняне прибирання двору", summary: "Прибираємо двір, фарбуємо паркан і висаджуємо кущі вздовж доріжки.",
+			description: "Збираємося щосуботи о 10:00 біля майданчика. Рукавички, мішки й фарбу дає ОСББ: купувати нічого не треба.\nПриходьте з дітьми — для них окреме завдання."},
 		cashTo:  "Олені Коваленко, кв. 17", recipient: "ОСББ «Липовий квартал»", purpose: "Благодійний внесок на камери",
 		sponsor: "Спонсор: кавʼярня «Ранок» на розі", hoaFunds: "Кошти ОСББ", stateAid: "Програма «Світло в підʼїздах»",
 		notes:  []string{"Переказала в банку, скріншот можу надіслати", "Готівкою Олені біля підʼїзду", "За себе і сусідку з 24-ї"},
@@ -52,6 +54,8 @@ var demoProjectWords = map[string]demoProjectTexts{
 		radiators: demoProjectText{title: "New radiators in the stairwells", summary: "New radiators on every floor, in two stages.",
 			stages: []string{"Floors 1–8", "Floors 9–16"}},
 		benches: demoProjectText{title: "New benches by the playground", summary: "Thinking about four benches with backs. Share ideas in the chat."},
+		cleanup: demoProjectText{title: "Spring clean-up of the yard", summary: "We clean the yard, paint the fence and plant shrubs along the path.",
+			description: "We meet every Saturday at 10:00 by the playground. The HOA provides gloves, bags and paint: nothing to buy.\nBring the children — they get their own task."},
 		cashTo:  "Emma Collins, flat 17", recipient: "Linden Quarter HOA", purpose: "Donation for the cameras",
 		sponsor: "Sponsor: the Morning café on the corner", hoaFunds: "HOA funds", stateAid: "Lights in the Entrances programme",
 		notes:  []string{"Sent to the jar, I can share the screenshot", "Cash to Emma by the entrance", "For me and my neighbour in flat 24"},
@@ -128,6 +132,7 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 		s.call("POST", "/api/v1/admin/projects", cookie, map[string]any{"title": p.title, "summary": p.summary}, &out)
 		return out.ID
 	}
+	day0 := func(daysFromNow int) string { return time.Now().AddDate(0, 0, daysFromNow).Format("2006-01-02") }
 	path := func(id int64, rest string) string { return fmt.Sprintf("/api/v1/projects/%d%s", id, rest) }
 	patch := func(id int64, in map[string]any) { s.call("PATCH", path(id, ""), cookie, in, nil) }
 	team := func(id int64, members ...map[string]any) {
@@ -151,7 +156,7 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 
 	// Radiators: done, in house 2, two finished stages.
 	radiators := create(t.radiators)
-	patch(radiators, map[string]any{"scope": "houses", "houseIds": []int64{houses[1]}, "premiseTypes": []string{"apartment"},
+	patch(radiators, map[string]any{"collectionOn": true, "scope": "houses", "houseIds": []int64{houses[1]}, "premiseTypes": []string{"apartment"},
 		"plannedStart": "2026-06-01", "plannedEnd": "2026-09-30"})
 	var radiatorStages []int64
 	for i, title := range t.radiators.stages {
@@ -168,7 +173,7 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 
 	// Battery: house 1, two stages, the first done, the second collecting; the demo resident leads it.
 	battery := create(t.battery)
-	patch(battery, map[string]any{"description": t.battery.description, "scope": "houses", "houseIds": []int64{houses[0]},
+	patch(battery, map[string]any{"collectionOn": true, "description": t.battery.description, "scope": "houses", "houseIds": []int64{houses[0]},
 		"status": "execution", "plannedStart": "2026-11-01", "plannedEnd": "2027-01-31",
 		"payWays": []map[string]any{{"kind": "jar", "url": "https://send.monobank.ua/jar/demo-battery"}, {"kind": "cash", "text": t.cashTo}}})
 	first := stage(battery, map[string]any{"title": t.battery.stages[0], "target": 1200000})
@@ -181,7 +186,7 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 
 	// Cameras: the whole community, no stages, a collection open, three ways to pay and the poll.
 	cameras := create(t.cameras)
-	in := map[string]any{"description": t.cameras.description, "status": "preparation", "plannedStart": "2026-12-15", "showContributors": true,
+	in := map[string]any{"collectionOn": true, "description": t.cameras.description, "status": "preparation", "plannedStart": "2026-12-15", "showContributors": true,
 		"collection": map[string]any{"target": 4800000, "collectionOpen": true, "suggest": "area"},
 		"payWays": []map[string]any{
 			{"kind": "jar", "url": "https://send.monobank.ua/jar/demo-cameras"},
@@ -196,6 +201,13 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 	team(cameras, map[string]any{"userId": second, "money": true, "manage": true},
 		map[string]any{"userId": residentID, "work": true})
 	publish(cameras)
+
+	// Clean-up: no money at all, the team's percentage shows how far it is (made last, so the ids above stay).
+	cleanup := create(t.cleanup)
+	patch(cleanup, map[string]any{"description": t.cleanup.description, "status": "execution", "progressPercent": 60,
+		"scope": "houses", "houseIds": []int64{houses[0]}, "plannedStart": day0(-20), "plannedEnd": day0(25)})
+	team(cleanup, map[string]any{"userId": residentID, "work": true, "manage": true})
+	publish(cleanup)
 
 	// Money. The admin records what the teams received; residents say "I contributed" themselves.
 	day := func(daysAgo int) string { return time.Now().AddDate(0, 0, -daysAgo).Format("2006-01-02") }

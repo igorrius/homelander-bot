@@ -1676,7 +1676,7 @@
       },
       "emptyHint": "Press New project to start one.",
       "back": "All projects",
-      "manageHint": "Details, stages, ways to pay and statuses are managed in the cabinet, where the team works.",
+      "manageHint": "Details, stages, progress, the collection and statuses are managed in the cabinet, where the team works.",
       "manage": "Manage in the cabinet",
       "view": "View as residents",
       "publish": "Publish",
@@ -1696,7 +1696,7 @@
         "none": "Nobody yet: only admins can manage the project.",
         "person": "Person",
         "remove": "Remove {{name}}",
-        "perms": "Money: contributions and expenses (next updates). Work: stage statuses. Project: everything else about the project.",
+        "perms": "Money: the contributions, when the project collects money. Work: stage statuses. Project: everything else, also switching the collection on.",
         "add": "Add a person",
         "search": "Name or phone",
         "nobody": "Nobody found",
@@ -1761,7 +1761,8 @@
     "project_finished": "The project is finished: only an admin can change it.",
     "contribution_not_pending": "This contribution was already confirmed, rejected or withdrawn.",
     "contribution_not_confirmed": "Only a confirmed contribution can be corrected or cancelled.",
-    "project_has_contributions": "The project has confirmed contributions: cancel it instead of deleting."
+    "project_has_contributions": "The project has confirmed contributions: cancel it instead of deleting.",
+    "collection_off": "The project does not collect money from residents now."
   },
   "validation": {
     "required": "Required",
@@ -1811,7 +1812,10 @@
     "future": "Cannot be in the future",
     "closed": "The collection is closed",
     "has_contributions": "The stage has contributions: it cannot be deleted",
-    "both": "Choose a premise or another source, not both"
+    "both": "Choose a premise or another source, not both",
+    "pending": "Contributions are waiting for confirmation: confirm or reject them first",
+    "from_stages": "The project has stages: progress comes from them",
+    "off": "The project does not collect money: switch the collection on first"
   },
   "qr": {
     "title": "QR code"
@@ -2274,7 +2278,7 @@
     },
     "projects": {
       "name": "Projects",
-      "description": "Common work in one place: cameras, a battery for the entrance lights, new radiators. A project has a team that runs it from the cabinet, optional stages, ways to pay and a page residents and the site can see."
+      "description": "Common work in one place: a clean-up day, cameras, a battery for the entrance lights, new radiators. A project has a team that runs it from the cabinet, optional stages and progress, an optional collection from residents, and a page residents and the site can see."
     }
   },
   "simplePage": {
@@ -2345,7 +2349,7 @@
     "draft": "Draft",
     "collectedOf": "Collected {{collected}} of {{target}}",
     "collected": "Collected {{collected}}",
-    "progress": "{{pct}}% collected",
+    "collectedPct": "{{pct}}% collected",
     "target": "target {{amount}}",
     "collectionOpen": "collection open",
     "counted": "Premises that count: {{count}}",
@@ -2411,20 +2415,30 @@
       "contributorsHint": "Premises that have contributed, without amounts or names.",
       "contributorsTeam": "Only the team sees this list: residents see it when Open collection is on.",
       "noContributors": "No premise has contributed yet.",
-      "ofWhichOther": "of which other sources {{amount}}"
+      "ofWhichOther": "of which other sources {{amount}}",
+      "title": "Collection"
+    },
+    "work": {
+      "title": "Progress",
+      "stages": "Stages: {{done}} of {{total}} done",
+      "percent": "{{pct}}% done"
     }
   },
   "manage": {
     "back": "Back to the project",
     "subtitle": "Managing the project. Residents see it once an admin publishes it.",
     "locked": "The project is finished. Only an admin can change it or reopen it.",
-    "nothingYet": "Your part in this project (money) starts with the next update: contributions and expenses.",
+    "nothingYet": "Nothing for you to do here now: the project does not collect money from residents.",
     "status": {
-      "title": "Status",
+      "title": "Status and progress",
       "hint": "Set by hand, in any direction. Done and Cancelled lock the project for the team.",
       "label": "Project status",
       "published": "Published",
-      "markDone": "Mark Done"
+      "markDone": "Mark Done",
+      "progress": "Done, %",
+      "progressHint": "Optional: how much of the work is done. Empty shows the status alone.",
+      "progressStages": "Progress comes from the stages: {{done}} of {{total}} done.",
+      "progressNone": "Progress comes from the stages; all of them are cancelled now."
     },
     "about": {
       "title": "About the project",
@@ -2443,15 +2457,16 @@
     },
     "scope": {
       "title": "Who it is for",
-      "hint": "Decides which premises count. Every resident sees the project anyway.",
+      "hint": "Who the project is for. Every resident sees it anyway.",
       "community": "The whole community",
       "houses": "Chosen houses",
       "entrances": "Chosen entrances",
       "types": "Premise types that count",
-      "typesHint": "Usually apartments and non-residential premises."
+      "typesHint": "Usually apartments and non-residential premises.",
+      "hintMoney": "Who the project is for and which premises count for the collection. Every resident sees it anyway."
     },
     "money": {
-      "title": "Money",
+      "title": "Collection from residents",
       "hintNoStages": "The collection of the project and the ways to pay.",
       "hintStages": "The project has stages: each stage has its own collection. The ways to pay are shared.",
       "target": "Target, {{currency}}",
@@ -2462,7 +2477,9 @@
         "area": "By area"
       },
       "open": "Collection is open",
-      "openHint": "Residents can say they contributed. One collection at a time per project."
+      "openHint": "Residents can say they contributed. One collection at a time per project.",
+      "switch": "Collect money from residents",
+      "switchHint": "Off: residents see no money at all — no amounts, no ways to pay, no “I contributed”. Contributions already recorded stay and come back when it is on again."
     },
     "pay": {
       "title": "Ways to pay",
@@ -2478,7 +2495,7 @@
     },
     "stages": {
       "title": "Stages",
-      "hint": "Optional. Each stage has its status and its own collection.",
+      "hint": "Optional. Each stage has its status; progress is counted from them.",
       "hintWork": "Set each stage’s status as the work goes.",
       "none": "No stages: the project is one piece of work.",
       "add": "Add a stage",
@@ -2488,7 +2505,8 @@
       "noTarget": "no target",
       "status": "Status of “{{name}}”",
       "delete": "Delete the stage",
-      "deleteConfirm": "Delete the stage “{{name}}”?"
+      "deleteConfirm": "Delete the stage “{{name}}”?",
+      "hintMoney": "Optional. Each stage has its status and its own collection; progress is counted from them."
     },
     "residents": {
       "title": "Residents and the site",

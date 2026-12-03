@@ -200,6 +200,17 @@ var ErrNotPending = fmt.Errorf("contribution_not_pending: %w", ErrConflict)
 // ErrNotConfirmed says only a confirmed contribution may be edited or cancelled.
 var ErrNotConfirmed = fmt.Errorf("contribution_not_confirmed: %w", ErrConflict)
 
+// ErrCollectionOff says the project has no collection from residents (§4.3): its money is hidden and unchanged.
+var ErrCollectionOff = fmt.Errorf("collection_off: %w", ErrConflict)
+
+// moneyOn returns ErrCollectionOff unless p's collection is switched on.
+func moneyOn(p Project) error {
+	if !p.CollectionOn {
+		return ErrCollectionOff
+	}
+	return nil
+}
+
 // ErrProjectHasMoney says a project with confirmed contributions is not deleted: cancel it instead (§4).
 var ErrProjectHasMoney = fmt.Errorf("project_has_contributions: %w", ErrConflict)
 

@@ -6,7 +6,7 @@ import { payWayKinds, useContribute, useWithdraw, type ContributionState, type P
 import type { PremiseHit } from '../../../api/types'
 import { ConfirmButton } from '../../../components/ConfirmButton'
 import { DayInput } from '../../../components/DayInput'
-import { MoneyLines, ProjectProgress } from '../../../components/ProjectParts'
+import { CollectedBar, MoneyLines } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { currencySign, formatMoney, toMinor } from '../../../lib/money'
 import { premiseLabel, premisePlace } from '../../../lib/premises'
@@ -125,16 +125,22 @@ function MySubmissions({ p }: { p: Project }) {
   )
 }
 
-/** The project's money as the viewer may see it, with "I contributed" while a collection is open. */
+/**
+ * The project's money as the viewer may see it, with "I contributed" while a collection is open. Nothing while the
+ * project does not collect (§4.3).
+ */
 export function CollectionCard({ p }: { p: Project }) {
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const oc = p.openCollection
+  const totals = p.totals
+  if (!totals) return null
   return (
     <Card withBorder data-testid="collection-card">
       <Stack gap="sm">
-        <ProjectProgress collected={p.totals.collected} target={p.totals.target} currency={p.currency} />
-        <MoneyLines others={p.totals.others} contributed={p.totals.contributed} counted={p.totals.counted} pending={p.totals.pending} currency={p.currency} />
+        <Text fw={600}>{t('projects.money.title')}</Text>
+        <CollectedBar collected={totals.collected} target={totals.target} currency={p.currency} />
+        <MoneyLines others={totals.others} contributed={totals.contributed} counted={p.counted ?? 0} pending={totals.pending} currency={p.currency} />
         {oc && (
           <Text size="sm" fw={500} data-testid="open-collection">
             {oc.title ? t('projects.money.collectingFor', { stage: oc.title }) : t('projects.money.collecting')}
