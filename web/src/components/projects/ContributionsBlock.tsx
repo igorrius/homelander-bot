@@ -1,11 +1,11 @@
 import { ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Modal, NumberInput, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Text, Textarea, TextInput, Timeline, Title } from '@mantine/core'
-import { IconCheck, IconHistory, IconPencil, IconPlus, IconX } from '@tabler/icons-react'
+import { IconCheck, IconDownload, IconHistory, IconPencil, IconPlus, IconX } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import {
-  manageLink, payWayKinds, searchProjectPremises, useContributionHistory, useContributions, useDecide, useEditContribution, useProjectsPlace, useQueue,
+  csvUrl, manageLink, payWayKinds, searchProjectPremises, useContributionHistory, useContributions, useDecide, useEditContribution, useProjectsPlace, useQueue,
   useRecordContribution, type Contribution, type ContributionFilter, type Decision, type PayWayKind, type Project, type QueueItem,
 } from '../../api/projects'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -17,6 +17,7 @@ import { DayInput } from '../DayInput'
 import { EmptyState } from '../EmptyState'
 import { PremisePicker } from '../PremisePicker'
 import { CollectedBar, ContributionStateBadge, MoneyLines } from '../ProjectParts'
+import { SpentLine } from './ExpensesBlock'
 
 /** Where a contribution came from: "House 1 · apt 17" or the other source's name. */
 function sourceText(t: TFunction, c: { premise: Contribution['premise']; otherName: string }): string {
@@ -198,6 +199,7 @@ function ContributionRow({ p, c, d, onEdit, onHistory }: {
  */
 export function ContributionsBlock({ p }: { p: Project }) {
   const { t, i18n } = useTranslation()
+  const place = useProjectsPlace()
   const [filter, setFilter] = useState<ContributionFilter>(p.totals?.pending && p.totals.pending.count > 0 ? 'pending' : 'all')
   const list = useContributions(p.id, filter)
   const d = useDecisions()
@@ -215,6 +217,7 @@ export function ContributionsBlock({ p }: { p: Project }) {
           <>
             <CollectedBar collected={p.totals.collected} target={p.totals.target} currency={p.currency} />
             <MoneyLines others={p.totals.others} contributed={p.totals.contributed} counted={p.counted ?? 0} pending={p.totals.pending} currency={p.currency} />
+            <SpentLine p={p} />
           </>
         )}
         {ts?.perPremise ? <Text size="sm" c="dimmed">{t('projects.money.perPremise', { amount: formatMoney(ts.perPremise, p.currency, i18n.language) })}</Text> : null}
@@ -222,11 +225,19 @@ export function ContributionsBlock({ p }: { p: Project }) {
         <Group justify="space-between" gap="sm">
           <SegmentedControl size="xs" value={filter} onChange={(v) => setFilter(v as ContributionFilter)}
             data={(['pending', 'confirmed', 'all'] as const).map((f) => ({ value: f, label: t(`manage.contributions.filter.${f}`) }))} />
-          {p.can.money && (
-            <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setRecording('new')} data-testid="record-contribution">
-              {t('manage.contributions.record')}
-            </Button>
-          )}
+          <Group gap="xs">
+            {p.can.export && (
+              <Button component="a" href={csvUrl(place, p.id, 'contributions', i18n.language)} variant="subtle" size="xs" leftSection={<IconDownload size={14} />}
+                data-testid="contributions-csv">
+                contributions.csv
+              </Button>
+            )}
+            {p.can.money && (
+              <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setRecording('new')} data-testid="record-contribution">
+                {t('manage.contributions.record')}
+              </Button>
+            )}
+          </Group>
         </Group>
         {list.isPending ? <Skeleton h={80} /> : list.isError ? <Alert color="red">{errorText(t, list.error)}</Alert>
           : list.data.items.length === 0 ? <Text size="sm" c="dimmed">{t(`manage.contributions.empty.${filter}`)}</Text>

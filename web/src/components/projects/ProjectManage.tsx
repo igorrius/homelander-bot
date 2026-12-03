@@ -1,5 +1,5 @@
 import { ActionIcon, Alert, Badge, Button, Card, Checkbox, FileButton, Group, Image, Modal, MultiSelect, NumberInput, Radio, Select, SimpleGrid, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core'
-import { IconPencil, IconPhoto, IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconClipboardCheck, IconPencil, IconPhoto, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -14,6 +14,8 @@ import { ProjectStatusBadge } from '../ProjectParts'
 import { useApiErrors } from '../../lib/errors'
 import { currencySign, formatMoney, fromMinor, toMinor } from '../../lib/money'
 import { ContributionsBlock } from './ContributionsBlock'
+import { ExpensesBlock } from './ExpensesBlock'
+import { ClosingView, CloseStageModal } from './StageClosing'
 
 /** A management card: a title, a hint, the fields and its own Save. */
 function Block({ title, hint, children, testId }: { title: string; hint?: string; children: ReactNode; testId: string }) {
@@ -347,6 +349,7 @@ function StagesBlock({ p }: { p: Project }) {
   const update = useUpdateStage(p.id)
   const del = useDeleteStage(p.id)
   const [editing, setEditing] = useState<ProjectStage | 'new' | null>(null)
+  const [closing, setClosing] = useState<ProjectStage | null>(null)
   const { message, fields } = useApiErrors(update.error ?? del.error)
   const edit = p.can.edit
   return (
@@ -364,13 +367,27 @@ function StagesBlock({ p }: { p: Project }) {
                     s.collectionOpen ? t('projects.collectionOpen') : ''].filter(Boolean).join(' · ')}
                 </Text>
               )}
+              {p.expensesOn && (s.spent ?? 0) > 0 && (
+                <Text size="xs" c="dimmed">{t('projects.expenses.stageSpent', { amount: formatMoney(s.spent ?? 0, p.currency, i18n.language) })}</Text>
+              )}
             </Stack>
             <Group gap="xs" wrap="nowrap">
               {p.can.stageStatus ? (
                 <Select aria-label={t('manage.stages.status', { name: s.title })} w={150} value={s.status} allowDeselect={false} disabled={update.isPending}
                   data={projectStatuses.map((x) => ({ value: x, label: t(`projects.status.${x}`) }))}
-                  onChange={(v) => v && v !== s.status && update.mutate({ stageId: s.id, input: { status: v as ProjectStatus } })} />
+                  onChange={(v) => {
+                    if (!v || v === s.status) return
+                    // Done opens the closing dialog: a note and photos, then the status (§7).
+                    if (v === 'done') setClosing(s)
+                    else update.mutate({ stageId: s.id, input: { status: v as ProjectStatus } })
+                  }} />
               ) : <ProjectStatusBadge status={s.status} />}
+              {p.can.stageStatus && s.status === 'done' && (
+                <ActionIcon variant="subtle" color="gray" onClick={() => setClosing(s)} aria-label={t('manage.closing.record')} title={t('manage.closing.record')}
+                  data-testid={`closing-${s.id}`}>
+                  <IconClipboardCheck size={16} />
+                </ActionIcon>
+              )}
               {edit && (
                 <>
                   <ActionIcon variant="subtle" color="gray" onClick={() => setEditing(s)} aria-label={t('manage.stages.edit')}><IconPencil size={16} /></ActionIcon>
@@ -382,6 +399,9 @@ function StagesBlock({ p }: { p: Project }) {
               )}
             </Group>
           </Group>
+          {s.status === 'done' && s.closing && (s.closing.note || s.closing.files.length > 0) && (
+            <Stack mt="xs"><ClosingView closing={s.closing} /></Stack>
+          )}
         </Card>
       ))}
       {(message || fields.stage || fields.collectionOpen) && <Alert color="red">{message ?? fields.stage ?? fields.collectionOpen}</Alert>}
@@ -391,6 +411,7 @@ function StagesBlock({ p }: { p: Project }) {
         </Group>
       )}
       {editing && <StageEditModal p={p} stage={editing} onClose={() => setEditing(null)} />}
+      {closing && <CloseStageModal p={p} stage={closing} onClose={() => setClosing(null)} />}
     </Block>
   )
 }
@@ -429,12 +450,13 @@ export function ProjectManageBlocks({ p }: { p: Project }) {
     <>
       {p.can.edit && <StatusBlock p={p} />}
       {p.can.seeMoney && <ContributionsBlock p={p} />}
+      {(p.can.edit || p.can.expenses || (p.expensesOn && p.can.export)) && <ExpensesBlock p={p} />}
       {p.can.edit && <AboutBlock p={p} />}
       {(p.can.edit || p.can.stageStatus) && <StagesBlock p={p} />}
       {p.can.edit && <MoneyBlock p={p} />}
       {p.can.edit && <ScopeBlock p={p} />}
       {p.can.edit && <ResidentsBlock p={p} />}
-      {!p.can.edit && !p.can.stageStatus && !p.can.seeMoney && !(isFinished(p.status) && !p.can.admin) && <Alert color="gray">{t('manage.nothingYet')}</Alert>}
+      {!p.can.edit && !p.can.stageStatus && !p.can.seeMoney && !p.can.expenses && !(isFinished(p.status) && !p.can.admin) && <Alert color="gray">{t('manage.nothingYet')}</Alert>}
     </>
   )
 }
