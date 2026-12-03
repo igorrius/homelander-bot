@@ -1,4 +1,4 @@
-// Package docstore keeps the property module's document files in a folder on the server's volume
+// Package docstore keeps the property module's document files and the projects module's files in a folder on the server's volume
 // (DOCUMENTS_DIR), next to the database but outside it, so the database backup stays small.
 package docstore
 
@@ -14,7 +14,8 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-// Dir is a folder of document files. Names are made by domain.StoredDocumentName; any other is refused, so
+// Dir is a folder of document files. Names are made by domain.StoredDocumentName and domain.StoredProjectFileName;
+// any other is refused, so
 // nothing outside the folder can be reached.
 type Dir struct{ path string }
 
@@ -26,7 +27,8 @@ func New(dir string) *Dir { return &Dir{path: dir} }
 // Path is the folder.
 func (d *Dir) Path() string { return d.path }
 
-var validName = regexp.MustCompile(`^[0-9]+-[0-9a-f]{16}\.(pdf|jpg|png|webp)$`)
+// Property's documents are "<id>-<sha>.<ext>", the projects' files "p<id>-<sha>.<ext>".
+var validName = regexp.MustCompile(`^p?[0-9]+-[0-9a-f]{16}\.(pdf|jpg|png|webp)$`)
 
 func (d *Dir) file(name string) (string, error) {
 	if !validName.MatchString(name) {

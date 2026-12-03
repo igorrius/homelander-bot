@@ -1763,7 +1763,10 @@
     "contribution_not_pending": "This contribution was already confirmed, rejected or withdrawn.",
     "contribution_not_confirmed": "Only a confirmed contribution can be corrected or cancelled.",
     "project_has_contributions": "The project has confirmed contributions: cancel it instead of deleting.",
-    "collection_off": "The project does not collect money from residents now."
+    "collection_off": "The project does not collect money from residents now.",
+    "expenses_off": "The project does not keep expenses now.",
+    "expense_deleted": "This expense was deleted: it cannot be changed.",
+    "project_has_expenses": "The project has expenses: cancel it instead of deleting."
   },
   "validation": {
     "required": "Required",
@@ -1816,7 +1819,8 @@
     "both": "Choose a premise or another source, not both",
     "pending": "Contributions are waiting for confirmation: confirm or reject them first",
     "from_stages": "The project has stages: progress comes from them",
-    "off": "The project does not collect money: switch the collection on first"
+    "off": "The project does not collect money: switch the collection on first",
+    "has_expenses": "The stage has expenses: it cannot be deleted"
   },
   "qr": {
     "title": "QR code"
@@ -2421,6 +2425,16 @@
       "title": "Progress",
       "stages": "Stages: {{done}} of {{total}} done",
       "percent": "{{pct}}% done"
+    },
+    "expenses": {
+      "title": "Expenses",
+      "spent": "Spent {{amount}}",
+      "balance": "balance {{amount}}",
+      "stageSpent": "spent {{amount}}",
+      "none": "No expenses yet."
+    },
+    "closing": {
+      "by": "Closed: {{by}}"
     }
   },
   "manage": {
@@ -2571,6 +2585,63 @@
         "pending": "Nothing waits for confirmation.",
         "confirmed": "No confirmed contributions yet.",
         "all": "No contributions yet."
+      }
+    },
+    "expenses": {
+      "title": "Expenses",
+      "hint": "What the project spent, with receipts. Edits and deletions keep history with a reason.",
+      "hintView": "What the project spent, with receipts.",
+      "switch": "Keep expenses",
+      "switchHint": "Off: no expenses and no “spent” anywhere. Works without a collection too — for a project paid from the community’s funds.",
+      "switchHintOn": "On: everyone sees how much was spent. Switching it off hides the expenses again; recorded ones stay.",
+      "showLines": "Show expense lines to residents",
+      "showLinesHint": "Residents see each expense with its receipts in the cabinet. Off: only the total. The site never shows lines or files.",
+      "add": "Add expense",
+      "addTitle": "New expense",
+      "editTitle": "Correct the expense",
+      "what": "What",
+      "whatHint": "Battery 200 Ah, cable 30 m…",
+      "stage": "Stage",
+      "amount": "Amount, {{currency}}",
+      "day": "Date",
+      "files": "Receipts",
+      "removeFile": "Delete {{name}}",
+      "addFiles": "Add receipts",
+      "reason": "Why it is corrected",
+      "history": "History",
+      "fileCount": "Files: {{count}}",
+      "action": {
+        "created": "Added",
+        "updated": "Corrected",
+        "deleted": "Deleted"
+      },
+      "recordedBy": "added by {{name}}",
+      "deleted": "Deleted: {{reason}}",
+      "edit": "Correct",
+      "delete": "Delete",
+      "deleteTitle": "Delete the expense",
+      "deleteHint": "It stops counting as spent. The line and its receipts stay in the team’s history with your reason."
+    },
+    "closing": {
+      "title": "Close the stage “{{name}}”",
+      "editTitle": "Closing record: “{{name}}”",
+      "hint": "The stage becomes Done; who and when is recorded. A note and photos or acts are optional: residents see them in the cabinet, the public site does not.",
+      "editHint": "Residents see the note and the photos in the cabinet; the public site does not.",
+      "note": "Note",
+      "photos": "Photos and acts",
+      "addPhotos": "Add photos or acts",
+      "close": "Close the stage",
+      "record": "Closing record"
+    },
+    "files": {
+      "hint": "PDF, JPEG, PNG or WebP, up to 10 MB each; {{n}} more",
+      "delete": "Delete the file",
+      "remove": "Remove",
+      "err": {
+        "size": "A file is larger than 10 MB",
+        "type": "Only PDF, JPEG, PNG or WebP files",
+        "too_many": "Too many files",
+        "required": "The file is empty"
       }
     }
   }

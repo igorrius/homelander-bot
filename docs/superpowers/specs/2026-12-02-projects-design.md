@@ -494,6 +494,14 @@ Then the presentation once (Projects from "next" to "works today"), as with the 
     (no active Money member, finished projects included) is in the admin panel and the bot links there;
     an admin with a Money tick confirms that project in the cabinet; the project's cover keeps one URL
     for both places.
+19. (2026-12-03, step 3, builder's calls) Expenses are recorded, corrected and deleted by the Money **or
+    Project** tick and admins (the coordinator's brief; §6 already gave both ticks the lines). Corrections and
+    deletions need a reason; a deleted expense stays for the team (struck through, receipts kept) and stops
+    counting. Closing a stage = its status becoming Done however it is set (who and when always recorded,
+    audited as `stage.closed`); the note and photos can be changed while it is Done and stay when it is
+    reopened. A stage with live expenses is not deleted (except the last one); a project with live expenses is
+    not deleted (cancel it). Files live in `project_files`, in the documents folder as `p<id>-…`, backed up by
+    the documents' worker as `homelander-pfile-…`. `expenses.csv` lists deleted expenses with their state.
 
 ## 16. Left to the builder
 

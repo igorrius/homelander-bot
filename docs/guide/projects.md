@@ -13,8 +13,10 @@ optional part: a project collects from residents only when its team switches the
 Projects with who they are for, stages, statuses, [progress](#progress), a team with permissions,
 linked polls, the cabinet pages and the public pages, and, for a project that collects money, ways
 to pay and the [collection](#the-collection): "I contributed" from residents, confirmed by the team in the cabinet or with buttons in the bot,
-contributions the team records itself, totals and suggested amounts. Expenses and the status message
-in the chats come in [later steps](#what-comes-later).
+contributions the team records itself, totals and suggested amounts; [expenses](#expenses) with
+receipts, [closing records](#closing-a-stage) for stages with photos and acts, and
+[CSV](#csv) of contributions and expenses. The status message in the chats comes in a
+[later step](#what-comes-later).
 :::
 
 ## How a project starts
@@ -74,7 +76,7 @@ default. It only changes how amounts are shown; nothing is converted.
 | **Stages** | Optional. See [Stages and the collection](#stages-and-the-collection). |
 | **Progress** | Optional, from 0 to 100 %, for a project without stages. See [Progress](#progress). |
 | **Collection from residents** | Off by default. See [Parts: money is optional](#parts). |
-| **Expenses** | Off by default; recording expenses comes in a [later step](#what-comes-later). |
+| **Expenses** | Off by default. See [Expenses](#expenses). |
 | **Ways to pay** | Up to 5, while the collection is on. See [Ways to pay](#ways-to-pay). |
 | **Switches** | What residents and the site see. See [Switches](#switches). |
 | **Linked polls** | Up to 10 polls, such as "Do we put up the cameras?". Any poll that is not a draft; residents open it from the project page. |
@@ -88,7 +90,7 @@ is a part the **Project** tick or an admin switches on, never the base of the pr
 | Part | Default | While it is off |
 |---|---|---|
 | **Collection from residents** | off | No money is shown anywhere: no "collected", no "contributed: N of M", no ways to pay, no suggested amount, no **I contributed**, no list of who contributed. The site and `projects.list` get no money either. |
-| **Expenses** | off | Nothing yet: expenses come in a [later step](#what-comes-later). The part is independent of the collection: a project can keep expenses paid from the association's funds without collecting anything. |
+| **Expenses** | off | No expenses and no "spent" anywhere: not in the cabinet, not on the site, not in `projects.list`. The part is independent of the collection: a project can keep [expenses](#expenses) paid from the association's funds without collecting anything. Switching it off hides the expenses again; recorded ones stay and come back when it is on. |
 
 Turn the collection on under **Manage → Collection from residents** (on the project's admin page for
 an admin). Then the block shows the
@@ -152,9 +154,9 @@ any combination of three ticks:
 
 | Tick | Today they can | Later |
 |---|---|---|
-| **Project** | Change everything of the project: title, summary, description, cover, dates, who it is for, premise types, stages, progress, the [parts](#parts) (switching the collection on and off), the collection's settings and ways to pay, switches, the site page, linked polls and the project's status. See who gave how much, without changing it. | Updates, the status message in chats. |
-| **Work** | Change the stages' statuses. Otherwise they see what residents see. | Stage closing records with photos and acts. |
-| **Money** | While the project collects: [contributions](#the-collection): confirm or reject residents' "I contributed" (also with buttons in the bot), record money the team received, correct and cancel contributions. | Expenses. |
+| **Project** | Change everything of the project: title, summary, description, cover, dates, who it is for, premise types, stages, progress, the [parts](#parts) (switching the collection and expenses on and off), the collection's settings and ways to pay, switches, the site page, linked polls and the project's status. See who gave how much, without changing it. Record, correct and delete [expenses](#expenses); [close stages](#closing-a-stage); download the [CSV](#csv). | Updates, the status message in chats. |
+| **Work** | Change the stages' statuses and [close stages](#closing-a-stage) with a note, photos and acts. Otherwise they see what residents see. | Closing stages from the bot. |
+| **Money** | While the project collects: [contributions](#the-collection): confirm or reject residents' "I contributed" (also with buttons in the bot), record money the team received, correct and cancel contributions. While it keeps expenses: record, correct and delete [expenses](#expenses). Download the [CSV](#csv). | Expenses with a receipt photo from the bot. |
 
 All three ticks make the person the project's lead. A team has at most 30 members.
 
@@ -230,6 +232,7 @@ Homelander never takes the money: it only shows people how to pay.
 | Switch | Default | What it does |
 |---|---|---|
 | **Show which premises contributed** | off | In the collection block, while the project collects. The **open collection**: residents see which premises contributed, never the amounts or names. In the cabinet only. See [Open collection](#open-collection). |
+| **Show expense lines to residents** | off | In the expenses block, while the project keeps expenses. Residents see each expense with its receipts in the cabinet; off, only the total. The site never shows lines or files. See [Expenses](#expenses). |
 | **Show on the site** | on | The project is in `projects.list` and has a public page. |
 | **Site page** | empty | A custom page for the project: a site path such as `/cameras`, or an `https://` address of a page an [AI agent](../mcp.md) built. The project list and the cabinet then link there instead of the default page. |
 
@@ -330,6 +333,8 @@ Per stage and for the whole project:
 | **Contributed: N of M premises** | everyone, also the site |
 | **Waiting for confirmation** (money and count) | the Money and Project team, admins |
 | **Who gave how much**, history, who recorded it | the Money and Project team, admins |
+| **Spent**, while the project keeps [expenses](#expenses) | everyone, also the site |
+| **Balance** (collected − spent), while both parts are on | the Money and Project team, admins |
 
 ### Suggested amount {#suggested-amount}
 
@@ -352,6 +357,74 @@ contributed, by house: labels such as "apt 17", never amounts, names or who did 
 shown in the cabinet only, never on the site, in `projects.list` or to AI agents. The Money and Project
 team always see this list.
 
+## Expenses {#expenses}
+
+![Expenses with receipts in a project's management](/screenshots/en/admin-project-expenses-light.webp){.shot .light-only}
+![Expenses with receipts in a project's management](/screenshots/en/admin-project-expenses-dark.webp){.shot .dark-only}
+
+With the **Expenses** [part](#parts) on, the project keeps what it spent. It works with or without a
+collection: an internal project paid from the association's funds shows residents how much was spent,
+with nothing to contribute.
+
+- **Who:** the Money and Project ticks in the cabinet, admins on the project's admin page. A Work-only
+  member and residents read.
+- **An expense** is what (up to 200 characters), the amount, the date (not in the future), the stage
+  (when the project has stages; a receipt that came late can go to a Done stage too) and up to five
+  receipts, invoices or acts: PDF, JPEG, PNG or WebP, up to 10 MB each.
+- **Correcting** an expense (its fields, adding receipts or deleting one) asks for a reason; a
+  deleted receipt is gone, with the reason in the audit log. **History** shows every version: who,
+  when, what and why.
+- **Deleting** an expense asks for a reason too. It stops counting as spent; the line and its receipts
+  stay for the team, struck through, with the reason. Residents no longer see it.
+- **Spent** is the sum of the expenses, per stage and for the project. Everyone sees it: next to the
+  money in the collection block, or in its own **Expenses** block when the project does not collect;
+  the site and `projects.list` get the sum. The team and admins also see the **balance**: collected
+  minus spent.
+- **Show expense lines to residents** (off by default): residents see each expense with its receipts
+  in the cabinet. Off, they see only the total. The site, the data space and AI agents never get lines
+  or files.
+- A stage with expenses cannot be deleted (but the last one, which keeps them as the project's own),
+  and a project with expenses cannot be deleted: cancel it instead.
+
+## Closing a stage {#closing-a-stage}
+
+![Closing a stage: a note, photos and acts](/screenshots/en/admin-stage-close-light.webp){.shot .light-only}
+![Closing a stage: a note, photos and acts](/screenshots/en/admin-stage-close-dark.webp){.shot .dark-only}
+
+When the Work or Project tick (or an admin) sets a stage to **Done**, the cabinet asks for a
+**closing record**: an optional note and up to ten photos or acts (PDF, JPEG, PNG or WebP, up to 10 MB
+each). Who closed it and when is recorded however the status was set. While the stage is Done the
+same dialog (the clipboard button next to its status) changes the note, adds photos and deletes
+them.
+
+Residents see the note, who closed it and when, and the photos under the stage on the project page.
+The public site does not: there the stage only says Done. Setting the stage back from Done keeps the
+record; it shows again when the stage is Done again. Deleting a stage deletes its photos.
+
+## CSV {#csv}
+
+The Money and Project team and admins download two files from the project's management:
+
+- **contributions.csv** (in the contributions block): collection (the stage, or the project), source,
+  premise, amount, way, date, state, recorded by, confirmed by, note, reason. Withdrawn ones are left
+  out, as in the list.
+- **expenses.csv** (in the expenses block): stage, what, amount, date, files, recorded by, state,
+  reason. Deleted expenses are in it, marked so.
+
+They are UTF-8 with a BOM and follow the interface language like the
+[housing stock's CSV](stock.md): Ukrainian uses semicolons and a decimal comma (what Excel expects in a
+Ukrainian locale), English commas and a point. Each download is in the audit log
+(`project.exported`).
+
+## Files and backups {#files}
+
+Receipts and closing photos are kept like the [Property documents](property.md#files): on the
+server's volume in `DOCUMENTS_DIR`, not in the database, each backed up once, encrypted with the
+backup key — to S3 when it is set up, otherwise to the Telegram backup label. The
+[Backups](../backups.md) page counts them with the documents, and
+`homelander restore documents` brings them back. They are served only to people who may see them,
+never cached and never as public files.
+
 ## In the cabinet
 
 ![A project in the cabinet on a phone](/screenshots/en/cabinet-project-light.webp){.shot .phone .light-only}
@@ -373,13 +446,16 @@ The **project page** leads with what is being done: the status, cover, summary a
 who it is for and the dates. Then the [progress](#progress) with the stages and their status. Then,
 only when the project collects money, the money (collected of the target, other sources,
 "contributed: N of M premises"), the resident's suggested amount and their own contributions with
-**I contributed**, and the ways to pay. Then linked polls, the team's names with their permission words ("money",
+**I contributed**, and the ways to pay. When the project keeps [expenses](#expenses), what was spent,
+and the expense lines with their receipts when they are shown to residents. A Done stage shows its
+[closing record](#closing-a-stage). Then linked polls, the team's names with their permission words ("money",
 "work", "project"), the [open collection](#open-collection) when it is on, and a link to the site
 page when one is set.
 
 **Manage** opens the management view with only the sections the person's ticks allow: a lead sees
 everything, a member with only **Work** sees just the stages with their status selectors, the Money
-and Project ticks see **Contributions** while the project collects. An admin outside the team sees no
+and Project ticks see **Contributions** while the project collects and **Expenses** while it keeps
+them, and the Project tick switches the parts on and off. An admin outside the team sees no
 **Manage** in the cabinet: the same view, with everything open, is the project's admin page.
 
 ## Who sees what
@@ -394,6 +470,10 @@ and Project ticks see **Contributions** while the project collects. An admin out
 | Their own contributions, their premise's total, the suggested amount | — | yes | yes |
 | Which premises contributed (no amounts) | never | only with **Show which premises contributed** | Money and Project ticks, admins |
 | Who gave how much, waiting money, history | never | never | Money and Project ticks, admins |
+| Spent (while the project keeps expenses) | the sum, with **Show on the site** | yes | yes |
+| Expense lines and receipts | never | only with **Show expense lines to residents** | Money and Project ticks, admins (deleted ones and history too) |
+| Balance (collected − spent) | never | never | Money and Project ticks, admins |
+| Stage closing notes and photos | never | yes | yes |
 | Team members' names and ticks | never | names and permission words | yes |
 
 A resident sees their premise's confirmed total (also what the team recorded) and their own
@@ -436,9 +516,9 @@ The module keeps the table `projects.list` in the [data space](site.md#module-da
 | `collection`, `expenses` | Whether the project collects money from residents and keeps expenses (`true` / `false`). |
 | `currency` | The module's currency, such as `UAH`. |
 | `target`, `collected`, `other_sources` | Amounts in currency units (`250.5`), not kopecks; empty unless `collection` is `true`. `collected` counts confirmed contributions only. |
-| `spent` | Empty unless `expenses` is `true`; 0 until expenses come. |
+| `spent` | The expenses' total in currency units; empty unless `expenses` is `true`. Never the lines or files. |
 | `contributed`, `counted` | Premises that count and contributed, and premises that count; empty unless `collection` is `true`. |
-| `stages` | JSON text: a list of stages with `title`, `status`, `target`, `collected`, `contributed`, `spent` (the money ones `null` while the project does not collect). |
+| `stages` | JSON text: a list of stages with `title`, `status`, `target`, `collected`, `contributed`, `spent` (the money ones `null` while the project does not collect, `spent` `null` while it keeps no expenses). |
 | `pay_ways` | JSON text: the ways to pay; empty unless `collection` is `true`. |
 | `page` | The project's page: its site page when set, otherwise `/projects/<id>`. |
 | `updated_at` | When the project last changed. |
@@ -455,14 +535,16 @@ whole history:
 | Records | Actions |
 |---|---|
 | Projects | `project.created`, `project.updated` (with the changed fields before and after, also `collectionOn`, `expensesOn` and `progress`), `project.published`, `project.deleted`, `project.status_changed`, `project.team_changed` |
-| Stages | `stage.created`, `stage.updated`, `stage.deleted`, `stage.status_changed` (the stage is named in the details) |
+| Stages | `stage.created`, `stage.updated` (also a closing note's change), `stage.deleted`, `stage.status_changed`, `stage.closed` (set to Done: from which status, the note and how many files; the stage is named in the details) |
 | Contributions | `contribution.submitted`, `contribution.withdrawn`, `contribution.recorded`, `contribution.confirmed`, `contribution.rejected`, `contribution.updated` (with the version before), `contribution.cancelled` (the contribution, premise or source, amount and reason in the details) |
+| Expenses | `expense.created`, `expense.updated` (with the version before and the reason), `expense.deleted` (with the reason) |
+| Files | `project.file_uploaded`, `project.file_deleted` (the file's name, type, size and checksum, the expense or stage, the reason) |
+| CSV | `project.exported` (which file, the language and how many rows) |
 
 ## What comes later {#what-comes-later}
 
 The module grows in steps:
 
-- **Expenses and closing:** expenses with receipts, closing records for stages, CSV export.
 - **Telegram:** a live status message in the chats and project updates as Feed posts.
 - **The bot as a full channel:** `/projects`, project cards and "I contributed" right in the bot.
 

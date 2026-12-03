@@ -56,6 +56,12 @@ type ProjectService struct {
 	PublicURL string
 	// Limits counts residents' "I contributed" per person; nil = no limit.
 	Limits *ratelimit.Limiter
+	// Store keeps the module's files (receipts, closing photos) next to Property's documents; nil refuses uploads.
+	Store DocumentStore
+	// WakeBackup asks the file backup to run now; may be nil.
+	WakeBackup func()
+	// RemoveBackup removes a deleted file's backup copy where that can be done (S3); may be nil.
+	RemoveBackup func(ctx context.Context, d Document) error
 }
 
 // Def is the projects module's registry entry.
@@ -467,6 +473,11 @@ type ProjectDetail struct {
 	Access  ProjectAccess
 	// Money is the collection as the viewer may see it (§5.3, §6).
 	Money ProjectMoney
+	// Spent is the live expenses' total by stage while the project keeps expenses (§7); SpentTotal their sum.
+	Spent      map[int64]int64
+	SpentTotal int64
+	// Closing are the photos and acts of each Done stage's closing, by stage: filled by Get for signed-in viewers.
+	Closing map[int64][]ProjectFile
 }
 
 // VisibleStages are the stages people see: none while the project has only its hidden one.
@@ -553,8 +564,19 @@ func (s *ProjectService) detail(ctx context.Context, p Project, acc ProjectAcces
 	if d.Counted, err = s.Counted(ctx, p); err != nil {
 		return d, err
 	}
-	d.Money, err = s.money(ctx, d)
-	return d, err
+	if d.Money, err = s.money(ctx, d); err != nil {
+		return d, err
+	}
+	d.Spent = map[int64]int64{}
+	if p.ExpensesOn {
+		if d.Spent, err = s.R.Expenses.Spent(ctx, p.ID); err != nil {
+			return d, err
+		}
+		for _, v := range d.Spent {
+			d.SpentTotal += v
+		}
+	}
+	return d, nil
 }
 
 // Get returns a project as u may see it, with what u may do.
@@ -563,7 +585,15 @@ func (s *ProjectService) Get(ctx context.Context, id int64, u User) (ProjectDeta
 	if err != nil {
 		return ProjectDetail{}, err
 	}
-	return s.detail(ctx, p, acc)
+	d, err := s.detail(ctx, p, acc)
+	if err != nil {
+		return d, err
+	}
+	d.Closing = map[int64][]ProjectFile{}
+	if acc.UserID != 0 && slices.ContainsFunc(d.Stages, func(st ProjectStage) bool { return st.Status == ProjectDone }) {
+		_, d.Closing, err = s.projectFiles(ctx, p.ID)
+	}
+	return d, err
 }
 
 // Project tabs.
@@ -811,7 +841,8 @@ func (s *ProjectService) Publish(ctx context.Context, id int64, u User, a Actor)
 // the project has confirmed contributions: cancel it instead (§4).
 func (s *ProjectService) Delete(ctx context.Context, id int64, reason string, u User, a Actor) error {
 	reason = strings.TrimSpace(reason)
-	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+	var dropped []string
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		p, _, err := s.authorize(ctx, id, u, OpProjectAdmin)
 		if err != nil {
 			return err
@@ -830,6 +861,23 @@ func (s *ProjectService) Delete(ctx context.Context, id int64, reason string, u 
 				return ErrProjectHasMoney
 			}
 		}
+		spent, err := s.R.Expenses.Spent(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		if len(spent) > 0 {
+			return ErrProjectHasExpenses
+		}
+		files, err := s.R.Expenses.Files(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		for _, f := range files {
+			if err := s.deleteFile(ctx, f, "project deleted", a); err != nil {
+				return err
+			}
+			dropped = append(dropped, f.StoredName)
+		}
 		if err := s.R.Projects.Delete(ctx, p.ID); err != nil {
 			return err
 		}
@@ -842,6 +890,8 @@ func (s *ProjectService) Delete(ctx context.Context, id int64, reason string, u 
 		}
 		return s.Refresh(ctx)
 	})
+	s.afterFiles(err, nil, dropped)
+	return err
 }
 
 // Reopen sets a Done or Cancelled project back to Idea, Preparation or Execution. Admins only.

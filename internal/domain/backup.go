@@ -260,9 +260,20 @@ func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
 			}
 		}
 	}
-	if s.R.Property != nil {
-		if st.Documents, err = s.R.Property.BackupStats(ctx); err != nil {
+	// Property's documents and the projects' files are backed up the same way: one count for both.
+	for _, q := range []FileBackupQueue{s.R.Property, s.R.Expenses} {
+		if q == nil {
+			continue
+		}
+		fs, err := q.BackupStats(ctx)
+		if err != nil {
 			return st, err
+		}
+		st.Documents.Total += fs.Total
+		st.Documents.BackedUp += fs.BackedUp
+		st.Documents.Waiting += fs.Waiting
+		if fs.LastError != "" {
+			st.Documents.LastError = fs.LastError
 		}
 	}
 	for _, r := range st.Runs {

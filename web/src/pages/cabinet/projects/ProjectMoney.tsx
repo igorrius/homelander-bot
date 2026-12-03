@@ -7,6 +7,7 @@ import type { PremiseHit } from '../../../api/types'
 import { ConfirmButton } from '../../../components/ConfirmButton'
 import { DayInput } from '../../../components/DayInput'
 import { CollectedBar, ContributionStateBadge, MoneyLines } from '../../../components/ProjectParts'
+import { ExpenseLines, SpentLine } from '../../../components/projects/ExpensesBlock'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { currencySign, formatMoney, toMinor } from '../../../lib/money'
 import { premiseLabel, premisePlace } from '../../../lib/premises'
@@ -133,6 +134,7 @@ export function CollectionCard({ p }: { p: Project }) {
         <Text fw={600}>{t('projects.money.title')}</Text>
         <CollectedBar collected={totals.collected} target={totals.target} currency={p.currency} />
         <MoneyLines others={totals.others} contributed={totals.contributed} counted={p.counted ?? 0} pending={totals.pending} currency={p.currency} />
+        <SpentLine p={p} />
         {oc && (
           <Text size="sm" fw={500} data-testid="open-collection">
             {oc.title ? t('projects.money.collectingFor', { stage: oc.title }) : t('projects.money.collecting')}
@@ -175,5 +177,23 @@ export function Contributors({ premises }: { premises: PremiseHit[] }) {
         </Stack>
       ))}
     </Stack>
+  )
+}
+
+/**
+ * Expenses as residents see them (§6): the spent total (in the money card while the project collects), and the lines
+ * with receipts only with Show expense lines on.
+ */
+export function ExpensesCard({ p }: { p: Project }) {
+  const { t } = useTranslation()
+  if (!p.expensesOn || (p.collectionOn && !p.can.seeExpenses)) return null
+  return (
+    <Card withBorder data-testid="expenses-card">
+      <Stack gap="sm">
+        <Text fw={600}>{t('projects.expenses.title')}</Text>
+        {!p.collectionOn && <SpentLine p={p} />}
+        <ExpenseLines p={p} />
+      </Stack>
+    </Card>
   )
 }

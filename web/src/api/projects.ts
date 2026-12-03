@@ -49,7 +49,76 @@ export interface ProjectStage {
   contributed?: number
   pending?: Pending
   spent?: number
+  /** A Done stage's closing record (signed-in viewers only). */
+  closing?: StageClosing
 }
+
+/** A receipt or a closing photo; url is the place's own authorised address. */
+export interface ProjectFile {
+  id: number
+  name: string
+  contentType: string
+  size: number
+  url: string
+}
+
+/** Who closed a stage, when, the note and the photos / acts (§7). */
+export interface StageClosing {
+  note: string
+  closedBy: string
+  closedAt: string | null
+  files: ProjectFile[]
+}
+
+export type ExpenseState = 'live' | 'deleted'
+
+/** An expense; who recorded and changed it only for the Money and Project team and admins. */
+export interface Expense {
+  id: number
+  stageId: number
+  what: string
+  amount: number
+  day: string
+  state: ExpenseState
+  reason: string
+  files: ProjectFile[]
+  createdBy?: string
+  updatedBy?: string
+  deletedBy?: string
+  createdAt?: string
+  updatedAt?: string
+  deletedAt?: string | null
+}
+
+export interface ExpenseEvent {
+  at: string
+  by: string
+  action: 'created' | 'updated' | 'deleted'
+  reason: string
+  stageId: number
+  what: string
+  amount: number
+  day: string
+  state: ExpenseState
+  fileIds: number[]
+}
+
+/** What the expense form sends: new files, and on an edit the files to remove and the reason. */
+export interface ExpenseInput {
+  stageId?: number
+  what: string
+  amount: number
+  day: string
+  files: File[]
+  removeFiles?: number[]
+  reason?: string
+}
+
+/** The largest file and the counts (§7): PDF, JPEG, PNG or WebP. */
+export const maxFileSize = 10 * 1024 * 1024
+export const maxExpenseFiles = 5
+export const maxClosingFiles = 10
+export const fileAccept = 'application/pdf,image/jpeg,image/png,image/webp'
 
 /** How far the work is: Done of the stages not cancelled, or the team's percentage without stages. */
 export type WorkProgress = { kind: 'stages'; done: number; total: number; percent: number } | { kind: 'percent'; percent: number }
@@ -188,6 +257,8 @@ export interface Project {
   counted: number | null
   /** Spent on expenses; null while they are off. */
   spent: number | null
+  /** Collected − spent: for the Money and Project team and admins while both parts are on. */
+  balance?: number
   /** How far the work is; null when only the status says it. */
   progress: WorkProgress | null
   /** The team's percentage for a project without stages. */
@@ -202,6 +273,12 @@ export interface Project {
     seeMoney: boolean
     /** Say "I contributed" now. */
     contribute: boolean
+    /** Record, edit and delete expenses. */
+    expenses: boolean
+    /** See the expense lines and receipts. */
+    seeExpenses: boolean
+    /** Download the CSVs. */
+    export: boolean
   }
   myPerms: ProjectPerms
   /** The collection "I contributed" goes to; title '' for the project's own; null when none is open. */
@@ -290,6 +367,8 @@ export const qkProjects = {
   queue: (place: ProjectsPlace) => [place, 'projects', 'queue'] as const,
   contributions: (place: ProjectsPlace, id: number, state: string) => [place, 'projects', 'contributions', id, state] as const,
   contribution: (place: ProjectsPlace, id: number, cid: number) => [place, 'projects', 'contribution', id, cid] as const,
+  expenses: (place: ProjectsPlace, id: number) => [place, 'projects', 'expenses', id] as const,
+  expense: (place: ProjectsPlace, id: number, eid: number) => [place, 'projects', 'expense', id, eid] as const,
 }
 
 const retryUnless404 = (count: number, err: unknown) => !(err instanceof ApiError && err.status === 404) && count < 1
@@ -534,3 +613,83 @@ export const searchProjectPremises: Record<ProjectsPlace, (q: string) => Promise
   cabinet: (q) => api<{ items: PremiseHit[] }>(`/projects/premises?q=${encodeURIComponent(q)}`).then((r) => r.items),
   admin: (q) => api<{ items: PremiseHit[] }>(`/admin/projects/premises?q=${encodeURIComponent(q)}`).then((r) => r.items),
 }
+
+export function useExpenses(id: number, enabled = true) {
+  const place = useProjectsPlace()
+  return useQuery({
+    queryKey: qkProjects.expenses(place, id),
+    queryFn: () => api<{ items: Expense[]; full: boolean }>(`${apiBase(place)}/${id}/expenses`),
+    enabled,
+    retry: retryUnless404,
+  })
+}
+
+export function useExpenseHistory(id: number, eid: number | null) {
+  const place = useProjectsPlace()
+  return useQuery({
+    queryKey: qkProjects.expense(place, id, eid ?? 0),
+    queryFn: () => api<{ expense: Expense; history: ExpenseEvent[] }>(`${apiBase(place)}/${id}/expenses/${eid}`),
+    enabled: eid !== null,
+  })
+}
+
+function expenseForm(input: ExpenseInput): FormData {
+  const body = new FormData()
+  if (input.stageId) body.set('stageId', String(input.stageId))
+  body.set('what', input.what)
+  body.set('amount', String(input.amount))
+  body.set('day', input.day)
+  if (input.removeFiles?.length) body.set('removeFiles', input.removeFiles.join(','))
+  if (input.reason !== undefined) body.set('reason', input.reason)
+  for (const f of input.files) body.append('files', f)
+  return body
+}
+
+/** Adds an expense (eid null) or corrects one (with a reason). */
+export function useSaveExpense(id: number) {
+  const qc = useQueryClient()
+  const place = useProjectsPlace()
+  return useMutation<Expense, ApiError, { eid: number | null; input: ExpenseInput }>({
+    mutationFn: ({ eid, input }) => api<Expense>(eid === null ? `${apiBase(place)}/${id}/expenses` : `${apiBase(place)}/${id}/expenses/${eid}`,
+      { method: eid === null ? 'POST' : 'PATCH', body: expenseForm(input) }),
+    onSuccess: () => moneyChanged(qc),
+  })
+}
+
+export function useDeleteExpense(id: number) {
+  const qc = useQueryClient()
+  const place = useProjectsPlace()
+  return useMutation<Expense, ApiError, { eid: number; reason: string }>({
+    mutationFn: ({ eid, reason }) => api<Expense>(`${apiBase(place)}/${id}/expenses/${eid}/delete`, json('POST', { reason })),
+    onSuccess: () => moneyChanged(qc),
+  })
+}
+
+/** Sets a stage Done with its closing record, or changes a Done stage's note and adds photos. */
+export function useCloseStage(id: number) {
+  const qc = useQueryClient()
+  const place = useProjectsPlace()
+  return useMutation<Project, ApiError, { stageId: number; note: string; files: File[] }>({
+    mutationFn: ({ stageId, note, files }) => {
+      const body = new FormData()
+      body.set('note', note)
+      for (const f of files) body.append('files', f)
+      return api<Project>(`${apiBase(place)}/${id}/stages/${stageId}/close`, { method: 'POST', body })
+    },
+    onSuccess: (p) => changed(qc, place, p),
+  })
+}
+
+/** Deletes a closing photo or act. */
+export function useDeleteClosingFile(id: number) {
+  const qc = useQueryClient()
+  const place = useProjectsPlace()
+  return useMutation<Project, ApiError, number>({
+    mutationFn: (fid) => api<Project>(`${apiBase(place)}/${id}/files/${fid}/delete`, json('POST', { reason: '' })),
+    onSuccess: (p) => changed(qc, place, p),
+  })
+}
+
+/** The download address of a project's CSV in the interface language (§11). */
+export const csvUrl = (place: ProjectsPlace, id: number, kind: 'contributions' | 'expenses', lang: string) =>
+  `/api/v1${apiBase(place)}/${id}/${kind}.csv?lang=${lang.startsWith('uk') ? 'uk' : 'en'}`

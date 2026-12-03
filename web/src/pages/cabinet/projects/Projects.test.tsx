@@ -31,7 +31,7 @@ function project(over: Partial<Project> = {}): Project {
     totals: { target: 2500000, collected: 0, otherSources: 0, others: [], contributed: 0 },
     team: [{ name: 'Iryna Lead', money: true, work: true, manage: true }],
     currency: 'UAH',
-    can: { money: false, seeMoney: false, contribute: false, manage: false, edit: false, stageStatus: false, admin: false },
+    can: { money: false, seeMoney: false, contribute: false, manage: false, edit: false, stageStatus: false, admin: false, expenses: false, seeExpenses: false, export: false },
     myPerms: none, openCollection: null, mine: [], mySubmissions: [], allStagesFinished: false, createdAt: '2026-11-27T10:00:00Z', updatedAt: '2026-11-27T10:00:00Z',
     ...over,
   }
@@ -69,7 +69,7 @@ describe('Cabinet projects', () => {
   })
 
   it('offers My projects and Manage to the team', async () => {
-    const lead = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false }, myPerms: { money: true, work: true, manage: true } })
+    const lead = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false }, myPerms: { money: true, work: true, manage: true } })
     mockApi(cabinet({
       'GET /projects': { body: { items: [lead], total: 1, managesAny: true } },
       'GET /projects/5': { body: lead },
@@ -82,7 +82,7 @@ describe('Cabinet projects', () => {
   })
 
   it('saves the details, a new way to pay and a stage status', async () => {
-    const lead = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false } })
+    const lead = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false } })
     const { calls } = mockApi(cabinet({
       'GET /projects/5': { body: lead },
       'PATCH /projects/5': { body: lead },
@@ -104,16 +104,25 @@ describe('Cabinet projects', () => {
   })
 
   it('shows a Work-only member just the stage statuses', async () => {
-    const work = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: false, stageStatus: true, admin: false }, myPerms: { ...none, work: true } })
-    const { calls } = mockApi(cabinet({ 'GET /projects/5': { body: work }, 'PATCH /projects/5/stages/22': { body: work } }))
+    const work = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: false, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false }, myPerms: { ...none, work: true } })
+    const { calls } = mockApi(cabinet({ 'GET /projects/5': { body: work }, 'PATCH /projects/5/stages/22': { body: work },
+      'POST /projects/5/stages/22/close': { body: work } }))
     const { user } = renderApp('/my/projects/5/manage')
     const stages = await screen.findByTestId('manage-stages')
     expect(screen.queryByTestId('manage-about')).not.toBeInTheDocument()
     expect(screen.queryByTestId('manage-money')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('manage-expenses')).not.toBeInTheDocument()
     expect(within(stages).queryByTestId('add-stage')).not.toBeInTheDocument()
+    await choose(user, uk.manage.stages.status.replace('{{name}}', 'Wiring'), uk.projects.status.preparation)
+    await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5/stages/22')[0]?.body).toEqual({ status: 'preparation' }))
+    // Done opens the closing dialog: a note and photos, sent with the status.
     await choose(user, uk.manage.stages.status.replace('{{name}}', 'Wiring'), uk.projects.status.done)
-    await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5/stages/22')[0]?.body).toEqual({ status: 'done' }))
-  })
+    const dialog = await screen.findByTestId('close-stage-modal')
+    await user.type(within(dialog).getByRole('textbox', { name: uk.manage.closing.note }), 'Wires are in')
+    await user.click(within(dialog).getByTestId('close-stage-save'))
+    await waitFor(() => expect(callsTo(calls, 'POST /projects/5/stages/22/close')).toHaveLength(1))
+    expect(callsTo(calls, 'PATCH /projects/5/stages/22')).toHaveLength(1)
+  }, 15000)
 
   it('sends a resident without rights from Manage back to the page', async () => {
     mockApi(cabinet())
@@ -150,10 +159,10 @@ describe('Admin projects', () => {
     'GET /admin/projects/queue': { body: { items: [], canConfirm: true } },
     ...extra,
   })
-  const full = { money: true, seeMoney: true, contribute: false, manage: true, edit: true, stageStatus: true, admin: true }
+  const full = { money: true, seeMoney: true, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, export: false }
 
   it('creates a draft and opens it', async () => {
-    const created = project({ id: 9, title: 'Barrier', published: false, team: [], can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true } })
+    const created = project({ id: 9, title: 'Barrier', published: false, team: [], can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, export: false } })
     const { calls } = mockApi(admin({ 'POST /admin/projects': { status: 201, body: created }, 'GET /admin/projects/9': { body: created } }))
     const { user } = renderApp('/admin/modules/projects')
     await user.click(await screen.findByRole('button', { name: uk.admin.projects.new }))
@@ -165,7 +174,7 @@ describe('Admin projects', () => {
   })
 
   it('sets the team and publishes', async () => {
-    const draft = project({ published: false, can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true },
+    const draft = project({ published: false, can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, export: false },
       team: [{ userId: 3, name: 'Iryna Lead', money: false, work: false, manage: true }] })
     const { calls } = mockApi(admin({
       'GET /admin/projects/5': { body: draft },
@@ -193,12 +202,14 @@ describe('Admin projects', () => {
       'GET /admin/projects/5': { body: live },
       'PATCH /admin/projects/5': { body: live },
       'PATCH /admin/projects/5/stages/22': { body: live },
+      'POST /admin/projects/5/stages/22/close': { body: live },
+      'GET /admin/projects/5/expenses': { body: { items: [], full: true } },
       'GET /admin/projects/5/contributions': { body: { items: [], total: 0 } },
       'POST /admin/projects/5/contributions': { status: 201, body: confirmed },
     }))
     const { user } = renderApp('/admin/modules/projects/5')
     const about = await screen.findByTestId('manage-about')
-    for (const id of ['project-admin-card', 'manage-status', 'manage-contributions', 'manage-stages', 'manage-money', 'manage-scope', 'manage-residents', 'project-team-editor']) {
+    for (const id of ['project-admin-card', 'manage-status', 'manage-contributions', 'manage-expenses', 'manage-stages', 'manage-money', 'manage-scope', 'manage-residents', 'project-team-editor']) {
       expect(screen.getByTestId(id)).toBeInTheDocument()
     }
     expect(screen.queryByTestId('manage-in-cabinet')).not.toBeInTheDocument()
@@ -211,7 +222,8 @@ describe('Admin projects', () => {
     await waitFor(() => expect(callsTo(calls, 'PATCH /admin/projects/5')[0]?.body).toMatchObject({ title: 'Battery and inverter' }))
 
     await choose(user, uk.manage.stages.status.replace('{{name}}', 'Wiring'), uk.projects.status.done)
-    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/projects/5/stages/22')[0]?.body).toEqual({ status: 'done' }))
+    await user.click(within(await screen.findByTestId('close-stage-modal')).getByTestId('close-stage-save'))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/projects/5/stages/22/close')).toHaveLength(1))
 
     await user.click(screen.getByTestId('record-contribution'))
     const dialog = await screen.findByTestId('record-modal')
@@ -243,7 +255,7 @@ describe('Admin projects', () => {
   })
 
   it('asks a reason to delete a published project', async () => {
-    const live = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true } })
+    const live = project({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, export: false } })
     const { calls } = mockApi(admin({ 'GET /admin/projects/5': { body: live }, 'POST /admin/projects/5/delete': { status: 204 } }))
     const { user } = renderApp('/admin/modules/projects/5')
     await user.click(await screen.findByRole('button', { name: uk.admin.projects.delete }))
@@ -308,7 +320,7 @@ describe('The collection', () => {
     premise: { id, houseId: 1, houseName: 'House A', number, type: 'apartment' as const }, counted: true, contributed: 0, suggested: 62500, ...over,
   })
   const collecting = (over: Partial<Project> = {}) => project({
-    can: { money: false, seeMoney: false, contribute: true, manage: false, edit: false, stageStatus: false, admin: false },
+    can: { money: false, seeMoney: false, contribute: true, manage: false, edit: false, stageStatus: false, admin: false, expenses: false, seeExpenses: false, export: false },
     openCollection: { stageId: 22, title: 'Wiring', target: 1300000, suggest: 'equal' },
     totals: { target: 2500000, collected: 1840000, otherSources: 1000000, others: [{ name: 'State programme', amount: 1000000 }],
       contributed: 23 },
@@ -402,7 +414,7 @@ describe('The collection', () => {
   })
 
   it('lets the Money team record another source and correct with a reason', async () => {
-    const money = collecting({ can: { money: true, seeMoney: true, contribute: false, manage: true, edit: false, stageStatus: false, admin: false },
+    const money = collecting({ can: { money: true, seeMoney: true, contribute: false, manage: true, edit: false, stageStatus: false, admin: false, expenses: false, seeExpenses: false, export: false },
       myPerms: { ...none, money: true }, totals: { ...collecting().totals!, pending: { amount: 62500, count: 1 } },
       teamSuggest: { perPremise: null, areaMissing: 12 } })
     const confirmed = contribution({ id: 90, state: 'confirmed', origin: 'team', premise: null, otherName: 'Sponsor', note: '' })
@@ -437,7 +449,7 @@ describe('The collection', () => {
   })
 
   it('shows a Work-only member no contributions list', async () => {
-    const work = collecting({ can: { money: false, seeMoney: false, contribute: true, manage: true, edit: false, stageStatus: true, admin: false } })
+    const work = collecting({ can: { money: false, seeMoney: false, contribute: true, manage: true, edit: false, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false } })
     mockApi(cabinet({ 'GET /projects/5': { body: work } }))
     renderApp('/my/projects/5/manage')
     expect(await screen.findByTestId('manage-stages')).toBeInTheDocument()
@@ -483,7 +495,7 @@ describe('A project without money', () => {
   })
 
   it('lets the Project tick switch the collection on and set the percentage', async () => {
-    const lead = cleanup({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false } })
+    const lead = cleanup({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false } })
     const { calls } = mockApi(cabinet({ 'GET /projects/5': { body: lead }, 'PATCH /projects/5': { body: lead } }))
     const { user } = renderApp('/my/projects/5/manage')
     const money = await screen.findByTestId('manage-money')
@@ -504,7 +516,7 @@ describe('A project without money', () => {
 
   it('shows the team a fresh draft without money: no contributions, no counted premises, no money card', async () => {
     const draft = cleanup({ published: false, status: 'idea', progress: null, progressPercent: null,
-      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false } })
+      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false } })
     mockApi(cabinet({ 'GET /projects/5': { body: draft } }))
     const { user } = renderApp('/my/projects/5')
     expect(await screen.findByText(uk.projects.draft)).toBeInTheDocument()
@@ -520,7 +532,7 @@ describe('A project without money', () => {
 
   it('shows the money fields once the collection is on', async () => {
     const lead = project({ stages: [], collection: { target: 4800000, open: true, suggest: 'area' },
-      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false } })
+      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false, expenses: false, seeExpenses: false, export: false } })
     mockApi(cabinet({ 'GET /projects/5': { body: lead } }))
     renderApp('/my/projects/5/manage')
     const money = await screen.findByTestId('manage-money')
@@ -555,7 +567,7 @@ describe('Admin project without money', () => {
 
   it('shows the progress, the money switch and no money', async () => {
     const p = project({ collectionOn: false, totals: null, counted: null, payWays: [], progress: { kind: 'percent', percent: 30 }, stages: [], progressPercent: 30,
-      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true } })
+      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, export: false } })
     mockApi({ ...adminRoutes, 'GET /admin/modules': { body: [adminModule] }, 'GET /admin/projects/5': { body: p },
       'GET /admin/projects/options': { body: options } })
     renderApp('/admin/modules/projects/5')
@@ -565,5 +577,113 @@ describe('Admin project without money', () => {
     expect(screen.queryByTestId('counted')).not.toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(uk.projects.counted.replace(': {{count}}', ''))
     for (const w of ['Зібрано', 'Долучилися', '₴']) expect(document.body).not.toHaveTextContent(w)
+  })
+})
+
+describe('Project expenses and stage closing', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+
+  const can = { money: false, seeMoney: false, contribute: false, manage: false, edit: false, stageStatus: false, admin: false, expenses: false, seeExpenses: false, export: false }
+  const receipt = { id: 301, name: 'receipt.pdf', contentType: 'application/pdf', size: 1000, url: '/api/v1/projects/5/files/301' }
+  const photo = { id: 302, name: 'done.png', contentType: 'image/png', size: 1000, url: '/api/v1/projects/5/files/302' }
+  const expense = { id: 41, stageId: 21, what: 'Battery 200 Ah', amount: 1150000, day: '2026-11-20', state: 'live', reason: '', files: [receipt] }
+  const closed = (over: Partial<Project> = {}) => project({
+    expensesOn: true, spent: 1150000,
+    stages: [
+      { id: 21, title: 'Battery and inverter', status: 'done', target: 1200000, collectionOpen: false, suggest: 'none', collected: 0, otherSources: [], contributed: 0,
+        spent: 1150000, closing: { note: 'Installed in the basement', closedBy: 'Petro Work', closedAt: '2026-11-25T10:00:00Z', files: [photo] } },
+      { id: 22, title: 'Wiring', status: 'execution', target: 1300000, collectionOpen: true, suggest: 'none', collected: 0, otherSources: [], contributed: 0, spent: 0 },
+    ],
+    ...over,
+  })
+
+  it('shows a resident the spent total, the closing record and, with the switch on, the lines', async () => {
+    const { calls } = mockApi(cabinet({ 'GET /projects/5': { body: closed() } }))
+    renderApp('/my/projects/5')
+    expect(await screen.findByTestId('collection-card')).toHaveTextContent(uk.projects.expenses.spent.replace(' {{amount}}', ''))
+    expect(screen.getByTestId('closing')).toHaveTextContent('Installed in the basement')
+    expect(screen.getByRole('img', { name: 'done.png' })).toHaveAttribute('src', photo.url)
+    // Show expense lines is off: no lines and no request for them.
+    expect(screen.queryByTestId('expenses-card')).not.toBeInTheDocument()
+    expect(callsTo(calls, 'GET /projects/5/expenses')).toHaveLength(0)
+  })
+
+  it('lists the expense lines with receipts when they are shown to residents', async () => {
+    mockApi(cabinet({
+      'GET /projects/5': { body: closed({ showExpenses: true, can: { ...can, seeExpenses: true } }) },
+      'GET /projects/5/expenses': { body: { items: [expense], full: false } },
+    }))
+    renderApp('/my/projects/5')
+    const card = await screen.findByTestId('expenses-card')
+    expect(await within(card).findByText('Battery 200 Ah')).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: 'receipt.pdf' })).toHaveAttribute('href', receipt.url)
+    expect(within(card).queryByText(/додав/)).not.toBeInTheDocument()
+  })
+
+  it('shows spent without a collection', async () => {
+    mockApi(cabinet({ 'GET /projects/5': { body: closed({ collectionOn: false, totals: null, counted: null, payWays: [] }) } }))
+    renderApp('/my/projects/5')
+    expect(await screen.findByTestId('expenses-card')).toHaveTextContent(uk.projects.expenses.spent.replace(' {{amount}}', ''))
+    expect(screen.queryByTestId('collection-card')).not.toBeInTheDocument()
+  })
+
+  it('lets the Money team add, correct and delete expenses', async () => {
+    const money = closed({ can: { ...can, manage: true, money: true, seeMoney: true, expenses: true, seeExpenses: true, export: true }, myPerms: { ...none, money: true },
+      balance: -1150000 })
+    const { calls } = mockApi(cabinet({
+      'GET /projects/5': { body: money },
+      'GET /projects/5/contributions': { body: { items: [], total: 0 } },
+      'GET /projects/5/expenses': { body: { items: [{ ...expense, createdBy: 'Olena Money' }], full: true } },
+      'POST /projects/5/expenses': { status: 201, body: expense },
+      'PATCH /projects/5/expenses/41': { body: expense },
+      'POST /projects/5/expenses/41/delete': { body: { ...expense, state: 'deleted' } },
+    }))
+    const { user } = renderApp('/my/projects/5/manage')
+    const block = await screen.findByTestId('manage-expenses')
+    expect(within(block).queryByTestId('expenses-switch')).not.toBeInTheDocument()
+    expect(within(block).getByTestId('expenses-csv')).toHaveAttribute('href', '/api/v1/projects/5/expenses.csv?lang=uk')
+    expect(screen.getByTestId('contributions-csv')).toHaveAttribute('href', '/api/v1/projects/5/contributions.csv?lang=uk')
+    expect(await within(block).findByText(/Olena Money/)).toBeInTheDocument()
+
+    await user.click(within(block).getByTestId('add-expense'))
+    let dialog = await screen.findByTestId('expense-modal')
+    await user.type(within(dialog).getByRole('textbox', { name: uk.manage.expenses.what }), 'Cable 30 m')
+    await user.type(within(dialog).getByRole('textbox', { name: new RegExp(uk.manage.expenses.amount.replace(', {{currency}}', '')) }), '950')
+    const input = dialog.querySelector('input[type=file]') as HTMLInputElement
+    await user.upload(input, new File(['%PDF-1.4'], 'cable.pdf', { type: 'application/pdf' }))
+    await user.click(within(dialog).getByTestId('expense-save'))
+    await waitFor(() => expect(callsTo(calls, 'POST /projects/5/expenses')).toHaveLength(1))
+    const sent = callsTo(calls, 'POST /projects/5/expenses')[0].body as FormData
+    expect(sent.get('what')).toBe('Cable 30 m')
+    expect(sent.get('amount')).toBe('95000')
+    expect((sent.get('files') as File).name).toBe('cable.pdf')
+
+    // A correction asks for a reason.
+    await user.click(within(screen.getByTestId('expense-41')).getByRole('button', { name: uk.manage.expenses.edit }))
+    dialog = await screen.findByTestId('expense-modal')
+    expect(within(dialog).getByTestId('expense-save')).toBeDisabled()
+    await user.type(within(dialog).getByRole('textbox', { name: uk.manage.expenses.reason }), 'price')
+    await user.click(within(dialog).getByTestId('expense-save'))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5/expenses/41')).toHaveLength(1))
+    expect((callsTo(calls, 'PATCH /projects/5/expenses/41')[0].body as FormData).get('reason')).toBe('price')
+
+    await user.click(within(screen.getByTestId('expense-41')).getByRole('button', { name: uk.manage.expenses.delete }))
+    const reason = await screen.findByTestId('reason-modal')
+    await user.type(within(reason).getByRole('textbox'), 'paid twice')
+    await user.click(within(reason).getByRole('button', { name: uk.manage.expenses.delete }))
+    await waitFor(() => expect(callsTo(calls, 'POST /projects/5/expenses/41/delete')[0]?.body).toEqual({ reason: 'paid twice' }))
+  }, 20000)
+
+  it('lets the Project team switch expenses on and show the lines', async () => {
+    const lead = project({ can: { ...can, manage: true, edit: true, stageStatus: true }, myPerms: { money: false, work: false, manage: true } })
+    const { calls } = mockApi(cabinet({ 'GET /projects/5': { body: lead }, 'PATCH /projects/5': { body: { ...lead, expensesOn: true, spent: 0 } } }))
+    const { user } = renderApp('/my/projects/5/manage')
+    const block = await screen.findByTestId('manage-expenses')
+    await user.click(within(block).getByRole('switch', { name: new RegExp(uk.manage.expenses.switch) }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5')[0]?.body).toEqual({ expensesOn: true }))
+    await user.click(await within(block).findByRole('switch', { name: new RegExp(uk.manage.expenses.showLines) }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5')[1]?.body).toEqual({ showExpenses: true }))
   })
 })

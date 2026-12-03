@@ -5,6 +5,7 @@ import type { ContributionState, OtherSource, PayWay, Pending, ProjectStage, Pro
 import { formatMoney, percentOf } from '../lib/money'
 import { progressText } from '../lib/projects'
 import { CopyLinkButton } from './CopyLinkButton'
+import { ClosingView } from './projects/StageClosing'
 
 const stateColors: Record<ContributionState, string> = { pending: 'orange', confirmed: 'teal', rejected: 'red', cancelled: 'gray', withdrawn: 'gray' }
 
@@ -74,6 +75,7 @@ export function StageList({ stages, currency }: { stages: ProjectStage[]; curren
           s.target ? t('projects.target', { amount: formatMoney(s.target, currency, i18n.language) }) : '',
           s.collectionOpen ? t('projects.collectionOpen') : '',
           s.pending && s.pending.count > 0 ? t('projects.money.pendingShort', { amount: formatMoney(s.pending.amount, currency, i18n.language) }) : '',
+          (s.spent ?? 0) > 0 ? t('projects.expenses.stageSpent', { amount: formatMoney(s.spent ?? 0, currency, i18n.language) }) : '',
         ].filter(Boolean).join(' · ')
         return (
           <Group key={s.id} justify="space-between" align="flex-start" gap="sm" wrap="nowrap" data-testid={`stage-${s.id}`}>
@@ -82,6 +84,7 @@ export function StageList({ stages, currency }: { stages: ProjectStage[]; curren
               <Stack gap={2} style={{ minWidth: 0 }}>
                 <Text fw={500}>{i + 1}. {s.title}</Text>
                 {money && <Text size="xs" c="dimmed">{money}</Text>}
+                {s.status === 'done' && s.closing && <ClosingView closing={s.closing} />}
               </Stack>
             </Group>
             <ProjectStatusBadge status={s.status} size="sm" />

@@ -157,6 +157,18 @@ const allShots = [
       await block.evaluate((el) => el.scrollIntoView({ block: 'start' }))
       await page.waitForTimeout(300)
     } },
+  // Step 3: the battery's expenses with receipts, and its first stage's closing record.
+  { name: 'admin-project-expenses', path: '/admin/modules/projects/4', who: 'admin', size: desktop,
+    act: async (page) => {
+      await page.getByTestId('manage-expenses').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 90))
+      await page.waitForTimeout(400)
+    } },
+  { name: 'admin-stage-close', path: '/admin/modules/projects/4', who: 'admin', size: desktop,
+    act: async (page) => {
+      await page.getByTestId('manage-stages').locator('[data-testid^="closing-"]').first().click()
+      await page.getByTestId('close-stage-modal').waitFor()
+      await page.waitForTimeout(500)
+    } },
   { name: 'site-projects', path: '/projects', who: 'guest', size: desktop },
   { name: 'rules', path: '/p/rules', who: 'guest', size: desktop },
   { name: 'cabinet-home', path: '/my', who: 'resident', size: phone },

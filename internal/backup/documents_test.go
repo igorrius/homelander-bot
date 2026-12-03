@@ -285,3 +285,69 @@ func TestRestoreDocumentsFromS3(t *testing.T) {
 		t.Errorf("body = %q", body)
 	}
 }
+
+// projectFile stores a project receipt's row and file, as an upload does.
+func (e *docEnv) projectFile(body string) domain.ProjectFile {
+	e.t.Helper()
+	p := domain.Project{Title: "Cameras", Status: domain.ProjectIdea, Scope: domain.ScopeCommunity, CreatedAt: at, UpdatedAt: at}
+	if err := e.r.Projects.Create(ctx, &p); err != nil {
+		e.t.Fatal(err)
+	}
+	st := domain.ProjectStage{ProjectID: p.ID, Hidden: true, Status: domain.ProjectIdea, CreatedAt: at, UpdatedAt: at}
+	if err := e.r.Projects.CreateStage(ctx, &st); err != nil {
+		e.t.Fatal(err)
+	}
+	x := domain.Expense{ProjectID: p.ID, StageID: st.ID, What: "Camera", Amount: 100, Day: "2026-12-01", State: domain.ExpenseLive, CreatedAt: at, UpdatedAt: at}
+	if err := e.r.Expenses.Create(ctx, &x); err != nil {
+		e.t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte(body))
+	f := domain.ProjectFile{ProjectID: p.ID, ExpenseID: &x.ID, FileName: "r.pdf", ContentType: "application/pdf", Size: int64(len(body)),
+		SHA256: hex.EncodeToString(sum[:]), UploadedAt: at}
+	if err := e.r.Expenses.CreateFile(ctx, &f); err != nil {
+		e.t.Fatal(err)
+	}
+	f.StoredName = domain.StoredProjectFileName(f)
+	if err := e.r.Expenses.SetFileStoredName(ctx, f.ID, f.StoredName); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.store.Put(f.StoredName, []byte(body)); err != nil {
+		e.t.Fatal(err)
+	}
+	return f
+}
+
+func TestProjectFileBackupAndRestore(t *testing.T) {
+	e := newDocEnv(t, true)
+	srv, s3 := newS3(t)
+	e.b.S3 = s3
+	d := e.doc("%PDF-1.4 a document")
+	f := e.projectFile("%PDF-1.4 a receipt")
+	if !strings.HasPrefix(f.StoredName, "p") || f.ID != d.ID {
+		t.Fatalf("names: %s (document %d, file %d)", f.StoredName, d.ID, f.ID)
+	}
+	if n, err := e.b.RunOnce(ctx); err != nil || n != 2 {
+		t.Fatalf("RunOnce = %d, %v", n, err)
+	}
+	name := domain.ProjectFileBackupName(f.Document())
+	obj, ok := srv.Object("community/documents/" + name)
+	if !strings.HasPrefix(name, "homelander-pfile-") || !ok || decrypt(t, e.priv, obj) != "%PDF-1.4 a receipt" {
+		t.Fatalf("object %s = %v", name, ok)
+	}
+	st, _ := e.r.Expenses.BackupStats(ctx)
+	if st.Total != 1 || st.BackedUp != 1 {
+		t.Errorf("stats = %+v", st)
+	}
+	// A restore brings both kinds back from their own copies.
+	if err := e.store.Remove(f.StoredName); err != nil {
+		t.Fatal(err)
+	}
+	files, err := e.r.Expenses.AllFiles(ctx)
+	if err != nil || len(files) != 1 || files[0].BackupName != name {
+		t.Fatalf("all files = %+v, %v", files, err)
+	}
+	rep, err := backup.DocumentRestore{Store: e.store, S3: s3, Identity: e.priv}.Run(ctx, files)
+	if err != nil || rep.Restored != 1 || rep.Problems() != 0 || !e.store.Exists(f.StoredName) {
+		t.Fatalf("report = %+v, %v", rep, err)
+	}
+}

@@ -26,9 +26,9 @@ const usage = `usage:
   homelander backup list     list the backups in the local folder and in S3
   homelander restore --from <file | s3:<name> | s3:latest> [--identity <key file>] --yes
                              replace the database with a backup (service stopped); with S3 set up,
-                             the ownership documents missing on the volume come back from S3 too
+                             the documents (ownership papers, project files) missing on the volume come back from S3 too
   homelander restore documents --from <folder | s3> [--identity <key file>] --yes
-                             bring back the ownership documents missing in DOCUMENTS_DIR: from S3, or
+                             bring back the documents (ownership papers, project files) missing in DOCUMENTS_DIR: from S3, or
                              from a folder of files saved from the Telegram backup chat
   homelander demo [--addr 127.0.0.1:8090] [--lang uk|en] [--dir <folder>]
                              run a made-up community on a throwaway database with an offline
@@ -253,7 +253,16 @@ func restoredDocuments(ctx context.Context, dbPath string) ([]domain.Document, e
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'property_documents'`).Scan(&n); err != nil || n == 0 {
 		return nil, err
 	}
-	return sqlite.Property{DB: sqlite.DB{DB: db}}.AllDocuments(ctx)
+	docs, err := sqlite.Property{DB: sqlite.DB{DB: db}}.AllDocuments(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// The projects' files (receipts, closing photos) are in the same folder and backed up the same way.
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'project_files'`).Scan(&n); err != nil || n == 0 {
+		return docs, err
+	}
+	files, err := sqlite.Expenses{DB: sqlite.DB{DB: db}}.AllFiles(ctx)
+	return append(docs, files...), err
 }
 
 // afterRestore brings back from S3 the documents of the restored database that are missing on the volume, or
@@ -278,7 +287,7 @@ func afterRestore(ctx context.Context, dbPath, identity string, getenv func(stri
 		return err
 	}
 	if s3 == nil || strings.TrimSpace(identity) == "" {
-		_, err := fmt.Fprintf(stdout, "%d ownership documents are missing in %s; bring them back with\n"+
+		_, err := fmt.Fprintf(stdout, "%d documents (ownership papers, project receipts and photos) are missing in %s; bring them back with\n"+
 			"  homelander restore documents --from <folder with the files from the Telegram backup chat | s3> --identity <key file> --yes\n",
 			missing, store.Path())
 		return err
@@ -304,7 +313,7 @@ func runDocumentRestore(ctx context.Context, r backup.DocumentRestore, docs []do
 func restoreDocumentsCmd(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("restore documents", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	from := fs.String("from", "", "a folder with the document copies (homelander-doc-….age, searched in sub-folders), or s3")
+	from := fs.String("from", "", "a folder with the document copies (homelander-doc-… and homelander-pfile-….age, searched in sub-folders), or s3")
 	identityFile := fs.String("identity", "", "age private key file; default: the BACKUP_AGE_IDENTITY variable")
 	yes := fs.Bool("yes", false, "confirm: missing documents are written to DOCUMENTS_DIR (nothing there is replaced)")
 	if err := fs.Parse(args); err != nil {

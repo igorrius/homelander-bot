@@ -49,6 +49,32 @@ func SniffDocument(data []byte) (string, bool) {
 	return t, ok
 }
 
+// checkDocumentFile checks a file's bytes (not empty, at most 10 MB, an allowed type by its bytes) under field, and
+// returns its content type and its name cleaned of any path, cut to 200 characters.
+func checkDocumentFile(v validation, field string, data []byte, fileName string) (string, string) {
+	contentType := ""
+	switch {
+	case len(data) == 0:
+		v.add(field, "required")
+	case len(data) > MaxDocumentSize:
+		v.add(field, "size")
+	default:
+		t, ok := SniffDocument(data)
+		if !ok {
+			v.add(field, "type")
+		}
+		contentType = t
+	}
+	name := strings.TrimSpace(filepath.Base(strings.ReplaceAll(fileName, `\`, "/")))
+	if name == "." || name == "/" || name == "" {
+		name = "document"
+	}
+	if utf8.RuneCountInString(name) > maxDocumentName {
+		name = string([]rune(name)[:maxDocumentName])
+	}
+	return contentType, name
+}
+
 func documentDetails(d Document) map[string]any {
 	return map[string]any{"premise": d.PremiseID, "kind": d.Kind, "fileName": d.FileName, "contentType": d.ContentType,
 		"size": d.Size, "sha256": d.SHA256}
@@ -85,26 +111,7 @@ func (s *PropertyService) Upload(ctx context.Context, in UploadInput, a Actor) (
 	if !in.Kind.Valid() {
 		v.add("kind", "invalid")
 	}
-	contentType := ""
-	switch {
-	case len(in.Data) == 0:
-		v.add("file", "required")
-	case len(in.Data) > MaxDocumentSize:
-		v.add("file", "size")
-	default:
-		t, ok := SniffDocument(in.Data)
-		if !ok {
-			v.add("file", "type")
-		}
-		contentType = t
-	}
-	name := strings.TrimSpace(filepath.Base(strings.ReplaceAll(in.FileName, `\`, "/")))
-	if name == "." || name == "/" || name == "" {
-		name = "document"
-	}
-	if utf8.RuneCountInString(name) > maxDocumentName {
-		name = string([]rune(name)[:maxDocumentName])
-	}
+	contentType, name := checkDocumentFile(v, "file", in.Data, in.FileName)
 	if err := v.err(); err != nil {
 		return Document{}, err
 	}

@@ -351,6 +351,26 @@ async function shotsFor(demo, lang) {
         await page.getByRole('dialog').waitFor()
         await page.waitForTimeout(300)
       } },
+    // Step 3: expenses with receipts, their history, and a stage's closing record (note, photos and acts).
+    { name: 'admin-expense-new', who: 'admin', path: `/admin/modules/projects/${battery.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('add-expense').click()
+        await page.getByTestId('expense-modal').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'admin-expense-history', who: 'admin', path: `/admin/modules/projects/${battery.id}`, popover: true,
+      act2: async (page) => {
+        const block = page.getByTestId('manage-expenses')
+        await block.getByRole('button', { name: /^(Історія|History)$/ }).first().click()
+        await page.getByTestId('expense-history').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'admin-stage-close', who: 'admin', path: `/admin/modules/projects/${battery.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('manage-stages').locator('[data-testid^="closing-"]').first().click()
+        await page.getByTestId('close-stage-modal').waitFor()
+        await page.waitForTimeout(500)
+      } },
     { name: 'admin-project-draft', who: 'admin', path: `/admin/modules/projects/${barrier.id}` },
     { name: 'admin-project-delete', who: 'admin', path: `/admin/modules/projects/${cameras.id}`, popover: true,
       act2: async (page) => {
@@ -408,6 +428,12 @@ async function shotsFor(demo, lang) {
         const modal = page.getByTestId('record-modal')
         await modal.waitFor()
         await modal.getByText(/^(Інше джерело|Another source)$/).click()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-expense-edit', who: 'resident', path: `/my/projects/${battery.id}/manage`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('manage-expenses').getByRole('button', { name: /^(Виправити|Correct)$/ }).first().click()
+        await page.getByTestId('expense-modal').waitFor()
         await page.waitForTimeout(300)
       } },
     { name: 'cabinet-history', who: 'resident', path: `/my/projects/${battery.id}/manage`, popover: true,

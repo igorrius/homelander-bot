@@ -41,6 +41,8 @@ export interface PublicProject {
   other_sources?: number | null
   contributed?: number | null
   counted?: number | null
+  /** Spent on expenses while the project keeps them (expenses = true): the total only, never lines (§6). */
+  spent?: number | null
   stages: string
   pay_ways?: string | null
   page: string
@@ -52,6 +54,7 @@ interface PublicStage {
   target: number | null
   collected?: number | null
   contributed?: number | null
+  spent?: number | null
 }
 
 const parse = <T,>(s: string | null | undefined, fallback: T): T => {
@@ -209,6 +212,7 @@ export function PublicProjectPage() {
   const ways = parse<PayWay[]>(p.pay_ways, [])
   const progress = rowProgress(p)
   const money = p.collection !== false && p.collected !== null && p.collected !== undefined
+  const spent = p.expenses && p.spent !== null && p.spent !== undefined ? toMinor(p.spent) : null
   const planned = range(p.planned_start ?? '', p.planned_end ?? '')
   return (
     <Frame>
@@ -236,10 +240,12 @@ export function PublicProjectPage() {
                 <Group key={i} justify="space-between" gap="sm" wrap="nowrap" align="flex-start">
                   <Stack gap={0} style={{ minWidth: 0 }}>
                     <Text>{i + 1}. {s.title}</Text>
-                    {money && (s.target || s.collected) ? (
+                    {(money && (s.target || s.collected)) || (spent !== null && s.spent) ? (
                       <Text size="xs" c="dimmed">
-                        {[t('projects.money.stageCollected', { amount: formatMoney(toMinor(s.collected ?? 0), p.currency, i18n.language) }),
-                          s.target ? t('projects.target', { amount: formatMoney(toMinor(s.target), p.currency, i18n.language) }) : ''].filter(Boolean).join(' · ')}
+                        {[money && (s.target || s.collected) ? t('projects.money.stageCollected', { amount: formatMoney(toMinor(s.collected ?? 0), p.currency, i18n.language) }) : '',
+                          money && s.target ? t('projects.target', { amount: formatMoney(toMinor(s.target), p.currency, i18n.language) }) : '',
+                          spent !== null && s.spent ? t('projects.expenses.stageSpent', { amount: formatMoney(toMinor(s.spent), p.currency, i18n.language) }) : '',
+                        ].filter(Boolean).join(' · ')}
                       </Text>
                     ) : null}
                   </Stack>
@@ -262,6 +268,15 @@ export function PublicProjectPage() {
                   {t('projects.money.contributed', { contributed: p.contributed ?? 0, counted: p.counted })}
                 </Text>
               ) : null}
+              {spent !== null && <Text size="sm" data-testid="public-spent">{t('projects.expenses.spent', { amount: formatMoney(spent, p.currency, i18n.language) })}</Text>}
+            </Stack>
+          </Card>
+        )}
+        {!money && spent !== null && (
+          <Card withBorder data-testid="public-expenses">
+            <Stack gap="sm">
+              <Text fw={600}>{t('projects.expenses.title')}</Text>
+              <Text size="sm" data-testid="public-spent">{t('projects.expenses.spent', { amount: formatMoney(spent, p.currency, i18n.language) })}</Text>
             </Stack>
           </Card>
         )}
