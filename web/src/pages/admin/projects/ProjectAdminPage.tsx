@@ -1,9 +1,9 @@
-import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, Loader, Menu, Modal, Select, Stack, Text, Textarea, Title } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, Loader, Menu, Modal, Select, Stack, Tabs, Text, Textarea, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconChevronDown, IconEye, IconRefresh, IconSend, IconTrash, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useUsers } from '../../../api/admin'
 import { ApiError } from '../../../api/client'
 import { isFinished, ProjectsPlaceContext, useAdminProject, useProjectAdminAction, useSetTeam, type Project, type ProjectPerms } from '../../../api/projects'
@@ -11,6 +11,7 @@ import { BackLink } from '../../../components/BackLink'
 import { ConfirmButton } from '../../../components/ConfirmButton'
 import { PageHeader } from '../../../components/PageHeader'
 import { ProjectManageBlocks } from '../../../components/projects/ProjectManage'
+import { ProjectReportPanel } from '../../../components/projects/ProjectReport'
 import { ProjectUpdates } from '../../../components/projects/ProjectUpdates'
 import { ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
@@ -162,14 +163,30 @@ function AdminCard({ p }: { p: Project }) {
 
 function Loaded({ p }: { p: Project }) {
   const { t } = useTranslation()
-  return (
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'report' && p.report ? 'report' : 'overview'
+  const overview = (
     <Stack gap="lg">
-      <PageHeader title={p.title} description={p.summary || undefined}
-        actions={<Group gap={6}>{!p.published && <Badge variant="outline" color="gray">{t('projects.draft')}</Badge>}<ProjectStatusBadge status={p.status} /></Group>} />
       <AdminCard p={p} />
       <ProjectManageBlocks p={p} />
       <ProjectUpdates p={p} />
       <TeamCard p={p} />
+    </Stack>
+  )
+  return (
+    <Stack gap="lg">
+      <PageHeader title={p.title} description={p.summary || undefined}
+        actions={<Group gap={6}>{!p.published && <Badge variant="outline" color="gray">{t('projects.draft')}</Badge>}<ProjectStatusBadge status={p.status} /></Group>} />
+      {p.report ? (
+        <Tabs value={tab} onChange={(v) => setParams(v === 'report' ? { tab: 'report' } : {}, { replace: true })} keepMounted={false}>
+          <Tabs.List mb="lg">
+            <Tabs.Tab value="overview">{t('admin.projects.pageTabs.overview')}</Tabs.Tab>
+            <Tabs.Tab value="report" data-testid="project-tab-report">{t('admin.projects.pageTabs.report')}</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="overview">{overview}</Tabs.Panel>
+          <Tabs.Panel value="report"><ProjectReportPanel p={p} /></Tabs.Panel>
+        </Tabs>
+      ) : overview}
     </Stack>
   )
 }

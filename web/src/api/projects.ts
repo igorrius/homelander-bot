@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { createContext, useContext } from 'react'
 import { api, ApiError } from './client'
+import type { ReportFormat, ReportLevel } from './reports'
 import type { CabinetPost, Page, PremiseHit, PremiseType } from './types'
 
 export type ProjectStatus = 'idea' | 'preparation' | 'execution' | 'done' | 'cancelled'
@@ -293,6 +294,8 @@ export interface Project {
   contributors?: PremiseHit[]
   /** For the team: the equal suggestion and how many premises have no area in "by area" mode. */
   teamSuggest?: { perPremise: number | null; areaMissing: number }
+  /** The levels and files of the project's report this person may get; null: none (a draft). */
+  report: { levels: ReportLevel[]; formats: ReportFormat[] } | null
   /** Every stage not cancelled is Done but the project is not: suggest finishing it (the team and admins). */
   readyToFinish: boolean
   /** Announce to: the labels whose chats get the status message (for those who may change it). */
@@ -359,6 +362,13 @@ export type ProjectsPlace = 'cabinet' | 'admin'
 export const ProjectsPlaceContext = createContext<ProjectsPlace>('cabinet')
 export const useProjectsPlace = () => useContext(ProjectsPlaceContext)
 const apiBase = (place: ProjectsPlace) => (place === 'admin' ? '/admin/projects' : '/projects')
+
+/** The path of a project's report in a place, format, level and language. */
+export const projectReportPath = (place: ProjectsPlace, id: number, format: ReportFormat, level: ReportLevel, lang: string) =>
+  `${apiBase(place)}/${id}/report/${format}?level=${level}&lang=${lang}`
+
+/** The file name a project's report downloads as. */
+export const projectReportFile = (id: number, format: ReportFormat, level: ReportLevel) => `project-${id}-report-${level}.${format}`
 
 /** Where a project's management opens in a place. */
 export const manageLink = (place: ProjectsPlace, id: number) => (place === 'admin' ? `/admin/modules/projects/${id}` : `/my/projects/${id}/manage`)

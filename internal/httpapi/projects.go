@@ -50,6 +50,7 @@ func (h handlerCtx) projectManageRoutes() map[string]http.HandlerFunc {
 		"POST /{id}/contributions/{cid}/confirm": h.confirmContribution,
 		"POST /{id}/contributions/{cid}/reject":  h.rejectContribution,
 		"POST /{id}/contributions/{cid}/cancel":  h.cancelContribution,
+		"GET /{id}/report/{format}":              h.projectReport,
 	}
 	for route, fn := range h.expenseRoutes() {
 		shared[route] = fn
@@ -79,6 +80,7 @@ func registerProjectsCabinet(h handlerCtx) {
 		"POST /api/v1/projects/{id}/stages":             h.addProjectStage,
 		"PATCH /api/v1/projects/{id}/stages/{stageId}":  h.patchProjectStage,
 		"DELETE /api/v1/projects/{id}/stages/{stageId}": h.deleteProjectStage,
+		"GET /api/v1/projects/{id}/report/{format}":     h.projectReport,
 	} {
 		m.Handle(pattern, RequireUser(asCabinetUser(fn)))
 	}
@@ -224,6 +226,8 @@ type projectDTO struct {
 	MySubmissions []mySubmissionDTO `json:"mySubmissions"`
 	Contributors  []premiseHitDTO   `json:"contributors,omitempty"` // the team, and residents with Open collection
 	TeamSuggest   *teamSuggestDTO   `json:"teamSuggest,omitempty"`  // the team
+	// Report is the levels and files of the project's report the viewer may get; null: none (a draft).
+	Report *projectReportDTO `json:"report"`
 	// ReadyToFinish: every stage not cancelled is done but the project is not (the management pages' hint).
 	ReadyToFinish bool `json:"readyToFinish"`
 	// LabelIDs are Announce to, for those who may change them; FeedOn says whether updates can be written and shown.
@@ -252,7 +256,7 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 		PlannedEnd: p.PlannedEnd, ActualEnd: p.ActualEnd, PayWays: p.PayWays, ShowContributors: p.ShowContributors,
 		ShowExpenses: p.ShowExpenses, ShowOnSite: p.ShowOnSite, SitePage: p.SitePage, Polls: []projectPollDTO{},
 		Stages: []projectStageDTO{}, Team: []projectMemberDTO{}, Currency: currency, MyPerms: acc.Perms,
-		ReadyToFinish: d.ReadyToFinish(), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+		ReadyToFinish: d.ReadyToFinish(), Report: projectReport(acc, p), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
 	if out.PayWays == nil || !p.CollectionOn {
 		out.PayWays = []domain.PayWay{}
 	}

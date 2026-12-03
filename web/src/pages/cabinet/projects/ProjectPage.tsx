@@ -11,6 +11,7 @@ import { errorText } from '../../../lib/errors'
 import { NotFoundPage } from '../../NotFoundPage'
 import { CollectionCard, Contributors, ExpensesCard } from './ProjectMoney'
 import { FinishHint } from '../../../components/projects/FinishHint'
+import { ProjectReportButton } from '../../../components/projects/ProjectReport'
 import { ProjectUpdates } from '../../../components/projects/ProjectUpdates'
 
 /** A card with a small heading. */
@@ -48,11 +49,14 @@ function Loaded({ project: p }: { project: Project }) {
           {[t('projects.forWhom', { scope: p.scopeText }), planned && t('projects.dates.planned', { dates: planned }),
             p.actualEnd && t('projects.dates.finished', { date: day(p.actualEnd) })].filter(Boolean).join(' · ')}
         </Text>
-        {p.can.manage && (
-          <Group>
-            <Button component={Link} to={`/my/projects/${p.id}/manage`} variant="light" leftSection={<IconSettings size={16} />} data-testid="manage">
-              {t('cabinet.projects.manage')}
-            </Button>
+        {(p.can.manage || p.report) && (
+          <Group align="flex-start">
+            {p.can.manage && (
+              <Button component={Link} to={`/my/projects/${p.id}/manage`} variant="light" leftSection={<IconSettings size={16} />} data-testid="manage">
+                {t('cabinet.projects.manage')}
+              </Button>
+            )}
+            <ProjectReportButton p={p} />
           </Group>
         )}
       </Stack>
