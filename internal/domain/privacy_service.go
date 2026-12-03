@@ -20,7 +20,7 @@ const PrivacyTarget = "privacy"
 // PolicyPath is where the personal data policy is served.
 const PolicyPath = "/p/privacy"
 
-// ErrConsentRequired: the person has no valid consent for the purpose yet; ConsentRequiredError
+// ErrConsentRequired means the person has no valid consent for the purpose yet; ConsentRequiredError
 // says which text to show them.
 var ErrConsentRequired = errors.New("consent_required")
 

@@ -11,6 +11,7 @@ import { BackLink } from '../../../components/BackLink'
 import { ConfirmButton } from '../../../components/ConfirmButton'
 import { PageHeader } from '../../../components/PageHeader'
 import { ProjectManageBlocks } from '../../../components/projects/ProjectManage'
+import { ProjectUpdates } from '../../../components/projects/ProjectUpdates'
 import { ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { fullName, maskPhone } from '../../../lib/format'
@@ -167,6 +168,7 @@ function Loaded({ p }: { p: Project }) {
         actions={<Group gap={6}>{!p.published && <Badge variant="outline" color="gray">{t('projects.draft')}</Badge>}<ProjectStatusBadge status={p.status} /></Group>} />
       <AdminCard p={p} />
       <ProjectManageBlocks p={p} />
+      <ProjectUpdates p={p} />
       <TeamCard p={p} />
     </Stack>
   )

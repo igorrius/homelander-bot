@@ -328,6 +328,24 @@ func (s *ProjectService) notifyDecision(ctx context.Context, p Project, c Contri
 	if err := s.closeTeamMessages(ctx, p, c, by); err != nil {
 		return err
 	}
+	key := "notify.projects.result.confirmed"
+	if c.State == ContribRejected {
+		key = "notify.projects.result.rejected"
+	}
+	return s.tellResident(ctx, p, c, key)
+}
+
+// notifyCancelled tells the resident whose "I contributed" the team had confirmed that it was cancelled, with the
+// reason: it changes their result (§9). Contributions the team recorded itself have no one to tell.
+func (s *ProjectService) notifyCancelled(ctx context.Context, p Project, c Contribution) error {
+	if s.Notifier == nil || s.I18n == nil {
+		return nil
+	}
+	return s.tellResident(ctx, p, c, "notify.projects.result.cancelled")
+}
+
+// tellResident sends the resident who said "I contributed" c the text key, with a link to the project.
+func (s *ProjectService) tellResident(ctx context.Context, p Project, c Contribution, key string) error {
 	if c.Origin != OriginResident || c.CreatedBy == nil {
 		return nil
 	}
@@ -349,10 +367,6 @@ func (s *ProjectService) notifyDecision(ctx context.Context, p Project, c Contri
 	if err != nil {
 		return err
 	}
-	key := "notify.projects.result.confirmed"
-	if c.State == ContribRejected {
-		key = "notify.projects.result.rejected"
-	}
 	text := s.t(loc, key, map[string]any{"Project": p.Title, "Amount": FormatMoney(loc, set.Currency, c.Amount), "Source": src, "Reason": c.Reason})
 	m := linkMessage(text, s.t(loc, "notify.projects.result.button", nil), s.url("/my/projects/"+strconv.FormatInt(p.ID, 10)))
 	_, err = s.Notifier.SendToUser(ctx, u.ID, m, ContributionOriginOf(c.ID))
@@ -371,6 +385,9 @@ func (s *ProjectService) botUser(ctx context.Context, messenger, externalID stri
 // OnButton answers Confirm, Reject and Cancel under a team message. The press runs the same domain call as
 // the cabinet, so rules, audit and visibility are the same.
 func (s *ProjectService) OnButton(ctx context.Context, messenger, fromExternalID, messageID, data string) (ButtonReply, error) {
+	if strings.HasPrefix(data, projectButtonPrefix) {
+		return s.onProjectButton(ctx, messenger, fromExternalID, messageID, data)
+	}
 	op, cid, ok := parseContribButton(data)
 	if !ok {
 		return ButtonReply{}, ErrNotFound
@@ -407,7 +424,11 @@ func (s *ProjectService) OnButton(ctx context.Context, messenger, fromExternalID
 	}
 	decided := func(c Contribution) (ButtonReply, error) {
 		text, err := s.decidedText(ctx, loc, p, c)
-		return ButtonReply{Text: text, Keyboard: [][]LinkButton{}}, err
+		if err != nil {
+			return ButtonReply{}, err
+		}
+		nav, err := s.queueNav(ctx, loc, p, u)
+		return ButtonReply{Text: text, Keyboard: nav}, err
 	}
 	if c.State != ContribPending {
 		_ = s.R.Contributions.DropWait(ctx, messenger, fromExternalID)
@@ -426,6 +447,10 @@ func (s *ProjectService) OnButton(ctx context.Context, messenger, fromExternalID
 		}
 		return decided(c)
 	case "r":
+		// The bot now waits for the reason only: a dialog the person had open ends.
+		if err := s.R.Projects.DropDialog(ctx, messenger, fromExternalID); err != nil {
+			return ButtonReply{}, err
+		}
 		if err := s.R.Contributions.SetWait(ctx, ReasonWait{Messenger: messenger, ExternalID: fromExternalID, ContributionID: c.ID,
 			ChatID: fromExternalID, MessageID: messageID, Until: s.Now().Add(ReasonWaitTime)}); err != nil {
 			return ButtonReply{}, err
@@ -449,8 +474,8 @@ func (s *ProjectService) OnButton(ctx context.Context, messenger, fromExternalID
 	}
 }
 
-// OnText takes a team member's private text as the reason to reject the contribution the bot asked about;
-// false when the bot is not waiting for one from them.
+// OnText takes a private text as the answer the bot waits for: a team member's reason to reject a contribution,
+// or the current step of the person's dialog (§9.1); false when the bot is not waiting for one from them.
 func (s *ProjectService) OnText(ctx context.Context, messenger, fromExternalID, text string) (bool, error) {
 	if strings.HasPrefix(strings.TrimSpace(text), "/") {
 		return false, nil
@@ -460,7 +485,12 @@ func (s *ProjectService) OnText(ctx context.Context, messenger, fromExternalID, 
 	}
 	w, err := s.R.Contributions.Wait(ctx, messenger, fromExternalID, s.Now())
 	if errors.Is(err, ErrNotFound) {
-		return false, nil
+		if s.I18n == nil {
+			return false, nil
+		}
+		s.dialogMu.Lock()
+		defer s.dialogMu.Unlock()
+		return s.typed(ctx, messenger, fromExternalID, dialogInput{Text: &text})
 	} else if err != nil {
 		return false, err
 	}
@@ -498,5 +528,29 @@ func (s *ProjectService) OnText(ctx context.Context, messenger, fromExternalID, 
 	if err := s.R.Contributions.DropWait(ctx, messenger, fromExternalID); err != nil {
 		return true, err
 	}
-	return true, say("notify.projects.bot.rejected")
+	if s.Notifier == nil {
+		return true, nil
+	}
+	p, err := s.R.Projects.Get(ctx, c.ProjectID)
+	if err != nil {
+		return true, err
+	}
+	if c, err = s.R.Contributions.Get(ctx, c.ID); err != nil {
+		return true, err
+	}
+	// The message the reason was asked under shows the outcome, as the team's notifications do (the card's To
+	// confirm is not one of them).
+	if w.MessageID != "" {
+		if text, err := s.decidedText(ctx, loc, p, c); err == nil {
+			_ = s.Notifier.Edit(ctx, messenger, Destination{ChatID: w.ChatID}, w.MessageID, OutMessage{Text: text, Keyboard: [][]LinkButton{}},
+				ContributionOriginOf(c.ID))
+		}
+	}
+	nav, err := s.queueNav(ctx, loc, p, u)
+	if err != nil {
+		return true, err
+	}
+	_, err = s.Notifier.SendPrivate(ctx, messenger, w.ChatID, OutMessage{Text: s.t(loc, "notify.projects.bot.rejected", nil), Keyboard: nav},
+		ContributionOriginOf(w.ContributionID))
+	return true, err
 }

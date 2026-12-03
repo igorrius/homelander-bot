@@ -197,10 +197,22 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleButtons("prv:", privacySvc, "")
 	bot.HandleCommand("privacy", privacySvc)
 	bot.SetStartNotice(privacySvc.BotNotice)
+	bot.HandleButtons("prj:", projects, "")
 	bot.HandleText(projects)
+	bot.HandleFile(projects)
+	bot.HandleStart("project_", projects)
+	bot.HandleCommand("projects", projects)
+	switch api := tgAPI.(type) {
+	case *gotgbot.Bot:
+		bot.SetFiles(telegram.BotFiles{Bot: api})
+	case telegram.Files:
+		bot.SetFiles(api)
+	}
+	projects.BotURL, projects.LoginLink, projects.Messengers, projects.Feed = bot.BotURL, auth.CreateLoginLink, messengers, feed
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	worker.OnSent("poll:", polls.Sent)
 	worker.OnSent("contribution:", projects.ContributionSent)
+	worker.OnSent("project:", projects.StatusSent)
 	notifier.Wake = worker.Wake
 	penaltyWorker := domain.NewPenaltyWorker(repos, now, moderators, notifier, log)
 	penaltyWorker.Pages = pagesSvc
@@ -220,7 +232,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	pagesSvc.OnRulesChanged = refreshMenu
 	modules.Changed = func(code string) {
-		if code == domain.PagesCode || code == domain.PollsCode {
+		if code == domain.PagesCode || code == domain.PollsCode || code == domain.ProjectsCode {
 			refreshMenu()
 		}
 	}
@@ -295,6 +307,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go penaltyWorker.Run(ctx)
 	go domain.NewFeedPinTimer(feed, log).Run(ctx)
 	go domain.NewPollTimer(polls, log).Run(ctx)
+	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
 	go leaveDue(ctx, chats, log)
 	if cfg.BackupDisabled {
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")

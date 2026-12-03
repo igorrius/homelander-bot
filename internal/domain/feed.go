@@ -36,6 +36,8 @@ type FeedPost struct {
 	Important     bool
 	RelevantUntil *time.Time
 	UnpinnedAt    *time.Time
+	// ProjectID links an update of a project to it (projects design §9); nil for other posts.
+	ProjectID *int64
 }
 
 // Pinned reports whether the post is an important published post that has
@@ -85,6 +87,8 @@ type FeedRepo interface {
 	Published(ctx context.Context, after *FeedCursor, limit int) ([]FeedPost, error)
 	// PinnedPosts returns the pinned posts (see FeedPost.Pinned), newest published first.
 	PinnedPosts(ctx context.Context) ([]FeedPost, error)
+	// ByProject returns a project's published, not deleted posts, newest published first.
+	ByProject(ctx context.Context, projectID int64, limit int) ([]FeedPost, error)
 	// DueUnpins returns pinned posts whose RelevantUntil is not after now, oldest date first.
 	DueUnpins(ctx context.Context, now time.Time) ([]FeedPost, error)
 }

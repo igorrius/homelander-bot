@@ -693,6 +693,9 @@ func (s *ProjectService) CancelContribution(ctx context.Context, id, cid int64, 
 		if err := s.log(ctx, c, ActContribCancelled, reason, a, nil); err != nil {
 			return err
 		}
+		if err := s.notifyCancelled(ctx, p, c); err != nil {
+			return err
+		}
 		return s.Refresh(ctx)
 	})
 	return c, err

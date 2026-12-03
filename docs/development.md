@@ -79,6 +79,14 @@ bot), publishes a 15-minute poll, and prints what to check. It asks for the toke
 BotFather message works too) and never stores it; the data stays in
 `~/.cache/homelander-try-polls` between runs (`--fresh` starts over). Needs `curl` and `jq`.
 
+### Trying projects in the bot
+
+`scripts/try-projects.sh` does the same for the [projects in the bot](guide/projects.md#in-the-bot): it
+makes you an owner of apartment 1, puts the label `test-projects` on the test group (optional), and
+publishes a project with a collection, expenses and two stages, the first one collecting. You are the
+admin, so the card gives you every team button and the Confirm / Reject messages; the script prints the
+path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh` starts over.
+
 ## Resident cabinet and PWA
 
 - `/my` is the resident cabinet (`web/src/pages/cabinet/`). Its navigation comes from

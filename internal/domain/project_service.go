@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/igorrius/homelander-bot/internal/privacy"
@@ -65,6 +66,16 @@ type ProjectService struct {
 	RemoveBackup func(ctx context.Context, d Document) error
 	// Privacy asks residents for consent where the rules want it; nil asks nothing.
 	Privacy *PrivacyService
+	// BotURL is the bot's https address for the status message's buttons ("" or nil: no buttons).
+	BotURL func() string
+	// LoginLink mints a one-time login link to a cabinet path for the bot's deep link; nil answers without one.
+	LoginLink func(ctx context.Context, userID int64, next string) (string, error)
+	// Messengers answer the deep link at once (a login link never waits in the outbox).
+	Messengers Messengers
+	// Feed publishes the project's updates as Feed posts (§9); nil = no updates.
+	Feed *FeedService
+	// dialogMu serialises the bot's dialog steps: an album of photos comes as several updates at once.
+	dialogMu sync.Mutex
 }
 
 // Def is the projects module's registry entry.
@@ -163,6 +174,8 @@ type ProjectInput struct {
 	ShowOnSite                          *bool
 	SitePage                            *string
 	PollIDs                             *[]int64
+	// LabelIDs are Announce to (§9).
+	LabelIDs *[]int64
 	// CollectionOn and ExpensesOn switch the parts of the project (§4.3).
 	CollectionOn, ExpensesOn *bool
 	// Progress sets the team's percentage (0–100) for a project without stages; ClearProgress removes it.
@@ -234,6 +247,7 @@ func (in ProjectInput) apply(p *Project) map[string]fieldChange {
 	idList("houseIds", in.HouseIDs, &p.HouseIDs, false)
 	idList("entranceIds", in.EntranceIDs, &p.EntranceIDs, false)
 	idList("pollIds", in.PollIDs, &p.PollIDs, true)
+	idList("labelIds", in.LabelIDs, &p.LabelIDs, false)
 	// A scope keeps only its own list.
 	if p.Scope != ScopeHouses && len(p.HouseIDs) > 0 {
 		changed["houseIds"] = fieldChange{p.HouseIDs, []int64{}}
@@ -440,6 +454,15 @@ func (s *ProjectService) check(ctx context.Context, p *Project, changed map[stri
 	if p.Progress != nil && (*p.Progress < 0 || *p.Progress > 100) {
 		v.add("progressPercent", "out_of_range")
 	}
+	if touched("labelIds") {
+		if _, err := checkLabelIDs(ctx, s.R, "labelIds", p.LabelIDs); err != nil {
+			var ve *ValidationError
+			if !errors.As(err, &ve) {
+				return err
+			}
+			v.add("labelIds", ve.Fields["labelIds"])
+		}
+	}
 	if len(p.PollIDs) > maxLinkedPolls {
 		v.add("pollIds", "too_many")
 	}
@@ -466,7 +489,7 @@ func (s *ProjectService) Create(ctx context.Context, in ProjectInput, u User, a 
 		return Project{}, ErrForbidden
 	}
 	now := s.Now()
-	p := Project{Status: ProjectIdea, Scope: ScopeCommunity, HouseIDs: []int64{}, EntranceIDs: []int64{}, PollIDs: []int64{},
+	p := Project{Status: ProjectIdea, Scope: ScopeCommunity, HouseIDs: []int64{}, EntranceIDs: []int64{}, PollIDs: []int64{}, LabelIDs: []int64{},
 		PremiseTypes: slices.Clone(DefaultVotingTypes), PayWays: []PayWay{}, ShowOnSite: true,
 		CreatedBy: a.UserID, UpdatedBy: a.UserID, CreatedAt: now, UpdatedAt: now}
 	in.Collection = nil
@@ -528,15 +551,25 @@ func (d ProjectDetail) HiddenStage() *ProjectStage {
 	return nil
 }
 
-// AllStagesFinished reports whether the project has stages and every one is Done or Cancelled.
-func (d ProjectDetail) AllStagesFinished() bool {
-	vis := d.VisibleStages()
-	for _, st := range vis {
-		if !st.Status.Finished() {
+// ReadyToFinish reports whether the work looks finished while the project does not (owner, 2026-12-03): it has
+// stages, every stage that is not Cancelled is Done (at least one), and the project is neither Done nor Cancelled.
+// The management pages then suggest finishing it.
+func (d ProjectDetail) ReadyToFinish() bool {
+	if d.Status.Finished() {
+		return false
+	}
+	done := 0
+	for _, st := range d.VisibleStages() {
+		switch st.Status {
+		case ProjectCancelled:
+			continue
+		case ProjectDone:
+			done++
+		default:
 			return false
 		}
 	}
-	return len(vis) > 0
+	return done > 0
 }
 
 // ProjectProgress is how far the work is (§4.3): from the stages, or the team's percentage without stages.
@@ -916,6 +949,12 @@ func (s *ProjectService) Delete(ctx context.Context, id int64, reason string, u 
 				return err
 			}
 			dropped = append(dropped, f.StoredName)
+		}
+		if s.Notifier != nil && s.I18n != nil {
+			// The chats' copies of its status message say it is gone and lose their buttons.
+			if _, err := s.retire(ctx, p, s.stubMessage(ctx, p, "notify.projects.status.removed"), MessageFinal); err != nil {
+				return err
+			}
 		}
 		if err := s.R.Projects.Delete(ctx, p.ID); err != nil {
 			return err

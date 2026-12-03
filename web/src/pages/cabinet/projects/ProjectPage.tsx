@@ -10,6 +10,8 @@ import { permWords, useDays } from '../../../lib/projects'
 import { errorText } from '../../../lib/errors'
 import { NotFoundPage } from '../../NotFoundPage'
 import { CollectionCard, Contributors, ExpensesCard } from './ProjectMoney'
+import { FinishHint } from '../../../components/projects/FinishHint'
+import { ProjectUpdates } from '../../../components/projects/ProjectUpdates'
 
 /** A card with a small heading. */
 export function Section({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
@@ -54,7 +56,7 @@ function Loaded({ project: p }: { project: Project }) {
           </Group>
         )}
       </Stack>
-      {p.allStagesFinished && p.can.edit && <Alert color="teal">{t('cabinet.projects.allStagesDone')}</Alert>}
+      <FinishHint p={p} />
       {p.coverUrl && <Image src={p.coverUrl} radius="md" mah={280} fit="cover" alt="" />}
       {p.description && (
         <Section title={t('projects.about')}>
@@ -80,6 +82,7 @@ function Loaded({ project: p }: { project: Project }) {
           <Contributors premises={p.contributors} canBeListed={p.showContributors && p.mine.length > 0} />
         </Section>
       )}
+      <ProjectUpdates p={p} />
       {p.polls.length > 0 && (
         <Section title={t('projects.polls')}>
           <Stack gap={4}>

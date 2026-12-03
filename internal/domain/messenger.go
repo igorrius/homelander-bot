@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -119,3 +120,27 @@ type Translator interface {
 	T(locale, id string, data map[string]any, count any) string
 	Pick(candidates ...string) string
 }
+
+// IncomingFile is a file someone sent the bot in private: the messenger's id to fetch it by, its name, the type the
+// messenger reports and its size in bytes (0 when unknown). Photo says it came as a photo (compressed JPEG).
+type IncomingFile struct {
+	ID    string
+	Name  string
+	MIME  string
+	Size  int64
+	Photo bool
+}
+
+// FileHandler takes a file someone sent the bot in private when the module waits for one from them; false means
+// not taken (the bot answers with its help).
+type FileHandler interface {
+	OnFile(ctx context.Context, messenger, fromExternalID string, f IncomingFile) (bool, error)
+}
+
+// FileFetcher is a Messenger that can read the files people send it: at most limit bytes, ErrFileTooBig beyond.
+type FileFetcher interface {
+	FetchFile(ctx context.Context, fileID string, limit int64) ([]byte, error)
+}
+
+// ErrFileTooBig says a file someone sent is over the size it may have.
+var ErrFileTooBig = errors.New("file_too_big")

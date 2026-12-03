@@ -109,6 +109,11 @@ team's note, who closed it and when, and the photos or acts. The public site sho
 lines nor the closing records. See [Expenses](projects.md#expenses) and
 [Closing a stage](projects.md#closing-a-stage).
 
+A project's **Updates** (posts its team wrote, also in **News** with a **Project: …** link) show on its
+page. The Project tick sees **Write an update** there, under **Manage** the **Status in the chats**
+block that posts the project's [status message](projects.md#status-message) to the community's chats,
+and, when every stage is done, **Finish the project**.
+
 ### I contributed
 
 While a project collects money, a resident of a premise that counts for it sees:

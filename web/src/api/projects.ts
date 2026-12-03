@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { createContext, useContext } from 'react'
 import { api, ApiError } from './client'
-import type { Page, PremiseHit, PremiseType } from './types'
+import type { CabinetPost, Page, PremiseHit, PremiseType } from './types'
 
 export type ProjectStatus = 'idea' | 'preparation' | 'execution' | 'done' | 'cancelled'
 export const projectStatuses: ProjectStatus[] = ['idea', 'preparation', 'execution', 'done', 'cancelled']
@@ -279,6 +279,10 @@ export interface Project {
     seeExpenses: boolean
     /** Download the CSVs. */
     export: boolean
+    /** Post the status message to the chats (the Project tick and admins; published, not finished). */
+    postStatus: boolean
+    /** Write an update: a Feed post linked to the project (the Feed on). */
+    postUpdate: boolean
   }
   myPerms: ProjectPerms
   /** The collection "I contributed" goes to; title '' for the project's own; null when none is open. */
@@ -289,8 +293,12 @@ export interface Project {
   contributors?: PremiseHit[]
   /** For the team: the equal suggestion and how many premises have no area in "by area" mode. */
   teamSuggest?: { perPremise: number | null; areaMissing: number }
-  /** Every stage is Done or Cancelled but the project is not. */
-  allStagesFinished: boolean
+  /** Every stage not cancelled is Done but the project is not: suggest finishing it (the team and admins). */
+  readyToFinish: boolean
+  /** Announce to: the labels whose chats get the status message (for those who may change it). */
+  labelIds: number[]
+  /** The Feed is on: updates are written and shown. */
+  feedOn: boolean
   createdAt: string
   updatedAt: string
 }
@@ -319,6 +327,7 @@ export interface ProjectInput {
   expensesOn?: boolean
   /** null clears it. */
   progressPercent?: number | null
+  labelIds?: number[]
 }
 
 /** A stage's change; target 0 clears it. */
@@ -334,6 +343,9 @@ export interface ProjectOptions {
   houses: { id: number; name: string }[]
   entrances: { id: number; houseId: number; houseName: string; label: string }[]
   polls: { id: number; question: string; state: string }[]
+  labels: { id: number; name: string }[]
+  /** The Feed's default labels: an update's labels start with them. */
+  feedLabelIds: number[]
 }
 
 export type CabinetTab = 'active' | 'finished' | 'mine'
@@ -369,6 +381,8 @@ export const qkProjects = {
   contribution: (place: ProjectsPlace, id: number, cid: number) => [place, 'projects', 'contribution', id, cid] as const,
   expenses: (place: ProjectsPlace, id: number) => [place, 'projects', 'expenses', id] as const,
   expense: (place: ProjectsPlace, id: number, eid: number) => [place, 'projects', 'expense', id, eid] as const,
+  status: (place: ProjectsPlace, id: number) => [place, 'projects', 'status', id] as const,
+  updates: (place: ProjectsPlace, id: number) => [place, 'projects', 'updates', id] as const,
 }
 
 const retryUnless404 = (count: number, err: unknown) => !(err instanceof ApiError && err.status === 404) && count < 1
@@ -693,3 +707,52 @@ export function useDeleteClosingFile(id: number) {
 /** The download address of a project's CSV in the interface language (§11). */
 export const csvUrl = (place: ProjectsPlace, id: number, kind: 'contributions' | 'expenses', lang: string) =>
   `/api/v1${apiBase(place)}/${id}/${kind}.csv?lang=${lang.startsWith('uk') ? 'uk' : 'en'}`
+
+/** The status message as it would be posted now (Telegram HTML: <b> and entities) and the current posting. */
+export interface ProjectStatusInfo {
+  text: string
+  buttons: { text: string; url: string }[]
+  posted: { at: string; by: string; pin: boolean; chats: number; final: boolean } | null
+}
+
+export function useProjectStatus(id: number, enabled = true) {
+  const place = useProjectsPlace()
+  return useQuery({ queryKey: qkProjects.status(place, id), queryFn: () => api<ProjectStatusInfo>(`${apiBase(place)}/${id}/status`), enabled })
+}
+
+export function usePostStatus(id: number) {
+  const qc = useQueryClient()
+  const place = useProjectsPlace()
+  return useMutation<{ chats: number }, ApiError, { pin: boolean }>({
+    mutationFn: (body) => api<{ chats: number }>(`${apiBase(place)}/${id}/status`, json('POST', body)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkProjects.status(place, id) }),
+  })
+}
+
+export function useProjectUpdates(id: number, enabled = true) {
+  const place = useProjectsPlace()
+  return useQuery({
+    queryKey: qkProjects.updates(place, id),
+    queryFn: () => api<{ items: CabinetPost[] }>(`${apiBase(place)}/${id}/updates`).then((r) => r.items),
+    enabled,
+  })
+}
+
+export interface UpdateInput {
+  body: string
+  labelIds: number[]
+  important: boolean
+}
+
+export function usePostUpdate(id: number) {
+  const qc = useQueryClient()
+  const place = useProjectsPlace()
+  return useMutation<CabinetPost, ApiError, UpdateInput>({
+    mutationFn: (body) => api<CabinetPost>(`${apiBase(place)}/${id}/updates`, json('POST', body)),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: [place, 'projects', 'updates', id] })
+      void qc.invalidateQueries({ queryKey: ['cabinet', 'feed'] })
+      void qc.invalidateQueries({ queryKey: ['admin', 'feed'] })
+    },
+  })
+}

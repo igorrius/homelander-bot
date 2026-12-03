@@ -17,12 +17,16 @@ func TestProjectsRoundTrip(t *testing.T) {
 	e := c.entrance(t, h.ID, 1, "")
 	poll := mkPoll(t, sqlite.Polls{DB: c.premises.DB}, domain.PollOpen, t0.Add(time.Hour))
 	u := mkUser(t, c.users, "+380500000101", "Lead", "One")
+	label := domain.Label{Name: "residents", CreatedAt: t0, UpdatedAt: t0}
+	if err := (sqlite.Labels{DB: c.premises.DB}).Create(ctx, &label); err != nil {
+		t.Fatal(err)
+	}
 	at := t0.Add(time.Minute)
 	p := domain.Project{Title: "Cameras", Summary: "Two cameras", Description: "Line 1\nLine 2", Status: domain.ProjectPreparation,
 		Scope: domain.ScopeHouses, HouseIDs: []int64{h.ID}, EntranceIDs: []int64{e.ID}, PremiseTypes: []domain.PremiseType{domain.PremiseApartment},
 		PlannedStart: "2026-12-01", PlannedEnd: "2027-01-31",
 		PayWays:    []domain.PayWay{{Kind: domain.PayJar, URL: "https://example.com/jar"}, {Kind: domain.PayAccount, Recipient: "R", IBAN: "UA00", Purpose: "P"}},
-		ShowOnSite: true, ShowExpenses: true, SitePage: "/cameras", PollIDs: []int64{poll.ID}, PublishedAt: &at,
+		ShowOnSite: true, ShowExpenses: true, SitePage: "/cameras", PollIDs: []int64{poll.ID}, LabelIDs: []int64{label.ID}, PublishedAt: &at,
 		CollectionOn: true, ExpensesOn: true, Progress: new(40),
 		CreatedBy: &u.ID, UpdatedBy: &u.ID, CreatedAt: t0, UpdatedAt: t0}
 	if err := r.Create(ctx, &p); err != nil {
@@ -32,7 +36,7 @@ func TestProjectsRoundTrip(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, p) {
 		t.Fatalf("Get = %+v, %v\nwant %+v", got, err, p)
 	}
-	p.Scope, p.HouseIDs, p.PollIDs, p.PublishedAt, p.ActualEnd = domain.ScopeCommunity, []int64{}, []int64{}, nil, "2027-02-01"
+	p.Scope, p.HouseIDs, p.PollIDs, p.LabelIDs, p.PublishedAt, p.ActualEnd = domain.ScopeCommunity, []int64{}, []int64{}, []int64{}, nil, "2027-02-01"
 	p.CollectionOn, p.Progress = false, nil
 	if err := r.Update(ctx, &p); err != nil {
 		t.Fatal(err)
@@ -173,5 +177,61 @@ func TestProjectsCountPremises(t *testing.T) {
 		if err != nil || n != tc.want {
 			t.Errorf("%s = %d, %v; want %d", tc.name, n, err, tc.want)
 		}
+	}
+}
+
+func TestProjectStatusPostsAndMessages(t *testing.T) {
+	c := newCatalog(t)
+	r := sqlite.Projects{DB: c.premises.DB}
+	p := domain.Project{Title: "Cameras", Status: domain.ProjectIdea, Scope: domain.ScopeCommunity, CreatedAt: t0, UpdatedAt: t0}
+	if err := r.Create(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.StatusPost(ctx, p.ID); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("no posting = %v", err)
+	}
+	edited := t0.Add(time.Minute)
+	sp := domain.StatusPost{ProjectID: p.ID, PostedAt: t0, Pin: true, FirstOutboxID: 7, EditedAt: &edited}
+	if err := r.SaveStatusPost(ctx, sp); err != nil {
+		t.Fatal(err)
+	}
+	sp.FirstOutboxID, sp.Pin = 9, false
+	if err := r.SaveStatusPost(ctx, sp); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.StatusPost(ctx, p.ID); err != nil || !reflect.DeepEqual(got, sp) {
+		t.Fatalf("StatusPost = %+v, %v", got, err)
+	}
+	if live, err := r.LiveStatusPosts(ctx); err != nil || len(live) != 1 {
+		t.Fatalf("live = %+v, %v", live, err)
+	}
+	m := domain.ProjectMessage{ProjectID: p.ID, Messenger: "telegram", To: domain.Destination{ChatID: "-100", ThreadID: "5"}, MessageID: "42",
+		OutboxID: 9, Text: "hi", CreatedAt: t0}
+	if err := r.AddMessage(ctx, &m); err != nil || m.ID == 0 || m.State != domain.MessageLive {
+		t.Fatalf("AddMessage = %+v, %v", m, err)
+	}
+	m.Text, m.State, m.EditedAt = "bye", domain.MessageFinal, &edited
+	if err := r.UpdateMessage(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.Messages(ctx, p.ID, domain.MessageFinal); err != nil || len(got) != 1 || !reflect.DeepEqual(got[0], m) {
+		t.Fatalf("Messages = %+v, %v", got, err)
+	}
+	if got, _ := r.Messages(ctx, p.ID, domain.MessageLive); len(got) != 0 {
+		t.Fatalf("live messages = %+v", got)
+	}
+	sp.FinalAt = &edited
+	if err := r.SaveStatusPost(ctx, sp); err != nil {
+		t.Fatal(err)
+	}
+	if live, _ := r.LiveStatusPosts(ctx); len(live) != 0 {
+		t.Fatalf("live after final = %+v", live)
+	}
+	// Deleting the project takes its posting and copies with it.
+	if err := r.Delete(ctx, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := r.Messages(ctx, p.ID, ""); len(got) != 0 {
+		t.Fatalf("messages after delete = %+v", got)
 	}
 }

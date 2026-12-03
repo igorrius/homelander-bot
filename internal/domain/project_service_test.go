@@ -264,8 +264,8 @@ func TestProjectHiddenStage(t *testing.T) {
 		t.Errorf("the hidden stage edited as a stage: %v", err)
 	}
 	d, _ = p.svc.Get(ctx, pr.ID, p.admin)
-	if d.AllStagesFinished() {
-		t.Error("a project without stages has all stages finished")
+	if d.ReadyToFinish() {
+		t.Error("a project without stages is ready to finish")
 	}
 }
 

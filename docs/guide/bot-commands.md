@@ -8,6 +8,7 @@
 | `/cabinet` | Active people | A one-time link to the cabinet, valid 5 minutes. |
 | `/rules` | Anyone | The default rules page. Shown in the menu only while one is set. |
 | `/polls` | Active residents | Open [polls](polls.md) the person may vote in, each with a button to a fresh ballot. In the menu while the module is on. |
+| `/projects` | Active residents, team members, admins | The [projects](projects.md#in-the-bot) in progress the person can see, each opening the project's card: progress, money while it collects, **I contributed**, and the team's buttons by their ticks. In the menu while the module is on. |
 | `/penalties` | Admins | Active penalties in every chat, up to 20, each with **Lift**. Not in the menu. |
 
 ### Messages the bot sends
@@ -18,7 +19,7 @@ check of [ownership documents](cabinet.md#ownership-documents) they submitted fr
 **✅ Your ownership documents were checked** or **❌ …were not accepted** with the reason, and an
 **Open the cabinet** button.
 
-[Projects](projects.md#confirming) add two kinds:
+[Projects](projects.md#notifications) add these kinds:
 
 - To the team members with the **Money** tick (to the admins when a project has none): each new
   "I contributed" with **✅ Confirm** and **❌ Reject**. **Reject** asks for the reason: the bot takes
@@ -26,7 +27,15 @@ check of [ownership documents](cabinet.md#ownership-documents) they submitted fr
   someone decides, in the bot or the cabinet, every team member's message shows the outcome and loses
   its buttons.
 - To the resident who said "I contributed": **✅ …is confirmed** or **…was not confirmed** with the
-  reason, and an **Open the project** button.
+  reason, and an **Open the project** button; also when a confirmed one is cancelled later, with the
+  reason.
+- To anyone who presses **I contributed** or **More** under a project's
+  [status message](projects.md#status-message) in a chat (the deep link `/start project_<id>`): the
+  project's [card](projects.md#the-card), or "This project is not available" when it does not exist,
+  is a draft or the person may not see it. Someone the bot does not know gets the usual greeting.
+- The [projects' dialogs](projects.md#in-the-bot): "I contributed", recording a contribution, adding an
+  expense, closing a stage, posting the status, opening or closing the collection. One question at a
+  time, **✖️ Cancel** at every step, 15 minutes per step.
 
 ### Sharing the phone
 
@@ -42,7 +51,9 @@ What it answers depends on who the number belongs to:
 | Unknown or rejected | Sends a one-hour link to the application form with the number filled in. |
 
 Any other message gets a short help text, unless the bot is waiting for an
-[appeal](penalties.md#appeals) or for the reason to reject a [contribution](projects.md#confirming).
+[appeal](penalties.md#appeals), for the reason to reject a [contribution](projects.md#confirming), or
+for an answer or a file in a [project dialog](projects.md#in-the-bot). Photos and files are taken only
+by a project dialog that asks for them.
 
 ## In groups and forums
 

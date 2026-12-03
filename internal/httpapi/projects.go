@@ -54,6 +54,9 @@ func (h handlerCtx) projectManageRoutes() map[string]http.HandlerFunc {
 	for route, fn := range h.expenseRoutes() {
 		shared[route] = fn
 	}
+	for route, fn := range h.telegramRoutes() {
+		shared[route] = fn
+	}
 	out := make(map[string]http.HandlerFunc, len(shared))
 	for route, fn := range shared {
 		method, path, _ := strings.Cut(route, " ")
@@ -165,6 +168,8 @@ type projectCanDTO struct {
 	Expenses    bool `json:"expenses"`    // record, edit and delete expenses
 	SeeExpenses bool `json:"seeExpenses"` // the expense lines and receipts (§6)
 	Export      bool `json:"export"`      // the CSVs
+	PostStatus  bool `json:"postStatus"`  // post the status message to the chats
+	PostUpdate  bool `json:"postUpdate"`  // write an update (a Feed post)
 }
 
 type projectDTO struct {
@@ -215,13 +220,17 @@ type projectDTO struct {
 	// OpenCollection is the collection "I contributed" goes to; null when none is open.
 	OpenCollection *openCollectionDTO `json:"openCollection"`
 	// Mine are the viewer's homes with what they gave and the suggestion; MySubmissions their own "I contributed".
-	Mine              []projectHomeDTO  `json:"mine"`
-	MySubmissions     []mySubmissionDTO `json:"mySubmissions"`
-	Contributors      []premiseHitDTO   `json:"contributors,omitempty"` // the team, and residents with Open collection
-	TeamSuggest       *teamSuggestDTO   `json:"teamSuggest,omitempty"`  // the team
-	AllStagesFinished bool              `json:"allStagesFinished"`
-	CreatedAt         time.Time         `json:"createdAt"`
-	UpdatedAt         time.Time         `json:"updatedAt"`
+	Mine          []projectHomeDTO  `json:"mine"`
+	MySubmissions []mySubmissionDTO `json:"mySubmissions"`
+	Contributors  []premiseHitDTO   `json:"contributors,omitempty"` // the team, and residents with Open collection
+	TeamSuggest   *teamSuggestDTO   `json:"teamSuggest,omitempty"`  // the team
+	// ReadyToFinish: every stage not cancelled is done but the project is not (the management pages' hint).
+	ReadyToFinish bool `json:"readyToFinish"`
+	// LabelIDs are Announce to, for those who may change them; FeedOn says whether updates can be written and shown.
+	LabelIDs  []int64   `json:"labelIds"`
+	FeedOn    bool      `json:"feedOn"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 func coverURL(p domain.Project) *string {
@@ -243,7 +252,7 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 		PlannedEnd: p.PlannedEnd, ActualEnd: p.ActualEnd, PayWays: p.PayWays, ShowContributors: p.ShowContributors,
 		ShowExpenses: p.ShowExpenses, ShowOnSite: p.ShowOnSite, SitePage: p.SitePage, Polls: []projectPollDTO{},
 		Stages: []projectStageDTO{}, Team: []projectMemberDTO{}, Currency: currency, MyPerms: acc.Perms,
-		AllStagesFinished: d.AllStagesFinished() && !p.Status.Finished(), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+		ReadyToFinish: d.ReadyToFinish(), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
 	if out.PayWays == nil || !p.CollectionOn {
 		out.PayWays = []domain.PayWay{}
 	}
@@ -267,7 +276,16 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 		Money: p.CollectionOn && acc.Can(p, domain.OpProjectMoney) == nil, SeeMoney: m.SeesMoney, Contribute: m.CanContribute,
 		Expenses: p.ExpensesOn && acc.Can(p, domain.OpExpenses) == nil, SeeExpenses: acc.SeesExpenseLines(p),
 		Export: seesMoney && (p.CollectionOn || p.ExpensesOn)}
-	var err error
+	feedOn, err := h.api.Projects.FeedOn(ctx)
+	if err != nil {
+		return out, err
+	}
+	out.FeedOn, out.LabelIDs = feedOn, []int64{}
+	if out.Can.Edit {
+		out.LabelIDs = ids(p.LabelIDs)
+		out.Can.PostStatus = p.Published() && !p.Status.Finished()
+		out.Can.PostUpdate = p.Published() && feedOn
+	}
 	if out.ScopeText, err = h.api.Projects.ScopeText(ctx, h.userLocale(r), p); err != nil {
 		return out, err
 	}
@@ -630,6 +648,7 @@ func (h handlerCtx) patchProject(w http.ResponseWriter, r *http.Request) {
 		CollectionOn     *bool                 `json:"collectionOn"`
 		ExpensesOn       *bool                 `json:"expensesOn"`
 		ProgressPercent  json.RawMessage       `json:"progressPercent"` // a number, or null to clear
+		LabelIDs         *[]int64              `json:"labelIds"`
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
@@ -645,7 +664,7 @@ func (h handlerCtx) patchProject(w http.ResponseWriter, r *http.Request) {
 		HouseIDs: in.HouseIDs, EntranceIDs: in.EntranceIDs, PremiseTypes: in.PremiseTypes, PlannedStart: in.PlannedStart,
 		PlannedEnd: in.PlannedEnd, ActualEnd: in.ActualEnd, PayWays: in.PayWays, ShowContributors: in.ShowContributors,
 		ShowExpenses: in.ShowExpenses, ShowOnSite: in.ShowOnSite, SitePage: in.SitePage, PollIDs: in.PollIDs,
-		CollectionOn: in.CollectionOn, ExpensesOn: in.ExpensesOn, Progress: progress, ClearProgress: clearProgress}
+		CollectionOn: in.CollectionOn, ExpensesOn: in.ExpensesOn, Progress: progress, ClearProgress: clearProgress, LabelIDs: in.LabelIDs}
 	if in.Collection != nil {
 		c := in.Collection.domain()
 		pin.Collection = &c
@@ -830,5 +849,26 @@ func (h handlerCtx) projectOptions(w http.ResponseWriter, r *http.Request) {
 			polls = append(polls, projectPollDTO{p.ID, p.Question, p.State})
 		}
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"houses": outHouses, "entrances": outEnts, "polls": polls})
+	type labelOpt struct {
+		ID   int64  `json:"id"`
+		Name string `json:"name"`
+	}
+	labels, err := h.api.Labels.List(ctx)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	outLabels := make([]labelOpt, 0, len(labels))
+	for _, l := range labels {
+		outLabels = append(outLabels, labelOpt{l.ID, l.Name})
+	}
+	// The Feed's default labels prefill an update's labels.
+	feedLabels := []int64{}
+	if on, err := h.api.Projects.FeedOn(ctx); err == nil && on {
+		if st, err := h.api.Feed.Settings(ctx); err == nil {
+			feedLabels = ids(st.DefaultLabelIDs)
+		}
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"houses": outHouses, "entrances": outEnts, "polls": polls, "labels": outLabels,
+		"feedLabelIds": feedLabels})
 }

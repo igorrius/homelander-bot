@@ -15,18 +15,18 @@ type Feed struct{ DB DB }
 var _ domain.FeedRepo = Feed{}
 
 const feedColumns = `id, body, image_asset_id, state, published_at, labels, created_by, updated_by, created_at, updated_at, deleted_at,
-	important, relevant_until, unpinned_at`
+	important, relevant_until, unpinned_at, project_id`
 
 func scanPost(s scanner) (domain.FeedPost, error) {
 	var (
 		p                      domain.FeedPost
-		image, by1, by2        sql.NullInt64
+		image, by1, by2, proj  sql.NullInt64
 		published, deleted     sql.NullString
 		until, unpinned        sql.NullString
 		state, labels, cr, upd string
 	)
 	if err := s.Scan(&p.ID, &p.Body, &image, &state, &published, &labels, &by1, &by2, &cr, &upd, &deleted,
-		&p.Important, &until, &unpinned); err != nil {
+		&p.Important, &until, &unpinned, &proj); err != nil {
 		return domain.FeedPost{}, mapErr(err)
 	}
 	if err := json.Unmarshal([]byte(labels), &p.LabelIDs); err != nil {
@@ -40,6 +40,7 @@ func scanPost(s scanner) (domain.FeedPost, error) {
 	p.CreatedBy, p.UpdatedBy = intPtr(by1), intPtr(by2)
 	p.CreatedAt, p.UpdatedAt = parseTime(cr), parseTime(upd)
 	p.RelevantUntil, p.UnpinnedAt = parseTimePtr(until), parseTimePtr(unpinned)
+	p.ProjectID = intPtr(proj)
 	return p, nil
 }
 
@@ -58,11 +59,11 @@ func (r Feed) Create(ctx context.Context, p *domain.FeedPost) error {
 		return err
 	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO feed_posts (body, image_asset_id, state, published_at, labels,
-		created_by, updated_by, created_at, updated_at, deleted_at, important, relevant_until, unpinned_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		created_by, updated_by, created_at, updated_at, deleted_at, important, relevant_until, unpinned_at, project_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.Body, nullInt(p.ImageAssetID), string(p.State), fmtTimePtr(p.PublishedAt), labels,
 		nullInt(p.CreatedBy), nullInt(p.UpdatedBy), fmtTime(p.CreatedAt), fmtTime(p.UpdatedAt), fmtTimePtr(p.DeletedAt),
-		p.Important, fmtTimePtr(p.RelevantUntil), fmtTimePtr(p.UnpinnedAt))
+		p.Important, fmtTimePtr(p.RelevantUntil), fmtTimePtr(p.UnpinnedAt), nullInt(p.ProjectID))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -146,4 +147,10 @@ func (r Feed) PinnedPosts(ctx context.Context) ([]domain.FeedPost, error) {
 func (r Feed) DueUnpins(ctx context.Context, now time.Time) ([]domain.FeedPost, error) {
 	return r.query(ctx, `SELECT `+feedColumns+` FROM feed_posts WHERE `+pinnedWhere+`
 		AND relevant_until IS NOT NULL AND relevant_until <= ? ORDER BY relevant_until, id`, fmtTime(now))
+}
+
+// ByProject returns a project's published, not deleted posts, newest published first.
+func (r Feed) ByProject(ctx context.Context, projectID int64, limit int) ([]domain.FeedPost, error) {
+	return r.query(ctx, `SELECT `+feedColumns+` FROM feed_posts WHERE project_id = ? AND state = 'published' AND deleted_at IS NULL
+		ORDER BY published_at DESC, id DESC LIMIT ?`, projectID, limit)
 }

@@ -508,8 +508,9 @@ func TestContributionBot(t *testing.T) {
 	if res := m.outboxTo("9021"); len(res) != 1 || !strings.Contains(res[0].Msg.Text, "No such payment in the jar") {
 		t.Errorf("resident result = %+v", res)
 	}
-	// A late press shows the outcome.
-	if r = press("9011", "c", c.ID); len(r.Keyboard) != 0 || !strings.Contains(r.Text, "Відхилив") {
+	// A late press shows the outcome: no Confirm / Reject any more, only the way back to the project.
+	if r = press("9011", "c", c.ID); btn(r.Keyboard, "Підтвердити") != "" || btn(r.Keyboard, "Відхилити") != "" ||
+		btn(r.Keyboard, "До проєкту") == "" || !strings.Contains(r.Text, "Відхилив") {
 		t.Errorf("stale press = %+v", r)
 	}
 	// Confirm from the bot.
@@ -617,5 +618,39 @@ func TestContributionQueue(t *testing.T) {
 	m.must(err)
 	if _, err := m.svc.Confirm(ctx, m.pr.ID, own.ID, both, act(both)); err != nil {
 		t.Errorf("confirm one's own: %v", err)
+	}
+}
+
+// A confirmed "I contributed" the team cancels later: the resident is told, with the reason; a contribution the
+// team recorded itself has no one to tell.
+func TestContributionCancelTellsTheResident(t *testing.T) {
+	m := newMoneyEnv(t)
+	c, err := m.submit(m.resident, 50000)
+	m.must(err)
+	_, err = m.svc.Confirm(ctx, m.pr.ID, c.ID, m.money, act(m.money))
+	m.must(err)
+	before := len(m.outboxTo("9021"))
+	_, err = m.svc.CancelContribution(ctx, m.pr.ID, c.ID, "Counted twice", m.money, act(m.money))
+	m.must(err)
+	msgs := m.outboxTo("9021")
+	if len(msgs) != before+1 {
+		t.Fatalf("resident messages = %+v", msgs)
+	}
+	last := msgs[len(msgs)-1].Msg
+	if !strings.Contains(last.Text, "скасовано") || !strings.Contains(last.Text, "Counted twice") || !strings.Contains(last.Text, "500") ||
+		len(last.Buttons) != 1 || last.Buttons[0].URL != "https://example.com/my/projects/"+itoa(m.pr.ID) {
+		t.Fatalf("cancel message = %+v", last)
+	}
+	flat := m.apt(m.house, 2)
+	rec, err := m.record(m.money, domain.ContributionInput{PremiseID: &flat, Amount: 100})
+	m.must(err)
+	all, err := m.r.Outbox.ListByOriginPrefix(ctx, "contribution:")
+	m.must(err)
+	_, err = m.svc.CancelContribution(ctx, m.pr.ID, rec.ID, "Wrong flat", m.money, act(m.money))
+	m.must(err)
+	after, err := m.r.Outbox.ListByOriginPrefix(ctx, "contribution:")
+	m.must(err)
+	if len(after) != len(all) {
+		t.Errorf("a recorded contribution's cancel sent %+v", after[len(all):])
 	}
 }

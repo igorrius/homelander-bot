@@ -59,6 +59,8 @@ type PostInput struct {
 	LabelIDs      *[]int64
 	Important     *bool
 	RelevantUntil *OptionalTime
+	// ProjectID links a new post to a project as its update (set only by the projects module).
+	ProjectID *int64
 }
 
 // FeedService runs the information feed: admins write posts, a published
@@ -231,7 +233,7 @@ func (s *FeedService) Create(ctx context.Context, in PostInput, a Actor) (FeedPo
 	}
 	now := s.Now()
 	p := FeedPost{Body: in.Body, ImageAssetID: in.ImageAssetID, State: PostDraft, LabelIDs: []int64{},
-		CreatedBy: a.UserID, UpdatedBy: a.UserID, CreatedAt: now, UpdatedAt: now}
+		CreatedBy: a.UserID, UpdatedBy: a.UserID, CreatedAt: now, UpdatedAt: now, ProjectID: in.ProjectID}
 	if in.Important != nil {
 		p.Important = *in.Important
 	}
@@ -254,7 +256,11 @@ func (s *FeedService) Create(ctx context.Context, in PostInput, a Actor) (FeedPo
 		if err := s.R.Feed.Create(ctx, &p); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, ActFeedPostCreated, p.ID, nil)
+		var details map[string]any
+		if p.ProjectID != nil {
+			details = map[string]any{"projectId": *p.ProjectID}
+		}
+		return s.audit(ctx, a, ActFeedPostCreated, p.ID, details)
 	})
 	return p, err
 }
@@ -366,10 +372,15 @@ func equalPtr[T comparable](a, b *T) bool {
 
 // message is how a post goes to Telegram: the text (a photo's caption) and
 // a button to the post in the cabinet, a plain address that logs nobody in.
+// A project's update starts with the project's title.
 func (s *FeedService) message(ctx context.Context, p FeedPost) OutMessage {
-	m := OutMessage{Text: p.Body}
+	body := p.Body
+	if title := s.projectTitle(ctx, p); title != "" {
+		body = "🏗 " + title + "\n\n" + body
+	}
+	m := OutMessage{Text: body}
 	if p.Important {
-		m.Text, m.Pin = importantSign+p.Body, true
+		m.Text, m.Pin = importantSign+body, true
 	}
 	if p.ImageAssetID != nil {
 		m.ImageAssetID = *p.ImageAssetID
@@ -422,6 +433,9 @@ func (s *FeedService) Publish(ctx context.Context, id int64, labelIDs []int64, a
 		details := map[string]any{"labelIds": p.LabelIDs, "destinations": len(queued)}
 		if p.Important {
 			details["important"] = true
+		}
+		if p.ProjectID != nil {
+			details["projectId"] = *p.ProjectID
 		}
 		if err := s.audit(ctx, a, ActFeedPostPublished, id, details); err != nil {
 			return err
