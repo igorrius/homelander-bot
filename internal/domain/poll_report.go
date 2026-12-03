@@ -23,6 +23,12 @@ const minOpenSection = 3
 // Locale is the community's language: texts for chats, and for people who chose none.
 func (s *PollService) Locale(ctx context.Context) string { return s.locale(ctx) }
 
+// reportPerFlat says whether the poll's report has the grid of flats and the per-flat table at a level: per
+// apartment, and at the open level only with Open vote once the results are visible (as the cabinet shows it).
+func (p Poll) reportPerFlat(closed bool) bool {
+	return p.Count == CountApartment && (closed || (p.OpenVote && p.ResultsVisible()))
+}
+
 // Report builds p's report at a level, with every text in lang. A draft has no
 // report (ErrNotFound), nor a cancelled poll (ErrConflict).
 func (s *PollService) Report(ctx context.Context, p Poll, level ReportLevel, lang string) (Report, error) {
@@ -59,7 +65,7 @@ func (s *PollService) Report(ctx context.Context, p Poll, level ReportLevel, lan
 		Generated: s.Now(), Level: level, Lang: lang, Location: b.zone()}
 
 	resultsShown := closed || p.ResultsVisible()
-	perFlat := p.Count == CountApartment && (closed || (p.OpenVote && p.ResultsVisible()))
+	perFlat := p.reportPerFlat(closed)
 
 	r.KPIs = []KPI{{Label: b.t("report.poll.voted."+string(p.Count), nil), Value: Count(res.Cast),
 		Of: &Amount{V: int64(res.Eligible)}, Tone: ToneDone}}
