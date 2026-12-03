@@ -3,6 +3,7 @@ package domain
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -103,6 +104,7 @@ type Report struct {
 	// Location is the zone Generated is shown in (nil: UTC).
 	Location *time.Location `json:"-"`
 
+	// KPIs are the headline numbers; the PNG card shows the first four, the PDF all.
 	KPIs    []KPI    `json:"kpis,omitempty"`
 	Donut   *Donut   `json:"donut,omitempty"`
 	Ranking *Ranking `json:"ranking,omitempty"`
@@ -437,6 +439,22 @@ func FormatAmount(lang, currency string, a Amount) string {
 	default:
 		return groupThousands(a.V, lang)
 	}
+}
+
+// SharePercent writes done of of as a whole percent the way every report shows it: rounded, "<1%" for a little
+// more than nothing, ">99%" for a little less than all, "—" when of is 0.
+func SharePercent(done, of float64) string {
+	if of <= 0 {
+		return "—"
+	}
+	p := done / of * 100
+	switch {
+	case done > 0 && p < 1:
+		return "<1%"
+	case done < of && p > 99:
+		return ">99%"
+	}
+	return fmt.Sprintf("%d%%", int(math.Round(p)))
 }
 
 // groupThousands writes 12500 as "12 500" (uk, with a no-break space as

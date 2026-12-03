@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"time"
 
 	"github.com/tdewolff/canvas"
@@ -214,19 +213,7 @@ func (d *doc) amount(a domain.Amount) string {
 }
 
 // pct writes a share as a whole percent; a small share that is not zero is "<1%".
-func pct(done, of float64) string {
-	if of <= 0 {
-		return "—"
-	}
-	p := done / of * 100
-	switch {
-	case done > 0 && p < 1:
-		return "<1%"
-	case done < of && p > 99:
-		return ">99%"
-	}
-	return fmt.Sprintf("%d%%", int(math.Round(p)))
-}
+func pct(done, of float64) string { return domain.SharePercent(done, of) }
 
 // when writes the generation time in the report's language and zone.
 func (d *doc) when() string {

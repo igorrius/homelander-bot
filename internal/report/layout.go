@@ -138,8 +138,7 @@ func (d *doc) footer(s *sheet, x, ruleY, w float64, n, of int) {
 }
 
 // kpis draws up to perRow boxes per row and returns the y below them.
-func (d *doc) kpis(s *sheet, x, y, w float64, perRow int, valuePt float64) float64 {
-	ks := d.rep.KPIs
+func (d *doc) kpis(s *sheet, x, y, w float64, ks []domain.KPI, perRow int, valuePt float64) float64 {
 	if len(ks) == 0 {
 		return y
 	}

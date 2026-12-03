@@ -170,20 +170,21 @@ func TestProjectReportCollectionClosed(t *testing.T) {
 	if rep.Subtitle != "the whole community · Idea · Stages: 1 of 2 done" {
 		t.Errorf("subtitle = %q", rep.Subtitle)
 	}
-	// KPIs: collected of the stages' targets, contributed of counted, the open stage, pending, spent.
+	// KPIs: collected of the stages' targets, contributed of counted, the open stage, spent, then pending (the card
+	// shows the first four).
 	collected := int64(300000 + 800000 + 50000 + 70000 + 500000)
 	want := []domain.KPI{
 		{Label: "Collected", Value: domain.Money(collected), Of: &domain.Amount{V: 2500000, Unit: domain.UnitMoney}, Tone: domain.ToneDone},
 		{Label: "Premises contributed", Value: domain.Count(9), Of: &domain.Amount{V: 24}, Tone: domain.ToneDone},
 		{Label: "Collecting now for: Wiring", Value: domain.Money(850000), Of: &domain.Amount{V: 1300000, Unit: domain.UnitMoney}, Tone: domain.ToneAccent},
-		{Label: "Awaiting confirmation", Value: domain.Money(30000), Tone: domain.TonePending},
 		{Label: "Spent", Value: domain.Money(1225000), Tone: domain.ToneNone},
+		{Label: "Awaiting confirmation", Value: domain.Money(30000), Tone: domain.TonePending},
 	}
 	if got, w := mustJSON(t, rep.KPIs), mustJSON(t, want); got != w {
 		t.Errorf("KPIs =\n%s\nwant\n%s", got, w)
 	}
 	// The donut: from premises, other sources, still to collect; the centre the share of the target.
-	if d := rep.Donut; d == nil || d.Unit != domain.UnitMoney || d.Center != "68%" || len(d.Parts) != 3 ||
+	if d := rep.Donut; d == nil || d.Unit != domain.UnitMoney || d.Center != "69%" || len(d.Parts) != 3 ||
 		d.Parts[0].Value != collected-500000 || d.Parts[1].Value != 500000 || d.Parts[1].Label != "Other sources" || d.Parts[2].Value != 2500000-collected {
 		t.Errorf("donut = %+v", rep.Donut)
 	}
@@ -443,14 +444,15 @@ func TestProjectReportProgress(t *testing.T) {
 			t.Errorf("%s expense lines = %v", level, lines)
 		}
 	}
-	// A project without stages but with the team's percentage: the donut is the percentage.
+	// A project without stages but with the team's percentage: one bar of it.
 	pr := r.p.create("Paint", func(in *domain.ProjectInput) { in.Progress = ptr(40) })
 	r.p.publish(pr.ID)
 	p, err := r.r.Projects.Get(ctx, pr.ID)
 	r.must(err)
 	rep, err := r.svc.BuildReport(ctx, p, domain.ReportOpen, "en")
 	r.must(err)
-	if rep.Donut == nil || rep.Donut.Center != "40%" || rep.Donut.Parts[0].Value != 40 || len(rep.Bars) != 0 || rep.Subtitle != "the whole community · Idea · Progress: 40%" {
+	if rep.Donut != nil || len(rep.Bars) != 1 || rep.Bars[0].Rows[0].Value != 40 || rep.Bars[0].Rows[0].Text != "40%" ||
+		rep.Subtitle != "the whole community · Idea · Progress: 40%" {
 		t.Errorf("percentage report = %+v", rep)
 	}
 }

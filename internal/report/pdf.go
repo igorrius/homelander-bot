@@ -44,7 +44,7 @@ func (d *doc) pages() ([]*sheet, error) {
 	empty := true
 	if len(r.KPIs) > 0 {
 		empty = false
-		f.y = d.kpis(f.cur, margin, f.y, contentW, 4, 17)
+		f.y = d.kpis(f.cur, margin, f.y, contentW, r.KPIs, 4, 17)
 	}
 	if r.Donut != nil {
 		empty = false

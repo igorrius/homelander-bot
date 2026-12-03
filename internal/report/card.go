@@ -10,6 +10,8 @@ import (
 // The card's margins and grid limits.
 const (
 	cardMargin = 9.0
+	// cardKPIs is how many KPIs the card shows: one row.
+	cardKPIs = 4
 	// CardGridLimit is the most premises the card draws as a grid; a larger
 	// scope shows the ranking instead.
 	CardGridLimit = 120
@@ -24,7 +26,8 @@ func (d *doc) card() (*sheet, error) {
 	s.rect(0, 0, cardSize, cardSize, 0, colWhite)
 	x, w := cardMargin, cardSize-2*cardMargin
 	y := d.header(s, x, cardMargin, w, false)
-	y = d.kpis(s, x, y-1, w, 4, 15)
+	// One row of headline numbers: the first cardKPIs; the PDF has them all.
+	y = d.kpis(s, x, y-1, w, d.rep.KPIs[:min(len(d.rep.KPIs), cardKPIs)], cardKPIs, 15)
 	if err := d.check(); err != nil {
 		return nil, err
 	}

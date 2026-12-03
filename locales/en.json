@@ -642,7 +642,6 @@
       "stageWork": "In progress",
       "stageRest": "Not started",
       "workDone": "Done",
-      "workLeft": "Left",
       "doneOn": "Done {{.Date}}",
       "spent": "Spent",
       "expenses": "Expenses",

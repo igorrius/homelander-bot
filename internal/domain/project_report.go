@@ -84,6 +84,7 @@ func (s *ProjectService) BuildReport(ctx context.Context, p Project, level Repor
 	if err := b.expenses(&r); err != nil {
 		return Report{}, err
 	}
+	r.KPIs = append(r.KPIs, b.after...)
 	return r, nil
 }
 
@@ -96,6 +97,8 @@ type projectReport struct {
 	lang   string
 	closed bool
 	houses map[int64]string
+	// after are KPIs that go after the expenses' (the card shows the first four).
+	after []KPI
 }
 
 func (b *projectReport) t(key string, data map[string]any) string { return b.s.t(b.lang, key, data) }
@@ -264,13 +267,14 @@ func (b *projectReport) collection(r *Report) error {
 		for _, sm := range sums {
 			pending += sm.Pending
 		}
-		r.KPIs = append(r.KPIs, KPI{Label: b.t("report.project.pending", nil), Value: Money(pending), Tone: TonePending})
+		// Last: the card shows four KPIs, and the grid already paints the premises waiting.
+		b.after = append(b.after, KPI{Label: b.t("report.project.pending", nil), Value: Money(pending), Tone: TonePending})
 	}
 
 	// The donut: money against the target, or premises without one.
 	if hasTarget {
 		dn := &Donut{Title: b.t("report.project.collected", nil), Unit: UnitMoney,
-			Center: strconv.Itoa(moneyPercent(tot.Collected, *target)) + "%"}
+			Center: SharePercent(float64(tot.Collected), float64(*target))}
 		dn.Parts = append(dn.Parts, DonutPart{Label: b.t("report.project.fromPremises", nil), Value: tot.Collected - tot.OtherSources, Tone: ToneDone})
 		if tot.OtherSources > 0 {
 			dn.Parts = append(dn.Parts, DonutPart{Label: b.t("report.project.otherSources", nil), Value: tot.OtherSources, Tone: ToneAccent})
@@ -782,10 +786,9 @@ func (b *projectReport) progress(r *Report) {
 		}
 		r.Donut = dn
 	case pr != nil:
-		r.Donut = &Donut{Title: b.t("report.project.progress", nil), Center: strconv.Itoa(pr.Percent) + "%", Parts: []DonutPart{
-			{Label: b.t("report.project.workDone", nil), Value: int64(pr.Percent), Tone: ToneDone},
-			{Label: b.t("report.project.workLeft", nil), Value: int64(100 - pr.Percent), Tone: ToneNone},
-		}}
+		// The team's percentage: one bar (a donut's legend would only repeat the number).
+		r.Bars = append(r.Bars, Bars{Title: b.t("report.project.progress", nil), Rows: []Bar{{Label: b.t("report.project.workDone", nil),
+			Value: int64(pr.Percent), Of: 100, Tone: ToneDone, Text: strconv.Itoa(pr.Percent) + "%"}}})
 	}
 	if len(vis) == 0 {
 		return

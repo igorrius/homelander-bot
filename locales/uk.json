@@ -648,7 +648,6 @@
       "stageWork": "Виконується",
       "stageRest": "Ще не почато",
       "workDone": "Зроблено",
-      "workLeft": "Залишилося",
       "doneOn": "Готово {{.Date}}",
       "spent": "Витрачено",
       "expenses": "Витрати",
