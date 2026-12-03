@@ -55,6 +55,11 @@ func (h handlerCtx) writeReport(w http.ResponseWriter, r *http.Request, rep doma
 	case "svg":
 		err = h.api.Reports.SVG(r.Context(), &buf, rep)
 	case "csv":
+		// A level without the per-flat table has no CSV: say so rather than send an empty file.
+		if rep.Table == nil {
+			WriteError(w, http.StatusConflict, "report_no_table")
+			return
+		}
 		err = domain.WriteReportCSV(&buf, rep)
 	default:
 		err = domain.ErrNotFound

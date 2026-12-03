@@ -56,7 +56,7 @@ func (s *PollService) Report(ctx context.Context, p Poll, level ReportLevel, lan
 		return Report{}, err
 	}
 	r := Report{Kind: ReportPoll, Title: p.Question, Subtitle: b.subtitle(statuses), Community: reportCommunity(site, lang),
-		Generated: s.Now(), Level: level, Lang: lang, Location: s.Location}
+		Generated: s.Now(), Level: level, Lang: lang, Location: b.zone()}
 
 	resultsShown := closed || p.ResultsVisible()
 	perFlat := p.Count == CountApartment && (closed || (p.OpenVote && p.ResultsVisible()))
@@ -167,13 +167,15 @@ func (b *pollReport) house(id int64) (string, error) {
 
 func (b *pollReport) option(i int) string { return optionText(b.s.I18n, b.lang, b.p, i) }
 
-func (b *pollReport) when(t time.Time) string {
-	loc := b.s.Location
-	if loc == nil {
-		loc = time.Local
+// zone is the community's time zone, as the bot shows poll dates in.
+func (b *pollReport) zone() *time.Location {
+	if b.s.Location != nil {
+		return b.s.Location
 	}
-	return t.In(loc).Format("02.01.2006 15:04")
+	return time.Local
 }
+
+func (b *pollReport) when(t time.Time) string { return t.In(b.zone()).Format("02.01.2006 15:04") }
 
 // subtitle is the state with its date, who votes and what one vote is.
 func (b *pollReport) subtitle(statuses []string) string {
@@ -247,10 +249,13 @@ func upperFirst(s string) string {
 func (b *pollReport) ranking(r *Report, closed bool) (bool, error) {
 	secs := b.f.sections()
 	houses := map[int64]bool{}
-	withEntrance, without := false, false
 	for _, s := range secs {
 		houses[s.HouseID] = true
-		if s.HouseID == 0 {
+	}
+	// The title says what the shown sections are.
+	withEntrance, without := false, false
+	for _, s := range secs {
+		if s.HouseID == 0 || (!closed && s.Eligible < minOpenSection) {
 			continue
 		}
 		if s.EntranceID != 0 {

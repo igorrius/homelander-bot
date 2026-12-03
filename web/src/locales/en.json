@@ -1915,7 +1915,8 @@
     "consent_required": "We need your consent to process your data.",
     "project_draft": "The project is not published yet.",
     "report_busy": "The server is drawing another report. Try again in a minute.",
-    "report_timeout": "The report took too long to draw. Try again in a minute."
+    "report_timeout": "The report took too long to draw. Try again in a minute.",
+    "report_no_table": "This level of the report has no per-premises table: the vote is secret or the results are not shown yet."
   },
   "validation": {
     "required": "Required",

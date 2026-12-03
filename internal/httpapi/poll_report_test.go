@@ -65,6 +65,12 @@ func TestPollReportAdmin(t *testing.T) {
 	if r := e.do("GET", base+"svg?level=closed", nil, tok, ""); r.Code != 200 || len(reportAudits(t, e, id)) != 5 {
 		t.Fatalf("closed preview = %d, audits %d", r.Code, len(reportAudits(t, e, id)))
 	}
+	// A secret poll's open level has no per-flat table, so no CSV.
+	secret := newPoll(t, e, tok, nil)
+	if r := e.do("GET", fmt.Sprintf("/api/v1/admin/polls/%d/report/csv?level=open", secret), nil, tok, ""); r.Code != 409 ||
+		r.json()["error"].(map[string]any)["code"] != "report_no_table" {
+		t.Fatalf("secret open csv = %d %s", r.Code, r.Body)
+	}
 	if r := e.do("GET", base+"pdf?level=secret", nil, tok, ""); r.Code != 422 {
 		t.Fatalf("bad level = %d", r.Code)
 	}

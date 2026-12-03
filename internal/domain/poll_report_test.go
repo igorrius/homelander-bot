@@ -317,8 +317,8 @@ func TestPollReportFoldsSmallSections(t *testing.T) {
 	r := s.report(poll, domain.ReportOpen)
 	// House 1 has 2 flats in scope: too few on its own, and too few as "Інші" too, so it is left out.
 	want := []rankRow{{"Е, під'їзд 1", 4, 6}, {"Е, під'їзд 2", 1, 3}}
-	if got := rankRows(r); fmt.Sprint(got) != fmt.Sprint(want) || !hasNote(r, "менше трьох") {
-		t.Fatalf("open ranking = %+v, notes %v", got, r.Notes)
+	if got := rankRows(r); fmt.Sprint(got) != fmt.Sprint(want) || !hasNote(r, "менше трьох") || r.Ranking.Title != "Явка за під'їздами" {
+		t.Fatalf("open ranking = %q %+v, notes %v", r.Ranking.Title, got, r.Notes)
 	}
 	if got := rankRows(s.report(poll, domain.ReportClosed)); len(got) != 3 || got[1].section != "1" || hasNote(s.report(poll, domain.ReportClosed), "менше трьох") {
 		t.Fatalf("closed ranking = %+v", got)
