@@ -298,7 +298,7 @@ function MoneyBlock({ p }: { p: Project }) {
   const toggle = usePatch(p)
   return (
     <Block title={t('manage.money.title')} testId="manage-money">
-      <Switch label={t('manage.money.switch')} description={t('manage.money.switchHint')} checked={p.collectionOn} disabled={toggle.busy}
+      <Switch label={t('manage.money.switch')} description={t(p.collectionOn ? 'manage.money.switchHintOn' : 'manage.money.switchHint')} checked={p.collectionOn} disabled={toggle.busy}
         onChange={(e) => toggle.save({ collectionOn: e.currentTarget.checked })} error={toggle.fields.collectionOn} data-testid="collection-switch" />
       {toggle.error && !toggle.fields.collectionOn && <Alert color="red">{toggle.error}</Alert>}
       {p.collectionOn && <MoneyFields p={p} />}

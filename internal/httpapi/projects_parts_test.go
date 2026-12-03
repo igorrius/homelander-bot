@@ -76,7 +76,10 @@ func TestProjectsWithoutMoney(t *testing.T) {
 		t.Errorf("contribute while off = %d %s", r.Code, r.Body)
 	}
 
-	// Progress: the stage counts.
+	// Progress: the stage counts, also while none is done ("0 of 1", never "of 1").
+	if pg, _ := rg.do("GET", rg.cab(""), nil, rg.resident, "").json()["progress"].(map[string]any); pg == nil || pg["done"] != 0.0 || pg["total"] != 1.0 {
+		t.Errorf("progress before any stage is done = %v", pg)
+	}
 	rg.do("PATCH", rg.cab(fmt.Sprintf("/stages/%d", rg.stage)), map[string]any{"status": "done"}, rg.work, "")
 	p := rg.do("GET", rg.cab(""), nil, rg.resident, "").json()
 	if pg, _ := p["progress"].(map[string]any); pg == nil || pg["kind"] != "stages" || pg["done"] != 1.0 || pg["total"] != 1.0 || pg["percent"] != 100.0 {

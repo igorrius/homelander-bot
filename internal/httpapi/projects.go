@@ -113,10 +113,11 @@ type stageMoneyDTO struct {
 // projectProgressDTO is how far the work is: "stages" (done of total, cancelled ones left out) or the team's
 // "percent".
 type projectProgressDTO struct {
-	Kind    string `json:"kind"`
-	Done    int    `json:"done,omitempty"`
-	Total   int    `json:"total,omitempty"`
-	Percent int    `json:"percent"`
+	Kind string `json:"kind"`
+	// Done and Total are there for "stages" only; 0 done is still sent.
+	Done    *int `json:"done,omitempty"`
+	Total   *int `json:"total,omitempty"`
+	Percent int  `json:"percent"`
 }
 
 type projectCollectionDTO struct {
@@ -240,7 +241,7 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 	if pg := d.Progress(); pg != nil {
 		out.Progress = &projectProgressDTO{Kind: "percent", Percent: pg.Percent}
 		if pg.FromStages {
-			out.Progress.Kind, out.Progress.Done, out.Progress.Total = "stages", pg.Done, pg.Total
+			out.Progress.Kind, out.Progress.Done, out.Progress.Total = "stages", &pg.Done, &pg.Total
 		}
 	}
 	if p.ExpensesOn {

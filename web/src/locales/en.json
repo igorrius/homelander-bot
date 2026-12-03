@@ -2478,6 +2478,7 @@
       "open": "Collection is open",
       "openHint": "Residents can say they contributed. One collection at a time per project.",
       "switch": "Collect money from residents",
+      "switchHintOn": "On: residents see the collection, the ways to pay and “I contributed”. Switching it off hides all money again; recorded contributions stay.",
       "switchHint": "Off: residents see no money at all — no amounts, no ways to pay, no “I contributed”. Contributions already recorded stay and come back when it is on again."
     },
     "pay": {

@@ -525,6 +525,8 @@ describe('A project without money', () => {
     renderApp('/my/projects/5/manage')
     const money = await screen.findByTestId('manage-money')
     expect(within(money).getByRole('switch', { name: new RegExp(uk.manage.money.switch) })).toBeChecked()
+    expect(money).toHaveTextContent(uk.manage.money.switchHintOn)
+    expect(money).not.toHaveTextContent(uk.manage.money.switchHint)
     expect(within(money).getByText(uk.manage.pay.title)).toBeInTheDocument()
     expect(screen.getByTestId('counted')).toBeInTheDocument()
   })
