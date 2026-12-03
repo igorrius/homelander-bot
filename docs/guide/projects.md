@@ -454,14 +454,17 @@ House 1 · Execution
 Lights in the entrances and lift halls during power cuts.
 
 Stages: 1 of 2 done  ▓▓▓▓▓░░░░░ 50%
-Collecting now for: Wiring in the entrances
-Collected 5,000 ₴ of 13,000 ₴  ▓▓▓░░░░░░░ 38%
-Contributed: 5 of 50 premises
+Collected 17,000 ₴ of 25,000 ₴  ▓▓▓▓▓▓░░░░ 68%
+Contributed: 12 of 50 premises
 Spent 12,250 ₴
+Collecting now for: Wiring in the entrances — 5,000 ₴ of 13,000 ₴
 How to pay: jar · cash
 [ 💰 I contributed ]  [ More ]
 ```
 
+- **Every amount is the project's**, as on the cabinet's project page: collected (other sources
+  included) of the stages' targets, the premises that contributed, and what was spent. The stage that
+  is collecting now has its own line with its own numbers.
 - **Without a collection** there is no money line, no "Contributed", no ways to pay and no
   **I contributed**: only the progress (and **Spent**, when the project keeps expenses).
 - **While no collection is open**, the project's totals show without a button and without the ways

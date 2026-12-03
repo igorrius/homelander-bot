@@ -122,36 +122,26 @@ func (s *ProjectService) statusWord(loc string, st ProjectStatus) string {
 	return w
 }
 
-// moneyLines are the collection's lines (§4.3: none while it is off) and whether "I contributed" is offered: the
-// open collection's numbers while one is open, the project's totals otherwise.
-func (s *ProjectService) moneyLines(loc, currency string, d ProjectDetail) ([]string, bool) {
+// moneyLines are the collection's lines (§4.3: none while it is off), always the project's totals, as the cabinet's
+// project page shows them (other sources included); open is the line of the stage collecting now ("" for a project
+// without stages, whose totals are its collection), and collecting says whether "I contributed" is offered.
+func (s *ProjectService) moneyLines(loc, currency string, d ProjectDetail) (lines []string, open string, collecting bool) {
 	p := d.Project
 	if !p.CollectionOn {
-		return nil, false
-	}
-	var lines []string
-	collected, contributed := d.Money.Totals.Collected, d.Money.Totals.Contributed
-	var target *int64
-	open := d.Money.Open
-	collecting := open != nil && p.Published() && !p.Status.Finished()
-	if collecting {
-		if !open.Hidden {
-			lines = append(lines, s.t(loc, "notify.projects.status.collectingFor", map[string]any{"Stage": esc(open.Title)}))
-		}
-		sm := d.Money.Stages[open.ID]
-		collected, contributed, target = sm.Collected, sm.Contributed, open.Target
-	} else {
-		for _, st := range d.Stages {
-			if st.Target != nil {
-				t := *st.Target
-				if target != nil {
-					t += *target
-				}
-				target = &t
-			}
-		}
+		return nil, "", false
 	}
 	money := func(v int64) string { return FormatMoney(loc, currency, v) }
+	var target *int64
+	for _, st := range d.Stages {
+		if st.Target != nil {
+			t := *st.Target
+			if target != nil {
+				t += *target
+			}
+			target = &t
+		}
+	}
+	collected := d.Money.Totals.Collected
 	if target != nil && *target > 0 {
 		pct := moneyPercent(collected, *target)
 		lines = append(lines, s.t(loc, "notify.projects.status.collectedOf", map[string]any{"Collected": money(collected), "Target": money(*target)})+
@@ -160,9 +150,19 @@ func (s *ProjectService) moneyLines(loc, currency string, d ProjectDetail) ([]st
 		lines = append(lines, s.t(loc, "notify.projects.status.collected", map[string]any{"Collected": money(collected)}))
 	}
 	if d.Counted > 0 {
-		lines = append(lines, s.I18n.T(loc, "notify.projects.status.contributed", map[string]any{"N": contributed, "Count": d.Counted}, d.Counted))
+		lines = append(lines, s.I18n.T(loc, "notify.projects.status.contributed", map[string]any{"N": d.Money.Totals.Contributed, "Count": d.Counted}, d.Counted))
 	}
-	return lines, collecting
+	st := d.Money.Open
+	collecting = st != nil && p.Published() && !p.Status.Finished()
+	if collecting && !st.Hidden {
+		data := map[string]any{"Stage": esc(st.Title), "Collected": money(d.Money.Stages[st.ID].Collected)}
+		key := "notify.projects.status.collectingFor"
+		if st.Target != nil && *st.Target > 0 {
+			key, data["Target"] = "notify.projects.status.collectingForOf", money(*st.Target)
+		}
+		open = s.t(loc, key, data)
+	}
+	return lines, open, collecting
 }
 
 // payLine names the ways to pay, by kind: the details are in the cabinet.
@@ -209,10 +209,13 @@ func (s *ProjectService) StatusMessage(ctx context.Context, p Project) (OutMessa
 		}
 		body = append(body, s.t(loc, key, data)+"  "+bar(pr.Percent)+" "+strconv.Itoa(pr.Percent)+"%")
 	}
-	money, collecting := s.moneyLines(loc, set.Currency, d)
+	money, open, collecting := s.moneyLines(loc, set.Currency, d)
 	body = append(body, money...)
 	if p.ExpensesOn {
 		body = append(body, s.t(loc, "notify.projects.status.spent", map[string]any{"Spent": FormatMoney(loc, set.Currency, d.SpentTotal)}))
+	}
+	if open != "" {
+		body = append(body, open)
 	}
 	if collecting {
 		if l := s.payLine(loc, p.PayWays); l != "" {

@@ -192,7 +192,8 @@
         },
         "stages": "Stages: {{.Done}} of {{.Total}} done",
         "percent": "Progress",
-        "collectingFor": "Collecting now for: {{.Stage}}",
+        "collectingFor": "Collecting now for: {{.Stage}} — {{.Collected}} collected",
+        "collectingForOf": "Collecting now for: {{.Stage}} — {{.Collected}} of {{.Target}}",
         "collectedOf": "Collected {{.Collected}} of {{.Target}}",
         "collected": "Collected {{.Collected}}",
         "contributed": {

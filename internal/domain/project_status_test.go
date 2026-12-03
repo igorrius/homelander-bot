@@ -135,43 +135,67 @@ func TestStatusMessageWithoutMoney(t *testing.T) {
 	}
 }
 
+// Every money number of the message is the project's, as on the cabinet's project page; the stage collecting now
+// has its own line. Stage 1 collected (with HOA funds) and spent; stage 2 collects: "spent" must not read as more
+// than collected.
 func TestStatusMessageWithCollection(t *testing.T) {
 	s := newStatusEnv(t)
-	on, open, target := true, true, int64(2500000)
+	on, open := true, true
 	ways := []domain.PayWay{{Kind: domain.PayJar, URL: "https://send.example/jar"}, {Kind: domain.PayCash, Text: "To the lead"}}
-	s.update(domain.ProjectInput{CollectionOn: &on, PayWays: &ways})
-	// Two stages, the second one collecting.
-	first, err := s.svc.AddStage(ctx, s.pr.ID, domain.StageInput{Title: ptr("Battery")}, s.lead, act(s.lead))
+	s.update(domain.ProjectInput{CollectionOn: &on, ExpensesOn: &on, PayWays: &ways})
+	first, err := s.svc.AddStage(ctx, s.pr.ID, domain.StageInput{Title: ptr("Battery"), Target: ptr(int64(1200000))}, s.lead, act(s.lead))
 	s.must(err)
-	second, err := s.svc.AddStage(ctx, s.pr.ID, domain.StageInput{Title: ptr("Wiring <b>"), Target: &target, CollectionOpen: &open}, s.lead, act(s.lead))
+	flat1, flat2 := s.apt(s.house, 1), s.apt(s.house, 2)
+	record := func(in domain.ContributionInput) {
+		t.Helper()
+		in.Way = domain.PayCash
+		_, err := s.svc.Record(ctx, s.pr.ID, in, s.money, act(s.money))
+		s.must(err)
+	}
+	record(domain.ContributionInput{StageID: first.ID, PremiseID: &flat2, Amount: 700000})
+	record(domain.ContributionInput{StageID: first.ID, OtherName: "HOA funds", Amount: 500000})
+	_, err = s.svc.AddExpense(ctx, s.pr.ID, domain.ExpenseInput{StageID: first.ID, What: "Battery", Amount: 1225000, Day: "2026-11-27"}, s.f().admin, act(s.f().admin))
 	s.must(err)
 	_, err = s.svc.UpdateStage(ctx, s.pr.ID, first.ID, domain.StageInput{Status: ptr(domain.ProjectDone)}, s.lead, act(s.lead))
 	s.must(err)
-	flat := s.apt(s.house, 1)
-	_, err = s.svc.Record(ctx, s.pr.ID, domain.ContributionInput{StageID: second.ID, PremiseID: &flat, Amount: 1840000, Way: domain.PayCash},
-		s.money, act(s.money))
+	second, err := s.svc.AddStage(ctx, s.pr.ID, domain.StageInput{Title: ptr("Wiring <b>"), Target: ptr(int64(1300000)), CollectionOpen: &open}, s.lead, act(s.lead))
 	s.must(err)
+	record(domain.ContributionInput{StageID: second.ID, PremiseID: &flat1, Amount: 500000})
 	m := s.message()
 	want := "🏗 <b>Cameras</b>\nthe whole community · Idea\nTwo cameras over the yard\n\n" +
 		"Stages: 1 of 2 done  ▓▓▓▓▓░░░░░ 50%\n" +
-		"Collecting now for: Wiring &lt;b&gt;\n" +
-		"Collected 18,400\u00a0₴ of 25,000\u00a0₴  ▓▓▓▓▓▓▓░░░ 73%\n" +
-		"Contributed: 1 of 10 premises\n" +
+		"Collected 17,000\u00a0₴ of 25,000\u00a0₴  ▓▓▓▓▓▓░░░░ 68%\n" +
+		"Contributed: 2 of 10 premises\n" +
+		"Spent 12,250\u00a0₴\n" +
+		"Collecting now for: Wiring &lt;b&gt; — 5,000\u00a0₴ of 13,000\u00a0₴\n" +
 		"How to pay: jar · cash"
 	if m.Text != want {
 		t.Fatalf("text =\n%s\nwant\n%s", m.Text, want)
+	}
+	// The same totals as the cabinet's project page.
+	d, err := s.svc.Get(ctx, s.pr.ID, s.resident)
+	s.must(err)
+	if d.Money.Totals.Collected != 1700000 || d.Money.Totals.Contributed != 2 || d.SpentTotal != 1225000 {
+		t.Fatalf("cabinet totals = %+v, spent %d", d.Money.Totals, d.SpentTotal)
 	}
 	link := "https://t.me/test_bot?start=project_" + itoa(s.pr.ID)
 	if b := buttons(m); len(b) != 2 || b[0] != "💰 I contributed → "+link || b[1] != "More → "+link {
 		t.Fatalf("buttons = %v", b)
 	}
-	// The collection closes: the project's totals, no ways to pay, no button.
+	// A stage without a target says what it collected.
+	_, err = s.svc.UpdateStage(ctx, s.pr.ID, second.ID, domain.StageInput{Target: ptr(int64(0))}, s.lead, act(s.lead))
+	s.must(err)
+	if m = s.message(); !strings.Contains(m.Text, "Collecting now for: Wiring &lt;b&gt; — 5,000\u00a0₴ collected\n") ||
+		!strings.Contains(m.Text, "Collected 17,000\u00a0₴ of 12,000\u00a0₴") {
+		t.Fatalf("no stage target:\n%s", m.Text)
+	}
+	// The collection closes: the same totals, no stage line, no ways to pay, no button.
 	closed := false
 	_, err = s.svc.UpdateStage(ctx, s.pr.ID, second.ID, domain.StageInput{CollectionOpen: &closed}, s.lead, act(s.lead))
 	s.must(err)
 	m = s.message()
 	if strings.Contains(m.Text, "How to pay") || strings.Contains(m.Text, "Collecting now") || len(buttons(m)) != 1 ||
-		!strings.Contains(m.Text, "Collected 18,400\u00a0₴ of 25,000\u00a0₴") {
+		!strings.Contains(m.Text, "Collected 17,000\u00a0₴ of 12,000\u00a0₴") || !strings.Contains(m.Text, "Spent 12,250\u00a0₴") {
 		t.Fatalf("closed collection:\n%s\n%v", m.Text, buttons(m))
 	}
 	// Done: the final state keeps the numbers, the sign and More.
@@ -179,6 +203,17 @@ func TestStatusMessageWithCollection(t *testing.T) {
 	m = s.message()
 	if !strings.Contains(m.Text, "· ✅ Done") || len(buttons(m)) != 1 || strings.Contains(m.Text, "How to pay") {
 		t.Fatalf("final:\n%s\n%v", m.Text, buttons(m))
+	}
+}
+
+// A project without stages: its own collection is the project's, so there is no stage line.
+func TestStatusMessageCollectionWithoutStages(t *testing.T) {
+	s := newStatusEnv(t)
+	on, open, target := true, true, int64(4800000)
+	s.update(domain.ProjectInput{CollectionOn: &on, Collection: &domain.StageInput{Target: &target, CollectionOpen: &open}})
+	m := s.message()
+	if strings.Contains(m.Text, "Collecting now") || !strings.Contains(m.Text, "Collected 0\u00a0₴ of 48,000\u00a0₴  ░░░░░░░░░░ 0%") || len(buttons(m)) != 2 {
+		t.Fatalf("text =\n%s\n%v", m.Text, buttons(m))
 	}
 }
 

@@ -194,7 +194,8 @@
         },
         "stages": "Етапи: виконано {{.Done}} з {{.Total}}",
         "percent": "Хід робіт",
-        "collectingFor": "Зараз збираємо на: {{.Stage}}",
+        "collectingFor": "Зараз збираємо на: {{.Stage}} — зібрано {{.Collected}}",
+        "collectingForOf": "Зараз збираємо на: {{.Stage}} — {{.Collected}} з {{.Target}}",
         "collectedOf": "Зібрано {{.Collected}} з {{.Target}}",
         "collected": "Зібрано {{.Collected}}",
         "contributed": {
