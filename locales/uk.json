@@ -234,8 +234,8 @@
           "iban": "IBAN",
           "purpose": "Призначення"
         },
-        "suggested": "Рекомендовано для {{.Premise}}: {{.Suggested}} · внесено {{.Contributed}}",
-        "suggestedOnly": "Рекомендовано для {{.Premise}}: {{.Suggested}}",
+        "suggested": "{{.Premise}}: рекомендовано {{.Suggested}} · внесено {{.Contributed}}",
+        "suggestedOnly": "{{.Premise}}: рекомендовано {{.Suggested}}",
         "contributedBy": "{{.Premise}}: внесено {{.Contributed}}",
         "mine": "Ваші внески",
         "state": {
@@ -247,7 +247,7 @@
         "poll": "📊 Опитування: «{{.Question}}»",
         "vote": "📊 Голосувати: {{.Question}}",
         "withdraw": "↩️ Відкликати {{.Amount}} ({{.Premise}})",
-        "withdrawAsk": "Відкликати ваш внесок {{.Amount}} за {{.Premise}}? Команда не отримає його на підтвердження.",
+        "withdrawAsk": "Відкликати ваш внесок {{.Amount}} ({{.Premise}})? Команда не отримає його на підтвердження.",
         "withdrawYes": "Так, відкликати",
         "withdrawNo": "Ні",
         "withdrawn": "Відкликано.",
@@ -258,7 +258,11 @@
         "openCollection": "🔓 Відкрити збір",
         "closeCollection": "🔒 Закрити збір",
         "cabinet": "🌐 Відкрити в кабінеті",
-        "list": "◀ Усі проєкти"
+        "list": "◀ Усі проєкти",
+        "toConfirm": "⏳ Підтвердити ({{.N}})",
+        "queueLeft": "Чекають підтвердження в цьому проєкті: {{.N}}",
+        "next": "⏳ Наступний ({{.N}})",
+        "nothingToConfirm": "Нічого не чекає підтвердження."
       },
       "dlg": {
         "title": {

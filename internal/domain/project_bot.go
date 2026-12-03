@@ -363,6 +363,10 @@ func (s *ProjectService) card(ctx context.Context, u User, loc string, id int64)
 		}
 	}
 	kb = append(kb, voteRows...)
+	if p.CollectionOn && d.Money.Totals.PendingCount > 0 && acc.Can(p, OpProjectMoney) == nil {
+		kb = append(kb, []LinkButton{{Text: s.t(loc, "notify.projects.card.toConfirm", map[string]any{"N": d.Money.Totals.PendingCount}),
+			Data: projButton("q", p.ID)}})
+	}
 	kb = append(kb, s.teamRows(loc, d)...)
 	kb = append(kb, []LinkButton{{Text: s.t(loc, "notify.projects.card.cabinet", nil), Data: projButton("k", p.ID)},
 		{Text: s.t(loc, "notify.projects.card.list", nil), Data: projButton("l")}})
@@ -552,6 +556,8 @@ func (s *ProjectService) onProjectButton(ctx context.Context, messenger, fromExt
 		return s.loginLink(ctx, messenger, fromExternalID, u, loc, b.ProjectID)
 	case "w", "W":
 		return s.withdraw(ctx, u, loc, b, b.Op == "w")
+	case "q":
+		return s.queueView(ctx, u, loc, b.ProjectID)
 	}
 	s.dialogMu.Lock()
 	defer s.dialogMu.Unlock()
@@ -559,4 +565,71 @@ func (s *ProjectService) onProjectButton(ctx context.Context, messenger, fromExt
 		return s.beginDialog(ctx, messenger, fromExternalID, messageID, u, loc, dialogCodes[b.Code], b.ProjectID)
 	}
 	return s.pressDialog(ctx, messenger, fromExternalID, messageID, u, loc, b)
+}
+
+// pendingOf is the project's pending contributions, oldest first: the first one and how many there are.
+func (s *ProjectService) pendingOf(ctx context.Context, projectID int64) (*Contribution, int, error) {
+	list, n, err := s.R.Contributions.List(ctx, ContributionFilter{ProjectID: projectID, States: []ContributionState{ContribPending},
+		OldestFirst: true, Limit: 1})
+	if err != nil || len(list) == 0 {
+		return nil, n, err
+	}
+	return &list[0], n, nil
+}
+
+// queueView is the card's To confirm: the project's oldest pending contribution with step 2's Confirm / Reject, so a
+// decision here is the same as under the team's notification (the resident's result, the other messages closed).
+// The Money tick or an admin, as the cabinet's To confirm.
+func (s *ProjectService) queueView(ctx context.Context, u User, loc string, pid int64) (ButtonReply, error) {
+	toCard := func(key string) (ButtonReply, error) {
+		m, err := s.card(ctx, u, loc, pid)
+		return cardReply(m, s.t(loc, key, nil)), err
+	}
+	p, _, err := s.authorize(ctx, pid, u, OpProjectMoney)
+	if err == nil {
+		err = moneyOn(p)
+	}
+	switch {
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrForbidden), errors.Is(err, ErrProjectFinished), errors.Is(err, ErrCollectionOff):
+		return toCard("notify.projects.bot.noAccess")
+	case err != nil:
+		return ButtonReply{}, err
+	}
+	c, n, err := s.pendingOf(ctx, pid)
+	if err != nil {
+		return ButtonReply{}, err
+	}
+	if c == nil {
+		return toCard("notify.projects.card.nothingToConfirm")
+	}
+	text, err := s.teamText(ctx, loc, p, *c)
+	if err != nil {
+		return ButtonReply{}, err
+	}
+	return ButtonReply{Text: text + "\n\n" + s.t(loc, "notify.projects.card.queueLeft", map[string]any{"N": n}),
+		Keyboard: [][]LinkButton{{{Text: s.t(loc, "notify.projects.contribution.confirm", nil), Data: contribButton("c", c.ID)},
+			{Text: s.t(loc, "notify.projects.contribution.reject", nil), Data: contribButton("r", c.ID)}},
+			{{Text: s.t(loc, "notify.projects.card.back", nil), Data: projButton("o", pid)}}}}, nil
+}
+
+// queueNav is the row under a decided contribution: the next one waiting in the project for someone who may confirm,
+// and the project's card (a published project only).
+func (s *ProjectService) queueNav(ctx context.Context, loc string, p Project, u User) ([][]LinkButton, error) {
+	row := []LinkButton{}
+	if _, _, err := s.authorize(ctx, p.ID, u, OpProjectMoney); err == nil && p.CollectionOn {
+		_, n, err := s.pendingOf(ctx, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			row = append(row, LinkButton{Text: s.t(loc, "notify.projects.card.next", map[string]any{"N": n}), Data: projButton("q", p.ID)})
+		}
+	}
+	if p.Published() {
+		row = append(row, LinkButton{Text: s.t(loc, "notify.projects.card.back", nil), Data: projButton("o", p.ID)})
+	}
+	if len(row) == 0 {
+		return [][]LinkButton{}, nil
+	}
+	return [][]LinkButton{row}, nil
 }

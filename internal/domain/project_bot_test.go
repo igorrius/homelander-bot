@@ -73,7 +73,9 @@ func (b *botEnv) press(chat, data string) domain.ButtonReply {
 }
 
 // nbsp makes FormatMoney's no-break spaces plain, so the tests read as the texts look.
-func nbsp(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "\u00a0", " "), "\u202f", " ") }
+func nbsp(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "\u00a0", " "), "\u202f", " ")
+}
 
 func normReply(r domain.ButtonReply) domain.ButtonReply {
 	r.Text, r.Toast = nbsp(r.Text), nbsp(r.Toast)
@@ -199,7 +201,7 @@ func TestProjectBotCard(t *testing.T) {
 	b := newBotEnv(t)
 	r := b.card("9021")
 	for _, want := range []string{"🏗 <b>Cameras</b>", "Зібрано 0 ₴ з 1 000 ₴", "Долучилися: 0 з 10", "<b>Як оплатити</b>",
-		`<a href="https://send.monobank.ua/jar/demo">`, "<code>UA213223130000026007233566001</code>", "Рекомендовано для 1, кв. 1: 100 ₴",
+		`<a href="https://send.monobank.ua/jar/demo">`, "<code>UA213223130000026007233566001</code>", "1, кв. 1: рекомендовано 100 ₴",
 		"Витрачено 0 ₴"} {
 		if !strings.Contains(r.Text, want) {
 			t.Errorf("resident card lacks %q:\n%s", want, r.Text)
@@ -278,6 +280,99 @@ func (b *botEnv) mustOnlyPending() int64 {
 		b.t.Fatalf("pending = %d", len(list))
 	}
 	return list[0].ID
+}
+
+// The card's To confirm: the pending contributions one by one with step 2's Confirm / Reject, for the Money tick and
+// admins; a decision there is the same as under the notification.
+func TestProjectBotToConfirm(t *testing.T) {
+	b := newBotEnv(t)
+	c1, err := b.submit(b.two, 30000)
+	b.must(err)
+	c2, err := b.submit(b.resident, 50000)
+	b.must(err)
+	// Who sees the button: the Money tick and admins; not the Project tick (sees the line only) nor residents.
+	if btn(b.card("9011").Keyboard, "Підтвердити (2)") != "prj:q:"+b.pid || btn(b.card("9001").Keyboard, "Підтвердити (2)") == "" {
+		t.Fatalf("money/admin card:\n%s", btnTexts(b.card("9011").Keyboard))
+	}
+	if !strings.Contains(b.card("9013").Text, "Чекають підтвердження: 2") || btn(b.card("9013").Keyboard, "Підтвердити (") != "" ||
+		btn(b.card("9023").Keyboard, "Підтвердити (") != "" {
+		t.Error("lead / resident got the button")
+	}
+	// The oldest first, with step 2's buttons.
+	r := b.press("9011", "prj:q:"+b.pid)
+	if !strings.Contains(r.Text, "1, кв. 2: 300 ₴") || !strings.Contains(r.Text, "Чекають підтвердження в цьому проєкті: 2") ||
+		btn(r.Keyboard, "Підтвердити") != "prc:c:"+itoa(c1.ID) || btn(r.Keyboard, "Відхилити") != "prc:r:"+itoa(c1.ID) {
+		t.Fatalf("queue:\n%s", rendered(r.Text, r.Keyboard))
+	}
+	r = b.press("9011", btn(r.Keyboard, "Підтвердити"))
+	if !strings.Contains(r.Text, "Підтвердив") || btn(r.Keyboard, "Наступний (1)") != "prj:q:"+b.pid {
+		t.Fatalf("confirmed:\n%s", rendered(r.Text, r.Keyboard))
+	}
+	if got, _ := b.r.Contributions.Get(ctx, c1.ID); got.State != domain.ContribConfirmed || *got.ConfirmedBy != b.money.ID {
+		t.Errorf("c1 = %+v", got)
+	}
+	// The resident got the result, as from the notification.
+	if res := b.outboxTo("9023"); len(res) != 1 || !strings.Contains(res[0].Msg.Text, "підтверджено") {
+		t.Errorf("resident result = %+v", res)
+	}
+	// The next one: Reject asks for the reason; the text rejects it and the message shows the outcome.
+	r = b.press("9011", btn(r.Keyboard, "Наступний"))
+	r = b.press("9011", btn(r.Keyboard, "Відхилити"))
+	if !strings.Contains(r.Text, "причину") {
+		t.Fatalf("reject:\n%s", r.Text)
+	}
+	if !b.text("9011", "No such payment") {
+		t.Fatal("reason not taken")
+	}
+	if got, _ := b.r.Contributions.Get(ctx, c2.ID); got.State != domain.ContribRejected || got.Reason != "No such payment" {
+		t.Errorf("c2 = %+v", got)
+	}
+	// The message the reason was asked under becomes the outcome; the "Rejected" answer offers the way on.
+	var edited, answered bool
+	for _, it := range b.outboxTo("9011") {
+		edited = edited || (it.Msg.Edit == "100" && strings.Contains(it.Msg.Text, "Відхилив") && len(it.Msg.Keyboard) == 0)
+		answered = answered || (strings.HasPrefix(it.Msg.Text, "Відхилено.") && btn(it.Msg.Keyboard, "До проєкту") != "")
+	}
+	if !edited || !answered {
+		t.Errorf("edited %v, answered %v: %+v", edited, answered, b.outboxTo("9011"))
+	}
+	if res := b.outboxTo("9021"); len(res) != 1 || !strings.Contains(res[0].Msg.Text, "No such payment") {
+		t.Errorf("resident result = %+v", res)
+	}
+	// Nothing left: the card without the button, a late press says so.
+	if btn(b.card("9011").Keyboard, "Підтвердити (") != "" {
+		t.Error("button with nothing pending")
+	}
+	if r := b.press("9011", "prj:q:"+b.pid); r.Toast != "Нічого не чекає підтвердження." {
+		t.Errorf("empty queue = %+v", r)
+	}
+	// Decided by someone else in the meantime: a press shows the outcome, nothing changes.
+	c3, err := b.submit(b.two, 10000)
+	b.must(err)
+	r = b.press("9011", "prj:q:"+b.pid)
+	_, err = b.svc.Confirm(ctx, b.pr.ID, c3.ID, b.admin, act(b.admin))
+	b.must(err)
+	if r := b.press("9011", btn(r.Keyboard, "Відхилити")); !strings.Contains(r.Text, "Підтвердив(ла) Admin") ||
+		btn(r.Keyboard, "Відхилити") != "" {
+		t.Errorf("stale:\n%s", rendered(r.Text, r.Keyboard))
+	}
+	if got, _ := b.r.Contributions.Get(ctx, c3.ID); got.State != domain.ContribConfirmed {
+		t.Errorf("c3 = %s", got.State)
+	}
+	// The permission goes: the queue and a kept Confirm button are refused.
+	c4, err := b.submit(b.two, 10000)
+	b.must(err)
+	r = b.press("9011", "prj:q:"+b.pid)
+	b.team(b.pr.ID, domain.TeamMember{UserID: b.work.ID, Perms: domain.ProjectPerms{Work: true}})
+	if r := b.press("9011", btn(r.Keyboard, "Підтвердити")); r.Toast != "У вас більше немає доступу до цього." {
+		t.Errorf("lost, confirm = %+v", r)
+	}
+	if r := b.press("9011", "prj:q:"+b.pid); r.Toast != "У вас більше немає доступу до цього." {
+		t.Errorf("lost, queue = %+v", r)
+	}
+	if got, _ := b.r.Contributions.Get(ctx, c4.ID); got.State != domain.ContribPending {
+		t.Errorf("c4 = %s", got.State)
+	}
 }
 
 func TestProjectBotDeepLinkAndCabinet(t *testing.T) {
@@ -371,7 +466,7 @@ func TestProjectBotContribute(t *testing.T) {
 	}
 	// Withdraw asks first.
 	r = b.press("9023", "prj:w:"+b.pid+":"+itoa(list[0].ID))
-	if !strings.Contains(r.Text, "Відкликати ваш внесок 1 250,50 ₴") {
+	if !strings.Contains(r.Text, "Відкликати ваш внесок 1 250,50 ₴ (1, кв. 2)?") {
 		t.Fatalf("withdraw ask:\n%s", r.Text)
 	}
 	r = b.press("9023", btn(r.Keyboard, "Так"))

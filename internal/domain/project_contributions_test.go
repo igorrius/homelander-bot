@@ -508,8 +508,9 @@ func TestContributionBot(t *testing.T) {
 	if res := m.outboxTo("9021"); len(res) != 1 || !strings.Contains(res[0].Msg.Text, "No such payment in the jar") {
 		t.Errorf("resident result = %+v", res)
 	}
-	// A late press shows the outcome.
-	if r = press("9011", "c", c.ID); len(r.Keyboard) != 0 || !strings.Contains(r.Text, "Відхилив") {
+	// A late press shows the outcome: no Confirm / Reject any more, only the way back to the project.
+	if r = press("9011", "c", c.ID); btn(r.Keyboard, "Підтвердити") != "" || btn(r.Keyboard, "Відхилити") != "" ||
+		btn(r.Keyboard, "До проєкту") == "" || !strings.Contains(r.Text, "Відхилив") {
 		t.Errorf("stale press = %+v", r)
 	}
 	// Confirm from the bot.

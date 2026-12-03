@@ -80,6 +80,7 @@ type dialogData struct {
 //
 //	l                      the list of projects
 //	o:<pid>                the project's card
+//	q:<pid>                the oldest contribution of the project waiting for confirmation (To confirm)
 //	k:<pid>                a one-time login link to the project's cabinet page
 //	w:<pid>:<cid>          ask before withdrawing one's own pending contribution; W:<pid>:<cid> withdraws it
 //	d:<code>:<pid>         start a dialog (codes in dialogCodes)
@@ -129,7 +130,7 @@ func parseProjButton(data string) (projPress, bool) {
 	switch b.Op {
 	case "l":
 		return b, len(f) == 1
-	case "o", "k":
+	case "o", "k", "q":
 		b.ProjectID, ok1 = num(1)
 		return b, ok1 && len(f) == 2
 	case "w", "W":

@@ -254,7 +254,11 @@
         "openCollection": "🔓 Open collection",
         "closeCollection": "🔒 Close collection",
         "cabinet": "🌐 Open in cabinet",
-        "list": "◀ All projects"
+        "list": "◀ All projects",
+        "toConfirm": "⏳ To confirm ({{.N}})",
+        "queueLeft": "Waiting for confirmation in this project: {{.N}}",
+        "next": "⏳ Next ({{.N}})",
+        "nothingToConfirm": "Nothing is waiting for confirmation."
       },
       "dlg": {
         "title": {

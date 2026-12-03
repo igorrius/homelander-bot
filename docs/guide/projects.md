@@ -568,7 +568,11 @@ Your contributions
   text you can copy with a tap.
 - **Your contributions:** the newest five "I contributed" with their states, and **Withdraw** for each
   one still waiting (it asks first).
-- **Waiting for confirmation: N** shows to the Money and Project ticks and admins.
+- **Waiting for confirmation: N** shows to the Money and Project ticks and admins. The Money tick and
+  admins also get **⏳ To confirm (N)**: the project's waiting contributions one by one, oldest first,
+  with the same **✅ Confirm** and **❌ Reject** as the [notification](#confirming) (Reject asks for the
+  reason), then **⏳ Next** or back to the card. A decision there is the same as anywhere else: the
+  resident gets the result and the other team members' messages show the outcome.
 - A [linked poll](#what-a-project-holds) shows with **📊 Vote** while it is open: it sends a fresh ballot.
 - **Open in cabinet** sends a one-time login link to the project's page at that moment.
 
@@ -595,6 +599,7 @@ answers "You no longer have access to this."
 
 | Button | Who | The dialog |
 |---|---|---|
+| **⏳ To confirm (N)** | Money, admins, while contributions wait | The waiting contributions one by one with **Confirm** / **Reject**, as described [above](#the-card). |
 | **➕ Record contribution** | Money, while the project collects | The premise: type its number and pick it from the matches (the whole community), or **Other source** and its name → the amount → how it was paid → the date (**Today**, **Yesterday** or typed like `03.12`) → **Save**. Confirmed at once. |
 | **🧾 Add expense** | Money, Project, while it keeps expenses | Photos or PDFs of the receipt (up to 5, then **Done**) or **No file** → the amount → what it was → the stage, asked only when it is not clear (the stage collecting now, or the only one not finished) → **Save**. Dated today. |
 | **✅ Close stage** | Work, Project | The stage (asked only when several are not done) → photos or acts (up to 10, then **Done**, or **Skip**) → a note or **Skip** → **Close the stage**: the stage is Done with its closing record. |
