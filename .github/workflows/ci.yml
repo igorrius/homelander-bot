@@ -20,7 +20,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which jobs this pull request needs. A pull request that changes only the docs (docs/, the
+  # README files) skips go, web, docker and layout: none of them reads those files, and the Docs
+  # workflow builds the site. The layout check runs only when something it shows can change. A
+  # skipped required job counts as passed. Called from the release workflow, everything runs.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      layout: ${{ steps.diff.outputs.layout }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # no step needs the token in git config
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$EVENT" != pull_request ]]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "layout=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$BASE"
+          files=$(git diff --name-only "$BASE" HEAD)
+          echo "$files"
+          code=false
+          layout=false
+          # Anything but docs/ and the top-level Markdown files is code.
+          grep -qvE '^(docs/|[^/]+\.md$)' <<<"$files" && code=true
+          grep -qE '^(web/|internal/|cmd/|locales/|scripts/layout-check\.mjs$|go\.(mod|sum)$|package(-lock)?\.json$|Makefile$|\.github/workflows/ci\.yml$)' <<<"$files" && layout=true
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "layout=$layout" >> "$GITHUB_OUTPUT"
+          echo "code=$code layout=$layout"
+
   go:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,6 +76,8 @@ jobs:
         run: go test -run TestLocaleFilesHaveSameKeys ./internal/i18n/
 
   web:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -61,6 +101,8 @@ jobs:
   # at the same time. Fails when a page scrolls sideways or something sticks out of its card. The
   # screenshots are kept as an artifact to look at.
   layout:
+    needs: changes
+    if: needs.changes.outputs.layout == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,7 +148,8 @@ jobs:
   # COPY source, a base image older than go.mod, the arm64 build. Runs alongside
   # them rather than after, so it does not add to the wait.
   docker:
-    if: github.event_name == 'pull_request' || inputs.docker
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && (github.event_name == 'pull_request' || inputs.docker)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
