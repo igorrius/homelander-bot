@@ -183,11 +183,28 @@ func (s *ProjectService) outcomeText(ctx context.Context, loc string, c Contribu
 
 func (s *ProjectService) url(path string) string { return strings.TrimRight(s.PublicURL, "/") + path }
 
-// teamKeyboard is Confirm / Reject and a link to the cabinet's queue.
-func (s *ProjectService) teamKeyboard(loc string, c Contribution) [][]LinkButton {
+// Where the people who confirm a project's contributions keep their queue: the team in the cabinet, the admins
+// (a project without a Money member) in the admin panel (owner, 2026-12-03).
+const (
+	teamQueuePath  = "/my/projects?tab=queue"
+	adminQueuePath = "/admin/modules/projects?tab=queue"
+)
+
+// queuePath is the To confirm a project's "I contributed" waits in: the admin panel's when it has no active Money
+// member, the cabinet's otherwise.
+func (s *ProjectService) queuePath(ctx context.Context, p Project) (string, error) {
+	money, err := s.moneyMembers(ctx, p)
+	if err != nil || len(money) > 0 {
+		return teamQueuePath, err
+	}
+	return adminQueuePath, nil
+}
+
+// teamKeyboard is Confirm / Reject and a link to the queue at path.
+func (s *ProjectService) teamKeyboard(loc string, c Contribution, path string) [][]LinkButton {
 	kb := [][]LinkButton{{{Text: s.t(loc, "notify.projects.contribution.confirm", nil), Data: contribButton("c", c.ID)},
 		{Text: s.t(loc, "notify.projects.contribution.reject", nil), Data: contribButton("r", c.ID)}}}
-	if u := s.url("/my/projects?tab=queue"); strings.HasPrefix(u, "https://") {
+	if u := s.url(path); strings.HasPrefix(u, "https://") {
 		kb = append(kb, []LinkButton{{Text: s.t(loc, "notify.projects.contribution.queue", nil), URL: u}})
 	}
 	return kb
@@ -238,13 +255,17 @@ func (s *ProjectService) notifyTeam(ctx context.Context, p Project, c Contributi
 	if err != nil {
 		return err
 	}
+	path, err := s.queuePath(ctx, p)
+	if err != nil {
+		return err
+	}
 	for _, u := range people {
 		loc := s.userLoc(ctx, u)
 		text, err := s.teamText(ctx, loc, p, c)
 		if err != nil {
 			return err
 		}
-		if _, err := s.Notifier.SendToUser(ctx, u.ID, OutMessage{Text: text, Keyboard: s.teamKeyboard(loc, c)}, ContributionOriginOf(c.ID)); err != nil {
+		if _, err := s.Notifier.SendToUser(ctx, u.ID, OutMessage{Text: text, Keyboard: s.teamKeyboard(loc, c, path)}, ContributionOriginOf(c.ID)); err != nil {
 			return err
 		}
 	}
@@ -420,7 +441,11 @@ func (s *ProjectService) OnButton(ctx context.Context, messenger, fromExternalID
 			return ButtonReply{}, err
 		}
 		text, err := s.teamText(ctx, loc, p, c)
-		return ButtonReply{Text: text, Keyboard: s.teamKeyboard(loc, c)}, err
+		if err != nil {
+			return ButtonReply{}, err
+		}
+		path, err := s.queuePath(ctx, p)
+		return ButtonReply{Text: text, Keyboard: s.teamKeyboard(loc, c, path)}, err
 	}
 }
 

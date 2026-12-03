@@ -69,14 +69,17 @@ func TestProjectsWithoutMoney(t *testing.T) {
 	if !strings.Contains(pub, "Cameras in the yard") || strings.Contains(pub, "123.45") || strings.Contains(pub, "monobank") || !strings.Contains(pub, `"collection":false`) {
 		t.Errorf("projects.list without money = %s", pub)
 	}
-	if r := rg.do("GET", rg.contrib(""), nil, rg.admin, ""); r.Code != 409 || !strings.Contains(r.Body.String(), "collection_off") {
+	if r := rg.do("GET", rg.path("/contributions"), nil, rg.admin, ""); r.Code != 409 || !strings.Contains(r.Body.String(), "collection_off") {
 		t.Errorf("contributions list while off = %d %s", r.Code, r.Body)
 	}
 	if r := rg.do("POST", rg.cab("/contribute"), map[string]any{"amount": 500, "way": "jar"}, rg.home, ""); r.Code != 422 {
 		t.Errorf("contribute while off = %d %s", r.Code, r.Body)
 	}
 
-	// Progress: the stage counts.
+	// Progress: the stage counts, also while none is done ("0 of 1", never "of 1").
+	if pg, _ := rg.do("GET", rg.cab(""), nil, rg.resident, "").json()["progress"].(map[string]any); pg == nil || pg["done"] != 0.0 || pg["total"] != 1.0 {
+		t.Errorf("progress before any stage is done = %v", pg)
+	}
 	rg.do("PATCH", rg.cab(fmt.Sprintf("/stages/%d", rg.stage)), map[string]any{"status": "done"}, rg.work, "")
 	p := rg.do("GET", rg.cab(""), nil, rg.resident, "").json()
 	if pg, _ := p["progress"].(map[string]any); pg == nil || pg["kind"] != "stages" || pg["done"] != 1.0 || pg["total"] != 1.0 || pg["percent"] != 100.0 {
@@ -84,7 +87,7 @@ func TestProjectsWithoutMoney(t *testing.T) {
 	}
 
 	// Back on: the money is there again.
-	r = rg.do("PATCH", rg.cab(""), map[string]any{"collectionOn": true}, rg.admin, "")
+	r = rg.do("PATCH", rg.path(""), map[string]any{"collectionOn": true}, rg.admin, "")
 	if b := r.Body.String(); r.Code != 200 || !strings.Contains(b, `"collected":12345`) || !strings.Contains(b, "monobank") {
 		t.Errorf("switched on = %d %s", r.Code, b)
 	}

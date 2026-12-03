@@ -636,8 +636,8 @@ func (s *ProjectService) AdminList(ctx context.Context, tab string, u User, limi
 	return out, total, err
 }
 
-// Mine returns the projects u manages: every project for an admin, the projects of
-// their teams for anyone else; drafts included, newest first.
+// Mine returns the projects of u's teams, drafts included, newest first: the cabinet's My projects. Admins
+// manage every project in the admin panel (AdminList), not here (owner, 2026-12-03).
 func (s *ProjectService) Mine(ctx context.Context, u User) ([]ProjectDetail, error) {
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return nil, err
@@ -645,16 +645,13 @@ func (s *ProjectService) Mine(ctx context.Context, u User) ([]ProjectDetail, err
 	if u.Status != StatusActive {
 		return []ProjectDetail{}, nil
 	}
-	f := ProjectFilter{}
-	if !u.IsAdmin {
-		teams, err := s.R.Projects.TeamOf(ctx, u.ID)
-		if err != nil {
-			return nil, err
-		}
-		f.IDs = []int64{}
-		for id := range teams {
-			f.IDs = append(f.IDs, id)
-		}
+	teams, err := s.R.Projects.TeamOf(ctx, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	f := ProjectFilter{IDs: []int64{}}
+	for id := range teams {
+		f.IDs = append(f.IDs, id)
 	}
 	list, _, err := s.R.Projects.List(ctx, f)
 	if err != nil {

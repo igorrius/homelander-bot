@@ -18,7 +18,7 @@ type projectRig struct {
 	*apiEnv
 	admin, money, work, lead, resident, outsider string // session tokens
 	leadUser                                     domain.User
-	workID                                       int64
+	workID, adminID                              int64
 	id, stage                                    int64
 }
 
@@ -27,7 +27,8 @@ type projectRig struct {
 func newProjectRig(t *testing.T) *projectRig {
 	e := newAPIEnv(t)
 	rg := &projectRig{apiEnv: e}
-	rg.admin = e.login(e.mkUser("+380500000001", admin))
+	adminU := e.mkUser("+380500000001", admin)
+	rg.admin, rg.adminID = e.login(adminU), adminU.ID
 	moneyU := e.mkUser("+380500000002", func(u *domain.User) { u.FirstName, u.LastName = "Olena", "Moneyova" })
 	workU := e.mkUser("+380500000003", func(u *domain.User) { u.FirstName, u.LastName = "Petro", "Workenko" })
 	rg.leadUser = e.mkUser("+380500000004", func(u *domain.User) { u.FirstName, u.LastName = "Iryna", "Leadenko" })
@@ -78,12 +79,16 @@ func (rg *projectRig) publish() {
 
 func TestProjectsDraftsStayWithTheTeam(t *testing.T) {
 	rg := newProjectRig(t)
-	for name, tok := range map[string]string{"admin": rg.admin, "money": rg.money, "work": rg.work, "lead": rg.lead} {
+	for name, tok := range map[string]string{"money": rg.money, "work": rg.work, "lead": rg.lead} {
 		if r := rg.do("GET", rg.cab(""), nil, tok, ""); r.Code != 200 {
 			t.Errorf("draft by %s = %d", name, r.Code)
 		}
 	}
-	for name, tok := range map[string]string{"resident": rg.resident, "outsider": rg.outsider} {
+	// An admin outside the team sees the draft in the admin panel, not in the cabinet (owner, 2026-12-03).
+	if r := rg.do("GET", rg.path(""), nil, rg.admin, ""); r.Code != 200 {
+		t.Errorf("draft in the admin panel = %d", r.Code)
+	}
+	for name, tok := range map[string]string{"resident": rg.resident, "outsider": rg.outsider, "admin in the cabinet": rg.admin} {
 		if r := rg.do("GET", rg.cab(""), nil, tok, ""); r.Code != 404 {
 			t.Errorf("draft by %s = %d", name, r.Code)
 		}
@@ -96,7 +101,7 @@ func TestProjectsDraftsStayWithTheTeam(t *testing.T) {
 	if r.Code != 200 || r.json()["total"].(float64) != 1 || r.json()["managesAny"] != true {
 		t.Errorf("work mine = %d %s", r.Code, r.Body)
 	}
-	if r := rg.do("GET", "/api/v1/projects?tab=mine", nil, rg.admin, ""); r.json()["total"].(float64) != 2 {
+	if r := rg.do("GET", "/api/v1/projects?tab=mine", nil, rg.admin, ""); r.json()["total"].(float64) != 0 || r.json()["managesAny"] != false {
 		t.Errorf("admin mine = %s", r.Body)
 	}
 	rg.publish()
@@ -109,7 +114,7 @@ func TestProjectsDraftsStayWithTheTeam(t *testing.T) {
 	}
 }
 
-// Every cabinet write, by every kind of person (§8, §14).
+// Every management write, by every kind of person (§8, §14): the team in the cabinet, admins in the admin panel.
 func TestProjectsPermissionMatrix(t *testing.T) {
 	rg := newProjectRig(t)
 	rg.publish()
@@ -120,14 +125,15 @@ func TestProjectsPermissionMatrix(t *testing.T) {
 	}
 	stage := fmt.Sprintf("/stages/%d", rg.stage)
 	calls := []call{
-		{"edit details", "PATCH", "", map[string]any{"summary": "new"}, []string{"admin", "lead"}},
-		{"set status", "PATCH", "", map[string]any{"status": "preparation"}, []string{"admin", "lead"}},
-		{"collection", "PATCH", "", map[string]any{"payWays": []map[string]any{{"kind": "cash", "text": "to the committee"}}}, []string{"admin", "lead"}},
-		{"stage status", "PATCH", stage, map[string]any{"status": "execution"}, []string{"admin", "lead", "work"}},
-		{"stage title", "PATCH", stage, map[string]any{"title": "Poles and cables"}, []string{"admin", "lead"}},
-		{"add stage", "POST", "/stages", map[string]any{"title": "Cameras"}, []string{"admin", "lead"}},
-		{"remove cover", "DELETE", "/cover", nil, []string{"admin", "lead"}},
+		{"edit details", "PATCH", "", map[string]any{"summary": "new"}, []string{"lead"}},
+		{"set status", "PATCH", "", map[string]any{"status": "preparation"}, []string{"lead"}},
+		{"collection", "PATCH", "", map[string]any{"payWays": []map[string]any{{"kind": "cash", "text": "to the committee"}}}, []string{"lead"}},
+		{"stage status", "PATCH", stage, map[string]any{"status": "execution"}, []string{"lead", "work"}},
+		{"stage title", "PATCH", stage, map[string]any{"title": "Poles and cables"}, []string{"lead"}},
+		{"add stage", "POST", "/stages", map[string]any{"title": "Cameras"}, []string{"lead"}},
+		{"remove cover", "DELETE", "/cover", nil, []string{"lead"}},
 	}
+	// In the cabinet an admin outside the team is a resident (owner, 2026-12-03).
 	people := map[string]string{"admin": rg.admin, "money": rg.money, "work": rg.work, "lead": rg.lead, "resident": rg.resident, "outsider": rg.outsider}
 	for _, c := range calls {
 		for who, tok := range people {
@@ -143,8 +149,18 @@ func TestProjectsPermissionMatrix(t *testing.T) {
 				t.Errorf("%s by %s = %d %s, want 403", c.name, who, r.Code, r.Body)
 			}
 		}
+		// The same call in the admin panel: the admin, nobody else.
+		for who, tok := range people {
+			r := rg.do(c.method, rg.path(c.path), c.body, tok, "")
+			if who == "admin" && r.Code/100 != 2 {
+				t.Errorf("%s by admin in the admin panel = %d %s", c.name, r.Code, r.Body)
+			}
+			if who != "admin" && r.Code != 403 {
+				t.Errorf("%s by %s in the admin panel = %d, want 403", c.name, who, r.Code)
+			}
+		}
 	}
-	// The admin panel's routes are for admins only.
+	// The admin panel's own routes are for admins only.
 	for _, c := range []call{
 		{"team", "PUT", "/team", map[string]any{"members": []any{}}, nil},
 		{"publish", "POST", "/publish", nil, nil},
@@ -155,12 +171,79 @@ func TestProjectsPermissionMatrix(t *testing.T) {
 			t.Errorf("%s by lead = %d", c.name, r.Code)
 		}
 	}
-	// Options of the forms: for people who manage a project.
+	// Options of the forms: for people who manage a project; admins in the admin panel.
 	if r := rg.do("GET", "/api/v1/projects/options", nil, rg.work, ""); r.Code != 200 || len(r.json()["houses"].([]any)) != 1 {
 		t.Errorf("options by work = %d %s", r.Code, r.Body)
 	}
-	if r := rg.do("GET", "/api/v1/projects/options", nil, rg.resident, ""); r.Code != 403 {
-		t.Errorf("options by resident = %d", r.Code)
+	for name, tok := range map[string]string{"resident": rg.resident, "admin": rg.admin} {
+		if r := rg.do("GET", "/api/v1/projects/options", nil, tok, ""); r.Code != 403 {
+			t.Errorf("options by %s in the cabinet = %d", name, r.Code)
+		}
+	}
+	if r := rg.do("GET", "/api/v1/admin/projects/options", nil, rg.admin, ""); r.Code != 200 || len(r.json()["houses"].([]any)) != 1 {
+		t.Errorf("options in the admin panel = %d %s", r.Code, r.Body)
+	}
+}
+
+// An admin who is not in the team runs a whole project from the admin panel, and sees it in the cabinet as a
+// resident does; an admin in the team gets exactly their ticks there (owner, 2026-12-03).
+func TestProjectsAdminManagesFromTheAdminPanel(t *testing.T) {
+	rg := newProjectRig(t)
+	ok := func(name string, r resp, want int) map[string]any {
+		t.Helper()
+		if r.Code != want {
+			t.Fatalf("%s = %d %s", name, r.Code, r.Body)
+		}
+		if r.Body.Len() == 0 {
+			return nil
+		}
+		return r.json()
+	}
+	// A draft: everything works from the admin panel.
+	p := ok("get", rg.do("GET", rg.path(""), nil, rg.admin, ""), 200)
+	if can := p["can"].(map[string]any); can["manage"] != true || can["edit"] != true || can["admin"] != true {
+		t.Errorf("admin panel can = %v", can)
+	}
+	ok("details", rg.do("PATCH", rg.path(""), map[string]any{"title": "Cameras", "description": "Two on the poles", "plannedStart": "2026-12-10"}, rg.admin, ""), 200)
+	ok("scope", rg.do("PATCH", rg.path(""), map[string]any{"scope": "houses", "houseIds": []int64{rg.house.ID}}, rg.admin, ""), 200)
+	ok("ways and switches", rg.do("PATCH", rg.path(""), map[string]any{"collectionOn": true, "showContributors": true,
+		"payWays": []map[string]any{{"kind": "cash", "text": "to the committee"}}}, rg.admin, ""), 200)
+	p = ok("add stage", rg.do("POST", rg.path("/stages"), map[string]any{"title": "Cameras"}, rg.admin, ""), 201)
+	second := int64(p["stages"].([]any)[1].(map[string]any)["id"].(float64))
+	ok("open collection", rg.do("PATCH", rg.path(fmt.Sprintf("/stages/%d", rg.stage)), map[string]any{"collectionOpen": true, "target": 50000}, rg.admin, ""), 200)
+	ok("delete stage", rg.do("DELETE", rg.path(fmt.Sprintf("/stages/%d", second)), nil, rg.admin, ""), 200)
+	c := ok("record", rg.do("POST", rg.path("/contributions"), map[string]any{"otherName": "Sponsor", "amount": 1000, "way": "other"}, rg.admin, ""), 201)
+	cid := int64(c["id"].(float64))
+	ok("edit", rg.do("PATCH", rg.path(fmt.Sprintf("/contributions/%d", cid)), map[string]any{"otherName": "Sponsor", "amount": 1100, "way": "other", "reason": "typo"}, rg.admin, ""), 200)
+	ok("history", rg.do("GET", rg.path(fmt.Sprintf("/contributions/%d", cid)), nil, rg.admin, ""), 200)
+	ok("list", rg.do("GET", rg.path("/contributions"), nil, rg.admin, ""), 200)
+	ok("cancel", rg.do("POST", rg.path(fmt.Sprintf("/contributions/%d/cancel", cid)), map[string]any{"reason": "returned"}, rg.admin, ""), 200)
+	ok("status", rg.do("PATCH", rg.path(""), map[string]any{"status": "execution"}, rg.admin, ""), 200)
+
+	// In the cabinet the same admin has no rights in a draft…
+	ok("draft in the cabinet", rg.do("GET", rg.cab(""), nil, rg.admin, ""), 404)
+	rg.publish()
+	// …and, once it is published, sees it as a resident: no management, no money details, no user ids.
+	r := rg.do("GET", rg.cab(""), nil, rg.admin, "")
+	p = ok("cabinet view", r, 200)
+	if can := p["can"].(map[string]any); can["manage"] != false || can["edit"] != false || can["admin"] != false || can["seeMoney"] != false {
+		t.Errorf("cabinet can = %v", can)
+	}
+	if strings.Contains(r.Body.String(), `"userId"`) || p["teamSuggest"] != nil {
+		t.Errorf("cabinet view has team details: %s", r.Body)
+	}
+	ok("cabinet write", rg.do("PATCH", rg.cab(""), map[string]any{"summary": "x"}, rg.admin, ""), 403)
+
+	// An admin in the team: their ticks in the cabinet, and the project under My projects.
+	ok("team", rg.do("PUT", rg.path("/team"), map[string]any{"members": []map[string]any{{"userId": rg.adminID, "work": true}}}, rg.admin, ""), 200)
+	p = ok("cabinet view in the team", rg.do("GET", rg.cab(""), nil, rg.admin, ""), 200)
+	if can := p["can"].(map[string]any); can["manage"] != true || can["stageStatus"] != true || can["edit"] != false {
+		t.Errorf("cabinet can with the Work tick = %v", can)
+	}
+	ok("stage status with the tick", rg.do("PATCH", rg.cab(fmt.Sprintf("/stages/%d", rg.stage)), map[string]any{"status": "done"}, rg.admin, ""), 200)
+	ok("details without the tick", rg.do("PATCH", rg.cab(""), map[string]any{"summary": "x"}, rg.admin, ""), 403)
+	if r := rg.do("GET", "/api/v1/projects?tab=mine", nil, rg.admin, ""); r.json()["total"].(float64) != 1 || r.json()["managesAny"] != true {
+		t.Errorf("admin mine in the team = %s", r.Body)
 	}
 }
 

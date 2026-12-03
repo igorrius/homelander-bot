@@ -1,7 +1,8 @@
 # Projects (#107)
 
 - **Date:** 2026-12-02
-- **Status:** Agreed 2026-12-02; amended 2026-12-03: money and expenses are optional parts (§4.3).
+- **Status:** Agreed 2026-12-02; amended 2026-12-03: money and expenses are optional parts (§4.3); admins
+  manage every project in the admin panel (§8).
 - **Issue:** #107. Reports for every module are split out to #132; this design takes only a CSV and a
   live status message in chats from it (§11).
 - **Builds on:** premises register (#110: premises, entrances, areas), polls (#114), Feed with
@@ -32,7 +33,7 @@ So the module records contributions **per premise**, not just a total.
 ### Goals
 
 1. An admin creates a project, sets its scope (community, houses or entrances) and a **team** of users
-   with per-project permissions; the team runs it from the resident cabinet.
+   with per-project permissions; the team runs it from the resident cabinet, admins from the admin panel.
 2. Optional **stages**, each with its own target, collection, expenses and status; the project sums
    them up.
 3. A **voluntary collection** with a target, ways to pay, an optional **suggested amount** per premise
@@ -272,16 +273,23 @@ Never phones. People appear only as team members and as "recorded by / confirmed
   - **Work** — stage statuses, closing records, photos and acts;
   - **Project** — title, description, cover, dates, scope, ways to pay, stages, collection settings,
     switches, linked polls, updates, the status message. All three ticks = the project's lead.
-- Admins of the community can do everything in every project without being in the team. They manage
-  projects in the same cabinet views (**My projects** lists every project for an admin) **(call)**; the
-  admin panel has the list, create, team, publish, delete and reopen, and links to the cabinet view for
-  the rest, so the management screens are built once.
-- When a project has no Money member, "I contributed" notifications go to the admins **(call)**.
+- Admins of the community can do everything in every project without being in the team, and they do it
+  **in the admin panel** (owner's decision, 2026-12-03): a project's admin page has the full management
+  (about, status and progress, scope, dates, ways to pay, stages, the collection, contributions with
+  their history, linked polls, switches) next to the team, publish, delete and reopen. The management
+  screens are one set of components used in both places; the admin panel calls the same handlers under
+  `/admin/projects`.
+- In the cabinet an admin is a resident: a project of their own team shows with their ticks, every other
+  project as residents see it (no Manage, drafts hidden, not under **My projects**). The cabinet's
+  routes see an admin without admin rights; the permission check stays in one place.
+- When a project has no Money member, "I contributed" notifications go to the admins **(call)**, with a
+  link to the admin panel's **To confirm** (those projects' pending contributions). The cabinet's **To
+  confirm** holds the projects of the person's Money ticks.
 - Only admins change the team and publish, delete or reopen a project **(call)**.
 - A team member must be an active user. A blocked or deleted user loses team rights; their past actions
   keep their name.
 - The team works **in the resident cabinet** (owner's direction: the admin panel stays for admins).
-  Every action is in the audit log as that user.
+  Every action is in the audit log as that user, whichever place it came from.
 - Permission checks live in one place in the module, so the team can later move to a core
   "rights on an object" feature (§3 C).
 
@@ -357,8 +365,10 @@ audit and visibility are the same.
 ## 10. Pages and the site
 
 - **Cabinet:** a **Projects** section (module nav entry): tabs **Active** (idea, preparation,
-  execution) and **Finished**; a project page as sketched below; and, for team members, a **My
+  execution) and **Finished**; a project page as sketched below; and, for team members only, a **My
   projects** view with the management actions their permissions allow and the confirmation queue.
+  Admins manage in the admin panel: **Community → Projects** with Active, Drafts, Finished and To
+  confirm, and each project's page with everything (§8).
 
   ```
   Battery and inverter for the entrance lights        Execution
@@ -477,6 +487,13 @@ Then the presentation once (Projects from "next" to "works today"), as with the 
     finished; a recorded contribution's premise is found by typed number with matches as buttons.
 16. Public default pages `/projects` and `/projects/<id>`; `projects.list` visibility "all" by default.
 17. Module on by default.
+18. (2026-12-03, owner's decision) Admins manage every project in the admin panel, team or not; the cabinet
+    is for the team and shows an admin outside a team the resident's view. Builder's calls with it: the
+    admin panel reuses the cabinet's handlers under `/admin/projects` and its management components; the
+    cabinet's routes drop admin rights instead of adding a second permission check; the admins' To confirm
+    (no active Money member, finished projects included) is in the admin panel and the bot links there;
+    an admin with a Money tick confirms that project in the cabinet; the project's cover keeps one URL
+    for both places.
 
 ## 16. Left to the builder
 

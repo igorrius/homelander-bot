@@ -9,7 +9,8 @@ import (
 )
 
 // The collection in the cabinet (projects design §5, §6): residents' "I contributed", the team's list,
-// record form, decisions and history, and the confirmation queue.
+// record form, decisions and history, and the confirmation queue. The team's routes are shared with the admin
+// panel (projectManageRoutes).
 
 func registerProjectsMoney(h handlerCtx) {
 	m := h.s.API()
@@ -26,7 +27,7 @@ func registerProjectsMoney(h handlerCtx) {
 		"POST /api/v1/projects/{id}/contributions/{cid}/reject":   h.rejectContribution,
 		"POST /api/v1/projects/{id}/contributions/{cid}/cancel":   h.cancelContribution,
 	} {
-		m.Handle(pattern, RequireUser(fn))
+		m.Handle(pattern, RequireUser(asCabinetUser(fn)))
 	}
 }
 

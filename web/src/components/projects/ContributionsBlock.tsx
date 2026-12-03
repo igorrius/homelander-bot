@@ -5,20 +5,18 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import {
-  payWayKinds, searchProjectPremises, useContributionHistory, useContributions, useDecide, useEditContribution, useQueue, useRecordContribution,
-  type Contribution, type ContributionFilter, type Decision, type PayWayKind, type Project, type QueueItem,
-} from '../../../api/projects'
-import { DayInput } from '../../../components/DayInput'
-import { EmptyState } from '../../../components/EmptyState'
-import { PremisePicker } from '../../../components/PremisePicker'
-import { CollectedBar, MoneyLines } from '../../../components/ProjectParts'
-import { errorText, useApiErrors } from '../../../lib/errors'
-import { currencySign, formatMoney, fromMinor, toMinor } from '../../../lib/money'
-import { premisePlace } from '../../../lib/premises'
-import { today, useDays } from '../../../lib/projects'
-import { useMe } from '../../../api/public'
-import { ReasonModal } from '../../admin/property/ReasonModal'
-import { ContributionStateBadge } from './ProjectMoney'
+  manageLink, payWayKinds, searchProjectPremises, useContributionHistory, useContributions, useDecide, useEditContribution, useProjectsPlace, useQueue,
+  useRecordContribution, type Contribution, type ContributionFilter, type Decision, type PayWayKind, type Project, type QueueItem,
+} from '../../api/projects'
+import { errorText, useApiErrors } from '../../lib/errors'
+import { currencySign, formatMoney, fromMinor, toMinor } from '../../lib/money'
+import { premisePlace } from '../../lib/premises'
+import { today, useDays } from '../../lib/projects'
+import { ReasonModal } from '../../pages/admin/property/ReasonModal'
+import { DayInput } from '../DayInput'
+import { EmptyState } from '../EmptyState'
+import { PremisePicker } from '../PremisePicker'
+import { CollectedBar, ContributionStateBadge, MoneyLines } from '../ProjectParts'
 
 /** Where a contribution came from: "House 1 · apt 17" or the other source's name. */
 function sourceText(t: TFunction, c: { premise: Contribution['premise']; otherName: string }): string {
@@ -28,6 +26,7 @@ function sourceText(t: TFunction, c: { premise: Contribution['premise']; otherNa
 /** Record a contribution the team received, or correct a confirmed one (with a reason). */
 function RecordModal({ p, editing, onClose }: { p: Project; editing?: Contribution; onClose(): void }) {
   const { t, i18n } = useTranslation()
+  const place = useProjectsPlace()
   const record = useRecordContribution(p.id)
   const edit = useEditContribution(p.id)
   const [kind, setKind] = useState<'premise' | 'other'>(editing && !editing.premise ? 'other' : 'premise')
@@ -59,7 +58,7 @@ function RecordModal({ p, editing, onClose }: { p: Project; editing?: Contributi
           data={[{ value: 'premise', label: t('manage.contributions.fromPremise') }, { value: 'other', label: t('manage.contributions.fromOther') }]} />
         {kind === 'premise' ? (
           <PremisePicker label={t('manage.contributions.premise')} description={t('manage.contributions.premiseHint')} value={premise}
-            initial={editing?.premise ?? undefined} onChange={(id) => setPremise(id)} search={searchProjectPremises} error={fields.premiseId ?? fields.source} />
+            initial={editing?.premise ?? undefined} onChange={(id) => setPremise(id)} search={searchProjectPremises[place]} error={fields.premiseId ?? fields.source} />
         ) : (
           <TextInput label={t('manage.contributions.otherName')} description={t('manage.contributions.otherHint')} value={other} maxLength={120}
             onChange={(e) => setOther(e.currentTarget.value)} error={fields.otherName ?? fields.source} />
@@ -245,13 +244,14 @@ export function ContributionsBlock({ p }: { p: Project }) {
 
 function QueueCard({ it, d }: { it: QueueItem; d: ReturnType<typeof useDecisions> }) {
   const { t, i18n } = useTranslation()
+  const place = useProjectsPlace()
   const { day } = useDays()
   return (
     <Card withBorder padding="md" data-testid={`queue-${it.id}`}>
       <Stack gap={6}>
         <Group justify="space-between" align="flex-start" gap="sm">
           <Stack gap={0} style={{ minWidth: 0, flex: '1 1 220px' }}>
-            <Anchor component={Link} to={`/my/projects/${it.project.id}/manage`} size="sm" fw={600}>{it.project.title}</Anchor>
+            <Anchor component={Link} to={manageLink(place, it.project.id)} size="sm" fw={600}>{it.project.title}</Anchor>
             {it.stageTitle && <Text size="xs" c="dimmed">{it.stageTitle}</Text>}
           </Stack>
           <Text fw={700} style={{ flex: 'none' }}>{formatMoney(it.amount, it.project.currency, i18n.language)}</Text>
@@ -273,18 +273,20 @@ function QueueCard({ it, d }: { it: QueueItem; d: ReturnType<typeof useDecisions
   )
 }
 
-/** The confirmation queue: every pending "I contributed" the person may confirm, oldest first. */
+/**
+ * The confirmation queue, oldest first: in the cabinet the pending "I contributed" of the person's Money-tick
+ * projects, in the admin panel those of projects without an active Money member.
+ */
 export function QueueList() {
   const { t } = useTranslation()
-  const me = useMe()
+  const place = useProjectsPlace()
   const queue = useQueue()
   const d = useDecisions()
   if (queue.isPending) return <Skeleton h={120} radius="md" />
   if (queue.isError) return <Alert color="red">{errorText(t, queue.error)}</Alert>
   return (
     <Stack>
-      <Text size="sm" c="dimmed">{t('cabinet.queue.hint')}</Text>
-      {me.data?.isAdmin && <Text size="sm" c="dimmed" data-testid="queue-admin">{t('cabinet.queue.admin')}</Text>}
+      <Text size="sm" c="dimmed" data-testid="queue-hint">{t(place === 'admin' ? 'admin.projects.queueHint' : 'cabinet.queue.hint')}</Text>
       {queue.data.items.length === 0 ? (
         <Card><EmptyState icon={IconCheck} title={t('cabinet.queue.empty')} /></Card>
       ) : queue.data.items.map((it) => <QueueCard key={it.id} it={it} d={d} />)}

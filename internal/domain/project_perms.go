@@ -90,6 +90,17 @@ func (a ProjectAccess) Manages(p Project) bool {
 	return a.Admin || (a.CanView(p) && a.InTeam())
 }
 
+// CabinetUser is u as the resident cabinet sees them (owner, 2026-12-03): admins manage projects in the admin
+// panel, so in the cabinet their admin rights are dropped and they count as a resident — they see published
+// projects as residents do, and a project of their own team with exactly their ticks. The cabinet's project routes
+// pass every call through it; Can stays the only check.
+func CabinetUser(u User) User {
+	if u.IsAdmin {
+		u.IsAdmin, u.IsResident = false, true
+	}
+	return u
+}
+
 // access works out what u is to project p. A user who is not active has no rights.
 func (s *ProjectService) access(ctx context.Context, p Project, u User) (ProjectAccess, error) {
 	if u.ID == 0 || u.Status != StatusActive {

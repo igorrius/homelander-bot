@@ -1,16 +1,17 @@
 import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, Loader, Menu, Modal, Select, Stack, Text, Textarea, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { IconChevronDown, IconExternalLink, IconRefresh, IconSend, IconTrash, IconX } from '@tabler/icons-react'
+import { IconChevronDown, IconEye, IconRefresh, IconSend, IconTrash, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useUsers } from '../../../api/admin'
 import { ApiError } from '../../../api/client'
-import { isFinished, useAdminProject, useProjectAdminAction, useSetTeam, type Project, type ProjectPerms } from '../../../api/projects'
+import { isFinished, ProjectsPlaceContext, useAdminProject, useProjectAdminAction, useSetTeam, type Project, type ProjectPerms } from '../../../api/projects'
 import { BackLink } from '../../../components/BackLink'
 import { ConfirmButton } from '../../../components/ConfirmButton'
 import { PageHeader } from '../../../components/PageHeader'
-import { CollectedBar, MoneyLines, ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
+import { ProjectManageBlocks } from '../../../components/projects/ProjectManage'
+import { ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { fullName, maskPhone } from '../../../lib/format'
 import { NotFoundPage } from '../../NotFoundPage'
@@ -112,76 +113,82 @@ function DeleteModal({ p, onClose }: { p: Project; onClose(): void }) {
   )
 }
 
-function Loaded({ p }: { p: Project }) {
+/** The admin's own card: who it is for, the progress, and publish / reopen / delete. */
+function AdminCard({ p }: { p: Project }) {
   const { t } = useTranslation()
   const act = useProjectAdminAction(p.id)
   const [deleting, setDeleting] = useState(false)
   return (
-    <Stack>
+    <Card withBorder data-testid="project-admin-card">
+      <Stack gap="sm">
+        <Text size="sm">
+          {[t('projects.forWhom', { scope: p.scopeText }), p.counted !== null ? t('projects.counted', { count: p.counted }) : ''].filter(Boolean).join(' · ')}
+        </Text>
+        {p.progress && <ProjectProgress progress={p.progress} size="sm" />}
+        <Text size="sm" c="dimmed">{t('admin.projects.adminHint')}</Text>
+        <Group gap="sm">
+          {!p.published && (
+            <ConfirmButton leftSection={<IconSend size={16} />} loading={act.isPending} message={t('admin.projects.publishConfirm')}
+              onConfirm={() => act.mutate({ action: 'publish' })}>
+              {t('admin.projects.publish')}
+            </ConfirmButton>
+          )}
+          {isFinished(p.status) && (
+            <Menu position="bottom-start">
+              <Menu.Target>
+                <Button variant="light" leftSection={<IconRefresh size={16} />} rightSection={<IconChevronDown size={14} />} loading={act.isPending}>
+                  {t('admin.projects.reopen')}
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {(['idea', 'preparation', 'execution'] as const).map((s) => (
+                  <Menu.Item key={s} onClick={() => act.mutate({ action: 'reopen', status: s })}>{t('admin.projects.reopenAs', { status: t(`projects.status.${s}`) })}</Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
+          )}
+          {p.published && (
+            <Button component={Link} to={`/my/projects/${p.id}`} variant="default" leftSection={<IconEye size={16} />}>{t('admin.projects.view')}</Button>
+          )}
+          <Button variant="subtle" color="red" leftSection={<IconTrash size={16} />} onClick={() => setDeleting(true)}>{t('admin.projects.delete')}</Button>
+        </Group>
+        {act.error && <Alert color="red">{errorText(t, act.error)}</Alert>}
+      </Stack>
+      {deleting && <DeleteModal p={p} onClose={() => setDeleting(false)} />}
+    </Card>
+  )
+}
+
+function Loaded({ p }: { p: Project }) {
+  const { t } = useTranslation()
+  return (
+    <Stack gap="lg">
       <PageHeader title={p.title} description={p.summary || undefined}
         actions={<Group gap={6}>{!p.published && <Badge variant="outline" color="gray">{t('projects.draft')}</Badge>}<ProjectStatusBadge status={p.status} /></Group>} />
-      <Card withBorder>
-        <Stack gap="sm">
-          <Text size="sm">
-            {[t('projects.forWhom', { scope: p.scopeText }), p.counted !== null ? t('projects.counted', { count: p.counted }) : ''].filter(Boolean).join(' · ')}
-          </Text>
-          {p.progress && <ProjectProgress progress={p.progress} size="sm" />}
-          {p.totals && (
-            <Stack gap={6} data-testid="admin-totals">
-              <CollectedBar collected={p.totals.collected} target={p.totals.target} currency={p.currency} size="sm" />
-              <MoneyLines others={p.totals.others} contributed={p.totals.contributed} counted={p.counted ?? 0} pending={p.totals.pending}
-                currency={p.currency} />
-            </Stack>
-          )}
-          <Text size="sm" c="dimmed">{t('admin.projects.manageHint')}</Text>
-          <Group gap="sm">
-            <Button component={Link} to={`/my/projects/${p.id}/manage`} leftSection={<IconExternalLink size={16} />} data-testid="manage-in-cabinet">
-              {t('admin.projects.manage')}
-            </Button>
-            <Button component={Link} to={`/my/projects/${p.id}`} variant="default">{t('admin.projects.view')}</Button>
-            {!p.published && (
-              <ConfirmButton variant="light" leftSection={<IconSend size={16} />} loading={act.isPending} message={t('admin.projects.publishConfirm')}
-                onConfirm={() => act.mutate({ action: 'publish' })}>
-                {t('admin.projects.publish')}
-              </ConfirmButton>
-            )}
-            {isFinished(p.status) && (
-              <Menu position="bottom-start">
-                <Menu.Target>
-                  <Button variant="light" leftSection={<IconRefresh size={16} />} rightSection={<IconChevronDown size={14} />} loading={act.isPending}>
-                    {t('admin.projects.reopen')}
-                  </Button>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  {(['idea', 'preparation', 'execution'] as const).map((s) => (
-                    <Menu.Item key={s} onClick={() => act.mutate({ action: 'reopen', status: s })}>{t('admin.projects.reopenAs', { status: t(`projects.status.${s}`) })}</Menu.Item>
-                  ))}
-                </Menu.Dropdown>
-              </Menu>
-            )}
-            <Button variant="subtle" color="red" leftSection={<IconTrash size={16} />} onClick={() => setDeleting(true)}>{t('admin.projects.delete')}</Button>
-          </Group>
-          {act.error && <Alert color="red">{errorText(t, act.error)}</Alert>}
-        </Stack>
-      </Card>
+      <AdminCard p={p} />
+      <ProjectManageBlocks p={p} />
       <TeamCard p={p} />
-      {deleting && <DeleteModal p={p} onClose={() => setDeleting(false)} />}
     </Stack>
   )
 }
 
-/** One project for admins: publish, team, reopen, delete; everything else in the cabinet. */
+/**
+ * One project for admins: everything about it, whether or not they are in its team (owner, 2026-12-03) — the
+ * cabinet's management blocks through the admin API, plus publish, reopen, delete and the team.
+ */
 export function ProjectAdminPage() {
   const { t } = useTranslation()
   const { id } = useParams()
   const project = useAdminProject(Number(id))
   if (project.error instanceof ApiError && project.error.status === 404 && project.error.code === 'not_found') return <NotFoundPage />
   return (
-    <Stack>
-      <BackLink to="/admin/modules/projects">{t('admin.projects.back')}</BackLink>
-      <ModuleGate code="projects">
-        {project.isPending ? <Loader /> : project.isError ? <Alert color="red">{errorText(t, project.error)}</Alert> : <Loaded p={project.data} />}
-      </ModuleGate>
-    </Stack>
+    <ProjectsPlaceContext.Provider value="admin">
+      <Stack>
+        <BackLink to="/admin/modules/projects">{t('admin.projects.back')}</BackLink>
+        <ModuleGate code="projects">
+          {project.isPending ? <Loader /> : project.isError ? <Alert color="red">{errorText(t, project.error)}</Alert> : <Loaded p={project.data} />}
+        </ModuleGate>
+      </Stack>
+    </ProjectsPlaceContext.Provider>
   )
 }

@@ -84,11 +84,15 @@ hour, 20 a day and 10 waiting at once.
 While the [Projects](projects.md) module is on, the **Projects** section has these tabs:
 
 - **Active** (Idea, Preparation, Execution) and **Finished** (Done, Cancelled): published projects,
-  for residents and admins. Every resident sees every published project, also one for another house.
-- **My projects**: for the people in a project's team, with their drafts too. Admins see every
-  project here. A team member who is not a resident sees only this tab.
+  for residents. Every resident sees every published project, also one for another house.
+- **My projects**: for the people in a project's team, with their drafts too. A team member who is not
+  a resident sees only this tab.
 - **To confirm**: residents' "I contributed" waiting for the people with the **Money** tick, oldest
-  first, with **Confirm** and **Reject**. Admins see here the projects without an active Money member.
+  first, with **Confirm** and **Reject**.
+
+My projects and To confirm are the team's. Admins manage every project, and confirm for projects without
+a Money member, in the [admin panel](projects.md#in-the-admin-panel); in the cabinet an admin is a
+resident and sees only their own teams' projects under My projects.
 
 A **project page** leads with what is being done: the status, cover, summary and description, who it
 is for and the dates. Then how far it is: "Stages: 2 of 5 done" or the team's percentage, with a bar,
@@ -113,7 +117,7 @@ While a project collects money, a resident of a premise that counts for it sees:
 A resident sees their premise's total and their own contributions, never what flatmates or neighbours
 gave. See [The collection](projects.md#the-collection).
 
-Team members and admins also see **Manage**. It opens only the parts the person's
+Team members also see **Manage**. It opens only the parts the person's
 [ticks](projects.md#the-team) allow: a lead changes everything, someone with only **Work** sets the
 stages' statuses, the **Money** and **Project** ticks see **Contributions** (who gave how much), and
 **Money** records, confirms, corrects and cancels them.

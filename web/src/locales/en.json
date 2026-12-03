@@ -1656,18 +1656,19 @@
     },
     "projects": {
       "title": "Projects",
-      "description": "Create projects and their teams; the teams run them from the cabinet.",
+      "description": "Run every project here: details, stages, money, the team. The teams work from their cabinet.",
       "settings": "Settings",
       "settingsTitle": "Projects settings",
       "new": "New project",
       "create": "Create a draft",
-      "newHint": "A draft: only admins and its team see it. Add the team, fill it in the cabinet, then publish.",
+      "newHint": "A draft: only admins and its team see it. Fill it in, add the team, then publish.",
       "teamCount": "team: {{count}}",
       "updated": "changed {{date}}",
       "tabs": {
         "active": "Active",
         "drafts": "Drafts",
-        "finished": "Finished"
+        "finished": "Finished",
+        "queue": "To confirm"
       },
       "empty": {
         "active": "No published projects in progress",
@@ -1676,9 +1677,9 @@
       },
       "emptyHint": "Press New project to start one.",
       "back": "All projects",
-      "manageHint": "Details, stages, progress, the collection and statuses are managed in the cabinet, where the team works.",
-      "manage": "Manage in the cabinet",
+      "adminHint": "Everything below is yours to change as an admin, team or not. The team does its part from the cabinet.",
       "view": "View as residents",
+      "queueHint": "“I contributed” of projects without an active Money member: the bot sends them to the admins. Check the jar or the account, then confirm or reject. A project with a Money team confirms its own; you can still do it on its page.",
       "publish": "Publish",
       "publishConfirm": "Publish the project? Residents will see it, and the site too if “Show on the site” is on.",
       "reopen": "Reopen",
@@ -2251,8 +2252,7 @@
     },
     "queue": {
       "hint": "Residents’ “I contributed” waiting for you, oldest first. Check the jar or the account, then confirm or reject.",
-      "empty": "Nothing to confirm",
-      "admin": "As an admin you see here the projects without an active Money member: the bot sends their “I contributed” to the admins. A project with a Money team confirms its own; you can still do it on its page."
+      "empty": "Nothing to confirm"
     }
   },
   "modules": {
@@ -2355,7 +2355,6 @@
     "counted": "Premises that count: {{count}}",
     "forWhom": "For {{scope}}",
     "yourPart": "you: {{perms}}",
-    "asAdmin": "you manage it as an admin",
     "about": "About the project",
     "stages": "Stages",
     "howToPay": "How to pay",
@@ -2479,6 +2478,7 @@
       "open": "Collection is open",
       "openHint": "Residents can say they contributed. One collection at a time per project.",
       "switch": "Collect money from residents",
+      "switchHintOn": "On: residents see the collection, the ways to pay and “I contributed”. Switching it off hides all money again; recorded contributions stay.",
       "switchHint": "Off: residents see no money at all — no amounts, no ways to pay, no “I contributed”. Contributions already recorded stay and come back when it is on again."
     },
     "pay": {

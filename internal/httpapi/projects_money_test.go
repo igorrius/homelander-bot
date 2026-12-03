@@ -38,6 +38,9 @@ func newMoneyRig(t *testing.T) *moneyRig {
 
 func (rg *moneyRig) contrib(s string) string { return rg.cab("/contributions" + s) }
 
+// adminContrib is the admin panel's route to the same contributions.
+func (rg *moneyRig) adminContrib(s string) string { return rg.path("/contributions" + s) }
+
 func TestContributeFromTheCabinet(t *testing.T) {
 	rg := newMoneyRig(t)
 	r := rg.do("POST", rg.cab("/contribute"), map[string]any{"amount": 12345, "way": "jar", "note": "for the poles"}, rg.home, "")
@@ -98,7 +101,7 @@ func TestContributionEndpointsPermissions(t *testing.T) {
 		t.Fatal(r.Body)
 	}
 	pending := int64(r.json()["mySubmissions"].([]any)[0].(map[string]any)["id"].(float64))
-	r = rg.do("POST", rg.contrib(""), map[string]any{"premiseId": flat3, "amount": 700, "way": "cash"}, rg.admin, "")
+	r = rg.do("POST", rg.adminContrib(""), map[string]any{"premiseId": flat3, "amount": 700, "way": "cash"}, rg.admin, "")
 	if r.Code != 201 || r.json()["state"] != "confirmed" || r.json()["premise"].(map[string]any)["number"] != "3" {
 		t.Fatalf("record = %d %s", r.Code, r.Body)
 	}
@@ -125,6 +128,8 @@ func TestContributionEndpointsPermissions(t *testing.T) {
 		{"resident", rg.home, 403, 403},
 		{"work", rg.work, 403, 403},
 		{"other project's lead", rg.outsider, 403, 403},
+		// In the cabinet an admin outside the team is a resident (owner, 2026-12-03).
+		{"admin in the cabinet", rg.admin, 403, 403},
 	} {
 		for _, c := range append(read, write...) {
 			want := who.write
@@ -136,11 +141,21 @@ func TestContributionEndpointsPermissions(t *testing.T) {
 			}
 		}
 	}
-	for _, who := range []struct{ name, tok string }{{"money", rg.money}, {"lead", rg.lead}, {"admin", rg.admin}} {
+	for _, who := range []struct{ name, tok string }{{"money", rg.money}, {"lead", rg.lead}} {
 		for _, c := range read {
 			if r := rg.do(c.method, c.path, c.body, who.tok, ""); r.Code != 200 {
 				t.Errorf("%s %s = %d", who.name, c.name, r.Code)
 			}
+		}
+	}
+	// The admin panel's routes: admins only.
+	for _, c := range read {
+		path := strings.Replace(c.path, "/api/v1/projects/", "/api/v1/admin/projects/", 1)
+		if r := rg.do(c.method, path, c.body, rg.admin, ""); r.Code != 200 {
+			t.Errorf("admin %s = %d", c.name, r.Code)
+		}
+		if r := rg.do(c.method, path, c.body, rg.lead, ""); r.Code != 403 {
+			t.Errorf("lead %s on the admin route = %d", c.name, r.Code)
 		}
 	}
 	// The team's list names the premise, the amount and who recorded it.
@@ -186,10 +201,22 @@ func TestContributionQueueAndSearch(t *testing.T) {
 			}
 		}
 	}
-	// The project has Money members: the queue is theirs; the admin sees it on the project's page only.
+	adminQueue := func(n int) {
+		t.Helper()
+		r := rg.do("GET", "/api/v1/admin/projects/queue", nil, rg.admin, "")
+		if r.Code != 200 || r.json()["canConfirm"] != true || len(r.json()["items"].([]any)) != n {
+			t.Errorf("admin queue = %d %s, want %d items", r.Code, r.Body, n)
+		}
+	}
+	// The project has Money members: the queue is theirs; the admin sees it on the project's page only. The
+	// cabinet has no To confirm for an admin outside the team.
 	queue(map[string]int{rg.money: 1, rg.lead: 1, rg.admin: 0, rg.work: 0, rg.home: 0})
-	if r := rg.do("GET", "/api/v1/projects/queue", nil, rg.admin, ""); r.json()["canConfirm"] != true {
-		t.Errorf("admin canConfirm = %s", r.Body)
+	adminQueue(0)
+	if r := rg.do("GET", "/api/v1/projects/queue", nil, rg.admin, ""); r.json()["canConfirm"] != false {
+		t.Errorf("admin canConfirm in the cabinet = %s", r.Body)
+	}
+	if r := rg.do("GET", "/api/v1/admin/projects/queue", nil, rg.lead, ""); r.Code != 403 {
+		t.Errorf("admin queue for the lead = %d", r.Code)
 	}
 	r := rg.do("GET", "/api/v1/projects/queue", nil, rg.money, "")
 	it := r.json()["items"].([]any)[0].(map[string]any)
@@ -202,12 +229,25 @@ func TestContributionQueueAndSearch(t *testing.T) {
 	if r := rg.do("GET", "/api/v1/projects/premises?q=1", nil, rg.work, ""); r.Code != 403 {
 		t.Errorf("premise search by work = %d", r.Code)
 	}
+	if r := rg.do("GET", "/api/v1/projects/premises?q=1", nil, rg.admin, ""); r.Code != 403 {
+		t.Errorf("premise search by an admin in the cabinet = %d", r.Code)
+	}
+	if r := rg.do("GET", "/api/v1/admin/projects/premises?q=1", nil, rg.admin, ""); r.Code != 200 || len(r.json()["items"].([]any)) == 0 {
+		t.Errorf("premise search in the admin panel = %d %s", r.Code, r.Body)
+	}
 
 	// Without a Money member the admins confirm: the project's pending ones join their queue.
 	if r := rg.do("PUT", rg.path("/team"), map[string]any{"members": []map[string]any{{"userId": rg.workID, "work": true}}}, rg.admin, ""); r.Code != 200 {
 		t.Fatalf("team = %d %s", r.Code, r.Body)
 	}
-	queue(map[string]int{rg.admin: 1, rg.money: 0, rg.work: 0})
+	adminQueue(1)
+	queue(map[string]int{rg.admin: 0, rg.money: 0, rg.work: 0})
+	r = rg.do("GET", "/api/v1/admin/projects/queue", nil, rg.admin, "")
+	cid := int64(r.json()["items"].([]any)[0].(map[string]any)["id"].(float64))
+	if r := rg.do("POST", rg.adminContrib(fmt.Sprintf("/%d/confirm", cid)), nil, rg.admin, ""); r.Code != 200 || r.json()["state"] != "confirmed" {
+		t.Errorf("admin confirm = %d %s", r.Code, r.Body)
+	}
+	adminQueue(0)
 }
 
 func TestContributionsStayOffTheSite(t *testing.T) {

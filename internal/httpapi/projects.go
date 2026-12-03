@@ -1,18 +1,20 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-// registerProjectsAdmin adds the admin panel's project routes: list, create, team,
-// publish, delete, reopen and the module's settings. Everything else is managed in the
-// cabinet (§8: the management screens are built once).
+// registerProjectsAdmin adds the admin panel's project routes. Admins manage everything about every project there
+// (owner, 2026-12-03): list, create, team, publish, delete, reopen and the module's settings, plus every management
+// route of the cabinet under /admin/projects, served by the same handlers with the admin's full rights.
 func registerProjectsAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["GET /api/v1/admin/projects"] = h.adminProjects
 	routes["POST /api/v1/admin/projects"] = h.createProject
@@ -23,9 +25,42 @@ func registerProjectsAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["POST /api/v1/admin/projects/{id}/publish"] = h.publishProject
 	routes["POST /api/v1/admin/projects/{id}/reopen"] = h.reopenProject
 	routes["POST /api/v1/admin/projects/{id}/delete"] = h.deleteProject
+	for pattern, fn := range h.projectManageRoutes() {
+		routes[pattern] = fn
+	}
 }
 
-// registerProjectsCabinet adds the cabinet's project routes: residents read, the team manages.
+// projectManageRoutes are the management routes the cabinet's team and the admin panel share, keyed by method and
+// the path after the place's base ("/api/v1/projects" or "/api/v1/admin/projects").
+func (h handlerCtx) projectManageRoutes() map[string]http.HandlerFunc {
+	shared := map[string]http.HandlerFunc{
+		"GET /options":                           h.projectOptions,
+		"GET /premises":                          h.projectPremises,
+		"GET /queue":                             h.contributionQueue,
+		"PATCH /{id}":                            h.patchProject,
+		"POST /{id}/cover":                       h.uploadProjectCover,
+		"DELETE /{id}/cover":                     h.deleteProjectCover,
+		"POST /{id}/stages":                      h.addProjectStage,
+		"PATCH /{id}/stages/{stageId}":           h.patchProjectStage,
+		"DELETE /{id}/stages/{stageId}":          h.deleteProjectStage,
+		"GET /{id}/contributions":                h.projectContributions,
+		"POST /{id}/contributions":               h.recordContribution,
+		"GET /{id}/contributions/{cid}":          h.projectContribution,
+		"PATCH /{id}/contributions/{cid}":        h.editContribution,
+		"POST /{id}/contributions/{cid}/confirm": h.confirmContribution,
+		"POST /{id}/contributions/{cid}/reject":  h.rejectContribution,
+		"POST /{id}/contributions/{cid}/cancel":  h.cancelContribution,
+	}
+	out := make(map[string]http.HandlerFunc, len(shared))
+	for route, fn := range shared {
+		method, path, _ := strings.Cut(route, " ")
+		out[method+" /api/v1/admin/projects"+path] = fn
+	}
+	return out
+}
+
+// registerProjectsCabinet adds the cabinet's project routes: residents read, the team manages. Every route but the
+// cover sees the person as CabinetUser gives them, so an admin acts here only as a resident and team member.
 func registerProjectsCabinet(h handlerCtx) {
 	m := h.s.API()
 	for pattern, fn := range map[string]http.HandlerFunc{
@@ -33,15 +68,26 @@ func registerProjectsCabinet(h handlerCtx) {
 		"GET /api/v1/projects/options":                  h.projectOptions,
 		"GET /api/v1/projects/{id}":                     h.cabinetProject,
 		"PATCH /api/v1/projects/{id}":                   h.patchProject,
-		"GET /api/v1/projects/{id}/cover":               h.projectCover,
 		"POST /api/v1/projects/{id}/cover":              h.uploadProjectCover,
 		"DELETE /api/v1/projects/{id}/cover":            h.deleteProjectCover,
 		"POST /api/v1/projects/{id}/stages":             h.addProjectStage,
 		"PATCH /api/v1/projects/{id}/stages/{stageId}":  h.patchProjectStage,
 		"DELETE /api/v1/projects/{id}/stages/{stageId}": h.deleteProjectStage,
 	} {
-		m.Handle(pattern, RequireUser(fn))
+		m.Handle(pattern, RequireUser(asCabinetUser(fn)))
 	}
+	// The cover keeps the person's full rights: the admin panel shows a draft's cover from the same URL.
+	m.Handle("GET /api/v1/projects/{id}/cover", RequireUser(http.HandlerFunc(h.projectCover)))
+}
+
+// asCabinetUser runs next with the signed-in person as the cabinet sees them (domain.CabinetUser).
+func asCabinetUser(next http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if u, ok := CurrentUser(r); ok {
+			r = r.WithContext(context.WithValue(r.Context(), userKey{}, domain.CabinetUser(u)))
+		}
+		next(w, r)
+	})
 }
 
 // projectStageDTO is a stage; its money fields are there only while the project's collection is on, and spent
@@ -67,10 +113,11 @@ type stageMoneyDTO struct {
 // projectProgressDTO is how far the work is: "stages" (done of total, cancelled ones left out) or the team's
 // "percent".
 type projectProgressDTO struct {
-	Kind    string `json:"kind"`
-	Done    int    `json:"done,omitempty"`
-	Total   int    `json:"total,omitempty"`
-	Percent int    `json:"percent"`
+	Kind string `json:"kind"`
+	// Done and Total are there for "stages" only; 0 done is still sent.
+	Done    *int `json:"done,omitempty"`
+	Total   *int `json:"total,omitempty"`
+	Percent int  `json:"percent"`
 }
 
 type projectCollectionDTO struct {
@@ -150,9 +197,9 @@ type projectDTO struct {
 	// setting for a project without stages.
 	Progress        *projectProgressDTO `json:"progress"`
 	ProgressPercent *int                `json:"progressPercent"`
-	Team             []projectMemberDTO    `json:"team"`
-	Currency         string                `json:"currency"`
-	Can              projectCanDTO         `json:"can"`
+	Team            []projectMemberDTO  `json:"team"`
+	Currency        string              `json:"currency"`
+	Can             projectCanDTO       `json:"can"`
 	// MyPerms are the viewer's ticks in the team (all false outside it).
 	MyPerms domain.ProjectPerms `json:"myPerms"`
 	// OpenCollection is the collection "I contributed" goes to; null when none is open.
@@ -194,7 +241,7 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 	if pg := d.Progress(); pg != nil {
 		out.Progress = &projectProgressDTO{Kind: "percent", Percent: pg.Percent}
 		if pg.FromStages {
-			out.Progress.Kind, out.Progress.Done, out.Progress.Total = "stages", pg.Done, pg.Total
+			out.Progress.Kind, out.Progress.Done, out.Progress.Total = "stages", &pg.Done, &pg.Total
 		}
 	}
 	if p.ExpensesOn {
@@ -473,7 +520,7 @@ func (h handlerCtx) saveProjectSettings(w http.ResponseWriter, r *http.Request) 
 }
 
 // cabinetProjects lists a tab: "active" and "finished" are the published projects
-// (residents and admins), "mine" the projects the person manages (drafts included).
+// (residents, and admins as residents), "mine" the projects of the person's teams (drafts included).
 func (h handlerCtx) cabinetProjects(w http.ResponseWriter, r *http.Request) {
 	u, _ := CurrentUser(r)
 	ctx := r.Context()
@@ -706,7 +753,7 @@ type entranceOptionDTO struct {
 }
 
 // projectOptions are the choices of the management forms (houses, entrances, polls) for
-// people who manage a project, who may not be admins.
+// people who manage a project: admins in the admin panel, the team in the cabinet.
 func (h handlerCtx) projectOptions(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u, _ := CurrentUser(r)

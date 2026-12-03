@@ -4,8 +4,9 @@ import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useModuleEnabled } from '../../../api/modules'
-import { pageSize, useAdminProjects, useCreateProject, type AdminTab, type Project } from '../../../api/projects'
+import { pageSize, ProjectsPlaceContext, useAdminProjects, useCreateProject, useQueue, type AdminTab, type Project } from '../../../api/projects'
 import { EmptyState } from '../../../components/EmptyState'
+import { QueueList } from '../../../components/projects/ContributionsBlock'
 import { PageHeader } from '../../../components/PageHeader'
 import { ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
@@ -99,14 +100,22 @@ function ProjectList({ tab }: { tab: AdminTab }) {
 }
 
 const tabs: AdminTab[] = ['active', 'drafts', 'finished']
+type Tab = AdminTab | 'queue'
 
-/** The projects module's admin page: projects by tab, New project and the settings. */
-export function ProjectsAdminPage() {
+/** The To confirm tab's title, with how many wait. */
+function QueueTab() {
+  const { t } = useTranslation()
+  const queue = useQueue()
+  const waiting = queue.data?.items.length ?? 0
+  return <>{t('admin.projects.tabs.queue')}{waiting > 0 ? ` · ${waiting}` : ''}</>
+}
+
+function Page() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const [creating, setCreating] = useState(false)
   const raw = params.get('tab')
-  const tab: AdminTab = tabs.includes(raw as AdminTab) ? (raw as AdminTab) : 'active'
+  const tab: Tab = raw === 'queue' || tabs.includes(raw as AdminTab) ? (raw as Tab) : 'active'
   const on = useModuleEnabled('projects') === true
   return (
     <Stack>
@@ -123,13 +132,27 @@ export function ProjectsAdminPage() {
         <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'active' }, { replace: true })} keepMounted={false}>
           <Tabs.List mb="lg">
             {tabs.map((x) => <Tabs.Tab key={x} value={x}>{t(`admin.projects.tabs.${x}`)}</Tabs.Tab>)}
+            <Tabs.Tab value="queue" data-testid="admin-tab-queue"><QueueTab /></Tabs.Tab>
           </Tabs.List>
           {tabs.map((x) => (
             <Tabs.Panel key={x} value={x}><ProjectList tab={x} /></Tabs.Panel>
           ))}
+          <Tabs.Panel value="queue"><QueueList /></Tabs.Panel>
         </Tabs>
       </ModuleGate>
       {creating && <NewProjectModal onClose={() => setCreating(false)} />}
     </Stack>
+  )
+}
+
+/**
+ * The projects module's admin page: projects by tab, the admins' To confirm (projects without an active Money
+ * member), New project and the settings.
+ */
+export function ProjectsAdminPage() {
+  return (
+    <ProjectsPlaceContext.Provider value="admin">
+      <Page />
+    </ProjectsPlaceContext.Provider>
   )
 }

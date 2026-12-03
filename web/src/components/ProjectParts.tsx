@@ -1,10 +1,18 @@
 import { Anchor, Badge, Group, Progress, Stack, Text } from '@mantine/core'
 import { IconBuildingBank, IconCash, IconCircleCheck, IconCircleDashed, IconCircleX, IconDots, IconLink, IconPlayerPlay } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
-import type { OtherSource, PayWay, Pending, ProjectStage, ProjectStatus, WorkProgress } from '../api/projects'
+import type { ContributionState, OtherSource, PayWay, Pending, ProjectStage, ProjectStatus, WorkProgress } from '../api/projects'
 import { formatMoney, percentOf } from '../lib/money'
 import { progressText } from '../lib/projects'
 import { CopyLinkButton } from './CopyLinkButton'
+
+const stateColors: Record<ContributionState, string> = { pending: 'orange', confirmed: 'teal', rejected: 'red', cancelled: 'gray', withdrawn: 'gray' }
+
+/** A contribution's state as a badge. */
+export function ContributionStateBadge({ state }: { state: ContributionState }) {
+  const { t } = useTranslation()
+  return <Badge variant="light" color={stateColors[state]} size="sm" style={{ flex: 'none' }}>{t(`projects.money.state.${state}`)}</Badge>
+}
 
 const statusColors: Record<ProjectStatus, string> = { idea: 'gray', preparation: 'blue', execution: 'orange', done: 'teal', cancelled: 'red' }
 

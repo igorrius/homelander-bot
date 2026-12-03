@@ -133,7 +133,9 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 		return out.ID
 	}
 	day0 := func(daysFromNow int) string { return time.Now().AddDate(0, 0, daysFromNow).Format("2006-01-02") }
-	path := func(id int64, rest string) string { return fmt.Sprintf("/api/v1/projects/%d%s", id, rest) }
+	// The admin manages every project from the admin panel's routes; residents use the cabinet's (cab).
+	path := func(id int64, rest string) string { return fmt.Sprintf("/api/v1/admin/projects/%d%s", id, rest) }
+	cab := func(id int64, rest string) string { return fmt.Sprintf("/api/v1/projects/%d%s", id, rest) }
 	patch := func(id int64, in map[string]any) { s.call("PATCH", path(id, ""), cookie, in, nil) }
 	team := func(id int64, members ...map[string]any) {
 		s.call("PUT", fmt.Sprintf("/api/v1/admin/projects/%d/team", id), cookie, map[string]any{"members": members}, nil)
@@ -232,7 +234,7 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 		var out struct {
 			MySubmissions []struct{ ID int64 } `json:"mySubmissions"`
 		}
-		s.call("POST", path(project, "/contribute"), who.Name+"="+who.Value, map[string]any{"amount": amount, "way": way, "note": note,
+		s.call("POST", cab(project, "/contribute"), who.Name+"="+who.Value, map[string]any{"amount": amount, "way": way, "note": note,
 			"day": day(daysAgo)}, &out)
 		if len(out.MySubmissions) == 0 {
 			return 0
