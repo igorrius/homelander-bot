@@ -97,6 +97,9 @@ without a collection.
 
 ## Progress {#progress}
 
+![A project without money: progress only](/screenshots/en/cabinet-project-nomoney-light.webp){.shot .phone .light-only}
+![A project without money: progress only](/screenshots/en/cabinet-project-nomoney-dark.webp){.shot .phone .dark-only}
+
 Progress comes from the work, never from money:
 
 - **With stages:** "Stages: 2 of 5 done" with a bar. Cancelled stages are left out of both numbers;

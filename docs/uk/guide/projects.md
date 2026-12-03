@@ -97,6 +97,9 @@
 
 ## Хід робіт {#progress}
 
+![Проєкт без грошей: лише хід робіт](/screenshots/uk/cabinet-project-nomoney-light.webp){.shot .phone .light-only}
+![Проєкт без грошей: лише хід робіт](/screenshots/uk/cabinet-project-nomoney-dark.webp){.shot .phone .dark-only}
+
 Хід робіт рахується з роботи, ніколи з грошей:
 
 - **З етапами:** «Етапи: виконано 2 з 5» зі смугою. Скасовані етапи не входять у жодне з чисел;

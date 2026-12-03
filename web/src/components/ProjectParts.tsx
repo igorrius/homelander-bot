@@ -29,7 +29,7 @@ export function ProjectProgress({ progress, size = 'md' }: { progress: WorkProgr
         <Text size={size} fw={600} style={{ minWidth: 0 }}>{text}</Text>
         {progress.kind === 'stages' && <Text size={size} c="dimmed" style={{ flex: 'none' }}>{pct}%</Text>}
       </Group>
-      <Progress value={pct} size={size === 'sm' ? 'sm' : 'md'} radius="xl" color="teal" aria-label={text} />
+      <Progress value={pct} size={size === 'sm' ? 'sm' : 'md'} radius="xl" color="blue" aria-label={text} />
     </Stack>
   )
 }

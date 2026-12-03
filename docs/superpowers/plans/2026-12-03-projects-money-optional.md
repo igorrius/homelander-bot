@@ -39,15 +39,17 @@ Builds on steps 1–2 (`2026-12-03-projects-step1-core.md`, `…-step2-collectio
    status alone. Without stages: the percentage when set. Setting a percentage while the project has stages is
    refused (`progressPercent: from_stages`); a stored one is kept and used again if the stages are all deleted.
    The percentage is not tied to the status (a Done project keeps what the team set).
-7. **DTO:** `totals` is null while off; `counted` moves to the top level (the scope's premises, shown to the team
-   only while the collection is on); stage money fields are omitted while off; `spent` moves to the top level
-   (null while expenses are off); `payWays` is empty while off.
+7. **DTO:** `totals` is null while off; `counted` moves to the top level (null while off: it only means something for
+   the collection); stage money fields are omitted while off; `spent` moves to the top level (null while expenses
+   are off); `payWays` is empty while off; `can.money` is false. The open-collection switch moves into the
+   collection block of the management view.
 8. **`projects.list`:** new columns `collection`, `expenses` (bool), `progress` (0–100 or null), `stages_done`,
    `stages_total` (null without stages). While the collection is off: `target`, `collected`, `other_sources`,
    `contributed`, `counted`, `pay_ways` are null and the stages carry no money.
 9. **Page order:** what is being done (title, summary, cover, description), then progress (with the stages), then
    money if on (collection card, ways to pay, who contributed), then polls and team.
-10. **Demo:** benches (no money, status only), a new yard clean-up (no money, 60 %), cameras (collection), battery
+10. **Colours:** the work progress bar is blue, the money bar stays green, so the two never read as one.
+11. **Demo:** benches (no money, status only), a new yard clean-up (no money, 60 %), cameras (collection), battery
     (stages + collection), radiators (stages + collection, done), barrier draft (no money).
 
 ---

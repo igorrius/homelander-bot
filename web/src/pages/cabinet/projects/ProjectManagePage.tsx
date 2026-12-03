@@ -72,18 +72,21 @@ function ProgressField({ p }: { p: Project }) {
     )
   }
   return (
-    <Group align="flex-end" gap="sm">
-      <NumberInput label={t('manage.status.progress')} description={t('manage.status.progressHint')} value={pct} min={0} max={100} clampBehavior="strict"
-        allowDecimal={false} w={360} maw="100%" onChange={(v) => setPct(typeof v === 'number' ? v : '')} error={patch.fields.progressPercent}
-        data-testid="progress-percent" />
-      <Group gap="sm" mb={patch.fields.progressPercent ? 24 : 0}>
-        <Button variant="default" onClick={() => patch.save({ progressPercent: pct === '' ? null : pct })} loading={patch.busy}
-          disabled={(pct === '' ? null : pct) === p.progressPercent}>
-          {t('common.save')}
-        </Button>
-        {patch.saved && !patch.busy && <Text size="sm" c="teal">{t('common.saved')}</Text>}
+    <Stack gap={4}>
+      <Group align="flex-end" gap="sm">
+        <NumberInput label={t('manage.status.progress')} value={pct} min={0} max={100} clampBehavior="strict"
+          allowDecimal={false} w={160} maw="100%" onChange={(v) => setPct(typeof v === 'number' ? v : '')} error={patch.fields.progressPercent}
+          data-testid="progress-percent" />
+        <Group gap="sm" mb={patch.fields.progressPercent ? 24 : 0}>
+          <Button variant="default" onClick={() => patch.save({ progressPercent: pct === '' ? null : pct })} loading={patch.busy}
+            disabled={(pct === '' ? null : pct) === p.progressPercent}>
+            {t('common.save')}
+          </Button>
+          {patch.saved && !patch.busy && <Text size="sm" c="teal">{t('common.saved')}</Text>}
+        </Group>
       </Group>
-    </Group>
+      <Text size="xs" c="dimmed">{t('manage.status.progressHint')}</Text>
+    </Stack>
   )
 }
 

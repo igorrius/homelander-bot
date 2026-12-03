@@ -140,6 +140,7 @@ const allShots = [
   { name: 'admin-projects', path: '/admin/modules/projects', who: 'admin', size: desktop },
   { name: 'admin-project', path: '/admin/modules/projects/4', who: 'admin', size: desktop },
   { name: 'cabinet-project', path: '/my/projects/5', who: 'resident', size: phone },
+  { name: 'cabinet-project-nomoney', path: '/my/projects/6', who: 'resident', size: phone },
   { name: 'cabinet-project-manage', path: '/my/projects/4/manage', who: 'resident', size: desktop },
   { name: 'cabinet-contribute', path: '/my/projects/5', who: 'resident', size: phone,
     act: async (page) => {
