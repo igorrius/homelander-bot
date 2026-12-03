@@ -30,6 +30,8 @@ type demoProjectTexts struct {
 	// What the projects spent (battery, radiators, clean-up) and the notes of closed stages (battery, radiators).
 	batteryCosts, radiatorCosts, cleanupCosts []string
 	batteryClosed, radiatorsClosed            string
+	// Updates the teams wrote (§9): the battery's lead and the admin about the cameras.
+	batteryUpdate, camerasUpdate string
 }
 
 var demoProjectWords = map[string]demoProjectTexts{
@@ -54,6 +56,8 @@ var demoProjectWords = map[string]demoProjectTexts{
 		cleanupCosts:    []string{"Фарба для паркану, 10 л", "Кущі, 15 шт."},
 		batteryClosed:   "Встановлено в підвалі першого підʼїзду; світло в підʼїздах перемикається саме. Гарантія 5 років.",
 		radiatorsClosed: "Прийнято правлінням, акт підписано.",
+		batteryUpdate:   "Електрик почав прокладати кабель у другому підʼїзді. До кінця тижня світло в усіх підʼїздах буде на акумуляторі.",
+		camerasUpdate:   "Обрали камери й домовилися з монтажниками: ставимо, щойно зберемо половину суми.",
 	},
 	"en": {
 		cameras: demoProjectText{title: "Cameras at the yard entrance", summary: "Two cameras with 30 days of recording for the entrance and the playground.",
@@ -76,6 +80,8 @@ var demoProjectWords = map[string]demoProjectTexts{
 		cleanupCosts:    []string{"Paint for the fence, 10 l", "Shrubs, 15 pcs"},
 		batteryClosed:   "Installed in the basement of entrance 1; the entrance lights switch over by themselves. 5-year warranty.",
 		radiatorsClosed: "Accepted by the board, act signed.",
+		batteryUpdate:   "The electrician started laying the cable in entrance 2. By the end of the week every entrance runs on the battery.",
+		camerasUpdate:   "We chose the cameras and agreed with the installers: they come as soon as half the sum is collected.",
 	},
 }
 
@@ -121,7 +127,7 @@ func demoCover(seed int) []byte {
 // the cameras collect by area with a sponsor, the resident's own "I contributed" waits and a
 // neighbour's was rejected; the battery's first stage is collected (with HOA funds) and two
 // neighbours' "I contributed" wait in the resident's queue; the radiators are paid.
-func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, premise func(int64, string) int64, people []demoPerson) {
+func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, premise func(int64, string) int64, people []demoPerson, residents int64) {
 	t := demoProjectWords[s.t.lang]
 	var users struct {
 		Items []struct{ ID int64 } `json:"items"`
@@ -330,6 +336,16 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 		other(radiators, radiatorStages[0], t.hoaFunds, 3800000, 110)
 		other(radiators, radiatorStages[1], t.hoaFunds, 5000000, 80)
 	}
+
+	// Telegram (§9): the battery and the cameras announce to the residents' chats; the battery's status is pinned
+	// there. Its lead writes an update in the cabinet, the admin one about the cameras in the admin panel.
+	for _, id := range []int64{battery, cameras} {
+		patch(id, map[string]any{"labelIds": []int64{residents}})
+	}
+	s.call("POST", path(battery, "/status"), cookie, map[string]any{"pin": true}, nil)
+	s.call("POST", path(cameras, "/status"), cookie, map[string]any{"pin": false}, nil)
+	s.call("POST", cab(battery, "/updates"), resident.Name+"="+resident.Value, map[string]any{"body": t.batteryUpdate, "labelIds": []int64{residents}}, nil)
+	s.call("POST", path(cameras, "/updates"), cookie, map[string]any{"body": t.camerasUpdate, "labelIds": []int64{residents}}, nil)
 }
 
 // form sends a multipart form with fields and "files", as the panel does for expenses and stage closings.

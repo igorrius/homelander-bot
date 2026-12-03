@@ -444,6 +444,21 @@ async function shotsFor(demo, lang) {
         await page.getByTestId('history').waitFor()
         await page.waitForTimeout(300)
       } },
+    // Step 4: the status message in the chats (Announce to, the preview, Post status) and updates as Feed posts.
+    { name: 'admin-status-post', who: 'admin', path: `/admin/modules/projects/${battery.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('status-preview').waitFor()
+        await page.getByTestId('post-status').click()
+        await page.getByRole('dialog').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-update-new', who: 'resident', path: `/my/projects/${battery.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('write-update').click()
+        await page.getByTestId('update-body').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-feed-updates', who: 'resident', path: '/my/feed' },
     { name: 'public-projects', who: 'guest', path: '/projects' },
     { name: 'public-project', who: 'guest', path: `/projects/${cameras.id}` },
     { name: 'public-project-stages', who: 'guest', path: `/projects/${battery.id}` },
