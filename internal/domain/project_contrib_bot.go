@@ -328,6 +328,24 @@ func (s *ProjectService) notifyDecision(ctx context.Context, p Project, c Contri
 	if err := s.closeTeamMessages(ctx, p, c, by); err != nil {
 		return err
 	}
+	key := "notify.projects.result.confirmed"
+	if c.State == ContribRejected {
+		key = "notify.projects.result.rejected"
+	}
+	return s.tellResident(ctx, p, c, key)
+}
+
+// notifyCancelled tells the resident whose "I contributed" the team had confirmed that it was cancelled, with the
+// reason: it changes their result (§9). Contributions the team recorded itself have no one to tell.
+func (s *ProjectService) notifyCancelled(ctx context.Context, p Project, c Contribution) error {
+	if s.Notifier == nil || s.I18n == nil {
+		return nil
+	}
+	return s.tellResident(ctx, p, c, "notify.projects.result.cancelled")
+}
+
+// tellResident sends the resident who said "I contributed" c the text key, with a link to the project.
+func (s *ProjectService) tellResident(ctx context.Context, p Project, c Contribution, key string) error {
 	if c.Origin != OriginResident || c.CreatedBy == nil {
 		return nil
 	}
@@ -348,10 +366,6 @@ func (s *ProjectService) notifyDecision(ctx context.Context, p Project, c Contri
 	src, err := s.sourceText(ctx, loc, c)
 	if err != nil {
 		return err
-	}
-	key := "notify.projects.result.confirmed"
-	if c.State == ContribRejected {
-		key = "notify.projects.result.rejected"
 	}
 	text := s.t(loc, key, map[string]any{"Project": p.Title, "Amount": FormatMoney(loc, set.Currency, c.Amount), "Source": src, "Reason": c.Reason})
 	m := linkMessage(text, s.t(loc, "notify.projects.result.button", nil), s.url("/my/projects/"+strconv.FormatInt(p.ID, 10)))
