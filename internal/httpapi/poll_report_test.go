@@ -45,9 +45,16 @@ func TestPollReportAdmin(t *testing.T) {
 	if r := e.do("GET", base+"csv?level=open", nil, tok, ""); strings.Contains(r.Body.String(), "Канал") {
 		t.Fatalf("open csv has the closed columns: %s", r.Body)
 	}
-	// Closed downloads are audited (PDF, then CSV twice); the preview and the open level are not.
+	// The page's language wins; an unknown one falls back to the person's, then the community's (uk).
+	if r := e.do("GET", base+"csv?level=closed&lang=en", nil, tok, ""); !strings.Contains(r.Body.String(), "Channel") {
+		t.Fatalf("en csv = %s", r.Body)
+	}
+	if r := e.do("GET", base+"csv?level=closed&lang=xx", nil, tok, ""); !strings.Contains(r.Body.String(), "Канал") {
+		t.Fatalf("xx csv = %s", r.Body)
+	}
+	// Closed downloads are audited (PDF, then CSV four times); the preview and the open level are not.
 	audits := reportAudits(t, e, id)
-	if len(audits) != 3 {
+	if len(audits) != 5 {
 		t.Fatalf("audits = %+v", audits)
 	}
 	for _, a := range audits {
@@ -55,7 +62,7 @@ func TestPollReportAdmin(t *testing.T) {
 			t.Fatalf("audit = %+v", a)
 		}
 	}
-	if r := e.do("GET", base+"svg?level=closed", nil, tok, ""); r.Code != 200 || len(reportAudits(t, e, id)) != 3 {
+	if r := e.do("GET", base+"svg?level=closed", nil, tok, ""); r.Code != 200 || len(reportAudits(t, e, id)) != 5 {
 		t.Fatalf("closed preview = %d, audits %d", r.Code, len(reportAudits(t, e, id)))
 	}
 	if r := e.do("GET", base+"pdf?level=secret", nil, tok, ""); r.Code != 422 {

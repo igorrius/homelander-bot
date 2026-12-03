@@ -242,7 +242,8 @@ func upperFirst(s string) string {
 }
 
 // ranking sets the turnout by section; the open level folds sections with
-// fewer than minOpenSection units into one "Other" row (reports true then).
+// fewer than minOpenSection units into one "Other" row, or leaves them out
+// when even together they are fewer (reports true either way).
 func (b *pollReport) ranking(r *Report, closed bool) (bool, error) {
 	secs := b.f.sections()
 	houses := map[int64]bool{}
@@ -290,7 +291,9 @@ func (b *pollReport) ranking(r *Report, closed bool) (bool, error) {
 		rk.Rows = append(rk.Rows, RankRow{Section: name, Done: s.Voted, Of: s.Eligible})
 	}
 	SortRanking(rk.Rows)
-	if folded {
+	// "Other" of fewer than minOpenSection units would itself point at a
+	// flat: it is left out then (the donut still counts them).
+	if folded && other.Of >= minOpenSection {
 		rk.Rows = append(rk.Rows, other)
 	}
 	if len(rk.Rows) > 0 {

@@ -315,13 +315,22 @@ func TestPollReportFoldsSmallSections(t *testing.T) {
 	s := newReportScene(t)
 	poll := s.closed(openVote)
 	r := s.report(poll, domain.ReportOpen)
-	// House 1 has 2 flats in scope: it folds into "Інші"; entrance 2 has 3 and stays.
-	want := []rankRow{{"Е, під'їзд 1", 4, 6}, {"Е, під'їзд 2", 1, 3}, {"Інші", 1, 2}}
-	if got := rankRows(r); fmt.Sprint(got) != fmt.Sprint(want) || !hasNote(r, "Інші") {
+	// House 1 has 2 flats in scope: too few on its own, and too few as "Інші" too, so it is left out.
+	want := []rankRow{{"Е, під'їзд 1", 4, 6}, {"Е, під'їзд 2", 1, 3}}
+	if got := rankRows(r); fmt.Sprint(got) != fmt.Sprint(want) || !hasNote(r, "менше трьох") {
 		t.Fatalf("open ranking = %+v, notes %v", got, r.Notes)
 	}
-	if got := rankRows(s.report(poll, domain.ReportClosed)); len(got) != 3 || got[1].section != "1" {
+	if got := rankRows(s.report(poll, domain.ReportClosed)); len(got) != 3 || got[1].section != "1" || hasNote(s.report(poll, domain.ReportClosed), "менше трьох") {
 		t.Fatalf("closed ranking = %+v", got)
+	}
+
+	// With a flat of house 2 as well, the small ones together make "Інші".
+	s2 := newReportScene(t)
+	s2.resident("+380502227777", s2.houseB, 1, s2.tenant)
+	poll2 := s2.closed(openVote)
+	want = []rankRow{{"Е, під'їзд 1", 4, 6}, {"Е, під'їзд 2", 1, 3}, {"Інші", 1, 3}}
+	if got := rankRows(s2.report(poll2, domain.ReportOpen)); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("open ranking with Інші = %+v", got)
 	}
 }
 
@@ -346,8 +355,9 @@ func TestPollReportPersonMode(t *testing.T) {
 		for _, x := range r.Ranking.Rows {
 			total += x.Of
 		}
-		if total != 11 {
-			t.Fatalf("%s: people in sections = %d", level, total)
+		// The open level leaves out house 1's two people (too few, even as "Інші").
+		if want := map[domain.ReportLevel]int{domain.ReportOpen: 9, domain.ReportClosed: 11}[level]; total != want {
+			t.Fatalf("%s: people in sections = %d, want %d", level, total, want)
 		}
 	}
 }

@@ -49,16 +49,19 @@ cabinet button), Vitest, Playwright layout check, VitePress docs EN + UK.
 5. **Grid = the poll's units:** premises that could vote plus premises that voted, not every premise of the house;
    the legend's counts then add up to the donut. Single choice paints each flat by its option; multiple choice paints
    voted / not voted (one colour per flat would hide the other answers) and the table lists every answer.
-6. **"Інші" stays even when it is small:** the donut minus the shown sections gives it anyway, so dropping it would
-   only make the numbers stop adding up.
+6. **"Інші" of fewer than 3 is left out too:** folding a lone flat into "Інші" would still show "0 / 1"; when the
+   folded sections together have fewer than 3 units the row is dropped (the donut still counts them) and a note says
+   why.
 7. **KPIs:** voted of eligible; with visible results, the rule's option against its base (or, without a rule, the
    leading option against the votes cast); the decision ("passed" / "not passed") is the rule bar's note.
 8. **Per-flat table rows** include flats that did not vote (the grid shows them too). Closed level adds when (in the
    community's time zone, `PollService.Location`) and channel (Telegram / cabinet).
-9. **Report in scope (cabinet):** a resident who may vote in the poll now, or, for a closed poll with kept units, one
+9. **Language:** the page passes its own language (`?lang=`, the web keeps it in the browser only), then
+   `User.Locale`, then the community's. A person reading the cabinet in English gets an English PDF.
+10. **Report in scope (cabinet):** a resident who may vote in the poll now, or, for a closed poll with kept units, one
    whose premise (person mode: themself) is among them. Admins always get the button. Everyone else: no button and
    403 on the endpoint.
-10. **Endpoints:** `GET /api/v1/admin/polls/{id}/report/{format}?level=open|closed` (`svg`, `pdf`, `png`, `csv`) and
+11. **Endpoints:** `GET /api/v1/admin/polls/{id}/report/{format}?level=open|closed` (`svg`, `pdf`, `png`, `csv`) and
     `GET /api/v1/polls/{id}/report/pdf` (cabinet, open level). Busy → 503 `report_busy`, timeout → 503
     `report_timeout`. Audit `report.exported` on the poll's target with `{kind: "poll", level: "closed", format}`
     for closed PDF / PNG / CSV downloads (the preview is not a download).
@@ -152,14 +155,15 @@ cabinet button), Vitest, Playwright layout check, VitePress docs EN + UK.
 
 **Interfaces:**
 - Consumes: `PollService.Report`, `InReportScope`, `ReportExported`, `report.Renderer`, `domain.WriteReportCSV`.
-- Produces: the endpoints of call 10; `cabinetPollDTO.Report bool` (JSON `report`).
+- Produces: the endpoints of call 11; `cabinetPollDTO.Report bool` (JSON `report`).
 
 - [ ] Tests `TestPollReportAdmin` (each format and level: status, content type, disposition; closed PDF writes one
   `report.exported` entry, the SVG preview none; bad level / format → 422 / 404; draft → 404),
   `TestPollReportCabinetRoles` (resident in scope 200 PDF + `report: true`; out of scope 403 + `report: false`;
   `?level=closed` ignored — always open; admin route 403 for residents; anonymous 401; no `/api/v1/public` or
   `/site/` route), `TestPollReportBusy` (a renderer with its slot held → 503 `report_busy`).
-- [ ] Implement; the reader's language is `User.Locale`, else `Polls.Locale(ctx)`. Commit.
+- [ ] Implement; the reader's language is `?lang=` (supported ones), else `User.Locale`, else `Polls.Locale(ctx)`.
+  Commit.
 
 ### Task 5: Web
 

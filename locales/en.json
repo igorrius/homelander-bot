@@ -608,7 +608,7 @@
         "closedSecret": "The vote is secret: this report shows how each flat voted. Do not share it.",
         "multiple": "Several answers could be chosen, so there are more answers than votes.",
         "person": "People vote, not flats, so there is no grid of flats. A person counts in the entrance or house of their first premises.",
-        "folded": "“Other” is the entrances and houses where fewer than three could vote, together, so no number points at one flat.",
+        "folded": "Entrances and houses where fewer than three could vote are not shown on their own: they are together in “Other”, and left out when even together they are fewer than three. So no number points at one flat.",
         "legacy": "Who could vote is today's residents here: the poll closed before Homelander kept this."
       }
     }

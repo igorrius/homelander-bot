@@ -29,21 +29,21 @@ const formats: ReportFormat[] = ['pdf', 'png', 'csv']
 
 /** The Report tab of a poll in the admin panel: the card's preview, the level, and the downloads. */
 export function AdminPollReport({ pollId }: { pollId: number }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [level, setLevel] = useState<ReportLevel>('open')
-  const preview = usePollReportPreview(pollId, level)
+  const preview = usePollReportPreview(pollId, level, i18n.language)
   const url = preview.data
   const { busy, error, download } = useReportDownload()
   return (
     <Card withBorder data-testid="poll-report">
       <Stack gap="md">
         <Group justify="space-between" gap="sm">
-          <SegmentedControl value={level} onChange={(v) => setLevel(v as ReportLevel)} aria-label={t('reports.level.label')}
+          <SegmentedControl data-testid="report-level" value={level} onChange={(v) => setLevel(v as ReportLevel)} aria-label={t('reports.level.label')}
             data={[{ value: 'open', label: t('reports.level.open') }, { value: 'closed', label: t('reports.level.closed') }]} />
           <Group gap="xs">
             {formats.map((f) => (
               <Button key={f} variant="light" size="sm" leftSection={<IconDownload size={16} />} loading={busy === f}
-                disabled={busy !== null && busy !== f} onClick={() => download(f, pollReportPath(pollId, f, level), pollReportFile(pollId, f, level))}>
+                disabled={busy !== null && busy !== f} onClick={() => download(f, pollReportPath(pollId, f, level, i18n.language), pollReportFile(pollId, f, level))}>
                 {t(`reports.format.${f}`)}
               </Button>
             ))}
@@ -66,12 +66,12 @@ export function AdminPollReport({ pollId }: { pollId: number }) {
 
 /** The cabinet's Report button: the open level as a PDF, in the person's language. */
 export function CabinetReportButton({ pollId }: { pollId: number }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { busy, error, download } = useReportDownload()
   return (
     <Stack gap="xs" align="flex-start">
       <Button variant="light" leftSection={<IconReportAnalytics size={18} />} loading={busy !== null}
-        onClick={() => download('pdf', `/polls/${pollId}/report/pdf`, pollReportFile(pollId, 'pdf', 'open'))}>
+        onClick={() => download('pdf', `/polls/${pollId}/report/pdf?lang=${i18n.language}`, pollReportFile(pollId, 'pdf', 'open'))}>
         {t('reports.button')}
       </Button>
       {error !== null && <Alert color="red" data-testid="report-error">{errorText(t, error)}</Alert>}

@@ -6,8 +6,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 
+	"github.com/igorrius/homelander-bot/internal/config"
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/report"
 )
@@ -27,9 +29,12 @@ var reportFormats = map[string]string{
 	"csv": "text/csv; charset=utf-8",
 }
 
-// reportLocale is the language a person downloads a report in: their own,
-// else the community's.
+// reportLocale is the language a person downloads a report in: the one the
+// page is shown in (?lang=), else their own, else the community's.
 func (h handlerCtx) reportLocale(r *http.Request) string {
+	if l := r.URL.Query().Get("lang"); slices.Contains(config.SupportedLocales, l) {
+		return l
+	}
 	if u, ok := CurrentUser(r); ok && u.Locale != "" {
 		return u.Locale
 	}

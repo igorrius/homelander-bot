@@ -232,8 +232,9 @@ export function usePollBallots(id: number, f: BallotFilter, enabled: boolean) {
 export type ReportLevel = 'open' | 'closed'
 export type ReportFormat = 'pdf' | 'png' | 'svg' | 'csv'
 
-/** The admin path of a poll's report in a format and level. */
-export const pollReportPath = (id: number, format: ReportFormat, level: ReportLevel) => `/admin/polls/${id}/report/${format}?level=${level}`
+/** The admin path of a poll's report in a format, level and language (the page's). */
+export const pollReportPath = (id: number, format: ReportFormat, level: ReportLevel, lang: string) =>
+  `/admin/polls/${id}/report/${format}?level=${level}&lang=${lang}`
 
 /** The file name a report downloads as. */
 export const pollReportFile = (id: number, format: ReportFormat, level: ReportLevel) => `poll-${id}-report-${level}.${format}`
@@ -249,10 +250,10 @@ function dataUrl(blob: Blob): Promise<string> {
 }
 
 /** The report's card as an SVG data: URL, for the preview. */
-export function usePollReportPreview(id: number, level: ReportLevel) {
+export function usePollReportPreview(id: number, level: ReportLevel, lang: string) {
   return useQuery<string, ApiError>({
-    queryKey: ['admin', 'polls', id, 'report', level],
-    queryFn: async () => dataUrl(await apiBlob(pollReportPath(id, 'svg', level))),
+    queryKey: ['admin', 'polls', id, 'report', level, lang],
+    queryFn: async () => dataUrl(await apiBlob(pollReportPath(id, 'svg', level, lang))),
     retry: false,
   })
 }

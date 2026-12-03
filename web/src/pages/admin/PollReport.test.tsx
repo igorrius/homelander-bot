@@ -36,6 +36,7 @@ describe('The poll report in the admin panel', () => {
     await user.click(await screen.findByRole('tab', { name: uk.admin.polls.page.tabs.report }))
     expect((await screen.findByTestId('report-preview')).getAttribute('src')).toMatch(/^data:/)
     expect(callsTo(calls, 'GET /admin/polls/7/report/svg')[0].query.get('level')).toBe('open')
+    expect(callsTo(calls, 'GET /admin/polls/7/report/svg')[0].query.get('lang')).toBe('uk')
     expect(screen.getByText(uk.reports.level.openHint)).toBeInTheDocument()
     await user.click(screen.getByText(uk.reports.level.closed))
     await waitFor(() => expect(callsTo(calls, 'GET /admin/polls/7/report/svg').some((c) => c.query.get('level') === 'closed')).toBe(true))
