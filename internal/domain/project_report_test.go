@@ -414,6 +414,10 @@ func TestProjectReportProgress(t *testing.T) {
 	r.must(err)
 	third, err := r.svc.AddStage(ctx, r.pr.ID, domain.StageInput{Title: ptr("Cameras on poles")}, r.lead, act(r.lead))
 	r.must(err)
+	// No per-flat table without the collection: no CSV to offer.
+	if _, err := r.svc.Report(ctx, r.pr.ID, domain.ReportClosed, "csv", "en", r.money); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("progress report CSV = %v", err)
+	}
 	for _, level := range []domain.ReportLevel{domain.ReportOpen, domain.ReportClosed} {
 		rep := r.build(level)
 		want := []domain.KPI{

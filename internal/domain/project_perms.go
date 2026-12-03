@@ -164,17 +164,24 @@ func (a ProjectAccess) ReportLevels(p Project) []ReportLevel {
 }
 
 // ReportFormats are the files of the report the person may get: admins every one (the PNG card is for chats);
-// the Money and Project team the PDF, the CSV and the SVG preview; everyone else the PDF.
+// the Money and Project team the PDF, the CSV and the SVG preview; everyone else the PDF. Without the collection
+// the report (the progress report) has no per-flat table, so no CSV.
 func (a ProjectAccess) ReportFormats(p Project) []string {
+	var out []string
 	switch levels := a.ReportLevels(p); {
 	case len(levels) == 0:
 		return nil
 	case a.Admin:
-		return []string{"svg", "pdf", "png", "csv"}
+		out = []string{"svg", "pdf", "png", "csv"}
 	case len(levels) > 1:
-		return []string{"svg", "pdf", "csv"}
+		out = []string{"svg", "pdf", "csv"}
+	default:
+		return []string{"pdf"}
 	}
-	return []string{"pdf"}
+	if !p.CollectionOn {
+		out = out[:len(out)-1]
+	}
+	return out
 }
 
 // CanReport returns nil when the person may get the project's report at level as format: ErrNotFound when they
