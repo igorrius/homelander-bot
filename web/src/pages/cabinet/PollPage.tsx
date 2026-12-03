@@ -9,6 +9,7 @@ import { useCabinetPoll, useVote, VoteConflict, type CabinetPoll, type UnitBallo
 import { BackLink } from '../../components/BackLink'
 import { ConsentDialog } from '../../components/consent/ConsentDialog'
 import { PollResults } from '../../components/PollResults'
+import { CabinetReportButton } from '../../components/PollReport'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { NotFoundPage } from '../NotFoundPage'
@@ -163,6 +164,7 @@ function Loaded({ poll }: { poll: CabinetPoll }) {
             : t('cabinet.polls.closed', { date: formatDateTime(poll.closedAt, i18n.language) })}
         </Text>
       </Stack>
+      {poll.report && <CabinetReportButton pollId={poll.id} />}
       {poll.state === 'cancelled' && <Alert color="red">{t('cabinet.polls.cancelled', { reason: poll.cancelReason })}</Alert>}
       {poll.state !== 'cancelled' && (
         <Card withBorder>
