@@ -156,4 +156,30 @@ describe('RegisterPage', () => {
       expect(callsTo(calls, 'POST /register/prefill')).toHaveLength(0)
     })
   })
+
+  describe('with consent rules', () => {
+    const consent = { needed: true, documentId: 41, version: 2, lang: 'uk', html: '<p>Я даю згоду ОСББ</p>', minAge: 14, policyUrl: '/p/privacy' }
+
+    it('shows the consent text and sends which one was agreed to', async () => {
+      const { calls } = mockApi({
+        ...publicRoutes,
+        'GET /privacy/registration': { body: consent },
+        'POST /register': { status: 202, body: { status: 'received' } },
+      })
+      const { user } = renderApp('/register')
+      await user.type(await screen.findByLabelText(uk.register.phone), '+380500000002')
+      await user.type(screen.getByLabelText(uk.register.firstName), 'Olena')
+      await user.type(screen.getByLabelText(uk.register.lastName), 'Test')
+      await pickPremise(user, uk.register.apartment, '12', 'House A · кв. 12')
+      await choose(user, uk.register.status, 'Власник')
+      expect(screen.getByText('Я даю згоду ОСББ')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: uk.register.policy })).toHaveAttribute('href', '/p/privacy')
+      await user.click(screen.getByRole('checkbox', { name: uk.register.consentAgree }))
+      expect(submit()).toBeDisabled()
+      await user.click(screen.getByRole('checkbox', { name: uk.register.age.replace('{{age}}', '14') }))
+      await user.click(submit())
+      expect(await screen.findByText(uk.register.doneTitle)).toBeInTheDocument()
+      expect(callsTo(calls, 'POST /register')[0]?.body).toMatchObject({ consent: true, consentDocumentId: 41, ageConfirmed: true })
+    })
+  })
 })

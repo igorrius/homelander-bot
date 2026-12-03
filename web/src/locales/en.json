@@ -39,7 +39,11 @@
     "phoneConfirmed": "Confirmed in Telegram",
     "linkExpired": "This link has expired or was already used. Get a new one in the bot, or fill in the form yourself.",
     "apartmentPlaceholder": "Start typing the number, e.g. 512",
-    "apartmentHint": "We show the house once the number is found"
+    "apartmentHint": "We show the house once the number is found",
+    "consentTitle": "Consent to processing of personal data",
+    "consentAgree": "I have read the text above and agree",
+    "age": "I am {{age}} or older",
+    "policy": "Personal data policy"
   },
   "login": {
     "title": "Log in",
@@ -1820,7 +1824,8 @@
     "pending": "Contributions are waiting for confirmation: confirm or reject them first",
     "from_stages": "The project has stages: progress comes from them",
     "off": "The project does not collect money: switch the collection on first",
-    "has_expenses": "The stage has expenses: it cannot be deleted"
+    "has_expenses": "The stage has expenses: it cannot be deleted",
+    "outdated": "The text changed — please read it again"
   },
   "qr": {
     "title": "QR code"

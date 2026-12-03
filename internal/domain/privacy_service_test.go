@@ -350,3 +350,106 @@ func TestModulePurposesAreWellFormed(t *testing.T) {
 		}
 	}
 }
+
+func (e *privacyEnv) application(doc int64, age bool) domain.Application {
+	return domain.Application{Phone: "+380507770011", FirstName: "Іван", LastName: "Новий", PremiseID: e.apt(e.house, 3),
+		StatusID: e.owner.ID, Consent: true, ConsentDocumentID: doc, AgeConfirmed: age, Locale: "uk"}
+}
+
+func TestApplyRecordsTheMembershipConsent(t *testing.T) {
+	e := newPrivacyEnv(t)
+	e.users.Privacy = e.svc
+	doc, err := e.svc.Text(ctx, domain.DocConsent, domain.PurposeAccount, "uk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ve *domain.ValidationError
+	if err := e.users.Apply(ctx, e.application(doc.ID, false), domain.Actor{IP: "1.2.3.4"}); !errors.As(err, &ve) || ve.Fields["age"] != "required" {
+		t.Fatalf("without the age: %v", err)
+	}
+	if err := e.users.Apply(ctx, e.application(doc.ID, true), domain.Actor{IP: "1.2.3.4"}); err != nil {
+		t.Fatal(err)
+	}
+	u, err := e.r.Users.GetByPhone(ctx, "+380507770011")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev, err := e.r.Privacy.LastEvent(ctx, u.ID, domain.PurposeAccount)
+	if err != nil || ev.Action != domain.ConsentGiven || *ev.DocumentID != doc.ID || ev.Via != domain.ViaWeb ||
+		ev.Evidence["ip"] != "1.2.3.4" || ev.Evidence["ageConfirmed"] != true {
+		t.Fatalf("consent = %+v, %v", ev, err)
+	}
+	if err := e.svc.Require(ctx, u.ID, domain.PurposeAccount, "uk"); err != nil {
+		t.Errorf("after applying: %v", err)
+	}
+}
+
+func TestApplyRefusesAReplacedConsentText(t *testing.T) {
+	e := newPrivacyEnv(t)
+	e.users.Privacy = e.svc
+	old, _ := e.svc.Text(ctx, domain.DocConsent, domain.PurposeAccount, "uk")
+	newer := domain.PrivacyDocument{RulesetID: old.RulesetID, Kind: domain.DocConsent, Purpose: domain.PurposeAccount, Locale: "uk",
+		Body: "v2", SHA256: "z", State: domain.PrivacyPublished, CreatedAt: e.clock.Now(), PublishedAt: ptr(e.clock.Now())}
+	if err := e.r.Privacy.CreateDocument(ctx, &newer); err != nil {
+		t.Fatal(err)
+	}
+	var ve *domain.ValidationError
+	if err := e.users.Apply(ctx, e.application(old.ID, true), domain.Actor{}); !errors.As(err, &ve) || ve.Fields["consent"] != "outdated" {
+		t.Fatalf("old text: %v", err)
+	}
+	if _, err := e.r.Users.GetByPhone(ctx, "+380507770011"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("the application was kept: %v", err)
+	}
+	// A text of another purpose is refused too.
+	money, _ := e.svc.Text(ctx, domain.DocConsent, "t.money", "uk")
+	if err := e.users.Apply(ctx, e.application(money.ID, true), domain.Actor{}); !errors.As(err, &ve) || ve.Fields["consent"] != "outdated" {
+		t.Fatalf("another purpose's text: %v", err)
+	}
+	// 0 takes the current text.
+	if err := e.users.Apply(ctx, e.application(0, true), domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestConsentInTheBot(t *testing.T) {
+	e := newPrivacyEnv(t)
+	tr, _ := i18n.New(locales.FS, "uk", []string{"uk", "en"})
+	e.svc.Notifier = &domain.Notifier{R: e.r, Now: e.clock.Now, I18n: tr, DefaultLocale: e.svc.DefaultLocale}
+	if err := e.r.Channels.Create(ctx, &domain.Channel{UserID: e.user, Type: "telegram", ExternalID: "77", ChatID: "77",
+		LinkedAt: e.clock.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	sent, err := e.svc.AskInBot(ctx, e.user, domain.PurposeAccount)
+	if err != nil || !sent {
+		t.Fatalf("ask = %v, %v", sent, err)
+	}
+	items, _ := e.r.Outbox.ListByOrigin(ctx, "privacy:"+domain.PurposeAccount)
+	if len(items) != 1 || strings.Contains(items[0].Msg.Text, "**") || !strings.Contains(items[0].Msg.Text, "Участь у громаді") {
+		t.Fatalf("message = %+v", items)
+	}
+	data := items[0].Msg.Keyboard[0][0].Data
+	if got, _ := e.svc.OnButton(ctx, "telegram", "99", "", data); !got.Keep {
+		t.Errorf("a stranger's press: %+v", got)
+	}
+	reply, err := e.svc.OnButton(ctx, "telegram", "77", "", data)
+	if err != nil || reply.Keep || !strings.Contains(reply.Text, "Ви надали цю згоду") {
+		t.Fatalf("reply = %+v, %v", reply, err)
+	}
+	ev, _ := e.r.Privacy.LastEvent(ctx, e.user, domain.PurposeAccount)
+	if ev.Via != domain.ViaBot || ev.Action != domain.ConsentGiven {
+		t.Errorf("event = %+v", ev)
+	}
+	if sent, _ := e.svc.AskInBot(ctx, e.user, domain.PurposeAccount); sent {
+		t.Error("asked again after consent")
+	}
+	if _, err := e.svc.OnButton(ctx, "telegram", "77", "", "prv:x"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("foreign data: %v", err)
+	}
+}
+
+func TestPlainText(t *testing.T) {
+	got := domain.PlainText("# Title\n\n**Які дані:** x. See [the policy](https://h/p/privacy) or [https://a](https://a).")
+	if want := "Title\n\nЯкі дані: x. See the policy (https://h/p/privacy) or https://a."; got != want {
+		t.Errorf("PlainText = %q", got)
+	}
+}

@@ -336,6 +336,16 @@
       "messengerAccount": "name, username and ID in Telegram",
       "chatActivity": "when you wrote in the community's chats",
       "evidence": "messages a restriction was applied for"
-    }
+    },
+    "bot": {
+      "agree": "✅ I agree",
+      "policy": "📄 Personal data policy",
+      "given": "Consent saved",
+      "givenNote": "✅ You gave this consent. You can withdraw it in the cabinet (“My data and consents”).",
+      "outdated": "The text changed — here is the current one",
+      "notNeeded": "This consent is no longer needed",
+      "noAccount": "Connect your account first: /start"
+    },
+    "policyTitle": "Personal data policy"
   }
 }

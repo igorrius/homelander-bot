@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/igorrius/homelander-bot/internal/privacy"
@@ -52,12 +54,17 @@ type PrivacyService struct {
 	Locales       []string
 	PublicURL     string
 	DefaultLocale func(ctx context.Context) string
+	// Notifier sends consent requests in the bot; nil sends none.
+	Notifier *Notifier
 }
+
+// PurposeAccount is being a member of the community: the account itself.
+const PurposeAccount = "users.account"
 
 // CorePurposes are the purposes of the core, outside any module.
 func CorePurposes() []Purpose {
 	return []Purpose{
-		{Code: "users.account", Category: privacy.CategoryAccount, TitleKey: "privacy.purpose.account.title",
+		{Code: PurposeAccount, Category: privacy.CategoryAccount, TitleKey: "privacy.purpose.account.title",
 			DescriptionKey: "privacy.purpose.account.about",
 			DataKeys:       []string{"privacy.data.name", "privacy.data.phone", "privacy.data.premise", "privacy.data.residency", "privacy.data.messenger"}},
 		{Code: "auth.security", Category: privacy.CategorySecurity, TitleKey: "privacy.purpose.security.title",
@@ -379,6 +386,8 @@ func formOf(via string) string {
 
 // GiveInput is one consent being given.
 type GiveInput struct {
+	// Purpose, when set, is the purpose the caller asks consent for; a text of another is refused.
+	Purpose    string
 	UserID     *int64
 	SubjectRef string // an application not yet a user
 	DocumentID int64  // the text the person saw
@@ -429,6 +438,9 @@ func (s *PrivacyService) record(ctx context.Context, in GiveInput, kind, action,
 		}
 		if err != nil {
 			return err
+		}
+		if in.Purpose != "" && doc.Purpose != in.Purpose {
+			return &ValidationError{Fields: map[string]string{"document": "invalid"}}
 		}
 		if doc.State != PrivacyPublished {
 			return &ValidationError{Fields: map[string]string{"document": "outdated"}}
@@ -562,4 +574,126 @@ func (s *PrivacyService) State(ctx context.Context, userID int64) ([]ConsentStat
 // History returns a user's consent log, oldest first.
 func (s *PrivacyService) History(ctx context.Context, userID int64) ([]ConsentEvent, error) {
 	return s.R.Privacy.Events(ctx, userID)
+}
+
+// PolicyURL is the public address of the personal data policy.
+func (s *PrivacyService) PolicyURL() string { return strings.TrimRight(s.PublicURL, "/") + PolicyPath }
+
+var (
+	mdLink   = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
+	mdStrong = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	mdHead   = regexp.MustCompile(`(?m)^#{1,6}\s+`)
+)
+
+// PlainText turns a consent text's Markdown into plain text for a messenger: links become
+// "text: url", emphasis and heading marks go.
+func PlainText(md string) string {
+	s := mdLink.ReplaceAllStringFunc(md, func(m string) string {
+		p := mdLink.FindStringSubmatch(m)
+		if p[1] == p[2] {
+			return p[2]
+		}
+		return p[1] + " (" + p[2] + ")"
+	})
+	s = mdStrong.ReplaceAllString(s, "$1")
+	s = mdHead.ReplaceAllString(s, "")
+	return strings.TrimSpace(s)
+}
+
+// BotNotice is what the bot says before it asks for a phone number: the notice text, plain.
+func (s *PrivacyService) BotNotice(ctx context.Context, locale string) string {
+	d, err := s.pickLocale(ctx, DocNotice, NoticeBotStart, locale)
+	if err != nil {
+		return ""
+	}
+	return PlainText(d.Body)
+}
+
+// privacyButtonPrefix starts the data of the bot's consent buttons: "prv:g:<document id>".
+const privacyButtonPrefix = "prv:"
+
+func (s *PrivacyService) userLocale(ctx context.Context, u User) string {
+	if u.Locale != "" {
+		return u.Locale
+	}
+	if s.DefaultLocale != nil {
+		return s.DefaultLocale(ctx)
+	}
+	return ""
+}
+
+// consentMessage is the bot message asking for consent to doc.
+func (s *PrivacyService) consentMessage(doc PrivacyDocument, locale string) OutMessage {
+	return OutMessage{Text: PlainText(doc.Body), Keyboard: [][]LinkButton{
+		{{Text: s.t(locale, "privacy.bot.agree"), Data: privacyButtonPrefix + "g:" + strconv.FormatInt(doc.ID, 10)}},
+		{{Text: s.t(locale, "privacy.bot.policy"), URL: s.PolicyURL()}},
+	}}
+}
+
+// AskInBot sends a user the consent text of a purpose with an "I agree" button, when the rules ask
+// for consent and the user has no valid one. It reports whether a message was queued.
+func (s *PrivacyService) AskInBot(ctx context.Context, userID int64, purpose string) (bool, error) {
+	if s.Notifier == nil {
+		return false, nil
+	}
+	u, err := s.R.Users.Get(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	loc := s.userLocale(ctx, u)
+	err = s.Require(ctx, userID, purpose, loc)
+	var cr *ConsentRequiredError
+	if !errors.As(err, &cr) {
+		return false, err
+	}
+	return s.Notifier.SendToUser(ctx, userID, s.consentMessage(cr.Document, loc), "privacy:"+purpose)
+}
+
+// OnButton records consent given with the bot's "I agree" button. The message then shows the text
+// with a note that consent is saved.
+func (s *PrivacyService) OnButton(ctx context.Context, messenger, fromExternalID, _ string, data string) (ButtonReply, error) {
+	rest, ok := strings.CutPrefix(data, privacyButtonPrefix+"g:")
+	docID, err := strconv.ParseInt(rest, 10, 64)
+	if !ok || err != nil {
+		return ButtonReply{}, ErrNotFound
+	}
+	loc := ""
+	if s.DefaultLocale != nil {
+		loc = s.DefaultLocale(ctx)
+	}
+	ch, err := s.R.Channels.GetByExternal(ctx, messenger, fromExternalID)
+	if errors.Is(err, ErrNotFound) {
+		return ButtonReply{Keep: true, Toast: s.t(loc, "privacy.bot.noAccount")}, nil
+	} else if err != nil {
+		return ButtonReply{}, err
+	}
+	u, err := s.R.Users.Get(ctx, ch.UserID)
+	if err != nil {
+		return ButtonReply{}, err
+	}
+	loc = s.userLocale(ctx, u)
+	doc, err := s.R.Privacy.Document(ctx, docID)
+	if err != nil {
+		return ButtonReply{}, err
+	}
+	actor := Actor{UserID: &u.ID}
+	_, err = s.Give(ctx, GiveInput{UserID: &u.ID, DocumentID: docID, Via: ViaBot,
+		Evidence: map[string]any{"messenger": messenger, "account": fromExternalID}}, actor)
+	var ve *ValidationError
+	switch {
+	case errors.As(err, &ve) && ve.Fields["document"] == "outdated":
+		// The text changed after it was sent: show the current one under the same message.
+		cur, err := s.pickLocale(ctx, DocConsent, doc.Purpose, loc)
+		if err != nil {
+			return ButtonReply{}, err
+		}
+		m := s.consentMessage(cur, loc)
+		return ButtonReply{Toast: s.t(loc, "privacy.bot.outdated"), Text: m.Text, Keyboard: m.Keyboard}, nil
+	case errors.As(err, &ve):
+		return ButtonReply{Keep: true, Toast: s.t(loc, "privacy.bot.notNeeded")}, nil
+	case err != nil:
+		return ButtonReply{}, err
+	}
+	return ButtonReply{Toast: s.t(loc, "privacy.bot.given"),
+		Text: PlainText(doc.Body) + "\n\n" + s.t(loc, "privacy.bot.givenNote"), Keyboard: [][]LinkButton{}}, nil
 }

@@ -97,8 +97,12 @@ type Application struct {
 	PremiseID int64
 	StatusID  int64
 	Consent   bool
-	Locale    string
-	Token     string // registration link from the bot; its proven phone replaces Phone
+	// ConsentDocumentID is the consent text the person saw; 0 takes the current one in Locale.
+	ConsentDocumentID int64
+	// AgeConfirmed: the person confirmed the minimum age the rules ask for.
+	AgeConfirmed bool
+	Locale       string
+	Token        string // registration link from the bot; its proven phone replaces Phone
 }
 
 // NewUser is what an admin enters to add a user directly.
@@ -145,6 +149,8 @@ type UserService struct {
 	I18n          Translator
 	PublicURL     string
 	DefaultLocale func(ctx context.Context) string
+	// Privacy records the applicant's consent; nil records none (tests of other things).
+	Privacy *PrivacyService
 }
 
 const (
@@ -230,6 +236,15 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 	if !a.Consent {
 		v.add("consent", "required")
 	}
+	if s.Privacy != nil {
+		rule, _, err := s.Privacy.Rule(ctx, PurposeAccount)
+		if err != nil {
+			return err
+		}
+		if rule.NeedsConsent() && rule.MinAge > 0 && !a.AgeConfirmed {
+			v.add("age", "required")
+		}
+	}
 	s.checkLocale(v, a.Locale)
 	if err := v.err(); err != nil {
 		return err
@@ -281,6 +296,9 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 		}
 		r := Residency{UserID: u.ID, PremiseID: a.PremiseID, StatusID: a.StatusID, CreatedAt: s.Now()}
 		if err := s.R.Residencies.Create(ctx, &r); err != nil {
+			return err
+		}
+		if err := s.recordConsent(ctx, u, a, actor); err != nil {
 			return err
 		}
 		via := "site"
@@ -835,4 +853,34 @@ func (s *UserService) CountByStatus(ctx context.Context, st UserStatus) (int, er
 // AuditLog lists audit entries, newest first.
 func (s *UserService) AuditLog(ctx context.Context, f AuditFilter) ([]AuditEntry, int, error) {
 	return s.R.Audit.List(ctx, f)
+}
+
+// recordConsent writes the applicant's consent to the membership text they saw (or the current one in
+// their language) in the application's transaction; a text replaced meanwhile asks them to look again.
+func (s *UserService) recordConsent(ctx context.Context, u User, a Application, actor Actor) error {
+	if s.Privacy == nil {
+		return nil
+	}
+	rule, _, err := s.Privacy.Rule(ctx, PurposeAccount)
+	if err != nil || !rule.NeedsConsent() {
+		return err
+	}
+	docID := a.ConsentDocumentID
+	if docID == 0 {
+		d, err := s.Privacy.Text(ctx, DocConsent, PurposeAccount, a.Locale)
+		if err != nil {
+			return err
+		}
+		docID = d.ID
+	}
+	ev := map[string]any{"ip": actor.IP, "locale": a.Locale, "bot": a.Token != ""}
+	if a.AgeConfirmed {
+		ev["ageConfirmed"] = true
+	}
+	_, err = s.Privacy.Give(ctx, GiveInput{UserID: &u.ID, Purpose: PurposeAccount, DocumentID: docID, Via: ViaWeb, Evidence: ev}, actor)
+	var ve *ValidationError
+	if errors.As(err, &ve) && ve.Fields["document"] != "" {
+		return &ValidationError{Fields: map[string]string{"consent": "outdated"}}
+	}
+	return err
 }

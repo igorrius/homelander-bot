@@ -124,6 +124,8 @@ type Bot struct {
 	// far more than gotgbot's default 5 s on a slow uplink.
 	sendTimeout, photoTimeout time.Duration
 	// /rules: the rules pages, when it was last answered per chat/topic, and the clock.
+	// notice is said before the phone is asked for (the personal data notice); nil says nothing.
+	notice  func(ctx context.Context, lang string) string
 	rulesMu sync.Mutex
 	rules   RulesProvider
 	rulesAt map[string]time.Time
@@ -170,7 +172,6 @@ func (b *Bot) Username() string { return b.username }
 
 // BotURL is the public link to the bot.
 func (b *Bot) BotURL() string { return "https://t.me/" + b.username }
-
 
 func (b *Bot) reply(chatID int64, text string, markup gotgbot.ReplyMarkup) {
 	if _, err := b.api.SendMessage(chatID, text, &gotgbot.SendMessageOpts{ReplyMarkup: markup}); err != nil {
@@ -261,7 +262,7 @@ func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {
 		b.handleContact(ctx, m, lang)
 	case m.Text == "/start" || strings.HasPrefix(m.Text, "/start "):
 		if !b.routeStart(ctx, m) {
-			b.askContact(m.Chat.Id, lang)
+			b.askContact(ctx, m.Chat.Id, lang)
 		}
 	case b.isCommand(m.Text, "cabinet"):
 		b.handleCabinet(ctx, m, lang)
@@ -322,9 +323,19 @@ func (b *Bot) isCommand(text, name string) bool {
 	return word == "/"+name || strings.EqualFold(word, "/"+name+"@"+b.username)
 }
 
+// SetStartNotice sets what the bot says under its request for a phone number. Call it before the
+// bot gets updates.
+func (b *Bot) SetStartNotice(f func(ctx context.Context, lang string) string) { b.notice = f }
+
 // askContact asks for the phone number with the contact button (the /start answer).
-func (b *Bot) askContact(chatID int64, lang string) {
-	b.reply(chatID, b.tr.T(lang, "bot.start.prompt", nil, nil), gotgbot.ReplyKeyboardMarkup{
+func (b *Bot) askContact(ctx context.Context, chatID int64, lang string) {
+	text := b.tr.T(lang, "bot.start.prompt", nil, nil)
+	if b.notice != nil {
+		if n := b.notice(ctx, lang); n != "" {
+			text += "\n\n" + n
+		}
+	}
+	b.reply(chatID, text, gotgbot.ReplyKeyboardMarkup{
 		Keyboard:        [][]gotgbot.KeyboardButton{{{Text: b.tr.T(lang, "bot.start.button", nil, nil), RequestContact: true}}},
 		ResizeKeyboard:  true,
 		OneTimeKeyboard: true,
@@ -337,7 +348,7 @@ func (b *Bot) handleCabinet(ctx context.Context, m *gotgbot.Message, lang string
 	user, url, err := b.act.CabinetLink(ctx, Type, strconv.FormatInt(m.From.Id, 10))
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
-		b.askContact(m.Chat.Id, lang)
+		b.askContact(ctx, m.Chat.Id, lang)
 		return
 	case errors.Is(err, domain.ErrRateLimited):
 		b.reply(m.Chat.Id, b.tr.T(lang, "bot.rateLimited", nil, nil), nil)

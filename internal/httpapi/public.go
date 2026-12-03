@@ -29,10 +29,12 @@ type API struct {
 	Stock       *domain.StockService
 	Property    *domain.PropertyService
 	Projects    *domain.ProjectService
-	Backups     *domain.BackupService
-	MCPAuth     *domain.McpAuthService
-	Limits      *ratelimit.Limiter // nil disables the OAuth endpoint limits
-	Messenger   domain.Messenger
+	// Privacy holds the personal data rules and consents; nil serves none of it.
+	Privacy   *domain.PrivacyService
+	Backups   *domain.BackupService
+	MCPAuth   *domain.McpAuthService
+	Limits    *ratelimit.Limiter // nil disables the OAuth endpoint limits
+	Messenger domain.Messenger
 	// Updates tells admins about a newer release; nil when this build never checks.
 	Updates *updatecheck.Checker
 	Cfg     config.Config
@@ -71,6 +73,7 @@ func RegisterPublic(s *Server, api API) {
 	m.HandleFunc("GET /api/v1/public/data", h.publicData)
 	m.HandleFunc("GET /api/v1/public/data/{key}", h.publicDataOne)
 	registerSimplePagesPublic(h)
+	registerPrivacyPublic(h)
 }
 
 func (h handlerCtx) site(w http.ResponseWriter, r *http.Request) {
@@ -129,15 +132,19 @@ func (h handlerCtx) register(w http.ResponseWriter, r *http.Request) {
 		PremiseID int64  `json:"premiseId"`
 		StatusID  int64  `json:"statusId"`
 		Consent   bool   `json:"consent"`
-		Locale    string `json:"locale"`
-		Token     string `json:"token"`
+		// The consent text the form showed; 0 means the current one.
+		ConsentDocumentID int64  `json:"consentDocumentId"`
+		AgeConfirmed      bool   `json:"ageConfirmed"`
+		Locale            string `json:"locale"`
+		Token             string `json:"token"`
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
 		return
 	}
 	err := h.api.Users.Apply(r.Context(), domain.Application{Phone: in.Phone, FirstName: in.FirstName, LastName: in.LastName,
-		PremiseID: in.PremiseID, StatusID: in.StatusID, Consent: in.Consent, Locale: in.Locale, Token: in.Token}, h.actor(r))
+		PremiseID: in.PremiseID, StatusID: in.StatusID, Consent: in.Consent,
+		ConsentDocumentID: in.ConsentDocumentID, AgeConfirmed: in.AgeConfirmed, Locale: in.Locale, Token: in.Token}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return

@@ -70,6 +70,10 @@ export interface Application {
   premiseId: number
   statusId: number
   consent: boolean
+  /** The consent text the form showed. */
+  consentDocumentId?: number
+  /** The person confirmed the minimum age the rules ask for. */
+  ageConfirmed?: boolean
   locale: string
   /** Registration link from the bot; the server uses the phone it proved. */
   token?: string
@@ -95,4 +99,22 @@ export function useRegister() {
 /** Premises a person can register in whose number starts with q: at most 20, never who lives there. */
 export function searchPublicPremises(q: string): Promise<PremiseHit[]> {
   return api<{ items: PremiseHit[] }>(`/register/premises?q=${encodeURIComponent(q)}`).then((r) => r.items)
+}
+
+/** The membership consent the registration form shows; needed is false when the rules ask none. */
+export interface RegistrationConsent {
+  needed: boolean
+  documentId?: number
+  version?: number
+  lang?: string
+  html?: string
+  minAge?: number
+  policyUrl: string
+}
+
+export function useRegistrationConsent(lang: string) {
+  return useQuery({
+    queryKey: ['registrationConsent', lang],
+    queryFn: () => api<RegistrationConsent>(`/privacy/registration?lang=${encodeURIComponent(lang)}`),
+  })
 }

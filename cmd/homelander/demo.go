@@ -399,7 +399,7 @@ func (s *seeder) run() (demoOutput, error) {
 		}
 		s.call("POST", "/api/v1/register", "", map[string]any{"token": strings.TrimPrefix(link, "#t="), "firstName": p.first, "lastName": p.last,
 			"premiseId": premise(houses[demoApplicants[i%len(demoApplicants)].house], demoApplicants[i%len(demoApplicants)].number),
-			"statusId":  opts.Statuses[i%len(opts.Statuses)].ID, "consent": true, "locale": t.lang}, nil)
+			"statusId":  opts.Statuses[i%len(opts.Statuses)].ID, "consent": true, "ageConfirmed": true, "locale": t.lang}, nil)
 	}
 
 	// Neighbours talk in the forum, so the bot has seen them there.

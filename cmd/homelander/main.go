@@ -155,7 +155,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	privacySvc := &domain.PrivacyService{R: repos, Now: now, Modules: modules, I18n: tr, Packs: packs,
 		DefaultPack: strings.ToLower(cfg.DefaultPhoneRegion), Core: domain.CorePurposes(), Locales: config.SupportedLocales,
-		PublicURL: cfg.PublicURL.String(), DefaultLocale: siteLocale}
+		PublicURL: cfg.PublicURL.String(), DefaultLocale: siteLocale, Notifier: notifier}
+	users.Privacy = privacySvc
 	if err := privacySvc.Ensure(ctx); err != nil {
 		return fmt.Errorf("privacy rules: %w", err)
 	}
@@ -165,7 +166,11 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	auth := &domain.AuthService{R: repos, Now: now, Limits: limits, Secret: cfg.AppSecret, Region: cfg.DefaultPhoneRegion,
 		I18n: tr, BootstrapPhone: cfg.BootstrapAdminPhone, CodeTTL: codeTTL, MaxAttempts: maxCodeAttempts,
 		IdleTTL: cfg.SessionIdleTTL, MaxTTL: cfg.SessionMaxTTL, Log: log,
-		PublicURL: cfg.PublicURL.String(), TokenTTL: registrationTokenTTL}
+		PublicURL: cfg.PublicURL.String(), TokenTTL: registrationTokenTTL,
+		OnActivated: func(ctx context.Context, u domain.User) error {
+			_, err := privacySvc.AskInBot(ctx, u.ID, domain.PurposeAccount)
+			return err
+		}}
 
 	tgAPI, err := newAPI(cfg.TelegramBotToken)
 	if err != nil {
@@ -189,6 +194,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleStart("poll_", polls)
 	bot.HandleCommand("polls", polls)
 	bot.HandleButtons("prc:", projects, "")
+	bot.HandleButtons("prv:", privacySvc, "")
+	bot.SetStartNotice(privacySvc.BotNotice)
 	bot.HandleText(projects)
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	worker.OnSent("poll:", polls.Sent)
@@ -242,7 +249,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		updates = updatecheck.New(buildinfo.Version, buildinfo.RepoURL, log)
 	}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects, Privacy: privacySvc, Backups: backupSvc, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
 	httpapi.RegisterPublic(server, api)
 	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)
