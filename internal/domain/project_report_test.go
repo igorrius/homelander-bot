@@ -488,7 +488,7 @@ func TestProjectReportLevelsByRole(t *testing.T) {
 		{domain.CabinetUser(r.f().admin), domain.ReportClosed, "pdf", domain.ErrForbidden},
 	} {
 		_, err := r.svc.Report(ctx, r.pr.ID, c.level, c.format, "en", c.u)
-		if !errors.Is(err, c.want) && !(c.want == nil && err == nil) {
+		if !errors.Is(err, c.want) { // errors.Is(nil, nil) is true
 			t.Errorf("user %d %s %s = %v, want %v", c.u.ID, c.level, c.format, err, c.want)
 		}
 	}
