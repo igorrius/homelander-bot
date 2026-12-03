@@ -422,7 +422,7 @@ type PremiseRepo interface {
 	// List returns a page of premises with resident counts, and their number.
 	List(ctx context.Context, f PremiseFilter) ([]Premise, int, error)
 	GetMany(ctx context.Context, ids []int64) (map[int64]Premise, error)
-	// InUse says which of the premises have residents, ballots or ballot history.
+	// InUse says which of the premises have residents, ballots or ballot history, property records or contributions.
 	InUse(ctx context.Context, ids []int64) (map[int64]bool, error)
 	Residents(ctx context.Context, premiseID int64) ([]PremiseResident, error)
 	Rules(ctx context.Context, houseID int64) ([]PremiseRule, error)

@@ -272,12 +272,14 @@ func (r Premises) InUse(ctx context.Context, ids []int64) (map[int64]bool, error
 		args = append(args, int64Args(chunk)...)
 		args = append(args, int64Args(chunk)...)
 		args = append(args, int64Args(chunk)...)
+		args = append(args, int64Args(chunk)...)
 		rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT premise_id FROM residencies WHERE premise_id IN (`+ph+`)
 			UNION SELECT CAST(substr(unit, 2) AS INTEGER) FROM poll_ballots WHERE unit IN (`+ph+`)
 			UNION SELECT CAST(substr(unit, 2) AS INTEGER) FROM poll_changes WHERE unit IN (`+ph+`)
 			UNION SELECT premise_id FROM ownerships WHERE premise_id IN (`+ph+`)
 			UNION SELECT premise_id FROM powers_of_attorney WHERE premise_id IN (`+ph+`)
-			UNION SELECT premise_id FROM property_documents WHERE premise_id IN (`+ph+`)`, args...)
+			UNION SELECT premise_id FROM property_documents WHERE premise_id IN (`+ph+`)
+			UNION SELECT premise_id FROM project_contributions WHERE premise_id IN (`+ph+`)`, args...)
 		if err != nil {
 			return nil, err
 		}
