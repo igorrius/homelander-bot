@@ -1,15 +1,17 @@
 # Projects
 
-The **Projects** module gives each piece of common work one place: cameras at the yard entrance, a
-battery and inverter for the entrance lights, radiators replaced in several stages. Residents see
-what is planned, what is being done and how to pay; the people who actually run the project keep
-it up to date from the [resident cabinet](cabinet.md). It is on by default; turn it off in
+The **Projects** module gives each piece of common work one place: a clean-up day in the yard,
+cameras at the yard entrance, a battery and inverter for the entrance lights, radiators replaced in
+several stages. Residents see what is planned, what is being done and how far it is; the people who
+actually run the project keep it up to date from the [resident cabinet](cabinet.md). Money is an
+optional part: a project collects from residents only when its team switches the
+[collection](#parts) on. It is on by default; turn it off in
 **Settings → Modules**.
 
 ::: info What works today
-Projects with who they are for, stages, statuses, a team with permissions, ways to pay, linked
-polls, the cabinet pages and the public pages, and the [collection](#the-collection): "I
-contributed" from residents, confirmed by the team in the cabinet or with buttons in the bot,
+Projects with who they are for, stages, statuses, [progress](#progress), a team with permissions,
+linked polls, the cabinet pages and the public pages, and, for a project that collects money, ways
+to pay and the [collection](#the-collection): "I contributed" from residents, confirmed by the team in the cabinet or with buttons in the bot,
 contributions the team records itself, totals and suggested amounts. Expenses and the status message
 in the chats come in [later steps](#what-comes-later).
 :::
@@ -20,7 +22,8 @@ in the chats come in [later steps](#what-comes-later).
 2. Open it and, under **Team**, add the people who will run it, tick what each may do and press
    **Save the team** (see [The team](#the-team)).
 3. **Manage in the cabinet** opens the project's management view, where you or the team fill in the
-   rest: description, cover, dates, who it is for, stages, ways to pay, linked polls.
+   rest: description, cover, dates, who it is for, stages or progress, linked polls and, when the
+   project needs money from residents, the collection with its ways to pay.
 4. **Publish**. Residents now see it in the cabinet and, with **Show on the site**, on the site.
 
 A draft is seen only by admins and the project's team, so the team can prepare it before anyone else
@@ -61,9 +64,49 @@ default. It only changes how amounts are shown; nothing is converted.
 | **Who it is for** | The whole community, chosen houses or chosen entrances, and the premise types that count. See [Who it is for](#who-it-is-for). |
 | **Planned start**, **Planned end**, **Finished on** | Optional dates. |
 | **Stages** | Optional. See [Stages and the collection](#stages-and-the-collection). |
-| **Ways to pay** | Up to 5. See [Ways to pay](#ways-to-pay). |
+| **Progress** | Optional, from 0 to 100 %, for a project without stages. See [Progress](#progress). |
+| **Collection from residents** | Off by default. See [Parts: money is optional](#parts). |
+| **Expenses** | Off by default; recording expenses comes in a [later step](#what-comes-later). |
+| **Ways to pay** | Up to 5, while the collection is on. See [Ways to pay](#ways-to-pay). |
 | **Switches** | What residents and the site see. See [Switches](#switches). |
 | **Linked polls** | Up to 10 polls, such as "Do we put up the cameras?". Any poll that is not a draft; residents open it from the project page. |
+
+## Parts: money is optional {#parts}
+
+A project is any common work, and many need no money from residents: an internal project of the
+residents' association paid from its own funds, a clean-up day, an agreement with the city. So money
+is a part the **Project** tick or an admin switches on, never the base of the project:
+
+| Part | Default | While it is off |
+|---|---|---|
+| **Collection from residents** | off | No money is shown anywhere: no "collected", no "contributed: N of M", no ways to pay, no suggested amount, no **I contributed**, no list of who contributed. The site and `projects.list` get no money either. |
+| **Expenses** | off | Nothing yet: expenses come in a [later step](#what-comes-later). The part is independent of the collection: a project can keep expenses paid from the association's funds without collecting anything. |
+
+Turn the collection on under **Manage → Collection from residents**. Then the block shows the
+collection's settings, the ways to pay and **Show which premises contributed**.
+
+- **Switching it off** hides all of that again and closes an open collection. Contributions already
+  recorded stay in the project and in the audit log, and come back when it is switched on.
+- It cannot be switched off while contributions are **waiting for confirmation**: confirm or reject
+  them first.
+- A project whose collection is off cannot be deleted while it has confirmed contributions: cancel
+  it instead.
+
+Projects that existed before collect when they have a target or any contribution; the rest start
+without a collection.
+
+## Progress {#progress}
+
+Progress comes from the work, never from money:
+
+- **With stages:** "Stages: 2 of 5 done" with a bar. Cancelled stages are left out of both numbers;
+  when every stage is cancelled, only the status is shown.
+- **Without stages:** the **Project** tick or an admin may set how much is done, from 0 to 100 %,
+  under **Manage → Status and progress**; the page shows "60% done" with a bar. Left empty, the
+  status alone says how it goes.
+
+The progress shows on the project cards, the project page, the admin pages, the site and in
+`projects.list`. When the project collects money, the collection is a separate block below it.
 
 ## Statuses
 
@@ -97,9 +140,9 @@ any combination of three ticks:
 
 | Tick | Today they can | Later |
 |---|---|---|
-| **Project** | Change everything of the project: title, summary, description, cover, dates, who it is for, premise types, ways to pay, stages and their collection settings, switches, the site page, linked polls and the project's status. See who gave how much, without changing it. | Updates, the status message in chats. |
+| **Project** | Change everything of the project: title, summary, description, cover, dates, who it is for, premise types, stages, progress, the [parts](#parts) (switching the collection on and off), the collection's settings and ways to pay, switches, the site page, linked polls and the project's status. See who gave how much, without changing it. | Updates, the status message in chats. |
 | **Work** | Change the stages' statuses. Otherwise they see what residents see. | Stage closing records with photos and acts. |
-| **Money** | [Contributions](#the-collection): confirm or reject residents' "I contributed" (also with buttons in the bot), record money the team received, correct and cancel contributions. | Expenses. |
+| **Money** | While the project collects: [contributions](#the-collection): confirm or reject residents' "I contributed" (also with buttons in the bot), record money the team received, correct and cancel contributions. | Expenses. |
 
 All three ticks make the person the project's lead. A team has at most 30 members.
 
@@ -114,8 +157,9 @@ All three ticks make the person the project's lead. A team has at most 30 member
 houses). **Premise types** says which premises count: apartments and non-residential premises by
 default, as in [polls](polls.md); tick parking places or storage rooms when they share the cost.
 
-Together they decide which premises **count**: the "of M premises" of "contributed: N of M premises",
-the base of the [suggested amount](#suggested-amount), and who gets the **I contributed** button.
+When the project collects money, they also decide which premises **count**: the "of M premises" of
+"contributed: N of M premises", the base of the [suggested amount](#suggested-amount), and who gets
+the **I contributed** button.
 
 - Premises of [archived houses](stock.md) do not count.
 - Common premises (with no house) count only when the project is for the whole community.
@@ -126,11 +170,12 @@ for another house.
 
 ## Stages and the collection
 
-A small project needs no stages: a title, a target and the ways to pay are enough. A larger one is
-split into **stages**, such as "Battery and inverter" and "Wiring in the entrances", each with its
-own title, status and collection.
+A small project needs no stages: a title and a status are enough. A larger one is split into
+**stages**, such as "Battery and inverter" and "Wiring in the entrances", each with its own title and
+status, and its own collection when the project collects. The stages give the project its
+[progress](#progress).
 
-The **collection** settings are:
+While the project's [collection](#parts) is on, the **collection** settings are:
 
 | Setting | What it does |
 |---|---|
@@ -155,7 +200,8 @@ The **Work** tick changes only the stages' statuses; adding, editing and deletin
 
 ## Ways to pay {#ways-to-pay}
 
-Up to 5 ways, shared by all stages of the project:
+Up to 5 ways, shared by all stages of the project. They are part of the [collection](#parts): set
+and shown only while it is on.
 
 | Way | What you fill in |
 |---|---|
@@ -170,14 +216,14 @@ Homelander never takes the money: it only shows people how to pay.
 
 | Switch | Default | What it does |
 |---|---|---|
-| **Show which premises contributed** | off | The **open collection**: residents see which premises contributed, never the amounts or names. In the cabinet only. See [Open collection](#open-collection). |
-| **Show expense lines** | off | Residents see each expense, not only the totals. Takes effect with expenses in a later step. |
+| **Show which premises contributed** | off | In the collection block, while the project collects. The **open collection**: residents see which premises contributed, never the amounts or names. In the cabinet only. See [Open collection](#open-collection). |
 | **Show on the site** | on | The project is in `projects.list` and has a public page. |
 | **Site page** | empty | A custom page for the project: a site path such as `/cameras`, or an `https://` address of a page an [AI agent](../mcp.md) built. The project list and the cabinet then link there instead of the default page. |
 
 ## The collection {#the-collection}
 
-A collection is bookkeeping: Homelander never takes the money. People pay as the
+This section is about projects whose [collection](#parts) is on. A collection is bookkeeping:
+Homelander never takes the money. People pay as the
 [ways to pay](#ways-to-pay) say, and the project records **who contributed**, per premise, so that
 everyone sees the totals and the team knows who gave what.
 
@@ -309,16 +355,17 @@ The cabinet's **Projects** section has these tabs:
 
 A team member who is not a resident sees only **My projects**.
 
-The **project page** shows the status, cover, summary and description, who it is for, the dates,
-the money (collected of the target, other sources, "contributed: N of M premises"), the resident's
-suggested amount and their own contributions with **I contributed**, the stages with their status
-and money, the ways to pay, linked polls, the team's names with their permission words ("money",
+The **project page** leads with what is being done: the status, cover, summary and description,
+who it is for and the dates. Then the [progress](#progress) with the stages and their status. Then,
+only when the project collects money, the money (collected of the target, other sources,
+"contributed: N of M premises"), the resident's suggested amount and their own contributions with
+**I contributed**, and the ways to pay. Then linked polls, the team's names with their permission words ("money",
 "work", "project"), the [open collection](#open-collection) when it is on, and a link to the site
 page when one is set.
 
 **Manage** opens the management view with only the sections the person's ticks allow: a lead sees
 everything, a member with only **Work** sees just the stages with their status selectors, the Money
-and Project ticks see **Contributions**. Admins see **Manage** on every project.
+and Project ticks see **Contributions** while the project collects. Admins see **Manage** on every project.
 
 ## Who sees what
 
@@ -326,7 +373,8 @@ and Project ticks see **Contributions**. Admins see **Manage** on every project.
 |---|---|---|---|
 | Drafts | never | never | yes |
 | Title, summary, description, cover, status, who it is for, dates | yes, with **Show on the site** | yes | yes |
-| Stages with status and target, totals, ways to pay | yes, with **Show on the site** | yes | yes |
+| Stages with status, progress | yes, with **Show on the site** | yes | yes |
+| Targets, totals, ways to pay (only while the project collects) | yes, with **Show on the site** | yes | yes |
 | Other sources by name | only their sum | yes | yes |
 | Their own contributions, their premise's total, the suggested amount | — | yes | yes |
 | Which premises contributed (no amounts) | never | only with **Show which premises contributed** | Money and Project ticks, admins |
@@ -368,11 +416,15 @@ The module keeps the table `projects.list` in the [data space](site.md#module-da
 | `scope` | Who it is for, in words: the community, house names, or houses with entrances. |
 | `cover` | The cover image. |
 | `planned_start`, `planned_end`, `actual_end` | Dates as `YYYY-MM-DD`. |
+| `progress` | 0–100: the stages done of the stages not cancelled, or the team's percentage without stages. Empty when only the status says how it goes. |
+| `stages_done`, `stages_total` | With stages: how many are done, of how many not cancelled. Empty without stages. |
+| `collection`, `expenses` | Whether the project collects money from residents and keeps expenses (`true` / `false`). |
 | `currency` | The module's currency, such as `UAH`. |
-| `target`, `collected`, `other_sources`, `spent` | Amounts in currency units (`250.5`), not kopecks. `collected` counts confirmed contributions only; `spent` is 0 until expenses come. |
-| `contributed`, `counted` | Premises that count and contributed, and premises that count. |
-| `stages` | JSON text: a list of stages with `title`, `status`, `target`, `collected`, `contributed`, `spent`. |
-| `pay_ways` | JSON text: the ways to pay. |
+| `target`, `collected`, `other_sources` | Amounts in currency units (`250.5`), not kopecks; empty unless `collection` is `true`. `collected` counts confirmed contributions only. |
+| `spent` | Empty unless `expenses` is `true`; 0 until expenses come. |
+| `contributed`, `counted` | Premises that count and contributed, and premises that count; empty unless `collection` is `true`. |
+| `stages` | JSON text: a list of stages with `title`, `status`, `target`, `collected`, `contributed`, `spent` (the money ones `null` while the project does not collect). |
+| `pay_ways` | JSON text: the ways to pay; empty unless `collection` is `true`. |
 | `page` | The project's page: its site page when set, otherwise `/projects/<id>`. |
 | `updated_at` | When the project last changed. |
 
@@ -387,7 +439,7 @@ whole history:
 
 | Records | Actions |
 |---|---|
-| Projects | `project.created`, `project.updated` (with the changed fields before and after), `project.published`, `project.deleted`, `project.status_changed`, `project.team_changed` |
+| Projects | `project.created`, `project.updated` (with the changed fields before and after, also `collectionOn`, `expensesOn` and `progress`), `project.published`, `project.deleted`, `project.status_changed`, `project.team_changed` |
 | Stages | `stage.created`, `stage.updated`, `stage.deleted`, `stage.status_changed` (the stage is named in the details) |
 | Contributions | `contribution.submitted`, `contribution.withdrawn`, `contribution.recorded`, `contribution.confirmed`, `contribution.rejected`, `contribution.updated` (with the version before), `contribution.cancelled` (the contribution, premise or source, amount and reason in the details) |
 

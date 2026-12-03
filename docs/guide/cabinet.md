@@ -90,11 +90,13 @@ While the [Projects](projects.md) module is on, the **Projects** section has the
 - **To confirm**: residents' "I contributed" waiting for the people with the **Money** tick, oldest
   first, with **Confirm** and **Reject**. Admins see here the projects without an active Money member.
 
-A **project page** shows the status, cover, summary and description, who it is for, the dates, the
-money (collected of the target, other sources by name, "contributed: N of M premises"), the stages
-with their status and money, the ways to pay (an IBAN has a copy button), linked polls, the team's
-names with what each does ("money", "work", "project"), and a link to the project's own site page
-when it has one.
+A **project page** leads with what is being done: the status, cover, summary and description, who it
+is for and the dates. Then how far it is: "Stages: 2 of 5 done" or the team's percentage, with a bar,
+and the stages with their status. Money shows only when the project collects from residents: then a
+separate block with collected of the target, other sources by name and "contributed: N of M
+premises", and the ways to pay (an IBAN has a copy button). Then linked polls, the team's names with
+what each does ("money", "work", "project"), and a link to the project's own site page when it has
+one. A project without a collection shows no money at all.
 
 ### I contributed
 
