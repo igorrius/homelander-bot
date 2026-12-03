@@ -547,3 +547,52 @@ func TestFormatMoney(t *testing.T) {
 		}
 	}
 }
+
+func TestContributionQueue(t *testing.T) {
+	m := newMoneyEnv(t)
+	c, err := m.submit(m.resident, 500)
+	m.must(err)
+	ids := func(u domain.User) []int64 {
+		t.Helper()
+		q, err := m.svc.Queue(ctx, u)
+		m.must(err)
+		out := []int64{}
+		for _, it := range q {
+			out = append(out, it.ID)
+		}
+		return out
+	}
+	// With a Money member the queue is theirs; the admin confirms from the project's page if needed.
+	if got := ids(m.money); len(got) != 1 || got[0] != c.ID {
+		t.Errorf("money queue = %v", got)
+	}
+	if got := ids(m.admin); len(got) != 0 {
+		t.Errorf("admin queue with a Money member = %v", got)
+	}
+	if can, _ := m.svc.CanConfirm(ctx, m.admin); !can {
+		t.Error("an admin cannot confirm")
+	}
+	if can, _ := m.svc.CanConfirm(ctx, m.work); can {
+		t.Error("a Work member can confirm")
+	}
+	if _, err := m.svc.Confirm(ctx, m.pr.ID, c.ID, m.admin, act(m.admin)); err != nil {
+		t.Errorf("admin confirm from the page: %v", err)
+	}
+	// A blocked Money member does not count: the admins get the project's pending ones.
+	c2, err := m.submit(m.resident, 600)
+	m.must(err)
+	m.money.Status = domain.StatusDisabled
+	m.must(m.r.Users.Update(ctx, &m.money))
+	if got := ids(m.admin); len(got) != 1 || got[0] != c2.ID {
+		t.Errorf("admin queue without an active Money member = %v", got)
+	}
+	// A Money member confirms their own "I contributed" (owner's decision: allowed, audited).
+	both := m.mkUser("+380500000071", func(u *domain.User) { u.FirstName = "Both" })
+	m.must(m.r.Residencies.Create(ctx, &domain.Residency{UserID: both.ID, PremiseID: m.apt(m.house, 7), StatusID: m.owner.ID}))
+	m.team(m.pr.ID, domain.TeamMember{UserID: both.ID, Perms: domain.ProjectPerms{Money: true}})
+	own, err := m.submit(both, 700)
+	m.must(err)
+	if _, err := m.svc.Confirm(ctx, m.pr.ID, own.ID, both, act(both)); err != nil {
+		t.Errorf("confirm one's own: %v", err)
+	}
+}

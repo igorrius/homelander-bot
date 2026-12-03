@@ -17,8 +17,9 @@ import (
 type projectRig struct {
 	*apiEnv
 	admin, money, work, lead, resident, outsider string // session tokens
-	leadUser                                         domain.User
-	id, stage                                        int64
+	leadUser                                     domain.User
+	workID                                       int64
+	id, stage                                    int64
 }
 
 // newProjectRig makes a published project with a stage and a team of three, plus a resident
@@ -31,6 +32,7 @@ func newProjectRig(t *testing.T) *projectRig {
 	workU := e.mkUser("+380500000003", func(u *domain.User) { u.FirstName, u.LastName = "Petro", "Workenko" })
 	rg.leadUser = e.mkUser("+380500000004", func(u *domain.User) { u.FirstName, u.LastName = "Iryna", "Leadenko" })
 	rg.money, rg.work, rg.lead = e.login(moneyU), e.login(workU), e.login(rg.leadUser)
+	rg.workID = workU.ID
 	rg.resident = e.login(e.mkUser("+380500000005"))
 	outsiderU := e.mkUser("+380500000006")
 	rg.outsider = e.login(outsiderU)
@@ -62,8 +64,10 @@ func newProjectRig(t *testing.T) *projectRig {
 	return rg
 }
 
-func (rg *projectRig) path(s string) string { return fmt.Sprintf("/api/v1/admin/projects/%d%s", rg.id, s) }
-func (rg *projectRig) cab(s string) string  { return fmt.Sprintf("/api/v1/projects/%d%s", rg.id, s) }
+func (rg *projectRig) path(s string) string {
+	return fmt.Sprintf("/api/v1/admin/projects/%d%s", rg.id, s)
+}
+func (rg *projectRig) cab(s string) string { return fmt.Sprintf("/api/v1/projects/%d%s", rg.id, s) }
 
 func (rg *projectRig) publish() {
 	rg.t.Helper()

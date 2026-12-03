@@ -676,20 +676,18 @@ type ContributionQueueItem struct {
 	Stage   ProjectStage
 }
 
-// confirmable returns the projects whose contributions u may confirm: every project for an admin, those of
-// their Money ticks (not finished) for anyone else.
+// confirmable returns the projects of u's confirmation queue: those of their Money ticks (not finished) and,
+// for an admin, also every project without an active Money member — the projects whose "I contributed" the bot
+// sends to the admins (owner's decision). An admin still confirms any project's contributions from its page.
 func (s *ProjectService) confirmable(ctx context.Context, u User) ([]int64, error) {
+	ids := []int64{}
 	if u.Status != StatusActive {
-		return []int64{}, nil
-	}
-	if u.IsAdmin {
-		return nil, nil
+		return ids, nil
 	}
 	teams, err := s.R.Projects.TeamOf(ctx, u.ID)
 	if err != nil {
 		return nil, err
 	}
-	ids := []int64{}
 	for id, perms := range teams {
 		if !perms.Money {
 			continue
@@ -698,21 +696,43 @@ func (s *ProjectService) confirmable(ctx context.Context, u User) ([]int64, erro
 		if err != nil {
 			return nil, err
 		}
-		if !p.Status.Finished() {
+		if !p.Status.Finished() || u.IsAdmin {
 			ids = append(ids, id)
+		}
+	}
+	if u.IsAdmin {
+		all, _, err := s.R.Projects.List(ctx, ProjectFilter{})
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range all {
+			if slices.Contains(ids, p.ID) {
+				continue
+			}
+			money, err := s.moneyMembers(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			if len(money) == 0 {
+				ids = append(ids, p.ID)
+			}
 		}
 	}
 	slices.Sort(ids)
 	return ids, nil
 }
 
-// CanConfirm reports whether u may confirm contributions somewhere (shows the queue).
+// CanConfirm reports whether u may confirm contributions from the queue: admins, and people with the Money
+// tick in a project that is not finished.
 func (s *ProjectService) CanConfirm(ctx context.Context, u User) (bool, error) {
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return false, err
 	}
+	if u.Status == StatusActive && u.IsAdmin {
+		return true, nil
+	}
 	ids, err := s.confirmable(ctx, u)
-	return ids == nil || len(ids) > 0, err
+	return len(ids) > 0, err
 }
 
 // Queue returns the pending contributions u may confirm, oldest first.
