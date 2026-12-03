@@ -380,11 +380,11 @@ func TestProjectDeepLink(t *testing.T) {
 	if start("777", itoa(s.pr.ID)) {
 		t.Fatal("unknown person answered")
 	}
-	// A resident: a one-time login link to the project's cabinet page, sent at once.
-	if !start("9021", itoa(s.pr.ID)) || len(s.links) != 1 || s.links[0] != "/my/projects/"+itoa(s.pr.ID) {
+	// A resident: the project's card in the bot (§9.1), sent at once; the login link only on Open in cabinet.
+	if !start("9021", itoa(s.pr.ID)) || len(s.links) != 0 {
 		t.Fatalf("links = %v", s.links)
 	}
-	if !strings.Contains(lastText(), "«Cameras»") || len(s.pending()) != 0 {
+	if !strings.Contains(lastText(), "<b>Cameras</b>") || len(s.pending()) != 0 {
 		t.Fatalf("answer = %q, queued %d", lastText(), len(s.pending()))
 	}
 	// A draft, an unknown id: one polite answer, no title, no link.
@@ -394,7 +394,7 @@ func TestProjectDeepLink(t *testing.T) {
 			t.Errorf("project %s answered %q", id, lastText())
 		}
 	}
-	if len(s.links) != 1 {
+	if len(s.links) != 0 {
 		t.Errorf("links = %v", s.links)
 	}
 	// The module off.

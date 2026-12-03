@@ -38,7 +38,8 @@
       "start": "Connect your account",
       "cabinet": "Open my cabinet",
       "rules": "Chat rules",
-      "polls": "My polls"
+      "polls": "My polls",
+      "projects": "Projects"
     },
     "apply": {
       "offer": "You are not registered yet. Fill in the application — your number is already in it. The link works for 1 hour.",
@@ -116,7 +117,8 @@
       }
     },
     "busy": {
-      "vote": "⏳ Accepting your vote…"
+      "vote": "⏳ Accepting your vote…",
+      "save": "⏳ Saving…"
     }
   },
   "notify": {
@@ -211,6 +213,163 @@
         "open": "🏗 «{{.Project}}»\nOpen the project in your cabinet: the link works once and signs you in.",
         "unavailable": "This project is not available.",
         "tooMany": "Too many links in a short time. Please try again in a few minutes."
+      },
+      "card": {
+        "listTitle": "🏗 Projects in progress — tap one to open it:",
+        "listEmpty": "There are no projects in progress right now.",
+        "stagesShort": "stages {{.Done}} of {{.Total}}",
+        "back": "◀ Back to the project",
+        "now": "Now: {{.Stage}} · {{.Status}}",
+        "pending": "Waiting for confirmation: {{.N}} · {{.Amount}}",
+        "howToPay": "How to pay",
+        "pay": {
+          "jar": "Jar",
+          "account": "Bank account",
+          "cash": "Cash",
+          "misc": "Other",
+          "iban": "IBAN",
+          "purpose": "Purpose"
+        },
+        "suggested": "Suggested for {{.Premise}}: {{.Suggested}} · contributed {{.Contributed}}",
+        "suggestedOnly": "Suggested for {{.Premise}}: {{.Suggested}}",
+        "contributedBy": "{{.Premise}} contributed {{.Contributed}}",
+        "mine": "Your contributions",
+        "state": {
+          "pending": "⏳ waiting for confirmation",
+          "confirmed": "✅ confirmed",
+          "rejected": "❌ not confirmed: {{.Reason}}",
+          "cancelled": "cancelled by the team: {{.Reason}}"
+        },
+        "poll": "📊 Poll: «{{.Question}}»",
+        "vote": "📊 Vote: {{.Question}}",
+        "withdraw": "↩️ Withdraw {{.Amount}} ({{.Premise}})",
+        "withdrawAsk": "Withdraw your contribution of {{.Amount}} for {{.Premise}}? The team will not get it to confirm.",
+        "withdrawYes": "Yes, withdraw",
+        "withdrawNo": "No",
+        "withdrawn": "Withdrawn.",
+        "record": "➕ Record contribution",
+        "expense": "🧾 Add expense",
+        "close": "✅ Close stage",
+        "post": "📣 Post status",
+        "openCollection": "🔓 Open collection",
+        "closeCollection": "🔒 Close collection",
+        "cabinet": "🌐 Open in cabinet",
+        "list": "◀ All projects",
+        "toConfirm": "⏳ To confirm ({{.N}})",
+        "queueLeft": "Waiting for confirmation in this project: {{.N}}",
+        "next": "⏳ Next ({{.N}})",
+        "nothingToConfirm": "Nothing is waiting for confirmation."
+      },
+      "dlg": {
+        "title": {
+          "contribute": "💰 I contributed",
+          "record": "➕ Record a contribution",
+          "expense": "🧾 Add an expense",
+          "close": "✅ Close a stage",
+          "post": "📣 Post the status to the chats",
+          "collection": "🔓 Open the collection",
+          "collectionClose": "🔒 Close the collection"
+        },
+        "premise": "Which home is it for?",
+        "source": "Which premise is the money from? Write its number, for example 17. Money from elsewhere (a sponsor, the HOA's funds) — press Other source.",
+        "otherSource": "Other source",
+        "otherName": "Write the name of the source, for example «HOA funds».",
+        "amount": "How much? Write the amount, for example {{.Example}}.",
+        "suggested": "Suggested for your home: {{.Amount}} — you can tap it below.",
+        "way": "How was it paid?",
+        "note": "Add a note for the team if you like (up to {{.Max}} characters), or press Skip.",
+        "closeNote": "Add a note to the closing if you like (up to {{.Max}} characters), or press Skip.",
+        "skip": "Skip",
+        "day": "When was it paid? Press Today or Yesterday, or write the date, for example 03.12.",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "what": "What was it? For example «Cable, 50 m» (up to {{.Max}} characters).",
+        "receipts": "Send photos or PDFs of the receipt (up to {{.Max}}), then press Done. No receipt — press No file.",
+        "photos": "Send photos or completion acts of the work (up to {{.Max}}), then press Done. Nothing to send — press Skip.",
+        "filesSoFar": "Files: {{.N}} of {{.Max}} — {{.Names}}",
+        "done": {
+          "contribute": "⏳ Sent: {{.Amount}}. The team will confirm it, and I will write to you.",
+          "record": "✅ Recorded: {{.Source}} — {{.Amount}}.",
+          "expense": "✅ Expense saved: {{.What}} — {{.Amount}}. Files: {{.N}}.",
+          "close": "✅ Stage «{{.Stage}}» is done.",
+          "opened": "🔓 The collection is open.",
+          "closed": "🔒 The collection is closed."
+        },
+        "filesDone": "Done",
+        "noFile": "No file",
+        "stage": {
+          "expense": "Which stage is it for?",
+          "close": "Which stage is finished?",
+          "collection": "Which stage do you collect for?"
+        },
+        "next": "next",
+        "cancel": "✖️ Cancel",
+        "field": {
+          "source": "Source",
+          "home": "Home",
+          "amount": "Amount",
+          "way": "Paid by",
+          "day": "Date",
+          "stage": "Stage",
+          "files": "Files",
+          "note": "Note",
+          "what": "What",
+          "status": "Status"
+        },
+        "none": "none",
+        "contributeHint": "It counts once the team checks it.",
+        "send": "✅ Send",
+        "save": "✅ Save",
+        "closeStage": "✅ Close the stage",
+        "postAsk": "Post the status to the chats labelled: {{.Labels}}? The previous status message there will be replaced.",
+        "post": "📣 Post",
+        "postPin": "📌 Post and pin",
+        "openAsk": "Open the collection for «{{.Stage}}»? Residents will see the I contributed button.",
+        "openAskProject": "Open the collection? Residents will see the I contributed button.",
+        "closeAsk": "Close the collection for «{{.Stage}}»? The I contributed button will go away.",
+        "closeAskProject": "Close the collection? The I contributed button will go away.",
+        "open": "🔓 Open",
+        "close": "🔒 Close",
+        "again": {
+          "record": "➕ Record another",
+          "expense": "🧾 Add another"
+        },
+        "finished": "This project is finished: only an administrator can change it now.",
+        "collectionClosed": "The collection is not open now.",
+        "collectionOff": "This project has no collection from residents.",
+        "notCounted": "Your home does not count for this project.",
+        "expensesOff": "This project does not keep expenses.",
+        "noStages": "There is no stage for this now.",
+        "noLabels": "No chats are chosen for the status: choose them in «Announce to» (Status in the chats) on the project's page first.",
+        "noChats": "The chosen labels reach no chat yet: add the bot to the chats first.",
+        "openElsewhere": "Another stage's collection is open: close it first.",
+        "tooManyPending": "You have 5 contributions waiting for confirmation: wait until the team checks them.",
+        "rateLimited": "Too many in a short time. Please try again later.",
+        "tryLater": "The bot is not ready for this yet. Please try again later.",
+        "invalid": "Something in it is not right. Please start again.",
+        "stale": "This step is over.",
+        "timeout": "Time is up — start again.",
+        "timeoutText": "Time is up for that dialog: nothing was saved. Start again from the project.",
+        "cancelled": "Cancelled.",
+        "err": {
+          "noFiles": "I am not waiting for files at this step.",
+          "buttons": "Please choose with the buttons below.",
+          "noPremise": "No premise has a number starting with «{{.Number}}». Write it again or press Other source.",
+          "length": "Write it in 1 to {{.Max}} characters.",
+          "amount": "Write an amount like {{.Example}}.",
+          "day": "Write the date like 03.12 or 03.12.2026.",
+          "future": "The date cannot be in the future.",
+          "sendFiles": "Send the files as photos or documents, then press Done.",
+          "tooManyFiles": "That is the most there can be ({{.Max}}): press Done.",
+          "tooManyFilesSaved": "There are too many files for it now.",
+          "fileSize": "This file is over 10 MB.",
+          "fileType": "Only PDF, JPEG, PNG or WebP files can be added.",
+          "fetch": "I could not get the file from Telegram. Please send it again."
+        },
+        "posted": {
+          "one": "📣 Posted to {{.N}} chat.",
+          "other": "📣 Posted to {{.N}} chats."
+        }
       }
     }
   },

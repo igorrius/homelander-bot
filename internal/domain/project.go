@@ -212,6 +212,8 @@ type ProjectRepo interface {
 	// CountPremises counts the premises of a scope whose type is one of types; premises of
 	// archived houses do not count, community premises (no house) only in a community scope.
 	CountPremises(ctx context.Context, scope ProjectScope, houseIDs, entranceIDs []int64, types []PremiseType) (int, error)
+	// ProjectDialogRepo keeps the bot's dialogs (§9.1).
+	ProjectDialogRepo
 }
 
 // ProjectTarget is the audit target of a project.

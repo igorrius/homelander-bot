@@ -113,13 +113,16 @@ type Bot struct {
 	starts    []startRoute
 	commands  []commandRoute
 	texts     []domain.TextHandler
-	members   Members
-	tr        *i18n.Bundle
-	locales   []string
-	publicURL string
-	username  string
-	botID     int64
-	log       *slog.Logger
+	// fileHandlers take private photos and documents; files reads them.
+	fileHandlers []domain.FileHandler
+	files        Files
+	members      Members
+	tr           *i18n.Bundle
+	locales      []string
+	publicURL    string
+	username     string
+	botID        int64
+	log          *slog.Logger
 	// How long Send waits for Telegram: a photo upload of a few MB needs
 	// far more than gotgbot's default 5 s on a slow uplink.
 	sendTimeout, photoTimeout time.Duration
@@ -170,7 +173,6 @@ func (b *Bot) Username() string { return b.username }
 
 // BotURL is the public link to the bot.
 func (b *Bot) BotURL() string { return "https://t.me/" + b.username }
-
 
 func (b *Bot) reply(chatID int64, text string, markup gotgbot.ReplyMarkup) {
 	if _, err := b.api.SendMessage(chatID, text, &gotgbot.SendMessageOpts{ReplyMarkup: markup}); err != nil {
@@ -262,6 +264,10 @@ func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {
 	case m.Text == "/start" || strings.HasPrefix(m.Text, "/start "):
 		if !b.routeStart(ctx, m) {
 			b.askContact(m.Chat.Id, lang)
+		}
+	case m.Text == "" && (len(m.Photo) > 0 || m.Document != nil):
+		if !b.takePrivateFile(ctx, m) {
+			b.reply(m.Chat.Id, b.tr.T(lang, "bot.help", nil, nil), nil)
 		}
 	case b.isCommand(m.Text, "cabinet"):
 		b.handleCabinet(ctx, m, lang)
