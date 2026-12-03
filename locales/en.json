@@ -191,7 +191,7 @@
           "cancelled": "Cancelled"
         },
         "stages": "Stages: {{.Done}} of {{.Total}} done",
-        "percent": "Progress: {{.Pct}}%",
+        "percent": "Progress",
         "collectingFor": "Collecting now for: {{.Stage}}",
         "collectedOf": "Collected {{.Collected}} of {{.Target}}",
         "collected": "Collected {{.Collected}}",

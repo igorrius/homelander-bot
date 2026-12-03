@@ -193,7 +193,7 @@
           "cancelled": "Скасовано"
         },
         "stages": "Етапи: виконано {{.Done}} з {{.Total}}",
-        "percent": "Виконано на {{.Pct}}%",
+        "percent": "Хід робіт",
         "collectingFor": "Зараз збираємо на: {{.Stage}}",
         "collectedOf": "Зібрано {{.Collected}} з {{.Target}}",
         "collected": "Зібрано {{.Collected}}",

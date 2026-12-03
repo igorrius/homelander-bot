@@ -103,7 +103,7 @@ export function StatusMessageBlock({ p }: { p: Project }) {
                   <Text size="sm" c="dimmed">
                     {t('manage.telegram.posted', { date: formatDateTime(posted.at, i18n.language), name: posted.by || '—', count: posted.chats })}
                   </Text>
-                  {posted.pin && <Badge variant="light" color="orange" leftSection={<IconPin size={12} />}>{t('manage.telegram.pinned')}</Badge>}
+                  {posted.pin && !posted.final && <Badge variant="light" color="orange" leftSection={<IconPin size={12} />}>{t('manage.telegram.pinned')}</Badge>}
                   {posted.final && <Badge variant="light" color="gray">{t('manage.telegram.finalBadge')}</Badge>}
                 </>
               ) : (

@@ -203,7 +203,7 @@ func (s *ProjectService) StatusMessage(ctx context.Context, p Project) (OutMessa
 	}
 	var body []string
 	if pr := d.Progress(); pr != nil {
-		key, data := "notify.projects.status.percent", map[string]any{"Pct": pr.Percent}
+		key, data := "notify.projects.status.percent", map[string]any(nil)
 		if pr.FromStages {
 			key, data = "notify.projects.status.stages", map[string]any{"Done": pr.Done, "Total": pr.Total}
 		}

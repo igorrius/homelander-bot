@@ -120,7 +120,7 @@ func TestStatusMessageWithoutMoney(t *testing.T) {
 	_, err := s.svc.AddExpense(ctx, s.pr.ID, domain.ExpenseInput{What: "Cable", Amount: 125050, Day: "2026-11-27"}, s.f().admin, act(s.f().admin))
 	s.must(err)
 	m = s.message()
-	for _, line := range []string{"Progress: 40%  ▓▓▓▓░░░░░░ 40%", "Spent 1,250.50\u00a0₴"} {
+	for _, line := range []string{"Progress  ▓▓▓▓░░░░░░ 40%", "Spent 1,250.50\u00a0₴"} {
 		if !strings.Contains(m.Text, line) {
 			t.Errorf("text lacks %q:\n%s", line, m.Text)
 		}
@@ -218,7 +218,7 @@ func TestPostStatusRecordsEditsAndFinishes(t *testing.T) {
 	}
 	s.drain(s.w)
 	edits := s.msgr.editsMade()
-	if len(edits) != 2 || !strings.Contains(edits[1].Msg.Text, "Progress: 30%") {
+	if len(edits) != 2 || !strings.Contains(edits[1].Msg.Text, "Progress  ▓▓▓░░░░░░░ 30%") {
 		t.Fatalf("edits = %+v", edits)
 	}
 	// The module off: nothing; on again: it catches up.
