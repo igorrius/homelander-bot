@@ -222,3 +222,69 @@ open level, in the language they read the page in. Which flat is which is never 
 ![Our community in numbers](/screenshots/en/cabinet-community-numbers-dark.webp){.shot .phone .dark-only}
 
 Closed downloads of both reports go to the audit log as "Closed report downloaded" on **premises**.
+
+## Cards in chats {#cards}
+
+A report's PNG card can go to the community's chats, so everyone sees how it is going. **Post to chats**
+is next to the downloads on every report panel: the poll's and the project's **Report** tab, and
+**Housing stock → Reports** (and **Property → Report**).
+
+![Post to chats](/screenshots/en/admin-report-post-light.webp){.shot .light-only}
+![Post to chats](/screenshots/en/admin-report-post-dark.webp){.shot .dark-only}
+
+- **Always the open level**, whatever the person posting may see, and in the **community's language**
+  (the site's language), not the poster's.
+- **Where it goes.** A poll's card goes to the chats and topics of the poll's labels, a project's to
+  its **Announce to** labels. For the register and coverage reports the dialog asks for the labels.
+  People who carry a label get nothing: cards are for chats and topics, and only those where
+  **Bot writes here** is on. The dialog lists the chats it will reach before you press **Post**.
+- **The card** is the picture with a short caption — the title and one line of numbers — and one
+  button:
+
+  | Report | The caption's line (for example) | The button |
+  |---|---|---|
+  | Poll | Turnout 64% (32 of 50) · Entrance 2 leads | **Open the poll**: the poll in the bot (`/start poll_<id>`) |
+  | Project | Collected: 45% of the target · Entrance 1 leads | **Open the project**: the project's card in the bot (`/start project_<id>`) |
+  | Register | Ownership verified: 10 of 40 (25%) | **My home in the cabinet**: the bot sends a one-time login link to **My home** |
+  | Who is in Homelander | Apartments with residents: 32 of 50 (64%) | the same |
+
+  "… leads" appears only when one section is clearly ahead, never for **Other**.
+- **Posting again replaces the card.** Homelander remembers each card it posted, per report and chat:
+  the next posting edits that message in place — a new picture, caption and button — instead of adding
+  a second one. When Telegram refuses the edit (the card was deleted, or Telegram no longer lets the
+  bot edit it), a new card is posted and remembered instead. A chat the labels no longer reach keeps
+  its old card.
+- **Pin the card** pins it silently, without a notification. A card pinned earlier stays pinned when
+  you post again without the switch.
+- **Who may post:** admins every report; a project's card also its team members with **Project** —
+  in the cabinet, from the team's **Report** dialog — including after the project is Done or
+  Cancelled (its final report). A draft has nothing to post.
+
+The dialog says in words when there is nothing to do: no labels set, labels without an accepted chat,
+or the server busy drawing another report (try again in a minute). Every posting goes to the
+**Audit log** as "Report card posted to chats" with the report, the number of chats and whether the
+card was pinned.
+
+A card is a snapshot: it does not change by itself as the numbers move. Post it again when you want
+the chats to see the new numbers.
+
+## Reports in the bot {#bot}
+
+The poll's and the project's cards in the bot (the ballot, the poll's card that `/start poll_<id>`
+sends to someone who cannot vote in it now, and the project's card) have **📊 Report**: the bot draws
+the report and sends it privately as a PDF, at the person's level:
+
+| Who | Poll | Project |
+|---|---|---|
+| Residents who could vote in it / who see the project | open | open |
+| A project's team with **Money** or **Project** | — | closed |
+| Admins | closed | closed |
+
+A closed PDF says "Closed report: not for chats" on its caption, and goes to the audit log like a
+closed download from the admin panel. While the server draws another report the bot says so: try
+again in a minute.
+
+Admins (for a poll with labels), and a project's team with **Project** (for a project with labels),
+also get **📣 Post report to chats**. The bot asks first in a new message — the chats it will reach,
+whether the card replaces one already there — with **📣 Post**, **📌 Post and pin** and **Cancel**,
+and says how it went: "📣 The report card is posted to 2 chats."

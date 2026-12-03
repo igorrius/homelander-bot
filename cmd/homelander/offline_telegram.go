@@ -1,6 +1,11 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -26,6 +31,72 @@ type offlineTelegram struct {
 	// callbacks are the bot's callback buttons, by the message they are under.
 	callbacks []callbackButton
 	edits     []sentMsg // texts messages were edited to
+	// dumpDir, when set, gets a JSON file for everything the bot sends or edits (and the photo or document it
+	// carries): what Telegram would show, for walkthroughs (homelander demo --telegram-dump).
+	dumpDir string
+	dumpSeq int
+}
+
+// dumpButton is one inline button as the dump writes it.
+type dumpButton struct {
+	Text string `json:"text"`
+	URL  string `json:"url,omitempty"`
+	Data string `json:"data,omitempty"`
+}
+
+// dumpEntry is one call the bot made, as the dump writes it.
+type dumpEntry struct {
+	Seq       int            `json:"seq"`
+	Kind      string         `json:"kind"` // message, photo, document, edit, media_edit
+	Chat      int64          `json:"chat"`
+	Thread    int64          `json:"thread,omitempty"`
+	MessageID int64          `json:"messageId,omitempty"`
+	Text      string         `json:"text"`
+	HTML      bool           `json:"html,omitempty"`
+	Buttons   [][]dumpButton `json:"buttons,omitempty"`
+	File      string         `json:"file,omitempty"` // the photo or document beside the JSON
+}
+
+func dumpKeyboard(markup any) [][]dumpButton {
+	kb, ok := markup.(gotgbot.InlineKeyboardMarkup)
+	if !ok {
+		return nil
+	}
+	var out [][]dumpButton
+	for _, row := range kb.InlineKeyboard {
+		var r []dumpButton
+		for _, b := range row {
+			r = append(r, dumpButton{Text: b.Text, URL: b.Url, Data: b.CallbackData})
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// readFile reads an uploaded file's name and bytes ("" and nil for a file id or URL).
+func readFile(in gotgbot.InputFileOrString) (string, []byte) {
+	nf, ok := in.(*gotgbot.FileReader)
+	if !ok {
+		return "", nil
+	}
+	data, _ := io.ReadAll(nf.Data)
+	return nf.Name, data
+}
+
+// dump writes one entry (and its file) when dumpDir is set; the lock is held.
+func (f *offlineTelegram) dump(e dumpEntry, name string, data []byte) {
+	if f.dumpDir == "" {
+		return
+	}
+	f.dumpSeq++
+	e.Seq = f.dumpSeq
+	base := fmt.Sprintf("%03d-%s", e.Seq, e.Kind)
+	if data != nil {
+		e.File = base + filepath.Ext(name)
+		_ = os.WriteFile(filepath.Join(f.dumpDir, e.File), data, 0o600)
+	}
+	raw, _ := json.MarshalIndent(e, "", "  ")
+	_ = os.WriteFile(filepath.Join(f.dumpDir, base+".json"), raw, 0o600)
 }
 
 type sentMsg struct {
@@ -91,31 +162,42 @@ func (f *offlineTelegram) SendMessage(chat int64, text string, o *gotgbot.SendMe
 	}
 	f.sentTo = append(f.sentTo, sentMsg{chat, thread, text})
 	f.msgSeq++
+	if o != nil {
+		f.dump(dumpEntry{Kind: "message", Chat: chat, Thread: thread, MessageID: f.msgSeq, Text: text, HTML: o.ParseMode == "HTML",
+			Buttons: dumpKeyboard(o.ReplyMarkup)}, "", nil)
+	}
 	return &gotgbot.Message{MessageId: f.msgSeq, Chat: gotgbot.Chat{Id: chat}}, nil
 }
 
 // SendPhoto records a photo as a sent message with its caption, marked "[photo] ".
-func (f *offlineTelegram) SendPhoto(chat int64, _ gotgbot.InputFileOrString, o *gotgbot.SendPhotoOpts) (*gotgbot.Message, error) {
+func (f *offlineTelegram) SendPhoto(chat int64, p gotgbot.InputFileOrString, o *gotgbot.SendPhotoOpts) (*gotgbot.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	text := "[photo] " + o.Caption
 	f.sent = append(f.sent, text)
 	f.sentTo = append(f.sentTo, sentMsg{chat, o.MessageThreadId, text})
-	return &gotgbot.Message{}, nil
+	f.msgSeq++
+	if kb, ok := o.ReplyMarkup.(gotgbot.InlineKeyboardMarkup); ok {
+		f.keep(chat, f.msgSeq, kb)
+	}
+	name, data := readFile(p)
+	f.dump(dumpEntry{Kind: "photo", Chat: chat, Thread: o.MessageThreadId, MessageID: f.msgSeq, Text: o.Caption,
+		Buttons: dumpKeyboard(o.ReplyMarkup)}, name, data)
+	return &gotgbot.Message{MessageId: f.msgSeq, Chat: gotgbot.Chat{Id: chat}}, nil
 }
 
 // SendDocument records a file as a sent message with its name, marked "[file] ".
 func (f *offlineTelegram) SendDocument(chat int64, d gotgbot.InputFileOrString, o *gotgbot.SendDocumentOpts) (*gotgbot.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	name := ""
-	if nf, ok := d.(*gotgbot.FileReader); ok {
-		name = nf.Name
-	}
+	name, data := readFile(d)
 	text := "[file] " + name
 	f.sent = append(f.sent, text)
 	f.sentTo = append(f.sentTo, sentMsg{chat, o.MessageThreadId, text})
-	return &gotgbot.Message{}, nil
+	f.msgSeq++
+	f.dump(dumpEntry{Kind: "document", Chat: chat, Thread: o.MessageThreadId, MessageID: f.msgSeq, Text: o.Caption + "\n[" + name + "]"},
+		name, data)
+	return &gotgbot.Message{MessageId: f.msgSeq, Chat: gotgbot.Chat{Id: chat}}, nil
 }
 
 func (f *offlineTelegram) SetWebhook(string, *gotgbot.SetWebhookOpts) (bool, error) { return true, nil }
@@ -173,6 +255,8 @@ func (f *offlineTelegram) EditMessageText(o *gotgbot.EditMessageTextOpts) (*gotg
 	defer f.mu.Unlock()
 	f.edits = append(f.edits, sentMsg{o.ChatId, 0, o.Text})
 	f.keep(o.ChatId, o.MessageId, o.ReplyMarkup)
+	f.dump(dumpEntry{Kind: "edit", Chat: o.ChatId, MessageID: o.MessageId, Text: o.Text, HTML: o.ParseMode == "HTML",
+		Buttons: dumpKeyboard(o.ReplyMarkup)}, "", nil)
 	return nil, true, nil
 }
 
@@ -180,11 +264,14 @@ func (f *offlineTelegram) EditMessageText(o *gotgbot.EditMessageTextOpts) (*gotg
 func (f *offlineTelegram) EditMessageMedia(m gotgbot.InputMedia, o *gotgbot.EditMessageMediaOpts) (*gotgbot.Message, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	caption := ""
+	caption, name, data := "", "", []byte(nil)
 	if ph, ok := m.(gotgbot.InputMediaPhoto); ok {
 		caption = ph.Caption
+		name, data = readFile(ph.Media)
 	}
 	f.edits = append(f.edits, sentMsg{o.ChatId, 0, "[photo] " + caption})
+	f.keep(o.ChatId, o.MessageId, o.ReplyMarkup)
+	f.dump(dumpEntry{Kind: "media_edit", Chat: o.ChatId, MessageID: o.MessageId, Text: caption, Buttons: dumpKeyboard(o.ReplyMarkup)}, name, data)
 	return nil, true, nil
 }
 

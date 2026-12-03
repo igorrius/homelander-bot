@@ -42,6 +42,8 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer) error
 	// A public-looking address keeps the screenshots free of the "works only on this computer"
 	// warning; the demo itself is still served on addr.
 	publicURL := fs.String("public-url", "https://homes.example.org", "PUBLIC_URL the demo pretends to have")
+	// Everything the offline Telegram is asked to send or edit, as JSON with the photos and documents beside it.
+	dump := fs.String("telegram-dump", "", "folder to write what the bot would send to Telegram (for walkthroughs)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -66,7 +68,12 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer) error
 		"BOOTSTRAP_ADMIN_PHONE": demoAdminPhone, "DEFAULT_LOCALE": *lang, "UPDATE_CHECK_DISABLED": "true",
 		"LOG_LEVEL": "error",
 	}
-	tg := &offlineTelegram{username: "homelander_demo_bot", botAdmin: true}
+	tg := &offlineTelegram{username: "homelander_demo_bot", botAdmin: true, dumpDir: *dump}
+	if *dump != "" {
+		if err := os.MkdirAll(*dump, 0o750); err != nil {
+			return err
+		}
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	done := make(chan error, 1)

@@ -2961,7 +2961,7 @@
     "post": {
       "button": "Post to chats",
       "title": "Post the report to chats",
-      "intro": "The chats get the report's card: the picture of the open level, in the community's language, with a short caption and a button to it in the bot. No names, phones or closed numbers.",
+      "intro": "The chats get the report's card: the picture of the open level, in the community's language, with a short caption and a button that opens it in the bot. No names, phones or closed numbers.",
       "labels": "Labels",
       "labelsHint": "The chats and topics carrying these labels get the card.",
       "places": "Chats and topics: {{count}}",
