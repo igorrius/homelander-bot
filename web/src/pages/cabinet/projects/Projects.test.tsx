@@ -120,6 +120,21 @@ describe('Cabinet projects', () => {
     renderApp('/my/projects/5/manage')
     await waitFor(() => expect(currentLocation()).toBe('/my/projects/5'))
   })
+
+  it('shows an admin outside the team a project as a resident: no My projects, To confirm or Manage', async () => {
+    // The cabinet's answers treat an admin as a resident (owner, 2026-12-03); admins manage in the admin panel.
+    mockApi({ ...cabinet(), 'GET /me': { body: { ...(adminRoutes['GET /me'].body), isResident: false } },
+      'GET /projects/queue': { body: { items: [], canConfirm: false } } })
+    const { user } = renderApp('/my/projects')
+    await user.click(await screen.findByTestId('project-5'))
+    expect(await screen.findByRole('heading', { name: 'Battery for the lights' })).toBeInTheDocument()
+    expect(screen.queryByTestId('manage')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: new RegExp(uk.cabinet.projects.back) }))
+    expect(await screen.findByTestId('project-5')).toBeInTheDocument()
+    expect(screen.queryByTestId('tab-mine')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('tab-queue')).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: uk.cabinet.projects.tabs.finished })).toBeInTheDocument()
+  })
 })
 
 describe('Admin projects', () => {
@@ -131,8 +146,11 @@ describe('Admin projects', () => {
     ...adminRoutes,
     'GET /admin/modules': { body: [adminModule] },
     'GET /admin/projects': { body: { items: [project({ published: false, team: [] })], total: 1 } },
+    'GET /admin/projects/options': { body: options },
+    'GET /admin/projects/queue': { body: { items: [], canConfirm: true } },
     ...extra,
   })
+  const full = { money: true, seeMoney: true, contribute: false, manage: true, edit: true, stageStatus: true, admin: true }
 
   it('creates a draft and opens it', async () => {
     const created = project({ id: 9, title: 'Barrier', published: false, team: [], can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true } })
@@ -162,7 +180,66 @@ describe('Admin projects', () => {
     await user.click(screen.getByRole('button', { name: uk.admin.projects.publish }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: uk.common.confirm }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/projects/5/publish')).toHaveLength(1))
-    expect(screen.getByTestId('manage-in-cabinet')).toHaveAttribute('href', '/my/projects/5/manage')
+    expect(screen.queryByTestId('manage-in-cabinet')).not.toBeInTheDocument()
+  })
+
+  it('manages everything about the project in the admin panel, through the admin API', async () => {
+    // The admin is not in the team (myPerms all false) and still runs the whole project (owner, 2026-12-03).
+    const live = project({ can: full, team: [{ userId: 3, name: 'Iryna Lead', money: false, work: true, manage: false }],
+      totals: { target: 2500000, collected: 0, otherSources: 0, others: [], contributed: 0, pending: { amount: 0, count: 0 } } })
+    const confirmed = { id: 90, stageId: 22, premise: null, otherName: 'Sponsor', amount: 100000, day: '2026-12-02', way: 'other', note: '', state: 'confirmed',
+      reason: '', origin: 'team', createdBy: 'Adam Admin', confirmedBy: '', updatedBy: '', createdAt: '2026-12-02T10:00:00Z', decidedAt: null, updatedAt: '2026-12-02T10:00:00Z' }
+    const { calls } = mockApi(admin({
+      'GET /admin/projects/5': { body: live },
+      'PATCH /admin/projects/5': { body: live },
+      'PATCH /admin/projects/5/stages/22': { body: live },
+      'GET /admin/projects/5/contributions': { body: { items: [], total: 0 } },
+      'POST /admin/projects/5/contributions': { status: 201, body: confirmed },
+    }))
+    const { user } = renderApp('/admin/modules/projects/5')
+    const about = await screen.findByTestId('manage-about')
+    for (const id of ['project-admin-card', 'manage-status', 'manage-contributions', 'manage-stages', 'manage-money', 'manage-scope', 'manage-residents', 'project-team-editor']) {
+      expect(screen.getByTestId(id)).toBeInTheDocument()
+    }
+    expect(screen.queryByTestId('manage-in-cabinet')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: uk.admin.projects.view })).toHaveAttribute('href', '/my/projects/5')
+
+    const title = within(about).getByRole('textbox', { name: uk.manage.about.name })
+    await user.clear(title)
+    await user.type(title, 'Battery and inverter')
+    await user.click(within(about).getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/projects/5')[0]?.body).toMatchObject({ title: 'Battery and inverter' }))
+
+    await choose(user, uk.manage.stages.status.replace('{{name}}', 'Wiring'), uk.projects.status.done)
+    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/projects/5/stages/22')[0]?.body).toEqual({ status: 'done' }))
+
+    await user.click(screen.getByTestId('record-contribution'))
+    const dialog = await screen.findByTestId('record-modal')
+    await user.click(within(dialog).getByText(uk.manage.contributions.fromOther))
+    await user.type(within(dialog).getByRole('textbox', { name: uk.manage.contributions.otherName }), 'Sponsor')
+    await user.type(within(dialog).getByRole('textbox', { name: new RegExp(uk.cabinet.contribute.amount.replace(', {{currency}}', '')) }), '1000')
+    await user.click(within(dialog).getByTestId('record-save'))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/projects/5/contributions')[0]?.body).toMatchObject({ otherName: 'Sponsor', amount: 100000 }))
+    // Nothing went through the cabinet's routes.
+    expect(calls.some((c) => / \/projects\//.test(`${c.method} ${c.path}`))).toBe(false)
+  }, 20000)
+
+  it('confirms in the admins’ To confirm', async () => {
+    const item = { id: 81, stageId: 22, premise: { id: 17, houseId: 1, houseName: 'House A', number: '17', type: 'apartment' }, otherName: '', amount: 62500,
+      day: '2026-12-02', way: 'jar', note: '', state: 'pending', reason: '', origin: 'resident', createdBy: 'Emma Collins', confirmedBy: '', updatedBy: '',
+      createdAt: '2026-12-02T10:00:00Z', decidedAt: null, updatedAt: '2026-12-02T10:00:00Z',
+      project: { id: 5, title: 'Battery for the lights', currency: 'UAH' }, stageTitle: 'Wiring' }
+    const { calls } = mockApi(admin({
+      'GET /admin/projects/queue': { body: { items: [item], canConfirm: true } },
+      'POST /admin/projects/5/contributions/81/confirm': { body: { ...item, state: 'confirmed' } },
+    }))
+    const { user } = renderApp('/admin/modules/projects?tab=queue')
+    const card = await screen.findByTestId('queue-81')
+    expect(screen.getByTestId('admin-tab-queue')).toHaveTextContent(`${uk.admin.projects.tabs.queue} · 1`)
+    expect(screen.getByTestId('queue-hint')).toHaveTextContent(uk.admin.projects.queueHint)
+    expect(within(card).getByRole('link', { name: 'Battery for the lights' })).toHaveAttribute('href', '/admin/modules/projects/5')
+    await user.click(within(card).getByTestId('queue-confirm-81'))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/projects/5/contributions/81/confirm')).toHaveLength(1))
   })
 
   it('asks a reason to delete a published project', async () => {
@@ -296,15 +373,6 @@ describe('The collection', () => {
     expect(who).not.toHaveTextContent('500')
   })
 
-  it('tells an admin which projects their queue holds', async () => {
-    mockApi({ ...adminRoutes, 'GET /modules': { body: [projectsModule] },
-      'GET /projects': { body: { items: [], total: 0, managesAny: true } },
-      'GET /projects/queue': { body: { items: [], canConfirm: true } } })
-    renderApp('/my/projects?tab=queue')
-    expect(await screen.findByTestId('queue-admin')).toHaveTextContent(uk.cabinet.queue.admin)
-    expect(screen.getByText(uk.cabinet.queue.empty)).toBeInTheDocument()
-  })
-
   const contribution = (over: Record<string, unknown> = {}) => ({
     id: 81, stageId: 22, premise: home(17, '17').premise, otherName: '', amount: 62500, day: '2026-12-02', way: 'jar', note: 'from the jar', state: 'pending',
     reason: '', origin: 'resident', createdBy: 'Emma Collins', confirmedBy: '', updatedBy: '', createdAt: '2026-12-02T10:00:00Z', decidedAt: null,
@@ -320,7 +388,8 @@ describe('The collection', () => {
     }))
     const { user } = renderApp('/my/projects?tab=queue')
     const card = await screen.findByTestId('queue-81')
-    expect(screen.queryByTestId('queue-admin')).not.toBeInTheDocument()
+    expect(screen.getByTestId('queue-hint')).toHaveTextContent(uk.cabinet.queue.hint)
+    expect(within(card).getByRole('link', { name: 'Battery for the lights' })).toHaveAttribute('href', '/my/projects/5/manage')
     expect(screen.getByTestId('tab-queue')).toHaveTextContent('2')
     expect(card).toHaveTextContent('Emma Collins')
     await user.click(within(card).getByTestId('queue-confirm-81'))
@@ -433,9 +502,9 @@ describe('A project without money', () => {
     await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5')[1]?.body).toEqual({ collectionOn: true }))
   })
 
-  it('shows an admin a fresh draft without money: no contributions, no counted premises, no money card', async () => {
-    const draft = cleanup({ published: false, status: 'idea', progress: null, progressPercent: null, team: [],
-      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true } })
+  it('shows the team a fresh draft without money: no contributions, no counted premises, no money card', async () => {
+    const draft = cleanup({ published: false, status: 'idea', progress: null, progressPercent: null,
+      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false } })
     mockApi(cabinet({ 'GET /projects/5': { body: draft } }))
     const { user } = renderApp('/my/projects/5')
     expect(await screen.findByText(uk.projects.draft)).toBeInTheDocument()
@@ -482,13 +551,17 @@ describe('Admin project without money', () => {
     await i18n.changeLanguage('uk')
   })
 
-  it('shows the progress and no totals', async () => {
-    const p = project({ collectionOn: false, totals: null, counted: null, payWays: [], progress: { kind: 'percent', percent: 30 },
+  it('shows the progress, the money switch and no money', async () => {
+    const p = project({ collectionOn: false, totals: null, counted: null, payWays: [], progress: { kind: 'percent', percent: 30 }, stages: [], progressPercent: 30,
       can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true } })
-    mockApi({ ...adminRoutes, 'GET /admin/modules': { body: [adminModule] }, 'GET /admin/projects/5': { body: p }, 'GET /admin/users': { body: { items: [], total: 0 } } })
+    mockApi({ ...adminRoutes, 'GET /admin/modules': { body: [adminModule] }, 'GET /admin/projects/5': { body: p },
+      'GET /admin/projects/options': { body: options } })
     renderApp('/admin/modules/projects/5')
     expect(await screen.findByText('Виконано на 30%')).toBeInTheDocument()
-    expect(screen.queryByTestId('admin-totals')).not.toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: new RegExp(uk.manage.money.switch) })).not.toBeChecked()
+    expect(screen.queryByTestId('manage-contributions')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('counted')).not.toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(uk.projects.counted.replace(': {{count}}', ''))
+    for (const w of ['Зібрано', 'Долучилися', '₴']) expect(document.body).not.toHaveTextContent(w)
   })
 })

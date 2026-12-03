@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { createContext, useContext } from 'react'
 import { api, ApiError } from './client'
 import type { Page, PremiseHit, PremiseType } from './types'
 
@@ -261,6 +262,18 @@ export interface ProjectOptions {
 export type CabinetTab = 'active' | 'finished' | 'mine'
 export type AdminTab = 'drafts' | 'active' | 'finished'
 
+/**
+ * Where a project is managed: the team in the resident cabinet, admins in the admin panel (owner, 2026-12-03). The
+ * shared management screens read it to pick the API (`/projects` or `/admin/projects`), the cache and the links.
+ */
+export type ProjectsPlace = 'cabinet' | 'admin'
+export const ProjectsPlaceContext = createContext<ProjectsPlace>('cabinet')
+export const useProjectsPlace = () => useContext(ProjectsPlaceContext)
+const apiBase = (place: ProjectsPlace) => (place === 'admin' ? '/admin/projects' : '/projects')
+
+/** Where a project's management opens in a place. */
+export const manageLink = (place: ProjectsPlace, id: number) => (place === 'admin' ? `/admin/modules/projects/${id}` : `/my/projects/${id}/manage`)
+
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) })
 
 export const qkProjects = {
@@ -271,22 +284,23 @@ export const qkProjects = {
   cabinet: ['cabinet', 'projects'] as const,
   list: (tab: CabinetTab, page: number) => ['cabinet', 'projects', 'list', tab, page] as const,
   one: (id: number) => ['cabinet', 'projects', 'one', id] as const,
-  options: ['cabinet', 'projects', 'options'] as const,
-  queue: ['cabinet', 'projects', 'queue'] as const,
-  contributions: (id: number, state: string) => ['cabinet', 'projects', 'contributions', id, state] as const,
-  contribution: (id: number, cid: number) => ['cabinet', 'projects', 'contribution', id, cid] as const,
+  /** The project as a place's API answers it: the two never share an entry, since the rights differ. */
+  oneIn: (place: ProjectsPlace, id: number) => (place === 'admin' ? qkProjects.adminOne(id) : qkProjects.one(id)),
+  options: (place: ProjectsPlace) => [place, 'projects', 'options'] as const,
+  queue: (place: ProjectsPlace) => [place, 'projects', 'queue'] as const,
+  contributions: (place: ProjectsPlace, id: number, state: string) => [place, 'projects', 'contributions', id, state] as const,
+  contribution: (place: ProjectsPlace, id: number, cid: number) => [place, 'projects', 'contribution', id, cid] as const,
 }
 
 const retryUnless404 = (count: number, err: unknown) => !(err instanceof ApiError && err.status === 404) && count < 1
 
-/** After a change: store the project where both views read it and refresh the lists. */
-function changed(qc: QueryClient, p?: Project) {
-  if (p) {
-    qc.setQueryData(qkProjects.one(p.id), p)
-    qc.setQueryData(qkProjects.adminOne(p.id), p)
-  }
-  void qc.invalidateQueries({ queryKey: qkProjects.admin })
-  void qc.invalidateQueries({ queryKey: qkProjects.cabinet })
+/** After a change: store the project as the place's API answered it, refresh the other place and the lists. */
+function changed(qc: QueryClient, place: ProjectsPlace, p?: Project) {
+  const own = p ? qkProjects.oneIn(place, p.id).join('/') : ''
+  if (p) qc.setQueryData(qkProjects.oneIn(place, p.id), p)
+  const rest = (q: { queryKey: readonly unknown[] }) => q.queryKey.join('/') !== own
+  void qc.invalidateQueries({ queryKey: qkProjects.admin, predicate: rest })
+  void qc.invalidateQueries({ queryKey: qkProjects.cabinet, predicate: rest })
 }
 
 export const pageSize = 20
@@ -307,7 +321,7 @@ export function useCreateProject() {
   const qc = useQueryClient()
   return useMutation<Project, ApiError, { title: string; summary: string }>({
     mutationFn: (body) => api<Project>('/admin/projects', json('POST', body)),
-    onSuccess: (p) => changed(qc, p),
+    onSuccess: (p) => changed(qc, 'admin', p),
   })
 }
 
@@ -315,7 +329,7 @@ export function useSetTeam(id: number) {
   const qc = useQueryClient()
   return useMutation<Project, ApiError, { userId: number; money: boolean; work: boolean; manage: boolean }[]>({
     mutationFn: (members) => api<Project>(`/admin/projects/${id}/team`, json('PUT', { members })),
-    onSuccess: (p) => changed(qc, p),
+    onSuccess: (p) => changed(qc, 'admin', p),
   })
 }
 
@@ -331,8 +345,8 @@ export function useProjectAdminAction(id: number) {
       if (a.action === 'delete') {
         qc.removeQueries({ queryKey: qkProjects.adminOne(id) })
         qc.removeQueries({ queryKey: qkProjects.one(id) })
-        changed(qc)
-      } else changed(qc, p ?? undefined)
+        changed(qc, 'admin')
+      } else changed(qc, 'admin', p ?? undefined)
     },
   })
 }
@@ -347,7 +361,7 @@ export function useSaveProjectSettings() {
     mutationFn: (body) => api<{ currency: string }>('/admin/projects/settings', json('PUT', body)),
     onSuccess: (s) => {
       qc.setQueryData(qkProjects.settings, s)
-      changed(qc)
+      changed(qc, 'admin')
     },
   })
 }
@@ -371,52 +385,58 @@ export function useProject(id: number) {
 }
 
 export function useProjectOptions(enabled = true) {
-  return useQuery({ queryKey: qkProjects.options, queryFn: () => api<ProjectOptions>('/projects/options'), enabled, staleTime: 60_000 })
+  const place = useProjectsPlace()
+  return useQuery({ queryKey: qkProjects.options(place), queryFn: () => api<ProjectOptions>(`${apiBase(place)}/options`), enabled, staleTime: 60_000 })
 }
 
 export function useUpdateProject(id: number) {
   const qc = useQueryClient()
+  const place = useProjectsPlace()
   return useMutation<Project, ApiError, ProjectInput>({
-    mutationFn: (input) => api<Project>(`/projects/${id}`, json('PATCH', input)),
-    onSuccess: (p) => changed(qc, p),
+    mutationFn: (input) => api<Project>(`${apiBase(place)}/${id}`, json('PATCH', input)),
+    onSuccess: (p) => changed(qc, place, p),
   })
 }
 
 export function useAddStage(id: number) {
   const qc = useQueryClient()
+  const place = useProjectsPlace()
   return useMutation<Project, ApiError, StageInput>({
-    mutationFn: (input) => api<Project>(`/projects/${id}/stages`, json('POST', input)),
-    onSuccess: (p) => changed(qc, p),
+    mutationFn: (input) => api<Project>(`${apiBase(place)}/${id}/stages`, json('POST', input)),
+    onSuccess: (p) => changed(qc, place, p),
   })
 }
 
 export function useUpdateStage(id: number) {
   const qc = useQueryClient()
+  const place = useProjectsPlace()
   return useMutation<Project, ApiError, { stageId: number; input: StageInput }>({
-    mutationFn: ({ stageId, input }) => api<Project>(`/projects/${id}/stages/${stageId}`, json('PATCH', input)),
-    onSuccess: (p) => changed(qc, p),
+    mutationFn: ({ stageId, input }) => api<Project>(`${apiBase(place)}/${id}/stages/${stageId}`, json('PATCH', input)),
+    onSuccess: (p) => changed(qc, place, p),
   })
 }
 
 export function useDeleteStage(id: number) {
   const qc = useQueryClient()
+  const place = useProjectsPlace()
   return useMutation<Project, ApiError, number>({
-    mutationFn: (stageId) => api<Project>(`/projects/${id}/stages/${stageId}`, json('DELETE')),
-    onSuccess: (p) => changed(qc, p),
+    mutationFn: (stageId) => api<Project>(`${apiBase(place)}/${id}/stages/${stageId}`, json('DELETE')),
+    onSuccess: (p) => changed(qc, place, p),
   })
 }
 
 /** Uploads a cover image, or removes it with null. */
 export function useSetCover(id: number) {
   const qc = useQueryClient()
+  const place = useProjectsPlace()
   return useMutation<Project, ApiError, File | null>({
     mutationFn: (file) => {
-      if (!file) return api<Project>(`/projects/${id}/cover`, json('DELETE'))
+      if (!file) return api<Project>(`${apiBase(place)}/${id}/cover`, json('DELETE'))
       const body = new FormData()
       body.set('file', file)
-      return api<Project>(`/projects/${id}/cover`, { method: 'POST', body })
+      return api<Project>(`${apiBase(place)}/${id}/cover`, { method: 'POST', body })
     },
-    onSuccess: (p) => changed(qc, p),
+    onSuccess: (p) => changed(qc, place, p),
   })
 }
 
@@ -425,7 +445,7 @@ export function useContribute(id: number) {
   const qc = useQueryClient()
   return useMutation<Project, ApiError, ContributionInput>({
     mutationFn: (input) => api<Project>(`/projects/${id}/contribute`, json('POST', input)),
-    onSuccess: (p) => changed(qc, p),
+    onSuccess: (p) => changed(qc, 'cabinet', p),
   })
 }
 
@@ -433,37 +453,46 @@ export function useWithdraw(id: number) {
   const qc = useQueryClient()
   return useMutation<Project, ApiError, number>({
     mutationFn: (cid) => api<Project>(`/projects/${id}/contributions/${cid}/withdraw`, json('POST')),
-    onSuccess: (p) => changed(qc, p),
+    onSuccess: (p) => changed(qc, 'cabinet', p),
   })
 }
 
 export type ContributionFilter = 'all' | 'pending' | 'confirmed' | 'rejected' | 'cancelled'
 
 export function useContributions(id: number, state: ContributionFilter, enabled = true) {
+  const place = useProjectsPlace()
   return useQuery({
-    queryKey: qkProjects.contributions(id, state),
-    queryFn: () => api<Page<Contribution>>(`/projects/${id}/contributions?pageSize=200${state === 'all' ? '' : `&state=${state}`}`),
+    queryKey: qkProjects.contributions(place, id, state),
+    queryFn: () => api<Page<Contribution>>(`${apiBase(place)}/${id}/contributions?pageSize=200${state === 'all' ? '' : `&state=${state}`}`),
     enabled,
     placeholderData: keepPreviousData,
   })
 }
 
 export function useContributionHistory(id: number, cid: number | null) {
+  const place = useProjectsPlace()
   return useQuery({
-    queryKey: qkProjects.contribution(id, cid ?? 0),
-    queryFn: () => api<{ contribution: Contribution; history: ContributionEvent[] }>(`/projects/${id}/contributions/${cid}`),
+    queryKey: qkProjects.contribution(place, id, cid ?? 0),
+    queryFn: () => api<{ contribution: Contribution; history: ContributionEvent[] }>(`${apiBase(place)}/${id}/contributions/${cid}`),
     enabled: cid !== null,
   })
 }
 
+/**
+ * The place's To confirm: in the cabinet the person's Money-tick projects, in the admin panel the projects without
+ * an active Money member.
+ */
 export function useQueue() {
-  return useQuery({ queryKey: qkProjects.queue, queryFn: () => api<{ items: QueueItem[]; canConfirm: boolean }>('/projects/queue'), retry: retryUnless404 })
+  const place = useProjectsPlace()
+  return useQuery({
+    queryKey: qkProjects.queue(place),
+    queryFn: () => api<{ items: QueueItem[]; canConfirm: boolean }>(`${apiBase(place)}/queue`),
+    retry: retryUnless404,
+  })
 }
 
-/** After a money change: refresh the project, its lists and the queue. */
-function moneyChanged(qc: QueryClient, id: number) {
-  void qc.invalidateQueries({ queryKey: qkProjects.one(id) })
-  void qc.invalidateQueries({ queryKey: qkProjects.adminOne(id) })
+/** After a money change: refresh the project in both places, its lists, contributions and the queues. */
+function moneyChanged(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: qkProjects.cabinet })
   void qc.invalidateQueries({ queryKey: qkProjects.admin })
 }
@@ -471,17 +500,19 @@ function moneyChanged(qc: QueryClient, id: number) {
 /** The team records a contribution, confirmed at once. */
 export function useRecordContribution(id: number) {
   const qc = useQueryClient()
+  const place = useProjectsPlace()
   return useMutation<Contribution, ApiError, ContributionInput>({
-    mutationFn: (input) => api<Contribution>(`/projects/${id}/contributions`, json('POST', input)),
-    onSuccess: () => moneyChanged(qc, id),
+    mutationFn: (input) => api<Contribution>(`${apiBase(place)}/${id}/contributions`, json('POST', input)),
+    onSuccess: () => moneyChanged(qc),
   })
 }
 
 export function useEditContribution(id: number) {
   const qc = useQueryClient()
+  const place = useProjectsPlace()
   return useMutation<Contribution, ApiError, { cid: number; input: ContributionInput }>({
-    mutationFn: ({ cid, input }) => api<Contribution>(`/projects/${id}/contributions/${cid}`, json('PATCH', input)),
-    onSuccess: () => moneyChanged(qc, id),
+    mutationFn: ({ cid, input }) => api<Contribution>(`${apiBase(place)}/${id}/contributions/${cid}`, json('PATCH', input)),
+    onSuccess: () => moneyChanged(qc),
   })
 }
 
@@ -490,14 +521,16 @@ export type Decision = { action: 'confirm' } | { action: 'reject'; reason: strin
 /** Confirm, reject (with a reason) or cancel (with a reason) a contribution of project `id`. */
 export function useDecide() {
   const qc = useQueryClient()
+  const place = useProjectsPlace()
   return useMutation<Contribution, ApiError, { id: number; cid: number; decision: Decision }>({
-    mutationFn: ({ id, cid, decision }) => api<Contribution>(`/projects/${id}/contributions/${cid}/${decision.action}`,
+    mutationFn: ({ id, cid, decision }) => api<Contribution>(`${apiBase(place)}/${id}/contributions/${cid}/${decision.action}`,
       json('POST', decision.action === 'confirm' ? undefined : { reason: decision.reason })),
-    onSuccess: (_, { id }) => moneyChanged(qc, id),
+    onSuccess: () => moneyChanged(qc),
   })
 }
 
-/** Any premise by number, for the team's record form. */
-export function searchProjectPremises(q: string): Promise<PremiseHit[]> {
-  return api<{ items: PremiseHit[] }>(`/projects/premises?q=${encodeURIComponent(q)}`).then((r) => r.items)
+/** Any premise by number, for the record form: one search per place. */
+export const searchProjectPremises: Record<ProjectsPlace, (q: string) => Promise<PremiseHit[]>> = {
+  cabinet: (q) => api<{ items: PremiseHit[] }>(`/projects/premises?q=${encodeURIComponent(q)}`).then((r) => r.items),
+  admin: (q) => api<{ items: PremiseHit[] }>(`/admin/projects/premises?q=${encodeURIComponent(q)}`).then((r) => r.items),
 }

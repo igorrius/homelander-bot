@@ -11,7 +11,7 @@ import { CollectedBar, ProjectProgress, ProjectStatusBadge } from '../../../comp
 import { errorText } from '../../../lib/errors'
 import { permWords } from '../../../lib/projects'
 import { NotFoundPage } from '../../NotFoundPage'
-import { QueueList } from './ContributionsBlock'
+import { QueueList } from '../../../components/projects/ContributionsBlock'
 
 /** One project in a list: cover, title, status, summary, who it is for, progress and — when it collects — the money. */
 export function ProjectCard({ project: p, mine }: { project: Project; mine?: boolean }) {
@@ -35,7 +35,7 @@ export function ProjectCard({ project: p, mine }: { project: Project; mine?: boo
             </Group>
           </Group>
           {p.summary && <Text size="sm" lineClamp={2}>{p.summary}</Text>}
-          <Text size="xs" c="dimmed">{p.scopeText}{mine && (perms ? ` · ${t('projects.yourPart', { perms })}` : p.can.admin ? ` · ${t('projects.asAdmin')}` : '')}</Text>
+          <Text size="xs" c="dimmed">{p.scopeText}{mine && perms ? ` · ${t('projects.yourPart', { perms })}` : ''}</Text>
           {p.progress && <ProjectProgress progress={p.progress} size="sm" />}
           {p.totals && (p.totals.target || p.totals.collected > 0) && (
             <CollectedBar collected={p.totals.collected} target={p.totals.target} currency={p.currency} size="sm" />
@@ -78,11 +78,12 @@ export function ProjectsPage() {
   // "My projects" shows once the answer says the person manages one.
   const mine = useProjects('mine')
   const managesAny = mine.data?.managesAny === true
-  // "To confirm" shows for whoever may confirm contributions somewhere (the Money tick, admins).
+  // "To confirm" shows for whoever has the Money tick in a running project; admins confirm in the admin panel.
   const queue = useQueue()
   const canConfirm = queue.data?.canConfirm === true
   const waiting = queue.data?.items.length ?? 0
-  // A team member who is neither a resident nor an admin sees only the projects of their teams.
+  // A team member who is neither a resident nor an admin sees only the projects of their teams (an admin counts as a
+  // resident here: they manage in the admin panel).
   const onlyMine = me.data ? !me.data.isResident && !me.data.isAdmin : false
   const raw = params.get('tab')
   const tab: CabinetTab | 'queue' = raw === 'finished' || (raw === 'mine' && managesAny) || (raw === 'queue' && canConfirm) ? raw : 'active'

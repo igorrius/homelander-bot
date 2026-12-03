@@ -2,23 +2,15 @@ import { Alert, Badge, Button, Card, Group, Modal, NumberInput, Select, SimpleGr
 import { IconCoin } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { payWayKinds, useContribute, useWithdraw, type ContributionState, type PayWayKind, type Project } from '../../../api/projects'
+import { payWayKinds, useContribute, useWithdraw, type PayWayKind, type Project } from '../../../api/projects'
 import type { PremiseHit } from '../../../api/types'
 import { ConfirmButton } from '../../../components/ConfirmButton'
 import { DayInput } from '../../../components/DayInput'
-import { CollectedBar, MoneyLines } from '../../../components/ProjectParts'
+import { CollectedBar, ContributionStateBadge, MoneyLines } from '../../../components/ProjectParts'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { currencySign, formatMoney, toMinor } from '../../../lib/money'
 import { premiseLabel, premisePlace } from '../../../lib/premises'
 import { today, useDays } from '../../../lib/projects'
-
-const stateColors: Record<ContributionState, string> = { pending: 'orange', confirmed: 'teal', rejected: 'red', cancelled: 'gray', withdrawn: 'gray' }
-
-/** A contribution's state as a badge. */
-export function ContributionStateBadge({ state }: { state: ContributionState }) {
-  const { t } = useTranslation()
-  return <Badge variant="light" color={stateColors[state]} size="sm" style={{ flex: 'none' }}>{t(`projects.money.state.${state}`)}</Badge>
-}
 
 /** The ways a resident may choose: the project's own first, then the rest. */
 function wayOptions(p: Project, t: (k: string) => string) {
