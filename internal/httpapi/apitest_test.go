@@ -24,6 +24,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/httpapi"
 	"github.com/igorrius/homelander-bot/internal/i18n"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
+	"github.com/igorrius/homelander-bot/internal/report"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite/sqlitetest"
 	"github.com/igorrius/homelander-bot/internal/updatecheck"
@@ -68,6 +69,7 @@ type apiEnv struct {
 	r       domain.Repos
 	api     httpapi.API
 	h       http.Handler
+	cfg     config.Config
 	msgr    *fakeMessenger
 	now     time.Time
 	house   domain.House
@@ -149,17 +151,12 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		MCPAuth: &domain.McpAuthService{R: r, Now: clock, Resource: "https://example.com/mcp", Allowed: domain.RedirectPolicy{
 			"https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback", "http://localhost:*", "http://127.0.0.1:*"}},
 		Limits:    limits,
+		Reports:   report.New(tr),
 		Messenger: e.msgr,
 		Cfg:       cfg,
 	}
-	s := httpapi.New(cfg, httpapi.Deps{DB: db.DB, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	s.WithSession(e.api.Auth)
-	httpapi.RegisterPublic(s, e.api)
-	httpapi.RegisterAdmin(s, e.api)
-	httpapi.RegisterOAuth(s, e.api)
-	httpapi.RegisterCabinet(s, e.api)
-	s.MountPrefix("/site/", httpapi.SiteHandler(e.api))
-	e.h = s.Handler()
+	e.cfg = cfg
+	e.rebuild()
 	sts, _ := r.Statuses.List(ctx, false)
 	e.owner = sts[0]
 	if err := stock.Ensure(ctx); err != nil {
@@ -167,6 +164,18 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	}
 	e.house = e.mkHouse("1", 1, 10)
 	return e
+}
+
+// rebuild makes the server again from e.api (after a test swapped a part).
+func (e *apiEnv) rebuild() {
+	s := httpapi.New(e.cfg, httpapi.Deps{DB: e.db.DB, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	s.WithSession(e.api.Auth)
+	httpapi.RegisterPublic(s, e.api)
+	httpapi.RegisterAdmin(s, e.api)
+	httpapi.RegisterOAuth(s, e.api)
+	httpapi.RegisterCabinet(s, e.api)
+	s.MountPrefix("/site/", httpapi.SiteHandler(e.api))
+	e.h = s.Handler()
 }
 
 // mkHouse adds a house with apartments from..to.
