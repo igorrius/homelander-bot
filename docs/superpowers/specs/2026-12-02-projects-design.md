@@ -1,7 +1,7 @@
 # Projects (#107)
 
 - **Date:** 2026-12-02
-- **Status:** Draft for the owner's review (builder check done; owner answered: one open collection at a time).
+- **Status:** Agreed 2026-12-02; amended 2026-12-03: money and expenses are optional parts (§4.3).
 - **Issue:** #107. Reports for every module are split out to #132; this design takes only a CSV and a
   live status message in chats from it (§11).
 - **Builds on:** premises register (#110: premises, entrances, areas), polls (#114), Feed with
@@ -63,8 +63,9 @@ So the module records contributions **per premise**, not just a total.
 
 ### Anti-goals
 
-- A small project must stay small: a title, a target and "collected X of Y" without stages,
-  expenses or team must be one form.
+- A small project must stay small: a title and a status, nothing else required. **A project is not
+  about money** (owner, 2026-12-03): one without a collection shows no money anywhere — no "collected
+  0", no "contributed 0 of 102", no ways to pay.
 - Who gave how much must never reach the public site, the data space, MCP, chats or other residents.
   The open collection shows premises only, never amounts or names, and only in the cabinet.
 - No pressure on people who cannot pay: no debt wording, no lists of who did not pay, no reminders.
@@ -97,7 +98,9 @@ So the module records contributions **per premise**, not just a total.
 | Premise types | which premises count (§4.2); default apartment + non-residential, as in polls |
 | Planned start / end, actual end | optional dates |
 | Ways to pay | a list (§5.1) |
-| Collection | open / closed, target, suggested amount mode (§5) — used when the project has no stages |
+| Collection from residents | **off (default)** / on (§4.3). Off: no money is shown anywhere. On: open / closed, target, suggested amount mode (§5) — on the project when it has no stages |
+| Expenses | **off (default)** / on (§4.3, §7), independent of the collection |
+| Progress | optional percentage 0–100 set by the team, used only when the project has no stages (§4.3) |
 | Open collection | off (default) / on (§6) |
 | Show expense lines to residents | off (default) / on (§7) |
 | Show on site | on (default) / off: whether the project is in `projects.list` and has a public page |
@@ -137,6 +140,30 @@ one.
   N of M" counts only counted premises, so N never exceeds M. Narrowing the scope later works the same way.
 - The counted premises are computed live, not frozen; a premise added to the stock later counts from
   then on. A premise removed from the stock keeps its contributions in totals and history.
+
+### 4.3 Parts: money is optional (owner's decision, 2026-12-03)
+
+A project is any common work of a community, and many need no money from residents: an internal ОСББ
+project paid from its own funds, a clean-up day, an agreement with the city, a community abroad where
+collections are done differently. So money is a part an admin or the Project team switches on, never
+the base of the project:
+
+- **Collection from residents** — off by default. While off: no "Collected", no "Contributed N of M",
+  no ways to pay, no suggested amount, no "I contributed", no open-collection list, no money columns
+  in `projects.list` (empty) or on the public pages, no money line in the status message. Switching it
+  off later hides all of that again; recorded contributions stay in the database and the audit log and
+  come back when it is switched on **(call)**. It cannot be switched off while contributions are
+  pending **(call)**.
+- **Expenses** — off by default, independent of the collection (§7). An internal project can keep
+  expenses paid from the ОСББ's funds without collecting anything.
+- **Progress comes from the work, not from money.** With stages: "Stages: 2 of 5 done" with a bar
+  (Cancelled stages are left out of both numbers). Without stages: the optional percentage the team
+  sets, with a bar; without it, the status alone. Money, when on, is a separate block below the
+  progress, never in its place.
+- Words: nothing in the module's texts may assume a project is a collection ("project" pages lead with
+  what is being done, then progress, then money if any).
+- Migration of what exists: the collection stays on for projects that already have a target or any
+  contribution; it is off for the rest. Expenses start off everywhere (none exist yet).
 
 ## 5. Collection
 
@@ -393,6 +420,9 @@ audit and visibility are the same.
 
 Each in its own session, coordinated from the brainstorm session, as with the register:
 
+0. (After steps 1–2 were merged.) **Money optional (§4.3):** the collection and expenses switches,
+   progress from stages or the team's percentage, money blocks hidden while off, texts, migration of
+   existing projects. Done before step 3.
 1. **Core:** projects, scope, premise types, statuses, stages, team and permissions, ways to pay,
    linked polls; admin panel (create, team, publish); cabinet list and page (read-only for residents,
    management for the team); `projects.list`; public `/projects` pages.
@@ -422,6 +452,10 @@ Then the presentation once (Projects from "next" to "works today"), as with the 
   README.
 
 ## 15. Calls the designer made (owner may revisit)
+
+0. (2026-12-03) Contributions are kept, hidden, when the collection is switched off; switching off is
+   refused while contributions are pending. The progress percentage is optional and only for projects
+   without stages.
 
 1. Draft before publish; a published project is visible in any status, including Idea.
 2. Deletion refused while confirmed contributions exist; cancel instead.
