@@ -611,6 +611,59 @@
         "folded": "Entrances and houses where fewer than three could vote are not shown on their own: they are together in “Other”, and left out when even together they are fewer than three. So no number points at one flat.",
         "legacy": "Who could vote is today's residents here: the poll closed before Homelander kept this."
       }
+    },
+    "project": {
+      "common": "Community premises",
+      "stagesDone": "Stages: {{.Done}} of {{.Total}} done",
+      "percent": "Progress: {{.Percent}}%",
+      "collected": "Collected",
+      "contributed": "Premises contributed",
+      "collectingFor": "Collecting now for: {{.Stage}}",
+      "pending": "Awaiting confirmation",
+      "fromPremises": "From premises",
+      "otherSources": "Other sources",
+      "toCollect": "Still to collect",
+      "contributedPart": "Contributed",
+      "notContributed": "Not contributed",
+      "noMark": "No mark",
+      "pendingPart": "Awaiting confirmation",
+      "byEntrance": "Who contributed: by entrance",
+      "byHouse": "Who contributed: by house",
+      "bySection": "Who contributed: by house and entrance",
+      "otherSections": "Other",
+      "stages": "Stages",
+      "collectingNow": "collecting",
+      "ownCollection": "the project's collection",
+      "outside": "(no longer in the project)",
+      "yes": "yes",
+      "progress": "Progress",
+      "stagesDoneKPI": "Stages done",
+      "stageDone": "Done",
+      "stageWork": "In progress",
+      "stageRest": "Not started",
+      "workDone": "Done",
+      "workLeft": "Left",
+      "doneOn": "Done {{.Date}}",
+      "spent": "Spent",
+      "expenses": "Expenses",
+      "col": {
+        "premise": "Premise",
+        "contributed": "Contributed",
+        "amount": "Given",
+        "pending": "Pending",
+        "suggested": "Suggested",
+        "stillSuggested": "Still suggested"
+      },
+      "note": {
+        "otherSources": "{{.Sum}} came from other sources; they belong to no premise.",
+        "noGrid": "Which premises contributed is not shown: the project's \"Open collection\" is off.",
+        "consent": "The grid marks only premises whose residents agreed to be shown among those who contributed.",
+        "folded": "Entrances and houses with fewer than three premises are not shown on their own: they are together in \"Other\", and when even together they are fewer than three they are left out. So a number never points at one premise.",
+        "hiddenSums": "A sum is shown only where at least three premises contributed, and only so that the hidden sums cannot be worked out from the total. Elsewhere it reads \"—\".",
+        "outside": "Contributions of premises no longer in the project count in the total, but not by entrance or house.",
+        "suggested": "\"Suggested\" is the amount per premise in the collection open now ({{.Stage}}); \"Still suggested\" is that less what was already given to it.",
+        "noExpenseLines": "The project's team sees the expense lines: here is only the total."
+      }
     }
   }
 }

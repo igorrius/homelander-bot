@@ -371,6 +371,9 @@ func (d *doc) barRow(s *sheet, x, y, w float64, b domain.Bar, unit domain.Unit, 
 	if share != "" {
 		right += " · " + share
 	}
+	if b.Text != "" {
+		right = b.Text
+	}
 	rw := fv.TextWidth(right)
 	s.text(x, y+3.4, fl, label, alignLeft, w-rw-noteW-4)
 	if noteW > 0 {

@@ -328,6 +328,48 @@ func (r Contributions) Contributors(ctx context.Context, projectID int64) ([]int
 	return out, rows.Err()
 }
 
+// CountedPremises returns the ids of the premises that count for q, by id.
+func (r Contributions) CountedPremises(ctx context.Context, q domain.ScopeQuery) ([]int64, error) {
+	where, args := scopeWhere(q)
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT p.id FROM premises p LEFT JOIN houses h ON h.id = p.house_id WHERE `+where+
+		` ORDER BY p.id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+// PremiseMoney returns each premise's confirmed and pending money per stage of a project.
+func (r Contributions) PremiseMoney(ctx context.Context, projectID int64) ([]domain.PremiseStageMoney, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT premise_id, stage_id,
+		coalesce(sum(CASE WHEN state = 'confirmed' THEN amount END), 0),
+		coalesce(sum(CASE WHEN state = 'pending' THEN amount END), 0)
+		FROM project_contributions WHERE project_id = ? AND premise_id IS NOT NULL AND state IN ('confirmed', 'pending')
+		GROUP BY premise_id, stage_id ORDER BY premise_id, stage_id`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []domain.PremiseStageMoney{}
+	for rows.Next() {
+		var m domain.PremiseStageMoney
+		if err := rows.Scan(&m.PremiseID, &m.StageID, &m.Confirmed, &m.Pending); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
 // StageInUse reports whether a stage has contributions that are not withdrawn.
 func (r Contributions) StageInUse(ctx context.Context, stageID int64) (bool, error) {
 	var n int

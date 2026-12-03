@@ -201,6 +201,8 @@ type Bar struct {
 	Of    int64  `json:"of,omitempty"`
 	Tone  Tone   `json:"tone"`
 	Note  string `json:"note,omitempty"` // "passed", "Done", …
+	// Text is shown instead of the numbers ("Done 12.11.2026"): a bar that is a state, not an amount.
+	Text string `json:"text,omitempty"`
 }
 
 // Grid is the premises of one house (or the community premises) painted by

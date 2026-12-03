@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/igorrius/homelander-bot/internal/privacy"
@@ -74,6 +75,8 @@ type ProjectService struct {
 	Messengers Messengers
 	// Feed publishes the project's updates as Feed posts (§9); nil = no updates.
 	Feed *FeedService
+	// Location is the time zone of the report's dates; nil = the server's.
+	Location *time.Location
 	// dialogMu serialises the bot's dialog steps: an album of photos comes as several updates at once.
 	dialogMu sync.Mutex
 }

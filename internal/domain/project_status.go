@@ -122,6 +122,22 @@ func (s *ProjectService) statusWord(loc string, st ProjectStatus) string {
 	return w
 }
 
+// stagesTarget is the project's target: the sum of its stages' targets (the hidden stage's for a project without
+// stages); nil when no stage has one. The status message, the cabinet and the report all use it.
+func stagesTarget(stages []ProjectStage) *int64 {
+	var target *int64
+	for _, st := range stages {
+		if st.Target != nil {
+			t := *st.Target
+			if target != nil {
+				t += *target
+			}
+			target = &t
+		}
+	}
+	return target
+}
+
 // moneyLines are the collection's lines (§4.3: none while it is off), always the project's totals, as the cabinet's
 // project page shows them (other sources included); open is the line of the stage collecting now ("" for a project
 // without stages, whose totals are its collection), and collecting says whether "I contributed" is offered.
@@ -131,16 +147,7 @@ func (s *ProjectService) moneyLines(loc, currency string, d ProjectDetail) (line
 		return nil, "", false
 	}
 	money := func(v int64) string { return FormatMoney(loc, currency, v) }
-	var target *int64
-	for _, st := range d.Stages {
-		if st.Target != nil {
-			t := *st.Target
-			if target != nil {
-				t += *target
-			}
-			target = &t
-		}
-	}
+	target := stagesTarget(d.Stages)
 	collected := d.Money.Totals.Collected
 	if target != nil && *target > 0 {
 		pct := moneyPercent(collected, *target)
