@@ -196,6 +196,17 @@ func (s *ProjectService) teamKeyboard(loc string, c Contribution) [][]LinkButton
 // confirmers are the people a new "I contributed" goes to: the project's active Money members, or the active
 // admins when it has none (§8).
 func (s *ProjectService) confirmers(ctx context.Context, p Project) ([]User, error) {
+	out, err := s.moneyMembers(ctx, p)
+	if err != nil || len(out) > 0 {
+		return out, err
+	}
+	yes, active := true, StatusActive
+	admins, _, err := s.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active, Limit: 100})
+	return admins, err
+}
+
+// moneyMembers are the project's active team members with the Money tick.
+func (s *ProjectService) moneyMembers(ctx context.Context, p Project) ([]User, error) {
 	team, err := s.R.Projects.Team(ctx, p.ID)
 	if err != nil {
 		return nil, err
@@ -215,12 +226,7 @@ func (s *ProjectService) confirmers(ctx context.Context, p Project) ([]User, err
 			out = append(out, u)
 		}
 	}
-	if len(out) > 0 {
-		return out, nil
-	}
-	yes, active := true, StatusActive
-	admins, _, err := s.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active, Limit: 100})
-	return admins, err
+	return out, nil
 }
 
 // notifyTeam sends a new "I contributed" to the people who confirm it, in the submission's transaction.

@@ -295,6 +295,15 @@ describe('The collection', () => {
     expect(who).not.toHaveTextContent('500')
   })
 
+  it('tells an admin which projects their queue holds', async () => {
+    mockApi({ ...adminRoutes, 'GET /modules': { body: [projectsModule] },
+      'GET /projects': { body: { items: [], total: 0, managesAny: true } },
+      'GET /projects/queue': { body: { items: [], canConfirm: true } } })
+    renderApp('/my/projects?tab=queue')
+    expect(await screen.findByTestId('queue-admin')).toHaveTextContent(uk.cabinet.queue.admin)
+    expect(screen.getByText(uk.cabinet.queue.empty)).toBeInTheDocument()
+  })
+
   const contribution = (over: Record<string, unknown> = {}) => ({
     id: 81, stageId: 22, premise: home(17, '17').premise, otherName: '', amount: 62500, day: '2026-12-02', way: 'jar', note: 'from the jar', state: 'pending',
     reason: '', origin: 'resident', createdBy: 'Emma Collins', confirmedBy: '', updatedBy: '', createdAt: '2026-12-02T10:00:00Z', decidedAt: null,
@@ -310,6 +319,7 @@ describe('The collection', () => {
     }))
     const { user } = renderApp('/my/projects?tab=queue')
     const card = await screen.findByTestId('queue-81')
+    expect(screen.queryByTestId('queue-admin')).not.toBeInTheDocument()
     expect(screen.getByTestId('tab-queue')).toHaveTextContent('2')
     expect(card).toHaveTextContent('Emma Collins')
     await user.click(within(card).getByTestId('queue-confirm-81'))

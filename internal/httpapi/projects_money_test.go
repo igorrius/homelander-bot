@@ -174,11 +174,19 @@ func TestContributionQueueAndSearch(t *testing.T) {
 	if r := rg.do("POST", rg.cab("/contribute"), map[string]any{"amount": 500, "way": "cash"}, rg.home, ""); r.Code != 201 {
 		t.Fatal(r.Body)
 	}
-	for name, want := range map[string]int{rg.money: 1, rg.lead: 1, rg.admin: 1, rg.work: 0, rg.home: 0} {
-		r := rg.do("GET", "/api/v1/projects/queue", nil, name, "")
-		if r.Code != 200 || len(r.json()["items"].([]any)) != want {
-			t.Errorf("queue = %d %s, want %d items", r.Code, r.Body, want)
+	queue := func(want map[string]int) {
+		t.Helper()
+		for tok, n := range want {
+			r := rg.do("GET", "/api/v1/projects/queue", nil, tok, "")
+			if r.Code != 200 || len(r.json()["items"].([]any)) != n {
+				t.Errorf("queue = %d %s, want %d items", r.Code, r.Body, n)
+			}
 		}
+	}
+	// The project has Money members: the queue is theirs; the admin sees it on the project's page only.
+	queue(map[string]int{rg.money: 1, rg.lead: 1, rg.admin: 0, rg.work: 0, rg.home: 0})
+	if r := rg.do("GET", "/api/v1/projects/queue", nil, rg.admin, ""); r.json()["canConfirm"] != true {
+		t.Errorf("admin canConfirm = %s", r.Body)
 	}
 	r := rg.do("GET", "/api/v1/projects/queue", nil, rg.money, "")
 	it := r.json()["items"].([]any)[0].(map[string]any)
@@ -191,6 +199,12 @@ func TestContributionQueueAndSearch(t *testing.T) {
 	if r := rg.do("GET", "/api/v1/projects/premises?q=1", nil, rg.work, ""); r.Code != 403 {
 		t.Errorf("premise search by work = %d", r.Code)
 	}
+
+	// Without a Money member the admins confirm: the project's pending ones join their queue.
+	if r := rg.do("PUT", rg.path("/team"), map[string]any{"members": []map[string]any{{"userId": rg.workID, "work": true}}}, rg.admin, ""); r.Code != 200 {
+		t.Fatalf("team = %d %s", r.Code, r.Body)
+	}
+	queue(map[string]int{rg.admin: 1, rg.money: 0, rg.work: 0})
 }
 
 func TestContributionsStayOffTheSite(t *testing.T) {

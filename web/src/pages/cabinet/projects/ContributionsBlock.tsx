@@ -16,6 +16,7 @@ import { errorText, useApiErrors } from '../../../lib/errors'
 import { currencySign, formatMoney, fromMinor, toMinor } from '../../../lib/money'
 import { premisePlace } from '../../../lib/premises'
 import { today, useDays } from '../../../lib/projects'
+import { useMe } from '../../../api/public'
 import { ReasonModal } from '../../admin/property/ReasonModal'
 import { ContributionStateBadge } from './ProjectMoney'
 
@@ -271,6 +272,7 @@ function QueueCard({ it, d }: { it: QueueItem; d: ReturnType<typeof useDecisions
 /** The confirmation queue: every pending "I contributed" the person may confirm, oldest first. */
 export function QueueList() {
   const { t } = useTranslation()
+  const me = useMe()
   const queue = useQueue()
   const d = useDecisions()
   if (queue.isPending) return <Skeleton h={120} radius="md" />
@@ -278,6 +280,7 @@ export function QueueList() {
   return (
     <Stack>
       <Text size="sm" c="dimmed">{t('cabinet.queue.hint')}</Text>
+      {me.data?.isAdmin && <Text size="sm" c="dimmed" data-testid="queue-admin">{t('cabinet.queue.admin')}</Text>}
       {queue.data.items.length === 0 ? (
         <Card><EmptyState icon={IconCheck} title={t('cabinet.queue.empty')} /></Card>
       ) : queue.data.items.map((it) => <QueueCard key={it.id} it={it} d={d} />)}
