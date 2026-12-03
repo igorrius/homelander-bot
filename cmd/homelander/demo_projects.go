@@ -154,7 +154,7 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 		s.call("POST", "/api/v1/admin/projects", cookie, map[string]any{"title": p.title, "summary": p.summary}, &out)
 		return out.ID
 	}
-	day0 := func(daysFromNow int) string { return time.Now().AddDate(0, 0, daysFromNow).Format("2006-01-02") }
+	day0 := func(daysFromNow int) string { return time.Now().UTC().AddDate(0, 0, daysFromNow).Format("2006-01-02") }
 	// The admin manages every project from the admin panel's routes; residents use the cabinet's (cab).
 	path := func(id int64, rest string) string { return fmt.Sprintf("/api/v1/admin/projects/%d%s", id, rest) }
 	cab := func(id int64, rest string) string { return fmt.Sprintf("/api/v1/projects/%d%s", id, rest) }
@@ -240,7 +240,7 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 	publish(cleanup)
 
 	// Money. The admin records what the teams received; residents say "I contributed" themselves.
-	day := func(daysAgo int) string { return time.Now().AddDate(0, 0, -daysAgo).Format("2006-01-02") }
+	day := func(daysAgo int) string { return time.Now().UTC().AddDate(0, 0, -daysAgo).Format("2006-01-02") }
 	record := func(project, stage int64, house int, number string, amount int64, way string, daysAgo int) {
 		in := map[string]any{"amount": amount, "way": way, "day": day(daysAgo)}
 		if stage != 0 {

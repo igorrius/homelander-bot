@@ -45,6 +45,12 @@ func (s *ProjectService) ReportExported(ctx context.Context, a Actor, id int64, 
 	return s.audit(ctx, a, ActReportExported, id, map[string]any{"kind": string(ReportProject), "level": string(level), "format": format})
 }
 
+// reportTable says whether the project's report has the grid and the per-flat table at a level: with the collection
+// on, at the closed level or with Open collection.
+func (p Project) reportTable(closed bool) bool {
+	return p.CollectionOn && (closed || p.ShowContributors)
+}
+
 // BuildReport builds p's report at a level in lang, whoever asks: the caller checks who may have it. A draft has
 // none (ErrProjectDraft).
 func (s *ProjectService) BuildReport(ctx context.Context, p Project, level ReportLevel, lang string) (Report, error) {
@@ -309,7 +315,7 @@ func (b *projectReport) collection(r *Report) error {
 	// Who contributed, premise by premise: the closed level, or the open one with Open collection.
 	listed := map[int64]bool{}
 	consentHides := false
-	if b.closed || p.ShowContributors {
+	if p.reportTable(b.closed) {
 		var given []int64
 		for _, id := range ids {
 			if m := money[id]; m != nil && m.confirmed > 0 {

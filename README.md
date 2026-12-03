@@ -60,7 +60,8 @@ machine as small as a Raspberry Pi.
   privately with the bot or in the cabinet; the chat gets a pinned announcement with the turnout
   and the results at the end.
 - 📊 **Reports.** A poll, a project, the register of ownership or who is in Homelander as a PDF, a
-  card for the chat and a CSV: turnout, money or coverage by entrance, results, bars per stage, the grid of flats. An open level for residents and a closed one for admins; never a name or a phone.
+  card for the chat and a CSV: turnout, money or coverage by entrance, results, bars per stage, the grid of flats. An open level for residents and a closed one for admins; never a name or a phone. Custom
+  reports and presentations are made by an AI model through MCP from the same data.
 - 🏗 **Projects.** Cameras, a new battery for the entrance lights, radiators in stages: each project
   says who it is for (the community, houses or entrances), has stages with statuses and ways to pay,
   and is run from the cabinet by its own team with per-project permissions. Residents follow it in
@@ -74,8 +75,8 @@ machine as small as a Raspberry Pi.
   team records contributions, adds expenses with receipt photos, closes stages with photos, posts the
   status and opens the collection right from Telegram.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
-- 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site and fill in data. The
-  agent writes drafts; an admin publishes.
+- 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data and make
+  custom reports (slides, posters) from the reports' data. The agent writes drafts; an admin publishes.
 - 🛟 **Encrypted backups.** Daily, to disk, S3 or a Telegram group, with a key that never leaves
   your computer.
 - 🌐 **Ukrainian and English** everywhere: panel, cabinet, bot and the texts admins write.

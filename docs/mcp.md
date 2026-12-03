@@ -92,6 +92,10 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `simple_page_guide` | how simple pages are written: Markdown, numbering and anchors (also the resource `homelander://guide/simple-page`) |
 | `simple_page_list`, `simple_page_get`, `simple_page_list_versions` | read simple pages (`/p/<slug>`), their editions and drafts |
 | `simple_page_create`, `simple_page_create_draft`, `simple_page_update_draft` | create a simple page and write its drafts |
+| `report_guide` | how to make a custom report, poster or presentation from the reports, with the required credit (also the resource `homelander://guide/report`) |
+| `report_list` | the [reports](guide/reports.md) the community has now: polls, projects, the register, coverage, with their levels and files |
+| `report_data` | one report's data as JSON at the open or closed level (premises only, no names or phones) |
+| `report_file` | Homelander's own PDF, PNG card, SVG or CSV of a report |
 
 Every data item has a **visibility**:
 
@@ -121,6 +125,18 @@ such as the house chat rules. Each has drafts and numbered editions; numbered it
 anchors (`#3.2`) that links and other modules cite. The agent writes drafts; an admin publishes,
 rolls back and deletes them, and only an admin changes who can read a published page. The Pages
 module keeps the public item `pages.list` (published public pages with their links).
+
+**Reports.** The agent reads the same four [reports](guide/reports.md#ai) the panel draws — polls,
+projects, the register of ownership and who is in Homelander — so it can make custom ones: slides for
+the general meeting, a poster for the notice board, a dashboard. `report_list` says what there is now
+(drafts and cancelled polls are left out; the register only while Property is on); `report_data` gives
+a report as JSON at the **open** level (what residents may see) or the **closed** one (admins and the
+team); `report_file` gives our own PDF, PNG card, SVG or CSV. A report is about premises: no names or
+phones at either level. The report guide asks the agent to put a visible **"Powered by Homelander"**
+credit with the repository link on everything it makes, to keep per-flat data off the public site,
+and to write in the community's language. Every `report_data` call goes to the audit log as "Report
+data read by an AI agent", and closed-level files as "Closed report downloaded", both via MCP. The
+server draws one report at a time: when it is busy, the agent is told to try again in a minute.
 
 There is no tool to publish, unpublish or delete a page version or a simple page edition. Page names `admin`, `login`,
 `register`, `oauth`, `site`, `api`, `mcp`, `healthz`, `my`, `p`, `assets`, `telegram`, `favicon`, `robots`

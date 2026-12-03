@@ -288,3 +288,36 @@ Admins (for a poll with labels), and a project's team with **Project** (for a pr
 also get **📣 Post report to chats**. The bot asks first in a new message — the chats it will reach,
 whether the card replaces one already there — with **📣 Post**, **📌 Post and pin** and **Cancel**,
 and says how it went: "📣 The report card is posted to 2 chats."
+
+## Custom reports with an AI model {#ai}
+
+The basic reports are the same for every community. For anything more — slides for the general
+meeting, a poster for the notice board, a one-pager comparing the entrances, a dashboard — ask an AI
+model connected through [MCP](../mcp.md) (Claude, ChatGPT). MCP is for admins only.
+
+The model reads the same reports the panel draws:
+
+- `report_list` — what there is now: the open and closed polls, the published projects, the register
+  (while Property is on) and who is in Homelander, with the files each level has;
+- `report_data` — one report as data at the **open** or **closed** level: the headline numbers, the
+  sections ranked, the results, the grid of flats and the per-flat table as each level allows. Never
+  a name or a phone;
+- `report_file` — our own PDF, PNG card, SVG or CSV, to use as it is or to start from.
+
+Before it makes anything, the model reads the **report guide** (`report_guide`). It says:
+
+- put a visible **"Powered by Homelander"** credit with a link to the repository on every page and
+  slide it makes — a requirement, not a suggestion;
+- choose the level by who will see the result: the open level for residents, chats and the notice
+  board, the closed level only when you say it is for admins or the team;
+- never put per-flat data (the grid, the per-flat table) on the public site, at any level;
+- write in the community's language unless you ask for another.
+
+For example: *"Make a one-page poster about the battery project for the notice board, with the
+entrances ranked."* The model finds the project in `report_list`, takes its open level from
+`report_data` (the notice board is for everyone), and gives you an HTML page to print, with "Powered
+by Homelander" in the footer.
+
+Every `report_data` call is in the **Audit log** as "Report data read by an AI agent", and every
+closed-level file as "Closed report downloaded", both marked "via MCP" with the agent's name. The
+model cannot post to chats or publish anything: you decide where its work goes.

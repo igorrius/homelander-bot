@@ -1,0 +1,202 @@
+package domain
+
+import (
+	"context"
+	"errors"
+	"slices"
+)
+
+// The report library (reports design §10) is what an admin's AI model sees of the reports through MCP: the reports
+// the community has now, and any of them built at a level in a language. The model makes custom reports from the
+// same data the basic reports show; the privacy of each level is the builders' own (steps 1–3).
+
+// ReportFormats are the files a report is drawn as, in the order tools list them; "csv" is the per-flat table.
+var ReportFormats = []string{"pdf", "png", "svg", "csv"}
+
+// ReportLevelFiles is one level of a listed report and the files there are at that level.
+type ReportLevelFiles struct {
+	Level ReportLevel
+	// Formats are pdf, png and svg, and csv when the level has the per-flat table.
+	Formats []string
+	// Table says the level has the per-flat table (and the grids of premises that go with it).
+	Table bool
+}
+
+// ReportEntry is a report the community has now.
+type ReportEntry struct {
+	Kind ReportKind
+	// ID is the poll's or the project's id; 0 for the register and coverage reports.
+	ID    int64
+	Title string
+	// State is the poll's state (open, closed), the project's status (idea … done, cancelled); "" for the
+	// community reports.
+	State  string
+	Levels []ReportLevelFiles
+}
+
+// ReportLibrary lists and builds the community's reports for admins.
+type ReportLibrary struct {
+	R         Repos
+	Now       Clock
+	Polls     *PollService
+	Projects  *ProjectService
+	Community *CommunityReportService
+	// DefaultLocale is the community's language: the reports' language unless the caller asks for another.
+	DefaultLocale func(ctx context.Context) string
+}
+
+// Locale is the community's language.
+func (s *ReportLibrary) Locale(ctx context.Context) string {
+	if s.DefaultLocale != nil {
+		return s.DefaultLocale(ctx)
+	}
+	return "uk"
+}
+
+func reportAdmin(u User) error {
+	if !u.IsAdmin || u.Status != StatusActive {
+		return ErrForbidden
+	}
+	return nil
+}
+
+// levelFiles lists both levels with their files; table says which level has the per-flat table.
+func levelFiles(table func(closed bool) bool) []ReportLevelFiles {
+	out := make([]ReportLevelFiles, 0, 2)
+	for _, l := range []ReportLevel{ReportOpen, ReportClosed} {
+		t := table(l == ReportClosed)
+		f := ReportFormats[:3:3]
+		if t {
+			f = ReportFormats
+		}
+		out = append(out, ReportLevelFiles{Level: l, Formats: slices.Clone(f), Table: t})
+	}
+	return out
+}
+
+func moduleOn(ctx context.Context, m *ModuleService, code string) (bool, error) {
+	if m == nil {
+		return true, nil
+	}
+	return m.Enabled(ctx, code)
+}
+
+// List is the reports the community has now, for an admin: the open and closed polls (no drafts, no cancelled
+// ones), the published projects of every status, newest first, then the register (while Property is on) and the
+// coverage report. A module that is off lists nothing.
+func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error) {
+	if err := reportAdmin(u); err != nil {
+		return nil, err
+	}
+	out := []ReportEntry{}
+	if s.Polls != nil {
+		on, err := moduleOn(ctx, s.Polls.Modules, PollsCode)
+		if err != nil {
+			return nil, err
+		}
+		if on {
+			polls, _, err := s.R.Polls.List(ctx, []PollState{PollOpen, PollClosed}, -1, 0)
+			if err != nil {
+				return nil, err
+			}
+			for _, p := range polls {
+				out = append(out, ReportEntry{Kind: ReportPoll, ID: p.ID, Title: p.Question, State: string(p.State),
+					Levels: levelFiles(p.reportPerFlat)})
+			}
+		}
+	}
+	if s.Projects != nil {
+		on, err := moduleOn(ctx, s.Projects.Modules, ProjectsCode)
+		if err != nil {
+			return nil, err
+		}
+		if on {
+			published := true
+			ps, _, err := s.R.Projects.List(ctx, ProjectFilter{Published: &published})
+			if err != nil {
+				return nil, err
+			}
+			for _, p := range ps {
+				out = append(out, ReportEntry{Kind: ReportProject, ID: p.ID, Title: p.Title, State: string(p.Status),
+					Levels: levelFiles(p.reportTable)})
+			}
+		}
+	}
+	if s.Community != nil {
+		kinds, err := s.Community.Kinds(ctx)
+		if err != nil {
+			return nil, err
+		}
+		loc := s.Locale(ctx)
+		for _, k := range kinds {
+			title := string(k)
+			if s.Community.I18n != nil {
+				title = s.Community.I18n.T(loc, "report."+string(k)+".title", nil, nil)
+			}
+			out = append(out, ReportEntry{Kind: k, Title: title,
+				Levels: levelFiles(func(closed bool) bool { return closed })})
+		}
+	}
+	return out, nil
+}
+
+// Build is the report of a kind (id: the poll or project; 0 for the community reports) at a level in lang, for an
+// admin. A draft or cancelled poll and a draft project have no report (ErrNotFound / ErrConflict /
+// ErrProjectDraft); a module that is off gives ErrModuleOff.
+func (s *ReportLibrary) Build(ctx context.Context, kind ReportKind, id int64, level ReportLevel, lang string, u User) (Report, error) {
+	if err := reportAdmin(u); err != nil {
+		return Report{}, err
+	}
+	if level != ReportOpen && level != ReportClosed {
+		return Report{}, &ValidationError{Fields: map[string]string{"level": "invalid"}}
+	}
+	switch kind {
+	case ReportPoll:
+		if s.Polls == nil {
+			return Report{}, ErrNotFound
+		}
+		if err := s.Polls.Modules.Require(ctx, PollsCode); err != nil {
+			return Report{}, err
+		}
+		p, err := s.R.Polls.Get(ctx, id)
+		if err != nil {
+			return Report{}, err
+		}
+		return s.Polls.Report(ctx, p, level, lang)
+	case ReportProject:
+		if s.Projects == nil {
+			return Report{}, ErrNotFound
+		}
+		if err := s.Projects.Modules.Require(ctx, ProjectsCode); err != nil {
+			return Report{}, err
+		}
+		p, err := s.R.Projects.Get(ctx, id)
+		if err != nil {
+			return Report{}, err
+		}
+		return s.Projects.BuildReport(ctx, p, level, lang)
+	case ReportRegister, ReportCoverage:
+		if s.Community == nil || id != 0 {
+			return Report{}, ErrNotFound
+		}
+		return s.Community.Build(ctx, kind, level, lang)
+	}
+	return Report{}, ErrNotFound
+}
+
+// Exported writes a report read out of Homelander to the audit log at any level (the caller decides which reads
+// are logged): action ActReportExported for a file, ActReportRead for its data.
+func (s *ReportLibrary) Exported(ctx context.Context, a Actor, action string, kind ReportKind, id int64, level ReportLevel, format string) error {
+	target := PremisesTarget
+	switch kind {
+	case ReportPoll:
+		target = PollTarget(id)
+	case ReportProject:
+		target = ProjectTarget(id)
+	case ReportRegister, ReportCoverage:
+	default:
+		return errors.New("report: unknown kind " + string(kind))
+	}
+	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action,
+		Target: target, IP: a.IP, Details: a.AuditDetails(map[string]any{"kind": string(kind), "level": string(level), "format": format})})
+}
