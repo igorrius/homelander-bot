@@ -153,6 +153,10 @@ They are not in the database, so the database backup stays small.
   Telegram label, documents wait. When that is fixed, they go out by themselves.
 - A failed copy is tried again: after 1 minute, then twice as long each time, at most every 6 hours.
 - The module works without S3.
+- The [Projects](guide/projects.md#files) module's receipts and stage closing photos live in the same
+  folder (as `p<id>-…`) and are backed up the same way, as
+  `homelander-pfile-<id>-<hash>.<ext>.age`. The block below counts them with the documents, and
+  `homelander restore documents` brings both back.
 
 The **Backups** page shows a block **Ownership documents** once there is any: "N of M backed up",
 and when some wait, how many and why ("set an encryption key above", "set up S3 storage or a

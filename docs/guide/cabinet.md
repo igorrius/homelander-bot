@@ -102,6 +102,13 @@ premises", and the ways to pay (an IBAN has a copy button). Then linked polls, t
 what each does ("money", "work", "project"), and a link to the project's own site page when it has
 one. A project without a collection shows no money at all.
 
+When the project keeps expenses, the page says how much was **spent** (next to the money, or on its
+own when nothing is collected). The expense lines with their receipts show only when the team turned
+on **Show expense lines to residents**. A stage that is Done shows its **closing record**: the
+team's note, who closed it and when, and the photos or acts. The public site shows neither the
+lines nor the closing records. See [Expenses](projects.md#expenses) and
+[Closing a stage](projects.md#closing-a-stage).
+
 ### I contributed
 
 While a project collects money, a resident of a premise that counts for it sees:
@@ -119,8 +126,9 @@ gave. See [The collection](projects.md#the-collection).
 
 Team members also see **Manage**. It opens only the parts the person's
 [ticks](projects.md#the-team) allow: a lead changes everything, someone with only **Work** sets the
-stages' statuses, the **Money** and **Project** ticks see **Contributions** (who gave how much), and
-**Money** records, confirms, corrects and cancels them.
+stages' statuses and closes stages with a note and photos, the **Money** and **Project** ticks see
+**Contributions** (who gave how much) and keep **Expenses** with receipts, and **Money** records,
+confirms, corrects and cancels contributions. Both download the CSV of contributions and expenses.
 
 ## Languages
 

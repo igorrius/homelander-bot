@@ -64,7 +64,9 @@ machine as small as a Raspberry Pi.
   and is run from the cabinet by its own team with per-project permissions. Residents follow it in
   the cabinet and on the site's `/projects` pages. Residents say "I contributed" and the team
   confirms it in the cabinet or with a tap in the bot; everyone sees the totals and a suggested
-  amount (never a debt), only the team sees who gave how much.
+  amount (never a debt), only the team sees who gave how much. Expenses with receipts (residents see
+  what was spent, the lines only when the team shows them), stage closing records with photos and
+  acts, and CSV of contributions and expenses.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site and fill in data. The
   agent writes drafts; an admin publishes.
