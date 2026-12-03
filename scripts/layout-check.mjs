@@ -255,6 +255,17 @@ async function shotsFor(demo, lang) {
         await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
         await page.waitForTimeout(500)
       } },
+    // Post to chats for a community report: the labels are picked in the dialog.
+    { name: 'stock-reports-post', who: 'admin', path: '/admin/stock/reports', popover: true,
+      act2: async (page) => {
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.getByTestId('report-post').click()
+        await page.getByTestId('report-post-labels').click()
+        await page.getByRole('option').first().click()
+        await page.getByTestId('report-post-places').waitFor({ timeout: 10000 })
+        await page.getByRole('dialog').locator('h2').click() // closes the label list, not the dialog
+        await page.waitForTimeout(400)
+      } },
     { name: 'property-report', who: 'admin', path: '/admin/property/report',
       act2: async (page) => {
         await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
@@ -299,6 +310,14 @@ async function shotsFor(demo, lang) {
         await page.waitForTimeout(300)
         await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
         await page.waitForTimeout(500)
+      } },
+    // Post to chats (reports step 4): the confirm dialog with the chats it reaches and the pin switch.
+    { name: 'poll-report-post', who: 'admin', path: `/admin/modules/polls/${poll}?tab=report`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.getByTestId('report-post').click()
+        await page.getByTestId('report-post-places').waitFor({ timeout: 10000 })
+        await page.waitForTimeout(400)
       } },
     { name: 'data', who: 'admin', path: '/admin/data' },
     // The Feed editor with Important on: the date-and-time field typed as the language writes it.
@@ -444,6 +463,15 @@ async function shotsFor(demo, lang) {
         await page.getByTestId('project-report-open').click()
         await page.getByRole('dialog').getByTestId('report-preview').waitFor({ timeout: 20000 })
         await page.waitForTimeout(500)
+      } },
+    // The battery's lead (the Project tick) posts its report card from the cabinet's report dialog.
+    { name: 'cabinet-project-report-post', who: 'resident', path: `/my/projects/${battery.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('project-report-open').click()
+        await page.getByRole('dialog').getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.getByTestId('report-post').click()
+        await page.getByTestId('report-post-places').waitFor({ timeout: 10000 })
+        await page.waitForTimeout(400)
       } },
     { name: 'cabinet-manage-lead', who: 'resident', path: `/my/projects/${battery.id}/manage` },
     { name: 'cabinet-manage-work', who: 'resident', path: `/my/projects/${cameras.id}/manage` },

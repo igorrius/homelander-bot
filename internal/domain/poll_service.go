@@ -86,6 +86,9 @@ type PollService struct {
 	// Privacy asks a voter for consent before an open vote shows their flat's answer, where the
 	// rules want it; nil asks nothing.
 	Privacy *PrivacyService
+	// ReportButtons puts the report row (📊 Report, 📣 Post report to chats) on the bot's ballots and poll cards;
+	// ReportCards answers its presses.
+	ReportButtons bool
 }
 
 // Def is the polls module's registry entry.

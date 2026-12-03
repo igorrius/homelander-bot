@@ -295,7 +295,7 @@ export interface Project {
   /** For the team: the equal suggestion and how many premises have no area in "by area" mode. */
   teamSuggest?: { perPremise: number | null; areaMissing: number }
   /** The levels and files of the project's report this person may get; null: none (a draft). */
-  report: { levels: ReportLevel[]; formats: ReportFormat[] } | null
+  report: { levels: ReportLevel[]; formats: ReportFormat[]; post: boolean } | null
   /** Every stage not cancelled is Done but the project is not: suggest finishing it (the team and admins). */
   readyToFinish: boolean
   /** Announce to: the labels whose chats get the status message (for those who may change it). */

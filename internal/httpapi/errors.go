@@ -85,6 +85,8 @@ func writeDomainError(w http.ResponseWriter, log *slog.Logger, err error) {
 		WriteError(w, http.StatusTooManyRequests, "rate_limited")
 	case errors.Is(err, domain.ErrTryLater):
 		WriteError(w, http.StatusServiceUnavailable, "try_later")
+	case errors.Is(err, domain.ErrReportBusy):
+		WriteError(w, http.StatusServiceUnavailable, "report_busy")
 	case errors.Is(err, domain.ErrInvalidCode):
 		WriteError(w, http.StatusUnauthorized, "invalid_code")
 	case errors.Is(err, domain.ErrLinkOtherUser):

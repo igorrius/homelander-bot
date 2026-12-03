@@ -113,6 +113,58 @@ func (b *Bot) Edit(_ context.Context, to domain.Destination, messageID string, m
 	return nil
 }
 
+var (
+	_ domain.MediaEditor = (*Bot)(nil)
+	_ domain.Pinner      = (*Bot)(nil)
+)
+
+// EditMedia replaces the picture, plain caption and buttons of a photo the
+// bot sent (editMessageMedia). "Not modified" is no error; a message that is
+// gone or may not be edited any more is SendPermanent, so the outbox can
+// send it anew.
+func (b *Bot) EditMedia(_ context.Context, to domain.Destination, messageID string, m domain.OutMessage) error {
+	chatID, err := strconv.ParseInt(to.ChatID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", to.ChatID, err)}
+	}
+	id, err := strconv.ParseInt(messageID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram message id %q: %w", messageID, err)}
+	}
+	if m.Image == nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: errors.New("a media edit without a picture")}
+	}
+	kb, _ := keyboard(m)
+	media := gotgbot.InputMediaPhoto{Media: gotgbot.InputFileByReader(photoName(m.Image.ContentType), bytes.NewReader(m.Image.Data)),
+		Caption: m.Text}
+	if _, _, err := b.api.EditMessageMedia(media, &gotgbot.EditMessageMediaOpts{ChatId: chatID, MessageId: id, ReplyMarkup: kb,
+		RequestOpts: &gotgbot.RequestOpts{Timeout: b.photoTimeout}}); err != nil {
+		var te *gotgbot.TelegramError
+		if errors.As(err, &te) && strings.Contains(strings.ToLower(te.Description), "message is not modified") {
+			return nil
+		}
+		return classify(err)
+	}
+	return nil
+}
+
+// Pin pins a message the bot sent earlier, without a notification.
+func (b *Bot) Pin(_ context.Context, to domain.Destination, messageID string) error {
+	chatID, err := strconv.ParseInt(to.ChatID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", to.ChatID, err)}
+	}
+	id, err := strconv.ParseInt(messageID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram message id %q: %w", messageID, err)}
+	}
+	if _, err := b.api.PinChatMessage(chatID, id, &gotgbot.PinChatMessageOpts{DisableNotification: true,
+		RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
+		return classify(err)
+	}
+	return nil
+}
+
 // Unpin unpins a message the bot pinned; nil when it is already gone.
 func (b *Bot) Unpin(_ context.Context, to domain.Destination, messageID string) error {
 	chatID, err := strconv.ParseInt(to.ChatID, 10, 64)

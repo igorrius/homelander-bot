@@ -764,5 +764,56 @@
         "shares": "“Shares” is the sum of the verified shares held today; 1/1 means the whole premise is accounted for. Who the owners are is on the Property pages, not in reports."
       }
     }
+  },
+  "reports": {
+    "card": {
+      "turnout": "Turnout {{.Percent}} ({{.N}} of {{.Of}})",
+      "money": "{{.Label}}: {{.Percent}} of the target",
+      "count": "{{.Label}}: {{.N}} of {{.Of}} ({{.Percent}})",
+      "leading": "{{.Section}} leads",
+      "button": {
+        "poll": "Open the poll",
+        "project": "Open the project",
+        "home": "My home in the cabinet"
+      }
+    },
+    "post": {
+      "noLabels": "Set the labels first, so the report has somewhere to go.",
+      "noChats": "The labels lead to no accepted chat, so the report has nowhere to go."
+    },
+    "bot": {
+      "report": "📊 Report",
+      "post": "📣 Post report to chats",
+      "drawing": "📊 Drawing the report…",
+      "posting": "📣 Posting the report to the chats…",
+      "sent": "The report is sent as a separate message.",
+      "noAccess": "This report is not available to you.",
+      "off": "This section is turned off now.",
+      "postAsk": {
+        "one": "Post the report card to {{.N}} chat:",
+        "other": "Post the report card to {{.N}} chats:"
+      },
+      "replaces": {
+        "one": "{{.N}} chat has this report's card already: it will be replaced.",
+        "other": "{{.N}} chats have this report's card already: it will be replaced."
+      },
+      "openLevel": "Chats get the open report: no per-flat sums or marks unless residents may see them.",
+      "postOk": "📣 Post",
+      "postPin": "📌 Post and pin",
+      "cancel": "Cancel",
+      "notPosted": "The report was not posted.",
+      "posted": {
+        "one": "📣 The report card is posted to {{.N}} chat.",
+        "other": "📣 The report card is posted to {{.N}} chats."
+      },
+      "replaced": {
+        "one": "In {{.N}} of them it replaced the old card.",
+        "other": "In {{.N}} of them it replaced the old card."
+      },
+      "postedToast": "Posted",
+      "home": "🏠 My home in your cabinet: \"Our community in numbers\" and its reports are there. The link works once and signs you in.",
+      "homeButton": "Open the cabinet",
+      "homeNoLink": "The community's reports are in your cabinet, on My home."
+    }
   }
 }

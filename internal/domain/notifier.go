@@ -177,6 +177,72 @@ func (n *Notifier) SendToLabelChats(ctx context.Context, labelIDs []int64, m Out
 	return ids, nil
 }
 
+// ChatPlace is a chat or forum topic a label reaches, with its name as admins see it.
+type ChatPlace struct {
+	Messenger string
+	To        Destination
+	LabelID   int64 // the first of the labels that reaches it
+	Title     string
+}
+
+// LabelChatPlaces returns the accepted chats and topics carrying any of the labels, once each, in label order:
+// the places SendToLabelChats queues for.
+func (n *Notifier) LabelChatPlaces(ctx context.Context, labelIDs []int64) ([]ChatPlace, error) {
+	var out []ChatPlace
+	seen := map[destination]bool{}
+	for _, labelID := range labelIDs {
+		targets, err := n.R.Labels.Targets(ctx, labelID)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range targets {
+			if t.Type == TargetUser {
+				continue
+			}
+			d, ok, err := n.target(ctx, t)
+			if err != nil {
+				return nil, err
+			}
+			if !ok || seen[d] {
+				continue
+			}
+			seen[d] = true
+			title, err := n.placeTitle(ctx, t)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, ChatPlace{Messenger: d.messenger, To: d.to, LabelID: labelID, Title: title})
+		}
+	}
+	return out, nil
+}
+
+// placeTitle names a chat ("Будинок 1") or a topic ("Будинок 1 › Оголошення").
+func (n *Notifier) placeTitle(ctx context.Context, t LabelTarget) (string, error) {
+	chatID, topic := t.ID, ""
+	if t.Type == TargetTopic {
+		tp, err := n.R.Topics.Get(ctx, t.ID)
+		if err != nil {
+			return "", err
+		}
+		chatID, topic = tp.ChatID, tp.Title
+	}
+	ch, err := n.R.Chats.Get(ctx, chatID)
+	if err != nil {
+		return "", err
+	}
+	if topic != "" {
+		return ch.Title + " › " + topic, nil
+	}
+	return ch.Title, nil
+}
+
+// QueueAt queues m for one chat place (from LabelChatPlaces) and returns the row's id.
+func (n *Notifier) QueueAt(ctx context.Context, p ChatPlace, m OutMessage, origin string) (int64, error) {
+	labelID := p.LabelID
+	return n.add(ctx, destination{p.Messenger, p.To, 0}, m, origin, &labelID, nil)
+}
+
 // SendPrivate queues m for a person's private chat with the bot, also for
 // people who are not registered (the chat id is their messenger id).
 func (n *Notifier) SendPrivate(ctx context.Context, messenger, chatID string, m OutMessage, origin string) (int64, error) {
@@ -256,8 +322,8 @@ func (n *Notifier) Status(ctx context.Context, id int64) (OutboxItem, error) {
 	return n.R.Outbox.Get(ctx, id)
 }
 
-// Clean deletes sent and failed rows older than 30 days, and pins unpinned
-// more than 30 days ago.
+// Clean deletes sent and failed rows older than 30 days, pins unpinned more
+// than 30 days ago, and outbox pictures no pending row needs.
 func (n *Notifier) Clean(ctx context.Context) (int, error) {
 	before := n.Now().Add(-outboxRetention)
 	rows, err := n.R.Outbox.DeleteFinishedBefore(ctx, before)
@@ -265,8 +331,15 @@ func (n *Notifier) Clean(ctx context.Context) (int, error) {
 		return rows, err
 	}
 	pins, err := n.R.Pins.DeleteUnpinnedBefore(ctx, before)
-	return rows + pins, err
+	if err != nil {
+		return rows + pins, err
+	}
+	// Pictures no pending row needs: normally gone when their last row is done; strays after a day.
+	files, err := n.R.Outbox.DropUnusedFiles(ctx, n.Now().Add(-outboxFileRetention))
+	return rows + pins + files, err
 }
+
+const outboxFileRetention = 24 * time.Hour
 
 // Unpin queues one unpin row for every place the origin's messages may be
 // pinned in: places with a recorded pin, and places whose pinned copy is

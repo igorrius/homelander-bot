@@ -125,7 +125,47 @@ func (s *PollService) ballotMessage(ctx context.Context, u User, p Poll, units [
 	if header != "" {
 		m.Text = esc(header) + "\n\n" + m.Text
 	}
-	return m, nil
+	rows, err := s.reportRows(ctx, u, loc, p)
+	m.Keyboard = append(m.Keyboard, rows...)
+	return m, err
+}
+
+// reportRows is the report row of a poll's bot messages for u (reports design §9): 📊 Report for admins and people
+// in its scope, 📣 Post report to chats for admins when the poll has labels; nothing for drafts and cancelled polls,
+// or without ReportButtons.
+func (s *PollService) reportRows(ctx context.Context, u User, loc string, p Poll) ([][]LinkButton, error) {
+	if !s.ReportButtons || s.I18n == nil || p.State == PollDraft || p.State == PollCancelled || u.Status != StatusActive {
+		return nil, nil
+	}
+	ok, err := s.InReportScope(ctx, p, u)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return [][]LinkButton{reportRow(s.I18n, loc, ReportPoll, p.ID, u.IsAdmin && len(p.LabelIDs) > 0)}, nil
+}
+
+// pollCard is a poll in the bot for someone who cannot vote in it now (it ended, or the ballot is not theirs) but
+// may see its report: the question, why, the turnout and the results when they are visible, and the report row.
+// false when there is nothing to show beyond the reason.
+func (s *PollService) pollCard(ctx context.Context, u User, loc string, p Poll, reason string) (bool, error) {
+	rows, err := s.reportRows(ctx, u, loc, p)
+	if err != nil || len(rows) == 0 {
+		return false, err
+	}
+	var r PollResult
+	if p.State == PollClosed && p.Result != nil {
+		r = *p.Result
+	} else if r, err = s.Tally(ctx, p); err != nil {
+		return false, err
+	}
+	lines := []string{pollHeader(p), "", turnoutLine(s.I18n, loc, p, r.Cast, r.Eligible, true)}
+	if p.ResultsVisible() {
+		lines = append(lines, "", resultsTable(s.I18n, loc, p, r))
+	}
+	lines = append(lines, "", "<i>"+esc(tr(s.I18n, loc, reason, nil))+"</i>")
+	m := OutMessage{HTML: true, Text: strings.Join(lines, "\n"), Keyboard: rows}
+	_, err = s.Notifier.SendToUser(ctx, u.ID, m, "poll-card:"+strconv.FormatInt(p.ID, 10))
+	return err == nil, err
 }
 
 // unit reads a unit key from a button. A key from before the premises
@@ -233,8 +273,24 @@ func (s *PollService) BusyText(ctx context.Context, messenger, fromExternalID, d
 	return tr(s.I18n, loc, "bot.busy.vote", nil)
 }
 
-// OnButton answers a press under a ballot.
+// OnButton answers a press under a ballot; what the ballot becomes keeps the report row.
 func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, messageID, data string) (ButtonReply, error) {
+	r, err := s.onButton(ctx, messenger, fromExternalID, messageID, data)
+	if err != nil || r.Keep || r.Text == "" || !s.ReportButtons {
+		return r, err
+	}
+	b, berr := parsePollButton(data)
+	u, uerr := s.userOf(ctx, messenger, fromExternalID)
+	p, perr := s.R.Polls.Get(ctx, b.PollID)
+	if berr != nil || uerr != nil || perr != nil {
+		return r, nil
+	}
+	rows, err := s.reportRows(ctx, u, s.userLocale(ctx, u), p)
+	r.Keyboard = append(r.Keyboard, rows...)
+	return r, err
+}
+
+func (s *PollService) onButton(ctx context.Context, messenger, fromExternalID, messageID, data string) (ButtonReply, error) {
 	b, err := parsePollButton(data)
 	if err != nil {
 		return ButtonReply{}, ErrNotFound
@@ -434,15 +490,25 @@ func (s *PollService) OnStart(ctx context.Context, messenger, fromExternalID, _ 
 	if err != nil {
 		return false, err
 	}
+	// Someone who cannot vote now but may see the report gets the poll's card with 📊 Report.
+	cardOr := func(key string) (bool, error) {
+		if ok, err := s.pollCard(ctx, u, loc, p, key); ok || err != nil {
+			return ok, err
+		}
+		return notice(key)
+	}
 	if !p.AcceptsVotes(s.Now()) {
-		return notice("polls.ended")
+		if p.State == PollCancelled {
+			return notice("polls.ended")
+		}
+		return cardOr("polls.ended")
 	}
 	units, err := s.Eligible(ctx, p, u.ID)
 	if err != nil {
 		return false, err
 	}
 	if len(units) == 0 {
-		return notice("polls.ballot.notEligible")
+		return cardOr("polls.ballot.notEligible")
 	}
 	return true, s.sendBallot(ctx, u, p, units, "")
 }
@@ -546,9 +612,10 @@ func (s *PollService) finish(ctx context.Context, p Poll) error {
 
 func (s *PollService) finalBallot(ctx context.Context, p Poll, m PollMessage) (OutMessage, error) {
 	loc := s.locale(ctx)
+	var voter *User
 	if m.UserID != nil {
 		if u, err := s.R.Users.Get(ctx, *m.UserID); err == nil {
-			loc = s.userLocale(ctx, u)
+			loc, voter = s.userLocale(ctx, u), &u
 		}
 	}
 	ub := UnitBallot{}
@@ -561,5 +628,14 @@ func (s *PollService) finalBallot(ctx context.Context, p Poll, m PollMessage) (O
 	if p.State == PollCancelled {
 		step = stepCancelled
 	}
-	return renderBallot(s.I18n, loc, p, ub, step, 0, false, s.Location), nil
+	out := renderBallot(s.I18n, loc, p, ub, step, 0, false, s.Location)
+	if voter != nil {
+		// A closed poll's ballot keeps the way to its report.
+		rows, err := s.reportRows(ctx, *voter, loc, p)
+		if err != nil {
+			return out, err
+		}
+		out.Keyboard = append(out.Keyboard, rows...)
+	}
+	return out, nil
 }

@@ -210,7 +210,15 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		bot.SetFiles(api)
 	}
 	projects.BotURL, projects.LoginLink, projects.Messengers, projects.Feed = bot.BotURL, auth.CreateLoginLink, messengers, feed
+	renderer := report.New(tr)
+	communityReports := &domain.CommunityReportService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale}
+	reportCards := &domain.ReportCards{R: repos, Now: now, I18n: tr, Notifier: notifier, Draw: renderer, Polls: polls, Projects: projects,
+		Community: communityReports, Messengers: messengers, DefaultLocale: siteLocale, BotURL: bot.BotURL, LoginLink: auth.CreateLoginLink}
+	polls.ReportButtons, projects.ReportButtons = true, true
+	bot.HandleButtons("rep:", reportCards, "")
+	bot.HandleStart("home", reportCards)
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
+	worker.OnSent("report:", reportCards.Sent)
 	worker.OnSent("poll:", polls.Sent)
 	worker.OnSent("contribution:", projects.ContributionSent)
 	worker.OnSent("project:", projects.StatusSent)
@@ -264,8 +272,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
 		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects,
-		CommunityReports: &domain.CommunityReportService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale},
-		Privacy: privacySvc, Backups: backupSvc, Reports: report.New(tr), Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
+		CommunityReports: communityReports, ReportCards: reportCards,
+		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
 	httpapi.RegisterPublic(server, api)
 	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)

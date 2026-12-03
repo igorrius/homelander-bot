@@ -51,12 +51,46 @@ type fakeMessenger struct {
 	files        []sentFile
 	left         []string
 	leaveErr     error
+	mediaEdits   []edited
+	mediaErrs    []error // returned by EditMedia one per call, in order
+	pinned       []unpinned
 }
 
 var (
-	_ domain.Messenger  = (*fakeMessenger)(nil)
-	_ domain.FileSender = (*fakeMessenger)(nil)
+	_ domain.Messenger   = (*fakeMessenger)(nil)
+	_ domain.FileSender  = (*fakeMessenger)(nil)
+	_ domain.MediaEditor = (*fakeMessenger)(nil)
+	_ domain.Pinner      = (*fakeMessenger)(nil)
 )
+
+// EditMedia records the media edit; it takes errors from mediaErrs.
+func (f *fakeMessenger) EditMedia(_ context.Context, to domain.Destination, messageID string, m domain.OutMessage) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.mediaErrs) > 0 {
+		err := f.mediaErrs[0]
+		f.mediaErrs = f.mediaErrs[1:]
+		if err != nil {
+			return err
+		}
+	}
+	f.mediaEdits = append(f.mediaEdits, edited{to, messageID, m})
+	return nil
+}
+
+// Pin records a pin of an earlier message.
+func (f *fakeMessenger) Pin(_ context.Context, to domain.Destination, messageID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pinned = append(f.pinned, unpinned{to, messageID})
+	return nil
+}
+
+func (f *fakeMessenger) mediaEditsMade() []edited {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]edited(nil), f.mediaEdits...)
+}
 
 // SendFile records the file; it takes errors from sendErrs like Send.
 func (f *fakeMessenger) SendFile(_ context.Context, to domain.Destination, file domain.OutFile) error {

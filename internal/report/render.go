@@ -28,10 +28,12 @@ const Repo = "github.com/igorrius/homelander-bot"
 
 // ErrBusy means another report is being drawn and did not finish within the
 // wait: the person should try again in a minute (text "report.busy").
-var ErrBusy = errors.New("report: another report is being drawn")
+// It wraps domain.ErrReportBusy, so the domain can tell it apart.
+var ErrBusy = fmt.Errorf("report: another report is being drawn: %w", domain.ErrReportBusy)
 
 // ErrTimeout means the drawing took longer than the limit (text "report.timeout").
-var ErrTimeout = errors.New("report: drawing took too long")
+// It wraps domain.ErrReportBusy too: for the person both mean "try again in a minute".
+var ErrTimeout = fmt.Errorf("report: drawing took too long: %w", domain.ErrReportBusy)
 
 // Translator renders the renderer's own words (internal/i18n.Bundle).
 type Translator interface {

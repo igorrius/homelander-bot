@@ -64,6 +64,7 @@ type fakeAPI struct {
 	pinErr         error
 	unpins         []pin
 	unpinErr       error
+	mediaEdits     []mediaEdit
 }
 
 type pin struct {

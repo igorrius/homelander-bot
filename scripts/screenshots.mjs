@@ -98,6 +98,14 @@ const allShots = [
   { name: 'admin-poll-report', path: '/admin/modules/polls/1?tab=report', who: 'admin', size: desktop, full: true, act: reportPreview },
   { name: 'admin-poll-report-phone', path: '/admin/modules/polls/1?tab=report', who: 'admin', size: narrow, act: reportPreview },
   { name: 'report-poll-card', card: '/admin/polls/1/report/png?level=open', who: 'admin' },
+  // Post to chats (reports step 4): the confirm dialog on the poll's Report tab.
+  { name: 'admin-report-post', path: '/admin/modules/polls/1?tab=report', who: 'admin', size: desktop,
+    act: async (page) => {
+      await reportPreview(page)
+      await page.getByTestId('report-post').click()
+      await page.getByTestId('report-post-places').waitFor({ timeout: 10000 })
+      await page.waitForTimeout(400)
+    } },
   // The project report (reports step 2): the Report tab of the battery project (collecting, with stages), its card,
   // the progress card of the clean-up (no collection), and the team's report in the cabinet.
   { name: 'admin-project-report', path: '/admin/modules/projects/4?tab=report', who: 'admin', size: desktop, full: true, act: reportPreview },

@@ -33,6 +33,13 @@ check of [ownership documents](cabinet.md#ownership-documents) they submitted fr
   [status message](projects.md#status-message) in a chat (the deep link `/start project_<id>`): the
   project's [card](projects.md#the-card), or "This project is not available" when it does not exist,
   is a draft or the person may not see it. Someone the bot does not know gets the usual greeting.
+- [Reports](reports.md#bot): **📊 Report** on a poll's ballot or card and on a project's card sends the
+  report as a PDF at the person's level; **📣 Post report to chats** (admins, a project's **Project**
+  team) asks first with **📣 Post**, **📌 Post and pin** and **Cancel**. Someone who opens a finished
+  poll's link (`/start poll_<id>`), or a poll they cannot vote in, gets the poll's card with the turnout
+  and **📊 Report** when the report is theirs to see.
+- To anyone who presses **My home in the cabinet** under a register or coverage
+  [report card](reports.md#cards) (the deep link `/start home`): a one-time login link to **My home**.
 - The [projects' dialogs](projects.md#in-the-bot): "I contributed", recording a contribution, adding an
   expense, closing a stage, posting the status, opening or closing the collection. One question at a
   time, **✖️ Cancel** at every step, 15 minutes per step.
@@ -63,5 +70,5 @@ by a project dialog that asks for them.
 | `/mute`, `/media`, `/warn`, `/del`, `/purge`, `/kick`, `/ban`, `/lift` | Admins of the system, as a reply | Moderation. See [Penalties](penalties.md#commands-in-the-chat). |
 
 Apart from moderation replies to admins in private and `/rules`, the bot never writes in groups on
-its own: everything else (feed posts, poll announcements and results, notices, test messages) goes to the chats by
+its own: everything else (feed posts, poll announcements and results, [report cards](reports.md#cards), notices, test messages) goes to the chats by
 [label](chats.md#labels), and only to chats where **Bot writes here** is on.

@@ -192,6 +192,24 @@ Reports (#132) are drawn on the server in pure Go, without a browser, so they fi
   `GET /api/v1/reports` (the counts for My home) and `GET /api/v1/reports/{kind}/pdf` (the open PDF, residents).
   Closed downloads are audited as `report.exported` on target `premises`. Web: `components/CommunityReports.tsx`
   (Housing stock → Reports tabs, Property → Report, the cabinet's `CommunityNumbers`).
+- **Cards in chats** are `domain.ReportCards` (`internal/domain/report_cards.go`, bot in `report_cards_bot.go`):
+  `Post(ctx, kind, id, labels, pin, u, a)` builds the open report in the community's language, draws the PNG through
+  `domain.ReportDrawer` (the renderer; busy or slow wraps `domain.ErrReportBusy`) and queues per chat place
+  (`Notifier.LabelChatPlaces`, chats and topics only): an update of the report's row still waiting there, a media
+  edit of the card recorded in `report_cards` (`OutMessage.Edit` + an image + `Resend`), or a new card. The picture
+  is an outbox file (`outbox_files`, `OutMessage.ImageFileID`), shared by the posting's rows and dropped when the
+  last pending one is done (`OutboxRepo.DropFileIfUnused`; strays after a day in `Notifier.Clean`). The worker
+  sends a media edit through `domain.MediaEditor` (Telegram `editMessageMedia`) and, with `Resend`, a refused one
+  (gone, too old) as a new message in the same row; the `OnSent("report:")` hook records the new id. Origins are
+  `report:<kind>:<id>` (id 0 for the community reports); who may post is `ProjectAccess.CanPostReport` for
+  projects, admins otherwise; audit `report.posted`. Captions: `ReportCards.CardMessage` (title, one line from the
+  first KPI with an "of" or the subtitle, the strict leader of the ranking). Bot buttons are `rep:` (PDF, ask, post,
+  cancel); `PollService` / `ProjectService.ReportButtons` put the row on the ballots, the poll's card and the
+  project's card; `start=home` answers with a login link to My home. HTTP: `GET|POST
+  /api/v1/admin/reports/{kind}/{id}/post` and `GET|POST /api/v1/projects/{id}/report/post` (cabinet); web
+  `components/PostToChats.tsx`. `homelander demo --telegram-dump <dir>` writes what the offline Telegram is asked to
+  send (JSON with the photos and documents beside it); `HOMELANDER_REPORTS_DUMP=<dir> go test ./cmd/homelander -run
+  TestReportCardsEndToEnd` does the same for the bot's flow.
 - **Try it:** `go run ./cmd/homelander report demo --dir /tmp/reports` draws the samples of
   `internal/report/samples` (a poll, a collection, a 500-premise house, a person-mode poll, a poll over two houses, two progress reports) in UK and
   EN as PDF, PNG, SVG and CSV. The renderer's tests compare the SVG cards with golden files: after an
