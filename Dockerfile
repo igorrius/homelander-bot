@@ -35,6 +35,7 @@ FROM gcr.io/distroless/static-debian12:nonroot
 LABEL org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.source="https://github.com/igorrius/homelander-bot"
 COPY LICENSE NOTICE /
+COPY internal/report/fonts/OFL.txt /NotoSans-OFL.txt
 COPY --from=go /out/homelander /homelander
 # The database directory must belong to the unprivileged user; a fresh volume
 # mounted here takes these permissions.
