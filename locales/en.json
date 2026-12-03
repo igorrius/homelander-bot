@@ -572,7 +572,7 @@
       "open": "Open until {{.Until}}",
       "closed": "Closed {{.At}}",
       "voted": {
-        "apartment": "Premises voted",
+        "apartment": "Apartments voted",
         "person": "People voted"
       },
       "rule": "“{{.Option}}”: {{.Percent}}% needed",

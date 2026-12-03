@@ -175,7 +175,13 @@ func (b *pollReport) zone() *time.Location {
 	return time.Local
 }
 
-func (b *pollReport) when(t time.Time) string { return t.In(b.zone()).Format("02.01.2006 15:04") }
+// when writes a time as the renderer writes the report's own date.
+func (b *pollReport) when(t time.Time) string {
+	if b.lang == "en" {
+		return t.In(b.zone()).Format("2 Jan 2006, 15:04")
+	}
+	return t.In(b.zone()).Format("02.01.2006, 15:04")
+}
 
 // subtitle is the state with its date, who votes and what one vote is.
 func (b *pollReport) subtitle(statuses []string) string {

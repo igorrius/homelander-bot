@@ -34,6 +34,12 @@ const clickCell = (n) => async (page) => {
   await page.waitForTimeout(500)
 }
 
+/** Waits for the report's card preview. */
+async function reportPreview(page) {
+  await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+  await page.waitForTimeout(300)
+}
+
 /** Opens the queue item with two scanned pages. */
 async function openQueueItem(page) {
   // Flat 96 of section 2: a contract photographed in two pages.
@@ -87,6 +93,11 @@ const allShots = [
   { name: 'admin-feed', path: '/admin/modules/feed', who: 'admin', size: desktop },
   { name: 'admin-penalties', path: '/admin/modules/penalties', who: 'admin', size: desktop },
   { name: 'admin-poll', path: '/admin/modules/polls/2', who: 'admin', size: desktop },
+  // The Report tab of the finished open-vote poll (reports step 1), and the report's card itself (one picture per
+  // language, the same in both themes: it is what goes to chats).
+  { name: 'admin-poll-report', path: '/admin/modules/polls/1?tab=report', who: 'admin', size: desktop, full: true, act: reportPreview },
+  { name: 'admin-poll-report-phone', path: '/admin/modules/polls/1?tab=report', who: 'admin', size: narrow, act: reportPreview },
+  { name: 'report-poll-card', card: '/admin/polls/1/report/png?level=open', who: 'admin' },
   { name: 'admin-site', path: '/admin/site?tab=home', who: 'admin', size: desktop },
   { name: 'admin-stock', path: stockHouse, who: 'admin', size: desktop },
   { name: 'admin-stock-popover', path: stockHouse, who: 'admin', size: desktop, act: clickCell(40) },
@@ -216,6 +227,17 @@ async function shoot(browser, demo, lang, theme) {
   const dir = `${out}${lang}`
   await mkdir(dir, { recursive: true })
   for (const shot of shots) {
+    if (shot.card) {
+      // A report's card is the server's own PNG: fetched, not photographed; one per language.
+      if (theme !== 'light') continue
+      const c = demo[shot.who]
+      const res = await fetch(`${demo.url}/api/v1${shot.card}&lang=${lang}`, { headers: { Cookie: `${c.name}=${c.value}`, 'X-Requested-With': 'homelander' } })
+      if (!res.ok) throw new Error(`${shot.card}: ${res.status}`)
+      const file = `${dir}/${shot.name}.webp`
+      await sharp(Buffer.from(await res.arrayBuffer())).resize(800).webp({ nearLossless: true, quality: 60, effort: 6 }).toFile(file)
+      console.log(file.replace(out, 'screenshots/'))
+      continue
+    }
     const context = await browser.newContext({
       viewport: shot.size,
       deviceScaleFactor: 2,

@@ -59,6 +59,9 @@ Admins always see the live results, the turnout per house, and **Votes**: each a
 cast it and when, and every change, 50 a page, filtered by house (or **Common premises**), answer, or a premise number or name.
 **Export CSV** downloads all of them.
 
+The **Report** tab draws the poll as a [report](reports.md#poll): a PDF to keep or print, a PNG card
+for a chat and a CSV, at the open level (what residents may see) or the closed one.
+
 ## Voting in the bot
 
 The ballot has a button for each answer. On a press the buttons disappear, the message shows
@@ -98,7 +101,8 @@ Residents find polls under **Polls**: open and finished ones, with the turnout a
 the results and how each apartment voted. They vote there too, with the same "your apartment
 already voted" question. The cabinet home lists open polls **Waiting for your vote**.
 
-Every resident sees every published poll of the community, also those they cannot vote in.
+Every resident sees every published poll of the community, also those they cannot vote in. Those
+who could vote in it also get **Report (PDF)**: the poll's [open report](reports.md#poll).
 
 ![A poll in the cabinet](/screenshots/en/cabinet-poll-light.webp){.shot .phone .light-only}
 ![A poll in the cabinet](/screenshots/en/cabinet-poll-dark.webp){.shot .phone .dark-only}

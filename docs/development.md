@@ -158,6 +158,15 @@ Reports (#132) are drawn on the server in pure Go, without a browser, so they fi
   Everything a level may not show is left out there, and that function is tested field by field: the
   renderer draws whatever it is given. Texts in the model are already in the report's language
   (`Report.Lang`); amounts stay numbers (`domain.Amount`) so the PDF and the CSV each format them.
+- **The poll report** is `PollService.Report` (`internal/domain/poll_report.go`), tested field by field
+  in `poll_report_test.go`. Its sections come from `PollService.TurnoutBySection` (entrances where
+  premises have one, else houses; community premises last). Closing a poll stores who could vote in
+  `poll_eligible` (`PollRepo.KeepEligible`, `polls.eligible_kept`), and `PollService.EligibleAt` reads
+  them back, so a closed poll's report does not drift when people move. HTTP:
+  `GET /api/v1/admin/polls/{id}/report/{svg|pdf|png|csv}?level=open|closed&lang=` and
+  `GET /api/v1/polls/{id}/report/pdf?lang=` for residents in scope (`PollService.InReportScope`).
+  Renders go into a buffer, so `report.ErrBusy` / `ErrTimeout` answer 503 `report_busy` /
+  `report_timeout`; closed-level downloads are audited as `report.exported`.
 - **Try it:** `go run ./cmd/homelander report demo --dir /tmp/reports` draws the samples of
   `internal/report/samples` (a poll, a collection, a 500-premise house, a person-mode poll) in UK and
   EN as PDF, PNG, SVG and CSV. The renderer's tests compare the SVG cards with golden files: after an
