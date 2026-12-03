@@ -23,11 +23,12 @@ function project(over: Partial<Project> = {}): Project {
     showContributors: false, showExpenses: false, showOnSite: true, sitePage: '',
     polls: [{ id: 7, question: 'Do we do it?', state: 'open' }],
     stages: [
-      { id: 21, title: 'Battery and inverter', status: 'done', target: 1200000, collectionOpen: false, suggest: 'none', collected: 0, otherSources: [], contributed: 0, spent: 0 },
-      { id: 22, title: 'Wiring', status: 'execution', target: 1300000, collectionOpen: true, suggest: 'none', collected: 0, otherSources: [], contributed: 0, spent: 0 },
+      { id: 21, title: 'Battery and inverter', status: 'done', target: 1200000, collectionOpen: false, suggest: 'none', collected: 0, otherSources: [], contributed: 0 },
+      { id: 22, title: 'Wiring', status: 'execution', target: 1300000, collectionOpen: true, suggest: 'none', collected: 0, otherSources: [], contributed: 0 },
     ],
-    collection: null,
-    totals: { target: 2500000, collected: 0, otherSources: 0, others: [], spent: 0, contributed: 0, counted: 40 },
+    collection: null, collectionOn: true, expensesOn: false, counted: 40, spent: null,
+    progress: { kind: 'stages', done: 1, total: 2, percent: 50 }, progressPercent: null,
+    totals: { target: 2500000, collected: 0, otherSources: 0, others: [], contributed: 0 },
     team: [{ name: 'Iryna Lead', money: true, work: true, manage: true }],
     currency: 'UAH',
     can: { money: false, seeMoney: false, contribute: false, manage: false, edit: false, stageStatus: false, admin: false },
@@ -61,7 +62,7 @@ describe('Cabinet projects', () => {
     await user.click(screen.getByTestId('project-5'))
     expect(await screen.findByRole('heading', { name: 'Battery for the lights' })).toBeInTheDocument()
     expect(screen.queryByTestId('manage')).not.toBeInTheDocument()
-    expect(screen.getByTestId('project-stages')).toHaveTextContent('Wiring')
+    expect(screen.getByTestId('project-progress')).toHaveTextContent('Wiring')
     expect(screen.getByTestId('project-pay')).toHaveTextContent('UA213223130000026007233566001')
     expect(screen.getByTestId('project-team')).toHaveTextContent(`Iryna Lead · ${uk.projects.perm.money}, ${uk.projects.perm.work}, ${uk.projects.perm.manage}`)
     expect(screen.getByRole('link', { name: 'Do we do it?' })).toHaveAttribute('href', '/my/polls/7')
@@ -99,7 +100,7 @@ describe('Cabinet projects', () => {
     await user.click(within(money).getByRole('button', { name: uk.manage.pay.add }))
     await user.type(within(money).getAllByRole('textbox', { name: uk.manage.pay.url })[0], 'https://send.monobank.ua/jar/x')
     await user.click(within(money).getByRole('button', { name: uk.common.save }))
-    await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5')[1]?.body).toEqual({ payWays: [...lead.payWays, { kind: 'jar', url: 'https://send.monobank.ua/jar/x' }] }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5')[1]?.body).toEqual({ payWays: [...lead.payWays, { kind: 'jar', url: 'https://send.monobank.ua/jar/x' }], showContributors: false }))
   })
 
   it('shows a Work-only member just the stage statuses', async () => {
@@ -232,8 +233,8 @@ describe('The collection', () => {
   const collecting = (over: Partial<Project> = {}) => project({
     can: { money: false, seeMoney: false, contribute: true, manage: false, edit: false, stageStatus: false, admin: false },
     openCollection: { stageId: 22, title: 'Wiring', target: 1300000, suggest: 'equal' },
-    totals: { target: 2500000, collected: 1840000, otherSources: 1000000, others: [{ name: 'State programme', amount: 1000000 }], spent: 0,
-      contributed: 23, counted: 40 },
+    totals: { target: 2500000, collected: 1840000, otherSources: 1000000, others: [{ name: 'State programme', amount: 1000000 }],
+      contributed: 23 },
     mine: [home(17, '17', { contributed: 50000 })],
     ...over,
   })
@@ -333,7 +334,7 @@ describe('The collection', () => {
 
   it('lets the Money team record another source and correct with a reason', async () => {
     const money = collecting({ can: { money: true, seeMoney: true, contribute: false, manage: true, edit: false, stageStatus: false, admin: false },
-      myPerms: { ...none, money: true }, totals: { ...collecting().totals, pending: { amount: 62500, count: 1 } },
+      myPerms: { ...none, money: true }, totals: { ...collecting().totals!, pending: { amount: 62500, count: 1 } },
       teamSuggest: { perPremise: null, areaMissing: 12 } })
     const confirmed = contribution({ id: 90, state: 'confirmed', origin: 'team', premise: null, otherName: 'Sponsor', note: '' })
     const { calls } = mockApi(cabinet({
@@ -372,5 +373,106 @@ describe('The collection', () => {
     renderApp('/my/projects/5/manage')
     expect(await screen.findByTestId('manage-stages')).toBeInTheDocument()
     expect(screen.queryByTestId('manage-contributions')).not.toBeInTheDocument()
+  })
+})
+
+describe('A project without money', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+
+  // A clean-up day: no collection, no stages, the team's percentage.
+  const cleanup = (over: Partial<Project> = {}) => project({
+    title: 'Clean-up day', collectionOn: false, totals: null, counted: null, collection: null, payWays: [], stages: [],
+    progress: { kind: 'percent', percent: 60 }, progressPercent: 60, ...over,
+  })
+  const moneyTexts = [uk.projects.howToPay, uk.projects.money.iContributed, uk.projects.money.title, 'Зібрано', 'Долучилися', '₴']
+
+  it('shows residents the progress and no money anywhere', async () => {
+    mockApi(cabinet({
+      'GET /projects': { body: { items: [cleanup()], total: 1, managesAny: false } },
+      'GET /projects/5': { body: cleanup() },
+    }))
+    const { user } = renderApp('/my/projects')
+    const card = await screen.findByTestId('project-5')
+    expect(card).toHaveTextContent('Виконано на 60%')
+    for (const w of moneyTexts) expect(card).not.toHaveTextContent(w)
+    await user.click(card)
+    expect(await screen.findByTestId('project-progress')).toHaveTextContent('Виконано на 60%')
+    expect(screen.queryByTestId('collection-card')).not.toBeInTheDocument()
+    for (const w of moneyTexts) expect(document.body).not.toHaveTextContent(w)
+  })
+
+  it('counts the progress from the stages, cancelled ones left out', async () => {
+    mockApi(cabinet({ 'GET /projects/5': { body: cleanup({ stages: project().stages.map((s) => ({ id: s.id, title: s.title, status: s.status })),
+      progress: { kind: 'stages', done: 1, total: 2, percent: 50 } }) } }))
+    renderApp('/my/projects/5')
+    const progress = await screen.findByTestId('project-progress')
+    expect(progress).toHaveTextContent('Етапи: виконано 1 з 2')
+    expect(progress).toHaveTextContent('Wiring')
+    expect(progress).not.toHaveTextContent('ціль')
+  })
+
+  it('lets the Project tick switch the collection on and set the percentage', async () => {
+    const lead = cleanup({ can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false } })
+    const { calls } = mockApi(cabinet({ 'GET /projects/5': { body: lead }, 'PATCH /projects/5': { body: lead } }))
+    const { user } = renderApp('/my/projects/5/manage')
+    const money = await screen.findByTestId('manage-money')
+    expect(within(money).queryByRole('textbox', { name: uk.manage.pay.url })).not.toBeInTheDocument()
+    expect(within(money).queryByText(uk.manage.pay.title)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('counted')).not.toBeInTheDocument()
+    expect(screen.queryByText(uk.manage.residents.expenses)).not.toBeInTheDocument()
+
+    const percent = within(screen.getByTestId('manage-status')).getByRole('textbox', { name: new RegExp(uk.manage.status.progress) })
+    await user.clear(percent)
+    await user.type(percent, '75')
+    await user.click(within(screen.getByTestId('manage-status')).getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5')[0]?.body).toEqual({ progressPercent: 75 }))
+
+    await user.click(within(money).getByRole('switch', { name: new RegExp(uk.manage.money.switch) }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5')[1]?.body).toEqual({ collectionOn: true }))
+  })
+
+  it('shows the money fields once the collection is on', async () => {
+    const lead = project({ stages: [], collection: { target: 4800000, open: true, suggest: 'area' },
+      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false } })
+    mockApi(cabinet({ 'GET /projects/5': { body: lead } }))
+    renderApp('/my/projects/5/manage')
+    const money = await screen.findByTestId('manage-money')
+    expect(within(money).getByRole('switch', { name: new RegExp(uk.manage.money.switch) })).toBeChecked()
+    expect(within(money).getByText(uk.manage.pay.title)).toBeInTheDocument()
+    expect(screen.getByTestId('counted')).toBeInTheDocument()
+  })
+
+  it('shows the public page without money', async () => {
+    const row = {
+      id: 9, title: 'Clean-up day', summary: '', description: '', status: 'execution', scope: 'House A', currency: 'UAH', page: '/projects/9',
+      collection: false, expenses: false, progress: 60, stages_done: null, stages_total: null,
+      target: null, collected: null, counted: null, pay_ways: null, stages: '[]',
+    }
+    mockApi({ ...publicRoutes, 'GET /public/data/projects.list': { body: { kind: 'table', columns: [], rows: [row] } } })
+    const { user } = renderApp('/projects')
+    const card = await screen.findByTestId('public-project-9')
+    expect(card).toHaveTextContent('Виконано на 60%')
+    await user.click(card)
+    expect(await screen.findByTestId('public-stages')).toHaveTextContent('Виконано на 60%')
+    expect(screen.queryByTestId('public-money')).not.toBeInTheDocument()
+    for (const w of [uk.projects.howToPay, 'Зібрано', 'Долучилися', '₴']) expect(document.body).not.toHaveTextContent(w)
+  })
+})
+
+describe('Admin project without money', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+
+  it('shows the progress and no totals', async () => {
+    const p = project({ collectionOn: false, totals: null, counted: null, payWays: [], progress: { kind: 'percent', percent: 30 },
+      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true } })
+    mockApi({ ...adminRoutes, 'GET /admin/modules': { body: [adminModule] }, 'GET /admin/projects/5': { body: p }, 'GET /admin/users': { body: { items: [], total: 0 } } })
+    renderApp('/admin/modules/projects/5')
+    expect(await screen.findByText('Виконано на 30%')).toBeInTheDocument()
+    expect(screen.queryByTestId('admin-totals')).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(uk.projects.counted.replace(': {{count}}', ''))
   })
 })

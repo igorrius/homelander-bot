@@ -7,8 +7,8 @@ import type { PayWay, ProjectStatus } from '../../api/projects'
 import { useMe, useSite } from '../../api/public'
 import { useMyData, type PublicItem } from '../../api/publicData'
 import { BackLink } from '../../components/BackLink'
-import { PayWays, ProjectProgress, ProjectStatusBadge } from '../../components/ProjectParts'
-import { useDays } from '../../lib/projects'
+import { CollectedBar, PayWays, ProjectProgress, ProjectStatusBadge } from '../../components/ProjectParts'
+import { rowProgress, useDays } from '../../lib/projects'
 import { SiteHeader } from '../../components/SiteHeader'
 import { VersionFooter } from '../../components/VersionFooter'
 import { useLocalized } from '../../lib/localized'
@@ -28,14 +28,21 @@ export interface PublicProject {
   planned_start?: string
   planned_end?: string
   actual_end?: string
+  /** The project collects money from residents; the money columns are empty otherwise (§4.3). */
+  collection?: boolean
+  expenses?: boolean
+  /** 0–100: from the stages (stages_done of stages_total) or the team's percentage; empty: the status alone. */
+  progress?: number | null
+  stages_done?: number | null
+  stages_total?: number | null
   currency: string
-  target?: number
-  collected: number
-  other_sources?: number
-  contributed?: number
-  counted: number
+  target?: number | null
+  collected?: number | null
+  other_sources?: number | null
+  contributed?: number | null
+  counted?: number | null
   stages: string
-  pay_ways: string
+  pay_ways?: string | null
   page: string
 }
 
@@ -43,11 +50,11 @@ interface PublicStage {
   title: string
   status: ProjectStatus
   target: number | null
-  collected?: number
-  contributed?: number
+  collected?: number | null
+  contributed?: number | null
 }
 
-const parse = <T,>(s: string | undefined, fallback: T): T => {
+const parse = <T,>(s: string | null | undefined, fallback: T): T => {
   try {
     return s ? (JSON.parse(s) as T) : fallback
   } catch {
@@ -121,7 +128,11 @@ function PageLink({ p, children }: { p: PublicProject; children: React.ReactNode
     : <Anchor href={p.page} target="_blank" rel="noopener noreferrer" c="inherit" underline="never">{children}</Anchor>
 }
 
+/** Whether a row carries money: the project collects and something is there to show. */
+const hasMoney = (p: PublicProject) => p.collection !== false && (!!p.target || (p.collected ?? 0) > 0)
+
 function PublicCard({ p }: { p: PublicProject }) {
+  const progress = rowProgress(p)
   return (
     <PageLink p={p}>
       <Card withBorder h="100%" data-testid={`public-project-${p.id}`}>
@@ -133,8 +144,9 @@ function PublicCard({ p }: { p: PublicProject }) {
           </Group>
           {p.summary && <Text size="sm" lineClamp={3}>{p.summary}</Text>}
           <Text size="xs" c="dimmed">{p.scope}</Text>
-          {(p.target || p.collected > 0) && (
-            <ProjectProgress collected={toMinor(p.collected)} target={p.target ? toMinor(p.target) : null} currency={p.currency} size="sm" />
+          {progress && <ProjectProgress progress={progress} size="sm" />}
+          {hasMoney(p) && (
+            <CollectedBar collected={toMinor(p.collected ?? 0)} target={p.target ? toMinor(p.target) : null} currency={p.currency} size="sm" />
           )}
         </Stack>
       </Card>
@@ -195,6 +207,8 @@ export function PublicProjectPage() {
   if (!p) return <NotFoundPage />
   const stages = parse<PublicStage[]>(p.stages, [])
   const ways = parse<PayWay[]>(p.pay_ways, [])
+  const progress = rowProgress(p)
+  const money = p.collection !== false && p.collected !== null && p.collected !== undefined
   const planned = range(p.planned_start ?? '', p.planned_end ?? '')
   return (
     <Frame>
@@ -212,27 +226,17 @@ export function PublicProjectPage() {
           </Text>
         </Stack>
         {p.cover && <Image src={p.cover} radius="md" mah={320} fit="cover" alt="" />}
-        <Card withBorder>
-          <Stack gap="sm">
-            <ProjectProgress collected={toMinor(p.collected)} target={p.target ? toMinor(p.target) : null} currency={p.currency} />
-            {p.other_sources ? (
-              <Text size="sm" c="dimmed">{t('projects.money.ofWhichOther', { amount: formatMoney(toMinor(p.other_sources), p.currency, i18n.language) })}</Text>
-            ) : null}
-            <Text size="sm" c="dimmed" data-testid="public-contributed">
-              {p.counted > 0 ? t('projects.money.contributed', { contributed: p.contributed ?? 0, counted: p.counted }) : t('projects.counted', { count: p.counted })}
-            </Text>
-          </Stack>
-        </Card>
         {p.description && <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{p.description}</Text>}
-        {stages.length > 0 && (
+        {(progress || stages.length > 0) && (
           <Card withBorder data-testid="public-stages">
             <Stack gap="sm">
-              <Text fw={600}>{t('projects.stages')}</Text>
+              <Text fw={600}>{t(stages.length > 0 ? 'projects.stages' : 'projects.work.title')}</Text>
+              {progress && <ProjectProgress progress={progress} />}
               {stages.map((s, i) => (
                 <Group key={i} justify="space-between" gap="sm" wrap="nowrap" align="flex-start">
                   <Stack gap={0} style={{ minWidth: 0 }}>
                     <Text>{i + 1}. {s.title}</Text>
-                    {(s.target || s.collected) ? (
+                    {money && (s.target || s.collected) ? (
                       <Text size="xs" c="dimmed">
                         {[t('projects.money.stageCollected', { amount: formatMoney(toMinor(s.collected ?? 0), p.currency, i18n.language) }),
                           s.target ? t('projects.target', { amount: formatMoney(toMinor(s.target), p.currency, i18n.language) }) : ''].filter(Boolean).join(' · ')}
@@ -242,6 +246,22 @@ export function PublicProjectPage() {
                   <ProjectStatusBadge status={s.status} size="sm" />
                 </Group>
               ))}
+            </Stack>
+          </Card>
+        )}
+        {money && (
+          <Card withBorder data-testid="public-money">
+            <Stack gap="sm">
+              <Text fw={600}>{t('projects.money.title')}</Text>
+              <CollectedBar collected={toMinor(p.collected ?? 0)} target={p.target ? toMinor(p.target) : null} currency={p.currency} />
+              {p.other_sources ? (
+                <Text size="sm" c="dimmed">{t('projects.money.ofWhichOther', { amount: formatMoney(toMinor(p.other_sources), p.currency, i18n.language) })}</Text>
+              ) : null}
+              {p.counted ? (
+                <Text size="sm" c="dimmed" data-testid="public-contributed">
+                  {t('projects.money.contributed', { contributed: p.contributed ?? 0, counted: p.counted })}
+                </Text>
+              ) : null}
             </Stack>
           </Card>
         )}

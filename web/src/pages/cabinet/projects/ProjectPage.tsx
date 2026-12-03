@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { useProject, type Project } from '../../../api/projects'
 import { BackLink } from '../../../components/BackLink'
-import { PayWays, ProjectStatusBadge, StageList } from '../../../components/ProjectParts'
+import { PayWays, ProjectProgress, ProjectStatusBadge, StageList } from '../../../components/ProjectParts'
 import { permWords, useDays } from '../../../lib/projects'
 import { errorText } from '../../../lib/errors'
 import { NotFoundPage } from '../../NotFoundPage'
@@ -23,7 +23,10 @@ export function Section({ title, children, testId }: { title: string; children: 
   )
 }
 
-/** What residents see of a project (§6): the team's names with their part, never more. */
+/**
+ * What residents see of a project (§6): what is being done, then how far it is, then the money if the project
+ * collects any (§4.3); the team's names with their part, never more.
+ */
 function Loaded({ project: p }: { project: Project }) {
   const { t } = useTranslation()
   const { range, day } = useDays()
@@ -53,26 +56,27 @@ function Loaded({ project: p }: { project: Project }) {
       </Stack>
       {p.allStagesFinished && p.can.edit && <Alert color="teal">{t('cabinet.projects.allStagesDone')}</Alert>}
       {p.coverUrl && <Image src={p.coverUrl} radius="md" mah={280} fit="cover" alt="" />}
-      <CollectionCard p={p} />
       {p.description && (
         <Section title={t('projects.about')}>
           <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{p.description}</Text>
         </Section>
       )}
-      {p.stages.length > 0 && (
-        <Section title={t('projects.stages')} testId="project-stages">
-          <StageList stages={p.stages} currency={p.currency} />
+      {(p.progress || p.stages.length > 0) && (
+        <Section title={t(p.stages.length > 0 ? 'projects.stages' : 'projects.work.title')} testId="project-progress">
+          {p.progress && <ProjectProgress progress={p.progress} />}
+          {p.stages.length > 0 && <StageList stages={p.stages} currency={p.currency} />}
+        </Section>
+      )}
+      <CollectionCard p={p} />
+      {p.payWays.length > 0 && (
+        <Section title={t('projects.howToPay')} testId="project-pay">
+          <PayWays ways={p.payWays} />
         </Section>
       )}
       {p.contributors && (
         <Section title={t('projects.money.contributors')} testId="project-contributors">
           <Text size="sm" c="dimmed">{t(p.showContributors ? 'projects.money.contributorsHint' : 'projects.money.contributorsTeam')}</Text>
           <Contributors premises={p.contributors} />
-        </Section>
-      )}
-      {p.payWays.length > 0 && (
-        <Section title={t('projects.howToPay')} testId="project-pay">
-          <PayWays ways={p.payWays} />
         </Section>
       )}
       {p.polls.length > 0 && (

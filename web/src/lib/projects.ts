@@ -1,5 +1,6 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import type { ProjectPerms } from '../api/projects'
+import type { ProjectPerms, WorkProgress } from '../api/projects'
 
 /** "money, work" — a team member's ticks in words. */
 export function permWords(t: (k: string) => string, p: ProjectPerms): string {
@@ -22,4 +23,16 @@ export function useDays() {
 export function today(): string {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** "Stages: 2 of 5 done" or "60% done": how far the work is, in words. */
+export function progressText(t: TFunction, p: WorkProgress): string {
+  return p.kind === 'stages' ? t('projects.work.stages', { done: p.done, total: p.total }) : t('projects.work.percent', { pct: p.percent })
+}
+
+/** A row of projects.list as the site reads it: how far the work is, from its progress columns. */
+export function rowProgress(row: { progress?: number | null; stages_done?: number | null; stages_total?: number | null }): WorkProgress | null {
+  if (row.progress === undefined || row.progress === null) return null
+  if (row.stages_total) return { kind: 'stages', done: row.stages_done ?? 0, total: row.stages_total, percent: row.progress }
+  return { kind: 'percent', percent: row.progress }
 }
