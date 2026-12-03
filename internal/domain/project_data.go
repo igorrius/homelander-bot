@@ -167,7 +167,7 @@ func (s *ProjectService) Refresh(ctx context.Context) error {
 				}
 			}
 			if p.ExpensesOn {
-				r.Spent = amountNumber(0) // step 3 fills it
+				r.Spent = amountNumber(d.Spent[st.ID])
 			}
 			stages = append(stages, r)
 		}
@@ -219,7 +219,7 @@ func (s *ProjectService) Refresh(ctx context.Context) error {
 			}
 		}
 		if p.ExpensesOn {
-			cells["spent"] = amountNumber(0) // step 3 fills it
+			cells["spent"] = amountNumber(d.SpentTotal)
 		}
 		if p.CoverAssetID != nil {
 			cells["cover"] = json.RawMessage(strconv.FormatInt(*p.CoverAssetID, 10))

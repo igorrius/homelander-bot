@@ -234,15 +234,23 @@ func (s *ProjectService) UpdateStage(ctx context.Context, id, stageID int64, in 
 		if err := checkStage(st, stages); err != nil {
 			return err
 		}
+		status, statusChanged := changed["status"]
+		if statusChanged && st.Status == ProjectDone {
+			s.closeRecord(&st, a) // Done records who closed it and when, however it was set (§7)
+		}
 		st.UpdatedAt = s.Now()
 		if err := s.R.Projects.UpdateStage(ctx, &st); err != nil {
 			return err
 		}
-		if status, ok := changed["status"]; ok {
+		if statusChanged {
 			delete(changed, "status")
 			d := stageDetails(st, nil)
 			d["from"], d["to"] = status.From, status.To
-			if err := s.audit(ctx, a, ActStageStatusChanged, p.ID, d); err != nil {
+			action := ActStageStatusChanged
+			if st.Status == ProjectDone {
+				d, action = closedDetails(st, status.From.(ProjectStatus), 0), ActStageClosed
+			}
+			if err := s.audit(ctx, a, action, p.ID, d); err != nil {
 				return err
 			}
 		}
@@ -257,10 +265,11 @@ func (s *ProjectService) UpdateStage(ctx context.Context, id, stageID int64, in 
 }
 
 // DeleteStage removes a stage; the project's last stage becomes its hidden stage again.
-// A stage whose collection is open is not deleted, nor one with contributions (but the last
-// stage, which keeps its contributions as the project's own collection).
+// A stage whose collection is open is not deleted, nor one with contributions or live expenses (but the last
+// stage, which keeps them as the project's own). Its closing record and photos go with it.
 func (s *ProjectService) DeleteStage(ctx context.Context, id, stageID int64, u User, a Actor) error {
-	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+	var dropped []string
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		p, _, err := s.authorize(ctx, id, u, OpProjectEdit)
 		if err != nil {
 			return err
@@ -278,9 +287,18 @@ func (s *ProjectService) DeleteStage(ctx context.Context, id, stageID int64, u U
 			} else if used {
 				return &ValidationError{Fields: map[string]string{"stage": "has_contributions"}}
 			}
+			if used, err := s.R.Expenses.StageInUse(ctx, st.ID); err != nil {
+				return err
+			} else if used {
+				return &ValidationError{Fields: map[string]string{"stage": "has_expenses"}}
+			}
+		}
+		if dropped, err = s.dropStageFiles(ctx, p.ID, []int64{st.ID}, "stage deleted", a); err != nil {
+			return err
 		}
 		if len(stages) == 1 {
 			st.Hidden, st.Title, st.UpdatedAt = true, "", s.Now()
+			st.ClosedNote, st.ClosedBy, st.ClosedAt = "", nil, nil
 			err = s.R.Projects.UpdateStage(ctx, &st)
 		} else {
 			err = s.R.Projects.DeleteStage(ctx, st.ID)
@@ -293,6 +311,8 @@ func (s *ProjectService) DeleteStage(ctx context.Context, id, stageID int64, u U
 		}
 		return s.Refresh(ctx)
 	})
+	s.afterFiles(err, nil, dropped)
+	return err
 }
 
 func stageTitle(stages []ProjectStage, id int64) string {

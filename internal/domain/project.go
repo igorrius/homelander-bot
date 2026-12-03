@@ -135,8 +135,12 @@ type ProjectStage struct {
 	Target         *int64
 	CollectionOpen bool
 	Suggest        SuggestMode
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// The closing record (§7): set when the status becomes Done; kept when the stage is reopened.
+	ClosedNote string
+	ClosedBy   *int64
+	ClosedAt   *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // ProjectPerms are a team member's ticks (§8): Manage is the design's "Project" permission.

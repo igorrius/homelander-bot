@@ -71,7 +71,11 @@ func (r DocumentRestore) Run(ctx context.Context, docs []domain.Document) (Resto
 			rep.Present++
 			continue
 		}
-		name := DocumentBackupName(d)
+		// A file's copy has the name it was backed up under (documents and project files differ).
+		name := d.BackupName
+		if name == "" {
+			name = DocumentBackupName(d)
+		}
 		var src string
 		if r.Folder != "" {
 			if src = found[name]; src == "" {
@@ -114,7 +118,8 @@ func indexFolder(dir string) (map[string]string, error) {
 		if err != nil {
 			return err
 		}
-		if !e.IsDir() && strings.HasPrefix(e.Name(), "homelander-doc-") && strings.HasSuffix(e.Name(), ".age") {
+		if !e.IsDir() && (strings.HasPrefix(e.Name(), "homelander-doc-") || strings.HasPrefix(e.Name(), "homelander-pfile-")) &&
+			strings.HasSuffix(e.Name(), ".age") {
 			out[e.Name()] = path
 		}
 		return nil

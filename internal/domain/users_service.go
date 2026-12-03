@@ -54,6 +54,8 @@ type Repos struct {
 	Projects ProjectRepo
 	// Contributions are the projects module's contributions to collections.
 	Contributions ContributionRepo
+	// Expenses are the projects module's expenses and files.
+	Expenses ExpenseRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

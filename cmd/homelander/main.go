@@ -142,7 +142,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		log.Warn("register exports not cleaned", "err", err)
 	}
 	projects := &domain.ProjectService{R: repos, Now: now, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: siteLocale,
-		Notifier: notifier, PublicURL: cfg.PublicURL.String(), Limits: limits}
+		Notifier: notifier, PublicURL: cfg.PublicURL.String(), Limits: limits, Store: documents}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
@@ -220,6 +220,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		backups.S3, backupSvc.S3Tester, backupSvc.S3, docBackup.S3 = s3, s3, s3Info(cfg.BackupS3), s3
 	}
 	property.WakeBackup, property.RemoveBackup = docBackup.Wake, docBackup.Remove
+	projects.WakeBackup, projects.RemoveBackup = docBackup.Wake, docBackup.Remove
 
 	server := httpapi.New(cfg, httpapi.Deps{DB: rawDB, I18n: tr, Log: log, Static: web.Dist()})
 	server.WithSession(auth)

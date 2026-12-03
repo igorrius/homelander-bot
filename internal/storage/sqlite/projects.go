@@ -268,20 +268,23 @@ func (r Projects) List(ctx context.Context, f domain.ProjectFilter) ([]domain.Pr
 	return out, total, nil
 }
 
-const stageColumns = `id, project_id, position, hidden, title, status, target, collection_open, suggest, created_at, updated_at`
+const stageColumns = `id, project_id, position, hidden, title, status, target, collection_open, suggest, closed_note, closed_by, closed_at,
+	created_at, updated_at`
 
 func scanStage(s scanner) (domain.ProjectStage, error) {
 	var (
 		st              domain.ProjectStage
 		status, suggest string
-		target          sql.NullInt64
-		cr, upd         string
+		target, closedBy sql.NullInt64
+		closedAt         sql.NullString
+		cr, upd          string
 	)
 	if err := s.Scan(&st.ID, &st.ProjectID, &st.Position, &st.Hidden, &st.Title, &status, &target, &st.CollectionOpen,
-		&suggest, &cr, &upd); err != nil {
+		&suggest, &st.ClosedNote, &closedBy, &closedAt, &cr, &upd); err != nil {
 		return st, mapErr(err)
 	}
 	st.Status, st.Suggest, st.Target = domain.ProjectStatus(status), domain.SuggestMode(suggest), intPtr(target)
+	st.ClosedBy, st.ClosedAt = intPtr(closedBy), parseTimePtr(closedAt)
 	st.CreatedAt, st.UpdatedAt = parseTime(cr), parseTime(upd)
 	return st, nil
 }
@@ -314,9 +317,9 @@ func suggestArg(m domain.SuggestMode) string {
 // CreateStage inserts a stage and sets its ID.
 func (r Projects) CreateStage(ctx context.Context, s *domain.ProjectStage) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO project_stages (project_id, position, hidden, title, status, target,
-		collection_open, suggest, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		collection_open, suggest, closed_note, closed_by, closed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		s.ProjectID, s.Position, s.Hidden, s.Title, string(s.Status), nullInt(s.Target), s.CollectionOpen, suggestArg(s.Suggest),
-		fmtTime(s.CreatedAt), fmtTime(s.UpdatedAt))
+		s.ClosedNote, nullInt(s.ClosedBy), fmtTimePtr(s.ClosedAt), fmtTime(s.CreatedAt), fmtTime(s.UpdatedAt))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -327,8 +330,9 @@ func (r Projects) CreateStage(ctx context.Context, s *domain.ProjectStage) error
 // UpdateStage writes a stage's fields (not its project).
 func (r Projects) UpdateStage(ctx context.Context, s *domain.ProjectStage) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE project_stages SET position = ?, hidden = ?, title = ?, status = ?, target = ?,
-		collection_open = ?, suggest = ?, updated_at = ? WHERE id = ?`,
-		s.Position, s.Hidden, s.Title, string(s.Status), nullInt(s.Target), s.CollectionOpen, suggestArg(s.Suggest), fmtTime(s.UpdatedAt), s.ID)
+		collection_open = ?, suggest = ?, closed_note = ?, closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?`,
+		s.Position, s.Hidden, s.Title, string(s.Status), nullInt(s.Target), s.CollectionOpen, suggestArg(s.Suggest),
+		s.ClosedNote, nullInt(s.ClosedBy), fmtTimePtr(s.ClosedAt), fmtTime(s.UpdatedAt), s.ID)
 	if err != nil {
 		return mapErr(err)
 	}

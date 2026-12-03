@@ -21,12 +21,14 @@ const (
 	OpProjectEdit
 	// OpStageStatus: a stage's status — the "Work" or "Project" tick.
 	OpStageStatus
-	// OpProjectMoney: record, confirm, reject, edit and cancel contributions (and expenses, step 3) — the
+	// OpProjectMoney: record, confirm, reject, edit and cancel contributions — the
 	// "Money" tick.
 	OpProjectMoney
 	// OpMoneyView: see who gave how much, pending money and history — the "Money" or "Project" tick (§6).
 	// Unlike the other team operations it works on a finished project too.
 	OpMoneyView
+	// OpExpenses: record, edit and delete expenses — the "Money" or "Project" tick.
+	OpExpenses
 	// OpProjectAdmin: team, publish, delete, reopen — admins only.
 	OpProjectAdmin
 )
@@ -68,6 +70,8 @@ func (a ProjectAccess) Can(p Project, op ProjectOp) error {
 		ok = a.Perms.Manage || a.Perms.Work
 	case OpProjectMoney:
 		ok = a.Perms.Money
+	case OpExpenses:
+		ok = a.Perms.Money || a.Perms.Manage
 	case OpMoneyView:
 		if a.Perms.Money || a.Perms.Manage {
 			return nil
@@ -84,6 +88,15 @@ func (a ProjectAccess) Can(p Project, op ProjectOp) error {
 
 // SeesMoney reports whether the person sees who gave how much in the project (§6).
 func (a ProjectAccess) SeesMoney(p Project) bool { return a.Can(p, OpMoneyView) == nil }
+
+// SeesExpenseLines reports whether the person sees the project's expense lines and receipts (§6): admins and the
+// Money and Project team always, everyone else who sees the project only with "Show expense lines" on.
+func (a ProjectAccess) SeesExpenseLines(p Project) bool {
+	if !p.ExpensesOn || a.UserID == 0 || !a.CanView(p) {
+		return false
+	}
+	return a.SeesMoney(p) || p.ShowExpenses
+}
 
 // Manages reports whether the person may open the project's management view.
 func (a ProjectAccess) Manages(p Project) bool {
