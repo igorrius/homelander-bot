@@ -141,7 +141,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	if err := property.SweepExports(ctx, true); err != nil {
 		log.Warn("register exports not cleaned", "err", err)
 	}
-	projects := &domain.ProjectService{R: repos, Now: now, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: siteLocale}
+	projects := &domain.ProjectService{R: repos, Now: now, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: siteLocale,
+		Notifier: notifier, PublicURL: cfg.PublicURL.String(), Limits: limits}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
@@ -176,8 +177,11 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleButtons("poll:", polls, "bot.busy.vote")
 	bot.HandleStart("poll_", polls)
 	bot.HandleCommand("polls", polls)
+	bot.HandleButtons("prc:", projects, "")
+	bot.HandleText(projects)
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	worker.OnSent("poll:", polls.Sent)
+	worker.OnSent("contribution:", projects.ContributionSent)
 	notifier.Wake = worker.Wake
 	penaltyWorker := domain.NewPenaltyWorker(repos, now, moderators, notifier, log)
 	penaltyWorker.Pages = pagesSvc

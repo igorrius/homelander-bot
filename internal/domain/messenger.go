@@ -55,6 +55,12 @@ type StartHandler interface {
 	OnStart(ctx context.Context, messenger, fromExternalID, chatID, payload string) (bool, error)
 }
 
+// TextHandler takes a private text that is not a command when the module waits for one from that person
+// (a reason the bot asked for); false means not taken.
+type TextHandler interface {
+	OnText(ctx context.Context, messenger, fromExternalID, text string) (bool, error)
+}
+
 // CommandHandler answers a private command; false means not taken (the bot
 // answers with its help). InMenu says whether the command is in the menu now.
 type CommandHandler interface {

@@ -21,14 +21,20 @@ const (
 	OpProjectEdit
 	// OpStageStatus: a stage's status — the "Work" or "Project" tick.
 	OpStageStatus
-	// OpProjectMoney: contributions and expenses — the "Money" tick (steps 2–3).
+	// OpProjectMoney: record, confirm, reject, edit and cancel contributions (and expenses, step 3) — the
+	// "Money" tick.
 	OpProjectMoney
+	// OpMoneyView: see who gave how much, pending money and history — the "Money" or "Project" tick (§6).
+	// Unlike the other team operations it works on a finished project too.
+	OpMoneyView
 	// OpProjectAdmin: team, publish, delete, reopen — admins only.
 	OpProjectAdmin
 )
 
 // ProjectAccess is what one person is to one project.
 type ProjectAccess struct {
+	// UserID is the person (0: nobody, as for the site).
+	UserID   int64
 	Admin    bool
 	Resident bool
 	// Perms are the person's ticks in the project's team; zero when not in it.
@@ -62,6 +68,10 @@ func (a ProjectAccess) Can(p Project, op ProjectOp) error {
 		ok = a.Perms.Manage || a.Perms.Work
 	case OpProjectMoney:
 		ok = a.Perms.Money
+	case OpMoneyView:
+		if a.Perms.Money || a.Perms.Manage {
+			return nil
+		}
 	}
 	if !ok {
 		return ErrForbidden
@@ -71,6 +81,9 @@ func (a ProjectAccess) Can(p Project, op ProjectOp) error {
 	}
 	return nil
 }
+
+// SeesMoney reports whether the person sees who gave how much in the project (§6).
+func (a ProjectAccess) SeesMoney(p Project) bool { return a.Can(p, OpMoneyView) == nil }
 
 // Manages reports whether the person may open the project's management view.
 func (a ProjectAccess) Manages(p Project) bool {
@@ -82,7 +95,7 @@ func (s *ProjectService) access(ctx context.Context, p Project, u User) (Project
 	if u.ID == 0 || u.Status != StatusActive {
 		return ProjectAccess{}, nil
 	}
-	a := ProjectAccess{Admin: u.IsAdmin, Resident: u.IsResident}
+	a := ProjectAccess{UserID: u.ID, Admin: u.IsAdmin, Resident: u.IsResident}
 	team, err := s.R.Projects.Team(ctx, p.ID)
 	if err != nil {
 		return a, err

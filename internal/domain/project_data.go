@@ -93,7 +93,7 @@ func (s *ProjectService) ScopeText(ctx context.Context, loc string, p Project) (
 }
 
 // Refresh rewrites projects.list: one row per published project shown on the site, newest
-// first. Only what §6 allows the public: no team, no premises, no people.
+// first. Only what §6 allows the public: no team, no premises, no people, no pending money.
 func (s *ProjectService) Refresh(ctx context.Context) error {
 	if on, err := s.Modules.Enabled(ctx, ProjectsCode); err != nil || !on {
 		return err
@@ -125,11 +125,12 @@ func (s *ProjectService) Refresh(ctx context.Context) error {
 			return err
 		}
 		type stageRow struct {
-			Title     string          `json:"title"`
-			Status    ProjectStatus   `json:"status"`
-			Target    json.RawMessage `json:"target"`
-			Collected json.RawMessage `json:"collected"`
-			Spent     json.RawMessage `json:"spent"`
+			Title       string          `json:"title"`
+			Status      ProjectStatus   `json:"status"`
+			Target      json.RawMessage `json:"target"`
+			Collected   json.RawMessage `json:"collected"`
+			Spent       json.RawMessage `json:"spent"`
+			Contributed int             `json:"contributed"`
 		}
 		var target int64
 		hasTarget := false
@@ -142,7 +143,9 @@ func (s *ProjectService) Refresh(ctx context.Context) error {
 			if st.Hidden {
 				continue
 			}
-			r := stageRow{Title: st.Title, Status: st.Status, Target: json.RawMessage("null"), Collected: amountNumber(0), Spent: amountNumber(0)}
+			sm := d.Money.Stages[st.ID]
+			r := stageRow{Title: st.Title, Status: st.Status, Target: json.RawMessage("null"), Collected: amountNumber(sm.Collected),
+				Spent: amountNumber(0), Contributed: sm.Contributed}
 			if st.Target != nil {
 				r.Target = amountNumber(*st.Target)
 			}
@@ -172,10 +175,10 @@ func (s *ProjectService) Refresh(ctx context.Context) error {
 			"status":        jsonString(string(p.Status)),
 			"scope":         jsonString(scope),
 			"currency":      jsonString(set.Currency),
-			"collected":     amountNumber(0),
-			"other_sources": amountNumber(0),
+			"collected":     amountNumber(d.Money.Totals.Collected),
+			"other_sources": amountNumber(d.Money.Totals.OtherSources),
 			"spent":         amountNumber(0),
-			"contributed":   json.RawMessage("0"),
+			"contributed":   json.RawMessage(strconv.Itoa(d.Money.Totals.Contributed)),
 			"counted":       json.RawMessage(strconv.Itoa(d.Counted)),
 			"stages":        jsonString(string(stagesJSON)),
 			"pay_ways":      jsonString(string(waysJSON)),

@@ -170,3 +170,34 @@ func TestPrivateTextGoesToAppeals(t *testing.T) {
 		t.Fatalf("commands and empty text: callbacks %v messages %d", cb.got, len(r.api.messages()))
 	}
 }
+
+type fakeText struct {
+	got   []string
+	taken bool
+}
+
+func (f *fakeText) OnText(_ context.Context, messenger, from, text string) (bool, error) {
+	f.got = append(f.got, messenger+" "+from+" "+text)
+	return f.taken, nil
+}
+
+func TestPrivateTextModulesFirst(t *testing.T) {
+	r := newRig(t)
+	cb := &fakeCallbacks{taken: true}
+	r.bot.SetCallbacks(cb)
+	reason := &fakeText{taken: true}
+	r.bot.HandleText(reason)
+	r.bot.HandleUpdate(ctx, textUpdate(1, 42, "uk", "No such payment"))
+	if len(reason.got) != 1 || reason.got[0] != "telegram 42 No such payment" || len(cb.got) != 0 {
+		t.Fatalf("taken by the module: module %v callbacks %v", reason.got, cb.got)
+	}
+	reason.taken = false
+	r.bot.HandleUpdate(ctx, textUpdate(2, 42, "uk", "an appeal"))
+	if len(reason.got) != 2 || len(cb.got) != 1 {
+		t.Fatalf("not taken: module %v callbacks %v", reason.got, cb.got)
+	}
+	r.bot.HandleUpdate(ctx, textUpdate(3, 42, "uk", "/help"))
+	if len(reason.got) != 2 {
+		t.Errorf("a command reached the module: %v", reason.got)
+	}
+}

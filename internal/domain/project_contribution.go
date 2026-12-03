@@ -197,6 +197,9 @@ const (
 // ErrNotPending says the contribution was already confirmed, rejected or withdrawn.
 var ErrNotPending = fmt.Errorf("contribution_not_pending: %w", ErrConflict)
 
+// ErrNotConfirmed says only a confirmed contribution may be edited or cancelled.
+var ErrNotConfirmed = fmt.Errorf("contribution_not_confirmed: %w", ErrConflict)
+
 // ErrProjectHasMoney says a project with confirmed contributions is not deleted: cancel it instead (§4).
 var ErrProjectHasMoney = fmt.Errorf("project_has_contributions: %w", ErrConflict)
 

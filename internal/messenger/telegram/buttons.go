@@ -39,6 +39,11 @@ func (b *Bot) HandleStart(prefix string, h domain.StartHandler) {
 	b.starts = append(b.starts, startRoute{prefix, h})
 }
 
+// HandleText offers private texts that are not commands to h, before the penalties' appeal.
+func (b *Bot) HandleText(h domain.TextHandler) {
+	b.texts = append(b.texts, h)
+}
+
 // HandleCommand routes the private command /name to h.
 func (b *Bot) HandleCommand(name string, h domain.CommandHandler) {
 	b.commands = append(b.commands, commandRoute{name, h})
