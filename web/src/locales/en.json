@@ -2802,5 +2802,58 @@
     "agree": "I agree",
     "withdraw": "Withdraw",
     "withdrawConfirm": "Withdraw the consent “{{purpose}}”?"
+  },
+  "myPrivacy": {
+    "title": "My data and consents",
+    "intro": "See what you agreed to, give or withdraw consent. Withdrawing does not affect what was done before it.",
+    "noneAsked": "The community’s rules ask your consent for nothing.",
+    "data": "Data:",
+    "state": {
+      "given": "Given",
+      "renewal": "Text changed",
+      "withdrawn": "Withdrawn",
+      "none": "Not given"
+    },
+    "lastAction": {
+      "given": "Given {{at}}",
+      "withdrawn": "Withdrawn {{at}}",
+      "expired": "Expired {{at}}",
+      "attested": "Confirmed {{at}}"
+    },
+    "agree": "Give consent",
+    "agreeAgain": "Agree to the new text",
+    "withdraw": "Withdraw",
+    "readText": "Consent text",
+    "withdrawConfirm": "Withdraw the consent “{{purpose}}”? Its data will be handled by the community’s rules (deleted or anonymized).",
+    "withdrawAccount": "Withdraw your consent to membership? The admins will see it and contact you: the account cannot work without it.",
+    "rightsTitle": "Your rights",
+    "rights": {
+      "access": "Know what data about you is kept and get a copy.",
+      "fix": "Have wrong data corrected: write to the admins.",
+      "withdraw": "Withdraw consent at any time.",
+      "complain": "Complain to the data protection authority (see the policy)."
+    },
+    "export": "Download my data",
+    "policy": "Personal data policy",
+    "history": "Consent log",
+    "historyEmpty": "No entries yet.",
+    "action": {
+      "given": "given",
+      "withdrawn": "withdrawn",
+      "expired": "expired",
+      "attested": "confirmed the right to enter someone’s data"
+    },
+    "via": {
+      "web": "on the site",
+      "bot": "in the bot",
+      "paper": "on paper",
+      "import": "import"
+    },
+    "reminder": {
+      "title": "Confirm your consent to data processing",
+      "renewalTitle": "The consent text changed",
+      "text": "The community keeps your name, phone and premise so you can be a member. Read the text and confirm your consent.",
+      "read": "Read and agree"
+    }
   }
 }

@@ -22,6 +22,20 @@ func registerPrivacyPublic(h handlerCtx) {
 	m.Handle("POST /api/v1/me/consents", RequireUser(http.HandlerFunc(h.giveConsent)))
 	m.Handle("DELETE /api/v1/me/consents/{purpose}", RequireUser(http.HandlerFunc(h.withdrawConsent)))
 	m.Handle("GET /api/v1/me/attestations/{purpose}", RequireUser(http.HandlerFunc(h.attestationText)))
+	m.Handle("GET /api/v1/me/export", RequireUser(http.HandlerFunc(h.myExport)))
+}
+
+// myExport hands the person what the community keeps about them, as a JSON file.
+func (h handlerCtx) myExport(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	out, err := h.api.Privacy.Export(r.Context(), u.ID, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="my-data-`+out.ExportedAt.Format("2006-01-02")+`.json"`)
+	w.Header().Set("Cache-Control", "private, no-store")
+	WriteJSON(w, http.StatusOK, out)
 }
 
 // attestationText is what a person confirms before entering someone else's data for a purpose;

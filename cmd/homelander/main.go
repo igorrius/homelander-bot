@@ -195,6 +195,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleCommand("polls", polls)
 	bot.HandleButtons("prc:", projects, "")
 	bot.HandleButtons("prv:", privacySvc, "")
+	bot.HandleCommand("privacy", privacySvc)
 	bot.SetStartNotice(privacySvc.BotNotice)
 	bot.HandleText(projects)
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)

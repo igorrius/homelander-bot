@@ -38,7 +38,8 @@
       "start": "Connect your account",
       "cabinet": "Open my cabinet",
       "rules": "Chat rules",
-      "polls": "My polls"
+      "polls": "My polls",
+      "privacy": "My data and consents"
     },
     "apply": {
       "offer": "You are not registered yet. Fill in the application — your number is already in it. The link works for 1 hour.",
@@ -344,7 +345,15 @@
       "givenNote": "✅ You gave this consent. You can withdraw it in the cabinet (“My data and consents”).",
       "outdated": "The text changed — here is the current one",
       "notNeeded": "This consent is no longer needed",
-      "noAccount": "Connect your account first: /start"
+      "noAccount": "Connect your account first: /start",
+      "listTitle": "Your consents to personal data processing:",
+      "stateGiven": "given",
+      "stateRenewal": "the text changed, agree again",
+      "stateWithdrawn": "withdrawn",
+      "stateNone": "not given",
+      "agreeTo": "Agree:",
+      "noneAsked": "The community’s rules ask consent for nothing.",
+      "manage": "My data and consents"
     },
     "policyTitle": "Personal data policy"
   }

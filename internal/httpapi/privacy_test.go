@@ -183,6 +183,13 @@ func TestResidentGivesAndWithdrawsConsents(t *testing.T) {
 	if !errors.As(err, &cr) {
 		t.Fatalf("after withdrawal: %v", err)
 	}
+	ex := e.do("GET", "/api/v1/me/export", nil, tok, "")
+	if ex.Code != 200 || !strings.Contains(ex.Header().Get("Content-Disposition"), "my-data-") {
+		t.Fatalf("export %d %v", ex.Code, ex.Header())
+	}
+	if d := ex.json(); d["profile"].(map[string]any)["phone"] != "+380500000093" || len(d["consents"].([]any)) != 2 {
+		t.Errorf("export = %v", d)
+	}
 	if r := e.do("GET", "/api/v1/me/consents", nil, "", ""); r.Code != 401 {
 		t.Errorf("anonymous: %d", r.Code)
 	}

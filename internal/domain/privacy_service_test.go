@@ -453,3 +453,47 @@ func TestPlainText(t *testing.T) {
 		t.Errorf("PlainText = %q", got)
 	}
 }
+
+func TestPrivacyCommandInTheBot(t *testing.T) {
+	e := newPrivacyEnv(t)
+	tr, _ := i18n.New(locales.FS, "uk", []string{"uk", "en"})
+	e.svc.Notifier = &domain.Notifier{R: e.r, Now: e.clock.Now, I18n: tr, DefaultLocale: e.svc.DefaultLocale}
+	if err := e.r.Channels.Create(ctx, &domain.Channel{UserID: e.user, Type: "telegram", ExternalID: "77", ChatID: "77",
+		LinkedAt: e.clock.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := e.svc.OnCommand(ctx, "telegram", "99", "99"); ok || err != nil {
+		t.Errorf("a stranger's /privacy = %v, %v", ok, err)
+	}
+	e.give(e.required("t.money").Document, domain.ViaWeb)
+	if ok, err := e.svc.OnCommand(ctx, "telegram", "77", "77"); !ok || err != nil {
+		t.Fatalf("/privacy = %v, %v", ok, err)
+	}
+	items, _ := e.r.Outbox.ListByOrigin(ctx, "privacy-list")
+	if len(items) != 1 {
+		t.Fatalf("sent %d", len(items))
+	}
+	m := items[0].Msg
+	if !strings.Contains(m.Text, "✅ Облік внесків — надано") || !strings.Contains(m.Text, "▫️ Участь у громаді — не надано") {
+		t.Errorf("text = %q", m.Text)
+	}
+	var ask string
+	for _, row := range m.Keyboard {
+		if row[0].Data == "prv:a:"+domain.PurposeAccount {
+			ask = row[0].Data
+		}
+		if row[0].Data == "prv:a:t.money" {
+			t.Error("offered a consent already given")
+		}
+	}
+	if ask == "" || m.Keyboard[len(m.Keyboard)-2][0].URL != "https://h.example/my/privacy" {
+		t.Fatalf("keyboard = %+v", m.Keyboard)
+	}
+	reply, err := e.svc.OnButton(ctx, "telegram", "77", "", ask)
+	if err != nil || !strings.Contains(reply.Text, "Участь у громаді") || !strings.HasPrefix(reply.Keyboard[0][0].Data, "prv:g:") {
+		t.Fatalf("ask reply = %+v, %v", reply, err)
+	}
+	if reply, _ := e.svc.OnButton(ctx, "telegram", "77", "", "prv:a:t.money"); !reply.Keep {
+		t.Errorf("asking for a given consent = %+v", reply)
+	}
+}

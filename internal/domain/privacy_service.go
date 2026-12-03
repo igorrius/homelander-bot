@@ -701,6 +701,9 @@ func (s *PrivacyService) AskInBot(ctx context.Context, userID int64, purpose str
 // OnButton records consent given with the bot's "I agree" button. The message then shows the text
 // with a note that consent is saved.
 func (s *PrivacyService) OnButton(ctx context.Context, messenger, fromExternalID, _ string, data string) (ButtonReply, error) {
+	if purpose, ok := strings.CutPrefix(data, privacyButtonPrefix+"a:"); ok {
+		return s.askButton(ctx, messenger, fromExternalID, purpose)
+	}
 	rest, ok := strings.CutPrefix(data, privacyButtonPrefix+"g:")
 	docID, err := strconv.ParseInt(rest, 10, 64)
 	if !ok || err != nil {
@@ -745,4 +748,92 @@ func (s *PrivacyService) OnButton(ctx context.Context, messenger, fromExternalID
 	}
 	return ButtonReply{Toast: s.t(loc, "privacy.bot.given"),
 		Text: PlainText(doc.Body) + "\n\n" + s.t(loc, "privacy.bot.givenNote"), Keyboard: [][]LinkButton{}}, nil
+}
+
+// MyPrivacyPath is the cabinet page of a person's data and consents.
+const MyPrivacyPath = "/my/privacy"
+
+// botUser maps a messenger account to its user; ErrNotFound for a stranger.
+func (s *PrivacyService) botUser(ctx context.Context, messenger, externalID string) (User, error) {
+	ch, err := s.R.Channels.GetByExternal(ctx, messenger, externalID)
+	if err != nil {
+		return User{}, err
+	}
+	return s.R.Users.Get(ctx, ch.UserID)
+}
+
+// OnCommand answers /privacy: where the person stands with each purpose that asks consent, a button
+// to agree to each missing one, and links to the cabinet page and the policy.
+func (s *PrivacyService) OnCommand(ctx context.Context, messenger, fromExternalID, _ string) (bool, error) {
+	if s.Notifier == nil {
+		return false, nil
+	}
+	u, err := s.botUser(ctx, messenger, fromExternalID)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	loc := s.userLocale(ctx, u)
+	st, err := s.State(ctx, u.ID)
+	if err != nil {
+		return false, err
+	}
+	lines := []string{s.t(loc, "privacy.bot.listTitle")}
+	m := OutMessage{}
+	for _, c := range st {
+		mark, key := "✅", "privacy.bot.stateGiven"
+		switch {
+		case c.Given:
+		case c.Renewal:
+			mark, key = "🔄", "privacy.bot.stateRenewal"
+		case c.Last != nil && c.Last.Action == ConsentWithdrawn:
+			mark, key = "⛔", "privacy.bot.stateWithdrawn"
+		default:
+			mark, key = "▫️", "privacy.bot.stateNone"
+		}
+		title := s.t(loc, c.Purpose.TitleKey)
+		lines = append(lines, mark+" "+title+" — "+s.t(loc, key))
+		if !c.Given {
+			m.Keyboard = append(m.Keyboard, []LinkButton{{Text: s.t(loc, "privacy.bot.agreeTo") + " " + title,
+				Data: privacyButtonPrefix + "a:" + c.Purpose.Code}})
+		}
+	}
+	if len(st) == 0 {
+		lines = append(lines, s.t(loc, "privacy.bot.noneAsked"))
+	}
+	m.Text = strings.Join(lines, "\n")
+	m.Keyboard = append(m.Keyboard,
+		[]LinkButton{{Text: s.t(loc, "privacy.bot.manage"), URL: strings.TrimRight(s.PublicURL, "/") + MyPrivacyPath}},
+		[]LinkButton{{Text: s.t(loc, "privacy.bot.policy"), URL: s.PolicyURL()}})
+	_, err = s.Notifier.SendToUser(ctx, u.ID, m, "privacy-list")
+	return err == nil, err
+}
+
+// InMenu: /privacy is always in the bot's menu.
+func (s *PrivacyService) InMenu(context.Context) bool { return s.Notifier != nil }
+
+// askButton shows the consent text of a purpose with "I agree" under the /privacy list.
+func (s *PrivacyService) askButton(ctx context.Context, messenger, fromExternalID, purpose string) (ButtonReply, error) {
+	loc := ""
+	if s.DefaultLocale != nil {
+		loc = s.DefaultLocale(ctx)
+	}
+	u, err := s.botUser(ctx, messenger, fromExternalID)
+	if errors.Is(err, ErrNotFound) {
+		return ButtonReply{Keep: true, Toast: s.t(loc, "privacy.bot.noAccount")}, nil
+	} else if err != nil {
+		return ButtonReply{}, err
+	}
+	loc = s.userLocale(ctx, u)
+	err = s.Require(ctx, u.ID, purpose, loc)
+	var cr *ConsentRequiredError
+	switch {
+	case errors.As(err, &cr):
+		m := s.consentMessage(cr.Document, loc)
+		return ButtonReply{Text: m.Text, Keyboard: m.Keyboard}, nil
+	case err == nil, errors.Is(err, ErrNotFound):
+		return ButtonReply{Keep: true, Toast: s.t(loc, "privacy.bot.notNeeded")}, nil
+	}
+	return ButtonReply{}, err
 }
