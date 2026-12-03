@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +32,8 @@ func (e *apiEnv) withPrivacy() *domain.PrivacyService {
 	s := httpapi.New(e.api.Cfg, httpapi.Deps{DB: e.db.DB, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	s.WithSession(e.api.Auth)
 	httpapi.RegisterPublic(s, e.api)
+	httpapi.RegisterAdmin(s, e.api)
+	httpapi.RegisterCabinet(s, e.api)
 	e.h = s.Handler()
 	return p
 }
@@ -76,5 +79,73 @@ func TestPolicyIsTheSimplePagePrivacy(t *testing.T) {
 	}
 	if r := e.do("GET", "/api/v1/p/privacy?v=1", nil, "", ""); r.Code != 404 {
 		t.Errorf("an older edition: %d", r.Code)
+	}
+}
+
+func TestAdminFillsAndPublishesThePrivacyRules(t *testing.T) {
+	e := newAPIEnv(t)
+	p := e.withPrivacy()
+	_, tok := e.adminToken()
+	if r := e.do("GET", "/api/v1/admin/privacy", nil, e.login(e.mkUser("+380500000091")), ""); r.Code != 403 {
+		t.Errorf("a resident read the rules: %d", r.Code)
+	}
+	r := e.do("GET", "/api/v1/admin/privacy?lang=uk", nil, tok, "")
+	if r.Code != 200 {
+		t.Fatalf("view %d %s", r.Code, r.Body)
+	}
+	v := r.json()
+	if v["configured"] != false || v["draft"] != nil || v["defaultPack"] != "ua" || len(v["packs"].([]any)) != 2 ||
+		len(v["categories"].([]any)) != 7 {
+		t.Fatalf("view = %v", v)
+	}
+	if r := e.do("POST", "/api/v1/admin/privacy/fill", map[string]any{"pack": "ua"}, tok, ""); r.Code != 204 {
+		t.Fatalf("fill %d %s", r.Code, r.Body)
+	}
+	v = e.do("GET", "/api/v1/admin/privacy", nil, tok, "").json()
+	draft := v["draft"].(map[string]any)
+	draft["controller"] = map[string]any{"name": "ОСББ Тест", "contact": "admin@example.org"}
+	if r := e.do("PUT", "/api/v1/admin/privacy/draft", map[string]any{"controller": draft["controller"], "rules": draft["rules"]},
+		tok, ""); r.Code != 204 {
+		t.Fatalf("save %d %s", r.Code, r.Body)
+	}
+	bad := map[string]any{"controller": draft["controller"], "rules": map[string]any{"categories": map[string]any{}}}
+	if r := e.do("PUT", "/api/v1/admin/privacy/draft", bad, tok, ""); r.Code != 422 {
+		t.Errorf("invalid rules saved: %d", r.Code)
+	}
+	text := map[string]any{"kind": "policy", "purpose": "", "locale": "uk", "body": "# Політика\n\nНаша."}
+	if r := e.do("PUT", "/api/v1/admin/privacy/draft/texts", text, tok, ""); r.Code != 204 {
+		t.Fatalf("text %d %s", r.Code, r.Body)
+	}
+	if r := e.do("POST", "/api/v1/admin/privacy/publish", map[string]any{"material": false}, tok, ""); r.Code != 200 {
+		t.Fatalf("publish %d %s", r.Code, r.Body)
+	}
+	if pol := e.do("GET", "/api/v1/p/privacy?lang=uk", nil, "", "").json(); pol["title"] != "Політика" {
+		t.Errorf("policy after publish = %v", pol["title"])
+	}
+	v = e.do("GET", "/api/v1/admin/privacy", nil, tok, "").json()
+	if v["configured"] != true || v["draft"] != nil {
+		t.Errorf("after publish = %v %v", v["configured"], v["draft"])
+	}
+	if r := e.do("DELETE", "/api/v1/admin/privacy/draft", nil, tok, ""); r.Code != 404 {
+		t.Errorf("discard without a draft: %d", r.Code)
+	}
+
+	// A consent signed on paper, then the resident's consents in the user card.
+	u := e.mkUser("+380500000092")
+	if r := e.do("POST", "/api/v1/admin/users/"+strconv.FormatInt(u.ID, 10)+"/consents/paper",
+		map[string]any{"purpose": domain.PurposeAccount, "locale": "uk", "note": "заява №5"}, tok, ""); r.Code != 201 {
+		t.Fatalf("paper %d %s", r.Code, r.Body)
+	}
+	if err := p.Require(ctx, u.ID, domain.PurposeAccount, "uk"); err != nil {
+		t.Errorf("no consent after paper: %v", err)
+	}
+	c := e.do("GET", "/api/v1/admin/users/"+strconv.FormatInt(u.ID, 10)+"/consents?lang=uk", nil, tok, "").json()
+	hist := c["history"].([]any)
+	if len(hist) != 1 || hist[0].(map[string]any)["via"] != "paper" || hist[0].(map[string]any)["byUser"] == nil {
+		t.Fatalf("consents = %v", c)
+	}
+	if st := c["states"].([]any)[0].(map[string]any); st["purpose"] != domain.PurposeAccount || st["given"] != true ||
+		st["title"] == "" {
+		t.Errorf("state = %v", st)
 	}
 }

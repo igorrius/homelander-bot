@@ -17,6 +17,8 @@ CREATE TABLE privacy_rulesets (
     published_at TEXT
 ) STRICT;
 CREATE UNIQUE INDEX privacy_rulesets_one_published ON privacy_rulesets(state) WHERE state = 'published';
+-- an admin edits one draft at a time
+CREATE UNIQUE INDEX privacy_rulesets_one_draft ON privacy_rulesets(state) WHERE state = 'draft';
 
 CREATE TABLE privacy_documents (
     id           INTEGER PRIMARY KEY,
@@ -29,12 +31,14 @@ CREATE TABLE privacy_documents (
     sha256       TEXT NOT NULL,
     material     INTEGER NOT NULL DEFAULT 0 CHECK (material IN (0, 1)),
     state        TEXT NOT NULL CHECK (state IN ('draft', 'published', 'superseded')),
+    -- the admin who wrote it by hand; NULL when it was rendered from a pack
     created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at   TEXT NOT NULL,
     published_at TEXT,
     UNIQUE (kind, purpose, locale, version)
 ) STRICT;
 CREATE UNIQUE INDEX privacy_documents_one_published ON privacy_documents(kind, purpose, locale) WHERE state = 'published';
+CREATE UNIQUE INDEX privacy_documents_one_draft ON privacy_documents(kind, purpose, locale) WHERE state = 'draft';
 CREATE INDEX privacy_documents_published_at ON privacy_documents(kind, purpose, published_at) WHERE state <> 'draft';
 
 CREATE TABLE consent_events (

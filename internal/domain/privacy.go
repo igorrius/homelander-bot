@@ -61,16 +61,17 @@ const NoticeBotStart = "bot.start"
 
 // PrivacyDocument is one version of a text people see. A published version never changes.
 type PrivacyDocument struct {
-	ID          int64
-	RulesetID   int64
-	Kind        string
-	Purpose     string // "" for the policy
-	Locale      string
-	Version     int
-	Body        string // Markdown, exactly as shown
-	SHA256      string
-	Material    bool // people must agree again
-	State       string
+	ID        int64
+	RulesetID int64
+	Kind      string
+	Purpose   string // "" for the policy
+	Locale    string
+	Version   int
+	Body      string // Markdown, exactly as shown
+	SHA256    string
+	Material  bool // people must agree again
+	State     string
+	// CreatedBy is the admin who wrote the text by hand; nil when it was rendered from a pack.
 	CreatedBy   *int64
 	CreatedAt   time.Time
 	PublishedAt *time.Time
@@ -115,6 +116,21 @@ type PrivacyRepo interface {
 	PublishedRuleset(ctx context.Context) (Ruleset, error)
 	// CreateRuleset inserts r with the next version; a published one supersedes the previous.
 	CreateRuleset(ctx context.Context, r *Ruleset) error
+	// DraftRuleset returns the draft an admin edits; ErrNotFound when there is none.
+	DraftRuleset(ctx context.Context) (Ruleset, error)
+	// UpdateDraftRuleset saves the draft's source pack, controller and rules.
+	UpdateDraftRuleset(ctx context.Context, r Ruleset) error
+	// PublishRuleset puts the draft in force with the next version, superseding the previous.
+	PublishRuleset(ctx context.Context, id int64, by *int64, at time.Time) error
+	// DeleteDraft deletes the draft ruleset and every draft document.
+	DeleteDraft(ctx context.Context) error
+	// Documents returns every document in a state.
+	Documents(ctx context.Context, state string) ([]PrivacyDocument, error)
+	// UpdateDraftDocument saves a draft document's body, hash and author.
+	UpdateDraftDocument(ctx context.Context, d PrivacyDocument) error
+	DeleteDraftDocument(ctx context.Context, id int64) error
+	// PublishDocument publishes a draft document with the next version, superseding the previous.
+	PublishDocument(ctx context.Context, id int64, material bool, at time.Time) error
 	// CreateDocument inserts d with the next version of its kind, purpose and locale; a published
 	// one supersedes the previous published version.
 	CreateDocument(ctx context.Context, d *PrivacyDocument) error

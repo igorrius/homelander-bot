@@ -74,6 +74,54 @@ func (p Privacy) CreateRuleset(ctx context.Context, r *domain.Ruleset) error {
 	return err
 }
 
+// DraftRuleset returns the draft being edited.
+func (p Privacy) DraftRuleset(ctx context.Context) (domain.Ruleset, error) {
+	return scanRuleset(p.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+rulesetColumns+` FROM privacy_rulesets WHERE state = 'draft'`))
+}
+
+// UpdateDraftRuleset saves the draft's pack, controller and rules.
+func (p Privacy) UpdateDraftRuleset(ctx context.Context, r domain.Ruleset) error {
+	controller, err := json.Marshal(r.Controller)
+	if err != nil {
+		return err
+	}
+	rules, err := json.Marshal(r.Rules)
+	if err != nil {
+		return err
+	}
+	res, err := p.DB.Q(ctx).ExecContext(ctx, `UPDATE privacy_rulesets SET source_pack = ?, pack_version = ?, controller = ?,
+		rules = ? WHERE id = ? AND state = 'draft'`, r.SourcePack, r.PackVersion, string(controller), string(rules), r.ID)
+	if err != nil {
+		return mapErr(err)
+	}
+	return affected(res, nil)
+}
+
+// PublishRuleset puts the draft in force with the next version; the previous one is superseded.
+func (p Privacy) PublishRuleset(ctx context.Context, id int64, by *int64, at time.Time) error {
+	q := p.DB.Q(ctx)
+	if _, err := q.ExecContext(ctx, `UPDATE privacy_rulesets SET state = 'superseded' WHERE state = 'published'`); err != nil {
+		return err
+	}
+	res, err := q.ExecContext(ctx, `UPDATE privacy_rulesets SET state = 'published', published_by = ?, published_at = ?,
+		version = (SELECT COALESCE(MAX(version), 0) + 1 FROM privacy_rulesets WHERE id <> ?) WHERE id = ? AND state = 'draft'`,
+		nullInt(by), fmtTime(at), id, id)
+	if err != nil {
+		return mapErr(err)
+	}
+	return affected(res, nil)
+}
+
+// DeleteDraft deletes the draft ruleset and its documents.
+func (p Privacy) DeleteDraft(ctx context.Context) error {
+	q := p.DB.Q(ctx)
+	if _, err := q.ExecContext(ctx, `DELETE FROM privacy_documents WHERE state = 'draft'`); err != nil {
+		return err
+	}
+	_, err := q.ExecContext(ctx, `DELETE FROM privacy_rulesets WHERE state = 'draft'`)
+	return err
+}
+
 const privacyDocColumns = `id, ruleset_id, kind, purpose, locale, version, body, sha256, material, state, created_by, created_at, published_at`
 
 func scanPrivacyDocument(s scanner) (domain.PrivacyDocument, error) {
@@ -115,6 +163,65 @@ func (p Privacy) CreateDocument(ctx context.Context, d *domain.PrivacyDocument) 
 	}
 	d.ID, err = res.LastInsertId()
 	return err
+}
+
+// Documents returns every document in state, by kind, purpose and locale.
+func (p Privacy) Documents(ctx context.Context, state string) ([]domain.PrivacyDocument, error) {
+	rows, err := p.DB.Q(ctx).QueryContext(ctx, `SELECT `+privacyDocColumns+` FROM privacy_documents WHERE state = ?
+		ORDER BY kind, purpose, locale`, state)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.PrivacyDocument
+	for rows.Next() {
+		d, err := scanPrivacyDocument(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// UpdateDraftDocument saves a draft document's body and who wrote it.
+func (p Privacy) UpdateDraftDocument(ctx context.Context, d domain.PrivacyDocument) error {
+	res, err := p.DB.Q(ctx).ExecContext(ctx, `UPDATE privacy_documents SET body = ?, sha256 = ?, created_by = ?
+		WHERE id = ? AND state = 'draft'`, d.Body, d.SHA256, nullInt(d.CreatedBy), d.ID)
+	if err != nil {
+		return mapErr(err)
+	}
+	return affected(res, nil)
+}
+
+// DeleteDraftDocument deletes a draft document.
+func (p Privacy) DeleteDraftDocument(ctx context.Context, id int64) error {
+	res, err := p.DB.Q(ctx).ExecContext(ctx, `DELETE FROM privacy_documents WHERE id = ? AND state = 'draft'`, id)
+	if err != nil {
+		return err
+	}
+	return affected(res, nil)
+}
+
+// PublishDocument publishes a draft document with the next version of its kind, purpose and
+// locale; the previous published version is superseded.
+func (p Privacy) PublishDocument(ctx context.Context, id int64, material bool, at time.Time) error {
+	q := p.DB.Q(ctx)
+	d, err := p.Document(ctx, id)
+	if err != nil {
+		return err
+	}
+	if _, err := q.ExecContext(ctx, `UPDATE privacy_documents SET state = 'superseded'
+		WHERE kind = ? AND purpose = ? AND locale = ? AND state = 'published'`, d.Kind, d.Purpose, d.Locale); err != nil {
+		return err
+	}
+	res, err := q.ExecContext(ctx, `UPDATE privacy_documents SET state = 'published', material = ?, published_at = ?,
+		version = (SELECT COALESCE(MAX(version), 0) + 1 FROM privacy_documents WHERE kind = ? AND purpose = ? AND locale = ? AND id <> ?)
+		WHERE id = ? AND state = 'draft'`, boolInt(material), fmtTime(at), d.Kind, d.Purpose, d.Locale, id, id)
+	if err != nil {
+		return mapErr(err)
+	}
+	return affected(res, nil)
 }
 
 // Document returns one document.

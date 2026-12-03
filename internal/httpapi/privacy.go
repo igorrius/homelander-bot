@@ -2,9 +2,11 @@ package httpapi
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/pagemd"
+	"github.com/igorrius/homelander-bot/internal/privacy"
 )
 
 // registerPrivacyPublic adds what anyone may read about personal data: the consent text of the
@@ -60,4 +62,325 @@ func (h handlerCtx) readPolicy(w http.ResponseWriter, r *http.Request) {
 		"withdrawn": false, "lang": d.Locale, "fallback": lang != "" && lang != d.Locale, "visibility": string(domain.VisPublic),
 		"html": res.HTML, "outline": res.Outline,
 	})
+}
+
+// registerPrivacyAdmin adds the admin's personal data section: the rules, their draft, the texts,
+// and a resident's consents.
+func registerPrivacyAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
+	if h.api.Privacy == nil {
+		return
+	}
+	routes["GET /api/v1/admin/privacy"] = h.privacyAdmin
+	routes["POST /api/v1/admin/privacy/fill"] = h.privacyFill
+	routes["PUT /api/v1/admin/privacy/draft"] = h.privacySaveDraft
+	routes["PUT /api/v1/admin/privacy/draft/texts"] = h.privacySaveText
+	routes["POST /api/v1/admin/privacy/publish"] = h.privacyPublish
+	routes["DELETE /api/v1/admin/privacy/draft"] = h.privacyDiscard
+	routes["GET /api/v1/admin/users/{id}/consents"] = h.userConsents
+	routes["POST /api/v1/admin/users/{id}/consents/paper"] = h.paperConsent
+}
+
+type rulesetDTO struct {
+	Version     int                `json:"version"`
+	SourcePack  string             `json:"sourcePack"`
+	PackVersion string             `json:"packVersion"`
+	Controller  privacy.Controller `json:"controller"`
+	Rules       privacy.Rules      `json:"rules"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	PublishedBy *userRef           `json:"publishedBy"`
+	PublishedAt *time.Time         `json:"publishedAt"`
+}
+
+type privacyDocDTO struct {
+	ID          int64      `json:"id"`
+	Version     int        `json:"version"`
+	Body        string     `json:"body"`
+	Edited      bool       `json:"edited"` // written by hand, not rendered from the pack
+	Material    bool       `json:"material"`
+	PublishedAt *time.Time `json:"publishedAt"`
+}
+
+func toPrivacyDoc(d *domain.PrivacyDocument) *privacyDocDTO {
+	if d == nil {
+		return nil
+	}
+	return &privacyDocDTO{ID: d.ID, Version: d.Version, Body: d.Body, Edited: d.CreatedBy != nil, Material: d.Material,
+		PublishedAt: d.PublishedAt}
+}
+
+type packDTO struct {
+	Code       string         `json:"code"`
+	Name       string         `json:"name"`
+	Version    string         `json:"version"`
+	ReviewedAt string         `json:"reviewedAt"`
+	Law        []privacy.Link `json:"law"`
+	Authority  *privacy.Link  `json:"authority"`
+}
+
+func (h handlerCtx) toRuleset(r *http.Request, n *namer, rs domain.Ruleset) rulesetDTO {
+	if rs.Rules.Overrides == nil {
+		rs.Rules.Overrides = map[string]privacy.Rule{}
+	}
+	return rulesetDTO{Version: rs.Version, SourcePack: rs.SourcePack, PackVersion: rs.PackVersion, Controller: rs.Controller,
+		Rules: rs.Rules, CreatedAt: rs.CreatedAt, PublishedBy: h.userRef(r.Context(), n, rs.PublishedBy), PublishedAt: rs.PublishedAt}
+}
+
+func (h handlerCtx) privacyAdmin(w http.ResponseWriter, r *http.Request) {
+	p := h.api.Privacy
+	lang := r.URL.Query().Get("lang")
+	v, err := p.Admin(r.Context(), lang)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	type purposeDTO struct {
+		Code       string        `json:"code"`
+		Category   string        `json:"category"`
+		Title      string        `json:"title"`
+		Optional   bool          `json:"optional"`
+		ThirdParty bool          `json:"thirdParty"`
+		Rule       privacy.Rule  `json:"rule"`
+		DraftRule  *privacy.Rule `json:"draftRule"`
+	}
+	type textDTO struct {
+		Kind    string         `json:"kind"`
+		Purpose string         `json:"purpose"`
+		Locale  string         `json:"locale"`
+		Current *privacyDocDTO `json:"current"`
+		Draft   *privacyDocDTO `json:"draft"`
+	}
+	out := struct {
+		Configured  bool         `json:"configured"`
+		Ruleset     rulesetDTO   `json:"ruleset"`
+		Draft       *rulesetDTO  `json:"draft"`
+		DefaultPack string       `json:"defaultPack"`
+		Packs       []packDTO    `json:"packs"`
+		Categories  []string     `json:"categories"`
+		Purposes    []purposeDTO `json:"purposes"`
+		Texts       []textDTO    `json:"texts"`
+		PolicyURL   string       `json:"policyUrl"`
+	}{Configured: v.Configured, Ruleset: h.toRuleset(r, n, v.Ruleset), DefaultPack: p.DefaultPack,
+		Categories: privacy.Categories, PolicyURL: domain.PolicyPath, Packs: []packDTO{}, Purposes: []purposeDTO{}, Texts: []textDTO{}}
+	if v.Draft != nil {
+		d := h.toRuleset(r, n, *v.Draft)
+		out.Draft = &d
+	}
+	for _, code := range p.Packs.Codes() {
+		pk, _ := p.Packs.Get(code)
+		out.Packs = append(out.Packs, packDTO{Code: pk.Code, Name: pk.Name(lang), Version: pk.Version, ReviewedAt: pk.ReviewedAt,
+			Law: pk.Law, Authority: pk.Authority})
+	}
+	for _, pv := range v.Purposes {
+		out.Purposes = append(out.Purposes, purposeDTO{Code: pv.Purpose.Code, Category: pv.Purpose.Category, Title: pv.Title,
+			Optional: pv.Purpose.Optional, ThirdParty: pv.Purpose.ThirdParty, Rule: pv.Rule, DraftRule: pv.DraftRule})
+	}
+	for _, t := range v.Texts {
+		out.Texts = append(out.Texts, textDTO{Kind: t.Kind, Purpose: t.Purpose, Locale: t.Locale, Current: toPrivacyDoc(t.Current),
+			Draft: toPrivacyDoc(t.Draft)})
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlerCtx) privacyFill(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Pack string `json:"pack"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.api.Privacy.Fill(r.Context(), in.Pack, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h handlerCtx) privacySaveDraft(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Controller privacy.Controller `json:"controller"`
+		Rules      privacy.Rules      `json:"rules"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.api.Privacy.SaveDraft(r.Context(), domain.PrivacyDraftInput{Controller: in.Controller, Rules: in.Rules},
+		h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h handlerCtx) privacySaveText(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Kind    string `json:"kind"`
+		Purpose string `json:"purpose"`
+		Locale  string `json:"locale"`
+		Body    string `json:"body"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if len(in.Body) > maxRenderBody {
+		h.fail(w, &domain.ValidationError{Fields: map[string]string{"body": "too_long"}})
+		return
+	}
+	if err := h.api.Privacy.SaveDraftText(r.Context(), in.Kind, in.Purpose, in.Locale, in.Body, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h handlerCtx) privacyPublish(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Material bool `json:"material"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	rs, err := h.api.Privacy.PublishDraft(r.Context(), in.Material, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"version": rs.Version})
+}
+
+func (h handlerCtx) privacyDiscard(w http.ResponseWriter, r *http.Request) {
+	if err := h.api.Privacy.DiscardDraft(r.Context(), h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type consentEventDTO struct {
+	ID         int64          `json:"id"`
+	Purpose    string         `json:"purpose"`
+	Action     string         `json:"action"`
+	DocumentID *int64         `json:"documentId"`
+	Target     string         `json:"target"`
+	Via        string         `json:"via"`
+	ByUser     *userRef       `json:"byUser"`
+	Evidence   map[string]any `json:"evidence"`
+	At         time.Time      `json:"at"`
+}
+
+func (h handlerCtx) toConsentEvent(r *http.Request, n *namer, e domain.ConsentEvent) consentEventDTO {
+	return consentEventDTO{ID: e.ID, Purpose: e.Purpose, Action: e.Action, DocumentID: e.DocumentID, Target: e.Target,
+		Via: e.Via, ByUser: h.userRef(r.Context(), n, e.ByUser), Evidence: e.Evidence, At: e.At}
+}
+
+type consentStateDTO struct {
+	Purpose  string           `json:"purpose"`
+	Category string           `json:"category"`
+	Title    string           `json:"title"`
+	Optional bool             `json:"optional"`
+	Given    bool             `json:"given"`
+	Renewal  bool             `json:"renewal"`
+	Last     *consentEventDTO `json:"last"`
+}
+
+// consentStates is where a user stands with each purpose that asks consent, titles in lang.
+func (h handlerCtx) consentStates(r *http.Request, n *namer, userID int64, lang string) ([]consentStateDTO, error) {
+	st, err := h.api.Privacy.State(r.Context(), userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]consentStateDTO, 0, len(st))
+	for _, s := range st {
+		d := consentStateDTO{Purpose: s.Purpose.Code, Category: s.Purpose.Category, Optional: s.Purpose.Optional,
+			Title: h.api.Privacy.I18n.T(lang, s.Purpose.TitleKey, nil, nil), Given: s.Given, Renewal: s.Renewal}
+		if s.Last != nil {
+			e := h.toConsentEvent(r, n, *s.Last)
+			d.Last = &e
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+func (h handlerCtx) userConsents(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Users.R.Users.Get(r.Context(), id); err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	states, err := h.consentStates(r, n, id, r.URL.Query().Get("lang"))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	events, err := h.api.Privacy.History(r.Context(), id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	history := make([]consentEventDTO, 0, len(events))
+	for _, e := range events {
+		history = append(history, h.toConsentEvent(r, n, e))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"states": states, "history": history})
+}
+
+// paperConsent records a consent the resident signed on paper, against the current text.
+func (h handlerCtx) paperConsent(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		Purpose string `json:"purpose"`
+		Locale  string `json:"locale"`
+		Note    string `json:"note"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Users.R.Users.Get(r.Context(), id); err != nil {
+		h.fail(w, err)
+		return
+	}
+	d, err := h.api.Privacy.Text(r.Context(), domain.DocConsent, in.Purpose, in.Locale)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	ev := map[string]any{}
+	if in.Note != "" {
+		ev["note"] = in.Note
+	}
+	e, err := h.api.Privacy.Give(r.Context(), domain.GiveInput{Purpose: in.Purpose, UserID: &id, DocumentID: d.ID,
+		Via: domain.ViaPaper, Evidence: ev}, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusCreated, h.toConsentEvent(r, n, e))
 }

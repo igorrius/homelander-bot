@@ -87,7 +87,8 @@
       "polls": "Polls",
       "stock": "Housing stock",
       "property": "Property",
-      "projects": "Projects"
+      "projects": "Projects",
+      "privacy": "Personal data"
     },
     "applications": {
       "title": "Applications",
@@ -169,7 +170,8 @@
         "apartments": "Premises",
         "channels": "Messengers",
         "history": "History",
-        "penalties": "Penalties"
+        "penalties": "Penalties",
+        "consents": "Consents"
       },
       "copyPhone": "Copy phone",
       "copyLink": "Copy link",
@@ -204,7 +206,37 @@
       "noLabels": "No labels",
       "editLabels": "Edit labels",
       "labelsHint": "Messages sent to these labels come to this person in the bot.",
-      "premise": "Premise"
+      "premise": "Premise",
+      "consents": {
+        "title": "Data processing consents",
+        "noneAsked": "The community's rules ask consent for nothing.",
+        "state": {
+          "given": "Given",
+          "renewal": "Needs renewal",
+          "withdrawn": "Withdrawn",
+          "none": "Not given"
+        },
+        "via": {
+          "web": "on the site",
+          "bot": "in the bot",
+          "paper": "on paper",
+          "import": "import"
+        },
+        "action": {
+          "given": "gave consent",
+          "withdrawn": "withdrew consent",
+          "expired": "consent expired",
+          "attested": "confirmed the right to enter someone's data"
+        },
+        "paperTitle": "Consent on paper",
+        "paperHint": "Did the person sign a paper consent with the current text? Record it here and keep the paper.",
+        "purpose": "Purpose",
+        "note": "Note",
+        "notePlaceholder": "e.g. form No. 5 of 1 Dec",
+        "record": "Record",
+        "history": "Consent log",
+        "empty": "No entries yet."
+      }
     },
     "audit": {
       "empty": "No entries.",
@@ -1708,6 +1740,108 @@
         "needTick": "Tick at least one permission for every member.",
         "save": "Save the team"
       }
+    },
+    "privacy": {
+      "title": "Personal data",
+      "description": "The rules of consent to personal data processing and the texts residents see.",
+      "notConfigured": "Default rules apply",
+      "notConfiguredHint": "The rules of the “{{pack}}” pack apply now, with your community's name. Check them, fill in who is responsible and publish them as your own.",
+      "inForce": "Rules version {{version}} apply",
+      "inForceHint": "Published {{at}}, {{by}}.",
+      "openPolicy": "Open the policy",
+      "draftOpen": "There is a draft. Until you publish it, the previous rules and texts apply.",
+      "packTitle": "Country pack",
+      "packHint": "A pack fills the rules and texts for a country's law. It only fills the draft: nothing applies until you publish.",
+      "pack": "Pack",
+      "fillFor": "Fill: {{pack}}",
+      "fillConfirm": "The draft will be filled from the pack again. Texts you changed by hand will be replaced. Go on?",
+      "reviewedAt": "Pack reviewed {{date}}",
+      "authority": "Supervisory authority:",
+      "notLegalAdvice": "Packs are a starting point, not legal advice. Check the texts with a lawyer if in doubt.",
+      "rulesTitle": "Rules",
+      "edit": "Edit",
+      "controllerHint": "Who is responsible for residents' personal data and where to send requests about it.",
+      "controller": {
+        "name": "Name (data controller)",
+        "nameHint": "Empty: the community name from the site settings",
+        "contact": "Contact for requests",
+        "contactHint": "E-mail or phone where residents write about their data",
+        "code": "Registration number",
+        "responsible": "Responsible person",
+        "address": "Address"
+      },
+      "rulesHint": "A rule for each category of processing. Modules name the category of their purposes, so a new purpose gets a rule at once.",
+      "rulesInvalid": "The rules have an error: every category needs a basis.",
+      "col": {
+        "category": "Category",
+        "basis": "Basis",
+        "ask": "When to ask",
+        "form": "How it can be given",
+        "minAge": "From age",
+        "reconsent": "New text version",
+        "onWithdraw": "After withdrawal",
+        "retention": "Keep for"
+      },
+      "category": {
+        "account": "Membership",
+        "verification": "Proving rights",
+        "finance": "Finance",
+        "visibility": "Shown to other residents",
+        "moderation": "Chat moderation",
+        "security": "Security",
+        "transfer": "Transfer (backups, AI agents)"
+      },
+      "basis": {
+        "consent": "Consent",
+        "contract": "Contract",
+        "legal_obligation": "Legal obligation",
+        "legitimate_interest": "Legitimate interest",
+        "none": "None"
+      },
+      "ask": {
+        "registration": "At registration",
+        "first_use": "On first use",
+        "notice_only": "Notice only"
+      },
+      "form": {
+        "checkbox": "Checkbox on the site",
+        "bot_button": "Button in the bot",
+        "paper": "On paper"
+      },
+      "reconsent": {
+        "material": "Ask if material",
+        "any": "Always ask"
+      },
+      "withdraw": {
+        "delete": "Delete",
+        "anonymize": "Anonymize",
+        "keep_for_obligation": "Keep (another basis)"
+      },
+      "saveDraft": "Save draft",
+      "purposesTitle": "What it means for each purpose",
+      "notAsked": "Not asked",
+      "textsTitle": "Texts",
+      "textsHint": "Texts are filled from the pack and change with the rules. A text you changed by hand stays yours. Markdown.",
+      "kind": {
+        "consent": "Consent: {{purpose}}",
+        "attestation": "Right confirmation: {{purpose}}",
+        "policy": "Personal data policy",
+        "notice": "Notice in the bot"
+      },
+      "missing": "Text needed",
+      "changed": "Changed",
+      "edited": "By hand",
+      "version": "version {{version}}",
+      "resetText": "Restore the pack's text",
+      "publishTitle": "Publishing",
+      "material": "Material change",
+      "materialHint": "Residents who already agreed will be asked to agree to the new text.",
+      "needContact": "Fill in the contact for requests.",
+      "needTexts": "Write the texts marked “Text needed”.",
+      "discard": "Discard draft",
+      "discardConfirm": "Delete the draft with all its changes?",
+      "publish": "Publish",
+      "publishConfirm": "Publish the rules and texts? They apply at once."
     }
   },
   "notFound": {

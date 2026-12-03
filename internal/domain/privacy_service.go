@@ -240,60 +240,83 @@ func (s *PrivacyService) Ensure(ctx context.Context) error {
 	})
 }
 
-// wantedText is a text the rules need.
-type wantedText struct {
-	kind, purpose, template string
-	pt                      *privacy.PurposeText
+// renderedText is a text the rules need, rendered from the ruleset's pack. Missing: the pack has no
+// template for it, so an admin writes it.
+type renderedText struct {
+	Kind, Purpose, Locale string
+	Body                  string
+	Missing               bool
 }
 
-func (s *PrivacyService) ensureTexts(ctx context.Context, r Ruleset) error {
+func (t renderedText) key() string { return t.Kind + "|" + t.Purpose + "|" + t.Locale }
+
+func docKey(d PrivacyDocument) string { return d.Kind + "|" + d.Purpose + "|" + d.Locale }
+
+// renderTexts renders every text a ruleset needs, in every locale its pack and the site share:
+// the policy, the bot's notice, a consent for each purpose the rules ask consent for and an
+// attestation for each purpose where people enter others' data.
+func (s *PrivacyService) renderTexts(ctx context.Context, r Ruleset) ([]renderedText, error) {
 	pack := s.sourcePack(r)
-	follow := r.PublishedBy == nil
+	var out []renderedText
 	for _, loc := range s.locales(pack) {
 		d, err := s.templateData(ctx, r, loc)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		wanted := []wantedText{{kind: DocPolicy, template: privacy.TemplatePolicy},
+		type want struct {
+			kind, purpose, template string
+			pt                      *privacy.PurposeText
+		}
+		wanted := []want{{kind: DocPolicy, template: privacy.TemplatePolicy},
 			{kind: DocNotice, purpose: NoticeBotStart, template: privacy.TemplateBotStart}}
 		for i, p := range s.Purposes() {
-			rule := r.Rules.For(p.Code, p.Category)
-			if rule.NeedsConsent() {
-				wanted = append(wanted, wantedText{kind: DocConsent, purpose: p.Code, template: privacy.ConsentTemplate(p.Category), pt: &d.Purposes[i]})
+			if r.Rules.For(p.Code, p.Category).NeedsConsent() {
+				wanted = append(wanted, want{DocConsent, p.Code, privacy.ConsentTemplate(p.Category), &d.Purposes[i]})
 			}
 			if p.ThirdParty {
-				wanted = append(wanted, wantedText{kind: DocAttestation, purpose: p.Code, template: privacy.TemplateAttestation, pt: &d.Purposes[i]})
+				wanted = append(wanted, want{DocAttestation, p.Code, privacy.TemplateAttestation, &d.Purposes[i]})
 			}
 		}
 		for _, w := range wanted {
-			cur, err := s.R.Privacy.CurrentDocument(ctx, w.kind, w.purpose, loc)
-			missing := errors.Is(err, ErrNotFound)
-			if err != nil && !missing {
-				return err
-			}
-			if !missing && !follow {
-				continue
-			}
+			t := renderedText{Kind: w.kind, Purpose: w.purpose, Locale: loc}
 			if !pack.HasTemplate(loc, w.template) {
-				continue // a pack without this text: the admin writes it
+				t.Missing = true
+				out = append(out, t)
+				continue
 			}
 			td := d
 			if w.pt != nil {
 				td.Purpose = *w.pt
 			}
-			body, err := pack.Render(loc, w.template, td)
-			if err != nil {
-				return err
+			if t.Body, err = pack.Render(loc, w.template, td); err != nil {
+				return nil, err
 			}
-			if !missing && cur.SHA256 == digest(body) {
-				continue
-			}
-			now := s.Now()
-			doc := PrivacyDocument{RulesetID: r.ID, Kind: w.kind, Purpose: w.purpose, Locale: loc, Body: body, SHA256: digest(body),
-				State: PrivacyPublished, CreatedAt: now, PublishedAt: &now}
-			if err := s.R.Privacy.CreateDocument(ctx, &doc); err != nil {
-				return err
-			}
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+func (s *PrivacyService) ensureTexts(ctx context.Context, r Ruleset) error {
+	follow := r.PublishedBy == nil
+	texts, err := s.renderTexts(ctx, r)
+	if err != nil {
+		return err
+	}
+	for _, t := range texts {
+		cur, err := s.R.Privacy.CurrentDocument(ctx, t.Kind, t.Purpose, t.Locale)
+		missing := errors.Is(err, ErrNotFound)
+		if err != nil && !missing {
+			return err
+		}
+		if t.Missing || (!missing && !follow) || (!missing && cur.SHA256 == digest(t.Body)) {
+			continue
+		}
+		now := s.Now()
+		doc := PrivacyDocument{RulesetID: r.ID, Kind: t.Kind, Purpose: t.Purpose, Locale: t.Locale, Body: t.Body,
+			SHA256: digest(t.Body), State: PrivacyPublished, CreatedAt: now, PublishedAt: &now}
+		if err := s.R.Privacy.CreateDocument(ctx, &doc); err != nil {
+			return err
 		}
 	}
 	return nil
