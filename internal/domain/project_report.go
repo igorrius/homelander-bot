@@ -76,7 +76,7 @@ func (s *ProjectService) BuildReport(ctx context.Context, p Project, level Repor
 	if p.CollectionOn {
 		err = b.collection(&r)
 	} else {
-		b.progress(&r)
+		err = b.progress(&r)
 	}
 	if err != nil {
 		return Report{}, err
@@ -160,7 +160,10 @@ func (b *projectReport) subtitle() (string, error) {
 	if scope != "" {
 		parts = append(parts, scope)
 	}
-	parts = append(parts, b.status(b.p.Status))
+	if b.p.CollectionOn {
+		// The progress report says the status in its facts.
+		parts = append(parts, b.status(b.p.Status))
+	}
 	if pr := b.d.Progress(); pr != nil {
 		if pr.FromStages {
 			parts = append(parts, b.t("report.project.stagesDone", map[string]any{"Done": pr.Done, "Total": pr.Total}))
@@ -756,12 +759,10 @@ func (b *projectReport) table(r *Report, ids []int64, premises map[int64]Premise
 	return nil
 }
 
-// progress fills the progress report (§5.2.1): how far the work is and the stages with their states.
-func (b *projectReport) progress(r *Report) {
+// progress fills the progress report (§5.2.1): how far the work is, the stages with their states, and the facts.
+func (b *projectReport) progress(r *Report) error {
+	// No KPIs: the subtitle and the donut's centre already say how far it is, and the facts say the rest.
 	pr := b.d.Progress()
-	if pr != nil && pr.FromStages {
-		r.KPIs = append(r.KPIs, KPI{Label: b.t("report.project.stagesDoneKPI", nil), Value: Count(pr.Done), Of: &Amount{V: int64(pr.Total)}, Tone: ToneDone})
-	}
 	vis := b.d.VisibleStages()
 	switch {
 	case pr != nil && pr.FromStages:
@@ -786,12 +787,17 @@ func (b *projectReport) progress(r *Report) {
 		}
 		r.Donut = dn
 	case pr != nil:
-		// The team's percentage: one bar (a donut's legend would only repeat the number).
-		r.Bars = append(r.Bars, Bars{Title: b.t("report.project.progress", nil), Rows: []Bar{{Label: b.t("report.project.workDone", nil),
-			Value: int64(pr.Percent), Of: 100, Tone: ToneDone, Text: strconv.Itoa(pr.Percent) + "%"}}})
+		// The team's percentage: the centre says it, the legend only names the parts.
+		r.Donut = &Donut{Title: b.t("report.project.progress", nil), Center: strconv.Itoa(pr.Percent) + "%", Plain: true, Parts: []DonutPart{
+			{Label: b.t("report.project.workDone", nil), Value: int64(pr.Percent), Tone: ToneDone},
+			{Label: b.t("report.project.workLeft", nil), Value: int64(100 - pr.Percent), Tone: ToneNone},
+		}}
+	}
+	if err := b.facts(r); err != nil {
+		return err
 	}
 	if len(vis) == 0 {
-		return
+		return nil
 	}
 	bars := Bars{Title: b.t("report.project.stages", nil)}
 	for _, st := range vis {
@@ -808,6 +814,43 @@ func (b *projectReport) progress(r *Report) {
 		bars.Rows = append(bars.Rows, bar)
 	}
 	r.Bars = append(r.Bars, bars)
+	return nil
+}
+
+// facts are the progress report's words about the project: status, plan, when it was finished, what was spent
+// and the day of the latest update — whichever there are. An update's text is not shown: it may name people.
+func (b *projectReport) facts(r *Report) error {
+	p := b.p
+	fs := &Facts{Title: b.t("report.project.about", nil)}
+	add := func(key, value string) { fs.Rows = append(fs.Rows, Fact{Label: b.t("report.project.fact."+key, nil), Value: value}) }
+	add("status", b.status(p.Status))
+	switch from, to := b.day(p.PlannedStart), b.day(p.PlannedEnd); {
+	case from != "" && to != "":
+		add("plan", from+" – "+to)
+	case from != "":
+		add("plan", b.t("report.project.from", map[string]any{"Day": from}))
+	case to != "":
+		add("plan", b.t("report.project.until", map[string]any{"Day": to}))
+	}
+	if p.ActualEnd != "" && p.Status.Finished() {
+		add("finished", b.day(p.ActualEnd))
+	}
+	if p.ExpensesOn {
+		add("spent", FormatMoney(b.lang, r.Currency, b.d.SpentTotal))
+	}
+	if on, err := b.s.FeedOn(b.ctx); err != nil {
+		return err
+	} else if on {
+		posts, err := b.s.R.Feed.ByProject(b.ctx, p.ID, 1)
+		if err != nil {
+			return err
+		}
+		if len(posts) > 0 && posts[0].PublishedAt != nil {
+			add("update", b.date(*posts[0].PublishedAt))
+		}
+	}
+	r.Facts = fs
+	return nil
 }
 
 // expenses adds what was spent (expenses on): the total always; the lines at the closed level, or with Show
@@ -816,7 +859,10 @@ func (b *projectReport) expenses(r *Report) error {
 	if !b.p.ExpensesOn {
 		return nil
 	}
-	r.KPIs = append(r.KPIs, KPI{Label: b.t("report.project.spent", nil), Value: Money(b.d.SpentTotal), Tone: ToneNone})
+	if b.p.CollectionOn {
+		// The progress report says it in its facts.
+		r.KPIs = append(r.KPIs, KPI{Label: b.t("report.project.spent", nil), Value: Money(b.d.SpentTotal), Tone: ToneNone})
+	}
 	if !b.closed && !b.p.ShowExpenses {
 		r.Notes = append(r.Notes, b.t("report.project.note.noExpenseLines", nil))
 		return nil

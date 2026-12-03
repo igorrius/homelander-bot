@@ -122,11 +122,14 @@ status message rounds down (68%). The amounts are the same.
 
 ### Without the collection: the progress report {#project-progress}
 
-A project whose collection is off gets the **progress report**: the title, who it is for and the
-status, how many stages are done (a ring by state), a bar per stage with its state and the day it was
-done, and what was spent when the project keeps expenses (the lines at the closed level or with
-**Show expense lines to residents**). A project without stages shows the team's percentage as one bar. It has no
-per-premises table, so no CSV.
+A project whose collection is off gets the **progress report**. On the left, a ring of how far the
+work is: stages done / in progress / not started (cancelled ones left out), or, for a project without
+stages, the team's percentage with "Done" and "Left". On the right, a bar per stage with its state and
+the day it was done, and **About the project**: the status, the plan (from – to), when it was
+finished, what was spent when the project keeps expenses, and the day of the latest update (its text
+is not in the report: it may name people) — whichever of these the project has. The expense lines
+come at the closed level or with **Show expense lines to residents**. It has no per-premises table,
+so no CSV.
 
 ![A progress report's card](/screenshots/en/report-project-progress-card.webp){.shot}
 

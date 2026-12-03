@@ -78,6 +78,10 @@ func (d *doc) card() (*sheet, error) {
 	if drew && rankingH > 0 && my+rankingH <= bottom {
 		my = d.cardRanking(s, mainX, my, mainW, bottom-my)
 	}
+	// The facts (status, dates, spent) under the rest, when they fit whole.
+	if fh := d.factsHeight(s, mainW); fh > 0 && my+fh <= bottom {
+		my = d.facts(s, mainX, my, mainW)
+	}
 	if my == y && r.Donut == nil && len(r.KPIs) == 0 {
 		s.text(x, y+4, s.face(10, false, colMuted), d.t("report.empty", nil), alignLeft, w)
 	}

@@ -239,6 +239,9 @@ func (d *doc) donut(s *sheet, x, y, dia, legendW, colW float64) float64 {
 	fl := s.face(9, false, colInk)
 	fv := s.face(9, true, colInk)
 	value := func(p domain.DonutPart) string {
+		if dn.Plain {
+			return ""
+		}
 		v := d.amount(domain.Amount{V: p.Value, Unit: dn.Unit})
 		if total > 0 {
 			v += " · " + pct(float64(p.Value), total)
@@ -254,6 +257,10 @@ func (d *doc) donut(s *sheet, x, y, dia, legendW, colW float64) float64 {
 				if i == 1 {
 					ly += 3.9
 				}
+			}
+			if dn.Plain {
+				ly += 6.5
+				continue
 			}
 			s.textMid(x+5.5, ly+1.8+4.3, fv, value(p), alignLeft, colW-5.5)
 			ly += 11
@@ -276,10 +283,53 @@ func (d *doc) donut(s *sheet, x, y, dia, legendW, colW float64) float64 {
 func (d *doc) donutLegendHeight(s *sheet, colW float64) float64 {
 	h := 5.0
 	fl := s.face(9, false, colInk)
+	row := 11.0
+	if d.rep.Donut.Plain {
+		row = 6.5
+	}
 	for _, p := range d.rep.Donut.Parts {
-		h += 11 + 3.9*float64(len(wrap(fl, p.Label, colW-5.5, 2))-1)
+		h += row + 3.9*float64(len(wrap(fl, p.Label, colW-5.5, 2))-1)
 	}
 	return h
+}
+
+// factRowH is the height of one fact: the label on the left, the value on the right, a hairline under them.
+const factRowH = 7.0
+
+// factsHeight is how tall the facts are in a box w wide, title included.
+func (d *doc) factsHeight(s *sheet, w float64) float64 {
+	fs := d.rep.Facts
+	if fs == nil || len(fs.Rows) == 0 {
+		return 0
+	}
+	h := factRowH * float64(len(fs.Rows))
+	if fs.Title != "" {
+		h += sectionTitleHeight(s, w, fs.Title)
+	}
+	return h
+}
+
+// facts draws the facts at (x, y) in a box w wide, a line each, and returns the y below them.
+func (d *doc) facts(s *sheet, x, y, w float64) float64 {
+	fs := d.rep.Facts
+	if fs == nil || len(fs.Rows) == 0 {
+		return y
+	}
+	if fs.Title != "" {
+		y = sectionTitle(s, x, y, w, fs.Title)
+	}
+	fl := s.face(9, false, colMuted)
+	fv := s.face(9.5, true, colInk)
+	for i, f := range fs.Rows {
+		mid := y + factRowH/2
+		vw := s.textMid(x+w, mid, fv, f.Value, alignRight, w*0.62)
+		s.textMid(x, mid, fl, f.Label, alignLeft, w-vw-4)
+		if i < len(fs.Rows)-1 {
+			s.hline(x, y+factRowH, w, 0.2, colTrack)
+		}
+		y += factRowH
+	}
+	return y
 }
 
 // rankRow draws one ranking row in a box w wide and returns the y below it.

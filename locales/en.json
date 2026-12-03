@@ -637,7 +637,6 @@
       "outside": "(no longer in the project)",
       "yes": "yes",
       "progress": "Progress",
-      "stagesDoneKPI": "Stages done",
       "stageDone": "Done",
       "stageWork": "In progress",
       "stageRest": "Not started",
@@ -662,6 +661,17 @@
         "outside": "Contributions of premises no longer in the project count in the total, but not by entrance or house.",
         "suggested": "\"Suggested\" is the amount per premise in the collection open now ({{.Stage}}); \"Still suggested\" is that less what was already given to it.",
         "noExpenseLines": "The project's team sees the expense lines: here is only the total."
+      },
+      "workLeft": "Left",
+      "about": "About the project",
+      "from": "from {{.Day}}",
+      "until": "until {{.Day}}",
+      "fact": {
+        "status": "Status",
+        "plan": "Plan",
+        "finished": "Finished",
+        "spent": "Spent",
+        "update": "Latest update"
       }
     }
   }

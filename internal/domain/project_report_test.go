@@ -414,18 +414,27 @@ func TestProjectReportProgress(t *testing.T) {
 	r.must(err)
 	third, err := r.svc.AddStage(ctx, r.pr.ID, domain.StageInput{Title: ptr("Cameras on poles")}, r.lead, act(r.lead))
 	r.must(err)
+	r.set(domain.ProjectInput{PlannedStart: ptr("2026-11-01"), PlannedEnd: ptr("2027-01-31")})
+	_, err = r.svc.PostUpdate(ctx, r.pr.ID, domain.UpdateInput{Body: "Thanks to " + secretName + " for the cable"}, r.lead, act(r.lead))
+	r.must(err)
 	// No per-flat table without the collection: no CSV to offer.
 	if _, err := r.svc.Report(ctx, r.pr.ID, domain.ReportClosed, "csv", "en", r.money); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("progress report CSV = %v", err)
 	}
 	for _, level := range []domain.ReportLevel{domain.ReportOpen, domain.ReportClosed} {
 		rep := r.build(level)
-		want := []domain.KPI{
-			{Label: "Stages done", Value: domain.Count(1), Of: &domain.Amount{V: 3}, Tone: domain.ToneDone},
-			{Label: "Spent", Value: domain.Money(1225000), Tone: domain.ToneNone},
+		if len(rep.KPIs) != 0 {
+			t.Errorf("%s KPIs = %+v", level, rep.KPIs)
 		}
-		if got, w := mustJSON(t, rep.KPIs), mustJSON(t, want); got != w {
-			t.Errorf("%s KPIs =\n%s\nwant\n%s", level, got, w)
+		// The facts: status, plan, spent and the day of the latest update (never its text: it may name people).
+		facts := domain.Facts{Title: "About the project", Rows: []domain.Fact{{Label: "Status", Value: "Idea"},
+			{Label: "Plan", Value: "1 Nov 2026 – 31 Jan 2027"}, {Label: "Spent", Value: domain.FormatMoney("en", "UAH", 1225000)},
+			{Label: "Latest update", Value: "27 Nov 2026"}}}
+		if got, w := mustJSON(t, rep.Facts), mustJSON(t, facts); got != w {
+			t.Errorf("%s facts =\n%s\nwant\n%s", level, got, w)
+		}
+		if rep.Subtitle != "the whole community · Stages: 1 of 3 done" {
+			t.Errorf("%s subtitle = %q", level, rep.Subtitle)
 		}
 		if d := rep.Donut; d == nil || d.Center != "33%" || len(d.Parts) != 3 || d.Parts[0].Value != 1 || d.Parts[1].Value != 1 || d.Parts[2].Value != 1 {
 			t.Errorf("%s donut = %+v", level, rep.Donut)
@@ -440,7 +449,7 @@ func TestProjectReportProgress(t *testing.T) {
 			t.Errorf("%s: ranking %v, grids %d, table %v", level, rep.Ranking, len(rep.Grids), rep.Table)
 		}
 		raw := mustJSON(t, rep)
-		if strings.Contains(raw, "Collected") || strings.Contains(raw, "contributed") {
+		if strings.Contains(raw, "Collected") || strings.Contains(raw, "contributed") || strings.Contains(raw, secretName) {
 			t.Errorf("%s progress report mentions the collection: %s", level, raw)
 		}
 		lines := barsTitled(rep, "Expenses") != nil
@@ -448,16 +457,22 @@ func TestProjectReportProgress(t *testing.T) {
 			t.Errorf("%s expense lines = %v", level, lines)
 		}
 	}
-	// A project without stages but with the team's percentage: one bar of it.
+	// A project without stages but with the team's percentage: a donut of it, its legend in words only; done, the
+	// facts say when.
 	pr := r.p.create("Paint", func(in *domain.ProjectInput) { in.Progress = ptr(40) })
 	r.p.publish(pr.ID)
+	_, err = r.svc.Update(ctx, pr.ID, domain.ProjectInput{Status: ptr(domain.ProjectDone), ActualEnd: ptr("2026-11-20")}, r.f().admin, act(r.f().admin))
+	r.must(err)
 	p, err := r.r.Projects.Get(ctx, pr.ID)
 	r.must(err)
 	rep, err := r.svc.BuildReport(ctx, p, domain.ReportOpen, "en")
 	r.must(err)
-	if rep.Donut != nil || len(rep.Bars) != 1 || rep.Bars[0].Rows[0].Value != 40 || rep.Bars[0].Rows[0].Text != "40%" ||
-		rep.Subtitle != "the whole community · Idea · Progress: 40%" {
+	if d := rep.Donut; d == nil || !d.Plain || d.Center != "40%" || len(d.Parts) != 2 || d.Parts[0].Value != 40 || d.Parts[1].Label != "Left" ||
+		len(rep.Bars) != 0 || len(rep.KPIs) != 0 || rep.Subtitle != "the whole community · Progress: 40%" {
 		t.Errorf("percentage report = %+v", rep)
+	}
+	if got := mustJSON(t, rep.Facts.Rows); got != `[{"label":"Status","value":"Done"},{"label":"Finished","value":"20 Nov 2026"}]` {
+		t.Errorf("percentage facts = %s", got)
 	}
 }
 

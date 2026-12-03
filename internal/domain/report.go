@@ -111,7 +111,22 @@ type Report struct {
 	Bars    []Bars   `json:"bars,omitempty"`
 	Grids   []Grid   `json:"grids,omitempty"`
 	Table   *Table   `json:"table,omitempty"`
-	Notes   []string `json:"notes,omitempty"`
+	// Facts are a short list of what the report is about in words (status, dates, spent): beside the donut on the
+	// card, after it in the PDF.
+	Facts *Facts   `json:"facts,omitempty"`
+	Notes []string `json:"notes,omitempty"`
+}
+
+// Facts is a titled list of label–value lines.
+type Facts struct {
+	Title string `json:"title,omitempty"`
+	Rows  []Fact `json:"rows"`
+}
+
+// Fact is one line: "Plan" — "1 Nov 2026 – 31 Jan 2027".
+type Fact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
 }
 
 // KPI is a headline number: "Voted 128 of 200 (64%)".
@@ -125,10 +140,12 @@ type KPI struct {
 // Donut is a ring of parts; the centre shows the first part's share of the
 // total, or Center when set.
 type Donut struct {
-	Title  string      `json:"title,omitempty"`
-	Unit   Unit        `json:"unit,omitempty"`
-	Center string      `json:"center,omitempty"`
-	Parts  []DonutPart `json:"parts"`
+	Title  string `json:"title,omitempty"`
+	Unit   Unit   `json:"unit,omitempty"`
+	Center string `json:"center,omitempty"`
+	// Plain shows the legend in words only, without the values (the centre already says it: "60%").
+	Plain bool        `json:"plain,omitempty"`
+	Parts []DonutPart `json:"parts"`
 }
 
 // DonutPart is one part of a donut.
