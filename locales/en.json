@@ -655,7 +655,7 @@
       },
       "note": {
         "otherSources": "{{.Sum}} came from other sources; they belong to no premise.",
-        "noGrid": "Which premises contributed is not shown: the project's \"Open collection\" is off.",
+        "noGrid": "Which premises contributed is not shown: the project's \"Show which premises contributed\" (the open collection) is off.",
         "consent": "The grid marks only premises whose residents agreed to be shown among those who contributed.",
         "folded": "Entrances and houses with fewer than three premises are not shown on their own: they are together in \"Other\", and when even together they are fewer than three they are left out. So a number never points at one premise.",
         "hiddenSums": "A sum is shown only where at least three premises contributed, and only so that the hidden sums cannot be worked out from the total. Elsewhere it reads \"—\".",

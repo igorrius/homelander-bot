@@ -1920,7 +1920,7 @@
     "project_draft": "The project is not published yet.",
     "report_busy": "The server is drawing another report. Try again in a minute.",
     "report_timeout": "The report took too long to draw. Try again in a minute.",
-    "report_no_table": "This level of the report has no per-premises table: residents are not shown one (a secret vote, results not shown yet, or the project's \"Open collection\" is off)."
+    "report_no_table": "This level of the report has no per-premises table: residents are not shown one (a secret vote, results not shown yet, or the project's \"Show which premises contributed\" is off)."
   },
   "validation": {
     "required": "Required",

@@ -243,7 +243,7 @@ func TestProjectReportCollectionClosed(t *testing.T) {
 	if h1 := byLabel["1, apt 1"]; h1 == nil || h1[1].Amount.V != 100000 || h1[4].Amount.V != share {
 		t.Errorf("1/1 = %+v", h1)
 	}
-	if !hasNote(rep, "Suggested") || hasNote(rep, "Open collection") {
+	if !hasNote(rep, "Suggested") || hasNote(rep, "Show which premises contributed") {
 		t.Errorf("notes = %v", rep.Notes)
 	}
 }
@@ -281,7 +281,7 @@ func TestProjectReportCollectionOpen(t *testing.T) {
 		t.Errorf("notes = %v", rep.Notes)
 	}
 	// Without Open collection: no grid, no table, a note why; expense lines only with the switch.
-	if len(rep.Grids) != 0 || rep.Table != nil || !hasNote(rep, "Open collection") {
+	if len(rep.Grids) != 0 || rep.Table != nil || !hasNote(rep, "Show which premises contributed") {
 		t.Errorf("grid %d, table %v, notes %v", len(rep.Grids), rep.Table, rep.Notes)
 	}
 	if barsTitled(rep, "Expenses") != nil || !hasNote(rep, "expense lines") {
@@ -306,7 +306,7 @@ func TestProjectReportCollectionOpen(t *testing.T) {
 			}
 		}
 	}
-	if hasNote(rep, "Open collection") {
+	if hasNote(rep, "Show which premises contributed") {
 		t.Errorf("notes = %v", rep.Notes)
 	}
 }

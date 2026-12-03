@@ -7,8 +7,8 @@ more, how each flat voted. Homelander draws it on the server, without a browser,
 - a **PNG card** (1280 × 1280) for a chat;
 - a **CSV** of its per-premises table, for a spreadsheet.
 
-Every report and card says "Powered by Homelander" at the bottom. Today there is the **poll
-report**; reports for projects, the register and who is in the system come next.
+Every report and card says "Powered by Homelander" at the bottom. Today there are the **poll
+report** and the **project report**; reports for the register and who is in the system come next.
 
 ![A poll report's card](/screenshots/en/report-poll-card.webp){.shot}
 
@@ -19,7 +19,7 @@ Each report comes in two levels:
 | Level | Who gets it | What it shows |
 |---|---|---|
 | **Open** | Residents (in the cabinet), and anything posted to chats | What residents may see anyway, by the module's own rules. |
-| **Closed** | Admins | Everything about the premises. Still no names or phones. |
+| **Closed** | Admins; for a project also its team with **Money** or **Project** | Everything about the premises. Still no names or phones. |
 
 No report ever has a name or a phone number: a report is about premises, not people. The public
 site gets no reports.
@@ -73,3 +73,76 @@ A resident who could vote in the poll gets **Report (PDF)** on the poll's page: 
 the language they read the page in. Residents of other houses see the poll but no button.
 
 If the server is busy drawing another report, the page says so: try again in a minute.
+
+## The project report {#project}
+
+A project's report is about the **whole project**, with the same numbers as its
+[status message in the chats](/guide/projects#status-message): collected against the sum of the
+stages' targets, how many premises contributed, what is being collected now.
+
+Open a published project in **Community → Projects** and choose the **Report** tab: the card's
+preview, **Open** / **Closed**, and **PDF**, **PNG**, **CSV**. A draft has no report.
+
+![The Report tab of a project](/screenshots/en/admin-project-report-light.webp){.shot .light-only}
+![The Report tab of a project](/screenshots/en/admin-project-report-dark.webp){.shot .dark-only}
+
+![A project report's card](/screenshots/en/report-project-card.webp){.shot}
+
+### With the collection {#project-collection}
+
+| In the report | Open level | Closed level |
+|---|---|---|
+| Title, who it is for, status, progress (stages done or the team's percentage) | yes | yes |
+| Collected of the stages' targets, as a ring: from premises, other sources (one total, never their names), still to collect | yes | yes |
+| Premises contributed of those that count | yes | yes |
+| "Collecting now for" the stage whose collection is open, with its target | yes | yes |
+| By section, ranked: the share of premises that contributed and their sum | yes, with the rules below | yes |
+| Bars per stage: collected of the stage's target, its status | yes | yes |
+| Grid of premises: contributed / not | only with the [open collection](/guide/projects#open-collection) (**Show which premises contributed**), and only premises residents may see listed | contributed / awaiting confirmation / not |
+| Per-premises table (the PDF's last pages, the CSV) | with the open collection: premises, contributed yes / — | premises, given, awaiting confirmation; while a collection suggests amounts, its suggested and still suggested amount |
+| Money awaiting confirmation | no | yes |
+| Spent | the total; the lines with [**Show expense lines to residents**](/guide/projects#expenses) | the total and the lines |
+
+No amount per premises ever reaches the open level. Sections follow the same rules as the poll's,
+and the sums are guarded so they cannot point at one flat:
+
+- an entrance or house with fewer than three premises in the project is added up as **Other** (left
+  out when even together they are fewer than three);
+- a section's sum shows only when at least three of its premises contributed; otherwise it reads
+  "—";
+- the total is shown, so the hidden sums together are the total less the shown ones. When that
+  would be the money of one or two premises (say a parking space that is no longer in the
+  project's scope), one more sum is hidden: the section with the fewest contributors.
+
+Premises that gave money but no longer count for the project (the scope changed) are in the total,
+not in a section; the closed table lists them last, marked.
+
+"Collected" percentages in reports are rounded (68.8% is 69%), as everywhere in reports; the chat
+status message rounds down (68%). The amounts are the same.
+
+### Without the collection: the progress report {#project-progress}
+
+A project whose collection is off gets the **progress report**: the title, who it is for and the
+status, how many stages are done (a ring by state), a bar per stage with its state and the day it was
+done, and what was spent when the project keeps expenses (the lines at the closed level or with
+**Show expense lines to residents**). A project without stages shows the team's percentage as one bar. It has no
+per-premises table, so no CSV.
+
+![A progress report's card](/screenshots/en/report-project-progress-card.webp){.shot}
+
+The PNG card shows four headline numbers; the PDF has them all (the closed level adds the money
+awaiting confirmation).
+
+### In the cabinet {#project-cabinet}
+
+Everyone who sees a published project gets a **Report** button on its page:
+
+- residents and team members with only **Work**: **Report (PDF)**, the open level;
+- the project's team with **Money** or **Project**: **Report** opens the preview with **Open** /
+  **Closed**, **PDF** and **CSV**. Their closed downloads go to the audit log too.
+
+In the cabinet an admin outside the team is a resident, so they get the open PDF there; the closed
+level is on the admin panel's **Report** tab.
+
+![The team's report in the cabinet](/screenshots/en/cabinet-project-report-light.webp){.shot .light-only}
+![The team's report in the cabinet](/screenshots/en/cabinet-project-report-dark.webp){.shot .dark-only}

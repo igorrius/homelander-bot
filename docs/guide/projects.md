@@ -422,6 +422,15 @@ They are UTF-8 with a BOM and follow the interface language like the
 Ukrainian locale), English commas and a point. Each download is in the audit log
 (`project.exported`).
 
+## Report {#report}
+
+A published project has a **report**: a PDF to keep or print, a picture for a chat and a CSV, about
+the whole project with the status message's numbers — collected of the target, who contributed by
+entrance or house, bars per stage, the grid of premises; or, without the collection, the progress of
+the work. Admins open it on the project's **Report** tab; in the cabinet residents get the open PDF
+and the Money and Project team both levels. What each level shows is in
+[Reports → The project report](/guide/reports#project).
+
 ## Files and backups {#files}
 
 Receipts and closing photos are kept like the [Property documents](property.md#files): on the
@@ -743,8 +752,9 @@ whole history:
 
 ## What comes later {#what-comes-later}
 
-- **Reports** beyond the CSV and the status message (PDF, images, the premises grid) come with the
-  reports for every module.
+- **Reports in the chats**: posting a report's card to the project's chats comes with the next
+  step of reports. The report itself (PDF, card, CSV, the grid of premises) is here already: see
+  [The project report](/guide/reports#project).
 
 ## Turning it off
 
