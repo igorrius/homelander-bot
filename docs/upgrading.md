@@ -94,6 +94,21 @@ exists changes, and no residency, vote or premise is touched.
   [backups.md → Ownership documents](backups.md#ownership-documents).
 - On Railway, scans grow the volume: see [the volume's size](deploy-railway.md#volume-size).
 
+### Projects {#projects}
+
+The release with the [Projects](guide/projects.md) module only adds new tables and one empty column
+(the project a Feed post belongs to): nothing that exists changes.
+
+- The module is **on** after the upgrade, with no projects in it. Turn it off in
+  **Settings → Modules** if your community will not run projects.
+- Receipts and stage closing photos are files next to the Property scans, in `DOCUMENTS_DIR`
+  (`/data/documents` on Docker and Railway). Nothing to set. They are backed up once, encrypted,
+  like the scans: if the Backups page has no encryption key yet, **create one**. See
+  [projects → Files and backups](guide/projects.md#files).
+- The bot gets a **/projects** command; its menu updates by itself.
+- If your site already publishes its own `projects` page, it keeps it, and that page is shown at
+  `/projects` instead of the default project list.
+
 ## Checking that an image is genuine (optional)
 
 Each release image is signed in GitHub Actions without a stored key. With
