@@ -39,6 +39,15 @@ features:
   - icon: 🏠
     title: Resident cabinet
     details: An installable web app (PWA) where residents see their home, the feed, rules and their own penalties, in Ukrainian or English.
+  - icon: 🗳️
+    title: Polls and projects
+    details: Polls with one vote per flat, turnout and results in the chats. Projects with stages, an optional collection and expenses, run by a team, with a live status message in the chats and the whole thing from the bot.
+  - icon: 🏢
+    title: Premises register
+    details: Houses, entrances and floors from a few rules, areas, owners with shares and documents an admin checks, and an export for an audit.
+  - icon: 📊
+    title: Reports
+    details: A poll, a project, the register or who is in Homelander as a PDF, a card for the chats and a CSV — entrances ranked, flats on a grid where the rules allow. Custom reports are made by your AI model through MCP.
   - icon: 🛟
     title: Easy to run and keep safe
     details: One Docker image for amd64 and arm64 (a Raspberry Pi will do), or Railway. Encrypted daily backups to disk, S3 or Telegram.
@@ -67,4 +76,9 @@ features:
 ![The registration form](/screenshots/en/register-dark.webp){.shot .phone .dark-only}
 
 </div>
+
+### A report card for the chats
+
+![A poll report: turnout, the grid of flats by answer, the results](/screenshots/en/report-poll-card.webp){.shot .card}
+
 </div>
