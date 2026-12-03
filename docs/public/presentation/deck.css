@@ -146,6 +146,7 @@ h2.statement { font-size: 96px; font-weight: 800; line-height: 1.1; }
   border-radius: 20px;
   box-shadow: 0 24px 64px rgba(14, 23, 38, 0.28);
 }
+.shot.square { width: 700px; height: 700px; }
 .phones { display: flex; gap: 40px; }
 .phone {
   width: 351px;
@@ -279,6 +280,7 @@ h1.hero { font-size: 104px; font-weight: 800; line-height: 1.05; margin-top: 56p
   .split.pic-first { flex-direction: column-reverse; }
   .col, .col.wide, .col.xwide { width: auto; }
   .shot { width: 100%; height: auto; border-radius: 12px; }
+  .shot.square { width: 100%; height: auto; }
   .phones { gap: 14px; justify-content: center; }
   .phone { width: 46%; height: auto; border-radius: 18px; }
   .phones.one .phone { width: 62%; }
