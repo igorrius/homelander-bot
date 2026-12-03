@@ -199,7 +199,7 @@ func TestProjectBotCard(t *testing.T) {
 	b := newBotEnv(t)
 	r := b.card("9021")
 	for _, want := range []string{"🏗 <b>Cameras</b>", "Зібрано 0 ₴ з 1 000 ₴", "Долучилися: 0 з 10", "<b>Як оплатити</b>",
-		`<a href="https://send.monobank.ua/jar/demo">`, "<code>UA213223130000026007233566001</code>", "Пропонована сума для 1, кв. 1: 100 ₴",
+		`<a href="https://send.monobank.ua/jar/demo">`, "<code>UA213223130000026007233566001</code>", "Рекомендовано для 1, кв. 1: 100 ₴",
 		"Витрачено 0 ₴"} {
 		if !strings.Contains(r.Text, want) {
 			t.Errorf("resident card lacks %q:\n%s", want, r.Text)
@@ -753,7 +753,7 @@ func TestProjectBotPostStatus(t *testing.T) {
 		return normReply(r)
 	}
 	r := press("9013", "prj:d:p:"+pid)
-	if !strings.Contains(r.Text, "Post the status to the chats of: residents?") || btn(r.Keyboard, "Post and pin") == "" {
+	if !strings.Contains(r.Text, "Post the status to the chats labelled: residents?") || btn(r.Keyboard, "Post and pin") == "" {
 		t.Fatalf("ask:\n%s", rendered(r.Text, r.Keyboard))
 	}
 	r = press("9013", btn(r.Keyboard, "📌"))

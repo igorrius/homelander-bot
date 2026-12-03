@@ -16,8 +16,9 @@ to pay and the [collection](#the-collection): "I contributed" from residents, co
 contributions the team records itself, totals and suggested amounts; [expenses](#expenses) with
 receipts, [closing records](#closing-a-stage) for stages with photos and acts,
 [CSV](#csv) of contributions and expenses, the live [status message in the chats](#status-message),
-[updates](#updates) as Feed posts and the bot's [team notifications](#notifications). `/projects` and
-"I contributed" right in the bot come in a [later step](#what-comes-later).
+[updates](#updates) as Feed posts, the bot's [team notifications](#notifications), and the
+[bot as a full channel](#in-the-bot): `/projects`, project cards, "I contributed" and the team's work
+right in Telegram.
 :::
 
 ## How a project starts
@@ -156,11 +157,11 @@ The team is the people who run the project: in a residents' association the boar
 without one a few volunteers. Only an admin changes the team. Each member is an active user with
 any combination of three ticks:
 
-| Tick | Today they can | Later |
+| Tick | They can | In the [bot](#in-the-bot) too |
 |---|---|---|
-| **Project** | Change everything of the project: title, summary, description, cover, dates, who it is for, premise types, stages, progress, the [parts](#parts) (switching the collection and expenses on and off), the collection's settings and ways to pay, switches, the site page, linked polls and the project's status. See who gave how much, without changing it. Record, correct and delete [expenses](#expenses); [close stages](#closing-a-stage); download the [CSV](#csv). Post the [status message](#status-message) to the chats and write [updates](#updates). | The status message and opening the collection from the bot. |
-| **Work** | Change the stages' statuses and [close stages](#closing-a-stage) with a note, photos and acts. Otherwise they see what residents see. | Closing stages from the bot. |
-| **Money** | While the project collects: [contributions](#the-collection): confirm or reject residents' "I contributed" (also with buttons in the bot), record money the team received, correct and cancel contributions. While it keeps expenses: record, correct and delete [expenses](#expenses). Download the [CSV](#csv). | Expenses with a receipt photo from the bot. |
+| **Project** | Change everything of the project: title, summary, description, cover, dates, who it is for, premise types, stages, progress, the [parts](#parts) (switching the collection and expenses on and off), the collection's settings and ways to pay, switches, the site page, linked polls and the project's status. See who gave how much, without changing it. Record, correct and delete [expenses](#expenses); [close stages](#closing-a-stage); download the [CSV](#csv). Post the [status message](#status-message) to the chats and write [updates](#updates). | Post the status to the chats, open and close the collection, add expenses, close stages. |
+| **Work** | Change the stages' statuses and [close stages](#closing-a-stage) with a note, photos and acts. Otherwise they see what residents see. | Close stages with photos and acts. |
+| **Money** | While the project collects: [contributions](#the-collection): confirm or reject residents' "I contributed" (also with buttons in the bot), record money the team received, correct and cancel contributions. While it keeps expenses: record, correct and delete [expenses](#expenses). Download the [CSV](#csv). | Confirm and reject, record contributions, add expenses with receipt photos. |
 
 All three ticks make the person the project's lead. A team has at most 30 members.
 
@@ -469,8 +470,7 @@ How to pay: jar · cash
   **I contributed**: only the progress (and **Spent**, when the project keeps expenses).
 - **While no collection is open**, the project's totals show without a button and without the ways
   to pay.
-- Both buttons open the bot, which answers in private with a one-time login link to the project's
-  page in the cabinet ([below](#bot-link)).
+- Both buttons open the project's card in the bot ([below](#bot-link)).
 
 The bot **edits the message as things change**: a confirmed contribution, a stage done, a new
 percentage. It looks every few seconds and edits a project's messages at most every 30 seconds,
@@ -487,8 +487,8 @@ While the module is off nothing is edited; turning it on catches up.
 
 **I contributed** and **More** open the bot with the project. The bot answers in private:
 
-- a registered person who may see the project: "🏗 «Battery and inverter…» Open the project in your
-  cabinet: the link works once and signs you in", with **Open the project**;
+- a registered person who may see the project: the project's [card](#the-card), where
+  **💰 I contributed** starts the dialog;
 - a project that does not exist, is a draft, or that the person may not see: "This project is not
   available", the same for all three;
 - someone the bot does not know: the usual greeting with registration.
@@ -519,6 +519,103 @@ The bot writes privately only to the people a thing concerns; nothing goes priva
 |---|---|
 | The Money members (the admins when the project has none) | A new "I contributed", with **Confirm**, **Reject** and a link to **To confirm** ([Confirming](#confirming)). The message turns into the outcome once someone decides. |
 | The resident who said "I contributed" | It was confirmed, rejected (with the reason), or cancelled after being confirmed (with the reason). |
+
+## In the bot {#in-the-bot}
+
+Everything a resident or a team member needs from a phone works in a private chat with the bot, without
+opening the cabinet. Each action is a short dialog: one question at a time, buttons where there is a
+choice, **✖️ Cancel** at every step. Each ends in the same action as the cabinet, so the rules, the audit
+log and who sees what are the same. The bot speaks the language set on the person's card.
+
+### /projects and the card {#the-card}
+
+`/projects` (in the bot's menu while the module is on) lists the projects in progress the person can
+see, one button each with the progress: `🏗 Battery and inverter · stages 1 of 2 · Execution`. Drafts and
+finished projects are not listed. A tap opens the project's **card**, the same one the status message's
+buttons open:
+
+```
+🏗 Battery and inverter for the entrance lights
+House 1 · Execution
+Lights in the entrances and lift halls during power cuts.
+
+Stages: 1 of 2 done  ▓▓▓▓▓░░░░░ 50%
+Now: Wiring in the entrances · Execution
+Collected 17,000 ₴ of 25,000 ₴  ▓▓▓▓▓▓░░░░ 68%
+Contributed: 12 of 50 premises
+Collecting now for: Wiring in the entrances — 5,000 ₴ of 13,000 ₴
+Spent 12,250 ₴
+
+How to pay
+• Jar: https://send.monobank.ua/jar/…
+• Bank account: HOA "Our House"
+   IBAN: UA21…
+   Purpose: Contribution for the battery
+• Cash: to the board, Mon–Fri evenings
+
+Suggested for House 1, apt 17: 260 ₴ · contributed 500 ₴
+Your contributions
+• 500 ₴ · House 1, apt 17 · 02.12 — ⏳ waiting for confirmation
+[ 💰 I contributed ]
+[ ↩️ Withdraw 500 ₴ (House 1, apt 17) ]
+[ 🌐 Open in cabinet ] [ ◀ All projects ]
+```
+
+- **Money only while the project collects.** Without a [collection](#parts) the card shows no money
+  line, no ways to pay, no suggestion and no **I contributed**; **Spent** shows only while the project
+  keeps expenses, and only the total: expense lines are in the cabinet.
+- **How to pay** shows while a collection is open: a jar as a link, a bank account with the IBAN as
+  text you can copy with a tap.
+- **Your contributions:** the newest five "I contributed" with their states, and **Withdraw** for each
+  one still waiting (it asks first).
+- **Waiting for confirmation: N** shows to the Money and Project ticks and admins.
+- A [linked poll](#what-a-project-holds) shows with **📊 Vote** while it is open: it sends a fresh ballot.
+- **Open in cabinet** sends a one-time login link to the project's page at that moment.
+
+### I contributed in the bot
+
+**💰 I contributed** is on the card while the project's collection is open and one of the person's
+homes counts for it. The dialog:
+
+1. **Which home** — asked only when several of the person's homes count, each with its suggested amount.
+2. **How much** — typed, like `500`, `250.50`, `250,50` or `1 500 ₴`; the suggested amount is also a
+   button.
+3. **How it was paid** — the kinds of the project's ways to pay.
+4. **A note** for the team (up to 300 characters) or **Skip**.
+5. **The summary** and **✅ Send**.
+
+It is then waiting for confirmation, exactly as from the cabinet: the Money members get it with
+**Confirm** and **Reject**, and the resident gets the result ([notifications](#notifications)).
+
+### The team in the bot
+
+The card shows the team's buttons by the person's ticks, while the project is not finished; admins get
+them all. Residents and people outside the team never see them, and a press after losing the tick
+answers "You no longer have access to this."
+
+| Button | Who | The dialog |
+|---|---|---|
+| **➕ Record contribution** | Money, while the project collects | The premise: type its number and pick it from the matches (the whole community), or **Other source** and its name → the amount → how it was paid → the date (**Today**, **Yesterday** or typed like `03.12`) → **Save**. Confirmed at once. |
+| **🧾 Add expense** | Money, Project, while it keeps expenses | Photos or PDFs of the receipt (up to 5, then **Done**) or **No file** → the amount → what it was → the stage, asked only when it is not clear (the stage collecting now, or the only one not finished) → **Save**. Dated today. |
+| **✅ Close stage** | Work, Project | The stage (asked only when several are not done) → photos or acts (up to 10, then **Done**, or **Skip**) → a note or **Skip** → **Close the stage**: the stage is Done with its closing record. |
+| **📣 Post status** | Project | **Post** or **Post and pin** the [status message](#status-message) to the chats of Announce to. Without Announce to it says to choose the chats first. |
+| **🔓 Open collection** / **🔒 Close collection** | Project, while the project collects | Closes the open collection, or opens one: the project's own, or a stage's (asked among the stages not finished). One collection is open at a time. |
+
+Files sent to the bot pass the same checks as uploads in the cabinet — PDF, JPEG, PNG or WebP, up to
+10 MB each — and go to the module's [files](#files) with their backup. Several photos can be sent at
+once.
+
+### How the dialogs behave
+
+- **One dialog at a time.** Starting another one, or pressing **Reject** under a contribution, ends
+  the one before.
+- **Cancel** at every step returns to the card; nothing is saved.
+- **15 minutes** per step: after that the dialog ends, nothing is saved, and the bot says so.
+- A wrong answer (an amount like `abc`, a date in the future, text where a button is expected) repeats
+  the step with what was wrong on top.
+- Buttons of an earlier step do nothing ("This step is over"), so a double tap never saves twice.
+- Every step checks the person's ticks and the project again: if the collection closes or the tick
+  goes away in the middle, the dialog ends with a word on why.
 
 ## In the cabinet
 
@@ -641,16 +738,13 @@ whole history:
 
 ## What comes later {#what-comes-later}
 
-The module grows in steps:
-
-- **The bot as a full channel:** `/projects`, project cards and "I contributed" right in the bot; the
-  team records contributions, expenses with a receipt photo and stage closings from the bot. The status
-  message's buttons will then open the project's card in the bot instead of a login link.
+- **Reports** beyond the CSV and the status message (PDF, images, the premises grid) come with the
+  reports for every module.
 
 ## Turning it off
 
 **Settings → Modules → Projects**. While it is off, the **Projects** menu item and the cabinet
-section disappear, the bot's Confirm and Reject buttons and its project links answer that projects are
-off, the status messages in the chats stop being edited (they catch up when it is on again), and
+section disappear, `/projects` leaves the bot's menu, the bot's buttons and its project links answer
+that projects are off, the status messages in the chats stop being edited (they catch up when it is on again), and
 `projects.list` is not served to the site, so the default site pages show no projects. Projects,
 stages, teams and contributions stay and come back when you turn it on again.
