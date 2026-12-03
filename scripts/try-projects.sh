@@ -123,13 +123,19 @@ rm -f "$HEADERS"
 
 # A house, and you as an owner of apartment 1 in it.
 HOUSE=$(api GET /admin/houses | jq -r '.[0].id // empty')
-[[ -n "$HOUSE" ]] || HOUSE=$(api POST /admin/houses '{"name":"Тестовий будинок","apartmentFrom":1,"apartmentTo":20}' | jq -r .id)
+[[ -n "$HOUSE" ]] || HOUSE=$(api POST /admin/houses '{"name":"Будинок 1"}' | jq -r .id)
+# Its apartments come from the premises register: two floors of five, numbered 1–10.
+APT=$(api GET "/admin/stock/$HOUSE" | jq -r '[.premises[] | select(.number=="1")][0].id // empty')
+if [[ -z "$APT" ]]; then
+	api POST "/admin/houses/$HOUSE/premises/apply" '{"rules":[{"floorFrom":1,"floorTo":2,"perFloor":5,"type":"apartment","start":1}],"dryRun":false}' >/dev/null
+	APT=$(api GET "/admin/stock/$HOUSE" | jq -r '[.premises[] | select(.number=="1")][0].id')
+fi
 OWNER=$(api GET /admin/statuses | jq -r '[.[] | select(.code=="owner")][0].id')
 ME=$(api GET /me)
 MYID=$(jq -r .id <<<"$ME")
 api PATCH "/admin/users/$MYID" '{"isResident":true}' >/dev/null
 if [[ $(jq '.residencies | length' <<<"$ME") == 0 ]]; then
-	api POST "/admin/users/$MYID/residencies" "{\"houseId\":$HOUSE,\"apartment\":1,\"statusId\":$OWNER}" >/dev/null
+	api POST "/admin/users/$MYID/residencies" "{\"premiseId\":$APT,\"statusId\":$OWNER}" >/dev/null
 fi
 
 LABEL=$(api GET /admin/labels | jq -r '[.[] | select(.name=="test-projects")][0].id // empty')
