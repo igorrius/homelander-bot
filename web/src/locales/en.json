@@ -2363,7 +2363,12 @@
         "fileSize": "The file is larger than 10 MB",
         "note": "An admin compares the details with the documents. When they have checked them, the bot sends you a message.",
         "send": "Send for a check",
-        "sent": "Documents sent for a check"
+        "sent": "Documents sent for a check",
+        "attest": "I confirm I may give the community the grantor’s data",
+        "attestAgain": "The text changed, confirm again",
+        "attestShow": "What I confirm",
+        "attestHide": "Hide the text",
+        "minimize": "Cover the tax number, passport series and number and any other data the check does not need on the copies."
       }
     },
     "projects": {

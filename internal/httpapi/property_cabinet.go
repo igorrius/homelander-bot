@@ -139,7 +139,7 @@ func formDay(r *http.Request, name string) *string {
 }
 
 // submitProperty takes a multipart form: premiseId, kind (ownership | poa), shareNum, shareDen, validFrom,
-// validTo, documentKind, grantor, scope and 1–5 "files".
+// validTo, documentKind, grantor, scope, attestationDocumentId and 1–5 "files".
 func (h handlerCtx) submitProperty(w http.ResponseWriter, r *http.Request) {
 	// The module check comes first, so a turned-off module never reads the files.
 	if err := h.api.Modules.Require(r.Context(), domain.PropertyCode); err != nil {
@@ -165,6 +165,11 @@ func (h handlerCtx) submitProperty(w http.ResponseWriter, r *http.Request) {
 	in := domain.SubmissionInput{PremiseID: premise, Kind: domain.SubmissionKind(r.FormValue("kind")), ValidFrom: formDay(r, "validFrom"),
 		ValidTo: formDay(r, "validTo"), DocumentKind: domain.DocumentKind(r.FormValue("documentKind")), Grantor: r.FormValue("grantor"),
 		Scope: r.FormValue("scope")}
+	if a := r.FormValue("attestationDocumentId"); a != "" {
+		if in.AttestationDocumentID, err = strconv.ParseInt(a, 10, 64); err != nil {
+			v["attestation"] = "invalid"
+		}
+	}
 	if in.Kind == domain.SubmitOwnership {
 		num, den := formInt(r, "shareNum", v, "share"), formInt(r, "shareDen", v, "share")
 		if num != nil && den != nil {

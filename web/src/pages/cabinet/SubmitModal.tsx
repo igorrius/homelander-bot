@@ -1,13 +1,16 @@
-import { ActionIcon, Alert, Button, FileButton, Group, Input, Modal, SegmentedControl, Select, Stack, Text, TextInput, Textarea } from '@mantine/core'
+import { ActionIcon, Alert, Button, Checkbox, Collapse, FileButton, Group, Input, Modal, SegmentedControl, Select, Stack, Text, TextInput, Textarea } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import { IconInfoCircle, IconPaperclip, IconPlus, IconX } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../api/client'
+import { consentRequired, useAttestation } from '../../api/consents'
 import { useSubmitProperty, type SubmissionKind } from '../../api/myProperty'
 import type { DocumentKind } from '../../api/property'
+import { ConsentDialog } from '../../components/consent/ConsentDialog'
 import { DayInput } from '../../components/DayInput'
+import { RenderedPage } from '../../components/RenderedPage'
 import { ShareInput } from '../../components/ShareInput'
 import { useApiErrors } from '../../lib/errors'
 import { formatSize } from '../../lib/format'
@@ -17,6 +20,7 @@ const maxSize = 10 * 1024 * 1024
 const accept = 'application/pdf,image/jpeg,image/png,image/webp'
 const allowed = accept.split(',')
 const ownerKinds: DocumentKind[] = ['extract', 'contract', 'inheritance', 'other']
+const purpose = 'property.verification'
 
 /** Today as "YYYY-MM-DD" in the browser's time zone. */
 function today(): string {
@@ -36,9 +40,12 @@ function fileProblem(f: File): 'type' | 'size' | null {
  * representative in a power of attorney (from whom, what for, valid from / until), with 1–5 scans or photos.
  */
 export function SubmitModal({ opened, onClose, premiseId, title }: { opened: boolean; onClose(): void; premiseId: number; title: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const phone = useMediaQuery('(max-width: 48em)')
   const submit = useSubmitProperty()
+  const [consentFor, setConsentFor] = useState<string | null>(null)
+  const [attested, setAttested] = useState(false)
+  const [showAttestation, setShowAttestation] = useState(false)
   const [kind, setKind] = useState<SubmissionKind>('ownership')
   const [num, setNum] = useState<number | string>(1)
   const [den, setDen] = useState<number | string>(1)
@@ -50,7 +57,9 @@ export function SubmitModal({ opened, onClose, premiseId, title }: { opened: boo
   const [to, setTo] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const [tried, setTried] = useState(false)
-  const { message, fields } = useApiErrors(submit.error)
+  const attestation = useAttestation(purpose, i18n.language, opened && kind === 'poa')
+  const needAttest = kind === 'poa' && !!attestation.data
+  const { message, fields } = useApiErrors(consentRequired(submit.error) ? null : submit.error)
   const serverFiles = submit.error instanceof ApiError ? submit.error.fields.files : undefined
 
   const addFiles = (picked: File[]) => setFiles((have) => [...have, ...picked].slice(0, maxFiles + 1))
@@ -61,16 +70,19 @@ export function SubmitModal({ opened, onClose, premiseId, title }: { opened: boo
     : files.some((f) => fileProblem(f) === 'type') || serverFiles === 'type' ? t('cabinet.property.form.fileType')
     : serverFiles ? fields.files : undefined
   const filesBad = files.length === 0 || files.length > maxFiles || files.some((f) => fileProblem(f) !== null)
-  const fieldsBad = kind === 'ownership' ? shareBad || !since : !grantor.trim() || !scope.trim() || !from
+  const fieldsBad = kind === 'ownership' ? shareBad || !since : !grantor.trim() || !scope.trim() || !from || (needAttest && !attested)
 
-  const send = (e: FormEvent) => {
-    e.preventDefault()
+  const send = (e?: FormEvent) => {
+    e?.preventDefault()
     setTried(true)
     if (filesBad || fieldsBad) return
     const body = kind === 'ownership'
       ? { premiseId, kind, shareNum: Number(num), shareDen: Number(den), validFrom: since, documentKind: docKind, files }
-      : { premiseId, kind, grantor: grantor.trim(), scope: scope.trim(), validFrom: from, validTo: to || undefined, files }
+      : { premiseId, kind, grantor: grantor.trim(), scope: scope.trim(), validFrom: from, validTo: to || undefined, files,
+          attestationDocumentId: needAttest ? attestation.data?.documentId : undefined }
     submit.mutate(body, {
+      // The first papers need the person's consent to checking them: ask, then send again.
+      onError: (err) => setConsentFor(consentRequired(err)),
       onSuccess: () => {
         notifications.show({ message: t('cabinet.property.form.sent'), color: 'green' })
         setFiles([])
@@ -111,6 +123,18 @@ export function SubmitModal({ opened, onClose, premiseId, title }: { opened: boo
                 <DayInput label={t('cabinet.property.form.poaTo')} description={t('cabinet.property.form.poaToHint')} value={to} miw={170} min={from || undefined}
                   onChange={setTo} error={fields.validTo} />
               </Group>
+              {needAttest && attestation.data && (
+                <Stack gap={4}>
+                  <Checkbox label={t('cabinet.property.form.attest')} checked={attested} onChange={(e) => setAttested(e.currentTarget.checked)}
+                    error={fields.attestation ? t('cabinet.property.form.attestAgain') : tried && !attested ? t('validation.required') : undefined} />
+                  <Button variant="subtle" size="compact-xs" w="fit-content" onClick={() => setShowAttestation((v) => !v)}>
+                    {t(showAttestation ? 'cabinet.property.form.attestHide' : 'cabinet.property.form.attestShow')}
+                  </Button>
+                  <Collapse expanded={showAttestation}>
+                    <RenderedPage html={attestation.data.html} />
+                  </Collapse>
+                </Stack>
+              )}
             </>
           )}
           <Input.Wrapper label={t('cabinet.property.form.files')} description={t('cabinet.property.form.filesHint')} required error={filesError}>
@@ -139,6 +163,7 @@ export function SubmitModal({ opened, onClose, premiseId, title }: { opened: boo
           </Input.Wrapper>
           <Alert variant="light" color="teal" icon={<IconInfoCircle size={18} />} p="xs">
             <Text size="sm">{t('cabinet.property.form.note')}</Text>
+            <Text size="sm" mt={4}>{t('cabinet.property.form.minimize')}</Text>
           </Alert>
           {otherError && <Alert color="red">{otherError}</Alert>}
           <Group justify="flex-end">
@@ -147,6 +172,7 @@ export function SubmitModal({ opened, onClose, premiseId, title }: { opened: boo
           </Group>
         </Stack>
       </form>
+      {consentFor && <ConsentDialog purpose={consentFor} onClose={() => setConsentFor(null)} onAgreed={() => send()} />}
     </Modal>
   )
 }

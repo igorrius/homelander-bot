@@ -450,6 +450,8 @@ func (s *PrivacyService) Give(ctx context.Context, in GiveInput, a Actor) (Conse
 
 // AttestInput is a person confirming they may enter someone else's data.
 type AttestInput struct {
+	// Purpose, when set, is the purpose the caller asks the attestation for; a text of another is refused.
+	Purpose    string
 	UserID     int64
 	DocumentID int64
 	Target     string // what it is about, e.g. "poa:12"
@@ -459,7 +461,7 @@ type AttestInput struct {
 
 // Attest records an attestation to the text in.DocumentID about in.Target.
 func (s *PrivacyService) Attest(ctx context.Context, in AttestInput, a Actor) (ConsentEvent, error) {
-	return s.record(ctx, GiveInput{UserID: &in.UserID, DocumentID: in.DocumentID, Via: in.Via, Evidence: in.Evidence},
+	return s.record(ctx, GiveInput{Purpose: in.Purpose, UserID: &in.UserID, DocumentID: in.DocumentID, Via: in.Via, Evidence: in.Evidence},
 		DocAttestation, ConsentAttested, in.Target, a)
 }
 

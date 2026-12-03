@@ -252,21 +252,8 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 		}
 		s.call("POST", path(project, "/contributions"), cookie, in, nil)
 	}
-	agreed := map[string]bool{}
 	contribute := func(who demoCookie, project int64, amount int64, way, note string, daysAgo int) int64 {
-		if !agreed[who.Value] {
-			// The person agrees to the money records first, as the cabinet asks them to.
-			var c struct {
-				Given      bool  `json:"given"`
-				DocumentID int64 `json:"documentId"`
-			}
-			s.call("GET", "/api/v1/me/consents/projects.contributions", who.Name+"="+who.Value, nil, &c)
-			if !c.Given {
-				s.call("POST", "/api/v1/me/consents", who.Name+"="+who.Value,
-					map[string]any{"purpose": "projects.contributions", "documentId": c.DocumentID}, nil)
-			}
-			agreed[who.Value] = true
-		}
+		s.agree(who.Name+"="+who.Value, "projects.contributions")
 		var out struct {
 			MySubmissions []struct{ ID int64 } `json:"mySubmissions"`
 		}

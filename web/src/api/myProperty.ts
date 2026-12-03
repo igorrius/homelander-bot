@@ -61,6 +61,8 @@ export interface Submission {
   documentKind?: DocumentKind
   grantor?: string
   scope?: string
+  /** The attestation text the representative confirmed (a power of attorney). */
+  attestationDocumentId?: number
   files: File[]
 }
 

@@ -93,6 +93,8 @@ type PropertyService struct {
 	ExportLimit int64
 	// Log reports background export failures; may be nil.
 	Log *slog.Logger
+	// Privacy asks residents for consent where the rules want it; nil asks nothing.
+	Privacy *PrivacyService
 
 	exportMu sync.Mutex
 	exportWG sync.WaitGroup

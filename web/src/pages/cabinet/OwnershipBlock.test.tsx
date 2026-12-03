@@ -111,6 +111,27 @@ describe('Ownership documents in My home', () => {
     expect(callsTo(calls, 'POST /me/property/submissions')).toHaveLength(0)
   })
 
+  it('sends a power of attorney with the attestation the representative confirmed', async () => {
+    const { calls } = mockApi(routes([premise({ records: [], summary: null })], {
+      'GET /me/attestations/property.verification': { body: { documentId: 31, version: 1, html: '<p>Довіритель погодився.</p>' } },
+      'POST /me/property/submissions': { status: 201, body: rec({ kind: 'poa', state: 'pending' }) },
+    }))
+    const { user } = renderApp('/my')
+    await user.click(await screen.findByTestId('submit-documents'))
+    const form = await screen.findByTestId('submit-modal')
+    await user.click(within(form).getByRole('radio', { name: p.form.kindPoa }))
+    await user.type(within(form).getByRole('textbox', { name: new RegExp(p.form.grantor) }), 'Іван Зразок')
+    await user.upload(form.querySelector('input[type=file]') as HTMLInputElement, [pdf('poa.pdf')])
+    await user.click(within(form).getByTestId('submit-send'))
+    expect(callsTo(calls, 'POST /me/property/submissions')).toHaveLength(0)
+    await user.click(await within(form).findByRole('checkbox', { name: p.form.attest }))
+    await user.click(within(form).getByTestId('submit-send'))
+    await waitFor(() => expect(callsTo(calls, 'POST /me/property/submissions')).toHaveLength(1))
+    const body = callsTo(calls, 'POST /me/property/submissions')[0].body as FormData
+    expect(body.get('attestationDocumentId')).toBe('31')
+    expect(body.get('grantor')).toBe('Іван Зразок')
+  })
+
   it('stops offering more files after five', async () => {
     mockApi(routes([premise({ records: [], summary: null })]))
     const { user } = renderApp('/my')

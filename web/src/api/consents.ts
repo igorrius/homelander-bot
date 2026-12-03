@@ -70,3 +70,21 @@ export function useWithdrawConsent() {
 export function consentRequired(err: unknown): string | null {
   return err instanceof ApiError && err.code === 'consent_required' ? (err.details.purpose ?? null) : null
 }
+
+/** What a person confirms before entering someone else's data for a purpose; null when the rules have no such text. */
+export function useAttestation(purpose: string, lang: string, enabled = true) {
+  return useQuery({
+    queryKey: ['me', 'attestations', purpose, lang] as const,
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      try {
+        return await api<{ documentId: number; version: number; html: string }>(
+          `/me/attestations/${encodeURIComponent(purpose)}?lang=${encodeURIComponent(lang)}`)
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return null
+        throw err
+      }
+    },
+  })
+}

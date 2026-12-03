@@ -283,6 +283,7 @@ type demoFile struct {
 
 // submit sends a resident's ownership documents from the cabinet; it returns the new record's id.
 func (s *seeder) submit(cookie string, fields map[string]string, files ...demoFile) int64 {
+	s.agree(cookie, "property.verification")
 	if s.err != nil {
 		return 0
 	}

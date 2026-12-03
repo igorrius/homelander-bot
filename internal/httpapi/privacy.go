@@ -21,6 +21,19 @@ func registerPrivacyPublic(h handlerCtx) {
 	m.Handle("GET /api/v1/me/consents/{purpose}", RequireUser(http.HandlerFunc(h.myConsent)))
 	m.Handle("POST /api/v1/me/consents", RequireUser(http.HandlerFunc(h.giveConsent)))
 	m.Handle("DELETE /api/v1/me/consents/{purpose}", RequireUser(http.HandlerFunc(h.withdrawConsent)))
+	m.Handle("GET /api/v1/me/attestations/{purpose}", RequireUser(http.HandlerFunc(h.attestationText)))
+}
+
+// attestationText is what a person confirms before entering someone else's data for a purpose;
+// 404 when the rules have no such text.
+func (h handlerCtx) attestationText(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	d, err := h.api.Privacy.Text(r.Context(), domain.DocAttestation, r.PathValue("purpose"), h.userLang(r, u))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"documentId": d.ID, "version": d.Version, "html": pagemd.Render(d.Body).HTML})
 }
 
 // registrationConsent returns the membership consent text the registration form shows, or

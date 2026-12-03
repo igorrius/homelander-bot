@@ -52,6 +52,9 @@ type SubmissionInput struct {
 	Grantor      string
 	Scope        string
 	Files        []SubmissionFile
+	// AttestationDocumentID is the attestation text the representative confirmed: that they may pass on
+	// the grantor's data. Needed for a power of attorney while the rules have such a text.
+	AttestationDocumentID int64
 }
 
 // MyRecord is a record as its resident sees it: exactly one of Ownership and POA is set.
@@ -204,6 +207,18 @@ func (s *PropertyService) Submit(ctx context.Context, userID int64, in Submissio
 	if err := v.err(); err != nil {
 		return MyRecord{}, err
 	}
+	if s.Privacy != nil {
+		if err := s.Privacy.Require(ctx, userID, PurposePropertyVerification, u.Locale); err != nil {
+			return MyRecord{}, err
+		}
+		if in.Kind == SubmitPOA && in.AttestationDocumentID == 0 {
+			if _, err := s.Privacy.Text(ctx, DocAttestation, PurposePropertyVerification, u.Locale); err == nil {
+				return MyRecord{}, &ValidationError{Fields: map[string]string{"attestation": "required"}}
+			} else if !errors.Is(err, ErrNotFound) {
+				return MyRecord{}, err
+			}
+		}
+	}
 	if !s.allowSubmit(userID) {
 		return MyRecord{}, ErrRateLimited
 	}
@@ -232,6 +247,16 @@ func (s *PropertyService) Submit(ctx context.Context, userID int64, in Submissio
 				return err
 			}
 			up.POAIDs = []int64{p.ID}
+			if s.Privacy != nil && in.AttestationDocumentID != 0 {
+				_, err := s.Privacy.Attest(ctx, AttestInput{Purpose: PurposePropertyVerification, UserID: u.ID, DocumentID: in.AttestationDocumentID,
+					Target: "poa:" + strconv.FormatInt(p.ID, 10), Via: ViaWeb}, a)
+				var ve *ValidationError
+				if errors.As(err, &ve) {
+					return &ValidationError{Fields: map[string]string{"attestation": ve.Fields["document"]}}
+				} else if err != nil {
+					return err
+				}
+			}
 		}
 		for _, f := range in.Files {
 			up.PremiseID, up.Kind, up.FileName, up.Data = in.PremiseID, in.DocumentKind, f.Name, f.Data
