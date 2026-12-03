@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Акумулятор та інвертор для світла в підʼїздах</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans", "Inter", system-ui, sans-serif; color: #212529; background: #fff; }
+  .page { width: 794px; height: 1123px; padding: 48px 56px 40px; display: flex; flex-direction: column; }
+  .kicker { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: #0ca678; font-weight: 700; }
+  h1 { font-size: 40px; line-height: 1.1; margin: 10px 0 6px; }
+  .sub { color: #5c636a; font-size: 16px; }
+  .hero { display: flex; gap: 36px; align-items: center; margin: 34px 0 24px; }
+  .ring { position: relative; width: 260px; height: 260px; flex: none; }
+  .ring .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring .pct { font-size: 64px; font-weight: 800; color: #0ca678; line-height: 1; }
+  .ring .lbl { font-size: 15px; color: #5c636a; margin-top: 6px; }
+  .big { font-size: 30px; font-weight: 800; }
+  .big small { font-size: 18px; font-weight: 600; color: #5c636a; }
+  .legend { list-style: none; padding: 0; margin: 14px 0 0; font-size: 15px; }
+  .legend li { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 26px; }
+  .kpi { background: #f8f9fa; border-radius: 12px; padding: 14px 16px; }
+  .kpi b { display: block; font-size: 24px; }
+  .kpi span { font-size: 13px; color: #5c636a; }
+  h2 { font-size: 20px; margin: 0 0 12px; }
+  .bar { margin: 10px 0 14px; }
+  .bar .row { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 5px; }
+  .track { height: 16px; background: #e9ecef; border-radius: 8px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 8px; }
+  .lead { display: inline-block; background: #0ca678; color: #fff; font-size: 12px; font-weight: 700; border-radius: 10px; padding: 2px 8px; margin-left: 8px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+  .exp { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+  .exp li { display: flex; gap: 12px; justify-content: space-between; white-space: normal; border-bottom: 1px solid #dee2e6; padding: 7px 0; }
+  .note { font-size: 13px; color: #5c636a; margin-top: 18px; }
+  .cta { margin-top: auto; background: #e6fcf5; border-radius: 12px; padding: 16px 20px; font-size: 17px; }
+  footer { display: flex; justify-content: space-between; font-size: 12px; color: #868e96; margin-top: 16px; }
+  footer a { color: #228be6; text-decoration: none; font-weight: 600; }
+  .exp li b { white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="kicker">Липовий квартал · Проєкт громади</div>
+  <h1>Акумулятор та інвертор для світла в підʼїздах</h1>
+  <div class="sub">Будинок 1 · Виконання · Етапи: виконано 1 з 2</div>
+
+  <div class="hero">
+    <div class="ring">
+      <!-- Donut: від приміщень 8&nbsp;000, інші джерела 9&nbsp;000, ще зібрати 8&nbsp;000 (усього 25&nbsp;000&nbsp;грн) -->
+      <svg viewBox="0 0 260 260" width="260" height="260">
+        <g transform="rotate(-90 130 130)" fill="none" stroke-width="30">
+          <circle cx="130" cy="130" r="110" stroke="#e9ecef"/>
+          <circle cx="130" cy="130" r="110" stroke="#0ca678" stroke-dasharray="221.17 691.15"/>
+          <circle cx="130" cy="130" r="110" stroke="#228be6" stroke-dasharray="248.81 691.15" stroke-dashoffset="-221.17"/>
+        </g>
+      </svg>
+      <div class="c"><div class="pct">68%</div><div class="lbl">зібрано</div></div>
+    </div>
+    <div>
+      <div class="big">17&nbsp;000&nbsp;грн <small>з 25&nbsp;000&nbsp;грн</small></div>
+      <ul class="legend">
+        <li><i class="sw" style="background:#0ca678"></i>Від приміщень — 8&nbsp;000&nbsp;грн</li>
+        <li><i class="sw" style="background:#228be6"></i>Інші джерела — 9&nbsp;000&nbsp;грн</li>
+        <li><i class="sw" style="background:#e9ecef"></i>Ще зібрати — 8&nbsp;000&nbsp;грн</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><b>12 з 50</b><span>приміщень долучилися (24%)</span></div>
+    <div class="kpi"><b>5&nbsp;000&nbsp;грн</b><span>з 13&nbsp;000&nbsp;грн на проводку в підʼїздах (38%)</span></div>
+    <div class="kpi"><b>12&nbsp;250&nbsp;грн</b><span>витрачено</span></div>
+  </div>
+
+  <div class="cols">
+    <div>
+      <h2>Хто долучився: за будинками</h2>
+      <div class="bar">
+        <div class="row"><span>Будинок 1</span><span>24% · 8&nbsp;000&nbsp;грн</span></div>
+        <div class="track"><div class="fill" style="width:24%;background:#0ca678"></div></div>
+        <div class="row" style="margin-top:4px;color:#5c636a;font-size:13px"><span>12 з 50 приміщень</span></div>
+      </div>
+      <h2 style="margin-top:22px">Етапи</h2>
+      <div class="bar">
+        <div class="row"><span>Акумулятор та інвертор</span><span>12&nbsp;000 з 12&nbsp;000&nbsp;грн · Готово</span></div>
+        <div class="track"><div class="fill" style="width:100%;background:#0ca678"></div></div>
+      </div>
+      <div class="bar">
+        <div class="row"><span>Проводка в підʼїздах</span><span>5&nbsp;000 з 13&nbsp;000&nbsp;грн · збираємо</span></div>
+        <div class="track"><div class="fill" style="width:38%;background:#228be6"></div></div>
+      </div>
+    </div>
+    <div>
+      <h2>Витрати</h2>
+      <ul class="exp">
+        <li><span>Акумулятор LiFePO4&nbsp;200 А·год · 05.11.2026</span><b>9&nbsp;000&nbsp;грн</b></li>
+        <li><span>Інвертор 3 кВт · 06.11.2026</span><b>2&nbsp;800&nbsp;грн</b></li>
+        <li><span>Кабель і автомати · 30.11.2026</span><b>450&nbsp;грн</b></li>
+      </ul>
+      <p class="note">Котрі приміщення долучилися, тут немає: у проєкті вимкнено «Показувати, які приміщення внесли» (відкритий збір).</p>
+    </div>
+  </div>
+
+  <div class="cta">Зараз збираємо на <b>проводку в підʼїздах</b>: залишилося зібрати 8&nbsp;000&nbsp;грн із 13&nbsp;000&nbsp;грн.</div>
+
+  <footer>
+    <span>Станом на 4 грудня 2026, 00:38</span>
+    <a href="https://github.com/igorrius/homelander-bot" target="_blank" rel="noopener">Powered by Homelander · github.com/igorrius/homelander-bot</a>
+  </footer>
+</div>
+</body>
+</html>
