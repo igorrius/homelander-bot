@@ -433,6 +433,22 @@ describe('A project without money', () => {
     await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5')[1]?.body).toEqual({ collectionOn: true }))
   })
 
+  it('shows an admin a fresh draft without money: no contributions, no counted premises, no money card', async () => {
+    const draft = cleanup({ published: false, status: 'idea', progress: null, progressPercent: null, team: [],
+      can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true } })
+    mockApi(cabinet({ 'GET /projects/5': { body: draft } }))
+    const { user } = renderApp('/my/projects/5')
+    expect(await screen.findByText(uk.projects.draft)).toBeInTheDocument()
+    expect(screen.queryByTestId('collection-card')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('project-progress')).not.toBeInTheDocument()
+    for (const w of moneyTexts) expect(document.body).not.toHaveTextContent(w)
+    await user.click(screen.getByTestId('manage'))
+    expect(await screen.findByTestId('manage-money')).toBeInTheDocument()
+    expect(screen.queryByText(uk.manage.contributions.title)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('counted')).not.toBeInTheDocument()
+    for (const w of ['Зібрано', 'Долучилися', uk.manage.contributions.record]) expect(document.body).not.toHaveTextContent(w)
+  })
+
   it('shows the money fields once the collection is on', async () => {
     const lead = project({ stages: [], collection: { target: 4800000, open: true, suggest: 'area' },
       can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: false } })

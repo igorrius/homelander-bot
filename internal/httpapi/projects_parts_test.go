@@ -57,7 +57,8 @@ func TestProjectsWithoutMoney(t *testing.T) {
 		}
 		noMoney(t, name, r.Body.String())
 		p := r.json()
-		if p["totals"] != nil || p["openCollection"] != nil || p["collectionOn"] != false || len(p["payWays"].([]any)) != 0 || p["can"].(map[string]any)["money"] != false {
+		if p["totals"] != nil || p["openCollection"] != nil || p["collectionOn"] != false || len(p["payWays"].([]any)) != 0 || p["can"].(map[string]any)["money"] != false ||
+			p["can"].(map[string]any)["seeMoney"] != false || p["counted"] != nil {
 			t.Errorf("%s view = %v", name, p)
 		}
 		noMoney(t, name+" list", rg.do("GET", "/api/v1/projects?tab=active", nil, tok, "").Body.String())

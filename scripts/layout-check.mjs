@@ -346,6 +346,8 @@ async function shotsFor(demo, lang) {
     { name: 'cabinet-manage-work', who: 'resident', path: `/my/projects/${cameras.id}/manage` },
     { name: 'cabinet-manage-admin', who: 'admin', path: `/my/projects/${cameras.id}/manage` },
     { name: 'cabinet-manage-draft', who: 'admin', path: `/my/projects/${barrier.id}/manage` },
+    // A fresh draft without money, as the admin previews it (badges Draft, Idea, Manage): no money card.
+    { name: 'cabinet-project-draft', who: 'admin', path: `/my/projects/${barrier.id}` },
     { name: 'cabinet-stage-new', who: 'resident', path: `/my/projects/${battery.id}/manage`, popover: true,
       act2: async (page) => {
         await page.getByTestId('add-stage').click()
