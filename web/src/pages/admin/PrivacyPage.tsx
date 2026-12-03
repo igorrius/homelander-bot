@@ -79,6 +79,18 @@ function Status({ data }: { data: PrivacyAdmin }) {
   )
 }
 
+/** Where backups leave the server: the admin says in the rules whether that country needs consent. */
+function Offsite({ data }: { data: PrivacyAdmin }) {
+  const { t } = useTranslation()
+  return (
+    <Text size="sm" c="dimmed" data-testid="privacy-offsite">
+      {data.offsite
+        ? t('admin.privacy.offsite', { host: data.offsite.host, region: data.offsite.region || t('admin.privacy.offsiteNoRegion') })
+        : t('admin.privacy.offsiteNone')}
+    </Text>
+  )
+}
+
 /** Fills a draft from a country pack. */
 function Fill({ data }: { data: PrivacyAdmin }) {
   const { t } = useTranslation()
@@ -381,6 +393,7 @@ export function PrivacyPage() {
     <Stack>
       <PageHeader icon={IconShieldLock} title={t('admin.privacy.title')} description={t('admin.privacy.description')} />
       <Status data={data} />
+      <Offsite data={data} />
       {data.draft && <Alert color="blue">{t('admin.privacy.draftOpen')}</Alert>}
       <Fill key={`fill|${formKey}`} data={data} />
       <RulesEditor key={`rules|${formKey}`} data={data} />

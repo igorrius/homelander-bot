@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -112,6 +113,12 @@ func registerPrivacyAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["POST /api/v1/admin/users/{id}/consents/paper"] = h.paperConsent
 }
 
+// offsiteDTO is the S3 storage backups go to: the host and region, which say the country they are kept in.
+type offsiteDTO struct {
+	Host   string `json:"host"`
+	Region string `json:"region"`
+}
+
 type rulesetDTO struct {
 	Version     int                `json:"version"`
 	SourcePack  string             `json:"sourcePack"`
@@ -196,8 +203,17 @@ func (h handlerCtx) privacyAdmin(w http.ResponseWriter, r *http.Request) {
 		Purposes    []purposeDTO `json:"purposes"`
 		Texts       []textDTO    `json:"texts"`
 		PolicyURL   string       `json:"policyUrl"`
+		// Offsite is where backups are copied off the server (nil: nowhere), for the transfer rules.
+		Offsite *offsiteDTO `json:"offsite"`
 	}{Configured: v.Configured, Ruleset: h.toRuleset(r, n, v.Ruleset), DefaultPack: p.DefaultPack,
 		Categories: privacy.Categories, PolicyURL: domain.PolicyPath, Packs: []packDTO{}, Purposes: []purposeDTO{}, Texts: []textDTO{}}
+	if h.api.Backups != nil && h.api.Backups.S3 != nil {
+		o := offsiteDTO{Region: h.api.Backups.S3.Region}
+		if u, err := url.Parse(h.api.Backups.S3.Endpoint); err == nil {
+			o.Host = u.Hostname()
+		}
+		out.Offsite = &o
+	}
 	if v.Draft != nil {
 		d := h.toRuleset(r, n, *v.Draft)
 		out.Draft = &d

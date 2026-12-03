@@ -193,7 +193,8 @@
   "pages": {
     "openRules": "📜 Open the rules",
     "rules": {
-      "message": "📜 Chat rules: {{.Title}}"
+      "message": "📜 Chat rules: {{.Title}}",
+      "privacy": "🔒 How the chat handles its members' data (moderation, violations): {{.URL}}"
     }
   },
   "polls": {
@@ -240,7 +241,8 @@
       "toastSame": "Your vote did not change",
       "toastChanged": "The apartment's vote was just changed",
       "toastPick": "Choose at least one answer",
-      "flatVoted": "✅ The apartment voted: «{{.Answer}}» ({{.Name}}, {{.At}})."
+      "flatVoted": "✅ The apartment voted: «{{.Answer}}» ({{.Name}}, {{.At}}).",
+      "consentFirst": "This is an open vote: first agree to show your flat's answer — I've sent you the consent text."
     },
     "reminder": "⏰ The poll ends {{.Until}} and your apartment has not voted yet.",
     "reminderPerson": "⏰ The poll ends {{.Until}} and you have not voted yet.",

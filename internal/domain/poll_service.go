@@ -83,6 +83,9 @@ type PollService struct {
 	// Location is the time zone dates are shown in Telegram; nil = the
 	// process's (TZ).
 	Location *time.Location
+	// Privacy asks a voter for consent before an open vote shows their flat's answer, where the
+	// rules want it; nil asks nothing.
+	Privacy *PrivacyService
 }
 
 // Def is the polls module's registry entry.
@@ -745,6 +748,15 @@ func (s *PollService) Cast(ctx context.Context, pollID, userID int64, unit PollU
 		}
 		if !p.AcceptsVotes(s.Now()) {
 			return ErrPollClosed
+		}
+		if p.OpenVote && s.Privacy != nil {
+			u, err := s.R.Users.Get(ctx, userID)
+			if err != nil {
+				return err
+			}
+			if err := s.Privacy.Require(ctx, userID, PurposeOpenVote, u.Locale); err != nil {
+				return err
+			}
 		}
 		units, err := s.Eligible(ctx, p, userID)
 		if err != nil {

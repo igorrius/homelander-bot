@@ -37,6 +37,7 @@ function view(over: Partial<PrivacyAdmin> = {}): PrivacyAdmin {
     purposes: [{ code: 'users.account', category: 'account', title: 'Участь у громаді', optional: false, thirdParty: false, rule: rules.categories.account, draftRule: null }],
     texts: [{ kind: 'consent', purpose: 'users.account', locale: 'uk', current: { id: 3, version: 1, body: 'Я погоджуюсь.', edited: false, material: false, publishedAt: '2026-12-01T10:00:00Z' }, draft: null }],
     policyUrl: '/p/privacy',
+    offsite: null,
     ...over,
   }
 }
@@ -54,6 +55,12 @@ describe('PrivacyPage', () => {
     expect(screen.getByRole('link', { name: 'Закон про захист персональних даних' })).toBeInTheDocument()
     // Without a draft the rules are read-only.
     expect(screen.getByRole('textbox', { name: new RegExp(uk.admin.privacy.controller.contact) })).toBeDisabled()
+  })
+
+  it('says where backups leave the server', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/privacy': { body: view({ offsite: { host: 's3.example.net', region: 'eu-central-1' } }) } })
+    renderApp('/admin/privacy')
+    expect(await screen.findByTestId('privacy-offsite')).toHaveTextContent('s3.example.net, регіон eu-central-1')
   })
 
   it('fills a draft for Ukraine', async () => {

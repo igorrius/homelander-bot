@@ -313,8 +313,8 @@ export function useVote(id: number) {
       const conflict = (data as { conflict?: UnitBallot } | null)?.conflict
       if (res.status === 409 && conflict) throw new VoteConflict(conflict)
       if (!res.ok) {
-        const e = (data as { error?: { code?: string; fields?: Record<string, string> } } | null)?.error
-        throw new ApiError(res.status, e?.code ?? 'unknown', e?.fields ?? {})
+        const e = (data as { error?: { code?: string; fields?: Record<string, string>; details?: Record<string, string> } } | null)?.error
+        throw new ApiError(res.status, e?.code ?? 'unknown', e?.fields ?? {}, e?.details ?? {})
       }
       return data as UnitBallot
     },

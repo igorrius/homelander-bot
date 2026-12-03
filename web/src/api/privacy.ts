@@ -58,6 +58,8 @@ export type PrivacyAdmin = {
   purposes: PrivacyPurpose[]
   texts: PrivacyText[]
   policyUrl: string
+  /** Where backups are copied off the server; null when nowhere. */
+  offsite: { host: string; region: string } | null
 }
 
 export type ConsentEvent = {

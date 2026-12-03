@@ -1841,7 +1841,10 @@
       "discard": "Discard draft",
       "discardConfirm": "Delete the draft with all its changes?",
       "publish": "Publish",
-      "publishConfirm": "Publish the rules and texts? They apply at once."
+      "publishConfirm": "Publish the rules and texts? They apply at once.",
+      "offsite": "Backups are copied off the server: {{host}}, region {{region}}. If the storage is in another country, check the \"Backups\" rule (the transfer category).",
+      "offsiteNoRegion": "not set",
+      "offsiteNone": "Backups are not copied to S3 storage off the server."
     }
   },
   "notFound": {
@@ -2312,7 +2315,8 @@
       "waiting": "Waiting for your vote",
       "all": "All polls",
       "searchFlat": "Apartment number",
-      "noFlat": "No apartment with this number voted."
+      "noFlat": "No apartment with this number voted.",
+      "openVoteNotice": "This is an open vote: residents will see your flat's answer (no names)."
     },
     "property": {
       "title": "Ownership documents",
