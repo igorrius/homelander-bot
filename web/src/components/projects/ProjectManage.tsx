@@ -16,6 +16,8 @@ import { currencySign, formatMoney, fromMinor, toMinor } from '../../lib/money'
 import { ContributionsBlock } from './ContributionsBlock'
 import { ExpensesBlock } from './ExpensesBlock'
 import { ClosingView, CloseStageModal } from './StageClosing'
+import { FinishHint } from './FinishHint'
+import { StatusMessageBlock } from './StatusMessageBlock'
 
 /** A management card: a title, a hint, the fields and its own Save. */
 function Block({ title, hint, children, testId }: { title: string; hint?: string; children: ReactNode; testId: string }) {
@@ -99,14 +101,7 @@ function StatusBlock({ p }: { p: Project }) {
           onChange={(v) => v && v !== p.status && patch.save({ status: v as ProjectStatus })} />
         <Badge variant="outline" color={p.published ? 'teal' : 'gray'} mb={8}>{t(p.published ? 'manage.status.published' : 'projects.draft')}</Badge>
       </Group>
-      {p.allStagesFinished && (
-        <Alert color="teal">
-          <Group justify="space-between" gap="sm">
-            <Text size="sm">{t('cabinet.projects.allStagesDone')}</Text>
-            <Button size="xs" onClick={() => patch.save({ status: 'done' })}>{t('manage.status.markDone')}</Button>
-          </Group>
-        </Alert>
-      )}
+      <FinishHint p={p} />
       {patch.error && <Alert color="red">{patch.error}</Alert>}
       <ProgressField p={p} />
     </Block>
@@ -449,6 +444,7 @@ export function ProjectManageBlocks({ p }: { p: Project }) {
   return (
     <>
       {p.can.edit && <StatusBlock p={p} />}
+      {p.can.edit && <StatusMessageBlock p={p} />}
       {p.can.seeMoney && <ContributionsBlock p={p} />}
       {(p.can.edit || p.can.expenses || (p.expensesOn && p.can.export)) && <ExpensesBlock p={p} />}
       {p.can.edit && <AboutBlock p={p} />}

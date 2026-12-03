@@ -1766,7 +1766,8 @@
     "collection_off": "The project does not collect money from residents now.",
     "expenses_off": "The project does not keep expenses now.",
     "expense_deleted": "This expense was deleted: it cannot be changed.",
-    "project_has_expenses": "The project has expenses: cancel it instead of deleting."
+    "project_has_expenses": "The project has expenses: cancel it instead of deleting.",
+    "project_draft": "The project is not published yet."
   },
   "validation": {
     "required": "Required",
@@ -1820,7 +1821,8 @@
     "pending": "Contributions are waiting for confirmation: confirm or reject them first",
     "from_stages": "The project has stages: progress comes from them",
     "off": "The project does not collect money: switch the collection on first",
-    "has_expenses": "The stage has expenses: it cannot be deleted"
+    "has_expenses": "The stage has expenses: it cannot be deleted",
+    "no_chats": "No accepted chat or topic has these labels"
   },
   "qr": {
     "title": "QR code"
@@ -2090,7 +2092,8 @@
       "byline": "{{date}} · {{name}}",
       "open": "Open the post",
       "important": "Important",
-      "until": "Until {{date}}"
+      "until": "Until {{date}}",
+      "project": "Project: {{title}}"
     },
     "pages": {
       "title": "Community pages",
@@ -2241,8 +2244,7 @@
         "mine": "You are not in any project’s team"
       },
       "manage": "Manage",
-      "back": "All projects",
-      "allStagesDone": "All stages are finished — mark the project Done?"
+      "back": "All projects"
     },
     "contribute": {
       "title": "I contributed",
@@ -2435,6 +2437,18 @@
     },
     "closing": {
       "by": "Closed: {{by}}"
+    },
+    "updates": {
+      "title": "Updates",
+      "none": "No updates yet.",
+      "write": "Write an update",
+      "hint": "An update is a Feed post about this project: residents see it here and in the Feed, and it goes to the chats of the labels you choose.",
+      "body": "Text",
+      "labels": "Also post to",
+      "labelsHint": "The chats, topics and people with these labels get it in Telegram.",
+      "important": "Important",
+      "importantHint": "Starts with ⚠️ and is pinned in the chats, as an important Feed post.",
+      "publish": "Publish"
     }
   },
   "manage": {
@@ -2447,7 +2461,6 @@
       "hint": "Set by hand, in any direction. Done and Cancelled lock the project for the team.",
       "label": "Project status",
       "published": "Published",
-      "markDone": "Mark Done",
       "progress": "Done, %",
       "progressHint": "Optional: how much of the work is done. Empty shows the status alone.",
       "progressStages": "Progress comes from the stages: {{done}} of {{total}} done.",
@@ -2643,6 +2656,33 @@
         "too_many": "Too many files",
         "required": "The file is empty"
       }
+    },
+    "telegram": {
+      "title": "Status in the chats",
+      "hint": "A message about the project in the Telegram chats of the labels you choose. It updates itself as the work and the numbers change; when the project is Done or Cancelled it shows the result and is unpinned.",
+      "labels": "Announce to",
+      "labelsHint": "The chats and topics with these labels get the status message. People who carry a label get nothing.",
+      "noLabels": "No labels yet: an admin creates them in Telegram → Labels.",
+      "saveLabels": "Save labels",
+      "preview": "How it looks now",
+      "posted": "Posted {{date}} by {{name}} · chats: {{count}}",
+      "pinned": "Pinned",
+      "finalBadge": "Final state",
+      "never": "Not posted yet.",
+      "pin": "Pin it in the chats",
+      "pinHint": "Silently, without a notification. It is unpinned when the project is finished or the status is posted again.",
+      "needLabels": "Choose the labels and save them first.",
+      "post": "Post status to chats",
+      "repost": "Post again",
+      "postConfirm": "Post the status message to the chats of the chosen labels?",
+      "repostConfirm": "Post the status again? The message posted earlier is marked out of date in the chats and unpinned.",
+      "sent": "Sent to chats: {{count}}.",
+      "draft": "Publish the project to post its status.",
+      "finished": "The project is finished: its message in the chats shows the result. To tell the chats more, write an update."
+    },
+    "finish": {
+      "hint": "All stages are done — finish the project?",
+      "button": "Finish the project"
     }
   }
 }
