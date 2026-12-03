@@ -809,7 +809,7 @@ func (s *PrivacyService) OnCommand(ctx context.Context, messenger, fromExternalI
 	return err == nil, err
 }
 
-// InMenu: /privacy is always in the bot's menu.
+// InMenu reports that /privacy is always in the bot's menu.
 func (s *PrivacyService) InMenu(context.Context) bool { return s.Notifier != nil }
 
 // askButton shows the consent text of a purpose with "I agree" under the /privacy list.
