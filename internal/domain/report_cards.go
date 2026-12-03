@@ -61,9 +61,6 @@ func cardKind(k ReportKind) bool {
 	return k == ReportPoll || k == ReportProject || k == ReportRegister || k == ReportCoverage
 }
 
-// communityKind says whether the kind is about the whole community (the labels are picked when posting).
-func communityKind(k ReportKind) bool { return k == ReportRegister || k == ReportCoverage }
-
 // ReportCards posts report cards to chats and answers the bot's report buttons.
 type ReportCards struct {
 	R         Repos
