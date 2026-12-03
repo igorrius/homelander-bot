@@ -374,7 +374,7 @@ func TestPollReportUsesKeptUnits(t *testing.T) {
 		t.Fatalf("before %+v, after %+v, notes %v", rankRows(before), rankRows(after), after.Notes)
 	}
 	// A poll closed before the units were kept uses today's residents and says so.
-	if _, err := s.db.DB.Exec(`UPDATE polls SET eligible_kept = 0 WHERE id = ?`, poll.ID); err != nil {
+	if _, err := s.db.Exec(`UPDATE polls SET eligible_kept = 0 WHERE id = ?`, poll.ID); err != nil {
 		t.Fatal(err)
 	}
 	legacy := s.report(poll, domain.ReportClosed)
