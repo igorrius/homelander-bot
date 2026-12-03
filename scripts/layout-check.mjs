@@ -326,7 +326,31 @@ async function shotsFor(demo, lang) {
         await page.waitForTimeout(300)
       } },
     { name: 'admin-projects-settings', who: 'admin', path: '/admin/modules/projects/settings' },
+    // An admin manages every project in the admin panel (owner, 2026-12-03): the full management with money
+    // (the battery, two stages; the cameras, one collection), without money (the clean-up), a draft, the queue.
     { name: 'admin-project', who: 'admin', path: `/admin/modules/projects/${battery.id}` },
+    { name: 'admin-project-cameras', who: 'admin', path: `/admin/modules/projects/${cameras.id}` },
+    { name: 'admin-projects-queue', who: 'admin', path: '/admin/modules/projects?tab=queue' },
+    { name: 'admin-record', who: 'admin', path: `/admin/modules/projects/${battery.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('record-contribution').click()
+        await page.getByTestId('record-modal').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'admin-history', who: 'admin', path: `/admin/modules/projects/${cameras.id}`, popover: true,
+      act2: async (page) => {
+        const block = page.getByTestId('manage-contributions')
+        await block.getByText(/^(Усі|All)$/).click()
+        await block.getByRole('button', { name: /^(Історія|History)$/ }).first().click()
+        await page.getByTestId('history').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'admin-stage-new', who: 'admin', path: `/admin/modules/projects/${battery.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('add-stage').click()
+        await page.getByRole('dialog').waitFor()
+        await page.waitForTimeout(300)
+      } },
     { name: 'admin-project-draft', who: 'admin', path: `/admin/modules/projects/${barrier.id}` },
     { name: 'admin-project-delete', who: 'admin', path: `/admin/modules/projects/${cameras.id}`, popover: true,
       act2: async (page) => {
@@ -344,10 +368,8 @@ async function shotsFor(demo, lang) {
     { name: 'admin-project-nomoney', who: 'admin', path: `/admin/modules/projects/${cleanup.id}` },
     { name: 'cabinet-manage-lead', who: 'resident', path: `/my/projects/${battery.id}/manage` },
     { name: 'cabinet-manage-work', who: 'resident', path: `/my/projects/${cameras.id}/manage` },
-    { name: 'cabinet-manage-admin', who: 'admin', path: `/my/projects/${cameras.id}/manage` },
-    { name: 'cabinet-manage-draft', who: 'admin', path: `/my/projects/${barrier.id}/manage` },
-    // A fresh draft without money, as the admin previews it (badges Draft, Idea, Manage): no money card.
-    { name: 'cabinet-project-draft', who: 'admin', path: `/my/projects/${barrier.id}` },
+    // In the cabinet an admin outside the team sees the project as a resident: no Manage.
+    { name: 'cabinet-project-admin', who: 'admin', path: `/my/projects/${cameras.id}` },
     { name: 'cabinet-stage-new', who: 'resident', path: `/my/projects/${battery.id}/manage`, popover: true,
       act2: async (page) => {
         await page.getByTestId('add-stage').click()
@@ -388,7 +410,7 @@ async function shotsFor(demo, lang) {
         await modal.getByText(/^(Інше джерело|Another source)$/).click()
         await page.waitForTimeout(300)
       } },
-    { name: 'cabinet-history', who: 'admin', path: `/my/projects/${cameras.id}/manage`, popover: true,
+    { name: 'cabinet-history', who: 'resident', path: `/my/projects/${battery.id}/manage`, popover: true,
       act2: async (page) => {
         const block = page.getByTestId('manage-contributions')
         await block.getByText(/^(Усі|All)$/).click()
