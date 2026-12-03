@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"fmt"
+	"slices"
 )
 
 // ErrProjectFinished says the project is Done or Cancelled, so only an admin may change it (§4.1).
@@ -147,4 +148,53 @@ func (s *ProjectService) authorize(ctx context.Context, id int64, u User, op Pro
 		return p, a, err
 	}
 	return p, a, a.Can(p, op)
+}
+
+// ReportLevels are the levels of the project's report the person may get (reports design §6): none for a draft or
+// someone who cannot see the project; the open level for everyone who sees it (residents, the Work tick); the
+// closed level too for admins and the Money and Project team, finished projects included.
+func (a ProjectAccess) ReportLevels(p Project) []ReportLevel {
+	if !p.Published() || !a.CanView(p) {
+		return nil
+	}
+	if a.UserID != 0 && a.SeesMoney(p) {
+		return []ReportLevel{ReportOpen, ReportClosed}
+	}
+	return []ReportLevel{ReportOpen}
+}
+
+// ReportFormats are the files of the report the person may get: admins every one (the PNG card is for chats);
+// the Money and Project team the PDF, the CSV and the SVG preview; everyone else the PDF. Without the collection
+// the report (the progress report) has no per-flat table, so no CSV.
+func (a ProjectAccess) ReportFormats(p Project) []string {
+	var out []string
+	switch levels := a.ReportLevels(p); {
+	case len(levels) == 0:
+		return nil
+	case a.Admin:
+		out = []string{"svg", "pdf", "png", "csv"}
+	case len(levels) > 1:
+		out = []string{"svg", "pdf", "csv"}
+	default:
+		return []string{"pdf"}
+	}
+	if !p.CollectionOn {
+		out = out[:len(out)-1]
+	}
+	return out
+}
+
+// CanReport returns nil when the person may get the project's report at level as format: ErrNotFound when they
+// may not see the project, ErrProjectDraft for a draft, ErrForbidden for a level or file that is not theirs.
+func (a ProjectAccess) CanReport(p Project, level ReportLevel, format string) error {
+	if !a.CanView(p) {
+		return ErrNotFound
+	}
+	if !p.Published() {
+		return ErrProjectDraft
+	}
+	if !slices.Contains(a.ReportLevels(p), level) || !slices.Contains(a.ReportFormats(p), format) {
+		return ErrForbidden
+	}
+	return nil
 }

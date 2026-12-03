@@ -107,6 +107,18 @@ func TestContributionsRoundTrip(t *testing.T) {
 	if who, _ := cr.Contributors(ctx, p.ID); !reflect.DeepEqual(who, []int64{a1.ID, a2.ID, b1.ID}) {
 		t.Errorf("Contributors = %v", who)
 	}
+	// The project report's reads: the premises in scope, each premise's money per stage (other sources left out).
+	if ids, err := cr.CountedPremises(ctx, q); err != nil || !reflect.DeepEqual(ids, []int64{a1.ID, a2.ID, a3.ID, a4.ID}) {
+		t.Errorf("CountedPremises = %v, %v", ids, err)
+	}
+	wantMoney := []domain.PremiseStageMoney{
+		{PremiseID: a1.ID, StageID: st1.ID, Confirmed: 60000},
+		{PremiseID: a2.ID, StageID: st2.ID, Confirmed: 30000, Pending: 1234},
+		{PremiseID: b1.ID, StageID: st2.ID, Confirmed: 7000},
+	}
+	if pm, err := cr.PremiseMoney(ctx, p.ID); err != nil || !reflect.DeepEqual(pm, wantMoney) {
+		t.Errorf("PremiseMoney = %+v, %v\nwant %+v", pm, err, wantMoney)
+	}
 
 	// Areas: two of the four counted flats have one.
 	for i, area := range []int64{4550, 6000} {

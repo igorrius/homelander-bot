@@ -111,6 +111,14 @@ type OtherSourceSum struct {
 	Amount  int64
 }
 
+// PremiseStageMoney is one premise's money on one stage: confirmed and pending (the project report, closed level).
+type PremiseStageMoney struct {
+	PremiseID int64
+	StageID   int64
+	Confirmed int64
+	Pending   int64
+}
+
 // ScopeQuery is which premises count for a project (§4.2): its scope and premise types.
 type ScopeQuery struct {
 	Scope       ProjectScope
@@ -172,6 +180,11 @@ type ContributionRepo interface {
 	PremiseTotals(ctx context.Context, projectID int64, premiseIDs []int64) (map[int64]int64, error)
 	// Contributors returns the premises with a confirmed contribution to the project.
 	Contributors(ctx context.Context, projectID int64) ([]int64, error)
+	// CountedPremises returns the ids of the premises that count for q, by id.
+	CountedPremises(ctx context.Context, q ScopeQuery) ([]int64, error)
+	// PremiseMoney returns each premise's confirmed and pending money per stage of a project (other sources left
+	// out), by premise and stage.
+	PremiseMoney(ctx context.Context, projectID int64) ([]PremiseStageMoney, error)
 	// AnonymizeBy takes a resident off the contributions they entered: who entered them, their notes,
 	// and the history's actor and notes. The amounts, days and premises stay for the accounts.
 	AnonymizeBy(ctx context.Context, userID int64) error

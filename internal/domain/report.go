@@ -3,6 +3,7 @@ package domain
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -103,13 +104,29 @@ type Report struct {
 	// Location is the zone Generated is shown in (nil: UTC).
 	Location *time.Location `json:"-"`
 
+	// KPIs are the headline numbers; the PNG card shows the first four, the PDF all.
 	KPIs    []KPI    `json:"kpis,omitempty"`
 	Donut   *Donut   `json:"donut,omitempty"`
 	Ranking *Ranking `json:"ranking,omitempty"`
 	Bars    []Bars   `json:"bars,omitempty"`
 	Grids   []Grid   `json:"grids,omitempty"`
 	Table   *Table   `json:"table,omitempty"`
-	Notes   []string `json:"notes,omitempty"`
+	// Facts are a short list of what the report is about in words (status, dates, spent): beside the donut on the
+	// card, after it in the PDF.
+	Facts *Facts   `json:"facts,omitempty"`
+	Notes []string `json:"notes,omitempty"`
+}
+
+// Facts is a titled list of label–value lines.
+type Facts struct {
+	Title string `json:"title,omitempty"`
+	Rows  []Fact `json:"rows"`
+}
+
+// Fact is one line: "Plan" — "1 Nov 2026 – 31 Jan 2027".
+type Fact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
 }
 
 // KPI is a headline number: "Voted 128 of 200 (64%)".
@@ -123,10 +140,12 @@ type KPI struct {
 // Donut is a ring of parts; the centre shows the first part's share of the
 // total, or Center when set.
 type Donut struct {
-	Title  string      `json:"title,omitempty"`
-	Unit   Unit        `json:"unit,omitempty"`
-	Center string      `json:"center,omitempty"`
-	Parts  []DonutPart `json:"parts"`
+	Title  string `json:"title,omitempty"`
+	Unit   Unit   `json:"unit,omitempty"`
+	Center string `json:"center,omitempty"`
+	// Plain shows the legend in words only, without the values (the centre already says it: "60%").
+	Plain bool        `json:"plain,omitempty"`
+	Parts []DonutPart `json:"parts"`
 }
 
 // DonutPart is one part of a donut.
@@ -201,6 +220,8 @@ type Bar struct {
 	Of    int64  `json:"of,omitempty"`
 	Tone  Tone   `json:"tone"`
 	Note  string `json:"note,omitempty"` // "passed", "Done", …
+	// Text is shown instead of the numbers ("Done 12.11.2026"): a bar that is a state, not an amount.
+	Text string `json:"text,omitempty"`
 }
 
 // Grid is the premises of one house (or the community premises) painted by
@@ -435,6 +456,22 @@ func FormatAmount(lang, currency string, a Amount) string {
 	default:
 		return groupThousands(a.V, lang)
 	}
+}
+
+// SharePercent writes done of of as a whole percent the way every report shows it: rounded, "<1%" for a little
+// more than nothing, ">99%" for a little less than all, "—" when of is 0.
+func SharePercent(done, of float64) string {
+	if of <= 0 {
+		return "—"
+	}
+	p := done / of * 100
+	switch {
+	case done > 0 && p < 1:
+		return "<1%"
+	case done < of && p > 99:
+		return ">99%"
+	}
+	return fmt.Sprintf("%d%%", int(math.Round(p)))
 }
 
 // groupThousands writes 12500 as "12 500" (uk, with a no-break space as

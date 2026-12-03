@@ -20,7 +20,7 @@ type Sample struct {
 }
 
 // Names are the samples in order.
-var Names = []string{"poll", "collection", "large-house", "person-poll", "poll-houses"}
+var Names = []string{"poll", "collection", "large-house", "person-poll", "poll-houses", "progress", "progress-team"}
 
 // All returns every sample in lang ("uk" or "en"), generated at now.
 func All(lang string, now time.Time) []Sample {
@@ -35,6 +35,8 @@ func All(lang string, now time.Time) []Sample {
 		{"large-house", b.largeHouse()},
 		{"person-poll", b.personPoll()},
 		{"poll-houses", b.pollHouses()},
+		{"progress", b.progress()},
+		{"progress-team", b.progressTeam()},
 	}
 }
 
@@ -502,5 +504,41 @@ func (b builder) pollHouses() domain.Report {
 	r.Table = &domain.Table{Columns: []domain.Column{{Title: b.w["col.premise"], Wide: true}, {Title: b.w["col.voted"]},
 		{Title: b.w["col.option"], Wide: true}}, Rows: rows}
 	r.Notes = []string{b.w["poll.note"]}
+	return r
+}
+
+// progress is a project without a collection, at the open level: stages by state as a donut, a bar per stage with
+// its state, and the facts beside them.
+func (b builder) progress() domain.Report {
+	r := b.base(domain.ReportProject, domain.ReportOpen, b.w["pr.title"], b.w["pr.subtitle"])
+	r.Donut = &domain.Donut{Title: b.w["pr.progress"], Center: "50%", Parts: []domain.DonutPart{
+		{Label: b.w["pr.done"], Value: 2, Tone: domain.ToneDone}, {Label: b.w["pr.work"], Value: 1, Tone: domain.TonePartial},
+		{Label: b.w["pr.rest"], Value: 1, Tone: domain.ToneNone},
+	}}
+	r.Bars = []domain.Bars{{Title: b.w["col.byStage"], Rows: []domain.Bar{
+		{Label: b.w["pr.stage1"], Value: 2, Of: 2, Tone: domain.ToneDone, Text: b.w["pr.doneOn1"]},
+		{Label: b.w["pr.stage2"], Value: 2, Of: 2, Tone: domain.ToneDone, Text: b.w["pr.doneOn2"]},
+		{Label: b.w["pr.stage3"], Value: 1, Of: 2, Tone: domain.TonePartial, Text: b.w["pr.inWork"]},
+		{Label: b.w["pr.stage4"], Value: 0, Of: 2, Tone: domain.ToneNone, Text: b.w["pr.idea"]},
+	}}}
+	r.Facts = &domain.Facts{Title: b.w["pr.about"], Rows: []domain.Fact{
+		{Label: b.w["pr.status"], Value: b.w["pr.inWork"]}, {Label: b.w["pr.plan"], Value: b.w["pr.planDays"]},
+		{Label: b.w["pr.spent"], Value: domain.FormatMoney(b.lang, "UAH", 4825000)}, {Label: b.w["pr.update"], Value: b.w["pr.updateDay"]},
+	}}
+	return r
+}
+
+// progressTeam is a project without stages or a collection: the team's percentage as a donut whose legend is in
+// words only, and the facts beside it.
+func (b builder) progressTeam() domain.Report {
+	r := b.base(domain.ReportProject, domain.ReportOpen, b.w["pt.title"], b.w["pt.subtitle"])
+	r.Donut = &domain.Donut{Title: b.w["pr.progress"], Center: "60%", Plain: true, Parts: []domain.DonutPart{
+		{Label: b.w["pt.done"], Value: 60, Tone: domain.ToneDone}, {Label: b.w["pt.left"], Value: 40, Tone: domain.ToneNone},
+	}}
+	r.Facts = &domain.Facts{Title: b.w["pr.about"], Rows: []domain.Fact{
+		{Label: b.w["pr.status"], Value: b.w["pr.inWork"]}, {Label: b.w["pr.plan"], Value: b.w["pt.planDays"]},
+		{Label: b.w["pr.spent"], Value: domain.FormatMoney(b.lang, "UAH", 345000)},
+	}}
+	r.Notes = []string{b.w["pt.note"]}
 	return r
 }

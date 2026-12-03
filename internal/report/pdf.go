@@ -44,7 +44,7 @@ func (d *doc) pages() ([]*sheet, error) {
 	empty := true
 	if len(r.KPIs) > 0 {
 		empty = false
-		f.y = d.kpis(f.cur, margin, f.y, contentW, 4, 17)
+		f.y = d.kpis(f.cur, margin, f.y, contentW, r.KPIs, 4, 17)
 	}
 	if r.Donut != nil {
 		empty = false
@@ -53,6 +53,11 @@ func (d *doc) pages() ([]*sheet, error) {
 	}
 	if err := d.check(); err != nil {
 		return nil, err
+	}
+	if fh := d.factsHeight(f.cur, contentW); fh > 0 {
+		empty = false
+		f.need(fh)
+		f.y = d.facts(f.cur, margin, f.y, contentW) + blockGap
 	}
 	if r.Ranking != nil && len(r.Ranking.Rows) > 0 {
 		empty = false

@@ -10,6 +10,8 @@ import (
 // The card's margins and grid limits.
 const (
 	cardMargin = 9.0
+	// cardKPIs is how many KPIs the card shows: one row.
+	cardKPIs = 4
 	// CardGridLimit is the most premises the card draws as a grid; a larger
 	// scope shows the ranking instead.
 	CardGridLimit = 120
@@ -24,7 +26,8 @@ func (d *doc) card() (*sheet, error) {
 	s.rect(0, 0, cardSize, cardSize, 0, colWhite)
 	x, w := cardMargin, cardSize-2*cardMargin
 	y := d.header(s, x, cardMargin, w, false)
-	y = d.kpis(s, x, y-1, w, 4, 15)
+	// One row of headline numbers: the first cardKPIs; the PDF has them all.
+	y = d.kpis(s, x, y-1, w, d.rep.KPIs[:min(len(d.rep.KPIs), cardKPIs)], cardKPIs, 15)
 	if err := d.check(); err != nil {
 		return nil, err
 	}
@@ -74,6 +77,10 @@ func (d *doc) card() (*sheet, error) {
 	// With a grid, the ranking too when its title and two rows fit under it.
 	if drew && rankingH > 0 && my+rankingH <= bottom {
 		my = d.cardRanking(s, mainX, my, mainW, bottom-my)
+	}
+	// The facts (status, dates, spent) under the rest, when they fit whole.
+	if fh := d.factsHeight(s, mainW); fh > 0 && my+fh <= bottom {
+		my = d.facts(s, mainX, my, mainW)
 	}
 	if my == y && r.Donut == nil && len(r.KPIs) == 0 {
 		s.text(x, y+4, s.face(10, false, colMuted), d.t("report.empty", nil), alignLeft, w)

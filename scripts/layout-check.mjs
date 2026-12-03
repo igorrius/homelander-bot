@@ -402,6 +402,27 @@ async function shotsFor(demo, lang) {
     { name: 'cabinet-project-nomoney', who: 'resident', path: `/my/projects/${cleanup.id}` },
     { name: 'cabinet-manage-nomoney', who: 'resident', path: `/my/projects/${cleanup.id}/manage` },
     { name: 'admin-project-nomoney', who: 'admin', path: `/admin/modules/projects/${cleanup.id}` },
+    // The project report (reports step 2): the admin's Report tab at the closed level, the progress report, and the
+    // team's report in the cabinet (the lead of the battery: level switch, PDF and CSV in a dialog).
+    { name: 'admin-project-report', who: 'admin', path: `/admin/modules/projects/${battery.id}?tab=report`,
+      act2: async (page) => {
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.getByTestId('report-level').locator('label').nth(1).click()
+        await page.waitForTimeout(300)
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.waitForTimeout(500)
+      } },
+    { name: 'admin-project-report-progress', who: 'admin', path: `/admin/modules/projects/${cleanup.id}?tab=report`,
+      act2: async (page) => {
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.waitForTimeout(500)
+      } },
+    { name: 'cabinet-project-report', who: 'resident', path: `/my/projects/${battery.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('project-report-open').click()
+        await page.getByRole('dialog').getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.waitForTimeout(500)
+      } },
     { name: 'cabinet-manage-lead', who: 'resident', path: `/my/projects/${battery.id}/manage` },
     { name: 'cabinet-manage-work', who: 'resident', path: `/my/projects/${cameras.id}/manage` },
     // In the cabinet an admin outside the team sees the project as a resident: no Manage.

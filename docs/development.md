@@ -169,8 +169,21 @@ Reports (#132) are drawn on the server in pure Go, without a browser, so they fi
   `GET /api/v1/polls/{id}/report/pdf?lang=` for residents in scope (`PollService.InReportScope`).
   Renders go into a buffer, so `report.ErrBusy` / `ErrTimeout` answer 503 `report_busy` /
   `report_timeout`; closed-level downloads are audited as `report.exported`.
+- **The project report** is `ProjectService.BuildReport` (`internal/domain/project_report.go`), tested in
+  `project_report_test.go`: the collection report from `ProjectService.detail` (the status message's totals, with
+  `stagesTarget` shared) plus `ContributionRepo.CountedPremises` / `PremiseMoney`, or the progress report when the
+  collection is off. The open level folds small sections, hides a section's sum under three contributors and, while
+  the hidden money would be one or two premises' (total − shown sums), the next smallest shown sum too. Who gets
+  which level and file is `ProjectAccess.ReportLevels` / `ReportFormats` / `CanReport` (`project_perms.go`). HTTP:
+  `GET /{id}/report/{svg|pdf|png|csv}?level=&lang=` under both `/api/v1/admin/projects` and `/api/v1/projects`
+  (the cabinet as `CabinetUser`), one handler; the project DTO's `report` lists the levels and files. The web
+  panel is the shared `components/ReportPanel.tsx` (polls use it too); `components/projects/ProjectReport.tsx` puts
+  it in the admin tab and the cabinet's dialog. The PNG card shows the first four KPIs (`cardKPIs`); percentages in
+  every report come from `domain.SharePercent`. `Report.Facts` (label–value lines) sit beside the donut on the card
+  (under whatever else the right column has, when they fit) and after the donut in the PDF; `Donut.Plain` writes the
+  legend in words only. The progress report uses both (samples `progress`, `progress-team`).
 - **Try it:** `go run ./cmd/homelander report demo --dir /tmp/reports` draws the samples of
-  `internal/report/samples` (a poll, a collection, a 500-premise house, a person-mode poll, a poll over two houses) in UK and
+  `internal/report/samples` (a poll, a collection, a 500-premise house, a person-mode poll, a poll over two houses, two progress reports) in UK and
   EN as PDF, PNG, SVG and CSV. The renderer's tests compare the SVG cards with golden files: after an
   intended change run `go test ./internal/report -update` and look at the demo's PNGs.
 

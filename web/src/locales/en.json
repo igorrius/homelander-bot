@@ -1743,6 +1743,10 @@
         "nobody": "Nobody found",
         "needTick": "Tick at least one permission for every member.",
         "save": "Save the team"
+      },
+      "pageTabs": {
+        "overview": "Overview",
+        "report": "Report"
       }
     },
     "privacy": {
@@ -1916,7 +1920,7 @@
     "project_draft": "The project is not published yet.",
     "report_busy": "The server is drawing another report. Try again in a minute.",
     "report_timeout": "The report took too long to draw. Try again in a minute.",
-    "report_no_table": "This level of the report has no per-premises table: the vote is secret or the results are not shown yet."
+    "report_no_table": "This level of the report has no per-premises table: residents are not shown one (a secret vote, results not shown yet, or the project's \"Show which premises contributed\" is off)."
   },
   "validation": {
     "required": "Required",
@@ -2924,6 +2928,11 @@
       "pdf": "PDF",
       "png": "PNG",
       "csv": "CSV"
+    },
+    "project": {
+      "button": "Report",
+      "title": "Project report",
+      "closedHint": "Everything about the premises: who gave how much, what awaits confirmation, suggested amounts. No names or phones, but not for chats: downloads are written to the log."
     }
   }
 }
