@@ -66,7 +66,8 @@ machine as small as a Raspberry Pi.
   confirms it in the cabinet or with a tap in the bot; everyone sees the totals and a suggested
   amount (never a debt), only the team sees who gave how much. Expenses with receipts (residents see
   what was spent, the lines only when the team shows them), stage closing records with photos and
-  acts, and CSV of contributions and expenses.
+  acts, and CSV of contributions and expenses. A live status message in the chats (edited by the bot
+  as the work and the numbers change, final and unpinned when done) and updates as Feed posts.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site and fill in data. The
   agent writes drafts; an admin publishes.

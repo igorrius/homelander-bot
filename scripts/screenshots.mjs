@@ -169,6 +169,18 @@ const allShots = [
       await page.getByTestId('close-stage-modal').waitFor()
       await page.waitForTimeout(500)
     } },
+  // Step 4: the battery's status message in the chats (Announce to, the preview, the last posting) and its updates.
+  { name: 'admin-project-telegram', path: '/admin/modules/projects/4', who: 'admin', size: desktop,
+    act: async (page) => {
+      await page.getByTestId('status-preview').waitFor()
+      await page.getByTestId('manage-telegram').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 90))
+      await page.waitForTimeout(400)
+    } },
+  { name: 'cabinet-project-updates', path: '/my/projects/4', who: 'resident', size: phone,
+    act: async (page) => {
+      await page.getByTestId('project-updates').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 90))
+      await page.waitForTimeout(400)
+    } },
   { name: 'site-projects', path: '/projects', who: 'guest', size: desktop },
   { name: 'rules', path: '/p/rules', who: 'guest', size: desktop },
   { name: 'cabinet-home', path: '/my', who: 'resident', size: phone },
