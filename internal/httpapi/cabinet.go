@@ -30,6 +30,7 @@ func RegisterCabinet(s *Server, api API) {
 	registerPollsCabinet(h)
 	registerPropertyCabinet(h)
 	registerProjectsCabinet(h)
+	registerProjectsMoney(h)
 }
 
 // authLink spends a login link from the bot and opens a session. Only this
