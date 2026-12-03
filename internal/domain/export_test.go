@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 // SetPenaltyStatsCap changes how many rows penalties.stats keeps and returns
 // a function that puts the limit back.
 func SetPenaltyStatsCap(n int) func() {
@@ -27,3 +29,9 @@ const (
 	StepCancelled = stepCancelled
 	StepStale     = stepStale
 )
+
+// ParseAmountForTest exposes parseAmount with the projects' maximum.
+func ParseAmountForTest(s string) (int64, bool) { return parseAmount(s, maxTarget) }
+
+// ParseDayForTest exposes parseTypedDay.
+func ParseDayForTest(s string, today time.Time) (string, bool) { return parseTypedDay(s, today) }

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
@@ -70,6 +71,8 @@ type ProjectService struct {
 	Messengers Messengers
 	// Feed publishes the project's updates as Feed posts (§9); nil = no updates.
 	Feed *FeedService
+	// dialogMu serialises the bot's dialog steps: an album of photos comes as several updates at once.
+	dialogMu sync.Mutex
 }
 
 // Def is the projects module's registry entry.

@@ -178,8 +178,17 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleStart("poll_", polls)
 	bot.HandleCommand("polls", polls)
 	bot.HandleButtons("prc:", projects, "")
+	bot.HandleButtons("prj:", projects, "")
 	bot.HandleText(projects)
+	bot.HandleFile(projects)
 	bot.HandleStart("project_", projects)
+	bot.HandleCommand("projects", projects)
+	switch api := tgAPI.(type) {
+	case *gotgbot.Bot:
+		bot.SetFiles(telegram.BotFiles{Bot: api})
+	case telegram.Files:
+		bot.SetFiles(api)
+	}
 	projects.BotURL, projects.LoginLink, projects.Messengers, projects.Feed = bot.BotURL, auth.CreateLoginLink, messengers, feed
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	worker.OnSent("poll:", polls.Sent)
@@ -204,7 +213,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	pagesSvc.OnRulesChanged = refreshMenu
 	modules.Changed = func(code string) {
-		if code == domain.PagesCode || code == domain.PollsCode {
+		if code == domain.PagesCode || code == domain.PollsCode || code == domain.ProjectsCode {
 			refreshMenu()
 		}
 	}
