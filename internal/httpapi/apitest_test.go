@@ -113,7 +113,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Limits:  limits, Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://example.com"}
 	catalog := &domain.CatalogService{R: r, Now: clock, Locales: locs, HousesChanged: stock.Refresh}
 	projects := &domain.ProjectService{R: r, Now: clock, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: defLocale,
-		Store: docstore.New(t.TempDir())}
+		Store: docstore.New(t.TempDir()), Notifier: notifier, Feed: feed, BotURL: func() string { return "https://t.me/test_bot" }}
 	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {

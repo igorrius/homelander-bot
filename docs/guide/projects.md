@@ -14,9 +14,10 @@ Projects with who they are for, stages, statuses, [progress](#progress), a team 
 linked polls, the cabinet pages and the public pages, and, for a project that collects money, ways
 to pay and the [collection](#the-collection): "I contributed" from residents, confirmed by the team in the cabinet or with buttons in the bot,
 contributions the team records itself, totals and suggested amounts; [expenses](#expenses) with
-receipts, [closing records](#closing-a-stage) for stages with photos and acts, and
-[CSV](#csv) of contributions and expenses. The status message in the chats comes in a
-[later step](#what-comes-later).
+receipts, [closing records](#closing-a-stage) for stages with photos and acts,
+[CSV](#csv) of contributions and expenses, the live [status message in the chats](#status-message),
+[updates](#updates) as Feed posts and the bot's [team notifications](#notifications). `/projects` and
+"I contributed" right in the bot come in a [later step](#what-comes-later).
 :::
 
 ## How a project starts
@@ -136,7 +137,10 @@ A project and each of its stages have one of five statuses:
 
 - Statuses are set by hand, in any direction: a project can go from Execution back to Preparation.
 - Setting a project to **Done** fills **Finished on** with today when it is empty.
-- When every stage is Done or Cancelled, the cabinet suggests marking the project Done.
+- When every stage that is not Cancelled is Done (at least one) and the project is still running, the
+  project's page suggests **All stages are done — finish the project?** with **Finish the project**,
+  which sets the status to Done like the status selector. Only those who may change the status see it:
+  admins in the admin panel and the Project tick in the cabinet; residents and the site never do.
 - A Done or Cancelled project is read-only for the team. An admin can still change it, and
   **Reopen** it from the admin page.
 
@@ -154,7 +158,7 @@ any combination of three ticks:
 
 | Tick | Today they can | Later |
 |---|---|---|
-| **Project** | Change everything of the project: title, summary, description, cover, dates, who it is for, premise types, stages, progress, the [parts](#parts) (switching the collection and expenses on and off), the collection's settings and ways to pay, switches, the site page, linked polls and the project's status. See who gave how much, without changing it. Record, correct and delete [expenses](#expenses); [close stages](#closing-a-stage); download the [CSV](#csv). | Updates, the status message in chats. |
+| **Project** | Change everything of the project: title, summary, description, cover, dates, who it is for, premise types, stages, progress, the [parts](#parts) (switching the collection and expenses on and off), the collection's settings and ways to pay, switches, the site page, linked polls and the project's status. See who gave how much, without changing it. Record, correct and delete [expenses](#expenses); [close stages](#closing-a-stage); download the [CSV](#csv). Post the [status message](#status-message) to the chats and write [updates](#updates). | The status message and opening the collection from the bot. |
 | **Work** | Change the stages' statuses and [close stages](#closing-a-stage) with a note, photos and acts. Otherwise they see what residents see. | Closing stages from the bot. |
 | **Money** | While the project collects: [contributions](#the-collection): confirm or reject residents' "I contributed" (also with buttons in the bot), record money the team received, correct and cancel contributions. While it keeps expenses: record, correct and delete [expenses](#expenses). Download the [CSV](#csv). | Expenses with a receipt photo from the bot. |
 
@@ -319,7 +323,8 @@ a neighbour from the next house: it counts in "collected", not in "contributed: 
 
 A confirmed contribution can be **corrected** (premise or source, stage, amount, way, date, note) or
 **cancelled** by the Money team or an admin, always with a reason. **History** shows every version:
-who did what, when and why. A premise with contributions cannot be deleted from the
+who did what, when and why. When a resident's own "I contributed" is cancelled after it was confirmed,
+the bot tells them, with the reason. A premise with contributions cannot be deleted from the
 [housing stock](stock.md).
 
 ### Totals
@@ -425,6 +430,96 @@ backup key — to S3 when it is set up, otherwise to the Telegram backup label. 
 `homelander restore documents` brings them back. They are served only to people who may see them,
 never cached and never as public files.
 
+## The status message in the chats {#status-message}
+
+![The status message block in the admin panel](/screenshots/en/admin-project-telegram-light.webp){.shot .light-only}
+![The status message block in the admin panel](/screenshots/en/admin-project-telegram-dark.webp){.shot .dark-only}
+
+A short message about the project in the community's Telegram chats, kept up to date by the bot. The
+Project tick (in the cabinet's **Manage**) and admins (on the project's admin page) find it under
+**Status in the chats**:
+
+1. **Announce to**: the [labels](chats.md) whose chats and topics get the message, then **Save labels**.
+   People who carry a label get nothing: the message is for the chats.
+2. **How it looks now** shows the exact text and buttons the chats will get.
+3. **Post status to chats**, optionally with **Pin it in the chats** (pinned silently, without a
+   notification).
+
+The message has the title, who it is for and the status, the summary, then the
+[progress](#progress) and, only while the project collects money, the money:
+
+```
+🏗 Battery and inverter for the entrance lights
+House 1 · Execution
+Lights in the entrances and lift halls during power cuts.
+
+Stages: 1 of 2 done  ▓▓▓▓▓░░░░░ 50%
+Collected 17,000 ₴ of 25,000 ₴  ▓▓▓▓▓▓░░░░ 68%
+Contributed: 12 of 50 premises
+Spent 12,250 ₴
+Collecting now for: Wiring in the entrances — 5,000 ₴ of 13,000 ₴
+How to pay: jar · cash
+[ 💰 I contributed ]  [ More ]
+```
+
+- **Every amount is the project's**, as on the cabinet's project page: collected (other sources
+  included) of the stages' targets, the premises that contributed, and what was spent. The stage that
+  is collecting now has its own line with its own numbers.
+- **Without a collection** there is no money line, no "Contributed", no ways to pay and no
+  **I contributed**: only the progress (and **Spent**, when the project keeps expenses).
+- **While no collection is open**, the project's totals show without a button and without the ways
+  to pay.
+- Both buttons open the bot, which answers in private with a one-time login link to the project's
+  page in the cabinet ([below](#bot-link)).
+
+The bot **edits the message as things change**: a confirmed contribution, a stage done, a new
+percentage. It looks every few seconds and edits a project's messages at most every 30 seconds,
+only when the text changed. When the collection closes the button goes; when the project is
+**Done** or **Cancelled** the message gets its final state ("✅ Done" with the final numbers) and is
+unpinned, and is not touched after that.
+
+**Posting again** replaces the previous message: the old one in the chats becomes "This status is out of
+date: the current one is posted below", loses its buttons and is unpinned, and the new one goes to the
+labels chosen now. A draft cannot be posted, nor a finished project (write an [update](#updates) instead).
+While the module is off nothing is edited; turning it on catches up.
+
+### The bot's answer to the buttons {#bot-link}
+
+**I contributed** and **More** open the bot with the project. The bot answers in private:
+
+- a registered person who may see the project: "🏗 «Battery and inverter…» Open the project in your
+  cabinet: the link works once and signs you in", with **Open the project**;
+- a project that does not exist, is a draft, or that the person may not see: "This project is not
+  available", the same for all three;
+- someone the bot does not know: the usual greeting with registration.
+
+## Updates {#updates}
+
+![Updates on a project page](/screenshots/en/cabinet-project-updates-light.webp){.shot .phone .light-only}
+![Updates on a project page](/screenshots/en/cabinet-project-updates-dark.webp){.shot .phone .dark-only}
+
+An update is a [Feed](modules.md) post about the project: "the electrician started the cable in
+entrance 2". The Project tick and admins write one with **Write an update** on the project page (in
+the cabinet and on the admin page): the text, the labels it goes to in Telegram (the Feed's default
+labels first) and **Important** (⚠️ and pinned, as an important Feed post). It is published at once:
+
+- on the project page under **Updates**, newest first;
+- in the cabinet's Feed, with a **Project: …** link to the project;
+- in Telegram, to the chosen labels, starting with "🏗 Project title".
+
+Updates are written for published projects; on a finished one only admins write them. Admins edit or
+delete them in the Feed like any post. While the Feed module is off, the updates and the button are
+hidden.
+
+## Notifications in the bot {#notifications}
+
+The bot writes privately only to the people a thing concerns; nothing goes privately to all residents:
+
+| Who | When |
+|---|---|
+| The Money members (the admins when the project has none) | A new "I contributed", with **Confirm**, **Reject** and a link to **To confirm** ([Confirming](#confirming)). The message turns into the outcome once someone decides. |
+| The resident who said "I contributed" | It was confirmed, rejected (with the reason), or cancelled after being confirmed (with the reason). |
+
 ## In the cabinet
 
 ![A project in the cabinet on a phone](/screenshots/en/cabinet-project-light.webp){.shot .phone .light-only}
@@ -448,7 +543,7 @@ only when the project collects money, the money (collected of the target, other 
 "contributed: N of M premises"), the resident's suggested amount and their own contributions with
 **I contributed**, and the ways to pay. When the project keeps [expenses](#expenses), what was spent,
 and the expense lines with their receipts when they are shown to residents. A Done stage shows its
-[closing record](#closing-a-stage). Then linked polls, the team's names with their permission words ("money",
+[closing record](#closing-a-stage). Then the project's [updates](#updates), linked polls, the team's names with their permission words ("money",
 "work", "project"), the [open collection](#open-collection) when it is on, and a link to the site
 page when one is set.
 
@@ -474,6 +569,8 @@ them, and the Project tick switches the parts on and off. An admin outside the t
 | Expense lines and receipts | never | only with **Show expense lines to residents** | Money and Project ticks, admins (deleted ones and history too) |
 | Balance (collected − spent) | never | never | Money and Project ticks, admins |
 | Stage closing notes and photos | never | yes | yes |
+| [Updates](#updates) | as Feed posts, while the Feed's data is shown | yes | yes |
+| The chats' [status message](#status-message) | — | in the chats of the chosen labels, with only what the site may show | posting it: the Project tick and admins |
 | Team members' names and ticks | never | names and permission words | yes |
 
 A resident sees their premise's confirmed total (also what the team recorded) and their own
@@ -534,7 +631,8 @@ whole history:
 
 | Records | Actions |
 |---|---|
-| Projects | `project.created`, `project.updated` (with the changed fields before and after, also `collectionOn`, `expensesOn` and `progress`), `project.published`, `project.deleted`, `project.status_changed`, `project.team_changed` |
+| Projects | `project.created`, `project.updated` (with the changed fields before and after, also `collectionOn`, `expensesOn`, `progress` and `labelIds`), `project.published`, `project.deleted`, `project.status_changed`, `project.team_changed`, `project.status_posted` (the labels, how many chats, pinned, how many older messages it replaced) |
+| Updates | `feed.post_created` and `feed.post_published`, as the person who wrote it, with `projectId` |
 | Stages | `stage.created`, `stage.updated` (also a closing note's change), `stage.deleted`, `stage.status_changed`, `stage.closed` (set to Done: from which status, the note and how many files; the stage is named in the details) |
 | Contributions | `contribution.submitted`, `contribution.withdrawn`, `contribution.recorded`, `contribution.confirmed`, `contribution.rejected`, `contribution.updated` (with the version before), `contribution.cancelled` (the contribution, premise or source, amount and reason in the details) |
 | Expenses | `expense.created`, `expense.updated` (with the version before and the reason), `expense.deleted` (with the reason) |
@@ -545,12 +643,14 @@ whole history:
 
 The module grows in steps:
 
-- **Telegram:** a live status message in the chats and project updates as Feed posts.
-- **The bot as a full channel:** `/projects`, project cards and "I contributed" right in the bot.
+- **The bot as a full channel:** `/projects`, project cards and "I contributed" right in the bot; the
+  team records contributions, expenses with a receipt photo and stage closings from the bot. The status
+  message's buttons will then open the project's card in the bot instead of a login link.
 
 ## Turning it off
 
 **Settings → Modules → Projects**. While it is off, the **Projects** menu item and the cabinet
-section disappear, the bot's Confirm and Reject buttons answer that projects are off, and
+section disappear, the bot's Confirm and Reject buttons and its project links answer that projects are
+off, the status messages in the chats stop being edited (they catch up when it is on again), and
 `projects.list` is not served to the site, so the default site pages show no projects. Projects,
 stages, teams and contributions stay and come back when you turn it on again.

@@ -130,7 +130,8 @@ func (r Projects) putLinks(ctx context.Context, p *domain.Project) error {
 	for _, l := range []struct {
 		table, col string
 		ids        []int64
-	}{{"project_houses", "house_id", p.HouseIDs}, {"project_entrances", "entrance_id", p.EntranceIDs}, {"project_polls", "poll_id", p.PollIDs}} {
+	}{{"project_houses", "house_id", p.HouseIDs}, {"project_entrances", "entrance_id", p.EntranceIDs}, {"project_polls", "poll_id", p.PollIDs},
+		{"project_labels", "label_id", p.LabelIDs}} {
 		if _, err := q.ExecContext(ctx, `DELETE FROM `+l.table+` WHERE project_id = ?`, p.ID); err != nil {
 			return err
 		}
@@ -174,7 +175,10 @@ func (r Projects) loadLinks(ctx context.Context, p *domain.Project) error {
 	if p.EntranceIDs, err = r.ids(ctx, `SELECT entrance_id FROM project_entrances WHERE project_id = ? ORDER BY entrance_id`, p.ID); err != nil {
 		return err
 	}
-	p.PollIDs, err = r.ids(ctx, `SELECT poll_id FROM project_polls WHERE project_id = ? ORDER BY position, poll_id`, p.ID)
+	if p.PollIDs, err = r.ids(ctx, `SELECT poll_id FROM project_polls WHERE project_id = ? ORDER BY position, poll_id`, p.ID); err != nil {
+		return err
+	}
+	p.LabelIDs, err = r.ids(ctx, `SELECT label_id FROM project_labels WHERE project_id = ? ORDER BY label_id`, p.ID)
 	return err
 }
 

@@ -18,7 +18,7 @@ check of [ownership documents](cabinet.md#ownership-documents) they submitted fr
 **✅ Your ownership documents were checked** or **❌ …were not accepted** with the reason, and an
 **Open the cabinet** button.
 
-[Projects](projects.md#confirming) add two kinds:
+[Projects](projects.md#notifications) add these kinds:
 
 - To the team members with the **Money** tick (to the admins when a project has none): each new
   "I contributed" with **✅ Confirm** and **❌ Reject**. **Reject** asks for the reason: the bot takes
@@ -26,7 +26,13 @@ check of [ownership documents](cabinet.md#ownership-documents) they submitted fr
   someone decides, in the bot or the cabinet, every team member's message shows the outcome and loses
   its buttons.
 - To the resident who said "I contributed": **✅ …is confirmed** or **…was not confirmed** with the
-  reason, and an **Open the project** button.
+  reason, and an **Open the project** button; also when a confirmed one is cancelled later, with the
+  reason.
+- To anyone who presses **I contributed** or **More** under a project's
+  [status message](projects.md#status-message) in a chat (the deep link `/start project_<id>`): a
+  one-time login link to the project's page in the cabinet, or "This project is not available" when it
+  does not exist, is a draft or the person may not see it. Someone the bot does not know gets the usual
+  greeting.
 
 ### Sharing the phone
 

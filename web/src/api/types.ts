@@ -490,6 +490,8 @@ export interface AdminPost {
   unpinnedAt: string | null
   /** Where its copies were pinned; only in the answer for one important post. */
   pins?: AdminPin[]
+  /** The project this post is an update of. */
+  project?: { id: number; title: string }
 }
 
 /** One place a post's copy was pinned in. */
@@ -515,6 +517,8 @@ export interface CabinetPost {
   pinned: boolean
   /** When a pinned post unpins itself, if it has a date. */
   relevantUntil: string | null
+  /** The project this post is an update of, while it can be opened. */
+  project?: { id: number; title: string }
 }
 
 /** A simple page of the Pages module (/p/<slug>). */

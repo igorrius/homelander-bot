@@ -169,7 +169,8 @@
       "result": {
         "confirmed": "✅ Your contribution to «{{.Project}}» is confirmed: {{.Source}}, {{.Amount}}. Thank you!",
         "rejected": "Your contribution to «{{.Project}}» was not confirmed: {{.Source}}, {{.Amount}}.\nReason: {{.Reason}}",
-        "button": "Open the project"
+        "button": "Open the project",
+        "cancelled": "Your contribution to «{{.Project}}» was cancelled by the team: {{.Source}}, {{.Amount}}.\nReason: {{.Reason}}"
       },
       "bot": {
         "noAccess": "You no longer have access to this.",
@@ -180,6 +181,36 @@
         "reasonTooLong": "The reason must be 1 to 500 characters. Please write it again.",
         "alreadyDecided": "The team has already decided on this contribution.",
         "rejected": "Rejected. The resident will get your reason."
+      },
+      "status": {
+        "state": {
+          "idea": "Idea",
+          "preparation": "Preparation",
+          "execution": "Execution",
+          "done": "Done",
+          "cancelled": "Cancelled"
+        },
+        "stages": "Stages: {{.Done}} of {{.Total}} done",
+        "percent": "Progress",
+        "collectingFor": "Collecting now for: {{.Stage}} — {{.Collected}} collected",
+        "collectingForOf": "Collecting now for: {{.Stage}} — {{.Collected}} of {{.Target}}",
+        "collectedOf": "Collected {{.Collected}} of {{.Target}}",
+        "collected": "Collected {{.Collected}}",
+        "contributed": {
+          "one": "Contributed: {{.N}} of {{.Count}} premise",
+          "other": "Contributed: {{.N}} of {{.Count}} premises"
+        },
+        "spent": "Spent {{.Spent}}",
+        "howToPay": "How to pay: {{.Ways}}",
+        "contribute": "💰 I contributed",
+        "more": "More",
+        "replaced": "This status is out of date: the current one is posted below.",
+        "removed": "This project was removed."
+      },
+      "start": {
+        "open": "🏗 «{{.Project}}»\nOpen the project in your cabinet: the link works once and signs you in.",
+        "unavailable": "This project is not available.",
+        "tooMany": "Too many links in a short time. Please try again in a few minutes."
       }
     }
   },

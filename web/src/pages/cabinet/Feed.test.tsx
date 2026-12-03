@@ -32,6 +32,14 @@ describe('Cabinet feed', () => {
     expect(names).toEqual([uk.cabinet.nav.home, uk.cabinet.nav.feed, uk.cabinet.nav.site])
   })
 
+  it('links a project\'s update to the project', async () => {
+    mockApi({ ...routes, 'GET /feed/posts': { body: { items: [cabinetPost({ id: 9, body: 'Poles are in.', project: { id: 5, title: 'Cameras' } })], nextCursor: null } } })
+    renderApp('/my/feed')
+    const link = await screen.findByTestId('post-project')
+    expect(link).toHaveTextContent(uk.cabinet.feed.project.replace('{{title}}', 'Cameras'))
+    expect(link).toHaveAttribute('href', '/my/projects/5')
+  })
+
   it('has no feed in the navigation while the module is off', async () => {
     mockApi({ ...residentRoutes, 'GET /feed/posts': off })
     renderApp('/my')

@@ -619,3 +619,37 @@ func TestContributionQueue(t *testing.T) {
 		t.Errorf("confirm one's own: %v", err)
 	}
 }
+
+// A confirmed "I contributed" the team cancels later: the resident is told, with the reason; a contribution the
+// team recorded itself has no one to tell.
+func TestContributionCancelTellsTheResident(t *testing.T) {
+	m := newMoneyEnv(t)
+	c, err := m.submit(m.resident, 50000)
+	m.must(err)
+	_, err = m.svc.Confirm(ctx, m.pr.ID, c.ID, m.money, act(m.money))
+	m.must(err)
+	before := len(m.outboxTo("9021"))
+	_, err = m.svc.CancelContribution(ctx, m.pr.ID, c.ID, "Counted twice", m.money, act(m.money))
+	m.must(err)
+	msgs := m.outboxTo("9021")
+	if len(msgs) != before+1 {
+		t.Fatalf("resident messages = %+v", msgs)
+	}
+	last := msgs[len(msgs)-1].Msg
+	if !strings.Contains(last.Text, "скасовано") || !strings.Contains(last.Text, "Counted twice") || !strings.Contains(last.Text, "500") ||
+		len(last.Buttons) != 1 || last.Buttons[0].URL != "https://example.com/my/projects/"+itoa(m.pr.ID) {
+		t.Fatalf("cancel message = %+v", last)
+	}
+	flat := m.apt(m.house, 2)
+	rec, err := m.record(m.money, domain.ContributionInput{PremiseID: &flat, Amount: 100})
+	m.must(err)
+	all, err := m.r.Outbox.ListByOriginPrefix(ctx, "contribution:")
+	m.must(err)
+	_, err = m.svc.CancelContribution(ctx, m.pr.ID, rec.ID, "Wrong flat", m.money, act(m.money))
+	m.must(err)
+	after, err := m.r.Outbox.ListByOriginPrefix(ctx, "contribution:")
+	m.must(err)
+	if len(after) != len(all) {
+		t.Errorf("a recorded contribution's cancel sent %+v", after[len(all):])
+	}
+}

@@ -96,6 +96,7 @@ type adminPostDTO struct {
 	Pinned          bool             `json:"pinned"`
 	UnpinnedAt      *time.Time       `json:"unpinnedAt"`
 	Pins            []pinDTO         `json:"pins,omitempty"`
+	Project         *postProjectDTO  `json:"project,omitempty"`
 }
 
 // pinDTO is one place a post's copy was pinned in.
@@ -163,6 +164,11 @@ func (h handlerCtx) toAdminPost(r *http.Request, n *namer, p domain.FeedPost, ro
 		return &userRef{ID: *id, Name: n.userName(r.Context(), *id)}
 	}
 	d.CreatedBy, d.UpdatedBy = ref(p.CreatedBy), ref(p.UpdatedBy)
+	if h.api.Projects != nil {
+		if pr, ok := h.api.Projects.UpdateOf(r.Context(), p); ok {
+			d.Project = &postProjectDTO{pr.ID, pr.Title}
+		}
+	}
 	for _, it := range rows {
 		switch it.State {
 		case domain.OutboxPending:
@@ -385,6 +391,13 @@ type cabinetPostDTO struct {
 	Important     bool       `json:"important"`
 	Pinned        bool       `json:"pinned"`
 	RelevantUntil *time.Time `json:"relevantUntil"`
+	// Project is the project the post is an update of (projects design §9), while it can be opened.
+	Project *postProjectDTO `json:"project,omitempty"`
+}
+
+type postProjectDTO struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
 }
 
 // authors caches the first names of post authors for one request.
@@ -419,6 +432,11 @@ func (a authors) post(ctx context.Context, p domain.FeedPost) cabinetPostDTO {
 	if p.ImageAssetID != nil {
 		u := "/api/v1/feed/posts/" + strconv.FormatInt(p.ID, 10) + "/image"
 		d.ImageURL = &u
+	}
+	if a.h.api.Projects != nil {
+		if pr, ok := a.h.api.Projects.UpdateOf(ctx, p); ok {
+			d.Project = &postProjectDTO{pr.ID, pr.Title}
+		}
 	}
 	return d
 }

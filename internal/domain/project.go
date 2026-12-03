@@ -111,8 +111,10 @@ type Project struct {
 	// Progress is the team's percentage (0–100) for a project without stages; nil = not set.
 	Progress *int
 	// SitePage is a custom page an agent built for the project: a site path or an https address.
-	SitePage    string
-	PollIDs     []int64
+	SitePage string
+	PollIDs  []int64
+	// LabelIDs are "Announce to": the labels whose chats and topics get the status message (§9).
+	LabelIDs    []int64
 	PublishedAt *time.Time // nil = a draft
 	CreatedBy   *int64
 	UpdatedBy   *int64
@@ -195,6 +197,18 @@ type ProjectRepo interface {
 	SetTeam(ctx context.Context, projectID int64, members []TeamMember) error
 	// TeamOf returns the user's permissions by project id.
 	TeamOf(ctx context.Context, userID int64) (map[int64]ProjectPerms, error)
+	// StatusPost returns the project's current status posting; ErrNotFound when it was never posted.
+	StatusPost(ctx context.Context, projectID int64) (StatusPost, error)
+	// SaveStatusPost inserts or replaces the project's status posting.
+	SaveStatusPost(ctx context.Context, sp StatusPost) error
+	// LiveStatusPosts returns the postings that have not got their final state, by project id.
+	LiveStatusPosts(ctx context.Context) ([]StatusPost, error)
+	// AddMessage records a chat copy of a status message and sets its ID.
+	AddMessage(ctx context.Context, m *ProjectMessage) error
+	// Messages returns the project's chat copies in a state ("" = all), by id.
+	Messages(ctx context.Context, projectID int64, state ProjectMessageState) ([]ProjectMessage, error)
+	// UpdateMessage writes a copy's text, state and edit time.
+	UpdateMessage(ctx context.Context, m ProjectMessage) error
 	// CountPremises counts the premises of a scope whose type is one of types; premises of
 	// archived houses do not count, community premises (no house) only in a community scope.
 	CountPremises(ctx context.Context, scope ProjectScope, houseIDs, entranceIDs []int64, types []PremiseType) (int, error)
@@ -215,4 +229,5 @@ const (
 	ActStageUpdated         = "stage.updated"
 	ActStageDeleted         = "stage.deleted"
 	ActStageStatusChanged   = "stage.status_changed"
+	ActProjectStatusPosted  = "project.status_posted"
 )

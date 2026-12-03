@@ -179,9 +179,12 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleCommand("polls", polls)
 	bot.HandleButtons("prc:", projects, "")
 	bot.HandleText(projects)
+	bot.HandleStart("project_", projects)
+	projects.BotURL, projects.LoginLink, projects.Messengers, projects.Feed = bot.BotURL, auth.CreateLoginLink, messengers, feed
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	worker.OnSent("poll:", polls.Sent)
 	worker.OnSent("contribution:", projects.ContributionSent)
+	worker.OnSent("project:", projects.StatusSent)
 	notifier.Wake = worker.Wake
 	penaltyWorker := domain.NewPenaltyWorker(repos, now, moderators, notifier, log)
 	penaltyWorker.Pages = pagesSvc
@@ -276,6 +279,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go penaltyWorker.Run(ctx)
 	go domain.NewFeedPinTimer(feed, log).Run(ctx)
 	go domain.NewPollTimer(polls, log).Run(ctx)
+	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
 	go leaveDue(ctx, chats, log)
 	if cfg.BackupDisabled {
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")
