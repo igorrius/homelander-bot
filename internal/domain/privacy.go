@@ -143,6 +143,8 @@ type PrivacyRepo interface {
 	AddEvent(ctx context.Context, e *ConsentEvent) error
 	// LastEvent returns a user's latest given / withdrawn / expired event for a purpose; ErrNotFound when none.
 	LastEvent(ctx context.Context, userID int64, purpose string) (ConsentEvent, error)
+	// LastEvents returns each user's latest given / withdrawn / expired event for a purpose.
+	LastEvents(ctx context.Context, purpose string) ([]ConsentEvent, error)
 	// Events returns a user's consent log, oldest first.
 	Events(ctx context.Context, userID int64) ([]ConsentEvent, error)
 }

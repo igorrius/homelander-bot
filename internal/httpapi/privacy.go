@@ -15,7 +15,12 @@ func registerPrivacyPublic(h handlerCtx) {
 	if h.api.Privacy == nil {
 		return
 	}
-	h.s.API().HandleFunc("GET /api/v1/privacy/registration", h.registrationConsent)
+	m := h.s.API()
+	m.HandleFunc("GET /api/v1/privacy/registration", h.registrationConsent)
+	m.Handle("GET /api/v1/me/consents", RequireUser(http.HandlerFunc(h.myConsents)))
+	m.Handle("GET /api/v1/me/consents/{purpose}", RequireUser(http.HandlerFunc(h.myConsent)))
+	m.Handle("POST /api/v1/me/consents", RequireUser(http.HandlerFunc(h.giveConsent)))
+	m.Handle("DELETE /api/v1/me/consents/{purpose}", RequireUser(http.HandlerFunc(h.withdrawConsent)))
 }
 
 // registrationConsent returns the membership consent text the registration form shows, or
@@ -383,4 +388,145 @@ func (h handlerCtx) paperConsent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusCreated, h.toConsentEvent(r, n, e))
+}
+
+// myConsentDTO is where the person stands with one purpose, with the text to agree to.
+type myConsentDTO struct {
+	consentStateDTO
+	Description string   `json:"description"`
+	Data        []string `json:"data"`
+	DocumentID  int64    `json:"documentId"`
+	Version     int      `json:"version"`
+	HTML        string   `json:"html"`
+}
+
+func (h handlerCtx) myConsentState(r *http.Request, n *namer, u domain.User, st domain.ConsentState, lang string) (myConsentDTO, error) {
+	p := h.api.Privacy
+	d := myConsentDTO{consentStateDTO: consentStateDTO{Purpose: st.Purpose.Code, Category: st.Purpose.Category,
+		Optional: st.Purpose.Optional, Title: p.I18n.T(lang, st.Purpose.TitleKey, nil, nil), Given: st.Given, Renewal: st.Renewal},
+		Data: []string{}}
+	if st.Purpose.DescriptionKey != "" {
+		d.Description = p.I18n.T(lang, st.Purpose.DescriptionKey, nil, nil)
+	}
+	for _, k := range st.Purpose.DataKeys {
+		d.Data = append(d.Data, p.I18n.T(lang, k, nil, nil))
+	}
+	if st.Last != nil {
+		e := h.toConsentEvent(r, n, *st.Last)
+		d.Last = &e
+	}
+	doc, err := p.Text(r.Context(), domain.DocConsent, st.Purpose.Code, lang)
+	if err != nil {
+		return d, err
+	}
+	d.DocumentID, d.Version, d.HTML = doc.ID, doc.Version, pagemd.Render(doc.Body).HTML
+	return d, nil
+}
+
+func (h handlerCtx) userLang(r *http.Request, u domain.User) string {
+	if l := r.URL.Query().Get("lang"); l != "" {
+		return l
+	}
+	return u.Locale
+}
+
+// myConsents lists the person's consents: every purpose the rules ask consent for, and the log.
+func (h handlerCtx) myConsents(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	lang := h.userLang(r, u)
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	st, err := h.api.Privacy.State(r.Context(), u.ID)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out := make([]myConsentDTO, 0, len(st))
+	for _, s := range st {
+		d, err := h.myConsentState(r, n, u, s, lang)
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		out = append(out, d)
+	}
+	events, err := h.api.Privacy.History(r.Context(), u.ID)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	history := make([]consentEventDTO, 0, len(events))
+	for _, e := range events {
+		history = append(history, h.toConsentEvent(r, n, e))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"consents": out, "history": history, "policyUrl": domain.PolicyPath})
+}
+
+// myConsent is one purpose's state and text, for the dialog shown when an action needs consent.
+func (h handlerCtx) myConsent(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	code := r.PathValue("purpose")
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	st, err := h.api.Privacy.State(r.Context(), u.ID)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	for _, s := range st {
+		if s.Purpose.Code == code {
+			d, err := h.myConsentState(r, n, u, s, h.userLang(r, u))
+			if err != nil {
+				h.fail(w, err)
+				return
+			}
+			WriteJSON(w, http.StatusOK, d)
+			return
+		}
+	}
+	h.fail(w, domain.ErrNotFound) // unknown, or the rules ask no consent for it
+}
+
+func (h handlerCtx) giveConsent(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	var in struct {
+		Purpose    string `json:"purpose"`
+		DocumentID int64  `json:"documentId"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if in.Purpose == "" {
+		h.fail(w, &domain.ValidationError{Fields: map[string]string{"purpose": "required"}})
+		return
+	}
+	a := h.actor(r)
+	e, err := h.api.Privacy.Give(r.Context(), domain.GiveInput{Purpose: in.Purpose, UserID: &u.ID, DocumentID: in.DocumentID,
+		Via: domain.ViaWeb, Evidence: map[string]any{"ip": a.IP, "userAgent": r.UserAgent()}}, a)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusCreated, h.toConsentEvent(r, n, e))
+}
+
+func (h handlerCtx) withdrawConsent(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	if _, err := h.api.Privacy.Withdraw(r.Context(), u.ID, r.PathValue("purpose"), domain.ViaWeb, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

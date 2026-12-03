@@ -178,6 +178,11 @@ func (s *ProjectService) money(ctx context.Context, d ProjectDetail) (ProjectMon
 		if m.Contributors, err = s.R.Contributions.Contributors(ctx, p.ID); err != nil {
 			return m, err
 		}
+		if !m.SeesMoney {
+			if m.Contributors, err = s.listedContributors(ctx, m.Contributors); err != nil {
+				return m, err
+			}
+		}
 	}
 	collecting := m.Open != nil && p.Published() && !p.Status.Finished()
 	var areaTotal int64
@@ -317,6 +322,35 @@ func (s *ProjectService) contributionOf(ctx context.Context, p Project, cid int6
 	return c, err
 }
 
+// listedContributors keeps the premises residents may see in the open collection: all of them when
+// the rules ask no consent for it, else those where a resident agreed to be listed.
+func (s *ProjectService) listedContributors(ctx context.Context, premises []int64) ([]int64, error) {
+	if s.Privacy == nil {
+		return premises, nil
+	}
+	users, all, err := s.Privacy.Consented(ctx, PurposeOpenCollectionListing)
+	if err != nil || all {
+		return premises, err
+	}
+	listed := map[int64]bool{}
+	for id := range users {
+		rs, err := s.R.Residencies.ListByUser(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rs {
+			listed[r.PremiseID] = true
+		}
+	}
+	out := []int64{}
+	for _, p := range premises {
+		if listed[p] {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
 // allowContribute counts a resident's "I contributed" against the hourly and daily limits.
 func (s *ProjectService) allowContribute(userID int64) bool {
 	if s.Limits == nil {
@@ -352,6 +386,11 @@ func (s *ProjectService) Submit(ctx context.Context, id int64, in ContributionIn
 		open := openStage(stages)
 		if open == nil || !p.Published() {
 			return &ValidationError{Fields: map[string]string{"collection": "closed"}}
+		}
+		if s.Privacy != nil {
+			if err := s.Privacy.Require(ctx, u.ID, PurposeContributions, s.userLoc(ctx, u)); err != nil {
+				return err
+			}
 		}
 		rs, err := s.R.Residencies.ListByUser(ctx, u.ID)
 		if err != nil {

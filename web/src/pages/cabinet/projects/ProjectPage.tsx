@@ -77,7 +77,7 @@ function Loaded({ project: p }: { project: Project }) {
       {p.contributors && (
         <Section title={t('projects.money.contributors')} testId="project-contributors">
           <Text size="sm" c="dimmed">{t(p.showContributors ? 'projects.money.contributorsHint' : 'projects.money.contributorsTeam')}</Text>
-          <Contributors premises={p.contributors} />
+          <Contributors premises={p.contributors} canBeListed={p.showContributors && p.mine.length > 0} />
         </Section>
       )}
       {p.polls.length > 0 && (
@@ -91,7 +91,7 @@ function Loaded({ project: p }: { project: Project }) {
         <Section title={t('projects.team')} testId="project-team">
           <Stack gap={4}>
             {p.team.map((m, i) => (
-              <Text key={i} size="sm">{m.name} <Text span c="dimmed" size="sm">· {permWords(t, m)}</Text></Text>
+              <Text key={i} size="sm">{m.name || <Text span c="dimmed" size="sm" fs="italic">{t('projects.teamHidden')}</Text>} <Text span c="dimmed" size="sm">· {permWords(t, m)}</Text></Text>
             ))}
           </Stack>
         </Section>

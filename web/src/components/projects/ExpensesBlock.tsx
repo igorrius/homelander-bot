@@ -65,6 +65,7 @@ function ExpenseModal({ p, editing, onClose }: { p: Project; editing?: Expense; 
           </Stack>
         )}
         <FilePicker files={files} onChange={setFiles} room={maxExpenseFiles - kept} label={t('manage.expenses.addFiles')} error={fileError} />
+        <Text size="xs" c="dimmed">{t('manage.expenses.filesPrivacy')}</Text>
         {editing && (
           <Textarea label={t('manage.expenses.reason')} value={reason} onChange={(e) => setReason(e.currentTarget.value)} autosize minRows={2}
             maxLength={500} required error={fields.reason} />

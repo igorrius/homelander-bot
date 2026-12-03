@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"strconv"
@@ -147,5 +148,42 @@ func TestAdminFillsAndPublishesThePrivacyRules(t *testing.T) {
 	if st := c["states"].([]any)[0].(map[string]any); st["purpose"] != domain.PurposeAccount || st["given"] != true ||
 		st["title"] == "" {
 		t.Errorf("state = %v", st)
+	}
+}
+
+func TestResidentGivesAndWithdrawsConsents(t *testing.T) {
+	e := newAPIEnv(t)
+	p := e.withPrivacy()
+	u := e.mkUser("+380500000093")
+	tok := e.login(u)
+	r := e.do("GET", "/api/v1/me/consents/"+domain.PurposeAccount+"?lang=uk", nil, tok, "")
+	if r.Code != 200 {
+		t.Fatalf("consent %d %s", r.Code, r.Body)
+	}
+	c := r.json()
+	if c["given"] != false || c["title"] != "Участь у громаді" || !strings.Contains(c["html"].(string), "Участь у громаді") {
+		t.Fatalf("consent = %v", c)
+	}
+	if r := e.do("GET", "/api/v1/me/consents/"+domain.PurposeModeration, nil, tok, ""); r.Code != 404 {
+		t.Errorf("a purpose without consent: %d", r.Code)
+	}
+	give := map[string]any{"purpose": domain.PurposeAccount, "documentId": c["documentId"]}
+	if r := e.do("POST", "/api/v1/me/consents", give, tok, "10.0.0.7"); r.Code != 201 {
+		t.Fatalf("give %d %s", r.Code, r.Body)
+	}
+	all := e.do("GET", "/api/v1/me/consents", nil, tok, "").json()
+	if h := all["history"].([]any); len(h) != 1 || h[0].(map[string]any)["evidence"].(map[string]any)["ip"] != "10.0.0.7" {
+		t.Fatalf("history = %v", all["history"])
+	}
+	if r := e.do("DELETE", "/api/v1/me/consents/"+domain.PurposeAccount, nil, tok, ""); r.Code != 204 {
+		t.Fatalf("withdraw %d %s", r.Code, r.Body)
+	}
+	err := p.Require(ctx, u.ID, domain.PurposeAccount, "uk")
+	var cr *domain.ConsentRequiredError
+	if !errors.As(err, &cr) {
+		t.Fatalf("after withdrawal: %v", err)
+	}
+	if r := e.do("GET", "/api/v1/me/consents", nil, "", ""); r.Code != 401 {
+		t.Errorf("anonymous: %d", r.Code)
 	}
 }

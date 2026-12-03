@@ -317,6 +317,9 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 			continue // a blocked or deleted user is no longer in the team (§8)
 		}
 		dto := projectMemberDTO{Name: n.userName(ctx, m.UserID), ProjectPerms: m.Perms}
+		if d.TeamHidden[m.UserID] {
+			dto.Name = "" // the rules ask consent to show the name, and it was not given
+		}
 		if acc.Admin {
 			dto.UserID = &m.UserID
 		}

@@ -1904,7 +1904,8 @@
     "collection_off": "The project does not collect money from residents now.",
     "expenses_off": "The project does not keep expenses now.",
     "expense_deleted": "This expense was deleted: it cannot be changed.",
-    "project_has_expenses": "The project has expenses: cancel it instead of deleting."
+    "project_has_expenses": "The project has expenses: cancel it instead of deleting.",
+    "consent_required": "We need your consent to process your data."
   },
   "validation": {
     "required": "Required",
@@ -2558,7 +2559,9 @@
       "contributorsTeam": "Only the team sees this list: residents see it when Open collection is on.",
       "noContributors": "No premise has contributed yet.",
       "ofWhichOther": "of which other sources {{amount}}",
-      "title": "Collection"
+      "title": "Collection",
+      "listMe": "Show my premise in the open collection",
+      "listMeHint": "Other residents will see the premise number, without amounts or names."
     },
     "work": {
       "title": "Progress",
@@ -2574,7 +2577,8 @@
     },
     "closing": {
       "by": "Closed: {{by}}"
-    }
+    },
+    "teamHidden": "name hidden"
   },
   "manage": {
     "back": "Back to the project",
@@ -2689,7 +2693,7 @@
       "premise": "Premise",
       "premiseHint": "Type its number",
       "otherName": "Source",
-      "otherHint": "For example: State programme, Sponsor, HOA funds",
+      "otherHint": "For example: State programme, Sponsor, HOA funds. A person’s name only with their consent.",
       "stage": "Stage",
       "editReason": "Why it is corrected",
       "history": "History",
@@ -2759,7 +2763,8 @@
       "edit": "Correct",
       "delete": "Delete",
       "deleteTitle": "Delete the expense",
-      "deleteHint": "It stops counting as spent. The line and its receipts stay in the team’s history with your reason."
+      "deleteHint": "It stops counting as spent. The line and its receipts stay in the team’s history with your reason.",
+      "filesPrivacy": "Before adding a receipt or photo, cover other people’s names, phones and card numbers on it."
     },
     "closing": {
       "title": "Close the stage “{{name}}”",
@@ -2783,5 +2788,14 @@
         "required": "The file is empty"
       }
     }
+  },
+  "consent": {
+    "title": "Consent to data processing",
+    "intro": "To go on, we need your consent to this text.",
+    "renewal": "The consent text changed. To go on, agree to the new text.",
+    "policy": "Personal data policy",
+    "agree": "I agree",
+    "withdraw": "Withdraw",
+    "withdrawConfirm": "Withdraw the consent “{{purpose}}”?"
   }
 }

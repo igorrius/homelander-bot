@@ -63,6 +63,8 @@ type ProjectService struct {
 	WakeBackup func()
 	// RemoveBackup removes a deleted file's backup copy where that can be done (S3); may be nil.
 	RemoveBackup func(ctx context.Context, d Document) error
+	// Privacy asks residents for consent where the rules want it; nil asks nothing.
+	Privacy *PrivacyService
 }
 
 // Def is the projects module's registry entry.
@@ -485,10 +487,13 @@ func (s *ProjectService) Create(ctx context.Context, in ProjectInput, u User, a 
 // number of premises that count for it.
 type ProjectDetail struct {
 	Project
-	Stages  []ProjectStage
-	Team    []TeamMember
-	Counted int
-	Access  ProjectAccess
+	Stages []ProjectStage
+	Team   []TeamMember
+	// TeamHidden are the team members whose names this viewer may not see: the rules ask consent to
+	// show them to residents and they have not given it.
+	TeamHidden map[int64]bool
+	Counted    int
+	Access     ProjectAccess
 	// Money is the collection as the viewer may see it (§5.3, §6).
 	Money ProjectMoney
 	// Spent is the live expenses' total by stage while the project keeps expenses (§7); SpentTotal their sum.
@@ -578,6 +583,18 @@ func (s *ProjectService) detail(ctx context.Context, p Project, acc ProjectAcces
 	}
 	if d.Team, err = s.R.Projects.Team(ctx, p.ID); err != nil {
 		return d, err
+	}
+	if s.Privacy != nil && !acc.Admin && !acc.InTeam() && len(d.Team) > 0 {
+		ok, all, err := s.Privacy.Consented(ctx, PurposeTeamListing)
+		if err != nil {
+			return d, err
+		}
+		if !all {
+			d.TeamHidden = map[int64]bool{}
+			for _, m := range d.Team {
+				d.TeamHidden[m.UserID] = !ok[m.UserID]
+			}
+		}
 	}
 	if d.Counted, err = s.Counted(ctx, p); err != nil {
 		return d, err
@@ -993,6 +1010,17 @@ func (s *ProjectService) SetTeam(ctx context.Context, id int64, members []TeamMe
 		}
 		if err := s.R.Projects.SetTeam(ctx, p.ID, next); err != nil {
 			return err
+		}
+		if s.Privacy != nil {
+			// A new member is asked in the bot whether residents may see their name.
+			for _, m := range next {
+				if _, was := since[m.UserID]; was {
+					continue
+				}
+				if _, err := s.Privacy.AskInBot(ctx, m.UserID, PurposeTeamListing); err != nil {
+					return err
+				}
+			}
 		}
 		type entry struct {
 			User int64 `json:"user"`

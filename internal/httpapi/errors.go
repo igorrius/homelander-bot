@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
@@ -31,7 +32,13 @@ func decodeLimit(r *http.Request, v any, n int64) error {
 // writeDomainError maps service errors to API error responses.
 func writeDomainError(w http.ResponseWriter, log *slog.Logger, err error) {
 	var ve *domain.ValidationError
+	var cr *domain.ConsentRequiredError
 	switch {
+	case errors.As(err, &cr):
+		// The client shows the text (GET /api/v1/me/consents/{purpose}), records consent and tries again.
+		WriteJSON(w, http.StatusConflict, map[string]any{"error": map[string]any{"code": "consent_required",
+			"details": map[string]string{"purpose": cr.Purpose, "documentId": strconv.FormatInt(cr.Document.ID, 10),
+				"renewal": strconv.FormatBool(cr.Renewal)}}})
 	case errors.As(err, &ve):
 		body := map[string]any{"code": "validation", "fields": ve.Fields}
 		if len(ve.Details) > 0 {

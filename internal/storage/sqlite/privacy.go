@@ -297,6 +297,26 @@ func (p Privacy) LastEvent(ctx context.Context, userID int64, purpose string) (d
 		WHERE user_id = ? AND purpose = ? AND action <> 'attested' ORDER BY id DESC LIMIT 1`, userID, purpose))
 }
 
+// LastEvents returns each user's latest given / withdrawn / expired event for a purpose.
+func (p Privacy) LastEvents(ctx context.Context, purpose string) ([]domain.ConsentEvent, error) {
+	rows, err := p.DB.Q(ctx).QueryContext(ctx, `SELECT `+eventColumns+` FROM consent_events WHERE id IN (
+		SELECT MAX(id) FROM consent_events WHERE purpose = ? AND action <> 'attested' AND user_id IS NOT NULL GROUP BY user_id)
+		ORDER BY id`, purpose)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.ConsentEvent
+	for rows.Next() {
+		e, err := scanEvent(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
 // Events returns a user's consent log, oldest first.
 func (p Privacy) Events(ctx context.Context, userID int64) ([]domain.ConsentEvent, error) {
 	rows, err := p.DB.Q(ctx).QueryContext(ctx, `SELECT `+eventColumns+` FROM consent_events WHERE user_id = ? ORDER BY id`, userID)

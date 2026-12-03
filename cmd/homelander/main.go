@@ -156,7 +156,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	privacySvc := &domain.PrivacyService{R: repos, Now: now, Modules: modules, I18n: tr, Packs: packs,
 		DefaultPack: strings.ToLower(cfg.DefaultPhoneRegion), Core: domain.CorePurposes(), Locales: config.SupportedLocales,
 		PublicURL: cfg.PublicURL.String(), DefaultLocale: siteLocale, Notifier: notifier}
-	users.Privacy = privacySvc
+	users.Privacy, projects.Privacy = privacySvc, privacySvc
 	if err := privacySvc.Ensure(ctx); err != nil {
 		return fmt.Errorf("privacy rules: %w", err)
 	}

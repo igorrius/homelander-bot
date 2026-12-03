@@ -396,6 +396,30 @@ func (s *PrivacyService) Require(ctx context.Context, userID int64, purpose, loc
 	return &ConsentRequiredError{Purpose: purpose, Document: doc, Rule: rule, Renewal: renewal}
 }
 
+// Consented returns the users the purpose's data may be processed for: everyone (all=true) when the
+// rules ask no consent for it, else those with a valid consent.
+func (s *PrivacyService) Consented(ctx context.Context, purpose string) (users map[int64]bool, all bool, err error) {
+	rule, _, err := s.Rule(ctx, purpose)
+	if err != nil || !rule.NeedsConsent() {
+		return nil, err == nil, err
+	}
+	events, err := s.R.Privacy.LastEvents(ctx, purpose)
+	if err != nil {
+		return nil, false, err
+	}
+	users = map[int64]bool{}
+	for _, e := range events {
+		ok, err := s.valid(ctx, e, rule)
+		if err != nil {
+			return nil, false, err
+		}
+		if ok {
+			users[*e.UserID] = true
+		}
+	}
+	return users, false, nil
+}
+
 // formOf is the form of consent a channel gives.
 func formOf(via string) string {
 	switch via {

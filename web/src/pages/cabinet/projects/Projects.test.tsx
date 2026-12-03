@@ -362,6 +362,27 @@ describe('The collection', () => {
     await waitFor(() => expect(callsTo(calls, 'POST /projects/5/contributions/81/withdraw')).toHaveLength(1))
   }, 15000)
 
+  it('asks for consent before the first "I contributed" and sends it again', async () => {
+    let agreed = false
+    const consent = { purpose: 'projects.contributions', category: 'finance', title: 'Облік внесків', description: '', data: [], optional: false,
+      given: false, renewal: false, last: null, documentId: 44, version: 1, html: '<p>Я погоджуюсь на облік моїх внесків.</p>' }
+    const { calls } = mockApi(cabinet({ 'GET /projects/5': { body: collecting() },
+      'GET /me/consents/projects.contributions': { body: consent },
+      'POST /me/consents': () => { agreed = true; return { status: 201, body: {} } },
+      'POST /projects/5/contribute': () => agreed ? { status: 201, body: collecting() }
+        : { status: 409, body: { error: { code: 'consent_required', details: { purpose: 'projects.contributions', documentId: '44', renewal: 'false' } } } } }))
+    const { user } = renderApp('/my/projects/5')
+    await user.click(await screen.findByTestId('i-contributed'))
+    const dialog = await screen.findByTestId('contribute-modal')
+    await user.type(within(dialog).getByRole('textbox', { name: new RegExp(uk.cabinet.contribute.amount.replace(', {{currency}}', '')) }), '625')
+    await user.click(within(dialog).getByTestId('contribute-send'))
+    const ask = await screen.findByTestId('consent-dialog')
+    expect(await within(ask).findByText('Я погоджуюсь на облік моїх внесків.')).toBeInTheDocument()
+    await user.click(within(ask).getByRole('button', { name: uk.consent.agree }))
+    await waitFor(() => expect(callsTo(calls, 'POST /projects/5/contribute')).toHaveLength(2))
+    expect(callsTo(calls, 'POST /me/consents')[0].body).toEqual({ purpose: 'projects.contributions', documentId: 44 })
+  }, 15000)
+
   it('asks which premise when the resident has several', async () => {
     const { calls } = mockApi(cabinet({ 'GET /projects/5': { body: collecting({ mine: [home(17, '17'), home(18, '18')] }) },
       'POST /projects/5/contribute': { status: 201, body: collecting() } }))
