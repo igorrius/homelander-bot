@@ -40,6 +40,7 @@ type API interface {
 	DeleteMessages(chatId int64, messageIds []int64, opts *gotgbot.DeleteMessagesOpts) (bool, error)
 	AnswerCallbackQuery(callbackQueryId string, opts *gotgbot.AnswerCallbackQueryOpts) (bool, error)
 	EditMessageText(opts *gotgbot.EditMessageTextOpts) (*gotgbot.Message, bool, error)
+	EditMessageMedia(media gotgbot.InputMedia, opts *gotgbot.EditMessageMediaOpts) (*gotgbot.Message, bool, error)
 	PinChatMessage(chatId int64, messageId int64, opts *gotgbot.PinChatMessageOpts) (bool, error)
 	UnpinChatMessage(chatId int64, opts *gotgbot.UnpinChatMessageOpts) (bool, error)
 }

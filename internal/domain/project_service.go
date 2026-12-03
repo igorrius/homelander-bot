@@ -71,6 +71,9 @@ type ProjectService struct {
 	BotURL func() string
 	// LoginLink mints a one-time login link to a cabinet path for the bot's deep link; nil answers without one.
 	LoginLink func(ctx context.Context, userID int64, next string) (string, error)
+	// ReportButtons puts the report row (📊 Report, 📣 Post report to chats) on the bot's project card;
+	// ReportCards answers its presses.
+	ReportButtons bool
 	// Messengers answer the deep link at once (a login link never waits in the outbox).
 	Messengers Messengers
 	// Feed publishes the project's updates as Feed posts (§9); nil = no updates.

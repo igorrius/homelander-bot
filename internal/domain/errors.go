@@ -29,6 +29,8 @@ var (
 	ErrLinkOtherUser = errors.New("link_other_user")
 	// ErrNotAppealable: the penalty cannot be appealed (any more).
 	ErrNotAppealable = errors.New("not_appealable")
+	// ErrReportBusy: the report renderer is drawing another report (or took too long); try again in a minute.
+	ErrReportBusy = errors.New("report_busy")
 )
 
 // ValidationError maps field names to reason codes such as "required",

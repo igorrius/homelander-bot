@@ -176,6 +176,18 @@ func (f *offlineTelegram) EditMessageText(o *gotgbot.EditMessageTextOpts) (*gotg
 	return nil, true, nil
 }
 
+// EditMessageMedia records a media edit as an edit with its caption, marked "[photo] ".
+func (f *offlineTelegram) EditMessageMedia(m gotgbot.InputMedia, o *gotgbot.EditMessageMediaOpts) (*gotgbot.Message, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	caption := ""
+	if ph, ok := m.(gotgbot.InputMediaPhoto); ok {
+		caption = ph.Caption
+	}
+	f.edits = append(f.edits, sentMsg{o.ChatId, 0, "[photo] " + caption})
+	return nil, true, nil
+}
+
 // pressPoll waits for a vote button of poll id whose text contains label in
 // chat and presses it; false when none came in time.
 func (f *offlineTelegram) pressPoll(chat, id int64, label string, from gotgbot.User, wait time.Duration) bool {

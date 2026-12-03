@@ -26,6 +26,20 @@ type Messenger interface {
 	BotURL() string
 }
 
+// MediaEditor is a Messenger that can replace the picture, caption and
+// buttons of a photo message it sent (OutMessage.Image is the new picture);
+// nil also when nothing changed, a *SendError otherwise (SendPermanent when
+// the message is gone or cannot be edited any more).
+type MediaEditor interface {
+	EditMedia(ctx context.Context, to Destination, messageID string, m OutMessage) error
+}
+
+// Pinner is a Messenger that can pin a message it sent earlier, without a
+// notification; a *SendError when it cannot.
+type Pinner interface {
+	Pin(ctx context.Context, to Destination, messageID string) error
+}
+
 // ButtonReply is what a module answers to a pressed button: a short toast
 // and what the message becomes. Keep leaves the message as it was.
 type ButtonReply struct {

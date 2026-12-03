@@ -81,6 +81,8 @@ func registerProjectsCabinet(h handlerCtx) {
 		"PATCH /api/v1/projects/{id}/stages/{stageId}":  h.patchProjectStage,
 		"DELETE /api/v1/projects/{id}/stages/{stageId}": h.deleteProjectStage,
 		"GET /api/v1/projects/{id}/report/{format}":     h.projectReport,
+		"GET /api/v1/projects/{id}/report/post":         h.reportCardPreview,
+		"POST /api/v1/projects/{id}/report/post":        h.postReportCard,
 	} {
 		m.Handle(pattern, RequireUser(asCabinetUser(fn)))
 	}

@@ -38,6 +38,8 @@ type payloadJSON struct {
 	// Keyboard rows replace Buttons when set.
 	Keyboard [][]buttonJSON `json:"keyboard,omitempty"`
 	Edit     string         `json:"edit,omitempty"` // the message id this row edits
+	File     int64          `json:"file,omitempty"` // outbox file of a photo
+	Resend   bool           `json:"resend,omitempty"`
 }
 
 type buttonJSON struct {
@@ -47,7 +49,8 @@ type buttonJSON struct {
 }
 
 func encodePayload(m domain.OutMessage) (string, error) {
-	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID, Pin: m.Pin, Unpin: m.Unpin, HTML: m.HTML, Edit: m.Edit}
+	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID, Pin: m.Pin, Unpin: m.Unpin, HTML: m.HTML, Edit: m.Edit,
+		File: m.ImageFileID, Resend: m.Resend}
 	for _, b := range m.Buttons {
 		p.Buttons = append(p.Buttons, buttonJSON(b))
 	}
@@ -78,7 +81,7 @@ func scanOutbox(s scanner) (domain.OutboxItem, error) {
 		return domain.OutboxItem{}, err
 	}
 	it.Msg.Text, it.Msg.ImageAssetID, it.Msg.Pin, it.Msg.Unpin = p.Text, p.Image, p.Pin, p.Unpin
-	it.Msg.HTML, it.Msg.Edit = p.HTML, p.Edit
+	it.Msg.HTML, it.Msg.Edit, it.Msg.ImageFileID, it.Msg.Resend = p.HTML, p.Edit, p.File, p.Resend
 	for _, b := range p.Buttons {
 		it.Msg.Buttons = append(it.Msg.Buttons, domain.LinkButton(b))
 	}
@@ -191,6 +194,71 @@ func (r Outbox) RepointChat(ctx context.Context, messenger, oldChatID, newChatID
 // DeleteFinishedBefore removes sent and failed rows created before t.
 func (r Outbox) DeleteFinishedBefore(ctx context.Context, t time.Time) (int, error) {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM outbox WHERE state IN ('sent', 'failed') AND created_at < ?`, fmtTime(t))
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
+
+// ReplaceMsg writes a pending row's message.
+func (r Outbox) ReplaceMsg(ctx context.Context, id int64, m domain.OutMessage) error {
+	payload, err := encodePayload(m)
+	if err != nil {
+		return err
+	}
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE outbox SET payload = ? WHERE id = ? AND state = 'pending'`, payload, id)
+	if err != nil {
+		return mapErr(err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+// AddFile stores a picture for the outbox and sets its ID.
+func (r Outbox) AddFile(ctx context.Context, f *domain.OutboxFile) error {
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO outbox_files (data, content_type, created_at) VALUES (?, ?, ?)`,
+		f.Data, f.ContentType, fmtTime(f.CreatedAt))
+	if err != nil {
+		return mapErr(err)
+	}
+	f.ID, err = res.LastInsertId()
+	return err
+}
+
+// File reads a picture of the outbox.
+func (r Outbox) File(ctx context.Context, id int64) (domain.OutboxFile, error) {
+	var (
+		f       domain.OutboxFile
+		created string
+	)
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT id, data, content_type, created_at FROM outbox_files WHERE id = ?`, id).
+		Scan(&f.ID, &f.Data, &f.ContentType, &created)
+	if err != nil {
+		return domain.OutboxFile{}, mapErr(err)
+	}
+	f.CreatedAt = parseTime(created)
+	return f, nil
+}
+
+// fileUnused is true for a file no pending row points at.
+const fileUnused = `NOT EXISTS (SELECT 1 FROM outbox o WHERE o.state = 'pending' AND json_extract(o.payload, '$.file') = outbox_files.id)`
+
+// DropFileIfUnused deletes a file no pending row points at.
+func (r Outbox) DropFileIfUnused(ctx context.Context, id int64) (bool, error) {
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM outbox_files WHERE id = ? AND `+fileUnused, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// DropUnusedFiles deletes the files created before t that no pending row points at.
+func (r Outbox) DropUnusedFiles(ctx context.Context, t time.Time) (int, error) {
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM outbox_files WHERE created_at < ? AND `+fileUnused, fmtTime(t))
 	if err != nil {
 		return 0, err
 	}

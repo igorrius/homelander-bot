@@ -156,6 +156,9 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Messenger: e.msgr,
 		Cfg:       cfg,
 	}
+	e.api.ReportCards = &domain.ReportCards{R: r, Now: clock, I18n: tr, Notifier: notifier, Draw: e.api.Reports, Polls: polls, Projects: projects,
+		Community: e.api.CommunityReports, Messengers: domain.Messengers{"telegram": e.msgr}, DefaultLocale: defLocale,
+		BotURL: func() string { return "https://t.me/test_bot" }}
 	e.cfg = cfg
 	e.rebuild()
 	sts, _ := r.Statuses.List(ctx, false)

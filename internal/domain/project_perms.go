@@ -198,3 +198,19 @@ func (a ProjectAccess) CanReport(p Project, level ReportLevel, format string) er
 	}
 	return nil
 }
+
+// CanPostReport returns nil when the person may post the project's report card to the chats (reports design §8):
+// admins and the Project tick, also on a Done or Cancelled project (its final report); ErrNotFound when they may
+// not see the project, ErrProjectDraft for a draft, ErrForbidden otherwise.
+func (a ProjectAccess) CanPostReport(p Project) error {
+	if !a.CanView(p) {
+		return ErrNotFound
+	}
+	if !p.Published() {
+		return ErrProjectDraft
+	}
+	if a.Admin || (a.UserID != 0 && a.Perms.Manage) {
+		return nil
+	}
+	return ErrForbidden
+}

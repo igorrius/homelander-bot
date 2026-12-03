@@ -27,7 +27,11 @@ type OutMessage struct {
 	// ImageAssetID is the asset sent as a photo (0: none); it is what the
 	// outbox keeps, the worker loads Image from it at send time.
 	ImageAssetID int64
-	Image        *OutImage
+	// ImageFileID is an outbox file sent as a photo (0: none): a picture that
+	// is not a site asset, such as a rendered report card, kept only until no
+	// pending row needs it. The worker loads Image from it at send time.
+	ImageFileID int64
+	Image       *OutImage
 	// Pin asks the messenger to pin the message once it is sent (without a
 	// notification); a failed pin is a SendSentWarning, not a failed send.
 	Pin bool
@@ -40,8 +44,20 @@ type OutMessage struct {
 	// Keyboard, when not nil, replaces Buttons: rows of buttons as given.
 	Keyboard [][]LinkButton
 	// Edit, when set, makes the row edit that message (its id) in the row's
-	// place instead of sending a new one.
+	// place instead of sending a new one. With an image it replaces the
+	// message's picture, caption and buttons (a media edit), and Pin pins it.
 	Edit string
+	// Resend, on a media edit, sends the message anew in the row's place when
+	// the messenger refuses the edit for good (the message is gone or too old).
+	Resend bool
+}
+
+// OutboxFile is a picture kept for the outbox (OutMessage.ImageFileID).
+type OutboxFile struct {
+	ID          int64
+	Data        []byte
+	ContentType string
+	CreatedAt   time.Time
 }
 
 // OutImage is the file of a photo message, loaded from the asset store.
@@ -92,6 +108,17 @@ type OutboxRepo interface {
 	RepointChat(ctx context.Context, messenger, oldChatID, newChatID string) error
 	// DeleteFinishedBefore removes sent and failed rows created before t.
 	DeleteFinishedBefore(ctx context.Context, t time.Time) (int, error)
+	// ReplaceMsg writes a pending row's message; ErrNotFound when the row is
+	// not pending any more.
+	ReplaceMsg(ctx context.Context, id int64, m OutMessage) error
+
+	// AddFile stores a picture and sets its ID; File reads it back.
+	AddFile(ctx context.Context, f *OutboxFile) error
+	File(ctx context.Context, id int64) (OutboxFile, error)
+	// DropFileIfUnused deletes a file no pending row points at; false when one still does.
+	DropFileIfUnused(ctx context.Context, id int64) (bool, error)
+	// DropUnusedFiles deletes the files created before t that no pending row points at.
+	DropUnusedFiles(ctx context.Context, t time.Time) (int, error)
 }
 
 // NotificationSettings says where the core's own notices go.

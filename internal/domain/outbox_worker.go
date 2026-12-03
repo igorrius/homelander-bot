@@ -115,6 +115,11 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 	if it.Msg.Edit != "" {
 		return w.deliverEdit(ctx, it, now)
 	}
+	return w.deliverSend(ctx, it, now)
+}
+
+// deliverSend sends a row's message as a new one.
+func (w *OutboxWorker) deliverSend(ctx context.Context, it OutboxItem, now time.Time) error {
 	// A chat muted after the row was queued gets nothing. Private chats are
 	// not in the chats table and pass.
 	ch, err := w.R.Chats.GetByExternal(ctx, it.Messenger, it.To.ChatID)
@@ -123,7 +128,7 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 	}
 	if err == nil && ch.Muted {
 		it.State, it.LastError = OutboxFailed, outboxMuted
-		return w.R.Outbox.Update(ctx, &it)
+		return w.finish(ctx, it, w.R.Outbox.Update(ctx, &it))
 	}
 	m, err := w.Messengers.Get(it.Messenger)
 	if err == nil {
@@ -137,27 +142,41 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 	// whose answer never came may have happened and is.
 	var se *SendError
 	if it.Msg.Pin && sent.ID != "" && (err == nil || (errors.As(err, &se) && se.Kind == SendSentWarning && se.MaybePinned)) {
-		p := PinnedMessage{Origin: it.Origin, Messenger: it.Messenger, To: it.To, MessageID: sent.ID, OutboxID: &it.ID,
-			UserID: it.UserID, PinnedAt: now}
-		if err := w.R.Pins.Add(ctx, &p); err != nil {
+		if err := w.recordPin(ctx, it, sent.ID, now); err != nil {
 			return err
 		}
 	}
 	if sent.ID != "" && (err == nil || (errors.As(err, &se) && se.Kind == SendSentWarning)) {
-		for _, h := range w.onSent {
-			if strings.HasPrefix(it.Origin, h.prefix) {
-				if herr := h.fn(ctx, it, sent); herr != nil {
-					w.Log.Warn("outbox sent hook failed", "origin", it.Origin, "err", herr)
-				}
-			}
-		}
+		w.sent(ctx, it, sent)
 	}
 	return w.settle(ctx, it, err, now)
 }
 
+func (w *OutboxWorker) recordPin(ctx context.Context, it OutboxItem, messageID string, now time.Time) error {
+	p := PinnedMessage{Origin: it.Origin, Messenger: it.Messenger, To: it.To, MessageID: messageID, OutboxID: &it.ID,
+		UserID: it.UserID, PinnedAt: now}
+	return w.R.Pins.Add(ctx, &p)
+}
+
+// sent tells the OnSent hooks of the row's origin.
+func (w *OutboxWorker) sent(ctx context.Context, it OutboxItem, sent SentMessage) {
+	for _, h := range w.onSent {
+		if strings.HasPrefix(it.Origin, h.prefix) {
+			if herr := h.fn(ctx, it, sent); herr != nil {
+				w.Log.Warn("outbox sent hook failed", "origin", it.Origin, "err", herr)
+			}
+		}
+	}
+}
+
 // deliverEdit edits a message the bot sent. Like unpinning, it is not
-// skipped in a muted chat: it changes what is there, it adds nothing.
+// skipped in a muted chat: it changes what is there, it adds nothing. A row
+// with a picture is a media edit; with Resend, an edit refused for good is
+// sent as a new message instead.
 func (w *OutboxWorker) deliverEdit(ctx context.Context, it OutboxItem, now time.Time) error {
+	if it.Msg.ImageAssetID != 0 || it.Msg.ImageFileID != 0 {
+		return w.deliverMediaEdit(ctx, it, now)
+	}
 	m, err := w.Messengers.Get(it.Messenger)
 	if err == nil {
 		msg := it.Msg
@@ -165,6 +184,63 @@ func (w *OutboxWorker) deliverEdit(ctx context.Context, it OutboxItem, now time.
 		err = m.Edit(ctx, it.To, it.Msg.Edit, msg)
 	}
 	return w.settle(ctx, it, err, now)
+}
+
+func (w *OutboxWorker) deliverMediaEdit(ctx context.Context, it OutboxItem, now time.Time) error {
+	m, err := w.Messengers.Get(it.Messenger)
+	if err != nil {
+		return w.settle(ctx, it, err, now)
+	}
+	msg := it.Msg
+	msg.Edit, msg.Pin = "", false
+	if err = w.loadImage(ctx, &msg); err == nil {
+		if me, ok := m.(MediaEditor); ok {
+			err = me.EditMedia(ctx, it.To, it.Msg.Edit, msg)
+		} else {
+			err = &SendError{Kind: SendPermanent, Err: errors.New("this messenger cannot edit a picture")}
+		}
+	}
+	var se *SendError
+	if err != nil && it.Msg.Resend && errors.As(err, &se) && se.Kind == SendPermanent {
+		// The card is gone or too old to edit: post it anew in the row's place.
+		w.Log.Info("outbox media edit refused, sending anew", "id", it.ID, "origin", it.Origin, "err", err)
+		fresh := it
+		fresh.Msg.Edit, fresh.Msg.Resend = "", false
+		return w.deliverSend(ctx, fresh, now)
+	}
+	if err == nil && it.Msg.Pin {
+		err = w.pinEdited(ctx, m, it, now)
+	}
+	return w.settle(ctx, it, err, now)
+}
+
+// pinEdited pins a message a media edit changed, unless the origin's pin is
+// on it already; a failed pin is a SendSentWarning, as after a send.
+func (w *OutboxWorker) pinEdited(ctx context.Context, m Messenger, it OutboxItem, now time.Time) error {
+	pins, err := w.R.Pins.ActiveAt(ctx, it.Origin, it.Messenger, it.To)
+	if err != nil {
+		return err
+	}
+	for _, p := range pins {
+		if p.MessageID == it.Msg.Edit {
+			return nil
+		}
+	}
+	pn, ok := m.(Pinner)
+	if !ok {
+		return &SendError{Kind: SendSentWarning, Err: errors.New("this messenger cannot pin")}
+	}
+	if err := pn.Pin(ctx, it.To, it.Msg.Edit); err != nil {
+		var se *SendError
+		maybe := !errors.As(err, &se) || se.Kind == SendRetry
+		if maybe {
+			if err := w.recordPin(ctx, it, it.Msg.Edit, now); err != nil {
+				return err
+			}
+		}
+		return &SendError{Kind: SendSentWarning, MaybePinned: maybe, Err: fmt.Errorf("pin: %w", err)}
+	}
+	return w.recordPin(ctx, it, it.Msg.Edit, now)
 }
 
 // deliverUnpin unpins the pins the row's origin left in its place. A pin
@@ -208,7 +284,7 @@ func (w *OutboxWorker) settle(ctx context.Context, it OutboxItem, err error, now
 	it.Attempts++
 	if err == nil {
 		it.State, it.SentAt, it.LastError = OutboxSent, &now, ""
-		return w.R.Outbox.Update(ctx, &it)
+		return w.finish(ctx, it, w.R.Outbox.Update(ctx, &it))
 	}
 	it.LastError = truncateRunes(err.Error(), maxErrorRunes)
 	var se *SendError
@@ -245,12 +321,32 @@ func (w *OutboxWorker) settle(ctx context.Context, it OutboxItem, err error, now
 	if it.State == OutboxFailed {
 		w.Log.Warn("outbox message failed", "id", it.ID, "origin", it.Origin, "err", err)
 	}
-	return w.R.Outbox.Update(ctx, &it)
+	return w.finish(ctx, it, w.R.Outbox.Update(ctx, &it))
+}
+
+// finish drops the row's outbox file once the row is done and no other
+// pending row needs it; err is the row's update, returned as it is.
+func (w *OutboxWorker) finish(ctx context.Context, it OutboxItem, err error) error {
+	if err != nil || it.State == OutboxPending || it.Msg.ImageFileID == 0 {
+		return err
+	}
+	_, err = w.R.Outbox.DropFileIfUnused(ctx, it.Msg.ImageFileID)
+	return err
 }
 
 // loadImage reads the photo of a message from the asset store; a missing
 // asset will not come back, so it is a permanent failure.
 func (w *OutboxWorker) loadImage(ctx context.Context, m *OutMessage) error {
+	if m.ImageFileID != 0 {
+		f, err := w.R.Outbox.File(ctx, m.ImageFileID)
+		if errors.Is(err, ErrNotFound) {
+			return &SendError{Kind: SendPermanent, Err: fmt.Errorf("outbox file %d not found", m.ImageFileID)}
+		} else if err != nil {
+			return err
+		}
+		m.Image = &OutImage{Data: f.Data, ContentType: f.ContentType}
+		return nil
+	}
 	if m.ImageAssetID == 0 {
 		return nil
 	}

@@ -12,6 +12,8 @@ import (
 
 func registerCommunityReports(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["GET /api/v1/admin/reports/{kind}/{format}"] = h.adminCommunityReport
+	routes["GET /api/v1/admin/reports/{kind}/{id}/post"] = h.reportCardPreview
+	routes["POST /api/v1/admin/reports/{kind}/{id}/post"] = h.postReportCard
 }
 
 func registerCommunityReportsCabinet(h handlerCtx) {

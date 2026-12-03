@@ -58,6 +58,8 @@ type Repos struct {
 	Expenses ExpenseRepo
 	// Privacy holds the personal data rules, the consent texts and the consent log.
 	Privacy PrivacyRepo
+	// ReportCards are the report cards the bot posted in chats.
+	ReportCards ReportCardRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

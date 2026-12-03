@@ -368,6 +368,9 @@ func (s *ProjectService) card(ctx context.Context, u User, loc string, id int64)
 			Data: projButton("q", p.ID)}})
 	}
 	kb = append(kb, s.teamRows(loc, d)...)
+	if s.ReportButtons && len(acc.ReportLevels(p)) > 0 {
+		kb = append(kb, reportRow(s.I18n, loc, ReportProject, p.ID, acc.CanPostReport(p) == nil && len(p.LabelIDs) > 0))
+	}
 	kb = append(kb, []LinkButton{{Text: s.t(loc, "notify.projects.card.cabinet", nil), Data: projButton("k", p.ID)},
 		{Text: s.t(loc, "notify.projects.card.list", nil), Data: projButton("l")}})
 	return OutMessage{HTML: true, Text: strings.Join(lines, "\n"), Keyboard: kb}, nil

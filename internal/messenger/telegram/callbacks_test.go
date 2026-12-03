@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"fmt"
+	"io"
 	"slices"
 	"testing"
 
@@ -49,6 +50,27 @@ func (f *fakeAPI) EditMessageText(o *gotgbot.EditMessageTextOpts) (*gotgbot.Mess
 	}
 	f.mod.edits = append(f.mod.edits, o.Text)
 	f.mod.editOpts = append(f.mod.editOpts, o)
+	return nil, true, nil
+}
+
+type mediaEdit struct {
+	media gotgbot.InputMediaPhoto
+	data  []byte
+	opts  *gotgbot.EditMessageMediaOpts
+}
+
+func (f *fakeAPI) EditMessageMedia(m gotgbot.InputMedia, o *gotgbot.EditMessageMediaOpts) (*gotgbot.Message, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.mod.editErr != nil {
+		return nil, false, f.mod.editErr
+	}
+	ph, _ := m.(gotgbot.InputMediaPhoto)
+	e := mediaEdit{media: ph, opts: o}
+	if nf, ok := ph.Media.(*gotgbot.FileReader); ok {
+		e.data, _ = io.ReadAll(nf.Data)
+	}
+	f.mediaEdits = append(f.mediaEdits, e)
 	return nil, true, nil
 }
 
