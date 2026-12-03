@@ -12,7 +12,7 @@ import { useDays } from '../../lib/projects'
 import { SiteHeader } from '../../components/SiteHeader'
 import { VersionFooter } from '../../components/VersionFooter'
 import { useLocalized } from '../../lib/localized'
-import { toMinor } from '../../lib/money'
+import { formatMoney, toMinor } from '../../lib/money'
 import { NotFoundPage } from '../NotFoundPage'
 import { SitePageRoute } from '../SitePageRoute'
 
@@ -31,6 +31,8 @@ export interface PublicProject {
   currency: string
   target?: number
   collected: number
+  other_sources?: number
+  contributed?: number
   counted: number
   stages: string
   pay_ways: string
@@ -41,6 +43,8 @@ interface PublicStage {
   title: string
   status: ProjectStatus
   target: number | null
+  collected?: number
+  contributed?: number
 }
 
 const parse = <T,>(s: string | undefined, fallback: T): T => {
@@ -181,7 +185,7 @@ function ProjectsList() {
 
 /** /projects/<id>: one project from projects.list, only what the public may see (§6). */
 export function PublicProjectPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { id } = useParams()
   const { rows, signedIn } = useProjectsList()
   const { range, day } = useDays()
@@ -211,7 +215,12 @@ export function PublicProjectPage() {
         <Card withBorder>
           <Stack gap="sm">
             <ProjectProgress collected={toMinor(p.collected)} target={p.target ? toMinor(p.target) : null} currency={p.currency} />
-            <Text size="sm" c="dimmed">{t('projects.counted', { count: p.counted })}</Text>
+            {p.other_sources ? (
+              <Text size="sm" c="dimmed">{t('projects.money.ofWhichOther', { amount: formatMoney(toMinor(p.other_sources), p.currency, i18n.language) })}</Text>
+            ) : null}
+            <Text size="sm" c="dimmed" data-testid="public-contributed">
+              {p.counted > 0 ? t('projects.money.contributed', { contributed: p.contributed ?? 0, counted: p.counted }) : t('projects.counted', { count: p.counted })}
+            </Text>
           </Stack>
         </Card>
         {p.description && <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{p.description}</Text>}
@@ -220,8 +229,16 @@ export function PublicProjectPage() {
             <Stack gap="sm">
               <Text fw={600}>{t('projects.stages')}</Text>
               {stages.map((s, i) => (
-                <Group key={i} justify="space-between" gap="sm" wrap="nowrap">
-                  <Text style={{ minWidth: 0 }}>{i + 1}. {s.title}</Text>
+                <Group key={i} justify="space-between" gap="sm" wrap="nowrap" align="flex-start">
+                  <Stack gap={0} style={{ minWidth: 0 }}>
+                    <Text>{i + 1}. {s.title}</Text>
+                    {(s.target || s.collected) ? (
+                      <Text size="xs" c="dimmed">
+                        {[t('projects.money.stageCollected', { amount: formatMoney(toMinor(s.collected ?? 0), p.currency, i18n.language) }),
+                          s.target ? t('projects.target', { amount: formatMoney(toMinor(s.target), p.currency, i18n.language) }) : ''].filter(Boolean).join(' · ')}
+                      </Text>
+                    ) : null}
+                  </Stack>
                   <ProjectStatusBadge status={s.status} size="sm" />
                 </Group>
               ))}

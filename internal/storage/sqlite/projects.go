@@ -394,21 +394,28 @@ func (r Projects) TeamOf(ctx context.Context, userID int64) (map[int64]domain.Pr
 	return out, rows.Err()
 }
 
-// CountPremises counts the premises that count for a scope (§4.2).
-func (r Projects) CountPremises(ctx context.Context, scope domain.ProjectScope, houseIDs, entranceIDs []int64, types []domain.PremiseType) (int, error) {
-	if len(types) == 0 {
-		return 0, nil
+// scopeWhere is the condition on premises p (joined with houses h) that count for q (§4.2): their type is one of
+// q's, their house is not archived, and they are in the scope; community premises count only community-wide.
+func scopeWhere(q domain.ScopeQuery) (string, []any) {
+	if len(q.Types) == 0 {
+		return "0", nil
 	}
-	typeCond, args := inList("p.type", types, func(t domain.PremiseType) any { return string(t) })
+	typeCond, args := inList("p.type", q.Types, func(t domain.PremiseType) any { return string(t) })
 	where := typeCond + ` AND (p.house_id IS NULL OR h.archived = 0)`
-	switch scope {
+	switch q.Scope {
 	case domain.ScopeHouses:
-		w, a := inList("p.house_id", houseIDs, func(id int64) any { return id })
+		w, a := inList("p.house_id", q.HouseIDs, func(id int64) any { return id })
 		where, args = where+" AND "+w, append(args, a...)
 	case domain.ScopeEntrances:
-		w, a := inList("p.entrance_id", entranceIDs, func(id int64) any { return id })
+		w, a := inList("p.entrance_id", q.EntranceIDs, func(id int64) any { return id })
 		where, args = where+" AND "+w, append(args, a...)
 	}
+	return where, args
+}
+
+// CountPremises counts the premises that count for a scope (§4.2).
+func (r Projects) CountPremises(ctx context.Context, scope domain.ProjectScope, houseIDs, entranceIDs []int64, types []domain.PremiseType) (int, error) {
+	where, args := scopeWhere(domain.ScopeQuery{Scope: scope, HouseIDs: houseIDs, EntranceIDs: entranceIDs, Types: types})
 	var n int
 	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM premises p LEFT JOIN houses h ON h.id = p.house_id WHERE `+where, args...).Scan(&n)
 	return n, err

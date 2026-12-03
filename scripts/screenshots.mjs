@@ -141,6 +141,21 @@ const allShots = [
   { name: 'admin-project', path: '/admin/modules/projects/4', who: 'admin', size: desktop },
   { name: 'cabinet-project', path: '/my/projects/5', who: 'resident', size: phone },
   { name: 'cabinet-project-manage', path: '/my/projects/4/manage', who: 'resident', size: desktop },
+  { name: 'cabinet-contribute', path: '/my/projects/5', who: 'resident', size: phone,
+    act: async (page) => {
+      await page.getByTestId('i-contributed').click()
+      await page.getByTestId('contribute-modal').waitFor()
+      await page.waitForTimeout(400)
+    } },
+  { name: 'cabinet-projects-queue', path: '/my/projects?tab=queue', who: 'resident', size: phone },
+  { name: 'cabinet-contributions', path: '/my/projects/4/manage', who: 'resident', size: desktop,
+    act: async (page) => {
+      const block = page.getByTestId('manage-contributions')
+      await block.getByText(/^(Усі|All)$/).click()
+      await page.waitForTimeout(400)
+      await block.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      await page.waitForTimeout(300)
+    } },
   { name: 'site-projects', path: '/projects', who: 'guest', size: desktop },
   { name: 'rules', path: '/p/rules', who: 'guest', size: desktop },
   { name: 'cabinet-home', path: '/my', who: 'resident', size: phone },

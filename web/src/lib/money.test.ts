@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, fromMinor, percentOf, toMinor } from './money'
+import { currencySign, formatMoney, fromMinor, percentOf, toMinor } from './money'
 
 const plain = (s: string) => s.replace(/\s/g, ' ')
 
@@ -22,5 +22,15 @@ describe('money', () => {
     expect(percentOf(1840000, 2500000)).toBe(73)
     expect(percentOf(3000, 2000)).toBe(100)
     expect(percentOf(100, null)).toBe(0)
+  })
+})
+
+describe('currencySign', () => {
+  it('shows the currency as amounts show it in the language', () => {
+    for (const lang of ['uk', 'en']) {
+      expect(formatMoney(50000, 'UAH', lang)).toContain(currencySign('UAH', lang))
+    }
+    expect(currencySign('UAH', 'en')).not.toBe('')
+    expect(currencySign('XYZ1', 'uk')).toBe('XYZ1')
   })
 })

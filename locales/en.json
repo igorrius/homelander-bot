@@ -144,6 +144,43 @@
         "poa": "❌ Your power of attorney was not accepted: {{.House}}, {{.Premise}}.\nReason: {{.Reason}}\nYou can submit it again in your cabinet, under “My home”."
       },
       "button": "Open the cabinet"
+    },
+    "projects": {
+      "contribution": {
+        "new": "💰 New contribution to «{{.Project}}»",
+        "line": "{{.Source}}: {{.Amount}} · {{.Way}} · {{.Day}}",
+        "stage": "Stage: {{.Stage}}",
+        "from": "From: {{.Name}}",
+        "note": "Note: {{.Note}}",
+        "confirm": "✅ Confirm",
+        "reject": "❌ Reject",
+        "queue": "Open the queue",
+        "confirmedBy": "✅ Confirmed by {{.Name}}",
+        "rejectedBy": "❌ Rejected by {{.Name}}: {{.Reason}}",
+        "withdrawn": "↩️ The resident withdrew it",
+        "cancelled": "Cancelled by the team"
+      },
+      "way": {
+        "jar": "jar",
+        "account": "bank account",
+        "cash": "cash",
+        "misc": "other"
+      },
+      "result": {
+        "confirmed": "✅ Your contribution to «{{.Project}}» is confirmed: {{.Source}}, {{.Amount}}. Thank you!",
+        "rejected": "Your contribution to «{{.Project}}» was not confirmed: {{.Source}}, {{.Amount}}.\nReason: {{.Reason}}",
+        "button": "Open the project"
+      },
+      "bot": {
+        "noAccess": "You no longer have access to this.",
+        "off": "Projects are turned off.",
+        "gone": "This contribution is no longer there.",
+        "askReason": "✍️ Write the reason for rejecting in a message to me, within 10 minutes. The resident will see it.",
+        "back": "Back",
+        "reasonTooLong": "The reason must be 1 to 500 characters. Please write it again.",
+        "alreadyDecided": "The team has already decided on this contribution.",
+        "rejected": "Rejected. The resident will get your reason."
+      }
     }
   },
   "feed": {

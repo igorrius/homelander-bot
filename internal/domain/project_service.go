@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/igorrius/homelander-bot/internal/ratelimit"
 )
 
 // The projects module.
@@ -49,6 +51,11 @@ type ProjectService struct {
 	Catalog       *CatalogService // stores cover images
 	I18n          Translator
 	DefaultLocale func(ctx context.Context) string
+	// Notifier sends the team and residents their bot messages about contributions; nil sends nothing.
+	Notifier  *Notifier
+	PublicURL string
+	// Limits counts residents' "I contributed" per person; nil = no limit.
+	Limits *ratelimit.Limiter
 }
 
 // Def is the projects module's registry entry.
@@ -442,6 +449,8 @@ type ProjectDetail struct {
 	Team    []TeamMember
 	Counted int
 	Access  ProjectAccess
+	// Money is the collection as the viewer may see it (§5.3, §6).
+	Money ProjectMoney
 }
 
 // VisibleStages are the stages people see: none while the project has only its hidden one.
@@ -490,7 +499,10 @@ func (s *ProjectService) detail(ctx context.Context, p Project, acc ProjectAcces
 	if d.Team, err = s.R.Projects.Team(ctx, p.ID); err != nil {
 		return d, err
 	}
-	d.Counted, err = s.Counted(ctx, p)
+	if d.Counted, err = s.Counted(ctx, p); err != nil {
+		return d, err
+	}
+	d.Money, err = s.money(ctx, d)
 	return d, err
 }
 
@@ -689,8 +701,8 @@ func (s *ProjectService) Publish(ctx context.Context, id int64, u User, a Actor)
 	})
 }
 
-// Delete removes a project. A published one needs a reason. Admins only. (From step 2 it
-// is refused while the project has confirmed contributions: cancel it instead.)
+// Delete removes a project. A published one needs a reason. Admins only. It is refused while
+// the project has confirmed contributions: cancel it instead (§4).
 func (s *ProjectService) Delete(ctx context.Context, id int64, reason string, u User, a Actor) error {
 	reason = strings.TrimSpace(reason)
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -702,6 +714,15 @@ func (s *ProjectService) Delete(ctx context.Context, id int64, reason string, u 
 		textLen(v, "reason", reason, maxDeleteReason, p.Published())
 		if err := v.err(); err != nil {
 			return err
+		}
+		sums, err := s.R.Contributions.Sums(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		for _, sm := range sums {
+			if sm.Collected > 0 {
+				return ErrProjectHasMoney
+			}
 		}
 		if err := s.R.Projects.Delete(ctx, p.ID); err != nil {
 			return err

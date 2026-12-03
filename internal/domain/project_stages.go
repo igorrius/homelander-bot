@@ -236,7 +236,8 @@ func (s *ProjectService) UpdateStage(ctx context.Context, id, stageID int64, in 
 }
 
 // DeleteStage removes a stage; the project's last stage becomes its hidden stage again.
-// A stage whose collection is open is not deleted. (From step 2: nor one with contributions.)
+// A stage whose collection is open is not deleted, nor one with contributions (but the last
+// stage, which keeps its contributions as the project's own collection).
 func (s *ProjectService) DeleteStage(ctx context.Context, id, stageID int64, u User, a Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		p, _, err := s.authorize(ctx, id, u, OpProjectEdit)
@@ -249,6 +250,13 @@ func (s *ProjectService) DeleteStage(ctx context.Context, id, stageID int64, u U
 		}
 		if st.CollectionOpen {
 			return &ValidationError{Fields: map[string]string{"stage": "collection_open"}}
+		}
+		if len(stages) > 1 {
+			if used, err := s.R.Contributions.StageInUse(ctx, st.ID); err != nil {
+				return err
+			} else if used {
+				return &ValidationError{Fields: map[string]string{"stage": "has_contributions"}}
+			}
 		}
 		if len(stages) == 1 {
 			st.Hidden, st.Title, st.UpdatedAt = true, "", s.Now()

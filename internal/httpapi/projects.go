@@ -51,6 +51,9 @@ type projectStageDTO struct {
 	CollectionOpen bool                 `json:"collectionOpen"`
 	Suggest        domain.SuggestMode   `json:"suggest"`
 	Collected      int64                `json:"collected"`
+	OtherSources   []otherSourceDTO     `json:"otherSources"`
+	Contributed    int                  `json:"contributed"`
+	Pending        *pendingDTO          `json:"pending,omitempty"` // the Money and Project team, admins
 	Spent          int64                `json:"spent"`
 }
 
@@ -76,9 +79,12 @@ type projectTotalsDTO struct {
 	Target       *int64 `json:"target"`
 	Collected    int64  `json:"collected"`
 	OtherSources int64  `json:"otherSources"`
-	Spent        int64  `json:"spent"`
-	Contributed  int    `json:"contributed"`
-	Counted      int    `json:"counted"`
+	// Others are the other sources by name (§5.3).
+	Others      []otherSourceDTO `json:"others"`
+	Spent       int64            `json:"spent"`
+	Contributed int              `json:"contributed"`
+	Counted     int              `json:"counted"`
+	Pending     *pendingDTO      `json:"pending,omitempty"` // the Money and Project team, admins
 }
 
 // projectCanDTO is what the viewer may do, so the cabinet shows only those actions.
@@ -87,6 +93,9 @@ type projectCanDTO struct {
 	Edit        bool `json:"edit"`        // the "Project" tick (or an admin)
 	StageStatus bool `json:"stageStatus"` // the "Work" or "Project" tick
 	Admin       bool `json:"admin"`
+	Money       bool `json:"money"`      // record, confirm, reject, edit, cancel contributions
+	SeeMoney    bool `json:"seeMoney"`   // who gave how much, pending, history
+	Contribute  bool `json:"contribute"` // say "I contributed" now
 }
 
 type projectDTO struct {
@@ -119,10 +128,17 @@ type projectDTO struct {
 	Currency         string                `json:"currency"`
 	Can              projectCanDTO         `json:"can"`
 	// MyPerms are the viewer's ticks in the team (all false outside it).
-	MyPerms           domain.ProjectPerms `json:"myPerms"`
-	AllStagesFinished bool                `json:"allStagesFinished"`
-	CreatedAt         time.Time           `json:"createdAt"`
-	UpdatedAt         time.Time           `json:"updatedAt"`
+	MyPerms domain.ProjectPerms `json:"myPerms"`
+	// OpenCollection is the collection "I contributed" goes to; null when none is open.
+	OpenCollection *openCollectionDTO `json:"openCollection"`
+	// Mine are the viewer's homes with what they gave and the suggestion; MySubmissions their own "I contributed".
+	Mine              []projectHomeDTO  `json:"mine"`
+	MySubmissions     []mySubmissionDTO `json:"mySubmissions"`
+	Contributors      []premiseHitDTO   `json:"contributors,omitempty"` // the team, and residents with Open collection
+	TeamSuggest       *teamSuggestDTO   `json:"teamSuggest,omitempty"`  // the team
+	AllStagesFinished bool              `json:"allStagesFinished"`
+	CreatedAt         time.Time         `json:"createdAt"`
+	UpdatedAt         time.Time         `json:"updatedAt"`
 }
 
 func coverURL(p domain.Project) *string {
@@ -148,8 +164,10 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 	if out.PayWays == nil {
 		out.PayWays = []domain.PayWay{}
 	}
+	m := d.Money
 	out.Can = projectCanDTO{Manage: acc.Manages(p), Edit: acc.Can(p, domain.OpProjectEdit) == nil,
-		StageStatus: acc.Can(p, domain.OpStageStatus) == nil, Admin: acc.Admin}
+		StageStatus: acc.Can(p, domain.OpStageStatus) == nil, Admin: acc.Admin, Money: acc.Can(p, domain.OpProjectMoney) == nil,
+		SeeMoney: m.SeesMoney, Contribute: m.CanContribute}
 	var err error
 	if out.ScopeText, err = h.api.Projects.ScopeText(ctx, h.userLocale(r), p); err != nil {
 		return out, err
@@ -166,10 +184,19 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 			out.Collection = &projectCollectionDTO{Target: st.Target, Open: st.CollectionOpen, Suggest: st.Suggest}
 			continue
 		}
-		out.Stages = append(out.Stages, projectStageDTO{ID: st.ID, Title: st.Title, Status: st.Status, Target: st.Target,
-			CollectionOpen: st.CollectionOpen, Suggest: st.Suggest})
+		sm := m.Stages[st.ID]
+		dto := projectStageDTO{ID: st.ID, Title: st.Title, Status: st.Status, Target: st.Target,
+			CollectionOpen: st.CollectionOpen, Suggest: st.Suggest, Collected: sm.Collected, OtherSources: otherSources(sm.Others),
+			Contributed: sm.Contributed}
+		if m.SeesMoney {
+			dto.Pending = &pendingDTO{sm.Pending, sm.PendingCount}
+		}
+		out.Stages = append(out.Stages, dto)
 	}
 	out.Totals.Counted = d.Counted
+	if err := h.fillMoney(r, n, &out, d); err != nil {
+		return out, err
+	}
 	for _, m := range d.Team {
 		u, err := h.api.Users.Get(ctx, m.UserID)
 		if err != nil || u.Status != domain.StatusActive {

@@ -17,3 +17,9 @@ export function useDays() {
         : to ? t('projects.dates.until', { to: day(to) }) : '',
   }
 }
+
+/** Today as "YYYY-MM-DD" in the browser's time zone. */
+export function today(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}

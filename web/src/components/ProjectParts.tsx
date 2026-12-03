@@ -1,7 +1,7 @@
 import { Anchor, Badge, Group, Progress, Stack, Text } from '@mantine/core'
 import { IconBuildingBank, IconCash, IconCircleCheck, IconCircleDashed, IconCircleX, IconDots, IconLink, IconPlayerPlay } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
-import type { PayWay, ProjectStage, ProjectStatus } from '../api/projects'
+import type { OtherSource, PayWay, Pending, ProjectStage, ProjectStatus } from '../api/projects'
 import { formatMoney, percentOf } from '../lib/money'
 import { CopyLinkButton } from './CopyLinkButton'
 
@@ -51,8 +51,11 @@ export function StageList({ stages, currency }: { stages: ProjectStage[]; curren
               <Stack gap={2} style={{ minWidth: 0 }}>
                 <Text fw={500}>{i + 1}. {s.title}</Text>
                 <Text size="xs" c="dimmed">
-                  {[s.target ? t('projects.target', { amount: formatMoney(s.target, currency, i18n.language) }) : '',
-                    s.collectionOpen ? t('projects.collectionOpen') : ''].filter(Boolean).join(' · ')}
+                  {[s.collected > 0 || s.target ? t('projects.money.stageCollected', { amount: formatMoney(s.collected, currency, i18n.language) }) : '',
+                    s.target ? t('projects.target', { amount: formatMoney(s.target, currency, i18n.language) }) : '',
+                    s.collectionOpen ? t('projects.collectionOpen') : '',
+                    s.pending && s.pending.count > 0 ? t('projects.money.pendingShort', { amount: formatMoney(s.pending.amount, currency, i18n.language) }) : '',
+                  ].filter(Boolean).join(' · ')}
                 </Text>
               </Stack>
             </Group>
@@ -101,6 +104,30 @@ export function PayWays({ ways }: { ways: PayWay[] }) {
           </Group>
         )
       })}
+    </Stack>
+  )
+}
+
+/**
+ * The lines under the progress bar (§5.3): which other sources gave, how many premises contributed, and — for
+ * the team only, when `pending` is given — what waits for confirmation.
+ */
+export function MoneyLines({ others, contributed, counted, pending, currency }: {
+  others: OtherSource[]; contributed: number; counted: number; pending?: Pending; currency: string
+}) {
+  const { t, i18n } = useTranslation()
+  const money = (n: number) => formatMoney(n, currency, i18n.language)
+  return (
+    <Stack gap={2}>
+      {others.length > 0 && (
+        <Text size="sm" c="dimmed" data-testid="other-sources">
+          {t('projects.money.ofWhich', { list: others.map((o) => `${o.name} ${money(o.amount)}`).join(', ') })}
+        </Text>
+      )}
+      {counted > 0 && <Text size="sm" c="dimmed" data-testid="contributed">{t('projects.money.contributed', { contributed, counted })}</Text>}
+      {pending && pending.count > 0 && (
+        <Text size="sm" c="orange" data-testid="pending">{t('projects.money.pending', { amount: money(pending.amount), n: pending.count })}</Text>
+      )}
     </Stack>
   )
 }

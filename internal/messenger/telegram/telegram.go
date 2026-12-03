@@ -112,6 +112,7 @@ type Bot struct {
 	buttons   []buttonRoute
 	starts    []startRoute
 	commands  []commandRoute
+	texts     []domain.TextHandler
 	members   Members
 	tr        *i18n.Bundle
 	locales   []string
@@ -288,9 +289,22 @@ func (b *Bot) handlePrivate(ctx context.Context, m *gotgbot.Message) {
 	}
 }
 
-// takePrivateText offers a non-command text to the callbacks; true when they took it.
+// takePrivateText offers a non-command text to the modules waiting for one, then to the callbacks;
+// true when one took it.
 func (b *Bot) takePrivateText(ctx context.Context, m *gotgbot.Message) bool {
-	if b.callbacks == nil || m.Text == "" || strings.HasPrefix(m.Text, "/") {
+	if m.Text == "" || strings.HasPrefix(m.Text, "/") {
+		return false
+	}
+	for _, h := range b.texts {
+		taken, err := h.OnText(ctx, Type, strconv.FormatInt(m.From.Id, 10), m.Text)
+		if err != nil {
+			b.log.Warn("telegram private text not handled", "err", err)
+		}
+		if taken {
+			return true
+		}
+	}
+	if b.callbacks == nil {
 		return false
 	}
 	taken, err := b.callbacks.OnPrivateText(ctx, Type, strconv.FormatInt(m.From.Id, 10), m.Text)

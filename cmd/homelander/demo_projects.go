@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/png"
 	"strings"
+	"time"
 )
 
 // demoProjectText is one invented project in one language.
@@ -19,6 +20,10 @@ type demoProjectText struct {
 type demoProjectTexts struct {
 	cameras, battery, barrier, radiators, benches demoProjectText
 	cashTo, recipient, purpose                    string
+	// sponsor, hoaFunds and stateAid are other sources of money; notes and reject are what people wrote.
+	sponsor, hoaFunds, stateAid string
+	notes                       []string
+	reject                      string
 }
 
 var demoProjectWords = map[string]demoProjectTexts{
@@ -33,6 +38,9 @@ var demoProjectWords = map[string]demoProjectTexts{
 			stages: []string{"Поверхи 1–8", "Поверхи 9–16"}},
 		benches: demoProjectText{title: "Нові лавки біля майданчика", summary: "Думаємо про чотири лавки зі спинками. Пишіть ідеї в чат."},
 		cashTo:  "Олені Коваленко, кв. 17", recipient: "ОСББ «Липовий квартал»", purpose: "Благодійний внесок на камери",
+		sponsor: "Спонсор: кавʼярня «Ранок» на розі", hoaFunds: "Кошти ОСББ", stateAid: "Програма «Світло в підʼїздах»",
+		notes:  []string{"Переказала в банку, скріншот можу надіслати", "Готівкою Олені біля підʼїзду", "За себе і сусідку з 24-ї"},
+		reject: "У банці такого переказу немає — перевірте, будь ласка, і надішліть ще раз",
 	},
 	"en": {
 		cameras: demoProjectText{title: "Cameras at the yard entrance", summary: "Two cameras with 30 days of recording for the entrance and the playground.",
@@ -45,6 +53,9 @@ var demoProjectWords = map[string]demoProjectTexts{
 			stages: []string{"Floors 1–8", "Floors 9–16"}},
 		benches: demoProjectText{title: "New benches by the playground", summary: "Thinking about four benches with backs. Share ideas in the chat."},
 		cashTo:  "Emma Collins, flat 17", recipient: "Linden Quarter HOA", purpose: "Donation for the cameras",
+		sponsor: "Sponsor: the Morning café on the corner", hoaFunds: "HOA funds", stateAid: "Lights in the Entrances programme",
+		notes:  []string{"Sent to the jar, I can share the screenshot", "Cash to Emma by the entrance", "For me and my neighbour in flat 24"},
+		reject: "There is no such payment in the jar — please check and send it again",
 	},
 }
 
@@ -86,8 +97,11 @@ func demoCover(seed int) []byte {
 // projects makes five invented projects: cameras for the whole community (no stages, linked to
 // the open cameras poll), a battery for house 1 in two stages led by the demo resident, a
 // barrier left as a draft, finished radiators in house 2 and benches still an idea. The demo
-// resident (people[0]) leads the battery project and does the work on the cameras.
-func (s *seeder) projects(cookie string, houses []int64, people []demoPerson) {
+// resident (people[0]) leads the battery project and does the work on the cameras. Money:
+// the cameras collect by area with a sponsor, the resident's own "I contributed" waits and a
+// neighbour's was rejected; the battery's first stage is collected (with HOA funds) and two
+// neighbours' "I contributed" wait in the resident's queue; the radiators are paid.
+func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, premise func(int64, string) int64, people []demoPerson) {
 	t := demoProjectWords[s.t.lang]
 	var users struct {
 		Items []struct{ ID int64 } `json:"items"`
@@ -99,7 +113,7 @@ func (s *seeder) projects(cookie string, houses []int64, people []demoPerson) {
 		}
 		return
 	}
-	resident := users.Items[0].ID
+	residentID := users.Items[0].ID
 	s.call("GET", "/api/v1/admin/users?q="+strings.TrimPrefix(people[1].phone, "+"), cookie, nil, &users)
 	if s.err != nil || len(users.Items) == 0 {
 		return
@@ -139,9 +153,11 @@ func (s *seeder) projects(cookie string, houses []int64, people []demoPerson) {
 	radiators := create(t.radiators)
 	patch(radiators, map[string]any{"scope": "houses", "houseIds": []int64{houses[1]}, "premiseTypes": []string{"apartment"},
 		"plannedStart": "2026-06-01", "plannedEnd": "2026-09-30"})
+	var radiatorStages []int64
 	for i, title := range t.radiators.stages {
 		st := stage(radiators, map[string]any{"title": title, "target": []int64{6000000, 7500000}[i]})
 		s.call("PATCH", path(radiators, fmt.Sprintf("/stages/%d", st)), cookie, map[string]any{"status": "done"}, nil)
+		radiatorStages = append(radiatorStages, st)
 	}
 	team(radiators, map[string]any{"userId": second, "money": true, "work": true, "manage": true})
 	publish(radiators)
@@ -157,16 +173,16 @@ func (s *seeder) projects(cookie string, houses []int64, people []demoPerson) {
 		"payWays": []map[string]any{{"kind": "jar", "url": "https://send.monobank.ua/jar/demo-battery"}, {"kind": "cash", "text": t.cashTo}}})
 	first := stage(battery, map[string]any{"title": t.battery.stages[0], "target": 1200000})
 	s.call("PATCH", path(battery, fmt.Sprintf("/stages/%d", first)), cookie, map[string]any{"status": "done"}, nil)
-	stage(battery, map[string]any{"title": t.battery.stages[1], "target": 1300000, "collectionOpen": true, "status": "execution"})
+	second2 := stage(battery, map[string]any{"title": t.battery.stages[1], "target": 1300000, "collectionOpen": true, "status": "execution", "suggest": "equal"})
 	s.upload(path(battery, "/cover"), cookie, "battery.png", demoCover(1))
-	team(battery, map[string]any{"userId": resident, "money": true, "work": true, "manage": true},
+	team(battery, map[string]any{"userId": residentID, "money": true, "work": true, "manage": true},
 		map[string]any{"userId": second, "work": true})
 	publish(battery)
 
 	// Cameras: the whole community, no stages, a collection open, three ways to pay and the poll.
 	cameras := create(t.cameras)
-	in := map[string]any{"description": t.cameras.description, "status": "preparation", "plannedStart": "2026-12-15",
-		"collection": map[string]any{"target": 4800000, "collectionOpen": true, "suggest": "equal"},
+	in := map[string]any{"description": t.cameras.description, "status": "preparation", "plannedStart": "2026-12-15", "showContributors": true,
+		"collection": map[string]any{"target": 4800000, "collectionOpen": true, "suggest": "area"},
 		"payWays": []map[string]any{
 			{"kind": "jar", "url": "https://send.monobank.ua/jar/demo-cameras"},
 			{"kind": "account", "recipient": t.recipient, "iban": "UA213223130000026007233566001", "purpose": t.purpose},
@@ -178,6 +194,80 @@ func (s *seeder) projects(cookie string, houses []int64, people []demoPerson) {
 	patch(cameras, in)
 	s.upload(path(cameras, "/cover"), cookie, "cameras.png", demoCover(0))
 	team(cameras, map[string]any{"userId": second, "money": true, "manage": true},
-		map[string]any{"userId": resident, "work": true})
+		map[string]any{"userId": residentID, "work": true})
 	publish(cameras)
+
+	// Money. The admin records what the teams received; residents say "I contributed" themselves.
+	day := func(daysAgo int) string { return time.Now().AddDate(0, 0, -daysAgo).Format("2006-01-02") }
+	record := func(project, stage int64, house int, number string, amount int64, way string, daysAgo int) {
+		in := map[string]any{"amount": amount, "way": way, "day": day(daysAgo)}
+		if stage != 0 {
+			in["stageId"] = stage
+		}
+		if number != "" {
+			in["premiseId"] = premise(houses[house], number)
+		}
+		s.call("POST", path(project, "/contributions"), cookie, in, nil)
+	}
+	other := func(project, stage int64, name string, amount int64, daysAgo int) {
+		in := map[string]any{"otherName": name, "amount": amount, "way": "account", "day": day(daysAgo)}
+		if stage != 0 {
+			in["stageId"] = stage
+		}
+		s.call("POST", path(project, "/contributions"), cookie, in, nil)
+	}
+	contribute := func(who demoCookie, project int64, amount int64, way, note string, daysAgo int) int64 {
+		var out struct {
+			MySubmissions []struct{ ID int64 } `json:"mySubmissions"`
+		}
+		s.call("POST", path(project, "/contribute"), who.Name+"="+who.Value, map[string]any{"amount": amount, "way": way, "note": note,
+			"day": day(daysAgo)}, &out)
+		if len(out.MySubmissions) == 0 {
+			return 0
+		}
+		return out.MySubmissions[0].ID
+	}
+	neighbour := s.login(people[2].phone, people[2].tg) // flat 23 of house 1
+	far := s.login(people[4].phone, people[4].tg)       // flat 31 of house 1
+
+	// Cameras: flats of both houses, a parking place (counts in the money, not in "contributed") and a sponsor.
+	for i, f := range []struct {
+		house  int
+		number string
+		amount int64
+	}{{0, "3", 60000}, {0, "8", 45000}, {0, "12", 50000}, {0, "26", 80000}, {0, "35", 40000}, {1, "47", 70000}, {1, "52", 50000},
+		{1, "66", 100000}, {1, "81", 30000}, {1, "103", 60000}, {1, "118", 45000}} {
+		record(cameras, 0, f.house, f.number, f.amount, []string{"jar", "account", "cash"}[i%3], 12-i)
+	}
+	record(cameras, 0, 0, s.t.prefix("P-7"), 20000, "cash", 6)
+	other(cameras, 0, t.sponsor, 500000, 9)
+	contribute(resident, cameras, 75000, "jar", t.notes[0], 1)
+	if id := contribute(far, cameras, 40000, "jar", "", 3); id != 0 {
+		s.call("POST", path(cameras, fmt.Sprintf("/contributions/%d/reject", id)), cookie, map[string]any{"reason": t.reject}, nil)
+	}
+
+	// Battery: the first stage collected with HOA funds, the second collecting; two neighbours wait for the
+	// resident (its Money lead) to confirm.
+	for i, f := range []struct {
+		number string
+		amount int64
+	}{{"2", 50000}, {"5", 100000}, {"9", 60000}, {"14", 40000}, {"17", 100000}, {"19", 50000}, {"27", 80000}, {"33", 70000}, {"41", 50000}} {
+		record(battery, first, 0, f.number, f.amount, []string{"cash", "jar"}[i%2], 30-i)
+	}
+	other(battery, first, t.hoaFunds, 600000, 25)
+	for i, n := range []string{"2", "5", "11", "29", "36"} {
+		record(battery, second2, 0, n, 30000+int64(i)*5000, "jar", 6-i)
+	}
+	other(battery, second2, t.stateAid, 300000, 4)
+	contribute(neighbour, battery, 31000, "cash", t.notes[1], 1)
+	contribute(far, battery, 50000, "account", t.notes[2], 0)
+
+	// Radiators: paid in full long ago.
+	if len(radiatorStages) == 2 {
+		for i, n := range []string{"45", "50", "58", "63", "70", "77", "85", "96", "110", "124"} {
+			record(radiators, radiatorStages[i%2], 1, n, 200000+int64(i%3)*50000, "account", 120-i)
+		}
+		other(radiators, radiatorStages[0], t.hoaFunds, 3800000, 110)
+		other(radiators, radiatorStages[1], t.hoaFunds, 5000000, 80)
+	}
 }

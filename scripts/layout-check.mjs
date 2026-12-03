@@ -347,6 +347,48 @@ async function shotsFor(demo, lang) {
         await page.getByRole('dialog').waitFor()
         await page.waitForTimeout(300)
       } },
+    // The collection (step 2): the resident's "I contributed", the queue of their battery, the team's list.
+    { name: 'cabinet-contribute', who: 'resident', path: `/my/projects/${cameras.id}`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('i-contributed').click()
+        await page.getByTestId('contribute-modal').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-queue', who: 'resident', path: '/my/projects?tab=queue' },
+    { name: 'cabinet-queue-reject', who: 'resident', path: '/my/projects?tab=queue', popover: true,
+      act2: async (page) => {
+        await page.getByRole('button', { name: /^(Відхилити|Reject)$/ }).first().click()
+        await page.getByTestId('reason-modal').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-contributions-all', who: 'resident', path: `/my/projects/${battery.id}/manage`,
+      act2: async (page) => {
+        await page.getByTestId('manage-contributions').getByText(/^(Усі|All)$/).click()
+        await page.getByTestId('manage-contributions').locator('[data-testid^="contribution-"]').nth(3).waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-record', who: 'resident', path: `/my/projects/${battery.id}/manage`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('record-contribution').click()
+        await page.getByTestId('record-modal').waitFor()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-record-other', who: 'resident', path: `/my/projects/${battery.id}/manage`, popover: true,
+      act2: async (page) => {
+        await page.getByTestId('record-contribution').click()
+        const modal = page.getByTestId('record-modal')
+        await modal.waitFor()
+        await modal.getByText(/^(Інше джерело|Another source)$/).click()
+        await page.waitForTimeout(300)
+      } },
+    { name: 'cabinet-history', who: 'admin', path: `/my/projects/${cameras.id}/manage`, popover: true,
+      act2: async (page) => {
+        const block = page.getByTestId('manage-contributions')
+        await block.getByText(/^(Усі|All)$/).click()
+        await block.getByRole('button', { name: /^(Історія|History)$/ }).first().click()
+        await page.getByTestId('history').waitFor()
+        await page.waitForTimeout(300)
+      } },
     { name: 'public-projects', who: 'guest', path: '/projects' },
     { name: 'public-project', who: 'guest', path: `/projects/${cameras.id}` },
     { name: 'public-project-stages', who: 'guest', path: `/projects/${battery.id}` },

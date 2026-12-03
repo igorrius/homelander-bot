@@ -1758,7 +1758,10 @@
     "link_other_user": "You are signed in to another account.",
     "needs_login": "Sign in to read this page.",
     "residents_only": "This page is for residents only.",
-    "project_finished": "The project is finished: only an admin can change it."
+    "project_finished": "The project is finished: only an admin can change it.",
+    "contribution_not_pending": "This contribution was already confirmed, rejected or withdrawn.",
+    "contribution_not_confirmed": "Only a confirmed contribution can be corrected or cancelled.",
+    "project_has_contributions": "The project has confirmed contributions: cancel it instead of deleting."
   },
   "validation": {
     "required": "Required",
@@ -1804,7 +1807,11 @@
     "open_elsewhere": "Another stage is collecting now: close its collection first",
     "has_stages": "The project has stages: set the collection on a stage",
     "collection_open": "Close the stage’s collection before deleting it",
-    "no_permissions": "Tick at least one permission for every member"
+    "no_permissions": "Tick at least one permission for every member",
+    "future": "Cannot be in the future",
+    "closed": "The collection is closed",
+    "has_contributions": "The stage has contributions: it cannot be deleted",
+    "both": "Choose a premise or another source, not both"
   },
   "qr": {
     "title": "QR code"
@@ -2216,7 +2223,8 @@
       "tabs": {
         "active": "Active",
         "finished": "Finished",
-        "mine": "My projects"
+        "mine": "My projects",
+        "queue": "To confirm"
       },
       "empty": {
         "active": "No active projects yet",
@@ -2226,6 +2234,20 @@
       "manage": "Manage",
       "back": "All projects",
       "allStagesDone": "All stages are finished — mark the project Done?"
+    },
+    "contribute": {
+      "title": "I contributed",
+      "hint": "Tell the team about money you sent. It counts once the team confirms it.",
+      "premise": "For which premise",
+      "amount": "Amount, {{currency}}",
+      "way": "How",
+      "day": "Date",
+      "note": "Note (optional)",
+      "send": "Send"
+    },
+    "queue": {
+      "hint": "Residents’ “I contributed” waiting for you, oldest first. Check the jar or the account, then confirm or reject.",
+      "empty": "Nothing to confirm"
     }
   },
   "modules": {
@@ -2359,6 +2381,36 @@
       "residentsOnly": "Projects are shown to residents. Log in to see them.",
       "login": "Log in",
       "openInCabinet": "Open in the cabinet"
+    },
+    "money": {
+      "stageCollected": "collected {{amount}}",
+      "pendingShort": "waiting {{amount}}",
+      "ofWhich": "of which {{list}}",
+      "contributed": "Contributed: {{contributed}} of {{counted}} premises",
+      "pending": "Waiting for confirmation: {{amount}} ({{n}})",
+      "state": {
+        "pending": "Waiting for confirmation",
+        "confirmed": "Confirmed",
+        "rejected": "Not confirmed",
+        "cancelled": "Cancelled",
+        "withdrawn": "Withdrawn"
+      },
+      "suggested": "Suggested for your {{premise}}: {{amount}}",
+      "youContributed": "you contributed {{amount}}",
+      "homeContributed": "Your {{premise}} contributed {{amount}}",
+      "mine": "Your contributions",
+      "reason": "Reason: {{reason}}",
+      "withdraw": "Withdraw",
+      "withdrawConfirm": "Withdraw this contribution? The team will not need to confirm it.",
+      "collectingFor": "Collecting now for: {{stage}}",
+      "collecting": "The collection is open",
+      "perPremise": "Suggested per premise: {{amount}}",
+      "iContributed": "I contributed",
+      "contributors": "Who contributed",
+      "contributorsHint": "Premises that have contributed, without amounts or names.",
+      "contributorsTeam": "Only the team sees this list: residents see it when Open collection is on.",
+      "noContributors": "No premise has contributed yet.",
+      "ofWhichOther": "of which other sources {{amount}}"
     }
   },
   "manage": {
@@ -2399,7 +2451,7 @@
     },
     "money": {
       "title": "Money",
-      "hintNoStages": "The collection of the project and the ways to pay. Contributions come with the next update.",
+      "hintNoStages": "The collection of the project and the ways to pay.",
       "hintStages": "The project has stages: each stage has its own collection. The ways to pay are shared.",
       "target": "Target, {{currency}}",
       "suggest": "Suggested amount per premise",
@@ -2451,6 +2503,56 @@
       "pollsHint": "Shown on the project page.",
       "noPolls": "No polls"
     },
-    "subtitlePublished": "Managing the project. Residents see your changes at once."
+    "subtitlePublished": "Managing the project. Residents see your changes at once.",
+    "contributions": {
+      "title": "Contributions",
+      "hint": "Who gave how much. Confirm residents’ “I contributed” and record money the team received.",
+      "hintView": "Who gave how much. The Money team records and confirms contributions.",
+      "record": "Record a contribution",
+      "recordTitle": "Record a contribution",
+      "editTitle": "Correct a contribution",
+      "recordHint": "Money the team received: it counts at once. A premise outside the project’s scope counts in the total, not in “contributed”.",
+      "fromPremise": "From a premise",
+      "fromOther": "Another source",
+      "premise": "Premise",
+      "premiseHint": "Type its number",
+      "otherName": "Source",
+      "otherHint": "For example: State programme, Sponsor, HOA funds",
+      "stage": "Stage",
+      "editReason": "Why it is corrected",
+      "history": "History",
+      "action": {
+        "submitted": "Said “I contributed”",
+        "recorded": "Recorded by the team",
+        "confirmed": "Confirmed",
+        "rejected": "Rejected",
+        "withdrawn": "Withdrawn",
+        "updated": "Corrected",
+        "cancelled": "Cancelled"
+      },
+      "confirm": "Confirm",
+      "reject": "Reject",
+      "rejectTitle": "Reject the contribution",
+      "rejectHint": "The resident gets this reason in the bot.",
+      "cancel": "Cancel",
+      "cancelTitle": "Cancel the contribution",
+      "cancelHint": "It stops counting; the history keeps it with your reason.",
+      "edit": "Correct",
+      "saidBy": "{{name}}: “I contributed”",
+      "recordedBy": "recorded by {{name}}",
+      "confirmedBy": "confirmed by {{name}}",
+      "otherBadge": "other source",
+      "areaMissing": "Premises without an area: {{n}}. Suggestions by area are shown to the rest.",
+      "filter": {
+        "pending": "Waiting",
+        "confirmed": "Confirmed",
+        "all": "All"
+      },
+      "empty": {
+        "pending": "Nothing waits for confirmation.",
+        "confirmed": "No confirmed contributions yet.",
+        "all": "No contributions yet."
+      }
+    }
   }
 }

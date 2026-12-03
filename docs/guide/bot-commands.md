@@ -18,6 +18,16 @@ check of [ownership documents](cabinet.md#ownership-documents) they submitted fr
 **✅ Your ownership documents were checked** or **❌ …were not accepted** with the reason, and an
 **Open the cabinet** button.
 
+[Projects](projects.md#confirming) add two kinds:
+
+- To the team members with the **Money** tick (to the admins when a project has none): each new
+  "I contributed" with **✅ Confirm** and **❌ Reject**. **Reject** asks for the reason: the bot takes
+  the person's next message within 10 minutes as the reason (**Back** returns to the buttons). Once
+  someone decides, in the bot or the cabinet, every team member's message shows the outcome and loses
+  its buttons.
+- To the resident who said "I contributed": **✅ …is confirmed** or **…was not confirmed** with the
+  reason, and an **Open the project** button.
+
 ### Sharing the phone
 
 The bot accepts only the person's own contact, not a forwarded one, and at most 5 tries an hour.
@@ -32,7 +42,7 @@ What it answers depends on who the number belongs to:
 | Unknown or rejected | Sends a one-hour link to the application form with the number filled in. |
 
 Any other message gets a short help text, unless the bot is waiting for an
-[appeal](penalties.md#appeals).
+[appeal](penalties.md#appeals) or for the reason to reject a [contribution](projects.md#confirming).
 
 ## In groups and forums
 

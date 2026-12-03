@@ -52,6 +52,8 @@ type Repos struct {
 	Property PropertyRepo
 	// Projects are the projects module's projects, stages and teams.
 	Projects ProjectRepo
+	// Contributions are the projects module's contributions to collections.
+	Contributions ContributionRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.
