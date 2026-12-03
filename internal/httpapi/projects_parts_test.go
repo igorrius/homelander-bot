@@ -69,7 +69,7 @@ func TestProjectsWithoutMoney(t *testing.T) {
 	if !strings.Contains(pub, "Cameras in the yard") || strings.Contains(pub, "123.45") || strings.Contains(pub, "monobank") || !strings.Contains(pub, `"collection":false`) {
 		t.Errorf("projects.list without money = %s", pub)
 	}
-	if r := rg.do("GET", rg.contrib(""), nil, rg.admin, ""); r.Code != 409 || !strings.Contains(r.Body.String(), "collection_off") {
+	if r := rg.do("GET", rg.path("/contributions"), nil, rg.admin, ""); r.Code != 409 || !strings.Contains(r.Body.String(), "collection_off") {
 		t.Errorf("contributions list while off = %d %s", r.Code, r.Body)
 	}
 	if r := rg.do("POST", rg.cab("/contribute"), map[string]any{"amount": 500, "way": "jar"}, rg.home, ""); r.Code != 422 {
@@ -84,7 +84,7 @@ func TestProjectsWithoutMoney(t *testing.T) {
 	}
 
 	// Back on: the money is there again.
-	r = rg.do("PATCH", rg.cab(""), map[string]any{"collectionOn": true}, rg.admin, "")
+	r = rg.do("PATCH", rg.path(""), map[string]any{"collectionOn": true}, rg.admin, "")
 	if b := r.Body.String(); r.Code != 200 || !strings.Contains(b, `"collected":12345`) || !strings.Contains(b, "monobank") {
 		t.Errorf("switched on = %d %s", r.Code, b)
 	}

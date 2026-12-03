@@ -381,8 +381,14 @@ func TestProjectDeletePublishAndLists(t *testing.T) {
 	if err != nil || len(mine) != 1 || mine[0].ID != draft.ID || !mine[0].Access.Perms.Work {
 		t.Fatalf("mine = %+v, %v", mine, err)
 	}
-	if all, _ := p.svc.Mine(ctx, p.admin); len(all) != 2 {
+	// Admins manage every project in the admin panel; My projects holds only their own teams' (owner, 2026-12-03).
+	if all, _ := p.svc.Mine(ctx, p.admin); len(all) != 0 {
 		t.Errorf("admin mine = %d", len(all))
+	}
+	p.team(draft.ID, domain.TeamMember{UserID: helper.ID, Perms: domain.ProjectPerms{Work: true}},
+		domain.TeamMember{UserID: p.admin.ID, Perms: domain.ProjectPerms{Money: true}})
+	if own, _ := p.svc.Mine(ctx, p.admin); len(own) != 1 || own[0].ID != draft.ID {
+		t.Errorf("admin in a team: mine = %v", own)
 	}
 	if any, _ := p.svc.ManagesAny(ctx, resident); any {
 		t.Error("a resident manages projects")

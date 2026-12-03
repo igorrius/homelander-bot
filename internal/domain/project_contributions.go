@@ -701,12 +701,32 @@ type ContributionQueueItem struct {
 	Stage   ProjectStage
 }
 
-// confirmable returns the projects of u's confirmation queue: those of their Money ticks (not finished) and,
-// for an admin, also every project without an active Money member — the projects whose "I contributed" the bot
-// sends to the admins (owner's decision). An admin still confirms any project's contributions from its page.
+// confirmable returns the projects of u's confirmation queue. In the admin panel (u an admin) it is every project
+// collecting money without an active Money member — the projects whose "I contributed" the bot sends to the admins
+// (owner's decision), finished ones included. In the cabinet (u as CabinetUser gives it) it is the projects of the
+// person's Money ticks that are not finished. An admin still confirms any project's contributions from its page.
 func (s *ProjectService) confirmable(ctx context.Context, u User) ([]int64, error) {
 	ids := []int64{}
 	if u.Status != StatusActive {
+		return ids, nil
+	}
+	if u.IsAdmin {
+		all, _, err := s.R.Projects.List(ctx, ProjectFilter{})
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range all {
+			if !p.CollectionOn {
+				continue
+			}
+			money, err := s.moneyMembers(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			if len(money) == 0 {
+				ids = append(ids, p.ID)
+			}
+		}
 		return ids, nil
 	}
 	teams, err := s.R.Projects.TeamOf(ctx, u.ID)
@@ -721,26 +741,8 @@ func (s *ProjectService) confirmable(ctx context.Context, u User) ([]int64, erro
 		if err != nil {
 			return nil, err
 		}
-		if p.CollectionOn && (!p.Status.Finished() || u.IsAdmin) {
+		if p.CollectionOn && !p.Status.Finished() {
 			ids = append(ids, id)
-		}
-	}
-	if u.IsAdmin {
-		all, _, err := s.R.Projects.List(ctx, ProjectFilter{})
-		if err != nil {
-			return nil, err
-		}
-		for _, p := range all {
-			if !p.CollectionOn || slices.Contains(ids, p.ID) {
-				continue
-			}
-			money, err := s.moneyMembers(ctx, p)
-			if err != nil {
-				return nil, err
-			}
-			if len(money) == 0 {
-				ids = append(ids, p.ID)
-			}
 		}
 	}
 	slices.Sort(ids)

@@ -521,13 +521,24 @@ func TestContributionBot(t *testing.T) {
 	if got, _ = m.r.Contributions.Get(ctx, c2.ID); got.State != domain.ContribConfirmed {
 		t.Errorf("not confirmed: %+v", got)
 	}
-	// A project without Money members notifies the admins.
+	// A project without Money members notifies the admins, with a link to the admin panel's To confirm; the
+	// team's messages link to the cabinet's (owner, 2026-12-03).
+	queueLink := func(it domain.OutboxItem) string {
+		kb := it.Msg.Keyboard
+		if len(kb) < 2 {
+			return ""
+		}
+		return kb[1][0].URL
+	}
+	if team := m.outboxTo("9011"); len(team) == 0 || queueLink(team[0]) != "https://example.com/my/projects?tab=queue" {
+		t.Errorf("team link = %+v", team)
+	}
 	m.team(m.pr.ID, domain.TeamMember{UserID: m.work.ID, Perms: domain.ProjectPerms{Work: true}})
 	m.link(m.admin, "9001")
 	_, err = m.submit(m.resident, 300)
 	m.must(err)
-	if len(m.outboxTo("9001")) != 1 {
-		t.Error("the admin got no message")
+	if got := m.outboxTo("9001"); len(got) != 1 || queueLink(got[0]) != "https://example.com/admin/modules/projects?tab=queue" {
+		t.Errorf("the admin's message = %+v", got)
 	}
 }
 
@@ -578,6 +589,10 @@ func TestContributionQueue(t *testing.T) {
 	if _, err := m.svc.Confirm(ctx, m.pr.ID, c.ID, m.admin, act(m.admin)); err != nil {
 		t.Errorf("admin confirm from the page: %v", err)
 	}
+	// In the cabinet an admin is a resident: no queue, nothing to confirm without a tick.
+	if can, _ := m.svc.CanConfirm(ctx, domain.CabinetUser(m.admin)); can {
+		t.Error("an admin confirms in the cabinet")
+	}
 	// A blocked Money member does not count: the admins get the project's pending ones.
 	c2, err := m.submit(m.resident, 600)
 	m.must(err)
@@ -585,6 +600,14 @@ func TestContributionQueue(t *testing.T) {
 	m.must(m.r.Users.Update(ctx, &m.money))
 	if got := ids(m.admin); len(got) != 1 || got[0] != c2.ID {
 		t.Errorf("admin queue without an active Money member = %v", got)
+	}
+	// An admin with the Money tick finds the project in the cabinet's queue, not in the admin panel's.
+	m.team(m.pr.ID, domain.TeamMember{UserID: m.admin.ID, Perms: domain.ProjectPerms{Money: true}})
+	if got := ids(domain.CabinetUser(m.admin)); len(got) != 1 || got[0] != c2.ID {
+		t.Errorf("admin's cabinet queue with the Money tick = %v", got)
+	}
+	if got := ids(m.admin); len(got) != 0 {
+		t.Errorf("admin panel queue with the admin as the Money member = %v", got)
 	}
 	// A Money member confirms their own "I contributed" (owner's decision: allowed, audited).
 	both := m.mkUser("+380500000071", func(u *domain.User) { u.FirstName = "Both" })
