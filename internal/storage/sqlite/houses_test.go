@@ -221,3 +221,23 @@ func TestResidentsOfPremise(t *testing.T) {
 		t.Errorf("Residents = %+v, %v", got, err)
 	}
 }
+
+func TestPendingApplications(t *testing.T) {
+	c := newCatalog(t)
+	h := c.house(t, "1", 1, 10)
+	owner := c.status(t, "owner")
+	set := func(s domain.UserStatus) func(*domain.User) { return func(u *domain.User) { u.Status = s } }
+	c.live(t, mkUser(t, c.users, "+380500000001", "A", "A", set(domain.StatusPendingApproval)), h, 3, owner)
+	c.live(t, mkUser(t, c.users, "+380500000002", "B", "B", set(domain.StatusPendingApproval)), h, 3, owner)
+	c.live(t, mkUser(t, c.users, "+380500000003", "C", "C"), h, 4, owner)
+	c.live(t, mkUser(t, c.users, "+380500000004", "D", "D", set(domain.StatusRejected)), h, 5, owner)
+	c.live(t, mkUser(t, c.users, "+380500000005", "E", "E", func(u *domain.User) { u.Status, u.IsResident = domain.StatusPendingApproval, false }), h, 6, owner)
+	got, err := c.premises.PendingApplications(ctx)
+	if err != nil || len(got) != 1 || got[c.apt(t, h, 3).ID] != 2 {
+		t.Errorf("PendingApplications = %v, %v", got, err)
+	}
+	// A, B and C; D is rejected, E is no resident.
+	if n, err := c.premises.CountedPeople(ctx); err != nil || n != 3 {
+		t.Errorf("CountedPeople = %d, %v", n, err)
+	}
+}

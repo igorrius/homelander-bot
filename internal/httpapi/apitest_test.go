@@ -135,6 +135,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Notifier:    notifier,
 		Catalog:     catalog,
 		Projects:    projects,
+		CommunityReports: &domain.CommunityReportService{R: r, Now: clock, Modules: modules, I18n: tr, DefaultLocale: defLocale, Location: time.UTC},
 		Stock:       stock,
 		Property:    property,
 		Data:        data,

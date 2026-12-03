@@ -188,6 +188,13 @@ card shows the sum (`1/3`) and says it is not 1.
 - The [list of premises](stock.md#list-and-card) has an **Ownership** filter with the same three
   values.
 
+## The report {#report}
+
+**Property → Report** draws the [register of ownership](/guide/reports#register): verified / awaiting
+verification / no records, by entrance and house, premises by type and areas. Residents get its open
+level (counts only) on **My home**; the closed level adds the grid and a table with the number of
+verified owners and their shares — never who they are.
+
 ## Export for an audit {#export}
 
 **Property → Export** puts the register and its papers into one ZIP file, for an auditor, a general

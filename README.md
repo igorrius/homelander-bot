@@ -59,8 +59,8 @@ machine as small as a Raspberry Pi.
   premise types vote), everyone votes
   privately with the bot or in the cabinet; the chat gets a pinned announcement with the turnout
   and the results at the end.
-- 📊 **Reports.** A poll or a project as a PDF, a card for the chat and a CSV: turnout or money by
-  entrance, results, bars per stage, the grid of flats. An open level for residents and a closed one for admins; never a name or a phone.
+- 📊 **Reports.** A poll, a project, the register of ownership or who is in Homelander as a PDF, a
+  card for the chat and a CSV: turnout, money or coverage by entrance, results, bars per stage, the grid of flats. An open level for residents and a closed one for admins; never a name or a phone.
 - 🏗 **Projects.** Cameras, a new battery for the entrance lights, radiators in stages: each project
   says who it is for (the community, houses or entrances), has stages with statuses and ways to pay,
   and is run from the cabinet by its own team with per-project permissions. Residents follow it in

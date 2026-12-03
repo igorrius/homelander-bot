@@ -425,6 +425,12 @@ type PremiseRepo interface {
 	// InUse says which of the premises have residents, ballots or ballot history, property records or contributions.
 	InUse(ctx context.Context, ids []int64) (map[int64]bool, error)
 	Residents(ctx context.Context, premiseID int64) ([]PremiseResident, error)
+	// PendingApplications counts, per premise, the residents whose application waits for approval (the premises
+	// with none are left out).
+	PendingApplications(ctx context.Context) (map[int64]int, error)
+	// CountedPeople counts the residents registered in the premises of the active houses and the community's, as
+	// house statistics count them (each person once).
+	CountedPeople(ctx context.Context) (int, error)
 	Rules(ctx context.Context, houseID int64) ([]PremiseRule, error)
 	// SaveRules makes the house's rules exactly these: rules with an id are
 	// updated, without one inserted, missing ones deleted. Returns them with ids.

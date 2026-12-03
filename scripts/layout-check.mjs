@@ -240,6 +240,28 @@ async function shotsFor(demo, lang) {
         await page.waitForTimeout(300)
       } },
     { name: 'property-owners', who: 'admin', path: '/admin/property/owners' },
+    // The community reports (reports step 3): coverage and the register on Housing stock → Reports, the register on
+    // Property → Report, and the counts on the cabinet's My home.
+    { name: 'stock-reports', who: 'admin', path: '/admin/stock/reports',
+      act2: async (page) => {
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.waitForTimeout(500)
+      } },
+    { name: 'stock-reports-register-closed', who: 'admin', path: '/admin/stock/reports?report=register',
+      act2: async (page) => {
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.getByTestId('report-level').locator('label').nth(1).click()
+        await page.waitForTimeout(300)
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.waitForTimeout(500)
+      } },
+    { name: 'property-report', who: 'admin', path: '/admin/property/report',
+      act2: async (page) => {
+        await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
+        await page.waitForTimeout(500)
+      } },
+    { name: 'cabinet-community-numbers', who: 'resident', path: '/my',
+      act2: async (page) => { await page.getByTestId('community-numbers').waitFor() } },
     // The audit export (step 5): the demo is small, so it downloads at once; a large one is prepared in the background.
     { name: 'property-export', who: 'admin', path: '/admin/property/export' },
     { name: 'property-export-large', who: 'admin', path: '/admin/property/export',

@@ -298,6 +298,36 @@ func (r Premises) InUse(ctx context.Context, ids []int64) (map[int64]bool, error
 	return out, nil
 }
 
+// PendingApplications counts, per premise, the residents whose application waits for approval.
+func (r Premises) PendingApplications(ctx context.Context) (map[int64]int, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT r.premise_id, count(DISTINCT r.user_id) FROM residencies r
+		JOIN users u ON u.id = r.user_id WHERE u.is_resident = 1 AND u.status = 'pending_approval' GROUP BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[int64]int{}
+	for rows.Next() {
+		var id int64
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
+
+// CountedPeople counts the residents registered in the premises of the active houses and the community's.
+func (r Premises) CountedPeople(ctx context.Context) (int, error) {
+	var n int
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(DISTINCT r.user_id) FROM residencies r JOIN users u ON u.id = r.user_id
+		JOIN premises p ON p.id = r.premise_id LEFT JOIN houses h ON h.id = p.house_id
+		WHERE u.is_resident = 1 AND u.status IN ('pending_approval', 'awaiting_activation', 'active')
+		AND (p.house_id IS NULL OR h.archived = 0)`).Scan(&n)
+	return n, err
+}
+
 // Residents lists the users registered in a premise.
 func (r Premises) Residents(ctx context.Context, premiseID int64) ([]domain.PremiseResident, error) {
 	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+prefixed("u.", userColumns)+`,

@@ -28,6 +28,8 @@ import { PremisesListPage } from './pages/admin/stock/PremisesListPage'
 import { AreasPage } from './pages/admin/stock/AreasPage'
 import { ImportPage } from './pages/admin/stock/ImportPage'
 import { StockPage } from './pages/admin/stock/StockPage'
+import { StockReportsPage } from './pages/admin/stock/StockReportsPage'
+import { PropertyReportPage } from './pages/admin/property/PropertyReportPage'
 import { HousesPage } from './pages/admin/HousesPage'
 import { LabelsPage } from './pages/admin/LabelsPage'
 import { FeedAdminPage } from './pages/admin/FeedAdminPage'
@@ -100,11 +102,13 @@ export default function App() {
           <Route path="stock/list" element={<PremisesListPage />} />
           <Route path="stock/areas" element={<AreasPage />} />
           <Route path="stock/import" element={<ImportPage />} />
+          <Route path="stock/reports" element={<StockReportsPage />} />
           <Route path="stock/:house" element={<StockPage />} />
           <Route path="premises/:id" element={<PremisePage />} />
           <Route path="property" element={<QueuePage />} />
           <Route path="property/owners" element={<OwnersPage />} />
           <Route path="property/owners/:id" element={<OwnerPage />} />
+          <Route path="property/report" element={<PropertyReportPage />} />
           <Route path="property/export" element={<ExportPage />} />
           <Route path="chats" element={<ChatsPage />} />
           <Route path="chats/labels" element={<LabelsPage />} />

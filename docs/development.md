@@ -182,6 +182,16 @@ Reports (#132) are drawn on the server in pure Go, without a browser, so they fi
   every report come from `domain.SharePercent`. `Report.Facts` (label–value lines) sit beside the donut on the card
   (under whatever else the right column has, when they fit) and after the donut in the PDF; `Donut.Plain` writes the
   legend in words only. The progress report uses both (samples `progress`, `progress-team`).
+- **The register and coverage reports** are `CommunityReportService.Build(ctx, kind, level, lang)`
+  (`internal/domain/community_report.go`, tested in `community_report_test.go`): the whole community's premises
+  (`PremiseRepo.List`, active houses) with their counted residents, `PremiseRepo.PendingApplications` /
+  `CountedPeople`, and while Property is on `PropertyRepo.PremiseStates` (today) and, for the closed register table,
+  `ExportOwnerships` (verified owners and `sumOn`). The register needs Property (`ErrModuleOff` → 404
+  `module_disabled`). The open level has counts, the donut and the ranking only; the closed adds grids and the table.
+  HTTP: `GET /api/v1/admin/reports/{register|coverage}/{svg|pdf|png|csv}?level=&lang=` (admins),
+  `GET /api/v1/reports` (the counts for My home) and `GET /api/v1/reports/{kind}/pdf` (the open PDF, residents).
+  Closed downloads are audited as `report.exported` on target `premises`. Web: `components/CommunityReports.tsx`
+  (Housing stock → Reports tabs, Property → Report, the cabinet's `CommunityNumbers`).
 - **Try it:** `go run ./cmd/homelander report demo --dir /tmp/reports` draws the samples of
   `internal/report/samples` (a poll, a collection, a 500-premise house, a person-mode poll, a poll over two houses, two progress reports) in UK and
   EN as PDF, PNG, SVG and CSV. The renderer's tests compare the SVG cards with golden files: after an
