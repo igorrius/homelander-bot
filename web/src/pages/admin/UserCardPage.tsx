@@ -1,5 +1,5 @@
 import { ActionIcon, Alert, Anchor, Badge, Breadcrumbs, Button, Card, Code, Grid, Group, List, Loader, Select, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
-import { IconGavel, IconHistory, IconHome, IconId, IconMessages, IconPencil, IconTrash } from '@tabler/icons-react'
+import { IconGavel, IconHistory, IconHome, IconId, IconMessages, IconPencil, IconShieldLock, IconTrash } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -28,6 +28,7 @@ import { LabelsModal } from './LabelsModal'
 import { ResidencyEditor } from './ResidencyEditor'
 import { premiseLabel, premisePlace } from '../../lib/premises'
 import { Copy, UserSummary } from './UserSummary'
+import { UserConsents } from './UserConsents'
 
 function useSaved() {
   const { t } = useTranslation()
@@ -298,7 +299,7 @@ function Residencies({ card }: { card: UserCard }) {
   )
 }
 
-const tabs = ['details', 'apartments', 'channels', 'penalties', 'history'] as const
+const tabs = ['details', 'apartments', 'channels', 'penalties', 'consents', 'history'] as const
 type Tab = (typeof tabs)[number]
 
 function Count({ n }: { n: number }) {
@@ -364,6 +365,9 @@ export function UserCardPage() {
                   {t('admin.user.tabs.penalties')}
                 </Tabs.Tab>
               )}
+              <Tabs.Tab value="consents" leftSection={<IconShieldLock size={16} />}>
+                {t('admin.user.tabs.consents')}
+              </Tabs.Tab>
               <Tabs.Tab value="history" leftSection={<IconHistory size={16} />}>
                 {t('admin.user.tabs.history')}
               </Tabs.Tab>
@@ -405,6 +409,9 @@ export function UserCardPage() {
                 </Card>
               </Tabs.Panel>
             )}
+            <Tabs.Panel value="consents">
+              {tab === 'consents' && <UserConsents userId={user.id} locale={user.locale} />}
+            </Tabs.Panel>
             <Tabs.Panel value="history">
               <Card>
                 <Stack>

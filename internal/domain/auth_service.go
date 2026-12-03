@@ -50,6 +50,8 @@ type AuthService struct {
 	// answer to the caller does not depend on whether a code was sent.
 	Deliver func(func())
 	Log     *slog.Logger
+	// OnActivated runs after an account an admin added was activated (to ask for consent); may be nil.
+	OnActivated func(ctx context.Context, u User) error
 	// PublicURL and TokenTTL shape the registration links the bot hands out.
 	PublicURL string
 	TokenTTL  time.Duration
@@ -115,6 +117,12 @@ func (s *AuthService) ActivateChannel(ctx context.Context, typ, externalID, chat
 	})
 	if err != nil {
 		return Activation{}, err
+	}
+	if out.Result == Activated && s.OnActivated != nil {
+		// The account was added by an admin: the person has not agreed to anything yet.
+		if err := s.OnActivated(ctx, out.User); err != nil && s.Log != nil {
+			s.Log.Warn("after activation", "user", out.User.ID, "err", err)
+		}
 	}
 	return out, nil
 }

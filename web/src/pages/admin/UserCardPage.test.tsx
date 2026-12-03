@@ -24,6 +24,28 @@ describe('UserCardPage', () => {
     await i18n.changeLanguage('uk')
   })
 
+  it('shows the consents and records one signed on paper', async () => {
+    const given = { id: 1, purpose: 'users.account', action: 'given', documentId: 3, target: '', via: 'web', byUser: null, evidence: {}, at: '2026-12-01T10:00:00Z' }
+    const { calls } = mockApi(routes(userCard(), {
+      'GET /admin/users/5/consents': { body: {
+        states: [
+          { purpose: 'users.account', category: 'account', title: 'Участь у громаді', optional: false, given: true, renewal: false, last: given },
+          { purpose: 'projects.contributions', category: 'finance', title: 'Облік внесків', optional: false, given: false, renewal: false, last: null },
+        ],
+        history: [given],
+      } },
+      'POST /admin/users/5/consents/paper': { status: 201, body: { ...given, id: 2, purpose: 'projects.contributions', via: 'paper' } },
+    }))
+    const { user } = renderApp('/admin/users/5?tab=consents')
+    expect(await screen.findByText(uk.admin.user.consents.state.given)).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.user.consents.state.none)).toBeInTheDocument()
+    await choose(user, uk.admin.user.consents.purpose, 'Облік внесків')
+    await user.type(screen.getByRole('textbox', { name: uk.admin.user.consents.note }), 'заява №5')
+    await user.click(screen.getByRole('button', { name: uk.admin.user.consents.record }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/users/5/consents/paper')).toHaveLength(1))
+    expect(callsTo(calls, 'POST /admin/users/5/consents/paper')[0].body).toMatchObject({ purpose: 'projects.contributions', note: 'заява №5' })
+  })
+
   it('has a penalties tab with a count while the module is on', async () => {
     mockApi(routes(userCard(), {
       'GET /admin/modules': { body: [feedModule(), penaltiesModule({ enabled: true })] },

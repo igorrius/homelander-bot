@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { ConsentReminderCard } from '../pages/cabinet/ConsentReminderCard'
 import { FeedCard } from '../pages/cabinet/FeedCard'
 import { InstallCard } from '../pages/cabinet/InstallCard'
 import { MyHomeCard } from '../pages/cabinet/MyHomeCard'
@@ -18,6 +19,7 @@ export interface HomeCard {
  * latest posts go first) without changing the page.
  */
 export const cabinetHomeCards: readonly HomeCard[] = [
+  { key: 'consent', Component: ConsentReminderCard },
   { key: 'feed', Component: FeedCard },
   { key: 'polls', Component: PollsHomeCard },
   { key: 'penalties', Component: PenaltiesCard },

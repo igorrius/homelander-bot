@@ -18,6 +18,8 @@ type ModuleDef struct {
 	// Ensure creates the module's own data items when they are missing; it is
 	// called when the module is turned on and at startup while it is on. May be nil.
 	Ensure func(ctx context.Context) error
+	// Purposes are the reasons the module processes personal data (see PrivacyService).
+	Purposes []Purpose
 }
 
 // ModuleNav is one cabinet navigation entry of a module.

@@ -1,7 +1,8 @@
-import { Badge, Card, Divider, Group, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Badge, Card, Divider, Group, Stack, Text, Title } from '@mantine/core'
 import { IconInfoCircle, IconUserCircle } from '@tabler/icons-react'
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { useMyHome } from '../../api/cabinet'
 import { useMe } from '../../api/public'
 import { fullName, maskPhone } from '../../lib/format'
@@ -56,6 +57,9 @@ export function ProfileCard() {
           {t('cabinet.profile.hint')}
         </Text>
       </Group>
+      <Anchor component={Link} to="/my/privacy" size="sm" mt="xs" data-testid="my-privacy-link">
+        {t('myPrivacy.title')}
+      </Anchor>
     </Card>
   )
 }

@@ -48,6 +48,27 @@ describe('Cabinet polls', () => {
     await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')[1]?.body).toEqual({ unit: 'p3', options: [0], version: 2 }))
   })
 
+  it('asks consent before an open vote counts, where the rules want it', async () => {
+    let agreed = false
+    const consent = { purpose: 'polls.open_vote', category: 'visibility', title: 'Відкрите голосування', description: '', data: [], optional: false,
+      given: false, renewal: false, last: null, documentId: 51, version: 1, html: '<p>Згода показувати відповідь квартири.</p>' }
+    const voted = { unit: 'p3', houseName: '1', number: '3', type: 'apartment' as const, options: [0], version: 1, castByName: 'F L', castAt: '2026-12-01T10:00:00Z' }
+    const { calls } = mockApi({ ...routes, 'GET /polls/7': { body: cabinetPoll({ openVote: true }) },
+      'GET /me/consents/polls.open_vote': { body: consent },
+      'POST /me/consents': () => { agreed = true; return { status: 201, body: {} } },
+      'POST /polls/7/vote': () => agreed ? { body: voted }
+        : { status: 409, body: { error: { code: 'consent_required', details: { purpose: 'polls.open_vote', documentId: '51', renewal: 'false' } } } } })
+    const { user } = renderApp('/my/polls/7')
+    expect(await screen.findByText(uk.cabinet.polls.openVoteNotice)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'За' }))
+    await user.click(screen.getByRole('button', { name: uk.cabinet.polls.vote }))
+    const ask = await screen.findByTestId('consent-dialog')
+    expect(await within(ask).findByText('Згода показувати відповідь квартири.')).toBeInTheDocument()
+    await user.click(within(ask).getByRole('button', { name: uk.consent.agree }))
+    await waitFor(() => expect(callsTo(calls, 'POST /polls/7/vote')).toHaveLength(2))
+    expect(callsTo(calls, 'POST /me/consents')[0].body).toEqual({ purpose: 'polls.open_vote', documentId: 51 })
+  }, 15000)
+
   it('shows results and the flats of a finished open vote', async () => {
     mockApi({ ...routes, 'GET /polls/7': { body: cabinetPoll({ state: 'closed', openVote: true, myTurn: false, mine: [],
       results: { counts: [7, 3], cast: 10, eligible: 12, passed: null }, apartments: [{ houseName: '1', number: '3', type: 'apartment', options: [0] }] }) } })

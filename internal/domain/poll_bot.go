@@ -339,12 +339,19 @@ func (s *PollService) OnButton(ctx context.Context, messenger, fromExternalID, m
 		}
 		res, err := s.Cast(ctx, p.ID, u.ID, unit, b.Mask, b.Version, ViaTelegram)
 		var ve *ValidationError
+		var cr *ConsentRequiredError
 		switch {
 		case errors.Is(err, ErrPollClosed):
 			p, _ = s.R.Polls.Get(ctx, p.ID)
 			return s.finalReply(ctx, loc, p, unit, true)
 		case errors.Is(err, ErrForbidden):
 			return s.toast(loc, "polls.ballot.notEligible"), nil
+		case errors.As(err, &cr):
+			// An open vote shows the flat's answer: the bot sends the consent text to agree to first.
+			if _, err := s.Privacy.AskInBot(ctx, u.ID, cr.Purpose); err != nil {
+				return ButtonReply{}, err
+			}
+			return s.toast(loc, "polls.ballot.consentFirst"), nil
 		case errors.As(err, &ve):
 			return ButtonReply{Keep: true, Toast: tr(s.I18n, loc, "polls.ballot.toastPick", nil)}, nil
 		case err != nil:

@@ -1,0 +1,26 @@
+{
+  "code": "ua",
+  "names": { "uk": "Україна", "en": "Ukraine" },
+  "version": "2026-12-03",
+  "reviewedAt": "2026-12-03",
+  "law": [
+    { "title": "Закон України «Про захист персональних даних» № 2297-VI", "url": "https://zakon.rada.gov.ua/laws/show/2297-17" }
+  ],
+  "authority": { "title": "Уповноважений Верховної Ради України з прав людини", "url": "https://ombudsman.gov.ua" },
+  "locales": ["uk", "en"],
+  "rules": {
+    "noticeFields": ["controller", "data", "purpose", "recipients", "rights", "retention", "transfer_abroad"],
+    "categories": {
+      "account":      { "basis": "consent", "ask": "registration", "form": ["checkbox", "bot_button", "paper"], "minAge": 14, "reconsent": "material", "onWithdraw": "anonymize", "retention": "P30D" },
+      "verification": { "basis": "consent", "ask": "first_use", "form": ["checkbox", "bot_button", "paper"], "minAge": 14, "reconsent": "material", "onWithdraw": "delete", "retention": "P30D" },
+      "finance":      { "basis": "consent", "ask": "first_use", "form": ["checkbox", "bot_button", "paper"], "minAge": 14, "reconsent": "material", "onWithdraw": "anonymize", "retention": "P0D" },
+      "visibility":   { "basis": "consent", "ask": "first_use", "form": ["checkbox", "bot_button"], "minAge": 14, "reconsent": "material", "onWithdraw": "delete", "retention": "P0D" },
+      "moderation":   { "basis": "legitimate_interest", "ask": "notice_only", "retention": "P1Y" },
+      "security":     { "basis": "legitimate_interest", "ask": "notice_only", "retention": "P1Y" },
+      "transfer":     { "basis": "consent", "ask": "notice_only", "adequate": ["EEA", "CoE108"] }
+    },
+    "overrides": {
+      "polls.open_vote": { "ask": "notice_only" }
+    }
+  }
+}

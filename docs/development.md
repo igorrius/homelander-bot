@@ -122,6 +122,19 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   and are sent with `Pin`; `FeedPinTimer` (every minute) unpins posts whose `relevant_until` has
   come, as `ModuleActor("feed")`, and does nothing while the module is off.
 
+## Personal data
+
+- A module that collects personal data declares it in `ModuleDef.Purposes` (code, category, title,
+  data kinds), calls `PrivacyService.Require(ctx, userID, purpose, locale)` where the data is first
+  collected (it returns `*ConsentRequiredError`, a 409 `consent_required` with the purpose and the
+  text's id), and sets `Purpose.OnWithdraw` to delete or anonymize its data.
+- The rules are data (`internal/privacy`: packs in `internal/privacy/packs/<country>`, JSON rules
+  and `text/template` Markdown texts). `privacy_rulesets`, `privacy_documents` and `consent_events`
+  are versioned and append-only; a consent keeps its text's id and a copy of the rule.
+- `RunSweeper` (hourly) expires consents and, after a rule's retention, runs `OnWithdraw` once for
+  each withdrawn or expired consent (`consent_handled`).
+- See [Personal data and consents](guide/privacy.md) for what admins and residents see.
+
 ## Reports
 
 Reports (#132) are drawn on the server in pure Go, without a browser, so they fit a 0.5 GB service.

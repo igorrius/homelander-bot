@@ -43,6 +43,8 @@ import { FeedPostEditor } from './pages/admin/FeedPostEditor'
 import { ModulesPage } from './pages/admin/ModulesPage'
 import { NotificationsPage } from './pages/admin/NotificationsPage'
 import { BackupsPage } from './pages/admin/BackupsPage'
+import { PrivacyPage } from './pages/admin/PrivacyPage'
+import { MyPrivacyPage } from './pages/cabinet/MyPrivacyPage'
 import { OverviewPage } from './pages/admin/OverviewPage'
 import { SiteSection } from './pages/admin/SiteSection'
 import { DataPage } from './pages/admin/DataPage'
@@ -84,6 +86,7 @@ export default function App() {
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/:id" element={<ProjectPage />} />
           <Route path="projects/:id/manage" element={<ProjectManagePage />} />
+          <Route path="privacy" element={<MyPrivacyPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route path="/admin" element={<AdminLayout />}>
@@ -131,6 +134,7 @@ export default function App() {
           <Route path="modules/penalties/people/:messenger/:externalId" element={<PenaltyPersonPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="backups" element={<BackupsPage />} />
+          <Route path="privacy" element={<PrivacyPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

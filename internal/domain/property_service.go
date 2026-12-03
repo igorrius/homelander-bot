@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/igorrius/homelander-bot/internal/privacy"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
 )
 
@@ -92,6 +93,8 @@ type PropertyService struct {
 	ExportLimit int64
 	// Log reports background export failures; may be nil.
 	Log *slog.Logger
+	// Privacy asks residents for consent where the rules want it; nil asks nothing.
+	Privacy *PrivacyService
 
 	exportMu sync.Mutex
 	exportWG sync.WaitGroup
@@ -99,8 +102,15 @@ type PropertyService struct {
 
 // Def is the property module's registry entry: on by default, no cabinet pages yet (step 4), no data items.
 func (s *PropertyService) Def() ModuleDef {
-	return ModuleDef{Code: PropertyCode, NameKey: "modules.property.name", DescriptionKey: "modules.property.description", DefaultEnabled: true}
+	return ModuleDef{Code: PropertyCode, NameKey: "modules.property.name", DescriptionKey: "modules.property.description", DefaultEnabled: true,
+		Purposes: []Purpose{{Code: PurposePropertyVerification, Category: privacy.CategoryVerification, ThirdParty: true,
+			TitleKey: "privacy.purpose.propertyVerification.title", DescriptionKey: "privacy.purpose.propertyVerification.about",
+			DataKeys:   []string{"privacy.data.ownershipDocuments", "privacy.data.share", "privacy.data.poa", "privacy.data.grantor"},
+			OnWithdraw: s.forgetDocuments}}}
 }
+
+// PurposePropertyVerification is checking ownership and powers of attorney from people's papers.
+const PurposePropertyVerification = "property.verification"
 
 func (s *PropertyService) require(ctx context.Context) error {
 	if s.Modules == nil {

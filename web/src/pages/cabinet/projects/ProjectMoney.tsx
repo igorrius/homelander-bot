@@ -2,9 +2,11 @@ import { Alert, Badge, Button, Card, Group, Modal, NumberInput, Select, SimpleGr
 import { IconCoin } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { consentRequired } from '../../../api/consents'
 import { payWayKinds, useContribute, useWithdraw, type PayWayKind, type Project } from '../../../api/projects'
 import type { PremiseHit } from '../../../api/types'
 import { ConfirmButton } from '../../../components/ConfirmButton'
+import { ConsentDialog, ConsentSwitch } from '../../../components/consent/ConsentDialog'
 import { DayInput } from '../../../components/DayInput'
 import { CollectedBar, ContributionStateBadge, MoneyLines } from '../../../components/ProjectParts'
 import { ExpenseLines, SpentLine } from '../../../components/projects/ExpensesBlock'
@@ -30,9 +32,11 @@ function ContributeModal({ p, onClose }: { p: Project; onClose(): void }) {
   const [way, setWay] = useState<PayWayKind>(p.payWays[0]?.kind ?? 'jar')
   const [day, setDay] = useState(today())
   const [note, setNote] = useState('')
-  const { message, fields } = useApiErrors(contribute.error)
+  const [consentFor, setConsentFor] = useState<string | null>(null)
+  const { message, fields } = useApiErrors(consentRequired(contribute.error) ? null : contribute.error)
+  // A first contribution may need the person's consent to keep money records: ask, then send again.
   const send = () => contribute.mutate({ premiseId: premise ? Number(premise) : null, amount: amount === '' ? 0 : toMinor(amount), way, day, note },
-    { onSuccess: onClose })
+    { onSuccess: onClose, onError: (err) => setConsentFor(consentRequired(err)) })
   return (
     <Modal opened onClose={onClose} title={t('cabinet.contribute.title')} centered>
       <Stack gap="sm" data-testid="contribute-modal">
@@ -61,6 +65,7 @@ function ContributeModal({ p, onClose }: { p: Project; onClose(): void }) {
           </Button>
         </Group>
       </Stack>
+      {consentFor && <ConsentDialog purpose={consentFor} onClose={() => setConsentFor(null)} onAgreed={send} />}
     </Modal>
   )
 }
@@ -158,14 +163,24 @@ export function CollectionCard({ p }: { p: Project }) {
 }
 
 /** Which premises contributed, by house, without amounts or names (§6: Open collection, cabinet only). */
-export function Contributors({ premises }: { premises: PremiseHit[] }) {
+export function Contributors({ premises, canBeListed }: { premises: PremiseHit[]; canBeListed?: boolean }) {
   const { t } = useTranslation()
+  const listMe = canBeListed ? (
+    <ConsentSwitch purpose="projects.open_collection_listing" label={t('projects.money.listMe')} description={t('projects.money.listMeHint')} />
+  ) : null
   const byHouse = new Map<string, PremiseHit[]>()
   for (const x of premises) {
     const house = x.houseName || t('premise.common')
     byHouse.set(house, [...(byHouse.get(house) ?? []), x])
   }
-  if (premises.length === 0) return <Text size="sm" c="dimmed">{t('projects.money.noContributors')}</Text>
+  if (premises.length === 0) {
+    return (
+      <Stack gap="xs">
+        <Text size="sm" c="dimmed">{t('projects.money.noContributors')}</Text>
+        {listMe}
+      </Stack>
+    )
+  }
   return (
     <Stack gap="xs" data-testid="contributors">
       {[...byHouse.entries()].map(([house, list]) => (
@@ -176,6 +191,7 @@ export function Contributors({ premises }: { premises: PremiseHit[] }) {
           </Group>
         </Stack>
       ))}
+      {listMe}
     </Stack>
   )
 }

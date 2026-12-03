@@ -147,6 +147,27 @@ type seeder struct {
 	msg  int64
 	// migrated is the house left as the upgrade from apartment ranges leaves it.
 	migrated int64
+	// agreed are the "<cookie> <purpose>" consents already given.
+	agreed map[string]bool
+}
+
+// agree gives the person's consent to a purpose, as the cabinet asks them to before the first use.
+func (s *seeder) agree(cookie, purpose string) {
+	if s.agreed == nil {
+		s.agreed = map[string]bool{}
+	}
+	if s.err != nil || s.agreed[cookie+" "+purpose] {
+		return
+	}
+	var c struct {
+		Given      bool  `json:"given"`
+		DocumentID int64 `json:"documentId"`
+	}
+	s.call("GET", "/api/v1/me/consents/"+purpose, cookie, nil, &c)
+	if !c.Given {
+		s.call("POST", "/api/v1/me/consents", cookie, map[string]any{"purpose": purpose, "documentId": c.DocumentID}, nil)
+	}
+	s.agreed[cookie+" "+purpose] = true
 }
 
 // upload posts a file as the multipart field "file".
@@ -399,7 +420,7 @@ func (s *seeder) run() (demoOutput, error) {
 		}
 		s.call("POST", "/api/v1/register", "", map[string]any{"token": strings.TrimPrefix(link, "#t="), "firstName": p.first, "lastName": p.last,
 			"premiseId": premise(houses[demoApplicants[i%len(demoApplicants)].house], demoApplicants[i%len(demoApplicants)].number),
-			"statusId":  opts.Statuses[i%len(opts.Statuses)].ID, "consent": true, "locale": t.lang}, nil)
+			"statusId":  opts.Statuses[i%len(opts.Statuses)].ID, "consent": true, "ageConfirmed": true, "locale": t.lang}, nil)
 	}
 
 	// Neighbours talk in the forum, so the bot has seen them there.

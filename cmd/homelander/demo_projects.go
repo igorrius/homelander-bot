@@ -259,6 +259,7 @@ func (s *seeder) projects(cookie string, resident demoCookie, houses []int64, pr
 		s.call("POST", path(project, "/contributions"), cookie, in, nil)
 	}
 	contribute := func(who demoCookie, project int64, amount int64, way, note string, daysAgo int) int64 {
+		s.agree(who.Name+"="+who.Value, "projects.contributions")
 		var out struct {
 			MySubmissions []struct{ ID int64 } `json:"mySubmissions"`
 		}

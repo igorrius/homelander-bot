@@ -70,6 +70,10 @@ func TestRulesInAcceptedGroup(t *testing.T) {
 	if len(got) != 1 || got[0].chatID != yardID || !strings.Contains(got[0].text, "Правила чату") || got[0].opts.MessageThreadId != 30 {
 		t.Fatalf("sent = %+v", got)
 	}
+	// Moderation processes the members' data: the answer says where the policy is.
+	if !strings.Contains(got[0].text, "https://example.com/p/privacy") {
+		t.Errorf("no policy link: %q", got[0].text)
+	}
 	kb, ok := got[0].opts.ReplyMarkup.(gotgbot.InlineKeyboardMarkup)
 	if !ok || kb.InlineKeyboard[0][0].Url != "https://example.com/p/rules" {
 		t.Fatalf("markup = %+v", got[0].opts.ReplyMarkup)

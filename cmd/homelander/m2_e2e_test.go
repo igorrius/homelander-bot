@@ -141,7 +141,7 @@ func TestM2EndToEnd(t *testing.T) {
 		} `json:"houses"`
 	}
 	_ = json.Unmarshal(get(t, base+"/api/v1/register/options"), &opts)
-	do(t, "POST", base+"/api/v1/register", fmt.Sprintf(`{"token":%q,"firstName":"Olena","lastName":"Test","premiseId":%d,"statusId":%d,"consent":true,"locale":"uk"}`,
+	do(t, "POST", base+"/api/v1/register", fmt.Sprintf(`{"token":%q,"firstName":"Olena","lastName":"Test","premiseId":%d,"statusId":%d,"consent":true,"ageConfirmed":true,"locale":"uk"}`,
 		token, premiseID(t, base, houseA, 3), opts.Statuses[0].ID), "", 202)
 
 	// The journal (now at the supergroup's id) gets the notice, without the phone.

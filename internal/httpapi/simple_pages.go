@@ -373,6 +373,10 @@ func (h handlerCtx) readSimplePage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, domain.ErrRateLimited)
 		return
 	}
+	if r.PathValue("slug") == "privacy" && h.api.Privacy != nil {
+		h.readPolicy(w, r)
+		return
+	}
 	var edition *int
 	if raw := r.URL.Query().Get("v"); raw != "" {
 		n, err := strconv.Atoi(raw)

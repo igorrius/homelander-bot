@@ -5,6 +5,8 @@ import (
 	"errors"
 	"slices"
 	"time"
+
+	"github.com/igorrius/homelander-bot/internal/privacy"
 )
 
 // BanConfirmWindow is how long a /ban from a chat waits for the admin's answer.
@@ -51,8 +53,14 @@ type PenaltyService struct {
 // Def is the penalties module's registry entry.
 func (s *PenaltyService) Def() ModuleDef {
 	return ModuleDef{Code: PenaltiesCode, NameKey: "modules.penalties.name", DescriptionKey: "modules.penalties.description",
-		Ensure: s.ensureStats}
+		Ensure: s.ensureStats,
+		Purposes: []Purpose{{Code: PurposeModeration, Category: privacy.CategoryModeration, TitleKey: "privacy.purpose.moderation.title",
+			DescriptionKey: "privacy.purpose.moderation.about",
+			DataKeys:       []string{"privacy.data.messengerAccount", "privacy.data.chatActivity", "privacy.data.evidence"}}}}
 }
+
+// PurposeModeration is keeping order in the community's chats.
+const PurposeModeration = "penalties.moderation"
 
 func (s *PenaltyService) wake() {
 	if s.Wake != nil {

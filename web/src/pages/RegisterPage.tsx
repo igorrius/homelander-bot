@@ -1,12 +1,13 @@
-import { Alert, Button, Checkbox, Loader, Select, Stack, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Checkbox, Loader, Paper, ScrollArea, Select, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
-import { searchPublicPremises, usePrefill, useRegister, useRegisterOptions, useSite } from '../api/public'
+import { searchPublicPremises, usePrefill, useRegister, useRegisterOptions, useRegistrationConsent, useSite } from '../api/public'
 import { PageShell } from '../components/PageShell'
 import { QrLink } from '../components/QrLink'
 import { PremisePicker } from '../components/PremisePicker'
+import { RenderedPage } from '../components/RenderedPage'
 import { useApiErrors } from '../lib/errors'
 import { useLocalized } from '../lib/localized'
 import { useOnce } from '../lib/useOnce'
@@ -71,6 +72,10 @@ export function RegisterPage() {
   const [premiseId, setPremiseId] = useState<number | null>(null)
   const [statusId, setStatusId] = useState<string | null>(null)
   const [consent, setConsent] = useState(false)
+  const [age, setAge] = useState(false)
+  const terms = useRegistrationConsent(i18n.language)
+  const needed = terms.data?.needed === true
+  const minAge = needed ? (terms.data?.minAge ?? 0) : 0
   const { message, fields } = useApiErrors(isTokenInvalid(register.error) ? null : register.error)
 
   useEffect(() => {
@@ -89,21 +94,28 @@ export function RegisterPage() {
       premiseId: premiseId ?? 0,
       statusId: Number(statusId),
       consent,
+      ...(needed && terms.data?.documentId ? { consentDocumentId: terms.data.documentId } : {}),
+      ...(minAge > 0 ? { ageConfirmed: age } : {}),
       locale: i18n.language,
       ...(locked && token !== null ? { token } : {}),
     }).catch((err: unknown) => {
       if (isTokenInvalid(err)) setDropped(true)
+      // The consent text changed while the form was open: show the new one, ask again.
+      if (err instanceof ApiError && err.fields.consent === 'outdated') {
+        setConsent(false)
+        void terms.refetch()
+      }
       throw err
     }),
   )
 
   const body = () => {
-    if (options.isPending || (token !== null && prefill.isPending)) return <Loader />
-    if (options.isError) return <Alert color="red">{t('errors.unknown')}</Alert>
+    if (options.isPending || terms.isPending || (token !== null && prefill.isPending)) return <Loader />
+    if (options.isError || terms.isError) return <Alert color="red">{t('errors.unknown')}</Alert>
     const { houses, statuses } = options.data
     if (houses.length === 0 || statuses.length === 0) return <Alert>{t('register.unavailable')}</Alert>
     if (register.isSuccess) return <Done botUrl={site.data?.botUrl ?? ''} />
-    const complete = phone.trim() && firstName.trim() && lastName.trim() && premiseId && statusId && consent
+    const complete = phone.trim() && firstName.trim() && lastName.trim() && premiseId && statusId && consent && (minAge === 0 || age)
     const onSubmit = (e: FormEvent) => {
       e.preventDefault()
       if (complete) submit()
@@ -125,7 +137,27 @@ export function RegisterPage() {
             search={searchPublicPremises} error={fields.premiseId} />
           <Select label={t('register.status')} data={statuses.map((s) => ({ value: String(s.id), label: text(s.names) || s.code }))}
             value={statusId} onChange={setStatusId} error={fields.statusId} allowDeselect={false} />
-          <Checkbox label={t('register.consent')} checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} error={fields.consent} />
+          {needed && terms.data?.html ? (
+            <>
+              <Text fw={500} size="sm">{t('register.consentTitle')}</Text>
+              <Paper withBorder p="sm">
+                <ScrollArea.Autosize mah={220} type="auto">
+                  <RenderedPage html={terms.data.html} />
+                </ScrollArea.Autosize>
+              </Paper>
+              <Checkbox label={t('register.consentAgree')} checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)}
+                error={fields.consent} />
+              {minAge > 0 && (
+                <Checkbox label={t('register.age', { age: minAge })} checked={age} onChange={(e) => setAge(e.currentTarget.checked)}
+                  error={fields.age} />
+              )}
+              <Anchor href={terms.data.policyUrl} target="_blank" rel="noopener noreferrer" size="sm" w="fit-content">
+                {t('register.policy')}
+              </Anchor>
+            </>
+          ) : (
+            <Checkbox label={t('register.consent')} checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} error={fields.consent} />
+          )}
           {message && <Alert color="red">{message}</Alert>}
           <Button type="submit" loading={register.isPending} disabled={!complete}>
             {t('register.submit')}

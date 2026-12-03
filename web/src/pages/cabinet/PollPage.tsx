@@ -4,8 +4,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { ApiError } from '../../api/client'
+import { consentRequired } from '../../api/consents'
 import { useCabinetPoll, useVote, VoteConflict, type CabinetPoll, type UnitBallot } from '../../api/polls'
 import { BackLink } from '../../components/BackLink'
+import { ConsentDialog } from '../../components/consent/ConsentDialog'
 import { PollResults } from '../../components/PollResults'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -21,6 +23,8 @@ function UnitVote({ poll, unit }: { poll: CabinetPoll; unit: UnitBallot }) {
   const [picked, setPicked] = useState<string[]>((unit.options ?? []).map(String))
   const [conflict, setConflict] = useState<UnitBallot | null>(null)
   const [editing, setEditing] = useState(unit.options === null)
+  // An open vote shows the flat's answer to the neighbours: the rules may want consent to that first.
+  const [consentFor, setConsentFor] = useState<string | null>(null)
   const voted = unit.options !== null
   // Someone else of the flat voted: ask before changing their vote.
   const submit = () => {
@@ -35,6 +39,7 @@ function UnitVote({ poll, unit }: { poll: CabinetPoll; unit: UnitBallot }) {
       },
       onError: (err) => {
         if (err instanceof VoteConflict) setConflict(err.current)
+        else setConsentFor(consentRequired(err))
       },
     })
   }
@@ -71,7 +76,8 @@ function UnitVote({ poll, unit }: { poll: CabinetPoll; unit: UnitBallot }) {
                 </Stack>
               </Radio.Group>
             )}
-            {vote.error && !(vote.error instanceof VoteConflict) && <Alert color="red">{errorText(t, vote.error)}</Alert>}
+            {poll.openVote && <Text size="xs" c="dimmed">{t('cabinet.polls.openVoteNotice')}</Text>}
+            {vote.error && !(vote.error instanceof VoteConflict) && !consentRequired(vote.error) && <Alert color="red">{errorText(t, vote.error)}</Alert>}
             <Group justify="flex-end">
               {voted && <Button variant="default" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>}
               <Button disabled={picked.length === 0 || tooMany} loading={vote.isPending} onClick={submit}>
@@ -81,6 +87,7 @@ function UnitVote({ poll, unit }: { poll: CabinetPoll; unit: UnitBallot }) {
           </>
         )}
       </Stack>
+      {consentFor && <ConsentDialog purpose={consentFor} onClose={() => setConsentFor(null)} onAgreed={() => send(unit.version)} />}
       <Modal opened={conflict !== null} onClose={() => setConflict(null)} title={t('cabinet.polls.changeTitle')} centered>
         {conflict && (
           <Stack>

@@ -84,6 +84,10 @@ func (b *Bot) handleRules(ctx context.Context, m *gotgbot.Message, chatID, threa
 	} else {
 		text += "\n" + link.URL
 	}
+	// The chat is moderated, which is processing its members' data: say where the policy is.
+	if b.publicURL != "" {
+		text += "\n\n" + b.tr.T(lang, "pages.rules.privacy", map[string]any{"URL": b.publicURL + domain.PolicyPath}, nil)
+	}
 	if _, err := b.api.SendMessage(m.Chat.Id, text, opts); err != nil {
 		b.log.Warn("telegram rules answer failed", "chat", m.Chat.Id, "err", err)
 	}

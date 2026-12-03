@@ -88,6 +88,7 @@ function sidebarEn(): DefaultTheme.SidebarItem[] {
         { text: 'Site, pages and data', link: '/guide/site' },
         { text: 'Resident cabinet', link: '/guide/cabinet' },
         { text: 'Bot commands', link: '/guide/bot-commands' },
+        { text: 'Personal data', link: '/guide/privacy' },
       ],
     },
     {
@@ -144,6 +145,7 @@ function sidebarUk(): DefaultTheme.SidebarItem[] {
         { text: 'Сайт, сторінки й дані', link: '/uk/guide/site' },
         { text: 'Кабінет мешканця', link: '/uk/guide/cabinet' },
         { text: 'Команди бота', link: '/uk/guide/bot-commands' },
+        { text: 'Персональні дані', link: '/uk/guide/privacy' },
       ],
     },
     {

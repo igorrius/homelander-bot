@@ -39,7 +39,11 @@
     "phoneConfirmed": "Confirmed in Telegram",
     "linkExpired": "This link has expired or was already used. Get a new one in the bot, or fill in the form yourself.",
     "apartmentPlaceholder": "Start typing the number, e.g. 512",
-    "apartmentHint": "We show the house once the number is found"
+    "apartmentHint": "We show the house once the number is found",
+    "consentTitle": "Consent to processing of personal data",
+    "consentAgree": "I have read the text above and agree",
+    "age": "I am {{age}} or older",
+    "policy": "Personal data policy"
   },
   "login": {
     "title": "Log in",
@@ -83,7 +87,8 @@
       "polls": "Polls",
       "stock": "Housing stock",
       "property": "Property",
-      "projects": "Projects"
+      "projects": "Projects",
+      "privacy": "Personal data"
     },
     "applications": {
       "title": "Applications",
@@ -165,7 +170,8 @@
         "apartments": "Premises",
         "channels": "Messengers",
         "history": "History",
-        "penalties": "Penalties"
+        "penalties": "Penalties",
+        "consents": "Consents"
       },
       "copyPhone": "Copy phone",
       "copyLink": "Copy link",
@@ -200,7 +206,37 @@
       "noLabels": "No labels",
       "editLabels": "Edit labels",
       "labelsHint": "Messages sent to these labels come to this person in the bot.",
-      "premise": "Premise"
+      "premise": "Premise",
+      "consents": {
+        "title": "Data processing consents",
+        "noneAsked": "The community's rules ask consent for nothing.",
+        "state": {
+          "given": "Given",
+          "renewal": "Needs renewal",
+          "withdrawn": "Withdrawn",
+          "none": "Not given"
+        },
+        "via": {
+          "web": "on the site",
+          "bot": "in the bot",
+          "paper": "on paper",
+          "import": "import"
+        },
+        "action": {
+          "given": "gave consent",
+          "withdrawn": "withdrew consent",
+          "expired": "consent expired",
+          "attested": "confirmed the right to enter someone's data"
+        },
+        "paperTitle": "Consent on paper",
+        "paperHint": "Did the person sign a paper consent with the current text? Record it here and keep the paper.",
+        "purpose": "Purpose",
+        "note": "Note",
+        "notePlaceholder": "e.g. form No. 5 of 1 Dec",
+        "record": "Record",
+        "history": "Consent log",
+        "empty": "No entries yet."
+      }
     },
     "audit": {
       "empty": "No entries.",
@@ -1704,6 +1740,111 @@
         "needTick": "Tick at least one permission for every member.",
         "save": "Save the team"
       }
+    },
+    "privacy": {
+      "title": "Personal data",
+      "description": "The rules of consent to personal data processing and the texts residents see.",
+      "notConfigured": "Default rules apply",
+      "notConfiguredHint": "The rules of the “{{pack}}” pack apply now, with your community's name. Check them, fill in who is responsible and publish them as your own.",
+      "inForce": "Rules version {{version}} apply",
+      "inForceHint": "Published {{at}}, {{by}}.",
+      "openPolicy": "Open the policy",
+      "draftOpen": "There is a draft. Until you publish it, the previous rules and texts apply.",
+      "packTitle": "Country pack",
+      "packHint": "A pack fills the rules and texts for a country's law. It only fills the draft: nothing applies until you publish.",
+      "pack": "Pack",
+      "fillFor": "Fill: {{pack}}",
+      "fillConfirm": "The draft will be filled from the pack again. Texts you changed by hand will be replaced. Go on?",
+      "reviewedAt": "Pack reviewed {{date}}",
+      "authority": "Supervisory authority:",
+      "notLegalAdvice": "Packs are a starting point, not legal advice. Check the texts with a lawyer if in doubt.",
+      "rulesTitle": "Rules",
+      "edit": "Edit",
+      "controllerHint": "Who is responsible for residents' personal data and where to send requests about it.",
+      "controller": {
+        "name": "Name (data controller)",
+        "nameHint": "Empty: the community name from the site settings",
+        "contact": "Contact for requests",
+        "contactHint": "E-mail or phone where residents write about their data",
+        "code": "Registration number",
+        "responsible": "Responsible person",
+        "address": "Address"
+      },
+      "rulesHint": "A rule for each category of processing. Modules name the category of their purposes, so a new purpose gets a rule at once.",
+      "rulesInvalid": "The rules have an error: every category needs a basis.",
+      "col": {
+        "category": "Category",
+        "basis": "Basis",
+        "ask": "When to ask",
+        "form": "How it can be given",
+        "minAge": "From age",
+        "reconsent": "New text version",
+        "onWithdraw": "After withdrawal",
+        "retention": "Keep for"
+      },
+      "category": {
+        "account": "Membership",
+        "verification": "Proving rights",
+        "finance": "Finance",
+        "visibility": "Shown to other residents",
+        "moderation": "Chat moderation",
+        "security": "Security",
+        "transfer": "Transfer (backups, AI agents)"
+      },
+      "basis": {
+        "consent": "Consent",
+        "contract": "Contract",
+        "legal_obligation": "Legal obligation",
+        "legitimate_interest": "Legitimate interest",
+        "none": "None"
+      },
+      "ask": {
+        "registration": "At registration",
+        "first_use": "On first use",
+        "notice_only": "Notice only"
+      },
+      "form": {
+        "checkbox": "Checkbox on the site",
+        "bot_button": "Button in the bot",
+        "paper": "On paper"
+      },
+      "reconsent": {
+        "material": "Ask if material",
+        "any": "Always ask"
+      },
+      "withdraw": {
+        "delete": "Delete",
+        "anonymize": "Anonymize",
+        "keep_for_obligation": "Keep (another basis)"
+      },
+      "saveDraft": "Save draft",
+      "purposesTitle": "What it means for each purpose",
+      "notAsked": "Not asked",
+      "textsTitle": "Texts",
+      "textsHint": "Texts are filled from the pack and change with the rules. A text you changed by hand stays yours. Markdown.",
+      "kind": {
+        "consent": "Consent: {{purpose}}",
+        "attestation": "Right confirmation: {{purpose}}",
+        "policy": "Personal data policy",
+        "notice": "Notice in the bot"
+      },
+      "missing": "Text needed",
+      "changed": "Changed",
+      "edited": "By hand",
+      "version": "version {{version}}",
+      "resetText": "Restore the pack's text",
+      "publishTitle": "Publishing",
+      "material": "Material change",
+      "materialHint": "Residents who already agreed will be asked to agree to the new text.",
+      "needContact": "Fill in the contact for requests.",
+      "needTexts": "Write the texts marked “Text needed”.",
+      "discard": "Discard draft",
+      "discardConfirm": "Delete the draft with all its changes?",
+      "publish": "Publish",
+      "publishConfirm": "Publish the rules and texts? They apply at once.",
+      "offsite": "Backups are copied off the server: {{host}}, region {{region}}. If the storage is in another country, check the \"Backups\" rule (the Transfer category).",
+      "offsiteNoRegion": "not set",
+      "offsiteNone": "Backups are not copied to S3 storage off the server."
     }
   },
   "notFound": {
@@ -1767,6 +1908,7 @@
     "expenses_off": "The project does not keep expenses now.",
     "expense_deleted": "This expense was deleted: it cannot be changed.",
     "project_has_expenses": "The project has expenses: cancel it instead of deleting.",
+    "consent_required": "We need your consent to process your data.",
     "project_draft": "The project is not published yet."
   },
   "validation": {
@@ -1822,6 +1964,7 @@
     "from_stages": "The project has stages: progress comes from them",
     "off": "The project does not collect money: switch the collection on first",
     "has_expenses": "The stage has expenses: it cannot be deleted",
+    "outdated": "The text changed — please read it again",
     "no_chats": "No accepted chat or topic has these labels"
   },
   "qr": {
@@ -2175,7 +2318,8 @@
       "waiting": "Waiting for your vote",
       "all": "All polls",
       "searchFlat": "Apartment number",
-      "noFlat": "No apartment with this number voted."
+      "noFlat": "No apartment with this number voted.",
+      "openVoteNotice": "This is an open vote: residents will see your flat's answer (no names)."
     },
     "property": {
       "title": "Ownership documents",
@@ -2226,7 +2370,12 @@
         "fileSize": "The file is larger than 10 MB",
         "note": "An admin compares the details with the documents. When they have checked them, the bot sends you a message.",
         "send": "Send for a check",
-        "sent": "Documents sent for a check"
+        "sent": "Documents sent for a check",
+        "attest": "I confirm I may give the community the grantor’s data",
+        "attestAgain": "The text changed, confirm again",
+        "attestShow": "What I confirm",
+        "attestHide": "Hide the text",
+        "minimize": "Cover the tax number, passport series and number and any other data the check does not need on the copies."
       }
     },
     "projects": {
@@ -2421,7 +2570,9 @@
       "contributorsTeam": "Only the team sees this list: residents see it when Open collection is on.",
       "noContributors": "No premise has contributed yet.",
       "ofWhichOther": "of which other sources {{amount}}",
-      "title": "Collection"
+      "title": "Collection",
+      "listMe": "Show my premise in the open collection",
+      "listMeHint": "Other residents will see the premise number, without amounts or names."
     },
     "work": {
       "title": "Progress",
@@ -2438,6 +2589,7 @@
     "closing": {
       "by": "Closed: {{by}}"
     },
+    "teamHidden": "name hidden",
     "updates": {
       "title": "Updates",
       "none": "No updates yet.",
@@ -2563,7 +2715,7 @@
       "premise": "Premise",
       "premiseHint": "Type its number",
       "otherName": "Source",
-      "otherHint": "For example: State programme, Sponsor, HOA funds",
+      "otherHint": "For example: State programme, Sponsor, HOA funds. A person’s name only with their consent.",
       "stage": "Stage",
       "editReason": "Why it is corrected",
       "history": "History",
@@ -2633,7 +2785,8 @@
       "edit": "Correct",
       "delete": "Delete",
       "deleteTitle": "Delete the expense",
-      "deleteHint": "It stops counting as spent. The line and its receipts stay in the team’s history with your reason."
+      "deleteHint": "It stops counting as spent. The line and its receipts stay in the team’s history with your reason.",
+      "filesPrivacy": "Before adding a receipt or photo, cover other people’s names, phones and card numbers on it."
     },
     "closing": {
       "title": "Close the stage “{{name}}”",
@@ -2683,6 +2836,68 @@
     "finish": {
       "hint": "All stages are done — finish the project?",
       "button": "Finish the project"
+    }
+  },
+  "consent": {
+    "title": "Consent to data processing",
+    "intro": "To go on, we need your consent to this text.",
+    "renewal": "The consent text changed. To go on, agree to the new text.",
+    "policy": "Personal data policy",
+    "agree": "I agree",
+    "withdraw": "Withdraw",
+    "withdrawConfirm": "Withdraw the consent “{{purpose}}”?"
+  },
+  "myPrivacy": {
+    "title": "My data and consents",
+    "intro": "See what you agreed to, give or withdraw consent. Withdrawing does not affect what was done before it.",
+    "noneAsked": "The community’s rules ask your consent for nothing.",
+    "data": "Data:",
+    "state": {
+      "given": "Given",
+      "renewal": "Text changed",
+      "withdrawn": "Withdrawn",
+      "none": "Not given"
+    },
+    "lastAction": {
+      "given": "Given {{at}}",
+      "withdrawn": "Withdrawn {{at}}",
+      "expired": "Expired {{at}}",
+      "attested": "Confirmed {{at}}"
+    },
+    "agree": "Give consent",
+    "agreeAgain": "Agree to the new text",
+    "withdraw": "Withdraw",
+    "readText": "Consent text",
+    "withdrawConfirm": "Withdraw the consent “{{purpose}}”? Its data will be handled by the community’s rules (deleted or anonymized).",
+    "withdrawAccount": "Withdraw your consent to membership? The admins will see it and contact you: the account cannot work without it.",
+    "rightsTitle": "Your rights",
+    "rights": {
+      "access": "Know what data about you is kept and get a copy.",
+      "fix": "Have wrong data corrected: write to the admins.",
+      "withdraw": "Withdraw consent at any time.",
+      "complain": "Complain to the data protection authority (see the policy)."
+    },
+    "export": "Download my data",
+    "policy": "Personal data policy",
+    "history": "Consent log",
+    "historyEmpty": "No entries yet.",
+    "action": {
+      "given": "given",
+      "withdrawn": "withdrawn",
+      "expired": "expired",
+      "attested": "confirmed the right to enter someone’s data"
+    },
+    "via": {
+      "web": "on the site",
+      "bot": "in the bot",
+      "paper": "on paper",
+      "import": "import"
+    },
+    "reminder": {
+      "title": "Confirm your consent to data processing",
+      "renewalTitle": "The consent text changed",
+      "text": "The community keeps your name, phone and premise so you can be a member. Read the text and confirm your consent.",
+      "read": "Read and agree"
     }
   }
 }

@@ -89,6 +89,8 @@ export const publicRoutes = {
   'GET /site': { body: site },
   'GET /register/options': { body: registerOptions },
   'GET /register/premises': premiseSearch,
+  // Rules that ask no consent for membership: the form keeps its plain checkbox.
+  'GET /privacy/registration': { body: { needed: false, policyUrl: '/p/privacy' } },
   'GET /me': { status: 401, body: { error: { code: 'unauthorized' } } },
 }
 

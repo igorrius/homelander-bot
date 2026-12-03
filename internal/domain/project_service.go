@@ -12,6 +12,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"github.com/igorrius/homelander-bot/internal/privacy"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
 )
 
@@ -63,6 +64,8 @@ type ProjectService struct {
 	WakeBackup func()
 	// RemoveBackup removes a deleted file's backup copy where that can be done (S3); may be nil.
 	RemoveBackup func(ctx context.Context, d Document) error
+	// Privacy asks residents for consent where the rules want it; nil asks nothing.
+	Privacy *PrivacyService
 	// BotURL is the bot's https address for the status message's buttons ("" or nil: no buttons).
 	BotURL func() string
 	// LoginLink mints a one-time login link to a cabinet path for the bot's deep link; nil answers without one.
@@ -79,8 +82,29 @@ type ProjectService struct {
 func (s *ProjectService) Def() ModuleDef {
 	return ModuleDef{Code: ProjectsCode, NameKey: "modules.projects.name", DescriptionKey: "modules.projects.description", DefaultEnabled: true,
 		Nav:    []ModuleNav{{Key: "projects", Path: "/my/projects", LabelKey: "cabinet.nav.projects", Icon: "project"}},
-		Ensure: s.ensure}
+		Ensure: s.ensure,
+		Purposes: []Purpose{
+			{Code: PurposeContributions, Category: privacy.CategoryFinance, TitleKey: "privacy.purpose.contributions.title",
+				DescriptionKey: "privacy.purpose.contributions.about",
+				// The money stays in the accounts, without the person: deleting and anonymizing alike.
+				OnWithdraw: func(ctx context.Context, userID int64, _ string) error {
+					return s.R.Contributions.AnonymizeBy(ctx, userID)
+				},
+				DataKeys: []string{"privacy.data.amount", "privacy.data.payDate", "privacy.data.payWay", "privacy.data.note", "privacy.data.premise"}},
+			{Code: PurposeOpenCollectionListing, Category: privacy.CategoryVisibility, Optional: true,
+				TitleKey: "privacy.purpose.openCollection.title", DescriptionKey: "privacy.purpose.openCollection.about",
+				DataKeys: []string{"privacy.data.premiseContributed"}},
+			{Code: PurposeTeamListing, Category: privacy.CategoryVisibility, TitleKey: "privacy.purpose.team.title",
+				DescriptionKey: "privacy.purpose.team.about", DataKeys: []string{"privacy.data.name", "privacy.data.teamRole"}},
+		}}
 }
+
+// Purposes of the projects module.
+const (
+	PurposeContributions         = "projects.contributions"
+	PurposeOpenCollectionListing = "projects.open_collection_listing"
+	PurposeTeamListing           = "projects.team_listing"
+)
 
 func (s *ProjectService) locale(ctx context.Context) string {
 	if s.DefaultLocale != nil {
@@ -490,10 +514,13 @@ func (s *ProjectService) Create(ctx context.Context, in ProjectInput, u User, a 
 // number of premises that count for it.
 type ProjectDetail struct {
 	Project
-	Stages  []ProjectStage
-	Team    []TeamMember
-	Counted int
-	Access  ProjectAccess
+	Stages []ProjectStage
+	Team   []TeamMember
+	// TeamHidden are the team members whose names this viewer may not see: the rules ask consent to
+	// show them to residents and they have not given it.
+	TeamHidden map[int64]bool
+	Counted    int
+	Access     ProjectAccess
 	// Money is the collection as the viewer may see it (§5.3, §6).
 	Money ProjectMoney
 	// Spent is the live expenses' total by stage while the project keeps expenses (§7); SpentTotal their sum.
@@ -593,6 +620,18 @@ func (s *ProjectService) detail(ctx context.Context, p Project, acc ProjectAcces
 	}
 	if d.Team, err = s.R.Projects.Team(ctx, p.ID); err != nil {
 		return d, err
+	}
+	if s.Privacy != nil && !acc.Admin && !acc.InTeam() && len(d.Team) > 0 {
+		ok, all, err := s.Privacy.Consented(ctx, PurposeTeamListing)
+		if err != nil {
+			return d, err
+		}
+		if !all {
+			d.TeamHidden = map[int64]bool{}
+			for _, m := range d.Team {
+				d.TeamHidden[m.UserID] = !ok[m.UserID]
+			}
+		}
 	}
 	if d.Counted, err = s.Counted(ctx, p); err != nil {
 		return d, err
@@ -1014,6 +1053,17 @@ func (s *ProjectService) SetTeam(ctx context.Context, id int64, members []TeamMe
 		}
 		if err := s.R.Projects.SetTeam(ctx, p.ID, next); err != nil {
 			return err
+		}
+		if s.Privacy != nil {
+			// A new member is asked in the bot whether residents may see their name.
+			for _, m := range next {
+				if _, was := since[m.UserID]; was {
+					continue
+				}
+				if _, err := s.Privacy.AskInBot(ctx, m.UserID, PurposeTeamListing); err != nil {
+					return err
+				}
+			}
 		}
 		type entry struct {
 			User int64 `json:"user"`

@@ -639,3 +639,13 @@ func TestGroupMessageReplyAndAnonymous(t *testing.T) {
 		t.Errorf("event = %+v", e)
 	}
 }
+
+func TestStartSaysTheNoticeUnderThePrompt(t *testing.T) {
+	r := newRig(t)
+	r.bot.SetStartNotice(func(_ context.Context, lang string) string { return "notice " + lang })
+	r.bot.HandleUpdate(ctx, textUpdate(1, 42, "en", "/start"))
+	want := r.tr.T("en", "bot.start.prompt", nil, nil) + "\n\nnotice en"
+	if got := r.api.messages()[0].text; got != want {
+		t.Fatalf("start = %q, want %q", got, want)
+	}
+}

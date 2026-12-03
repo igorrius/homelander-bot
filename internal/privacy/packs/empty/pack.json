@@ -1,0 +1,18 @@
+{
+  "code": "empty",
+  "names": { "uk": "Порожній (заповнити вручну)", "en": "Empty (fill in yourself)" },
+  "version": "2026-12-03",
+  "locales": ["uk", "en"],
+  "rules": {
+    "noticeFields": ["controller", "data", "purpose", "rights"],
+    "categories": {
+      "account":      { "basis": "consent", "ask": "registration", "form": ["checkbox", "bot_button", "paper"], "onWithdraw": "anonymize", "retention": "P30D" },
+      "verification": { "basis": "consent", "ask": "first_use", "form": ["checkbox", "bot_button", "paper"], "onWithdraw": "delete", "retention": "P30D" },
+      "finance":      { "basis": "consent", "ask": "first_use", "form": ["checkbox", "bot_button", "paper"], "onWithdraw": "anonymize", "retention": "P0D" },
+      "visibility":   { "basis": "consent", "ask": "first_use", "form": ["checkbox", "bot_button"], "onWithdraw": "delete", "retention": "P0D" },
+      "moderation":   { "basis": "legitimate_interest", "ask": "notice_only" },
+      "security":     { "basis": "legitimate_interest", "ask": "notice_only" },
+      "transfer":     { "basis": "consent", "ask": "notice_only" }
+    }
+  }
+}
