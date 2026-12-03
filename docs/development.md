@@ -210,6 +210,15 @@ Reports (#132) are drawn on the server in pure Go, without a browser, so they fi
   `components/PostToChats.tsx`. `homelander demo --telegram-dump <dir>` writes what the offline Telegram is asked to
   send (JSON with the photos and documents beside it); `HOMELANDER_REPORTS_DUMP=<dir> go test ./cmd/homelander -run
   TestReportCardsEndToEnd` does the same for the bot's flow.
+- **Reports through MCP** (`internal/mcpserver/report_tools.go`): `domain.ReportLibrary`
+  (`internal/domain/report_library.go`) lists the reports there are now for an admin (`List`: open and closed polls,
+  published projects, the register while Property is on, coverage; per level its files, `csv` only where the level has
+  the per-flat table — `Poll.reportPerFlat` / `Project.reportTable`, which the builders use too) and builds any of them
+  (`Build`). Tools: `report_list`, `report_data` (the `domain.Report` JSON; audited as `report.read` at both levels),
+  `report_file` (the renderer's PDF as an embedded base64 resource, PNG as image content, SVG and CSV as text
+  resources; closed level audited as `report.exported`; `ErrReportBusy` → the tool error `report_busy`), and the
+  guide `report_guide.md` (resource `homelander://guide/report`, tool `report_guide`) that requires the "Powered by
+  Homelander" credit on whatever the model makes. Tests: `internal/mcpserver/report_tools_test.go`.
 - **Try it:** `go run ./cmd/homelander report demo --dir /tmp/reports` draws the samples of
   `internal/report/samples` (a poll, a collection, a 500-premise house, a person-mode poll, a poll over two houses, two progress reports) in UK and
   EN as PDF, PNG, SVG and CSV. The renderer's tests compare the SVG cards with golden files: after an

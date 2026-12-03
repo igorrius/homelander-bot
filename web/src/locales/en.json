@@ -2177,6 +2177,7 @@
       },
       "report": {
         "exported": "Closed report downloaded",
+        "read": "Report data read by an AI agent",
         "posted": "Report card posted to chats"
       }
     }

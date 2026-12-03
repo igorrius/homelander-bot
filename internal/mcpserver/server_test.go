@@ -65,7 +65,10 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { t.Helper(); return newEnvWith(t, nil) }
+
+// newEnvWith is newEnv with more dependencies: setup runs before the server starts.
+func newEnvWith(t *testing.T, setup func(*env)) *env {
 	t.Helper()
 	db := sqlitetest.New(t)
 	r := sqlite.NewRepos(db)
@@ -87,6 +90,9 @@ func newEnv(t *testing.T) *env {
 	e.deps.SimplePages = &domain.SimplePageService{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data, Locales: []string{"uk", "en"},
 		DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: pubURL}
 	modules.Defs = []domain.ModuleDef{e.deps.SimplePages.Def()}
+	if setup != nil {
+		setup(e)
+	}
 	e.srv = httptest.NewServer(mcpserver.New(e.deps))
 	t.Cleanup(e.srv.Close)
 	e.admin = e.mkUser("+380500000099", func(u *domain.User) { u.IsAdmin, u.IsMCP = true, true })

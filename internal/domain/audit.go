@@ -155,6 +155,9 @@ const (
 	ActPollVoteChanged = "poll.vote_changed"
 	// ActReportExported is a closed-level report downloaded (details: kind, level, format).
 	ActReportExported = "report.exported"
+	// ActReportRead is a report's data read by an AI agent through MCP (report_data; details: kind, level, format
+	// "json"), at either level.
+	ActReportRead = "report.read"
 	// ActReportPosted is a report card posted to chats (details: kind, id, chats, pin, replaced).
 	ActReportPosted = "report.posted"
 )

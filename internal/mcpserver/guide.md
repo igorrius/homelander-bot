@@ -314,3 +314,11 @@ contains `homelander-bot`. `page_create_draft` and `page_update_draft` check the
 after the call and refuse it otherwise, naming every page that lacks it:
 `validation failed: files: missing_credit (path=contacts.html,index.html)`. Files in folders
 (`parts/menu.html`) are not pages and are not checked.
+
+## 9. Reports on the site
+
+To show a report (poll turnout, a project's collection, sections ranked) on a page, read `report_guide`
+first and get the numbers with `report_data` at the **open** level. A site page never shows per-flat data
+(grids of flats, the per-flat table), at any level: only headline numbers, the donut, the section ranking
+and the bars. A report you make for the admin outside the site (slides, a poster) carries its own credit,
+"Powered by Homelander" (`report_guide`, section 1).

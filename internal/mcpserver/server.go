@@ -29,10 +29,13 @@ type Deps struct {
 	Pages       *domain.PageService
 	SimplePages *domain.SimplePageService
 	Catalog     *domain.CatalogService
-	Limits      *ratelimit.Limiter
-	PublicURL   string
-	Now         domain.Clock
-	Log         *slog.Logger // nil discards
+	// Reports and Render serve the report tools (both set, or none of them).
+	Reports   *domain.ReportLibrary
+	Render    ReportRenderer
+	Limits    *ratelimit.Limiter
+	PublicURL string
+	Now       domain.Clock
+	Log       *slog.Logger // nil discards
 }
 
 const (
@@ -45,6 +48,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - The data space holds named values and tables (keys like "house.address"). Each item has a visibility: public (anyone), residents (signed-in residents and admins) or admins (only admins). Site pages read public items themselves and get residents items from the header when a resident is logged in. Items with an owner (e.g. "feed.posts", owner module:feed) are written by a built-in module: read-only except their visibility. "premises.stats" (owner core:premises) is kept by the system: how many premises of each type (apartment, nonresidential, technical, parking, storage) each house has and in total, and their total area in m² (area_total); it has no premise numbers and says nothing about who lives where.
 - Before writing or changing the site (index.html is the home page, every other root *.html is a page at /<name>), call page_guide (also the resource homelander://guide/page): the page runs in a sandbox with strict rules.
 - Simple pages (house chat rules and other text pages at /p/<slug>) are Markdown in Homelander's own design, written with the simple_page_* tools; call simple_page_guide first.
+- Reports (poll turnout and results, project collections, ownership register, coverage) are read with report_list, report_data and report_file. To make a custom report, poster, slides or dashboard, call report_guide first (also the resource homelander://guide/report): everything you make must carry a visible "Powered by Homelander" credit with the repository link, and per-flat data never goes on public site pages.
 - You can only write drafts. An admin previews and publishes them in the admin panel; give them the admin_url you get back.
 - Everything you change is recorded in the audit log as the admin, via MCP.`
 
@@ -61,6 +65,9 @@ func New(d Deps) http.Handler {
 	t.addPages(s)
 	if d.SimplePages != nil {
 		t.addSimplePages(s)
+	}
+	if d.Reports != nil && d.Render != nil {
+		t.addReports(s)
 	}
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: maxBodySize})
@@ -157,9 +164,18 @@ func (t tools) toolError(err error) error {
 	case errors.Is(err, errInput):
 		return err
 	}
+	var pe plainError
+	if errors.As(err, &pe) {
+		return pe
+	}
 	t.d.Log.Error("mcp tool failed", "err", err)
 	return errors.New("internal error")
 }
+
+// plainError is a tool error whose text is already written for the model.
+type plainError string
+
+func (e plainError) Error() string { return string(e) }
 
 // errInput marks a problem with the tool arguments themselves.
 var errInput = errors.New("invalid input")
