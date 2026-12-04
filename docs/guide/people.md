@@ -79,6 +79,18 @@ who is registered in it. People's premises are changed on their user card.
 The residency status a person picks ("I am owner") is their own statement. It is not a check of
 ownership.
 
+## Residency statuses {#residency-statuses}
+
+**Settings → Residency statuses** lists what a person can be in a premise. Owner, tenant and
+registered (lives or is registered at the flat but does not own it) exist from the start;
+registration opens once there is at least one.
+
+- **Add status**: a **Code** (Latin letters, digits and `_`; it cannot change later), a **Name** in
+  each language and an **Order** in lists.
+- **Archived** takes a status out of the registration form. People who already have it keep it, and
+  admins can still pick it on a user card.
+- [Polls](polls.md) choose who votes by these statuses, and the house page counts people by them.
+
 ## Signing in
 
 | Way | How |

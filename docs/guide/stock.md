@@ -272,7 +272,7 @@ Ukrainian).
 | Residents | Their own premises in the cabinet's **My home**: house, entrance, number, floor, type, areas, rooms. |
 | The site, AI-built pages, AI agents | The `premises.stats` data item: how many premises of each type per house and in total, and their total area in m². No numbers, no occupancy. |
 
-`premises.stats` is kept by the system and is public by default; on **Community → Data** you can
+`premises.stats` is kept by the system and is public by default; on **Settings → Data** you can
 change only its visibility.
 
 ## Registration

@@ -64,6 +64,10 @@ function sidebarEn(): DefaultTheme.SidebarItem[] {
       ],
     },
     {
+      text: 'For residents',
+      items: [{ text: 'Cabinet and bot', link: '/residents' }],
+    },
+    {
       text: 'Install and run',
       items: [
         { text: 'Docker Compose', link: '/deploy-docker' },
@@ -120,6 +124,10 @@ function sidebarUk(): DefaultTheme.SidebarItem[] {
         { text: 'Що таке Homelander', link: '/uk/introduction' },
         { text: 'З чого почати', link: '/uk/getting-started' },
       ],
+    },
+    {
+      text: 'Для мешканців',
+      items: [{ text: 'Кабінет і бот', link: '/uk/residents' }],
     },
     {
       text: 'Встановлення',

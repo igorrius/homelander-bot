@@ -17,8 +17,7 @@ import { formatDateTime, formatSize } from '../../../lib/format'
 import { orderedHouses } from '../../../lib/premises'
 import { ModuleGate } from '../ModuleOff'
 import { PropertyHeader } from './PropertyHeader'
-
-const docs = 'https://igorrius.github.io/homelander-bot/'
+import { helpUrl } from '../../../lib/help'
 
 const statusColor = { building: 'blue', ready: 'green', failed: 'red' } as const
 
@@ -90,7 +89,7 @@ function Export() {
           <Title order={3} size="h4">{t('admin.property.export.heading')}</Title>
           <Text size="sm" c="dimmed">
             {t('admin.property.export.hint')}{' '}
-            <Anchor href={`${docs}${lang === 'uk' ? 'uk/' : ''}guide/property#export`} target="_blank" rel="noreferrer" size="sm">
+            <Anchor href={helpUrl({ page: 'guide/property', anchor: 'export' }, lang)} target="_blank" rel="noreferrer" size="sm">
               {t('admin.property.export.more')}
             </Anchor>
           </Text>

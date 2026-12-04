@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate, Outlet, useLocation } from 'react-router'
 import { useMe, useSite } from '../../api/public'
 import { isSectionActive, useCabinetSections } from '../../cabinet/sections'
+import { HelpButton } from '../../components/HelpButton'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { Account, Brand } from '../../components/SiteHeader'
 import { PoweredBy, ResidentVersion } from '../../components/VersionFooter'
@@ -117,6 +118,7 @@ export function CabinetLayout() {
           <Brand title={name} to="/my" testId="cabinet-header-name" subtitle={<ResidentVersion />} />
           <Group gap="sm" wrap="nowrap" style={{ flex: 'none' }}>
             <Account />
+            <HelpButton />
             <LanguageSwitcher />
           </Group>
         </Group>

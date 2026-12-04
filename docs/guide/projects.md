@@ -710,7 +710,7 @@ already publishes one keeps it, and that page is shown at `/projects` instead of
 
 The module keeps the table `projects.list` in the [data space](site.md#module-data). It is
 **Everyone** by default, because the totals are public; an admin can make it **Residents** or
-**Admins** under **Community → Data**. One row per published project with **Show on the site**:
+**Admins** under **Settings → Data**. One row per published project with **Show on the site**:
 
 | Column | What it holds |
 |---|---|
