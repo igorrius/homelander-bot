@@ -63,6 +63,8 @@ type Repos struct {
 	ReportCards ReportCardRepo
 	// InstalledModules are the modules a model builds: code, queue and log.
 	InstalledModules InstalledModuleRepo
+	// ServiceAccounts are outside systems that call module webhooks.
+	ServiceAccounts ServiceAccountRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

@@ -110,7 +110,10 @@ function InstalledModules() {
   if (list.length === 0) return null
   return (
     <Stack gap="sm" mt="lg">
-      <Title order={2} size="h3">{t('admin.installed.title')}</Title>
+      <Group justify="space-between" align="flex-start">
+        <Title order={2} size="h3">{t('admin.installed.title')}</Title>
+        <Button component={Link} to="/admin/modules/service-accounts" variant="default" size="xs">{t('admin.services.title')}</Button>
+      </Group>
       <Text size="sm" c="dimmed" maw={720}>{t('admin.installed.description')}</Text>
       <SimpleGrid type="container" cols={{ base: 1, '720px': 2 }} spacing="md" maw={1280} data-testid="installed-grid">
         {list.map((m) => (

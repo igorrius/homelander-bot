@@ -329,7 +329,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects,
 		CommunityReports: communityReports, ReportCards: reportCards,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
-		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard()}
+		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
+		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now}}
 	httpapi.RegisterPublic(server, api)
 	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)

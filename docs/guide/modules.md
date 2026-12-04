@@ -48,6 +48,25 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
 The proposal of an update shows what it may do that the installed version may not (or that it
 asks for nothing new), and the code changes line by line.
 
+### Service accounts and webhooks {#service-accounts}
+
+A module can take data from systems in the building (a meter, an inverter, a sensor) through its
+**webhooks**. Such a system gets a **service account**: **Settings → Modules → Service accounts**.
+
+- **Add a service account**: a name ("Meter in the switch room"), a note, the webhooks it may call
+  (only those of installed modules) and, if you like, a date it stops working.
+- The **token** is shown once, with an example call. Copy it into the system's settings; if it is
+  lost, revoke the account and create another. Homelander keeps only a fingerprint of it.
+- The system posts JSON to `https://<your address>/api/v1/hooks/<module>/<webhook>` with
+  `Authorization: Bearer <token>`. A body that does not match what the module described is refused
+  (`422`) before the module sees it; a good one is answered `202` and the module gets it at once.
+  At most 64 KiB a call and 60 calls a minute per account.
+- **Edit** changes the name, the webhooks and the date; **Revoke** stops the token for good. The
+  list shows when each token was last used. Creating, changing and revoking are in the audit log.
+- Homelander never sends data out to other sites: systems call it, not the other way round.
+- A server without a public address ([behind NAT](../no-domain.md)) takes webhooks only from its own
+  network or through a tunnel, which usually suits devices in the building.
+
 ## Feed
 
 **Community → Feed** is the information feed: short news for residents.

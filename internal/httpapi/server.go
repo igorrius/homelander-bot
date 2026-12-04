@@ -142,6 +142,11 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request) {
 		pattern = route
 	}
 	setRoute(r, pattern)
+	if strings.HasPrefix(r.URL.Path, HooksPath) {
+		// A token, not a session: no cookie is read and no CSRF header asked for.
+		s.api.ServeHTTP(w, r)
+		return
+	}
 	r, ok := s.prepareAPI(w, r)
 	if !ok {
 		return
