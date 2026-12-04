@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestExternalResources(t *testing.T) {
 	for page, want := range map[string]string{
@@ -19,7 +22,8 @@ func TestExternalResources(t *testing.T) {
 		}
 	}
 	err := checkExternal(map[string][]byte{"index.html": []byte(`<p>ok</p>`), "a.css": []byte(`@font-face{src:url(https://f.example/f.woff2)}`)})
-	if ve, ok := err.(*ValidationError); !ok || ve.Fields["files"] != "external_resource" || ve.Details["path"] != "a.css" {
+	var ve *ValidationError
+	if !errors.As(err, &ve) || ve.Fields["files"] != "external_resource" || ve.Details["path"] != "a.css" {
 		t.Errorf("css = %v", err)
 	}
 }
