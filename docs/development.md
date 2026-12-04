@@ -141,7 +141,12 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   before it is written; stdout gets only the module, event kind, duration and an error code. Module
   metrics are `homelander_module_*`, and a module's own `metric(name, …)` becomes `module_<code>_<name>`
   (a name ending in `_total` is a counter, others are gauges; at most 20 names and 50 label sets each).
-  Installing through MCP and the panel comes with #186 and #187.
+  A model builds modules through MCP (`internal/mcpserver/module_tools.go`, guide `module_guide.md`):
+  drafts live in `module_drafts`; `ModuleRuntime.TestDraft` (`module_sandbox.go`) runs one on a
+  scenario with a fake clock, each event in a transaction that is rolled back after replaying the data
+  writes of the events before it, with `kv` in memory and `bus.publish` only recorded. The proposal
+  kind `module.install` installs the draft whose hash passed its last test. The module page and
+  versions in the panel come with #187.
 - The feed (`internal/domain/feed_service.go`): a published post goes once to every chat or topic its
   labels reach (`Notifier.SendToLabels`, outbox origin `feed:<id>`), as a photo when it has an image
   (the outbox worker loads the asset at send time). The fake Telegram in `cmd/homelander` records

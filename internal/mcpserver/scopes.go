@@ -51,6 +51,9 @@ var toolScopes = map[string]string{
 	"chat_set_labels": domain.ScopeSettings, "chat_leave": domain.ScopeSettings,
 
 	"system_health": domain.ScopeRead,
+
+	"module_guide": domain.ScopeRead, "module_get": domain.ScopeRead, "module_logs": domain.ScopeRead, "module_metrics": domain.ScopeRead,
+	"module_draft_save": domain.ScopeModules, "module_test": domain.ScopeModules, "module_propose": domain.ScopeModules,
 }
 
 // scopeWords says in a tool error what a scope lets an agent do.
@@ -60,6 +63,7 @@ var scopeWords = map[string]string{
 	domain.ScopePages:    "write page drafts",
 	domain.ScopeStock:    "change the housing stock",
 	domain.ScopeSettings: "change the community's settings",
+	domain.ScopeModules:  "build modules",
 }
 
 // allowed reports whether a grant with scopes may call tool.

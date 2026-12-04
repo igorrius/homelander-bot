@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/igorrius/homelander-bot/internal/i18n"
 )
@@ -50,6 +51,111 @@ func ModuleProposalKinds(m *ModuleService, tr *i18n.Bundle) map[string]ProposalK
 				}
 				v, err := m.SetEnabled(ctx, in.Code, false, a)
 				return map[string]any{"code": in.Code, "enabled": v.Enabled}, err
+			},
+		},
+	}
+}
+
+// ProposalModuleInstall is an agent asking to install a module it built, or a
+// new version of one: the draft as it was tested.
+const ProposalModuleInstall = "module.install"
+
+// ModuleInstallPayload asks to install the draft of a module as it is now.
+type ModuleInstallPayload struct {
+	Code string `json:"code"`
+	Hash string `json:"hash"`
+}
+
+// ModuleInstallPreview is what an admin reviews: what the module may do, its
+// code and how its last test went.
+type ModuleInstallPreview struct {
+	Code        string             `json:"code"`
+	Version     string             `json:"version"`
+	Previous    string             `json:"previous,omitempty"`
+	Name        map[string]string  `json:"name"`
+	Description map[string]string  `json:"description,omitempty"`
+	Events      []string           `json:"events"`
+	Publishes   []string           `json:"publishes"`
+	Webhooks    []string           `json:"webhooks"`
+	Own         []string           `json:"own"`
+	Read        []string           `json:"read"`
+	HTTP        []string           `json:"http"`
+	Settings    []string           `json:"settings"`
+	Source      string             `json:"source"`
+	Lines       int                `json:"lines"`
+	Test        *ModuleTestSummary `json:"test"`
+	Hash        string             `json:"hash"`
+}
+
+func orEmpty(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+// InstalledModuleProposalKinds are the proposals of modules a model builds.
+func InstalledModuleProposalKinds(r *ModuleRuntime, tr *i18n.Bundle) map[string]ProposalKind {
+	return map[string]ProposalKind{
+		ProposalModuleInstall: {
+			Check: func(ctx context.Context, raw json.RawMessage, lang string) (any, string, error) {
+				var in ModuleInstallPayload
+				if err := json.Unmarshal(raw, &in); err != nil {
+					return nil, "", err
+				}
+				d, prev, err := r.installable(ctx, in.Code, in.Hash)
+				if err != nil {
+					return nil, "", err
+				}
+				m := d.Manifest
+				p := ModuleInstallPreview{Code: d.Code, Version: d.Version, Name: m.Name, Description: m.Description,
+					Events: orEmpty(m.Events), Publishes: []string{}, Webhooks: []string{}, Own: orEmpty(m.Data.Own),
+					Read: orEmpty(m.Data.Read), HTTP: orEmpty(m.HTTP), Settings: []string{}, Source: d.Source,
+					Lines: strings.Count(d.Source, "\n") + 1, Test: d.Test, Hash: d.Hash}
+				for _, t := range m.Publishes {
+					p.Publishes = append(p.Publishes, t.Topic)
+				}
+				for _, w := range m.Webhooks {
+					p.Webhooks = append(p.Webhooks, w.Name)
+				}
+				for _, f := range m.Settings.Fields {
+					p.Settings = append(p.Settings, f.Key+" ("+string(f.Type)+")")
+				}
+				summary := ProposalModuleInstall + " " + d.Code
+				name := d.Code
+				if tr != nil {
+					name = tr.Pick(m.Name[lang], m.Name["en"], m.Name["uk"], d.Code)
+				}
+				if prev != nil {
+					p.Previous = prev.Version
+				}
+				if tr != nil {
+					data := map[string]any{"module": name, "version": d.Version, "previous": p.Previous}
+					if prev != nil {
+						summary = tr.T(lang, "proposal.summary.module_update", data, nil)
+					} else {
+						summary = tr.T(lang, "proposal.summary.module_install", data, nil)
+					}
+				}
+				return p, summary, nil
+			},
+			Apply: func(ctx context.Context, raw json.RawMessage, a Actor) (any, error) {
+				var in ModuleInstallPayload
+				if err := json.Unmarshal(raw, &in); err != nil {
+					return nil, err
+				}
+				d, _, err := r.installable(ctx, in.Code, in.Hash)
+				if err != nil {
+					return nil, err
+				}
+				m, err := r.Install(ctx, d.Manifest, d.Source, a)
+				if err != nil {
+					return nil, err
+				}
+				if err := r.R.InstalledModules.DraftDelete(ctx, d.Code); err != nil {
+					return nil, err
+				}
+				return map[string]any{"code": m.Code, "version": m.Version, "enabled": m.Enabled}, nil
 			},
 		},
 	}

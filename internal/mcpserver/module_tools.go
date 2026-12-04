@@ -1,0 +1,346 @@
+package mcpserver
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/telemetry"
+)
+
+// moduleGuide tells a model how to build a module; module_guide returns it
+// and it is the resource moduleGuideURI.
+//
+//go:embed module_guide.md
+var moduleGuide string
+
+const moduleGuideURI = "homelander://guide/module"
+
+type (
+	jsModuleIn struct {
+		Code string `json:"code" jsonschema:"the module's code"`
+	}
+	installedOut struct {
+		Code        string            `json:"code"`
+		Version     string            `json:"version"`
+		Name        map[string]string `json:"name"`
+		Enabled     bool              `json:"enabled"`
+		Paused      bool              `json:"paused"`
+		PauseReason string            `json:"pause_reason,omitempty" jsonschema:"the error code that paused it"`
+		Failures    int               `json:"failures" jsonschema:"failed runs in a row"`
+		InstalledAt time.Time         `json:"installed_at"`
+		UpdatedAt   time.Time         `json:"updated_at"`
+	}
+	moduleDraftOut struct {
+		Code      string                    `json:"code"`
+		Version   string                    `json:"version"`
+		Name      map[string]string         `json:"name"`
+		Hash      string                    `json:"hash"`
+		Test      *domain.ModuleTestSummary `json:"test,omitempty" jsonschema:"the last module_test of this very draft; none: not tested since it changed"`
+		UpdatedAt time.Time                 `json:"updated_at"`
+	}
+	moduleGetOut struct {
+		Installed *installedFull   `json:"installed,omitempty"`
+		Draft     *moduleDraftFull `json:"draft,omitempty"`
+	}
+	installedFull struct {
+		installedOut
+		Manifest any    `json:"manifest"`
+		Source   string `json:"source"`
+		Settings any    `json:"settings" jsonschema:"the saved settings; secret fields show as ••••"`
+	}
+	moduleDraftFull struct {
+		moduleDraftOut
+		Manifest any    `json:"manifest"`
+		Source   string `json:"source"`
+	}
+	draftSaveIn struct {
+		Manifest map[string]any `json:"manifest" jsonschema:"the module's manifest (see module_guide): code, version, api, name, events, publishes, webhooks, data, settings"`
+		Source   string         `json:"source" jsonschema:"the module's JavaScript: an ES module that exports on_event(event)"`
+	}
+	moduleTestEventIn struct {
+		Type  string `json:"type" jsonschema:"an event the manifest listens to: install, upgrade, settings.changed, group.message, bus:<topic>, data.changed:<key>, schedule:<cron>, webhook:<name>"`
+		Data  any    `json:"data,omitempty" jsonschema:"the event's data as the module will get it (see module_guide, Events); install, upgrade and settings.changed get theirs when left out"`
+		After string `json:"after,omitempty" jsonschema:"how long after the previous event (or the start) it comes, as 90s, 5m or 36h; none: at once"`
+	}
+	moduleTestIn struct {
+		Code     string              `json:"code" jsonschema:"the draft to run"`
+		Events   []moduleTestEventIn `json:"events" jsonschema:"the scenario, 1 to 30 events in order"`
+		Start    *time.Time          `json:"start,omitempty" jsonschema:"the fake clock at the first event (RFC 3339); default now"`
+		Settings map[string]any      `json:"settings,omitempty" jsonschema:"the module's settings for the test, checked by its schema; defaults fill the rest"`
+	}
+	moduleTestAction struct {
+		Event  int    `json:"event" jsonschema:"index of the event that asked for it"`
+		Call   string `json:"call" jsonschema:"data.set, table.upsert, table.delete, kv.set or bus.publish"`
+		Args   any    `json:"args"`
+		Result any    `json:"result,omitempty"`
+	}
+	moduleTestLine struct {
+		Event   int    `json:"event"`
+		Level   string `json:"level"`
+		Message string `json:"message"`
+		Attrs   any    `json:"attrs,omitempty"`
+	}
+	moduleTestOut struct {
+		Passed      bool                      `json:"passed" jsonschema:"every event ran without an error"`
+		Runs        []domain.ModuleTestRun    `json:"runs"`
+		Actions     []moduleTestAction        `json:"actions" jsonschema:"what the module would have done; nothing was done"`
+		Log         []moduleTestLine          `json:"log"`
+		Metrics     []domain.ModuleTestMetric `json:"metrics"`
+		MemoryBytes int64                     `json:"memory_bytes"`
+		Hash        string                    `json:"hash" jsonschema:"the draft that ran"`
+	}
+	moduleProposeIn struct {
+		Code string `json:"code" jsonschema:"the draft to install; its last module_test must have passed"`
+		Note string `json:"note,omitempty" jsonschema:"what it does and why, for the admin (up to 500 characters)"`
+	}
+	moduleLogsIn struct {
+		Code   string `json:"code"`
+		Before int64  `json:"before,omitempty" jsonschema:"lines with an id below this (the last id of the previous page); none: from the newest"`
+		Limit  int    `json:"limit,omitempty" jsonschema:"1..500, default 100"`
+	}
+	moduleLogLine struct {
+		ID      int64     `json:"id"`
+		At      time.Time `json:"at"`
+		Level   string    `json:"level"`
+		RunID   string    `json:"run_id,omitempty" jsonschema:"the lines of one run share it"`
+		Message string    `json:"message"`
+		Attrs   any       `json:"attrs,omitempty"`
+	}
+	moduleLogsOut struct {
+		Lines []moduleLogLine `json:"lines" jsonschema:"newest first"`
+	}
+	moduleMetricsOut struct {
+		Summary any `json:"summary" jsonschema:"a promtop.summary/v1 document with this module's metrics only"`
+	}
+)
+
+func toInstalled(m domain.InstalledModule) installedOut {
+	return installedOut{Code: m.Code, Version: m.Version, Name: m.Manifest.Name, Enabled: m.Enabled, Paused: m.PausedAt != nil,
+		PauseReason: m.PauseReason, Failures: m.Failures, InstalledAt: m.InstalledAt, UpdatedAt: m.UpdatedAt}
+}
+
+func toDraft(d domain.ModuleDraft) moduleDraftOut {
+	return moduleDraftOut{Code: d.Code, Version: d.Version, Name: d.Manifest.Name, Hash: d.Hash, Test: d.Test, UpdatedAt: d.UpdatedAt}
+}
+
+// asJSON turns a Go value into plain JSON values for a tool answer.
+func asJSON(v any) any {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	return decodeJSON(b)
+}
+
+// hideSecrets replaces the secret settings of a module with ••••.
+func hideSecrets(m domain.InstalledModule) any {
+	var s map[string]any
+	_ = json.Unmarshal(m.Settings, &s)
+	for _, f := range m.Manifest.Settings.Fields {
+		if _, ok := s[f.Key]; ok && f.Type == domain.SettingSecret {
+			s[f.Key] = "••••"
+		}
+	}
+	if s == nil {
+		s = map[string]any{}
+	}
+	return s
+}
+
+// moduleOnly keeps the parts of a promtop.summary/v1 document about one
+// module: its own metrics (module_<code>_*) and the core's series labelled
+// module="<code>".
+func moduleOnly(doc map[string]any, code string) map[string]any {
+	own := "module_" + code + "_"
+	mine := func(name string, labels any) bool {
+		if strings.HasPrefix(name, own) {
+			return true
+		}
+		l, _ := labels.(map[string]any)
+		return l["module"] == code
+	}
+	if notes, ok := doc["notable"].([]any); ok {
+		kept := []any{}
+		for _, n := range notes {
+			nm, _ := n.(map[string]any)
+			name, _ := nm["metric"].(string)
+			if mine(name, nm["labels"]) {
+				kept = append(kept, n)
+			}
+		}
+		doc["notable"] = kept
+		delete(doc, "notable_omitted")
+	}
+	metrics, _ := doc["metrics"].([]any)
+	kept := []any{}
+	for _, m := range metrics {
+		mm, _ := m.(map[string]any)
+		name, _ := mm["name"].(string)
+		if mine(name, mm["labels"]) {
+			kept = append(kept, m)
+			continue
+		}
+		if !strings.HasPrefix(name, "homelander_module_") {
+			continue
+		}
+		series, _ := mm["series"].([]any)
+		var ours []any
+		for _, s := range series {
+			sm, _ := s.(map[string]any)
+			if mine("", sm["labels"]) {
+				ours = append(ours, s)
+			}
+		}
+		if len(ours) > 0 {
+			mm["series"], mm["series_count"] = ours, len(ours)
+			delete(mm, "sum")
+			delete(mm, "series_omitted")
+			kept = append(kept, mm)
+		}
+	}
+	doc["metrics"] = kept
+	delete(doc, "totals")
+	return doc
+}
+
+func (t tools) addModules(s *mcp.Server) {
+	d := t.d
+	s.AddResource(&mcp.Resource{URI: moduleGuideURI, Name: "module-guide", Title: "How to build a module", MIMEType: "text/markdown"},
+		func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: moduleGuideURI, MIMEType: "text/markdown", Text: moduleGuide}}}, nil
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "module_guide", Description: "How to build a module with the admin: the process (requirements → plan → code → test → proposal), the manifest, events, settings, the host API, limits and examples. Read it before writing a module."},
+		func(context.Context, *mcp.CallToolRequest, noArgs) (*mcp.CallToolResult, any, error) {
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: moduleGuide}}}, nil, nil
+		})
+
+	mcp.AddTool(s, &mcp.Tool{Name: "module_get", Description: "Read a module you or another agent built: the installed version (manifest, code, state, settings with secrets hidden) and the draft, if any, with its last test."},
+		handler(t, func(ctx context.Context, _ domain.Actor, in jsModuleIn) (moduleGetOut, error) {
+			var out moduleGetOut
+			m, err := d.Runtime.Get(ctx, in.Code)
+			switch {
+			case err == nil:
+				out.Installed = &installedFull{installedOut: toInstalled(m), Manifest: asJSON(m.Manifest), Source: m.Source, Settings: hideSecrets(m)}
+			case !isNotFound(err):
+				return out, err
+			}
+			dr, err := d.Runtime.Draft(ctx, in.Code)
+			switch {
+			case err == nil:
+				out.Draft = &moduleDraftFull{moduleDraftOut: toDraft(dr), Manifest: asJSON(dr.Manifest), Source: dr.Source}
+			case !isNotFound(err):
+				return out, err
+			}
+			if out.Installed == nil && out.Draft == nil {
+				return out, domain.ErrNotFound
+			}
+			return out, nil
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "module_draft_save", Description: "Save the draft of a module: its manifest and JavaScript. The manifest and the code are checked (schema, permissions, syntax, an exported on_event); nothing runs for real. A draft of an installed module must have a higher version. Saving a changed draft drops its last test."},
+		handler(t, func(ctx context.Context, a domain.Actor, in draftSaveIn) (moduleDraftOut, error) {
+			raw, err := json.Marshal(in.Manifest)
+			if err != nil {
+				return moduleDraftOut{}, inputError("manifest: %v", err)
+			}
+			dec := json.NewDecoder(bytes.NewReader(raw))
+			dec.DisallowUnknownFields()
+			var m domain.ModuleManifest
+			if err := dec.Decode(&m); err != nil {
+				return moduleDraftOut{}, inputError("manifest: %v (see module_guide, Manifest)", err)
+			}
+			dr, err := d.Runtime.SaveDraft(ctx, m, in.Source, a)
+			return toDraft(dr), err
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "module_test", Description: "Run a draft in the sandbox on a scenario of events with a fake clock. Reads see the real data the manifest allows; writes, key-value state and bus publications are recorded and returned, never done. Returns each event's result, what the module would have done, its log, metrics and memory. module_propose needs a passing test of the draft as it is."},
+		handler(t, func(ctx context.Context, _ domain.Actor, in moduleTestIn) (moduleTestOut, error) {
+			sc := domain.ModuleTestScenario{Start: in.Start, Events: make([]domain.ModuleTestEvent, 0, len(in.Events))}
+			if in.Settings != nil {
+				sc.Settings, _ = json.Marshal(in.Settings)
+			}
+			for _, ev := range in.Events {
+				e := domain.ModuleTestEvent{Type: ev.Type, After: ev.After}
+				if ev.Data != nil {
+					e.Data, _ = json.Marshal(ev.Data)
+				}
+				sc.Events = append(sc.Events, e)
+			}
+			res, err := d.Runtime.TestDraft(ctx, in.Code, sc)
+			if err != nil {
+				return moduleTestOut{}, err
+			}
+			out := moduleTestOut{Passed: res.Passed, Runs: res.Runs, Actions: make([]moduleTestAction, 0, len(res.Actions)),
+				Log: make([]moduleTestLine, 0, len(res.Log)), Metrics: res.Metrics, MemoryBytes: res.MemoryBytes, Hash: res.Hash}
+			for _, a := range res.Actions {
+				out.Actions = append(out.Actions, moduleTestAction{Event: a.Event, Call: a.Call, Args: decodeJSON(a.Args), Result: decodeJSON(a.Result)})
+			}
+			for _, l := range res.Log {
+				out.Log = append(out.Log, moduleTestLine{Event: l.Event, Level: l.Level, Message: l.Message, Attrs: nonEmpty(l.Attrs)})
+			}
+			return out, nil
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "module_propose", Description: "Ask an admin to install the draft (or update the installed module to it). Nothing is installed yet: an admin reviews the permissions, the code and the last test in the panel and applies it; give them the admin_url. The draft's last module_test must have passed; changing the draft afterwards makes the proposal fail."},
+		handler(t, func(ctx context.Context, a domain.Actor, in moduleProposeIn) (proposalRef, error) {
+			dr, err := d.Runtime.Draft(ctx, in.Code)
+			if err != nil {
+				return proposalRef{}, err
+			}
+			return t.propose(ctx, domain.ProposalModuleInstall, domain.ModuleTarget(in.Code),
+				domain.ModuleInstallPayload{Code: dr.Code, Hash: dr.Hash}, in.Note, a)
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "module_logs", Description: "Read an installed module's log, newest first: its own lines and the core's line per run (event, duration, result, error). Phones, e-mails, tokens and secret settings are masked."},
+		handler(t, func(ctx context.Context, _ domain.Actor, in moduleLogsIn) (moduleLogsOut, error) {
+			if in.Limit < 0 || in.Limit > 500 {
+				return moduleLogsOut{}, inputError("limit must be 1..500")
+			}
+			if _, err := d.Runtime.Get(ctx, in.Code); err != nil {
+				return moduleLogsOut{}, err
+			}
+			lines, err := d.Runtime.Logs(ctx, in.Code, in.Before, in.Limit)
+			out := moduleLogsOut{Lines: make([]moduleLogLine, 0, len(lines))}
+			for _, l := range lines {
+				out.Lines = append(out.Lines, moduleLogLine{ID: l.ID, At: l.At, Level: l.Level, RunID: l.RunID, Message: l.Message, Attrs: nonEmpty(l.Attrs)})
+			}
+			return out, err
+		}))
+
+	if d.Health == nil {
+		return
+	}
+	mcp.AddTool(s, &mcp.Tool{Name: "module_metrics", Description: "An installed module's metrics over the last minutes (kept in memory since the last restart, no history): runs by event and result, run durations, host calls, memory, and the module's own metrics (module_<code>_*). A promtop.summary/v1 document."},
+		handler(t, func(ctx context.Context, _ domain.Actor, in jsModuleIn) (moduleMetricsOut, error) {
+			if _, err := d.Runtime.Get(ctx, in.Code); err != nil {
+				return moduleMetricsOut{}, err
+			}
+			var b bytes.Buffer
+			globs := []string{"homelander_module_*", "module_" + in.Code + "_*"}
+			if err := d.Health.Summary(ctx, &b, telemetry.RenderOptions{Metrics: globs, All: true}); err != nil {
+				return moduleMetricsOut{}, err
+			}
+			var doc map[string]any
+			if err := json.Unmarshal(b.Bytes(), &doc); err != nil {
+				return moduleMetricsOut{}, err
+			}
+			return moduleMetricsOut{Summary: moduleOnly(doc, in.Code)}, nil
+		}))
+}
+
+func nonEmpty(raw json.RawMessage) any {
+	if len(raw) == 0 || string(raw) == "{}" {
+		return nil
+	}
+	return decodeJSON(raw)
+}
+
+func isNotFound(err error) bool { return errors.Is(err, domain.ErrNotFound) }

@@ -374,6 +374,18 @@ func (r *ModuleRuntime) deliver(ctx context.Context, kind string, payload any, h
 	return n, err
 }
 
+// listeners counts the running modules that listen to kind, except skip.
+func (r *ModuleRuntime) listeners(ctx context.Context, kind, skip string) (int, error) {
+	mods, err := r.R.InstalledModules.List(ctx)
+	n := 0
+	for _, m := range mods {
+		if m.Code != skip && m.Running() && m.Manifest.Listens(kind) {
+			n++
+		}
+	}
+	return n, err
+}
+
 // OnDataChanged queues data.changed for the modules that read the key. A
 // module does not hear about its own items.
 func (r *ModuleRuntime) OnDataChanged(ctx context.Context, e DataChanged) {
@@ -512,6 +524,9 @@ type moduleRun struct {
 	logs    []ModuleLogEntry
 	dropped int
 	calls   int
+	// test is set while module_test runs a draft: writes are recorded and
+	// rolled back, key-value state lives in memory.
+	test *moduleTest
 }
 
 func newRunID() string {

@@ -47,6 +47,9 @@ func (r *ModuleRuntime) host(ctx context.Context, name string, raw json.RawMessa
 		return nil, modrt.Refuse("invalid", "bad arguments")
 	}
 	out, err := run.call(ctx, name, args)
+	if err == nil && run.test != nil {
+		err = run.test.record(name, args, out)
+	}
 	result := "ok"
 	var refusal *modrt.Refusal
 	switch {
@@ -406,6 +409,9 @@ func (run *moduleRun) kvGet(ctx context.Context, args []json.RawMessage) (json.R
 	if err != nil {
 		return nil, err
 	}
+	if run.test != nil {
+		return ok(run.test.kvGet(key, run.rt.Now()))
+	}
 	v, err := run.rt.R.InstalledModules.KVGet(ctx, run.mod.Code, key, run.rt.Now())
 	if errors.Is(err, ErrNotFound) {
 		return ok(nil)
@@ -424,6 +430,10 @@ func (run *moduleRun) kvSet(ctx context.Context, args []json.RawMessage) (json.R
 	}
 	kv := run.rt.R.InstalledModules
 	if len(args) < 2 || string(args[1]) == "null" {
+		if run.test != nil {
+			delete(run.test.kv, key)
+			return null, nil
+		}
 		return null, kv.KVDelete(ctx, run.mod.Code, key)
 	}
 	var buf bytes.Buffer
@@ -437,6 +447,18 @@ func (run *moduleRun) kvSet(ctx context.Context, args []json.RawMessage) (json.R
 		return nil, modrt.Refuse("invalid", "ttl is 1 second to 1 year")
 	}
 	now := run.rt.Now()
+	var exp *time.Time
+	if ttl > 0 {
+		t := now.Add(time.Duration(ttl) * time.Second)
+		exp = &t
+	}
+	if run.test != nil {
+		if run.test.kvGet(key, now) == nil && run.test.kvCount(now) >= moduleKVMaxKeys {
+			return nil, modrt.Refuse("too_many", "a module keeps at most %d keys", moduleKVMaxKeys)
+		}
+		run.test.kv[key] = moduleTestKV{value: buf.Bytes(), expires: exp}
+		return null, nil
+	}
 	if _, err := kv.KVGet(ctx, run.mod.Code, key, now); errors.Is(err, ErrNotFound) {
 		n, err := kv.KVCount(ctx, run.mod.Code, now)
 		if err != nil {
@@ -447,11 +469,6 @@ func (run *moduleRun) kvSet(ctx context.Context, args []json.RawMessage) (json.R
 		}
 	} else if err != nil {
 		return nil, err
-	}
-	var exp *time.Time
-	if ttl > 0 {
-		t := now.Add(time.Duration(ttl) * time.Second)
-		exp = &t
 	}
 	return null, kv.KVSet(ctx, run.mod.Code, key, buf.Bytes(), exp)
 }
@@ -475,6 +492,13 @@ func (run *moduleRun) busPublish(ctx context.Context, args []json.RawMessage) (j
 	hops := run.ev.Hops + 1
 	if hops > ModuleMaxHops {
 		return nil, modrt.Refuse("loop", "the event passed %d modules already", ModuleMaxHops)
+	}
+	if run.test != nil {
+		n, err := run.rt.listeners(ctx, ModuleEventBus+topic, "")
+		if err != nil {
+			return nil, err
+		}
+		return ok(map[string]any{"delivered": n, "test": true})
 	}
 	n, err := run.rt.deliver(ctx, ModuleEventBus+topic, map[string]any{"topic": topic, "payload": payload, "publisher": run.mod.Code}, hops, "")
 	if err != nil {
@@ -514,10 +538,6 @@ func (run *moduleRun) metricCall(ctx context.Context, args []json.RawMessage) (j
 	if err := arg(args, 2, &labels); err != nil {
 		return nil, err
 	}
-	mi := run.rt.m
-	if mi == nil {
-		return ok(nil)
-	}
 	if !moduleMetricRe.MatchString(name) {
 		return nil, modrt.Refuse("invalid", "a metric name is lower case letters, digits and _")
 	}
@@ -537,6 +557,13 @@ func (run *moduleRun) metricCall(ctx context.Context, args []json.RawMessage) (j
 	counter := strings.HasSuffix(name, "_total")
 	if counter && value < 0 {
 		return nil, modrt.Refuse("invalid", "a counter (…_total) only grows")
+	}
+	if run.test != nil {
+		return null, run.test.metric(name, counter, series.String(), value, labels)
+	}
+	mi := run.rt.m
+	if mi == nil {
+		return ok(nil)
 	}
 	cm, err := mi.metric(run.mod.Code, name, counter, series.String())
 	if err != nil {

@@ -1932,7 +1932,27 @@
       "chatLeave": "The bot will leave the chat and stop sending and moderating there. Only adding the bot again brings it back.",
       "labelUse": "Now on {{chats}} chats, {{topics}} topics and with {{users}} people privately.",
       "labelApplications": "New residents' applications are announced through it; after the delete they go to every admin privately.",
-      "labelDelete": "The label will be removed everywhere: messages sent to it stop reaching these places. Settings that pointed to it lose it."
+      "labelDelete": "The label will be removed everywhere: messages sent to it stop reaching these places. Settings that pointed to it lose it.",
+      "module": {
+        "version": "version {{version}}",
+        "update": "from {{from}} to {{to}}",
+        "hint": "An AI agent built this module. Once installed it runs on its own: it reacts to the events below and writes only its own data. Check what it may do and read the code.",
+        "listens": "Reacts to",
+        "writes": "Writes data",
+        "reads": "Reads data",
+        "publishes": "Tells other modules",
+        "settings": "Settings",
+        "none": "nothing",
+        "test": "Sandbox test",
+        "passed": "Passed",
+        "failed": "Failed",
+        "untested": "Not tested",
+        "ok": "ok",
+        "actions": "It would have done",
+        "code": "Code ({{count}} lines)",
+        "show": "Show all the code",
+        "hide": "Hide"
+      }
     }
   },
   "notFound": {
@@ -2161,7 +2181,11 @@
       "module": {
         "enabled": "Module turned on",
         "disabled": "Module turned off",
-        "settings_saved": "Module settings changed"
+        "settings_saved": "Module settings changed",
+        "installed": "Module installed",
+        "paused": "Module paused after failures",
+        "resumed": "Module resumed",
+        "draft_saved": "Module draft saved by an agent"
       },
       "feed": {
         "post_created": "Post created",
@@ -2289,6 +2313,7 @@
       "pages": "Write drafts of site pages, text pages and news posts",
       "stock": "Set up houses, entrances and premises (deleting needs an admin's approval)",
       "settings": "Change the community's settings: the site's name and texts, residency statuses, modules and their settings, labels and chats (turning a module off, deleting a label or leaving a chat needs an admin's approval)",
+      "modules": "Build modules: write, test and propose small programs that react to events and keep their own data (only an admin installs them)",
       "personal": "See personal data unmasked: phone numbers in the data space. Without it the agent sees them masked (+38•••••••67)"
     }
   },

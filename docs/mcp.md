@@ -62,12 +62,13 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Data (`data`) | create and change data items and rows, set their visibility, upload images, propose deletes ([proposals](#proposals)) |
 | Pages (`pages`) | write drafts of the site, of simple pages and of news posts (never publish) |
 | Settings (`settings`) | change the site's name and texts, residency statuses, modules and their settings, labels, chats and where notices go; turning a module off, deleting a label and leaving a chat need an admin ([proposals](#proposals)) |
+| Modules (`modules`) | [build modules](#modules): save drafts, test them in a sandbox, propose installing them; only an admin installs |
 | Personal data (`personal`) | see phone numbers in the data space as they are; without it they are [masked](#masking) |
 | Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
 
 Untick a permission to keep the agent from it; reading is always allowed. An agent that asks for
 nothing in particular (most do) asks for read, data and pages, which is what every agent could do
-before permissions existed; agents connected before keep those. **Housing stock**, **Settings** and **Personal
+before permissions existed; agents connected before keep those. **Housing stock**, **Settings**, **Modules** and **Personal
 data** are never ticked by default: the consent page shows them unticked, and you tick them when you want the
 agent to set up the stock or the community (connect the agent again to give them to one connected
 before).
@@ -99,6 +100,7 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
 - deleting a data item (`data_delete`), a premise (`stock_premise_delete`) or an entrance
   (`stock_entrance_delete`);
 - turning a module off (`module_disable`; turning one on happens at once);
+- installing a module the agent built, or updating it (`module_propose`, see [Modules](#modules));
 - deleting a label (`label_delete`) and making the bot leave a chat (`chat_leave`);
 - applying floor rules that remove premises (`stock_rules_apply`; an Apply that only creates and
   updates happens at once);
@@ -124,6 +126,32 @@ A new proposal for the same item and change replaces the waiting one (**replaced
 nobody decides on within 14 days **expires**. Proposals are never deleted. The agent reads its own
 proposals and their outcome with `proposal_list` and `proposal_get`; another agent of the same admin
 does not see them.
+
+## Modules {#modules}
+
+An agent with the **Modules** permission can build a module for the community with you: a small
+JavaScript program that reacts to events (it was installed, its settings changed, a message in a
+group, a change in the data space, another module's event) and keeps its own data in the data space.
+The agent follows the process in `module_guide`:
+
+1. **Requirements and plan.** It asks what should happen and tells you, in plain words, what the
+   module will listen to, which data it will write (only keys starting with its code, such as
+   `power.*`) and read, and its settings. It waits for your yes.
+2. **Draft.** `module_draft_save` checks the manifest, the permissions and the code; nothing runs.
+3. **Test.** `module_test` runs the draft in a sandbox on a scenario of events with a fake clock:
+   it reads the real data the module may read, but every write, key-value change and event it sends
+   is only recorded and shown to the agent ("what the module would have done"), with its log and
+   metrics. Nothing is written.
+4. **Proposal.** `module_propose` needs a passing test of the draft as it is. You get a link; the
+   proposal page shows what the module may do, the test's result and the whole code. **Apply**
+   installs it and turns it on; it is recorded as you in the audit log. If the agent changes the
+   draft after proposing, the proposal fails and the agent proposes again.
+5. **Updates** are new drafts with a higher version, tested and proposed the same way. While an
+   update waits, the installed version keeps running.
+
+Once installed, a module acts as `module:<code>` in the audit log. Phones, e-mails, tokens and secret
+settings are masked in its log. `module_logs` and `module_metrics` let the agent see how it is doing
+and propose a fix. A module that fails ten times in a row is paused, and admins get a bot message.
 
 ## Other agents
 
@@ -164,7 +192,11 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `stock_premise_delete`, `stock_entrance_delete` | propose deleting a premise or an empty entrance |
 | `site_get`, `site_save` | read and change the community's name and welcome text per language, its language and the built-in home page's cards |
 | `status_list`, `status_save` | read, create, change and archive residency statuses (owner, tenant…) |
-| `module_list`, `module_enable`, `module_disable` | list the modules and turn one on; turning one off is a [proposal](#proposals) |
+| `module_list`, `module_enable`, `module_disable` | list the modules (built-in ones, modules built with an agent and their drafts) and turn a built-in one on; turning one off is a [proposal](#proposals) |
+| `module_guide` | how to [build a module](#modules) with the admin: the process, the manifest, events, settings, the host API, limits, an example (also the resource `homelander://guide/module`) |
+| `module_get` | an installed module (manifest, code, state, settings with secrets hidden) and its draft with the last test |
+| `module_draft_save`, `module_test`, `module_propose` | save a module's draft, run it in the sandbox on a scenario of events, propose installing it |
+| `module_logs`, `module_metrics` | an installed module's log (masked) and its metrics of the last minutes |
 | `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects) |
 | `label_list`, `label_save`, `label_delete` | read [labels](guide/chats.md#labels) with the chats and topics they hang on, create and rename them; deleting one is a [proposal](#proposals) |
 | `notifications_save` | choose the label that hears about new residents' applications, or every admin |

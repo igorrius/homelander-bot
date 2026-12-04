@@ -97,6 +97,48 @@ type InstalledModuleRepo interface {
 	Logs(ctx context.Context, module string, before int64, limit int) ([]ModuleLogEntry, error)
 	// PruneLogs keeps each module's newest keep lines and drops lines older than t.
 	PruneLogs(ctx context.Context, keep int, before time.Time) (int, error)
+
+	// DraftGet returns ErrNotFound for a code without a draft.
+	DraftGet(ctx context.Context, code string) (ModuleDraft, error)
+	DraftList(ctx context.Context) ([]ModuleDraft, error)
+	// DraftSave inserts or replaces a draft.
+	DraftSave(ctx context.Context, d ModuleDraft) error
+	DraftDelete(ctx context.Context, code string) error
+}
+
+// ModuleDraft is a module a model is building through MCP: not installed,
+// never run outside module_test. One draft per code; for an installed module
+// it is the next version.
+type ModuleDraft struct {
+	Code     string
+	Version  string
+	Manifest ModuleManifest
+	Source   string
+	// Hash identifies the manifest and source (ModuleHash).
+	Hash string
+	// Test is the last module_test of this very draft (nil: not tested).
+	Test      *ModuleTestSummary
+	UpdatedBy *int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// ModuleTestSummary is what an admin sees of a draft's last test.
+type ModuleTestSummary struct {
+	Hash   string    `json:"hash"`
+	At     time.Time `json:"at"`
+	Passed bool      `json:"passed"`
+	// Runs are the scenario's events and how each went ("ok" or an error code).
+	Runs []ModuleTestRunSummary `json:"runs"`
+	// Actions counts what the module would have done, by host call.
+	Actions map[string]int `json:"actions,omitempty"`
+}
+
+// ModuleTestRunSummary is one event of a test.
+type ModuleTestRunSummary struct {
+	Type   string `json:"type"`
+	Result string `json:"result"`
+	Error  string `json:"error,omitempty"`
 }
 
 // Audit actions of installed modules (also ActModuleEnabled, ActModuleDisabled
@@ -105,4 +147,5 @@ const (
 	ActModuleInstalled = "module.installed"
 	ActModulePaused    = "module.paused"
 	ActModuleResumed   = "module.resumed"
+	ActModuleDraft     = "module.draft_saved"
 )

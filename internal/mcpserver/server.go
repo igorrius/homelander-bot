@@ -34,6 +34,9 @@ type Deps struct {
 	Stock *domain.StockService
 	// Modules serves module_list, module_enable and module_disable (nil: none of them).
 	Modules *domain.ModuleService
+	// Runtime serves the tools that build, test and propose modules a model
+	// writes (nil: none of them).
+	Runtime *domain.ModuleRuntime
 	// Labels and Chats serve the label, notification and chat tools (chat tools need both).
 	Labels *domain.LabelService
 	Chats  *domain.ChatService
@@ -73,6 +76,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - Reports (poll turnout and results, project collections, ownership register, coverage) are read with report_list, report_data and report_file. To make a custom report, poster, slides or dashboard, call report_guide first (also the resource homelander://guide/report): everything you make must carry a visible "Powered by Homelander" credit with the repository link, and per-flat data never goes on public site pages.
 - The housing stock (houses, entrances, premises and the floor rules that make them) is read with stock_overview and stock_house_get and set up with the stock_* tools; call stock_guide first (also the resource homelander://guide/stock), especially when working from photos, floor plans or tables. The stock never says who lives where.
 - Community settings (the site's name and texts, residency statuses, modules) are read with site_get, status_list and module_list and changed with site_save, status_save and module_enable; turning a module off (module_disable) is a proposal. A module's own settings are read and changed with module_settings_get and module_settings_save.
+- Modules you build: the admin can ask you to build a module, JavaScript that reacts to events (a schedule, a change in the data space, a message in a group, another module's event) and keeps its own data. Read module_guide first (also the resource homelander://guide/module) and follow its process: agree the requirements and a plan with the admin, save a draft (module_draft_save), test it in the sandbox (module_test) until it passes, then propose it (module_propose); only an admin installs it. module_list and module_get show modules and drafts; module_logs and module_metrics show how an installed module is doing.
 - Labels route messages: a message sent to a label reaches every accepted chat and forum topic carrying it. Read them with label_list and chat_list (you never see messages or members); change them with label_save, chat_set_labels, chat_accept, chat_mute and notifications_save. Deleting a label (label_delete) and leaving a chat (chat_leave) are proposals.
 - News posts: read them with feed_list and write drafts with feed_create_draft and feed_update_draft; an admin publishes a draft and chooses where it goes (give them the admin_url).
 - page_validate and simple_page_validate run every check of a draft without saving: use them before writing. Pages may not load anything from other sites (no CDNs, fonts, analytics, images). asset_list shows uploaded files and whether anything uses them; asset_delete removes an unused one.
@@ -119,6 +123,9 @@ func New(d Deps) http.Handler {
 		}
 		if d.Feed != nil {
 			t.addFeed(s)
+		}
+		if d.Runtime != nil {
+			t.addModules(s)
 		}
 		s.AddReceivingMiddleware(measure)
 		return s

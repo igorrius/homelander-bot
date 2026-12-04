@@ -262,3 +262,78 @@ func (r InstalledModules) PruneLogs(ctx context.Context, keep int, before time.T
 	n, err := res.RowsAffected()
 	return int(n), err
 }
+
+const draftColumns = `code, version, manifest, source, hash, test, updated_by, created_at, updated_at`
+
+func scanDraft(row interface{ Scan(...any) error }) (domain.ModuleDraft, error) {
+	var (
+		d                 domain.ModuleDraft
+		manifest, cr, upd string
+		test              sql.NullString
+		by                sql.NullInt64
+	)
+	if err := row.Scan(&d.Code, &d.Version, &manifest, &d.Source, &d.Hash, &test, &by, &cr, &upd); err != nil {
+		return domain.ModuleDraft{}, mapErr(err)
+	}
+	if err := json.Unmarshal([]byte(manifest), &d.Manifest); err != nil {
+		return domain.ModuleDraft{}, err
+	}
+	if test.Valid {
+		d.Test = &domain.ModuleTestSummary{}
+		if err := json.Unmarshal([]byte(test.String), d.Test); err != nil {
+			return domain.ModuleDraft{}, err
+		}
+	}
+	d.UpdatedBy, d.CreatedAt, d.UpdatedAt = intPtr(by), parseTime(cr), parseTime(upd)
+	return d, nil
+}
+
+// DraftGet returns one draft.
+func (r InstalledModules) DraftGet(ctx context.Context, code string) (domain.ModuleDraft, error) {
+	return scanDraft(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+draftColumns+` FROM module_drafts WHERE code = ?`, code))
+}
+
+// DraftList returns every draft by code.
+func (r InstalledModules) DraftList(ctx context.Context) ([]domain.ModuleDraft, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+draftColumns+` FROM module_drafts ORDER BY code`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.ModuleDraft
+	for rows.Next() {
+		d, err := scanDraft(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// DraftSave inserts or replaces a draft.
+func (r InstalledModules) DraftSave(ctx context.Context, d domain.ModuleDraft) error {
+	manifest, err := json.Marshal(d.Manifest)
+	if err != nil {
+		return err
+	}
+	var test sql.NullString
+	if d.Test != nil {
+		b, err := json.Marshal(d.Test)
+		if err != nil {
+			return err
+		}
+		test = sql.NullString{String: string(b), Valid: true}
+	}
+	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_drafts (`+draftColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (code) DO UPDATE SET version = excluded.version, manifest = excluded.manifest, source = excluded.source,
+		hash = excluded.hash, test = excluded.test, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+		d.Code, d.Version, string(manifest), d.Source, d.Hash, test, nullInt(d.UpdatedBy), fmtTime(d.CreatedAt), fmtTime(d.UpdatedAt))
+	return mapErr(err)
+}
+
+// DraftDelete removes a draft.
+func (r InstalledModules) DraftDelete(ctx context.Context, code string) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_drafts WHERE code = ?`, code)
+	return mapErr(err)
+}

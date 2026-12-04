@@ -59,7 +59,9 @@ type (
 		About   string `json:"about"`
 	}
 	moduleListOut struct {
-		Modules []moduleOut `json:"modules"`
+		Modules   []moduleOut      `json:"modules" jsonschema:"the built-in modules"`
+		Installed []installedOut   `json:"installed,omitempty" jsonschema:"modules built with a model and installed by an admin"`
+		Drafts    []moduleDraftOut `json:"drafts,omitempty" jsonschema:"modules being built: not installed (module_get shows one)"`
 	}
 	moduleIn struct {
 		Code string `json:"code"`
@@ -178,12 +180,29 @@ func (t tools) addSettings(s *mcp.Server) {
 	if d.Modules == nil {
 		return
 	}
-	mcp.AddTool(s, &mcp.Tool{Name: "module_list", Description: "List the built-in modules (feed, polls, projects, …), whether each is on, and what it does."},
+	mcp.AddTool(s, &mcp.Tool{Name: "module_list", Description: "List the built-in modules (feed, polls, projects, …), whether each is on, and what it does; and the modules built with a model: installed ones with their state, and drafts with their last test."},
 		handler(t, func(ctx context.Context, _ domain.Actor, _ noArgs) (moduleListOut, error) {
 			list, err := d.Modules.List(ctx)
+			if err != nil {
+				return moduleListOut{}, err
+			}
 			out := moduleListOut{Modules: make([]moduleOut, 0, len(list))}
 			for _, v := range list {
 				out.Modules = append(out.Modules, toModule(v))
+			}
+			if d.Runtime == nil {
+				return out, nil
+			}
+			installed, err := d.Runtime.List(ctx)
+			if err != nil {
+				return out, err
+			}
+			for _, m := range installed {
+				out.Installed = append(out.Installed, toInstalled(m))
+			}
+			drafts, err := d.Runtime.Drafts(ctx)
+			for _, dr := range drafts {
+				out.Drafts = append(out.Drafts, toDraft(dr))
 			}
 			return out, err
 		}))
