@@ -62,6 +62,36 @@ export interface LabelDeletePreview {
   usedByApplications: boolean
 }
 
+/** The last sandbox test of a module draft. */
+export interface ModuleTestSummary {
+  hash: string
+  at: string
+  passed: boolean
+  runs: { type: string; result: string; error?: string }[]
+  /** What the module would have done, by host call. */
+  actions?: Record<string, number>
+}
+
+/** What installing a module an agent built would do (kind module.install). */
+export interface ModuleInstallPreview {
+  code: string
+  version: string
+  previous?: string
+  name: Record<string, string>
+  description?: Record<string, string>
+  events: string[]
+  publishes: string[]
+  webhooks: string[]
+  own: string[]
+  read: string[]
+  http: string[]
+  settings: string[]
+  source: string
+  lines: number
+  test: ModuleTestSummary | null
+  hash: string
+}
+
 /** A change an admin's AI agent asked for, waiting for an admin or decided. */
 export interface Proposal {
   id: number

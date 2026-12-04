@@ -1,9 +1,9 @@
-import { Alert, Anchor, Button, Card, Group, Loader, Stack, Text, Textarea, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Code, Group, List, Loader, Spoiler, Stack, Text, Textarea, Title } from '@mantine/core'
 import { IconArrowRight, IconRobot } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type Proposal, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleInstallPreview, type Proposal, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -113,6 +113,62 @@ function StockPreview({ p }: { p: Proposal }) {
   )
 }
 
+/** What installing a module an agent built would let it do, its code and its last test. */
+function ModuleInstall({ p }: { p: Proposal }) {
+  const { t, i18n } = useTranslation()
+  const v = p.preview as ModuleInstallPreview | null
+  if (!v) return null
+  const name = v.name[i18n.language] ?? v.name.en ?? v.name.uk ?? v.code
+  const description = v.description?.[i18n.language] ?? v.description?.en ?? v.description?.uk
+  const rows: [string, string[]][] = [
+    ['listens', v.events], ['writes', v.own], ['reads', v.read], ['publishes', v.publishes], ['settings', v.settings],
+  ]
+  return (
+    <Stack gap="xs">
+      <Group gap="xs">
+        <Text size="sm" fw={600}>{name}</Text>
+        <Code>{v.code}</Code>
+        <Text size="sm">{v.previous ? t('admin.proposals.module.update', { from: v.previous, to: v.version }) : t('admin.proposals.module.version', { version: v.version })}</Text>
+      </Group>
+      {description && <Text size="sm">{description}</Text>}
+      <Text size="sm" c="dimmed">{t('admin.proposals.module.hint')}</Text>
+      <List size="sm" spacing={2}>
+        {rows.map(([key, list]) => (
+          <List.Item key={key}>
+            <b>{t(`admin.proposals.module.${key}`)}:</b> {list.length ? list.join(', ') : t('admin.proposals.module.none')}
+          </List.Item>
+        ))}
+      </List>
+      <Group gap="xs">
+        <Text size="sm" fw={600}>{t('admin.proposals.module.test')}</Text>
+        {v.test ? (
+          <Badge color={v.test.passed ? 'green' : 'red'} variant="light">{t(v.test.passed ? 'admin.proposals.module.passed' : 'admin.proposals.module.failed')}</Badge>
+        ) : (
+          <Badge color="gray" variant="light">{t('admin.proposals.module.untested')}</Badge>
+        )}
+      </Group>
+      {v.test && (
+        <List size="sm" spacing={2}>
+          {v.test.runs.map((r, i) => (
+            <List.Item key={i}>
+              <Code>{r.type}</Code> — {r.result === 'ok' ? t('admin.proposals.module.ok') : `${r.result}${r.error ? `: ${r.error}` : ''}`}
+            </List.Item>
+          ))}
+          {v.test.actions && Object.keys(v.test.actions).length > 0 && (
+            <List.Item>
+              {t('admin.proposals.module.actions')}: {Object.entries(v.test.actions).map(([call, n]) => `${call} × ${n}`).join(', ')}
+            </List.Item>
+          )}
+        </List>
+      )}
+      <Text size="sm" fw={600}>{t('admin.proposals.module.code', { count: v.lines })}</Text>
+      <Spoiler maxHeight={240} showLabel={t('admin.proposals.module.show')} hideLabel={t('admin.proposals.module.hide')}>
+        <Code block>{v.source}</Code>
+      </Spoiler>
+    </Stack>
+  )
+}
+
 function Decide({ p }: { p: Proposal }) {
   const { t } = useTranslation()
   const apply = useApplyProposal(p.id)
@@ -165,6 +221,7 @@ export function ProposalPage() {
           {p.kind.startsWith('data.') && <DataPreview p={p} />}
           {p.kind.startsWith('stock.') && <StockPreview p={p} />}
           {p.kind === 'module.disable' && <Text size="sm">{t('admin.proposals.moduleOff')}</Text>}
+          {p.kind === 'module.install' && <ModuleInstall p={p} />}
           {(p.kind === 'chat.leave' || p.kind === 'label.delete') && <ChatPreview p={p} />}
         </Stack>
       </Card>

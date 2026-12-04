@@ -1,0 +1,405 @@
+package domain
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"math/rand/v2"
+	"strconv"
+	"sync/atomic"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/modrt"
+)
+
+// Test scenario guards.
+const (
+	moduleTestEvents   = 30
+	moduleTestMaxAfter = 400 * 24 * time.Hour
+	moduleTestActions  = 500
+)
+
+// ModuleTestEvent is one event of a test scenario.
+type ModuleTestEvent struct {
+	// Type is an event the manifest listens to: "install", "bus:power.state", …
+	Type string `json:"type"`
+	// Data is the event's data; install, upgrade and settings.changed get
+	// theirs when it is left out.
+	Data json.RawMessage `json:"data,omitempty"`
+	// After is how long after the previous event (or the start) it comes, as
+	// a Go duration ("90s", "5m", "36h"); "" is at once.
+	After string `json:"after,omitempty"`
+}
+
+// ModuleTestScenario is what module_test runs a draft on.
+type ModuleTestScenario struct {
+	// Start is the fake clock's time at the first event (default: now).
+	Start *time.Time `json:"start,omitempty"`
+	// Settings are the module's settings for the test, checked by its schema.
+	Settings json.RawMessage   `json:"settings,omitempty"`
+	Events   []ModuleTestEvent `json:"events"`
+}
+
+// ModuleTestResult is what a draft would have done: its runs, the writes and
+// publications it asked for (none of them done), its log, metrics and memory.
+type ModuleTestResult struct {
+	Passed      bool               `json:"passed"`
+	Runs        []ModuleTestRun    `json:"runs"`
+	Actions     []ModuleTestAction `json:"actions"`
+	Log         []ModuleTestLine   `json:"log"`
+	Metrics     []ModuleTestMetric `json:"metrics"`
+	MemoryBytes int64              `json:"memory_bytes"`
+	Hash        string             `json:"hash"`
+}
+
+// ModuleTestRun is how one event went.
+type ModuleTestRun struct {
+	Event      int       `json:"event"`
+	Type       string    `json:"type"`
+	At         time.Time `json:"at"`
+	Result     string    `json:"result"` // ok, or an error code: js_error, timeout, load_error, too_large, internal
+	Error      string    `json:"error,omitempty"`
+	DurationMS float64   `json:"duration_ms"`
+	HostCalls  int       `json:"host_calls"`
+}
+
+// ModuleTestAction is a host call that would have changed something.
+type ModuleTestAction struct {
+	Event  int             `json:"event"`
+	Call   string          `json:"call"`
+	Args   json.RawMessage `json:"args"`
+	Result json.RawMessage `json:"result,omitempty"`
+}
+
+// ModuleTestLine is a line of the module's log during a test.
+type ModuleTestLine struct {
+	Event   int             `json:"event"`
+	Level   string          `json:"level"`
+	Message string          `json:"message"`
+	Attrs   json.RawMessage `json:"attrs,omitempty"`
+}
+
+// ModuleTestMetric is a metric the module reported during a test.
+type ModuleTestMetric struct {
+	Event  int               `json:"event"`
+	Name   string            `json:"name"`
+	Kind   string            `json:"kind"` // counter or gauge
+	Value  float64           `json:"value"`
+	Labels map[string]string `json:"labels,omitempty"`
+}
+
+// moduleTest is the state of a test across its events: what the module
+// asked to change, its private key-value state and its metrics.
+type moduleTest struct {
+	event   int
+	actions []ModuleTestAction
+	kv      map[string]moduleTestKV
+	metrics []ModuleTestMetric
+	kinds   map[string]bool            // metric name → counter
+	series  map[string]map[string]bool // metric name → label sets
+}
+
+type moduleTestKV struct {
+	value   json.RawMessage
+	expires *time.Time
+}
+
+// moduleTestWrites are the host calls a test records; data writes are also
+// replayed before the next event, so the module reads what it wrote.
+var moduleTestWrites = map[string]bool{"data.set": true, "table.upsert": true, "table.delete": true, "kv.set": true, "bus.publish": true}
+
+func moduleTestReplayed(call string) bool {
+	return call == "data.set" || call == "table.upsert" || call == "table.delete"
+}
+
+// errSandbox rolls a test event's transaction back.
+var errSandbox = errors.New("module test: roll back")
+
+// record keeps a successful write call of the current event.
+func (t *moduleTest) record(call string, args []json.RawMessage, result json.RawMessage) error {
+	if !moduleTestWrites[call] {
+		return nil
+	}
+	if len(t.actions) >= moduleTestActions {
+		return modrt.Refuse("too_many", "a test records at most %d changes", moduleTestActions)
+	}
+	b, err := json.Marshal(args)
+	if err != nil {
+		return err
+	}
+	t.actions = append(t.actions, ModuleTestAction{Event: t.event, Call: call, Args: b, Result: result})
+	return nil
+}
+
+func (s ModuleTestScenario) check(m ModuleManifest) ([]time.Duration, error) {
+	switch {
+	case len(s.Events) == 0:
+		return nil, &ValidationError{Fields: map[string]string{"events": "required"}}
+	case len(s.Events) > moduleTestEvents:
+		return nil, &ValidationError{Fields: map[string]string{"events": "too_many"}, Details: map[string]string{"max": strconv.Itoa(moduleTestEvents)}}
+	}
+	offsets := make([]time.Duration, len(s.Events))
+	var at time.Duration
+	for i, ev := range s.Events {
+		f := "events." + strconv.Itoa(i)
+		if !m.Listens(ev.Type) {
+			return nil, &ValidationError{Fields: map[string]string{f + ".type": "not_listened"},
+				Details: map[string]string{"type": ev.Type}}
+		}
+		if ev.After != "" {
+			d, err := time.ParseDuration(ev.After)
+			if err != nil || d < 0 || d > moduleTestMaxAfter {
+				return nil, &ValidationError{Fields: map[string]string{f + ".after": "invalid"}}
+			}
+			at += d
+		}
+		if len(ev.Data) > 0 && string(ev.Data) != "null" && !json.Valid(ev.Data) {
+			return nil, &ValidationError{Fields: map[string]string{f + ".data": "invalid"}}
+		}
+		offsets[i] = at
+	}
+	return offsets, nil
+}
+
+// eventData is an event's data in a test, filled in for the core's own events.
+func (d ModuleDraft) eventData(ev ModuleTestEvent) json.RawMessage {
+	if len(ev.Data) > 0 && string(ev.Data) != "null" {
+		return ev.Data
+	}
+	switch ev.Type {
+	case ModuleEventInstall:
+		return mustJSON(map[string]any{"version": d.Version})
+	case ModuleEventUpgrade:
+		return mustJSON(map[string]any{"version": d.Version, "previous": "0.0.0"})
+	}
+	return json.RawMessage("{}")
+}
+
+// TestDraft runs a draft on a scenario of events with a fake clock. Reads see
+// the real data space within the manifest; writes, key-value state and
+// publications are recorded and never kept: each event runs in a transaction
+// that is rolled back, after replaying the data writes of the events before
+// it. The summary is kept on the draft for the install proposal.
+func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTestScenario) (ModuleTestResult, error) {
+	d, err := r.R.InstalledModules.DraftGet(ctx, code)
+	if err != nil {
+		return ModuleTestResult{}, err
+	}
+	offsets, err := sc.check(d.Manifest)
+	if err != nil {
+		return ModuleTestResult{}, err
+	}
+	raw := sc.Settings
+	if len(raw) == 0 || string(raw) == "null" {
+		raw = json.RawMessage("{}")
+	}
+	settings, err := d.Manifest.Settings.Normalize(raw)
+	if err != nil {
+		return ModuleTestResult{}, err
+	}
+	start := r.Now().UTC().Truncate(time.Second)
+	if sc.Start != nil {
+		start = sc.Start.UTC()
+	}
+	var clock atomic.Int64
+	clock.Store(start.UnixNano())
+	now := func() time.Time { return time.Unix(0, clock.Load()).UTC() }
+	rng := rand.New(rand.NewPCG(uint64(start.Unix()), 186)) //nolint:gosec // a module's random(), not a secret
+	sb := &ModuleRuntime{R: r.R, Now: now, Engine: r.Engine, Data: r.Data, Modules: r.Modules, Log: r.Log,
+		Random: rng.Float64, Limits: r.Limits}
+	mod := InstalledModule{Code: d.Code, Version: d.Version, Manifest: d.Manifest, Source: d.Source, Enabled: true,
+		Settings: settings, InstalledAt: start, UpdatedAt: start}
+	test := &moduleTest{kv: map[string]moduleTestKV{}, kinds: map[string]bool{}, series: map[string]map[string]bool{}}
+	secrets := d.Manifest.Settings.Secrets(settings)
+
+	var cur atomic.Pointer[moduleRun]
+	out := func(level, line string) {
+		if run := cur.Load(); run != nil {
+			run.log(level, line, nil)
+		}
+	}
+	var inst *modrt.Instance
+	defer func() {
+		if inst != nil {
+			inst.Close()
+		}
+	}()
+	res := ModuleTestResult{Passed: true, Hash: d.Hash, Runs: []ModuleTestRun{}, Actions: []ModuleTestAction{},
+		Log: []ModuleTestLine{}, Metrics: []ModuleTestMetric{}}
+	for i, ev := range sc.Events {
+		at := start.Add(offsets[i])
+		clock.Store(at.UnixNano())
+		test.event = i
+		run := &moduleRun{rt: sb, mod: mod, id: newRunID(), test: test,
+			ev: QueuedModuleEvent{ID: int64(i + 1), Module: code, Kind: ev.Type, Payload: d.eventData(ev), CreatedAt: at}}
+		event, err := json.Marshal(map[string]any{"type": ev.Type, "id": run.ev.ID, "at": at.Format(time.RFC3339Nano),
+			"attempt": 1, "hops": 0, "data": run.ev.Payload})
+		if err != nil {
+			return ModuleTestResult{}, err
+		}
+		kvBefore := maps.Clone(test.kv)
+		began := time.Now()
+		runErr := r.R.Tx.InTx(context.WithValue(ctx, runKey{}, run), func(ctx context.Context) error {
+			if err := sb.replay(ctx, mod, test, start, offsets, &clock); err != nil {
+				return err
+			}
+			clock.Store(at.UnixNano())
+			cur.Store(run)
+			defer cur.Store(nil)
+			if inst == nil || inst.Dead() {
+				if inst != nil {
+					inst.Close()
+				}
+				if inst, err = r.Engine.Load(ctx, d.Source, sb.host, out, r.Limits); err != nil {
+					inst = nil
+					return fmt.Errorf("load: %w", err)
+				}
+			}
+			if _, err := inst.Call(ctx, "on_event", event); err != nil {
+				return err
+			}
+			return errSandbox
+		})
+		if errors.Is(runErr, errSandbox) {
+			runErr = nil
+		}
+		took := time.Since(began)
+		code := errorCode(runErr)
+		if (code == "timeout" || code == "internal") && inst != nil {
+			inst.Close()
+			inst = nil
+		}
+		rr := ModuleTestRun{Event: i, Type: ev.Type, At: at, Result: "ok", DurationMS: float64(took.Microseconds()) / 1000,
+			HostCalls: run.calls}
+		if runErr != nil {
+			res.Passed = false
+			rr.Result = code
+			rr.Error = maskText(runErr.Error(), secrets)
+			if code == "timeout" {
+				rr.Error = fmt.Sprintf("ran out of time (%s)", r.limits().Timeout)
+			}
+			// What a failed event asked for never happened: drop it.
+			test.kv = kvBefore
+			kept := test.actions[:0]
+			for _, a := range test.actions {
+				if a.Event != i {
+					kept = append(kept, a)
+				}
+			}
+			test.actions = kept
+		}
+		if run.dropped > 0 {
+			run.add("warn", fmt.Sprintf("%d more log lines were dropped (at most %d per event)", run.dropped, moduleLogLines), nil)
+		}
+		res.Runs = append(res.Runs, rr)
+		for _, l := range run.logs {
+			res.Log = append(res.Log, ModuleTestLine{Event: i, Level: l.Level, Message: l.Message, Attrs: l.Attrs})
+		}
+	}
+	if inst != nil {
+		res.MemoryBytes = inst.MemoryBytes()
+	}
+	for _, a := range test.actions {
+		var v any
+		_ = json.Unmarshal(a.Args, &v)
+		a.Args = mustJSON(maskValue(v, secrets))
+		res.Actions = append(res.Actions, a)
+	}
+	res.Metrics = append(res.Metrics, test.metrics...)
+	return res, r.keepTest(ctx, d, res)
+}
+
+// replay redoes the data writes of the events before the current one in this
+// transaction, each at its event's time.
+func (r *ModuleRuntime) replay(ctx context.Context, mod InstalledModule, test *moduleTest, start time.Time, offsets []time.Duration, clock *atomic.Int64) error {
+	run := &moduleRun{rt: r, mod: mod, ev: QueuedModuleEvent{Module: mod.Code}}
+	for _, a := range test.actions {
+		if !moduleTestReplayed(a.Call) {
+			continue
+		}
+		var args []json.RawMessage
+		if err := json.Unmarshal(a.Args, &args); err != nil {
+			return err
+		}
+		clock.Store(start.Add(offsets[a.Event]).UnixNano())
+		if _, err := run.call(ctx, a.Call, args); err != nil {
+			return fmt.Errorf("replaying %s of event %d: %w", a.Call, a.Event, err)
+		}
+	}
+	return nil
+}
+
+// keepTest stores a test's summary on its draft, unless the draft changed
+// while the test ran.
+func (r *ModuleRuntime) keepTest(ctx context.Context, d ModuleDraft, res ModuleTestResult) error {
+	sum := &ModuleTestSummary{Hash: res.Hash, At: r.Now(), Passed: res.Passed, Runs: make([]ModuleTestRunSummary, 0, len(res.Runs))}
+	for _, run := range res.Runs {
+		sum.Runs = append(sum.Runs, ModuleTestRunSummary{Type: run.Type, Result: run.Result, Error: run.Error})
+	}
+	for _, a := range res.Actions {
+		if sum.Actions == nil {
+			sum.Actions = map[string]int{}
+		}
+		sum.Actions[a.Call]++
+	}
+	return r.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		cur, err := r.R.InstalledModules.DraftGet(ctx, d.Code)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err != nil || cur.Hash != d.Hash {
+			return err
+		}
+		cur.Test = sum
+		return r.R.InstalledModules.DraftSave(ctx, cur)
+	})
+}
+
+// testKV serves kv.get and kv.set of a test from memory.
+func (t *moduleTest) kvGet(key string, now time.Time) json.RawMessage {
+	v, ok := t.kv[key]
+	if !ok || (v.expires != nil && !v.expires.After(now)) {
+		return nil
+	}
+	return v.value
+}
+
+func (t *moduleTest) kvCount(now time.Time) int {
+	n := 0
+	for k := range t.kv {
+		if t.kvGet(k, now) != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// metric checks and keeps a metric the module reported in a test, under the
+// same caps as a running module.
+func (t *moduleTest) metric(name string, counter bool, series string, value float64, labels map[string]string) error {
+	was, seen := t.kinds[name]
+	switch {
+	case !seen && len(t.kinds) >= moduleMetricNames:
+		return modrt.Refuse("too_many", "a module has at most %d metrics", moduleMetricNames)
+	case seen && was != counter:
+		return modrt.Refuse("invalid", "%s was a %s", name, map[bool]string{true: "counter", false: "gauge"}[was])
+	}
+	t.kinds[name] = counter
+	if t.series[name] == nil {
+		t.series[name] = map[string]bool{}
+	}
+	if !t.series[name][series] {
+		if len(t.series[name]) >= moduleMetricSeries {
+			return modrt.Refuse("too_many", "%s has at most %d label sets", name, moduleMetricSeries)
+		}
+		t.series[name][series] = true
+	}
+	kind := "gauge"
+	if counter {
+		kind = "counter"
+	}
+	t.metrics = append(t.metrics, ModuleTestMetric{Event: t.event, Name: name, Kind: kind, Value: value, Labels: labels})
+	return nil
+}

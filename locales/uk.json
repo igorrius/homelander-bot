@@ -847,6 +847,8 @@
       "stock_premise_delete": "видалити приміщення {{.number}} будинку «{{.house}}»",
       "stock_entrance_delete": "видалити під'їзд {{.number}} будинку «{{.house}}»",
       "module_disable": "вимкнути модуль «{{.module}}»",
+      "module_install": "встановити модуль «{{.module}}» {{.version}}, який зібрав агент",
+      "module_update": "оновити модуль «{{.module}}» з {{.previous}} до {{.version}}",
       "chat_leave": "вийти з чату «{{.title}}»",
       "label_delete": "видалити мітку «{{.name}}» усюди, де вона є"
     },

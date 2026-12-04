@@ -89,4 +89,22 @@ describe('Agents’ proposals', () => {
     expect(screen.getByText('Зараз на 2 чатах, 1 темах і в 0 людей особисто.')).toBeInTheDocument()
     expect(screen.getByText(uk.admin.proposals.labelApplications)).toBeInTheDocument()
   })
+
+  it('shows what a module an agent built may do, its test and its code', async () => {
+    const mod = {
+      ...proposal, kind: 'module.install', target: 'module:power', summary: 'встановити модуль «Світло» 1.0.0, який зібрав агент',
+      preview: { code: 'power', version: '1.0.0', name: { uk: 'Світло', en: 'Power' }, events: ['install', 'bus:grid.state'], publishes: [],
+        webhooks: [], own: ['power.*'], read: ['house.address'], http: [], settings: ['min (number)'],
+        source: 'export function on_event(e) {}', lines: 1, hash: 'abc',
+        test: { hash: 'abc', at: '2026-12-04T10:00:00Z', passed: true, runs: [{ type: 'install', result: 'ok' }], actions: { 'data.set': 2 } } },
+    }
+    mockApi({ ...adminRoutes, 'GET /admin/proposals/5': { body: { proposal: mod } } })
+    renderApp('/admin/proposals/5')
+    expect(await screen.findByText('Світло')).toBeInTheDocument()
+    expect(screen.getByText('power.*')).toBeInTheDocument()
+    expect(screen.getByText('install, bus:grid.state')).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.proposals.module.passed)).toBeInTheDocument()
+    expect(screen.getByText(/data\.set × 2/)).toBeInTheDocument()
+    expect(screen.getByText('export function on_event(e) {}')).toBeInTheDocument()
+  })
 })

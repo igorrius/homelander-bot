@@ -1,0 +1,202 @@
+# Building a Homelander module
+
+A module is a small JavaScript program that the house's Homelander runs for the community: it reacts to
+events (it was installed, its settings changed, a message in a group, a change in the data space, another
+module's event) and keeps its own data in the data space, where the site, pages and other modules read it.
+You build it with the admin; **only an admin installs it**.
+
+## The process
+
+Walk the admin through these steps. Do not skip the plan.
+
+1. **Requirements.** Ask what should happen, when, where the signal comes from, what the module should keep
+   and who may see it. Look at what exists first: `data_catalog`, `module_list`.
+2. **Plan.** Tell the admin, in plain words, the manifest: the code and name, the events it listens to,
+   the data it writes (`<code>.*` only) and reads, the topics it publishes, its settings. Add 2–3 test
+   scenarios. Wait for the admin's yes.
+3. **Code.** Write the module and save it with `module_draft_save` (manifest + source). It checks the
+   manifest, the permissions, the syntax and that `on_event` is exported. Fix what it reports.
+4. **Test.** Run `module_test` with each scenario until every event passes, and show the admin what the
+   module would have done (`actions`, `log`, `metrics`). Nothing is written for real in a test.
+5. **Propose.** `module_propose` asks an admin to install the draft as it was tested; give them the
+   `admin_url`. Read the decision later with `proposal_get`. The admin sees the permissions, the code and
+   the test result.
+6. **Support.** Once installed, read `module_logs` and `module_metrics` when something is wrong, fix the
+   draft (a higher `version`), test it and propose the update.
+
+## Manifest
+
+```json
+{
+  "code": "power",
+  "version": "1.0.0",
+  "api": "homelander/v1",
+  "name": {"uk": "Світло", "en": "Power"},
+  "description": {"en": "Outage log of the building"},
+  "events": ["install", "settings.changed", "bus:grid.state", "data.changed:house.address"],
+  "publishes": [{"topic": "power.state_changed", "schema": {"on": "bool", "since": "time"}}],
+  "data": {"own": ["power.*"], "read": ["house.address"]},
+  "settings": {"fields": [
+    {"key": "min_minutes", "type": "number", "label": {"uk": "Хвилин", "en": "Minutes"}, "min": 1, "max": 120, "default": 5}
+  ]}
+}
+```
+
+- `code`: 2–32 lower-case letters, digits and `_`, starting with a letter; not a built-in module's code
+  (feed, polls, pages, …) and not a prefix someone else's data already uses.
+- `version`: `x.y.z`. An update must have a higher version than the installed one.
+- `api`: always `homelander/v1`.
+- `name` (required) and `description`: texts by language (`uk`, `en`, …).
+- `events`: what the module gets (see Events). Each at most once.
+- `publishes`: topics it may publish, each `<code>.<name>`, with a payload schema (see Schemas).
+- `data.own`: keys it writes, all under `<code>.`: `power.*` or `power.state`.
+- `data.read`: other keys it reads, exact or `prefix.*` (never `*`). It always reads its own.
+- `webhooks`, `messages`, `http`: for later versions of the API; leave them out for now.
+- `personal_data`: must stay empty; modules never see people.
+
+### Schemas
+
+A schema is `{"field": "type"}` with types `string`, `number`, `bool`, `time` (RFC 3339), `json`; add `[]`
+for a list and `?` for an optional field: `{"volts": "number[]?"}`. A payload must have every required
+field and no others. An empty schema takes any object.
+
+### Settings
+
+The admin fills the settings in the panel; `homelander.settings.get()` returns them checked, with defaults
+filled in. Each field: `key` (`[a-z][a-z0-9_]*`), `type`, `label` (by language), optional `help`,
+`required`, `default`.
+
+| Type | Value the module gets | Extra |
+|---|---|---|
+| `text`, `textarea` | string (500 / 5000 characters) | |
+| `localized_text` | `{"uk": "…", "en": "…"}` | |
+| `number` | number | `min`, `max` |
+| `bool` | true / false | |
+| `select` | one option's value | `options: [{value, label}]` |
+| `multiselect` | list of option values | `options` |
+| `time` | `"HH:MM"` | |
+| `time_range` | `{"from": "22:00", "to": "07:00"}` | |
+| `schedule` | cron expression | |
+| `template` | text with `{{var}}` | `vars`: the variables it may use |
+| `secret` | string; never shown back, masked in logs | no default |
+| `destination` | where to post (an id) | for messages, later |
+| `label`, `house`, `entrance` | an id | |
+| `data_key` | a data key | |
+
+## Events
+
+The module exports one function; it may be `async`:
+
+```js
+export function on_event(event) {
+  // event = {type, id, at, attempt, hops, data}
+}
+```
+
+| `type` | When | `data` |
+|---|---|---|
+| `install` | the module was installed | `{"version"}` |
+| `upgrade` | a new version replaced the old one | `{"version", "previous"}` |
+| `settings.changed` | an admin saved its settings | `{}` (read them with `settings.get()`) |
+| `group.message` | a message in a group the bot serves | `{"chat", "chat_title", "thread", "message", "text", "kind", "bot", "at"}`, never who wrote it |
+| `data.changed:<key>` | an item it reads changed (`<key>` may be `prefix.*`) | `{"key", "op", "kind", "at"}` |
+| `bus:<topic>` | another module published a topic | `{"topic", "payload", "publisher"}` |
+| `schedule:<cron>`, `webhook:<name>`, `button` | later versions | |
+
+Delivery is at least once: an event can come twice, so make handlers idempotent (keep what you handled in
+`kv`). A failed run (an exception, a timeout) is retried after 5 s, 30 s and 2 min, then dropped. Ten failed
+runs in a row pause the module and tell the admins. A module never gets `data.changed` for its own items.
+Events passed from module to module more than 8 times are stopped as a loop.
+
+## Host API (`homelander`)
+
+Every call is synchronous and throws `homelander.HomelanderError` (with `.code`: `forbidden`, `invalid`,
+`not_found`, `too_large`, `too_many`, `loop`) when refused.
+
+| Call | Does |
+|---|---|
+| `data.get(key)` | an item: `{key, kind, type, value, description, updated_at}` for a value, `{…, columns, row_count}` for a table; `null` when missing |
+| `data.set(key, value, {type?, description?})` | writes a value under the module's prefix, creating it; a new item's type is guessed from the value (text, number, bool, json) unless `type` says it (`text`, `localized_text`, `number`, `bool`, `json`, `url`, `phone`, `image`) |
+| `table.rows(key, filter?, limit?)` | rows `[{id, cells}]`, `filter` = `{column: value}` (equal), limit 1–1000 (default 100) |
+| `table.upsert(key, rows, {columns?, description?})` | adds rows (`{cells}`) or changes them (`{id, cells}`); `columns: [{name, label?, type}]` creates the table or changes its columns; returns the ids |
+| `table.delete(key, ids)` | removes rows |
+| `kv.get(key)` / `kv.set(key, value, ttlSeconds?)` | the module's private state, not in the data space; `null` deletes; ≤ 64 KiB a value, ≤ 10 000 keys, TTL ≤ 1 year |
+| `settings.get()` | the settings |
+| `bus.publish(topic, payload)` | an event for the modules listening to it; checked against the topic's schema; returns `{delivered}` |
+| `log(level, message, attrs?)` | the module's log (`debug`, `info`, `warn`, `error`); `console.log` etc. also write there |
+| `metric(name, value, labels?)` | a metric `module_<code>_<name>`: a name ending in `_total` is a counter (add `value`), any other a gauge (set to `value`); ≤ 20 names, 50 label sets each, 5 labels |
+| `now()` | the time, RFC 3339 (fake in tests) |
+| `random()` | a number in [0, 1) (fixed in tests) |
+
+Data the module creates is visible to admins only until an admin makes it more visible. Writes of one run
+are one transaction: when the run fails, none of them stays.
+
+There is no `fetch`, no timers (`setTimeout`), no file system and no network. Everything runs in a
+QuickJS sandbox.
+
+## Limits
+
+- One run: 2 seconds, 32 MiB of memory; a run over time is stopped and the module reloaded.
+- Source ≤ 512 KiB; one host call's arguments ≤ 1 MiB.
+- Log: 200 lines per run, 2000 characters a line; phones, e-mails, tokens and secret settings are masked.
+
+## Testing with module_test
+
+```json
+{
+  "code": "power",
+  "start": "2026-12-04T10:00:00Z",
+  "settings": {"min_minutes": 10},
+  "events": [
+    {"type": "install"},
+    {"type": "bus:grid.state", "data": {"topic": "grid.state", "payload": {"on": false}, "publisher": "grid"}, "after": "5m"},
+    {"type": "bus:grid.state", "data": {"topic": "grid.state", "payload": {"on": true}, "publisher": "grid"}, "after": "2h"}
+  ]
+}
+```
+
+- Each event runs at its time on a fake clock (`after` adds to the previous one); `now()` returns it and
+  `kv` TTLs follow it.
+- Reads see the real data space (within the manifest) plus what the module wrote in earlier events of the
+  test; nothing is written for real. `kv` lives in memory for the test.
+- The answer: `runs` (per event: `ok` or an error code with its message), `actions` (every write and
+  publication the module asked for, with arguments), `log`, `metrics`, `memory_bytes`.
+- `passed` is true when every event ran without an error. `module_propose` needs a passing test of the
+  draft as it is now; saving the draft again drops the test.
+
+## Example
+
+```js
+// power: keeps the building's power state and an outage log.
+const STATE = "power.state";
+const LOG = "power.outages";
+
+export function on_event(event) {
+  if (event.type === "install") {
+    homelander.table.upsert(LOG, [], {
+      columns: [{name: "from", type: "text"}, {name: "to", type: "text"}, {name: "minutes", type: "number"}],
+      description: "Outages",
+    });
+    homelander.data.set(STATE, {on: true, since: homelander.now()}, {type: "json", description: "Power now"});
+    return;
+  }
+  if (event.type === "bus:grid.state") {
+    const on = event.data.payload.on;
+    const was = homelander.data.get(STATE)?.value;
+    if (was && was.on === on) return; // already handled (delivery is at least once)
+    const now = homelander.now();
+    if (!on) {
+      homelander.data.set(STATE, {on: false, since: now});
+    } else {
+      const minutes = Math.round((Date.parse(now) - Date.parse(was.since)) / 60000);
+      const {min_minutes} = homelander.settings.get();
+      if (minutes >= min_minutes) {
+        homelander.table.upsert(LOG, [{cells: {from: was.since, to: now, minutes}}]);
+        homelander.metric("outages_total", 1);
+      }
+      homelander.data.set(STATE, {on: true, since: now});
+    }
+    homelander.bus.publish("power.state_changed", {on, since: now});
+  }
+}
+```

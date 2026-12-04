@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -19,12 +20,30 @@ import (
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/mcpserver"
+	"github.com/igorrius/homelander-bot/internal/modrt"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite/sqlitetest"
 )
 
 var ctx = context.Background()
+
+var (
+	engineOnce sync.Once
+	sharedEng  *modrt.Engine
+	engineErr  error
+)
+
+// engine is one module engine for every test: it compiles QuickJS once, on
+// the first module loaded.
+func engine(t *testing.T) *modrt.Engine {
+	t.Helper()
+	engineOnce.Do(func() { sharedEng, engineErr = modrt.New() })
+	if engineErr != nil {
+		t.Fatal(engineErr)
+	}
+	return sharedEng
+}
 
 const (
 	cb       = "https://claude.ai/api/mcp/auth_callback"
@@ -97,6 +116,9 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	e.deps.Labels = &domain.LabelService{R: r, Now: c.Now}
 	e.deps.Chats = &domain.ChatService{R: r, Now: c.Now}
 	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.ChatProposalKinds(e.deps.Chats, e.deps.Labels, nil))
+	e.deps.Runtime = &domain.ModuleRuntime{R: r, Now: c.Now, Engine: engine(t), Data: e.deps.Data, Modules: modules,
+		Log: slog.New(slog.DiscardHandler)}
+	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.InstalledModuleProposalKinds(e.deps.Runtime, nil))
 	e.deps.SimplePages = &domain.SimplePageService{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data, Locales: []string{"uk", "en"},
 		DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: pubURL}
 	modules.Defs = []domain.ModuleDef{e.deps.SimplePages.Def()}
@@ -424,8 +446,8 @@ func TestMCPPageGuide(t *testing.T) {
 		}
 	}
 	rs, err := s.ListResources(ctx, nil)
-	// The page guide, the simple page guide and the stock guide.
-	if err != nil || len(rs.Resources) != 3 || !slices.ContainsFunc(rs.Resources, func(r *mcp.Resource) bool {
+	// The page guide, the simple page guide, the stock guide and the module guide.
+	if err != nil || len(rs.Resources) != 4 || !slices.ContainsFunc(rs.Resources, func(r *mcp.Resource) bool {
 		return r.URI == "homelander://guide/page" && r.MIMEType == "text/markdown"
 	}) {
 		t.Fatalf("resources = %+v, %v", rs, err)
