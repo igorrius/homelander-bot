@@ -133,7 +133,8 @@ exists changes. Nothing to set.
 
 - A poll closed before the upgrade did not keep who could vote, so its report uses today's residents
   and says so.
-- Cards posted to chats go only where **Bot writes here** is on, like Feed posts.
+- A report card posted to labels reaches chats where **Bot writes here** is on and the people who
+  carry the labels, privately in the bot, like Feed posts.
 - AI agents connected through [MCP](mcp.md) get report tools. A closed report an agent downloads is
   in the audit log, like one an admin downloads.
 
