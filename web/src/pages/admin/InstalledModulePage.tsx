@@ -1,0 +1,250 @@
+import { Alert, Anchor, Badge, Button, Card, Code, Group, Loader, Modal, Spoiler, Stack, Switch, Table, Tabs, Text } from '@mantine/core'
+import { IconChartLine, IconDatabase, IconHistory, IconList, IconPuzzle, IconSettings } from '@tabler/icons-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useParams, useSearchParams } from 'react-router'
+import {
+  pickText, useInstalledModule, useModuleLogs, useModuleMetrics, useModuleVersion, useRollbackModule, useSetInstalledModule,
+  type InstalledModule, type InstalledModuleView, type ModuleLogLine,
+} from '../../api/installedModules'
+import { BackLink } from '../../components/BackLink'
+import { ConfirmButton } from '../../components/ConfirmButton'
+import { PageHeader } from '../../components/PageHeader'
+import { errorText } from '../../lib/errors'
+import { formatDateTime } from '../../lib/format'
+import { ModuleSettingsForm } from './ModuleSettingsForm'
+import { VisibilityBadge } from './VisibilityControl'
+
+/** The state of an installed module as badges: on/off, paused, shadow mode. */
+export function InstalledBadges({ m }: { m: InstalledModule }) {
+  const { t } = useTranslation()
+  return (
+    <Group gap={6}>
+      <Badge variant="light" color={m.enabled ? 'teal' : 'gray'}>{t(m.enabled ? 'admin.installed.on' : 'admin.installed.off')}</Badge>
+      {m.pausedAt && <Badge variant="light" color="red">{t('admin.installed.paused')}</Badge>}
+      {m.shadow && <Badge variant="light" color="violet">{t('admin.installed.shadow')}</Badge>}
+    </Group>
+  )
+}
+
+function Controls({ view }: { view: InstalledModuleView }) {
+  const { t, i18n } = useTranslation()
+  const m = view.module
+  const set = useSetInstalledModule(m.code)
+  return (
+    <Card withBorder>
+      <Stack gap="sm">
+        {set.error && <Alert color="red">{errorText(t, set.error)}</Alert>}
+        {m.pausedAt && (
+          <Alert color="red" title={t('admin.installed.pausedTitle', { date: formatDateTime(m.pausedAt, i18n.language) })}>
+            <Stack gap="xs" align="flex-start">
+              <Text size="sm">{m.pauseReason || t('admin.installed.pausedText', { count: m.failures })}</Text>
+              <Button size="xs" onClick={() => set.mutate({ resume: true })} loading={set.isPending}>{t('admin.installed.resume')}</Button>
+            </Stack>
+          </Alert>
+        )}
+        <Switch label={t('admin.installed.enabled')} description={t('admin.installed.enabledHint')} checked={m.enabled}
+          disabled={set.isPending} onChange={(e) => set.mutate({ enabled: e.currentTarget.checked })} />
+        <Switch label={t('admin.installed.shadowLabel')} description={t('admin.installed.shadowHint')} checked={m.shadow}
+          disabled={set.isPending} onChange={(e) => set.mutate({ shadow: e.currentTarget.checked })} />
+      </Stack>
+    </Card>
+  )
+}
+
+const levelColor: Record<ModuleLogLine['level'], string> = { debug: 'gray', info: 'blue', warn: 'yellow', error: 'red' }
+
+function Logs({ code }: { code: string }) {
+  const { t, i18n } = useTranslation()
+  // Pages of older lines: the id each page starts before (0: the newest).
+  const [pages, setPages] = useState<number[]>([0])
+  const before = pages[pages.length - 1]
+  const q = useModuleLogs(code, before)
+  if (q.isPending) return <Loader />
+  if (q.isError) return <Alert color="red">{errorText(t, q.error)}</Alert>
+  const lines = q.data.items
+  return (
+    <Stack>
+      {lines.length === 0 ? (
+        <Text c="dimmed">{t('admin.installed.noLog')}</Text>
+      ) : (
+        <Table.ScrollContainer minWidth={640}>
+          <Table striped verticalSpacing={4} fz="sm">
+            <Table.Tbody>
+              {lines.map((l) => (
+                <Table.Tr key={l.id}>
+                  <Table.Td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(l.at, i18n.language)}</Table.Td>
+                  <Table.Td><Badge size="sm" variant="light" color={levelColor[l.level] ?? 'gray'}>{l.level}</Badge></Table.Td>
+                  <Table.Td>
+                    <Text size="sm" style={{ wordBreak: 'break-word' }}>{l.message}</Text>
+                    {Object.keys(l.attrs).length > 0 && <Code fz="xs">{JSON.stringify(l.attrs)}</Code>}
+                  </Table.Td>
+                  <Table.Td><Text size="xs" c="dimmed" ff="monospace">{l.runId.slice(0, 8)}</Text></Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
+      <Group>
+        {pages.length > 1 && <Button variant="default" size="xs" onClick={() => setPages((p) => p.slice(0, -1))}>{t('admin.installed.newer')}</Button>}
+        {q.data.more && (
+          <Button variant="default" size="xs" onClick={() => setPages((p) => [...p, lines[lines.length - 1].id])}>{t('admin.installed.older')}</Button>
+        )}
+      </Group>
+    </Stack>
+  )
+}
+
+const fmt = (n: number | undefined) => (n === undefined ? '—' : Number(n.toPrecision(4)).toString())
+
+function Metrics({ code }: { code: string }) {
+  const { t } = useTranslation()
+  const q = useModuleMetrics(code, true)
+  if (q.isPending) return <Loader />
+  if (q.isError) return <Alert color="red">{errorText(t, q.error)}</Alert>
+  const rows = (q.data.metrics ?? []).flatMap((m) =>
+    (m.series ?? [{}]).map((s, i) => {
+      const labels = Object.entries({ ...m.labels, ...s.labels }).filter(([k]) => k !== 'module').map(([k, v]) => `${k}=${v}`).join(', ')
+      return (
+        <Table.Tr key={`${m.name}-${i}`}>
+          <Table.Td><Text size="sm" ff="monospace">{m.name}</Text>{labels && <Text size="xs" c="dimmed">{labels}</Text>}</Table.Td>
+          <Table.Td>{m.value ?? m.kind}</Table.Td>
+          <Table.Td>{fmt(s.last ?? s.mean)}</Table.Td>
+          <Table.Td>{fmt(s.avg)}</Table.Td>
+          <Table.Td>{fmt(s.total)}</Table.Td>
+        </Table.Tr>
+      )
+    }),
+  )
+  return (
+    <Stack>
+      <Text size="sm" c="dimmed">{t('admin.installed.metricsHint')}</Text>
+      {rows.length === 0 ? (
+        <Text c="dimmed">{t('admin.installed.noMetrics')}</Text>
+      ) : (
+        <Table.ScrollContainer minWidth={560}>
+          <Table striped fz="sm">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{t('admin.installed.metric')}</Table.Th>
+                <Table.Th>{t('admin.installed.measure')}</Table.Th>
+                <Table.Th>{t('admin.installed.last')}</Table.Th>
+                <Table.Th>{t('admin.installed.avg')}</Table.Th>
+                <Table.Th>{t('admin.installed.total')}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>{rows}</Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
+    </Stack>
+  )
+}
+
+function Data({ view }: { view: InstalledModuleView }) {
+  const { t, i18n } = useTranslation()
+  if (view.data.length === 0) return <Text c="dimmed">{t('admin.installed.noData')}</Text>
+  return (
+    <Stack gap="xs">
+      {!view.module.enabled && <Alert color="yellow">{t('admin.installed.dataHidden')}</Alert>}
+      <Table striped fz="sm">
+        <Table.Tbody>
+          {view.data.map((d) => (
+            <Table.Tr key={d.key}>
+              <Table.Td><Anchor component={Link} to={`/admin/data/${d.key}`} ff="monospace" size="sm">{d.key}</Anchor></Table.Td>
+              <Table.Td>{d.description}</Table.Td>
+              <Table.Td><VisibilityBadge value={d.visibility} /></Table.Td>
+              <Table.Td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(d.updatedAt, i18n.language)}</Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Stack>
+  )
+}
+
+function Versions({ view }: { view: InstalledModuleView }) {
+  const { t, i18n } = useTranslation()
+  const code = view.module.code
+  const [shown, setShown] = useState<string | null>(null)
+  const source = useModuleVersion(code, shown)
+  const rollback = useRollbackModule(code)
+  return (
+    <Stack>
+      {rollback.error && <Alert color="red">{errorText(t, rollback.error)}</Alert>}
+      <Table striped fz="sm">
+        <Table.Tbody>
+          {view.versions.map((v) => (
+            <Table.Tr key={v.version} data-testid={`version-${v.version}`}>
+              <Table.Td><Group gap={6}><Code>{v.version}</Code>{v.current && <Badge size="sm" variant="light">{t('admin.installed.current')}</Badge>}</Group></Table.Td>
+              <Table.Td>{formatDateTime(v.installedAt, i18n.language)}{v.installedBy ? ` · ${v.installedBy.name}` : ''}</Table.Td>
+              <Table.Td>
+                <Group gap="xs" justify="flex-end">
+                  <Button size="xs" variant="default" onClick={() => setShown(v.version)}>{t('admin.installed.viewCode')}</Button>
+                  {!v.current && (
+                    <ConfirmButton size="xs" variant="light" color="orange" loading={rollback.isPending}
+                      message={t('admin.installed.rollbackConfirm', { version: v.version })}
+                      onConfirm={() => rollback.mutate({ version: v.version })}>
+                      {t('admin.installed.rollback')}
+                    </ConfirmButton>
+                  )}
+                </Group>
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+      <Modal opened={shown !== null} onClose={() => setShown(null)} size="xl" title={t('admin.installed.codeOf', { version: shown ?? '' })}>
+        {source.isPending ? <Loader /> : source.isError ? <Alert color="red">{errorText(t, source.error)}</Alert> : (
+          <Spoiler maxHeight={480} showLabel={t('admin.proposals.module.show')} hideLabel={t('admin.proposals.module.hide')}>
+            <Code block>{source.data.source}</Code>
+          </Spoiler>
+        )}
+      </Modal>
+    </Stack>
+  )
+}
+
+/** One installed module: its switches, settings, log, metrics, data and versions. */
+export function InstalledModulePage() {
+  const { t, i18n } = useTranslation()
+  const { code = '' } = useParams()
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') ?? 'settings'
+  const q = useInstalledModule(code)
+  return (
+    <Stack>
+      <BackLink to="/admin/modules">{t('admin.modules.title')}</BackLink>
+      {q.isPending ? (
+        <Loader />
+      ) : q.isError ? (
+        <Alert color="red">{errorText(t, q.error)}</Alert>
+      ) : (
+        <>
+          <PageHeader icon={IconPuzzle} title={pickText(q.data.module.name, i18n.language) || code}
+            description={<>{pickText(q.data.module.description, i18n.language)} <Code>{code}</Code> <Code>{q.data.module.version}</Code></>}
+            actions={<InstalledBadges m={q.data.module} />} />
+          <Controls view={q.data} />
+          <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'settings' }, { replace: true })} keepMounted={false}>
+            <Tabs.List mb="lg">
+              <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.installed.tabs.settings')}</Tabs.Tab>
+              <Tabs.Tab value="log" leftSection={<IconList size={16} />}>{t('admin.installed.tabs.log')}</Tabs.Tab>
+              {q.data.metrics && <Tabs.Tab value="metrics" leftSection={<IconChartLine size={16} />}>{t('admin.installed.tabs.metrics')}</Tabs.Tab>}
+              <Tabs.Tab value="data" leftSection={<IconDatabase size={16} />}>{t('admin.installed.tabs.data')}</Tabs.Tab>
+              <Tabs.Tab value="versions" leftSection={<IconHistory size={16} />}>{t('admin.installed.tabs.versions')}</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="settings">
+              {/* A new version brings a new schema: the form starts again from it. */}
+              <ModuleSettingsForm key={q.data.module.version} view={q.data} />
+            </Tabs.Panel>
+            <Tabs.Panel value="log"><Logs code={code} /></Tabs.Panel>
+            {q.data.metrics && <Tabs.Panel value="metrics"><Metrics code={code} /></Tabs.Panel>}
+            <Tabs.Panel value="data"><Data view={q.data} /></Tabs.Panel>
+            <Tabs.Panel value="versions"><Versions view={q.data} /></Tabs.Panel>
+          </Tabs>
+        </>
+      )}
+    </Stack>
+  )
+}

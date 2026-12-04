@@ -15,7 +15,7 @@ type InstalledModules struct{ DB DB }
 var _ domain.InstalledModuleRepo = InstalledModules{}
 
 const installedColumns = `code, version, manifest, source, enabled, settings, failures, paused_at, pause_reason,
-	installed_by, installed_at, updated_at`
+	installed_by, installed_at, updated_at, shadow`
 
 func scanInstalled(row interface{ Scan(...any) error }) (domain.InstalledModule, error) {
 	var (
@@ -25,7 +25,7 @@ func scanInstalled(row interface{ Scan(...any) error }) (domain.InstalledModule,
 		by                            sql.NullInt64
 	)
 	if err := row.Scan(&m.Code, &m.Version, &manifest, &m.Source, &m.Enabled, &settings, &m.Failures, &paused,
-		&m.PauseReason, &by, &inst, &upd); err != nil {
+		&m.PauseReason, &by, &inst, &upd, &m.Shadow); err != nil {
 		return domain.InstalledModule{}, mapErr(err)
 	}
 	if err := json.Unmarshal([]byte(manifest), &m.Manifest); err != nil {
@@ -70,13 +70,13 @@ func (r InstalledModules) Save(ctx context.Context, m domain.InstalledModule) er
 		settings = "{}"
 	}
 	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO installed_modules (`+installedColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (code) DO UPDATE SET version = excluded.version, manifest = excluded.manifest, source = excluded.source,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (code) DO UPDATE SET shadow = excluded.shadow, version = excluded.version, manifest = excluded.manifest, source = excluded.source,
 		enabled = excluded.enabled, settings = excluded.settings, failures = excluded.failures, paused_at = excluded.paused_at,
 		pause_reason = excluded.pause_reason, installed_by = excluded.installed_by, installed_at = excluded.installed_at,
 		updated_at = excluded.updated_at`,
 		m.Code, m.Version, string(manifest), m.Source, m.Enabled, settings, m.Failures, fmtTimePtr(m.PausedAt), m.PauseReason,
-		nullInt(m.InstalledBy), fmtTime(m.InstalledAt), fmtTime(m.UpdatedAt))
+		nullInt(m.InstalledBy), fmtTime(m.InstalledAt), fmtTime(m.UpdatedAt), m.Shadow)
 	return mapErr(err)
 }
 
@@ -336,4 +336,58 @@ func (r InstalledModules) DraftSave(ctx context.Context, d domain.ModuleDraft) e
 func (r InstalledModules) DraftDelete(ctx context.Context, code string) error {
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_drafts WHERE code = ?`, code)
 	return mapErr(err)
+}
+
+// VersionSave keeps an installed version, replacing a row of the same version.
+func (r InstalledModules) VersionSave(ctx context.Context, v domain.ModuleVersion) error {
+	manifest, err := json.Marshal(v.Manifest)
+	if err != nil {
+		return err
+	}
+	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_versions (code, version, manifest, source, hash, installed_by, installed_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (code, version) DO UPDATE SET manifest = excluded.manifest, source = excluded.source,
+		hash = excluded.hash, installed_by = excluded.installed_by, installed_at = excluded.installed_at`,
+		v.Code, v.Version, string(manifest), v.Source, v.Hash, nullInt(v.InstalledBy), fmtTime(v.InstalledAt))
+	return mapErr(err)
+}
+
+func scanVersion(row interface{ Scan(...any) error }) (domain.ModuleVersion, error) {
+	var (
+		v              domain.ModuleVersion
+		manifest, inst string
+		by             sql.NullInt64
+	)
+	if err := row.Scan(&v.Code, &v.Version, &manifest, &v.Source, &v.Hash, &by, &inst); err != nil {
+		return domain.ModuleVersion{}, mapErr(err)
+	}
+	if err := json.Unmarshal([]byte(manifest), &v.Manifest); err != nil {
+		return domain.ModuleVersion{}, err
+	}
+	v.InstalledBy, v.InstalledAt = intPtr(by), parseTime(inst)
+	return v, nil
+}
+
+// VersionGet returns one installed version.
+func (r InstalledModules) VersionGet(ctx context.Context, code, version string) (domain.ModuleVersion, error) {
+	return scanVersion(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT code, version, manifest, source, hash, installed_by, installed_at
+		FROM module_versions WHERE code = ? AND version = ?`, code, version))
+}
+
+// VersionList returns a module's versions, newest install first.
+func (r InstalledModules) VersionList(ctx context.Context, code string) ([]domain.ModuleVersion, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT code, version, manifest, source, hash, installed_by, installed_at
+		FROM module_versions WHERE code = ? ORDER BY installed_at DESC, version DESC`, code)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.ModuleVersion
+	for rows.Next() {
+		v, err := scanVersion(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
 }

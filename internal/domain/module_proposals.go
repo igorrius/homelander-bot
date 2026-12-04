@@ -85,6 +85,10 @@ type ModuleInstallPreview struct {
 	Lines       int                `json:"lines"`
 	Test        *ModuleTestSummary `json:"test"`
 	Hash        string             `json:"hash"`
+	// Added are the permissions an update has that the installed version
+	// lacks, and Diff its code change (both only for an update).
+	Added *ModulePermissions `json:"added,omitempty"`
+	Diff  []ModuleDiffLine   `json:"diff,omitempty"`
 }
 
 func orEmpty(s []string) []string {
@@ -108,18 +112,14 @@ func InstalledModuleProposalKinds(r *ModuleRuntime, tr *i18n.Bundle) map[string]
 					return nil, "", err
 				}
 				m := d.Manifest
+				perm := permissionsOf(m)
 				p := ModuleInstallPreview{Code: d.Code, Version: d.Version, Name: m.Name, Description: m.Description,
-					Events: orEmpty(m.Events), Publishes: []string{}, Webhooks: []string{}, Own: orEmpty(m.Data.Own),
-					Read: orEmpty(m.Data.Read), HTTP: orEmpty(m.HTTP), Settings: []string{}, Source: d.Source,
+					Events: perm.Events, Publishes: perm.Publishes, Webhooks: perm.Webhooks, Own: perm.Own, Read: perm.Read,
+					HTTP: perm.HTTP, Settings: perm.Settings, Source: d.Source,
 					Lines: strings.Count(d.Source, "\n") + 1, Test: d.Test, Hash: d.Hash}
-				for _, t := range m.Publishes {
-					p.Publishes = append(p.Publishes, t.Topic)
-				}
-				for _, w := range m.Webhooks {
-					p.Webhooks = append(p.Webhooks, w.Name)
-				}
-				for _, f := range m.Settings.Fields {
-					p.Settings = append(p.Settings, f.Key+" ("+string(f.Type)+")")
+				if prev != nil {
+					added := perm.added(permissionsOf(prev.Manifest))
+					p.Added, p.Diff = &added, lineDiff(prev.Source, d.Source)
 				}
 				summary := ProposalModuleInstall + " " + d.Code
 				name := d.Code

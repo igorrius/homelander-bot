@@ -192,9 +192,32 @@ func (r *ModuleRuntime) Check(ctx context.Context, m ModuleManifest, source stri
 }
 
 // Install installs a module, or a new version of it, turned on. An upgrade
-// keeps the module's settings and whether it is on. The module gets an
-// install or upgrade event when it listens to one.
+// keeps the module's settings, whether it is on and its shadow mode; a new
+// module starts in shadow mode. The module gets an install or upgrade event
+// when it listens to one. Every installed version is kept for a rollback.
 func (r *ModuleRuntime) Install(ctx context.Context, m ModuleManifest, source string, a Actor) (InstalledModule, error) {
+	return r.install(ctx, m, source, a, false)
+}
+
+// Rollback installs a version of a module that was installed before, as an
+// upgrade from the current one. Settings the old version does not know are
+// dropped; ones it requires and lacks get its defaults or refuse the rollback.
+func (r *ModuleRuntime) Rollback(ctx context.Context, code, version string, a Actor) (InstalledModule, error) {
+	cur, err := r.R.InstalledModules.Get(ctx, code)
+	if err != nil {
+		return InstalledModule{}, err
+	}
+	if cur.Version == version {
+		return InstalledModule{}, ErrConflict
+	}
+	v, err := r.R.InstalledModules.VersionGet(ctx, code, version)
+	if err != nil {
+		return InstalledModule{}, err
+	}
+	return r.install(ctx, v.Manifest, v.Source, a, true)
+}
+
+func (r *ModuleRuntime) install(ctx context.Context, m ModuleManifest, source string, a Actor, rollback bool) (InstalledModule, error) {
 	if err := r.Check(ctx, m, source); err != nil {
 		return InstalledModule{}, err
 	}
@@ -202,25 +225,33 @@ func (r *ModuleRuntime) Install(ctx context.Context, m ModuleManifest, source st
 	err := r.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		now := r.Now()
 		out = InstalledModule{Code: m.Code, Version: m.Version, Manifest: m, Source: source, Enabled: true,
-			Settings: json.RawMessage("{}"), InstalledBy: a.UserID, InstalledAt: now, UpdatedAt: now}
+			Settings: json.RawMessage("{}"), InstalledBy: a.UserID, InstalledAt: now, UpdatedAt: now, Shadow: true}
 		prev, err := r.R.InstalledModules.Get(ctx, m.Code)
 		upgrade := err == nil
 		switch {
 		case upgrade:
-			out.Enabled, out.Settings = prev.Enabled, prev.Settings
+			out.Enabled, out.Shadow = prev.Enabled, prev.Shadow
+			out.Settings = m.Settings.Keep(prev.Settings)
 		case !errors.Is(err, ErrNotFound):
 			return err
 		}
 		if err := r.R.InstalledModules.Save(ctx, out); err != nil {
 			return err
 		}
+		if err := r.R.InstalledModules.VersionSave(ctx, ModuleVersion{Code: m.Code, Version: m.Version, Manifest: m, Source: source,
+			Hash: ModuleHash(m, source), InstalledBy: a.UserID, InstalledAt: now}); err != nil {
+			return err
+		}
 		details := map[string]any{"version": m.Version}
-		kind, payload := ModuleEventInstall, map[string]any{"version": m.Version}
+		action, kind, payload := ActModuleInstalled, ModuleEventInstall, map[string]any{"version": m.Version}
 		if upgrade {
 			details["previous"] = prev.Version
 			kind, payload = ModuleEventUpgrade, map[string]any{"version": m.Version, "previous": prev.Version}
 		}
-		if err := r.audit(ctx, a, ActModuleInstalled, m.Code, details); err != nil {
+		if rollback {
+			action = ActModuleRollback
+		}
+		if err := r.audit(ctx, a, action, m.Code, details); err != nil {
 			return err
 		}
 		if out.Running() && m.Listens(kind) {
@@ -238,6 +269,47 @@ func (r *ModuleRuntime) Install(ctx context.Context, m ModuleManifest, source st
 		return nil
 	})
 	return out, err
+}
+
+// SetShadow switches a module's shadow mode: on, its messages go to admins
+// privately instead of the groups.
+func (r *ModuleRuntime) SetShadow(ctx context.Context, code string, on bool, a Actor) (InstalledModule, error) {
+	var out InstalledModule
+	err := r.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		m, err := r.R.InstalledModules.Get(ctx, code)
+		if err != nil {
+			return err
+		}
+		out = m
+		if m.Shadow == on {
+			return nil
+		}
+		m.Shadow, m.UpdatedAt = on, r.Now()
+		if err := r.R.InstalledModules.Save(ctx, m); err != nil {
+			return err
+		}
+		out = m
+		return r.audit(ctx, a, ActModuleShadow, code, map[string]any{"shadow": on})
+	})
+	return out, err
+}
+
+// DisabledOwners returns the owners of installed modules that are off: their
+// data is hidden outside the admin panel and MCP (ModuleService.InstalledOff).
+func (r *ModuleRuntime) DisabledOwners(ctx context.Context) (map[string]bool, error) {
+	mods, err := r.R.InstalledModules.List(ctx)
+	out := map[string]bool{}
+	for _, m := range mods {
+		if !m.Enabled {
+			out[ModuleOwner(m.Code)] = true
+		}
+	}
+	return out, err
+}
+
+// Versions returns a module's installed versions, newest first.
+func (r *ModuleRuntime) Versions(ctx context.Context, code string) ([]ModuleVersion, error) {
+	return r.R.InstalledModules.VersionList(ctx, code)
 }
 
 // SetEnabled turns a module on or off. Turning it off drops its pending
@@ -296,8 +368,8 @@ func (r *ModuleRuntime) Resume(ctx context.Context, code string, a Actor) (Insta
 }
 
 // SaveSettings checks settings against the module's schema, saves them and
-// tells the module (settings.changed) when it listens. Secret values never
-// reach the audit log.
+// tells the module (settings.changed) when it listens. A secret left out (or
+// empty) keeps its saved value; secret values never reach the audit log.
 func (r *ModuleRuntime) SaveSettings(ctx context.Context, code string, raw json.RawMessage, a Actor) (json.RawMessage, error) {
 	var norm json.RawMessage
 	err := r.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -305,7 +377,7 @@ func (r *ModuleRuntime) SaveSettings(ctx context.Context, code string, raw json.
 		if err != nil {
 			return err
 		}
-		if norm, err = m.Manifest.Settings.Normalize(raw); err != nil {
+		if norm, err = m.Manifest.Settings.Normalize(m.Manifest.Settings.withSecrets(raw, m.Settings)); err != nil {
 			return err
 		}
 		m.Settings, m.UpdatedAt = norm, r.Now()

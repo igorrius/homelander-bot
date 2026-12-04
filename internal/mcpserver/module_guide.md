@@ -22,7 +22,10 @@ Walk the admin through these steps. Do not skip the plan.
    `admin_url`. Read the decision later with `proposal_get`. The admin sees the permissions, the code and
    the test result.
 6. **Support.** Once installed, read `module_logs` and `module_metrics` when something is wrong, fix the
-   draft (a higher `version`), test it and propose the update.
+   draft (a higher `version`), test it and propose the update. The admin sees the permissions it adds
+   and the code diff. An update keeps the settings the new version still accepts, whether the module is on
+   and its shadow mode. A new module starts in shadow mode (its messages go to admins privately); the admin
+   switches it off in the panel, where they can also roll back to an installed version.
 
 ## Manifest
 
@@ -79,7 +82,7 @@ filled in. Each field: `key` (`[a-z][a-z0-9_]*`), `type`, `label` (by language),
 | `schedule` | cron expression | |
 | `template` | text with `{{var}}` | `vars`: the variables it may use |
 | `secret` | string; never shown back, masked in logs | no default |
-| `destination` | where to post (an id) | for messages, later |
+| `destination` | `"chat:<id>"` or `"chat:<id>:<topic>"`: a chat, or a forum topic of one, by Homelander's ids | the admin picks it from the accepted chats |
 | `label`, `house`, `entrance` | an id | |
 | `data_key` | a data key | |
 

@@ -145,8 +145,13 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   drafts live in `module_drafts`; `ModuleRuntime.TestDraft` (`module_sandbox.go`) runs one on a
   scenario with a fake clock, each event in a transaction that is rolled back after replaying the data
   writes of the events before it, with `kv` in memory and `bus.publish` only recorded. The proposal
-  kind `module.install` installs the draft whose hash passed its last test. The module page and
-  versions in the panel come with #187.
+  kind `module.install` installs the draft whose hash passed its last test; for an update its preview
+  adds the permissions the new version gains and a line diff of the code (`module_diff.go`). Every
+  installed version is kept in `module_versions` for `ModuleRuntime.Rollback`; an upgrade keeps the
+  settings the new schema still accepts (`ModuleSettingsSchema.Keep`), on/off and `shadow` (new
+  installs start with it on; `msg.send` honours it in #188). The panel's module page is
+  `internal/httpapi/installed_modules.go` and `web/src/pages/admin/InstalledModulePage.tsx`; the data
+  of an installed module that is off is hidden like a built-in module's (`ModuleService.InstalledOff`).
 - The feed (`internal/domain/feed_service.go`): a published post goes once to every chat or topic its
   labels reach (`Notifier.SendToLabels`, outbox origin `feed:<id>`), as a photo when it has an image
   (the outbox worker loads the asset at send time). The fake Telegram in `cmd/homelander` records

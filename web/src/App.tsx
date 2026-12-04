@@ -43,6 +43,7 @@ import { SimplePagesPage } from './pages/admin/SimplePagesPage'
 import { SimplePagesSettings } from './pages/admin/SimplePagesSettings'
 import { FeedPostEditor } from './pages/admin/FeedPostEditor'
 import { ModulesPage } from './pages/admin/ModulesPage'
+import { InstalledModulePage } from './pages/admin/InstalledModulePage'
 import { NotificationsPage } from './pages/admin/NotificationsPage'
 import { BackupsPage } from './pages/admin/BackupsPage'
 import { PrivacyPage } from './pages/admin/PrivacyPage'
@@ -123,6 +124,7 @@ export default function App() {
           <Route path="pages" element={<Navigate to="/admin/site?tab=pages" replace />} />
           <Route path="pages/:id" element={<PagePreviewPage />} />
           <Route path="modules" element={<ModulesPage />} />
+          <Route path="modules/installed/:code" element={<InstalledModulePage />} />
           <Route path="modules/feed" element={<FeedAdminPage />} />
           <Route path="modules/pages" element={<SimplePagesPage />} />
           <Route path="modules/pages/settings" element={<SimplePagesSettings />} />

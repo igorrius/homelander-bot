@@ -1,0 +1,48 @@
+package domain
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+func TestModuleLineDiff(t *testing.T) {
+	t.Parallel()
+	var a []string
+	for i := range 20 {
+		a = append(a, fmt.Sprintf("line %d", i))
+	}
+	b := append([]string{}, a...)
+	b[10] = "changed"
+	b = append(b[:15], append([]string{"inserted"}, b[15:]...)...)
+	got := lineDiff(strings.Join(a, "\n"), strings.Join(b, "\n"))
+	var s []string
+	for _, l := range got {
+		if l.Op == "~" {
+			s = append(s, fmt.Sprintf("~%d", l.Skipped))
+			continue
+		}
+		s = append(s, l.Op+l.Text)
+	}
+	want := "~7| line 7| line 8| line 9|-line 10|+changed| line 11| line 12| line 13| line 14|+inserted| line 15| line 16| line 17|~2"
+	if strings.Join(s, "|") != want {
+		t.Errorf("diff =\n%s\nwant\n%s", strings.Join(s, "|"), want)
+	}
+	if d := lineDiff("same", "same"); len(d) != 1 || d[0].Op != "~" {
+		t.Errorf("no change = %+v", d)
+	}
+}
+
+func TestModulePermissionsAdded(t *testing.T) {
+	t.Parallel()
+	prev := ModuleManifest{Events: []string{"install"}, Data: ModuleData{Own: []string{"power.*"}, Read: []string{"house.*"}}}
+	next := ModuleManifest{Events: []string{"install", "group.message"}, HTTP: []string{"api.grid.ua"},
+		Data: ModuleData{Own: []string{"power.state"}, Read: []string{"house.address", "feed.posts"}}}
+	a := permissionsOf(next).added(permissionsOf(prev))
+	if fmt.Sprint(a.Events, a.Own, a.Read, a.HTTP) != "[group.message] [] [feed.posts] [api.grid.ua]" {
+		t.Errorf("added = %+v", a)
+	}
+	if !permissionsOf(prev).added(permissionsOf(prev)).Empty() {
+		t.Error("the same manifest adds nothing")
+	}
+}

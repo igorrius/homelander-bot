@@ -6,7 +6,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -155,62 +154,6 @@ func hideSecrets(m domain.InstalledModule) any {
 	return s
 }
 
-// moduleOnly keeps the parts of a promtop.summary/v1 document about one
-// module: its own metrics (module_<code>_*) and the core's series labelled
-// module="<code>".
-func moduleOnly(doc map[string]any, code string) map[string]any {
-	own := "module_" + code + "_"
-	mine := func(name string, labels any) bool {
-		if strings.HasPrefix(name, own) {
-			return true
-		}
-		l, _ := labels.(map[string]any)
-		return l["module"] == code
-	}
-	if notes, ok := doc["notable"].([]any); ok {
-		kept := []any{}
-		for _, n := range notes {
-			nm, _ := n.(map[string]any)
-			name, _ := nm["metric"].(string)
-			if mine(name, nm["labels"]) {
-				kept = append(kept, n)
-			}
-		}
-		doc["notable"] = kept
-		delete(doc, "notable_omitted")
-	}
-	metrics, _ := doc["metrics"].([]any)
-	kept := []any{}
-	for _, m := range metrics {
-		mm, _ := m.(map[string]any)
-		name, _ := mm["name"].(string)
-		if mine(name, mm["labels"]) {
-			kept = append(kept, m)
-			continue
-		}
-		if !strings.HasPrefix(name, "homelander_module_") {
-			continue
-		}
-		series, _ := mm["series"].([]any)
-		var ours []any
-		for _, s := range series {
-			sm, _ := s.(map[string]any)
-			if mine("", sm["labels"]) {
-				ours = append(ours, s)
-			}
-		}
-		if len(ours) > 0 {
-			mm["series"], mm["series_count"] = ours, len(ours)
-			delete(mm, "sum")
-			delete(mm, "series_omitted")
-			kept = append(kept, mm)
-		}
-	}
-	doc["metrics"] = kept
-	delete(doc, "totals")
-	return doc
-}
-
 func (t tools) addModules(s *mcp.Server) {
 	d := t.d
 	s.AddResource(&mcp.Resource{URI: moduleGuideURI, Name: "module-guide", Title: "How to build a module", MIMEType: "text/markdown"},
@@ -323,16 +266,8 @@ func (t tools) addModules(s *mcp.Server) {
 			if _, err := d.Runtime.Get(ctx, in.Code); err != nil {
 				return moduleMetricsOut{}, err
 			}
-			var b bytes.Buffer
-			globs := []string{"homelander_module_*", "module_" + in.Code + "_*"}
-			if err := d.Health.Summary(ctx, &b, telemetry.RenderOptions{Metrics: globs, All: true}); err != nil {
-				return moduleMetricsOut{}, err
-			}
-			var doc map[string]any
-			if err := json.Unmarshal(b.Bytes(), &doc); err != nil {
-				return moduleMetricsOut{}, err
-			}
-			return moduleMetricsOut{Summary: moduleOnly(doc, in.Code)}, nil
+			doc, err := telemetry.ModuleSummary(ctx, d.Health, in.Code)
+			return moduleMetricsOut{Summary: doc}, err
 		}))
 }
 

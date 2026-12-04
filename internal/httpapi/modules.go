@@ -18,6 +18,7 @@ func registerModules(h handlerCtx, routes map[string]http.HandlerFunc) {
 	registerSimplePagesAdmin(h, routes)
 	registerProjectsAdmin(h, routes)
 	registerPrivacyAdmin(h, routes)
+	registerInstalledModules(h, routes)
 }
 
 type moduleNavDTO struct {

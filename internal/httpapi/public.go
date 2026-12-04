@@ -8,6 +8,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/config"
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
+	"github.com/igorrius/homelander-bot/internal/telemetry"
 	"github.com/igorrius/homelander-bot/internal/updatecheck"
 )
 
@@ -41,6 +42,10 @@ type API struct {
 	MCPAuth *domain.McpAuthService
 	// Proposals are the changes agents asked for; nil serves none of it.
 	Proposals *domain.ProposalService
+	// Runtime runs the modules agents build; nil serves none of their pages.
+	Runtime *domain.ModuleRuntime
+	// Health serves a module's metrics; nil serves none.
+	Health    telemetry.Summarizer
 	Limits    *ratelimit.Limiter // nil disables the OAuth endpoint limits
 	Messenger domain.Messenger
 	// Updates tells admins about a newer release; nil when this build never checks.

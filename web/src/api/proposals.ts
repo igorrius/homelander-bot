@@ -90,6 +90,26 @@ export interface ModuleInstallPreview {
   lines: number
   test: ModuleTestSummary | null
   hash: string
+  /** An update: what it may do that the installed version may not. */
+  added?: ModulePermissions
+  /** An update: its code change ("~" stands for unchanged lines left out). */
+  diff?: ModuleDiffLine[]
+}
+
+export interface ModulePermissions {
+  events: string[]
+  own: string[]
+  read: string[]
+  publishes: string[]
+  webhooks: string[]
+  http: string[]
+  settings: string[]
+}
+
+export interface ModuleDiffLine {
+  op: ' ' | '+' | '-' | '~'
+  text?: string
+  skipped?: number
 }
 
 /** A change an admin's AI agent asked for, waiting for an admin or decided. */

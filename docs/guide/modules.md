@@ -21,6 +21,32 @@ Each module acts through its own service account, so the audit log shows what it
 **Module "Feed"**, **Module "Penalties"** and so on: penalties that end by themselves, refreshed
 data tables.
 
+## Modules built by AI agents {#installed}
+
+An AI agent connected over [MCP](../mcp.md#modules) can build a module with you; you install it by
+applying its proposal. Installed modules appear under **Settings → Modules → Modules built by AI
+agents**, each with its state: **On** or **Off**, **Paused** after ten failures in a row, and
+**Shadow mode**. **Open** leads to the module's page:
+
+- **Turned on**: off, the module gets no events and its data is not shown on the site or to
+  residents (it is kept, with its settings). A paused module shows why, with **Resume**.
+- **Shadow mode**: the module's messages go to admins privately instead of the groups. Every new
+  module starts in it; switch it off once its messages look right. An update keeps the mode.
+- **Settings**: a form drawn from the module's own description: texts in each language, numbers,
+  switches, choices, times, schedules, message templates, a chat or forum topic to post to, a label,
+  a house or an entrance, a data item. Secrets are never shown back: leave the field empty to keep
+  the saved one.
+- **Log**: the module's own lines and one line per run, newest first. Phones, e-mails, tokens and
+  secrets are masked.
+- **Metrics**: runs, their time, memory and the module's own counters over the last minutes, kept
+  in memory since the last restart; there is no history.
+- **Data**: the data items the module writes, with links to them.
+- **Versions**: every version that was installed. **Code** shows it; **Roll back** installs an
+  earlier one again (settings it knows stay).
+
+The proposal of an update shows what it may do that the installed version may not (or that it
+asks for nothing new), and the code changes line by line.
+
 ## Feed
 
 **Community → Feed** is the information feed: short news for residents.
