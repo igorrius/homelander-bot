@@ -2282,7 +2282,7 @@
     "scope": {
       "read": "Read data, pages and reports (always)",
       "data": "Change site data and upload images",
-      "pages": "Write drafts of site pages and text pages",
+      "pages": "Write drafts of site pages, text pages and news posts",
       "stock": "Set up houses, entrances and premises (deleting needs an admin's approval)",
       "settings": "Change the community's settings: the site's name and texts, residency statuses, turning modules on (turning one off needs an admin's approval)"
     }
