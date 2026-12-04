@@ -30,7 +30,7 @@ var toolScopes = map[string]string{
 	"report_guide": domain.ScopeRead, "report_list": domain.ScopeRead, "report_data": domain.ScopeRead, "report_file": domain.ScopeRead,
 
 	"audit_list": domain.ScopeRead,
-	"feed_list": domain.ScopeRead, "feed_create_draft": domain.ScopePages, "feed_update_draft": domain.ScopePages,
+	"feed_list":  domain.ScopeRead, "feed_create_draft": domain.ScopePages, "feed_update_draft": domain.ScopePages,
 
 	"proposal_list": domain.ScopeRead, "proposal_get": domain.ScopeRead,
 
