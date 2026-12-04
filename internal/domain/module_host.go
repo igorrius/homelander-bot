@@ -15,8 +15,10 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/igorrius/homelander-bot/internal/bus"
 	"github.com/igorrius/homelander-bot/internal/modrt"
 	"github.com/igorrius/homelander-bot/internal/obs"
+	"github.com/igorrius/homelander-bot/internal/storage"
 )
 
 // Host API v1 guards.
@@ -509,6 +511,11 @@ func (run *moduleRun) busPublish(ctx context.Context, args []json.RawMessage) (j
 	n, err := run.rt.deliver(ctx, ModuleEventBus+topic, map[string]any{"topic": topic, "payload": payload, "publisher": run.mod.Code}, hops, "")
 	if err != nil {
 		return nil, err
+	}
+	if t.Visibility == TopicResidents && run.rt.Bus != nil {
+		e := ModuleTopicEvent{Topic: topic, Module: run.mod.Code, Payload: payload, At: run.rt.Now().UTC()}
+		b := run.rt.Bus
+		storage.AfterCommit(ctx, func() { bus.Publish(b, e) })
 	}
 	return ok(map[string]int{"delivered": n})
 }

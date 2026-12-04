@@ -27,6 +27,9 @@ type ServiceAccount struct {
 	ExpiresAt   *time.Time
 	LastUsedAt  *time.Time
 	RevokedAt   *time.Time
+	// UserID makes it a resident's personal token: it reads what the
+	// resident sees and works while they may (CanReadResidents).
+	UserID *int64
 }
 
 // Active reports whether the token still works at now.
@@ -48,12 +51,18 @@ type ServiceAccountRepo interface {
 
 // Service account tokens and scopes.
 const (
-	ServiceTokenPrefix = "hl_svc_"
-	ScopeHookPrefix    = "hook:"
-	serviceNameMax     = 80
-	serviceNoteMax     = 500
-	serviceScopesMax   = 50
-	serviceTouchEvery  = time.Minute
+	ServiceTokenPrefix  = "hl_svc_"
+	PersonalTokenPrefix = "hl_usr_"
+	ScopeHookPrefix     = "hook:"
+	// ScopeReadPrefix lets a service account read one data item at /api/v1/ext/data.
+	ScopeReadPrefix = "read:"
+	// ScopeTopicPrefix lets a service account follow one residents topic at /api/v1/ext/events.
+	ScopeTopicPrefix  = "topic:"
+	personalMax       = 5
+	serviceNameMax    = 80
+	serviceNoteMax    = 500
+	serviceScopesMax  = 50
+	serviceTouchEvery = time.Minute
 )
 
 // Audit actions of service accounts; the target is "service:<id>".
@@ -61,10 +70,19 @@ const (
 	ActServiceCreated = "service.created"
 	ActServiceUpdated = "service.updated"
 	ActServiceRevoked = "service.revoked"
+	// A resident's personal token; the target is "user:<id>".
+	ActUserTokenCreated = "user.token_created"
+	ActUserTokenRevoked = "user.token_revoked"
 )
 
 // HookScope is the scope that lets a service account call a module's webhook.
 func HookScope(module, hook string) string { return ScopeHookPrefix + module + "." + hook }
+
+// ReadScope lets a service account read a data item.
+func ReadScope(key string) string { return ScopeReadPrefix + key }
+
+// TopicScope lets a service account follow a residents topic.
+func TopicScope(topic string) string { return ScopeTopicPrefix + topic }
 
 // ServiceTarget is the audit target of a service account.
 func ServiceTarget(id int64) string { return "service:" + strconv.FormatInt(id, 10) }
@@ -91,6 +109,74 @@ type ServiceHook struct {
 type ServiceAccountService struct {
 	R   Repos
 	Now func() time.Time
+	// Data serves the external read API; nil serves none.
+	Data *DataService
+}
+
+// ServiceKey is a data item a service account may be allowed to read.
+type ServiceKey struct {
+	Key        string
+	Visibility Visibility
+	Scope      string
+}
+
+// ServiceTopic is a residents topic of an installed module.
+type ServiceTopic struct {
+	Topic      string
+	Module     string
+	ModuleName map[string]string
+	Scope      string
+}
+
+// ServiceOptions are the scopes an admin can give a service account.
+type ServiceOptions struct {
+	Hooks  []ServiceHook
+	Keys   []ServiceKey
+	Topics []ServiceTopic
+}
+
+// Topics lists the topics installed modules let residents follow.
+func (s *ServiceAccountService) Topics(ctx context.Context) ([]ServiceTopic, error) {
+	mods, err := s.R.InstalledModules.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []ServiceTopic{}
+	for _, m := range mods {
+		for _, t := range m.Manifest.Publishes {
+			if t.Visibility == TopicResidents {
+				out = append(out, ServiceTopic{Topic: t.Topic, Module: m.Code, ModuleName: m.Manifest.Name, Scope: TopicScope(t.Topic)})
+			}
+		}
+	}
+	return out, nil
+}
+
+// Options lists what can be granted: webhooks, data items and residents topics.
+func (s *ServiceAccountService) Options(ctx context.Context) (ServiceOptions, error) {
+	var o ServiceOptions
+	var err error
+	if o.Hooks, err = s.Hooks(ctx); err != nil {
+		return o, err
+	}
+	if o.Topics, err = s.Topics(ctx); err != nil {
+		return o, err
+	}
+	items, err := s.R.Data.List(ctx)
+	if err != nil {
+		return o, err
+	}
+	o.Keys = make([]ServiceKey, 0, len(items))
+	for _, it := range items {
+		o.Keys = append(o.Keys, ServiceKey{Key: it.Key, Visibility: it.Visibility, Scope: ReadScope(it.Key)})
+	}
+	return o, nil
+}
+
+func (o ServiceOptions) has(scope string) bool {
+	return slices.ContainsFunc(o.Hooks, func(h ServiceHook) bool { return h.Scope == scope }) ||
+		slices.ContainsFunc(o.Keys, func(k ServiceKey) bool { return k.Scope == scope }) ||
+		slices.ContainsFunc(o.Topics, func(t ServiceTopic) bool { return t.Scope == scope })
 }
 
 // Hooks lists the webhooks of the installed modules that listen to them.
@@ -111,9 +197,13 @@ func (s *ServiceAccountService) Hooks(ctx context.Context) ([]ServiceHook, error
 	return out, nil
 }
 
-// List returns every service account, revoked ones too.
+// List returns every service account, revoked ones too; not residents' personal tokens.
 func (s *ServiceAccountService) List(ctx context.Context) ([]ServiceAccount, error) {
-	return s.R.ServiceAccounts.List(ctx)
+	all, err := s.R.ServiceAccounts.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(a ServiceAccount) bool { return a.UserID != nil }), nil
 }
 
 func (s *ServiceAccountService) check(ctx context.Context, in *ServiceAccountInput, self int64) error {
@@ -129,13 +219,13 @@ func (s *ServiceAccountService) check(ctx context.Context, in *ServiceAccountInp
 	if in.ExpiresAt != nil && !in.ExpiresAt.After(s.Now()) {
 		v.add("expiresAt", "past")
 	}
-	hooks, err := s.Hooks(ctx)
+	opts, err := s.Options(ctx)
 	if err != nil {
 		return err
 	}
 	scopes := []string{}
 	for _, sc := range in.Scopes {
-		if !slices.ContainsFunc(hooks, func(h ServiceHook) bool { return h.Scope == sc }) {
+		if !opts.has(sc) {
 			v.add("scopes", "invalid")
 			continue
 		}
@@ -152,7 +242,7 @@ func (s *ServiceAccountService) check(ctx context.Context, in *ServiceAccountInp
 	}
 	in.Scopes = scopes
 	if in.Name != "" {
-		all, err := s.R.ServiceAccounts.List(ctx)
+		all, err := s.List(ctx)
 		if err != nil {
 			return err
 		}
@@ -204,7 +294,7 @@ func (s *ServiceAccountService) Update(ctx context.Context, id int64, in Service
 		if acc, err = s.R.ServiceAccounts.Get(ctx, id); err != nil {
 			return err
 		}
-		if acc.RevokedAt != nil {
+		if acc.RevokedAt != nil || acc.UserID != nil {
 			return ErrNotFound
 		}
 		if err := s.check(ctx, &in, id); err != nil {
@@ -228,6 +318,9 @@ func (s *ServiceAccountService) Revoke(ctx context.Context, id int64, a Actor) e
 		if err != nil {
 			return err
 		}
+		if acc.UserID != nil {
+			return ErrNotFound
+		}
 		if acc.RevokedAt != nil {
 			return nil
 		}
@@ -241,7 +334,7 @@ func (s *ServiceAccountService) Revoke(ctx context.Context, id int64, a Actor) e
 // Authenticate returns the active service account of a token, or
 // ErrUnauthorized, and notes when it was last used.
 func (s *ServiceAccountService) Authenticate(ctx context.Context, token string) (ServiceAccount, error) {
-	if !strings.HasPrefix(token, ServiceTokenPrefix) {
+	if !strings.HasPrefix(token, ServiceTokenPrefix) && !strings.HasPrefix(token, PersonalTokenPrefix) {
 		return ServiceAccount{}, ErrUnauthorized
 	}
 	acc, err := s.R.ServiceAccounts.GetByHash(ctx, hashToken(token))
@@ -254,6 +347,16 @@ func (s *ServiceAccountService) Authenticate(ctx context.Context, token string) 
 	now := s.Now()
 	if !acc.Active(now) {
 		return ServiceAccount{}, ErrUnauthorized
+	}
+	if acc.UserID != nil {
+		// A personal token works only while its resident may read residents data.
+		u, err := s.R.Users.Get(ctx, *acc.UserID)
+		if errors.Is(err, ErrNotFound) || (err == nil && !CanReadResidents(u)) {
+			return ServiceAccount{}, ErrUnauthorized
+		}
+		if err != nil {
+			return ServiceAccount{}, err
+		}
 	}
 	if acc.LastUsedAt == nil || now.Sub(*acc.LastUsedAt) >= serviceTouchEvery {
 		if err := s.R.ServiceAccounts.Touch(ctx, acc.ID, now); err != nil {

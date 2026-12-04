@@ -6,7 +6,7 @@ export interface ServiceAccount {
   id: number
   name: string
   note: string
-  /** What it may call: "hook:<module>.<webhook>". */
+  /** What it may do: "hook:<module>.<webhook>", "read:<key>", "topic:<topic>". */
   scopes: string[]
   /** The token's first characters, to tell tokens apart. */
   tokenPrefix: string
@@ -28,9 +28,28 @@ export interface ServiceHook {
   schema: Record<string, string>
 }
 
+/** A data item a service account may be allowed to read. */
+export interface ServiceKey {
+  key: string
+  visibility: string
+  scope: string
+}
+
+/** A topic an installed module lets residents follow. */
+export interface ServiceTopic {
+  topic: string
+  module: string
+  moduleName: Record<string, string>
+  scope: string
+}
+
 export interface ServiceAccountsView {
   accounts: ServiceAccount[]
   hooks: ServiceHook[]
+  keys: ServiceKey[]
+  topics: ServiceTopic[]
+  /** Where the external read API is: /api/v1/ext/. */
+  extPath: string
   /** Where webhooks are called: /api/v1/hooks/. */
   hooksPath: string
 }

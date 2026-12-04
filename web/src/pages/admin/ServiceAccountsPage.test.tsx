@@ -16,7 +16,10 @@ function view(accounts: ServiceAccount[] = [meter]): ServiceAccountsView {
   return {
     accounts,
     hooks: [{ module: 'power', moduleName: { uk: 'Світло' }, hook: 'meter', scope: 'hook:power.meter', schema: { on: 'bool' } }],
+    keys: [{ key: 'board', visibility: 'admins', scope: 'read:board' }],
+    topics: [{ topic: 'power.state', module: 'power', moduleName: { uk: 'Світло' }, scope: 'topic:power.state' }],
     hooksPath: '/api/v1/hooks/',
+    extPath: '/api/v1/ext/',
   }
 }
 
@@ -44,9 +47,10 @@ describe('ServiceAccountsPage', () => {
     await user.click(await screen.findByRole('button', { name: uk.admin.services.add }))
     await user.type(await screen.findByLabelText(uk.admin.services.name, { exact: false }), 'Лічильник у щитовій')
     await user.click(screen.getByLabelText('Світло › meter'))
+    await user.click(screen.getByLabelText('Світло › power.state'))
     await user.click(screen.getByRole('button', { name: uk.admin.services.create }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/service-accounts')[0]?.body).toEqual(
-      { name: 'Лічильник у щитовій', note: '', scopes: ['hook:power.meter'], expiresAt: null }))
+      { name: 'Лічильник у щитовій', note: '', scopes: ['hook:power.meter', 'topic:power.state'], expiresAt: null }))
     expect(await screen.findByTestId('service-token')).toHaveTextContent('hl_svc_AbCdEfGh')
     expect(screen.getByText(/\/api\/v1\/hooks\/power\/meter/)).toBeInTheDocument()
   })

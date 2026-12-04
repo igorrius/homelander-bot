@@ -26,7 +26,11 @@ func permissionsOf(m ModuleManifest) ModulePermissions {
 		p.Messages = append(p.Messages, "send")
 	}
 	for _, t := range m.Publishes {
-		p.Publishes = append(p.Publishes, t.Topic)
+		if t.Visibility != "" {
+			p.Publishes = append(p.Publishes, t.Topic+" ("+t.Visibility+")")
+		} else {
+			p.Publishes = append(p.Publishes, t.Topic)
+		}
 	}
 	for _, w := range m.Webhooks {
 		p.Webhooks = append(p.Webhooks, w.Name)

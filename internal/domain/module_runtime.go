@@ -18,6 +18,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/igorrius/homelander-bot/internal/bus"
 	"github.com/igorrius/homelander-bot/internal/modrt"
 	"github.com/igorrius/homelander-bot/internal/obs"
 	"github.com/igorrius/homelander-bot/internal/storage"
@@ -38,7 +39,10 @@ type ModuleRuntime struct {
 	Data     *DataService
 	Modules  *ModuleService // the built-in modules, whose codes are taken
 	Notifier *Notifier      // nil: admins are not told about a pause
-	I18n     Translator
+	// Bus gets a ModuleTopicEvent for each event on a topic residents may
+	// follow, once the run is saved; nil: none.
+	Bus  *bus.Bus
+	I18n Translator
 	// DefaultLocale is the site's language, for admins without one.
 	DefaultLocale func(ctx context.Context) string
 	PublicURL     string

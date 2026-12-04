@@ -187,6 +187,10 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	bus.Subscribe(events, "modules-data", moduleRuntime.OnDataChanged)
 	bus.Subscribe(events, "modules-group", moduleRuntime.OnGroupEvent)
+	// Topics residents may follow go out at /api/v1/ext/events.
+	extEvents := &domain.EventHub{}
+	moduleRuntime.Bus = events
+	bus.Subscribe(events, "ext-events", extEvents.Publish)
 	packs, err := privacy.Builtin()
 	if err != nil {
 		return fmt.Errorf("privacy packs: %w", err)
@@ -330,7 +334,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		CommunityReports: communityReports, ReportCards: reportCards,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
-		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now}}
+		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data}, Events: extEvents}
 	httpapi.RegisterPublic(server, api)
 	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)

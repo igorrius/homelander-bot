@@ -130,3 +130,22 @@ and the consents you gave, with their texts. There you can:
 - **Download my data**: everything the community keeps about you, as a file.
 
 `/privacy` in the bot shows the same.
+
+## API tokens {#api-tokens}
+
+**API tokens** (in the profile card) let your own system, such as Home Assistant, read the house's
+data that you see in the cabinet and follow the events modules open to residents (the power state,
+say). A token cannot change anything.
+
+- **New token**: give it a name ("Home Assistant") and, if you like, a date it stops working. The
+  token is shown once: copy it into your system. If it is lost, revoke it and make another.
+- Your system sends it as `Authorization: Bearer <token>` to:
+  - `GET /api/v1/ext/data`: every item you may read;
+  - `GET /api/v1/ext/data/<key>`: one item, with an `ETag` (send it back as `If-None-Match` and an
+    unchanged item is answered `304`);
+  - `GET /api/v1/ext/events?topics=<topic>,…`: a stream of module events (Server-Sent Events); without
+    `topics`, every topic open to residents.
+- At most 60 requests a minute per token and 3 open streams; past that the answer is `429` with
+  `Retry-After`.
+- Only residents get tokens, and at most five at a time. A token stops working when it is revoked,
+  when its date passes, or when your account is turned off or you stop being a resident.
