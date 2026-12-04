@@ -19,9 +19,9 @@ const region = "europe-west4-drams3a";
 // - "image": a published release from ghcr.io (recommended for a new community; docs/upgrading.md);
 // - "github": builds every merge to main from the repository (follows development).
 const source: "image" | "github" = "github";
-// With source "image": the release to run, e.g. "0.3.1". Railway then installs newer patches of
+// With source "image": the release to run, e.g. "0.4.1". Railway then installs newer patches of
 // the same minor line by itself; change this to move to a new minor.
-const imageTag = "0.3.0";
+const imageTag = "0.4.0";
 
 export default defineRailway(() => {
   // The SQLite database. Never remove it from this file: Railway would delete the data.
