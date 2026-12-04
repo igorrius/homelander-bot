@@ -54,7 +54,8 @@ var _ storage.TxRunner = DB{}
 type txKey struct{}
 
 // InTx runs fn in a transaction stored in ctx. A nested call joins the outer
-// transaction.
+// transaction. Functions given to storage.AfterCommit run after the outermost
+// commit.
 func (d DB) InTx(ctx context.Context, fn func(ctx context.Context) error) (err error) {
 	if _, ok := ctx.Value(txKey{}).(*sql.Tx); ok {
 		return fn(ctx)
@@ -63,6 +64,7 @@ func (d DB) InTx(ctx context.Context, fn func(ctx context.Context) error) (err e
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
+	ctx, committed := storage.WithCommitHooks(ctx)
 	defer func() {
 		if p := recover(); p != nil {
 			_ = tx.Rollback()
@@ -76,6 +78,7 @@ func (d DB) InTx(ctx context.Context, fn func(ctx context.Context) error) (err e
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit transaction: %w", err)
 	}
+	committed()
 	return nil
 }
 

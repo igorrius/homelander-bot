@@ -5,6 +5,7 @@ go 1.27
 require (
 	filippo.io/age v1.3.2
 	github.com/PaulSonOfLars/gotgbot/v2 v2.0.0-rc.37
+	github.com/igorrius/go-vein v0.1.2
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/nicksnyder/go-i18n/v2 v2.7.0

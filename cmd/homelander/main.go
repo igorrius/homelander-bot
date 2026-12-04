@@ -21,6 +21,7 @@ import (
 
 	"github.com/igorrius/homelander-bot/internal/backup"
 	"github.com/igorrius/homelander-bot/internal/buildinfo"
+	"github.com/igorrius/homelander-bot/internal/bus"
 	"github.com/igorrius/homelander-bot/internal/config"
 	"github.com/igorrius/homelander-bot/internal/docstore"
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -109,6 +110,15 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 
 	repos := sqlite.NewRepos(db)
 	now := domain.SystemClock
+	// The core's event bus: what happens (a group message, a data change) is
+	// published once and every subscriber gets it. Closed before the database,
+	// so subscribers finish what is queued.
+	events := bus.New(log)
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		events.Close(ctx)
+	}()
 	limits := ratelimit.New(now)
 	siteLocale := func(ctx context.Context) string {
 		if s, err := repos.Site.Get(ctx); err == nil && s.DefaultLocale != "" {
@@ -122,7 +132,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Secret: cfg.AppSecret, Notifier: notifier, I18n: tr, PublicURL: cfg.PublicURL.String(), DefaultLocale: siteLocale}
 	labels := &domain.LabelService{R: repos, Now: now}
 	catalog := &domain.CatalogService{R: repos, Now: now, Locales: config.SupportedLocales, DefaultLocale: cfg.DefaultLocale}
-	data := &domain.DataService{R: repos, Now: now, Limits: limits, Locales: config.SupportedLocales, Secret: cfg.AppSecret}
+	data := &domain.DataService{R: repos, Now: now, Limits: limits, Locales: config.SupportedLocales, Secret: cfg.AppSecret, Bus: events}
 	stock := &domain.StockService{R: repos, Now: now, Data: data}
 	catalog.HousesChanged = stock.Refresh
 	pages := &domain.PageService{R: repos, Now: now, Secret: cfg.AppSecret}
@@ -180,7 +190,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	messengers := domain.Messengers{}
 	chats := &domain.ChatService{R: repos, Now: now, Messengers: messengers, Log: log, LeaveGrace: leaveGrace}
 	penaltySink := &domain.PenaltySink{S: penalties, Log: log}
-	bot, err := telegram.NewWithLocales(tgAPI, auth, chats, telegram.EventSink{Sink: penaltySink}, tr, config.SupportedLocales, cfg.PublicURL.String(), log)
+	bus.Subscribe(events, "penalties", penaltySink.OnGroupEvent)
+	bot, err := telegram.NewWithLocales(tgAPI, auth, chats, telegram.EventSink{Sink: domain.GroupPublisher{Bus: events}}, tr,
+		config.SupportedLocales, cfg.PublicURL.String(), log)
 	if err != nil {
 		return err
 	}
