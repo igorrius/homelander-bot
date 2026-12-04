@@ -18,8 +18,10 @@ type cardPlaceDTO struct {
 }
 
 type cardPreviewDTO struct {
-	LabelIDs []int64        `json:"labelIds"`
-	Places   []cardPlaceDTO `json:"places"`
+	LabelIDs []int64 `json:"labelIds"`
+	// Places are the chats and topics; People counts the people who get the card privately, without their names.
+	Places []cardPlaceDTO `json:"places"`
+	People int            `json:"people"`
 	// Cards is how many of the places have the report's card already: posting replaces it there.
 	Cards int `json:"cards"`
 }
@@ -76,6 +78,10 @@ func (h handlerCtx) reportCardPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	out := cardPreviewDTO{LabelIDs: pv.Labels, Places: make([]cardPlaceDTO, 0, len(pv.Places)), Cards: pv.Cards}
 	for _, p := range pv.Places {
+		if p.User != 0 {
+			out.People++
+			continue
+		}
 		out.Places = append(out.Places, cardPlaceDTO{Title: p.Title})
 	}
 	WriteJSON(w, http.StatusOK, out)

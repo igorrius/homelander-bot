@@ -178,7 +178,7 @@ func (s *ReportCards) build(ctx context.Context, sub cardSubject, level ReportLe
 type CardPreview struct {
 	// Labels are the labels whose chats get the card.
 	Labels []int64
-	// Places are the chats and topics it reaches now.
+	// Places are the chats, topics and people it reaches now.
 	Places []ChatPlace
 	// Cards is how many of them have the report's card already: it is replaced there.
 	Cards int
@@ -194,7 +194,7 @@ func (s *ReportCards) Preview(ctx context.Context, kind ReportKind, id int64, pi
 	if out.Labels == nil {
 		out.Labels = []int64{}
 	}
-	if out.Places, err = s.Notifier.LabelChatPlaces(ctx, sub.labels); err != nil {
+	if out.Places, err = s.Notifier.LabelPlaces(ctx, sub.labels); err != nil {
 		return out, err
 	}
 	if out.Places == nil {
@@ -230,7 +230,7 @@ func (s *ReportCards) Post(ctx context.Context, kind ReportKind, id int64, picke
 	if len(sub.labels) == 0 {
 		return CardPosted{}, &ValidationError{Fields: map[string]string{"labelIds": "required"}}
 	}
-	places, err := s.Notifier.LabelChatPlaces(ctx, sub.labels)
+	places, err := s.Notifier.LabelPlaces(ctx, sub.labels)
 	if err != nil {
 		return CardPosted{}, err
 	}
@@ -297,6 +297,9 @@ func (s *ReportCards) auditTarget(kind ReportKind, id int64) string {
 // queueCard queues the card for one place: it updates a row of the report still waiting there (an earlier posting
 // not sent yet), edits the card recorded there, or sends a new one. It reports whether an earlier card is replaced.
 func (s *ReportCards) queueCard(ctx context.Context, origin string, p ChatPlace, msg OutMessage, rows []OutboxItem, oldFiles *[]int64) (bool, error) {
+	if p.User != 0 {
+		msg.Pin = false // a card is pinned in chats, not in a person's chat with the bot
+	}
 	waiting := false
 	for _, r := range rows {
 		if r.State != OutboxPending || r.Msg.Unpin != "" || r.Messenger != p.Messenger || r.To != p.To {

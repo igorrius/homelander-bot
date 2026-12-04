@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 
 const render = (ui: ReactElement) => ({ ...renderWithProviders(ui), user: userEvent.setup() })
-const preview = (over: object = {}) => ({ labelIds: [3], places: [{ title: 'Двір' }, { title: 'Будинок 1 › Оголошення' }], cards: 0, ...over })
+const preview = (over: object = {}) => ({ labelIds: [3], places: [{ title: 'Двір' }, { title: 'Будинок 1 › Оголошення' }], people: 0, cards: 0, ...over })
 const fill = (s: string, count: number) => s.replace('{{count}}', String(count))
 
 describe('Post to chats', () => {
@@ -69,6 +69,16 @@ describe('Post to chats', () => {
     await b.user.click(screen.getByRole('button', { name: uk.reports.post.button }))
     expect(await screen.findByTestId('report-post-refusal')).toHaveTextContent(uk.reports.post.noChats)
     b.unmount()
+
+    // A label on people only, such as "admins": no chat, yet the card has somewhere to go.
+    mockApi({ 'GET /p/post': { body: preview({ places: [], people: 2 }) } })
+    const pp = render(<PostToChats base="/p/post" />)
+    await pp.user.click(screen.getByRole('button', { name: uk.reports.post.button }))
+    expect(await screen.findByTestId('report-post-people')).toHaveTextContent(fill(uk.reports.post.people, 2))
+    expect(screen.queryByTestId('report-post-places')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('report-post-refusal')).not.toBeInTheDocument()
+    expect(screen.getByTestId('report-post-confirm')).toBeEnabled()
+    pp.unmount()
 
     mockApi({ 'GET /c/post': { body: preview() }, 'POST /c/post': { status: 503, body: { error: { code: 'report_busy' } } } })
     const c = render(<PostToChats base="/c/post" />)
