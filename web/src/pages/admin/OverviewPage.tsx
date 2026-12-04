@@ -5,6 +5,7 @@ import {
   IconHourglass,
   IconInbox,
   IconLayoutDashboard,
+  IconRobot,
   IconUserCheck,
   type Icon,
 } from '@tabler/icons-react'
@@ -152,6 +153,13 @@ export function OverviewPage() {
       <LocalAddressWarning />
       <SetupChecklist />
       <BackupWarning />
+      {!!s?.pendingProposals && (
+        <Alert color="blue" variant="light" icon={<IconRobot size={20} />} title={t('admin.overview.proposals.title', { count: s.pendingProposals })}>
+          <Anchor component={Link} to="/admin/proposals" size="sm">
+            {t('admin.overview.proposals.open')}
+          </Anchor>
+        </Alert>
+      )}
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Stat to="/admin/applications" icon={IconInbox} color="teal" label={t('admin.overview.stats.pending')} value={s?.pendingApplications} />
         <Stat to="/admin/users?status=awaiting_activation" icon={IconHourglass} color="yellow" label={t('admin.overview.stats.awaiting')} value={s?.awaitingActivation} />

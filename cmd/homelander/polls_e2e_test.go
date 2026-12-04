@@ -43,7 +43,9 @@ func (f *fakeTelegram) pressWhenThere(t *testing.T, chat int64, label string, fr
 // waitEdit waits for an edit of a message in chat to a text matching re.
 func (f *fakeTelegram) waitEdit(t *testing.T, chat int64, re *regexp.Regexp) {
 	t.Helper()
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+	// 30 s: an edit can follow a report card the bot draws first (a PNG), which
+	// under -race with the whole suite running in parallel takes well over 10 s.
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		f.mu.Lock()
 		for _, e := range f.edits {
 			if e.chat == chat && re.MatchString(e.text) {

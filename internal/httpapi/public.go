@@ -37,8 +37,10 @@ type API struct {
 	Privacy *domain.PrivacyService
 	Backups *domain.BackupService
 	// Reports draws reports; one per server.
-	Reports   ReportRenderer
-	MCPAuth   *domain.McpAuthService
+	Reports ReportRenderer
+	MCPAuth *domain.McpAuthService
+	// Proposals are the changes agents asked for; nil serves none of it.
+	Proposals *domain.ProposalService
 	Limits    *ratelimit.Limiter // nil disables the OAuth endpoint limits
 	Messenger domain.Messenger
 	// Updates tells admins about a newer release; nil when this build never checks.

@@ -49,6 +49,8 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/pages/:id', page: 'guide/site', anchor: 'your-own-site' },
   { path: '/admin/data', page: 'guide/site', anchor: 'the-data-space' },
   { path: '/admin/data/:key', page: 'guide/site', anchor: 'the-data-space' },
+  { path: '/admin/proposals', page: 'mcp', anchor: 'proposals' },
+  { path: '/admin/proposals/:id', page: 'mcp', anchor: 'proposals' },
   { path: '/admin/modules', page: 'guide/modules' },
   { path: '/admin/modules/feed', page: 'guide/modules', anchor: 'feed' },
   { path: '/admin/modules/feed/posts/:id', page: 'guide/modules', anchor: 'feed' },

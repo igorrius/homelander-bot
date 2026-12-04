@@ -122,3 +122,44 @@ func TestMCPScopes(t *testing.T) {
 		t.Errorf("after narrowing, tools = %v", names)
 	}
 }
+
+// TestMCPProposals: an agent widens an item's visibility and changes its value
+// in one data_set_value; the value changes at once, the visibility waits. The
+// agent sees its proposals, not another agent's.
+func TestMCPProposals(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(e.access)
+	ok(t, s, "data_set_value", map[string]any{"key": "house.note", "value_type": "text", "value": "a"})
+	out := ok(t, s, "data_set_value", map[string]any{"key": "house.note", "value": "b", "visibility": "public", "note": "home page"})
+	prop, _ := out["proposal"].(map[string]any)
+	if out["value"] != "b" || out["visibility"] != "admins" || prop == nil || prop["status"] != "pending" {
+		t.Fatalf("data_set_value = %v", out)
+	}
+	// Narrowing and keeping stay direct.
+	if out := ok(t, s, "data_set_value", map[string]any{"key": "house.note", "value": "c", "visibility": "admins"}); out["proposal"] != nil {
+		t.Errorf("same visibility made a proposal: %v", out)
+	}
+	list := ok(t, s, "proposal_list", map[string]any{"status": "pending"})
+	if list["total"] != float64(1) {
+		t.Fatalf("proposal_list = %v", list)
+	}
+	got := ok(t, s, "proposal_get", map[string]any{"id": prop["id"]})
+	if got["kind"] != domain.ProposalDataVisibility || got["note"] != "home page" || got["preview"].(map[string]any)["to"] != "public" {
+		t.Errorf("proposal_get = %v", got)
+	}
+	// Another agent of the same admin does not see it.
+	other := e.session(e.token(e.admin))
+	if l := ok(t, other, "proposal_list", nil); l["total"] != float64(0) {
+		t.Errorf("other agent's list = %v", l)
+	}
+	if res := call(t, other, "proposal_get", map[string]any{"id": prop["id"]}); !res.IsError {
+		t.Error("other agent read the proposal")
+	}
+	// Rejected: the agent reads the comment.
+	if _, err := e.deps.Proposals.Reject(ctx, int64(prop["id"].(float64)), "not yet", domain.Actor{UserID: &e.admin.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ok(t, s, "proposal_get", map[string]any{"id": prop["id"]}); got["status"] != "rejected" || got["comment"] != "not yet" {
+		t.Errorf("after reject = %v", got)
+	}
+}

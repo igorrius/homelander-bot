@@ -46,6 +46,8 @@ import { ModulesPage } from './pages/admin/ModulesPage'
 import { NotificationsPage } from './pages/admin/NotificationsPage'
 import { BackupsPage } from './pages/admin/BackupsPage'
 import { PrivacyPage } from './pages/admin/PrivacyPage'
+import { ProposalPage } from './pages/admin/ProposalPage'
+import { ProposalsPage } from './pages/admin/ProposalsPage'
 import { MyPrivacyPage } from './pages/cabinet/MyPrivacyPage'
 import { OverviewPage } from './pages/admin/OverviewPage'
 import { SiteSection } from './pages/admin/SiteSection'
@@ -116,6 +118,8 @@ export default function App() {
           <Route path="site" element={<SiteSection />} />
           <Route path="data" element={<DataPage />} />
           <Route path="data/:key" element={<DataItemPage />} />
+          <Route path="proposals" element={<ProposalsPage />} />
+          <Route path="proposals/:id" element={<ProposalPage />} />
           <Route path="pages" element={<Navigate to="/admin/site?tab=pages" replace />} />
           <Route path="pages/:id" element={<PagePreviewPage />} />
           <Route path="modules" element={<ModulesPage />} />

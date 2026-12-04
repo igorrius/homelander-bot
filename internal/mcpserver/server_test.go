@@ -86,6 +86,7 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 		PublicURL: pubURL,
 		Now:       c.Now,
 	}
+	e.deps.Proposals = &domain.ProposalService{R: r, Now: c.Now, Kinds: domain.DataProposalKinds(e.deps.Data, nil), PublicURL: pubURL}
 	modules := &domain.ModuleService{R: r, Now: c.Now}
 	e.deps.SimplePages = &domain.SimplePageService{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data, Locales: []string{"uk", "en"},
 		DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: pubURL}
@@ -101,6 +102,18 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	gs, _ := auth.Grants(ctx, e.admin.ID)
 	e.grant = gs[0]
 	return e
+}
+
+// applyProposal applies proposal id as the admin, on the preview stored now.
+func (e *env) applyProposal(id int64) {
+	e.t.Helper()
+	p, err := e.deps.Proposals.Get(ctx, id)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if _, err := e.deps.Proposals.Apply(ctx, id, domain.PreviewHash(p.Preview), domain.Actor{UserID: &e.admin.ID}); err != nil {
+		e.t.Fatal(err)
+	}
 }
 
 func (e *env) mkUser(phone string, mod func(*domain.User)) domain.User {
@@ -291,9 +304,13 @@ func TestMCPTables(t *testing.T) {
 	ok(t, s, "data_rows_delete", map[string]any{"key": "contacts", "ids": []any{first["id"]}})
 	ok(t, s, "data_update_table_columns", map[string]any{"key": "contacts", "columns": []map[string]any{
 		{"name": "name", "label": "Name", "type": "text"}}})
-	if out := ok(t, s, "data_set_visibility", map[string]any{"key": "contacts", "visibility": "residents"}); out["visibility"] != "residents" {
-		t.Errorf("set visibility = %v", out)
+	// Widening is a proposal: nothing changes until an admin applies it.
+	out = ok(t, s, "data_set_visibility", map[string]any{"key": "contacts", "visibility": "residents", "note": "for the site"})
+	prop, _ := out["proposal"].(map[string]any)
+	if out["visibility"] != "admins" || prop["status"] != "pending" || !strings.HasPrefix(prop["admin_url"].(string), pubURL+"/admin/proposals/") {
+		t.Fatalf("set visibility = %v", out)
 	}
+	e.applyProposal(int64(prop["id"].(float64)))
 	res := call(t, s, "data_set_visibility", map[string]any{"key": "contacts", "visibility": "everyone"})
 	if !res.IsError || !strings.Contains(text(res), "visibility: invalid") {
 		t.Errorf("bad visibility = %v %q", res.IsError, text(res))
@@ -307,7 +324,14 @@ func TestMCPTables(t *testing.T) {
 	if it["key"] != "contacts" || it["row_count"] != float64(1) || it["visibility"] != "residents" || len(it["columns"].([]any)) != 1 {
 		t.Errorf("catalog item = %v", it)
 	}
-	ok(t, s, "data_delete", map[string]any{"key": "contacts"})
+	del := ok(t, s, "data_delete", map[string]any{"key": "contacts"})["proposal"].(map[string]any)
+	if cat := ok(t, s, "data_catalog", nil); len(cat["items"].([]any)) != 1 {
+		t.Errorf("a proposed delete deleted: %v", cat)
+	}
+	e.applyProposal(int64(del["id"].(float64)))
+	if got := ok(t, s, "proposal_get", map[string]any{"id": del["id"]}); got["status"] != "applied" || got["result"] == nil {
+		t.Errorf("proposal_get = %v", got)
+	}
 	if cat := ok(t, s, "data_catalog", nil); len(cat["items"].([]any)) != 0 {
 		t.Errorf("after delete = %v", cat)
 	}
@@ -552,7 +576,7 @@ func TestMCPModuleOwnedItem(t *testing.T) {
 			t.Errorf("%s = %v %q", name, res.IsError, text(res))
 		}
 	}
-	if out := ok(t, s, "data_set_visibility", map[string]any{"key": "feed.posts", "visibility": "public"}); out["visibility"] != "public" {
+	if out := ok(t, s, "data_set_visibility", map[string]any{"key": "feed.posts", "visibility": "admins"}); out["visibility"] != "admins" {
 		t.Errorf("visibility = %v", out)
 	}
 	res := call(t, s, "data_set_value", map[string]any{"key": "feed.mine", "value_type": "text", "value": "x"})

@@ -289,6 +289,8 @@ export interface Summary {
   update?: { version: string; url: string } | null
   /** Ownership records and powers of attorney waiting for a check (0 while the property module is off). */
   pendingProperty?: number
+  /** Changes AI agents proposed that wait for an admin. */
+  pendingProposals?: number
 }
 
 export type ChatState = 'new' | 'accepted' | 'left'

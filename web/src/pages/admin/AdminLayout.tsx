@@ -24,6 +24,7 @@ import {
   IconMoon,
   IconNews,
   IconPuzzle,
+  IconRobot,
   IconShieldLock,
   IconSun,
   IconTags,
@@ -73,6 +74,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
   const projectsOn = useModuleEnabled('projects') === true
   const propertyOn = useModuleEnabled('property') === true
   const pendingProperty = summary.data?.pendingProperty ?? 0
+  const pendingProposals = summary.data?.pendingProposals ?? 0
   const groups: NavGroup[] = [
     { items: [{ to: '/admin', icon: IconLayoutDashboard, label: t('admin.nav.overview'), exact: true }] },
     {
@@ -101,6 +103,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
       items: [
         { to: '/admin/site', icon: IconWorld, label: t('admin.nav.site'), also: '/admin/pages' },
         { to: '/admin/data', icon: IconDatabase, label: t('admin.nav.data') },
+        { to: '/admin/proposals', icon: IconRobot, label: t('admin.nav.proposals'), badge: pendingProposals },
         { to: '/admin/modules', icon: IconPuzzle, label: t('admin.nav.modules'), exact: true },
         { to: '/admin/notifications', icon: IconBell, label: t('admin.nav.notifications') },
         { to: '/admin/privacy', icon: IconShieldLock, label: t('admin.nav.privacy') },
