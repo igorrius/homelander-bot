@@ -17,6 +17,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.opentelemetry.io/otel/metric"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
@@ -46,9 +47,13 @@ type Deps struct {
 	Proposals *domain.ProposalService
 	// Reports and Render serve the report tools (both set, or none of them).
 	// Audit serves audit_list (nil: no audit tool).
-	Audit     domain.AuditRepo
-	Reports   *domain.ReportLibrary
-	Render    ReportRenderer
+	Audit   domain.AuditRepo
+	Reports *domain.ReportLibrary
+	Render  ReportRenderer
+	// Health serves system_health (nil: not offered).
+	Health Health
+	// Meter records tool calls (nil: nothing is recorded).
+	Meter     metric.Meter
 	Limits    *ratelimit.Limiter
 	PublicURL string
 	Now       domain.Clock
@@ -82,6 +87,7 @@ func New(d Deps) http.Handler {
 		d.Log = slog.New(slog.DiscardHandler)
 	}
 	t := tools{d}
+	measure := measureTools(d.Meter)
 	build := func() *mcp.Server {
 		s := mcp.NewServer(&mcp.Implementation{Name: "homelander", Title: "Homelander", Version: "1"},
 			&mcp.ServerOptions{Instructions: instructions})
@@ -101,12 +107,16 @@ func New(d Deps) http.Handler {
 		}
 		t.addSettings(s)
 		t.addCommunity(s)
+		if d.Health != nil {
+			t.addHealth(s)
+		}
 		if d.Audit != nil {
 			t.addAudit(s)
 		}
 		if d.Feed != nil {
 			t.addFeed(s)
 		}
+		s.AddReceivingMiddleware(measure)
 		return s
 	}
 	ss := &servers{build: build, byKey: map[string]*mcp.Server{}}

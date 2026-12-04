@@ -10,6 +10,7 @@
 | `/polls` | Active residents | Open [polls](polls.md) the person may vote in, each with a button to a fresh ballot. In the menu while the module is on. |
 | `/projects` | Active residents, team members, admins | The [projects](projects.md#in-the-bot) in progress the person can see, each opening the project's card: progress, money while it collects, **I contributed**, and the team's buttons by their ticks. In the menu while the module is on. |
 | `/penalties` | Admins | Active penalties in every chat, up to 20, each with **Lift**. Not in the menu. |
+| `/metrics` | Admins | Homelander's own [metrics](../configuration.md#metrics) over the last minutes as a picture, with a link to the live dashboard. Not in the menu. |
 
 ### Messages the bot sends
 

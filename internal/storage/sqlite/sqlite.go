@@ -9,7 +9,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+
+	"github.com/igorrius/homelander-bot/internal/obs"
 	"github.com/igorrius/homelander-bot/internal/storage"
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
@@ -47,7 +52,51 @@ type Querier interface {
 }
 
 // DB wraps the database and implements storage.TxRunner.
-type DB struct{ *sql.DB }
+type DB struct {
+	*sql.DB
+	// Metrics records transactions; nil records nothing (see Instrument).
+	Metrics *Metrics
+}
+
+// Metrics are the database's instruments.
+type Metrics struct {
+	tx metric.Float64Histogram
+}
+
+// Instrument makes the database's instruments from m: how long
+// transactions take, and how long statements waited for the one connection.
+func Instrument(db *sql.DB, m metric.Meter) *Metrics {
+	m = obs.Meter(m)
+	out := &Metrics{tx: obs.Must(m.Float64Histogram("homelander.db.transaction.duration", metric.WithUnit("s"),
+		metric.WithDescription("Time from the start of a transaction to its commit or rollback."), obs.Seconds))}
+	wait := obs.Must(m.Float64ObservableCounter("homelander.db.connection.wait", metric.WithUnit("s"),
+		metric.WithDescription("Total time statements waited for the database connection (there is one).")))
+	waits := obs.Must(m.Int64ObservableCounter("homelander.db.connection.waits",
+		metric.WithDescription("How many times a statement had to wait for the database connection.")))
+	_, _ = m.RegisterCallback(func(_ context.Context, o metric.Observer) error {
+		st := db.Stats()
+		o.ObserveFloat64(wait, st.WaitDuration.Seconds())
+		o.ObserveInt64(waits, st.WaitCount)
+		return nil
+	}, wait, waits)
+	return out
+}
+
+var (
+	resultCommit   = metric.WithAttributes(attribute.String("result", "commit"))
+	resultRollback = metric.WithAttributes(attribute.String("result", "rollback"))
+)
+
+func (m *Metrics) record(start time.Time, committed bool) {
+	if m == nil {
+		return
+	}
+	opt := resultRollback
+	if committed {
+		opt = resultCommit
+	}
+	m.tx.Record(context.Background(), time.Since(start).Seconds(), opt)
+}
 
 var _ storage.TxRunner = DB{}
 
@@ -60,6 +109,7 @@ func (d DB) InTx(ctx context.Context, fn func(ctx context.Context) error) (err e
 	if _, ok := ctx.Value(txKey{}).(*sql.Tx); ok {
 		return fn(ctx)
 	}
+	start := time.Now()
 	tx, err := d.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
@@ -68,16 +118,20 @@ func (d DB) InTx(ctx context.Context, fn func(ctx context.Context) error) (err e
 	defer func() {
 		if p := recover(); p != nil {
 			_ = tx.Rollback()
+			d.Metrics.record(start, false)
 			panic(p)
 		}
 	}()
 	if err := fn(context.WithValue(ctx, txKey{}, tx)); err != nil {
 		_ = tx.Rollback()
+		d.Metrics.record(start, false)
 		return err
 	}
 	if err := tx.Commit(); err != nil {
+		d.Metrics.record(start, false)
 		return fmt.Errorf("commit transaction: %w", err)
 	}
+	d.Metrics.record(start, true)
 	committed()
 	return nil
 }

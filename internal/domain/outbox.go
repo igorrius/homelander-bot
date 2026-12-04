@@ -99,6 +99,8 @@ type OutboxRepo interface {
 	// Due returns the oldest pending row of each chat whose next attempt has
 	// come, oldest first: one chat's messages go out in order.
 	Due(ctx context.Context, now time.Time, limit int) ([]OutboxItem, error)
+	// Backlog counts the pending rows and returns when the oldest was queued (nil: none).
+	Backlog(ctx context.Context) (int, *time.Time, error)
 	// ListByOrigin returns the rows of one origin (e.g. "feed:3") by id.
 	ListByOrigin(ctx context.Context, origin string) ([]OutboxItem, error)
 	// ListByOriginPrefix returns the rows whose origin starts with prefix, by id.

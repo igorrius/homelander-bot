@@ -79,6 +79,8 @@ machine as small as a Raspberry Pi.
   custom reports (slides, posters) from the reports' data. The agent writes drafts; an admin publishes.
 - 🛟 **Encrypted backups.** Daily, to disk, S3 or a Telegram group, with a key that never leaves
   your computer.
+- 📈 **Metrics.** A live dashboard in the panel, `/metrics` in the bot, a health summary for AI agents,
+  and Prometheus `/metrics` on the internal network for your own monitoring.
 - 🌐 **Ukrainian and English** everywhere: panel, cabinet, bot and the texts admins write.
 
 ## Screenshots

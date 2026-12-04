@@ -58,7 +58,7 @@ func TestInTxRollsBackOnError(t *testing.T) {
 	if err := Migrate(ctx, raw, Migrations); err != nil {
 		t.Fatal(err)
 	}
-	db := DB{raw}
+	db := DB{DB: raw}
 	insert := func(ctx context.Context, key string) error {
 		_, err := db.Q(ctx).ExecContext(ctx,
 			`INSERT INTO settings(key, value, updated_at) VALUES (?, '1', '2026-01-01T00:00:00Z')`, key)
@@ -95,7 +95,7 @@ func TestAfterCommitRunsOnlyAfterTheOutermostCommit(t *testing.T) {
 	if err := Migrate(ctx, raw, Migrations); err != nil {
 		t.Fatal(err)
 	}
-	db := DB{raw}
+	db := DB{DB: raw}
 	var ran []string
 	seen := func(ctx context.Context, name string) func() {
 		return func() {

@@ -105,6 +105,7 @@ func newReportEnv(t *testing.T) *reportEnv {
 		re.render = &fakeRenderer{real: report.New(tr)}
 		e.deps.Reports = &domain.ReportLibrary{R: e.r, Now: now, Polls: re.polls, Projects: re.projects, Community: community, DefaultLocale: locale}
 		e.deps.Render = re.render
+		e.deps.Health = newTelemetry(t)
 	})
 	re.env = e
 	now := e.deps.Now

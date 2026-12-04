@@ -46,6 +46,7 @@ into a file in the repository.
 |---|---|---|
 | `HTTP_ADDR` | `:8080` | Listen address. Leave it unset on Railway: the app then listens on `$PORT`. |
 | `PORT` | — | Set by the platform (Railway), not by you. |
+| `METRICS_ADDR` | off | Serves Prometheus [`/metrics`](#metrics) on a listener of its own, e.g. `:9090`. For your own Prometheus, VictoriaMetrics or OTel Collector on the internal network only: never publish this port. Must differ from the main port. |
 | `TRUST_PROXY` | `false` | `true` when a reverse proxy or tunnel sits in front (Caddy, Cloudflare Tunnel, Railway): the client IP is taken from `X-Forwarded-For`. Without it every visitor looks like the proxy, and rate limits are shared by everyone. |
 
 ## Storage and backups
@@ -110,3 +111,27 @@ The maintenance commands need only `DATABASE_PATH`, `BACKUP_DIR`, `DOCUMENTS_DIR
 | `/projects`, `/projects/<id>` | The default pages of the [Projects](guide/projects.md#on-the-site) module |
 | `/mcp` | The MCP server for AI agents |
 | `/healthz` | Health check: `{"status":"ok"}` |
+| `/api/v1/admin/metrics/` | The live metrics dashboard, for admins (the panel's **Metrics**) |
+
+## Metrics {#metrics}
+
+Homelander measures itself: HTTP requests by route and status, Telegram updates, the outbox (deliveries,
+pending messages, the oldest one's age), the event bus, MCP tool calls, SQLite transactions and waits
+for the database, the Go runtime and the process. The numbers live in memory: nothing is stored and they
+start from zero after a restart. There are three ways to look at them, none public:
+
+- **The panel:** **Metrics** in the admin menu opens a live dashboard ([PromTop](https://github.com/igorrius/promtop))
+  with the last ~25 minutes, behind the admin sign-in.
+- **The bot:** an admin sends `/metrics` in a private chat and gets the dashboard as a picture.
+- **AI agents:** the MCP tool [`system_health`](mcp.md#what-the-agent-can-do) gives a short summary
+  of what stands out.
+
+For history and alerts, run your own Prometheus (or VictoriaMetrics, or an OTel Collector) and set
+`METRICS_ADDR`: Homelander then serves `GET /metrics` on that address, in the Prometheus text format.
+It is **for the internal network only**, and the main port never serves it:
+
+- **Railway:** set `METRICS_ADDR=[::]:9090` and scrape `http://<service>.railway.internal:9090/metrics`
+  from a service in the same project over the private network. Do not give port 9090 a public domain.
+- **Docker Compose:** set `METRICS_ADDR=:9090` and let a Prometheus container in the same Compose
+  network scrape `http://homelander:9090/metrics`. Do not add `9090` to `ports:`.
+- **Your own server:** bind a private address, e.g. `METRICS_ADDR=10.0.0.5:9090` or `127.0.0.1:9090`.
