@@ -59,7 +59,7 @@ The consent page lists what the agent asks to do, each with a checkbox:
 |---|---|
 | Read (always) | read the data space, site and simple pages, reports and the guides |
 | Data (`data`) | create and change data items and rows, set their visibility, upload images, propose deletes ([proposals](#proposals)) |
-| Pages (`pages`) | write drafts of the site and of simple pages (never publish) |
+| Pages (`pages`) | write drafts of the site, of simple pages and of news posts (never publish) |
 | Settings (`settings`) | change the site's name and texts, residency statuses, modules and their settings, labels, chats and where notices go; turning a module off, deleting a label and leaving a chat need an admin ([proposals](#proposals)) |
 | Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
 
@@ -160,7 +160,9 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `chat_list` | read the chats and channels the bot is or was in, with their state, the bot's rights, topics and labels; never messages or members |
 | `chat_accept`, `chat_mute`, `chat_set_labels` | accept a new chat, mute or unmute one, set the labels of a chat or a topic |
 | `chat_leave` | propose that the bot leave a chat |
-| `audit_list` | read the [audit log](guide/index.md#audit-log) of the parts the agent can manage (data, pages, site and statuses, housing stock, labels, chats, modules, proposals), filtered by target, action or area, time, agents only or this agent only; never people's records, votes or logins, and other admins only as "another admin" |
+| `audit_list` | read the [audit log](guide/index.md#audit-log) of the parts the agent can manage (data, pages, site and statuses, housing stock, labels, chats, modules, proposals, news posts), filtered by target, action or area, time, agents only or this agent only; never people's records, votes or logins, and other admins only as "another admin" |
+| `feed_list` | read the [news feed](guide/modules.md#feed)'s posts, drafts and published, with their text, flags and labels |
+| `feed_create_draft`, `feed_update_draft` | write and change draft news posts (text, image, important, until when pinned, labels); an admin publishes them in the panel and nothing reaches chats before that; published posts are not changed |
 | `proposal_list`, `proposal_get` | read the agent's own proposals: status, what they would do, the admin's comment and the result |
 | `asset_upload` | upload an image for image values and cells |
 | `page_guide` | how a page is built here (also the resource `homelander://guide/page`) |
