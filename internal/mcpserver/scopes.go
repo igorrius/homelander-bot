@@ -29,6 +29,8 @@ var toolScopes = map[string]string{
 
 	"report_guide": domain.ScopeRead, "report_list": domain.ScopeRead, "report_data": domain.ScopeRead, "report_file": domain.ScopeRead,
 
+	"audit_list": domain.ScopeRead,
+
 	"proposal_list": domain.ScopeRead, "proposal_get": domain.ScopeRead,
 
 	"stock_guide": domain.ScopeRead, "stock_overview": domain.ScopeRead, "stock_house_get": domain.ScopeRead,
