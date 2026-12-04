@@ -26,9 +26,10 @@ func (p GroupPublisher) OnGroupEvent(_ context.Context, e GroupEvent) { bus.Publ
 // DataOp is what happened to a data item.
 type DataOp string
 
+// What happened to a data item: created, updated (its value, description,
+// columns or visibility), deleted, or rows of a table changed.
 const (
-	DataCreated DataOp = "created"
-	// DataUpdated: its value, description, columns or visibility changed.
+	DataCreated     DataOp = "created"
 	DataUpdated     DataOp = "updated"
 	DataDeleted     DataOp = "deleted"
 	DataRowsChanged DataOp = "rows"
