@@ -108,6 +108,14 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
 - A module owns the data keys under its code (`feed.`): its items have `owner = module:<code>`, admins
   and MCP can change only their visibility, and they are not served while the module is off.
   `ModuleDef.Ensure` creates them when the module is turned on and at startup.
+- The core event bus (`internal/bus`, on [go-vein](https://github.com/igorrius/go-vein)): what happens is
+  published once and every subscriber gets it. Messenger adapters publish group messages
+  (`domain.GroupEvent`, subject `group.message.<messenger>.<chat>`) through `domain.GroupPublisher`;
+  `DataService` publishes `domain.DataChanged` (`data.changed.<key>`) after the transaction commits
+  (`storage.AfterCommit`). Subscribe in `cmd/homelander/main.go` with `bus.Subscribe(events, "<name>", handler)`:
+  each subscriber gets its events one at a time, in order, on its own goroutine, so a slow one holds up
+  nobody. Its queue holds 64 events; beyond that events are dropped and logged, and nothing survives a
+  restart, so what must not be lost needs its own durable queue fed by a subscriber.
 - The feed (`internal/domain/feed_service.go`): a published post goes once to every chat or topic its
   labels reach (`Notifier.SendToLabels`, outbox origin `feed:<id>`), as a photo when it has an image
   (the outbox worker loads the asset at send time). The fake Telegram in `cmd/homelander` records

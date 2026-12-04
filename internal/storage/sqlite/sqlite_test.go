@@ -6,7 +6,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+
+	"github.com/igorrius/homelander-bot/internal/storage"
 )
 
 func openTemp(t *testing.T) *sql.DB {
@@ -83,5 +86,60 @@ func TestInTxRollsBackOnError(t *testing.T) {
 	}
 	if err := raw.QueryRow(`SELECT count(*) FROM settings WHERE key = 'kept'`).Scan(&n); err != nil || n != 1 {
 		t.Errorf("kept row count = %d (%v), want 1", n, err)
+	}
+}
+
+func TestAfterCommitRunsOnlyAfterTheOutermostCommit(t *testing.T) {
+	ctx := context.Background()
+	raw := openTemp(t)
+	if err := Migrate(ctx, raw, Migrations); err != nil {
+		t.Fatal(err)
+	}
+	db := DB{raw}
+	var ran []string
+	seen := func(ctx context.Context, name string) func() {
+		return func() {
+			// Run after the commit: the row is there for a reader outside the transaction.
+			var n int
+			_ = raw.QueryRowContext(ctx, `SELECT count(*) FROM settings WHERE key = ?`, name).Scan(&n)
+			ran = append(ran, name+map[bool]string{true: ":saved", false: ":missing"}[n == 1])
+		}
+	}
+	insert := func(ctx context.Context, key string) error {
+		_, err := db.Q(ctx).ExecContext(ctx,
+			`INSERT INTO settings(key, value, updated_at) VALUES (?, '1', '2026-01-01T00:00:00Z')`, key)
+		return err
+	}
+	err := db.InTx(ctx, func(ctx context.Context) error {
+		if err := insert(ctx, "outer"); err != nil {
+			return err
+		}
+		storage.AfterCommit(ctx, seen(ctx, "outer"))
+		return db.InTx(ctx, func(ctx context.Context) error {
+			if err := insert(ctx, "inner"); err != nil {
+				return err
+			}
+			storage.AfterCommit(ctx, seen(ctx, "inner"))
+			if len(ran) != 0 {
+				t.Errorf("hooks ran inside the transaction: %v", ran)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"outer:saved", "inner:saved"}; !slices.Equal(ran, want) {
+		t.Fatalf("ran = %v, want %v", ran, want)
+	}
+
+	ran = nil
+	_ = db.InTx(ctx, func(ctx context.Context) error {
+		storage.AfterCommit(ctx, func() { ran = append(ran, "rolled back") })
+		return errors.New("boom")
+	})
+	storage.AfterCommit(ctx, func() { ran = append(ran, "no transaction") })
+	if want := []string{"no transaction"}; !slices.Equal(ran, want) {
+		t.Fatalf("ran = %v, want %v", ran, want)
 	}
 }

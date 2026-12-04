@@ -16,7 +16,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/igorrius/homelander-bot/internal/bus"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
+	"github.com/igorrius/homelander-bot/internal/storage"
 )
 
 // DataService manages the data space: values and tables admins (later agents
@@ -31,6 +33,17 @@ type DataService struct {
 	// Modules reserves module key prefixes and hides the data of modules
 	// that are off; nil when there are no modules.
 	Modules *ModuleService
+	// Bus gets a DataChanged once each change is saved; nil: none.
+	Bus *bus.Bus
+}
+
+// changed publishes a DataChanged for it once the transaction in ctx commits.
+func (s *DataService) changed(ctx context.Context, it DataItem, op DataOp) {
+	if s.Bus == nil {
+		return
+	}
+	e := DataChanged{Key: it.Key, Kind: it.Kind, Owner: it.Owner, Visibility: it.Visibility, Op: op, At: s.Now()}
+	storage.AfterCommit(ctx, func() { bus.Publish(s.Bus, e) })
 }
 
 // DataInput creates an item or, in Patch, changes it; nil fields stay as they
@@ -155,6 +168,7 @@ func (s *DataService) Create(ctx context.Context, in DataInput, a Actor) (DataIt
 		if err := s.R.Data.SetAssetRefs(ctx, it.ID, imageRefs(it, nil)); err != nil {
 			return err
 		}
+		s.changed(ctx, it, DataCreated)
 		return s.audit(ctx, a, ActDataCreated, it.Key, map[string]any{"kind": string(it.Kind), "visibility": string(it.Visibility)})
 	})
 	return it, err
@@ -369,6 +383,9 @@ func (s *DataService) Patch(ctx context.Context, key string, in DataInput, a Act
 		if err := s.refreshRefs(ctx, it); err != nil {
 			return err
 		}
+		if len(changed) > 0 || it.Visibility != oldVis {
+			s.changed(ctx, it, DataUpdated)
+		}
 		if len(changed) > 0 {
 			if err := s.audit(ctx, a, ActDataUpdated, it.Key, map[string]any{"fields": changed}); err != nil {
 				return err
@@ -438,6 +455,7 @@ func (s *DataService) Delete(ctx context.Context, key string, a Actor) error {
 		if err := s.R.Data.Delete(ctx, it.ID); err != nil {
 			return err
 		}
+		s.changed(ctx, it, DataDeleted)
 		return s.audit(ctx, a, ActDataDeleted, key, map[string]any{"kind": string(it.Kind)})
 	})
 }
@@ -503,6 +521,7 @@ func (s *DataService) UpsertRows(ctx context.Context, key string, rows []DataRow
 		if err := s.R.Data.SetAssetRefs(ctx, it.ID, imageRefs(it, out)); err != nil {
 			return err
 		}
+		s.changed(ctx, it, DataRowsChanged)
 		return s.audit(ctx, a, ActDataRowsChanged, key, map[string]any{"upserted": len(rows), "deleted": 0})
 	})
 	return out, err
@@ -588,6 +607,7 @@ func (s *DataService) DeleteRows(ctx context.Context, key string, ids []int64, a
 		if err := s.refreshRefs(ctx, it); err != nil {
 			return err
 		}
+		s.changed(ctx, it, DataRowsChanged)
 		return s.audit(ctx, a, ActDataRowsChanged, key, map[string]any{"upserted": 0, "deleted": len(ids)})
 	})
 }
@@ -719,6 +739,7 @@ func (s *DataService) EnsureOwnedTable(ctx context.Context, owner, key, descript
 			if err := s.R.Data.Create(ctx, &it); err != nil {
 				return err
 			}
+			s.changed(ctx, it, DataCreated)
 			return s.audit(ctx, systemActor, ActDataCreated, key, map[string]any{"kind": string(DataTable),
 				"visibility": string(vis), "owner": owner})
 		case err != nil:
@@ -734,6 +755,7 @@ func (s *DataService) EnsureOwnedTable(ctx context.Context, owner, key, descript
 		if err := s.applyColumns(ctx, it, old); err != nil {
 			return err
 		}
+		s.changed(ctx, it, DataUpdated)
 		return s.R.Data.Update(ctx, &it)
 	})
 	return it, err
@@ -772,6 +794,7 @@ func (s *DataService) ReplaceOwnedRows(ctx context.Context, owner, key string, r
 		if err := s.R.Data.Update(ctx, &it); err != nil {
 			return err
 		}
+		s.changed(ctx, it, DataRowsChanged)
 		return s.R.Data.SetAssetRefs(ctx, it.ID, imageRefs(it, fresh))
 	})
 }
