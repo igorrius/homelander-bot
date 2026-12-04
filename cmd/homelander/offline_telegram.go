@@ -122,6 +122,9 @@ func (f *offlineTelegram) keep(chat, id int64, kb gotgbot.InlineKeyboardMarkup) 
 	}
 }
 
+// NoFloodLimits tells runWith that nothing here limits how fast the bot may send: no Telegram is behind it.
+func (f *offlineTelegram) NoFloodLimits() {}
+
 func (f *offlineTelegram) GetMe(*gotgbot.GetMeOpts) (*gotgbot.User, error) {
 	name := f.username
 	if name == "" {

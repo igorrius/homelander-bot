@@ -218,6 +218,11 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleButtons("rep:", reportCards, "")
 	bot.HandleStart("home", reportCards)
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
+	// The spacing between sends keeps a real bot under Telegram's flood limits; the offline one (the demo, tests)
+	// has none, so it gets each message as soon as it is queued instead of seconds later.
+	if _, ok := tgAPI.(interface{ NoFloodLimits() }); ok {
+		worker.Tick, worker.Spacing = 100*time.Millisecond, 0
+	}
 	worker.OnSent("report:", reportCards.Sent)
 	worker.OnSent("poll:", polls.Sent)
 	worker.OnSent("contribution:", projects.ContributionSent)
