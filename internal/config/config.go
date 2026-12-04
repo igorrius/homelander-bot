@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -49,9 +50,12 @@ var webhookSecret = regexp.MustCompile(`^[A-Za-z0-9_-]{1,256}$`)
 
 // Config is the validated process configuration.
 type Config struct {
-	AppSecret             []byte
-	PublicURL             *url.URL
-	HTTPAddr              string
+	AppSecret []byte
+	PublicURL *url.URL
+	HTTPAddr  string
+	// MetricsAddr serves /metrics on a listener of its own (empty: off). It
+	// is for the internal network only and never shares the public port.
+	MetricsAddr           string
 	DatabasePath          string
 	TelegramBotToken      string
 	TelegramUpdates       UpdatesMode
@@ -215,6 +219,17 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 
+	if cfg.MetricsAddr = get("METRICS_ADDR", ""); cfg.MetricsAddr != "" {
+		_, port, err := net.SplitHostPort(cfg.MetricsAddr)
+		_, httpPort, _ := net.SplitHostPort(cfg.HTTPAddr)
+		switch {
+		case err != nil || port == "":
+			errs = append(errs, errors.New("METRICS_ADDR must be an address such as :9090 or 10.0.0.5:9090"))
+		case port == httpPort:
+			errs = append(errs, errors.New("METRICS_ADDR must use another port than HTTP_ADDR: metrics are never served on the public port"))
+		}
+	}
+
 	switch mode := UpdatesMode(get("TELEGRAM_UPDATES", string(UpdatesPolling))); mode {
 	case UpdatesPolling:
 		cfg.TelegramUpdates = mode
@@ -358,6 +373,7 @@ func (c Config) LogValue() slog.Value {
 		slog.String("AppSecret", secret(string(c.AppSecret))),
 		slog.String("PublicURL", publicURL),
 		slog.String("HTTPAddr", c.HTTPAddr),
+		slog.String("MetricsAddr", c.MetricsAddr),
 		slog.String("DatabasePath", c.DatabasePath),
 		slog.String("TelegramBotToken", secret(c.TelegramBotToken)),
 		slog.String("TelegramUpdates", string(c.TelegramUpdates)),

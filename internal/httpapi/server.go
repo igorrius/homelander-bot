@@ -11,8 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+
 	"github.com/igorrius/homelander-bot/internal/config"
 	"github.com/igorrius/homelander-bot/internal/i18n"
+	"github.com/igorrius/homelander-bot/internal/obs"
 )
 
 // Deps are the server's collaborators.
@@ -34,6 +37,14 @@ type Server struct {
 	prefixes []prefixMount
 	auth     Authenticator
 	spaMeta  SPAMeta
+	requests metric.Float64Histogram // nil until Instrument
+}
+
+// Instrument makes the server's instruments from m: requests by method,
+// route and status, and how long they took. Call it before Handler.
+func (s *Server) Instrument(m metric.Meter) {
+	s.requests = obs.Must(obs.Meter(m).Float64Histogram("http.server.request.duration", metric.WithUnit("s"),
+		metric.WithDescription("HTTP requests by method, route and status, and how long each took."), obs.Seconds))
 }
 
 // New builds a server. API routes are registered later on API().
@@ -68,6 +79,15 @@ func (s *Server) MountPrefix(prefix string, h http.Handler) {
 	s.prefixes = append(s.prefixes, prefixMount{prefix, h})
 }
 
+func (s *Server) prefix(p string) string {
+	for _, m := range s.prefixes {
+		if strings.HasPrefix(p, m.prefix) {
+			return m.prefix
+		}
+	}
+	return ""
+}
+
 func (s *Server) prefixHandler(p string) http.Handler {
 	for _, m := range s.prefixes {
 		if strings.HasPrefix(p, m.prefix) {
@@ -82,29 +102,46 @@ func (s *Server) Handler() http.Handler {
 	root := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch p := r.URL.Path; {
 		case p == "/healthz":
+			setRoute(r, p)
 			s.healthz(w, r)
 		case p == "/api" || strings.HasPrefix(p, "/api/"):
 			s.serveAPI(w, r)
-		case s.mounts[p] != nil:
-			s.mounts[p].ServeHTTP(w, r)
 		case strings.HasPrefix(p, "/telegram/"):
-			http.NotFound(w, r)
+			// The webhook's path is a secret: it never becomes a label.
+			setRoute(r, "/telegram/")
+			if s.mounts[p] != nil {
+				s.mounts[p].ServeHTTP(w, r)
+			} else {
+				http.NotFound(w, r)
+			}
+		case s.mounts[p] != nil:
+			setRoute(r, p)
+			s.mounts[p].ServeHTTP(w, r)
 		case s.prefixHandler(p) != nil:
+			setRoute(r, s.prefix(p))
 			s.prefixHandler(p).ServeHTTP(w, r)
 		default:
+			setRoute(r, "app")
 			s.spa.ServeHTTP(w, r)
 		}
 	})
-	return securityHeaders(logRequests(s.deps.Log, recoverPanics(s.deps.Log, root)))
+	return securityHeaders(logRequests(s.deps.Log, s.measure(recoverPanics(s.deps.Log, root))))
 }
 
 func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request) {
 	// Handler only tells whether a route matches; ServeHTTP is what fills in
 	// r.Pattern and the path values the route's handler reads.
-	if _, pattern := s.api.Handler(r); pattern == "" {
+	_, pattern := s.api.Handler(r)
+	if pattern == "" {
+		setRoute(r, "/api/ (no route)")
 		WriteError(w, http.StatusNotFound, "not_found")
 		return
 	}
+	// "GET /api/v1/users/{id}": the method is a label of its own.
+	if _, route, ok := strings.Cut(pattern, " "); ok {
+		pattern = route
+	}
+	setRoute(r, pattern)
 	r, ok := s.prepareAPI(w, r)
 	if !ok {
 		return

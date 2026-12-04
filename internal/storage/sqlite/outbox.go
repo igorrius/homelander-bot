@@ -143,6 +143,15 @@ func (r Outbox) Due(ctx context.Context, now time.Time, limit int) ([]domain.Out
 	return out, rows.Err()
 }
 
+// Backlog counts the pending rows and returns when the oldest was queued.
+func (r Outbox) Backlog(ctx context.Context) (int, *time.Time, error) {
+	var n int
+	var oldest sql.NullString
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*), min(created_at) FROM outbox WHERE state = 'pending'`).
+		Scan(&n, &oldest)
+	return n, parseTimePtr(oldest), err
+}
+
 // ListByOrigin returns the rows of one origin by id.
 func (r Outbox) ListByOrigin(ctx context.Context, origin string) ([]domain.OutboxItem, error) {
 	return r.list(ctx, `origin = ?`, origin)

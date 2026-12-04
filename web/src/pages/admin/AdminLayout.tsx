@@ -5,6 +5,7 @@ import {
   IconBuildingCommunity,
   IconBuildingWarehouse,
   IconChartBar,
+  IconChartLine,
   IconCheck,
   IconChevronDown,
   IconDatabase,
@@ -54,6 +55,8 @@ interface NavItem {
   exact?: boolean
   /** Another path prefix that belongs to this item (a version preview belongs to Site). */
   also?: string
+  /** A page outside the app (the metrics dashboard), opened in a new tab. */
+  external?: boolean
 }
 
 interface NavGroup {
@@ -110,6 +113,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
         { to: '/admin/backups', icon: IconDatabaseExport, label: t('admin.nav.backups') },
         { to: '/admin/statuses', icon: IconTags, label: t('admin.nav.statuses') },
         { to: '/admin/audit', icon: IconHistory, label: t('admin.nav.audit') },
+        { to: '/api/v1/admin/metrics/', icon: IconChartLine, label: t('admin.nav.metrics'), external: true },
       ],
     },
   ]
@@ -122,7 +126,19 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
               {g.label}
             </Text>
           )}
-          {g.items.map((it) => (
+          {g.items.map((it) => it.external ? (
+            <NavLink
+              key={it.to}
+              component="a"
+              href={it.to}
+              target="_blank"
+              rel="noopener"
+              label={it.label}
+              leftSection={<it.icon size={18} stroke={1.6} />}
+              rightSection={<IconExternalLink size={14} stroke={1.6} />}
+              onClick={onNavigate}
+            />
+          ) : (
             <NavLink
               key={it.to}
               component={Link}

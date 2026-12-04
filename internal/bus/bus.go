@@ -16,9 +16,15 @@ package bus
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"sync"
+	"time"
 
 	vein "github.com/igorrius/go-vein"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+
+	"github.com/igorrius/homelander-bot/internal/obs"
 )
 
 // Event is anything published on the bus.
@@ -43,6 +49,59 @@ type Bus struct {
 
 	mu     sync.Mutex
 	closed bool
+	subs   []subInfo
+
+	m *instruments // nil until Instrument
+}
+
+type subInfo struct {
+	name    string
+	queued  func() int
+	dropped func() uint64
+}
+
+type instruments struct {
+	published metric.Int64Counter
+	handled   metric.Float64Histogram
+}
+
+// Instrument makes the bus's instruments from m: events published by kind
+// (the first two tokens of the subject), and per subscriber how long it
+// takes, how many events wait in its queue and how many were dropped. Call
+// it before Subscribe.
+func (b *Bus) Instrument(m metric.Meter) {
+	m = obs.Meter(m)
+	b.m = &instruments{
+		published: obs.Must(m.Int64Counter("homelander.bus.events.published",
+			metric.WithDescription("Events published on the core bus, by kind."))),
+		handled: obs.Must(m.Float64Histogram("homelander.bus.handle.duration", metric.WithUnit("s"),
+			metric.WithDescription("How long a subscriber takes over one event."), obs.Seconds)),
+	}
+	queued := obs.Must(m.Int64ObservableGauge("homelander.bus.queue.length",
+		metric.WithDescription("Events waiting in a subscriber's queue (it holds 64).")))
+	dropped := obs.Must(m.Int64ObservableCounter("homelander.bus.events.dropped",
+		metric.WithDescription("Events a subscriber lost because its queue was full.")))
+	_, _ = m.RegisterCallback(func(_ context.Context, o metric.Observer) error {
+		b.mu.Lock()
+		subs := append([]subInfo(nil), b.subs...)
+		b.mu.Unlock()
+		for _, s := range subs {
+			at := metric.WithAttributes(attribute.String("subscriber", s.name))
+			o.ObserveInt64(queued, int64(s.queued()), at)
+			o.ObserveInt64(dropped, int64(s.dropped()), at) //nolint:gosec // a count of events never nears 2^63
+		}
+		return nil
+	}, queued, dropped)
+}
+
+// kind is the first two tokens of a subject: group.message, data.changed.
+func kind(subject string) string {
+	if i := strings.IndexByte(subject, '.'); i >= 0 {
+		if j := strings.IndexByte(subject[i+1:], '.'); j >= 0 {
+			return subject[:i+1+j]
+		}
+	}
+	return subject
 }
 
 // New returns an empty bus.
@@ -55,6 +114,9 @@ func New(log *slog.Logger) *Bus {
 func Publish[T Event](b *Bus, e T) {
 	if b == nil {
 		return
+	}
+	if b.m != nil {
+		b.m.published.Add(context.Background(), 1, metric.WithAttributes(attribute.String("event", kind(e.Subject()))))
 	}
 	vein.PublishTo(&b.d, e)
 }
@@ -72,6 +134,7 @@ func Subscribe[T Event](b *Bus, name string, handle func(context.Context, T)) {
 	}
 	sub := vein.SubscribeTo[T](&b.d)
 	ch := sub.OnC()
+	b.subs = append(b.subs, subInfo{name: name, queued: func() int { return len(ch) }, dropped: sub.DroppedEvents})
 	b.wg.Add(1)
 	go func() {
 		defer b.wg.Done()
@@ -113,6 +176,13 @@ func (w *worker[T]) deliver(e T) {
 			w.b.log.Error("bus: subscriber panicked", "subscriber", w.name, "subject", e.Subject(), "panic", p)
 		}
 	}()
+	if m := w.b.m; m != nil {
+		start := time.Now()
+		defer func() {
+			m.handled.Record(context.Background(), time.Since(start).Seconds(),
+				metric.WithAttributes(attribute.String("subscriber", w.name)))
+		}()
+	}
 	w.handle(w.b.run, e)
 }
 

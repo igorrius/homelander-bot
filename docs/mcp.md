@@ -178,6 +178,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `report_list` | the [reports](guide/reports.md) the community has now: polls, projects, the register, coverage, with their levels and files |
 | `report_data` | one report's data as JSON at the open or closed level (premises only, no names or phones) |
 | `report_file` | Homelander's own PDF, PNG card, SVG or CSV of a report |
+| `system_health` | how Homelander itself is doing, from its own [metrics](configuration.md#metrics) of the last minutes: by default only what stands out (errors, a restart, a growing queue); with `metrics` (name globs such as `homelander_outbox_*`) their rates, quantiles and trends |
 
 Every data item has a **visibility**:
 

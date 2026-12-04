@@ -6,8 +6,14 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+
+	"github.com/igorrius/homelander-bot/internal/obs"
 )
 
 const (
@@ -33,6 +39,49 @@ type OutboxWorker struct {
 	wake     chan struct{}
 	lastSent map[string]time.Time
 	onSent   []sentHook
+
+	results metric.Int64Counter // nil until Instrument
+	backlog atomic.Int64
+	oldest  atomic.Int64 // unix seconds of the oldest pending row; 0: none
+}
+
+// Instrument makes the worker's instruments from m: messages by how they
+// ended (sent, failed, retry) and the pending backlog, which the worker
+// counts once a round. Call it before Run.
+func (w *OutboxWorker) Instrument(m metric.Meter) {
+	m = obs.Meter(m)
+	w.results = obs.Must(m.Int64Counter("homelander.outbox.deliveries",
+		metric.WithDescription("Outbox delivery attempts by result: sent, failed (given up) or retry.")))
+	pending := obs.Must(m.Int64ObservableGauge("homelander.outbox.pending",
+		metric.WithDescription("Messages waiting in the outbox.")))
+	age := obs.Must(m.Float64ObservableGauge("homelander.outbox.oldest.age", metric.WithUnit("s"),
+		metric.WithDescription("How long the oldest waiting message has waited; 0 when none waits.")))
+	_, _ = m.RegisterCallback(func(_ context.Context, o metric.Observer) error {
+		o.ObserveInt64(pending, w.backlog.Load())
+		a := 0.0
+		if at := w.oldest.Load(); at != 0 {
+			a = max(0, w.Now().Sub(time.Unix(at, 0)).Seconds())
+		}
+		o.ObserveFloat64(age, a)
+		return nil
+	}, pending, age)
+}
+
+// countBacklog refreshes what the backlog gauges show.
+func (w *OutboxWorker) countBacklog(ctx context.Context) {
+	if w.results == nil {
+		return
+	}
+	n, oldest, err := w.R.Outbox.Backlog(ctx)
+	if err != nil {
+		return
+	}
+	w.backlog.Store(int64(n))
+	if oldest == nil {
+		w.oldest.Store(0)
+	} else {
+		w.oldest.Store(oldest.Unix())
+	}
 }
 
 type sentHook struct {
@@ -82,6 +131,7 @@ func (w *OutboxWorker) Run(ctx context.Context) {
 
 // RunOnce sends every due row it may send now and returns how many it attempted.
 func (w *OutboxWorker) RunOnce(ctx context.Context) (int, error) {
+	defer w.countBacklog(ctx)
 	now := w.Now()
 	due, err := w.R.Outbox.Due(ctx, now, outboxBatch)
 	if err != nil {
@@ -327,6 +377,10 @@ func (w *OutboxWorker) settle(ctx context.Context, it OutboxItem, err error, now
 // finish drops the row's outbox file once the row is done and no other
 // pending row needs it; err is the row's update, returned as it is.
 func (w *OutboxWorker) finish(ctx context.Context, it OutboxItem, err error) error {
+	if w.results != nil && err == nil {
+		result := map[OutboxState]string{OutboxSent: "sent", OutboxFailed: "failed", OutboxPending: "retry"}[it.State]
+		w.results.Add(ctx, 1, metric.WithAttributes(attribute.String("result", result)))
+	}
 	if err != nil || it.State == OutboxPending || it.Msg.ImageFileID == 0 {
 		return err
 	}

@@ -52,6 +52,14 @@ describe('AdminLayout', () => {
     expect(link).toHaveAttribute('href', '/admin/chats')
   })
 
+  it('opens the metrics dashboard in a new tab', async () => {
+    mockApi(adminRoutes)
+    renderApp('/admin')
+    const link = await screen.findByRole('link', { name: new RegExp(uk.admin.nav.metrics) })
+    expect(link).toHaveAttribute('href', '/api/v1/admin/metrics/')
+    expect(link).toHaveAttribute('target', '_blank')
+  })
+
   it('groups the menu', async () => {
     mockApi(adminRoutes)
     renderApp('/admin/users')
