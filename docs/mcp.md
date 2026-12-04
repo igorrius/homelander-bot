@@ -62,17 +62,27 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Data (`data`) | create and change data items and rows, set their visibility, upload images, propose deletes ([proposals](#proposals)) |
 | Pages (`pages`) | write drafts of the site, of simple pages and of news posts (never publish) |
 | Settings (`settings`) | change the site's name and texts, residency statuses, modules and their settings, labels, chats and where notices go; turning a module off, deleting a label and leaving a chat need an admin ([proposals](#proposals)) |
+| Personal data (`personal`) | see phone numbers in the data space as they are; without it they are [masked](#masking) |
 | Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
 
 Untick a permission to keep the agent from it; reading is always allowed. An agent that asks for
 nothing in particular (most do) asks for read, data and pages, which is what every agent could do
-before permissions existed; agents connected before keep those. **Housing stock** and **Settings** are
-never ticked by default: the consent page shows them unticked, and you tick them when you want the
+before permissions existed; agents connected before keep those. **Housing stock**, **Settings** and **Personal
+data** are never ticked by default: the consent page shows them unticked, and you tick them when you want the
 agent to set up the stock or the community (connect the agent again to give them to one connected
 before).
 
 The agent sees only the tools its permissions allow. If it calls another one anyway, it gets the
 error `insufficient_scope` naming the permission it lacks, and nothing changes.
+
+### Masked phone numbers {#masking}
+
+The data space may hold contacts (a table with a `phone` column, a `phone` value). Unless the agent
+has **Personal data**, it sees every digit but the last two masked: `+380501234567` becomes
+`+••••••••••67`. It can still tell numbers apart, add rows and change other cells; it cannot write a
+masked number back (that would lose the real one), so it leaves those cells out. Other tools never
+return residents' names or phones. Ticking or unticking **Personal data** is recorded in the audit
+log like any permission change.
 
 ## See and revoke connected agents
 
