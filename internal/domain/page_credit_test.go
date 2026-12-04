@@ -48,12 +48,12 @@ func TestPageCreditOnMCPDrafts(t *testing.T) {
 	wantMissing(t, err, "index.html,rules.html")
 
 	// PutFiles checks the version as it will be.
-	if _, err := e.pages.PutFiles(ctx, v.ID, []domain.PageFileInput{pin("contacts.html", "<p>c</p>")}, nil, agent); err == nil {
+	if _, err := e.pages.PutFiles(ctx, v.ID, []domain.PageFileInput{pin("contacts.html", "<p>c</p>")}, nil, e.pageAt(t, v.ID), agent); err == nil {
 		t.Fatal("page without credit accepted")
 	} else {
 		wantMissing(t, err, "contacts.html")
 	}
-	if _, err := e.pages.PutFiles(ctx, v.ID, []domain.PageFileInput{credited("contacts.html"), pin("style.css", "b{}")}, nil, agent); err != nil {
+	if _, err := e.pages.PutFiles(ctx, v.ID, []domain.PageFileInput{credited("contacts.html"), pin("style.css", "b{}")}, nil, e.pageAt(t, v.ID), agent); err != nil {
 		t.Fatal(err)
 	}
 
@@ -66,12 +66,12 @@ func TestPageCreditOnMCPDrafts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = e.pages.PutFiles(ctx, cp.ID, []domain.PageFileInput{pin("style.css", "b{}")}, nil, agent)
+	_, err = e.pages.PutFiles(ctx, cp.ID, []domain.PageFileInput{pin("style.css", "b{}")}, nil, e.pageAt(t, cp.ID), agent)
 	wantMissing(t, err, "index.html")
-	if _, err := e.pages.PutFiles(ctx, cp.ID, []domain.PageFileInput{credited("index.html")}, nil, agent); err != nil {
+	if _, err := e.pages.PutFiles(ctx, cp.ID, []domain.PageFileInput{credited("index.html")}, nil, e.pageAt(t, cp.ID), agent); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.pages.PutFiles(ctx, up.ID, []domain.PageFileInput{pin("about.html", "x")}, nil, a); err != nil {
+	if _, err := e.pages.PutFiles(ctx, up.ID, []domain.PageFileInput{pin("about.html", "x")}, nil, e.pageAt(t, up.ID), a); err != nil {
 		t.Fatalf("admin edit checked: %v", err)
 	}
 }

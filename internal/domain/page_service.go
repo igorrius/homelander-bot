@@ -214,8 +214,10 @@ func (s *PageService) CreateDraft(ctx context.Context, in []PageFileInput, note 
 }
 
 // PutFiles changes a draft: stores put (replacing by path), removes del.
-// Published and archived versions → ErrConflict.
-func (s *PageService) PutFiles(ctx context.Context, id int64, put []PageFileInput, del []string, a Actor) (PageVersion, error) {
+// Published and archived versions → ErrConflict. updatedAt is the draft's
+// UpdatedAt the writer last saw: a missing or stale one is ErrConflict, so two
+// writers of one draft cannot silently overwrite each other's files.
+func (s *PageService) PutFiles(ctx context.Context, id int64, put []PageFileInput, del []string, updatedAt *time.Time, a Actor) (PageVersion, error) {
 	if len(put) > MaxPageFiles || len(del) > MaxPageFiles {
 		return PageVersion{}, &ValidationError{Fields: map[string]string{"files": "too_many"}}
 	}
@@ -231,7 +233,7 @@ func (s *PageService) PutFiles(ctx context.Context, id int64, put []PageFileInpu
 		if err != nil {
 			return err
 		}
-		if v.Status != PageDraft {
+		if v.Status != PageDraft || updatedAt == nil || !updatedAt.Equal(v.UpdatedAt) {
 			return ErrConflict
 		}
 		sizes := map[string]int{}

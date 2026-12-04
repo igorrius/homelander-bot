@@ -111,22 +111,45 @@ func TestPageLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = e.pages.PutFiles(ctx, v.ID, nil, []string{"index.html"}, a)
+	_, err = e.pages.PutFiles(ctx, v.ID, nil, []string{"index.html"}, e.pageAt(t, v.ID), a)
 	wantPageErr(t, err, "index_required")
 	// The version total counts files already stored.
 	var put []domain.PageFileInput
 	for i := range 5 {
 		put = append(put, domain.PageFileInput{Path: fmt.Sprintf("p%d.png", i), Data: make([]byte, 4<<20)})
 	}
-	if _, err := e.pages.PutFiles(ctx, v.ID, put[:4], nil, a); err != nil {
+	if _, err := e.pages.PutFiles(ctx, v.ID, put[:4], nil, e.pageAt(t, v.ID), a); err != nil {
 		t.Fatal(err)
 	}
-	_, err = e.pages.PutFiles(ctx, v.ID, put[4:], nil, a)
+	_, err = e.pages.PutFiles(ctx, v.ID, put[4:], nil, e.pageAt(t, v.ID), a)
 	wantPageErr(t, err, "too_large")
-	got, err := e.pages.PutFiles(ctx, v.ID, []domain.PageFileInput{pin("a.css", "yy")}, []string{"p0.png"}, a)
+	seen := e.pageAt(t, v.ID)
+	e.clock.Advance(time.Second)
+	got, err := e.pages.PutFiles(ctx, v.ID, []domain.PageFileInput{pin("a.css", "yy")}, []string{"p0.png"}, seen, a)
 	if err != nil || len(got.Files) != 5 || e.auditCount(domain.ActPageDraftUpdated) != 2 {
 		t.Fatalf("PutFiles = %+v, %v", got.Files, err)
 	}
+	// A second writer that read the draft before that change gets a conflict, as does one that
+	// passes no time at all; nothing is stored or audited.
+	if _, err := e.pages.PutFiles(ctx, v.ID, []domain.PageFileInput{pin("b.css", "b")}, nil, seen, a); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("stale PutFiles = %v", err)
+	}
+	if _, err := e.pages.PutFiles(ctx, v.ID, []domain.PageFileInput{pin("b.css", "b")}, nil, nil, a); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("PutFiles without updated_at = %v", err)
+	}
+	if after, _ := e.pages.Get(ctx, v.ID); len(after.Files) != 5 || e.auditCount(domain.ActPageDraftUpdated) != 2 {
+		t.Fatalf("stale write changed the draft: %+v", after.Files)
+	}
+}
+
+// pageAt is the UpdatedAt of version id as a writer would have read it.
+func (e *env) pageAt(t *testing.T, id int64) *time.Time {
+	t.Helper()
+	v, err := e.pages.Get(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &v.UpdatedAt
 }
 
 func auditActions(t *testing.T, e *env) []string {
@@ -185,10 +208,10 @@ func TestPageLifecycle(t *testing.T) {
 	if err != nil || string(f.Data) != "B" {
 		t.Fatalf("PublishedFile = %+v, %v", f, err)
 	}
-	if _, err := e.pages.PutFiles(ctx, vb.ID, []domain.PageFileInput{pin("x.css", "x")}, nil, a); !errors.Is(err, domain.ErrConflict) {
+	if _, err := e.pages.PutFiles(ctx, vb.ID, []domain.PageFileInput{pin("x.css", "x")}, nil, e.pageAt(t, vb.ID), a); !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("PutFiles published = %v", err)
 	}
-	if _, err := e.pages.PutFiles(ctx, va.ID, []domain.PageFileInput{pin("x.css", "x")}, nil, a); !errors.Is(err, domain.ErrConflict) {
+	if _, err := e.pages.PutFiles(ctx, va.ID, []domain.PageFileInput{pin("x.css", "x")}, nil, e.pageAt(t, va.ID), a); !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("PutFiles archived = %v", err)
 	}
 	if err := e.pages.Delete(ctx, vb.ID, a); !errors.Is(err, domain.ErrConflict) {
@@ -285,7 +308,7 @@ func TestPagePutFilesCapsDeletes(t *testing.T) {
 	for i := range del {
 		del[i] = fmt.Sprintf("f%d.css", i)
 	}
-	_, err = e.pages.PutFiles(ctx, v.ID, nil, del, a)
+	_, err = e.pages.PutFiles(ctx, v.ID, nil, del, e.pageAt(t, v.ID), a)
 	wantPageErr(t, err, "too_many")
 }
 
@@ -325,7 +348,7 @@ func TestPageNameRules(t *testing.T) {
 	if err != nil {
 		t.Fatalf("good names refused: %v", err)
 	}
-	_, err = e.pages.PutFiles(ctx, v.ID, []domain.PageFileInput{pin("admin.html", "x")}, nil, a)
+	_, err = e.pages.PutFiles(ctx, v.ID, []domain.PageFileInput{pin("admin.html", "x")}, nil, e.pageAt(t, v.ID), a)
 	wantPageErr(t, err, "reserved_page_name")
 }
 
