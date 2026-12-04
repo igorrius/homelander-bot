@@ -109,6 +109,35 @@ The release with the [Projects](guide/projects.md) module only adds new tables a
 - If your site already publishes its own `projects` page, it keeps it, and that page is shown at
   `/projects` instead of the default project list.
 
+### Personal data and consents {#personal-data}
+
+The release with [personal data and consents](guide/privacy.md) only adds new tables: nothing that
+exists changes, and nobody is signed out or asked again at login.
+
+- Until you publish your own rules, a built-in pack applies, picked by `DEFAULT_PHONE_REGION`:
+  the Ukrainian pack for `UA`, a minimal one for other regions. Open **Settings → Personal data**,
+  fill in who is responsible for the data, check the rules and texts (with a lawyer of your
+  country) and **Publish**.
+- People who registered before are not asked for the membership consent. They are asked at the first
+  use the rules name: their next contribution to a project or their next property paper.
+- Until they agree, residents see the names of earlier contributors in an open collection, and of a
+  project's team, hidden (the person is still counted). Admins and the team still see them.
+- A page in **Community → Pages** with the address `privacy` is no longer shown: `/p/privacy` now
+  shows the policy made from your rules. Move anything you need from it into the policy texts.
+- The bot gets a **/privacy** command.
+
+### Reports {#reports}
+
+The release with [reports](guide/reports.md) only adds new tables and one column: nothing that
+exists changes. Nothing to set.
+
+- A poll closed before the upgrade did not keep who could vote, so its report uses today's residents
+  and says so.
+- A report card posted to labels reaches chats where **Bot writes here** is on and the people who
+  carry the labels, privately in the bot, like Feed posts.
+- AI agents connected through [MCP](mcp.md) get report tools. A closed report an agent downloads is
+  in the audit log, like one an admin downloads.
+
 ## Checking that an image is genuine (optional)
 
 Each release image is signed in GitHub Actions without a stored key. With
