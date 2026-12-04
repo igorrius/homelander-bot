@@ -78,6 +78,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - page_validate and simple_page_validate run every check of a draft without saving: use them before writing. Pages may not load anything from other sites (no CDNs, fonts, analytics, images). asset_list shows uploaded files and whether anything uses them; asset_delete removes an unused one.
 - You can only write drafts of pages. An admin previews and publishes them in the admin panel; give them the admin_url you get back.
 - Deleting a data item or a label, leaving a chat, making a data item more visible (admins → residents → public), deleting a premise or an entrance, and applying floor rules that remove premises are proposals: nothing changes until an admin applies them in the panel. Such a tool answers with a proposal and its admin_url; give it to the admin, and read the decision later with proposal_get or proposal_list.
+- Phone numbers in the data space (phone values and phone columns) are masked for you unless the admin gave you the personal permission: every digit but the last two is •. Never write a masked number back; leave those cells out and they stay as they are.
 - Everything you change is recorded in the audit log as the admin, via MCP; read it with audit_list (this_agent: true for your own changes) to check or explain what was done.
 - The admin chose what you may do when connecting you: you see only the tools you are allowed. If a tool answers insufficient_scope, tell the admin which permission to tick when they connect you again.`
 

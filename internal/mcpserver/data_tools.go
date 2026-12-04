@@ -5,7 +5,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -34,7 +36,61 @@ type itemOut struct {
 	Proposal *proposalRef `json:"proposal,omitempty" jsonschema:"set when the change waits for an admin: tell them to open admin_url"`
 }
 
+// MaskPhone hides a phone number from an agent: every digit but the last two
+// becomes "•", so the agent can still tell numbers apart and see their shape.
+func MaskPhone(s string) string {
+	digits := 0
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			digits++
+		}
+	}
+	var b strings.Builder
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			digits--
+			if digits >= 2 {
+				r = '•'
+			}
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+type scopesKey struct{}
+
+// masked reports whether personal data is masked for the agent behind ctx:
+// always, unless its grant has the personal scope.
+func masked(ctx context.Context) bool {
+	scopes, _ := ctx.Value(scopesKey{}).([]string)
+	return !slices.Contains(scopes, domain.ScopePersonal)
+}
+
+// maskedPhone reports whether v is a phone value as an agent sees it masked;
+// writing it back would replace the real number.
+func maskedPhone(v any) bool {
+	s, ok := v.(string)
+	return ok && strings.ContainsRune(s, '•')
+}
+
+// errMaskedPhone refuses writing a masked phone back.
+var errMaskedPhone = plainError("phone numbers are masked for this agent (\"•\"); leave masked phones out so they stay as they are, or give the full number")
+
+// maskValue masks a decoded phone value (a string); other values stay.
+func maskValue(v any) any {
+	if s, ok := v.(string); ok {
+		return MaskPhone(s)
+	}
+	return v
+}
+
 func toItem(it domain.DataItem, withValue bool) itemOut {
+	return toItemMasked(it, withValue, false)
+}
+
+// toItemMasked is toItem that masks a phone value when mask is set.
+func toItemMasked(it domain.DataItem, withValue, mask bool) itemOut {
 	o := itemOut{Key: it.Key, Kind: string(it.Kind), Description: it.Description, Visibility: string(it.Visibility),
 		Owner: it.Owner, UpdatedAt: it.UpdatedAt}
 	switch it.Kind {
@@ -42,6 +98,9 @@ func toItem(it domain.DataItem, withValue bool) itemOut {
 		o.ValueType = string(it.ValueType)
 		if withValue && len(it.Value) > 0 {
 			_ = json.Unmarshal(it.Value, &o.Value)
+			if mask && it.ValueType == domain.DataPhone {
+				o.Value = maskValue(o.Value)
+			}
 		}
 	case domain.DataTable:
 		o.Columns = it.Columns
@@ -57,13 +116,21 @@ type rowOut struct {
 	Cells    map[string]any `json:"cells"`
 }
 
-func toRows(rows []domain.DataRow) []rowOut {
+// toRows decodes rows; with mask, the cells of phone columns are masked.
+func toRows(rows []domain.DataRow, cols []domain.DataColumn, mask bool) []rowOut {
+	phones := map[string]bool{}
+	for _, c := range cols {
+		phones[c.Name] = mask && c.Type == domain.DataPhone
+	}
 	out := make([]rowOut, 0, len(rows))
 	for _, r := range rows {
 		cells := make(map[string]any, len(r.Cells))
 		for k, v := range r.Cells {
 			var x any
 			_ = json.Unmarshal(v, &x)
+			if phones[k] {
+				x = maskValue(x)
+			}
 			cells[k] = x
 		}
 		out = append(out, rowOut{r.ID, r.Position, cells})
@@ -171,6 +238,9 @@ func handler[In, Out any](t tools, fn func(context.Context, domain.Actor, In) (O
 		if err != nil {
 			return nil, zero, err
 		}
+		if p, ok := principalOf(req.Extra.TokenInfo); ok {
+			ctx = context.WithValue(ctx, scopesKey{}, p.Grant.Scopes)
+		}
 		out, err := fn(ctx, a, in)
 		if err != nil {
 			return nil, zero, t.toolError(err)
@@ -203,11 +273,11 @@ func (t tools) addData(s *mcp.Server) {
 			if err != nil {
 				return getOut{}, err
 			}
-			out := getOut{Item: toItem(v.Item, true)}
+			out := getOut{Item: toItemMasked(v.Item, true, masked(ctx))}
 			if v.Item.Kind == domain.DataTable {
 				total := len(v.Rows)
 				rows := v.Rows[min(in.Offset, total):min(in.Offset+in.Limit, total)]
-				out.Rows, out.Total = toRows(rows), &total
+				out.Rows, out.Total = toRows(rows, v.Item.Columns, masked(ctx)), &total
 				out.Item.RowCount = &total
 			}
 			return out, nil
@@ -215,6 +285,9 @@ func (t tools) addData(s *mcp.Server) {
 
 	mcp.AddTool(s, &mcp.Tool{Name: "data_set_value", Description: "Create a value item, or change an existing one (value, type, description, visibility). value_type is required when the key is new; a new item is visible to admins only unless visibility says otherwise."},
 		handler(t, func(ctx context.Context, a domain.Actor, in setValueIn) (itemOut, error) {
+			if maskedPhone(in.Value) && masked(ctx) {
+				return itemOut{}, errMaskedPhone
+			}
 			raw, err := rawJSON(in.Value)
 			if err != nil {
 				return itemOut{}, err
@@ -246,11 +319,11 @@ func (t tools) addData(s *mcp.Server) {
 					prop, di.Visibility = &p, nil
 				}
 				it, err = d.Data.Patch(ctx, in.Key, di, a)
-				out := toItem(it, true)
+				out := toItemMasked(it, true, masked(ctx))
 				out.Proposal = prop
 				return out, err
 			}
-			return toItem(it, true), err
+			return toItemMasked(it, true, masked(ctx)), err
 		}))
 
 	mcp.AddTool(s, &mcp.Tool{Name: "data_create_table", Description: "Create a table item with ordered columns. Fill it with data_rows_upsert."},
@@ -276,8 +349,22 @@ func (t tools) addData(s *mcp.Server) {
 
 	mcp.AddTool(s, &mcp.Tool{Name: "data_rows_upsert", Description: "Add rows (no id) and change rows (with id) of a table in one step; returns all rows. Up to 1000 rows per table."},
 		handler(t, func(ctx context.Context, a domain.Actor, in rowsIn) (rowsOut, error) {
+			cur, err := d.Data.Get(ctx, in.Key)
+			if err != nil {
+				return rowsOut{}, err
+			}
+			phones := map[string]bool{}
+			for _, c := range cur.Item.Columns {
+				phones[c.Name] = c.Type == domain.DataPhone
+			}
+			mask := masked(ctx)
 			patches := make([]domain.RowPatch, 0, len(in.Rows))
 			for _, r := range in.Rows {
+				for k, c := range r.Cells {
+					if mask && phones[k] && maskedPhone(c) {
+						return rowsOut{}, errMaskedPhone
+					}
+				}
 				p := domain.RowPatch{ID: r.ID, Position: r.Position, Cells: make(map[string]json.RawMessage, len(r.Cells))}
 				for k, c := range r.Cells {
 					raw, err := rawJSON(c)
@@ -289,7 +376,7 @@ func (t tools) addData(s *mcp.Server) {
 				patches = append(patches, p)
 			}
 			out, err := d.Data.PatchRows(ctx, in.Key, patches, a)
-			return rowsOut{Rows: toRows(out)}, err
+			return rowsOut{Rows: toRows(out, cur.Item.Columns, mask)}, err
 		}))
 
 	mcp.AddTool(s, &mcp.Tool{Name: "data_rows_delete", Description: "Delete rows of a table by id."},
