@@ -33,6 +33,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
 	"github.com/igorrius/homelander-bot/internal/report"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
+	"github.com/igorrius/homelander-bot/internal/telemetry"
 	"github.com/igorrius/homelander-bot/internal/updatecheck"
 	"github.com/igorrius/homelander-bot/locales"
 	"github.com/igorrius/homelander-bot/web"
@@ -101,7 +102,14 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	if err := sqlite.Migrate(ctx, rawDB, sqlite.Migrations); err != nil {
 		return err
 	}
-	db := sqlite.DB{DB: rawDB}
+	// Metrics live in memory: the panel's dashboard, the bot's /metrics and
+	// MCP read them; METRICS_ADDR also serves them to one's own Prometheus.
+	tel, err := telemetry.New(telemetry.Options{Version: buildinfo.Display()})
+	if err != nil {
+		return fmt.Errorf("telemetry: %w", err)
+	}
+	defer func() { _ = tel.Close(context.Background()) }()
+	db := sqlite.DB{DB: rawDB, Metrics: sqlite.Instrument(rawDB, tel.Meter("homelander/db"))}
 
 	tr, err := i18n.New(locales.FS, cfg.DefaultLocale, config.SupportedLocales)
 	if err != nil {
@@ -114,6 +122,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	// published once and every subscriber gets it. Closed before the database,
 	// so subscribers finish what is queued.
 	events := bus.New(log)
+	events.Instrument(tel.Meter("homelander/bus"))
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
@@ -197,6 +206,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		return err
 	}
 	messengers[telegram.Type] = bot
+	bot.Instrument(tel.Meter("homelander/telegram"))
 	moderators := map[string]domain.Moderator{telegram.Type: bot}
 	penaltySink.Moderators, penaltySink.BotUsername = moderators, bot.Username()
 	penalties.Pages, penalties.Moderators = pagesSvc, moderators
@@ -215,6 +225,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleFile(projects)
 	bot.HandleStart("project_", projects)
 	bot.HandleCommand("projects", projects)
+	bot.HandleCommand("metrics", &domain.HealthBot{R: repos, Now: now, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
+		Draw:         func(ctx context.Context, w io.Writer) error { return tel.PNG(ctx, w, telemetry.RenderOptions{}) },
+		DashboardURL: strings.TrimRight(cfg.PublicURL.String(), "/") + httpapi.MetricsDashboardPath})
 	switch api := tgAPI.(type) {
 	case *gotgbot.Bot:
 		bot.SetFiles(telegram.BotFiles{Bot: api})
@@ -230,6 +243,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleButtons("rep:", reportCards, "")
 	bot.HandleStart("home", reportCards)
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
+	worker.Instrument(tel.Meter("homelander/outbox"))
 	// The spacing between sends keeps a real bot under Telegram's flood limits; the offline one (the demo, tests)
 	// has none, so it gets each message as soon as it is queued instead of seconds later.
 	if _, ok := tgAPI.(interface{ NoFloodLimits() }); ok {
@@ -280,6 +294,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	projects.WakeBackup, projects.RemoveBackup = docBackup.Wake, docBackup.Remove
 
 	server := httpapi.New(cfg, httpapi.Deps{DB: rawDB, I18n: tr, Log: log, Static: web.Dist()})
+	server.Instrument(tel.Meter("homelander/http"))
 	server.WithSession(auth)
 	mcpAuth := &domain.McpAuthService{R: repos, Now: now, Allowed: domain.RedirectPolicy(cfg.MCPRedirectURIs),
 		Resource: strings.TrimRight(cfg.PublicURL.String(), "/") + httpapi.MCPPath}
@@ -293,7 +308,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
 		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects,
 		CommunityReports: communityReports, ReportCards: reportCards,
-		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals}
+		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
+		Dashboard: tel.Dashboard()}
 	httpapi.RegisterPublic(server, api)
 	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)
@@ -302,7 +318,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Modules: modules,
 		Labels: labels, Chats: chats, Feed: feed, Penalties: penalties, Projects: projects, Pages: pages, SimplePages: pagesSvc, Catalog: catalog,
-		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log}))
+		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
+		Health: tel, Meter: tel.Meter("homelander/mcp")}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))
 	webhookPath := telegram.WebhookPath(cfg.AppSecret)
 	if cfg.TelegramUpdates == config.UpdatesWebhook {
@@ -315,7 +332,14 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	srv := &http.Server{Handler: server.Handler(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
-	errc := make(chan error, 1)
+	// Open dashboard tabs keep an event stream; end them so Shutdown need not wait.
+	srv.RegisterOnShutdown(tel.CloseDashboard)
+	errc := make(chan error, 2)
+	metricsSrv, err := serveMetrics(cfg.MetricsAddr, tel.Handler(), log, errc)
+	if err != nil {
+		_ = ln.Close()
+		return err
+	}
 	go func() {
 		log.Info("listening", "addr", ln.Addr().String(), "version", buildinfo.Display())
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
@@ -360,11 +384,36 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
+	if metricsSrv != nil {
+		_ = metricsSrv.Shutdown(shutdownCtx)
+	}
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("http shutdown: %w", err)
 	}
 	log.Info("stopped")
 	return nil
+}
+
+// serveMetrics serves /metrics on addr, a listener of its own for the
+// internal network; nil when addr is empty (off).
+func serveMetrics(addr string, h http.Handler, log *slog.Logger, errc chan<- error) (*http.Server, error) {
+	if addr == "" {
+		return nil, nil
+	}
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("listen %s (METRICS_ADDR): %w", addr, err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", h)
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second}
+	go func() {
+		log.Info("serving metrics", "addr", ln.Addr().String(), "path", "/metrics")
+		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+			errc <- fmt.Errorf("metrics: %w", err)
+		}
+	}()
+	return srv, nil
 }
 
 // cleanup deletes expired sessions, registration and login links, and old outbox rows every hour.

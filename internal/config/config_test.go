@@ -278,3 +278,15 @@ func TestPublicURLLocal(t *testing.T) {
 		t.Error("no PUBLIC_URL counts as local")
 	}
 }
+
+func TestMetricsAddr(t *testing.T) {
+	if cfg := mustLoad(t, required(nil)); cfg.MetricsAddr != "" {
+		t.Errorf("metrics on by default: %q", cfg.MetricsAddr)
+	}
+	if cfg := mustLoad(t, required(map[string]string{"METRICS_ADDR": "[::]:9090"})); cfg.MetricsAddr != "[::]:9090" {
+		t.Errorf("MetricsAddr = %q", cfg.MetricsAddr)
+	}
+	mustFail(t, required(map[string]string{"METRICS_ADDR": "9090"}), "METRICS_ADDR must be an address")
+	mustFail(t, required(map[string]string{"METRICS_ADDR": ":8080"}), "another port than HTTP_ADDR")
+	mustFail(t, required(map[string]string{"PORT": "9000", "METRICS_ADDR": "10.0.0.5:9000"}), "another port than HTTP_ADDR")
+}

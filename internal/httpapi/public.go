@@ -45,7 +45,10 @@ type API struct {
 	Messenger domain.Messenger
 	// Updates tells admins about a newer release; nil when this build never checks.
 	Updates *updatecheck.Checker
-	Cfg     config.Config
+	// Dashboard is the metrics dashboard (PromTop) served to admins at
+	// /api/v1/admin/metrics/; nil serves none.
+	Dashboard http.Handler
+	Cfg       config.Config
 }
 
 type handlerCtx struct {

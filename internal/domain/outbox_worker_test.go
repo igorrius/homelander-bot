@@ -5,11 +5,13 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/telemetry"
 )
 
 type ctxT = context.Context
@@ -346,5 +348,33 @@ func TestWorkerSentWarning(t *testing.T) {
 	got := c.row(it.ID)
 	if got.State != domain.OutboxSent || got.SentAt == nil || !strings.Contains(got.LastError, "pin:") {
 		t.Fatalf("row = %+v", got)
+	}
+}
+
+func TestWorkerMetrics(t *testing.T) {
+	t.Parallel()
+	c := newChatEnv(t)
+	tel, err := telemetry.New(telemetry.Options{Interval: time.Hour})
+	c.must(err)
+	defer func() { _ = tel.Close(ctx) }()
+	w := c.worker()
+	w.Instrument(tel.Meter("outbox"))
+	c.enqueue(superGroup, "")
+	c.enqueue(superGroup, "")
+	c.enqueue(oldGroup, "")
+	c.msgr.sendErrs = []error{nil, sendErr(domain.SendRetry)}
+	c.runOnce(w)
+	c.clock.Advance(90 * time.Second)
+
+	rec := httptest.NewRecorder()
+	tel.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
+	out := rec.Body.String()
+	for _, want := range []string{
+		`homelander_outbox_deliveries_total{result="sent"} 1`, `homelander_outbox_deliveries_total{result="retry"} 1`,
+		"homelander_outbox_pending 2", "homelander_outbox_oldest_age_seconds 90",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("metrics lack %q", want)
+		}
 	}
 }

@@ -62,6 +62,23 @@ func RegisterAdmin(s *Server, api API) {
 	for pattern, fn := range routes {
 		s.API().Handle(pattern, RequireAdmin(fn))
 	}
+	if api.Dashboard != nil {
+		s.API().Handle("GET "+MetricsDashboardPath, RequireAdmin(dashboard(api.Dashboard)))
+	}
+}
+
+// MetricsDashboardPath is where admins see the metrics dashboard.
+const MetricsDashboardPath = "/api/v1/admin/metrics/"
+
+// dashboard serves the metrics dashboard; its event stream stays open
+// longer than the server's write timeout allows a request.
+func dashboard(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/api/events") {
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 func pathID(r *http.Request, name string) (int64, error) {

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/bus"
+	"github.com/igorrius/homelander-bot/internal/telemetry"
 )
 
 type ping struct{ N int }
@@ -211,4 +214,42 @@ func TestCloseGivesUpAtTheDeadline(t *testing.T) {
 
 func TestNilBusDropsPublishes(t *testing.T) {
 	bus.Publish[ping](nil, ping{})
+}
+
+func TestInstrumentCountsEventsAndQueues(t *testing.T) {
+	tel, err := telemetry.New(telemetry.Options{Interval: time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tel.Close(context.Background()) }()
+	b, _ := newBus(t)
+	b.Instrument(tel.Meter("bus"))
+	release := make(chan struct{})
+	bus.Subscribe(b, "slow", func(context.Context, ping) { <-release })
+	for i := range 70 {
+		bus.Publish(b, ping{N: i})
+	}
+	rec := httptest.NewRecorder()
+	tel.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
+	close(release)
+	out := rec.Body.String()
+	for _, re := range []string{
+		`homelander_bus_events_published_total\{event="test.ping"[^}]*\} 70`,
+		`homelander_bus_queue_length\{[^}]*subscriber="slow"[^}]*\} (63|64)`,
+		`homelander_bus_events_dropped_total\{[^}]*subscriber="slow"[^}]*\} [5-6]`,
+	} {
+		if !regexp.MustCompile(re).MatchString(out) {
+			t.Errorf("metrics lack %s:\n%s", re, grepLines(out, "homelander_bus"))
+		}
+	}
+}
+
+func grepLines(s, sub string) string {
+	var out []string
+	for _, l := range strings.Split(s, "\n") {
+		if strings.Contains(l, sub) {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n")
 }

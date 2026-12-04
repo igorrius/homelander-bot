@@ -108,6 +108,12 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
 - A module owns the data keys under its code (`feed.`): its items have `owner = module:<code>`, admins
   and MCP can change only their visibility, and they are not served while the module is off.
   `ModuleDef.Ensure` creates them when the module is turned on and at startup.
+- Metrics (`internal/telemetry`; design in the modules spec, section 8): an OpenTelemetry
+  MeterProvider with the Prometheus exporter on a private registry, plus the Go and process collectors.
+  Components take a `metric.Meter` through `Instrument(m)` (`internal/obs` gives a no-op one and shared
+  histogram bounds), so tests build them without telemetry. Labels are bounded: HTTP uses the route
+  pattern, never the raw path. The PromTop dashboard reads the same handler in-process every 5 s and
+  keeps the history the panel, the bot's `/metrics` (`domain.HealthBot`) and MCP `system_health` use.
 - The core event bus (`internal/bus`, on [go-vein](https://github.com/igorrius/go-vein)): what happens is
   published once and every subscriber gets it. Messenger adapters publish group messages
   (`domain.GroupEvent`, subject `group.message.<messenger>.<chat>`) through `domain.GroupPublisher`;

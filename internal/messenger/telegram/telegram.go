@@ -16,9 +16,12 @@ import (
 	"time"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/i18n"
+	"github.com/igorrius/homelander-bot/internal/obs"
 )
 
 // API is the subset of *gotgbot.Bot this package uses.
@@ -124,6 +127,7 @@ type Bot struct {
 	username     string
 	botID        int64
 	log          *slog.Logger
+	updates      metric.Float64Histogram // nil until Instrument
 	// How long Send waits for Telegram: a photo upload of a few MB needs
 	// far more than gotgbot's default 5 s on a slow uplink.
 	sendTimeout, photoTimeout time.Duration
@@ -185,6 +189,42 @@ func (b *Bot) reply(chatID int64, text string, markup gotgbot.ReplyMarkup) {
 
 // HandleUpdate processes one update.
 func (b *Bot) HandleUpdate(ctx context.Context, u gotgbot.Update) {
+	if b.updates != nil {
+		start := time.Now()
+		defer func() {
+			b.updates.Record(ctx, time.Since(start).Seconds(), metric.WithAttributes(attribute.String("update", updateKind(u))))
+		}()
+	}
+	b.handleUpdate(ctx, u)
+}
+
+// Instrument makes the bot's instruments from m: updates by kind and how
+// long each takes to handle. Call it before updates arrive.
+func (b *Bot) Instrument(m metric.Meter) {
+	b.updates = obs.Must(obs.Meter(m).Float64Histogram("homelander.telegram.update.duration", metric.WithUnit("s"),
+		metric.WithDescription("Telegram updates by kind (private, group, callback, member) and how long each took."), obs.Seconds))
+}
+
+// updateKind names an update for metrics.
+func updateKind(u gotgbot.Update) string {
+	switch {
+	case u.MyChatMember != nil:
+		return "my_chat_member"
+	case u.ChatMember != nil:
+		return "chat_member"
+	case u.CallbackQuery != nil:
+		return "callback"
+	case u.Message == nil:
+		return "other"
+	case u.Message.Chat.Type == "private":
+		return "private"
+	case u.Message.Chat.Type == "group" || u.Message.Chat.Type == "supergroup":
+		return "group"
+	}
+	return "other"
+}
+
+func (b *Bot) handleUpdate(ctx context.Context, u gotgbot.Update) {
 	if u.MyChatMember != nil {
 		b.handleMyChatMember(ctx, u.MyChatMember)
 		return
