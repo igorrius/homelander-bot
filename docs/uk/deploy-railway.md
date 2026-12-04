@@ -19,7 +19,7 @@
 
 ## В один клік {#one-click}
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RBf7kI?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/homelander?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
 
 Шаблон запускає найновіший образ релізу `ghcr.io/igorrius/homelander-bot:0.4` з томом у `/data`,
 доменом `*.up.railway.app`, перевіркою стану та згенерованими секретами.
