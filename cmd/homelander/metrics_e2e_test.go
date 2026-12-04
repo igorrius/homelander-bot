@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
 
@@ -63,10 +64,25 @@ func TestMetricsEndToEnd(t *testing.T) {
 	tg.push(&gotgbot.Message{MessageId: 2, Chat: gotgbot.Chat{Id: 42, Type: "private"}, From: admin, Text: "/metrics", Date: 1764244800})
 	tg.waitForChat(t, 42, regexp.MustCompile(`^\[photo\] 📈 .*https://home\.example/api/v1/admin/metrics/`))
 
-	_, body = get("http://" + metricsAddr + "/metrics")
-	for _, want := range []string{`homelander_telegram_update_duration_seconds_count{update="private"}`,
+	// The outbox counts a delivery after the messenger answers, so the photo
+	// can arrive before the count: wait for every line.
+	wants := []string{`homelander_telegram_update_duration_seconds_count{update="private"}`,
 		`homelander_db_transaction_duration_seconds_count{result="commit"}`, `homelander_outbox_deliveries_total{result="sent"}`,
-		"homelander_db_connection_wait_seconds_total", "homelander_bus_queue_length"} {
+		"homelander_db_connection_wait_seconds_total", "homelander_bus_queue_length"}
+	all := func(body string) bool {
+		for _, want := range wants {
+			if !strings.Contains(body, want) {
+				return false
+			}
+		}
+		return true
+	}
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if _, body = get("http://" + metricsAddr + "/metrics"); all(body) {
+			break
+		}
+	}
+	for _, want := range wants {
 		if !strings.Contains(body, want) {
 			t.Errorf("/metrics lacks %s", want)
 		}

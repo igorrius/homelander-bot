@@ -122,6 +122,26 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   each subscriber gets its events one at a time, in order, on its own goroutine, so a slow one holds up
   nobody. Its queue holds 64 events; beyond that events are dropped and logged, and nothing survives a
   restart, so what must not be lost needs its own durable queue fed by a subscriber.
+- Modules a model builds (`internal/modrt`, `internal/domain/module_*.go`; design in the modules spec,
+  engine in ADR-0003): JavaScript run by QuickJS compiled to WASM on wazero, through `fastschema/qjs`.
+  `modrt` is the sandbox: every instance mounts an empty directory, gets host API v1 from
+  `internal/modrt/prelude.js` (the global `homelander`, `console` going to the module log), runs each
+  call under a time limit (2 s; a timed-out instance is dead and is loaded again) and a QuickJS memory
+  limit, and is dropped after a call that grew its WASM memory past four times that limit. The engine
+  compiles once, on the first module it loads. `ModuleManifest` declares a module's events, the data it
+  owns (`<code>.*`) and reads, the topics it publishes with their schemas, and its settings schema; every
+  host call is checked against it (`internal/domain/module_host.go`). `ModuleRuntime` installs modules
+  (table `installed_modules`), queues their events in `module_events` (fed by bus subscribers for
+  `data.changed` and `group.message`, and by `bus.publish` and installs, upgrades and settings) and
+  delivers them one at a time: one run is one transaction, so the event leaves the queue together with
+  what the module wrote. A failed run is retried three times (5 s, 30 s, 2 min) and then fails for good;
+  ten failed runs in a row pause the module and admins are told in the bot. Every event carries a hop
+  count; past 8 it is dropped, which stops loops between modules. The module log (`module_log`, the
+  newest 10 000 lines per module for up to 7 days) is masked (secret settings, e-mails, phones, tokens)
+  before it is written; stdout gets only the module, event kind, duration and an error code. Module
+  metrics are `homelander_module_*`, and a module's own `metric(name, …)` becomes `module_<code>_<name>`
+  (a name ending in `_total` is a counter, others are gauges; at most 20 names and 50 label sets each).
+  Installing through MCP and the panel comes with #186 and #187.
 - The feed (`internal/domain/feed_service.go`): a published post goes once to every chat or topic its
   labels reach (`Notifier.SendToLabels`, outbox origin `feed:<id>`), as a photo when it has an image
   (the outbox worker loads the asset at send time). The fake Telegram in `cmd/homelander` records

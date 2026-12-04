@@ -42,7 +42,7 @@ func (s *DataService) changed(ctx context.Context, it DataItem, op DataOp) {
 	if s.Bus == nil {
 		return
 	}
-	e := DataChanged{Key: it.Key, Kind: it.Kind, Owner: it.Owner, Visibility: it.Visibility, Op: op, At: s.Now()}
+	e := DataChanged{Key: it.Key, Kind: it.Kind, Owner: it.Owner, Visibility: it.Visibility, Op: op, At: s.Now(), Hops: moduleHops(ctx)}
 	storage.AfterCommit(ctx, func() { bus.Publish(s.Bus, e) })
 }
 
@@ -84,7 +84,8 @@ var (
 )
 
 func (s *DataService) audit(ctx context.Context, a Actor, action, key string, details map[string]any) error {
-	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: action, Target: DataTarget(key), Details: a.AuditDetails(details), IP: a.IP})
+	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action, Target: DataTarget(key),
+		Details: a.AuditDetails(details), IP: a.IP})
 }
 
 // List returns every item without rows.
@@ -480,33 +481,7 @@ func (s *DataService) UpsertRows(ctx context.Context, key string, rows []DataRow
 		if err != nil {
 			return err
 		}
-		v := validation{}
-		cols := map[string]DataType{}
-		for _, c := range it.Columns {
-			cols[c.Name] = c.Type
-		}
-		added := 0
-		for i := range rows {
-			if rows[i].ID == 0 {
-				added++
-			}
-			for name, raw := range rows[i].Cells {
-				t, ok := cols[name]
-				if !ok {
-					v.add("cells."+name, "invalid")
-					continue
-				}
-				norm, reason := s.checkValue(ctx, t, raw)
-				if reason != "" {
-					v.add("cells."+name, reason)
-				}
-				rows[i].Cells[name] = norm
-			}
-		}
-		if it.RowCount+added > maxDataRows {
-			v.add("rows", "too_many")
-		}
-		if err := v.err(); err != nil {
+		if err := s.checkRows(ctx, it, rows); err != nil {
 			return err
 		}
 		if err := s.R.Data.PutRows(ctx, it.ID, rows); err != nil {
@@ -525,6 +500,38 @@ func (s *DataService) UpsertRows(ctx context.Context, key string, rows []DataRow
 		return s.audit(ctx, a, ActDataRowsChanged, key, map[string]any{"upserted": len(rows), "deleted": 0})
 	})
 	return out, err
+}
+
+// checkRows checks and normalises the cells of rows for the table it, and
+// that the new rows fit.
+func (s *DataService) checkRows(ctx context.Context, it DataItem, rows []DataRow) error {
+	v := validation{}
+	cols := map[string]DataType{}
+	for _, c := range it.Columns {
+		cols[c.Name] = c.Type
+	}
+	added := 0
+	for i := range rows {
+		if rows[i].ID == 0 {
+			added++
+		}
+		for name, raw := range rows[i].Cells {
+			t, ok := cols[name]
+			if !ok {
+				v.add("cells."+name, "invalid")
+				continue
+			}
+			norm, reason := s.checkValue(ctx, t, raw)
+			if reason != "" {
+				v.add("cells."+name, reason)
+			}
+			rows[i].Cells[name] = norm
+		}
+	}
+	if it.RowCount+added > maxDataRows {
+		v.add("rows", "too_many")
+	}
+	return v.err()
 }
 
 // RowPatch changes one table row: with ID only the given cells (and the

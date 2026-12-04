@@ -123,6 +123,9 @@
     "busy": {
       "vote": "⏳ Accepting your vote…",
       "save": "⏳ Saving…"
+    },
+    "modules": {
+      "paused": "⏸ The module {{.Module}} was paused after {{.Failures}} failed runs in a row (last error: {{.Error}}). Its log in the admin panel says why; turn it on again once it is fixed."
     }
   },
   "notify": {
