@@ -11,10 +11,12 @@ export interface AuthorizeInfo {
   reason?: 'not_admin' | 'mcp_off'
   /** The permissions the agent asks for; read is always among them. */
   scopes?: McpScope[]
+  /** Scopes the agent did not ask for that the admin may tick too (unticked at first). */
+  offered?: McpScope[]
 }
 
 /** What one connected agent may do through MCP. */
-export type McpScope = 'read' | 'data' | 'pages'
+export type McpScope = 'read' | 'data' | 'pages' | 'stock'
 
 
 export interface AuthorizeRequest {

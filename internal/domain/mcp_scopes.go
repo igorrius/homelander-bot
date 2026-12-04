@@ -12,13 +12,15 @@ const (
 	ScopeRead  = "read"  // every read tool and guide
 	ScopeData  = "data"  // data space writes and image uploads
 	ScopePages = "pages" // site and simple page drafts
+	ScopeStock = "stock" // housing stock: houses, entrances, premises and their rules
 )
 
 // MCPScopes lists every scope in the order the consent screen shows them.
-var MCPScopes = []string{ScopeRead, ScopeData, ScopePages}
+var MCPScopes = []string{ScopeRead, ScopeData, ScopePages, ScopeStock}
 
 // MCPDefaultScopes is what an agent gets when it asks for no scope: what every
-// agent could do before scopes existed, so older clients keep working.
+// agent could do before scopes existed, so older clients keep working. Other
+// scopes (stock) are granted only when the admin ticks them on the consent screen.
 var MCPDefaultScopes = []string{ScopeRead, ScopeData, ScopePages}
 
 // ActMCPScopesChanged is an admin narrowing an agent's scopes on a user card.

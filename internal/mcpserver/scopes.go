@@ -30,6 +30,12 @@ var toolScopes = map[string]string{
 	"report_guide": domain.ScopeRead, "report_list": domain.ScopeRead, "report_data": domain.ScopeRead, "report_file": domain.ScopeRead,
 
 	"proposal_list": domain.ScopeRead, "proposal_get": domain.ScopeRead,
+
+	"stock_guide": domain.ScopeRead, "stock_overview": domain.ScopeRead, "stock_house_get": domain.ScopeRead,
+	"stock_rules_preview": domain.ScopeRead,
+	"stock_house_save":    domain.ScopeStock, "stock_entrance_rename": domain.ScopeStock, "stock_premise_save": domain.ScopeStock,
+	"stock_import": domain.ScopeStock, "stock_rules_apply": domain.ScopeStock, "stock_premise_delete": domain.ScopeStock,
+	"stock_entrance_delete": domain.ScopeStock,
 }
 
 // scopeWords says in a tool error what a scope lets an agent do.
@@ -37,6 +43,7 @@ var scopeWords = map[string]string{
 	domain.ScopeRead:  "read",
 	domain.ScopeData:  "change the data space",
 	domain.ScopePages: "write page drafts",
+	domain.ScopeStock: "change the housing stock",
 }
 
 // allowed reports whether a grant with scopes may call tool.

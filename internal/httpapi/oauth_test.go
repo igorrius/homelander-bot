@@ -280,10 +280,10 @@ func TestUserCardConnectedAgents(t *testing.T) {
 
 func TestOAuthScopes(t *testing.T) {
 	e := newAPIEnv(t)
-	if j := e.raw("GET", "/.well-known/oauth-authorization-server", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages]" {
+	if j := e.raw("GET", "/.well-known/oauth-authorization-server", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages stock]" {
 		t.Errorf("AS scopes_supported = %v", j["scopes_supported"])
 	}
-	if j := e.raw("GET", "/.well-known/oauth-protected-resource/mcp", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages]" {
+	if j := e.raw("GET", "/.well-known/oauth-protected-resource/mcp", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages stock]" {
 		t.Errorf("PRM scopes_supported = %v", j["scopes_supported"])
 	}
 
@@ -291,8 +291,8 @@ func TestOAuthScopes(t *testing.T) {
 	tok := e.login(adm)
 	clientID := e.registerClient(claudeCB)
 	info := "/api/v1/oauth/authorize-info?client_id=" + clientID + "&redirect_uri=" + url.QueryEscape(claudeCB)
-	if j := e.do("GET", info, nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read data pages]" {
-		t.Errorf("default scopes asked = %v", j["scopes"])
+	if j := e.do("GET", info, nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read data pages]" || fmt.Sprint(j["offered"]) != "[stock]" {
+		t.Errorf("default scopes asked = %v, offered %v", j["scopes"], j["offered"])
 	}
 	if j := e.do("GET", info+"&scope=pages", nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read pages]" {
 		t.Errorf("scopes asked = %v", j["scopes"])
@@ -310,11 +310,11 @@ func TestOAuthScopes(t *testing.T) {
 	if j := tr.json(); tr.Code != 200 || j["scope"] != "read pages" {
 		t.Fatalf("token = %d %s", tr.Code, tr.Body)
 	}
-	// More than the agent asked for is refused.
+	// An unknown scope is refused.
 	body["scope"] = "pages"
-	body["scopes"] = []string{"read", "pages", "data"}
+	body["scopes"] = []string{"read", "pages", "everything"}
 	if r := e.do("POST", "/api/v1/oauth/authorize", body, tok, ""); r.Code != 400 || r.errCode() != "invalid_request" {
-		t.Errorf("granting more than asked = %d %s", r.Code, r.Body)
+		t.Errorf("unknown scope = %d %s", r.Code, r.Body)
 	}
 
 	id := strconv.FormatInt(adm.ID, 10)

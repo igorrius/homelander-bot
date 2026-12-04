@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -215,9 +216,17 @@ func (h handlerCtx) authorizeInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ru, _ := url.Parse(q.Get("redirect_uri"))
-	// The scopes the agent asks for, for the consent screen's checkboxes (read always first and fixed).
+	// The scopes the agent asks for (ticked at first; read always first and fixed)
+	// and the others the admin may tick too, for the consent screen's checkboxes.
+	asked := domain.ParseScopes(q.Get("scope"))
+	offered := []string{}
+	for _, sc := range domain.MCPScopes {
+		if !slices.Contains(asked, sc) {
+			offered = append(offered, sc)
+		}
+	}
 	out := map[string]any{"clientName": c.Name, "redirectHost": ru.Host, "signedIn": false, "allowed": false,
-		"scopes": domain.ParseScopes(q.Get("scope"))}
+		"scopes": asked, "offered": offered}
 	if u, ok := CurrentUser(r); ok {
 		reason := mcpReason(u)
 		out["signedIn"], out["allowed"] = true, reason == ""

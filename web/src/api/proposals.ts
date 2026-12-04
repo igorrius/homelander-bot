@@ -16,6 +16,36 @@ export interface DataProposalPreview {
   to?: Visibility
 }
 
+/** What a stock.apply proposal would do: numbers as ranges ("470–607"). */
+export interface StockApplyPreview {
+  houseId: number
+  house: string
+  rules: number
+  create: string[]
+  update: string[]
+  remove: string[]
+  kept: string[]
+  createCount: number
+  updateCount: number
+  removeCount: number
+  keptCount: number
+  newEntrances: number[]
+  byType: Record<string, number>
+  /** Entrance number ("0" = none) → its numbers as ranges. */
+  byEntrance: Record<string, string[]>
+}
+
+/** What deleting a premise or an entrance would remove. */
+export interface StockDeletePreview {
+  houseId: number
+  house: string
+  premise?: string
+  type?: string
+  floor?: number
+  entrance?: number
+  name?: string
+}
+
 /** A change an admin's AI agent asked for, waiting for an admin or decided. */
 export interface Proposal {
   id: number

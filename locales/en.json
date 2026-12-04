@@ -822,7 +822,10 @@
     "open": "Review",
     "summary": {
       "data_visibility": "make the data item «{{.key}}» visible to {{.to}}",
-      "data_delete": "delete the data item «{{.key}}» ({{.rows}} rows)"
+      "data_delete": "delete the data item «{{.key}}» ({{.rows}} rows)",
+      "stock_apply": "apply the rules of «{{.house}}»: create {{.create}}, update {{.update}}, remove {{.remove}} premises",
+      "stock_premise_delete": "delete premise {{.number}} of «{{.house}}»",
+      "stock_entrance_delete": "delete entrance {{.number}} of «{{.house}}»"
     },
     "visibility": {
       "public": "everyone, including guests",

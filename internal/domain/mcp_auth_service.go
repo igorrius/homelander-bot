@@ -130,13 +130,17 @@ func (s *McpAuthService) Approve(ctx context.Context, u User, req MCPAuthRequest
 	if !u.MCPEnabled() {
 		return "", ErrForbidden
 	}
+	// The admin may untick what the agent asked for and tick what it did not
+	// ask for (an agent that asks for nothing gets the default set, and stock
+	// only when the admin ticks it); the token answer says what was granted.
 	scopes := ParseScopes(req.Scope)
 	if req.Granted != nil {
-		granted := NormalizeScopes(req.Granted)
-		if !subsetOf(granted, scopes) {
-			return "", ErrInvalidRequest
+		for _, g := range req.Granted {
+			if !slices.Contains(MCPScopes, g) {
+				return "", ErrInvalidRequest
+			}
 		}
-		scopes = granted
+		scopes = NormalizeScopes(req.Granted)
 	}
 	code := randomToken()
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {

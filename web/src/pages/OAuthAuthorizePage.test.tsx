@@ -72,6 +72,23 @@ describe('OAuthAuthorizePage', () => {
     expect(callsTo(calls, 'GET /oauth/authorize-info')[0].query.get('scope')).toBe('read data pages')
   })
 
+  it('offers the housing stock unticked, and the admin may tick it', async () => {
+    vi.spyOn(redirect, 'to').mockImplementation(() => {})
+    const { calls } = mockApi({
+      ...publicRoutes,
+      'GET /me': { body: admin },
+      'GET /oauth/authorize-info': info({ offered: ['stock'] }),
+      'POST /oauth/authorize': { body: { redirect: cb + '?code=abc&state=st' } },
+    })
+    const { user } = renderApp(path)
+    const stock = await screen.findByRole('checkbox', { name: uk.oauth.scope.stock })
+    expect(stock).not.toBeChecked()
+    await user.click(stock)
+    await user.click(screen.getByRole('button', { name: uk.oauth.allow }))
+    await waitFor(() => expect(callsTo(calls, 'POST /oauth/authorize')).toHaveLength(1))
+    expect(callsTo(calls, 'POST /oauth/authorize')[0].body).toMatchObject({ scopes: ['read', 'data', 'pages', 'stock'] })
+  })
+
   it('cancels with a denial sent back to the client', async () => {
     const assign = vi.spyOn(redirect, 'to').mockImplementation(() => {})
     const { calls } = mockApi({

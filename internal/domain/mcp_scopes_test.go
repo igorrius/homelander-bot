@@ -74,12 +74,20 @@ func TestMCPScopesConsent(t *testing.T) {
 		t.Errorf("refreshed token = %q, %v", tk.Scope, err)
 	}
 
-	// The admin cannot tick more than the agent asked for.
+	// The admin may tick a scope the agent did not ask for (stock is never in the default set)…
 	r = m.req()
 	r.Scope = "read pages"
-	r.Granted = []string{"pages", "data"}
+	r.Granted = []string{"pages", "stock"}
+	if _, err := m.auth.Approve(ctx, m.admin, r, actor(m.admin)); err != nil {
+		t.Fatal(err)
+	}
+	if g := m.grantOf(); !reflect.DeepEqual(g.Scopes, []string{"read", "pages", "stock"}) {
+		t.Errorf("ticked stock = %v", g.Scopes)
+	}
+	// …but not an unknown one.
+	r.Granted = []string{"pages", "everything"}
 	if _, err := m.auth.Approve(ctx, m.admin, r, actor(m.admin)); !errors.Is(err, domain.ErrInvalidRequest) {
-		t.Errorf("granting more than asked = %v", err)
+		t.Errorf("unknown scope = %v", err)
 	}
 	// Read is always granted, even when unticked.
 	r.Granted = []string{}
