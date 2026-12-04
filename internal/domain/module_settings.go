@@ -369,8 +369,7 @@ func parseCron(expr string) (cronSpec, error) {
 			}
 			for v := from; v <= to; v += step {
 				if i == 4 && v == 7 {
-					v = 0 // Sunday
-					c.sets[i] |= 1
+					c.sets[i] |= 1 // 7 is Sunday, as 0
 					break
 				}
 				c.sets[i] |= 1 << v
