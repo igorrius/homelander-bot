@@ -1,0 +1,264 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+// InstalledModules implements domain.InstalledModuleRepo.
+type InstalledModules struct{ DB DB }
+
+var _ domain.InstalledModuleRepo = InstalledModules{}
+
+const installedColumns = `code, version, manifest, source, enabled, settings, failures, paused_at, pause_reason,
+	installed_by, installed_at, updated_at`
+
+func scanInstalled(row interface{ Scan(...any) error }) (domain.InstalledModule, error) {
+	var (
+		m                             domain.InstalledModule
+		manifest, settings, inst, upd string
+		paused                        sql.NullString
+		by                            sql.NullInt64
+	)
+	if err := row.Scan(&m.Code, &m.Version, &manifest, &m.Source, &m.Enabled, &settings, &m.Failures, &paused,
+		&m.PauseReason, &by, &inst, &upd); err != nil {
+		return domain.InstalledModule{}, mapErr(err)
+	}
+	if err := json.Unmarshal([]byte(manifest), &m.Manifest); err != nil {
+		return domain.InstalledModule{}, err
+	}
+	m.Settings, m.PausedAt, m.InstalledBy = json.RawMessage(settings), parseTimePtr(paused), intPtr(by)
+	m.InstalledAt, m.UpdatedAt = parseTime(inst), parseTime(upd)
+	return m, nil
+}
+
+// Get returns one module.
+func (r InstalledModules) Get(ctx context.Context, code string) (domain.InstalledModule, error) {
+	return scanInstalled(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+installedColumns+` FROM installed_modules WHERE code = ?`, code))
+}
+
+// List returns every module by code.
+func (r InstalledModules) List(ctx context.Context) ([]domain.InstalledModule, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+installedColumns+` FROM installed_modules ORDER BY code`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.InstalledModule
+	for rows.Next() {
+		m, err := scanInstalled(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// Save inserts or replaces a module.
+func (r InstalledModules) Save(ctx context.Context, m domain.InstalledModule) error {
+	manifest, err := json.Marshal(m.Manifest)
+	if err != nil {
+		return err
+	}
+	settings := string(m.Settings)
+	if settings == "" {
+		settings = "{}"
+	}
+	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO installed_modules (`+installedColumns+`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (code) DO UPDATE SET version = excluded.version, manifest = excluded.manifest, source = excluded.source,
+		enabled = excluded.enabled, settings = excluded.settings, failures = excluded.failures, paused_at = excluded.paused_at,
+		pause_reason = excluded.pause_reason, installed_by = excluded.installed_by, installed_at = excluded.installed_at,
+		updated_at = excluded.updated_at`,
+		m.Code, m.Version, string(manifest), m.Source, m.Enabled, settings, m.Failures, fmtTimePtr(m.PausedAt), m.PauseReason,
+		nullInt(m.InstalledBy), fmtTime(m.InstalledAt), fmtTime(m.UpdatedAt))
+	return mapErr(err)
+}
+
+// KVGet returns a key's value unless it expired.
+func (r InstalledModules) KVGet(ctx context.Context, module, key string, now time.Time) (json.RawMessage, error) {
+	var v string
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT value FROM module_kv WHERE module = ? AND key = ?
+		AND (expires_at IS NULL OR expires_at > ?)`, module, key, fmtTime(now)).Scan(&v)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return json.RawMessage(v), nil
+}
+
+// KVSet stores a key's value.
+func (r InstalledModules) KVSet(ctx context.Context, module, key string, value json.RawMessage, expires *time.Time) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_kv (module, key, value, expires_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (module, key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at`,
+		module, key, string(value), fmtTimePtr(expires))
+	return mapErr(err)
+}
+
+// KVDelete removes a key.
+func (r InstalledModules) KVDelete(ctx context.Context, module, key string) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_kv WHERE module = ? AND key = ?`, module, key)
+	return mapErr(err)
+}
+
+// KVCount counts the keys that have not expired, dropping the expired ones.
+func (r InstalledModules) KVCount(ctx context.Context, module string, now time.Time) (int, error) {
+	q := r.DB.Q(ctx)
+	if _, err := q.ExecContext(ctx, `DELETE FROM module_kv WHERE module = ? AND expires_at <= ?`, module, fmtTime(now)); err != nil {
+		return 0, err
+	}
+	var n int
+	err := q.QueryRowContext(ctx, `SELECT count(*) FROM module_kv WHERE module = ?`, module).Scan(&n)
+	return n, err
+}
+
+// Enqueue adds an event and sets its ID.
+func (r InstalledModules) Enqueue(ctx context.Context, e *domain.QueuedModuleEvent) error {
+	if e.State == "" {
+		e.State = domain.ModuleEventPending
+	}
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_events (module, kind, payload, hops, attempts, state, next_at, last_error, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, e.Module, e.Kind, string(e.Payload), e.Hops, e.Attempts, e.State,
+		fmtTime(e.NextAt), e.LastError, fmtTime(e.CreatedAt))
+	if err != nil {
+		return mapErr(err)
+	}
+	e.ID, err = res.LastInsertId()
+	return err
+}
+
+// Due returns pending events whose time has come.
+func (r InstalledModules) Due(ctx context.Context, now time.Time, limit int) ([]domain.QueuedModuleEvent, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT id, module, kind, payload, hops, attempts, state, next_at, last_error, created_at
+		FROM module_events WHERE state = 'pending' AND next_at <= ? ORDER BY next_at, id LIMIT ?`, fmtTime(now), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.QueuedModuleEvent
+	for rows.Next() {
+		var (
+			e                        domain.QueuedModuleEvent
+			payload, next, createdAt string
+		)
+		if err := rows.Scan(&e.ID, &e.Module, &e.Kind, &payload, &e.Hops, &e.Attempts, &e.State, &next, &e.LastError, &createdAt); err != nil {
+			return nil, err
+		}
+		e.Payload, e.NextAt, e.CreatedAt = json.RawMessage(payload), parseTime(next), parseTime(createdAt)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// Done removes an event.
+func (r InstalledModules) Done(ctx context.Context, id int64) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_events WHERE id = ?`, id)
+	return mapErr(err)
+}
+
+// Retry schedules another attempt.
+func (r InstalledModules) Retry(ctx context.Context, id int64, attempts int, next time.Time, lastErr string) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE module_events SET attempts = ?, next_at = ?, last_error = ? WHERE id = ?`,
+		attempts, fmtTime(next), lastErr, id)
+	return mapErr(err)
+}
+
+// Fail marks an event failed for good.
+func (r InstalledModules) Fail(ctx context.Context, id int64, attempts int, lastErr string) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE module_events SET state = 'failed', attempts = ?, last_error = ? WHERE id = ?`,
+		attempts, lastErr, id)
+	return mapErr(err)
+}
+
+// DropPending removes a module's pending events.
+func (r InstalledModules) DropPending(ctx context.Context, module string) (int, error) {
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_events WHERE module = ? AND state = 'pending'`, module)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
+
+// Backlog counts pending events and finds the oldest.
+func (r InstalledModules) Backlog(ctx context.Context) (int, *time.Time, error) {
+	var (
+		n      int
+		oldest sql.NullString
+	)
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*), min(created_at) FROM module_events WHERE state = 'pending'`).Scan(&n, &oldest)
+	return n, parseTimePtr(oldest), err
+}
+
+// PruneFailed removes old failed events.
+func (r InstalledModules) PruneFailed(ctx context.Context, before time.Time) (int, error) {
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_events WHERE state = 'failed' AND created_at < ?`, fmtTime(before))
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
+
+// AddLog appends log lines.
+func (r InstalledModules) AddLog(ctx context.Context, entries []domain.ModuleLogEntry) error {
+	q := r.DB.Q(ctx)
+	for i := range entries {
+		e := &entries[i]
+		attrs := string(e.Attrs)
+		if attrs == "" {
+			attrs = "{}"
+		}
+		res, err := q.ExecContext(ctx, `INSERT INTO module_log (module, at, level, run_id, message, attrs) VALUES (?, ?, ?, ?, ?, ?)`,
+			e.Module, fmtTime(e.At), e.Level, e.RunID, e.Message, attrs)
+		if err != nil {
+			return mapErr(err)
+		}
+		if e.ID, err = res.LastInsertId(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Logs returns a module's lines, newest first.
+func (r InstalledModules) Logs(ctx context.Context, module string, before int64, limit int) ([]domain.ModuleLogEntry, error) {
+	if before <= 0 {
+		before = 1<<62 - 1
+	}
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT id, module, at, level, run_id, message, attrs FROM module_log
+		WHERE module = ? AND id < ? ORDER BY id DESC LIMIT ?`, module, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.ModuleLogEntry
+	for rows.Next() {
+		var (
+			e         domain.ModuleLogEntry
+			at, attrs string
+		)
+		if err := rows.Scan(&e.ID, &e.Module, &at, &e.Level, &e.RunID, &e.Message, &attrs); err != nil {
+			return nil, err
+		}
+		e.At, e.Attrs = parseTime(at), json.RawMessage(attrs)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// PruneLogs keeps each module's newest keep lines and drops older ones.
+func (r InstalledModules) PruneLogs(ctx context.Context, keep int, before time.Time) (int, error) {
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_log WHERE at < ? OR id IN (
+		SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY module ORDER BY id DESC) AS n FROM module_log) WHERE n > ?)`,
+		fmtTime(before), keep)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}

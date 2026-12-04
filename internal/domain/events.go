@@ -43,6 +43,9 @@ type DataChanged struct {
 	Visibility Visibility
 	Op         DataOp
 	At         time.Time
+	// Hops is how many module runs led to the change (0: a person or the
+	// core made it); see ModuleMaxHops.
+	Hops int
 }
 
 // Subject is data.changed.<key>, such as data.changed.house.address; a

@@ -29,6 +29,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/i18n"
 	"github.com/igorrius/homelander-bot/internal/mcpserver"
 	"github.com/igorrius/homelander-bot/internal/messenger/telegram"
+	"github.com/igorrius/homelander-bot/internal/modrt"
 	"github.com/igorrius/homelander-bot/internal/privacy"
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
 	"github.com/igorrius/homelander-bot/internal/report"
@@ -169,6 +170,22 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
 	}
+	// Modules a model builds run as JavaScript in a sandbox (ADR-0003); the
+	// engine compiles on the first module it loads.
+	engine, err := modrt.New()
+	if err != nil {
+		return fmt.Errorf("module engine: %w", err)
+	}
+	defer func() { _ = engine.Close() }()
+	moduleRuntime := &domain.ModuleRuntime{R: repos, Now: now, Engine: engine, Data: data, Modules: modules, Notifier: notifier,
+		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Log: log}
+	moduleRuntime.Instrument(tel.Meter("homelander/modules"))
+	modules.Installed = moduleRuntime.Reserved
+	if err := moduleRuntime.Refresh(ctx); err != nil {
+		return fmt.Errorf("installed modules: %w", err)
+	}
+	bus.Subscribe(events, "modules-data", moduleRuntime.OnDataChanged)
+	bus.Subscribe(events, "modules-group", moduleRuntime.OnGroupEvent)
 	packs, err := privacy.Builtin()
 	if err != nil {
 		return fmt.Errorf("privacy packs: %w", err)
@@ -362,6 +379,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go cleanup(ctx, auth, users, notifier, log)
 	go worker.Run(ctx)
 	go penaltyWorker.Run(ctx)
+	go moduleRuntime.Run(ctx)
 	go domain.NewFeedPinTimer(feed, log).Run(ctx)
 	go domain.NewPollTimer(polls, log).Run(ctx)
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)

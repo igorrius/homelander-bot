@@ -1,0 +1,344 @@
+package domain
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// ModuleSettingsSchema describes a module's settings: the panel draws the
+// form from standard components, and the core checks what is saved.
+type ModuleSettingsSchema struct {
+	Fields []ModuleSettingField `json:"fields,omitempty"`
+}
+
+// ModuleSettingField is one setting.
+type ModuleSettingField struct {
+	Key      string            `json:"key"`
+	Type     string            `json:"type"`
+	Label    map[string]string `json:"label"`
+	Help     map[string]string `json:"help,omitempty"`
+	Required bool              `json:"required,omitempty"`
+	Min      *float64          `json:"min,omitempty"` // number: bounds
+	Max      *float64          `json:"max,omitempty"`
+	Default  json.RawMessage   `json:"default,omitempty"`
+	Options  []ModuleOption    `json:"options,omitempty"` // select, multiselect
+	Vars     []string          `json:"vars,omitempty"`    // template: the variables it may use
+}
+
+// ModuleOption is a choice of a select or multiselect setting.
+type ModuleOption struct {
+	Value string            `json:"value"`
+	Label map[string]string `json:"label"`
+}
+
+// Setting types. What the module gets: a string for the text kinds, time
+// ("HH:MM"), schedule (cron), template, secret, destination (an opaque id)
+// and data_key; {lang: text} for localized_text; a number, a boolean; the
+// option value(s); {"from","to"} for time_range; an id for label, house and
+// entrance.
+const (
+	SettingText          = "text"
+	SettingTextarea      = "textarea"
+	SettingLocalizedText = "localized_text"
+	SettingNumber        = "number"
+	SettingBool          = "bool"
+	SettingSelect        = "select"
+	SettingMultiselect   = "multiselect"
+	SettingTime          = "time"
+	SettingTimeRange     = "time_range"
+	SettingSchedule      = "schedule"
+	SettingTemplate      = "template"
+	SettingSecret        = "secret"
+	SettingDestination   = "destination"
+	SettingLabel         = "label"
+	SettingDataKey       = "data_key"
+	SettingHouse         = "house"
+	SettingEntrance      = "entrance"
+)
+
+var (
+	settingTypes = []string{SettingText, SettingTextarea, SettingLocalizedText, SettingNumber, SettingBool, SettingSelect,
+		SettingMultiselect, SettingTime, SettingTimeRange, SettingSchedule, SettingTemplate, SettingSecret,
+		SettingDestination, SettingLabel, SettingDataKey, SettingHouse, SettingEntrance}
+	settingTimeRe = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
+)
+
+func (s ModuleSettingsSchema) check(v validation) {
+	if len(s.Fields) > 50 {
+		v.add("settings.fields", "too_many")
+	}
+	keys := map[string]bool{}
+	for i, f := range s.Fields {
+		p := "settings.fields." + strconv.Itoa(i)
+		if !moduleNameRe.MatchString(f.Key) || len(f.Key) > 50 {
+			v.add(p+".key", "invalid")
+		} else if keys[f.Key] {
+			v.add(p+".key", "duplicate")
+		}
+		keys[f.Key] = true
+		if !slices.Contains(settingTypes, f.Type) {
+			v.add(p+".type", "invalid")
+			continue
+		}
+		checkLocalized(v, p+".label", f.Label, 200, true)
+		checkLocalized(v, p+".help", f.Help, 1000, false)
+		if (f.Min != nil || f.Max != nil) && f.Type != SettingNumber {
+			v.add(p+".min", "invalid")
+		}
+		if f.Min != nil && f.Max != nil && *f.Min > *f.Max {
+			v.add(p+".max", "invalid")
+		}
+		choice := f.Type == SettingSelect || f.Type == SettingMultiselect
+		if choice != (len(f.Options) > 0) || len(f.Options) > 100 {
+			v.add(p+".options", "invalid")
+		}
+		values := map[string]bool{}
+		for j, o := range f.Options {
+			if o.Value == "" || len(o.Value) > 100 || values[o.Value] {
+				v.add(p+".options."+strconv.Itoa(j)+".value", "invalid")
+			}
+			values[o.Value] = true
+			checkLocalized(v, p+".options."+strconv.Itoa(j)+".label", o.Label, 200, true)
+		}
+		if len(f.Vars) > 0 && f.Type != SettingTemplate {
+			v.add(p+".vars", "invalid")
+		}
+		for _, name := range f.Vars {
+			if !moduleNameRe.MatchString(name) {
+				v.add(p+".vars", "invalid")
+			}
+		}
+		if f.Type == SettingSecret && len(f.Default) > 0 {
+			v.add(p+".default", "invalid")
+		}
+		if len(f.Default) > 0 && string(f.Default) != "null" {
+			if _, reason := f.value(f.Default); reason != "" {
+				v.add(p+".default", reason)
+			}
+		}
+	}
+}
+
+// Normalize checks saved settings against the schema and returns them with
+// the defaults of missing fields filled in. Unknown keys are refused.
+func (s ModuleSettingsSchema) Normalize(raw json.RawMessage) (json.RawMessage, error) {
+	in := map[string]json.RawMessage{}
+	if len(bytes.TrimSpace(raw)) > 0 && string(raw) != "null" {
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return nil, &ValidationError{Fields: map[string]string{"settings": "invalid"}}
+		}
+	}
+	v := validation{}
+	out := map[string]json.RawMessage{}
+	known := map[string]bool{}
+	for _, f := range s.Fields {
+		known[f.Key] = true
+		val, ok := in[f.Key]
+		if !ok || string(val) == "null" {
+			val, ok = f.Default, len(f.Default) > 0 && string(f.Default) != "null"
+		}
+		if !ok {
+			if f.Required {
+				v.add(f.Key, "required")
+			}
+			continue
+		}
+		norm, reason := f.value(val)
+		if reason != "" {
+			v.add(f.Key, reason)
+			continue
+		}
+		out[f.Key] = norm
+	}
+	for k := range in {
+		if !known[k] {
+			v.add(k, "unknown")
+		}
+	}
+	if err := v.err(); err != nil {
+		return nil, err
+	}
+	b, err := json.Marshal(out)
+	return b, err
+}
+
+// Secrets returns the values of the secret settings in normalized settings,
+// so the module log can mask them.
+func (s ModuleSettingsSchema) Secrets(settings json.RawMessage) []string {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(settings, &m) != nil {
+		return nil
+	}
+	var out []string
+	for _, f := range s.Fields {
+		var str string
+		if f.Type == SettingSecret && json.Unmarshal(m[f.Key], &str) == nil && str != "" {
+			out = append(out, str)
+		}
+	}
+	return out
+}
+
+// value checks one setting's value and returns it compacted.
+func (f ModuleSettingField) value(raw json.RawMessage) (json.RawMessage, string) {
+	var buf bytes.Buffer
+	if err := json.Compact(&buf, raw); err != nil {
+		return nil, "invalid"
+	}
+	norm := json.RawMessage(buf.Bytes())
+	str := func(maxLen int) string {
+		var s string
+		if json.Unmarshal(norm, &s) != nil {
+			return "invalid"
+		}
+		if utf8.RuneCountInString(s) > maxLen {
+			return "too_long"
+		}
+		return ""
+	}
+	id := func() string {
+		var n int64
+		if json.Unmarshal(norm, &n) != nil || n <= 0 {
+			return "invalid"
+		}
+		return ""
+	}
+	switch f.Type {
+	case SettingText:
+		return norm, str(500)
+	case SettingTextarea, SettingTemplate:
+		return norm, str(5000)
+	case SettingSecret:
+		return norm, str(1000)
+	case SettingDestination:
+		return norm, str(200)
+	case SettingLocalizedText:
+		var m map[string]string
+		if json.Unmarshal(norm, &m) != nil {
+			return nil, "invalid"
+		}
+		for loc, s := range m {
+			if !moduleLocaleRe.MatchString(loc) {
+				return nil, "invalid"
+			}
+			if utf8.RuneCountInString(s) > 5000 {
+				return nil, "too_long"
+			}
+		}
+		return norm, ""
+	case SettingNumber:
+		var n float64
+		if json.Unmarshal(norm, &n) != nil {
+			return nil, "invalid"
+		}
+		if (f.Min != nil && n < *f.Min) || (f.Max != nil && n > *f.Max) {
+			return nil, "out_of_range"
+		}
+		return norm, ""
+	case SettingBool:
+		var b bool
+		if json.Unmarshal(norm, &b) != nil {
+			return nil, "invalid"
+		}
+		return norm, ""
+	case SettingSelect:
+		var s string
+		if json.Unmarshal(norm, &s) != nil || !f.hasOption(s) {
+			return nil, "invalid"
+		}
+		return norm, ""
+	case SettingMultiselect:
+		var ss []string
+		if json.Unmarshal(norm, &ss) != nil {
+			return nil, "invalid"
+		}
+		for _, s := range ss {
+			if !f.hasOption(s) {
+				return nil, "invalid"
+			}
+		}
+		return norm, ""
+	case SettingTime:
+		var s string
+		if json.Unmarshal(norm, &s) != nil || !settingTimeRe.MatchString(s) {
+			return nil, "invalid"
+		}
+		return norm, ""
+	case SettingTimeRange:
+		var r struct{ From, To string }
+		if json.Unmarshal(norm, &r) != nil || !settingTimeRe.MatchString(r.From) || !settingTimeRe.MatchString(r.To) {
+			return nil, "invalid"
+		}
+		b, _ := json.Marshal(map[string]string{"from": r.From, "to": r.To})
+		return b, ""
+	case SettingSchedule:
+		var s string
+		if json.Unmarshal(norm, &s) != nil || checkCron(s) != nil {
+			return nil, "invalid"
+		}
+		return norm, ""
+	case SettingDataKey:
+		var s string
+		if json.Unmarshal(norm, &s) != nil || len(s) > maxDataKey || !dataKeyRe.MatchString(s) {
+			return nil, "invalid"
+		}
+		return norm, ""
+	case SettingLabel, SettingHouse, SettingEntrance:
+		return norm, id()
+	}
+	return nil, "invalid"
+}
+
+func (f ModuleSettingField) hasOption(v string) bool {
+	return slices.ContainsFunc(f.Options, func(o ModuleOption) bool { return o.Value == v })
+}
+
+// cronFields are the bounds of a five-field cron expression: minute, hour,
+// day of month, month, day of week (0 or 7 is Sunday).
+var cronFields = [5][2]int{{0, 59}, {0, 23}, {1, 31}, {1, 12}, {0, 7}}
+
+var errCron = errors.New("invalid cron expression")
+
+// checkCron accepts five fields, each "*" or a comma list of "a", "a-b",
+// with an optional "/step" after "*" or a range.
+func checkCron(expr string) error {
+	fields := strings.Fields(expr)
+	if len(fields) != 5 {
+		return errCron
+	}
+	for i, f := range fields {
+		lo, hi := cronFields[i][0], cronFields[i][1]
+		for _, part := range strings.Split(f, ",") {
+			rng, step, hasStep := strings.Cut(part, "/")
+			if hasStep {
+				if n, err := strconv.Atoi(step); err != nil || n < 1 || n > hi {
+					return errCron
+				}
+			}
+			if rng == "*" {
+				continue
+			}
+			a, b, isRange := strings.Cut(rng, "-")
+			if hasStep && !isRange {
+				return errCron
+			}
+			x, err := strconv.Atoi(a)
+			if err != nil || x < lo || x > hi {
+				return errCron
+			}
+			if isRange {
+				y, err := strconv.Atoi(b)
+				if err != nil || y < x || y > hi {
+					return errCron
+				}
+			}
+		}
+	}
+	return nil
+}

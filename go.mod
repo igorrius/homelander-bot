@@ -5,6 +5,7 @@ go 1.27.3
 require (
 	filippo.io/age v1.3.2
 	github.com/PaulSonOfLars/gotgbot/v2 v2.0.0-rc.37
+	github.com/fastschema/qjs v0.0.6
 	github.com/igorrius/go-vein v0.1.2
 	github.com/igorrius/promtop v0.6.0
 	github.com/minio/minio-go/v7 v7.4.1
@@ -84,6 +85,7 @@ require (
 	github.com/tdewolff/font v0.0.0-20260822205238-d0d2f004b117 // indirect
 	github.com/tdewolff/minify/v2 v2.24.17 // indirect
 	github.com/tdewolff/parse/v2 v2.8.16 // indirect
+	github.com/tetratelabs/wazero v1.9.0 // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/xo/terminfo v1.0.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect

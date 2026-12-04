@@ -14,6 +14,9 @@ type ModuleService struct {
 	Defs []ModuleDef
 	// Changed is called after a module was turned on or off; may be nil.
 	Changed func(code string)
+	// Installed reports whether a key lies under an installed module's
+	// prefix (see ModuleRuntime.Reserved); nil: no installed modules.
+	Installed func(key string) bool
 }
 
 func (s *ModuleService) def(code string) (ModuleDef, bool) {
@@ -172,7 +175,7 @@ func (s *ModuleService) Reserved(key string) bool {
 			return true
 		}
 	}
-	return false
+	return s.Installed != nil && s.Installed(key)
 }
 
 // DisabledOwners returns the data owners of modules that are off.

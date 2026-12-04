@@ -1,0 +1,87 @@
+// Host API v1: the module's view of the core. Every function calls the one
+// host entry point with its arguments as a JSON array and gets back
+// {"ok": result} or {"error": {"code", "message"}}, thrown as a HomelanderError.
+(function (call) {
+  "use strict";
+
+  class HomelanderError extends Error {
+    constructor(code, message) {
+      super(message || code);
+      this.name = "HomelanderError";
+      this.code = code;
+    }
+  }
+
+  function host(name, args) {
+    const r = JSON.parse(call(name, JSON.stringify(args)));
+    if (r.error) throw new HomelanderError(r.error.code, r.error.message);
+    return r.ok === undefined ? null : r.ok;
+  }
+
+  const opt = (v) => (v === undefined ? null : v);
+
+  function text(args) {
+    return args
+      .map((a) => {
+        if (typeof a === "string") return a;
+        if (a instanceof Error) return a.stack ? a.message + "\n" + a.stack : a.message;
+        try {
+          return JSON.stringify(a);
+        } catch (e) {
+          return String(a);
+        }
+      })
+      .join(" ");
+  }
+
+  const log = (level, message, attrs) => {
+    host("log", [String(level), String(message), opt(attrs)]);
+  };
+
+  const homelander = {
+    version: "homelander/v1",
+    data: {
+      get: (key) => host("data.get", [key]),
+      set: (key, value, options) => host("data.set", [key, opt(value), opt(options)]),
+    },
+    table: {
+      rows: (key, filter, limit) => host("table.rows", [key, opt(filter), opt(limit)]),
+      upsert: (key, rows, options) => host("table.upsert", [key, opt(rows), opt(options)]),
+      delete: (key, ids) => host("table.delete", [key, opt(ids)]),
+    },
+    kv: {
+      get: (key) => host("kv.get", [key]),
+      set: (key, value, ttlSeconds) => host("kv.set", [key, opt(value), opt(ttlSeconds)]),
+    },
+    settings: {
+      get: () => host("settings.get", []),
+    },
+    bus: {
+      publish: (topic, payload) => host("bus.publish", [topic, opt(payload)]),
+    },
+    log,
+    metric: (name, value, labels) => {
+      host("metric", [name, value, opt(labels)]);
+    },
+    now: () => host("now", []),
+    random: () => host("random", []),
+    HomelanderError,
+  };
+  for (const v of Object.values(homelander)) {
+    if (v && typeof v === "object") Object.freeze(v);
+  }
+  Object.defineProperty(globalThis, "homelander", { value: Object.freeze(homelander), enumerable: true });
+
+  const consoleAt = (level) => (...args) => log(level, text(args));
+  Object.defineProperty(globalThis, "console", {
+    value: Object.freeze({
+      log: consoleAt("info"),
+      info: consoleAt("info"),
+      debug: consoleAt("debug"),
+      warn: consoleAt("warn"),
+      error: consoleAt("error"),
+    }),
+    enumerable: true,
+  });
+})(globalThis.__homelander_v1);
+delete globalThis.__homelander_v1;

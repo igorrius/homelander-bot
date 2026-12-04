@@ -1,0 +1,831 @@
+package domain
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+
+	"github.com/igorrius/homelander-bot/internal/modrt"
+	"github.com/igorrius/homelander-bot/internal/obs"
+	"github.com/igorrius/homelander-bot/internal/storage"
+)
+
+// ModuleRuntime runs installed modules: it installs them, queues the events
+// they listen to in SQLite and delivers each to the module's on_event in a
+// sandbox (package modrt), one at a time, serving its host API calls.
+//
+// One run is one transaction: the event leaves the queue together with
+// everything the module wrote, so a failed run leaves no trace but its log
+// and is tried again (three retries, then the event fails for good). After
+// MaxFailures failed runs in a row the module is paused and admins are told.
+type ModuleRuntime struct {
+	R        Repos
+	Now      Clock
+	Engine   *modrt.Engine
+	Data     *DataService
+	Modules  *ModuleService // the built-in modules, whose codes are taken
+	Notifier *Notifier      // nil: admins are not told about a pause
+	I18n     Translator
+	// DefaultLocale is the site's language, for admins without one.
+	DefaultLocale func(ctx context.Context) string
+	PublicURL     string
+	Log           *slog.Logger
+	// Random serves random(); nil: math/rand.
+	Random func() float64
+	// Limits are each module's technical guards (time, memory).
+	Limits modrt.Limits
+	// MaxFailures pauses a module after this many failed runs in a row (default 10).
+	MaxFailures int
+	// Tick is how often Run looks for due events without being woken (default 1 s).
+	Tick time.Duration
+
+	mu    sync.Mutex
+	insts map[string]*moduleSlot
+	codes atomic.Pointer[[]string]
+	once  sync.Once
+	wake  chan struct{}
+
+	m       *moduleInstruments
+	backlog atomic.Int64
+	oldest  atomic.Int64 // unix seconds of the oldest pending event, 0: none
+}
+
+// moduleSlot is a module's loaded instance and the run it serves now.
+type moduleSlot struct {
+	version string
+	updated time.Time
+	inst    *modrt.Instance
+	run     atomic.Pointer[moduleRun]
+}
+
+// Module guards and timings.
+const (
+	moduleMaxSource   = 512 << 10
+	moduleRetries     = 3
+	moduleBatch       = 20
+	moduleLogKeep     = 10000
+	moduleLogMaxAge   = 7 * 24 * time.Hour
+	moduleFailedKeep  = 7 * 24 * time.Hour
+	moduleMaxFailures = 10
+)
+
+var moduleBackoff = []time.Duration{5 * time.Second, 30 * time.Second, 2 * time.Minute}
+
+func (r *ModuleRuntime) maxFailures() int {
+	if r.MaxFailures > 0 {
+		return r.MaxFailures
+	}
+	return moduleMaxFailures
+}
+
+// Refresh reloads the codes of installed modules (call it at startup).
+func (r *ModuleRuntime) Refresh(ctx context.Context) error {
+	mods, err := r.R.InstalledModules.List(ctx)
+	if err != nil {
+		return err
+	}
+	codes := make([]string, 0, len(mods))
+	for _, m := range mods {
+		codes = append(codes, m.Code)
+	}
+	r.codes.Store(&codes)
+	return nil
+}
+
+// Reserved reports whether key lies under an installed module's prefix,
+// which only that module may write.
+func (r *ModuleRuntime) Reserved(key string) bool {
+	if r == nil {
+		return false
+	}
+	p := r.codes.Load()
+	if p == nil {
+		return false
+	}
+	for _, c := range *p {
+		if strings.HasPrefix(key, c+".") {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *ModuleRuntime) builtinCodes() []string {
+	if r.Modules == nil {
+		return nil
+	}
+	out := make([]string, 0, len(r.Modules.Defs))
+	for _, d := range r.Modules.Defs {
+		out = append(out, d.Code)
+	}
+	return out
+}
+
+// Get returns an installed module.
+func (r *ModuleRuntime) Get(ctx context.Context, code string) (InstalledModule, error) {
+	return r.R.InstalledModules.Get(ctx, code)
+}
+
+// List returns every installed module.
+func (r *ModuleRuntime) List(ctx context.Context) ([]InstalledModule, error) {
+	return r.R.InstalledModules.List(ctx)
+}
+
+// Logs returns a module's log, newest first.
+func (r *ModuleRuntime) Logs(ctx context.Context, code string, before int64, limit int) ([]ModuleLogEntry, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	return r.R.InstalledModules.Logs(ctx, code, before, limit)
+}
+
+// Check validates a manifest and its source without installing: the manifest
+// on its own and against the data space, and that the source loads and
+// exports on_event. Top-level code runs, but host calls there are refused.
+func (r *ModuleRuntime) Check(ctx context.Context, m ModuleManifest, source string) error {
+	if err := m.Validate(r.builtinCodes()); err != nil {
+		return err
+	}
+	items, err := r.R.Data.List(ctx)
+	if err != nil {
+		return err
+	}
+	for _, it := range items {
+		if strings.HasPrefix(it.Key, m.Code+".") && it.Owner != ModuleOwner(m.Code) {
+			return &ValidationError{Fields: map[string]string{"code": "prefix_taken"}, Details: map[string]string{"key": it.Key}}
+		}
+	}
+	if len(source) > moduleMaxSource {
+		return &ValidationError{Fields: map[string]string{"source": "too_long"}}
+	}
+	refuse := func(context.Context, string, json.RawMessage) (json.RawMessage, error) {
+		return nil, modrt.Refuse("not_in_event", "host calls work only while handling an event")
+	}
+	inst, err := r.Engine.Load(ctx, source, refuse, nil, r.Limits)
+	if err != nil {
+		var js *modrt.JSError
+		switch {
+		case errors.As(err, &js):
+			return &ValidationError{Fields: map[string]string{"source": "error"}, Details: map[string]string{"message": maskText(js.Message, nil)}}
+		case errors.Is(err, modrt.ErrTimeout):
+			return &ValidationError{Fields: map[string]string{"source": "timeout"}}
+		}
+		return err
+	}
+	defer inst.Close()
+	if !inst.Has("on_event") {
+		return &ValidationError{Fields: map[string]string{"source": "no_on_event"}}
+	}
+	return nil
+}
+
+// Install installs a module, or a new version of it, turned on. An upgrade
+// keeps the module's settings and whether it is on. The module gets an
+// install or upgrade event when it listens to one.
+func (r *ModuleRuntime) Install(ctx context.Context, m ModuleManifest, source string, a Actor) (InstalledModule, error) {
+	if err := r.Check(ctx, m, source); err != nil {
+		return InstalledModule{}, err
+	}
+	var out InstalledModule
+	err := r.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		now := r.Now()
+		out = InstalledModule{Code: m.Code, Version: m.Version, Manifest: m, Source: source, Enabled: true,
+			Settings: json.RawMessage("{}"), InstalledBy: a.UserID, InstalledAt: now, UpdatedAt: now}
+		prev, err := r.R.InstalledModules.Get(ctx, m.Code)
+		upgrade := err == nil
+		switch {
+		case upgrade:
+			out.Enabled, out.Settings = prev.Enabled, prev.Settings
+		case !errors.Is(err, ErrNotFound):
+			return err
+		}
+		if err := r.R.InstalledModules.Save(ctx, out); err != nil {
+			return err
+		}
+		details := map[string]any{"version": m.Version}
+		kind, payload := ModuleEventInstall, map[string]any{"version": m.Version}
+		if upgrade {
+			details["previous"] = prev.Version
+			kind, payload = ModuleEventUpgrade, map[string]any{"version": m.Version, "previous": prev.Version}
+		}
+		if err := r.audit(ctx, a, ActModuleInstalled, m.Code, details); err != nil {
+			return err
+		}
+		if out.Running() && m.Listens(kind) {
+			if err := r.enqueue(ctx, m.Code, kind, payload, 0); err != nil {
+				return err
+			}
+		}
+		// ctx holds the finished transaction: Refresh needs a fresh one.
+		storage.AfterCommit(ctx, func() {
+			r.drop(m.Code)
+			if err := r.Refresh(context.Background()); err != nil {
+				r.Log.Warn("listing installed modules failed", "err", err)
+			}
+		})
+		return nil
+	})
+	return out, err
+}
+
+// SetEnabled turns a module on or off. Turning it off drops its pending
+// events; turning it on also lifts a pause.
+func (r *ModuleRuntime) SetEnabled(ctx context.Context, code string, on bool, a Actor) (InstalledModule, error) {
+	var out InstalledModule
+	err := r.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		m, err := r.R.InstalledModules.Get(ctx, code)
+		if err != nil {
+			return err
+		}
+		was := m.Running()
+		m.Enabled, m.UpdatedAt = on, r.Now()
+		if on {
+			m.PausedAt, m.PauseReason, m.Failures = nil, "", 0
+		} else if _, err := r.R.InstalledModules.DropPending(ctx, code); err != nil {
+			return err
+		}
+		if err := r.R.InstalledModules.Save(ctx, m); err != nil {
+			return err
+		}
+		out = m
+		if was == on {
+			return nil
+		}
+		action := ActModuleDisabled
+		if on {
+			action = ActModuleEnabled
+		}
+		storage.AfterCommit(ctx, func() { r.drop(code) })
+		return r.audit(ctx, a, action, code, nil)
+	})
+	return out, err
+}
+
+// Resume lifts a pause.
+func (r *ModuleRuntime) Resume(ctx context.Context, code string, a Actor) (InstalledModule, error) {
+	var out InstalledModule
+	err := r.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		m, err := r.R.InstalledModules.Get(ctx, code)
+		if err != nil {
+			return err
+		}
+		if m.PausedAt == nil {
+			out = m
+			return nil
+		}
+		m.PausedAt, m.PauseReason, m.Failures, m.UpdatedAt = nil, "", 0, r.Now()
+		if err := r.R.InstalledModules.Save(ctx, m); err != nil {
+			return err
+		}
+		out = m
+		return r.audit(ctx, a, ActModuleResumed, code, nil)
+	})
+	return out, err
+}
+
+// SaveSettings checks settings against the module's schema, saves them and
+// tells the module (settings.changed) when it listens. Secret values never
+// reach the audit log.
+func (r *ModuleRuntime) SaveSettings(ctx context.Context, code string, raw json.RawMessage, a Actor) (json.RawMessage, error) {
+	var norm json.RawMessage
+	err := r.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		m, err := r.R.InstalledModules.Get(ctx, code)
+		if err != nil {
+			return err
+		}
+		if norm, err = m.Manifest.Settings.Normalize(raw); err != nil {
+			return err
+		}
+		m.Settings, m.UpdatedAt = norm, r.Now()
+		if err := r.R.InstalledModules.Save(ctx, m); err != nil {
+			return err
+		}
+		var details map[string]any
+		_ = json.Unmarshal(norm, &details)
+		for _, f := range m.Manifest.Settings.Fields {
+			if _, ok := details[f.Key]; ok && f.Type == SettingSecret {
+				details[f.Key] = "••••"
+			}
+		}
+		if err := r.audit(ctx, a, ActModuleSettingsSaved, code, details); err != nil {
+			return err
+		}
+		if m.Running() && m.Manifest.Listens(ModuleEventSettingsChanged) {
+			return r.enqueue(ctx, code, ModuleEventSettingsChanged, map[string]any{}, 0)
+		}
+		return nil
+	})
+	return norm, err
+}
+
+func (r *ModuleRuntime) audit(ctx context.Context, a Actor, action, code string, details map[string]any) error {
+	return r.R.Audit.Add(ctx, AuditEntry{At: r.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action,
+		Target: ModuleTarget(code), Details: a.AuditDetails(details), IP: a.IP})
+}
+
+// enqueue queues one event for one module and wakes the worker once the
+// transaction commits.
+func (r *ModuleRuntime) enqueue(ctx context.Context, code, kind string, payload any, hops int) error {
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	now := r.Now()
+	if err := r.R.InstalledModules.Enqueue(ctx, &QueuedModuleEvent{Module: code, Kind: kind, Payload: b, Hops: hops,
+		NextAt: now, CreatedAt: now}); err != nil {
+		return err
+	}
+	storage.AfterCommit(ctx, r.Wake)
+	return nil
+}
+
+// deliver queues an event of this kind for every running module that listens
+// to it, except skip; it returns how many got it.
+func (r *ModuleRuntime) deliver(ctx context.Context, kind string, payload any, hops int, skip string) (int, error) {
+	mods, err := r.R.InstalledModules.List(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	err = r.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		for _, m := range mods {
+			if m.Code == skip || !m.Running() || !m.Manifest.Listens(kind) {
+				continue
+			}
+			if err := r.enqueue(ctx, m.Code, kind, payload, hops); err != nil {
+				return err
+			}
+			n++
+		}
+		return nil
+	})
+	return n, err
+}
+
+// OnDataChanged queues data.changed for the modules that read the key. A
+// module does not hear about its own items.
+func (r *ModuleRuntime) OnDataChanged(ctx context.Context, e DataChanged) {
+	if e.Hops > ModuleMaxHops {
+		r.Log.Warn("module event dropped: too many hops", "event", "data.changed", "key", e.Key, "hops", e.Hops)
+		return
+	}
+	payload := map[string]any{"key": e.Key, "op": string(e.Op), "kind": string(e.Kind), "at": e.At.UTC().Format(time.RFC3339Nano)}
+	if _, err := r.deliver(ctx, ModuleEventDataChanged+e.Key, payload, e.Hops, ModuleOf(e.Owner)); err != nil {
+		r.Log.Warn("queueing data.changed for modules failed", "key", e.Key, "err", err)
+	}
+}
+
+// OnGroupEvent queues group.message for the modules that listen to it: a
+// message in an accepted chat, without who wrote it.
+func (r *ModuleRuntime) OnGroupEvent(ctx context.Context, e GroupEvent) {
+	mods, err := r.R.InstalledModules.List(ctx)
+	if err != nil {
+		r.Log.Warn("listing modules failed", "err", err)
+		return
+	}
+	if !slices.ContainsFunc(mods, func(m InstalledModule) bool {
+		return m.Running() && m.Manifest.Listens(ModuleEventGroupMessage)
+	}) {
+		return
+	}
+	chat, err := r.R.Chats.GetByExternal(ctx, e.Messenger, e.ChatID)
+	if err != nil || chat.State != ChatAccepted {
+		return
+	}
+	payload := map[string]any{"chat": chat.ID, "chat_title": chat.Title, "thread": e.ThreadID, "message": e.MessageID,
+		"text": e.Text, "kind": e.Kind, "bot": e.FromBot, "at": e.At.UTC().Format(time.RFC3339Nano)}
+	if _, err := r.deliver(ctx, ModuleEventGroupMessage, payload, 0, ""); err != nil {
+		r.Log.Warn("queueing group.message for modules failed", "err", err)
+	}
+}
+
+func (r *ModuleRuntime) wakeCh() chan struct{} {
+	r.once.Do(func() { r.wake = make(chan struct{}, 1) })
+	return r.wake
+}
+
+// Wake asks Run to look for events now; it never blocks.
+func (r *ModuleRuntime) Wake() {
+	select {
+	case r.wakeCh() <- struct{}{}:
+	default:
+	}
+}
+
+// Run delivers events until ctx ends and prunes old log lines and failed
+// events every hour.
+func (r *ModuleRuntime) Run(ctx context.Context) {
+	tick := r.Tick
+	if tick <= 0 {
+		tick = time.Second
+	}
+	t := time.NewTicker(tick)
+	defer t.Stop()
+	prune := time.NewTicker(time.Hour)
+	defer prune.Stop()
+	defer r.closeAll()
+	for {
+		for {
+			n, err := r.RunOnce(ctx)
+			if err != nil && ctx.Err() == nil {
+				r.Log.Warn("module round failed", "err", err)
+			}
+			if n < moduleBatch || ctx.Err() != nil {
+				break
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		case <-r.wakeCh():
+		case <-prune.C:
+			if err := r.Prune(ctx); err != nil && ctx.Err() == nil {
+				r.Log.Warn("module log cleanup failed", "err", err)
+			}
+		}
+	}
+}
+
+// Prune drops old log lines and old failed events.
+func (r *ModuleRuntime) Prune(ctx context.Context) error {
+	now := r.Now()
+	if _, err := r.R.InstalledModules.PruneLogs(ctx, moduleLogKeep, now.Add(-moduleLogMaxAge)); err != nil {
+		return err
+	}
+	_, err := r.R.InstalledModules.PruneFailed(ctx, now.Add(-moduleFailedKeep))
+	return err
+}
+
+// RunOnce handles the events that are due and returns how many.
+func (r *ModuleRuntime) RunOnce(ctx context.Context) (int, error) {
+	defer r.countBacklog(ctx)
+	due, err := r.R.InstalledModules.Due(ctx, r.Now(), moduleBatch)
+	if err != nil {
+		return 0, err
+	}
+	for _, ev := range due {
+		if ctx.Err() != nil {
+			return 0, ctx.Err()
+		}
+		if err := r.handle(ctx, ev); err != nil {
+			return 0, err
+		}
+	}
+	return len(due), nil
+}
+
+func (r *ModuleRuntime) countBacklog(ctx context.Context) {
+	n, oldest, err := r.R.InstalledModules.Backlog(ctx)
+	if err != nil {
+		return
+	}
+	r.backlog.Store(int64(n))
+	if oldest == nil {
+		r.oldest.Store(0)
+	} else {
+		r.oldest.Store(oldest.Unix())
+	}
+}
+
+// runKey carries the run a host call belongs to.
+type runKey struct{}
+
+// moduleRun is one delivery of one event to one module.
+type moduleRun struct {
+	rt      *ModuleRuntime
+	mod     InstalledModule
+	ev      QueuedModuleEvent
+	id      string
+	logs    []ModuleLogEntry
+	dropped int
+	calls   int
+}
+
+func newRunID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// handle runs one event. It returns an error only when the queue itself
+// failed; a module's failure is recorded on the event and in the log.
+func (r *ModuleRuntime) handle(ctx context.Context, ev QueuedModuleEvent) error {
+	mod, err := r.R.InstalledModules.Get(ctx, ev.Module)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return r.R.InstalledModules.Done(ctx, ev.ID)
+		}
+		return err
+	}
+	if !mod.Running() {
+		return r.R.InstalledModules.Done(ctx, ev.ID)
+	}
+	if ev.Hops > ModuleMaxHops {
+		r.Log.Warn("module event dropped: too many hops", "module", mod.Code, "event", ev.Kind, "hops", ev.Hops)
+		return r.R.InstalledModules.Done(ctx, ev.ID)
+	}
+	run := &moduleRun{rt: r, mod: mod, ev: ev, id: newRunID()}
+	event, err := json.Marshal(map[string]any{"type": ev.Kind, "id": ev.ID, "at": ev.CreatedAt.UTC().Format(time.RFC3339Nano),
+		"attempt": ev.Attempts + 1, "hops": ev.Hops, "data": ev.Payload})
+	if err != nil {
+		return err
+	}
+	start := time.Now()
+	runErr := r.R.Tx.InTx(context.WithValue(ctx, runKey{}, run), func(ctx context.Context) error {
+		ctx = withModuleHops(ctx, ev.Hops+1)
+		slot, err := r.slot(ctx, mod)
+		if err != nil {
+			return err
+		}
+		slot.run.Store(run)
+		defer slot.run.Store(nil)
+		if _, err := slot.inst.Call(ctx, "on_event", event); err != nil {
+			return err
+		}
+		return r.R.InstalledModules.Done(ctx, ev.ID)
+	})
+	return r.finish(ctx, run, runErr, time.Since(start))
+}
+
+// slot returns the module's loaded instance, loading it when missing, dead
+// or of another version.
+func (r *ModuleRuntime) slot(ctx context.Context, m InstalledModule) (*moduleSlot, error) {
+	r.mu.Lock()
+	s := r.insts[m.Code]
+	r.mu.Unlock()
+	if s != nil && s.version == m.Version && s.updated.Equal(m.UpdatedAt) && !s.inst.Dead() {
+		return s, nil
+	}
+	if s != nil {
+		s.inst.Close()
+	}
+	s = &moduleSlot{version: m.Version, updated: m.UpdatedAt}
+	out := func(level, line string) {
+		if run := s.run.Load(); run != nil {
+			run.log(level, line, nil)
+		}
+	}
+	if run, _ := ctx.Value(runKey{}).(*moduleRun); run != nil {
+		s.run.Store(run) // top-level code's host calls belong to this run
+	}
+	inst, err := r.Engine.Load(ctx, m.Source, r.host, out, r.Limits)
+	s.run.Store(nil)
+	if err != nil {
+		return nil, fmt.Errorf("load: %w", err)
+	}
+	s.inst = inst
+	r.mu.Lock()
+	if r.insts == nil {
+		r.insts = map[string]*moduleSlot{}
+	}
+	r.insts[m.Code] = s
+	r.mu.Unlock()
+	return s, nil
+}
+
+// drop closes a module's instance so the next event loads it afresh.
+func (r *ModuleRuntime) drop(code string) {
+	r.mu.Lock()
+	s := r.insts[code]
+	delete(r.insts, code)
+	r.mu.Unlock()
+	if s != nil && s.inst != nil {
+		s.inst.Close()
+	}
+}
+
+func (r *ModuleRuntime) closeAll() {
+	r.mu.Lock()
+	insts := r.insts
+	r.insts = nil
+	r.mu.Unlock()
+	for _, s := range insts {
+		if s.inst != nil {
+			s.inst.Close()
+		}
+	}
+}
+
+// errorCode is the safe name of a run's failure: it goes to stdout and
+// metrics, the message only to the module's log.
+func errorCode(err error) string {
+	var js *modrt.JSError
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, modrt.ErrTimeout):
+		return "timeout"
+	case errors.Is(err, modrt.ErrTooLarge):
+		return "too_large"
+	case errors.As(err, &js) && strings.HasPrefix(err.Error(), "load: "):
+		return "load_error"
+	case errors.As(err, &js):
+		return "js_error"
+	case strings.HasPrefix(err.Error(), "load: "):
+		return "load_error"
+	}
+	return "internal"
+}
+
+// finish records a run: its log, metrics and stdout line, and on failure a
+// retry or a failed event, and a pause after too many failures in a row.
+func (r *ModuleRuntime) finish(ctx context.Context, run *moduleRun, runErr error, d time.Duration) error {
+	code := errorCode(runErr)
+	if code == "timeout" || code == "internal" {
+		r.drop(run.mod.Code)
+	}
+	ms := float64(d.Microseconds()) / 1000
+	attrs := map[string]any{"event": run.ev.Kind, "event_id": run.ev.ID, "attempt": run.ev.Attempts + 1, "duration_ms": ms, "host_calls": run.calls}
+	if run.dropped > 0 {
+		attrs["log_lines_dropped"] = run.dropped
+	}
+	result := "ok"
+	if runErr != nil {
+		result = code
+		attrs["error"] = code
+		msg := run.ev.Kind + " failed: " + runErr.Error()
+		if code == "timeout" {
+			msg = fmt.Sprintf("%s ran out of time (%s)", run.ev.Kind, r.limits().Timeout)
+		}
+		run.add("error", msg, attrs)
+	} else {
+		run.add("info", fmt.Sprintf("%s handled in %.1f ms", run.ev.Kind, ms), attrs)
+	}
+	if err := r.R.InstalledModules.AddLog(ctx, run.logs); err != nil {
+		r.Log.Warn("writing a module log failed", "module", run.mod.Code, "err", err)
+	}
+	r.Log.Info("module run", "module", run.mod.Code, "event", eventKind(run.ev.Kind), "run", run.id,
+		"duration_ms", ms, "result", result)
+	r.m.run(ctx, run.mod.Code, eventKind(run.ev.Kind), result, d)
+
+	return r.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		m, err := r.R.InstalledModules.Get(ctx, run.mod.Code)
+		if err != nil {
+			return ignoreNotFound(err)
+		}
+		if runErr == nil {
+			if m.Failures == 0 {
+				return nil
+			}
+			m.Failures = 0
+			return r.R.InstalledModules.Save(ctx, m)
+		}
+		attempts := run.ev.Attempts + 1
+		if attempts <= moduleRetries {
+			err = r.R.InstalledModules.Retry(ctx, run.ev.ID, attempts, r.Now().Add(moduleBackoff[attempts-1]), code)
+		} else {
+			err = r.R.InstalledModules.Fail(ctx, run.ev.ID, attempts, code)
+		}
+		if err != nil {
+			return ignoreNotFound(err)
+		}
+		m.Failures++
+		if m.Failures < r.maxFailures() || m.PausedAt != nil {
+			return r.R.InstalledModules.Save(ctx, m)
+		}
+		now := r.Now()
+		m.PausedAt, m.PauseReason = &now, code
+		if err := r.R.InstalledModules.Save(ctx, m); err != nil {
+			return err
+		}
+		if err := r.audit(ctx, ModuleActor(m.Code), ActModulePaused, m.Code, map[string]any{"failures": m.Failures, "error": code}); err != nil {
+			return err
+		}
+		r.Log.Warn("module paused", "module", m.Code, "failures", m.Failures, "error", code)
+		return r.tellAdmins(ctx, m, code)
+	})
+}
+
+func ignoreNotFound(err error) error {
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+func (r *ModuleRuntime) limits() modrt.Limits {
+	l := r.Limits
+	if l.Timeout <= 0 {
+		l.Timeout = modrt.DefaultTimeout
+	}
+	return l
+}
+
+// eventKind is an event's kind without its argument: bus, data.changed, install.
+func eventKind(kind string) string {
+	k, _, _ := strings.Cut(kind, ":")
+	return k
+}
+
+// ModulesOrigin is the outbox origin of private notices to an admin about modules.
+func ModulesOrigin(userID int64) string { return fmt.Sprintf("modules:%d", userID) }
+
+// tellAdmins writes to every active admin that a module was paused.
+func (r *ModuleRuntime) tellAdmins(ctx context.Context, m InstalledModule, code string) error {
+	if r.Notifier == nil || r.I18n == nil {
+		return nil
+	}
+	active, yes := StatusActive, true
+	admins, _, err := r.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
+	if err != nil {
+		return err
+	}
+	for _, u := range admins {
+		loc := u.Locale
+		if loc == "" && r.DefaultLocale != nil {
+			loc = r.DefaultLocale(ctx)
+		}
+		name := r.I18n.Pick(m.Manifest.Name[loc], m.Manifest.Name["en"], m.Manifest.Name["uk"], m.Code)
+		text := r.I18n.T(loc, "bot.modules.paused", map[string]any{"Module": name, "Failures": m.Failures, "Error": code}, nil)
+		if _, err := r.Notifier.SendToUser(ctx, u.ID, OutMessage{Text: text}, ModulesOrigin(u.ID)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// moduleInstruments are the runtime's metrics.
+type moduleInstruments struct {
+	meter    metric.Meter
+	runs     metric.Int64Counter
+	duration metric.Float64Histogram
+	calls    metric.Int64Counter
+
+	mu     sync.Mutex
+	custom map[string]*customMetric // "<module>/<name>"
+}
+
+type customMetric struct {
+	counter metric.Float64Counter
+	gauge   metric.Float64Gauge
+	series  map[string]bool
+}
+
+// Instrument makes the runtime's instruments from m: runs by module, event
+// and result, how long they took, host calls, the queue and each module's
+// memory; modules' own metrics come from it too. Call it before Run.
+func (r *ModuleRuntime) Instrument(m metric.Meter) {
+	m = obs.Meter(m)
+	r.m = &moduleInstruments{meter: m, custom: map[string]*customMetric{},
+		runs: obs.Must(m.Int64Counter("homelander.module.runs",
+			metric.WithDescription("Module runs by module, event kind and result (ok or an error code)."))),
+		duration: obs.Must(m.Float64Histogram("homelander.module.run.duration", metric.WithUnit("s"),
+			metric.WithDescription("How long a module takes over one event."), obs.Seconds)),
+		calls: obs.Must(m.Int64Counter("homelander.module.host.calls",
+			metric.WithDescription("Host API calls by module, function and result (ok, refused, error)."))),
+	}
+	pending := obs.Must(m.Int64ObservableGauge("homelander.module.events.pending",
+		metric.WithDescription("Events waiting in the queue for modules.")))
+	age := obs.Must(m.Float64ObservableGauge("homelander.module.events.oldest.age", metric.WithUnit("s"),
+		metric.WithDescription("How long the oldest pending module event has waited; 0 when none.")))
+	memory := obs.Must(m.Int64ObservableGauge("homelander.module.memory", metric.WithUnit("By"),
+		metric.WithDescription("WASM memory of each loaded module.")))
+	_, _ = m.RegisterCallback(func(_ context.Context, o metric.Observer) error {
+		o.ObserveInt64(pending, r.backlog.Load())
+		if t := r.oldest.Load(); t > 0 {
+			o.ObserveFloat64(age, max(0, r.Now().Sub(time.Unix(t, 0)).Seconds()))
+		} else {
+			o.ObserveFloat64(age, 0)
+		}
+		r.mu.Lock()
+		slots := make(map[string]*moduleSlot, len(r.insts))
+		for k, v := range r.insts {
+			slots[k] = v
+		}
+		r.mu.Unlock()
+		for code, s := range slots {
+			o.ObserveInt64(memory, s.inst.MemoryBytes(), metric.WithAttributes(attribute.String("module", code)))
+		}
+		return nil
+	}, pending, age, memory)
+}
+
+func (mi *moduleInstruments) run(ctx context.Context, module, kind, result string, d time.Duration) {
+	if mi == nil {
+		return
+	}
+	mi.runs.Add(ctx, 1, metric.WithAttributes(attribute.String("module", module), attribute.String("event", kind),
+		attribute.String("result", result)))
+	mi.duration.Record(ctx, d.Seconds(), metric.WithAttributes(attribute.String("module", module)))
+}
+
+func (mi *moduleInstruments) call(ctx context.Context, module, fn, result string) {
+	if mi == nil {
+		return
+	}
+	mi.calls.Add(ctx, 1, metric.WithAttributes(attribute.String("module", module), attribute.String("call", fn),
+		attribute.String("result", result)))
+}

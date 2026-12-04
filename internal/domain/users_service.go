@@ -61,6 +61,8 @@ type Repos struct {
 	Privacy PrivacyRepo
 	// ReportCards are the report cards the bot posted in chats.
 	ReportCards ReportCardRepo
+	// InstalledModules are the modules a model builds: code, queue and log.
+	InstalledModules InstalledModuleRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.
