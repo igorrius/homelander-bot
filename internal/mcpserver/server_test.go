@@ -100,6 +100,9 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	e.deps.SimplePages = &domain.SimplePageService{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data, Locales: []string{"uk", "en"},
 		DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: pubURL}
 	modules.Defs = []domain.ModuleDef{e.deps.SimplePages.Def()}
+	// The feed module is not in Defs (off); TestMCPFeedDrafts turns it on.
+	e.deps.Feed = &domain.FeedService{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data,
+		DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: pubURL}
 	if setup != nil {
 		setup(e)
 	}

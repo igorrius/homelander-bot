@@ -15,7 +15,7 @@ import (
 // MCP tools change. People's records (users, logins, votes, property,
 // penalties, privacy) are never shown.
 var auditAreas = []string{"data.", "page.", "pages.", "site.", "status.", "house.", "entrance.", "premise.", "premises.",
-	"label.", "notifications.", "chat.", "topic.", "module.", "proposal."}
+	"label.", "notifications.", "chat.", "topic.", "module.", "proposal.", "feed."}
 
 // auditHidden are detail keys that name a person or are only for the panel.
 var auditHidden = []string{"via", "client", "grant", "addedBy"}
@@ -86,7 +86,7 @@ func toAuditEntry(e domain.AuditEntry, a domain.Actor) auditEntryOut {
 }
 
 func (t tools) addAudit(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{Name: "audit_list", Description: "Read the audit log of what was changed in the parts you can manage (data, pages, site and statuses, housing stock, labels, chats, modules, proposals), newest first, to see or explain what you or others did. Never people's records, votes or logins."},
+	mcp.AddTool(s, &mcp.Tool{Name: "audit_list", Description: "Read the audit log of what was changed in the parts you can manage (data, pages, site and statuses, housing stock, labels, chats, modules, proposals, news posts), newest first, to see or explain what you or others did. Never people's records, votes or logins."},
 		handler(t, func(ctx context.Context, a domain.Actor, in auditListIn) (auditListOut, error) {
 			if in.Limit == 0 {
 				in.Limit = 50
