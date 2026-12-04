@@ -65,7 +65,7 @@ type (
 		Source   string         `json:"source" jsonschema:"the module's JavaScript: an ES module that exports on_event(event)"`
 	}
 	moduleTestEventIn struct {
-		Type  string `json:"type" jsonschema:"an event the manifest listens to: install, upgrade, settings.changed, group.message, bus:<topic>, data.changed:<key>, schedule:<cron>, webhook:<name>"`
+		Type  string `json:"type" jsonschema:"an event the manifest listens to: install, upgrade, settings.changed, group.message, bus:<topic>, data.changed:<key>, schedule:<cron>, schedule:$<setting>, button, webhook:<name>"`
 		Data  any    `json:"data,omitempty" jsonschema:"the event's data as the module will get it (see module_guide, Events); install, upgrade and settings.changed get theirs when left out"`
 		After string `json:"after,omitempty" jsonschema:"how long after the previous event (or the start) it comes, as 90s, 5m or 36h; none: at once"`
 	}
@@ -74,10 +74,18 @@ type (
 		Events   []moduleTestEventIn `json:"events" jsonschema:"the scenario, 1 to 30 events in order"`
 		Start    *time.Time          `json:"start,omitempty" jsonschema:"the fake clock at the first event (RFC 3339); default now"`
 		Settings map[string]any      `json:"settings,omitempty" jsonschema:"the module's settings for the test, checked by its schema; defaults fill the rest"`
+		HTTP     []moduleTestHTTPIn  `json:"http,omitempty" jsonschema:"answers to the module's http.fetch requests, matched by URL prefix (and method when given); a GET without one goes out for real, other methods need one"`
+	}
+	moduleTestHTTPIn struct {
+		URL     string            `json:"url" jsonschema:"the start of the request URLs it answers"`
+		Method  string            `json:"method,omitempty" jsonschema:"only requests with this method; any when left out"`
+		Status  int               `json:"status,omitempty" jsonschema:"default 200"`
+		Headers map[string]string `json:"headers,omitempty"`
+		Body    any               `json:"body,omitempty" jsonschema:"a string, or JSON sent as JSON"`
 	}
 	moduleTestAction struct {
 		Event  int    `json:"event" jsonschema:"index of the event that asked for it"`
-		Call   string `json:"call" jsonschema:"data.set, table.upsert, table.delete, kv.set or bus.publish"`
+		Call   string `json:"call" jsonschema:"data.set, table.upsert, table.delete, kv.set, bus.publish, msg.send or http.fetch"`
 		Args   any    `json:"args"`
 		Result any    `json:"result,omitempty"`
 	}
@@ -204,11 +212,18 @@ func (t tools) addModules(s *mcp.Server) {
 			return toDraft(dr), err
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "module_test", Description: "Run a draft in the sandbox on a scenario of events with a fake clock. Reads see the real data the manifest allows; writes, key-value state and bus publications are recorded and returned, never done. Returns each event's result, what the module would have done, its log, metrics and memory. module_propose needs a passing test of the draft as it is."},
+	mcp.AddTool(s, &mcp.Tool{Name: "module_test", Description: "Run a draft in the sandbox on a scenario of events with a fake clock. Reads see the real data the manifest allows; writes, key-value state, bus publications and messages are recorded and returned, never done. Give http answers for the sites the module calls. Returns each event's result, what the module would have done, its log, metrics and memory. module_propose needs a passing test of the draft as it is."},
 		handler(t, func(ctx context.Context, _ domain.Actor, in moduleTestIn) (moduleTestOut, error) {
 			sc := domain.ModuleTestScenario{Start: in.Start, Events: make([]domain.ModuleTestEvent, 0, len(in.Events))}
 			if in.Settings != nil {
 				sc.Settings, _ = json.Marshal(in.Settings)
+			}
+			for _, h := range in.HTTP {
+				m := domain.ModuleTestHTTP{URL: h.URL, Method: h.Method, Status: h.Status, Headers: h.Headers}
+				if h.Body != nil {
+					m.Body, _ = json.Marshal(h.Body)
+				}
+				sc.HTTP = append(sc.HTTP, m)
 			}
 			for _, ev := range in.Events {
 				e := domain.ModuleTestEvent{Type: ev.Type, After: ev.After}

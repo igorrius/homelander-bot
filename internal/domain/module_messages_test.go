@@ -1,0 +1,282 @@
+package domain_test
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+// messagesEnv is a module environment with a notifier, an accepted forum
+// chat (and its topic) and an admin with the bot.
+func messagesEnv(t *testing.T) (*env, *domain.ModuleRuntime, domain.Chat, domain.Topic) {
+	t.Helper()
+	e, rt := moduleEnv(t)
+	rt.Notifier = &domain.Notifier{R: e.r, Now: e.clock.Now}
+	ch := domain.Chat{Messenger: "telegram", ExternalID: "-100", Kind: "supergroup", Title: "House", State: domain.ChatAccepted,
+		BotStatus: "member", IsForum: true}
+	if err := e.r.Chats.Create(ctx, &ch); err != nil {
+		t.Fatal(err)
+	}
+	tp := domain.Topic{ChatID: ch.ID, ExternalID: "7", Title: "Power", FirstSeenAt: e.clock.t, LastSeenAt: e.clock.t}
+	if err := e.r.Topics.Create(ctx, &tp); err != nil {
+		t.Fatal(err)
+	}
+	boss := e.mkUser("+380500000001", admin)
+	e.link(boss, "501")
+	return e, rt, ch, tp
+}
+
+func outbox(t *testing.T, e *env, origin string) []domain.OutboxItem {
+	t.Helper()
+	items, err := e.r.Outbox.ListByOrigin(ctx, origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return items
+}
+
+const sendSource = `
+export function on_event(e) {
+  const s = homelander.settings.get();
+  if (e.type === "button") { homelander.kv.set("pressed", e.data); return; }
+  try {
+    homelander.kv.set("r", homelander.msg.send(s.to, "Light is back", {buttons: [[{text: "Thanks", data: "thx"}, {text: "Map", url: "https://example.com/m"}]]}));
+  } catch (err) { homelander.kv.set("r", err.code); }
+  try { homelander.msg.send("chat:999", "elsewhere"); } catch (err) { homelander.kv.set("other", err.code); }
+}`
+
+func sendManifest() domain.ModuleManifest {
+	m := manifest("power", []string{"install", "settings.changed", "button"}, []string{"power.*"}, nil)
+	m.Messages.Send = true
+	m.Settings.Fields = []domain.ModuleSettingField{{Key: "to", Type: domain.SettingDestination, Label: map[string]string{"en": "To"}}}
+	return m
+}
+
+func TestModuleMsgSend(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, tp := messagesEnv(t)
+	install(t, rt, sendManifest(), sendSource)
+	drain(t, rt)
+	// No destination chosen yet: the module may write nowhere.
+	if got := kv(t, e, "power", "r"); got != `"forbidden"` {
+		t.Errorf("without a destination = %s", got)
+	}
+	dest := fmt.Sprintf("chat:%d:%d", ch.ID, tp.ID)
+	if _, err := rt.SaveSettings(ctx, "power", raw(`{"to":"`+dest+`"}`), domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	drain(t, rt)
+	// A new module is in shadow mode: the admin gets it privately.
+	if got := kv(t, e, "power", "r"); got != `{"queued":1,"shadow":true}` {
+		t.Errorf("shadow send = %s", got)
+	}
+	if got := kv(t, e, "power", "other"); got != `"forbidden"` {
+		t.Errorf("a destination not in the settings = %s", got)
+	}
+	items := outbox(t, e, domain.ModuleOrigin("power"))
+	if len(items) != 1 || items[0].To.ChatID != "501" || !strings.Contains(items[0].Msg.Text, "House › Power") ||
+		!strings.HasSuffix(items[0].Msg.Text, "Light is back") {
+		t.Fatalf("shadow outbox = %+v", items)
+	}
+	if kb := items[0].Msg.Keyboard; len(kb) != 1 || kb[0][0].Data != "mod:power:thx" || kb[0][1].URL != "https://example.com/m" {
+		t.Errorf("buttons = %+v", kb)
+	}
+
+	if _, err := rt.SetShadow(ctx, "power", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.SaveSettings(ctx, "power", raw(`{"to":"`+dest+`"}`), domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	drain(t, rt)
+	items = outbox(t, e, domain.ModuleOrigin("power"))
+	if len(items) != 2 || items[1].To.ChatID != "-100" || items[1].To.ThreadID != "7" || items[1].Msg.Text != "Light is back" {
+		t.Fatalf("group outbox = %+v", items)
+	}
+
+	// A press of its button becomes the module's button event.
+	reply, err := rt.OnButton(ctx, "telegram", "501", "1", "mod:power:thx")
+	if err != nil || !reply.Keep {
+		t.Fatalf("press = %+v, %v", reply, err)
+	}
+	drain(t, rt)
+	if got := kv(t, e, "power", "pressed"); !strings.Contains(got, `"data":"thx"`) || !strings.Contains(got, `"user":`) {
+		t.Errorf("button event = %s", got)
+	}
+	if _, err := rt.OnButton(ctx, "telegram", "9", "1", "mod:water:x"); err == nil {
+		t.Error("a press for a module that is not installed")
+	}
+
+	// A muted chat takes nothing.
+	ch.Muted = true
+	if err := e.r.Chats.Update(ctx, &ch); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.SaveSettings(ctx, "power", raw(`{"to":"`+dest+`"}`), domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	drain(t, rt)
+	if got := kv(t, e, "power", "r"); got != `"not_accepted"` {
+		t.Errorf("muted chat = %s", got)
+	}
+}
+
+func TestModuleMessagesNeedTheManifest(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, _ := messagesEnv(t)
+	m := sendManifest()
+	m.Messages.Send = false
+	install(t, rt, m, sendSource)
+	if _, err := rt.SaveSettings(ctx, "power", raw(fmt.Sprintf(`{"to":"chat:%d"}`, ch.ID)), domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	drain(t, rt)
+	if got := kv(t, e, "power", "r"); got != `"forbidden"` {
+		t.Errorf("send without messages.send = %s", got)
+	}
+	bad := sendManifest()
+	bad.Messages.DM = true
+	if err := bad.Validate(nil); err == nil || !strings.Contains(err.Error(), "messages.dm") {
+		t.Errorf("dm = %v", err)
+	}
+}
+
+func TestModuleSchedule(t *testing.T) {
+	t.Parallel()
+	e, rt := moduleEnv(t)
+	rt.Location = time.UTC
+	m := manifest("tick", []string{"schedule:*/15 * * * *", "schedule:$daily"}, []string{"tick.*"}, nil)
+	m.Settings.Fields = []domain.ModuleSettingField{{Key: "daily", Type: domain.SettingTime, Label: map[string]string{"en": "Daily at"}}}
+	install(t, rt, m, `
+export function on_event(e) {
+  const seen = homelander.kv.get("seen") || [];
+  seen.push(e.type + "@" + e.data.at.slice(11, 16));
+  homelander.kv.set("seen", seen);
+}`)
+	step := func(d time.Duration) {
+		e.clock.Advance(d)
+		if _, err := rt.Schedule(ctx); err != nil {
+			t.Fatal(err)
+		}
+		drain(t, rt)
+	}
+	step(0)           // 12:00: a new schedule starts now
+	step(time.Minute) // 12:01
+	if _, err := rt.SaveSettings(ctx, "tick", raw(`{"daily":"12:30"}`), domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	step(14 * time.Minute) // 12:15
+	step(0)                // the same minute: nothing more
+	// The server was down from 12:16 to 12:59: the missed 12:30 and 12:45
+	// fire once each schedule, as the latest missed minute.
+	step(44 * time.Minute) // 12:59
+	step(time.Minute)      // 13:00
+	want := `["schedule:*/15 * * * *@12:00","schedule:*/15 * * * *@12:15","schedule:*/15 * * * *@12:45","schedule:$daily@12:30","schedule:*/15 * * * *@13:00"]`
+	if got := kv(t, e, "tick", "seen"); got != want {
+		t.Errorf("seen = %s\nwant %s", got, want)
+	}
+	bad := manifest("tock", []string{"schedule:$nope"}, nil, nil)
+	if err := bad.Validate(nil); err == nil || !strings.Contains(err.Error(), "no_schedule_setting") {
+		t.Errorf("unknown schedule setting = %v", err)
+	}
+}
+
+// tlsClient trusts the test server and sends every request to it.
+func tlsClient(srv *httptest.Server) *http.Client {
+	target, _ := url.Parse(srv.URL)
+	tr := srv.Client().Transport.(*http.Transport).Clone()
+	tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // a test server
+	base := tr.DialContext
+	if base == nil {
+		base = (&net.Dialer{}).DialContext
+	}
+	tr.DialContext = func(c context.Context, network, _ string) (net.Conn, error) { return base(c, network, target.Host) }
+	return &http.Client{Transport: tr}
+}
+
+func TestModuleHTTPFetch(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/schedule":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"group":"3.1","off":[["10:00","12:00"]],"ua":"`+r.Header.Get("User-Agent")+`"}`)
+		case "/away":
+			http.Redirect(w, r, "https://evil.example.org/x", http.StatusFound)
+		case "/slow":
+			time.Sleep(2500 * time.Millisecond)
+			_, _ = io.WriteString(w, "late")
+		}
+	}))
+	defer srv.Close()
+	e, rt := moduleEnv(t)
+	rt.HTTP = tlsClient(srv)
+	m := manifest("grid", []string{"install"}, []string{"grid.*"}, nil)
+	m.HTTP = []string{"api.example.com"}
+	install(t, rt, m, `
+export async function on_event() {
+  const out = {};
+  const r = await homelander.http.fetch("https://api.example.com/schedule");
+  out.ok = [r.status, r.json.group, r.json.ua];
+  for (const [k, u] of [["host", "https://other.example.com/"], ["plain", "http://api.example.com/"], ["redirect", "https://api.example.com/away"]]) {
+    try { homelander.http.fetch(u); out[k] = "fetched"; } catch (err) { out[k] = err.code; }
+  }
+  const slow = homelander.http.fetch({url: "https://api.example.com/slow", timeout: 5});
+  out.slow = slow.body;
+  try { for (let i = 0; i < 5; i++) homelander.http.fetch("https://api.example.com/schedule"); } catch (err) { out.limit = err.code; }
+  homelander.kv.set("out", out);
+}`)
+	drain(t, rt)
+	// The slow answer took longer than the module's 2 s: the host's time is not the module's.
+	want := `{"ok":[200,"3.1","Homelander-module/grid"],"host":"forbidden","plain":"invalid","redirect":"forbidden","slow":"late","limit":"limit"}`
+	if got := kv(t, e, "grid", "out"); got != want {
+		t.Errorf("out = %s\nwant %s\nlog:\n%s", got, want, logs(t, rt, "grid"))
+	}
+}
+
+func TestModuleTestMocksHTTPAndRecordsMessages(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, _ := messagesEnv(t)
+	m := sendManifest()
+	m.HTTP = []string{"api.example.com"}
+	src := `
+export function on_event(e) {
+  const r = homelander.http.fetch("https://api.example.com/today");
+  homelander.msg.send(homelander.settings.get().to, "Off at " + r.json.off);
+  try { homelander.http.fetch({url: "https://api.example.com/hook", method: "POST", body: {a: 1}}); } catch (err) { homelander.log("info", err.code); }
+}`
+	if _, err := rt.SaveDraft(ctx, m, src, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := rt.TestDraft(ctx, "power", domain.ModuleTestScenario{
+		Settings: raw(fmt.Sprintf(`{"to":"chat:%d"}`, ch.ID)),
+		Events:   []domain.ModuleTestEvent{{Type: "install"}},
+		HTTP:     []domain.ModuleTestHTTP{{URL: "https://api.example.com/today", Body: raw(`{"off":"10:00"}`)}},
+	})
+	if err != nil || !res.Passed {
+		t.Fatalf("test = %+v, %v", res, err)
+	}
+	b, _ := json.Marshal(res.Actions)
+	if !strings.Contains(string(b), `"call":"http.fetch"`) || !strings.Contains(string(b), `"call":"msg.send"`) ||
+		!strings.Contains(string(b), `Off at 10:00`) || !strings.Contains(string(b), `"shadow":true`) {
+		t.Errorf("actions = %s", b)
+	}
+	l, _ := json.Marshal(res.Log)
+	if !strings.Contains(string(l), "test_needs_mock") {
+		t.Errorf("log = %s", l)
+	}
+	if items := outbox(t, e, domain.ModuleOrigin("power")); len(items) != 0 {
+		t.Errorf("a test sent %d messages", len(items))
+	}
+}

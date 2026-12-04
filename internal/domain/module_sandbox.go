@@ -40,6 +40,9 @@ type ModuleTestScenario struct {
 	// Settings are the module's settings for the test, checked by its schema.
 	Settings json.RawMessage   `json:"settings,omitempty"`
 	Events   []ModuleTestEvent `json:"events"`
+	// HTTP answers the module's http.fetch requests by URL prefix. A GET
+	// without one goes out for real; other methods need one.
+	HTTP []ModuleTestHTTP `json:"http,omitempty"`
 }
 
 // ModuleTestResult is what a draft would have done: its runs, the writes and
@@ -99,6 +102,7 @@ type moduleTest struct {
 	metrics []ModuleTestMetric
 	kinds   map[string]bool            // metric name → counter
 	series  map[string]map[string]bool // metric name → label sets
+	http    []ModuleTestHTTP
 }
 
 type moduleTestKV struct {
@@ -108,7 +112,8 @@ type moduleTestKV struct {
 
 // moduleTestWrites are the host calls a test records; data writes are also
 // replayed before the next event, so the module reads what it wrote.
-var moduleTestWrites = map[string]bool{"data.set": true, "table.upsert": true, "table.delete": true, "kv.set": true, "bus.publish": true}
+var moduleTestWrites = map[string]bool{"data.set": true, "table.upsert": true, "table.delete": true, "kv.set": true, "bus.publish": true,
+	"msg.send": true, "http.fetch": true}
 
 func moduleTestReplayed(call string) bool {
 	return call == "data.set" || call == "table.upsert" || call == "table.delete"
@@ -129,6 +134,9 @@ func (t *moduleTest) record(call string, args []json.RawMessage, result json.Raw
 	if err != nil {
 		return err
 	}
+	if call == "http.fetch" {
+		result = fetchSummary(result)
+	}
 	t.actions = append(t.actions, ModuleTestAction{Event: t.event, Call: call, Args: b, Result: result})
 	return nil
 }
@@ -139,6 +147,8 @@ func (s ModuleTestScenario) check(m ModuleManifest) ([]time.Duration, error) {
 		return nil, &ValidationError{Fields: map[string]string{"events": "required"}}
 	case len(s.Events) > moduleTestEvents:
 		return nil, &ValidationError{Fields: map[string]string{"events": "too_many"}, Details: map[string]string{"max": strconv.Itoa(moduleTestEvents)}}
+	case len(s.HTTP) > moduleTestEvents:
+		return nil, &ValidationError{Fields: map[string]string{"http": "too_many"}, Details: map[string]string{"max": strconv.Itoa(moduleTestEvents)}}
 	}
 	offsets := make([]time.Duration, len(s.Events))
 	var at time.Duration
@@ -208,10 +218,15 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 	now := func() time.Time { return time.Unix(0, clock.Load()).UTC() }
 	rng := rand.New(rand.NewPCG(uint64(start.Unix()), 186)) //nolint:gosec // a module's random(), not a secret
 	sb := &ModuleRuntime{R: r.R, Now: now, Engine: r.Engine, Data: r.Data, Modules: r.Modules, Log: r.Log,
-		Random: rng.Float64, Limits: r.Limits}
+		Random: rng.Float64, Limits: r.Limits, Notifier: r.Notifier, HTTP: r.httpClient()}
+	// A new module starts in shadow mode; an update keeps the installed one's.
+	shadow := true
+	if cur, err := r.R.InstalledModules.Get(ctx, code); err == nil {
+		shadow = cur.Shadow
+	}
 	mod := InstalledModule{Code: d.Code, Version: d.Version, Manifest: d.Manifest, Source: d.Source, Enabled: true,
-		Settings: settings, InstalledAt: start, UpdatedAt: start}
-	test := &moduleTest{kv: map[string]moduleTestKV{}, kinds: map[string]bool{}, series: map[string]map[string]bool{}}
+		Settings: settings, InstalledAt: start, UpdatedAt: start, Shadow: shadow}
+	test := &moduleTest{kv: map[string]moduleTestKV{}, kinds: map[string]bool{}, series: map[string]map[string]bool{}, http: sc.HTTP}
 	secrets := d.Manifest.Settings.Secrets(settings)
 
 	var cur atomic.Pointer[moduleRun]

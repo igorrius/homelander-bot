@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -50,6 +51,12 @@ type ModuleRuntime struct {
 	MaxFailures int
 	// Tick is how often Run looks for due events without being woken (default 1 s).
 	Tick time.Duration
+	// Location is where schedule events are read (nil: the server's TZ).
+	Location *time.Location
+	// HTTP makes the modules' http.fetch requests (nil: a direct client
+	// that refuses every address that is not public).
+	HTTP     *http.Client
+	httpOnce sync.Once
 
 	mu    sync.Mutex
 	insts map[string]*moduleSlot
@@ -60,6 +67,9 @@ type ModuleRuntime struct {
 	m       *moduleInstruments
 	backlog atomic.Int64
 	oldest  atomic.Int64 // unix seconds of the oldest pending event, 0: none
+	// scheduled is the minute (unix seconds) Schedule last looked at.
+	scheduled atomic.Int64
+	sendRate  moduleSendRate
 }
 
 // moduleSlot is a module's loaded instance and the run it serves now.
@@ -521,6 +531,9 @@ func (r *ModuleRuntime) Run(ctx context.Context) {
 	defer prune.Stop()
 	defer r.closeAll()
 	for {
+		if _, err := r.Schedule(ctx); err != nil && ctx.Err() == nil {
+			r.Log.Warn("module schedules failed", "err", err)
+		}
 		for {
 			n, err := r.RunOnce(ctx)
 			if err != nil && ctx.Err() == nil {
@@ -596,6 +609,8 @@ type moduleRun struct {
 	logs    []ModuleLogEntry
 	dropped int
 	calls   int
+	sent    int // messages sent in this run
+	fetches int // HTTP requests made in this run
 	// test is set while module_test runs a draft: writes are recorded and
 	// rolled back, key-value state lives in memory.
 	test *moduleTest

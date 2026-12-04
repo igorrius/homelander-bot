@@ -94,7 +94,7 @@ describe('Agents’ proposals', () => {
     const mod = {
       ...proposal, kind: 'module.install', target: 'module:power', summary: 'встановити модуль «Світло» 1.0.0, який зібрав агент',
       preview: { code: 'power', version: '1.0.0', name: { uk: 'Світло', en: 'Power' }, events: ['install', 'bus:grid.state'], publishes: [],
-        webhooks: [], own: ['power.*'], read: ['house.address'], http: [], settings: ['min (number)'],
+        webhooks: [], own: ['power.*'], read: ['house.address'], http: ['app.yasno.ua'], settings: ['min (number)'], messages: ['send'],
         source: 'export function on_event(e) {}', lines: 1, hash: 'abc',
         test: { hash: 'abc', at: '2026-12-04T10:00:00Z', passed: true, runs: [{ type: 'install', result: 'ok' }], actions: { 'data.set': 2 } } },
     }
@@ -103,6 +103,8 @@ describe('Agents’ proposals', () => {
     expect(await screen.findByText('Світло')).toBeInTheDocument()
     expect(screen.getByText('power.*')).toBeInTheDocument()
     expect(screen.getByText('install, bus:grid.state')).toBeInTheDocument()
+    expect(screen.getByText('app.yasno.ua')).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.proposals.module.message.send)).toBeInTheDocument()
     expect(screen.getByText(uk.admin.proposals.module.passed)).toBeInTheDocument()
     expect(screen.getByText(/data\.set × 2/)).toBeInTheDocument()
     expect(screen.getByText('export function on_event(e) {}')).toBeInTheDocument()
@@ -112,8 +114,8 @@ describe('Agents’ proposals', () => {
     const upd = {
       ...proposal, kind: 'module.install', target: 'module:power', summary: 'оновити модуль «Світло» з 1.0.0 до 1.1.0',
       preview: { code: 'power', version: '1.1.0', previous: '1.0.0', name: { uk: 'Світло' }, events: ['install'], publishes: [],
-        webhooks: [], own: ['power.*'], read: ['house.address'], http: [], settings: [], source: 'b', lines: 1, hash: 'h', test: null,
-        added: { events: [], own: [], read: ['house.address'], publishes: [], webhooks: [], http: [], settings: [] },
+        webhooks: [], own: ['power.*'], read: ['house.address'], http: [], settings: [], messages: [], source: 'b', lines: 1, hash: 'h', test: null,
+        added: { events: [], own: [], read: ['house.address'], publishes: [], webhooks: [], http: [], settings: [], messages: [] },
         diff: [{ op: '~', skipped: 4 }, { op: '-', text: 'old line' }, { op: '+', text: 'new line' }] },
     }
     mockApi({ ...adminRoutes, 'GET /admin/proposals/6': { body: { proposal: upd } } })
@@ -129,8 +131,8 @@ describe('Agents’ proposals', () => {
     const upd = {
       ...proposal, kind: 'module.install', target: 'module:power', summary: 'оновити',
       preview: { code: 'power', version: '1.1.0', previous: '1.0.0', name: { uk: 'Світло' }, events: [], publishes: [], webhooks: [],
-        own: [], read: [], http: [], settings: [], source: 'b', lines: 1, hash: 'h', test: null,
-        added: { events: [], own: [], read: [], publishes: [], webhooks: [], http: [], settings: [] }, diff: [] },
+        own: [], read: [], http: [], settings: [], messages: [], source: 'b', lines: 1, hash: 'h', test: null,
+        added: { events: [], own: [], read: [], publishes: [], webhooks: [], http: [], settings: [], messages: [] }, diff: [] },
     }
     mockApi({ ...adminRoutes, 'GET /admin/proposals/7': { body: { proposal: upd } } })
     renderApp('/admin/proposals/7')

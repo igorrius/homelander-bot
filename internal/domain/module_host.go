@@ -150,6 +150,12 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return norm, nil
 	case "bus.publish":
 		return run.busPublish(ctx, args)
+	case "msg.send":
+		return run.msgSend(ctx, args)
+	case "msg.dm":
+		return nil, modrt.Refuse("unsupported", "private messages need a personal-data purpose, which modules cannot declare yet")
+	case "http.fetch":
+		return run.httpFetch(ctx, args)
 	case "log":
 		return run.logCall(args)
 	case "metric":

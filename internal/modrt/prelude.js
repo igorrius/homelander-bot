@@ -59,6 +59,13 @@
     bus: {
       publish: (topic, payload) => host("bus.publish", [topic, opt(payload)]),
     },
+    msg: {
+      send: (destination, text, options) => host("msg.send", [destination, text, opt(options)]),
+      dm: (user, text) => host("msg.dm", [user, text]),
+    },
+    http: {
+      fetch: (request) => host("http.fetch", [typeof request === "string" ? { url: request } : request]),
+    },
     log,
     metric: (name, value, labels) => {
       host("metric", [name, value, opt(labels)]);

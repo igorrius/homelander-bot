@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -314,39 +315,86 @@ var errCron = errors.New("invalid cron expression")
 // checkCron accepts five fields, each "*" or a comma list of "a", "a-b",
 // with an optional "/step" after "*" or a range.
 func checkCron(expr string) error {
+	_, err := parseCron(expr)
+	return err
+}
+
+// cronSpec is a parsed cron expression: the allowed values of each field.
+type cronSpec struct {
+	sets [5]uint64
+	// Day of month and day of week both restricted: either one matches.
+	domAny, dowAny bool
+}
+
+func parseCron(expr string) (cronSpec, error) {
+	var c cronSpec
 	fields := strings.Fields(expr)
 	if len(fields) != 5 {
-		return errCron
+		return c, errCron
 	}
 	for i, f := range fields {
 		lo, hi := cronFields[i][0], cronFields[i][1]
 		for _, part := range strings.Split(f, ",") {
-			rng, step, hasStep := strings.Cut(part, "/")
+			rng, stepS, hasStep := strings.Cut(part, "/")
+			step := 1
 			if hasStep {
-				if n, err := strconv.Atoi(step); err != nil || n < 1 || n > hi {
-					return errCron
+				n, err := strconv.Atoi(stepS)
+				if err != nil || n < 1 || n > hi {
+					return c, errCron
 				}
+				step = n
 			}
-			if rng == "*" {
-				continue
-			}
-			a, b, isRange := strings.Cut(rng, "-")
-			if hasStep && !isRange {
-				return errCron
-			}
-			x, err := strconv.Atoi(a)
-			if err != nil || x < lo || x > hi {
-				return errCron
-			}
-			if isRange {
-				y, err := strconv.Atoi(b)
-				if err != nil || y < x || y > hi {
-					return errCron
+			from, to := lo, hi
+			if rng != "*" {
+				a, b, isRange := strings.Cut(rng, "-")
+				if hasStep && !isRange {
+					return c, errCron
 				}
+				x, err := strconv.Atoi(a)
+				if err != nil || x < lo || x > hi {
+					return c, errCron
+				}
+				from, to = x, x
+				if isRange {
+					y, err := strconv.Atoi(b)
+					if err != nil || y < x || y > hi {
+						return c, errCron
+					}
+					to = y
+				}
+			} else if i == 2 {
+				c.domAny = !hasStep
+			} else if i == 4 {
+				c.dowAny = !hasStep
+			}
+			for v := from; v <= to; v += step {
+				if i == 4 && v == 7 {
+					c.sets[i] |= 1 // 7 is Sunday, as 0
+					break
+				}
+				c.sets[i] |= 1 << v
 			}
 		}
 	}
-	return nil
+	return c, nil
+}
+
+// match reports whether the minute t (in its own location) is one of the expression's.
+func (c cronSpec) match(t time.Time) bool {
+	has := func(i, v int) bool { return c.sets[i]&(1<<v) != 0 }
+	if !has(0, t.Minute()) || !has(1, t.Hour()) || !has(3, int(t.Month())) {
+		return false
+	}
+	dom, dow := has(2, t.Day()), has(4, int(t.Weekday()))
+	switch {
+	case c.domAny && c.dowAny:
+		return true
+	case c.domAny:
+		return dow
+	case c.dowAny:
+		return dom
+	}
+	return dom || dow
 }
 
 // Keep returns the saved settings prev limited to this schema: values of keys

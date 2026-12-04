@@ -391,3 +391,29 @@ func (r InstalledModules) VersionList(ctx context.Context, code string) ([]domai
 	}
 	return out, rows.Err()
 }
+
+// ScheduleList returns when each module's schedule events were last looked
+// at, by code and event.
+func (r InstalledModules) ScheduleList(ctx context.Context) (map[[2]string]time.Time, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT code, event, last_at FROM module_schedules`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[[2]string]time.Time{}
+	for rows.Next() {
+		var code, event, at string
+		if err := rows.Scan(&code, &event, &at); err != nil {
+			return nil, err
+		}
+		out[[2]string{code, event}] = parseTime(at)
+	}
+	return out, rows.Err()
+}
+
+// ScheduleSave records when a schedule event was last looked at.
+func (r InstalledModules) ScheduleSave(ctx context.Context, code, event string, at time.Time) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_schedules (code, event, last_at) VALUES (?, ?, ?)
+		ON CONFLICT (code, event) DO UPDATE SET last_at = excluded.last_at`, code, event, fmtTime(at))
+	return mapErr(err)
+}

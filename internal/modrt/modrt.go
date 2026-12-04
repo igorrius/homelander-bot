@@ -130,6 +130,10 @@ type Instance struct {
 	host    Host
 	limits  Limits
 	callCtx context.Context
+	// The running call's time limit: host calls do not count against it.
+	timer   *time.Timer
+	left    time.Duration
+	resumed time.Time
 	dead    bool
 	memory  atomic.Int64 // WASM memory after the last call
 }
@@ -244,7 +248,8 @@ func (i *Instance) Has(fn string) (ok bool) {
 // Call calls the module's exported function fn with arg (JSON) and returns
 // its result as JSON ("null" for undefined). A returned promise is awaited.
 // Host calls made meanwhile get ctx. When ctx ends or the time limit passes,
-// the instance is stopped and is dead afterwards.
+// the instance is stopped and is dead afterwards. The time limit counts the
+// module's own code, not the host calls it makes.
 func (i *Instance) Call(ctx context.Context, fn string, arg json.RawMessage) (out json.RawMessage, err error) {
 	if len(arg) > MaxCallSize {
 		return nil, ErrTooLarge
@@ -257,7 +262,8 @@ func (i *Instance) Call(ctx context.Context, fn string, arg json.RawMessage) (ou
 	var timedOut atomic.Bool
 	grown := false
 	timer := time.AfterFunc(i.limits.Timeout, func() { timedOut.Store(true); i.cancel() })
-	defer timer.Stop()
+	i.timer, i.left, i.resumed = timer, i.limits.Timeout, time.Now()
+	defer func() { timer.Stop(); i.timer = nil }()
 	stop := context.AfterFunc(ctx, i.cancel)
 	defer stop()
 	i.callCtx = ctx
@@ -381,6 +387,15 @@ func (i *Instance) bridge(this *qjs.This) (v *qjs.Value, err error) {
 	name, raw := args[0].String(), args[1].String()
 	if len(raw) > MaxCallSize {
 		return c.NewString(refusalJSON("too_large", "the arguments are larger than 1 MiB")), nil
+	}
+	// The host's time (a database, a request to a site) is not the
+	// module's: the time limit stops while the host works.
+	if t := i.timer; t != nil && t.Stop() {
+		i.left -= time.Since(i.resumed)
+		defer func() {
+			i.resumed = time.Now()
+			t.Reset(max(i.left, time.Millisecond))
+		}()
 	}
 	res, herr := i.host(i.callCtx, name, json.RawMessage(raw))
 	if herr != nil {
