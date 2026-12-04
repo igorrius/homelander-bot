@@ -69,8 +69,10 @@ function PostDialog({ base, pickLabels, onClose }: { base: string; pickLabels: b
   }
   const pv = preview.data
   const places = pv?.places ?? []
+  const people = pv?.people ?? 0
+  const reach = places.length + people
   const noLabels = !pickLabels && pv !== undefined && pv.labelIds.length === 0
-  const noChats = pv !== undefined && !noLabels && places.length === 0 && (!pickLabels || ids.length > 0)
+  const noChats = pv !== undefined && !noLabels && reach === 0 && (!pickLabels || ids.length > 0)
   return (
     <Stack gap="md" data-testid="report-post-dialog">
       <Text size="sm">{t('reports.post.intro')}</Text>
@@ -83,12 +85,15 @@ function PostDialog({ base, pickLabels, onClose }: { base: string; pickLabels: b
         <Alert color="yellow" data-testid="report-post-refusal">{t('reports.post.noLabels')}</Alert>
       ) : noChats ? (
         <Alert color="yellow" data-testid="report-post-refusal">{t('reports.post.noChats')}</Alert>
-      ) : places.length > 0 ? (
+      ) : reach > 0 ? (
         <Stack gap={4}>
-          <Text size="sm" fw={600}>{t('reports.post.places', { count: places.length })}</Text>
-          <List size="sm" spacing={2} data-testid="report-post-places">
-            {places.map((p, i) => <List.Item key={i}>{p.title}</List.Item>)}
-          </List>
+          {places.length > 0 && <>
+            <Text size="sm" fw={600}>{t('reports.post.places', { count: places.length })}</Text>
+            <List size="sm" spacing={2} data-testid="report-post-places">
+              {places.map((p, i) => <List.Item key={i}>{p.title}</List.Item>)}
+            </List>
+          </>}
+          {people > 0 && <Text size="sm" fw={600} data-testid="report-post-people">{t('reports.post.people', { count: people })}</Text>}
           {pv && pv.cards > 0 && <Text size="sm" c="dimmed">{t('reports.post.replaces', { count: pv.cards })}</Text>}
         </Stack>
       ) : null}
@@ -97,7 +102,7 @@ function PostDialog({ base, pickLabels, onClose }: { base: string; pickLabels: b
       {post.error && <Alert color="red" data-testid="report-post-error">{refusal(t, post.error)}</Alert>}
       <Group justify="flex-end">
         <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button leftSection={<IconSpeakerphone size={16} />} loading={post.isPending} disabled={places.length === 0}
+        <Button leftSection={<IconSpeakerphone size={16} />} loading={post.isPending} disabled={reach === 0}
           data-testid="report-post-confirm"
           onClick={() => post.mutate({ pin, labelIds: pickLabels ? ids : undefined }, { onSuccess: setDone })}>
           {t('reports.post.confirm')}

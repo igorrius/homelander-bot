@@ -779,32 +779,33 @@
     },
     "post": {
       "noLabels": "Set the labels first, so the report has somewhere to go.",
-      "noChats": "The labels lead to no accepted chat, so the report has nowhere to go."
+      "noChats": "The labels lead to no accepted chat and to nobody in the bot, so the report has nowhere to go."
     },
     "bot": {
       "report": "📊 Report",
       "post": "📣 Post report to chats",
       "drawing": "📊 Drawing the report…",
-      "posting": "📣 Posting the report to the chats…",
+      "posting": "📣 Sending the report card…",
       "sent": "The report is sent as a separate message.",
       "noAccess": "This report is not available to you.",
       "off": "This section is turned off now.",
-      "postAsk": {
-        "one": "Post the report card to {{.N}} chat:",
-        "other": "Post the report card to {{.N}} chats:"
+      "postAsk": "Send the report card to:",
+      "postPeople": {
+        "one": "👤 {{.N}} person, privately in the bot",
+        "other": "👤 {{.N}} people, privately in the bot"
       },
       "replaces": {
-        "one": "{{.N}} chat has this report's card already: it will be replaced.",
-        "other": "{{.N}} chats have this report's card already: it will be replaced."
+        "one": "{{.N}} of them has this report's card already: it will be replaced.",
+        "other": "{{.N}} of them have this report's card already: it will be replaced."
       },
-      "openLevel": "Chats get the open report: no per-flat sums or marks unless residents may see them.",
+      "openLevel": "Chats and people get the open report: no per-flat sums or marks unless residents may see them.",
       "postOk": "📣 Post",
       "postPin": "📌 Post and pin",
       "cancel": "Cancel",
       "notPosted": "The report was not posted.",
       "posted": {
-        "one": "📣 The report card is posted to {{.N}} chat.",
-        "other": "📣 The report card is posted to {{.N}} chats."
+        "one": "📣 The report card is sent to {{.N}} place.",
+        "other": "📣 The report card is sent to {{.N}} places."
       },
       "replaced": {
         "one": "In {{.N}} of them it replaced the old card.",

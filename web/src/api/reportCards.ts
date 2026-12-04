@@ -12,6 +12,8 @@ export interface CardPreview {
   labelIds: number[]
   /** The chats and topics it reaches now. */
   places: { title: string }[]
+  /** How many people get it privately in the bot; their names are not shown. */
+  people: number
   /** How many of them have the report's card already: it is replaced there. */
   cards: number
 }

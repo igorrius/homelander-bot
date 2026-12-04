@@ -166,9 +166,9 @@ func TestReportCardsEndToEnd(t *testing.T) {
 	// The admin in the bot: the poll's card (no ballot: the admin does not vote), 📣, the confirm step, post.
 	tg.push(&gotgbot.Message{MessageId: 2, Chat: gotgbot.Chat{Id: 42, Type: "private"}, From: admin, Text: fmt.Sprintf("/start poll_%d", poll.ID)})
 	tg.pressWhenThere(t, 42, "📣 Звіт у чати", *admin)
-	tg.waitForChat(t, 42, regexp.MustCompile(`Надіслати картку звіту в 1 чат`))
+	tg.waitForChat(t, 42, regexp.MustCompile(`Надіслати картку звіту:`))
 	tg.pressWhenThere(t, 42, "📌 Надіслати й закріпити", *admin)
-	tg.waitEdit(t, 42, regexp.MustCompile(`Картку звіту надіслано в 1 чат`))
+	tg.waitEdit(t, 42, regexp.MustCompile(`Картку звіту надіслано: 1 адресат`))
 	tg.waitPhotos(t, yard.Id, 1, 2)
 
 	cancel()

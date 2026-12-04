@@ -2962,18 +2962,19 @@
     "post": {
       "button": "Post to chats",
       "title": "Post the report to chats",
-      "intro": "The chats get the report's card: the picture of the open level, in the community's language, with a short caption and a button that opens it in the bot. No names, phones or closed numbers.",
+      "intro": "Chats and people get the report's card: the picture of the open level, in the community's language, with a short caption and a button that opens it in the bot. People get it privately in the bot. No names, phones or closed numbers.",
       "labels": "Labels",
-      "labelsHint": "The chats and topics carrying these labels get the card.",
+      "labelsHint": "The chats, topics and people carrying these labels get the card.",
       "places": "Chats and topics: {{count}}",
-      "replaces": "Chats that have this report's card already: {{count}}. The card is replaced there, not posted twice.",
+      "people": "People, privately in the bot: {{count}}",
+      "replaces": "Places that have this report's card already: {{count}}. The card is replaced there, not sent twice.",
       "pin": "Pin the card",
-      "pinHint": "Silently, without a notification. A card pinned earlier stays pinned.",
+      "pinHint": "Silently, without a notification, in chats only. A card pinned earlier stays pinned.",
       "confirm": "Post",
-      "sent": "Posted to chats: {{count}}.",
+      "sent": "Sent: {{count}}.",
       "replacedN": "The old card was replaced in {{count}} of them.",
       "noLabels": "Set the labels first, so the report has somewhere to go.",
-      "noChats": "The labels lead to no accepted chat, so the report has nowhere to go."
+      "noChats": "The labels lead to no accepted chat and to nobody in the bot, so the report has nowhere to go."
     }
   }
 }
