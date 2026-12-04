@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
 func TestMCPSettings(t *testing.T) {
@@ -53,5 +55,87 @@ func TestMCPSettings(t *testing.T) {
 	// Turning off a module that is off is refused.
 	if res := call(t, s, "module_disable", map[string]any{"code": "pages"}); !res.IsError {
 		t.Error("proposed to turn off a module that is off")
+	}
+}
+
+func TestMCPLabelsAndChats(t *testing.T) {
+	e := newEnv(t)
+	ch := domain.Chat{Messenger: "telegram", ExternalID: "-100", Kind: domain.ChatKindSupergroup, Title: "House chat", IsForum: true,
+		State: domain.ChatNew, BotStatus: domain.BotAdministrator, AddedByExternalID: "42"}
+	if err := e.r.Chats.Create(ctx, &ch); err != nil {
+		t.Fatal(err)
+	}
+	tp := domain.Topic{ChatID: ch.ID, ExternalID: "7", Title: "Parking"}
+	if err := e.r.Topics.Create(ctx, &tp); err != nil {
+		t.Fatal(err)
+	}
+	if names := e.toolNames(e.access); !slices.Contains(names, "chat_list") || slices.Contains(names, "chat_accept") {
+		t.Errorf("default tools = %v", names)
+	}
+	s := e.session(e.tokenWith(e.admin, "read settings", nil))
+
+	l := ok(t, s, "label_save", map[string]any{"name": "Neighbours", "description": "all house chats"})
+	id := l["id"]
+	l = ok(t, s, "label_save", map[string]any{"id": id, "name": "Everyone"})
+	if l["name"] != "Everyone" || l["description"] != "all house chats" {
+		t.Errorf("renamed label = %v", l)
+	}
+
+	c := ok(t, s, "chat_accept", map[string]any{"id": ch.ID})["chat"].(map[string]any)
+	if c["state"] != "accepted" || c["title"] != "House chat" {
+		t.Fatalf("accepted = %v", c)
+	}
+	if _, leak := c["added_by"]; leak || strings.Contains(text(call(t, s, "chat_list", nil)), "42") {
+		t.Error("chat_list shows who added the bot")
+	}
+	ok(t, s, "chat_set_labels", map[string]any{"chat_id": ch.ID, "label_ids": []any{id}})
+	c = ok(t, s, "chat_set_labels", map[string]any{"chat_id": ch.ID, "topic_id": tp.ID, "label_ids": []any{id}})["chat"].(map[string]any)
+	if c["topics"].([]any)[0].(map[string]any)["label_ids"].([]any)[0] != id {
+		t.Errorf("topic labels = %v", c["topics"])
+	}
+	c = ok(t, s, "chat_mute", map[string]any{"id": ch.ID, "muted": true})["chat"].(map[string]any)
+	if c["muted"] != true {
+		t.Errorf("muted = %v", c)
+	}
+
+	labels := ok(t, s, "notifications_save", map[string]any{"applications_label_id": id})
+	first := labels["labels"].([]any)[0].(map[string]any)
+	if labels["applications_label_id"] != id || first["used_for_applications"] != true || len(first["chat_ids"].([]any)) != 1 ||
+		len(first["topic_ids"].([]any)) != 1 {
+		t.Errorf("labels = %v", labels)
+	}
+
+	// Deleting a label and leaving a chat wait for an admin.
+	prop := ok(t, s, "label_delete", map[string]any{"id": id})["proposal"].(map[string]any)
+	if _, err := e.r.Labels.Get(ctx, int64(id.(float64))); err != nil {
+		t.Fatal("label_delete deleted the label before an admin applied it")
+	}
+	e.applyProposal(int64(prop["id"].(float64)))
+	if _, err := e.r.Labels.Get(ctx, int64(id.(float64))); err == nil {
+		t.Error("label still there after the admin applied the proposal")
+	}
+	ok(t, s, "chat_leave", map[string]any{"id": ch.ID, "note": "an old chat"})
+	if got, _ := e.r.Chats.Get(ctx, ch.ID); got.State != domain.ChatAccepted {
+		t.Errorf("chat_leave changed the chat at once: %v", got.State)
+	}
+}
+
+func TestMCPModuleSettings(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(e.tokenWith(e.admin, "read settings", nil))
+	ok(t, s, "module_enable", map[string]any{"code": "pages"})
+	got := ok(t, s, "module_settings_get", map[string]any{"code": "pages"})
+	if got["about"] == "" || got["settings"].(map[string]any)["rulesOverrides"] == nil {
+		t.Fatalf("settings = %v", got)
+	}
+	if res := call(t, s, "module_settings_save", map[string]any{"code": "pages", "settings": map[string]any{"nope": 1}}); !res.IsError {
+		t.Error("saved an unknown setting")
+	}
+	if res := call(t, s, "module_settings_save", map[string]any{"code": "pages", "settings": map[string]any{"defaultRulesPageId": 999}}); !res.IsError ||
+		!strings.Contains(text(res), "defaultRulesPageId") {
+		t.Errorf("unknown page = %q", text(res))
+	}
+	if res := call(t, s, "module_settings_get", map[string]any{"code": "polls"}); !res.IsError {
+		t.Error("polls have no settings")
 	}
 }

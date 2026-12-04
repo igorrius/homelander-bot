@@ -1927,7 +1927,11 @@
         "premiseGone": "The premise will be deleted. A premise with residents, votes or property records cannot be, and the proposal then fails.",
         "entranceGone": "The entrance will be deleted. An entrance with premises cannot be, and the proposal then fails."
       },
-      "moduleOff": "Residents lose what the module offers until it is turned on again. Its data is kept."
+      "moduleOff": "Residents lose what the module offers until it is turned on again. Its data is kept.",
+      "chatLeave": "The bot will leave the chat and stop sending and moderating there. Only adding the bot again brings it back.",
+      "labelUse": "Now on {{chats}} chats, {{topics}} topics and with {{users}} people privately.",
+      "labelApplications": "New residents' applications are announced through it; after the delete they go to every admin privately.",
+      "labelDelete": "The label will be removed everywhere: messages sent to it stop reaching these places. Settings that pointed to it lose it."
     }
   },
   "notFound": {

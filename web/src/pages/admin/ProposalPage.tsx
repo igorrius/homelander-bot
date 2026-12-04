@@ -3,7 +3,7 @@ import { IconArrowRight, IconRobot } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { useApplyProposal, useProposal, useRejectProposal, type DataProposalPreview, type Proposal, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type Proposal, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -45,6 +45,33 @@ function Ranges({ label, list, count, color }: { label: string; list: string[]; 
     <Text size="sm" c={color}>
       <b>{label} ({count}):</b> {list.join(', ')}
     </Text>
+  )
+}
+
+/** What leaving a chat or deleting a label would do. */
+function ChatPreview({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  if (p.kind === 'chat.leave') {
+    const v = p.preview as ChatLeavePreview | null
+    return (
+      <Stack gap="xs">
+        {v && <Anchor component={Link} to="/admin/chats" size="sm">{v.title}</Anchor>}
+        <Text size="sm">{t('admin.proposals.chatLeave')}</Text>
+      </Stack>
+    )
+  }
+  const v = p.preview as LabelDeletePreview | null
+  return (
+    <Stack gap="xs">
+      {v && (
+        <>
+          <Anchor component={Link} to="/admin/chats/labels" size="sm">{v.name}</Anchor>
+          <Text size="sm">{t('admin.proposals.labelUse', { chats: v.chats, topics: v.topics, users: v.users })}</Text>
+          {v.usedByApplications && <Text size="sm">{t('admin.proposals.labelApplications')}</Text>}
+        </>
+      )}
+      <Text size="sm">{t('admin.proposals.labelDelete')}</Text>
+    </Stack>
   )
 }
 
@@ -138,6 +165,7 @@ export function ProposalPage() {
           {p.kind.startsWith('data.') && <DataPreview p={p} />}
           {p.kind.startsWith('stock.') && <StockPreview p={p} />}
           {p.kind === 'module.disable' && <Text size="sm">{t('admin.proposals.moduleOff')}</Text>}
+          {(p.kind === 'chat.leave' || p.kind === 'label.delete') && <ChatPreview p={p} />}
         </Stack>
       </Card>
       {p.status === 'pending' ? (

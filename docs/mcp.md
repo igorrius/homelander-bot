@@ -60,7 +60,7 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Read (always) | read the data space, site and simple pages, reports and the guides |
 | Data (`data`) | create and change data items and rows, set their visibility, upload images, propose deletes ([proposals](#proposals)) |
 | Pages (`pages`) | write drafts of the site and of simple pages (never publish) |
-| Settings (`settings`) | change the site's name and texts, residency statuses, turn modules on; turning one off needs an admin ([proposals](#proposals)) |
+| Settings (`settings`) | change the site's name and texts, residency statuses, modules and their settings, labels, chats and where notices go; turning a module off, deleting a label and leaving a chat need an admin ([proposals](#proposals)) |
 | Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
 
 Untick a permission to keep the agent from it; reading is always allowed. An agent that asks for
@@ -88,6 +88,7 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
 - deleting a data item (`data_delete`), a premise (`stock_premise_delete`) or an entrance
   (`stock_entrance_delete`);
 - turning a module off (`module_disable`; turning one on happens at once);
+- deleting a label (`label_delete`) and making the bot leave a chat (`chat_leave`);
 - applying floor rules that remove premises (`stock_rules_apply`; an Apply that only creates and
   updates happens at once);
 - showing a data item to more people: `admins` → `residents` → `public` (through
@@ -153,6 +154,12 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `site_get`, `site_save` | read and change the community's name and welcome text per language, its language and the built-in home page's cards |
 | `status_list`, `status_save` | read, create, change and archive residency statuses (owner, tenant…) |
 | `module_list`, `module_enable`, `module_disable` | list the modules and turn one on; turning one off is a [proposal](#proposals) |
+| `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects) |
+| `label_list`, `label_save`, `label_delete` | read [labels](guide/chats.md#labels) with the chats and topics they hang on, create and rename them; deleting one is a [proposal](#proposals) |
+| `notifications_save` | choose the label that hears about new residents' applications, or every admin |
+| `chat_list` | read the chats and channels the bot is or was in, with their state, the bot's rights, topics and labels; never messages or members |
+| `chat_accept`, `chat_mute`, `chat_set_labels` | accept a new chat, mute or unmute one, set the labels of a chat or a topic |
+| `chat_leave` | propose that the bot leave a chat |
 | `proposal_list`, `proposal_get` | read the agent's own proposals: status, what they would do, the admin's comment and the result |
 | `asset_upload` | upload an image for image values and cells |
 | `page_guide` | how a page is built here (also the resource `homelander://guide/page`) |

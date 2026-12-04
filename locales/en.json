@@ -826,7 +826,9 @@
       "stock_apply": "apply the rules of «{{.house}}»: create {{.create}}, update {{.update}}, remove {{.remove}} premises",
       "stock_premise_delete": "delete premise {{.number}} of «{{.house}}»",
       "stock_entrance_delete": "delete entrance {{.number}} of «{{.house}}»",
-      "module_disable": "turn off the module «{{.module}}»"
+      "module_disable": "turn off the module «{{.module}}»",
+      "chat_leave": "leave the chat «{{.title}}»",
+      "label_delete": "delete the label «{{.name}}» everywhere it is used"
     },
     "visibility": {
       "public": "everyone, including guests",
