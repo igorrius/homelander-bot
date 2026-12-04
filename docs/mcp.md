@@ -58,7 +58,7 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Permission | What the agent may do |
 |---|---|
 | Read (always) | read the data space, site and simple pages, reports and the guides |
-| Data (`data`) | create, change and delete data items and rows, set their visibility, upload images |
+| Data (`data`) | create and change data items and rows, set their visibility, upload images, propose deletes ([proposals](#proposals)) |
 | Pages (`pages`) | write drafts of the site and of simple pages (never publish) |
 
 Untick a permission to keep the agent from it; reading is always allowed. An agent that asks for
@@ -74,6 +74,35 @@ The user card shows **Messengers → Connected agents**: the agent's name, when 
 last used, and its permissions. Untick a permission there to take it away at once (audited as "AI
 agent's permissions changed"); to give one back, connect the agent again and leave it ticked.
 **Revoke** disconnects it at once (its tokens stop working); connecting again needs a new approval.
+
+## Proposals: changes an admin approves {#proposals}
+
+Some changes are hard to undo or show data to more people, so the agent cannot make them alone. It
+**proposes** them, and an admin applies or rejects them in the panel:
+
+- deleting a data item (`data_delete`);
+- showing a data item to more people: `admins` → `residents` → `public` (through
+  `data_set_visibility` or `data_set_value`). Making an item visible to fewer people, creating items
+  and changing values and rows still happen at once. When `data_set_value` changes a value and widens
+  its visibility, the value changes at once and only the visibility waits.
+
+The agent's answer then carries the proposal with a link, which the agent gives you. The admin who
+connected the agent also gets a bot message with the link. **Admin → Agents' proposals** lists them
+(the navigation shows how many wait, and so does Overview). Any admin can decide, not only the one
+who connected the agent:
+
+- The page shows what applying does **now**: it is checked against the current data each time the
+  page opens (for visibility, from → to and who will see it; for a delete, what is lost).
+- **Apply** does it, as you, in the audit log ("Agent's proposal applied", naming the agent). If the
+  data changed since you opened the page, nothing happens: the page shows the new version and you
+  decide again. If the change became impossible (the item is gone), the proposal is **failed** with
+  the reason.
+- **Reject** takes an optional comment that the agent reads.
+
+A new proposal for the same item and change replaces the waiting one (**replaced**). A proposal
+nobody decides on within 14 days **expires**. Proposals are never deleted. The agent reads its own
+proposals and their outcome with `proposal_list` and `proposal_get`; another agent of the same admin
+does not see them.
 
 ## Other agents
 
@@ -103,7 +132,9 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `data_catalog`, `data_get` | read data items (values, tables with rows) |
 | `data_set_value`, `data_create_table`, `data_update_table_columns` | create and change items |
 | `data_rows_upsert`, `data_rows_delete` | change table rows |
-| `data_set_visibility`, `data_delete` | set who reads an item (`public`, `residents`, `admins`), delete it |
+| `data_set_visibility` | set who reads an item (`public`, `residents`, `admins`); showing it to more people is a [proposal](#proposals) |
+| `data_delete` | propose deleting an item and its rows (an admin [applies it](#proposals)) |
+| `proposal_list`, `proposal_get` | read the agent's own proposals: status, what they would do, the admin's comment and the result |
 | `asset_upload` | upload an image for image values and cells |
 | `page_guide` | how a page is built here (also the resource `homelander://guide/page`) |
 | `page_list_versions`, `page_get_version` | read site versions, their pages (with addresses) and files |

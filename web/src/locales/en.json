@@ -91,7 +91,8 @@
       "stock": "Housing stock",
       "property": "Property",
       "projects": "Projects",
-      "privacy": "Personal data"
+      "privacy": "Personal data",
+      "proposals": "Agents' proposals"
     },
     "applications": {
       "title": "Applications",
@@ -384,6 +385,10 @@
         "staleTitle": "Database backups are not working",
         "partialTitle": "Database backups do not reach every storage",
         "open": "Open backup settings"
+      },
+      "proposals": {
+        "title": "AI agents proposed changes: {{count}}",
+        "open": "Review the proposals"
       }
     },
     "theme": {
@@ -1859,6 +1864,57 @@
       "offsite": "Backups are copied off the server: {{host}}, region {{region}}. If the storage is in another country, check the \"Backups\" rule (the Transfer category).",
       "offsiteNoRegion": "not set",
       "offsiteNone": "Backups are not copied to S3 storage off the server."
+    },
+    "proposals": {
+      "title": "Agents' proposals",
+      "hint": "Changes AI agents asked for that need a person: deleting data and showing it to more people. Any admin can apply or reject them; the agent reads the decision.",
+      "filter": {
+        "pending": "Waiting",
+        "all": "All"
+      },
+      "empty": "No proposals yet.",
+      "emptyPending": "Nothing waits for a decision.",
+      "col": {
+        "summary": "Change",
+        "agent": "Agent",
+        "created": "Proposed",
+        "status": "Status"
+      },
+      "for": "connected by {{name}}",
+      "status": {
+        "pending": "Waiting",
+        "applied": "Applied",
+        "rejected": "Rejected",
+        "superseded": "Replaced",
+        "expired": "Expired",
+        "failed": "Failed"
+      },
+      "by": "{{agent}}, connected by {{name}}, proposed this on {{date}}.",
+      "note": "The agent's reason",
+      "item": "Data item",
+      "who": {
+        "public": "Everyone will see it, guests included, and public site pages can show it.",
+        "residents": "Every signed-in resident will see it, and site pages can show it to them.",
+        "admins": "Only admins will see it."
+      },
+      "deleteValue": "The value will be deleted. Site pages that read it will no longer find it.",
+      "deleteTable": "The table and its rows ({{count}}) will be deleted. Site pages that read it will no longer find it.",
+      "decide": "Your decision",
+      "decideHint": "This is what applying does now: it was checked against the current data when you opened this page.",
+      "comment": "Comment for the agent",
+      "commentHint": "Optional. The agent reads it, e.g. why you rejected the change.",
+      "apply": "Apply",
+      "reject": "Reject",
+      "changed": "The data changed since this page was opened, so the change would now do something else. Check the new version above and decide again.",
+      "decidedBy": "Decided by {{name}} on {{date}}.",
+      "decidedAt": "Closed on {{date}}.",
+      "commentWas": "Comment: {{comment}}",
+      "failed": "It could not be applied: {{reason}}.",
+      "reason": {
+        "not_found": "the item no longer exists",
+        "owned": "a module writes this item",
+        "conflict": "the data is in a state that does not allow it"
+      }
     }
   },
   "notFound": {
@@ -2184,6 +2240,11 @@
         "exported": "Closed report downloaded",
         "read": "Report data read by an AI agent",
         "posted": "Report card posted to chats"
+      },
+      "proposal": {
+        "created": "AI agent proposed a change",
+        "applied": "Agent's proposal applied",
+        "rejected": "Agent's proposal rejected"
       }
     }
   },

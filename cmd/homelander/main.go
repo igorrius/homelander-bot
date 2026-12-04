@@ -275,17 +275,19 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	if !cfg.UpdateCheckDisabled {
 		updates = updatecheck.New(buildinfo.Version, buildinfo.RepoURL, log)
 	}
+	proposals := &domain.ProposalService{R: repos, Now: now, Kinds: domain.DataProposalKinds(data, tr), Notifier: notifier,
+		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
 		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects,
 		CommunityReports: communityReports, ReportCards: reportCards,
-		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits}
+		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals}
 	httpapi.RegisterPublic(server, api)
 	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)
 	httpapi.RegisterOAuth(server, api)
 	httpapi.RegisterCabinet(server, api)
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports, DefaultLocale: siteLocale}
-	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Pages: pages, SimplePages: pagesSvc, Catalog: catalog,
+	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Pages: pages, SimplePages: pagesSvc, Catalog: catalog,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))
 	webhookPath := telegram.WebhookPath(cfg.AppSecret)

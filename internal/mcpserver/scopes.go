@@ -28,6 +28,8 @@ var toolScopes = map[string]string{
 	"simple_page_create":        domain.ScopePages, "simple_page_create_draft": domain.ScopePages, "simple_page_update_draft": domain.ScopePages,
 
 	"report_guide": domain.ScopeRead, "report_list": domain.ScopeRead, "report_data": domain.ScopeRead, "report_file": domain.ScopeRead,
+
+	"proposal_list": domain.ScopeRead, "proposal_get": domain.ScopeRead,
 }
 
 // scopeWords says in a tool error what a scope lets an agent do.

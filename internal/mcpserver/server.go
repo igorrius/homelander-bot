@@ -29,6 +29,9 @@ type Deps struct {
 	Pages       *domain.PageService
 	SimplePages *domain.SimplePageService
 	Catalog     *domain.CatalogService
+	// Proposals keeps the changes that wait for an admin (deletes, wider
+	// visibility); without it those changes are refused.
+	Proposals *domain.ProposalService
 	// Reports and Render serve the report tools (both set, or none of them).
 	Reports   *domain.ReportLibrary
 	Render    ReportRenderer
@@ -50,6 +53,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - Simple pages (house chat rules and other text pages at /p/<slug>) are Markdown in Homelander's own design, written with the simple_page_* tools; call simple_page_guide first.
 - Reports (poll turnout and results, project collections, ownership register, coverage) are read with report_list, report_data and report_file. To make a custom report, poster, slides or dashboard, call report_guide first (also the resource homelander://guide/report): everything you make must carry a visible "Powered by Homelander" credit with the repository link, and per-flat data never goes on public site pages.
 - You can only write drafts. An admin previews and publishes them in the admin panel; give them the admin_url you get back.
+- Deleting a data item and making one more visible (admins → residents → public) are proposals: nothing changes until an admin applies them in the panel. Such a tool answers with a proposal and its admin_url; give it to the admin, and read the decision later with proposal_get or proposal_list.
 - Everything you change is recorded in the audit log as the admin, via MCP.
 - The admin chose what you may do when connecting you: you see only the tools you are allowed. If a tool answers insufficient_scope, tell the admin which permission to tick when they connect you again.`
 
@@ -70,6 +74,9 @@ func New(d Deps) http.Handler {
 		}
 		if d.Reports != nil && d.Render != nil {
 			t.addReports(s)
+		}
+		if d.Proposals != nil {
+			t.addProposals(s)
 		}
 		return s
 	}
@@ -130,7 +137,7 @@ func actor(req *mcp.CallToolRequest) (domain.Actor, error) {
 		return domain.Actor{}, errors.New("not authorized")
 	}
 	id := p.User.ID
-	return domain.Actor{UserID: &id, Via: domain.ViaMCP, Client: p.Grant.ClientName}, nil
+	return domain.Actor{UserID: &id, Via: domain.ViaMCP, Client: p.Grant.ClientName, GrantID: p.Grant.ID}, nil
 }
 
 // toolError turns a domain error into the readable text of a tool error.

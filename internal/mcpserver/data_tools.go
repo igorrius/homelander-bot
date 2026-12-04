@@ -30,6 +30,8 @@ type itemOut struct {
 	RowCount    *int                `json:"row_count,omitempty"`
 	Owner       string              `json:"owner,omitempty" jsonschema:"module:<code> when a module writes the item: read-only except its visibility"`
 	UpdatedAt   time.Time           `json:"updated_at"`
+	// Proposal is set when part of the change waits for an admin.
+	Proposal *proposalRef `json:"proposal,omitempty" jsonschema:"set when the change waits for an admin: tell them to open admin_url"`
 }
 
 func toItem(it domain.DataItem, withValue bool) itemOut {
@@ -97,7 +99,8 @@ type (
 		ValueType   *string `json:"value_type,omitempty" jsonschema:"text, localized_text, number, bool, image, url, phone or json; required when the value is new"`
 		Value       any     `json:"value" jsonschema:"the value: a string for text, {\"uk\":...,\"en\":...} for localized_text, a number, a bool, an asset id for image, any JSON for json"`
 		Description *string `json:"description,omitempty"`
-		Visibility  *string `json:"visibility,omitempty" jsonschema:"public, residents or admins; a new item is admins unless set"`
+		Visibility  *string `json:"visibility,omitempty" jsonschema:"public, residents or admins; a new item is admins unless set; widening an existing item's visibility becomes a proposal an admin applies"`
+		Note        string  `json:"note,omitempty" jsonschema:"why, for the admin, when the change becomes a proposal (up to 500 characters)"`
 	}
 	createTableIn struct {
 		Key         string              `json:"key"`
@@ -128,12 +131,17 @@ type (
 	visibilityIn struct {
 		Key        string `json:"key"`
 		Visibility string `json:"visibility" jsonschema:"public: anyone; residents: signed-in residents and admins; admins: only admins"`
+		Note       string `json:"note,omitempty" jsonschema:"why, for the admin who decides on widening (up to 500 characters)"`
 	}
-	keyIn struct {
-		Key string `json:"key"`
+	deleteIn struct {
+		Key  string `json:"key"`
+		Note string `json:"note,omitempty" jsonschema:"why, for the admin who decides (up to 500 characters)"`
 	}
 	doneOut struct {
 		OK bool `json:"ok"`
+	}
+	proposedOut struct {
+		Proposal proposalRef `json:"proposal"`
 	}
 	assetIn struct {
 		Filename string `json:"filename" jsonschema:"for your reference only; the type is detected from the bytes"`
@@ -229,7 +237,18 @@ func (t tools) addData(s *mcp.Server) {
 			case cur.Item.Kind != domain.DataValue:
 				return itemOut{}, inputError("%s is a table; use the data_rows_* tools", in.Key)
 			default:
+				var prop *proposalRef
+				if di.Visibility != nil && domain.VisibilityWidens(cur.Item.Visibility, *di.Visibility) {
+					p, err := t.proposeVisibility(ctx, in.Key, *di.Visibility, in.Note, a)
+					if err != nil {
+						return itemOut{}, err
+					}
+					prop, di.Visibility = &p, nil
+				}
 				it, err = d.Data.Patch(ctx, in.Key, di, a)
+				out := toItem(it, true)
+				out.Proposal = prop
+				return out, err
 			}
 			return toItem(it, true), err
 		}))
@@ -278,16 +297,27 @@ func (t tools) addData(s *mcp.Server) {
 			return doneOut{true}, d.Data.DeleteRows(ctx, in.Key, in.IDs, a)
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "data_set_visibility", Description: "Set who can read an item: public (anyone, through /api/v1/public/data), residents (signed-in residents and admins; site pages get it in a homelander:data message) or admins (only admins, in the panel and here)."},
+	mcp.AddTool(s, &mcp.Tool{Name: "data_set_visibility", Description: "Set who can read an item: public (anyone, through /api/v1/public/data), residents (signed-in residents and admins; site pages get it in a homelander:data message) or admins (only admins, in the panel and here). Narrowing applies at once; widening (admins → residents → public) becomes a proposal an admin applies in the panel: the answer then has a proposal with its admin_url."},
 		handler(t, func(ctx context.Context, a domain.Actor, in visibilityIn) (itemOut, error) {
 			v := domain.Visibility(in.Visibility)
+			cur, err := d.Data.Get(ctx, in.Key)
+			if err != nil {
+				return itemOut{}, err
+			}
+			if v.Valid() && domain.VisibilityWidens(cur.Item.Visibility, v) {
+				p, err := t.proposeVisibility(ctx, in.Key, v, in.Note, a)
+				out := toItem(cur.Item, false)
+				out.Proposal = &p
+				return out, err
+			}
 			it, err := d.Data.Patch(ctx, in.Key, domain.DataInput{Visibility: &v}, a)
 			return toItem(it, false), err
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "data_delete", Description: "Delete a data item and its rows. Pages that read the key will no longer find it."},
-		handler(t, func(ctx context.Context, a domain.Actor, in keyIn) (doneOut, error) {
-			return doneOut{true}, d.Data.Delete(ctx, in.Key, a)
+	mcp.AddTool(s, &mcp.Tool{Name: "data_delete", Description: "Ask to delete a data item and its rows. Nothing is deleted yet: this makes a proposal an admin applies or rejects in the panel. Tell the admin the admin_url; proposal_get says what they decided."},
+		handler(t, func(ctx context.Context, a domain.Actor, in deleteIn) (proposedOut, error) {
+			p, err := t.propose(ctx, domain.ProposalDataDelete, "data:"+in.Key, domain.DataDeletePayload{Key: in.Key}, in.Note, a)
+			return proposedOut{Proposal: p}, err
 		}))
 
 	mcp.AddTool(s, &mcp.Tool{Name: "asset_upload", Description: "Upload an image (PNG, JPEG, WebP or GIF, up to 5 MB) for image values and cells; returns its asset id."},

@@ -816,5 +816,18 @@
       "homeButton": "Open the cabinet",
       "homeNoLink": "The community's reports are in your cabinet, on My home."
     }
+  },
+  "proposal": {
+    "notice": "🤖 <b>{{.agent}}</b> asks for your approval: {{.summary}}",
+    "open": "Review",
+    "summary": {
+      "data_visibility": "make the data item «{{.key}}» visible to {{.to}}",
+      "data_delete": "delete the data item «{{.key}}» ({{.rows}} rows)"
+    },
+    "visibility": {
+      "public": "everyone, including guests",
+      "residents": "signed-in residents",
+      "admins": "admins only"
+    }
   }
 }

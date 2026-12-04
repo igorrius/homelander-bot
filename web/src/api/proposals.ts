@@ -1,0 +1,87 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { qka } from './admin'
+import { api, ApiError } from './client'
+import type { Visibility } from './types'
+
+export type ProposalStatus = 'pending' | 'applied' | 'rejected' | 'superseded' | 'expired' | 'failed'
+
+/** What a data proposal would do (kinds data.visibility and data.delete). */
+export interface DataProposalPreview {
+  key: string
+  kind: 'value' | 'table'
+  description: string
+  owner?: string
+  rows: number
+  from?: Visibility
+  to?: Visibility
+}
+
+/** A change an admin's AI agent asked for, waiting for an admin or decided. */
+export interface Proposal {
+  id: number
+  kind: string
+  target: string
+  status: ProposalStatus
+  /** One line written by the server, in the community's language. */
+  summary: string
+  /** The agent's reason. */
+  note: string
+  /** The agent's name. */
+  agent: string
+  /** The admin who connected the agent. */
+  user: { id: number; name: string } | null
+  createdAt: string
+  decidedAt: string | null
+  decidedBy: { id: number; name: string } | null
+  comment: string
+  preview: unknown
+  /** Sent back on apply: the server applies only what the admin saw. */
+  previewHash: string
+  result: unknown
+}
+
+export const qkp = {
+  all: ['admin', 'proposals'] as const,
+  list: (status: string, page: number) => ['admin', 'proposals', 'list', status, page] as const,
+  one: (id: number) => ['admin', 'proposals', id] as const,
+}
+
+const changed = (qc: QueryClient) => {
+  void qc.invalidateQueries({ queryKey: qkp.all })
+  void qc.invalidateQueries({ queryKey: qka.summary })
+}
+
+export const proposalPageSize = 25
+
+export function useProposals(status: string, page: number) {
+  const q = new URLSearchParams({ page: String(page), pageSize: String(proposalPageSize) })
+  if (status) q.set('status', status)
+  return useQuery({
+    queryKey: qkp.list(status, page),
+    queryFn: () => api<{ items: Proposal[]; total: number }>(`/admin/proposals?${q}`),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useProposal(id: number) {
+  return useQuery({ queryKey: qkp.one(id), queryFn: async () => (await api<{ proposal: Proposal }>(`/admin/proposals/${id}`)).proposal })
+}
+
+/** Applies a proposal as seen; a 409 proposal_changed means it now does something else: the page reloads it. */
+export function useApplyProposal(id: number) {
+  const qc = useQueryClient()
+  return useMutation<Proposal, ApiError, string>({
+    mutationFn: async (previewHash) =>
+      (await api<{ proposal: Proposal }>(`/admin/proposals/${id}/apply`, { method: 'POST', body: JSON.stringify({ previewHash }) })).proposal,
+    onSettled: () => changed(qc),
+  })
+}
+
+export function useRejectProposal(id: number) {
+  const qc = useQueryClient()
+  return useMutation<Proposal, ApiError, string>({
+    mutationFn: async (comment) =>
+      (await api<{ proposal: Proposal }>(`/admin/proposals/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment }) })).proposal,
+    onSettled: () => changed(qc),
+  })
+}

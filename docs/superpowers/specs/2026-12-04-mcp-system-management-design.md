@@ -97,7 +97,7 @@ settings (#175) the second.
 
 ### 5.1 Model
 
-`mcp_proposals`: id, kind, target (e.g. `data:house.address`, `house:3`, `premise:41`), payload (JSON:
+`proposals`: id, kind, target (e.g. `data:house.address`, `house:3`, `premise:41`), payload (JSON:
 what to do), preview (JSON: what it would do when proposed), summary (one line written by the server,
 not the model), note (the agent's reason, ≤ 500 chars), status (`pending`, `applied`, `rejected`,
 `superseded`, `expired`, `failed`), grant id, user id (the admin behind the agent), created at,
@@ -132,7 +132,7 @@ Narrowing visibility, creating items with any visibility, and editing values and
   visibility, from → to with who will see it; for a delete, what is lost (rows, pages that read the
   key); for `stock.apply`, the same Create / Update / Remove / Keep lists as the stock's own preview.
 - **Telegram:** the admin behind the agent gets one bot message per new proposal with a link to it
-  (through the outbox; one message per batch within a minute).
+  (through the outbox, one message per proposal).
 
 ### 5.4 Tools
 

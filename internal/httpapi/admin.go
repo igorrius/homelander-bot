@@ -58,6 +58,7 @@ func RegisterAdmin(s *Server, api API) {
 	registerPremises(h, routes)
 	registerProperty(h, routes)
 	registerCommunityReports(h, routes)
+	registerProposals(h, routes)
 	for pattern, fn := range routes {
 		s.API().Handle(pattern, RequireAdmin(fn))
 	}
@@ -137,6 +138,14 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out["pendingProperty"] = pending
+	// Changes agents proposed that wait for an admin.
+	out["pendingProposals"] = 0
+	if h.api.Proposals != nil {
+		if out["pendingProposals"], err = h.api.Proposals.PendingCount(r.Context()); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	// A newer release, for admins only: null when there is none or this build never checks.
 	out["update"] = h.api.Updates.Available()
 	WriteJSON(w, http.StatusOK, out)

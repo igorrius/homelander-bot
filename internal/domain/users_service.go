@@ -36,6 +36,7 @@ type Repos struct {
 	RegTokens     RegTokenRepo
 	Notifications NotificationRepo
 	MCP           MCPRepo
+	Proposals     ProposalRepo
 	LoginLinks    LoginLinkRepo
 	Modules       ModuleRepo
 	Feed          FeedRepo
@@ -73,6 +74,8 @@ type Actor struct {
 	// agent's client name in Client.
 	Via    string
 	Client string
+	// GrantID is the agent's connection when Via is "mcp".
+	GrantID int64
 	// Service is the code of a module acting by itself (its service account).
 	Service string
 }

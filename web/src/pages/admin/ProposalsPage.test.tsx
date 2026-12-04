@@ -1,0 +1,67 @@
+import { screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { i18n } from '../../i18n'
+import uk from '../../locales/uk.json'
+import { callsTo, mockApi } from '../../test/api'
+import { adminRoutes } from '../../test/fixtures'
+import { renderApp } from '../../test/render'
+
+const proposal = {
+  id: 5, kind: 'data.visibility', target: 'data:board', status: 'pending', summary: 'зробити дані «board» видимими всім',
+  note: 'для головної', agent: 'Claude', user: { id: 1, name: 'Ада Адмін' }, createdAt: '2026-12-04T10:00:00Z',
+  decidedAt: null, decidedBy: null, comment: '', previewHash: 'aaaa', result: null,
+  preview: { key: 'board', kind: 'value', description: 'Правління', rows: 0, from: 'admins', to: 'public' },
+}
+
+describe('Agents’ proposals', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+
+  it('lists waiting proposals and shows the count in the navigation', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/summary': { body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, disabledUsers: 0, rejectedUsers: 0, pendingProposals: 1 } },
+      'GET /admin/proposals': { body: { items: [proposal], total: 1 } },
+    })
+    renderApp('/admin/proposals')
+    expect(await screen.findByRole('link', { name: proposal.summary })).toHaveAttribute('href', '/admin/proposals/5')
+    expect(screen.getByText('Claude')).toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/proposals')[0].query.get('status')).toBe('pending')
+  })
+
+  it('applies what the admin saw and asks again when it changed', async () => {
+    const fresh = { ...proposal, previewHash: 'bbbb', preview: { ...proposal.preview, from: 'residents' } }
+    let applied = 0
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/proposals/5': () => ({ body: { proposal: applied ? fresh : proposal } }),
+      'POST /admin/proposals/5/apply': (req) => {
+        applied++
+        return (req.body as { previewHash: string }).previewHash === 'bbbb'
+          ? { body: { proposal: { ...fresh, status: 'applied' } } }
+          : { status: 409, body: { error: { code: 'proposal_changed' }, proposal: fresh } }
+      },
+    })
+    const { user } = renderApp('/admin/proposals/5')
+    expect(await screen.findByText(uk.admin.proposals.who.public)).toBeInTheDocument()
+    expect(screen.getByText('для головної')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.admin.proposals.apply }))
+    expect(await screen.findByText(uk.admin.proposals.changed)).toBeInTheDocument()
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/proposals/5').length).toBeGreaterThan(1))
+    await user.click(screen.getByRole('button', { name: uk.admin.proposals.apply }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/proposals/5/apply').map((c) => c.body)).toEqual([{ previewHash: 'aaaa' }, { previewHash: 'bbbb' }]))
+  })
+
+  it('rejects with a comment for the agent', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/proposals/5': { body: { proposal } },
+      'POST /admin/proposals/5/reject': { body: { proposal: { ...proposal, status: 'rejected', comment: 'ще ні' } } },
+    })
+    const { user } = renderApp('/admin/proposals/5')
+    await user.type(await screen.findByLabelText(uk.admin.proposals.comment, { exact: false }), 'ще ні')
+    await user.click(screen.getByRole('button', { name: uk.admin.proposals.reject }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/proposals/5/reject').map((c) => c.body)).toEqual([{ comment: 'ще ні' }]))
+  })
+})
