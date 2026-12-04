@@ -173,6 +173,10 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 	if len(m.PersonalData) > 0 {
 		v.add("personal_data", "unsupported")
 	}
+	// A private message is personal data: it needs a purpose, not supported yet.
+	if m.Messages.DM {
+		v.add("messages.dm", "unsupported")
+	}
 	m.Settings.check(v)
 	return v.err()
 }
@@ -263,6 +267,13 @@ func (m *ModuleManifest) checkEvent(e string, hooks map[string]bool) string {
 	case strings.HasPrefix(e, ModuleEventBus):
 		if !moduleTopicRe.MatchString(strings.TrimPrefix(e, ModuleEventBus)) {
 			return "invalid"
+		}
+	case strings.HasPrefix(e, ModuleEventScheduleSetting):
+		key := strings.TrimPrefix(e, ModuleEventScheduleSetting)
+		if !slices.ContainsFunc(m.Settings.Fields, func(f ModuleSettingField) bool {
+			return f.Key == key && (f.Type == SettingSchedule || f.Type == SettingTime)
+		}) {
+			return "no_schedule_setting"
 		}
 	case strings.HasPrefix(e, ModuleEventSchedule):
 		if err := checkCron(strings.TrimPrefix(e, ModuleEventSchedule)); err != nil {

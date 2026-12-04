@@ -149,7 +149,15 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   adds the permissions the new version gains and a line diff of the code (`module_diff.go`). Every
   installed version is kept in `module_versions` for `ModuleRuntime.Rollback`; an upgrade keeps the
   settings the new schema still accepts (`ModuleSettingsSchema.Keep`), on/off and `shadow` (new
-  installs start with it on; `msg.send` honours it in #188). The panel's module page is
+  installs start with it on; `msg.send` then writes to every admin privately). Host API v1 also has
+  `msg.send` (only to a destination setting's chat or topic, through the outbox, origin
+  `module:<code>`; buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
+  prefix `mod:`), `http.fetch` (`module_http.go`: https to the manifest's hosts, a direct client that
+  dials public addresses only, the request's time paused out of the run's limit in `modrt`) and
+  `schedule:<cron>` / `schedule:$<setting>` events (`module_schedule.go`, fired by `Run` once a minute,
+  last minute kept in `module_schedules`). `msg.dm` is refused until modules can declare a
+  personal-data purpose. The acceptance test of the whole flow is `TestMCPPowerModule` with the example
+  in `docs/examples/modules/power`. The panel's module page is
   `internal/httpapi/installed_modules.go` and `web/src/pages/admin/InstalledModulePage.tsx`; the data
   of an installed module that is off is hidden like a built-in module's (`ModuleService.InstalledOff`).
 - The feed (`internal/domain/feed_service.go`): a published post goes once to every chat or topic its

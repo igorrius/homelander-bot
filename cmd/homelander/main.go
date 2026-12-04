@@ -259,6 +259,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Community: communityReports, Messengers: messengers, DefaultLocale: siteLocale, BotURL: bot.BotURL, LoginLink: auth.CreateLoginLink}
 	polls.ReportButtons, projects.ReportButtons = true, true
 	bot.HandleButtons("rep:", reportCards, "")
+	bot.HandleButtons(domain.ModuleButtonPrefix, moduleRuntime, "")
 	bot.HandleStart("home", reportCards)
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	worker.Instrument(tel.Meter("homelander/outbox"))

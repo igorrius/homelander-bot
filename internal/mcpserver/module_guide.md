@@ -54,7 +54,10 @@ Walk the admin through these steps. Do not skip the plan.
 - `publishes`: topics it may publish, each `<code>.<name>`, with a payload schema (see Schemas).
 - `data.own`: keys it writes, all under `<code>.`: `power.*` or `power.state`.
 - `data.read`: other keys it reads, exact or `prefix.*` (never `*`). It always reads its own.
-- `webhooks`, `messages`, `http`: for later versions of the API; leave them out for now.
+- `messages`: `{"send": true}` lets it post to chats with `msg.send`. `dm` (private messages to people) is not
+  supported yet: a private message is personal data and needs a purpose modules cannot declare.
+- `http`: host names it may call with `http.fetch`, exactly (`app.yasno.ua`), at most 20; https only.
+- `webhooks`: for a later version of the API; leave it out for now.
 - `personal_data`: must stay empty; modules never see people.
 
 ### Schemas
@@ -104,7 +107,13 @@ export function on_event(event) {
 | `group.message` | a message in a group the bot serves | `{"chat", "chat_title", "thread", "message", "text", "kind", "bot", "at"}`, never who wrote it |
 | `data.changed:<key>` | an item it reads changed (`<key>` may be `prefix.*`) | `{"key", "op", "kind", "at"}` |
 | `bus:<topic>` | another module published a topic | `{"topic", "payload", "publisher"}` |
-| `schedule:<cron>`, `webhook:<name>`, `button` | later versions | |
+| `schedule:<cron>` | on a cron schedule: minute hour day month weekday (`*/30 * * * *`, `0 8 * * 1-5`), in the server's time zone | `{"at", "schedule"}` |
+| `schedule:$<key>` | at the time an admin chose: `<key>` is a setting of type `time` (every day at `HH:MM`) or `schedule` (a cron); nothing while it is not set | `{"at", "schedule"}` |
+| `button` | someone pressed a button with `data` the module sent | `{"data", "user"}`: `user` is a Homelander user id, `null` for someone not registered |
+| `webhook:<name>` | a later version | |
+
+A schedule fires once per matching minute. A minute missed while the server was down is caught up within
+an hour, once (the latest one); a new schedule starts from the minute it was installed.
 
 Delivery is at least once: an event can come twice, so make handlers idempotent (keep what you handled in
 `kv`). A failed run (an exception, a timeout) is retried after 5 s, 30 s and 2 min, then dropped. Ten failed
@@ -126,6 +135,8 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `kv.get(key)` / `kv.set(key, value, ttlSeconds?)` | the module's private state, not in the data space; `null` deletes; ≤ 64 KiB a value, ≤ 10 000 keys, TTL ≤ 1 year |
 | `settings.get()` | the settings |
 | `bus.publish(topic, payload)` | an event for the modules listening to it; checked against the topic's schema; returns `{delivered}` |
+| `msg.send(destination, text, {buttons?})` | posts `text` (≤ 4000 characters, plain) to a chat or forum topic through the bot's outbox; `destination` must be the value of one of the module's `destination` settings, which the admin chooses (`"chat:<id>"` or `"chat:<id>:<topic>"`). `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, saying where it would have gone. Returns `{queued, shadow}`. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
+| `http.fetch(url or {url, method?, headers?, body?, timeout?})` | one HTTPS request to a host in the manifest's `http`; `method` GET (default), HEAD, POST, PUT, PATCH, DELETE; `body` a string or JSON; `timeout` seconds ≤ 10. Returns `{status, headers, body, json?}` (`json` when the answer is JSON; ≤ 512 KiB). Only public addresses, redirects only to listed hosts, ≤ 5 per event; its time does not count against the run's 2 seconds. A network error throws `http_failed` or `timeout` |
 | `log(level, message, attrs?)` | the module's log (`debug`, `info`, `warn`, `error`); `console.log` etc. also write there |
 | `metric(name, value, labels?)` | a metric `module_<code>_<name>`: a name ending in `_total` is a counter (add `value`), any other a gauge (set to `value`); ≤ 20 names, 50 label sets each, 5 labels |
 | `now()` | the time, RFC 3339 (fake in tests) |
@@ -134,12 +145,13 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 Data the module creates is visible to admins only until an admin makes it more visible. Writes of one run
 are one transaction: when the run fails, none of them stays.
 
-There is no `fetch`, no timers (`setTimeout`), no file system and no network. Everything runs in a
-QuickJS sandbox.
+There is no `fetch` other than `http.fetch`, no timers (`setTimeout`: use a `schedule:` event), no file
+system. Everything runs in a QuickJS sandbox.
 
 ## Limits
 
-- One run: 2 seconds, 32 MiB of memory; a run over time is stopped and the module reloaded.
+- One run: 2 seconds of the module's own code (host calls such as `http.fetch` do not count), 32 MiB of
+  memory; a run over time is stopped and the module reloaded.
 - Source ≤ 512 KiB; one host call's arguments ≤ 1 MiB.
 - Log: 200 lines per run, 2000 characters a line; phones, e-mails, tokens and secret settings are masked.
 
@@ -162,6 +174,9 @@ QuickJS sandbox.
   `kv` TTLs follow it.
 - Reads see the real data space (within the manifest) plus what the module wrote in earlier events of the
   test; nothing is written for real. `kv` lives in memory for the test.
+- `http` answers the module's requests in the test: `[{"url": "https://app.yasno.ua/", "body": {…}}]`,
+  matched by URL prefix (and `method` when given), with optional `status` and `headers`. A GET without an
+  answer goes out for real; other methods need one. Messages are recorded, never sent.
 - The answer: `runs` (per event: `ok` or an error code with its message), `actions` (every write and
   publication the module asked for, with arguments), `log`, `metrics`, `memory_bytes`.
 - `passed` is true when every event ran without an error. `module_propose` needs a passing test of the
@@ -200,6 +215,30 @@ export function on_event(event) {
       homelander.data.set(STATE, {on: true, since: now});
     }
     homelander.bus.publish("power.state_changed", {on, since: now});
+  }
+}
+```
+
+### Fetching and posting
+
+A module that checks a site every 30 minutes and posts to the chat the admin chose, every day at the time
+they chose and whenever the answer changes (the whole module is `docs/examples/modules/power` in the
+Homelander repository). Manifest: `"events": ["install", "settings.changed", "schedule:*/30 * * * *",
+"schedule:$daily_at"]`, `"messages": {"send": true}`, `"http": ["app.yasno.ua"]`, settings `to`
+(`destination`), `group` (`text`) and `daily_at` (`time`).
+
+```js
+export function on_event(e) {
+  const s = homelander.settings.get();
+  if (!s.to || !s.group) return; // not set up yet
+  const r = homelander.http.fetch({url: "https://app.yasno.ua/api/…/planned-outages", timeout: 8});
+  if (r.status !== 200) throw new Error(`answered ${r.status}`); // retried later
+  const text = describe(r.json[s.group]);
+  const before = homelander.kv.get("last");
+  homelander.kv.set("last", text);
+  homelander.data.set("power.schedule", {group: s.group, text}, {type: "json"});
+  if (e.type === "schedule:$daily_at" || (before !== null && before !== text)) {
+    homelander.msg.send(s.to, text);
   }
 }
 ```

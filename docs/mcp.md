@@ -130,18 +130,20 @@ does not see them.
 ## Modules {#modules}
 
 An agent with the **Modules** permission can build a module for the community with you: a small
-JavaScript program that reacts to events (it was installed, its settings changed, a message in a
-group, a change in the data space, another module's event) and keeps its own data in the data space.
-The agent follows the process in `module_guide`:
+JavaScript program that reacts to events (it was installed, its settings changed, a schedule, a
+message in a group, a change in the data space, another module's event, a press of a button it sent)
+and keeps its own data in the data space. A module may also post to a chat or forum topic you choose
+in its settings, and fetch data from the sites its manifest names (HTTPS, public addresses only).
+Private messages to people are not supported. The agent follows the process in `module_guide`:
 
 1. **Requirements and plan.** It asks what should happen and tells you, in plain words, what the
    module will listen to, which data it will write (only keys starting with its code, such as
    `power.*`) and read, and its settings. It waits for your yes.
 2. **Draft.** `module_draft_save` checks the manifest, the permissions and the code; nothing runs.
 3. **Test.** `module_test` runs the draft in a sandbox on a scenario of events with a fake clock:
-   it reads the real data the module may read, but every write, key-value change and event it sends
-   is only recorded and shown to the agent ("what the module would have done"), with its log and
-   metrics. Nothing is written.
+   it reads the real data the module may read, but every write, key-value change, event and message
+   it sends is only recorded and shown to the agent ("what the module would have done"), with its log
+   and metrics. The agent gives the answers of the sites the module calls. Nothing is written or sent.
 4. **Proposal.** `module_propose` needs a passing test of the draft as it is. You get a link; the
    proposal page shows what the module may do, the test's result and the whole code. **Apply**
    installs it and turns it on; it is recorded as you in the audit log. If the agent changes the
@@ -150,14 +152,19 @@ The agent follows the process in `module_guide`:
    update waits, the installed version keeps running. Its proposal shows the permissions the update
    adds (or that it adds none) and the code changes line by line.
 
-A new module starts in **shadow mode**: its messages go to admins privately until you switch the mode
-off on the module's page in the panel. There you also change its settings, read its log and metrics,
+A new module starts in **shadow mode**: its messages go to admins privately (headed with where they
+would have gone) until you switch the mode off on the module's page in the panel. There you also change its settings, read its log and metrics,
 turn it off (its data is then not shown on the site or to residents) and roll back to an earlier
 version. See [Modules built by AI agents](guide/modules.md#installed).
 
 Once installed, a module acts as `module:<code>` in the audit log. Phones, e-mails, tokens and secret
 settings are masked in its log. `module_logs` and `module_metrics` let the agent see how it is doing
 and propose a fix. A module that fails ten times in a row is paused, and admins get a bot message.
+
+An example built this way is the power outage schedule module in
+[`docs/examples/modules/power`](https://github.com/igorrius/homelander-bot/tree/main/docs/examples/modules/power):
+it fetches Yasno's planned outages for a group every 30 minutes, posts them every day at the time you
+choose and tells the chat when they change.
 
 ## Other agents
 

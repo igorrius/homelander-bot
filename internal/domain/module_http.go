@@ -1,0 +1,282 @@
+package domain
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+	"unicode/utf8"
+
+	"github.com/igorrius/homelander-bot/internal/modrt"
+)
+
+// HTTP guards of http.fetch.
+const (
+	moduleFetchPerRun   = 5
+	moduleFetchTimeout  = 10 * time.Second
+	moduleFetchMaxBody  = 512 << 10
+	moduleFetchMaxSend  = 256 << 10
+	moduleFetchRedirect = 3
+)
+
+var moduleFetchMethods = []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
+
+// moduleFetchReq is what a module asks http.fetch for.
+type moduleFetchReq struct {
+	URL     string            `json:"url"`
+	Method  string            `json:"method"`
+	Headers map[string]string `json:"headers"`
+	// Body is a string sent as is, or anything else sent as JSON.
+	Body    json.RawMessage `json:"body"`
+	Timeout float64         `json:"timeout"` // seconds, at most 10
+}
+
+// moduleFetchResp is what the module gets back.
+type moduleFetchResp struct {
+	Status  int               `json:"status"`
+	Headers map[string]string `json:"headers"`
+	Body    string            `json:"body"`
+	// JSON is the body parsed, when it is JSON.
+	JSON json.RawMessage `json:"json,omitempty"`
+}
+
+// ModuleTestHTTP is an answer a test scenario gives to the module's requests
+// whose URL starts with URL (and with this method, when set).
+type ModuleTestHTTP struct {
+	URL     string            `json:"url"`
+	Method  string            `json:"method,omitempty"`
+	Status  int               `json:"status,omitempty"` // default 200
+	Headers map[string]string `json:"headers,omitempty"`
+	// Body is a string, or JSON sent as JSON.
+	Body json.RawMessage `json:"body,omitempty"`
+}
+
+// errPrivateAddress refuses a connection to an address inside the server's
+// own networks: a module talks to the internet only.
+var errPrivateAddress = errors.New("not a public address")
+
+func publicAddr(a netip.Addr) bool {
+	a = a.Unmap()
+	cgnat := netip.MustParsePrefix("100.64.0.0/10")
+	return a.IsGlobalUnicast() && !a.IsPrivate() && !cgnat.Contains(a)
+}
+
+// moduleHTTPClient is the default client of http.fetch: direct (no proxy),
+// and refusing every address that is not public, after DNS too.
+func moduleHTTPClient() *http.Client {
+	d := &net.Dialer{Timeout: 5 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
+		ap, err := netip.ParseAddrPort(address)
+		if err != nil || !publicAddr(ap.Addr()) {
+			return errPrivateAddress
+		}
+		return nil
+	}}
+	return &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, ForceAttemptHTTP2: true,
+		TLSHandshakeTimeout: 5 * time.Second, MaxIdleConns: 20, IdleConnTimeout: 90 * time.Second}}
+}
+
+func (r *ModuleRuntime) httpClient() *http.Client {
+	r.httpOnce.Do(func() {
+		if r.HTTP == nil {
+			r.HTTP = moduleHTTPClient()
+		}
+	})
+	return r.HTTP
+}
+
+// allowedURL checks that a URL is https on the default port to a host the
+// manifest lists.
+func allowedURL(m ModuleManifest, raw string) (*url.URL, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+		return nil, modrt.Refuse("invalid", "%q is not an https:// URL", raw)
+	}
+	if u.Port() != "" && u.Port() != "443" {
+		return nil, modrt.Refuse("forbidden", "only the default https port")
+	}
+	host := strings.ToLower(u.Hostname())
+	for _, h := range m.HTTP {
+		if h == host {
+			return u, nil
+		}
+	}
+	return nil, modrt.Refuse("forbidden", "the manifest does not let the module call %s (http)", host)
+}
+
+func (req moduleFetchReq) body() ([]byte, string, error) {
+	if len(req.Body) == 0 || string(req.Body) == "null" {
+		return nil, "", nil
+	}
+	var s string
+	if json.Unmarshal(req.Body, &s) == nil {
+		return []byte(s), "text/plain; charset=utf-8", nil
+	}
+	return req.Body, "application/json", nil
+}
+
+// httpFetch makes one HTTPS request to a host the manifest lists. Its time
+// is not counted against the module's time limit; it has its own.
+func (run *moduleRun) httpFetch(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
+	var req moduleFetchReq
+	if err := arg(args, 0, &req); err != nil {
+		return nil, err
+	}
+	if req.Method == "" {
+		req.Method = http.MethodGet
+	}
+	req.Method = strings.ToUpper(req.Method)
+	if !slices.Contains(moduleFetchMethods, req.Method) {
+		return nil, modrt.Refuse("invalid", "method %s is not one of %s", req.Method, strings.Join(moduleFetchMethods, ", "))
+	}
+	u, err := allowedURL(run.mod.Manifest, req.URL)
+	if err != nil {
+		return nil, err
+	}
+	body, ctype, err := req.body()
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > moduleFetchMaxSend {
+		return nil, modrt.Refuse("too_large", "a request body is at most %d KiB", moduleFetchMaxSend>>10)
+	}
+	if run.fetches >= moduleFetchPerRun {
+		return nil, modrt.Refuse("limit", "at most %d requests per event", moduleFetchPerRun)
+	}
+	run.fetches++
+	if run.test != nil {
+		if mock, found := run.test.mock(req.Method, u.String()); found {
+			return ok(mock)
+		}
+		if req.Method != http.MethodGet && req.Method != http.MethodHead {
+			return nil, modrt.Refuse("test_needs_mock", "a test does not send %s requests: give the answer in the scenario's http", req.Method)
+		}
+	}
+	timeout := moduleFetchTimeout
+	if req.Timeout > 0 && time.Duration(req.Timeout*float64(time.Second)) < timeout {
+		timeout = time.Duration(req.Timeout * float64(time.Second))
+	}
+	cctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	hr, err := http.NewRequestWithContext(cctx, req.Method, u.String(), bytes.NewReader(body))
+	if err != nil {
+		return nil, modrt.Refuse("invalid", "bad request")
+	}
+	for k, v := range req.Headers {
+		switch strings.ToLower(k) {
+		case "host", "connection", "content-length", "transfer-encoding", "proxy-authorization", "cookie":
+			continue
+		}
+		hr.Header.Set(k, v)
+	}
+	if ctype != "" && hr.Header.Get("Content-Type") == "" {
+		hr.Header.Set("Content-Type", ctype)
+	}
+	hr.Header.Set("User-Agent", "Homelander-module/"+run.mod.Code)
+	c := *run.rt.httpClient()
+	m := run.mod.Manifest
+	c.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		if len(via) >= moduleFetchRedirect {
+			return errors.New("too many redirects")
+		}
+		_, err := allowedURL(m, next.URL.String())
+		return err
+	}
+	resp, err := c.Do(hr)
+	if err != nil {
+		var rf *modrt.Refusal
+		if errors.As(err, &rf) {
+			return nil, rf
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, modrt.Refuse("timeout", "%s did not answer in %s", u.Hostname(), timeout)
+		}
+		if errors.Is(err, errPrivateAddress) {
+			return nil, modrt.Refuse("forbidden", "%s is not a public address", u.Hostname())
+		}
+		return nil, modrt.Refuse("http_failed", "%s: %s", u.Hostname(), shortNetErr(err))
+	}
+	defer func() { _ = resp.Body.Close() }()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, moduleFetchMaxBody+1))
+	if err != nil {
+		return nil, modrt.Refuse("http_failed", "%s: reading the answer: %s", u.Hostname(), shortNetErr(err))
+	}
+	if len(data) > moduleFetchMaxBody {
+		return nil, modrt.Refuse("too_large", "the answer is larger than %d KiB", moduleFetchMaxBody>>10)
+	}
+	out := moduleFetchResp{Status: resp.StatusCode, Headers: map[string]string{}}
+	for _, h := range []string{"Content-Type", "Content-Length", "Last-Modified", "ETag", "Date", "Location"} {
+		if v := resp.Header.Get(h); v != "" {
+			out.Headers[strings.ToLower(h)] = v
+		}
+	}
+	out.fill(data)
+	return ok(out)
+}
+
+// fill sets the body, and the parsed JSON when the body is JSON.
+func (o *moduleFetchResp) fill(data []byte) {
+	if !utf8.Valid(data) {
+		o.Body = strings.ToValidUTF8(string(data), "�")
+		return
+	}
+	o.Body = string(data)
+	if t := bytes.TrimSpace(data); len(t) > 0 && (t[0] == '{' || t[0] == '[') && json.Valid(t) {
+		o.JSON = t
+	}
+}
+
+func shortNetErr(err error) string {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		err = ue.Err
+	}
+	s := err.Error()
+	if len(s) > 200 {
+		s = s[:200]
+	}
+	return s
+}
+
+// mock answers a test's request from the scenario.
+func (t *moduleTest) mock(method, u string) (moduleFetchResp, bool) {
+	for _, m := range t.http {
+		if !strings.HasPrefix(u, m.URL) || (m.Method != "" && !strings.EqualFold(m.Method, method)) {
+			continue
+		}
+		out := moduleFetchResp{Status: m.Status, Headers: map[string]string{}}
+		if out.Status == 0 {
+			out.Status = http.StatusOK
+		}
+		for k, v := range m.Headers {
+			out.Headers[strings.ToLower(k)] = v
+		}
+		var s string
+		if len(m.Body) > 0 && json.Unmarshal(m.Body, &s) != nil {
+			s = string(m.Body)
+			if out.Headers["content-type"] == "" {
+				out.Headers["content-type"] = "application/json"
+			}
+		}
+		out.fill([]byte(s))
+		return out, true
+	}
+	return moduleFetchResp{}, false
+}
+
+// fetchSummary is what a test records of a request: not the whole answer.
+func fetchSummary(result json.RawMessage) json.RawMessage {
+	var r moduleFetchResp
+	if json.Unmarshal(result, &r) != nil {
+		return nil
+	}
+	return mustJSON(map[string]any{"status": r.Status, "bytes": len(r.Body)})
+}

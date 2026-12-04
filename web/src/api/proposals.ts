@@ -86,6 +86,8 @@ export interface ModuleInstallPreview {
   read: string[]
   http: string[]
   settings: string[]
+  /** "send" when the module may post to the chats an admin chooses. */
+  messages: string[]
   source: string
   lines: number
   test: ModuleTestSummary | null
@@ -104,6 +106,7 @@ export interface ModulePermissions {
   webhooks: string[]
   http: string[]
   settings: string[]
+  messages: string[]
 }
 
 export interface ModuleDiffLine {

@@ -105,6 +105,11 @@ type InstalledModuleRepo interface {
 	Backlog(ctx context.Context) (int, *time.Time, error)
 	// PruneFailed removes failed events queued before t.
 	PruneFailed(ctx context.Context, before time.Time) (int, error)
+	// ScheduleList returns when each module's schedule events were last
+	// looked at, by {code, event}.
+	ScheduleList(ctx context.Context) (map[[2]string]time.Time, error)
+	// ScheduleSave records when a schedule event was last looked at.
+	ScheduleSave(ctx context.Context, code, event string, at time.Time) error
 
 	AddLog(ctx context.Context, entries []ModuleLogEntry) error
 	// Logs returns a module's newest lines first, those with an ID below

@@ -240,6 +240,48 @@ func (n *Notifier) placeTitle(ctx context.Context, t LabelTarget) (string, error
 	return ch.Title, nil
 }
 
+// placeTarget is a chat, or a forum topic of it when topic is not 0.
+func placeTarget(chat, topic int64) LabelTarget {
+	if topic != 0 {
+		return LabelTarget{TargetTopic, topic}
+	}
+	return LabelTarget{TargetChat, chat}
+}
+
+// placeOf names a chat or a topic of it; ErrChatNotAccepted when nothing can
+// be sent there now (not accepted, muted, a topic that is gone or of another chat).
+func (n *Notifier) placeOf(ctx context.Context, chat, topic int64) (string, error) {
+	t := placeTarget(chat, topic)
+	if topic != 0 {
+		tp, err := n.R.Topics.Get(ctx, topic)
+		if err != nil {
+			return "", err
+		}
+		if tp.ChatID != chat {
+			return "", ErrChatNotAccepted
+		}
+	}
+	if _, ok, err := n.target(ctx, t); err != nil || !ok {
+		if err == nil {
+			err = ErrChatNotAccepted
+		}
+		return "", err
+	}
+	return n.placeTitle(ctx, t)
+}
+
+// SendToPlace queues m for a chat, or a forum topic of it (topic not 0).
+func (n *Notifier) SendToPlace(ctx context.Context, chat, topic int64, m OutMessage, origin string) (int64, error) {
+	d, ok, err := n.target(ctx, placeTarget(chat, topic))
+	if err != nil {
+		return 0, err
+	}
+	if !ok {
+		return 0, ErrChatNotAccepted
+	}
+	return n.add(ctx, d, m, origin, nil, nil)
+}
+
 // QueueAt queues m for one place (from LabelPlaces) and returns the row's id.
 func (n *Notifier) QueueAt(ctx context.Context, p ChatPlace, m OutMessage, origin string) (int64, error) {
 	labelID := p.LabelID
