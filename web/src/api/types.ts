@@ -258,6 +258,8 @@ export interface McpGrant {
   clientName: string
   createdAt: string
   lastUsedAt: string | null
+  /** What the agent may do: read, data, pages. */
+  scopes: string[]
 }
 
 export interface UserCard {

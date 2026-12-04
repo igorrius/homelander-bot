@@ -55,7 +55,7 @@ starts as Awaiting activation, and the card shows a bot link to send the person.
 |---|---|
 | **Details** | Name, phone and the **Language of bot messages**. Roles: **Resident**, **Admin**, **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**. **Labels**: messages sent to these labels reach this person in the bot. |
 | **Premises** | **Add premise** (found by its number, any type; and the residency status), change or remove. A premise links to its card. |
-| **Messengers** | The linked Telegram account and **Unlink** (the person goes back to Awaiting activation). **Connected agents** with **Revoke**, and how to connect an AI agent. |
+| **Messengers** | The linked Telegram account and **Unlink** (the person goes back to Awaiting activation). **Connected agents** with their [permissions](../mcp.md#permissions) and **Revoke**, and how to connect an AI agent. |
 | **History** | The person's recent actions from the audit log. |
 | **Penalties** | The person's penalties, when the module is on. |
 

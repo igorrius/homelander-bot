@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -40,8 +42,11 @@ func (r MCP) GetClient(ctx context.Context, id string) (domain.MCPClient, error)
 
 // CreateGrant inserts a grant and sets its ID.
 func (r MCP) CreateGrant(ctx context.Context, g *domain.MCPGrant) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO mcp_grants (user_id, client_id, created_at) VALUES (?, ?, ?)`,
-		g.UserID, g.ClientID, fmtTime(g.CreatedAt))
+	if g.Scopes == nil {
+		g.Scopes = slices.Clone(domain.MCPDefaultScopes)
+	}
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO mcp_grants (user_id, client_id, created_at, scopes) VALUES (?, ?, ?, ?)`,
+		g.UserID, g.ClientID, fmtTime(g.CreatedAt), domain.ScopeString(g.Scopes))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -49,16 +54,18 @@ func (r MCP) CreateGrant(ctx context.Context, g *domain.MCPGrant) error {
 	return err
 }
 
-const grantSelect = `SELECT g.id, g.user_id, g.client_id, c.name, g.created_at, g.last_used_at, g.revoked_at
+const grantSelect = `SELECT g.id, g.user_id, g.client_id, c.name, g.created_at, g.last_used_at, g.revoked_at, g.scopes
 	FROM mcp_grants g JOIN mcp_clients c ON c.id = g.client_id `
 
 func scanGrant(s scanner) (domain.MCPGrant, error) {
 	var g domain.MCPGrant
 	var created string
 	var used, revoked sql.NullString
-	if err := s.Scan(&g.ID, &g.UserID, &g.ClientID, &g.ClientName, &created, &used, &revoked); err != nil {
+	var scopes string
+	if err := s.Scan(&g.ID, &g.UserID, &g.ClientID, &g.ClientName, &created, &used, &revoked, &scopes); err != nil {
 		return g, mapErr(err)
 	}
+	g.Scopes = domain.NormalizeScopes(strings.Fields(scopes))
 	g.CreatedAt, g.LastUsedAt, g.RevokedAt = parseTime(created), parseTimePtr(used), parseTimePtr(revoked)
 	return g, nil
 }
@@ -114,6 +121,18 @@ func (r MCP) SetGrantRevoked(ctx context.Context, id int64, at *time.Time) error
 func (r MCP) DeleteGrantTokens(ctx context.Context, grantID int64) error {
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM mcp_tokens WHERE grant_id = ?`, grantID)
 	return err
+}
+
+// SetGrantScopes replaces a grant's scopes.
+func (r MCP) SetGrantScopes(ctx context.Context, id int64, scopes []string) error {
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE mcp_grants SET scopes = ? WHERE id = ?`, domain.ScopeString(scopes), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
 }
 
 // TouchGrant records when the grant was last used.

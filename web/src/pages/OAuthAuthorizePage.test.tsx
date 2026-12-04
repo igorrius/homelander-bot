@@ -13,7 +13,7 @@ const path =
   '&code_challenge=ch&code_challenge_method=S256&state=st&resource=' + encodeURIComponent('https://example.com/mcp')
 
 function info(over: Record<string, unknown> = {}) {
-  return { body: { clientName: 'Claude', redirectHost: 'claude.ai', signedIn: true, allowed: true, ...over } }
+  return { body: { clientName: 'Claude', redirectHost: 'claude.ai', signedIn: true, allowed: true, scopes: ['read', 'data', 'pages'], ...over } }
 }
 
 describe('OAuthAuthorizePage', () => {
@@ -46,9 +46,30 @@ describe('OAuthAuthorizePage', () => {
     await user.click(screen.getByRole('button', { name: uk.oauth.allow }))
     await waitFor(() => expect(assign).toHaveBeenCalledWith(cb + '?code=abc&state=st'))
     expect(callsTo(calls, 'POST /oauth/authorize').map((c) => c.body)).toEqual([
-      { clientId: 'c1', redirectUri: cb, codeChallenge: 'ch', codeChallengeMethod: 'S256', state: 'st', resource: 'https://example.com/mcp', approve: true },
+      { clientId: 'c1', redirectUri: cb, codeChallenge: 'ch', codeChallengeMethod: 'S256', state: 'st', resource: 'https://example.com/mcp',
+        scope: '', scopes: ['read', 'data', 'pages'], approve: true },
     ])
     expect(callsTo(calls, 'GET /oauth/authorize-info')[0].query.get('client_id')).toBe('c1')
+  })
+
+  it('lets the admin untick what the agent asked for, but not read', async () => {
+    vi.spyOn(redirect, 'to').mockImplementation(() => {})
+    const { calls } = mockApi({
+      ...publicRoutes,
+      'GET /me': { body: admin },
+      'GET /oauth/authorize-info': info(),
+      'POST /oauth/authorize': { body: { redirect: cb + '?code=abc&state=st' } },
+    })
+    const { user } = renderApp(path + '&scope=' + encodeURIComponent('read data pages'))
+    const read = await screen.findByRole('checkbox', { name: uk.oauth.scope.read })
+    expect(read).toBeChecked()
+    expect(read).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: uk.oauth.scope.pages })).toBeChecked()
+    await user.click(screen.getByRole('checkbox', { name: uk.oauth.scope.data }))
+    await user.click(screen.getByRole('button', { name: uk.oauth.allow }))
+    await waitFor(() => expect(callsTo(calls, 'POST /oauth/authorize')).toHaveLength(1))
+    expect(callsTo(calls, 'POST /oauth/authorize')[0].body).toMatchObject({ scope: 'read data pages', scopes: ['read', 'pages'] })
+    expect(callsTo(calls, 'GET /oauth/authorize-info')[0].query.get('scope')).toBe('read data pages')
   })
 
   it('cancels with a denial sent back to the client', async () => {

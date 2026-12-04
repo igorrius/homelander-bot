@@ -39,17 +39,25 @@ type MCPGrant struct {
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
 	RevokedAt  *time.Time
+	// Scopes are what the agent may do (see MCPScopes), always with read.
+	Scopes []string
 }
 
 // MCPAuthRequest is what the agent asks for on the authorization endpoint.
 type MCPAuthRequest struct {
 	ClientID, RedirectURI, Challenge, Method, State, Resource string
+	// Scope is the OAuth scope string the agent asked for ("" = the default set).
+	Scope string
+	// Granted are the scopes the admin left ticked on the consent screen; nil
+	// grants everything asked for. More than asked is ErrInvalidRequest.
+	Granted []string
 }
 
 // MCPTokens is a token endpoint answer.
 type MCPTokens struct {
 	Access, Refresh string
-	ExpiresIn       int // seconds
+	ExpiresIn       int    // seconds
+	Scope           string // the grant's scopes, space-separated
 }
 
 // MCPPrincipal is who an access token acts as.
@@ -101,6 +109,7 @@ type MCPRepo interface {
 	// DeleteGrantTokens deletes every token of a grant.
 	DeleteGrantTokens(ctx context.Context, grantID int64) error
 	TouchGrant(ctx context.Context, id int64, at time.Time) error
+	SetGrantScopes(ctx context.Context, id int64, scopes []string) error
 	CreateCode(ctx context.Context, c MCPCode) error
 	// UseCode marks an unused code used and returns it; ErrNotFound when the
 	// code is unknown or was used before.

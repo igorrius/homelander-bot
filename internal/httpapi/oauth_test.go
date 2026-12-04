@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -274,5 +275,64 @@ func TestUserCardConnectedAgents(t *testing.T) {
 	r = e.do("DELETE", "/api/v1/admin/users/"+id+"/mcp-grants/"+gid, nil, tok, "")
 	if gs, _ := r.json()["mcpGrants"].([]any); r.Code != 200 || len(gs) != 0 {
 		t.Errorf("revoke = %d %s", r.Code, r.Body)
+	}
+}
+
+func TestOAuthScopes(t *testing.T) {
+	e := newAPIEnv(t)
+	if j := e.raw("GET", "/.well-known/oauth-authorization-server", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages]" {
+		t.Errorf("AS scopes_supported = %v", j["scopes_supported"])
+	}
+	if j := e.raw("GET", "/.well-known/oauth-protected-resource/mcp", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages]" {
+		t.Errorf("PRM scopes_supported = %v", j["scopes_supported"])
+	}
+
+	adm := e.mkUser("+380500000099", mcpAdmin)
+	tok := e.login(adm)
+	clientID := e.registerClient(claudeCB)
+	info := "/api/v1/oauth/authorize-info?client_id=" + clientID + "&redirect_uri=" + url.QueryEscape(claudeCB)
+	if j := e.do("GET", info, nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read data pages]" {
+		t.Errorf("default scopes asked = %v", j["scopes"])
+	}
+	if j := e.do("GET", info+"&scope=pages", nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read pages]" {
+		t.Errorf("scopes asked = %v", j["scopes"])
+	}
+
+	// The admin unticks data: the token answer and the user card say read pages.
+	body := authorizeBody(clientID, true)
+	body["scope"] = "read data pages"
+	body["scopes"] = []string{"read", "pages"}
+	r := e.do("POST", "/api/v1/oauth/authorize", body, tok, "")
+	red, _ := r.json()["redirect"].(string)
+	ru, _ := url.Parse(red)
+	tr := e.form("/oauth/token", url.Values{"grant_type": {"authorization_code"}, "code": {ru.Query().Get("code")}, "redirect_uri": {claudeCB},
+		"client_id": {clientID}, "code_verifier": {oauthVerifier}})
+	if j := tr.json(); tr.Code != 200 || j["scope"] != "read pages" {
+		t.Fatalf("token = %d %s", tr.Code, tr.Body)
+	}
+	// More than the agent asked for is refused.
+	body["scope"] = "pages"
+	body["scopes"] = []string{"read", "pages", "data"}
+	if r := e.do("POST", "/api/v1/oauth/authorize", body, tok, ""); r.Code != 400 || r.errCode() != "invalid_request" {
+		t.Errorf("granting more than asked = %d %s", r.Code, r.Body)
+	}
+
+	id := strconv.FormatInt(adm.ID, 10)
+	g := e.do("GET", "/api/v1/admin/users/"+id, nil, tok, "").json()["mcpGrants"].([]any)[0].(map[string]any)
+	if fmt.Sprint(g["scopes"]) != "[read pages]" {
+		t.Errorf("card scopes = %v", g["scopes"])
+	}
+	gid := strconv.FormatInt(int64(g["id"].(float64)), 10)
+	// Narrowing on the card works; widening needs a new consent.
+	r = e.do("PATCH", "/api/v1/admin/users/"+id+"/mcp-grants/"+gid, map[string]any{"scopes": []string{"read"}}, tok, "")
+	if gs, _ := r.json()["mcpGrants"].([]any); r.Code != 200 || fmt.Sprint(gs[0].(map[string]any)["scopes"]) != "[read]" {
+		t.Errorf("narrow = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PATCH", "/api/v1/admin/users/"+id+"/mcp-grants/"+gid, map[string]any{"scopes": []string{"read", "data"}}, tok, ""); r.Code != 403 {
+		t.Errorf("widen = %d %s", r.Code, r.Body)
+	}
+	other := e.mkUser("+380500000001")
+	if r := e.do("PATCH", "/api/v1/admin/users/"+strconv.FormatInt(other.ID, 10)+"/mcp-grants/"+gid, map[string]any{"scopes": []string{"read"}}, tok, ""); r.Code != 404 {
+		t.Errorf("narrow through another user = %d", r.Code)
 	}
 }

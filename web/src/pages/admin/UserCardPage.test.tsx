@@ -364,7 +364,7 @@ describe('UserCardPage', () => {
   })
 
   it('revokes a connected agent after confirmation', async () => {
-    const card = { ...userCard({ isAdmin: true, isMcp: true }), mcpGrants: [{ id: 3, clientName: 'Claude', createdAt: '2026-11-25T10:00:00Z', lastUsedAt: null }] }
+    const card = { ...userCard({ isAdmin: true, isMcp: true }), mcpGrants: [{ id: 3, clientName: 'Claude', createdAt: '2026-11-25T10:00:00Z', lastUsedAt: null, scopes: ['read', 'data', 'pages'] }] }
     const { calls } = mockApi(routes(card, { 'DELETE /admin/users/5/mcp-grants/3': { body: { ...card, mcpGrants: [] } } }))
     const { user } = renderApp('/admin/users/5?tab=channels')
     expect(await screen.findByRole('heading', { name: uk.admin.user.agents.title })).toBeInTheDocument()
@@ -372,6 +372,21 @@ describe('UserCardPage', () => {
     await user.click(screen.getByRole('button', { name: uk.admin.user.agents.revoke }))
     await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
     await waitFor(() => expect(callsTo(calls, 'DELETE /admin/users/5/mcp-grants/3')).toHaveLength(1))
+  })
+
+  it('narrows what a connected agent may do', async () => {
+    const grant = { id: 3, clientName: 'Claude', createdAt: '2026-11-25T10:00:00Z', lastUsedAt: null, scopes: ['read', 'data', 'pages'] }
+    const card = { ...userCard({ isAdmin: true, isMcp: true }), mcpGrants: [grant] }
+    const narrowed = { ...card, mcpGrants: [{ ...grant, scopes: ['read', 'pages'] }] }
+    const { calls } = mockApi(routes(card, { 'PATCH /admin/users/5/mcp-grants/3': { body: narrowed } }))
+    const { user } = renderApp('/admin/users/5?tab=channels')
+    const read = await screen.findByRole('checkbox', { name: uk.oauth.scope.read })
+    expect(read).toBeChecked()
+    expect(read).toBeDisabled()
+    expect(screen.getByText(uk.admin.user.agents.scopesHint)).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: uk.oauth.scope.data }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/users/5/mcp-grants/3').map((c) => c.body)).toEqual([{ scopes: ['read', 'pages'] }]))
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: uk.oauth.scope.data })).toBeNull())
   })
 
   it('shows an admin how to connect an agent on their own card', async () => {

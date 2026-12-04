@@ -1,0 +1,94 @@
+package mcpserver
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"sync"
+
+	"github.com/modelcontextprotocol/go-sdk/auth"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+// toolScopes is the scope every tool needs. A tool missing here is never
+// offered (TestMCPEveryToolHasAScope keeps the list complete).
+var toolScopes = map[string]string{
+	"data_catalog": domain.ScopeRead, "data_get": domain.ScopeRead,
+	"data_set_value": domain.ScopeData, "data_create_table": domain.ScopeData, "data_update_table_columns": domain.ScopeData,
+	"data_rows_upsert": domain.ScopeData, "data_rows_delete": domain.ScopeData, "data_set_visibility": domain.ScopeData,
+	"data_delete": domain.ScopeData, "asset_upload": domain.ScopeData,
+
+	"page_guide": domain.ScopeRead, "page_list_versions": domain.ScopeRead, "page_get_version": domain.ScopeRead,
+	"page_create_draft": domain.ScopePages, "page_update_draft": domain.ScopePages, "page_copy_to_draft": domain.ScopePages,
+
+	"simple_page_guide": domain.ScopeRead, "simple_page_list": domain.ScopeRead, "simple_page_get": domain.ScopeRead,
+	"simple_page_list_versions": domain.ScopeRead,
+	"simple_page_create":        domain.ScopePages, "simple_page_create_draft": domain.ScopePages, "simple_page_update_draft": domain.ScopePages,
+
+	"report_guide": domain.ScopeRead, "report_list": domain.ScopeRead, "report_data": domain.ScopeRead, "report_file": domain.ScopeRead,
+}
+
+// scopeWords says in a tool error what a scope lets an agent do.
+var scopeWords = map[string]string{
+	domain.ScopeRead:  "read",
+	domain.ScopeData:  "change the data space",
+	domain.ScopePages: "write page drafts",
+}
+
+// allowed reports whether a grant with scopes may call tool.
+func allowed(tool string, scopes []string) bool {
+	need, ok := toolScopes[tool]
+	return ok && slices.Contains(scopes, need)
+}
+
+// servers keeps one MCP server per set of scopes: tools/list then shows an
+// agent only the tools its grant allows.
+type servers struct {
+	build func() *mcp.Server
+	mu    sync.Mutex
+	byKey map[string]*mcp.Server
+}
+
+func (ss *servers) get(scopes []string) *mcp.Server {
+	key := domain.ScopeString(scopes)
+	ss.mu.Lock()
+	defer ss.mu.Unlock()
+	if s, ok := ss.byKey[key]; ok {
+		return s
+	}
+	s := ss.build()
+	var gone []string
+	for name := range toolScopes {
+		if !allowed(name, scopes) {
+			gone = append(gone, name)
+		}
+	}
+	s.RemoveTools(gone...)
+	// A call to a tool outside the grant (an old tool list, a hand-made call)
+	// gets a readable tool error instead of "unknown tool".
+	s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			if ct, ok := req.(*mcp.CallToolRequest); ok && ct.Params != nil {
+				if need, known := toolScopes[ct.Params.Name]; known && !slices.Contains(scopes, need) {
+					return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "insufficient_scope: this agent may not " +
+						scopeWords[need] + " (scope \"" + need + "\"); an admin can allow it by connecting the agent again and leaving \"" +
+						need + "\" ticked"}}}, nil
+				}
+			}
+			return next(ctx, method, req)
+		}
+	})
+	ss.byKey[key] = s
+	return s
+}
+
+// forRequest picks the server for the grant behind the request's token.
+func (ss *servers) forRequest(r *http.Request) *mcp.Server {
+	p, ok := principalOf(auth.TokenInfoFromContext(r.Context()))
+	if !ok {
+		return ss.get([]string{domain.ScopeRead})
+	}
+	return ss.get(p.Grant.Scopes)
+}
