@@ -77,4 +77,16 @@ describe('Agents’ proposals', () => {
     expect(screen.getByRole('link', { name: 'Блок 7' })).toHaveAttribute('href', '/admin/stock/3')
     expect(screen.getByText(uk.admin.proposals.stock.byEntrance)).toBeInTheDocument()
   })
+
+  it('shows where a label hangs before it is deleted', async () => {
+    const label = {
+      ...proposal, kind: 'label.delete', target: 'label:4', summary: 'видалити мітку «Сусіди» усюди, де вона є',
+      preview: { labelId: 4, name: 'Сусіди', chats: 2, topics: 1, users: 0, usedByApplications: true },
+    }
+    mockApi({ ...adminRoutes, 'GET /admin/proposals/5': { body: { proposal: label } } })
+    renderApp('/admin/proposals/5')
+    expect(await screen.findByRole('link', { name: 'Сусіди' })).toHaveAttribute('href', '/admin/chats/labels')
+    expect(screen.getByText('Зараз на 2 чатах, 1 темах і в 0 людей особисто.')).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.proposals.labelApplications)).toBeInTheDocument()
+  })
 })

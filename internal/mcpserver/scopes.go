@@ -39,7 +39,11 @@ var toolScopes = map[string]string{
 
 	"site_get": domain.ScopeRead, "status_list": domain.ScopeRead, "module_list": domain.ScopeRead,
 	"site_save": domain.ScopeSettings, "status_save": domain.ScopeSettings, "module_enable": domain.ScopeSettings,
-	"module_disable": domain.ScopeSettings,
+	"module_disable":      domain.ScopeSettings,
+	"module_settings_get": domain.ScopeRead, "label_list": domain.ScopeRead, "chat_list": domain.ScopeRead,
+	"module_settings_save": domain.ScopeSettings, "label_save": domain.ScopeSettings, "label_delete": domain.ScopeSettings,
+	"notifications_save": domain.ScopeSettings, "chat_accept": domain.ScopeSettings, "chat_mute": domain.ScopeSettings,
+	"chat_set_labels": domain.ScopeSettings, "chat_leave": domain.ScopeSettings,
 }
 
 // scopeWords says in a tool error what a scope lets an agent do.

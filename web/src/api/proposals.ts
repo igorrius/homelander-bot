@@ -46,6 +46,22 @@ export interface StockDeletePreview {
   name?: string
 }
 
+export interface ChatLeavePreview {
+  chatId: number
+  title: string
+  kind: string
+  state: string
+}
+
+export interface LabelDeletePreview {
+  labelId: number
+  name: string
+  chats: number
+  topics: number
+  users: number
+  usedByApplications: boolean
+}
+
 /** A change an admin's AI agent asked for, waiting for an admin or decided. */
 export interface Proposal {
   id: number

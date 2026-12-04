@@ -840,7 +840,9 @@
       "stock_apply": "застосувати правила будинку «{{.house}}»: створити {{.create}}, оновити {{.update}}, видалити {{.remove}} приміщень",
       "stock_premise_delete": "видалити приміщення {{.number}} будинку «{{.house}}»",
       "stock_entrance_delete": "видалити під'їзд {{.number}} будинку «{{.house}}»",
-      "module_disable": "вимкнути модуль «{{.module}}»"
+      "module_disable": "вимкнути модуль «{{.module}}»",
+      "chat_leave": "вийти з чату «{{.title}}»",
+      "label_delete": "видалити мітку «{{.name}}» усюди, де вона є"
     },
     "visibility": {
       "public": "усі, зокрема гості",
