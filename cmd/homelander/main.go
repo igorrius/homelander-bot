@@ -289,7 +289,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	httpapi.RegisterCabinet(server, api)
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Modules: modules,
-		Labels: labels, Chats: chats, Feed: feed, Penalties: penalties, Projects: projects, Pages: pages, SimplePages: pagesSvc, Catalog: catalog,
+		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Penalties: penalties, Projects: projects, Pages: pages, SimplePages: pagesSvc, Catalog: catalog,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))
 	webhookPath := telegram.WebhookPath(cfg.AppSecret)

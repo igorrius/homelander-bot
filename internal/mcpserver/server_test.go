@@ -93,6 +93,7 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	e.deps.Proposals = &domain.ProposalService{R: r, Now: c.Now, PublicURL: pubURL,
 		Kinds: domain.MergeKinds(domain.DataProposalKinds(e.deps.Data, nil), domain.StockProposalKinds(e.deps.Stock, nil),
 			domain.ModuleProposalKinds(modules, nil))}
+	e.deps.Audit = r.Audit
 	e.deps.Labels = &domain.LabelService{R: r, Now: c.Now}
 	e.deps.Chats = &domain.ChatService{R: r, Now: c.Now}
 	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.ChatProposalKinds(e.deps.Chats, e.deps.Labels, nil))
