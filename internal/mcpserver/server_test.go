@@ -434,11 +434,27 @@ func TestMCPPageDrafts(t *testing.T) {
 		t.Errorf("bad path = %v %q", res.IsError, text(res))
 	}
 
-	out = ok(t, s, "page_update_draft", map[string]any{"id": id, "put": []map[string]any{{"path": "style.css", "text": "h1{}"}}, "delete": []string{"img/a.png"}})
-	if out["admin_url"] != url {
+	seen := out["updated_at"]
+	if at, _ := seen.(string); at == "" {
+		t.Fatalf("create gives no updated_at: %v", out)
+	}
+	out = ok(t, s, "page_update_draft", map[string]any{"id": id, "updated_at": seen, "put": []map[string]any{{"path": "style.css", "text": "h1{}"}}, "delete": []string{"img/a.png"}})
+	if out["admin_url"] != url || out["updated_at"] == seen {
 		t.Errorf("update = %v", out)
 	}
+	// A writer that read the draft before that change, or passes no time, gets a conflict.
+	res = call(t, s, "page_update_draft", map[string]any{"id": id, "updated_at": seen, "put": []map[string]any{{"path": "index.html", "text": "x"}}})
+	if !res.IsError || !strings.Contains(text(res), "conflict") {
+		t.Errorf("stale update = %v %q", res.IsError, text(res))
+	}
+	res = call(t, s, "page_update_draft", map[string]any{"id": id, "updated_at": "yesterday", "put": []map[string]any{{"path": "index.html", "text": "x"}}})
+	if !res.IsError || !strings.Contains(text(res), "updated_at must be") {
+		t.Errorf("bad updated_at = %v %q", res.IsError, text(res))
+	}
 	got := ok(t, s, "page_get_version", map[string]any{"id": id})
+	if got["updated_at"] != out["updated_at"] {
+		t.Errorf("page_get_version updated_at = %v, want %v", got["updated_at"], out["updated_at"])
+	}
 	files, _ := got["files"].([]any)
 	byPath := map[string]map[string]any{}
 	for _, f := range files {
@@ -450,7 +466,7 @@ func TestMCPPageDrafts(t *testing.T) {
 	}
 
 	list := ok(t, s, "page_list_versions", nil)
-	if vs, _ := list["versions"].([]any); len(vs) != 1 || vs[0].(map[string]any)["status"] != "draft" {
+	if vs, _ := list["versions"].([]any); len(vs) != 1 || vs[0].(map[string]any)["status"] != "draft" || vs[0].(map[string]any)["updated_at"] != out["updated_at"] {
 		t.Errorf("page_list_versions = %v", list)
 	}
 
@@ -458,7 +474,7 @@ func TestMCPPageDrafts(t *testing.T) {
 	if err := e.deps.Pages.Publish(ctx, id, domain.Actor{UserID: &adm}); err != nil {
 		t.Fatal(err)
 	}
-	res = call(t, s, "page_update_draft", map[string]any{"id": id, "put": []map[string]any{{"path": "index.html", "text": "x"}}})
+	res = call(t, s, "page_update_draft", map[string]any{"id": id, "updated_at": ok(t, s, "page_get_version", map[string]any{"id": id})["updated_at"], "put": []map[string]any{{"path": "index.html", "text": "x"}}})
 	if !res.IsError || !strings.Contains(text(res), "conflict") {
 		t.Errorf("update published = %v %q", res.IsError, text(res))
 	}
@@ -471,7 +487,7 @@ func TestMCPPageDrafts(t *testing.T) {
 	for i := range many {
 		many[i] = "f" + strconv.Itoa(i) + ".css"
 	}
-	res = call(t, s, "page_update_draft", map[string]any{"id": cid, "delete": many})
+	res = call(t, s, "page_update_draft", map[string]any{"id": cid, "updated_at": cp["updated_at"], "delete": many})
 	if !res.IsError || !strings.Contains(text(res), "files: too_many") {
 		t.Errorf("201 deletes = %v %q", res.IsError, text(res))
 	}
@@ -494,7 +510,7 @@ func TestMCPSeveralPages(t *testing.T) {
 	if got := fmt.Sprint(list[0].(map[string]any)["pages"]); got != want {
 		t.Errorf("list pages = %s", got)
 	}
-	upd := ok(t, s, "page_update_draft", map[string]any{"id": id, "put": []map[string]any{{"path": "rules.html", "text": "r" + credit}}})
+	upd := ok(t, s, "page_update_draft", map[string]any{"id": id, "updated_at": out["updated_at"], "put": []map[string]any{{"path": "rules.html", "text": "r" + credit}}})
 	if got := fmt.Sprint(upd["pages"]); !strings.Contains(got, "path:/rules") {
 		t.Errorf("update pages = %s", got)
 	}
@@ -502,7 +518,7 @@ func TestMCPSeveralPages(t *testing.T) {
 	if !res.IsError || !strings.Contains(text(res), "reserved_page_name") || !strings.Contains(text(res), "admin.html") {
 		t.Errorf("reserved = %v %q", res.IsError, text(res))
 	}
-	res = call(t, s, "page_update_draft", map[string]any{"id": id, "put": []map[string]any{{"path": "faq.html", "text": "<h1>FAQ</h1>"}}})
+	res = call(t, s, "page_update_draft", map[string]any{"id": id, "updated_at": upd["updated_at"], "put": []map[string]any{{"path": "faq.html", "text": "<h1>FAQ</h1>"}}})
 	if !res.IsError || !strings.Contains(text(res), "files: missing_credit (path=faq.html)") {
 		t.Errorf("no credit = %v %q", res.IsError, text(res))
 	}

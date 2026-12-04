@@ -287,6 +287,10 @@ Ukrainian is the default; write both languages for your own texts.
   version's files with the content of text files.
 - `page_create_draft` makes a new draft; `page_update_draft` puts or deletes files of a draft;
   published and archived versions cannot change — use `page_copy_to_draft` to start from one.
+- `page_update_draft` needs the draft's `updated_at` as you last saw it (every draft answer,
+  `page_get_version` and `page_list_versions` give it). If someone else changed the draft since, you
+  get `conflict`: read it again with `page_get_version`, redo your change on top of what is there now,
+  and pass the new `updated_at`. Never overwrite blindly.
 - Validation errors name the field and the file, e.g. `validation failed: files: type (path=x.ico)`
   or `files: reserved_page_name (path=admin.html)`.
 - To change a live site: `page_list_versions` → `page_get_version` of the published one →

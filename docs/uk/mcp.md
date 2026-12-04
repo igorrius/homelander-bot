@@ -91,7 +91,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `asset_upload` | вивантажує зображення для значень і клітинок-зображень |
 | `page_guide` | як тут будується сторінка (також ресурс `homelander://guide/page`) |
 | `page_list_versions`, `page_get_version` | читає версії сайту, їхні сторінки (з адресами) і файли |
-| `page_create_draft`, `page_update_draft`, `page_copy_to_draft` | пише чернетки |
+| `page_create_draft`, `page_update_draft`, `page_copy_to_draft` | пише чернетки (`page_update_draft` приймає `updated_at` чернетки, див. нижче) |
 | `simple_page_guide` | як пишуться прості сторінки: Markdown, нумерація й якорі (також ресурс `homelander://guide/simple-page`) |
 | `simple_page_list`, `simple_page_get`, `simple_page_list_versions` | читає прості сторінки (`/p/<slug>`), їхні редакції й чернетки |
 | `simple_page_create`, `simple_page_create_draft`, `simple_page_update_draft` | створює просту сторінку й пише її чернетки |
@@ -142,6 +142,11 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 писати мовою громади. Кожен виклик `report_data` записується в журнал дій як «Дані звіту прочитав
 ШІ-агент», а файли закритого рівня — як «Завантажено закритий звіт», обидва через MCP. Сервер малює
 один звіт за раз: коли він зайнятий, агент отримує пораду спробувати за хвилину.
+
+**Двоє пишуть одну чернетку.** `page_update_draft` і `simple_page_update_draft` приймають
+`updated_at` чернетки, яку агент прочитав востаннє. Якщо інший агент чи інша розмова з тим самим
+агентом змінили чернетку відтоді, виклик повертає `conflict` і нічого не змінює; агент читає чернетку
+знову й повторює свою зміну поверх. Тож двоє ніколи мовчки не перезапишуть файли одне одного.
 
 Інструментів, щоб опублікувати, зняти з публікації чи видалити версію сторінки або редакцію
 простої сторінки, немає. Назви сторінок `admin`, `login`, `register`, `oauth`, `site`, `api`,

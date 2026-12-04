@@ -45,6 +45,7 @@ type (
 		Status     string     `json:"status" jsonschema:"draft, published or archived"`
 		Note       string     `json:"note"`
 		CreatedAt  time.Time  `json:"created_at"`
+		UpdatedAt  string     `json:"updated_at" jsonschema:"pass back to page_update_draft"`
 		CreatedVia string     `json:"created_via" jsonschema:"the agent's client name when written through MCP"`
 		Pages      []pageOut  `json:"pages" jsonschema:"root *.html files that are pages, with their site addresses"`
 		Files      []fileMeta `json:"files"`
@@ -66,6 +67,7 @@ type (
 		Status     string    `json:"status"`
 		Note       string    `json:"note"`
 		CreatedVia string    `json:"created_via"`
+		UpdatedAt  string    `json:"updated_at" jsonschema:"pass back to page_update_draft"`
 		Pages      []pageOut `json:"pages"`
 		Files      []fileOut `json:"files"`
 	}
@@ -79,14 +81,16 @@ type (
 		Files []fileIn `json:"files" jsonschema:"every file of the version; index.html is required"`
 	}
 	updateDraftIn struct {
-		ID     int64    `json:"id"`
-		Put    []fileIn `json:"put,omitempty" jsonschema:"files to add or replace"`
-		Delete []string `json:"delete,omitempty" jsonschema:"paths to remove"`
+		ID        int64    `json:"id"`
+		UpdatedAt string   `json:"updated_at" jsonschema:"the draft's updated_at you last saw (from page_get_version, page_list_versions or the last draft answer)"`
+		Put       []fileIn `json:"put,omitempty" jsonschema:"files to add or replace"`
+		Delete    []string `json:"delete,omitempty" jsonschema:"paths to remove"`
 	}
 	draftOut struct {
-		ID       int64     `json:"id"`
-		AdminURL string    `json:"admin_url" jsonschema:"where an admin previews and publishes the draft; give it to them"`
-		Pages    []pageOut `json:"pages" jsonschema:"the draft's pages with their site addresses"`
+		ID        int64     `json:"id"`
+		AdminURL  string    `json:"admin_url" jsonschema:"where an admin previews and publishes the draft; give it to them"`
+		UpdatedAt string    `json:"updated_at" jsonschema:"pass back to page_update_draft"`
+		Pages     []pageOut `json:"pages" jsonschema:"the draft's pages with their site addresses"`
 	}
 )
 
@@ -99,7 +103,7 @@ func pagesOf(files []domain.PageFile) []pageOut {
 }
 
 func toVersion(v domain.PageVersion) versionOut {
-	o := versionOut{ID: v.ID, Status: string(v.Status), Note: v.Note, CreatedAt: v.CreatedAt, CreatedVia: v.CreatedVia,
+	o := versionOut{ID: v.ID, Status: string(v.Status), Note: v.Note, CreatedAt: v.CreatedAt, UpdatedAt: stamp(v.UpdatedAt), CreatedVia: v.CreatedVia,
 		Pages: pagesOf(v.Files), Files: make([]fileMeta, 0, len(v.Files))}
 	for _, f := range v.Files {
 		o.Files = append(o.Files, fileMeta{f.Path, f.Size})
@@ -127,7 +131,8 @@ func toFileInputs(in []fileIn) ([]domain.PageFileInput, error) {
 }
 
 func (t tools) draft(v domain.PageVersion) draftOut {
-	return draftOut{ID: v.ID, AdminURL: strings.TrimRight(t.d.PublicURL, "/") + "/admin/pages/" + strconv.FormatInt(v.ID, 10), Pages: pagesOf(v.Files)}
+	return draftOut{ID: v.ID, AdminURL: strings.TrimRight(t.d.PublicURL, "/") + "/admin/pages/" + strconv.FormatInt(v.ID, 10),
+		UpdatedAt: stamp(v.UpdatedAt), Pages: pagesOf(v.Files)}
 }
 
 // addPages adds the page guide and the draft tools. There is deliberately no
@@ -164,7 +169,7 @@ func (t tools) addPages(s *mcp.Server) {
 			if err != nil {
 				return versionFilesOut{}, err
 			}
-			out := versionFilesOut{ID: v.ID, Status: string(v.Status), Note: v.Note, CreatedVia: v.CreatedVia, Pages: pagesOf(v.Files), Files: make([]fileOut, 0, len(files))}
+			out := versionFilesOut{ID: v.ID, Status: string(v.Status), Note: v.Note, CreatedVia: v.CreatedVia, UpdatedAt: stamp(v.UpdatedAt), Pages: pagesOf(v.Files), Files: make([]fileOut, 0, len(files))}
 			for _, f := range files {
 				fo := fileOut{Path: f.Path, ContentType: f.ContentType, Size: f.Size}
 				if textExts[path.Ext(f.Path)] {
@@ -185,13 +190,17 @@ func (t tools) addPages(s *mcp.Server) {
 			return t.draft(v), err
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "page_update_draft", Description: "Add, replace (put) or remove (delete) files of a draft. Published and archived versions cannot change; copy them to a draft first."},
+	mcp.AddTool(s, &mcp.Tool{Name: "page_update_draft", Description: "Add, replace (put) or remove (delete) files of a draft. Pass the updated_at you last saw; if someone changed the draft since, it is a conflict: read it again with page_get_version and redo your change on top. Published and archived versions cannot change; copy them to a draft first."},
 		handler(t, func(ctx context.Context, a domain.Actor, in updateDraftIn) (draftOut, error) {
+			at, err := time.Parse(time.RFC3339Nano, in.UpdatedAt)
+			if err != nil {
+				return draftOut{}, inputError("updated_at must be the RFC 3339 time you got back")
+			}
 			files, err := toFileInputs(in.Put)
 			if err != nil {
 				return draftOut{}, err
 			}
-			v, err := d.Pages.PutFiles(ctx, in.ID, files, in.Delete, a)
+			v, err := d.Pages.PutFiles(ctx, in.ID, files, in.Delete, &at, a)
 			return t.draft(v), err
 		}))
 

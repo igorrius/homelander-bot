@@ -88,7 +88,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `asset_upload` | upload an image for image values and cells |
 | `page_guide` | how a page is built here (also the resource `homelander://guide/page`) |
 | `page_list_versions`, `page_get_version` | read site versions, their pages (with addresses) and files |
-| `page_create_draft`, `page_update_draft`, `page_copy_to_draft` | write drafts |
+| `page_create_draft`, `page_update_draft`, `page_copy_to_draft` | write drafts (`page_update_draft` takes the draft's `updated_at`, see below) |
 | `simple_page_guide` | how simple pages are written: Markdown, numbering and anchors (also the resource `homelander://guide/simple-page`) |
 | `simple_page_list`, `simple_page_get`, `simple_page_list_versions` | read simple pages (`/p/<slug>`), their editions and drafts |
 | `simple_page_create`, `simple_page_create_draft`, `simple_page_update_draft` | create a simple page and write its drafts |
@@ -137,6 +137,11 @@ credit with the repository link on everything it makes, to keep per-flat data of
 and to write in the community's language. Every `report_data` call goes to the audit log as "Report
 data read by an AI agent", and closed-level files as "Closed report downloaded", both via MCP. The
 server draws one report at a time: when it is busy, the agent is told to try again in a minute.
+
+**Two writers of one draft.** `page_update_draft` and `simple_page_update_draft` take the draft's
+`updated_at` as the agent last read it. If another agent, or another chat with the same agent, changed
+the draft since, the call fails with `conflict` and changes nothing; the agent reads the draft again
+and redoes its change on top. So two writers never silently overwrite each other's files.
 
 There is no tool to publish, unpublish or delete a page version or a simple page edition. Page names `admin`, `login`,
 `register`, `oauth`, `site`, `api`, `mcp`, `healthz`, `my`, `p`, `assets`, `telegram`, `favicon`, `robots`
