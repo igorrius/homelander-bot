@@ -137,6 +137,7 @@ export function ProposalPage() {
           )}
           {p.kind.startsWith('data.') && <DataPreview p={p} />}
           {p.kind.startsWith('stock.') && <StockPreview p={p} />}
+          {p.kind === 'module.disable' && <Text size="sm">{t('admin.proposals.moduleOff')}</Text>}
         </Stack>
       </Card>
       {p.status === 'pending' ? (

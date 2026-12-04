@@ -36,14 +36,19 @@ var toolScopes = map[string]string{
 	"stock_house_save":    domain.ScopeStock, "stock_entrance_rename": domain.ScopeStock, "stock_premise_save": domain.ScopeStock,
 	"stock_import": domain.ScopeStock, "stock_rules_apply": domain.ScopeStock, "stock_premise_delete": domain.ScopeStock,
 	"stock_entrance_delete": domain.ScopeStock,
+
+	"site_get": domain.ScopeRead, "status_list": domain.ScopeRead, "module_list": domain.ScopeRead,
+	"site_save": domain.ScopeSettings, "status_save": domain.ScopeSettings, "module_enable": domain.ScopeSettings,
+	"module_disable": domain.ScopeSettings,
 }
 
 // scopeWords says in a tool error what a scope lets an agent do.
 var scopeWords = map[string]string{
-	domain.ScopeRead:  "read",
-	domain.ScopeData:  "change the data space",
-	domain.ScopePages: "write page drafts",
-	domain.ScopeStock: "change the housing stock",
+	domain.ScopeRead:     "read",
+	domain.ScopeData:     "change the data space",
+	domain.ScopePages:    "write page drafts",
+	domain.ScopeStock:    "change the housing stock",
+	domain.ScopeSettings: "change the community's settings",
 }
 
 // allowed reports whether a grant with scopes may call tool.

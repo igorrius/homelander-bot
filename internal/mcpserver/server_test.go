@@ -88,9 +88,11 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	}
 	// Without Data the stock keeps no public counts item, so the data catalog stays as the tests expect.
 	e.deps.Stock = &domain.StockService{R: r, Now: c.Now}
-	e.deps.Proposals = &domain.ProposalService{R: r, Now: c.Now, PublicURL: pubURL,
-		Kinds: domain.MergeKinds(domain.DataProposalKinds(e.deps.Data, nil), domain.StockProposalKinds(e.deps.Stock, nil))}
 	modules := &domain.ModuleService{R: r, Now: c.Now}
+	e.deps.Modules = modules
+	e.deps.Proposals = &domain.ProposalService{R: r, Now: c.Now, PublicURL: pubURL,
+		Kinds: domain.MergeKinds(domain.DataProposalKinds(e.deps.Data, nil), domain.StockProposalKinds(e.deps.Stock, nil),
+			domain.ModuleProposalKinds(modules, nil))}
 	e.deps.SimplePages = &domain.SimplePageService{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data, Locales: []string{"uk", "en"},
 		DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: pubURL}
 	modules.Defs = []domain.ModuleDef{e.deps.SimplePages.Def()}

@@ -60,13 +60,15 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Read (always) | read the data space, site and simple pages, reports and the guides |
 | Data (`data`) | create and change data items and rows, set their visibility, upload images, propose deletes ([proposals](#proposals)) |
 | Pages (`pages`) | write drafts of the site and of simple pages (never publish) |
+| Settings (`settings`) | change the site's name and texts, residency statuses, turn modules on; turning one off needs an admin ([proposals](#proposals)) |
 | Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
 
 Untick a permission to keep the agent from it; reading is always allowed. An agent that asks for
 nothing in particular (most do) asks for read, data and pages, which is what every agent could do
-before permissions existed; agents connected before keep those. **Housing stock** is never ticked
-by default: the consent page shows it unticked, and you tick it when you want the agent to set up
-the stock (connect the agent again to give it to one connected before).
+before permissions existed; agents connected before keep those. **Housing stock** and **Settings** are
+never ticked by default: the consent page shows them unticked, and you tick them when you want the
+agent to set up the stock or the community (connect the agent again to give them to one connected
+before).
 
 The agent sees only the tools its permissions allow. If it calls another one anyway, it gets the
 error `insufficient_scope` naming the permission it lacks, and nothing changes.
@@ -85,6 +87,7 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
 
 - deleting a data item (`data_delete`), a premise (`stock_premise_delete`) or an entrance
   (`stock_entrance_delete`);
+- turning a module off (`module_disable`; turning one on happens at once);
 - applying floor rules that remove premises (`stock_rules_apply`; an Apply that only creates and
   updates happens at once);
 - showing a data item to more people: `admins` → `residents` → `public` (through
@@ -147,6 +150,9 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `stock_import` | create and update premises from CSV text in the [import format](guide/stock.md#import); a dry run unless `dry_run` is false |
 | `stock_rules_apply` | save a house's rules and make its premises; a [proposal](#proposals) when it would remove premises |
 | `stock_premise_delete`, `stock_entrance_delete` | propose deleting a premise or an empty entrance |
+| `site_get`, `site_save` | read and change the community's name and welcome text per language, its language and the built-in home page's cards |
+| `status_list`, `status_save` | read, create, change and archive residency statuses (owner, tenant…) |
+| `module_list`, `module_enable`, `module_disable` | list the modules and turn one on; turning one off is a [proposal](#proposals) |
 | `proposal_list`, `proposal_get` | read the agent's own proposals: status, what they would do, the admin's comment and the result |
 | `asset_upload` | upload an image for image values and cells |
 | `page_guide` | how a page is built here (also the resource `homelander://guide/page`) |
@@ -219,9 +225,9 @@ and then that page wins over the default list. `data_set_value` takes `url` and 
   dynamic client registration at `/oauth/register`, tokens at `/oauth/token`, revocation at
   `/oauth/revoke`. The consent page is `/oauth/authorize` in the web app. Authorization responses
   carry `iss` (RFC 9207). The `resource` parameter may be the MCP URL or the server origin.
-- Scopes: `read`, `data`, `pages`, `stock` (`scopes_supported` in both metadata documents). A request
+- Scopes: `read`, `data`, `pages`, `stock`, `settings` (`scopes_supported` in both metadata documents). A request
   without `scope` gets `read data pages`; the admin may untick what was asked and tick what was not
-  (`stock`); the token answer returns the granted `scope`.
+  (`stock`, `settings`); the token answer returns the granted `scope`.
 - Access tokens last 1 hour, refresh tokens 30 days and are replaced on every use. A replaced
   refresh token that comes back more than 30 seconds later means the token chain leaked: the agent
   is disconnected. A new approval ends the tokens of the earlier one. Only hashes of codes and
