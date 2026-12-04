@@ -351,6 +351,32 @@ func (s *SimplePageService) draft(ctx context.Context, id int64) (SimplePageVers
 	return v, nil
 }
 
+// CheckDraft applies in to a copy of draft draftID (0: an empty new draft)
+// and validates it without saving. missing lists what publishing would still
+// need ("title.uk", "body.uk").
+func (s *SimplePageService) CheckDraft(ctx context.Context, draftID int64, in DraftInput) (v SimplePageVersion, missing []string, err error) {
+	if err := s.Modules.Require(ctx, PagesCode); err != nil {
+		return v, nil, err
+	}
+	v = SimplePageVersion{Status: PageDraft, Title: LocalizedText{}, Body: LocalizedText{}}
+	if draftID != 0 {
+		if v, err = s.draft(ctx, draftID); err != nil {
+			return v, nil, err
+		}
+	}
+	if _, err := s.apply(&v, in); err != nil {
+		return v, nil, err
+	}
+	def := s.defaultLocale(ctx)
+	if strings.TrimSpace(v.Title[def]) == "" {
+		missing = append(missing, "title."+def)
+	}
+	if strings.TrimSpace(v.Body[def]) == "" {
+		missing = append(missing, "body."+def)
+	}
+	return v, missing, nil
+}
+
 // UpdateDraft changes a draft. A stale or missing in.UpdatedAt is ErrConflict.
 func (s *SimplePageService) UpdateDraft(ctx context.Context, id int64, in DraftInput, a Actor) (SimplePageVersion, error) {
 	if err := s.Modules.Require(ctx, PagesCode); err != nil {

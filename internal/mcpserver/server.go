@@ -75,6 +75,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - Community settings (the site's name and texts, residency statuses, modules) are read with site_get, status_list and module_list and changed with site_save, status_save and module_enable; turning a module off (module_disable) is a proposal. A module's own settings are read and changed with module_settings_get and module_settings_save.
 - Labels route messages: a message sent to a label reaches every accepted chat and forum topic carrying it. Read them with label_list and chat_list (you never see messages or members); change them with label_save, chat_set_labels, chat_accept, chat_mute and notifications_save. Deleting a label (label_delete) and leaving a chat (chat_leave) are proposals.
 - News posts: read them with feed_list and write drafts with feed_create_draft and feed_update_draft; an admin publishes a draft and chooses where it goes (give them the admin_url).
+- page_validate and simple_page_validate run every check of a draft without saving: use them before writing. Pages may not load anything from other sites (no CDNs, fonts, analytics, images). asset_list shows uploaded files and whether anything uses them; asset_delete removes an unused one.
 - You can only write drafts of pages. An admin previews and publishes them in the admin panel; give them the admin_url you get back.
 - Deleting a data item or a label, leaving a chat, making a data item more visible (admins → residents → public), deleting a premise or an entrance, and applying floor rules that remove premises are proposals: nothing changes until an admin applies them in the panel. Such a tool answers with a proposal and its admin_url; give it to the admin, and read the decision later with proposal_get or proposal_list.
 - Everything you change is recorded in the audit log as the admin, via MCP; read it with audit_list (this_agent: true for your own changes) to check or explain what was done.
@@ -93,6 +94,8 @@ func New(d Deps) http.Handler {
 			&mcp.ServerOptions{Instructions: instructions})
 		t.addData(s)
 		t.addPages(s)
+		t.addPageChecks(s)
+		t.addAssets(s)
 		if d.SimplePages != nil {
 			t.addSimplePages(s)
 		}

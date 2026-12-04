@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -290,4 +291,31 @@ func (s *CatalogService) UploadImage(ctx context.Context, data []byte, actor Act
 		a.UploadedBy = *actor.UserID
 	}
 	return a, s.R.Site.PutAsset(ctx, &a)
+}
+
+// Assets lists every uploaded file without its content, newest first.
+func (s *CatalogService) Assets(ctx context.Context) ([]AssetInfo, error) {
+	return s.R.Site.ListAssets(ctx)
+}
+
+// DeleteUnusedAsset deletes an uploaded file nothing uses; a used one is ErrConflict.
+func (s *CatalogService) DeleteUnusedAsset(ctx context.Context, id int64, a Actor) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		list, err := s.R.Site.ListAssets(ctx)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(list, func(x AssetInfo) bool { return x.ID == id })
+		switch {
+		case i < 0:
+			return ErrNotFound
+		case list[i].Used:
+			return ErrConflict
+		}
+		if err := s.R.Site.DeleteAsset(ctx, id); err != nil {
+			return err
+		}
+		return s.audit(ctx, a, ActAssetDeleted, "asset:"+strconv.FormatInt(id, 10),
+			map[string]any{"contentType": list[i].ContentType, "size": list[i].Size})
+	})
 }

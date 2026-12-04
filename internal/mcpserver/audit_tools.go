@@ -15,7 +15,7 @@ import (
 // MCP tools change. People's records (users, logins, votes, property,
 // penalties, privacy) are never shown.
 var auditAreas = []string{"data.", "page.", "pages.", "site.", "status.", "house.", "entrance.", "premise.", "premises.",
-	"label.", "notifications.", "chat.", "topic.", "module.", "proposal.", "feed."}
+	"label.", "notifications.", "chat.", "topic.", "module.", "proposal.", "feed.", "asset."}
 
 // auditHidden are detail keys that name a person or are only for the panel.
 var auditHidden = []string{"via", "client", "grant", "addedBy"}

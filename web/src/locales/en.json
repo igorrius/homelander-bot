@@ -2109,6 +2109,9 @@
         "picture_set": "Site picture uploaded",
         "picture_removed": "Site picture removed"
       },
+      "asset": {
+        "deleted": "Unused uploaded file deleted"
+      },
       "bootstrap": {
         "admin_created": "First administrator created"
       },
