@@ -86,7 +86,10 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 		PublicURL: pubURL,
 		Now:       c.Now,
 	}
-	e.deps.Proposals = &domain.ProposalService{R: r, Now: c.Now, Kinds: domain.DataProposalKinds(e.deps.Data, nil), PublicURL: pubURL}
+	// Without Data the stock keeps no public counts item, so the data catalog stays as the tests expect.
+	e.deps.Stock = &domain.StockService{R: r, Now: c.Now}
+	e.deps.Proposals = &domain.ProposalService{R: r, Now: c.Now, PublicURL: pubURL,
+		Kinds: domain.MergeKinds(domain.DataProposalKinds(e.deps.Data, nil), domain.StockProposalKinds(e.deps.Stock, nil))}
 	modules := &domain.ModuleService{R: r, Now: c.Now}
 	e.deps.SimplePages = &domain.SimplePageService{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data, Locales: []string{"uk", "en"},
 		DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: pubURL}
@@ -412,8 +415,8 @@ func TestMCPPageGuide(t *testing.T) {
 		}
 	}
 	rs, err := s.ListResources(ctx, nil)
-	// The page guide and the simple page guide.
-	if err != nil || len(rs.Resources) != 2 || !slices.ContainsFunc(rs.Resources, func(r *mcp.Resource) bool {
+	// The page guide, the simple page guide and the stock guide.
+	if err != nil || len(rs.Resources) != 3 || !slices.ContainsFunc(rs.Resources, func(r *mcp.Resource) bool {
 		return r.URI == "homelander://guide/page" && r.MIMEType == "text/markdown"
 	}) {
 		t.Fatalf("resources = %+v, %v", rs, err)

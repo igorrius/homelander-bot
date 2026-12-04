@@ -64,4 +64,17 @@ describe('Agents’ proposals', () => {
     await user.click(screen.getByRole('button', { name: uk.admin.proposals.reject }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/proposals/5/reject').map((c) => c.body)).toEqual([{ comment: 'ще ні' }]))
   })
+
+  it('shows what applying floor rules would remove, and the numbers by entrance', async () => {
+    const stock = {
+      ...proposal, kind: 'stock.apply', target: 'house:3', summary: 'застосувати правила будинку «Блок 7»',
+      preview: { houseId: 3, house: 'Блок 7', rules: 1, create: [], update: [], remove: ['9–10', '19'], kept: [], createCount: 0, updateCount: 0,
+        removeCount: 3, keptCount: 0, newEntrances: [], byType: { apartment: 31 }, byEntrance: { '1': ['1–8'], '2': ['9–15'] } },
+    }
+    mockApi({ ...adminRoutes, 'GET /admin/proposals/5': { body: { proposal: stock } } })
+    renderApp('/admin/proposals/5')
+    expect(await screen.findByText('9–10, 19')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Блок 7' })).toHaveAttribute('href', '/admin/stock/3')
+    expect(screen.getByText(uk.admin.proposals.stock.byEntrance)).toBeInTheDocument()
+  })
 })

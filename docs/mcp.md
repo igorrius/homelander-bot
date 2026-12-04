@@ -60,10 +60,13 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Read (always) | read the data space, site and simple pages, reports and the guides |
 | Data (`data`) | create and change data items and rows, set their visibility, upload images, propose deletes ([proposals](#proposals)) |
 | Pages (`pages`) | write drafts of the site and of simple pages (never publish) |
+| Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
 
 Untick a permission to keep the agent from it; reading is always allowed. An agent that asks for
-nothing in particular (most do) asks for all three, which is what every agent could do before
-permissions existed. Agents connected before keep all three.
+nothing in particular (most do) asks for read, data and pages, which is what every agent could do
+before permissions existed; agents connected before keep those. **Housing stock** is never ticked
+by default: the consent page shows it unticked, and you tick it when you want the agent to set up
+the stock (connect the agent again to give it to one connected before).
 
 The agent sees only the tools its permissions allow. If it calls another one anyway, it gets the
 error `insufficient_scope` naming the permission it lacks, and nothing changes.
@@ -80,7 +83,10 @@ agent's permissions changed"); to give one back, connect the agent again and lea
 Some changes are hard to undo or show data to more people, so the agent cannot make them alone. It
 **proposes** them, and an admin applies or rejects them in the panel:
 
-- deleting a data item (`data_delete`);
+- deleting a data item (`data_delete`), a premise (`stock_premise_delete`) or an entrance
+  (`stock_entrance_delete`);
+- applying floor rules that remove premises (`stock_rules_apply`; an Apply that only creates and
+  updates happens at once);
 - showing a data item to more people: `admins` → `residents` → `public` (through
   `data_set_visibility` or `data_set_value`). Making an item visible to fewer people, creating items
   and changing values and rows still happen at once. When `data_set_value` changes a value and widens
@@ -134,6 +140,13 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `data_rows_upsert`, `data_rows_delete` | change table rows |
 | `data_set_visibility` | set who reads an item (`public`, `residents`, `admins`); showing it to more people is a [proposal](#proposals) |
 | `data_delete` | propose deleting an item and its rows (an admin [applies it](#proposals)) |
+| `stock_guide` | how the housing stock works and how to set it up from photos, floor plans or tables (also the resource `homelander://guide/stock`) |
+| `stock_overview`, `stock_house_get` | read houses, entrances, saved rules and premises (numbers, types, floors, areas, rooms); never people |
+| `stock_rules_preview` | what applying rules would do: numbers to create, update and remove, numbers by entrance; changes nothing |
+| `stock_house_save`, `stock_entrance_rename`, `stock_premise_save` | create and change houses, name entrances, create and change single premises |
+| `stock_import` | create and update premises from CSV text in the [import format](guide/stock.md#import); a dry run unless `dry_run` is false |
+| `stock_rules_apply` | save a house's rules and make its premises; a [proposal](#proposals) when it would remove premises |
+| `stock_premise_delete`, `stock_entrance_delete` | propose deleting a premise or an empty entrance |
 | `proposal_list`, `proposal_get` | read the agent's own proposals: status, what they would do, the admin's comment and the result |
 | `asset_upload` | upload an image for image values and cells |
 | `page_guide` | how a page is built here (also the resource `homelander://guide/page`) |
@@ -206,8 +219,9 @@ and then that page wins over the default list. `data_set_value` takes `url` and 
   dynamic client registration at `/oauth/register`, tokens at `/oauth/token`, revocation at
   `/oauth/revoke`. The consent page is `/oauth/authorize` in the web app. Authorization responses
   carry `iss` (RFC 9207). The `resource` parameter may be the MCP URL or the server origin.
-- Scopes: `read`, `data`, `pages` (`scopes_supported` in both metadata documents). A request without
-  `scope` gets `read data pages`; the token answer returns the granted `scope`.
+- Scopes: `read`, `data`, `pages`, `stock` (`scopes_supported` in both metadata documents). A request
+  without `scope` gets `read data pages`; the admin may untick what was asked and tick what was not
+  (`stock`); the token answer returns the granted `scope`.
 - Access tokens last 1 hour, refresh tokens 30 days and are replaced on every use. A replaced
   refresh token that comes back more than 30 seconds later means the token chain leaked: the agent
   is disconnected. A new approval ends the tokens of the earlier one. Only hashes of codes and

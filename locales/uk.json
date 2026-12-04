@@ -836,7 +836,10 @@
     "open": "Переглянути",
     "summary": {
       "data_visibility": "зробити елемент даних «{{.key}}» видимим для: {{.to}}",
-      "data_delete": "видалити елемент даних «{{.key}}» (рядків: {{.rows}})"
+      "data_delete": "видалити елемент даних «{{.key}}» (рядків: {{.rows}})",
+      "stock_apply": "застосувати правила будинку «{{.house}}»: створити {{.create}}, оновити {{.update}}, видалити {{.remove}} приміщень",
+      "stock_premise_delete": "видалити приміщення {{.number}} будинку «{{.house}}»",
+      "stock_entrance_delete": "видалити під'їзд {{.number}} будинку «{{.house}}»"
     },
     "visibility": {
       "public": "усі, зокрема гості",

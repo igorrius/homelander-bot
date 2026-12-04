@@ -3,7 +3,7 @@ import { IconArrowRight, IconRobot } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { useApplyProposal, useProposal, useRejectProposal, type DataProposalPreview, type Proposal } from '../../api/proposals'
+import { useApplyProposal, useProposal, useRejectProposal, type DataProposalPreview, type Proposal, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -35,6 +35,53 @@ function DataPreview({ p }: { p: Proposal }) {
       {p.kind === 'data.delete' && (
         <Text size="sm">{v.kind === 'table' ? t('admin.proposals.deleteTable', { count: v.rows }) : t('admin.proposals.deleteValue')}</Text>
       )}
+    </Stack>
+  )
+}
+
+function Ranges({ label, list, count, color }: { label: string; list: string[]; count: number; color?: string }) {
+  if (count === 0) return null
+  return (
+    <Text size="sm" c={color}>
+      <b>{label} ({count}):</b> {list.join(', ')}
+    </Text>
+  )
+}
+
+/** What a housing stock proposal would do. */
+function StockPreview({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  if (p.kind === 'stock.apply') {
+    const v = p.preview as StockApplyPreview | null
+    if (!v) return null
+    const entrances = Object.keys(v.byEntrance).map(Number).sort((a, b) => a - b)
+    return (
+      <Stack gap="xs">
+        <Anchor component={Link} to={`/admin/stock/${v.houseId}`} size="sm">{v.house}</Anchor>
+        <Ranges label={t('admin.proposals.stock.remove')} list={v.remove} count={v.removeCount} color="red" />
+        <Ranges label={t('admin.proposals.stock.create')} list={v.create} count={v.createCount} />
+        <Ranges label={t('admin.proposals.stock.update')} list={v.update} count={v.updateCount} />
+        <Ranges label={t('admin.proposals.stock.kept')} list={v.kept} count={v.keptCount} />
+        {v.newEntrances.length > 0 && <Text size="sm">{t('admin.proposals.stock.newEntrances', { list: v.newEntrances.join(', ') })}</Text>}
+        {entrances.some((n) => n > 0) && (
+          <Stack gap={2}>
+            <Text size="sm" fw={600}>{t('admin.proposals.stock.byEntrance')}</Text>
+            {entrances.map((n) => (
+              <Text key={n} size="sm">
+                {n === 0 ? t('admin.proposals.stock.noEntrance') : t('admin.proposals.stock.entrance', { n })}: {v.byEntrance[String(n)].join(', ')}
+              </Text>
+            ))}
+          </Stack>
+        )}
+      </Stack>
+    )
+  }
+  const v = p.preview as StockDeletePreview | null
+  if (!v) return null
+  return (
+    <Stack gap="xs">
+      {v.houseId > 0 && <Anchor component={Link} to={`/admin/stock/${v.houseId}`} size="sm">{v.house}</Anchor>}
+      <Text size="sm">{p.kind === 'stock.premise_delete' ? t('admin.proposals.stock.premiseGone') : t('admin.proposals.stock.entranceGone')}</Text>
     </Stack>
   )
 }
@@ -89,6 +136,7 @@ export function ProposalPage() {
             <Alert variant="light" color="blue" title={t('admin.proposals.note')}>{p.note}</Alert>
           )}
           {p.kind.startsWith('data.') && <DataPreview p={p} />}
+          {p.kind.startsWith('stock.') && <StockPreview p={p} />}
         </Stack>
       </Card>
       {p.status === 'pending' ? (

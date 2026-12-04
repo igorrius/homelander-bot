@@ -1867,7 +1867,7 @@
     },
     "proposals": {
       "title": "Agents' proposals",
-      "hint": "Changes AI agents asked for that need a person: deleting data and showing it to more people. Any admin can apply or reject them; the agent reads the decision.",
+      "hint": "Changes AI agents asked for that need a person: deleting data, premises or entrances, showing data to more people, and floor rules that remove premises. Any admin can apply or reject them; the agent reads the decision.",
       "filter": {
         "pending": "Waiting",
         "all": "All"
@@ -1914,6 +1914,18 @@
         "not_found": "the item no longer exists",
         "owned": "a module writes this item",
         "conflict": "the data is in a state that does not allow it"
+      },
+      "stock": {
+        "remove": "Remove",
+        "create": "Create",
+        "update": "Update",
+        "kept": "Keep as is",
+        "newEntrances": "New entrances: {{list}}",
+        "byEntrance": "Numbers by entrance",
+        "noEntrance": "No entrance",
+        "entrance": "Entrance {{n}}",
+        "premiseGone": "The premise will be deleted. A premise with residents, votes or property records cannot be, and the proposal then fails.",
+        "entranceGone": "The entrance will be deleted. An entrance with premises cannot be, and the proposal then fails."
       }
     }
   },
@@ -2265,7 +2277,8 @@
     "scope": {
       "read": "Read data, pages and reports (always)",
       "data": "Change site data and upload images",
-      "pages": "Write drafts of site pages and text pages"
+      "pages": "Write drafts of site pages and text pages",
+      "stock": "Set up houses, entrances and premises (deleting needs an admin's approval)"
     }
   },
   "cabinet": {

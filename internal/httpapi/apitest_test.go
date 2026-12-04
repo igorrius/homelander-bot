@@ -156,7 +156,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Messenger: e.msgr,
 		Cfg:       cfg,
 	}
-	e.api.Proposals = &domain.ProposalService{R: r, Now: clock, Kinds: domain.DataProposalKinds(data, tr), Notifier: notifier,
+	e.api.Proposals = &domain.ProposalService{R: r, Now: clock, Kinds: domain.MergeKinds(domain.DataProposalKinds(data, tr), domain.StockProposalKinds(stock, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: defLocale, PublicURL: "https://example.com"}
 	e.api.ReportCards = &domain.ReportCards{R: r, Now: clock, I18n: tr, Notifier: notifier, Draw: e.api.Reports, Polls: polls, Projects: projects,
 		Community: e.api.CommunityReports, Messengers: domain.Messengers{"telegram": e.msgr}, DefaultLocale: defLocale,

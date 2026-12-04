@@ -25,10 +25,13 @@ export function OAuthAuthorizePage() {
   const wellFormed = params.get('response_type') === 'code' && clientId !== '' && redirectUri !== ''
   const info = useAuthorizeInfo(wellFormed ? clientId : '', redirectUri, scope, !!me.data)
   const authorize = useAuthorize()
-  // Scopes the admin unticked; everything the agent asked for is ticked at first.
-  const [unticked, setUnticked] = useState<McpScope[]>([])
+  // Everything the agent asked for is ticked at first; the admin may untick it, or tick
+  // a scope the agent did not ask for (stock is never asked for by default).
+  const [toggled, setToggled] = useState<McpScope[]>([])
   const asked = info.data?.scopes ?? ['read']
-  const granted = asked.filter((s) => s === 'read' || !unticked.includes(s))
+  const offered = info.data?.offered ?? []
+  const shown = [...asked, ...offered]
+  const granted = shown.filter((s) => s === 'read' || asked.includes(s) !== toggled.includes(s))
 
   const answer = (approve: boolean) =>
     authorize.mutate(
@@ -71,12 +74,9 @@ export function OAuthAuthorizePage() {
             <Text size="sm">{t('oauth.explain')}</Text>
             <Stack gap="xs">
               <Text size="sm" fw={600}>{t('oauth.scopesTitle')}</Text>
-              {asked.map((s) => (
+              {shown.map((s) => (
                 <Checkbox key={s} label={t(`oauth.scope.${s}`)} checked={granted.includes(s)} disabled={s === 'read'}
-                  onChange={(e) => {
-                    const on = e.currentTarget.checked
-                    setUnticked((u) => (on ? u.filter((x) => x !== s) : [...u, s]))
-                  }} />
+                  onChange={() => setToggled((u) => (u.includes(s) ? u.filter((x) => x !== s) : [...u, s]))} />
               ))}
             </Stack>
           </>

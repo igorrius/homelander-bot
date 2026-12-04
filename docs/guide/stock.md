@@ -264,13 +264,26 @@ Ukrainian).
 ![The import preview](/screenshots/en/admin-stock-import-light.webp){.shot .light-only}
 ![The import preview](/screenshots/en/admin-stock-import-dark.webp){.shot .dark-only}
 
+## With an AI agent {#with-an-ai-agent}
+
+An [AI agent](../mcp.md) can set up the stock for you: give it photos of the door plates and floor
+plans, a developer's table or a spreadsheet, and it writes the houses, entrances and rules, checks
+"numbers by entrance" against what the photos show, and fills in the areas with an import. Tick
+**Set up houses, entrances and premises** when you connect it (agents do not get it unless you do).
+
+The agent works as you do here, recorded in the audit log as you via MCP. An Apply that only creates
+and updates premises happens at once; an Apply that **removes** premises, and deleting a premise or an
+entrance, wait as [proposals](../mcp.md#proposals) for an admin to apply them under **Agents'
+proposals**, where you see the same Create / Update / Remove lists and the numbers by entrance.
+
 ## Who sees what
 
 | Who | Sees |
 |---|---|
 | Admins | Everything: grids with colours, lists, cards, who lives where, and with the [Property](property.md) module the owners and their documents. |
 | Residents | Their own premises in the cabinet's **My home**: house, entrance, number, floor, type, areas, rooms. |
-| The site, AI-built pages, AI agents | The `premises.stats` data item: how many premises of each type per house and in total, and their total area in m². No numbers, no occupancy. |
+| The site, AI-built pages | The `premises.stats` data item: how many premises of each type per house and in total, and their total area in m². No numbers, no occupancy. |
+| AI agents | `premises.stats`, and through the stock tools the houses, entrances, rules and premises with their numbers, floors, areas and rooms, so they can [set the stock up](#with-an-ai-agent). Never who lives where, who owns what or who voted. |
 
 `premises.stats` is kept by the system and is public by default; on **Settings → Data** you can
 change only its visibility.
