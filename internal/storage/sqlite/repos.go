@@ -25,5 +25,6 @@ func NewRepos(db DB) domain.Repos {
 		ReportCards:      ReportCards{DB: db},
 		Proposals:        Proposals{DB: db},
 		InstalledModules: InstalledModules{DB: db},
+		ServiceAccounts:  ServiceAccounts{DB: db},
 	}
 }

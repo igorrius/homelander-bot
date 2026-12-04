@@ -44,6 +44,9 @@ type API struct {
 	Proposals *domain.ProposalService
 	// Runtime runs the modules agents build; nil serves none of their pages.
 	Runtime *domain.ModuleRuntime
+	// ServiceAccounts are the outside systems that call module webhooks; nil
+	// (or no Runtime) serves no webhooks.
+	ServiceAccounts *domain.ServiceAccountService
 	// Health serves a module's metrics; nil serves none.
 	Health    telemetry.Summarizer
 	Limits    *ratelimit.Limiter // nil disables the OAuth endpoint limits
@@ -76,6 +79,7 @@ func RegisterPublic(s *Server, api API) {
 	h := handlerCtx{s, api}
 	m := s.API()
 	m.HandleFunc("GET /api/v1/site", h.site)
+	registerHooks(h)
 	m.HandleFunc("GET /api/v1/register/options", h.registerOptions)
 	m.HandleFunc("POST /api/v1/register", h.register)
 	m.HandleFunc("GET /api/v1/register/premises", h.registerPremises)

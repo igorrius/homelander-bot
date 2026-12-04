@@ -2013,6 +2013,38 @@
       "rollback": "Roll back",
       "codeOf": "Code of version {{version}}",
       "rollbackConfirm": "Install version {{version}} again? Its settings stay where the old version knows them; the module gets an upgrade event."
+    },
+    "services": {
+      "title": "Service accounts",
+      "description": "Systems in the building (a meter, an inverter) that send data to modules through their webhooks. Each has its own token and calls only the webhooks you allow.",
+      "add": "Add a service account",
+      "editTitle": "Service account",
+      "create": "Create and show the token",
+      "name": "Name",
+      "nameHint": "What it is and where: \"Meter in the switch room\".",
+      "note": "Note",
+      "hooks": "Webhooks it may call",
+      "hooksHint": "Webhooks of the installed modules.",
+      "expires": "Works until",
+      "expiresHint": "Leave empty for a token that does not expire.",
+      "token": "Token",
+      "lastUsed": "Last used",
+      "never": "Never",
+      "active": "Active",
+      "expired": "Expired",
+      "revoked": "Revoked",
+      "createdBy": "Created {{date}} by {{name}}",
+      "until": "until {{date}}",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke the token of \"{{name}}\"? The system stops being able to call webhooks at once; this cannot be undone.",
+      "noHooks": "No installed module takes webhooks yet. Ask your AI agent to build a module with a webhook, then come back here.",
+      "empty": "No service accounts yet",
+      "tokenTitle": "The token",
+      "tokenOnce": "Copy the token now: it is shown only once. If it is lost, revoke this account and create another.",
+      "copyToken": "Copy the token",
+      "howTo": "The system posts JSON to the webhook with the token:",
+      "nat": "A server without a public address (behind NAT) takes webhooks only from its own network or through a tunnel.",
+      "done": "Done"
     }
   },
   "notFound": {
@@ -2352,6 +2384,11 @@
         "created": "AI agent proposed a change",
         "applied": "Agent's proposal applied",
         "rejected": "Agent's proposal rejected"
+      },
+      "service": {
+        "created": "Service account created",
+        "updated": "Service account changed",
+        "revoked": "Service account revoked"
       }
     }
   },

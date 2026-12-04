@@ -57,7 +57,12 @@ Walk the admin through these steps. Do not skip the plan.
 - `messages`: `{"send": true}` lets it post to chats with `msg.send`. `dm` (private messages to people) is not
   supported yet: a private message is personal data and needs a purpose modules cannot declare.
 - `http`: host names it may call with `http.fetch`, exactly (`app.yasno.ua`), at most 20; https only.
-- `webhooks`: for a later version of the API; leave it out for now.
+- `webhooks`: endpoints outside systems in the building call (a meter, an inverter), each
+  `{"name": "meter", "schema": {…}}` (see Schemas), at most 20; listen to each as `webhook:<name>`. An admin
+  gives a device a service account allowed to call it; the device posts JSON to
+  `POST /api/v1/hooks/<code>/<name>` with `Authorization: Bearer <token>`. A body that does not match the schema
+  is refused before the module sees it. A body is at most 64 KiB; a service account makes at most 60 calls a
+  minute. Test it with a `webhook:<name>` event whose `data` is `{"body": {…}, "service": {"id": 1, "name": "Meter"}}`.
 - `personal_data`: must stay empty; modules never see people.
 
 ### Schemas
@@ -110,7 +115,7 @@ export function on_event(event) {
 | `schedule:<cron>` | on a cron schedule: minute hour day month weekday (`*/30 * * * *`, `0 8 * * 1-5`), in the server's time zone | `{"at", "schedule"}` |
 | `schedule:$<key>` | at the time an admin chose: `<key>` is a setting of type `time` (every day at `HH:MM`) or `schedule` (a cron); nothing while it is not set | `{"at", "schedule"}` |
 | `button` | someone pressed a button with `data` the module sent | `{"data", "user"}`: `user` is a Homelander user id, `null` for someone not registered |
-| `webhook:<name>` | a later version | |
+| `webhook:<name>` | an outside system called the webhook | `{"body", "service": {"id", "name"}}`: `body` matches the webhook's schema; `service` is the service account that called |
 
 A schedule fires once per matching minute. A minute missed while the server was down is caught up within
 an hour, once (the latest one); a new schedule starts from the minute it was installed.

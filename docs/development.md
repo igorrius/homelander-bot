@@ -160,6 +160,12 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   in `docs/examples/modules/power`. The panel's module page is
   `internal/httpapi/installed_modules.go` and `web/src/pages/admin/InstalledModulePage.tsx`; the data
   of an installed module that is off is hidden like a built-in module's (`ModuleService.InstalledOff`).
+  Outside systems reach a module through `POST /api/v1/hooks/<module>/<hook>`
+  (`internal/httpapi/service_accounts.go`, no session and no CSRF header): a service account's token
+  (`hl_svc_…`, stored as a SHA-256 in `service_accounts`, `internal/domain/service_accounts.go`) with the
+  scope `hook:<module>.<hook>`, a body checked against the manifest's webhook schema, then
+  `ModuleRuntime.Webhook` queues `webhook:<hook>` with `{body, service}`. Admins manage the accounts in
+  `web/src/pages/admin/ServiceAccountsPage.tsx`.
 - The feed (`internal/domain/feed_service.go`): a published post goes once to every chat or topic its
   labels reach (`Notifier.SendToLabels`, outbox origin `feed:<id>`), as a photo when it has an image
   (the outbox worker loads the asset at send time). The fake Telegram in `cmd/homelander` records
