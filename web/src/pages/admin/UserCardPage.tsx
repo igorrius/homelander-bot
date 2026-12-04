@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Anchor, Badge, Breadcrumbs, Button, Card, Code, Grid, Group, List, Loader, Select, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Badge, Breadcrumbs, Button, Card, Checkbox, Code, Grid, Group, List, Loader, Select, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
 import { IconGavel, IconHistory, IconHome, IconId, IconMessages, IconPencil, IconShieldLock, IconTrash } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useMe } from '../../api/public'
 import {
-  useAddResidency, useDeleteResidency, usePatchUser, useRevokeGrant, useStatuses, useUnlinkChannel, useUpdateResidency, useUserCard,
+  useAddResidency, useDeleteResidency, usePatchUser, useRevokeGrant, useSetGrantScopes, useStatuses, useUnlinkChannel, useUpdateResidency, useUserCard,
   type UserPatch,
 } from '../../api/admin'
 import type { AdminUser, Residency, UserCard } from '../../api/types'
@@ -141,6 +141,7 @@ function Channels({ card }: { card: UserCard }) {
 function Agents({ card }: { card: UserCard }) {
   const { t, i18n } = useTranslation()
   const revoke = useRevokeGrant(card.user.id)
+  const setScopes = useSetGrantScopes(card.user.id)
   const saved = useSaved()
   const grants = card.mcpGrants ?? []
   return (
@@ -152,13 +153,19 @@ function Agents({ card }: { card: UserCard }) {
         ) : (
           grants.map((g) => (
             <Group key={g.id} justify="space-between" wrap="nowrap">
-              <Stack gap={0}>
+              <Stack gap={4}>
                 <Text fw={500}>{g.clientName}</Text>
                 <Text size="sm" c="dimmed">
                   {t('admin.user.agents.connected', { at: formatDateTime(g.createdAt, i18n.language) })}
                   {' · '}
                   {g.lastUsedAt ? t('admin.user.agents.lastUsed', { at: formatDateTime(g.lastUsedAt, i18n.language) }) : t('admin.user.agents.neverUsed')}
                 </Text>
+                {/* Only what the agent has is shown: unticking narrows at once; widening needs a new consent. */}
+                {(g.scopes ?? []).map((s) => (
+                  <Checkbox key={s} size="xs" label={t(`oauth.scope.${s}`)} checked disabled={s === 'read' || setScopes.isPending}
+                    onChange={() => setScopes.mutate({ grantId: g.id, scopes: g.scopes.filter((x) => x !== s) }, { onSuccess: saved })} />
+                ))}
+                {(g.scopes ?? []).length > 1 && <Text size="xs" c="dimmed">{t('admin.user.agents.scopesHint')}</Text>}
               </Stack>
               <ConfirmButton size="xs" color="red" variant="light" loading={revoke.isPending}
                 message={t('admin.user.agents.revokeConfirm', { client: g.clientName })} onConfirm={() => revoke.mutate(g.id, { onSuccess: saved })}>
@@ -168,6 +175,7 @@ function Agents({ card }: { card: UserCard }) {
           ))
         )}
         {revoke.error && <Alert color="red">{errorText(t, revoke.error)}</Alert>}
+        {setScopes.error && <Alert color="red">{errorText(t, setScopes.error)}</Alert>}
       </Stack>
     </Card>
   )

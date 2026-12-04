@@ -186,7 +186,8 @@
         "lastUsed": "last used {{at}}",
         "neverUsed": "not used yet",
         "revoke": "Revoke",
-        "revokeConfirm": "Disconnect {{client}}? It loses access at once; connecting again needs a new approval."
+        "revokeConfirm": "Disconnect {{client}}? It loses access at once; connecting again needs a new approval.",
+        "scopesHint": "Untick to take a permission away at once. To give one back, connect the agent again."
       },
       "connect": {
         "title": "Connect an AI agent",
@@ -2077,7 +2078,8 @@
       },
       "mcp": {
         "client_authorized": "AI agent connected",
-        "client_revoked": "AI agent disconnected"
+        "client_revoked": "AI agent disconnected",
+        "scopes_changed": "AI agent's permissions changed"
       },
       "module": {
         "enabled": "Module turned on",
@@ -2189,7 +2191,7 @@
     "title": "Connect an AI agent",
     "question": "Allow {{client}} to act as you in Homelander?",
     "redirectHost": "The answer goes to {{host}}. Allow only if you started this connection yourself.",
-    "explain": "The agent will be able to read and change site data and write page drafts on your behalf. It cannot publish pages. Every action is recorded in the audit log as yours, via MCP.",
+    "explain": "The agent acts on your behalf and only within what you allow below. It cannot publish pages. Every action is recorded in the audit log as yours, via MCP.",
     "allow": "Allow",
     "login": "Log in",
     "loginFirst": "{{client}} asks to act as you in Homelander. Log in first.",
@@ -2197,6 +2199,12 @@
     "reason": {
       "not_admin": "Only an admin can connect an AI agent.",
       "mcp_off": "MCP is off for your account. Another admin (or you) can turn it on on your user card in the admin panel."
+    },
+    "scopesTitle": "Allow the agent to:",
+    "scope": {
+      "read": "Read data, pages and reports (always)",
+      "data": "Change site data and upload images",
+      "pages": "Write drafts of site pages and text pages"
     }
   },
   "cabinet": {

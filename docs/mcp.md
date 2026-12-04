@@ -28,7 +28,8 @@ it back on does not bring them back — each agent needs a new approval.
    `https://home.example.org/mcp`). No client ID or secret is needed.
 3. Claude opens a Homelander page that asks to log in (phone + code in Telegram, as usual) and then
    shows **"Allow Claude to act as you in Homelander?"** with the address the answer goes to. Check
-   that it is `claude.ai` (or `claude.com`), then press **Allow**.
+   that it is `claude.ai` (or `claude.com`), untick anything you do not want the agent to do (see
+   [Permissions](#permissions)), then press **Allow**.
 4. Ask Claude to look at the data (`data_catalog`) or to design the home page. It reads the page
    guide first, writes a draft and gives you a link like `<PUBLIC_URL>/admin/pages/12` to preview
    and publish.
@@ -50,11 +51,29 @@ ChatGPT uses the fixed callback `https://chatgpt.com/connector_platform_oauth_re
 Homelander returns the issuer (`iss`, RFC 9207) in every authorization response. *(A real ChatGPT
 connection has not been tried yet.)*
 
+## Permissions {#permissions}
+
+The consent page lists what the agent asks to do, each with a checkbox:
+
+| Permission | What the agent may do |
+|---|---|
+| Read (always) | read the data space, site and simple pages, reports and the guides |
+| Data (`data`) | create, change and delete data items and rows, set their visibility, upload images |
+| Pages (`pages`) | write drafts of the site and of simple pages (never publish) |
+
+Untick a permission to keep the agent from it; reading is always allowed. An agent that asks for
+nothing in particular (most do) asks for all three, which is what every agent could do before
+permissions existed. Agents connected before keep all three.
+
+The agent sees only the tools its permissions allow. If it calls another one anyway, it gets the
+error `insufficient_scope` naming the permission it lacks, and nothing changes.
+
 ## See and revoke connected agents
 
 The user card shows **Messengers → Connected agents**: the agent's name, when it was connected and
-last used. **Revoke** disconnects it at once (its tokens stop working); connecting again needs a new
-approval.
+last used, and its permissions. Untick a permission there to take it away at once (audited as "AI
+agent's permissions changed"); to give one back, connect the agent again and leave it ticked.
+**Revoke** disconnects it at once (its tokens stop working); connecting again needs a new approval.
 
 ## Other agents
 
@@ -156,6 +175,8 @@ and then that page wins over the default list. `data_set_value` takes `url` and 
   dynamic client registration at `/oauth/register`, tokens at `/oauth/token`, revocation at
   `/oauth/revoke`. The consent page is `/oauth/authorize` in the web app. Authorization responses
   carry `iss` (RFC 9207). The `resource` parameter may be the MCP URL or the server origin.
+- Scopes: `read`, `data`, `pages` (`scopes_supported` in both metadata documents). A request without
+  `scope` gets `read data pages`; the token answer returns the granted `scope`.
 - Access tokens last 1 hour, refresh tokens 30 days and are replaced on every use. A replaced
   refresh token that comes back more than 30 seconds later means the token chain leaked: the agent
   is disconnected. A new approval ends the tokens of the earlier one. Only hashes of codes and

@@ -34,7 +34,7 @@ func RegisterOAuth(s *Server, api API) {
 	base := strings.TrimRight(api.Cfg.PublicURL.String(), "/")
 	prm := auth.ProtectedResourceMetadataHandler(&oauthex.ProtectedResourceMetadata{
 		Resource: base + MCPPath, AuthorizationServers: []string{base}, BearerMethodsSupported: []string{"header"},
-		ResourceName: "Homelander"})
+		ResourceName: "Homelander", ScopesSupported: domain.MCPScopes})
 	s.Mount("/.well-known/oauth-protected-resource", prm)
 	s.Mount("/.well-known/oauth-protected-resource"+MCPPath, prm)
 	s.Mount("/.well-known/oauth-authorization-server", cors(http.MethodGet, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +49,7 @@ func RegisterOAuth(s *Server, api API) {
 			"code_challenge_methods_supported":           []string{"S256"},
 			"token_endpoint_auth_methods_supported":      []string{"none"},
 			"revocation_endpoint_auth_methods_supported": []string{"none"},
+			"scopes_supported":                           domain.MCPScopes,
 			// RFC 9207: every authorization response carries iss; ChatGPT then
 			// uses its stable redirect URI.
 			"authorization_response_iss_parameter_supported": true,
@@ -178,7 +179,7 @@ func (h handlerCtx) oauthToken(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Pragma", "no-cache")
 	WriteJSON(w, http.StatusOK, map[string]any{"access_token": t.Access, "token_type": "Bearer", "expires_in": t.ExpiresIn,
-		"refresh_token": t.Refresh})
+		"refresh_token": t.Refresh, "scope": t.Scope})
 }
 
 func (h handlerCtx) oauthRevoke(w http.ResponseWriter, r *http.Request) {
@@ -214,7 +215,9 @@ func (h handlerCtx) authorizeInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ru, _ := url.Parse(q.Get("redirect_uri"))
-	out := map[string]any{"clientName": c.Name, "redirectHost": ru.Host, "signedIn": false, "allowed": false}
+	// The scopes the agent asks for, for the consent screen's checkboxes (read always first and fixed).
+	out := map[string]any{"clientName": c.Name, "redirectHost": ru.Host, "signedIn": false, "allowed": false,
+		"scopes": domain.ParseScopes(q.Get("scope"))}
 	if u, ok := CurrentUser(r); ok {
 		reason := mcpReason(u)
 		out["signedIn"], out["allowed"] = true, reason == ""
@@ -247,14 +250,20 @@ func (h handlerCtx) authorize(w http.ResponseWriter, r *http.Request) {
 		CodeChallengeMethod string `json:"codeChallengeMethod"`
 		State               string `json:"state"`
 		Resource            string `json:"resource"`
-		Approve             bool   `json:"approve"`
+		Scope               string `json:"scope"`
+		// Scopes are the ones the admin left ticked; absent grants all asked for.
+		Scopes  *[]string `json:"scopes"`
+		Approve bool      `json:"approve"`
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
 		return
 	}
 	req := domain.MCPAuthRequest{ClientID: in.ClientID, RedirectURI: in.RedirectURI, Challenge: in.CodeChallenge,
-		Method: in.CodeChallengeMethod, State: in.State, Resource: in.Resource}
+		Method: in.CodeChallengeMethod, State: in.State, Resource: in.Resource, Scope: in.Scope}
+	if in.Scopes != nil {
+		req.Granted = *in.Scopes
+	}
 	// The redirect URI must belong to the client even for a denial: we never
 	// send the browser anywhere the client did not register.
 	if _, err := h.api.MCPAuth.CheckRequest(r.Context(), req); h.oauthRequestFailed(w, err) {

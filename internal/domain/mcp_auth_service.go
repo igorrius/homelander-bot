@@ -130,6 +130,14 @@ func (s *McpAuthService) Approve(ctx context.Context, u User, req MCPAuthRequest
 	if !u.MCPEnabled() {
 		return "", ErrForbidden
 	}
+	scopes := ParseScopes(req.Scope)
+	if req.Granted != nil {
+		granted := NormalizeScopes(req.Granted)
+		if !subsetOf(granted, scopes) {
+			return "", ErrInvalidRequest
+		}
+		scopes = granted
+	}
 	code := randomToken()
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		fresh, err := s.useGrant(ctx, u.ID, c.ID)
@@ -145,12 +153,25 @@ func (s *McpAuthService) Approve(ctx context.Context, u User, req MCPAuthRequest
 		if err := s.R.MCP.DeleteGrantTokens(ctx, g.ID); err != nil {
 			return err
 		}
+		// The new consent's scopes replace the old ones, wider or narrower.
+		if !slices.Equal(scopes, g.Scopes) {
+			if err := s.R.MCP.SetGrantScopes(ctx, g.ID, scopes); err != nil {
+				return err
+			}
+			if !fresh {
+				if err := s.audit(ctx, a, ActMCPScopesChanged, u.ID, map[string]any{"client": c.Name,
+					"from": ScopeString(g.Scopes), "to": ScopeString(scopes), "reason": "consent"}); err != nil {
+					return err
+				}
+			}
+		}
 		if fresh {
 			host := ""
 			if ru, err := url.Parse(req.RedirectURI); err == nil {
 				host = ru.Host
 			}
-			if err := s.audit(ctx, a, ActMCPClientAuthorized, u.ID, map[string]any{"client": c.Name, "redirectHost": host}); err != nil {
+			if err := s.audit(ctx, a, ActMCPClientAuthorized, u.ID, map[string]any{"client": c.Name, "redirectHost": host,
+				"scopes": ScopeString(scopes)}); err != nil {
 				return err
 			}
 		}
@@ -196,8 +217,9 @@ func (s *McpAuthService) activeGrant(ctx context.Context, id int64) (MCPPrincipa
 	return MCPPrincipal{User: u, Grant: g}, u.MCPEnabled(), nil
 }
 
-func (s *McpAuthService) issue(ctx context.Context, grantID int64) (MCPTokens, error) {
-	t := MCPTokens{Access: randomToken(), Refresh: randomToken(), ExpiresIn: int(MCPAccessTTL / time.Second)}
+func (s *McpAuthService) issue(ctx context.Context, g MCPGrant) (MCPTokens, error) {
+	grantID := g.ID
+	t := MCPTokens{Access: randomToken(), Refresh: randomToken(), ExpiresIn: int(MCPAccessTTL / time.Second), Scope: ScopeString(g.Scopes)}
 	now := s.Now()
 	if err := s.R.MCP.CreateToken(ctx, MCPToken{Hash: hashToken(t.Access), GrantID: grantID, Kind: MCPAccess, ExpiresAt: now.Add(MCPAccessTTL)}); err != nil {
 		return MCPTokens{}, err
@@ -240,7 +262,7 @@ func (s *McpAuthService) Exchange(ctx context.Context, code, clientID, redirectU
 		if !ok || p.Grant.ClientID != clientID {
 			return ErrInvalidGrant
 		}
-		out, err = s.issue(ctx, c.GrantID)
+		out, err = s.issue(ctx, p.Grant)
 		return err
 	})
 	return out, err
@@ -280,7 +302,7 @@ func (s *McpAuthService) Refresh(ctx context.Context, refresh, clientID string) 
 		} else if !revoked {
 			return ErrInvalidGrant
 		}
-		out, err = s.issue(ctx, t.GrantID)
+		out, err = s.issue(ctx, p.Grant)
 		return err
 	})
 	return out, err

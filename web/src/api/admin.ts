@@ -115,6 +115,16 @@ export function useRevokeGrant(userId: number) {
   })
 }
 
+/** Narrows what one of the user's agents may do (widening needs a new consent). */
+export function useSetGrantScopes(userId: number) {
+  const qc = useQueryClient()
+  return useMutation<UserCard, ApiError, { grantId: number; scopes: string[] }>({
+    mutationFn: ({ grantId, scopes }) =>
+      api<UserCard>(`/admin/users/${userId}/mcp-grants/${grantId}`, json('PATCH', { scopes })),
+    onSuccess: (card) => cardChanged(qc, card),
+  })
+}
+
 export function useUnlinkChannel(userId: number) {
   const qc = useQueryClient()
   return useMutation<UserCard, ApiError, number>({

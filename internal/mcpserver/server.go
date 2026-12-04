@@ -50,7 +50,8 @@ const instructions = `Homelander is the website and bot of one resident communit
 - Simple pages (house chat rules and other text pages at /p/<slug>) are Markdown in Homelander's own design, written with the simple_page_* tools; call simple_page_guide first.
 - Reports (poll turnout and results, project collections, ownership register, coverage) are read with report_list, report_data and report_file. To make a custom report, poster, slides or dashboard, call report_guide first (also the resource homelander://guide/report): everything you make must carry a visible "Powered by Homelander" credit with the repository link, and per-flat data never goes on public site pages.
 - You can only write drafts. An admin previews and publishes them in the admin panel; give them the admin_url you get back.
-- Everything you change is recorded in the audit log as the admin, via MCP.`
+- Everything you change is recorded in the audit log as the admin, via MCP.
+- The admin chose what you may do when connecting you: you see only the tools you are allowed. If a tool answers insufficient_scope, tell the admin which permission to tick when they connect you again.`
 
 // New returns the /mcp handler: bearer-token auth, a per-grant rate limit,
 // and the MCP Streamable HTTP transport (stateless, JSON responses).
@@ -58,18 +59,22 @@ func New(d Deps) http.Handler {
 	if d.Log == nil {
 		d.Log = slog.New(slog.DiscardHandler)
 	}
-	s := mcp.NewServer(&mcp.Implementation{Name: "homelander", Title: "Homelander", Version: "1"},
-		&mcp.ServerOptions{Instructions: instructions})
 	t := tools{d}
-	t.addData(s)
-	t.addPages(s)
-	if d.SimplePages != nil {
-		t.addSimplePages(s)
+	build := func() *mcp.Server {
+		s := mcp.NewServer(&mcp.Implementation{Name: "homelander", Title: "Homelander", Version: "1"},
+			&mcp.ServerOptions{Instructions: instructions})
+		t.addData(s)
+		t.addPages(s)
+		if d.SimplePages != nil {
+			t.addSimplePages(s)
+		}
+		if d.Reports != nil && d.Render != nil {
+			t.addReports(s)
+		}
+		return s
 	}
-	if d.Reports != nil && d.Render != nil {
-		t.addReports(s)
-	}
-	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s },
+	ss := &servers{build: build, byKey: map[string]*mcp.Server{}}
+	h := mcp.NewStreamableHTTPHandler(ss.forRequest,
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: maxBodySize})
 	verify := func(ctx context.Context, token string, _ *http.Request) (*auth.TokenInfo, error) {
 		p, err := d.Auth.Verify(ctx, token)

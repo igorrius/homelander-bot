@@ -1,8 +1,9 @@
-import { Alert, Button, Card, Group, Loader, Stack, Text } from '@mantine/core'
+import { Alert, Button, Card, Checkbox, Group, Loader, Stack, Text } from '@mantine/core'
 import { IconPlugConnected } from '@tabler/icons-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { useAuthorize, useAuthorizeInfo } from '../api/oauth'
+import { type McpScope, useAuthorize, useAuthorizeInfo } from '../api/oauth'
 import { useMe } from '../api/public'
 import { PageShell } from '../components/PageShell'
 import { errorText } from '../lib/errors'
@@ -20,9 +21,14 @@ export function OAuthAuthorizePage() {
   const me = useMe()
   const clientId = params.get('client_id') ?? ''
   const redirectUri = params.get('redirect_uri') ?? ''
+  const scope = params.get('scope') ?? ''
   const wellFormed = params.get('response_type') === 'code' && clientId !== '' && redirectUri !== ''
-  const info = useAuthorizeInfo(wellFormed ? clientId : '', redirectUri, !!me.data)
+  const info = useAuthorizeInfo(wellFormed ? clientId : '', redirectUri, scope, !!me.data)
   const authorize = useAuthorize()
+  // Scopes the admin unticked; everything the agent asked for is ticked at first.
+  const [unticked, setUnticked] = useState<McpScope[]>([])
+  const asked = info.data?.scopes ?? ['read']
+  const granted = asked.filter((s) => s === 'read' || !unticked.includes(s))
 
   const answer = (approve: boolean) =>
     authorize.mutate(
@@ -32,6 +38,8 @@ export function OAuthAuthorizePage() {
         codeChallengeMethod: params.get('code_challenge_method') ?? '',
         state: params.get('state') ?? '',
         resource: params.get('resource') ?? '',
+        scope,
+        scopes: granted,
       },
       { onSuccess: (r) => redirect.to(r.redirect) },
     )
@@ -59,7 +67,19 @@ export function OAuthAuthorizePage() {
         <Text size="lg">{t('oauth.question', { client: clientName })}</Text>
         <Text c="dimmed">{t('oauth.redirectHost', { host: redirectHost })}</Text>
         {allowed ? (
-          <Text size="sm">{t('oauth.explain')}</Text>
+          <>
+            <Text size="sm">{t('oauth.explain')}</Text>
+            <Stack gap="xs">
+              <Text size="sm" fw={600}>{t('oauth.scopesTitle')}</Text>
+              {asked.map((s) => (
+                <Checkbox key={s} label={t(`oauth.scope.${s}`)} checked={granted.includes(s)} disabled={s === 'read'}
+                  onChange={(e) => {
+                    const on = e.currentTarget.checked
+                    setUnticked((u) => (on ? u.filter((x) => x !== s) : [...u, s]))
+                  }} />
+              ))}
+            </Stack>
+          </>
         ) : (
           <Alert color="yellow">{t(`oauth.reason.${reason ?? 'not_admin'}`)}</Alert>
         )}

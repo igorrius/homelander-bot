@@ -35,6 +35,7 @@ func RegisterAdmin(s *Server, api API) {
 		"POST /api/v1/admin/users/{id}/enable":                 h.userAction(api.Users.Enable),
 		"DELETE /api/v1/admin/users/{id}/channels/{channelId}": h.unlink,
 		"DELETE /api/v1/admin/users/{id}/mcp-grants/{grantId}": h.revokeGrant,
+		"PATCH /api/v1/admin/users/{id}/mcp-grants/{grantId}":  h.setGrantScopes,
 		"POST /api/v1/admin/users/{id}/residencies":            h.addResidency,
 		"PATCH /api/v1/admin/residencies/{id}":                 h.patchResidency,
 		"DELETE /api/v1/admin/residencies/{id}":                h.deleteResidency,
@@ -294,7 +295,7 @@ func (h handlerCtx) writeCard(w http.ResponseWriter, r *http.Request, id int64, 
 			return
 		}
 		for _, g := range gs {
-			grants = append(grants, mcpGrantDTO{g.ID, g.ClientName, g.CreatedAt, g.LastUsedAt})
+			grants = append(grants, mcpGrantDTO{g.ID, g.ClientName, g.CreatedAt, g.LastUsedAt, g.Scopes})
 		}
 	}
 	WriteJSON(w, status, map[string]any{
@@ -312,27 +313,59 @@ type mcpGrantDTO struct {
 	ClientName string     `json:"clientName"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	LastUsedAt *time.Time `json:"lastUsedAt"`
+	Scopes     []string   `json:"scopes"`
 }
 
-// revokeGrant disconnects one of the user's agents.
-func (h handlerCtx) revokeGrant(w http.ResponseWriter, r *http.Request) {
+// userGrant reads the user and grant ids of the path and checks the grant is
+// one of the user's connected agents.
+func (h handlerCtx) userGrant(w http.ResponseWriter, r *http.Request) (int64, int64, bool) {
 	id, err := pathID(r, "id")
 	if err != nil {
 		h.fail(w, err)
-		return
+		return 0, 0, false
 	}
 	grantID, err := pathID(r, "grantId")
 	if err != nil {
 		h.fail(w, err)
-		return
+		return 0, 0, false
 	}
 	gs, err := h.api.MCPAuth.Grants(r.Context(), id)
 	if err != nil {
 		h.fail(w, err)
-		return
+		return 0, 0, false
 	}
 	if !slices.ContainsFunc(gs, func(g domain.MCPGrant) bool { return g.ID == grantID }) {
 		h.fail(w, domain.ErrNotFound)
+		return 0, 0, false
+	}
+	return id, grantID, true
+}
+
+// setGrantScopes narrows what one of the user's agents may do; widening needs
+// a new consent (403).
+func (h handlerCtx) setGrantScopes(w http.ResponseWriter, r *http.Request) {
+	id, grantID, ok := h.userGrant(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Scopes []string `json:"scopes"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.MCPAuth.SetScopes(r.Context(), grantID, in.Scopes, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeCard(w, r, id, http.StatusOK)
+}
+
+// revokeGrant disconnects one of the user's agents.
+func (h handlerCtx) revokeGrant(w http.ResponseWriter, r *http.Request) {
+	id, grantID, ok := h.userGrant(w, r)
+	if !ok {
 		return
 	}
 	if err := h.api.MCPAuth.Revoke(r.Context(), grantID, h.actor(r)); err != nil {

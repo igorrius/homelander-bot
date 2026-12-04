@@ -9,7 +9,13 @@ export interface AuthorizeInfo {
   allowed: boolean
   /** Why the signed-in user may not allow it. */
   reason?: 'not_admin' | 'mcp_off'
+  /** The permissions the agent asks for; read is always among them. */
+  scopes?: McpScope[]
 }
+
+/** What one connected agent may do through MCP. */
+export type McpScope = 'read' | 'data' | 'pages'
+
 
 export interface AuthorizeRequest {
   clientId: string
@@ -18,14 +24,20 @@ export interface AuthorizeRequest {
   codeChallengeMethod: string
   state: string
   resource: string
+  /** The OAuth scope string the agent sent. */
+  scope: string
+  /** The permissions the admin left ticked. */
+  scopes: McpScope[]
   approve: boolean
 }
 
-export function useAuthorizeInfo(clientId: string, redirectUri: string, signedIn: boolean) {
+export function useAuthorizeInfo(clientId: string, redirectUri: string, scope: string, signedIn: boolean) {
   return useQuery<AuthorizeInfo, ApiError>({
-    queryKey: ['oauth', 'info', clientId, redirectUri, signedIn],
+    queryKey: ['oauth', 'info', clientId, redirectUri, scope, signedIn],
     queryFn: () =>
-      api<AuthorizeInfo>(`/oauth/authorize-info?${new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri })}`),
+      api<AuthorizeInfo>(
+        `/oauth/authorize-info?${new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, scope })}`,
+      ),
     enabled: clientId !== '' && redirectUri !== '',
     retry: false,
   })
