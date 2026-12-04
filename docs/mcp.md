@@ -147,7 +147,13 @@ The agent follows the process in `module_guide`:
    installs it and turns it on; it is recorded as you in the audit log. If the agent changes the
    draft after proposing, the proposal fails and the agent proposes again.
 5. **Updates** are new drafts with a higher version, tested and proposed the same way. While an
-   update waits, the installed version keeps running.
+   update waits, the installed version keeps running. Its proposal shows the permissions the update
+   adds (or that it adds none) and the code changes line by line.
+
+A new module starts in **shadow mode**: its messages go to admins privately until you switch the mode
+off on the module's page in the panel. There you also change its settings, read its log and metrics,
+turn it off (its data is then not shown on the site or to residents) and roll back to an earlier
+version. See [Modules built by AI agents](guide/modules.md#installed).
 
 Once installed, a module acts as `module:<code>` in the audit log. Phones, e-mails, tokens and secret
 settings are masked in its log. `module_logs` and `module_metrics` let the agent see how it is doing

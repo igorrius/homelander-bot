@@ -1,0 +1,166 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, ApiError } from './client'
+import type { Visibility } from './types'
+
+/** A module an AI agent built and an admin installed. */
+export interface InstalledModule {
+  code: string
+  version: string
+  name: Record<string, string>
+  description: Record<string, string>
+  enabled: boolean
+  /** Its messages go to admins privately instead of the groups. */
+  shadow: boolean
+  failures: number
+  pausedAt: string | null
+  pauseReason: string
+  installedBy: { id: number; name: string } | null
+  installedAt: string
+  updatedAt: string
+}
+
+export type SettingType =
+  | 'text' | 'textarea' | 'localized_text' | 'number' | 'bool' | 'select' | 'multiselect' | 'time' | 'time_range'
+  | 'schedule' | 'template' | 'secret' | 'destination' | 'label' | 'data_key' | 'house' | 'entrance'
+
+/** One field of a module's settings schema. */
+export interface SettingField {
+  key: string
+  type: SettingType
+  label: Record<string, string>
+  help?: Record<string, string>
+  required?: boolean
+  min?: number
+  max?: number
+  default?: unknown
+  options?: { value: string; label: Record<string, string> }[]
+  vars?: string[]
+}
+
+export interface ModuleManifest {
+  code: string
+  version: string
+  name: Record<string, string>
+  description?: Record<string, string>
+  events?: string[]
+  publishes?: { topic: string }[]
+  data: { own?: string[]; read?: string[] }
+  http?: string[]
+  settings: { fields?: SettingField[] }
+}
+
+export interface ModuleVersion {
+  version: string
+  hash: string
+  installedBy: { id: number; name: string } | null
+  installedAt: string
+  current: boolean
+}
+
+/** Everything a module's page shows. */
+export interface InstalledModuleView {
+  module: InstalledModule
+  manifest: ModuleManifest
+  /** Saved settings without secrets. */
+  settings: Record<string, unknown>
+  /** Keys of the secrets that are set. */
+  secretsSet: string[]
+  versions: ModuleVersion[]
+  data: { key: string; kind: 'value' | 'table'; description: string; visibility: Visibility; updatedAt: string }[]
+  /** Whether the server shows metrics. */
+  metrics: boolean
+}
+
+export interface ModuleLogLine {
+  id: number
+  at: string
+  level: 'debug' | 'info' | 'warn' | 'error'
+  runId: string
+  message: string
+  attrs: Record<string, unknown>
+}
+
+/** One series of a metric in a promtop.summary/v1 document. */
+export interface MetricSeries {
+  labels?: Record<string, string>
+  last?: number
+  avg?: number
+  max?: number
+  /** Counters: the value since the start. */
+  total?: number
+  /** Histograms: the average observation. */
+  mean?: number
+  trend?: string
+}
+
+/** A promtop.summary/v1 document limited to one module. */
+export interface ModuleMetrics {
+  window?: { from: string; to: string }
+  metrics?: { name: string; kind: string; unit?: string; value?: string; help?: string; labels?: Record<string, string>; series?: MetricSeries[] }[]
+}
+
+const base = '/admin/installed-modules'
+export const qki = {
+  list: ['admin', 'installed-modules'] as const,
+  one: (code: string) => ['admin', 'installed-modules', code] as const,
+  logs: (code: string, before: number) => ['admin', 'installed-modules', code, 'logs', before] as const,
+  metrics: (code: string) => ['admin', 'installed-modules', code, 'metrics'] as const,
+  version: (code: string, v: string) => ['admin', 'installed-modules', code, 'versions', v] as const,
+}
+
+export function useInstalledModules() {
+  return useQuery({ queryKey: qki.list, queryFn: () => api<{ items: InstalledModule[] }>(base), retry: false })
+}
+
+export function useInstalledModule(code: string) {
+  return useQuery({ queryKey: qki.one(code), queryFn: () => api<InstalledModuleView>(`${base}/${code}`) })
+}
+
+export function useModuleLogs(code: string, before: number) {
+  return useQuery({
+    queryKey: qki.logs(code, before),
+    queryFn: () => api<{ items: ModuleLogLine[]; more: boolean }>(`${base}/${code}/logs?limit=100${before ? `&before=${before}` : ''}`),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useModuleMetrics(code: string, enabled: boolean) {
+  return useQuery({ queryKey: qki.metrics(code), queryFn: () => api<ModuleMetrics>(`${base}/${code}/metrics`), enabled, refetchInterval: 30_000 })
+}
+
+export function useModuleVersion(code: string, version: string | null) {
+  return useQuery({
+    queryKey: qki.version(code, version ?? ''),
+    queryFn: () => api<{ version: string; source: string; installedAt: string }>(`${base}/${code}/versions/${version}`),
+    enabled: version !== null,
+  })
+}
+
+function useModuleChange<In>(code: string, path: string, method: string) {
+  const qc = useQueryClient()
+  return useMutation<InstalledModuleView, ApiError, In>({
+    mutationFn: (body) => api<InstalledModuleView>(`${base}/${code}${path}`, { method, body: JSON.stringify(body) }),
+    onSuccess: (v) => {
+      qc.setQueryData(qki.one(code), v)
+      void qc.invalidateQueries({ queryKey: qki.list })
+      // Turning a module off hides its data.
+      void qc.invalidateQueries({ queryKey: ['admin', 'data'] })
+    },
+  })
+}
+
+/** Turns a module on or off, switches shadow mode or resumes a paused module. */
+export const useSetInstalledModule = (code: string) =>
+  useModuleChange<{ enabled?: boolean; shadow?: boolean; resume?: boolean }>(code, '', 'PUT')
+
+/** Saves settings; a secret left empty keeps its saved value. */
+export const useSaveModuleSettings = (code: string) => useModuleChange<{ settings: Record<string, unknown> }>(code, '/settings', 'PUT')
+
+/** Installs an earlier version again. */
+export const useRollbackModule = (code: string) => useModuleChange<{ version: string }>(code, '/rollback', 'POST')
+
+/** A text in the admin's language, then English, then any. */
+export function pickText(m: Record<string, string> | undefined, lang: string): string {
+  if (!m) return ''
+  return m[lang] ?? m.en ?? Object.values(m)[0] ?? ''
+}

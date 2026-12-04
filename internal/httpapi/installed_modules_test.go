@@ -1,0 +1,120 @@
+package httpapi_test
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/modrt"
+	"github.com/igorrius/homelander-bot/internal/telemetry"
+)
+
+// fakeSummary is a metrics summary with one series of two modules.
+type fakeSummary struct{}
+
+func (fakeSummary) Summary(_ context.Context, w io.Writer, _ telemetry.RenderOptions) error {
+	_, err := io.Copy(w, bytes.NewBufferString(`{"schema":"promtop.summary/v1","metrics":[
+		{"name":"homelander_module_runs_total","series":[{"labels":{"module":"power"}},{"labels":{"module":"water"}}]},
+		{"name":"module_power_flips_total","series":[{"labels":{}}]}]}`))
+	return err
+}
+
+func TestAdminInstalledModules(t *testing.T) {
+	e, tok := adminEnv(t)
+	eng, err := modrt.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := &domain.ModuleRuntime{R: e.r, Now: func() time.Time { return e.now }, Engine: eng, Data: e.api.Data, Modules: e.api.Modules,
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	e.api.Runtime, e.api.Health = rt, fakeSummary{}
+	e.rebuild()
+	m := domain.ModuleManifest{Code: "power", Version: "1.0.0", API: domain.ModuleAPI, Name: map[string]string{"en": "Power"},
+		Events: []string{"install"}, Data: domain.ModuleData{Own: []string{"power.*"}},
+		Settings: domain.ModuleSettingsSchema{Fields: []domain.ModuleSettingField{
+			{Key: "token", Type: domain.SettingSecret, Label: map[string]string{"en": "Token"}},
+			{Key: "min", Type: domain.SettingNumber, Label: map[string]string{"en": "Min"}}}}}
+	src := `export function on_event() { homelander.data.set("power.state", "on", {type: "text"}); homelander.log("info", "hi"); }`
+	if _, err := rt.Install(ctx, m, src, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	m.Version = "1.1.0"
+	if _, err := rt.Install(ctx, m, src+"\n// v2", domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.RunOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	list, _ := items(t, e.do("GET", "/api/v1/admin/installed-modules", nil, tok, ""))
+	if len(list) != 1 || list[0].(map[string]any)["shadow"] != true || list[0].(map[string]any)["version"] != "1.1.0" {
+		t.Fatalf("list = %v", list)
+	}
+	base := "/api/v1/admin/installed-modules/power"
+	r := e.do("PUT", base+"/settings", map[string]any{"settings": map[string]any{"token": "sup3r-secret", "min": 3}}, tok, "")
+	if r.Code != 200 {
+		t.Fatalf("settings = %d %s", r.Code, r.Body)
+	}
+	got := r.json()
+	if strings.Contains(r.Body.String(), "sup3r") || got["settings"].(map[string]any)["min"] != float64(3) ||
+		len(got["secretsSet"].([]any)) != 1 {
+		t.Errorf("module = %s", r.Body)
+	}
+	if vs := got["versions"].([]any); len(vs) != 2 || vs[0].(map[string]any)["current"] != true {
+		t.Errorf("versions = %v", vs)
+	}
+	if d := got["data"].([]any); len(d) != 1 || d[0].(map[string]any)["key"] != "power.state" {
+		t.Errorf("data = %v", d)
+	}
+	// An empty secret keeps the saved one.
+	e.do("PUT", base+"/settings", map[string]any{"settings": map[string]any{"token": "", "min": 4}}, tok, "")
+	if im, _ := rt.Get(ctx, "power"); !strings.Contains(string(im.Settings), "sup3r-secret") {
+		t.Errorf("settings = %s", im.Settings)
+	}
+	if r := e.do("PUT", base+"/settings", map[string]any{"settings": map[string]any{"min": "x"}}, tok, ""); r.Code != 422 && r.Code != 400 {
+		t.Errorf("bad settings = %d", r.Code)
+	}
+
+	r = e.do("PUT", base, map[string]any{"shadow": false, "enabled": false}, tok, "")
+	if mod := r.json()["module"].(map[string]any); r.Code != 200 || mod["shadow"] != false || mod["enabled"] != false {
+		t.Errorf("switch = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", base, map[string]any{}, tok, ""); r.Code != 400 {
+		t.Errorf("empty switch = %d", r.Code)
+	}
+
+	logs, _ := items(t, e.do("GET", base+"/logs?limit=10", nil, tok, ""))
+	if len(logs) == 0 {
+		t.Error("no log lines")
+	}
+	met := e.do("GET", base+"/metrics", nil, tok, "")
+	if met.Code != 200 || !strings.Contains(met.Body.String(), "module_power_flips_total") || strings.Contains(met.Body.String(), "water") {
+		t.Errorf("metrics = %d %s", met.Code, met.Body)
+	}
+	v := e.do("GET", base+"/versions/1.0.0", nil, tok, "").json()
+	if v["source"] != src {
+		t.Errorf("version = %v", v)
+	}
+	if r := e.do("GET", base+"/versions/9.9.9", nil, tok, ""); r.Code != 404 {
+		t.Errorf("missing version = %d", r.Code)
+	}
+	r = e.do("POST", base+"/rollback", map[string]any{"version": "1.0.0"}, tok, "")
+	if r.Code != 200 || r.json()["module"].(map[string]any)["version"] != "1.0.0" {
+		t.Errorf("rollback = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("POST", base+"/rollback", map[string]any{"version": "1.0.0"}, tok, ""); r.Code != 409 {
+		t.Errorf("rollback to current = %d", r.Code)
+	}
+	if r := e.do("GET", "/api/v1/admin/installed-modules/nope", nil, tok, ""); r.Code != 404 {
+		t.Errorf("missing = %d", r.Code)
+	}
+	resident := e.login(e.mkUser("+380500000011"))
+	if r := e.do("GET", "/api/v1/admin/installed-modules", nil, resident, ""); r.Code != 403 {
+		t.Errorf("resident = %d", r.Code)
+	}
+}

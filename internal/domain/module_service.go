@@ -17,6 +17,9 @@ type ModuleService struct {
 	// Installed reports whether a key lies under an installed module's
 	// prefix (see ModuleRuntime.Reserved); nil: no installed modules.
 	Installed func(key string) bool
+	// InstalledOff returns the owners (module:<code>) of installed modules
+	// that are off, whose data is hidden like a built-in module's; nil: none.
+	InstalledOff func(ctx context.Context) (map[string]bool, error)
 }
 
 func (s *ModuleService) def(code string) (ModuleDef, bool) {
@@ -191,6 +194,15 @@ func (s *ModuleService) DisabledOwners(ctx context.Context) (map[string]bool, er
 		}
 		if !on {
 			out[ModuleOwner(d.Code)] = true
+		}
+	}
+	if s.InstalledOff != nil {
+		off, err := s.InstalledOff(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for k := range off {
+			out[k] = true
 		}
 	}
 	return out, nil

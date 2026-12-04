@@ -3,7 +3,7 @@ import { IconArrowRight, IconRobot } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleInstallPreview, type Proposal, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissions, type Proposal, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -161,11 +161,58 @@ function ModuleInstall({ p }: { p: Proposal }) {
           )}
         </List>
       )}
+      {v.added && <AddedPermissions added={v.added} />}
+      {v.diff && v.diff.length > 0 && (
+        <>
+          <Text size="sm" fw={600}>{t('admin.proposals.module.diff')}</Text>
+          <Spoiler maxHeight={320} showLabel={t('admin.proposals.module.show')} hideLabel={t('admin.proposals.module.hide')}>
+            <CodeDiff lines={v.diff} />
+          </Spoiler>
+        </>
+      )}
       <Text size="sm" fw={600}>{t('admin.proposals.module.code', { count: v.lines })}</Text>
       <Spoiler maxHeight={240} showLabel={t('admin.proposals.module.show')} hideLabel={t('admin.proposals.module.hide')}>
         <Code block>{v.source}</Code>
       </Spoiler>
     </Stack>
+  )
+}
+
+/** What an update may do that the installed version may not. */
+function AddedPermissions({ added }: { added: ModulePermissions }) {
+  const { t } = useTranslation()
+  const rows: [string, string[]][] = [
+    ['listens', added.events], ['writes', added.own], ['reads', added.read], ['publishes', added.publishes],
+    ['webhooks', added.webhooks], ['http', added.http], ['settings', added.settings],
+  ]
+  const some = rows.filter(([, l]) => l.length > 0)
+  if (some.length === 0) return <Alert color="green" variant="light">{t('admin.proposals.module.noNew')}</Alert>
+  return (
+    <Alert color="orange" variant="light" title={t('admin.proposals.module.newTitle')}>
+      <List size="sm" spacing={2}>
+        {some.map(([key, list]) => (
+          <List.Item key={key}><b>{t(`admin.proposals.module.${key}`)}:</b> {list.join(', ')}</List.Item>
+        ))}
+      </List>
+    </Alert>
+  )
+}
+
+const diffColor = { '+': 'var(--mantine-color-green-light)', '-': 'var(--mantine-color-red-light)' } as const
+
+/** A line diff of the code: added lines green, removed red, skipped ones as a note. */
+function CodeDiff({ lines }: { lines: ModuleDiffLine[] }) {
+  const { t } = useTranslation()
+  return (
+    <Code block data-testid="module-diff">
+      {lines.map((l, i) =>
+        l.op === '~' ? (
+          <div key={i} style={{ opacity: 0.6 }}>{t('admin.proposals.module.skipped', { count: l.skipped ?? 0 })}</div>
+        ) : (
+          <div key={i} style={{ background: l.op === ' ' ? undefined : diffColor[l.op] }}>{`${l.op} ${l.text ?? ''}`}</div>
+        ),
+      )}
+    </Code>
   )
 }
 

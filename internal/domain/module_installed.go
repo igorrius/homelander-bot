@@ -23,6 +23,21 @@ type InstalledModule struct {
 	InstalledBy *int64
 	InstalledAt time.Time
 	UpdatedAt   time.Time
+	// Shadow sends the module's messages to admins privately instead of the
+	// groups, until an admin switches it off. New installs start in it.
+	Shadow bool
+}
+
+// ModuleVersion is a version of a module that was installed; an admin can
+// roll back to it.
+type ModuleVersion struct {
+	Code        string
+	Version     string
+	Manifest    ModuleManifest
+	Source      string
+	Hash        string
+	InstalledBy *int64
+	InstalledAt time.Time
 }
 
 // Running reports whether the module gets events: on and not paused.
@@ -104,6 +119,13 @@ type InstalledModuleRepo interface {
 	// DraftSave inserts or replaces a draft.
 	DraftSave(ctx context.Context, d ModuleDraft) error
 	DraftDelete(ctx context.Context, code string) error
+
+	// VersionSave keeps an installed version (replacing the same version).
+	VersionSave(ctx context.Context, v ModuleVersion) error
+	// VersionGet returns ErrNotFound for a version never installed.
+	VersionGet(ctx context.Context, code, version string) (ModuleVersion, error)
+	// VersionList returns a module's versions, newest install first.
+	VersionList(ctx context.Context, code string) ([]ModuleVersion, error)
 }
 
 // ModuleDraft is a module a model is building through MCP: not installed,
@@ -148,4 +170,6 @@ const (
 	ActModulePaused    = "module.paused"
 	ActModuleResumed   = "module.resumed"
 	ActModuleDraft     = "module.draft_saved"
+	ActModuleRollback  = "module.rolled_back"
+	ActModuleShadow    = "module.shadow_changed"
 )

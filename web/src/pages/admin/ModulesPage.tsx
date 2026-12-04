@@ -1,13 +1,15 @@
 import { Alert, Button, Card, Group, Loader, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
-import { IconArrowRight, IconChartBar, IconFileCertificate, IconFileText, IconGavel, IconNews, IconPuzzle, type Icon } from '@tabler/icons-react'
+import { IconArrowRight, IconChartBar, IconFileCertificate, IconFileText, IconGavel, IconNews, IconPuzzle, IconRobot, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { pickText, useInstalledModules, type InstalledModule } from '../../api/installedModules'
 import { useAdminModules } from '../../api/modules'
 import type { AdminModule } from '../../api/types'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
+import { InstalledBadges } from './InstalledModulePage'
 import { ModuleSwitch } from './ModuleSwitch'
 
 /** Modules with an admin page of their own, and their icons. */
@@ -68,6 +70,57 @@ function ModuleCard({ module: m }: { module: AdminModule }) {
   )
 }
 
+function InstalledCard({ module: m }: { module: InstalledModule }) {
+  const { t, i18n } = useTranslation()
+  return (
+    <Card withBorder padding="lg" h="100%" data-testid={`installed-${m.code}`}>
+      <Stack gap="md" flex={1}>
+        <Group justify="space-between" align="center" gap="sm">
+          <Group gap="sm" wrap="nowrap" align="center" style={{ minWidth: 0 }}>
+            <ThemeIcon variant="light" size={40} radius="md" color={m.enabled ? 'teal' : 'gray'} aria-hidden>
+              <IconRobot size={22} stroke={1.6} />
+            </ThemeIcon>
+            <Title order={3} size="h4">
+              {pickText(m.name, i18n.language) || m.code}
+            </Title>
+          </Group>
+          <InstalledBadges m={m} />
+        </Group>
+        <Text size="sm" c="dimmed" maw={620}>
+          {pickText(m.description, i18n.language)}
+        </Text>
+        <Group justify="space-between" align="center" gap="xs" mt="auto">
+          <Text size="xs" c="dimmed">
+            {t('admin.installed.versionLine', { version: m.version, date: formatDateTime(m.updatedAt, i18n.language) })}
+          </Text>
+          <Button component={Link} to={`/admin/modules/installed/${m.code}`} variant="light" size="xs" rightSection={<IconArrowRight size={14} />}>
+            {t('admin.modules.open')}
+          </Button>
+        </Group>
+      </Stack>
+    </Card>
+  )
+}
+
+/** Modules AI agents built and admins installed; nothing while there are none. */
+function InstalledModules() {
+  const { t } = useTranslation()
+  const q = useInstalledModules()
+  const list = q.data?.items ?? []
+  if (list.length === 0) return null
+  return (
+    <Stack gap="sm" mt="lg">
+      <Title order={2} size="h3">{t('admin.installed.title')}</Title>
+      <Text size="sm" c="dimmed" maw={720}>{t('admin.installed.description')}</Text>
+      <SimpleGrid type="container" cols={{ base: 1, '720px': 2 }} spacing="md" maw={1280} data-testid="installed-grid">
+        {list.map((m) => (
+          <InstalledCard key={m.code} module={m} />
+        ))}
+      </SimpleGrid>
+    </Stack>
+  )
+}
+
 /** Built-in modules: one card each with its switch and a link to its page. */
 export function ModulesPage() {
   const { t } = useTranslation()
@@ -89,6 +142,7 @@ export function ModulesPage() {
           ))}
         </SimpleGrid>
       )}
+      <InstalledModules />
     </Stack>
   )
 }

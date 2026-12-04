@@ -38,8 +38,8 @@ type ModuleOption struct {
 }
 
 // Setting types. What the module gets: a string for the text kinds, time
-// ("HH:MM"), schedule (cron), template, secret, destination (an opaque id)
-// and data_key; {lang: text} for localized_text; a number, a boolean; the
+// ("HH:MM"), schedule (cron), template, secret, destination
+// ("chat:<id>" or "chat:<id>:<topic>") and data_key; {lang: text} for localized_text; a number, a boolean; the
 // option value(s); {"from","to"} for time_range; an id for label, house and
 // entrance.
 const (
@@ -67,6 +67,8 @@ var (
 		SettingMultiselect, SettingTime, SettingTimeRange, SettingSchedule, SettingTemplate, SettingSecret,
 		SettingDestination, SettingLabel, SettingDataKey, SettingHouse, SettingEntrance}
 	settingTimeRe = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
+	// A destination is a chat, or a forum topic of one: chat:<id>[:<topic>].
+	settingDestRe = regexp.MustCompile(`^chat:[1-9][0-9]{0,18}(:[1-9][0-9]{0,18})?$`)
 )
 
 func (s ModuleSettingsSchema) check(v validation) {
@@ -217,7 +219,11 @@ func (f ModuleSettingField) value(raw json.RawMessage) (json.RawMessage, string)
 	case SettingSecret:
 		return norm, str(1000)
 	case SettingDestination:
-		return norm, str(200)
+		var d string
+		if json.Unmarshal(norm, &d) != nil || !settingDestRe.MatchString(d) {
+			return nil, "invalid"
+		}
+		return norm, ""
 	case SettingLocalizedText:
 		var m map[string]string
 		if json.Unmarshal(norm, &m) != nil {
@@ -341,4 +347,50 @@ func checkCron(expr string) error {
 		}
 	}
 	return nil
+}
+
+// Keep returns the saved settings prev limited to this schema: values of keys
+// it knows that still pass its checks. A new version of a module keeps what
+// an admin set and drops what it no longer understands.
+func (s ModuleSettingsSchema) Keep(prev json.RawMessage) json.RawMessage {
+	in := map[string]json.RawMessage{}
+	_ = json.Unmarshal(prev, &in)
+	out := map[string]json.RawMessage{}
+	for _, f := range s.Fields {
+		if val, ok := in[f.Key]; ok && string(val) != "null" {
+			if norm, reason := f.value(val); reason == "" {
+				out[f.Key] = norm
+			}
+		}
+	}
+	b, _ := json.Marshal(out)
+	return b
+}
+
+// withSecrets fills the secret fields that raw leaves out with their saved
+// values: a form never shows a secret back, so leaving it empty keeps it.
+func (s ModuleSettingsSchema) withSecrets(raw, saved json.RawMessage) json.RawMessage {
+	in := map[string]json.RawMessage{}
+	if json.Unmarshal(raw, &in) != nil {
+		return raw
+	}
+	old := map[string]json.RawMessage{}
+	_ = json.Unmarshal(saved, &old)
+	changed := false
+	for _, f := range s.Fields {
+		if f.Type != SettingSecret {
+			continue
+		}
+		if v, ok := in[f.Key]; ok && string(v) != "null" && string(v) != `""` {
+			continue
+		}
+		if v, ok := old[f.Key]; ok {
+			in[f.Key], changed = v, true
+		}
+	}
+	if !changed {
+		return raw
+	}
+	b, _ := json.Marshal(in)
+	return b
 }

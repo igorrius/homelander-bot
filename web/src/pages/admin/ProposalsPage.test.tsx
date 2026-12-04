@@ -107,4 +107,33 @@ describe('Agents’ proposals', () => {
     expect(screen.getByText(/data\.set × 2/)).toBeInTheDocument()
     expect(screen.getByText('export function on_event(e) {}')).toBeInTheDocument()
   })
+
+  it('shows an update\'s new permissions and its code change', async () => {
+    const upd = {
+      ...proposal, kind: 'module.install', target: 'module:power', summary: 'оновити модуль «Світло» з 1.0.0 до 1.1.0',
+      preview: { code: 'power', version: '1.1.0', previous: '1.0.0', name: { uk: 'Світло' }, events: ['install'], publishes: [],
+        webhooks: [], own: ['power.*'], read: ['house.address'], http: [], settings: [], source: 'b', lines: 1, hash: 'h', test: null,
+        added: { events: [], own: [], read: ['house.address'], publishes: [], webhooks: [], http: [], settings: [] },
+        diff: [{ op: '~', skipped: 4 }, { op: '-', text: 'old line' }, { op: '+', text: 'new line' }] },
+    }
+    mockApi({ ...adminRoutes, 'GET /admin/proposals/6': { body: { proposal: upd } } })
+    renderApp('/admin/proposals/6')
+    expect(await screen.findByText(uk.admin.proposals.module.newTitle)).toBeInTheDocument()
+    const diff = screen.getByTestId('module-diff')
+    expect(diff).toHaveTextContent('- old line')
+    expect(diff).toHaveTextContent('+ new line')
+    expect(diff).toHaveTextContent('рядків без змін: 4')
+  })
+
+  it('says when an update asks for nothing new', async () => {
+    const upd = {
+      ...proposal, kind: 'module.install', target: 'module:power', summary: 'оновити',
+      preview: { code: 'power', version: '1.1.0', previous: '1.0.0', name: { uk: 'Світло' }, events: [], publishes: [], webhooks: [],
+        own: [], read: [], http: [], settings: [], source: 'b', lines: 1, hash: 'h', test: null,
+        added: { events: [], own: [], read: [], publishes: [], webhooks: [], http: [], settings: [] }, diff: [] },
+    }
+    mockApi({ ...adminRoutes, 'GET /admin/proposals/7': { body: { proposal: upd } } })
+    renderApp('/admin/proposals/7')
+    expect(await screen.findByText(uk.admin.proposals.module.noNew)).toBeInTheDocument()
+  })
 })

@@ -1,0 +1,184 @@
+package domain
+
+import (
+	"slices"
+	"strings"
+)
+
+// ModulePermissions are what a manifest lets a module do, in the words an
+// admin reviews: an update lists those its old version did not have.
+type ModulePermissions struct {
+	Events    []string `json:"events"`
+	Own       []string `json:"own"`
+	Read      []string `json:"read"`
+	Publishes []string `json:"publishes"`
+	Webhooks  []string `json:"webhooks"`
+	HTTP      []string `json:"http"`
+	Settings  []string `json:"settings"`
+}
+
+func permissionsOf(m ModuleManifest) ModulePermissions {
+	p := ModulePermissions{Events: orEmpty(m.Events), Own: orEmpty(m.Data.Own), Read: orEmpty(m.Data.Read), HTTP: orEmpty(m.HTTP),
+		Publishes: []string{}, Webhooks: []string{}, Settings: []string{}}
+	for _, t := range m.Publishes {
+		p.Publishes = append(p.Publishes, t.Topic)
+	}
+	for _, w := range m.Webhooks {
+		p.Webhooks = append(p.Webhooks, w.Name)
+	}
+	for _, f := range m.Settings.Fields {
+		p.Settings = append(p.Settings, f.Key+" ("+f.Type+")")
+	}
+	return p
+}
+
+// added is what next has that prev lacks. A read pattern prev already
+// covers (house.* covers house.address) is not new.
+func (next ModulePermissions) added(prev ModulePermissions) ModulePermissions {
+	diff := func(a, b []string) []string {
+		out := []string{}
+		for _, x := range a {
+			if !slices.Contains(b, x) {
+				out = append(out, x)
+			}
+		}
+		return out
+	}
+	covered := func(a, b []string) []string {
+		out := []string{}
+		for _, x := range a {
+			if !slices.ContainsFunc(b, func(y string) bool { return coversPattern(y, x) }) {
+				out = append(out, x)
+			}
+		}
+		return out
+	}
+	return ModulePermissions{Events: diff(next.Events, prev.Events), Own: covered(next.Own, prev.Own), Read: covered(next.Read, prev.Read),
+		Publishes: diff(next.Publishes, prev.Publishes), Webhooks: diff(next.Webhooks, prev.Webhooks), HTTP: diff(next.HTTP, prev.HTTP),
+		Settings: diff(next.Settings, prev.Settings)}
+}
+
+// Empty reports whether no permission is listed.
+func (p ModulePermissions) Empty() bool {
+	return len(p.Events)+len(p.Own)+len(p.Read)+len(p.Publishes)+len(p.Webhooks)+len(p.HTTP)+len(p.Settings) == 0
+}
+
+// ModuleDiffLine is a line of a code change: Op is " " (kept), "+", "-", or
+// "~" for Skipped unchanged lines left out.
+type ModuleDiffLine struct {
+	Op      string `json:"op"`
+	Text    string `json:"text,omitempty"`
+	Skipped int    `json:"skipped,omitempty"`
+}
+
+// Diff guards: past this many changed lines on both sides the whole old and
+// new code are shown as removed and added.
+const (
+	moduleDiffCells   = 4 << 20
+	moduleDiffContext = 3
+)
+
+// lineDiff compares two sources line by line (longest common subsequence),
+// keeping a few unchanged lines around each change.
+func lineDiff(a, b string) []ModuleDiffLine {
+	x, y := strings.Split(a, "\n"), strings.Split(b, "\n")
+	pre := 0
+	for pre < len(x) && pre < len(y) && x[pre] == y[pre] {
+		pre++
+	}
+	suf := 0
+	for suf < len(x)-pre && suf < len(y)-pre && x[len(x)-1-suf] == y[len(y)-1-suf] {
+		suf++
+	}
+	mx, my := x[pre:len(x)-suf], y[pre:len(y)-suf]
+	var mid []ModuleDiffLine
+	if (len(mx)+1)*(len(my)+1) > moduleDiffCells {
+		for _, l := range mx {
+			mid = append(mid, ModuleDiffLine{Op: "-", Text: l})
+		}
+		for _, l := range my {
+			mid = append(mid, ModuleDiffLine{Op: "+", Text: l})
+		}
+	} else {
+		mid = lcsDiff(mx, my)
+	}
+	all := make([]ModuleDiffLine, 0, len(x)+len(my))
+	for _, l := range x[:pre] {
+		all = append(all, ModuleDiffLine{Op: " ", Text: l})
+	}
+	all = append(all, mid...)
+	for _, l := range x[len(x)-suf:] {
+		all = append(all, ModuleDiffLine{Op: " ", Text: l})
+	}
+	return collapse(all)
+}
+
+func lcsDiff(x, y []string) []ModuleDiffLine {
+	n, m := len(x), len(y)
+	// t[i][j]: the longest common subsequence of x[i:] and y[j:].
+	t := make([][]int32, n+1)
+	for i := range t {
+		t[i] = make([]int32, m+1)
+	}
+	for i := n - 1; i >= 0; i-- {
+		for j := m - 1; j >= 0; j-- {
+			if x[i] == y[j] {
+				t[i][j] = t[i+1][j+1] + 1
+			} else {
+				t[i][j] = max(t[i+1][j], t[i][j+1])
+			}
+		}
+	}
+	var out []ModuleDiffLine
+	i, j := 0, 0
+	for i < n && j < m {
+		switch {
+		case x[i] == y[j]:
+			out = append(out, ModuleDiffLine{Op: " ", Text: x[i]})
+			i, j = i+1, j+1
+		case t[i+1][j] >= t[i][j+1]:
+			out = append(out, ModuleDiffLine{Op: "-", Text: x[i]})
+			i++
+		default:
+			out = append(out, ModuleDiffLine{Op: "+", Text: y[j]})
+			j++
+		}
+	}
+	for ; i < n; i++ {
+		out = append(out, ModuleDiffLine{Op: "-", Text: x[i]})
+	}
+	for ; j < m; j++ {
+		out = append(out, ModuleDiffLine{Op: "+", Text: y[j]})
+	}
+	return out
+}
+
+// collapse leaves out unchanged lines farther than moduleDiffContext from a change.
+func collapse(lines []ModuleDiffLine) []ModuleDiffLine {
+	near := make([]bool, len(lines))
+	for i, l := range lines {
+		if l.Op == " " {
+			continue
+		}
+		for k := max(0, i-moduleDiffContext); k <= min(len(lines)-1, i+moduleDiffContext); k++ {
+			near[k] = true
+		}
+	}
+	out := []ModuleDiffLine{}
+	skipped := 0
+	for i, l := range lines {
+		if near[i] {
+			if skipped > 0 {
+				out = append(out, ModuleDiffLine{Op: "~", Skipped: skipped})
+				skipped = 0
+			}
+			out = append(out, l)
+			continue
+		}
+		skipped++
+	}
+	if skipped > 0 {
+		out = append(out, ModuleDiffLine{Op: "~", Skipped: skipped})
+	}
+	return out
+}

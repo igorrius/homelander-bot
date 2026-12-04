@@ -1,0 +1,109 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { InstalledModule, InstalledModuleView } from '../../api/installedModules'
+import { i18n } from '../../i18n'
+import uk from '../../locales/uk.json'
+import { callsTo, mockApi } from '../../test/api'
+import { adminRoutes } from '../../test/fixtures'
+import { renderApp } from '../../test/render'
+
+function installed(over: Partial<InstalledModule> = {}): InstalledModule {
+  return {
+    code: 'power', version: '1.1.0', name: { uk: 'Світло', en: 'Power' }, description: { uk: 'Журнал відключень' }, enabled: true,
+    shadow: true, failures: 0, pausedAt: null, pauseReason: '', installedBy: null, installedAt: '2026-12-04T10:00:00Z',
+    updatedAt: '2026-12-04T10:00:00Z', ...over,
+  }
+}
+
+function view(over: Partial<InstalledModule> = {}): InstalledModuleView {
+  return {
+    module: installed(over),
+    manifest: {
+      code: 'power', version: '1.1.0', name: { uk: 'Світло' }, data: { own: ['power.*'] },
+      settings: { fields: [
+        { key: 'token', type: 'secret', label: { uk: 'Токен' } },
+        { key: 'min', type: 'number', label: { uk: 'Мінімум' } },
+        { key: 'to', type: 'destination', label: { uk: 'Куди писати' } },
+      ] },
+    },
+    settings: { min: 5, to: 'chat:3' },
+    secretsSet: ['token'],
+    versions: [
+      { version: '1.1.0', hash: 'b', installedBy: null, installedAt: '2026-12-04T10:00:00Z', current: true },
+      { version: '1.0.0', hash: 'a', installedBy: null, installedAt: '2026-12-03T10:00:00Z', current: false },
+    ],
+    data: [{ key: 'power.state', kind: 'value', description: '', visibility: 'public', updatedAt: '2026-12-04T10:00:00Z' }],
+    metrics: true,
+  }
+}
+
+const chats = [{ id: 3, title: 'Будинок 1', state: 'accepted', topics: [{ id: 9, title: 'Світло', gone: false }] }]
+
+describe('InstalledModulePage', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+
+  it('lists installed modules on the modules page with their state', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/installed-modules': { body: { items: [installed()] } } })
+    renderApp('/admin/modules')
+    const card = await screen.findByTestId('installed-power')
+    expect(within(card).getByText('Світло')).toBeInTheDocument()
+    expect(within(card).getByText(uk.admin.installed.shadow)).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: uk.admin.modules.open })).toHaveAttribute('href', '/admin/modules/installed/power')
+  })
+
+  it('saves settings from the schema, an empty secret kept', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/chats': { body: chats },
+      'GET /admin/installed-modules/power': { body: view() },
+      'PUT /admin/installed-modules/power/settings': { body: view() },
+    })
+    const { user } = renderApp('/admin/modules/installed/power')
+    expect(await screen.findByLabelText(uk.admin.installed.shadowLabel, { exact: false })).toBeChecked()
+    expect(screen.getByPlaceholderText(uk.admin.installed.secretSet)).toHaveValue('')
+    const min = screen.getByLabelText('Мінімум')
+    await user.clear(min)
+    await user.type(min, '7')
+    await user.click(screen.getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power/settings')[0]?.body).toEqual({ settings: { min: 7, to: 'chat:3' } }))
+  })
+
+  it('switches shadow mode off', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/installed-modules/power': { body: view() },
+      'PUT /admin/installed-modules/power': { body: view({ shadow: false }) },
+    })
+    const { user } = renderApp('/admin/modules/installed/power')
+    await user.click(await screen.findByLabelText(uk.admin.installed.shadowLabel, { exact: false }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power')[0]?.body).toEqual({ shadow: false }))
+  })
+
+  it('rolls back to an earlier version after a confirmation', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/installed-modules/power': { body: view() },
+      'POST /admin/installed-modules/power/rollback': { body: view({ version: '1.0.0' }) },
+    })
+    const { user } = renderApp('/admin/modules/installed/power?tab=versions')
+    const row = await screen.findByTestId('version-1.0.0')
+    expect(within(screen.getByTestId('version-1.1.0')).queryByRole('button', { name: uk.admin.installed.rollback })).not.toBeInTheDocument()
+    await user.click(within(row).getByRole('button', { name: uk.admin.installed.rollback }))
+    await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/installed-modules/power/rollback')[0]?.body).toEqual({ version: '1.0.0' }))
+  })
+
+  it('shows the log and the module data', async () => {
+    mockApi({
+      ...adminRoutes,
+      'GET /admin/installed-modules/power': { body: view() },
+      'GET /admin/installed-modules/power/logs': { body: { items: [{ id: 1, at: '2026-12-04T10:00:00Z', level: 'error', runId: 'abcdef123', message: 'boom', attrs: {} }], more: false } },
+    })
+    const { user } = renderApp('/admin/modules/installed/power?tab=log')
+    expect(await screen.findByText('boom')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: uk.admin.installed.tabs.data }))
+    expect(await screen.findByRole('link', { name: 'power.state' })).toHaveAttribute('href', '/admin/data/power.state')
+  })
+})

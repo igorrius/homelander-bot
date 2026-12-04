@@ -1,0 +1,287 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/telemetry"
+)
+
+// registerInstalledModules adds the panel's routes for modules agents built
+// and admins installed: state, settings, log, metrics, data and versions.
+func registerInstalledModules(h handlerCtx, routes map[string]http.HandlerFunc) {
+	if h.api.Runtime == nil {
+		return
+	}
+	routes["GET /api/v1/admin/installed-modules"] = h.listInstalled
+	routes["GET /api/v1/admin/installed-modules/{code}"] = h.getInstalled
+	routes["PUT /api/v1/admin/installed-modules/{code}"] = h.setInstalled
+	routes["PUT /api/v1/admin/installed-modules/{code}/settings"] = h.saveInstalledSettings
+	routes["GET /api/v1/admin/installed-modules/{code}/logs"] = h.installedLogs
+	routes["GET /api/v1/admin/installed-modules/{code}/metrics"] = h.installedMetrics
+	routes["GET /api/v1/admin/installed-modules/{code}/versions/{version}"] = h.installedVersion
+	routes["POST /api/v1/admin/installed-modules/{code}/rollback"] = h.rollbackInstalled
+}
+
+type installedDTO struct {
+	Code        string            `json:"code"`
+	Version     string            `json:"version"`
+	Name        map[string]string `json:"name"`
+	Description map[string]string `json:"description"`
+	Enabled     bool              `json:"enabled"`
+	Shadow      bool              `json:"shadow"`
+	Failures    int               `json:"failures"`
+	PausedAt    *time.Time        `json:"pausedAt"`
+	PauseReason string            `json:"pauseReason"`
+	InstalledBy *userRef          `json:"installedBy"`
+	InstalledAt time.Time         `json:"installedAt"`
+	UpdatedAt   time.Time         `json:"updatedAt"`
+}
+
+func (n *namer) toInstalled(r *http.Request, m domain.InstalledModule) installedDTO {
+	desc := m.Manifest.Description
+	if desc == nil {
+		desc = map[string]string{}
+	}
+	return installedDTO{Code: m.Code, Version: m.Version, Name: m.Manifest.Name, Description: desc, Enabled: m.Enabled,
+		Shadow: m.Shadow, Failures: m.Failures, PausedAt: m.PausedAt, PauseReason: m.PauseReason,
+		InstalledBy: n.ref(r.Context(), m.InstalledBy), InstalledAt: m.InstalledAt, UpdatedAt: m.UpdatedAt}
+}
+
+type moduleVersionDTO struct {
+	Version     string    `json:"version"`
+	Hash        string    `json:"hash"`
+	InstalledBy *userRef  `json:"installedBy"`
+	InstalledAt time.Time `json:"installedAt"`
+	Current     bool      `json:"current"`
+}
+
+type moduleDataDTO struct {
+	Key         string            `json:"key"`
+	Kind        domain.DataKind   `json:"kind"`
+	Description string            `json:"description"`
+	Visibility  domain.Visibility `json:"visibility"`
+	UpdatedAt   time.Time         `json:"updatedAt"`
+}
+
+// settingsView is what the panel shows of a module's settings: secrets are
+// never sent back, only whether one is set.
+func settingsView(m domain.InstalledModule) (map[string]json.RawMessage, []string) {
+	s := map[string]json.RawMessage{}
+	_ = json.Unmarshal(m.Settings, &s)
+	set := []string{}
+	for _, f := range m.Manifest.Settings.Fields {
+		if f.Type != domain.SettingSecret {
+			continue
+		}
+		if v, ok := s[f.Key]; ok && string(v) != "null" && string(v) != `""` {
+			set = append(set, f.Key)
+		}
+		delete(s, f.Key)
+	}
+	return s, set
+}
+
+func (h handlerCtx) listInstalled(w http.ResponseWriter, r *http.Request) {
+	list, err := h.api.Runtime.List(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out := make([]installedDTO, 0, len(list))
+	for _, m := range list {
+		out = append(out, n.toInstalled(r, m))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": out})
+}
+
+func (h handlerCtx) getInstalled(w http.ResponseWriter, r *http.Request) {
+	h.writeInstalled(w, r, r.PathValue("code"))
+}
+
+// writeInstalled answers with everything the module's page shows.
+func (h handlerCtx) writeInstalled(w http.ResponseWriter, r *http.Request, code string) {
+	ctx := r.Context()
+	m, err := h.api.Runtime.Get(ctx, code)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	versions, err := h.api.Runtime.Versions(ctx, code)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	items, err := h.api.Data.List(ctx)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := newNamer(ctx, h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	vs := make([]moduleVersionDTO, 0, len(versions))
+	for _, v := range versions {
+		vs = append(vs, moduleVersionDTO{Version: v.Version, Hash: v.Hash, InstalledBy: n.ref(ctx, v.InstalledBy),
+			InstalledAt: v.InstalledAt, Current: v.Version == m.Version})
+	}
+	owner := domain.ModuleOwner(code)
+	data := []moduleDataDTO{}
+	for _, it := range items {
+		if it.Owner == owner {
+			data = append(data, moduleDataDTO{Key: it.Key, Kind: it.Kind, Description: it.Description, Visibility: it.Visibility, UpdatedAt: it.UpdatedAt})
+		}
+	}
+	settings, secrets := settingsView(m)
+	WriteJSON(w, http.StatusOK, map[string]any{"module": n.toInstalled(r, m), "manifest": m.Manifest,
+		"settings": settings, "secretsSet": secrets, "versions": vs, "data": data,
+		"metrics": h.api.Health != nil})
+}
+
+func (h handlerCtx) setInstalled(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Enabled *bool `json:"enabled"`
+		Shadow  *bool `json:"shadow"`
+		Resume  bool  `json:"resume"`
+	}
+	if err := decode(r, &in); err != nil || (in.Enabled == nil && in.Shadow == nil && !in.Resume) {
+		h.fail(w, errBadRequest)
+		return
+	}
+	ctx, code, a := r.Context(), r.PathValue("code"), h.actor(r)
+	if in.Enabled != nil {
+		if _, err := h.api.Runtime.SetEnabled(ctx, code, *in.Enabled, a); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
+	if in.Shadow != nil {
+		if _, err := h.api.Runtime.SetShadow(ctx, code, *in.Shadow, a); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
+	if in.Resume {
+		if _, err := h.api.Runtime.Resume(ctx, code, a); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
+	h.writeInstalled(w, r, code)
+}
+
+func (h handlerCtx) saveInstalledSettings(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Settings json.RawMessage `json:"settings"`
+	}
+	if err := decode(r, &in); err != nil || len(in.Settings) == 0 {
+		h.fail(w, errBadRequest)
+		return
+	}
+	code := r.PathValue("code")
+	if _, err := h.api.Runtime.SaveSettings(r.Context(), code, in.Settings, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeInstalled(w, r, code)
+}
+
+type moduleLogDTO struct {
+	ID      int64           `json:"id"`
+	At      time.Time       `json:"at"`
+	Level   string          `json:"level"`
+	RunID   string          `json:"runId"`
+	Message string          `json:"message"`
+	Attrs   json.RawMessage `json:"attrs"`
+}
+
+func (h handlerCtx) installedLogs(w http.ResponseWriter, r *http.Request) {
+	ctx, code := r.Context(), r.PathValue("code")
+	if _, err := h.api.Runtime.Get(ctx, code); err != nil {
+		h.fail(w, err)
+		return
+	}
+	q := r.URL.Query()
+	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	lines, err := h.api.Runtime.Logs(ctx, code, before, limit)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out := make([]moduleLogDTO, 0, len(lines))
+	for _, l := range lines {
+		attrs := l.Attrs
+		if len(attrs) == 0 {
+			attrs = json.RawMessage("{}")
+		}
+		out = append(out, moduleLogDTO{ID: l.ID, At: l.At, Level: l.Level, RunID: l.RunID, Message: l.Message, Attrs: attrs})
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "more": len(lines) == limit})
+}
+
+// installedMetrics is the module's part of the metrics summary: kept in
+// memory over the last minutes, no history.
+func (h handlerCtx) installedMetrics(w http.ResponseWriter, r *http.Request) {
+	ctx, code := r.Context(), r.PathValue("code")
+	if _, err := h.api.Runtime.Get(ctx, code); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if h.api.Health == nil {
+		h.fail(w, domain.ErrNotFound)
+		return
+	}
+	doc, err := telemetry.ModuleSummary(ctx, h.api.Health, code)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, doc)
+}
+
+func (h handlerCtx) installedVersion(w http.ResponseWriter, r *http.Request) {
+	ctx, code, version := r.Context(), r.PathValue("code"), r.PathValue("version")
+	versions, err := h.api.Runtime.Versions(ctx, code)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	for _, v := range versions {
+		if v.Version == version {
+			WriteJSON(w, http.StatusOK, map[string]any{"version": v.Version, "manifest": v.Manifest, "source": v.Source,
+				"installedAt": v.InstalledAt})
+			return
+		}
+	}
+	h.fail(w, domain.ErrNotFound)
+}
+
+func (h handlerCtx) rollbackInstalled(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Version string `json:"version"`
+	}
+	if err := decode(r, &in); err != nil || in.Version == "" {
+		h.fail(w, errBadRequest)
+		return
+	}
+	code := r.PathValue("code")
+	if _, err := h.api.Runtime.Rollback(r.Context(), code, in.Version, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeInstalled(w, r, code)
+}
