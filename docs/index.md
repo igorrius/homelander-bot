@@ -26,7 +26,7 @@ hero:
 features:
   - icon: 🪪
     title: Verified residents
-    details: People register with their phone and apartment; an admin approves them, and the bot links their Telegram account. Logins are one-time codes in Telegram, no passwords.
+    details: People register with their phone and apartment; an admin approves them, and the bot links their Telegram account. Logins are one-time codes in Telegram, no passwords. Personal data is used by consent, with a privacy policy made for you.
   - icon: 💬
     title: Chats and labels
     details: The bot keeps a list of the groups, forums and topics it is in. You hang labels on them and send to a label, not to a chat ID. New chats start muted.
@@ -47,7 +47,7 @@ features:
     details: Houses, entrances and floors from a few rules, areas, owners with shares and documents an admin checks, and an export for an audit.
   - icon: 📊
     title: Reports
-    details: A poll, a project, the register or who is in Homelander as a PDF, a card for the chats and a CSV — entrances ranked, flats on a grid where the rules allow. Custom reports are made by your AI model through MCP.
+    details: A poll, a project, the register or who is in Homelander as a PDF, a card for the chats and the people on a label, and a CSV — entrances ranked, flats on a grid where the rules allow. Custom reports are made by your AI model through MCP.
   - icon: 🛟
     title: Easy to run and keep safe
     details: One Docker image for amd64 and arm64 (a Raspberry Pi will do), or Railway. Encrypted daily backups to disk, S3 or Telegram.
