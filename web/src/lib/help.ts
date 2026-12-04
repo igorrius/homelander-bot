@@ -52,6 +52,7 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/proposals', page: 'mcp', anchor: 'proposals' },
   { path: '/admin/proposals/:id', page: 'mcp', anchor: 'proposals' },
   { path: '/admin/modules', page: 'guide/modules' },
+  { path: '/admin/modules/installed/:code', page: 'guide/modules', anchor: 'installed' },
   { path: '/admin/modules/feed', page: 'guide/modules', anchor: 'feed' },
   { path: '/admin/modules/feed/posts/:id', page: 'guide/modules', anchor: 'feed' },
   { path: '/admin/modules/pages/settings', page: 'guide/modules', anchor: 'chat-rules' },
