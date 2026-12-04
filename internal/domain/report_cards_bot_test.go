@@ -117,7 +117,7 @@ func TestReportBotPost(t *testing.T) {
 	}
 	ask := c.msgr.delivered()[sent]
 	if ask.To.ChatID != "9013" || !strings.Contains(ask.Msg.Text, "<b>Cameras</b>") ||
-		!strings.Contains(ask.Msg.Text, "Post the report card to 1 chat:\n• yard") || btn(ask.Msg.Keyboard, "📌 Post and pin") == "" ||
+		!strings.Contains(ask.Msg.Text, "Send the report card to:\n• yard\n\n") || btn(ask.Msg.Keyboard, "📌 Post and pin") == "" ||
 		btn(ask.Msg.Keyboard, "Cancel") != "rep:x:project:"+projID {
 		t.Fatalf("ask:\n%s", rendered(ask.Msg.Text, ask.Msg.Keyboard))
 	}
@@ -125,7 +125,7 @@ func TestReportBotPost(t *testing.T) {
 		t.Fatalf("cancel = %+v", r)
 	}
 	r := c.pressReport("9013", btn(ask.Msg.Keyboard, "📌 Post and pin"))
-	if r.Text != "📣 The report card is posted to 1 chat." || len(r.Keyboard) != 0 {
+	if r.Text != "📣 The report card is sent to 1 place." || len(r.Keyboard) != 0 {
 		t.Fatalf("posted = %+v", r)
 	}
 	c.clock.Advance(5 * time.Second)
@@ -137,7 +137,7 @@ func TestReportBotPost(t *testing.T) {
 	// Asking again says the card is there and will be replaced; posting replaces it.
 	sent = len(c.msgr.delivered())
 	c.pressReport("9013", "rep:p:project:"+projID)
-	if ask := c.msgr.delivered()[sent]; !strings.Contains(ask.Msg.Text, "1 chat has this report&#39;s card already: it will be replaced.") {
+	if ask := c.msgr.delivered()[sent]; !strings.Contains(ask.Msg.Text, "1 of them has this report&#39;s card already: it will be replaced.") {
 		t.Fatalf("ask again:\n%s", ask.Msg.Text)
 	}
 	if r := c.pressReport("9013", "rep:a:project:"+projID+":ok"); !strings.Contains(r.Text, "In 1 of them it replaced the old card.") {
@@ -220,5 +220,35 @@ func TestReportBotHome(t *testing.T) {
 	}
 	if ok, _ := c.cards.OnStart(ctx, "telegram", "9021", "9021", "homework"); ok {
 		t.Fatal("another payload was taken")
+	}
+}
+
+// The bot's confirm step counts the people a label reaches, without their names, and the card goes to them too.
+func TestReportBotPostToPeople(t *testing.T) {
+	c := newCardEnv(t)
+	c.bind(c.residents, domain.LabelTarget{Type: domain.TargetUser, ID: c.res.ID})
+	c.drain(c.w)
+	projID := strconv.FormatInt(c.pr.ID, 10)
+
+	sent := len(c.msgr.delivered())
+	c.pressReport("9013", "rep:p:project:"+projID)
+	ask := c.msgr.delivered()[sent]
+	if !strings.Contains(ask.Msg.Text, "Send the report card to:\n• yard\n• 👤 1 person, privately in the bot\n") ||
+		strings.Contains(ask.Msg.Text, c.res.FirstName) {
+		t.Fatalf("ask:\n%s", ask.Msg.Text)
+	}
+	if r := c.pressReport("9013", btn(ask.Msg.Keyboard, "📣 Post")); r.Text != "📣 The report card is sent to 2 places." {
+		t.Fatalf("posted = %+v", r)
+	}
+	c.clock.Advance(5 * time.Second)
+	c.drain(c.w)
+	var toRes int
+	for _, s := range c.msgr.delivered() {
+		if s.To.ChatID == "9021" && s.Msg.Image != nil && !s.Msg.Pin {
+			toRes++
+		}
+	}
+	if toRes != 1 || len(c.photos()) != 1 {
+		t.Fatalf("cards to the resident = %d, to the chat = %d", toRes, len(c.photos()))
 	}
 }

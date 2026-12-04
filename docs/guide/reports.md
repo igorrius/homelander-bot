@@ -236,8 +236,10 @@ is next to the downloads on every report panel: the poll's and the project's **R
   (the site's language), not the poster's.
 - **Where it goes.** A poll's card goes to the chats and topics of the poll's labels, a project's to
   its **Announce to** labels. For the register and coverage reports the dialog asks for the labels.
-  People who carry a label get nothing: cards are for chats and topics, and only those where
-  **Bot writes here** is on. The dialog lists the chats it will reach before you press **Post**.
+  A label reaches chats and topics where **Bot writes here** is on, and the people who carry it,
+  privately in the bot, like a Feed post: a label on your admins sends the card to every admin, no
+  group needed. The dialog lists the chats and counts the people (without names) before you press
+  **Post**.
 - **The card** is the picture with a short caption — the title and one line of numbers — and one
   button:
 
@@ -254,8 +256,8 @@ is next to the downloads on every report panel: the poll's and the project's **R
   a second one. When Telegram refuses the edit (the card was deleted, or Telegram no longer lets the
   bot edit it), a new card is posted and remembered instead. A chat the labels no longer reach keeps
   its old card.
-- **Pin the card** pins it silently, without a notification. A card pinned earlier stays pinned when
-  you post again without the switch.
+- **Pin the card** pins it silently, without a notification, in chats and topics; a person's copy is
+  never pinned. A card pinned earlier stays pinned when you post again without the switch.
 - **Who may post:** admins every report; a project's card also its team members with **Project** —
   in the cabinet, from the team's **Report** dialog — including after the project is Done or
   Cancelled (its final report). A draft has nothing to post.
@@ -285,9 +287,9 @@ closed download from the admin panel. While the server draws another report the 
 again in a minute.
 
 Admins (for a poll with labels), and a project's team with **Project** (for a project with labels),
-also get **📣 Post report to chats**. The bot asks first in a new message — the chats it will reach,
-whether the card replaces one already there — with **📣 Post**, **📌 Post and pin** and **Cancel**,
-and says how it went: "📣 The report card is posted to 2 chats."
+also get **📣 Post report to chats**. The bot asks first in a new message — the chats it will reach and
+how many people, whether the card replaces one already there — with **📣 Post**, **📌 Post and pin** and **Cancel**,
+and says how it went: "📣 The report card is sent to 2 places."
 
 ## Custom reports with an AI model {#ai}
 

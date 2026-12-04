@@ -272,11 +272,19 @@ func (s *ReportCards) askPost(ctx context.Context, messenger, chatID string, u U
 		return ButtonReply{}, err
 	}
 	names := make([]string, 0, len(pv.Places))
+	people := 0
 	for _, p := range pv.Places {
+		if p.User != 0 {
+			people++ // counted, not named: whoever posts may not see people's names
+			continue
+		}
 		names = append(names, "• "+esc(p.Title))
 	}
+	if people > 0 {
+		names = append(names, "• "+esc(s.I18n.T(loc, "reports.bot.postPeople", map[string]any{"N": people}, people)))
+	}
 	lines := []string{cardEmoji[b.Kind] + " <b>" + esc(cut(sub.title, captionTitle)) + "</b>", "",
-		esc(s.I18n.T(loc, "reports.bot.postAsk", map[string]any{"N": len(pv.Places)}, len(pv.Places))), strings.Join(names, "\n")}
+		esc(s.t(loc, "reports.bot.postAsk", nil)), strings.Join(names, "\n")}
 	if pv.Cards > 0 {
 		lines = append(lines, "", esc(s.I18n.T(loc, "reports.bot.replaces", map[string]any{"N": pv.Cards}, pv.Cards)))
 	}

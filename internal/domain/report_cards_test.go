@@ -361,3 +361,64 @@ func TestReportCardsCaption(t *testing.T) {
 		t.Errorf("caption of %d runes", len([]rune(m.Text)))
 	}
 }
+
+// A label on people reaches them privately, like a Feed post: an "admins" label needs no Telegram group.
+func TestReportCardsReachPeople(t *testing.T) {
+	c := newCardEnv(t)
+	c.drain(c.w)
+	admins := c.mkLabel("admins")
+	c.bind(admins, domain.LabelTarget{Type: domain.TargetUser, ID: c.lead.ID}, domain.LabelTarget{Type: domain.TargetUser, ID: c.money.ID})
+	origin := domain.ReportCardOrigin(domain.ReportCoverage, 0)
+
+	pv, err := c.cards.Preview(ctx, domain.ReportCoverage, 0, []int64{admins.ID, c.residents.ID}, c.admin)
+	if err != nil || len(pv.Places) != 3 {
+		t.Fatalf("preview = %+v, %v; want the chat and two people", pv, err)
+	}
+	people := map[int64]bool{}
+	for _, p := range pv.Places {
+		if p.User != 0 {
+			people[p.User] = p.Title == ""
+		}
+	}
+	if len(people) != 2 || !people[c.lead.ID] || !people[c.money.ID] {
+		t.Fatalf("people = %+v, want both, without a title", people)
+	}
+
+	res, err := c.post(domain.ReportCoverage, 0, true, c.admin, admins.ID)
+	if err != nil || res != (domain.CardPosted{Chats: 2}) {
+		t.Fatalf("post = %+v, %v", res, err)
+	}
+	c.clock.Advance(5 * time.Second)
+	c.drain(c.w)
+	got := map[string]sentTo{}
+	for _, s := range c.msgr.delivered() {
+		if s.Msg.Image != nil {
+			got[s.To.ChatID] = s
+		}
+	}
+	if len(got) != 2 || got["9013"].Msg.Image == nil || got["9011"].Msg.Image == nil || got["9013"].Msg.Pin || len(c.photos()) != 0 {
+		t.Fatalf("cards = %+v, want one unpinned card to each person and none to the chat", got)
+	}
+	if pins := c.activePins(origin); len(pins) != 0 {
+		t.Fatalf("pins = %+v, want none in private chats", pins)
+	}
+	if cs := c.cardsOf(origin); len(cs) != 2 {
+		t.Fatalf("recorded = %+v", cs)
+	}
+	var rows int
+	c.must(c.db.QueryRow(`SELECT count(*) FROM outbox WHERE origin = ? AND user_id = ?`, origin, c.lead.ID).Scan(&rows))
+	if rows != 1 {
+		t.Fatalf("outbox rows for the person = %d, want 1 marked with their user", rows)
+	}
+
+	// Again: the people's cards are edited in place.
+	res, err = c.post(domain.ReportCoverage, 0, false, c.admin, admins.ID)
+	if err != nil || res != (domain.CardPosted{Chats: 2, Replaced: 2}) {
+		t.Fatalf("repost = %+v, %v", res, err)
+	}
+	c.clock.Advance(5 * time.Second)
+	c.drain(c.w)
+	if ed := c.msgr.mediaEditsMade(); len(ed) != 2 {
+		t.Fatalf("media edits = %+v", ed)
+	}
+}

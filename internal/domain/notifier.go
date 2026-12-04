@@ -177,17 +177,19 @@ func (n *Notifier) SendToLabelChats(ctx context.Context, labelIDs []int64, m Out
 	return ids, nil
 }
 
-// ChatPlace is a chat or forum topic a label reaches, with its name as admins see it.
+// ChatPlace is a chat, forum topic or person a label reaches. A chat or topic has its name as admins see it; a
+// person (User set) has no title, since whoever posts may not see people's names.
 type ChatPlace struct {
 	Messenger string
 	To        Destination
 	LabelID   int64 // the first of the labels that reaches it
 	Title     string
+	User      int64 // the person a private message goes to; 0 for chats and topics
 }
 
-// LabelChatPlaces returns the accepted chats and topics carrying any of the labels, once each, in label order:
-// the places SendToLabelChats queues for.
-func (n *Notifier) LabelChatPlaces(ctx context.Context, labelIDs []int64) ([]ChatPlace, error) {
+// LabelPlaces returns the accepted chats and topics and the reachable people carrying any of the labels, once
+// each, in label order: the places SendToLabels queues for.
+func (n *Notifier) LabelPlaces(ctx context.Context, labelIDs []int64) ([]ChatPlace, error) {
 	var out []ChatPlace
 	seen := map[destination]bool{}
 	for _, labelID := range labelIDs {
@@ -196,9 +198,6 @@ func (n *Notifier) LabelChatPlaces(ctx context.Context, labelIDs []int64) ([]Cha
 			return nil, err
 		}
 		for _, t := range targets {
-			if t.Type == TargetUser {
-				continue
-			}
 			d, ok, err := n.target(ctx, t)
 			if err != nil {
 				return nil, err
@@ -207,6 +206,10 @@ func (n *Notifier) LabelChatPlaces(ctx context.Context, labelIDs []int64) ([]Cha
 				continue
 			}
 			seen[d] = true
+			if d.user != 0 {
+				out = append(out, ChatPlace{Messenger: d.messenger, To: d.to, LabelID: labelID, User: d.user})
+				continue
+			}
 			title, err := n.placeTitle(ctx, t)
 			if err != nil {
 				return nil, err
@@ -237,10 +240,14 @@ func (n *Notifier) placeTitle(ctx context.Context, t LabelTarget) (string, error
 	return ch.Title, nil
 }
 
-// QueueAt queues m for one chat place (from LabelChatPlaces) and returns the row's id.
+// QueueAt queues m for one place (from LabelPlaces) and returns the row's id.
 func (n *Notifier) QueueAt(ctx context.Context, p ChatPlace, m OutMessage, origin string) (int64, error) {
 	labelID := p.LabelID
-	return n.add(ctx, destination{p.Messenger, p.To, 0}, m, origin, &labelID, nil)
+	var userID *int64
+	if p.User != 0 {
+		userID = &p.User
+	}
+	return n.add(ctx, destination{p.Messenger, p.To, p.User}, m, origin, &labelID, userID)
 }
 
 // SendPrivate queues m for a person's private chat with the bot, also for
