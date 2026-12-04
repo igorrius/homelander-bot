@@ -160,7 +160,9 @@ func (e *Engine) Load(ctx context.Context, source string, host Host, out Output,
 	run, cancel := context.WithCancel(context.Background())
 	i := &Instance{cancel: cancel, host: host, limits: l, callCtx: ctx}
 	var timedOut atomic.Bool
-	timer := time.AfterFunc(l.Timeout, func() { timedOut.Store(true); cancel() })
+	// The time limit counts the module's own code: making the runtime and
+	// the prelude is the core's time, and slow on a busy machine.
+	timer := time.AfterFunc(time.Hour, func() { timedOut.Store(true); cancel() })
 	defer timer.Stop()
 	defer func() {
 		if p := recover(); p != nil {
@@ -191,6 +193,7 @@ func (e *Engine) Load(ctx context.Context, source string, host Host, out Output,
 	if err := eval(c, "prelude.js", prelude); err != nil {
 		return nil, err
 	}
+	timer.Reset(l.Timeout)
 	if v, err := c.Eval("module.js", qjs.Code(source), qjs.TypeModule()); err != nil {
 		return nil, &JSError{Message: err.Error()}
 	} else if v != nil {
