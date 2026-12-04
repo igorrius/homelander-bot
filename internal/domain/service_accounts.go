@@ -71,8 +71,8 @@ const (
 	ActServiceUpdated = "service.updated"
 	ActServiceRevoked = "service.revoked"
 	// A resident's personal token; the target is "user:<id>".
-	ActUserTokenCreated = "user.token_created"
-	ActUserTokenRevoked = "user.token_revoked"
+	ActUserTokenCreated = "user.token_created" //nolint:gosec // an audit action name, not a credential
+	ActUserTokenRevoked = "user.token_revoked" //nolint:gosec // an audit action name, not a credential
 )
 
 // HookScope is the scope that lets a service account call a module's webhook.
