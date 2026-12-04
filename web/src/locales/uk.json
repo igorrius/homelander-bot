@@ -3,6 +3,9 @@
     "name": "Homelander",
     "poweredBy": "Працює на"
   },
+  "help": {
+    "open": "Довідка до цієї сторінки"
+  },
   "language": {
     "label": "Мова",
     "uk": "Українська",

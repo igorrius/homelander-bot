@@ -17,6 +17,7 @@ import { InviteLink } from '../../components/InviteLink'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { ApplicationList } from './ApplicationList'
+import { helpUrl } from '../../lib/help'
 
 const latestCount = 5
 
@@ -72,14 +73,12 @@ function SetupChecklist() {
   )
 }
 
-const noDomainGuide = 'https://igorrius.github.io/homelander-bot/'
-
 /** Shown while PUBLIC_URL opens only on this computer: the bot's links don't reach residents. */
 function LocalAddressWarning() {
   const { t, i18n } = useTranslation()
   const site = useSite()
   if (!site.data?.publicUrlLocal) return null
-  const href = noDomainGuide + (i18n.language.startsWith('uk') ? 'uk/' : '') + 'no-domain'
+  const href = helpUrl({ page: 'no-domain' }, i18n.language)
   return (
     <Alert color="yellow" variant="light" title={t('admin.overview.localUrl.title')}>
       <Stack gap="xs">

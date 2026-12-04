@@ -273,6 +273,10 @@ VitePress's dev server does not open a folder's `index.html` by itself: in `make
   `#anchor` links work in both languages.
 - Bold UI labels match the locale files exactly.
 - A new page goes into the sidebar of both languages in the config.
+- The **?** button in the panel's and the cabinet's header opens the docs about the current screen.
+  Its map is `web/src/lib/help.ts`: a new route there gets a rule, and `help.test.ts` fails until it
+  does, or when a rule points at a page or anchor missing in either language. Renaming a heading
+  that a rule points at means updating the rule.
 
 ### Screenshots
 

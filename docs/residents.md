@@ -1,0 +1,132 @@
+# For residents
+
+This page is for the people of the community: what you can do in the cabinet and in the bot. The
+**?** button in the cabinet opens the part of this page about the section you are in. What you see
+depends on what your community's admins turned on, so some sections may be missing for you.
+
+## Getting in {#getting-in}
+
+- In the bot, send `/cabinet`: it answers with a one-time link, valid for 5 minutes. One tap and you
+  are in.
+- Or open `/login` on the site, type your phone and press **Send code**. The code comes in the bot,
+  with a **🔑 Log in without the code** button, so in Telegram one tap is enough.
+
+You can close the login page to read the code: for 5 minutes it remembers that the code was sent.
+
+To join the community, open the registration link your admins shared (usually pinned in the chat)
+and fill in your phone, name, apartment and who you are there (owner, tenant, …). An admin checks
+the application. Once it is approved, open the bot, press **Start** and share your phone: the bot
+answers with a link that opens your cabinet.
+
+## My home {#my-home}
+
+**My home** is the cabinet's first screen. It is a column of cards, and each shows only when it has
+something for you:
+
+- **Latest news**: important announcements first, then the newest posts.
+- **Waiting for your vote**: polls where your apartment has not voted yet.
+- **Penalties**: only when you have one in force, an open appeal or one in the last 90 days.
+- **Community pages**: the house rules, contacts and how-tos.
+- **My home**: each of your premises with its house, number, floor, areas and your residency
+  status. Nobody else's. With **Our community in numbers** at the bottom.
+- **Profile**: your name, phone, Telegram and language. To change them, ask an admin.
+
+### Install the app {#install}
+
+The cabinet works as an app on your phone's home screen. Press **Install** on the **Install the
+app** card. On iPhone: tap **Share** at the bottom of the screen, then **Add to Home Screen**.
+
+### Language {#language}
+
+The switch in the header changes the language of the cabinet and the site. The bot writes to you in
+the language set on your profile.
+
+## News {#news}
+
+**News** has the community's posts. Posts marked ⚠️ are important (a water or power shutoff, a
+meeting): they stand first while they matter, and in Telegram they are pinned. Posts of projects
+link to their project.
+
+## Polls {#polls}
+
+**Polls** has the open and finished votes of the community.
+
+- Open a poll, pick your answer and press **Vote**. You can vote in the bot as well: it sends you a
+  ballot with a button for each answer, and `/polls` lists the open ones.
+- Often an apartment has one vote. If someone of your apartment already voted, you see who and how,
+  and **Yes, change it** replaces the apartment's vote. The last vote counts.
+- **Change vote** works until the poll ends.
+- When the poll ends you see the results and, when the poll shows them, how each apartment voted.
+  If you could vote, **Report (PDF)** downloads the poll's report.
+
+You see every poll of the community, also those you cannot vote in.
+
+## Projects {#projects}
+
+**Projects** shows the community's common work: cameras, a new battery, radiators. A project page
+says what is being done, for whom, how far it is and, when it collects money, how much is collected
+of the target and how to pay (an IBAN has a copy button). **Active** and **Finished** list the
+projects.
+
+### I contributed {#i-contributed}
+
+When a project collects money and your premise counts for it:
+
+1. Pay the way the project page says.
+2. Press **I contributed**, and fill in the amount, how you paid and the date (and the premise, if
+   you have several).
+3. The team checks the money and confirms it. Until then it says **Waiting for confirmation** and
+   you can withdraw it. The bot tells you when it is confirmed, or why not.
+
+The **suggested amount** for your premise is a hint, never a debt. You see your premise's total and
+your own contributions, never what neighbours gave.
+
+### In a project's team {#project-team}
+
+If you are in a project's team, **My projects** lists your projects, drafts too, and a project page
+has **Manage**. What you can do there depends on your ticks:
+
+- **Project** leads it: the description, stages, ways to pay, the status message in the chats and
+  updates.
+- **Work** sets the stages' statuses and closes stages with a note and photos.
+- **Money** sees who gave how much, confirms or rejects "I contributed" under **To confirm**, records
+  money received and keeps expenses with receipts.
+
+The same can be done in the bot: `/projects` opens the project cards. Details for the team are in
+[Projects → The team](guide/projects.md#the-team).
+
+## Ownership documents {#ownership-documents}
+
+When the community keeps the register of owners, each premise under **My home** has **Ownership
+documents**. Your own records show there: **Being checked**, **Verified** or **Rejected** with the
+reason. Other owners' names and documents are never shown.
+
+To send your documents:
+
+1. Press **Submit** in the premise's block.
+2. Choose **I am an owner** and fill in **Your share** (as in the document: `1/1` is the whole
+   premise, `1/2` is half), **Owner since** and **Document**. Or choose **Power of attorney** when you
+   act for an owner.
+3. **Add files**: 1 to 5 scans or photos, PDF, JPEG, PNG or WebP, up to 10 MB each.
+4. Press **Send for a check**.
+
+An admin checks the papers and the bot tells you the result. While it is being checked,
+**Withdraw** takes it back. After a rejection you can submit again.
+
+## My penalties {#penalties}
+
+**My penalties** lists penalties from the house chats with their reason and end. If you think one is
+unfair, write why under **Appeal** (up to 1000 characters): within 14 days, or at any time while it
+is in force, once per penalty. The bot's notice has an **Appeal** button too. The admins answer, and
+the bot sends you their decision.
+
+## My data and consents {#my-data}
+
+**My data and consents** (in the profile card) shows what the community keeps about you, for what,
+and the consents you gave, with their texts. There you can:
+
+- give a consent the community asks for, or agree to a changed text;
+- **Withdraw** an optional consent;
+- **Download my data**: everything the community keeps about you, as a file.
+
+`/privacy` in the bot shows the same.

@@ -18,6 +18,13 @@ describe('Cabinet', () => {
     await waitFor(() => expect(currentLocation()).toBe('/login?next=' + encodeURIComponent('/my/feed?page=2')))
   })
 
+  it('links the help button to the residents\' guide', async () => {
+    mockApi(residentRoutes)
+    renderApp('/my')
+    const help = await screen.findByTestId('help-button')
+    expect(help).toHaveAttribute('href', 'https://igorrius.github.io/homelander-bot/uk/residents#my-home')
+  })
+
   it("shows a resident's home and profile", async () => {
     mockApi(residentRoutes)
     renderApp('/my')

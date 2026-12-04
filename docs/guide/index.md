@@ -28,9 +28,9 @@ The panel lives at `/admin`. The side menu has four groups:
 | Group | Items |
 |---|---|
 | **Overview** | What matters today: new applications, the registration link, setup and backup warnings. |
-| **People** | **Applications**, **Users**, **Houses** |
-| **Community** | **Chats**, **Site**, **Data**, and the pages of modules that are on: **Feed**, **Penalties**, **Pages**, **Property** |
-| **Settings** | **Modules**, **Notifications**, **Backups**, **Residency statuses**, **Audit log** |
+| **People** | **Applications**, **Users** |
+| **Community** | **Houses**, **Housing stock**, **Chats**, and the pages of modules that are on: **Property**, **Feed**, **Polls**, **Projects**, **Penalties**, **Pages** |
+| **Settings** | **Site**, **Data**, **Modules**, **Notifications**, **Personal data**, **Backups**, **Residency statuses**, **Audit log** |
 
 The user menu (top right) switches the theme and the language, opens the site and logs you out.
 Its last line, "Powered by Homelander", links to the project on GitHub. When a newer release exists,
@@ -69,3 +69,22 @@ least one house and one residency status.
   ([Property](property.md)).
 - Look at the **Audit log** now and then: every action of admins, the bot, modules and AI agents is
   there.
+
+## Overview {#overview}
+
+**Overview** is where the panel opens. It shows the counts of **New applications**, people
+**Waiting for the bot** (approved but not linked to Telegram yet), **Active accounts** and
+**Houses**; the **Latest applications**; **Invite residents** with the registration link and a QR
+code; and, while something needs you, the setup checklist and warnings: the site's address that
+residents' phones cannot open, and backups that are off, failing or not reaching every storage.
+
+## The audit log {#audit-log}
+
+**Settings → Audit log** records every change: who (**By**), what (**Action**) to what (**Object**),
+when and from which IP. Entries are never changed or deleted.
+
+- The actor is a person, the bot, a **Module "…"** (things a module does by itself, such as a
+  penalty that ends) or an AI agent, marked **via MCP** with the client's name. An action done with a
+  one-time link from the bot is marked **with a link from the bot**.
+- To see one person's actions, open their user card: **History** shows the latest and links to the
+  full list. **Show all entries** removes the filter.

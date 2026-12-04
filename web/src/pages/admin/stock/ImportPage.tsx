@@ -9,8 +9,7 @@ import { useApiErrors } from '../../../lib/errors'
 import { orderedHouses } from '../../../lib/premises'
 import { ImportPreview } from './ImportPreview'
 import { StockHeader } from './StockHeader'
-
-const docs = 'https://igorrius.github.io/homelander-bot/'
+import { helpUrl } from '../../../lib/help'
 
 /**
  * Areas and premises from a spreadsheet: download the stock as CSV, fill it in, upload it, look at
@@ -73,7 +72,7 @@ export function ImportPage() {
                   {t('admin.import.downloadAll')}
                 </Button>
               </Group>
-              <Anchor href={`${docs}${lang === 'uk' ? 'uk/' : ''}guide/stock#import`} target="_blank" rel="noreferrer" size="sm">
+              <Anchor href={helpUrl({ page: 'guide/stock', anchor: 'import' }, lang)} target="_blank" rel="noreferrer" size="sm">
                 {t('admin.import.sample')}
               </Anchor>
             </Stack>

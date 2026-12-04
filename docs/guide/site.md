@@ -10,7 +10,7 @@ at `/<name>`, and the Markdown [simple pages](modules.md#pages) at `/p/<slug>`. 
 ![The built-in home page](/screenshots/en/home-dark.webp){.shot .dark-only}
 
 Until you publish your own site, `/` shows the built-in page: the community name, the welcome text,
-a drawn map of the houses, and "Good to know" cards. **Community → Site → Built-in page** sets:
+a drawn map of the houses, and "Good to know" cards. **Settings → Site → Built-in page** sets:
 
 - **Community name** and **Welcome text**, per language;
 - the site's **Default language**;
@@ -26,7 +26,7 @@ cabinet** and, for admins, **Admin panel**.
 
 ## Your own site
 
-**Community → Site → Pages** manages site versions. A version is a set of files: `index.html` for
+**Settings → Site → Pages** manages site versions. A version is a set of files: `index.html` for
 the home page and any other root `*.html` page (`contacts.html` is served at `/contacts`).
 
 - **Upload zip**: a folder with `index.html`, other pages and their files. Up to 20 MB, 200 files,
@@ -49,7 +49,7 @@ looked at.
 
 ## The data space
 
-**Community → Data** holds what pages and agents read: the house address, the manager's phone, a
+**Settings → Data** holds what pages and agents read: the house address, the manager's phone, a
 table of contractors, the feed.
 
 **New data** asks for a key (such as `house.address`; it cannot change later) and a kind:

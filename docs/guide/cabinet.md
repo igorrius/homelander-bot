@@ -3,6 +3,9 @@
 The cabinet at `/my` is the residents' side of Homelander: a small web app they can install on the
 phone's home screen. Every active account can open it; admins have **My cabinet** in the panel.
 
+A guide written for residents themselves, which the cabinet's **?** button opens, is
+[For residents](../residents.md): share it with your community.
+
 ## Getting in
 
 - `/cabinet` in the bot sends a one-time link (5 minutes): one tap and they are in.

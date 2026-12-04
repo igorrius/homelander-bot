@@ -23,6 +23,14 @@ describe('AdminLayout', () => {
     expect(await screen.findByRole('heading', { name: 'Тестова громада' })).toBeInTheDocument()
   })
 
+  it('links the help button to the guide of the current screen', async () => {
+    mockApi(adminRoutes)
+    renderApp('/admin')
+    const help = await screen.findByTestId('help-button')
+    expect(help).toHaveAttribute('href', 'https://igorrius.github.io/homelander-bot/uk/guide/#overview')
+    expect(help).toHaveAttribute('target', '_blank')
+  })
+
   it('opens the overview by default', async () => {
     mockApi(adminRoutes)
     renderApp('/admin')

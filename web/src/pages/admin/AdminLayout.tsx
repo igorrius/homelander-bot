@@ -39,6 +39,7 @@ import { useModuleEnabled } from '../../api/modules'
 import { useLogout, useMe, useSite } from '../../api/public'
 import type { Me } from '../../api/types'
 import { CountBadge } from '../../components/CountBadge'
+import { HelpButton } from '../../components/HelpButton'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { AdminVersion, ReportBugLink } from '../../components/VersionFooter'
 import { fullName } from '../../lib/format'
@@ -236,6 +237,7 @@ export function AdminLayout() {
               aria-label={t('admin.openSite')} title={t('admin.openSite')} leftSection={<IconExternalLink size={16} />}>
               <Box component="span" visibleFrom="sm">{t('admin.openSite')}</Box>
             </Button>
+            <HelpButton />
             <LanguageSwitcher />
             <UserMenu me={me.data} />
           </Group>

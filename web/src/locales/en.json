@@ -3,6 +3,9 @@
     "name": "Homelander",
     "poweredBy": "Powered by"
   },
+  "help": {
+    "open": "Help for this page"
+  },
   "language": {
     "label": "Language",
     "uk": "Українська",
