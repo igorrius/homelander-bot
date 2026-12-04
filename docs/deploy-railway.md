@@ -20,7 +20,7 @@ current ones.
 
 ## One click {#one-click}
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RBf7kI?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/homelander?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
 
 The template runs the newest release image `ghcr.io/igorrius/homelander-bot:0.4` with a volume at
 `/data`, a `*.up.railway.app` domain, a health check and generated secrets.

@@ -101,7 +101,7 @@
 
 **В один клік на Railway** — без сервера й терміналу:
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RBf7kI?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/homelander?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
 
 Вставте токен бота й свій телефон, натисніть **Deploy**. Перші 30 днів на Railway безкоштовні, далі
 вистачає тарифу Hobby ($5 на місяць); ціни встановлює Railway, актуальні — на

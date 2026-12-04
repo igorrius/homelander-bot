@@ -101,7 +101,7 @@ You need a bot from [@BotFather](https://t.me/BotFather) with privacy mode off
 
 **In one click on Railway** — no server, no terminal:
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RBf7kI?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/homelander?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
 
 Paste the bot token and your phone, press **Deploy**. Railway gives the first 30 days free, then the
 Hobby plan ($5 a month) covers it; prices are Railway's, see
