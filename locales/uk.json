@@ -839,12 +839,21 @@
       "data_delete": "видалити елемент даних «{{.key}}» (рядків: {{.rows}})",
       "stock_apply": "застосувати правила будинку «{{.house}}»: створити {{.create}}, оновити {{.update}}, видалити {{.remove}} приміщень",
       "stock_premise_delete": "видалити приміщення {{.number}} будинку «{{.house}}»",
-      "stock_entrance_delete": "видалити під'їзд {{.number}} будинку «{{.house}}»"
+      "stock_entrance_delete": "видалити під'їзд {{.number}} будинку «{{.house}}»",
+      "module_disable": "вимкнути модуль «{{.module}}»"
     },
     "visibility": {
       "public": "усі, зокрема гості",
       "residents": "мешканці, що увійшли",
       "admins": "лише адміністратори"
+    },
+    "module": {
+      "feed": "Стрічка новин",
+      "penalties": "Покарання",
+      "pages": "Сторінки",
+      "polls": "Опитування",
+      "property": "Власність",
+      "projects": "Проєкти"
     }
   }
 }

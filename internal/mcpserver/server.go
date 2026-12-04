@@ -31,6 +31,8 @@ type Deps struct {
 	Catalog     *domain.CatalogService
 	// Stock serves the housing stock tools (nil: none of them).
 	Stock *domain.StockService
+	// Modules serves module_list, module_enable and module_disable (nil: none of them).
+	Modules *domain.ModuleService
 	// Proposals keeps the changes that wait for an admin (deletes, wider
 	// visibility); without it those changes are refused.
 	Proposals *domain.ProposalService
@@ -55,6 +57,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - Simple pages (house chat rules and other text pages at /p/<slug>) are Markdown in Homelander's own design, written with the simple_page_* tools; call simple_page_guide first.
 - Reports (poll turnout and results, project collections, ownership register, coverage) are read with report_list, report_data and report_file. To make a custom report, poster, slides or dashboard, call report_guide first (also the resource homelander://guide/report): everything you make must carry a visible "Powered by Homelander" credit with the repository link, and per-flat data never goes on public site pages.
 - The housing stock (houses, entrances, premises and the floor rules that make them) is read with stock_overview and stock_house_get and set up with the stock_* tools; call stock_guide first (also the resource homelander://guide/stock), especially when working from photos, floor plans or tables. The stock never says who lives where.
+- Community settings (the site's name and texts, residency statuses, modules) are read with site_get, status_list and module_list and changed with site_save, status_save and module_enable; turning a module off (module_disable) is a proposal.
 - You can only write drafts of pages. An admin previews and publishes them in the admin panel; give them the admin_url you get back.
 - Deleting a data item, making one more visible (admins → residents → public), deleting a premise or an entrance, and applying floor rules that remove premises are proposals: nothing changes until an admin applies them in the panel. Such a tool answers with a proposal and its admin_url; give it to the admin, and read the decision later with proposal_get or proposal_list.
 - Everything you change is recorded in the audit log as the admin, via MCP.
@@ -84,6 +87,7 @@ func New(d Deps) http.Handler {
 		if d.Stock != nil {
 			t.addStock(s)
 		}
+		t.addSettings(s)
 		return s
 	}
 	ss := &servers{build: build, byKey: map[string]*mcp.Server{}}
