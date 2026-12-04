@@ -180,7 +180,7 @@ func TestGrownInstanceIsDropped(t *testing.T) {
 	e := newEngine(t)
 	i := load(t, e, &recorder{}, `
 const keep = [];
-export function on_event() { const t0 = Date.now(); while (Date.now() - t0 < 1500) keep.push(new Array(10000).fill(keep.length)); return keep.length > 0; }`,
+export function on_event() { while (keep.length < 300) keep.push(new Array(10000).fill(keep.length)); return keep.length > 0; }`,
 		Limits{Memory: 4 << 20, Timeout: 5 * time.Second})
 	if b := i.MemoryBytes(); b > 16<<20 {
 		t.Fatalf("a fresh instance has %d bytes", b)
@@ -190,7 +190,7 @@ export function on_event() { const t0 = Date.now(); while (Date.now() - t0 < 150
 		t.Fatalf("got %s, %v", out, err)
 	}
 	if !i.Dead() {
-		t.Fatalf("an instance that grew to %d bytes should be dropped", i.MemoryBytes())
+		t.Fatalf("an instance that grew to %d bytes should be dropped", i.memory.Load())
 	}
 }
 
