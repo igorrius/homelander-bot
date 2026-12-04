@@ -44,7 +44,7 @@ type (
 	}
 	assetListOut struct {
 		Assets []assetInfoOut `json:"assets"`
-		Unused int        `json:"unused"`
+		Unused int            `json:"unused"`
 	}
 )
 
