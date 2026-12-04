@@ -42,7 +42,8 @@ const (
 var statusCode = regexp.MustCompile(`^[a-z][a-z0-9_]{1,31}$`)
 
 func (s *CatalogService) audit(ctx context.Context, a Actor, action, target string, details map[string]any) error {
-	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: action, Target: target, Details: details, IP: a.IP})
+	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action, Target: target,
+		Details: a.AuditDetails(details), IP: a.IP})
 }
 
 func (s *CatalogService) defaultLocale() string {

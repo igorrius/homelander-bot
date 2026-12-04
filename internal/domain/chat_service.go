@@ -64,7 +64,8 @@ func ChatTarget(id int64) string { return "chat:" + strconv.FormatInt(id, 10) }
 func TopicTarget(id int64) string { return "topic:" + strconv.FormatInt(id, 10) }
 
 func (s *ChatService) audit(ctx context.Context, a Actor, action, target string, details map[string]any) error {
-	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: action, Target: target, Details: details, IP: a.IP})
+	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action, Target: target,
+		Details: a.AuditDetails(details), IP: a.IP})
 }
 
 // activeAdmin returns the id of the active admin whose messenger account this is.

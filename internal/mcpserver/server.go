@@ -46,6 +46,8 @@ type Deps struct {
 	// visibility); without it those changes are refused.
 	Proposals *domain.ProposalService
 	// Reports and Render serve the report tools (both set, or none of them).
+	// Audit serves audit_list (nil: no audit tool).
+	Audit   domain.AuditRepo
 	Reports *domain.ReportLibrary
 	Render  ReportRenderer
 	// Health serves system_health (nil: not offered).
@@ -74,7 +76,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - Labels route messages: a message sent to a label reaches every accepted chat and forum topic carrying it. Read them with label_list and chat_list (you never see messages or members); change them with label_save, chat_set_labels, chat_accept, chat_mute and notifications_save. Deleting a label (label_delete) and leaving a chat (chat_leave) are proposals.
 - You can only write drafts of pages. An admin previews and publishes them in the admin panel; give them the admin_url you get back.
 - Deleting a data item or a label, leaving a chat, making a data item more visible (admins → residents → public), deleting a premise or an entrance, and applying floor rules that remove premises are proposals: nothing changes until an admin applies them in the panel. Such a tool answers with a proposal and its admin_url; give it to the admin, and read the decision later with proposal_get or proposal_list.
-- Everything you change is recorded in the audit log as the admin, via MCP.
+- Everything you change is recorded in the audit log as the admin, via MCP; read it with audit_list (this_agent: true for your own changes) to check or explain what was done.
 - The admin chose what you may do when connecting you: you see only the tools you are allowed. If a tool answers insufficient_scope, tell the admin which permission to tick when they connect you again.`
 
 // New returns the /mcp handler: bearer-token auth, a per-grant rate limit,
@@ -106,6 +108,9 @@ func New(d Deps) http.Handler {
 		t.addCommunity(s)
 		if d.Health != nil {
 			t.addHealth(s)
+		}
+		if d.Audit != nil {
+			t.addAudit(s)
 		}
 		s.AddReceivingMiddleware(measure)
 		return s

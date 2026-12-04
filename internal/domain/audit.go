@@ -26,8 +26,15 @@ type AuditFilter struct {
 	Target       string // one exact target, e.g. "penalty:3"
 	// Actions keeps entries with one of these actions; empty = any.
 	Actions []string
-	Limit   int
-	Offset  int
+	// ActionPrefixes keeps entries whose action starts with one of these ("data."); empty = any.
+	ActionPrefixes []string
+	// Via keeps entries made through a channel ("mcp"); Grant those of one agent's grant.
+	Via   string
+	Grant int64
+	// Since and Until keep entries at or after Since and before Until (zero: open).
+	Since, Until time.Time
+	Limit        int
+	Offset       int
 }
 
 // AuditRepo stores audit entries; they are never changed or deleted.

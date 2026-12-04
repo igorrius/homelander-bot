@@ -91,6 +91,9 @@ func (a Actor) AuditDetails(d map[string]any) map[string]any {
 		out[k] = v
 	}
 	out["via"], out["client"] = a.Via, a.Client
+	if a.GrantID != 0 {
+		out["grant"] = a.GrantID
+	}
 	return out
 }
 

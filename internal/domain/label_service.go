@@ -53,7 +53,8 @@ type LabelUser struct {
 }
 
 func (s *LabelService) audit(ctx context.Context, a Actor, action, target string, details map[string]any) error {
-	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: action, Target: target, Details: details, IP: a.IP})
+	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action, Target: target,
+		Details: a.AuditDetails(details), IP: a.IP})
 }
 
 func checkLabel(name, description string) (string, string, error) {

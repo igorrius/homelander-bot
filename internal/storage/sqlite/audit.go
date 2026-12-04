@@ -46,6 +46,26 @@ func (r Audit) List(ctx context.Context, f domain.AuditFilter) ([]domain.AuditEn
 			args = append(args, a)
 		}
 	}
+	if len(f.ActionPrefixes) > 0 {
+		ors := make([]string, len(f.ActionPrefixes))
+		for i, p := range f.ActionPrefixes {
+			ors[i] = "substr(action, 1, ?) = ?"
+			args = append(args, len(p), p)
+		}
+		where += " AND (" + strings.Join(ors, " OR ") + ")"
+	}
+	if f.Via != "" {
+		where, args = where+" AND json_extract(details, '$.via') = ?", append(args, f.Via)
+	}
+	if f.Grant != 0 {
+		where, args = where+" AND json_extract(details, '$.grant') = ?", append(args, f.Grant)
+	}
+	if !f.Since.IsZero() {
+		where, args = where+" AND at >= ?", append(args, fmtTime(f.Since))
+	}
+	if !f.Until.IsZero() {
+		where, args = where+" AND at < ?", append(args, fmtTime(f.Until))
+	}
 	q := r.DB.Q(ctx)
 	var total int
 	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM audit_log WHERE `+where, args...).Scan(&total); err != nil {
