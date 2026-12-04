@@ -33,6 +33,18 @@ type Asset struct {
 	UploadedAt  time.Time
 }
 
+// AssetInfo is an asset without its content, and whether anything uses it.
+type AssetInfo struct {
+	ID          int64
+	Kind        string
+	ContentType string
+	Size        int
+	UploadedAt  time.Time
+	// Used: a data item, a news post, a project, a message waiting to be sent,
+	// a site page or a simple page refers to it.
+	Used bool
+}
+
 // SiteRepo stores site settings and assets.
 type SiteRepo interface {
 	Get(ctx context.Context) (SiteSettings, error)
@@ -40,4 +52,6 @@ type SiteRepo interface {
 	PutAsset(ctx context.Context, a *Asset) error
 	GetAsset(ctx context.Context, id int64) (Asset, error)
 	DeleteAsset(ctx context.Context, id int64) error
+	// ListAssets returns every asset, newest first, with Used set.
+	ListAssets(ctx context.Context) ([]AssetInfo, error)
 }

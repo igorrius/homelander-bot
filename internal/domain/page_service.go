@@ -192,7 +192,7 @@ func (s *PageService) CreateDraft(ctx context.Context, in []PageFileInput, note 
 		for _, f := range files {
 			content[f.Path] = f.Data
 		}
-		if err := checkCredit(content); err != nil {
+		if err := checkAgentPages(content); err != nil {
 			return PageVersion{}, err
 		}
 	}
@@ -265,7 +265,7 @@ func (s *PageService) PutFiles(ctx context.Context, id int64, put []PageFileInpu
 			for _, f := range files {
 				content[f.Path] = f.Data
 			}
-			if err := checkCredit(content); err != nil {
+			if err := checkAgentPages(content); err != nil {
 				return err
 			}
 		}
@@ -285,6 +285,52 @@ func (s *PageService) PutFiles(ctx context.Context, id int64, put []PageFileInpu
 		return PageVersion{}, err
 	}
 	return s.R.Pages.Get(ctx, id)
+}
+
+// Validate runs every check of CreateDraft (draftID 0) or PutFiles (on draft
+// draftID) as an agent's write, without saving anything.
+func (s *PageService) Validate(ctx context.Context, draftID int64, put []PageFileInput, del []string) error {
+	if len(put) > MaxPageFiles || len(del) > MaxPageFiles {
+		return &ValidationError{Fields: map[string]string{"files": "too_many"}}
+	}
+	files, err := toFiles(put)
+	if err != nil {
+		return err
+	}
+	if err := s.checkModulePages(ctx, files); err != nil {
+		return err
+	}
+	content := map[string][]byte{}
+	if draftID != 0 {
+		v, err := s.R.Pages.Get(ctx, draftID)
+		if err != nil {
+			return err
+		}
+		if v.Status != PageDraft {
+			return ErrConflict
+		}
+		old, err := s.R.Pages.Files(ctx, draftID)
+		if err != nil {
+			return err
+		}
+		for _, f := range old {
+			content[f.Path] = f.Data
+		}
+		for _, p := range del {
+			delete(content, p)
+		}
+	}
+	for _, f := range files {
+		content[f.Path] = f.Data
+	}
+	sizes := map[string]int{}
+	for p, d := range content {
+		sizes[p] = len(d)
+	}
+	if err := checkTotals(sizes); err != nil {
+		return err
+	}
+	return checkAgentPages(content)
 }
 
 // Files returns the files of version id with their content.

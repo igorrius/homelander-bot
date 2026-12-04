@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
+	"strconv"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
@@ -96,4 +98,65 @@ func (r Site) GetAsset(ctx context.Context, id int64) (domain.Asset, error) {
 func (r Site) DeleteAsset(ctx context.Context, id int64) error {
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM assets WHERE id = ?`, id)
 	return err
+}
+
+// assetRef finds asset addresses in pages and simple pages.
+var assetRef = regexp.MustCompile(`/api/v1/assets/(\d+)`)
+
+// ListAssets returns every asset without its content, newest first. An asset
+// is used when a data item, a news post, a project or a waiting message refers
+// to it, or when a site page or a simple page has its address.
+func (r Site) ListAssets(ctx context.Context) ([]domain.AssetInfo, error) {
+	q := r.DB.Q(ctx)
+	rows, err := q.QueryContext(ctx, `SELECT a.id, a.kind, a.content_type, length(a.data), a.uploaded_at,
+		EXISTS (SELECT 1 FROM data_asset_refs d WHERE d.asset_id = a.id)
+		OR EXISTS (SELECT 1 FROM feed_posts f WHERE f.image_asset_id = a.id)
+		OR EXISTS (SELECT 1 FROM projects p WHERE p.cover_asset_id = a.id)
+		OR EXISTS (SELECT 1 FROM outbox o WHERE o.state = 'pending' AND json_extract(o.payload, '$.image') = a.id)
+		FROM assets a ORDER BY a.uploaded_at DESC, a.id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	var out []domain.AssetInfo
+	err = func() error {
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var a domain.AssetInfo
+			var at string
+			if err := rows.Scan(&a.ID, &a.Kind, &a.ContentType, &a.Size, &at, &a.Used); err != nil {
+				return err
+			}
+			a.UploadedAt = parseTime(at)
+			out = append(out, a)
+		}
+		return rows.Err()
+	}()
+	if err != nil {
+		return nil, err
+	}
+	refs := map[int64]bool{}
+	texts, err := q.QueryContext(ctx, `SELECT CAST(data AS TEXT) FROM page_files WHERE content_type NOT LIKE 'image/%' AND content_type NOT LIKE 'font/%'
+		UNION ALL SELECT body FROM simple_page_versions`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = texts.Close() }()
+	for texts.Next() {
+		var s string
+		if err := texts.Scan(&s); err != nil {
+			return nil, err
+		}
+		for _, m := range assetRef.FindAllStringSubmatch(s, -1) {
+			if id, err := strconv.ParseInt(m[1], 10, 64); err == nil {
+				refs[id] = true
+			}
+		}
+	}
+	if err := texts.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Used = out[i].Used || refs[out[i].ID]
+	}
+	return out, nil
 }
