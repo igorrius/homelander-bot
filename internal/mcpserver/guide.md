@@ -36,7 +36,10 @@ What that means:
   call the admin API or the visitor's own API. Our header above the frame does login and language,
   and tells the page whether a resident is logged in (section 3).
 - **No external resources**: no CDNs, web fonts, analytics or images from other sites. Upload any
-  library or font as a file of the version. Inline `<script>` and `<style>` are fine.
+  library or font as a file of the version. Inline `<script>` and `<style>` are fine. A draft that
+  loads a script, style, font, image or frame from another site is refused (`external_resource`,
+  with the file and the address); links (`<a href>`) to other sites are fine. Check a draft first
+  with `page_validate`: it runs every check without saving.
 - `fetch` may reach only this site (`connect-src 'self'`) — that is how you read public data.
 - Links that should open in the whole window (for example to `/login` or `/register`) need
   `target="_top"`: `<a href="/register" target="_top">Join</a>`. Other links may use

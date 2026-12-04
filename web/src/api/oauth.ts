@@ -16,7 +16,7 @@ export interface AuthorizeInfo {
 }
 
 /** What one connected agent may do through MCP. */
-export type McpScope = 'read' | 'data' | 'pages' | 'stock' | 'settings'
+export type McpScope = 'read' | 'data' | 'pages' | 'stock' | 'settings' | 'personal'
 
 
 export interface AuthorizeRequest {

@@ -14,14 +14,17 @@ const (
 	ScopePages    = "pages"    // site, simple page and news post drafts
 	ScopeStock    = "stock"    // housing stock: houses, entrances, premises and their rules
 	ScopeSettings = "settings" // community settings: the site's texts, residency statuses, modules
+	// ScopePersonal lets an agent see personal data unmasked: phone values and
+	// phone columns of the data space. Without it they are masked.
+	ScopePersonal = "personal"
 )
 
 // MCPScopes lists every scope in the order the consent screen shows them.
-var MCPScopes = []string{ScopeRead, ScopeData, ScopePages, ScopeStock, ScopeSettings}
+var MCPScopes = []string{ScopeRead, ScopeData, ScopePages, ScopeStock, ScopeSettings, ScopePersonal}
 
 // MCPDefaultScopes is what an agent gets when it asks for no scope: what every
 // agent could do before scopes existed, so older clients keep working. Other
-// scopes (stock, settings) are granted only when the admin ticks them on the consent screen.
+// scopes (stock, settings, personal) are granted only when the admin ticks them on the consent screen.
 var MCPDefaultScopes = []string{ScopeRead, ScopeData, ScopePages}
 
 // ActMCPScopesChanged is an admin narrowing an agent's scopes on a user card.

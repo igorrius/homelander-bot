@@ -5,8 +5,9 @@ connect an AI agent such as Claude or ChatGPT to it; the agent then reads and ch
 writes **drafts of the site**: the home page `index.html` at `/` and more pages such as
 `contacts.html` at `/contacts`. It never publishes: an admin previews a draft (switching between its
 pages) and publishes the whole site in the panel (**Admin → Site → Pages**). Every page an agent
-writes carries a visible "Powered by homelander-bot" link to the repository; a draft without it is
-refused. A site you upload yourself as a zip is not checked.
+writes carries a visible "Powered by homelander-bot" link to the repository, and loads nothing from
+other sites (no CDNs, web fonts, analytics or outside images, which could set third-party cookies); a
+draft that breaks either rule is refused. A site you upload yourself as a zip is not checked.
 
 Everything the agent does is done as the admin who connected it, and the audit log shows it as
 "*admin* · via MCP (*agent*)".
@@ -61,17 +62,27 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Data (`data`) | create and change data items and rows, set their visibility, upload images, propose deletes ([proposals](#proposals)) |
 | Pages (`pages`) | write drafts of the site, of simple pages and of news posts (never publish) |
 | Settings (`settings`) | change the site's name and texts, residency statuses, modules and their settings, labels, chats and where notices go; turning a module off, deleting a label and leaving a chat need an admin ([proposals](#proposals)) |
+| Personal data (`personal`) | see phone numbers in the data space as they are; without it they are [masked](#masking) |
 | Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
 
 Untick a permission to keep the agent from it; reading is always allowed. An agent that asks for
 nothing in particular (most do) asks for read, data and pages, which is what every agent could do
-before permissions existed; agents connected before keep those. **Housing stock** and **Settings** are
-never ticked by default: the consent page shows them unticked, and you tick them when you want the
+before permissions existed; agents connected before keep those. **Housing stock**, **Settings** and **Personal
+data** are never ticked by default: the consent page shows them unticked, and you tick them when you want the
 agent to set up the stock or the community (connect the agent again to give them to one connected
 before).
 
 The agent sees only the tools its permissions allow. If it calls another one anyway, it gets the
 error `insufficient_scope` naming the permission it lacks, and nothing changes.
+
+### Masked phone numbers {#masking}
+
+The data space may hold contacts (a table with a `phone` column, a `phone` value). Unless the agent
+has **Personal data**, it sees every digit but the last two masked: `+380501234567` becomes
+`+••••••••••67`. It can still tell numbers apart, add rows and change other cells; it cannot write a
+masked number back (that would lose the real one), so it leaves those cells out. Other tools never
+return residents' names or phones. Ticking or unticking **Personal data** is recorded in the audit
+log like any permission change.
 
 ## See and revoke connected agents
 
@@ -165,6 +176,8 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `feed_create_draft`, `feed_update_draft` | write and change draft news posts (text, image, important, until when pinned, labels); an admin publishes them in the panel and nothing reaches chats before that; published posts are not changed |
 | `proposal_list`, `proposal_get` | read the agent's own proposals: status, what they would do, the admin's comment and the result |
 | `asset_upload` | upload an image for image values and cells |
+| `asset_list`, `asset_delete` | list uploaded files and whether anything uses them; delete one nothing uses |
+| `page_validate`, `simple_page_validate` | run every check of a site draft or a simple page text without saving (for a simple page also its anchors, numbering warnings and what publishing still needs) |
 | `page_guide` | how a page is built here (also the resource `homelander://guide/page`) |
 | `page_list_versions`, `page_get_version` | read site versions, their pages (with addresses) and files |
 | `page_create_draft`, `page_update_draft`, `page_copy_to_draft` | write drafts (`page_update_draft` takes the draft's `updated_at`, see below) |

@@ -280,10 +280,10 @@ func TestUserCardConnectedAgents(t *testing.T) {
 
 func TestOAuthScopes(t *testing.T) {
 	e := newAPIEnv(t)
-	if j := e.raw("GET", "/.well-known/oauth-authorization-server", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages stock settings]" {
+	if j := e.raw("GET", "/.well-known/oauth-authorization-server", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages stock settings personal]" {
 		t.Errorf("AS scopes_supported = %v", j["scopes_supported"])
 	}
-	if j := e.raw("GET", "/.well-known/oauth-protected-resource/mcp", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages stock settings]" {
+	if j := e.raw("GET", "/.well-known/oauth-protected-resource/mcp", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages stock settings personal]" {
 		t.Errorf("PRM scopes_supported = %v", j["scopes_supported"])
 	}
 
@@ -291,7 +291,7 @@ func TestOAuthScopes(t *testing.T) {
 	tok := e.login(adm)
 	clientID := e.registerClient(claudeCB)
 	info := "/api/v1/oauth/authorize-info?client_id=" + clientID + "&redirect_uri=" + url.QueryEscape(claudeCB)
-	if j := e.do("GET", info, nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read data pages]" || fmt.Sprint(j["offered"]) != "[stock settings]" {
+	if j := e.do("GET", info, nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read data pages]" || fmt.Sprint(j["offered"]) != "[stock settings personal]" {
 		t.Errorf("default scopes asked = %v, offered %v", j["scopes"], j["offered"])
 	}
 	if j := e.do("GET", info+"&scope=pages", nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read pages]" {
