@@ -4,7 +4,7 @@
 - **Date:** 2026-12-04
 - **Deciders:** Igor Artasevych
 - **Issue:** #182 (part of epic #4)
-- **Spec:** [Modules a model builds](../superpowers/specs/2026-12-04-modules-design.md)
+- **Spec:** [Modules a model builds](https://github.com/igorrius/homelander-bot/blob/main/docs/superpowers/specs/2026-12-04-modules-design.md)
 
 ## Context
 
