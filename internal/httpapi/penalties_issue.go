@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -18,9 +19,10 @@ type issueIn struct {
 	ChatIDs    []int64            `json:"chatIds"`
 	Duration   string             `json:"duration"` // "1d", "forever"; "" = not timed
 	Rule       *struct {
-		PageID  int64  `json:"pageId"`
-		Edition int    `json:"edition"`
-		Anchor  string `json:"anchor"`
+		PageID  int64    `json:"pageId"`
+		Edition int      `json:"edition"`
+		Anchor  string   `json:"anchor"`  // one item; kept for older clients
+		Anchors []string `json:"anchors"` // the cited items
 	} `json:"rule"`
 	Note       string `json:"note"`
 	PurgeHours int    `json:"purgeHours"`
@@ -39,7 +41,18 @@ func (in issueIn) request() (domain.IssueRequest, error) {
 		req.Duration = d
 	}
 	if in.Rule != nil {
-		req.Rule = &domain.PageRef{PageID: in.Rule.PageID, Edition: in.Rule.Edition, Anchor: in.Rule.Anchor}
+		anchors := in.Rule.Anchors
+		if len(anchors) == 0 && in.Rule.Anchor != "" {
+			anchors = []string{in.Rule.Anchor}
+		}
+		for _, a := range anchors {
+			if strings.Contains(a, ",") {
+				return req, &domain.ValidationError{Fields: map[string]string{"rule": "invalid"}}
+			}
+		}
+		if len(anchors) > 0 {
+			req.Rule = &domain.PageRef{PageID: in.Rule.PageID, Edition: in.Rule.Edition, Anchor: strings.Join(anchors, ",")}
+		}
 	}
 	return req, nil
 }

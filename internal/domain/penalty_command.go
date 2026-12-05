@@ -16,7 +16,7 @@ type Command struct {
 	Duration *time.Duration
 	Forever  bool
 	Hours    int    // purge
-	Rule     string // the cited item number, such as 3.1; "" = none
+	Rule     string // the cited item numbers, such as 3.1 or 2.2,4.1; "" = none
 	Note     string
 }
 
@@ -88,7 +88,7 @@ func ParseCommand(text, botUsername string) (c Command, ok bool, err error) {
 	default:
 		return Command{}, false, nil
 	}
-	if len(args) > 0 && RuleNumber.MatchString(args[0]) {
+	if len(args) > 0 && RuleNumbers.MatchString(args[0]) {
 		c.Rule, args = args[0], args[1:]
 	}
 	c.Note = strings.Join(args, " ")

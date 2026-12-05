@@ -25,7 +25,7 @@ type IssueRequest struct {
 	SourceChatID              *int64
 	SourceMessageID           string
 	Via                       string   // ViaTelegram | ViaPanel
-	Rule                      *PageRef // the cited rule; nil = none
+	Rule                      *PageRef // the cited rules; Anchor holds one or more item numbers, comma-separated; nil = none
 	// PurgeHours deletes the person's logged messages of the last hours in
 	// every chat (panel; 1–48), whatever the kind.
 	PurgeHours int
@@ -153,12 +153,14 @@ func (s *PenaltyService) validate(ctx context.Context, req IssueRequest, issuer 
 		chats = append(chats, ch)
 	}
 	if req.Rule != nil && len(req.ChatIDs) > 0 {
-		ok, err := s.checkRule(ctx, *req.Rule, req.ChatIDs)
+		norm, ok, err := s.checkRule(ctx, *req.Rule, req.ChatIDs)
 		if err != nil {
 			return nil, err
 		}
 		if !ok {
 			v.add("rule", "invalid")
+		} else {
+			req.Rule.Anchor = norm
 		}
 	}
 	return chats, v.err()

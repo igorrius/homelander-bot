@@ -18,7 +18,18 @@ export function PenaltyRule({ rule }: { rule: Rule }) {
         {!rule.isCurrent && !rule.pageGone && <Badge size="sm" variant="light" color="yellow">{t('admin.penalties.rule.oldEdition')}</Badge>}
         {rule.pageGone && <Badge size="sm" variant="light" color="gray">{t('admin.penalties.rule.pageGone')}</Badge>}
       </Group>
-      <Text size="sm">{rule.text}</Text>
+      {(rule.items?.length ?? 0) > 1 ? (
+        <Stack gap={2}>
+          {rule.items!.map((it) => (
+            <Text key={it.anchor} size="sm">
+              <Anchor href={it.url} target="_blank" rel="noopener" inherit fw={600}>{it.anchor}</Anchor>{' '}
+              {it.text.startsWith(`${it.anchor}.`) ? it.text.slice(it.anchor.length + 1).trim() : it.text}
+            </Text>
+          ))}
+        </Stack>
+      ) : (
+        <Text size="sm">{rule.text}</Text>
+      )}
       <Text size="xs" c="dimmed">{t('admin.penalties.rule.edition', { title: rule.title, edition: rule.edition })}</Text>
     </Stack>
   )

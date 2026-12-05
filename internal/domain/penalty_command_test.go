@@ -46,6 +46,7 @@ func TestParseCommand(t *testing.T) {
 		{text: "/purge 6 3.1", ok: true, name: "purge", hours: 6, rule: "3.1"},
 		{text: "/del 3.1", ok: true, name: "del", rule: "3.1"},
 		{text: "/kick 12.4.2 flood", ok: true, name: "kick", rule: "12.4.2", note: "flood"},
+		{text: "/mute 1h 2.2,4.1 spam", ok: true, name: "mute", dur: time.Hour, rule: "2.2,4.1", note: "spam"},
 		{text: "/lift 3.1", ok: true, name: "lift"},
 		{text: "/mute 24h 3.1.", ok: true, name: "mute", dur: 24 * time.Hour, note: "3.1."},
 		{text: "/start"},

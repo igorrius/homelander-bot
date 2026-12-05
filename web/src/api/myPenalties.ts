@@ -13,7 +13,7 @@ export interface MyPenalty {
   startsAt: string
   endsAt: string | null
   /** The cited rule; null when none or the rules are for admins only. */
-  rule: { anchor: string; text: string; title: string; url: string } | null
+  rule: { anchor: string; text: string; title: string; url: string; items?: { anchor: string; text: string; url: string }[] } | null
   note: string
   appeal: { state: AppealState; text: string; answer: string; createdAt: string; decidedAt: string | null } | null
   /** The appeal form may be shown, until appealUntil (null: while the penalty is in force). */

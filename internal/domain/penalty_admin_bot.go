@@ -50,7 +50,7 @@ func (s *PenaltyService) ActiveToAdmin(ctx context.Context, messenger, fromExter
 		}
 		rule := ""
 		if v.RulesAnchor != "" {
-			rule = s.I18n.T(loc, "bot.penalty.rule.short", map[string]any{"Number": v.RulesAnchor}, nil)
+			rule = s.I18n.T(loc, "bot.penalty.rule.short", map[string]any{"Number": v.RuleNumbers()}, nil)
 		}
 		line := s.I18n.T(loc, "bot.penalty.activeItem", map[string]any{"Name": v.NameSnapshot,
 			"Kind": s.I18n.T(loc, "bot.penalty.kind."+string(v.Kind), nil, nil), "Chats": strings.Join(chats, ", "),
