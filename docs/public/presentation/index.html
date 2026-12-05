@@ -41,6 +41,9 @@
 <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
 <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
 <symbol id="i-battery" viewBox="0 0 24 24"><rect width="16" height="10" x="2" y="7" rx="2"/><path d="M22 11v2"/><path d="M6 11v2"/><path d="M10 11v2"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
 </svg>
 
 <header class="bar">
@@ -251,6 +254,66 @@
 </section></div>
 
 <div class="frame"><section class="slide" aria-label="Slide 14">
+<div class="split between">
+<div class="col wide">
+<p class="eyebrow">Modules · built by AI</p>
+<h2 class="title">Describe the task — AI builds the module</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">Tell your AI agent what the building needs<br><span class="sub">in your own words</span></p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">Check its plan like a permission request<br><span class="sub">events, data, chats, sites</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">It tests the module in a sandbox<br><span class="sub">nothing is written or sent</span></p></div>
+<div class="step rise" style="--i:3"><span class="num">4</span><p class="txt">An admin applies it<br><span class="sub">shadow mode first: messages go to admins</span></p></div>
+</div>
+</div>
+<div class="stack">
+<div class="mini rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><div><p class="tag">Works today · example</p><h3>Power outage schedule</h3><p>Your group’s schedule in the chat every morning, and a note when it changes.</p></div></div>
+<div class="mini rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-battery"/></svg><div><p class="tag">Idea</p><h3>Batteries</h3><p>The inverter sends its state, residents see it on the site and in Home Assistant.</p></div></div>
+<div class="mini rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><div><p class="tag">Idea</p><h3>Meeting reminder</h3><p>A post in the chat the day before the general meeting.</p></div></div>
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 15">
+<p class="eyebrow">How a module works</p>
+<h2 class="title">Each module in its own sandbox</h2>
+<div class="flow">
+<div class="flow-col rise" style="--i:0"><p class="flow-h">What wakes it</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>A schedule</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>A message in a group</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>A data change</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg>A device’s webhook</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg>A button or another module</p>
+</div>
+<div class="flow-arrow fade" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+<div class="flow-core rise" style="--i:2"><p class="flow-h">Sandbox · QuickJS in WebAssembly</p>
+<div class="core-box"><code>module.js</code><span>2 s and 32 MiB per event</span></div>
+<div class="core-box hl"><code>homelander.*</code><span>the only way out, every call checked against the manifest</span></div>
+<p class="core-foot">queue in the database · retries · log and metrics</p>
+</div>
+<div class="flow-arrow fade" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+<div class="flow-col rise" style="--i:4"><p class="flow-h">What it may do</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>Its own data</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>The chat you chose</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Listed sites only</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Events for others</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Topics for residents</p>
+</div>
+</div>
+<p class="note rise" style="--i:5">Anything else is refused. A module never sees people: no names, no phones, no flats.</p>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Slide 16">
+<p class="eyebrow">Devices and residents’ systems</p>
+<h2 class="title">The building talks to its systems</h2>
+<div class="cards c3">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><h3>Webhooks</h3><p>A meter or an inverter sends data to a module with its own service account token.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg><h3>Data API</h3><p>Residents read the power state and other open data with their own API token.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Live events</h3><p>Home Assistant follows module events as they happen, over one open connection.</p></div>
+</div>
+<p class="note rise" style="--i:3">Systems call Homelander, not the other way round. Every token can be revoked, and creating or revoking one is in the audit log.</p>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Slide 17">
 <p class="eyebrow">Trust</p>
 <h2 class="title">Your building, your data</h2>
 <div class="cards c4">
@@ -261,12 +324,12 @@
 </div>
 </section></div>
 
-<div class="frame"><section class="slide blue center" aria-label="Slide 15">
+<div class="frame"><section class="slide blue center" aria-label="Slide 18">
 <h2 class="statement rise" style="--i:0">Everything you just saw<br>works today</h2>
 <p class="lead rise" style="--i:1">A ready, open-source release. Fixes install themselves, at night.</p>
 </section></div>
 
-<div class="frame"><section class="slide" aria-label="Slide 16">
+<div class="frame"><section class="slide dark" aria-label="Slide 19">
 <p class="eyebrow">Next · module catalog</p>
 <h2 class="title">Base modules for building life</h2>
 <p class="lead">An admin turns on only the ones the building needs.</p>
@@ -276,19 +339,7 @@
 </div>
 </section></div>
 
-<div class="frame"><section class="slide dark" aria-label="Slide 17">
-<p class="eyebrow">Next · modules on request</p>
-<h2 class="title">Describe the task — AI builds the module</h2>
-<p class="lead">An admin writes what the building needs, and an AI model builds a module for it.</p>
-<div class="cards c3">
-<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><h3>Power outage schedules</h3><p>The schedule for your group — in the chat and on the website.</p></div>
-<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><h3>Gate barrier</h3><p>Only verified residents can open the entrance from the bot.</p></div>
-<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-battery"/></svg><h3>Batteries</h3><p>The state of the building’s backup power batteries on one screen.</p></div>
-</div>
-<p class="note rise" style="--i:3">Each module runs isolated, with only the permissions an admin gave it.</p>
-</section></div>
-
-<div class="frame"><section class="slide" aria-label="Slide 18">
+<div class="frame"><section class="slide" aria-label="Slide 20">
 <div class="split between">
 <div class="col xwide">
 <p class="eyebrow">How to start</p>
@@ -307,7 +358,7 @@
 </div>
 </section></div>
 
-<div class="frame"><section class="slide dark center" aria-label="Slide 19">
+<div class="frame"><section class="slide dark center" aria-label="Slide 21">
 <div class="brand-row rise" style="--i:0"><img src="../favicon.svg" alt=""><p class="name">Homelander</p></div>
 <h2 class="statement rise" style="--i:1; margin-top:48px">Try it for your building</h2>
 <div class="links rise" style="--i:2">
@@ -315,6 +366,7 @@
 <p><a href="https://github.com/igorrius/homelander-bot">github.com/igorrius/homelander-bot</a> — code and releases</p>
 </div>
 </section></div>
+
 
 </main>
 <p class="foot">Screenshots come from a made-up demo community. <a href="../deploy-railway#one-click">One-click install</a> · <a href="../">Documentation</a></p>

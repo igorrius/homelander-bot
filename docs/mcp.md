@@ -169,6 +169,9 @@ An example built this way is the power outage schedule module in
 it fetches Yasno's planned outages for a group every 30 minutes, posts them every day at the time you
 choose and tells the chat when they change.
 
+For admins, [Build a module with an AI agent](guide/build-a-module.md) walks through it step by step,
+with a diagram of how a module works inside.
+
 ## Other agents
 
 To keep strangers from registering a fake "Claude" that sends approvals to their own server,

@@ -77,6 +77,10 @@ machine as small as a Raspberry Pi.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data and make
   custom reports (slides, posters) from the reports' data. The agent writes drafts; an admin publishes.
+- 🧩 **Modules built by AI.** Describe what the building needs, such as the power outage schedule in
+  the chat, and the agent builds, tests and proposes a module; it runs in a sandbox with only the
+  permissions an admin approved. Devices send it data through webhooks, residents' systems read it
+  with API tokens. See [Build a module with an AI agent](docs/guide/build-a-module.md).
 - 🛟 **Encrypted backups.** Daily, to disk, S3 or a Telegram group, with a key that never leaves
   your computer.
 - 📈 **Metrics.** A live dashboard in the panel, `/metrics` in the bot, a health summary for AI agents,
@@ -140,7 +144,8 @@ in English and Ukrainian. Its source is the [`docs/`](docs) folder:
 - **Install and run:** [Docker](docs/deploy-docker.md), [Railway](docs/deploy-railway.md),
   [configuration](docs/configuration.md), [Telegram bot setup](docs/telegram-bot-setup.md)
 - **Admin guide:** [first steps](docs/guide/index.md), [people](docs/guide/people.md),
-  [chats](docs/guide/chats.md), [modules](docs/guide/modules.md), [penalties](docs/guide/penalties.md),
+  [chats](docs/guide/chats.md), [modules](docs/guide/modules.md),
+  [build a module with AI](docs/guide/build-a-module.md), [penalties](docs/guide/penalties.md),
   [site](docs/guide/site.md), [cabinet](docs/guide/cabinet.md), [bot commands](docs/guide/bot-commands.md)
 - **Operate:** [backups](docs/backups.md), [upgrading](docs/upgrading.md), [AI agents (MCP)](docs/mcp.md)
 

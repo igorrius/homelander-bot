@@ -71,3 +71,70 @@ html.dark img.light-only {
   width: 260px;
   margin: 0;
 }
+
+/* Diagrams drawn as inline SVG (the module architecture): colours follow the theme. On a narrow
+   screen the diagram keeps its size and scrolls sideways rather than shrinking its text. */
+.vp-doc .arch {
+  margin: 20px 0 28px;
+  overflow-x: auto;
+}
+.vp-doc .arch svg {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+  font-family: var(--vp-font-family-base);
+}
+.arch .box { fill: var(--vp-c-bg-soft); stroke: var(--vp-c-divider); }
+.arch .box.q { fill: var(--vp-c-bg-alt); }
+.arch .box.hl { fill: var(--vp-c-bg); stroke: var(--vp-c-brand-1); stroke-width: 1.5; }
+.arch .core { fill: var(--vp-c-brand-soft); stroke: var(--vp-c-brand-1); stroke-width: 1.5; }
+.arch .t { fill: var(--vp-c-text-1); font-size: 13px; font-weight: 600; }
+.arch .t.mono { font-family: var(--vp-font-family-mono); font-size: 12.5px; }
+.arch .s { fill: var(--vp-c-text-2); font-size: 11px; }
+.arch .s.no { fill: var(--vp-c-danger-1); font-weight: 600; }
+.arch .h { fill: var(--vp-c-text-2); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.arch .edge { fill: none; stroke: var(--vp-c-text-3); stroke-width: 1.4; }
+.arch .edge.dash { stroke-dasharray: 4 3; }
+.arch .arrow { fill: var(--vp-c-text-3); }
+
+/* A row of steps (the way from a request to a running module). */
+.vp-doc ol.flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 24px;
+  counter-reset: flow;
+}
+.vp-doc ol.flow li {
+  counter-increment: flow;
+  flex: 1 1 30%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-bg-soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.vp-doc ol.flow li::before {
+  content: counter(flow);
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--vp-c-brand-1);
+  color: var(--vp-c-white);
+  font-size: 12px;
+  font-weight: 700;
+}
+.vp-doc ol.flow li span {
+  display: block;
+  margin-top: 2px;
+  color: var(--vp-c-text-2);
+  font-size: 12.5px;
+}
