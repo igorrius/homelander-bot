@@ -49,8 +49,8 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useSearchParams } from 'react-router'
 import { useBackup, useRunBackup, useSaveBackupSettings, useTestBackupS3, type BackupRun, type BackupS3, type BackupSettings, type BackupStatus } from '../../api/backup'
-import { useLabels } from '../../api/chats'
 import { ConfirmButton } from '../../components/ConfirmButton'
+import { LabelSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { createKeyPair, keyFile, keyMatches, looksLikePublicKey } from '../../lib/backupKey'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -530,27 +530,21 @@ function S3Section({ s3, settings, runs, onKeyTab }: { s3: BackupS3 | null; sett
 
 function TelegramSection({ st, onKeyTab }: { st: BackupStatus; onKeyTab(): void }) {
   const { t, i18n } = useTranslation()
-  const labels = useLabels()
   const save = useSaveBackupSettings()
   const { settings } = st
-  const [labelId, setLabelId] = useState(String(settings.telegramLabelId))
+  const [labelId, setLabelId] = useState(settings.telegramLabelId)
   const [every, setEvery] = useState(settings.telegramEvery)
   const { message, fields } = useApiErrors(save.error)
-  const dirty = labelId !== String(settings.telegramLabelId) || every !== settings.telegramEvery
+  const dirty = labelId !== settings.telegramLabelId || every !== settings.telegramEvery
   const on = settings.telegramLabelId !== 0
   const last = lastAt(st.runs, 'telegram')
-  const data = [
-    { value: '0', label: t('admin.backups.telegram.none') },
-    ...(labels.data ?? []).map((l) => ({ value: String(l.id), label: l.name })),
-  ]
-  // A deleted label still shows by its id until the admin picks another.
-  if (on && !data.some((d) => d.value === labelId)) data.push({ value: labelId, label: st.telegram?.labelName ?? `#${labelId}` })
   return (
     <Section icon={IconBrandTelegram} color={on ? 'blue' : 'gray'} title={t('admin.backups.telegram.title')} description={t('admin.backups.telegram.description')}>
       <SimpleGrid cols={{ base: 1, sm: 2 }} maw={560}>
-        <Select label={t('admin.backups.telegram.label')} description={t('admin.backups.telegram.labelHint')} allowDeselect={false} searchable value={labelId} data={data}
-          onChange={(v) => v && setLabelId(v)} error={fields.telegramLabelId} />
-        <Select label={t('admin.backups.telegram.every')} allowDeselect={false} value={every} disabled={labelId === '0'}
+        <LabelSelect label={t('admin.backups.telegram.label')} description={t('admin.backups.telegram.labelHint')}
+          placeholder={t('admin.backups.telegram.none')} value={labelId === 0 ? null : labelId}
+          onChange={(v) => setLabelId(v ?? 0)} error={fields.telegramLabelId} />
+        <Select label={t('admin.backups.telegram.every')} allowDeselect={false} value={every} disabled={labelId === 0}
           data={(['backup', 'day', 'week'] as const).map((v) => ({ value: v, label: t(`admin.backups.telegram.every${v}`) }))}
           onChange={(v) => v && setEvery(v as BackupSettings['telegramEvery'])} error={fields.telegramEvery} />
       </SimpleGrid>
@@ -563,7 +557,7 @@ function TelegramSection({ st, onKeyTab }: { st: BackupStatus; onKeyTab(): void 
           </Alert>
         )
       )}
-      {labelId !== '0' && settings.publicKey === '' && (
+      {labelId !== 0 && settings.publicKey === '' && (
         <Alert color="orange" variant="light" icon={<IconLockOpen size={18} />}>
           <Stack gap="xs" align="flex-start">
             <Text size="sm">{t('admin.backups.telegram.needsKey')}</Text>
@@ -591,7 +585,7 @@ function TelegramSection({ st, onKeyTab }: { st: BackupStatus; onKeyTab(): void 
           </Text>
         )}
         <Button disabled={!dirty} loading={save.isPending}
-          onClick={() => save.mutate({ ...settings, telegramLabelId: Number(labelId), telegramEvery: every })}>
+          onClick={() => save.mutate({ ...settings, telegramLabelId: labelId, telegramEvery: every })}>
           {t('common.save')}
         </Button>
       </Group>

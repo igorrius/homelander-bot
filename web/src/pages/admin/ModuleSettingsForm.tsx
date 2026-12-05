@@ -3,11 +3,12 @@ import { notifications } from '@mantine/notifications'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useHouses } from '../../api/admin'
-import { useChats, useLabels } from '../../api/chats'
+import { useChats } from '../../api/chats'
 import { useDataItems } from '../../api/data'
 import { pickText, useSaveModuleSettings, type InstalledModuleView, type SettingField } from '../../api/installedModules'
 import { useEntrances } from '../../api/stock'
 import type { LocalizedText } from '../../api/types'
+import { LabelMultiSelect, LabelSelect } from '../../components/LabelPicker'
 import { LocalizedTextInputs } from '../../components/LocalizedTextInputs'
 import { useApiErrors } from '../../lib/errors'
 
@@ -61,15 +62,12 @@ function DestinationSelect({ common, value, onChange }: PickerProps) {
   return <Select {...common} searchable clearable data={data} value={typeof value === 'string' ? value : null} onChange={onChange} nothingFoundMessage={t('admin.installed.noChats')} />
 }
 
-function LabelSelect({ common, value, onChange }: PickerProps) {
-  const labels = useLabels()
-  return <Select {...common} searchable clearable data={(labels.data ?? []).map((l) => ({ value: String(l.id), label: l.name }))} value={idOf(value)} onChange={(v) => onChange(toId(v))} />
+function LabelSetting({ common, value, onChange }: PickerProps) {
+  return <LabelSelect {...common} value={typeof value === 'number' ? value : null} onChange={onChange} />
 }
 
-function LabelsSelect({ common, value, onChange }: PickerProps) {
-  const labels = useLabels()
-  const ids = Array.isArray(value) ? (value as number[]).map(String) : []
-  return <MultiSelect {...common} searchable clearable data={(labels.data ?? []).map((l) => ({ value: String(l.id), label: l.name }))} value={ids} onChange={(v) => onChange(v.map(Number))} />
+function LabelsSetting({ common, value, onChange }: PickerProps) {
+  return <LabelMultiSelect {...common} value={Array.isArray(value) ? (value as number[]) : []} onChange={onChange} />
 }
 
 function DataKeySelect({ common, value, onChange }: PickerProps) {
@@ -136,9 +134,9 @@ function FieldInput({ f, value, onChange, error, secretSet }: { f: SettingField;
     case 'destination':
       return <DestinationSelect {...picker} />
     case 'label':
-      return <LabelSelect {...picker} />
+      return <LabelSetting {...picker} />
     case 'labels':
-      return <LabelsSelect {...picker} />
+      return <LabelsSetting {...picker} />
     case 'data_key':
       return <DataKeySelect {...picker} />
     case 'house':

@@ -1,9 +1,10 @@
-import { Alert, Badge, Button, Checkbox, Divider, Group, Loader, Modal, MultiSelect, Stack, Text, Textarea, Title } from '@mantine/core'
+import { Alert, Badge, Button, Checkbox, Divider, Group, Loader, Modal, Stack, Text, Textarea, Title } from '@mantine/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useChats, useLabels } from '../../api/chats'
 import { usePageSends, useSendSimplePage } from '../../api/simplePages'
 import type { DeliveryState } from '../../api/types'
+import { LabelMultiSelect } from '../../components/LabelPicker'
 import { reachesSomeone } from '../../lib/chats'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -50,7 +51,7 @@ export function SimplePageSendModal({ pageId, title, opened, onClose }: { pageId
   const labels = useLabels()
   const chats = useChats()
   const send = useSendSimplePage(pageId)
-  const [labelIds, setLabelIds] = useState<string[]>([])
+  const [labelIds, setLabelIds] = useState<number[]>([])
   const [text, setText] = useState(title)
   const [pin, setPin] = useState(true)
   const { message, fields } = useApiErrors(send.error)
@@ -69,8 +70,8 @@ export function SimplePageSendModal({ pageId, title, opened, onClose }: { pageId
         ) : offered.length === 0 ? (
           <Alert color="orange" p="xs">{t('admin.simplePages.send.noLabels')}</Alert>
         ) : (
-          <MultiSelect label={t('admin.simplePages.send.labels')} description={t('admin.simplePages.send.labelsHint')}
-            data={offered.map((l) => ({ value: String(l.id), label: l.name }))} value={labelIds} error={fields.labelIds}
+          <LabelMultiSelect label={t('admin.simplePages.send.labels')} description={t('admin.simplePages.send.labelsHint')}
+            labels={offered} value={labelIds} error={fields.labelIds}
             onChange={(v) => {
               send.reset()
               setLabelIds(v)
@@ -85,7 +86,7 @@ export function SimplePageSendModal({ pageId, title, opened, onClose }: { pageId
         <Group justify="flex-end">
           <Button variant="default" onClick={close}>{t('common.close')}</Button>
           <Button loading={send.isPending} disabled={labelIds.length === 0 || !text.trim()}
-            onClick={() => send.mutate({ labelIds: labelIds.map(Number), text: text.trim(), pin })}>
+            onClick={() => send.mutate({ labelIds, text: text.trim(), pin })}>
             {t('admin.simplePages.send.submit')}
           </Button>
         </Group>

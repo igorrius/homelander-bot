@@ -202,6 +202,9 @@ func (s *ReportCards) Preview(ctx context.Context, kind ReportKind, id int64, pi
 	}
 	origin := ReportCardOrigin(kind, id)
 	for _, p := range out.Places {
+		if p.User != 0 {
+			continue // a person gets a new message each time (queueCard)
+		}
 		if _, err := s.R.ReportCards.Card(ctx, origin, p.Messenger, p.To); err == nil {
 			out.Cards++
 		} else if !errors.Is(err, ErrNotFound) {
@@ -321,6 +324,11 @@ func (s *ReportCards) queueCard(ctx context.Context, origin string, p ChatPlace,
 		return true, nil
 	}
 	m := msg
+	if p.User != 0 {
+		// A person gets each posting as a new message: an edit of a card sent earlier would sit unseen up the chat.
+		_, err := s.Notifier.QueueAt(ctx, p, m, origin)
+		return false, err
+	}
 	c, err := s.R.ReportCards.Card(ctx, origin, p.Messenger, p.To)
 	switch {
 	case err == nil:

@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, FileButton, Grid, Group, Image, Input, Loader, MultiSelect, Stack, Switch, Text, Textarea, Title } from '@mantine/core'
+import { Alert, Badge, Button, Card, FileButton, Grid, Group, Image, Input, Loader, Stack, Switch, Text, Textarea, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconInfoCircle, IconNews, IconPhoto, IconPinnedOff, IconSend, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -12,6 +12,7 @@ import type { AdminPost, DeliveryState, Label } from '../../api/types'
 import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { DateTimeInput } from '../../components/DateTimeInput'
+import { LabelMultiSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { reachesSomeone } from '../../lib/chats'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -130,14 +131,14 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
   const upload = useUploadDataImage()
   const [body, setBody] = useState(post?.body ?? '')
   const [imageAssetId, setImageAssetId] = useState<number | null>(post?.imageAssetId ?? null)
-  const [labelIds, setLabelIds] = useState<string[]>(initialLabels.map(String))
+  const [labelIds, setLabelIds] = useState<number[]>(initialLabels)
   const [important, setImportant] = useState(post?.important ?? false)
   const [until, setUntil] = useState(toDateTimeLocal(post?.relevantUntil))
   // An unfinished date reads as '' too: it must not save as "no date".
   const [untilIncomplete, setUntilIncomplete] = useState(false)
   const [now] = useState(() => new Date().toISOString())
   const published = post?.state === 'published'
-  const ids = labelIds.map(Number)
+  const ids = labelIds
   const length = [...body].length
   const max = imageAssetId !== null ? maxCaption : maxBody
   const tooLong = length > max
@@ -234,11 +235,11 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
                   </Group>
                 )}
               </Input.Wrapper>
-              <MultiSelect label={t('admin.feed.editor.labels')}
+              <LabelMultiSelect label={t('admin.feed.editor.labels')}
                 description={published ? t('admin.feed.editor.labelsFixed') : t('admin.feed.editor.labelsHint')}
                 placeholder={labelIds.length === 0 ? t('admin.feed.editor.labelsPlaceholder') : undefined}
-                data={offered.map((l) => ({ value: String(l.id), label: l.name }))} value={labelIds} onChange={setLabelIds}
-                disabled={published} clearable={!published} error={fields.labelIds} name="labelIds" />
+                labels={offered} value={labelIds} onChange={setLabelIds}
+                disabled={published} error={fields.labelIds} name="labelIds" />
               <Switch label={t('admin.feed.editor.important')} description={t('admin.feed.editor.importantHint')} checked={important}
                 onChange={(e) => setImportant(e.currentTarget.checked)} disabled={published} error={fields.important} />
               {important && (

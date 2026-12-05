@@ -124,7 +124,10 @@ func (n *Notifier) sendToLabel(ctx context.Context, labelID int64, m OutMessage,
 // SendToLabels queues m once for every accepted place or reachable user
 // carrying any of the labels: a chat, topic or user with two of them gets one
 // message (a user who is also in a labelled chat gets both). Each row records
-// the first of the labels that reaches its place. It returns the queued ids.
+// the first of the labels that reaches its place. A person's copy is never
+// pinned: pins are for chats. Every send to labels goes through here (or
+// LabelPlaces and QueueAt), so a label always reaches its people too.
+// It returns the queued ids.
 func (n *Notifier) SendToLabels(ctx context.Context, labelIDs []int64, m OutMessage, origin string) ([]int64, error) {
 	var ids []int64
 	seen := map[destination]bool{}
@@ -139,35 +142,12 @@ func (n *Notifier) SendToLabels(ctx context.Context, labelIDs []int64, m OutMess
 			}
 			seen[d] = true
 			var userID *int64
+			mm := m
 			if d.user != 0 {
 				userID = &d.user
+				mm.Pin = false
 			}
-			id, err := n.add(ctx, d, m, origin, &labelID, userID)
-			if err != nil {
-				return nil, err
-			}
-			ids = append(ids, id)
-		}
-	}
-	return ids, nil
-}
-
-// SendToLabelChats is SendToLabels for the chats and topics only: people
-// carrying the labels get nothing.
-func (n *Notifier) SendToLabelChats(ctx context.Context, labelIDs []int64, m OutMessage, origin string) ([]int64, error) {
-	var ids []int64
-	seen := map[destination]bool{}
-	for _, labelID := range labelIDs {
-		dests, err := n.resolve(ctx, labelID)
-		if err != nil {
-			return nil, err
-		}
-		for _, d := range dests {
-			if d.user != 0 || seen[d] {
-				continue
-			}
-			seen[d] = true
-			id, err := n.add(ctx, d, m, origin, &labelID, nil)
+			id, err := n.add(ctx, d, mm, origin, &labelID, userID)
 			if err != nil {
 				return nil, err
 			}
@@ -288,6 +268,7 @@ func (n *Notifier) QueueAt(ctx context.Context, p ChatPlace, m OutMessage, origi
 	var userID *int64
 	if p.User != 0 {
 		userID = &p.User
+		m.Pin = false
 	}
 	return n.add(ctx, destination{p.Messenger, p.To, p.User}, m, origin, &labelID, userID)
 }

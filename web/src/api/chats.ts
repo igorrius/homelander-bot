@@ -20,12 +20,12 @@ function chatsChanged(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: qka.summary })
 }
 
-export function useChats() {
-  return useQuery({ queryKey: qkc.chats, queryFn: () => api<Chat[]>('/admin/chats') })
+export function useChats(enabled = true) {
+  return useQuery({ queryKey: qkc.chats, queryFn: () => api<Chat[]>('/admin/chats'), enabled })
 }
 
-export function useLabels() {
-  return useQuery({ queryKey: qkc.labels, queryFn: () => api<Label[]>('/admin/labels') })
+export function useLabels(enabled = true) {
+  return useQuery({ queryKey: qkc.labels, queryFn: () => api<Label[]>('/admin/labels'), enabled })
 }
 
 export function useChatAction() {

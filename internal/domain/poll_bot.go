@@ -96,7 +96,7 @@ func (s *PollService) deliver(ctx context.Context, p Poll) error {
 		return err
 	}
 	m.Pin = true
-	_, err = s.Notifier.SendToLabelChats(ctx, p.LabelIDs, m, PollOrigin(p.ID))
+	_, err = s.Notifier.SendToLabels(ctx, p.LabelIDs, m, PollOrigin(p.ID))
 	return err
 }
 
@@ -230,7 +230,8 @@ func (s *PollService) Sent(ctx context.Context, it OutboxItem, sent SentMessage)
 		return nil
 	}
 	m := PollMessage{PollID: id, Kind: PollMsgAnnouncement, Messenger: it.Messenger, To: it.To, MessageID: sent.ID, CreatedAt: s.Now()}
-	if it.UserID != nil {
+	// A ballot goes to a voter by id; the announcement reaches people through a label (LabelID set).
+	if it.UserID != nil && it.LabelID == nil {
 		m.Kind, m.UserID = PollMsgBallot, it.UserID
 		// A ballot's buttons carry its unit; a chooser's do not.
 		if b, err := parsePollButton(it.Msg.Keyboard[0][0].Data); err == nil && b.Op != "s" {
@@ -606,7 +607,7 @@ func (s *PollService) finish(ctx context.Context, p Poll) error {
 		notice = OutMessage{HTML: true, Text: pollHeader(p) + "\n\n" +
 			tr(s.I18n, loc, "polls.cancelled", map[string]any{"Reason": esc(p.CancelReason)})}
 	}
-	_, err = s.Notifier.SendToLabelChats(ctx, p.LabelIDs, notice, origin)
+	_, err = s.Notifier.SendToLabels(ctx, p.LabelIDs, notice, origin)
 	return err
 }
 

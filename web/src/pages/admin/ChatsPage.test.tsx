@@ -5,6 +5,7 @@ import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
 import { adminRoutes, chat, labels, penaltiesModule, yard } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
+import { choose } from '../../test/select'
 
 const routes = (chats = [chat(), yard]) => ({
   ...adminRoutes,
@@ -59,7 +60,7 @@ describe('ChatsPage', () => {
     const { calls } = mockApi({ ...routes(), 'PUT /admin/chats/1/labels': { status: 204 }, 'POST /admin/labels': { status: 201, body: created } })
     const { user } = renderApp('/admin/chats')
     await user.click(within(await card('log')).getByRole('button', { name: uk.admin.chats.editLabels }))
-    await user.click(await screen.findByRole('checkbox', { name: 'journal' }))
+    await choose(user, uk.admin.labels.title, 'journal')
     await user.type(screen.getByLabelText(uk.admin.labels.newLabel), 'gate')
     await user.click(screen.getByRole('button', { name: uk.admin.labels.create }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/labels')[0]?.body).toEqual({ name: 'gate', description: '' }))

@@ -450,7 +450,7 @@ Project tick (in the cabinet's **Manage**) and admins (on the project's admin pa
 **Status in the chats**:
 
 1. **Announce to**: the [labels](chats.md) whose chats and topics get the message, then **Save labels**.
-   People who carry a label get nothing: the message is for the chats.
+   People who carry a label get it privately in the bot (never pinned).
 2. **How it looks now** shows the exact text and buttons the chats will get.
 3. **Post status to chats**, optionally with **Pin it in the chats** (pinned silently, without a
    notification).

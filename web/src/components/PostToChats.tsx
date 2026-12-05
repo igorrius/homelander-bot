@@ -1,12 +1,12 @@
-import { Alert, Button, Group, List, Modal, MultiSelect, Skeleton, Stack, Switch, Text } from '@mantine/core'
+import { Alert, Button, Group, List, Modal, Skeleton, Stack, Switch, Text } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconSpeakerphone } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLabels } from '../api/chats'
 import { ApiError } from '../api/client'
 import { useCardPreview, usePostCard, type CardPosted } from '../api/reportCards'
 import { errorText } from '../lib/errors'
+import { LabelMultiSelect } from './LabelPicker'
 
 /** A refusal of a posting in words: no labels, no accepted chats, the renderer busy, or the server's own. */
 function refusal(t: (k: string) => string, err: unknown): string {
@@ -35,23 +35,11 @@ export function PostToChats({ base, pickLabels = false }: { base: string; pickLa
   )
 }
 
-/** The labels to post a community report to (the admin panel's label list). */
-function LabelPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
-  const { t } = useTranslation()
-  const labels = useLabels()
-  return (
-    <MultiSelect label={t('reports.post.labels')} description={t('reports.post.labelsHint')} value={value} onChange={onChange}
-      data={(labels.data ?? []).map((l) => ({ value: String(l.id), label: l.name }))} searchable clearable
-      comboboxProps={{ withinPortal: true }} data-testid="report-post-labels" />
-  )
-}
-
 function PostDialog({ base, pickLabels, onClose }: { base: string; pickLabels: boolean; onClose: () => void }) {
   const { t } = useTranslation()
-  const [picked, setPicked] = useState<string[]>([])
+  const [ids, setIds] = useState<number[]>([])
   const [pin, setPin] = useState(false)
   const [done, setDone] = useState<CardPosted | null>(null)
-  const ids = picked.map(Number)
   const preview = useCardPreview(base, pickLabels ? ids : null, !pickLabels || ids.length > 0)
   const post = usePostCard(base)
   if (done) {
@@ -76,7 +64,8 @@ function PostDialog({ base, pickLabels, onClose }: { base: string; pickLabels: b
   return (
     <Stack gap="md" data-testid="report-post-dialog">
       <Text size="sm">{t('reports.post.intro')}</Text>
-      {pickLabels && <LabelPicker value={picked} onChange={setPicked} />}
+      {pickLabels && <LabelMultiSelect label={t('reports.post.labels')} description={t('reports.post.labelsHint')} value={ids}
+        onChange={setIds} data-testid="report-post-labels" />}
       {preview.isError ? (
         <Alert color="red">{refusal(t, preview.error)}</Alert>
       ) : preview.isLoading ? (

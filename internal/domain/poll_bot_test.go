@@ -450,3 +450,34 @@ func TestPollButtonLegacyUnitKey(t *testing.T) {
 		t.Errorf("unknown old key = %+v", r)
 	}
 }
+
+func TestPollAnnouncementReachesPeopleOfTheLabel(t *testing.T) {
+	b := newBotPollEnv(t)
+	lead := b.voter("+380501000009", "2009", 9, b.tenant) // not a voter of this poll, but carries the label
+	b.bind(b.residents, domain.LabelTarget{Type: domain.TargetUser, ID: lead.ID})
+	o := b.open(func(in *domain.PollInput) {
+		in.StatusIDs, in.LabelIDs = ptr([]int64{b.owner.ID}), ptr([]int64{b.residents.ID})
+	})
+	b.drain(b.w)
+	got := b.sendsTo("2009")
+	if len(got) != 1 || got[0].Pin || !strings.Contains(got[0].Keyboard[0][0].URL, "start=poll_"+strconv.FormatInt(o.ID, 10)) {
+		t.Fatalf("person's announcement = %+v, want one, unpinned", got)
+	}
+	if ann := b.sendsTo(superGroup); len(ann) != 1 || !ann[0].Pin {
+		t.Fatalf("chat announcement = %+v", ann)
+	}
+	msgs, _ := b.r.Polls.Messages(ctx, o.ID, domain.PollMsgAnnouncement)
+	if len(msgs) != 2 {
+		t.Fatalf("announcements = %+v, want the chat's and the person's", msgs)
+	}
+	for _, m := range msgs {
+		if m.UserID != nil {
+			t.Fatalf("announcement recorded as a ballot: %+v", m)
+		}
+	}
+	b.must(b.polls.Close(ctx, o.ID, b.a))
+	b.drain(b.w)
+	if got := b.sendsTo("2009"); len(got) != 2 || !strings.Contains(got[1].Text, "<pre>") {
+		t.Fatalf("person's results = %+v", got)
+	}
+}

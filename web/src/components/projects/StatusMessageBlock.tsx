@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, Group, MultiSelect, Paper, Skeleton, Stack, Switch, Text, Title } from '@mantine/core'
+import { Alert, Badge, Button, Card, Group, Paper, Skeleton, Stack, Switch, Text, Title } from '@mantine/core'
 import { IconPin, IconSend } from '@tabler/icons-react'
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +6,7 @@ import { usePostStatus, useProjectOptions, useProjectStatus, useUpdateProject, t
 import { useApiErrors } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { ConfirmButton } from '../ConfirmButton'
+import { LabelMultiSelect } from '../LabelPicker'
 
 /** Telegram HTML as the server escapes it (html.EscapeString) back to text. */
 function unescape(s: string): string {
@@ -65,10 +66,10 @@ export function StatusMessageBlock({ p }: { p: Project }) {
   const status = useProjectStatus(p.id, p.published)
   const post = usePostStatus(p.id)
   const postErr = useApiErrors(post.error)
-  const [labels, setLabels] = useState(p.labelIds.map(String))
+  const [labels, setLabels] = useState(p.labelIds)
   const [pin, setPin] = useState(false)
-  const savedLabels = labels.length === p.labelIds.length && labels.every((l) => p.labelIds.includes(Number(l)))
-  const labelData = (options.data?.labels ?? []).map((l) => ({ value: String(l.id), label: l.name }))
+  const savedLabels = labels.length === p.labelIds.length && labels.every((l) => p.labelIds.includes(l))
+  const offered = options.data?.labels ?? []
   const posted = status.data?.posted
   return (
     <Card withBorder data-testid="manage-telegram">
@@ -77,17 +78,17 @@ export function StatusMessageBlock({ p }: { p: Project }) {
           <Title order={2} size="h4">{t('manage.telegram.title')}</Title>
           <Text size="sm" c="dimmed">{t('manage.telegram.hint')}</Text>
         </Stack>
-        <MultiSelect label={t('manage.telegram.labels')} description={t('manage.telegram.labelsHint')} data={labelData} value={labels}
+        <LabelMultiSelect label={t('manage.telegram.labels')} description={t('manage.telegram.labelsHint')} labels={offered} value={labels}
           onChange={(v) => {
             update.reset()
             setLabels(v)
-          }} searchable clearable nothingFoundMessage={t('manage.telegram.noLabels')} error={labelErr.fields.labelIds} data-testid="announce-labels" />
-        {options.data && labelData.length === 0 && <Text size="sm" c="dimmed">{t('manage.telegram.noLabels')}</Text>}
+          }} error={labelErr.fields.labelIds} data-testid="announce-labels" />
+        {options.data && offered.length === 0 && <Text size="sm" c="dimmed">{t('manage.telegram.noLabels')}</Text>}
         {labelErr.message && <Alert color="red">{labelErr.message}</Alert>}
         <Group justify="flex-end" gap="sm">
           {update.isSuccess && savedLabels && <Text size="sm" c="teal">{t('common.saved')}</Text>}
           <Button variant="default" disabled={savedLabels} loading={update.isPending}
-            onClick={() => update.mutate({ labelIds: labels.map(Number) })}>
+            onClick={() => update.mutate({ labelIds: labels })}>
             {t('manage.telegram.saveLabels')}
           </Button>
         </Group>
