@@ -48,6 +48,8 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
 The proposal of an update shows what it may do that the installed version may not (or that it
 asks for nothing new), and the code changes line by line.
 
+How to build one step by step, and how a module works inside: [Build a module with an AI agent](build-a-module.md).
+
 ### Service accounts and webhooks {#service-accounts}
 
 A module can take data from systems in the building (a meter, an inverter, a sensor) through its
@@ -67,7 +69,8 @@ A module can take data from systems in the building (a meter, an inverter, a sen
   [API tokens](../residents.md#api-tokens); at most 60 reads a minute.
 - **Edit** changes the name, what it may do and the date; **Revoke** stops the token for good. The
   list shows when each token was last used. Creating, changing and revoking are in the audit log.
-- Homelander never sends data out to other sites: systems call it, not the other way round.
+- Homelander has no outgoing webhooks: systems call it, not the other way round. A module reaches
+  only the sites its manifest lists.
 - A server without a public address ([behind NAT](../no-domain.md)) takes webhooks only from its own
   network or through a tunnel, which usually suits devices in the building.
 

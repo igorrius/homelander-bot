@@ -77,6 +77,10 @@
   застосунок (PWA), за адресою `/my`.
 - 🤖 **ШІ-агенти через MCP.** Підключіть Claude чи ChatGPT, щоб вони оформили сайт, заповнили дані й
   зробили власні звіти (слайди, плакати) з даних звітів. Агент пише чернетки, а публікує адміністратор.
+- 🧩 **Модулі від ШІ.** Опишіть, що потрібно будинку, наприклад графік відключень світла в чаті, і
+  агент створить, протестує й запропонує модуль; він працює в пісочниці лише з тими дозволами, які
+  схвалив адміністратор. Пристрої передають йому дані через вебхуки, системи мешканців читають їх
+  API-токенами. Див. [Модуль разом зі ШІ-агентом](docs/uk/guide/build-a-module.md).
 - 🛟 **Зашифровані резервні копії.** Щодня — на диск, в S3 або в групу Telegram, з ключем, який
   ніколи не залишає вашого компʼютера.
 - 📈 **Метрики.** Живий дашборд у панелі, `/metrics` у боті, зведення стану для ШІ-агентів і
@@ -141,7 +145,8 @@ docker compose up -d
 - **Встановлення:** [Docker](docs/uk/deploy-docker.md), [Railway](docs/uk/deploy-railway.md),
   [налаштування](docs/uk/configuration.md), [налаштування Telegram-бота](docs/uk/telegram-bot-setup.md)
 - **Посібник адміністратора:** [перші кроки](docs/uk/guide/index.md), [люди](docs/uk/guide/people.md),
-  [чати](docs/uk/guide/chats.md), [модулі](docs/uk/guide/modules.md), [покарання](docs/uk/guide/penalties.md),
+  [чати](docs/uk/guide/chats.md), [модулі](docs/uk/guide/modules.md),
+  [модуль разом зі ШІ](docs/uk/guide/build-a-module.md), [покарання](docs/uk/guide/penalties.md),
   [сайт](docs/uk/guide/site.md), [кабінет](docs/uk/guide/cabinet.md), [команди бота](docs/uk/guide/bot-commands.md)
 - **Обслуговування:** [резервні копії](docs/uk/backups.md), [оновлення](docs/uk/upgrading.md),
   [ШІ-агенти (MCP)](docs/uk/mcp.md)

@@ -41,6 +41,9 @@
 <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
 <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
 <symbol id="i-battery" viewBox="0 0 24 24"><rect width="16" height="10" x="2" y="7" rx="2"/><path d="M22 11v2"/><path d="M6 11v2"/><path d="M10 11v2"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
 </svg>
 
 <header class="bar">
@@ -251,6 +254,66 @@
 </section></div>
 
 <div class="frame"><section class="slide" aria-label="Слайд 14">
+<div class="split between">
+<div class="col wide">
+<p class="eyebrow">Модулі · від ШІ</p>
+<h2 class="title">Опишіть задачу — модуль збере ШІ</h2>
+<div class="steps">
+<div class="step rise" style="--i:0"><span class="num">1</span><p class="txt">Скажіть ШІ-агентові, що потрібно будинку<br><span class="sub">своїми словами</span></p></div>
+<div class="step rise" style="--i:1"><span class="num">2</span><p class="txt">Перевірте план, як запит на дозволи<br><span class="sub">події, дані, чати, сайти</span></p></div>
+<div class="step rise" style="--i:2"><span class="num">3</span><p class="txt">Він тестує модуль у пісочниці<br><span class="sub">нічого не записується й не надсилається</span></p></div>
+<div class="step rise" style="--i:3"><span class="num">4</span><p class="txt">Адмін застосовує його<br><span class="sub">спершу тіньовий режим: повідомлення йдуть адмінам</span></p></div>
+</div>
+</div>
+<div class="stack">
+<div class="mini rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><div><p class="tag">Уже працює · приклад</p><h3>Графік відключень</h3><p>Графік вашої черги щоранку в чаті й повідомлення, коли він змінюється.</p></div></div>
+<div class="mini rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-battery"/></svg><div><p class="tag">Ідея</p><h3>Акумулятори</h3><p>Інвертор передає свій стан, мешканці бачать його на сайті й у Home Assistant.</p></div></div>
+<div class="mini rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><div><p class="tag">Ідея</p><h3>Нагадування про збори</h3><p>Допис у чаті напередодні загальних зборів.</p></div></div>
+</div>
+</div>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 15">
+<p class="eyebrow">Як працює модуль</p>
+<h2 class="title">Кожен модуль у своїй пісочниці</h2>
+<div class="flow">
+<div class="flow-col rise" style="--i:0"><p class="flow-h">Що його будить</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Розклад</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Повідомлення в групі</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>Зміна даних</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg>Вебхук пристрою</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg>Кнопка чи інший модуль</p>
+</div>
+<div class="flow-arrow fade" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+<div class="flow-core rise" style="--i:2"><p class="flow-h">Пісочниця · QuickJS у WebAssembly</p>
+<div class="core-box"><code>module.js</code><span>2 с і 32 МіБ на подію</span></div>
+<div class="core-box hl"><code>homelander.*</code><span>єдиний шлях назовні, кожен виклик звіряється з маніфестом</span></div>
+<p class="core-foot">черга в базі даних · повтори · журнал і метрики</p>
+</div>
+<div class="flow-arrow fade" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+<div class="flow-col rise" style="--i:4"><p class="flow-h">Що йому можна</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>Свої дані</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Обраний чат</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Лише сайти зі списку</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Події для інших</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Теми для мешканців</p>
+</div>
+</div>
+<p class="note rise" style="--i:5">Усе інше — відмова. Модуль ніколи не бачить людей: ні імен, ні телефонів, ні квартир.</p>
+</section></div>
+
+<div class="frame"><section class="slide" aria-label="Слайд 16">
+<p class="eyebrow">Пристрої й системи мешканців</p>
+<h2 class="title">Будинок говорить зі своїми системами</h2>
+<div class="cards c3">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><h3>Вебхуки</h3><p>Лічильник чи інвертор передає дані модулю з токеном власного сервісного акаунта.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg><h3>API даних</h3><p>Мешканці читають стан світла й інші відкриті дані своїм API-токеном.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Події наживо</h3><p>Home Assistant стежить за подіями модулів, щойно вони стаються, через одне відкрите зʼєднання.</p></div>
+</div>
+<p class="note rise" style="--i:3">Системи звертаються до Homelander, а не навпаки. Кожен токен можна відкликати, а його створення й відкликання є в журналі дій.</p>
+</section></div>
+
+<div class="frame"><section class="slide dark" aria-label="Слайд 17">
 <p class="eyebrow">Надійність</p>
 <h2 class="title">Ваш будинок — ваші дані</h2>
 <div class="cards c4">
@@ -261,12 +324,12 @@
 </div>
 </section></div>
 
-<div class="frame"><section class="slide blue center" aria-label="Слайд 15">
+<div class="frame"><section class="slide blue center" aria-label="Слайд 18">
 <h2 class="statement rise" style="--i:0">Усе, що ви щойно бачили,<br>вже працює</h2>
 <p class="lead rise" style="--i:1">Готова версія з відкритим кодом. Оновлення з виправленнями встановлюються самі, вночі.</p>
 </section></div>
 
-<div class="frame"><section class="slide" aria-label="Слайд 16">
+<div class="frame"><section class="slide dark" aria-label="Слайд 19">
 <p class="eyebrow">Що далі · каталог модулів</p>
 <h2 class="title">Базові модулі для життя будинку</h2>
 <p class="lead">Адмін вмикає лише ті, що потрібні його будинку.</p>
@@ -276,19 +339,7 @@
 </div>
 </section></div>
 
-<div class="frame"><section class="slide dark" aria-label="Слайд 17">
-<p class="eyebrow">Що далі · модулі під ваш запит</p>
-<h2 class="title">Опишіть задачу — модуль збере ШІ</h2>
-<p class="lead">Адміністратор пише, що потрібно його будинку, а ШІ-модель збирає для цього окремий модуль.</p>
-<div class="cards c3">
-<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><h3>Графіки відключень</h3><p>Розклад світла для вашої черги — у чаті й на сайті.</p></div>
-<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><h3>Шлагбаум</h3><p>Відкрити вʼїзд із бота можуть лише перевірені мешканці.</p></div>
-<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-battery"/></svg><h3>Акумулятори</h3><p>Стан батарей резервного живлення будинку на одному екрані.</p></div>
-</div>
-<p class="note rise" style="--i:3">Кожен модуль працює ізольовано, лише з тими правами, які йому дав адмін.</p>
-</section></div>
-
-<div class="frame"><section class="slide" aria-label="Слайд 18">
+<div class="frame"><section class="slide" aria-label="Слайд 20">
 <div class="split between">
 <div class="col xwide">
 <p class="eyebrow">Як почати</p>
@@ -307,7 +358,7 @@
 </div>
 </section></div>
 
-<div class="frame"><section class="slide dark center" aria-label="Слайд 19">
+<div class="frame"><section class="slide dark center" aria-label="Слайд 21">
 <div class="brand-row rise" style="--i:0"><img src="../../favicon.svg" alt=""><p class="name">Homelander</p></div>
 <h2 class="statement rise" style="--i:1; margin-top:48px">Спробуйте для свого будинку</h2>
 <div class="links rise" style="--i:2">
@@ -315,6 +366,7 @@
 <p><a href="https://github.com/igorrius/homelander-bot">github.com/igorrius/homelander-bot</a> — код і релізи</p>
 </div>
 </section></div>
+
 
 </main>
 <p class="foot">Скриншоти зроблено на вигаданій демо-громаді. <a href="../deploy-railway#one-click">Встановлення в один клік</a> · <a href="../">Документація</a></p>
