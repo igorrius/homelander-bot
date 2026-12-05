@@ -138,6 +138,10 @@ type demoOutput struct {
 	URL      string     `json:"url"`
 	Admin    demoCookie `json:"admin"`
 	Resident demoCookie `json:"resident"`
+	// ModuleProposal is the demo agent's proposal to install the weather module; AgentConsent is the
+	// consent screen of a second agent connection, waiting for the admin.
+	ModuleProposal int64  `json:"moduleProposal"`
+	AgentConsent   string `json:"agentConsent"`
 }
 
 type demoCookie struct {
@@ -509,7 +513,13 @@ func (s *seeder) run() (demoOutput, error) {
 	if s.err != nil {
 		return demoOutput{}, s.err
 	}
-	return demoOutput{URL: s.base, Admin: ac, Resident: rc}, nil
+	// The demo's AI agent builds the weather module and proposes it to the admins.
+	s.call("PATCH", fmt.Sprintf("/api/v1/admin/users/%d", me.ID), cookie, map[string]any{"isMcp": true}, nil)
+	proposal, consent := s.agent(cookie, fmt.Sprintf("chat:%d", forumID))
+	if s.err != nil {
+		return demoOutput{}, s.err
+	}
+	return demoOutput{URL: s.base, Admin: ac, Resident: rc, ModuleProposal: proposal, AgentConsent: consent}, nil
 }
 
 // polls makes a finished poll with results and an open owners' poll a few
@@ -643,6 +653,7 @@ type demoText struct {
 	notes                                     []string
 	appeal                                    string
 	pollOpen, pollOpenDescription, pollDone   string
+	moduleNote                                string // the demo agent's note on its module proposal
 }
 
 func people(names ...string) []demoPerson {
@@ -708,6 +719,7 @@ var demoTexts = map[string]demoText{
 		pollOpenDescription: "Камери дивляться на шлагбаум і паркінг. Кошторис — 18 000 грн на всі квартири, збір після рішення.",
 		pollDone:            "Купуємо запасний акумулятор для ліфтів?",
 		appeal:              "Це було фото зламаного ліхтаря, щоб показати, де саме він висить. Прошу зняти попередження.",
+		moduleNote:          "Модуль погоди для будинку, як ми домовилися: щоранку о 7:30 прогноз у чат громади, а напередодні морозу, сильного вітру, зливи чи спеки — попередження. Тест пройшов: на 7:30 він надіслав би прогноз, а про завтрашній мороз до −6 °C і пориви до 64 км/год попередив би одразу.",
 	},
 	"en": {
 		lang:       "en",
@@ -761,6 +773,7 @@ var demoTexts = map[string]demoText{
 		pollOpenDescription: "The cameras watch the barrier and the parking. The estimate is 18,000 UAH for all apartments, collected after the decision.",
 		pollDone:            "Do we buy a spare battery for the lifts?",
 		appeal:              "It was a photo of the broken lamp, to show where exactly it hangs. Please lift the warning.",
+		moduleNote:          "The weather module for the building, as we agreed: the forecast every morning at 7:30 in the community chat, and a warning the day before frost, strong wind, heavy rain or heat. The test passed: at 7:30 it would post the forecast, and it would warn right away about tomorrow's frost down to −6 °C and gusts up to 64 km/h.",
 	},
 }
 

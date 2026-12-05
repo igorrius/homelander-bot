@@ -123,10 +123,7 @@ func InstalledModuleProposalKinds(r *ModuleRuntime, tr *i18n.Bundle) map[string]
 					p.Added, p.Diff = &added, lineDiff(prev.Source, d.Source)
 				}
 				summary := ProposalModuleInstall + " " + d.Code
-				name := d.Code
-				if tr != nil {
-					name = tr.Pick(m.Name[lang], m.Name["en"], m.Name["uk"], d.Code)
-				}
+				name := moduleName(m.Name, lang, d.Code)
 				if prev != nil {
 					p.Previous = prev.Version
 				}
@@ -160,4 +157,15 @@ func InstalledModuleProposalKinds(r *ModuleRuntime, tr *i18n.Bundle) map[string]
 			},
 		},
 	}
+}
+
+// moduleName is a module's name in lang, else in English or Ukrainian, else
+// its code.
+func moduleName(names map[string]string, lang, code string) string {
+	for _, l := range []string{lang, "en", "uk"} {
+		if n := strings.TrimSpace(names[l]); n != "" {
+			return n
+		}
+	}
+	return code
 }

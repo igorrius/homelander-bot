@@ -58,7 +58,7 @@ Walk the admin through these steps. Do not skip the plan.
 - `data.read`: other keys it reads, exact or `prefix.*` (never `*`). It always reads its own.
 - `messages`: `{"send": true}` lets it post to chats with `msg.send`. `dm` (private messages to people) is not
   supported yet: a private message is personal data and needs a purpose modules cannot declare.
-- `http`: host names it may call with `http.fetch`, exactly (`app.yasno.ua`), at most 20; https only.
+- `http`: host names it may call with `http.fetch`, exactly (`api.example.org`), at most 20; https only.
 - `webhooks`: endpoints outside systems in the building call (a meter, an inverter), each
   `{"name": "meter", "schema": {…}}` (see Schemas), at most 20; listen to each as `webhook:<name>`. An admin
   gives a device a service account allowed to call it; the device posts JSON to
@@ -181,7 +181,7 @@ system. Everything runs in a QuickJS sandbox.
   `kv` TTLs follow it.
 - Reads see the real data space (within the manifest) plus what the module wrote in earlier events of the
   test; nothing is written for real. `kv` lives in memory for the test.
-- `http` answers the module's requests in the test: `[{"url": "https://app.yasno.ua/", "body": {…}}]`,
+- `http` answers the module's requests in the test: `[{"url": "https://api.example.org/", "body": {…}}]`,
   matched by URL prefix (and `method` when given), with optional `status` and `headers`. A GET without an
   answer goes out for real; other methods need one. Messages are recorded, never sent.
 - The answer: `runs` (per event: `ok` or an error code with its message), `actions` (every write and
@@ -229,21 +229,20 @@ export function on_event(event) {
 ### Fetching and posting
 
 A module that checks a site every 30 minutes and posts to the chat the admin chose, every day at the time
-they chose and whenever the answer changes (the whole module is `docs/examples/modules/power` in the
-Homelander repository). Manifest: `"events": ["install", "settings.changed", "schedule:*/30 * * * *",
-"schedule:$daily_at"]`, `"messages": {"send": true}`, `"http": ["app.yasno.ua"]`, settings `to`
-(`destination`), `group` (`text`) and `daily_at` (`time`).
+they chose and whenever the answer changes. Manifest: `"events": ["install", "settings.changed",
+"schedule:*/30 * * * *", "schedule:$daily_at"]`, `"messages": {"send": true}`, `"http": ["api.example.org"]`,
+settings `to` (`destination`), `area` (`text`) and `daily_at` (`time`).
 
 ```js
 export function on_event(e) {
   const s = homelander.settings.get();
-  if (!s.to || !s.group) return; // not set up yet
-  const r = homelander.http.fetch({url: "https://app.yasno.ua/api/…/planned-outages", timeout: 8});
+  if (!s.to || !s.area) return; // not set up yet
+  const r = homelander.http.fetch({url: "https://api.example.org/notices?area=" + encodeURIComponent(s.area), timeout: 8});
   if (r.status !== 200) throw new Error(`answered ${r.status}`); // retried later
-  const text = describe(r.json[s.group]);
+  const text = describe(r.json);
   const before = homelander.kv.get("last");
   homelander.kv.set("last", text);
-  homelander.data.set("power.schedule", {group: s.group, text}, {type: "json"});
+  homelander.data.set("notices.today", {area: s.area, text}, {type: "json"});
   if (e.type === "schedule:$daily_at" || (before !== null && before !== text)) {
     homelander.msg.send(s.to, text);
   }

@@ -156,8 +156,9 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   dials public addresses only, the request's time paused out of the run's limit in `modrt`) and
   `schedule:<cron>` / `schedule:$<setting>` events (`module_schedule.go`, fired by `Run` once a minute,
   last minute kept in `module_schedules`). `msg.dm` is refused until modules can declare a
-  personal-data purpose. The acceptance test of the whole flow is `TestMCPPowerModule` with the example
-  in `docs/examples/modules/power`. The panel's module page is
+  personal-data purpose. The acceptance test of the whole flow is `TestMCPWeatherModule` with the sample
+  weather module in `internal/samples` (Open-Meteo); the demo's agent builds and proposes the same module
+  over MCP (`cmd/homelander/demo_agent.go`). Samples are never installed in a community. The panel's module page is
   `internal/httpapi/installed_modules.go` and `web/src/pages/admin/InstalledModulePage.tsx`; the data
   of an installed module that is off is hidden like a built-in module's (`ModuleService.InstalledOff`).
   Outside systems reach a module through `POST /api/v1/hooks/<module>/<hook>`

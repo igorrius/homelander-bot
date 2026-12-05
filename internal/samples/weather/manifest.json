@@ -1,0 +1,36 @@
+{
+  "code": "weather",
+  "version": "1.0.0",
+  "api": "homelander/v1",
+  "name": {"en": "Weather", "uk": "Погода"},
+  "description": {
+    "en": "Posts the day's forecast for the building to a chat every morning and warns the day before frost, strong wind, heavy rain or heat. Forecasts by Open-Meteo, for any place in the world.",
+    "uk": "Щоранку надсилає в чат прогноз погоди для будинку й попереджає напередодні про мороз, сильний вітер, зливу чи спеку. Прогноз від Open-Meteo, для будь-якого місця у світі."
+  },
+  "events": ["install", "settings.changed", "schedule:0 */3 * * *", "schedule:$daily_at"],
+  "publishes": [{"topic": "weather.warning", "visibility": "residents",
+    "schema": {"date": "string", "warnings": "json", "units": "string"}}],
+  "data": {"own": ["weather.*"]},
+  "messages": {"send": true},
+  "http": ["api.open-meteo.com"],
+  "settings": {"fields": [
+    {"key": "to", "type": "destination", "required": true,
+      "label": {"en": "Where to post", "uk": "Куди писати"}},
+    {"key": "latitude", "type": "number", "required": true, "min": -90, "max": 90,
+      "label": {"en": "Latitude", "uk": "Широта"},
+      "help": {"en": "Of the building, such as 50.45", "uk": "Будинку, наприклад 50.45"}},
+    {"key": "longitude", "type": "number", "required": true, "min": -180, "max": 180,
+      "label": {"en": "Longitude", "uk": "Довгота"},
+      "help": {"en": "West of Greenwich is negative, such as -73.98", "uk": "На захід від Гринвіча — від'ємна, наприклад -73.98"}},
+    {"key": "daily_at", "type": "time", "default": "07:30",
+      "label": {"en": "Every day at", "uk": "Щодня о"}},
+    {"key": "lang", "type": "select", "default": "en",
+      "label": {"en": "Language of the posts", "uk": "Мова дописів"},
+      "options": [{"value": "en", "label": {"en": "English", "uk": "Англійська"}},
+        {"value": "uk", "label": {"en": "Ukrainian", "uk": "Українська"}}]},
+    {"key": "units", "type": "select", "default": "metric",
+      "label": {"en": "Units", "uk": "Одиниці"},
+      "options": [{"value": "metric", "label": {"en": "°C, km/h, mm", "uk": "°C, км/год, мм"}},
+        {"value": "imperial", "label": {"en": "°F, mph, inches", "uk": "°F, миль/год, дюйми"}}]}
+  ]}
+}
