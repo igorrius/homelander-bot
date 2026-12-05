@@ -130,9 +130,12 @@ func TestRunEndToEnd(t *testing.T) {
 	}
 }
 
+// waitUp waits for the server to answer. Under -race with every package's
+// tests running at once, a start (migrations, module data) can take well
+// over five seconds on a CI runner, so it waits up to thirty.
 func waitUp(t *testing.T, url string) {
 	t.Helper()
-	for range 200 {
+	for range 1200 {
 		if r, err := http.Get(url); err == nil {
 			_ = r.Body.Close()
 			if r.StatusCode == 200 {
