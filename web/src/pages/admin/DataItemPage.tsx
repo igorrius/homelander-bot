@@ -56,7 +56,7 @@ function Settings({ item }: { item: DataItem }) {
 /** Says which module writes an item, and that its data is not served while the module is off. */
 function OwnedNote({ item }: { item: DataItem }) {
   const { t } = useTranslation()
-  const name = useModuleName(item.owner ?? '')
+  const name = useModuleName(item.owner ?? '', item.ownerName)
   return (
     <Alert color="grape" icon={<IconLock size={18} />}>
       <Stack gap={4}>
