@@ -138,6 +138,26 @@ exists changes. Nothing to set.
 - AI agents connected through [MCP](mcp.md) get report tools. A closed report an agent downloads is
   in the audit log, like one an admin downloads.
 
+### AI agents and modules {#agents-and-modules}
+
+The release with [modules built by AI agents](guide/build-a-module.md) and agent permissions only
+adds new tables and one column. No module is installed, and nothing needs to be set. Read this if
+an AI agent is connected over [MCP](mcp.md):
+
+- **Agents connected before keep what they could do**: read, data and pages. The new permissions
+  (**Settings**, **Housing stock**, **Modules**, **Personal data**) are never given by themselves. To
+  give one, connect the agent again and tick it on the consent page. See
+  [MCP → Permissions](mcp.md#permissions).
+- **Phone numbers are masked for agents** (every digit but the last two) unless the agent has
+  **Personal data**. An agent that read phones before now sees them masked.
+- **Risky changes are proposals.** Deleting a data item, making one more visible, turning a module off,
+  deleting a label, leaving a chat and removing premises wait for an admin under **Agents'
+  proposals**. The admin who connected the agent gets a bot message with the link.
+- **Metrics** for your own Prometheus are off. `METRICS_ADDR` turns them on, on a port of their own
+  ([configuration](configuration.md#metrics)).
+- **Residents can make API tokens** in their profile card to read open data from Home Assistant or
+  a similar system ([residents](residents.md#api-tokens)). A token cannot change anything.
+
 ## Checking that an image is genuine (optional)
 
 Each release image is signed in GitHub Actions without a stored key. With
