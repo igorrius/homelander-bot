@@ -150,7 +150,7 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 	if err := arg(args, 2, &opts); err != nil {
 		return nil, err
 	}
-	dest, label, err := run.msgTarget(args)
+	dest, labels, err := run.msgTarget(args)
 	if err != nil {
 		return nil, err
 	}
@@ -173,19 +173,39 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 		chat, topic int64
 		places      []ChatPlace
 	)
-	if label != 0 {
-		ps, err := n.LabelPlaces(ctx, []int64{label})
-		if err != nil {
+	if labels != nil {
+		// Every accepted chat and topic carrying the labels, and the people
+		// an admin gave them (the module never learns who they are).
+		if places, err = n.LabelPlaces(ctx, labels); err != nil {
 			return nil, err
 		}
 		var titles []string
-		for _, p := range ps {
-			if p.User == 0 { // chats and topics only: modules never reach people
-				places = append(places, p)
+		people := 0
+		for _, p := range places {
+			if p.User != 0 {
+				people++
+			} else {
 				titles = append(titles, p.Title)
 			}
 		}
+		if people > 0 {
+			titles = append(titles, fmt.Sprintf("👤 %d", people))
+		}
 		title = strings.Join(titles, ", ")
+		if len(places) == 0 {
+			// Labels that reach nobody: say so, since the module cannot see it otherwise.
+			var names []string
+			for _, id := range labels {
+				name := strconv.FormatInt(id, 10)
+				if l, err := run.rt.R.Labels.Get(ctx, id); err == nil {
+					name = l.Name
+				}
+				names = append(names, name)
+			}
+			title = strings.Join(names, ", ")
+			run.log("warn", fmt.Sprintf("label %s reaches no chat, topic or person: the message goes nowhere", title),
+				map[string]any{"labels": labels})
+		}
 	} else {
 		chat, topic, _ = parseDestination(dest)
 		title, err = n.placeOf(ctx, chat, topic)
@@ -199,14 +219,14 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 	run.sent++
 	if run.test != nil {
 		queued := 1
-		if label != 0 {
+		if labels != nil {
 			queued = len(places)
 		}
 		run.test.refs++
 		return ok(map[string]any{"queued": queued, "shadow": run.mod.Shadow, "test": true, "ref": fmt.Sprintf("test.%d", run.test.refs)})
 	}
-	if label != 0 && len(places) == 0 {
-		return ok(map[string]any{"queued": 0, "shadow": run.mod.Shadow, "ref": ""})
+	if labels != nil && len(places) == 0 && !run.mod.Shadow {
+		return ok(map[string]any{"queued": 0, "shadow": false, "ref": ""})
 	}
 	if !run.rt.sendRate.take(run.mod.Code, run.rt.Now(), 1) {
 		return nil, modrt.Refuse("limit", "at most %d messages an hour", moduleMsgPerHour)
@@ -214,8 +234,8 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 	m := OutMessage{Text: text, Keyboard: kb}
 	var ids []int64
 	if run.mod.Shadow {
-		ids, err = run.rt.shadowSend(ctx, run.mod, title, m)
-	} else if label != 0 {
+		ids, err = run.rt.shadowSend(ctx, run.mod, title, labels != nil && len(places) == 0, m)
+	} else if labels != nil {
 		for _, p := range places {
 			id, err := n.QueueAt(ctx, p, m, ModuleOrigin(run.mod.Code))
 			if err != nil {
@@ -235,30 +255,44 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 }
 
 // msgTarget reads msg.send's first argument: a destination setting's value
-// ("chat:<id>…") or a label setting's value (a label id).
-func (run *moduleRun) msgTarget(args []json.RawMessage) (string, int64, error) {
+// ("chat:<id>…"), a label setting's value (a label id) or a labels setting's
+// value (a list of them).
+func (run *moduleRun) msgTarget(args []json.RawMessage) (string, []int64, error) {
 	var raw json.RawMessage
 	if err := arg(args, 0, &raw); err != nil {
-		return "", 0, err
+		return "", nil, err
 	}
-	var label int64
+	var (
+		label  int64
+		labels []int64
+	)
 	if json.Unmarshal(raw, &label) == nil && label > 0 {
-		if !run.labels()[label] {
-			return "", 0, modrt.Refuse("forbidden", "label %d is not a label an admin chose in the module's settings", label)
+		labels = []int64{label}
+	} else if json.Unmarshal(raw, &labels) == nil && labels != nil {
+		if len(labels) == 0 {
+			return "", nil, modrt.Refuse("invalid", "no labels to send to")
 		}
-		return "", label, nil
+	}
+	if labels != nil {
+		allowed := run.labels()
+		for _, l := range labels {
+			if !allowed[l] {
+				return "", nil, modrt.Refuse("forbidden", "label %d is not a label an admin chose in the module's settings", l)
+			}
+		}
+		return "", labels, nil
 	}
 	var dest string
 	if len(raw) == 0 {
 		raw = json.RawMessage(`""`)
 	}
 	if err := json.Unmarshal(raw, &dest); err != nil {
-		return "", 0, modrt.Refuse("invalid", "argument 1 is a destination or label setting's value")
+		return "", nil, modrt.Refuse("invalid", "argument 1 is a destination, label or labels setting's value")
 	}
 	if !run.destinations()[dest] {
-		return "", 0, modrt.Refuse("forbidden", "%q is not a destination an admin chose in the module's settings", dest)
+		return "", nil, modrt.Refuse("forbidden", "%q is not a destination an admin chose in the module's settings", dest)
 	}
-	return dest, 0, nil
+	return dest, nil, nil
 }
 
 // labels are the values of the module's label settings: the labels msg.send
@@ -275,6 +309,12 @@ func (run *moduleRun) labels() map[int64]bool {
 		var v int64
 		if f.Type == SettingLabel && json.Unmarshal(s[f.Key], &v) == nil && v > 0 {
 			out[v] = true
+		}
+		var vs []int64
+		if f.Type == SettingLabels && json.Unmarshal(s[f.Key], &vs) == nil {
+			for _, v := range vs {
+				out[v] = true
+			}
 		}
 	}
 	return out
@@ -384,7 +424,7 @@ func (run *moduleRun) msgDelete(ctx context.Context, args []json.RawMessage) (js
 
 // shadowSend gives a module's message to every active admin privately,
 // headed with the module and where it would have gone.
-func (r *ModuleRuntime) shadowSend(ctx context.Context, mod InstalledModule, place string, m OutMessage) ([]int64, error) {
+func (r *ModuleRuntime) shadowSend(ctx context.Context, mod InstalledModule, place string, noChats bool, m OutMessage) ([]int64, error) {
 	active, yes := StatusActive, true
 	admins, _, err := r.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
 	if err != nil {
@@ -399,7 +439,11 @@ func (r *ModuleRuntime) shadowSend(ctx context.Context, mod InstalledModule, pla
 		head := "[" + mod.Code + " → " + place + "]"
 		if r.I18n != nil {
 			name := moduleName(mod.Manifest.Name, loc, mod.Code)
-			head = r.I18n.T(loc, "bot.modules.shadow", map[string]any{"Module": name, "Place": place}, nil)
+			key := "bot.modules.shadow"
+			if noChats {
+				key = "bot.modules.shadowNoChats"
+			}
+			head = r.I18n.T(loc, key, map[string]any{"Module": name, "Place": place}, nil)
 		}
 		out := m
 		out.Text = head + "\n\n" + m.Text

@@ -38,7 +38,7 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
 - **Run now**: for a module with a schedule, runs it at once as if its time had come, so you can
   check it (in shadow mode, its messages come to you) without waiting for the time.
 - **Settings**: a form drawn from the module's own description: texts in each language, numbers,
-  switches, choices, times, schedules, message templates, a chat or forum topic to post to, a label (the module then posts to every chat and topic carrying it),
+  switches, choices, times, schedules, message templates, a chat or forum topic to post to, one or more labels (the module then posts to every chat, topic and person carrying them),
   a house or an entrance, a data item. Secrets are never shown back: leave the field empty to keep
   the saved one.
 - **Log**: the module's own lines and one line per run, newest first. Phones, e-mails, tokens and

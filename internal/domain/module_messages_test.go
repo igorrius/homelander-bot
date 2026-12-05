@@ -332,6 +332,110 @@ export function on_event(e) {
 	}
 }
 
+// A labels setting holds several labels: one message reaches every chat and
+// person carrying any of them, each once, and the module never learns who.
+func TestModuleMsgToLabels(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, _ := messagesEnv(t)
+	group := domain.Label{Name: "group", CreatedAt: e.clock.t, UpdatedAt: e.clock.t}
+	people := domain.Label{Name: "people", CreatedAt: e.clock.t, UpdatedAt: e.clock.t}
+	for _, l := range []*domain.Label{&group, &people} {
+		if err := e.r.Labels.Create(ctx, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.r.Labels.SetLabelsOf(ctx, domain.LabelTarget{Type: domain.TargetChat, ID: ch.ID}, []int64{group.ID, people.ID}); err != nil {
+		t.Fatal(err)
+	}
+	resident := e.mkUser("+380500000002")
+	e.link(resident, "502")
+	if err := e.r.Labels.SetLabelsOf(ctx, domain.LabelTarget{Type: domain.TargetUser, ID: resident.ID}, []int64{people.ID}); err != nil {
+		t.Fatal(err)
+	}
+	m := manifest("power", []string{"install", "settings.changed"}, []string{"power.*"}, nil)
+	m.Messages.Send = true
+	m.Settings.Fields = []domain.ModuleSettingField{{Key: "to", Type: domain.SettingLabels, Label: map[string]string{"en": "To"}}}
+	install(t, rt, m, `
+export function on_event(e) {
+  const s = homelander.settings.get();
+  if (!s.to || e.type !== "settings.changed") return;
+  homelander.kv.set("r", homelander.msg.send(s.to, "Schedule for today"));
+  try { homelander.msg.send([s.to[0], 999], "x"); } catch (err) { homelander.kv.set("other", err.code); }
+}`)
+	if _, err := rt.SetShadow(ctx, "power", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.SaveSettings(ctx, "power", raw(fmt.Sprintf(`{"to":[%d,%d,%d]}`, group.ID, people.ID, group.ID)), domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	drain(t, rt)
+	items := outbox(t, e, domain.ModuleOrigin("power"))
+	to := map[string]bool{}
+	for _, it := range items {
+		to[it.To.ChatID] = true
+	}
+	if len(items) != 2 || !to["-100"] || !to["502"] {
+		t.Fatalf("outbox = %+v\nlog:\n%s", items, logs(t, rt, "power"))
+	}
+	if got := kv(t, e, "power", "r"); !strings.Contains(got, `"queued":2`) || strings.Contains(got, "502") {
+		t.Errorf("send = %s", got)
+	}
+	if got := kv(t, e, "power", "other"); got != `"forbidden"` {
+		t.Errorf("a label not in the settings = %s", got)
+	}
+	var bad *domain.ValidationError
+	if _, err := rt.SaveSettings(ctx, "power", raw(`{"to":[0]}`), domain.Actor{}); !errors.As(err, &bad) {
+		t.Errorf("label id 0 = %v", err)
+	}
+}
+
+// A label that reaches nobody: the module's log says so, and in shadow mode
+// the admin still gets the message, told it would go nowhere.
+func TestModuleMsgToEmptyLabel(t *testing.T) {
+	t.Parallel()
+	e, rt, _, _ := messagesEnv(t)
+	l := domain.Label{Name: "tg:test", CreatedAt: e.clock.t, UpdatedAt: e.clock.t}
+	if err := e.r.Labels.Create(ctx, &l); err != nil {
+		t.Fatal(err)
+	}
+	m := manifest("power", []string{"install", "settings.changed"}, []string{"power.*"}, nil)
+	m.Messages.Send = true
+	m.Settings.Fields = []domain.ModuleSettingField{{Key: "where", Type: domain.SettingLabel, Label: map[string]string{"en": "Where"}}}
+	install(t, rt, m, `
+export function on_event(e) {
+  const s = homelander.settings.get();
+  if (!s.where || e.type !== "settings.changed") return;
+  homelander.kv.set("r", homelander.msg.send(s.where, "Schedule for today"));
+}`)
+	save := func() {
+		t.Helper()
+		if _, err := rt.SaveSettings(ctx, "power", raw(fmt.Sprintf(`{"where":%d}`, l.ID)), domain.Actor{}); err != nil {
+			t.Fatal(err)
+		}
+		drain(t, rt)
+	}
+	save()
+	items := outbox(t, e, domain.ModuleOrigin("power"))
+	if len(items) != 1 || items[0].To.ChatID != "501" || !strings.Contains(items[0].Msg.Text, "tg:test") ||
+		!strings.Contains(items[0].Msg.Text, "Schedule for today") {
+		t.Fatalf("shadow outbox = %+v", items)
+	}
+	if l := logs(t, rt, "power"); !strings.Contains(l, `label tg:test reaches no chat, topic or person`) {
+		t.Errorf("no warning in the log:\n%s", l)
+	}
+	// Out of shadow mode nothing is queued.
+	if _, err := rt.SetShadow(ctx, "power", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	save()
+	if got := kv(t, e, "power", "r"); got != `{"queued":0,"ref":"","shadow":false}` {
+		t.Errorf("send = %s", got)
+	}
+	if n := len(outbox(t, e, domain.ModuleOrigin("power"))); n != 1 {
+		t.Errorf("outbox rows = %d", n)
+	}
+}
+
 func TestModuleMsgToLabelAndDelete(t *testing.T) {
 	t.Parallel()
 	e, rt, ch, _ := messagesEnv(t)

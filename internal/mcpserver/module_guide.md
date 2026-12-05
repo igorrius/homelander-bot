@@ -40,6 +40,7 @@ Walk the admin through these steps. Do not skip the plan.
   "api": "homelander/v1",
   "name": {"uk": "Світло", "en": "Power"},
   "description": {"en": "Outage log of the building"},
+  "changes": {"en": "Logs outages shorter than the minimum too"},
   "events": ["install", "settings.changed", "bus:grid.state", "data.changed:house.address"],
   "publishes": [{"topic": "power.state_changed", "schema": {"on": "bool", "since": "time"}}],
   "data": {"own": ["power.*"], "read": ["house.address"]},
@@ -56,14 +57,17 @@ Walk the admin through these steps. Do not skip the plan.
 - `name` (required) and `description`: texts by language (`uk`, `en`, …). Write the languages the
   community uses (`languages` of `site_get`), and only those; the same goes for setting labels and
   `localized_text` values.
+- `changes`: by language, one line on what this version brought (≤ 500 characters). Write it for every
+  version: the panel shows it in the module's list of versions, and the admin reads it before an update.
 - `events`: what the module gets (see Events). Each at most once.
 - `publishes`: topics it may publish, each `<code>.<name>`, with a payload schema (see Schemas). Add
   `"visibility": "residents"` to a topic residents' own systems (Home Assistant) may follow through their
   API tokens, such as `power.state`; never for anything about a person.
 - `data.own`: keys it writes, all under `<code>.`: `power.*` or `power.state`.
 - `data.read`: other keys it reads, exact or `prefix.*` (never `*`). It always reads its own.
-- `messages`: `{"send": true}` lets it post to chats with `msg.send`. `dm` (private messages to people) is not
-  supported yet: a private message is personal data and needs a purpose modules cannot declare.
+- `messages`: `{"send": true}` lets it post with `msg.send` to the chats an admin chose, and to the labels
+  an admin chose, which also reach the people an admin gave those labels. A module never picks a person
+  itself and never learns who got a message.
 - `http`: host names it may call with `http.fetch` and `http.send`, exactly (`api.example.org`), at most 20;
   https only. A device in the building's own network (Home Assistant, a controller) is listed by its address,
   with a port when it is not 80 or 443: `192.168.1.20:8123`, `homeassistant.local`. The module reaches it, over
@@ -103,7 +107,8 @@ filled in. Each field: `key` (`[a-z][a-z0-9_]*`), `type`, `label` (by language),
 | `template` | text with `{{var}}` | `vars`: the variables it may use |
 | `secret` | string; never shown back, masked in logs | no default |
 | `destination` | `"chat:<id>"` or `"chat:<id>:<topic>"`: a chat, or a forum topic of one, by Homelander's ids | the admin picks it from the accepted chats |
-| `label` | a label's id: `msg.send` may post to the chats and topics carrying it | the admin picks it from the labels |
+| `label` | a label's id: `msg.send` may post to the chats, topics and people carrying it | the admin picks it from the labels |
+| `labels` | a list of label ids: `msg.send` posts to all of them at once, each chat, topic and person once | the admin picks any number of labels; prefer it to `label` when a message may go to several places (a channel and a group) |
 | `house`, `entrance` | an id | |
 | `data_key` | a data key | |
 
@@ -156,7 +161,7 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `kv.get(key)` / `kv.set(key, value, ttlSeconds?)` | the module's private state, not in the data space; `null` deletes; ≤ 64 KiB a value, ≤ 10 000 keys, TTL ≤ 1 year |
 | `settings.get()` | the settings |
 | `bus.publish(topic, payload)` | an event for the modules listening to it; checked against the topic's schema; returns `{delivered}` |
-| `msg.send(destination, text, {buttons?})` | posts `text` (≤ 4000 characters, plain) through the bot's outbox to a chat or forum topic, or to every accepted chat and topic carrying a label; `destination` must be the value of one of the module's `destination` settings (`"chat:<id>"` or `"chat:<id>:<topic>"`) or of its `label` settings (the label's id), which the admin chooses. `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, saying where it would have gone. Returns `{queued, shadow, ref}`: keep `ref` (in `kv`) to delete the message later. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
+| `msg.send(destination, text, {buttons?})` | posts `text` (≤ 4000 characters, plain) through the bot's outbox to a chat or forum topic, or to everyone carrying a label: its accepted chats and topics and the people an admin gave it (privately; the module never learns who); `destination` must be the value of one of the module's `destination` settings (`"chat:<id>"` or `"chat:<id>:<topic>"`), of its `label` settings (the label's id) or of its `labels` settings (a list of ids), which the admin chooses. A label that reaches nobody sends nothing, and the module's log says so. `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, saying where it would have gone. Returns `{queued, shadow, ref}`: keep `ref` (in `kv`) to delete the message later. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
 | `msg.delete(ref)` | deletes what one `msg.send` posted, everywhere it went: a message not sent yet is never sent, a sent one is deleted through the outbox. The messenger may refuse a message that is too old (Telegram: 48 hours; a channel also needs the bot's right to post); then it stays, and the module's log does not say so. A ref of another module, or older than 30 days, does nothing. Returns `{deleted}`; ≤ 10 per event. To replace a message, delete the old one and send a new one |
 | `http.fetch(url or {url, method?, headers?, body?, timeout?})` | one HTTPS request to a host in the manifest's `http`; `method` GET (default), HEAD, POST, PUT, PATCH, DELETE; `body` a string or JSON; `timeout` seconds ≤ 10. Returns `{status, headers, body, json?}` (`json` when the answer is JSON; ≤ 512 KiB). Only public addresses (or local network ones as above), redirects only to listed hosts, ≤ 5 per event; its time does not count against the run's 2 seconds. A network error throws `http_failed` or `timeout` |
 | `http.send({url, method?, headers?, body?, sign?})` | an outgoing webhook: tells another system that something happened. Same hosts, headers and body as `http.fetch`; `method` POST (default), PUT, PATCH, DELETE or GET. It is queued in the run's transaction, so it leaves only when the run succeeds, and the module does not wait for it: the core sends it after the run and tries again after 1 min, 5 min, 30 min and 2 h when the other side fails (a network error, 408, 425, 429, 5xx); any other non-2xx answer is not retried. How each attempt went is in the module's log. `sign` names a `secret` setting: the request then carries `X-Homelander-Timestamp` (unix seconds) and `X-Homelander-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>" keyed with the secret>`; every request carries `X-Homelander-Delivery` (the same on retries, for the receiver to drop duplicates). In **shadow mode** it is logged, not sent. Returns `{queued, id?, shadow?}`; ≤ 10 per event, ≤ 1000 waiting per module |

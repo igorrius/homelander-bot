@@ -24,6 +24,9 @@ type ModuleManifest struct {
 	API         string            `json:"api"`
 	Name        map[string]string `json:"name"`
 	Description map[string]string `json:"description,omitempty"`
+	// Changes says, by language, what this version brought; the panel shows it
+	// in the list of versions.
+	Changes map[string]string `json:"changes,omitempty"`
 	// Events are what the module's on_event gets (see the ModuleEvent* names).
 	Events    []string        `json:"events,omitempty"`
 	Publishes []ModuleTopic   `json:"publishes,omitempty"`
@@ -128,6 +131,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 	}
 	checkLocalized(v, "name", m.Name, 60, true)
 	checkLocalized(v, "description", m.Description, 500, false)
+	checkLocalized(v, "changes", m.Changes, 500, false)
 	topics := map[string]bool{}
 	if len(m.Publishes) > 50 {
 		v.add("publishes", "too_many")
