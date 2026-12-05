@@ -7,7 +7,6 @@ import {
   useCreateServiceAccount, useRevokeServiceAccount, useServiceAccounts, useUpdateServiceAccount,
   type ServiceAccount, type ServiceAccountsView, type ServiceHook,
 } from '../../api/serviceAccounts'
-import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { CopyLinkButton } from '../../components/CopyLinkButton'
 import { DateTimeInput } from '../../components/DateTimeInput'
@@ -128,7 +127,6 @@ export function ServiceAccountsPage() {
   }
   return (
     <Stack>
-      <BackLink to="/admin/modules">{t('admin.modules.title')}</BackLink>
       <PageHeader icon={IconKey} title={t('admin.services.title')} description={t('admin.services.description')}
         actions={<Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
           {t('admin.services.add')}</Button>} />

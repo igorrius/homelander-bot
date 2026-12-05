@@ -19,6 +19,7 @@ import {
   IconHistory,
   IconHome,
   IconInbox,
+  IconKey,
   IconLayoutDashboard,
   IconLogout,
   IconMessages,
@@ -85,6 +86,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
       items: [
         { to: '/admin/applications', icon: IconInbox, label: t('admin.nav.applications'), badge: pending },
         { to: '/admin/users', icon: IconUsers, label: t('admin.nav.users') },
+        { to: '/admin/service-accounts', icon: IconKey, label: t('admin.nav.serviceAccounts') },
       ],
     },
     {

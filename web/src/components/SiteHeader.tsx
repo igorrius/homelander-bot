@@ -1,5 +1,5 @@
 import { Avatar, Box, Button, Container, Group, Image, Loader, Menu, Stack, Text, UnstyledButton, useMantineColorScheme, type MantineColorScheme } from '@mantine/core'
-import { IconCheck, IconChevronDown, IconDeviceDesktop, IconHome2, IconLayoutDashboard, IconLogout, IconMoon, IconSun, IconUserCircle, type Icon } from '@tabler/icons-react'
+import { IconCheck, IconChevronDown, IconDeviceDesktop, IconHome2, IconKey, IconLayoutDashboard, IconLogout, IconMoon, IconSun, IconUserCircle, type Icon } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -63,6 +63,9 @@ function AccountMenu({ me }: { me: Me }) {
             {t('home.admin')}
           </Menu.Item>
         )}
+        <Menu.Item component={Link} to="/my/tokens" leftSection={<IconKey size={16} />}>
+          {t('myTokens.title')}
+        </Menu.Item>
         <Menu.Divider />
         <Menu.Label>{t('admin.theme.title')}</Menu.Label>
         {themes.map(({ value, icon: IconC }) => (
