@@ -32,9 +32,11 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
   residents (it is kept, with its settings). A paused module shows why, with **Resume**.
 - **Shadow mode**: the module's messages go to admins privately instead of the groups, headed with
   where they would have gone. Every new module starts in it; switch it off once its messages look
-  right. An update keeps the mode.
+  right. An update keeps the mode. A module may delete its own messages (for example to replace a
+  schedule that changed); Telegram lets the bot do it for 48 hours, and in a channel only when the bot
+  may post there.
 - **Settings**: a form drawn from the module's own description: texts in each language, numbers,
-  switches, choices, times, schedules, message templates, a chat or forum topic to post to, a label,
+  switches, choices, times, schedules, message templates, a chat or forum topic to post to, a label (the module then posts to every chat and topic carrying it),
   a house or an entrance, a data item. Secrets are never shown back: leave the field empty to keep
   the saved one.
 - **Log**: the module's own lines and one line per run, newest first. Phones, e-mails, tokens and

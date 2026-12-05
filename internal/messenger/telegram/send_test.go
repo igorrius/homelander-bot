@@ -339,3 +339,21 @@ func TestUnpinNoRightsIsPermanent(t *testing.T) {
 		t.Fatalf("kicked: %v", err)
 	}
 }
+
+func TestDeleteSentCallsTelegram(t *testing.T) {
+	r := newRig(t)
+	if err := r.bot.DeleteSent(ctx, domain.Destination{ChatID: "-100"}, "77"); err != nil {
+		t.Fatal(err)
+	}
+	if d := r.api.mod.deletes; len(d) != 1 || len(d[0]) != 1 || d[0][0] != 77 {
+		t.Fatalf("deletes = %v", d)
+	}
+	r.api.mod.modErr = tgErr(400, "Bad Request: message can't be deleted for everyone", nil)
+	var se *domain.SendError
+	if err := r.bot.DeleteSent(ctx, domain.Destination{ChatID: "-100"}, "78"); !errors.As(err, &se) || se.Kind != domain.SendPermanent {
+		t.Fatalf("err = %v", err)
+	}
+	if err := r.bot.DeleteSent(ctx, domain.Destination{ChatID: "-100"}, "x"); !errors.As(err, &se) || se.Kind != domain.SendPermanent {
+		t.Fatalf("bad id: %v", err)
+	}
+}

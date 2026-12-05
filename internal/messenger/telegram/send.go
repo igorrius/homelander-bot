@@ -282,3 +282,22 @@ func classify(err error) *domain.SendError {
 	}
 	return &domain.SendError{Kind: domain.SendPermanent, Err: err}
 }
+
+// DeleteSent deletes a message the bot sent; nil also when it is already gone
+// (deleteMessages skips messages it cannot find). A message older than 48
+// hours, or one the bot may not delete, is a SendPermanent *SendError.
+func (b *Bot) DeleteSent(_ context.Context, to domain.Destination, messageID string) error {
+	chatID, err := strconv.ParseInt(to.ChatID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", to.ChatID, err)}
+	}
+	id, err := strconv.ParseInt(messageID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram message id %q: %w", messageID, err)}
+	}
+	if _, err := b.api.DeleteMessages(chatID, []int64{id}, &gotgbot.DeleteMessagesOpts{
+		RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
+		return classify(err)
+	}
+	return nil
+}

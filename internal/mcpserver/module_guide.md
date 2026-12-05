@@ -103,7 +103,8 @@ filled in. Each field: `key` (`[a-z][a-z0-9_]*`), `type`, `label` (by language),
 | `template` | text with `{{var}}` | `vars`: the variables it may use |
 | `secret` | string; never shown back, masked in logs | no default |
 | `destination` | `"chat:<id>"` or `"chat:<id>:<topic>"`: a chat, or a forum topic of one, by Homelander's ids | the admin picks it from the accepted chats |
-| `label`, `house`, `entrance` | an id | |
+| `label` | a label's id: `msg.send` may post to the chats and topics carrying it | the admin picks it from the labels |
+| `house`, `entrance` | an id | |
 | `data_key` | a data key | |
 
 ## Events
@@ -152,7 +153,8 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `kv.get(key)` / `kv.set(key, value, ttlSeconds?)` | the module's private state, not in the data space; `null` deletes; ≤ 64 KiB a value, ≤ 10 000 keys, TTL ≤ 1 year |
 | `settings.get()` | the settings |
 | `bus.publish(topic, payload)` | an event for the modules listening to it; checked against the topic's schema; returns `{delivered}` |
-| `msg.send(destination, text, {buttons?})` | posts `text` (≤ 4000 characters, plain) to a chat or forum topic through the bot's outbox; `destination` must be the value of one of the module's `destination` settings, which the admin chooses (`"chat:<id>"` or `"chat:<id>:<topic>"`). `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, saying where it would have gone. Returns `{queued, shadow}`. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
+| `msg.send(destination, text, {buttons?})` | posts `text` (≤ 4000 characters, plain) through the bot's outbox to a chat or forum topic, or to every accepted chat and topic carrying a label; `destination` must be the value of one of the module's `destination` settings (`"chat:<id>"` or `"chat:<id>:<topic>"`) or of its `label` settings (the label's id), which the admin chooses. `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, saying where it would have gone. Returns `{queued, shadow, ref}`: keep `ref` (in `kv`) to delete the message later. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
+| `msg.delete(ref)` | deletes what one `msg.send` posted, everywhere it went: a message not sent yet is never sent, a sent one is deleted through the outbox. The messenger may refuse a message that is too old (Telegram: 48 hours; a channel also needs the bot's right to post); then it stays, and the module's log does not say so. A ref of another module, or older than 30 days, does nothing. Returns `{deleted}`; ≤ 10 per event. To replace a message, delete the old one and send a new one |
 | `http.fetch(url or {url, method?, headers?, body?, timeout?})` | one HTTPS request to a host in the manifest's `http`; `method` GET (default), HEAD, POST, PUT, PATCH, DELETE; `body` a string or JSON; `timeout` seconds ≤ 10. Returns `{status, headers, body, json?}` (`json` when the answer is JSON; ≤ 512 KiB). Only public addresses (or local network ones as above), redirects only to listed hosts, ≤ 5 per event; its time does not count against the run's 2 seconds. A network error throws `http_failed` or `timeout` |
 | `http.send({url, method?, headers?, body?, sign?})` | an outgoing webhook: tells another system that something happened. Same hosts, headers and body as `http.fetch`; `method` POST (default), PUT, PATCH, DELETE or GET. It is queued in the run's transaction, so it leaves only when the run succeeds, and the module does not wait for it: the core sends it after the run and tries again after 1 min, 5 min, 30 min and 2 h when the other side fails (a network error, 408, 425, 429, 5xx); any other non-2xx answer is not retried. How each attempt went is in the module's log. `sign` names a `secret` setting: the request then carries `X-Homelander-Timestamp` (unix seconds) and `X-Homelander-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>" keyed with the secret>`; every request carries `X-Homelander-Delivery` (the same on retries, for the receiver to drop duplicates). In **shadow mode** it is logged, not sent. Returns `{queued, id?, shadow?}`; ≤ 10 per event, ≤ 1000 waiting per module |
 | `log(level, message, attrs?)` | the module's log (`debug`, `info`, `warn`, `error`); `console.log` etc. also write there |
@@ -193,7 +195,8 @@ system. Everything runs in a QuickJS sandbox.
 - Reads see the real data space (within the manifest) plus what the module wrote in earlier events of the
   test; nothing is written for real. `kv` lives in memory for the test.
 - `http` answers the module's requests in the test: `[{"url": "https://api.example.org/", "body": {…}}]`,
-  matched by URL prefix (and `method` when given), with optional `status` and `headers`. A GET without an
+  matched by URL prefix (and `method` when given), with optional `status` and `headers`. An event may carry its own
+  `http` answers, tried first: a site that answers differently later in the scenario (a schedule that changes). A GET without an
   answer goes out for real; other methods need one. Messages and `http.send` requests are recorded, never
   sent.
 - The answer: `runs` (per event: `ok` or an error code with its message), `actions` (every write and

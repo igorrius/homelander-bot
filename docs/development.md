@@ -150,8 +150,10 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   installed version is kept in `module_versions` for `ModuleRuntime.Rollback`; an upgrade keeps the
   settings the new schema still accepts (`ModuleSettingsSchema.Keep`), on/off and `shadow` (new
   installs start with it on; `msg.send` then writes to every admin privately). Host API v1 also has
-  `msg.send` (only to a destination setting's chat or topic, through the outbox, origin
-  `module:<code>`; buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
+  `msg.send` (only to a destination setting's chat or topic, or a label setting's chats and topics, through the
+  outbox, origin `module:<code>`; it returns a ref of its outbox rows, `o<id>.<id>…`, and `msg.delete(ref)` cancels
+  the rows still pending and queues for each sent one a row with `OutMessage.DeleteOf`, which the worker turns into
+  `SentDeleter.DeleteSent` with the `message_id` the sent row recorded; buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
   prefix `mod:`), `http.fetch` (`module_http.go`: https to the manifest's hosts, a direct client that
   dials public addresses only, the request's time paused out of the run's limit in `modrt`), `http.send`
   (`module_send.go`: an outgoing webhook saved in `module_sends` within the run's transaction and delivered

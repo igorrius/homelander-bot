@@ -47,6 +47,10 @@ type OutMessage struct {
 	// place instead of sending a new one. With an image it replaces the
 	// message's picture, caption and buttons (a media edit), and Pin pins it.
 	Edit string
+	// DeleteOf, when set, makes the row delete the message an earlier row
+	// (this outbox id) sent in the same place instead of sending anything;
+	// nothing happens when that row sent nothing.
+	DeleteOf int64
 	// Resend, on a media edit, sends the message anew in the row's place when
 	// the messenger refuses the edit for good (the message is gone or too old).
 	Resend bool
@@ -90,6 +94,9 @@ type OutboxItem struct {
 	LastError       string
 	CreatedAt       time.Time
 	SentAt          *time.Time
+	// MessageID is the messenger's id of the message the row sent ("" until
+	// it is sent, and for rows that edit, unpin or delete).
+	MessageID string
 }
 
 // OutboxRepo stores queued messages.

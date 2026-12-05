@@ -78,7 +78,7 @@ func TestModuleMsgSend(t *testing.T) {
 	}
 	drain(t, rt)
 	// A new module is in shadow mode: the admin gets it privately.
-	if got := kv(t, e, "power", "r"); got != `{"queued":1,"shadow":true}` {
+	if got := kv(t, e, "power", "r"); got != `{"queued":1,"ref":"o1","shadow":true}` {
 		t.Errorf("shadow send = %s", got)
 	}
 	if got := kv(t, e, "power", "other"); got != `"forbidden"` {
@@ -278,5 +278,107 @@ export function on_event(e) {
 	}
 	if items := outbox(t, e, domain.ModuleOrigin("power")); len(items) != 0 {
 		t.Errorf("a test sent %d messages", len(items))
+	}
+}
+
+func TestModuleMsgToLabelAndDelete(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, _ := messagesEnv(t)
+	l := domain.Label{Name: "residents", CreatedAt: e.clock.t, UpdatedAt: e.clock.t}
+	if err := e.r.Labels.Create(ctx, &l); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.r.Labels.SetLabelsOf(ctx, domain.LabelTarget{Type: domain.TargetChat, ID: ch.ID}, []int64{l.ID}); err != nil {
+		t.Fatal(err)
+	}
+	m := manifest("power", []string{"install", "settings.changed"}, []string{"power.*"}, nil)
+	m.Messages.Send = true
+	m.Settings.Fields = []domain.ModuleSettingField{{Key: "where", Type: domain.SettingLabel, Label: map[string]string{"en": "Where"}}}
+	install(t, rt, m, `
+export function on_event(e) {
+  const s = homelander.settings.get();
+  if (!s.where || e.type !== "settings.changed") return;
+  const ref = homelander.kv.get("ref");
+  if (ref) { homelander.kv.set("del", homelander.msg.delete(ref)); homelander.kv.set("ref", null); return; }
+  const r = homelander.msg.send(s.where, "Schedule for today");
+  homelander.kv.set("ref", r.ref);
+  try { homelander.msg.send(s.where + 1000, "x"); } catch (err) { homelander.kv.set("other", err.code); }
+  try { homelander.msg.delete("feed:1"); } catch (err) { homelander.kv.set("bad", err.code); }
+}`)
+	if _, err := rt.SetShadow(ctx, "power", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	save := func() {
+		t.Helper()
+		if _, err := rt.SaveSettings(ctx, "power", raw(fmt.Sprintf(`{"where":%d}`, l.ID)), domain.Actor{}); err != nil {
+			t.Fatal(err)
+		}
+		drain(t, rt)
+	}
+	save()
+	items := outbox(t, e, domain.ModuleOrigin("power"))
+	if len(items) != 1 || items[0].To.ChatID != "-100" || items[0].Msg.Text != "Schedule for today" {
+		t.Fatalf("label outbox = %+v", items)
+	}
+	if got := kv(t, e, "power", "ref"); got != fmt.Sprintf(`"o%d"`, items[0].ID) {
+		t.Errorf("ref = %s\nlog:\n%s", got, logs(t, rt, "power"))
+	}
+	if got := kv(t, e, "power", "other"); got != `"forbidden"` {
+		t.Errorf("a label not in the settings = %s", got)
+	}
+	if got := kv(t, e, "power", "bad"); got != `"invalid"` {
+		t.Errorf("a ref that is not one = %s", got)
+	}
+
+	// Not sent yet: deleting it means it is never sent.
+	save()
+	if got := kv(t, e, "power", "del"); got != `{"deleted":1}` {
+		t.Errorf("delete pending = %s", got)
+	}
+	items = outbox(t, e, domain.ModuleOrigin("power"))
+	if len(items) != 1 || items[0].State != domain.OutboxFailed {
+		t.Fatalf("pending row after delete = %+v", items)
+	}
+
+	// Sent: deleting it queues a row that deletes the message.
+	save()
+	items = outbox(t, e, domain.ModuleOrigin("power"))
+	last := items[len(items)-1]
+	last.State, last.MessageID = domain.OutboxSent, "42"
+	if err := e.r.Outbox.Update(ctx, &last); err != nil {
+		t.Fatal(err)
+	}
+	save()
+	items = outbox(t, e, domain.ModuleOrigin("power"))
+	del := items[len(items)-1]
+	if del.Msg.DeleteOf != last.ID || del.To != last.To || del.State != domain.OutboxPending {
+		t.Fatalf("delete row = %+v", del)
+	}
+}
+
+func TestModuleTestEventHTTPComesFirst(t *testing.T) {
+	t.Parallel()
+	_, rt, _, _ := messagesEnv(t)
+	m := manifest("grid", []string{"schedule:*/15 * * * *"}, []string{"grid.*"}, nil)
+	m.HTTP = []string{"api.example.com"}
+	if _, err := rt.SaveDraft(ctx, m, `
+export function on_event() { homelander.log("info", "off " + homelander.http.fetch("https://api.example.com/today").json.off); }`,
+		domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	ev := domain.ModuleTestEvent{Type: "schedule:*/15 * * * *"}
+	later := ev
+	later.After = "15m"
+	later.HTTP = []domain.ModuleTestHTTP{{URL: "https://api.example.com/", Body: raw(`{"off":"12:00"}`)}}
+	res, err := rt.TestDraft(ctx, "grid", domain.ModuleTestScenario{
+		Events: []domain.ModuleTestEvent{ev, later},
+		HTTP:   []domain.ModuleTestHTTP{{URL: "https://api.example.com/today", Body: raw(`{"off":"10:00"}`)}},
+	})
+	if err != nil || !res.Passed {
+		t.Fatalf("test = %+v, %v", res, err)
+	}
+	l, _ := json.Marshal(res.Log)
+	if !strings.Contains(string(l), "off 10:00") || !strings.Contains(string(l), "off 12:00") {
+		t.Errorf("log = %s", l)
 	}
 }

@@ -645,6 +645,7 @@ type moduleRun struct {
 	dropped int
 	calls   int
 	sent    int // messages sent in this run
+	deleted int // msg.delete calls in this run
 	fetches int // HTTP requests made in this run
 	sends   int // requests queued by http.send in this run
 	// test is set while module_test runs a draft: writes are recorded and

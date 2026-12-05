@@ -54,6 +54,8 @@ type fakeMessenger struct {
 	mediaEdits   []edited
 	mediaErrs    []error // returned by EditMedia one per call, in order
 	pinned       []unpinned
+	deletes      []unpinned
+	deleteErrs   []error // returned by DeleteSent one per call, in order
 }
 
 var (
@@ -61,7 +63,23 @@ var (
 	_ domain.FileSender  = (*fakeMessenger)(nil)
 	_ domain.MediaEditor = (*fakeMessenger)(nil)
 	_ domain.Pinner      = (*fakeMessenger)(nil)
+	_ domain.SentDeleter = (*fakeMessenger)(nil)
 )
+
+// DeleteSent records the deletion; it takes errors from deleteErrs.
+func (f *fakeMessenger) DeleteSent(_ context.Context, to domain.Destination, messageID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.deleteErrs) > 0 {
+		err := f.deleteErrs[0]
+		f.deleteErrs = f.deleteErrs[1:]
+		if err != nil {
+			return err
+		}
+	}
+	f.deletes = append(f.deletes, unpinned{to, messageID})
+	return nil
+}
 
 // EditMedia records the media edit; it takes errors from mediaErrs.
 func (f *fakeMessenger) EditMedia(_ context.Context, to domain.Destination, messageID string, m domain.OutMessage) error {

@@ -26,7 +26,7 @@ var (
 )
 
 const outboxColumns = `id, messenger, chat_id, thread_id, payload, origin, label_id, user_id, state, attempts,
-	next_attempt_at, last_error, created_at, sent_at`
+	next_attempt_at, last_error, created_at, sent_at, message_id`
 
 type payloadJSON struct {
 	Text    string       `json:"text"`
@@ -40,6 +40,7 @@ type payloadJSON struct {
 	Edit     string         `json:"edit,omitempty"` // the message id this row edits
 	File     int64          `json:"file,omitempty"` // outbox file of a photo
 	Resend   bool           `json:"resend,omitempty"`
+	DeleteOf int64          `json:"delete_of,omitempty"` // the outbox row whose message this row deletes
 }
 
 type buttonJSON struct {
@@ -50,7 +51,7 @@ type buttonJSON struct {
 
 func encodePayload(m domain.OutMessage) (string, error) {
 	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID, Pin: m.Pin, Unpin: m.Unpin, HTML: m.HTML, Edit: m.Edit,
-		File: m.ImageFileID, Resend: m.Resend}
+		File: m.ImageFileID, Resend: m.Resend, DeleteOf: m.DeleteOf}
 	for _, b := range m.Buttons {
 		p.Buttons = append(p.Buttons, buttonJSON(b))
 	}
@@ -73,7 +74,7 @@ func scanOutbox(s scanner) (domain.OutboxItem, error) {
 		sent                   sql.NullString
 	)
 	if err := s.Scan(&it.ID, &it.Messenger, &it.To.ChatID, &it.To.ThreadID, &payload, &it.Origin, &labelID, &userID,
-		&it.State, &it.Attempts, &next, &it.LastError, &created, &sent); err != nil {
+		&it.State, &it.Attempts, &next, &it.LastError, &created, &sent, &it.MessageID); err != nil {
 		return domain.OutboxItem{}, mapErr(err)
 	}
 	var p payloadJSON
@@ -82,6 +83,7 @@ func scanOutbox(s scanner) (domain.OutboxItem, error) {
 	}
 	it.Msg.Text, it.Msg.ImageAssetID, it.Msg.Pin, it.Msg.Unpin = p.Text, p.Image, p.Pin, p.Unpin
 	it.Msg.HTML, it.Msg.Edit, it.Msg.ImageFileID, it.Msg.Resend = p.HTML, p.Edit, p.File, p.Resend
+	it.Msg.DeleteOf = p.DeleteOf
 	for _, b := range p.Buttons {
 		it.Msg.Buttons = append(it.Msg.Buttons, domain.LinkButton(b))
 	}
@@ -104,9 +106,9 @@ func (r Outbox) Add(ctx context.Context, it *domain.OutboxItem) error {
 		return err
 	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO outbox (messenger, chat_id, thread_id, payload, origin, label_id,
-		user_id, state, attempts, next_attempt_at, last_error, created_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		user_id, state, attempts, next_attempt_at, last_error, created_at, sent_at, message_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		it.Messenger, it.To.ChatID, it.To.ThreadID, payload, it.Origin, nullInt(it.LabelID), nullInt(it.UserID), string(it.State),
-		it.Attempts, fmtTime(it.NextAttemptAt), it.LastError, fmtTime(it.CreatedAt), fmtTimePtr(it.SentAt))
+		it.Attempts, fmtTime(it.NextAttemptAt), it.LastError, fmtTime(it.CreatedAt), fmtTimePtr(it.SentAt), it.MessageID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -182,8 +184,8 @@ func (r Outbox) list(ctx context.Context, where string, args ...any) ([]domain.O
 // Update writes destination, state and delivery fields.
 func (r Outbox) Update(ctx context.Context, it *domain.OutboxItem) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE outbox SET chat_id = ?, thread_id = ?, state = ?, attempts = ?,
-		next_attempt_at = ?, last_error = ?, sent_at = ? WHERE id = ?`, it.To.ChatID, it.To.ThreadID, string(it.State),
-		it.Attempts, fmtTime(it.NextAttemptAt), it.LastError, fmtTimePtr(it.SentAt), it.ID)
+		next_attempt_at = ?, last_error = ?, sent_at = ?, message_id = ? WHERE id = ?`, it.To.ChatID, it.To.ThreadID, string(it.State),
+		it.Attempts, fmtTime(it.NextAttemptAt), it.LastError, fmtTimePtr(it.SentAt), it.MessageID, it.ID)
 	if err != nil {
 		return mapErr(err)
 	}
