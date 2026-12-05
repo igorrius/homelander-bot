@@ -168,6 +168,8 @@ const (
 	ActReportRead = "report.read"
 	// ActReportPosted is a report card posted to chats (details: kind, id, chats, pin, replaced).
 	ActReportPosted = "report.posted"
+	// ActInvitePosted is the invitation to join posted to chats (details: chats, pin, labelIds).
+	ActInvitePosted = "invite.posted"
 )
 
 // PollTarget is the audit target of a poll.

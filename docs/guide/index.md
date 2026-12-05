@@ -64,7 +64,8 @@ least one house and one residency status.
 7. **Backups.** Create the encryption key and keep the private key safe. See
    [Backups](../backups.md).
 8. **Invite residents.** **Overview → Invite residents** has the registration link
-   (`/register`) and a QR code. Pin it in the community chat.
+   (`/register`) and a QR code. Pin it in the community chat, or press **Send to chats** to have the
+   bot post the invitation there (see [People and registration](people.md#invite-a-chat)).
 
 ## Then, day to day
 
