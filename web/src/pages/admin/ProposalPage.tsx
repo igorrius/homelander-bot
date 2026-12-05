@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { BackLink } from '../../components/BackLink'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -286,7 +287,7 @@ export function ProposalPage() {
   const failed = p.status === 'failed' ? (p.result as { error?: string } | null)?.error : undefined
   return (
     <Stack>
-      <Anchor component={Link} to="/admin/proposals" size="sm">← {t('admin.proposals.title')}</Anchor>
+      <BackLink to="/admin/proposals">{t('admin.proposals.title')}</BackLink>
       <PageHeader icon={IconRobot} title={p.summary} actions={<ProposalStatusBadge status={p.status} />} />
       <Card>
         <Stack gap="sm">
