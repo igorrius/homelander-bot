@@ -58,15 +58,17 @@ const (
 	SettingSecret        = "secret"
 	SettingDestination   = "destination"
 	SettingLabel         = "label"
-	SettingDataKey       = "data_key"
-	SettingHouse         = "house"
-	SettingEntrance      = "entrance"
+	// SettingLabels is a list of label ids: msg.send may post to all of them at once.
+	SettingLabels   = "labels"
+	SettingDataKey  = "data_key"
+	SettingHouse    = "house"
+	SettingEntrance = "entrance"
 )
 
 var (
 	settingTypes = []string{SettingText, SettingTextarea, SettingLocalizedText, SettingNumber, SettingBool, SettingSelect,
 		SettingMultiselect, SettingTime, SettingTimeRange, SettingSchedule, SettingTemplate, SettingSecret,
-		SettingDestination, SettingLabel, SettingDataKey, SettingHouse, SettingEntrance}
+		SettingDestination, SettingLabel, SettingLabels, SettingDataKey, SettingHouse, SettingEntrance}
 	settingTimeRe = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 	// A destination is a chat, or a forum topic of one: chat:<id>[:<topic>].
 	settingDestRe = regexp.MustCompile(`^chat:[1-9][0-9]{0,18}(:[1-9][0-9]{0,18})?$`)
@@ -298,6 +300,24 @@ func (f ModuleSettingField) value(raw json.RawMessage) (json.RawMessage, string)
 		return norm, ""
 	case SettingLabel, SettingHouse, SettingEntrance:
 		return norm, id()
+	case SettingLabels:
+		var ids []int64
+		if json.Unmarshal(norm, &ids) != nil || len(ids) > 50 {
+			return nil, "invalid"
+		}
+		seen := map[int64]bool{}
+		out := []int64{}
+		for _, v := range ids {
+			if v <= 0 {
+				return nil, "invalid"
+			}
+			if !seen[v] {
+				seen[v] = true
+				out = append(out, v)
+			}
+		}
+		b, _ := json.Marshal(out)
+		return b, ""
 	}
 	return nil, "invalid"
 }

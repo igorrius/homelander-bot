@@ -223,6 +223,7 @@ function Versions({ view }: { view: InstalledModuleView }) {
           {view.versions.map((v) => (
             <Table.Tr key={v.version} data-testid={`version-${v.version}`}>
               <Table.Td><Group gap={6}><Code>{v.version}</Code>{v.current && <Badge size="sm" variant="light">{t('admin.installed.current')}</Badge>}</Group></Table.Td>
+              <Table.Td>{pickText(v.changes, i18n.language) || <Text span size="sm" c="dimmed">—</Text>}</Table.Td>
               <Table.Td>{formatDateTime(v.installedAt, i18n.language)}{v.installedBy ? ` · ${v.installedBy.name}` : ''}</Table.Td>
               <Table.Td>
                 <Group gap="xs" justify="flex-end">

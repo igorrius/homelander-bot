@@ -66,6 +66,12 @@ function LabelSelect({ common, value, onChange }: PickerProps) {
   return <Select {...common} searchable clearable data={(labels.data ?? []).map((l) => ({ value: String(l.id), label: l.name }))} value={idOf(value)} onChange={(v) => onChange(toId(v))} />
 }
 
+function LabelsSelect({ common, value, onChange }: PickerProps) {
+  const labels = useLabels()
+  const ids = Array.isArray(value) ? (value as number[]).map(String) : []
+  return <MultiSelect {...common} searchable clearable data={(labels.data ?? []).map((l) => ({ value: String(l.id), label: l.name }))} value={ids} onChange={(v) => onChange(v.map(Number))} />
+}
+
 function DataKeySelect({ common, value, onChange }: PickerProps) {
   const items = useDataItems()
   return <Select {...common} searchable clearable data={(items.data ?? []).map((d) => d.key)} value={typeof value === 'string' ? value : null} onChange={onChange} />
@@ -131,6 +137,8 @@ function FieldInput({ f, value, onChange, error, secretSet }: { f: SettingField;
       return <DestinationSelect {...picker} />
     case 'label':
       return <LabelSelect {...picker} />
+    case 'labels':
+      return <LabelsSelect {...picker} />
     case 'data_key':
       return <DataKeySelect {...picker} />
     case 'house':

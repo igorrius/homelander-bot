@@ -29,7 +29,7 @@ function view(over: Partial<InstalledModule> = {}): InstalledModuleView {
     settings: { min: 5, to: 'chat:3' },
     secretsSet: ['token'],
     versions: [
-      { version: '1.1.0', hash: 'b', installedBy: null, installedAt: '2026-12-04T10:00:00Z', current: true },
+      { version: '1.1.0', changes: { uk: 'Журнал коротких відключень' }, hash: 'b', installedBy: null, installedAt: '2026-12-04T10:00:00Z', current: true },
       { version: '1.0.0', hash: 'a', installedBy: null, installedAt: '2026-12-03T10:00:00Z', current: false },
     ],
     data: [{ key: 'power.state', kind: 'value', description: '', visibility: 'public', updatedAt: '2026-12-04T10:00:00Z' }],
@@ -98,6 +98,13 @@ describe('InstalledModulePage', () => {
     renderApp('/admin/modules/installed/power')
     await screen.findByLabelText(uk.admin.installed.shadowLabel, { exact: false })
     expect(screen.queryByRole('button', { name: uk.admin.installed.runNow })).not.toBeInTheDocument()
+  })
+
+  it('shows what each version brought', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/installed-modules/power': { body: view() } })
+    const { user } = renderApp('/admin/modules/installed/power')
+    await user.click(await screen.findByRole('tab', { name: uk.admin.installed.tabs.versions }))
+    expect(within(await screen.findByTestId('version-1.1.0')).getByText('Журнал коротких відключень')).toBeInTheDocument()
   })
 
   it('rolls back to an earlier version after a confirmation', async () => {

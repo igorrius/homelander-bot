@@ -127,6 +127,7 @@
     "modules": {
       "paused": "⏸ The module {{.Module}} was paused after {{.Failures}} failed runs in a row (last error: {{.Error}}). Its log in the admin panel says why; turn it on again once it is fixed.",
       "shadow": "🕶 Shadow mode of the module «{{.Module}}». In the groups this would go to {{.Place}}:",
+      "shadowNoChats": "🕶 Shadow mode of the module «{{.Module}}». The label «{{.Place}}» reaches no chat and no person, so this would go nowhere:",
       "pressed": "Got it"
     }
   },

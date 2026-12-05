@@ -83,11 +83,12 @@ func (n *namer) toInstalled(r *http.Request, m domain.InstalledModule) installed
 }
 
 type moduleVersionDTO struct {
-	Version     string    `json:"version"`
-	Hash        string    `json:"hash"`
-	InstalledBy *userRef  `json:"installedBy"`
-	InstalledAt time.Time `json:"installedAt"`
-	Current     bool      `json:"current"`
+	Version     string            `json:"version"`
+	Changes     map[string]string `json:"changes"`
+	Hash        string            `json:"hash"`
+	InstalledBy *userRef          `json:"installedBy"`
+	InstalledAt time.Time         `json:"installedAt"`
+	Current     bool              `json:"current"`
 }
 
 type moduleDataDTO struct {
@@ -244,7 +245,11 @@ func (h handlerCtx) writeInstalled(w http.ResponseWriter, r *http.Request, code 
 	}
 	vs := make([]moduleVersionDTO, 0, len(versions))
 	for _, v := range versions {
-		vs = append(vs, moduleVersionDTO{Version: v.Version, Hash: v.Hash, InstalledBy: n.ref(ctx, v.InstalledBy),
+		changes := v.Manifest.Changes
+		if changes == nil {
+			changes = map[string]string{}
+		}
+		vs = append(vs, moduleVersionDTO{Version: v.Version, Changes: changes, Hash: v.Hash, InstalledBy: n.ref(ctx, v.InstalledBy),
 			InstalledAt: v.InstalledAt, Current: v.Version == m.Version})
 	}
 	owner := domain.ModuleOwner(code)

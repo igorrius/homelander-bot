@@ -21,7 +21,7 @@ export interface InstalledModule {
 
 export type SettingType =
   | 'text' | 'textarea' | 'localized_text' | 'number' | 'bool' | 'select' | 'multiselect' | 'time' | 'time_range'
-  | 'schedule' | 'template' | 'secret' | 'destination' | 'label' | 'data_key' | 'house' | 'entrance'
+  | 'schedule' | 'template' | 'secret' | 'destination' | 'label' | 'labels' | 'data_key' | 'house' | 'entrance'
 
 /** One field of a module's settings schema. */
 export interface SettingField {
@@ -51,6 +51,8 @@ export interface ModuleManifest {
 
 export interface ModuleVersion {
   version: string
+  /** What the version brought, by language (may be empty). */
+  changes?: Record<string, string>
   hash: string
   installedBy: { id: number; name: string } | null
   installedAt: string
