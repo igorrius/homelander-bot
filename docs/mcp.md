@@ -100,7 +100,8 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
 - deleting a data item (`data_delete`), a premise (`stock_premise_delete`) or an entrance
   (`stock_entrance_delete`);
 - turning a module off (`module_disable`; turning one on happens at once);
-- installing a module the agent built, or updating it (`module_propose`, see [Modules](#modules));
+- installing a module the agent built, or updating it (`module_propose`, see [Modules](#modules)), and removing
+  one (`module_remove`);
 - deleting a label (`label_delete`) and making the bot leave a chat (`chat_leave`);
 - applying floor rules that remove premises (`stock_rules_apply`; an Apply that only creates and
   updates happens at once);
@@ -157,8 +158,9 @@ messages to people are not supported. The agent follows the process in `module_g
 
 A new module starts in **shadow mode**: its messages go to admins privately (headed with where they
 would have gone) until you switch the mode off on the module's page in the panel. There you also change its settings, read its log and metrics,
-turn it off (its data is then not shown on the site or to residents) and roll back to an earlier
-version. See [Modules built by AI agents](guide/modules.md#installed).
+turn it off (its data is then not shown on the site or to residents), roll back to an earlier
+version and remove it. An agent can ask to remove a module with `module_remove`, a proposal; the
+removed module's data waits hidden for 30 days. See [Modules built by AI agents](guide/modules.md#installed).
 
 Once installed, a module acts as `module:<code>` in the audit log. Phones, e-mails, tokens and secret
 settings are masked in its log. `module_logs` and `module_metrics` let the agent see how it is doing
@@ -211,6 +213,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `module_guide` | how to [build a module](#modules) with the admin: the process, the manifest, events, settings, the host API, limits, an example (also the resource `homelander://guide/module`) |
 | `module_get` | an installed module (manifest, code, state, settings with secrets hidden) and its draft with the last test |
 | `module_draft_save`, `module_test`, `module_propose` | save a module's draft, run it in the sandbox on a scenario of events, propose installing it |
+| `module_remove` | propose removing an installed module (its data waits hidden for 30 days) |
 | `module_logs`, `module_metrics` | an installed module's log (masked) and its metrics of the last minutes |
 | `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects) |
 | `label_list`, `label_save`, `label_delete` | read [labels](guide/chats.md#labels) with the chats and topics they hang on, create and rename them; deleting one is a [proposal](#proposals) |

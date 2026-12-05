@@ -837,6 +837,7 @@
       "module_disable": "turn off the module «{{.module}}»",
       "module_install": "install the module «{{.module}}» {{.version}} built by the agent",
       "module_update": "update the module «{{.module}}» from {{.previous}} to {{.version}}",
+      "module_remove": "remove the module «{{.module}}»",
       "chat_leave": "leave the chat «{{.title}}»",
       "label_delete": "delete the label «{{.name}}» everywhere it is used"
     },

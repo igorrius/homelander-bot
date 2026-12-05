@@ -1,10 +1,10 @@
 import { Alert, Anchor, Badge, Button, Card, Code, Group, Loader, Modal, Spoiler, Stack, Switch, Table, Tabs, Text } from '@mantine/core'
-import { IconChartLine, IconDatabase, IconHistory, IconList, IconPuzzle, IconSettings } from '@tabler/icons-react'
+import { IconChartLine, IconDatabase, IconHistory, IconList, IconPuzzle, IconSettings, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
-  pickText, useInstalledModule, useModuleLogs, useModuleMetrics, useModuleVersion, useRollbackModule, useSetInstalledModule,
+  pickText, useInstalledModule, useModuleLogs, useModuleMetrics, useModuleVersion, useRemoveModule, useRollbackModule, useSetInstalledModule,
   type InstalledModule, type InstalledModuleView, type ModuleLogLine,
 } from '../../api/installedModules'
 import { BackLink } from '../../components/BackLink'
@@ -47,8 +47,28 @@ function Controls({ view }: { view: InstalledModuleView }) {
           disabled={set.isPending} onChange={(e) => set.mutate({ enabled: e.currentTarget.checked })} />
         <Switch label={t('admin.installed.shadowLabel')} description={t('admin.installed.shadowHint')} checked={m.shadow}
           disabled={set.isPending} onChange={(e) => set.mutate({ shadow: e.currentTarget.checked })} />
+        <Remove view={view} />
       </Stack>
     </Card>
+  )
+}
+
+/** Removes the module; its data, if any, waits hidden (see RemovedModules). */
+function Remove({ view }: { view: InstalledModuleView }) {
+  const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const remove = useRemoveModule(view.module.code)
+  const name = pickText(view.module.name, i18n.language) || view.module.code
+  return (
+    <Stack gap={4} align="flex-start" mt="xs">
+      {remove.error && <Alert color="red">{errorText(t, remove.error)}</Alert>}
+      <ConfirmButton size="xs" variant="light" color="red" leftSection={<IconTrash size={14} />} loading={remove.isPending}
+        message={t(view.data.length > 0 ? 'admin.installed.removeConfirmData' : 'admin.installed.removeConfirm', { name, count: view.data.length })}
+        onConfirm={() => remove.mutate(undefined, { onSuccess: () => void navigate('/admin/modules') })}>
+        {t('admin.installed.remove')}
+      </ConfirmButton>
+      <Text size="xs" c="dimmed">{t('admin.installed.removeHint')}</Text>
+    </Stack>
   )
 }
 

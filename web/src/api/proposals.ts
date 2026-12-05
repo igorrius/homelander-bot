@@ -98,6 +98,16 @@ export interface ModuleInstallPreview {
   diff?: ModuleDiffLine[]
 }
 
+/** What removing a module would do (kind module.remove). */
+export interface ModuleRemovePreview {
+  code: string
+  version: string
+  name: Record<string, string>
+  /** Keys of the data it leaves: hidden, deleted after graceDays unless kept. */
+  data: string[]
+  graceDays: number
+}
+
 export interface ModulePermissions {
   events: string[]
   own: string[]

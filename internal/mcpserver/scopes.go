@@ -54,6 +54,7 @@ var toolScopes = map[string]string{
 
 	"module_guide": domain.ScopeRead, "module_get": domain.ScopeRead, "module_logs": domain.ScopeRead, "module_metrics": domain.ScopeRead,
 	"module_draft_save": domain.ScopeModules, "module_test": domain.ScopeModules, "module_propose": domain.ScopeModules,
+	"module_remove": domain.ScopeModules,
 }
 
 // scopeWords says in a tool error what a scope lets an agent do.

@@ -196,7 +196,8 @@ Open **Settings → Modules → Modules built by AI agents → Open** ([the modu
 See [Reading the log and metrics](#log) below. If something is wrong, tell the agent in the same chat:
 it reads the same log (`module_logs`, `module_metrics`), fixes the draft and proposes an update. While
 an update waits, the installed version keeps running. **Versions → Roll back** returns to an earlier
-one at once.
+one at once. A module you no longer need is removed on its page; its data waits 30 days in case you
+change your mind (see [A removed module's data](modules.md#removed)).
 
 ## More ideas {#ideas}
 

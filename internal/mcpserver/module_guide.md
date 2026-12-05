@@ -26,6 +26,10 @@ Walk the admin through these steps. Do not skip the plan.
    and the code diff. An update keeps the settings the new version still accepts, whether the module is on
    and its shadow mode. A new module starts in shadow mode (its messages go to admins privately); the admin
    switches it off in the panel, where they can also roll back to an installed version.
+7. **Remove.** When the admin no longer needs a module, `module_remove` asks them to remove it (a
+   proposal). Removed, it stops and its settings, state, log and versions are deleted. Its own data
+   (`<code>.*`) is hidden and deleted after 30 days unless the admin keeps it; installing a module with
+   the same code again within that time takes the data back.
 
 ## Manifest
 

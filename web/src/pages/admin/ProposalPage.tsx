@@ -3,7 +3,7 @@ import { IconArrowRight, IconRobot } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissions, type Proposal, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -246,6 +246,28 @@ function Decide({ p }: { p: Proposal }) {
   )
 }
 
+/** What removing a module would do: the data it leaves waits, hidden. */
+function ModuleRemove({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const v = p.preview as ModuleRemovePreview | null
+  if (!v) return null
+  return (
+    <Stack gap="xs">
+      <Text size="sm">{t('admin.proposals.moduleRemove')}</Text>
+      {v.data.length === 0 ? (
+        <Text size="sm" c="dimmed">{t('admin.proposals.moduleRemoveNoData')}</Text>
+      ) : (
+        <>
+          <Text size="sm">{t('admin.proposals.moduleRemoveData', { days: v.graceDays })}</Text>
+          <Group gap={6}>
+            {v.data.map((k) => <Code key={k}>{k}</Code>)}
+          </Group>
+        </>
+      )}
+    </Stack>
+  )
+}
+
 /** One proposal: what it would do (checked against the current state), and apply or reject. */
 export function ProposalPage() {
   const { t, i18n } = useTranslation()
@@ -271,6 +293,7 @@ export function ProposalPage() {
           {p.kind.startsWith('stock.') && <StockPreview p={p} />}
           {p.kind === 'module.disable' && <Text size="sm">{t('admin.proposals.moduleOff')}</Text>}
           {p.kind === 'module.install' && <ModuleInstall p={p} />}
+          {p.kind === 'module.remove' && <ModuleRemove p={p} />}
           {(p.kind === 'chat.leave' || p.kind === 'label.delete') && <ChatPreview p={p} />}
         </Stack>
       </Card>

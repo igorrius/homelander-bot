@@ -108,8 +108,45 @@ export const qki = {
   version: (code: string, v: string) => ['admin', 'installed-modules', code, 'versions', v] as const,
 }
 
+/** A module an admin removed whose data waits: hidden, deleted at deleteAt unless kept. */
+export interface RemovedModule {
+  code: string
+  version: string
+  name: Record<string, string>
+  removedBy: { id: number; name: string } | null
+  removedAt: string
+  deleteAt: string
+  /** Keys of its data. */
+  data: string[]
+}
+
 export function useInstalledModules() {
-  return useQuery({ queryKey: qki.list, queryFn: () => api<{ items: InstalledModule[] }>(base), retry: false })
+  return useQuery({ queryKey: qki.list, queryFn: () => api<{ items: InstalledModule[]; removed?: RemovedModule[] }>(base), retry: false })
+}
+
+/** Removes a module: it stops, its data waits (see RemovedModule). */
+export function useRemoveModule(code: string) {
+  const qc = useQueryClient()
+  return useMutation<{ removal: { code: string; deleteAt: string } | null }, ApiError, void>({
+    mutationFn: () => api(`${base}/${code}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: qki.one(code) })
+      void qc.invalidateQueries({ queryKey: qki.list })
+      void qc.invalidateQueries({ queryKey: ['admin', 'data'] })
+    },
+  })
+}
+
+/** Keeps a removed module's data as the admins' own, or deletes it now. */
+export function useRemovedData(code: string, keep: boolean) {
+  const qc = useQueryClient()
+  return useMutation<{ keys: string[] }, ApiError, void>({
+    mutationFn: () => api(`${base}/${code}/${keep ? 'keep-data' : 'data'}`, { method: keep ? 'POST' : 'DELETE' }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qki.list })
+      void qc.invalidateQueries({ queryKey: ['admin', 'data'] })
+    },
+  })
 }
 
 export function useInstalledModule(code: string) {

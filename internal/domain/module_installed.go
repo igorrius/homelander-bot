@@ -131,7 +131,32 @@ type InstalledModuleRepo interface {
 	VersionGet(ctx context.Context, code, version string) (ModuleVersion, error)
 	// VersionList returns a module's versions, newest install first.
 	VersionList(ctx context.Context, code string) ([]ModuleVersion, error)
+
+	// Delete removes a module with its state, queue, log, versions and
+	// schedules; ErrNotFound for an unknown code.
+	Delete(ctx context.Context, code string) error
+	// RemovalSave inserts or replaces a removed module's record.
+	RemovalSave(ctx context.Context, m ModuleRemoval) error
+	// RemovalGet returns ErrNotFound for a code without a record.
+	RemovalGet(ctx context.Context, code string) (ModuleRemoval, error)
+	RemovalList(ctx context.Context) ([]ModuleRemoval, error)
+	RemovalDelete(ctx context.Context, code string) error
 }
+
+// ModuleRemoval is a module an admin removed while it had data of its own:
+// the data stays hidden until DeleteAt, then is deleted, unless an admin
+// keeps it or installs the module again.
+type ModuleRemoval struct {
+	Code      string
+	Version   string
+	Name      map[string]string
+	RemovedBy *int64
+	RemovedAt time.Time
+	DeleteAt  time.Time
+}
+
+// ModuleDataGrace is how long a removed module's data waits.
+const ModuleDataGrace = 30 * 24 * time.Hour
 
 // ModuleDraft is a module a model is building through MCP: not installed,
 // never run outside module_test. One draft per code; for an installed module
@@ -177,4 +202,9 @@ const (
 	ActModuleDraft     = "module.draft_saved"
 	ActModuleRollback  = "module.rolled_back"
 	ActModuleShadow    = "module.shadow_changed"
+	ActModuleRemoved   = "module.removed"
+	// ActModuleDataKept: an admin kept a removed module's data as their own.
+	ActModuleDataKept = "module.data_kept"
+	// ActModuleDataDeleted: a removed module's data was deleted.
+	ActModuleDataDeleted = "module.data_deleted"
 )

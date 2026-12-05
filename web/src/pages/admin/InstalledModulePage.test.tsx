@@ -106,4 +106,39 @@ describe('InstalledModulePage', () => {
     await user.click(screen.getByRole('tab', { name: uk.admin.installed.tabs.data }))
     expect(await screen.findByRole('link', { name: 'power.state' })).toHaveAttribute('href', '/admin/data/power.state')
   })
+
+  it('removes the module after a confirmation that says its data waits, and goes back to the modules', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/installed-modules/power': { body: view() },
+      'DELETE /admin/installed-modules/power': { body: { removal: { code: 'power', deleteAt: '2027-01-04T10:00:00Z' } } },
+      'GET /admin/installed-modules': { body: { items: [], removed: [] } },
+    })
+    const { user } = renderApp('/admin/modules/installed/power')
+    await user.click(await screen.findByRole('button', { name: uk.admin.installed.remove }))
+    expect(await screen.findByText(/30/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'DELETE /admin/installed-modules/power')).toHaveLength(1))
+    expect(await screen.findByRole('heading', { name: uk.admin.modules.title })).toBeInTheDocument()
+  })
+
+  it('keeps or deletes the data of a removed module on the modules page', async () => {
+    const removed = { code: 'power', version: '1.1.0', name: { uk: 'Світло' }, removedBy: null, removedAt: '2026-12-05T10:00:00Z',
+      deleteAt: '2027-01-04T10:00:00Z', data: ['power.state'] }
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/installed-modules': { body: { items: [], removed: [removed] } },
+      'POST /admin/installed-modules/power/keep-data': { body: { keys: ['power.state'] } },
+      'DELETE /admin/installed-modules/power/data': { body: { keys: ['power.state'] } },
+    })
+    const { user } = renderApp('/admin/modules')
+    const card = await screen.findByTestId('removed-power')
+    expect(within(card).getByText('power.state')).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: uk.admin.installed.keepData }))
+    await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/installed-modules/power/keep-data')).toHaveLength(1))
+    await user.click(within(card).getByRole('button', { name: uk.admin.installed.deleteData }))
+    await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'DELETE /admin/installed-modules/power/data')).toHaveLength(1))
+  })
 })

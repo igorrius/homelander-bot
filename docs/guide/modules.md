@@ -44,6 +44,21 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
 - **Data**: the data items the module writes, with links to them.
 - **Versions**: every version that was installed. **Code** shows it; **Roll back** installs an
   earlier one again (settings it knows stay).
+- **Remove the module**: it stops at once, and its settings, log and versions are deleted. To stop it
+  for a while, turn it off instead.
+
+### A removed module's data {#removed}
+
+A removed module's own data (`<code>.*`) is not deleted at once. It is hidden from the site, residents
+and other modules for **30 days**, and the modules page shows it under the removed module's name with
+the date it goes:
+
+- **Keep the data**: the items become ordinary data items. They are shown as their visibility says,
+  and you can change or delete them. A module with the same code cannot be installed while they exist.
+- **Delete the data now**: gone at once.
+- Installing a module with the same code again within the 30 days gives it its data back.
+
+An agent can ask to remove a module too (`module_remove`): that is a proposal you apply.
 
 The proposal of an update shows what it may do that the installed version may not (or that it
 asks for nothing new), and the code changes line by line.

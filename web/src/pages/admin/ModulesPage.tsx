@@ -1,10 +1,11 @@
-import { Alert, Button, Card, Group, Loader, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Alert, Button, Card, Code, Group, Loader, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconArrowRight, IconChartBar, IconFileCertificate, IconFileText, IconGavel, IconNews, IconPuzzle, IconRobot, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { pickText, useInstalledModules, type InstalledModule } from '../../api/installedModules'
+import { pickText, useInstalledModules, useRemovedData, type InstalledModule, type RemovedModule } from '../../api/installedModules'
 import { useAdminModules } from '../../api/modules'
 import type { AdminModule } from '../../api/types'
+import { ConfirmButton } from '../../components/ConfirmButton'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
@@ -102,12 +103,43 @@ function InstalledCard({ module: m }: { module: InstalledModule }) {
   )
 }
 
+/** A removed module whose data waits: keep it as the admins' own, or delete it now. */
+function RemovedCard({ module: m }: { module: RemovedModule }) {
+  const { t, i18n } = useTranslation()
+  const keep = useRemovedData(m.code, true)
+  const drop = useRemovedData(m.code, false)
+  const name = pickText(m.name, i18n.language) || m.code
+  const error = keep.error ?? drop.error
+  return (
+    <Alert color="gray" variant="light" title={t('admin.installed.removedTitle', { name })} data-testid={`removed-${m.code}`}>
+      <Stack gap="xs" align="flex-start">
+        <Text size="sm">
+          {t('admin.installed.removedText', { date: formatDateTime(m.removedAt, i18n.language), until: formatDateTime(m.deleteAt, i18n.language) })}
+        </Text>
+        <Group gap={6}>{m.data.map((k) => <Code key={k}>{k}</Code>)}</Group>
+        {error && <Text size="sm" c="red">{errorText(t, error)}</Text>}
+        <Group gap="xs">
+          <ConfirmButton size="xs" variant="default" loading={keep.isPending} disabled={drop.isPending}
+            message={t('admin.installed.keepConfirm', { name })} onConfirm={() => keep.mutate()}>
+            {t('admin.installed.keepData')}
+          </ConfirmButton>
+          <ConfirmButton size="xs" variant="light" color="red" loading={drop.isPending} disabled={keep.isPending}
+            message={t('admin.installed.deleteDataConfirm', { name })} onConfirm={() => drop.mutate()}>
+            {t('admin.installed.deleteData')}
+          </ConfirmButton>
+        </Group>
+      </Stack>
+    </Alert>
+  )
+}
+
 /** Modules AI agents built and admins installed; nothing while there are none. */
 function InstalledModules() {
   const { t } = useTranslation()
   const q = useInstalledModules()
   const list = q.data?.items ?? []
-  if (list.length === 0) return null
+  const removed = q.data?.removed ?? []
+  if (list.length === 0 && removed.length === 0) return null
   return (
     <Stack gap="sm" mt="lg">
       <Group justify="space-between" align="flex-start">
@@ -120,6 +152,9 @@ function InstalledModules() {
           <InstalledCard key={m.code} module={m} />
         ))}
       </SimpleGrid>
+      {removed.map((m) => (
+        <RemovedCard key={m.code} module={m} />
+      ))}
     </Stack>
   )
 }

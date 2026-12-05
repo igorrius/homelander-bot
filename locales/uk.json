@@ -851,6 +851,7 @@
       "module_disable": "вимкнути модуль «{{.module}}»",
       "module_install": "встановити модуль «{{.module}}» {{.version}}, який зібрав агент",
       "module_update": "оновити модуль «{{.module}}» з {{.previous}} до {{.version}}",
+      "module_remove": "видалити модуль «{{.module}}»",
       "chat_leave": "вийти з чату «{{.title}}»",
       "label_delete": "видалити мітку «{{.name}}» усюди, де вона є"
     },

@@ -108,6 +108,10 @@ type (
 		Code string `json:"code" jsonschema:"the draft to install; its last module_test must have passed"`
 		Note string `json:"note,omitempty" jsonschema:"what it does and why, for the admin (up to 500 characters)"`
 	}
+	moduleRemoveIn struct {
+		Code string `json:"code" jsonschema:"the installed module to remove"`
+		Note string `json:"note,omitempty" jsonschema:"why, for the admin (up to 500 characters)"`
+	}
 	moduleLogsIn struct {
 		Code   string `json:"code"`
 		Before int64  `json:"before,omitempty" jsonschema:"lines with an id below this (the last id of the previous page); none: from the newest"`
@@ -255,6 +259,14 @@ func (t tools) addModules(s *mcp.Server) {
 			}
 			return t.propose(ctx, domain.ProposalModuleInstall, domain.ModuleTarget(in.Code),
 				domain.ModuleInstallPayload{Code: dr.Code, Hash: dr.Hash}, in.Note, a)
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "module_remove", Description: "Ask an admin to remove an installed module. Nothing changes yet: an admin applies it in the panel; give them the admin_url. Removed, the module stops, and its settings, state, log and versions are deleted; its own data is hidden and deleted after 30 days unless an admin keeps it, and installing the module again takes the data back."},
+		handler(t, func(ctx context.Context, a domain.Actor, in moduleRemoveIn) (proposalRef, error) {
+			if _, err := d.Runtime.Get(ctx, in.Code); err != nil {
+				return proposalRef{}, err
+			}
+			return t.propose(ctx, domain.ProposalModuleRemove, domain.ModuleTarget(in.Code), domain.ModuleRemovePayload{Code: in.Code}, in.Note, a)
 		}))
 
 	mcp.AddTool(s, &mcp.Tool{Name: "module_logs", Description: "Read an installed module's log, newest first: its own lines and the core's line per run (event, duration, result, error). Phones, e-mails, tokens and secret settings are masked."},

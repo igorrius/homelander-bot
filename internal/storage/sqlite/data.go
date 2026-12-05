@@ -273,3 +273,15 @@ func (r Data) AssetIsPublic(ctx context.Context, assetID int64) (bool, error) {
 		WHERE a.asset_id = ? AND i.visibility = 'public'`, assetID).Scan(&n)
 	return n > 0, err
 }
+
+// SetOwner gives an item another owner ("": none).
+func (r Data) SetOwner(ctx context.Context, id int64, owner string) error {
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE data_items SET owner = ? WHERE id = ?`, nullStr(owner), id)
+	if err != nil {
+		return mapErr(err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
