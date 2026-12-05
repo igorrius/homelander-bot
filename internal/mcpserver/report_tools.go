@@ -65,7 +65,7 @@ type (
 		Kind  string `json:"kind" jsonschema:"poll, project, register or coverage"`
 		ID    int64  `json:"id,omitempty" jsonschema:"the poll's or project's id from report_list; 0 or omitted for register and coverage"`
 		Level string `json:"level" jsonschema:"open (what residents may see) or closed (admins and the team only)"`
-		Lang  string `json:"lang,omitempty" jsonschema:"uk or en; default the community's language"`
+		Lang  string `json:"lang,omitempty" jsonschema:"uk or en, of those the community uses; default the community's language"`
 	}
 	reportDataOut struct {
 		Kind   string        `json:"kind"`
@@ -79,7 +79,7 @@ type (
 		ID     int64  `json:"id,omitempty" jsonschema:"the poll's or project's id from report_list; 0 or omitted for register and coverage"`
 		Level  string `json:"level" jsonschema:"open (what residents may see) or closed (admins and the team only)"`
 		Format string `json:"format" jsonschema:"png, pdf, svg or csv"`
-		Lang   string `json:"lang,omitempty" jsonschema:"uk or en; default the community's language"`
+		Lang   string `json:"lang,omitempty" jsonschema:"uk or en, of those the community uses; default the community's language"`
 	}
 )
 
@@ -104,13 +104,34 @@ func (t tools) reportArgs(ctx context.Context, kind string, id int64, level, lan
 	if l != domain.ReportOpen && l != domain.ReportClosed {
 		return "", "", "", inputError("level: open or closed")
 	}
+	langs := t.reportLangs(ctx)
 	if lang == "" {
 		lang = t.d.Reports.Locale(ctx)
+		if !slices.Contains(langs, lang) {
+			lang = langs[0]
+		}
 	}
-	if !slices.Contains(reportLocales, lang) {
-		return "", "", "", inputError("lang: uk or en")
+	if !slices.Contains(langs, lang) {
+		return "", "", "", inputError("lang: %s", strings.Join(langs, " or "))
 	}
 	return k, l, lang, nil
+}
+
+// reportLangs are the report languages the community uses; when it uses
+// none of them (only added languages), every report language, English first.
+func (t tools) reportLangs(ctx context.Context) []string {
+	if t.d.Catalog == nil {
+		return reportLocales
+	}
+	st, err := t.d.Catalog.Site(ctx)
+	if err != nil {
+		return reportLocales
+	}
+	langs := slices.DeleteFunc(slices.Clone(reportLocales), func(l string) bool { return !slices.Contains(st.Languages, l) })
+	if len(langs) == 0 {
+		return []string{"en", "uk"}
+	}
+	return langs
 }
 
 // reportError explains the errors of the report tools; others go through toolError.

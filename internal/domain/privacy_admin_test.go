@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/i18n"
 	"github.com/igorrius/homelander-bot/internal/privacy"
 )
 
@@ -158,5 +159,33 @@ func TestPrivacyAdminDiscardAndReset(t *testing.T) {
 	v, _ = e.svc.Admin(ctx, "uk")
 	if v.Draft.SourcePack != privacy.EmptyPack || v.Ruleset.SourcePack != "ua" {
 		t.Errorf("draft %s, in force %s", v.Draft.SourcePack, v.Ruleset.SourcePack)
+	}
+}
+
+func TestPrivacyAdminShowsOnlyLanguagesInUse(t *testing.T) {
+	e := newPrivacyEnv(t)
+	tr := e.svc.I18n.(*i18n.Bundle)
+	langs := func() map[string]bool {
+		v, err := e.svc.Admin(ctx, "uk")
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[string]bool{}
+		for _, x := range v.Texts {
+			m[x.Locale] = true
+		}
+		return m
+	}
+	if got := langs(); !got["uk"] || !got["en"] {
+		t.Fatalf("both languages on = %v", got)
+	}
+	tr.SetEnabled([]string{"uk"}, "uk")
+	if got := langs(); !got["uk"] || got["en"] {
+		t.Errorf("english off = %v", got)
+	}
+	// Turned back on, its texts are there again.
+	tr.SetEnabled(nil, "")
+	if got := langs(); !got["en"] {
+		t.Errorf("english back = %v", got)
 	}
 }
