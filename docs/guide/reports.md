@@ -255,7 +255,8 @@ is next to the downloads on every report panel: the poll's and the project's **R
   the next posting edits that message in place — a new picture, caption and button — instead of adding
   a second one. When Telegram refuses the edit (the card was deleted, or Telegram no longer lets the
   bot edit it), a new card is posted and remembered instead. A chat the labels no longer reach keeps
-  its old card.
+  its old card. A person gets each posting as a new message, since an edit far up their chat with
+  the bot would go unseen.
 - **Pin the card** pins it silently, without a notification, in chats and topics; a person's copy is
   never pinned. A card pinned earlier stays pinned when you post again without the switch.
 - **Who may post:** admins every report; a project's card also its team members with **Project** —

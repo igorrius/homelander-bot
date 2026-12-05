@@ -33,6 +33,20 @@ describe('NotificationsPage', () => {
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/settings/notifications')[1]?.body).toEqual({ applicationsLabelId: null }))
   })
 
+  it('says what each label reaches: chats, topics and people', async () => {
+    mockApi({
+      ...routes(null),
+      'GET /admin/labels': { body: [...labels,
+        { id: 3, name: 'unused', description: '', targets: [{ type: 'chat', id: 1 }], users: [], usedByApplications: false },
+        { id: 4, name: 'board', description: '', targets: [{ type: 'user', id: 5 }], users: [{ id: 5, name: 'Olena', reachable: true }], usedByApplications: false }] },
+    })
+    const { user } = renderApp('/admin/notifications')
+    await user.click(await screen.findByRole('combobox', { name: uk.admin.notifications.applications }))
+    const board = await screen.findByRole('option', { name: 'board' })
+    expect(board).toHaveTextContent(i18n.t('labelPicker.reach', { chats: 0, people: 1 }))
+    expect(screen.getByRole('option', { name: 'unused' })).toHaveTextContent(uk.labelPicker.nobody)
+  })
+
   it('warns when the label reaches no chat', async () => {
     mockApi(routes(3))
     renderApp('/admin/notifications')

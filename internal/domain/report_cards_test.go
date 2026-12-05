@@ -411,14 +411,24 @@ func TestReportCardsReachPeople(t *testing.T) {
 		t.Fatalf("outbox rows for the person = %d, want 1 marked with their user", rows)
 	}
 
-	// Again: the people's cards are edited in place.
+	// Again: each person gets a new card (an edit far up their chat would go unseen), nothing is edited.
+	before := len(c.msgr.delivered())
 	res, err = c.post(domain.ReportCoverage, 0, false, c.admin, admins.ID)
-	if err != nil || res != (domain.CardPosted{Chats: 2, Replaced: 2}) {
+	if err != nil || res != (domain.CardPosted{Chats: 2}) {
 		t.Fatalf("repost = %+v, %v", res, err)
 	}
 	c.clock.Advance(5 * time.Second)
 	c.drain(c.w)
-	if ed := c.msgr.mediaEditsMade(); len(ed) != 2 {
-		t.Fatalf("media edits = %+v", ed)
+	if ed := c.msgr.mediaEditsMade(); len(ed) != 0 {
+		t.Fatalf("media edits = %+v, want none for people", ed)
+	}
+	fresh := 0
+	for _, s := range c.msgr.delivered()[before:] {
+		if s.Msg.Image != nil {
+			fresh++
+		}
+	}
+	if fresh != 2 {
+		t.Fatalf("new cards on repost = %d, want one to each person", fresh)
 	}
 }

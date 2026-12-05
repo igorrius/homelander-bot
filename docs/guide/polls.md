@@ -29,7 +29,7 @@ a poll is not a legally binding general meeting of a residents' association.
 | **How votes count** | **1 apartment = 1 vote**: each premise votes once; anyone registered in it may vote and the last vote counts. **1 person = 1 vote**: each eligible person votes once. |
 | **Which premises vote** | With 1 apartment = 1 vote: the [premise types](stock.md) that vote. Apartments and non-residential premises by default; parking places and storage rooms vote only when ticked. Common premises (no house) vote only in a poll for every house. |
 | **Ends** | Date and time, typed the way the interface writes them (12/15/2026 6:00 PM in English, 15.12.2026 18:00 in Ukrainian) or picked with the calendar button; at most 90 days after publishing. |
-| **Announce in chats** | The chats and topics of these [labels](chats.md#labels) get a pinned announcement. Empty: no chat message, residents still get their ballots. |
+| **Announce in chats** | The chats and topics of these [labels](chats.md#labels) get a pinned announcement, and the people carrying them get it privately in the bot. Empty: no announcement, residents still get their ballots. |
 | **Show results while voting** | Off: until the end residents and chats see only the turnout. |
 | **Open vote** | Residents see how each apartment voted (never names), once results show. Only with 1 apartment = 1 vote. |
 | **Show on the site** | The poll goes into the data table `polls.list`. |
@@ -43,7 +43,8 @@ a poll is not a legally binding general meeting of a residents' association.
 On publishing:
 
 - every eligible resident with a linked Telegram gets a **ballot** from the bot;
-- each chat and topic of the chosen labels gets the **announcement**, pinned silently: the question,
+- each chat and topic of the chosen labels gets the **announcement**, pinned silently (people with
+  those labels get it privately, unpinned): the question,
   who votes, until when, the turnout, and a **🗳 Vote** button that opens the ballot in the bot.
 
 The announcement is edited with the turnout (and the results, when they show while voting) at most

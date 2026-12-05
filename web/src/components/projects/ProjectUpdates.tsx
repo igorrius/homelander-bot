@@ -1,10 +1,11 @@
-import { Alert, Button, Card, Group, Modal, MultiSelect, Skeleton, Stack, Switch, Text, Textarea, Title } from '@mantine/core'
+import { Alert, Button, Card, Group, Modal, Skeleton, Stack, Switch, Text, Textarea, Title } from '@mantine/core'
 import { IconPencilPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePostUpdate, useProjectOptions, useProjectsPlace, useProjectUpdates, type Project } from '../../api/projects'
 import { useApiErrors } from '../../lib/errors'
 import { PostCard } from '../../pages/cabinet/PostCard'
+import { LabelMultiSelect } from '../LabelPicker'
 
 const maxBody = 4000
 
@@ -15,25 +16,24 @@ function UpdateModal({ p, onClose }: { p: Project; onClose(): void }) {
   const save = usePostUpdate(p.id)
   const { message, fields } = useApiErrors(save.error)
   const [body, setBody] = useState('')
-  const [labels, setLabels] = useState<string[] | null>(null)
+  const [labels, setLabels] = useState<number[] | null>(null)
   const [important, setImportant] = useState(false)
-  const chosen = labels ?? (options.data?.feedLabelIds ?? []).map(String)
+  const chosen = labels ?? options.data?.feedLabelIds ?? []
   return (
     <Modal opened onClose={onClose} title={t('projects.updates.write')} centered size="lg">
       <Stack gap="sm">
         <Text size="sm" c="dimmed">{t('projects.updates.hint')}</Text>
         <Textarea label={t('projects.updates.body')} value={body} onChange={(e) => setBody(e.currentTarget.value)} required autosize minRows={4}
           maxRows={14} maxLength={maxBody} error={fields.body} data-autofocus data-testid="update-body" />
-        <MultiSelect label={t('projects.updates.labels')} description={t('projects.updates.labelsHint')} value={chosen} onChange={setLabels}
-          data={(options.data?.labels ?? []).map((l) => ({ value: String(l.id), label: l.name }))} searchable clearable error={fields.labelIds}
-          comboboxProps={{ withinPortal: true }} />
+        <LabelMultiSelect label={t('projects.updates.labels')} description={t('projects.updates.labelsHint')} value={chosen} onChange={setLabels}
+          labels={options.data?.labels ?? []} error={fields.labelIds} />
         <Switch label={t('projects.updates.important')} description={t('projects.updates.importantHint')} checked={important}
           onChange={(e) => setImportant(e.currentTarget.checked)} />
         {message && <Alert color="red">{message}</Alert>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
           <Button loading={save.isPending} disabled={body.trim() === ''} data-testid="update-publish"
-            onClick={() => save.mutate({ body, labelIds: chosen.map(Number), important }, { onSuccess: onClose })}>
+            onClick={() => save.mutate({ body, labelIds: chosen, important }, { onSuccess: onClose })}>
             {t('projects.updates.publish')}
           </Button>
         </Group>

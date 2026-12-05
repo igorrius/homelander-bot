@@ -357,7 +357,7 @@ func (s *ProjectService) PostStatus(ctx context.Context, id int64, pin bool, u U
 			return err
 		}
 		m.Pin = pin
-		ids, err := s.Notifier.SendToLabelChats(ctx, p.LabelIDs, m, ProjectOrigin(p.ID))
+		ids, err := s.Notifier.SendToLabels(ctx, p.LabelIDs, m, ProjectOrigin(p.ID))
 		if err != nil {
 			return err
 		}

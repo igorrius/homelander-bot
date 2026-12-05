@@ -1195,8 +1195,8 @@
         "open": "Send to chat",
         "title": "Send the link to chats",
         "labels": "Where",
-        "labelsHint": "Chats and topics with these labels get a message with a button to the page, each once.",
-        "noLabels": "No labels lead to accepted chats. Add them under Chats.",
+        "labelsHint": "Chats, topics and people with these labels get a message with a button to the page, each once (people privately in the bot).",
+        "noLabels": "No label reaches anyone yet: put labels on accepted chats or on people under Chats.",
         "text": "Message text",
         "pin": "Pin in the chat",
         "pinHint": "The bot pins the message silently when it is allowed to. Otherwise the message still arrives and a warning shows here.",
@@ -1268,7 +1268,7 @@
         "endsAt": "Ends",
         "endsAtHint": "At most 90 days after publishing.",
         "labels": "Announce in chats",
-        "labelsHint": "The chats and topics of these labels get a pinned announcement with the turnout.",
+        "labelsHint": "The chats and topics of these labels get a pinned announcement with the turnout; people with them get it privately in the bot.",
         "labelsPlaceholder": "No chat announcement",
         "results": "Results",
         "liveResults": "Show results while voting",
@@ -2096,6 +2096,12 @@
   "notFound": {
     "title": "Page not found",
     "home": "Go to the home page"
+  },
+  "labelPicker": {
+    "reach": "Chats and topics: {{chats}} · people: {{people}}",
+    "nobody": "Reaches nobody yet",
+    "nothingFound": "No such label",
+    "none": "No labels yet: create them under Chats → Labels."
   },
   "common": {
     "save": "Save",
@@ -3121,7 +3127,7 @@
       "title": "Status in the chats",
       "hint": "A message about the project in the Telegram chats of the labels you choose. It updates itself as the work and the numbers change; when the project is Done or Cancelled it shows the result and is unpinned.",
       "labels": "Announce to",
-      "labelsHint": "The chats and topics with these labels get the status message. People who carry a label get nothing.",
+      "labelsHint": "The chats, topics and people with these labels get the status message (people privately in the bot, never pinned).",
       "noLabels": "No labels yet: an admin creates them in Telegram → Labels.",
       "saveLabels": "Save labels",
       "preview": "How it looks now",
