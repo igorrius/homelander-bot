@@ -18,16 +18,19 @@ step.
   a press of a button it sent, a call of its webhook by a device in the building.
 - It **keeps its data in the data space** under its own code (`weather.*`), where the site, pages and
   other modules read it with the usual visibility (everyone, residents, admins).
-- It may **post to a chat** or forum topic you choose in its settings, **fetch from the sites** its
-  manifest names (HTTPS, public addresses only) and **publish events** for other modules.
+- It may **post** to the chats, forum topics and [labels](chats.md) you choose in its settings (a label
+  reaches its chats, topics and people) and delete its own messages, **fetch from the sites** its
+  manifest names (HTTPS, public addresses only), **call other systems' webhooks**, reach devices on
+  the building's own network at addresses an admin lists, and **publish events** for other modules.
 - It **runs in a sandbox** inside Homelander (QuickJS in WebAssembly): no files, no network of its own,
   2 seconds of its own code and 32 MiB of memory per event. Events wait in a queue in the database, so
   nothing is lost when the server restarts.
-- It **never sees people**: no names, phones or who lives where. It cannot send private messages.
+- It **never sees people**: no names, phones or who lives where. It cannot pick a person to write to;
+  people get its messages only through a label an admin chose, privately.
 
 ## How it works {#architecture}
 
-<div class="arch"><svg viewBox="-1 -1 642 532" role="img" aria-label="How a module works: events in, checked actions out"><defs><marker id="arch-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs><text x="0" y="12" class="h">What wakes it</text><rect x="0" y="22" width="154" height="46" rx="8" class="box"/><text x="12" y="42" class="t">Schedule</text><text x="12" y="58" class="s">every 30 min or daily</text><rect x="162" y="22" width="154" height="46" rx="8" class="box"/><text x="174" y="42" class="t">Group message</text><text x="174" y="58" class="s">in an accepted chat</text><rect x="324" y="22" width="154" height="46" rx="8" class="box"/><text x="336" y="42" class="t">Data change</text><text x="336" y="58" class="s">an item it reads</text><rect x="486" y="22" width="154" height="46" rx="8" class="box"/><text x="498" y="42" class="t">Button press</text><text x="498" y="58" class="s">on a message it sent</text><rect x="81" y="76" width="154" height="46" rx="8" class="box"/><text x="93" y="96" class="t">Webhook</text><text x="93" y="112" class="s">from a device</text><rect x="243" y="76" width="154" height="46" rx="8" class="box"/><text x="255" y="96" class="t">Another module</text><text x="255" y="112" class="s">an event it publishes</text><rect x="405" y="76" width="154" height="46" rx="8" class="box"/><text x="417" y="96" class="t">Install, settings</text><text x="417" y="112" class="s">what an admin does</text><path d="M320 126L320 148" class="edge" marker-end="url(#arch-a)"/><rect x="0" y="150" width="640" height="40" rx="10" class="box q"/><text x="320" y="175" text-anchor="middle"><tspan class="t">Event queue</tspan><tspan class="s" dx="8">in the database · retries after 5 s, 30 s and 2 min</tspan></text><path d="M320 190L320 212" class="edge" marker-end="url(#arch-a)"/><rect x="0" y="214" width="640" height="150" rx="14" class="core"/><text x="16" y="240"><tspan class="t">Sandbox</tspan><tspan class="s" dx="8">QuickJS in WebAssembly</tspan></text><text x="624" y="240" class="s" text-anchor="end">log · metrics · audit</text><rect x="16" y="262" width="180" height="46" rx="8" class="box"/><text x="28" y="282" class="t mono">module.js</text><text x="28" y="298" class="s">2 s and 32 MiB per event</text><rect x="230" y="262" width="180" height="46" rx="8" class="box hl"/><text x="242" y="282" class="t">homelander.* API</text><text x="242" y="298" class="s">the only way out</text><rect x="444" y="262" width="180" height="46" rx="8" class="box"/><text x="456" y="282" class="t mono">manifest.json</text><text x="456" y="298" class="s">what it may do, approved</text><path d="M196 285L228 285" class="edge" marker-end="url(#arch-a)"/><path d="M444 285L412 285" class="edge dash" marker-end="url(#arch-a)"/><text x="320" y="352" class="s" text-anchor="middle">each call checked against what an admin approved</text><path d="M320 364L320 392" class="edge" marker-end="url(#arch-a)"/><text x="332" y="384" class="h">What it may do</text><rect x="0" y="396" width="202" height="46" rx="8" class="box"/><text x="12" y="416" class="t">Data space</text><text x="12" y="432" class="s">its own keys, weather.*</text><rect x="219" y="396" width="202" height="46" rx="8" class="box"/><text x="231" y="416" class="t">Chat or topic</text><text x="231" y="432" class="s">chosen in its settings</text><rect x="438" y="396" width="202" height="46" rx="8" class="box"/><text x="450" y="416" class="t">Sites</text><text x="450" y="432" class="s">HTTPS and webhooks, listed only</text><rect x="0" y="452" width="202" height="46" rx="8" class="box"/><text x="12" y="472" class="t">Events</text><text x="12" y="488" class="s">for other modules</text><rect x="219" y="452" width="202" height="46" rx="8" class="box"/><text x="231" y="472" class="t">Residents topics</text><text x="231" y="488" class="s">for residents’ systems</text><rect x="438" y="452" width="202" height="46" rx="8" class="box"/><text x="450" y="472" class="t">Admins first</text><text x="450" y="488" class="s">shadow mode for messages</text><text x="640" y="524" class="s no" text-anchor="end">anything else: refused</text></svg></div>
+<div class="arch"><svg viewBox="-1 -1 642 532" role="img" aria-label="How a module works: events in, checked actions out"><defs><marker id="arch-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs><text x="0" y="12" class="h">What wakes it</text><rect x="0" y="22" width="154" height="46" rx="8" class="box"/><text x="12" y="42" class="t">Schedule</text><text x="12" y="58" class="s">every 30 min or daily</text><rect x="162" y="22" width="154" height="46" rx="8" class="box"/><text x="174" y="42" class="t">Group message</text><text x="174" y="58" class="s">in an accepted chat</text><rect x="324" y="22" width="154" height="46" rx="8" class="box"/><text x="336" y="42" class="t">Data change</text><text x="336" y="58" class="s">an item it reads</text><rect x="486" y="22" width="154" height="46" rx="8" class="box"/><text x="498" y="42" class="t">Button press</text><text x="498" y="58" class="s">on a message it sent</text><rect x="81" y="76" width="154" height="46" rx="8" class="box"/><text x="93" y="96" class="t">Webhook</text><text x="93" y="112" class="s">from a device</text><rect x="243" y="76" width="154" height="46" rx="8" class="box"/><text x="255" y="96" class="t">Another module</text><text x="255" y="112" class="s">an event it publishes</text><rect x="405" y="76" width="154" height="46" rx="8" class="box"/><text x="417" y="96" class="t">Install, settings</text><text x="417" y="112" class="s">what an admin does</text><path d="M320 126L320 148" class="edge" marker-end="url(#arch-a)"/><rect x="0" y="150" width="640" height="40" rx="10" class="box q"/><text x="320" y="175" text-anchor="middle"><tspan class="t">Event queue</tspan><tspan class="s" dx="8">in the database · retries after 5 s, 30 s and 2 min</tspan></text><path d="M320 190L320 212" class="edge" marker-end="url(#arch-a)"/><rect x="0" y="214" width="640" height="150" rx="14" class="core"/><text x="16" y="240"><tspan class="t">Sandbox</tspan><tspan class="s" dx="8">QuickJS in WebAssembly</tspan></text><text x="624" y="240" class="s" text-anchor="end">log · metrics · audit</text><rect x="16" y="262" width="180" height="46" rx="8" class="box"/><text x="28" y="282" class="t mono">module.js</text><text x="28" y="298" class="s">2 s and 32 MiB per event</text><rect x="230" y="262" width="180" height="46" rx="8" class="box hl"/><text x="242" y="282" class="t">homelander.* API</text><text x="242" y="298" class="s">the only way out</text><rect x="444" y="262" width="180" height="46" rx="8" class="box"/><text x="456" y="282" class="t mono">manifest.json</text><text x="456" y="298" class="s">what it may do, approved</text><path d="M196 285L228 285" class="edge" marker-end="url(#arch-a)"/><path d="M444 285L412 285" class="edge dash" marker-end="url(#arch-a)"/><text x="320" y="352" class="s" text-anchor="middle">each call checked against what an admin approved</text><path d="M320 364L320 392" class="edge" marker-end="url(#arch-a)"/><text x="332" y="384" class="h">What it may do</text><rect x="0" y="396" width="202" height="46" rx="8" class="box"/><text x="12" y="416" class="t">Data space</text><text x="12" y="432" class="s">its own keys, weather.*</text><rect x="219" y="396" width="202" height="46" rx="8" class="box"/><text x="231" y="416" class="t">Chats and labels</text><text x="231" y="432" class="s">chosen in its settings</text><rect x="438" y="396" width="202" height="46" rx="8" class="box"/><text x="450" y="416" class="t">Sites</text><text x="450" y="432" class="s">HTTPS and webhooks, listed only</text><rect x="0" y="452" width="202" height="46" rx="8" class="box"/><text x="12" y="472" class="t">Events</text><text x="12" y="488" class="s">for other modules</text><rect x="219" y="452" width="202" height="46" rx="8" class="box"/><text x="231" y="472" class="t">Residents topics</text><text x="231" y="488" class="s">for residents’ systems</text><rect x="438" y="452" width="202" height="46" rx="8" class="box"/><text x="450" y="472" class="t">Admins first</text><text x="450" y="488" class="s">shadow mode for messages</text><text x="640" y="524" class="s no" text-anchor="end">anything else: refused</text></svg></div>
 
 The way of one event, from start to end:
 
@@ -39,8 +42,8 @@ The way of one event, from start to end:
    32 MiB of memory for the event.
 3. **Every step out goes through `homelander.*`**, the host API: read and write data, post a message,
    fetch a site, publish an event, write to its log. Each call is checked against the manifest an
-   admin approved. A key outside `<code>.*`, a site that is not listed or a chat other than the one in
-   its settings is **refused**, and the log says so.
+   admin approved. A key outside `<code>.*`, a site that is not listed or a chat or label other than
+   those in its settings is **refused**, and the log says so.
 4. **All or nothing.** The run is saved as one: its data, its messages and its events take effect
    only when it ends without an error. A failed run changes nothing and is tried again after 5 s,
    30 s and 2 min; ten failed runs in a row pause the module and tell the admins.
@@ -49,15 +52,17 @@ What keeps the building safe:
 
 - **Least privilege.** A module may do only what its manifest lists, and an admin reads that list
   before installing it. An update that asks for more shows exactly what it adds.
-- **No people inside.** A module never sees names, phones or who lives where, and cannot write to a
-  person privately.
+- **No people inside.** A module never sees names, phones or who lives where, and cannot choose a
+  person to write to: it reaches people only through a label an admin chose, without learning who
+  they are.
 - **A person decides.** The agent writes and tests; only an admin installs, and a new module first
   posts to admins only (**shadow mode**). Every version is kept, and **Roll back** is one press.
 - **Visible.** Every run is in the module's log and metrics, and what it changes is in the audit log
   as `module:<code>`.
 - **Systems talk both ways.** Devices send data to a module through its webhook, residents' systems
   read what they may through the [external API](../residents.md#api-tokens), and a module can call
-  another system's webhook. A module reaches only the sites its manifest lists.
+  another system's webhook. A module reaches only the sites its manifest lists, and devices on the
+  building's own network only at addresses an admin lists under **Modules → Local network**.
 
 ## Step by step: a weather module {#steps}
 
@@ -142,11 +147,11 @@ Check it like a permission request:
 |---|---|
 | **Events** it listens to | Is this when it should act? A schedule's time can be a setting you change later. |
 | **Data it writes** (always `<code>.*`) and **reads** | Does it need what it reads? |
-| **Messages** (`messages.send`) | It posts only to the chat or topic you choose in its settings. |
+| **Messages** (`messages.send`) | It posts only to the chats, topics and labels you choose in its settings; a label also reaches its people, privately. |
 | **Sites** it calls (`http`), and the webhooks it sends there | Are these the services you expect, and nothing else? Should a webhook be signed? |
 | **Webhooks** | Which device will call them? |
 | **Topics** it publishes, and those open to residents | Nothing about a person may be open to residents. |
-| **Settings** | What you will set after installing: the chat, the place, the time. |
+| **Settings** | What you will set after installing: the chat or labels, the place, the time. |
 | **Test scenarios** | Do they cover the normal day and what goes wrong? |
 
 Say yes, or ask for changes ("post at 8:00 instead", "no heat warnings"). A good agent waits for your yes.
@@ -189,6 +194,7 @@ Open **Settings → Modules → Modules built by AI agents → Open** ([the modu
    latitude and longitude (any online map shows them for a point you click), the time, the language.
 2. A new module starts in **Shadow mode**: its messages come to admins privately in the bot, headed with
    the chat they would have gone to. Everything else (data, schedules) works for real.
+   On a schedule, **Run now** runs it at once, so you need not wait for the time.
 3. When the messages look right, switch **Shadow mode** off. From then on it posts to the chat.
 
 ### 7. Keep an eye on it {#watch}

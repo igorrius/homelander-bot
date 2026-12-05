@@ -29,7 +29,7 @@ features:
     details: People register with their phone and apartment; an admin approves them, and the bot links their Telegram account. Logins are one-time codes in Telegram, no passwords. Personal data is used by consent, with a privacy policy made for you.
   - icon: 💬
     title: Chats and labels
-    details: The bot keeps a list of the groups, forums and topics it is in. You hang labels on them and send to a label, not to a chat ID. New chats start muted.
+    details: The bot keeps a list of the groups, forums and topics it is in. You hang labels on them and on people, and send to a label, not to a chat ID — its chats, topics and people all get the message. New chats start muted.
   - icon: ⚖️
     title: Penalties and appeals
     details: Warn, mute, ban, kick or clean up with a reply command; cite the house rules by item number. Residents can appeal from the bot or the cabinet.
@@ -38,7 +38,7 @@ features:
     details: Post news to chats by label, keep the house rules as numbered pages, and publish a home page — written by you or by an AI agent through MCP.
   - icon: 🏠
     title: Resident cabinet
-    details: An installable web app (PWA) where residents see their home, the feed, rules and their own penalties, in Ukrainian or English.
+    details: An installable web app (PWA) where residents see their home, the feed, rules and their own penalties, in the languages your community uses.
   - icon: 🗳️
     title: Polls and projects
     details: Polls with one vote per flat, turnout and results in the chats. Projects with stages, an optional collection and expenses, run by a team, with a live status message in the chats and the whole thing from the bot.
@@ -48,6 +48,15 @@ features:
   - icon: 📊
     title: Reports
     details: A poll, a project, the register or who is in Homelander as a PDF, a card for the chats and the people on a label, and a CSV — entrances ranked, flats on a grid where the rules allow. Custom reports are made by your AI model through MCP.
+  - icon: 🤖
+    title: AI agents through MCP
+    details: Connect Claude or ChatGPT to set up the housing stock from photos, run labels, chats, languages and settings, design the site and build reports. Risky changes become proposals an admin applies.
+  - icon: 🧩
+    title: Modules built by AI
+    details: Describe what the building needs and the agent builds, tests and proposes a module. It runs in a sandbox with only what an admin approved, posts to the labels you choose and talks to devices through webhooks.
+  - icon: 🌐
+    title: Your community's languages
+    details: Ukrainian and English are built in. Turn off the one you don't need, or add any other language as a pack your AI agent translates.
   - icon: 🛟
     title: Easy to run and keep safe
     details: One Docker image for amd64 and arm64 (a Raspberry Pi will do), or Railway. Encrypted daily backups to disk, S3 or Telegram.

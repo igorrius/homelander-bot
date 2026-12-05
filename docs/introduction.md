@@ -26,7 +26,7 @@ It answers three questions every house chat runs into sooner or later:
 | **Admins** | A few trusted people. They run the [admin panel](guide/index.md): approve residents, manage houses and chats, moderate, write the feed and pages, set up backups. |
 | **Residents** | Apply once, then use the bot and the [resident cabinet](guide/cabinet.md) at `/my`. |
 | **Guests** | See the public home page and public pages. |
-| **AI agents** | Optional. An admin can connect Claude or ChatGPT through [MCP](mcp.md) to design the site and fill in data. The agent writes drafts only; an admin publishes. |
+| **AI agents** | Optional. An admin can connect Claude or ChatGPT through [MCP](mcp.md) to design the site, fill in data, set up the housing stock, run labels, chats, languages and settings, and [build modules](guide/build-a-module.md). Safe changes apply at once; risky ones (deleting, widening visibility) become proposals an admin applies, and news, pages and modules are drafts an admin publishes or installs. |
 
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-dark.webp){.shot .phone .dark-only}
@@ -37,11 +37,19 @@ It answers three questions every house chat runs into sooner or later:
   file. No separate database server, queue or cache.
 - **Runs anywhere.** A Docker image for `amd64` and `arm64` (a Raspberry Pi 4/5 is enough), a
   single binary, or Railway. See [Getting started](getting-started.md).
-- **Two languages.** Ukrainian and English everywhere: the panel, the cabinet, the bot and the texts
-  admins write.
-- **Modules.** Features beyond the core (the feed, pages, penalties) are built-in modules that an
-  admin turns on in **Settings → Modules**. Each has its own service account, so the audit log shows
-  what a module did.
+- **Your community's languages.** Ukrainian and English are built in. An admin turns off the one the
+  community doesn't need, or adds another language as a pack an AI agent translates; the panel, the
+  cabinet, the bot and the texts admins write follow the languages that are on. See
+  [Languages](guide/site.md#languages).
+- **Labels, not chat IDs.** Everything the system sends goes to a [label](guide/chats.md): the chats,
+  forum topics and people carrying it get the message, people privately.
+- **Modules.** Features beyond the core (the feed, pages, penalties, polls, projects) are built-in
+  modules that an admin turns on in **Settings → Modules**. An AI agent can also
+  [build a module](guide/build-a-module.md): JavaScript that runs in a sandbox with only the
+  permissions an admin approved. What a module does is in the audit log as `module:<code>`.
+- **Open to other systems.** Devices send data to a module's webhooks with a service account
+  (**People → Service accounts**), residents read open data with their own API tokens, and modules
+  call other systems' webhooks. Prometheus metrics are on the internal network.
 - **Safe by default.** Logins by one-time codes, no passwords. New chats start muted. Every change
   is in the audit log. Backups are encrypted with a key that never leaves your computer.
 
