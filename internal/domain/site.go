@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 )
 
@@ -58,4 +59,8 @@ type SiteRepo interface {
 	DeleteAsset(ctx context.Context, id int64) error
 	// ListAssets returns every asset, newest first, with Used set.
 	ListAssets(ctx context.Context) ([]AssetInfo, error)
+	// PageSettings returns the saved values of the site's own settings (see
+	// SiteSettingsService); "{}" when none were saved.
+	PageSettings(ctx context.Context) (json.RawMessage, error)
+	SavePageSettings(ctx context.Context, values json.RawMessage) error
 }

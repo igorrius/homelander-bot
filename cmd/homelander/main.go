@@ -176,6 +176,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	stock := &domain.StockService{R: repos, Now: now, Data: data}
 	catalog.HousesChanged = stock.Refresh
 	pages := &domain.PageService{R: repos, Now: now, Secret: cfg.AppSecret}
+	// The site's own settings (homelander.json) follow the published version; the pages read them as a data item.
+	siteSettings := &domain.SiteSettingsService{R: repos, Now: now, Pages: pages, Data: data}
+	pages.OnPublished = siteSettings.Refresh
 	modules := &domain.ModuleService{R: repos, Now: now}
 	feed := &domain.FeedService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
@@ -234,6 +237,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	if err := repos.Tx.InTx(ctx, stock.Ensure); err != nil {
 		return fmt.Errorf("housing stock data: %w", err)
+	}
+	if err := siteSettings.Refresh(ctx); err != nil {
+		return fmt.Errorf("site settings: %w", err)
 	}
 	auth := &domain.AuthService{R: repos, Now: now, Limits: limits, Secret: cfg.AppSecret, Region: cfg.DefaultPhoneRegion,
 		I18n: tr, BootstrapPhone: cfg.BootstrapAdminPhone, CodeTTL: codeTTL, MaxAttempts: maxCodeAttempts,
@@ -370,7 +376,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		domain.ModuleProposalKinds(modules, tr), domain.ChatProposalKinds(chats, labels, tr),
 		domain.InstalledModuleProposalKinds(moduleRuntime, tr), domain.LanguageProposalKinds(languages, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
-	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Languages: languages, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
+	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
 		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects,
 		CommunityReports: communityReports, ReportCards: reportCards,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
@@ -383,7 +389,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	httpapi.RegisterCabinet(server, api)
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Modules: modules, Runtime: moduleRuntime,
-		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Penalties: penalties, Projects: projects, Pages: pages, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
+		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Penalties: penalties, Projects: projects, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
 		Health: tel, Meter: tel.Meter("homelander/mcp")}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))
@@ -429,6 +435,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go worker.Run(ctx)
 	go penaltyWorker.Run(ctx)
 	go moduleRuntime.Run(ctx)
+	go siteSettings.Run(ctx, func(err error) { log.Warn("site settings not refreshed", "err", err) })
 	go domain.NewFeedPinTimer(feed, log).Run(ctx)
 	go domain.NewPollTimer(polls, log).Run(ctx)
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)

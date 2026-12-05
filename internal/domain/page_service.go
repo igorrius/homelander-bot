@@ -21,6 +21,17 @@ type PageService struct {
 	R      Repos
 	Now    Clock
 	Secret []byte
+	// OnPublished runs after another version is published or the site is
+	// unpublished (the site settings follow the published version).
+	OnPublished func(ctx context.Context) error
+}
+
+// published runs the OnPublished hook after a change of the published version.
+func (s *PageService) published(ctx context.Context, err error) error {
+	if err != nil || s.OnPublished == nil {
+		return err
+	}
+	return s.OnPublished(ctx)
 }
 
 // PageFileInput is one file to store in a version; its type comes from the
@@ -94,6 +105,11 @@ func toFiles(in []PageFileInput) ([]PageFile, error) {
 			reason = "too_large"
 		default:
 			reason = checkPageName(f.Path)
+		}
+		if reason == "" && f.Path == SiteManifestFile {
+			if _, err := ParseSiteManifest(f.Data); err != nil {
+				return nil, err
+			}
 		}
 		if reason != "" {
 			// The first refused file is named, so the admin or agent knows what to fix.
@@ -371,7 +387,7 @@ func (s *PageService) CopyToDraft(ctx context.Context, id int64, a Actor) (PageV
 // Publish makes version id the published one and archives the previous one;
 // publishing the published version again does nothing.
 func (s *PageService) Publish(ctx context.Context, id int64, a Actor) error {
-	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+	return s.published(ctx, s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		v, err := s.R.Pages.Get(ctx, id)
 		if err != nil {
 			return err
@@ -399,13 +415,13 @@ func (s *PageService) Publish(ctx context.Context, id int64, a Actor) error {
 			details["archived"] = prev.ID
 		}
 		return s.audit(ctx, a, ActPagePublished, id, details)
-	})
+	}))
 }
 
 // Unpublish archives the published version, so the built-in page shows; no-op
 // when nothing is published.
 func (s *PageService) Unpublish(ctx context.Context, a Actor) error {
-	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+	return s.published(ctx, s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		v, err := s.R.Pages.Published(ctx)
 		if errors.Is(err, ErrNotFound) {
 			return nil
@@ -418,7 +434,7 @@ func (s *PageService) Unpublish(ctx context.Context, a Actor) error {
 			return err
 		}
 		return s.audit(ctx, a, ActPageUnpublished, v.ID, nil)
-	})
+	}))
 }
 
 // Delete removes a draft or archived version; the published one → ErrConflict.

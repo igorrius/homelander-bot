@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -48,6 +49,8 @@ func RegisterAdmin(s *Server, api API) {
 		"PATCH /api/v1/admin/statuses/{id}":                    h.patchStatus,
 		"GET /api/v1/admin/site":                               h.adminSite,
 		"PUT /api/v1/admin/site":                               h.saveSite,
+		"GET /api/v1/admin/site/settings":                      h.siteSettings,
+		"PUT /api/v1/admin/site/settings":                      h.saveSiteSettings,
 		"GET /api/v1/admin/audit":                              h.audit,
 	}
 	registerChats(h, routes)
@@ -798,6 +801,45 @@ func (h handlerCtx) saveSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeSite(w, r, st)
+}
+
+func (h handlerCtx) writeSiteSettings(w http.ResponseWriter, st domain.SiteSettingsState) {
+	fields := st.Schema.Fields
+	if fields == nil {
+		fields = []domain.ModuleSettingField{}
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"published": st.Published, "fields": fields, "values": st.Values})
+}
+
+// siteSettings returns the published site's own settings (its homelander.json) and their values.
+func (h handlerCtx) siteSettings(w http.ResponseWriter, r *http.Request) {
+	if h.api.SiteSettings == nil {
+		h.fail(w, domain.ErrNotFound)
+		return
+	}
+	st, err := h.api.SiteSettings.Get(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeSiteSettings(w, st)
+}
+
+// saveSiteSettings replaces the values of the site's own settings: a field left out gets its default.
+func (h handlerCtx) saveSiteSettings(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Values json.RawMessage `json:"values"`
+	}
+	if err := decode(r, &in); err != nil || len(in.Values) == 0 || h.api.SiteSettings == nil {
+		h.fail(w, errBadRequest)
+		return
+	}
+	st, err := h.api.SiteSettings.Save(r.Context(), in.Values, true, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeSiteSettings(w, st)
 }
 
 // readUpload reads the multipart file field, capped at maxUpload; problems are

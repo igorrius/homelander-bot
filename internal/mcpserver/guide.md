@@ -332,3 +332,55 @@ first and get the numbers with `report_data` at the **open** level. A site page 
 (grids of flats, the per-flat table), at any level: only headline numbers, the donut, the section ranking
 and the bars. A report you make for the admin outside the site (slides, a poster) carries its own credit,
 "Powered by Homelander" (`report_guide`, section 1).
+
+## 10. Site settings: what the admin switches without a new version
+
+A site may describe its own settings, and the admin then changes them in **Site → Settings** of the panel
+(or you, with `site_settings_save`, when they ask) without a new version: a holiday theme turned on by
+hand or between two dates, a banner's text, an accent color. Put a file `homelander.json` in the root
+of the version:
+
+```json
+{
+  "settings": {
+    "fields": [
+      {
+        "key": "holiday_theme",
+        "type": "period",
+        "label": { "en": "Holiday theme", "uk": "Святкове оформлення" },
+        "help": { "en": "Snow and garlands on every page" },
+        "default": { "mode": "dates", "from": "12-20", "to": "01-10", "yearly": true }
+      },
+      { "key": "banner", "type": "localized_text", "label": { "en": "Banner text", "uk": "Текст банера" } },
+      { "key": "accent", "type": "color", "label": { "en": "Accent color", "uk": "Колір акценту" }, "default": "#1c7ed6" }
+    ]
+  }
+}
+```
+
+- The fields are written like a module's settings (`module_guide`, "Settings"): `key`, `type`, `label`
+  by language (the community's languages), optional `help`, `required`, `default`, and `min`/`max` or
+  `options` where the type has them. Types a site may use: `text`, `textarea`, `localized_text`,
+  `number`, `bool`, `select`, `multiselect`, `time`, `time_range`, `date` (`"YYYY-MM-DD"`), `color`
+  (`"#rrggbb"`) and `period`. A wrong file is refused on upload (`page_validate` shows why).
+- `period` is off, on, or between two dates: `{"mode": "off" | "on" | "dates", "from", "to", "yearly"}`;
+  dates are `"YYYY-MM-DD"`, or `"MM-DD"` with `yearly` (a yearly period may wrap over the new year).
+  The server works out whether it is on today in its own time zone and adds `"active": true | false`:
+  the page only reads `active`.
+- The settings are one set for the whole site. The admin's values are kept apart from the versions: a
+  new version keeps them; a new field starts at its default; a field you remove is gone.
+- The settings that count are the **published** version's. A draft's preview reads the same values, so
+  a field that only the draft has is missing there: always fall back to the default in the page.
+
+Pages read the values as the public data item `site.settings` (owner `core:site`, read-only for you), in
+`/api/v1/public/data` and in `homelander:data`:
+
+```js
+fetch('/api/v1/public/data').then((r) => (r.ok ? r.json() : {})).then((items) => {
+  const settings = (items['site.settings'] && items['site.settings'].value) || {}
+  const holiday = settings.holiday_theme
+  document.body.classList.toggle('holiday', Boolean(holiday && holiday.active))
+})
+```
+
+`site_settings_get` shows the published site's fields, the saved values and exactly what pages read now.

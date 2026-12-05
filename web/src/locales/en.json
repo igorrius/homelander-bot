@@ -316,7 +316,8 @@
       "description": "The pages residents see and the built-in home page.",
       "tabs": {
         "pages": "Pages",
-        "home": "Built-in page"
+        "home": "Built-in page",
+        "settings": "Settings"
       },
       "live": "Live now",
       "liveEmpty": "Nothing published — residents see the built-in page",
@@ -347,7 +348,12 @@
       "noCards": "No cards — nothing is shown under the quarter.",
       "preview": "Preview",
       "previewHint": "How the page looks while nothing is published. Changes show before you save.",
-      "notPublic": "Not public — the card is hidden"
+      "notPublic": "Not public — the card is hidden",
+      "settings": {
+        "hint": "Settings the published site describes itself (a holiday theme or a banner, for example). Pages read them from the data item site.settings.",
+        "none": "The published site describes no settings of its own. An AI agent can add them in the file",
+        "notPublished": "No site is published yet. Settings appear when the published version describes them in the file"
+      }
     },
     "navGroup": {
       "people": "People",
@@ -2091,6 +2097,14 @@
       "code": "Language code",
       "name": "Name",
       "add": "Add language"
+    },
+    "settings": {
+      "period": {
+        "off": "Off",
+        "on": "On",
+        "dates": "By dates",
+        "yearly": "Every year"
+      }
     }
   },
   "notFound": {
@@ -2281,7 +2295,8 @@
         "picture_removed": "Site picture removed",
         "language_added": "Language added",
         "language_updated": "Language translation changed",
-        "language_deleted": "Language deleted"
+        "language_deleted": "Language deleted",
+        "page_settings_saved": "Site settings changed"
       },
       "asset": {
         "deleted": "Unused uploaded file deleted"

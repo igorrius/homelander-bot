@@ -45,7 +45,7 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/chats', page: 'guide/chats' },
   { path: '/admin/chats/labels', page: 'guide/chats', anchor: 'labels' },
   { path: '/admin/statuses', page: 'guide/people', anchor: 'residency-statuses' },
-  { path: '/admin/site', page: 'guide/site', anchor: 'your-own-site', tabs: { home: 'the-built-in-home-page' } },
+  { path: '/admin/site', page: 'guide/site', anchor: 'your-own-site', tabs: { home: 'the-built-in-home-page', settings: 'site-settings' } },
   { path: '/admin/pages/:id', page: 'guide/site', anchor: 'your-own-site' },
   { path: '/admin/data', page: 'guide/site', anchor: 'the-data-space' },
   { path: '/admin/data/:key', page: 'guide/site', anchor: 'the-data-space' },

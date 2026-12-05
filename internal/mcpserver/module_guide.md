@@ -103,6 +103,9 @@ filled in. Each field: `key` (`[a-z][a-z0-9_]*`), `type`, `label` (by language),
 | `multiselect` | list of option values | `options` |
 | `time` | `"HH:MM"` | |
 | `time_range` | `{"from": "22:00", "to": "07:00"}` | |
+| `date` | `"YYYY-MM-DD"` | |
+| `color` | `"#rrggbb"` | |
+| `period` | `{"mode": "off" \| "on" \| "dates", "from", "to", "yearly"}`: dates `"YYYY-MM-DD"`, or `"MM-DD"` with `yearly` (may wrap over the new year); whether it is on today is the module's to work out | |
 | `schedule` | cron expression | |
 | `template` | text with `{{var}}` | `vars`: the variables it may use |
 | `secret` | string; never shown back, masked in logs | no default |

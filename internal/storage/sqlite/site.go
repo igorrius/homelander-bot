@@ -71,6 +71,26 @@ func (r Site) Save(ctx context.Context, s domain.SiteSettings) error {
 	return err
 }
 
+// PageSettings returns the saved values of the site's own settings.
+func (r Site) PageSettings(ctx context.Context) (json.RawMessage, error) {
+	var raw string
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT value FROM settings WHERE key = 'site.page_settings'`).Scan(&raw)
+	if errors.Is(mapErr(err), domain.ErrNotFound) {
+		return json.RawMessage("{}"), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(raw), nil
+}
+
+// SavePageSettings replaces the saved values of the site's own settings.
+func (r Site) SavePageSettings(ctx context.Context, values json.RawMessage) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO settings (key, value, updated_at) VALUES ('site.page_settings', ?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, string(values), fmtTime(now()))
+	return err
+}
+
 // PutAsset stores a file.
 func (r Site) PutAsset(ctx context.Context, a *domain.Asset) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO assets (kind, content_type, data, sha256, uploaded_by, uploaded_at)

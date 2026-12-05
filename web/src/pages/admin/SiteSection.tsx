@@ -1,5 +1,5 @@
 import { Alert, Loader, Stack, Tabs } from '@mantine/core'
-import { IconHome, IconLayout, IconWorld } from '@tabler/icons-react'
+import { IconAdjustments, IconHome, IconLayout, IconWorld } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { useAdminSite } from '../../api/admin'
@@ -7,14 +7,16 @@ import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { SiteHomeTab } from './SiteHomeTab'
 import { SitePagesTab, UploadZipButton } from './SitePagesTab'
+import { SiteSettingsTab } from './SiteSettingsTab'
 
-type Tab = 'pages' | 'home'
+type Tab = 'pages' | 'settings' | 'home'
 
 /** The site in one place: published pages and drafts, and the built-in home page. */
 export function SiteSection() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const tab: Tab = params.get('tab') === 'home' ? 'home' : 'pages'
+  const p = params.get('tab')
+  const tab: Tab = p === 'home' || p === 'settings' ? p : 'pages'
   const site = useAdminSite()
   return (
     <Stack>
@@ -23,10 +25,14 @@ export function SiteSection() {
       <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'pages' }, { replace: true })} keepMounted={false}>
         <Tabs.List mb="lg">
           <Tabs.Tab value="pages" leftSection={<IconLayout size={16} />}>{t('admin.site.tabs.pages')}</Tabs.Tab>
+          <Tabs.Tab value="settings" leftSection={<IconAdjustments size={16} />}>{t('admin.site.tabs.settings')}</Tabs.Tab>
           <Tabs.Tab value="home" leftSection={<IconHome size={16} />}>{t('admin.site.tabs.home')}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="pages">
           <SitePagesTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="settings">
+          <SiteSettingsTab />
         </Tabs.Panel>
         <Tabs.Panel value="home">
           {site.isPending ? <Loader /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <SiteHomeTab site={site.data} />}

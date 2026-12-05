@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
+import type { SettingField } from './installedModules'
 import { qk } from './public'
 import type { AdminUser, AuditEntry, House, HouseStats, HomeItem, Locale, LocalizedText, Me, Page, ResidencyStatus, Site, Summary, UserCard, UserStatus } from './types'
 
@@ -13,6 +14,7 @@ export const qka = {
   statuses: ['admin', 'statuses'] as const,
   house: (id: number) => ['admin', 'house', id] as const,
   site: ['admin', 'site'] as const,
+  siteSettings: ['admin', 'site', 'settings'] as const,
   audit: (q: AuditQuery) => ['admin', 'audit', q] as const,
 }
 
@@ -245,6 +247,26 @@ function useSiteMutation<V>(fn: (v: V) => Promise<Site>) {
       qc.setQueryData(qka.site, site)
       void qc.invalidateQueries({ queryKey: qk.site })
     },
+  })
+}
+
+/** The published site's own settings (its homelander.json) and their values. */
+export interface SiteSettingsView {
+  published: boolean
+  fields: SettingField[]
+  values: Record<string, unknown>
+}
+
+export function useSiteSettings() {
+  return useQuery({ queryKey: qka.siteSettings, queryFn: () => api<SiteSettingsView>('/admin/site/settings') })
+}
+
+/** Saves the whole form: a field left out gets its default. */
+export function useSaveSiteSettings() {
+  const qc = useQueryClient()
+  return useMutation<SiteSettingsView, ApiError, { values: Record<string, unknown> }>({
+    mutationFn: (body) => api<SiteSettingsView>('/admin/site/settings', json('PUT', body)),
+    onSuccess: (v) => qc.setQueryData(qka.siteSettings, v),
   })
 }
 

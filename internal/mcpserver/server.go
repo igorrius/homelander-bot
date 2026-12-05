@@ -25,11 +25,13 @@ import (
 
 // Deps are the services the tools call.
 type Deps struct {
-	Auth        *domain.McpAuthService
-	Data        *domain.DataService
-	Pages       *domain.PageService
-	SimplePages *domain.SimplePageService
-	Catalog     *domain.CatalogService
+	Auth  *domain.McpAuthService
+	Data  *domain.DataService
+	Pages *domain.PageService
+	// SiteSettings serves site_settings_get and site_settings_save (nil: neither).
+	SiteSettings *domain.SiteSettingsService
+	SimplePages  *domain.SimplePageService
+	Catalog      *domain.CatalogService
 	// Languages serves the tools that add and translate languages (nil: only
 	// language_list, language_enable and language_disable).
 	Languages *domain.LanguageService
@@ -74,7 +76,7 @@ const (
 
 const instructions = `Homelander is the website and bot of one resident community. Through these tools you act as the admin who connected you.
 - The data space holds named values and tables (keys like "house.address"). Each item has a visibility: public (anyone), residents (signed-in residents and admins) or admins (only admins). Site pages read public items themselves and get residents items from the header when a resident is logged in. Items with an owner (e.g. "feed.posts", owner module:feed) are written by a built-in module: read-only except their visibility. "premises.stats" (owner core:premises) is kept by the system: how many premises of each type (apartment, nonresidential, technical, parking, storage) each house has and in total, and their total area in m² (area_total); it has no premise numbers and says nothing about who lives where.
-- Before writing or changing the site (index.html is the home page, every other root *.html is a page at /<name>), call page_guide (also the resource homelander://guide/page): the page runs in a sandbox with strict rules.
+- Before writing or changing the site (index.html is the home page, every other root *.html is a page at /<name>), call page_guide (also the resource homelander://guide/page): the page runs in a sandbox with strict rules. The site's own settings (a holiday theme by dates, a banner), declared in its homelander.json, are read and changed with site_settings_get and site_settings_save.
 - Simple pages (house chat rules and other text pages at /p/<slug>) are Markdown in Homelander's own design, written with the simple_page_* tools; call simple_page_guide first.
 - Reports (poll turnout and results, project collections, ownership register, coverage) are read with report_list, report_data and report_file. To make a custom report, poster, slides or dashboard, call report_guide first (also the resource homelander://guide/report): everything you make must carry a visible "Powered by Homelander" credit with the repository link, and per-flat data never goes on public site pages.
 - The housing stock (houses, entrances, premises and the floor rules that make them) is read with stock_overview and stock_house_get and set up with the stock_* tools; call stock_guide first (also the resource homelander://guide/stock), especially when working from photos, floor plans or tables. The stock never says who lives where.

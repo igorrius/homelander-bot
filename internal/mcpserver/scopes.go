@@ -20,6 +20,7 @@ var toolScopes = map[string]string{
 	"data_rows_upsert": domain.ScopeData, "data_rows_delete": domain.ScopeData, "data_set_visibility": domain.ScopeData,
 	"data_delete": domain.ScopeData, "asset_upload": domain.ScopeData,
 
+	"site_settings_get": domain.ScopeRead, "site_settings_save": domain.ScopeSettings,
 	"page_guide": domain.ScopeRead, "page_list_versions": domain.ScopeRead, "page_get_version": domain.ScopeRead,
 	"page_create_draft": domain.ScopePages, "page_update_draft": domain.ScopePages, "page_copy_to_draft": domain.ScopePages,
 

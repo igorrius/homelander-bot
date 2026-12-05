@@ -60,7 +60,7 @@ func TestModuleManifestValidate(t *testing.T) {
 		"bad default":        {func(m *domain.ModuleManifest) { m.Settings.Fields[0].Default = raw(`500`) }, "settings.fields.0.default"},
 		"select no options":  {func(m *domain.ModuleManifest) { m.Settings.Fields[3].Options = nil }, "settings.fields.3.options"},
 		"secret default":     {func(m *domain.ModuleManifest) { m.Settings.Fields[2].Default = raw(`"x"`) }, "settings.fields.2.default"},
-		"bad setting type":   {func(m *domain.ModuleManifest) { m.Settings.Fields[1].Type = "color" }, "settings.fields.1.type"},
+		"bad setting type":   {func(m *domain.ModuleManifest) { m.Settings.Fields[1].Type = "colour" }, "settings.fields.1.type"},
 	}
 	for name, c := range cases {
 		m := powerManifest()

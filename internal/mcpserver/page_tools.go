@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/base64"
+	"encoding/json"
 	"path"
 	"strconv"
 	"strings"
@@ -208,5 +209,47 @@ func (t tools) addPages(s *mcp.Server) {
 		handler(t, func(ctx context.Context, a domain.Actor, in idIn) (draftOut, error) {
 			v, err := d.Pages.CopyToDraft(ctx, in.ID, a)
 			return t.draft(v), err
+		}))
+	if d.SiteSettings != nil {
+		t.addSiteSettings(s)
+	}
+}
+
+type (
+	siteSettingsOut struct {
+		Published bool `json:"published" jsonschema:"false: no site is published, so there are no settings"`
+		Fields    any  `json:"fields" jsonschema:"the published site's settings, as its homelander.json describes them"`
+		Values    any  `json:"values" jsonschema:"the saved values, defaults filled in"`
+		Effective any  `json:"effective" jsonschema:"what pages read as the data item site.settings: the values, each period with active"`
+	}
+	siteSettingsIn struct {
+		Values map[string]any `json:"values" jsonschema:"the settings to change, by key; others stay; null puts back the default"`
+	}
+)
+
+func (t tools) siteSettingsOut(st domain.SiteSettingsState) siteSettingsOut {
+	fields := st.Schema.Fields
+	if fields == nil {
+		fields = []domain.ModuleSettingField{}
+	}
+	return siteSettingsOut{Published: st.Published, Fields: fields, Values: st.Values, Effective: t.d.SiteSettings.Effective(st.Schema, st.Values)}
+}
+
+// addSiteSettings adds the tools that read and change the site's own settings.
+func (t tools) addSiteSettings(s *mcp.Server) {
+	d := t.d
+	mcp.AddTool(s, &mcp.Tool{Name: "site_settings_get", Description: "Read the published site's own settings (declared in its homelander.json, see page_guide section \"Site settings\"), their values and what pages read now."},
+		handler(t, func(ctx context.Context, _ domain.Actor, _ noArgs) (siteSettingsOut, error) {
+			st, err := d.SiteSettings.Get(ctx)
+			return t.siteSettingsOut(st), err
+		}))
+	mcp.AddTool(s, &mcp.Tool{Name: "site_settings_save", Description: "Change the published site's own settings, for example turn a theme on now: only the settings given change. Read site_settings_get first for the keys and types."},
+		handler(t, func(ctx context.Context, a domain.Actor, in siteSettingsIn) (siteSettingsOut, error) {
+			raw, err := json.Marshal(in.Values)
+			if err != nil {
+				return siteSettingsOut{}, err
+			}
+			st, err := d.SiteSettings.Save(ctx, raw, false, a)
+			return t.siteSettingsOut(st), err
 		}))
 }
