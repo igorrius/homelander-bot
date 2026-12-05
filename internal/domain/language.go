@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -517,7 +518,7 @@ func (s *LanguageService) Add(ctx context.Context, code, name string, a Actor) (
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if _, err := s.R.LanguagePacks.Get(ctx, code); err == nil {
 			return &ValidationError{Fields: map[string]string{"code": "taken"}}
-		} else if err != ErrNotFound {
+		} else if !errors.Is(err, ErrNotFound) {
 			return err
 		}
 		if err := s.R.LanguagePacks.Save(ctx, p); err != nil {
@@ -812,7 +813,7 @@ func (s *LanguageService) Export(ctx context.Context, code string) (LanguageExpo
 // file: the error is a ValidationError on "file", and the problems (at most
 // 100) come back.
 func (s *LanguageService) Import(ctx context.Context, code string, in LanguageExport, a Actor) (LanguageInfo, []LanguageProblem, error) {
-	if _, err := s.pack(ctx, code); err == ErrNotFound {
+	if _, err := s.pack(ctx, code); errors.Is(err, ErrNotFound) {
 		if _, err := s.Add(ctx, code, in.Name, a); err != nil {
 			return LanguageInfo{}, nil, err
 		}

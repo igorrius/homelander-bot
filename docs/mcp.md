@@ -61,7 +61,7 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Read (always) | read the data space, site and simple pages, reports and the guides |
 | Data (`data`) | create and change data items and rows, set their visibility, upload images, propose deletes ([proposals](#proposals)) |
 | Pages (`pages`) | write drafts of the site, of simple pages and of news posts (never publish) |
-| Settings (`settings`) | change the site's name and texts, residency statuses, modules and their settings, labels, chats and where notices go; turning a module off, deleting a label and leaving a chat need an admin ([proposals](#proposals)) |
+| Settings (`settings`) | change the site's name and texts, its languages and their translations, residency statuses, modules and their settings, labels, chats and where notices go; turning a module off, deleting a label and leaving a chat need an admin ([proposals](#proposals)) |
 | Modules (`modules`) | [build modules](#modules): save drafts, test them in a sandbox, propose installing them; only an admin installs |
 | Personal data (`personal`) | see phone numbers in the data space as they are; without it they are [masked](#masking) |
 | Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
@@ -100,6 +100,7 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
 - deleting a data item (`data_delete`), a premise (`stock_premise_delete`) or an entrance
   (`stock_entrance_delete`);
 - turning a module off (`module_disable`; turning one on happens at once);
+- deleting an added language and its translations (`language_delete`);
 - installing a module the agent built, or updating it (`module_propose`, see [Modules](#modules)), and removing
   one (`module_remove`);
 - deleting a label (`label_delete`) and making the bot leave a chat (`chat_leave`);
@@ -209,6 +210,8 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `stock_premise_delete`, `stock_entrance_delete` | propose deleting a premise or an empty entrance |
 | `site_get`, `site_save` | read and change the community's name and welcome text per language, its language and the built-in home page's cards |
 | `language_list`, `language_enable`, `language_disable` | see which [languages](guide/site.md#languages) the community uses and turn one on or off; texts in a language turned off are kept, and agents write only the languages that are on |
+| `language_add`, `language_strings_get`, `language_strings_save`, `language_validate` | [add a language](guide/site.md#add-a-language) the system does not ship and translate the site's and the bot's texts into it, part by part; each text is checked (placeholders, plural forms) |
+| `language_delete` | propose deleting an added language and its translations |
 | `status_list`, `status_save` | read, create, change and archive residency statuses (owner, tenant…) |
 | `module_list`, `module_enable`, `module_disable` | list the modules (built-in ones, modules built with an agent and their drafts) and turn a built-in one on; turning one off is a [proposal](#proposals) |
 | `module_guide` | how to [build a module](#modules) with the admin: the process, the manifest, events, settings, the host API, limits, an example (also the resource `homelander://guide/module`) |

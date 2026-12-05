@@ -29,7 +29,7 @@ function payload(fields: SettingField[], values: Values): Values {
   for (const f of fields) {
     let x = values[f.key]
     if (f.type === 'localized_text' && x && typeof x === 'object') {
-      const m = Object.fromEntries(Object.entries(x as LocalizedText).filter(([, s]) => s.trim() !== ''))
+      const m = Object.fromEntries(Object.entries(x as LocalizedText).filter(([, s]) => (s ?? '').trim() !== ''))
       x = Object.keys(m).length ? m : null
     }
     if (f.type === 'time_range' && x && typeof x === 'object') {

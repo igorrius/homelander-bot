@@ -1,9 +1,8 @@
 import { Stack, Textarea, TextInput } from '@mantine/core'
 import type { LocalizedText } from '../api/types'
 import type { Locale } from '../i18n'
-import { useLanguages } from '../lib/languages'
+import { languageTag, useLanguages } from '../lib/languages'
 
-const tags = { uk: 'УК', en: 'EN' } as const
 
 /**
  * One input per language the community uses for admin-entered text; texts in
@@ -24,7 +23,7 @@ export function LocalizedTextInputs({ label, value, onChange, error, multiline =
     <Stack gap="xs">
       {shown.map((loc, i) => {
         const props = {
-          label: shown.length > 1 ? `${label} (${tags[loc]})` : label,
+          label: shown.length > 1 ? `${label} (${languageTag(loc)})` : label,
           value: value[loc] ?? '',
           error: i === shown.length - 1 ? error : undefined,
           onChange: (e: { currentTarget: { value: string } }) => onChange({ ...value, [loc]: e.currentTarget.value }),

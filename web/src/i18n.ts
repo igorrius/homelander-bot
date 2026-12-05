@@ -3,14 +3,18 @@ import { initReactI18next } from 'react-i18next'
 import en from './locales/en.json'
 import uk from './locales/uk.json'
 
+/** The languages shipped with the app; others come as language packs from the server. */
 export const supportedLocales = ['uk', 'en'] as const
-export type Locale = (typeof supportedLocales)[number]
+/** A language code: a shipped one or a language pack's (e.g. "pl"). */
+export type Locale = string
 export const defaultLocale: Locale = 'uk'
 const storageKey = 'locale'
+const shipped = new Set<string>(supportedLocales)
 
 function storedLocale(): Locale {
   const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem(storageKey)
-  return (supportedLocales as readonly string[]).includes(saved ?? '') ? (saved as Locale) : defaultLocale
+  // A language pack's texts arrive later (applyDefaultLocale).
+  return saved && shipped.has(saved) ? saved : defaultLocale
 }
 
 export const i18n = i18next.createInstance()
@@ -22,7 +26,6 @@ export function initI18n() {
       resources: { uk: { translation: uk }, en: { translation: en } },
       lng: storedLocale(),
       fallbackLng: defaultLocale,
-      supportedLngs: [...supportedLocales],
       interpolation: { escapeValue: false },
       initAsync: false,
     })
@@ -34,23 +37,46 @@ export function initI18n() {
   return i18n
 }
 
+/** Makes sure the texts of a language are loaded: shipped, or a language pack from the server. */
+export async function loadLocale(locale: Locale): Promise<boolean> {
+  if (shipped.has(locale) || i18n.hasResourceBundle(locale, 'translation')) return true
+  try {
+    const res = await fetch(`/api/v1/i18n/${encodeURIComponent(locale)}`, { headers: { 'X-Requested-With': 'homelander' } })
+    if (!res.ok) return false
+    i18n.addResourceBundle(locale, 'translation', await res.json(), true, true)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Switches the language and remembers the choice in this browser. */
 export async function setLocale(locale: Locale) {
+  if (!(await loadLocale(locale))) return
   localStorage.setItem(storageKey, locale)
   await i18n.changeLanguage(locale)
 }
 
 /**
  * Uses the site's default language unless this browser already chose one of
- * the languages the community uses (enabled; empty means all).
+ * the languages the community uses (enabled; empty means the shipped ones).
+ * Texts a language pack lacks show in the default language (English when the
+ * default is itself a pack).
  */
 export function applyDefaultLocale(locale: string, enabled: readonly string[] = []) {
-  const usable = (l: string | null): l is Locale =>
-    !!l && (supportedLocales as readonly string[]).includes(l) && (enabled.length === 0 || enabled.includes(l))
+  const usable = (l: string | null): l is Locale => !!l && (enabled.length === 0 ? shipped.has(l) : enabled.includes(l))
+  i18n.options.fallbackLng = shipped.has(locale) ? [locale] : ['en']
   const saved = localStorage.getItem(storageKey)
   const want = usable(saved) ? saved : locale
   if (!usable(want)) return
-  if (i18n.language !== want) void i18n.changeLanguage(want)
+  if (i18n.language === want) return
+  if (shipped.has(want)) {
+    void i18n.changeLanguage(want)
+    return
+  }
+  void loadLocale(want).then(async (ok) => {
+    if (ok) await i18n.changeLanguage(want)
+  })
 }
 
 initI18n()

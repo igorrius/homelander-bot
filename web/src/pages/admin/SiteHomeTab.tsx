@@ -13,7 +13,8 @@ import { LocalizedTextInputs } from '../../components/LocalizedTextInputs'
 import { SiteHeader } from '../../components/SiteHeader'
 import { supportedLocales } from '../../i18n'
 import { useApiErrors } from '../../lib/errors'
-import { enabledLocales } from '../../lib/languages'
+import { enabledLocales, useLanguageName } from '../../lib/languages'
+import { LanguagePacksCard } from './LanguagePacksCard'
 import { cleanLocalized, localized } from '../../lib/localized'
 
 /** Items that can be a card: seen by everyone, and not raw JSON. */
@@ -94,6 +95,7 @@ export function SiteHomeTab({ site }: { site: Site }) {
   const [communityName, setName] = useState(site.communityName)
   const [welcomeText, setWelcome] = useState(site.welcomeText)
   const [defaultLocale, setDefaultLocale] = useState<Locale>(site.defaultLocale)
+  const languageName = useLanguageName()
   const available = site.availableLanguages?.length ? site.availableLanguages : [...supportedLocales]
   const [languages, setLanguages] = useState<Locale[]>(enabledLocales(site.languages))
   const [items, setItems] = useState<HomeItem[]>(site.homeItems ?? [])
@@ -131,12 +133,12 @@ export function SiteHomeTab({ site }: { site: Site }) {
                   value={languages} onChange={(v) => setLanguages(available.filter((l) => v.includes(l) || l === defaultLocale))}>
                   <Group mt="xs">
                     {available.map((l) => (
-                      <Checkbox key={l} value={l} label={t(`language.${l}`)} disabled={l === defaultLocale} />
+                      <Checkbox key={l} value={l} label={languageName(l)} disabled={l === defaultLocale} />
                     ))}
                   </Group>
                 </Checkbox.Group>
                 <Select label={t('admin.site.defaultLocale')} value={defaultLocale} onChange={(v) => v && setDefaultLocale(v as Locale)} allowDeselect={false}
-                  data={languages.map((l) => ({ value: l, label: t(`language.${l}`) }))} error={fields.defaultLocale} w={220} />
+                  data={languages.map((l) => ({ value: l, label: languageName(l) }))} error={fields.defaultLocale} w={220} />
                 <LocalizedTextInputs label={t('admin.site.communityName')} locales={languages} value={communityName} onChange={setName} error={fields.communityName} />
                 <LocalizedTextInputs label={t('admin.site.welcomeText')} locales={languages} value={welcomeText} onChange={setWelcome} error={fields.welcomeText} multiline />
               </Stack>
@@ -172,6 +174,9 @@ export function SiteHomeTab({ site }: { site: Site }) {
             </Group>
           </Stack>
         </form>
+        <Box mt="lg">
+          <LanguagePacksCard enabled={site.languages ?? []} />
+        </Box>
       </Grid.Col>
       <Grid.Col span={{ base: 12, lg: 6 }}>
         <Box style={{ position: 'sticky', top: 76 }}>

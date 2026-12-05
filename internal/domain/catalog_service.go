@@ -144,10 +144,10 @@ func (s *CatalogService) HouseDetail(ctx context.Context, id int64) (House, Hous
 	return h, st, err
 }
 
-// checkTexts validates per-locale texts: only supported locales, each within max runes.
 // AvailableLocales are the languages the server speaks now.
 func (s *CatalogService) AvailableLocales() []string { return knownLocales(s.Locales, s.AllLocales) }
 
+// checkTexts validates per-locale texts: only supported locales, each within max runes.
 func (s *CatalogService) checkTexts(v validation, field string, t LocalizedText, maxLen int) LocalizedText {
 	out := LocalizedText{}
 	for loc, text := range t {
