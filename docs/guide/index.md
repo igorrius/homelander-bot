@@ -46,7 +46,7 @@ the version under the title (on phones, at the bottom of the side menu) shows "v
 **Overview** keeps a checklist until these are done. Registration opens only once there is at
 least one house and one residency status.
 
-1. **Site → Built-in page.** The community name and welcome text, in Ukrainian and English; the
+1. **Site → Built-in page.** The community name and welcome text, in each language the community uses; the
    languages and the default one are under **Languages**. See [Site, pages and data](site.md).
 2. **Houses → Add house.** One per building or section: name, address, floors, and whether it is a
    residential house or a separate non-residential building (parking, boiler house). Latitude and

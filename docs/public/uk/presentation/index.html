@@ -61,7 +61,7 @@
 <img class="cover-shot fade" style="--i:3" src="../../screenshots/uk/admin-overview-dark.webp" alt="Адмінка Homelander: огляд із новими заявками і посиланням для реєстрації">
 <div class="brand-row rise" style="--i:0"><img src="../../favicon.svg" alt=""><p class="name">Homelander</p></div>
 <h1 class="hero rise" style="--i:1">Бот і сайт<br>для <span class="hl">вашого</span><br>будинку</h1>
-<p class="lead rise" style="--i:2">Telegram-бот, сайт будинку і кабінет мешканця. Відкритий код, українською та англійською.</p>
+<p class="lead rise" style="--i:2">Telegram-бот, сайт будинку і кабінет мешканця. Відкритий код, мовами вашої громади.</p>
 </section></div>
 
 <div class="frame"><section class="slide" aria-label="Слайд 2">
@@ -178,10 +178,10 @@
 <h2 class="title">Пульт для активу будинку</h2>
 <ul class="checks">
 <li class="rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Заявки мешканців і QR для реєстрації</li>
-<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Люди, ролі й мітки</li>
-<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Чати й теми форумів</li>
-<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Розсилки за мітками, а не за чатами</li>
-<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Журнал усіх дій</li>
+<li class="rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Люди, ролі, мітки й сервісні акаунти</li>
+<li class="rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Чати й теми, запрошення з кнопкою «Приєднатися»</li>
+<li class="rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Надсилання на мітку: її чатам, темам і людям</li>
+<li class="rise" style="--i:4"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Лічильники всього, що чекає, і журнал усіх дій</li>
 </ul>
 </div>
 <img class="shot fade" style="--i:2" src="../../screenshots/uk/admin-chats-dark.webp" alt="Адмінка: чати, теми й мітки">
@@ -294,7 +294,7 @@
 <div class="flow-arrow fade" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></div>
 <div class="flow-col rise" style="--i:4"><p class="flow-h">Що йому можна</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>Свої дані</p>
-<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Обраний чат</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Обрані чати й мітки</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Сайти й вебхуки зі списку</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Події для інших</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Теми для мешканців</p>
@@ -312,7 +312,7 @@
 <div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Події наживо</h3><p>Home Assistant стежить за подіями модулів, щойно вони стаються, через одне відкрите зʼєднання.</p></div>
 <div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><h3>Вихідні вебхуки</h3><p>Модуль повідомляє іншу систему, що сталося: з підписом, повторами і лише на адреси, які схвалив адміністратор.</p></div>
 </div>
-<p class="note rise" style="--i:4">До пристроїв у власній мережі будинку модуль дістається лише за адресами, які вписав адміністратор. Кожен токен можна відкликати, і все це видно в журналі дій.</p>
+<p class="note rise" style="--i:4">До пристроїв у власній мережі будинку модуль дістається лише за адресами, які вписав адміністратор. Сервісні акаунти — у розділі «Люди», і кожен показує, що він надсилає і що читає. Кожен токен можна відкликати, і все це видно в журналі дій.</p>
 </section></div>
 
 <div class="frame"><section class="slide dark" aria-label="Слайд 17">
@@ -326,12 +326,24 @@
 </div>
 </section></div>
 
-<div class="frame"><section class="slide blue center" aria-label="Слайд 18">
+<div class="frame"><section class="slide" aria-label="Слайд 18">
+<p class="eyebrow">ШІ-помічник · через MCP</p>
+<h2 class="title">Систему налаштує ваш ШІ-агент</h2>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><h3>Житловий фонд</h3><p>Будинки, підʼїзди й поверхи з фото, планів поверхів чи таблиці.</p></div>
+<div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><h3>Мови</h3><p>Вимикає непотрібну або додає нову мову й перекладає інтерфейс.</p></div>
+<div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Мітки й чати</h3><p>Хто що отримує: чати, теми й люди, а також сповіщення.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Налаштування сайту</h3><p>Сторінка, яку він зробив, каже, що можна перемикати, як-от святкову тему за датами, а адмін перемикає це в панелі.</p></div>
+</div>
+<p class="note rise" style="--i:4">Безпечні зміни застосовуються одразу. Видалення чи ширший доступ до даних стають пропозицією, яку застосовує адміністратор. Номерів телефонів агент не бачить, якщо ви не дозволите.</p>
+</section></div>
+
+<div class="frame"><section class="slide blue center" aria-label="Слайд 19">
 <h2 class="statement rise" style="--i:0">Усе, що ви щойно бачили,<br>вже працює</h2>
 <p class="lead rise" style="--i:1">Готова версія з відкритим кодом. Оновлення з виправленнями встановлюються самі, вночі.</p>
 </section></div>
 
-<div class="frame"><section class="slide dark" aria-label="Слайд 19">
+<div class="frame"><section class="slide dark" aria-label="Слайд 20">
 <p class="eyebrow">Що далі · каталог модулів</p>
 <h2 class="title">Базові модулі для життя будинку</h2>
 <p class="lead">Адмін вмикає лише ті, що потрібні його будинку.</p>
@@ -341,7 +353,7 @@
 </div>
 </section></div>
 
-<div class="frame"><section class="slide" aria-label="Слайд 20">
+<div class="frame"><section class="slide" aria-label="Слайд 21">
 <div class="split between">
 <div class="col xwide">
 <p class="eyebrow">Як почати</p>
@@ -360,7 +372,7 @@
 </div>
 </section></div>
 
-<div class="frame"><section class="slide dark center" aria-label="Слайд 21">
+<div class="frame"><section class="slide dark center" aria-label="Слайд 22">
 <div class="brand-row rise" style="--i:0"><img src="../../favicon.svg" alt=""><p class="name">Homelander</p></div>
 <h2 class="statement rise" style="--i:1; margin-top:48px">Спробуйте для свого будинку</h2>
 <div class="links rise" style="--i:2">

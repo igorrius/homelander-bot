@@ -49,7 +49,8 @@ machine as small as a Raspberry Pi.
   owners. Scans are backed up one by one, encrypted. One click exports the register on any date with
   its full history and every scan as a ZIP for an audit.
 - 💬 **Chats and labels.** The bot tracks the groups, forums and topics it is in. Hang labels on
-  them and send to a label, not to a chat ID. New chats start muted.
+  them and on people, and send to a label, not to a chat ID: a message to a label reaches its chats,
+  its topics and its people (privately). One label picker across the panel. New chats start muted.
 - ⚖️ **Penalties and appeals.** `/warn`, `/mute 24h 3.1`, `/ban 7d`, `/purge 6` as a reply in the
   chat, citing the house rules by item number. The person gets a private notice and can appeal.
 - 📰 **Feed and pages.** Post news to chats by label, and pin important announcements (shutoffs,
@@ -75,19 +76,26 @@ machine as small as a Raspberry Pi.
   team records contributions, adds expenses with receipt photos, closes stages with photos, posts the
   status and opens the collection right from Telegram.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
-- 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data and make
-  custom reports (slides, posters) from the reports' data. The agent writes drafts; an admin publishes.
+- 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data, set up the
+  housing stock from photos and tables, run labels, chats, languages and settings, and make custom
+  reports (slides, posters) from the reports' data. The agent writes drafts and makes safe changes;
+  risky ones (deleting, widening visibility) become proposals an admin applies, and phones stay
+  masked.
   A site can declare its own settings (a holiday theme on by dates, a banner) that the admin switches
   in the panel without a new version.
 - 🧩 **Modules built by AI.** Describe what the building needs, such as the weather forecast in the
   chat every morning, and the agent builds, tests and proposes a module; it runs in a sandbox with only the
-  permissions an admin approved. Devices send it data through webhooks, residents' systems read it
-  with API tokens. See [Build a module with an AI agent](docs/guide/build-a-module.md).
+  permissions an admin approved, and posts to the chats and people on the labels you choose. Devices
+  send it data through its webhooks with a service account, it calls other systems' webhooks and
+  devices on the building's own network that an admin lists, and residents' systems read its data
+  with their API tokens. See [Build a module with an AI agent](docs/guide/build-a-module.md).
 - 🛟 **Encrypted backups.** Daily, to disk, S3 or a Telegram group, with a key that never leaves
   your computer.
 - 📈 **Metrics.** A live dashboard in the panel, `/metrics` in the bot, a health summary for AI agents,
   and Prometheus `/metrics` on the internal network for your own monitoring.
-- 🌐 **Ukrainian and English** everywhere: panel, cabinet, bot and the texts admins write.
+- 🌐 **Your community's languages.** Ukrainian and English are built in; turn off the one you don't
+  need, or add any other language as a pack your AI agent translates. Panel, cabinet, bot and the
+  texts admins write follow the languages that are on.
 
 ## Screenshots
 

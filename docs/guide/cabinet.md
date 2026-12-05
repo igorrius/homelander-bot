@@ -140,7 +140,8 @@ confirms, corrects and cancels contributions. Both download the CSV of contribut
 
 ## Languages
 
-The cabinet, the site and the panel are in Ukrainian and English; the **Language** switch is in the
-header. Texts admins write (welcome text, posts, pages, data) can be filled per language; a missing
+The cabinet, the site and the panel speak the languages your community has on (Ukrainian and English
+by default, others an admin adds; see [Languages](site.md#languages)); the **Language** switch is in
+the header and disappears when only one language is on. Texts admins write (welcome text, posts, pages, data) can be filled per language; a missing
 translation falls back to another language with a note. The bot writes to each person in the
 **Language of bot messages** set on their card.
