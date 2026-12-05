@@ -117,4 +117,28 @@ func TestAdminInstalledModules(t *testing.T) {
 	if r := e.do("GET", "/api/v1/admin/installed-modules", nil, resident, ""); r.Code != 403 {
 		t.Errorf("resident = %d", r.Code)
 	}
+	if r := e.do("DELETE", base, nil, resident, ""); r.Code != 403 {
+		t.Errorf("resident removes = %d", r.Code)
+	}
+
+	// Removed, its data waits; kept, it becomes the admin's own.
+	r = e.do("DELETE", base, nil, tok, "")
+	if r.Code != 200 || r.json()["removal"] == nil {
+		t.Fatalf("remove = %d %s", r.Code, r.Body)
+	}
+	r = e.do("GET", "/api/v1/admin/installed-modules", nil, tok, "")
+	body := r.json()
+	removed := body["removed"].([]any)
+	if len(body["items"].([]any)) != 0 || len(removed) != 1 || removed[0].(map[string]any)["data"].([]any)[0] != "power.state" {
+		t.Fatalf("after remove = %s", r.Body)
+	}
+	if r := e.do("POST", base+"/keep-data", nil, tok, ""); r.Code != 200 || !strings.Contains(r.Body.String(), "power.state") {
+		t.Errorf("keep = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("DELETE", base+"/data", nil, tok, ""); r.Code != 404 {
+		t.Errorf("delete kept data = %d", r.Code)
+	}
+	if r := e.do("DELETE", base, nil, tok, ""); r.Code != 404 {
+		t.Errorf("remove twice = %d", r.Code)
+	}
 }

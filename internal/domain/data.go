@@ -83,6 +83,8 @@ type DataRepo interface {
 	Create(ctx context.Context, it *DataItem) error
 	Update(ctx context.Context, it *DataItem) error
 	Delete(ctx context.Context, id int64) error
+	// SetOwner gives an item another owner ("": none, an admin's item).
+	SetOwner(ctx context.Context, id int64, owner string) error
 	GetByKey(ctx context.Context, key string) (DataItem, error)
 	// List returns items ordered by key: those with one of the given
 	// visibilities, or every item when only is empty.

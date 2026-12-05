@@ -2,6 +2,7 @@ package mcpserver_test
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -188,6 +189,23 @@ func TestMCPModuleBuild(t *testing.T) {
 	entries, _, _ := e.r.Audit.List(ctx, domain.AuditFilter{Actions: []string{domain.ActModuleDraft, domain.ActModuleInstalled}})
 	if len(entries) != 4 {
 		t.Errorf("audit = %v", entries)
+	}
+
+	// Removing is a proposal too: nothing changes until an admin applies it.
+	if res := call(t, s, "module_remove", map[string]any{"code": "nope"}); !res.IsError {
+		t.Error("removing an unknown module proposed")
+	}
+	p = ok(t, s, "module_remove", map[string]any{"code": "power", "note": "Not needed"})
+	if _, err := e.deps.Runtime.Get(ctx, "power"); err != nil {
+		t.Fatal("removed before an admin applied it")
+	}
+	got = ok(t, s, "proposal_get", map[string]any{"id": p["id"]})
+	if preview := got["preview"].(map[string]any); preview["code"] != "power" || preview["graceDays"] != float64(30) {
+		t.Errorf("remove preview = %v", preview)
+	}
+	e.applyProposal(int64(p["id"].(float64)))
+	if _, err := e.deps.Runtime.Get(ctx, "power"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("not removed: %v", err)
 	}
 }
 

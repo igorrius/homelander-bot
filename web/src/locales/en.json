@@ -1962,7 +1962,10 @@
           "send": "to the chats an admin chooses"
         },
         "skipped": "… unchanged lines: {{count}}"
-      }
+      },
+      "moduleRemove": "The module stops at once, and its settings, log and versions are deleted.",
+      "moduleRemoveNoData": "It has no data of its own.",
+      "moduleRemoveData": "Its data is hidden and deleted in {{days}} days unless an admin keeps it; installing the module again takes it back:"
     },
     "installed": {
       "title": "Modules built by AI agents",
@@ -2012,7 +2015,17 @@
       "viewCode": "Code",
       "rollback": "Roll back",
       "codeOf": "Code of version {{version}}",
-      "rollbackConfirm": "Install version {{version}} again? Its settings stay where the old version knows them; the module gets an upgrade event."
+      "rollbackConfirm": "Install version {{version}} again? Its settings stay where the old version knows them; the module gets an upgrade event.",
+      "remove": "Remove the module",
+      "removeHint": "It stops at once; its settings, log and versions are deleted. To stop it for a while, turn it off instead.",
+      "removeConfirm": "Remove «{{name}}»? It stops at once, and its settings, log and versions are deleted. This cannot be undone.",
+      "removeConfirmData": "Remove «{{name}}»? It stops at once, and its settings, log and versions are deleted. Its data ({{count}} items) is hidden and deleted in 30 days unless you keep it; installing the module again takes it back.",
+      "removedTitle": "«{{name}}» was removed",
+      "removedText": "Removed on {{date}}. Its data is hidden and will be deleted on {{until}}, unless you keep it or install the module again.",
+      "keepData": "Keep the data",
+      "keepConfirm": "Keep the data of «{{name}}»? The items become ordinary data items you can change or delete, and are shown as their visibility says. A module with this code cannot be installed while they exist.",
+      "deleteData": "Delete the data now",
+      "deleteDataConfirm": "Delete the data of «{{name}}» now? This cannot be undone."
     },
     "services": {
       "title": "Service accounts",
@@ -2284,7 +2297,10 @@
         "resumed": "Module resumed",
         "draft_saved": "Module draft saved by an agent",
         "rolled_back": "Module rolled back",
-        "shadow_changed": "Module shadow mode switched"
+        "shadow_changed": "Module shadow mode switched",
+        "removed": "Module removed",
+        "data_kept": "Removed module’s data kept",
+        "data_deleted": "Removed module’s data deleted"
       },
       "feed": {
         "post_created": "Post created",

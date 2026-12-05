@@ -156,7 +156,11 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   dials public addresses only, the request's time paused out of the run's limit in `modrt`) and
   `schedule:<cron>` / `schedule:$<setting>` events (`module_schedule.go`, fired by `Run` once a minute,
   last minute kept in `module_schedules`). `msg.dm` is refused until modules can declare a
-  personal-data purpose. The acceptance test of the whole flow is `TestMCPWeatherModule` with the sample
+  personal-data purpose. `ModuleRuntime.Remove` (`module_remove.go`, also the proposal kind
+  `module.remove`) deletes the module's row, which cascades to its kv, queue, log, versions and
+  schedules; if it owned data, a `module_removals` row keeps that data hidden and its prefix reserved
+  for `ModuleDataGrace` (30 days), after which `Prune` deletes it, unless `KeepData` makes it ownerless
+  or a new install of the same code takes it back. The acceptance test of the whole flow is `TestMCPWeatherModule` with the sample
   weather module in `internal/samples` (Open-Meteo); the demo's agent builds and proposes the same module
   over MCP (`cmd/homelander/demo_agent.go`). Samples are never installed in a community. The panel's module page is
   `internal/httpapi/installed_modules.go` and `web/src/pages/admin/InstalledModulePage.tsx`; the data

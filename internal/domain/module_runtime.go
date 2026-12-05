@@ -104,22 +104,30 @@ func (r *ModuleRuntime) maxFailures() int {
 	return moduleMaxFailures
 }
 
-// Refresh reloads the codes of installed modules (call it at startup).
+// Refresh reloads the codes of installed modules and of removed ones whose
+// data waits (call it at startup).
 func (r *ModuleRuntime) Refresh(ctx context.Context) error {
 	mods, err := r.R.InstalledModules.List(ctx)
 	if err != nil {
 		return err
 	}
-	codes := make([]string, 0, len(mods))
+	removed, err := r.R.InstalledModules.RemovalList(ctx)
+	if err != nil {
+		return err
+	}
+	codes := make([]string, 0, len(mods)+len(removed))
 	for _, m := range mods {
+		codes = append(codes, m.Code)
+	}
+	for _, m := range removed {
 		codes = append(codes, m.Code)
 	}
 	r.codes.Store(&codes)
 	return nil
 }
 
-// Reserved reports whether key lies under an installed module's prefix,
-// which only that module may write.
+// Reserved reports whether key lies under the prefix of an installed module,
+// which only that module may write, or of a removed one whose data waits.
 func (r *ModuleRuntime) Reserved(key string) bool {
 	if r == nil {
 		return false
@@ -252,6 +260,10 @@ func (r *ModuleRuntime) install(ctx context.Context, m ModuleManifest, source st
 		if err := r.R.InstalledModules.Save(ctx, out); err != nil {
 			return err
 		}
+		// A module installed again takes back the data it left.
+		if err := r.R.InstalledModules.RemovalDelete(ctx, m.Code); err != nil {
+			return err
+		}
 		if err := r.R.InstalledModules.VersionSave(ctx, ModuleVersion{Code: m.Code, Version: m.Version, Manifest: m, Source: source,
 			Hash: ModuleHash(m, source), InstalledBy: a.UserID, InstalledAt: now}); err != nil {
 			return err
@@ -274,12 +286,7 @@ func (r *ModuleRuntime) install(ctx context.Context, m ModuleManifest, source st
 			}
 		}
 		// ctx holds the finished transaction: Refresh needs a fresh one.
-		storage.AfterCommit(ctx, func() {
-			r.drop(m.Code)
-			if err := r.Refresh(context.Background()); err != nil {
-				r.Log.Warn("listing installed modules failed", "err", err)
-			}
-		})
+		storage.AfterCommit(ctx, func() { r.drop(m.Code); r.refresh() })
 		return nil
 	})
 	return out, err
@@ -308,15 +315,23 @@ func (r *ModuleRuntime) SetShadow(ctx context.Context, code string, on bool, a A
 	return out, err
 }
 
-// DisabledOwners returns the owners of installed modules that are off: their
-// data is hidden outside the admin panel and MCP (ModuleService.InstalledOff).
+// DisabledOwners returns the owners of installed modules that are off and
+// of removed ones whose data waits: their data is hidden outside the admin
+// panel and MCP (ModuleService.InstalledOff).
 func (r *ModuleRuntime) DisabledOwners(ctx context.Context) (map[string]bool, error) {
 	mods, err := r.R.InstalledModules.List(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := map[string]bool{}
 	for _, m := range mods {
 		if !m.Enabled {
 			out[ModuleOwner(m.Code)] = true
 		}
+	}
+	removed, err := r.R.InstalledModules.RemovalList(ctx)
+	for _, m := range removed {
+		out[ModuleOwner(m.Code)] = true
 	}
 	return out, err
 }
@@ -560,8 +575,12 @@ func (r *ModuleRuntime) Run(ctx context.Context) {
 	}
 }
 
-// Prune drops old log lines and old failed events.
+// Prune drops old log lines and old failed events, and the data of removed
+// modules whose time has come.
 func (r *ModuleRuntime) Prune(ctx context.Context) error {
+	if err := r.pruneRemoved(ctx); err != nil {
+		return err
+	}
 	now := r.Now()
 	if _, err := r.R.InstalledModules.PruneLogs(ctx, moduleLogKeep, now.Add(-moduleLogMaxAge)); err != nil {
 		return err

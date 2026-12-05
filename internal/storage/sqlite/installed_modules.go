@@ -417,3 +417,75 @@ func (r InstalledModules) ScheduleSave(ctx context.Context, code, event string, 
 		ON CONFLICT (code, event) DO UPDATE SET last_at = excluded.last_at`, code, event, fmtTime(at))
 	return mapErr(err)
 }
+
+// Delete removes a module with its state, queue, log, versions and schedules.
+func (r InstalledModules) Delete(ctx context.Context, code string) error {
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM installed_modules WHERE code = ?`, code)
+	if err != nil {
+		return mapErr(err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+const removalColumns = `code, version, name, removed_by, removed_at, delete_at`
+
+func scanRemoval(row interface{ Scan(...any) error }) (domain.ModuleRemoval, error) {
+	var (
+		m                   domain.ModuleRemoval
+		name, removed, dead string
+		by                  sql.NullInt64
+	)
+	if err := row.Scan(&m.Code, &m.Version, &name, &by, &removed, &dead); err != nil {
+		return domain.ModuleRemoval{}, mapErr(err)
+	}
+	if err := json.Unmarshal([]byte(name), &m.Name); err != nil {
+		return domain.ModuleRemoval{}, err
+	}
+	m.RemovedBy, m.RemovedAt, m.DeleteAt = intPtr(by), parseTime(removed), parseTime(dead)
+	return m, nil
+}
+
+// RemovalSave inserts or replaces a removed module's record.
+func (r InstalledModules) RemovalSave(ctx context.Context, m domain.ModuleRemoval) error {
+	name, err := json.Marshal(m.Name)
+	if err != nil {
+		return err
+	}
+	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_removals (`+removalColumns+`) VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (code) DO UPDATE SET version = excluded.version, name = excluded.name, removed_by = excluded.removed_by,
+		removed_at = excluded.removed_at, delete_at = excluded.delete_at`,
+		m.Code, m.Version, string(name), nullInt(m.RemovedBy), fmtTime(m.RemovedAt), fmtTime(m.DeleteAt))
+	return mapErr(err)
+}
+
+// RemovalGet returns a removed module's record.
+func (r InstalledModules) RemovalGet(ctx context.Context, code string) (domain.ModuleRemoval, error) {
+	return scanRemoval(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+removalColumns+` FROM module_removals WHERE code = ?`, code))
+}
+
+// RemovalList returns the removed modules whose data waits, by code.
+func (r InstalledModules) RemovalList(ctx context.Context) ([]domain.ModuleRemoval, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+removalColumns+` FROM module_removals ORDER BY code`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.ModuleRemoval
+	for rows.Next() {
+		m, err := scanRemoval(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// RemovalDelete forgets a removed module's record (no error when there is none).
+func (r InstalledModules) RemovalDelete(ctx context.Context, code string) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_removals WHERE code = ?`, code)
+	return mapErr(err)
+}

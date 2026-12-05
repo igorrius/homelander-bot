@@ -214,3 +214,68 @@ func (s *DataService) DeleteOwnedRows(ctx context.Context, owner, key string, id
 		return nil
 	})
 }
+
+// DeleteOwned deletes every item of an owner with its rows and returns their
+// keys.
+func (s *DataService) DeleteOwned(ctx context.Context, owner string, a Actor) ([]string, error) {
+	var keys []string
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		items, err := s.R.Data.List(ctx)
+		if err != nil {
+			return err
+		}
+		for _, it := range items {
+			if it.Owner != owner {
+				continue
+			}
+			if err := s.R.Data.Delete(ctx, it.ID); err != nil {
+				return err
+			}
+			s.changed(ctx, it, DataDeleted)
+			if err := s.audit(ctx, a, ActDataDeleted, it.Key, map[string]any{"kind": string(it.Kind), "owner": owner}); err != nil {
+				return err
+			}
+			keys = append(keys, it.Key)
+		}
+		return nil
+	})
+	return keys, err
+}
+
+// ReleaseOwned makes every item of an owner an admin's own: it keeps its
+// value, rows and visibility, and admins may change or delete it. It
+// returns their keys.
+func (s *DataService) ReleaseOwned(ctx context.Context, owner string, a Actor) ([]string, error) {
+	var keys []string
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		items, err := s.R.Data.List(ctx)
+		if err != nil {
+			return err
+		}
+		for _, it := range items {
+			if it.Owner != owner {
+				continue
+			}
+			if err := s.R.Data.SetOwner(ctx, it.ID, ""); err != nil {
+				return err
+			}
+			it.Owner = ""
+			s.changed(ctx, it, DataUpdated)
+			keys = append(keys, it.Key)
+		}
+		return nil
+	})
+	return keys, err
+}
+
+// Owned returns the keys of an owner's items.
+func (s *DataService) Owned(ctx context.Context, owner string) ([]string, error) {
+	items, err := s.R.Data.List(ctx)
+	var keys []string
+	for _, it := range items {
+		if it.Owner == owner {
+			keys = append(keys, it.Key)
+		}
+	}
+	return keys, err
+}

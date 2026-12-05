@@ -24,6 +24,9 @@ func registerInstalledModules(h handlerCtx, routes map[string]http.HandlerFunc) 
 	routes["GET /api/v1/admin/installed-modules/{code}/metrics"] = h.installedMetrics
 	routes["GET /api/v1/admin/installed-modules/{code}/versions/{version}"] = h.installedVersion
 	routes["POST /api/v1/admin/installed-modules/{code}/rollback"] = h.rollbackInstalled
+	routes["DELETE /api/v1/admin/installed-modules/{code}"] = h.removeInstalled
+	routes["POST /api/v1/admin/installed-modules/{code}/keep-data"] = h.keepRemovedData
+	routes["DELETE /api/v1/admin/installed-modules/{code}/data"] = h.deleteRemovedData
 }
 
 type installedDTO struct {
@@ -100,7 +103,88 @@ func (h handlerCtx) listInstalled(w http.ResponseWriter, r *http.Request) {
 	for _, m := range list {
 		out = append(out, n.toInstalled(r, m))
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"items": out})
+	removals, err := h.api.Runtime.Removals(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	items, err := h.api.Data.List(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	removed := make([]removalDTO, 0, len(removals))
+	for _, m := range removals {
+		removed = append(removed, n.toRemoval(r, m, items))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "removed": removed})
+}
+
+// removalDTO is a removed module whose data waits.
+type removalDTO struct {
+	Code      string            `json:"code"`
+	Version   string            `json:"version"`
+	Name      map[string]string `json:"name"`
+	RemovedBy *userRef          `json:"removedBy"`
+	RemovedAt time.Time         `json:"removedAt"`
+	DeleteAt  time.Time         `json:"deleteAt"`
+	Data      []string          `json:"data"`
+}
+
+func (n *namer) toRemoval(r *http.Request, m domain.ModuleRemoval, items []domain.DataItem) removalDTO {
+	name := m.Name
+	if name == nil {
+		name = map[string]string{}
+	}
+	out := removalDTO{Code: m.Code, Version: m.Version, Name: name, RemovedBy: n.ref(r.Context(), m.RemovedBy),
+		RemovedAt: m.RemovedAt, DeleteAt: m.DeleteAt, Data: []string{}}
+	owner := domain.ModuleOwner(m.Code)
+	for _, it := range items {
+		if it.Owner == owner {
+			out.Data = append(out.Data, it.Key)
+		}
+	}
+	return out
+}
+
+// removeInstalled removes a module; its data, if any, waits (see
+// ModuleRuntime.Remove).
+func (h handlerCtx) removeInstalled(w http.ResponseWriter, r *http.Request) {
+	rec, err := h.api.Runtime.Remove(r.Context(), r.PathValue("code"), h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out := map[string]any{"removal": nil}
+	if rec != nil {
+		out["removal"] = map[string]any{"code": rec.Code, "deleteAt": rec.DeleteAt}
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlerCtx) keepRemovedData(w http.ResponseWriter, r *http.Request) {
+	keys, err := h.api.Runtime.KeepData(r.Context(), r.PathValue("code"), h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"keys": orEmptyStrings(keys)})
+}
+
+func (h handlerCtx) deleteRemovedData(w http.ResponseWriter, r *http.Request) {
+	keys, err := h.api.Runtime.DeleteData(r.Context(), r.PathValue("code"), h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"keys": orEmptyStrings(keys)})
+}
+
+func orEmptyStrings(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
 
 func (h handlerCtx) getInstalled(w http.ResponseWriter, r *http.Request) {

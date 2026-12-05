@@ -138,4 +138,16 @@ describe('Agents’ proposals', () => {
     renderApp('/admin/proposals/7')
     expect(await screen.findByText(uk.admin.proposals.module.noNew)).toBeInTheDocument()
   })
+
+  it('says what removing a module does with its data', async () => {
+    const rm = {
+      ...proposal, kind: 'module.remove', target: 'module:weather', summary: 'видалити модуль «Погода»',
+      preview: { code: 'weather', version: '1.0.0', name: { uk: 'Погода' }, data: ['weather.forecast'], graceDays: 30 },
+    }
+    mockApi({ ...adminRoutes, 'GET /admin/proposals/8': { body: { proposal: rm } } })
+    renderApp('/admin/proposals/8')
+    expect(await screen.findByText(uk.admin.proposals.moduleRemove)).toBeInTheDocument()
+    expect(screen.getByText(/через 30 днів/)).toBeInTheDocument()
+    expect(screen.getByText('weather.forecast')).toBeInTheDocument()
+  })
 })

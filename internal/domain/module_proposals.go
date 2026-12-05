@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/i18n"
 )
@@ -155,6 +156,66 @@ func InstalledModuleProposalKinds(r *ModuleRuntime, tr *i18n.Bundle) map[string]
 				}
 				return map[string]any{"code": m.Code, "version": m.Version, "enabled": m.Enabled}, nil
 			},
+		},
+		ProposalModuleRemove: removeKind(r, tr),
+	}
+}
+
+// ProposalModuleRemove is an agent asking to remove a module it built.
+const ProposalModuleRemove = "module.remove"
+
+// ModuleRemovePayload asks to remove an installed module.
+type ModuleRemovePayload struct {
+	Code string `json:"code"`
+}
+
+// ModuleRemovePreview is what removing a module would do: the data it
+// leaves, hidden and deleted after GraceDays unless an admin keeps it.
+type ModuleRemovePreview struct {
+	Code      string            `json:"code"`
+	Version   string            `json:"version"`
+	Name      map[string]string `json:"name"`
+	Data      []string          `json:"data"`
+	GraceDays int               `json:"graceDays"`
+}
+
+func removeKind(r *ModuleRuntime, tr *i18n.Bundle) ProposalKind {
+	return ProposalKind{
+		Check: func(ctx context.Context, raw json.RawMessage, lang string) (any, string, error) {
+			var in ModuleRemovePayload
+			if err := json.Unmarshal(raw, &in); err != nil {
+				return nil, "", err
+			}
+			m, err := r.Get(ctx, in.Code)
+			if err != nil {
+				return nil, "", err
+			}
+			keys, err := r.Data.Owned(ctx, ModuleOwner(in.Code))
+			if err != nil {
+				return nil, "", err
+			}
+			name := moduleName(m.Manifest.Name, lang, m.Code)
+			summary := ProposalModuleRemove + " " + m.Code
+			if tr != nil {
+				summary = tr.T(lang, "proposal.summary.module_remove", map[string]any{"module": name}, nil)
+			}
+			return ModuleRemovePreview{Code: m.Code, Version: m.Version, Name: m.Manifest.Name, Data: orEmpty(keys),
+				GraceDays: int(ModuleDataGrace / (24 * time.Hour))}, summary, nil
+		},
+		Apply: func(ctx context.Context, raw json.RawMessage, a Actor) (any, error) {
+			var in ModuleRemovePayload
+			if err := json.Unmarshal(raw, &in); err != nil {
+				return nil, err
+			}
+			rec, err := r.Remove(ctx, in.Code, a)
+			if err != nil {
+				return nil, err
+			}
+			out := map[string]any{"code": in.Code, "removed": true}
+			if rec != nil {
+				out["dataDeleteAt"] = rec.DeleteAt
+			}
+			return out, nil
 		},
 	}
 }
