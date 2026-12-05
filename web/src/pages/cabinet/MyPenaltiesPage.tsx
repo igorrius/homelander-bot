@@ -70,12 +70,21 @@ function PenaltyItem({ p }: { p: MyPenalty }) {
           </Stack>
           <Badge variant="light" color={status.color} style={{ flexShrink: 0, maxWidth: 'none' }}>{status.label}</Badge>
         </Group>
-        {p.rule && (
+        {p.rule && ((p.rule.items?.length ?? 0) > 1 ? (
+          <Stack gap={2}>
+            {p.rule.items!.map((it) => (
+              <Text key={it.anchor} size="sm">
+                <Anchor href={it.url} target="_blank" rel="noopener">{t('admin.penalties.rule.number', { n: it.anchor })}</Anchor>
+                {it.text && `: ${it.text.startsWith(`${it.anchor}.`) ? it.text.slice(it.anchor.length + 1).trim() : it.text}`}
+              </Text>
+            ))}
+          </Stack>
+        ) : (
           <Text size="sm">
             <Anchor href={p.rule.url} target="_blank" rel="noopener">{t('admin.penalties.rule.number', { n: p.rule.anchor })}</Anchor>
             {p.rule.text && `: ${p.rule.text}`}
           </Text>
-        )}
+        ))}
         {p.note && <Text size="sm">{t('cabinet.penalties.note', { note: p.note })}</Text>}
         {(p.appeal || p.appealable) && <Divider />}
         {p.appeal ? <AppealState appeal={p.appeal} /> : p.appealable && <AppealForm p={p} />}

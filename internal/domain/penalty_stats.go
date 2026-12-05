@@ -87,6 +87,7 @@ func (s *PenaltyService) RefreshStats(ctx context.Context) error {
 			continue
 		}
 		k := statsKey{month: p.CreatedAt.UTC().Format("2006-01"), kind: string(p.Kind)}
+		anchors := []string{""}
 		if p.RulesPageID != nil {
 			slug, ok := slugs[*p.RulesPageID]
 			if !ok {
@@ -96,9 +97,16 @@ func (s *PenaltyService) RefreshStats(ctx context.Context) error {
 				}
 				slug, slugs[*p.RulesPageID] = pg.Slug, pg.Slug
 			}
-			k.rules, k.rule = slug, p.RulesAnchor
+			k.rules = slug
+			if a := p.RuleAnchors(); len(a) > 0 {
+				anchors = a
+			}
 		}
-		counts[k]++
+		// A penalty citing several items counts once under each of them.
+		for _, a := range anchors {
+			k.rule = a
+			counts[k]++
+		}
 	}
 	keys := make([]statsKey, 0, len(counts))
 	for k := range counts {

@@ -3,6 +3,7 @@ package domain_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -277,4 +278,66 @@ func TestChatAdminCheckOutsideTheWriteTransaction(t *testing.T) {
 	if dbErr != nil {
 		t.Fatalf("database blocked during the Telegram call: %v", dbErr)
 	}
+}
+
+func TestRulePagesWithoutChatsOfferDefault(t *testing.T) {
+	t.Parallel()
+	e := newRulesEnv(t)
+	ps, err := e.pen.RulePages(ctx, nil)
+	e.must(err)
+	if len(ps) != 1 || ps[0].PageID != e.yardRules.ID || len(ps[0].ChatIDs) != 0 || len(ps[0].Items) == 0 {
+		t.Fatalf("pages = %+v", ps)
+	}
+	st, err := e.pg.pages.Settings(ctx)
+	e.must(err)
+	st.DefaultRulesPageID = nil
+	_, err = e.pg.pages.SaveSettings(ctx, st, e.a)
+	e.must(err)
+	if ps, err := e.pen.RulePages(ctx, nil); err != nil || len(ps) != 0 {
+		t.Fatalf("no default = %+v %v", ps, err)
+	}
+}
+
+func TestIssueCitesSeveralRules(t *testing.T) {
+	t.Parallel()
+	e := newRulesEnv(t)
+	r := e.req(domain.PenaltyMute, time.Hour, e.yard)
+	r.Rule = e.cite(e.yardRules, 1, "3.2,3.1,3.2") // out of order, repeated
+	pen := e.issue(r)
+	got, err := e.r.Penalties.Get(ctx, pen.ID)
+	e.must(err)
+	if got.RulesAnchor != "3.1,3.2" || got.RuleNumbers() != "3.1, 3.2" {
+		t.Fatalf("stored = %q", got.RulesAnchor)
+	}
+	cited, err := e.pen.Cite(ctx, got)
+	e.must(err)
+	if cited == nil || len(cited.Items) != 2 || cited.Items[0].Text != "No insults" || cited.Items[1].Text != "No shouting" ||
+		cited.Items[1].URL != "https://home.example/p/rules?v=1#3.2" {
+		t.Fatalf("cite = %+v", cited)
+	}
+	line, err := e.pen.RuleLine(ctx, "en", got, true)
+	e.must(err)
+	if !strings.Contains(line, "3.1: No insults") || !strings.Contains(line, "3.2: No shouting") {
+		t.Fatalf("line = %q", line)
+	}
+	if short, _ := e.pen.RuleLine(ctx, "en", got, false); !strings.Contains(short, "3.1, 3.2") {
+		t.Fatalf("short = %q", short)
+	}
+
+	r = e.req(domain.PenaltyMute, time.Hour, e.yard)
+	r.Rule = e.cite(e.yardRules, 1, "3.1,9.9")
+	_, err = e.pen.Issue(ctx, r, e.a)
+	fieldErr(t, err, "rule", "invalid")
+}
+
+func TestRuleInSeveral(t *testing.T) {
+	t.Parallel()
+	e := newRulesEnv(t)
+	ref, err := e.pen.RuleIn(ctx, e.yard.ID, nil, "3.2,3.1")
+	e.must(err)
+	if ref.Anchor != "3.1,3.2" {
+		t.Fatalf("ref = %+v", ref)
+	}
+	_, err = e.pen.RuleIn(ctx, e.yard.ID, nil, "3.1,9.9")
+	fieldErr(t, err, "rule", "unknown")
 }

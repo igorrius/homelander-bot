@@ -28,7 +28,14 @@ export interface PenaltyChat {
   error?: string
 }
 
-/** The chat-rules item a penalty cites, resolved against the cited edition. */
+/** One cited item of the rules, as it reads in the cited edition. */
+export interface CitedItem {
+  anchor: string
+  text: string
+  url: string
+}
+
+/** The chat-rules items a penalty cites, resolved against the cited edition. */
 export interface PenaltyRule {
   pageId: number
   edition: number
@@ -43,6 +50,8 @@ export interface PenaltyRule {
   isCurrent: boolean
   /** The page is unpublished or deleted; the link still opens the edition. */
   pageGone: boolean
+  /** Every cited item, in page order; anchor and text above sum them up. */
+  items?: CitedItem[]
 }
 
 export interface Penalty {
@@ -162,7 +171,7 @@ export interface IssueInput {
   username: string
   chatIds: number[]
   duration: string
-  rule: { pageId: number; edition: number; anchor: string } | null
+  rule: { pageId: number; edition: number; anchors: string[] } | null
   note: string
   purgeHours: number
 }
@@ -259,7 +268,8 @@ export function useRulePages(chatIds: number[]) {
   return useQuery({
     queryKey: qk.rules(chatIds),
     queryFn: () => api<{ pages: RulePage[] }>(`/admin/penalties/rules?${chatIds.map((id) => `chatId=${id}`).join('&')}`),
-    enabled: chatIds.length > 0,
+    // With no chats the server offers the default rules page; keep the list while the chats change.
+    placeholderData: (prev) => prev,
   })
 }
 

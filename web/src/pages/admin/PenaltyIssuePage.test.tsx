@@ -33,6 +33,8 @@ function routes(over: Record<string, Route> = {}): Record<string, Route> {
       body: { items: req.query.get('kind') === 'warning' ? chats.map((c) => ({ ...c, disabledReason: '' })) : chats } }),
     'GET /admin/penalties/rules': (req) => {
       const ids = req.query.getAll('chatId')
+      // No chats: the community's default rules page.
+      if (ids.length === 0) return { body: { pages: [{ ...yardRules, chatIds: [] }] } }
       return { body: { pages: [ids.includes('2') && yardRules, ids.includes('3') && parkingRules].filter(Boolean) } }
     },
     'POST /admin/penalties/preview': (req) => {
@@ -89,6 +91,13 @@ describe('PenaltyIssuePage', () => {
     expect(screen.getByRole('option', { name: /3\.1.*Без образ/ })).toBeInTheDocument()
   })
 
+  it('offers the default rules before a person is chosen', async () => {
+    mockApi(routes())
+    const { user } = renderApp('/admin/modules/penalties/new')
+    await user.click(await screen.findByRole('combobox', { name: uk.admin.penalties.issue.rule }))
+    expect(await screen.findByRole('option', { name: /3\.1.*Без образ/ })).toBeInTheDocument()
+  })
+
   it('disables the rule picker when the chats have no rules', async () => {
     mockApi(routes({ 'GET /admin/penalties/rules': { body: { pages: [] } } }))
     renderApp(prefilled)
@@ -128,11 +137,12 @@ describe('PenaltyIssuePage', () => {
     await waitFor(async () => expect(await screen.findByRole('checkbox', { name: 'Our yard' })).toBeChecked())
     await user.click(screen.getByRole('combobox', { name: uk.admin.penalties.issue.rule }))
     await user.click(await screen.findByRole('option', { name: /3\.1/ }))
+    await user.click(await screen.findByRole('option', { name: /3\. Повага/ }))
     await user.click(screen.getByRole('button', { name: uk.admin.penalties.issue.submit }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/penalties')).toHaveLength(1))
     expect(callsTo(calls, 'POST /admin/penalties')[0].body).toMatchObject({
       kind: 'mute', messenger: 'telegram', externalId: '2000001', name: 'Test Person', chatIds: [2], duration: '1h',
-      rule: { pageId: 5, edition: 2, anchor: '3.1' }, purgeHours: 0,
+      rule: { pageId: 5, edition: 2, anchors: ['3', '3.1'] }, purgeHours: 0,
     })
     expect(await screen.findByRole('heading', { name: uk.admin.penalties.kind.mute })).toBeInTheDocument()
   })

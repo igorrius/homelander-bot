@@ -39,10 +39,11 @@ type myPenaltyChatDTO struct {
 }
 
 type myRuleDTO struct {
-	Anchor string `json:"anchor"`
-	Text   string `json:"text"`
-	Title  string `json:"title"`
-	URL    string `json:"url"`
+	Anchor string         `json:"anchor"`
+	Text   string         `json:"text"`
+	Title  string         `json:"title"`
+	URL    string         `json:"url"`
+	Items  []citedItemDTO `json:"items"`
 }
 
 type myAppealDTO struct {
@@ -60,7 +61,8 @@ func toMyPenalty(m domain.MyPenalty, chats map[int64]string) myPenaltyDTO {
 		d.Chats = append(d.Chats, myPenaltyChatDTO{Title: chats[r.ChatID], State: r.State, EndsAt: r.EndsAt})
 	}
 	if m.Rule != nil {
-		d.Rule = &myRuleDTO{Anchor: m.RulesAnchor, Text: m.Rule.AnchorText, Title: m.Rule.Title, URL: m.Rule.URL}
+		d.Rule = &myRuleDTO{Anchor: m.RuleNumbers(), Text: citedText(m.Rule), Title: m.Rule.Title, URL: m.Rule.URL,
+			Items: citedItems(m.Rule)}
 	}
 	if a := m.Appeal; a != nil {
 		d.Appeal = &myAppealDTO{State: a.State, Text: a.Text, Answer: a.Answer, CreatedAt: a.CreatedAt, DecidedAt: a.DecidedAt}

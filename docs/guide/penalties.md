@@ -44,9 +44,10 @@ hours of `/purge`):
 /warn 2.4
 /ban 7d 5
 /purge 6 3.1
+/mute 1h 2.2,4.1 spam
 ```
 
-The number is checked against the rules page of this chat or topic (see
+To cite several items, separate them with commas and no spaces. The number is checked against the rules page of this chat or topic (see
 [Chat rules](modules.md#chat-rules)). An unknown number, or a chat without a rules page, refuses
 the command and tells you why privately. The person's notice then quotes the item and links to that
 edition of the rules.
@@ -65,7 +66,7 @@ Chat owners, chat admins and bots.
 
 - **Give a penalty** (also on a person's page and on the user card) issues a penalty in several
   chats at once. Pick the person (name, @username or phone, registered or not) and the chats; chats
-  where the person was seen are ticked already. Then the kind, duration, rule and note, optionally
+  where the person was seen are ticked already. Then the kind, duration, rule items (several may be picked; the list is offered right away, from the default rules page) and note, optionally
   **Also delete their messages** for the last 1–48 hours. A preview shows **What the person gets**.
   A ban from the panel is not asked about again; the form warns instead.
 - On a penalty: **Lift** (everywhere or in one chat), **Change end** for an active mute, no-media

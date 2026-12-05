@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -76,6 +77,35 @@ type penaltyRuleDTO struct {
 	URL       string `json:"url"`
 	IsCurrent bool   `json:"isCurrent"`
 	PageGone  bool   `json:"pageGone"`
+	// Items are the cited items, in page order; Anchor and Text sum them up.
+	Items []citedItemDTO `json:"items"`
+}
+
+type citedItemDTO struct {
+	Anchor string `json:"anchor"`
+	Text   string `json:"text"`
+	URL    string `json:"url"`
+}
+
+func citedItems(c *domain.Citation) []citedItemDTO {
+	out := make([]citedItemDTO, 0, len(c.Items))
+	for _, it := range c.Items {
+		out = append(out, citedItemDTO{Anchor: it.Anchor, Text: it.Text, URL: it.URL})
+	}
+	return out
+}
+
+// citedText is the cited items' text: the single item's text, or one
+// "number text" line per item.
+func citedText(c *domain.Citation) string {
+	if len(c.Items) == 1 {
+		return c.Items[0].Text
+	}
+	lines := make([]string, 0, len(c.Items))
+	for _, it := range c.Items {
+		lines = append(lines, it.Anchor+" "+strings.TrimSpace(strings.TrimPrefix(it.Text, it.Anchor+".")))
+	}
+	return strings.Join(lines, "\n")
 }
 
 type penaltyDetailDTO struct {
@@ -98,8 +128,8 @@ func (h handlerCtx) toPenalty(r *http.Request, n *namer, v domain.PenaltyView, e
 		d.IssuedBy = &userRef{ID: *v.IssuedBy, Name: n.userName(ctx, *v.IssuedBy)}
 	}
 	if c, err := h.api.Penalties.Cite(ctx, v.Penalty); err == nil && c != nil {
-		d.Rule = &penaltyRuleDTO{PageID: *v.RulesPageID, Edition: *v.RulesEdition, Anchor: v.RulesAnchor, Text: c.AnchorText,
-			Title: c.Title, URL: c.URL, IsCurrent: c.IsCurrent, PageGone: c.PageGone}
+		d.Rule = &penaltyRuleDTO{PageID: *v.RulesPageID, Edition: *v.RulesEdition, Anchor: v.RuleNumbers(), Text: citedText(c),
+			Title: c.Title, URL: c.URL, IsCurrent: c.IsCurrent, PageGone: c.PageGone, Items: citedItems(c)}
 	}
 	for _, row := range v.Rows {
 		c := penaltyChatDTO{ID: row.ID, ChatID: row.ChatID, Title: n.chats[row.ChatID], State: row.State, EndsAt: row.EndsAt,

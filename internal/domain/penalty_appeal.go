@@ -479,7 +479,7 @@ func (s *PenaltyService) appealOf(ctx context.Context, id int64) (*PenaltyAppeal
 type MyPenalty struct {
 	PenaltyView
 	// Rule is the cited rule; nil when none or the rules page is for admins only.
-	Rule *ResolvedRef
+	Rule *Citation
 	// Appeal is the person's appeal; nil when none (or the bot still waits for its text).
 	Appeal      *PenaltyAppeal
 	Appealable  bool

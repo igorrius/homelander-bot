@@ -65,7 +65,7 @@ type Penalty struct {
 	EndsAt                         *time.Time // as issued; nil = forever, or not timed
 	RulesPageID                    *int64     // rule citation (chat rules module); nil in phase 1
 	RulesEdition                   *int
-	RulesAnchor                    string
+	RulesAnchor                    string // the cited item numbers, comma-separated ("2.2,4.1"); see RuleAnchors
 	Note                           string
 	Evidence                       *Evidence
 	IssuedBy                       *int64

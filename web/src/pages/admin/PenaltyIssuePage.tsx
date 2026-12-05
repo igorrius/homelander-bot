@@ -1,5 +1,5 @@
 import {
-  Alert, Anchor, Box, Breadcrumbs, Button, Card, Checkbox, Grid, Group, Loader, NumberInput, Paper, SegmentedControl, Select,
+  Alert, Anchor, Box, Breadcrumbs, Button, Card, Checkbox, Grid, Group, Loader, MultiSelect, NumberInput, Paper, SegmentedControl, Select,
   SimpleGrid, Stack, Text, Textarea, Title,
 } from '@mantine/core'
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks'
@@ -24,6 +24,7 @@ const kinds: Kind[] = ['mute', 'no_media', 'warning', 'kick', 'ban']
 const timed = (k: Kind) => k === 'mute' || k === 'no_media' || k === 'ban'
 const hitKey = (h: Pick<PersonHit, 'messenger' | 'externalId'>) => `${h.messenger}:${h.externalId}`
 const ruleKey = (r: { pageId: number; edition: number; anchor: string }) => `${r.pageId}:${r.edition}:${r.anchor}`
+const pageKey = (k: string) => k.slice(0, k.lastIndexOf(':'))
 
 /** The person field: a searchable select over registered users and members seen in chats. */
 function PersonPicker({ value, onChange, error }: { value: PersonHit | null; onChange: (h: PersonHit | null) => void; error?: string }) {
@@ -120,7 +121,7 @@ function IssueForm({ initial }: { initial: PersonHit | null }) {
   const duration = picked ?? quick[0] ?? '1d'
   // null until the admin touches the chats: then the chats the person was seen in.
   const [chatIds, setChatIds] = useState<number[] | null>(null)
-  const [rule, setRule] = useState<string | null>(null)
+  const [ruleKeys, setRuleKeys] = useState<string[]>([])
   const [note, setNote] = useState('')
   const [purge, setPurge] = useState(false)
   const [purgeHours, setPurgeHours] = useState<number | string>(6)
@@ -132,8 +133,13 @@ function IssueForm({ initial }: { initial: PersonHit | null }) {
   const rules = useRulePages(chosen)
   const pages = rules.data?.pages ?? []
 
-  const ruleRef = pages.flatMap((p) => p.items.map((it) => ({ pageId: p.pageId, edition: p.edition, anchor: it.anchor })))
-    .find((r) => ruleKey(r) === rule) ?? null
+  // Items still offered, in page order; all from one page (the first one picked).
+  const offeredRules = pages.flatMap((p) => p.items.map((it) => ({ pageId: p.pageId, edition: p.edition, anchor: it.anchor })))
+  const valid = offeredRules.filter((r) => ruleKeys.includes(ruleKey(r)))
+  const onPage = valid.length > 0 ? valid.filter((r) => pageKey(ruleKey(r)) === pageKey(ruleKey(valid[0]))) : []
+  const ruleRef = onPage.length > 0
+    ? { pageId: onPage[0].pageId, edition: onPage[0].edition, anchors: onPage.map((r) => r.anchor) }
+    : null
 
   const durationOK = !timed(kind) || duration === 'forever' || validDuration(duration)
   const hours = typeof purgeHours === 'number' ? purgeHours : Number(purgeHours)
@@ -161,7 +167,7 @@ function IssueForm({ initial }: { initial: PersonHit | null }) {
       onSuccess: (p) => navigate(`/admin/modules/penalties/${p.id}`),
       onError: (e) => {
         if (e instanceof ApiError && e.fields?.rule) {
-          setRule(null)
+          setRuleKeys([])
           void rules.refetch()
         }
       },
@@ -216,9 +222,16 @@ function IssueForm({ initial }: { initial: PersonHit | null }) {
                 error={fieldError('duration') ? t('admin.penalties.duration.invalid') : undefined} />
             )}
 
-            <Select label={t('admin.penalties.issue.rule')} placeholder={t('admin.penalties.issue.rulePlaceholder')} clearable searchable
-              data={ruleData} value={ruleRef ? rule : null} onChange={setRule} disabled={chosen.length > 0 && rules.isSuccess && pages.length === 0}
-              description={chosen.length > 0 && rules.isSuccess && pages.length === 0 ? t('admin.penalties.issue.noRules') : undefined}
+            <MultiSelect label={t('admin.penalties.issue.rule')} placeholder={ruleRef ? undefined : t('admin.penalties.issue.rulePlaceholder')}
+              clearable searchable hidePickedOptions={false} data={ruleData} value={onPage.map(ruleKey)}
+              onChange={(v) => {
+                // Items of one page only: picking from another page starts over there.
+                const last = v.find((k) => !ruleKeys.includes(k))
+                setRuleKeys(last && v.some((k) => pageKey(k) !== pageKey(last)) ? v.filter((k) => pageKey(k) === pageKey(last)) : v)
+              }}
+              disabled={rules.isSuccess && pages.length === 0}
+              description={rules.isSuccess && pages.length === 0 ? t('admin.penalties.issue.noRules') : t('admin.penalties.issue.ruleHint')}
+              nothingFoundMessage={t('admin.penalties.issue.ruleNothing')}
               error={fieldError('rule') ? t('admin.penalties.issue.error.rule') : undefined} maxDropdownHeight={320}
               renderOption={({ option }) => (
                 <Text size="sm" pl={levelOf.get(option.value)?.kind === 'heading' ? 0 : 'md'}
