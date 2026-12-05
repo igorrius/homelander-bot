@@ -94,7 +94,8 @@
       "property": "Property",
       "projects": "Projects",
       "privacy": "Personal data",
-      "proposals": "Agents' proposals"
+      "proposals": "Agents' proposals",
+      "languages": "Languages"
     },
     "applications": {
       "title": "Applications",
@@ -347,7 +348,8 @@
       "noCards": "No cards — nothing is shown under the quarter.",
       "preview": "Preview",
       "previewHint": "How the page looks while nothing is published. Changes show before you save.",
-      "notPublic": "Not public — the card is hidden"
+      "notPublic": "Not public — the card is hidden",
+      "languagesMoved": "Community languages and the default language are set in"
     },
     "navGroup": {
       "people": "People",
@@ -2090,7 +2092,11 @@
       "deleteConfirm": "Delete the language «{{name}}» and all its translations?",
       "code": "Language code",
       "name": "Name",
-      "add": "Add language"
+      "add": "Add language",
+      "communityTitle": "System languages",
+      "defaultHint": "The bot and the site use it for people who have not picked a language. Always on.",
+      "pageTitle": "Languages",
+      "pageDescription": "Languages of the site, the cabinet, the admin panel and the bot: which are on, the default one, and language packs added without a release."
     }
   },
   "notFound": {

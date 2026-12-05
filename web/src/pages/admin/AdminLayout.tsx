@@ -20,6 +20,7 @@ import {
   IconHome,
   IconInbox,
   IconKey,
+  IconLanguage,
   IconLayoutDashboard,
   IconLogout,
   IconMessages,
@@ -109,6 +110,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
       label: t('admin.navGroup.settings'),
       items: [
         { to: '/admin/site', icon: IconWorld, label: t('admin.nav.site'), also: '/admin/pages' },
+        { to: '/admin/languages', icon: IconLanguage, label: t('admin.nav.languages') },
         { to: '/admin/data', icon: IconDatabase, label: t('admin.nav.data') },
         { to: '/admin/proposals', icon: IconRobot, label: t('admin.nav.proposals'), badge: pendingProposals },
         { to: '/admin/modules', icon: IconPuzzle, label: t('admin.nav.modules'), exact: true },
