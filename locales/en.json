@@ -835,6 +835,7 @@
       "stock_premise_delete": "delete premise {{.number}} of «{{.house}}»",
       "stock_entrance_delete": "delete entrance {{.number}} of «{{.house}}»",
       "module_disable": "turn off the module «{{.module}}»",
+      "language_delete": "delete the language «{{.language}}» ({{.code}}) and its translations",
       "module_install": "install the module «{{.module}}» {{.version}} built by the agent",
       "module_update": "update the module «{{.module}}» from {{.previous}} to {{.version}}",
       "module_remove": "remove the module «{{.module}}»",

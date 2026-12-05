@@ -261,3 +261,60 @@ export function useAudit(q: AuditQuery) {
 }
 
 export { json }
+
+/** A language the server speaks: shipped, or a language pack and how far it is translated. */
+export interface LanguageInfo {
+  code: string
+  name: string
+  builtin: boolean
+  bot: { done: number; total: number }
+  web: { done: number; total: number }
+  /** Every text translated well: only then can a pack be turned on. */
+  complete: boolean
+}
+
+export const qkLanguages = ['admin', 'languages'] as const
+
+export function useLanguagePacks() {
+  return useQuery({ queryKey: qkLanguages, queryFn: () => api<LanguageInfo[]>('/admin/languages') })
+}
+
+/** A pack change also changes the languages the site settings offer. */
+function languagesChanged(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: qkLanguages })
+  void qc.invalidateQueries({ queryKey: qka.site })
+  void qc.invalidateQueries({ queryKey: qk.site })
+}
+
+export function useAddLanguage() {
+  const qc = useQueryClient()
+  return useMutation<LanguageInfo, ApiError, { code: string; name: string }>({
+    mutationFn: (body) => api<LanguageInfo>('/admin/languages', json('POST', body)),
+    onSuccess: () => languagesChanged(qc),
+  })
+}
+
+/** Replaces a pack's texts with a file exported before (or written by an agent). */
+export function useImportLanguage() {
+  const qc = useQueryClient()
+  return useMutation<LanguageInfo, ApiError, { code: string; file: File }>({
+    mutationFn: async ({ code, file }) => {
+      let body: unknown
+      try {
+        body = JSON.parse(await file.text())
+      } catch {
+        throw new ApiError(422, 'validation', { file: 'invalid' })
+      }
+      return api<LanguageInfo>(`/admin/languages/${code}/file`, { method: 'PUT', body: JSON.stringify(body) })
+    },
+    onSuccess: () => languagesChanged(qc),
+  })
+}
+
+export function useDeleteLanguage() {
+  const qc = useQueryClient()
+  return useMutation<void, ApiError, string>({
+    mutationFn: (code) => api<void>(`/admin/languages/${code}`, json('DELETE')),
+    onSuccess: () => languagesChanged(qc),
+  })
+}

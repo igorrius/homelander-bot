@@ -849,6 +849,7 @@
       "stock_premise_delete": "видалити приміщення {{.number}} будинку «{{.house}}»",
       "stock_entrance_delete": "видалити під'їзд {{.number}} будинку «{{.house}}»",
       "module_disable": "вимкнути модуль «{{.module}}»",
+      "language_delete": "видалити мову «{{.language}}» ({{.code}}) і її переклади",
       "module_install": "встановити модуль «{{.module}}» {{.version}}, який зібрав агент",
       "module_update": "оновити модуль «{{.module}}» з {{.previous}} до {{.version}}",
       "module_remove": "видалити модуль «{{.module}}»",

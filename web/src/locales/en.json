@@ -1967,7 +1967,8 @@
       },
       "moduleRemove": "The module stops at once, and its settings, log and versions are deleted.",
       "moduleRemoveNoData": "It has no data of its own.",
-      "moduleRemoveData": "Its data is hidden and deleted in {{days}} days unless an admin keeps it; installing the module again takes it back:"
+      "moduleRemoveData": "Its data is hidden and deleted in {{days}} days unless an admin keeps it; installing the module again takes it back:",
+      "languageDelete": "The language and all its translations ({{done}} of {{total}} texts) will be deleted."
     },
     "installed": {
       "title": "Modules built by AI agents",
@@ -2070,6 +2071,20 @@
       "keysHint": "It reads these items at /api/v1/ext/data, whoever may see them on the site.",
       "topics": "Module events it may follow",
       "topicsHint": "Topics modules open to residents, at /api/v1/ext/events."
+    },
+    "languages": {
+      "title": "Added languages",
+      "hint": "A language the system does not ship can be added as a language pack. An AI agent translates it over MCP (language_add, language_strings_get, language_strings_save), or you upload a JSON file. Once it is fully translated, turn it on above.",
+      "progress": "Translated",
+      "complete": "Ready",
+      "download": "File",
+      "upload": "Upload",
+      "uploaded": "Translation updated",
+      "delete": "Delete",
+      "deleteConfirm": "Delete the language «{{name}}» and all its translations?",
+      "code": "Language code",
+      "name": "Name",
+      "add": "Add language"
     }
   },
   "notFound": {
@@ -2194,7 +2209,11 @@
     "has_expenses": "The stage has expenses: it cannot be deleted",
     "outdated": "The text changed — please read it again",
     "no_chats": "No accepted chat or topic has these labels",
-    "disabled": "This language is turned off"
+    "disabled": "This language is turned off",
+    "incomplete": "This language is not fully translated yet",
+    "texts": "The file has wrong texts",
+    "enabled": "The language is on: turn it off first",
+    "builtin": "A shipped language cannot be changed"
   },
   "qr": {
     "title": "QR code"
@@ -2247,7 +2266,10 @@
       "site": {
         "updated": "Site settings changed",
         "picture_set": "Site picture uploaded",
-        "picture_removed": "Site picture removed"
+        "picture_removed": "Site picture removed",
+        "language_added": "Language added",
+        "language_updated": "Language translation changed",
+        "language_deleted": "Language deleted"
       },
       "asset": {
         "deleted": "Unused uploaded file deleted"

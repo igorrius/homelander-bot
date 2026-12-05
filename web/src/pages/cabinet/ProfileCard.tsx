@@ -6,10 +6,12 @@ import { Link } from 'react-router'
 import { useMyHome } from '../../api/cabinet'
 import { useMe } from '../../api/public'
 import { fullName, maskPhone } from '../../lib/format'
+import { useLanguageName } from '../../lib/languages'
 
 /** The signed-in user's own details, read-only: admins change them. */
 export function ProfileCard() {
   const { t } = useTranslation()
+  const languageName = useLanguageName()
   const me = useMe().data
   const home = useMyHome()
   if (!me) return null
@@ -26,7 +28,7 @@ export function ProfileCard() {
           </Badge>
         ),
     },
-    { label: t('cabinet.profile.language'), value: me.locale ? t(`language.${me.locale}`, { defaultValue: me.locale }) : '—' },
+    { label: t('cabinet.profile.language'), value: me.locale ? languageName(me.locale) : '—' },
   ]
   return (
     <Card data-testid="cabinet-profile">

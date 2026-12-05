@@ -65,6 +65,8 @@ type Repos struct {
 	InstalledModules InstalledModuleRepo
 	// ServiceAccounts are outside systems that call module webhooks.
 	ServiceAccounts ServiceAccountRepo
+	// LanguagePacks are interface languages added without a release.
+	LanguagePacks LanguagePackRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.
@@ -154,6 +156,8 @@ type UserService struct {
 	Region     string
 	PendingCap int
 	Locales    []string // supported locales; empty accepts any
+	// AllLocales, when set, are the supported locales now (with language packs).
+	AllLocales func() []string
 
 	// Registration links from the bot and notices; Notifier nil sends none.
 	Secret        []byte
@@ -219,7 +223,7 @@ func (s *UserService) checkResidency(ctx context.Context, v validation, premiseI
 }
 
 func (s *UserService) checkLocale(v validation, locale string) {
-	if locale != "" && len(s.Locales) > 0 && !slices.Contains(s.Locales, locale) {
+	if all := knownLocales(s.Locales, s.AllLocales); locale != "" && len(all) > 0 && !slices.Contains(all, locale) {
 		v.add("locale", "invalid")
 	}
 }

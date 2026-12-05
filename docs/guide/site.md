@@ -38,6 +38,31 @@ you can turn either one off, so only the languages your community needs are used
 - an [AI agent](../mcp.md) writes only the languages that are on, and can turn a language on or off
   itself (`language_enable`, `language_disable`).
 
+### Add a language {#add-a-language}
+
+A language the system does not ship (Polish, German, Romanian…) can be added without waiting for a
+release, as a **language pack**: the texts of the site, the cabinet, the admin panel and the bot,
+translated. The easiest way is to ask your [AI agent](../mcp.md) (with the **Settings** permission),
+for example: "Add Polish and translate Homelander into it". The agent adds the language
+(`language_add`), translates the texts part by part (`language_strings_get`,
+`language_strings_save`) and checks the result (`language_validate`). Every text is checked as it
+is saved: the placeholders in double curly braces must stay as in the original, and counted words get every
+plural form the language needs.
+
+**Settings → Site → Built-in page → Added languages** shows each added language and how much of it
+is translated. There you can also:
+
+- **File**: download the translation as JSON, to keep it or fix it by hand;
+- **Upload**: replace the translation with a JSON file (one with a wrong text is refused, listing
+  what to fix);
+- **Delete** a language that is off;
+- add a language by its two-letter code and translate it from a file.
+
+Once a language is fully translated, it appears under **Community languages** and you can turn it
+on, or make it the default. Until a text is translated (for example after an upgrade adds new
+texts), people see it in the default language. Reports, CSV files and the personal data consent
+texts stay in Ukrainian or English.
+
 ## Your own site
 
 **Settings → Site → Pages** manages site versions. A version is a set of files: `index.html` for

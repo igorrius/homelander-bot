@@ -530,7 +530,7 @@ func (b *Bot) SetCommands(ctx context.Context) error {
 	// A language the community turned off gets no menu of its own: its
 	// speakers see the default one.
 	enabled := b.tr.Enabled()
-	for _, lang := range b.locales {
+	for _, lang := range b.tr.Supported() {
 		if !slices.Contains(enabled, lang) {
 			if _, err := b.api.DeleteMyCommands(&gotgbot.DeleteMyCommandsOpts{Scope: gotgbot.BotCommandScopeAllPrivateChats{}, LanguageCode: lang}); err != nil {
 				return fmt.Errorf("telegram deleteMyCommands %q: %w", lang, err)

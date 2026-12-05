@@ -14,7 +14,7 @@ import { CountBadge } from '../../components/CountBadge'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { formatDateTime, fullName } from '../../lib/format'
-import { useLanguages } from '../../lib/languages'
+import { useLanguageName, useLanguages } from '../../lib/languages'
 import { useLocalized } from '../../lib/localized'
 import { useLabels } from '../../api/chats'
 import { AuditTable } from './AuditTable'
@@ -44,6 +44,7 @@ function Details({ user }: { user: AdminUser }) {
   const [phone, setPhone] = useState(user.phone)
   const [locale, setLocale] = useState(user.locale)
   const enabled = useLanguages()
+  const languageName = useLanguageName()
   // A language the community turned off still shows while it is the person's.
   const languages = enabled.includes(user.locale as never) || !user.locale ? enabled : [...enabled, user.locale]
   const { message, fields } = useApiErrors(patch.error)
@@ -69,7 +70,7 @@ function Details({ user }: { user: AdminUser }) {
             <TextInput label={t('register.phone')} type="tel" value={phone} onChange={(e) => setPhone(e.currentTarget.value)} error={fields.phone}
               description={user.hasTelegram ? t('admin.user.phoneLocked') : undefined} />
             <Select label={t('admin.user.locale')} value={locale} onChange={(v) => v && setLocale(v)} allowDeselect={false}
-              data={languages.map((l) => ({ value: l, label: t(`language.${l}`) }))} error={fields.locale} />
+              data={languages.map((l) => ({ value: l, label: languageName(l) }))} error={fields.locale} />
           </Group>
           {message && <Alert color="red">{message}</Alert>}
           <Group>

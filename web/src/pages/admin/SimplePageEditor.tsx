@@ -17,8 +17,8 @@ import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { RenderedPage } from '../../components/RenderedPage'
 import type { Locale } from '../../i18n'
-import { useLanguages } from '../../lib/languages'
 import { errorText, useApiErrors } from '../../lib/errors'
+import { useLanguageName, useLanguages } from '../../lib/languages'
 import { ModuleGate } from './ModuleOff'
 
 const debounceMs = 500
@@ -81,6 +81,7 @@ function Editor({ v, nextEdition, onReload, locale: chosen, setLocale, view, set
   const def = (useSite().data?.defaultLocale ?? 'uk') as Locale
   // The default first, then the other languages the community uses.
   const enabled = useLanguages()
+  const languageName = useLanguageName()
   const locales = [def, ...enabled.filter((l) => l !== def)]
   const wide = useMediaQuery('(min-width: 62em)', true, { getInitialValueInEffect: false })
   const readOnly = v.status !== 'draft'
@@ -198,7 +199,7 @@ function Editor({ v, nextEdition, onReload, locale: chosen, setLocale, view, set
         <Tabs.List>
           {locales.map((l) => (
             <Tabs.Tab key={l} value={l}>
-              {t(`language.${l}`)}
+              {languageName(l)}
               {l === def && <Text span size="xs" c="dimmed"> · {t('admin.simplePages.editor.required')}</Text>}
             </Tabs.Tab>
           ))}

@@ -11,6 +11,7 @@ import { SiteHeader } from '../components/SiteHeader'
 import { VersionFooter } from '../components/VersionFooter'
 import { errorText } from '../lib/errors'
 import { formatDate } from '../lib/format'
+import { useLanguageName } from '../lib/languages'
 import { useLocalized } from '../lib/localized'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -29,6 +30,7 @@ function Contents({ items, search }: { items: PageAnchor[]; search: string }) {
 /** A simple page of the Pages module at /p/:slug (?v=<edition> for an older one). */
 export function SimplePageRoute() {
   const { t, i18n } = useTranslation()
+  const languageName = useLanguageName()
   const { slug = '' } = useParams()
   const [params] = useSearchParams()
   const { pathname, search, hash } = useLocation()
@@ -95,7 +97,7 @@ export function SimplePageRoute() {
           ) : null}
           {p.fallback && (
             <Text size="sm" c="dimmed">
-              {t('simplePage.fallback', { lang: t(`language.${p.lang}`) })}
+              {t('simplePage.fallback', { lang: languageName(p.lang) })}
             </Text>
           )}
           {headings.length > 0 && (

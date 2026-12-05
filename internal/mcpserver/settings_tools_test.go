@@ -1,9 +1,11 @@
 package mcpserver_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
@@ -102,6 +104,82 @@ func TestMCPLanguages(t *testing.T) {
 	ok(t, s, "site_save", map[string]any{"default_locale": "en"})
 	if got = langs(ok(t, s, "language_disable", map[string]any{"code": "uk"})); got["uk"]["enabled"] != false || got["en"]["default"] != true {
 		t.Errorf("only english = %v", got)
+	}
+}
+
+func TestMCPLanguagePacks(t *testing.T) {
+	e := newEnvWith(t, func(e *env) {
+		bot := fstest.MapFS{
+			"en.json": {Data: []byte(`{"hello": "Hello, {{.Name}}", "flats": {"one": "{{.Count}} flat", "other": "{{.Count}} flats"}}`)},
+			"uk.json": {Data: []byte(`{"hello": "Привіт, {{.Name}}", "flats": {"one": "{{.Count}} квартира", "few": "{{.Count}} квартири", "many": "{{.Count}} квартир", "other": "{{.Count}} квартири"}}`)},
+		}
+		site := fstest.MapFS{"en.json": {Data: []byte(`{"home": {"title": "Welcome"}}`)}, "uk.json": {Data: []byte(`{"home": {"title": "Вітаємо"}}`)}}
+		src, err := domain.LoadLanguageSources(bot, site, []string{"uk", "en"}, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		l := &domain.LanguageService{R: e.r, Now: e.deps.Now, Sources: src, Builtin: []string{"uk", "en"}, Reference: "en"}
+		codes := []string{"uk", "en"}
+		l.Changed = func(ctx context.Context) error {
+			codes, _ = l.Codes(ctx)
+			return nil
+		}
+		l.Enabled = func(ctx context.Context) ([]string, error) {
+			st, err := e.deps.Catalog.Site(ctx)
+			return st.Languages, err
+		}
+		e.deps.Catalog.AllLocales = func() []string { return codes }
+		e.deps.Catalog.LanguageReady = l.Ready
+		e.deps.Languages = l
+		e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.LanguageProposalKinds(l, nil))
+	})
+	s := e.session(e.tokenWith(e.admin, "read settings", nil))
+
+	pl := ok(t, s, "language_add", map[string]any{"code": "pl"})
+	if pl["name"] != "polski" || pl["pack"] != true || pl["enabled"] != false || pl["complete"] != false {
+		t.Fatalf("added = %v", pl)
+	}
+	got := ok(t, s, "language_strings_get", map[string]any{"code": "pl", "part": "bot"})
+	if got["total"] != float64(2) {
+		t.Fatalf("strings = %v", got)
+	}
+	flats := got["strings"].([]any)[0].(map[string]any)
+	if flats["key"] != "flats" || len(flats["forms"].([]any)) != 4 {
+		t.Errorf("plural = %v", flats)
+	}
+	// Incomplete: it cannot be turned on.
+	if res := call(t, s, "language_enable", map[string]any{"code": "pl"}); !res.IsError || !strings.Contains(text(res), "languages: incomplete") {
+		t.Errorf("enable incomplete = %q", text(res))
+	}
+	out := ok(t, s, "language_strings_save", map[string]any{"code": "pl", "part": "bot", "strings": map[string]any{
+		"hello": "Cześć, {{.Name}}",
+		"flats": map[string]any{"one": "{{.Count}} mieszkanie", "few": "{{.Count}} mieszkania", "many": "{{.Count}} mieszkań", "other": "{{.Count}} mieszkania"},
+	}})
+	if out["saved"] != float64(2) || len(out["problems"].([]any)) != 0 {
+		t.Fatalf("save = %v", out)
+	}
+	out = ok(t, s, "language_strings_save", map[string]any{"code": "pl", "part": "web", "strings": map[string]any{"home.title": "Witamy {{name}}"}})
+	if p := out["problems"].([]any); len(p) != 1 || p[0].(map[string]any)["reason"] != "placeholders" {
+		t.Errorf("wrong placeholder = %v", out)
+	}
+	ok(t, s, "language_strings_save", map[string]any{"code": "pl", "part": "web", "strings": map[string]any{"home.title": "Witamy"}})
+	v := ok(t, s, "language_validate", map[string]any{"code": "pl"})
+	if v["language"].(map[string]any)["complete"] != true || len(v["problems"].([]any)) != 0 {
+		t.Fatalf("validate = %v", v)
+	}
+	list := ok(t, s, "language_enable", map[string]any{"code": "pl"})["languages"].([]any)
+	if l := list[2].(map[string]any); l["code"] != "pl" || l["enabled"] != true {
+		t.Errorf("after enable = %v", list)
+	}
+	// Deleting a pack in use is refused; turned off, it becomes a proposal.
+	if res := call(t, s, "language_delete", map[string]any{"code": "pl"}); !res.IsError || !strings.Contains(text(res), "code: enabled") {
+		t.Errorf("delete enabled = %q", text(res))
+	}
+	ok(t, s, "language_disable", map[string]any{"code": "pl"})
+	prop := ok(t, s, "language_delete", map[string]any{"code": "pl", "note": "not needed"})
+	e.applyProposal(int64(prop["id"].(float64)))
+	if list := ok(t, s, "language_list", nil)["languages"].([]any); len(list) != 2 {
+		t.Errorf("after delete = %v", list)
 	}
 }
 

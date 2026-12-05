@@ -28,6 +28,8 @@ type DataService struct {
 	Now     Clock
 	Limits  *ratelimit.Limiter
 	Locales []string
+	// AllLocales, when set, are the supported locales now (with language packs).
+	AllLocales func() []string
 	// Secret signs the expiring asset URLs of residents-level images.
 	Secret []byte
 	// Modules reserves module key prefixes and hides the data of modules
@@ -245,7 +247,7 @@ func (s *DataService) checkValue(ctx context.Context, t DataType, raw json.RawMe
 			return norm, "invalid"
 		}
 		for loc, str := range m {
-			if !slices.Contains(s.Locales, loc) {
+			if !slices.Contains(knownLocales(s.Locales, s.AllLocales), loc) {
 				return norm, "invalid"
 			}
 			if utf8.RuneCountInString(str) > maxDataText {

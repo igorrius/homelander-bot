@@ -149,3 +149,29 @@ func TestSetEnabledLimitsPick(t *testing.T) {
 		t.Errorf("Default after reset = %q", got)
 	}
 }
+
+func TestSetPacksAddsALanguage(t *testing.T) {
+	b := mustNew(t, locales.FS)
+	pl := []byte(`{"test": {"apartments": {"one": "{{.Count}} mieszkanie", "few": "{{.Count}} mieszkania", "many": "{{.Count}} mieszkań", "other": "{{.Count}} mieszkania"}}}`)
+	if err := b.SetPacks(map[string][]byte{"pl": pl}); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Supported(); !slices.Equal(got, []string{"uk", "en", "pl"}) {
+		t.Fatalf("Supported = %v", got)
+	}
+	b.SetEnabled([]string{"pl"}, "pl")
+	if got := b.T("pl", "test.apartments", map[string]any{"Count": 5}, 5); got != "5 mieszkań" {
+		t.Errorf("pl 5 = %q", got)
+	}
+	// A text the pack lacks comes in the configured default.
+	if got := b.T("pl", "app.name", nil, nil); got != "Homelander" {
+		t.Errorf("missing = %q", got)
+	}
+	// Removing the pack drops it from the community's languages.
+	if err := b.SetPacks(nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Enabled(); !slices.Equal(got, []string{"uk", "en"}) || b.Default() != "uk" {
+		t.Errorf("after removal: enabled %v, default %q", got, b.Default())
+	}
+}

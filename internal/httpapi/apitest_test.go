@@ -29,6 +29,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite/sqlitetest"
 	"github.com/igorrius/homelander-bot/internal/updatecheck"
 	"github.com/igorrius/homelander-bot/locales"
+	"github.com/igorrius/homelander-bot/web"
 )
 
 var ctx = context.Background()
@@ -113,7 +114,20 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	property := &domain.PropertyService{R: r, Now: clock, Modules: modules, Store: docstore.New(t.TempDir()), Location: time.UTC,
 		Exports: docstore.NewExports(filepath.Join(t.TempDir(), "exports")),
 		Limits:  limits, Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://example.com"}
-	catalog := &domain.CatalogService{R: r, Now: clock, Locales: locs, HousesChanged: stock.Refresh}
+	catalog := &domain.CatalogService{R: r, Now: clock, Locales: locs, HousesChanged: stock.Refresh, AllLocales: tr.Supported}
+	sources, err := domain.LoadLanguageSources(locales.FS, web.Locales(), locs, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	languages := &domain.LanguageService{R: r, Now: clock, Sources: sources, Builtin: locs, Reference: "en"}
+	languages.Changed = func(ctx context.Context) error {
+		files, err := languages.BotFiles(ctx)
+		if err != nil {
+			return err
+		}
+		return tr.SetPacks(files)
+	}
+	catalog.LanguageReady = languages.Ready
 	projects := &domain.ProjectService{R: r, Now: clock, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: defLocale,
 		Store: docstore.New(t.TempDir()), Notifier: notifier, Feed: feed, BotURL: func() string { return "https://t.me/test_bot" }}
 	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def()}
@@ -134,6 +148,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Labels:      &domain.LabelService{R: r, Now: clock},
 		Notifier:    notifier,
 		Catalog:     catalog,
+		Languages:   languages,
 		Projects:    projects,
 		CommunityReports: &domain.CommunityReportService{R: r, Now: clock, Modules: modules, I18n: tr, DefaultLocale: defLocale, Location: time.UTC},
 		Stock:       stock,

@@ -83,8 +83,10 @@ export interface Site {
   defaultLocale: Locale
   /** The languages the community uses; the default is one of them. */
   languages: Locale[]
-  /** Every language the server speaks (admin settings only). */
+  /** Every language the server speaks, language packs too (admin settings only). */
   availableLanguages?: Locale[]
+  /** Each language's own name ("polski"), by code. */
+  languageNames?: Record<string, string>
   botUrl: string
   registerUrl: string
   /** PUBLIC_URL opens only on the server's own computer (localhost), not on residents' phones. */

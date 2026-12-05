@@ -247,6 +247,13 @@ function Decide({ p }: { p: Proposal }) {
 }
 
 /** What removing a module would do: the data it leaves waits, hidden. */
+function LanguageDelete({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const v = p.preview as { bot: { done: number; total: number }; web: { done: number; total: number } } | null
+  if (!v) return null
+  return <Text size="sm">{t('admin.proposals.languageDelete', { done: v.bot.done + v.web.done, total: v.bot.total + v.web.total })}</Text>
+}
+
 function ModuleRemove({ p }: { p: Proposal }) {
   const { t } = useTranslation()
   const v = p.preview as ModuleRemovePreview | null
@@ -294,6 +301,7 @@ export function ProposalPage() {
           {p.kind === 'module.disable' && <Text size="sm">{t('admin.proposals.moduleOff')}</Text>}
           {p.kind === 'module.install' && <ModuleInstall p={p} />}
           {p.kind === 'module.remove' && <ModuleRemove p={p} />}
+          {p.kind === 'language.delete' && <LanguageDelete p={p} />}
           {(p.kind === 'chat.leave' || p.kind === 'label.delete') && <ChatPreview p={p} />}
         </Stack>
       </Card>
