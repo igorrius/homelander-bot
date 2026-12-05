@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -190,6 +191,56 @@ export function on_event(e) {
 	if err := bad.Validate(nil); err == nil || !strings.Contains(err.Error(), "no_schedule_setting") {
 		t.Errorf("unknown schedule setting = %v", err)
 	}
+}
+
+func TestModuleRunNow(t *testing.T) {
+	t.Parallel()
+	e, rt := moduleEnv(t)
+	rt.Location = time.UTC
+	m := manifest("tick", []string{"schedule:0 8 * * *", "schedule:$daily"}, []string{"tick.*"}, nil)
+	m.Settings.Fields = []domain.ModuleSettingField{{Key: "daily", Type: domain.SettingTime, Label: map[string]string{"en": "Daily at"}}}
+	install(t, rt, m, `
+export function on_event(e) {
+  const seen = homelander.kv.get("seen") || [];
+  seen.push(e.type + (e.data.manual ? "!" : ""));
+  homelander.kv.set("seen", seen);
+}`)
+	if err := rt.RunNow(ctx, "tick", "schedule:0 8 * * *", domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	drain(t, rt)
+	// A schedule whose setting is not set, or an event that is no schedule, does not run.
+	var ve *domain.ValidationError
+	if err := rt.RunNow(ctx, "tick", "schedule:$daily", domain.Actor{}); !errors.As(err, &ve) {
+		t.Errorf("unset schedule = %v", err)
+	}
+	if err := rt.RunNow(ctx, "tick", "install", domain.Actor{}); !errors.As(err, &ve) {
+		t.Errorf("not a schedule = %v", err)
+	}
+	if got := domain.ScheduleEvents(mustGet(t, rt, "tick")); len(got) != 1 || got["schedule:0 8 * * *"] != "0 8 * * *" {
+		t.Errorf("ScheduleEvents = %v", got)
+	}
+	if want := `["schedule:0 8 * * *!"]`; kv(t, e, "tick", "seen") != want {
+		t.Errorf("seen = %s, want %s", kv(t, e, "tick", "seen"), want)
+	}
+	if e.auditCount(domain.ActModuleRunNow) != 1 {
+		t.Error("run now not audited")
+	}
+	if _, err := rt.SetEnabled(ctx, "tick", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.RunNow(ctx, "tick", "schedule:0 8 * * *", domain.Actor{}); !errors.Is(err, domain.ErrModuleOff) {
+		t.Errorf("off module = %v", err)
+	}
+}
+
+func mustGet(t *testing.T, rt *domain.ModuleRuntime, code string) domain.InstalledModule {
+	t.Helper()
+	m, err := rt.Get(ctx, code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
 }
 
 // tlsClient trusts the test server and sends every request to it.

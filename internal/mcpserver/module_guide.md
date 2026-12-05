@@ -131,7 +131,10 @@ export function on_event(event) {
 | `webhook:<name>` | an outside system called the webhook | `{"body", "service": {"id", "name"}}`: `body` matches the webhook's schema; `service` is the service account that called |
 
 A schedule fires once per matching minute. A minute missed while the server was down is caught up within
-an hour, once (the latest one); a new schedule starts from the minute it was installed.
+an hour, once (the latest one); a new schedule starts from the minute it was installed. An admin can also
+run a schedule at once with **Run now** on the module's page, to check it without waiting: that event's
+`data` also has `"manual": true`. A module that posts only at its time (once a day) should post on a
+manual run too, so the admin sees the message.
 
 Delivery is at least once: an event can come twice, so make handlers idempotent (keep what you handled in
 `kv`). A failed run (an exception, a timeout) is retried after 5 s, 30 s and 2 min, then dropped. Ten failed

@@ -122,6 +122,7 @@ func (s *ProposalService) tell(ctx context.Context, p Proposal) error {
 	loc := s.I18n.Pick(u.Locale, s.lang(ctx))
 	text := s.I18n.T(loc, "proposal.notice", map[string]any{"agent": html.EscapeString(p.Client), "summary": html.EscapeString(p.Summary)}, nil)
 	m := linkMessage(text, s.I18n.T(loc, "proposal.open", nil, nil), s.AdminURL(p.ID))
+	m.HTML = true // the notice is Telegram HTML (<b>), its values escaped
 	_, err = s.Notifier.SendToUser(ctx, u.ID, m, "proposal:"+strconv.FormatInt(p.ID, 10))
 	return err
 }

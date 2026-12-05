@@ -24,6 +24,7 @@ func registerInstalledModules(h handlerCtx, routes map[string]http.HandlerFunc) 
 	routes["GET /api/v1/admin/installed-modules/{code}/metrics"] = h.installedMetrics
 	routes["GET /api/v1/admin/installed-modules/{code}/versions/{version}"] = h.installedVersion
 	routes["POST /api/v1/admin/installed-modules/{code}/rollback"] = h.rollbackInstalled
+	routes["POST /api/v1/admin/installed-modules/{code}/run"] = h.runInstalled
 	routes["DELETE /api/v1/admin/installed-modules/{code}"] = h.removeInstalled
 	routes["POST /api/v1/admin/installed-modules/{code}/keep-data"] = h.keepRemovedData
 	routes["DELETE /api/v1/admin/installed-modules/{code}/data"] = h.deleteRemovedData
@@ -254,8 +255,14 @@ func (h handlerCtx) writeInstalled(w http.ResponseWriter, r *http.Request, code 
 		}
 	}
 	settings, secrets := settingsView(m)
+	schedules := []map[string]string{}
+	for _, e := range m.Manifest.Events {
+		if expr, ok := domain.ScheduleEvents(m)[e]; ok {
+			schedules = append(schedules, map[string]string{"event": e, "cron": expr})
+		}
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"module": n.toInstalled(r, m), "manifest": m.Manifest,
-		"settings": settings, "secretsSet": secrets, "versions": vs, "data": data,
+		"settings": settings, "secretsSet": secrets, "versions": vs, "data": data, "schedules": schedules,
 		"metrics": h.api.Health != nil})
 }
 
@@ -395,4 +402,21 @@ func (h handlerCtx) rollbackInstalled(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeInstalled(w, r, code)
+}
+
+// runInstalled runs one of a module's schedule events now (see
+// ModuleRuntime.RunNow).
+func (h handlerCtx) runInstalled(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Event string `json:"event"`
+	}
+	if err := decode(r, &in); err != nil || in.Event == "" {
+		h.fail(w, errBadRequest)
+		return
+	}
+	if err := h.api.Runtime.RunNow(r.Context(), r.PathValue("code"), in.Event, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusAccepted, map[string]any{"queued": true})
 }
