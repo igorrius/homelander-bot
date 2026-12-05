@@ -62,7 +62,8 @@ Walk the admin through these steps. Do not skip the plan.
 - `data.read`: other keys it reads, exact or `prefix.*` (never `*`). It always reads its own.
 - `messages`: `{"send": true}` lets it post to chats with `msg.send`. `dm` (private messages to people) is not
   supported yet: a private message is personal data and needs a purpose modules cannot declare.
-- `http`: host names it may call with `http.fetch`, exactly (`api.example.org`), at most 20; https only.
+- `http`: host names it may call with `http.fetch` and `http.send`, exactly (`api.example.org`), at most 20;
+  https only.
 - `webhooks`: endpoints outside systems in the building call (a meter, an inverter), each
   `{"name": "meter", "schema": {…}}` (see Schemas), at most 20; listen to each as `webhook:<name>`. An admin
   gives a device a service account allowed to call it; the device posts JSON to
@@ -148,6 +149,7 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `bus.publish(topic, payload)` | an event for the modules listening to it; checked against the topic's schema; returns `{delivered}` |
 | `msg.send(destination, text, {buttons?})` | posts `text` (≤ 4000 characters, plain) to a chat or forum topic through the bot's outbox; `destination` must be the value of one of the module's `destination` settings, which the admin chooses (`"chat:<id>"` or `"chat:<id>:<topic>"`). `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, saying where it would have gone. Returns `{queued, shadow}`. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
 | `http.fetch(url or {url, method?, headers?, body?, timeout?})` | one HTTPS request to a host in the manifest's `http`; `method` GET (default), HEAD, POST, PUT, PATCH, DELETE; `body` a string or JSON; `timeout` seconds ≤ 10. Returns `{status, headers, body, json?}` (`json` when the answer is JSON; ≤ 512 KiB). Only public addresses, redirects only to listed hosts, ≤ 5 per event; its time does not count against the run's 2 seconds. A network error throws `http_failed` or `timeout` |
+| `http.send({url, method?, headers?, body?, sign?})` | an outgoing webhook: tells another system that something happened. Same hosts, headers and body as `http.fetch`; `method` POST (default), PUT, PATCH, DELETE or GET. It is queued in the run's transaction, so it leaves only when the run succeeds, and the module does not wait for it: the core sends it after the run and tries again after 1 min, 5 min, 30 min and 2 h when the other side fails (a network error, 408, 425, 429, 5xx); any other non-2xx answer is not retried. How each attempt went is in the module's log. `sign` names a `secret` setting: the request then carries `X-Homelander-Timestamp` (unix seconds) and `X-Homelander-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>" keyed with the secret>`; every request carries `X-Homelander-Delivery` (the same on retries, for the receiver to drop duplicates). In **shadow mode** it is logged, not sent. Returns `{queued, id?, shadow?}`; ≤ 10 per event, ≤ 1000 waiting per module |
 | `log(level, message, attrs?)` | the module's log (`debug`, `info`, `warn`, `error`); `console.log` etc. also write there |
 | `metric(name, value, labels?)` | a metric `module_<code>_<name>`: a name ending in `_total` is a counter (add `value`), any other a gauge (set to `value`); ≤ 20 names, 50 label sets each, 5 labels |
 | `now()` | the time, RFC 3339 (fake in tests) |
@@ -187,7 +189,8 @@ system. Everything runs in a QuickJS sandbox.
   test; nothing is written for real. `kv` lives in memory for the test.
 - `http` answers the module's requests in the test: `[{"url": "https://api.example.org/", "body": {…}}]`,
   matched by URL prefix (and `method` when given), with optional `status` and `headers`. A GET without an
-  answer goes out for real; other methods need one. Messages are recorded, never sent.
+  answer goes out for real; other methods need one. Messages and `http.send` requests are recorded, never
+  sent.
 - The answer: `runs` (per event: `ok` or an error code with its message), `actions` (every write and
   publication the module asked for, with arguments), `log`, `metrics`, `memory_bytes`.
 - `passed` is true when every event ran without an error. `module_propose` needs a passing test of the

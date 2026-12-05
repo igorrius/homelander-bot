@@ -30,7 +30,7 @@ type ModuleManifest struct {
 	Webhooks  []ModuleWebhook `json:"webhooks,omitempty"`
 	Data      ModuleData      `json:"data"`
 	Messages  ModuleMessages  `json:"messages"`
-	// HTTP are the hosts the module may call (http.fetch, #188).
+	// HTTP are the hosts the module may call (http.fetch, http.send).
 	HTTP []string `json:"http,omitempty"`
 	// PersonalData are the purposes the module processes personal data for;
 	// not supported yet: a module never sees people.

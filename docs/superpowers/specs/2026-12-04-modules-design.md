@@ -204,9 +204,14 @@ modules and service accounts.
 `GET /api/v1/ext/events?topics=…` (Server-Sent Events) for topics a module marks as visible to
 residents; per-token rate limit (`internal/ratelimit`), `429` with `Retry-After`.
 
-**No outbound webhooks**: we do not push data to domains we do not control; outside systems read the
-API or the event stream. An instance behind NAT (`docs/no-domain.md`) takes webhooks only from its LAN
-or through a tunnel, which usually suits devices in the building.
+**Outbound webhooks** (changed 2026-12-05; first decided against, so as not to push data to domains we
+do not control): a module calls another system with `http.send`, only to a host its manifest lists, as an
+admin approved at install. The request is saved in the run's transaction, so it leaves only when the run
+commits, and a sender beside the event loop delivers it, retrying after 1 min, 5 min, 30 min and 2 h on a
+network error, 408, 425, 429 or 5xx. It can be signed (HMAC-SHA256 of `<timestamp>.<body>` with a secret
+setting), carries a delivery id for deduplication, and in shadow mode is only logged. Outside systems can
+still read the API or the event stream. An instance behind NAT (`docs/no-domain.md`) takes webhooks only from
+its LAN or through a tunnel, which usually suits devices in the building.
 
 ## 8. Telemetry
 
@@ -300,4 +305,4 @@ Later: visual flows (#6), Go `.wasm` modules and the signed marketplace (#108), 
 | Metric history | Not stored; internal `/metrics` for one's own Prometheus |
 | Bus | go-vein in the core, SQLite queue for delivery to modules; no NATS now |
 | Resident personal tokens | Available to all verified residents |
-| Outbound webhooks | No |
+| Outbound webhooks | Yes, since 2026-12-05: `http.send` to the manifest's hosts, queued with the run, retried, optionally signed |
