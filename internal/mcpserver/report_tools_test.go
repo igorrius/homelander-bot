@@ -367,6 +367,20 @@ func TestMCPReportData(t *testing.T) {
 			t.Errorf("report_data %v = %v %q, want %q", c.args, res.IsError, text(res), c.want)
 		}
 	}
+
+	// A language the community turned off is not offered.
+	ctx := context.Background()
+	st, err := re.deps.Catalog.Site(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Languages = []string{"uk"}
+	if _, err := re.deps.Catalog.SaveSite(ctx, st, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if res := call(t, s, "report_data", map[string]any{"kind": "coverage", "level": "open", "lang": "en"}); !res.IsError || !strings.Contains(text(res), "lang: uk") {
+		t.Errorf("en turned off = %v %q", res.IsError, text(res))
+	}
 }
 
 // TestMCPReportDataNoPeople scans every report_data answer, at both levels, for the residents' and the admin's

@@ -278,7 +278,7 @@ projects, the register of ownership and who is in Homelander — so it can make 
 the general meeting, a poster for the notice board, a dashboard. `report_list` says what there is now
 (drafts and cancelled polls are left out; the register only while Property is on); `report_data` gives
 a report as JSON at the **open** level (what residents may see) or the **closed** one (admins and the
-team); `report_file` gives our own PDF, PNG card, SVG or CSV. A report is about premises: no names or
+team); `report_file` gives our own PDF, PNG card, SVG or CSV. Reports are built in Ukrainian or English, only in those the community uses; with neither on, in English. A report is about premises: no names or
 phones at either level. The report guide asks the agent to put a visible **"Powered by Homelander"**
 credit with the repository link on everything it makes, to keep per-flat data off the public site,
 and to write in the community's language. Every `report_data` call goes to the audit log as "Report

@@ -42,6 +42,7 @@ import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
+import { languageTag } from '../../lib/languages'
 
 const bases = ['consent', 'contract', 'legal_obligation', 'legitimate_interest', 'none']
 const asks = ['registration', 'first_use', 'notice_only']
@@ -300,7 +301,7 @@ function TextItem({ x, data }: { x: PrivacyText; data: PrivacyAdmin }) {
       <Accordion.Control>
         <Group gap="xs">
           <Text size="sm">{textTitle(t, x, data)}</Text>
-          <Badge size="xs" variant="outline">{x.locale}</Badge>
+          {new Set(data.texts.map((d) => d.locale)).size > 1 && <Badge size="xs" variant="outline">{languageTag(x.locale)}</Badge>}
           {missing && <Badge size="xs" color="red">{t('admin.privacy.missing')}</Badge>}
           {changed && !missing && <Badge size="xs" color="orange">{t('admin.privacy.changed')}</Badge>}
           {doc?.edited && <Badge size="xs" color="grape" variant="light">{t('admin.privacy.edited')}</Badge>}

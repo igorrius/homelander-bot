@@ -31,7 +31,7 @@ everyone picks their own language with the switcher in the header. Under **Commu
 you can turn either one off, so only the languages your community needs are used:
 
 - a language turned off leaves the switcher (with one language left there is no switcher at all),
-  the admin forms with text per language, and the bot's menu;
+  the admin forms with text per language (the personal data texts too), and the bot's menu;
 - people who had chosen it get the **Default language**, which is always on;
 - texts already written in it (names, pages, data, modules) are kept, so you can turn it back on
   without losing anything;

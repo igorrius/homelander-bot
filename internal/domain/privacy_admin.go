@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/igorrius/homelander-bot/internal/privacy"
@@ -80,6 +81,9 @@ func (s *PrivacyService) Admin(ctx context.Context, locale string) (PrivacyAdmin
 		return v, err
 	}
 	for _, t := range texts {
+		if !s.inUse(t.Locale) {
+			continue
+		}
 		v.Texts = append(v.Texts, PrivacyText{Kind: t.Kind, Purpose: t.Purpose, Locale: t.Locale, Current: cur[t.key()],
 			Draft: dr[t.key()]})
 	}
@@ -288,7 +292,7 @@ func (s *PrivacyService) PublishDraft(ctx context.Context, material bool, a Acto
 			return err
 		}
 		for _, doc := range drafts {
-			if strings.TrimSpace(doc.Body) == "" {
+			if strings.TrimSpace(doc.Body) == "" && s.inUse(doc.Locale) {
 				v.add("texts", "missing")
 			}
 		}
@@ -336,4 +340,12 @@ func (s *PrivacyService) DiscardDraft(ctx context.Context, a Actor) error {
 		}
 		return s.auditPrivacy(ctx, a, "privacy.draft.discarded", nil)
 	})
+}
+
+// inUse says whether the community uses a language. Texts in a language
+// turned off are kept up to date but not shown to admins, and an empty one
+// does not hold back publishing.
+func (s *PrivacyService) inUse(locale string) bool {
+	e, ok := s.I18n.(interface{ Enabled() []string })
+	return !ok || slices.Contains(e.Enabled(), locale)
 }
