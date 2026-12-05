@@ -279,3 +279,34 @@ func (s *DataService) Owned(ctx context.Context, owner string) ([]string, error)
 	}
 	return keys, err
 }
+
+// EnsureOwnedValue creates an owned value item when it is missing, empty
+// ("{}" for json, otherwise null) and with the given visibility; an existing
+// one is left as it is (its visibility is the admins' choice).
+func (s *DataService) EnsureOwnedValue(ctx context.Context, owner, key string, t DataType, description string, vis Visibility) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		it, err := s.R.Data.GetByKey(ctx, key)
+		switch {
+		case err == nil:
+			if it.Owner != owner || it.Kind != DataValue {
+				return ErrOwned
+			}
+			return nil
+		case !errors.Is(err, ErrNotFound):
+			return err
+		}
+		now := s.Now()
+		value := json.RawMessage("null")
+		if t == DataJSON {
+			value = json.RawMessage("{}")
+		}
+		it = DataItem{Key: key, Kind: DataValue, ValueType: t, Value: value, Description: description, Visibility: vis, Owner: owner,
+			CreatedAt: now, UpdatedAt: now}
+		if err := s.R.Data.Create(ctx, &it); err != nil {
+			return err
+		}
+		s.changed(ctx, it, DataCreated)
+		return s.audit(ctx, systemActor, ActDataCreated, key, map[string]any{"kind": string(DataValue),
+			"visibility": string(vis), "owner": owner})
+	})
+}

@@ -86,6 +86,22 @@ A published page can show residents-only data to any logged-in resident. Publish
 looked at.
 :::
 
+### Site settings {#site-settings}
+
+A site your AI agent builds can describe its own settings, so you change them without a new version:
+a holiday theme that turns on by itself between two dates (every year, if you like) or by hand, a
+banner text, an accent color. Ask the agent, for example: "Make a New Year theme that is on from
+20 December to 10 January, and let me turn it on or off myself". The agent describes the settings in
+the file `homelander.json` of the site version.
+
+Once that version is published, **Settings → Site → Settings** shows them as a form, the same kind
+as a module's settings. A **period** setting is **Off**, **On**, or **By dates** (from and to, with
+**Every year**); the server decides each day whether it is on. Your values are kept when a new version
+is published; a setting the new version no longer has disappears, and a new one starts at its
+default. The agent can also read and change them (`site_settings_get`, `site_settings_save`), for
+example when you ask it to "turn the theme on now". The settings are public, like the pages that read
+them.
+
 ## The data space
 
 **Settings → Data** holds what pages and agents read: the house address, the manager's phone, a

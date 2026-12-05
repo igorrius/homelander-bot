@@ -14,22 +14,24 @@ import (
 
 // API bundles what the JSON handlers need.
 type API struct {
-	Users       *domain.UserService
-	Catalog     *domain.CatalogService
-	Data        *domain.DataService
-	Pages       *domain.PageService
-	Auth        *domain.AuthService
-	Chats       *domain.ChatService
-	Labels      *domain.LabelService
-	Notifier    *domain.Notifier
-	Modules     *domain.ModuleService
-	Feed        *domain.FeedService
-	SimplePages *domain.SimplePageService
-	Penalties   *domain.PenaltyService
-	Polls       *domain.PollService
-	Stock       *domain.StockService
-	Property    *domain.PropertyService
-	Projects    *domain.ProjectService
+	Users   *domain.UserService
+	Catalog *domain.CatalogService
+	Data    *domain.DataService
+	Pages   *domain.PageService
+	// SiteSettings keeps the site's own settings (nil: none).
+	SiteSettings *domain.SiteSettingsService
+	Auth         *domain.AuthService
+	Chats        *domain.ChatService
+	Labels       *domain.LabelService
+	Notifier     *domain.Notifier
+	Modules      *domain.ModuleService
+	Feed         *domain.FeedService
+	SimplePages  *domain.SimplePageService
+	Penalties    *domain.PenaltyService
+	Polls        *domain.PollService
+	Stock        *domain.StockService
+	Property     *domain.PropertyService
+	Projects     *domain.ProjectService
 	// CommunityReports builds the register and coverage reports.
 	CommunityReports *domain.CommunityReportService
 	// ReportCards posts report cards to chats; nil answers try_later.

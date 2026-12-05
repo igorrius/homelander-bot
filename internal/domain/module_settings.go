@@ -63,15 +63,26 @@ const (
 	SettingDataKey  = "data_key"
 	SettingHouse    = "house"
 	SettingEntrance = "entrance"
+	// SettingDate is a calendar date, "YYYY-MM-DD".
+	SettingDate = "date"
+	// SettingColor is a color, "#rrggbb".
+	SettingColor = "color"
+	// SettingPeriod turns something on by hand or for a period of dates:
+	// {"mode": "off"|"on"|"dates", "from", "to", "yearly"}. Dates are
+	// "YYYY-MM-DD", or "MM-DD" when yearly (a yearly period may wrap over
+	// the new year: from "12-20" to "01-10").
+	SettingPeriod = "period"
 )
 
 var (
 	settingTypes = []string{SettingText, SettingTextarea, SettingLocalizedText, SettingNumber, SettingBool, SettingSelect,
 		SettingMultiselect, SettingTime, SettingTimeRange, SettingSchedule, SettingTemplate, SettingSecret,
-		SettingDestination, SettingLabel, SettingLabels, SettingDataKey, SettingHouse, SettingEntrance}
+		SettingDestination, SettingLabel, SettingLabels, SettingDataKey, SettingHouse, SettingEntrance,
+		SettingDate, SettingColor, SettingPeriod}
 	settingTimeRe = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 	// A destination is a chat, or a forum topic of one: chat:<id>[:<topic>].
-	settingDestRe = regexp.MustCompile(`^chat:[1-9][0-9]{0,18}(:[1-9][0-9]{0,18})?$`)
+	settingDestRe  = regexp.MustCompile(`^chat:[1-9][0-9]{0,18}(:[1-9][0-9]{0,18})?$`)
+	settingColorRe = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 )
 
 func (s ModuleSettingsSchema) check(v validation) {
@@ -300,6 +311,30 @@ func (f ModuleSettingField) value(raw json.RawMessage) (json.RawMessage, string)
 		return norm, ""
 	case SettingLabel, SettingHouse, SettingEntrance:
 		return norm, id()
+	case SettingDate:
+		var s string
+		if json.Unmarshal(norm, &s) != nil || !validDate(s) {
+			return nil, "invalid"
+		}
+		return norm, ""
+	case SettingColor:
+		var s string
+		if json.Unmarshal(norm, &s) != nil {
+			return nil, "invalid"
+		}
+		s = strings.ToLower(s)
+		if !settingColorRe.MatchString(s) {
+			return nil, "invalid"
+		}
+		b, _ := json.Marshal(s)
+		return b, ""
+	case SettingPeriod:
+		p, ok := parsePeriod(norm)
+		if !ok {
+			return nil, "invalid"
+		}
+		b, _ := json.Marshal(p)
+		return b, ""
 	case SettingLabels:
 		var ids []int64
 		if json.Unmarshal(norm, &ids) != nil || len(ids) > 50 {

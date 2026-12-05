@@ -22,6 +22,7 @@ export interface InstalledModule {
 export type SettingType =
   | 'text' | 'textarea' | 'localized_text' | 'number' | 'bool' | 'select' | 'multiselect' | 'time' | 'time_range'
   | 'schedule' | 'template' | 'secret' | 'destination' | 'label' | 'labels' | 'data_key' | 'house' | 'entrance'
+  | 'date' | 'color' | 'period'
 
 /** One field of a module's settings schema. */
 export interface SettingField {

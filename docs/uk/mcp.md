@@ -242,6 +242,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `asset_upload` | вивантажує зображення для значень і клітинок-зображень |
 | `asset_list`, `asset_delete` | показує завантажені файли й чи їх щось використовує; видаляє той, що не використовується |
 | `page_validate`, `simple_page_validate` | проганяє всі перевірки чернетки сайту чи тексту простої сторінки без збереження (для простої сторінки ще її якорі, попередження нумерації та що ще потрібно для публікації) |
+| `site_settings_get`, `site_settings_save` | читає й змінює власні налаштування опублікованого сайту, описані в його `homelander.json` (святкова тема за датами, текст банера); сторінки читають їх як елемент даних `site.settings` |
 | `page_guide` | як тут будується сторінка (також ресурс `homelander://guide/page`) |
 | `page_list_versions`, `page_get_version` | читає версії сайту, їхні сторінки (з адресами) і файли |
 | `page_create_draft`, `page_update_draft`, `page_copy_to_draft` | пише чернетки (`page_update_draft` приймає `updated_at` чернетки, див. нижче) |

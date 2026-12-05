@@ -119,6 +119,8 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	e.deps.Runtime = &domain.ModuleRuntime{R: r, Now: c.Now, Engine: engine(t), Data: e.deps.Data, Modules: modules,
 		Log: slog.New(slog.DiscardHandler)}
 	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.InstalledModuleProposalKinds(e.deps.Runtime, nil))
+	e.deps.SiteSettings = &domain.SiteSettingsService{R: r, Now: c.Now, Pages: e.deps.Pages, Data: e.deps.Data}
+	e.deps.Pages.OnPublished = e.deps.SiteSettings.Refresh
 	e.deps.SimplePages = &domain.SimplePageService{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data, Locales: []string{"uk", "en"},
 		DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: pubURL}
 	modules.Defs = []domain.ModuleDef{e.deps.SimplePages.Def()}

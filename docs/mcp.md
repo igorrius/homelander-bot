@@ -232,6 +232,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `asset_upload` | upload an image for image values and cells |
 | `asset_list`, `asset_delete` | list uploaded files and whether anything uses them; delete one nothing uses |
 | `page_validate`, `simple_page_validate` | run every check of a site draft or a simple page text without saving (for a simple page also its anchors, numbering warnings and what publishing still needs) |
+| `site_settings_get`, `site_settings_save` | read and change the published site's own settings, declared in its `homelander.json` (a holiday theme by dates, a banner text); pages read them as the data item `site.settings` |
 | `page_guide` | how a page is built here (also the resource `homelander://guide/page`) |
 | `page_list_versions`, `page_get_version` | read site versions, their pages (with addresses) and files |
 | `page_create_draft`, `page_update_draft`, `page_copy_to_draft` | write drafts (`page_update_draft` takes the draft's `updated_at`, see below) |

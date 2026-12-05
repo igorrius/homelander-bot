@@ -1,4 +1,4 @@
-import { Alert, Button, Group, MultiSelect, NumberInput, PasswordInput, Select, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core'
+import { Alert, Button, Checkbox, ColorInput, Group, MultiSelect, NumberInput, PasswordInput, SegmentedControl, Select, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,16 +10,17 @@ import { useEntrances } from '../../api/stock'
 import type { LocalizedText } from '../../api/types'
 import { LabelMultiSelect, LabelSelect } from '../../components/LabelPicker'
 import { LocalizedTextInputs } from '../../components/LocalizedTextInputs'
+import type { ApiError } from '../../api/client'
 import { useApiErrors } from '../../lib/errors'
 
 type Values = Record<string, unknown>
 
 /** The form's starting values: what is saved, else the default; secrets start empty. */
-function initial(v: InstalledModuleView): Values {
+function initial(fields: SettingField[], saved: Record<string, unknown>): Values {
   const out: Values = {}
-  for (const f of v.manifest.settings.fields ?? []) {
+  for (const f of fields) {
     if (f.type === 'secret') out[f.key] = ''
-    else out[f.key] = v.settings[f.key] ?? f.default ?? null
+    else out[f.key] = saved[f.key] ?? f.default ?? null
   }
   return out
 }
@@ -33,6 +34,7 @@ function payload(fields: SettingField[], values: Values): Values {
       const m = Object.fromEntries(Object.entries(x as LocalizedText).filter(([, s]) => (s ?? '').trim() !== ''))
       x = Object.keys(m).length ? m : null
     }
+    if (f.type === 'period' && x && typeof x === 'object' && !(x as Period).mode) x = null
     if (f.type === 'time_range' && x && typeof x === 'object') {
       const r = x as { from?: string; to?: string }
       x = r.from || r.to ? r : null
@@ -89,6 +91,40 @@ function EntranceSelect({ common, value, onChange }: PickerProps) {
   )
 }
 
+type Period = { mode?: 'off' | 'on' | 'dates'; from?: string; to?: string; yearly?: boolean }
+
+/** A period: off, on, or between two dates (every year: by day and month, may wrap over the new year). */
+function PeriodInput({ common, value, onChange }: PickerProps & { value: Period | null }) {
+  const { t } = useTranslation()
+  const p: Period = value ?? {}
+  // Every year the dates are "MM-DD"; a date input works with a full date, so a fixed year stands in.
+  const toInput = (d?: string) => (d ? (p.yearly ? `2000-${d}` : d) : '')
+  const fromInput = (d: string, yearly = p.yearly) => (d ? (yearly ? d.slice(5) : d) : undefined)
+  const setYearly = (yearly: boolean) => onChange({ ...p, yearly, from: fromInput(toInput(p.from), yearly), to: fromInput(toInput(p.to), yearly) })
+  return (
+    <Stack gap={6} align="flex-start">
+      <Text size="sm" fw={500}>{common.label}</Text>
+      {common.description && <Text size="xs" c="dimmed">{common.description}</Text>}
+      <SegmentedControl value={p.mode ?? ''} onChange={(mode) => onChange({ ...p, mode })} aria-label={common.label}
+        data={[
+          { value: 'off', label: t('admin.settings.period.off') },
+          { value: 'on', label: t('admin.settings.period.on') },
+          { value: 'dates', label: t('admin.settings.period.dates') },
+        ]} />
+      {p.mode === 'dates' && (
+        <>
+          <Group grow align="flex-start">
+            <TextInput label={t('admin.installed.from')} type="date" value={toInput(p.from)} onChange={(e) => onChange({ ...p, from: fromInput(e.currentTarget.value) })} />
+            <TextInput label={t('admin.installed.to')} type="date" value={toInput(p.to)} onChange={(e) => onChange({ ...p, to: fromInput(e.currentTarget.value) })} />
+          </Group>
+          <Checkbox label={t('admin.settings.period.yearly')} checked={p.yearly === true} onChange={(e) => setYearly(e.currentTarget.checked)} />
+        </>
+      )}
+      {common.error && <Text size="xs" c="red">{common.error}</Text>}
+    </Stack>
+  )
+}
+
 function FieldInput({ f, value, onChange, error, secretSet }: { f: SettingField; value: unknown; onChange(v: unknown): void; error?: string; secretSet: boolean }) {
   const { t, i18n } = useTranslation()
   const label = pickText(f.label, i18n.language) || f.key
@@ -124,6 +160,12 @@ function FieldInput({ f, value, onChange, error, secretSet }: { f: SettingField;
         </Group>
       )
     }
+    case 'date':
+      return <TextInput {...common} type="date" value={str} onChange={(e) => onChange(e.currentTarget.value || null)} />
+    case 'color':
+      return <ColorInput {...common} format="hex" value={str} onChange={(v) => onChange(v || null)} />
+    case 'period':
+      return <PeriodInput common={common} value={value as Period | null} onChange={onChange} />
     case 'schedule':
       return <TextInput {...common} ff="monospace" placeholder="0 8 * * 1-5" description={description ?? t('admin.installed.cron')} value={str} onChange={(e) => onChange(e.currentTarget.value)} />
     case 'secret':
@@ -148,36 +190,54 @@ function FieldInput({ f, value, onChange, error, secretSet }: { f: SettingField;
   }
 }
 
-/** A module's settings as a form drawn from its manifest's schema. */
-export function ModuleSettingsForm({ view }: { view: InstalledModuleView }) {
+export interface SettingsFormProps {
+  fields: SettingField[]
+  /** The saved values (secrets never come back). */
+  saved: Record<string, unknown>
+  secretsSet?: string[]
+  pending: boolean
+  error: ApiError | null
+  /** Saves what the form sends; onDone gets the values saved. */
+  onSave(values: Values, onDone: (saved: Record<string, unknown>) => void): void
+}
+
+/** Settings as a form drawn from a schema: a module's, or the site's own. */
+export function SettingsForm({ fields, saved, secretsSet = [], pending, error, onSave }: SettingsFormProps) {
   const { t } = useTranslation()
-  const fields = view.manifest.settings.fields ?? []
-  const [values, setValues] = useState<Values>(() => initial(view))
-  const save = useSaveModuleSettings(view.module.code)
-  const { message, fields: errs } = useApiErrors(save.error)
-  if (fields.length === 0) return <Text c="dimmed">{t('admin.installed.noSettings')}</Text>
+  const [values, setValues] = useState<Values>(() => initial(fields, saved))
+  const { message, fields: errs } = useApiErrors(error)
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        save.mutate({ settings: payload(fields, values) }, {
-          onSuccess: (v) => {
-            setValues(initial(v))
-            notifications.show({ message: t('common.saved'), color: 'green' })
-          },
+        onSave(payload(fields, values), (next) => {
+          setValues(initial(fields, next))
+          notifications.show({ message: t('common.saved'), color: 'green' })
         })
       }}
     >
       <Stack maw={640}>
         {message && <Alert color="red">{message}</Alert>}
         {fields.map((f) => (
-          <FieldInput key={f.key} f={f} value={values[f.key]} error={errs[f.key]} secretSet={view.secretsSet.includes(f.key)}
+          <FieldInput key={f.key} f={f} value={values[f.key]} error={errs[f.key]} secretSet={secretsSet.includes(f.key)}
             onChange={(v) => setValues((s) => ({ ...s, [f.key]: v }))} />
         ))}
         <Group>
-          <Button type="submit" loading={save.isPending}>{t('common.save')}</Button>
+          <Button type="submit" loading={pending}>{t('common.save')}</Button>
         </Group>
       </Stack>
     </form>
+  )
+}
+
+/** A module's settings as a form drawn from its manifest's schema. */
+export function ModuleSettingsForm({ view }: { view: InstalledModuleView }) {
+  const { t } = useTranslation()
+  const fields = view.manifest.settings.fields ?? []
+  const save = useSaveModuleSettings(view.module.code)
+  if (fields.length === 0) return <Text c="dimmed">{t('admin.installed.noSettings')}</Text>
+  return (
+    <SettingsForm fields={fields} saved={view.settings} secretsSet={view.secretsSet} pending={save.isPending} error={save.error}
+      onSave={(settings, done) => save.mutate({ settings }, { onSuccess: (v) => done(v.settings) })} />
   )
 }

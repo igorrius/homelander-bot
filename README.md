@@ -77,6 +77,8 @@ machine as small as a Raspberry Pi.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data and make
   custom reports (slides, posters) from the reports' data. The agent writes drafts; an admin publishes.
+  A site can declare its own settings (a holiday theme on by dates, a banner) that the admin switches
+  in the panel without a new version.
 - 🧩 **Modules built by AI.** Describe what the building needs, such as the weather forecast in the
   chat every morning, and the agent builds, tests and proposes a module; it runs in a sandbox with only the
   permissions an admin approved. Devices send it data through webhooks, residents' systems read it
