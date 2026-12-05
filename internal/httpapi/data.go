@@ -277,6 +277,12 @@ func publicCell(t domain.DataType, raw json.RawMessage, image func(id int64) str
 
 // writePublic writes a public data response with CORS, short caching and an ETag.
 func writePublic(w http.ResponseWriter, r *http.Request, v any) {
+	writeTagged(w, r, v, "public, max-age=30")
+}
+
+// writeTagged writes v as JSON with an ETag and the Cache-Control given,
+// answering 304 when the client already has it.
+func writeTagged(w http.ResponseWriter, r *http.Request, v any, cache string) {
 	body, err := json.Marshal(v)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "internal")
@@ -286,7 +292,7 @@ func writePublic(w http.ResponseWriter, r *http.Request, v any) {
 	tag := `"` + hex.EncodeToString(sum[:])[:32] + `"`
 	h := w.Header()
 	h.Set("ETag", tag)
-	h.Set("Cache-Control", "public, max-age=30")
+	h.Set("Cache-Control", cache)
 	if r.Header.Get("If-None-Match") == tag {
 		w.WriteHeader(http.StatusNotModified)
 		return

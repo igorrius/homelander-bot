@@ -57,9 +57,14 @@ export function ProfileCard() {
           {t('cabinet.profile.hint')}
         </Text>
       </Group>
-      <Anchor component={Link} to="/my/privacy" size="sm" mt="xs" data-testid="my-privacy-link">
-        {t('myPrivacy.title')}
-      </Anchor>
+      <Group gap="md" mt="xs">
+        <Anchor component={Link} to="/my/privacy" size="sm" data-testid="my-privacy-link">
+          {t('myPrivacy.title')}
+        </Anchor>
+        <Anchor component={Link} to="/my/tokens" size="sm" data-testid="my-tokens-link">
+          {t('myTokens.title')}
+        </Anchor>
+      </Group>
     </Card>
   )
 }

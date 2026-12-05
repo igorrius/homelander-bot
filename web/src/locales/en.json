@@ -2016,7 +2016,7 @@
     },
     "services": {
       "title": "Service accounts",
-      "description": "Systems in the building (a meter, an inverter) that send data to modules through their webhooks. Each has its own token and calls only the webhooks you allow.",
+      "description": "Systems in the building (a meter, an inverter, a display) that send data to modules through their webhooks or read the house's data. Each has its own token and does only what you allow.",
       "add": "Add a service account",
       "editTitle": "Service account",
       "create": "Create and show the token",
@@ -2037,14 +2037,17 @@
       "until": "until {{date}}",
       "revoke": "Revoke",
       "revokeConfirm": "Revoke the token of \"{{name}}\"? The system stops being able to call webhooks at once; this cannot be undone.",
-      "noHooks": "No installed module takes webhooks yet. Ask your AI agent to build a module with a webhook, then come back here.",
       "empty": "No service accounts yet",
       "tokenTitle": "The token",
       "tokenOnce": "Copy the token now: it is shown only once. If it is lost, revoke this account and create another.",
       "copyToken": "Copy the token",
       "howTo": "The system posts JSON to the webhook with the token:",
       "nat": "A server without a public address (behind NAT) takes webhooks only from its own network or through a tunnel.",
-      "done": "Done"
+      "done": "Done",
+      "keys": "Data it may read",
+      "keysHint": "It reads these items at /api/v1/ext/data, whoever may see them on the site.",
+      "topics": "Module events it may follow",
+      "topicsHint": "Topics modules open to residents, at /api/v1/ext/events."
     }
   },
   "notFound": {
@@ -2196,7 +2199,9 @@
         "resident_unset": "No longer a resident",
         "activated": "Activated on approval",
         "mcp_granted": "MCP turned on",
-        "mcp_revoked": "MCP turned off"
+        "mcp_revoked": "MCP turned off",
+        "token_created": "API token created",
+        "token_revoked": "API token revoked"
       },
       "channel": {
         "linked": "Messenger linked",
@@ -3196,5 +3201,32 @@
       "noLabels": "Set the labels first, so the report has somewhere to go.",
       "noChats": "The labels lead to no accepted chat and to nobody in the bot, so the report has nowhere to go."
     }
+  },
+  "myTokens": {
+    "title": "API tokens",
+    "intro": "A token lets your own system, such as Home Assistant, read the house's data that you see in the cabinet and follow the events modules open to residents. It cannot change anything.",
+    "add": "New token",
+    "name": "Name",
+    "nameHint": "Where you use it: \"Home Assistant\".",
+    "expires": "Works until",
+    "expiresHint": "Leave empty for a token that does not expire.",
+    "create": "Create and show the token",
+    "empty": "You have no tokens.",
+    "residentsOnly": "Tokens are for residents: an admin confirms you live here first.",
+    "active": "Active",
+    "expired": "Expired",
+    "revoked": "Revoked",
+    "created": "created {{date}}",
+    "until": "until {{date}}",
+    "lastUsed": "Last used {{date}}",
+    "never": "Not used yet",
+    "revoke": "Revoke",
+    "revokeConfirm": "Revoke \"{{name}}\"? Systems using it stop at once.",
+    "howTitle": "How to use it",
+    "how": "Send the token in the Authorization header. data lists the items you see, data/<key> gives one (with an ETag), events streams module events (Server-Sent Events). At most 60 requests a minute.",
+    "tokenTitle": "Your token",
+    "tokenOnce": "Copy the token now: it is shown only once. If it is lost, revoke it and make another.",
+    "copy": "Copy the token",
+    "done": "Done"
   }
 }

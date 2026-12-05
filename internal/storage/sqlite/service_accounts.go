@@ -15,19 +15,19 @@ type ServiceAccounts struct{ DB DB }
 var _ domain.ServiceAccountRepo = ServiceAccounts{}
 
 const serviceAccountColumns = `id, name, note, scopes, token_prefix, token_hash, created_by, created_at, expires_at,
-	last_used_at, revoked_at`
+	last_used_at, revoked_at, user_id`
 
 func scanServiceAccount(s scanner) (domain.ServiceAccount, error) {
 	var a domain.ServiceAccount
 	var scopes, created string
-	var by sql.NullInt64
+	var by, user sql.NullInt64
 	var expires, used, revoked sql.NullString
 	if err := s.Scan(&a.ID, &a.Name, &a.Note, &scopes, &a.TokenPrefix, &a.TokenHash, &by, &created, &expires, &used,
-		&revoked); err != nil {
+		&revoked, &user); err != nil {
 		return a, mapErr(err)
 	}
 	a.Scopes = strings.Fields(scopes)
-	a.CreatedBy = intPtr(by)
+	a.CreatedBy, a.UserID = intPtr(by), intPtr(user)
 	a.CreatedAt = parseTime(created)
 	a.ExpiresAt, a.LastUsedAt, a.RevokedAt = parseTimePtr(expires), parseTimePtr(used), parseTimePtr(revoked)
 	return a, nil
@@ -36,8 +36,8 @@ func scanServiceAccount(s scanner) (domain.ServiceAccount, error) {
 // Create inserts a service account and sets its ID.
 func (r ServiceAccounts) Create(ctx context.Context, a *domain.ServiceAccount) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO service_accounts (name, note, scopes, token_prefix, token_hash,
-		created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, a.Name, a.Note, strings.Join(a.Scopes, " "),
-		a.TokenPrefix, a.TokenHash, nullInt(a.CreatedBy), fmtTime(a.CreatedAt), fmtTimePtr(a.ExpiresAt))
+		created_by, created_at, expires_at, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, a.Name, a.Note, strings.Join(a.Scopes, " "),
+		a.TokenPrefix, a.TokenHash, nullInt(a.CreatedBy), fmtTime(a.CreatedAt), fmtTimePtr(a.ExpiresAt), nullInt(a.UserID))
 	if err != nil {
 		return mapErr(err)
 	}

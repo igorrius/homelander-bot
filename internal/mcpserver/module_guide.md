@@ -51,7 +51,9 @@ Walk the admin through these steps. Do not skip the plan.
 - `api`: always `homelander/v1`.
 - `name` (required) and `description`: texts by language (`uk`, `en`, …).
 - `events`: what the module gets (see Events). Each at most once.
-- `publishes`: topics it may publish, each `<code>.<name>`, with a payload schema (see Schemas).
+- `publishes`: topics it may publish, each `<code>.<name>`, with a payload schema (see Schemas). Add
+  `"visibility": "residents"` to a topic residents' own systems (Home Assistant) may follow through their
+  API tokens, such as `power.state`; never for anything about a person.
 - `data.own`: keys it writes, all under `<code>.`: `power.*` or `power.state`.
 - `data.read`: other keys it reads, exact or `prefix.*` (never `*`). It always reads its own.
 - `messages`: `{"send": true}` lets it post to chats with `msg.send`. `dm` (private messages to people) is not

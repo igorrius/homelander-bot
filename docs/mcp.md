@@ -135,7 +135,8 @@ message in a group, a change in the data space, another module's event, a press 
 and keeps its own data in the data space. A module may also post to a chat or forum topic you choose
 in its settings, and fetch data from the sites its manifest names (HTTPS, public addresses only).
 A module can also take data from systems in the building (a meter, an inverter) through its webhooks,
-called with a [service account](guide/modules.md#service-accounts) you create in the panel. Private
+called with a [service account](guide/modules.md#service-accounts) you create in the panel, and open a
+topic to residents, whose own systems follow it with their [API tokens](residents.md#api-tokens). Private
 messages to people are not supported. The agent follows the process in `module_guide`:
 
 1. **Requirements and plan.** It asks what should happen and tells you, in plain words, what the

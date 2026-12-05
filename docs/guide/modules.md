@@ -61,7 +61,11 @@ A module can take data from systems in the building (a meter, an inverter, a sen
   `Authorization: Bearer <token>`. A body that does not match what the module described is refused
   (`422`) before the module sees it; a good one is answered `202` and the module gets it at once.
   At most 64 KiB a call and 60 calls a minute per account.
-- **Edit** changes the name, the webhooks and the date; **Revoke** stops the token for good. The
+- A service account can also **read data** you choose (whatever its visibility) at
+  `GET /api/v1/ext/data/<key>` and **follow module events** that modules open to residents at
+  `GET /api/v1/ext/events`, the same API residents use with their
+  [API tokens](../residents.md#api-tokens); at most 60 reads a minute.
+- **Edit** changes the name, what it may do and the date; **Revoke** stops the token for good. The
   list shows when each token was last used. Creating, changing and revoking are in the audit log.
 - Homelander never sends data out to other sites: systems call it, not the other way round.
 - A server without a public address ([behind NAT](../no-domain.md)) takes webhooks only from its own

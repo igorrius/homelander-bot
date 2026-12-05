@@ -1,11 +1,11 @@
-import { Alert, Badge, Button, Checkbox, Code, Group, Loader, Modal, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
+import { Alert, Badge, Button, Checkbox, Code, Group, Loader, Modal, MultiSelect, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
 import { IconKey, IconPlus } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { pickText } from '../../api/installedModules'
 import {
   useCreateServiceAccount, useRevokeServiceAccount, useServiceAccounts, useUpdateServiceAccount,
-  type ServiceAccount, type ServiceHook,
+  type ServiceAccount, type ServiceAccountsView, type ServiceHook,
 } from '../../api/serviceAccounts'
 import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
@@ -22,7 +22,8 @@ function hookLabel(h: ServiceHook, lang: string) {
   return `${pickText(h.moduleName, lang) || h.module} › ${h.hook}`
 }
 
-function AccountForm({ initial, hooks, onDone }: { initial?: ServiceAccount; hooks: ServiceHook[]; onDone(created?: { token: string; scope?: string }): void }) {
+function AccountForm({ initial, view, onDone }: { initial?: ServiceAccount; view: ServiceAccountsView; onDone(created?: { token: string; scope?: string }): void }) {
+  const { hooks, keys, topics } = view
   const { t, i18n } = useTranslation()
   const create = useCreateServiceAccount()
   const update = useUpdateServiceAccount(initial?.id ?? 0)
@@ -32,9 +33,17 @@ function AccountForm({ initial, hooks, onDone }: { initial?: ServiceAccount; hoo
   const [scopes, setScopes] = useState<string[]>(initial?.scopes ?? [])
   const [expires, setExpires] = useState(toDateTimeLocal(initial?.expiresAt))
   const { message, fields } = useApiErrors(m.error)
-  // A scope whose module is gone stays listed, so saving does not drop it unseen.
-  const options = [...hooks.map((h) => ({ value: h.scope, label: hookLabel(h, i18n.language) })),
-    ...scopes.filter((s) => !hooks.some((h) => h.scope === s)).map((s) => ({ value: s, label: s }))]
+  // A scope whose module or item is gone stays listed, so saving does not drop it unseen.
+  const known = (prefix: string, list: { scope: string }[]) =>
+    scopes.filter((s) => s.startsWith(prefix) && !list.some((o) => o.scope === s)).map((s) => ({ value: s, label: s }))
+  const hookOptions = [...hooks.map((h) => ({ value: h.scope, label: hookLabel(h, i18n.language) })), ...known('hook:', hooks)]
+  const keyOptions = [...keys.map((k) => ({ value: k.scope, label: `${k.key} (${t(`admin.data.visibility.${k.visibility}`, { defaultValue: k.visibility })})` })),
+    ...known('read:', keys)]
+  const topicOptions = [...topics.map((o) => ({ value: o.scope, label: `${pickText(o.moduleName, i18n.language) || o.module} › ${o.topic}` })),
+    ...known('topic:', topics)]
+  // Each list sets its own kind of scope and keeps the others.
+  const part = (prefix: string) => scopes.filter((s) => s.startsWith(prefix))
+  const setPart = (prefix: string) => (v: string[]) => setScopes([...scopes.filter((s) => !s.startsWith(prefix)), ...v])
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     const body = { name: name.trim(), note: note.trim(), scopes, expiresAt: fromDateTimeLocal(expires) }
@@ -47,12 +56,23 @@ function AccountForm({ initial, hooks, onDone }: { initial?: ServiceAccount; hoo
         <TextInput label={t('admin.services.name')} description={t('admin.services.nameHint')} value={name} required
           onChange={(e) => setName(e.currentTarget.value)} error={fields.name} data-autofocus />
         <Textarea label={t('admin.services.note')} value={note} onChange={(e) => setNote(e.currentTarget.value)} error={fields.note} autosize minRows={2} />
-        <Checkbox.Group label={t('admin.services.hooks')} description={t('admin.services.hooksHint')} value={scopes} onChange={setScopes}
-          error={fields.scopes}>
-          <Stack gap={6} mt="xs">
-            {options.map((o) => <Checkbox key={o.value} value={o.value} label={o.label} />)}
-          </Stack>
-        </Checkbox.Group>
+        {hookOptions.length > 0 && (
+          <Checkbox.Group label={t('admin.services.hooks')} description={t('admin.services.hooksHint')} value={part('hook:')} onChange={setPart('hook:')}>
+            <Stack gap={6} mt="xs">
+              {hookOptions.map((o) => <Checkbox key={o.value} value={o.value} label={o.label} />)}
+            </Stack>
+          </Checkbox.Group>
+        )}
+        <MultiSelect label={t('admin.services.keys')} description={t('admin.services.keysHint')} data={keyOptions} value={part('read:')}
+          onChange={setPart('read:')} searchable clearable />
+        {topicOptions.length > 0 && (
+          <Checkbox.Group label={t('admin.services.topics')} description={t('admin.services.topicsHint')} value={part('topic:')} onChange={setPart('topic:')}>
+            <Stack gap={6} mt="xs">
+              {topicOptions.map((o) => <Checkbox key={o.value} value={o.value} label={o.label} />)}
+            </Stack>
+          </Checkbox.Group>
+        )}
+        {fields.scopes && <Text size="sm" c="red">{fields.scopes}</Text>}
         <DateTimeInput label={t('admin.services.expires')} description={t('admin.services.expiresHint')} value={expires}
           onChange={(v) => setExpires(v)} error={fields.expiresAt} />
         {message && <Alert color="red">{message}</Alert>}
@@ -110,7 +130,7 @@ export function ServiceAccountsPage() {
     <Stack>
       <BackLink to="/admin/modules">{t('admin.modules.title')}</BackLink>
       <PageHeader icon={IconKey} title={t('admin.services.title')} description={t('admin.services.description')}
-        actions={<Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')} disabled={!q.data?.hooks.length}>
+        actions={<Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
           {t('admin.services.add')}</Button>} />
       {revoke.error && <Alert color="red">{errorText(t, revoke.error)}</Alert>}
       {q.isPending ? (
@@ -119,7 +139,6 @@ export function ServiceAccountsPage() {
         <Alert color="red">{errorText(t, q.error)}</Alert>
       ) : (
         <>
-          {q.data.hooks.length === 0 && <Alert color="blue">{t('admin.services.noHooks')}</Alert>}
           {q.data.accounts.length === 0 ? (
             <EmptyState icon={IconKey} title={t('admin.services.empty')} />
           ) : (
@@ -167,7 +186,7 @@ export function ServiceAccountsPage() {
           <Modal opened={editing !== null} onClose={() => setEditing(null)}
             title={editing === 'new' ? t('admin.services.add') : t('admin.services.editTitle')} size="lg">
             {editing !== null && (
-              <AccountForm initial={editing === 'new' ? undefined : editing} hooks={q.data.hooks} onDone={(created) => {
+              <AccountForm initial={editing === 'new' ? undefined : editing} view={q.data} onDone={(created) => {
                 setEditing(null)
                 if (created) setToken(created)
               }} />

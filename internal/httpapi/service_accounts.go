@@ -2,11 +2,9 @@ package httpapi
 
 import (
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -79,7 +77,7 @@ func (h handlerCtx) listServiceAccounts(w http.ResponseWriter, r *http.Request) 
 		h.fail(w, err)
 		return
 	}
-	hooks, err := h.api.ServiceAccounts.Hooks(r.Context())
+	opts, err := h.api.ServiceAccounts.Options(r.Context())
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -93,14 +91,23 @@ func (h handlerCtx) listServiceAccounts(w http.ResponseWriter, r *http.Request) 
 	for _, a := range accs {
 		out = append(out, n.toServiceAccount(r, a, h.api.ServiceAccounts.Now()))
 	}
-	hs := make([]serviceHookDTO, 0, len(hooks))
-	for _, k := range hooks {
+	hs := make([]serviceHookDTO, 0, len(opts.Hooks))
+	for _, k := range opts.Hooks {
 		if k.Schema == nil {
 			k.Schema = domain.ModuleSchema{}
 		}
 		hs = append(hs, serviceHookDTO{Module: k.Module, ModuleName: k.ModuleName, Hook: k.Hook, Scope: k.Scope, Schema: k.Schema})
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"accounts": out, "hooks": hs, "hooksPath": HooksPath})
+	keys := make([]map[string]any, 0, len(opts.Keys))
+	for _, k := range opts.Keys {
+		keys = append(keys, map[string]any{"key": k.Key, "visibility": k.Visibility, "scope": k.Scope})
+	}
+	topics := make([]map[string]any, 0, len(opts.Topics))
+	for _, t := range opts.Topics {
+		topics = append(topics, map[string]any{"topic": t.Topic, "module": t.Module, "moduleName": t.ModuleName, "scope": t.Scope})
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"accounts": out, "hooks": hs, "keys": keys, "topics": topics, "hooksPath": HooksPath,
+		"extPath": ExtPath})
 }
 
 type serviceAccountIn struct {
@@ -187,18 +194,8 @@ func (h handlerCtx) callHook(w http.ResponseWriter, r *http.Request) {
 		tooMany(w)
 		return
 	}
-	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || token == "" {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="homelander"`)
-		WriteError(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-	acc, err := h.api.ServiceAccounts.Authenticate(r.Context(), strings.TrimSpace(token))
-	if err != nil {
-		if errors.Is(err, domain.ErrUnauthorized) {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="homelander", error="invalid_token"`)
-		}
-		h.fail(w, err)
+	acc, ok := h.bearer(w, r)
+	if !ok {
 		return
 	}
 	if lim != nil && !lim.Allow("hook:"+strconv.FormatInt(acc.ID, 10), hookPerAccount, time.Minute) {

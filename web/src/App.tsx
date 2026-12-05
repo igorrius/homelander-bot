@@ -51,6 +51,7 @@ import { PrivacyPage } from './pages/admin/PrivacyPage'
 import { ProposalPage } from './pages/admin/ProposalPage'
 import { ProposalsPage } from './pages/admin/ProposalsPage'
 import { MyPrivacyPage } from './pages/cabinet/MyPrivacyPage'
+import { MyTokensPage } from './pages/cabinet/MyTokensPage'
 import { OverviewPage } from './pages/admin/OverviewPage'
 import { SiteSection } from './pages/admin/SiteSection'
 import { DataPage } from './pages/admin/DataPage'
@@ -93,6 +94,7 @@ export default function App() {
           <Route path="projects/:id" element={<ProjectPage />} />
           <Route path="projects/:id/manage" element={<ProjectManagePage />} />
           <Route path="privacy" element={<MyPrivacyPage />} />
+          <Route path="tokens" element={<MyTokensPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route path="/admin" element={<AdminLayout />}>

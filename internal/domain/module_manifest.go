@@ -42,7 +42,14 @@ type ModuleManifest struct {
 type ModuleTopic struct {
 	Topic  string       `json:"topic"`
 	Schema ModuleSchema `json:"schema,omitempty"`
+	// Visibility "residents" lets residents' tokens (and service accounts
+	// allowed to) follow the topic at /api/v1/ext/events; "" keeps it
+	// between modules.
+	Visibility string `json:"visibility,omitempty"`
 }
+
+// TopicResidents is the visibility of a topic residents may follow.
+const TopicResidents = "residents"
 
 // ModuleWebhook is a webhook outside systems call (#189), with its body's schema.
 type ModuleWebhook struct {
@@ -131,6 +138,9 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 		}
 		topics[t.Topic] = true
 		checkSchema(v, f+".schema", t.Schema)
+		if t.Visibility != "" && t.Visibility != TopicResidents {
+			v.add(f+".visibility", "invalid")
+		}
 	}
 	hooks := map[string]bool{}
 	if len(m.Webhooks) > 20 {

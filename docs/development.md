@@ -165,7 +165,12 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   (`hl_svc_…`, stored as a SHA-256 in `service_accounts`, `internal/domain/service_accounts.go`) with the
   scope `hook:<module>.<hook>`, a body checked against the manifest's webhook schema, then
   `ModuleRuntime.Webhook` queues `webhook:<hook>` with `{body, service}`. Admins manage the accounts in
-  `web/src/pages/admin/ServiceAccountsPage.tsx`.
+  `web/src/pages/admin/ServiceAccountsPage.tsx`. The same tokens read `GET /api/v1/ext/data[/<key>]` and
+  stream `GET /api/v1/ext/events` (`internal/httpapi/ext_api.go`, `internal/domain/ext_api.go`): a
+  resident's personal token (`hl_usr_…`, a `service_accounts` row with `user_id`) reads public and
+  residents items while `CanReadResidents` holds; a service account only its `read:<key>` and
+  `topic:<topic>` scopes. Module topics with `"visibility": "residents"` go on the bus as
+  `ModuleTopicEvent` after the run commits, into `EventHub`, which drops events for a slow stream.
 - The feed (`internal/domain/feed_service.go`): a published post goes once to every chat or topic its
   labels reach (`Notifier.SendToLabels`, outbox origin `feed:<id>`), as a photo when it has an image
   (the outbox worker loads the asset at send time). The fake Telegram in `cmd/homelander` records
