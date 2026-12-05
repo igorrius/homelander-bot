@@ -12,6 +12,7 @@ import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { InstalledBadges } from './InstalledModulePage'
 import { ModuleSwitch } from './ModuleSwitch'
+import { LocalNetworkCard } from './LocalNetworkCard'
 
 /** Modules with an admin page of their own, and their icons. */
 const modulePages: Record<string, { icon: Icon; to: string }> = {
@@ -181,6 +182,7 @@ export function ModulesPage() {
         </SimpleGrid>
       )}
       <InstalledModules />
+      <LocalNetworkCard />
     </Stack>
   )
 }

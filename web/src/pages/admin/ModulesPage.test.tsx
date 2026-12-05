@@ -73,4 +73,19 @@ describe('ModulesPage', () => {
     await screen.findByTestId('module-feed')
     expect(screen.queryByRole('link', { name: uk.admin.nav.feed })).not.toBeInTheDocument()
   })
+
+  it('saves the local network modules may call', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/modules': { body: [feedModule()] },
+      'GET /admin/module-network': { body: { hosts: ['192.168.1.20:8123'] } },
+      'PUT /admin/module-network': (req) => ({ body: req.body }),
+    })
+    const { user } = renderApp('/admin/modules')
+    const card = await screen.findByTestId('local-network')
+    expect(within(card).getByText('192.168.1.20:8123')).toBeInTheDocument()
+    await user.type(within(card).getByPlaceholderText('192.168.1.20:8123'), 'homeassistant.local{enter}')
+    await user.click(within(card).getByRole('button', { name: uk.admin.localNetwork.save }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/module-network')[0]?.body).toEqual({ hosts: ['192.168.1.20:8123', 'homeassistant.local'] }))
+  })
 })

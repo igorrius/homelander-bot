@@ -27,6 +27,33 @@ func registerInstalledModules(h handlerCtx, routes map[string]http.HandlerFunc) 
 	routes["DELETE /api/v1/admin/installed-modules/{code}"] = h.removeInstalled
 	routes["POST /api/v1/admin/installed-modules/{code}/keep-data"] = h.keepRemovedData
 	routes["DELETE /api/v1/admin/installed-modules/{code}/data"] = h.deleteRemovedData
+	routes["GET /api/v1/admin/module-network"] = h.getLocalNetwork
+	routes["PUT /api/v1/admin/module-network"] = h.saveLocalNetwork
+}
+
+// getLocalNetwork returns the addresses in the building's network modules
+// may call.
+func (h handlerCtx) getLocalNetwork(w http.ResponseWriter, r *http.Request) {
+	n, err := h.api.Runtime.LocalNetwork(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, n)
+}
+
+func (h handlerCtx) saveLocalNetwork(w http.ResponseWriter, r *http.Request) {
+	var in domain.ModuleLocalNetwork
+	if err := decode(r, &in); err != nil {
+		h.fail(w, errBadRequest)
+		return
+	}
+	n, err := h.api.Runtime.SaveLocalNetwork(r.Context(), in, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, n)
 }
 
 type installedDTO struct {

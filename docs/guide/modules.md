@@ -89,6 +89,11 @@ A module can take data from systems in the building (a meter, an inverter, a sen
   is retried for about two and a half hours when the other side fails, and can be signed with a
   secret from the module's settings. Each attempt is in the module's log; in shadow mode nothing is
   sent. A module reaches only the sites its manifest lists.
+- **Devices in the building's own network**, such as Home Assistant or a controller, are closed to
+  modules until an admin lists their addresses under **Modules → Local network** (`192.168.1.20:8123`,
+  `homeassistant.local`). A module then calls one, over http or https, only when its manifest lists it
+  too. The server itself and link-local addresses (169.254.x.x, where clouds keep their metadata) stay
+  closed whatever the list says.
 - A server without a public address ([behind NAT](../no-domain.md)) takes webhooks only from its own
   network or through a tunnel, which usually suits devices in the building.
 

@@ -155,7 +155,9 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   prefix `mod:`), `http.fetch` (`module_http.go`: https to the manifest's hosts, a direct client that
   dials public addresses only, the request's time paused out of the run's limit in `modrt`), `http.send`
   (`module_send.go`: an outgoing webhook saved in `module_sends` within the run's transaction and delivered
-  by `runSends` beside `Run`, with retries, an optional HMAC signature and the attempts in the module's log) and
+  by `runSends` beside `Run`, with retries, an optional HMAC signature and the attempts in the module's log), local network addresses
+  (`module_local.go`: an admin's list in `settings` key `modules.local_network`; a URL whose host:port both it
+  and the manifest list goes through a client that dials private addresses only, never loopback or link-local) and
   `schedule:<cron>` / `schedule:$<setting>` events (`module_schedule.go`, fired by `Run` once a minute,
   last minute kept in `module_schedules`). `msg.dm` is refused until modules can declare a
   personal-data purpose. `ModuleRuntime.Remove` (`module_remove.go`, also the proposal kind

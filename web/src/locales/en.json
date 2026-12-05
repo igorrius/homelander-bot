@@ -2027,6 +2027,13 @@
       "deleteData": "Delete the data now",
       "deleteDataConfirm": "Delete the data of «{{name}}» now? This cannot be undone."
     },
+    "localNetwork": {
+      "title": "Local network",
+      "description": "Devices in the building's own network that modules may call, such as Home Assistant or a controller. A module reaches an address only when its manifest lists it too, and the server itself and link-local addresses (169.254.x.x) stay closed. Addresses on the internet need nothing here.",
+      "hosts": "Addresses",
+      "hint": "An IP or a name, with a port when it is not 80 or 443: 192.168.1.20:8123, homeassistant.local",
+      "save": "Save"
+    },
     "services": {
       "title": "Service accounts",
       "description": "Systems in the building (a meter, an inverter, a display) that send data to modules through their webhooks or read the house's data. Each has its own token and does only what you allow.",
@@ -2300,7 +2307,8 @@
         "shadow_changed": "Module shadow mode switched",
         "removed": "Module removed",
         "data_kept": "Removed module’s data kept",
-        "data_deleted": "Removed module’s data deleted"
+        "data_deleted": "Removed module’s data deleted",
+        "local_network": "Modules' local network changed"
       },
       "feed": {
         "post_created": "Post created",

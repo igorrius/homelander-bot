@@ -1,7 +1,9 @@
 package domain_test
 
 import (
+	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -165,5 +167,44 @@ func TestModuleTestRecordsHTTPSend(t *testing.T) {
 	res, err := rt.TestDraft(ctx, "hooks", domain.ModuleTestScenario{Events: []domain.ModuleTestEvent{{Type: "install"}}})
 	if err != nil || !res.Passed || len(res.Actions) != 1 || res.Actions[0].Call != "http.send" {
 		t.Fatalf("test = %+v, %v", res, err)
+	}
+}
+
+// TestModuleLocalNetworkCalls: a module reaches a device in the building only
+// once an admin lists its address too.
+func TestModuleLocalNetworkCalls(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "lamp "+r.Method)
+	}))
+	defer srv.Close()
+	e, rt := moduleEnv(t)
+	dial := &net.Dialer{}
+	rt.LocalHTTP = &http.Client{Transport: &http.Transport{DialContext: func(c context.Context, network, _ string) (net.Conn, error) {
+		return dial.DialContext(c, network, srv.Listener.Addr().String())
+	}}}
+	m := manifest("lamp", []string{"install", "settings.changed"}, []string{"lamp.*"}, nil)
+	m.HTTP = []string{"192.168.1.20:8123"}
+	m.Settings.Fields = []domain.ModuleSettingField{{Key: "n", Type: domain.SettingNumber, Label: map[string]string{"en": "N"}}}
+	install(t, rt, m, `
+export function on_event() {
+  try { homelander.kv.set("out", homelander.http.fetch("http://192.168.1.20:8123/api").body); } catch (err) { homelander.kv.set("out", err.code); }
+}`)
+	drain(t, rt)
+	if got := kv(t, e, "lamp", "out"); got != `"invalid"` {
+		t.Errorf("before the admin allows it = %s", got)
+	}
+	if _, err := rt.SaveLocalNetwork(ctx, domain.ModuleLocalNetwork{Hosts: []string{"192.168.1.20:8123"}}, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.SaveSettings(ctx, "lamp", raw(`{"n":1}`), domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	drain(t, rt)
+	if got := kv(t, e, "lamp", "out"); got != `"lamp GET"` {
+		t.Errorf("once allowed = %s\n%s", got, logs(t, rt, "lamp"))
+	}
+	if _, err := rt.SaveLocalNetwork(ctx, domain.ModuleLocalNetwork{Hosts: []string{"127.0.0.1:8123"}}, domain.Actor{}); err == nil {
+		t.Error("the server itself was allowed")
 	}
 }

@@ -153,6 +153,11 @@ type InstalledModuleRepo interface {
 	SendRetry(ctx context.Context, id int64, attempts int, next time.Time, lastErr string) error
 	// SendCount counts a module's requests waiting to go.
 	SendCount(ctx context.Context, module string) (int, error)
+
+	// LocalNetworkGet returns the local network addresses an admin allowed
+	// (none when never saved).
+	LocalNetworkGet(ctx context.Context) (ModuleLocalNetwork, error)
+	LocalNetworkSave(ctx context.Context, n ModuleLocalNetwork, at time.Time) error
 }
 
 // ModuleSend is an outgoing request of a module (http.send, a webhook to
