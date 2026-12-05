@@ -58,6 +58,53 @@ func TestMCPSettings(t *testing.T) {
 	}
 }
 
+func TestMCPLanguages(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(e.tokenWith(e.admin, "read settings", nil))
+	langs := func(out map[string]any) map[string]map[string]any {
+		m := map[string]map[string]any{}
+		for _, l := range out["languages"].([]any) {
+			l := l.(map[string]any)
+			m[l["code"].(string)] = l
+		}
+		return m
+	}
+	got := langs(ok(t, s, "language_list", nil))
+	if got["uk"]["enabled"] != true || got["en"]["enabled"] != true || got["uk"]["default"] != true || got["en"]["name"] != "English" {
+		t.Fatalf("languages = %v", got)
+	}
+	// The community's language stays on.
+	if res := call(t, s, "language_disable", map[string]any{"code": "uk"}); !res.IsError || !strings.Contains(text(res), "code: default") {
+		t.Errorf("disable default = %q", text(res))
+	}
+	if res := call(t, s, "language_enable", map[string]any{"code": "xx"}); !res.IsError || !strings.Contains(text(res), "code: invalid") {
+		t.Errorf("enable unknown = %q", text(res))
+	}
+	ok(t, s, "site_save", map[string]any{"community_name": map[string]any{"en": "Example"}})
+	if got = langs(ok(t, s, "language_disable", map[string]any{"code": "en"})); got["en"]["enabled"] != false {
+		t.Fatalf("after disable = %v", got)
+	}
+	site := ok(t, s, "site_get", nil)
+	if l := site["languages"].([]any); len(l) != 1 || l[0] != "uk" {
+		t.Errorf("site languages = %v", l)
+	}
+	// Texts in the language turned off are kept.
+	if site["community_name"].(map[string]any)["en"] != "Example" {
+		t.Errorf("english name lost: %v", site["community_name"])
+	}
+	// The default can only be an enabled language.
+	if res := call(t, s, "site_save", map[string]any{"default_locale": "en"}); !res.IsError || !strings.Contains(text(res), "defaultLocale: disabled") {
+		t.Errorf("default to disabled = %q", text(res))
+	}
+	if got = langs(ok(t, s, "language_enable", map[string]any{"code": "en"})); got["en"]["enabled"] != true {
+		t.Errorf("after enable = %v", got)
+	}
+	ok(t, s, "site_save", map[string]any{"default_locale": "en"})
+	if got = langs(ok(t, s, "language_disable", map[string]any{"code": "uk"})); got["uk"]["enabled"] != false || got["en"]["default"] != true {
+		t.Errorf("only english = %v", got)
+	}
+}
+
 func TestMCPLabelsAndChats(t *testing.T) {
 	e := newEnv(t)
 	ch := domain.Chat{Messenger: "telegram", ExternalID: "-100", Kind: domain.ChatKindSupergroup, Title: "House chat", IsForum: true,

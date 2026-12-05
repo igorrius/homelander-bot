@@ -40,11 +40,17 @@ export async function setLocale(locale: Locale) {
   await i18n.changeLanguage(locale)
 }
 
-/** Uses the site's default language unless this browser already chose one. */
-export function applyDefaultLocale(locale: string) {
-  if (localStorage.getItem(storageKey)) return
-  if (!(supportedLocales as readonly string[]).includes(locale)) return
-  if (i18n.language !== locale) void i18n.changeLanguage(locale)
+/**
+ * Uses the site's default language unless this browser already chose one of
+ * the languages the community uses (enabled; empty means all).
+ */
+export function applyDefaultLocale(locale: string, enabled: readonly string[] = []) {
+  const usable = (l: string | null): l is Locale =>
+    !!l && (supportedLocales as readonly string[]).includes(l) && (enabled.length === 0 || enabled.includes(l))
+  const saved = localStorage.getItem(storageKey)
+  const want = usable(saved) ? saved : locale
+  if (!usable(want)) return
+  if (i18n.language !== want) void i18n.changeLanguage(want)
 }
 
 initI18n()

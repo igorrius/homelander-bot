@@ -21,6 +21,8 @@ type CatalogService struct {
 	DefaultLocale string   // the locale whose status name is required; defaults to Locales[0]
 	// HousesChanged runs in the transaction of a house change (the stock's public counts name houses).
 	HousesChanged func(ctx context.Context) error
+	// SiteSaved runs after the site settings are saved (the bot's languages follow them).
+	SiteSaved func(SiteSettings)
 }
 
 func (s *CatalogService) housesChanged(ctx context.Context) error {
@@ -235,13 +237,27 @@ func (s *CatalogService) Statuses(ctx context.Context, includeArchived bool) ([]
 	return s.R.Statuses.List(ctx, includeArchived)
 }
 
-// Site returns the site settings; an unset default locale is the system's.
+// Site returns the site settings; an unset default locale is the system's,
+// and with no languages chosen every language the system speaks is on.
 func (s *CatalogService) Site(ctx context.Context) (SiteSettings, error) {
 	st, err := s.R.Site.Get(ctx)
 	if st.DefaultLocale == "" {
 		st.DefaultLocale = s.defaultLocale()
 	}
+	st.Languages = s.languages(st.Languages, st.DefaultLocale)
 	return st, err
+}
+
+// languages orders the chosen languages as the system does and drops unknown
+// ones; none chosen means all, and the default is always on.
+func (s *CatalogService) languages(chosen []string, def string) []string {
+	out := []string{}
+	for _, l := range s.Locales {
+		if len(chosen) == 0 || slices.Contains(chosen, l) || l == def {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // SaveSite saves the texts, the default locale and the built-in page cards.
@@ -252,18 +268,42 @@ func (s *CatalogService) SaveSite(ctx context.Context, in SiteSettings, actor Ac
 		if !slices.Contains(s.Locales, in.DefaultLocale) {
 			v.add("defaultLocale", "invalid")
 		}
+		langs := in.Languages
+		if langs == nil {
+			cur, err := s.R.Site.Get(ctx)
+			if err != nil {
+				return err
+			}
+			langs = cur.Languages
+		}
+		langs = slices.Clone(langs)
+		slices.Sort(langs)
+		switch {
+		case in.Languages != nil && len(in.Languages) == 0:
+			v.add("languages", "required")
+		case len(slices.Compact(langs)) != len(langs):
+			v.add("languages", "duplicate")
+		case slices.ContainsFunc(langs, func(l string) bool { return !slices.Contains(s.Locales, l) }):
+			v.add("languages", "invalid")
+		case len(langs) > 0 && !slices.Contains(langs, in.DefaultLocale):
+			v.add("defaultLocale", "disabled")
+		}
 		name := s.checkTexts(v, "communityName", in.CommunityName, maxSiteName)
 		welcome := s.checkTexts(v, "welcomeText", in.WelcomeText, maxWelcome)
 		items := s.checkHomeItems(v, in.HomeItems)
 		if err := v.err(); err != nil {
 			return err
 		}
-		out = SiteSettings{CommunityName: name, WelcomeText: welcome, DefaultLocale: in.DefaultLocale, HomeItems: items}
+		out = SiteSettings{CommunityName: name, WelcomeText: welcome, DefaultLocale: in.DefaultLocale,
+			Languages: s.languages(langs, in.DefaultLocale), HomeItems: items}
 		if err := s.R.Site.Save(ctx, out); err != nil {
 			return err
 		}
-		return s.audit(ctx, actor, ActSiteUpdated, SiteTarget, nil)
+		return s.audit(ctx, actor, ActSiteUpdated, SiteTarget, map[string]any{"languages": out.Languages})
 	})
+	if err == nil && s.SiteSaved != nil {
+		s.SiteSaved(out)
+	}
 	return out, err
 }
 

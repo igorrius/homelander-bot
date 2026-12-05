@@ -2,6 +2,10 @@ package mcpserver
 
 import (
 	"context"
+	"slices"
+
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -27,13 +31,14 @@ type (
 		CommunityName domain.LocalizedText `json:"community_name" jsonschema:"per language, e.g. {\"uk\": ..., \"en\": ...}"`
 		WelcomeText   domain.LocalizedText `json:"welcome_text"`
 		DefaultLocale string               `json:"default_locale" jsonschema:"the community's language"`
-		Locales       []string             `json:"locales" jsonschema:"the languages this server speaks"`
+		Languages     []string             `json:"languages" jsonschema:"the languages the community uses: write texts (pages, modules, data) in these; language_enable and language_disable change them"`
+		Locales       []string             `json:"locales" jsonschema:"every language this server speaks"`
 		HomeItems     []homeItemIO         `json:"home_items"`
 	}
 	siteSaveIn struct {
 		CommunityName domain.LocalizedText `json:"community_name,omitempty" jsonschema:"replaces the name in the languages given; other languages stay"`
 		WelcomeText   domain.LocalizedText `json:"welcome_text,omitempty" jsonschema:"replaces the welcome text in the languages given"`
-		DefaultLocale *string              `json:"default_locale,omitempty"`
+		DefaultLocale *string              `json:"default_locale,omitempty" jsonschema:"one of the enabled languages"`
 		HomeItems     *[]homeItemIO        `json:"home_items,omitempty" jsonschema:"the full new list of home page cards, in order"`
 	}
 	statusOut struct {
@@ -67,6 +72,18 @@ type (
 		Code string `json:"code"`
 		Note string `json:"note,omitempty" jsonschema:"why, for the admin, when turning off becomes a proposal (up to 500 characters)"`
 	}
+	languageOut struct {
+		Code    string `json:"code"`
+		Name    string `json:"name" jsonschema:"the language's own name"`
+		Enabled bool   `json:"enabled"`
+		Default bool   `json:"default" jsonschema:"the community's language: people whose language is off get it"`
+	}
+	languageListOut struct {
+		Languages []languageOut `json:"languages"`
+	}
+	languageIn struct {
+		Code string `json:"code" jsonschema:"a language code from language_list, e.g. en"`
+	}
 	moduleSetOut struct {
 		Module   *moduleOut   `json:"module,omitempty"`
 		Proposal *proposalRef `json:"proposal,omitempty" jsonschema:"set when turning a module off: an admin applies it"`
@@ -74,12 +91,53 @@ type (
 )
 
 func toSite(s domain.SiteSettings, locales []string) siteOut {
-	o := siteOut{CommunityName: s.CommunityName, WelcomeText: s.WelcomeText, DefaultLocale: s.DefaultLocale, Locales: locales,
+	o := siteOut{CommunityName: s.CommunityName, WelcomeText: s.WelcomeText, DefaultLocale: s.DefaultLocale, Languages: s.Languages, Locales: locales,
 		HomeItems: make([]homeItemIO, 0, len(s.HomeItems))}
 	for _, h := range s.HomeItems {
 		o.HomeItems = append(o.HomeItems, homeItemIO{h.Key, h.Title})
 	}
 	return o
+}
+
+func toLanguages(st domain.SiteSettings, locales []string) languageListOut {
+	out := languageListOut{Languages: make([]languageOut, 0, len(locales))}
+	for _, l := range locales {
+		out.Languages = append(out.Languages, languageOut{Code: l, Name: languageName(l),
+			Enabled: slices.Contains(st.Languages, l), Default: l == st.DefaultLocale})
+	}
+	return out
+}
+
+// languageName is a language's name in itself ("українська", "English").
+func languageName(code string) string {
+	tag, err := language.Parse(code)
+	if err != nil {
+		return code
+	}
+	if n := display.Self.Name(tag); n != "" {
+		return n
+	}
+	return code
+}
+
+// setLanguage turns one language on or off and saves the site settings.
+func setLanguage(ctx context.Context, d Deps, a domain.Actor, code string, on bool) (languageListOut, error) {
+	st, err := d.Catalog.Site(ctx)
+	if err != nil {
+		return languageListOut{}, err
+	}
+	if !slices.Contains(d.Catalog.Locales, code) {
+		return languageListOut{}, &domain.ValidationError{Fields: map[string]string{"code": "invalid"}}
+	}
+	langs := slices.DeleteFunc(slices.Clone(st.Languages), func(l string) bool { return l == code })
+	if on {
+		langs = append(langs, code)
+	} else if code == st.DefaultLocale {
+		return languageListOut{}, &domain.ValidationError{Fields: map[string]string{"code": "default"}}
+	}
+	st.Languages = langs
+	st, err = d.Catalog.SaveSite(ctx, st, a)
+	return toLanguages(st, d.Catalog.Locales), err
 }
 
 func toStatus(s domain.ResidencyStatus) statusOut {
@@ -128,6 +186,22 @@ func (t tools) addSettings(s *mcp.Server) {
 			}
 			st, err = d.Catalog.SaveSite(ctx, st, a)
 			return toSite(st, d.Catalog.Locales), err
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "language_list", Description: "List the languages this server speaks and which the community uses. Write texts (pages, modules, data, names) only in the enabled ones; texts in a language turned off are kept."},
+		handler(t, func(ctx context.Context, _ domain.Actor, _ noArgs) (languageListOut, error) {
+			st, err := d.Catalog.Site(ctx)
+			return toLanguages(st, d.Catalog.Locales), err
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "language_enable", Description: "Turn a language on: the site's language switcher, the admin panel's forms and the bot offer it again, with every text written in it before."},
+		handler(t, func(ctx context.Context, a domain.Actor, in languageIn) (languageListOut, error) {
+			return setLanguage(ctx, d, a, in.Code, true)
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "language_disable", Description: "Turn a language off: it leaves the site's language switcher (with one language left there is none), the admin panel's forms and the bot; people who chose it get the community's language. Texts in it are kept. The community's language cannot be turned off: change default_locale with site_save first."},
+		handler(t, func(ctx context.Context, a domain.Actor, in languageIn) (languageListOut, error) {
+			return setLanguage(ctx, d, a, in.Code, false)
 		}))
 
 	mcp.AddTool(s, &mcp.Tool{Name: "status_list", Description: "List residency statuses (owner, tenant, …), archived ones too. A resident picks one when registering in a premise."},

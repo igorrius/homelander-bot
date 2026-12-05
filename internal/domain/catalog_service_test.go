@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -80,6 +81,36 @@ func TestSiteValidation(t *testing.T) {
 	got, err := e.catalog.SaveSite(ctx, domain.SiteSettings{DefaultLocale: "en", CommunityName: domain.LocalizedText{"uk": "Дім"}}, actor(adm))
 	if err != nil || got.DefaultLocale != "en" || got.CommunityName["uk"] != "Дім" {
 		t.Errorf("SaveSite = %+v, %v", got, err)
+	}
+}
+
+func TestSiteLanguages(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	adm := e.mkUser("+380500000099", admin)
+	if st, _ := e.catalog.Site(ctx); !slices.Equal(st.Languages, []string{"uk", "en"}) {
+		t.Errorf("default languages = %v", st.Languages)
+	}
+	_, err := e.catalog.SaveSite(ctx, domain.SiteSettings{DefaultLocale: "uk", Languages: []string{}}, actor(adm))
+	wantFields(t, err, map[string]string{"languages": "required"})
+	_, err = e.catalog.SaveSite(ctx, domain.SiteSettings{DefaultLocale: "uk", Languages: []string{"uk", "de"}}, actor(adm))
+	wantFields(t, err, map[string]string{"languages": "invalid"})
+	_, err = e.catalog.SaveSite(ctx, domain.SiteSettings{DefaultLocale: "uk", Languages: []string{"en"}}, actor(adm))
+	wantFields(t, err, map[string]string{"defaultLocale": "disabled"})
+	var saved domain.SiteSettings
+	e.catalog.SiteSaved = func(st domain.SiteSettings) { saved = st }
+	got, err := e.catalog.SaveSite(ctx, domain.SiteSettings{DefaultLocale: "en", Languages: []string{"en"},
+		CommunityName: domain.LocalizedText{"uk": "Дім", "en": "Home"}}, actor(adm))
+	if err != nil || !slices.Equal(got.Languages, []string{"en"}) || got.CommunityName["uk"] != "Дім" || !slices.Equal(saved.Languages, []string{"en"}) {
+		t.Fatalf("SaveSite = %+v, %v (hook got %v)", got, err, saved.Languages)
+	}
+	// Languages left out stay as they are.
+	got, err = e.catalog.SaveSite(ctx, domain.SiteSettings{DefaultLocale: "en"}, actor(adm))
+	if err != nil || !slices.Equal(got.Languages, []string{"en"}) {
+		t.Errorf("kept languages = %v, %v", got.Languages, err)
+	}
+	if st, _ := e.catalog.Site(ctx); !slices.Equal(st.Languages, []string{"en"}) {
+		t.Errorf("stored languages = %v", st.Languages)
 	}
 }
 

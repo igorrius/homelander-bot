@@ -208,6 +208,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `stock_rules_apply` | save a house's rules and make its premises; a [proposal](#proposals) when it would remove premises |
 | `stock_premise_delete`, `stock_entrance_delete` | propose deleting a premise or an empty entrance |
 | `site_get`, `site_save` | read and change the community's name and welcome text per language, its language and the built-in home page's cards |
+| `language_list`, `language_enable`, `language_disable` | see which [languages](guide/site.md#languages) the community uses and turn one on or off; texts in a language turned off are kept, and agents write only the languages that are on |
 | `status_list`, `status_save` | read, create, change and archive residency statuses (owner, tenant…) |
 | `module_list`, `module_enable`, `module_disable` | list the modules (built-in ones, modules built with an agent and their drafts) and turn a built-in one on; turning one off is a [proposal](#proposals) |
 | `module_guide` | how to [build a module](#modules) with the admin: the process, the manifest, events, settings, the host API, limits, an example (also the resource `homelander://guide/module`) |

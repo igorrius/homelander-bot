@@ -145,6 +145,12 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	data := &domain.DataService{R: repos, Now: now, Limits: limits, Locales: config.SupportedLocales, Secret: cfg.AppSecret, Bus: events}
 	stock := &domain.StockService{R: repos, Now: now, Data: data}
 	catalog.HousesChanged = stock.Refresh
+	// The bot and every text it sends speak only the community's languages.
+	if st, err := catalog.Site(ctx); err == nil {
+		tr.SetEnabled(st.Languages, st.DefaultLocale)
+	} else {
+		return fmt.Errorf("site settings: %w", err)
+	}
 	pages := &domain.PageService{R: repos, Now: now, Secret: cfg.AppSecret}
 	modules := &domain.ModuleService{R: repos, Now: now}
 	feed := &domain.FeedService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
@@ -294,6 +300,10 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		}()
 	}
 	pagesSvc.OnRulesChanged = refreshMenu
+	catalog.SiteSaved = func(st domain.SiteSettings) {
+		tr.SetEnabled(st.Languages, st.DefaultLocale)
+		refreshMenu()
+	}
 	modules.Changed = func(code string) {
 		if code == domain.PagesCode || code == domain.PollsCode || code == domain.ProjectsCode {
 			refreshMenu()

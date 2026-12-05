@@ -10,6 +10,10 @@ type SiteSettings struct {
 	CommunityName LocalizedText
 	WelcomeText   LocalizedText
 	DefaultLocale string
+	// Languages are the languages the community uses, in the system's order;
+	// the default locale is one of them. Texts in a language turned off are
+	// kept, so turning it back on loses nothing.
+	Languages []string
 	// HomeItems are the public data items shown as cards on the built-in
 	// page, in order. A key that is not (or no longer) public is skipped there.
 	HomeItems []HomeItem

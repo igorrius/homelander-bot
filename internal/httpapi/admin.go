@@ -705,8 +705,8 @@ func (h handlerCtx) writeSite(w http.ResponseWriter, r *http.Request, st domain.
 		return
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"communityName": st.CommunityName, "welcomeText": st.WelcomeText,
-		"defaultLocale": st.DefaultLocale,
-		"registerUrl":   h.api.Cfg.PublicURL.String() + "/register", "botUrl": h.api.Messenger.BotURL(), "pageUrl": pageURL, "pages": pages,
+		"defaultLocale": st.DefaultLocale, "languages": st.Languages, "availableLanguages": h.api.Catalog.Locales,
+		"registerUrl": h.api.Cfg.PublicURL.String() + "/register", "botUrl": h.api.Messenger.BotURL(), "pageUrl": pageURL, "pages": pages,
 		"publicUrlLocal": h.api.Cfg.PublicURLLocal(),
 		"homeItems":      toHomeItems(st.HomeItems),
 		"build":          map[string]string{"version": buildinfo.Display(), "commit": buildinfo.FullCommit(), "url": buildinfo.Link(), "repoUrl": buildinfo.RepoURL}})
@@ -743,6 +743,7 @@ func (h handlerCtx) saveSite(w http.ResponseWriter, r *http.Request) {
 		CommunityName domain.LocalizedText `json:"communityName"`
 		WelcomeText   domain.LocalizedText `json:"welcomeText"`
 		DefaultLocale string               `json:"defaultLocale"`
+		Languages     *[]string            `json:"languages"`
 		HomeItems     []homeItemDTO        `json:"homeItems"`
 	}
 	if err := decode(r, &in); err != nil {
@@ -753,8 +754,12 @@ func (h handlerCtx) saveSite(w http.ResponseWriter, r *http.Request) {
 	for _, it := range in.HomeItems {
 		items = append(items, domain.HomeItem(it))
 	}
+	var langs []string // nil keeps the languages as they are
+	if in.Languages != nil {
+		langs = append([]string{}, *in.Languages...)
+	}
 	st, err := h.api.Catalog.SaveSite(r.Context(), domain.SiteSettings{CommunityName: in.CommunityName, WelcomeText: in.WelcomeText,
-		DefaultLocale: in.DefaultLocale, HomeItems: items}, h.actor(r))
+		DefaultLocale: in.DefaultLocale, Languages: langs, HomeItems: items}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return

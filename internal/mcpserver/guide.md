@@ -82,7 +82,7 @@ complete for a guest and add the resident details when they arrive.
 ```
 
 - `GET /api/v1/public/data/<key>` — one item in the same shape; `404` when it is missing or not public.
-- Value types: `text`, `localized_text` (`{ "uk": ..., "en": ... }`, either may be missing),
+- Value types: `text`, `localized_text` (`{ "uk": ..., "en": ... }`, by language; any may be missing, write the community's languages),
   `number`, `bool`, `image` (a URL like `/api/v1/assets/<id>`), `url` (an `http(s)` link), `phone`
   (digits, spaces, `+ ( ) -`; link it as `tel:` with the spaces removed), `json`. Table column types:
   `text`, `localized_text`, `number`, `bool`, `image` (URL), `url`, `phone`. An empty cell is missing or `null`.
@@ -240,29 +240,32 @@ The frame does not grow by itself. Post your height to the parent on load and wh
 Heights between 100 and 20000 pixels are accepted. Avoid `height: 100vh` on the body: the frame
 height comes from your content.
 
-## 5. Language: Ukrainian and English
+## 5. Languages
 
-The frame is opened with `?lang=uk` or `?lang=en`; when the visitor switches language in the
-header, the page receives a `homelander:lang` message instead of a reload:
+The community uses the languages listed in `languages` of `site_get` (or `language_list`): by
+default Ukrainian and English, but an admin may leave just one. Write your own texts in each of
+those languages, and only in those.
+
+The frame is opened with `?lang=<code>` (`uk`, `en`, …); when the visitor switches language in the
+header, the page receives a `homelander:lang` message instead of a reload. With one language there
+is no switcher and no message comes.
 
 ```html
 <script>
-  let lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'uk'
+  let lang = new URLSearchParams(location.search).get('lang') || ''
   function pick(text) {
     // localized_text values look like { uk: '...', en: '...' }
-    if (text && typeof text === 'object') return text[lang] || text.uk || text.en || ''
+    if (text && typeof text === 'object') return text[lang] || Object.values(text).find(Boolean) || ''
     return text ?? ''
   }
   window.addEventListener('message', (e) => {
     if (e.source === parent && e.data && e.data.type === 'homelander:lang') {
-      lang = e.data.lang === 'en' ? 'en' : 'uk'
+      lang = e.data.lang || lang
       render() // your function that redraws the texts
     }
   })
 </script>
 ```
-
-Ukrainian is the default; write both languages for your own texts.
 
 ## 6. Several pages
 

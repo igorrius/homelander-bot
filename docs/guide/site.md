@@ -12,8 +12,8 @@ at `/<name>`, and the Markdown [simple pages](modules.md#pages) at `/p/<slug>`. 
 Until you publish your own site, `/` shows the built-in page: the community name, the welcome text,
 a drawn map of the houses, and "Good to know" cards. **Settings → Site → Built-in page** sets:
 
+- the **Community languages** and the site's **Default language** (see [Languages](#languages));
 - **Community name** and **Welcome text**, per language;
-- the site's **Default language**;
 - **Show under the quarter**: public data items to show as cards, with an optional card title and
   order;
 - a live **Preview**.
@@ -23,6 +23,20 @@ a drawn map of the houses, and "Good to know" cards. **Settings → Site → Bui
 
 The header shows **Log in** and **Register** to guests; signed-in people see their premises, **My
 cabinet** and, for admins, **Admin panel**.
+
+## Languages
+
+By default the site, the cabinet, the admin panel and the bot speak Ukrainian and English, and
+everyone picks their own language with the switcher in the header. Under **Community languages**
+you can turn either one off, so only the languages your community needs are used:
+
+- a language turned off leaves the switcher (with one language left there is no switcher at all),
+  the admin forms with text per language, and the bot's menu;
+- people who had chosen it get the **Default language**, which is always on;
+- texts already written in it (names, pages, data, modules) are kept, so you can turn it back on
+  without losing anything;
+- an [AI agent](../mcp.md) writes only the languages that are on, and can turn a language on or off
+  itself (`language_enable`, `language_disable`).
 
 ## Your own site
 

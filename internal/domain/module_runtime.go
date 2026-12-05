@@ -889,7 +889,7 @@ func (r *ModuleRuntime) tellAdmins(ctx context.Context, m InstalledModule, code 
 		if loc == "" && r.DefaultLocale != nil {
 			loc = r.DefaultLocale(ctx)
 		}
-		name := r.I18n.Pick(m.Manifest.Name[loc], m.Manifest.Name["en"], m.Manifest.Name["uk"], m.Code)
+		name := moduleName(m.Manifest.Name, loc, m.Code)
 		text := r.I18n.T(loc, "bot.modules.paused", map[string]any{"Module": name, "Failures": m.Failures, "Error": code}, nil)
 		if _, err := r.Notifier.SendToUser(ctx, u.ID, OutMessage{Text: text}, ModulesOrigin(u.ID)); err != nil {
 			return err

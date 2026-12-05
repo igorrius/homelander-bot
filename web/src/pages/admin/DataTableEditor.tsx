@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { adminAssetUrl, useDeleteDataRow, usePatchDataItem, usePutDataRows, useUploadDataImage } from '../../api/data'
 import { columnTypes, type DataColumn, type DataItem, type DataRow, type DataType, type LocalizedText } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
-import { supportedLocales } from '../../i18n'
 import { useApiErrors } from '../../lib/errors'
+import { useLanguages } from '../../lib/languages'
 import { DataValueView } from './DataValueView'
 
 type DraftColumn = DataColumn & { isNew?: boolean }
@@ -20,6 +20,7 @@ function isEmpty(v: unknown): boolean {
 
 function Cell({ type, label, value, onChange }: { type: DataType; label: string; value: unknown; onChange(v: unknown): void }) {
   const upload = useUploadDataImage()
+  const languages = useLanguages()
   switch (type) {
     case 'bool':
       return <Checkbox aria-label={label} checked={value === true} onChange={(e) => onChange(e.currentTarget.checked)} />
@@ -30,7 +31,7 @@ function Cell({ type, label, value, onChange }: { type: DataType; label: string;
       const v = (value ?? {}) as LocalizedText
       return (
         <Stack gap={2}>
-          {supportedLocales.map((loc) => (
+          {languages.map((loc) => (
             <TextInput key={loc} aria-label={`${label} (${loc})`} size="xs" placeholder={loc} value={v[loc] ?? ''}
               onChange={(e) => onChange({ ...v, [loc]: e.currentTarget.value })} />
           ))}
