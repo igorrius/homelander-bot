@@ -2,10 +2,6 @@ package mcpserver
 
 import (
 	"context"
-	"slices"
-
-	"golang.org/x/text/language"
-	"golang.org/x/text/language/display"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -72,18 +68,6 @@ type (
 		Code string `json:"code"`
 		Note string `json:"note,omitempty" jsonschema:"why, for the admin, when turning off becomes a proposal (up to 500 characters)"`
 	}
-	languageOut struct {
-		Code    string `json:"code"`
-		Name    string `json:"name" jsonschema:"the language's own name"`
-		Enabled bool   `json:"enabled"`
-		Default bool   `json:"default" jsonschema:"the community's language: people whose language is off get it"`
-	}
-	languageListOut struct {
-		Languages []languageOut `json:"languages"`
-	}
-	languageIn struct {
-		Code string `json:"code" jsonschema:"a language code from language_list, e.g. en"`
-	}
 	moduleSetOut struct {
 		Module   *moduleOut   `json:"module,omitempty"`
 		Proposal *proposalRef `json:"proposal,omitempty" jsonschema:"set when turning a module off: an admin applies it"`
@@ -97,47 +81,6 @@ func toSite(s domain.SiteSettings, locales []string) siteOut {
 		o.HomeItems = append(o.HomeItems, homeItemIO{h.Key, h.Title})
 	}
 	return o
-}
-
-func toLanguages(st domain.SiteSettings, locales []string) languageListOut {
-	out := languageListOut{Languages: make([]languageOut, 0, len(locales))}
-	for _, l := range locales {
-		out.Languages = append(out.Languages, languageOut{Code: l, Name: languageName(l),
-			Enabled: slices.Contains(st.Languages, l), Default: l == st.DefaultLocale})
-	}
-	return out
-}
-
-// languageName is a language's name in itself ("українська", "English").
-func languageName(code string) string {
-	tag, err := language.Parse(code)
-	if err != nil {
-		return code
-	}
-	if n := display.Self.Name(tag); n != "" {
-		return n
-	}
-	return code
-}
-
-// setLanguage turns one language on or off and saves the site settings.
-func setLanguage(ctx context.Context, d Deps, a domain.Actor, code string, on bool) (languageListOut, error) {
-	st, err := d.Catalog.Site(ctx)
-	if err != nil {
-		return languageListOut{}, err
-	}
-	if !slices.Contains(d.Catalog.Locales, code) {
-		return languageListOut{}, &domain.ValidationError{Fields: map[string]string{"code": "invalid"}}
-	}
-	langs := slices.DeleteFunc(slices.Clone(st.Languages), func(l string) bool { return l == code })
-	if on {
-		langs = append(langs, code)
-	} else if code == st.DefaultLocale {
-		return languageListOut{}, &domain.ValidationError{Fields: map[string]string{"code": "default"}}
-	}
-	st.Languages = langs
-	st, err = d.Catalog.SaveSite(ctx, st, a)
-	return toLanguages(st, d.Catalog.Locales), err
 }
 
 func toStatus(s domain.ResidencyStatus) statusOut {
@@ -165,7 +108,7 @@ func (t tools) addSettings(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{Name: "site_get", Description: "Read the site settings: the community's name and welcome text per language, the community's language, and the cards of the built-in home page."},
 		handler(t, func(ctx context.Context, _ domain.Actor, _ noArgs) (siteOut, error) {
 			st, err := d.Catalog.Site(ctx)
-			return toSite(st, d.Catalog.Locales), err
+			return toSite(st, d.Catalog.AvailableLocales()), err
 		}))
 
 	mcp.AddTool(s, &mcp.Tool{Name: "site_save", Description: "Change the site settings: only the fields given change (texts per language are merged). The community's name shows in the bot, the cabinet, the site and reports."},
@@ -185,23 +128,7 @@ func (t tools) addSettings(s *mcp.Server) {
 				}
 			}
 			st, err = d.Catalog.SaveSite(ctx, st, a)
-			return toSite(st, d.Catalog.Locales), err
-		}))
-
-	mcp.AddTool(s, &mcp.Tool{Name: "language_list", Description: "List the languages this server speaks and which the community uses. Write texts (pages, modules, data, names) only in the enabled ones; texts in a language turned off are kept."},
-		handler(t, func(ctx context.Context, _ domain.Actor, _ noArgs) (languageListOut, error) {
-			st, err := d.Catalog.Site(ctx)
-			return toLanguages(st, d.Catalog.Locales), err
-		}))
-
-	mcp.AddTool(s, &mcp.Tool{Name: "language_enable", Description: "Turn a language on: the site's language switcher, the admin panel's forms and the bot offer it again, with every text written in it before."},
-		handler(t, func(ctx context.Context, a domain.Actor, in languageIn) (languageListOut, error) {
-			return setLanguage(ctx, d, a, in.Code, true)
-		}))
-
-	mcp.AddTool(s, &mcp.Tool{Name: "language_disable", Description: "Turn a language off: it leaves the site's language switcher (with one language left there is none), the admin panel's forms and the bot; people who chose it get the community's language. Texts in it are kept. The community's language cannot be turned off: change default_locale with site_save first."},
-		handler(t, func(ctx context.Context, a domain.Actor, in languageIn) (languageListOut, error) {
-			return setLanguage(ctx, d, a, in.Code, false)
+			return toSite(st, d.Catalog.AvailableLocales()), err
 		}))
 
 	mcp.AddTool(s, &mcp.Tool{Name: "status_list", Description: "List residency statuses (owner, tenant, …), archived ones too. A resident picks one when registering in a premise."},

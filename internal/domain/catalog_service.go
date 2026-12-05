@@ -15,10 +15,14 @@ import (
 
 // CatalogService manages houses, residency statuses and site settings.
 type CatalogService struct {
-	R             Repos
-	Now           Clock
-	Locales       []string // supported locales
-	DefaultLocale string   // the locale whose status name is required; defaults to Locales[0]
+	R       Repos
+	Now     Clock
+	Locales []string // supported locales
+	// AllLocales, when set, are the supported locales now (with language packs).
+	AllLocales func() []string
+	// LanguageReady says whether a language may be turned on (a language pack only once it is complete).
+	LanguageReady func(ctx context.Context, code string) error
+	DefaultLocale string // the locale whose status name is required; defaults to Locales[0]
 	// HousesChanged runs in the transaction of a house change (the stock's public counts name houses).
 	HousesChanged func(ctx context.Context) error
 	// SiteSaved runs after the site settings are saved (the bot's languages follow them).
@@ -141,10 +145,13 @@ func (s *CatalogService) HouseDetail(ctx context.Context, id int64) (House, Hous
 }
 
 // checkTexts validates per-locale texts: only supported locales, each within max runes.
+// AvailableLocales are the languages the server speaks now.
+func (s *CatalogService) AvailableLocales() []string { return knownLocales(s.Locales, s.AllLocales) }
+
 func (s *CatalogService) checkTexts(v validation, field string, t LocalizedText, maxLen int) LocalizedText {
 	out := LocalizedText{}
 	for loc, text := range t {
-		if !slices.Contains(s.Locales, loc) {
+		if !slices.Contains(s.AvailableLocales(), loc) {
 			v.add(field, "invalid")
 			continue
 		}
@@ -249,11 +256,11 @@ func (s *CatalogService) Site(ctx context.Context) (SiteSettings, error) {
 }
 
 // languages orders the chosen languages as the system does and drops unknown
-// ones; none chosen means all, and the default is always on.
+// ones; none chosen means every shipped one, and the default is always on.
 func (s *CatalogService) languages(chosen []string, def string) []string {
 	out := []string{}
-	for _, l := range s.Locales {
-		if len(chosen) == 0 || slices.Contains(chosen, l) || l == def {
+	for _, l := range s.AvailableLocales() {
+		if (len(chosen) == 0 && slices.Contains(s.Locales, l)) || slices.Contains(chosen, l) || l == def {
 			out = append(out, l)
 		}
 	}
@@ -265,16 +272,16 @@ func (s *CatalogService) SaveSite(ctx context.Context, in SiteSettings, actor Ac
 	var out SiteSettings
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		v := validation{}
-		if !slices.Contains(s.Locales, in.DefaultLocale) {
+		if !slices.Contains(s.AvailableLocales(), in.DefaultLocale) {
 			v.add("defaultLocale", "invalid")
 		}
+		cur, err := s.R.Site.Get(ctx)
+		if err != nil {
+			return err
+		}
 		langs := in.Languages
-		if langs == nil {
-			cur, err := s.R.Site.Get(ctx)
-			if err != nil {
-				return err
-			}
-			langs = cur.Languages
+		if langs == nil { // kept as they are, without a language pack deleted since
+			langs = slices.DeleteFunc(slices.Clone(cur.Languages), func(l string) bool { return !slices.Contains(s.AvailableLocales(), l) })
 		}
 		langs = slices.Clone(langs)
 		slices.Sort(langs)
@@ -283,10 +290,26 @@ func (s *CatalogService) SaveSite(ctx context.Context, in SiteSettings, actor Ac
 			v.add("languages", "required")
 		case len(slices.Compact(langs)) != len(langs):
 			v.add("languages", "duplicate")
-		case slices.ContainsFunc(langs, func(l string) bool { return !slices.Contains(s.Locales, l) }):
+		case slices.ContainsFunc(langs, func(l string) bool { return !slices.Contains(s.AvailableLocales(), l) }):
 			v.add("languages", "invalid")
 		case len(langs) > 0 && !slices.Contains(langs, in.DefaultLocale):
 			v.add("defaultLocale", "disabled")
+		}
+		// A language turned on now must be ready (a language pack: complete).
+		was := s.languages(cur.Languages, cur.DefaultLocale)
+		if s.LanguageReady != nil {
+			for _, l := range append(slices.Clone(langs), in.DefaultLocale) {
+				if slices.Contains(was, l) || !slices.Contains(s.AvailableLocales(), l) {
+					continue
+				}
+				if err := s.LanguageReady(ctx, l); err != nil {
+					var ve *ValidationError
+					if !errors.As(err, &ve) {
+						return err
+					}
+					v.add("languages", "incomplete")
+				}
+			}
 		}
 		name := s.checkTexts(v, "communityName", in.CommunityName, maxSiteName)
 		welcome := s.checkTexts(v, "welcomeText", in.WelcomeText, maxWelcome)

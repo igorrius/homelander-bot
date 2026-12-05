@@ -30,6 +30,9 @@ type Deps struct {
 	Pages       *domain.PageService
 	SimplePages *domain.SimplePageService
 	Catalog     *domain.CatalogService
+	// Languages serves the tools that add and translate languages (nil: only
+	// language_list, language_enable and language_disable).
+	Languages *domain.LanguageService
 	// Stock serves the housing stock tools (nil: none of them).
 	Stock *domain.StockService
 	// Modules serves module_list, module_enable and module_disable (nil: none of them).
@@ -114,6 +117,7 @@ func New(d Deps) http.Handler {
 			t.addStock(s)
 		}
 		t.addSettings(s)
+		t.addLanguages(s)
 		t.addCommunity(s)
 		if d.Health != nil {
 			t.addHealth(s)

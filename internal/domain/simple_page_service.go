@@ -52,13 +52,15 @@ type SimplePageSummary struct {
 
 // SimplePageService runs the Pages module.
 type SimplePageService struct {
-	R             Repos
-	Now           Clock
-	Modules       *ModuleService
-	Data          *DataService
-	Notifier      *Notifier
-	I18n          Translator
-	Locales       []string
+	R        Repos
+	Now      Clock
+	Modules  *ModuleService
+	Data     *DataService
+	Notifier *Notifier
+	I18n     Translator
+	Locales  []string
+	// AllLocales, when set, are the supported locales now (with language packs).
+	AllLocales    func() []string
 	DefaultLocale func(ctx context.Context) string
 	PublicURL     string
 	// OnRulesChanged is called after a change that may change what /rules
@@ -111,7 +113,7 @@ func (s *SimplePageService) merge(v validation, field string, t LocalizedText, i
 		return out
 	}
 	for loc, val := range *in {
-		if !slices.Contains(s.Locales, loc) {
+		if !slices.Contains(knownLocales(s.Locales, s.AllLocales), loc) {
 			v.add(field+"."+loc, "invalid")
 			continue
 		}
@@ -581,7 +583,7 @@ func (s *SimplePageService) Version(ctx context.Context, id int64) (SimplePageVe
 // non-empty one (in the module's locale order). fallback reports whether it
 // is not the requested locale.
 func (s *SimplePageService) PickLocale(ctx context.Context, t LocalizedText, requested, publishLocale string) (text, lang string, fallback bool) {
-	order := append([]string{requested, s.defaultLocale(ctx), publishLocale}, s.Locales...)
+	order := append([]string{requested, s.defaultLocale(ctx), publishLocale}, knownLocales(s.Locales, s.AllLocales)...)
 	for _, l := range order {
 		if l != "" && strings.TrimSpace(t[l]) != "" {
 			return t[l], l, l != requested

@@ -15,14 +15,18 @@ import (
 
 // Bundle holds the loaded messages of every supported locale.
 type Bundle struct {
+	fsys    fs.FS
+	builtin []string
+	def     string
+
+	// The loaded texts: the shipped files and the language packs (SetPacks).
+	mu        sync.RWMutex
 	bundle    *goi18n.Bundle
-	def       string
 	supported []string
 
 	// The community's choice (SetEnabled): the languages people may get and
 	// the one everybody else gets. Unset, every supported locale is on and the
 	// default is the configured one.
-	mu      sync.RWMutex
 	enabled []string
 	site    string
 }
@@ -32,14 +36,46 @@ func New(fsys fs.FS, defaultLocale string, supported []string) (*Bundle, error) 
 	if !slices.Contains(supported, defaultLocale) {
 		return nil, fmt.Errorf("default locale %q is not supported", defaultLocale)
 	}
-	b := goi18n.NewBundle(language.MustParse(defaultLocale))
-	b.RegisterUnmarshalFunc("json", json.Unmarshal)
-	for _, loc := range supported {
-		if _, err := b.LoadMessageFileFS(fsys, loc+".json"); err != nil {
-			return nil, fmt.Errorf("load locale %s: %w", loc, err)
+	b := &Bundle{fsys: fsys, builtin: slices.Clone(supported), def: defaultLocale}
+	if err := b.SetPacks(nil); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// SetPacks loads the shipped texts again with the given language packs (code
+// → a nested JSON file like the shipped ones). A pack for a shipped language
+// is ignored. The community's languages are kept where they still exist.
+func (b *Bundle) SetPacks(packs map[string][]byte) error {
+	nb := goi18n.NewBundle(language.MustParse(b.def))
+	nb.RegisterUnmarshalFunc("json", json.Unmarshal)
+	for _, loc := range b.builtin {
+		if _, err := nb.LoadMessageFileFS(b.fsys, loc+".json"); err != nil {
+			return fmt.Errorf("load locale %s: %w", loc, err)
 		}
 	}
-	return &Bundle{bundle: b, def: defaultLocale, supported: slices.Clone(supported)}, nil
+	supported := slices.Clone(b.builtin)
+	codes := make([]string, 0, len(packs))
+	for code := range packs {
+		if !slices.Contains(b.builtin, code) {
+			codes = append(codes, code)
+		}
+	}
+	slices.Sort(codes)
+	for _, code := range codes {
+		if _, err := nb.ParseMessageFileBytes(packs[code], code+".json"); err != nil {
+			return fmt.Errorf("load language pack %s: %w", code, err)
+		}
+		supported = append(supported, code)
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.bundle, b.supported = nb, supported
+	b.enabled = slices.DeleteFunc(b.enabled, func(l string) bool { return !slices.Contains(supported, l) })
+	if !slices.Contains(b.enabled, b.site) {
+		b.site = ""
+	}
+	return nil
 }
 
 // SetEnabled records the community's languages: Pick answers only with one
@@ -47,7 +83,7 @@ func New(fsys fs.FS, defaultLocale string, supported []string) (*Bundle, error) 
 // enabled list turns every supported locale back on.
 func (b *Bundle) SetEnabled(enabled []string, def string) {
 	var on []string
-	for _, l := range b.supported {
+	for _, l := range b.Supported() {
 		if slices.Contains(enabled, l) {
 			on = append(on, l)
 		}
@@ -60,8 +96,13 @@ func (b *Bundle) SetEnabled(enabled []string, def string) {
 	b.mu.Unlock()
 }
 
-// Supported returns every locale the bundle has texts for.
-func (b *Bundle) Supported() []string { return slices.Clone(b.supported) }
+// Supported returns every locale the bundle has texts for: the shipped ones,
+// then the language packs.
+func (b *Bundle) Supported() []string {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return slices.Clone(b.supported)
+}
 
 // Enabled returns the locales people may get, in the supported order.
 func (b *Bundle) Enabled() []string {
@@ -114,8 +155,11 @@ func (b *Bundle) T(locale, id string, data map[string]any, count any) string {
 	cfg := &goi18n.LocalizeConfig{MessageID: id, TemplateData: data, PluralCount: count}
 	// go-i18n picks one language per localizer and does not fall back per
 	// message, so the default locale is tried on its own.
+	b.mu.RLock()
+	bundle := b.bundle
+	b.mu.RUnlock()
 	for _, l := range []string{b.Pick(locale), b.Default(), b.def} {
-		if s, err := goi18n.NewLocalizer(b.bundle, l).Localize(cfg); err == nil && s != "" {
+		if s, err := goi18n.NewLocalizer(bundle, l).Localize(cfg); err == nil && s != "" {
 			return s
 		}
 	}

@@ -55,6 +55,7 @@ func RegisterAdmin(s *Server, api API) {
 	registerPages(h, routes)
 	registerModules(h, routes)
 	registerBackup(h, routes)
+	registerLanguages(h, routes)
 	registerPremises(h, routes)
 	registerProperty(h, routes)
 	registerCommunityReports(h, routes)
@@ -704,9 +705,24 @@ func (h handlerCtx) writeSite(w http.ResponseWriter, r *http.Request, st domain.
 		h.fail(w, err)
 		return
 	}
+	names := map[string]string{}
+	for _, l := range h.api.Catalog.AvailableLocales() {
+		names[l] = domain.LanguageName(l)
+	}
+	if h.api.Languages != nil {
+		list, err := h.api.Languages.Languages(r.Context())
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		for _, l := range list {
+			names[l.Code] = l.Name
+		}
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"communityName": st.CommunityName, "welcomeText": st.WelcomeText,
-		"defaultLocale": st.DefaultLocale, "languages": st.Languages, "availableLanguages": h.api.Catalog.Locales,
-		"registerUrl": h.api.Cfg.PublicURL.String() + "/register", "botUrl": h.api.Messenger.BotURL(), "pageUrl": pageURL, "pages": pages,
+		"defaultLocale": st.DefaultLocale, "languages": st.Languages, "availableLanguages": h.api.Catalog.AvailableLocales(),
+		"languageNames": names,
+		"registerUrl":   h.api.Cfg.PublicURL.String() + "/register", "botUrl": h.api.Messenger.BotURL(), "pageUrl": pageURL, "pages": pages,
 		"publicUrlLocal": h.api.Cfg.PublicURLLocal(),
 		"homeItems":      toHomeItems(st.HomeItems),
 		"build":          map[string]string{"version": buildinfo.Display(), "commit": buildinfo.FullCommit(), "url": buildinfo.Link(), "repoUrl": buildinfo.RepoURL}})

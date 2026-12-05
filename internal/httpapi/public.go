@@ -40,6 +40,8 @@ type API struct {
 	// Reports draws reports; one per server.
 	Reports ReportRenderer
 	MCPAuth *domain.McpAuthService
+	// Languages are the language packs; nil serves none of them.
+	Languages *domain.LanguageService
 	// Proposals are the changes agents asked for; nil serves none of it.
 	Proposals *domain.ProposalService
 	// Runtime runs the modules agents build; nil serves none of their pages.
@@ -81,6 +83,7 @@ func RegisterPublic(s *Server, api API) {
 	h := handlerCtx{s, api}
 	m := s.API()
 	m.HandleFunc("GET /api/v1/site", h.site)
+	m.HandleFunc("GET /api/v1/i18n/{code}", h.languageTexts)
 	registerHooks(h)
 	registerExt(h)
 	m.HandleFunc("GET /api/v1/register/options", h.registerOptions)

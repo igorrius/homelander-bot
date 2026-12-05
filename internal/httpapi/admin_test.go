@@ -27,6 +27,8 @@ func TestAdminRoutesRequireAdmin(t *testing.T) {
 		{"GET", "/api/v1/admin/site"}, {"PUT", "/api/v1/admin/site"}, {"GET", "/api/v1/admin/audit"},
 		{"GET", "/api/v1/admin/proposals"}, {"GET", "/api/v1/admin/proposals/1"}, {"POST", "/api/v1/admin/proposals/1/apply"},
 		{"POST", "/api/v1/admin/proposals/1/reject"},
+		{"GET", "/api/v1/admin/languages"}, {"POST", "/api/v1/admin/languages"}, {"GET", "/api/v1/admin/languages/pl/file"},
+		{"PUT", "/api/v1/admin/languages/pl/file"}, {"DELETE", "/api/v1/admin/languages/pl"},
 	}
 	for _, rt := range routes {
 		if r := e.do(rt[0], rt[1], "{}", "", ""); r.Code != 401 {

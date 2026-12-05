@@ -17,3 +17,16 @@ func Dist() fs.FS {
 	}
 	return sub
 }
+
+//go:embed src/locales/*.json
+var locales embed.FS
+
+// Locales returns the site's texts, <locale>.json per language, for
+// translating the site into a language pack.
+func Locales() fs.FS {
+	sub, err := fs.Sub(locales, "src/locales")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}

@@ -98,7 +98,7 @@ func (b *Bot) handleRules(ctx context.Context, m *gotgbot.Message, chatID, threa
 // setGroupMenu offers /rules in groups while there is a default rules page,
 // and removes the group menu otherwise.
 func (b *Bot) setGroupMenu(rules bool) error {
-	langs := append([]string{""}, b.locales...)
+	langs := append([]string{""}, b.tr.Supported()...)
 	for _, lang := range langs {
 		var err error
 		if rules && (lang == "" || slices.Contains(b.tr.Enabled(), lang)) {

@@ -138,19 +138,43 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	notifier := &domain.Notifier{R: repos, Now: now, I18n: tr, DefaultLocale: siteLocale}
 	users := &domain.UserService{R: repos, Now: now, Limits: limits, Region: cfg.DefaultPhoneRegion,
-		PendingCap: pendingCap, Locales: config.SupportedLocales,
+		PendingCap: pendingCap, Locales: config.SupportedLocales, AllLocales: tr.Supported,
 		Secret: cfg.AppSecret, Notifier: notifier, I18n: tr, PublicURL: cfg.PublicURL.String(), DefaultLocale: siteLocale}
 	labels := &domain.LabelService{R: repos, Now: now}
-	catalog := &domain.CatalogService{R: repos, Now: now, Locales: config.SupportedLocales, DefaultLocale: cfg.DefaultLocale}
-	data := &domain.DataService{R: repos, Now: now, Limits: limits, Locales: config.SupportedLocales, Secret: cfg.AppSecret, Bus: events}
+	catalog := &domain.CatalogService{R: repos, Now: now, Locales: config.SupportedLocales, DefaultLocale: cfg.DefaultLocale, AllLocales: tr.Supported}
+	data := &domain.DataService{R: repos, Now: now, Limits: limits, Locales: config.SupportedLocales, AllLocales: tr.Supported, Secret: cfg.AppSecret, Bus: events}
+	// Languages added as packs (#214): their bot texts load next to the shipped ones.
+	sources, err := domain.LoadLanguageSources(locales.FS, web.Locales(), config.SupportedLocales, "en")
+	if err != nil {
+		return fmt.Errorf("language sources: %w", err)
+	}
+	languages := &domain.LanguageService{R: repos, Now: now, Sources: sources, Builtin: config.SupportedLocales, Reference: "en",
+		Enabled: func(ctx context.Context) ([]string, error) {
+			st, err := catalog.Site(ctx)
+			return st.Languages, err
+		}}
+	loadPacks := func(ctx context.Context) error {
+		files, err := languages.BotFiles(ctx)
+		if err != nil {
+			return err
+		}
+		if err := tr.SetPacks(files); err != nil {
+			return err
+		}
+		st, err := catalog.Site(ctx)
+		if err != nil {
+			return err
+		}
+		tr.SetEnabled(st.Languages, st.DefaultLocale)
+		return nil
+	}
+	if err := loadPacks(ctx); err != nil {
+		return fmt.Errorf("language packs: %w", err)
+	}
+	languages.Changed = loadPacks
+	catalog.LanguageReady = languages.Ready
 	stock := &domain.StockService{R: repos, Now: now, Data: data}
 	catalog.HousesChanged = stock.Refresh
-	// The bot and every text it sends speak only the community's languages.
-	if st, err := catalog.Site(ctx); err == nil {
-		tr.SetEnabled(st.Languages, st.DefaultLocale)
-	} else {
-		return fmt.Errorf("site settings: %w", err)
-	}
 	pages := &domain.PageService{R: repos, Now: now, Secret: cfg.AppSecret}
 	modules := &domain.ModuleService{R: repos, Now: now}
 	feed := &domain.FeedService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
@@ -158,7 +182,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	penalties := &domain.PenaltyService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Data: data}
 	pagesSvc := &domain.SimplePageService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
-		Locales: config.SupportedLocales, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
+		Locales: config.SupportedLocales, AllLocales: tr.Supported, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	polls := &domain.PollService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	documents := docstore.New(cfg.DocumentsDir)
@@ -304,6 +328,13 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		tr.SetEnabled(st.Languages, st.DefaultLocale)
 		refreshMenu()
 	}
+	languages.Changed = func(ctx context.Context) error {
+		if err := loadPacks(ctx); err != nil {
+			return err
+		}
+		refreshMenu()
+		return nil
+	}
 	modules.Changed = func(code string) {
 		if code == domain.PagesCode || code == domain.PollsCode || code == domain.ProjectsCode {
 			refreshMenu()
@@ -337,9 +368,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	proposals := &domain.ProposalService{R: repos, Now: now, Kinds: domain.MergeKinds(domain.DataProposalKinds(data, tr), domain.StockProposalKinds(stock, tr),
 		domain.ModuleProposalKinds(modules, tr), domain.ChatProposalKinds(chats, labels, tr),
-		domain.InstalledModuleProposalKinds(moduleRuntime, tr)), Notifier: notifier,
+		domain.InstalledModuleProposalKinds(moduleRuntime, tr), domain.LanguageProposalKinds(languages, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
-	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
+	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Languages: languages, Data: data, Pages: pages, Auth: auth, Chats: chats, Labels: labels,
 		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects,
 		CommunityReports: communityReports, ReportCards: reportCards,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
@@ -352,7 +383,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	httpapi.RegisterCabinet(server, api)
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Modules: modules, Runtime: moduleRuntime,
-		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Penalties: penalties, Projects: projects, Pages: pages, SimplePages: pagesSvc, Catalog: catalog,
+		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Penalties: penalties, Projects: projects, Pages: pages, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
 		Health: tel, Meter: tel.Meter("homelander/mcp")}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))
