@@ -129,7 +129,7 @@ func (r *ModuleRuntime) scheduleOne(ctx context.Context, m InstalledModule, even
 	return fired, err
 }
 
-// ActModuleRunNow: an admin ran a schedule event of a module by hand.
+// ActModuleRunNow is the audit action of an admin running a schedule event of a module by hand.
 const ActModuleRunNow = "module.run_now"
 
 // ScheduleEvents returns the schedule events of m that can run now, with
