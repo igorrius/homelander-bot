@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
@@ -129,29 +130,29 @@ func (run *moduleRun) buttons(raw [][]moduleButton) ([][]LinkButton, error) {
 }
 
 // msgSend posts to a chat or forum topic an admin chose in the module's
-// settings, through the outbox. In shadow mode it goes to every admin
-// privately instead, saying where it would have gone.
+// settings (a destination setting), or to every accepted chat and topic
+// carrying a label an admin chose (a label setting), through the outbox. In
+// shadow mode it goes to every admin privately instead, saying where it would
+// have gone. It returns a ref msg.delete takes back.
 func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
 	if !run.mod.Manifest.Messages.Send {
 		return nil, modrt.Refuse("forbidden", "the manifest does not let the module send messages (messages.send)")
 	}
 	var (
-		dest, text string
-		opts       struct {
+		text string
+		opts struct {
 			Buttons [][]moduleButton `json:"buttons"`
 		}
 	)
-	if err := arg(args, 0, &dest); err != nil {
-		return nil, err
-	}
 	if err := arg(args, 1, &text); err != nil {
 		return nil, err
 	}
 	if err := arg(args, 2, &opts); err != nil {
 		return nil, err
 	}
-	if !run.destinations()[dest] {
-		return nil, modrt.Refuse("forbidden", "%q is not a destination an admin chose in the module's settings", dest)
+	dest, label, err := run.msgTarget(args)
+	if err != nil {
+		return nil, err
 	}
 	if strings.TrimSpace(text) == "" || utf8.RuneCountInString(text) > moduleMsgMaxText {
 		return nil, modrt.Refuse("invalid", "a message has 1 to %d characters", moduleMsgMaxText)
@@ -163,48 +164,233 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 	if run.sent >= moduleMsgPerRun {
 		return nil, modrt.Refuse("limit", "at most %d messages per event", moduleMsgPerRun)
 	}
-	chat, topic, _ := parseDestination(dest)
 	n := run.rt.Notifier
 	if n == nil {
 		return nil, modrt.Refuse("unavailable", "messages are not available on this server")
 	}
-	title, err := n.placeOf(ctx, chat, topic)
-	if errors.Is(err, ErrChatNotAccepted) || errors.Is(err, ErrNotFound) {
-		return nil, modrt.Refuse("not_accepted", "the chat of %s is not accepted, muted or gone", dest)
-	}
-	if err != nil {
-		return nil, err
+	var (
+		title       string
+		chat, topic int64
+		places      []ChatPlace
+	)
+	if label != 0 {
+		ps, err := n.LabelPlaces(ctx, []int64{label})
+		if err != nil {
+			return nil, err
+		}
+		var titles []string
+		for _, p := range ps {
+			if p.User == 0 { // chats and topics only: modules never reach people
+				places = append(places, p)
+				titles = append(titles, p.Title)
+			}
+		}
+		title = strings.Join(titles, ", ")
+	} else {
+		chat, topic, _ = parseDestination(dest)
+		title, err = n.placeOf(ctx, chat, topic)
+		if errors.Is(err, ErrChatNotAccepted) || errors.Is(err, ErrNotFound) {
+			return nil, modrt.Refuse("not_accepted", "the chat of %s is not accepted, muted or gone", dest)
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	run.sent++
 	if run.test != nil {
-		return ok(map[string]any{"queued": 1, "shadow": run.mod.Shadow, "test": true})
+		queued := 1
+		if label != 0 {
+			queued = len(places)
+		}
+		run.testRefs++
+		return ok(map[string]any{"queued": queued, "shadow": run.mod.Shadow, "test": true, "ref": fmt.Sprintf("test.%d", run.testRefs)})
+	}
+	if label != 0 && len(places) == 0 {
+		return ok(map[string]any{"queued": 0, "shadow": run.mod.Shadow, "ref": ""})
 	}
 	if !run.rt.sendRate.take(run.mod.Code, run.rt.Now(), 1) {
 		return nil, modrt.Refuse("limit", "at most %d messages an hour", moduleMsgPerHour)
 	}
 	m := OutMessage{Text: text, Keyboard: kb}
-	if !run.mod.Shadow {
-		if _, err := n.SendToPlace(ctx, chat, topic, m, ModuleOrigin(run.mod.Code)); err != nil {
-			return nil, err
+	var ids []int64
+	if run.mod.Shadow {
+		ids, err = run.rt.shadowSend(ctx, run.mod, title, m)
+	} else if label != 0 {
+		for _, p := range places {
+			id, err := n.QueueAt(ctx, p, m, ModuleOrigin(run.mod.Code))
+			if err != nil {
+				return nil, err
+			}
+			ids = append(ids, id)
 		}
-		return ok(map[string]any{"queued": 1, "shadow": false})
+	} else {
+		var id int64
+		id, err = n.SendToPlace(ctx, chat, topic, m, ModuleOrigin(run.mod.Code))
+		ids = []int64{id}
 	}
-	sent, err := run.rt.shadowSend(ctx, run.mod, title, m)
 	if err != nil {
 		return nil, err
 	}
-	return ok(map[string]any{"queued": sent, "shadow": true})
+	return ok(map[string]any{"queued": len(ids), "shadow": run.mod.Shadow, "ref": msgRef(ids)})
+}
+
+// msgTarget reads msg.send's first argument: a destination setting's value
+// ("chat:<id>…") or a label setting's value (a label id).
+func (run *moduleRun) msgTarget(args []json.RawMessage) (string, int64, error) {
+	var raw json.RawMessage
+	if err := arg(args, 0, &raw); err != nil {
+		return "", 0, err
+	}
+	var label int64
+	if json.Unmarshal(raw, &label) == nil && label > 0 {
+		if !run.labels()[label] {
+			return "", 0, modrt.Refuse("forbidden", "label %d is not a label an admin chose in the module's settings", label)
+		}
+		return "", label, nil
+	}
+	var dest string
+	if len(raw) == 0 {
+		raw = json.RawMessage(`""`)
+	}
+	if err := json.Unmarshal(raw, &dest); err != nil {
+		return "", 0, modrt.Refuse("invalid", "argument 1 is a destination or label setting's value")
+	}
+	if !run.destinations()[dest] {
+		return "", 0, modrt.Refuse("forbidden", "%q is not a destination an admin chose in the module's settings", dest)
+	}
+	return dest, 0, nil
+}
+
+// labels are the values of the module's label settings: the labels msg.send
+// may post to.
+func (run *moduleRun) labels() map[int64]bool {
+	out := map[int64]bool{}
+	norm, err := run.mod.Manifest.Settings.Normalize(run.mod.Settings)
+	if err != nil {
+		return out
+	}
+	var s map[string]json.RawMessage
+	_ = json.Unmarshal(norm, &s)
+	for _, f := range run.mod.Manifest.Settings.Fields {
+		var v int64
+		if f.Type == SettingLabel && json.Unmarshal(s[f.Key], &v) == nil && v > 0 {
+			out[v] = true
+		}
+	}
+	return out
+}
+
+// msgRef names the outbox rows of one msg.send: "o<id>.<id>…".
+func msgRef(ids []int64) string {
+	if len(ids) == 0 {
+		return ""
+	}
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = strconv.FormatInt(id, 10)
+	}
+	return "o" + strings.Join(parts, ".")
+}
+
+// parseMsgRef reads a ref of msgRef; false when it is not one.
+func parseMsgRef(ref string) ([]int64, bool) {
+	rest, found := strings.CutPrefix(ref, "o")
+	if !found || rest == "" {
+		return nil, false
+	}
+	parts := strings.Split(rest, ".")
+	if len(parts) > 100 {
+		return nil, false
+	}
+	ids := make([]int64, 0, len(parts))
+	for _, p := range parts {
+		id, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || id <= 0 {
+			return nil, false
+		}
+		ids = append(ids, id)
+	}
+	return ids, true
+}
+
+// msgDelete deletes what one msg.send of the module posted, by its ref: a
+// message not sent yet is not sent; a sent one is deleted through the outbox
+// (Telegram lets a bot delete its messages for 48 hours). A ref of another
+// module, or one the outbox no longer knows (after 30 days), does nothing.
+func (run *moduleRun) msgDelete(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
+	if !run.mod.Manifest.Messages.Send {
+		return nil, modrt.Refuse("forbidden", "the manifest does not let the module send messages (messages.send)")
+	}
+	var ref string
+	if err := arg(args, 0, &ref); err != nil {
+		return nil, err
+	}
+	if run.deleted >= moduleMsgPerRun {
+		return nil, modrt.Refuse("limit", "at most %d deletions per event", moduleMsgPerRun)
+	}
+	if ref == "" {
+		return ok(map[string]any{"deleted": 0})
+	}
+	if run.test != nil {
+		if !strings.HasPrefix(ref, "test.") {
+			if _, valid := parseMsgRef(ref); !valid {
+				return nil, modrt.Refuse("invalid", "%q is not a ref msg.send returned", ref)
+			}
+		}
+		run.deleted++
+		return ok(map[string]any{"deleted": 1, "test": true})
+	}
+	ids, valid := parseMsgRef(ref)
+	if !valid {
+		return nil, modrt.Refuse("invalid", "%q is not a ref msg.send returned", ref)
+	}
+	n := run.rt.Notifier
+	if n == nil {
+		return nil, modrt.Refuse("unavailable", "messages are not available on this server")
+	}
+	run.deleted++
+	done := 0
+	for _, id := range ids {
+		it, err := run.rt.R.Outbox.Get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if it.Origin != ModuleOrigin(run.mod.Code) || it.Msg.DeleteOf != 0 || it.Msg.Edit != "" || it.Msg.Unpin != "" {
+			continue
+		}
+		switch it.State {
+		case OutboxPending:
+			it.State, it.LastError = OutboxFailed, "deleted by the module before it was sent"
+			if err := run.rt.R.Outbox.Update(ctx, &it); err != nil {
+				return nil, err
+			}
+			done++
+		case OutboxSent:
+			if it.MessageID == "" {
+				continue
+			}
+			if _, err := n.add(ctx, destination{it.Messenger, it.To, 0}, OutMessage{DeleteOf: it.ID},
+				ModuleOrigin(run.mod.Code), nil, nil); err != nil {
+				return nil, err
+			}
+			done++
+		}
+	}
+	return ok(map[string]any{"deleted": done})
 }
 
 // shadowSend gives a module's message to every active admin privately,
 // headed with the module and where it would have gone.
-func (r *ModuleRuntime) shadowSend(ctx context.Context, mod InstalledModule, place string, m OutMessage) (int, error) {
+func (r *ModuleRuntime) shadowSend(ctx context.Context, mod InstalledModule, place string, m OutMessage) ([]int64, error) {
 	active, yes := StatusActive, true
 	admins, _, err := r.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	sent := 0
+	var sent []int64
 	for _, u := range admins {
 		loc := u.Locale
 		if loc == "" && r.DefaultLocale != nil {
@@ -220,12 +406,12 @@ func (r *ModuleRuntime) shadowSend(ctx context.Context, mod InstalledModule, pla
 		if utf8.RuneCountInString(out.Text) > 4096 {
 			out.Text = string([]rune(out.Text)[:4095]) + "…"
 		}
-		ok, err := r.Notifier.SendToUser(ctx, u.ID, out, ModuleOrigin(mod.Code))
+		id, err := r.Notifier.SendToUserID(ctx, u.ID, out, ModuleOrigin(mod.Code))
 		if err != nil {
 			return sent, err
 		}
-		if ok {
-			sent++
+		if id != 0 {
+			sent = append(sent, id)
 		}
 	}
 	return sent, nil

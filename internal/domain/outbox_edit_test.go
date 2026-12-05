@@ -81,3 +81,35 @@ func TestNotifierEdit(t *testing.T) {
 		t.Fatalf("queued = %+v", p)
 	}
 }
+
+func TestOutboxDeleteRow(t *testing.T) {
+	c := newChatEnv(t)
+	w := c.worker()
+	sent := c.enqueueMsg(superGroup, "9", "module:power", domain.OutMessage{Text: "today"})
+	c.drain(w)
+	got, err := c.r.Outbox.Get(ctx, sent.ID)
+	if err != nil || got.State != domain.OutboxSent || got.MessageID != "1" {
+		t.Fatalf("sent row = %+v, %v", got, err)
+	}
+	c.enqueueMsg(superGroup, "9", "module:power", domain.OutMessage{DeleteOf: sent.ID})
+	// A row that sent nothing leaves nothing to delete.
+	failed := c.enqueueMsg(superGroup, "9", "module:power", domain.OutMessage{Text: "x"})
+	failed.State = domain.OutboxFailed
+	c.must(c.r.Outbox.Update(ctx, &failed))
+	c.enqueueMsg(superGroup, "9", "module:power", domain.OutMessage{DeleteOf: failed.ID})
+	c.drain(w)
+	d := c.msgr.deletes
+	if len(d) != 1 || d[0].MessageID != "1" || d[0].To != (domain.Destination{ChatID: superGroup, ThreadID: "9"}) {
+		t.Fatalf("deletes = %+v", d)
+	}
+	if len(c.msgr.sends) != 1 || len(c.pending()) != 0 {
+		t.Fatalf("sends = %+v, pending = %+v", c.msgr.sends, c.pending())
+	}
+	// Too old to delete: the row fails, nothing is retried.
+	c.msgr.deleteErrs = []error{&domain.SendError{Kind: domain.SendPermanent, Err: errors.New("message can't be deleted")}}
+	row := c.enqueueMsg(superGroup, "9", "module:power", domain.OutMessage{DeleteOf: sent.ID})
+	c.drain(w)
+	if got, err := c.r.Outbox.Get(ctx, row.ID); err != nil || got.State != domain.OutboxFailed {
+		t.Fatalf("refused delete = %+v, %v", got, err)
+	}
+}

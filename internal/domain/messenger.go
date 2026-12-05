@@ -34,6 +34,13 @@ type MediaEditor interface {
 	EditMedia(ctx context.Context, to Destination, messageID string, m OutMessage) error
 }
 
+// SentDeleter is a Messenger that can delete a message it sent; nil also when
+// the message is already gone, a *SendError otherwise (SendPermanent when it
+// may not be deleted any more).
+type SentDeleter interface {
+	DeleteSent(ctx context.Context, to Destination, messageID string) error
+}
+
 // Pinner is a Messenger that can pin a message it sent earlier, without a
 // notification; a *SendError when it cannot.
 type Pinner interface {

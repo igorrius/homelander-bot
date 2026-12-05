@@ -300,13 +300,18 @@ func (n *Notifier) SendPrivate(ctx context.Context, messenger, chatID string, m 
 
 // SendToUser queues m for the user's linked messenger account; false when there is none.
 func (n *Notifier) SendToUser(ctx context.Context, userID int64, m OutMessage, origin string) (bool, error) {
+	id, err := n.SendToUserID(ctx, userID, m, origin)
+	return id != 0, err
+}
+
+// SendToUserID is SendToUser returning the queued row's id (0: none).
+func (n *Notifier) SendToUserID(ctx context.Context, userID int64, m OutMessage, origin string) (int64, error) {
 	chans, err := n.R.Channels.ListByUser(ctx, userID)
 	if err != nil || len(chans) == 0 {
-		return false, err
+		return 0, err
 	}
 	c := chans[0]
-	_, err = n.add(ctx, destination{c.Type, Destination{ChatID: c.ChatID}, userID}, m, origin, nil, &userID)
-	return err == nil, err
+	return n.add(ctx, destination{c.Type, Destination{ChatID: c.ChatID}, userID}, m, origin, nil, &userID)
 }
 
 // Edit queues an edit of a message the bot sent at to (its messenger id).

@@ -165,6 +165,9 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 	if it.Msg.Edit != "" {
 		return w.deliverEdit(ctx, it, now)
 	}
+	if it.Msg.DeleteOf != 0 {
+		return w.deliverDelete(ctx, it, now)
+	}
 	return w.deliverSend(ctx, it, now)
 }
 
@@ -197,6 +200,7 @@ func (w *OutboxWorker) deliverSend(ctx context.Context, it OutboxItem, now time.
 		}
 	}
 	if sent.ID != "" && (err == nil || (errors.As(err, &se) && se.Kind == SendSentWarning)) {
+		it.MessageID = sent.ID
 		w.sent(ctx, it, sent)
 	}
 	return w.settle(ctx, it, err, now)
@@ -217,6 +221,29 @@ func (w *OutboxWorker) sent(ctx context.Context, it OutboxItem, sent SentMessage
 			}
 		}
 	}
+}
+
+// deliverDelete deletes the message an earlier row sent. Rows of one chat go
+// out in order, so that row is done by now; when it sent nothing (it failed,
+// or it is gone from the outbox) there is nothing to delete. Like an edit it
+// is not skipped in a muted chat.
+func (w *OutboxWorker) deliverDelete(ctx context.Context, it OutboxItem, now time.Time) error {
+	of, err := w.R.Outbox.Get(ctx, it.Msg.DeleteOf)
+	if errors.Is(err, ErrNotFound) || (err == nil && of.MessageID == "") {
+		return w.settle(ctx, it, nil, now)
+	}
+	if err != nil {
+		return err
+	}
+	m, err := w.Messengers.Get(it.Messenger)
+	if err == nil {
+		if d, ok := m.(SentDeleter); ok {
+			err = d.DeleteSent(ctx, of.To, of.MessageID)
+		} else {
+			err = &SendError{Kind: SendPermanent, Err: errors.New("this messenger cannot delete messages")}
+		}
+	}
+	return w.settle(ctx, it, err, now)
 }
 
 // deliverEdit edits a message the bot sent. Like unpinning, it is not
