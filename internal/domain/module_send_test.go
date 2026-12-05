@@ -32,7 +32,7 @@ export function on_event(e) {
 }`
 
 type hookCall struct {
-	path, method, body, delivery, ts, sig, forged, auth string
+	path, method, body, delivery, ts, sig, auth string
 }
 
 func TestModuleHTTPSend(t *testing.T) {
