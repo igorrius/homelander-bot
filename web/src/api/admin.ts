@@ -40,8 +40,13 @@ export function queryString(q: object): string {
 
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) })
 
+/** How often the admin summary (the menu badges) is refreshed, in ms. */
+export const summaryEvery = 30_000
+
 export function useSummary() {
-  return useQuery({ queryKey: qka.summary, queryFn: () => api<Summary>('/admin/summary') })
+  // The menu badges read it, and things arrive while the panel stays open (an agent's proposal, a new
+  // application), so it is asked again every half minute while the tab is visible.
+  return useQuery({ queryKey: qka.summary, queryFn: () => api<Summary>('/admin/summary'), refetchInterval: summaryEvery })
 }
 
 export function useUsers(q: UserQuery) {
