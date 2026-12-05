@@ -39,6 +39,9 @@ func TestAppealsAPI(t *testing.T) {
 	if r.Code != 200 || total != 2 || r.json()["open"] != float64(1) || len(list) != 2 {
 		t.Fatalf("list = %d %s", r.Code, r.Body)
 	}
+	if v := p.do("GET", "/api/v1/admin/summary", nil, p.tok, "").json(); v["openAppeals"] != float64(1) {
+		t.Errorf("summary openAppeals = %v", v["openAppeals"])
+	}
 	first := list[0].(map[string]any)
 	ap, _ := first["appeal"].(map[string]any)
 	pen, _ := first["penalty"].(map[string]any)

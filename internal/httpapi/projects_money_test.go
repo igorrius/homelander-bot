@@ -207,6 +207,10 @@ func TestContributionQueueAndSearch(t *testing.T) {
 		if r.Code != 200 || r.json()["canConfirm"] != true || len(r.json()["items"].([]any)) != n {
 			t.Errorf("admin queue = %d %s, want %d items", r.Code, r.Body, n)
 		}
+		// The admin menu's badge counts the same queue.
+		if v := rg.do("GET", "/api/v1/admin/summary", nil, rg.admin, "").json(); v["pendingContributions"] != float64(n) {
+			t.Errorf("summary pendingContributions = %v, want %d", v["pendingContributions"], n)
+		}
 	}
 	// The project has Money members: the queue is theirs; the admin sees it on the project's page only. The
 	// cabinet has no To confirm for an admin outside the team.

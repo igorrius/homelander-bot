@@ -32,6 +32,11 @@ The panel lives at `/admin`. The side menu has four groups:
 | **Community** | **Houses**, **Housing stock**, **Chats**, and the pages of modules that are on: **Property**, **Feed**, **Polls**, **Projects**, **Penalties**, **Pages** |
 | **Settings** | **Site**, **Data**, **Modules**, **Notifications**, **Personal data**, **Backups**, **Residency statuses**, **Audit log** |
 
+A number next to a menu item says how many things wait for you there: applications, new chats,
+property records to check, changes AI agents proposed (**Agents' proposals**), open penalty appeals and
+project contributions to confirm. The numbers refresh by themselves every half minute. On a phone,
+where the menu is folded away, a red dot on the menu button says something inside waits.
+
 The user menu (top right) switches the theme and the language, opens the site and logs you out.
 Its last line, "Powered by Homelander", links to the project on GitHub. When a newer release exists,
 the version under the title (on phones, at the bottom of the side menu) shows "v0.x.y available".

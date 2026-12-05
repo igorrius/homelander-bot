@@ -297,6 +297,10 @@ export interface Summary {
   pendingProperty?: number
   /** Changes AI agents proposed that wait for an admin. */
   pendingProposals?: number
+  /** Appeals against penalties that wait for a decision (0 while the penalties module is off). */
+  openAppeals?: number
+  /** Project contributions this admin may confirm (0 while the projects module is off). */
+  pendingContributions?: number
 }
 
 export type ChatState = 'new' | 'accepted' | 'left'

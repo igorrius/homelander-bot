@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes, publicRoutes, resident } from '../../test/fixtures'
+import { adminRoutes, penaltiesModule, publicRoutes, resident } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
 describe('AdminLayout', () => {
@@ -50,6 +50,31 @@ describe('AdminLayout', () => {
     const link = await screen.findByRole('link', { name: new RegExp(uk.admin.nav.chats) })
     expect(await within(link).findByText('2')).toBeInTheDocument()
     expect(link).toHaveAttribute('href', '/admin/chats')
+  })
+
+  it('shows badges for proposals, open appeals and contributions to confirm', async () => {
+    mockApi({
+      ...adminRoutes,
+      'GET /admin/modules': { body: [penaltiesModule({ enabled: true }), { ...penaltiesModule({ enabled: true }), code: 'projects' }] },
+      'GET /admin/summary': { body: { pendingApplications: 0, pendingProposals: 4, openAppeals: 5, pendingContributions: 6 } },
+    })
+    renderApp('/admin')
+    for (const [name, n] of [[uk.admin.nav.proposals, '4'], [uk.admin.nav.penalties, '5'], [uk.admin.nav.projects, '6']]) {
+      const link = await screen.findByRole('link', { name: new RegExp(name) })
+      expect(await within(link).findByText(n)).toBeInTheDocument()
+    }
+  })
+
+  it('marks the folded phone menu when something waits', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/summary': { body: { pendingApplications: 0, pendingProposals: 1 } } })
+    renderApp('/admin')
+    await waitFor(() => expect(screen.getByTestId('menu-waiting')).toHaveAttribute('data-waiting', 'true'))
+  })
+
+  it('leaves the phone menu unmarked when nothing waits', async () => {
+    mockApi(adminRoutes)
+    renderApp('/admin')
+    expect(await screen.findByTestId('menu-waiting')).toHaveAttribute('data-waiting', 'false')
   })
 
   it('lists service accounts under People, not only under Modules', async () => {
