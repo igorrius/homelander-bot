@@ -112,4 +112,14 @@ describe('DataPage', () => {
     const own = screen.getByText('contacts').closest('tr') as HTMLElement
     expect(within(own).queryByText(/Модуль/)).not.toBeInTheDocument()
   })
+
+  it('names a module an agent built and shows it on', async () => {
+    const today: DataItem = { ...dataItems[0], key: 'outages.today', description: '', visibility: 'public', owner: 'outages', ownerEnabled: true,
+      ownerName: { uk: 'Відключення світла', en: 'Power outages' } }
+    mockApi({ ...routes, 'GET /admin/data': { body: [...dataItems, today] } })
+    renderApp('/admin/data')
+    const row = (await screen.findByText('outages.today')).closest('tr') as HTMLElement
+    expect(await within(row).findByText('Модуль: Відключення світла')).toBeInTheDocument()
+    expect(within(row).queryByText(uk.admin.data.ownerOff)).not.toBeInTheDocument()
+  })
 })

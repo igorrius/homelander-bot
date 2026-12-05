@@ -29,11 +29,14 @@ export function useModuleEnabled(code: string): boolean | undefined {
 /** Owners of data items that are parts of the system, not modules (they cannot be turned off). */
 export const isCoreOwner = (code: string | null | undefined) => code === 'premises'
 
-export function useModuleName(code: string): string {
-  const { t } = useTranslation()
+export function useModuleName(code: string, names?: Record<string, string>): string {
+  const { t, i18n } = useTranslation()
   const m = useAdminModules().data?.find((x) => x.code === code)
+  if (m) return t(m.nameKey)
+  // A module an agent built carries its own name, by language.
+  if (names && Object.keys(names).length > 0) return names[i18n.language] ?? names.en ?? Object.values(names)[0]
   // Parts of the system that are not modules (the housing stock) have their own name.
-  return m ? t(m.nameKey) : t(`admin.data.coreOwner.${code}`, { defaultValue: code })
+  return t(`admin.data.coreOwner.${code}`, { defaultValue: code })
 }
 
 /** Turns a module on or off. */
