@@ -856,5 +856,9 @@
       "property": "Property",
       "projects": "Projects"
     }
+  },
+  "invite": {
+    "text": "Our community now has its own site and bot: news, polls, projects and your home's page in one place.\n\nTo join, tap the button below, start the bot and share your phone number. If you are not on the list yet, the bot gives you a short application; an admin confirms it.",
+    "button": "📲 Join"
   }
 }

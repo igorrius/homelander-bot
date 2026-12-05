@@ -172,7 +172,7 @@ export function OverviewPage() {
             <Title order={3} size="h4">
               {t('admin.invite.title')}
             </Title>
-            {site.data ? <InviteLink url={site.data.registerUrl} /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <Loader size="sm" />}
+            {site.data ? <InviteLink url={site.data.registerUrl} sendToChats /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <Loader size="sm" />}
           </Stack>
         </Card>
         <LatestApplications />

@@ -297,6 +297,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	communityReports := &domain.CommunityReportService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale}
 	reportCards := &domain.ReportCards{R: repos, Now: now, I18n: tr, Notifier: notifier, Draw: renderer, Polls: polls, Projects: projects,
 		Community: communityReports, Messengers: messengers, DefaultLocale: siteLocale, BotURL: bot.BotURL, LoginLink: auth.CreateLoginLink}
+	invites := &domain.InviteService{R: repos, Now: now, I18n: tr, Notifier: notifier, DefaultLocale: siteLocale, BotURL: bot.BotURL}
 	polls.ReportButtons, projects.ReportButtons = true, true
 	bot.HandleButtons("rep:", reportCards, "")
 	bot.HandleButtons(domain.ModuleButtonPrefix, moduleRuntime, "")
@@ -378,7 +379,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
 		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects,
-		CommunityReports: communityReports, ReportCards: reportCards,
+		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
 		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data}, Events: extEvents}

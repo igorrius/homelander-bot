@@ -367,7 +367,24 @@
       "hint": "Pin this link in the community chat or print the QR code. Residents apply with it; you approve each application.",
       "download": "Download QR",
       "open": "Registration link",
-      "downloadFailed": "Could not save the QR code. Try another browser or take a screenshot."
+      "downloadFailed": "Could not save the QR code. Try another browser or take a screenshot.",
+      "send": {
+        "button": "Send to chats",
+        "title": "Send the invitation to chats",
+        "intro": "For a chat that was there before Homelander: the bot posts the invitation with a Join button. The button opens the bot, which asks for the phone number: someone already on the list is connected at once, anyone else gets a short application with the number filled in. People with the labels do not get it privately: they are registered already.",
+        "labels": "Labels",
+        "labelsHint": "The chats and topics carrying these labels get the invitation.",
+        "places": "Chats and topics: {{count}}",
+        "noLabels": "Pick the labels of the chats to send to.",
+        "noChats": "These labels lead to no accepted chat or topic.",
+        "text": "Message",
+        "textHint": "In the community's language. The Join button is added below it.",
+        "tooLong": "At most {{max}} characters.",
+        "pin": "Pin the invitation",
+        "pinHint": "Silently, without a notification. Needs the bot to be allowed to pin.",
+        "confirm": "Send",
+        "sent": "Sent to chats: {{count}}."
+      }
     },
     "overview": {
       "title": "Overview",

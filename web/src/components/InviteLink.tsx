@@ -4,6 +4,7 @@ import { IconCheck, IconCopy, IconDownload } from '@tabler/icons-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SendInvite } from './SendInvite'
 
 const downloadSize = 1024
 
@@ -34,8 +35,11 @@ function downloadPng(svg: SVGSVGElement | null, onFail: () => void) {
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`
 }
 
-/** The public registration link as a QR code and text, with copy and "download QR" (PNG for printing or chats). */
-export function InviteLink({ url }: { url: string }) {
+/**
+ * The public registration link as a QR code and text, with copy and "download QR" (PNG for printing or chats), and,
+ * in the admin panel, "send to chats": the invitation to join, with a button that opens the bot.
+ */
+export function InviteLink({ url, sendToChats = false }: { url: string; sendToChats?: boolean }) {
   const { t } = useTranslation()
   const svg = useRef<SVGSVGElement>(null)
   return (
@@ -65,6 +69,7 @@ export function InviteLink({ url }: { url: string }) {
           <Button variant="default" size="xs" leftSection={<IconDownload size={16} />} onClick={() => downloadPng(svg.current, () => notifications.show({ color: 'red', message: t('admin.invite.downloadFailed') }))}>
             {t('admin.invite.download')}
           </Button>
+          {sendToChats && <SendInvite />}
         </Group>
       </Stack>
       {/* The file gets the standard 4-module white margin, so it scans when printed or posted on a dark chat. */}
