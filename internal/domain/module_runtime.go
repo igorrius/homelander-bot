@@ -637,18 +637,17 @@ type runKey struct{}
 
 // moduleRun is one delivery of one event to one module.
 type moduleRun struct {
-	rt       *ModuleRuntime
-	mod      InstalledModule
-	ev       QueuedModuleEvent
-	id       string
-	logs     []ModuleLogEntry
-	dropped  int
-	calls    int
-	sent     int // messages sent in this run
-	deleted  int // msg.delete calls in this run
-	testRefs int // refs msg.send gave in a test
-	fetches  int // HTTP requests made in this run
-	sends    int // requests queued by http.send in this run
+	rt      *ModuleRuntime
+	mod     InstalledModule
+	ev      QueuedModuleEvent
+	id      string
+	logs    []ModuleLogEntry
+	dropped int
+	calls   int
+	sent    int // messages sent in this run
+	deleted int // msg.delete calls in this run
+	fetches int // HTTP requests made in this run
+	sends   int // requests queued by http.send in this run
 	// test is set while module_test runs a draft: writes are recorded and
 	// rolled back, key-value state lives in memory.
 	test *moduleTest

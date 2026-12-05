@@ -107,6 +107,7 @@ type moduleTest struct {
 	series  map[string]map[string]bool // metric name → label sets
 	http    []ModuleTestHTTP
 	evHTTP  []ModuleTestHTTP // the current event's own answers, tried first
+	refs    int              // refs msg.send gave so far
 }
 
 type moduleTestKV struct {

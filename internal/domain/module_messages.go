@@ -202,8 +202,8 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 		if label != 0 {
 			queued = len(places)
 		}
-		run.testRefs++
-		return ok(map[string]any{"queued": queued, "shadow": run.mod.Shadow, "test": true, "ref": fmt.Sprintf("test.%d", run.testRefs)})
+		run.test.refs++
+		return ok(map[string]any{"queued": queued, "shadow": run.mod.Shadow, "test": true, "ref": fmt.Sprintf("test.%d", run.test.refs)})
 	}
 	if label != 0 && len(places) == 0 {
 		return ok(map[string]any{"queued": 0, "shadow": run.mod.Shadow, "ref": ""})
