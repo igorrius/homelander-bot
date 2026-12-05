@@ -161,8 +161,9 @@ was built this way. Its manifest says:
 
 What it does: every 30 minutes it fetches the group's schedule and keeps it. When the schedule changes it
 posts "Графік змінився." ("The schedule changed.") with the new times; at the daily time it posts the
-schedule for today and tomorrow (its texts are in Ukrainian). After installing, the admin chose the house chat and group 3.1 and watched a day in shadow
-mode before switching it off.
+schedule for today and tomorrow (its texts are in Ukrainian). It is a sample in the repository, not part of Homelander: it is never installed by itself. To use it,
+ask your agent to propose it (it saves the files as a draft, tests and proposes them), apply the
+proposal, choose the chat and the group in its settings and watch a day in shadow mode.
 
 ## Reading the log and metrics {#log}
 
