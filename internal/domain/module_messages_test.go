@@ -355,3 +355,30 @@ export function on_event(e) {
 		t.Fatalf("delete row = %+v", del)
 	}
 }
+
+func TestModuleTestEventHTTPComesFirst(t *testing.T) {
+	t.Parallel()
+	_, rt, _, _ := messagesEnv(t)
+	m := manifest("grid", []string{"schedule:*/15 * * * *"}, []string{"grid.*"}, nil)
+	m.HTTP = []string{"api.example.com"}
+	if _, err := rt.SaveDraft(ctx, m, `
+export function on_event() { homelander.log("info", "off " + homelander.http.fetch("https://api.example.com/today").json.off); }`,
+		domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	ev := domain.ModuleTestEvent{Type: "schedule:*/15 * * * *"}
+	later := ev
+	later.After = "15m"
+	later.HTTP = []domain.ModuleTestHTTP{{URL: "https://api.example.com/", Body: raw(`{"off":"12:00"}`)}}
+	res, err := rt.TestDraft(ctx, "grid", domain.ModuleTestScenario{
+		Events: []domain.ModuleTestEvent{ev, later},
+		HTTP:   []domain.ModuleTestHTTP{{URL: "https://api.example.com/today", Body: raw(`{"off":"10:00"}`)}},
+	})
+	if err != nil || !res.Passed {
+		t.Fatalf("test = %+v, %v", res, err)
+	}
+	l, _ := json.Marshal(res.Log)
+	if !strings.Contains(string(l), "off 10:00") || !strings.Contains(string(l), "off 12:00") {
+		t.Errorf("log = %s", l)
+	}
+}

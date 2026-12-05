@@ -195,7 +195,8 @@ system. Everything runs in a QuickJS sandbox.
 - Reads see the real data space (within the manifest) plus what the module wrote in earlier events of the
   test; nothing is written for real. `kv` lives in memory for the test.
 - `http` answers the module's requests in the test: `[{"url": "https://api.example.org/", "body": {…}}]`,
-  matched by URL prefix (and `method` when given), with optional `status` and `headers`. A GET without an
+  matched by URL prefix (and `method` when given), with optional `status` and `headers`. An event may carry its own
+  `http` answers, tried first: a site that answers differently later in the scenario (a schedule that changes). A GET without an
   answer goes out for real; other methods need one. Messages and `http.send` requests are recorded, never
   sent.
 - The answer: `runs` (per event: `ok` or an error code with its message), `actions` (every write and

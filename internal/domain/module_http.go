@@ -280,7 +280,7 @@ func shortNetErr(err error) string {
 
 // mock answers a test's request from the scenario.
 func (t *moduleTest) mock(method, u string) (moduleFetchResp, bool) {
-	for _, m := range t.http {
+	for _, m := range slices.Concat(t.evHTTP, t.http) {
 		if !strings.HasPrefix(u, m.URL) || (m.Method != "" && !strings.EqualFold(m.Method, method)) {
 			continue
 		}

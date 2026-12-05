@@ -31,6 +31,9 @@ type ModuleTestEvent struct {
 	// After is how long after the previous event (or the start) it comes, as
 	// a Go duration ("90s", "5m", "36h"); "" is at once.
 	After string `json:"after,omitempty"`
+	// HTTP answers this event's http.fetch requests, before the scenario's
+	// own answers: a site that answers differently later in the scenario.
+	HTTP []ModuleTestHTTP `json:"http,omitempty"`
 }
 
 // ModuleTestScenario is what module_test runs a draft on.
@@ -103,6 +106,7 @@ type moduleTest struct {
 	kinds   map[string]bool            // metric name → counter
 	series  map[string]map[string]bool // metric name → label sets
 	http    []ModuleTestHTTP
+	evHTTP  []ModuleTestHTTP // the current event's own answers, tried first
 }
 
 type moduleTestKV struct {
@@ -247,6 +251,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 		at := start.Add(offsets[i])
 		clock.Store(at.UnixNano())
 		test.event = i
+		test.evHTTP = ev.HTTP
 		run := &moduleRun{rt: sb, mod: mod, id: newRunID(), test: test,
 			ev: QueuedModuleEvent{ID: int64(i + 1), Module: code, Kind: ev.Type, Payload: d.eventData(ev), CreatedAt: at}}
 		event, err := json.Marshal(map[string]any{"type": ev.Type, "id": run.ev.ID, "at": at.Format(time.RFC3339Nano),
