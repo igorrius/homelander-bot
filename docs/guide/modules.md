@@ -35,6 +35,8 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
   right. An update keeps the mode. A module may delete its own messages (for example to replace a
   schedule that changed); Telegram lets the bot do it for 48 hours, and in a channel only when the bot
   may post there.
+- **Run now**: for a module with a schedule, runs it at once as if its time had come, so you can
+  check it (in shadow mode, its messages come to you) without waiting for the time.
 - **Settings**: a form drawn from the module's own description: texts in each language, numbers,
   switches, choices, times, schedules, message templates, a chat or forum topic to post to, a label (the module then posts to every chat and topic carrying it),
   a house or an entrance, a data item. Secrets are never shown back: leave the field empty to keep

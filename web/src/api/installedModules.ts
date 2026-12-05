@@ -69,6 +69,8 @@ export interface InstalledModuleView {
   data: { key: string; kind: 'value' | 'table'; description: string; visibility: Visibility; updatedAt: string }[]
   /** Whether the server shows metrics. */
   metrics: boolean
+  /** Schedule events an admin can run now, with their cron expressions. */
+  schedules?: { event: string; cron: string }[]
 }
 
 export interface ModuleLogLine {
@@ -192,6 +194,18 @@ export const useSetInstalledModule = (code: string) =>
 
 /** Saves settings; a secret left empty keeps its saved value. */
 export const useSaveModuleSettings = (code: string) => useModuleChange<{ settings: Record<string, unknown> }>(code, '/settings', 'PUT')
+
+/** Runs one of the module's schedule events now; its log shows the run. */
+export function useRunModule(code: string) {
+  const qc = useQueryClient()
+  return useMutation<{ queued: boolean }, ApiError, { event: string }>({
+    mutationFn: (body) => api<{ queued: boolean }>(`${base}/${code}/run`, { method: 'POST', body: JSON.stringify(body) }),
+    onSuccess: () => {
+      // The run takes a moment: look at the log a little later.
+      setTimeout(() => void qc.invalidateQueries({ queryKey: ['admin', 'installed-modules', code, 'logs'] }), 2000)
+    },
+  })
+}
 
 /** Installs an earlier version again. */
 export const useRollbackModule = (code: string) => useModuleChange<{ version: string }>(code, '/rollback', 'POST')

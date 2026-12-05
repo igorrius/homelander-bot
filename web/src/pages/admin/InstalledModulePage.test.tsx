@@ -81,6 +81,25 @@ describe('InstalledModulePage', () => {
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power')[0]?.body).toEqual({ shadow: false }))
   })
 
+  it('runs a schedule now and says the messages come privately in shadow mode', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/installed-modules/power': { body: { ...view(), schedules: [{ event: 'schedule:*/15 * * * *', cron: '*/15 * * * *' }] } },
+      'POST /admin/installed-modules/power/run': { status: 202, body: { queued: true } },
+    })
+    const { user } = renderApp('/admin/modules/installed/power')
+    await user.click(await screen.findByRole('button', { name: uk.admin.installed.runNow }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/installed-modules/power/run')[0]?.body).toEqual({ event: 'schedule:*/15 * * * *' }))
+    expect(await screen.findByText(uk.admin.installed.runQueuedShadow)).toBeInTheDocument()
+  })
+
+  it('shows no run button for a module without a schedule', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/installed-modules/power': { body: view() } })
+    renderApp('/admin/modules/installed/power')
+    await screen.findByLabelText(uk.admin.installed.shadowLabel, { exact: false })
+    expect(screen.queryByRole('button', { name: uk.admin.installed.runNow })).not.toBeInTheDocument()
+  })
+
   it('rolls back to an earlier version after a confirmation', async () => {
     const { calls } = mockApi({
       ...adminRoutes,

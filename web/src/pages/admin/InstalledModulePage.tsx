@@ -1,10 +1,10 @@
 import { Alert, Anchor, Badge, Button, Card, Code, Group, Loader, Modal, Spoiler, Stack, Switch, Table, Tabs, Text } from '@mantine/core'
-import { IconChartLine, IconDatabase, IconHistory, IconList, IconPuzzle, IconSettings, IconTrash } from '@tabler/icons-react'
+import { IconChartLine, IconDatabase, IconHistory, IconList, IconPlayerPlay, IconPuzzle, IconSettings, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
-  pickText, useInstalledModule, useModuleLogs, useModuleMetrics, useModuleVersion, useRemoveModule, useRollbackModule, useSetInstalledModule,
+  pickText, useInstalledModule, useModuleLogs, useModuleMetrics, useModuleVersion, useRemoveModule, useRollbackModule, useRunModule, useSetInstalledModule,
   type InstalledModule, type InstalledModuleView, type ModuleLogLine,
 } from '../../api/installedModules'
 import { BackLink } from '../../components/BackLink'
@@ -47,9 +47,34 @@ function Controls({ view }: { view: InstalledModuleView }) {
           disabled={set.isPending} onChange={(e) => set.mutate({ enabled: e.currentTarget.checked })} />
         <Switch label={t('admin.installed.shadowLabel')} description={t('admin.installed.shadowHint')} checked={m.shadow}
           disabled={set.isPending} onChange={(e) => set.mutate({ shadow: e.currentTarget.checked })} />
+        <RunNow view={view} />
         <Remove view={view} />
       </Stack>
     </Card>
+  )
+}
+
+/** Runs a schedule event now, so the admin need not wait for its time. */
+function RunNow({ view }: { view: InstalledModuleView }) {
+  const { t } = useTranslation()
+  const run = useRunModule(view.module.code)
+  const schedules = view.schedules ?? []
+  if (schedules.length === 0) return null
+  const running = view.module.enabled && !view.module.pausedAt
+  return (
+    <Stack gap={4} align="flex-start" mt="xs">
+      {run.error && <Alert color="red">{errorText(t, run.error)}</Alert>}
+      {run.isSuccess && <Alert color="teal">{t(view.module.shadow ? 'admin.installed.runQueuedShadow' : 'admin.installed.runQueued')}</Alert>}
+      <Group gap="xs">
+        {schedules.map((s) => (
+          <Button key={s.event} size="xs" variant="light" leftSection={<IconPlayerPlay size={14} />} disabled={!running}
+            loading={run.isPending && run.variables?.event === s.event} onClick={() => run.mutate({ event: s.event })}>
+            {schedules.length > 1 ? t('admin.installed.runNowOf', { cron: s.cron }) : t('admin.installed.runNow')}
+          </Button>
+        ))}
+      </Group>
+      <Text size="xs" c="dimmed">{t('admin.installed.runNowHint')}</Text>
+    </Stack>
   )
 }
 
