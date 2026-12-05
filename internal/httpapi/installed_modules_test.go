@@ -83,6 +83,20 @@ func TestAdminInstalledModules(t *testing.T) {
 	if d := got["data"].([]any); len(d) != 1 || d[0].(map[string]any)["key"] != "power.state" {
 		t.Errorf("data = %v", d)
 	}
+	// The data page sees an installed module in shadow mode as on, by its name.
+	if it := e.do("GET", "/api/v1/admin/data/power.state", nil, tok, "").json()["item"].(map[string]any); it["owner"] != "power" || it["ownerEnabled"] != true ||
+		it["ownerName"].(map[string]any)["en"] != "Power" {
+		t.Errorf("owned item = %v", it)
+	}
+	if _, err := rt.SetEnabled(ctx, "power", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if it := e.do("GET", "/api/v1/admin/data/power.state", nil, tok, "").json()["item"].(map[string]any); it["ownerEnabled"] != false {
+		t.Errorf("owned item of a module that is off = %v", it)
+	}
+	if _, err := rt.SetEnabled(ctx, "power", true, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
 	// An empty secret keeps the saved one.
 	e.do("PUT", base+"/settings", map[string]any{"settings": map[string]any{"token": "", "min": 4}}, tok, "")
 	if im, _ := rt.Get(ctx, "power"); !strings.Contains(string(im.Settings), "sup3r-secret") {

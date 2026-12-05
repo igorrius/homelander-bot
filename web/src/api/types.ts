@@ -394,6 +394,8 @@ export interface DataItem {
   owner?: string | null
   /** Whether the owning module is turned on; owned items of a module that is off are not served. */
   ownerEnabled?: boolean
+  /** Name by language of an installed module (one an agent built) that owns the item. */
+  ownerName?: Record<string, string>
 }
 
 export interface DataRow {

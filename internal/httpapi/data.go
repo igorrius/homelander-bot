@@ -46,6 +46,9 @@ type dataItemDTO struct {
 	// Owner is the code of the module that writes the item, or null.
 	Owner        *string `json:"owner"`
 	OwnerEnabled bool    `json:"ownerEnabled"`
+	// OwnerName is the name, by language, of an installed module (one an
+	// agent built) that owns the item; built-in modules are named by the panel.
+	OwnerName map[string]string `json:"ownerName,omitempty"`
 }
 
 type dataRowDTO struct {
@@ -65,14 +68,29 @@ func (h handlerCtx) toDataItem(r *http.Request, n *namer, it domain.DataItem) da
 	}
 	if code := domain.ModuleOf(it.Owner); code != "" {
 		d.Owner = &code
-		if h.api.Modules != nil {
-			d.OwnerEnabled, _ = h.api.Modules.Enabled(r.Context(), code)
-		}
+		d.OwnerEnabled, d.OwnerName = h.ownerState(r, code)
 	} else if core, ok := strings.CutPrefix(it.Owner, "core:"); ok {
 		// A part of the system that cannot be turned off (the housing stock).
 		d.Owner, d.OwnerEnabled = &core, true
 	}
 	return d
+}
+
+// ownerState says whether the module that owns a data item is on: a built-in
+// module by its registry state, an installed one by its own switch (shadow
+// mode and a pause do not turn it off), and gives an installed module's name.
+func (h handlerCtx) ownerState(r *http.Request, code string) (bool, map[string]string) {
+	if h.api.Modules != nil {
+		if v, err := h.api.Modules.Get(r.Context(), code); err == nil {
+			return v.Enabled, nil
+		}
+	}
+	if h.api.Runtime != nil {
+		if m, err := h.api.Runtime.Get(r.Context(), code); err == nil {
+			return m.Enabled, m.Manifest.Name
+		}
+	}
+	return false, nil
 }
 
 func toDataRows(rows []domain.DataRow) []dataRowDTO {
