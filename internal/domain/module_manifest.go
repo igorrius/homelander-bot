@@ -30,7 +30,9 @@ type ModuleManifest struct {
 	Webhooks  []ModuleWebhook `json:"webhooks,omitempty"`
 	Data      ModuleData      `json:"data"`
 	Messages  ModuleMessages  `json:"messages"`
-	// HTTP are the hosts the module may call (http.fetch, http.send).
+	// HTTP are the hosts the module may call (http.fetch, http.send): names
+	// on the internet, or local network addresses ("192.168.1.20:8123"),
+	// which it reaches only when an admin lists them too (ModuleLocalNetwork).
 	HTTP []string `json:"http,omitempty"`
 	// PersonalData are the purposes the module processes personal data for;
 	// not supported yet: a module never sees people.
@@ -93,13 +95,14 @@ const (
 const ModuleMaxHops = 8
 
 var (
-	moduleCodeRe    = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`)
-	moduleVersionRe = regexp.MustCompile(`^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$`)
-	moduleNameRe    = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
-	moduleTopicRe   = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
-	moduleLocaleRe  = regexp.MustCompile(`^[a-z]{2}$`)
-	moduleHostRe    = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
-	schemaTypes     = []string{"string", "number", "bool", "time", "json"}
+	moduleCodeRe      = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`)
+	moduleVersionRe   = regexp.MustCompile(`^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$`)
+	moduleNameRe      = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+	moduleTopicRe     = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
+	moduleLocaleRe    = regexp.MustCompile(`^[a-z]{2}$`)
+	moduleLocalNameRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$`)
+	moduleHostRe      = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
+	schemaTypes       = []string{"string", "number", "bool", "time", "json"}
 )
 
 // moduleReservedCodes cannot name a module: the core's own data prefixes and
@@ -176,7 +179,11 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 		v.add("http", "too_many")
 	}
 	for i, h := range m.HTTP {
-		if !moduleHostRe.MatchString(h) || len(h) > 253 {
+		if moduleHostRe.MatchString(h) && len(h) <= 253 {
+			continue
+		}
+		// A local network address: "host:port" or an IP in the building.
+		if norm, ok := NormalizeLocalHost(h); !ok || norm != h {
 			v.add("http."+strconv.Itoa(i), "invalid")
 		}
 	}

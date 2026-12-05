@@ -201,3 +201,22 @@ export function pickText(m: Record<string, string> | undefined, lang: string): s
   if (!m) return ''
   return m[lang] ?? m.en ?? Object.values(m)[0] ?? ''
 }
+
+/** Addresses in the building's network (host or host:port) modules may call. */
+export interface LocalNetwork {
+  hosts: string[]
+}
+
+const qkNetwork = ['admin', 'module-network'] as const
+
+export function useLocalNetwork() {
+  return useQuery<LocalNetwork, ApiError>({ queryKey: qkNetwork, queryFn: () => api('/admin/module-network'), retry: false })
+}
+
+export function useSaveLocalNetwork() {
+  const qc = useQueryClient()
+  return useMutation<LocalNetwork, ApiError, LocalNetwork>({
+    mutationFn: (body) => api('/admin/module-network', { method: 'PUT', body: JSON.stringify(body) }),
+    onSuccess: (n) => qc.setQueryData(qkNetwork, n),
+  })
+}

@@ -51,6 +51,18 @@ func TestAdminInstalledModules(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The local network modules may reach: none until an admin lists some.
+	if r := e.do("GET", "/api/v1/admin/module-network", nil, tok, ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"hosts":[]`) {
+		t.Errorf("local network = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", "/api/v1/admin/module-network", map[string]any{"hosts": []string{"169.254.169.254"}}, tok, ""); r.Code != 422 {
+		t.Errorf("link-local = %d %s", r.Code, r.Body)
+	}
+	r0 := e.do("PUT", "/api/v1/admin/module-network", map[string]any{"hosts": []string{"192.168.1.20:8123", " HA.local "}}, tok, "")
+	if r0.Code != 200 || !strings.Contains(r0.Body.String(), `"hosts":["192.168.1.20:8123","ha.local"]`) {
+		t.Errorf("save local network = %d %s", r0.Code, r0.Body)
+	}
+
 	list, _ := items(t, e.do("GET", "/api/v1/admin/installed-modules", nil, tok, ""))
 	if len(list) != 1 || list[0].(map[string]any)["shadow"] != true || list[0].(map[string]any)["version"] != "1.1.0" {
 		t.Fatalf("list = %v", list)

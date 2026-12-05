@@ -64,6 +64,10 @@ type ModuleTestHTTP struct {
 // own networks: a module talks to the internet only.
 var errPrivateAddress = errors.New("not a public address")
 
+// errNotLocal refuses a local network connection to an address outside it,
+// or to the server itself.
+var errNotLocal = errors.New("not a local address")
+
 func publicAddr(a netip.Addr) bool {
 	a = a.Unmap()
 	cgnat := netip.MustParsePrefix("100.64.0.0/10")
@@ -94,22 +98,56 @@ func (r *ModuleRuntime) httpClient() *http.Client {
 }
 
 // allowedURL checks that a URL is https on the default port to a host the
-// manifest lists.
-func allowedURL(m ModuleManifest, raw string) (*url.URL, error) {
+// manifest lists, or, when local lists it as an address in the building an
+// admin allowed, http or https to it on any port. It also says which.
+func allowedURL(m ModuleManifest, local []string, raw string) (*url.URL, bool, error) {
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
-		return nil, modrt.Refuse("invalid", "%q is not an https:// URL", raw)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
+		return nil, false, modrt.Refuse("invalid", "%q is not an https:// URL", raw)
 	}
-	if u.Port() != "" && u.Port() != "443" {
-		return nil, modrt.Refuse("forbidden", "only the default https port")
+	host, port := strings.ToLower(u.Hostname()), u.Port()
+	if matchLocal(m.HTTP, host, port, u.Scheme) && matchLocal(local, host, port, u.Scheme) {
+		return u, true, nil
 	}
-	host := strings.ToLower(u.Hostname())
-	for _, h := range m.HTTP {
-		if h == host {
-			return u, nil
+	if u.Scheme != "https" {
+		return nil, false, modrt.Refuse("invalid", "%q is not an https:// URL", raw)
+	}
+	if port != "" && port != "443" {
+		return nil, false, modrt.Refuse("forbidden", "only the default https port, unless an admin lists %s under the local network", u.Host)
+	}
+	if slices.Contains(m.HTTP, host) {
+		return u, false, nil // the public client refuses a private address
+	}
+	return nil, false, modrt.Refuse("forbidden", "the manifest does not let the module call %s (http)", host)
+}
+
+// target checks a module's URL and returns the client to call it with:
+// the public one, or the local network's one for an address an admin
+// allowed. Redirects stay on hosts the module may call, on the same side.
+func (r *ModuleRuntime) target(ctx context.Context, m ModuleManifest, raw string) (*url.URL, *http.Client, error) {
+	ln, err := r.LocalNetwork(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	u, local, err := allowedURL(m, ln.Hosts, raw)
+	if err != nil {
+		return nil, nil, err
+	}
+	c := *r.httpClient()
+	if local {
+		c = *r.localClient()
+	}
+	c.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		if len(via) >= moduleFetchRedirect {
+			return errors.New("too many redirects")
 		}
+		_, l, err := allowedURL(m, ln.Hosts, next.URL.String())
+		if err == nil && l != local {
+			return modrt.Refuse("forbidden", "a redirect between the local network and the internet")
+		}
+		return err
 	}
-	return nil, modrt.Refuse("forbidden", "the manifest does not let the module call %s (http)", host)
+	return u, &c, nil
 }
 
 func (req moduleFetchReq) body() ([]byte, string, error) {
@@ -137,7 +175,7 @@ func (run *moduleRun) httpFetch(ctx context.Context, args []json.RawMessage) (js
 	if !slices.Contains(moduleFetchMethods, req.Method) {
 		return nil, modrt.Refuse("invalid", "method %s is not one of %s", req.Method, strings.Join(moduleFetchMethods, ", "))
 	}
-	u, err := allowedURL(run.mod.Manifest, req.URL)
+	u, client, err := run.rt.target(ctx, run.mod.Manifest, req.URL)
 	if err != nil {
 		return nil, err
 	}
@@ -181,16 +219,7 @@ func (run *moduleRun) httpFetch(ctx context.Context, args []json.RawMessage) (js
 		hr.Header.Set("Content-Type", ctype)
 	}
 	hr.Header.Set("User-Agent", "Homelander-module/"+run.mod.Code)
-	c := *run.rt.httpClient()
-	m := run.mod.Manifest
-	c.CheckRedirect = func(next *http.Request, via []*http.Request) error {
-		if len(via) >= moduleFetchRedirect {
-			return errors.New("too many redirects")
-		}
-		_, err := allowedURL(m, next.URL.String())
-		return err
-	}
-	resp, err := c.Do(hr)
+	resp, err := client.Do(hr)
 	if err != nil {
 		var rf *modrt.Refusal
 		if errors.As(err, &rf) {
@@ -201,6 +230,9 @@ func (run *moduleRun) httpFetch(ctx context.Context, args []json.RawMessage) (js
 		}
 		if errors.Is(err, errPrivateAddress) {
 			return nil, modrt.Refuse("forbidden", "%s is not a public address", u.Hostname())
+		}
+		if errors.Is(err, errNotLocal) {
+			return nil, modrt.Refuse("forbidden", "%s is not an address in the local network", u.Hostname())
 		}
 		return nil, modrt.Refuse("http_failed", "%s: %s", u.Hostname(), shortNetErr(err))
 	}

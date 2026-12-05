@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -553,4 +554,32 @@ func (r InstalledModules) SendCount(ctx context.Context, module string) (int, er
 	var n int
 	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM module_sends WHERE module = ?`, module).Scan(&n)
 	return n, err
+}
+
+// LocalNetworkGet reads the local network addresses modules may reach.
+func (r InstalledModules) LocalNetworkGet(ctx context.Context) (domain.ModuleLocalNetwork, error) {
+	var (
+		raw string
+		n   domain.ModuleLocalNetwork
+	)
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT value FROM settings WHERE key = 'modules.local_network'`).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return n, nil
+	}
+	if err != nil {
+		return n, err
+	}
+	err = json.Unmarshal([]byte(raw), &n)
+	return n, err
+}
+
+// LocalNetworkSave keeps the local network addresses modules may reach.
+func (r InstalledModules) LocalNetworkSave(ctx context.Context, n domain.ModuleLocalNetwork, at time.Time) error {
+	b, err := json.Marshal(n)
+	if err != nil {
+		return err
+	}
+	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO settings (key, value, updated_at) VALUES ('modules.local_network', ?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, string(b), fmtTime(at))
+	return err
 }

@@ -75,7 +75,7 @@ func (run *moduleRun) httpSend(ctx context.Context, args []json.RawMessage) (jso
 	if !slices.Contains(moduleFetchMethods, req.Method) || req.Method == http.MethodHead {
 		return nil, modrt.Refuse("invalid", "method %s is not one of POST, PUT, PATCH, DELETE, GET", req.Method)
 	}
-	u, err := allowedURL(run.mod.Manifest, req.URL)
+	u, _, err := run.rt.target(ctx, run.mod.Manifest, req.URL)
 	if err != nil {
 		return nil, err
 	}
@@ -262,9 +262,13 @@ func (r *ModuleRuntime) deliverSend(ctx context.Context, s ModuleSend) error {
 // when it asks to be. A 2xx answer is success; 408, 425, 429 and 5xx, and
 // network failures, are worth a retry; any other answer is not.
 func (r *ModuleRuntime) sendHTTP(ctx context.Context, mod InstalledModule, s ModuleSend) (int, string, error) {
-	u, err := allowedURL(mod.Manifest, s.URL)
+	u, client, err := r.target(ctx, mod.Manifest, s.URL)
 	if err != nil {
-		return 0, "", errSendPermanent{msg: refusalText(err)}
+		var rf *modrt.Refusal
+		if !errors.As(err, &rf) {
+			return 0, "", err
+		}
+		return 0, "", errSendPermanent{msg: rf.Message}
 	}
 	cctx, cancel := context.WithTimeout(ctx, moduleFetchTimeout)
 	defer cancel()
@@ -286,22 +290,15 @@ func (r *ModuleRuntime) sendHTTP(ctx context.Context, mod InstalledModule, s Mod
 		hr.Header.Set(ModuleSendTimestamp, ts)
 		hr.Header.Set(ModuleSendSignature, ModuleSendSign(secret, ts, s.Body))
 	}
-	c := *r.httpClient()
-	m := mod.Manifest
-	c.CheckRedirect = func(next *http.Request, via []*http.Request) error {
-		if len(via) >= moduleFetchRedirect {
-			return errors.New("too many redirects")
-		}
-		_, err := allowedURL(m, next.URL.String())
-		return err
-	}
-	resp, err := c.Do(hr)
+	resp, err := client.Do(hr)
 	if err != nil {
 		switch {
 		case errors.Is(err, context.DeadlineExceeded):
 			return 0, "", fmt.Errorf("%s did not answer in %s", u.Hostname(), moduleFetchTimeout)
 		case errors.Is(err, errPrivateAddress):
 			return 0, "", errSendPermanent{msg: u.Hostname() + " is not a public address"}
+		case errors.Is(err, errNotLocal):
+			return 0, "", errSendPermanent{msg: u.Hostname() + " is not an address in the local network"}
 		}
 		var rf *modrt.Refusal
 		if errors.As(err, &rf) {
@@ -319,14 +316,6 @@ func (r *ModuleRuntime) sendHTTP(ctx context.Context, mod InstalledModule, s Mod
 	default:
 		return st, string(data), errSendPermanent{msg: fmt.Sprintf("%s answered %d", u.Hostname(), st)}
 	}
-}
-
-func refusalText(err error) string {
-	var rf *modrt.Refusal
-	if errors.As(err, &rf) {
-		return rf.Message
-	}
-	return err.Error()
 }
 
 func (mi *moduleInstruments) send(ctx context.Context, module, result string) {

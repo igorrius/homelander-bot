@@ -61,8 +61,12 @@ type ModuleRuntime struct {
 	// that refuses every address that is not public).
 	HTTP     *http.Client
 	httpOnce sync.Once
-	sendOnce sync.Once
-	sendWake chan struct{}
+	// LocalHTTP makes requests to the local network addresses an admin
+	// allowed (nil: a direct client that refuses every other address).
+	LocalHTTP *http.Client
+	localOnce sync.Once
+	sendOnce  sync.Once
+	sendWake  chan struct{}
 
 	mu    sync.Mutex
 	insts map[string]*moduleSlot

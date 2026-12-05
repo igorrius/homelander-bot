@@ -210,7 +210,9 @@ admin approved at install. The request is saved in the run's transaction, so it 
 commits, and a sender beside the event loop delivers it, retrying after 1 min, 5 min, 30 min and 2 h on a
 network error, 408, 425, 429 or 5xx. It can be signed (HMAC-SHA256 of `<timestamp>.<body>` with a secret
 setting), carries a delivery id for deduplication, and in shadow mode is only logged. Outside systems can
-still read the API or the event stream. An instance behind NAT (`docs/no-domain.md`) takes webhooks only from
+still read the API or the event stream. Devices in the building's own network are reachable only at the
+addresses an admin lists (settings key `modules.local_network`) and the manifest lists too; loopback and
+link-local addresses never are. An instance behind NAT (`docs/no-domain.md`) takes webhooks only from
 its LAN or through a tunnel, which usually suits devices in the building.
 
 ## 8. Telemetry
