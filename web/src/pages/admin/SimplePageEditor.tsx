@@ -16,7 +16,8 @@ import type { LocalizedText, RenderedMarkdown, SimpleVersionFull } from '../../a
 import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { RenderedPage } from '../../components/RenderedPage'
-import { supportedLocales, type Locale } from '../../i18n'
+import type { Locale } from '../../i18n'
+import { useLanguages } from '../../lib/languages'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { ModuleGate } from './ModuleOff'
 
@@ -78,7 +79,9 @@ function Editor({ v, nextEdition, onReload, locale: chosen, setLocale, view, set
   const { t } = useTranslation()
   const navigate = useNavigate()
   const def = (useSite().data?.defaultLocale ?? 'uk') as Locale
-  const locales = [def, ...supportedLocales.filter((l) => l !== def)]
+  // The default first, then the other languages the community uses.
+  const enabled = useLanguages()
+  const locales = [def, ...enabled.filter((l) => l !== def)]
   const wide = useMediaQuery('(min-width: 62em)', true, { getInitialValueInEffect: false })
   const readOnly = v.status !== 'draft'
   const locale = chosen ?? def
