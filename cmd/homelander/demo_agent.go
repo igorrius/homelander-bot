@@ -74,8 +74,12 @@ func (s *seeder) agent(cookie, dest string) (int64, string) {
 	}
 	err = json.NewDecoder(r.Body).Decode(&tk)
 	_ = r.Body.Close()
-	if err != nil || tk.AccessToken == "" {
-		s.err = fmt.Errorf("demo agent: no token (%d, %v)", r.StatusCode, err)
+	if err != nil {
+		s.err = fmt.Errorf("demo agent: token: %w", err)
+		return 0, ""
+	}
+	if tk.AccessToken == "" {
+		s.err = fmt.Errorf("demo agent: no token (%d)", r.StatusCode)
 		return 0, ""
 	}
 
