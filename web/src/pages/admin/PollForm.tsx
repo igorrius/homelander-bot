@@ -5,13 +5,13 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { useHouses, useStatuses } from '../../api/admin'
-import { useChats, useLabels } from '../../api/chats'
+import { useLabels } from '../../api/chats'
 import { useEntrances } from '../../api/stock'
 import { entranceLabel } from '../../lib/premises'
 import { useCreatePoll, useDeletePoll, usePollAction, useUpdatePoll, type AdminPoll, type CountMode, type PollInput, type RuleBase } from '../../api/polls'
 import { ConfirmButton } from '../../components/ConfirmButton'
+import { LabelMultiSelect } from '../../components/LabelPicker'
 import { DateTimeInput } from '../../components/DateTimeInput'
-import { reachesSomeone } from '../../lib/chats'
 import { fromDateTimeLocal, toDateTimeLocal } from '../../lib/datetimeLocal'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { premiseTypes } from '../../api/types'
@@ -26,7 +26,6 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
   const statuses = useStatuses()
   const houses = useHouses()
   const labels = useLabels()
-  const chats = useChats()
   const create = useCreatePoll()
   const update = useUpdatePoll()
   const action = usePollAction()
@@ -41,7 +40,7 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
   const [houseIds, setHouseIds] = useState<string[]>(poll?.houseIds.map(String) ?? [])
   const [entranceIds, setEntranceIds] = useState<string[]>(poll?.entranceIds?.map(String) ?? [])
   const entrances = useEntrances()
-  const [labelIds, setLabelIds] = useState<string[]>(poll?.labelIds.map(String) ?? [])
+  const [labelIds, setLabelIds] = useState<number[]>(poll?.labelIds ?? [])
   const [count, setCount] = useState<CountMode>(poll?.count ?? 'apartment')
   const [types, setTypes] = useState<string[]>(poll?.premiseTypes ?? ['apartment', 'nonresidential'])
   const [endsAt, setEndsAt] = useState(toDateTimeLocal(poll?.endsAt))
@@ -58,13 +57,12 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
 
   const allStatuses = (statuses.data ?? []).filter((s) => !s.archived || poll?.statusIds.includes(s.id))
   const ticked = statusIds ?? allStatuses.map((s) => String(s.id))
-  const offeredLabels = (labels.data ?? []).filter((l) => (chats.data ? reachesSomeone(l, chats.data) : false) || labelIds.includes(String(l.id)))
   const answerTexts = standard ? [t('admin.polls.form.for'), t('admin.polls.form.against')] : options
   const personMode = count === 'person'
 
   const input = (): PollInput => ({
     question: question.trim(), description: description.trim(), standard, ...(standard ? {} : { options: options.map((o) => o.trim()) }),
-    multiple, maxChoices: multiple ? maxChoices : 0, statusIds: ticked.map(Number), houseIds: houseIds.map(Number), entranceIds: entranceIds.map(Number), labelIds: labelIds.map(Number),
+    multiple, maxChoices: multiple ? maxChoices : 0, statusIds: ticked.map(Number), houseIds: houseIds.map(Number), entranceIds: entranceIds.map(Number), labelIds,
     ...(personMode ? {} : { premiseTypes: premiseTypes.filter((x) => types.includes(x)) }),
     count, endsAt: fromDateTimeLocal(endsAt) ?? undefined, liveResults, openVote: personMode ? false : openVote, showOnSite,
     ...(rule && !multiple ? { ruleOption: Number(ruleOption), rulePercent, ruleBase } : { ruleOption: -1 }),
@@ -83,7 +81,7 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
       if (!(err instanceof Error)) notifications.show({ color: 'red', message: errorText(t, err) })
     }
   }
-  const labelNames = labelIds.map((id) => offeredLabels.find((l) => String(l.id) === id)?.name ?? `#${id}`)
+  const labelNames = labelIds.map((id) => labels.data?.find((l) => l.id === id)?.name ?? `#${id}`)
   const valid = question.trim() !== '' && endsAt !== '' && ticked.length > 0 && (standard || options.every((o) => o.trim() !== ''))
 
   return (
@@ -166,9 +164,9 @@ export function PollForm({ poll }: { poll?: AdminPoll }) {
         <Title order={3} size="h5" mt="xs">{t('admin.polls.form.when')}</Title>
         <DateTimeInput label={t('admin.polls.form.endsAt')} description={t('admin.polls.form.endsAtHint')} value={endsAt} required
           maw={280} onChange={setEndsAt} error={fields.endsAt} />
-        <MultiSelect label={t('admin.polls.form.labels')} description={t('admin.polls.form.labelsHint')}
+        <LabelMultiSelect label={t('admin.polls.form.labels')} description={t('admin.polls.form.labelsHint')}
           placeholder={labelIds.length === 0 ? t('admin.polls.form.labelsPlaceholder') : undefined}
-          data={offeredLabels.map((l) => ({ value: String(l.id), label: l.name }))} value={labelIds} onChange={setLabelIds} clearable error={fields.labelIds} />
+          reaching value={labelIds} onChange={setLabelIds} error={fields.labelIds} />
 
         <Title order={3} size="h5" mt="xs">{t('admin.polls.form.results')}</Title>
         <Switch label={t('admin.polls.form.liveResults')} description={t('admin.polls.form.liveResultsHint')} checked={liveResults}

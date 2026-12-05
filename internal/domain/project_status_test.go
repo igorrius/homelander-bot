@@ -496,3 +496,36 @@ func (s *statusEnv) setModule(code string, on bool) {
 	_, err := s.modules.SetEnabled(ctx, code, on, act(s.f().admin))
 	s.must(err)
 }
+
+func TestPostStatusReachesPeopleOfTheLabel(t *testing.T) {
+	s := newStatusEnv(t)
+	s.bind(s.label, domain.LabelTarget{Type: domain.TargetUser, ID: s.resident.ID})
+	s.post(true)
+	s.drain(s.w)
+	live := s.copies(domain.MessageLive)
+	if len(live) != 2 {
+		t.Fatalf("copies = %+v, want the chat's and the person's", live)
+	}
+	for _, p := range s.activePins(domain.ProjectOrigin(s.pr.ID)) {
+		if p.To.ChatID == "9021" {
+			t.Fatalf("pinned in a private chat: %+v", p)
+		}
+	}
+	// A change reaches the person's copy too.
+	pct := 40
+	s.update(domain.ProjectInput{Progress: &pct})
+	s.clock.Advance(time.Minute)
+	if s.tick() != 1 {
+		t.Fatal("not edited")
+	}
+	s.drain(s.w)
+	person := false
+	for _, e := range s.msgr.editsMade() {
+		if e.To.ChatID == "9021" && strings.Contains(e.Msg.Text, "40%") {
+			person = true
+		}
+	}
+	if !person {
+		t.Fatalf("edits = %+v, want the person's copy edited", s.msgr.editsMade())
+	}
+}

@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Card, Divider, Group, Loader, MultiSelect, Pagination, Stack, Tabs, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Divider, Group, Loader, Pagination, Stack, Tabs, Text } from '@mantine/core'
 import { IconAlertTriangle, IconList, IconNews, IconPhoto, IconPlus, IconSettings } from '@tabler/icons-react'
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +8,7 @@ import { useFeedPosts, useFeedSettings, useSaveFeedSettings } from '../../api/fe
 import { useModuleEnabled } from '../../api/modules'
 import type { AdminPost } from '../../api/types'
 import { EmptyState } from '../../components/EmptyState'
+import { LabelMultiSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { reachesSomeone } from '../../lib/chats'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -160,31 +161,29 @@ function SettingsTab() {
   const chats = useChats()
   const save = useSaveFeedSettings()
   // The admin's unsaved choice; undefined shows the saved one.
-  const [draft, setDraft] = useState<string[] | undefined>(undefined)
+  const [draft, setDraft] = useState<number[] | undefined>(undefined)
   const { message, fields } = useApiErrors(save.error)
   const error = settings.error ?? labels.error ?? chats.error
   if (error) return <Alert color="red">{errorText(t, error)}</Alert>
   if (!settings.data || !labels.data || !chats.data) return <Loader />
-  const value = draft ?? settings.data.defaultLabelIds.map(String)
+  const value = draft ?? settings.data.defaultLabelIds
   const allChats = chats.data
-  // Labels that reach a chat, and any saved one that no longer does (so it can be removed).
-  const offered = labels.data.filter((l) => reachesSomeone(l, allChats) || value.includes(String(l.id)))
+  const anyReaches = labels.data.some((l) => reachesSomeone(l, allChats))
   return (
     <Card withBorder padding="md" maw={560}>
       <Stack>
-        <MultiSelect label={t('admin.feed.settings.defaultLabels')} description={t('admin.feed.settings.defaultLabelsHint')}
-          placeholder={value.length === 0 ? t('admin.feed.editor.labelsPlaceholder') : undefined}
-          data={offered.map((l) => ({ value: String(l.id), label: l.name }))} value={value}
+        <LabelMultiSelect label={t('admin.feed.settings.defaultLabels')} description={t('admin.feed.settings.defaultLabelsHint')}
+          placeholder={value.length === 0 ? t('admin.feed.editor.labelsPlaceholder') : undefined} reaching value={value}
           onChange={(v) => {
             save.reset()
             setDraft(v)
           }}
-          error={fields.defaultLabelIds} clearable searchable={offered.length > 8} />
-        {offered.length === 0 && <Alert color="orange" p="xs">{t('admin.feed.settings.noLabels')}</Alert>}
+          error={fields.defaultLabelIds} />
+        {!anyReaches && <Alert color="orange" p="xs">{t('admin.feed.settings.noLabels')}</Alert>}
         {message && <Alert color="red">{message}</Alert>}
         {save.isSuccess && <Text size="sm" c="teal">{t('common.saved')}</Text>}
         <Group justify="flex-end">
-          <Button loading={save.isPending} onClick={() => save.mutate({ defaultLabelIds: value.map(Number) }, { onSuccess: () => setDraft(undefined) })}>
+          <Button loading={save.isPending} onClick={() => save.mutate({ defaultLabelIds: value }, { onSuccess: () => setDraft(undefined) })}>
             {t('common.save')}
           </Button>
         </Group>

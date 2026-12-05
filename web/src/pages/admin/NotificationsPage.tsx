@@ -1,8 +1,9 @@
-import { Alert, Button, Card, Group, Loader, Select, Stack, Text } from '@mantine/core'
+import { Alert, Button, Card, Group, Loader, Stack, Text } from '@mantine/core'
 import { IconBell } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useChats, useLabels, useNotifications, useSaveNotifications } from '../../api/chats'
+import { LabelSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { reachesSomeone } from '../../lib/chats'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -15,11 +16,11 @@ export function NotificationsPage() {
   const chats = useChats()
   const save = useSaveNotifications()
   // The admin's unsaved choice; undefined shows the saved one.
-  const [draft, setLabelId] = useState<string | null | undefined>(undefined)
+  const [draft, setLabelId] = useState<number | null | undefined>(undefined)
   const saved = settings.data?.applicationsLabelId
-  const labelId = draft !== undefined ? draft : saved === undefined || saved === null ? null : String(saved)
+  const labelId = draft !== undefined ? draft : saved ?? null
   const { message, fields } = useApiErrors(save.error)
-  const chosen = labels.data?.find((l) => String(l.id) === labelId)
+  const chosen = labels.data?.find((l) => l.id === labelId)
   return (
     <Stack>
       <PageHeader icon={IconBell} title={t('admin.notifications.title')} description={t('admin.notifications.description')} />
@@ -33,9 +34,8 @@ export function NotificationsPage() {
             {/* The hint sits under the row, so the button lines up with the field. */}
             <Stack gap={4}>
               <Group align="flex-end" wrap="nowrap">
-                <Select style={{ flex: 1 }} label={t('admin.notifications.applications')}
-                  placeholder={t('admin.notifications.offPlaceholder')} data={(labels.data ?? []).map((l) => ({ value: String(l.id), label: l.name }))}
-                  value={labelId} onChange={setLabelId} error={fields.applicationsLabelId} />
+                <LabelSelect style={{ flex: 1 }} label={t('admin.notifications.applications')}
+                  placeholder={t('admin.notifications.offPlaceholder')} value={labelId} onChange={setLabelId} error={fields.applicationsLabelId} />
                 <Button variant="default" disabled={labelId === null} onClick={() => setLabelId(null)}>
                   {t('admin.notifications.off')}
                 </Button>
@@ -48,7 +48,7 @@ export function NotificationsPage() {
             {message && <Alert color="red">{message}</Alert>}
             {save.isSuccess && <Text size="sm" c="teal">{t('common.saved')}</Text>}
             <Group justify="flex-end">
-              <Button loading={save.isPending} onClick={() => save.mutate({ applicationsLabelId: labelId === null ? null : Number(labelId) })}>
+              <Button loading={save.isPending} onClick={() => save.mutate({ applicationsLabelId: labelId })}>
                 {t('common.save')}
               </Button>
             </Group>
