@@ -158,6 +158,23 @@ an AI agent is connected over [MCP](mcp.md):
 - **Residents can make API tokens** in their profile card to read open data from Home Assistant or
   a similar system ([residents](residents.md#api-tokens)). A token cannot change anything.
 
+### Languages, labels and module webhooks {#languages-and-labels}
+
+The release with community languages, outgoing module webhooks and labels that reach people only
+adds tables and one column. Nothing needs to be set. What changes for an admin:
+
+- **A label reaches its people too.** Poll announcements and results, a project's status message
+  and report cards posted to a label now also go privately to the people you gave that label, as
+  news and notifications already did. If you gave people a label only to sort them, check who
+  carries it under **People** before the next poll. A person gets each report card as a new
+  message.
+- **Languages** have their own section, **Settings → Languages**. A community that never chose
+  keeps both Ukrainian and English. See [languages](guide/site.md#languages).
+- **Service accounts** moved under **People** (`/admin/service-accounts`); the old address
+  redirects. Residents find **API tokens** in the account menu.
+- **Modules reach the building's network** only at the addresses an admin lists on the **Modules**
+  page. The list starts empty.
+
 ## Checking that an image is genuine (optional)
 
 Each release image is signed in GitHub Actions without a stored key. With
