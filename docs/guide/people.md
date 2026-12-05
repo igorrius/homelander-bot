@@ -30,6 +30,24 @@ decision.
 Too many pending applications at once close the form for a while ("Too many applications are
 waiting right now"), which protects you from floods.
 
+### Invite a chat that already exists {#invite-a-chat}
+
+Often the community's chat was there before Homelander. To bring its people in, press **Send to
+chats** under **Invite residents** (on **Overview** and in **Applications**), pick the labels of the
+chats and press **Send**. The bot posts the invitation to every accepted chat and topic carrying
+them, with a **📲 Join** button that opens the bot. The text is in the community's language and can
+be edited first; **Pin the invitation** pins it silently (on by default, if the bot may pin).
+
+The button starts the bot, which asks for the phone number:
+
+- someone you already added (or imported) is connected at once;
+- anyone else gets the form with the number already confirmed, as above, and is active as soon as
+  you approve them.
+
+People who carry the labels do not get the invitation privately: they are registered already. The
+QR code is for print; in a chat people tap the button. Each sending is in the **Audit log**
+(`invite.posted`).
+
 ## Account statuses
 
 | Status | Meaning |

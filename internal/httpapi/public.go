@@ -36,6 +36,8 @@ type API struct {
 	CommunityReports *domain.CommunityReportService
 	// ReportCards posts report cards to chats; nil answers try_later.
 	ReportCards *domain.ReportCards
+	// Invites posts the invitation to join to chats; nil answers try_later.
+	Invites *domain.InviteService
 	// Privacy holds the personal data rules and consents; nil serves none of it.
 	Privacy *domain.PrivacyService
 	Backups *domain.BackupService

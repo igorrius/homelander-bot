@@ -36,7 +36,7 @@ export function ApplicationsPage() {
         <ApplicationList users={users.data.items} />
       )}
       <Modal opened={inviting} onClose={close} title={t('admin.invite.title')} size="lg" centered>
-        {site.data ? <InviteLink url={site.data.registerUrl} /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <Loader size="sm" />}
+        {site.data ? <InviteLink url={site.data.registerUrl} sendToChats /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <Loader size="sm" />}
       </Modal>
     </Stack>
   )
