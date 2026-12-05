@@ -598,6 +598,8 @@ export function useQueue() {
 function moneyChanged(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: qkProjects.cabinet })
   void qc.invalidateQueries({ queryKey: qkProjects.admin })
+  // The admin menu's badge counts the admins' To confirm.
+  void qc.invalidateQueries({ queryKey: ['admin', 'summary'] })
 }
 
 /** The team records a contribution, confirmed at once. */

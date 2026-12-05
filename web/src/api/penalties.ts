@@ -326,7 +326,11 @@ export function useDecideAppeal() {
   const qc = useQueryClient()
   return useMutation<PenaltyAppeal, ApiError, { id: number; accept: boolean; answer: string }>({
     mutationFn: ({ id, ...body }) => api<PenaltyAppeal>(`/admin/penalties/${id}/appeal`, json('POST', body)),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.all }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.all })
+      // The menu badge counts open appeals.
+      void qc.invalidateQueries({ queryKey: ['admin', 'summary'] })
+    },
   })
 }
 

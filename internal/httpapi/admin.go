@@ -164,6 +164,23 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Appeals against penalties that wait for a decision (0 while the module is off).
+	out["openAppeals"] = 0
+	if h.api.Penalties != nil {
+		if out["openAppeals"], err = h.api.Penalties.OpenAppealCount(r.Context()); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
+	// Project contributions this admin may confirm (0 while the module is off).
+	out["pendingContributions"] = 0
+	if h.api.Projects != nil {
+		u, _ := CurrentUser(r)
+		if out["pendingContributions"], err = h.api.Projects.QueueCount(r.Context(), u); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	// A newer release, for admins only: null when there is none or this build never checks.
 	out["update"] = h.api.Updates.Available()
 	WriteJSON(w, http.StatusOK, out)

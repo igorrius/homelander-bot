@@ -842,3 +842,17 @@ func (s *ProjectService) Queue(ctx context.Context, u User) ([]ContributionQueue
 	}
 	return out, nil
 }
+
+// QueueCount counts the pending contributions u may confirm, as Queue would list them without its limit
+// (0 while the module is off).
+func (s *ProjectService) QueueCount(ctx context.Context, u User) (int, error) {
+	if s.Modules.Require(ctx, ProjectsCode) != nil {
+		return 0, nil
+	}
+	ids, err := s.confirmable(ctx, u)
+	if err != nil || len(ids) == 0 {
+		return 0, err
+	}
+	_, n, err := s.R.Contributions.List(ctx, ContributionFilter{ProjectIDs: ids, States: []ContributionState{ContribPending}, Limit: 1})
+	return n, err
+}

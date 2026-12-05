@@ -532,3 +532,12 @@ func (s *PenaltyService) MyPenalty(ctx context.Context, userID, penaltyID int64)
 	}
 	return MyPenalty{}, ErrNotFound
 }
+
+// OpenAppealCount counts the appeals that wait for a decision (0 while the module is off).
+func (s *PenaltyService) OpenAppealCount(ctx context.Context) (int, error) {
+	if s.Modules.Require(ctx, PenaltiesCode) != nil {
+		return 0, nil
+	}
+	_, _, open, err := s.R.PenaltyAppeals.List(ctx, 1, 0)
+	return open, err
+}

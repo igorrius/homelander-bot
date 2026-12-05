@@ -1,4 +1,4 @@
-import { AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Image, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
+import { AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Image, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import {
   IconBell,
@@ -79,6 +79,8 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
   const propertyOn = useModuleEnabled('property') === true
   const pendingProperty = summary.data?.pendingProperty ?? 0
   const pendingProposals = summary.data?.pendingProposals ?? 0
+  const openAppeals = summary.data?.openAppeals ?? 0
+  const pendingContributions = summary.data?.pendingContributions ?? 0
   const groups: NavGroup[] = [
     { items: [{ to: '/admin', icon: IconLayoutDashboard, label: t('admin.nav.overview'), exact: true }] },
     {
@@ -98,8 +100,8 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
         { to: '/admin/chats', icon: IconMessages, label: t('admin.nav.chats'), badge: newChats },
         ...(feedOn ? [{ to: '/admin/modules/feed', icon: IconNews, label: t('admin.nav.feed') }] : []),
         ...(pollsOn ? [{ to: '/admin/modules/polls', icon: IconChartBar, label: t('admin.nav.polls') }] : []),
-        ...(projectsOn ? [{ to: '/admin/modules/projects', icon: IconHammer, label: t('admin.nav.projects') }] : []),
-        ...(penaltiesOn ? [{ to: '/admin/modules/penalties', icon: IconGavel, label: t('admin.nav.penalties') }] : []),
+        ...(projectsOn ? [{ to: '/admin/modules/projects', icon: IconHammer, label: t('admin.nav.projects'), badge: pendingContributions }] : []),
+        ...(penaltiesOn ? [{ to: '/admin/modules/penalties', icon: IconGavel, label: t('admin.nav.penalties'), badge: openAppeals }] : []),
         ...(pagesOn ? [{ to: '/admin/modules/pages', icon: IconFileText, label: t('admin.nav.simplePages') }] : []),
       ],
     },
@@ -155,6 +157,24 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
         </Stack>
       ))}
     </Stack>
+  )
+}
+
+/** Whether anything in the menu waits for an admin (its badges), for the folded menu's button on phones. */
+function useWaiting(): boolean {
+  const d = useSummary().data
+  return !!d && [d.pendingApplications, d.newChats, d.pendingProperty, d.pendingProposals, d.openAppeals, d.pendingContributions]
+    .some((n) => (n ?? 0) > 0)
+}
+
+/** The phone menu's button. The menu is folded away there, so a dot on it says something inside waits. */
+function MenuButton({ opened, onClick }: { opened: boolean; onClick(): void }) {
+  const { t } = useTranslation()
+  const waiting = useWaiting()
+  return (
+    <Indicator disabled={opened || !waiting} size={9} offset={2} color="red" hiddenFrom="sm" data-testid="menu-waiting" data-waiting={waiting}>
+      <Burger opened={opened} onClick={onClick} hiddenFrom="sm" size="sm" aria-label={t('admin.menu')} />
+    </Indicator>
   )
 }
 
@@ -244,7 +264,7 @@ export function AdminLayout() {
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t('admin.menu')} />
+            <MenuButton opened={opened} onClick={toggle} />
             <Image src="/favicon.svg" alt="" w={28} h={28} />
             <Stack gap={0} visibleFrom="xs">
               <Title order={1} size="h4" lh={1.2}>
