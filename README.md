@@ -77,8 +77,8 @@ machine as small as a Raspberry Pi.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data and make
   custom reports (slides, posters) from the reports' data. The agent writes drafts; an admin publishes.
-- 🧩 **Modules built by AI.** Describe what the building needs, such as the power outage schedule in
-  the chat, and the agent builds, tests and proposes a module; it runs in a sandbox with only the
+- 🧩 **Modules built by AI.** Describe what the building needs, such as the weather forecast in the
+  chat every morning, and the agent builds, tests and proposes a module; it runs in a sandbox with only the
   permissions an admin approved. Devices send it data through webhooks, residents' systems read it
   with API tokens. See [Build a module with an AI agent](docs/guide/build-a-module.md).
 - 🛟 **Encrypted backups.** Daily, to disk, S3 or a Telegram group, with a key that never leaves

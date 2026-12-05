@@ -164,13 +164,9 @@ Once installed, a module acts as `module:<code>` in the audit log. Phones, e-mai
 settings are masked in its log. `module_logs` and `module_metrics` let the agent see how it is doing
 and propose a fix. A module that fails ten times in a row is paused, and admins get a bot message.
 
-An example built this way is the power outage schedule module in
-[`docs/examples/modules/power`](https://github.com/igorrius/homelander-bot/tree/main/docs/examples/modules/power):
-it fetches Yasno's planned outages for a group every 30 minutes, posts them every day at the time you
-choose and tells the chat when they change.
-
-For admins, [Build a module with an AI agent](guide/build-a-module.md) walks through it step by step,
-with a diagram of how a module works inside.
+For admins, [Build a module with an AI agent](guide/build-a-module.md) walks through it step by step on
+a weather module: connecting the agent, a request to paste, the plan, the test, the proposal and shadow
+mode, with a diagram of how a module works inside.
 
 ## Other agents
 

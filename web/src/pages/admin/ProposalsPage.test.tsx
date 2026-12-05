@@ -94,7 +94,7 @@ describe('Agents’ proposals', () => {
     const mod = {
       ...proposal, kind: 'module.install', target: 'module:power', summary: 'встановити модуль «Світло» 1.0.0, який зібрав агент',
       preview: { code: 'power', version: '1.0.0', name: { uk: 'Світло', en: 'Power' }, events: ['install', 'bus:grid.state'], publishes: [],
-        webhooks: [], own: ['power.*'], read: ['house.address'], http: ['app.yasno.ua'], settings: ['min (number)'], messages: ['send'],
+        webhooks: [], own: ['power.*'], read: ['house.address'], http: ['api.example.org'], settings: ['min (number)'], messages: ['send'],
         source: 'export function on_event(e) {}', lines: 1, hash: 'abc',
         test: { hash: 'abc', at: '2026-12-04T10:00:00Z', passed: true, runs: [{ type: 'install', result: 'ok' }], actions: { 'data.set': 2 } } },
     }
@@ -103,7 +103,7 @@ describe('Agents’ proposals', () => {
     expect(await screen.findByText('Світло')).toBeInTheDocument()
     expect(screen.getByText('power.*')).toBeInTheDocument()
     expect(screen.getByText('install, bus:grid.state')).toBeInTheDocument()
-    expect(screen.getByText('app.yasno.ua')).toBeInTheDocument()
+    expect(screen.getByText('api.example.org')).toBeInTheDocument()
     expect(screen.getByText(uk.admin.proposals.module.message.send)).toBeInTheDocument()
     expect(screen.getByText(uk.admin.proposals.module.passed)).toBeInTheDocument()
     expect(screen.getByText(/data\.set × 2/)).toBeInTheDocument()

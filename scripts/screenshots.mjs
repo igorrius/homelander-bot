@@ -127,6 +127,10 @@ const allShots = [
       await page.waitForTimeout(400)
     } },
   { name: 'admin-site', path: '/admin/site?tab=home', who: 'admin', size: desktop },
+  // Building a module with an AI agent (docs/guide/build-a-module.md): the consent screen with the Modules
+  // permission, and the demo agent's proposal to install its weather module.
+  { name: 'agent-consent', path: (demo) => demo.agentConsent, who: 'admin', size: phone, full: true },
+  { name: 'admin-module-proposal', path: (demo) => `/admin/proposals/${demo.moduleProposal}`, who: 'admin', size: desktop, full: true },
   { name: 'admin-stock', path: stockHouse, who: 'admin', size: desktop },
   { name: 'admin-stock-popover', path: stockHouse, who: 'admin', size: desktop, act: clickCell(40) },
   { name: 'admin-stock-phone', path: stockHouse, who: 'admin', size: narrow, act: clickCell(40) },
@@ -283,7 +287,8 @@ async function shoot(browser, demo, lang, theme) {
       await context.setExtraHTTPHeaders({ Cookie: `${c.name}=${c.value}` })
     }
     const page = await context.newPage()
-    await page.goto(demo.url + shot.path, { waitUntil: 'networkidle' })
+    const path = typeof shot.path === 'function' ? shot.path(demo) : shot.path
+    await page.goto(demo.url + path, { waitUntil: 'networkidle' })
     await page.waitForTimeout(400)
     if (shot.act) await shot.act(page, lang)
     const file = `${dir}/${shot.name}-${theme}.webp`
