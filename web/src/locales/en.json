@@ -309,6 +309,8 @@
       "communityName": "Community name",
       "welcomeText": "Welcome text",
       "defaultLocale": "Default language",
+      "languages": "Community languages",
+      "languagesHint": "A language turned off leaves the language switcher, the admin forms and the bot. Texts already written in it are kept, so it can be turned back on.",
       "save": "Save",
       "description": "The pages residents see and the built-in home page.",
       "tabs": {
@@ -2191,7 +2193,8 @@
     "off": "The project does not collect money: switch the collection on first",
     "has_expenses": "The stage has expenses: it cannot be deleted",
     "outdated": "The text changed — please read it again",
-    "no_chats": "No accepted chat or topic has these labels"
+    "no_chats": "No accepted chat or topic has these labels",
+    "disabled": "This language is turned off"
   },
   "qr": {
     "title": "QR code"

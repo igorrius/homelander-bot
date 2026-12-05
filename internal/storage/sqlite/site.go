@@ -21,6 +21,7 @@ type siteJSON struct {
 	CommunityName domain.LocalizedText `json:"communityName"`
 	WelcomeText   domain.LocalizedText `json:"welcomeText"`
 	DefaultLocale string               `json:"defaultLocale"`
+	Languages     []string             `json:"languages,omitempty"`
 	HomeItems     []homeItemJSON       `json:"homeItems,omitempty"`
 }
 
@@ -45,7 +46,7 @@ func (r Site) Get(ctx context.Context) (domain.SiteSettings, error) {
 	if v.WelcomeText == nil {
 		v.WelcomeText = domain.LocalizedText{}
 	}
-	out := domain.SiteSettings{CommunityName: v.CommunityName, WelcomeText: v.WelcomeText, DefaultLocale: v.DefaultLocale, HomeItems: []domain.HomeItem{}}
+	out := domain.SiteSettings{CommunityName: v.CommunityName, WelcomeText: v.WelcomeText, DefaultLocale: v.DefaultLocale, Languages: v.Languages, HomeItems: []domain.HomeItem{}}
 	for _, it := range v.HomeItems {
 		if it.Title == nil {
 			it.Title = domain.LocalizedText{}
@@ -57,7 +58,7 @@ func (r Site) Get(ctx context.Context) (domain.SiteSettings, error) {
 
 // Save replaces the site settings.
 func (r Site) Save(ctx context.Context, s domain.SiteSettings) error {
-	v := siteJSON{CommunityName: s.CommunityName, WelcomeText: s.WelcomeText, DefaultLocale: s.DefaultLocale}
+	v := siteJSON{CommunityName: s.CommunityName, WelcomeText: s.WelcomeText, DefaultLocale: s.DefaultLocale, Languages: s.Languages}
 	for _, it := range s.HomeItems {
 		v.HomeItems = append(v.HomeItems, homeItemJSON(it))
 	}

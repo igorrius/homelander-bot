@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Badge, Box, Button, Card, Grid, Group, Loader, Paper, Select, Stack, Text, Title } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Box, Button, Card, Checkbox, Grid, Group, Loader, Paper, Select, Stack, Text, Title } from '@mantine/core'
 import { useElementSize } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import { IconArrowDown, IconArrowUp, IconEye, IconLayoutCards, IconTextCaption, IconX } from '@tabler/icons-react'
@@ -13,6 +13,7 @@ import { LocalizedTextInputs } from '../../components/LocalizedTextInputs'
 import { SiteHeader } from '../../components/SiteHeader'
 import { supportedLocales } from '../../i18n'
 import { useApiErrors } from '../../lib/errors'
+import { enabledLocales } from '../../lib/languages'
 import { cleanLocalized, localized } from '../../lib/localized'
 
 /** Items that can be a card: seen by everyone, and not raw JSON. */
@@ -45,8 +46,9 @@ function MiniPreview({ name, welcome, items, defaultLocale }: { name: Site['comm
   )
 }
 
-function ItemRow({ item, index, count, known, onChange, onMove, onRemove }: {
+function ItemRow({ item, index, count, known, locales, onChange, onMove, onRemove }: {
   item: HomeItem
+  locales: Locale[]
   index: number
   count: number
   known: DataItem | undefined
@@ -79,7 +81,7 @@ function ItemRow({ item, index, count, known, onChange, onMove, onRemove }: {
           </ActionIcon>
         </Group>
       </Group>
-      <LocalizedTextInputs label={t('admin.site.cardTitle')} value={item.title} onChange={(title) => onChange({ ...item, title })} />
+      <LocalizedTextInputs label={t('admin.site.cardTitle')} locales={locales} value={item.title} onChange={(title) => onChange({ ...item, title })} />
     </Paper>
   )
 }
@@ -92,6 +94,8 @@ export function SiteHomeTab({ site }: { site: Site }) {
   const [communityName, setName] = useState(site.communityName)
   const [welcomeText, setWelcome] = useState(site.welcomeText)
   const [defaultLocale, setDefaultLocale] = useState<Locale>(site.defaultLocale)
+  const available = site.availableLanguages?.length ? site.availableLanguages : [...supportedLocales]
+  const [languages, setLanguages] = useState<Locale[]>(enabledLocales(site.languages))
   const [items, setItems] = useState<HomeItem[]>(site.homeItems ?? [])
   const { message, fields } = useApiErrors(save.error)
   const options = (data.data ?? []).filter(cardable)
@@ -108,7 +112,7 @@ export function SiteHomeTab({ site }: { site: Site }) {
     e.preventDefault()
     save.mutate(
       {
-        communityName: cleanLocalized(communityName), welcomeText: cleanLocalized(welcomeText), defaultLocale,
+        communityName: cleanLocalized(communityName), welcomeText: cleanLocalized(welcomeText), defaultLocale, languages,
         homeItems: items.map((it) => ({ key: it.key, title: cleanLocalized(it.title) })),
       },
       { onSuccess: () => notifications.show({ message: t('common.saved'), color: 'green' }) },
@@ -123,10 +127,18 @@ export function SiteHomeTab({ site }: { site: Site }) {
             <Card withBorder radius="md">
               <Stack>
                 <Group gap="xs"><IconTextCaption size={18} /><Title order={3} size="h5">{t('admin.site.texts')}</Title></Group>
-                <LocalizedTextInputs label={t('admin.site.communityName')} value={communityName} onChange={setName} error={fields.communityName} />
-                <LocalizedTextInputs label={t('admin.site.welcomeText')} value={welcomeText} onChange={setWelcome} error={fields.welcomeText} multiline />
+                <Checkbox.Group label={t('admin.site.languages')} description={t('admin.site.languagesHint')} error={fields.languages}
+                  value={languages} onChange={(v) => setLanguages(available.filter((l) => v.includes(l) || l === defaultLocale))}>
+                  <Group mt="xs">
+                    {available.map((l) => (
+                      <Checkbox key={l} value={l} label={t(`language.${l}`)} disabled={l === defaultLocale} />
+                    ))}
+                  </Group>
+                </Checkbox.Group>
                 <Select label={t('admin.site.defaultLocale')} value={defaultLocale} onChange={(v) => v && setDefaultLocale(v as Locale)} allowDeselect={false}
-                  data={supportedLocales.map((l) => ({ value: l, label: t(`language.${l}`) }))} error={fields.defaultLocale} w={220} />
+                  data={languages.map((l) => ({ value: l, label: t(`language.${l}`) }))} error={fields.defaultLocale} w={220} />
+                <LocalizedTextInputs label={t('admin.site.communityName')} locales={languages} value={communityName} onChange={setName} error={fields.communityName} />
+                <LocalizedTextInputs label={t('admin.site.welcomeText')} locales={languages} value={welcomeText} onChange={setWelcome} error={fields.welcomeText} multiline />
               </Stack>
             </Card>
             <Card withBorder radius="md">
@@ -137,7 +149,7 @@ export function SiteHomeTab({ site }: { site: Site }) {
                 </div>
                 {items.length === 0 && <Text size="sm" c="dimmed">{t('admin.site.noCards')}</Text>}
                 {items.map((it, i) => (
-                  <ItemRow key={it.key} item={it} index={i} count={items.length} known={byKey.get(it.key)}
+                  <ItemRow key={it.key} item={it} index={i} count={items.length} known={byKey.get(it.key)} locales={languages}
                     onChange={(next) => setItems(items.map((x, k) => (k === i ? next : x)))}
                     onMove={(to) => move(i, to)} onRemove={() => setItems(items.filter((_, k) => k !== i))} />
                 ))}

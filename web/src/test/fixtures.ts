@@ -8,6 +8,7 @@ export const site: Site = {
   communityName: { uk: 'Тестова громада', en: 'Test Community' },
   welcomeText: { uk: 'Привіт' },
   defaultLocale: 'uk',
+  languages: ['uk', 'en'],
   botUrl: 'https://t.me/test_bot',
   registerUrl: 'http://localhost/register',
   publicUrlLocal: false,

@@ -53,7 +53,9 @@ Walk the admin through these steps. Do not skip the plan.
   (feed, polls, pages, …) and not a prefix someone else's data already uses.
 - `version`: `x.y.z`. An update must have a higher version than the installed one.
 - `api`: always `homelander/v1`.
-- `name` (required) and `description`: texts by language (`uk`, `en`, …).
+- `name` (required) and `description`: texts by language (`uk`, `en`, …). Write the languages the
+  community uses (`languages` of `site_get`), and only those; the same goes for setting labels and
+  `localized_text` values.
 - `events`: what the module gets (see Events). Each at most once.
 - `publishes`: topics it may publish, each `<code>.<name>`, with a payload schema (see Schemas). Add
   `"visibility": "residents"` to a topic residents' own systems (Home Assistant) may follow through their

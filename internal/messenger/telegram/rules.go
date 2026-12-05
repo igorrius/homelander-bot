@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -100,7 +101,7 @@ func (b *Bot) setGroupMenu(rules bool) error {
 	langs := append([]string{""}, b.locales...)
 	for _, lang := range langs {
 		var err error
-		if rules {
+		if rules && (lang == "" || slices.Contains(b.tr.Enabled(), lang)) {
 			l := lang
 			if l == "" {
 				l = b.tr.Default()

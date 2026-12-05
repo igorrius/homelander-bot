@@ -212,7 +212,7 @@ func (r *ModuleRuntime) shadowSend(ctx context.Context, mod InstalledModule, pla
 		}
 		head := "[" + mod.Code + " → " + place + "]"
 		if r.I18n != nil {
-			name := r.I18n.Pick(mod.Manifest.Name[loc], mod.Manifest.Name["en"], mod.Manifest.Name["uk"], mod.Code)
+			name := moduleName(mod.Manifest.Name, loc, mod.Code)
 			head = r.I18n.T(loc, "bot.modules.shadow", map[string]any{"Module": name, "Place": place}, nil)
 		}
 		out := m

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -576,6 +577,23 @@ func TestSetCommands(t *testing.T) {
 		if !found {
 			t.Errorf("%s not deleted (deleted %v)", want, r.api.deleted2)
 		}
+	}
+}
+
+func TestSetCommandsOnlyEnabledLanguages(t *testing.T) {
+	r := newRig(t)
+	r.tr.SetEnabled([]string{"en"}, "en")
+	if err := r.bot.SetCommands(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if cmds := r.api.commands["private/"]; len(cmds) == 0 || cmds[0].Description != r.tr.T("en", "bot.commands.start", nil, nil) {
+		t.Errorf("default menu = %+v", cmds)
+	}
+	if _, ok := r.api.commands["private/uk"]; ok {
+		t.Error("menu set for a language turned off")
+	}
+	if !slices.Contains(r.api.deleted2, "private/uk") {
+		t.Errorf("menu of the language turned off not removed (deleted %v)", r.api.deleted2)
 	}
 }
 

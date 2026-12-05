@@ -125,3 +125,27 @@ func TestLocaleFilesHaveSameKeys(t *testing.T) {
 		t.Error(d)
 	}
 }
+
+func TestSetEnabledLimitsPick(t *testing.T) {
+	b := mustNew(t, locales.FS)
+	b.SetEnabled([]string{"en"}, "en")
+	if got := b.Pick("uk"); got != "en" {
+		t.Errorf("Pick(uk) with only en = %q", got)
+	}
+	if got := b.Default(); got != "en" {
+		t.Errorf("Default = %q", got)
+	}
+	if got := b.Enabled(); !slices.Equal(got, []string{"en"}) {
+		t.Errorf("Enabled = %v", got)
+	}
+	if got := b.T("uk", "test.apartments", map[string]any{"Count": 2}, 2); got != "2 apartments" {
+		t.Errorf("T(uk) with only en = %q", got)
+	}
+	b.SetEnabled(nil, "")
+	if got := b.Pick("en"); got != "en" {
+		t.Errorf("Pick(en) after reset = %q", got)
+	}
+	if got := b.Default(); got != "uk" {
+		t.Errorf("Default after reset = %q", got)
+	}
+}

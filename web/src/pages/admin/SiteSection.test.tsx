@@ -151,8 +151,23 @@ describe('SiteSection built-in page tab', () => {
     await user.click(screen.getByRole('button', { name: uk.admin.site.save }))
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/site')).toHaveLength(1))
     expect(callsTo(calls, 'PUT /admin/site')[0].body).toEqual({
-      communityName: { uk: 'Тестова громада', en: 'Test Community' }, welcomeText: { uk: 'Привіт' }, defaultLocale: 'uk',
+      communityName: { uk: 'Тестова громада', en: 'Test Community' }, welcomeText: { uk: 'Привіт' }, defaultLocale: 'uk', languages: ['uk', 'en'],
       homeItems: [{ key: 'office.phone', title: { uk: 'Телефон' } }, { key: 'contacts', title: {} }],
+    })
+  })
+
+  it('turns a language off, keeping its texts and the default language on', async () => {
+    const { calls } = mockApi({ ...homeRoutes, 'GET /admin/site': { body: { ...site, availableLanguages: ['uk', 'en'] } }, 'PUT /admin/site': { body: site } })
+    const { user } = renderApp('/admin/site?tab=home')
+    expect(await screen.findByRole('checkbox', { name: uk.language.uk })).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: uk.language.en }))
+    // Only the community's language is left: its inputs lose the language tag.
+    expect(screen.queryByLabelText(`${uk.admin.site.communityName} (EN)`)).toBeNull()
+    expect(screen.getByLabelText(uk.admin.site.communityName)).toHaveValue('Тестова громада')
+    await user.click(screen.getByRole('button', { name: uk.admin.site.save }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/site')).toHaveLength(1))
+    expect(callsTo(calls, 'PUT /admin/site')[0].body).toMatchObject({
+      languages: ['uk'], communityName: { uk: 'Тестова громада', en: 'Test Community' },
     })
   })
 

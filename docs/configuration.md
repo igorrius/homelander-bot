@@ -69,7 +69,7 @@ The schedule, history and encryption key are set in the panel. See [Backups and 
 
 | Variable | Default | What it is |
 |---|---|---|
-| `DEFAULT_LOCALE` | `uk` | `uk` or `en`: the language used until an admin picks the site's default language in the panel (**Site**). Each person can switch. |
+| `DEFAULT_LOCALE` | `uk` | `uk` or `en`: the language used until an admin picks the site's default language in the panel (**Site**). Each person can switch among the [languages the community uses](guide/site.md#languages). |
 | `DEFAULT_PHONE_REGION` | `UA` | Region used to read phone numbers typed without a country code. |
 | `SESSION_IDLE_TTL` | `12h` | A session ends after this long without activity. |
 | `SESSION_MAX_TTL` | `168h` | A session ends after this long whatever happens. |

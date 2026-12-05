@@ -3,6 +3,8 @@ package domain
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -220,10 +222,15 @@ func removeKind(r *ModuleRuntime, tr *i18n.Bundle) ProposalKind {
 	}
 }
 
-// moduleName is a module's name in lang, else in English or Ukrainian, else
-// its code.
+// moduleName is a module's name in lang, else in English, else in any
+// language it has (in a fixed order), else its code.
 func moduleName(names map[string]string, lang, code string) string {
-	for _, l := range []string{lang, "en", "uk"} {
+	for _, l := range []string{lang, "en"} {
+		if n := strings.TrimSpace(names[l]); n != "" {
+			return n
+		}
+	}
+	for _, l := range slices.Sorted(maps.Keys(names)) {
 		if n := strings.TrimSpace(names[l]); n != "" {
 			return n
 		}

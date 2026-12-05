@@ -39,8 +39,9 @@ numbers, so keep them stable when you edit rules.
 
 ## Languages
 
-A page has text per language (`uk`, `en`). The community's default language (uk
-unless an admin changed it) must have a title and body before an admin can
+A page has text per language (`uk`, `en`, …). Write the languages the community
+uses (`languages` of `site_get`), and only those. The community's default
+language (`default_locale`) must have a title and body before an admin can
 publish. Other languages are optional; readers without one see the default.
 One edition holds all languages, so "3.2" means the same item in each.
 

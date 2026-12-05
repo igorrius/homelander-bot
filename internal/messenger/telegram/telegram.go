@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -526,7 +527,16 @@ func (b *Bot) SetCommands(ctx context.Context) error {
 	if _, err := b.api.SetMyCommands(menu(b.tr.Default()), &gotgbot.SetMyCommandsOpts{Scope: gotgbot.BotCommandScopeAllPrivateChats{}}); err != nil {
 		return fmt.Errorf("telegram setMyCommands: %w", err)
 	}
+	// A language the community turned off gets no menu of its own: its
+	// speakers see the default one.
+	enabled := b.tr.Enabled()
 	for _, lang := range b.locales {
+		if !slices.Contains(enabled, lang) {
+			if _, err := b.api.DeleteMyCommands(&gotgbot.DeleteMyCommandsOpts{Scope: gotgbot.BotCommandScopeAllPrivateChats{}, LanguageCode: lang}); err != nil {
+				return fmt.Errorf("telegram deleteMyCommands %q: %w", lang, err)
+			}
+			continue
+		}
 		if _, err := b.api.SetMyCommands(menu(lang), &gotgbot.SetMyCommandsOpts{Scope: gotgbot.BotCommandScopeAllPrivateChats{}, LanguageCode: lang}); err != nil {
 			return fmt.Errorf("telegram setMyCommands %q: %w", lang, err)
 		}
