@@ -74,6 +74,7 @@
     "nav": {
       "applications": "Applications",
       "users": "Users",
+      "serviceAccounts": "Service accounts",
       "houses": "Houses",
       "statuses": "Residency statuses",
       "site": "Site",
@@ -2039,7 +2040,7 @@
     },
     "services": {
       "title": "Service accounts",
-      "description": "Systems in the building (a meter, an inverter, a display) that send data to modules through their webhooks or read the house's data. Each has its own token and does only what you allow.",
+      "description": "API access for systems and services: a meter or inverter in the building, a display, Home Assistant, an external site. Each has its own token and does only what you allow: read the data you choose, follow module events, send data to modules through their webhooks. Residents make their own read-only tokens in their cabinet.",
       "add": "Add a service account",
       "editTitle": "Service account",
       "create": "Create and show the token",

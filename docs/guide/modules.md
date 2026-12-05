@@ -70,7 +70,7 @@ How to build one step by step, and how a module works inside: [Build a module wi
 ### Service accounts and webhooks {#service-accounts}
 
 A module can take data from systems in the building (a meter, an inverter, a sensor) through its
-**webhooks**. Such a system gets a **service account**: **Settings → Modules → Service accounts**.
+**webhooks**. Such a system gets a **service account**: **People → Service accounts**.
 
 - **Add a service account**: a name ("Meter in the switch room"), a note, the webhooks it may call
   (only those of installed modules) and, if you like, a date it stops working.

@@ -55,6 +55,7 @@ describe('SiteHeader', () => {
     expect(screen.getByText('House A · кв. 12')).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: uk.home.admin })).not.toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: uk.home.cabinet })).toHaveAttribute('href', '/my')
+    expect(screen.getByRole('menuitem', { name: uk.myTokens.title })).toHaveAttribute('href', '/my/tokens')
     await user.click(screen.getByRole('menuitem', { name: uk.home.logout }))
     expect(await screen.findByRole('link', { name: uk.home.login })).toBeInTheDocument()
     expect(callsTo(calls, 'POST /auth/logout')).toHaveLength(1)

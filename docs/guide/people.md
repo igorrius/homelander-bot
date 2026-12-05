@@ -69,6 +69,19 @@ The phone cannot change while Telegram is linked: unlink first.
 | **Admin** | The whole admin panel. Admins can grant and remove admin, approve, reject and disable people. |
 | **MCP (AI agent)** | Lets an admin connect an AI agent. Has no effect without Admin. Turning it or Admin off disconnects that person's agents. See [AI agents](../mcp.md). |
 
+## Service accounts and API tokens {#service-accounts}
+
+Other systems work with the community through its API, each with a token of its own.
+
+- **Service accounts** (**People → Service accounts**) are for systems an admin connects: a meter or
+  an inverter in the building, a display in the lobby, Home Assistant, an outside site. Each one does
+  only what you tick: **read the data** you choose (whatever its visibility), **follow module events**,
+  and **send data to modules** through their webhooks. Creating, changing and revoking are in the
+  audit log. The details of each call: [Service accounts and webhooks](modules.md#service-accounts).
+- **API tokens** are for residents' own systems: a resident makes one in the cabinet (the account
+  menu, or the profile card) and it reads only what that resident sees there. A token cannot change
+  anything. See [API tokens](../residents.md#api-tokens).
+
 ## Houses and premises
 
 A house page (**Houses** → a house) shows how many apartments have residents (and the other premise

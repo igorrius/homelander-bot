@@ -128,7 +128,8 @@ export default function App() {
           <Route path="pages/:id" element={<PagePreviewPage />} />
           <Route path="modules" element={<ModulesPage />} />
           <Route path="modules/installed/:code" element={<InstalledModulePage />} />
-          <Route path="modules/service-accounts" element={<ServiceAccountsPage />} />
+          <Route path="service-accounts" element={<ServiceAccountsPage />} />
+          <Route path="modules/service-accounts" element={<Navigate to="/admin/service-accounts" replace />} />
           <Route path="modules/feed" element={<FeedAdminPage />} />
           <Route path="modules/pages" element={<SimplePagesPage />} />
           <Route path="modules/pages/settings" element={<SimplePagesSettings />} />
