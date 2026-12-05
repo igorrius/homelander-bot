@@ -15,7 +15,7 @@ import { VisibilityBadge } from './VisibilityControl'
 /** "Module: News feed", and "module off" while that module is turned off. */
 function OwnerBadges({ item }: { item: DataItem }) {
   const { t } = useTranslation()
-  const name = useModuleName(item.owner ?? '')
+  const name = useModuleName(item.owner ?? '', item.ownerName)
   if (!item.owner) return null
   return (
     <Group gap={4} mt={4}>
