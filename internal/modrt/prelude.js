@@ -65,6 +65,7 @@
     },
     http: {
       fetch: (request) => host("http.fetch", [typeof request === "string" ? { url: request } : request]),
+      send: (request) => host("http.send", [request]),
     },
     log,
     metric: (name, value, labels) => {

@@ -153,7 +153,9 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   `msg.send` (only to a destination setting's chat or topic, through the outbox, origin
   `module:<code>`; buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
   prefix `mod:`), `http.fetch` (`module_http.go`: https to the manifest's hosts, a direct client that
-  dials public addresses only, the request's time paused out of the run's limit in `modrt`) and
+  dials public addresses only, the request's time paused out of the run's limit in `modrt`), `http.send`
+  (`module_send.go`: an outgoing webhook saved in `module_sends` within the run's transaction and delivered
+  by `runSends` beside `Run`, with retries, an optional HMAC signature and the attempts in the module's log) and
   `schedule:<cron>` / `schedule:$<setting>` events (`module_schedule.go`, fired by `Run` once a minute,
   last minute kept in `module_schedules`). `msg.dm` is refused until modules can declare a
   personal-data purpose. `ModuleRuntime.Remove` (`module_remove.go`, also the proposal kind

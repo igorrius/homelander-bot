@@ -489,3 +489,68 @@ func (r InstalledModules) RemovalDelete(ctx context.Context, code string) error 
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_removals WHERE code = ?`, code)
 	return mapErr(err)
 }
+
+// SendEnqueue saves an outgoing request and sets its ID.
+func (r InstalledModules) SendEnqueue(ctx context.Context, s *domain.ModuleSend) error {
+	headers, err := json.Marshal(s.Headers)
+	if err != nil {
+		return err
+	}
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_sends (module, run_id, method, url, headers, body, sign, attempts, next_at, last_error, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, s.Module, s.RunID, s.Method, s.URL, string(headers), s.Body, s.Sign, s.Attempts,
+		fmtTime(s.NextAt), s.LastError, fmtTime(s.CreatedAt))
+	if err != nil {
+		return mapErr(err)
+	}
+	s.ID, err = res.LastInsertId()
+	return err
+}
+
+// SendDue returns due requests of modules that are on and not paused.
+func (r InstalledModules) SendDue(ctx context.Context, now time.Time, limit int) ([]domain.ModuleSend, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT s.id, s.module, s.run_id, s.method, s.url, s.headers, s.body, s.sign, s.attempts,
+		s.next_at, s.last_error, s.created_at
+		FROM module_sends s JOIN installed_modules m ON m.code = s.module
+		WHERE s.next_at <= ? AND m.enabled = 1 AND m.paused_at IS NULL ORDER BY s.next_at, s.id LIMIT ?`, fmtTime(now), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.ModuleSend
+	for rows.Next() {
+		var (
+			s                        domain.ModuleSend
+			headers, next, createdAt string
+		)
+		if err := rows.Scan(&s.ID, &s.Module, &s.RunID, &s.Method, &s.URL, &headers, &s.Body, &s.Sign, &s.Attempts,
+			&next, &s.LastError, &createdAt); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(headers), &s.Headers); err != nil {
+			return nil, err
+		}
+		s.NextAt, s.CreatedAt = parseTime(next), parseTime(createdAt)
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// SendDone removes a request.
+func (r InstalledModules) SendDone(ctx context.Context, id int64) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_sends WHERE id = ?`, id)
+	return mapErr(err)
+}
+
+// SendRetry schedules another attempt.
+func (r InstalledModules) SendRetry(ctx context.Context, id int64, attempts int, next time.Time, lastErr string) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE module_sends SET attempts = ?, next_at = ?, last_error = ? WHERE id = ?`,
+		attempts, fmtTime(next), lastErr, id)
+	return mapErr(err)
+}
+
+// SendCount counts a module's waiting requests.
+func (r InstalledModules) SendCount(ctx context.Context, module string) (int, error) {
+	var n int
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM module_sends WHERE module = ?`, module).Scan(&n)
+	return n, err
+}

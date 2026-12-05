@@ -61,6 +61,8 @@ type ModuleRuntime struct {
 	// that refuses every address that is not public).
 	HTTP     *http.Client
 	httpOnce sync.Once
+	sendOnce sync.Once
+	sendWake chan struct{}
 
 	mu    sync.Mutex
 	insts map[string]*moduleSlot
@@ -549,6 +551,12 @@ func (r *ModuleRuntime) Run(ctx context.Context) {
 	prune := time.NewTicker(time.Hour)
 	defer prune.Stop()
 	defer r.closeAll()
+	sendsDone := make(chan struct{})
+	defer func() { <-sendsDone }()
+	go func() {
+		defer close(sendsDone)
+		r.runSends(ctx, tick)
+	}()
 	for {
 		if _, err := r.Schedule(ctx); err != nil && ctx.Err() == nil {
 			r.Log.Warn("module schedules failed", "err", err)
@@ -634,6 +642,7 @@ type moduleRun struct {
 	calls   int
 	sent    int // messages sent in this run
 	fetches int // HTTP requests made in this run
+	sends   int // requests queued by http.send in this run
 	// test is set while module_test runs a draft: writes are recorded and
 	// rolled back, key-value state lives in memory.
 	test *moduleTest
@@ -682,6 +691,9 @@ func (r *ModuleRuntime) handle(ctx context.Context, ev QueuedModuleEvent) error 
 		}
 		return r.R.InstalledModules.Done(ctx, ev.ID)
 	})
+	if runErr == nil && run.sends > 0 && !mod.Shadow {
+		r.wakeSends()
+	}
 	return r.finish(ctx, run, runErr, time.Since(start))
 }
 
@@ -888,6 +900,7 @@ type moduleInstruments struct {
 	runs     metric.Int64Counter
 	duration metric.Float64Histogram
 	calls    metric.Int64Counter
+	sends    metric.Int64Counter
 
 	mu     sync.Mutex
 	custom map[string]*customMetric // "<module>/<name>"
@@ -911,6 +924,8 @@ func (r *ModuleRuntime) Instrument(m metric.Meter) {
 			metric.WithDescription("How long a module takes over one event."), obs.Seconds)),
 		calls: obs.Must(m.Int64Counter("homelander.module.host.calls",
 			metric.WithDescription("Host API calls by module, function and result (ok, refused, error)."))),
+		sends: obs.Must(m.Int64Counter("homelander.module.http.sends",
+			metric.WithDescription("Attempts to deliver modules' outgoing requests (http.send) by module and result (sent, retry, failed)."))),
 	}
 	pending := obs.Must(m.Int64ObservableGauge("homelander.module.events.pending",
 		metric.WithDescription("Events waiting in the queue for modules.")))

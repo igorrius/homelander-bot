@@ -141,6 +141,37 @@ type InstalledModuleRepo interface {
 	RemovalGet(ctx context.Context, code string) (ModuleRemoval, error)
 	RemovalList(ctx context.Context) ([]ModuleRemoval, error)
 	RemovalDelete(ctx context.Context, code string) error
+
+	// SendEnqueue saves an outgoing request of a module and sets its ID.
+	SendEnqueue(ctx context.Context, s *ModuleSend) error
+	// SendDue returns requests whose time has come, of modules that run,
+	// oldest first.
+	SendDue(ctx context.Context, now time.Time, limit int) ([]ModuleSend, error)
+	// SendDone removes a request: delivered or given up.
+	SendDone(ctx context.Context, id int64) error
+	// SendRetry keeps a request for another attempt at next.
+	SendRetry(ctx context.Context, id int64, attempts int, next time.Time, lastErr string) error
+	// SendCount counts a module's requests waiting to go.
+	SendCount(ctx context.Context, module string) (int, error)
+}
+
+// ModuleSend is an outgoing request of a module (http.send, a webhook to
+// another system), waiting to be delivered.
+type ModuleSend struct {
+	ID      int64
+	Module  string
+	RunID   string // the run that sent it, for the log
+	Method  string
+	URL     string
+	Headers map[string]string
+	Body    []byte
+	// Sign is the key of the secret setting whose value signs the request
+	// ("": not signed).
+	Sign      string
+	Attempts  int
+	NextAt    time.Time
+	LastError string
+	CreatedAt time.Time
 }
 
 // ModuleRemoval is a module an admin removed while it had data of its own:

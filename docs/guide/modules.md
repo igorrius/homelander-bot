@@ -84,8 +84,11 @@ A module can take data from systems in the building (a meter, an inverter, a sen
   [API tokens](../residents.md#api-tokens); at most 60 reads a minute.
 - **Edit** changes the name, what it may do and the date; **Revoke** stops the token for good. The
   list shows when each token was last used. Creating, changing and revoking are in the audit log.
-- Homelander has no outgoing webhooks: systems call it, not the other way round. A module reaches
-  only the sites its manifest lists.
+- A module can also tell another system that something happened: an **outgoing webhook**
+  (`http.send`) to a site its manifest lists. The request leaves only when the module's run succeeds,
+  is retried for about two and a half hours when the other side fails, and can be signed with a
+  secret from the module's settings. Each attempt is in the module's log; in shadow mode nothing is
+  sent. A module reaches only the sites its manifest lists.
 - A server without a public address ([behind NAT](../no-domain.md)) takes webhooks only from its own
   network or through a tunnel, which usually suits devices in the building.
 
