@@ -54,6 +54,7 @@ import { MyPrivacyPage } from './pages/cabinet/MyPrivacyPage'
 import { MyTokensPage } from './pages/cabinet/MyTokensPage'
 import { OverviewPage } from './pages/admin/OverviewPage'
 import { SiteSection } from './pages/admin/SiteSection'
+import { LanguagesPage } from './pages/admin/LanguagesPage'
 import { DataPage } from './pages/admin/DataPage'
 import { DataItemPage } from './pages/admin/DataItemPage'
 import { PagePreviewPage } from './pages/admin/PagePreviewPage'
@@ -120,6 +121,7 @@ export default function App() {
           <Route path="chats/labels" element={<LabelsPage />} />
           <Route path="statuses" element={<StatusesPage />} />
           <Route path="site" element={<SiteSection />} />
+          <Route path="languages" element={<LanguagesPage />} />
           <Route path="data" element={<DataPage />} />
           <Route path="data/:key" element={<DataItemPage />} />
           <Route path="proposals" element={<ProposalsPage />} />

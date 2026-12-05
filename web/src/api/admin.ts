@@ -230,7 +230,7 @@ export interface SiteInput {
   communityName: LocalizedText
   welcomeText: LocalizedText
   defaultLocale: Locale
-  languages: Locale[]
+  languages?: Locale[]
   homeItems: HomeItem[]
 }
 

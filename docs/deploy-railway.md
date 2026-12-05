@@ -197,8 +197,8 @@ Telegram ([backups.md → Ownership documents](backups.md#ownership-documents)).
 
 ## 9. Configure the community
 
-1. **Site → Built-in page**: community name, welcome text (Ukrainian and English) and the default
-   language. The home page draws a map of the houses by itself.
+1. **Site → Built-in page**: community name and welcome text (Ukrainian and English); the default
+   language is under **Languages**. The home page draws a map of the houses by itself.
 2. **Houses**: one per building or section — name, address, floors, the apartment number range.
 3. **Residency statuses**: owner and tenant exist; add others if you need them.
 4. Add the bot to the community group or forum and to the admins' journal, as an admin of the

@@ -10,9 +10,9 @@ at `/<name>`, and the Markdown [simple pages](modules.md#pages) at `/p/<slug>`. 
 ![The built-in home page](/screenshots/en/home-dark.webp){.shot .dark-only}
 
 Until you publish your own site, `/` shows the built-in page: the community name, the welcome text,
-a drawn map of the houses, and "Good to know" cards. **Settings → Site → Built-in page** sets:
+a drawn map of the houses, and "Good to know" cards. **Settings → Site → Built-in page** sets
+(the languages themselves are set in **Settings → Languages**, see [Languages](#languages)):
 
-- the **Community languages** and the site's **Default language** (see [Languages](#languages));
 - **Community name** and **Welcome text**, per language;
 - **Show under the quarter**: public data items to show as cards, with an optional card title and
   order;
@@ -27,8 +27,8 @@ cabinet** and, for admins, **Admin panel**.
 ## Languages
 
 By default the site, the cabinet, the admin panel and the bot speak Ukrainian and English, and
-everyone picks their own language with the switcher in the header. Under **Community languages**
-you can turn either one off, so only the languages your community needs are used:
+everyone picks their own language with the switcher in the header. Languages apply to the whole
+system, so they have their own page, **Settings → Languages**. Under **Community languages** you can turn either one off, so only the languages your community needs are used:
 
 - a language turned off leaves the switcher (with one language left there is no switcher at all),
   the admin forms with text per language (the personal data texts too), and the bot's menu;
@@ -49,7 +49,7 @@ for example: "Add Polish and translate Homelander into it". The agent adds the l
 is saved: the placeholders in double curly braces must stay as in the original, and counted words get every
 plural form the language needs.
 
-**Settings → Site → Built-in page → Added languages** shows each added language and how much of it
+**Settings → Languages → Added languages** shows each added language and how much of it
 is translated. There you can also:
 
 - **File**: download the translation as JSON, to keep it or fix it by hand;
