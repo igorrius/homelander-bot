@@ -295,7 +295,7 @@
 <div class="flow-col rise" style="--i:4"><p class="flow-h">What it may do</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>Its own data</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>The chat you chose</p>
-<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Listed sites only</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Listed sites and webhooks</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Events for others</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Topics for residents</p>
 </div>
@@ -306,12 +306,13 @@
 <div class="frame"><section class="slide" aria-label="Slide 16">
 <p class="eyebrow">Devices and residents’ systems</p>
 <h2 class="title">The building talks to its systems</h2>
-<div class="cards c3">
-<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><h3>Webhooks</h3><p>A meter or an inverter sends data to a module with its own service account token.</p></div>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><h3>Webhooks in</h3><p>A meter or an inverter sends data to a module with its own service account token.</p></div>
 <div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg><h3>Data API</h3><p>Residents read the building’s open data, such as meter readings, with their own API token.</p></div>
 <div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Live events</h3><p>Home Assistant follows module events as they happen, over one open connection.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><h3>Webhooks out</h3><p>A module tells another system what happened: signed, retried, only to addresses an admin approved.</p></div>
 </div>
-<p class="note rise" style="--i:3">Systems call Homelander, not the other way round. Every token can be revoked, and creating or revoking one is in the audit log.</p>
+<p class="note rise" style="--i:4">Devices in the building’s own network are reached only at addresses an admin lists. Every token can be revoked, and creating or revoking one is in the audit log.</p>
 </section></div>
 
 <div class="frame"><section class="slide dark" aria-label="Slide 17">

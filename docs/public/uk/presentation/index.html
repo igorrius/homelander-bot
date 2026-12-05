@@ -295,7 +295,7 @@
 <div class="flow-col rise" style="--i:4"><p class="flow-h">Що йому можна</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg>Свої дані</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Обраний чат</p>
-<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Лише сайти зі списку</p>
+<p class="chip"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Сайти й вебхуки зі списку</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Події для інших</p>
 <p class="chip"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Теми для мешканців</p>
 </div>
@@ -306,12 +306,13 @@
 <div class="frame"><section class="slide" aria-label="Слайд 16">
 <p class="eyebrow">Пристрої й системи мешканців</p>
 <h2 class="title">Будинок говорить зі своїми системами</h2>
-<div class="cards c3">
-<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><h3>Вебхуки</h3><p>Лічильник чи інвертор передає дані модулю з токеном власного сервісного акаунта.</p></div>
+<div class="cards c4">
+<div class="card rise" style="--i:0"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><h3>Вхідні вебхуки</h3><p>Лічильник чи інвертор передає дані модулю з токеном власного сервісного акаунта.</p></div>
 <div class="card rise" style="--i:1"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg><h3>API даних</h3><p>Мешканці читають відкриті дані будинку, як-от показники лічильників, своїм API-токеном.</p></div>
 <div class="card rise" style="--i:2"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><h3>Події наживо</h3><p>Home Assistant стежить за подіями модулів, щойно вони стаються, через одне відкрите зʼєднання.</p></div>
+<div class="card rise" style="--i:3"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><h3>Вихідні вебхуки</h3><p>Модуль повідомляє іншу систему, що сталося: з підписом, повторами і лише на адреси, які схвалив адміністратор.</p></div>
 </div>
-<p class="note rise" style="--i:3">Системи звертаються до Homelander, а не навпаки. Кожен токен можна відкликати, і все це видно в журналі дій.</p>
+<p class="note rise" style="--i:4">До пристроїв у власній мережі будинку модуль дістається лише за адресами, які вписав адміністратор. Кожен токен можна відкликати, і все це видно в журналі дій.</p>
 </section></div>
 
 <div class="frame"><section class="slide dark" aria-label="Слайд 17">
