@@ -52,6 +52,13 @@ describe('AdminLayout', () => {
     expect(link).toHaveAttribute('href', '/admin/chats')
   })
 
+  it('lists service accounts under People, not only under Modules', async () => {
+    mockApi(adminRoutes)
+    renderApp('/admin')
+    const link = await screen.findByRole('link', { name: uk.admin.nav.serviceAccounts })
+    expect(link).toHaveAttribute('href', '/admin/service-accounts')
+  })
+
   it('opens the metrics dashboard in a new tab', async () => {
     mockApi(adminRoutes)
     renderApp('/admin')

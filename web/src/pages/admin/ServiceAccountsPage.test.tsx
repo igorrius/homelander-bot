@@ -5,7 +5,7 @@ import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
 import { adminRoutes } from '../../test/fixtures'
-import { renderApp } from '../../test/render'
+import { currentLocation, renderApp } from '../../test/render'
 
 const meter: ServiceAccount = {
   id: 4, name: 'Лічильник у щитовій', note: '', scopes: ['hook:power.meter'], tokenPrefix: 'hl_svc_AbCdE', createdBy: { id: 1, name: 'Адмін' },
@@ -30,11 +30,18 @@ describe('ServiceAccountsPage', () => {
 
   it('lists service accounts with what they may call', async () => {
     mockApi({ ...adminRoutes, 'GET /admin/service-accounts': { body: view() } })
-    renderApp('/admin/modules/service-accounts')
+    renderApp('/admin/service-accounts')
     expect(await screen.findByText('Лічильник у щитовій')).toBeInTheDocument()
     expect(screen.getByText('Світло › meter')).toBeInTheDocument()
     expect(screen.getByText('hl_svc_AbCdE…')).toBeInTheDocument()
     expect(screen.getByText(uk.admin.services.active)).toBeInTheDocument()
+  })
+
+  it('sends the old address under Modules to the new one', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/service-accounts': { body: view() } })
+    renderApp('/admin/modules/service-accounts')
+    expect(await screen.findByText('Лічильник у щитовій')).toBeInTheDocument()
+    expect(currentLocation()).toBe('/admin/service-accounts')
   })
 
   it('creates one and shows its token once, with how to call the webhook', async () => {
@@ -43,7 +50,7 @@ describe('ServiceAccountsPage', () => {
       'GET /admin/service-accounts': { body: view([]) },
       'POST /admin/service-accounts': { status: 201, body: { account: meter, token: 'hl_svc_AbCdEfGh' } },
     })
-    const { user } = renderApp('/admin/modules/service-accounts')
+    const { user } = renderApp('/admin/service-accounts')
     await user.click(await screen.findByRole('button', { name: uk.admin.services.add }))
     await user.type(await screen.findByLabelText(uk.admin.services.name, { exact: false }), 'Лічильник у щитовій')
     await user.click(screen.getByLabelText('Світло › meter'))
@@ -61,7 +68,7 @@ describe('ServiceAccountsPage', () => {
       'GET /admin/service-accounts': { body: view() },
       'DELETE /admin/service-accounts/4': { status: 204 },
     })
-    const { user } = renderApp('/admin/modules/service-accounts')
+    const { user } = renderApp('/admin/service-accounts')
     const row = (await screen.findByText('Лічильник у щитовій')).closest('tr')!
     await user.click(within(row).getByRole('button', { name: uk.admin.services.revoke }))
     await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
