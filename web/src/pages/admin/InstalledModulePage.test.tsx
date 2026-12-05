@@ -53,6 +53,40 @@ describe('InstalledModulePage', () => {
     expect(within(card).getByRole('link', { name: uk.admin.modules.open })).toHaveAttribute('href', '/admin/modules/installed/power')
   })
 
+  it('shows the webhooks of the module and the service accounts that may call them', async () => {
+    mockApi({
+      ...adminRoutes,
+      'GET /admin/installed-modules/power': { body: view() },
+      'GET /admin/service-accounts': { body: {
+        accounts: [
+          { id: 4, name: 'Лічильник', note: '', scopes: ['hook:power.meter'], tokenPrefix: 'hl_svc_A', createdBy: null, createdAt: '2026-12-04T10:00:00Z',
+            expiresAt: null, lastUsedAt: null, revokedAt: null, active: true },
+          { id: 5, name: 'Старий', note: '', scopes: ['hook:power.meter'], tokenPrefix: 'hl_svc_B', createdBy: null, createdAt: '2026-12-04T10:00:00Z',
+            expiresAt: null, lastUsedAt: null, revokedAt: '2026-12-04T11:00:00Z', active: false },
+        ],
+        hooks: [{ module: 'power', moduleName: { uk: 'Світло' }, hook: 'meter', scope: 'hook:power.meter', schema: { on: 'bool' } }],
+        keys: [], topics: [], hooksPath: '/api/v1/hooks/', extPath: '/api/v1/ext/',
+      } },
+    })
+    const { user } = renderApp('/admin/modules/installed/power')
+    await user.click(await screen.findByRole('tab', { name: uk.admin.installed.tabs.webhooks }))
+    const card = await screen.findByTestId('webhook-meter')
+    expect(card).toHaveTextContent('/api/v1/hooks/power/meter')
+    expect(card).toHaveTextContent('on (bool)')
+    expect(within(card).getByText('Лічильник')).toBeInTheDocument()
+    expect(within(card).queryByText('Старий')).not.toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: uk.admin.installed.addAccount }))
+      .toHaveAttribute('href', '/admin/service-accounts?new=hook%3Apower.meter')
+  })
+
+  it('has no webhooks tab for a module without webhooks', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/installed-modules/power': { body: view() },
+      'GET /admin/service-accounts': { body: { accounts: [], hooks: [], keys: [], topics: [], hooksPath: '/api/v1/hooks/', extPath: '/api/v1/ext/' } } })
+    renderApp('/admin/modules/installed/power')
+    expect(await screen.findByRole('tab', { name: uk.admin.installed.tabs.data })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: uk.admin.installed.tabs.webhooks })).not.toBeInTheDocument()
+  })
+
   it('saves settings from the schema, an empty secret kept', async () => {
     const { calls } = mockApi({
       ...adminRoutes,
