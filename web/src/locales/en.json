@@ -2004,7 +2004,8 @@
         "log": "Log",
         "metrics": "Metrics",
         "data": "Data",
-        "versions": "Versions"
+        "versions": "Versions",
+        "webhooks": "Webhooks"
       },
       "noSettings": "This module has no settings.",
       "secretSet": "Set (hidden)",
@@ -2042,7 +2043,13 @@
       "keepData": "Keep the data",
       "keepConfirm": "Keep the data of «{{name}}»? The items become ordinary data items you can change or delete, and are shown as their visibility says. A module with this code cannot be installed while they exist.",
       "deleteData": "Delete the data now",
-      "deleteDataConfirm": "Delete the data of «{{name}}» now? This cannot be undone."
+      "deleteDataConfirm": "Delete the data of «{{name}}» now? This cannot be undone.",
+      "webhooksIntro": "Systems send data to this module through its webhooks, each with a service account token. Only the accounts listed under a webhook may call it.",
+      "webhookFields": "Fields",
+      "webhookAccounts": "Service accounts that may call it",
+      "noAccounts": "None yet.",
+      "addAccount": "Add a service account",
+      "allAccounts": "All service accounts"
     },
     "localNetwork": {
       "title": "Local network",
@@ -2053,7 +2060,7 @@
     },
     "services": {
       "title": "Service accounts",
-      "description": "API access for systems and services: a meter or inverter in the building, a display, Home Assistant, an external site. Each has its own token and does only what you allow: read the data you choose, follow module events, send data to modules through their webhooks. Residents make their own read-only tokens in their cabinet.",
+      "description": "API access for systems and services: a meter or an inverter in the building, a display, Home Assistant, an outside site. Each has its own token and does only what you allow: send data (readings, telemetry, events) to modules through their webhooks, read the data you choose, follow module events. Residents make their own read-only tokens in their cabinet.",
       "add": "Add a service account",
       "editTitle": "Service account",
       "create": "Create and show the token",
@@ -2061,7 +2068,7 @@
       "nameHint": "What it is and where: \"Meter in the switch room\".",
       "note": "Note",
       "hooks": "Webhooks it may call",
-      "hooksHint": "Webhooks of the installed modules.",
+      "hooksHint": "Webhooks of the installed modules. The system posts JSON to them; the module checks it and stores or acts on it.",
       "expires": "Works until",
       "expiresHint": "Leave empty for a token that does not expire.",
       "token": "Token",
@@ -2084,7 +2091,14 @@
       "keys": "Data it may read",
       "keysHint": "It reads these items at /api/v1/ext/data, whoever may see them on the site.",
       "topics": "Module events it may follow",
-      "topicsHint": "Topics modules open to residents, at /api/v1/ext/events."
+      "topicsHint": "Topics modules open to residents, at /api/v1/ext/events.",
+      "write": "Sends data (write)",
+      "read": "Reads",
+      "noHooks": "No installed module takes data yet. For a system to write (readings, telemetry, events), ask your AI agent to build a module with a webhook:",
+      "noTopics": "No installed module opens events to residents yet.",
+      "grants": "May",
+      "writes": "Sends to",
+      "reads": "Reads"
     },
     "languages": {
       "title": "Added languages",

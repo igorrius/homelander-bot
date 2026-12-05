@@ -1,7 +1,8 @@
-import { Alert, Badge, Button, Checkbox, Code, Group, Loader, Modal, MultiSelect, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Checkbox, Code, Fieldset, Group, Loader, Modal, MultiSelect, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
 import { IconKey, IconPlus } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link, useSearchParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
 import {
   useCreateServiceAccount, useRevokeServiceAccount, useServiceAccounts, useUpdateServiceAccount,
@@ -21,7 +22,7 @@ function hookLabel(h: ServiceHook, lang: string) {
   return `${pickText(h.moduleName, lang) || h.module} › ${h.hook}`
 }
 
-function AccountForm({ initial, view, onDone }: { initial?: ServiceAccount; view: ServiceAccountsView; onDone(created?: { token: string; scope?: string }): void }) {
+function AccountForm({ initial, preset, view, onDone }: { initial?: ServiceAccount; preset?: string[]; view: ServiceAccountsView; onDone(created?: { token: string; scope?: string }): void }) {
   const { hooks, keys, topics } = view
   const { t, i18n } = useTranslation()
   const create = useCreateServiceAccount()
@@ -29,7 +30,7 @@ function AccountForm({ initial, view, onDone }: { initial?: ServiceAccount; view
   const m = initial ? update : create
   const [name, setName] = useState(initial?.name ?? '')
   const [note, setNote] = useState(initial?.note ?? '')
-  const [scopes, setScopes] = useState<string[]>(initial?.scopes ?? [])
+  const [scopes, setScopes] = useState<string[]>(initial?.scopes ?? preset ?? [])
   const [expires, setExpires] = useState(toDateTimeLocal(initial?.expiresAt))
   const { message, fields } = useApiErrors(m.error)
   // A scope whose module or item is gone stays listed, so saving does not drop it unseen.
@@ -55,22 +56,35 @@ function AccountForm({ initial, view, onDone }: { initial?: ServiceAccount; view
         <TextInput label={t('admin.services.name')} description={t('admin.services.nameHint')} value={name} required
           onChange={(e) => setName(e.currentTarget.value)} error={fields.name} data-autofocus />
         <Textarea label={t('admin.services.note')} value={note} onChange={(e) => setNote(e.currentTarget.value)} error={fields.note} autosize minRows={2} />
-        {hookOptions.length > 0 && (
-          <Checkbox.Group label={t('admin.services.hooks')} description={t('admin.services.hooksHint')} value={part('hook:')} onChange={setPart('hook:')}>
-            <Stack gap={6} mt="xs">
-              {hookOptions.map((o) => <Checkbox key={o.value} value={o.value} label={o.label} />)}
-            </Stack>
-          </Checkbox.Group>
-        )}
-        <MultiSelect label={t('admin.services.keys')} description={t('admin.services.keysHint')} data={keyOptions} value={part('read:')}
-          onChange={setPart('read:')} searchable clearable />
-        {topicOptions.length > 0 && (
-          <Checkbox.Group label={t('admin.services.topics')} description={t('admin.services.topicsHint')} value={part('topic:')} onChange={setPart('topic:')}>
-            <Stack gap={6} mt="xs">
-              {topicOptions.map((o) => <Checkbox key={o.value} value={o.value} label={o.label} />)}
-            </Stack>
-          </Checkbox.Group>
-        )}
+        <Fieldset legend={t('admin.services.write')} data-testid="services-write">
+          {hookOptions.length > 0 ? (
+            <Checkbox.Group label={t('admin.services.hooks')} description={t('admin.services.hooksHint')} value={part('hook:')} onChange={setPart('hook:')}>
+              <Stack gap={6} mt="xs">
+                {hookOptions.map((o) => <Checkbox key={o.value} value={o.value} label={o.label} />)}
+              </Stack>
+            </Checkbox.Group>
+          ) : (
+            <Text size="sm" c="dimmed">
+              {t('admin.services.noHooks')}{' '}
+              <Anchor component={Link} to="/admin/modules" size="sm">{t('admin.modules.title')}</Anchor>
+            </Text>
+          )}
+        </Fieldset>
+        <Fieldset legend={t('admin.services.read')}>
+          <Stack>
+            <MultiSelect label={t('admin.services.keys')} description={t('admin.services.keysHint')} data={keyOptions} value={part('read:')}
+              onChange={setPart('read:')} searchable clearable />
+            {topicOptions.length > 0 ? (
+              <Checkbox.Group label={t('admin.services.topics')} description={t('admin.services.topicsHint')} value={part('topic:')} onChange={setPart('topic:')}>
+                <Stack gap={6} mt="xs">
+                  {topicOptions.map((o) => <Checkbox key={o.value} value={o.value} label={o.label} />)}
+                </Stack>
+              </Checkbox.Group>
+            ) : (
+              <Text size="sm" c="dimmed">{t('admin.services.noTopics')}</Text>
+            )}
+          </Stack>
+        </Fieldset>
         {fields.scopes && <Text size="sm" c="red">{fields.scopes}</Text>}
         <DateTimeInput label={t('admin.services.expires')} description={t('admin.services.expiresHint')} value={expires}
           onChange={(v) => setExpires(v)} error={fields.expiresAt} />
@@ -112,19 +126,44 @@ function State({ a }: { a: ServiceAccount }) {
   return <Badge variant="light" color="teal">{t('admin.services.active')}</Badge>
 }
 
-/** Service accounts: outside systems in the building that call module webhooks. */
+/** What an account may do, in two lines: what it sends data to, what it reads. */
+function Grants({ a, view }: { a: ServiceAccount; view: ServiceAccountsView }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const hookText = (s: string) => {
+    const h = view.hooks.find((o) => o.scope === s)
+    return h ? hookLabel(h, lang) : s.slice('hook:'.length)
+  }
+  const writes = a.scopes.filter((s) => s.startsWith('hook:')).map(hookText)
+  const reads = a.scopes.filter((s) => s.startsWith('read:') || s.startsWith('topic:')).map((s) => s.slice(s.indexOf(':') + 1))
+  return (
+    <Stack gap={2}>
+      {writes.length > 0 && <Text size="sm"><Text span fw={600}>{t('admin.services.writes')}:</Text> {writes.join(', ')}</Text>}
+      {reads.length > 0 && <Text size="sm"><Text span fw={600}>{t('admin.services.reads')}:</Text> {reads.join(', ')}</Text>}
+    </Stack>
+  )
+}
+
+/**
+ * Service accounts: systems and services with their own token. They send data
+ * to modules through webhooks and read the data and events an admin chose.
+ * ?new=<scope> opens the form with that scope ticked (from a module's page).
+ */
 export function ServiceAccountsPage() {
   const { t, i18n } = useTranslation()
   const q = useServiceAccounts()
   const revoke = useRevokeServiceAccount()
-  const [editing, setEditing] = useState<ServiceAccount | 'new' | null>(null)
+  const [params, setParams] = useSearchParams()
+  const preset = params.get('new')
+  const [chosen, setEditing] = useState<ServiceAccount | 'new' | null>(null)
+  const editing = chosen ?? (preset !== null ? 'new' : null)
+  const close = () => {
+    setEditing(null)
+    if (preset !== null) setParams({}, { replace: true })
+  }
   const [token, setToken] = useState<{ token: string; scope?: string } | null>(null)
   const lang = i18n.language
   const hookOf = (scope: string) => q.data?.hooks.find((h) => h.scope === scope)
-  const scopeText = (scope: string) => {
-    const h = hookOf(scope)
-    return h ? hookLabel(h, lang) : scope
-  }
   return (
     <Stack>
       <PageHeader icon={IconKey} title={t('admin.services.title')} description={t('admin.services.description')}
@@ -145,7 +184,7 @@ export function ServiceAccountsPage() {
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>{t('admin.services.name')}</Table.Th>
-                    <Table.Th>{t('admin.services.hooks')}</Table.Th>
+                    <Table.Th>{t('admin.services.grants')}</Table.Th>
                     <Table.Th>{t('admin.services.token')}</Table.Th>
                     <Table.Th>{t('admin.services.lastUsed')}</Table.Th>
                     <Table.Th />
@@ -163,7 +202,7 @@ export function ServiceAccountsPage() {
                           {a.expiresAt && ` · ${t('admin.services.until', { date: formatDateTime(a.expiresAt, lang) })}`}
                         </Text>
                       </Table.Td>
-                      <Table.Td><Text size="sm">{a.scopes.map(scopeText).join(', ')}</Text></Table.Td>
+                      <Table.Td><Grants a={a} view={q.data} /></Table.Td>
                       <Table.Td><Code>{a.tokenPrefix}…</Code></Table.Td>
                       <Table.Td><Text size="sm">{a.lastUsedAt ? formatDateTime(a.lastUsedAt, lang) : t('admin.services.never')}</Text></Table.Td>
                       <Table.Td>
@@ -181,11 +220,11 @@ export function ServiceAccountsPage() {
               </Table>
             </Table.ScrollContainer>
           )}
-          <Modal opened={editing !== null} onClose={() => setEditing(null)}
+          <Modal opened={editing !== null} onClose={close}
             title={editing === 'new' ? t('admin.services.add') : t('admin.services.editTitle')} size="lg">
             {editing !== null && (
-              <AccountForm initial={editing === 'new' ? undefined : editing} view={q.data} onDone={(created) => {
-                setEditing(null)
+              <AccountForm initial={editing === 'new' ? undefined : editing} preset={preset ? [preset] : undefined} view={q.data} onDone={(created) => {
+                close()
                 if (created) setToken(created)
               }} />
             )}

@@ -1,5 +1,5 @@
 import { Alert, Anchor, Badge, Button, Card, Code, Group, Loader, Modal, Spoiler, Stack, Switch, Table, Tabs, Text } from '@mantine/core'
-import { IconChartLine, IconDatabase, IconHistory, IconList, IconPlayerPlay, IconPuzzle, IconSettings, IconTrash } from '@tabler/icons-react'
+import { IconChartLine, IconDatabase, IconHistory, IconKey, IconList, IconPlayerPlay, IconPlus, IconPuzzle, IconSettings, IconTrash, IconWebhook } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -7,6 +7,7 @@ import {
   pickText, useInstalledModule, useModuleLogs, useModuleMetrics, useModuleVersion, useRemoveModule, useRollbackModule, useRunModule, useSetInstalledModule,
   type InstalledModule, type InstalledModuleView, type ModuleLogLine,
 } from '../../api/installedModules'
+import { useServiceAccounts, type ServiceAccountsView } from '../../api/serviceAccounts'
 import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
@@ -209,6 +210,50 @@ function Data({ view }: { view: InstalledModuleView }) {
   )
 }
 
+/** The module's webhooks: where systems send data, and which service accounts may. */
+function Webhooks({ code, sa }: { code: string; sa: ServiceAccountsView }) {
+  const { t } = useTranslation()
+  const hooks = sa.hooks.filter((h) => h.module === code)
+  return (
+    <Stack>
+      <Group justify="space-between" align="flex-start">
+        <Text size="sm" c="dimmed" maw={720}>{t('admin.installed.webhooksIntro')}</Text>
+        <Button component={Link} to="/admin/service-accounts" size="xs" variant="default" leftSection={<IconKey size={14} />}>
+          {t('admin.installed.allAccounts')}
+        </Button>
+      </Group>
+      {hooks.map((h) => {
+        const accounts = sa.accounts.filter((a) => !a.revokedAt && a.scopes.includes(h.scope))
+        const fields = Object.entries(h.schema ?? {})
+        return (
+          <Card key={h.scope} withBorder data-testid={`webhook-${h.hook}`}>
+            <Stack gap="xs">
+              <Code>POST {window.location.origin}{sa.hooksPath}{h.module}/{h.hook}</Code>
+              {fields.length > 0 && (
+                <Text size="sm"><Text span fw={600}>{t('admin.installed.webhookFields')}:</Text> {fields.map(([k, v]) => `${k} (${v})`).join(', ')}</Text>
+              )}
+              <Text size="sm" fw={600}>{t('admin.installed.webhookAccounts')}</Text>
+              {accounts.length === 0 ? (
+                <Text size="sm" c="dimmed">{t('admin.installed.noAccounts')}</Text>
+              ) : (
+                <Group gap="xs">
+                  {accounts.map((a) => (
+                    <Badge key={a.id} variant="light" color={a.active ? 'teal' : 'red'} tt="none">{a.name}</Badge>
+                  ))}
+                </Group>
+              )}
+              <Group>
+                <Button component={Link} to={`/admin/service-accounts?new=${encodeURIComponent(h.scope)}`} size="xs" variant="light"
+                  leftSection={<IconPlus size={14} />}>{t('admin.installed.addAccount')}</Button>
+              </Group>
+            </Stack>
+          </Card>
+        )
+      })}
+    </Stack>
+  )
+}
+
 function Versions({ view }: { view: InstalledModuleView }) {
   const { t, i18n } = useTranslation()
   const code = view.module.code
@@ -259,6 +304,8 @@ export function InstalledModulePage() {
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') ?? 'settings'
   const q = useInstalledModule(code)
+  const sa = useServiceAccounts()
+  const hasHooks = !!sa.data?.hooks.some((h) => h.module === code)
   return (
     <Stack>
       <BackLink to="/admin/modules">{t('admin.modules.title')}</BackLink>
@@ -278,6 +325,7 @@ export function InstalledModulePage() {
               <Tabs.Tab value="log" leftSection={<IconList size={16} />}>{t('admin.installed.tabs.log')}</Tabs.Tab>
               {q.data.metrics && <Tabs.Tab value="metrics" leftSection={<IconChartLine size={16} />}>{t('admin.installed.tabs.metrics')}</Tabs.Tab>}
               <Tabs.Tab value="data" leftSection={<IconDatabase size={16} />}>{t('admin.installed.tabs.data')}</Tabs.Tab>
+              {hasHooks && <Tabs.Tab value="webhooks" leftSection={<IconWebhook size={16} />}>{t('admin.installed.tabs.webhooks')}</Tabs.Tab>}
               <Tabs.Tab value="versions" leftSection={<IconHistory size={16} />}>{t('admin.installed.tabs.versions')}</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="settings">
@@ -287,6 +335,7 @@ export function InstalledModulePage() {
             <Tabs.Panel value="log"><Logs code={code} /></Tabs.Panel>
             {q.data.metrics && <Tabs.Panel value="metrics"><Metrics code={code} /></Tabs.Panel>}
             <Tabs.Panel value="data"><Data view={q.data} /></Tabs.Panel>
+            {hasHooks && sa.data && <Tabs.Panel value="webhooks"><Webhooks code={code} sa={sa.data} /></Tabs.Panel>}
             <Tabs.Panel value="versions"><Versions view={q.data} /></Tabs.Panel>
           </Tabs>
         </>

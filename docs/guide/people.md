@@ -75,9 +75,15 @@ Other systems work with the community through its API, each with a token of its 
 
 - **Service accounts** (**People → Service accounts**) are for systems an admin connects: a meter or
   an inverter in the building, a display in the lobby, Home Assistant, an outside site. Each one does
-  only what you tick: **read the data** you choose (whatever its visibility), **follow module events**,
-  and **send data to modules** through their webhooks. Creating, changing and revoking are in the
-  audit log. The details of each call: [Service accounts and webhooks](modules.md#service-accounts).
+  only what you tick, in two parts:
+  - **Sends data** (write): readings, telemetry or events go to the webhooks of installed modules;
+    the module checks them, stores them in its data and acts on them. Systems write only through a
+    module: when no installed module takes data yet, ask your AI agent to build one with a webhook.
+  - **Reads**: the data items you choose (whatever their visibility) and module events.
+
+  Each module's page has a **Webhooks** tab with its addresses and the accounts that may call them.
+  Creating, changing and revoking are in the audit log. The details of each call:
+  [Service accounts and webhooks](modules.md#service-accounts).
 - **API tokens** are for residents' own systems: a resident makes one in the cabinet (the account
   menu, or the profile card) and it reads only what that resident sees there. A token cannot change
   anything. See [API tokens](../residents.md#api-tokens).

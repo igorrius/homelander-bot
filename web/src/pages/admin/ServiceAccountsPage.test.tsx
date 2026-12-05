@@ -62,6 +62,32 @@ describe('ServiceAccountsPage', () => {
     expect(screen.getByText(/\/api\/v1\/hooks\/power\/meter/)).toBeInTheDocument()
   })
 
+  it('shows what an account writes apart from what it reads', async () => {
+    const both = { ...meter, scopes: ['hook:power.meter', 'read:board'] }
+    mockApi({ ...adminRoutes, 'GET /admin/service-accounts': { body: view([both]) } })
+    renderApp('/admin/service-accounts')
+    const row = (await screen.findByText('Лічильник у щитовій')).closest('tr')!
+    expect(row).toHaveTextContent(`${uk.admin.services.writes}: Світло › meter`)
+    expect(row).toHaveTextContent(`${uk.admin.services.reads}: board`)
+  })
+
+  it('keeps the write section when no module takes data, saying how to get one', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/service-accounts': { body: { ...view([]), hooks: [], topics: [] } } })
+    const { user } = renderApp('/admin/service-accounts')
+    await user.click(await screen.findByRole('button', { name: uk.admin.services.add }))
+    const write = await screen.findByTestId('services-write')
+    expect(write).toHaveTextContent(uk.admin.services.write)
+    expect(write).toHaveTextContent(uk.admin.services.noHooks)
+    expect(within(write).getByRole('link', { name: uk.admin.modules.title })).toHaveAttribute('href', '/admin/modules')
+  })
+
+  it('opens the form with a webhook ticked when coming from a module', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/service-accounts': { body: view([]) } })
+    renderApp('/admin/service-accounts?new=hook%3Apower.meter')
+    expect(await screen.findByLabelText('Світло › meter')).toBeChecked()
+    expect(screen.getByLabelText('Світло › power.state')).not.toBeChecked()
+  })
+
   it('revokes a token after a confirmation', async () => {
     const { calls } = mockApi({
       ...adminRoutes,
