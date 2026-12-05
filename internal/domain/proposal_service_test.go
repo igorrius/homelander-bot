@@ -93,7 +93,7 @@ func TestProposalApply(t *testing.T) {
 	}
 	// The admin behind the agent gets a bot message with a link.
 	items, err := p.r.Outbox.ListByOrigin(ctx, "proposal:"+itoa(pr.ID))
-	if err != nil || len(items) != 1 || !strings.Contains(items[0].Msg.Text, "Claude") ||
+	if err != nil || len(items) != 1 || !strings.Contains(items[0].Msg.Text, "Claude") || !items[0].Msg.HTML ||
 		len(items[0].Msg.Buttons) != 1 || items[0].Msg.Buttons[0].URL != "https://home.example/admin/proposals/"+itoa(pr.ID) {
 		t.Fatalf("notice = %+v, %v", items, err)
 	}
