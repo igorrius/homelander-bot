@@ -1,7 +1,19 @@
-/* The grid scrolls sideways inside its card; the page never does. */
-.scroll {
+/* The entrance switcher: one row of chips between the arrows, scrolling sideways when it is too wide. */
+.chips {
+  flex: 1;
+  min-width: 0;
   overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 2px;
+}
+
+/* The grid scrolls inside its card, sideways and, in a tall house, down: at most a screen high, so
+ * the entrance switcher above it and the entrances' headers (sticky, below) stay in view on any
+ * floor. The page never scrolls sideways. */
+.scroll {
+  overflow: auto;
   max-width: 100%;
+  max-height: max(320px, calc(100dvh - var(--app-shell-header-height, 0px) - 120px));
   padding-bottom: 4px;
 }
 
@@ -27,7 +39,8 @@
   white-space: nowrap;
   font-size: var(--mantine-font-size-sm);
   color: var(--mantine-color-dimmed);
-  background: var(--mantine-color-body);
+  /* The card's own colour, so what scrolls under it is hidden. */
+  background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
 }
 
 .cells {
@@ -42,12 +55,23 @@
   border-left: 1px solid var(--mantine-color-default-border);
 }
 
-/* The entrances' headers line up with their groups. */
+/* The entrances' headers line up with their groups and stay on top while the floors scroll. */
 .head {
   display: table-cell;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   vertical-align: bottom;
   padding-bottom: 2px;
   white-space: nowrap;
+  /* The card's own colour, so what scrolls under it is hidden. */
+  background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+}
+
+/* The empty cell above the floor labels covers both the labels and the headers scrolling under it. */
+.corner {
+  top: 0;
+  z-index: 3;
 }
 
 .headButton {

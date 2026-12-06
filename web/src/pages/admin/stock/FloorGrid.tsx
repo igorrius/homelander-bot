@@ -1,7 +1,9 @@
-import { Card, Drawer, Group, Popover, SegmentedControl, Stack, Text, Title } from '@mantine/core'
+import { ActionIcon, Card, Chip, Drawer, Group, Popover, SegmentedControl, Stack, Text, Title } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { useMemo, useState, type ReactNode } from 'react'
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
 import { premiseTypes, type Entrance, type House, type Premise, type PremiseType } from '../../../api/types'
 import { entranceLabel, floorText, nextFreeNumber, premiseLabel } from '../../../lib/premises'
 import { useModuleEnabled } from '../../../api/modules'
@@ -29,13 +31,14 @@ interface Column {
 }
 
 /** Floors to draw, top first: every floor between the lowest and the highest (the house's own
- * floor count counts too) and one above, so "+" can start a new floor. The ground floor 0 only
- * when something is on it, so a house with parking below has no empty "Цоколь" row. */
-function floorsOf(house: House | null, premises: Premise[]): number[] {
+ * floor count counts too, unless `own` is set: one entrance shown alone ends at its own top floor)
+ * and one above, so "+" can start a new floor. The ground floor 0 only when something is on it, so
+ * a house with parking below has no empty "Цоколь" row. */
+function floorsOf(house: House | null, premises: Premise[], own = false): number[] {
   const known = premises.flatMap((p) => (p.floor === null ? [] : [p.floor]))
   if (!house) return [...new Set(known)].sort((a, b) => b - a)
   const low = Math.min(1, ...known)
-  const high = Math.max(house.floors ?? 0, ...known, 0) + 1
+  const high = Math.max(own && known.length > 0 ? 0 : house.floors ?? 0, ...known, 0) + 1
   const out: number[] = []
   for (let f = high; f >= low; f--) if (f !== 0 || known.includes(0)) out.push(f)
   return out
@@ -52,7 +55,13 @@ function mostCommonType(ps: Premise[]): PremiseType {
  * Clicking a premise or "+" opens the editor anchored to that cell; on a phone it is a bottom sheet.
  * Colours are for admins only.
  */
-export function FloorGrid({ house, premises, entrances = [] }: { house: House | null; premises: Premise[]; entrances?: Entrance[] }) {
+export function FloorGrid({ house, premises, entrances = [], hasRules = false }: {
+  house: House | null
+  premises: Premise[]
+  entrances?: Entrance[]
+  /** The hand-made mark only means something next to rules ("Apply leaves it alone"). */
+  hasRules?: boolean
+}) {
   const { t } = useTranslation()
   const phone = useMediaQuery('(max-width: 48em)')
   const [colorBy, setColorBy] = useState<ColorBy>('type')
@@ -64,7 +73,7 @@ export function FloorGrid({ house, premises, entrances = [] }: { house: House | 
     for (const p of premises) m.set(p.floor, [...(m.get(p.floor) ?? []), p])
     return m
   }, [premises])
-  const floors = useMemo(() => floorsOf(house, premises), [house, premises])
+
   // In a house with entrances, each floor row is split into the entrances' column groups, and one
   // more for the premises (with a floor) that are in none.
   const columns: Column[] | null = useMemo(() => {
@@ -73,6 +82,65 @@ export function FloorGrid({ house, premises, entrances = [] }: { house: House | 
     if (premises.some((p) => p.floor !== null && p.entranceId === null)) out.push({ key: 'none', entrance: null })
     return out
   }, [house, entrances, premises])
+  // With two or more column groups, one can be shown alone: ?section=<entrance number> (or "none").
+  const [params, setParams] = useSearchParams()
+  const sectionParam = params.get('section')
+  const sectionKey = (c: Column) => (c.entrance ? String(c.entrance.number) : 'none')
+  const switchable = columns !== null && columns.length > 1
+  const selected = switchable ? columns.find((c) => sectionKey(c) === sectionParam) ?? null : null
+  const shown = selected ? [selected] : columns
+  const floors = useMemo(() => selected
+    ? floorsOf(house, premises.filter((p) => p.entranceId === (selected.entrance?.id ?? null)), true)
+    : floorsOf(house, premises), [house, premises, selected])
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const chipsRef = useRef<HTMLDivElement>(null)
+  /** Where a floor row starts inside the scrolling box, below the sticky headers' row. */
+  const rowsOf = (box: HTMLElement) => {
+    const base = box.getBoundingClientRect().top - box.scrollTop + (box.querySelector<HTMLElement>('[data-head]')?.offsetHeight ?? 0)
+    return [...box.querySelectorAll<HTMLElement>('[data-floor]')].map((r) => {
+      const rect = r.getBoundingClientRect()
+      return { floor: Number(r.dataset.floor), top: rect.top - base, bottom: rect.bottom - base }
+    })
+  }
+  // The floor at the top of the view when the section changes, to keep it in view after the switch.
+  const keepFloor = useRef<number | null>(null)
+  const pick = (c: Column | null) => {
+    const box = scrollRef.current
+    if (box) keepFloor.current = rowsOf(box).find((r) => r.bottom > box.scrollTop + 1)?.floor ?? null
+    setParams((p) => {
+      const next = new URLSearchParams(p)
+      if (c) next.set('section', sectionKey(c))
+      else next.delete('section')
+      return next
+    }, { replace: true })
+  }
+  useLayoutEffect(() => {
+    // The chosen chip in view in the row of chips (it scrolls sideways on a phone).
+    const chip = chipsRef.current?.querySelector<HTMLElement>('input:checked')?.closest<HTMLElement>('label')
+    const chips = chipsRef.current
+    if (chip && chips) {
+      const c = chip.getBoundingClientRect()
+      const r = chips.getBoundingClientRect()
+      if (c.left < r.left || c.right > r.right) chips.scrollLeft += c.left - r.left - (r.width - c.width) / 2
+    }
+    const box = scrollRef.current
+    const floor = keepFloor.current
+    keepFloor.current = null
+    if (!box) return
+    box.scrollLeft = 0
+    if (floor === null) return
+    const rows = rowsOf(box)
+    // The same floor, or the nearest one below it when this section does not reach that high.
+    const row = rows.find((r) => r.floor <= floor) ?? rows[rows.length - 1]
+    if (row) box.scrollTop = row.top
+  }, [sectionParam])
+  const step = (d: 1 | -1) => {
+    if (!columns) return
+    const i = selected ? columns.indexOf(selected) : -1
+    const next = columns[i + d]
+    if (next) pick(next)
+    else if (i + d < 0) pick(null)
+  }
   const noFloor = byFloor.get(null) ?? []
   const close = () => setOpen(null)
   const editorEntranceId = open ? (open.premise ? open.premise.entranceId : open.entranceId) : null
@@ -108,7 +176,7 @@ export function FloorGrid({ house, premises, entrances = [] }: { house: House | 
     const key = `p${p.id}`
     const label = premiseLabel(t, p)
     return anchored(key,
-      <button key={key} type="button" className={`${classes.cell} ${p.origin === 'manual' ? classes.manual : ''} ${open?.key === key ? classes.active : ''}`}
+      <button key={key} type="button" className={`${classes.cell} ${hasRules && p.origin === 'manual' ? classes.manual : ''} ${open?.key === key ? classes.active : ''}`}
         style={cellStyle(p)} title={label} aria-label={t('admin.stock.cell', { label, count: p.residents })}
         onClick={() => setOpen({ key, premise: p, floor: p.floor, entranceId: p.entranceId })}>
         <span>{p.number}</span>
@@ -159,21 +227,49 @@ export function FloorGrid({ house, premises, entrances = [] }: { house: House | 
               <Text size="xs">{l.label}</Text>
             </Group>
           ))}
-          <Group gap={6} wrap="nowrap">
-            <span className={classes.swatchManual} />
-            <Text size="xs">{t('admin.stock.manualMark')}</Text>
-          </Group>
+          {hasRules && (
+            <Group gap={6} wrap="nowrap">
+              <span className={classes.swatchManual} />
+              <Text size="xs">{t('admin.stock.manualMark')}</Text>
+            </Group>
+          )}
           <Text size="xs" c="dimmed">{t('admin.stock.adminOnly')}</Text>
         </Group>
         {premises.length === 0 && (
           <Text size="sm" c="dimmed">{house ? t('admin.stock.empty') : t('admin.stock.emptyCommon')}</Text>
         )}
-        <div className={classes.scroll} data-testid="floor-grid-scroll">
-          <div className={classes.grid} role="grid" aria-label={t('admin.stock.grid')}>
-            {columns && (
-              <div className={classes.row} role="row">
-                <div className={classes.label} />
+        {switchable && columns && (
+          <Group gap="xs" wrap="nowrap" align="center">
+            <ActionIcon variant="default" size="md" aria-label={t('admin.stock.prevSection')} disabled={!selected}
+              onClick={() => step(-1)}>
+              <IconChevronLeft size={16} />
+            </ActionIcon>
+            <Chip.Group multiple={false} value={selected ? sectionKey(selected) : 'all'}
+              onChange={(v) => pick(columns.find((c) => sectionKey(c) === v) ?? null)}>
+              <Group ref={chipsRef} gap={6} wrap="nowrap" role="group" aria-label={t('admin.stock.sections')} className={classes.chips}>
+                <Chip value="all" size="sm">{t('admin.stock.allSections')}</Chip>
                 {columns.map((c) => (
+                  <Chip key={c.key} value={sectionKey(c)} size="sm">
+                    {t('admin.stock.sectionChip', {
+                      label: c.entrance ? entranceLabel(t, c.entrance) : t('premise.noEntrance'),
+                      count: c.entrance ? c.entrance.premises : premises.filter((p) => p.entranceId === null && p.floor !== null).length,
+                    })}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
+            <ActionIcon variant="default" size="md" aria-label={t('admin.stock.nextSection')}
+              disabled={selected === columns[columns.length - 1]} onClick={() => step(1)}>
+              <IconChevronRight size={16} />
+            </ActionIcon>
+          </Group>
+        )}
+        <div className={classes.scroll} data-testid="floor-grid-scroll" ref={scrollRef}>
+          <div className={classes.grid} role="grid" aria-label={t('admin.stock.grid')}>
+            {shown && (
+              <div className={classes.row} role="row" data-head>
+                <div className={`${classes.label} ${classes.corner}`} />
+                {shown.map((c) => (
                   <div key={c.key} className={`${classes.head} ${classes.group}`} role="columnheader">
                     {c.entrance ? <EntranceHeader entrance={c.entrance} /> : <span className={classes.headPlain}>{t('premise.noEntrance')}</span>}
                   </div>
@@ -181,10 +277,10 @@ export function FloorGrid({ house, premises, entrances = [] }: { house: House | 
               </div>
             )}
             {floors.map((f) => (
-              <div key={f} className={classes.row} role="row">
+              <div key={f} className={classes.row} role="row" data-floor={f}>
                 <div className={classes.label} role="rowheader">{floorText(t, f)}</div>
-                {columns ? (
-                  columns.map((c) => (
+                {shown ? (
+                  shown.map((c) => (
                     <div key={c.key} className={`${classes.cells} ${classes.group}`} role="gridcell">
                       {(byFloor.get(f) ?? []).filter((p) => p.entranceId === (c.entrance?.id ?? null)).map(cell)}
                       {add(f, c)}
