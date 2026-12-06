@@ -45,7 +45,9 @@ can **Rename** it yourself.
 ## Labels
 
 The **Labels** tab creates, renames, describes and deletes labels. For each it shows **Where** it
-hangs (chats, topics, people) and **Used by** (which setting or module sends to it).
+hangs (chats, topics, people) and **Used by** (which setting or module sends to it). A label by
+residency status, or one on more than 10 people, shows how many people it has ("People: 120")
+instead of every name; hover it to see how many of them get messages now.
 
 A label can also be put on a **person** (on their user card): they then get those messages
 privately from the bot.

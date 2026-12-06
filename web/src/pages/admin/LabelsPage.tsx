@@ -41,6 +41,9 @@ function LabelForm({ initial, onDone }: { initial?: Label; onDone(): void }) {
   )
 }
 
+/** Up to this many people a label's row names them; above it, and on labels by status, only counts them. */
+const maxNamedPeople = 10
+
 /** The list of labels: where each hangs, what uses it. */
 export function LabelsPage() {
   const { t } = useTranslation()
@@ -55,10 +58,13 @@ export function LabelsPage() {
   const del = useDeleteLabel()
   const [editing, setEditing] = useState<Label | 'new' | null>(null)
   const places = (l: Label) => labelPlaces(t, l, chats.data ?? [])
+  // A label by status, or one on many people, shows how many people it has instead of every name.
+  const collapsed = (l: Label) => l.users.length > 0 && (l.statusId != null || l.users.length > maxNamedPeople)
+  const shown = (l: Label) => (collapsed(l) ? labelPlaces(t, { ...l, targets: l.targets.filter((tg) => tg.type !== 'user') }, chats.data ?? []) : places(l))
   const deleteMessage = (l: Label) =>
     [
       t('admin.labels.deleteConfirm', { name: l.name }),
-      l.targets.length > 0 ? t('admin.labels.deleteLoses', { places: places(l).join(', ') }) : '',
+      l.targets.length > 0 ? t('admin.labels.deleteLoses', { places: [...shown(l), ...(collapsed(l) ? [t('admin.labels.people', { count: l.users.length })] : [])].join(', ') }) : '',
       l.usedByApplications ? t('admin.labels.deleteSetting', { settings: t('admin.labels.usedByApplications') }) : '',
     ].filter(Boolean).join(' ')
   return (
@@ -101,7 +107,12 @@ export function LabelsPage() {
                     <Text size="sm" c="dimmed">{t('admin.labels.nowhere')}</Text>
                   ) : (
                     <Group gap={4}>
-                      {places(l).map((p) => <Badge key={p} variant="light" radius="sm" tt="none">{p}</Badge>)}
+                      {shown(l).map((p) => <Badge key={p} variant="light" radius="sm" tt="none">{p}</Badge>)}
+                      {collapsed(l) && (
+                        <Tooltip label={t('admin.labels.peopleReachable', { count: l.users.filter((u) => u.reachable).length })} withArrow>
+                          <Badge variant="light" color="gray" radius="sm" tt="none">{t('admin.labels.people', { count: l.users.length })}</Badge>
+                        </Tooltip>
+                      )}
                     </Group>
                   )}
                 </Table.Td>

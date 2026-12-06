@@ -38,11 +38,22 @@ describe('LabelsPage', () => {
       'GET /admin/labels': { body: [{ id: 5, name: 'Власник', description: '', targets: [{ type: 'user', id: 7 }],
         users: [{ id: 7, name: 'Ann Lee', reachable: true }], usedByApplications: false, statusId: 1 }] } })
     const { user } = renderApp('/admin/chats/labels')
-    const row = (await screen.findByText('Ann Lee')).closest('tr') as HTMLElement
+    const row = (await screen.findByText('Людей: 1')).closest('tr') as HTMLElement
+    expect(within(row).queryByText('Ann Lee')).not.toBeInTheDocument()
     expect(within(row).getByText(uk.admin.labels.byStatus)).toBeInTheDocument()
     expect(within(row).queryByRole('button', { name: uk.common.delete })).not.toBeInTheDocument()
     await user.click(within(row).getByRole('button', { name: uk.common.edit }))
     expect(await screen.findByLabelText(uk.admin.labels.name)).toBeDisabled()
+  })
+
+  it('counts the people of a label on many people instead of naming them', async () => {
+    const users = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, name: `Person ${i + 1}`, reachable: i < 5 }))
+    mockApi({ ...routes, 'GET /admin/labels': { body: [{ id: 4, name: 'many', description: '', usedByApplications: false,
+      targets: [{ type: 'chat', id: chat().id }, ...users.map((u) => ({ type: 'user', id: u.id }))], users }] } })
+    renderApp('/admin/chats/labels')
+    const row = (await screen.findByText('Людей: 12')).closest('tr') as HTMLElement
+    expect(within(row).queryByText('Person 1')).not.toBeInTheDocument()
+    expect(within(row).getByText(chat().title)).toBeInTheDocument()
   })
 
   it('creates, renames and refuses a taken name', async () => {
