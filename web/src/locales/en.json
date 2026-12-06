@@ -307,7 +307,10 @@
       "codeHint": "Latin letters, digits and _; cannot be changed later",
       "name": "Name",
       "sortOrder": "Order",
-      "archived": "Archived"
+      "archived": "Archived",
+      "autoLabel": "Label for its people",
+      "autoLabelHint": "Keep a label named after this status on everyone with a residency of it, so a message to the label reaches them. Turned off, the label stays as an ordinary one.",
+      "autoLabelOn": "Label"
     },
     "site": {
       "title": "Site",
@@ -518,7 +521,11 @@
       "empty": "No labels yet.",
       "deleteConfirm": "Delete the label “{{name}}”?",
       "deleteLoses": "It will be removed from: {{places}}.",
-      "deleteSetting": "These notices will stop: {{settings}}."
+      "deleteSetting": "These notices will stop: {{settings}}.",
+      "byStatus": "By status",
+      "byStatusHint": "Kept automatically: everyone with a residency of the status “{{status}}” has this label. Its name follows the status. Turn it off in Residency statuses.",
+      "nameManaged": "Named after its residency status",
+      "byStatusOnPerson": "Given by residency status"
     },
     "notifications": {
       "title": "Notifications",
@@ -2304,6 +2311,7 @@
     "texts": "The file has wrong texts",
     "enabled": "The language is on: turn it off first",
     "builtin": "A shipped language cannot be changed",
+    "managed": "Kept automatically by residency status",
     "needs_messenger": "Admin rights need a linked messenger to sign in."
   },
   "qr": {

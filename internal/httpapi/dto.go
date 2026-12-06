@@ -81,10 +81,14 @@ type statusDTO struct {
 	Names     domain.LocalizedText `json:"names"`
 	SortOrder int                  `json:"sortOrder"`
 	Archived  bool                 `json:"archived"`
+	// AutoLabel: the system keeps a label for the status on its people. In a
+	// request, absent means on for a new status and unchanged for an edit.
+	AutoLabel *bool `json:"autoLabel"`
 }
 
 func toStatus(s domain.ResidencyStatus) statusDTO {
-	return statusDTO{s.ID, s.Code, s.Names, s.SortOrder, s.Archived}
+	auto := s.AutoLabel
+	return statusDTO{s.ID, s.Code, s.Names, s.SortOrder, s.Archived, &auto}
 }
 
 // namer resolves house and status names for residencies, loading each list once.

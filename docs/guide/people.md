@@ -133,6 +133,8 @@ registration opens once there is at least one.
 - **Archived** takes a status out of the registration form. People who already have it keep it, and
   admins can still pick it on a user card.
 - [Polls](polls.md) choose who votes by these statuses, and the house page counts people by them.
+- **Label for its people** (on by default) keeps a [label named after the status](chats.md#labels-by-residency-status)
+  on everyone with a premise of that status, so a message to the label reaches, say, every owner.
 
 ## Signing in
 

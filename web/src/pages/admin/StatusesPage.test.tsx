@@ -45,7 +45,7 @@ describe('StatusesPage', () => {
     await user.click(within(dialog).getByRole('button', { name: uk.common.save }))
     await waitFor(() =>
       expect(callsTo(calls, 'POST /admin/statuses').map((c) => c.body)).toEqual([
-        { code: 'relative', names: { uk: 'Родич', en: 'Relative' }, sortOrder: 3, archived: false },
+        { code: 'relative', names: { uk: 'Родич', en: 'Relative' }, sortOrder: 3, archived: false, autoLabel: true },
       ]),
     )
   })
@@ -58,10 +58,11 @@ describe('StatusesPage', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByLabelText(uk.admin.statuses.code)).toBeDisabled()
     await user.click(within(dialog).getByRole('switch', { name: uk.admin.statuses.archived }))
+    await user.click(within(dialog).getByRole('switch', { name: new RegExp(uk.admin.statuses.autoLabel) }))
     await user.click(within(dialog).getByRole('button', { name: uk.common.save }))
     await waitFor(() =>
       expect(callsTo(calls, 'PATCH /admin/statuses/2').map((c) => c.body)).toEqual([
-        { code: 'tenant', names: { uk: 'Орендар', en: 'Tenant' }, sortOrder: 2, archived: true },
+        { code: 'tenant', names: { uk: 'Орендар', en: 'Tenant' }, sortOrder: 2, archived: true, autoLabel: false },
       ]),
     )
   })

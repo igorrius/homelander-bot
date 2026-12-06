@@ -1,7 +1,7 @@
-import { Alert, Button, Group, Modal, Stack, TextInput } from '@mantine/core'
+import { Alert, Badge, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useCreateLabel, useSetLabels } from '../../api/chats'
+import { useCreateLabel, useLabels, useSetLabels } from '../../api/chats'
 import type { LabelTargetType } from '../../api/types'
 import { LabelMultiSelect } from '../../components/LabelPicker'
 import { useApiErrors } from '../../lib/errors'
@@ -16,14 +16,29 @@ export function LabelsModal({ target, current, title, onClose }: {
   const { t } = useTranslation()
   const create = useCreateLabel()
   const save = useSetLabels()
+  // On a person, labels kept by residency status follow their residencies: shown, not picked.
+  const all = useLabels()
+  const byStatus = target.type === 'user' ? (all.data ?? []).filter((l) => l.statusId != null) : []
   const [selected, setSelected] = useState<number[]>(current)
+  const picked = selected.filter((id) => !byStatus.some((l) => l.id === id))
   const [name, setName] = useState('')
   const created = useApiErrors(create.error)
   const saved = useApiErrors(save.error)
   return (
     <Modal opened onClose={onClose} title={title} centered closeButtonProps={{ 'aria-label': t('common.close') }}>
       <Stack>
-        <LabelMultiSelect label={t('admin.labels.title')} value={selected} onChange={(ids) => setSelected([...ids].sort((a, b) => a - b))}
+        {byStatus.some((l) => current.includes(l.id)) && (
+          <Stack gap={4}>
+            <Text size="sm" fw={500}>{t('admin.labels.byStatusOnPerson')}</Text>
+            <Group gap={4}>
+              {byStatus.filter((l) => current.includes(l.id)).map((l) => (
+                <Badge key={l.id} variant="light" color="teal" radius="sm" tt="none">{l.name}</Badge>
+              ))}
+            </Group>
+          </Stack>
+        )}
+        <LabelMultiSelect label={t('admin.labels.title')} value={picked} onChange={(ids) => setSelected([...ids].sort((a, b) => a - b))}
+          labels={target.type === 'user' && all.data ? all.data.filter((l) => l.statusId == null) : undefined}
           data-testid="labels-modal-picker" />
         <Group align="flex-end" wrap="nowrap">
           <TextInput style={{ flex: 1 }} label={t('admin.labels.newLabel')} value={name} error={created.fields.name ?? created.message}
@@ -40,7 +55,7 @@ export function LabelsModal({ target, current, title, onClose }: {
         </Group>
         {saved.message && <Alert color="red">{saved.message}</Alert>}
         <Group justify="flex-end">
-          <Button loading={save.isPending} onClick={() => save.mutate({ ...target, labelIds: selected }, { onSuccess: onClose })}>
+          <Button loading={save.isPending} onClick={() => save.mutate({ ...target, labelIds: picked }, { onSuccess: onClose })}>
             {t('common.save')}
           </Button>
         </Group>
