@@ -878,6 +878,9 @@ func (s *UserService) Card(ctx context.Context, id int64) (UserCard, error) {
 	if c.Residencies, err = s.R.Residencies.ListByUser(ctx, id); err != nil {
 		return c, err
 	}
+	if c.Residencies, err = WithProxyRights(ctx, s.R, s.Now(), c.Residencies); err != nil {
+		return c, err
+	}
 	if c.LabelIDs, err = s.R.Labels.LabelsOf(ctx, LabelTarget{TargetUser, id}); err != nil {
 		return c, err
 	}

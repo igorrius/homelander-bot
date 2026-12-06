@@ -238,7 +238,8 @@ function Dialogs({ dialog, data, premiseId, onClose }: { dialog: Dialog | null; 
     onClose()
   }
   if (!dialog) return null
-  const premiseOwners = data.owners.filter((o) => data.ownerships.some((x) => x.ownerId === o.id))
+  // The grantor of a power of attorney is any party on the premise's records, owner or earlier grantor.
+  const premiseOwners = data.owners.filter((o) => data.ownerships.some((x) => x.ownerId === o.id) || data.poas.some((x) => x.ownerId === o.id))
   switch (dialog.type) {
     case 'ownership':
       return <OwnershipModal opened onClose={close} premiseId={premiseId} ownership={dialog.rec} owners={data.owners} documents={data.documents} />
@@ -283,8 +284,7 @@ export function PremiseProperty({ premiseId }: { premiseId: number }) {
         <Title order={2} size="h3">{t('admin.property.title')}</Title>
         <Group gap="xs">
           <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setDialog({ type: 'ownership' })} data-testid="add-owner">{t('admin.property.addOwner')}</Button>
-          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setDialog({ type: 'poa' })} data-testid="add-poa"
-            disabled={data.data.ownerships.length === 0}>{t('admin.property.addPoa')}</Button>
+          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setDialog({ type: 'poa' })} data-testid="add-poa">{t('admin.property.addPoa')}</Button>
           <Button size="xs" variant="light" leftSection={<IconUpload size={14} />} onClick={() => setDialog({ type: 'upload' })} data-testid="upload-document">{t('admin.property.upload')}</Button>
         </Group>
       </Group>

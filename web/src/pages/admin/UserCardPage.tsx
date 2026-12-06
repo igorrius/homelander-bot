@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Anchor, Badge, Breadcrumbs, Button, Card, Checkbox, Code, Grid, Group, List, Loader, Select, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Badge, Breadcrumbs, Button, Card, Checkbox, Code, Grid, Group, List, Loader, Select, Stack, Table, Tabs, Text, TextInput, Title, Tooltip } from '@mantine/core'
 import { IconGavel, IconHistory, IconHome, IconId, IconMessages, IconPencil, IconShieldLock, IconTrash } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
@@ -256,7 +256,16 @@ function Residencies({ card }: { card: UserCard }) {
         <Table.Td>
           <Anchor component={Link} to={`/admin/premises/${r.premiseId}`}>{premiseLabel(t, r)}</Anchor>
         </Table.Td>
-        <Table.Td>{text(r.statusNames)}</Table.Td>
+        <Table.Td>
+          {text(r.statusNames)}
+          {r.proxyStatusNames && (
+            <Tooltip label={t('premise.proxyHint')} withArrow>
+              <Badge ml="xs" variant="light" color="grape" size="sm" radius="sm" data-testid={`proxy-status-${r.id}`}>
+                {t('premise.proxyStatus', { status: text(r.proxyStatusNames) })}
+              </Badge>
+            </Tooltip>
+          )}
+        </Table.Td>
         <Table.Td>
           <Group gap="xs" justify="flex-end" wrap="nowrap">
             <ActionIcon variant="subtle" aria-label={t('admin.user.editResidency')} onClick={() => {

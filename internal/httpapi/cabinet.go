@@ -89,6 +89,8 @@ type homeDTO struct {
 	AreaLiving     *int64               `json:"areaLiving"`
 	Rooms          *int                 `json:"rooms"`
 	StatusNames    domain.LocalizedText `json:"statusNames"`
+	// ProxyStatusNames is the owner status a checked power of attorney adds (null: none).
+	ProxyStatusNames domain.LocalizedText `json:"proxyStatusNames"`
 }
 
 // myHome returns the signed-in user's premises with their houses, and
@@ -125,7 +127,7 @@ func (h handlerCtx) myHome(w http.ResponseWriter, r *http.Request) {
 		homes = append(homes, homeDTO{ID: rs.ID, PremiseID: rs.PremiseID, HouseName: house.Name, Address: house.Address, Floors: house.Floors,
 			Number: rs.Number, Type: rs.PremiseType, Floor: rs.Floor, EntranceNumber: entranceRef(rs.EntranceNumber), EntranceName: rs.EntranceName,
 			AreaTotal: p.AreaTotal, AreaLiving: p.AreaLiving, Rooms: p.Rooms,
-			StatusNames: names})
+			StatusNames: names, ProxyStatusNames: n.proxyStatusNames(rs)})
 	}
 	linked := false
 	for _, c := range card.Channels {

@@ -1678,6 +1678,11 @@
       "repName": "Representative's name",
       "repNameHint": "When the representative is not a user of the system.",
       "repIsUser": "The representative is a user",
+      "grantor": "From whom",
+      "grantorHint": "The owner's full name as in the power of attorney. They need no ownership record and no account.",
+      "grantorFromRegister": "Owner on record",
+      "grantorByName": "Type the name",
+      "poaRightsHint": "Once the power of attorney is checked, a representative who lives in this premise gets owner rights here while it is in force.",
       "scope": "Scope",
       "scopePlaceholder": "Voting at general meetings",
       "edit": "Edit",
@@ -1738,7 +1743,7 @@
       "searchUser": "Find a user by name or phone",
       "fromCabinet": "From a resident",
       "fromCabinetHint": "Submitted from the cabinet: the bot tells the resident the decision",
-      "grantorNotOnRecord": "The owner who gave this power of attorney has no ownership record on this premise. Check the papers and add their share.",
+      "grantorNotOnRecord": "The owner who gave this power of attorney has no ownership record on this premise. That does not stop the check: a power of attorney is checked by its scan, and the owner's share can be added later.",
       "export": {
         "tab": "Export",
         "heading": "Export for an audit",
@@ -2947,6 +2952,8 @@
     "failed": "Decision not passed"
   },
   "premise": {
+    "proxyStatus": "{{status}} by power of attorney",
+    "proxyHint": "Owner rights while a checked power of attorney is in force",
     "common": "Common",
     "label": {
       "apartment": "apt {{n}}",

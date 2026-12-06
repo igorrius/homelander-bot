@@ -110,7 +110,9 @@ To send your documents:
 3. **Add files**: 1 to 5 scans or photos, PDF, JPEG, PNG or WebP, up to 10 MB each.
 4. Press **Send for a check**.
 
-An admin checks the papers and the bot tells you the result. While it is being checked,
+An admin checks the papers and the bot tells you the result. A verified power of attorney gives you
+owner rights in that premise while it acts (polls and sends for owners); your own status stays the
+same. While it is being checked,
 **Withdraw** takes it back. After a rejection you can submit again.
 
 ## My penalties {#penalties}

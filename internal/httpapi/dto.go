@@ -23,6 +23,8 @@ type residencyDTO struct {
 	EntranceName   string               `json:"entranceName"`
 	StatusID       int64                `json:"statusId"`
 	StatusNames    domain.LocalizedText `json:"statusNames"`
+	// ProxyStatusNames is the owner status a checked power of attorney adds (null: none).
+	ProxyStatusNames domain.LocalizedText `json:"proxyStatusNames"`
 }
 
 // houseRef is a house id for JSON: null for 0 (community premises).
@@ -180,12 +182,25 @@ func (n *namer) chatNames(ctx context.Context) {
 	}
 }
 
+// proxyStatusNames names the status a power of attorney adds to a residency; nil when none.
+func (n *namer) proxyStatusNames(r domain.Residency) domain.LocalizedText {
+	if r.ProxyStatusID == 0 {
+		return nil
+	}
+	names := n.statuses[r.ProxyStatusID].Names
+	if names == nil {
+		names = domain.LocalizedText{}
+	}
+	return names
+}
+
 func (n *namer) residencies(rs []domain.Residency) []residencyDTO {
 	out := make([]residencyDTO, 0, len(rs))
 	for _, r := range rs {
 		out = append(out, residencyDTO{ID: r.ID, PremiseID: r.PremiseID, Number: r.Number, Type: r.PremiseType, Floor: r.Floor,
 			HouseID: houseRef(r.HouseID), HouseName: n.houses[r.HouseID].Name, EntranceNumber: entranceRef(r.EntranceNumber),
-			EntranceName: r.EntranceName, StatusID: r.StatusID, StatusNames: n.statuses[r.StatusID].Names})
+			EntranceName: r.EntranceName, StatusID: r.StatusID, StatusNames: n.statuses[r.StatusID].Names,
+			ProxyStatusNames: n.proxyStatusNames(r)})
 	}
 	return out
 }

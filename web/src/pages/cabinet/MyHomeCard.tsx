@@ -63,6 +63,11 @@ function HomeBlock({ home, property }: { home: Home; property: PropertyState }) 
             <Badge variant="light" size="md" radius="sm">
               {status}
             </Badge>
+            {home.proxyStatusNames && (
+              <Badge variant="light" color="grape" size="md" radius="sm" ml="xs" title={t('premise.proxyHint')} data-testid={`cabinet-proxy-${home.id}`}>
+                {t('premise.proxyStatus', { status: text(home.proxyStatusNames) })}
+              </Badge>
+            )}
           </Fact>
         )}
       </SimpleGrid>

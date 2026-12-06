@@ -274,15 +274,24 @@ func TestSharesWarning(t *testing.T) {
 	}
 }
 
-func TestPOAOwnerMustOwn(t *testing.T) {
+// The grantor of a power of attorney needs no ownership record: any owner party, or just a name.
+func TestPOAGrantor(t *testing.T) {
 	t.Parallel()
 	p := newProp(t)
 	o := p.own(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
 	stranger, _ := p.s.CreateOwner(ctx, domain.OwnerInput{Name: ptrOf("Stranger Sample")}, p.a)
-	in := domain.POAInput{PremiseID: p.apt(p.house, 1), OwnerID: &stranger.ID, RepName: ptrOf("Rep Sample"),
+	in := domain.POAInput{PremiseID: p.apt(p.house, 1), RepName: ptrOf("Rep Sample"),
 		Scope: ptrOf("voting at meetings"), ValidFrom: ptrOf("2025-01-01")}
-	if _, err := p.s.CreatePOA(ctx, in, p.a); !field(err, "ownerId", "not_owner") {
-		t.Errorf("stranger = %v", err)
+	if _, err := p.s.CreatePOA(ctx, in, p.a); !field(err, "grantor", "required") {
+		t.Errorf("no grantor = %v", err)
+	}
+	in.OwnerID = &stranger.ID
+	if poa, err := p.s.CreatePOA(ctx, in, p.a); err != nil || poa.OwnerID != stranger.ID {
+		t.Errorf("grantor without an ownership record = %+v, %v", poa, err)
+	}
+	in.OwnerID, in.Grantor = nil, ptrOf("  ivan   SAMPLE ")
+	if poa, err := p.s.CreatePOA(ctx, in, p.a); err != nil || poa.OwnerID != o.OwnerID {
+		t.Errorf("named grantor on record = %+v, %v (want owner %d)", poa, err, o.OwnerID)
 	}
 	in.OwnerID = &o.OwnerID
 	in.RepName = nil

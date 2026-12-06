@@ -49,6 +49,9 @@ type Residency struct {
 	EntranceID     int64
 	EntranceNumber int
 	EntranceName   string
+	// ProxyStatusID is the owner status a checked power of attorney adds on top of the person's own
+	// (0 = none); set by WithProxyRights, never stored.
+	ProxyStatusID int64
 }
 
 // TypeCount is how many premises of one type a house has, and how many of

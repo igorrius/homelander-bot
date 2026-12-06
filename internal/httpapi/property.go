@@ -474,6 +474,7 @@ type recordIn struct {
 	ValidTo     rawField `json:"validTo"`
 	RepUserID   *int64   `json:"repUserId"`
 	RepName     *string  `json:"repName"`
+	Grantor     *string  `json:"grantor"`
 	Scope       *string  `json:"scope"`
 	DocumentIDs []int64  `json:"documentIds"`
 	Reason      string   `json:"reason"`
@@ -518,7 +519,7 @@ func (in recordIn) ownership() (domain.OwnershipInput, error) {
 
 func (in recordIn) poa() (domain.POAInput, error) {
 	v := validationFields{}
-	out := domain.POAInput{PremiseID: in.PremiseID, OwnerID: in.OwnerID, RepUserID: in.RepUserID, RepName: in.RepName, Scope: in.Scope,
+	out := domain.POAInput{PremiseID: in.PremiseID, OwnerID: in.OwnerID, Grantor: in.Grantor, RepUserID: in.RepUserID, RepName: in.RepName, Scope: in.Scope,
 		ValidFrom: in.ValidFrom, DocumentIDs: in.DocumentIDs}
 	out.ValidTo, out.ClearValidTo = in.validTo(v)
 	return out, v.err()

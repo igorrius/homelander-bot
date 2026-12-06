@@ -67,7 +67,8 @@ func siteLocale(ctx context.Context, r Repos, fallback string) (string, error) {
 // SyncStatusLabels makes the labels by residency status match the statuses
 // and everyone's residencies: it creates, renames and detaches the labels and
 // gives them to or takes them from people. Run it in a transaction after any
-// change to statuses or residencies, and at start. Labels are named in the
+// change to statuses, residencies or powers of attorney, at start and every
+// hour (a power of attorney starts and ends by date). Labels are named in the
 // site's default language, or in locale while the site has none saved.
 func SyncStatusLabels(ctx context.Context, r Repos, now Clock, locale string, a Actor) error {
 	audit := func(action, target string, d map[string]any) error {
@@ -142,10 +143,15 @@ func SyncStatusLabels(ctx context.Context, r Repos, now Clock, locale string, a 
 	if err != nil {
 		return err
 	}
+	if residencies, err = WithProxyRights(ctx, r, now(), residencies); err != nil {
+		return err
+	}
 	want := map[int64][]int64{} // status → users
 	for _, res := range residencies {
-		if !slices.Contains(want[res.StatusID], res.UserID) {
-			want[res.StatusID] = append(want[res.StatusID], res.UserID)
+		for _, st := range []int64{res.StatusID, res.ProxyStatusID} {
+			if st != 0 && !slices.Contains(want[st], res.UserID) {
+				want[st] = append(want[st], res.UserID)
+			}
 		}
 	}
 	for statusID, l := range managed {
