@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -85,16 +86,28 @@ func (h handlerCtx) readPolicy(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	res := pagemd.Render(d.Body)
-	title := h.api.Privacy.I18n.T(d.Locale, "privacy.policyTitle", nil, nil)
-	if len(res.Outline) > 0 && res.Outline[0].Level == 1 {
-		title = res.Outline[0].Text
+	// The page shows the title in its header, so a leading "# Title" becomes that title, not a
+	// second heading in the text.
+	title, body := splitTitle(d.Body)
+	if title == "" {
+		title = h.api.Privacy.I18n.T(d.Locale, "privacy.policyTitle", nil, nil)
 	}
+	res := pagemd.Render(body)
 	writeJSONCached(w, "public, max-age=30", map[string]any{
 		"slug": "privacy", "title": title, "edition": d.Version, "publishedAt": d.PublishedAt, "current": nil,
 		"withdrawn": false, "lang": d.Locale, "fallback": lang != "" && lang != d.Locale, "visibility": string(domain.VisPublic),
 		"html": res.HTML, "outline": res.Outline,
 	})
+}
+
+// splitTitle takes a leading level-one heading off a Markdown text: its title, and the rest.
+func splitTitle(src string) (title, rest string) {
+	trimmed := strings.TrimLeft(src, " \t\r\n")
+	line, after, _ := strings.Cut(trimmed, "\n")
+	if t, ok := strings.CutPrefix(strings.TrimRight(line, " \t\r"), "# "); ok && strings.TrimSpace(t) != "" {
+		return strings.TrimSpace(strings.TrimRight(strings.TrimSpace(t), "#")), after
+	}
+	return "", src
 }
 
 // registerPrivacyAdmin adds the admin's personal data section: the rules, their draft, the texts,
