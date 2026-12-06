@@ -97,6 +97,8 @@ export interface Site {
   pages: string[]
   /** Public data items shown as cards on the built-in page, in order. */
   homeItems: HomeItem[]
+  /** The community's own icon (192×192 PNG); "" while the default icon is used. */
+  iconUrl: string
   /** The build the server runs. */
   build: BuildInfo
 }

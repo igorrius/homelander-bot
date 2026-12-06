@@ -274,6 +274,20 @@ export function useSaveSite() {
   return useSiteMutation((body: SiteInput) => api<Site>('/admin/site', json('PUT', body)))
 }
 
+/** Makes a picture the community's icon: the browser tab, the headers' logo, the home-screen icon. */
+export function useUploadSiteIcon() {
+  return useSiteMutation((file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return api<Site>('/admin/site/icon', { method: 'POST', body })
+  })
+}
+
+/** Goes back to the default icon. */
+export function useResetSiteIcon() {
+  return useSiteMutation(() => api<Site>('/admin/site/icon', { method: 'DELETE' }))
+}
+
 export interface AuditQuery {
   userId?: number
   page: number

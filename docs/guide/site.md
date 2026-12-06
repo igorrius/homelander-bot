@@ -24,6 +24,25 @@ a drawn map of the houses, and "Good to know" cards. **Settings → Site → Bui
 The header shows **Log in** and **Register** to guests; signed-in people see their premises, **My
 cabinet** and, for admins, **Admin panel**.
 
+## Site icon {#site-icon}
+
+Every community can have its own icon instead of the default Homelander one. **Settings → Site →
+Appearance** shows the current icon; **Upload icon** replaces it and **Back to default** returns the
+default one. The icon shows:
+
+- on the browser tab (and at `/favicon.ico`);
+- as the logo in the header of the site, the cabinet and the admin panel;
+- as the home-screen icon when someone adds the site to a phone's home screen.
+
+Upload a PNG, JPEG, WebP or GIF of up to 5 MB and at least 64×64 pixels. A square picture of
+512×512 or more on a transparent background looks best; a picture that is not square is fitted into
+a square, nothing is cut off. The server makes every size it needs from it. Browsers and phones keep
+icons for a while, so the old one may still show for some time; a phone that already has the site on
+its home screen picks up the new icon when the site is added again.
+
+Your AI agent can change it too: it uploads the picture with `asset_upload` and passes its id to
+`site_save` as `icon_asset_id` (`0` returns the default icon).
+
 ## Languages
 
 By default the site, the cabinet, the admin panel and the bot speak Ukrainian and English, and

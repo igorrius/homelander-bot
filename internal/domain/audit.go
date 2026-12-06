@@ -72,6 +72,8 @@ const (
 	// The site picture was removed; these two stay for older audit entries.
 	ActSitePictureSet     = "site.picture_set"
 	ActSitePictureRemoved = "site.picture_removed"
+	ActSiteIconSet        = "site.icon_set"
+	ActSiteIconReset      = "site.icon_reset"
 	ActAssetDeleted       = "asset.deleted"
 	ActBootstrapAdmin     = "bootstrap.admin_created"
 	ActChatAdded          = "chat.added"

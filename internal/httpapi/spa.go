@@ -26,8 +26,9 @@ var fileExts = map[string]bool{
 }
 
 // newSPA serves files of the built web app. Paths that match no file and do
-// not look like a file get index.html, so client-side routes survive a reload.
-func newSPA(static fs.FS, meta func() SPAMeta) http.Handler {
+// not look like a file get index.html, so client-side routes survive a reload;
+// its icon links point at the community's icon while one is set.
+func newSPA(static fs.FS, meta func() SPAMeta, icon func() func(context.Context) string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if static == nil {
 			notBuilt(w)
@@ -70,6 +71,13 @@ func newSPA(static fs.FS, meta func() SPAMeta) http.Handler {
 			if f := meta(); f != nil {
 				if title, desc, ok := f(r.Context(), m[1]); ok {
 					index = withMeta(index, title, desc)
+				}
+			}
+		}
+		if icon != nil {
+			if f := icon(); f != nil {
+				if v := f(r.Context()); v != "" {
+					index = withIcon(index, v)
 				}
 			}
 		}

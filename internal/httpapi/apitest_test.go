@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -80,6 +81,8 @@ type apiEnv struct {
 	// on schedule); backupDir is its folder.
 	backups   *backup.Engine
 	backupDir string
+	// static is the built web app the server serves; nil: not built.
+	static fs.FS
 }
 
 func newAPIEnv(t *testing.T) *apiEnv {
@@ -193,7 +196,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 
 // rebuild makes the server again from e.api (after a test swapped a part).
 func (e *apiEnv) rebuild() {
-	s := httpapi.New(e.cfg, httpapi.Deps{DB: e.db.DB, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	s := httpapi.New(e.cfg, httpapi.Deps{DB: e.db.DB, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Static: e.static})
 	s.WithSession(e.api.Auth)
 	httpapi.RegisterPublic(s, e.api)
 	httpapi.RegisterAdmin(s, e.api)
