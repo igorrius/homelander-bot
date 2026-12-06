@@ -202,10 +202,11 @@ func scanStatus(s scanner) (domain.ResidencyStatus, error) {
 	var st domain.ResidencyStatus
 	var names string
 	var archived int
-	if err := s.Scan(&st.ID, &st.Code, &names, &st.SortOrder, &archived); err != nil {
+	var auto int
+	if err := s.Scan(&st.ID, &st.Code, &names, &st.SortOrder, &archived, &auto); err != nil {
 		return st, mapErr(err)
 	}
-	st.Archived = archived == 1
+	st.Archived, st.AutoLabel = archived == 1, auto == 1
 	return st, json.Unmarshal([]byte(names), &st.Names)
 }
 
@@ -215,8 +216,8 @@ func (r Statuses) Create(ctx context.Context, s *domain.ResidencyStatus) error {
 	if err != nil {
 		return err
 	}
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO residency_statuses (code, names, sort_order, archived)
-		VALUES (?, ?, ?, ?)`, s.Code, string(names), s.SortOrder, boolInt(s.Archived))
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO residency_statuses (code, names, sort_order, archived, auto_label)
+		VALUES (?, ?, ?, ?, ?)`, s.Code, string(names), s.SortOrder, boolInt(s.Archived), boolInt(s.AutoLabel))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -231,7 +232,7 @@ func (r Statuses) Update(ctx context.Context, s *domain.ResidencyStatus) error {
 		return err
 	}
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE residency_statuses SET code = ?, names = ?, sort_order = ?,
-		archived = ? WHERE id = ?`, s.Code, string(names), s.SortOrder, boolInt(s.Archived), s.ID)
+		archived = ?, auto_label = ? WHERE id = ?`, s.Code, string(names), s.SortOrder, boolInt(s.Archived), boolInt(s.AutoLabel), s.ID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -243,13 +244,13 @@ func (r Statuses) Update(ctx context.Context, s *domain.ResidencyStatus) error {
 
 // Get returns a status or domain.ErrNotFound.
 func (r Statuses) Get(ctx context.Context, id int64) (domain.ResidencyStatus, error) {
-	return scanStatus(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT id, code, names, sort_order, archived
+	return scanStatus(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT id, code, names, sort_order, archived, auto_label
 		FROM residency_statuses WHERE id = ?`, id))
 }
 
 // List returns statuses by sort order.
 func (r Statuses) List(ctx context.Context, includeArchived bool) ([]domain.ResidencyStatus, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT id, code, names, sort_order, archived FROM residency_statuses
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT id, code, names, sort_order, archived, auto_label FROM residency_statuses
 		WHERE archived = 0 OR ? ORDER BY sort_order, id`, includeArchived)
 	if err != nil {
 		return nil, err

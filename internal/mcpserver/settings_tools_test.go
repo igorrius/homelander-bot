@@ -264,3 +264,33 @@ func TestMCPModuleSettings(t *testing.T) {
 		t.Error("polls have no settings")
 	}
 }
+
+func TestMCPStatusLabels(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(e.tokenWith(e.admin, "read settings", nil))
+	st := ok(t, s, "status_save", map[string]any{"code": "family", "names": map[string]any{"uk": "Родина"}})
+	if st["auto_label"] != true {
+		t.Fatalf("new status = %v", st)
+	}
+	var label map[string]any
+	for _, l := range ok(t, s, "label_list", nil)["labels"].([]any) {
+		if m := l.(map[string]any); m["status_id"] == st["id"] {
+			label = m
+		}
+	}
+	if label == nil || label["name"] != "Родина" {
+		t.Fatalf("no label for the new status: %v", label)
+	}
+	if res := call(t, s, "label_delete", map[string]any{"id": label["id"]}); !res.IsError {
+		t.Error("proposed to delete a label kept by the system")
+	}
+	if res := call(t, s, "label_save", map[string]any{"id": label["id"], "name": "Other"}); !res.IsError {
+		t.Error("renamed a label kept by the system")
+	}
+	ok(t, s, "status_save", map[string]any{"id": st["id"], "auto_label": false})
+	for _, l := range ok(t, s, "label_list", nil)["labels"].([]any) {
+		if m := l.(map[string]any); m["id"] == label["id"] && m["status_id"] != nil {
+			t.Errorf("still kept by the system: %v", m)
+		}
+	}
+}

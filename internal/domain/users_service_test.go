@@ -334,7 +334,9 @@ func TestCardHasAuditNewestFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(card.Audit) != 2 || card.Audit[0].Action != domain.ActUserApproved || len(card.Residencies) != 1 {
+	// applied, got the label of their residency status, approved
+	if len(card.Audit) != 3 || card.Audit[0].Action != domain.ActUserApproved || card.Audit[1].Action != domain.ActLabelBound ||
+		len(card.Residencies) != 1 {
 		t.Errorf("card = %+v", card)
 	}
 }

@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -12,7 +13,7 @@ type Labels struct{ DB DB }
 
 var _ domain.LabelRepo = Labels{}
 
-const labelColumns = `id, name, description, created_at, updated_at`
+const labelColumns = `id, name, description, created_at, updated_at, residency_status_id`
 
 // labelKey folds a label name for uniqueness (SQLite's lower() only knows ASCII).
 func labelKey(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
@@ -21,9 +22,13 @@ func scanLabel(s scanner) (domain.Label, error) {
 	var (
 		l                domain.Label
 		created, updated string
+		status           sql.NullInt64
 	)
-	if err := s.Scan(&l.ID, &l.Name, &l.Description, &created, &updated); err != nil {
+	if err := s.Scan(&l.ID, &l.Name, &l.Description, &created, &updated, &status); err != nil {
 		return domain.Label{}, mapErr(err)
+	}
+	if status.Valid {
+		l.StatusID = &status.Int64
 	}
 	l.CreatedAt, l.UpdatedAt = parseTime(created), parseTime(updated)
 	return l, nil
@@ -31,8 +36,8 @@ func scanLabel(s scanner) (domain.Label, error) {
 
 // Create inserts l; ErrConflict when the case-folded name exists.
 func (r Labels) Create(ctx context.Context, l *domain.Label) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO labels (name, name_key, description, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?)`, l.Name, labelKey(l.Name), l.Description, fmtTime(l.CreatedAt), fmtTime(l.UpdatedAt))
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO labels (name, name_key, description, created_at, updated_at, residency_status_id)
+		VALUES (?, ?, ?, ?, ?, ?)`, l.Name, labelKey(l.Name), l.Description, fmtTime(l.CreatedAt), fmtTime(l.UpdatedAt), l.StatusID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -40,10 +45,10 @@ func (r Labels) Create(ctx context.Context, l *domain.Label) error {
 	return err
 }
 
-// Update writes name, description and updated_at.
+// Update writes name, description, updated_at and the status the label follows.
 func (r Labels) Update(ctx context.Context, l *domain.Label) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE labels SET name = ?, name_key = ?, description = ?, updated_at = ?
-		WHERE id = ?`, l.Name, labelKey(l.Name), l.Description, fmtTime(l.UpdatedAt), l.ID)
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE labels SET name = ?, name_key = ?, description = ?, updated_at = ?,
+		residency_status_id = ? WHERE id = ?`, l.Name, labelKey(l.Name), l.Description, fmtTime(l.UpdatedAt), l.StatusID, l.ID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -149,5 +154,19 @@ func (r Labels) Retarget(ctx context.Context, from, to domain.LabelTarget) error
 // DeleteTarget removes every binding of a target.
 func (r Labels) DeleteTarget(ctx context.Context, t domain.LabelTarget) error {
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM label_bindings WHERE target_type = ? AND target_id = ?`, t.Type, t.ID)
+	return err
+}
+
+// Bind hangs a label on a target; nothing changes when it already hangs there.
+func (r Labels) Bind(ctx context.Context, labelID int64, t domain.LabelTarget) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT OR IGNORE INTO label_bindings (label_id, target_type, target_id, created_at)
+		VALUES (?, ?, ?, ?)`, labelID, t.Type, t.ID, fmtTime(now()))
+	return mapErr(err)
+}
+
+// Unbind takes a label off a target.
+func (r Labels) Unbind(ctx context.Context, labelID int64, t domain.LabelTarget) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM label_bindings WHERE label_id = ? AND target_type = ? AND target_id = ?`,
+		labelID, t.Type, t.ID)
 	return err
 }

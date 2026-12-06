@@ -142,6 +142,9 @@ func (s *LabelService) Update(ctx context.Context, id int64, name, description s
 		if l, err = s.R.Labels.Get(ctx, id); err != nil {
 			return err
 		}
+		if l.Managed() && name != l.Name {
+			return &ValidationError{Fields: map[string]string{"name": "managed"}}
+		}
 		l.Name, l.Description, l.UpdatedAt = name, description, s.Now()
 		if err := s.R.Labels.Update(ctx, &l); err != nil {
 			return taken(err)
@@ -151,6 +154,10 @@ func (s *LabelService) Update(ctx context.Context, id int64, name, description s
 	return l, err
 }
 
+// ErrManagedLabel refuses to delete a label the system keeps for a residency
+// status: turn the status's automatic label off first.
+var ErrManagedLabel = &ValidationError{Fields: map[string]string{"label": "managed"}}
+
 // Delete removes a label everywhere and clears settings that used it. Rows
 // already queued for it keep their destinations.
 func (s *LabelService) Delete(ctx context.Context, id int64, a Actor) error {
@@ -158,6 +165,9 @@ func (s *LabelService) Delete(ctx context.Context, id int64, a Actor) error {
 		l, err := s.R.Labels.Get(ctx, id)
 		if err != nil {
 			return err
+		}
+		if l.Managed() {
+			return ErrManagedLabel
 		}
 		n, err := s.R.Notifications.Get(ctx)
 		if err != nil {
@@ -194,26 +204,44 @@ func (s *LabelService) targetExists(ctx context.Context, t LabelTarget) error {
 	return err
 }
 
-// SetLabels replaces the labels on a chat, topic or user.
+// SetLabels replaces the labels on a chat, topic or user. On a user, the
+// labels the system keeps by residency status stay as they are, whatever
+// labelIDs says: they follow the user's residencies.
 func (s *LabelService) SetLabels(ctx context.Context, t LabelTarget, labelIDs []int64, a Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if err := s.targetExists(ctx, t); err != nil {
 			return err
 		}
-		want := slices.Clone(labelIDs)
-		slices.Sort(want)
-		want = slices.Compact(want)
-		for _, id := range want {
-			if _, err := s.R.Labels.Get(ctx, id); errors.Is(err, ErrNotFound) {
-				return &ValidationError{Fields: map[string]string{"labels": "invalid"}}
-			} else if err != nil {
-				return err
-			}
-		}
 		had, err := s.R.Labels.LabelsOf(ctx, t)
 		if err != nil {
 			return err
 		}
+		want := make([]int64, 0, len(labelIDs))
+		for _, id := range labelIDs {
+			l, err := s.R.Labels.Get(ctx, id)
+			if errors.Is(err, ErrNotFound) {
+				return &ValidationError{Fields: map[string]string{"labels": "invalid"}}
+			} else if err != nil {
+				return err
+			}
+			if t.Type == TargetUser && l.Managed() {
+				continue
+			}
+			want = append(want, id)
+		}
+		if t.Type == TargetUser {
+			for _, id := range had {
+				l, err := s.R.Labels.Get(ctx, id)
+				if err != nil {
+					return err
+				}
+				if l.Managed() {
+					want = append(want, id)
+				}
+			}
+		}
+		slices.Sort(want)
+		want = slices.Compact(want)
 		if err := s.R.Labels.SetLabelsOf(ctx, t, want); err != nil {
 			return err
 		}

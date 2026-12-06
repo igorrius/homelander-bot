@@ -224,7 +224,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `language_list`, `language_enable`, `language_disable` | показує, якими [мовами](guide/site.md#languages) користується громада, і вмикає чи вимикає мову; тексти вимкненою мовою зберігаються, а агент пише лише ввімкненими мовами |
 | `language_add`, `language_strings_get`, `language_strings_save`, `language_validate` | [додає мову](guide/site.md#add-a-language), якої немає в системі, і перекладає на неї тексти сайту й бота частинами; кожен текст перевіряється (плейсхолдери, форми множини) |
 | `language_delete` | пропонує видалити додану мову з її перекладами |
-| `status_list`, `status_save` | читає, створює, змінює й архівує статуси мешкання (власник, орендар…) |
+| `status_list`, `status_save` | читає, створює, змінює й архівує статуси мешкання (власник, орендар…) і вмикає чи вимикає для кожного [мітку за статусом](guide/chats.md#labels-by-residency-status) (`auto_label`) |
 | `module_list`, `module_enable`, `module_disable` | показує модулі (вбудовані, зібрані агентом і їхні чернетки) і вмикає вбудовані; вимкнення — [пропозиція](#proposals) |
 | `module_guide` | як [створити модуль](#modules) разом з адміном: процес, маніфест, події, налаштування, API ядра, обмеження, приклад (також ресурс `homelander://guide/module`) |
 | `module_get` | встановлений модуль (маніфест, код, стан, налаштування з прихованими секретами) і його чернетка з останнім тестом |
@@ -232,7 +232,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `module_remove` | запропонувати видалити встановлений модуль (його дані 30 днів чекають прихованими) |
 | `module_logs`, `module_metrics` | журнал встановленого модуля (замаскований) і його метрики за останні хвилини |
 | `module_settings_get`, `module_settings_save` | читає налаштування модуля з поясненням кожного й змінює частину з них (стрічка, покарання, сторінки, проєкти) |
-| `label_list`, `label_save`, `label_delete` | читає [мітки](guide/chats.md#labels) з чатами й темами, де вони висять, створює й перейменовує їх; видалення — [пропозиція](#proposals) |
+| `label_list`, `label_save`, `label_delete` | читає [мітки](guide/chats.md#labels) з чатами й темами, де вони висять, створює й перейменовує їх; видалення — [пропозиція](#proposals). Мітки зі `status_id` [веде система за статусом проживання](guide/chats.md#labels-by-residency-status): їх не можна перейменувати чи видалити |
 | `notifications_save` | обирає мітку, куди йдуть нові заявки мешканців, або всіх адмінів |
 | `chat_list` | читає чати й канали, де бот є чи був: стан, права бота, теми й мітки; ніколи не повідомлення чи учасників |
 | `chat_accept`, `chat_mute`, `chat_set_labels` | приймає новий чат, глушить чи вмикає його, задає мітки чату або теми |

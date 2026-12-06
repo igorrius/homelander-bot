@@ -20,7 +20,8 @@ type (
 		Topics      []int64 `json:"topic_ids" jsonschema:"the forum topics the label hangs on"`
 		Users       int     `json:"users" jsonschema:"how many people get the label's messages privately (set in the panel)"`
 		// UsedForApplications: the core's notices about new applications go here.
-		UsedForApplications bool `json:"used_for_applications"`
+		UsedForApplications bool  `json:"used_for_applications"`
+		StatusID            int64 `json:"status_id,omitempty" jsonschema:"set on a label the system keeps for a residency status (ids from status_list): it goes to exactly the people with a residency of that status and is named after it. It cannot be renamed or deleted; hang it on chats and topics freely. Turn it off with status_save auto_label=false."`
 	}
 	labelListOut struct {
 		Labels []labelOut `json:"labels"`
@@ -257,6 +258,9 @@ func (t tools) addLabels(s *mcp.Server) {
 		for _, v := range views {
 			l := labelOut{ID: v.ID, Name: v.Name, Description: v.Description, Chats: []int64{}, Topics: []int64{},
 				Users: len(v.Users), UsedForApplications: v.UsedByApplications}
+			if v.StatusID != nil {
+				l.StatusID = *v.StatusID
+			}
 			for _, tg := range v.Targets {
 				switch tg.Type {
 				case domain.TargetChat:
@@ -269,10 +273,10 @@ func (t tools) addLabels(s *mcp.Server) {
 		}
 		return out, nil
 	}
-	mcp.AddTool(s, &mcp.Tool{Name: "label_list", Description: "List the labels: a message sent to a label reaches every accepted chat and topic carrying it (and people who get it privately). Also where notices about new residents' applications go."},
+	mcp.AddTool(s, &mcp.Tool{Name: "label_list", Description: "List the labels: a message sent to a label reaches every accepted chat and topic carrying it (and people who get it privately). Labels with status_id are kept by the system, one per residency status: send to one to reach, say, every owner. Also where notices about new residents' applications go."},
 		handler(t, func(ctx context.Context, _ domain.Actor, _ noArgs) (labelListOut, error) { return list(ctx) }))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "label_save", Description: "Create a label (omit id; name required) or rename or re-describe one. Hang labels on chats and topics with chat_set_labels."},
+	mcp.AddTool(s, &mcp.Tool{Name: "label_save", Description: "Create a label (omit id; name required) or rename or re-describe one (a label with status_id is named after its residency status: only its description changes). Hang labels on chats and topics with chat_set_labels."},
 		handler(t, func(ctx context.Context, a domain.Actor, in labelSaveIn) (labelOut, error) {
 			name, desc := in.Name, ""
 			if in.ID != 0 {
@@ -309,6 +313,11 @@ func (t tools) addLabels(s *mcp.Server) {
 
 	mcp.AddTool(s, &mcp.Tool{Name: "label_delete", Description: "Ask to delete a label. Nothing changes yet: messages would stop reaching its chats, so it is a proposal an admin applies in the panel; give them the admin_url."},
 		handler(t, func(ctx context.Context, a domain.Actor, in labelIDIn) (labelDeleteOut, error) {
+			if l, err := d.Labels.R.Labels.Get(ctx, in.ID); err != nil {
+				return labelDeleteOut{}, err
+			} else if l.Managed() {
+				return labelDeleteOut{}, domain.ErrManagedLabel
+			}
 			p, err := t.propose(ctx, domain.ProposalLabelDelete, domain.LabelAuditTarget(in.ID), domain.LabelDeletePayload{LabelID: in.ID}, in.Note, a)
 			return labelDeleteOut{Proposal: p}, err
 		}))

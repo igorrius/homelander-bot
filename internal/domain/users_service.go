@@ -328,6 +328,9 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 			map[string]any{"premiseId": a.PremiseID, "via": via}); err != nil {
 			return err
 		}
+		if err := SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
+			return err
+		}
 		return s.announceApplication(ctx, u, r, via, pending+1)
 	})
 }
@@ -788,6 +791,9 @@ func (s *UserService) AddResidency(ctx context.Context, userID int64, r Residenc
 		if err := s.saveResidency(ctx, &r, true); err != nil {
 			return err
 		}
+		if err := SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
+			return err
+		}
 		return s.audit(ctx, actor, ActUserUpdated, UserTarget(userID), map[string]any{"residencyAdded": r.ID})
 	})
 	return r, err
@@ -804,6 +810,9 @@ func (s *UserService) UpdateResidency(ctx context.Context, r Residency, actor Ac
 		if err := s.saveResidency(ctx, &r, false); err != nil {
 			return err
 		}
+		if err := SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
+			return err
+		}
 		return s.audit(ctx, actor, ActUserUpdated, UserTarget(r.UserID), map[string]any{"residencyUpdated": r.ID})
 	})
 }
@@ -816,6 +825,9 @@ func (s *UserService) RemoveResidency(ctx context.Context, id int64, actor Actor
 			return err
 		}
 		if err := s.R.Residencies.Delete(ctx, id); err != nil {
+			return err
+		}
+		if err := SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
 			return err
 		}
 		return s.audit(ctx, actor, ActUserUpdated, UserTarget(r.UserID), map[string]any{"residencyRemoved": id})

@@ -47,6 +47,7 @@ type (
 		Names     domain.LocalizedText `json:"names"`
 		SortOrder int                  `json:"sort_order"`
 		Archived  bool                 `json:"archived" jsonschema:"an archived status is not offered for new residencies"`
+		AutoLabel bool                 `json:"auto_label" jsonschema:"the system keeps a label named after the status on every person with a residency of it (see label_list status_id)"`
 	}
 	statusListOut struct {
 		Statuses []statusOut `json:"statuses"`
@@ -57,6 +58,7 @@ type (
 		Names     domain.LocalizedText `json:"names,omitempty" jsonschema:"replaces the names in the languages given; the community's language is required"`
 		SortOrder *int                 `json:"sort_order,omitempty"`
 		Archived  *bool                `json:"archived,omitempty"`
+		AutoLabel *bool                `json:"auto_label,omitempty" jsonschema:"keep a label for the status on its people (on by default); off leaves the label as an ordinary one with the people it has"`
 	}
 	moduleOut struct {
 		Code    string `json:"code"`
@@ -95,7 +97,7 @@ func (t tools) toSite(ctx context.Context, s domain.SiteSettings) (siteOut, erro
 }
 
 func toStatus(s domain.ResidencyStatus) statusOut {
-	return statusOut{ID: s.ID, Code: s.Code, Names: s.Names, SortOrder: s.SortOrder, Archived: s.Archived}
+	return statusOut{ID: s.ID, Code: s.Code, Names: s.Names, SortOrder: s.SortOrder, Archived: s.Archived, AutoLabel: s.AutoLabel}
 }
 
 func toModule(v domain.ModuleView) moduleOut {
@@ -188,9 +190,9 @@ func (t tools) addSettings(s *mcp.Server) {
 			return out, err
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "status_save", Description: "Create a residency status (omit id; code and the name in the community's language required) or change one: only the fields given change. Statuses are archived, never deleted."},
+	mcp.AddTool(s, &mcp.Tool{Name: "status_save", Description: "Create a residency status (omit id; code and the name in the community's language required) or change one: only the fields given change. Statuses are archived, never deleted. Each status has a label the system keeps on its people (auto_label, on by default)."},
 		handler(t, func(ctx context.Context, a domain.Actor, in statusSaveIn) (statusOut, error) {
-			var st domain.ResidencyStatus
+			st := domain.ResidencyStatus{AutoLabel: true}
 			if in.ID != 0 {
 				list, err := d.Catalog.Statuses(ctx, true)
 				if err != nil {
@@ -215,6 +217,9 @@ func (t tools) addSettings(s *mcp.Server) {
 			}
 			if in.Archived != nil {
 				st.Archived = *in.Archived
+			}
+			if in.AutoLabel != nil {
+				st.AutoLabel = *in.AutoLabel
 			}
 			var err error
 			if in.ID == 0 {
