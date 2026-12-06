@@ -89,6 +89,11 @@ residents' phones cannot open, and backups that are off, failing or not reaching
 **Settings → Audit log** records every change: who (**By**), what (**Action**) to what (**Object**),
 when and from which IP. Entries are never changed or deleted.
 
+- Every action is shown in plain words in the site's language (for example "Consent to personal
+  data processing given"). A language added as a pack translates them like any other text; an
+  action without a text (say, from a newer version) is shown by its code, such as
+  `privacy.consent.given`.
+
 - The actor is a person, the bot, a **Module "…"** (things a module does by itself, such as a
   penalty that ends) or an AI agent, marked **via MCP** with the client's name. An action done with a
   one-time link from the bot is marked **with a link from the bot**.

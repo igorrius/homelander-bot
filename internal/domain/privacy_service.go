@@ -17,6 +17,29 @@ import (
 // PrivacyTarget is the audit target of the privacy settings.
 const PrivacyTarget = "privacy"
 
+// Privacy audit actions.
+const (
+	ActPrivacyConsentGiven     = "privacy.consent.given"
+	ActPrivacyConsentAttested  = "privacy.consent.attested"
+	ActPrivacyConsentWithdrawn = "privacy.consent.withdrawn"
+	// ActPrivacyDataHandled: the data of a withdrawn consent was deleted or kept, as the rules say.
+	ActPrivacyDataHandled    = "privacy.data.handled"
+	ActPrivacyExport         = "privacy.export"
+	ActPrivacyDraftFilled    = "privacy.draft.filled"
+	ActPrivacyDraftSaved     = "privacy.draft.saved"
+	ActPrivacyDraftText      = "privacy.draft.text"
+	ActPrivacyDraftDiscarded = "privacy.draft.discarded"
+	ActPrivacyRulesPublished = "privacy.rules.published"
+)
+
+// consentAuditAction is the audit action of recording a consent event of action (given or attested).
+func consentAuditAction(action string) string {
+	if action == ConsentAttested {
+		return ActPrivacyConsentAttested
+	}
+	return ActPrivacyConsentGiven
+}
+
 // PolicyPath is where the personal data policy is served.
 const PolicyPath = "/p/privacy"
 
@@ -514,7 +537,7 @@ func (s *PrivacyService) record(ctx context.Context, in GiveInput, kind, action,
 		if err := s.R.Privacy.AddEvent(ctx, &e); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, "privacy.consent."+action, e)
+		return s.audit(ctx, a, consentAuditAction(action), e)
 	})
 	return e, err
 }
@@ -569,7 +592,7 @@ func (s *PrivacyService) Withdraw(ctx context.Context, userID int64, purpose, vi
 		if err := s.R.Privacy.AddEvent(ctx, &e); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, "privacy.consent.withdrawn", e)
+		return s.audit(ctx, a, ActPrivacyConsentWithdrawn, e)
 	})
 	if err != nil {
 		return e, err

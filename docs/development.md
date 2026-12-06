@@ -381,6 +381,9 @@ language and photographs the pages with Playwright in light and dark themes into
   Use synthetic values such as `+380000000000`.
 - Every user-facing text goes through the locale files: `locales/*.json` for the backend and bot,
   `web/src/locales/*.json` for the web app. Tests fail when the languages have different keys.
+- An audit action is an `Act*` constant (`"area.what"`), never a string written in the audit call,
+  and has a text under `audit.action` in every `web/src/locales/*.json`.
+  `TestAuditActionsTranslated` (`internal/domain`) fails otherwise, and on a text with no constant.
 - Database changes are new files in `internal/storage/sqlite/migrations/` named `NNNN_name.sql`;
   migrations only move forward.
 - `main` is protected: work on a branch and open a pull request (squash merge).

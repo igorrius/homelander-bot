@@ -50,7 +50,7 @@ func (s *PrivacyService) Sweep(ctx context.Context) (int, error) {
 			if err := s.R.Privacy.MarkHandled(ctx, e.ID, mode, now); err != nil {
 				return err
 			}
-			return s.R.Audit.Add(ctx, AuditEntry{At: now, Action: "privacy.data.handled", Target: UserTarget(*e.UserID),
+			return s.R.Audit.Add(ctx, AuditEntry{At: now, Action: ActPrivacyDataHandled, Target: UserTarget(*e.UserID),
 				Details: map[string]any{"purpose": e.Purpose, "mode": mode, "event": e.ID}})
 		})
 		if err != nil {
