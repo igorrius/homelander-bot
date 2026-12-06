@@ -22,7 +22,7 @@ current ones.
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/homelander?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
 
-The template runs the newest release image `ghcr.io/igorrius/homelander-bot:0.7` with a volume at
+The template runs the newest release image `ghcr.io/igorrius/homelander-bot:0.8` with a volume at
 `/data`, a `*.up.railway.app` domain, a health check and generated secrets.
 
 1. **Create the bot** as in [step 1](#1-create-the-production-bot) below: `/newbot` in @BotFather,
@@ -39,8 +39,8 @@ The template runs the newest release image `ghcr.io/igorrius/homelander-bot:0.7`
 4. **Become the first admin** ([step 8](#8-become-the-first-admin)), turn on
    [backups](#6-backups) and [configure the community](#9-configure-the-community).
 
-**Updates.** The template turns on Railway's image auto-updates: when a patch release of 0.7 comes
-out, Railway installs it at night (02:00–06:00 UTC). A new minor release (0.8, …) may need
+**Updates.** The template turns on Railway's image auto-updates: when a patch release of 0.8 comes
+out, Railway installs it at night (02:00–06:00 UTC). A new minor release (0.9, …) may need
 something from you, so it is never installed by itself: read its upgrade notes, then change the
 image tag in the service's **Settings → Source**. See [upgrading.md](upgrading.md).
 
@@ -213,7 +213,7 @@ Telegram ([backups.md → Ownership documents](backups.md#ownership-documents)).
 
 - **From the template:** patches install by themselves at night. To move to a new minor, read its
   upgrade notes, take a backup, then change the image tag in the service's **Settings → Source**,
-  for example `:0.7` → `:0.8`. See [upgrading.md](upgrading.md).
+  for example `:0.8` → `:0.9`. See [upgrading.md](upgrading.md).
 - **From a release with `.railway/railway.ts`:** Railway installs new patches of your minor line by itself. To move to a new
   minor, read its upgrade notes, take a backup, change `imageTag`, then run `railway config plan`
   and `railway config apply`. The steps are in [upgrading.md](upgrading.md).
