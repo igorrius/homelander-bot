@@ -1,6 +1,7 @@
 package report
 
 import (
+	"image"
 	"image/color"
 	"math"
 	"strings"
@@ -51,6 +52,15 @@ func (s *sheet) rect(x, y, w, h, r float64, fill color.RGBA) {
 	s.ctx.SetFillColor(fill)
 	s.ctx.SetStrokeColor(canvas.Transparent)
 	s.ctx.DrawPath(x, s.h-y-h, p)
+}
+
+// image draws a square picture with its top left at (x, y), size mm wide.
+func (s *sheet) image(x, y, size float64, img image.Image) {
+	px := img.Bounds().Dx()
+	if px == 0 || size <= 0 {
+		return
+	}
+	s.ctx.DrawImage(x, s.h-y-size, img, canvas.Resolution(float64(px)/size))
 }
 
 // line draws a horizontal rule.

@@ -32,7 +32,8 @@ default one. The icon shows:
 
 - on the browser tab (and at `/favicon.ico`);
 - as the logo in the header of the site, the cabinet and the admin panel;
-- as the home-screen icon when someone adds the site to a phone's home screen.
+- as the home-screen icon when someone adds the site to a phone's home screen;
+- in the header of [reports](reports.md): the PDF files and the cards sent to chats.
 
 Upload a PNG, JPEG, WebP or GIF of up to 5 MB and at least 64×64 pixels. A square picture of
 512×512 or more on a transparent background looks best; a picture that is not square is fitted into
