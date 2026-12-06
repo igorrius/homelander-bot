@@ -22,6 +22,12 @@ phone in the bot → **Active**
 3. **Activate.** The person opens the bot, presses **Start** and shares their phone. The account is
    now **Active**, and the bot says so with a one-time link that opens their cabinet without a code.
 
+**No Telegram?** If the person cannot use the bot, open their card and press **Activate without
+Telegram** (not offered for admins). They become **Active** and count wherever active residents
+count, for example in polls, but they cannot sign in to the site or get bot messages. Record their
+[consent on paper](privacy.md) if your rules need it. If they later share their phone in the bot,
+their Telegram is linked to the same account.
+
 A person who starts in the bot instead (shares the phone before applying) gets a one-hour link to
 the form with the number already filled in and marked "Confirmed in Telegram". Their account is
 linked already, so approving it makes them active at once. Either way the bot tells them the

@@ -386,3 +386,29 @@ func TestMCPFlag(t *testing.T) {
 		t.Error("no mcp_revoked audit")
 	}
 }
+
+func TestActivateManually(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	adm := e.mkUser("+447911000099", admin)
+	u := e.mkUser("+447911000001", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
+	if err := e.users.ActivateManually(ctx, u.ID, actor(adm)); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.get(u.ID); got.Status != domain.StatusActive || got.ActivatedAt == nil {
+		t.Errorf("user = %+v", got)
+	}
+	if e.auditCount(domain.ActUserForceActivated) != 1 {
+		t.Error("no audit entry")
+	}
+	if err := e.users.ActivateManually(ctx, u.ID, actor(adm)); !errors.Is(err, domain.ErrConflict) {
+		t.Errorf("activate twice err = %v", err)
+	}
+	pending := e.mkUser("+447911000002", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
+	if err := e.users.ActivateManually(ctx, pending.ID, actor(adm)); !errors.Is(err, domain.ErrConflict) {
+		t.Errorf("pending err = %v", err)
+	}
+	newAdmin := e.mkUser("+447911000003", admin, func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
+	err := e.users.ActivateManually(ctx, newAdmin.ID, actor(adm))
+	wantFields(t, err, map[string]string{"isAdmin": "needs_messenger"})
+}

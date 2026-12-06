@@ -197,6 +197,15 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 			return Activation{}, err
 		}
 		return Activation{Result: PendingLinked, User: u}, nil
+	case StatusActive:
+		// Activated by an admin without a messenger: the proven phone links it.
+		if linked {
+			return neutral, nil
+		}
+		if err := linkAccount(ctx, s.R, s.Now, u, acct); err != nil {
+			return Activation{}, err
+		}
+		return Activation{Result: Activated, User: u}, nil
 	case StatusAwaitingActivation:
 		if linked {
 			return neutral, nil

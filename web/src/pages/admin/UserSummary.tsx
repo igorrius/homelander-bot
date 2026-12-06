@@ -79,6 +79,8 @@ export function UserSummary({ card }: { card: UserCard }) {
   const err = patch.error ?? action.error
   const telegram = card.channels.find((c) => c.type === 'telegram')
   const firstAdmin = user.source === 'bootstrap'
+  // Activated by an admin without a messenger: counts, but cannot sign in.
+  const noMessenger = user.status === 'active' && card.channels.length === 0
   return (
     <Card>
       <Stack gap="md">
@@ -115,6 +117,11 @@ export function UserSummary({ card }: { card: UserCard }) {
               </Text>
             )}
           </Group>
+          {noMessenger && (
+            <Text size="xs" c="dimmed">
+              {t('admin.user.activatedManually')}
+            </Text>
+          )}
         </Stack>
 
         {user.status === 'awaiting_activation' && <BotLink />}
@@ -125,7 +132,9 @@ export function UserSummary({ card }: { card: UserCard }) {
             {t('admin.user.roles')}
           </Text>
           <Switch label={t('admin.user.isResident')} checked={user.isResident} disabled={busy} onChange={(e) => setFlag({ isResident: e.currentTarget.checked })} />
-          <Switch label={t('admin.user.isAdmin')} checked={user.isAdmin} disabled={busy || firstAdmin} onChange={(e) => setFlag({ isAdmin: e.currentTarget.checked })} />
+          <Switch label={t('admin.user.isAdmin')} checked={user.isAdmin} disabled={busy || firstAdmin || (noMessenger && !user.isAdmin)}
+            description={noMessenger && !user.isAdmin ? t('admin.user.adminNeedsMessenger') : undefined}
+            onChange={(e) => setFlag({ isAdmin: e.currentTarget.checked })} />
           <Switch label={t('admin.user.isMcp')} checked={user.isAdmin && !!user.isMcp}
             disabled={busy || !user.isAdmin} onChange={(e) => setFlag({ isMcp: e.currentTarget.checked })} />
         </Stack>
@@ -150,6 +159,11 @@ export function UserSummary({ card }: { card: UserCard }) {
           {!firstAdmin && (user.status === 'active' || user.status === 'awaiting_activation') && (
             <ConfirmButton color="red" variant="light" disabled={busy} message={t('admin.user.disableConfirm', { name: fullName(user) })} onConfirm={() => run('disable')}>
               {t('admin.user.disable')}
+            </ConfirmButton>
+          )}
+          {user.status === 'awaiting_activation' && !user.isAdmin && (
+            <ConfirmButton variant="light" disabled={busy} message={t('admin.user.activateConfirm', { name: fullName(user) })} onConfirm={() => run('activate')}>
+              {t('admin.user.activate')}
             </ConfirmButton>
           )}
           {user.status === 'disabled' && (
