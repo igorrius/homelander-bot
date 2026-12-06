@@ -537,3 +537,74 @@ export function on_event() { homelander.log("info", "off " + homelander.http.fet
 		t.Errorf("log = %s", l)
 	}
 }
+
+// Shadow labels: admins have different duties, so the admin who builds a
+// module gets its shadow-mode messages, not every admin.
+func TestModuleShadowLabels(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, tp := messagesEnv(t)
+	dev := e.mkUser("+380500000002", admin)
+	e.link(dev, "502")
+	l := domain.Label{Name: "dev", CreatedAt: e.clock.t, UpdatedAt: e.clock.t}
+	if err := e.r.Labels.Create(ctx, &l); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.r.Labels.SetLabelsOf(ctx, domain.LabelTarget{Type: domain.TargetUser, ID: dev.ID}, []int64{l.ID}); err != nil {
+		t.Fatal(err)
+	}
+	install(t, rt, sendManifest(), sendSource)
+	drain(t, rt)
+	dest := fmt.Sprintf("chat:%d:%d", ch.ID, tp.ID)
+	send := func() []domain.OutboxItem {
+		t.Helper()
+		if _, err := rt.SaveSettings(ctx, "power", raw(`{"to":"`+dest+`"}`), domain.Actor{}); err != nil {
+			t.Fatal(err)
+		}
+		drain(t, rt)
+		return outbox(t, e, domain.ModuleOrigin("power"))
+	}
+	// No shadow labels: every admin gets it.
+	if items := send(); len(items) != 2 {
+		t.Fatalf("to every admin = %+v", items)
+	}
+
+	var bad *domain.ValidationError
+	if _, err := rt.SetShadowLabels(ctx, "power", []int64{l.ID + 100}, domain.Actor{}); !errors.As(err, &bad) {
+		t.Errorf("an unknown label = %v", err)
+	}
+	m, err := rt.SetShadowLabels(ctx, "power", []int64{l.ID, l.ID}, domain.Actor{})
+	if err != nil || len(m.ShadowLabels) != 1 {
+		t.Fatalf("set = %+v, %v", m.ShadowLabels, err)
+	}
+	// Kept over an upgrade.
+	up := sendManifest()
+	up.Version = "1.0.1"
+	install(t, rt, up, sendSource)
+	if m, _ := e.r.InstalledModules.Get(ctx, "power"); len(m.ShadowLabels) != 1 || m.ShadowLabels[0] != l.ID {
+		t.Fatalf("after upgrade = %+v", m.ShadowLabels)
+	}
+	items := send()
+	if len(items) != 3 || items[2].To.ChatID != "502" || !strings.Contains(items[2].Msg.Text, "House › Power") ||
+		!strings.HasSuffix(items[2].Msg.Text, "Light is back") {
+		t.Fatalf("to the label = %+v", items[2:])
+	}
+
+	// A label that reaches nobody: nothing goes, and the log says so.
+	if err := e.r.Labels.SetLabelsOf(ctx, domain.LabelTarget{Type: domain.TargetUser, ID: dev.ID}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if items := send(); len(items) != 3 {
+		t.Errorf("to an empty label = %+v", items[3:])
+	}
+	if lg := logs(t, rt, "power"); !strings.Contains(lg, "shadow-mode labels reach no chat") {
+		t.Errorf("no warning in the log:\n%s", lg)
+	}
+
+	// Cleared: every admin again.
+	if _, err := rt.SetShadowLabels(ctx, "power", nil, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if items := send(); len(items) != 5 {
+		t.Errorf("cleared = %d rows", len(items))
+	}
+}

@@ -26,6 +26,10 @@ type InstalledModule struct {
 	// Shadow sends the module's messages to admins privately instead of the
 	// groups, until an admin switches it off. New installs start in it.
 	Shadow bool
+	// ShadowLabels, when set, send the module's shadow-mode messages to the
+	// chats, topics and people carrying these labels instead of every admin:
+	// admins have different duties and not all of them test every module.
+	ShadowLabels []int64
 }
 
 // ModuleVersion is a version of a module that was installed; an admin can
@@ -238,6 +242,7 @@ const (
 	ActModuleDraft     = "module.draft_saved"
 	ActModuleRollback  = "module.rolled_back"
 	ActModuleShadow    = "module.shadow_changed"
+	ActModuleShadowTo  = "module.shadow_labels_changed"
 	ActModuleRemoved   = "module.removed"
 	// ActModuleDataKept: an admin kept a removed module's data as their own.
 	ActModuleDataKept = "module.data_kept"

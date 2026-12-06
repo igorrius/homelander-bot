@@ -225,12 +225,12 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 	sb := &ModuleRuntime{R: r.R, Now: now, Engine: r.Engine, Data: r.Data, Modules: r.Modules, Log: r.Log,
 		Random: rng.Float64, Limits: r.Limits, Notifier: r.Notifier, HTTP: r.httpClient()}
 	// A new module starts in shadow mode; an update keeps the installed one's.
-	shadow := true
+	shadow, shadowLabels := true, []int64(nil)
 	if cur, err := r.R.InstalledModules.Get(ctx, code); err == nil {
-		shadow = cur.Shadow
+		shadow, shadowLabels = cur.Shadow, cur.ShadowLabels
 	}
 	mod := InstalledModule{Code: d.Code, Version: d.Version, Manifest: d.Manifest, Source: d.Source, Enabled: true,
-		Settings: settings, InstalledAt: start, UpdatedAt: start, Shadow: shadow}
+		Settings: settings, InstalledAt: start, UpdatedAt: start, Shadow: shadow, ShadowLabels: shadowLabels}
 	test := &moduleTest{kv: map[string]moduleTestKV{}, kinds: map[string]bool{}, series: map[string]map[string]bool{}, http: sc.HTTP}
 	secrets := d.Manifest.Settings.Secrets(settings)
 

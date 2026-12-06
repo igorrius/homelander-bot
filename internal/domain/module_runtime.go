@@ -258,7 +258,7 @@ func (r *ModuleRuntime) install(ctx context.Context, m ModuleManifest, source st
 		upgrade := err == nil
 		switch {
 		case upgrade:
-			out.Enabled, out.Shadow = prev.Enabled, prev.Shadow
+			out.Enabled, out.Shadow, out.ShadowLabels = prev.Enabled, prev.Shadow, prev.ShadowLabels
 			out.Settings = m.Settings.Keep(prev.Settings)
 		case !errors.Is(err, ErrNotFound):
 			return err
@@ -317,6 +317,44 @@ func (r *ModuleRuntime) SetShadow(ctx context.Context, code string, on bool, a A
 		}
 		out = m
 		return r.audit(ctx, a, ActModuleShadow, code, map[string]any{"shadow": on})
+	})
+	return out, err
+}
+
+// SetShadowLabels chooses who gets a module's messages in shadow mode: the
+// chats, topics and people carrying the labels; none, every active admin.
+func (r *ModuleRuntime) SetShadowLabels(ctx context.Context, code string, labels []int64, a Actor) (InstalledModule, error) {
+	var out InstalledModule
+	err := r.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		m, err := r.R.InstalledModules.Get(ctx, code)
+		if err != nil {
+			return err
+		}
+		ids := make([]int64, 0, len(labels))
+		seen := map[int64]bool{}
+		for _, id := range labels {
+			if seen[id] {
+				continue
+			}
+			if _, err := r.R.Labels.Get(ctx, id); err != nil {
+				if errors.Is(err, ErrNotFound) {
+					return &ValidationError{Fields: map[string]string{"shadowLabels": "unknown_label"}}
+				}
+				return err
+			}
+			seen[id] = true
+			ids = append(ids, id)
+		}
+		out = m
+		if slices.Equal(m.ShadowLabels, ids) || (len(m.ShadowLabels) == 0 && len(ids) == 0) {
+			return nil
+		}
+		m.ShadowLabels, m.UpdatedAt = ids, r.Now()
+		if err := r.R.InstalledModules.Save(ctx, m); err != nil {
+			return err
+		}
+		out = m
+		return r.audit(ctx, a, ActModuleShadowTo, code, map[string]any{"labels": ids})
 	})
 	return out, err
 }

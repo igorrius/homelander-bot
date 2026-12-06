@@ -10,6 +10,7 @@ import {
 import { useServiceAccounts, type ServiceAccountsView } from '../../api/serviceAccounts'
 import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
+import { LabelMultiSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -48,6 +49,11 @@ function Controls({ view }: { view: InstalledModuleView }) {
           disabled={set.isPending} onChange={(e) => set.mutate({ enabled: e.currentTarget.checked })} />
         <Switch label={t('admin.installed.shadowLabel')} description={t('admin.installed.shadowHint')} checked={m.shadow}
           disabled={set.isPending} onChange={(e) => set.mutate({ shadow: e.currentTarget.checked })} />
+        {m.shadow && (
+          <LabelMultiSelect label={t('admin.installed.shadowTo')} description={t('admin.installed.shadowToHint')}
+            placeholder={t('admin.installed.shadowToAll')} value={m.shadowLabels ?? []} disabled={set.isPending}
+            data-testid="shadow-labels" onChange={(ids) => set.mutate({ shadowLabels: ids })} />
+        )}
         <RunNow view={view} />
         <Remove view={view} />
       </Stack>
@@ -65,7 +71,8 @@ function RunNow({ view }: { view: InstalledModuleView }) {
   return (
     <Stack gap={4} align="flex-start" mt="xs">
       {run.error && <Alert color="red">{errorText(t, run.error)}</Alert>}
-      {run.isSuccess && <Alert color="teal">{t(view.module.shadow ? 'admin.installed.runQueuedShadow' : 'admin.installed.runQueued')}</Alert>}
+      {run.isSuccess && <Alert color="teal">{t(!view.module.shadow ? 'admin.installed.runQueued'
+        : (view.module.shadowLabels ?? []).length > 0 ? 'admin.installed.runQueuedShadowLabels' : 'admin.installed.runQueuedShadow')}</Alert>}
       <Group gap="xs">
         {schedules.map((s) => (
           <Button key={s.event} size="xs" variant="light" leftSection={<IconPlayerPlay size={14} />} disabled={!running}

@@ -16,21 +16,27 @@ type InstalledModules struct{ DB DB }
 var _ domain.InstalledModuleRepo = InstalledModules{}
 
 const installedColumns = `code, version, manifest, source, enabled, settings, failures, paused_at, pause_reason,
-	installed_by, installed_at, updated_at, shadow`
+	installed_by, installed_at, updated_at, shadow, shadow_labels`
 
 func scanInstalled(row interface{ Scan(...any) error }) (domain.InstalledModule, error) {
 	var (
 		m                             domain.InstalledModule
 		manifest, settings, inst, upd string
+		shadowLabels                  string
 		paused                        sql.NullString
 		by                            sql.NullInt64
 	)
 	if err := row.Scan(&m.Code, &m.Version, &manifest, &m.Source, &m.Enabled, &settings, &m.Failures, &paused,
-		&m.PauseReason, &by, &inst, &upd, &m.Shadow); err != nil {
+		&m.PauseReason, &by, &inst, &upd, &m.Shadow, &shadowLabels); err != nil {
 		return domain.InstalledModule{}, mapErr(err)
 	}
 	if err := json.Unmarshal([]byte(manifest), &m.Manifest); err != nil {
 		return domain.InstalledModule{}, err
+	}
+	if shadowLabels != "" {
+		if err := json.Unmarshal([]byte(shadowLabels), &m.ShadowLabels); err != nil {
+			return domain.InstalledModule{}, err
+		}
 	}
 	m.Settings, m.PausedAt, m.InstalledBy = json.RawMessage(settings), parseTimePtr(paused), intPtr(by)
 	m.InstalledAt, m.UpdatedAt = parseTime(inst), parseTime(upd)
@@ -70,14 +76,22 @@ func (r InstalledModules) Save(ctx context.Context, m domain.InstalledModule) er
 	if settings == "" {
 		settings = "{}"
 	}
+	shadowLabels := []int64{}
+	if len(m.ShadowLabels) > 0 {
+		shadowLabels = m.ShadowLabels
+	}
+	labels, err := json.Marshal(shadowLabels)
+	if err != nil {
+		return err
+	}
 	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO installed_modules (`+installedColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (code) DO UPDATE SET shadow = excluded.shadow, version = excluded.version, manifest = excluded.manifest, source = excluded.source,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (code) DO UPDATE SET shadow = excluded.shadow, shadow_labels = excluded.shadow_labels, version = excluded.version, manifest = excluded.manifest, source = excluded.source,
 		enabled = excluded.enabled, settings = excluded.settings, failures = excluded.failures, paused_at = excluded.paused_at,
 		pause_reason = excluded.pause_reason, installed_by = excluded.installed_by, installed_at = excluded.installed_at,
 		updated_at = excluded.updated_at`,
 		m.Code, m.Version, string(manifest), m.Source, m.Enabled, settings, m.Failures, fmtTimePtr(m.PausedAt), m.PauseReason,
-		nullInt(m.InstalledBy), fmtTime(m.InstalledAt), fmtTime(m.UpdatedAt), m.Shadow)
+		nullInt(m.InstalledBy), fmtTime(m.InstalledAt), fmtTime(m.UpdatedAt), m.Shadow, string(labels))
 	return mapErr(err)
 }
 

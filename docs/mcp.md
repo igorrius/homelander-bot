@@ -158,7 +158,9 @@ messages to people are not supported. The agent follows the process in `module_g
    adds (or that it adds none) and the code changes line by line.
 
 A new module starts in **shadow mode**: its messages go to admins privately (headed with where they
-would have gone) until you switch the mode off on the module's page in the panel. There you also change its settings, read its log and metrics,
+would have gone) until you switch the mode off on the module's page in the panel. Admins have different
+duties, so on that page you can also choose labels for shadow mode: its messages then go only to the
+chats and people carrying them (say, the admin who builds the module or a test group) instead of every admin. There you also change its settings, read its log and metrics,
 turn it off (its data is then not shown on the site or to residents), roll back to an earlier
 version and remove it. An agent can ask to remove a module with `module_remove`, a proposal; the
 removed module's data waits hidden for 30 days. See [Modules built by AI agents](guide/modules.md#installed).
