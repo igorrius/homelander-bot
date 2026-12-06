@@ -443,3 +443,24 @@ func TestVerifyCapPerPhone(t *testing.T) {
 		t.Errorf("next day = %v", err)
 	}
 }
+
+func TestActivateLinksManuallyActivatedUser(t *testing.T) {
+	t.Parallel()
+	a := newAuthEnv(t)
+	at := a.clock.Now().Add(-time.Hour)
+	u := a.mkUser("+447911000001", func(u *domain.User) { u.ActivatedAt = &at }) // active, no messenger
+	res, got, err := activate(a, "111", "+447911000001")
+	if err != nil || res != domain.Activated || got.ID != u.ID {
+		t.Fatalf("activate = %s %+v %v", res, got, err)
+	}
+	if ch, err := a.r.Channels.GetByExternal(ctx, "telegram", "111"); err != nil || ch.UserID != u.ID {
+		t.Fatalf("channel = %+v %v", ch, err)
+	}
+	if s := a.get(u.ID); s.Status != domain.StatusActive || s.ActivatedAt == nil || !s.ActivatedAt.Equal(at) {
+		t.Errorf("user = %+v", s)
+	}
+	// Another Telegram account with the same phone does not take it over.
+	if res, _, err := activate(a, "222", "+447911000001"); err != nil || res != domain.NotRegistered {
+		t.Errorf("second account = %s %v", res, err)
+	}
+}

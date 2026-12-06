@@ -92,6 +92,7 @@ const (
 	ActLabelUnbound       = "label.unbound"
 	ActNotificationsSaved = "notifications.updated"
 	ActUserActivated      = "user.activated"
+	ActUserForceActivated = "user.activated_manually"
 )
 
 // UserTarget is the audit target of a user.

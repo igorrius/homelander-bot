@@ -138,6 +138,8 @@
       "reject": "Reject",
       "disable": "Disable",
       "enable": "Enable",
+      "activate": "Activate without Telegram",
+      "activateConfirm": "Activate {{name}} without Telegram? They will count as an active resident (for example, in polls), but cannot sign in to the site or get bot messages until they share their phone in the bot. Do this only after you have checked who the person is.",
       "disableConfirm": "Disable {{name}}? They will be logged out and cannot log in until enabled.",
       "firstAdminLocked": "The first administrator cannot be disabled, lose admin rights or be unlinked from a messenger.",
       "channels": "Messengers",
@@ -171,6 +173,8 @@
         "hint": "Send the person this link: they open the bot and share their phone number."
       },
       "telegramNone": "Telegram not linked",
+      "activatedManually": "Activated without Telegram: cannot sign in or get messages until they share their phone in the bot.",
+      "adminNeedsMessenger": "Admin rights need a linked messenger to sign in.",
       "roles": "Roles",
       "tabs": {
         "details": "Details",
@@ -2299,7 +2303,8 @@
     "incomplete": "This language is not fully translated yet",
     "texts": "The file has wrong texts",
     "enabled": "The language is on: turn it off first",
-    "builtin": "A shipped language cannot be changed"
+    "builtin": "A shipped language cannot be changed",
+    "needs_messenger": "Admin rights need a linked messenger to sign in."
   },
   "qr": {
     "title": "QR code"
@@ -2326,6 +2331,7 @@
         "resident_set": "Marked as resident",
         "resident_unset": "No longer a resident",
         "activated": "Activated on approval",
+        "activated_manually": "Activated by an administrator without a messenger",
         "mcp_granted": "MCP turned on",
         "mcp_revoked": "MCP turned off",
         "token_created": "API token created",

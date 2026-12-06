@@ -66,7 +66,7 @@ export function cardChanged(qc: QueryClient, card: UserCard) {
   void qc.invalidateQueries({ queryKey: qka.summary })
 }
 
-export type UserAction = 'approve' | 'reject' | 'disable' | 'enable'
+export type UserAction = 'approve' | 'reject' | 'disable' | 'enable' | 'activate'
 
 export function useUserAction() {
   const qc = useQueryClient()

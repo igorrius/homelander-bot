@@ -34,6 +34,7 @@ func RegisterAdmin(s *Server, api API) {
 		"POST /api/v1/admin/users/{id}/reject":                 h.userAction(api.Users.Reject),
 		"POST /api/v1/admin/users/{id}/disable":                h.userAction(api.Users.Disable),
 		"POST /api/v1/admin/users/{id}/enable":                 h.userAction(api.Users.Enable),
+		"POST /api/v1/admin/users/{id}/activate":               h.userAction(api.Users.ActivateManually),
 		"DELETE /api/v1/admin/users/{id}/channels/{channelId}": h.unlink,
 		"DELETE /api/v1/admin/users/{id}/mcp-grants/{grantId}": h.revokeGrant,
 		"PATCH /api/v1/admin/users/{id}/mcp-grants/{grantId}":  h.setGrantScopes,

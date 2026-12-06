@@ -719,6 +719,31 @@ func (s *UserService) Enable(ctx context.Context, id int64, actor Actor) error {
 	})
 }
 
+// ActivateManually makes an approved person active without a messenger, for
+// people who cannot use the bot: they count where active residents count
+// (polls, reports), but cannot log in or receive messages until they share
+// their phone in the bot, which then links the account.
+func (s *UserService) ActivateManually(ctx context.Context, id int64, actor Actor) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		u, err := s.R.Users.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if u.Status != StatusAwaitingActivation {
+			return ErrConflict
+		}
+		if u.IsAdmin { // an admin who cannot log in must not count as one
+			return &ValidationError{Fields: map[string]string{"isAdmin": "needs_messenger"}}
+		}
+		now := s.Now()
+		u.Status, u.ActivatedAt = StatusActive, &now
+		if err := s.R.Users.Update(ctx, &u); err != nil {
+			return err
+		}
+		return s.audit(ctx, actor, ActUserForceActivated, UserTarget(id), nil)
+	})
+}
+
 // UnlinkChannel removes a messenger link; an active user goes back to awaiting activation.
 func (s *UserService) UnlinkChannel(ctx context.Context, userID, channelID int64, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {

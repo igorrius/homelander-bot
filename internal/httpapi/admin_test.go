@@ -159,6 +159,19 @@ func TestUnlinkChannel(t *testing.T) {
 	}
 }
 
+func TestActivateManually(t *testing.T) {
+	e, tok := adminEnv(t)
+	u := e.mkUser("+447911000001", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
+	r := e.do("POST", fmt.Sprintf("/api/v1/admin/users/%d/activate", u.ID), nil, tok, "")
+	if r.Code != 200 || r.json()["user"].(map[string]any)["status"] != "active" {
+		t.Errorf("activate = %d %s", r.Code, r.Body)
+	}
+	r = e.do("POST", fmt.Sprintf("/api/v1/admin/users/%d/activate", u.ID), nil, tok, "")
+	if r.Code != 409 {
+		t.Errorf("activate twice = %d %s", r.Code, r.Body)
+	}
+}
+
 func TestResidencyCRUD(t *testing.T) {
 	e, tok := adminEnv(t)
 	u := e.mkUser("+380500000001")

@@ -256,6 +256,26 @@ describe('UserCardPage', () => {
     expect(callsTo(calls, 'POST /admin/users/5/approve')).toHaveLength(1)
   })
 
+  it('activates a person without Telegram after confirmation', async () => {
+    const waiting = { ...userCard({ status: 'awaiting_activation', hasTelegram: false }), channels: [] }
+    const after = { ...userCard({ hasTelegram: false }), channels: [] }
+    const { calls } = mockApi(routes(waiting, { 'POST /admin/users/5/activate': { body: after } }))
+    const { user } = renderApp('/admin/users/5')
+    await user.click(await screen.findByRole('button', { name: uk.admin.user.activate }))
+    await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
+    expect(await screen.findByText(uk.admin.user.activatedManually)).toBeInTheDocument()
+    expect(callsTo(calls, 'POST /admin/users/5/activate')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: uk.admin.user.activate })).toBeNull()
+    expect(await screen.findByText(uk.admin.user.adminNeedsMessenger)).toBeInTheDocument()
+  })
+
+  it('offers no activation without Telegram to an admin', async () => {
+    mockApi(routes({ ...userCard({ status: 'awaiting_activation', isAdmin: true, hasTelegram: false }), channels: [] }))
+    renderApp('/admin/users/5')
+    await screen.findByRole('heading', { name: 'Olena Test' })
+    expect(screen.queryByRole('button', { name: uk.admin.user.activate })).toBeNull()
+  })
+
   it('enables a disabled user and hides disable', async () => {
     const { calls } = mockApi(routes(userCard({ status: 'disabled' }), { 'POST /admin/users/5/enable': { body: userCard() } }))
     const { user } = renderApp('/admin/users/5')
