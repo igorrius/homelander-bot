@@ -140,7 +140,7 @@ func (s *PrivacyService) Export(ctx context.Context, userID int64, a Actor) (Per
 			out.PowersOfAttorney = append(out.PowersOfAttorney, ExportedPOA{x.PremiseID, x.Scope, x.ValidFrom, x.ValidTo, string(x.State)})
 		}
 	}
-	err = s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: "privacy.export", Target: UserTarget(userID),
+	err = s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: ActPrivacyExport, Target: UserTarget(userID),
 		Details: a.AuditDetails(nil), IP: a.IP})
 	return out, err
 }

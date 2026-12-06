@@ -196,7 +196,7 @@ func (s *PrivacyService) Fill(ctx context.Context, pack string, a Actor) error {
 		if _, err := s.newDraft(ctx, r, a, true); err != nil {
 			return err
 		}
-		return s.auditPrivacy(ctx, a, "privacy.draft.filled", map[string]any{"pack": p.Code, "packVersion": p.Version})
+		return s.auditPrivacy(ctx, a, ActPrivacyDraftFilled, map[string]any{"pack": p.Code, "packVersion": p.Version})
 	})
 }
 
@@ -228,7 +228,7 @@ func (s *PrivacyService) SaveDraft(ctx context.Context, in PrivacyDraftInput, a 
 		if err := s.syncDraftTexts(ctx, d, false); err != nil {
 			return err
 		}
-		return s.auditPrivacy(ctx, a, "privacy.draft.saved", nil)
+		return s.auditPrivacy(ctx, a, ActPrivacyDraftSaved, nil)
 	})
 }
 
@@ -268,7 +268,7 @@ func (s *PrivacyService) SaveDraftText(ctx context.Context, kind, purpose, local
 			if err := s.R.Privacy.UpdateDraftDocument(ctx, doc); err != nil {
 				return err
 			}
-			return s.auditPrivacy(ctx, a, "privacy.draft.text", map[string]any{"kind": kind, "purpose": purpose, "locale": locale})
+			return s.auditPrivacy(ctx, a, ActPrivacyDraftText, map[string]any{"kind": kind, "purpose": purpose, "locale": locale})
 		}
 		return ErrNotFound
 	})
@@ -323,7 +323,7 @@ func (s *PrivacyService) PublishDraft(ctx context.Context, material bool, a Acto
 		if out, err = s.R.Privacy.PublishedRuleset(ctx); err != nil {
 			return err
 		}
-		return s.auditPrivacy(ctx, a, "privacy.rules.published", map[string]any{"version": out.Version,
+		return s.auditPrivacy(ctx, a, ActPrivacyRulesPublished, map[string]any{"version": out.Version,
 			"pack": out.SourcePack, "texts": changed, "material": material})
 	})
 	return out, err
@@ -338,7 +338,7 @@ func (s *PrivacyService) DiscardDraft(ctx context.Context, a Actor) error {
 		if err := s.R.Privacy.DeleteDraft(ctx); err != nil {
 			return err
 		}
-		return s.auditPrivacy(ctx, a, "privacy.draft.discarded", nil)
+		return s.auditPrivacy(ctx, a, ActPrivacyDraftDiscarded, nil)
 	})
 }
 

@@ -2439,7 +2439,8 @@
         "removed": "Module removed",
         "data_kept": "Removed module’s data kept",
         "data_deleted": "Removed module’s data deleted",
-        "local_network": "Modules' local network changed"
+        "local_network": "Modules' local network changed",
+        "run_now": "Module event run by hand"
       },
       "feed": {
         "post_created": "Post created",
@@ -2461,7 +2462,10 @@
         "failed": "Penalty failed",
         "messages_deleted": "Messages deleted",
         "cancelled": "Ban not confirmed",
-        "extended": "Penalty end changed"
+        "extended": "Penalty end changed",
+        "appealed": "Penalty appealed",
+        "appeal_accepted": "Penalty appeal accepted",
+        "appeal_rejected": "Penalty appeal rejected"
       },
       "pages": {
         "page_created": "Page created",
@@ -2505,7 +2509,8 @@
         "verified": "Ownership verified",
         "rejected": "Ownership rejected",
         "closed": "Ownership closed",
-        "deleted": "Ownership deleted"
+        "deleted": "Ownership deleted",
+        "withdrawn": "Resident took back an ownership submission"
       },
       "poa": {
         "created": "Power of attorney recorded",
@@ -2513,7 +2518,8 @@
         "verified": "Power of attorney verified",
         "rejected": "Power of attorney rejected",
         "closed": "Power of attorney end changed",
-        "deleted": "Power of attorney deleted"
+        "deleted": "Power of attorney deleted",
+        "withdrawn": "Resident took back a power of attorney submission"
       },
       "document": {
         "uploaded": "Document uploaded",
@@ -2527,13 +2533,18 @@
         "published": "Project published",
         "deleted": "Project deleted",
         "status_changed": "Project status changed",
-        "team_changed": "Project team changed"
+        "team_changed": "Project team changed",
+        "file_uploaded": "File added to a project",
+        "file_deleted": "Project file deleted",
+        "exported": "Project report downloaded",
+        "status_posted": "Project status posted to chats"
       },
       "stage": {
         "created": "Stage added",
         "updated": "Stage changed",
         "deleted": "Stage deleted",
-        "status_changed": "Stage status changed"
+        "status_changed": "Stage status changed",
+        "closed": "Stage closed"
       },
       "report": {
         "exported": "Closed report downloaded",
@@ -2549,6 +2560,50 @@
         "created": "Service account created",
         "updated": "Service account changed",
         "revoked": "Service account revoked"
+      },
+      "contribution": {
+        "submitted": "Resident reported a contribution",
+        "withdrawn": "Resident took back their contribution",
+        "recorded": "Contribution recorded by the team",
+        "confirmed": "Contribution confirmed",
+        "rejected": "Contribution rejected",
+        "updated": "Contribution corrected",
+        "cancelled": "Contribution no longer counted"
+      },
+      "expense": {
+        "created": "Expense added",
+        "updated": "Expense changed",
+        "deleted": "Expense deleted"
+      },
+      "entrance": {
+        "updated": "Entrance changed",
+        "deleted": "Entrance deleted"
+      },
+      "invite": {
+        "posted": "Invitation to join posted to chats"
+      },
+      "register": {
+        "exported": "Ownership register exported for an audit"
+      },
+      "privacy": {
+        "consent": {
+          "given": "Consent to personal data processing given",
+          "attested": "Right to enter someone else's data confirmed",
+          "withdrawn": "Consent to personal data processing withdrawn"
+        },
+        "data": {
+          "handled": "Data of a withdrawn consent handled"
+        },
+        "export": "A person's personal data exported",
+        "draft": {
+          "filled": "Personal data rules draft filled from a pack",
+          "saved": "Personal data rules draft changed",
+          "text": "Text in the personal data rules draft changed",
+          "discarded": "Personal data rules draft discarded"
+        },
+        "rules": {
+          "published": "Personal data rules published"
+        }
       }
     }
   },
