@@ -525,7 +525,9 @@
       "byStatus": "By status",
       "byStatusHint": "Kept automatically: everyone with a residency of the status “{{status}}” has this label. Its name follows the status. Turn it off in Residency statuses.",
       "nameManaged": "Named after its residency status",
-      "byStatusOnPerson": "Given by residency status"
+      "byStatusOnPerson": "Given by residency status",
+      "people": "People: {{count}}",
+      "peopleReachable": "Get messages now (active, bot linked): {{count}}"
     },
     "notifications": {
       "title": "Notifications",
