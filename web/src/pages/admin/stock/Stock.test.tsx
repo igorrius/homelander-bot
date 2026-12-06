@@ -172,6 +172,50 @@ describe('Housing stock', () => {
     expect(within(none).getAllByRole('button').map((b) => b.textContent)).toEqual(['3', '+'])
   })
 
+  it('shows one entrance at a time from the switcher, kept in the address, with arrows to the next', async () => {
+    mockApi({ ...routes, 'GET /admin/stock/2': { body: stockB } })
+    const { user } = renderApp('/admin/stock/2')
+    const chips = await screen.findByRole('group', { name: uk.admin.stock.sections })
+    expect(within(chips).getAllByRole('radio').map((r) => r.closest('div')?.textContent))
+      .toEqual([uk.admin.stock.allSections, "Під'їзд 1 · 2", 'Секція Б · 0', `${uk.premise.noEntrance} · 1`])
+    expect(within(chips).getByRole('radio', { name: uk.admin.stock.allSections })).toBeChecked()
+    expect(screen.getByRole('button', { name: uk.admin.stock.prevSection })).toBeDisabled()
+
+    await user.click(within(chips).getByRole('radio', { name: "Під'їзд 1 · 2" }))
+    await waitFor(() => expect(currentLocation()).toBe('/admin/stock/2?section=1'))
+    const grid = screen.getByRole('grid', { name: uk.admin.stock.grid })
+    expect(within(grid).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(["Під'їзд 1"])
+    expect(within(grid).getAllByRole('button').map((b) => b.textContent)).toEqual(["Під'їзд 1", '+', '1', '2', '+'])
+
+    await user.click(screen.getByRole('button', { name: uk.admin.stock.nextSection }))
+    await waitFor(() => expect(currentLocation()).toBe('/admin/stock/2?section=2'))
+    expect(within(grid).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Секція Б'])
+    await user.click(screen.getByRole('button', { name: uk.admin.stock.nextSection }))
+    await waitFor(() => expect(currentLocation()).toBe('/admin/stock/2?section=none'))
+    expect(screen.getByRole('button', { name: uk.admin.stock.nextSection })).toBeDisabled()
+
+    await user.click(within(chips).getByRole('radio', { name: uk.admin.stock.allSections }))
+    await waitFor(() => expect(currentLocation()).toBe('/admin/stock/2'))
+    expect(within(grid).getAllByRole('columnheader')).toHaveLength(3)
+  })
+
+  it('an entrance shown alone ends at its own top floor', async () => {
+    const tall = { ...entrances[0], premises: 1 }
+    const low = { ...entrances[1], premises: 1 }
+    const at = (id: number, number: string, floor: number, e: Entrance) =>
+      premiseOf({ id, houseId: 2, houseName: 'House B', number, type: 'apartment' },
+        { floor, origin: 'manual', entranceId: e.id, entranceNumber: e.number, entranceName: e.name })
+    const view: StockView = { house: { ...houses[1], floors: 5 }, rules: [], entrances: [tall, low],
+      premises: [at(61, '9', 5, tall), at(62, '1', 1, low)] }
+    mockApi({ ...routes, 'GET /admin/stock/2': { body: view } })
+    renderApp('/admin/stock/2?section=2')
+    const grid = await screen.findByRole('grid', { name: uk.admin.stock.grid })
+    expect(within(grid).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['Поверх 2', 'Поверх 1'])
+    // Without rules the hand-made mark means nothing: neither on the cells nor in the legend.
+    expect(screen.getByRole('button', { name: cell('кв. 1', 0) }).className).not.toMatch(/manual/)
+    expect(within(screen.getByTestId('grid-legend')).queryByText(uk.admin.stock.manualMark)).not.toBeInTheDocument()
+  })
+
   it('renames an entrance from its header; one with premises cannot be removed', async () => {
     const { calls } = mockApi({ ...routes, 'GET /admin/stock/2': { body: stockB },
       'PATCH /admin/entrances/7': { body: { ...entrances[0], name: 'Секція А' } } })

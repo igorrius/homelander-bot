@@ -135,6 +135,15 @@ Premises with a floor but no entrance form a group of their own, **No entrance**
 without a floor stay in the bottom row. Many entrances scroll sideways inside the house's card.
 **+** in an entrance's group adds a premise in that entrance.
 
+In a tall house the grid scrolls inside the card and is at most a screen high: the entrances'
+headers on top and the floor numbers on the left stay in place on any floor.
+
+With two or more groups, an **entrance switcher** sits above the grid: **All** or one entrance (each
+with how many premises it has), and the **‹ ›** arrows go to the next one. One entrance takes the
+whole width and ends at its own top floor. Switching keeps the same floor in view: looking at floor 3
+of one entrance, you see floor 3 of the other. The chosen entrance is kept in the page address
+(`?section=2`), so a reload, Back and links lead to it.
+
 - **Click a premise** to edit it in a small window next to it: number, type, floor, entrance (in a
   house with entrances), total area, notes, **Save**, **Delete**, and **Card**. The number is
   checked as you type: two premises of one house cannot share a number.
@@ -145,7 +154,8 @@ without a floor stay in the bottom row. Many entrances scroll sideways inside th
   residents and the site never see who lives where or which premises are empty.
 - With the [Property](property.md) module on, **Colour** also has **Ownership**: green **Verified**,
   yellow **To check**, grey **No verified owners**.
-- A small red corner marks a premise **edited by hand**.
+- A small red corner marks a premise **edited by hand**. It shows only when the house has rules:
+  without rules (say, everything came from an [import](#import)) it means nothing.
 
 Editing the number, type, floor or entrance of a premise made by a rule makes it hand-made: from then
 on Apply leaves it alone. Deleting a premise made by a rule is remembered, so the next Apply does not create
