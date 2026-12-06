@@ -198,3 +198,26 @@ func TestResidentGivesAndWithdrawsConsents(t *testing.T) {
 		t.Errorf("anonymous: %d", r.Code)
 	}
 }
+
+func TestSummarySaysTheControllerIsMissing(t *testing.T) {
+	e := newAPIEnv(t)
+	e.withPrivacy()
+	_, tok := e.adminToken()
+	if v := e.do("GET", "/api/v1/admin/summary", nil, tok, "").json(); v["privacyNoController"] != true {
+		t.Fatalf("default rules: privacyNoController = %v", v["privacyNoController"])
+	}
+	if r := e.do("POST", "/api/v1/admin/privacy/fill", map[string]any{"pack": "ua"}, tok, ""); r.Code != 204 {
+		t.Fatalf("fill %d %s", r.Code, r.Body)
+	}
+	draft := e.do("GET", "/api/v1/admin/privacy", nil, tok, "").json()["draft"].(map[string]any)
+	ctrl := map[string]any{"kind": "person", "name": "Admin", "contact": "a@example.org"}
+	if r := e.do("PUT", "/api/v1/admin/privacy/draft", map[string]any{"controller": ctrl, "rules": draft["rules"]}, tok, ""); r.Code != 204 {
+		t.Fatalf("save %d %s", r.Code, r.Body)
+	}
+	if r := e.do("POST", "/api/v1/admin/privacy/publish", map[string]any{"material": true}, tok, ""); r.Code != 200 {
+		t.Fatalf("publish %d %s", r.Code, r.Body)
+	}
+	if v := e.do("GET", "/api/v1/admin/summary", nil, tok, "").json(); v["privacyNoController"] != false {
+		t.Errorf("after publishing: privacyNoController = %v", v["privacyNoController"])
+	}
+}

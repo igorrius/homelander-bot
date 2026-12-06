@@ -442,6 +442,11 @@
       "proposals": {
         "title": "AI agents proposed changes: {{count}}",
         "open": "Review the proposals"
+      },
+      "privacy": {
+        "title": "Name the personal data controller",
+        "hint": "Consent texts and the policy must name the legal or natural person responsible for the data. Until you do, they say “the administrators of this site”.",
+        "open": "Open Personal data"
       }
     },
     "theme": {

@@ -33,6 +33,13 @@ describe('OverviewPage', () => {
     expect(await within(houses).findByText('2')).toBeInTheDocument()
   })
 
+  it('asks to name the personal data controller until one is named', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/summary': { body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, privacyNoController: true } } })
+    renderApp('/admin')
+    expect(await screen.findByText(uk.admin.overview.privacy.title)).toBeInTheDocument()
+    expect(main().getByRole('link', { name: uk.admin.overview.privacy.open })).toHaveAttribute('href', '/admin/privacy')
+  })
+
   it('shows the registration link with its QR code', async () => {
     mockApi(adminRoutes)
     renderApp('/admin')

@@ -6,6 +6,7 @@ import {
   IconInbox,
   IconLayoutDashboard,
   IconRobot,
+  IconShieldLock,
   IconUserCheck,
   type Icon,
 } from '@tabler/icons-react'
@@ -153,6 +154,16 @@ export function OverviewPage() {
       <LocalAddressWarning />
       <SetupChecklist />
       <BackupWarning />
+      {s?.privacyNoController && (
+        <Alert color="yellow" variant="light" icon={<IconShieldLock size={20} />} title={t('admin.overview.privacy.title')}>
+          <Stack gap="xs">
+            <Text size="sm">{t('admin.overview.privacy.hint')}</Text>
+            <Anchor component={Link} to="/admin/privacy" size="sm">
+              {t('admin.overview.privacy.open')}
+            </Anchor>
+          </Stack>
+        </Alert>
+      )}
       {!!s?.pendingProposals && (
         <Alert color="blue" variant="light" icon={<IconRobot size={20} />} title={t('admin.overview.proposals.title', { count: s.pendingProposals })}>
           <Anchor component={Link} to="/admin/proposals" size="sm">
