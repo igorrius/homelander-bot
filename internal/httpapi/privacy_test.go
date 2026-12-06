@@ -78,6 +78,10 @@ func TestPolicyIsTheSimplePagePrivacy(t *testing.T) {
 		!strings.Contains(pol["html"].(string), "Участь у громаді") {
 		t.Fatalf("policy = %v", pol)
 	}
+	// The title is the page's header, not a second heading in the text.
+	if html := pol["html"].(string); strings.Contains(html, "<h1") || strings.Contains(html, "Політика щодо персональних даних") {
+		t.Errorf("the policy text repeats its title: %s", html[:min(len(html), 200)])
+	}
 	if r := e.do("GET", "/api/v1/p/privacy?v=1", nil, "", ""); r.Code != 404 {
 		t.Errorf("an older edition: %d", r.Code)
 	}
