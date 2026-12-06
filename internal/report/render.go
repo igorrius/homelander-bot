@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"time"
 
@@ -48,6 +49,9 @@ type Renderer struct {
 	Wait time.Duration
 	// Limit is the longest a render may take before ErrTimeout.
 	Limit time.Duration
+	// Logo, when set, gives the community's own icon for the header (nil:
+	// the community uses the default icon, drawn as vector shapes).
+	Logo func(ctx context.Context) image.Image
 }
 
 // New makes the server's renderer.
@@ -160,6 +164,9 @@ func (r *Renderer) run(ctx context.Context, w io.Writer, rep domain.Report, draw
 	go func() {
 		buf := &bytes.Buffer{}
 		d := &doc{ctx: ctx, fam: fam, tr: r.tr, rep: rep}
+		if r.Logo != nil {
+			d.logo = r.Logo(ctx)
+		}
 		err := func() (err error) {
 			defer func() {
 				if p := recover(); p != nil {
@@ -197,6 +204,8 @@ type doc struct {
 	fam *canvas.FontFamily
 	tr  Translator
 	rep domain.Report
+	// logo is the community's own icon; nil draws the default one.
+	logo image.Image
 }
 
 // check stops a drawing past its limit.

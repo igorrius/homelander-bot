@@ -89,6 +89,10 @@ func TestSiteIcon(t *testing.T) {
 			t.Fatalf("%s: centre is not the picture", path)
 		}
 	}
+	// Reports draw the same icon.
+	if img := e.api.Catalog.SiteIconImage(t.Context()); img == nil || img.Bounds().Dx() != 512 {
+		t.Fatalf("report icon = %v", img)
+	}
 	if r := e.do("GET", "/site-icon/64.png", nil, "", ""); r.Code != 404 {
 		t.Fatalf("other size = %d", r.Code)
 	}
@@ -128,6 +132,9 @@ func TestSiteIcon(t *testing.T) {
 	}
 	if r := e.do("GET", "/favicon.ico", nil, "", ""); r.Body.String() != "default-ico" {
 		t.Fatalf("favicon after reset = %q", r.Body)
+	}
+	if img := e.api.Catalog.SiteIconImage(t.Context()); img != nil {
+		t.Fatal("report icon after reset")
 	}
 	audit := e.do("GET", "/api/v1/admin/audit", nil, tok, "").Body.String()
 	if strings.Count(audit, "site.icon_set") != 2 || strings.Count(audit, "site.icon_reset") != 1 {
