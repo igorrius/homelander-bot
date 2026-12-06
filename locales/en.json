@@ -468,8 +468,8 @@
   },
   "privacy": {
     "controller": {
-      "fallback": "the community's administration",
-      "contactFallback": "the community's admins (write to the bot or in the cabinet)"
+      "fallback": "the administrators of this site",
+      "contactFallback": "the site's admins (write to the bot or in the cabinet)"
     },
     "purpose": {
       "account": {

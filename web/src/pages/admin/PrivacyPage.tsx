@@ -6,10 +6,12 @@ import {
   Button,
   Card,
   Checkbox,
+  CloseButton,
   Group,
   Loader,
   MultiSelect,
   NumberInput,
+  Radio,
   Select,
   SimpleGrid,
   Stack,
@@ -32,6 +34,8 @@ import {
   useSavePrivacyDraft,
   useSavePrivacyText,
   type Controller,
+  type ControllerKind,
+  type Processor,
   type PrivacyAdmin,
   type PrivacyRule,
   type PrivacyRules,
@@ -182,6 +186,35 @@ function RuleRow({ category, rule, disabled, onChange }: { category: string; rul
   )
 }
 
+/** Who processes the data on the controller's behalf: hosting, backup storage, AI assistants. */
+function Processors({ value, disabled, onChange }: { value: Processor[]; disabled: boolean; onChange: (v: Processor[]) => void }) {
+  const { t } = useTranslation()
+  const set = (i: number, k: keyof Processor) => (e: ChangeEvent<HTMLInputElement>) =>
+    onChange(value.map((p, j) => (j === i ? { ...p, [k]: e.currentTarget.value } : p)))
+  return (
+    <Stack gap="xs">
+      <Text size="sm" fw={500}>{t('admin.privacy.processors.title')}</Text>
+      <Text size="sm" c="dimmed">{t('admin.privacy.processors.hint')}</Text>
+      {value.map((p, i) => (
+        <Group key={i} align="flex-end" wrap="nowrap">
+          <TextInput label={t('admin.privacy.processors.name')} value={p.name} onChange={set(i, 'name')} disabled={disabled} flex={1} />
+          <TextInput label={t('admin.privacy.processors.purpose')} value={p.purpose ?? ''} onChange={set(i, 'purpose')} disabled={disabled} flex={2} />
+          <TextInput label={t('admin.privacy.processors.country')} value={p.country ?? ''} onChange={set(i, 'country')} disabled={disabled} w={140} />
+          <CloseButton aria-label={t('admin.privacy.processors.remove')} disabled={disabled} mb={6}
+            onClick={() => onChange(value.filter((_, j) => j !== i))} />
+        </Group>
+      ))}
+      {!disabled && (
+        <Group>
+          <Button variant="subtle" size="compact-sm" onClick={() => onChange([...value, { name: '' }])}>
+            {t('admin.privacy.processors.add')}
+          </Button>
+        </Group>
+      )}
+    </Stack>
+  )
+}
+
 /** The draft's controller and rules, or the rules in force read-only. */
 function RulesEditor({ data }: { data: PrivacyAdmin }) {
   const { t } = useTranslation()
@@ -191,7 +224,8 @@ function RulesEditor({ data }: { data: PrivacyAdmin }) {
   const [rules, setRules] = useState<PrivacyRules>(base.rules)
   const { message, fields } = useApiErrors(save.error)
   const disabled = !data.draft
-  const setC = (k: keyof Controller) => (e: ChangeEvent<HTMLInputElement>) => setController({ ...controller, [k]: e.currentTarget.value })
+  const person = controller.kind === 'person'
+  const setC = (k: 'name' | 'code' | 'address' | 'contact' | 'responsible') => (e: ChangeEvent<HTMLInputElement>) => setController({ ...controller, [k]: e.currentTarget.value })
   return (
     <Card withBorder>
       <Stack>
@@ -204,15 +238,26 @@ function RulesEditor({ data }: { data: PrivacyAdmin }) {
           )}
         </Group>
         <Text size="sm" c="dimmed">{t('admin.privacy.controllerHint')}</Text>
+        <Radio.Group label={t('admin.privacy.controller.kind')} description={t('admin.privacy.controller.kindHint')}
+          value={controller.kind ?? ''} onChange={(v) => setController({ ...controller, kind: v as ControllerKind })} error={fields.kind && t('admin.privacy.controller.kindRequired')}>
+          <Stack gap="xs" mt="xs">
+            {(['organization', 'person'] as const).map((k) => (
+              <Radio key={k} value={k} label={t(`admin.privacy.controller.kinds.${k}`)} description={t(`admin.privacy.controller.kinds.${k}Hint`)} disabled={disabled} />
+            ))}
+          </Stack>
+        </Radio.Group>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <TextInput label={t('admin.privacy.controller.name')} description={t('admin.privacy.controller.nameHint')} value={controller.name}
-            onChange={setC('name')} disabled={disabled} />
+          <TextInput label={t(person ? 'admin.privacy.controller.personName' : 'admin.privacy.controller.name')}
+            description={t(person ? 'admin.privacy.controller.personNameHint' : 'admin.privacy.controller.nameHint')} value={controller.name}
+            onChange={setC('name')} disabled={disabled} error={fields.name && t('admin.privacy.controller.nameRequired')} />
           <TextInput label={t('admin.privacy.controller.contact')} description={t('admin.privacy.controller.contactHint')} value={controller.contact}
             onChange={setC('contact')} disabled={disabled} error={fields.contact} />
-          <TextInput label={t('admin.privacy.controller.code')} value={controller.code ?? ''} onChange={setC('code')} disabled={disabled} />
+          {!person && <TextInput label={t('admin.privacy.controller.code')} value={controller.code ?? ''} onChange={setC('code')} disabled={disabled} />}
           <TextInput label={t('admin.privacy.controller.responsible')} value={controller.responsible ?? ''} onChange={setC('responsible')} disabled={disabled} />
           <TextInput label={t('admin.privacy.controller.address')} value={controller.address ?? ''} onChange={setC('address')} disabled={disabled} />
         </SimpleGrid>
+        <Processors value={controller.processors ?? []} disabled={disabled}
+          onChange={(processors) => setController({ ...controller, processors })} />
         <Text size="sm" c="dimmed">{t('admin.privacy.rulesHint')}</Text>
         <Table.ScrollContainer minWidth={1100}>
           <Table aria-label={t('admin.privacy.rulesTitle')}>
@@ -364,6 +409,7 @@ function Publish({ data }: { data: PrivacyAdmin }) {
         <Title order={3} size="h4">{t('admin.privacy.publishTitle')}</Title>
         <Checkbox label={t('admin.privacy.material')} description={t('admin.privacy.materialHint')} checked={material}
           onChange={(e) => setMaterial(e.currentTarget.checked)} />
+        {(fields.kind || fields.name) && <Alert color="red">{t('admin.privacy.needController')}</Alert>}
         {fields.contact && <Alert color="red">{t('admin.privacy.needContact')}</Alert>}
         {fields.texts && <Alert color="red">{t('admin.privacy.needTexts')}</Alert>}
         {message && <Alert color="red">{message}</Alert>}

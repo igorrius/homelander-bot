@@ -194,32 +194,30 @@ func (s *PrivacyService) purposeText(p Purpose, rules privacy.Rules, locale stri
 	return pt
 }
 
-// templateData fills a pack's templates for locale, with the controller's blanks filled by the
-// community's name and a generic contact.
+// templateData fills a pack's templates for locale. A controller not named yet shows as the site's
+// admins, never as the community: a community is not a legal person and cannot be a controller.
 func (s *PrivacyService) templateData(ctx context.Context, r Ruleset, locale string) (privacy.TemplateData, error) {
 	c := r.Controller
-	if c.Name == "" {
-		site, err := s.R.Site.Get(ctx)
-		if err != nil {
-			return privacy.TemplateData{}, err
-		}
-		c.Name = site.CommunityName[locale]
-		if c.Name == "" {
-			for _, v := range site.CommunityName {
-				if v != "" {
-					c.Name = v
-					break
-				}
+	site, err := s.R.Site.Get(ctx)
+	if err != nil {
+		return privacy.TemplateData{}, err
+	}
+	community := site.CommunityName[locale]
+	if community == "" {
+		for _, v := range site.CommunityName {
+			if v != "" {
+				community = v
+				break
 			}
 		}
-		if c.Name == "" {
-			c.Name = s.t(locale, "privacy.controller.fallback")
-		}
+	}
+	if c.Name == "" {
+		c.Name = s.t(locale, "privacy.controller.fallback")
 	}
 	if c.Contact == "" {
 		c.Contact = s.t(locale, "privacy.controller.contactFallback")
 	}
-	d := privacy.TemplateData{Controller: c, PolicyURL: strings.TrimRight(s.PublicURL, "/") + PolicyPath, Rules: r.Rules}
+	d := privacy.TemplateData{Controller: c, Community: community, PolicyURL: strings.TrimRight(s.PublicURL, "/") + PolicyPath, Rules: r.Rules}
 	for _, p := range s.Purposes() {
 		d.Purposes = append(d.Purposes, s.purposeText(p, r.Rules, locale))
 	}

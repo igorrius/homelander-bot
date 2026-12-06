@@ -63,7 +63,7 @@ func TestPrivacyConsentsExpire(t *testing.T) {
 	r := rules.Categories[privacy.CategoryFinance]
 	r.Expires = "P1Y"
 	rules.Categories[privacy.CategoryFinance] = r
-	if err := e.svc.SaveDraft(ctx, domain.PrivacyDraftInput{Controller: privacy.Controller{Contact: "a@b.c"}, Rules: rules}, admin); err != nil {
+	if err := e.svc.SaveDraft(ctx, domain.PrivacyDraftInput{Controller: privacy.Controller{Kind: privacy.ControllerPerson, Name: "Admin", Contact: "a@b.c"}, Rules: rules}, admin); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.svc.PublishDraft(ctx, false, admin); err != nil {

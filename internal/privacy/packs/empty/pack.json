@@ -1,7 +1,7 @@
 {
   "code": "empty",
   "names": { "uk": "Порожній (заповнити вручну)", "en": "Empty (fill in yourself)" },
-  "version": "2026-12-03",
+  "version": "2026-12-06",
   "locales": ["uk", "en"],
   "rules": {
     "noticeFields": ["controller", "data", "purpose", "rights"],

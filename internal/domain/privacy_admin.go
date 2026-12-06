@@ -210,9 +210,23 @@ type PrivacyDraftInput struct {
 // and brings its texts in line.
 func (s *PrivacyService) SaveDraft(ctx context.Context, in PrivacyDraftInput, a Actor) error {
 	c := &in.Controller
-	for _, f := range []*string{&c.Name, &c.Code, &c.Address, &c.Contact, &c.Responsible} {
+	for _, f := range []*string{&c.Kind, &c.Name, &c.Code, &c.Address, &c.Contact, &c.Responsible} {
 		*f = strings.TrimSpace(*f)
 	}
+	if !privacy.ValidControllerKind(c.Kind) {
+		return &ValidationError{Fields: map[string]string{"kind": "invalid"}}
+	}
+	if c.Kind == privacy.ControllerPerson {
+		c.Code = "" // a registration number belongs to a legal person
+	}
+	var ps []privacy.Processor
+	for _, p := range c.Processors {
+		p.Name, p.Purpose, p.Country = strings.TrimSpace(p.Name), strings.TrimSpace(p.Purpose), strings.TrimSpace(p.Country)
+		if p.Name != "" {
+			ps = append(ps, p)
+		}
+	}
+	c.Processors = ps
 	if err := in.Rules.Validate(); err != nil {
 		return &ValidationError{Fields: map[string]string{"rules": "invalid"}}
 	}
@@ -284,6 +298,12 @@ func (s *PrivacyService) PublishDraft(ctx context.Context, material bool, a Acto
 			return err
 		}
 		v := validation{}
+		if d.Controller.Kind == "" {
+			v.add("kind", "required")
+		}
+		if d.Controller.Name == "" {
+			v.add("name", "required")
+		}
 		if d.Controller.Contact == "" {
 			v.add("contact", "required")
 		}

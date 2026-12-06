@@ -24,6 +24,25 @@ you change what your community needs and **Publish**. Until an admin publishes t
 built-in pack applies. Every rule set and text has a version, and every consent keeps the text it was
 given to and a copy of the rule in force.
 
+## Who the controller is
+
+The texts name the **data controller**: whoever decides which data is processed and why, and answers
+for it. Only a legal or a natural person can be one, so choose:
+
+- **Legal person**: an HOA, a cooperative or a managing company. Give its registered name and, if it
+  has one, its registration number.
+- **Natural person (or several)**: the site's admins, when the community is an informal group of
+  neighbours that is not registered. Give their names; several people are separated with commas.
+
+People whose data is processed are *data subjects*: they keep their rights, but they are not the
+controller. List under **Who processes the data on the controller's behalf** the *processors*:
+hosting, backup storage, AI services. The policy names them. Telegram is a separate controller of
+your chats with the bot, and the policy already says so.
+
+Until you name a controller, the texts say "the administrators of this site", and the rules cannot
+be published. Changing the controller is a material change: tick it when you publish, so people
+agree again.
+
 ## Where people are asked
 
 - **Registration**: the consent to be a member of the community, with a link to the policy.

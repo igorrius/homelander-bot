@@ -1,7 +1,7 @@
 {
   "code": "ua",
   "names": { "uk": "Україна", "en": "Ukraine" },
-  "version": "2026-12-03",
+  "version": "2026-12-06",
   "reviewedAt": "2026-12-03",
   "law": [
     { "title": "Закон України «Про захист персональних даних» № 2297-VI", "url": "https://zakon.rada.gov.ua/laws/show/2297-17" }

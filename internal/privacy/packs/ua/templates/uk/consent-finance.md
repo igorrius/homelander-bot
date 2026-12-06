@@ -1,4 +1,4 @@
-Я даю згоду {{.Controller.Name}} на обробку моїх персональних даних для мети «{{.Purpose.Title}}»{{if .Purpose.Description}}: {{.Purpose.Description}}{{else}}.{{end}}
+Я даю згоду володільцю персональних даних ({{.Controller.Name}}) на обробку моїх персональних даних для мети «{{.Purpose.Title}}»{{if .Purpose.Description}}: {{.Purpose.Description}}{{else}}.{{end}}
 
 **Які дані:** {{join ", " .Purpose.Data}}.
 

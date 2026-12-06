@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { PrivacyAdmin, PrivacyRules, Ruleset } from '../../api/privacy'
+import type { Controller, PrivacyAdmin, PrivacyRules, Ruleset } from '../../api/privacy'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
@@ -79,7 +79,7 @@ describe('PrivacyPage', () => {
       'GET /admin/privacy': { body: view({ draft, texts }) },
       'PUT /admin/privacy/draft': { status: 204 },
       'PUT /admin/privacy/draft/texts': { status: 204 },
-      'POST /admin/privacy/publish': { status: 422, body: { error: { code: 'validation', fields: { contact: 'required' } } } },
+      'POST /admin/privacy/publish': { status: 422, body: { error: { code: 'validation', fields: { contact: 'required', kind: 'required' } } } },
     })
     const { user } = renderApp('/admin/privacy')
     expect(await screen.findByText(uk.admin.privacy.draftOpen)).toBeInTheDocument()
@@ -105,5 +105,24 @@ describe('PrivacyPage', () => {
     await waitFor(() => expect(callsTo(calls, 'POST /admin/privacy/publish')).toHaveLength(1))
     expect(callsTo(calls, 'POST /admin/privacy/publish')[0].body).toEqual({ material: true })
     expect(await screen.findByText(uk.admin.privacy.needContact)).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.privacy.needController)).toBeInTheDocument()
   })
+
+  it('names a natural person as the controller and lists processors', async () => {
+    const draft = ruleset({ version: 2, publishedAt: null, createdAt: '2026-12-03T10:00:00Z', controller: { name: '', contact: 'a@example.org', code: '123' } })
+    const { calls } = mockApi({ ...adminRoutes, 'GET /admin/privacy': { body: view({ draft }) }, 'PUT /admin/privacy/draft': { status: 204 } })
+    const { user } = renderApp('/admin/privacy')
+    expect(await screen.findByRole('textbox', { name: uk.admin.privacy.controller.code })).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: uk.admin.privacy.controller.kinds.person }))
+    // A natural person has no registration number.
+    expect(screen.queryByRole('textbox', { name: uk.admin.privacy.controller.code })).not.toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: uk.admin.privacy.controller.personName }), 'Олена')
+    await user.click(screen.getByRole('button', { name: uk.admin.privacy.processors.add }))
+    await user.type(screen.getByRole('textbox', { name: uk.admin.privacy.processors.name }), 'Хостинг')
+    await user.type(screen.getByRole('textbox', { name: uk.admin.privacy.processors.country }), 'ЄС')
+    await user.click(screen.getByRole('button', { name: uk.admin.privacy.saveDraft }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/privacy/draft')).toHaveLength(1))
+    const saved = callsTo(calls, 'PUT /admin/privacy/draft')[0].body as { controller: Controller }
+    expect(saved.controller).toMatchObject({ kind: 'person', name: 'Олена', processors: [{ name: 'Хостинг', country: 'ЄС' }] })
+  }, 20000)
 })

@@ -104,7 +104,7 @@ func TestAdminFillsAndPublishesThePrivacyRules(t *testing.T) {
 	}
 	v = e.do("GET", "/api/v1/admin/privacy", nil, tok, "").json()
 	draft := v["draft"].(map[string]any)
-	draft["controller"] = map[string]any{"name": "ОСББ Тест", "contact": "admin@example.org"}
+	draft["controller"] = map[string]any{"kind": "organization", "name": "ОСББ Тест", "contact": "admin@example.org"}
 	if r := e.do("PUT", "/api/v1/admin/privacy/draft", map[string]any{"controller": draft["controller"], "rules": draft["rules"]},
 		tok, ""); r.Code != 204 {
 		t.Fatalf("save %d %s", r.Code, r.Body)

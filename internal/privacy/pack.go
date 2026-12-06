@@ -69,13 +69,36 @@ func (p *Pack) HasTemplate(locale, name string) bool {
 	return ok
 }
 
-// Controller is who is responsible for the personal data: the community running Homelander.
+// Controller kinds. A controller is a natural or a legal person: a community that is not registered
+// as a legal person (neighbours without an HOA) cannot be one, so its admins are.
+const (
+	ControllerOrganization = "organization" // an HOA, a managing company or another legal person
+	ControllerPerson       = "person"       // one or more natural persons, usually the site's admins
+)
+
+// Controller is who decides why and how the personal data is processed and answers for it: the
+// legal or natural person(s) running this Homelander, not the community as such.
 type Controller struct {
+	Kind        string `json:"kind,omitempty"` // ControllerOrganization or ControllerPerson; "" until an admin chose
 	Name        string `json:"name"`
 	Code        string `json:"code,omitempty"` // a registration number, when there is one
 	Address     string `json:"address,omitempty"`
 	Contact     string `json:"contact"` // where people send requests about their data
 	Responsible string `json:"responsible,omitempty"`
+	// Processors process the data on the controller's behalf: hosting, backup storage, AI assistants.
+	Processors []Processor `json:"processors,omitempty"`
+}
+
+// Processor is someone the controller has process the data on its behalf.
+type Processor struct {
+	Name    string `json:"name"`
+	Purpose string `json:"purpose,omitempty"` // what it does with the data
+	Country string `json:"country,omitempty"` // where it processes the data
+}
+
+// ValidControllerKind reports whether k is a controller kind ("" means not chosen yet).
+func ValidControllerKind(k string) bool {
+	return k == "" || k == ControllerOrganization || k == ControllerPerson
 }
 
 // PurposeText is a purpose as the texts show it.
@@ -92,6 +115,7 @@ type PurposeText struct {
 // TemplateData fills a pack's templates.
 type TemplateData struct {
 	Controller Controller
+	Community  string // the community's name, for the texts that need it
 	PolicyURL  string
 	Purpose    PurposeText   // the one a consent or attestation text is about
 	Purposes   []PurposeText // every purpose, for the policy
