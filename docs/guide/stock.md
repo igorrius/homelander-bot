@@ -135,8 +135,9 @@ Premises with a floor but no entrance form a group of their own, **No entrance**
 without a floor stay in the bottom row. Many entrances scroll sideways inside the house's card.
 **+** in an entrance's group adds a premise in that entrance.
 
-In a tall house the grid scrolls inside the card and is at most a screen high: the entrances'
-headers on top and the floor numbers on the left stay in place on any floor.
+In a tall house the grid scrolls with the page: the entrance switcher and the entrances' headers
+stick to the top of the screen on any floor, and the floor numbers on the left stay in place when the
+grid scrolls sideways. The sideways scrollbar is right under the headers.
 
 With two or more groups, an **entrance switcher** sits above the grid: **All** or one entrance (each
 with how many premises it has), and the **‹ ›** arrows go to the next one. One entrance takes the
