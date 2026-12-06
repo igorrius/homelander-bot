@@ -5,13 +5,18 @@ Design: [releases and distribution](https://github.com/igorrius/homelander-bot/b
 
 ## Version numbers
 
-`vX.Y.Z`, semver. While X is 0:
+`vX.Y.Z`, semver. The Railway template follows the major tag `X`, so every minor and patch
+installs itself on one-click communities:
 
-- **Raise Y** (`v0.3.4` → `v0.4.0`) for new features, or for anything an admin must act on: a new
-  required variable, a changed default, a removed feature, a data change worth a backup.
-- **Raise Z** (`v0.3.4` → `v0.3.5`) for fixes only.
+- **Raise X** (`v1.4.2` → `v2.0.0`) for anything that is not compatible or that an admin must do
+  before the new version works: a new required variable, a removed feature, a data change worth a
+  backup.
+- **Raise Y** (`v1.3.4` → `v1.4.0`) for new features that work without anything from an admin.
+  A decision a feature wants from an admin goes on the admin panel's **Overview**, not only in the
+  notes (as "Name the personal data controller" does).
+- **Raise Z** (`v1.3.4` → `v1.3.5`) for fixes only.
 - **Pre-releases** are `vX.Y.Z-rc.N` with **Set as a pre-release** ticked. They publish only their
-  exact image tag, never `X.Y` or `latest`.
+  exact image tag, never `X`, `X.Y` or `latest`.
 - **A number is never reused.** Not even after a failed release whose tag was deleted, because its
   image tag may already be in GHCR.
 
@@ -38,18 +43,18 @@ Design: [releases and distribution](https://github.com/igorrius/homelander-bot/b
    3. **image:** amd64 + arm64 to `ghcr.io/igorrius/homelander-bot:X.Y.Z`, signed, with provenance;
    4. **files:** binaries, `compose.yaml` pinned to `X.Y` (a pre-release: its exact version), `env.example`, `SHA256SUMS` and its
       signature, attached to the release;
-   5. **promote:** `X.Y` and `latest` move to the new image. Pre-releases skip this job.
+   5. **promote:** `X`, `X.Y` and `latest` move to the new image. Pre-releases skip this job.
 5. Check the release page shows the files, and that the image has a tag for the new version.
-6. **A new minor only** (`v0.3.x` → `v0.4.0`): move the Railway template to it, so new communities
+6. **A new major only** (`v1.x` → `v2.0.0`): move the Railway template to it, so new communities
    start on the newest line. [railway.com/workspace/templates](https://railway.com/workspace/templates)
    → **Homelander** → **Edit** → service `homelander` → **Settings → Source**: change the image tag
-   (`:0.3` → `:0.4`), apply, and update the minor line mentioned in the template's overview
+   (`:1` → `:2`), apply, and update the major line mentioned in the template's overview
    (**Marketplace** tab). Communities already running keep their tag until they change it
-   themselves. Patch releases need nothing here: the template follows the moving `X.Y` tag.
+   themselves. Minor and patch releases need nothing here: the template follows the moving `X` tag.
 
 ## If the workflow fails
 
-Before **promote**, nothing that communities follow (`X.Y`, `latest`) has moved.
+Before **promote**, nothing that communities follow (`X`, `X.Y`, `latest`) has moved.
 
 1. Read the failed job's log.
 2. Delete the GitHub release, then its tag. The tag ruleset lets only admins do that.

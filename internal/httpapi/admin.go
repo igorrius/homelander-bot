@@ -188,6 +188,16 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// The personal data rules name no controller yet: an admin must say who it is.
+	out["privacyNoController"] = false
+	if h.api.Privacy != nil {
+		rs, err := h.api.Privacy.Ruleset(r.Context())
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		out["privacyNoController"] = rs.Controller.Kind == "" || rs.Controller.Name == ""
+	}
 	// A newer release, for admins only: null when there is none or this build never checks.
 	out["update"] = h.api.Updates.Available()
 	WriteJSON(w, http.StatusOK, out)

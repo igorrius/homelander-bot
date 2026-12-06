@@ -6,20 +6,28 @@ that builds from `main` updates by itself on every merge.
 
 ## Versions
 
-Releases are tagged `vX.Y.Z`. While the first number is 0:
+Releases are tagged `vX.Y.Z`, from 1.0 on:
 
-- **A new patch** (`0.3.1` → `0.3.2`) only fixes things. Upgrading never needs anything from you.
-- **A new minor** (`0.3` → `0.4`) adds features. It may also need you to act: a new required
-  variable, a changed default, or a data change worth a backup. The release's **Upgrade notes**
-  say what.
+- **A new patch** (`1.3.1` → `1.3.2`) only fixes things.
+- **A new minor** (`1.3` → `1.4`) adds features and stays compatible: it installs without anything
+  from you, and the database migrates itself at start. When a feature wants a decision from an admin
+  (as naming the data controller did), the admin panel's **Overview** asks for it after the upgrade.
+- **A new major** (`1.x` → `2.0`) may break something: a removed feature, a required variable, a
+  data change worth a backup. It never installs by itself. The release's **Upgrade notes** say what
+  to do.
 
 The image is published as `ghcr.io/igorrius/homelander-bot` with these tags:
 
-- `0.3.2`, the exact version;
-- `0.3`, the newest patch of 0.3;
+- `1.3.2`, the exact version;
+- `1.3`, the newest patch of 1.3;
+- `1`, the newest release of 1.x: the [one-click template](deploy-railway.md#one-click) follows it;
 - `latest`, the newest release. It never follows `main`.
 
-Stay on a minor tag such as `0.3`, and move to the next minor deliberately.
+Stay on a major tag such as `1`, and move to the next major deliberately.
+
+**Before 1.0** (`0.x`), a minor could need you to act, so the template followed a minor tag such as
+`0.8`. If your service runs `:0.7` or `:0.8`, change it once to `:1` (step 3 below): from then on
+every 1.x release installs by itself.
 
 ## How you find out
 
@@ -38,14 +46,14 @@ Stay on a minor tag such as `0.3`, and move to the next minor deliberately.
    `docker compose exec homelander /homelander backup`. See [backups.md](backups.md). Keep a copy
    off the server for a minor upgrade.
 3. **Upgrade.**
-   - **Within your minor line:**
+   - **Within your major line** (`1.x`):
      - Compose: `docker compose pull && docker compose up -d`.
      - Railway: nothing to do with the [one-click template](deploy-railway.md#one-click) or with
-       patch auto-updates on: Railway installs the patch at night. Otherwise redeploy the service.
-   - **To a new minor:** first change the tag, then do the same.
-     - Compose: change the tag in `compose.yaml`, for example `:0.3` → `:0.4`.
+       auto-updates on: Railway installs the release at night. Otherwise redeploy the service.
+   - **To a new major, or from `0.x` to `1`:** first change the tag, then do the same.
+     - Compose: change the tag in `compose.yaml`, for example `:0.8` → `:1`.
      - Railway from the template: service → **Settings → Source**, change the image tag, for
-       example `ghcr.io/igorrius/homelander-bot:0.3` → `:0.4`, and deploy.
+       example `ghcr.io/igorrius/homelander-bot:0.8` → `:1`, and deploy.
      - Railway with `.railway/railway.ts`: change `imageTag`, then run `railway config plan` and
        `railway config apply`.
      - Binary: download the new archive and replace the file.

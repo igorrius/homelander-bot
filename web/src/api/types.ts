@@ -305,6 +305,8 @@ export interface Summary {
   openAppeals?: number
   /** Project contributions this admin may confirm (0 while the projects module is off). */
   pendingContributions?: number
+  /** The personal data rules in force name no controller yet. */
+  privacyNoController?: boolean
 }
 
 export type ChatState = 'new' | 'accepted' | 'left'

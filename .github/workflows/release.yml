@@ -1,7 +1,7 @@
 # Publishes a release: runs when the owner publishes a GitHub release with a
 # vX.Y.Z tag (docs/releasing.md). Builds and signs the multi-platform image,
 # attaches binaries, compose.yaml, env.example and signed checksums, and only
-# then moves the X.Y and latest image tags.
+# then moves the X, X.Y and latest image tags.
 name: Release
 
 on:
@@ -25,6 +25,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       minor: ${{ steps.v.outputs.minor }}
+      major: ${{ steps.v.outputs.major }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,6 +44,7 @@ jobs:
           fi
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "minor=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+          echo "major=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
 
   checks:
     needs: guard
@@ -175,8 +177,10 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Point X.Y and latest at the signed digest
+      - name: Point X, X.Y and latest at the signed digest
         env:
+          MAJOR: ${{ needs.guard.outputs.major }}
           MINOR: ${{ needs.guard.outputs.minor }}
           DIGEST: ${{ needs.image.outputs.digest }}
-        run: docker buildx imagetools create -t "$IMAGE:$MINOR" -t "$IMAGE:latest" "$IMAGE@$DIGEST"
+        # X is what the Railway template follows: every minor and patch of a major installs by itself.
+        run: docker buildx imagetools create -t "$IMAGE:$MAJOR" -t "$IMAGE:$MINOR" -t "$IMAGE:latest" "$IMAGE@$DIGEST"
