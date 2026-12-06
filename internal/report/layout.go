@@ -37,7 +37,17 @@ var (
 	logoDoor  = "M36.5 39H43.5A1.5 1.5 0 0 1 45 40.5V53H35V40.5A1.5 1.5 0 0 1 36.5 39Z"
 )
 
-// logo draws the Homelander logo with its top left at (x, y), size mm wide.
+// drawLogo draws the community's icon (its own, else the default one) with
+// its top left at (x, y), size mm wide.
+func (d *doc) drawLogo(s *sheet, x, y, size float64) {
+	if d.logo == nil {
+		s.logo(x, y, size)
+		return
+	}
+	s.image(x, y, size, d.logo)
+}
+
+// logo draws the default Homelander logo with its top left at (x, y), size mm wide.
 func (s *sheet) logo(x, y, size float64) {
 	k := size / 64
 	draw := func(d string, c color4) {
@@ -58,7 +68,7 @@ func (d *doc) header(s *sheet, x, y, w float64, big bool) float64 {
 	if !big {
 		logo, titlePt, smallPt = 12.0, 13.5, 8.0
 	}
-	s.logo(x, y, logo)
+	d.drawLogo(s, x, y, logo)
 	tx := x + logo + 4
 	// The right column: when and the level.
 	right := x + w
@@ -109,7 +119,7 @@ func (d *doc) levelBadge(s *sheet, right, y, pt float64) float64 {
 // smallHeader is the header of the pages after the first.
 func (d *doc) smallHeader(s *sheet) float64 {
 	y := 10.0
-	s.logo(margin, y, 7)
+	d.drawLogo(s, margin, y, 7)
 	f := s.face(8.5, true, colInk)
 	fm := s.face(8, false, colMuted)
 	when := d.when()

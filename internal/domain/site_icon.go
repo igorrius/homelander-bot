@@ -234,3 +234,18 @@ func encodePNG(img image.Image) ([]byte, error) {
 	}
 	return buf.Bytes(), nil
 }
+
+// SiteIconImage returns the community's own icon at SiteIconMaster pixels
+// for drawings (reports); nil when it uses the default icon or the icon
+// cannot be read, so a drawing falls back to the default one.
+func (s *CatalogService) SiteIconImage(ctx context.Context) image.Image {
+	b, _, err := s.SiteIconPNG(ctx, SiteIconMaster)
+	if err != nil {
+		return nil
+	}
+	img, err := png.Decode(bytes.NewReader(b))
+	if err != nil {
+		return nil
+	}
+	return img
+}
