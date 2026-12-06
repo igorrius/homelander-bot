@@ -35,7 +35,7 @@ func TestOpenVoteAsksConsentWhenTheRulesWantIt(t *testing.T) {
 	p.must(err)
 	rules := v.Draft.Rules
 	rules.Overrides = map[string]privacy.Rule{domain.PurposeOpenVote: {Basis: privacy.BasisConsent, Ask: privacy.AskFirstUse}}
-	p.must(pr.SaveDraft(ctx, domain.PrivacyDraftInput{Controller: privacy.Controller{Name: "ОСББ", Contact: "a@example.org"}, Rules: rules}, p.a))
+	p.must(pr.SaveDraft(ctx, domain.PrivacyDraftInput{Controller: privacy.Controller{Kind: privacy.ControllerOrganization, Name: "ОСББ", Contact: "a@example.org"}, Rules: rules}, p.a))
 	for _, loc := range []string{"uk", "en"} {
 		p.must(pr.SaveDraftText(ctx, domain.DocConsent, domain.PurposeOpenVote, loc, "Згода показувати відповідь квартири.", p.a))
 	}

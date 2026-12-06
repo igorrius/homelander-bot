@@ -1825,7 +1825,7 @@
       "title": "Personal data",
       "description": "The rules of consent to personal data processing and the texts residents see.",
       "notConfigured": "Default rules apply",
-      "notConfiguredHint": "The rules of the “{{pack}}” pack apply now, with your community's name. Check them, fill in who is responsible and publish them as your own.",
+      "notConfiguredHint": "The rules of the “{{pack}}” pack apply now, and the texts name “the administrators of this site” as the controller. Say who the data controller is, check the rules and publish them as your own.",
       "inForce": "Rules version {{version}} apply",
       "inForceHint": "Published {{at}}, {{by}}.",
       "openPolicy": "Open the policy",
@@ -1840,10 +1840,22 @@
       "notLegalAdvice": "Packs are a starting point, not legal advice. Check the texts with a lawyer if in doubt.",
       "rulesTitle": "Rules",
       "edit": "Edit",
-      "controllerHint": "Who is responsible for residents' personal data and where to send requests about it.",
+      "controllerHint": "Who decides which residents' data is processed and why, and answers for it (the controller), and where to send requests. A community not registered as a legal person cannot be a controller: then the site's admin(s) are, as natural persons.",
       "controller": {
-        "name": "Name (data controller)",
-        "nameHint": "Empty: the community name from the site settings",
+        "kind": "Who the data controller is",
+        "kindHint": "Only a legal or a natural person can be a controller.",
+        "kindRequired": "Choose who the data controller is",
+        "kinds": {
+          "organization": "Legal person",
+          "organizationHint": "An HOA, a cooperative, a managing company: a registered organisation",
+          "person": "Natural person (or several)",
+          "personHint": "The site's admin(s), when the community is not registered as a legal person"
+        },
+        "name": "Organisation's name",
+        "nameHint": "The full name, as registered",
+        "personName": "Full name",
+        "personNameHint": "Several people: separate with commas",
+        "nameRequired": "Name the data controller",
         "contact": "Contact for requests",
         "contactHint": "E-mail or phone where residents write about their data",
         "code": "Registration number",
@@ -1916,6 +1928,7 @@
       "publishTitle": "Publishing",
       "material": "Material change",
       "materialHint": "Residents who already agreed will be asked to agree to the new text.",
+      "needController": "Say who the data controller is: the kind and the name.",
       "needContact": "Fill in the contact for requests.",
       "needTexts": "Write the texts marked “Text needed”.",
       "discard": "Discard draft",
@@ -1924,7 +1937,16 @@
       "publishConfirm": "Publish the rules and texts? They apply at once.",
       "offsite": "Backups are copied off the server: {{host}}, region {{region}}. If the storage is in another country, check the \"Backups\" rule (the Transfer category).",
       "offsiteNoRegion": "not set",
-      "offsiteNone": "Backups are not copied to S3 storage off the server."
+      "offsiteNone": "Backups are not copied to S3 storage off the server.",
+      "processors": {
+        "title": "Who processes the data on the controller's behalf",
+        "hint": "Processors: those the controller has process the data on its behalf, such as the site's hosting or backup storage. The policy names them.",
+        "name": "Name",
+        "purpose": "What it does with the data",
+        "country": "Country",
+        "add": "Add",
+        "remove": "Remove"
+      }
     },
     "proposals": {
       "title": "Agents' proposals",

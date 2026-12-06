@@ -106,7 +106,7 @@ func TestPrivacyEnsurePublishesTheDefaultPackOnce(t *testing.T) {
 		}
 	}
 	pol, _ := e.r.Privacy.CurrentDocument(ctx, domain.DocPolicy, "", "uk")
-	for _, want := range []string{"адміністрація громади", "Облік внесків", "законний інтерес", "ombudsman.gov.ua"} {
+	for _, want := range []string{"адміністратори цього сайту", "Облік внесків", "законний інтерес", "ombudsman.gov.ua"} {
 		if !strings.Contains(pol.Body, want) {
 			t.Errorf("policy has no %q", want)
 		}
@@ -119,7 +119,8 @@ func TestPrivacyEnsurePublishesTheDefaultPackOnce(t *testing.T) {
 	}
 }
 
-func TestPrivacyDefaultTextsFollowTheCommunityName(t *testing.T) {
+// A community is not a legal person, so the default texts never name it as the controller.
+func TestPrivacyDefaultTextsDoNotNameTheCommunityAsController(t *testing.T) {
 	e := newPrivacyEnv(t)
 	if err := e.r.Site.Save(ctx, domain.SiteSettings{CommunityName: domain.LocalizedText{"uk": "ЖК Сонячний"}}); err != nil {
 		t.Fatal(err)
@@ -127,9 +128,11 @@ func TestPrivacyDefaultTextsFollowTheCommunityName(t *testing.T) {
 	if err := e.svc.Ensure(ctx); err != nil {
 		t.Fatal(err)
 	}
-	d, _ := e.r.Privacy.CurrentDocument(ctx, domain.DocConsent, "t.money", "uk")
-	if d.Version != 2 || d.Material || !strings.Contains(d.Body, "ЖК Сонячний") {
-		t.Fatalf("consent text = v%d material=%v\n%s", d.Version, d.Material, d.Body)
+	for _, k := range []struct{ kind, purpose string }{{domain.DocConsent, "t.money"}, {domain.DocPolicy, ""}} {
+		d, _ := e.r.Privacy.CurrentDocument(ctx, k.kind, k.purpose, "uk")
+		if strings.Contains(d.Body, "ЖК Сонячний") || !strings.Contains(d.Body, "адміністратори цього сайту") {
+			t.Fatalf("%s text = v%d\n%s", k.kind, d.Version, d.Body)
+		}
 	}
 }
 

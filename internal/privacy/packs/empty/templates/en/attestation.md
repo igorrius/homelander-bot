@@ -1,1 +1,1 @@
-I confirm that I am entitled to give {{.Controller.Name}} another person's personal data for the purpose “{{.Purpose.Title}}” (their consent or another lawful ground), and that this person knows about it.
+I confirm that I am entitled to give the controller of personal data ({{.Controller.Name}}) another person's personal data for the purpose “{{.Purpose.Title}}” (their consent or another lawful ground), and that this person knows about it.

@@ -2,10 +2,15 @@
 
 > Заготовка: доповніть її вимогами законодавства вашої країни.
 
-## Хто обробляє дані
+## Хто відповідає за дані
 
-Володілець персональних даних — **{{.Controller.Name}}**{{if .Controller.Address}}, {{.Controller.Address}}{{end}}. Запити щодо ваших даних: {{.Controller.Contact}}.
-
+{{if eq .Controller.Kind "person"}}Володілець персональних даних — **{{.Controller.Name}}**, фізична особа (або кілька осіб спільно), яка адмініструє цей сайт{{with .Community}} «{{.}}»{{end}} і визначає, які дані й навіщо обробляються{{if .Controller.Address}}; адреса: {{.Controller.Address}}{{end}}.{{else}}Володілець персональних даних — **{{.Controller.Name}}**{{if .Controller.Code}}, код {{.Controller.Code}}{{end}}{{if .Controller.Address}}, {{.Controller.Address}}{{end}}.{{end}}
+{{if .Controller.Responsible}}Відповідальна особа: {{.Controller.Responsible}}. {{end}}Запити щодо ваших даних: {{.Controller.Contact}}.
+{{with .Controller.Processors}}
+## Хто обробляє дані за дорученням володільця
+{{range .}}
+- **{{.Name}}**{{if .Purpose}}: {{.Purpose}}{{end}}{{if .Country}} ({{.Country}}){{end}}{{end}}
+{{end}}
 ## Які дані і навіщо
 {{range .Purposes}}
 ### {{.Title}}

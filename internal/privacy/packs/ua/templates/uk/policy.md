@@ -1,10 +1,14 @@
 # Політика щодо персональних даних
 
-## Хто обробляє дані
+## Хто відповідає за дані
 
-Володілець персональних даних — **{{.Controller.Name}}**{{if .Controller.Code}}, код {{.Controller.Code}}{{end}}{{if .Controller.Address}}, {{.Controller.Address}}{{end}}.
+{{if eq .Controller.Kind "person"}}Володілець персональних даних — **{{.Controller.Name}}**, фізична особа (або кілька осіб спільно), яка адмініструє цей сайт{{with .Community}} «{{.}}»{{end}} і визначає, які дані й навіщо обробляються{{if .Controller.Address}}; адреса: {{.Controller.Address}}{{end}}.{{else}}Володілець персональних даних — **{{.Controller.Name}}**{{if .Controller.Code}}, код {{.Controller.Code}}{{end}}{{if .Controller.Address}}, {{.Controller.Address}}{{end}}.{{end}}
 {{if .Controller.Responsible}}Відповідальна особа: {{.Controller.Responsible}}. {{end}}Запити щодо ваших даних: {{.Controller.Contact}}.
-
+{{with .Controller.Processors}}
+## Хто обробляє дані за дорученням володільця
+{{range .}}
+- **{{.Name}}**{{if .Purpose}}: {{.Purpose}}{{end}}{{if .Country}} ({{.Country}}){{end}}{{end}}
+{{end}}
 ## Які дані, навіщо і на якій підставі
 {{range .Purposes}}
 ### {{.Title}}
@@ -12,13 +16,13 @@
 {{if .Description}}{{.Description}}
 
 {{end}}- **Дані:** {{join ", " .Data}}.
-- **Підстава:** {{if eq .Rule.Basis "consent"}}ваша згода{{else if eq .Rule.Basis "contract"}}договір з вами{{else if eq .Rule.Basis "legal_obligation"}}обов'язок за законом{{else if eq .Rule.Basis "legitimate_interest"}}законний інтерес громади (порядок у чатах, безпека){{else}}—{{end}}{{if .Optional}} (необов'язково){{end}}.
+- **Підстава:** {{if eq .Rule.Basis "consent"}}ваша згода{{else if eq .Rule.Basis "contract"}}договір з вами{{else if eq .Rule.Basis "legal_obligation"}}обов'язок за законом{{else if eq .Rule.Basis "legitimate_interest"}}законний інтерес володільця (порядок у чатах, безпека){{else}}—{{end}}{{if .Optional}} (необов'язково){{end}}.
 {{if .Rule.Retention}}- **Строк зберігання після відкликання згоди чи завершення обробки:** {{.Rule.Retention}} (формат ISO 8601).
 {{end}}{{end}}
 ## Кому передаються дані
 
 - Telegram — канал, через який працює бот; Telegram обробляє листування з ботом як окремий володілець.
-- Сховище резервних копій і AI-помічники адміністраторів, якщо громада їх підключила. Передача за межі України — до держав ЄЕП і учасників Конвенції Ради Європи № 108 без додаткових умов, до інших — лише з вашої згоди.
+- Сховище резервних копій і AI-помічники адміністраторів, якщо адміністратори їх підключили. Передача за межі України — до держав ЄЕП і учасників Конвенції Ради Європи № 108 без додаткових умов, до інших — лише з вашої згоди.
 - Іншим учасникам громади дані показуються лише там, де ви на це погодилися.
 
 ## Ваші права

@@ -20,7 +20,21 @@ export type PrivacyRules = {
   overrides: Record<string, PrivacyRule>
 }
 
-export type Controller = { name: string; code?: string; address?: string; contact: string; responsible?: string }
+export type ControllerKind = 'organization' | 'person'
+
+/** Someone the controller has process the data on its behalf (hosting, backup storage, AI). */
+export type Processor = { name: string; purpose?: string; country?: string }
+
+/** Who decides why and how the data is processed: a legal person or the natural person(s) running the site. */
+export type Controller = {
+  kind?: ControllerKind | ''
+  name: string
+  code?: string
+  address?: string
+  contact: string
+  responsible?: string
+  processors?: Processor[]
+}
 
 export type Ruleset = {
   version: number

@@ -1,4 +1,4 @@
-I consent to {{.Controller.Name}} processing my personal data for the purpose “{{.Purpose.Title}}”{{if .Purpose.Description}}: {{.Purpose.Description}}{{else}}.{{end}}
+I consent to the controller of personal data ({{.Controller.Name}}) processing my personal data for the purpose “{{.Purpose.Title}}”{{if .Purpose.Description}}: {{.Purpose.Description}}{{else}}.{{end}}
 
 **What data:** {{join ", " .Purpose.Data}}.
 
