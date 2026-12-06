@@ -11,8 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -37,8 +37,15 @@ func renderer(t testing.TB) *report.Renderer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return report.New(tr)
+	r := report.New(tr)
+	// The server's 20 s limit is for people waiting on a report; under -race on a busy CI runner,
+	// where every package's tests run at once, one 1280 px card can take longer than that. The
+	// tests check what is drawn, not how fast (TestTimeout sets its own limit), so they wait longer.
+	r.Limit = testLimit
+	return r
 }
+
+const testLimit = 3 * time.Minute
 
 // The SVG card of every sample in both languages is compared with a golden
 // file (gzipped: glyphs are drawn as outlines). Run with -update after an
@@ -275,7 +282,7 @@ func TestTimeout(t *testing.T) {
 		t.Fatalf("got %v, want ErrTimeout", err)
 	}
 	// The slot is freed once the drawing stops, so the next render runs.
-	r.Limit = 20 * time.Second
+	r.Limit = testLimit
 	r.Wait = 10 * time.Second
 	if err := r.SVG(context.Background(), io.Discard, samples.All("uk", at)[3].Report); err != nil {
 		t.Errorf("after a timeout: %v", err)
