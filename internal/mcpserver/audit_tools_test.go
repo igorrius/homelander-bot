@@ -11,8 +11,16 @@ func TestMCPAuditList(t *testing.T) {
 	e := newEnv(t)
 	one := e.session(e.tokenWith(e.admin, "read settings", nil))
 	two := e.session(e.tokenWith(e.admin, "read settings", nil))
+	// Labels by status would add their own entries.
+	sts, _ := e.r.Statuses.List(ctx, true)
+	for _, st := range sts {
+		st.AutoLabel = false
+		if err := e.r.Statuses.Update(ctx, &st); err != nil {
+			t.Fatal(err)
+		}
+	}
 	ok(t, one, "site_save", map[string]any{"community_name": map[string]any{"uk": "Двір"}})
-	ok(t, two, "status_save", map[string]any{"code": "guest", "names": map[string]any{"uk": "Гість"}})
+	ok(t, two, "status_save", map[string]any{"code": "guest", "names": map[string]any{"uk": "Гість"}, "auto_label": false})
 	other := e.mkUser("+380500000097", func(u *domain.User) { u.IsAdmin = true })
 	if _, err := e.deps.Catalog.CreateStatus(ctx, domain.ResidencyStatus{Code: "lodger", Names: domain.LocalizedText{"uk": "Квартирант"}},
 		domain.Actor{UserID: &other.ID}); err != nil {

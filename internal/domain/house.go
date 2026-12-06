@@ -28,6 +28,9 @@ type ResidencyStatus struct {
 	Names     LocalizedText
 	SortOrder int
 	Archived  bool
+	// AutoLabel: the system keeps a label for this status on every person
+	// with a residency of it (see SyncStatusLabels).
+	AutoLabel bool
 }
 
 // Residency ties a user to a premise with a status.

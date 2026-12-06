@@ -220,7 +220,10 @@ func (s *CatalogService) CreateStatus(ctx context.Context, st ResidencyStatus, a
 		if err := s.R.Statuses.Create(ctx, &st); err != nil {
 			return takenCode(err)
 		}
-		return s.audit(ctx, actor, ActStatusCreated, StatusTarget(st.ID), map[string]any{"code": st.Code})
+		if err := s.audit(ctx, actor, ActStatusCreated, StatusTarget(st.ID), map[string]any{"code": st.Code, "autoLabel": st.AutoLabel}); err != nil {
+			return err
+		}
+		return SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(), actor)
 	})
 	return st, err
 }
@@ -234,9 +237,17 @@ func (s *CatalogService) UpdateStatus(ctx context.Context, st ResidencyStatus, a
 		if err := s.R.Statuses.Update(ctx, &st); err != nil {
 			return takenCode(err)
 		}
-		return s.audit(ctx, actor, ActStatusUpdated, StatusTarget(st.ID), nil)
+		if err := s.audit(ctx, actor, ActStatusUpdated, StatusTarget(st.ID), map[string]any{"autoLabel": st.AutoLabel}); err != nil {
+			return err
+		}
+		return SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(), actor)
 	})
 	return st, err
+}
+
+// Status returns one residency status.
+func (s *CatalogService) Status(ctx context.Context, id int64) (ResidencyStatus, error) {
+	return s.R.Statuses.Get(ctx, id)
 }
 
 // Statuses lists residency statuses.
@@ -321,6 +332,11 @@ func (s *CatalogService) SaveSite(ctx context.Context, in SiteSettings, actor Ac
 			Languages: s.languages(langs, in.DefaultLocale), HomeItems: items}
 		if err := s.R.Site.Save(ctx, out); err != nil {
 			return err
+		}
+		if out.DefaultLocale != cur.DefaultLocale { // the labels by status are named in it
+			if err := SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(), actor); err != nil {
+				return err
+			}
 		}
 		return s.audit(ctx, actor, ActSiteUpdated, SiteTarget, map[string]any{"languages": out.Languages})
 	})

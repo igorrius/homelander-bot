@@ -134,6 +134,8 @@ export interface ResidencyStatus {
   names: LocalizedText
   sortOrder: number
   archived: boolean
+  /** The system keeps a label named after the status on everyone with a residency of it. */
+  autoLabel?: boolean
 }
 
 export interface RegisterOptions {
@@ -354,6 +356,8 @@ export interface Label {
   /** The people among the targets; reachable when messages to the label reach them now. */
   users: { id: number; name: string; reachable: boolean }[]
   usedByApplications: boolean
+  /** Set on a label the system keeps for a residency status: its people and name follow the status. */
+  statusId?: number | null
 }
 
 export interface NotificationSettings {

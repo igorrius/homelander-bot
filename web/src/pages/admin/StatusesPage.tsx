@@ -1,6 +1,6 @@
 import { Alert, Badge, Button, Card, Group, Loader, Modal, NumberInput, Stack, Switch, Table, TextInput } from '@mantine/core'
 import { useState, type FormEvent } from 'react'
-import { IconPlus, IconTags } from '@tabler/icons-react'
+import { IconPlus, IconTag, IconTags } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useCreateStatus, useStatuses, useUpdateStatus, type StatusInput } from '../../api/admin'
 import type { ResidencyStatus } from '../../api/types'
@@ -18,10 +18,11 @@ function StatusForm({ initial, onDone }: { initial?: ResidencyStatus; onDone(): 
   const [names, setNames] = useState(initial?.names ?? {})
   const [sortOrder, setSortOrder] = useState<number | string>(initial?.sortOrder ?? 0)
   const [archived, setArchived] = useState(initial?.archived ?? false)
+  const [autoLabel, setAutoLabel] = useState(initial?.autoLabel ?? true)
   const { message, fields } = useApiErrors(m.error)
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    const body: StatusInput = { code: code.trim(), names: cleanLocalized(names), sortOrder: Number(sortOrder) || 0, archived }
+    const body: StatusInput = { code: code.trim(), names: cleanLocalized(names), sortOrder: Number(sortOrder) || 0, archived, autoLabel }
     m.mutate(body, { onSuccess: onDone })
   }
   return (
@@ -31,6 +32,8 @@ function StatusForm({ initial, onDone }: { initial?: ResidencyStatus; onDone(): 
           onChange={(e) => setCode(e.currentTarget.value)} error={fields.code} />
         <LocalizedTextInputs label={t('admin.statuses.name')} value={names} onChange={setNames} error={fields.names} />
         <NumberInput label={t('admin.statuses.sortOrder')} value={sortOrder} onChange={setSortOrder} allowDecimal={false} />
+        <Switch label={t('admin.statuses.autoLabel')} description={t('admin.statuses.autoLabelHint')} checked={autoLabel}
+          onChange={(e) => setAutoLabel(e.currentTarget.checked)} />
         {initial && <Switch label={t('admin.statuses.archived')} checked={archived} onChange={(e) => setArchived(e.currentTarget.checked)} />}
         {message && <Alert color="red">{message}</Alert>}
         <Group justify="flex-end">
@@ -70,7 +73,8 @@ export function StatusesPage() {
             {statuses.data.map((s) => (
               <Table.Tr key={s.id}>
                 <Table.Td>
-                  {text(s.names)} {s.archived && <Badge color="gray">{t('admin.statuses.archived')}</Badge>}
+                  {text(s.names)} {s.archived && <Badge color="gray">{t('admin.statuses.archived')}</Badge>}{' '}
+                  {s.autoLabel && <Badge variant="light" radius="sm" tt="none" leftSection={<IconTag size={12} />}>{t('admin.statuses.autoLabelOn')}</Badge>}
                 </Table.Td>
                 <Table.Td>{s.sortOrder}</Table.Td>
                 <Table.Td>

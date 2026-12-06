@@ -238,6 +238,12 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	if err := repos.Tx.InTx(ctx, stock.Ensure); err != nil {
 		return fmt.Errorf("housing stock data: %w", err)
 	}
+	// Labels by residency status follow the statuses and residencies (also after an upgrade or a restore).
+	if err := repos.Tx.InTx(ctx, func(ctx context.Context) error {
+		return domain.SyncStatusLabels(ctx, repos, now, cfg.DefaultLocale, domain.Actor{})
+	}); err != nil {
+		return fmt.Errorf("labels by residency status: %w", err)
+	}
 	if err := siteSettings.Refresh(ctx); err != nil {
 		return fmt.Errorf("site settings: %w", err)
 	}
