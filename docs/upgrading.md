@@ -189,6 +189,22 @@ nothing else changes. Nothing needs to be set. What an admin sees:
 - **Module shadow mode** still messages every admin privately until you choose labels for it on
   the module's page.
 
+### Data controller {#data-controller}
+
+The release that names a legal or natural person as the data controller changes no tables: the
+controller kind and processors are kept with the personal data rules. What an admin should do:
+
+- **Say who the controller is**: **Settings → Personal data**, **Who the data controller is**: a
+  legal person (an HOA, a managing company) or a natural person, usually the site's admins when the
+  community is not registered. The rules cannot be published without the kind and the name.
+- **If you published your own rules**, their texts stay as they are until you publish again. If they
+  named your unregistered community as the controller, name the right one, list your processors
+  (hosting, backup storage) and publish with **Material change** ticked, so people agree again.
+- **If you never published rules**, the default texts now say "the administrators of this site"
+  instead of the community's name, until you name a controller.
+
+See [who the controller is](guide/privacy.md#who-the-controller-is).
+
 ## Checking that an image is genuine (optional)
 
 Each release image is signed in GitHub Actions without a stored key. With
