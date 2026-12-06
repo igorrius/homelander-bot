@@ -12,3 +12,34 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: "CI"
+
+  # Security updates for Go modules, npm packages and the Dockerfile's base
+  # images arrive as soon as an advisory is published; version updates come
+  # grouped once a week, one pull request per ecosystem.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      go:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Deps"
+  - package-ecosystem: npm
+    directories: ["/web", "/"]
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Deps"
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Deps"
