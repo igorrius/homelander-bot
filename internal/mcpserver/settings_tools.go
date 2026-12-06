@@ -2,6 +2,8 @@ package mcpserver
 
 import (
 	"context"
+	"errors"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -30,12 +32,14 @@ type (
 		Languages     []string             `json:"languages" jsonschema:"the languages the community uses: write texts (pages, modules, data) in these; language_enable and language_disable change them"`
 		Locales       []string             `json:"locales" jsonschema:"every language this server speaks"`
 		HomeItems     []homeItemIO         `json:"home_items"`
+		IconURL       string               `json:"icon_url,omitempty" jsonschema:"the community's own icon (192×192 PNG); absent: the product's default icon"`
 	}
 	siteSaveIn struct {
 		CommunityName domain.LocalizedText `json:"community_name,omitempty" jsonschema:"replaces the name in the languages given; other languages stay"`
 		WelcomeText   domain.LocalizedText `json:"welcome_text,omitempty" jsonschema:"replaces the welcome text in the languages given"`
 		DefaultLocale *string              `json:"default_locale,omitempty" jsonschema:"one of the enabled languages"`
 		HomeItems     *[]homeItemIO        `json:"home_items,omitempty" jsonschema:"the full new list of home page cards, in order"`
+		IconAssetID   *int64               `json:"icon_asset_id,omitempty" jsonschema:"an image uploaded with asset_upload (PNG, JPEG, WebP or GIF, at least 64×64; square is best) becomes the site's icon: the browser tab, the logo in the site's and the admin panel's header, the home-screen icon. 0 goes back to the default icon."`
 	}
 	statusOut struct {
 		ID        int64                `json:"id"`
@@ -74,13 +78,20 @@ type (
 	}
 )
 
-func toSite(s domain.SiteSettings, locales []string) siteOut {
-	o := siteOut{CommunityName: s.CommunityName, WelcomeText: s.WelcomeText, DefaultLocale: s.DefaultLocale, Languages: s.Languages, Locales: locales,
-		HomeItems: make([]homeItemIO, 0, len(s.HomeItems))}
+func (t tools) toSite(ctx context.Context, s domain.SiteSettings) (siteOut, error) {
+	icon, err := t.d.Catalog.SiteIcon(ctx)
+	if err != nil {
+		return siteOut{}, err
+	}
+	o := siteOut{CommunityName: s.CommunityName, WelcomeText: s.WelcomeText, DefaultLocale: s.DefaultLocale, Languages: s.Languages,
+		Locales: t.d.Catalog.AvailableLocales(), HomeItems: make([]homeItemIO, 0, len(s.HomeItems))}
+	if icon.Set() {
+		o.IconURL = strings.TrimRight(t.d.PublicURL, "/") + "/site-icon/192.png?v=" + icon.Version
+	}
 	for _, h := range s.HomeItems {
 		o.HomeItems = append(o.HomeItems, homeItemIO{h.Key, h.Title})
 	}
-	return o
+	return o, nil
 }
 
 func toStatus(s domain.ResidencyStatus) statusOut {
@@ -103,19 +114,52 @@ func merge(base, in domain.LocalizedText) domain.LocalizedText {
 	return out
 }
 
+// saveSiteIcon makes an uploaded image the site's icon (0: the default icon)
+// and deletes the upload, which nothing else needs, unless something uses it.
+func (t tools) saveSiteIcon(ctx context.Context, assetID int64, a domain.Actor) error {
+	if assetID == 0 {
+		return t.d.Catalog.ResetSiteIcon(ctx, a)
+	}
+	if _, err := t.d.Catalog.SetSiteIconFromAsset(ctx, assetID, a); err != nil {
+		var ve *domain.ValidationError
+		if errors.As(err, &ve) && ve.Fields["file"] != "" {
+			return inputError("icon_asset_id: the image cannot be the icon (%s): use a PNG, JPEG, WebP or GIF of at least 64×64 pixels", ve.Fields["file"])
+		}
+		if errors.Is(err, domain.ErrNotFound) {
+			return inputError("icon_asset_id: no such asset; upload the picture with asset_upload first")
+		}
+		return err
+	}
+	if err := t.d.Catalog.DeleteUnusedAsset(ctx, assetID, a); err != nil && !errors.Is(err, domain.ErrConflict) && !errors.Is(err, domain.ErrNotFound) {
+		return err
+	}
+	return nil
+}
+
 func (t tools) addSettings(s *mcp.Server) {
 	d := t.d
-	mcp.AddTool(s, &mcp.Tool{Name: "site_get", Description: "Read the site settings: the community's name and welcome text per language, the community's language, and the cards of the built-in home page."},
+	mcp.AddTool(s, &mcp.Tool{Name: "site_get", Description: "Read the site settings: the community's name and welcome text per language, the community's language, the cards of the built-in home page and the community's own icon, if it has one."},
 		handler(t, func(ctx context.Context, _ domain.Actor, _ noArgs) (siteOut, error) {
-			st, err := d.Catalog.Site(ctx)
-			return toSite(st, d.Catalog.AvailableLocales()), err
-		}))
-
-	mcp.AddTool(s, &mcp.Tool{Name: "site_save", Description: "Change the site settings: only the fields given change (texts per language are merged). The community's name shows in the bot, the cabinet, the site and reports."},
-		handler(t, func(ctx context.Context, a domain.Actor, in siteSaveIn) (siteOut, error) {
 			st, err := d.Catalog.Site(ctx)
 			if err != nil {
 				return siteOut{}, err
+			}
+			return t.toSite(ctx, st)
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "site_save", Description: "Change the site settings: only the fields given change (texts per language are merged). The community's name shows in the bot, the cabinet, the site and reports. To change the site's icon, upload the picture with asset_upload and pass its id as icon_asset_id; the uploaded picture is deleted once it becomes the icon."},
+		handler(t, func(ctx context.Context, a domain.Actor, in siteSaveIn) (siteOut, error) {
+			if in.IconAssetID != nil {
+				if err := t.saveSiteIcon(ctx, *in.IconAssetID, a); err != nil {
+					return siteOut{}, err
+				}
+			}
+			st, err := d.Catalog.Site(ctx)
+			if err != nil {
+				return siteOut{}, err
+			}
+			if in.CommunityName == nil && in.WelcomeText == nil && in.DefaultLocale == nil && in.HomeItems == nil {
+				return t.toSite(ctx, st)
 			}
 			st.CommunityName, st.WelcomeText = merge(st.CommunityName, in.CommunityName), merge(st.WelcomeText, in.WelcomeText)
 			if in.DefaultLocale != nil {
@@ -128,7 +172,10 @@ func (t tools) addSettings(s *mcp.Server) {
 				}
 			}
 			st, err = d.Catalog.SaveSite(ctx, st, a)
-			return toSite(st, d.Catalog.AvailableLocales()), err
+			if err != nil {
+				return siteOut{}, err
+			}
+			return t.toSite(ctx, st)
 		}))
 
 	mcp.AddTool(s, &mcp.Tool{Name: "status_list", Description: "List residency statuses (owner, tenant, …), archived ones too. A resident picks one when registering in a premise."},

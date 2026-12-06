@@ -51,6 +51,8 @@ func RegisterAdmin(s *Server, api API) {
 		"PUT /api/v1/admin/site":                               h.saveSite,
 		"GET /api/v1/admin/site/settings":                      h.siteSettings,
 		"PUT /api/v1/admin/site/settings":                      h.saveSiteSettings,
+		"POST /api/v1/admin/site/icon":                         h.uploadSiteIcon,
+		"DELETE /api/v1/admin/site/icon":                       h.resetSiteIcon,
 		"GET /api/v1/admin/audit":                              h.audit,
 	}
 	registerChats(h, routes)
@@ -726,6 +728,11 @@ func (h handlerCtx) writeSite(w http.ResponseWriter, r *http.Request, st domain.
 		h.fail(w, err)
 		return
 	}
+	icon, err := h.api.Catalog.SiteIcon(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
 	names := map[string]string{}
 	for _, l := range h.api.Catalog.AvailableLocales() {
 		names[l] = domain.LanguageName(l)
@@ -746,6 +753,7 @@ func (h handlerCtx) writeSite(w http.ResponseWriter, r *http.Request, st domain.
 		"registerUrl":   h.api.Cfg.PublicURL.String() + "/register", "botUrl": h.api.Messenger.BotURL(), "pageUrl": pageURL, "pages": pages,
 		"publicUrlLocal": h.api.Cfg.PublicURLLocal(),
 		"homeItems":      toHomeItems(st.HomeItems),
+		"iconUrl":        siteIconURL(icon, 192),
 		"build":          map[string]string{"version": buildinfo.Display(), "commit": buildinfo.FullCommit(), "url": buildinfo.Link(), "repoUrl": buildinfo.RepoURL}})
 }
 

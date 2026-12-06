@@ -1,4 +1,4 @@
-import { AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Image, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
+import { AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import {
   IconBell,
@@ -45,6 +45,7 @@ import type { Me } from '../../api/types'
 import { CountBadge } from '../../components/CountBadge'
 import { HelpButton } from '../../components/HelpButton'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
+import { SiteLogo } from '../../components/SiteLogo'
 import { AdminVersion, ReportBugLink } from '../../components/VersionFooter'
 import { fullName } from '../../lib/format'
 
@@ -267,7 +268,7 @@ export function AdminLayout() {
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
             <MenuButton opened={opened} onClick={toggle} />
-            <Image src="/favicon.svg" alt="" w={28} h={28} />
+            <SiteLogo />
             <Stack gap={0} visibleFrom="xs">
               <Title order={1} size="h4" lh={1.2}>
                 {t('admin.title')}

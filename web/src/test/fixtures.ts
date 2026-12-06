@@ -15,6 +15,7 @@ export const site: Site = {
   pageUrl: null,
   pages: [],
   homeItems: [],
+  iconUrl: '',
   build: { version: 'a1b2c3d', commit: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678', url: 'https://github.com/igorrius/homelander-bot/commit/a1b2c3d4e5f60718293a4b5c6d7e8f9012345678', repoUrl: 'https://github.com/igorrius/homelander-bot' },
 }
 

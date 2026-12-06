@@ -104,6 +104,7 @@ func RegisterPublic(s *Server, api API) {
 	m.HandleFunc("GET /api/v1/public/data/{key}", h.publicDataOne)
 	registerSimplePagesPublic(h)
 	registerPrivacyPublic(h)
+	registerSiteIcon(h)
 }
 
 func (h handlerCtx) site(w http.ResponseWriter, r *http.Request) {

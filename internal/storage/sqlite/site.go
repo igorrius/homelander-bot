@@ -91,6 +91,43 @@ func (r Site) SavePageSettings(ctx context.Context, values json.RawMessage) erro
 	return err
 }
 
+type siteIconJSON struct {
+	AssetID int64  `json:"assetId"`
+	Version string `json:"version"`
+}
+
+// Icon returns the community's icon from the "site.icon" setting.
+func (r Site) Icon(ctx context.Context) (domain.SiteIcon, error) {
+	var raw string
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT value FROM settings WHERE key = 'site.icon'`).Scan(&raw)
+	if errors.Is(mapErr(err), domain.ErrNotFound) {
+		return domain.SiteIcon{}, nil
+	}
+	if err != nil {
+		return domain.SiteIcon{}, err
+	}
+	var v siteIconJSON
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		return domain.SiteIcon{}, err
+	}
+	return domain.SiteIcon(v), nil
+}
+
+// SaveIcon stores the community's icon; the zero value removes the setting.
+func (r Site) SaveIcon(ctx context.Context, icon domain.SiteIcon) error {
+	if !icon.Set() {
+		_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM settings WHERE key = 'site.icon'`)
+		return err
+	}
+	raw, err := json.Marshal(siteIconJSON(icon))
+	if err != nil {
+		return err
+	}
+	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO settings (key, value, updated_at) VALUES ('site.icon', ?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, string(raw), fmtTime(now()))
+	return err
+}
+
 // PutAsset stores a file.
 func (r Site) PutAsset(ctx context.Context, a *domain.Asset) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO assets (kind, content_type, data, sha256, uploaded_by, uploaded_at)
@@ -125,8 +162,8 @@ func (r Site) DeleteAsset(ctx context.Context, id int64) error {
 var assetRef = regexp.MustCompile(`/api/v1/assets/(\d+)`)
 
 // ListAssets returns every asset without its content, newest first. An asset
-// is used when a data item, a news post, a project or a waiting message refers
-// to it, or when a site page or a simple page has its address.
+// is used when a data item, a news post, a project, a waiting message or the
+// site's icon refers to it, or when a site page or a simple page has its address.
 func (r Site) ListAssets(ctx context.Context) ([]domain.AssetInfo, error) {
 	q := r.DB.Q(ctx)
 	rows, err := q.QueryContext(ctx, `SELECT a.id, a.kind, a.content_type, length(a.data), a.uploaded_at,
@@ -134,6 +171,7 @@ func (r Site) ListAssets(ctx context.Context) ([]domain.AssetInfo, error) {
 		OR EXISTS (SELECT 1 FROM feed_posts f WHERE f.image_asset_id = a.id)
 		OR EXISTS (SELECT 1 FROM projects p WHERE p.cover_asset_id = a.id)
 		OR EXISTS (SELECT 1 FROM outbox o WHERE o.state = 'pending' AND json_extract(o.payload, '$.image') = a.id)
+		OR EXISTS (SELECT 1 FROM settings s WHERE s.key = 'site.icon' AND json_extract(s.value, '$.assetId') = a.id)
 		FROM assets a ORDER BY a.uploaded_at DESC, a.id DESC`)
 	if err != nil {
 		return nil, err

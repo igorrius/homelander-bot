@@ -37,6 +37,8 @@ type Server struct {
 	prefixes []prefixMount
 	auth     Authenticator
 	spaMeta  SPAMeta
+	// spaIcon gives the community icon's version, "" for the default icon.
+	spaIcon  func(ctx context.Context) string
 	requests metric.Float64Histogram // nil until Instrument
 }
 
@@ -53,7 +55,7 @@ func New(cfg config.Config, d Deps) *Server {
 		d.Log = slog.Default()
 	}
 	s := &Server{cfg: cfg, deps: d, api: http.NewServeMux(), mounts: map[string]http.Handler{}}
-	s.spa = newSPA(d.Static, func() SPAMeta { return s.spaMeta })
+	s.spa = newSPA(d.Static, func() SPAMeta { return s.spaMeta }, func() func(context.Context) string { return s.spaIcon })
 	return s
 }
 

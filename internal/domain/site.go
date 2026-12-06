@@ -63,4 +63,8 @@ type SiteRepo interface {
 	// SiteSettingsService); "{}" when none were saved.
 	PageSettings(ctx context.Context) (json.RawMessage, error)
 	SavePageSettings(ctx context.Context, values json.RawMessage) error
+	// Icon returns the community's icon; the zero value when none was set.
+	Icon(ctx context.Context) (SiteIcon, error)
+	// SaveIcon stores the community's icon; the zero value goes back to the default one.
+	SaveIcon(ctx context.Context, icon SiteIcon) error
 }

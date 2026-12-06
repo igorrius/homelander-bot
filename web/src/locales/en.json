@@ -318,7 +318,8 @@
       "tabs": {
         "pages": "Pages",
         "home": "Built-in page",
-        "settings": "Settings"
+        "settings": "Settings",
+        "appearance": "Appearance"
       },
       "live": "Live now",
       "liveEmpty": "Nothing published — residents see the built-in page",
@@ -355,6 +356,22 @@
         "hint": "Settings the published site describes itself (a holiday theme or a banner, for example). Pages read them from the data item site.settings.",
         "none": "The published site describes no settings of its own. An AI agent can add them in the file",
         "notPublished": "No site is published yet. Settings appear when the published version describes them in the file"
+      },
+      "appearance": {
+        "iconTitle": "Site icon",
+        "iconHint": "Shown on the browser tab, as the logo in the site’s and the admin panel’s header, and as the home-screen icon when the site is added to a phone’s home screen.",
+        "iconAlt": "Site icon",
+        "custom": "The community’s own icon is in use.",
+        "default": "The default Homelander icon is in use.",
+        "upload": "Upload icon",
+        "reset": "Back to default",
+        "resetConfirm": "Go back to the default Homelander icon? The current icon is deleted.",
+        "requirements": "PNG, JPEG, WebP or GIF up to 5 MB, at least 64×64 pixels. Best: a square picture of 512×512 or more on a transparent background; one that is not square is fitted into a square, nothing is cut off. Browsers and phones may show the old icon for a while.",
+        "errors": {
+          "type": "This is not a PNG, JPEG, WebP or GIF image.",
+          "size": "The file is too big: up to 5 MB.",
+          "too_small": "The picture is too small: at least 64×64 pixels."
+        }
       }
     },
     "navGroup": {
@@ -2339,7 +2356,9 @@
         "language_added": "Language added",
         "language_updated": "Language translation changed",
         "language_deleted": "Language deleted",
-        "page_settings_saved": "Site settings changed"
+        "page_settings_saved": "Site settings changed",
+        "icon_set": "Site icon changed",
+        "icon_reset": "Site icon reset to default"
       },
       "asset": {
         "deleted": "Unused uploaded file deleted"

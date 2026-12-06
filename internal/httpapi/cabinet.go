@@ -141,7 +141,7 @@ type manifestIcon struct {
 }
 
 // manifest serves the PWA manifest named after the community, in the site's
-// default language.
+// default language, with the community's icon when it has one.
 func (h handlerCtx) manifest(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -158,14 +158,26 @@ func (h handlerCtx) manifest(w http.ResponseWriter, r *http.Request) {
 		lang = h.api.Cfg.DefaultLocale
 	}
 	name := communityName(st.CommunityName, lang, h.api.Cfg.DefaultLocale)
+	icons := []manifestIcon{
+		{"/icon-192.png", "192x192", "image/png"},
+		{"/icon-512.png", "512x512", "image/png"},
+	}
+	icon, err := h.api.Catalog.SiteIcon(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if icon.Set() {
+		icons = []manifestIcon{
+			{siteIconURL(icon, 192), "192x192", "image/png"},
+			{siteIconURL(icon, 512), "512x512", "image/png"},
+		}
+	}
 	body, err := json.Marshal(map[string]any{
 		"name": name, "short_name": shortName(name), "lang": lang,
 		"start_url": "/my", "scope": "/", "display": "standalone",
 		"theme_color": manifestThemeColor, "background_color": manifestBackgroundColor,
-		"icons": []manifestIcon{
-			{"/icon-192.png", "192x192", "image/png"},
-			{"/icon-512.png", "512x512", "image/png"},
-		},
+		"icons": icons,
 	})
 	if err != nil {
 		h.fail(w, err)

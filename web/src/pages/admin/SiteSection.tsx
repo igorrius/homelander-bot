@@ -1,22 +1,25 @@
 import { Alert, Loader, Stack, Tabs } from '@mantine/core'
-import { IconAdjustments, IconHome, IconLayout, IconWorld } from '@tabler/icons-react'
+import { IconAdjustments, IconHome, IconLayout, IconPalette, IconWorld } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { useAdminSite } from '../../api/admin'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
+import { SiteAppearanceTab } from './SiteAppearanceTab'
 import { SiteHomeTab } from './SiteHomeTab'
 import { SitePagesTab, UploadZipButton } from './SitePagesTab'
 import { SiteSettingsTab } from './SiteSettingsTab'
 
-type Tab = 'pages' | 'settings' | 'home'
+type Tab = 'pages' | 'settings' | 'appearance' | 'home'
 
-/** The site in one place: published pages and drafts, and the built-in home page. */
+const tabs: Tab[] = ['pages', 'settings', 'appearance', 'home']
+
+/** The site in one place: published pages and drafts, the site's settings and look, and the built-in home page. */
 export function SiteSection() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const p = params.get('tab')
-  const tab: Tab = p === 'home' || p === 'settings' ? p : 'pages'
+  const tab: Tab = tabs.find((x) => x === p) ?? 'pages'
   const site = useAdminSite()
   return (
     <Stack>
@@ -26,6 +29,7 @@ export function SiteSection() {
         <Tabs.List mb="lg">
           <Tabs.Tab value="pages" leftSection={<IconLayout size={16} />}>{t('admin.site.tabs.pages')}</Tabs.Tab>
           <Tabs.Tab value="settings" leftSection={<IconAdjustments size={16} />}>{t('admin.site.tabs.settings')}</Tabs.Tab>
+          <Tabs.Tab value="appearance" leftSection={<IconPalette size={16} />}>{t('admin.site.tabs.appearance')}</Tabs.Tab>
           <Tabs.Tab value="home" leftSection={<IconHome size={16} />}>{t('admin.site.tabs.home')}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="pages">
@@ -33,6 +37,9 @@ export function SiteSection() {
         </Tabs.Panel>
         <Tabs.Panel value="settings">
           <SiteSettingsTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="appearance">
+          {site.isPending ? <Loader /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <SiteAppearanceTab site={site.data} />}
         </Tabs.Panel>
         <Tabs.Panel value="home">
           {site.isPending ? <Loader /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <SiteHomeTab site={site.data} />}
