@@ -1,13 +1,15 @@
-import { Alert, Badge, Button, Group, Loader, Modal, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
+import { Alert, Badge, Button, Group, Loader, Modal, Stack, Table, Text, TextInput, Textarea, Tooltip } from '@mantine/core'
 import { IconMessages, IconPlus } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useStatuses } from '../../api/admin'
 import { useChats, useCreateLabel, useDeleteLabel, useLabels, useUpdateLabel } from '../../api/chats'
 import type { Label } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
 import { labelPlaces } from '../../lib/chats'
 import { errorText, useApiErrors } from '../../lib/errors'
+import { useLocalized } from '../../lib/localized'
 import { ChatsTabs } from './ChatsTabs'
 import { TestSendButton } from './TestSendButton'
 
@@ -18,6 +20,7 @@ function LabelForm({ initial, onDone }: { initial?: Label; onDone(): void }) {
   const m = initial ? update : create
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
+  const managed = initial?.statusId != null
   const { message, fields } = useApiErrors(m.error)
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -26,7 +29,8 @@ function LabelForm({ initial, onDone }: { initial?: Label; onDone(): void }) {
   return (
     <form onSubmit={onSubmit}>
       <Stack>
-        <TextInput label={t('admin.labels.name')} value={name} onChange={(e) => setName(e.currentTarget.value)} error={fields.name} data-autofocus />
+        <TextInput label={t('admin.labels.name')} value={name} onChange={(e) => setName(e.currentTarget.value)} error={fields.name} data-autofocus
+          disabled={managed} description={managed ? t('admin.labels.nameManaged') : undefined} />
         <Textarea label={t('admin.labels.descriptionField')} value={description} onChange={(e) => setDescription(e.currentTarget.value)} error={fields.description} autosize minRows={2} />
         {message && <Alert color="red">{message}</Alert>}
         <Group justify="flex-end">
@@ -42,6 +46,12 @@ export function LabelsPage() {
   const { t } = useTranslation()
   const labels = useLabels()
   const chats = useChats()
+  const statuses = useStatuses()
+  const text = useLocalized()
+  const statusName = (id: number) => {
+    const s = statuses.data?.find((x) => x.id === id)
+    return s ? text(s.names) : `#${id}`
+  }
   const del = useDeleteLabel()
   const [editing, setEditing] = useState<Label | 'new' | null>(null)
   const places = (l: Label) => labelPlaces(t, l, chats.data ?? [])
@@ -76,7 +86,14 @@ export function LabelsPage() {
             {labels.data.map((l) => (
               <Table.Tr key={l.id}>
                 <Table.Td>
-                  <Text fw={500}>{l.name}</Text>
+                  <Group gap={6} wrap="nowrap">
+                    <Text fw={500}>{l.name}</Text>
+                    {l.statusId != null && (
+                      <Tooltip label={t('admin.labels.byStatusHint', { status: statusName(l.statusId) })} multiline w={280} withArrow>
+                        <Badge variant="light" color="teal" radius="sm" tt="none">{t('admin.labels.byStatus')}</Badge>
+                      </Tooltip>
+                    )}
+                  </Group>
                   {l.description && <Text size="xs" c="dimmed">{l.description}</Text>}
                 </Table.Td>
                 <Table.Td>
@@ -93,9 +110,11 @@ export function LabelsPage() {
                   <Group gap={4} justify="flex-end" wrap="nowrap">
                     {l.targets.length > 0 && <TestSendButton target={{ type: 'label', id: l.id }} />}
                     <Button size="xs" variant="subtle" onClick={() => setEditing(l)}>{t('common.edit')}</Button>
-                    <ConfirmButton size="xs" variant="subtle" color="red" message={deleteMessage(l)} onConfirm={() => del.mutate(l.id)}>
-                      {t('common.delete')}
-                    </ConfirmButton>
+                    {l.statusId == null && (
+                      <ConfirmButton size="xs" variant="subtle" color="red" message={deleteMessage(l)} onConfirm={() => del.mutate(l.id)}>
+                        {t('common.delete')}
+                      </ConfirmButton>
+                    )}
                   </Group>
                 </Table.Td>
               </Table.Tr>

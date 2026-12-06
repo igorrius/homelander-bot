@@ -53,6 +53,28 @@ privately from the bot.
 **Send test** sends a test message to everything the label reaches and shows the result next to
 the button: delivered, or why not.
 
+### Labels by residency status {#labels-by-residency-status}
+
+Every [residency status](people.md#residency-statuses) (owner, tenant, registered, and any you
+add) has a label that the system keeps for you, marked **By status** in the list. It is named after
+the status and hangs on exactly the people with a premise of that status:
+
+- a person gets it when they register or when an admin adds them a premise with that status;
+- they lose it when that premise is removed or its status changes (an owner who is also a tenant
+  elsewhere has both labels);
+- a renamed status renames its label. If an admin's own label already has that name, the label
+  gets a number: "Owner (2)".
+
+Send to it like to any label: a poll announcement, a news post or a module message sent to
+**Owner** reaches every owner privately (only those who are active and have the bot linked). You
+can also hang it on chats and topics, for example on an owners-only group, and it then reaches
+those too.
+
+Such a label cannot be renamed, deleted, or given to or taken from a person by hand; its
+description can be changed. To stop it, turn off **Label for its people** on the status in
+**Settings → Residency statuses**: the label then stays as an ordinary one with the people it had,
+and you can delete it. Turning it on again creates a new label.
+
 Typical labels:
 
 | Label | On | Used for |

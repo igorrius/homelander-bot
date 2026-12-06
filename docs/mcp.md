@@ -214,7 +214,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `language_list`, `language_enable`, `language_disable` | see which [languages](guide/site.md#languages) the community uses and turn one on or off; texts in a language turned off are kept, and agents write only the languages that are on |
 | `language_add`, `language_strings_get`, `language_strings_save`, `language_validate` | [add a language](guide/site.md#add-a-language) the system does not ship and translate the site's and the bot's texts into it, part by part; each text is checked (placeholders, plural forms) |
 | `language_delete` | propose deleting an added language and its translations |
-| `status_list`, `status_save` | read, create, change and archive residency statuses (owner, tenant…) |
+| `status_list`, `status_save` | read, create, change and archive residency statuses (owner, tenant…), and turn each one's [label by status](guide/chats.md#labels-by-residency-status) on or off (`auto_label`) |
 | `module_list`, `module_enable`, `module_disable` | list the modules (built-in ones, modules built with an agent and their drafts) and turn a built-in one on; turning one off is a [proposal](#proposals) |
 | `module_guide` | how to [build a module](#modules) with the admin: the process, the manifest, events, settings, the host API, limits, an example (also the resource `homelander://guide/module`) |
 | `module_get` | an installed module (manifest, code, state, settings with secrets hidden) and its draft with the last test |
@@ -222,7 +222,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `module_remove` | propose removing an installed module (its data waits hidden for 30 days) |
 | `module_logs`, `module_metrics` | an installed module's log (masked) and its metrics of the last minutes |
 | `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects) |
-| `label_list`, `label_save`, `label_delete` | read [labels](guide/chats.md#labels) with the chats and topics they hang on, create and rename them; deleting one is a [proposal](#proposals) |
+| `label_list`, `label_save`, `label_delete` | read [labels](guide/chats.md#labels) with the chats and topics they hang on, create and rename them; deleting one is a [proposal](#proposals). Labels with `status_id` are [kept by the system per residency status](guide/chats.md#labels-by-residency-status): they cannot be renamed or deleted |
 | `notifications_save` | choose the label that hears about new residents' applications, or every admin |
 | `chat_list` | read the chats and channels the bot is or was in, with their state, the bot's rights, topics and labels; never messages or members |
 | `chat_accept`, `chat_mute`, `chat_set_labels` | accept a new chat, mute or unmute one, set the labels of a chat or a topic |

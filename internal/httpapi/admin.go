@@ -695,7 +695,9 @@ func (h handlerCtx) createStatus(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	got, err := h.api.Catalog.CreateStatus(r.Context(), domain.ResidencyStatus{Code: in.Code, Names: in.Names, SortOrder: in.SortOrder, Archived: in.Archived}, h.actor(r))
+	auto := in.AutoLabel == nil || *in.AutoLabel
+	got, err := h.api.Catalog.CreateStatus(r.Context(), domain.ResidencyStatus{Code: in.Code, Names: in.Names, SortOrder: in.SortOrder,
+		Archived: in.Archived, AutoLabel: auto}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -714,7 +716,17 @@ func (h handlerCtx) patchStatus(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	got, err := h.api.Catalog.UpdateStatus(r.Context(), domain.ResidencyStatus{ID: id, Code: in.Code, Names: in.Names, SortOrder: in.SortOrder, Archived: in.Archived}, h.actor(r))
+	cur, err := h.api.Catalog.Status(r.Context(), id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	auto := cur.AutoLabel
+	if in.AutoLabel != nil {
+		auto = *in.AutoLabel
+	}
+	got, err := h.api.Catalog.UpdateStatus(r.Context(), domain.ResidencyStatus{ID: id, Code: in.Code, Names: in.Names, SortOrder: in.SortOrder,
+		Archived: in.Archived, AutoLabel: auto}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return

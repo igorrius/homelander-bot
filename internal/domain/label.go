@@ -11,7 +11,14 @@ type Label struct {
 	ID                   int64
 	Name, Description    string
 	CreatedAt, UpdatedAt time.Time
+	// StatusID is set on a label the system keeps for a residency status: it
+	// hangs on exactly the people with a residency of that status, and its
+	// name follows the status. Admins hang it on chats and topics freely.
+	StatusID *int64
 }
+
+// Managed says whether the system keeps the label's people and name.
+func (l Label) Managed() bool { return l.StatusID != nil }
 
 // Label target types.
 const (
@@ -40,4 +47,7 @@ type LabelRepo interface {
 	// Retarget moves every binding of from to to, without duplicates.
 	Retarget(ctx context.Context, from, to LabelTarget) error
 	DeleteTarget(ctx context.Context, t LabelTarget) error
+	// Bind hangs a label on a target (no-op when it hangs there); Unbind takes it off.
+	Bind(ctx context.Context, labelID int64, t LabelTarget) error
+	Unbind(ctx context.Context, labelID int64, t LabelTarget) error
 }
