@@ -7,36 +7,78 @@
   padding-bottom: 2px;
 }
 
-/* The grid scrolls inside its card, sideways and, in a tall house, down: at most a screen high, so
- * the entrance switcher above it and the entrances' headers (sticky, below) stay in view on any
- * floor. The page never scrolls sideways. */
-.scroll {
-  overflow: auto;
-  max-width: 100%;
-  max-height: max(320px, calc(100dvh - var(--app-shell-header-height, 0px) - 120px));
+/* The card lets its bar stick to the page: a card that clips would hold it instead. */
+.card {
+  overflow: visible;
+}
+
+/* The grid scrolls with the page, never in a box of its own, so the wheel always moves the page: on
+ * any floor it goes on up to the rules and the lists above. The section switcher and the entrances'
+ * headers stick under the app's header while the floors pass under them, until the grid ends. */
+.bar {
+  position: sticky;
+  top: var(--app-shell-header-height, 0px);
+  z-index: 3;
+  padding-top: 6px;
+  margin-top: -6px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  /* The card's own colour, so the floors passing under it are hidden. */
+  background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+}
+
+/* Sideways the grid can be wider than the card: the floors scroll in .body and the headers' row
+ * follows them. Its scrollbar is the one under the headers, which stays in view on any floor. */
+.headScroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+
+/* The floors: only sideways (shift + wheel, a touchpad, a finger). They are as high as their rows, so
+ * a wheel turned over them scrolls the page. */
+.body {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   padding-bottom: 4px;
 }
 
+/* With the headers' row on top, its scrollbar is the grid's: the floors hide their own. */
+.bodyFollows {
+  scrollbar-width: none;
+}
+
+.bodyFollows::-webkit-scrollbar {
+  display: none;
+}
+
 .grid {
-  display: table;
-  border-collapse: separate;
-  border-spacing: 0 4px;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 100%;
 }
 
 .row {
-  display: table-row;
+  display: flex;
+  align-items: center;
+  padding: 2px 0;
 }
 
-/* Floor labels stay in view while the row scrolls. */
+/* Floor labels stay in view while the row scrolls sideways. */
 .label {
-  display: table-cell;
   position: sticky;
   left: 0;
   z-index: 1;
-  min-width: 72px;
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  width: 84px;
   padding-right: 8px;
-  vertical-align: middle;
   white-space: nowrap;
+  overflow: hidden;
   font-size: var(--mantine-font-size-sm);
   color: var(--mantine-color-dimmed);
   /* The card's own colour, so what scrolls under it is hidden. */
@@ -44,33 +86,31 @@
 }
 
 .cells {
-  display: table-cell;
+  flex: none;
   white-space: nowrap;
 }
 
-/* An entrance's column group: a line on its left separates it from the previous one. */
+/* An entrance's column group: a line on its left separates it from the previous one. Its width is
+ * set from the fullest floor, the same in the headers' row. */
 .group {
+  flex: none;
   padding-left: 8px;
   padding-right: 4px;
   border-left: 1px solid var(--mantine-color-default-border);
 }
 
-/* The entrances' headers line up with their groups and stay on top while the floors scroll. */
+/* An entrance's header, as wide as its group below. */
 .head {
-  display: table-cell;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  vertical-align: bottom;
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
   padding-bottom: 2px;
   white-space: nowrap;
-  /* The card's own colour, so what scrolls under it is hidden. */
-  background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
 }
 
-/* The empty cell above the floor labels covers both the labels and the headers scrolling under it. */
+/* The empty cell above the floor labels covers the headers scrolling under it. */
 .corner {
-  top: 0;
   z-index: 3;
 }
 
@@ -78,7 +118,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: 160px;
+  max-width: calc(100% + 6px);
+  min-width: 0;
   padding: 2px 6px;
   margin-left: -6px;
   border-radius: var(--mantine-radius-sm);

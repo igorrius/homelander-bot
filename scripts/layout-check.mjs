@@ -2,7 +2,7 @@
 // community at 1280 and 375 px wide, saves a screenshot of each, and fails when
 //   - the page scrolls sideways, or
 //   - an element sticks out of its card (anything inside a box that scrolls or clips is fine:
-//     the floor grid scrolls inside its card on purpose), or
+//     the floor grid scrolls sideways inside its card on purpose), or
 //   - a popover, bottom sheet or dialog leaves the screen.
 //
 //   make layout                       # builds the binary first

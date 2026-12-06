@@ -185,7 +185,9 @@ describe('Housing stock', () => {
     await waitFor(() => expect(currentLocation()).toBe('/admin/stock/2?section=1'))
     const grid = screen.getByRole('grid', { name: uk.admin.stock.grid })
     expect(within(grid).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(["Під'їзд 1"])
-    expect(within(grid).getAllByRole('button').map((b) => b.textContent)).toEqual(["Під'їзд 1", '+', '1', '2', '+'])
+    // The section switcher sticks on top together with the headers' row; the rows hold the headers and cells.
+    expect(within(grid).getAllByRole('rowgroup').flatMap((g) => within(g).getAllByRole('button')).map((b) => b.textContent))
+      .toEqual(["Під'їзд 1", '+', '1', '2', '+'])
 
     await user.click(screen.getByRole('button', { name: uk.admin.stock.nextSection }))
     await waitFor(() => expect(currentLocation()).toBe('/admin/stock/2?section=2'))
