@@ -147,6 +147,8 @@ export interface OwnershipInput {
 export interface PoaInput {
   premiseId?: number
   ownerId?: number
+  /** On create, instead of ownerId: the grantor's name; a party of that name on the premise's records, else a new one. */
+  grantor?: string
   repUserId?: number
   repName?: string
   scope?: string

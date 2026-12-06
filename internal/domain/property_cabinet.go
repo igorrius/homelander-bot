@@ -341,18 +341,7 @@ func (s *PropertyService) submitPOA(ctx context.Context, u User, in SubmissionIn
 			return PowerOfAttorney{}, &ValidationError{Fields: map[string]string{"submission": "already_pending"}}
 		}
 	}
-	grantor, err := s.grantorOn(ctx, in.PremiseID, in.Grantor)
-	if err != nil {
-		return PowerOfAttorney{}, err
-	}
-	if grantor == 0 {
-		o, err := s.createOwner(ctx, OwnerInput{Kind: ptrTo(OwnerPerson), Name: &in.Grantor}, a)
-		if err != nil {
-			return PowerOfAttorney{}, err
-		}
-		grantor = o.ID
-	}
-	return s.CreatePOA(ctx, POAInput{PremiseID: in.PremiseID, OwnerID: &grantor, RepUserID: &u.ID, Scope: &in.Scope,
+	return s.CreatePOA(ctx, POAInput{PremiseID: in.PremiseID, Grantor: &in.Grantor, RepUserID: &u.ID, Scope: &in.Scope,
 		ValidFrom: in.ValidFrom, ValidTo: in.ValidTo, Source: RecordFromCabinet}, a)
 }
 

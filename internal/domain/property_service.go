@@ -732,8 +732,12 @@ func (s *PropertyService) DeleteOwnership(ctx context.Context, id int64, reason 
 // POAInput is a power of attorney's fields; nil ones stay. The representative is a user (RepUserID) or a name
 // (RepName); setting one clears the other. DocumentIDs are linked on create only.
 type POAInput struct {
-	PremiseID    int64
+	PremiseID int64
+	// OwnerID is the grantor's party; or, on create, Grantor names one: the party of that name on the premise's
+	// records, else a new person. The grantor needs no ownership record and no user (design: a power of
+	// attorney is checked by its own papers).
 	OwnerID      *int64
+	Grantor      *string
 	RepUserID    *int64
 	RepName      *string
 	Scope        *string
@@ -803,22 +807,8 @@ func (s *PropertyService) applyPOA(ctx context.Context, in POAInput, p *PowerOfA
 	return changed
 }
 
-// checkGrantor checks that the owner has an ownership record (any state) on the premise.
-func (s *PropertyService) checkGrantor(ctx context.Context, premiseID, ownerID int64, v validation) error {
-	os, err := s.R.Property.OwnershipsByPremise(ctx, premiseID)
-	if err != nil {
-		return err
-	}
-	for _, o := range os {
-		if o.OwnerID == ownerID {
-			return nil
-		}
-	}
-	v.add("ownerId", "not_owner")
-	return nil
-}
-
-// CreatePOA records a power of attorney from an owner of the premise, pending a check.
+// CreatePOA records a power of attorney, pending a check. Its grantor is any owner party, named or picked; the
+// representative gets owner rights once it is checked (WithProxyRights).
 func (s *PropertyService) CreatePOA(ctx context.Context, in POAInput, a Actor) (PowerOfAttorney, error) {
 	if err := s.require(ctx); err != nil {
 		return PowerOfAttorney{}, err
@@ -836,23 +826,42 @@ func (s *PropertyService) CreatePOA(ctx context.Context, in POAInput, a Actor) (
 		s.applyPOA(ctx, in, &p, v)
 		validTo(&p.ValidTo, in.ValidTo, false, p.ValidFrom, v)
 		var owner Owner
-		if in.OwnerID == nil {
-			v.add("ownerId", "required")
-		} else {
+		grantor := ""
+		if in.Grantor != nil {
+			grantor = cleanText(*in.Grantor)
+		}
+		switch {
+		case in.OwnerID != nil:
 			var err error
 			owner, err = s.R.Property.Owner(ctx, *in.OwnerID)
 			if errors.Is(err, ErrNotFound) {
 				v.add("ownerId", "not_found")
 			} else if err != nil {
 				return err
-			} else if in.Source != RecordFromCabinet {
-				if err := s.checkGrantor(ctx, in.PremiseID, owner.ID, v); err != nil {
-					return err
-				}
 			}
+		case grantor == "":
+			v.add("grantor", "required")
+		case utf8.RuneCountInString(grantor) > maxGrantorName:
+			v.add("grantor", "too_long")
 		}
 		if err := v.err(); err != nil {
 			return err
+		}
+		if in.OwnerID == nil {
+			id, err := s.grantorOn(ctx, in.PremiseID, grantor)
+			if err != nil {
+				return err
+			}
+			if id == 0 {
+				o, err := s.createOwner(ctx, OwnerInput{Kind: ptrTo(OwnerPerson), Name: &grantor}, a)
+				if err != nil {
+					return err
+				}
+				id = o.ID
+			}
+			if owner, err = s.R.Property.Owner(ctx, id); err != nil {
+				return err
+			}
 		}
 		if err := s.checkLinks(ctx, in.PremiseID, in.DocumentIDs); err != nil {
 			return err

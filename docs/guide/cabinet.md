@@ -71,6 +71,11 @@ The record appears as **Being checked** and goes to the admins'
 the bot sends the person a message in their language, with the reason of a rejection. After a
 rejection the person can submit the documents again.
 
+A verified power of attorney gives the person owner rights in that premise while it acts: polls and
+sends for owners reach them, and **My home** shows **Owner by power of attorney** next to their own
+status (see [Owner rights by power of attorney](property.md#poa-rights)). The owner who granted it
+does not need to be in the system.
+
 While a submission is being checked, **Withdraw** takes it back: the record leaves the queue. The
 files already sent stay with the admins, who can delete them. Nothing else can be changed from the
 cabinet: a verified record is changed only by an admin.

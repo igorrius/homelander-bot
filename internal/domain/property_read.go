@@ -29,8 +29,6 @@ func (s *PropertyService) UpdatePOA(ctx context.Context, id int64, in POAInput, 
 			o, err := s.R.Property.Owner(ctx, *in.OwnerID)
 			if err != nil {
 				v.add("ownerId", "not_found")
-			} else if err := s.checkGrantor(ctx, p.PremiseID, o.ID, v); err != nil {
-				return err
 			}
 			owner, p.OwnerID, asserted = o, *in.OwnerID, true
 		}
@@ -64,6 +62,9 @@ func (s *PropertyService) UpdatePOA(ctx context.Context, id int64, in POAInput, 
 			if err := s.audit(ctx, a, ActPOAClosed, POATarget(id), d); err != nil {
 				return err
 			}
+		}
+		if err := s.syncRights(ctx, a); err != nil {
+			return err
 		}
 		out, err = s.R.Property.POA(ctx, id)
 		return err
@@ -122,6 +123,9 @@ func (s *PropertyService) checkPOA(ctx context.Context, id int64, state RecordSt
 		if err := s.notifyCheck(ctx, SubmitPOA, id, p.PremiseID, p.Source, p.CreatedBy, state, p.RejectReason); err != nil {
 			return err
 		}
+		if err := s.syncRights(ctx, a); err != nil {
+			return err
+		}
 		out, err = s.R.Property.POA(ctx, id)
 		return err
 	})
@@ -156,6 +160,16 @@ func (s *PropertyService) DeletePOA(ctx context.Context, id int64, reason string
 		d["reason"], d["documents"] = r, p.DocumentIDs
 		return s.audit(ctx, a, ActPOADeleted, POATarget(id), d)
 	})
+}
+
+// syncRights gives the owner label to the representatives a checked power of attorney makes owners, and takes
+// it back when one no longer does (see WithProxyRights).
+func (s *PropertyService) syncRights(ctx context.Context, a Actor) error {
+	locale := ""
+	if s.DefaultLocale != nil {
+		locale = s.DefaultLocale(ctx)
+	}
+	return SyncStatusLabels(ctx, s.R, s.Now, locale, a)
 }
 
 // --- reading

@@ -603,7 +603,7 @@ func (s *PollService) Eligible(ctx context.Context, p Poll, userID int64) ([]Pol
 	if err != nil {
 		return nil, err
 	}
-	rs, err := s.R.Residencies.ListByUser(ctx, userID)
+	rs, err := s.residencies(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -647,7 +647,7 @@ func eligibleIn(p Poll, u User, rs []Residency) []EligibleUnit {
 	for _, r := range rs {
 		limited := len(p.HouseIDs) > 0 || len(p.EntranceIDs) > 0
 		inScope := slices.Contains(p.HouseIDs, r.HouseID) || (r.EntranceID != 0 && slices.Contains(p.EntranceIDs, r.EntranceID))
-		if (limited && !inScope) || !slices.Contains(p.StatusIDs, r.StatusID) {
+		if (limited && !inScope) || !slices.ContainsFunc(p.StatusIDs, r.HasStatus) {
 			continue
 		}
 		if p.Count == CountPerson {
@@ -670,7 +670,7 @@ func (s *PollService) eligibleNow(ctx context.Context, p Poll) ([]EligibleUnit, 
 	if err != nil {
 		return nil, err
 	}
-	all, err := s.R.Residencies.List(ctx)
+	all, err := s.residencies(ctx, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -713,7 +713,7 @@ func (s *PollService) Voters(ctx context.Context, p Poll) (map[int64][]PollUnit,
 	if err != nil {
 		return nil, err
 	}
-	all, err := s.R.Residencies.List(ctx)
+	all, err := s.residencies(ctx, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -1051,4 +1051,21 @@ func equalIntPtr(a, b *int) bool {
 		return a == b
 	}
 	return *a == *b
+}
+
+// residencies are a user's residencies (0 = everyone's) with the owner rights powers of attorney add.
+func (s *PollService) residencies(ctx context.Context, userID int64) ([]Residency, error) {
+	var (
+		rs  []Residency
+		err error
+	)
+	if userID == 0 {
+		rs, err = s.R.Residencies.List(ctx)
+	} else {
+		rs, err = s.R.Residencies.ListByUser(ctx, userID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return WithProxyRights(ctx, s.R, s.Now(), rs)
 }

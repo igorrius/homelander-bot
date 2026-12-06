@@ -49,13 +49,31 @@ An ownership record says: this owner holds this **Share** of this premise **From
 
 A power of attorney is given by an owner of the premise to a **Representative**:
 
-- **Owner**: who gives it. They must have an ownership record on the same premise.
+- **From whom**: the owner who grants it. Pick them from the records or just type the full name as
+  in the power of attorney. They need no ownership record, no account and no Telegram: the owner may
+  live abroad and never use the system. A power of attorney is checked by its own scan.
 - **Representative**: a user of the system, or just a name when they are not one.
 - **Scope**: what they may do, as text, for example "Voting at general meetings".
 - **From** and **Valid until**: the last day it acts (that day included). Empty: no end.
 - The state works as for an ownership.
 
 An ended power of attorney simply stops acting and stays in the history.
+
+#### Owner rights by power of attorney {#poa-rights}
+
+Once a power of attorney is **Verified** and acts (today is between **From** and **Valid until**),
+its representative gets owner rights in that premise: they take part in polls for owners and get
+sends to the "Owner" status label. They keep their own status: someone "Registered" stays
+"Registered", and the owner rights come on top. The resident card and the resident's cabinet show
+**Owner by power of attorney** next to the status.
+
+- Only a power of attorney whose representative is a user with a residency in that premise gives
+  rights. One made out to a name without an account stays a record in the register.
+- The rights go by themselves once the power of attorney ends (the label is updated every hour), and
+  at once when it is rejected or changed so that it needs checking again.
+- Owner rights are the status with the code `owner`. While it is archived, no power of attorney
+  gives rights.
+- While the **Property** module is off, powers of attorney give no rights.
 
 ### Documents
 
@@ -75,8 +93,9 @@ three buttons:
    attach it later too).
 2. **+ Owner**: pick an existing owner or a **New owner** (person or organisation, name as in the
    papers), the **Share**, **From**, and under **Documents behind it** the documents to attach.
-3. **+ Power of attorney**: the owner who gives it, the representative, the scope, the dates and
-   the documents.
+3. **+ Power of attorney**: from whom (an owner on record or just a name), the representative, the
+   scope, the dates and the documents. The button is always available, even when the premise has no
+   owner on record yet.
 
 A new record is **To check**. It goes to the queue.
 
@@ -123,8 +142,10 @@ Submit** (see [Resident cabinet](cabinet.md#ownership-documents)). A submission 
   otherwise a new person named after the resident and linked to them.
 - **Power of attorney**: the resident is the representative. The owner who gave it is the owner of
   a record on that premise with the same name; otherwise a new owner of that name, not linked to
-  anyone. Such an owner may have no ownership record yet: the queue then says so ("…has no ownership
-  record on this premise"); check the papers and add the owner's share too.
+  anyone. Such an owner may have no ownership record: the queue says so ("…has no ownership record on
+  this premise"). That is no obstacle: a power of attorney is checked by its scan, and the owner's
+  share can be added later or not at all. Once checked, the resident gets
+  [owner rights](#poa-rights).
 - 1–5 files, the same checks as an upload in the panel. The document kind is the one the resident
   picked (a power of attorney is always **Power of attorney**).
 

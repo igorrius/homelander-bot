@@ -27,6 +27,8 @@ export interface Residency {
   entranceName?: string
   statusId: number
   statusNames: LocalizedText
+  /** The owner status a checked power of attorney adds on top of statusNames (null or absent: none). */
+  proxyStatusNames?: LocalizedText | null
 }
 
 export interface Me {
@@ -59,6 +61,8 @@ export interface Home {
   areaLiving: number | null
   rooms: number | null
   statusNames: LocalizedText
+  /** The owner status a checked power of attorney adds on top of statusNames (null or absent: none). */
+  proxyStatusNames?: LocalizedText | null
 }
 
 export interface MyHome {

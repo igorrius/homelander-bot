@@ -238,10 +238,14 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	if err := repos.Tx.InTx(ctx, stock.Ensure); err != nil {
 		return fmt.Errorf("housing stock data: %w", err)
 	}
-	// Labels by residency status follow the statuses and residencies (also after an upgrade or a restore).
-	if err := repos.Tx.InTx(ctx, func(ctx context.Context) error {
-		return domain.SyncStatusLabels(ctx, repos, now, cfg.DefaultLocale, domain.Actor{})
-	}); err != nil {
+	// Labels by residency status follow the statuses, residencies and powers of attorney (also after an upgrade
+	// or a restore); powers of attorney start and end by date, so the hourly cleanup syncs them again.
+	syncStatusLabels := func(ctx context.Context) error {
+		return repos.Tx.InTx(ctx, func(ctx context.Context) error {
+			return domain.SyncStatusLabels(ctx, repos, now, cfg.DefaultLocale, domain.Actor{})
+		})
+	}
+	if err := syncStatusLabels(ctx); err != nil {
 		return fmt.Errorf("labels by residency status: %w", err)
 	}
 	if err := siteSettings.Refresh(ctx); err != nil {
@@ -439,7 +443,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 			}
 		}()
 	}
-	go cleanup(ctx, auth, users, notifier, log)
+	go cleanup(ctx, auth, users, notifier, syncStatusLabels, log)
 	go worker.Run(ctx)
 	go penaltyWorker.Run(ctx)
 	go moduleRuntime.Run(ctx)
@@ -498,8 +502,10 @@ func serveMetrics(addr string, h http.Handler, log *slog.Logger, errc chan<- err
 	return srv, nil
 }
 
-// cleanup deletes expired sessions, registration and login links, and old outbox rows every hour.
-func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserService, notifier *domain.Notifier, log *slog.Logger) {
+// cleanup deletes expired sessions, registration and login links, and old outbox rows every hour, and syncs the
+// labels by residency status (powers of attorney start and end by date).
+func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserService, notifier *domain.Notifier,
+	syncLabels func(context.Context) error, log *slog.Logger) {
 	t := time.NewTicker(cleanupEvery)
 	defer t.Stop()
 	for {
@@ -522,6 +528,9 @@ func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserSe
 				log.Warn("outbox cleanup failed", "err", err)
 			} else if n > 0 {
 				log.Info("old outbox messages removed", "count", n)
+			}
+			if err := syncLabels(ctx); err != nil {
+				log.Warn("labels by residency status not synced", "err", err)
 			}
 		}
 	}

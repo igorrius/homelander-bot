@@ -155,6 +155,27 @@ describe('Property', () => {
     await waitFor(() => expect(callsTo(calls, 'PATCH /admin/property/ownerships/11')[0]?.body).toMatchObject({ ownerId: 1, shareNum: 1, shareDen: 2 }))
   })
 
+  it('records a power of attorney on a premise with nobody on record, naming its grantor', async () => {
+    const empty: PremiseProperty = { ownerships: [], poas: [], documents: [], owners: [], shares: { day: '2026-12-01', sum: '0/1', ok: false } }
+    const { calls } = mockApi({ ...premiseRoutes, 'GET /admin/premises/21/property': { body: empty },
+      'POST /admin/property/poas': { status: 201, body: { ...card.poas[0], id: 4, state: 'pending' } } })
+    const { user } = renderApp('/admin/premises/21')
+    const add = await screen.findByTestId('add-poa')
+    expect(add).toBeEnabled()
+    await user.click(add)
+    const dialog = await screen.findByTestId('poa-modal')
+    expect(within(dialog).queryByTestId('grantor-mode')).toBeNull()
+    expect(within(dialog).getByText(p.poaRightsHint)).toBeInTheDocument()
+    await user.type(within(dialog).getByTestId('poa-grantor'), 'John Owner Sample')
+    await user.type(within(dialog).getByRole('textbox', { name: p.repName }), 'Petro Sample')
+    await user.type(within(dialog).getByRole('textbox', { name: p.scope }), 'manage the flat')
+    await user.type(within(dialog).getByRole('textbox', { name: p.from }), '01.03.2026')
+    await user.click(within(dialog).getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/property/poas')[0]?.body).toMatchObject({
+      premiseId: 21, grantor: 'John Owner Sample', repName: 'Petro Sample', scope: 'manage the flat', validFrom: '2026-03-01' }))
+    expect(callsTo(calls, 'POST /admin/property/poas')[0]?.body).not.toHaveProperty('ownerId')
+  })
+
   it('uploads a document with its kind and the records it backs', async () => {
     const { calls } = mockApi({ ...premiseRoutes, 'POST /admin/premises/21/documents': { status: 201, body: doc(9) } })
     const { user } = renderApp('/admin/premises/21')
