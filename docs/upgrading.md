@@ -175,6 +175,20 @@ adds tables and one column. Nothing needs to be set. What changes for an admin:
 - **Modules reach the building's network** only at the addresses an admin lists on the **Modules**
   page. The list starts empty.
 
+### Labels by residency status {#status-labels}
+
+The release with labels by residency status and the community's own icon adds two columns and
+nothing else changes. Nothing needs to be set. What an admin sees:
+
+- **A label for every residency status** (owner, tenant and any status you added) appears on the
+  **Labels** page at the first start, kept by the system on exactly the people of that status. It
+  reaches nobody until you send to it or hang it on a chat. If one of your own labels already has a
+  status's name, yours stays as it is and the new one gets a number, such as "Owner (2)". A status
+  can go without one: turn off **Label for its people** on its form. See
+  [labels by residency status](guide/chats.md#labels-by-residency-status).
+- **Module shadow mode** still messages every admin privately until you choose labels for it on
+  the module's page.
+
 ## Checking that an image is genuine (optional)
 
 Each release image is signed in GitHub Actions without a stored key. With

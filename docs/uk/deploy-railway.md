@@ -21,7 +21,7 @@
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/homelander?referralCode=6mpzOK&utm_medium=integration&utm_source=button&utm_campaign=homelander)
 
-Шаблон запускає найновіший образ релізу `ghcr.io/igorrius/homelander-bot:0.6` з томом у `/data`,
+Шаблон запускає найновіший образ релізу `ghcr.io/igorrius/homelander-bot:0.7` з томом у `/data`,
 доменом `*.up.railway.app`, перевіркою стану та згенерованими секретами.
 
 1. **Створіть бота**, як у [кроці 1](#1-create-the-production-bot) нижче: `/newbot` у @BotFather,
@@ -38,8 +38,8 @@
 4. **Станьте першим адміністратором** ([крок 8](#8-become-the-first-admin)), увімкніть
    [резервні копії](#6-backups) і [налаштуйте громаду](#9-configure-the-community).
 
-**Оновлення.** Шаблон вмикає автооновлення образу Railway: коли виходить патч-реліз 0.6, Railway
-встановлює його вночі (02:00–06:00 UTC). Нова мінорна версія (0.7, …) може чогось від вас потребувати,
+**Оновлення.** Шаблон вмикає автооновлення образу Railway: коли виходить патч-реліз 0.7, Railway
+встановлює його вночі (02:00–06:00 UTC). Нова мінорна версія (0.8, …) може чогось від вас потребувати,
 тому сама не встановлюється: прочитайте її нотатки до оновлення, а потім змініть тег образу в
 **Settings → Source** сервісу. Див. [upgrading.md](upgrading.md).
 
@@ -215,7 +215,7 @@ railway config plan   # should show no changes, or only the domain
 
 - **Із шаблону:** патчі встановлюються самі вночі. Щоб перейти на нову мінорну версію, прочитайте
   її нотатки до оновлення, зробіть резервну копію, а потім змініть тег образу в **Settings → Source**
-  сервісу, наприклад `:0.6` → `:0.7`. Див. [upgrading.md](upgrading.md).
+  сервісу, наприклад `:0.7` → `:0.8`. Див. [upgrading.md](upgrading.md).
 - **З релізу через `.railway/railway.ts`:** Railway сам встановлює нові патчі вашої мінорної лінійки. Щоб перейти на нову
   мінорну версію, прочитайте її нотатки до оновлення, зробіть резервну копію, змініть `imageTag`, а
   потім виконайте `railway config plan` і `railway config apply`. Кроки описано в
