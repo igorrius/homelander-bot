@@ -64,6 +64,7 @@ type installedDTO struct {
 	Description map[string]string `json:"description"`
 	Enabled     bool              `json:"enabled"`
 	Shadow      bool              `json:"shadow"`
+	ShadowTo    []int64           `json:"shadowLabels"`
 	Failures    int               `json:"failures"`
 	PausedAt    *time.Time        `json:"pausedAt"`
 	PauseReason string            `json:"pauseReason"`
@@ -78,8 +79,16 @@ func (n *namer) toInstalled(r *http.Request, m domain.InstalledModule) installed
 		desc = map[string]string{}
 	}
 	return installedDTO{Code: m.Code, Version: m.Version, Name: m.Manifest.Name, Description: desc, Enabled: m.Enabled,
-		Shadow: m.Shadow, Failures: m.Failures, PausedAt: m.PausedAt, PauseReason: m.PauseReason,
+		Shadow: m.Shadow, ShadowTo: shadowLabels(m.ShadowLabels), Failures: m.Failures, PausedAt: m.PausedAt, PauseReason: m.PauseReason,
 		InstalledBy: n.ref(r.Context(), m.InstalledBy), InstalledAt: m.InstalledAt, UpdatedAt: m.UpdatedAt}
+}
+
+// shadowLabels is never null in JSON.
+func shadowLabels(ids []int64) []int64 {
+	if ids == nil {
+		return []int64{}
+	}
+	return ids
 }
 
 type moduleVersionDTO struct {
@@ -273,11 +282,12 @@ func (h handlerCtx) writeInstalled(w http.ResponseWriter, r *http.Request, code 
 
 func (h handlerCtx) setInstalled(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Enabled *bool `json:"enabled"`
-		Shadow  *bool `json:"shadow"`
-		Resume  bool  `json:"resume"`
+		Enabled      *bool    `json:"enabled"`
+		Shadow       *bool    `json:"shadow"`
+		ShadowLabels *[]int64 `json:"shadowLabels"`
+		Resume       bool     `json:"resume"`
 	}
-	if err := decode(r, &in); err != nil || (in.Enabled == nil && in.Shadow == nil && !in.Resume) {
+	if err := decode(r, &in); err != nil || (in.Enabled == nil && in.Shadow == nil && in.ShadowLabels == nil && !in.Resume) {
 		h.fail(w, errBadRequest)
 		return
 	}
@@ -290,6 +300,12 @@ func (h handlerCtx) setInstalled(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Shadow != nil {
 		if _, err := h.api.Runtime.SetShadow(ctx, code, *in.Shadow, a); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
+	if in.ShadowLabels != nil {
+		if _, err := h.api.Runtime.SetShadowLabels(ctx, code, *in.ShadowLabels, a); err != nil {
 			h.fail(w, err)
 			return
 		}

@@ -132,8 +132,8 @@ func (run *moduleRun) buttons(raw [][]moduleButton) ([][]LinkButton, error) {
 // msgSend posts to a chat or forum topic an admin chose in the module's
 // settings (a destination setting), or to every accepted chat and topic
 // carrying a label an admin chose (a label setting), through the outbox. In
-// shadow mode it goes to every admin privately instead, saying where it would
-// have gone. It returns a ref msg.delete takes back.
+// shadow mode it goes instead to the module's shadow labels, or to every admin
+// privately when it has none, saying where it would have gone. It returns a ref msg.delete takes back.
 func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
 	if !run.mod.Manifest.Messages.Send {
 		return nil, modrt.Refuse("forbidden", "the manifest does not let the module send messages (messages.send)")
@@ -234,7 +234,7 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 	m := OutMessage{Text: text, Keyboard: kb}
 	var ids []int64
 	if run.mod.Shadow {
-		ids, err = run.rt.shadowSend(ctx, run.mod, title, labels != nil && len(places) == 0, m)
+		ids, err = run.shadowSend(ctx, title, labels != nil && len(places) == 0, m)
 	} else if labels != nil {
 		for _, p := range places {
 			id, err := n.QueueAt(ctx, p, m, ModuleOrigin(run.mod.Code))
@@ -422,35 +422,63 @@ func (run *moduleRun) msgDelete(ctx context.Context, args []json.RawMessage) (js
 	return ok(map[string]any{"deleted": done})
 }
 
-// shadowSend gives a module's message to every active admin privately,
-// headed with the module and where it would have gone.
-func (r *ModuleRuntime) shadowSend(ctx context.Context, mod InstalledModule, place string, noChats bool, m OutMessage) ([]int64, error) {
-	active, yes := StatusActive, true
-	admins, _, err := r.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
-	if err != nil {
-		return nil, err
-	}
-	var sent []int64
-	for _, u := range admins {
-		loc := u.Locale
+// shadowSend gives a module's message, headed with the module and where it
+// would have gone, to the chats, topics and people carrying the module's
+// shadow labels, or, when it has none, to every active admin privately.
+func (run *moduleRun) shadowSend(ctx context.Context, place string, noChats bool, m OutMessage) ([]int64, error) {
+	r, mod := run.rt, run.mod
+	head := func(loc string) OutMessage {
 		if loc == "" && r.DefaultLocale != nil {
 			loc = r.DefaultLocale(ctx)
 		}
-		head := "[" + mod.Code + " → " + place + "]"
+		h := "[" + mod.Code + " → " + place + "]"
 		if r.I18n != nil {
 			name := moduleName(mod.Manifest.Name, loc, mod.Code)
 			key := "bot.modules.shadow"
 			if noChats {
 				key = "bot.modules.shadowNoChats"
 			}
-			head = r.I18n.T(loc, key, map[string]any{"Module": name, "Place": place}, nil)
+			h = r.I18n.T(loc, key, map[string]any{"Module": name, "Place": place}, nil)
 		}
 		out := m
-		out.Text = head + "\n\n" + m.Text
+		out.Text = h + "\n\n" + m.Text
 		if utf8.RuneCountInString(out.Text) > 4096 {
 			out.Text = string([]rune(out.Text)[:4095]) + "…"
 		}
-		id, err := r.Notifier.SendToUserID(ctx, u.ID, out, ModuleOrigin(mod.Code))
+		return out
+	}
+	var sent []int64
+	if len(mod.ShadowLabels) > 0 {
+		places, err := r.Notifier.LabelPlaces(ctx, mod.ShadowLabels)
+		if err != nil {
+			return nil, err
+		}
+		if len(places) == 0 {
+			run.log("warn", "the shadow-mode labels reach no chat, topic or person: the message goes nowhere",
+				map[string]any{"shadowLabels": mod.ShadowLabels})
+		}
+		for _, p := range places {
+			loc := ""
+			if p.User != 0 {
+				if u, err := r.R.Users.Get(ctx, p.User); err == nil {
+					loc = u.Locale
+				}
+			}
+			id, err := r.Notifier.QueueAt(ctx, p, head(loc), ModuleOrigin(mod.Code))
+			if err != nil {
+				return sent, err
+			}
+			sent = append(sent, id)
+		}
+		return sent, nil
+	}
+	active, yes := StatusActive, true
+	admins, _, err := r.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range admins {
+		id, err := r.Notifier.SendToUserID(ctx, u.ID, head(u.Locale), ModuleOrigin(mod.Code))
 		if err != nil {
 			return sent, err
 		}

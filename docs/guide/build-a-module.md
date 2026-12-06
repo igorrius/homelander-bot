@@ -194,6 +194,8 @@ Open **Settings → Modules → Modules built by AI agents → Open** ([the modu
    latitude and longitude (any online map shows them for a point you click), the time, the language.
 2. A new module starts in **Shadow mode**: its messages come to admins privately in the bot, headed with
    the chat they would have gone to. Everything else (data, schedules) works for real.
+   To spare the other admins, pick a label under **Who gets the messages in shadow mode** (say, one
+   given only to you): then only its chats and people get them.
    On a schedule, **Run now** runs it at once, so you need not wait for the time.
 3. When the messages look right, switch **Shadow mode** off. From then on it posts to the chat.
 

@@ -10,7 +10,7 @@ import { renderApp } from '../../test/render'
 function installed(over: Partial<InstalledModule> = {}): InstalledModule {
   return {
     code: 'power', version: '1.1.0', name: { uk: 'Світло', en: 'Power' }, description: { uk: 'Журнал відключень' }, enabled: true,
-    shadow: true, failures: 0, pausedAt: null, pauseReason: '', installedBy: null, installedAt: '2026-12-04T10:00:00Z',
+    shadow: true, shadowLabels: [], failures: 0, pausedAt: null, pauseReason: '', installedBy: null, installedAt: '2026-12-04T10:00:00Z',
     updatedAt: '2026-12-04T10:00:00Z', ...over,
   }
 }
@@ -113,6 +113,29 @@ describe('InstalledModulePage', () => {
     const { user } = renderApp('/admin/modules/installed/power')
     await user.click(await screen.findByLabelText(uk.admin.installed.shadowLabel, { exact: false }))
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power')[0]?.body).toEqual({ shadow: false }))
+  })
+
+  it('chooses who gets the messages in shadow mode by labels', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/labels': { body: [{ id: 3, name: 'розробка', description: '', targets: [], users: [], usedByApplications: false }] },
+      'GET /admin/chats': { body: [] },
+      'GET /admin/installed-modules/power': { body: view() },
+      'PUT /admin/installed-modules/power': { body: view({ shadowLabels: [3] }) },
+    })
+    const { user } = renderApp('/admin/modules/installed/power')
+    const picker = await screen.findByLabelText(uk.admin.installed.shadowTo, { selector: 'input' })
+    expect(picker).toHaveAttribute('placeholder', uk.admin.installed.shadowToAll)
+    await user.click(picker)
+    await user.click(await screen.findByRole('option', { name: 'розробка' }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power')[0]?.body).toEqual({ shadowLabels: [3] }))
+  })
+
+  it('hides the shadow recipients once shadow mode is off', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/installed-modules/power': { body: view({ shadow: false }) } })
+    renderApp('/admin/modules/installed/power')
+    await screen.findByLabelText(uk.admin.installed.shadowLabel, { exact: false })
+    expect(screen.queryByText(uk.admin.installed.shadowTo)).not.toBeInTheDocument()
   })
 
   it('runs a schedule now and says the messages come privately in shadow mode', async () => {

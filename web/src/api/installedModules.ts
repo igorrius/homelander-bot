@@ -11,6 +11,8 @@ export interface InstalledModule {
   enabled: boolean
   /** Its messages go to admins privately instead of the groups. */
   shadow: boolean
+  /** Who gets its shadow-mode messages: the chats and people carrying these labels; empty, every admin privately. */
+  shadowLabels: number[]
   failures: number
   pausedAt: string | null
   pauseReason: string
@@ -191,9 +193,9 @@ function useModuleChange<In>(code: string, path: string, method: string) {
   })
 }
 
-/** Turns a module on or off, switches shadow mode or resumes a paused module. */
+/** Turns a module on or off, switches shadow mode, chooses who gets its shadow-mode messages or resumes a paused module. */
 export const useSetInstalledModule = (code: string) =>
-  useModuleChange<{ enabled?: boolean; shadow?: boolean; resume?: boolean }>(code, '', 'PUT')
+  useModuleChange<{ enabled?: boolean; shadow?: boolean; shadowLabels?: number[]; resume?: boolean }>(code, '', 'PUT')
 
 /** Saves settings; a secret left empty keeps its saved value. */
 export const useSaveModuleSettings = (code: string) => useModuleChange<{ settings: Record<string, unknown> }>(code, '/settings', 'PUT')

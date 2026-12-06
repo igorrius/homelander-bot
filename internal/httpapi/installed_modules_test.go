@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -112,6 +113,22 @@ func TestAdminInstalledModules(t *testing.T) {
 	}
 	if r := e.do("PUT", base, map[string]any{}, tok, ""); r.Code != 400 {
 		t.Errorf("empty switch = %d", r.Code)
+	}
+	// Who gets its shadow-mode messages: the label's chats and people.
+	dev, err := e.api.Labels.Create(ctx, "dev", "", domain.Actor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r = e.do("PUT", base, map[string]any{"shadowLabels": []int64{dev.ID}}, tok, "")
+	if mod := r.json()["module"].(map[string]any); r.Code != 200 || fmt.Sprint(mod["shadowLabels"]) != fmt.Sprintf("[%d]", dev.ID) {
+		t.Errorf("shadow labels = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", base, map[string]any{"shadowLabels": []int64{dev.ID + 100}}, tok, ""); r.Code != 422 {
+		t.Errorf("unknown shadow label = %d", r.Code)
+	}
+	r = e.do("PUT", base, map[string]any{"shadowLabels": []int64{}}, tok, "")
+	if mod := r.json()["module"].(map[string]any); r.Code != 200 || fmt.Sprint(mod["shadowLabels"]) != "[]" {
+		t.Errorf("cleared shadow labels = %d %s", r.Code, r.Body)
 	}
 
 	logs, _ := items(t, e.do("GET", base+"/logs?limit=10", nil, tok, ""))
