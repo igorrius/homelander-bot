@@ -361,6 +361,8 @@ func TestProjectCSV(t *testing.T) {
 	e.must(err)
 	_, err = e.record(e.money, domain.ContributionInput{OtherName: "Sponsor", Amount: 1000000})
 	e.must(err)
+	_, err = e.record(e.money, domain.ContributionInput{OtherName: "=HYPERLINK(\"x\")", Amount: 100, Note: "@SUM(A1)"})
+	e.must(err)
 	e.mustAdd(e.money, "Camera; outdoor", 99900, receipt)
 
 	var buf bytes.Buffer
@@ -369,6 +371,10 @@ func TestProjectCSV(t *testing.T) {
 	if !strings.HasPrefix(out, "\ufeffЗбір;Джерело;") || !strings.Contains(out, "1250,50") || !strings.Contains(out, "Sponsor") ||
 		!strings.Contains(out, "Olena") || !strings.Contains(out, "thanks") {
 		t.Fatalf("uk contributions:\n%s", out)
+	}
+	// Text people typed never reaches a spreadsheet as a formula.
+	if !strings.Contains(out, `'=HYPERLINK`) || !strings.Contains(out, "'@SUM(A1)") {
+		t.Fatalf("formulas not guarded:\n%s", out)
 	}
 	buf.Reset()
 	e.must(e.svc.ExportCSV(ctx, e.pr.ID, domain.ExportExpenses, "en", &buf, e.money, act(e.money)))
