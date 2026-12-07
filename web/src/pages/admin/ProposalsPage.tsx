@@ -3,7 +3,9 @@ import { IconRobot } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { useSummary } from '../../api/admin'
 import { proposalPageSize, useProposals } from '../../api/proposals'
+import { CountBadge } from '../../components/CountBadge'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -15,12 +17,21 @@ export function ProposalsPage() {
   const [status, setStatus] = useState('pending')
   const [page, setPage] = useState(1)
   const list = useProposals(status, page)
+  const pending = useSummary().data?.pendingProposals ?? 0
   const pages = Math.max(1, Math.ceil((list.data?.total ?? 0) / proposalPageSize))
   return (
     <Stack>
       <PageHeader icon={IconRobot} title={t('admin.proposals.title')} description={t('admin.proposals.hint')} />
       <SegmentedControl w="fit-content" value={status} onChange={(v) => { setStatus(v); setPage(1) }}
-        data={[{ value: 'pending', label: t('admin.proposals.filter.pending') }, { value: '', label: t('admin.proposals.filter.all') }]} />
+        data={[{
+          value: 'pending',
+          label: (
+            <Group gap={6} wrap="nowrap" justify="center">
+              {t('admin.proposals.filter.pending')}
+              {pending > 0 && <CountBadge size="sm" color="yellow" variant="filled" n={pending} data-testid="proposals-pending-count" />}
+            </Group>
+          ),
+        }, { value: '', label: t('admin.proposals.filter.all') }]} />
       <Card p={0}>
         {list.isPending ? (
           <Loader m="md" size="sm" />

@@ -64,6 +64,18 @@ function ListTab({ active }: { active: boolean }) {
   )
 }
 
+/** The Active tab label, with how many penalties are in force now (page 1 of the list, shared with the tab). */
+function ActiveLabel() {
+  const { t } = useTranslation()
+  const n = usePenalties(true, 1).data?.total ?? 0
+  return (
+    <Group gap={6} wrap="nowrap">
+      {t('admin.penalties.tabs.active')}
+      {n > 0 && <CountBadge size="sm" variant="light" n={n} data-testid="penalties-active-count" />}
+    </Group>
+  )
+}
+
 /** The Appeals tab label, with how many wait for a decision. */
 function AppealsLabel() {
   const { t } = useTranslation()
@@ -94,7 +106,7 @@ export function PenaltiesPage() {
       <ModuleGate code="penalties">
         <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'active' }, { replace: true })} keepMounted={false}>
           <Tabs.List mb="lg">
-            <Tabs.Tab value="active" leftSection={<IconGavel size={16} />}>{t('admin.penalties.tabs.active')}</Tabs.Tab>
+            <Tabs.Tab value="active" leftSection={<IconGavel size={16} />}><ActiveLabel /></Tabs.Tab>
             <Tabs.Tab value="history" leftSection={<IconHistory size={16} />}>{t('admin.penalties.tabs.history')}</Tabs.Tab>
             <Tabs.Tab value="appeals" leftSection={<IconMessageReport size={16} />}><AppealsLabel /></Tabs.Tab>
             <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.penalties.settings.tab')}</Tabs.Tab>

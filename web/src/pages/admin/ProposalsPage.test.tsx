@@ -28,6 +28,7 @@ describe('Agents’ proposals', () => {
     expect(await screen.findByRole('link', { name: proposal.summary })).toHaveAttribute('href', '/admin/proposals/5')
     expect(screen.getByText('Claude')).toBeInTheDocument()
     expect(callsTo(calls, 'GET /admin/proposals')[0].query.get('status')).toBe('pending')
+    expect(await screen.findByTestId('proposals-pending-count')).toHaveTextContent('1')
   })
 
   it('applies what the admin saw and asks again when it changed', async () => {
