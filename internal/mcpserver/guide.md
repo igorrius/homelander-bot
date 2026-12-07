@@ -1,7 +1,9 @@
 # How to build the Homelander site
 
-Homelander shows every page of the site as **our header + your page in a sandboxed frame**: the
-home page at `/`, other pages at their own addresses (`/contacts`, `/rules`, …). You write the site
+Homelander shows every page of the site in a sandboxed frame: the home page at `/`, other pages at
+their own addresses (`/contacts`, `/rules`, …). By default it is **our header + your page below it**;
+the site may instead take **the whole window** without our header (the full layout, section 11), and
+then every page carries the account widget `<homelander-account>` in its place. You write the site
 as a set of files (a *version*); an admin previews the draft and publishes the whole site at once in
 the admin panel. You cannot publish: after `page_create_draft` or `page_update_draft`, give the admin the
 `admin_url` you got back and ask them to look.
@@ -33,8 +35,9 @@ img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-anc
 What that means:
 
 - The page has an opaque origin: **no cookies, no localStorage of the site, no session**. It cannot
-  call the admin API or the visitor's own API. Our header above the frame does login and language,
-  and tells the page whether a resident is logged in (section 3).
+  call the admin API or the visitor's own API. Our header above the frame (or, in the full layout,
+  the account widget in your page, section 11) does login and language, and the page learns whether
+  a resident is logged in (section 3).
 - **No external resources**: no CDNs, web fonts, analytics or images from other sites. Upload any
   library or font as a file of the version. Inline `<script>` and `<style>` are fine. A draft that
   loads a script, style, font, image or frame from another site is refused (`external_resource`,
@@ -224,6 +227,9 @@ so link there rather than rebuilding it.
 
 ## 4. Height: tell the header how tall the page is
 
+(Only in the default layout. In the full layout the frame is the whole window and your page scrolls
+inside it: skip this section, see section 11.)
+
 The frame does not grow by itself. Post your height to the parent on load and whenever it changes:
 
 ```html
@@ -247,8 +253,8 @@ default Ukrainian and English, but an admin may leave just one. Write your own t
 those languages, and only in those.
 
 The frame is opened with `?lang=<code>` (`uk`, `en`, …); when the visitor switches language in the
-header, the page receives a `homelander:lang` message instead of a reload. With one language there
-is no switcher and no message comes.
+header (or in the account widget, in the full layout), the page receives a `homelander:lang` message
+instead of a reload. With one language there is no switcher and no message comes.
 
 ```html
 <script>
@@ -384,3 +390,79 @@ fetch('/api/v1/public/data').then((r) => (r.ok ? r.json() : {})).then((items) =>
 ```
 
 `site_settings_get` shows the published site's fields, the saved values and exactly what pages read now.
+
+## 11. Full layout: the site takes the whole window
+
+By default our header sits above your page. To give the whole window to your design instead, set
+`layout` in `homelander.json` (section 10; `settings` may then be left out):
+
+```json
+{ "layout": "full" }
+```
+
+`"framed"` (or no `layout`) is the default. The layout is the whole site's: every page of the version
+gets it, and the admin sees it in the preview.
+
+What changes in the full layout:
+
+- **No header from us.** The frame is the whole window (`100dvh`) and your page scrolls inside it, like
+  an ordinary website: no `homelander:height` messages (they are ignored), and `height: 100vh` or a
+  sticky header of your own are fine.
+- **Every page must carry the account widget** `<homelander-account></homelander-account>`, usually in
+  your own header or menu: without our header it is how visitors log in, register, reach their
+  cabinet and switch language. A draft whose pages lack it is refused, naming them:
+  `validation failed: files: missing_account_widget (path=contacts.html,index.html)`. The credit
+  (section 8) is still required too.
+- Everything else stays: the sandbox (section 2), data and `homelander:data` (section 3), languages and
+  `homelander:lang` (section 5), links between pages with `target="_top"` (section 6).
+
+### The account widget
+
+Put the element where the account control belongs; Homelander's script fills it in once the page has
+loaded and keeps it current:
+
+| The visitor | The widget shows |
+|---|---|
+| a guest | **Register** and **Log in** (to `/register` and `/login`) |
+| signed in | **My cabinet** (to `/my`); an admin also gets **Admin panel** (to `/admin`) |
+| any, when the community uses two or more languages | a language select; choosing one switches the whole site and your page gets `homelander:lang` |
+
+The texts come in the visitor's language. The widget never shows the visitor's name and your page
+never learns who is looking (only `viewer` in `homelander:data`). Do not draw your own login or
+cabinet buttons instead of it; extra links to `/login` or `/register` elsewhere on the page (with
+`target="_top"`) are fine.
+
+Style it to fit your design with CSS custom properties on the element or any ancestor:
+
+| Property | What | Default |
+|---|---|---|
+| `--homelander-account-accent` | the main button's background (Log in, My cabinet) | `#1c7ed6` |
+| `--homelander-account-accent-text` | the main button's text | `#fff` |
+| `--homelander-account-text` | the other links' and the select's text | inherited |
+| `--homelander-account-border` | the outline of the other links and the select | `currentColor` |
+| `--homelander-account-radius` | corner radius | `999px` |
+| `--homelander-account-gap` | space between the items | `8px` |
+| `--homelander-account-font`, `--homelander-account-font-size` | font family and size | inherited, `14px` |
+
+For finer control use `::part()`: `login`, `register`, `cabinet`, `admin`, `language`. The element
+gets the attribute `data-ready` once it is filled in (it is empty for a moment before that), so you can
+reserve its space or fade it in. It may stand on a page more than once (for example in a desktop
+header and a mobile menu).
+
+```html
+<header class="top">
+  <a href="/" target="_top" class="brand">Our house</a>
+  <nav>
+    <a href="/contacts" target="_top">Contacts</a>
+    <homelander-account></homelander-account>
+  </nav>
+</header>
+<style>
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; }
+  homelander-account { --homelander-account-accent: #2f9e44; --homelander-account-radius: 8px; min-height: 34px; }
+  homelander-account::part(register) { border-style: dashed; }
+</style>
+```
+
+In the admin's preview the widget works too, but its links open the real login, registration or
+cabinet pages, leaving the preview.

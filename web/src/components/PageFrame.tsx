@@ -1,6 +1,10 @@
+import { Box, Button, Center, Loader, Stack, Text } from '@mantine/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useMe } from '../api/public'
 import { useMyData, type PublicItem } from '../api/publicData'
+import { setLocale, type Locale } from '../i18n'
+import { useLanguageName, useLanguages } from '../lib/languages'
 import { isOurPageUrl } from '../lib/pageUrl'
 
 /** The frame may run scripts and open links, never share our origin (no allow-same-origin). */
@@ -9,6 +13,13 @@ export const PAGE_SANDBOX =
 
 const MIN_HEIGHT = 100
 const MAX_HEIGHT = 20000
+
+/** How long a page may take to load at all, and how long after its load event its bridge may take to say ready. */
+export const LOAD_TIMEOUT_MS = 15_000
+export const READY_TIMEOUT_MS = 3_000
+
+/** Whether the framed page is still loading, showed up, or never did (an error answer, a page that hangs). */
+type Status = 'loading' | 'ready' | 'failed'
 
 /** The frame URL: the page, its first language and, for our pages, the nonce of this load. */
 function frameUrl(src: string, lang: string, nonce: string | null) {
@@ -23,7 +34,42 @@ function newNonce(): string {
 }
 
 /** The end of the MessageChannel the page's bridge script hands over with homelander:ready. */
-type Port = Pick<MessagePort, 'postMessage' | 'close'>
+type Port = Pick<MessagePort, 'postMessage' | 'close'> & { onmessage: MessagePort['onmessage'] }
+
+/**
+ * What the bridge needs to fill in <homelander-account>: whether someone is signed in (never who), the
+ * links' texts in the visitor's language, and the languages to switch between.
+ */
+export type AccountData = {
+  type: 'homelander:account'
+  signedIn: boolean
+  admin: boolean
+  lang: string
+  languages: { code: string; name: string }[]
+  labels: { login: string; register: string; cabinet: string; admin: string; language: string }
+}
+
+/** The homelander:account message for the current viewer and language; null while the viewer is not known. */
+function useAccountData(enabled: boolean, lang: string): AccountData | null {
+  const { t } = useTranslation()
+  const me = useMe()
+  const languages = useLanguages()
+  const languageName = useLanguageName()
+  const names = languages.map((code) => ({ code, name: languageName(code) }))
+  const key = JSON.stringify(names)
+  return useMemo(() => {
+    if (!enabled || me.isPending) return null
+    return {
+      type: 'homelander:account',
+      signedIn: Boolean(me.data),
+      admin: Boolean(me.data?.isAdmin),
+      lang,
+      languages: JSON.parse(key) as AccountData['languages'],
+      labels: { login: t('home.login'), register: t('home.register'), cabinet: t('home.cabinet'), admin: t('home.admin'),
+        language: t('language.label') },
+    }
+  }, [enabled, me.isPending, me.data, lang, key, t])
+}
 
 /** What the page learns about the viewer: residents data reaches it only through this message. */
 export type FrameData =
@@ -64,14 +110,29 @@ function useFrameData(enabled: boolean): FrameData | null {
  * elsewhere cannot receive data; besides, every load event of the frame drops the port, and only a ready
  * that comes after the latest load is taken.
  * When the viewer changes (logout, login, another user) the frame is reloaded with a new nonce.
+ *
+ * The frame stays hidden behind a loader until its page shows up: for our pages, until the bridge says
+ * ready (an error answer such as a 404 or 500 has no bridge, so it never does); for any other page, until
+ * its load event. A page that does not show up in time has failed: onFail is called (the home page then
+ * falls back to the built-in one), or without onFail the frame offers a reload.
+ *
+ * The bridge also fills in the page's <homelander-account> elements from a homelander:account message
+ * (AccountData) posted through the same port, and asks for a language with { type: 'homelander:set-lang',
+ * lang } through it; only a language the community uses is taken.
+ *
+ * fill: the frame takes the whole height of its parent and the page scrolls inside it (the full layout);
+ * height messages are then ignored.
  */
-export function PageFrame({ src, lang, title, pages, onNavigate }: {
+export function PageFrame({ src, lang, title, pages, onNavigate, onFail, fill = false }: {
   src: string
   lang: string
   title: string
   pages?: string[]
   onNavigate?: (path: string) => void
+  onFail?: () => void
+  fill?: boolean
 }) {
+  const { t } = useTranslation()
   const ref = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(600)
   // The language goes into the URL only when the frame (re)loads; later switches are posted.
@@ -89,17 +150,54 @@ export function PageFrame({ src, lang, title, pages, onNavigate }: {
   const nonce = ours ? loaded.nonce : null
   const url = frameUrl(loaded.src, loaded.lang, nonce)
   const posted = useRef(lang)
-  const nav = useRef({ pages, onNavigate })
+  const nav = useRef({ pages, onNavigate, onFail })
   useEffect(() => {
-    nav.current = { pages, onNavigate }
+    nav.current = { pages, onNavigate, onFail }
   })
+
+  // Shown once is shown for good: a reload for another viewer keeps the page on screen.
+  const [status, setStatus] = useState<{ src: string; attempt: number; value: Status }>({ src, attempt: 0, value: 'loading' })
+  const current: Status = status.src === loaded.src ? status.value : 'loading'
+  const statusRef = useRef(current)
+  useEffect(() => {
+    statusRef.current = current
+  }, [current])
+  const readyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const settle = useCallback((value: Status) => {
+    if (statusRef.current !== 'loading') return
+    clearTimeout(readyTimer.current)
+    statusRef.current = value
+    setStatus((s) => ({ ...s, src: loaded.src, value }))
+  }, [loaded.src])
+  useEffect(() => {
+    if (current !== 'loading') return
+    const timer = setTimeout(() => settle('failed'), LOAD_TIMEOUT_MS)
+    return () => {
+      clearTimeout(timer)
+      clearTimeout(readyTimer.current)
+    }
+  }, [current, settle, status.attempt])
+  useEffect(() => {
+    if (current === 'failed') nav.current.onFail?.()
+  }, [current])
 
   const data = useFrameData(ours)
   const dataRef = useRef(data)
+  const account = useAccountData(ours, lang)
+  const accountRef = useRef(account)
+  const languages = useLanguages()
+  const languagesRef = useRef(languages)
+  useEffect(() => {
+    languagesRef.current = languages
+  })
   // awaiting: the frame has loaded a document and no ready was taken since; only then is a ready taken.
   const link = useRef<{ port: Port | null; awaiting: boolean }>({ port: null, awaiting: false })
   const postData = useCallback(() => {
     const message = dataRef.current
+    if (message) link.current.port?.postMessage(message)
+  }, [])
+  const postAccount = useCallback(() => {
+    const message = accountRef.current
     if (message) link.current.port?.postMessage(message)
   }, [])
   const dropPort = useCallback(() => {
@@ -115,6 +213,10 @@ export function PageFrame({ src, lang, title, pages, onNavigate }: {
     dataRef.current = data
     postData()
   }, [data, postData])
+  useEffect(() => {
+    accountRef.current = account
+    postAccount()
+  }, [account, postAccount])
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -126,6 +228,14 @@ export function PageFrame({ src, lang, title, pages, onNavigate }: {
         if (!nonce || msg.nonce !== nonce || !port || !link.current.awaiting) return
         link.current.port = port
         link.current.awaiting = false
+        // The page's account widget asks for a language through its own port; nothing else is taken from it.
+        port.onmessage = (ev: MessageEvent) => {
+          const m = ev.data as { type?: unknown; lang?: unknown } | null
+          if (m?.type !== 'homelander:set-lang' || typeof m.lang !== 'string') return
+          if (languagesRef.current.includes(m.lang as Locale)) void setLocale(m.lang as Locale)
+        }
+        settle('ready')
+        postAccount()
         postData()
         return
       }
@@ -134,19 +244,33 @@ export function PageFrame({ src, lang, title, pages, onNavigate }: {
         if (typeof msg.path === 'string' && go && list?.includes(msg.path)) go(msg.path)
         return
       }
-      if (msg?.type !== 'homelander:height' || typeof msg.height !== 'number' || !Number.isFinite(msg.height)) return
+      if (fill || msg?.type !== 'homelander:height' || typeof msg.height !== 'number' || !Number.isFinite(msg.height)) return
       setHeight(Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, msg.height))))
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [nonce, postData, dropPort])
+  }, [nonce, postData, postAccount, dropPort, settle, fill])
 
   // Every load is a new document in the frame (ours, a reload, or wherever a link took it): the old port
   // goes, and only a ready that comes after this load is taken. The bridge posts ready a task after its
   // own load event, so it always comes after this one.
+  // Our page says ready a moment after its load; a load without a ready is an error answer. Any other page
+  // has no bridge, so its load is all there is.
   const onLoad = () => {
     dropPort()
     link.current.awaiting = true
+    if (statusRef.current !== 'loading') return
+    if (!nonce) {
+      settle('ready')
+      return
+    }
+    clearTimeout(readyTimer.current)
+    readyTimer.current = setTimeout(() => settle('failed'), READY_TIMEOUT_MS)
+  }
+
+  const retry = () => {
+    setStatus({ src: loaded.src, attempt: status.attempt + 1, value: 'loading' })
+    setLoaded((l) => ({ ...l, nonce: newNonce() }))
   }
 
   useEffect(() => {
@@ -157,14 +281,35 @@ export function PageFrame({ src, lang, title, pages, onNavigate }: {
     postData()
   }, [lang, postData])
 
+  if (current === 'failed') {
+    if (onFail) return null
+    return (
+      <Center py="xl" h={fill ? '100%' : undefined}>
+        <Stack align="center" gap="sm">
+          <Text c="dimmed">{t('home.pageFailed')}</Text>
+          <Button variant="light" onClick={retry}>
+            {t('home.pageReload')}
+          </Button>
+        </Stack>
+      </Center>
+    )
+  }
+  const loading = current === 'loading'
   return (
-    <iframe
-      ref={ref}
-      src={url}
-      title={title}
-      sandbox={PAGE_SANDBOX}
-      onLoad={onLoad}
-      style={{ width: '100%', border: 0, height, display: 'block' }}
-    />
+    <Box pos="relative" h={fill ? '100%' : undefined}>
+      {loading && (
+        <Center pos="absolute" top={0} left={0} right={0} bottom={fill ? 0 : undefined} py="xl" data-testid="page-loading">
+          <Loader />
+        </Center>
+      )}
+      <iframe
+        ref={ref}
+        src={url}
+        title={title}
+        sandbox={PAGE_SANDBOX}
+        onLoad={onLoad}
+        style={{ width: '100%', border: 0, height: fill ? '100%' : height, display: 'block', visibility: loading ? 'hidden' : 'visible' }}
+      />
+    </Box>
   )
 }

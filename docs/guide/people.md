@@ -15,7 +15,8 @@ phone in the bot → **Active**
    phone, name, their apartment and **I am** (owner, tenant, …), and agrees to the terms. The
    apartment is found by its number: typing "512" offers "Section 3 · apt 512", so there is no house
    to pick. Parking places, storage rooms and non-residential premises can be found the same way (see
-   [Housing stock](stock.md#registration)).
+   [Housing stock](stock.md#registration)). **Add another premise** lists more of them in the same
+   application, each with its own **I am**: an apartment, a parking place and a storage room, say.
 2. **Approve.** The application appears in **Applications** and on **Overview**, and the label chosen
    in **Notifications** gets a short notice (never the phone number). Open the person to correct the
    details, then **Approve** or **Reject**.

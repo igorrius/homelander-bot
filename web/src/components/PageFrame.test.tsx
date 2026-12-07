@@ -1,12 +1,13 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { callsTo, mockApi } from '../test/api'
 import { admin, publicRoutes, resident } from '../test/fixtures'
 import { renderWithProviders } from '../test/render'
+import { i18n } from '../i18n'
 import { useLogout } from '../api/public'
 import { isOurPageUrl } from '../lib/pageUrl'
 import { framedPage } from '../test/frame'
-import { PAGE_SANDBOX, PageFrame } from './PageFrame'
+import { LOAD_TIMEOUT_MS, PAGE_SANDBOX, PageFrame, READY_TIMEOUT_MS } from './PageFrame'
 
 const SANDBOX = 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation'
 
@@ -25,7 +26,11 @@ function send(source: MessageEventSource | null, data: unknown, ports: unknown[]
 
 /** A stand-in for the MessagePort the page's bridge script transfers with homelander:ready. */
 function fakePort() {
-  return { postMessage: vi.fn(), close: vi.fn() }
+  // data and account record the homelander:data and homelander:account messages apart.
+  const data = vi.fn()
+  const account = vi.fn()
+  const postMessage = vi.fn((m: { type?: string }) => (m.type === 'homelander:account' ? account(m) : data(m)))
+  return { postMessage, close: vi.fn(), data, account, onmessage: null as ((e: MessageEvent) => void) | null }
 }
 
 /** The nonce of the current frame load, from its URL. */
@@ -126,7 +131,7 @@ describe('PageFrame data', () => {
     const spy = vi.spyOn(frame().contentWindow as Window, 'postMessage')
     await settle()
     const port = ready()
-    await waitFor(() => expect(port.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'homelander:data', viewer: { signedIn: false }, items: null }))
+    await waitFor(() => expect(port.data).toHaveBeenCalledExactlyOnceWith({ type: 'homelander:data', viewer: { signedIn: false }, items: null }))
     expect(spy).not.toHaveBeenCalled()
     expect(callsTo(calls, 'GET /me/data')).toHaveLength(0)
   })
@@ -149,10 +154,10 @@ describe('PageFrame data', () => {
     const { rerender } = renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
     // Ready before the data is loaded: the message follows when it is.
     const port = ready()
-    await waitFor(() => expect(port.postMessage).toHaveBeenCalledWith(residentData))
-    expect(port.postMessage).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(port.data).toHaveBeenCalledWith(residentData))
+    expect(port.data).toHaveBeenCalledTimes(1)
     rerender(<PageFrame src="/site/index.html" lang="en" title="Page" />)
-    expect(port.postMessage).toHaveBeenCalledTimes(2)
+    expect(port.data).toHaveBeenCalledTimes(2)
   })
 
   it('stops posting after the frame navigates, until a new ready with the nonce', async () => {
@@ -160,23 +165,23 @@ describe('PageFrame data', () => {
     const { rerender } = renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
     await settle()
     const first = ready() // load, then ready: the order the bridge keeps
-    await waitFor(() => expect(first.postMessage).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(first.data).toHaveBeenCalledTimes(1))
     rerender(<PageFrame src="/site/index.html" lang="en" title="Page" />)
-    expect(first.postMessage).toHaveBeenCalledTimes(2)
+    expect(first.data).toHaveBeenCalledTimes(2)
     fireEvent.load(frame()) // another load: the frame went to another document
     expect(first.close).toHaveBeenCalled()
     rerender(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
-    expect(first.postMessage).toHaveBeenCalledTimes(2)
+    expect(first.data).toHaveBeenCalledTimes(2)
     // A foreign document cannot answer: it does not know the nonce.
     const foreign = ready({ nonce: null })
     rerender(<PageFrame src="/site/index.html" lang="en" title="Page" />)
     expect(foreign.postMessage).not.toHaveBeenCalled()
     // Our page loaded again (a reload) answers after its load and gets data again.
     const again = ready()
-    expect(again.postMessage).toHaveBeenCalledTimes(1)
+    expect(again.data).toHaveBeenCalledTimes(1)
     rerender(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
-    expect(again.postMessage).toHaveBeenCalledTimes(2)
-    expect(first.postMessage).toHaveBeenCalledTimes(2)
+    expect(again.data).toHaveBeenCalledTimes(2)
+    expect(first.data).toHaveBeenCalledTimes(2)
   })
 
   it('takes no ready that comes before the frame loads, and one ready per load', async () => {
@@ -191,12 +196,12 @@ describe('PageFrame data', () => {
     expect(early.postMessage).not.toHaveBeenCalled()
     // A ready after the latest load is taken.
     const late = ready({ load: false })
-    await waitFor(() => expect(late.postMessage).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(late.data).toHaveBeenCalledTimes(1))
     // A second ready without a new load is not.
     const extra = ready({ load: false })
     rerender(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
     expect(extra.postMessage).not.toHaveBeenCalled()
-    expect(late.postMessage).toHaveBeenCalledTimes(2)
+    expect(late.data).toHaveBeenCalledTimes(2)
   })
 
   it('tells an admin preview who is looking', async () => {
@@ -204,7 +209,7 @@ describe('PageFrame data', () => {
     renderWithProviders(<PageFrame src="/site/preview/tok/index.html" lang="uk" title="Page" />)
     await settle()
     const port = ready()
-    await waitFor(() => expect(port.postMessage).toHaveBeenCalledWith({ type: 'homelander:data', viewer: { signedIn: true, resident: false, admin: true }, items }))
+    await waitFor(() => expect(port.data).toHaveBeenCalledWith({ type: 'homelander:data', viewer: { signedIn: true, resident: false, admin: true }, items }))
   })
 
   it('never loads or posts data for a frame that is not one of our pages', async () => {
@@ -227,7 +232,7 @@ describe('PageFrame data', () => {
     renderWithProviders(<><PageFrame src="/site/index.html" lang="uk" title="Page" /><LogoutButton /></>)
     const first = nonce()
     const port = ready()
-    await waitFor(() => expect(port.postMessage).toHaveBeenCalledWith(residentData))
+    await waitFor(() => expect(port.data).toHaveBeenCalledWith(residentData))
     // Learning who is looking on the first load is not a change: no reload.
     expect(nonce()).toBe(first)
     fireEvent.click(screen.getByRole('button', { name: 'out' }))
@@ -237,8 +242,193 @@ describe('PageFrame data', () => {
     expect(callsTo(calls, 'POST /auth/logout')).toHaveLength(1)
     // The fresh page learns it is a guest now.
     const next = ready()
-    await waitFor(() => expect(next.postMessage).toHaveBeenCalledWith({ type: 'homelander:data', viewer: { signedIn: false }, items: null }))
-    expect(port.postMessage).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(next.data).toHaveBeenCalledWith({ type: 'homelander:data', viewer: { signedIn: false }, items: null }))
+    expect(port.data).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells the account widget of a guest what to show, in the visitor language', async () => {
+    mockApi(publicRoutes)
+    const { rerender } = renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
+    await settle()
+    const port = ready()
+    await waitFor(() => expect(port.account).toHaveBeenCalledOnce())
+    const sent = port.account.mock.calls[0][0]
+    expect(sent).toMatchObject({ type: 'homelander:account', signedIn: false, admin: false, lang: 'uk',
+      labels: { login: 'Увійти', register: 'Зареєструватися' } })
+    expect(sent.languages.map((l: { code: string }) => l.code)).toEqual(['uk', 'en'])
+    // Nothing names the viewer.
+    expect(JSON.stringify(sent)).not.toMatch(/firstName|lastName|phone|"id"/)
+    rerender(<PageFrame src="/site/index.html" lang="en" title="Page" />)
+    expect(port.account).toHaveBeenCalledTimes(2)
+    expect(port.account.mock.calls[1][0].lang).toBe('en')
+  })
+
+  it('tells the account widget an admin is signed in, without who', async () => {
+    mockApi({ ...publicRoutes, 'GET /me': { body: admin }, 'GET /me/data': { body: items } })
+    renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
+    await settle()
+    const port = ready()
+    await waitFor(() => expect(port.account).toHaveBeenCalledWith(expect.objectContaining({ signedIn: true, admin: true })))
+    expect(JSON.stringify(port.account.mock.calls)).not.toContain(admin.firstName)
+  })
+
+  it('switches to a language the community uses when the widget asks through its port', async () => {
+    mockApi(publicRoutes)
+    renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
+    await settle()
+    const port = ready()
+    await waitFor(() => expect(port.onmessage).not.toBeNull())
+    act(() => {
+      port.onmessage?.(new MessageEvent('message', { data: { type: 'homelander:set-lang', lang: 'de' } }))
+    })
+    await settle()
+    expect(i18n.language).toBe('uk')
+    act(() => {
+      port.onmessage?.(new MessageEvent('message', { data: { type: 'homelander:set-lang', lang: 'en' } }))
+    })
+    await waitFor(() => expect(i18n.language).toBe('en'))
+    await act(() => i18n.changeLanguage('uk'))
+  })
+
+  it('fills its parent and ignores heights in the full layout', () => {
+    renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" fill />)
+    expect(frame().style.height).toBe('100%')
+    send(frame().contentWindow, { type: 'homelander:height', height: 900 })
+    expect(frame().style.height).toBe('100%')
+  })
+
+  it('stays hidden behind a loader until its page says ready', () => {
+    renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
+    expect(frame().style.visibility).toBe('hidden')
+    expect(screen.getByTestId('page-loading')).toBeInTheDocument()
+    fireEvent.load(frame())
+    expect(frame().style.visibility).toBe('hidden')
+    ready({ load: false })
+    expect(frame().style.visibility).toBe('visible')
+    expect(screen.queryByTestId('page-loading')).not.toBeInTheDocument()
+  })
+
+  it('shows a page that is not ours once it loads', () => {
+    renderWithProviders(<PageFrame src="https://example.com/" lang="uk" title="Page" />)
+    expect(frame().style.visibility).toBe('hidden')
+    fireEvent.load(frame())
+    expect(frame().style.visibility).toBe('visible')
+  })
+
+  describe('a page that does not show up', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('fails when it loads without a ready (an error answer) and calls onFail', () => {
+      const onFail = vi.fn()
+      renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" onFail={onFail} />)
+      fireEvent.load(frame())
+      act(() => {
+        vi.advanceTimersByTime(READY_TIMEOUT_MS - 1)
+      })
+      expect(onFail).not.toHaveBeenCalled()
+      act(() => {
+        vi.advanceTimersByTime(1)
+      })
+      expect(onFail).toHaveBeenCalledOnce()
+      expect(screen.queryByTitle('Page')).not.toBeInTheDocument()
+    })
+
+    it('fails when it never loads and offers a reload without onFail', () => {
+      renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
+      const first = frame().getAttribute('src')
+      act(() => {
+        vi.advanceTimersByTime(LOAD_TIMEOUT_MS)
+      })
+      expect(screen.queryByTitle('Page')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Оновити' }))
+      expect(frame().getAttribute('src')).not.toBe(first)
+      expect(frame().style.visibility).toBe('hidden')
+      ready()
+      expect(frame().style.visibility).toBe('visible')
+    })
+
+    it('does not fail once shown', () => {
+      const onFail = vi.fn()
+      renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" onFail={onFail} />)
+      ready()
+      act(() => {
+        vi.advanceTimersByTime(LOAD_TIMEOUT_MS * 2)
+      })
+      expect(onFail).not.toHaveBeenCalled()
+      expect(frame().style.visibility).toBe('visible')
+    })
+  })
+
+  it('stays hidden behind a loader until its page says ready', () => {
+    renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
+    expect(frame().style.visibility).toBe('hidden')
+    expect(screen.getByTestId('page-loading')).toBeInTheDocument()
+    fireEvent.load(frame())
+    expect(frame().style.visibility).toBe('hidden')
+    ready({ load: false })
+    expect(frame().style.visibility).toBe('visible')
+    expect(screen.queryByTestId('page-loading')).not.toBeInTheDocument()
+  })
+
+  it('shows a page that is not ours once it loads', () => {
+    renderWithProviders(<PageFrame src="https://example.com/" lang="uk" title="Page" />)
+    expect(frame().style.visibility).toBe('hidden')
+    fireEvent.load(frame())
+    expect(frame().style.visibility).toBe('visible')
+  })
+
+  describe('a page that does not show up', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('fails when it loads without a ready (an error answer) and calls onFail', () => {
+      const onFail = vi.fn()
+      renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" onFail={onFail} />)
+      fireEvent.load(frame())
+      act(() => {
+        vi.advanceTimersByTime(READY_TIMEOUT_MS - 1)
+      })
+      expect(onFail).not.toHaveBeenCalled()
+      act(() => {
+        vi.advanceTimersByTime(1)
+      })
+      expect(onFail).toHaveBeenCalledOnce()
+      expect(screen.queryByTitle('Page')).not.toBeInTheDocument()
+    })
+
+    it('fails when it never loads and offers a reload without onFail', () => {
+      renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
+      const first = frame().getAttribute('src')
+      act(() => {
+        vi.advanceTimersByTime(LOAD_TIMEOUT_MS)
+      })
+      expect(screen.queryByTitle('Page')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Оновити' }))
+      expect(frame().getAttribute('src')).not.toBe(first)
+      expect(frame().style.visibility).toBe('hidden')
+      ready()
+      expect(frame().style.visibility).toBe('visible')
+    })
+
+    it('does not fail once shown', () => {
+      const onFail = vi.fn()
+      renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" onFail={onFail} />)
+      ready()
+      act(() => {
+        vi.advanceTimersByTime(LOAD_TIMEOUT_MS * 2)
+      })
+      expect(onFail).not.toHaveBeenCalled()
+      expect(frame().style.visibility).toBe('visible')
+    })
   })
 
   it('knows our page URLs', () => {

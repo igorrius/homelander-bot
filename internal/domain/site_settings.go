@@ -31,9 +31,43 @@ const siteSettingsDescription = "The settings of the published site, as its home
 var siteSettingTypes = []string{SettingText, SettingTextarea, SettingLocalizedText, SettingNumber, SettingBool,
 	SettingSelect, SettingMultiselect, SettingTime, SettingTimeRange, SettingDate, SettingColor, SettingPeriod}
 
+// Site layouts: how the shell shows the site's pages.
+const (
+	// PageLayoutFramed: our header on top, the page in a frame below it (the default).
+	PageLayoutFramed = "framed"
+	// PageLayoutFull: the page takes the whole window, without our header; every
+	// page carries the account widget (AccountWidgetTag) instead.
+	PageLayoutFull = "full"
+)
+
 // SiteManifest is the content of SiteManifestFile.
 type SiteManifest struct {
+	// Layout is PageLayoutFramed or PageLayoutFull; empty is framed.
+	Layout   string               `json:"layout,omitempty"`
 	Settings ModuleSettingsSchema `json:"settings"`
+}
+
+// PageLayout is the manifest's layout, PageLayoutFramed when none is set.
+func (m SiteManifest) PageLayout() string {
+	if m.Layout == PageLayoutFull {
+		return PageLayoutFull
+	}
+	return PageLayoutFramed
+}
+
+// SiteLayout is the layout the files of a version ask for: the manifest's, or
+// PageLayoutFramed without one (or one that does not read, which the checks on
+// upload rule out).
+func SiteLayout(files []PageFile) string {
+	for _, f := range files {
+		if f.Path != SiteManifestFile {
+			continue
+		}
+		if m, err := ParseSiteManifest(f.Data); err == nil {
+			return m.PageLayout()
+		}
+	}
+	return PageLayoutFramed
 }
 
 // ParseSiteManifest reads and checks a SiteManifestFile.
@@ -45,6 +79,9 @@ func ParseSiteManifest(data []byte) (SiteManifest, error) {
 		return m, &ValidationError{Fields: map[string]string{"manifest": "invalid"}, Details: map[string]string{"path": SiteManifestFile}}
 	}
 	v := validation{}
+	if m.Layout != "" && m.Layout != PageLayoutFramed && m.Layout != PageLayoutFull {
+		v.add("layout", "invalid")
+	}
 	m.Settings.check(v)
 	for i, f := range m.Settings.Fields {
 		if !slices.Contains(siteSettingTypes, f.Type) {

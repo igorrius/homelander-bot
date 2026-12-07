@@ -43,6 +43,71 @@ func TestApplyCreatesPendingResident(t *testing.T) {
 	}
 }
 
+func TestApplySeveralPremisesEachWithItsStatus(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	sts, _ := e.r.Statuses.List(ctx, false)
+	tenant := sts[1]
+	shop := e.mkPremise(e.house.ID, "N-1", domain.PremiseNonresidential, nil)
+	parking := e.mkPremise(e.house.ID, "P-7", domain.PremiseParking, nil)
+	a := e.application("+380500000001")
+	a.PremiseID, a.StatusID = 0, 0
+	a.Premises = []domain.ApplicationPremise{
+		{PremiseID: e.apt(e.house, 3), StatusID: e.owner.ID},
+		{PremiseID: shop.ID, StatusID: tenant.ID},
+		{PremiseID: parking.ID, StatusID: e.owner.ID},
+	}
+	if err := e.users.Apply(ctx, a, public); err != nil {
+		t.Fatal(err)
+	}
+	u, err := e.r.Users.GetByPhone(ctx, "+380500000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, _ := e.r.Residencies.ListByUser(ctx, u.ID)
+	got := map[int64]int64{}
+	for _, r := range res {
+		got[r.PremiseID] = r.StatusID
+	}
+	want := map[int64]int64{e.apt(e.house, 3): e.owner.ID, shop.ID: tenant.ID, parking.ID: e.owner.ID}
+	if len(res) != 3 || got[e.apt(e.house, 3)] != want[e.apt(e.house, 3)] || got[shop.ID] != tenant.ID || got[parking.ID] != e.owner.ID {
+		t.Errorf("residencies = %+v", res)
+	}
+	if u.Status != domain.StatusPendingApproval || e.auditCount(domain.ActUserApplied) != 1 {
+		t.Errorf("user = %+v", u)
+	}
+}
+
+func TestApplySeveralPremisesValidation(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	tech := e.mkPremise(e.house.ID, "T-1", domain.PremiseTechnical, nil)
+	apt := e.apt(e.house, 3)
+	ok := domain.ApplicationPremise{PremiseID: apt, StatusID: e.owner.ID}
+	many := make([]domain.ApplicationPremise, domain.MaxApplicationPremises+1)
+	for i := range many {
+		many[i] = domain.ApplicationPremise{PremiseID: e.apt(e.house, 1), StatusID: e.owner.ID}
+	}
+	cases := []struct {
+		list []domain.ApplicationPremise
+		want map[string]string
+	}{
+		{[]domain.ApplicationPremise{ok, ok}, map[string]string{"premises.1.premiseId": "duplicate"}},
+		{[]domain.ApplicationPremise{ok, {PremiseID: tech.ID, StatusID: e.owner.ID}}, map[string]string{"premises.1.premiseId": "invalid"}},
+		{[]domain.ApplicationPremise{ok, {PremiseID: e.apt(e.house, 4), StatusID: 999}}, map[string]string{"premises.1.statusId": "invalid"}},
+		{[]domain.ApplicationPremise{{PremiseID: 999, StatusID: e.owner.ID}}, map[string]string{"premises.0.premiseId": "invalid"}},
+		{many, map[string]string{"premises": "invalid"}},
+	}
+	for i, c := range cases {
+		a := e.application("+380500000001")
+		a.Premises = c.list
+		wantFields(t, e.users.Apply(ctx, a, domain.Actor{IP: "10.2.0." + string(rune('0'+i))}), c.want)
+	}
+	if _, err := e.r.Users.GetByPhone(ctx, "+380500000001"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("an invalid application created a user: %v", err)
+	}
+}
+
 func TestApplyValidation(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

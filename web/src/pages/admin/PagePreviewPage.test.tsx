@@ -52,6 +52,20 @@ describe('PagePreviewPage', () => {
     await waitFor(() => expect(framedPage(frame)).toBe('/site/preview/tok8/index.html?lang=uk'))
   })
 
+  it('shows the header above a framed draft, and only the page for the full layout', async () => {
+    mockApi(routes)
+    const { unmount } = renderApp('/admin/pages/8')
+    let frame = await previewFrame()
+    expect(screen.getByTestId('site-header-name')).toBeInTheDocument()
+    expect(frame.style.height).not.toBe('100%')
+    unmount()
+    mockApi({ ...routes, 'POST /admin/pages/8/preview': { body: { url: '/site/preview/tok8/index.html', layout: 'full' } } })
+    renderApp('/admin/pages/8')
+    frame = await previewFrame()
+    expect(frame.style.height).toBe('100%')
+    expect(screen.queryByTestId('site-header-name')).not.toBeInTheDocument()
+  })
+
   it('follows a link inside the draft to another of its pages', async () => {
     mockApi(routes)
     renderApp('/admin/pages/8')

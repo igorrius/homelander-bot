@@ -155,7 +155,7 @@ func TestRegisteredStatusSeeded(t *testing.T) {
 		return found, n
 	}
 	s, n := count()
-	if n != 1 || s.Names["uk"] != "Зареєстрований" || s.Names["en"] != "Registered" || s.SortOrder != 3 {
+	if n != 1 || s.Names["uk"] != "Мешканець" || s.Names["en"] != "Resident" || s.SortOrder != 3 {
 		t.Fatalf("registered = %+v (%d)", s, n)
 	}
 	s.Names = domain.LocalizedText{"uk": "Прописаний", "en": "Registered"}
@@ -167,6 +167,49 @@ func TestRegisteredStatusSeeded(t *testing.T) {
 	}
 	if again, n := count(); n != 1 || again.Names["uk"] != "Прописаний" {
 		t.Fatalf("after re-seed = %+v (%d)", again, n)
+	}
+}
+
+func TestResidentStatusRename(t *testing.T) {
+	db := sqlitetest.New(t)
+	r := sqlite.Statuses{DB: db}
+	get := func() domain.ResidencyStatus {
+		all, err := r.List(ctx, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range all {
+			if s.Code == "registered" {
+				return s
+			}
+		}
+		t.Fatal("no registered status")
+		return domain.ResidencyStatus{}
+	}
+	rename := func() {
+		if _, err := db.Q(ctx).ExecContext(ctx, sqlite.ResidentStatusRename); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Seeded names, as before the rename: both change, other languages stay.
+	s := get()
+	s.Names = domain.LocalizedText{"uk": "Зареєстрований", "en": "Registered", "de": "Gemeldet"}
+	if err := r.Update(ctx, &s); err != nil {
+		t.Fatal(err)
+	}
+	rename()
+	if got := get().Names; got["uk"] != "Мешканець" || got["en"] != "Resident" || got["de"] != "Gemeldet" {
+		t.Fatalf("seeded names = %v", got)
+	}
+	// A name the admin changed stays; the untouched one still changes.
+	s = get()
+	s.Names = domain.LocalizedText{"uk": "Прописаний", "en": "Registered"}
+	if err := r.Update(ctx, &s); err != nil {
+		t.Fatal(err)
+	}
+	rename()
+	if got := get().Names; got["uk"] != "Прописаний" || got["en"] != "Resident" {
+		t.Fatalf("customised names = %v", got)
 	}
 }
 

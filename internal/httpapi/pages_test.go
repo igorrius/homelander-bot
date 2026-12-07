@@ -150,6 +150,30 @@ func TestSitePageURL(t *testing.T) {
 	}
 }
 
+func TestSitePageLayout(t *testing.T) {
+	e := newAPIEnv(t)
+	if got := e.do("GET", "/api/v1/site", nil, "", "").json()["pageLayout"]; got != domain.PageLayoutFramed {
+		t.Fatalf("nothing published: pageLayout = %v", got)
+	}
+	framed := e.draft(map[string]string{"index.html": "x"})
+	full := e.draft(map[string]string{"index.html": "<homelander-account></homelander-account>", domain.SiteManifestFile: `{"layout": "full"}`})
+	tok := e.login(e.mkUser("+380501110001", admin))
+	for v, want := range map[int64]string{framed.ID: domain.PageLayoutFramed, full.ID: domain.PageLayoutFull} {
+		r := e.do("POST", "/api/v1/admin/pages/"+itoa(v)+"/preview", nil, tok, "")
+		if r.Code != 200 || r.json()["layout"] != want {
+			t.Fatalf("preview %d = %d %v; want layout %s", v, r.Code, r.json(), want)
+		}
+	}
+	for v, want := range map[int64]string{framed.ID: domain.PageLayoutFramed, full.ID: domain.PageLayoutFull} {
+		if err := e.api.Pages.Publish(ctx, v, domain.Actor{}); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.do("GET", "/api/v1/site", nil, "", "").json()["pageLayout"]; got != want {
+			t.Fatalf("published %d: pageLayout = %v, want %s", v, got, want)
+		}
+	}
+}
+
 func zipOf(t *testing.T, files map[string]string) []byte {
 	t.Helper()
 	var buf bytes.Buffer

@@ -14,8 +14,9 @@ depends on what your community's admins turned on, so some sections may be missi
 You can close the login page to read the code: for 5 minutes it remembers that the code was sent.
 
 To join the community, open the registration link your admins shared (usually pinned in the chat)
-and fill in your phone, name, apartment and who you are there (owner, tenant, …). An admin checks
-the application. Once it is approved, open the bot, press **Start** and share your phone: the bot
+and fill in your phone, name, apartment and who you are there (owner, tenant, …). Have a parking
+place, a storage room or another apartment too? Press **Add another premise** and add each one with
+its own status. An admin checks the application. Once it is approved, open the bot, press **Start** and share your phone: the bot
 answers with a link that opens your cabinet.
 
 ## My home {#my-home}
