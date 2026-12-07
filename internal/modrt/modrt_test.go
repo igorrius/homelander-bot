@@ -292,3 +292,35 @@ func TestResultWithoutJSON(t *testing.T) {
 		t.Fatalf("got %s, %v", out, err)
 	}
 }
+
+func TestModulesHaveNoFilesystem(t *testing.T) {
+	// std and os are always there; the mounted directory never exists, so
+	// a module neither writes to the disk nor leaves files for another.
+	e := newEngine(t)
+	write := load(t, e, &recorder{}, `
+export function on_event() {
+  let f = null;
+  try { f = std.open("/left.txt", "w"); } catch (e) {}
+  if (f) { f.puts("left by a module"); f.close(); return "written"; }
+  return "refused";
+}`, Limits{})
+	out, err := write.Call(context.Background(), "on_event", nil)
+	if err != nil || string(out) != `"refused"` {
+		t.Fatalf("write: %s, %v", out, err)
+	}
+	read := load(t, e, &recorder{}, `
+export function on_event() {
+  let text = null, list = null;
+  try { text = std.loadFile("/left.txt"); } catch (e) {}
+  try { const [names] = os.readdir("/"); list = names.length; } catch (e) {}
+  return { text, list };
+}`, Limits{})
+	out, err = read.Call(context.Background(), "on_event", nil)
+	if err != nil || string(out) != `{"text":null,"list":0}` {
+		t.Fatalf("read: %s, %v", out, err)
+	}
+	entries, err := os.ReadDir(e.root)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("the engine's directory holds %v (%v)", entries, err)
+	}
+}
