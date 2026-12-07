@@ -63,6 +63,8 @@ import { UserCardPage } from './pages/admin/UserCardPage'
 import { UsersPage } from './pages/admin/UsersPage'
 import { PollPage } from './pages/admin/PollPage'
 import { PollsAdminPage } from './pages/admin/PollsAdminPage'
+import { QuestionnairePage } from './pages/admin/QuestionnairePage'
+import { QuestionnairesAdminPage } from './pages/admin/QuestionnairesAdminPage'
 import { PollPage as CabinetPollPage } from './pages/cabinet/PollPage'
 import { PollsPage as CabinetPollsPage } from './pages/cabinet/PollsPage'
 import { ProjectsPage } from './pages/cabinet/projects/ProjectsPage'
@@ -143,6 +145,9 @@ export default function App() {
           <Route path="modules/polls" element={<PollsAdminPage />} />
           <Route path="modules/polls/new" element={<PollPage />} />
           <Route path="modules/polls/:id" element={<PollPage />} />
+          <Route path="modules/questionnaires" element={<QuestionnairesAdminPage />} />
+          <Route path="modules/questionnaires/new" element={<QuestionnairePage />} />
+          <Route path="modules/questionnaires/:id" element={<QuestionnairePage />} />
           <Route path="modules/projects" element={<ProjectsAdminPage />} />
           <Route path="modules/projects/settings" element={<ProjectsSettings />} />
           <Route path="modules/projects/:id" element={<ProjectAdminPage />} />

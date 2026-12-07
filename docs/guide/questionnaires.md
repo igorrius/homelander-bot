@@ -1,0 +1,69 @@
+# Questionnaires
+
+The **Questionnaires** module collects structured answers from your community: a damage survey after
+a storm or an accident, meter readings, a parking census, a needs survey before a renovation. Unlike
+a [poll](polls.md), a questionnaire has many questions of different kinds, spread over pages, and some
+questions or pages appear only after a certain answer. Only registered residents answer. It is on by
+default; turn it off in **Settings → Modules**.
+
+## Building a form
+
+**Community → Questionnaires → New questionnaire**. Give it a **Title** and an optional
+**Introduction** (why you ask and what happens with the answers), then build the form on the
+**Form** tab:
+
+- **Pages.** Respondents see one page at a time with **Back** and **Next**. Each page has an
+  optional title and description. **Add page** adds one at the end; the arrows move it.
+- **Questions.** **Add question** offers these types:
+
+| Type | What the respondent does |
+|---|---|
+| **Yes / No** | Picks Yes or No. |
+| **One choice**, **Drop-down list** | Picks one of your options. |
+| **Several choices** | Ticks options, with optional **At least** / **At most**. |
+| **Short answer**, **Paragraph** | Types a line or a longer text. |
+| **Number** | Types a number within an optional minimum and maximum, with a unit (m², pcs). |
+| **Scale** | Picks a whole number, 1 to 5 by default (up to 10), with labels at both ends. |
+| **Date**, **Phone**, **E-mail** | Typed and checked; phones are stored in one format. |
+| **Photos and files** | Attaches photos or PDF files (up to 10). |
+| **Premise** | Nothing: it shows the premise the answer is about — number, entrance, floor — from the [housing stock](stock.md), so you never ask for them. |
+| **Consent checkbox** | Ticks a box, for example "I agree to an inspection". |
+| **Text block** | Nothing: a heading or an explanation between questions. |
+
+  Choice questions can add **"Other" with a text**. **Required** questions must be answered before
+  **Next**.
+- **Conditions.** **Show this question only if…** (and, from the second page on, **Show this page
+  only if…**) shows it only when an earlier answer *is*, *is not*, *is one of*, *is answered* or *is
+  empty*. For example, a page "Damaged windows" shown only when "Are the windows damaged?" is Yes.
+  Hidden questions are never required, and their answers are not kept.
+
+The **Preview** tab shows the form exactly as residents see it, with conditions working; nothing
+you type there is saved. **Save draft** keeps the questionnaire to finish later; a draft can be
+incomplete. **Publish** checks the form (every question has a title, choice questions have options)
+and opens it.
+
+## Who fills it in
+
+On the **Who and when** tab:
+
+| Choice | What one response stands for |
+|---|---|
+| **One response per premise** | Each premise in scope answers once. Any resident of the premise fills it in; a co-resident sees the same response and can complete or change it. |
+| **Every resident** | Each resident in scope answers for themselves. |
+| **People with labels** | Each person who carries one of the chosen [labels](chats.md#labels) answers for themselves. |
+
+The scope works as in polls: **Houses** and **Entrances** (either one; none: everyone),
+**Residency statuses** (none ticked: every status; a checked power of attorney counts as the owner's
+status) and, per premise, the **Premise types**. **Should answer now** says how many premises or
+people that is.
+
+**Answers can be changed until closing** lets a sent response be edited; off, a sent response is
+final. **Closes at** is optional: without it the questionnaire stays open until you close it.
+
+## While it runs
+
+An open questionnaire shows how many should answer, how many answered and how many started without
+sending. You can still change texts — titles, hints, option texts, the introduction — but not the
+questions, their order, options, limits or conditions: residents may already have answered them.
+**Close now** stops answers; **Cancel questionnaire** stops it with a reason. **Duplicate** makes a
+new draft with the same form and settings, for example to run the same survey next year.

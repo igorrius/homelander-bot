@@ -1,0 +1,106 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { AdminModule } from '../../api/types'
+import type { AdminQuestionnaire } from '../../api/questionnaires'
+import { i18n } from '../../i18n'
+import uk from '../../locales/uk.json'
+import { callsTo, mockApi } from '../../test/api'
+import { adminRoutes, labels } from '../../test/fixtures'
+import { currentLocation, renderApp } from '../../test/render'
+
+const module: AdminModule = {
+  code: 'questionnaires', nameKey: 'modules.questionnaires.name', descriptionKey: 'modules.questionnaires.description',
+  enabled: true, defaultEnabled: true, updatedAt: null, updatedBy: null,
+}
+
+function questionnaire(over: Partial<AdminQuestionnaire> = {}): AdminQuestionnaire {
+  return {
+    id: 7, title: 'Damage survey', description: '', audience: 'premise', houseIds: [], entranceIds: [], statusIds: [], premiseTypes: ['apartment'],
+    targetLabelIds: [], labelIds: [], allowEdit: true, resultsVisible: false, endsAt: null, state: 'draft', publishedAt: null, closedAt: null,
+    cancelReason: '', stats: { audience: 10, submitted: 0, drafts: 0 }, createdAt: '2026-12-07T10:00:00Z', updatedAt: '2026-12-07T10:00:00Z',
+    createdBy: { id: 1, name: 'Admin' }, updatedBy: null,
+    schema: { pages: [
+      { id: 'p1', title: 'Windows', questions: [
+        { id: 'q1', type: 'yes_no', title: 'Are the windows damaged?', required: true },
+        { id: 'q2', type: 'phone', title: 'Contact phone' },
+      ] },
+      { id: 'p2', title: 'Damaged windows', show: { question: 'q1', op: 'equals', values: ['yes'] }, questions: [
+        { id: 'q3', type: 'yes_no', title: 'Covered them yourself?' },
+      ] },
+    ] },
+    ...over,
+  }
+}
+
+const routes = {
+  ...adminRoutes,
+  'GET /admin/modules': { body: [module] },
+  'GET /admin/labels': { body: labels },
+  'GET /admin/questionnaires': { body: { items: [questionnaire({ state: 'open', stats: { audience: 10, submitted: 4, drafts: 1 } })], total: 1 } },
+  'GET /admin/questionnaires/7': { body: questionnaire() },
+}
+
+describe('Questionnaires in the admin panel', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+
+  it('lists questionnaires in the menu and opens one', async () => {
+    mockApi(routes)
+    const { user } = renderApp('/admin/modules/questionnaires')
+    const nav = await screen.findByRole('navigation')
+    expect(await within(nav).findByRole('link', { name: uk.admin.nav.questionnaires })).toHaveAttribute('href', '/admin/modules/questionnaires')
+    expect(await screen.findByText('Відповіли 4 з 10')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Damage survey' }))
+    await waitFor(() => expect(currentLocation()).toBe('/admin/modules/questionnaires/7'))
+  })
+
+  it('builds a form: adds a page and a choice question, saves the draft', async () => {
+    const { calls } = mockApi({ ...routes, 'POST /admin/questionnaires': { status: 201, body: questionnaire({ id: 9 }) },
+      'GET /admin/questionnaires/9': { body: questionnaire({ id: 9 }) } })
+    const { user } = renderApp('/admin/modules/questionnaires/new')
+    await user.type(await screen.findByLabelText(new RegExp(uk.admin.questionnaires.form.title)), 'Parking census')
+    await user.click(screen.getByRole('button', { name: uk.questionnaire.builder.addQuestion }))
+    await user.click(await screen.findByRole('menuitem', { name: uk.questionnaire.types.single }))
+    await user.type(screen.getByLabelText(uk.questionnaire.builder.question), 'Do you have a car?')
+    await user.type(screen.getByRole('textbox', { name: 'Варіант 1' }), 'One')
+    await user.type(screen.getByRole('textbox', { name: 'Варіант 2' }), 'Two')
+    await user.click(screen.getByRole('button', { name: uk.questionnaire.builder.addPage }))
+    await user.click(screen.getByRole('button', { name: uk.admin.questionnaires.form.saveDraft }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/questionnaires')).toHaveLength(1))
+    const body = callsTo(calls, 'POST /admin/questionnaires')[0].body as Record<string, unknown>
+    expect(body).toMatchObject({ title: 'Parking census', audience: 'premise', clearEnd: true, schema: { pages: [
+      { id: 'p1', questions: [{ id: 'q1', type: 'single', title: 'Do you have a car?', options: [{ id: 'o1', text: 'One' }, { id: 'o2', text: 'Two' }] }] },
+      { id: 'p2', questions: [] },
+    ] } })
+    await waitFor(() => expect(currentLocation()).toBe('/admin/modules/questionnaires/9'))
+  }, 20000)
+
+  it('previews the form with Back/Next, required answers and a conditional page', async () => {
+    mockApi(routes)
+    const { user } = renderApp('/admin/modules/questionnaires/7')
+    await user.click(await screen.findByRole('tab', { name: uk.admin.questionnaires.tabs.preview }))
+    // The windows page is hidden until windows are damaged: one page, so Send is on it.
+    const send = await screen.findByRole('button', { name: uk.admin.questionnaires.form.previewSubmit })
+    expect(screen.queryByText('Сторінка 1 з 2')).not.toBeInTheDocument()
+    await user.click(send)
+    expect(await screen.findByText(uk.validation.required)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: uk.questionnaire.fill.yes }))
+    expect(await screen.findByText('Сторінка 1 з 2')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.questionnaire.fill.next }))
+    expect(await screen.findByText('Covered them yourself?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.questionnaire.fill.back }))
+    expect(await screen.findByText('Are the windows damaged?')).toBeInTheDocument()
+  }, 20000)
+
+  it('shows server errors on the question they are about', async () => {
+    mockApi({ ...routes, 'POST /admin/questionnaires/7/publish': { status: 422,
+      body: { error: { code: 'validation', fields: { 'pages.0.questions.1.title': 'required' } } } } ,
+      'PATCH /admin/questionnaires/7': { body: questionnaire() } })
+    const { user } = renderApp('/admin/modules/questionnaires/7')
+    await user.click(await screen.findByRole('button', { name: uk.admin.questionnaires.form.publish }))
+    await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
+    expect(await screen.findByText(uk.admin.questionnaires.form.formErrors)).toBeInTheDocument()
+    expect(within(screen.getByTestId('question-q2')).getByText(uk.validation.required)).toBeInTheDocument()
+  }, 20000)
+})
