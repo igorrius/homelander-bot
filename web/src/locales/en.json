@@ -1432,7 +1432,8 @@
         "finished": "Finished",
         "form": "Form",
         "settings": "Who and when",
-        "preview": "Preview"
+        "preview": "Preview",
+        "results": "Answers"
       },
       "state": {
         "draft": "Draft",
@@ -1504,7 +1505,9 @@
         "save": "Save",
         "publish": "Publish",
         "publishConfirm": "Publish the questionnaire? After that only texts can change.",
-        "cancelledBecause": "Cancelled: {{reason}}"
+        "cancelledBecause": "Cancelled: {{reason}}",
+        "resultsVisible": "Show the summary to residents after closing",
+        "resultsVisibleHint": "Those who were to answer see counts and percentages per option and averages. Texts, phones, photos and single responses stay with admins."
       }
     },
     "stock": {
@@ -2631,7 +2634,8 @@
         "cancelled": "Questionnaire cancelled",
         "deleted": "Questionnaire deleted",
         "answered": "Questionnaire answered",
-        "answer_changed": "Questionnaire answer changed"
+        "answer_changed": "Questionnaire answer changed",
+        "exported": "Questionnaire answers downloaded"
       },
       "premise": {
         "created": "Premise created",
@@ -3051,7 +3055,8 @@
       "checkAnswers": "Check the marked answers.",
       "addFiles": "Add photos or PDF",
       "filesHint": "Up to {{n}} files: photos (JPEG, PNG, WebP) or PDF, up to 10 MB each.",
-      "removeFile": "Remove {{name}}"
+      "removeFile": "Remove {{name}}",
+      "results": "Results"
     }
   },
   "modules": {
@@ -3709,6 +3714,30 @@
       "conditionQuestion": "Question",
       "conditionOp": "Condition",
       "conditionValue": "Value"
+    },
+    "results": {
+      "title": "Results",
+      "summary": "Summary",
+      "responses": "Responses ({{count}})",
+      "answeredOf": "{{answered}} of {{shown}} who were shown the question answered",
+      "numbers": "Average {{avg}} · from {{min}} to {{max}}",
+      "noQuestions": "The questionnaire has no questions to sum up.",
+      "photosZip": "Photos (ZIP)",
+      "allStates": "All states",
+      "allEntrances": "All entrances",
+      "noRows": "No rows with these filters.",
+      "unit": "Who",
+      "where": "Where",
+      "stateTitle": "State",
+      "by": "Answered by",
+      "left": "no longer in the audience",
+      "state": {
+        "none": "No answer",
+        "draft": "Draft",
+        "submitted": "Sent"
+      },
+      "files": "Files: {{count}}",
+      "checked": "Agreed: {{count}}"
     }
   }
 }

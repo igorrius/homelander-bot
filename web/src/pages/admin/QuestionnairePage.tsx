@@ -1,6 +1,6 @@
 import { Alert, Button, Card, Checkbox, Group, Loader, Modal, MultiSelect, Radio, SimpleGrid, Stack, Switch, Tabs, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconClipboardList, IconCopy, IconEye, IconLayoutList, IconPlayerStop, IconSend, IconSettings, IconTrash, IconX } from '@tabler/icons-react'
+import { IconChartBar, IconClipboardList, IconCopy, IconEye, IconLayoutList, IconPlayerStop, IconSend, IconSettings, IconTrash, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
@@ -18,6 +18,7 @@ import { LabelMultiSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { QuestionnaireBuilder } from '../../components/questionnaire/QuestionnaireBuilder'
 import { QuestionnaireFill } from '../../components/questionnaire/QuestionnaireFill'
+import { QuestionnaireResults } from '../../components/questionnaire/QuestionnaireResults'
 import { fromDateTimeLocal, toDateTimeLocal } from '../../lib/datetimeLocal'
 import { useApiErrors } from '../../lib/errors'
 import { entranceLabel } from '../../lib/premises'
@@ -49,9 +50,10 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
   const [types, setTypes] = useState<string[]>(q?.premiseTypes ?? ['apartment', 'nonresidential'])
   const [targets, setTargets] = useState<number[]>(q?.targetLabelIds ?? [])
   const [allowEdit, setAllowEdit] = useState(q?.allowEdit ?? true)
+  const [resultsVisible, setResultsVisible] = useState(q?.resultsVisible ?? false)
   const [endsAt, setEndsAt] = useState(toDateTimeLocal(q?.endsAt ?? undefined))
   const [preview, setPreview] = useState<QAnswers>({})
-  const [tab, setTab] = useState<string | null>('form')
+  const [tab, setTab] = useState<string | null>(q && q.state !== 'draft' ? 'results' : 'form')
   const lastError = create.error ?? update.error ?? action.error ?? del.error
   const { message, fields } = useApiErrors(lastError)
   const busy = create.isPending || update.isPending || action.isPending || del.isPending
@@ -62,7 +64,7 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
 
   const input = (): QuestionnaireInput => {
     const end = fromDateTimeLocal(endsAt)
-    const base: QuestionnaireInput = { title: title.trim(), description: description.trim(), schema, allowEdit, ...(end ? { endsAt: end } : { clearEnd: true }) }
+    const base: QuestionnaireInput = { title: title.trim(), description: description.trim(), schema, allowEdit, resultsVisible, ...(end ? { endsAt: end } : { clearEnd: true }) }
     if (frozen) return base
     return {
       ...base, audience, houseIds: houseIds.map(Number), entranceIds: entranceIds.map(Number), statusIds: statusIds.map(Number),
@@ -100,10 +102,12 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
       </Card>
       <Tabs value={tab} onChange={setTab} keepMounted={false}>
         <Tabs.List mb="md">
+          {q && q.state !== 'draft' && <Tabs.Tab value="results" leftSection={<IconChartBar size={16} />}>{t('admin.questionnaires.tabs.results')}</Tabs.Tab>}
           <Tabs.Tab value="form" leftSection={<IconLayoutList size={16} />} color={hasErrors ? 'red' : undefined}>{t('admin.questionnaires.tabs.form')}</Tabs.Tab>
           <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.questionnaires.tabs.settings')}</Tabs.Tab>
           <Tabs.Tab value="preview" leftSection={<IconEye size={16} />}>{t('admin.questionnaires.tabs.preview')}</Tabs.Tab>
         </Tabs.List>
+        {q && q.state !== 'draft' && <Tabs.Panel value="results"><QuestionnaireResults q={q} /></Tabs.Panel>}
         <Tabs.Panel value="form">
           {frozen && <Alert color="blue" mb="md">{t('admin.questionnaires.form.frozen')}</Alert>}
           {editable
@@ -158,6 +162,8 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
               <Title order={3} size="h5" mt="xs">{t('admin.questionnaires.form.rules')}</Title>
               <Switch label={t('admin.questionnaires.form.allowEdit')} description={t('admin.questionnaires.form.allowEditHint')} checked={allowEdit}
                 disabled={!editable} onChange={(e) => setAllowEdit(e.currentTarget.checked)} />
+              <Switch label={t('admin.questionnaires.form.resultsVisible')} description={t('admin.questionnaires.form.resultsVisibleHint')} checked={resultsVisible}
+                disabled={!editable} onChange={(e) => setResultsVisible(e.currentTarget.checked)} />
               <DateTimeInput label={t('admin.questionnaires.form.endsAt')} description={t('admin.questionnaires.form.endsAtHint')} value={endsAt}
                 maw={280} onChange={setEndsAt} error={fields.endsAt} disabled={!editable} />
             </Stack>

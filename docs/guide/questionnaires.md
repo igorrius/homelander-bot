@@ -57,6 +57,10 @@ The scope works as in polls: **Houses** and **Entrances** (either one; none: eve
 status) and, per premise, the **Premise types**. **Should answer now** says how many premises or
 people that is.
 
+**Show the summary to residents after closing** lets those who were to answer see, once it closes,
+counts and percentages per option and the averages of numbers; texts, phones, photos and single
+responses stay with admins.
+
 **Answers can be changed until closing** lets a sent response be edited; off, a sent response is
 final. **Closes at** is optional: without it the questionnaire stays open until you close it.
 
@@ -69,3 +73,19 @@ sending. You can still change texts — titles, hints, option texts, the introdu
 questions, their order, options, limits or conditions: residents may already have answered them.
 **Close now** stops answers; **Cancel questionnaire** stops it with a reason. **Duplicate** makes a
 new draft with the same form and settings, for example to run the same survey next year.
+
+## Answers {#answers}
+
+The **Answers** tab of a published questionnaire has two views.
+
+- **Summary**: for each question, how many answered of those it was shown to (a question hidden by a
+  condition is not counted as unanswered), bars with counts and percentages for choices, the average,
+  lowest and highest number, and the texts people wrote.
+- **Responses**: a row per premise or person, also those who haven't answered, with its state (sent,
+  draft, no answer), who answered and when. Filter by state or entrance; a row opens the whole
+  response with its photos. A response of someone who moved out stays, marked as no longer in the
+  audience.
+
+**XLSX** and **CSV** download a row per premise or person with building, premise, type, entrance,
+floor, state and a column per question. **Photos (ZIP)** downloads the attached files, a folder per
+premise. Downloads have phones and texts in them and are recorded in the audit log.

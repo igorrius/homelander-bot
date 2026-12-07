@@ -187,6 +187,8 @@ const (
 	ActQuestionnaireAnswered = "questionnaire.answered"
 	// ActQuestionnaireAnswerChanged is a submitted response changed (details: unit).
 	ActQuestionnaireAnswerChanged = "questionnaire.answer_changed"
+	// ActQuestionnaireExported is responses downloaded (details: format, rows).
+	ActQuestionnaireExported = "questionnaire.exported"
 )
 
 // PollTarget is the audit target of a poll.

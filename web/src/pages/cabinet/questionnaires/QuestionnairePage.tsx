@@ -6,11 +6,12 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import {
-  questionnaireFileUrl, useAnswerQuestionnaire, useMyQuestionnaire, useUploadQuestionnaireFile,
+  questionnaireFileUrl, useAnswerQuestionnaire, useMyQuestionnaire, useQuestionnaireSummary, useUploadQuestionnaireFile,
   type CabinetQuestionnaire, type QAnswer, type QAnswers, type QFile, type QQuestion, type QUnit,
 } from '../../../api/questionnaires'
 import { BackLink } from '../../../components/BackLink'
 import { QuestionnaireFill } from '../../../components/questionnaire/QuestionnaireFill'
+import { QuestionnaireSummary } from '../../../components/questionnaire/QuestionnaireResults'
 import { errorText, fieldErrors } from '../../../lib/errors'
 import { formatDateTime } from '../../../lib/format'
 import { entranceLabel, premiseLabel } from '../../../lib/premises'
@@ -182,6 +183,19 @@ function UnitForm({ q, unit }: { q: CabinetQuestionnaire; unit: QUnit }) {
   )
 }
 
+/** The summary of a finished questionnaire that shows its results: counts and numbers, never others' texts. */
+function Summary({ id }: { id: number }) {
+  const { t } = useTranslation()
+  const s = useQuestionnaireSummary(id)
+  if (!s.data) return null
+  return (
+    <Stack gap="sm" data-testid="questionnaire-summary">
+      <Title order={2} size="h4">{t('cabinet.questionnaires.results')}</Title>
+      <QuestionnaireSummary summary={s.data.summary} />
+    </Stack>
+  )
+}
+
 /** One questionnaire in the cabinet: the form for each of the person's premises (or for the person). */
 export function QuestionnairePage() {
   const { t, i18n } = useTranslation()
@@ -212,6 +226,7 @@ export function QuestionnairePage() {
             data={data.units.map((u) => ({ value: u.unit, label: (label(u) ?? '') + (u.response?.state === 'submitted' ? ' ✓' : '') }))} />
         </Stack>
       )}
+      {data.state === 'closed' && data.resultsVisible && <Summary id={data.id} />}
       {unit && <UnitForm key={unit.unit} q={data} unit={unit} />}
     </Stack>
   )

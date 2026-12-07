@@ -15,7 +15,7 @@ const flat = (over: Partial<QUnit> = {}): QUnit => ({
 })
 
 const survey = (over: Partial<CabinetQuestionnaire> = {}): CabinetQuestionnaire => ({
-  id: 5, title: 'Damage survey', description: 'After the storm', audience: 'premise', allowEdit: true, endsAt: null,
+  id: 5, title: 'Damage survey', description: 'After the storm', audience: 'premise', allowEdit: true, resultsVisible: false, endsAt: null,
   state: 'open', closedAt: null, units: [flat()],
   schema: { pages: [{ id: 'p1', questions: [
     { id: 'premise', type: 'premise', title: '' },
@@ -61,5 +61,14 @@ describe('Cabinet questionnaires', () => {
     const { user } = renderApp('/my/questionnaires/5')
     await user.click(await screen.findByRole('button', { name: uk.cabinet.questionnaires.saveDraft }))
     await waitFor(() => expect(callsTo(calls, 'PUT /questionnaires/5/units/p3')[0]?.body).toEqual({ answers: {}, submit: false }))
+  })
+  it('shows the summary of a finished questionnaire that shows results', async () => {
+    const summary = [{ id: 'windows', title: 'Windows damaged?', type: 'yes_no', shown: 4, answered: 4, options: [{ id: 'yes', text: '', count: 3 }, { id: 'no', text: '', count: 1 }],
+      otherTexts: [], avg: null, min: null, max: null, texts: [], files: 0, checked: 0 }]
+    mockApi({ ...routes, 'GET /questionnaires/5': { body: survey({ state: 'closed', resultsVisible: true, closedAt: '2026-12-08T10:00:00Z' }) },
+      'GET /questionnaires/5/summary': { body: { summary } } })
+    renderApp('/my/questionnaires/5')
+    const box = await screen.findByTestId('questionnaire-summary')
+    expect(box).toHaveTextContent('3 · 75%')
   })
 })
