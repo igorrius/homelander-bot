@@ -1,4 +1,5 @@
-import { Alert, Anchor, Button, Checkbox, Loader, Paper, ScrollArea, Select, Stack, Text, TextInput, Title } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Button, Checkbox, Group, Loader, Paper, ScrollArea, Select, Stack, Text, TextInput, Title } from '@mantine/core'
+import { IconPlus, IconX } from '@tabler/icons-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
@@ -35,6 +36,16 @@ function tokenFromHash(hash: string): string | null {
   return v ? v : null
 }
 
+/** One premise row of the form; key keeps each picker's own state when a row above is removed. */
+interface PremiseRow {
+  key: number
+  premiseId: number | null
+  statusId: string | null
+}
+
+/** How many premises one application may list (the server's limit). */
+const maxPremises = 20
+
 const isTokenInvalid = (err: unknown) => err instanceof ApiError && err.code === 'token_invalid'
 
 function LinkExpired({ botUrl }: { botUrl: string }) {
@@ -69,8 +80,15 @@ export function RegisterPage() {
   const [ownPhone, setOwnPhone] = useState<string | null>(null)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
-  const [premiseId, setPremiseId] = useState<number | null>(null)
-  const [statusId, setStatusId] = useState<string | null>(null)
+  const [rows, setRows] = useState<PremiseRow[]>([{ key: 0, premiseId: null, statusId: null }])
+  const [nextKey, setNextKey] = useState(1)
+  const setRow = (key: number, patch: Partial<PremiseRow>) =>
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+  const addRow = () => {
+    setRows((rs) => [...rs, { key: nextKey, premiseId: null, statusId: null }])
+    setNextKey((k) => k + 1)
+  }
+  const removeRow = (key: number) => setRows((rs) => rs.filter((r) => r.key !== key))
   const [consent, setConsent] = useState(false)
   const [age, setAge] = useState(false)
   const terms = useRegistrationConsent(i18n.language)
@@ -91,8 +109,7 @@ export function RegisterPage() {
       phone: phone.trim(),
       firstName: firstName.trim(),
       lastName: lastName.trim(),
-      premiseId: premiseId ?? 0,
-      statusId: Number(statusId),
+      premises: rows.map((r) => ({ premiseId: r.premiseId ?? 0, statusId: Number(r.statusId) })),
       consent,
       ...(needed && terms.data?.documentId ? { consentDocumentId: terms.data.documentId } : {}),
       ...(minAge > 0 ? { ageConfirmed: age } : {}),
@@ -115,7 +132,10 @@ export function RegisterPage() {
     const { houses, statuses } = options.data
     if (houses.length === 0 || statuses.length === 0) return <Alert>{t('register.unavailable')}</Alert>
     if (register.isSuccess) return <Done botUrl={site.data?.botUrl ?? ''} />
-    const complete = phone.trim() && firstName.trim() && lastName.trim() && premiseId && statusId && consent && (minAge === 0 || age)
+    const chosen = rows.map((r) => r.premiseId)
+    const rowsComplete = rows.every((r, i) => r.premiseId && r.statusId && chosen.indexOf(r.premiseId) === i)
+    const complete = phone.trim() && firstName.trim() && lastName.trim() && rowsComplete && consent && (minAge === 0 || age)
+    const statusData = statuses.map((s) => ({ value: String(s.id), label: text(s.names) || s.code }))
     const onSubmit = (e: FormEvent) => {
       e.preventDefault()
       if (complete) submit()
@@ -132,11 +152,40 @@ export function RegisterPage() {
             onChange={(e) => setFirstName(e.currentTarget.value)} error={fields.firstName} />
           <TextInput label={t('register.lastName')} autoComplete="family-name" value={lastName}
             onChange={(e) => setLastName(e.currentTarget.value)} error={fields.lastName} />
-          <PremisePicker label={t('register.apartment')} placeholder={t('register.apartmentPlaceholder')}
-            description={t('register.apartmentHint')} value={premiseId} onChange={(id) => setPremiseId(id)}
-            search={searchPublicPremises} error={fields.premiseId} />
-          <Select label={t('register.status')} data={statuses.map((s) => ({ value: String(s.id), label: text(s.names) || s.code }))}
-            value={statusId} onChange={setStatusId} error={fields.statusId} allowDeselect={false} />
+          {rows.map((r, i) => {
+            const n = i + 1
+            // A premise already on an earlier row is flagged here, before the server would.
+            const repeated = r.premiseId !== null && chosen.indexOf(r.premiseId) !== i
+            return (
+              <Stack key={r.key} gap="xs">
+                <Group align="flex-end" gap="xs" wrap="nowrap">
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <PremisePicker label={i === 0 ? t('register.apartment') : t('register.premiseN', { n })}
+                      placeholder={t('register.apartmentPlaceholder')} description={i === 0 ? t('register.apartmentHint') : undefined}
+                      value={r.premiseId} onChange={(id) => setRow(r.key, { premiseId: id })} search={searchPublicPremises}
+                      error={repeated ? t('register.duplicatePremise') : (fields[`premises.${i}.premiseId`] ?? (i === 0 ? fields.premises : undefined))} />
+                  </div>
+                  {i > 0 && (
+                    <ActionIcon variant="subtle" color="gray" size="lg" mb={4} onClick={() => removeRow(r.key)}
+                      aria-label={t('register.removePremise', { n })}>
+                      <IconX size={18} />
+                    </ActionIcon>
+                  )}
+                </Group>
+                <Select label={i === 0 ? t('register.status') : t('register.statusN', { n })} data={statusData}
+                  value={r.statusId} onChange={(v) => setRow(r.key, { statusId: v })} error={fields[`premises.${i}.statusId`]}
+                  allowDeselect={false} />
+              </Stack>
+            )
+          })}
+          {rows.length < maxPremises && (
+            <Stack gap={4}>
+              <Button variant="light" leftSection={<IconPlus size={16} />} onClick={addRow} w="fit-content">
+                {t('register.addPremise')}
+              </Button>
+              <Text size="xs" c="dimmed">{t('register.addPremiseHint')}</Text>
+            </Stack>
+          )}
           {needed && terms.data?.html ? (
             <>
               <Text fw={500} size="sm">{t('register.consentTitle')}</Text>

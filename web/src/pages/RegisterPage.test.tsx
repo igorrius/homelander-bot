@@ -32,10 +32,39 @@ describe('RegisterPage', () => {
     await user.click(submit())
     expect(await screen.findByText(uk.register.doneTitle)).toBeInTheDocument()
     expect(callsTo(calls, 'POST /register').map((c) => c.body)).toEqual([
-      { phone: '+380500000002', firstName: 'Olena', lastName: 'Test', premiseId: 112, statusId: 1, consent: true, locale: 'uk' },
+      { phone: '+380500000002', firstName: 'Olena', lastName: 'Test', premises: [{ premiseId: 112, statusId: 1 }], consent: true, locale: 'uk' },
     ])
     expect(screen.getByRole('link', { name: uk.register.openBot })).toHaveAttribute('href', 'https://t.me/test_bot')
     expect(screen.getByTitle(uk.qr.title)).toBeInTheDocument()
+  })
+
+  it('sends several premises, each with its own status', async () => {
+    const { calls } = mockApi({ ...publicRoutes, 'POST /register': { status: 202, body: { status: 'received' } } })
+    const { user } = renderApp('/register')
+    await fillForm(user)
+    await user.click(screen.getByRole('button', { name: uk.register.addPremise }))
+    await pickPremise(user, 'Приміщення 2', 'п', 'Спільне · м/м П-1')
+    await choose(user, 'Я (приміщення 2)', 'Орендар')
+    await user.click(screen.getByRole('button', { name: uk.register.addPremise }))
+    await pickPremise(user, 'Приміщення 3', '120', 'House A · кв. 120')
+    await choose(user, 'Я (приміщення 3)', 'Власник')
+    await user.click(screen.getByRole('button', { name: 'Прибрати приміщення 3' }))
+    await user.click(submit())
+    expect(await screen.findByText(uk.register.doneTitle)).toBeInTheDocument()
+    expect(callsTo(calls, 'POST /register')[0]?.body).toMatchObject({
+      premises: [{ premiseId: 112, statusId: 1 }, { premiseId: 301, statusId: 2 }],
+    })
+  })
+
+  it('does not submit the same premise twice', async () => {
+    mockApi(publicRoutes)
+    const { user } = renderApp('/register')
+    await fillForm(user)
+    await user.click(screen.getByRole('button', { name: uk.register.addPremise }))
+    await pickPremise(user, 'Приміщення 2', '12', 'House A · кв. 12')
+    await choose(user, 'Я (приміщення 2)', 'Власник')
+    expect(screen.getByText(uk.register.duplicatePremise)).toBeInTheDocument()
+    expect(submit()).toBeDisabled()
   })
 
   it('finds premises by number with their house, without a house select', async () => {
@@ -68,7 +97,7 @@ describe('RegisterPage', () => {
   it('shows field errors from the server', async () => {
     mockApi({
       ...publicRoutes,
-      'POST /register': { status: 422, body: { error: { code: 'validation', fields: { phone: 'invalid', premiseId: 'taken' } } } },
+      'POST /register': { status: 422, body: { error: { code: 'validation', fields: { phone: 'invalid', 'premises.0.premiseId': 'taken' } } } },
     })
     const { user } = renderApp('/register')
     await fillForm(user)

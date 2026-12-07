@@ -67,8 +67,8 @@ export interface Application {
   phone: string
   firstName: string
   lastName: string
-  premiseId: number
-  statusId: number
+  /** The premises the person lives in or uses, each with how they are related to it. */
+  premises: { premiseId: number; statusId: number }[]
   consent: boolean
   /** The consent text the form showed. */
   consentDocumentId?: number
