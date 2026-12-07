@@ -98,6 +98,12 @@ func (r QuestionnaireFiles) UnitFiles(ctx context.Context, qid int64, unit domai
 	return f, err
 }
 
+// QuestionnaireFiles returns a questionnaire's live files, oldest first.
+func (r QuestionnaireFiles) QuestionnaireFiles(ctx context.Context, qid int64) ([]domain.QFile, error) {
+	f, _, err := r.files(ctx, `WHERE questionnaire_id = ? AND deleted_at IS NULL AND stored_name <> '' ORDER BY id`, qid)
+	return f, err
+}
+
 // MarkFileDeleted marks a file deleted; its row stays.
 func (r QuestionnaireFiles) MarkFileDeleted(ctx context.Context, id int64, at time.Time) error {
 	return affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE questionnaire_files SET deleted_at = ?, next_backup_at = NULL

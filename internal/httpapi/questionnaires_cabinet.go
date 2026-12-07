@@ -22,6 +22,7 @@ func registerQuestionnairesCabinet(h handlerCtx) {
 	m.Handle("GET /api/v1/questionnaires/{id}", RequireUser(http.HandlerFunc(h.myQuestionnaire)))
 	m.Handle("PUT /api/v1/questionnaires/{id}/units/{unit}", RequireUser(http.HandlerFunc(h.answerQuestionnaire)))
 	m.Handle("POST /api/v1/questionnaires/{id}/units/{unit}/files", RequireUser(http.HandlerFunc(h.uploadQuestionnaireFile)))
+	m.Handle("GET /api/v1/questionnaires/{id}/summary", RequireUser(http.HandlerFunc(h.questionnaireSummary)))
 	m.Handle("GET /api/v1/questionnaires/{id}/files/{name}", RequireUser(http.HandlerFunc(h.questionnaireFile)))
 }
 
@@ -61,10 +62,12 @@ type cabinetQuestionnaireDTO struct {
 	Schema      *domain.QSchema  `json:"schema,omitempty"` // only in the detail view
 	Audience    domain.QAudience `json:"audience"`
 	AllowEdit   bool             `json:"allowEdit"`
-	EndsAt      *time.Time       `json:"endsAt"`
-	State       domain.QState    `json:"state"`
-	ClosedAt    *time.Time       `json:"closedAt"`
-	Units       []qUnitDTO       `json:"units"`
+	// ResultsVisible: the summary is shown once the questionnaire is closed.
+	ResultsVisible bool          `json:"resultsVisible"`
+	EndsAt         *time.Time    `json:"endsAt"`
+	State          domain.QState `json:"state"`
+	ClosedAt       *time.Time    `json:"closedAt"`
+	Units          []qUnitDTO    `json:"units"`
 }
 
 func toQFile(f domain.QFile) qFileDTO {
@@ -95,7 +98,7 @@ func toQUnit(v domain.QUnitView) qUnitDTO {
 func toCabinetQuestionnaire(m domain.MyQuestionnaire, detail bool) cabinetQuestionnaireDTO {
 	q := m.Questionnaire
 	d := cabinetQuestionnaireDTO{ID: q.ID, Title: q.Title, Description: q.Description, Audience: q.Audience,
-		AllowEdit: q.AllowEdit, EndsAt: q.EndsAt, State: q.State, ClosedAt: q.ClosedAt, Units: []qUnitDTO{}}
+		AllowEdit: q.AllowEdit, ResultsVisible: q.ResultsVisible, EndsAt: q.EndsAt, State: q.State, ClosedAt: q.ClosedAt, Units: []qUnitDTO{}}
 	if detail {
 		s := q.Schema
 		if s.Pages == nil {

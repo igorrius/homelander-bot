@@ -76,6 +76,8 @@ after an emergency. The cabinet home shows the ones still waiting for your answe
   you, the people of your premises and the community's admins can open them.
 - After sending, **Change the answer** works until the questionnaire closes, if the questionnaire
   allows changes.
+- When a finished questionnaire shows its summary, it is above the form: counts, percentages and
+  averages, never other people's texts, phones or photos.
 
 ## Projects {#projects}
 

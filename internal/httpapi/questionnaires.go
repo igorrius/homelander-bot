@@ -21,6 +21,7 @@ func registerQuestionnairesAdmin(h handlerCtx, routes map[string]http.HandlerFun
 	routes["POST /api/v1/admin/questionnaires/{id}/close"] = h.questionnaireAction("close")
 	routes["POST /api/v1/admin/questionnaires/{id}/cancel"] = h.questionnaireAction("cancel")
 	routes["POST /api/v1/admin/questionnaires/{id}/duplicate"] = h.duplicateQuestionnaire
+	registerQuestionnaireResults(routes, h)
 }
 
 type questionnaireStatsDTO struct {
