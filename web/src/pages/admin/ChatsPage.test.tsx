@@ -33,6 +33,14 @@ describe('ChatsPage', () => {
     await waitFor(() => expect(callsTo(calls, 'POST /admin/chats/1/accept')).toHaveLength(1))
   })
 
+  it('counts new chats on the Chats tab', async () => {
+    mockApi({ ...routes(), 'GET /admin/summary': { body: { pendingApplications: 0, newChats: 2 } } })
+    renderApp('/admin/chats')
+    const badge = await screen.findByTestId('chats-new-count')
+    expect(badge).toHaveTextContent('2')
+    expect(screen.getByRole('tab', { name: new RegExp(uk.admin.chats.tabs.chats) })).toContainElement(badge)
+  })
+
   it('leaves a chat after confirmation', async () => {
     const { calls } = mockApi({ ...routes(), 'POST /admin/chats/2/leave': { status: 204 } })
     const { user } = renderApp('/admin/chats')

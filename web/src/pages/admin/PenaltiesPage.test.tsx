@@ -39,6 +39,24 @@ describe('PenaltiesPage', () => {
     await waitFor(() => expect(callsTo(calls, 'POST /admin/penalties/7/lift')).toHaveLength(1))
   })
 
+  it('counts active penalties on the Active tab', async () => {
+    mockApi({
+      ...adminRoutes, ...on,
+      'GET /admin/penalties': (req) => ({ body: req.query.get('active') === '1' ? { items: [penalty()], total: 3 } : { items: [penalty(), warned], total: 2 } }),
+    })
+    renderApp('/admin/modules/penalties')
+    const badge = await screen.findByTestId('penalties-active-count')
+    expect(badge).toHaveTextContent('3')
+    expect(screen.getByRole('tab', { name: /Активні/ })).toContainElement(badge)
+  })
+
+  it('shows no count on the Active tab when nothing is active', async () => {
+    mockApi({ ...adminRoutes, ...on, 'GET /admin/penalties': { body: { items: [], total: 0 } } })
+    renderApp('/admin/modules/penalties')
+    expect(await screen.findByText(uk.admin.penalties.empty.title)).toBeInTheDocument()
+    expect(screen.queryByTestId('penalties-active-count')).not.toBeInTheDocument()
+  })
+
   it('shows every state in the history', async () => {
     mockApi({ ...adminRoutes, ...on, 'GET /admin/penalties': { body: { items: [penalty(), warned], total: 2 } } })
     const { user } = renderApp('/admin/modules/penalties')
