@@ -68,10 +68,34 @@ var errPrivateAddress = errors.New("not a public address")
 // or to the server itself.
 var errNotLocal = errors.New("not a local address")
 
+// notPublic are ranges IsGlobalUnicast and IsPrivate let through that are
+// not the public internet: shared, reserved and special-purpose IPv4
+// (RFC 6890), and IPv6 ranges that carry an IPv4 address a gateway would
+// reach for us (NAT64, 6to4, Teredo, IPv4-compatible) or are only for
+// documentation.
+var notPublic = func() []netip.Prefix {
+	var out []netip.Prefix
+	for _, p := range []string{
+		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15",
+		"198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
+		"::/96", "64:ff9b::/96", "64:ff9b:1::/48", "2001::/32", "2001:db8::/32", "2002::/16", "100::/64",
+	} {
+		out = append(out, netip.MustParsePrefix(p))
+	}
+	return out
+}()
+
 func publicAddr(a netip.Addr) bool {
 	a = a.Unmap()
-	cgnat := netip.MustParsePrefix("100.64.0.0/10")
-	return a.IsGlobalUnicast() && !a.IsPrivate() && !cgnat.Contains(a)
+	if !a.IsGlobalUnicast() || a.IsPrivate() {
+		return false
+	}
+	for _, p := range notPublic {
+		if p.Contains(a) {
+			return false
+		}
+	}
+	return true
 }
 
 // moduleHTTPClient is the default client of http.fetch: direct (no proxy),
