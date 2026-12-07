@@ -2534,6 +2534,16 @@
         "vote_cast": "Vote in a poll",
         "vote_changed": "Vote changed in a poll"
       },
+      "questionnaire": {
+        "created": "Questionnaire created",
+        "updated": "Questionnaire changed",
+        "published": "Questionnaire published",
+        "closed": "Questionnaire closed",
+        "cancelled": "Questionnaire cancelled",
+        "deleted": "Questionnaire deleted",
+        "answered": "Questionnaire answered",
+        "answer_changed": "Questionnaire answer changed"
+      },
       "premise": {
         "created": "Premise created",
         "updated": "Premise changed",
@@ -2933,6 +2943,10 @@
     "polls": {
       "name": "Polls",
       "description": "Residents vote in the bot and the cabinet: only the people you choose vote, a flat can count as one vote, the chat gets a pinned announcement with the turnout, and the results at the end."
+    },
+    "questionnaires": {
+      "name": "Questionnaires",
+      "description": "Custom forms that premises or residents fill in: a form builder with pages, many question types and conditions; one response per premise, per resident or per labelled person; results for admins."
     },
     "property": {
       "name": "Property",

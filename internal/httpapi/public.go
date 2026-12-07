@@ -29,9 +29,11 @@ type API struct {
 	SimplePages  *domain.SimplePageService
 	Penalties    *domain.PenaltyService
 	Polls        *domain.PollService
-	Stock        *domain.StockService
-	Property     *domain.PropertyService
-	Projects     *domain.ProjectService
+	// Questionnaires are the questionnaires module; nil serves none of it.
+	Questionnaires *domain.QuestionnaireService
+	Stock          *domain.StockService
+	Property       *domain.PropertyService
+	Projects       *domain.ProjectService
 	// CommunityReports builds the register and coverage reports.
 	CommunityReports *domain.CommunityReportService
 	// ReportCards posts report cards to chats; nil answers try_later.

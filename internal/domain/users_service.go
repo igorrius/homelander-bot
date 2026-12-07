@@ -49,6 +49,8 @@ type Repos struct {
 	Pins PinRepo
 	// Polls are the polls module's polls, ballots and messages.
 	Polls PollRepo
+	// Questionnaires are the questionnaires module's forms and responses.
+	Questionnaires QuestionnaireRepo
 	// Property is the property module's owners, records and documents.
 	Property PropertyRepo
 	// Projects are the projects module's projects, stages and teams.

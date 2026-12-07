@@ -188,6 +188,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Locales: config.SupportedLocales, AllLocales: tr.Supported, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	polls := &domain.PollService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
+	questionnaires := &domain.QuestionnaireService{R: repos, Now: now, Modules: modules, Region: cfg.DefaultPhoneRegion}
 	documents := docstore.New(cfg.DocumentsDir)
 	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents, Limits: limits,
 		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(),
@@ -198,7 +199,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	projects := &domain.ProjectService{R: repos, Now: now, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: siteLocale,
 		Notifier: notifier, PublicURL: cfg.PublicURL.String(), Limits: limits, Store: documents}
-	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def()}
+	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), questionnaires.Def(), property.Def(), projects.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
@@ -389,7 +390,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		domain.InstalledModuleProposalKinds(moduleRuntime, tr), domain.LanguageProposalKinds(languages, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Stock: stock, Property: property, Projects: projects,
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Projects: projects,
 		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
@@ -450,6 +451,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go siteSettings.Run(ctx, func(err error) { log.Warn("site settings not refreshed", "err", err) })
 	go domain.NewFeedPinTimer(feed, log).Run(ctx)
 	go domain.NewPollTimer(polls, log).Run(ctx)
+	go domain.RunQuestionnaireTimer(ctx, questionnaires, log)
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
 	go leaveDue(ctx, chats, log)
 	if cfg.BackupDisabled {
