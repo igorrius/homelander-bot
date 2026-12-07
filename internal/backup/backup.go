@@ -84,7 +84,7 @@ func Check(ctx context.Context, path string) error {
 func Write(ctx context.Context, db *sql.DB, dir string, at time.Time, publicKey string) (File, error) {
 	var recipient age.Recipient
 	if publicKey != "" {
-		r, err := age.ParseX25519Recipient(publicKey)
+		r, err := age.ParseX25519Recipient(publicKey) //nolint:staticcheck // SA1019: admins hold X25519 keys; post-quantum keys are a separate change
 		if err != nil {
 			return File{}, fmt.Errorf("public key: %w", err)
 		}
@@ -198,7 +198,7 @@ func Decrypt(src, dst, identity string) error {
 // Keygen returns a new age key pair: the public key ("age1…") for the panel
 // and the private key ("AGE-SECRET-KEY-1…") for the owner to keep.
 func Keygen() (public, private string, err error) {
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateX25519Identity() //nolint:staticcheck // SA1019: the key format admins already use; post-quantum keys are a separate change
 	if err != nil {
 		return "", "", err
 	}

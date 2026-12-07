@@ -224,7 +224,7 @@ func TestDocumentBackupSkipsDeleted(t *testing.T) {
 // encryptTo writes body encrypted to pub at path.
 func encryptTo(t *testing.T, pub, path, body string) {
 	t.Helper()
-	r, _ := age.ParseX25519Recipient(pub)
+	r, _ := age.ParseX25519Recipient(pub) //nolint:staticcheck // SA1019: the key format the panel uses
 	var buf bytes.Buffer
 	w, _ := age.Encrypt(&buf, r)
 	_, _ = w.Write([]byte(body))

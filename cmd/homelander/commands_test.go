@@ -207,7 +207,7 @@ func TestRestoreDocumentsCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	f, _ := os.Create(filepath.Join(export, backup.DocumentBackupName(d)))
-	rcp, _ := age.ParseX25519Recipient(pub)
+	rcp, _ := age.ParseX25519Recipient(pub) //nolint:staticcheck // SA1019: the key format the panel uses
 	w, _ := age.Encrypt(f, rcp)
 	_, _ = w.Write([]byte(body))
 	_ = w.Close()
