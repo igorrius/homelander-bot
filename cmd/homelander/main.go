@@ -313,7 +313,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	renderer.Logo = catalog.SiteIconImage
 	communityReports := &domain.CommunityReportService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale}
 	reportCards := &domain.ReportCards{R: repos, Now: now, I18n: tr, Notifier: notifier, Draw: renderer, Polls: polls, Projects: projects,
-		Community: communityReports, Messengers: messengers, DefaultLocale: siteLocale, BotURL: bot.BotURL, LoginLink: auth.CreateLoginLink}
+		Community: communityReports, Questionnaires: questionnaires, Messengers: messengers, DefaultLocale: siteLocale, BotURL: bot.BotURL, LoginLink: auth.CreateLoginLink}
 	invites := &domain.InviteService{R: repos, Now: now, I18n: tr, Notifier: notifier, DefaultLocale: siteLocale, BotURL: bot.BotURL}
 	polls.ReportButtons, projects.ReportButtons = true, true
 	bot.HandleButtons("rep:", reportCards, "")
@@ -406,7 +406,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	httpapi.RegisterAdmin(server, api)
 	httpapi.RegisterOAuth(server, api)
 	httpapi.RegisterCabinet(server, api)
-	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports, DefaultLocale: siteLocale}
+	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports,
+		Questionnaires: questionnaires, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Modules: modules, Runtime: moduleRuntime,
 		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Penalties: penalties, Projects: projects, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,

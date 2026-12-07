@@ -260,7 +260,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `simple_page_list`, `simple_page_get`, `simple_page_list_versions` | читає прості сторінки (`/p/<slug>`), їхні редакції й чернетки |
 | `simple_page_create`, `simple_page_create_draft`, `simple_page_update_draft` | створює просту сторінку й пише її чернетки |
 | `report_guide` | як зробити власний звіт, плакат чи презентацію зі звітів, з обовʼязковим підписом (також ресурс `homelander://guide/report`) |
-| `report_list` | [звіти](guide/reports.md), які громада має зараз: опитування, проєкти, реєстр, охоплення, з рівнями й файлами |
+| `report_list` | [звіти](guide/reports.md), які громада має зараз: опитування, проєкти, анкети, реєстр, охоплення, з рівнями й файлами |
 | `report_data` | дані одного звіту як JSON на відкритому чи закритому рівні (лише приміщення, без імен і телефонів) |
 | `report_file` | власний PDF, картка PNG, SVG чи CSV звіту від Homelander |
 | `system_health` | як почувається сам Homelander, за його власними [метриками](configuration.md#metrics) за останні хвилини: типово лише те, що вирізняється (помилки, перезапуск, черга, що росте); з `metrics` (шаблони назв, як-от `homelander_outbox_*`) — їхні швидкості, квантилі й тренди |

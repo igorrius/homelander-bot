@@ -58,7 +58,7 @@ func parseReportCardOrigin(origin string) (ReportKind, int64, bool) {
 
 // cardKind says whether a report of the kind can go to chats.
 func cardKind(k ReportKind) bool {
-	return k == ReportPoll || k == ReportProject || k == ReportRegister || k == ReportCoverage
+	return k == ReportPoll || k == ReportProject || k == ReportQuestionnaire || k == ReportRegister || k == ReportCoverage
 }
 
 // ReportCards posts report cards to chats and answers the bot's report buttons.
@@ -71,6 +71,8 @@ type ReportCards struct {
 	Polls     *PollService
 	Projects  *ProjectService
 	Community *CommunityReportService
+	// Questionnaires builds the questionnaires' cards (nil: none).
+	Questionnaires *QuestionnaireService
 	// Messengers send the bot's private answers (the PDF, the confirm step) at once.
 	Messengers    Messengers
 	DefaultLocale func(ctx context.Context) string
@@ -97,6 +99,7 @@ type cardSubject struct {
 	title  string
 	poll   Poll
 	proj   Project
+	quest  Questionnaire
 }
 
 // subject checks that u may post the report and finds its labels: the poll's or the project's own, the picked
@@ -131,6 +134,24 @@ func (s *ReportCards) subject(ctx context.Context, kind ReportKind, id int64, pi
 			return sub, err
 		}
 		sub.proj, sub.labels, sub.title = p, p.LabelIDs, p.Title
+	case ReportQuestionnaire:
+		if s.Questionnaires == nil {
+			return sub, ErrNotFound
+		}
+		if !u.IsAdmin || u.Status != StatusActive {
+			return sub, ErrForbidden
+		}
+		q, err := s.Questionnaires.Get(ctx, id)
+		if err != nil {
+			return sub, err
+		}
+		switch q.State {
+		case QDraft:
+			return sub, ErrNotFound
+		case QCancelled:
+			return sub, ErrConflict
+		}
+		sub.quest, sub.labels, sub.title = q, q.LabelIDs, q.Title
 	case ReportRegister, ReportCoverage:
 		if !u.IsAdmin || u.Status != StatusActive {
 			return sub, ErrForbidden
@@ -170,6 +191,8 @@ func (s *ReportCards) build(ctx context.Context, sub cardSubject, level ReportLe
 		return s.Polls.Report(ctx, sub.poll, level, loc)
 	case ReportProject:
 		return s.Projects.BuildReport(ctx, sub.proj, level, loc)
+	case ReportQuestionnaire:
+		return s.Questionnaires.Report(ctx, sub.quest, level, loc)
 	}
 	return s.Community.Build(ctx, sub.kind, level, loc)
 }
@@ -293,6 +316,8 @@ func (s *ReportCards) auditTarget(kind ReportKind, id int64) string {
 		return PollTarget(id)
 	case ReportProject:
 		return ProjectTarget(id)
+	case ReportQuestionnaire:
+		return QuestionnaireTarget(id)
 	}
 	return "premises"
 }
@@ -364,7 +389,7 @@ func (s *ReportCards) botLink(payload string) string {
 }
 
 // cardEmoji marks a card's kind in its caption.
-var cardEmoji = map[ReportKind]string{ReportPoll: "📊", ReportProject: "🏗", ReportRegister: "📋", ReportCoverage: "🏠"}
+var cardEmoji = map[ReportKind]string{ReportPoll: "📊", ReportProject: "🏗", ReportQuestionnaire: "📝", ReportRegister: "📋", ReportCoverage: "🏠"}
 
 // captionTitle is the longest a title runs in a caption (Telegram allows 1024 characters in all).
 const captionTitle = 200
@@ -390,6 +415,8 @@ func (s *ReportCards) CardMessage(rep Report, loc string, id int64) OutMessage {
 		link, key = s.botLink("poll_"+strconv.FormatInt(id, 10)), "reports.card.button.poll"
 	case ReportProject:
 		link, key = s.botLink("project_"+strconv.FormatInt(id, 10)), "reports.card.button.project"
+	case ReportQuestionnaire:
+		link, key = s.botLink("q_"+strconv.FormatInt(id, 10)), "reports.card.button.questionnaire"
 	default:
 		link, key = s.botLink(homeStart), "reports.card.button.home"
 	}

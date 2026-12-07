@@ -13,6 +13,42 @@ import (
 func registerQuestionnaireResults(routes map[string]http.HandlerFunc, h handlerCtx) {
 	routes["GET /api/v1/admin/questionnaires/{id}/results"] = h.questionnaireResults
 	routes["GET /api/v1/admin/questionnaires/{id}/export/{format}"] = h.exportQuestionnaire
+	routes["GET /api/v1/admin/questionnaires/{id}/report/{format}"] = h.adminQuestionnaireReport
+}
+
+// adminQuestionnaireReport draws a questionnaire's report at either level for an admin; the closed level's downloads
+// (not the preview) go to the audit log.
+func (h handlerCtx) adminQuestionnaireReport(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	format := r.PathValue("format")
+	if _, ok := reportFormats[format]; !ok || h.api.Reports == nil {
+		h.fail(w, domain.ErrNotFound)
+		return
+	}
+	level, err := reportLevel(r)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	q, err := h.api.Questionnaires.Get(r.Context(), id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	rep, err := h.api.Questionnaires.Report(r.Context(), q, level, h.reportLocale(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var audit func() error
+	if format != "svg" {
+		audit = func() error { return h.api.Questionnaires.ReportExported(r.Context(), h.actor(r), id, level, format) }
+	}
+	h.writeReport(w, r, rep, format, "questionnaire-"+strconv.FormatInt(id, 10)+"-report-"+string(level), audit)
 }
 
 type qOptionCountDTO struct {

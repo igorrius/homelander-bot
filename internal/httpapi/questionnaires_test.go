@@ -2,7 +2,10 @@ package httpapi_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
 func TestQuestionnaireAdminFlow(t *testing.T) {
@@ -47,6 +50,18 @@ func TestQuestionnaireAdminFlow(t *testing.T) {
 	}
 	if r := e.do("POST", path+"/duplicate", nil, tok, ""); r.Code != 201 || r.json()["state"] != "draft" {
 		t.Fatalf("duplicate = %d %s", r.Code, r.Body)
+	}
+	// The report: drawn at both levels; a closed-level download is audited.
+	for _, c := range []struct{ path, start string }{{"svg", "<svg"}, {"pdf?level=closed", "%PDF"}, {"csv?level=closed", "\ufeff"}} {
+		if r := e.do("GET", path+"/report/"+c.path, nil, tok, ""); r.Code != 200 || !strings.HasPrefix(r.Body.String(), c.start) {
+			t.Fatalf("report %s = %d %.40q", c.path, r.Code, r.Body.String())
+		}
+	}
+	if r := e.do("GET", path+"/report/csv?level=open", nil, tok, ""); r.Code != 409 {
+		t.Fatalf("open csv = %d %s", r.Code, r.Body)
+	}
+	if got, _, err := e.r.Audit.List(ctx, domain.AuditFilter{Target: domain.QuestionnaireTarget(id), Actions: []string{domain.ActReportExported}, Limit: 50}); err != nil || len(got) != 2 {
+		t.Fatalf("report audits = %v %v", got, err)
 	}
 	if r := e.do("POST", path+"/close", nil, tok, ""); r.Code != 200 || r.json()["state"] != "closed" {
 		t.Fatalf("close = %d %s", r.Code, r.Body)
