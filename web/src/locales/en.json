@@ -21,7 +21,9 @@
     "logout": "Log out",
     "admin": "Admin panel",
     "apartment": "{{house}}, apt {{n}}",
-    "cabinet": "My cabinet"
+    "cabinet": "My cabinet",
+    "pageFailed": "This page did not load.",
+    "pageReload": "Reload"
   },
   "register": {
     "title": "Registration application",

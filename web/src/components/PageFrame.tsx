@@ -1,4 +1,6 @@
+import { Box, Button, Center, Loader, Stack, Text } from '@mantine/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useMe } from '../api/public'
 import { useMyData, type PublicItem } from '../api/publicData'
 import { isOurPageUrl } from '../lib/pageUrl'
@@ -9,6 +11,13 @@ export const PAGE_SANDBOX =
 
 const MIN_HEIGHT = 100
 const MAX_HEIGHT = 20000
+
+/** How long a page may take to load at all, and how long after its load event its bridge may take to say ready. */
+export const LOAD_TIMEOUT_MS = 15_000
+export const READY_TIMEOUT_MS = 3_000
+
+/** Whether the framed page is still loading, showed up, or never did (an error answer, a page that hangs). */
+type Status = 'loading' | 'ready' | 'failed'
 
 /** The frame URL: the page, its first language and, for our pages, the nonce of this load. */
 function frameUrl(src: string, lang: string, nonce: string | null) {
@@ -64,14 +73,21 @@ function useFrameData(enabled: boolean): FrameData | null {
  * elsewhere cannot receive data; besides, every load event of the frame drops the port, and only a ready
  * that comes after the latest load is taken.
  * When the viewer changes (logout, login, another user) the frame is reloaded with a new nonce.
+ *
+ * The frame stays hidden behind a loader until its page shows up: for our pages, until the bridge says
+ * ready (an error answer such as a 404 or 500 has no bridge, so it never does); for any other page, until
+ * its load event. A page that does not show up in time has failed: onFail is called (the home page then
+ * falls back to the built-in one), or without onFail the frame offers a reload.
  */
-export function PageFrame({ src, lang, title, pages, onNavigate }: {
+export function PageFrame({ src, lang, title, pages, onNavigate, onFail }: {
   src: string
   lang: string
   title: string
   pages?: string[]
   onNavigate?: (path: string) => void
+  onFail?: () => void
 }) {
+  const { t } = useTranslation()
   const ref = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(600)
   // The language goes into the URL only when the frame (re)loads; later switches are posted.
@@ -89,10 +105,36 @@ export function PageFrame({ src, lang, title, pages, onNavigate }: {
   const nonce = ours ? loaded.nonce : null
   const url = frameUrl(loaded.src, loaded.lang, nonce)
   const posted = useRef(lang)
-  const nav = useRef({ pages, onNavigate })
+  const nav = useRef({ pages, onNavigate, onFail })
   useEffect(() => {
-    nav.current = { pages, onNavigate }
+    nav.current = { pages, onNavigate, onFail }
   })
+
+  // Shown once is shown for good: a reload for another viewer keeps the page on screen.
+  const [status, setStatus] = useState<{ src: string; attempt: number; value: Status }>({ src, attempt: 0, value: 'loading' })
+  const current: Status = status.src === loaded.src ? status.value : 'loading'
+  const statusRef = useRef(current)
+  useEffect(() => {
+    statusRef.current = current
+  }, [current])
+  const readyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const settle = useCallback((value: Status) => {
+    if (statusRef.current !== 'loading') return
+    clearTimeout(readyTimer.current)
+    statusRef.current = value
+    setStatus((s) => ({ ...s, src: loaded.src, value }))
+  }, [loaded.src])
+  useEffect(() => {
+    if (current !== 'loading') return
+    const timer = setTimeout(() => settle('failed'), LOAD_TIMEOUT_MS)
+    return () => {
+      clearTimeout(timer)
+      clearTimeout(readyTimer.current)
+    }
+  }, [current, settle, status.attempt])
+  useEffect(() => {
+    if (current === 'failed') nav.current.onFail?.()
+  }, [current])
 
   const data = useFrameData(ours)
   const dataRef = useRef(data)
@@ -126,6 +168,7 @@ export function PageFrame({ src, lang, title, pages, onNavigate }: {
         if (!nonce || msg.nonce !== nonce || !port || !link.current.awaiting) return
         link.current.port = port
         link.current.awaiting = false
+        settle('ready')
         postData()
         return
       }
@@ -139,14 +182,28 @@ export function PageFrame({ src, lang, title, pages, onNavigate }: {
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [nonce, postData, dropPort])
+  }, [nonce, postData, dropPort, settle])
 
   // Every load is a new document in the frame (ours, a reload, or wherever a link took it): the old port
   // goes, and only a ready that comes after this load is taken. The bridge posts ready a task after its
   // own load event, so it always comes after this one.
+  // Our page says ready a moment after its load; a load without a ready is an error answer. Any other page
+  // has no bridge, so its load is all there is.
   const onLoad = () => {
     dropPort()
     link.current.awaiting = true
+    if (statusRef.current !== 'loading') return
+    if (!nonce) {
+      settle('ready')
+      return
+    }
+    clearTimeout(readyTimer.current)
+    readyTimer.current = setTimeout(() => settle('failed'), READY_TIMEOUT_MS)
+  }
+
+  const retry = () => {
+    setStatus({ src: loaded.src, attempt: status.attempt + 1, value: 'loading' })
+    setLoaded((l) => ({ ...l, nonce: newNonce() }))
   }
 
   useEffect(() => {
@@ -157,14 +214,35 @@ export function PageFrame({ src, lang, title, pages, onNavigate }: {
     postData()
   }, [lang, postData])
 
+  if (current === 'failed') {
+    if (onFail) return null
+    return (
+      <Center py="xl">
+        <Stack align="center" gap="sm">
+          <Text c="dimmed">{t('home.pageFailed')}</Text>
+          <Button variant="light" onClick={retry}>
+            {t('home.pageReload')}
+          </Button>
+        </Stack>
+      </Center>
+    )
+  }
+  const loading = current === 'loading'
   return (
-    <iframe
-      ref={ref}
-      src={url}
-      title={title}
-      sandbox={PAGE_SANDBOX}
-      onLoad={onLoad}
-      style={{ width: '100%', border: 0, height, display: 'block' }}
-    />
+    <Box pos="relative">
+      {loading && (
+        <Center pos="absolute" top={0} left={0} right={0} py="xl" data-testid="page-loading">
+          <Loader />
+        </Center>
+      )}
+      <iframe
+        ref={ref}
+        src={url}
+        title={title}
+        sandbox={PAGE_SANDBOX}
+        onLoad={onLoad}
+        style={{ width: '100%', border: 0, height, display: 'block', visibility: loading ? 'hidden' : 'visible' }}
+      />
+    </Box>
   )
 }
