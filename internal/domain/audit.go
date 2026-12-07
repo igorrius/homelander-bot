@@ -189,6 +189,8 @@ const (
 	ActQuestionnaireAnswerChanged = "questionnaire.answer_changed"
 	// ActQuestionnaireExported is responses downloaded (details: format, rows).
 	ActQuestionnaireExported = "questionnaire.exported"
+	// ActQuestionnaireReminded is a reminder to those who haven't answered (details: people, by).
+	ActQuestionnaireReminded = "questionnaire.reminded"
 )
 
 // PollTarget is the audit target of a poll.

@@ -86,6 +86,8 @@ export interface AdminQuestionnaire {
   publishedAt: string | null
   closedAt: string | null
   cancelReason: string
+  /** When those who hadn't answered were last reminded. */
+  remindedAt: string | null
   stats: { audience: number; submitted: number; drafts: number }
   createdAt: string
   updatedAt: string
@@ -363,3 +365,12 @@ export type QExportFormat = 'csv' | 'xlsx' | 'files'
 
 export const questionnaireExportUrl = (id: number, format: QExportFormat, lang: string) =>
   `/api/v1/admin/questionnaires/${id}/export/${format}?lang=${encodeURIComponent(lang)}`
+
+/** Reminds everyone whose premise (or who) hasn't answered; at most once in 12 hours. */
+export function useRemindQuestionnaire() {
+  const qc = useQueryClient()
+  return useMutation<{ people: number }, ApiError, number>({
+    mutationFn: (id) => api(`/admin/questionnaires/${id}/remind`, json('POST')),
+    onSuccess: (_, id) => void qc.invalidateQueries({ queryKey: qkq.one(id) }),
+  })
+}

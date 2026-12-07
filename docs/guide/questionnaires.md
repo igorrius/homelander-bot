@@ -74,6 +74,23 @@ questions, their order, options, limits or conditions: residents may already hav
 **Close now** stops answers; **Cancel questionnaire** stops it with a reason. **Duplicate** makes a
 new draft with the same form and settings, for example to run the same survey next year.
 
+## Announcements and reminders {#announcements}
+
+When you publish, the chats and people of the labels in **Announce in** get an announcement with a
+**Fill in** button, and the bot sends everyone who is to answer a personal invitation with the same
+button. The button opens the bot, which answers with a one-time link that signs the person in and
+opens the questionnaire in their cabinet; in a group chat it never carries a sign-in link.
+
+**Remind** sends a fresh invitation to everyone who hasn't answered: for **One response per
+premise**, to the residents of premises without a sent response. It works at most once in 12 hours.
+When the questionnaire closes in more than three days, a reminder also goes by itself a day before
+the end. When it ends, the labels get how many responses were sent (and, if the summary is shown,
+where to see it); a cancelled one, the reason.
+
+Modules can react too: `bus:questionnaire.published`, `bus:questionnaire.response` and
+`bus:questionnaire.closed` (see [building modules](../mcp.md#modules)); a response event names the premise or
+person, never the answers.
+
 ## Answers {#answers}
 
 The **Answers** tab of a published questionnaire has two views.
