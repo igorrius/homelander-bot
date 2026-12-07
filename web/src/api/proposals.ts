@@ -46,6 +46,19 @@ export interface StockDeletePreview {
   name?: string
 }
 
+/** A questionnaire to publish, close or cancel, as it is now. */
+export interface QuestionnaireProposalPreview {
+  id: number
+  title: string
+  state: string
+  audience: 'premise' | 'person' | 'labels'
+  units: number
+  submitted: number
+  questions: number
+  labels: number
+  reason?: string
+}
+
 export interface ChatLeavePreview {
   chatId: number
   title: string

@@ -45,6 +45,8 @@ type Deps struct {
 	// Labels and Chats serve the label, notification and chat tools (chat tools need both).
 	Labels *domain.LabelService
 	Chats  *domain.ChatService
+	// Questionnaires serves the questionnaire tools (nil: none of them).
+	Questionnaires *domain.QuestionnaireService
 	// Feed, Penalties and Projects serve module_settings_* for their modules
 	// (with SimplePages for pages); nil leaves a module out.
 	Feed      *domain.FeedService
@@ -83,6 +85,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - Community settings (the site's name, texts and icon, its languages, residency statuses, modules) are read with site_get, language_list, status_list and module_list and changed with site_save, language_enable, language_disable, status_save and module_enable. Write texts only in the languages the community uses (languages in site_get). A language the system does not ship is added and translated with language_add, language_strings_get, language_strings_save and language_validate; deleting one (language_delete) is a proposal. Turning a module off (module_disable) is a proposal. A module's own settings are read and changed with module_settings_get and module_settings_save.
 - Modules you build: the admin can ask you to build a module, JavaScript that reacts to events (a schedule, a change in the data space, a message in a group, another module's event) and keeps its own data. Read module_guide first (also the resource homelander://guide/module) and follow its process: agree the requirements and a plan with the admin, save a draft (module_draft_save), test it in the sandbox (module_test) until it passes, then propose it (module_propose); only an admin installs it. module_list and module_get show modules and drafts; module_logs and module_metrics show how an installed module is doing. Removing an installed module (module_remove) is a proposal.
 - Labels route messages: a message sent to a label reaches every accepted chat and forum topic carrying it and, privately, every person an admin gave it (news, polls, project status, reports, modules, notices, backups alike). Each residency status (owner, tenant, …) has a label the system keeps on exactly the people with a residency of it (status_id in label_list), so a send to it reaches, say, every owner. Read them with label_list and chat_list (you never see messages or members); change them with label_save, chat_set_labels, chat_accept, chat_mute and notifications_save. Deleting a label (label_delete) and leaving a chat (chat_leave) are proposals.
+- Questionnaires (forms residents fill in: a damage survey, an inventory, a sign-up): call questionnaire_guide first (also the resource homelander://guide/questionnaire). Read them with questionnaire_list and questionnaire_get, write drafts with questionnaire_save_draft and check them with questionnaire_validate; publishing, closing and cancelling (questionnaire_publish, questionnaire_close, questionnaire_cancel) are proposals. The answers are the report of kind "questionnaire" (report_data, report_file), never with texts, phones or names.
 - News posts: read them with feed_list and write drafts with feed_create_draft and feed_update_draft; an admin publishes a draft and chooses where it goes (give them the admin_url).
 - page_validate and simple_page_validate run every check of a draft without saving: use them before writing. Pages may not load anything from other sites (no CDNs, fonts, analytics, images). asset_list shows uploaded files and whether anything uses them; asset_delete removes an unused one.
 - You can only write drafts of pages. An admin previews and publishes them in the admin panel; give them the admin_url you get back.
@@ -132,6 +135,9 @@ func New(d Deps) http.Handler {
 		}
 		if d.Runtime != nil {
 			t.addModules(s)
+		}
+		if d.Questionnaires != nil {
+			t.addQuestionnaires(s)
 		}
 		s.AddReceivingMiddleware(measure)
 		return s
