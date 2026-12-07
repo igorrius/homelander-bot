@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -264,5 +265,30 @@ func TestCancelledContextStopsCall(t *testing.T) {
 	}
 	if !i.Dead() {
 		t.Fatal("the instance should be dead")
+	}
+}
+
+func TestResultOfEveryLengthComesBackWhole(t *testing.T) {
+	// qjs's JSONStringify freed its C string before Go read it: results of
+	// some lengths came back as a stray byte instead of the JSON.
+	e := newEngine(t)
+	i := load(t, e, &recorder{}, `export function on_event(n) { return {s: "x".repeat(n)}; }`, Limits{})
+	for n := 0; n < 600; n++ {
+		out, err := i.Call(context.Background(), "on_event", json.RawMessage(strconv.Itoa(n)))
+		if err != nil {
+			t.Fatalf("n=%d: %v", n, err)
+		}
+		if want := `{"s":"` + strings.Repeat("x", n) + `"}`; string(out) != want {
+			t.Fatalf("n=%d: got %q", n, out)
+		}
+	}
+}
+
+func TestResultWithoutJSON(t *testing.T) {
+	e := newEngine(t)
+	i := load(t, e, &recorder{}, `export function on_event() { return () => 1; }`, Limits{})
+	out, err := i.Call(context.Background(), "on_event", nil)
+	if err != nil || string(out) != "null" {
+		t.Fatalf("got %s, %v", out, err)
 	}
 }
