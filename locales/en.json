@@ -876,7 +876,10 @@
       "module_update": "update the module «{{.module}}» from {{.previous}} to {{.version}}",
       "module_remove": "remove the module «{{.module}}»",
       "chat_leave": "leave the chat «{{.title}}»",
-      "label_delete": "delete the label «{{.name}}» everywhere it is used"
+      "label_delete": "delete the label «{{.name}}» everywhere it is used",
+      "questionnaire_publish": "publish the questionnaire «{{.title}}» to {{.units}} who fill it in",
+      "questionnaire_close": "close the questionnaire «{{.title}}» now",
+      "questionnaire_cancel": "cancel the questionnaire «{{.title}}»"
     },
     "visibility": {
       "public": "everyone, including guests",

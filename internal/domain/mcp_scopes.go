@@ -11,7 +11,7 @@ import (
 const (
 	ScopeRead     = "read"     // every read tool and guide
 	ScopeData     = "data"     // data space writes and image uploads
-	ScopePages    = "pages"    // site, simple page and news post drafts
+	ScopePages    = "pages"    // site, simple page, news post and questionnaire drafts
 	ScopeStock    = "stock"    // housing stock: houses, entrances, premises and their rules
 	ScopeSettings = "settings" // community settings: the site's texts, residency statuses, modules
 	ScopeModules  = "modules"  // build, test and propose modules (an admin installs them)

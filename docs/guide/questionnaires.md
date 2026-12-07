@@ -109,3 +109,11 @@ premise. Downloads have phones and texts in them and are recorded in the audit l
 
 The **Report** tab draws the questionnaire as a picture, PDF or CSV and posts its card to chats: see
 [The questionnaire report](/guide/reports#questionnaire).
+
+## With an AI agent {#ai}
+
+A [connected AI agent](../mcp.md) with the **Pages** permission can build a questionnaire for you from a
+description, a photo of a paper form or a link to another form tool, and read the answers as the
+[questionnaire report](/guide/reports#questionnaire). It only writes drafts: publishing, closing and
+cancelling are [proposals](../mcp.md#proposals) you apply in **Agents' proposals**. Agents never get text
+answers, phones, photos or names.

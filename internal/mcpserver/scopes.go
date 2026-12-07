@@ -35,6 +35,10 @@ var toolScopes = map[string]string{
 	"asset_delete": domain.ScopeData,
 	"feed_list":    domain.ScopeRead, "feed_create_draft": domain.ScopePages, "feed_update_draft": domain.ScopePages,
 
+	"questionnaire_guide": domain.ScopeRead, "questionnaire_list": domain.ScopeRead, "questionnaire_get": domain.ScopeRead,
+	"questionnaire_validate": domain.ScopeRead, "questionnaire_save_draft": domain.ScopePages, "questionnaire_publish": domain.ScopePages,
+	"questionnaire_close": domain.ScopePages, "questionnaire_cancel": domain.ScopePages,
+
 	"proposal_list": domain.ScopeRead, "proposal_get": domain.ScopeRead,
 
 	"stock_guide": domain.ScopeRead, "stock_overview": domain.ScopeRead, "stock_house_get": domain.ScopeRead,
@@ -63,7 +67,7 @@ var toolScopes = map[string]string{
 var scopeWords = map[string]string{
 	domain.ScopeRead:     "read",
 	domain.ScopeData:     "change the data space",
-	domain.ScopePages:    "write page drafts",
+	domain.ScopePages:    "write page, news and questionnaire drafts",
 	domain.ScopeStock:    "change the housing stock",
 	domain.ScopeSettings: "change the community's settings",
 	domain.ScopeModules:  "build modules",

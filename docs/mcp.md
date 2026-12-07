@@ -68,7 +68,7 @@ The consent page lists what the agent asks to do, each with a checkbox:
 |---|---|
 | Read (always) | read the data space, site and simple pages, reports and the guides |
 | Data (`data`) | create and change data items and rows, set their visibility, upload images, propose deletes ([proposals](#proposals)) |
-| Pages (`pages`) | write drafts of the site, of simple pages and of news posts (never publish) |
+| Pages (`pages`) | write drafts of the site, of simple pages, of news posts and of questionnaires (never publish; publishing, closing and cancelling a questionnaire are [proposals](#proposals)) |
 | Settings (`settings`) | change the site's name and texts, its languages and their translations, residency statuses, modules and their settings, labels, chats and where notices go; turning a module off, deleting a label and leaving a chat need an admin ([proposals](#proposals)) |
 | Modules (`modules`) | [build modules](#modules): save drafts, test them in a sandbox, propose installing them; only an admin installs |
 | Personal data (`personal`) | see phone numbers in the data space as they are; without it they are [masked](#masking) |
@@ -112,6 +112,8 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
 - installing a module the agent built, or updating it (`module_propose`, see [Modules](#modules)), and removing
   one (`module_remove`);
 - deleting a label (`label_delete`) and making the bot leave a chat (`chat_leave`);
+- publishing, closing or cancelling a [questionnaire](guide/questionnaires.md) (`questionnaire_publish`,
+  `questionnaire_close`, `questionnaire_cancel`);
 - applying floor rules that remove premises (`stock_rules_apply`; an Apply that only creates and
   updates happens at once);
 - showing a data item to more people: `admins` → `residents` → `public` (through
@@ -238,6 +240,10 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `audit_list` | read the [audit log](guide/index.md#audit-log) of the parts the agent can manage (data, pages, site and statuses, housing stock, labels, chats, modules, proposals, news posts), filtered by target, action or area, time, agents only or this agent only; never people's records, votes or logins, and other admins only as "another admin" |
 | `feed_list` | read the [news feed](guide/modules.md#feed)'s posts, drafts and published, with their text, flags and labels |
 | `feed_create_draft`, `feed_update_draft` | write and change draft news posts (text, image, important, until when pinned, labels); an admin publishes them in the panel and nothing reaches chats before that; published posts are not changed |
+| `questionnaire_guide` | how to build a questionnaire: the process, question types, conditions, who fills it in, settings, results (also the resource `homelander://guide/questionnaire`) |
+| `questionnaire_list`, `questionnaire_get` | read the [questionnaires](guide/questionnaires.md): form, audience, settings, state and counts |
+| `questionnaire_save_draft`, `questionnaire_validate` | write a draft questionnaire from a description, a photo of a paper form or another form tool, and run every check publishing runs; open questionnaires are not changed |
+| `questionnaire_publish`, `questionnaire_close`, `questionnaire_cancel` | propose publishing a draft, or closing or cancelling an open questionnaire (an admin [applies it](#proposals)); the answers are read with `report_data` / `report_file`, kind `questionnaire`, never with texts, phones or names |
 | `proposal_list`, `proposal_get` | read the agent's own proposals: status, what they would do, the admin's comment and the result |
 | `asset_upload` | upload an image for image values and cells |
 | `asset_list`, `asset_delete` | list uploaded files and whether anything uses them; delete one nothing uses |
