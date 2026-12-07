@@ -83,12 +83,22 @@ function Preview({ version }: { version: PageVersion }) {
         <PageSwitcher pages={paths} value={page.path} onChange={setCurrent} />
         <Text size="xs" c="dimmed">{t('admin.pages.previewHint')}</Text>
       </Group>
-      {/* Our real header, inert here: the preview shows the layout, not a second account control. */}
-      <Box inert>
-        <SiteHeader title={name} />
-      </Box>
-      <PageFrame src={base + page.name + '.html'} lang={i18n.language} title={t('admin.pages.previewTitle')}
-        pages={paths} onNavigate={setCurrent} />
+      {preview.data.layout === 'full' ? (
+        // The full layout: the page alone, in a window-sized box, as it fills the visitor's window.
+        <Box h="80vh">
+          <PageFrame src={base + page.name + '.html'} lang={i18n.language} title={t('admin.pages.previewTitle')}
+            pages={paths} onNavigate={setCurrent} fill />
+        </Box>
+      ) : (
+        <>
+          {/* Our real header, inert here: the preview shows the layout, not a second account control. */}
+          <Box inert>
+            <SiteHeader title={name} />
+          </Box>
+          <PageFrame src={base + page.name + '.html'} lang={i18n.language} title={t('admin.pages.previewTitle')}
+            pages={paths} onNavigate={setCurrent} />
+        </>
+      )}
     </Card>
   )
 }

@@ -2,6 +2,7 @@ import { Center, Loader } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { useSite } from '../api/public'
+import { FullPage } from '../components/FullPage'
 import { PageFrame } from '../components/PageFrame'
 import { SiteHeader } from '../components/SiteHeader'
 import { useLocalized } from '../lib/localized'
@@ -26,6 +27,13 @@ export function SitePageRoute({ page: fixed }: { page?: string }) {
     )
   }
   if (!site.data?.pages?.includes(`/${page}`)) return <NotFoundPage />
+  if (site.data.pageLayout === 'full') {
+    return (
+      <FullPage>
+        <PageFrame src={`/site/${page}.html`} lang={i18n.language} title={name} fill />
+      </FullPage>
+    )
+  }
   return (
     <>
       <SiteHeader title={name} />

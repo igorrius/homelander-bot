@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
 import { qk } from './public'
-import type { PageVersion } from './types'
+import type { PageLayout, PageVersion } from './types'
 
 /** Query keys of the home page versions. */
 export const qkp = {
@@ -28,7 +28,7 @@ export function usePageVersion(id: number) {
 export function usePagePreview(id: number) {
   return useQuery({
     queryKey: qkp.preview(id),
-    queryFn: () => api<{ url: string }>(`/admin/pages/${id}/preview`, { method: 'POST' }),
+    queryFn: () => api<{ url: string; layout?: PageLayout }>(`/admin/pages/${id}/preview`, { method: 'POST' }),
     staleTime: 20 * 60_000,
     refetchInterval: 20 * 60_000,
     refetchOnWindowFocus: false,

@@ -442,7 +442,8 @@ func TestMCPPageGuide(t *testing.T) {
 	s := e.session(e.access)
 	g := text(call(t, s, "page_guide", nil))
 	for _, want := range []string{"/api/v1/public/data", "homelander:height", "homelander:lang", "index.html", `target="_top"`, "connect-src 'self'",
-		"homelander:ready", "homelander:data", "signedIn", "residents", "data_set_visibility"} {
+		"homelander:ready", "homelander:data", "signedIn", "residents", "data_set_visibility",
+		`"layout": "full"`, "<homelander-account></homelander-account>", "missing_account_widget", "--homelander-account-accent"} {
 		if !strings.Contains(g, want) {
 			t.Errorf("guide lacks %q", want)
 		}

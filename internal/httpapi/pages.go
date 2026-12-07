@@ -158,20 +158,25 @@ func indexIfEmpty(p string) string {
 }
 
 // pageURL is the published page's address for the home page shell, or nil,
-// and the site paths of the published pages ([] when nothing is published).
-func (h handlerCtx) pageURL(ctx context.Context) (any, []string, error) {
+// the site paths of the published pages ([] when nothing is published) and
+// the site's layout (domain.PageLayoutFramed when nothing is published).
+func (h handlerCtx) pageURL(ctx context.Context) (any, []string, string, error) {
 	paths := []string{}
 	if h.api.Pages == nil {
-		return nil, paths, nil
+		return nil, paths, domain.PageLayoutFramed, nil
 	}
 	v, ok, err := h.api.Pages.Published(ctx)
 	if err != nil || !ok {
-		return nil, paths, err
+		return nil, paths, domain.PageLayoutFramed, err
 	}
 	for _, p := range domain.PagesOf(v.Files) {
 		paths = append(paths, p.Path)
 	}
-	return publishedPageURL, paths, nil
+	layout, err := h.api.Pages.Layout(ctx, v.ID)
+	if err != nil {
+		return nil, paths, domain.PageLayoutFramed, err
+	}
+	return publishedPageURL, paths, layout, nil
 }
 
 // maxPageUpload caps a page zip upload.
@@ -377,5 +382,11 @@ func (h handlerCtx) previewPage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, map[string]string{"url": "/site/preview/" + h.api.Pages.PreviewToken(id) + "/" + domain.PageIndex})
+	layout, err := h.api.Pages.Layout(r.Context(), id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]string{"url": "/site/preview/" + h.api.Pages.PreviewToken(id) + "/" + domain.PageIndex,
+		"layout": layout})
 }

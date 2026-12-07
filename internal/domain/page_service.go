@@ -476,6 +476,18 @@ func (s *PageService) PublishedFile(ctx context.Context, p string) (PageFile, er
 	return s.R.Pages.File(ctx, v.ID, p)
 }
 
+// Layout is the layout version id asks for in its manifest (SiteLayout).
+func (s *PageService) Layout(ctx context.Context, id int64) (string, error) {
+	f, err := s.R.Pages.File(ctx, id, SiteManifestFile)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return PageLayoutFramed, nil
+	case err != nil:
+		return "", err
+	}
+	return SiteLayout([]PageFile{f}), nil
+}
+
 func (s *PageService) sign(id, exp string) string {
 	m := hmac.New(sha256.New, s.Secret)
 	m.Write([]byte(pagePreviewSalt + id + "." + exp))
