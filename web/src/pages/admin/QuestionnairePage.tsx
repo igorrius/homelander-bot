@@ -1,7 +1,7 @@
 import { Alert, Button, Card, Checkbox, Group, Loader, Modal, MultiSelect, Radio, SimpleGrid, Stack, Switch, Tabs, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
-import { IconChartBar, IconClipboardList, IconCopy, IconEye, IconLayoutList, IconBell, IconPlayerStop, IconSend, IconSettings, IconTrash, IconX } from '@tabler/icons-react'
+import { IconChartBar, IconClipboardList, IconCopy, IconEye, IconLayoutList, IconBell, IconPlayerStop, IconReportAnalytics, IconSend, IconSettings, IconTrash, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
@@ -19,6 +19,7 @@ import { LabelMultiSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { QuestionnaireBuilder } from '../../components/questionnaire/QuestionnaireBuilder'
 import { QuestionnaireFill } from '../../components/questionnaire/QuestionnaireFill'
+import { AdminQuestionnaireReport } from '../../components/questionnaire/QuestionnaireReport'
 import { QuestionnaireResults } from '../../components/questionnaire/QuestionnaireResults'
 import { fromDateTimeLocal, toDateTimeLocal } from '../../lib/datetimeLocal'
 import { errorText, fieldErrors, useApiErrors } from '../../lib/errors'
@@ -121,11 +122,17 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
       <Tabs value={tab} onChange={setTab} keepMounted={false}>
         <Tabs.List mb="md">
           {q && q.state !== 'draft' && <Tabs.Tab value="results" leftSection={<IconChartBar size={16} />}>{t('admin.questionnaires.tabs.results')}</Tabs.Tab>}
+          {q && (q.state === 'open' || q.state === 'closed') && (
+            <Tabs.Tab value="report" leftSection={<IconReportAnalytics size={16} />} data-testid="questionnaire-tab-report">{t('admin.questionnaires.tabs.report')}</Tabs.Tab>
+          )}
           <Tabs.Tab value="form" leftSection={<IconLayoutList size={16} />} color={hasErrors ? 'red' : undefined}>{t('admin.questionnaires.tabs.form')}</Tabs.Tab>
           <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.questionnaires.tabs.settings')}</Tabs.Tab>
           <Tabs.Tab value="preview" leftSection={<IconEye size={16} />}>{t('admin.questionnaires.tabs.preview')}</Tabs.Tab>
         </Tabs.List>
         {q && q.state !== 'draft' && <Tabs.Panel value="results"><QuestionnaireResults q={q} /></Tabs.Panel>}
+        {q && (q.state === 'open' || q.state === 'closed') && (
+          <Tabs.Panel value="report"><AdminQuestionnaireReport id={q.id} canPost={q.labelIds.length > 0} /></Tabs.Panel>
+        )}
         <Tabs.Panel value="form">
           {frozen && <Alert color="blue" mb="md">{t('admin.questionnaires.form.frozen')}</Alert>}
           {editable

@@ -24,7 +24,7 @@ export interface CardPosted {
 }
 
 /** The post route of a report in the admin panel. */
-export const adminCardBase = (kind: 'poll' | 'project' | 'register' | 'coverage', id = 0) => `/admin/reports/${kind}/${id}/post`
+export const adminCardBase = (kind: 'poll' | 'project' | 'questionnaire' | 'register' | 'coverage', id = 0) => `/admin/reports/${kind}/${id}/post`
 
 /** The post route of a project's report in the cabinet. */
 export const cabinetCardBase = (projectId: number) => `/projects/${projectId}/report/post`

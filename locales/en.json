@@ -772,6 +772,40 @@
         "open": "Which premises are verified is in the admins' report only: residents see the counts.",
         "shares": "“Shares” is the sum of the verified shares held today; 1/1 means the whole premise is accounted for. Who the owners are is on the Property pages, not in reports."
       }
+    },
+    "questionnaire": {
+      "answered": {
+        "premise": "Premises answered",
+        "person": "People answered",
+        "labels": "People answered"
+      },
+      "turnout": "Answers",
+      "sent": "Answered",
+      "draft": "Draft, not sent",
+      "notAnswered": "Not answered",
+      "byEntrance": "Answered by entrance",
+      "byHouse": "Answered by house",
+      "bySection": "Answered by house and entrance",
+      "running": "Collecting answers",
+      "audience": {
+        "premise": "One answer per premises",
+        "person": "Each resident answers",
+        "labels": "Chosen people answer"
+      },
+      "yes": "Yes",
+      "no": "No",
+      "otherOption": "Other",
+      "left": "(no longer in the audience)",
+      "col": {
+        "state": "Answer"
+      },
+      "note": {
+        "answersLater": "The answers are shown once the questionnaire closes.",
+        "answersAdmins": "The answers are for admins only; this level shows who answered.",
+        "noTexts": "Text answers, phones, e-mails, photos and names are never in a report: download them on the questionnaire's Answers tab.",
+        "person": "Each resident answers for themself, so there is no grid of premises. A person counts in the entrance of the premises the answers are about.",
+        "folded": "Entrances and houses with fewer than three in the audience are not shown on their own: they are together in “Other”, and left out when even together they are fewer than three."
+      }
     }
   },
   "reports": {
@@ -783,7 +817,8 @@
       "button": {
         "poll": "Open the poll",
         "project": "Open the project",
-        "home": "My home in the cabinet"
+        "home": "My home in the cabinet",
+        "questionnaire": "Open the questionnaire"
       }
     },
     "post": {

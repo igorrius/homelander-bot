@@ -1433,7 +1433,8 @@
         "form": "Form",
         "settings": "Who and when",
         "preview": "Preview",
-        "results": "Answers"
+        "results": "Answers",
+        "report": "Report"
       },
       "state": {
         "draft": "Draft",
@@ -1513,6 +1514,9 @@
         "reminded": "Reminders sent: {{count}}",
         "announce": "Announce in",
         "announceHint": "Chats and people with these labels get an announcement with a \"Fill in\" button and, when it ends, how many answered. Besides, the bot sends a personal invitation to everyone who is to answer."
+      },
+      "report": {
+        "closedHint": "The closed level is for admins: the answers to choice questions, the grid of premises and a row per premises with its state and time. Text answers, phones, photos and names are never in a report."
       }
     },
     "stock": {

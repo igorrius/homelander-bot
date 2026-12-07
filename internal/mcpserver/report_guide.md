@@ -1,12 +1,13 @@
 # How to make a custom report from Homelander's data
 
-Homelander runs one resident community (a housing association: houses, entrances, flats). It has four
+Homelander runs one resident community (a housing association: houses, entrances, flats). It has five
 basic reports, drawn by Homelander itself:
 
 | kind | what it is about | id |
 |---|---|---|
 | `poll` | a vote among residents: turnout, turnout by section, results by option, who voted | the poll's id |
 | `project` | a community project: money collected against the target, by section and by stage, spending, progress | the project's id |
+| `questionnaire` | a form residents fill in: who answered, by section, the answers to its choice questions (at the open level only once it closed with results shown), and at the closed level the grid of premises and a row per premise; never texts, phones, e-mails, photos or names | the questionnaire's id |
 | `register` | ownership of the premises: verified, pending, none (only while the Property module is on) | `0` |
 | `coverage` | which flats have residents registered in Homelander | `0` |
 

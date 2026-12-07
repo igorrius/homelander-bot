@@ -106,3 +106,6 @@ The **Answers** tab of a published questionnaire has two views.
 **XLSX** and **CSV** download a row per premise or person with building, premise, type, entrance,
 floor, state and a column per question. **Photos (ZIP)** downloads the attached files, a folder per
 premise. Downloads have phones and texts in them and are recorded in the audit log.
+
+The **Report** tab draws the questionnaire as a picture, PDF or CSV and posts its card to chats: see
+[The questionnaire report](/guide/reports#questionnaire).

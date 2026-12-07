@@ -41,6 +41,8 @@ type ReportLibrary struct {
 	Polls     *PollService
 	Projects  *ProjectService
 	Community *CommunityReportService
+	// Questionnaires lists the open and closed questionnaires (nil: none).
+	Questionnaires *QuestionnaireService
 	// DefaultLocale is the community's language: the reports' language unless the caller asks for another.
 	DefaultLocale func(ctx context.Context) string
 }
@@ -122,6 +124,22 @@ func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error)
 			}
 		}
 	}
+	if s.Questionnaires != nil {
+		on, err := moduleOn(ctx, s.Questionnaires.Modules, QuestionnairesCode)
+		if err != nil {
+			return nil, err
+		}
+		if on {
+			qs, _, err := s.R.Questionnaires.List(ctx, []QState{QOpen, QClosed}, -1, 0)
+			if err != nil {
+				return nil, err
+			}
+			for _, q := range qs {
+				out = append(out, ReportEntry{Kind: ReportQuestionnaire, ID: q.ID, Title: q.Title, State: string(q.State),
+					Levels: levelFiles(q.reportPerPremise)})
+			}
+		}
+	}
 	if s.Community != nil {
 		kinds, err := s.Community.Kinds(ctx)
 		if err != nil {
@@ -175,6 +193,15 @@ func (s *ReportLibrary) Build(ctx context.Context, kind ReportKind, id int64, le
 			return Report{}, err
 		}
 		return s.Projects.BuildReport(ctx, p, level, lang)
+	case ReportQuestionnaire:
+		if s.Questionnaires == nil {
+			return Report{}, ErrNotFound
+		}
+		q, err := s.Questionnaires.Get(ctx, id)
+		if err != nil {
+			return Report{}, err
+		}
+		return s.Questionnaires.Report(ctx, q, level, lang)
 	case ReportRegister, ReportCoverage:
 		if s.Community == nil || id != 0 {
 			return Report{}, ErrNotFound
@@ -193,6 +220,8 @@ func (s *ReportLibrary) Exported(ctx context.Context, a Actor, action string, ki
 		target = PollTarget(id)
 	case ReportProject:
 		target = ProjectTarget(id)
+	case ReportQuestionnaire:
+		target = QuestionnaireTarget(id)
 	case ReportRegister, ReportCoverage:
 	default:
 		return errors.New("report: unknown kind " + string(kind))
