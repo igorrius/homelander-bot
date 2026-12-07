@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -101,9 +102,14 @@ func (e *JSError) Error() string { return e.Message }
 //go:embed prelude.js
 var prelude string
 
-// Engine loads modules. It keeps the empty directory every instance mounts.
+// Engine loads modules. Instances get no filesystem: QuickJS's std and os
+// objects are always there, so the WASM filesystem is mounted at dir, a path
+// under an empty directory of the engine that never exists. Opening, writing
+// or listing any file fails; nothing a module does reaches the disk, and no
+// module leaves files for another.
 type Engine struct {
-	dir  string
+	root string // the engine's empty directory
+	dir  string // root/none: mounted, never created
 	warm sync.Once
 	werr error
 }
@@ -115,11 +121,11 @@ func New() (*Engine, error) {
 	if err != nil {
 		return nil, fmt.Errorf("modrt: empty directory: %w", err)
 	}
-	return &Engine{dir: dir}, nil
+	return &Engine{root: dir, dir: filepath.Join(dir, "none")}, nil
 }
 
 // Close removes the engine's directory. Instances must be closed first.
-func (e *Engine) Close() error { return os.RemoveAll(e.dir) }
+func (e *Engine) Close() error { return os.RemoveAll(e.root) }
 
 // Instance is one loaded module.
 type Instance struct {
