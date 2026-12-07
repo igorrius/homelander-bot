@@ -21,7 +21,9 @@ func TestModuleHTTPClientRefusesPrivateAddresses(t *testing.T) {
 	}
 	for addr, public := range map[string]bool{"8.8.8.8": true, "2a00:1450:4001::1": true, "10.1.2.3": false, "192.168.0.1": false,
 		"172.16.5.5": false, "100.64.1.1": false, "169.254.169.254": false, "::1": false, "fd00::1": false, "0.0.0.0": false,
-		"::ffff:127.0.0.1": false} {
+		"::ffff:127.0.0.1": false, "0.1.2.3": false, "192.0.0.170": false, "198.18.0.1": false, "240.0.0.1": false,
+		"64:ff9b::a9fe:a9fe": false, "64:ff9b::7f00:1": false, "2002:a9fe:a9fe::1": false, "2001:0:4136:e378::1": false,
+		"::169.254.169.254": false, "2001:db8::1": false, "1.1.1.1": true, "2606:4700:4700::1111": true} {
 		if got := publicAddr(netip.MustParseAddr(addr)); got != public {
 			t.Errorf("%s public = %v", addr, got)
 		}
