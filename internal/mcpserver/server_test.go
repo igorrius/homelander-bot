@@ -127,6 +127,9 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	// The feed module is not in Defs (off); TestMCPFeedDrafts turns it on.
 	e.deps.Feed = &domain.FeedService{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data,
 		DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: pubURL}
+	// The questionnaires module is not in Defs (off); TestMCPQuestionnaires turns it on.
+	e.deps.Questionnaires = &domain.QuestionnaireService{R: r, Now: c.Now, Modules: modules, Region: "UA"}
+	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.QuestionnaireProposalKinds(e.deps.Questionnaires, nil))
 	if setup != nil {
 		setup(e)
 	}
@@ -426,7 +429,8 @@ func TestMCPPageToolsList(t *testing.T) {
 	var names []string
 	for _, tl := range res.Tools {
 		names = append(names, tl.Name)
-		if strings.Contains(tl.Name, "publish") || strings.Contains(tl.Name, "delete_page") || tl.Name == "page_delete" {
+		// questionnaire_publish only proposes: an admin publishes.
+		if (strings.Contains(tl.Name, "publish") && tl.Name != "questionnaire_publish") || strings.Contains(tl.Name, "delete_page") || tl.Name == "page_delete" {
 			t.Errorf("tool %s lets the agent publish or delete pages", tl.Name)
 		}
 	}
@@ -449,8 +453,8 @@ func TestMCPPageGuide(t *testing.T) {
 		}
 	}
 	rs, err := s.ListResources(ctx, nil)
-	// The page guide, the simple page guide, the stock guide and the module guide.
-	if err != nil || len(rs.Resources) != 4 || !slices.ContainsFunc(rs.Resources, func(r *mcp.Resource) bool {
+	// The page guide, the simple page guide, the stock guide, the module guide and the questionnaire guide.
+	if err != nil || len(rs.Resources) != 5 || !slices.ContainsFunc(rs.Resources, func(r *mcp.Resource) bool {
 		return r.URI == "homelander://guide/page" && r.MIMEType == "text/markdown"
 	}) {
 		t.Fatalf("resources = %+v, %v", rs, err)

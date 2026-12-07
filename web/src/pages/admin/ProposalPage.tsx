@@ -3,7 +3,7 @@ import { IconArrowRight, IconRobot } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
 import { BackLink } from '../../components/BackLink'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
@@ -72,6 +72,21 @@ function ChatPreview({ p }: { p: Proposal }) {
         </>
       )}
       <Text size="sm">{t('admin.proposals.labelDelete')}</Text>
+    </Stack>
+  )
+}
+
+/** What publishing, closing or cancelling a questionnaire would do. */
+function QuestionnairePreview({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const v = p.preview as QuestionnaireProposalPreview | null
+  const what = p.kind.replace('questionnaire.', '')
+  return (
+    <Stack gap="xs">
+      {v && <Anchor component={Link} to={`/admin/modules/questionnaires/${v.id}`} size="sm">{v.title}</Anchor>}
+      {v && <Text size="sm">{t('admin.proposals.questionnaire.counts', { questions: v.questions, units: v.units, submitted: v.submitted })}</Text>}
+      {v?.reason && <Text size="sm">{t('admin.proposals.questionnaire.reason', { reason: v.reason })}</Text>}
+      <Text size="sm">{t(`admin.proposals.questionnaire.${what}`)}</Text>
     </Stack>
   )
 }
@@ -304,6 +319,7 @@ export function ProposalPage() {
           {p.kind === 'module.remove' && <ModuleRemove p={p} />}
           {p.kind === 'language.delete' && <LanguageDelete p={p} />}
           {(p.kind === 'chat.leave' || p.kind === 'label.delete') && <ChatPreview p={p} />}
+          {p.kind.startsWith('questionnaire.') && <QuestionnairePreview p={p} />}
         </Stack>
       </Card>
       {p.status === 'pending' ? (
