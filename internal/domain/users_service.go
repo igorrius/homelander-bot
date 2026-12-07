@@ -51,6 +51,8 @@ type Repos struct {
 	Polls PollRepo
 	// Questionnaires are the questionnaires module's forms and responses.
 	Questionnaires QuestionnaireRepo
+	// QuestionnaireFiles are the photos and files of questionnaire answers.
+	QuestionnaireFiles QFileRepo
 	// Property is the property module's owners, records and documents.
 	Property PropertyRepo
 	// Projects are the projects module's projects, stages and teams.

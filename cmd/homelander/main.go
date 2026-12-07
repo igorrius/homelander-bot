@@ -190,6 +190,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	questionnaires := &domain.QuestionnaireService{R: repos, Now: now, Modules: modules, Region: cfg.DefaultPhoneRegion}
 	documents := docstore.New(cfg.DocumentsDir)
+	questionnaires.Store = documents
 	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents, Limits: limits,
 		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(),
 		Exports: docstore.NewExports(filepath.Join(filepath.Dir(cfg.DatabasePath), "exports")), Log: log}
@@ -375,6 +376,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	property.WakeBackup, property.RemoveBackup = docBackup.Wake, docBackup.Remove
 	projects.WakeBackup, projects.RemoveBackup = docBackup.Wake, docBackup.Remove
+	questionnaires.FileAdded, questionnaires.RemoveBackup = docBackup.Wake, docBackup.Remove
 
 	server := httpapi.New(cfg, httpapi.Deps{DB: rawDB, I18n: tr, Log: log, Static: web.Dist()})
 	server.Instrument(tel.Meter("homelander/http"))

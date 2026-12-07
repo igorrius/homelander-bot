@@ -60,6 +60,9 @@ machine as small as a Raspberry Pi.
   premise types vote), everyone votes
   privately with the bot or in the cabinet; the chat gets a pinned announcement with the turnout
   and the results at the end.
+- 📋 **Questionnaires.** Build a multi-page form (choices, yes/no, numbers, dates, phone, photos,
+  the premise filled in from the housing stock) with questions shown on conditions; one answer per
+  flat, per person or for the people with a label; residents fill it in the cabinet and can save a draft.
 - 📊 **Reports.** A poll, a project, the register of ownership or who is in Homelander as a PDF, a
   card for the chat and a CSV: turnout, money or coverage by entrance, results, bars per stage, the grid of flats. An open level for residents and a closed one for admins; never a name or a phone. Custom
   reports and presentations are made by an AI model through MCP from the same data.

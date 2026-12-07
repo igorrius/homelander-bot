@@ -62,6 +62,8 @@ final. **Closes at** is optional: without it the questionnaire stays open until 
 
 ## While it runs
 
+Residents fill it in in their cabinet, under **Questionnaires** ([how it looks to them](../residents.md#questionnaires)).
+
 An open questionnaire shows how many should answer, how many answered and how many started without
 sending. You can still change texts — titles, hints, option texts, the introduction — but not the
 questions, their order, options, limits or conditions: residents may already have answered them.

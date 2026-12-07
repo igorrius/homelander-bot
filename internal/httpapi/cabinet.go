@@ -28,6 +28,7 @@ func RegisterCabinet(s *Server, api API) {
 	registerFeedCabinet(h)
 	registerPenaltiesCabinet(h)
 	registerPollsCabinet(h)
+	registerQuestionnairesCabinet(h)
 	registerPropertyCabinet(h)
 	registerProjectsCabinet(h)
 	registerProjectsMoney(h)

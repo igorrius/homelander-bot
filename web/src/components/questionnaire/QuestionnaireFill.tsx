@@ -21,6 +21,8 @@ export interface QuestionnaireFillProps {
   /** Server errors by field ("answers.<id>"). */
   errors?: Record<string, string>
   disabled?: boolean
+  /** More buttons beside Back and Next, such as "Save draft". */
+  actions?: ReactNode
 }
 
 /** A questionnaire as respondents fill it in: one page at a time with Back and Next, conditions applied live. */
@@ -71,6 +73,7 @@ export function QuestionnaireFill(p: QuestionnaireFillProps) {
         <Button variant="default" leftSection={<IconArrowLeft size={16} />} disabled={index === 0} onClick={() => setAt(index - 1)}>
           {t('questionnaire.fill.back')}
         </Button>
+        {p.actions}
         {(!last || p.onSubmit) && (
           <Button rightSection={last ? <IconSend size={16} /> : <IconArrowRight size={16} />} loading={last && p.submitting}
             disabled={p.disabled} onClick={next}>

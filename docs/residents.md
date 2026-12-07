@@ -62,6 +62,21 @@ link to their project.
 
 You see every poll of the community, also those you cannot vote in.
 
+## Questionnaires {#questionnaires}
+
+**Questionnaires** has the forms the community asks you to fill in, for example a survey of damage
+after an emergency. The cabinet home shows the ones still waiting for your answers.
+
+- A questionnaire for premises is answered once per premises: anyone living there can fill it in,
+  and everyone of the premises sees the same answers. If you live in several premises, pick the one
+  you answer for at the top. A questionnaire for people is answered by each of you separately.
+- Go through the pages with **Next**. **Save draft** keeps what you entered so you, or someone of
+  your premises, can finish later; **Send** sends the answers.
+- Photos and PDFs (JPEG, PNG or WebP, up to 10 MB each) are added with **Add photos or PDF**. Only
+  you, the people of your premises and the community's admins can open them.
+- After sending, **Change the answer** works until the questionnaire closes, if the questionnaire
+  allows changes.
+
 ## Projects {#projects}
 
 **Projects** shows the community's common work: cameras, a new battery, radiators. A project page

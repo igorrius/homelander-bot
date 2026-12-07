@@ -118,7 +118,8 @@ func indexFolder(dir string) (map[string]string, error) {
 		if err != nil {
 			return err
 		}
-		if !e.IsDir() && (strings.HasPrefix(e.Name(), "homelander-doc-") || strings.HasPrefix(e.Name(), "homelander-pfile-")) &&
+		if !e.IsDir() && (strings.HasPrefix(e.Name(), "homelander-doc-") || strings.HasPrefix(e.Name(), "homelander-pfile-") ||
+			strings.HasPrefix(e.Name(), "homelander-qfile-")) &&
 			strings.HasSuffix(e.Name(), ".age") {
 			out[e.Name()] = path
 		}

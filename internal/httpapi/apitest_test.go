@@ -133,7 +133,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	catalog.LanguageReady = languages.Ready
 	projects := &domain.ProjectService{R: r, Now: clock, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: defLocale,
 		Store: docstore.New(t.TempDir()), Notifier: notifier, Feed: feed, BotURL: func() string { return "https://t.me/test_bot" }}
-	questionnaires := &domain.QuestionnaireService{R: r, Now: clock, Modules: modules, Region: "UA"}
+	questionnaires := &domain.QuestionnaireService{R: r, Now: clock, Modules: modules, Region: "UA", Store: docstore.New(t.TempDir())}
 	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def(), questionnaires.Def(), property.Def(), projects.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {

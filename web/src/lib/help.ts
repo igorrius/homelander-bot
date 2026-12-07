@@ -86,6 +86,8 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/my/penalties', page: 'residents', anchor: 'penalties' },
   { path: '/my/polls', page: 'residents', anchor: 'polls' },
   { path: '/my/polls/:id', page: 'residents', anchor: 'polls' },
+  { path: '/my/questionnaires', page: 'residents', anchor: 'questionnaires' },
+  { path: '/my/questionnaires/:id', page: 'residents', anchor: 'questionnaires' },
   { path: '/my/projects', page: 'residents', anchor: 'projects' },
   { path: '/my/projects/:id', page: 'residents', anchor: 'projects' },
   { path: '/my/projects/:id/manage', page: 'residents', anchor: 'project-team' },
