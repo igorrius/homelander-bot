@@ -17,7 +17,7 @@ function questionnaire(over: Partial<AdminQuestionnaire> = {}): AdminQuestionnai
   return {
     id: 7, title: 'Damage survey', description: '', audience: 'premise', houseIds: [], entranceIds: [], statusIds: [], premiseTypes: ['apartment'],
     targetLabelIds: [], labelIds: [], allowEdit: true, resultsVisible: false, endsAt: null, state: 'draft', publishedAt: null, closedAt: null,
-    cancelReason: '', stats: { audience: 10, submitted: 0, drafts: 0 }, createdAt: '2026-12-07T10:00:00Z', updatedAt: '2026-12-07T10:00:00Z',
+    cancelReason: '', remindedAt: null, stats: { audience: 10, submitted: 0, drafts: 0 }, createdAt: '2026-12-07T10:00:00Z', updatedAt: '2026-12-07T10:00:00Z',
     createdBy: { id: 1, name: 'Admin' }, updatedBy: null,
     schema: { pages: [
       { id: 'p1', title: 'Windows', questions: [
@@ -122,5 +122,15 @@ describe('Questionnaires in the admin panel', () => {
     expect(within(drawer).getByText('+380501234567')).toBeInTheDocument()
     // The conditional page was not shown to this flat.
     expect(within(drawer).queryByText('Covered them yourself?')).not.toBeInTheDocument()
+  })
+  it('reminds those who have not answered', async () => {
+    const empty = { audience: 0, submitted: 0, drafts: 0, rows: [], summary: [] }
+    const { calls } = mockApi({ ...routes, 'GET /admin/questionnaires/7': { body: questionnaire({ state: 'open' }) },
+      'GET /admin/questionnaires/7/results': { body: empty }, 'POST /admin/questionnaires/7/remind': { body: { people: 3 } } })
+    const { user } = renderApp('/admin/modules/questionnaires/7')
+    await user.click(await screen.findByRole('button', { name: uk.admin.questionnaires.form.remind }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/questionnaires/7/remind')).toHaveLength(1))
   })
 })

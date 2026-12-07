@@ -860,5 +860,20 @@
   "invite": {
     "text": "Our community now has its own site and bot: news, polls, projects and your home's page in one place.\n\nTo join, tap the button below, start the bot and share your phone number. If you are not on the list yet, the bot gives you a short application; an admin confirms it.",
     "button": "📲 Join"
+  },
+  "questionnaires": {
+    "announce": "📋 New questionnaire: “{{.Title}}”",
+    "invite": "📋 Please fill in the questionnaire “{{.Title}}”.",
+    "until": "Answers are taken until {{.Until}}.",
+    "fill": "📝 Fill in",
+    "reminder": "⏰ A reminder: you haven't filled in the questionnaire “{{.Title}}” yet.",
+    "reminderPremise": "⏰ A reminder: the questionnaire “{{.Title}}” hasn't been sent for your premises yet. Anyone living there can fill it in.",
+    "closed": "📋 The questionnaire “{{.Title}}” has ended. Responses sent: {{.Count}}. Thank you to everyone who answered!",
+    "results": "Summary: {{.URL}}",
+    "cancelled": "📋 The questionnaire “{{.Title}}” was cancelled. Reason: {{.Reason}}",
+    "open": "📋 “{{.Title}}”\nOpen the questionnaire in your cabinet: the link works once and signs you in.",
+    "unavailable": "This questionnaire isn't available.",
+    "notYours": "The questionnaire “{{.Title}}” is for other residents, not you.",
+    "tooMany": "Too many links in a short time. Try again in a few minutes."
   }
 }

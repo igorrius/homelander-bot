@@ -138,6 +138,13 @@ func TestQuestionnaireResultsAPI(t *testing.T) {
 		t.Fatalf("unknown format = %d", r.Code)
 	}
 
+	if r := e.do("POST", admin+"/remind", nil, tok, ""); r.Code != 200 || r.json()["people"] != 0.0 {
+		t.Fatalf("remind = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("POST", admin+"/remind", nil, tok, ""); r.Code != 422 {
+		t.Fatalf("second remind = %d %s", r.Code, r.Body)
+	}
+
 	// Residents see the summary once it is closed, without texts.
 	if r := e.do("GET", cab+"/summary", nil, res, ""); r.Code != 404 {
 		t.Fatalf("summary while open = %d", r.Code)

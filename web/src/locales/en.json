@@ -1507,7 +1507,12 @@
         "publishConfirm": "Publish the questionnaire? After that only texts can change.",
         "cancelledBecause": "Cancelled: {{reason}}",
         "resultsVisible": "Show the summary to residents after closing",
-        "resultsVisibleHint": "Those who were to answer see counts and percentages per option and averages. Texts, phones, photos and single responses stay with admins."
+        "resultsVisibleHint": "Those who were to answer see counts and percentages per option and averages. Texts, phones, photos and single responses stay with admins.",
+        "remind": "Remind",
+        "remindConfirm": "Send a reminder to everyone who hasn't answered yet (for premises: the people of premises without a response)? Reminders can go at most once in 12 hours.",
+        "reminded": "Reminders sent: {{count}}",
+        "announce": "Announce in",
+        "announceHint": "Chats and people with these labels get an announcement with a \"Fill in\" button and, when it ends, how many answered. Besides, the bot sends a personal invitation to everyone who is to answer."
       }
     },
     "stock": {
@@ -2451,7 +2456,8 @@
     "managed": "Kept automatically by residency status",
     "needs_messenger": "Admin rights need a linked messenger to sign in.",
     "no_questions": "The form has no questions",
-    "other_required": "Write your answer for \"Other\""
+    "other_required": "Write your answer for \"Other\"",
+    "too_soon": "Too soon: try again later"
   },
   "qr": {
     "title": "QR code"
@@ -2635,7 +2641,8 @@
         "deleted": "Questionnaire deleted",
         "answered": "Questionnaire answered",
         "answer_changed": "Questionnaire answer changed",
-        "exported": "Questionnaire answers downloaded"
+        "exported": "Questionnaire answers downloaded",
+        "reminded": "Questionnaire reminder sent"
       },
       "premise": {
         "created": "Premise created",

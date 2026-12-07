@@ -22,6 +22,7 @@ func registerQuestionnairesAdmin(h handlerCtx, routes map[string]http.HandlerFun
 	routes["POST /api/v1/admin/questionnaires/{id}/cancel"] = h.questionnaireAction("cancel")
 	routes["POST /api/v1/admin/questionnaires/{id}/duplicate"] = h.duplicateQuestionnaire
 	registerQuestionnaireResults(routes, h)
+	routes["POST /api/v1/admin/questionnaires/{id}/remind"] = h.remindQuestionnaire
 }
 
 type questionnaireStatsDTO struct {
@@ -49,6 +50,7 @@ type adminQuestionnaireDTO struct {
 	PublishedAt    *time.Time            `json:"publishedAt"`
 	ClosedAt       *time.Time            `json:"closedAt"`
 	CancelReason   string                `json:"cancelReason"`
+	RemindedAt     *time.Time            `json:"remindedAt"`
 	Stats          questionnaireStatsDTO `json:"stats"`
 	CreatedAt      time.Time             `json:"createdAt"`
 	UpdatedAt      time.Time             `json:"updatedAt"`
@@ -61,7 +63,7 @@ func (h handlerCtx) toAdminQuestionnaire(r *http.Request, n *namer, q domain.Que
 	d := adminQuestionnaireDTO{ID: q.ID, Title: q.Title, Description: q.Description, Schema: q.Schema, Audience: q.Audience,
 		HouseIDs: ids(q.HouseIDs), EntranceIDs: ids(q.EntranceIDs), StatusIDs: ids(q.StatusIDs), PremiseTypes: premiseTypes(q.PremiseTypes),
 		TargetLabelIDs: ids(q.TargetLabelIDs), LabelIDs: ids(q.LabelIDs), AllowEdit: q.AllowEdit, ResultsVisible: q.ResultsVisible,
-		EndsAt: q.EndsAt, State: q.State, PublishedAt: q.PublishedAt, ClosedAt: q.ClosedAt, CancelReason: q.CancelReason,
+		EndsAt: q.EndsAt, State: q.State, PublishedAt: q.PublishedAt, ClosedAt: q.ClosedAt, CancelReason: q.CancelReason, RemindedAt: q.RemindedAt,
 		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt}
 	if d.Schema.Pages == nil {
 		d.Schema.Pages = []domain.QPage{}
@@ -256,4 +258,19 @@ func (h handlerCtx) questionnaireAction(op string) http.HandlerFunc {
 		}
 		h.writeQuestionnaire(w, r, http.StatusOK, q)
 	}
+}
+
+// remindQuestionnaire reminds everyone whose unit hasn't answered; it answers with how many people it went to.
+func (h handlerCtx) remindQuestionnaire(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := h.api.Questionnaires.Remind(r.Context(), id, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]int{"people": n})
 }
