@@ -63,8 +63,8 @@ An ended power of attorney simply stops acting and stays in the history.
 
 Once a power of attorney is **Verified** and acts (today is between **From** and **Valid until**),
 its representative gets owner rights in that premise: they take part in polls for owners and get
-sends to the "Owner" status label. They keep their own status: someone "Registered" stays
-"Registered", and the owner rights come on top. The resident card and the resident's cabinet show
+sends to the "Owner" status label. They keep their own status: someone "Resident" stays
+"Resident", and the owner rights come on top. The resident card and the resident's cabinet show
 **Owner by power of attorney** next to the status.
 
 - Only a power of attorney whose representative is a user with a residency in that premise gives
