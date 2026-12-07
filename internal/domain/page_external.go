@@ -114,9 +114,13 @@ func checkExternal(files map[string][]byte) error {
 }
 
 // checkAgentPages runs the checks pages written by an agent must pass: the
-// credit and no resources from other sites.
+// credit, the account widget in the full layout and no resources from other
+// sites.
 func checkAgentPages(files map[string][]byte) error {
 	if err := checkCredit(files); err != nil {
+		return err
+	}
+	if err := checkAccountWidget(files); err != nil {
 		return err
 	}
 	return checkExternal(files)

@@ -9,6 +9,14 @@ writes carries a visible "Powered by homelander-bot" link to the repository, and
 other sites (no CDNs, web fonts, analytics or outside images, which could set third-party cookies); a
 draft that breaks either rule is refused. A site you upload yourself as a zip is not checked.
 
+By default the site's pages sit under Homelander's own header (with login, registration and the
+account menu). A site can instead take the **whole window**: its `homelander.json` says
+`"layout": "full"`, and every page then carries the account widget `<homelander-account>`, which
+Homelander fills in with **Log in** and **Register** for guests, **My cabinet** (and **Admin panel**
+for admins) when signed in, and the language switch. The agent places and styles it to fit the
+design; a full-layout draft whose pages lack it is refused. If the site's page does not load, visitors
+get the built-in home page instead, so they can always log in.
+
 Everything the agent does is done as the admin who connected it, and the audit log shows it as
 "*admin* · via MCP (*agent*)".
 

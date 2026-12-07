@@ -81,6 +81,9 @@ export interface AdminUser extends Me {
   activatedAt?: string
 }
 
+/** framed: our header, then the page; full: the page takes the whole window and carries <homelander-account>. */
+export type PageLayout = 'framed' | 'full'
+
 export interface Site {
   communityName: LocalizedText
   welcomeText: LocalizedText
@@ -99,6 +102,8 @@ export interface Site {
   pageUrl: string | null
   /** Site paths of the published pages ("/", "/contacts"); [] when nothing is published. */
   pages: string[]
+  /** How the published pages are shown: under our header (framed) or in the whole window (full). */
+  pageLayout?: PageLayout
   /** Public data items shown as cards on the built-in page, in order. */
   homeItems: HomeItem[]
   /** The community's own icon (192×192 PNG); "" while the default icon is used. */

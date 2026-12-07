@@ -89,6 +89,20 @@ describe('HomePage', () => {
     expect(screen.queryByTestId('house')).not.toBeInTheDocument()
   })
 
+  it('gives a published page of the full layout the whole window, without our header', async () => {
+    mockApi({ ...publicRoutes, 'GET /site': { body: { ...site, pageUrl: '/site/index.html', pageLayout: 'full' } } })
+    renderApp('/')
+    const frame = await waitFor(() => {
+      const f = document.querySelector('iframe')
+      expect(f).not.toBeNull()
+      return f!
+    })
+    expect(framedPage(frame)).toBe('/site/index.html?lang=uk')
+    expect(screen.getByTestId('full-page')).toContainElement(frame)
+    expect(screen.queryByTestId('site-header-name')).not.toBeInTheDocument()
+    expect(screen.queryByText('Привіт')).not.toBeInTheDocument()
+  })
+
   it('shows neither the built-in page nor a frame until it knows what is published', async () => {
     mockApi({ ...publicRoutes, 'GET /site': { body: { ...site, pageUrl: '/site/index.html' }, delay: 200 } })
     renderApp('/')

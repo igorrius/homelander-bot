@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useRegisterOptions, useSite } from '../api/public'
 import { usePublicData } from '../api/publicData'
 import { BuiltInHome } from '../components/BuiltInHome'
+import { FullPage } from '../components/FullPage'
 import { PageFrame } from '../components/PageFrame'
 import { SiteHeader } from '../components/SiteHeader'
 import { VersionFooter } from '../components/VersionFooter'
@@ -31,6 +32,13 @@ export function HomePage() {
           <Loader />
         </Center>
       </>
+    )
+  }
+  if (framed && site.data?.pageLayout === 'full') {
+    return (
+      <FullPage>
+        <PageFrame src={framed} lang={i18n.language} title={name} onFail={() => setFailed(framed)} fill />
+      </FullPage>
     )
   }
   if (framed) {

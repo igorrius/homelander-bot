@@ -746,7 +746,7 @@ func (h handlerCtx) patchStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlerCtx) writeSite(w http.ResponseWriter, r *http.Request, st domain.SiteSettings) {
-	pageURL, pages, err := h.pageURL(r.Context())
+	pageURL, pages, layout, err := h.pageURL(r.Context())
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -774,6 +774,7 @@ func (h handlerCtx) writeSite(w http.ResponseWriter, r *http.Request, st domain.
 		"defaultLocale": st.DefaultLocale, "languages": st.Languages, "availableLanguages": h.api.Catalog.AvailableLocales(),
 		"languageNames": names,
 		"registerUrl":   h.api.Cfg.PublicURL.String() + "/register", "botUrl": h.api.Messenger.BotURL(), "pageUrl": pageURL, "pages": pages,
+		"pageLayout":     layout,
 		"publicUrlLocal": h.api.Cfg.PublicURLLocal(),
 		"homeItems":      toHomeItems(st.HomeItems),
 		"iconUrl":        siteIconURL(icon, 192),
