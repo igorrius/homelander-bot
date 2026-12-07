@@ -87,6 +87,9 @@ func (s *ProjectService) ExportCSV(ctx context.Context, id int64, kind, lang str
 		return err
 	}
 	for _, r := range rows {
+		for i := range r {
+			r[i] = cell(r[i]) // notes, names and reasons are typed by people
+		}
 		if err := cw.Write(r); err != nil {
 			return err
 		}
