@@ -314,7 +314,7 @@ func (s *BackupService) SaveSettings(ctx context.Context, in BackupSettings, a A
 		v.add("keepMonthly", "out_of_range")
 	}
 	if in.PublicKey != "" {
-		if _, err := age.ParseX25519Recipient(in.PublicKey); err != nil {
+		if _, err := age.ParseX25519Recipient(in.PublicKey); err != nil { //nolint:staticcheck // SA1019: admins hold X25519 keys; post-quantum keys are a separate change
 			v.add("publicKey", "invalid")
 		}
 	}

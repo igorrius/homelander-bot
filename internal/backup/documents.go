@@ -153,7 +153,7 @@ func (b *DocumentBackup) runQueue(ctx context.Context, q FileQueue) (int, error)
 		}
 		return 0, nil
 	}
-	recipient, err := age.ParseX25519Recipient(s.PublicKey)
+	recipient, err := age.ParseX25519Recipient(s.PublicKey) //nolint:staticcheck // SA1019: admins hold X25519 keys; post-quantum keys are a separate change
 	if err != nil {
 		return 0, fmt.Errorf("public key: %w", err)
 	}
