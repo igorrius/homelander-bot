@@ -23,6 +23,8 @@ installs itself on one-click communities:
 ## Steps
 
 1. `main` is green and has been running on your own community without trouble.
+   The latest [Security workflow](https://github.com/igorrius/homelander-bot/actions/workflows/security.yml) run
+   on `main` is green too: it checks Go and npm dependencies for known vulnerabilities every day.
 2. **Releases → Draft a new release.**
    - **Choose a tag:** type the new `vX.Y.Z` → **Create new tag on publish**.
    - **Target:** `main`.
