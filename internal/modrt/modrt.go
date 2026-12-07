@@ -310,7 +310,7 @@ func (i *Instance) Call(ctx context.Context, fn string, arg json.RawMessage) (ou
 	if res.IsUndefined() {
 		return json.RawMessage("null"), nil
 	}
-	s, err := res.JSONStringify()
+	s, err := stringify(c, res)
 	if err != nil {
 		return nil, &JSError{Message: err.Error()}
 	}
@@ -327,6 +327,26 @@ func (i *Instance) Call(ctx context.Context, fn string, arg json.RawMessage) (ou
 	i.memory.Store(size)
 	grown = size > 4*int64(i.limits.Memory)
 	return json.RawMessage(s), nil
+}
+
+// stringify returns JSON.stringify(v), "undefined" when it gives no string.
+// It does not use qjs's Value.JSONStringify: that frees the C string before
+// Go reads it, so the next allocation can overwrite its first bytes and a
+// result of some lengths comes back garbled.
+func stringify(c *qjs.Context, v *qjs.Value) (string, error) {
+	j := c.Global().GetPropertyStr("JSON")
+	defer j.Free()
+	fn := j.GetPropertyStr("stringify")
+	defer fn.Free()
+	out, err := c.Invoke(fn, j, v)
+	if err != nil {
+		return "", err
+	}
+	defer out.Free()
+	if !out.IsString() {
+		return "undefined", nil
+	}
+	return out.String(), nil
 }
 
 // MemoryBytes is the size of the instance's WASM memory (0 when dead). It
