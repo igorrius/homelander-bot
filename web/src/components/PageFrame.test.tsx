@@ -364,6 +364,73 @@ describe('PageFrame data', () => {
     })
   })
 
+  it('stays hidden behind a loader until its page says ready', () => {
+    renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
+    expect(frame().style.visibility).toBe('hidden')
+    expect(screen.getByTestId('page-loading')).toBeInTheDocument()
+    fireEvent.load(frame())
+    expect(frame().style.visibility).toBe('hidden')
+    ready({ load: false })
+    expect(frame().style.visibility).toBe('visible')
+    expect(screen.queryByTestId('page-loading')).not.toBeInTheDocument()
+  })
+
+  it('shows a page that is not ours once it loads', () => {
+    renderWithProviders(<PageFrame src="https://example.com/" lang="uk" title="Page" />)
+    expect(frame().style.visibility).toBe('hidden')
+    fireEvent.load(frame())
+    expect(frame().style.visibility).toBe('visible')
+  })
+
+  describe('a page that does not show up', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('fails when it loads without a ready (an error answer) and calls onFail', () => {
+      const onFail = vi.fn()
+      renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" onFail={onFail} />)
+      fireEvent.load(frame())
+      act(() => {
+        vi.advanceTimersByTime(READY_TIMEOUT_MS - 1)
+      })
+      expect(onFail).not.toHaveBeenCalled()
+      act(() => {
+        vi.advanceTimersByTime(1)
+      })
+      expect(onFail).toHaveBeenCalledOnce()
+      expect(screen.queryByTitle('Page')).not.toBeInTheDocument()
+    })
+
+    it('fails when it never loads and offers a reload without onFail', () => {
+      renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
+      const first = frame().getAttribute('src')
+      act(() => {
+        vi.advanceTimersByTime(LOAD_TIMEOUT_MS)
+      })
+      expect(screen.queryByTitle('Page')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Оновити' }))
+      expect(frame().getAttribute('src')).not.toBe(first)
+      expect(frame().style.visibility).toBe('hidden')
+      ready()
+      expect(frame().style.visibility).toBe('visible')
+    })
+
+    it('does not fail once shown', () => {
+      const onFail = vi.fn()
+      renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" onFail={onFail} />)
+      ready()
+      act(() => {
+        vi.advanceTimersByTime(LOAD_TIMEOUT_MS * 2)
+      })
+      expect(onFail).not.toHaveBeenCalled()
+      expect(frame().style.visibility).toBe('visible')
+    })
+  })
+
   it('knows our page URLs', () => {
     expect(isOurPageUrl('/site/index.html')).toBe(true)
     expect(isOurPageUrl('/site/preview/abc.1.x/contacts.html')).toBe(true)
