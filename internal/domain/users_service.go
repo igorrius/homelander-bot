@@ -103,11 +103,24 @@ func (a Actor) AuditDetails(d map[string]any) map[string]any {
 	return out
 }
 
+// ApplicationPremise is one premise a person applies for, with how they are
+// related to it (owner, tenant, ...).
+type ApplicationPremise struct {
+	PremiseID int64
+	StatusID  int64
+}
+
+// MaxApplicationPremises is how many premises one application may list.
+const MaxApplicationPremises = 20
+
 // Application is what a resident submits through the public registration form.
 type Application struct {
 	Phone     string
 	FirstName string
 	LastName  string
+	// Premises are the premises the person lives in or uses, each with its own
+	// status. Empty means the single PremiseID and StatusID below (older clients).
+	Premises  []ApplicationPremise
 	PremiseID int64
 	StatusID  int64
 	Consent   bool
@@ -195,27 +208,32 @@ func checkName(v validation, field, value string) string {
 // registering can pick only premises they can live in or use (not technical
 // rooms) in a house that is not archived.
 func (s *UserService) checkResidency(ctx context.Context, v validation, premiseID, statusID int64, registering bool) error {
+	return s.checkResidencyAt(ctx, v, "premiseId", "statusId", premiseID, statusID, registering)
+}
+
+// checkResidencyAt is checkResidency reporting under the given field names.
+func (s *UserService) checkResidencyAt(ctx context.Context, v validation, premiseField, statusField string, premiseID, statusID int64, registering bool) error {
 	p, err := s.R.Premises.Get(ctx, premiseID)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		v.add("premiseId", "invalid")
+		v.add(premiseField, "invalid")
 	case err != nil:
 		return err
 	case registering && !slices.Contains(RegistrationTypes, p.Type):
-		v.add("premiseId", "invalid")
+		v.add(premiseField, "invalid")
 	case p.HouseID != 0:
 		h, err := s.R.Houses.Get(ctx, p.HouseID)
 		if err != nil {
 			return err
 		}
 		if h.Archived {
-			v.add("premiseId", "invalid")
+			v.add(premiseField, "invalid")
 		}
 	}
 	st, err := s.R.Statuses.Get(ctx, statusID)
 	switch {
 	case errors.Is(err, ErrNotFound) || (err == nil && st.Archived):
-		v.add("statusId", "invalid")
+		v.add(statusField, "invalid")
 	case err != nil:
 		return err
 	}
@@ -246,7 +264,8 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 	}
 	first := checkName(v, "firstName", a.FirstName)
 	last := checkName(v, "lastName", a.LastName)
-	if err := s.checkResidency(ctx, v, a.PremiseID, a.StatusID, true); err != nil {
+	premises, err := s.checkApplicationPremises(ctx, v, a)
+	if err != nil {
 		return err
 	}
 	if !a.Consent {
@@ -310,9 +329,14 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 		default:
 			return err
 		}
-		r := Residency{UserID: u.ID, PremiseID: a.PremiseID, StatusID: a.StatusID, CreatedAt: s.Now()}
-		if err := s.R.Residencies.Create(ctx, &r); err != nil {
-			return err
+		rs := make([]Residency, 0, len(premises))
+		ids := make([]int64, 0, len(premises))
+		for _, ap := range premises {
+			r := Residency{UserID: u.ID, PremiseID: ap.PremiseID, StatusID: ap.StatusID, CreatedAt: s.Now()}
+			if err := s.R.Residencies.Create(ctx, &r); err != nil {
+				return err
+			}
+			rs, ids = append(rs, r), append(ids, ap.PremiseID)
 		}
 		if err := s.recordConsent(ctx, u, a, actor); err != nil {
 			return err
@@ -324,15 +348,49 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 				return err
 			}
 		}
-		if err := s.audit(ctx, actor, ActUserApplied, UserTarget(u.ID),
-			map[string]any{"premiseId": a.PremiseID, "via": via}); err != nil {
+		details := map[string]any{"premiseId": ids[0], "via": via}
+		if len(ids) > 1 {
+			details["premiseIds"] = ids
+		}
+		if err := s.audit(ctx, actor, ActUserApplied, UserTarget(u.ID), details); err != nil {
 			return err
 		}
 		if err := SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
 			return err
 		}
-		return s.announceApplication(ctx, u, r, via, pending+1)
+		return s.announceApplication(ctx, u, rs, via, pending+1)
 	})
+}
+
+// checkApplicationPremises validates the premises of an application: at least
+// one, at most MaxApplicationPremises, none twice. Errors of the i-th go under
+// "premises.<i>.premiseId" and "premises.<i>.statusId"; an application with only
+// the single PremiseID and StatusID reports under "premiseId" and "statusId".
+func (s *UserService) checkApplicationPremises(ctx context.Context, v validation, a Application) ([]ApplicationPremise, error) {
+	list, legacy := a.Premises, len(a.Premises) == 0
+	if legacy {
+		list = []ApplicationPremise{{PremiseID: a.PremiseID, StatusID: a.StatusID}}
+	}
+	if len(list) > MaxApplicationPremises {
+		v.add("premises", "invalid")
+		return nil, nil
+	}
+	seen := make(map[int64]bool, len(list))
+	for i, ap := range list {
+		pf, sf := "premiseId", "statusId"
+		if !legacy {
+			pre := "premises." + strconv.Itoa(i) + "."
+			pf, sf = pre+"premiseId", pre+"statusId"
+		}
+		if seen[ap.PremiseID] {
+			v.add(pf, "duplicate")
+		}
+		seen[ap.PremiseID] = true
+		if err := s.checkResidencyAt(ctx, v, pf, sf, ap.PremiseID, ap.StatusID, true); err != nil {
+			return nil, err
+		}
+	}
+	return list, nil
 }
 
 // useToken checks a bot registration token and marks it used.
@@ -414,7 +472,7 @@ func (s *UserService) url(path string) string { return strings.TrimRight(s.Publi
 
 // announceApplication posts a new application to the label chosen in the
 // notification settings. No phone number goes into a group.
-func (s *UserService) announceApplication(ctx context.Context, u User, r Residency, via string, pending int) error {
+func (s *UserService) announceApplication(ctx context.Context, u User, rs []Residency, via string, pending int) error {
 	if s.Notifier == nil {
 		return nil
 	}
@@ -423,24 +481,36 @@ func (s *UserService) announceApplication(ctx context.Context, u User, r Residen
 		return err
 	}
 	loc := s.defaultLocale(ctx)
-	p, err := s.R.Premises.Get(ctx, r.PremiseID)
-	if err != nil {
-		return err
+	lines := make([]string, 0, len(rs))
+	var house, premise, status string
+	for i, r := range rs {
+		p, err := s.R.Premises.Get(ctx, r.PremiseID)
+		if err != nil {
+			return err
+		}
+		h, err := houseName(ctx, s.R, s.I18n, loc, p.HouseID)
+		if err != nil {
+			return err
+		}
+		st, err := s.R.Statuses.Get(ctx, r.StatusID)
+		if err != nil {
+			return err
+		}
+		name := st.Names[loc]
+		if name == "" {
+			name = st.Code
+		}
+		label := PremiseLabel(s.I18n, loc, p.Type, p.Number)
+		if i == 0 {
+			house, premise, status = h, label, name
+		}
+		lines = append(lines, h+", "+label+", "+name)
 	}
-	house, err := houseName(ctx, s.R, s.I18n, loc, p.HouseID)
-	if err != nil {
-		return err
-	}
-	st, err := s.R.Statuses.Get(ctx, r.StatusID)
-	if err != nil {
-		return err
-	}
-	status := st.Names[loc]
-	if status == "" {
-		status = st.Code
-	}
+	// House, Premise and Status are the first premise, for texts written
+	// before an application could list several.
 	text := s.I18n.T(loc, "notify.application.text", map[string]any{
-		"Name": strings.TrimSpace(u.FirstName + " " + u.LastName), "House": house, "Premise": PremiseLabel(s.I18n, loc, p.Type, p.Number), "Status": status,
+		"Name": strings.TrimSpace(u.FirstName + " " + u.LastName), "Premises": strings.Join(lines, "\n"),
+		"House": house, "Premise": premise, "Status": status,
 		"Via": s.I18n.T(loc, "notify.via."+via, nil, nil), "Pending": pending}, nil)
 	m := linkMessage(text, s.I18n.T(loc, "notify.application.button", nil, nil), s.url("/admin/applications"))
 	_, err = s.Notifier.SendToLabel(ctx, *n.ApplicationsLabelID, m, "application:"+strconv.FormatInt(u.ID, 10))

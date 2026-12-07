@@ -160,9 +160,15 @@ func (h handlerCtx) register(w http.ResponseWriter, r *http.Request) {
 		Phone     string `json:"phone"`
 		FirstName string `json:"firstName"`
 		LastName  string `json:"lastName"`
-		PremiseID int64  `json:"premiseId"`
-		StatusID  int64  `json:"statusId"`
-		Consent   bool   `json:"consent"`
+		// Premises are the premises the person applies for, each with its status;
+		// without them the single premiseId and statusId are used.
+		Premises []struct {
+			PremiseID int64 `json:"premiseId"`
+			StatusID  int64 `json:"statusId"`
+		} `json:"premises"`
+		PremiseID int64 `json:"premiseId"`
+		StatusID  int64 `json:"statusId"`
+		Consent   bool  `json:"consent"`
 		// The consent text the form showed; 0 means the current one.
 		ConsentDocumentID int64  `json:"consentDocumentId"`
 		AgeConfirmed      bool   `json:"ageConfirmed"`
@@ -173,8 +179,12 @@ func (h handlerCtx) register(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	premises := make([]domain.ApplicationPremise, 0, len(in.Premises))
+	for _, p := range in.Premises {
+		premises = append(premises, domain.ApplicationPremise{PremiseID: p.PremiseID, StatusID: p.StatusID})
+	}
 	err := h.api.Users.Apply(r.Context(), domain.Application{Phone: in.Phone, FirstName: in.FirstName, LastName: in.LastName,
-		PremiseID: in.PremiseID, StatusID: in.StatusID, Consent: in.Consent,
+		Premises: premises, PremiseID: in.PremiseID, StatusID: in.StatusID, Consent: in.Consent,
 		ConsentDocumentID: in.ConsentDocumentID, AgeConfirmed: in.AgeConfirmed, Locale: in.Locale, Token: in.Token}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)

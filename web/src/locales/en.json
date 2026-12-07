@@ -46,7 +46,13 @@
     "consentTitle": "Consent to processing of personal data",
     "consentAgree": "I have read the text above and agree",
     "age": "I am {{age}} or older",
-    "policy": "Personal data policy"
+    "policy": "Personal data policy",
+    "premiseN": "Premise {{n}}",
+    "statusN": "I am (premise {{n}})",
+    "addPremise": "Add another premise",
+    "addPremiseHint": "Also have a parking space, a storage room or another apartment? Add each one with its own status.",
+    "removePremise": "Remove premise {{n}}",
+    "duplicatePremise": "This premise is already listed above"
   },
   "login": {
     "title": "Log in",
