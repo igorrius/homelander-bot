@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -101,9 +102,14 @@ func (e *JSError) Error() string { return e.Message }
 //go:embed prelude.js
 var prelude string
 
-// Engine loads modules. It keeps the empty directory every instance mounts.
+// Engine loads modules. Instances get no filesystem: QuickJS's std and os
+// objects are always there, so the WASM filesystem is mounted at dir, a path
+// under an empty directory of the engine that never exists. Opening, writing
+// or listing any file fails; nothing a module does reaches the disk, and no
+// module leaves files for another.
 type Engine struct {
-	dir  string
+	root string // the engine's empty directory
+	dir  string // root/none: mounted, never created
 	warm sync.Once
 	werr error
 }
@@ -115,11 +121,11 @@ func New() (*Engine, error) {
 	if err != nil {
 		return nil, fmt.Errorf("modrt: empty directory: %w", err)
 	}
-	return &Engine{dir: dir}, nil
+	return &Engine{root: dir, dir: filepath.Join(dir, "none")}, nil
 }
 
 // Close removes the engine's directory. Instances must be closed first.
-func (e *Engine) Close() error { return os.RemoveAll(e.dir) }
+func (e *Engine) Close() error { return os.RemoveAll(e.root) }
 
 // Instance is one loaded module.
 type Instance struct {
@@ -310,7 +316,7 @@ func (i *Instance) Call(ctx context.Context, fn string, arg json.RawMessage) (ou
 	if res.IsUndefined() {
 		return json.RawMessage("null"), nil
 	}
-	s, err := res.JSONStringify()
+	s, err := stringify(c, res)
 	if err != nil {
 		return nil, &JSError{Message: err.Error()}
 	}
@@ -327,6 +333,26 @@ func (i *Instance) Call(ctx context.Context, fn string, arg json.RawMessage) (ou
 	i.memory.Store(size)
 	grown = size > 4*int64(i.limits.Memory)
 	return json.RawMessage(s), nil
+}
+
+// stringify returns JSON.stringify(v), "undefined" when it gives no string.
+// It does not use qjs's Value.JSONStringify: that frees the C string before
+// Go reads it, so the next allocation can overwrite its first bytes and a
+// result of some lengths comes back garbled.
+func stringify(c *qjs.Context, v *qjs.Value) (string, error) {
+	j := c.Global().GetPropertyStr("JSON")
+	defer j.Free()
+	fn := j.GetPropertyStr("stringify")
+	defer fn.Free()
+	out, err := c.Invoke(fn, j, v)
+	if err != nil {
+		return "", err
+	}
+	defer out.Free()
+	if !out.IsString() {
+		return "undefined", nil
+	}
+	return out.String(), nil
 }
 
 // MemoryBytes is the size of the instance's WASM memory (0 when dead). It

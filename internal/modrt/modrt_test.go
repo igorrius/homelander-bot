@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -264,5 +265,62 @@ func TestCancelledContextStopsCall(t *testing.T) {
 	}
 	if !i.Dead() {
 		t.Fatal("the instance should be dead")
+	}
+}
+
+func TestResultOfEveryLengthComesBackWhole(t *testing.T) {
+	// qjs's JSONStringify freed its C string before Go read it: results of
+	// some lengths came back as a stray byte instead of the JSON.
+	e := newEngine(t)
+	i := load(t, e, &recorder{}, `export function on_event(n) { return {s: "x".repeat(n)}; }`, Limits{})
+	for n := 0; n < 600; n++ {
+		out, err := i.Call(context.Background(), "on_event", json.RawMessage(strconv.Itoa(n)))
+		if err != nil {
+			t.Fatalf("n=%d: %v", n, err)
+		}
+		if want := `{"s":"` + strings.Repeat("x", n) + `"}`; string(out) != want {
+			t.Fatalf("n=%d: got %q", n, out)
+		}
+	}
+}
+
+func TestResultWithoutJSON(t *testing.T) {
+	e := newEngine(t)
+	i := load(t, e, &recorder{}, `export function on_event() { return () => 1; }`, Limits{})
+	out, err := i.Call(context.Background(), "on_event", nil)
+	if err != nil || string(out) != "null" {
+		t.Fatalf("got %s, %v", out, err)
+	}
+}
+
+func TestModulesHaveNoFilesystem(t *testing.T) {
+	// std and os are always there; the mounted directory never exists, so
+	// a module neither writes to the disk nor leaves files for another.
+	e := newEngine(t)
+	write := load(t, e, &recorder{}, `
+export function on_event() {
+  let f = null;
+  try { f = std.open("/left.txt", "w"); } catch (e) {}
+  if (f) { f.puts("left by a module"); f.close(); return "written"; }
+  return "refused";
+}`, Limits{})
+	out, err := write.Call(context.Background(), "on_event", nil)
+	if err != nil || string(out) != `"refused"` {
+		t.Fatalf("write: %s, %v", out, err)
+	}
+	read := load(t, e, &recorder{}, `
+export function on_event() {
+  let text = null, list = null;
+  try { text = std.loadFile("/left.txt"); } catch (e) {}
+  try { const [names] = os.readdir("/"); list = names.length; } catch (e) {}
+  return { text, list };
+}`, Limits{})
+	out, err = read.Call(context.Background(), "on_event", nil)
+	if err != nil || string(out) != `{"text":null,"list":0}` {
+		t.Fatalf("read: %s, %v", out, err)
+	}
+	entries, err := os.ReadDir(e.root)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("the engine's directory holds %v (%v)", entries, err)
 	}
 }
