@@ -67,6 +67,8 @@ import { QuestionnairePage } from './pages/admin/QuestionnairePage'
 import { QuestionnairesAdminPage } from './pages/admin/QuestionnairesAdminPage'
 import { PollPage as CabinetPollPage } from './pages/cabinet/PollPage'
 import { PollsPage as CabinetPollsPage } from './pages/cabinet/PollsPage'
+import { QuestionnairePage as CabinetQuestionnairePage } from './pages/cabinet/questionnaires/QuestionnairePage'
+import { QuestionnairesPage as CabinetQuestionnairesPage } from './pages/cabinet/questionnaires/QuestionnairesPage'
 import { ProjectsPage } from './pages/cabinet/projects/ProjectsPage'
 import { ProjectPage } from './pages/cabinet/projects/ProjectPage'
 import { ProjectManagePage } from './pages/cabinet/projects/ProjectManagePage'
@@ -93,6 +95,8 @@ export default function App() {
           <Route path="feed/:id" element={<FeedPostPage />} />
           <Route path="polls" element={<CabinetPollsPage />} />
           <Route path="polls/:id" element={<CabinetPollPage />} />
+          <Route path="questionnaires" element={<CabinetQuestionnairesPage />} />
+          <Route path="questionnaires/:id" element={<CabinetQuestionnairePage />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/:id" element={<ProjectPage />} />
           <Route path="projects/:id/manage" element={<ProjectManagePage />} />

@@ -44,12 +44,19 @@ type QuestionnaireService struct {
 	Modules *ModuleService
 	// Region is the default phone region, for phone answers.
 	Region string
+	// Store keeps the photos and files of answers; nil takes no files.
+	Store DocumentStore
+	// FileAdded wakes the document backup after an upload; may be nil.
+	FileAdded func()
+	// RemoveBackup removes a deleted file's backup copy where that can be done (S3); may be nil.
+	RemoveBackup func(ctx context.Context, d Document) error
 }
 
 // Def is the questionnaires module's registry entry.
 func (s *QuestionnaireService) Def() ModuleDef {
 	return ModuleDef{Code: QuestionnairesCode, NameKey: "modules.questionnaires.name",
-		DescriptionKey: "modules.questionnaires.description", DefaultEnabled: true}
+		DescriptionKey: "modules.questionnaires.description", DefaultEnabled: true,
+		Nav: []ModuleNav{{Key: "questionnaires", Path: "/my/questionnaires", LabelKey: "cabinet.nav.questionnaires", Icon: "form"}}}
 }
 
 func (s *QuestionnaireService) audit(ctx context.Context, a Actor, action string, id int64, details map[string]any) error {
@@ -590,7 +597,10 @@ func (s *QuestionnaireService) Respond(ctx context.Context, qid, userID int64, i
 	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
 		return QResponse{}, err
 	}
-	var out QResponse
+	var (
+		out  QResponse
+		gone []string
+	)
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		q, err := s.R.Questionnaires.Get(ctx, qid)
 		if err != nil {
@@ -617,13 +627,12 @@ func (s *QuestionnaireService) Respond(ctx context.Context, qid, userID int64, i
 		case prev.State == QRSubmitted && !q.AllowEdit:
 			return ErrConflict
 		}
+		files, err := s.unitFiles(ctx, qid, in.Unit)
+		if err != nil {
+			return err
+		}
 		known := func(name string) bool {
-			for _, a := range prev.Answers {
-				if slices.Contains(a.Files, name) {
-					return true
-				}
-			}
-			return false
+			return slices.ContainsFunc(files, func(f QFile) bool { return f.StoredName == name })
 		}
 		answers, err := cleanAnswers(q.Schema, in.Answers, in.Submit, func(raw string) (string, error) {
 			return NormalizePhone(raw, s.Region)
@@ -649,12 +658,20 @@ func (s *QuestionnaireService) Respond(ctx context.Context, qid, userID int64, i
 		if err := s.R.Questionnaires.SaveResponse(ctx, &r); err != nil {
 			return err
 		}
+		if gone, err = s.dropUnused(ctx, files, answers); err != nil {
+			return err
+		}
 		out = r
 		if !in.Submit {
 			return nil
 		}
 		return s.audit(ctx, Actor{UserID: &userID}, action, qid, map[string]any{"unit": in.Unit.Key()})
 	})
+	if err == nil && s.Store != nil {
+		for _, n := range gone {
+			_ = s.Store.Remove(n)
+		}
+	}
 	return out, err
 }
 

@@ -63,6 +63,9 @@ func FileQueues(r domain.Repos) []FileQueue {
 	if r.Expenses != nil {
 		out = append(out, FileQueue{Queue: r.Expenses, Name: domain.ProjectFileBackupName})
 	}
+	if r.QuestionnaireFiles != nil {
+		out = append(out, FileQueue{Queue: r.QuestionnaireFiles, Name: domain.QuestionnaireFileBackupName})
+	}
 	return out
 }
 

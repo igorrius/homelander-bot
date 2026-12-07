@@ -2783,7 +2783,8 @@
       "site": "Site",
       "feed": "News",
       "polls": "Polls",
-      "projects": "Projects"
+      "projects": "Projects",
+      "questionnaires": "Questionnaires"
     },
     "home": {
       "greeting": "Hello, {{name}}!",
@@ -3014,6 +3015,43 @@
       "ownership": "Premises with verified ownership",
       "of": "of {{of}} · {{pct}}%",
       "pending": "Awaiting verification: {{count}}"
+    },
+    "questionnaires": {
+      "title": "Questionnaires",
+      "subtitle": "Questionnaires for you or your premises.",
+      "tabs": {
+        "open": "Open",
+        "finished": "Finished"
+      },
+      "empty": {
+        "open": "No questionnaires for you right now.",
+        "finished": "No finished questionnaires with your answers yet."
+      },
+      "yourTurn": "Waiting for you",
+      "done": "Done",
+      "closedBadge": "Finished",
+      "until": "Until {{date}}",
+      "closed": "Finished {{date}}",
+      "waiting": "Questionnaires waiting for you",
+      "all": "All questionnaires",
+      "back": "All questionnaires",
+      "house": "building {{name}}",
+      "floor": "floor {{n}}",
+      "pickUnit": "Which premises you answer for",
+      "closedNotice": "This questionnaire is finished: answers are no longer taken.",
+      "answered": "Answer sent {{date}}",
+      "answeredBy": "(by {{name}})",
+      "change": "Change the answer",
+      "view": "View the answer",
+      "noEdit": "This questionnaire can't be changed once sent.",
+      "draftBy": "{{name}} has started this questionnaire for your premises. You can carry on.",
+      "saveDraft": "Save draft",
+      "saved": "Draft saved",
+      "sent": "Answer sent",
+      "checkAnswers": "Check the marked answers.",
+      "addFiles": "Add photos or PDF",
+      "filesHint": "Up to {{n}} files: photos (JPEG, PNG, WebP) or PDF, up to 10 MB each.",
+      "removeFile": "Remove {{name}}"
     }
   },
   "modules": {

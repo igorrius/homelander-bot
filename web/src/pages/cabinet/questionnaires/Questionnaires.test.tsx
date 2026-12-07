@@ -1,0 +1,65 @@
+import { screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { CabinetQuestionnaire, QUnit } from '../../../api/questionnaires'
+import { i18n } from '../../../i18n'
+import uk from '../../../locales/uk.json'
+import { callsTo, mockApi } from '../../../test/api'
+import { residentRoutes } from '../../../test/fixtures'
+import { renderApp } from '../../../test/render'
+
+const module = { code: 'questionnaires', nav: [{ key: 'questionnaires', path: '/my/questionnaires', labelKey: 'cabinet.nav.questionnaires', icon: 'form' }] }
+
+const flat = (over: Partial<QUnit> = {}): QUnit => ({
+  unit: 'p3', premiseId: 3, houseName: '1', number: '3', type: 'apartment', entranceNumber: 2, entranceName: '', floor: 1,
+  response: null, files: [], ...over,
+})
+
+const survey = (over: Partial<CabinetQuestionnaire> = {}): CabinetQuestionnaire => ({
+  id: 5, title: 'Damage survey', description: 'After the storm', audience: 'premise', allowEdit: true, endsAt: null,
+  state: 'open', closedAt: null, units: [flat()],
+  schema: { pages: [{ id: 'p1', questions: [
+    { id: 'premise', type: 'premise', title: '' },
+    { id: 'windows', type: 'yes_no', title: 'Windows damaged?', required: true },
+  ] }] },
+  ...over,
+})
+
+const routes = {
+  ...residentRoutes,
+  'GET /modules': { body: [module] },
+  'GET /questionnaires': { body: { items: [survey({ schema: undefined })] } },
+  'GET /questionnaires/5': { body: survey() },
+}
+
+describe('Cabinet questionnaires', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+
+  it('shows what waits on the home page and in the list', async () => {
+    mockApi(routes)
+    renderApp('/my')
+    expect(await screen.findByTestId('cabinet-questionnaires')).toBeInTheDocument()
+    expect(screen.getByText(uk.cabinet.questionnaires.yourTurn)).toBeInTheDocument()
+  })
+
+  it('fills in the form for the flat, with its premise filled in', async () => {
+    const sent = survey({ units: [flat({ response: { state: 'submitted', answers: { windows: { choices: ['yes'] } }, updatedAt: '2026-12-07T10:00:00Z',
+      submittedAt: '2026-12-07T10:00:00Z', byName: 'F L', byMe: true } })] })
+    const { calls } = mockApi({ ...routes, 'PUT /questionnaires/5/units/p3': { body: sent } })
+    const { user } = renderApp('/my/questionnaires/5')
+    expect(await screen.findByRole('heading', { name: 'Damage survey' })).toBeInTheDocument()
+    expect(screen.getByText(/кв\. 3, будинок 1, під'їзд 2, поверх 1/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: uk.questionnaire.fill.yes }))
+    await user.click(screen.getByRole('button', { name: uk.questionnaire.fill.submit }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /questionnaires/5/units/p3')[0]?.body).toEqual({ answers: { windows: { choices: ['yes'] } }, submit: true }))
+    expect(await screen.findByRole('button', { name: uk.cabinet.questionnaires.change })).toBeInTheDocument()
+  })
+
+  it('saves a draft without the required answers', async () => {
+    const { calls } = mockApi({ ...routes, 'PUT /questionnaires/5/units/p3': { body: survey() } })
+    const { user } = renderApp('/my/questionnaires/5')
+    await user.click(await screen.findByRole('button', { name: uk.cabinet.questionnaires.saveDraft }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /questionnaires/5/units/p3')[0]?.body).toEqual({ answers: {}, submit: false }))
+  })
+})

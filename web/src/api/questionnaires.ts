@@ -180,3 +180,106 @@ export function useDeleteQuestionnaire() {
     },
   })
 }
+
+// ---- Cabinet: the forms a resident fills in ----
+
+/** A photo or PDF attached to an answer; answers refer to it by name. */
+export interface QFile {
+  name: string
+  fileName: string
+  contentType: string
+  size: number
+}
+
+export interface QResponseView {
+  state: 'draft' | 'submitted'
+  answers: QAnswers
+  updatedAt: string
+  submittedAt: string | null
+  byName: string
+  byMe: boolean
+}
+
+/** A premise (or the person) the user answers for. */
+export interface QUnit {
+  unit: string
+  premiseId: number | null
+  houseName: string
+  number: string
+  type: PremiseType
+  entranceNumber: number
+  entranceName: string
+  floor: number | null
+  response: QResponseView | null
+  files: QFile[]
+}
+
+export interface CabinetQuestionnaire {
+  id: number
+  title: string
+  description: string
+  /** Only in the detail view. */
+  schema?: QSchema
+  audience: QAudience
+  allowEdit: boolean
+  endsAt: string | null
+  state: QState
+  closedAt: string | null
+  units: QUnit[]
+}
+
+export type MyQTab = 'open' | 'finished'
+
+export const qkm = {
+  all: ['questionnaires'] as const,
+  list: (tab: MyQTab) => ['questionnaires', 'list', tab] as const,
+  one: (id: number) => ['questionnaires', 'one', id] as const,
+}
+
+const retryUnless404 = (count: number, err: unknown) => !((err as ApiError | null)?.status === 404) && count < 1
+
+/** Whether a unit still waits for its answers. */
+export const unitWaits = (u: QUnit) => u.response?.state !== 'submitted'
+
+export function useMyQuestionnaires(tab: MyQTab, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: qkm.list(tab),
+    queryFn: () => api<{ items: CabinetQuestionnaire[] }>(`/questionnaires?tab=${tab}`),
+    retry: retryUnless404,
+  })
+}
+
+export function useMyQuestionnaire(id: number) {
+  return useQuery({
+    queryKey: qkm.one(id),
+    queryFn: () => api<CabinetQuestionnaire>(`/questionnaires/${id}`),
+    enabled: id > 0,
+    retry: retryUnless404,
+  })
+}
+
+export function useAnswerQuestionnaire(id: number) {
+  const qc = useQueryClient()
+  return useMutation<CabinetQuestionnaire, ApiError, { unit: string; answers: QAnswers; submit: boolean }>({
+    mutationFn: ({ unit, answers, submit }) => api(`/questionnaires/${id}/units/${unit}`, json('PUT', { answers, submit })),
+    onSuccess: (q) => {
+      qc.setQueryData(qkm.one(id), q)
+      void qc.invalidateQueries({ queryKey: [...qkm.all, 'list'] })
+    },
+  })
+}
+
+export function useUploadQuestionnaireFile(id: number) {
+  return useMutation<QFile, ApiError, { unit: string; question: string; file: File }>({
+    mutationFn: ({ unit, question, file }) => {
+      const body = new FormData()
+      body.append('question', question)
+      body.append('file', file)
+      return api(`/questionnaires/${id}/units/${unit}/files`, { method: 'POST', body })
+    },
+  })
+}
+
+/** Where a response's file is served (to admins and to whoever answers for its unit). */
+export const questionnaireFileUrl = (id: number, name: string) => `/api/v1/questionnaires/${id}/files/${encodeURIComponent(name)}`
