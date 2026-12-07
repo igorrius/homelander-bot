@@ -175,6 +175,20 @@ const (
 	ActInvitePosted = "invite.posted"
 )
 
+// Questionnaires (module "questionnaires") audit actions.
+const (
+	ActQuestionnaireCreated   = "questionnaire.created"
+	ActQuestionnaireUpdated   = "questionnaire.updated"
+	ActQuestionnairePublished = "questionnaire.published"
+	ActQuestionnaireClosed    = "questionnaire.closed"
+	ActQuestionnaireCancelled = "questionnaire.cancelled"
+	ActQuestionnaireDeleted   = "questionnaire.deleted"
+	// ActQuestionnaireAnswered is a response submitted (details: unit).
+	ActQuestionnaireAnswered = "questionnaire.answered"
+	// ActQuestionnaireAnswerChanged is a submitted response changed (details: unit).
+	ActQuestionnaireAnswerChanged = "questionnaire.answer_changed"
+)
+
 // PollTarget is the audit target of a poll.
 func PollTarget(id int64) string { return "poll:" + strconv.FormatInt(id, 10) }
 

@@ -133,7 +133,8 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	catalog.LanguageReady = languages.Ready
 	projects := &domain.ProjectService{R: r, Now: clock, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: defLocale,
 		Store: docstore.New(t.TempDir()), Notifier: notifier, Feed: feed, BotURL: func() string { return "https://t.me/test_bot" }}
-	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def()}
+	questionnaires := &domain.QuestionnaireService{R: r, Now: clock, Modules: modules, Region: "UA"}
+	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def(), questionnaires.Def(), property.Def(), projects.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -147,22 +148,23 @@ func newAPIEnv(t *testing.T) *apiEnv {
 			Files: &domain.BackupFiles{N: notifier, Messengers: domain.Messengers{"telegram": e.msgr}}},
 		Users: &domain.UserService{R: r, Now: clock, Limits: limits, Region: "UA", PendingCap: 200, Locales: locs,
 			Secret: secret, Notifier: notifier, I18n: tr, PublicURL: "https://example.com", DefaultLocale: defLocale},
-		Chats:       &domain.ChatService{R: r, Now: clock, Messengers: domain.Messengers{"telegram": e.msgr}, Log: silent, LeaveGrace: 2 * time.Minute},
-		Labels:      &domain.LabelService{R: r, Now: clock},
-		Notifier:    notifier,
-		Catalog:     catalog,
-		Languages:   languages,
-		Projects:    projects,
+		Chats:            &domain.ChatService{R: r, Now: clock, Messengers: domain.Messengers{"telegram": e.msgr}, Log: silent, LeaveGrace: 2 * time.Minute},
+		Labels:           &domain.LabelService{R: r, Now: clock},
+		Notifier:         notifier,
+		Catalog:          catalog,
+		Languages:        languages,
+		Projects:         projects,
 		CommunityReports: &domain.CommunityReportService{R: r, Now: clock, Modules: modules, I18n: tr, DefaultLocale: defLocale, Location: time.UTC},
-		Stock:       stock,
-		Property:    property,
-		Data:        data,
-		Modules:     modules,
-		Feed:        feed,
-		SimplePages: simplePages,
-		Penalties:   penalties,
-		Polls:       polls,
-		Pages:       &domain.PageService{R: r, Now: clock, Secret: secret},
+		Stock:            stock,
+		Property:         property,
+		Data:             data,
+		Modules:          modules,
+		Feed:             feed,
+		SimplePages:      simplePages,
+		Penalties:        penalties,
+		Polls:            polls,
+		Questionnaires:   questionnaires,
+		Pages:            &domain.PageService{R: r, Now: clock, Secret: secret},
 		Auth: &domain.AuthService{R: r, Now: clock, Limits: limits, Secret: secret,
 			Region: "UA", Messenger: e.msgr, I18n: tr, CodeTTL: 5 * time.Minute, MaxAttempts: 5,
 			IdleTTL: 12 * time.Hour, MaxTTL: 168 * time.Hour, Deliver: func(f func()) { f() },
