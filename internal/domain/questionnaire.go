@@ -165,10 +165,12 @@ type Questionnaire struct {
 	PublishedAt    *time.Time
 	ClosedAt       *time.Time
 	CancelReason   string
-	CreatedBy      *int64
-	UpdatedBy      *int64
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// RemindedAt is when those who hadn't answered were last reminded.
+	RemindedAt *time.Time
+	CreatedBy  *int64
+	UpdatedBy  *int64
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // Question finds a question by id.

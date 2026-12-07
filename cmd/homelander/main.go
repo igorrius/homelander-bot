@@ -188,7 +188,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Locales: config.SupportedLocales, AllLocales: tr.Supported, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	polls := &domain.PollService{R: repos, Now: now, Modules: modules, Data: data, Notifier: notifier, I18n: tr,
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
-	questionnaires := &domain.QuestionnaireService{R: repos, Now: now, Modules: modules, Region: cfg.DefaultPhoneRegion}
+	questionnaires := &domain.QuestionnaireService{R: repos, Now: now, Modules: modules, Region: cfg.DefaultPhoneRegion,
+		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	documents := docstore.New(cfg.DocumentsDir)
 	questionnaires.Store = documents
 	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents, Limits: limits,
@@ -225,6 +226,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	// Topics residents may follow go out at /api/v1/ext/events.
 	extEvents := &domain.EventHub{}
 	moduleRuntime.Bus = events
+	questionnaires.Events = moduleRuntime.OnCoreEvent
 	bus.Subscribe(events, "ext-events", extEvents.Publish)
 	packs, err := privacy.Builtin()
 	if err != nil {
@@ -305,11 +307,13 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		bot.SetFiles(api)
 	}
 	projects.BotURL, projects.LoginLink, projects.Messengers, projects.Feed = bot.BotURL, auth.CreateLoginLink, messengers, feed
+	questionnaires.BotURL, questionnaires.LoginLink, questionnaires.Messengers = bot.BotURL, auth.CreateLoginLink, messengers
+	bot.HandleStart("q_", questionnaires)
 	renderer := report.New(tr)
 	renderer.Logo = catalog.SiteIconImage
 	communityReports := &domain.CommunityReportService{R: repos, Now: now, Modules: modules, I18n: tr, DefaultLocale: siteLocale}
 	reportCards := &domain.ReportCards{R: repos, Now: now, I18n: tr, Notifier: notifier, Draw: renderer, Polls: polls, Projects: projects,
-		Community: communityReports, Messengers: messengers, DefaultLocale: siteLocale, BotURL: bot.BotURL, LoginLink: auth.CreateLoginLink}
+		Community: communityReports, Questionnaires: questionnaires, Messengers: messengers, DefaultLocale: siteLocale, BotURL: bot.BotURL, LoginLink: auth.CreateLoginLink}
 	invites := &domain.InviteService{R: repos, Now: now, I18n: tr, Notifier: notifier, DefaultLocale: siteLocale, BotURL: bot.BotURL}
 	polls.ReportButtons, projects.ReportButtons = true, true
 	bot.HandleButtons("rep:", reportCards, "")
@@ -402,7 +406,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	httpapi.RegisterAdmin(server, api)
 	httpapi.RegisterOAuth(server, api)
 	httpapi.RegisterCabinet(server, api)
-	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports, DefaultLocale: siteLocale}
+	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports,
+		Questionnaires: questionnaires, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Modules: modules, Runtime: moduleRuntime,
 		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Penalties: penalties, Projects: projects, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,

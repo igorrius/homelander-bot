@@ -37,7 +37,7 @@ const ReportGuideURI = "homelander://guide/report"
 
 // The tools' descriptions are written for a model that has never seen Homelander.
 const (
-	reportListDesc  = `List the reports this resident community (a housing association) has now. Kinds: "poll" (a vote among residents: turnout and results), "project" (a community project: money collected, stages, spending), "register" (ownership of the premises: verified, pending, none) and "coverage" (which flats have residents registered in Homelander). Each entry has kind, id (0 for register and coverage), title, state, and per level ("open" = what residents may see, "closed" = admins only) the files report_file can draw and whether that level has the per-flat table. Read report_guide before making a custom report.`
+	reportListDesc  = `List the reports this resident community (a housing association) has now. Kinds: "poll" (a vote among residents: turnout and results), "project" (a community project: money collected, stages, spending), "questionnaire" (a form residents fill in: who answered, by entrance, the answers to its choice questions, and for admins the grid of premises; never texts, phones or names), "register" (ownership of the premises: verified, pending, none) and "coverage" (which flats have residents registered in Homelander). Each entry has kind, id (0 for register and coverage), title, state, and per level ("open" = what residents may see, "closed" = admins only) the files report_file can draw and whether that level has the per-flat table. Read report_guide before making a custom report.`
 	reportDataDesc  = `Get one report's data as JSON (take kind and id from report_list): headline numbers (kpis), a donut, a ranking of sections (entrances or houses), bars (poll options, project stages), grids of premises painted by state (tones), the per-flat table and notes, all texts already in the report's language. level "open" is what residents may see and may be shown to them; "closed" is for admins and the team only (more detail: every flat, amounts). Reports are about premises, never people: there are no names or phones. Amounts: {"v": n, "unit": ""} is a count, unit "money" is minor units (kopecks) of the report's currency, unit "area" is hundredths of m². lang: "uk" or "en", default the community's language. Every call is recorded in the audit log. Read report_guide first.`
 	reportFileDesc  = `Get Homelander's own drawing of a report (take kind and id from report_list): "png" (a 1280×1280 card, returned as an image), "pdf" (A4 pages: summary, results, grids of flats, the per-flat table; returned as a base64 resource), "svg" (the card as SVG text) or "csv" (the per-flat table, only for levels where report_list says table: true). The files already carry the "Powered by Homelander" footer. Use them as they are or as a starting point for your own design. Only one report is drawn at a time on the server: if it is busy, wait a minute and try again. Closed-level files are recorded in the audit log.`
 	reportGuideDesc = `Read this before making a custom report, poster, slides or dashboard from Homelander's reports: the required "Powered by Homelander" credit, what the open and closed levels mean and where each may be shown, privacy rules, how to get the data (report_list, report_data) and our files (report_file), and a worked example.`
@@ -50,10 +50,10 @@ type (
 		Table   bool     `json:"table" jsonschema:"the level has the per-flat table and the grids of premises"`
 	}
 	reportEntryOut struct {
-		Kind   string           `json:"kind" jsonschema:"poll, project, register or coverage"`
-		ID     int64            `json:"id" jsonschema:"the poll's or project's id; 0 for register and coverage"`
+		Kind   string           `json:"kind" jsonschema:"poll, project, questionnaire, register or coverage"`
+		ID     int64            `json:"id" jsonschema:"the poll's, project's or questionnaire's id; 0 for register and coverage"`
 		Title  string           `json:"title"`
-		State  string           `json:"state,omitempty" jsonschema:"poll: open or closed; project: idea, preparation, execution, done or cancelled"`
+		State  string           `json:"state,omitempty" jsonschema:"poll and questionnaire: open or closed; project: idea, preparation, execution, done or cancelled"`
 		Levels []reportLevelOut `json:"levels"`
 	}
 	reportListOut struct {
@@ -62,8 +62,8 @@ type (
 		Lang string `json:"lang" jsonschema:"the community's language, the default of report_data and report_file"`
 	}
 	reportIn struct {
-		Kind  string `json:"kind" jsonschema:"poll, project, register or coverage"`
-		ID    int64  `json:"id,omitempty" jsonschema:"the poll's or project's id from report_list; 0 or omitted for register and coverage"`
+		Kind  string `json:"kind" jsonschema:"poll, project, questionnaire, register or coverage"`
+		ID    int64  `json:"id,omitempty" jsonschema:"the poll's, project's or questionnaire's id from report_list; 0 or omitted for register and coverage"`
 		Level string `json:"level" jsonschema:"open (what residents may see) or closed (admins and the team only)"`
 		Lang  string `json:"lang,omitempty" jsonschema:"uk or en, of those the community uses; default the community's language"`
 	}
@@ -75,8 +75,8 @@ type (
 		Report domain.Report `json:"report"`
 	}
 	reportFileIn struct {
-		Kind   string `json:"kind" jsonschema:"poll, project, register or coverage"`
-		ID     int64  `json:"id,omitempty" jsonschema:"the poll's or project's id from report_list; 0 or omitted for register and coverage"`
+		Kind   string `json:"kind" jsonschema:"poll, project, questionnaire, register or coverage"`
+		ID     int64  `json:"id,omitempty" jsonschema:"the poll's, project's or questionnaire's id from report_list; 0 or omitted for register and coverage"`
 		Level  string `json:"level" jsonschema:"open (what residents may see) or closed (admins and the team only)"`
 		Format string `json:"format" jsonschema:"png, pdf, svg or csv"`
 		Lang   string `json:"lang,omitempty" jsonschema:"uk or en, of those the community uses; default the community's language"`
@@ -89,7 +89,7 @@ var reportLocales = []string{"uk", "en"}
 func (t tools) reportArgs(ctx context.Context, kind string, id int64, level, lang string) (domain.ReportKind, domain.ReportLevel, string, error) {
 	k := domain.ReportKind(kind)
 	switch k {
-	case domain.ReportPoll, domain.ReportProject:
+	case domain.ReportPoll, domain.ReportProject, domain.ReportQuestionnaire:
 		if id <= 0 {
 			return "", "", "", inputError("id: give the %s's id from report_list", kind)
 		}
@@ -98,7 +98,7 @@ func (t tools) reportArgs(ctx context.Context, kind string, id int64, level, lan
 			return "", "", "", inputError("id: the %s report is about the whole community; give id 0 or leave it out", kind)
 		}
 	default:
-		return "", "", "", inputError("kind: one of poll, project, register, coverage")
+		return "", "", "", inputError("kind: one of poll, project, questionnaire, register, coverage")
 	}
 	l := domain.ReportLevel(level)
 	if l != domain.ReportOpen && l != domain.ReportClosed {
@@ -140,12 +140,12 @@ func reportError(kind domain.ReportKind, err error) error {
 	case errors.Is(err, domain.ErrReportBusy):
 		return plainError("report_busy: the server draws one report at a time and is busy (or the drawing took too long); wait a minute and call report_file again")
 	case errors.Is(err, domain.ErrModuleOff):
-		module := map[domain.ReportKind]string{domain.ReportPoll: "Polls", domain.ReportProject: "Projects", domain.ReportRegister: "Property"}[kind]
+		module := map[domain.ReportKind]string{domain.ReportPoll: "Polls", domain.ReportProject: "Projects", domain.ReportQuestionnaire: "Questionnaires", domain.ReportRegister: "Property"}[kind]
 		return plainError("module_off: the " + module + " module is turned off, so this report does not exist now; see report_list")
 	case errors.Is(err, domain.ErrProjectDraft):
 		return plainError("not found: the project is a draft and has no report until it is published; see report_list")
-	case kind == domain.ReportPoll && errors.Is(err, domain.ErrConflict):
-		return plainError("not found: a cancelled poll has no report; see report_list")
+	case (kind == domain.ReportPoll || kind == domain.ReportQuestionnaire) && errors.Is(err, domain.ErrConflict):
+		return plainError("not found: a cancelled " + string(kind) + " has no report; see report_list")
 	case errors.Is(err, domain.ErrNotFound):
 		return plainError("not found: no such report now (drafts have none); see report_list")
 	case errors.Is(err, domain.ErrForbidden):

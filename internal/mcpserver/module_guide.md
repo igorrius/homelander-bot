@@ -133,6 +133,7 @@ export function on_event(event) {
 | `group.message` | a message in a group the bot serves | `{"chat", "chat_title", "thread", "message", "text", "kind", "bot", "at"}`, never who wrote it |
 | `data.changed:<key>` | an item it reads changed (`<key>` may be `prefix.*`) | `{"key", "op", "kind", "at"}` |
 | `bus:<topic>` | another module published a topic | `{"topic", "payload", "publisher"}` |
+| `bus:questionnaire.published`, `bus:questionnaire.response`, `bus:questionnaire.closed` | a questionnaire opened, got a sent (or changed) response, or ended; `publisher` is `core` | payload `{"id", "title", "audience"}`, `{"id", "unit", "premiseId", "changed"}` (never the answers) or `{"id", "title"}` |
 | `schedule:<cron>` | on a cron schedule: minute hour day month weekday (`*/30 * * * *`, `0 8 * * 1-5`), in the server's time zone | `{"at", "schedule"}` |
 | `schedule:$<key>` | at the time an admin chose: `<key>` is a setting of type `time` (every day at `HH:MM`) or `schedule` (a cron); nothing while it is not set | `{"at", "schedule"}` |
 | `button` | someone pressed a button with `data` the module sent | `{"data", "user"}`: `user` is a Homelander user id, `null` for someone not registered |

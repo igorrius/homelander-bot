@@ -64,6 +64,8 @@ type QFileRepo interface {
 	FileByName(ctx context.Context, name string) (QFile, error)
 	// UnitFiles returns a unit's live files in a questionnaire, oldest first.
 	UnitFiles(ctx context.Context, qid int64, unit PollUnit) ([]QFile, error)
+	// QuestionnaireFiles returns a questionnaire's live files, oldest first.
+	QuestionnaireFiles(ctx context.Context, qid int64) ([]QFile, error)
 	MarkFileDeleted(ctx context.Context, id int64, at time.Time) error
 	// AllFiles returns every live file, as documents.
 	AllFiles(ctx context.Context) ([]Document, error)

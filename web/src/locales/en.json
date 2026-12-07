@@ -1432,7 +1432,9 @@
         "finished": "Finished",
         "form": "Form",
         "settings": "Who and when",
-        "preview": "Preview"
+        "preview": "Preview",
+        "results": "Answers",
+        "report": "Report"
       },
       "state": {
         "draft": "Draft",
@@ -1504,7 +1506,17 @@
         "save": "Save",
         "publish": "Publish",
         "publishConfirm": "Publish the questionnaire? After that only texts can change.",
-        "cancelledBecause": "Cancelled: {{reason}}"
+        "cancelledBecause": "Cancelled: {{reason}}",
+        "resultsVisible": "Show the summary to residents after closing",
+        "resultsVisibleHint": "Those who were to answer see counts and percentages per option and averages. Texts, phones, photos and single responses stay with admins.",
+        "remind": "Remind",
+        "remindConfirm": "Send a reminder to everyone who hasn't answered yet (for premises: the people of premises without a response)? Reminders can go at most once in 12 hours.",
+        "reminded": "Reminders sent: {{count}}",
+        "announce": "Announce in",
+        "announceHint": "Chats and people with these labels get an announcement with a \"Fill in\" button and, when it ends, how many answered. Besides, the bot sends a personal invitation to everyone who is to answer."
+      },
+      "report": {
+        "closedHint": "The closed level is for admins: the answers to choice questions, the grid of premises and a row per premises with its state and time. Text answers, phones, photos and names are never in a report."
       }
     },
     "stock": {
@@ -2448,7 +2460,8 @@
     "managed": "Kept automatically by residency status",
     "needs_messenger": "Admin rights need a linked messenger to sign in.",
     "no_questions": "The form has no questions",
-    "other_required": "Write your answer for \"Other\""
+    "other_required": "Write your answer for \"Other\"",
+    "too_soon": "Too soon: try again later"
   },
   "qr": {
     "title": "QR code"
@@ -2631,7 +2644,9 @@
         "cancelled": "Questionnaire cancelled",
         "deleted": "Questionnaire deleted",
         "answered": "Questionnaire answered",
-        "answer_changed": "Questionnaire answer changed"
+        "answer_changed": "Questionnaire answer changed",
+        "exported": "Questionnaire answers downloaded",
+        "reminded": "Questionnaire reminder sent"
       },
       "premise": {
         "created": "Premise created",
@@ -3051,7 +3066,8 @@
       "checkAnswers": "Check the marked answers.",
       "addFiles": "Add photos or PDF",
       "filesHint": "Up to {{n}} files: photos (JPEG, PNG, WebP) or PDF, up to 10 MB each.",
-      "removeFile": "Remove {{name}}"
+      "removeFile": "Remove {{name}}",
+      "results": "Results"
     }
   },
   "modules": {
@@ -3709,6 +3725,30 @@
       "conditionQuestion": "Question",
       "conditionOp": "Condition",
       "conditionValue": "Value"
+    },
+    "results": {
+      "title": "Results",
+      "summary": "Summary",
+      "responses": "Responses ({{count}})",
+      "answeredOf": "{{answered}} of {{shown}} who were shown the question answered",
+      "numbers": "Average {{avg}} · from {{min}} to {{max}}",
+      "noQuestions": "The questionnaire has no questions to sum up.",
+      "photosZip": "Photos (ZIP)",
+      "allStates": "All states",
+      "allEntrances": "All entrances",
+      "noRows": "No rows with these filters.",
+      "unit": "Who",
+      "where": "Where",
+      "stateTitle": "State",
+      "by": "Answered by",
+      "left": "no longer in the audience",
+      "state": {
+        "none": "No answer",
+        "draft": "Draft",
+        "submitted": "Sent"
+      },
+      "files": "Files: {{count}}",
+      "checked": "Agreed: {{count}}"
     }
   }
 }

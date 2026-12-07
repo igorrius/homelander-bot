@@ -86,6 +86,8 @@ export interface AdminQuestionnaire {
   publishedAt: string | null
   closedAt: string | null
   cancelReason: string
+  /** When those who hadn't answered were last reminded. */
+  remindedAt: string | null
   stats: { audience: number; submitted: number; drafts: number }
   createdAt: string
   updatedAt: string
@@ -222,6 +224,8 @@ export interface CabinetQuestionnaire {
   schema?: QSchema
   audience: QAudience
   allowEdit: boolean
+  /** The summary is shown once the questionnaire is closed. */
+  resultsVisible: boolean
   endsAt: string | null
   state: QState
   closedAt: string | null
@@ -283,3 +287,90 @@ export function useUploadQuestionnaireFile(id: number) {
 
 /** Where a response's file is served (to admins and to whoever answers for its unit). */
 export const questionnaireFileUrl = (id: number, name: string) => `/api/v1/questionnaires/${id}/files/${encodeURIComponent(name)}`
+
+// ---- Results ----
+
+export interface QOptionCount {
+  id: string
+  text: string
+  count: number
+}
+
+/** One question summed up over the sent responses (as each respondent saw the form). */
+export interface QSummary {
+  id: string
+  title: string
+  type: QType
+  shown: number
+  answered: number
+  options: QOptionCount[]
+  otherTexts: string[]
+  avg: number | null
+  min: number | null
+  max: number | null
+  texts: string[]
+  files: number
+  checked: number
+}
+
+export type QRowState = 'none' | 'draft' | 'submitted'
+
+export interface QResultRow {
+  unit: string
+  premiseId: number | null
+  houseName: string
+  number: string
+  type: PremiseType
+  entranceNumber: number
+  entranceName: string
+  floor: number | null
+  personName: string
+  state: QRowState
+  answers: QAnswers
+  byName: string
+  via: string
+  updatedAt: string | null
+  submittedAt: string | null
+  files: QFile[]
+  inAudience: boolean
+}
+
+export interface QResults {
+  audience: number
+  submitted: number
+  drafts: number
+  rows: QResultRow[]
+  summary: QSummary[]
+}
+
+export function useQuestionnaireResults(id: number, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: [...qkq.one(id), 'results'] as const,
+    queryFn: () => api<QResults>(`/admin/questionnaires/${id}/results`),
+  })
+}
+
+/** What residents see of a finished questionnaire that shows its results. */
+export function useQuestionnaireSummary(id: number, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: [...qkm.one(id), 'summary'] as const,
+    queryFn: () => api<{ summary: QSummary[] }>(`/questionnaires/${id}/summary`),
+    retry: retryUnless404,
+  })
+}
+
+export type QExportFormat = 'csv' | 'xlsx' | 'files'
+
+export const questionnaireExportUrl = (id: number, format: QExportFormat, lang: string) =>
+  `/api/v1/admin/questionnaires/${id}/export/${format}?lang=${encodeURIComponent(lang)}`
+
+/** Reminds everyone whose premise (or who) hasn't answered; at most once in 12 hours. */
+export function useRemindQuestionnaire() {
+  const qc = useQueryClient()
+  return useMutation<{ people: number }, ApiError, number>({
+    mutationFn: (id) => api(`/admin/questionnaires/${id}/remind`, json('POST')),
+    onSuccess: (_, id) => void qc.invalidateQueries({ queryKey: qkq.one(id) }),
+  })
+}

@@ -17,7 +17,7 @@ function questionnaire(over: Partial<AdminQuestionnaire> = {}): AdminQuestionnai
   return {
     id: 7, title: 'Damage survey', description: '', audience: 'premise', houseIds: [], entranceIds: [], statusIds: [], premiseTypes: ['apartment'],
     targetLabelIds: [], labelIds: [], allowEdit: true, resultsVisible: false, endsAt: null, state: 'draft', publishedAt: null, closedAt: null,
-    cancelReason: '', stats: { audience: 10, submitted: 0, drafts: 0 }, createdAt: '2026-12-07T10:00:00Z', updatedAt: '2026-12-07T10:00:00Z',
+    cancelReason: '', remindedAt: null, stats: { audience: 10, submitted: 0, drafts: 0 }, createdAt: '2026-12-07T10:00:00Z', updatedAt: '2026-12-07T10:00:00Z',
     createdBy: { id: 1, name: 'Admin' }, updatedBy: null,
     schema: { pages: [
       { id: 'p1', title: 'Windows', questions: [
@@ -103,4 +103,34 @@ describe('Questionnaires in the admin panel', () => {
     expect(await screen.findByText(uk.admin.questionnaires.form.formErrors)).toBeInTheDocument()
     expect(within(screen.getByTestId('question-q2')).getByText(uk.validation.required)).toBeInTheDocument()
   }, 20000)
+  it('shows the answers of an open questionnaire: summary, responses and one response', async () => {
+    const row = { unit: 'p3', premiseId: 3, houseName: '1', number: '3', type: 'apartment', entranceNumber: 2, entranceName: '', floor: 1,
+      personName: '', state: 'submitted', answers: { q1: { choices: ['no'] }, q2: { text: '+380501234567' } }, byName: 'Olena K', via: 'cabinet',
+      updatedAt: '2026-12-07T10:00:00Z', submittedAt: '2026-12-07T10:00:00Z', files: [], inAudience: true }
+    const results = { audience: 2, submitted: 1, drafts: 0, rows: [row, { ...row, unit: 'p4', number: '4', state: 'none', answers: {}, byName: '', submittedAt: null, updatedAt: null }],
+      summary: [{ id: 'q1', title: 'Are the windows damaged?', type: 'yes_no', shown: 1, answered: 1, options: [{ id: 'yes', text: '', count: 0 }, { id: 'no', text: '', count: 1 }],
+        otherTexts: [], avg: null, min: null, max: null, texts: [], files: 0, checked: 0 }] }
+    mockApi({ ...routes, 'GET /admin/questionnaires/7': { body: questionnaire({ state: 'open' }) }, 'GET /admin/questionnaires/7/results': { body: results } })
+    const { user } = renderApp('/admin/modules/questionnaires/7')
+    const card = await screen.findByTestId('summary-q1')
+    expect(within(card).getByText(/1 · 100%/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /XLSX/ })).toHaveAttribute('href', '/api/v1/admin/questionnaires/7/export/xlsx?lang=uk')
+    await user.click(screen.getByText(/Відповіді \(2\)/))
+    expect(screen.getByTestId('row-p4')).toHaveTextContent(uk.questionnaire.results.state.none)
+    await user.click(screen.getByTestId('row-p3'))
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByText('+380501234567')).toBeInTheDocument()
+    // The conditional page was not shown to this flat.
+    expect(within(drawer).queryByText('Covered them yourself?')).not.toBeInTheDocument()
+  })
+  it('reminds those who have not answered', async () => {
+    const empty = { audience: 0, submitted: 0, drafts: 0, rows: [], summary: [] }
+    const { calls } = mockApi({ ...routes, 'GET /admin/questionnaires/7': { body: questionnaire({ state: 'open' }) },
+      'GET /admin/questionnaires/7/results': { body: empty }, 'POST /admin/questionnaires/7/remind': { body: { people: 3 } } })
+    const { user } = renderApp('/admin/modules/questionnaires/7')
+    await user.click(await screen.findByRole('button', { name: uk.admin.questionnaires.form.remind }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/questionnaires/7/remind')).toHaveLength(1))
+  })
 })

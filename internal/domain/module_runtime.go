@@ -544,6 +544,14 @@ func (r *ModuleRuntime) OnDataChanged(ctx context.Context, e DataChanged) {
 	}
 }
 
+// OnCoreEvent queues an event of a built-in module (such as questionnaire.response) for the modules that listen to
+// "bus:<topic>"; the publisher is "core".
+func (r *ModuleRuntime) OnCoreEvent(ctx context.Context, topic string, payload map[string]any) {
+	if _, err := r.deliver(ctx, ModuleEventBus+topic, map[string]any{"topic": topic, "payload": payload, "publisher": "core"}, 0, ""); err != nil {
+		r.Log.Warn("queueing a core event for modules failed", "topic", topic, "err", err)
+	}
+}
+
 // OnGroupEvent queues group.message for the modules that listen to it: a
 // message in an accepted chat, without who wrote it.
 func (r *ModuleRuntime) OnGroupEvent(ctx context.Context, e GroupEvent) {

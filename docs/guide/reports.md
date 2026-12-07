@@ -7,9 +7,9 @@ more, how each flat voted. Homelander draws it on the server, without a browser,
 - a **PNG card** (1280 × 1280) for a chat;
 - a **CSV** of its per-premises table, for a spreadsheet.
 
-Every report and card says "Powered by Homelander" at the bottom. There are four: the
-[**poll report**](#poll), the [**project report**](#project), the [**register of ownership**](#register)
-and [**who is in Homelander**](#coverage).
+Every report and card says "Powered by Homelander" at the bottom. There are five: the
+[**poll report**](#poll), the [**project report**](#project), the [**questionnaire report**](#questionnaire),
+the [**register of ownership**](#register) and [**who is in Homelander**](#coverage).
 
 ![A poll report's card](/screenshots/en/report-poll-card.webp){.shot}
 
@@ -154,6 +154,26 @@ level is on the admin panel's **Report** tab.
 ![The team's report in the cabinet](/screenshots/en/cabinet-project-report-light.webp){.shot .light-only}
 ![The team's report in the cabinet](/screenshots/en/cabinet-project-report-dark.webp){.shot .dark-only}
 
+## The questionnaire report {#questionnaire}
+
+A questionnaire's report shows who answered and, when it may, what they chose. Open an open or closed
+questionnaire in **Community → Questionnaires** and choose the **Report** tab: the card's preview,
+**Open** / **Closed**, and **PDF**, **PNG**, **CSV**. A draft or a cancelled questionnaire has no report.
+
+| In the report | Open level | Closed level |
+|---|---|---|
+| Title, state with its end, what one answer stands for | yes | yes |
+| Answered of the audience (premises or people) | yes | yes |
+| Ring: answered / not answered | yes | adds drafts not sent yet |
+| By section, ranked: the share that answered | yes, with the poll's rules (fewer than three folded into **Other**) | yes, every section |
+| Bars per choice and yes/no question, against those who were shown it | only once it closed with **Show the summary to residents** on | yes |
+| Grid of premises: answered / draft / not | no | for a questionnaire answered per premises |
+| Per-premises table (the PDF's last pages, the CSV): state, when, channel | no | for a questionnaire answered per premises |
+
+A report never has text answers, phones, e-mails, photos or names, at either level: they are on the
+questionnaire's [**Answers**](/guide/questionnaires#answers) tab and in its downloads.
+**Post to chats** sends the open-level card to the questionnaire's **Announce in** labels.
+
 ## The community reports {#community}
 
 Two reports are about the whole community rather than one poll or project: the **register of
@@ -226,7 +246,7 @@ Closed downloads of both reports go to the audit log as "Closed report downloade
 ## Cards in chats {#cards}
 
 A report's PNG card can go to the community's chats, so everyone sees how it is going. **Post to chats**
-is next to the downloads on every report panel: the poll's and the project's **Report** tab, and
+is next to the downloads on every report panel: the poll's, the project's and the questionnaire's **Report** tab, and
 **Housing stock → Reports** (and **Property → Report**).
 
 ![Post to chats](/screenshots/en/admin-report-post-light.webp){.shot .light-only}
@@ -235,7 +255,7 @@ is next to the downloads on every report panel: the poll's and the project's **R
 - **Always the open level**, whatever the person posting may see, and in the **community's language**
   (the site's language), not the poster's.
 - **Where it goes.** A poll's card goes to the chats and topics of the poll's labels, a project's to
-  its **Announce to** labels. For the register and coverage reports the dialog asks for the labels.
+  its **Announce to** labels, a questionnaire's to its **Announce in** labels. For the register and coverage reports the dialog asks for the labels.
   A label reaches chats and topics where **Bot writes here** is on, and the people who carry it,
   privately in the bot, like a Feed post: a label on your admins sends the card to every admin, no
   group needed. The dialog lists the chats and counts the people (without names) before you press

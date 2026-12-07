@@ -40,7 +40,10 @@ func TestDemoSeeds(t *testing.T) {
 				if err := json.Unmarshal([]byte(line), &out); err != nil {
 					t.Fatalf("output %q: %v", line, err)
 				}
-			case <-time.After(60 * time.Second):
+			// Seeding goes through the whole API on the pure-Go SQLite: about 30 s per language under -race alone,
+			// and over a minute on a CI runner busy with the other packages' tests. The wait is a hang guard, not a
+			// speed check.
+			case <-time.After(3 * time.Minute):
 				t.Fatal("demo did not finish seeding")
 			}
 			if out.Admin.Value == "" || out.Resident.Value == "" {

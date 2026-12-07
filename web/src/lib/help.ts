@@ -70,7 +70,7 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/modules/polls/:id', page: 'guide/polls', anchor: 'while-it-runs', tabs: { report: 'reports#poll' } },
   { path: '/admin/modules/questionnaires', page: 'guide/questionnaires' },
   { path: '/admin/modules/questionnaires/new', page: 'guide/questionnaires', anchor: 'building-a-form' },
-  { path: '/admin/modules/questionnaires/:id', page: 'guide/questionnaires', anchor: 'while-it-runs' },
+  { path: '/admin/modules/questionnaires/:id', page: 'guide/questionnaires', anchor: 'while-it-runs', tabs: { results: 'answers', report: 'reports#questionnaire' } },
   { path: '/admin/modules/projects', page: 'guide/projects', anchor: 'in-the-admin-panel' },
   { path: '/admin/modules/projects/settings', page: 'guide/projects', anchor: 'in-the-admin-panel' },
   { path: '/admin/modules/projects/:id', page: 'guide/projects', anchor: 'what-a-project-holds', tabs: { report: 'reports#project' } },

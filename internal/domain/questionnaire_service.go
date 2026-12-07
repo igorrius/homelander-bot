@@ -50,6 +50,21 @@ type QuestionnaireService struct {
 	FileAdded func()
 	// RemoveBackup removes a deleted file's backup copy where that can be done (S3); may be nil.
 	RemoveBackup func(ctx context.Context, d Document) error
+
+	// Messages (#289); a nil Notifier sends nothing.
+	Notifier      *Notifier
+	I18n          Translator
+	DefaultLocale func(ctx context.Context) string
+	PublicURL     string
+	// Location is the time zone of dates in messages; nil: the server's.
+	Location *time.Location
+	// BotURL is the bot's t.me address for the "Fill in" deep link; nil or "": the cabinet address.
+	BotURL func() string
+	// LoginLink mints a one-time login link to a cabinet path; Messengers send it at once.
+	LoginLink  func(ctx context.Context, userID int64, next string) (string, error)
+	Messengers Messengers
+	// Events hands questionnaire events to the modules (after the transaction); may be nil.
+	Events func(ctx context.Context, topic string, payload map[string]any)
 }
 
 // Def is the questionnaires module's registry entry.
@@ -385,7 +400,16 @@ func (s *QuestionnaireService) transition(ctx context.Context, id int64, a Actor
 		if err := s.R.Questionnaires.Update(ctx, &q); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, action, id, details)
+		if err := s.audit(ctx, a, action, id, details); err != nil {
+			return err
+		}
+		switch action {
+		case ActQuestionnairePublished:
+			return s.opened(ctx, q)
+		case ActQuestionnaireClosed, ActQuestionnaireCancelled:
+			return s.ended(ctx, q)
+		}
+		return nil
 	})
 }
 
@@ -665,7 +689,15 @@ func (s *QuestionnaireService) Respond(ctx context.Context, qid, userID int64, i
 		if !in.Submit {
 			return nil
 		}
-		return s.audit(ctx, Actor{UserID: &userID}, action, qid, map[string]any{"unit": in.Unit.Key()})
+		if err := s.audit(ctx, Actor{UserID: &userID}, action, qid, map[string]any{"unit": in.Unit.Key()}); err != nil {
+			return err
+		}
+		payload := map[string]any{"id": qid, "unit": in.Unit.Key(), "changed": action == ActQuestionnaireAnswerChanged}
+		if r.PremiseID != nil {
+			payload["premiseId"] = *r.PremiseID
+		}
+		s.emit(ctx, QEventResponse, payload)
+		return nil
 	})
 	if err == nil && s.Store != nil {
 		for _, n := range gone {
@@ -734,7 +766,10 @@ func (s *QuestionnaireService) CloseDue(ctx context.Context) (int, error) {
 				return err
 			}
 			n++
-			return s.audit(ctx, Actor{}, ActQuestionnaireClosed, q.ID, map[string]any{"reason": "ended"})
+			if err := s.audit(ctx, Actor{}, ActQuestionnaireClosed, q.ID, map[string]any{"reason": "ended"}); err != nil {
+				return err
+			}
+			return s.ended(ctx, cur)
 		})
 		if err != nil {
 			return n, err
@@ -750,6 +785,9 @@ func RunQuestionnaireTimer(ctx context.Context, s *QuestionnaireService, log *sl
 	for {
 		if _, err := s.CloseDue(ctx); err != nil && ctx.Err() == nil {
 			log.Warn("questionnaires round failed", "err", err)
+		}
+		if _, err := s.RemindDue(ctx); err != nil && ctx.Err() == nil {
+			log.Warn("questionnaire reminders failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():

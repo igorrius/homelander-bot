@@ -772,6 +772,40 @@
         "open": "Which premises are verified is in the admins' report only: residents see the counts.",
         "shares": "“Shares” is the sum of the verified shares held today; 1/1 means the whole premise is accounted for. Who the owners are is on the Property pages, not in reports."
       }
+    },
+    "questionnaire": {
+      "answered": {
+        "premise": "Premises answered",
+        "person": "People answered",
+        "labels": "People answered"
+      },
+      "turnout": "Answers",
+      "sent": "Answered",
+      "draft": "Draft, not sent",
+      "notAnswered": "Not answered",
+      "byEntrance": "Answered by entrance",
+      "byHouse": "Answered by house",
+      "bySection": "Answered by house and entrance",
+      "running": "Collecting answers",
+      "audience": {
+        "premise": "One answer per premises",
+        "person": "Each resident answers",
+        "labels": "Chosen people answer"
+      },
+      "yes": "Yes",
+      "no": "No",
+      "otherOption": "Other",
+      "left": "(no longer in the audience)",
+      "col": {
+        "state": "Answer"
+      },
+      "note": {
+        "answersLater": "The answers are shown once the questionnaire closes.",
+        "answersAdmins": "The answers are for admins only; this level shows who answered.",
+        "noTexts": "Text answers, phones, e-mails, photos and names are never in a report: download them on the questionnaire's Answers tab.",
+        "person": "Each resident answers for themself, so there is no grid of premises. A person counts in the entrance of the premises the answers are about.",
+        "folded": "Entrances and houses with fewer than three in the audience are not shown on their own: they are together in “Other”, and left out when even together they are fewer than three."
+      }
     }
   },
   "reports": {
@@ -783,7 +817,8 @@
       "button": {
         "poll": "Open the poll",
         "project": "Open the project",
-        "home": "My home in the cabinet"
+        "home": "My home in the cabinet",
+        "questionnaire": "Open the questionnaire"
       }
     },
     "post": {
@@ -860,5 +895,20 @@
   "invite": {
     "text": "Our community now has its own site and bot: news, polls, projects and your home's page in one place.\n\nTo join, tap the button below, start the bot and share your phone number. If you are not on the list yet, the bot gives you a short application; an admin confirms it.",
     "button": "📲 Join"
+  },
+  "questionnaires": {
+    "announce": "📋 New questionnaire: “{{.Title}}”",
+    "invite": "📋 Please fill in the questionnaire “{{.Title}}”.",
+    "until": "Answers are taken until {{.Until}}.",
+    "fill": "📝 Fill in",
+    "reminder": "⏰ A reminder: you haven't filled in the questionnaire “{{.Title}}” yet.",
+    "reminderPremise": "⏰ A reminder: the questionnaire “{{.Title}}” hasn't been sent for your premises yet. Anyone living there can fill it in.",
+    "closed": "📋 The questionnaire “{{.Title}}” has ended. Responses sent: {{.Count}}. Thank you to everyone who answered!",
+    "results": "Summary: {{.URL}}",
+    "cancelled": "📋 The questionnaire “{{.Title}}” was cancelled. Reason: {{.Reason}}",
+    "open": "📋 “{{.Title}}”\nOpen the questionnaire in your cabinet: the link works once and signs you in.",
+    "unavailable": "This questionnaire isn't available.",
+    "notYours": "The questionnaire “{{.Title}}” is for other residents, not you.",
+    "tooMany": "Too many links in a short time. Try again in a few minutes."
   }
 }

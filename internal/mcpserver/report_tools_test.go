@@ -358,7 +358,7 @@ func TestMCPReportData(t *testing.T) {
 		{map[string]any{"kind": "poll", "id": 9999, "level": "open"}, "not found"},
 		{map[string]any{"kind": "poll", "level": "open"}, "id: give the poll's id"},
 		{map[string]any{"kind": "coverage", "id": 3, "level": "open"}, "whole community"},
-		{map[string]any{"kind": "penalty", "level": "open"}, "kind: one of poll, project, register, coverage"},
+		{map[string]any{"kind": "penalty", "level": "open"}, "kind: one of poll, project, questionnaire, register, coverage"},
 		{map[string]any{"kind": "coverage", "level": "secret"}, "level: open or closed"},
 		{map[string]any{"kind": "coverage", "level": "open", "lang": "de"}, "lang: uk or en"},
 	} {

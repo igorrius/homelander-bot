@@ -1,12 +1,13 @@
 import { Alert, Button, Card, Checkbox, Group, Loader, Modal, MultiSelect, Radio, SimpleGrid, Stack, Switch, Tabs, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconClipboardList, IconCopy, IconEye, IconLayoutList, IconPlayerStop, IconSend, IconSettings, IconTrash, IconX } from '@tabler/icons-react'
+import { notifications } from '@mantine/notifications'
+import { IconChartBar, IconClipboardList, IconCopy, IconEye, IconLayoutList, IconBell, IconPlayerStop, IconReportAnalytics, IconSend, IconSettings, IconTrash, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { useHouses, useStatuses } from '../../api/admin'
 import {
-  useCreateQuestionnaire, useDeleteQuestionnaire, useQuestionnaire, useQuestionnaireAction, useUpdateQuestionnaire,
+  useCreateQuestionnaire, useDeleteQuestionnaire, useQuestionnaire, useQuestionnaireAction, useRemindQuestionnaire, useUpdateQuestionnaire,
   type AdminQuestionnaire, type QAnswers, type QAudience, type QSchema, type QuestionnaireInput,
 } from '../../api/questionnaires'
 import { useEntrances } from '../../api/stock'
@@ -18,14 +19,32 @@ import { LabelMultiSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { QuestionnaireBuilder } from '../../components/questionnaire/QuestionnaireBuilder'
 import { QuestionnaireFill } from '../../components/questionnaire/QuestionnaireFill'
+import { AdminQuestionnaireReport } from '../../components/questionnaire/QuestionnaireReport'
+import { QuestionnaireResults } from '../../components/questionnaire/QuestionnaireResults'
 import { fromDateTimeLocal, toDateTimeLocal } from '../../lib/datetimeLocal'
-import { useApiErrors } from '../../lib/errors'
+import { errorText, fieldErrors, useApiErrors } from '../../lib/errors'
 import { entranceLabel } from '../../lib/premises'
 import { ModuleGate } from './ModuleOff'
 import { QuestionnaireStateBadge, questionnairesPath } from './QuestionnairesAdminPage'
 
 const audiences: QAudience[] = ['premise', 'person', 'labels']
 const emptySchema: QSchema = { pages: [{ id: 'p1', title: '', questions: [] }] }
+
+/** Reminds those who haven't answered; says how many people it reached. */
+function RemindButton({ q, disabled }: { q: AdminQuestionnaire; disabled: boolean }) {
+  const { t } = useTranslation()
+  const remind = useRemindQuestionnaire()
+  return (
+    <ConfirmButton variant="default" leftSection={<IconBell size={16} />} disabled={disabled} loading={remind.isPending}
+      message={t('admin.questionnaires.form.remindConfirm')}
+      onConfirm={() => remind.mutate(q.id, {
+        onSuccess: (r) => notifications.show({ message: t('admin.questionnaires.form.reminded', { count: r.people }), color: 'green' }),
+        onError: (err) => notifications.show({ message: fieldErrors(t, err).remind ?? errorText(t, err), color: 'red' }),
+      })}>
+      {t('admin.questionnaires.form.remind')}
+    </ConfirmButton>
+  )
+}
 
 function Editor({ q }: { q?: AdminQuestionnaire }) {
   const { t, i18n } = useTranslation()
@@ -48,10 +67,12 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
   const [statusIds, setStatusIds] = useState<string[]>(q?.statusIds.map(String) ?? [])
   const [types, setTypes] = useState<string[]>(q?.premiseTypes ?? ['apartment', 'nonresidential'])
   const [targets, setTargets] = useState<number[]>(q?.targetLabelIds ?? [])
+  const [announce, setAnnounce] = useState<number[]>(q?.labelIds ?? [])
   const [allowEdit, setAllowEdit] = useState(q?.allowEdit ?? true)
+  const [resultsVisible, setResultsVisible] = useState(q?.resultsVisible ?? false)
   const [endsAt, setEndsAt] = useState(toDateTimeLocal(q?.endsAt ?? undefined))
   const [preview, setPreview] = useState<QAnswers>({})
-  const [tab, setTab] = useState<string | null>('form')
+  const [tab, setTab] = useState<string | null>(q && q.state !== 'draft' ? 'results' : 'form')
   const lastError = create.error ?? update.error ?? action.error ?? del.error
   const { message, fields } = useApiErrors(lastError)
   const busy = create.isPending || update.isPending || action.isPending || del.isPending
@@ -62,7 +83,7 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
 
   const input = (): QuestionnaireInput => {
     const end = fromDateTimeLocal(endsAt)
-    const base: QuestionnaireInput = { title: title.trim(), description: description.trim(), schema, allowEdit, ...(end ? { endsAt: end } : { clearEnd: true }) }
+    const base: QuestionnaireInput = { title: title.trim(), description: description.trim(), schema, allowEdit, resultsVisible, labelIds: announce, ...(end ? { endsAt: end } : { clearEnd: true }) }
     if (frozen) return base
     return {
       ...base, audience, houseIds: houseIds.map(Number), entranceIds: entranceIds.map(Number), statusIds: statusIds.map(Number),
@@ -100,10 +121,18 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
       </Card>
       <Tabs value={tab} onChange={setTab} keepMounted={false}>
         <Tabs.List mb="md">
+          {q && q.state !== 'draft' && <Tabs.Tab value="results" leftSection={<IconChartBar size={16} />}>{t('admin.questionnaires.tabs.results')}</Tabs.Tab>}
+          {q && (q.state === 'open' || q.state === 'closed') && (
+            <Tabs.Tab value="report" leftSection={<IconReportAnalytics size={16} />} data-testid="questionnaire-tab-report">{t('admin.questionnaires.tabs.report')}</Tabs.Tab>
+          )}
           <Tabs.Tab value="form" leftSection={<IconLayoutList size={16} />} color={hasErrors ? 'red' : undefined}>{t('admin.questionnaires.tabs.form')}</Tabs.Tab>
           <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.questionnaires.tabs.settings')}</Tabs.Tab>
           <Tabs.Tab value="preview" leftSection={<IconEye size={16} />}>{t('admin.questionnaires.tabs.preview')}</Tabs.Tab>
         </Tabs.List>
+        {q && q.state !== 'draft' && <Tabs.Panel value="results"><QuestionnaireResults q={q} /></Tabs.Panel>}
+        {q && (q.state === 'open' || q.state === 'closed') && (
+          <Tabs.Panel value="report"><AdminQuestionnaireReport id={q.id} canPost={q.labelIds.length > 0} /></Tabs.Panel>
+        )}
         <Tabs.Panel value="form">
           {frozen && <Alert color="blue" mb="md">{t('admin.questionnaires.form.frozen')}</Alert>}
           {editable
@@ -156,8 +185,12 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
               )}
               {q && <Text size="sm" c="dimmed">{t('admin.questionnaires.form.audienceNow', { n: q.stats.audience })}</Text>}
               <Title order={3} size="h5" mt="xs">{t('admin.questionnaires.form.rules')}</Title>
+              <LabelMultiSelect label={t('admin.questionnaires.form.announce')} description={t('admin.questionnaires.form.announceHint')}
+                value={announce} onChange={setAnnounce} error={fields.labelIds} disabled={!editable} />
               <Switch label={t('admin.questionnaires.form.allowEdit')} description={t('admin.questionnaires.form.allowEditHint')} checked={allowEdit}
                 disabled={!editable} onChange={(e) => setAllowEdit(e.currentTarget.checked)} />
+              <Switch label={t('admin.questionnaires.form.resultsVisible')} description={t('admin.questionnaires.form.resultsVisibleHint')} checked={resultsVisible}
+                disabled={!editable} onChange={(e) => setResultsVisible(e.currentTarget.checked)} />
               <DateTimeInput label={t('admin.questionnaires.form.endsAt')} description={t('admin.questionnaires.form.endsAtHint')} value={endsAt}
                 maw={280} onChange={setEndsAt} error={fields.endsAt} disabled={!editable} />
             </Stack>
@@ -201,6 +234,7 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
               <Button variant="subtle" color="red" leftSection={<IconX size={16} />} disabled={busy} onClick={cancelModal.open}>
                 {t('admin.questionnaires.form.cancel')}
               </Button>
+              <RemindButton q={q} disabled={busy} />
               <ConfirmButton variant="default" leftSection={<IconPlayerStop size={16} />} disabled={busy}
                 message={t('admin.questionnaires.form.closeConfirm')} onConfirm={() => void run(() => action.mutateAsync({ id: q.id, action: 'close' }))}>
                 {t('admin.questionnaires.form.close')}
