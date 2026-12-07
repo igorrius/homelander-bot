@@ -10,6 +10,7 @@ module's own admin page.
 | **Pages** | on | Markdown pages at `/p/<slug>`, such as the house rules. |
 | **Penalties** | off | Moderation in the chats, with appeals. See [Penalties](penalties.md). |
 | **Polls** | on | Residents vote privately with the bot or in the cabinet; the chat gets a pinned announcement and the results. See [Polls](polls.md). |
+| **Questionnaires** | on | Forms with pages, many question types and conditions, filled in per premise, per resident or by people with labels. See [Questionnaires](questionnaires.md). |
 | **Projects** | on | Common work in one place: who it is for, stages, statuses, ways to pay, and a team with per-project permissions that runs it from the cabinet. Residents see published projects in the cabinet and on the site, and say "I contributed" to an open collection. See [Projects](projects.md). |
 | **Property** | on | Owners of every premise with their shares, powers of attorney and scanned documents, each record checked by an admin against its papers. Admins only. See [Property](property.md). |
 

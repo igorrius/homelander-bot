@@ -1,0 +1,182 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { api, type ApiError } from './client'
+import type { Page, PremiseType } from './types'
+
+export type QState = 'draft' | 'open' | 'closed' | 'cancelled'
+export type QAudience = 'premise' | 'person' | 'labels'
+export type QType =
+  | 'info' | 'short_text' | 'long_text' | 'single' | 'multiple' | 'dropdown' | 'yes_no' | 'number' | 'date'
+  | 'phone' | 'email' | 'scale' | 'files' | 'premise' | 'consent'
+export type QOp = 'equals' | 'not_equals' | 'any_of' | 'answered' | 'not_answered'
+
+/** Every question type, in the order the builder offers them. */
+export const qTypes: QType[] = ['yes_no', 'single', 'multiple', 'dropdown', 'short_text', 'long_text', 'number', 'scale',
+  'date', 'phone', 'email', 'files', 'premise', 'consent', 'info']
+
+export interface QCondition {
+  question: string
+  op: QOp
+  values?: string[]
+}
+
+export interface QOption {
+  id: string
+  text: string
+}
+
+export interface QQuestion {
+  id: string
+  type: QType
+  title: string
+  help?: string
+  required?: boolean
+  options?: QOption[]
+  /** Choice questions: an "Other: …" option with a text. */
+  other?: boolean
+  min?: number
+  max?: number
+  unit?: string
+  minLabel?: string
+  maxLabel?: string
+  show?: QCondition
+}
+
+export interface QPage {
+  id: string
+  title?: string
+  description?: string
+  show?: QCondition
+  questions: QQuestion[]
+}
+
+export interface QSchema {
+  pages: QPage[]
+}
+
+export interface QAnswer {
+  text?: string
+  choices?: string[]
+  other?: string
+  number?: number
+  files?: string[]
+  checked?: boolean
+}
+
+export type QAnswers = Record<string, QAnswer>
+
+/** A questionnaire as admins see it. */
+export interface AdminQuestionnaire {
+  id: number
+  title: string
+  description: string
+  schema: QSchema
+  audience: QAudience
+  /** Empty: every house (or only the chosen entrances). */
+  houseIds: number[]
+  entranceIds: number[]
+  /** Empty: every status. */
+  statusIds: number[]
+  premiseTypes: PremiseType[]
+  targetLabelIds: number[]
+  labelIds: number[]
+  allowEdit: boolean
+  resultsVisible: boolean
+  endsAt: string | null
+  state: QState
+  publishedAt: string | null
+  closedAt: string | null
+  cancelReason: string
+  stats: { audience: number; submitted: number; drafts: number }
+  createdAt: string
+  updatedAt: string
+  createdBy: { id: number; name: string } | null
+  updatedBy: { id: number; name: string } | null
+}
+
+export interface QuestionnaireInput {
+  title?: string
+  description?: string
+  schema?: QSchema
+  audience?: QAudience
+  houseIds?: number[]
+  entranceIds?: number[]
+  statusIds?: number[]
+  premiseTypes?: PremiseType[]
+  targetLabelIds?: number[]
+  labelIds?: number[]
+  allowEdit?: boolean
+  resultsVisible?: boolean
+  endsAt?: string
+  clearEnd?: boolean
+}
+
+export type QTab = 'drafts' | 'open' | 'finished'
+
+const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) })
+
+export const qkq = {
+  admin: ['admin', 'questionnaires'] as const,
+  list: (tab: QTab, page: number) => ['admin', 'questionnaires', 'list', tab, page] as const,
+  one: (id: number) => ['admin', 'questionnaires', 'one', id] as const,
+}
+
+function changed(qc: QueryClient, q?: AdminQuestionnaire) {
+  if (q) qc.setQueryData(qkq.one(q.id), q)
+  void qc.invalidateQueries({ queryKey: qkq.admin })
+}
+
+export const qPageSize = 20
+
+export function useQuestionnaires(tab: QTab, page: number) {
+  return useQuery({
+    queryKey: qkq.list(tab, page),
+    queryFn: () => api<Page<AdminQuestionnaire>>(`/admin/questionnaires?tab=${tab}&page=${page}&pageSize=${qPageSize}`),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useQuestionnaire(id: number | null) {
+  return useQuery({
+    queryKey: qkq.one(id ?? 0),
+    queryFn: () => api<AdminQuestionnaire>(`/admin/questionnaires/${id}`),
+    enabled: id !== null,
+  })
+}
+
+export function useCreateQuestionnaire() {
+  const qc = useQueryClient()
+  return useMutation<AdminQuestionnaire, ApiError, QuestionnaireInput>({
+    mutationFn: (body) => api<AdminQuestionnaire>('/admin/questionnaires', json('POST', body)),
+    onSuccess: (q) => changed(qc, q),
+  })
+}
+
+export function useUpdateQuestionnaire() {
+  const qc = useQueryClient()
+  return useMutation<AdminQuestionnaire, ApiError, { id: number; input: QuestionnaireInput }>({
+    mutationFn: ({ id, input }) => api<AdminQuestionnaire>(`/admin/questionnaires/${id}`, json('PATCH', input)),
+    onSuccess: (q) => changed(qc, q),
+  })
+}
+
+export type QAction = 'validate' | 'publish' | 'close' | 'cancel' | 'duplicate'
+
+export function useQuestionnaireAction() {
+  const qc = useQueryClient()
+  return useMutation<AdminQuestionnaire, ApiError, { id: number; action: QAction; reason?: string }>({
+    mutationFn: ({ id, action, reason }) =>
+      api<AdminQuestionnaire>(`/admin/questionnaires/${id}/${action}`, json('POST', action === 'cancel' ? { reason } : undefined)),
+    onSuccess: (q) => changed(qc, q),
+  })
+}
+
+export function useDeleteQuestionnaire() {
+  const qc = useQueryClient()
+  return useMutation<null, ApiError, number>({
+    mutationFn: (id) => api<null>(`/admin/questionnaires/${id}`, json('DELETE')),
+    onSuccess: (_, id) => {
+      qc.removeQueries({ queryKey: qkq.one(id) })
+      changed(qc)
+    },
+  })
+}

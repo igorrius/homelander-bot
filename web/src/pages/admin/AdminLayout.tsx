@@ -8,6 +8,7 @@ import {
   IconChartLine,
   IconCheck,
   IconChevronDown,
+  IconClipboardList,
   IconDatabase,
   IconDatabaseExport,
   IconDeviceDesktop,
@@ -77,6 +78,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
   const penaltiesOn = useModuleEnabled('penalties') === true
   const pagesOn = useModuleEnabled('pages') === true
   const pollsOn = useModuleEnabled('polls') === true
+  const questionnairesOn = useModuleEnabled('questionnaires') === true
   const projectsOn = useModuleEnabled('projects') === true
   const propertyOn = useModuleEnabled('property') === true
   const pendingProperty = summary.data?.pendingProperty ?? 0
@@ -102,6 +104,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
         { to: '/admin/chats', icon: IconMessages, label: t('admin.nav.chats'), badge: newChats },
         ...(feedOn ? [{ to: '/admin/modules/feed', icon: IconNews, label: t('admin.nav.feed') }] : []),
         ...(pollsOn ? [{ to: '/admin/modules/polls', icon: IconChartBar, label: t('admin.nav.polls') }] : []),
+        ...(questionnairesOn ? [{ to: '/admin/modules/questionnaires', icon: IconClipboardList, label: t('admin.nav.questionnaires') }] : []),
         ...(projectsOn ? [{ to: '/admin/modules/projects', icon: IconHammer, label: t('admin.nav.projects'), badge: pendingContributions }] : []),
         ...(penaltiesOn ? [{ to: '/admin/modules/penalties', icon: IconGavel, label: t('admin.nav.penalties'), badge: openAppeals }] : []),
         ...(pagesOn ? [{ to: '/admin/modules/pages', icon: IconFileText, label: t('admin.nav.simplePages') }] : []),

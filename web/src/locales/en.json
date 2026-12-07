@@ -98,6 +98,7 @@
       "penalties": "Penalties",
       "simplePages": "Pages",
       "polls": "Polls",
+      "questionnaires": "Questionnaires",
       "stock": "Housing stock",
       "property": "Property",
       "projects": "Projects",
@@ -1420,6 +1421,92 @@
         }
       }
     },
+    "questionnaires": {
+      "title": "Questionnaires",
+      "description": "Forms that premises or residents fill in: damage surveys, meter readings, needs and opinions.",
+      "new": "New questionnaire",
+      "back": "Questionnaires",
+      "tabs": {
+        "open": "Open",
+        "drafts": "Drafts",
+        "finished": "Finished",
+        "form": "Form",
+        "settings": "Who and when",
+        "preview": "Preview"
+      },
+      "state": {
+        "draft": "Draft",
+        "open": "Open",
+        "closed": "Closed",
+        "cancelled": "Cancelled"
+      },
+      "audience": {
+        "premise": "One response per premise",
+        "person": "Every resident",
+        "labels": "People with labels"
+      },
+      "audienceHint": {
+        "premise": "Any resident of a premise fills it in for the premise; co-residents see and can complete the same response.",
+        "person": "Each resident answers for themselves.",
+        "labels": "Only people who carry one of the chosen labels answer, each for themselves."
+      },
+      "list": {
+        "created": "Created {{date}}",
+        "ends": "Ends {{date}}",
+        "answered": "{{done}} of {{of}} answered",
+        "empty": {
+          "open": "No open questionnaires",
+          "drafts": "No drafts",
+          "finished": "No finished questionnaires"
+        },
+        "emptyHint": "Create a questionnaire: add pages and questions, choose who fills it in, then publish."
+      },
+      "stats": {
+        "audience": "Should answer",
+        "submitted": "Answered",
+        "drafts": "Started, not sent"
+      },
+      "form": {
+        "title": "Title",
+        "description": "Introduction",
+        "descriptionHint": "Shown above the form: why you ask and what happens with the answers.",
+        "who": "Who fills it in",
+        "targetLabels": "Labels",
+        "targetLabelsHint": "People who carry any of these labels.",
+        "houses": "Houses",
+        "housesHint": "Leave empty for every house.",
+        "allHouses": "Every house",
+        "entrances": "Entrances",
+        "entrancesHint": "Residents of these entrances too (with houses: either).",
+        "statuses": "Residency statuses",
+        "statusesHint": "None ticked: every status.",
+        "premiseTypes": "Premise types",
+        "audienceNow": "Should answer now: {{n}}",
+        "rules": "Rules",
+        "allowEdit": "Answers can be changed until closing",
+        "allowEditHint": "Off: a sent response is final.",
+        "endsAt": "Closes at",
+        "endsAtHint": "Optional. Without it the questionnaire stays open until you close it.",
+        "frozen": "The questionnaire is open: you can change texts, but not the questions, their order, options or conditions.",
+        "finished": "The questionnaire is finished; its form can no longer change. Duplicate it to reuse the form.",
+        "previewHint": "This is how residents see the form. Answers here are not saved.",
+        "previewPremise": "Apt 12 · Entrance 1 · Floor 3 (example)",
+        "previewSubmit": "Finish preview",
+        "formErrors": "Some questions need fixing: see the Form tab.",
+        "delete": "Delete",
+        "deleteConfirm": "Delete this draft?",
+        "duplicate": "Duplicate",
+        "cancel": "Cancel questionnaire",
+        "cancelReason": "Reason",
+        "close": "Close now",
+        "closeConfirm": "Close the questionnaire? No more answers will be accepted.",
+        "saveDraft": "Save draft",
+        "save": "Save",
+        "publish": "Publish",
+        "publishConfirm": "Publish the questionnaire? After that only texts can change.",
+        "cancelledBecause": "Cancelled: {{reason}}"
+      }
+    },
     "stock": {
       "title": "Housing stock",
       "description": "Apartments, non-residential premises, parking places, storage and technical rooms of every house.",
@@ -2359,7 +2446,9 @@
     "enabled": "The language is on: turn it off first",
     "builtin": "A shipped language cannot be changed",
     "managed": "Kept automatically by residency status",
-    "needs_messenger": "Admin rights need a linked messenger to sign in."
+    "needs_messenger": "Admin rights need a linked messenger to sign in.",
+    "no_questions": "The form has no questions",
+    "other_required": "Write your answer for \"Other\""
   },
   "qr": {
     "title": "QR code"
@@ -3499,5 +3588,89 @@
     "tokenOnce": "Copy the token now: it is shown only once. If it is lost, revoke it and make another.",
     "copy": "Copy the token",
     "done": "Done"
+  },
+  "questionnaire": {
+    "types": {
+      "info": "Text block",
+      "short_text": "Short answer",
+      "long_text": "Paragraph",
+      "single": "One choice",
+      "multiple": "Several choices",
+      "dropdown": "Drop-down list",
+      "yes_no": "Yes / No",
+      "number": "Number",
+      "date": "Date",
+      "phone": "Phone",
+      "email": "E-mail",
+      "scale": "Scale",
+      "files": "Photos and files",
+      "premise": "Premise (filled in automatically)",
+      "consent": "Consent checkbox"
+    },
+    "ops": {
+      "equals": "is",
+      "not_equals": "is not",
+      "any_of": "is one of",
+      "answered": "is answered",
+      "not_answered": "is empty"
+    },
+    "fill": {
+      "empty": "This questionnaire has no questions yet.",
+      "pageOf": "Page {{n}} of {{total}}",
+      "back": "Back",
+      "next": "Next",
+      "submit": "Send",
+      "other": "Other",
+      "otherText": "Your answer",
+      "yes": "Yes",
+      "no": "No",
+      "premise": "Premise",
+      "premiseAuto": "Filled in from your residency",
+      "atMost": "at most {{n}}",
+      "filesPreview": "Residents attach up to {{n}} photos or PDF files here."
+    },
+    "builder": {
+      "noPages": "No pages yet.",
+      "page": "Page {{n}}",
+      "pageUp": "Move page up",
+      "pageDown": "Move page down",
+      "deletePage": "Delete page",
+      "pageTitle": "Page title",
+      "pageDescription": "Page description",
+      "showPage": "Show this page only if…",
+      "showQuestion": "Show this question only if…",
+      "pageEmpty": "A page needs at least one question.",
+      "addQuestion": "Add question",
+      "addPage": "Add page",
+      "up": "Move up",
+      "down": "Move down",
+      "copy": "Duplicate",
+      "delete": "Delete",
+      "heading": "Heading",
+      "question": "Question",
+      "text": "Text",
+      "help": "Hint under the question",
+      "premiseHint": "Shows the respondent's premise from the housing stock: number, entrance, floor. No need to ask for them.",
+      "options": "Options",
+      "option": "Option {{n}}",
+      "removeOption": "Remove option",
+      "addOption": "Add option",
+      "other": "\"Other\" with a text",
+      "minChoices": "At least",
+      "maxChoices": "At most",
+      "min": "Minimum",
+      "max": "Maximum",
+      "unit": "Unit",
+      "from": "From",
+      "to": "To",
+      "minLabel": "Label at the start",
+      "maxLabel": "Label at the end",
+      "maxFiles": "At most files",
+      "required": "Required",
+      "removeCondition": "Remove condition",
+      "conditionQuestion": "Question",
+      "conditionOp": "Condition",
+      "conditionValue": "Value"
+    }
   }
 }
