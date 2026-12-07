@@ -22,6 +22,16 @@ describe('SitePageRoute', () => {
     expect(screen.getByTestId('site-header-name')).toHaveTextContent('Тестова громада')
   })
 
+  it('gives a page of the full layout the whole window, without our header', async () => {
+    mockApi({ ...publicRoutes, 'GET /site': { body: { ...published, pageLayout: 'full' } } })
+    renderApp('/contacts')
+    const frame = (await screen.findAllByTitle('Тестова громада')).find((el) => el.tagName === 'IFRAME') as HTMLIFrameElement
+    expect(framedPage(frame)).toBe('/site/contacts.html?lang=uk')
+    expect(frame.style.height).toBe('100%')
+    expect(screen.getByTestId('full-page')).toContainElement(frame)
+    expect(screen.queryByTestId('site-header-name')).not.toBeInTheDocument()
+  })
+
   it.each([
     ['a page the published version does not have', '/contacts', { ...published, pages: ['/'] }],
     ['nothing published', '/contacts', site],

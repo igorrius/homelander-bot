@@ -145,7 +145,7 @@ func (t tools) addPages(s *mcp.Server) {
 			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: GuideURI, MIMEType: "text/markdown", Text: Guide}}}, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "page_guide", Description: "Read this before writing the site: the sandbox rules, several pages and links between them, how to read public and residents data, the ready, data, height and language messages with ready snippets, and file limits."},
+	mcp.AddTool(s, &mcp.Tool{Name: "page_guide", Description: "Read this before writing the site: the sandbox rules, several pages and links between them, how to read public and residents data, the ready, data, height and language messages with ready snippets, file limits, and the full layout (the site takes the whole window and carries the <homelander-account> sign-in widget)."},
 		func(context.Context, *mcp.CallToolRequest, noArgs) (*mcp.CallToolResult, any, error) {
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: Guide}}}, nil, nil
 		})
@@ -181,7 +181,7 @@ func (t tools) addPages(s *mcp.Server) {
 			return out, nil
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "page_create_draft", Description: "Create a new draft version from files (index.html required; every other root *.html is a page at /<name>; every page must carry the \"Powered by homelander-bot\" link, see page_guide section 8). Returns the admin_url where an admin previews and publishes it; you cannot publish."},
+	mcp.AddTool(s, &mcp.Tool{Name: "page_create_draft", Description: "Create a new draft version from files (index.html required; every other root *.html is a page at /<name>; every page must carry the \"Powered by homelander-bot\" link, see page_guide section 8; in the full layout also <homelander-account>, section 11). Returns the admin_url where an admin previews and publishes it; you cannot publish."},
 		handler(t, func(ctx context.Context, a domain.Actor, in createDraftIn) (draftOut, error) {
 			files, err := toFileInputs(in.Files)
 			if err != nil {

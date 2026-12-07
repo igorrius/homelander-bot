@@ -378,13 +378,33 @@ func TestApplicationNoticeQueuedWithoutPhone(t *testing.T) {
 	if !strings.Contains(text, "Ivan Petrenko") || strings.Contains(text, "500000011") || strings.Contains(text, "380") {
 		t.Fatalf("notice text = %q", text)
 	}
-	want := r.tr.T("uk", "notify.application.text", map[string]any{"Name": "Ivan Petrenko", "House": r.house.Name,
-		"Premise": "кв. 3", "Status": r.owner.Names["uk"], "Via": r.tr.T("uk", "notify.via.site", nil, nil), "Pending": 1}, nil)
+	want := r.tr.T("uk", "notify.application.text", map[string]any{"Name": "Ivan Petrenko",
+		"Premises": r.house.Name + ", кв. 3, " + r.owner.Names["uk"], "Via": r.tr.T("uk", "notify.via.site", nil, nil), "Pending": 1}, nil)
 	if text != want {
 		t.Fatalf("notice = %q\nwant %q", text, want)
 	}
 	if len(n[0].Msg.Buttons) != 1 || n[0].Msg.Buttons[0].URL != "https://example.test/admin/applications" {
 		t.Fatalf("button = %+v", n[0].Msg.Buttons)
+	}
+}
+
+func TestApplicationNoticeListsEveryPremise(t *testing.T) {
+	t.Parallel()
+	r := newRegEnv(t)
+	r.journal()
+	sts, _ := r.r.Statuses.List(ctx, false)
+	parking := r.mkPremise(r.house.ID, "P-1", domain.PremiseParking, nil)
+	a := r.application("+380500000011")
+	a.Premises = []domain.ApplicationPremise{{PremiseID: r.apt(r.house, 3), StatusID: r.owner.ID}, {PremiseID: parking.ID, StatusID: sts[1].ID}}
+	r.must(r.users.Apply(ctx, a, public))
+	n := r.groupNotices()
+	if len(n) != 1 {
+		t.Fatalf("group notices = %+v", n)
+	}
+	for _, part := range []string{r.house.Name + ", кв. 3, " + r.owner.Names["uk"], "P-1, " + sts[1].Names["uk"]} {
+		if !strings.Contains(n[0].Msg.Text, part) {
+			t.Errorf("notice %q lacks %q", n[0].Msg.Text, part)
+		}
 	}
 }
 

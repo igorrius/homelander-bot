@@ -75,3 +75,51 @@ func checkCredit(files map[string][]byte) error {
 	sort.Strings(missing)
 	return &ValidationError{Fields: map[string]string{"files": "missing_credit"}, Details: map[string]string{"path": strings.Join(missing, ",")}}
 }
+
+// AccountWidgetTag is the element a page in the full layout carries so that
+// visitors can still log in, register and reach their cabinet; the bridge
+// script Homelander injects into every page fills it in.
+const AccountWidgetTag = "homelander-account"
+
+// hasAccountWidget reports whether an HTML page has an AccountWidgetTag element.
+func hasAccountWidget(page []byte) bool {
+	z := html.NewTokenizer(bytes.NewReader(page))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			return false
+		case html.StartTagToken, html.SelfClosingTagToken:
+			if name, _ := z.TagName(); string(name) == AccountWidgetTag {
+				return true
+			}
+		}
+	}
+}
+
+// checkAccountWidget returns the root *.html pages that lack the account widget
+// when the version's manifest asks for the full layout: without our header the
+// widget is the only way to log in.
+func checkAccountWidget(files map[string][]byte) error {
+	manifest, ok := files[SiteManifestFile]
+	if !ok {
+		return nil
+	}
+	m, err := ParseSiteManifest(manifest)
+	if err != nil || m.PageLayout() != PageLayoutFull {
+		return nil
+	}
+	var missing []string
+	for p, data := range files {
+		if strings.Contains(p, "/") || !strings.HasSuffix(p, ".html") {
+			continue
+		}
+		if !hasAccountWidget(data) {
+			missing = append(missing, p)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	sort.Strings(missing)
+	return &ValidationError{Fields: map[string]string{"files": "missing_account_widget"}, Details: map[string]string{"path": strings.Join(missing, ",")}}
+}

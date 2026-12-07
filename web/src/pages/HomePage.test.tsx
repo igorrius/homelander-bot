@@ -1,5 +1,6 @@
-import { screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { READY_TIMEOUT_MS } from '../components/PageFrame'
 import { i18n } from '../i18n'
 import en from '../locales/en.json'
 import uk from '../locales/uk.json'
@@ -63,6 +64,8 @@ describe('HomePage', () => {
   })
 
   it('shows a generic greeting when no community name is set', async () => {
+    // The visitor's choice, so the site default language does not switch the page to Ukrainian.
+    localStorage.setItem('locale', 'en')
     await i18n.changeLanguage('en')
     mockApi({ ...publicRoutes, 'GET /site': { body: { ...site, communityName: {}, welcomeText: {} } } })
     renderApp('/')
@@ -84,6 +87,52 @@ describe('HomePage', () => {
     expect(await screen.findByRole('link', { name: uk.home.login })).toBeInTheDocument()
     expect(screen.queryByText('Привіт')).not.toBeInTheDocument()
     expect(screen.queryByTestId('house')).not.toBeInTheDocument()
+  })
+
+  it('gives a published page of the full layout the whole window, without our header', async () => {
+    mockApi({ ...publicRoutes, 'GET /site': { body: { ...site, pageUrl: '/site/index.html', pageLayout: 'full' } } })
+    renderApp('/')
+    const frame = await waitFor(() => {
+      const f = document.querySelector('iframe')
+      expect(f).not.toBeNull()
+      return f!
+    })
+    expect(framedPage(frame)).toBe('/site/index.html?lang=uk')
+    expect(screen.getByTestId('full-page')).toContainElement(frame)
+    expect(screen.queryByTestId('site-header-name')).not.toBeInTheDocument()
+    expect(screen.queryByText('Привіт')).not.toBeInTheDocument()
+  })
+
+  it('shows neither the built-in page nor a frame until it knows what is published', async () => {
+    mockApi({ ...publicRoutes, 'GET /site': { body: { ...site, pageUrl: '/site/index.html' }, delay: 200 } })
+    renderApp('/')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByText('Привіт')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('house')).not.toBeInTheDocument()
+    expect(document.querySelector('iframe')).toBeNull()
+    await waitFor(() => expect(document.querySelector('iframe')).not.toBeNull())
+    expect(screen.queryByText('Привіт')).not.toBeInTheDocument()
+  })
+
+  it('falls back to the built-in page when the published page does not show up', async () => {
+    mockApi({ ...publicRoutes, 'GET /site': { body: { ...site, pageUrl: '/site/index.html' } } })
+    renderApp('/')
+    const frame = await waitFor(() => {
+      const f = document.querySelector('iframe')
+      expect(f).not.toBeNull()
+      return f!
+    })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      fireEvent.load(frame) // an error answer: it loads, but no bridge says ready
+      act(() => {
+        vi.advanceTimersByTime(READY_TIMEOUT_MS)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(await screen.findByText('Привіт')).toBeInTheDocument()
+    expect(document.querySelector('iframe')).toBeNull()
   })
 
   it('shows the built-in page when nothing is published', async () => {

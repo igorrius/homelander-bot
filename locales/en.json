@@ -139,7 +139,7 @@
     },
     "rejected": "Your application was not approved. For questions, contact the administrators.",
     "application": {
-      "text": "📝 New application\n{{.Name}} — {{.House}}, {{.Premise}}, {{.Status}}\nVia: {{.Via}} · Waiting: {{.Pending}}",
+      "text": "📝 New application\n{{.Name}}\n{{.Premises}}\nVia: {{.Via}} · Waiting: {{.Pending}}",
       "button": "Open applications"
     },
     "via": {
