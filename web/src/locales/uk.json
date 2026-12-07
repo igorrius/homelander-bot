@@ -3721,14 +3721,6 @@
       "responses": "Відповіді ({{count}})",
       "answeredOf": "Відповіли {{answered}} з {{shown}}, кому питання показувалось",
       "numbers": "Середнє {{avg}} · від {{min}} до {{max}}",
-      "files_one": "{{count}} файл",
-      "files_few": "{{count}} файли",
-      "files_many": "{{count}} файлів",
-      "files_other": "{{count}} файлу",
-      "checked_one": "Погодився(-лась) {{count}}",
-      "checked_few": "Погодилися {{count}}",
-      "checked_many": "Погодилися {{count}}",
-      "checked_other": "Погодилися {{count}}",
       "noQuestions": "В анкеті немає питань для зведення.",
       "photosZip": "Фото (ZIP)",
       "allStates": "Усі стани",
@@ -3743,7 +3735,9 @@
         "none": "Немає відповіді",
         "draft": "Чернетка",
         "submitted": "Надіслано"
-      }
+      },
+      "files": "Файлів: {{count}}",
+      "checked": "Погодилися: {{count}}"
     }
   }
 }
