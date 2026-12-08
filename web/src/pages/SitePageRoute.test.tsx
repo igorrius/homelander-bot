@@ -1,11 +1,11 @@
-import { screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import uk from '../locales/uk.json'
 import { mockApi } from '../test/api'
 import { publicRoutes, site } from '../test/fixtures'
 import { framedPage } from '../test/frame'
-import { renderApp } from '../test/render'
+import { currentLocation, renderApp } from '../test/render'
 
 const published = { ...site, pageUrl: '/site/index.html', pages: ['/', '/contacts'] }
 
@@ -30,6 +30,36 @@ describe('SitePageRoute', () => {
     expect(frame.style.height).toBe('100%')
     expect(screen.getByTestId('full-page')).toContainElement(frame)
     expect(screen.queryByTestId('site-header-name')).not.toBeInTheDocument()
+  })
+
+  it('goes to another page in the same frame, the current page on screen until the next is ready', async () => {
+    mockApi({ ...publicRoutes, 'GET /site': { body: { ...published, pageLayout: 'full' } } })
+    renderApp('/')
+    const frame = await waitFor(() => {
+      const f = document.querySelector('iframe')
+      expect(f).not.toBeNull()
+      return f!
+    })
+    const hl = () => new URL(frame.getAttribute('src') ?? '', 'http://localhost').searchParams.get('hl')
+    const say = (source: unknown, data: unknown, ports: unknown[] = []) =>
+      act(() => {
+        const ev = new MessageEvent('message', { data, source: source as MessageEventSource })
+        Object.defineProperty(ev, 'ports', { value: ports })
+        window.dispatchEvent(ev)
+      })
+    fireEvent.load(frame)
+    say(frame.contentWindow, { type: 'homelander:ready', nonce: hl() }, [{ postMessage: vi.fn(), close: vi.fn(), onmessage: null }])
+    await waitFor(() => expect(screen.queryByTestId('page-loading')).not.toBeInTheDocument())
+    // jsdom cannot navigate a frame: a stand-in window that records where it was sent.
+    const replace = vi.fn()
+    const win = { location: { replace }, postMessage: vi.fn() }
+    Object.defineProperty(frame, 'contentWindow', { value: win, configurable: true })
+    say(win, { type: 'homelander:navigate', path: '/contacts' })
+    expect(currentLocation()).toBe('/contacts')
+    expect(document.querySelector('iframe')).toBe(frame)
+    expect(replace).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/site\/contacts\.html\?lang=uk&hl=/))
+    expect(screen.queryByTestId('page-loading')).not.toBeInTheDocument()
+    expect(screen.getByTestId('page-switching')).toBeInTheDocument()
   })
 
   it.each([

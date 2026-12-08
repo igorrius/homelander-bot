@@ -1,4 +1,4 @@
-import { Box, Button, Center, Loader, Stack, Text } from '@mantine/core'
+import { Box, Button, Center, Loader, Progress, Stack, Text } from '@mantine/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMe } from '../api/public'
@@ -146,23 +146,34 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
   // earlier homelander:data gave it, so the old viewer's residents data must not stay on screen.
   const me = useMe()
   const viewer = me.isPending ? undefined : me.data ? `user:${me.data.id}` : 'guest'
-  const [loaded, setLoaded] = useState(() => ({ src, lang, nonce: newNonce(), viewer }))
-  if (loaded.src !== src) setLoaded({ src, lang, nonce: newNonce(), viewer })
+  // soft: the frame goes to another page of the site while the current one is on screen. Its src
+  // attribute stays and the document in it is replaced (location.replace: no history entry of its own, so
+  // Back goes through the shell's routes), and the current page stays visible until the next one is ready.
+  const [loaded, setLoaded] = useState(() => ({ src, lang, nonce: newNonce(), viewer, soft: false }))
+  // Shown once is shown for good: a reload for another viewer keeps the page on screen.
+  const [status, setStatus] = useState<{ src: string; attempt: number; value: Status }>({ src, attempt: 0, value: 'loading' })
+  if (loaded.src !== src) {
+    setLoaded({ src, lang, nonce: newNonce(), viewer, soft: status.src === loaded.src && status.value === 'ready' })
+  }
   else if (viewer !== undefined && loaded.viewer !== viewer) {
     // Learning who is looking for the first time is not a change.
-    setLoaded(loaded.viewer === undefined ? { ...loaded, viewer } : { src, lang, nonce: newNonce(), viewer })
+    setLoaded(loaded.viewer === undefined ? { ...loaded, viewer } : { src, lang, nonce: newNonce(), viewer, soft: false })
   }
   const ours = isOurPageUrl(loaded.src)
   const nonce = ours ? loaded.nonce : null
   const url = frameUrl(loaded.src, loaded.lang, nonce)
+  // What the iframe's src attribute says: the URL of its last full load.
+  const [attr, setAttr] = useState(url)
+  if (!loaded.soft && attr !== url) setAttr(url)
+  useEffect(() => {
+    if (loaded.soft) ref.current?.contentWindow?.location.replace(url)
+  }, [url, loaded.soft])
   const posted = useRef(lang)
   const nav = useRef({ pages, onNavigate, onFail })
   useEffect(() => {
     nav.current = { pages, onNavigate, onFail }
   })
 
-  // Shown once is shown for good: a reload for another viewer keeps the page on screen.
-  const [status, setStatus] = useState<{ src: string; attempt: number; value: Status }>({ src, attempt: 0, value: 'loading' })
   const current: Status = status.src === loaded.src ? status.value : 'loading'
   const statusRef = useRef(current)
   useEffect(() => {
@@ -276,7 +287,7 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
 
   const retry = () => {
     setStatus({ src: loaded.src, attempt: status.attempt + 1, value: 'loading' })
-    setLoaded((l) => ({ ...l, nonce: newNonce() }))
+    setLoaded((l) => ({ ...l, nonce: newNonce(), soft: false }))
   }
 
   useEffect(() => {
@@ -300,9 +311,16 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
       </Center>
     )
   }
-  const loading = current === 'loading'
+  // A first load hides the frame behind a loader; going to another page keeps the current one on screen,
+  // with a thin bar on top, until the next says ready.
+  const loading = current === 'loading' && !loaded.soft
+  const switching = current === 'loading' && loaded.soft
   return (
     <Box pos="relative" h={fill ? '100%' : undefined}>
+      {switching && (
+        <Progress value={100} animated size={3} radius={0} pos="absolute" top={0} left={0} right={0}
+          style={{ zIndex: 2 }} data-testid="page-switching" aria-hidden />
+      )}
       {loading && fill && <BootScreen colors={colors} testId="page-loading" />}
       {loading && !fill && (
         <Center pos="absolute" top={0} left={0} right={0} py="xl" data-testid="page-loading">
@@ -311,7 +329,7 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
       )}
       <iframe
         ref={ref}
-        src={url}
+        src={attr}
         title={title}
         sandbox={PAGE_SANDBOX}
         onLoad={onLoad}

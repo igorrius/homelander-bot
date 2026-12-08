@@ -126,6 +126,44 @@ describe('PageFrame navigation', () => {
   })
 })
 
+describe('PageFrame switching pages', () => {
+  it('keeps the shown page on screen and replaces its document for the next page', async () => {
+    mockApi(publicRoutes)
+    const { rerender } = renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" fill />)
+    await settle()
+    const first = ready()
+    expect(screen.queryByTestId('page-loading')).not.toBeInTheDocument()
+    const attr = frame().getAttribute('src')
+    const replace = vi.fn()
+    // jsdom cannot navigate a frame: a stand-in window that records where it was sent.
+    Object.defineProperty(frame(), 'contentWindow', { value: { location: { replace }, postMessage: vi.fn() }, configurable: true })
+    rerender(<PageFrame src="/site/contacts.html" lang="uk" title="Page" fill />)
+    // Same frame, same src attribute (no history entry of its own): its document is replaced.
+    expect(frame().getAttribute('src')).toBe(attr)
+    expect(replace).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/site\/contacts\.html\?lang=uk&hl=[0-9a-f]{32}$/))
+    const next = new URL(replace.mock.calls[0][0] as string, 'http://localhost').searchParams.get('hl')
+    expect(next).not.toBe(nonce())
+    // The current page stays visible, with a thin bar, until the next says ready.
+    expect(screen.queryByTestId('page-loading')).not.toBeInTheDocument()
+    expect(screen.getByTestId('page-switching')).toBeInTheDocument()
+    expect(frame().style.visibility).toBe('visible')
+    fireEvent.load(frame())
+    expect(first.close).toHaveBeenCalled()
+    send(frame().contentWindow, { type: 'homelander:ready', nonce: nonce() }, [fakePort()])
+    expect(screen.getByTestId('page-switching')).toBeInTheDocument() // the old nonce is not the next page's
+    send(frame().contentWindow, { type: 'homelander:ready', nonce: next }, [fakePort()])
+    expect(screen.queryByTestId('page-switching')).not.toBeInTheDocument()
+  })
+
+  it('loads a page in full when the current one never showed up', () => {
+    mockApi(publicRoutes)
+    const { rerender } = renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" fill />)
+    rerender(<PageFrame src="/site/contacts.html" lang="uk" title="Page" fill />)
+    expect(frame().getAttribute('src')).toMatch(/^\/site\/contacts\.html\?lang=uk&hl=/)
+    expect(screen.getByTestId('page-loading')).toBeInTheDocument()
+  })
+})
+
 describe('PageFrame data', () => {
   it('answers a guest page through its port and never through the window', async () => {
     const { calls } = mockApi(publicRoutes)

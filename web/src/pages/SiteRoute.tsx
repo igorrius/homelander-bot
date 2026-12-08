@@ -1,0 +1,81 @@
+import { Container } from '@mantine/core'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate, useParams } from 'react-router'
+import { useRegisterOptions, useSite } from '../api/public'
+import { usePublicData } from '../api/publicData'
+import type { HomeItem } from '../api/types'
+import { BootScreen } from '../components/BootScreen'
+import { BuiltInHome } from '../components/BuiltInHome'
+import { FullPage } from '../components/FullPage'
+import { PageFrame } from '../components/PageFrame'
+import { SiteHeader } from '../components/SiteHeader'
+import { VersionFooter } from '../components/VersionFooter'
+import { useLocalized } from '../lib/localized'
+import { NotFoundPage } from './NotFoundPage'
+
+/**
+ * The site's addresses: the home page (/) and the published pages at their own addresses (/contacts →
+ * contacts.html; page names it on a fixed route). One component for all of them, so going from one page
+ * to another keeps the same frame: a link between pages (the frame asks with homelander:navigate) only
+ * changes the route, the frame swaps its document and the current page stays on screen until the next
+ * is ready, instead of the whole app loading again.
+ *
+ * Until it knows what is published it shows the loading screen, neither a page nor the built-in home, nor
+ * even our header (its default title would flash before a full-window page); index.html usually brings
+ * the answer along. A home page that does not show up gives way to the built-in one.
+ */
+export function SiteRoute({ page: fixed }: { page?: string }) {
+  const { t, i18n } = useTranslation()
+  const params = useParams()
+  const navigate = useNavigate()
+  const page = fixed ?? params.page ?? ''
+  const site = useSite()
+  const text = useLocalized()
+  const name = text(site.data?.communityName) || t('home.title')
+  // The page that failed to show up; the built-in home stands in for it until another one is published.
+  const [failed, setFailed] = useState<string | null>(null)
+  if (site.isPending) return <BootScreen />
+  const pages = site.data?.pages ?? []
+  let src: string | null
+  if (page === '') {
+    const pageUrl = site.data?.pageUrl
+    src = pageUrl && pageUrl !== failed ? pageUrl : null
+  } else {
+    if (!pages.includes(`/${page}`)) return <NotFoundPage />
+    src = `/site/${page}.html`
+  }
+  if (!src) {
+    return <BuiltInHomePage name={name} welcome={text(site.data?.welcomeText) || t('home.welcomeDefault')}
+      homeItems={site.data?.homeItems ?? []} />
+  }
+  const current = src
+  const frame = (
+    <PageFrame src={current} lang={i18n.language} title={name} pages={pages} onNavigate={(path) => navigate(path)}
+      onFail={page === '' ? () => setFailed(current) : undefined} fill={site.data?.pageLayout === 'full'}
+      loading={site.data?.pageLoading} />
+  )
+  if (site.data?.pageLayout === 'full') return <FullPage>{frame}</FullPage>
+  return (
+    <>
+      <SiteHeader title={name} />
+      {/* Full width below our header: the page owns its own layout. */}
+      {frame}
+    </>
+  )
+}
+
+/** The built-in home: when nothing is published, or the published page did not show up. */
+function BuiltInHomePage({ name, welcome, homeItems }: { name: string; welcome: string; homeItems: HomeItem[] }) {
+  const options = useRegisterOptions()
+  const publicData = usePublicData(homeItems.length > 0)
+  return (
+    <>
+      <SiteHeader title={name} />
+      <BuiltInHome name={name} welcome={welcome} houses={options.data?.houses} homeItems={homeItems} data={publicData.data} />
+      <Container size="lg" py="lg">
+        <VersionFooter />
+      </Container>
+    </>
+  )
+}

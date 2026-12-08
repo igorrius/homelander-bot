@@ -23,8 +23,8 @@ const pageCSP = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandb
 	"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'"
 
-//go:embed preview_nav.js
-var previewNavJS string
+//go:embed frame_nav.js
+var frameNavJS string
 
 //go:embed frame_bridge.js
 var frameBridgeJS string
@@ -60,14 +60,15 @@ func lastBodyClose(data []byte) int {
 	return -1
 }
 
-// previewNav is the preview navigation script listing the draft's page paths.
+// previewNav is the navigation script (frame_nav.js) listing the page paths of
+// a version: the draft in a preview, the published one on the site.
 func previewNav(pages []domain.SitePage) string {
 	paths := make([]string, 0, len(pages))
 	for _, p := range pages {
 		paths = append(paths, p.Path)
 	}
 	list, _ := json.Marshal(paths) // page paths are [a-z0-9-/] only
-	return strings.Replace(previewNavJS, "__PAGES__", string(list), 1)
+	return strings.Replace(frameNavJS, "__PAGES__", string(list), 1)
 }
 
 // injectScripts adds the scripts before the last </body> (or at the end when
@@ -101,6 +102,7 @@ func SiteHandler(api API) http.Handler {
 			f       domain.PageFile
 			err     error
 			preview bool
+			nav     string // the navigation script put into a published page
 		)
 		if tail, ok := strings.CutPrefix(rest, "preview/"); ok {
 			preview = true
@@ -119,7 +121,17 @@ func SiteHandler(api API) http.Handler {
 		} else {
 			f, err = api.Pages.PublishedFile(r.Context(), indexIfEmpty(rest))
 			if err == nil && isHTML(f) {
-				f.Data = injectScripts(f.Data, frameBridgeJS)
+				var (
+					v  domain.PageVersion
+					ok bool
+				)
+				if v, ok, err = api.Pages.Published(r.Context()); err == nil && !ok {
+					err = domain.ErrNotFound
+				}
+				if err == nil {
+					nav = previewNav(domain.PagesOf(v.Files))
+					f.Data = injectScripts(f.Data, frameBridgeJS, nav)
+				}
 			}
 		}
 		if errors.Is(err, domain.ErrNotFound) {
@@ -140,7 +152,9 @@ func SiteHandler(api API) http.Handler {
 			h.Set("Cache-Control", "no-cache")
 			tag := f.SHA256
 			if isHTML(f) {
-				tag += "-" + frameBridgeTag
+				// The scripts put into it change with a release (the bridge) and with the site's pages.
+				sum := sha256.Sum256([]byte(nav))
+				tag += "-" + frameBridgeTag + "-" + hex.EncodeToString(sum[:4])
 			}
 			h.Set("ETag", `"`+tag+`"`)
 		}

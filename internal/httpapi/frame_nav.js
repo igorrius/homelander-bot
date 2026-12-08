@@ -1,6 +1,9 @@
 (function () {
-  // Injected by Homelander into draft previews only: a link to another page
-  // of this draft switches the preview instead of leaving for the live site.
+  // Injected by Homelander into every site page: a link to another page of the
+  // site asks the shell to switch the frame to it, so the window keeps the
+  // shell (no reload of the whole app) and the current page stays on screen
+  // until the next one is ready. In a draft preview it also keeps the visitor
+  // in the draft instead of leaving for the live site.
   var pages = __PAGES__;
   document.addEventListener('click', function (e) {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

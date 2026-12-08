@@ -392,7 +392,9 @@ func TestPreviewInjectsNav(t *testing.T) {
 	}
 	p := e.get("/site/index.html")
 	pub := p.Body.String()
-	if strings.Contains(pub, "homelander:navigate") || !strings.HasPrefix(pub, "<html><body><p>hi</p><script>") ||
+	// The published site switches pages inside the shell too.
+	if !strings.Contains(pub, "homelander:navigate") || !strings.Contains(pub, `["/","/contacts"]`) ||
+		!strings.HasPrefix(pub, "<html><body><p>hi</p><script>") ||
 		!strings.HasSuffix(pub, "</script></body></html>") || !strings.Contains(pub, "homelander:ready") {
 		t.Fatalf("published = %q (stored %q)", pub, stored)
 	}
@@ -405,6 +407,15 @@ func TestPreviewInjectsNav(t *testing.T) {
 	// The tag covers the injected script too, so a new bridge is not served from a cache.
 	if tag := p.Header().Get("ETag"); sum == "" || !strings.HasPrefix(tag, `"`+sum+`-`) {
 		t.Fatalf("ETag = %q", tag)
+	}
+	// The same index.html in a version with other pages: another script, so another tag.
+	v2 := e.draft(map[string]string{"index.html": stored, "news.html": "<p>n</p>"})
+	if err := e.api.Pages.Publish(ctx, v2.ID, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	p2 := e.get("/site/index.html")
+	if !strings.Contains(p2.Body.String(), `["/","/news"]`) || p2.Header().Get("ETag") == p.Header().Get("ETag") {
+		t.Fatalf("new pages: ETag %q (was %q), body %q", p2.Header().Get("ETag"), p.Header().Get("ETag"), p2.Body)
 	}
 }
 
