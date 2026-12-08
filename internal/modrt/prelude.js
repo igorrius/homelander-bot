@@ -62,6 +62,7 @@
     msg: {
       send: (destination, text, options) => host("msg.send", [destination, text, opt(options)]),
       delete: (ref) => host("msg.delete", [ref]),
+      delete_group: (chat, message) => host("msg.delete_group", [chat, message]),
       dm: (user, text) => host("msg.dm", [user, text]),
     },
     http: {

@@ -51,6 +51,9 @@ type OutMessage struct {
 	// (this outbox id) sent in the same place instead of sending anything;
 	// nothing happens when that row sent nothing.
 	DeleteOf int64
+	// DeleteMessage, when set, makes the row delete that message (its id in
+	// the row's chat), one the bot did not send, instead of sending anything.
+	DeleteMessage string
 	// Resend, on a media edit, sends the message anew in the row's place when
 	// the messenger refuses the edit for good (the message is gone or too old).
 	Resend bool

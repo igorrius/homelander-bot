@@ -113,3 +113,21 @@ func TestOutboxDeleteRow(t *testing.T) {
 		t.Fatalf("refused delete = %+v, %v", got, err)
 	}
 }
+
+func TestOutboxDeleteGroupMessage(t *testing.T) {
+	c := newChatEnv(t)
+	w := c.worker()
+	// A message the bot did not send, such as a join notice a module cleans up.
+	row := c.enqueueMsg(superGroup, "", "module:clean", domain.OutMessage{DeleteMessage: "77"})
+	c.drain(w)
+	d := c.msgr.deletes
+	if len(d) != 1 || d[0].MessageID != "77" || d[0].To != (domain.Destination{ChatID: superGroup}) {
+		t.Fatalf("deletes = %+v", d)
+	}
+	if got, err := c.r.Outbox.Get(ctx, row.ID); err != nil || got.State != domain.OutboxSent || got.Msg.DeleteMessage != "77" {
+		t.Fatalf("row = %+v, %v", got, err)
+	}
+	if len(c.msgr.sends) != 0 {
+		t.Fatalf("sends = %+v", c.msgr.sends)
+	}
+}

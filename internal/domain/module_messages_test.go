@@ -608,3 +608,75 @@ func TestModuleShadowLabels(t *testing.T) {
 		t.Errorf("cleared = %d rows", len(items))
 	}
 }
+
+const cleanSource = `
+export function on_event(e) {
+  if (e.type !== "group.message" || (e.data.kind !== "member_joined" && e.data.kind !== "member_left")) return;
+  try { homelander.kv.set("r", homelander.msg.delete_group(e.data.chat, e.data.message)); } catch (err) { homelander.kv.set("r", err.code); }
+  try { homelander.msg.delete_group(e.data.chat + 1000, e.data.message); } catch (err) { homelander.kv.set("other", err.code); }
+  try { homelander.msg.delete_group(e.data.chat, "x"); } catch (err) { homelander.kv.set("bad", err.code); }
+}`
+
+func TestModuleDeleteGroupMessage(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, _ := messagesEnv(t)
+	m := manifest("clean", []string{"group.message"}, []string{"clean.*"}, nil)
+	install(t, rt, m, cleanSource)
+	join := func(id string) {
+		t.Helper()
+		rt.OnGroupEvent(ctx, domain.GroupEvent{Messenger: "telegram", ChatID: "-100", MessageID: id, Kind: "member_joined", At: e.clock.t})
+		drain(t, rt)
+	}
+	join("40")
+	if got := kv(t, e, "clean", "r"); got != `"forbidden"` {
+		t.Errorf("without messages.delete = %s", got)
+	}
+
+	m.Version = "1.0.1"
+	m.Messages.Delete = true
+	install(t, rt, m, cleanSource)
+	// The bot is not allowed to delete there: nothing is deleted, the log says why.
+	join("41")
+	if got := kv(t, e, "clean", "r"); got != `{"deleted":0}` {
+		t.Errorf("without the right = %s", got)
+	}
+	if l := logs(t, rt, "clean"); !strings.Contains(l, "may not delete messages") {
+		t.Errorf("log:\n%s", l)
+	}
+	if got := kv(t, e, "clean", "other"); got != `"not_accepted"` {
+		t.Errorf("an unknown chat = %s", got)
+	}
+	if got := kv(t, e, "clean", "bad"); got != `"invalid"` {
+		t.Errorf("a bad message id = %s", got)
+	}
+
+	ch.CanDelete = true
+	if err := e.r.Chats.Update(ctx, &ch); err != nil {
+		t.Fatal(err)
+	}
+	// Shadow mode deletes nothing.
+	join("42")
+	if got := kv(t, e, "clean", "r"); got != `{"deleted":0,"shadow":true}` {
+		t.Errorf("shadow = %s", got)
+	}
+	if items := outbox(t, e, domain.ModuleOrigin("clean")); len(items) != 0 {
+		t.Fatalf("shadow outbox = %+v", items)
+	}
+
+	if _, err := rt.SetShadow(ctx, "clean", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	// A muted chat is still cleaned: deleting adds nothing.
+	ch.Muted = true
+	if err := e.r.Chats.Update(ctx, &ch); err != nil {
+		t.Fatal(err)
+	}
+	join("43")
+	if got := kv(t, e, "clean", "r"); got != `{"deleted":1,"shadow":false}` {
+		t.Errorf("delete = %s\nlog:\n%s", got, logs(t, rt, "clean"))
+	}
+	items := outbox(t, e, domain.ModuleOrigin("clean"))
+	if len(items) != 1 || items[0].Msg.DeleteMessage != "43" || items[0].To != (domain.Destination{ChatID: "-100"}) || items[0].Msg.Text != "" {
+		t.Fatalf("outbox = %+v", items)
+	}
+}

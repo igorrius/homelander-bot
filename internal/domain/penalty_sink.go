@@ -16,7 +16,7 @@ type GroupEvent struct {
 	FromBot                                bool
 	// AnonymousAdmin: posted on behalf of the chat by an admin who hides who they are.
 	AnonymousAdmin bool
-	Text, Kind     string // Kind: text, photo, video, sticker, voice, document, other
+	Text, Kind     string // Kind: text, photo, video, sticker, voice, document, member_joined, member_left, other
 	At             time.Time
 	Reply          *GroupEvent // the replied message, one level deep
 }

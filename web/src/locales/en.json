@@ -985,6 +985,8 @@
         "sticker": "[sticker]",
         "voice": "[voice]",
         "document": "[file]",
+        "member_joined": "[joined the group]",
+        "member_left": "[left the group]",
         "other": "[message]"
       },
       "notice": {
@@ -2161,9 +2163,10 @@
         "newTitle": "The update asks for new permissions",
         "webhooks": "Webhooks",
         "http": "Calls sites",
-        "messages": "Posts messages",
+        "messages": "Messages",
         "message": {
-          "send": "to the chats an admin chooses"
+          "send": "to the chats an admin chooses",
+          "delete": "deletes messages in the house groups"
         },
         "skipped": "… unchanged lines: {{count}}"
       },

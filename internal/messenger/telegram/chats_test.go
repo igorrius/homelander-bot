@@ -248,3 +248,17 @@ func TestRightsModeration(t *testing.T) {
 		}
 	}
 }
+
+func TestJoinAndLeaveReachTheSink(t *testing.T) {
+	r := newRig(t)
+	r.chats.accepted = map[string]bool{"-1000000001": true}
+	chat := gotgbot.Chat{Id: -1000000001, Type: "supergroup", Title: "House"}
+	r.bot.HandleUpdate(ctx, gotgbot.Update{UpdateId: 10, Message: &gotgbot.Message{MessageId: 10, Date: 1764244800, Chat: chat,
+		From: &gotgbot.User{Id: 42}, NewChatMembers: []gotgbot.User{{Id: 42}}}})
+	r.bot.HandleUpdate(ctx, gotgbot.Update{UpdateId: 11, Message: &gotgbot.Message{MessageId: 11, Date: 1764244800, Chat: chat,
+		From: &gotgbot.User{Id: 43}, LeftChatMember: &gotgbot.User{Id: 43}}})
+	if len(r.sink.msgs) != 2 || r.sink.msgs[0].Kind != "member_joined" || r.sink.msgs[0].MessageID != "10" ||
+		r.sink.msgs[1].Kind != "member_left" || r.sink.msgs[1].MessageID != "11" {
+		t.Fatalf("sink = %+v", r.sink.msgs)
+	}
+}
