@@ -7,7 +7,8 @@ import { i18n } from '../i18n'
 import { useLogout } from '../api/public'
 import { isOurPageUrl } from '../lib/pageUrl'
 import { framedPage } from '../test/frame'
-import { LOAD_TIMEOUT_MS, PAGE_SANDBOX, PageFrame, READY_TIMEOUT_MS, frameHomes } from './PageFrame'
+import { LOAD_TIMEOUT_MS, PAGE_SANDBOX, PageFrame, READY_TIMEOUT_MS } from './PageFrame'
+import { frameHomes } from '../lib/frameHomes'
 
 const SANDBOX = 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation'
 

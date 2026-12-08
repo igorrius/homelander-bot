@@ -6,7 +6,8 @@ import { useMyData, type PublicItem } from '../api/publicData'
 import { setLocale, type Locale } from '../i18n'
 import { useLanguageName, useLanguages } from '../lib/languages'
 import { isOurPageUrl } from '../lib/pageUrl'
-import type { Me, PageLoading, PremiseType } from '../api/types'
+import type { PageLoading } from '../api/types'
+import { frameHomes, type FrameHome } from '../lib/frameHomes'
 import { BootScreen } from './BootScreen'
 
 /** The frame may run scripts and open links, never share our origin (no allow-same-origin). */
@@ -73,39 +74,10 @@ function useAccountData(enabled: boolean, lang: string): AccountData | null {
   }, [enabled, me.isPending, me.data, lang, key, t])
 }
 
-/**
- * Where the viewer lives, for a page to show their own part of the house first (their entrance's lifts,
- * say): one entry per premise of theirs, with no premise number and nothing else that names the flat.
- */
-export type FrameHome = {
-  /** '' for a premise of the whole community. */
-  house: string
-  /** null: the premise has no entrance; entranceName '' means "entrance N". */
-  entrance: number | null
-  entranceName: string
-  floor: number | null
-  type: PremiseType
-}
-
 /** What the page learns about the viewer: residents data reaches it only through this message. */
 export type FrameData =
   | { type: 'homelander:data'; viewer: { signedIn: false }; items: null }
   | { type: 'homelander:data'; viewer: { signedIn: true; resident: boolean; admin: boolean; homes: FrameHome[] }; items: Record<string, PublicItem> | null }
-
-/** The viewer's premises as a page may see them: one entry per house, entrance, floor and type. */
-export function frameHomes(me: Me): FrameHome[] {
-  const seen = new Set<string>()
-  const out: FrameHome[] = []
-  for (const r of me.residencies ?? []) {
-    const h: FrameHome = { house: r.houseName ?? '', entrance: r.entranceNumber ?? null, entranceName: r.entranceName ?? '',
-      floor: r.floor ?? null, type: r.type }
-    const key = JSON.stringify(h)
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push(h)
-  }
-  return out
-}
 
 /** The homelander:data message for the current viewer; null while it is not known yet. */
 function useFrameData(enabled: boolean): FrameData | null {
