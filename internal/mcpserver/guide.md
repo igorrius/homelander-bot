@@ -466,3 +466,19 @@ header and a mobile menu).
 
 In the admin's preview the widget works too, but its links open the real login, registration or
 cabinet pages, leaving the preview.
+
+### The loading screen
+
+Until your page is on screen, visitors see a plain loading screen: the whole window in one colour and,
+only if loading takes a moment, a small spinner. Nothing of Homelander's (no header, no built-in home)
+shows first, so the window goes straight from that screen to your page. It is drawn before any of your
+files arrive, so it can only be coloured, not designed: give it your page's background (and an accent
+for the spinner) in `homelander.json`, so the switch to your page is seamless:
+
+```json
+{ "layout": "full", "loading": { "background": "#0b1e33", "color": "#f5c518" } }
+```
+
+Both are optional, each `#rrggbb`; without them the screen is white (dark in a dark system theme) with
+Homelander's green spinner. Any other key in `loading` is refused. Keep your own page quick to show
+something too: its first screen should not wait for big pictures or for data.

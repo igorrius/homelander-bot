@@ -478,14 +478,23 @@ func (s *PageService) PublishedFile(ctx context.Context, p string) (PageFile, er
 
 // Layout is the layout version id asks for in its manifest (SiteLayout).
 func (s *PageService) Layout(ctx context.Context, id int64) (string, error) {
+	m, err := s.Manifest(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return m.PageLayout(), nil
+}
+
+// Manifest is version id's manifest (SiteManifestOf): the zero one without it.
+func (s *PageService) Manifest(ctx context.Context, id int64) (SiteManifest, error) {
 	f, err := s.R.Pages.File(ctx, id, SiteManifestFile)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return PageLayoutFramed, nil
+		return SiteManifest{}, nil
 	case err != nil:
-		return "", err
+		return SiteManifest{}, err
 	}
-	return SiteLayout([]PageFile{f}), nil
+	return SiteManifestOf([]PageFile{f}), nil
 }
 
 func (s *PageService) sign(id, exp string) string {

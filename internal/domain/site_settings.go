@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -43,8 +44,20 @@ const (
 // SiteManifest is the content of SiteManifestFile.
 type SiteManifest struct {
 	// Layout is PageLayoutFramed or PageLayoutFull; empty is framed.
-	Layout   string               `json:"layout,omitempty"`
+	Layout string `json:"layout,omitempty"`
+	// Loading colours the screen visitors see while the site's page is
+	// loading; nil: Homelander's own.
+	Loading  *SiteLoading         `json:"loading,omitempty"`
 	Settings ModuleSettingsSchema `json:"settings"`
+}
+
+// SiteLoading is how the loading screen in front of the site's pages looks:
+// its background and the colour of its spinner, each "#rrggbb" or empty for
+// Homelander's own. Only colours, so the screen can be drawn at the first
+// paint, before any of the site's files arrive.
+type SiteLoading struct {
+	Background string `json:"background,omitempty"`
+	Color      string `json:"color,omitempty"`
 }
 
 // PageLayout is the manifest's layout, PageLayoutFramed when none is set.
@@ -53,6 +66,20 @@ func (m SiteManifest) PageLayout() string {
 		return PageLayoutFull
 	}
 	return PageLayoutFramed
+}
+
+// SiteManifestOf is the manifest among files; the zero manifest without one
+// (or one that does not read, which the checks on upload rule out).
+func SiteManifestOf(files []PageFile) SiteManifest {
+	for _, f := range files {
+		if f.Path != SiteManifestFile {
+			continue
+		}
+		if m, err := ParseSiteManifest(f.Data); err == nil {
+			return m
+		}
+	}
+	return SiteManifest{}
 }
 
 // SiteLayout is the layout the files of a version ask for: the manifest's, or
@@ -81,6 +108,14 @@ func ParseSiteManifest(data []byte) (SiteManifest, error) {
 	v := validation{}
 	if m.Layout != "" && m.Layout != PageLayoutFramed && m.Layout != PageLayoutFull {
 		v.add("layout", "invalid")
+	}
+	if m.Loading != nil {
+		for field, c := range map[string]*string{"background": &m.Loading.Background, "color": &m.Loading.Color} {
+			*c = strings.ToLower(*c)
+			if *c != "" && !settingColorRe.MatchString(*c) {
+				v.add("loading."+field, "invalid")
+			}
+		}
 	}
 	m.Settings.check(v)
 	for i, f := range m.Settings.Fields {
@@ -309,3 +344,6 @@ func (s *SiteSettingsService) Run(ctx context.Context, onError func(error)) {
 		}
 	}
 }
+
+// IsHexColor reports whether s is a colour in the form "#rrggbb" (lower case).
+func IsHexColor(s string) bool { return settingColorRe.MatchString(s) }

@@ -14,9 +14,29 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Homelander" />
     <title>Homelander</title>
+    <!--
+      The loading screen: what shows until the app (and, in the full layout, the site's page) is on
+      screen. No text and no header, so nothing is shown that a site page then replaces. The spinner
+      fades in late, so a fast load shows no spinner at all. A site may colour it (--hl-boot-bg,
+      --hl-boot-color: the server sets them from its homelander.json); the app draws the same screen
+      (BootScreen) while a page loads.
+    -->
+    <style>
+      .hl-boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+        background: var(--hl-boot-bg, #fff); z-index: 1; }
+      .hl-boot::after { content: ""; width: 36px; height: 36px; box-sizing: border-box; border-radius: 50%;
+        border: 3px solid var(--hl-boot-color, #0ca678); border-right-color: transparent; opacity: 0;
+        animation: hl-boot-in 0.2s 0.4s forwards, hl-boot-spin 0.8s linear infinite; }
+      @media (prefers-color-scheme: dark) {
+        .hl-boot { background: var(--hl-boot-bg, #242424); }
+        .hl-boot::after { border-color: var(--hl-boot-color, #20c997); border-right-color: transparent; }
+      }
+      @keyframes hl-boot-in { to { opacity: 1; } }
+      @keyframes hl-boot-spin { to { transform: rotate(360deg); } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="hl-boot" role="status" aria-busy="true"></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

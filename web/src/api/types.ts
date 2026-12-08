@@ -84,6 +84,12 @@ export interface AdminUser extends Me {
 /** framed: our header, then the page; full: the page takes the whole window and carries <homelander-account>. */
 export type PageLayout = 'framed' | 'full'
 
+/** The colours a site's homelander.json gives the loading screen in front of its pages ("#rrggbb"). */
+export interface PageLoading {
+  background?: string
+  color?: string
+}
+
 export interface Site {
   communityName: LocalizedText
   welcomeText: LocalizedText
@@ -104,6 +110,8 @@ export interface Site {
   pages: string[]
   /** How the published pages are shown: under our header (framed) or in the whole window (full). */
   pageLayout?: PageLayout
+  /** The loading screen's colours from the site's homelander.json; null: our own. */
+  pageLoading?: PageLoading | null
   /** Public data items shown as cards on the built-in page, in order. */
   homeItems: HomeItem[]
   /** The community's own icon (192×192 PNG); "" while the default icon is used. */
