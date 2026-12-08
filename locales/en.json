@@ -546,6 +546,7 @@
       "givenNote": "✅ You gave this consent. You can withdraw it in the cabinet (“My data and consents”).",
       "outdated": "The text changed — here is the current one",
       "notNeeded": "This consent is no longer needed",
+      "renewal": "🔔 The consent text has changed. To keep using this, read the new text and agree to it.",
       "noAccount": "Connect your account first: /start",
       "listTitle": "Your consents to personal data processing:",
       "stateGiven": "given",

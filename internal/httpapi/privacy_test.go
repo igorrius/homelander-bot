@@ -221,3 +221,20 @@ func TestSummarySaysTheControllerIsMissing(t *testing.T) {
 		t.Errorf("after publishing: privacyNoController = %v", v["privacyNoController"])
 	}
 }
+
+func TestAdminSeesAndRemindsConsentRenewals(t *testing.T) {
+	e := newAPIEnv(t)
+	e.withPrivacy()
+	_, tok := e.adminToken()
+	v := e.do("GET", "/api/v1/admin/privacy/renewals", nil, tok, "").json()
+	if v["people"] != float64(0) || v["reachable"] != float64(0) || v["nextReminder"] != nil {
+		t.Fatalf("renewals = %v", v)
+	}
+	if r := e.do("POST", "/api/v1/admin/privacy/renewals/remind", nil, tok, ""); r.Code != 200 || r.json()["people"] != float64(0) {
+		t.Fatalf("remind without a bot %d %s", r.Code, r.Body)
+	}
+	u := e.mkUser("+380671234567")
+	if r := e.do("GET", "/api/v1/admin/privacy/renewals", nil, e.login(u), ""); r.Code != 403 && r.Code != 401 {
+		t.Errorf("a resident sees renewals: %d", r.Code)
+	}
+}

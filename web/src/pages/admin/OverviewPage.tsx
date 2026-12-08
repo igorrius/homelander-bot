@@ -1,5 +1,6 @@
 import { Alert, Anchor, Badge, Card, Group, List, Loader, Progress, SimpleGrid, Stack, Text, ThemeIcon, Title, UnstyledButton } from '@mantine/core'
 import {
+  IconBell,
   IconBuildingCommunity,
   IconCircleCheck,
   IconCircleDashed,
@@ -24,10 +25,13 @@ import { useModuleEnabled } from '../../api/modules'
 import { usePolls } from '../../api/polls'
 import { useQuestionnaires } from '../../api/questionnaires'
 import { useBackup } from '../../api/backup'
+import { useConsentRenewals, useRemindRenewals } from '../../api/privacy'
+import { notifications } from '@mantine/notifications'
+import { ConfirmButton } from '../../components/ConfirmButton'
 import { useSite } from '../../api/public'
 import { InviteLink } from '../../components/InviteLink'
 import { PageHeader } from '../../components/PageHeader'
-import { errorText } from '../../lib/errors'
+import { errorText, fieldErrors } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { ApplicationList } from './ApplicationList'
 import { questionnairesPath } from './QuestionnairesAdminPage'
@@ -119,6 +123,41 @@ function BackupWarning() {
       <Anchor component={Link} to="/admin/backups" size="sm">
         {t('admin.overview.backup.open')}
       </Anchor>
+    </Alert>
+  )
+}
+
+/** Shown while people must agree again to a consent text that changed: how many, and a button to remind them in
+ * the bot (the bot already wrote to them when the text was published). */
+function ConsentRenewals() {
+  const { t, i18n } = useTranslation()
+  const q = useConsentRenewals()
+  const remind = useRemindRenewals()
+  const r = q.data
+  if (!r || r.people === 0) return null
+  return (
+    <Alert color="yellow" variant="light" icon={<IconShieldLock size={20} />} title={t('admin.overview.renewals.title', { count: r.people })}
+      data-testid="consent-renewals">
+      <Stack gap="xs">
+        <Text size="sm">{t('admin.overview.renewals.hint', { count: r.reachable })}</Text>
+        {r.lastReminded && (
+          <Text size="xs" c="dimmed">{t('admin.overview.renewals.last', { at: formatDateTime(r.lastReminded, i18n.language) })}</Text>
+        )}
+        <Group gap="sm">
+          <ConfirmButton size="xs" variant="default" leftSection={<IconBell size={16} />} loading={remind.isPending}
+            disabled={r.reachable === 0 || r.nextReminder !== null}
+            message={t('admin.overview.renewals.confirm', { count: r.reachable })}
+            onConfirm={() => remind.mutate(undefined, {
+              onSuccess: (x) => notifications.show({ message: t('admin.overview.renewals.done', { count: x.people }), color: 'green' }),
+              onError: (err) => notifications.show({ message: fieldErrors(t, err).remind ?? errorText(t, err), color: 'red' }),
+            })}>
+            {t('admin.overview.renewals.remind')}
+          </ConfirmButton>
+          {r.nextReminder && (
+            <Text size="xs" c="dimmed">{t('admin.overview.renewals.next', { at: formatDateTime(r.nextReminder, i18n.language) })}</Text>
+          )}
+        </Group>
+      </Stack>
     </Alert>
   )
 }
@@ -382,6 +421,7 @@ export function OverviewPage() {
           </Stack>
         </Alert>
       )}
+      <ConsentRenewals />
       <NeedsAttention />
       <CommunityNow />
       {(pollsOn || questionnairesOn) && (

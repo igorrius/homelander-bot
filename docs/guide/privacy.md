@@ -56,6 +56,21 @@ agree again.
 
 Paper consents are recorded on the person's card, tab **Consents**.
 
+## When a text changes
+
+When you publish a new edition, each rule's **renewal** setting decides who must agree again: only
+for an edition you mark as a **material change** (the default), or for every new version of the text.
+People who agreed to the old text then:
+
+- get the new text from the bot right away, with an **I agree** button (one message per purpose);
+- see a reminder on the cabinet home page and "Text changed" on **My data and consents**;
+- are asked again the next time they do something that needs that consent.
+
+Nothing is blocked meanwhile, but data that needs the consent (a name in a team or an open
+collection, say) is not shown until they agree. The admin **Overview** shows how many people still
+have to agree and how many of them the bot can reach. **Remind again** sends the new texts once more,
+at most once in 12 hours; ask the people the bot can't reach in person or on paper.
+
 ## What people can do
 
 **My data and consents** in the cabinet, and `/privacy` in the bot, show every purpose with its text

@@ -122,6 +122,8 @@ func registerPrivacyAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["PUT /api/v1/admin/privacy/draft/texts"] = h.privacySaveText
 	routes["POST /api/v1/admin/privacy/publish"] = h.privacyPublish
 	routes["DELETE /api/v1/admin/privacy/draft"] = h.privacyDiscard
+	routes["GET /api/v1/admin/privacy/renewals"] = h.privacyRenewals
+	routes["POST /api/v1/admin/privacy/renewals/remind"] = h.privacyRemindRenewals
 	routes["GET /api/v1/admin/users/{id}/consents"] = h.userConsents
 	routes["POST /api/v1/admin/users/{id}/consents/paper"] = h.paperConsent
 }
@@ -315,6 +317,27 @@ func (h handlerCtx) privacyPublish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"version": rs.Version})
+}
+
+// privacyRenewals is how many people must agree again to a consent text that changed, for the admin Overview.
+func (h handlerCtx) privacyRenewals(w http.ResponseWriter, r *http.Request) {
+	st, err := h.api.Privacy.Renewals(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"people": st.People, "reachable": st.Reachable,
+		"lastReminded": st.LastReminded, "nextReminder": st.NextReminder})
+}
+
+// privacyRemindRenewals sends them the new texts in the bot again.
+func (h handlerCtx) privacyRemindRenewals(w http.ResponseWriter, r *http.Request) {
+	n, err := h.api.Privacy.RemindRenewals(r.Context(), h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"people": n})
 }
 
 func (h handlerCtx) privacyDiscard(w http.ResponseWriter, r *http.Request) {

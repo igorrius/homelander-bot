@@ -120,6 +120,27 @@ describe('OverviewPage', () => {
     expect(main().getByRole('link', { name: uk.admin.overview.privacy.open })).toHaveAttribute('href', '/admin/privacy')
   })
 
+  it('counts people who must agree to a changed consent text and reminds them in the bot', async () => {
+    const api = mockApi({
+      ...adminRoutes,
+      'GET /admin/privacy/renewals': { body: { people: 3, reachable: 2, lastReminded: '2026-12-08T10:00:00Z', nextReminder: null } },
+      'POST /admin/privacy/renewals/remind': { body: { people: 2 } },
+    })
+    const { user } = renderApp('/admin')
+    const card = within(await screen.findByTestId('consent-renewals'))
+    expect(card.getByText(uk.admin.overview.renewals.title.replace('{{count}}', '3'))).toBeInTheDocument()
+    await user.click(card.getByRole('button', { name: uk.admin.overview.renewals.remind }))
+    await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(api.calls, 'POST /admin/privacy/renewals/remind')).toHaveLength(1))
+  })
+
+  it('hides the renewal card while nobody must agree again', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/privacy/renewals': { body: { people: 0, reachable: 0, lastReminded: null, nextReminder: null } } })
+    renderApp('/admin')
+    await screen.findByText('http://localhost/register')
+    expect(screen.queryByTestId('consent-renewals')).not.toBeInTheDocument()
+  })
+
   it('shows the registration link with its QR code', async () => {
     mockApi(adminRoutes)
     renderApp('/admin')
