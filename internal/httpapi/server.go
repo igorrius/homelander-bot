@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/klauspost/compress/gzhttp"
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/igorrius/homelander-bot/internal/config"
@@ -129,7 +130,32 @@ func (s *Server) Handler() http.Handler {
 			s.spa.ServeHTTP(w, r)
 		}
 	})
-	return securityHeaders(logRequests(s.deps.Log, s.measure(recoverPanics(s.deps.Log, root))))
+	return securityHeaders(logRequests(s.deps.Log, s.measure(recoverPanics(s.deps.Log, compress(root)))))
+}
+
+// compress gzips text responses (pages, scripts, styles, JSON, SVG) for
+// clients that accept it, so an install without a compressing proxy in front
+// still sends small responses. Images, fonts and archives are packed already;
+// event streams are flushed piece by piece: both go as they are.
+var compress = func() func(http.Handler) http.HandlerFunc {
+	w, err := gzhttp.NewWrapper(gzhttp.EnableZstd(false), gzhttp.ContentTypeFilter(compressible))
+	if err != nil {
+		panic(err)
+	}
+	return w
+}()
+
+func compressible(ct string) bool {
+	ct = strings.ToLower(strings.TrimSpace(ct))
+	if strings.HasPrefix(ct, "text/") {
+		return !strings.HasPrefix(ct, "text/event-stream")
+	}
+	for _, s := range []string{"json", "javascript", "xml", "wasm"} {
+		if strings.Contains(ct, s) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request) {
