@@ -26,6 +26,7 @@ func RegisterAdmin(s *Server, api API) {
 	h := handlerCtx{s, api}
 	routes := map[string]http.HandlerFunc{
 		"GET /api/v1/admin/summary":                            h.summary,
+		"GET /api/v1/admin/community":                          h.adminCommunity,
 		"GET /api/v1/admin/users":                              h.listUsers,
 		"POST /api/v1/admin/users":                             h.addUser,
 		"GET /api/v1/admin/users/{id}":                         h.userCard,
@@ -197,6 +198,22 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out["privacyNoController"] = rs.Controller.Kind == "" || rs.Controller.Name == ""
+	}
+	// Installed modules paused after failing too many runs in a row.
+	out["pausedModules"] = 0
+	if h.api.Runtime != nil {
+		mods, err := h.api.Runtime.List(r.Context())
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		n := 0
+		for _, m := range mods {
+			if m.Enabled && m.PausedAt != nil {
+				n++
+			}
+		}
+		out["pausedModules"] = n
 	}
 	// A newer release, for admins only: null when there is none or this build never checks.
 	out["update"] = h.api.Updates.Available()

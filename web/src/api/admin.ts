@@ -2,12 +2,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import { api, ApiError } from './client'
 import type { SettingField } from './installedModules'
 import { qk } from './public'
-import type { AdminUser, AuditEntry, House, HouseStats, HomeItem, Locale, LocalizedText, Me, Page, ResidencyStatus, Site, Summary, UserCard, UserStatus } from './types'
+import type { AdminCommunity, AdminUser, AuditEntry, House, HouseStats, HomeItem, Locale, LocalizedText, Me, Page, ResidencyStatus, Site, Summary, UserCard, UserStatus } from './types'
 
 /** Query keys of the admin API; all start with 'admin' so logout can drop them together. */
 export const qka = {
   all: ['admin'] as const,
   summary: ['admin', 'summary'] as const,
+  community: ['admin', 'community'] as const,
   users: (q?: UserQuery) => (q ? (['admin', 'users', q] as const) : (['admin', 'users'] as const)),
   user: (id: number) => ['admin', 'user', id] as const,
   houses: (archived = false) => ['admin', 'houses', archived] as const,
@@ -49,6 +50,11 @@ export function useSummary() {
   // The menu badges read it, and things arrive while the panel stays open (an agent's proposal, a new
   // application), so it is asked again every half minute while the tab is visible.
   return useQuery({ queryKey: qka.summary, queryFn: () => api<Summary>('/admin/summary'), refetchInterval: summaryEvery })
+}
+
+/** The community indicators of the Overview: apartments with residents and confirmed ownership. */
+export function useAdminCommunity() {
+  return useQuery({ queryKey: qka.community, queryFn: () => api<AdminCommunity>('/admin/community') })
 }
 
 export function useUsers(q: UserQuery) {

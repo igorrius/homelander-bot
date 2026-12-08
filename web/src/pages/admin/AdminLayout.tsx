@@ -85,6 +85,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
   const pendingProposals = summary.data?.pendingProposals ?? 0
   const openAppeals = summary.data?.openAppeals ?? 0
   const pendingContributions = summary.data?.pendingContributions ?? 0
+  const pausedModules = summary.data?.pausedModules ?? 0
   const groups: NavGroup[] = [
     { items: [{ to: '/admin', icon: IconLayoutDashboard, label: t('admin.nav.overview'), exact: true }] },
     {
@@ -117,7 +118,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
         { to: '/admin/languages', icon: IconLanguage, label: t('admin.nav.languages') },
         { to: '/admin/data', icon: IconDatabase, label: t('admin.nav.data') },
         { to: '/admin/proposals', icon: IconRobot, label: t('admin.nav.proposals'), badge: pendingProposals },
-        { to: '/admin/modules', icon: IconPuzzle, label: t('admin.nav.modules'), exact: true },
+        { to: '/admin/modules', icon: IconPuzzle, label: t('admin.nav.modules'), exact: true, badge: pausedModules },
         { to: '/admin/notifications', icon: IconBell, label: t('admin.nav.notifications') },
         { to: '/admin/privacy', icon: IconShieldLock, label: t('admin.nav.privacy') },
         { to: '/admin/backups', icon: IconDatabaseExport, label: t('admin.nav.backups') },
@@ -169,7 +170,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
 /** Whether anything in the menu waits for an admin (its badges), for the folded menu's button on phones. */
 function useWaiting(): boolean {
   const d = useSummary().data
-  return !!d && [d.pendingApplications, d.newChats, d.pendingProperty, d.pendingProposals, d.openAppeals, d.pendingContributions]
+  return !!d && [d.pendingApplications, d.newChats, d.pendingProperty, d.pendingProposals, d.openAppeals, d.pendingContributions, d.pausedModules]
     .some((n) => (n ?? 0) > 0)
 }
 

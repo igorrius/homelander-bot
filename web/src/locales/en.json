@@ -419,7 +419,7 @@
     },
     "overview": {
       "title": "Overview",
-      "hint": "What matters today: new applications and the registration link.",
+      "hint": "What waits for you, the community at a glance and the registration link.",
       "stats": {
         "pending": "New applications",
         "awaiting": "Waiting for the bot",
@@ -446,14 +446,32 @@
         "partialTitle": "Database backups do not reach every storage",
         "open": "Open backup settings"
       },
-      "proposals": {
-        "title": "AI agents proposed changes: {{count}}",
-        "open": "Review the proposals"
-      },
       "privacy": {
         "title": "Name the personal data controller",
         "hint": "Consent texts and the policy must name the legal or natural person responsible for the data. Until you do, they say “the administrators of this site”.",
         "open": "Open Personal data"
+      },
+      "attention": {
+        "title": "Needs attention",
+        "none": "All clear: nothing waits for you right now.",
+        "chats": "New chats",
+        "property": "Ownership and powers of attorney to check",
+        "appeals": "Penalty appeals",
+        "contributions": "Project contributions to confirm",
+        "proposals": "AI agent proposals",
+        "paused": "Modules paused after errors"
+      },
+      "community": {
+        "title": "Community now",
+        "coverage": "Apartments with residents",
+        "coveragePremises": "Premises with residents",
+        "ownership": "Confirmed ownership"
+      },
+      "running": {
+        "polls": "Open polls",
+        "questionnaires": "Open questionnaires",
+        "all": "All",
+        "noEnd": "No end date"
       }
     },
     "theme": {

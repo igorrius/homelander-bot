@@ -65,6 +65,15 @@ describe('AdminLayout', () => {
     }
   })
 
+  it('shows a badge on Modules while a module is paused', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/summary': { body: { pendingApplications: 0, pausedModules: 2 } } })
+    // Not on the Overview, whose own list also names paused modules.
+    renderApp('/admin/users')
+    const link = await screen.findByRole('link', { name: new RegExp(`^${uk.admin.nav.modules}`) })
+    expect(await within(link).findByText('2')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('menu-waiting')).toHaveAttribute('data-waiting', 'true'))
+  })
+
   it('marks the folded phone menu when something waits', async () => {
     mockApi({ ...adminRoutes, 'GET /admin/summary': { body: { pendingApplications: 0, pendingProposals: 1 } } })
     renderApp('/admin')

@@ -27,7 +27,7 @@ The panel lives at `/admin`. The side menu has four groups:
 
 | Group | Items |
 |---|---|
-| **Overview** | What matters today: new applications, the registration link, setup and backup warnings. |
+| **Overview** | What waits for you, the community at a glance, open polls and questionnaires, the registration link. |
 | **People** | **Applications**, **Users** |
 | **Community** | **Houses**, **Housing stock**, **Chats**, and the pages of modules that are on: **Property**, **Feed**, **Polls**, **Projects**, **Penalties**, **Pages** |
 | **Settings** | **Site**, **Data**, **Modules**, **Notifications**, **Personal data**, **Backups**, **Residency statuses**, **Audit log** |
@@ -78,11 +78,23 @@ least one house and one residency status.
 
 ## Overview {#overview}
 
-**Overview** is where the panel opens. It shows the counts of **New applications**, people
-**Waiting for the bot** (approved but not linked to Telegram yet), **Active accounts** and
-**Houses**; the **Latest applications**; **Invite residents** with the registration link and a QR
-code; and, while something needs you, the setup checklist and warnings: the site's address that
-residents' phones cannot open, and backups that are off, failing or not reaching every storage.
+**Overview** is where the panel opens. From top to bottom:
+
+- **Warnings** while something needs setting up: the setup checklist, a site address that
+  residents' phones cannot open, backups that are off, failing or not reaching every storage, and a
+  personal data controller that is not named yet.
+- **Needs attention**: every queue that waits for an admin, one row each with its count and a link:
+  new applications, new chats, ownership and powers of attorney to check, penalty appeals, project
+  contributions to confirm, AI agent proposals and modules paused after errors. Only rows with
+  something waiting appear (and none of a module that is off); when nothing waits, it says so.
+- **Community now**: **Active accounts**, people **Waiting for the bot** (approved but not linked
+  to Telegram yet), **Houses**, **Apartments with residents** (from the housing stock) and
+  **Confirmed ownership** (while Property is on), each linking to its list or report.
+- **Open polls** and **Open questionnaires** with their turnout and end date, while those modules
+  are on and something is open.
+- **Invite residents** with the registration link and a QR code, and the **Latest applications**.
+
+The page has no settings: what does not apply to the community is simply not shown.
 
 ## The audit log {#audit-log}
 

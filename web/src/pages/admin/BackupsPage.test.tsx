@@ -197,7 +197,7 @@ describe('Overview backup warning', () => {
   it('says nothing when backups are healthy', async () => {
     const { calls } = mockApi({ ...adminRoutes, 'GET /admin/backup': { body: ok } })
     renderApp('/admin')
-    await screen.findByText(uk.admin.overview.stats.pending)
+    await screen.findByText(uk.admin.overview.attention.title)
     await waitFor(() => expect(callsTo(calls, 'GET /admin/backup').length).toBeGreaterThan(0))
     expect(screen.queryByText(uk.admin.overview.backup.staleTitle)).not.toBeInTheDocument()
     expect(screen.queryByText(uk.admin.overview.backup.offTitle)).not.toBeInTheDocument()

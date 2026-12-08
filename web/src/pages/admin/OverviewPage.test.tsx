@@ -4,11 +4,13 @@ import { i18n } from '../../i18n'
 import en from '../../locales/en.json'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes, adminUser, site, userCard } from '../../test/fixtures'
+import { adminRoutes, adminUser, feedModule, site, userCard } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
 /** Links inside the page, not the menu (the menu also has "Houses"). */
 const main = () => within(screen.getByRole('main'))
+/** main() once the panel has loaded. */
+const findMain = async () => within(await screen.findByRole('main'))
 const pending = adminUser({ status: 'pending_approval', hasTelegram: false })
 
 describe('OverviewPage', () => {
@@ -19,9 +21,9 @@ describe('OverviewPage', () => {
   it('shows the counters with links to the lists', async () => {
     mockApi({ ...adminRoutes, 'GET /admin/summary': { body: { pendingApplications: 2, awaitingActivation: 3, activeUsers: 7 } } })
     renderApp('/admin')
-    const pendingCard = await screen.findByRole('link', { name: new RegExp(uk.admin.overview.stats.pending) })
-    expect(pendingCard).toHaveAttribute('href', '/admin/applications')
-    expect(await within(pendingCard).findByText('2')).toBeInTheDocument()
+    const pendingRow = await (await findMain()).findByRole('link', { name: new RegExp(uk.admin.overview.stats.pending) })
+    expect(pendingRow).toHaveAttribute('href', '/admin/applications')
+    expect(within(pendingRow).getByText('2')).toBeInTheDocument()
     const awaiting = screen.getByRole('link', { name: new RegExp(uk.admin.overview.stats.awaiting) })
     expect(awaiting).toHaveAttribute('href', '/admin/users?status=awaiting_activation')
     expect(within(awaiting).getByText('3')).toBeInTheDocument()
@@ -31,6 +33,84 @@ describe('OverviewPage', () => {
     const houses = main().getByRole('link', { name: new RegExp(uk.admin.overview.stats.houses) })
     expect(houses).toHaveAttribute('href', '/admin/houses')
     expect(await within(houses).findByText('2')).toBeInTheDocument()
+  })
+
+  it('lists every queue that waits, and only those', async () => {
+    mockApi({
+      ...adminRoutes,
+      'GET /admin/summary': {
+        body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, newChats: 1, pendingProperty: 0, openAppeals: 2, pendingContributions: 0, pendingProposals: 3, pausedModules: 1 },
+      },
+    })
+    renderApp('/admin')
+    const rows = [
+      [uk.admin.overview.attention.chats, '/admin/chats', '1'],
+      [uk.admin.overview.attention.appeals, '/admin/modules/penalties', '2'],
+      [uk.admin.overview.attention.proposals, '/admin/proposals', '3'],
+      [uk.admin.overview.attention.paused, '/admin/modules', '1'],
+    ]
+    for (const [label, href, n] of rows) {
+      const row = await (await findMain()).findByRole('link', { name: new RegExp(label) })
+      expect(row).toHaveAttribute('href', href)
+      expect(within(row).getByText(n)).toBeInTheDocument()
+    }
+    expect(main().queryByRole('link', { name: new RegExp(uk.admin.overview.stats.pending) })).toBeNull()
+    expect(main().queryByRole('link', { name: new RegExp(uk.admin.overview.attention.property) })).toBeNull()
+    expect(screen.queryByText(uk.admin.overview.attention.none)).toBeNull()
+  })
+
+  it('says all is clear when nothing waits', async () => {
+    mockApi(adminRoutes)
+    renderApp('/admin')
+    expect(await screen.findByText(uk.admin.overview.attention.none)).toBeInTheDocument()
+  })
+
+  it('shows apartments with residents and confirmed ownership', async () => {
+    mockApi({
+      ...adminRoutes,
+      'GET /admin/community': { body: { coverage: { apartments: true, premises: 40, covered: 10 }, ownership: { premises: 50, verified: 25, pending: 5, none: 20 } } },
+    })
+    renderApp('/admin')
+    const cov = await (await findMain()).findByRole('link', { name: new RegExp(uk.admin.overview.community.coverage) })
+    expect(cov).toHaveAttribute('href', '/admin/stock/reports')
+    expect(within(cov).getByText('25%')).toBeInTheDocument()
+    expect(within(cov).getByText('10 / 40')).toBeInTheDocument()
+    const own = main().getByRole('link', { name: new RegExp(uk.admin.overview.community.ownership) })
+    expect(own).toHaveAttribute('href', '/admin/property/report')
+    expect(within(own).getByText('50%')).toBeInTheDocument()
+  })
+
+  it('leaves out ownership while Property is off and coverage without premises', async () => {
+    mockApi(adminRoutes)
+    renderApp('/admin')
+    await (await findMain()).findByRole('link', { name: new RegExp(uk.admin.overview.stats.active) })
+    expect(main().queryByRole('link', { name: new RegExp(uk.admin.overview.community.coverage) })).toBeNull()
+    expect(main().queryByRole('link', { name: new RegExp(uk.admin.overview.community.ownership) })).toBeNull()
+  })
+
+  it('shows open polls and questionnaires while their modules are on', async () => {
+    const poll = { id: 4, question: 'Paint the hall?', count: 'apartment', endsAt: '2026-12-20T10:00:00Z', state: 'open', result: { counts: [1, 0], cast: 3, eligible: 12, passed: null } }
+    const q = { id: 7, title: 'Damage survey', endsAt: null, state: 'open', stats: { audience: 30, submitted: 6, drafts: 1 } }
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/modules': { body: [feedModule({ code: 'polls' }), feedModule({ code: 'questionnaires' })] },
+      'GET /admin/polls': { body: { items: [poll], total: 1 } },
+      'GET /admin/questionnaires': { body: { items: [q], total: 1 } },
+    })
+    renderApp('/admin')
+    expect(await (await findMain()).findByRole('link', { name: 'Paint the hall?' })).toHaveAttribute('href', '/admin/modules/polls/4')
+    expect(screen.getByText(uk.admin.polls.list.turnout.apartment.replace('{{voted}}', '3').replace('{{eligible}}', '12'))).toBeInTheDocument()
+    expect(await main().findByRole('link', { name: 'Damage survey' })).toHaveAttribute('href', '/admin/modules/questionnaires/7')
+    expect(screen.getByText(uk.admin.overview.running.noEnd)).toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/polls')[0].query.get('tab')).toBe('open')
+  })
+
+  it('asks for no polls or questionnaires while their modules are off', async () => {
+    const { calls } = mockApi(adminRoutes)
+    renderApp('/admin')
+    await screen.findByText(uk.admin.overview.attention.none)
+    expect(callsTo(calls, 'GET /admin/polls')).toHaveLength(0)
+    expect(callsTo(calls, 'GET /admin/questionnaires')).toHaveLength(0)
   })
 
   it('asks to name the personal data controller until one is named', async () => {
@@ -95,8 +175,8 @@ describe('OverviewPage', () => {
     mockApi({ ...adminRoutes, 'GET /admin/summary': { status: 500, body: { error: { code: 'internal' } } } })
     renderApp('/admin')
     expect(await screen.findByText('http://localhost/register')).toBeInTheDocument()
-    const pendingCard = screen.getByRole('link', { name: new RegExp(uk.admin.overview.stats.pending) })
-    expect(await within(pendingCard).findByText('—')).toBeInTheDocument()
+    const active = screen.getByRole('link', { name: new RegExp(uk.admin.overview.stats.active) })
+    expect(await within(active).findByText('—')).toBeInTheDocument()
   })
 
   it('warns when the address works only on this computer', async () => {

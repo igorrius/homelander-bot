@@ -315,6 +315,16 @@ export interface Summary {
   pendingContributions?: number
   /** The personal data rules in force name no controller yet. */
   privacyNoController?: boolean
+  /** Installed modules paused after failing too many runs in a row. */
+  pausedModules?: number
+}
+
+/** The admin Overview's community indicators: the headline counts of the coverage and register reports. */
+export interface AdminCommunity {
+  /** Apartments (or every premise, in a community without apartments) with at least one registered resident. */
+  coverage: { apartments: boolean; premises: number; covered: number }
+  /** Premises by ownership state today; null while Property is off. */
+  ownership: { premises: number; verified: number; pending: number; none: number } | null
 }
 
 export type ChatState = 'new' | 'accepted' | 'left'
