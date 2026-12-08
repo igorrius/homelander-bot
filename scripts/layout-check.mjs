@@ -45,7 +45,7 @@ async function api(demo, path, method = 'GET', body = undefined) {
 
 /** A big house made for the check: eight entrances of nine floors, four flats a floor, two exceptions. */
 async function wideHouse(demo) {
-  const h = await api(demo, '/admin/houses', 'POST', { name: 'Layout 8', address: '', floors: 9, sortOrder: 99 })
+  const h = await api(demo, '/admin/houses', 'POST', { name: 'Layout 8', address: '', sortOrder: 99 })
   const rule = { floorFrom: 1, floorTo: 9, perFloor: 4, type: 'apartment', prefix: '', start: 1, entranceFrom: 1, entranceTo: 8,
     exceptions: [{ entrance: 3, floor: 1, count: 2 }, { entrance: 6, floor: 1, count: 0 }] }
   await api(demo, `/admin/houses/${h.id}/premises/apply`, 'POST', { rules: [rule] })
@@ -54,7 +54,7 @@ async function wideHouse(demo) {
 
 /** A house on a slope: two entrances from the ground floor 0, the second with three flats on it. */
 async function groundFloorHouse(demo) {
-  const h = await api(demo, '/admin/houses', 'POST', { name: 'Layout ground', address: '', floors: 5, sortOrder: 100 })
+  const h = await api(demo, '/admin/houses', 'POST', { name: 'Layout ground', address: '', sortOrder: 100 })
   const rule = { floorFrom: 0, floorTo: 5, perFloor: 2, type: 'apartment', prefix: '', start: 1, entranceFrom: 1, entranceTo: 2,
     exceptions: [{ entrance: 1, floor: 0, count: 0 }, { entrance: 2, floor: 0, count: 3 }] }
   await api(demo, `/admin/houses/${h.id}/premises/apply`, 'POST', { rules: [rule] })
