@@ -132,31 +132,38 @@ describe('PageFrame navigation', () => {
 })
 
 describe('PageFrame switching pages', () => {
-  it('keeps the shown page on screen and replaces its document for the next page', async () => {
+  it('loads the next page out of sight and swaps it in only once it is ready and drawn', async () => {
     mockApi(publicRoutes)
     const { rerender } = renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" fill />)
     await settle()
     const first = ready()
-    expect(screen.queryByTestId('page-loading')).not.toBeInTheDocument()
-    const attr = frame().getAttribute('src')
-    const replace = vi.fn()
-    // jsdom cannot navigate a frame: a stand-in window that records where it was sent.
-    Object.defineProperty(frame(), 'contentWindow', { value: { location: { replace }, postMessage: vi.fn() }, configurable: true })
+    const old = frame()
+    const oldSrc = old.getAttribute('src')
     rerender(<PageFrame src="/site/contacts.html" lang="uk" title="Page" fill />)
-    // Same frame, same src attribute (no history entry of its own): its document is replaced.
-    expect(frame().getAttribute('src')).toBe(attr)
-    expect(replace).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/site\/contacts\.html\?lang=uk&hl=[0-9a-f]{32}$/))
-    const next = new URL(replace.mock.calls[0][0] as string, 'http://localhost').searchParams.get('hl')
-    expect(next).not.toBe(nonce())
-    // The current page stays visible, with a thin bar, until the next says ready.
+    // The current page stays as it is, on screen; the next loads in a new frame, hidden.
+    const frames = () => screen.getAllByTitle('Page') as HTMLIFrameElement[]
+    expect(frames()).toHaveLength(2)
+    expect(screen.getByTestId('page-leaving')).toBe(old)
+    expect(old.getAttribute('src')).toBe(oldSrc)
+    expect(old.style.visibility).not.toBe('hidden')
+    const next = frames()[1]
+    expect(next.getAttribute('src')).toMatch(/^\/site\/contacts\.html\?lang=uk&hl=[0-9a-f]{32}$/)
+    expect(next.style.visibility).toBe('hidden')
     expect(screen.queryByTestId('page-loading')).not.toBeInTheDocument()
     expect(screen.getByTestId('page-switching')).toBeInTheDocument()
-    expect(frame().style.visibility).toBe('visible')
-    fireEvent.load(frame())
     expect(first.close).toHaveBeenCalled()
-    send(frame().contentWindow, { type: 'homelander:ready', nonce: nonce() }, [fakePort()])
-    expect(screen.getByTestId('page-switching')).toBeInTheDocument() // the old nonce is not the next page's
-    send(frame().contentWindow, { type: 'homelander:ready', nonce: next }, [fakePort()])
+    const hl = new URL(next.getAttribute('src') ?? '', 'http://localhost').searchParams.get('hl')
+    // Only the next frame's ready with its own nonce counts; the old one is out of the loop.
+    send(old.contentWindow, { type: 'homelander:ready', nonce: hl }, [fakePort()])
+    fireEvent.load(next)
+    const port = fakePort()
+    send(next.contentWindow, { type: 'homelander:ready', nonce: hl }, [port])
+    await waitFor(() => expect(port.data).toHaveBeenCalled())
+    // Ready, then a moment to draw: then it takes the screen and the old page goes.
+    expect(frames()).toHaveLength(2)
+    await waitFor(() => expect(frames()).toHaveLength(1))
+    expect(frames()[0]).toBe(next)
+    expect(next.style.visibility).toBe('visible')
     expect(screen.queryByTestId('page-switching')).not.toBeInTheDocument()
   })
 

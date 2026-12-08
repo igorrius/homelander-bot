@@ -50,16 +50,14 @@ describe('SitePageRoute', () => {
     fireEvent.load(frame)
     say(frame.contentWindow, { type: 'homelander:ready', nonce: hl() }, [{ postMessage: vi.fn(), close: vi.fn(), onmessage: null }])
     await waitFor(() => expect(screen.queryByTestId('page-loading')).not.toBeInTheDocument())
-    // jsdom cannot navigate a frame: a stand-in window that records where it was sent.
-    const replace = vi.fn()
-    const win = { location: { replace }, postMessage: vi.fn() }
-    Object.defineProperty(frame, 'contentWindow', { value: win, configurable: true })
-    say(win, { type: 'homelander:navigate', path: '/contacts' })
+    say(frame.contentWindow, { type: 'homelander:navigate', path: '/contacts' })
     expect(currentLocation()).toBe('/contacts')
-    expect(document.querySelector('iframe')).toBe(frame)
-    expect(replace).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/site\/contacts\.html\?lang=uk&hl=/))
+    // The page on screen stays until the next one, loading in a hidden frame of the same component, is ready.
+    expect(screen.getByTestId('page-leaving')).toBe(frame)
+    const next = [...document.querySelectorAll('iframe')].find((f) => f !== frame)!
+    expect(next.getAttribute('src')).toMatch(/^\/site\/contacts\.html\?lang=uk&hl=/)
+    expect(next.style.visibility).toBe('hidden')
     expect(screen.queryByTestId('page-loading')).not.toBeInTheDocument()
-    expect(screen.getByTestId('page-switching')).toBeInTheDocument()
   })
 
   it.each([
