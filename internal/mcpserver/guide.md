@@ -114,9 +114,15 @@ not post `homelander:ready` yourself and do not remove the `hl` parameter from t
    the latest one in `window.homelanderData`, for code that starts later (an `async` script).
 2. The message comes after the page has loaded (images and scripts included), and again when the
    visitor switches language or the data is reloaded:
-   - signed in: `{ type: 'homelander:data', viewer: { signedIn: true, resident: true|false, admin: true|false }, items: { ... } }`
+   - signed in: `{ type: 'homelander:data', viewer: { signedIn: true, resident: true|false, admin: true|false, homes: [ ... ] }, items: { ... } }`
      — `items` has the same shape as `/api/v1/public/data` and holds the public items **and**, for
-     a resident or an admin, the `residents` items;
+     a resident or an admin, the `residents` items. `homes` says where the viewer lives, one entry
+     per house, entrance, floor and type of their premises (empty for someone without any):
+     `{ house: 'House A', entrance: 2, entranceName: 'Section 2', floor: 7, type: 'apartment' }`
+     (`house` is `''` for a premise of the whole community, `entrance` and `floor` may be `null`,
+     `entranceName` `''` means "entrance N"). It never holds a premise number. Use it to put the
+     viewer's own part first, for example their entrance's lifts; match an entrance by `house` and
+     `entrance` (or `entranceName`), never by guessing from data;
    - guest: `{ type: 'homelander:data', viewer: { signedIn: false }, items: null }` — stop waiting
      and show the public view.
 3. Keep loading `/api/v1/public/data` yourself (it is the guest view and the fallback, for example
@@ -428,7 +434,7 @@ loaded and keeps it current:
 | any, when the community uses two or more languages | a language select; choosing one switches the whole site and your page gets `homelander:lang` |
 
 The texts come in the visitor's language. The widget never shows the visitor's name and your page
-never learns who is looking (only `viewer` in `homelander:data`). Do not draw your own login or
+never learns who is looking (only `viewer` in `homelander:data`: whether someone is signed in and the house, entrance and floor they live on). Do not draw your own login or
 cabinet buttons instead of it; extra links to `/login` or `/register` elsewhere on the page (with
 `target="_top"`) are fine.
 

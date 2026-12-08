@@ -273,6 +273,9 @@ Every data item has a **visibility**:
   the data reaches only the page the header opened: if the frame goes to another document (for
   example a link without `target="_top"`), nothing more is sent there. Images of such items come
   as signed links that work for about an hour.
+  The same message tells the page where a signed-in viewer lives (`viewer.homes`: house,
+  entrance, floor and type of each of their premises, never the premise number), so a page can
+  show the visitor's own entrance first.
 - `admins` — only admins, in the panel and through MCP; never served to the site.
 
 Built-in modules keep their own items: the information feed owns every key starting with `feed.`
