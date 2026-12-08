@@ -533,6 +533,26 @@ func (r Premises) MaxFloor(ctx context.Context) (map[int64]int, error) {
 	return out, rows.Err()
 }
 
+// MaxFloorByEntrance returns the highest floor of each entrance's premises.
+func (r Premises) MaxFloorByEntrance(ctx context.Context) (map[int64]int, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT entrance_id, max(floor) FROM premises
+		WHERE entrance_id IS NOT NULL AND floor IS NOT NULL GROUP BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[int64]int{}
+	for rows.Next() {
+		var e int64
+		var f int
+		if err := rows.Scan(&e, &f); err != nil {
+			return nil, err
+		}
+		out[e] = f
+	}
+	return out, rows.Err()
+}
+
 // AreaByHouse sums areas per house (0 = community premises).
 func (r Premises) AreaByHouse(ctx context.Context) (map[int64]domain.AreaStats, error) {
 	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT coalesce(house_id, 0), count(*), count(area_total),

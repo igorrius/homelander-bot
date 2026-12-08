@@ -30,15 +30,15 @@ interface Column {
   entrance: Entrance | null
 }
 
-/** Floors to draw, top first: every floor between the lowest and the highest (the house's own
- * floor count counts too, unless `own` is set: one entrance shown alone ends at its own top floor)
- * and one above, so "+" can start a new floor. The ground floor 0 only when something is on it, so
+/** Floors to draw, top first: every floor between the lowest and the highest of the premises
+ * shown (one entrance shown alone ends at its own top floor) and one above, so "+" can start a
+ * new floor. The ground floor 0 only when something is on it, so
  * a house with parking below has no empty "Цоколь" row. */
-function floorsOf(house: House | null, premises: Premise[], own = false): number[] {
+function floorsOf(house: House | null, premises: Premise[]): number[] {
   const known = premises.flatMap((p) => (p.floor === null ? [] : [p.floor]))
   if (!house) return [...new Set(known)].sort((a, b) => b - a)
   const low = Math.min(1, ...known)
-  const high = Math.max(own && known.length > 0 ? 0 : house.floors ?? 0, ...known, 0) + 1
+  const high = Math.max(...known, 0) + 1
   const out: number[] = []
   for (let f = high; f >= low; f--) if (f !== 0 || known.includes(0)) out.push(f)
   return out
@@ -96,7 +96,7 @@ export function FloorGrid({ house, premises, entrances = [], hasRules = false }:
   const selected = switchable ? columns.find((c) => sectionKey(c) === sectionParam) ?? null : null
   const shown = useMemo(() => (selected ? [selected] : columns), [selected, columns])
   const floors = useMemo(() => selected
-    ? floorsOf(house, premises.filter((p) => p.entranceId === (selected.entrance?.id ?? null)), true)
+    ? floorsOf(house, premises.filter((p) => p.entranceId === (selected.entrance?.id ?? null)))
     : floorsOf(house, premises), [house, premises, selected])
   // The grid scrolls with the page: one vertical scroll, so the wheel never gets stuck inside it.
   // Only sideways it scrolls in a box of its own (bodyRef), and the bar on top (the section switcher

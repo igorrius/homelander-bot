@@ -74,15 +74,52 @@ func (h handlerCtx) authLink(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{"user": me, "next": next})
 }
 
+// homeFloors returns how tall a home's section is. Sections of one house
+// often differ (a 27-floor tower beside a 20-floor one), so the house's own
+// highest floor would overstate the lower ones: an entrance with premises on
+// known floors counts up to its highest one. A premise without an entrance
+// counts its house's highest premise floor.
+func (h handlerCtx) homeFloors(r *http.Request, premises map[int64]domain.Premise) (func(domain.Premise, domain.House) *int, error) {
+	none := func(domain.Premise, domain.House) *int { return nil }
+	if len(premises) == 0 {
+		return none, nil
+	}
+	byEntrance, err := h.api.Stock.TopEntranceFloors(r.Context())
+	if err != nil {
+		return none, err
+	}
+	byHouse, err := h.api.Stock.TopFloors(r.Context())
+	if err != nil {
+		return none, err
+	}
+	positive := func(f int, ok bool) *int {
+		if !ok || f < 1 {
+			return nil
+		}
+		return &f
+	}
+	return func(p domain.Premise, house domain.House) *int {
+		if p.EntranceID != nil {
+			if f := positive(byEntrance[*p.EntranceID], true); f != nil {
+				return f
+			}
+		}
+		f, ok := byHouse[house.ID]
+		return positive(f, ok)
+	}, nil
+}
+
 type homeDTO struct {
-	ID        int64              `json:"id"`
-	PremiseID int64              `json:"premiseId"`
-	HouseName string             `json:"houseName"`
-	Address   string             `json:"address"`
-	Floors    *int               `json:"floors"`
-	Number    string             `json:"number"`
-	Type      domain.PremiseType `json:"type"`
-	Floor     *int               `json:"floor"`
+	ID        int64  `json:"id"`
+	PremiseID int64  `json:"premiseId"`
+	HouseName string `json:"houseName"`
+	Address   string `json:"address"`
+	// Floors is how tall the premise's section is: the highest floor of its
+	// entrance's premises, else of its house's premises.
+	Floors *int               `json:"floors"`
+	Number string             `json:"number"`
+	Type   domain.PremiseType `json:"type"`
+	Floor  *int               `json:"floor"`
 	// EntranceNumber is the premise's entrance (null: none); EntranceName "" shows "entrance N".
 	EntranceNumber *int                 `json:"entranceNumber"`
 	EntranceName   string               `json:"entranceName"`
@@ -117,6 +154,11 @@ func (h handlerCtx) myHome(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	floors, err := h.homeFloors(r, premises)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
 	homes := make([]homeDTO, 0, len(card.Residencies))
 	for _, rs := range card.Residencies {
 		p := premises[rs.PremiseID]
@@ -125,7 +167,7 @@ func (h handlerCtx) myHome(w http.ResponseWriter, r *http.Request) {
 		if names == nil {
 			names = domain.LocalizedText{}
 		}
-		homes = append(homes, homeDTO{ID: rs.ID, PremiseID: rs.PremiseID, HouseName: house.Name, Address: house.Address, Floors: house.Floors,
+		homes = append(homes, homeDTO{ID: rs.ID, PremiseID: rs.PremiseID, HouseName: house.Name, Address: house.Address, Floors: floors(p, house),
 			Number: rs.Number, Type: rs.PremiseType, Floor: rs.Floor, EntranceNumber: entranceRef(rs.EntranceNumber), EntranceName: rs.EntranceName,
 			AreaTotal: p.AreaTotal, AreaLiving: p.AreaLiving, Rooms: p.Rooms,
 			StatusNames: names, ProxyStatusNames: n.proxyStatusNames(rs)})

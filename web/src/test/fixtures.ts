@@ -25,8 +25,8 @@ export const statuses: ResidencyStatus[] = [
 ]
 
 export const houses: House[] = [
-  { id: 1, name: 'House A', kind: 'residential', address: '', latitude: null, longitude: null, floors: null, sortOrder: 0, archived: false, premises: 40 },
-  { id: 2, name: 'House B', kind: 'residential', address: '', latitude: null, longitude: null, floors: null, sortOrder: 1, archived: false, premises: 40 },
+  { id: 1, name: 'House A', kind: 'residential', address: '', latitude: null, longitude: null, sortOrder: 0, archived: false, premises: 40 },
+  { id: 2, name: 'House B', kind: 'residential', address: '', latitude: null, longitude: null, sortOrder: 1, archived: false, premises: 40 },
 ]
 
 export const registerOptions: RegisterOptions = {

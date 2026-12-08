@@ -65,13 +65,15 @@ describe('HousePage', () => {
   })
 
   it('saves settings', async () => {
-    const { calls } = mockApi({ ...routes, 'PATCH /admin/houses/1': { body: { ...houses[0], floors: 9 } } })
+    const { calls } = mockApi({ ...routes, 'PATCH /admin/houses/1': { body: { ...houses[0], sortOrder: 9 } } })
     const { user } = renderApp('/admin/houses/1')
-    await user.type(await screen.findByLabelText(uk.admin.house.floors), '9')
+    const order = await screen.findByLabelText(uk.admin.house.sortOrder)
+    await user.clear(order)
+    await user.type(order, '9')
     await user.click(screen.getByRole('button', { name: uk.common.save }))
     await waitFor(() =>
       expect(callsTo(calls, 'PATCH /admin/houses/1').map((c) => c.body)).toEqual([
-        { name: 'House A', address: '', latitude: null, longitude: null, floors: 9, kind: 'residential', sortOrder: 0, archived: false },
+        { name: 'House A', address: '', latitude: null, longitude: null, kind: 'residential', sortOrder: 9, archived: false },
       ]),
     )
   })

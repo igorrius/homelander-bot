@@ -152,6 +152,23 @@ func TestPremiseCountsAndFloors(t *testing.T) {
 	if err != nil || floors[h.ID] != 26 || len(floors) != 1 {
 		t.Errorf("MaxFloor = %v, %v", floors, err)
 	}
+	// Sections of one house differ in height: each entrance counts its own.
+	low, tall := c.entrance(t, h.ID, 1, ""), c.entrance(t, h.ID, 2, "")
+	for _, x := range []struct {
+		number string
+		floor  int
+		ent    int64
+	}{{"L1", 3, low.ID}, {"L2", 20, low.ID}, {"T1", 27, tall.ID}} {
+		p := c.premise(t, h.ID, x.number, domain.PremiseApartment, ptr(x.floor))
+		p.EntranceID = &x.ent
+		if err := c.premises.Update(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	byEntrance, err := c.premises.MaxFloorByEntrance(ctx)
+	if err != nil || byEntrance[low.ID] != 20 || byEntrance[tall.ID] != 27 || len(byEntrance) != 2 {
+		t.Errorf("MaxFloorByEntrance = %v, %v", byEntrance, err)
+	}
 	if _, err := c.premises.LegacyUnit(ctx, "h1a1"); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("LegacyUnit on a fresh database: %v", err)
 	}

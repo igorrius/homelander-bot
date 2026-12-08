@@ -631,3 +631,9 @@ func (s *StockService) Counts(ctx context.Context) (map[int64]map[PremiseType]in
 func (s *StockService) TopFloors(ctx context.Context) (map[int64]int, error) {
 	return s.R.Premises.MaxFloor(ctx)
 }
+
+// TopEntranceFloors returns each entrance's highest premise floor: how tall
+// a section is, since sections of one house often differ.
+func (s *StockService) TopEntranceFloors(ctx context.Context) (map[int64]int, error) {
+	return s.R.Premises.MaxFloorByEntrance(ctx)
+}

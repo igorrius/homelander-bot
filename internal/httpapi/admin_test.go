@@ -197,7 +197,7 @@ func TestResidencyCRUD(t *testing.T) {
 func TestHouseDetailStats(t *testing.T) {
 	e, tok := adminEnv(t)
 	r := e.do("POST", "/api/v1/admin/houses", map[string]any{"name": "24", "address": "Test st. 24", "latitude": 50.4, "longitude": 30.5,
-		"floors": 16, "kind": "residential", "sortOrder": 2, "archived": false}, tok, "")
+		"kind": "residential", "sortOrder": 2, "archived": false}, tok, "")
 	if r.Code != 201 || r.json()["kind"] != "residential" {
 		t.Fatalf("create house = %d %s", r.Code, r.Body)
 	}
@@ -214,7 +214,7 @@ func TestHouseDetailStats(t *testing.T) {
 	v := e.do("GET", fmt.Sprintf("/api/v1/admin/houses/%d", hid), nil, tok, "").json()
 	st := v["stats"].(map[string]any)
 	apts := st["byType"].(map[string]any)["apartment"].(map[string]any)
-	if v["house"].(map[string]any)["floors"] != float64(16) || apts["total"] != float64(8) || apts["withResidents"] != float64(1) ||
+	if apts["total"] != float64(8) || apts["withResidents"] != float64(1) ||
 		st["byType"].(map[string]any)["parking"].(map[string]any)["total"] != float64(2) || st["people"] != float64(1) ||
 		st["byUserStatus"].(map[string]any)["pending_approval"] != float64(1) ||
 		st["byResidencyStatus"].(map[string]any)[strconv.FormatInt(e.owner.ID, 10)] != float64(1) {

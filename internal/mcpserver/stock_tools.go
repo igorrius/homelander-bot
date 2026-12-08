@@ -22,13 +22,14 @@ type (
 		Number   int    `json:"number"`
 		Name     string `json:"name,omitempty" jsonschema:"empty: shown as \"Entrance <number>\""`
 		Premises int    `json:"premises"`
+		Floors   *int   `json:"floors,omitempty" jsonschema:"the highest floor of its premises (counted, not set)"`
 	}
 	houseOut struct {
 		ID        int64          `json:"id"`
 		Name      string         `json:"name"`
 		Address   string         `json:"address"`
 		Kind      string         `json:"kind" jsonschema:"residential (people live there, offered at registration) or other (a separate non-residential building)"`
-		Floors    *int           `json:"floors,omitempty"`
+		Floors    *int           `json:"floors,omitempty" jsonschema:"the highest floor of its premises (counted, not set)"`
 		Latitude  *float64       `json:"latitude,omitempty"`
 		Longitude *float64       `json:"longitude,omitempty"`
 		Archived  bool           `json:"archived"`
@@ -85,7 +86,6 @@ type (
 		Name      *string  `json:"name,omitempty" jsonschema:"required for a new house"`
 		Address   *string  `json:"address,omitempty"`
 		Kind      *string  `json:"kind,omitempty" jsonschema:"residential (default) or other"`
-		Floors    *int     `json:"floors,omitempty"`
 		Latitude  *float64 `json:"latitude,omitempty"`
 		Longitude *float64 `json:"longitude,omitempty"`
 		Archived  *bool    `json:"archived,omitempty" jsonschema:"an archived house is hidden from registration"`
@@ -196,8 +196,16 @@ func toPremise(p domain.Premise) premiseOut {
 }
 
 func toHouse(h domain.House) houseOut {
-	return houseOut{ID: h.ID, Name: h.Name, Address: h.Address, Kind: string(h.Kind), Floors: h.Floors, Latitude: h.Latitude,
+	return houseOut{ID: h.ID, Name: h.Name, Address: h.Address, Kind: string(h.Kind), Latitude: h.Latitude,
 		Longitude: h.Longitude, Archived: h.Archived, Entrances: []entranceOut{}, Counts: map[string]int{}}
+}
+
+// floorsOf is the top floor under id, when it is a real storey (1 or more).
+func floorsOf(top map[int64]int, id int64) *int {
+	if f, ok := top[id]; ok && f > 0 {
+		return &f
+	}
+	return nil
 }
 
 func toEntrance(e domain.Entrance) entranceOut {
@@ -247,18 +255,29 @@ func (t tools) addStock(s *mcp.Server) {
 			if err != nil {
 				return overviewOut{}, err
 			}
+			topHouse, err := d.Stock.TopFloors(ctx)
+			if err != nil {
+				return overviewOut{}, err
+			}
+			topEntrance, err := d.Stock.TopEntranceFloors(ctx)
+			if err != nil {
+				return overviewOut{}, err
+			}
 			out := overviewOut{Houses: make([]houseOut, 0, len(houses)), Community: map[string]int{}}
 			for typ, n := range counts[0] {
 				out.Community[string(typ)] = n
 			}
 			for _, h := range houses {
 				o := toHouse(h)
+				o.Floors = floorsOf(topHouse, h.ID)
 				for typ, n := range counts[h.ID] {
 					o.Counts[string(typ)] = n
 				}
 				for _, e := range entrances {
 					if e.HouseID == h.ID {
-						o.Entrances = append(o.Entrances, toEntrance(e))
+						eo := toEntrance(e)
+						eo.Floors = floorsOf(topEntrance, e.ID)
+						o.Entrances = append(o.Entrances, eo)
 					}
 				}
 				for _, a := range areas {
@@ -285,11 +304,26 @@ func (t tools) addStock(s *mcp.Server) {
 			out := houseGetOut{Rules: fromRules(v.Rules), Premises: make([]premiseOut, 0, len(v.Premises))}
 			if v.House != nil {
 				h := toHouse(*v.House)
-				for _, e := range v.Entrances {
-					h.Entrances = append(h.Entrances, toEntrance(e))
-				}
+				house, byEntrance := map[int64]int{}, map[int64]int{}
 				for _, p := range v.Premises {
 					h.Counts[string(p.Type)]++
+					if p.Floor == nil {
+						continue
+					}
+					if f, ok := house[0]; !ok || *p.Floor > f {
+						house[0] = *p.Floor
+					}
+					if p.EntranceID != nil {
+						if f, ok := byEntrance[*p.EntranceID]; !ok || *p.Floor > f {
+							byEntrance[*p.EntranceID] = *p.Floor
+						}
+					}
+				}
+				h.Floors = floorsOf(house, 0)
+				for _, e := range v.Entrances {
+					eo := toEntrance(e)
+					eo.Floors = floorsOf(byEntrance, e.ID)
+					h.Entrances = append(h.Entrances, eo)
 				}
 				h.Rules = len(v.Rules)
 				out.House = &h
@@ -318,9 +352,6 @@ func (t tools) addStock(s *mcp.Server) {
 			}
 			if in.Kind != nil {
 				h.Kind = domain.HouseKind(*in.Kind)
-			}
-			if in.Floors != nil {
-				h.Floors = in.Floors
 			}
 			if in.Latitude != nil {
 				h.Latitude = in.Latitude

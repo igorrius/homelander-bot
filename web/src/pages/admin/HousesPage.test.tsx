@@ -7,7 +7,7 @@ import { adminRoutes, houses } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 
 const archived = { ...houses[1], id: 3, name: 'House Old', archived: true }
-const houseC = { id: 4, name: 'House C', kind: 'residential', address: '', latitude: null, longitude: null, floors: null, sortOrder: 0, archived: false }
+const houseC = { id: 4, name: 'House C', kind: 'residential', address: '', latitude: null, longitude: null, sortOrder: 0, archived: false }
 const routes = {
   ...adminRoutes,
   'GET /admin/statuses': { body: [] },
@@ -53,12 +53,12 @@ describe('HousesPage', () => {
     await fillNew(user)
     await waitFor(() => expect(currentLocation()).toBe('/admin/houses/4'))
     expect(callsTo(calls, 'POST /admin/houses').map((c) => c.body)).toEqual([
-      { name: 'House C', address: '', latitude: null, longitude: null, floors: null, kind: 'residential', sortOrder: 0, archived: false },
+      { name: 'House C', address: '', latitude: null, longitude: null, kind: 'residential', sortOrder: 0, archived: false },
     ])
   })
 
   it('shows field errors', async () => {
-    mockApi({ ...routes, 'POST /admin/houses': { status: 422, body: { error: { code: 'validation', fields: { floors: 'out_of_range' } } } } })
+    mockApi({ ...routes, 'POST /admin/houses': { status: 422, body: { error: { code: 'validation', fields: { latitude: 'out_of_range' } } } } })
     const { user } = renderApp('/admin/houses')
     const dialog = await fillNew(user)
     expect(await within(dialog).findByText(uk.validation.out_of_range)).toBeInTheDocument()

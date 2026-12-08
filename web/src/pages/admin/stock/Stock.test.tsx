@@ -19,7 +19,7 @@ const premises: Premise[] = [
   premiseOf({ id: 3, houseId: 1, houseName: 'House A', number: '1000', type: 'apartment' }, { floor: 3, origin: 'manual' }),
   premiseOf({ id: 4, houseId: 1, houseName: 'House A', number: '99', type: 'apartment' }),
 ]
-const stock: StockView = { house: { ...houses[0], floors: 2 }, rules, premises, entrances: [] }
+const stock: StockView = { house: houses[0], rules, premises, entrances: [] }
 const routes = {
   ...adminRoutes,
   'GET /admin/stock/1': { body: stock },
@@ -207,7 +207,7 @@ describe('Housing stock', () => {
     const at = (id: number, number: string, floor: number, e: Entrance) =>
       premiseOf({ id, houseId: 2, houseName: 'House B', number, type: 'apartment' },
         { floor, origin: 'manual', entranceId: e.id, entranceNumber: e.number, entranceName: e.name })
-    const view: StockView = { house: { ...houses[1], floors: 5 }, rules: [], entrances: [tall, low],
+    const view: StockView = { house: houses[1], rules: [], entrances: [tall, low],
       premises: [at(61, '9', 5, tall), at(62, '1', 1, low)] }
     mockApi({ ...routes, 'GET /admin/stock/2': { body: view } })
     renderApp('/admin/stock/2?section=2')

@@ -59,7 +59,6 @@ type houseDTO struct {
 	Address   string           `json:"address"`
 	Latitude  *float64         `json:"latitude"`
 	Longitude *float64         `json:"longitude"`
-	Floors    *int             `json:"floors"`
 	Kind      domain.HouseKind `json:"kind"`
 	SortOrder int              `json:"sortOrder"`
 	Archived  bool             `json:"archived"`
@@ -68,12 +67,12 @@ type houseDTO struct {
 }
 
 func toHouse(h domain.House) houseDTO {
-	return houseDTO{ID: h.ID, Name: h.Name, Address: h.Address, Latitude: h.Latitude, Longitude: h.Longitude, Floors: h.Floors,
+	return houseDTO{ID: h.ID, Name: h.Name, Address: h.Address, Latitude: h.Latitude, Longitude: h.Longitude,
 		Kind: h.Kind, SortOrder: h.SortOrder, Archived: h.Archived}
 }
 
 func (h houseDTO) domain() domain.House {
-	return domain.House{ID: h.ID, Name: h.Name, Address: h.Address, Latitude: h.Latitude, Longitude: h.Longitude, Floors: h.Floors,
+	return domain.House{ID: h.ID, Name: h.Name, Address: h.Address, Latitude: h.Latitude, Longitude: h.Longitude,
 		Kind: h.Kind, SortOrder: h.SortOrder, Archived: h.Archived}
 }
 

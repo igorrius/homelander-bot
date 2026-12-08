@@ -200,7 +200,7 @@ Telegram ([backups.md → Ownership documents](backups.md#ownership-documents)).
 
 1. **Site → Built-in page**: community name and welcome text (in each language the community uses); the default
    language is under **Languages**. The home page draws a map of the houses by itself.
-2. **Houses**: one per building or section — name, address, floors, the apartment number range.
+2. **Houses**: one per building or section — name, address, the apartment number range (floors come from the premises).
 3. **Residency statuses**: owner and tenant exist; add others if you need them.
 4. Add the bot to the community group or forum and to the admins' journal, as an admin of the
    system. They appear under **Chats** as accepted. Create labels (for example "journal"), hang

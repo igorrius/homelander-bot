@@ -99,8 +99,7 @@ func TestLoginLinkSameUserSignedIn(t *testing.T) {
 
 func TestMyHome(t *testing.T) {
 	e := newAPIEnv(t)
-	floors := 9
-	e.house.Address, e.house.Floors = "1 Test Street", &floors
+	e.house.Address = "1 Test Street"
 	if err := e.r.Houses.Update(ctx, &e.house); err != nil {
 		t.Fatal(err)
 	}
@@ -143,9 +142,30 @@ func TestMyHome(t *testing.T) {
 		t.Fatalf("home = %+v", got)
 	}
 	h := got.Homes[0]
-	if h.HouseName != "1" || h.Address != "1 Test Street" || h.Floors == nil || *h.Floors != 9 || h.Number != "7" || h.Type != "apartment" || h.StatusNames["uk"] == "" ||
+	if h.HouseName != "1" || h.Address != "1 Test Street" || h.Number != "7" || h.Type != "apartment" || h.StatusNames["uk"] == "" ||
 		h.AreaTotal == nil || *h.AreaTotal != 6230 || h.AreaLiving != nil || h.Rooms == nil || *h.Rooms != 3 {
 		t.Errorf("home = %+v", h)
+	}
+	// In a house of sections of different heights the home shows its own
+	// section's top floor, not the house's.
+	ent := domain.Entrance{HouseID: e.house.ID, Number: 1, SortOrder: 1}
+	if err := e.r.Entrances.Create(ctx, &ent); err != nil {
+		t.Fatal(err)
+	}
+	for n, floor := range map[int]int{7: 2, 8: 5} {
+		p, err := e.r.Premises.Get(ctx, e.apt(e.house, n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Floor, p.EntranceID = &floor, &ent.ID
+		if err := e.r.Premises.Update(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got.Homes = nil
+	if err := json.Unmarshal(e.do("GET", "/api/v1/me/home", nil, tok, "").Body.Bytes(), &got); err != nil || len(got.Homes) != 1 ||
+		got.Homes[0].Floors == nil || *got.Homes[0].Floors != 5 {
+		t.Errorf("section floors = %+v, %v", got.Homes, err)
 	}
 	if guest := e.do("GET", "/api/v1/me/home", nil, "", ""); guest.Code != 401 {
 		t.Errorf("guest %d", guest.Code)

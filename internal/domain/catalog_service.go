@@ -82,9 +82,6 @@ func (s *CatalogService) checkHouse(h *House) error {
 	default:
 		v.add("kind", "invalid")
 	}
-	if h.Floors != nil && (*h.Floors < 1 || *h.Floors > maxFloors) {
-		v.add("floors", "out_of_range")
-	}
 	if h.Latitude != nil && (*h.Latitude < -90 || *h.Latitude > 90) {
 		v.add("latitude", "out_of_range")
 	}
