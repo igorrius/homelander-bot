@@ -235,8 +235,9 @@ No names or phones: the table counts people, it does not list them.
 ### In the cabinet {#community-cabinet}
 
 At the bottom of **My home** every resident sees **Our community in numbers**: apartments with
-residents, and (with Property on) premises with verified ownership, each with **Report (PDF)** — the
-open level, in the language they read the page in. Which flat is which is never shown there.
+residents, with **Report (PDF)** — the open level, in the language they read the page in. Which flat
+is which is never shown there. The ownership register's report is not in the cabinet: admins see it
+in the admin panel.
 
 ![Our community in numbers](/screenshots/en/cabinet-community-numbers-light.webp){.shot .phone .light-only}
 ![Our community in numbers](/screenshots/en/cabinet-community-numbers-dark.webp){.shot .phone .dark-only}

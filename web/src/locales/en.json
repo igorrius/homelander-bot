@@ -3053,9 +3053,7 @@
       "hint": "Counts only: which flat is which is never shown.",
       "coverage": "Apartments with residents in Homelander",
       "coveragePremises": "Premises with residents in Homelander",
-      "ownership": "Premises with verified ownership",
-      "of": "of {{of}} · {{pct}}%",
-      "pending": "Awaiting verification: {{count}}"
+      "of": "of {{of}} · {{pct}}%"
     },
     "questionnaires": {
       "title": "Questionnaires",
