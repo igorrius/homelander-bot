@@ -289,9 +289,11 @@ func (s *PrivacyService) SaveDraftText(ctx context.Context, kind, purpose, local
 }
 
 // PublishDraft puts the draft in force. Texts that changed get new versions; material makes people
-// who agreed to an earlier consent text agree again (when the rule asks only on material changes).
+// who agreed to an earlier consent text agree again (when the rule asks only on material changes); the bot
+// then sends each of them the new text with an "I agree" button.
 func (s *PrivacyService) PublishDraft(ctx context.Context, material bool, a Actor) (Ruleset, error) {
 	var out Ruleset
+	consentChanged := false
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		d, err := s.R.Privacy.DraftRuleset(ctx)
 		if err != nil {
@@ -333,6 +335,7 @@ func (s *PrivacyService) PublishDraft(ctx context.Context, material bool, a Acto
 				return err
 			}
 			changed++
+			consentChanged = consentChanged || doc.Kind == DocConsent
 			if err := s.R.Privacy.PublishDocument(ctx, doc.ID, material && doc.Kind == DocConsent, now); err != nil {
 				return err
 			}
@@ -346,7 +349,12 @@ func (s *PrivacyService) PublishDraft(ctx context.Context, material bool, a Acto
 		return s.auditPrivacy(ctx, a, ActPrivacyRulesPublished, map[string]any{"version": out.Version,
 			"pack": out.SourcePack, "texts": changed, "material": material})
 	})
-	return out, err
+	if err != nil || !consentChanged {
+		return out, err
+	}
+	// The edition is in force whatever the bot manages: a failed send only leaves the Overview's button to retry.
+	_, _ = s.remindRenewals(ctx, a, true)
+	return out, nil
 }
 
 // DiscardDraft deletes the draft and its texts.

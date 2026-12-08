@@ -451,6 +451,15 @@
         "hint": "Consent texts and the policy must name the legal or natural person responsible for the data. Until you do, they say “the administrators of this site”.",
         "open": "Open Personal data"
       },
+      "renewals": {
+        "title": "Must agree to the new consent text: {{count}}",
+        "hint": "The consent text changed, so these people must agree again. The bot already sent them the new text with an “I agree” button. Reachable in the bot: {{count}}; ask the rest in person.",
+        "last": "Last reminder: {{at}}",
+        "remind": "Remind again",
+        "confirm": "Send the new consent text in the bot again ({{count}})? You can remind at most once in 12 hours.",
+        "done": "Reminders sent: {{count}}",
+        "next": "Next one after {{at}}"
+      },
       "attention": {
         "title": "Needs attention",
         "none": "All clear: nothing waits for you right now.",
@@ -2067,7 +2076,7 @@
       "resetText": "Restore the pack's text",
       "publishTitle": "Publishing",
       "material": "Material change",
-      "materialHint": "Residents who already agreed will be asked to agree to the new text.",
+      "materialHint": "Residents who already agreed will be asked to agree to the new text: the bot sends it to them right away with an “I agree” button, and the cabinet shows a reminder.",
       "needController": "Say who the data controller is: the kind and the name.",
       "needContact": "Fill in the contact for requests.",
       "needTexts": "Write the texts marked “Text needed”.",
@@ -2806,6 +2815,9 @@
         },
         "rules": {
           "published": "Personal data rules published"
+        },
+        "renewal": {
+          "reminded": "Reminded people in the bot to agree to a changed consent text"
         }
       }
     }

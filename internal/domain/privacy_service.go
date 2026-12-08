@@ -715,7 +715,11 @@ func (s *PrivacyService) AskInBot(ctx context.Context, userID int64, purpose str
 	if !errors.As(err, &cr) {
 		return false, err
 	}
-	return s.Notifier.SendToUser(ctx, userID, s.consentMessage(cr.Document, loc), "privacy:"+purpose)
+	m := s.consentMessage(cr.Document, loc)
+	if cr.Renewal {
+		m.Text = s.t(loc, "privacy.bot.renewal") + "\n\n" + m.Text
+	}
+	return s.Notifier.SendToUser(ctx, userID, m, "privacy:"+purpose)
 }
 
 // OnButton records consent given with the bot's "I agree" button. The message then shows the text

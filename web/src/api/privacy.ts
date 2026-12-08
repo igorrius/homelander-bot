@@ -119,6 +119,29 @@ export const usePublishPrivacy = () => usePrivacyMutation((material: boolean) =>
 
 export const useDiscardPrivacy = () => usePrivacyMutation(() => api('/admin/privacy/draft', json('DELETE')))
 
+/** People who agreed to a consent text that has since changed (or whose consent expired) and must agree again. */
+export interface ConsentRenewals {
+  people: number
+  /** How many of them the bot can reach. */
+  reachable: number
+  lastReminded: string | null
+  /** When an admin may remind again; null when they may now. */
+  nextReminder: string | null
+}
+
+export function useConsentRenewals() {
+  return useQuery({ queryKey: [...qkp.all, 'renewals'], queryFn: () => api<ConsentRenewals>('/admin/privacy/renewals') })
+}
+
+/** Sends them the new texts in the bot again; at most once in 12 hours. */
+export function useRemindRenewals() {
+  const qc = useQueryClient()
+  return useMutation<{ people: number }, ApiError, void>({
+    mutationFn: () => api('/admin/privacy/renewals/remind', json('POST')),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: [...qkp.all, 'renewals'] }),
+  })
+}
+
 export function useUserConsents(id: number, lang: string) {
   return useQuery({
     queryKey: qkp.user(id, lang),
