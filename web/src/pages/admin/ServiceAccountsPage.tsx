@@ -1,5 +1,5 @@
-import { Alert, Anchor, Badge, Button, Checkbox, Code, Fieldset, Group, Loader, Modal, MultiSelect, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
-import { IconKey, IconPlus } from '@tabler/icons-react'
+import { Alert, Anchor, Badge, Button, Checkbox, Code, CopyButton, Fieldset, Group, Loader, Modal, MultiSelect, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
+import { IconCheck, IconClipboardText, IconKey, IconPlus } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -16,13 +16,14 @@ import { PageHeader } from '../../components/PageHeader'
 import { fromDateTimeLocal, toDateTimeLocal } from '../../lib/datetimeLocal'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
+import { integratorGuide } from '../../lib/integratorGuide'
 
 /** A webhook by its module's name: "Power › meter". */
 function hookLabel(h: ServiceHook, lang: string) {
   return `${pickText(h.moduleName, lang) || h.module} › ${h.hook}`
 }
 
-function AccountForm({ initial, preset, view, onDone }: { initial?: ServiceAccount; preset?: string[]; view: ServiceAccountsView; onDone(created?: { token: string; scope?: string }): void }) {
+function AccountForm({ initial, preset, view, onDone }: { initial?: ServiceAccount; preset?: string[]; view: ServiceAccountsView; onDone(created?: { token: string; scope?: string; account: ServiceAccount }): void }) {
   const { hooks, keys, topics } = view
   const { t, i18n } = useTranslation()
   const create = useCreateServiceAccount()
@@ -48,7 +49,7 @@ function AccountForm({ initial, preset, view, onDone }: { initial?: ServiceAccou
     e.preventDefault()
     const body = { name: name.trim(), note: note.trim(), scopes, expiresAt: fromDateTimeLocal(expires) }
     if (initial) update.mutate(body, { onSuccess: () => onDone() })
-    else create.mutate(body, { onSuccess: (r) => onDone({ token: r.token, scope: r.account.scopes[0] }) })
+    else create.mutate(body, { onSuccess: (r) => onDone({ token: r.token, scope: r.account.scopes[0], account: r.account }) })
   }
   return (
     <form onSubmit={onSubmit}>
@@ -97,8 +98,33 @@ function AccountForm({ initial, preset, view, onDone }: { initial?: ServiceAccou
   )
 }
 
+/**
+ * Copies, as Markdown, what whoever connects the system needs: the webhooks'
+ * addresses, fields, examples and the OpenAPI address, with the token when
+ * it is known (just created) or a placeholder for it.
+ */
+function GuideButton({ account, view, token, size = 'xs' }: { account: ServiceAccount; view: ServiceAccountsView; token?: string; size?: string }) {
+  const { t, i18n } = useTranslation()
+  const hooks = view.hooks.filter((h) => account.scopes.includes(h.scope))
+  if (hooks.length === 0) return null
+  const text = integratorGuide({ t, lang: i18n.language, origin: window.location.origin, account: account.name, hooks,
+    hooksPath: view.hooksPath, openapiPath: view.openapiPath, token })
+  return (
+    <CopyButton value={text}>
+      {({ copied, copy }) => (
+        <Button size={size} variant="light" color={copied ? 'teal' : undefined} onClick={copy}
+          leftSection={copied ? <IconCheck size={16} /> : <IconClipboardText size={16} />}>
+          {copied ? t('common.copied') : t('admin.services.copyGuide')}
+        </Button>
+      )}
+    </CopyButton>
+  )
+}
+
 /** The token, shown once, with how a device calls a webhook. */
-function TokenShown({ token, hook, path, onClose }: { token: string; hook?: ServiceHook; path: string; onClose(): void }) {
+function TokenShown({ token, hook, path, account, view, onClose }: {
+  token: string; hook?: ServiceHook; path: string; account?: ServiceAccount; view: ServiceAccountsView; onClose(): void
+}) {
   const { t } = useTranslation()
   const url = `${window.location.origin}${path}${hook ? `${hook.module}/${hook.hook}` : '<module>/<webhook>'}`
   const example = `curl -X POST ${url} \\\n  -H "Authorization: Bearer ${token}" \\\n  -H "Content-Type: application/json" \\\n  -d '{…}'`
@@ -112,7 +138,9 @@ function TokenShown({ token, hook, path, onClose }: { token: string; hook?: Serv
       <Text size="sm">{t('admin.services.howTo')}</Text>
       <Code block>{example}</Code>
       <Text size="sm" c="dimmed">{t('admin.services.nat')}</Text>
+      {account && <Text size="sm">{t('admin.services.guideHint')}</Text>}
       <Group justify="flex-end">
+        {account && <GuideButton account={account} view={view} token={token} size="sm" />}
         <Button onClick={onClose}>{t('admin.services.done')}</Button>
       </Group>
     </Stack>
@@ -161,7 +189,7 @@ export function ServiceAccountsPage() {
     setEditing(null)
     if (preset !== null) setParams({}, { replace: true })
   }
-  const [token, setToken] = useState<{ token: string; scope?: string } | null>(null)
+  const [token, setToken] = useState<{ token: string; scope?: string; account: ServiceAccount } | null>(null)
   const lang = i18n.language
   const hookOf = (scope: string) => q.data?.hooks.find((h) => h.scope === scope)
   return (
@@ -208,6 +236,7 @@ export function ServiceAccountsPage() {
                       <Table.Td>
                         {!a.revokedAt && (
                           <Group gap="xs" justify="flex-end" wrap="nowrap">
+                            {a.active && <GuideButton account={a} view={q.data} />}
                             <Button size="xs" variant="default" onClick={() => setEditing(a)}>{t('common.edit')}</Button>
                             <ConfirmButton size="xs" color="red" variant="light" message={t('admin.services.revokeConfirm', { name: a.name })}
                               onConfirm={() => revoke.mutate(a.id)}>{t('admin.services.revoke')}</ConfirmButton>
@@ -232,7 +261,7 @@ export function ServiceAccountsPage() {
           <Modal opened={token !== null} onClose={() => setToken(null)} title={t('admin.services.tokenTitle')} size="lg"
             closeOnClickOutside={false}>
             {token && <TokenShown token={token.token} hook={token.scope ? hookOf(token.scope) : undefined}
-              path={q.data.hooksPath} onClose={() => setToken(null)} />}
+              path={q.data.hooksPath} account={token.account} view={q.data} onClose={() => setToken(null)} />}
           </Modal>
         </>
       )}

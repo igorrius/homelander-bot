@@ -103,6 +103,9 @@ type ServiceHook struct {
 	Hook       string
 	Scope      string
 	Schema     ModuleSchema
+	// Description and Example come from the module's manifest.
+	Description map[string]string
+	Example     json.RawMessage
 }
 
 // ServiceAccountService manages service accounts and checks their tokens.
@@ -190,11 +193,21 @@ func (s *ServiceAccountService) Hooks(ctx context.Context) ([]ServiceHook, error
 		for _, h := range m.Manifest.Webhooks {
 			if m.Manifest.Listens(ModuleEventWebhook + h.Name) {
 				out = append(out, ServiceHook{Module: m.Code, ModuleName: m.Manifest.Name, Hook: h.Name,
-					Scope: HookScope(m.Code, h.Name), Schema: h.Schema})
+					Scope: HookScope(m.Code, h.Name), Schema: h.Schema, Description: h.Description, Example: h.Example})
 			}
 		}
 	}
 	return out, nil
+}
+
+// HooksOf lists the webhooks the service account may call now: those of its
+// hook scopes whose module is installed and listens to them.
+func (s *ServiceAccountService) HooksOf(ctx context.Context, acc ServiceAccount) ([]ServiceHook, error) {
+	all, err := s.Hooks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(h ServiceHook) bool { return !slices.Contains(acc.Scopes, h.Scope) }), nil
 }
 
 // List returns every service account, revoked ones too; not residents' personal tokens.
