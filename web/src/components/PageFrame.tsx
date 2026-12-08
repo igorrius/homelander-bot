@@ -21,6 +21,11 @@ const MAX_HEIGHT = 20000
 export const LOAD_TIMEOUT_MS = 30_000
 export const READY_TIMEOUT_MS = 3_000
 
+/** How long a page going to another one waits after the next said ready (to draw itself), and after how
+ * long a switch that is still going shows a bar. */
+export const SWAP_DELAY_MS = 250
+const SWITCH_BAR_DELAY_MS = 400
+
 /** Whether the framed page is still loading, showed up, or never did (an error answer, a page that hangs). */
 type Status = 'loading' | 'ready' | 'failed'
 
@@ -149,28 +154,30 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
   // earlier homelander:data gave it, so the old viewer's residents data must not stay on screen.
   const me = useMe()
   const viewer = me.isPending ? undefined : me.data ? `user:${me.data.id}` : 'guest'
-  // soft: the frame goes to another page of the site while the current one is on screen. Its src
-  // attribute stays and the document in it is replaced (location.replace: no history entry of its own, so
-  // Back goes through the shell's routes), and the current page stays visible until the next one is ready.
-  const [loaded, setLoaded] = useState(() => ({ src, lang, nonce: newNonce(), viewer, soft: false }))
+  // Going to another page of the site while the current one is on screen (prev: its frame URL and height)
+  // loads the next page in a new frame out of sight, under the current one, and swaps them only once the
+  // next is ready and has had a moment to draw itself: the window goes from one finished page to the next.
+  // gen keys the frame element, so only such a switch makes a new one.
+  const [loaded, setLoaded] = useState(() => ({ src, lang, nonce: newNonce(), viewer, gen: 0,
+    prev: null as { url: string; height: number } | null }))
   // Shown once is shown for good: a reload for another viewer keeps the page on screen.
   const [status, setStatus] = useState<{ src: string; attempt: number; value: Status }>({ src, attempt: 0, value: 'loading' })
   if (loaded.src !== src) {
-    setLoaded({ src, lang, nonce: newNonce(), viewer, soft: status.src === loaded.src && status.value === 'ready' })
+    const shown = status.src === loaded.src && status.value === 'ready'
+    const prevUrl = frameUrl(loaded.src, loaded.lang, isOurPageUrl(loaded.src) ? loaded.nonce : null)
+    setLoaded(shown
+      ? { src, lang, nonce: newNonce(), viewer, gen: loaded.gen + 1, prev: { url: prevUrl, height } }
+      : { ...loaded, src, lang, nonce: newNonce(), viewer, prev: null })
   }
   else if (viewer !== undefined && loaded.viewer !== viewer) {
     // Learning who is looking for the first time is not a change.
-    setLoaded(loaded.viewer === undefined ? { ...loaded, viewer } : { src, lang, nonce: newNonce(), viewer, soft: false })
+    setLoaded(loaded.viewer === undefined ? { ...loaded, viewer } : { ...loaded, nonce: newNonce(), viewer, prev: null })
   }
   const ours = isOurPageUrl(loaded.src)
   const nonce = ours ? loaded.nonce : null
   const url = frameUrl(loaded.src, loaded.lang, nonce)
-  // What the iframe's src attribute says: the URL of its last full load.
-  const [attr, setAttr] = useState(url)
-  if (!loaded.soft && attr !== url) setAttr(url)
-  useEffect(() => {
-    if (loaded.soft) ref.current?.contentWindow?.location.replace(url)
-  }, [url, loaded.soft])
+  // The frame URL of the page swapped onto the screen last.
+  const [swapped, setSwapped] = useState<string | null>(null)
   const posted = useRef(lang)
   const nav = useRef({ pages, onNavigate, onFail })
   useEffect(() => {
@@ -200,6 +207,12 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
   useEffect(() => {
     if (current === 'failed') nav.current.onFail?.()
   }, [current])
+  // The next page said ready: it gets its data now and a moment to draw it, then it takes the screen.
+  useEffect(() => {
+    if (current !== 'ready' || !loaded.prev || swapped === url) return
+    const timer = setTimeout(() => setSwapped(url), SWAP_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [current, loaded.prev, swapped, url])
 
   const data = useFrameData(ours)
   const dataRef = useRef(data)
@@ -290,7 +303,7 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
 
   const retry = () => {
     setStatus({ src: loaded.src, attempt: status.attempt + 1, value: 'loading' })
-    setLoaded((l) => ({ ...l, nonce: newNonce(), soft: false }))
+    setLoaded((l) => ({ ...l, nonce: newNonce(), prev: null }))
   }
 
   useEffect(() => {
@@ -314,15 +327,17 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
       </Center>
     )
   }
-  // A first load hides the frame behind a loader; going to another page keeps the current one on screen,
-  // with a thin bar on top, until the next says ready.
-  const loading = current === 'loading' && !loaded.soft
-  const switching = current === 'loading' && loaded.soft
+  // A first load hides the frame behind a loader. Going to another page keeps the current one on screen
+  // until the next is swapped in; a thin bar shows up on top only when that takes a while.
+  const prev = loaded.prev && swapped !== url ? loaded.prev : null
+  const loading = current === 'loading' && !prev
+  const frameStyle = { width: '100%', border: 0, display: 'block', colorScheme: scheme }
   return (
     <Box pos="relative" h={fill ? '100%' : undefined}>
-      {switching && (
+      {prev && (
         <Progress value={100} animated size={3} radius={0} pos="absolute" top={0} left={0} right={0}
-          style={{ zIndex: 2 }} data-testid="page-switching" aria-hidden />
+          style={{ zIndex: 2, opacity: 0, animation: `hl-boot-in 0.2s ${SWITCH_BAR_DELAY_MS}ms forwards` }}
+          data-testid="page-switching" aria-hidden />
       )}
       {loading && fill && <BootScreen colors={colors} testId="page-loading" />}
       {loading && !fill && (
@@ -330,14 +345,20 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
           <Loader />
         </Center>
       )}
+      {prev && (
+        // The page on screen until the next one is swapped in: nothing more reaches it.
+        <iframe key={loaded.gen - 1} src={prev.url} title={title} sandbox={PAGE_SANDBOX} data-testid="page-leaving"
+          style={{ ...frameStyle, height: fill ? '100%' : prev.height }} />
+      )}
       <iframe
+        key={loaded.gen}
         ref={ref}
-        src={attr}
+        src={url}
         title={title}
         sandbox={PAGE_SANDBOX}
         onLoad={onLoad}
-        style={{ width: '100%', border: 0, height: fill ? '100%' : height, display: 'block', visibility: loading ? 'hidden' : 'visible',
-          colorScheme: scheme }}
+        style={{ ...frameStyle, height: fill ? '100%' : height, visibility: loading || prev ? 'hidden' : 'visible',
+          ...(prev ? { position: 'absolute', top: 0, left: 0 } : {}) }}
       />
     </Box>
   )
