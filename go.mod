@@ -8,7 +8,7 @@ require (
 	github.com/fastschema/qjs v0.0.6
 	github.com/igorrius/go-vein v0.1.2
 	github.com/igorrius/promtop v0.6.0
-	github.com/klauspost/compress v1.20.1
+	github.com/klauspost/compress v1.20.2
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/nicksnyder/go-i18n/v2 v2.7.0
