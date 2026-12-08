@@ -19,7 +19,35 @@ export function setSessionUser(qc: QueryClient, user: Me | null) {
 }
 
 export function useSite() {
-  return useQuery({ queryKey: qk.site, queryFn: () => api<Site>('/site'), staleTime: 60_000 })
+  return useQuery({ queryKey: qk.site, queryFn: () => api<Site>('/site'), staleTime: 60_000, initialData: bootSite,
+    initialDataUpdatedAt: bootSiteAt })
+}
+
+/** When the page (and so the site settings in it) was loaded. */
+const bootSiteAt = Date.now()
+let bootSiteRead = false
+
+/**
+ * The site settings the server put into index.html (<script id="homelander-site">), so the first paint
+ * already knows whether a site page replaces the built-in home; taken once, after that the API answers.
+ */
+export function bootSite(): Site | undefined {
+  if (bootSiteRead) return undefined
+  bootSiteRead = true
+  const el = typeof document === 'undefined' ? null : document.getElementById('homelander-site')
+  if (!el) return undefined
+  el.remove()
+  try {
+    const site = JSON.parse(el.textContent ?? '') as Site
+    return site && typeof site === 'object' ? site : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Lets a test read the settings of index.html again. */
+export function resetBootSite() {
+  bootSiteRead = false
 }
 
 /** The signed-in user, or null for a guest. */

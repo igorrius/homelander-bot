@@ -159,24 +159,24 @@ func indexIfEmpty(p string) string {
 
 // pageURL is the published page's address for the home page shell, or nil,
 // the site paths of the published pages ([] when nothing is published) and
-// the site's layout (domain.PageLayoutFramed when nothing is published).
-func (h handlerCtx) pageURL(ctx context.Context) (any, []string, string, error) {
+// the site's manifest (the zero one when nothing is published).
+func (h handlerCtx) pageURL(ctx context.Context) (any, []string, domain.SiteManifest, error) {
 	paths := []string{}
 	if h.api.Pages == nil {
-		return nil, paths, domain.PageLayoutFramed, nil
+		return nil, paths, domain.SiteManifest{}, nil
 	}
 	v, ok, err := h.api.Pages.Published(ctx)
 	if err != nil || !ok {
-		return nil, paths, domain.PageLayoutFramed, err
+		return nil, paths, domain.SiteManifest{}, err
 	}
 	for _, p := range domain.PagesOf(v.Files) {
 		paths = append(paths, p.Path)
 	}
-	layout, err := h.api.Pages.Layout(ctx, v.ID)
+	m, err := h.api.Pages.Manifest(ctx, v.ID)
 	if err != nil {
-		return nil, paths, domain.PageLayoutFramed, err
+		return nil, paths, domain.SiteManifest{}, err
 	}
-	return publishedPageURL, paths, layout, nil
+	return publishedPageURL, paths, m, nil
 }
 
 // maxPageUpload caps a page zip upload.

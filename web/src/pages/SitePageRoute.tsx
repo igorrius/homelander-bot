@@ -1,7 +1,7 @@
-import { Center, Loader } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { useSite } from '../api/public'
+import { BootScreen } from '../components/BootScreen'
 import { FullPage } from '../components/FullPage'
 import { PageFrame } from '../components/PageFrame'
 import { SiteHeader } from '../components/SiteHeader'
@@ -16,21 +16,13 @@ export function SitePageRoute({ page: fixed }: { page?: string }) {
   const site = useSite()
   const text = useLocalized()
   const name = text(site.data?.communityName) || t('home.title')
-  if (site.isPending) {
-    return (
-      <>
-        <SiteHeader title={name} />
-        <Center py="xl">
-          <Loader />
-        </Center>
-      </>
-    )
-  }
+  // Neither our header nor a page until we know which layout the site has (see HomePage).
+  if (site.isPending) return <BootScreen />
   if (!site.data?.pages?.includes(`/${page}`)) return <NotFoundPage />
   if (site.data.pageLayout === 'full') {
     return (
       <FullPage>
-        <PageFrame src={`/site/${page}.html`} lang={i18n.language} title={name} fill />
+        <PageFrame src={`/site/${page}.html`} lang={i18n.language} title={name} fill loading={site.data.pageLoading} />
       </FullPage>
     )
   }

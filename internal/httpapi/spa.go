@@ -28,7 +28,8 @@ var fileExts = map[string]bool{
 // newSPA serves files of the built web app. Paths that match no file and do
 // not look like a file get index.html, so client-side routes survive a reload;
 // its icon links point at the community's icon while one is set.
-func newSPA(static fs.FS, meta func() SPAMeta, icon func() func(context.Context) string) http.Handler {
+// head gives what goes into the head of index.html for a path (see SPAHead).
+func newSPA(static fs.FS, meta func() SPAMeta, icon func() func(context.Context) string, head func() SPAHead) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if static == nil {
 			notBuilt(w)
@@ -81,8 +82,30 @@ func newSPA(static fs.FS, meta func() SPAMeta, icon func() func(context.Context)
 				}
 			}
 		}
+		if head != nil {
+			if f := head(); f != nil {
+				if tags := f(r.Context(), r.URL.Path); tags != "" {
+					index = withHead(index, tags)
+				}
+			}
+		}
 		_, _ = w.Write(index)
 	})
+}
+
+// SPAHead gives the tags index.html carries in its head at path: the site's
+// settings, so the web app knows at its first paint whether a site page
+// replaces the built-in one, and the colours of the loading screen. "" adds
+// nothing (the app then asks the API).
+type SPAHead func(ctx context.Context, path string) string
+
+// withHead puts tags at the end of index.html's head.
+func withHead(index []byte, tags string) []byte {
+	out := string(index)
+	if i := strings.Index(out, "</head>"); i >= 0 {
+		return []byte(out[:i] + tags + out[i:])
+	}
+	return []byte(tags + out)
 }
 
 func notBuilt(w http.ResponseWriter) {

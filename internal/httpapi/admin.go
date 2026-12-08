@@ -763,39 +763,49 @@ func (h handlerCtx) patchStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlerCtx) writeSite(w http.ResponseWriter, r *http.Request, st domain.SiteSettings) {
-	pageURL, pages, layout, err := h.pageURL(r.Context())
+	body, err := h.siteBody(r.Context(), st)
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
-	icon, err := h.api.Catalog.SiteIcon(r.Context())
+	WriteJSON(w, http.StatusOK, body)
+}
+
+// siteBody is the answer of GET /api/v1/site for settings st; the web app's
+// index.html carries it too (see spaSite), so the first paint already knows
+// whether a site page replaces the built-in home.
+func (h handlerCtx) siteBody(ctx context.Context, st domain.SiteSettings) (map[string]any, error) {
+	pageURL, pages, manifest, err := h.pageURL(ctx)
 	if err != nil {
-		h.fail(w, err)
-		return
+		return nil, err
+	}
+	icon, err := h.api.Catalog.SiteIcon(ctx)
+	if err != nil {
+		return nil, err
 	}
 	names := map[string]string{}
 	for _, l := range h.api.Catalog.AvailableLocales() {
 		names[l] = domain.LanguageName(l)
 	}
 	if h.api.Languages != nil {
-		list, err := h.api.Languages.Languages(r.Context())
+		list, err := h.api.Languages.Languages(ctx)
 		if err != nil {
-			h.fail(w, err)
-			return
+			return nil, err
 		}
 		for _, l := range list {
 			names[l.Code] = l.Name
 		}
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"communityName": st.CommunityName, "welcomeText": st.WelcomeText,
+	return map[string]any{"communityName": st.CommunityName, "welcomeText": st.WelcomeText,
 		"defaultLocale": st.DefaultLocale, "languages": st.Languages, "availableLanguages": h.api.Catalog.AvailableLocales(),
 		"languageNames": names,
 		"registerUrl":   h.api.Cfg.PublicURL.String() + "/register", "botUrl": h.api.Messenger.BotURL(), "pageUrl": pageURL, "pages": pages,
-		"pageLayout":     layout,
+		"pageLayout":     manifest.PageLayout(),
+		"pageLoading":    manifest.Loading,
 		"publicUrlLocal": h.api.Cfg.PublicURLLocal(),
 		"homeItems":      toHomeItems(st.HomeItems),
 		"iconUrl":        siteIconURL(icon, 192),
-		"build":          map[string]string{"version": buildinfo.Display(), "commit": buildinfo.FullCommit(), "url": buildinfo.Link(), "repoUrl": buildinfo.RepoURL}})
+		"build":          map[string]string{"version": buildinfo.Display(), "commit": buildinfo.FullCommit(), "url": buildinfo.Link(), "repoUrl": buildinfo.RepoURL}}, nil
 }
 
 type homeItemDTO struct {
