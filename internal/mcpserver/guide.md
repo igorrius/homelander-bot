@@ -291,9 +291,11 @@ instead of a reload. With one language there is no switcher and no message comes
   in a folder (`parts/menu.html`) is an ordinary file, not a page.
 - Link pages by their address and **always with `target="_top"`**, so the browser address and the
   Back button follow: `<a href="/contacts" target="_top">Contacts</a>`, `<a href="/" target="_top">Home</a>`.
-  Write links the same way for drafts: in the admin's preview they switch the previewed page
-  (Homelander injects a small `homelander:navigate` script into previews only — you do not send or
-  handle that message yourself).
+  Homelander injects a small `homelander:navigate` script into every page (you do not send or handle
+  that message yourself): a click on such a link switches the page inside the open site, without
+  loading the whole app again, and the current page stays on screen until the next one is ready. In
+  the admin's preview the same links switch the previewed page. Links with a `?query` or `#anchor`
+  also switch the page, but without the query or anchor: put such state in the page itself.
 - Share CSS and JS between pages as files (`style.css`, `js/app.js`) and include them in every page
   with relative URLs. Each page sends its own height (section 4) and handles `homelander:lang`
   (section 5); the language the visitor chose carries over between pages.
