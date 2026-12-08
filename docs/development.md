@@ -153,7 +153,10 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   `msg.send` (only to a destination setting's chat or topic, or a label setting's chats and topics, through the
   outbox, origin `module:<code>`; it returns a ref of its outbox rows, `o<id>.<id>…`, and `msg.delete(ref)` cancels
   the rows still pending and queues for each sent one a row with `OutMessage.DeleteOf`, which the worker turns into
-  `SentDeleter.DeleteSent` with the `message_id` the sent row recorded; buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
+  `SentDeleter.DeleteSent` with the `message_id` the sent row recorded; `msg.delete_group(chat, message)` (manifest
+  `messages.delete`) queues a row with `OutMessage.DeleteMessage` for anyone's message in an accepted group, such as
+  a join notice (`group.message` kinds `member_joined`, `member_left`), refused in shadow mode and logged when the
+  chat's recorded `CanDelete` is false; buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
   prefix `mod:`), `http.fetch` (`module_http.go`: https to the manifest's hosts, a direct client that
   dials public addresses only, the request's time paused out of the run's limit in `modrt`), `http.send`
   (`module_send.go`: an outgoing webhook saved in `module_sends` within the run's transaction and delivered

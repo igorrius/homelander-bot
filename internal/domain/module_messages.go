@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -421,6 +422,69 @@ func (run *moduleRun) msgDelete(ctx context.Context, args []json.RawMessage) (js
 	}
 	return ok(map[string]any{"deleted": done})
 }
+
+// msgDeleteGroup deletes a message in an accepted group, by the chat (our id)
+// and message (the messenger's id) of a group.message event, through the
+// outbox: muted chats too (#299). The bot must be allowed to delete messages
+// there; when the chat's recorded rights say it is not, nothing is deleted and
+// the log says so. In shadow mode nothing is deleted either.
+func (run *moduleRun) msgDeleteGroup(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
+	if !run.mod.Manifest.Messages.Delete {
+		return nil, modrt.Refuse("forbidden", "the manifest does not let the module delete messages in groups (messages.delete)")
+	}
+	var (
+		chat    int64
+		message string
+	)
+	if err := arg(args, 0, &chat); err != nil {
+		return nil, err
+	}
+	if err := arg(args, 1, &message); err != nil {
+		return nil, err
+	}
+	if chat <= 0 || !groupMessageIDRe.MatchString(message) {
+		return nil, modrt.Refuse("invalid", "msg.delete_group takes the chat and message of a group.message event")
+	}
+	if run.deleted >= moduleMsgPerRun {
+		return nil, modrt.Refuse("limit", "at most %d deletions per event", moduleMsgPerRun)
+	}
+	ch, err := run.rt.R.Chats.Get(ctx, chat)
+	if errors.Is(err, ErrNotFound) {
+		return nil, modrt.Refuse("not_accepted", "chat %d is not accepted or gone", chat)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if ch.State != ChatAccepted || ch.Kind == ChatKindChannel {
+		return nil, modrt.Refuse("not_accepted", "chat %d is not an accepted group", chat)
+	}
+	run.deleted++
+	if !ch.CanDelete {
+		run.log("warn", fmt.Sprintf("the bot may not delete messages in %q: make it an admin there with the right to delete messages", ch.Title),
+			map[string]any{"chat": chat})
+		return ok(map[string]any{"deleted": 0})
+	}
+	if run.test != nil {
+		return ok(map[string]any{"deleted": 1, "shadow": run.mod.Shadow, "test": true})
+	}
+	if run.mod.Shadow {
+		run.log("info", fmt.Sprintf("shadow mode: message %s in %q would have been deleted", message, ch.Title),
+			map[string]any{"chat": chat, "message": message})
+		return ok(map[string]any{"deleted": 0, "shadow": true})
+	}
+	n := run.rt.Notifier
+	if n == nil {
+		return nil, modrt.Refuse("unavailable", "messages are not available on this server")
+	}
+	if _, err := n.add(ctx, destination{ch.Messenger, Destination{ChatID: ch.ExternalID}, 0}, OutMessage{DeleteMessage: message},
+		ModuleOrigin(run.mod.Code), nil, nil); err != nil {
+		return nil, err
+	}
+	return ok(map[string]any{"deleted": 1, "shadow": false})
+}
+
+// groupMessageIDRe is a messenger's message id as group.message gives it.
+var groupMessageIDRe = regexp.MustCompile(`^[0-9]{1,19}$`)
 
 // shadowSend gives a module's message, headed with the module and where it
 // would have gone, to the chats, topics and people carrying the module's
