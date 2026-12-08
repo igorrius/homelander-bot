@@ -32,6 +32,7 @@ func registerServiceAccounts(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["POST /api/v1/admin/service-accounts"] = h.createServiceAccount
 	routes["PUT /api/v1/admin/service-accounts/{id}"] = h.updateServiceAccount
 	routes["DELETE /api/v1/admin/service-accounts/{id}"] = h.revokeServiceAccount
+	routes["POST /api/v1/admin/service-accounts/{id}/token"] = h.rotateServiceAccount
 }
 
 // registerHooks adds the module webhooks.
@@ -170,6 +171,21 @@ func (h handlerCtx) updateServiceAccount(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	h.writeServiceAccount(w, r, http.StatusOK, a, nil)
+}
+
+// rotateServiceAccount gives the account a new token, shown once; the old one stops at once.
+func (h handlerCtx) rotateServiceAccount(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, domain.ErrNotFound)
+		return
+	}
+	a, token, err := h.api.ServiceAccounts.Rotate(r.Context(), id, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeServiceAccount(w, r, http.StatusOK, a, map[string]any{"token": token})
 }
 
 func (h handlerCtx) revokeServiceAccount(w http.ResponseWriter, r *http.Request) {

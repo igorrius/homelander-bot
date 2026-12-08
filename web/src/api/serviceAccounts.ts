@@ -91,6 +91,15 @@ export function useUpdateServiceAccount(id: number) {
   })
 }
 
+/** A new token for the account, shown once; the old one stops at once. */
+export function useRotateServiceAccount() {
+  const qc = useQueryClient()
+  return useMutation<{ account: ServiceAccount; token: string }, ApiError, number>({
+    mutationFn: (id) => api(`${base}/${id}/token`, { method: 'POST' }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: key }),
+  })
+}
+
 export function useRevokeServiceAccount() {
   const qc = useQueryClient()
   return useMutation<null, ApiError, number>({

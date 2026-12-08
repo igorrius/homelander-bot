@@ -163,6 +163,23 @@ func TestServiceAccountsCallModuleWebhooks(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// A new token replaces the old one at once; name and scopes stay.
+	rot := e.do("POST", base+"/"+itoa(id)+"/token", nil, tok, "")
+	if rot.Code != 200 {
+		t.Fatalf("rotate = %d %s", rot.Code, rot.Body)
+	}
+	newToken, _ := rot.json()["token"].(string)
+	if newToken == "" || newToken == token || rot.json()["account"].(map[string]any)["scopes"].([]any)[0] != "hook:power.meter" {
+		t.Fatalf("rotate = %s", rot.Body)
+	}
+	if r := e.hook(path, token, `{"voltage": [], "on": true}`); r.Code != http.StatusUnauthorized {
+		t.Errorf("old token after rotate = %d", r.Code)
+	}
+	if r := e.hook(path, newToken, `{"voltage": [], "on": true}`); r.Code != http.StatusAccepted {
+		t.Errorf("new token = %d %s", r.Code, r.Body)
+	}
+	token = newToken
+
 	// Scopes are changed; an expired or revoked token stops working.
 	upd := e.do("PUT", base+"/"+itoa(id), map[string]any{"name": "Meter 2", "scopes": []string{"hook:power.meter"},
 		"expiresAt": e.now.Add(time.Hour)}, tok, "")
@@ -176,11 +193,14 @@ func TestServiceAccountsCallModuleWebhooks(t *testing.T) {
 	if r := e.do("DELETE", base+"/"+itoa(id), nil, tok, ""); r.Code != 204 {
 		t.Fatalf("revoke = %d %s", r.Code, r.Body)
 	}
+	if r := e.do("POST", base+"/"+itoa(id)+"/token", nil, tok, ""); r.Code != 404 {
+		t.Errorf("rotate revoked = %d", r.Code)
+	}
 	if r := e.do("PUT", base+"/"+itoa(id), map[string]any{"name": "x", "scopes": []string{"hook:power.meter"}}, tok, ""); r.Code != 404 {
 		t.Errorf("update revoked = %d", r.Code)
 	}
 	entries, _, _ := e.r.Audit.List(ctx, domain.AuditFilter{Target: domain.ServiceTarget(id)})
-	if len(entries) != 3 {
+	if len(entries) != 4 {
 		t.Errorf("audit = %+v", entries)
 	}
 	// Admins only.

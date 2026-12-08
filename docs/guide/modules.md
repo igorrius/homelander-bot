@@ -97,6 +97,9 @@ service account** under a webhook on the module's **Webhooks** tab, which ticks 
   `GET /api/v1/ext/data/<key>` and **follow module events** that modules open to residents at
   `GET /api/v1/ext/events`, the same API residents use with their
   [API tokens](../residents.md#api-tokens); at most 60 reads a minute.
+- **New token** (after a confirmation) issues a new token, shown once like the first; the old one
+  stops working at once, so put the new one into the system right away. The name and what it may do
+  stay. Use it when a token may have leaked or was lost.
 - **Edit** changes the name, what it may do and the date; **Revoke** stops the token for good. The
   list shows when each token was last used. Creating, changing and revoking are in the audit log.
 - A module can also tell another system that something happened: an **outgoing webhook**
