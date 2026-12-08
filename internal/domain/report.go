@@ -318,13 +318,11 @@ func BuildGrid(title string, ps []GridPremise, legend []Legend) Grid {
 	g := Grid{Title: title, Legend: slices.Clone(legend)}
 	groups := map[int][]GridPremise{}
 	names := map[int]string{}
-	var withFloor []int
 	for _, p := range ps {
 		if p.Floor == nil {
 			g.NoFloor = append(g.NoFloor, GridCell{Number: p.Number, Tone: p.Tone})
 			continue
 		}
-		withFloor = append(withFloor, *p.Floor)
 		groups[p.Entrance] = append(groups[p.Entrance], p)
 		if p.EntranceName != "" {
 			names[p.Entrance] = p.EntranceName
