@@ -8,6 +8,7 @@ import { useLogout } from '../api/public'
 import { isOurPageUrl } from '../lib/pageUrl'
 import { framedPage } from '../test/frame'
 import { LOAD_TIMEOUT_MS, PAGE_SANDBOX, PageFrame, READY_TIMEOUT_MS } from './PageFrame'
+import { frameHomes } from '../lib/frameHomes'
 
 const SANDBOX = 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation'
 
@@ -51,7 +52,8 @@ function ready(over: { nonce?: string | null; load?: boolean } = {}) {
 }
 
 const items = { 'dues.paid': { kind: 'value', type: 'text', value: 'apartment 3' } }
-const residentData = { type: 'homelander:data', viewer: { signedIn: true, resident: true, admin: false }, items }
+const residentData = { type: 'homelander:data', viewer: { signedIn: true, resident: true, admin: false,
+  homes: [{ house: 'House A', entrance: null, entranceName: '', floor: 3, type: 'apartment' }] }, items }
 
 /** Lets pending queries and effects settle. */
 async function settle() {
@@ -209,7 +211,7 @@ describe('PageFrame data', () => {
     renderWithProviders(<PageFrame src="/site/preview/tok/index.html" lang="uk" title="Page" />)
     await settle()
     const port = ready()
-    await waitFor(() => expect(port.data).toHaveBeenCalledWith({ type: 'homelander:data', viewer: { signedIn: true, resident: false, admin: true }, items }))
+    await waitFor(() => expect(port.data).toHaveBeenCalledWith({ type: 'homelander:data', viewer: { signedIn: true, resident: false, admin: true, homes: [] }, items }))
   })
 
   it('never loads or posts data for a frame that is not one of our pages', async () => {
@@ -437,5 +439,21 @@ describe('PageFrame data', () => {
     for (const src of ['//site/index.html', '/sitex/index.html', 'https://other.test/site/index.html', 'site/index.html', '/site/../api/x']) {
       expect(isOurPageUrl(src)).toBe(false)
     }
+  })
+})
+
+describe('frameHomes', () => {
+  it('gives a page where the viewer lives without naming the premise, once per place', () => {
+    const r = resident.residencies[0]
+    const homes = frameHomes({ ...resident, residencies: [
+      { ...r, entranceNumber: 2, entranceName: 'Section 2', floor: 7 },
+      { ...r, id: 12, premiseId: 113, number: '13', entranceNumber: 2, entranceName: 'Section 2', floor: 7 },
+      { ...r, id: 13, premiseId: 300, number: 'P-4', type: 'parking', floor: null },
+    ] })
+    expect(homes).toEqual([
+      { house: 'House A', entrance: 2, entranceName: 'Section 2', floor: 7, type: 'apartment' },
+      { house: 'House A', entrance: null, entranceName: '', floor: null, type: 'parking' },
+    ])
+    expect(JSON.stringify(homes)).not.toMatch(/"(12|13|P-4)"|premise|number/)
   })
 })

@@ -7,6 +7,7 @@ import { setLocale, type Locale } from '../i18n'
 import { useLanguageName, useLanguages } from '../lib/languages'
 import { isOurPageUrl } from '../lib/pageUrl'
 import type { PageLoading } from '../api/types'
+import { frameHomes, type FrameHome } from '../lib/frameHomes'
 import { BootScreen } from './BootScreen'
 
 /** The frame may run scripts and open links, never share our origin (no allow-same-origin). */
@@ -76,7 +77,7 @@ function useAccountData(enabled: boolean, lang: string): AccountData | null {
 /** What the page learns about the viewer: residents data reaches it only through this message. */
 export type FrameData =
   | { type: 'homelander:data'; viewer: { signedIn: false }; items: null }
-  | { type: 'homelander:data'; viewer: { signedIn: true; resident: boolean; admin: boolean }; items: Record<string, PublicItem> | null }
+  | { type: 'homelander:data'; viewer: { signedIn: true; resident: boolean; admin: boolean; homes: FrameHome[] }; items: Record<string, PublicItem> | null }
 
 /** The homelander:data message for the current viewer; null while it is not known yet. */
 function useFrameData(enabled: boolean): FrameData | null {
@@ -90,7 +91,7 @@ function useFrameData(enabled: boolean): FrameData | null {
     // A failed load still tells the page who is looking, so it shows the public view instead of waiting.
     return {
       type: 'homelander:data',
-      viewer: { signedIn: true, resident: me.data.isResident, admin: me.data.isAdmin },
+      viewer: { signedIn: true, resident: me.data.isResident, admin: me.data.isAdmin, homes: frameHomes(me.data) },
       items: mine.data ?? null,
     }
   }, [enabled, me.isPending, me.data, mine.isPending, mine.data])
