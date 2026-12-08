@@ -46,6 +46,8 @@ type ServiceAccountRepo interface {
 	// Update saves the name, note, scopes and expiry.
 	Update(ctx context.Context, a ServiceAccount) error
 	Revoke(ctx context.Context, id int64, at time.Time) error
+	// SetToken replaces the token of an account not revoked.
+	SetToken(ctx context.Context, id int64, prefix, hash string) error
 	Touch(ctx context.Context, id int64, at time.Time) error
 }
 
@@ -70,6 +72,7 @@ const (
 	ActServiceCreated = "service.created"
 	ActServiceUpdated = "service.updated"
 	ActServiceRevoked = "service.revoked"
+	ActServiceRotated = "service.rotated"
 	// A resident's personal token; the target is "user:<id>".
 	ActUserTokenCreated = "user.token_created" //nolint:gosec // an audit action name, not a credential
 	ActUserTokenRevoked = "user.token_revoked" //nolint:gosec // an audit action name, not a credential
@@ -342,6 +345,32 @@ func (s *ServiceAccountService) Revoke(ctx context.Context, id int64, a Actor) e
 		}
 		return s.audit(ctx, a, ActServiceRevoked, acc, nil)
 	})
+}
+
+// Rotate gives a service account a new token, returned once; the old one
+// stops working at once. Name, scopes and expiry stay. A revoked account is
+// ErrNotFound.
+func (s *ServiceAccountService) Rotate(ctx context.Context, id int64, a Actor) (ServiceAccount, string, error) {
+	var acc ServiceAccount
+	token := ServiceTokenPrefix + randomToken()
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if acc, err = s.R.ServiceAccounts.Get(ctx, id); err != nil {
+			return err
+		}
+		if acc.RevokedAt != nil || acc.UserID != nil {
+			return ErrNotFound
+		}
+		acc.TokenPrefix, acc.TokenHash = token[:len(ServiceTokenPrefix)+5], hashToken(token)
+		if err := s.R.ServiceAccounts.SetToken(ctx, id, acc.TokenPrefix, acc.TokenHash); err != nil {
+			return err
+		}
+		return s.audit(ctx, a, ActServiceRotated, acc, nil)
+	})
+	if err != nil {
+		return ServiceAccount{}, "", err
+	}
+	return acc, token, nil
 }
 
 // Authenticate returns the active service account of a token, or

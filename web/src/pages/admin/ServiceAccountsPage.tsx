@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
 import {
-  useCreateServiceAccount, useRevokeServiceAccount, useServiceAccounts, useUpdateServiceAccount,
+  useCreateServiceAccount, useRevokeServiceAccount, useRotateServiceAccount, useServiceAccounts, useUpdateServiceAccount,
   type ServiceAccount, type ServiceAccountsView, type ServiceHook,
 } from '../../api/serviceAccounts'
 import { ConfirmButton } from '../../components/ConfirmButton'
@@ -181,6 +181,7 @@ export function ServiceAccountsPage() {
   const { t, i18n } = useTranslation()
   const q = useServiceAccounts()
   const revoke = useRevokeServiceAccount()
+  const rotate = useRotateServiceAccount()
   const [params, setParams] = useSearchParams()
   const preset = params.get('new')
   const [chosen, setEditing] = useState<ServiceAccount | 'new' | null>(null)
@@ -198,6 +199,7 @@ export function ServiceAccountsPage() {
         actions={<Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
           {t('admin.services.add')}</Button>} />
       {revoke.error && <Alert color="red">{errorText(t, revoke.error)}</Alert>}
+      {rotate.error && <Alert color="red">{errorText(t, rotate.error)}</Alert>}
       {q.isPending ? (
         <Loader />
       ) : q.isError ? (
@@ -238,6 +240,9 @@ export function ServiceAccountsPage() {
                           <Group gap="xs" justify="flex-end" wrap="nowrap">
                             {a.active && <GuideButton account={a} view={q.data} />}
                             <Button size="xs" variant="default" onClick={() => setEditing(a)}>{t('common.edit')}</Button>
+                            <ConfirmButton size="xs" variant="default" message={t('admin.services.rotateConfirm', { name: a.name })}
+                              onConfirm={() => rotate.mutate(a.id, { onSuccess: (r) => setToken({ token: r.token, scope: r.account.scopes[0], account: r.account }) })}>
+                              {t('admin.services.rotate')}</ConfirmButton>
                             <ConfirmButton size="xs" color="red" variant="light" message={t('admin.services.revokeConfirm', { name: a.name })}
                               onConfirm={() => revoke.mutate(a.id)}>{t('admin.services.revoke')}</ConfirmButton>
                           </Group>

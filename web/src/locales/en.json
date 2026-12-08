@@ -2304,6 +2304,8 @@
       "until": "until {{date}}",
       "revoke": "Revoke",
       "revokeConfirm": "Revoke the token of \"{{name}}\"? The system stops being able to call webhooks at once; this cannot be undone.",
+      "rotate": "New token",
+      "rotateConfirm": "Issue a new token for \"{{name}}\"? The current token stops working at once: put the new one into the system right away. The name and what it may do stay.",
       "empty": "No service accounts yet",
       "tokenTitle": "The token",
       "tokenOnce": "Copy the token now: it is shown only once. If it is lost, revoke this account and create another.",
@@ -2759,7 +2761,8 @@
       "service": {
         "created": "Service account created",
         "updated": "Service account changed",
-        "revoked": "Service account revoked"
+        "revoked": "Service account revoked",
+        "rotated": "Service account token reissued"
       },
       "contribution": {
         "submitted": "Resident reported a contribution",

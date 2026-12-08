@@ -86,6 +86,11 @@ func (r ServiceAccounts) Revoke(ctx context.Context, id int64, at time.Time) err
 	return r.exec(ctx, `UPDATE service_accounts SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, fmtTime(at), id)
 }
 
+// SetToken replaces the token of an account not revoked.
+func (r ServiceAccounts) SetToken(ctx context.Context, id int64, prefix, hash string) error {
+	return r.exec(ctx, `UPDATE service_accounts SET token_prefix = ?, token_hash = ? WHERE id = ? AND revoked_at IS NULL`, prefix, hash, id)
+}
+
 // Touch notes when the token was last used.
 func (r ServiceAccounts) Touch(ctx context.Context, id int64, at time.Time) error {
 	return r.exec(ctx, `UPDATE service_accounts SET last_used_at = ? WHERE id = ?`, fmtTime(at), id)

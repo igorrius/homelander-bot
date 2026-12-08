@@ -82,6 +82,23 @@ describe('ServiceAccountsPage', () => {
     expect(guide).toContain('"on": false')
   })
 
+  it('reissues the token only after a confirmation and shows the new one once', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/service-accounts': { body: view() },
+      'POST /admin/service-accounts/4/token': { body: { account: meter, token: 'hl_svc_NewNewNew' } },
+    })
+    const { user } = renderApp('/admin/service-accounts')
+    const row = (await screen.findByText('Лічильник у щитовій')).closest('tr')!
+    await user.click(within(row).getByRole('button', { name: uk.admin.services.rotate }))
+    expect(callsTo(calls, 'POST /admin/service-accounts/4/token')).toHaveLength(0)
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Лічильник у щитовій')
+    await user.click(within(dialog).getByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/service-accounts/4/token')).toHaveLength(1))
+    expect(await screen.findByTestId('service-token')).toHaveTextContent('hl_svc_NewNewNew')
+  })
+
   it('shows what an account writes apart from what it reads', async () => {
     const both = { ...meter, scopes: ['hook:power.meter', 'read:board'] }
     mockApi({ ...adminRoutes, 'GET /admin/service-accounts': { body: view([both]) } })
