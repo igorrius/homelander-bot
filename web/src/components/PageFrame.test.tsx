@@ -76,6 +76,11 @@ describe('PageFrame', () => {
     expect(frame().style.height).toBe('600px')
   })
 
+  it("gives the page the viewer's light or dark as its prefers-color-scheme", () => {
+    renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
+    expect(frame().style.colorScheme).toBe('light')
+  })
+
   it('takes the height only from its own frame and clamps it', () => {
     renderWithProviders(<PageFrame src="/site/index.html" lang="uk" title="Page" />)
     const win = frame().contentWindow
