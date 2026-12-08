@@ -1,24 +1,36 @@
-import { Alert, Anchor, Card, Group, List, Loader, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Card, Group, List, Loader, Progress, SimpleGrid, Stack, Text, ThemeIcon, Title, UnstyledButton } from '@mantine/core'
 import {
   IconBuildingCommunity,
+  IconCircleCheck,
   IconCircleDashed,
+  IconFileCertificate,
+  IconGavel,
+  IconHammer,
   IconHourglass,
   IconInbox,
   IconLayoutDashboard,
+  IconMessages,
+  IconPlugConnectedX,
   IconRobot,
   IconShieldLock,
   IconUserCheck,
   type Icon,
 } from '@tabler/icons-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { useHouses, useStatuses, useSummary, useUsers } from '../../api/admin'
+import { useAdminCommunity, useHouses, useStatuses, useSummary, useUsers } from '../../api/admin'
+import { useModuleEnabled } from '../../api/modules'
+import { usePolls } from '../../api/polls'
+import { useQuestionnaires } from '../../api/questionnaires'
 import { useBackup } from '../../api/backup'
 import { useSite } from '../../api/public'
 import { InviteLink } from '../../components/InviteLink'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
+import { formatDateTime } from '../../lib/format'
 import { ApplicationList } from './ApplicationList'
+import { questionnairesPath } from './QuestionnairesAdminPage'
 import { helpUrl } from '../../lib/help'
 
 const latestCount = 5
@@ -141,12 +153,218 @@ function LatestApplications() {
   )
 }
 
-/** Admin home: setup reminders, counters, the registration link and the latest applications. */
+interface AttentionRow {
+  to: string
+  icon: Icon
+  label: string
+  n: number | undefined
+}
+
+/** Every queue that waits for an admin, one row each; the empty ones (and those of modules that are off) are left out. */
+function NeedsAttention() {
+  const { t } = useTranslation()
+  const summary = useSummary()
+  const s = summary.data
+  const rows: AttentionRow[] = [
+    { to: '/admin/applications', icon: IconInbox, label: t('admin.overview.stats.pending'), n: s?.pendingApplications },
+    { to: '/admin/chats', icon: IconMessages, label: t('admin.overview.attention.chats'), n: s?.newChats },
+    { to: '/admin/property', icon: IconFileCertificate, label: t('admin.overview.attention.property'), n: s?.pendingProperty },
+    { to: '/admin/modules/penalties', icon: IconGavel, label: t('admin.overview.attention.appeals'), n: s?.openAppeals },
+    { to: '/admin/modules/projects', icon: IconHammer, label: t('admin.overview.attention.contributions'), n: s?.pendingContributions },
+    { to: '/admin/proposals', icon: IconRobot, label: t('admin.overview.attention.proposals'), n: s?.pendingProposals },
+    { to: '/admin/modules', icon: IconPlugConnectedX, label: t('admin.overview.attention.paused'), n: s?.pausedModules },
+  ].filter((r) => (r.n ?? 0) > 0)
+  return (
+    <Card>
+      <Stack gap="sm">
+        <Title order={3} size="h4">
+          {t('admin.overview.attention.title')}
+        </Title>
+        {summary.isPending ? (
+          <Loader size="sm" />
+        ) : summary.isError ? (
+          <Alert color="red">{errorText(t, summary.error)}</Alert>
+        ) : rows.length === 0 ? (
+          <Group gap="xs" wrap="nowrap">
+            <ThemeIcon variant="light" color="teal" size={28} radius="xl" aria-hidden>
+              <IconCircleCheck size={18} />
+            </ThemeIcon>
+            <Text size="sm" c="dimmed">
+              {t('admin.overview.attention.none')}
+            </Text>
+          </Group>
+        ) : (
+          <Stack gap={4}>
+            {rows.map((r) => (
+              <UnstyledButton key={r.to} component={Link} to={r.to} p={6} style={{ borderRadius: 'var(--mantine-radius-sm)' }}>
+                <Group justify="space-between" wrap="nowrap">
+                  <Group gap="sm" wrap="nowrap">
+                    <ThemeIcon variant="light" color="orange" size={30} radius="md" aria-hidden>
+                      <r.icon size={18} stroke={1.6} />
+                    </ThemeIcon>
+                    <Text size="sm">{r.label}</Text>
+                  </Group>
+                  <Badge color="orange" variant="filled" size="lg" circle={(r.n ?? 0) < 10}>
+                    {r.n}
+                  </Badge>
+                </Group>
+              </UnstyledButton>
+            ))}
+          </Stack>
+        )}
+      </Stack>
+    </Card>
+  )
+}
+
+/** A share of a whole as "done / of" with a bar, e.g. apartments with residents. */
+function ShareStat({ to, label, done, of }: { to: string; label: string; done: number; of: number }) {
+  const pct = of > 0 ? Math.round((done * 100) / of) : 0
+  return (
+    <Card component={Link} to={to} padding="md" style={{ textDecoration: 'none', color: 'inherit' }}>
+      <Stack gap={6}>
+        <Text size="sm" c="dimmed">
+          {label}
+        </Text>
+        <Group gap={6} align="baseline">
+          <Text fz={28} fw={700} lh={1}>
+            {pct}%
+          </Text>
+          <Text size="sm" c="dimmed">
+            {done} / {of}
+          </Text>
+        </Group>
+        <Progress value={pct} size="sm" aria-hidden />
+      </Stack>
+    </Card>
+  )
+}
+
+/** The community at a glance: people, houses, apartments with residents and confirmed ownership. */
+function CommunityNow() {
+  const { t } = useTranslation()
+  const s = useSummary().data
+  const houses = useHouses()
+  const c = useAdminCommunity().data
+  const cov = c?.coverage
+  const own = c?.ownership
+  return (
+    <Stack gap="xs">
+      <Title order={3} size="h4">
+        {t('admin.overview.community.title')}
+      </Title>
+      <SimpleGrid cols={{ base: 2, md: 3, lg: 5 }}>
+        <Stat to="/admin/users?status=active" icon={IconUserCheck} color="blue" label={t('admin.overview.stats.active')} value={s?.activeUsers} />
+        <Stat to="/admin/users?status=awaiting_activation" icon={IconHourglass} color="yellow" label={t('admin.overview.stats.awaiting')} value={s?.awaitingActivation} />
+        <Stat to="/admin/houses" icon={IconBuildingCommunity} color="grape" label={t('admin.overview.stats.houses')} value={houses.data?.length} />
+        {!!cov?.premises && (
+          <ShareStat
+            to="/admin/stock/reports"
+            label={t(cov.apartments ? 'admin.overview.community.coverage' : 'admin.overview.community.coveragePremises')}
+            done={cov.covered}
+            of={cov.premises}
+          />
+        )}
+        {!!own?.premises && <ShareStat to="/admin/property/report" label={t('admin.overview.community.ownership')} done={own.verified} of={own.premises} />}
+      </SimpleGrid>
+    </Stack>
+  )
+}
+
+/** A running vote or questionnaire: its title, when it ends and how many took part. */
+function RunningRow({ to, title, ends, done, of, count }: { to: string; title: string; ends: string; done: number; of: number; count: string }) {
+  const pct = of > 0 ? Math.round((done * 100) / of) : 0
+  return (
+    <Stack gap={4}>
+      <Group justify="space-between" wrap="nowrap" align="flex-start">
+        <Anchor component={Link} to={to} size="sm" fw={500} c="inherit" lineClamp={2}>
+          {title}
+        </Anchor>
+        <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+          {count}
+        </Text>
+      </Group>
+      <Progress value={pct} size="xs" color="teal" aria-hidden />
+      <Text size="xs" c="dimmed">
+        {ends}
+      </Text>
+    </Stack>
+  )
+}
+
+function RunningCard({ title, all, children }: { title: string; all: string; children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <Card>
+      <Stack gap="sm">
+        <Group justify="space-between">
+          <Title order={3} size="h4">
+            {title}
+          </Title>
+          <Anchor component={Link} to={all} size="sm">
+            {t('admin.overview.running.all')}
+          </Anchor>
+        </Group>
+        {children}
+      </Stack>
+    </Card>
+  )
+}
+
+/** Open polls with their turnout; nothing while none is open. */
+function OpenPolls() {
+  const { t, i18n } = useTranslation()
+  const polls = usePolls('open', 1)
+  const list = polls.data?.items.slice(0, latestCount) ?? []
+  if (list.length === 0) return null
+  return (
+    <RunningCard title={t('admin.overview.running.polls')} all="/admin/modules/polls">
+      {list.map((p) => (
+        <RunningRow
+          key={p.id}
+          to={`/admin/modules/polls/${p.id}`}
+          title={p.question}
+          ends={t('admin.polls.list.ends', { date: formatDateTime(p.endsAt, i18n.language) })}
+          done={p.result?.cast ?? 0}
+          of={p.result?.eligible ?? 0}
+          count={t(`admin.polls.list.turnout.${p.count}`, { voted: p.result?.cast ?? 0, eligible: p.result?.eligible ?? 0 })}
+        />
+      ))}
+    </RunningCard>
+  )
+}
+
+/** Open questionnaires with how many answered; nothing while none is open. */
+function OpenQuestionnaires() {
+  const { t, i18n } = useTranslation()
+  const qs = useQuestionnaires('open', 1)
+  const list = qs.data?.items.slice(0, latestCount) ?? []
+  if (list.length === 0) return null
+  return (
+    <RunningCard title={t('admin.overview.running.questionnaires')} all={questionnairesPath}>
+      {list.map((q) => (
+        <RunningRow
+          key={q.id}
+          to={`${questionnairesPath}/${q.id}`}
+          title={q.title}
+          ends={q.endsAt ? t('admin.questionnaires.list.ends', { date: formatDateTime(q.endsAt, i18n.language) }) : t('admin.overview.running.noEnd')}
+          done={q.stats.submitted}
+          of={q.stats.audience}
+          count={t('admin.questionnaires.list.answered', { done: q.stats.submitted, of: q.stats.audience })}
+        />
+      ))}
+    </RunningCard>
+  )
+}
+
+/** Admin home: setup reminders, what waits for an admin, the community at a glance, what is running, the
+ * registration link and the latest applications. */
 export function OverviewPage() {
   const { t } = useTranslation()
   const summary = useSummary()
-  const houses = useHouses()
   const site = useSite()
+  const pollsOn = useModuleEnabled('polls') === true
+  const questionnairesOn = useModuleEnabled('questionnaires') === true
   const s = summary.data
   return (
     <Stack>
@@ -164,19 +382,14 @@ export function OverviewPage() {
           </Stack>
         </Alert>
       )}
-      {!!s?.pendingProposals && (
-        <Alert color="blue" variant="light" icon={<IconRobot size={20} />} title={t('admin.overview.proposals.title', { count: s.pendingProposals })}>
-          <Anchor component={Link} to="/admin/proposals" size="sm">
-            {t('admin.overview.proposals.open')}
-          </Anchor>
-        </Alert>
+      <NeedsAttention />
+      <CommunityNow />
+      {(pollsOn || questionnairesOn) && (
+        <SimpleGrid cols={{ base: 1, lg: 2 }}>
+          {pollsOn && <OpenPolls />}
+          {questionnairesOn && <OpenQuestionnaires />}
+        </SimpleGrid>
       )}
-      <SimpleGrid cols={{ base: 2, md: 4 }}>
-        <Stat to="/admin/applications" icon={IconInbox} color="teal" label={t('admin.overview.stats.pending')} value={s?.pendingApplications} />
-        <Stat to="/admin/users?status=awaiting_activation" icon={IconHourglass} color="yellow" label={t('admin.overview.stats.awaiting')} value={s?.awaitingActivation} />
-        <Stat to="/admin/users?status=active" icon={IconUserCheck} color="blue" label={t('admin.overview.stats.active')} value={s?.activeUsers} />
-        <Stat to="/admin/houses" icon={IconBuildingCommunity} color="grape" label={t('admin.overview.stats.houses')} value={houses.data?.length} />
-      </SimpleGrid>
       <SimpleGrid cols={{ base: 1, lg: 2 }}>
         <Card>
           <Stack gap="sm">

@@ -46,12 +46,13 @@ describe('Property', () => {
 
   it('shows Property in the menu with the number to check, and hides it when the module is off', async () => {
     mockApi({ ...routes, 'GET /admin/property/queue': { body: { items: [], total: 0 } } })
-    const { unmount } = renderApp('/admin')
+    // Not on the Overview, whose own list names the ownership checks too.
+    const { unmount } = renderApp('/admin/users')
     const link = await screen.findByRole('link', { name: new RegExp(uk.admin.nav.property) })
     expect(link).toHaveTextContent('3')
     unmount()
     mockApi({ ...routes, 'GET /admin/modules': { body: [propertyModule({ enabled: false })] } })
-    renderApp('/admin')
+    renderApp('/admin/users')
     await screen.findByRole('link', { name: new RegExp(uk.admin.nav.stock) })
     expect(screen.queryByRole('link', { name: new RegExp(uk.admin.nav.property) })).toBeNull()
   })

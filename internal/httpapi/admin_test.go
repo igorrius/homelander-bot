@@ -15,7 +15,7 @@ func TestAdminRoutesRequireAdmin(t *testing.T) {
 	e := newAPIEnv(t)
 	resident := e.login(e.mkUser("+380500000001"))
 	routes := [][2]string{
-		{"GET", "/api/v1/admin/summary"}, {"GET", "/api/v1/admin/users"}, {"POST", "/api/v1/admin/users"},
+		{"GET", "/api/v1/admin/summary"}, {"GET", "/api/v1/admin/community"}, {"GET", "/api/v1/admin/users"}, {"POST", "/api/v1/admin/users"},
 		{"GET", "/api/v1/admin/users/1"}, {"PATCH", "/api/v1/admin/users/1"}, {"POST", "/api/v1/admin/users/1/approve"},
 		{"POST", "/api/v1/admin/users/1/reject"}, {"POST", "/api/v1/admin/users/1/disable"}, {"POST", "/api/v1/admin/users/1/enable"},
 		{"DELETE", "/api/v1/admin/users/1/channels/1"}, {"POST", "/api/v1/admin/users/1/residencies"},
