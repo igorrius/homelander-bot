@@ -312,6 +312,13 @@ their system switch. So:
 - Share CSS and JS between pages as files (`style.css`, `js/app.js`) and include them in every page
   with relative URLs. Each page sends its own height (section 4) and handles `homelander:lang`
   (section 5); the language the visitor chose carries over between pages.
+- Write those files readable: you need not minify or bundle them. A sandboxed page cannot reuse the
+  browser's cache, so Homelander sends each page in one response: every `<link rel="stylesheet">`
+  and plain `<script src>` of the page's own files (up to 128 KB each) goes into the page itself,
+  minified, with `url()`s fixed, and the `.woff2` fonts those stylesheets use are announced up front.
+  `async`, `defer` and `type="module"` scripts, stylesheets with `@import` and files of other sites
+  stay links. Put plain scripts at the end of `<body>` (they run where they stand) and keep `.woff2`
+  fonts as files next to the CSS. The stored files stay exactly as you uploaded them.
 - Every tool result lists the version's `pages` with their addresses: check it after each change.
 
 ## 7. Working with drafts

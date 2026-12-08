@@ -105,8 +105,8 @@ github.com/igorrius/go-vein v0.1.2 h1:2C0lg1bml22rxkMSXXjSo2kvRXH8Vl/xV8pDw52kYF
 github.com/igorrius/go-vein v0.1.2/go.mod h1:Q80i8Mj8SkhPNWRKYJPcmFavktCb3mbdM7VxyQGmRS0=
 github.com/igorrius/promtop v0.6.0 h1:nI4epQh/oTdb5/fXJxna1ZKHpCrVT58utC0ke8LuZ8E=
 github.com/igorrius/promtop v0.6.0/go.mod h1:Q5WL6llHDfgLyNwHMuM7U2hLt1nGSfx52Wc8z78ZOYU=
-github.com/klauspost/compress v1.20.1 h1:T7kKElXUMXrUJ2E9QhQhxFtcK5rPyLdsGZvdbLMPdiQ=
-github.com/klauspost/compress v1.20.1/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
+github.com/klauspost/compress v1.20.2 h1:v5tiZvm1KGLyg5d5oXdXe3lsSPrbEUiKoXGia//I7Qo=
+github.com/klauspost/compress v1.20.2/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/klauspost/cpuid/v2 v2.0.1/go.mod h1:FInQzS24/EEf25PyTYn52gqo7WaD8xa0213Md/qVLRg=
 github.com/klauspost/cpuid/v2 v2.4.0 h1:S6Hrbc7+ywsr0r+RLapfGBHfyefhCTwEh3A0tV913Dw=
 github.com/klauspost/cpuid/v2 v2.4.0/go.mod h1:19jmZ9mjzoF//ddRSUsv0zfBTJWh3QJh9FNxZTMrGxU=

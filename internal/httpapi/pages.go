@@ -74,7 +74,7 @@ func previewNav(pages []domain.SitePage) string {
 // injectScripts adds the scripts before the last </body> (or at the end when
 // there is none).
 func injectScripts(data []byte, scripts ...string) []byte {
-	script := []byte("<script>" + strings.Join(scripts, "\n") + "</script>")
+	script := []byte("<script>" + strings.Join(scripts, ";\n") + "</script>")
 	at := lastBodyClose(data)
 	if at < 0 {
 		at = len(data)
@@ -91,6 +91,7 @@ const publishedPageURL = "/site/index.html"
 // SiteHandler serves page files: the published version at /site/{path} and a
 // draft at /site/preview/{token}/{path}. Anything missing answers 404.
 func SiteHandler(api API) http.Handler {
+	bundles := &pageBundles{}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
@@ -102,7 +103,7 @@ func SiteHandler(api API) http.Handler {
 			f       domain.PageFile
 			err     error
 			preview bool
-			nav     string // the navigation script put into a published page
+			tag     string // the published page's ETag
 		)
 		if tail, ok := strings.CutPrefix(rest, "preview/"); ok {
 			preview = true
@@ -115,11 +116,15 @@ func SiteHandler(api API) http.Handler {
 			if err == nil && isHTML(f) {
 				var v domain.PageVersion
 				if v, err = api.Pages.PreviewVersion(r.Context(), token); err == nil {
-					f.Data = injectScripts(f.Data, frameBridgeJS, previewNav(domain.PagesOf(v.Files)))
+					f.Data, _ = bundles.page(f, v, func(p string) ([]byte, error) {
+						pf, err := api.Pages.PreviewFile(r.Context(), token, p)
+						return pf.Data, err
+					})
 				}
 			}
 		} else {
 			f, err = api.Pages.PublishedFile(r.Context(), indexIfEmpty(rest))
+			tag = f.SHA256
 			if err == nil && isHTML(f) {
 				var (
 					v  domain.PageVersion
@@ -129,8 +134,10 @@ func SiteHandler(api API) http.Handler {
 					err = domain.ErrNotFound
 				}
 				if err == nil {
-					nav = previewNav(domain.PagesOf(v.Files))
-					f.Data = injectScripts(f.Data, frameBridgeJS, nav)
+					f.Data, tag = bundles.page(f, v, func(p string) ([]byte, error) {
+						pf, err := api.Pages.PublishedFile(r.Context(), p)
+						return pf.Data, err
+					})
 				}
 			}
 		}
@@ -156,12 +163,6 @@ func SiteHandler(api API) http.Handler {
 			h.Set("Cache-Control", "private, no-store")
 		} else {
 			h.Set("Cache-Control", "no-cache")
-			tag := f.SHA256
-			if isHTML(f) {
-				// The scripts put into it change with a release (the bridge) and with the site's pages.
-				sum := sha256.Sum256([]byte(nav))
-				tag += "-" + frameBridgeTag + "-" + hex.EncodeToString(sum[:4])
-			}
 			h.Set("ETag", `"`+tag+`"`)
 		}
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(f.Data))
