@@ -13,7 +13,7 @@ type Houses struct{ DB DB }
 
 var _ domain.HouseRepo = Houses{}
 
-const houseColumns = `id, name, address, latitude, longitude, floors, kind, sort_order, archived`
+const houseColumns = `id, name, address, latitude, longitude, kind, sort_order, archived`
 
 func nullFloat(p *float64) any {
 	if p == nil {
@@ -33,10 +33,9 @@ func scanHouse(s scanner) (domain.House, error) {
 	var (
 		h        domain.House
 		lat, lon sql.NullFloat64
-		floors   sql.NullInt64
 		archived int
 	)
-	if err := s.Scan(&h.ID, &h.Name, &h.Address, &lat, &lon, &floors, &h.Kind, &h.SortOrder, &archived); err != nil {
+	if err := s.Scan(&h.ID, &h.Name, &h.Address, &lat, &lon, &h.Kind, &h.SortOrder, &archived); err != nil {
 		return domain.House{}, mapErr(err)
 	}
 	if lat.Valid {
@@ -44,10 +43,6 @@ func scanHouse(s scanner) (domain.House, error) {
 	}
 	if lon.Valid {
 		h.Longitude = &lon.Float64
-	}
-	if floors.Valid {
-		f := int(floors.Int64)
-		h.Floors = &f
 	}
 	h.Archived = archived == 1
 	return h, nil
@@ -63,9 +58,9 @@ func houseKind(k domain.HouseKind) string {
 
 // Create inserts a house.
 func (r Houses) Create(ctx context.Context, h *domain.House) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO houses (name, address, latitude, longitude, floors,
-		kind, sort_order, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		h.Name, h.Address, nullFloat(h.Latitude), nullFloat(h.Longitude), nullIntVal(h.Floors),
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO houses (name, address, latitude, longitude,
+		kind, sort_order, archived) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		h.Name, h.Address, nullFloat(h.Latitude), nullFloat(h.Longitude),
 		houseKind(h.Kind), h.SortOrder, boolInt(h.Archived))
 	if err != nil {
 		return mapErr(err)
@@ -77,8 +72,8 @@ func (r Houses) Create(ctx context.Context, h *domain.House) error {
 // Update writes every field of h.
 func (r Houses) Update(ctx context.Context, h *domain.House) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE houses SET name = ?, address = ?, latitude = ?, longitude = ?,
-		floors = ?, kind = ?, sort_order = ?, archived = ? WHERE id = ?`,
-		h.Name, h.Address, nullFloat(h.Latitude), nullFloat(h.Longitude), nullIntVal(h.Floors),
+		kind = ?, sort_order = ?, archived = ? WHERE id = ?`,
+		h.Name, h.Address, nullFloat(h.Latitude), nullFloat(h.Longitude),
 		houseKind(h.Kind), h.SortOrder, boolInt(h.Archived), h.ID)
 	if err != nil {
 		return mapErr(err)

@@ -134,8 +134,8 @@ func (h handlerCtx) registerOptions(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	// The built-in page's quarter draws every house; a house without floors
-	// set by hand gets the highest floor of its premises.
+	// The built-in page's quarter draws every house as tall as the highest
+	// floor of its premises (none: a default height).
 	type houseOpt struct {
 		ID     int64            `json:"id"`
 		Name   string           `json:"name"`
@@ -144,8 +144,8 @@ func (h handlerCtx) registerOptions(w http.ResponseWriter, r *http.Request) {
 	}
 	ho := make([]houseOpt, 0, len(houses))
 	for _, x := range houses {
-		floors := x.Floors
-		if f, ok := top[x.ID]; floors == nil && ok && f > 0 {
+		var floors *int
+		if f, ok := top[x.ID]; ok && f > 0 {
 			floors = &f
 		}
 		ho = append(ho, houseOpt{x.ID, x.Name, x.Kind, floors})

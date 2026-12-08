@@ -17,7 +17,7 @@ func TestMCPStock(t *testing.T) {
 		t.Errorf("guide = %.80q", g)
 	}
 
-	h := ok(t, s, "stock_house_save", map[string]any{"name": "Block 7", "address": "7 Example Street", "floors": 5})
+	h := ok(t, s, "stock_house_save", map[string]any{"name": "Block 7", "address": "7 Example Street"})
 	hid := h["id"]
 	rules := []map[string]any{{"floor_from": 1, "floor_to": 5, "per_floor": 2, "type": "apartment", "start": 1,
 		"entrance_from": 1, "entrance_to": 4, "exceptions": []map[string]any{{"entrance": 2, "floor": 1, "count": 1}}}}

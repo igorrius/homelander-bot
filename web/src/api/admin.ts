@@ -173,7 +173,7 @@ export function useStatuses() {
   return useQuery({ queryKey: qka.statuses, queryFn: () => api<ResidencyStatus[]>('/admin/statuses') })
 }
 
-export type HouseInput = Omit<House, 'id' | 'premises'>
+export type HouseInput = Omit<House, 'id' | 'premises' | 'floors'>
 
 /** After a house change: refresh house lists, details and the public register options. */
 function housesChanged(qc: QueryClient) {

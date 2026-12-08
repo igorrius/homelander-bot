@@ -603,7 +603,6 @@ type demoPerson struct {
 
 type demoHouse struct {
 	name, address string
-	floors        int
 }
 
 type demoLabel struct{ name, description string }
@@ -672,12 +671,12 @@ var demoTexts = map[string]demoText{
 		welcome:    "Сайт мешканців чотирьох будинків Липового кварталу: новини, правила й контакти в одному місці.",
 		adminFirst: "Ганна", adminLast: "Демченко",
 		houses: []demoHouse{
-			{"Будинок 1", "вул. Прикладна, 1", 9},
-			{"Будинок 2", "вул. Прикладна, 3", 16},
-			{"Будинок 3", "вул. Прикладна, 5", 12},
+			{"Будинок 1", "вул. Прикладна, 1"},
+			{"Будинок 2", "вул. Прикладна, 3"},
+			{"Будинок 3", "вул. Прикладна, 5"},
 		},
-		parking:   demoHouse{"Паркінг", "вул. Прикладна, 7", 0},
-		entrances: demoHouse{"Будинок 4", "вул. Прикладна, 9", 5},
+		parking:   demoHouse{"Паркінг", "вул. Прикладна, 7"},
+		entrances: demoHouse{"Будинок 4", "вул. Прикладна, 9"},
 		prefixes:  map[string]string{"P": "П-", "C": "Н-", "S": "К-", "T": "Т-"},
 		shopNote:  "Аптека, вхід з вулиці", boilerNote: "Котельня на весь квартал", boilerNumber: "Т-К1",
 		forumTitle: "Липовий квартал · мешканці", journalTitle: "Адміністратори · журнал",
@@ -727,12 +726,12 @@ var demoTexts = map[string]demoText{
 		welcome:    "The residents' site of the four Linden Quarter houses: news, rules and contacts in one place.",
 		adminFirst: "Anna", adminLast: "Dempsey",
 		houses: []demoHouse{
-			{"House 1", "1 Example Street", 9},
-			{"House 2", "3 Example Street", 16},
-			{"House 3", "5 Example Street", 12},
+			{"House 1", "1 Example Street"},
+			{"House 2", "3 Example Street"},
+			{"House 3", "5 Example Street"},
 		},
-		parking:   demoHouse{"Parking", "7 Example Street", 0},
-		entrances: demoHouse{"House 4", "9 Example Street", 5},
+		parking:   demoHouse{"Parking", "7 Example Street"},
+		entrances: demoHouse{"House 4", "9 Example Street"},
 		prefixes:  map[string]string{"P": "P-", "C": "C-", "S": "S-", "T": "T-"},
 		shopNote:  "Pharmacy, entrance from the street", boilerNote: "Boiler room of the whole quarter", boilerNumber: "T-B1",
 		forumTitle: "Linden Quarter · residents", journalTitle: "Admins · journal",
@@ -797,9 +796,6 @@ func (s *seeder) stock(cookie string) ([]int64, func(house int64, number string)
 	var houses []int64
 	for i, h := range append(slices.Clone(t.houses), t.parking) {
 		in := map[string]any{"name": h.name, "address": h.address, "sortOrder": i}
-		if h.floors > 0 {
-			in["floors"] = h.floors
-		}
 		if h == t.parking {
 			in["kind"] = "other"
 		}
@@ -809,7 +805,7 @@ func (s *seeder) stock(cookie string) ([]int64, func(house int64, number string)
 	}
 	var withEntrances struct{ ID int64 }
 	s.call("POST", "/api/v1/admin/houses", cookie, map[string]any{"name": t.entrances.name, "address": t.entrances.address,
-		"floors": t.entrances.floors, "sortOrder": len(houses)}, &withEntrances)
+		"sortOrder": len(houses)}, &withEntrances)
 	houses = append(houses, withEntrances.ID)
 	rule := func(from, to, per int, typ, prefix string, start int) map[string]any {
 		return map[string]any{"floorFrom": from, "floorTo": to, "perFloor": per, "type": typ, "prefix": t.prefix(prefix + "-"), "start": start}

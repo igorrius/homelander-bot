@@ -88,8 +88,8 @@ func (c catalog) live(t *testing.T, u domain.User, h domain.House, apt int, st d
 
 func TestHouseCRUD(t *testing.T) {
 	c := newCatalog(t)
-	lat, lon, floors := 50.45, 30.52, 9
-	h := domain.House{Name: "1", Address: "Test street 1", Latitude: &lat, Longitude: &lon, Floors: &floors, Kind: domain.HouseOther, SortOrder: 2}
+	lat, lon := 50.45, 30.52
+	h := domain.House{Name: "1", Address: "Test street 1", Latitude: &lat, Longitude: &lon, Kind: domain.HouseOther, SortOrder: 2}
 	if err := c.houses.Create(ctx, &h); err != nil || h.ID == 0 {
 		t.Fatalf("Create = %+v, %v", h, err)
 	}

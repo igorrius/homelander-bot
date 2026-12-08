@@ -76,9 +76,9 @@ func (h handlerCtx) authLink(w http.ResponseWriter, r *http.Request) {
 
 // homeFloors returns how tall a home's section is. Sections of one house
 // often differ (a 27-floor tower beside a 20-floor one), so the house's own
-// floors would overstate the lower ones: an entrance with premises on known
-// floors counts up to its highest one. A premise without an entrance falls
-// back to the house's floors, then to the house's highest premise floor.
+// highest floor would overstate the lower ones: an entrance with premises on
+// known floors counts up to its highest one. A premise without an entrance
+// counts its house's highest premise floor.
 func (h handlerCtx) homeFloors(r *http.Request, premises map[int64]domain.Premise) (func(domain.Premise, domain.House) *int, error) {
 	none := func(domain.Premise, domain.House) *int { return nil }
 	if len(premises) == 0 {
@@ -104,9 +104,6 @@ func (h handlerCtx) homeFloors(r *http.Request, premises map[int64]domain.Premis
 				return f
 			}
 		}
-		if house.Floors != nil {
-			return house.Floors
-		}
 		f, ok := byHouse[house.ID]
 		return positive(f, ok)
 	}, nil
@@ -118,7 +115,7 @@ type homeDTO struct {
 	HouseName string `json:"houseName"`
 	Address   string `json:"address"`
 	// Floors is how tall the premise's section is: the highest floor of its
-	// entrance's premises, else the house's floors, else its highest premise floor.
+	// entrance's premises, else of its house's premises.
 	Floors *int               `json:"floors"`
 	Number string             `json:"number"`
 	Type   domain.PremiseType `json:"type"`

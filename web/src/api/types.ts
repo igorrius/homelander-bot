@@ -133,8 +133,8 @@ export interface HouseOption {
   id: number
   name: string
   kind: HouseKind
-  /** For the built-in page's quarter (set by hand or the stock's top floor); null draws a default height. */
-  floors: number | null
+  /** For the built-in page's quarter: the highest floor of its premises; null or absent draws a default height. */
+  floors?: number | null
 }
 
 export interface ResidencyStatus {
@@ -156,7 +156,6 @@ export interface House extends HouseOption {
   address: string
   latitude: number | null
   longitude: number | null
-  floors: number | null
   sortOrder: number
   archived: boolean
   /** How many premises the house has (lists only). */

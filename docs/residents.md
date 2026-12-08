@@ -28,7 +28,8 @@ something for you:
 - **Waiting for your vote**: polls where your apartment has not voted yet.
 - **Penalties**: only when you have one in force, an open appeal or one in the last 90 days.
 - **Community pages**: the house rules, contacts and how-tos.
-- **My home**: each of your premises with its house, number, floor, areas and your residency
+- **My home**: each of your premises with its house, number, floor (and how many floors its section
+  has), areas and your residency
   status. Nobody else's. With **Our community in numbers** at the bottom.
 - **Profile**: your name, phone, Telegram and language. To change them, ask an admin.
 

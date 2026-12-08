@@ -21,7 +21,6 @@ func TestHouseValidation(t *testing.T) {
 	}{
 		{domain.House{Name: ""}, map[string]string{"name": "required"}},
 		{domain.House{Name: "x", Kind: "garage"}, map[string]string{"kind": "invalid"}},
-		{domain.House{Name: "x", Floors: ptr(0)}, map[string]string{"floors": "out_of_range"}},
 		{domain.House{Name: "x", Latitude: ptr(91.0)}, map[string]string{"latitude": "out_of_range"}},
 		{domain.House{Name: "x", Longitude: ptr(-181.0)}, map[string]string{"longitude": "out_of_range"}},
 	}
@@ -29,7 +28,7 @@ func TestHouseValidation(t *testing.T) {
 		_, err := e.catalog.CreateHouse(ctx, c.h, actor(adm))
 		wantFields(t, err, c.want)
 	}
-	h, err := e.catalog.CreateHouse(ctx, domain.House{Name: " 24 ", Floors: ptr(16)}, actor(adm))
+	h, err := e.catalog.CreateHouse(ctx, domain.House{Name: " 24 "}, actor(adm))
 	if err != nil || h.ID == 0 || h.Name != "24" || h.Kind != domain.HouseResidential {
 		t.Fatalf("CreateHouse = %+v, %v", h, err)
 	}

@@ -7,7 +7,7 @@ import { quarterLayout } from '../lib/quarterLayout'
 export interface QuarterHouse {
   id: number
   name: string
-  floors: number | null
+  floors?: number | null
 }
 
 // Isometric grid: one unit along c (right-down) or r (left-down) is TW/2 × TH/2 pixels of the viewBox.

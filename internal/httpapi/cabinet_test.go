@@ -99,8 +99,7 @@ func TestLoginLinkSameUserSignedIn(t *testing.T) {
 
 func TestMyHome(t *testing.T) {
 	e := newAPIEnv(t)
-	floors := 9
-	e.house.Address, e.house.Floors = "1 Test Street", &floors
+	e.house.Address = "1 Test Street"
 	if err := e.r.Houses.Update(ctx, &e.house); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +142,7 @@ func TestMyHome(t *testing.T) {
 		t.Fatalf("home = %+v", got)
 	}
 	h := got.Homes[0]
-	if h.HouseName != "1" || h.Address != "1 Test Street" || h.Floors == nil || *h.Floors != 9 || h.Number != "7" || h.Type != "apartment" || h.StatusNames["uk"] == "" ||
+	if h.HouseName != "1" || h.Address != "1 Test Street" || h.Number != "7" || h.Type != "apartment" || h.StatusNames["uk"] == "" ||
 		h.AreaTotal == nil || *h.AreaTotal != 6230 || h.AreaLiving != nil || h.Rooms == nil || *h.Rooms != 3 {
 		t.Errorf("home = %+v", h)
 	}

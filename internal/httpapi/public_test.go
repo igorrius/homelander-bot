@@ -225,11 +225,7 @@ func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 func TestRegisterOptionsFloors(t *testing.T) {
 	e := newAPIEnv(t)
 	nine := 9
-	tall := domain.House{Name: "tall", Floors: &nine}
-	if err := e.r.Houses.Create(ctx, &tall); err != nil {
-		t.Fatal(err)
-	}
-	// A house without floors set by hand gets its stock's highest floor.
+	// A house is as tall as its premises' highest floor; none: null.
 	parking := domain.House{Name: "parking", Kind: domain.HouseOther}
 	if err := e.r.Houses.Create(ctx, &parking); err != nil {
 		t.Fatal(err)
@@ -239,7 +235,7 @@ func TestRegisterOptionsFloors(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := e.do("GET", "/api/v1/register/options", nil, "", "").Body.String()
-	if !strings.Contains(body, `"name":"tall","kind":"residential","floors":9`) || !strings.Contains(body, `"name":"1","kind":"residential","floors":null`) ||
+	if !strings.Contains(body, `"name":"1","kind":"residential","floors":null`) ||
 		!strings.Contains(body, `"name":"parking","kind":"other","floors":9`) {
 		t.Fatalf("options = %s", body)
 	}

@@ -22,8 +22,10 @@ register. Each house has a **Building** kind:
 A big complex whose sections are separate buildings is entered as one house per section, as
 before. A block with several entrances is one house with [entrances](#entrances) inside.
 
-**Floors** of a house is optional. When it is empty, the home page draws the house as high as its
-highest premise.
+A house has no floor count to set: it is counted from its premises. The home page draws a house as
+high as its highest premise, and a resident's **My home** shows how many floors their own entrance
+or section has (the highest floor of its premises), so sections of different heights in one house
+each show their own.
 
 Premises of the **whole community** that belong to no house (a boiler room or a parking lot shared
 by the whole quarter) are under **Common**.

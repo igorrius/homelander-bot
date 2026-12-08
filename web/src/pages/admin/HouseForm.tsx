@@ -16,7 +16,6 @@ export function HouseForm({ initial, busy, error, onSave }: { initial?: House; b
   const [address, setAddress] = useState(initial?.address ?? '')
   const [latitude, setLatitude] = useState<Num>(initial?.latitude ?? '')
   const [longitude, setLongitude] = useState<Num>(initial?.longitude ?? '')
-  const [floors, setFloors] = useState<Num>(initial?.floors ?? '')
   const [kind, setKind] = useState<HouseKind>(initial?.kind ?? 'residential')
   const [sortOrder, setSortOrder] = useState<Num>(initial?.sortOrder ?? 0)
   const [archived, setArchived] = useState(initial?.archived ?? false)
@@ -28,7 +27,6 @@ export function HouseForm({ initial, busy, error, onSave }: { initial?: House; b
       address: address.trim(),
       latitude: optional(latitude),
       longitude: optional(longitude),
-      floors: optional(floors),
       kind,
       sortOrder: required(sortOrder),
       archived,
@@ -43,7 +41,6 @@ export function HouseForm({ initial, busy, error, onSave }: { initial?: House; b
           <Select label={t('admin.house.kind')} description={t('admin.house.kindHint')} value={kind} allowDeselect={false}
             onChange={(v) => v && setKind(v as HouseKind)} error={fields.kind}
             data={(['residential', 'other'] as const).map((k) => ({ value: k, label: t(`premise.kind.${k}`) }))} />
-          <NumberInput label={t('admin.house.floors')} description={t('admin.house.floorsHint')} value={floors} onChange={setFloors} min={1} allowDecimal={false} error={fields.floors} />
           <NumberInput label={t('admin.house.sortOrder')} value={sortOrder} onChange={setSortOrder} allowDecimal={false} error={fields.sortOrder} />
           <NumberInput label={t('admin.house.latitude')} value={latitude} onChange={setLatitude} decimalScale={6} min={-90} max={90} error={fields.latitude} />
           <NumberInput label={t('admin.house.longitude')} value={longitude} onChange={setLongitude} decimalScale={6} min={-180} max={180} error={fields.longitude} />
