@@ -148,6 +148,7 @@ Check it like a permission request:
 | **Events** it listens to | Is this when it should act? A schedule's time can be a setting you change later. |
 | **Data it writes** (always `<code>.*`) and **reads** | Does it need what it reads? |
 | **Messages** (`messages.send`) | It posts only to the chats, topics and labels you choose in its settings; a label also reaches its people, privately. |
+| **Deleting messages** (`messages.delete`) | It deletes messages in the house groups, such as "joined the group" notices. Make the bot an admin of those groups with the right to delete messages. |
 | **Sites** it calls (`http`), and the webhooks it sends there | Are these the services you expect, and nothing else? Should a webhook be signed? |
 | **Webhooks** | Which device will call them? |
 | **Topics** it publishes, and those open to residents | Nothing about a person may be open to residents. |

@@ -165,7 +165,7 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 	if it.Msg.Edit != "" {
 		return w.deliverEdit(ctx, it, now)
 	}
-	if it.Msg.DeleteOf != 0 {
+	if it.Msg.DeleteOf != 0 || it.Msg.DeleteMessage != "" {
 		return w.deliverDelete(ctx, it, now)
 	}
 	return w.deliverSend(ctx, it, now)
@@ -223,17 +223,22 @@ func (w *OutboxWorker) sent(ctx context.Context, it OutboxItem, sent SentMessage
 	}
 }
 
-// deliverDelete deletes the message an earlier row sent. Rows of one chat go
-// out in order, so that row is done by now; when it sent nothing (it failed,
-// or it is gone from the outbox) there is nothing to delete. Like an edit it
-// is not skipped in a muted chat.
+// deliverDelete deletes the message an earlier row sent, or, with
+// DeleteMessage, a message in the row's chat (such as a join notice a module
+// cleans up). Rows of one chat go out in order, so that earlier row is done by
+// now; when it sent nothing (it failed, or it is gone from the outbox) there
+// is nothing to delete. Like an edit it is not skipped in a muted chat.
 func (w *OutboxWorker) deliverDelete(ctx context.Context, it OutboxItem, now time.Time) error {
-	of, err := w.R.Outbox.Get(ctx, it.Msg.DeleteOf)
-	if errors.Is(err, ErrNotFound) || (err == nil && of.MessageID == "") {
-		return w.settle(ctx, it, nil, now)
-	}
-	if err != nil {
-		return err
+	of := OutboxItem{To: it.To, MessageID: it.Msg.DeleteMessage}
+	if it.Msg.DeleteOf != 0 {
+		var err error
+		of, err = w.R.Outbox.Get(ctx, it.Msg.DeleteOf)
+		if errors.Is(err, ErrNotFound) || (err == nil && of.MessageID == "") {
+			return w.settle(ctx, it, nil, now)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	m, err := w.Messengers.Get(it.Messenger)
 	if err == nil {

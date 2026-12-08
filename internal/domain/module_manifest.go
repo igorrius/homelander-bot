@@ -73,6 +73,9 @@ type ModuleData struct {
 type ModuleMessages struct {
 	Send bool `json:"send,omitempty"`
 	DM   bool `json:"dm,omitempty"`
+	// Delete lets it delete messages in accepted groups (msg.delete_group),
+	// such as the join and leave notices it gets as group.message (#299).
+	Delete bool `json:"delete,omitempty"`
 }
 
 // ModuleSchema maps a payload's fields to their types: string, number, bool,

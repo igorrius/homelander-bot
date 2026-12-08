@@ -64,7 +64,7 @@ type GroupMessage struct {
 	FromBot                                              bool
 	AnonymousAdmin                                       bool   // posted on behalf of the chat
 	Text                                                 string // the text, or a media caption
-	Kind                                                 string // text, photo, video, sticker, voice, document, other
+	Kind                                                 string // text, photo, video, sticker, voice, document, member_joined, member_left, other
 	At                                                   time.Time
 	Reply                                                *GroupMessage // the replied message, one level deep
 }
@@ -284,6 +284,10 @@ func groupMessage(m *gotgbot.Message) GroupMessage {
 
 func messageKind(m *gotgbot.Message) string {
 	switch {
+	case len(m.NewChatMembers) > 0:
+		return "member_joined"
+	case m.LeftChatMember != nil:
+		return "member_left"
 	case m.Text != "":
 		return "text"
 	case len(m.Photo) > 0:
