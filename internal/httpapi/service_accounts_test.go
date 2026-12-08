@@ -1,6 +1,8 @@
 package httpapi_test
 
 import (
+	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -28,6 +30,19 @@ func (e *apiEnv) hook(path, token, body string) resp {
 	return resp{w, e.t}
 }
 
+// openapi reads the webhooks' description with a token.
+func (e *apiEnv) openapi(token, lang string) resp {
+	e.t.Helper()
+	req := httptest.NewRequest("GET", "/api/v1/hooks/openapi.json?lang="+lang, nil)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	req.RemoteAddr = "10.1.1.1:1234"
+	w := httptest.NewRecorder()
+	e.h.ServeHTTP(w, req)
+	return resp{w, e.t}
+}
+
 func TestServiceAccountsCallModuleWebhooks(t *testing.T) {
 	e, tok := adminEnv(t)
 	eng, err := modrt.New()
@@ -40,9 +55,11 @@ func TestServiceAccountsCallModuleWebhooks(t *testing.T) {
 	e.api.Runtime, e.api.ServiceAccounts = rt, &domain.ServiceAccountService{R: e.r, Now: clock}
 	e.rebuild()
 	m := domain.ModuleManifest{Code: "power", Version: "1.0.0", API: domain.ModuleAPI, Name: map[string]string{"en": "Power"},
-		Events:   []string{"webhook:meter"},
-		Webhooks: []domain.ModuleWebhook{{Name: "meter", Schema: domain.ModuleSchema{"voltage": "number[]", "on": "bool"}}, {Name: "spare"}},
-		Data:     domain.ModuleData{Own: []string{"power.*"}}}
+		Events: []string{"webhook:meter"},
+		Webhooks: []domain.ModuleWebhook{{Name: "meter", Schema: domain.ModuleSchema{"voltage": "number[]", "on": "bool", "at": "time?"},
+			Description: map[string]string{"en": "Each phase's voltage", "uk": "Напруга фаз"}, Example: json.RawMessage(`{"voltage":[230],"on":true}`)},
+			{Name: "spare"}},
+		Data: domain.ModuleData{Own: []string{"power.*"}}}
 	src := `export function on_event(e) { homelander.data.set("power.last", e.data, {type: "json"}); }`
 	if _, err := rt.Install(ctx, m, src, domain.Actor{}); err != nil {
 		t.Fatal(err)
@@ -75,6 +92,37 @@ func TestServiceAccountsCallModuleWebhooks(t *testing.T) {
 	list := e.do("GET", base, nil, tok, "")
 	if strings.Contains(list.Body.String(), token) {
 		t.Fatal("the token is shown again")
+	}
+
+	// The token reads what to send: only the webhooks it may call.
+	if r := e.openapi("", ""); r.Code != http.StatusUnauthorized {
+		t.Errorf("openapi without a token = %d", r.Code)
+	}
+	doc := e.openapi(token, "uk")
+	if doc.Code != 200 {
+		t.Fatalf("openapi = %d %s", doc.Code, doc.Body)
+	}
+	spec := doc.json()
+	paths := spec["paths"].(map[string]any)
+	if len(paths) != 1 || spec["openapi"] != "3.1.0" {
+		t.Fatalf("paths = %v", paths)
+	}
+	op := paths["/api/v1/hooks/power/meter"].(map[string]any)["post"].(map[string]any)
+	if op["description"] != "Напруга фаз" {
+		t.Errorf("description = %v", op["description"])
+	}
+	media := op["requestBody"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)
+	sch := media["schema"].(map[string]any)
+	props := sch["properties"].(map[string]any)
+	if sch["additionalProperties"] != false || fmt.Sprint(sch["required"]) != "[on voltage]" ||
+		fmt.Sprint(props["at"]) != "map[format:date-time type:[string null]]" || fmt.Sprint(props["voltage"]) != "map[items:map[type:number] type:array]" {
+		t.Errorf("schema = %v", sch)
+	}
+	if fmt.Sprint(media["example"]) != "map[on:true voltage:[230]]" {
+		t.Errorf("example = %v", media["example"])
+	}
+	if srv := spec["servers"].([]any); srv[0].(map[string]any)["url"] != "https://example.com" {
+		t.Errorf("servers = %v", srv)
 	}
 
 	path := "/api/v1/hooks/power/meter"

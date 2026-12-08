@@ -19,6 +19,7 @@ function view(accounts: ServiceAccount[] = [meter]): ServiceAccountsView {
     keys: [{ key: 'board', visibility: 'admins', scope: 'read:board' }],
     topics: [{ topic: 'power.state', module: 'power', moduleName: { uk: 'Світло' }, scope: 'topic:power.state' }],
     hooksPath: '/api/v1/hooks/',
+    openapiPath: '/api/v1/hooks/openapi.json',
     extPath: '/api/v1/ext/',
   }
 }
@@ -60,6 +61,25 @@ describe('ServiceAccountsPage', () => {
       { name: 'Лічильник у щитовій', note: '', scopes: ['hook:power.meter', 'topic:power.state'], expiresAt: null }))
     expect(await screen.findByTestId('service-token')).toHaveTextContent('hl_svc_AbCdEfGh')
     expect(screen.getByText(/\/api\/v1\/hooks\/power\/meter/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.admin.services.copyGuide }))
+    const guide = await navigator.clipboard.readText()
+    expect(guide).toContain('Authorization: Bearer hl_svc_AbCdEfGh')
+    expect(guide).toContain('/api/v1/hooks/openapi.json')
+    expect(guide).toContain(`POST ${window.location.origin}/api/v1/hooks/power/meter`)
+    expect(guide).toContain('- `on`: bool')
+  })
+
+  it('copies instructions for an existing account with the module\'s example and a token placeholder', async () => {
+    const v = view()
+    v.hooks[0] = { ...v.hooks[0], description: { uk: 'Стан вводу' }, example: { on: false } }
+    mockApi({ ...adminRoutes, 'GET /admin/service-accounts': { body: v } })
+    const { user } = renderApp('/admin/service-accounts')
+    const row = (await screen.findByText('Лічильник у щитовій')).closest('tr')!
+    await user.click(within(row).getByRole('button', { name: uk.admin.services.copyGuide }))
+    const guide = await navigator.clipboard.readText()
+    expect(guide).toContain(uk.admin.services.guide.tokenPlaceholder)
+    expect(guide).toContain('Стан вводу')
+    expect(guide).toContain('"on": false')
   })
 
   it('shows what an account writes apart from what it reads', async () => {

@@ -87,6 +87,12 @@ service account** under a webhook on the module's **Webhooks** tab, which ticks 
   `Authorization: Bearer <token>`. A body that does not match what the module described is refused
   (`422`) before the module sees it; a good one is answered `202` and the module gets it at once.
   At most 64 KiB a call and 60 calls a minute per account.
+- **Copy instructions** (next to the token, and on each account's row) copies, in Markdown, what
+  whoever connects the system needs: each webhook's address, fields, the module's description and an
+  example call, the token (or a place for it) and the answers. Hand it to them, or to their AI model.
+- With its token the system also reads `GET /api/v1/hooks/openapi.json`: an OpenAPI 3.1 description
+  of exactly the webhooks it may call, always as the installed modules describe them now
+  (`?lang=en` picks the language of the modules' texts).
 - A service account can also **read data** you choose (whatever its visibility) at
   `GET /api/v1/ext/data/<key>` and **follow module events** that modules open to residents at
   `GET /api/v1/ext/events`, the same API residents use with their

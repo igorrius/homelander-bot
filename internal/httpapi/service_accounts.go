@@ -40,6 +40,7 @@ func registerHooks(h handlerCtx) {
 		return
 	}
 	h.s.API().HandleFunc("POST "+HooksPath+"{module}/{hook}", h.callHook)
+	h.s.API().HandleFunc("GET "+HooksOpenAPIPath, h.hooksOpenAPI)
 }
 
 type serviceAccountDTO struct {
@@ -63,6 +64,9 @@ type serviceHookDTO struct {
 	Hook       string              `json:"hook"`
 	Scope      string              `json:"scope"`
 	Schema     domain.ModuleSchema `json:"schema"`
+	// Description (by language) and Example tell the integrator what to send.
+	Description map[string]string `json:"description,omitempty"`
+	Example     json.RawMessage   `json:"example,omitempty"`
 }
 
 func (n *namer) toServiceAccount(r *http.Request, a domain.ServiceAccount, now time.Time) serviceAccountDTO {
@@ -96,7 +100,8 @@ func (h handlerCtx) listServiceAccounts(w http.ResponseWriter, r *http.Request) 
 		if k.Schema == nil {
 			k.Schema = domain.ModuleSchema{}
 		}
-		hs = append(hs, serviceHookDTO{Module: k.Module, ModuleName: k.ModuleName, Hook: k.Hook, Scope: k.Scope, Schema: k.Schema})
+		hs = append(hs, serviceHookDTO{Module: k.Module, ModuleName: k.ModuleName, Hook: k.Hook, Scope: k.Scope, Schema: k.Schema,
+			Description: k.Description, Example: k.Example})
 	}
 	keys := make([]map[string]any, 0, len(opts.Keys))
 	for _, k := range opts.Keys {
@@ -107,7 +112,7 @@ func (h handlerCtx) listServiceAccounts(w http.ResponseWriter, r *http.Request) 
 		topics = append(topics, map[string]any{"topic": t.Topic, "module": t.Module, "moduleName": t.ModuleName, "scope": t.Scope})
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"accounts": out, "hooks": hs, "keys": keys, "topics": topics, "hooksPath": HooksPath,
-		"extPath": ExtPath})
+		"openapiPath": HooksOpenAPIPath, "extPath": ExtPath})
 }
 
 type serviceAccountIn struct {

@@ -253,7 +253,9 @@ and admins get a message in the bot; fix the cause and press **Resume**.
 ## Devices and residents' systems {#devices}
 
 - A device in the building (a meter, an inverter) sends data to a module through its **webhook**, with
-  a [service account](modules.md#service-accounts) you create in the panel.
+  a [service account](modules.md#service-accounts) you create in the panel. Ask the agent to give
+  each webhook a description and an example: **Copy instructions** on the service account and its
+  OpenAPI description (`/api/v1/hooks/openapi.json`) hand them to whoever connects the device.
 - A topic the module opens to residents (`"visibility": "residents"`, such as the power state) can be
   followed by residents' own systems, such as Home Assistant, with their
   [API tokens](../residents.md#api-tokens).

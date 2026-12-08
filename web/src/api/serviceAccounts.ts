@@ -26,6 +26,10 @@ export interface ServiceHook {
   hook: string
   scope: string
   schema: Record<string, string>
+  /** What to send, by language, from the module's manifest. */
+  description?: Record<string, string>
+  /** An example body from the module's manifest. */
+  example?: unknown
 }
 
 /** A data item a service account may be allowed to read. */
@@ -52,6 +56,8 @@ export interface ServiceAccountsView {
   extPath: string
   /** Where webhooks are called: /api/v1/hooks/. */
   hooksPath: string
+  /** The webhooks a token may call, as OpenAPI, read with that token. */
+  openapiPath: string
 }
 
 export interface ServiceAccountInput {

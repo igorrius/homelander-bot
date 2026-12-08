@@ -57,10 +57,18 @@ type ModuleTopic struct {
 const TopicResidents = "residents"
 
 // ModuleWebhook is a webhook outside systems call (#189), with its body's schema.
+// Description (by language) and Example tell whoever connects a system what to
+// send: they are in the webhooks' OpenAPI description and the panel's
+// instructions for the integrator.
 type ModuleWebhook struct {
-	Name   string       `json:"name"`
-	Schema ModuleSchema `json:"schema,omitempty"`
+	Name        string            `json:"name"`
+	Schema      ModuleSchema      `json:"schema,omitempty"`
+	Description map[string]string `json:"description,omitempty"`
+	Example     json.RawMessage   `json:"example,omitempty"`
 }
+
+// moduleHookExampleMax is the largest webhook example a manifest may carry.
+const moduleHookExampleMax = 4 << 10
 
 // ModuleData are the data space keys a module writes (Own, under its code)
 // and reads (Read). An entry is a key or a prefix ending in ".*".
@@ -165,6 +173,14 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 		}
 		hooks[h.Name] = true
 		checkSchema(v, f+".schema", h.Schema)
+		checkLocalized(v, f+".description", h.Description, 2000, false)
+		if len(h.Example) > 0 {
+			if len(h.Example) > moduleHookExampleMax {
+				v.add(f+".example", "too_large")
+			} else if h.Schema.CheckPayload(h.Example) != "" {
+				v.add(f+".example", "invalid")
+			}
+		}
 	}
 	checkPatterns(v, "data.own", m.Data.Own, func(p string) bool { return p == m.Code+".*" || strings.HasPrefix(p, m.Code+".") })
 	checkPatterns(v, "data.read", m.Data.Read, func(string) bool { return true })

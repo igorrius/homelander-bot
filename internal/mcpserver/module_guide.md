@@ -82,6 +82,10 @@ Walk the admin through these steps. Do not skip the plan.
   `POST /api/v1/hooks/<code>/<name>` with `Authorization: Bearer <token>`. A body that does not match the schema
   is refused before the module sees it. A body is at most 64 KiB; a service account makes at most 60 calls a
   minute. Test it with a `webhook:<name>` event whose `data` is `{"body": {…}, "service": {"id": 1, "name": "Meter"}}`.
+  Give each webhook a `description` (by language: what it is for, what each field means, the allowed values,
+  how often to send) and an `example` body that matches the schema: whoever connects the system, often with an
+  AI model, reads them in the panel's **Copy instructions** and at `GET /api/v1/hooks/openapi.json` (OpenAPI 3.1
+  of the webhooks that token may call, read with the same token; `?lang=uk` picks the language).
 - `personal_data`: must stay empty; modules never see people.
 
 ### Schemas
