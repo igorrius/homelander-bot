@@ -145,6 +145,12 @@ func SiteHandler(api API) http.Handler {
 		h := w.Header()
 		h.Set("Content-Security-Policy", pageCSP)
 		h.Set("X-Content-Type-Options", "nosniff")
+		if !isHTML(f) {
+			// The page runs sandboxed with an opaque origin, so its fonts (always fetched with CORS) and
+			// any other CORS request for its own files come from "null": the files are the site's public
+			// ones (or a preview's, behind its token), so any origin may read them, never with credentials.
+			h.Set("Access-Control-Allow-Origin", "*")
+		}
 		h.Set("Content-Type", f.ContentType)
 		if preview {
 			h.Set("Cache-Control", "private, no-store")

@@ -69,7 +69,15 @@ func TestSiteServesPublished(t *testing.T) {
 			t.Fatalf("%s headers = %v", path, r.Header())
 		}
 	}
+	// The sandboxed page (origin "null") loads its fonts with CORS: files allow any origin, pages do not.
+	if r := e.get("/site/css/app.css", "Origin", "null"); r.Header().Get("Access-Control-Allow-Origin") != "*" ||
+		r.Header().Get("Access-Control-Allow-Credentials") != "" {
+		t.Fatalf("file CORS headers = %v", r.Header())
+	}
 	r := e.get("/site/index.html")
+	if r.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("page CORS = %q", r.Header().Get("Access-Control-Allow-Origin"))
+	}
 	if !strings.HasPrefix(r.Body.String(), "<p>hi</p><script>") {
 		t.Fatalf("body = %q", r.Body)
 	}
