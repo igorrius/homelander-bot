@@ -297,7 +297,7 @@
       "byUserStatus": "By account status",
       "kind": "Building",
       "kindHint": "A non-residential building (parking, boiler house) is not offered as a house at registration, but its premises can be found.",
-      "floorsHint": "Empty: the highest floor of its premises. Residents of a section see their own section's top floor.",
+      "floorsHint": "Optional. The building's height for the picture on the home page and the floor grid here. Residents see their own section's floors, counted from its premises. Empty: the highest floor of its premises.",
       "premises": "Premises by type",
       "openGrid": "Open floor grid",
       "typeLine": "{{type}}: {{with}} with residents of {{total}}",
