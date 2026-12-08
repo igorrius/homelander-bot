@@ -107,6 +107,7 @@ func RegisterPublic(s *Server, api API) {
 	registerSimplePagesPublic(h)
 	registerPrivacyPublic(h)
 	registerSiteIcon(h)
+	s.spaHead = h.spaSite
 }
 
 func (h handlerCtx) site(w http.ResponseWriter, r *http.Request) {

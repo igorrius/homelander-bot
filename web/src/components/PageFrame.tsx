@@ -6,6 +6,8 @@ import { useMyData, type PublicItem } from '../api/publicData'
 import { setLocale, type Locale } from '../i18n'
 import { useLanguageName, useLanguages } from '../lib/languages'
 import { isOurPageUrl } from '../lib/pageUrl'
+import type { PageLoading } from '../api/types'
+import { BootScreen } from './BootScreen'
 
 /** The frame may run scripts and open links, never share our origin (no allow-same-origin). */
 export const PAGE_SANDBOX =
@@ -15,7 +17,7 @@ const MIN_HEIGHT = 100
 const MAX_HEIGHT = 20000
 
 /** How long a page may take to load at all, and how long after its load event its bridge may take to say ready. */
-export const LOAD_TIMEOUT_MS = 15_000
+export const LOAD_TIMEOUT_MS = 30_000
 export const READY_TIMEOUT_MS = 3_000
 
 /** Whether the framed page is still loading, showed up, or never did (an error answer, a page that hangs). */
@@ -121,15 +123,18 @@ function useFrameData(enabled: boolean): FrameData | null {
  * lang } through it; only a language the community uses is taken.
  *
  * fill: the frame takes the whole height of its parent and the page scrolls inside it (the full layout);
- * height messages are then ignored.
+ * height messages are then ignored, and while the page loads the window shows the loading screen of
+ * index.html (BootScreen) in the site's colours (loading), so the screen does not change until the page
+ * is there.
  */
-export function PageFrame({ src, lang, title, pages, onNavigate, onFail, fill = false }: {
+export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading: colors, fill = false }: {
   src: string
   lang: string
   title: string
   pages?: string[]
   onNavigate?: (path: string) => void
   onFail?: () => void
+  loading?: PageLoading | null
   fill?: boolean
 }) {
   const { t } = useTranslation()
@@ -297,8 +302,9 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, fill = 
   const loading = current === 'loading'
   return (
     <Box pos="relative" h={fill ? '100%' : undefined}>
-      {loading && (
-        <Center pos="absolute" top={0} left={0} right={0} bottom={fill ? 0 : undefined} py="xl" data-testid="page-loading">
+      {loading && fill && <BootScreen colors={colors} testId="page-loading" />}
+      {loading && !fill && (
+        <Center pos="absolute" top={0} left={0} right={0} py="xl" data-testid="page-loading">
           <Loader />
         </Center>
       )}

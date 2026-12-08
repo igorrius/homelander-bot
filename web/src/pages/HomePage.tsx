@@ -1,8 +1,9 @@
-import { Center, Container, Loader } from '@mantine/core'
+import { Container } from '@mantine/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRegisterOptions, useSite } from '../api/public'
 import { usePublicData } from '../api/publicData'
+import { BootScreen } from '../components/BootScreen'
 import { BuiltInHome } from '../components/BuiltInHome'
 import { FullPage } from '../components/FullPage'
 import { PageFrame } from '../components/PageFrame'
@@ -23,21 +24,14 @@ export function HomePage() {
   const framed = pageUrl && pageUrl !== failed ? pageUrl : null
   const homeItems = site.data?.homeItems ?? []
   const publicData = usePublicData(!framed && homeItems.length > 0)
-  // Until we know whether a page is published, show neither: the built-in home would flash before it.
-  if (site.isPending) {
-    return (
-      <>
-        <SiteHeader title={name} />
-        <Center py="xl">
-          <Loader />
-        </Center>
-      </>
-    )
-  }
+  // Until we know whether a page is published, show neither it nor the built-in home, nor even our header
+  // (its default title would flash before a full-window page). index.html usually brings the answer along.
+  if (site.isPending) return <BootScreen />
   if (framed && site.data?.pageLayout === 'full') {
     return (
       <FullPage>
-        <PageFrame src={framed} lang={i18n.language} title={name} onFail={() => setFailed(framed)} fill />
+        <PageFrame src={framed} lang={i18n.language} title={name} onFail={() => setFailed(framed)} fill
+          loading={site.data.pageLoading} />
       </FullPage>
     )
   }

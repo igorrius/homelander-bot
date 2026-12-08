@@ -14,8 +14,10 @@ account menu). A site can instead take the **whole window**: its `homelander.jso
 `"layout": "full"`, and every page then carries the account widget `<homelander-account>`, which
 Homelander fills in with **Log in** and **Register** for guests, **My cabinet** (and **Admin panel**
 for admins) when signed in, and the language switch. The agent places and styles it to fit the
-design; a full-layout draft whose pages lack it is refused. If the site's page does not load, visitors
-get the built-in home page instead, so they can always log in.
+design; a full-layout draft whose pages lack it is refused. While the page loads, visitors see a plain
+loading screen (which the site may colour to match itself), never Homelander's header or built-in home
+first. If the site's page does not load, visitors get the built-in home page instead, so they can always
+log in.
 
 Everything the agent does is done as the admin who connected it, and the audit log shows it as
 "*admin* · via MCP (*agent*)".

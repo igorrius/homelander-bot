@@ -39,6 +39,7 @@ type Server struct {
 	spaMeta  SPAMeta
 	// spaIcon gives the community icon's version, "" for the default icon.
 	spaIcon  func(ctx context.Context) string
+	spaHead  SPAHead
 	requests metric.Float64Histogram // nil until Instrument
 }
 
@@ -55,7 +56,8 @@ func New(cfg config.Config, d Deps) *Server {
 		d.Log = slog.Default()
 	}
 	s := &Server{cfg: cfg, deps: d, api: http.NewServeMux(), mounts: map[string]http.Handler{}}
-	s.spa = newSPA(d.Static, func() SPAMeta { return s.spaMeta }, func() func(context.Context) string { return s.spaIcon })
+	s.spa = newSPA(d.Static, func() SPAMeta { return s.spaMeta }, func() func(context.Context) string { return s.spaIcon },
+		func() SPAHead { return s.spaHead })
 	return s
 }
 

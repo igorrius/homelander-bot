@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { READY_TIMEOUT_MS } from '../components/PageFrame'
+import { resetBootSite } from '../api/public'
 import { i18n } from '../i18n'
 import en from '../locales/en.json'
 import uk from '../locales/uk.json'
@@ -110,8 +111,39 @@ describe('HomePage', () => {
     expect(screen.queryByText('Привіт')).not.toBeInTheDocument()
     expect(screen.queryByTestId('house')).not.toBeInTheDocument()
     expect(document.querySelector('iframe')).toBeNull()
+    // Not even our header: its default title ("Ласкаво просимо") would flash before a full-window page.
+    expect(screen.getByTestId('boot-screen')).toBeInTheDocument()
+    expect(screen.queryByTestId('site-header-name')).not.toBeInTheDocument()
+    expect(screen.queryByText(uk.home.title)).not.toBeInTheDocument()
     await waitFor(() => expect(document.querySelector('iframe')).not.toBeNull())
     expect(screen.queryByText('Привіт')).not.toBeInTheDocument()
+  })
+
+  it('starts from the site settings in index.html: the page from the first paint, no wait for the API', async () => {
+    const el = document.createElement('script')
+    el.id = 'homelander-site'
+    el.type = 'application/json'
+    el.textContent = JSON.stringify({ ...site, pageUrl: '/site/index.html', pageLayout: 'full',
+      pageLoading: { background: '#0b1e33', color: '#f5c518' } })
+    document.head.appendChild(el)
+    resetBootSite()
+    try {
+      const { calls } = mockApi({ ...publicRoutes, 'GET /site': { body: site, delay: 5000 } })
+      renderApp('/')
+      const frame = document.querySelector('iframe')
+      expect(frame).not.toBeNull()
+      expect(screen.getByTestId('full-page')).toContainElement(frame)
+      expect(screen.queryByTestId('site-header-name')).not.toBeInTheDocument()
+      expect(screen.queryByText('Привіт')).not.toBeInTheDocument()
+      // While the page loads, the window shows the loading screen in the site's colours.
+      const loading = screen.getByTestId('page-loading')
+      expect(loading.style.getPropertyValue('--hl-boot-bg')).toBe('#0b1e33')
+      expect(loading.style.getPropertyValue('--hl-boot-color')).toBe('#f5c518')
+      expect(document.getElementById('homelander-site')).toBeNull()
+      expect(calls.filter((c) => c.method === 'GET' && c.path === '/site')).toHaveLength(0)
+    } finally {
+      el.remove()
+    }
   })
 
   it('falls back to the built-in page when the published page does not show up', async () => {
