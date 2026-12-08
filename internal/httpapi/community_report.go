@@ -51,7 +51,9 @@ func (h handlerCtx) adminCommunityReport(w http.ResponseWriter, r *http.Request)
 	}
 	var audit func() error
 	if format != "svg" {
-		audit = func() error { return h.api.CommunityReports.ReportExported(r.Context(), h.actor(r), kind, level, format) }
+		audit = func() error {
+			return h.api.CommunityReports.ReportExported(r.Context(), h.actor(r), kind, level, format)
+		}
 	}
 	h.writeReport(w, r, rep, format, communityReportName(kind, level), audit)
 }
