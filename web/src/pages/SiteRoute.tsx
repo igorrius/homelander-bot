@@ -1,18 +1,20 @@
 import { Container } from '@mantine/core'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { useRegisterOptions, useSite } from '../api/public'
 import { usePublicData } from '../api/publicData'
 import type { HomeItem } from '../api/types'
 import { BootScreen } from '../components/BootScreen'
-import { BuiltInHome } from '../components/BuiltInHome'
 import { FullPage } from '../components/FullPage'
 import { PageFrame } from '../components/PageFrame'
 import { SiteHeader } from '../components/SiteHeader'
 import { VersionFooter } from '../components/VersionFooter'
 import { useLocalized } from '../lib/localized'
 import { NotFoundPage } from './NotFoundPage'
+
+// Loaded only where the built-in home shows: a site's visitors never need it.
+const BuiltInHome = lazy(() => import('../components/BuiltInHome').then((m) => ({ default: m.BuiltInHome })))
 
 /**
  * The site's addresses: the home page (/) and the published pages at their own addresses (/contacts →
@@ -72,7 +74,9 @@ function BuiltInHomePage({ name, welcome, homeItems }: { name: string; welcome: 
   return (
     <>
       <SiteHeader title={name} />
-      <BuiltInHome name={name} welcome={welcome} houses={options.data?.houses} homeItems={homeItems} data={publicData.data} />
+      <Suspense fallback={null}>
+        <BuiltInHome name={name} welcome={welcome} houses={options.data?.houses} homeItems={homeItems} data={publicData.data} />
+      </Suspense>
       <Container size="lg" py="lg">
         <VersionFooter />
       </Container>

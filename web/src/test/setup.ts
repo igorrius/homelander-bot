@@ -1,7 +1,12 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+import { loadLocale } from '../i18n'
 import { resetInstallDismissed } from '../lib/pwa'
+
+// The shipped languages load on demand in the app; tests have both from the start.
+await loadLocale('uk')
+await loadLocale('en')
 
 // Whole-app renders can take over a second on a loaded CI machine.
 configure({ asyncUtilTimeout: 5000 })

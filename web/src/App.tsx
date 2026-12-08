@@ -1,87 +1,95 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
+import { BootScreen } from './components/BootScreen'
 import { SessionWatcher } from './components/SessionWatcher'
 import { SiteLocale } from './components/SiteLocale'
 import { HomePage } from './pages/HomePage'
-import { LoginLinkPage } from './pages/LoginLinkPage'
-import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { OAuthAuthorizePage } from './pages/OAuthAuthorizePage'
-import { RegisterPage } from './pages/RegisterPage'
-import { SimplePageRoute } from './pages/SimplePageRoute'
 import { SitePageRoute } from './pages/SitePageRoute'
-import { CabinetHome } from './pages/cabinet/CabinetHome'
-import { CabinetLayout } from './pages/cabinet/CabinetLayout'
-import { FeedPage } from './pages/cabinet/FeedPage'
-import { FeedPostPage } from './pages/cabinet/FeedPostPage'
-import { MyPenaltiesPage } from './pages/cabinet/MyPenaltiesPage'
-import { AdminLayout } from './pages/admin/AdminLayout'
-import { ApplicationsPage } from './pages/admin/ApplicationsPage'
-import { AuditPage } from './pages/admin/AuditPage'
-import { ChatsPage } from './pages/admin/ChatsPage'
-import { HousePage } from './pages/admin/HousePage'
-import { PremisePage } from './pages/admin/stock/PremisePage'
-import { ExportPage } from './pages/admin/property/ExportPage'
-import { OwnerPage } from './pages/admin/property/OwnerPage'
-import { OwnersPage } from './pages/admin/property/OwnersPage'
-import { QueuePage } from './pages/admin/property/QueuePage'
-import { PremisesListPage } from './pages/admin/stock/PremisesListPage'
-import { AreasPage } from './pages/admin/stock/AreasPage'
-import { ImportPage } from './pages/admin/stock/ImportPage'
-import { StockPage } from './pages/admin/stock/StockPage'
-import { StockReportsPage } from './pages/admin/stock/StockReportsPage'
-import { PropertyReportPage } from './pages/admin/property/PropertyReportPage'
-import { HousesPage } from './pages/admin/HousesPage'
-import { LabelsPage } from './pages/admin/LabelsPage'
-import { FeedAdminPage } from './pages/admin/FeedAdminPage'
-import { PenaltiesPage } from './pages/admin/PenaltiesPage'
-import { PenaltyIssuePage } from './pages/admin/PenaltyIssuePage'
-import { PenaltyPage } from './pages/admin/PenaltyPage'
-import { PenaltyPersonPage } from './pages/admin/PenaltyPersonPage'
-import { SimplePageEditor } from './pages/admin/SimplePageEditor'
-import { SimplePagePage } from './pages/admin/SimplePagePage'
-import { SimplePagesPage } from './pages/admin/SimplePagesPage'
-import { SimplePagesSettings } from './pages/admin/SimplePagesSettings'
-import { FeedPostEditor } from './pages/admin/FeedPostEditor'
-import { ModulesPage } from './pages/admin/ModulesPage'
-import { InstalledModulePage } from './pages/admin/InstalledModulePage'
-import { ServiceAccountsPage } from './pages/admin/ServiceAccountsPage'
-import { NotificationsPage } from './pages/admin/NotificationsPage'
-import { BackupsPage } from './pages/admin/BackupsPage'
-import { PrivacyPage } from './pages/admin/PrivacyPage'
-import { ProposalPage } from './pages/admin/ProposalPage'
-import { ProposalsPage } from './pages/admin/ProposalsPage'
-import { MyPrivacyPage } from './pages/cabinet/MyPrivacyPage'
-import { MyTokensPage } from './pages/cabinet/MyTokensPage'
-import { OverviewPage } from './pages/admin/OverviewPage'
-import { SiteSection } from './pages/admin/SiteSection'
-import { LanguagesPage } from './pages/admin/LanguagesPage'
-import { DataPage } from './pages/admin/DataPage'
-import { DataItemPage } from './pages/admin/DataItemPage'
-import { PagePreviewPage } from './pages/admin/PagePreviewPage'
-import { StatusesPage } from './pages/admin/StatusesPage'
-import { UserCardPage } from './pages/admin/UserCardPage'
-import { UsersPage } from './pages/admin/UsersPage'
-import { PollPage } from './pages/admin/PollPage'
-import { PollsAdminPage } from './pages/admin/PollsAdminPage'
-import { QuestionnairePage } from './pages/admin/QuestionnairePage'
-import { QuestionnairesAdminPage } from './pages/admin/QuestionnairesAdminPage'
-import { PollPage as CabinetPollPage } from './pages/cabinet/PollPage'
-import { PollsPage as CabinetPollsPage } from './pages/cabinet/PollsPage'
-import { QuestionnairePage as CabinetQuestionnairePage } from './pages/cabinet/questionnaires/QuestionnairePage'
-import { QuestionnairesPage as CabinetQuestionnairesPage } from './pages/cabinet/questionnaires/QuestionnairesPage'
-import { ProjectsPage } from './pages/cabinet/projects/ProjectsPage'
-import { ProjectPage } from './pages/cabinet/projects/ProjectPage'
-import { ProjectManagePage } from './pages/cabinet/projects/ProjectManagePage'
-import { ProjectsAdminPage } from './pages/admin/projects/ProjectsAdminPage'
-import { ProjectAdminPage } from './pages/admin/projects/ProjectAdminPage'
-import { ProjectsSettings } from './pages/admin/projects/ProjectsSettings'
-import { ProjectsSiteRoute, PublicProjectPage } from './pages/projects/PublicProjects'
+
+// Everything past the site, sign-in and registration loads when first opened, so a visitor
+// of the site does not download the cabinet and the admin panel.
+const CabinetHome = lazy(() => import('./pages/cabinet/CabinetHome').then((m) => ({ default: m.CabinetHome })))
+const CabinetLayout = lazy(() => import('./pages/cabinet/CabinetLayout').then((m) => ({ default: m.CabinetLayout })))
+const FeedPage = lazy(() => import('./pages/cabinet/FeedPage').then((m) => ({ default: m.FeedPage })))
+const FeedPostPage = lazy(() => import('./pages/cabinet/FeedPostPage').then((m) => ({ default: m.FeedPostPage })))
+const MyPenaltiesPage = lazy(() => import('./pages/cabinet/MyPenaltiesPage').then((m) => ({ default: m.MyPenaltiesPage })))
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })))
+const ApplicationsPage = lazy(() => import('./pages/admin/ApplicationsPage').then((m) => ({ default: m.ApplicationsPage })))
+const AuditPage = lazy(() => import('./pages/admin/AuditPage').then((m) => ({ default: m.AuditPage })))
+const ChatsPage = lazy(() => import('./pages/admin/ChatsPage').then((m) => ({ default: m.ChatsPage })))
+const HousePage = lazy(() => import('./pages/admin/HousePage').then((m) => ({ default: m.HousePage })))
+const PremisePage = lazy(() => import('./pages/admin/stock/PremisePage').then((m) => ({ default: m.PremisePage })))
+const ExportPage = lazy(() => import('./pages/admin/property/ExportPage').then((m) => ({ default: m.ExportPage })))
+const OwnerPage = lazy(() => import('./pages/admin/property/OwnerPage').then((m) => ({ default: m.OwnerPage })))
+const OwnersPage = lazy(() => import('./pages/admin/property/OwnersPage').then((m) => ({ default: m.OwnersPage })))
+const QueuePage = lazy(() => import('./pages/admin/property/QueuePage').then((m) => ({ default: m.QueuePage })))
+const PremisesListPage = lazy(() => import('./pages/admin/stock/PremisesListPage').then((m) => ({ default: m.PremisesListPage })))
+const AreasPage = lazy(() => import('./pages/admin/stock/AreasPage').then((m) => ({ default: m.AreasPage })))
+const ImportPage = lazy(() => import('./pages/admin/stock/ImportPage').then((m) => ({ default: m.ImportPage })))
+const StockPage = lazy(() => import('./pages/admin/stock/StockPage').then((m) => ({ default: m.StockPage })))
+const StockReportsPage = lazy(() => import('./pages/admin/stock/StockReportsPage').then((m) => ({ default: m.StockReportsPage })))
+const PropertyReportPage = lazy(() => import('./pages/admin/property/PropertyReportPage').then((m) => ({ default: m.PropertyReportPage })))
+const HousesPage = lazy(() => import('./pages/admin/HousesPage').then((m) => ({ default: m.HousesPage })))
+const LabelsPage = lazy(() => import('./pages/admin/LabelsPage').then((m) => ({ default: m.LabelsPage })))
+const FeedAdminPage = lazy(() => import('./pages/admin/FeedAdminPage').then((m) => ({ default: m.FeedAdminPage })))
+const PenaltiesPage = lazy(() => import('./pages/admin/PenaltiesPage').then((m) => ({ default: m.PenaltiesPage })))
+const PenaltyIssuePage = lazy(() => import('./pages/admin/PenaltyIssuePage').then((m) => ({ default: m.PenaltyIssuePage })))
+const PenaltyPage = lazy(() => import('./pages/admin/PenaltyPage').then((m) => ({ default: m.PenaltyPage })))
+const PenaltyPersonPage = lazy(() => import('./pages/admin/PenaltyPersonPage').then((m) => ({ default: m.PenaltyPersonPage })))
+const SimplePageEditor = lazy(() => import('./pages/admin/SimplePageEditor').then((m) => ({ default: m.SimplePageEditor })))
+const SimplePagePage = lazy(() => import('./pages/admin/SimplePagePage').then((m) => ({ default: m.SimplePagePage })))
+const SimplePagesPage = lazy(() => import('./pages/admin/SimplePagesPage').then((m) => ({ default: m.SimplePagesPage })))
+const SimplePagesSettings = lazy(() => import('./pages/admin/SimplePagesSettings').then((m) => ({ default: m.SimplePagesSettings })))
+const FeedPostEditor = lazy(() => import('./pages/admin/FeedPostEditor').then((m) => ({ default: m.FeedPostEditor })))
+const ModulesPage = lazy(() => import('./pages/admin/ModulesPage').then((m) => ({ default: m.ModulesPage })))
+const InstalledModulePage = lazy(() => import('./pages/admin/InstalledModulePage').then((m) => ({ default: m.InstalledModulePage })))
+const ServiceAccountsPage = lazy(() => import('./pages/admin/ServiceAccountsPage').then((m) => ({ default: m.ServiceAccountsPage })))
+const NotificationsPage = lazy(() => import('./pages/admin/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
+const BackupsPage = lazy(() => import('./pages/admin/BackupsPage').then((m) => ({ default: m.BackupsPage })))
+const PrivacyPage = lazy(() => import('./pages/admin/PrivacyPage').then((m) => ({ default: m.PrivacyPage })))
+const ProposalPage = lazy(() => import('./pages/admin/ProposalPage').then((m) => ({ default: m.ProposalPage })))
+const ProposalsPage = lazy(() => import('./pages/admin/ProposalsPage').then((m) => ({ default: m.ProposalsPage })))
+const MyPrivacyPage = lazy(() => import('./pages/cabinet/MyPrivacyPage').then((m) => ({ default: m.MyPrivacyPage })))
+const MyTokensPage = lazy(() => import('./pages/cabinet/MyTokensPage').then((m) => ({ default: m.MyTokensPage })))
+const OverviewPage = lazy(() => import('./pages/admin/OverviewPage').then((m) => ({ default: m.OverviewPage })))
+const SiteSection = lazy(() => import('./pages/admin/SiteSection').then((m) => ({ default: m.SiteSection })))
+const LanguagesPage = lazy(() => import('./pages/admin/LanguagesPage').then((m) => ({ default: m.LanguagesPage })))
+const DataPage = lazy(() => import('./pages/admin/DataPage').then((m) => ({ default: m.DataPage })))
+const DataItemPage = lazy(() => import('./pages/admin/DataItemPage').then((m) => ({ default: m.DataItemPage })))
+const PagePreviewPage = lazy(() => import('./pages/admin/PagePreviewPage').then((m) => ({ default: m.PagePreviewPage })))
+const StatusesPage = lazy(() => import('./pages/admin/StatusesPage').then((m) => ({ default: m.StatusesPage })))
+const UserCardPage = lazy(() => import('./pages/admin/UserCardPage').then((m) => ({ default: m.UserCardPage })))
+const UsersPage = lazy(() => import('./pages/admin/UsersPage').then((m) => ({ default: m.UsersPage })))
+const PollPage = lazy(() => import('./pages/admin/PollPage').then((m) => ({ default: m.PollPage })))
+const PollsAdminPage = lazy(() => import('./pages/admin/PollsAdminPage').then((m) => ({ default: m.PollsAdminPage })))
+const QuestionnairePage = lazy(() => import('./pages/admin/QuestionnairePage').then((m) => ({ default: m.QuestionnairePage })))
+const QuestionnairesAdminPage = lazy(() => import('./pages/admin/QuestionnairesAdminPage').then((m) => ({ default: m.QuestionnairesAdminPage })))
+const CabinetPollPage = lazy(() => import('./pages/cabinet/PollPage').then((m) => ({ default: m.PollPage })))
+const CabinetPollsPage = lazy(() => import('./pages/cabinet/PollsPage').then((m) => ({ default: m.PollsPage })))
+const CabinetQuestionnairePage = lazy(() => import('./pages/cabinet/questionnaires/QuestionnairePage').then((m) => ({ default: m.QuestionnairePage })))
+const CabinetQuestionnairesPage = lazy(() => import('./pages/cabinet/questionnaires/QuestionnairesPage').then((m) => ({ default: m.QuestionnairesPage })))
+const ProjectsPage = lazy(() => import('./pages/cabinet/projects/ProjectsPage').then((m) => ({ default: m.ProjectsPage })))
+const ProjectPage = lazy(() => import('./pages/cabinet/projects/ProjectPage').then((m) => ({ default: m.ProjectPage })))
+const ProjectManagePage = lazy(() => import('./pages/cabinet/projects/ProjectManagePage').then((m) => ({ default: m.ProjectManagePage })))
+const ProjectsAdminPage = lazy(() => import('./pages/admin/projects/ProjectsAdminPage').then((m) => ({ default: m.ProjectsAdminPage })))
+const ProjectAdminPage = lazy(() => import('./pages/admin/projects/ProjectAdminPage').then((m) => ({ default: m.ProjectAdminPage })))
+const ProjectsSettings = lazy(() => import('./pages/admin/projects/ProjectsSettings').then((m) => ({ default: m.ProjectsSettings })))
+const ProjectsSiteRoute = lazy(() => import('./pages/projects/PublicProjects').then((m) => ({ default: m.ProjectsSiteRoute })))
+const PublicProjectPage = lazy(() => import('./pages/projects/PublicProjects').then((m) => ({ default: m.PublicProjectPage })))
+
+const LoginLinkPage = lazy(() => import('./pages/LoginLinkPage').then((m) => ({ default: m.LoginLinkPage })))
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })))
+const OAuthAuthorizePage = lazy(() => import('./pages/OAuthAuthorizePage').then((m) => ({ default: m.OAuthAuthorizePage })))
+const RegisterPage = lazy(() => import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })))
+const SimplePageRoute = lazy(() => import('./pages/SimplePageRoute').then((m) => ({ default: m.SimplePageRoute })))
 
 export default function App() {
   return (
     <>
       <SiteLocale />
       <SessionWatcher />
+      <Suspense fallback={<BootScreen />}>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -171,6 +179,7 @@ export default function App() {
         <Route path="/:page" element={<SitePageRoute />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      </Suspense>
     </>
   )
 }
