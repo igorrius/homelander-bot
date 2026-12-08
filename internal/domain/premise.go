@@ -442,6 +442,8 @@ type PremiseRepo interface {
 	CountByHouse(ctx context.Context) (map[int64]map[PremiseType]int, error)
 	// MaxFloor returns the highest floor of each house's premises.
 	MaxFloor(ctx context.Context) (map[int64]int, error)
+	// MaxFloorByEntrance returns the highest floor of each entrance's premises.
+	MaxFloorByEntrance(ctx context.Context) (map[int64]int, error)
 	// AreaByHouse sums areas per house (0 = community premises).
 	AreaByHouse(ctx context.Context) (map[int64]AreaStats, error)
 	// LegacyUnit maps a poll unit key from before the upgrade ("h<house>a<n>") to its premise.

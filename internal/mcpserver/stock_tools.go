@@ -85,7 +85,7 @@ type (
 		Name      *string  `json:"name,omitempty" jsonschema:"required for a new house"`
 		Address   *string  `json:"address,omitempty"`
 		Kind      *string  `json:"kind,omitempty" jsonschema:"residential (default) or other"`
-		Floors    *int     `json:"floors,omitempty"`
+		Floors    *int     `json:"floors,omitempty" jsonschema:"the house's height; empty = its highest premise floor. Residents of an entrance see that entrance's own highest premise floor, so sections of different heights need nothing here"`
 		Latitude  *float64 `json:"latitude,omitempty"`
 		Longitude *float64 `json:"longitude,omitempty"`
 		Archived  *bool    `json:"archived,omitempty" jsonschema:"an archived house is hidden from registration"`
