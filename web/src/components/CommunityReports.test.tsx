@@ -18,7 +18,6 @@ const admin = (property = true) => ({ ...adminRoutes, 'GET /admin/modules': { bo
 
 const summary = (over: Partial<CommunitySummary> = {}): CommunitySummary => ({
   coverage: { apartments: true, premises: 219, covered: 15 },
-  register: { premises: 295, verified: 6, pending: 4, none: 285 },
   ...over,
 })
 
@@ -76,27 +75,19 @@ describe('The community reports', () => {
     await waitFor(() => expect(callsTo(calls, 'GET /admin/reports/register/svg')).toHaveLength(1))
   })
 
-  it('shows the counts on My home with each open PDF', async () => {
-    const { calls } = mockApi({ ...residentRoutes, 'GET /reports': { body: summary() }, 'GET /reports/coverage/pdf': { body: '%PDF' },
-      'GET /reports/register/pdf': { body: '%PDF' } })
+  it('shows the coverage on My home with its open PDF, never the ownership register', async () => {
+    const { calls } = mockApi({ ...residentRoutes, 'GET /reports': { body: summary() }, 'GET /reports/coverage/pdf': { body: '%PDF' } })
     const { user } = renderApp('/my')
     const block = await screen.findByTestId('community-numbers')
     expect(block).toHaveTextContent(uk.cabinet.numbers.title)
     expect(screen.getByTestId('community-coverage')).toHaveTextContent(uk.cabinet.numbers.coverage)
     expect(screen.getByTestId('community-coverage')).toHaveTextContent('з 219 · 7%')
-    expect(screen.getByTestId('community-register')).toHaveTextContent('Чекають перевірки: 4')
-    await user.click(screen.getByRole('button', { name: uk.reports.register.button }))
-    await waitFor(() => expect(saved).toEqual(['register-report-open.pdf']))
-    expect(callsTo(calls, 'GET /reports/register/pdf')[0].query.get('lang')).toBe('uk')
-    // Residents never get the admin's files.
-    expect(calls.some((c) => c.path.startsWith('/admin/'))).toBe(false)
-  })
-
-  it('shows only coverage on My home while Property is off', async () => {
-    mockApi({ ...residentRoutes, 'GET /reports': { body: summary({ register: null }) } })
-    renderApp('/my')
-    expect(await screen.findByTestId('community-coverage')).toBeInTheDocument()
     expect(screen.queryByTestId('community-register')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: uk.reports.register.button })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.reports.coverage.button }))
+    await waitFor(() => expect(saved).toEqual(['coverage-report-open.pdf']))
+    expect(callsTo(calls, 'GET /reports/coverage/pdf')[0].query.get('lang')).toBe('uk')
+    // Residents never get the admin's files.
+    expect(calls.some((c) => c.path.startsWith('/admin/'))).toBe(false)
   })
 })

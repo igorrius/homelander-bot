@@ -56,7 +56,8 @@ func (h handlerCtx) adminCommunityReport(w http.ResponseWriter, r *http.Request)
 	h.writeReport(w, r, rep, format, communityReportName(kind, level), audit)
 }
 
-// cabinetCommunityReport is a community report's open-level PDF for a resident.
+// cabinetCommunityReport is the coverage report's open-level PDF for a resident. The ownership register's report
+// is for admins only, in the admin panel.
 func (h handlerCtx) cabinetCommunityReport(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.cabinetUser(r); err != nil {
 		h.fail(w, err)
@@ -65,6 +66,10 @@ func (h handlerCtx) cabinetCommunityReport(w http.ResponseWriter, r *http.Reques
 	kind, err := domain.ParseCommunityKind(r.PathValue("kind"))
 	if err != nil {
 		h.fail(w, err)
+		return
+	}
+	if kind != domain.ReportCoverage {
+		h.fail(w, domain.ErrNotFound)
 		return
 	}
 	rep, err := h.api.CommunityReports.Build(r.Context(), kind, domain.ReportOpen, h.reportLocale(r))
@@ -81,15 +86,8 @@ type coverageCountsDTO struct {
 	Covered    int  `json:"covered"`
 }
 
-type registerCountsDTO struct {
-	Premises int `json:"premises"`
-	Verified int `json:"verified"`
-	Pending  int `json:"pending"`
-	None     int `json:"none"`
-}
-
-// communitySummary is the open level's counts of both reports, for the cabinet's My home; register is null while
-// Property is off.
+// communitySummary is the coverage report's open-level counts, for the cabinet's My home. Ownership counts are
+// not shown to residents: admins see them in the admin panel.
 func (h handlerCtx) communitySummary(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.cabinetUser(r); err != nil {
 		h.fail(w, err)
@@ -101,11 +99,7 @@ func (h handlerCtx) communitySummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := struct {
-		Coverage coverageCountsDTO  `json:"coverage"`
-		Register *registerCountsDTO `json:"register"`
+		Coverage coverageCountsDTO `json:"coverage"`
 	}{Coverage: coverageCountsDTO{s.Coverage.Apartments, s.Coverage.Premises, s.Coverage.Covered}}
-	if g := s.Register; g != nil {
-		out.Register = &registerCountsDTO{g.Premises, g.Verified, g.Pending, g.None}
-	}
 	WriteJSON(w, http.StatusOK, out)
 }

@@ -1,4 +1,4 @@
-import { Group, Paper, Progress, SimpleGrid, Stack, Tabs, Text, Title } from '@mantine/core'
+import { Group, Paper, Progress, Stack, Tabs, Text, Title } from '@mantine/core'
 import { IconBuildingCommunity, IconFileCertificate, IconUsersGroup } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
@@ -50,7 +50,7 @@ export function CommunityReportTabs({ register }: { register: boolean }) {
   )
 }
 
-function Share({ label, done, of, note, kind }: { label: string; done: number; of: number; note?: string; kind: CommunityReportKind }) {
+function Share({ label, done, of, kind }: { label: string; done: number; of: number; kind: CommunityReportKind }) {
   const { t, i18n } = useTranslation()
   const pct = of > 0 ? Math.round((done / of) * 100) : 0
   const n = (v: number) => v.toLocaleString(i18n.language === 'uk' ? 'uk-UA' : 'en-GB')
@@ -63,19 +63,19 @@ function Share({ label, done, of, note, kind }: { label: string; done: number; o
           <Text size="sm" c="dimmed">{t('cabinet.numbers.of', { of: n(of), pct })}</Text>
         </Group>
         <Progress value={pct} color="teal" size="sm" aria-label={label} />
-        {note && <Text size="xs" c="dimmed">{note}</Text>}
         <ReportPdfButton label={t(`reports.${kind}.button`)} path={(lang) => cabinetCommunityReportPath(kind, lang)} file={communityReportFile(kind, 'pdf', 'open')} />
       </Stack>
     </Paper>
   )
 }
 
-/** The cabinet's "Our community in numbers" on My home: the open level's counts with each report's PDF. */
+/** The cabinet's "Our community in numbers" on My home: who is in the system, with its open PDF. Ownership is
+ * not shown to residents: admins see it in the admin panel. */
 export function CommunityNumbers() {
   const { t } = useTranslation()
   const q = useCommunitySummary()
   if (!q.data) return null
-  const { coverage, register } = q.data
+  const { coverage } = q.data
   return (
     <Stack gap="sm" mt="lg" data-testid="community-numbers">
       <Group gap="xs">
@@ -83,14 +83,8 @@ export function CommunityNumbers() {
         <Title order={3} size="h5">{t('cabinet.numbers.title')}</Title>
       </Group>
       <Text size="sm" c="dimmed">{t('cabinet.numbers.hint')}</Text>
-      <SimpleGrid cols={{ base: 1, sm: register ? 2 : 1 }} spacing="sm">
-        <Share kind="coverage" label={t(coverage.apartments ? 'cabinet.numbers.coverage' : 'cabinet.numbers.coveragePremises')}
-          done={coverage.covered} of={coverage.premises} />
-        {register && (
-          <Share kind="register" label={t('cabinet.numbers.ownership')} done={register.verified} of={register.premises}
-            note={register.pending > 0 ? t('cabinet.numbers.pending', { count: register.pending }) : undefined} />
-        )}
-      </SimpleGrid>
+      <Share kind="coverage" label={t(coverage.apartments ? 'cabinet.numbers.coverage' : 'cabinet.numbers.coveragePremises')}
+        done={coverage.covered} of={coverage.premises} />
     </Stack>
   )
 }

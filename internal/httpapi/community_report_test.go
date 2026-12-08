@@ -67,21 +67,23 @@ func TestCommunityReportsRoles(t *testing.T) {
 	e, adm := adminEnv(t)
 	_, resident := pollUser(t, e, "+380501110001", 2, e.owner)
 	outsider := e.login(e.mkUser("+380501110002", func(u *domain.User) { u.IsResident = false }))
-	// Residents: the counts and the open PDF, never the admin routes.
+	// Residents: the coverage counts and its open PDF; the ownership register is for admins only.
 	r := e.do("GET", "/api/v1/reports", nil, resident, "")
 	if r.Code != 200 {
 		t.Fatalf("summary = %d %s", r.Code, r.Body)
 	}
 	cov := r.json()["coverage"].(map[string]any)
-	reg := r.json()["register"].(map[string]any)
-	if cov["premises"] != 10.0 || cov["covered"] != 1.0 || cov["apartments"] != true || reg["premises"] != 10.0 || reg["none"] != 10.0 {
+	if _, ok := r.json()["register"]; ok || cov["premises"] != 10.0 || cov["covered"] != 1.0 || cov["apartments"] != true {
 		t.Fatalf("summary = %s", r.Body)
 	}
+	if r := e.do("GET", "/api/v1/reports/coverage/pdf", nil, resident, ""); r.Code != 200 || !strings.HasPrefix(r.Body.String(), "%PDF") ||
+		!strings.Contains(r.Header().Get("Content-Disposition"), "coverage-report-open.pdf") {
+		t.Fatalf("resident coverage pdf = %d %s", r.Code, r.Header().Get("Content-Disposition"))
+	}
+	if r := e.do("GET", "/api/v1/reports/register/pdf", nil, resident, ""); r.Code != 404 {
+		t.Errorf("resident register pdf = %d", r.Code)
+	}
 	for _, kind := range []string{"register", "coverage"} {
-		if r := e.do("GET", "/api/v1/reports/"+kind+"/pdf", nil, resident, ""); r.Code != 200 || !strings.HasPrefix(r.Body.String(), "%PDF") ||
-			!strings.Contains(r.Header().Get("Content-Disposition"), kind+"-report-open.pdf") {
-			t.Fatalf("resident %s pdf = %d %s", kind, r.Code, r.Header().Get("Content-Disposition"))
-		}
 		for _, path := range []string{"/api/v1/admin/reports/" + kind + "/pdf?level=closed", "/api/v1/admin/reports/" + kind + "/svg"} {
 			if r := e.do("GET", path, nil, resident, ""); r.Code != 403 {
 				t.Errorf("resident %s = %d", path, r.Code)
@@ -128,8 +130,7 @@ func TestCommunityReportsPropertyOff(t *testing.T) {
 	if _, err := e.api.Modules.SetEnabled(ctx, domain.PropertyCode, false, domain.Actor{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range []struct{ path, tok string }{{"/api/v1/admin/reports/register/svg", adm}, {"/api/v1/admin/reports/register/pdf?level=closed", adm},
-		{"/api/v1/reports/register/pdf", resident}} {
+	for _, c := range []struct{ path, tok string }{{"/api/v1/admin/reports/register/svg", adm}, {"/api/v1/admin/reports/register/pdf?level=closed", adm}} {
 		if r := e.do("GET", c.path, nil, c.tok, ""); r.Code != 404 || r.json()["error"].(map[string]any)["code"] != "module_disabled" {
 			t.Errorf("%s = %d %s", c.path, r.Code, r.Body)
 		}
@@ -152,7 +153,7 @@ func TestCommunityReportsBusy(t *testing.T) {
 		e.rebuild()
 		tok := e.login(e.mkUser("+380500000099", admin))
 		_, in := pollUser(t, e, "+380501110001", 2, e.owner)
-		for _, p := range []struct{ path, tok string }{{"/api/v1/admin/reports/coverage/pdf?level=closed", tok}, {"/api/v1/reports/register/pdf", in}} {
+		for _, p := range []struct{ path, tok string }{{"/api/v1/admin/reports/coverage/pdf?level=closed", tok}, {"/api/v1/reports/coverage/pdf", in}} {
 			r := e.do("GET", p.path, nil, p.tok, "")
 			if r.Code != 503 || r.json()["error"].(map[string]any)["code"] != c.code {
 				t.Fatalf("%s = %d %s", p.path, r.Code, r.Body)
