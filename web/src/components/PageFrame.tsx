@@ -1,4 +1,4 @@
-import { Box, Button, Center, Loader, Progress, Stack, Text } from '@mantine/core'
+import { Box, Button, Center, Loader, Progress, Stack, Text, useComputedColorScheme } from '@mantine/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMe } from '../api/public'
@@ -141,6 +141,9 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
   const { t } = useTranslation()
   const ref = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(600)
+  // The page's prefers-color-scheme is the frame element's color-scheme: the viewer's light or dark from
+  // our menu (or their system), and it follows a switch live.
+  const scheme = useComputedColorScheme('light')
   // The language goes into the URL only when the frame (re)loads; later switches are posted.
   // A different viewer (logout, login, another user) gets a freshly loaded page: a page may keep what an
   // earlier homelander:data gave it, so the old viewer's residents data must not stay on screen.
@@ -333,7 +336,8 @@ export function PageFrame({ src, lang, title, pages, onNavigate, onFail, loading
         title={title}
         sandbox={PAGE_SANDBOX}
         onLoad={onLoad}
-        style={{ width: '100%', border: 0, height: fill ? '100%' : height, display: 'block', visibility: loading ? 'hidden' : 'visible' }}
+        style={{ width: '100%', border: 0, height: fill ? '100%' : height, display: 'block', visibility: loading ? 'hidden' : 'visible',
+          colorScheme: scheme }}
       />
     </Box>
   )

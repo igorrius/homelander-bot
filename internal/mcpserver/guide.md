@@ -279,6 +279,19 @@ instead of a reload. With one language there is no switcher and no message comes
 </script>
 ```
 
+### Light and dark
+
+Visitors pick light, dark or automatic in Homelander (automatic follows their system). Your page gets
+that choice as `prefers-color-scheme`, and it changes **live**, without a reload, whenever they or
+their system switch. So:
+
+- Put the dark colours in `@media (prefers-color-scheme: dark) { … }` (for example the values of your
+  CSS custom properties) and add `<meta name="color-scheme" content="light dark">`. That is all a page
+  needs.
+- Do not read the theme once in a script (`if (matchMedia('(prefers-color-scheme: dark)').matches) …`
+  at load): the page then stays in the old theme until it is reloaded. If a script needs the theme, keep
+  following it: `matchMedia('(prefers-color-scheme: dark)').addEventListener('change', …)`.
+
 ## 6. Several pages
 
 - Every `*.html` file in the root of a version is a page: `index.html` → `/`, `contacts.html` →
