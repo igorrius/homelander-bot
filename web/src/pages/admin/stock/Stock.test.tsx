@@ -8,6 +8,7 @@ import { callsTo, mockApi } from '../../../test/api'
 import { adminRoutes, adminUser, houses, premiseOf, resident } from '../../../test/fixtures'
 import { currentLocation, renderApp } from '../../../test/render'
 import { choose } from '../../../test/select'
+import { entranceLabel } from '../../../lib/premises'
 
 // House A: parking on −1, two apartments on floor 1, 1000 added by hand on floor 3, a migrated 99 without a floor.
 const noEntrances = { entranceFrom: null, entranceTo: null, exceptions: [] }
@@ -210,6 +211,15 @@ describe('Housing stock', () => {
     const view: StockView = { house: houses[1], rules: [], entrances: [tall, low],
       premises: [at(61, '9', 5, tall), at(62, '1', 1, low)] }
     mockApi({ ...routes, 'GET /admin/stock/2': { body: view } })
+    const whole = renderApp('/admin/stock/2')
+    const all = await screen.findByRole('grid', { name: uk.admin.stock.grid })
+    // In the whole house the low section offers "+" only one floor above its top.
+    const plus = (e: Entrance, floor: number) => within(all).queryByRole('button',
+      { name: i18n.t('admin.stock.addHereEntrance', { entrance: entranceLabel(i18n.t, e), floor }) })
+    expect(plus(low, 2)).toBeInTheDocument()
+    expect(plus(low, 5)).not.toBeInTheDocument()
+    expect(plus(tall, 5)).toBeInTheDocument()
+    whole.unmount()
     renderApp('/admin/stock/2?section=2')
     const grid = await screen.findByRole('grid', { name: uk.admin.stock.grid })
     expect(within(grid).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['Поверх 2', 'Поверх 1'])

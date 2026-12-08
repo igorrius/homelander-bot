@@ -154,6 +154,21 @@ export function FloorGrid({ house, premises, entrances = [], hasRules = false }:
     const row = rows.find((r) => r.floor <= floor) ?? rows[rows.length - 1]
     if (row) window.scrollBy({ top: row.top - barBottom(), behavior: 'instant' })
   }, [sectionParam])
+  // Each section's own top floor: in the whole-house view a lower section offers "+" only up to one
+  // floor above its top, not on every floor of the tallest one.
+  const tops = useMemo(() => {
+    const out = new Map<number | null, number>()
+    for (const p of premises) {
+      if (p.floor === null) continue
+      const id = p.entranceId ?? null
+      out.set(id, Math.max(out.get(id) ?? p.floor, p.floor))
+    }
+    return out
+  }, [premises])
+  const addsAt = (f: number, c: Column) => {
+    const top = tops.get(c.entrance?.id ?? null)
+    return top === undefined || f <= top + 1
+  }
   // Every column group is as wide as its fullest floor (and "+"), the same in the headers' row and
   // in each floor, so the headers line up with the floors although they scroll in a box of their own.
   const widths = useMemo(() => {
@@ -327,7 +342,7 @@ export function FloorGrid({ house, premises, entrances = [], hasRules = false }:
                     shown.map((c) => (
                       <div key={c.key} className={`${classes.cells} ${classes.group}`} role="gridcell" style={{ width: widths.get(c.key) }}>
                         {(byFloor.get(f) ?? []).filter((p) => p.entranceId === (c.entrance?.id ?? null)).map(cell)}
-                        {add(f, c)}
+                        {addsAt(f, c) && add(f, c)}
                       </div>
                     ))
                   ) : (

@@ -310,35 +310,39 @@ type GridPremise struct {
 
 // BuildGrid lays premises out as the admin floor grid does: one column group
 // per entrance by number (the premises with a floor but no entrance last),
-// every floor from the highest down to the lowest (the ground floor 0 only
-// when a premise is on it), premises left to right; premises without a floor
+// each entrance's floors from its highest down to its lowest (the ground
+// floor 0 only when one of its premises is on it), premises left to right; premises without a floor
 // go to NoFloor. legend lists the tones in order with their labels; counts are
 // filled in.
 func BuildGrid(title string, ps []GridPremise, legend []Legend) Grid {
 	g := Grid{Title: title, Legend: slices.Clone(legend)}
 	groups := map[int][]GridPremise{}
 	names := map[int]string{}
-	var withFloor []int
 	for _, p := range ps {
 		if p.Floor == nil {
 			g.NoFloor = append(g.NoFloor, GridCell{Number: p.Number, Tone: p.Tone})
 			continue
 		}
-		withFloor = append(withFloor, *p.Floor)
 		groups[p.Entrance] = append(groups[p.Entrance], p)
 		if p.EntranceName != "" {
 			names[p.Entrance] = p.EntranceName
 		}
 	}
 	sortCells(g.NoFloor)
-	var floors []int
-	if len(withFloor) > 0 {
-		low, high := slices.Min(withFloor), slices.Max(withFloor)
+	// Each entrance spans its own floors: sections of one house often differ
+	// in height, and a 20-floor section must not get the 27-floor one's rows.
+	floorsOf := func(ps []GridPremise) []int {
+		var at, floors []int
+		for _, p := range ps {
+			at = append(at, *p.Floor)
+		}
+		low, high := slices.Min(at), slices.Max(at)
 		for f := high; f >= low; f-- {
-			if f != 0 || slices.Contains(withFloor, 0) {
+			if f != 0 || slices.Contains(at, 0) {
 				floors = append(floors, f)
 			}
 		}
+		return floors
 	}
 	nums := make([]int, 0, len(groups))
 	for n := range groups {
@@ -356,7 +360,7 @@ func BuildGrid(title string, ps []GridPremise, legend []Legend) Grid {
 	})
 	for _, n := range nums {
 		e := GridEntrance{Name: names[n]}
-		for _, f := range floors {
+		for _, f := range floorsOf(groups[n]) {
 			row := GridFloor{Floor: f}
 			for _, p := range groups[n] {
 				if *p.Floor == f {

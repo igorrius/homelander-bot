@@ -26,15 +26,17 @@ func TestBuildGrid(t *testing.T) {
 	if len(g.Entrances) != 3 || g.Entrances[0].Name != "E1" || g.Entrances[1].Name != "E2" || g.Entrances[2].Name != "" {
 		t.Fatalf("entrances by number, none last: %+v", g.Entrances)
 	}
-	// Floors 3, 2, 1, -1: top-down, every floor between, no ground floor 0 since none is on it.
-	var floors []int
-	for _, f := range g.Entrances[0].Floors {
-		floors = append(floors, f.Floor)
+	// Each entrance spans its own floors, top-down: E1 only floor 1, E2 only floor 3, the rest only -1.
+	for i, want := range [][]int{{1}, {3}, {-1}} {
+		var floors []int
+		for _, f := range g.Entrances[i].Floors {
+			floors = append(floors, f.Floor)
+		}
+		if !equal(floors, want) {
+			t.Errorf("entrance %d floors %v, want %v", i, floors, want)
+		}
 	}
-	if want := []int{3, 2, 1, -1}; !equal(floors, want) {
-		t.Errorf("floors %v, want %v", floors, want)
-	}
-	if c := g.Entrances[0].Floors[2].Cells; len(c) != 2 || c[0].Number != "1" || c[1].Number != "2" {
+	if c := g.Entrances[0].Floors[0].Cells; len(c) != 2 || c[0].Number != "1" || c[1].Number != "2" {
 		t.Errorf("floor 1 of E1: %+v", c)
 	}
 	if c := g.Entrances[1].Floors[0].Cells; len(c) != 2 || c[0].Number != "9" || c[1].Number != "10" {
@@ -62,6 +64,24 @@ func TestBuildGridGroundFloor(t *testing.T) {
 	}
 	if want := []int{2, 1, 0}; !equal(floors, want) {
 		t.Errorf("floors %v, want %v", floors, want)
+	}
+}
+
+// Sections of one house differ in height: a low one gets no empty rows of the tall one, and
+// a gap inside a section (a technical floor) stays as an empty row.
+func TestBuildGridSectionHeights(t *testing.T) {
+	g := domain.BuildGrid("H", []domain.GridPremise{
+		{Number: "1", Floor: floor(1), Entrance: 1}, {Number: "2", Floor: floor(3), Entrance: 1},
+		{Number: "3", Floor: floor(1), Entrance: 2}, {Number: "4", Floor: floor(5), Entrance: 2},
+	}, nil)
+	for i, want := range [][]int{{3, 2, 1}, {5, 4, 3, 2, 1}} {
+		var floors []int
+		for _, f := range g.Entrances[i].Floors {
+			floors = append(floors, f.Floor)
+		}
+		if !equal(floors, want) {
+			t.Errorf("entrance %d floors %v, want %v", i, floors, want)
+		}
 	}
 }
 
