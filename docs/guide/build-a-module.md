@@ -212,7 +212,9 @@ change your mind (see [A removed module's data](modules.md#removed)).
 
 ## More ideas {#ideas}
 
-Each line is the start of a request; add when, where to post and what can go wrong.
+Each line is the start of a request; add when, where to post and what can go wrong. Fuller recipes,
+with a request to paste, what to check in the plan and how to set the module up, are in the
+[Module playbook](module-playbook.md).
 
 - **Meter readings.** "A meter in the basement sends its reading to a webhook every hour; keep a table
   of readings and post the month's total on the 1st." You then create a
