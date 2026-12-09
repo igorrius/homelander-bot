@@ -38,8 +38,12 @@ machine as small as a Raspberry Pi.
 ## Features
 
 - 🪪 **Verified residents.** People apply with phone and their apartment, found by its number; an
-  admin approves them and the bot links their Telegram account. Sign-in is a one-time code in
-  Telegram, no passwords.
+  admin approves them and the bot links their Telegram account. The form opens right inside Telegram,
+  with the phone already confirmed. Sign-in is a one-time code in Telegram, no passwords.
+- 🔐 **Personal data by consent.** Each purpose has its own consent text and a privacy policy made
+  for you. When a text changes, the bot sends people the new one with an "I agree" button, and the
+  admin overview shows who still has to agree. Residents see and download what the community keeps
+  about them.
 - 🏢 **Housing stock.** Every apartment, shop, parking place and storage room of every house, built
   from floor rules in minutes and corrected on a floor grid. Areas and rooms come from a spreadsheet
   with a preview before anything is saved; the site shows only counts and the total area.
@@ -51,6 +55,8 @@ machine as small as a Raspberry Pi.
 - 💬 **Chats and labels.** The bot tracks the groups, forums and topics it is in. Hang labels on
   them and on people, and send to a label, not to a chat ID: a message to a label reaches its chats,
   its topics and its people (privately). One label picker across the panel. New chats start muted.
+  Modules can let residents into a closed house group, give them member tags with their entrance or
+  apartment, and clean up join notices ([From registration to the group](docs/guide/resident-group.md)).
 - ⚖️ **Penalties and appeals.** `/warn`, `/mute 24h 3.1`, `/ban 7d`, `/purge 6` as a reply in the
   chat, citing the house rules by item number. The person gets a private notice and can appeal.
 - 📰 **Feed and pages.** Post news to chats by label, and pin important announcements (shutoffs,
@@ -78,7 +84,12 @@ machine as small as a Raspberry Pi.
   bot is a full channel: `/projects` and project cards, "I contributed" as a short dialog, and the
   team records contributions, adds expenses with receipt photos, closes stages with photos, posts the
   status and opens the collection right from Telegram.
-- 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
+- 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`. Your
+  own site (from a zip or written by an AI agent) sits under Homelander's header or takes the whole
+  window with a small sign-in widget; it loads in one response, switches pages without flashing,
+  follows light and dark, and can put a signed-in resident's own entrance first.
+- 🧭 **Admin overview.** Where the panel opens: what waits for an admin (applications, chats,
+  ownership checks, appeals, proposals, paused modules), setup warnings and the community at a glance.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data, set up the
   housing stock from photos and tables, run labels, chats, languages and settings, and make custom
   reports (slides, posters) from the reports' data. The agent writes drafts and makes safe changes;
@@ -91,7 +102,8 @@ machine as small as a Raspberry Pi.
   permissions an admin approved, and posts to the chats and people on the labels you choose. Devices
   send it data through its webhooks with a service account, it calls other systems' webhooks and
   devices on the building's own network that an admin lists, and residents' systems read its data
-  with their API tokens. See [Build a module with an AI agent](docs/guide/build-a-module.md).
+  with their API tokens. See [Build a module with an AI agent](docs/guide/build-a-module.md) and the
+  [module playbook](docs/guide/module-playbook.md) with recipes of modules communities have built.
 - 🛟 **Encrypted backups.** Daily, to disk, S3 or a Telegram group, with a key that never leaves
   your computer.
 - 📈 **Metrics.** A live dashboard in the panel, `/metrics` in the bot, a health summary for AI agents,

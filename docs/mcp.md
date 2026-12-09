@@ -7,7 +7,10 @@ writes **drafts of the site**: the home page `index.html` at `/` and more pages 
 pages) and publishes the whole site in the panel (**Admin → Site → Pages**). Every page an agent
 writes carries a visible "Powered by homelander-bot" link to the repository, and loads nothing from
 other sites (no CDNs, web fonts, analytics or outside images, which could set third-party cookies); a
-draft that breaks either rule is refused. A site you upload yourself as a zip is not checked.
+draft that breaks either rule is refused. Fonts and libraries the site needs are uploaded as files of
+the version. Pages get the visitor's light or dark choice live, and Homelander serves each page
+with its own stylesheets and scripts put inside it, minified, so the agent writes them readable
+(`page_guide` explains both). A site you upload yourself as a zip is not checked.
 
 By default the site's pages sit under Homelander's own header (with login, registration and the
 account menu). A site can instead take the **whole window**: its `homelander.json` says
