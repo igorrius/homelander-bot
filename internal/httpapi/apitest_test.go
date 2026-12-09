@@ -136,7 +136,8 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Store: docstore.New(t.TempDir()), Notifier: notifier, Feed: feed, BotURL: func() string { return "https://t.me/test_bot" }}
 	questionnaires := &domain.QuestionnaireService{R: r, Now: clock, Modules: modules, Region: "UA", Store: docstore.New(t.TempDir()),
 		Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://home.example"}
-	modules.Defs = []domain.ModuleDef{feed.Def(), simplePages.Def(), penalties.Def(), polls.Def(), questionnaires.Def(), property.Def(), projects.Def()}
+	// Most modules start off by default; the API tests want every one on.
+	modules.Defs = []domain.ModuleDef{on(feed.Def()), on(simplePages.Def()), on(penalties.Def()), on(polls.Def()), on(questionnaires.Def()), on(property.Def()), on(projects.Def())}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -339,3 +340,9 @@ func (e *apiEnv) login(u domain.User) string {
 func admin(u *domain.User) { u.IsAdmin = true }
 
 func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
+
+// on returns d turned on by default.
+func on(d domain.ModuleDef) domain.ModuleDef {
+	d.DefaultEnabled = true
+	return d
+}
