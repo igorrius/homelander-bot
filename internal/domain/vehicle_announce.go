@@ -28,12 +28,12 @@ func (s *VehicleService) announce(ctx context.Context, c VehicleCall, set Vehicl
 // announceText is the public text for the call's current state.
 func (s *VehicleService) announceText(loc string, c VehicleCall) string {
 	data := map[string]any{"Plate": "<b>" + esc(c.Plate) + "</b>"}
-	switch {
-	case c.State == CallAnswered:
+	switch c.State {
+	case CallAnswered:
 		return s.t(loc, "announce.answered", data)
-	case c.State == CallDeclined:
+	case CallDeclined:
 		return s.t(loc, "announce.declined", data)
-	case c.State == CallExpired:
+	case CallExpired:
 		return s.t(loc, "announce.expired", data)
 	}
 	lines := []string{s.t(loc, "announce.open", data)}
