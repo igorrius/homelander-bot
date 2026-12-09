@@ -213,6 +213,20 @@ controller kind and processors are kept with the personal data rules. What an ad
 
 See [who the controller is](guide/privacy.md#who-the-controller-is).
 
+### Vehicles and module defaults {#vehicles}
+
+The release with vehicles and "call the owner" adds tables and nothing else changes for a community that
+already exists. Nothing needs to be set. What an admin should know:
+
+- **Modules keep their state.** Every module that was on stays on, and Penalties stays off unless
+  you turned it on. Only a community installed from this release on starts with just Pages,
+  Penalties and Feed on.
+- **Vehicles are off.** To let residents register their cars and call an owner by plate, turn on
+  **Vehicles** under **Modules**, then check the limits and where an unanswered call goes on its
+  **Settings** tab. See [vehicles](guide/vehicles.md) and [limits and escalation](guide/vehicles.md#settings).
+- **Callers are not anonymous.** The owner sees the caller's name and premise; say so to residents
+  when you turn the module on.
+
 ## Checking that an image is genuine (optional)
 
 Each release image is signed in GitHub Actions without a stored key. With
