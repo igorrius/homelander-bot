@@ -24,8 +24,8 @@ const (
 	MaxVehiclesPerUser = 10
 )
 
-// Vehicle is a resident's car. Plate is as the person typed it; PlateNorm is its one form (package plate),
-// which every search and call matches.
+// Vehicle is a resident's car. A plate has one form (package plate), stored once and shown everywhere: "ка 1609-тв"
+// is KA1609TB. Plate and PlateNorm are the same; both stay for the API and the modules' events.
 type Vehicle struct {
 	ID        int64
 	UserID    int64
@@ -176,7 +176,7 @@ func (s *VehicleService) Add(ctx context.Context, userID int64, in VehicleInput,
 			return &ValidationError{Fields: map[string]string{"plate": "too_many_vehicles"}}
 		}
 		now := s.Now()
-		out = Vehicle{UserID: userID, Name: in.Name, Plate: in.Plate, PlateNorm: norm, CreatedAt: now, UpdatedAt: now}
+		out = Vehicle{UserID: userID, Name: in.Name, Plate: norm, PlateNorm: norm, CreatedAt: now, UpdatedAt: now}
 		if err := s.R.Vehicles.Create(ctx, &out); err != nil {
 			return takenPlate(err)
 		}
@@ -235,11 +235,11 @@ func (s *VehicleService) update(ctx context.Context, owner *int64, id int64, in 
 		if v.PlateNorm != norm {
 			details["plate_from"], details["plate"] = v.PlateNorm, norm
 		}
-		if v.Name == in.Name && v.Plate == in.Plate {
+		if v.Name == in.Name && v.PlateNorm == norm {
 			out = v
 			return nil
 		}
-		v.Name, v.Plate, v.PlateNorm, v.UpdatedAt = in.Name, in.Plate, norm, s.Now()
+		v.Name, v.Plate, v.PlateNorm, v.UpdatedAt = in.Name, norm, norm, s.Now()
 		if err := s.R.Vehicles.Update(ctx, v); err != nil {
 			return takenPlate(err)
 		}

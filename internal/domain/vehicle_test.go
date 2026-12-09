@@ -56,7 +56,7 @@ func TestVehicleModuleOffByDefault(t *testing.T) {
 func TestVehicleRegistry(t *testing.T) {
 	v := newVehEnv(t)
 	car := v.add(v.a, "  Blue   Skoda ", "аа 1234 вв")
-	if car.Name != "Blue Skoda" || car.Plate != "аа 1234 вв" || car.PlateNorm != "AA1234BB" {
+	if car.Name != "Blue Skoda" || car.Plate != "AA1234BB" || car.PlateNorm != "AA1234BB" {
 		t.Fatalf("car = %+v", car)
 	}
 	// The same plate typed another way is the same plate for its owner...

@@ -44,7 +44,7 @@ type VehicleCall struct {
 	ID           int64
 	CallerID     *int64 // nil: a module called, or the caller was deleted
 	CallerModule string // the module that called ("" for a person)
-	Plate        string // as the caller typed it
+	Plate        string // the same as PlateNorm
 	PlateNorm    string
 	Reason       string
 	Note         string
@@ -64,7 +64,7 @@ type CallTarget struct {
 	UserID     int64
 	VehicleID  *int64
 	CarName    string
-	CarPlate   string // as the owner registered it
+	CarPlate   string // the call's plate
 	Answer     string
 	AnsweredAt *time.Time
 }
@@ -247,7 +247,7 @@ func (s *VehicleService) place(ctx context.Context, by CallCaller, in CallInput,
 			return err
 		}
 		now := s.Now()
-		out = VehicleCall{Plate: in.Plate, PlateNorm: norm, Reason: in.Reason, Note: in.Note, State: CallOpen,
+		out = VehicleCall{Plate: norm, PlateNorm: norm, Reason: in.Reason, Note: in.Note, State: CallOpen,
 			CreatedAt: now, ExpiresAt: now.Add(time.Duration(set.CallMinutes) * time.Minute), Targets: targets}
 		if by.Module != "" {
 			out.CallerModule = by.Module

@@ -14,25 +14,26 @@ type Vehicles struct{ DB DB }
 
 var _ domain.VehicleRepo = Vehicles{}
 
-const vehicleCols = `v.id, v.user_id, v.name, v.plate, v.plate_norm, v.created_at, v.updated_at`
+const vehicleCols = `v.id, v.user_id, v.name, v.plate_norm, v.created_at, v.updated_at`
 
 func scanVehicle(s scanner, extra ...any) (domain.Vehicle, error) {
 	var (
 		v                domain.Vehicle
 		created, updated string
 	)
-	err := s.Scan(append([]any{&v.ID, &v.UserID, &v.Name, &v.Plate, &v.PlateNorm, &created, &updated}, extra...)...)
+	err := s.Scan(append([]any{&v.ID, &v.UserID, &v.Name, &v.PlateNorm, &created, &updated}, extra...)...)
 	if err != nil {
 		return domain.Vehicle{}, mapErr(err)
 	}
+	v.Plate = v.PlateNorm // a plate has one form since 1.13.1
 	v.CreatedAt, v.UpdatedAt = parseTime(created), parseTime(updated)
 	return v, nil
 }
 
 // Create inserts a car.
 func (r Vehicles) Create(ctx context.Context, v *domain.Vehicle) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO vehicles (user_id, name, plate, plate_norm, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, v.UserID, v.Name, v.Plate, v.PlateNorm, fmtTime(v.CreatedAt), fmtTime(v.UpdatedAt))
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO vehicles (user_id, name, plate_norm, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?)`, v.UserID, v.Name, v.PlateNorm, fmtTime(v.CreatedAt), fmtTime(v.UpdatedAt))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -47,8 +48,8 @@ func (r Vehicles) Get(ctx context.Context, id int64) (domain.Vehicle, error) {
 
 // Update changes a car's name and plate.
 func (r Vehicles) Update(ctx context.Context, v domain.Vehicle) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE vehicles SET name = ?, plate = ?, plate_norm = ?, updated_at = ? WHERE id = ?`,
-		v.Name, v.Plate, v.PlateNorm, fmtTime(v.UpdatedAt), v.ID)
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE vehicles SET name = ?, plate_norm = ?, updated_at = ? WHERE id = ?`,
+		v.Name, v.PlateNorm, fmtTime(v.UpdatedAt), v.ID)
 	return affectedOne(res, err)
 }
 

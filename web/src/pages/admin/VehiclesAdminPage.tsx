@@ -61,7 +61,7 @@ export function VehicleList({ userId }: { userId?: number }) {
               <Table.Tbody>
                 {list.data.items.map((v) => (
                   <Table.Tr key={v.id} data-testid={`admin-vehicle-${v.id}`}>
-                    <Table.Td><Code fw={700}>{v.plate}</Code></Table.Td>
+                    <Table.Td><Code fw={700} style={{ whiteSpace: 'nowrap' }}>{v.plate}</Code></Table.Td>
                     <Table.Td>{v.name}</Table.Td>
                     {!userId && (
                       <Table.Td>

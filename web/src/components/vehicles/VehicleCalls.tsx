@@ -23,7 +23,7 @@ export function IncomingCallCard({ c }: { c: IncomingCall }) {
       <Stack gap={6}>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Text fw={600}>
-            {t('vehicles.calls.incomingTitle')} <Code fw={700}>{c.carPlate}</Code>{c.carName && ` (${c.carName})`}
+            {t('vehicles.calls.incomingTitle')} <Code fw={700} style={{ whiteSpace: 'nowrap' }}>{c.carPlate}</Code>{c.carName && ` (${c.carName})`}
           </Text>
           <Text size="xs" c="dimmed" style={{ flex: 'none' }}>{formatDateTime(c.createdAt, i18n.language)}</Text>
         </Group>
@@ -66,7 +66,7 @@ export function OutgoingCallCard({ c }: { c: OutgoingCall }) {
     <Card withBorder data-testid={`outgoing-call-${c.id}`}>
       <Stack gap={6}>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <Text fw={600}>{t('vehicles.calls.outgoingTitle')} <Code fw={700}>{c.plate}</Code></Text>
+          <Text fw={600}>{t('vehicles.calls.outgoingTitle')} <Code fw={700} style={{ whiteSpace: 'nowrap' }}>{c.plate}</Code></Text>
           <Badge variant="light" color={s.color} style={{ flex: 'none' }}>{t(`vehicles.calls.status.${s.key}`)}</Badge>
         </Group>
         <Text size="sm" c="dimmed">

@@ -16,9 +16,10 @@ function VehicleCard({ v, onEdit }: { v: Vehicle; onEdit(): void }) {
   const remove = useRemoveMyVehicle()
   return (
     <Card withBorder data-testid={`vehicle-${v.id}`}>
-      <Group justify="space-between" wrap="nowrap" align="flex-start">
+      {/* On a narrow phone the buttons go under the plate; the plate itself never breaks. */}
+      <Group justify="space-between" align="flex-start" gap="xs">
         <Stack gap={2} style={{ minWidth: 0 }}>
-          <Code fz="lg" fw={700}>{v.plate}</Code>
+          <Code fz="lg" fw={700} style={{ whiteSpace: 'nowrap' }}>{v.plate}</Code>
           {v.name && <Text size="sm">{v.name}</Text>}
           {remove.error && <Text size="sm" c="red">{errorText(t, remove.error)}</Text>}
         </Stack>
