@@ -64,6 +64,25 @@ A group or forum that gets [important feed posts](guide/modules.md#important-pos
 with **Pin**, also needs **Pin messages**: the bot pins those copies and unpins them later. Without
 the right the copy is still sent, just not pinned.
 
+Modules ask for their own rights, and the admin installing one is told which:
+
+| Module permission | Right in the group |
+|---|---|
+| `messages.delete` (deletes join notices, for example) | **Delete messages** |
+| `members.admit` (lets residents into the group) | **Invite users via link**; for join requests also turn on **Approve new members** in the group's invite settings |
+| `messages.tag` (member tags such as "2 / 45 / O") | **Manage tags** |
+
+The whole path from registration to a tagged member of the group is in
+[From registration to the group](guide/resident-group.md).
+
+### Guard Mode in BotFather {#guard-mode}
+
+BotFather has a **Guard Mode** switch: "allows the bot to gate group joins through a custom mini app
+and approve, reject, or queue each request". Leave it **off**. Homelander does not answer these
+requests yet: a guard bot has to answer each join request within 10 seconds, and a request it does
+not answer is not decided the usual way. Homelander lets residents in with ordinary join requests
+and invite links, which need no BotFather setting.
+
 ## 4. Check that it works
 
 1. As an admin of the system, add the bot to a test group. It appears in **Chats** as **accepted**
