@@ -22,6 +22,8 @@ again without being asked for the phone or getting a new code.
 
 On a wide screen the sections are in a sidebar, on a phone in a bottom bar: **My home** and the
 sections of modules that are on (**News** from the feed, **Polls**, **Projects**).
+When a phone screen can't fit them all, the first ones stay on the bar and the rest, with the
+link back to the site, are under **More**.
 
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-dark.webp){.shot .phone .dark-only}
