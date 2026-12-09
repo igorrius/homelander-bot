@@ -42,3 +42,16 @@ func TestValid(t *testing.T) {
 		}
 	}
 }
+
+func TestDisplay(t *testing.T) {
+	for in, want := range map[string]string{
+		"ка1609тв":       "КА1609ТВ",
+		" aa  1234-bb ":  "AA 1234-BB",
+		"m\u00fc ab 12": "MÜ AB 12",
+		"ＡＢ１２":           "AB12", // full-width digits and letters (NFKC)
+	} {
+		if got := Display(in); got != want {
+			t.Errorf("Display(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

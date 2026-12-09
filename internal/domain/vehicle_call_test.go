@@ -104,7 +104,7 @@ func TestVehicleCallReachesEveryOwner(t *testing.T) {
 	}
 	_, ins, err := c.svc.MyCallViews(ctx, c.b.ID)
 	if err != nil || len(ins) != 1 || ins[0].Caller == nil || ins[0].Caller.Name != "Ivan Bondar" || ins[0].Caller.Phone != "" ||
-		len(ins[0].Answers) != 4 || ins[0].Target.CarPlate != "aa1234bb" {
+		len(ins[0].Answers) != 4 || ins[0].Target.CarPlate != "AA1234BB" {
 		t.Fatalf("owner's view = %+v, %v", ins, err)
 	}
 }

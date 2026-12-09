@@ -167,7 +167,7 @@ func escalationOrigin(id int64) string { return "vcalle:" + strconv.FormatInt(id
 
 // cleanCall checks a call's input.
 func cleanCall(in CallInput) (CallInput, string, error) {
-	in.Plate = strings.Join(strings.Fields(in.Plate), " ")
+	in.Plate = plate.Display(in.Plate)
 	in.Note = strings.TrimSpace(in.Note)
 	v := validation{}
 	norm := plate.Normalize(in.Plate)

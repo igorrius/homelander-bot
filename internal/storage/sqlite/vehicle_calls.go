@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/plate"
 )
 
 // VehicleCalls implements domain.VehicleCallRepo.
@@ -28,6 +29,7 @@ func scanCall(s scanner) (domain.VehicleCall, error) {
 		&answered, &escalated, &created, &expires); err != nil {
 		return domain.VehicleCall{}, mapErr(err)
 	}
+	c.Plate = plate.Display(c.Plate) // calls made before 1.13.1 kept the case they were typed in
 	c.CallerID, c.AnsweredBy = intPtr(caller), intPtr(by)
 	c.AnsweredAt, c.EscalatedAt = parseTimePtr(answered), parseTimePtr(escalated)
 	c.CreatedAt, c.ExpiresAt = parseTime(created), parseTime(expires)
@@ -82,6 +84,7 @@ func (r VehicleCalls) targets(ctx context.Context, ids []int64) (map[int64][]dom
 		if err := rows.Scan(&t.CallID, &t.UserID, &v, &t.CarName, &t.CarPlate, &t.Answer, &at); err != nil {
 			return nil, mapErr(err)
 		}
+		t.CarPlate = plate.Display(t.CarPlate)
 		t.VehicleID, t.AnsweredAt = intPtr(v), parseTimePtr(at)
 		out[t.CallID] = append(out[t.CallID], t)
 	}

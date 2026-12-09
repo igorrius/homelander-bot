@@ -7,7 +7,7 @@ off by default; turn it on in **Settings → Modules**.
 
 ## Plates {#plates}
 
-A plate is shown as the resident typed it, and it is also kept in one form that every search
+A plate is shown as the resident typed it, in capital letters (`ка 1609-тв` shows as `КА 1609-ТВ`), and it is also kept in one form that every search
 matches. That form doesn't depend on a country's format. It only removes what differs when two
 people type the same plate:
 

@@ -125,7 +125,7 @@ func (s *VehicleService) audit(ctx context.Context, a Actor, action string, id i
 // clean checks a car's input and returns it trimmed, with the plate's normalised form.
 func cleanVehicle(in VehicleInput) (VehicleInput, string, error) {
 	in.Name = strings.Join(strings.Fields(in.Name), " ")
-	in.Plate = strings.Join(strings.Fields(in.Plate), " ")
+	in.Plate = plate.Display(in.Plate)
 	v := validation{}
 	norm := plate.Normalize(in.Plate)
 	switch {

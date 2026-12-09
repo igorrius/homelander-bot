@@ -22,6 +22,7 @@ func scanVehicle(s scanner, extra ...any) (domain.Vehicle, error) {
 		created, updated string
 	)
 	err := s.Scan(append([]any{&v.ID, &v.UserID, &v.Name, &v.Plate, &v.PlateNorm, &created, &updated}, extra...)...)
+	v.Plate = plate.Display(v.Plate) // cars saved before 1.13.1 kept the case they were typed in
 	if err != nil {
 		return domain.Vehicle{}, mapErr(err)
 	}
