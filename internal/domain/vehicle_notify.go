@@ -114,7 +114,7 @@ func (s *VehicleService) whoText(ctx context.Context, loc string, userID int64, 
 func (s *VehicleService) callerText(ctx context.Context, loc string, c VehicleCall, phone bool) (string, error) {
 	if c.CallerID == nil {
 		if c.CallerModule != "" {
-			return c.CallerModule, nil
+			return s.moduleCaller(ctx, c.CallerModule, loc), nil
 		}
 		return s.t(loc, "unknownCaller", nil), nil
 	}
@@ -278,6 +278,8 @@ func (s *VehicleService) escalate(ctx context.Context, c VehicleCall, why string
 		if err := s.R.VehicleCalls.Update(ctx, c); err != nil {
 			return err
 		}
+		// Modules hear it even when nobody is told: one may handle such calls itself.
+		s.callEvent(ctx, c, "escalated", nil)
 	}
 	set, err := s.Settings(ctx)
 	if err != nil {

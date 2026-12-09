@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"net/http"
 	"strconv"
 	"time"
@@ -25,6 +26,7 @@ func registerVehicleCallsAdmin(h handlerCtx, routes map[string]http.HandlerFunc)
 		return
 	}
 	routes["GET /api/v1/admin/vehicle-calls"] = h.listVehicleCalls
+	routes["GET /api/v1/admin/vehicles/export.csv"] = h.exportVehicles
 	routes["GET /api/v1/admin/vehicles/settings"] = h.vehicleSettings
 	routes["PUT /api/v1/admin/vehicles/settings"] = h.saveVehicleSettings
 }
@@ -75,6 +77,7 @@ type incomingCallDTO struct {
 	CarPlate string         `json:"carPlate"`
 	MyAnswer string         `json:"myAnswer"`
 	Caller   *callPersonDTO `json:"caller"`
+	Module   string         `json:"module,omitempty"`
 	Answers  []string       `json:"answers"`
 }
 
@@ -97,7 +100,7 @@ func (h handlerCtx) myVehicleCalls(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, in := range ins {
 		out.Incoming = append(out.Incoming, incomingCallDTO{callDTO: toCall(in.Call), CarName: in.Target.CarName, CarPlate: in.Target.CarPlate,
-			MyAnswer: in.Target.Answer, Caller: toCallPerson(in.Caller), Answers: in.Answers})
+			MyAnswer: in.Target.Answer, Caller: toCallPerson(in.Caller), Module: in.Module, Answers: in.Answers})
 	}
 	WriteJSON(w, http.StatusOK, out)
 }
@@ -149,6 +152,7 @@ func (h handlerCtx) answerVehicleCall(w http.ResponseWriter, r *http.Request) {
 type adminCallDTO struct {
 	callDTO
 	Caller *callPersonDTO   `json:"caller"`
+	Module string           `json:"module,omitempty"`
 	Owners []adminCallOwner `json:"owners"`
 }
 
@@ -199,7 +203,7 @@ func (h handlerCtx) listVehicleCalls(w http.ResponseWriter, r *http.Request) {
 	}
 	out := adminCallPageDTO{Items: make([]adminCallDTO, 0, len(calls)), Total: total}
 	for _, c := range calls {
-		item := adminCallDTO{callDTO: toCall(c.Call), Caller: toCallPerson(c.Caller), Owners: make([]adminCallOwner, 0, len(c.Owners))}
+		item := adminCallDTO{callDTO: toCall(c.Call), Caller: toCallPerson(c.Caller), Module: c.Module, Owners: make([]adminCallOwner, 0, len(c.Owners))}
 		for _, p := range c.Owners {
 			item.Owners = append(item.Owners, adminCallOwner{callPersonDTO: *toCallPerson(&p), Answer: c.Answers[p.ID]})
 		}
@@ -229,4 +233,17 @@ func (h handlerCtx) saveVehicleSettings(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	WriteJSON(w, http.StatusOK, st)
+}
+
+// exportVehicles downloads the register as CSV in ?lang (uk: semicolons).
+func (h handlerCtx) exportVehicles(w http.ResponseWriter, r *http.Request) {
+	var buf bytes.Buffer
+	if err := h.api.Vehicles.ExportRegister(r.Context(), &buf, r.URL.Query().Get("lang"), h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="vehicles.csv"`)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(buf.Bytes())
 }

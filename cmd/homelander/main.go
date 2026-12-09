@@ -230,6 +230,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	moduleRuntime.Bus = events
 	questionnaires.Events = moduleRuntime.OnCoreEvent
 	users.Events = moduleRuntime.OnCoreEvent
+	vehicles.Events, moduleRuntime.Vehicles = moduleRuntime.OnCoreEvent, vehicles
 	bus.Subscribe(events, "ext-events", extEvents.Publish)
 	packs, err := privacy.Builtin()
 	if err != nil {
@@ -426,7 +427,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports,
 		Questionnaires: questionnaires, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Modules: modules, Runtime: moduleRuntime,
-		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
+		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
 		Health: tel, Meter: tel.Meter("homelander/mcp")}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))

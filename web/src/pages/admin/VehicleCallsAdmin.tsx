@@ -43,7 +43,7 @@ export function VehicleCallLog() {
                   <Table.Td><Code fw={700}>{c.plate}</Code></Table.Td>
                   <Table.Td>
                     {c.caller ? <Anchor component={Link} to={`/admin/users/${c.caller.id}`}>{c.caller.name || `#${c.caller.id}`}</Anchor>
-                      : t('vehicles.calls.unknown')}
+                      : (c.module || t('vehicles.calls.unknown'))}
                     {c.caller?.premises && <Text size="xs" c="dimmed">{c.caller.premises}</Text>}
                   </Table.Td>
                   <Table.Td>

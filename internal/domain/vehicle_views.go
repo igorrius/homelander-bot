@@ -31,6 +31,8 @@ type IncomingCall struct {
 	Call   VehicleCall
 	Target CallTarget
 	Caller *CallPerson // nil when a module called or the caller was deleted
+	// Module is the name of the module that called, in the person's language ("" for a person).
+	Module string
 	// Answers are what the person may still press.
 	Answers []string
 }
@@ -38,6 +40,7 @@ type IncomingCall struct {
 // AdminCall is a call in the admins' log.
 type AdminCall struct {
 	Call    VehicleCall
+	Module  string // the name of the module that called, if one did
 	Caller  *CallPerson
 	Owners  []CallPerson
 	Answers map[int64]string // each owner's answer
@@ -103,6 +106,9 @@ func (s *VehicleService) MyCallViews(ctx context.Context, userID int64) ([]Outgo
 	for _, c := range incoming {
 		t, _ := c.Target(userID)
 		in := IncomingCall{Call: c, Target: t, Answers: answersLeft(c, t, now)}
+		if c.CallerModule != "" {
+			in.Module = s.moduleCaller(ctx, c.CallerModule, loc)
+		}
 		if c.CallerID != nil {
 			p, err := s.callPerson(ctx, loc, *c.CallerID, false)
 			if err != nil {
@@ -125,6 +131,9 @@ func (s *VehicleService) AdminCalls(ctx context.Context, adminID int64, q CallQu
 	out := make([]AdminCall, 0, len(calls))
 	for _, c := range calls {
 		a := AdminCall{Call: c, Owners: []CallPerson{}, Answers: map[int64]string{}}
+		if c.CallerModule != "" {
+			a.Module = s.moduleCaller(ctx, c.CallerModule, loc)
+		}
 		if c.CallerID != nil {
 			if a.Caller, err = s.callPerson(ctx, loc, *c.CallerID, false); err != nil {
 				return nil, 0, err

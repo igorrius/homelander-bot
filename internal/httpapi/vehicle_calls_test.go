@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -88,5 +89,14 @@ func TestVehicleCallsHTTP(t *testing.T) {
 	set["escalateTo"], set["callsPerHour"] = "none", 3
 	if r := e.do("PUT", "/api/v1/admin/vehicles/settings", set, tok, ""); r.Code != 200 || r.json()["callsPerHour"].(float64) != 3 {
 		t.Fatalf("save = %d %s", r.Code, r.Body)
+	}
+
+	// The register as CSV: admins only, no phones, audited.
+	if r := e.do("GET", "/api/v1/admin/vehicles/export.csv", nil, o, ""); r.Code != 403 {
+		t.Fatalf("resident export = %d", r.Code)
+	}
+	r = e.do("GET", "/api/v1/admin/vehicles/export.csv?lang=en", nil, tok, "")
+	if body := r.Body.String(); r.Code != 200 || !strings.Contains(body, "aa 1234 bb,AA1234BB,,Olena Koval") || strings.Contains(body, owner.Phone) {
+		t.Fatalf("export = %d %q", r.Code, body)
 	}
 }

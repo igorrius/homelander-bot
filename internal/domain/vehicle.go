@@ -71,6 +71,8 @@ type VehicleRepo interface {
 	// List returns a page of cars with their owners, newest first, and how many match.
 	List(ctx context.Context, q VehicleQuery) ([]VehicleRow, int, error)
 	Count(ctx context.Context) (int, error)
+	// Owners counts the people who registered a car and the distinct plates.
+	Owners(ctx context.Context) (people, plates int, err error)
 }
 
 // VehicleTarget is the audit target of a car.
@@ -96,6 +98,9 @@ type VehicleService struct {
 	DefaultLocale func(ctx context.Context) string
 	// Messengers answer the bot's dialog at once.
 	Messengers Messengers
+	// Events hands the core events about cars and calls (bus:vehicle.*) to the modules once the transaction is
+	// done; nil: none.
+	Events func(ctx context.Context, topic string, payload map[string]any)
 	// dialogs are the bot's "call the owner" dialogs in progress, by messenger account.
 	dialogs dialogs
 }
@@ -175,6 +180,7 @@ func (s *VehicleService) Add(ctx context.Context, userID int64, in VehicleInput,
 		if err := s.R.Vehicles.Create(ctx, &out); err != nil {
 			return takenPlate(err)
 		}
+		s.carEvent(ctx, VehicleAddedTopic, out)
 		return s.audit(ctx, a, ActVehicleAdded, out.ID, map[string]any{"user_id": userID, "plate": norm})
 	})
 	return out, err
@@ -238,6 +244,7 @@ func (s *VehicleService) update(ctx context.Context, owner *int64, id int64, in 
 			return takenPlate(err)
 		}
 		out = v
+		s.carEvent(ctx, VehicleChangedTopic, v)
 		return s.audit(ctx, a, ActVehicleChanged, id, details)
 	})
 	return out, err
@@ -258,6 +265,7 @@ func (s *VehicleService) remove(ctx context.Context, owner *int64, id int64, a A
 		if err := s.R.Vehicles.Delete(ctx, id); err != nil {
 			return err
 		}
+		s.carEvent(ctx, VehicleRemovedTopic, v)
 		return s.audit(ctx, a, ActVehicleRemoved, id, map[string]any{"user_id": v.UserID, "plate": v.PlateNorm})
 	})
 }

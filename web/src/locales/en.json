@@ -2197,7 +2197,9 @@
           "send": "to the chats an admin chooses",
           "delete": "deletes messages in the house groups",
           "admit": "lets people into the house groups: approves join requests and sends invite links",
-          "tag": "gives group members tags from their premise and status"
+          "tag": "gives group members tags from their premise and status",
+          "vehicles_read": "Look up car plates (owners and premises) and hear when cars are added, changed, removed or called",
+          "vehicles_call": "Call a car's owners on its own behalf"
         },
         "skipped": "… unchanged lines: {{count}}"
       },
@@ -2434,7 +2436,8 @@
         "escalateAfterMinutesHint": "If no owner answered by then.",
         "saved": "Saved",
         "save": "Save"
-      }
+      },
+      "export": "Download CSV"
     }
   },
   "notFound": {
@@ -2891,7 +2894,9 @@
         "call_answered": "Call answered",
         "phone_shared": "Phone sent to caller",
         "call_spam": "Call marked spam",
-        "call_escalated": "Call passed to admins"
+        "call_escalated": "Call passed to admins",
+        "lookup": "A module looked up a plate",
+        "exported": "Car register downloaded"
       }
     }
   },

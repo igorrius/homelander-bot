@@ -1,6 +1,6 @@
 import { Alert, Anchor, Button, Card, CloseButton, Code, Group, Loader, Modal, Pagination, Stack, Table, Tabs, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { IconCar, IconPencil, IconPhoneCall, IconSearch, IconSettings } from '@tabler/icons-react'
+import { IconCar, IconDownload, IconPencil, IconPhoneCall, IconSearch, IconSettings } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -30,9 +30,13 @@ export function VehicleList({ userId }: { userId?: number }) {
   return (
     <Stack>
       {!userId && (
-        <TextInput leftSection={<IconSearch size={16} />} placeholder={t('admin.vehicles.search')} value={typed} maw={420}
-          onChange={(e) => { setTyped(e.currentTarget.value); setPage(1) }}
-          rightSection={typed && <CloseButton size="sm" aria-label={t('common.close')} onClick={() => setTyped('')} />} />
+        <Group justify="space-between" wrap="wrap">
+          <TextInput leftSection={<IconSearch size={16} />} placeholder={t('admin.vehicles.search')} value={typed} maw={420} style={{ flex: 1 }}
+            onChange={(e) => { setTyped(e.currentTarget.value); setPage(1) }}
+            rightSection={typed && <CloseButton size="sm" aria-label={t('common.close')} onClick={() => setTyped('')} />} />
+          <Button component="a" href={`/api/v1/admin/vehicles/export.csv?lang=${i18n.language}`} download variant="light"
+            leftSection={<IconDownload size={16} />}>{t('admin.vehicles.export')}</Button>
+        </Group>
       )}
       {list.isPending && <Loader />}
       {list.isError && <Alert color="red">{errorText(t, list.error)}</Alert>}

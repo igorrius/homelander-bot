@@ -16,6 +16,7 @@ your languages and with your settings, and you change whatever does not fit.
 | [States from the building's systems](#telemetry) | a webhook, tables, a value for the site | Power inputs, lifts, pumps, meters |
 | [Member tags from residency](#member-tags) | `group.message`, member tags | Seeing who is who in a big group |
 | [Let residents into a closed group](#closed-group) | join requests, invite links | A residents-only group |
+| [Call the owner from a plate camera](#plate-camera) | a webhook, `vehicles.call` | A car standing in the way of the gate |
 | [Weather forecast](build-a-module.md#steps) | a schedule, `http.fetch`, warnings | Morning forecast, frost and wind warnings |
 
 ## Clean up join and leave notices {#join-cleaner}
@@ -298,6 +299,64 @@ export function on_event(e) {
 never a name or phone. The invite is written by Homelander itself, in the person's language, and works
 for one person for 7 days. A person not registered in Homelander waits for the group's admins, as
 before.
+
+## Call the owner from a plate camera {#plate-camera}
+
+::: info Needs a recent version
+This recipe uses the manifest's `vehicles` and `vehicles.call`, which `module_guide` lists from the
+version that added them, and the built-in [Vehicles](vehicles.md) module turned on.
+:::
+
+**Problem.** A car keeps standing in front of the gate or the garbage truck's way. The yard has a
+camera that reads plates (or a guard's app), and neighbours want the owner to hear about it at once
+without anyone typing the plate by hand.
+
+**Ask your agent:**
+
+```text
+Build a Homelander module that calls a car's owner when
+the gate camera sees it standing in the way.
+- One webhook "plate": {plate, at?, place?}. The camera
+  sends it when a car has stood in the zone for a while.
+- Call the owners with vehicles.call(plate, "blocking",
+  place) — the place goes into the note.
+- Don't call the same plate again for 30 minutes (keep
+  it in kv); the core's limits apply too.
+- An unknown plate: count it, don't call anyone.
+- Keep a small table of the last calls (plate_norm, at,
+  result) for admins only.
+Read module_guide first and show me the plan.
+```
+
+**The plan should say:**
+
+- manifest: `"vehicles": {"call": true}` (add `"read": true` only if it also listens to
+  `bus:vehicle.call` to log answers);
+- events: `install`, `webhook:plate` (and `bus:vehicle.call` with `read`);
+- a webhook `plate` with a schema (`{"plate": "string", "at": "time?", "place": "string?"}`), a
+  description and an example;
+- data: a table `<code>.calls` visible to admins only; `kv` for the 30-minute pause per plate;
+- no messages of its own: the core writes to the owners and to the admins.
+
+**What makes it work well:**
+
+- **The core does the calling.** Owners get the usual call with **I'm coming**, **Send my phone
+  number**, **Can't come soon** and **Spam**, and see the module's name as who calls. The module never
+  learns who they are.
+- **Normalise before you remember.** Keep the pause under `vehicles.normalize(plate).plate_norm`, so
+  `AA 1234 BB` and `aa-1234-bb` from two cameras are one car.
+- **Soft results.** `vehicles.call` returns `{called: false, reason: "not_registered" | "limited"}`
+  instead of throwing: count those in a metric, don't retry them.
+- **Test without bothering anyone.** In `module_test` nothing is sent; the result says how many owners
+  it would reach. In shadow mode the log says what would have happened.
+
+**Set it up.** Turn the Vehicles module on and let residents register their cars. Install the module,
+turn shadow mode off when the log looks right, create a [service account](modules.md#service-accounts)
+for the camera's webhook and give its token to whoever set the camera up.
+
+**Watch out.** The community's call limits (Vehicles → Settings) count the module's calls together: a
+noisy camera hits them and gets `limited`. Escalations still go to the admins or a label's people as
+for residents' calls.
 
 ## Patterns that come up in every module {#patterns}
 

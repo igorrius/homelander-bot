@@ -78,6 +78,11 @@ machine as small as a Raspberry Pi.
   bot is a full channel: `/projects` and project cards, "I contributed" as a short dialog, and the
   team records contributions, adds expenses with receipt photos, closes stages with photos, posts the
   status and opens the collection right from Telegram.
+- 🚗 **Cars and "call the owner".** Residents register their cars in the cabinet; a car blocks the
+  way out, and anyone types its plate (`/car` in the bot or the cabinet) to reach every owner at once.
+  Owners answer **I'm coming** or send their phone, only to that caller; nobody answered, and the
+  admins hear. Plates match however they are typed, in any country's format. A plate camera module can
+  call owners too.
 - 🏠 **Site and resident cabinet.** A public home page and an installable cabinet (PWA) at `/my`.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data, set up the
   housing stock from photos and tables, run labels, chats, languages and settings, and make custom
