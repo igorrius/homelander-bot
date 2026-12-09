@@ -141,6 +141,7 @@ const (
 	ActVehiclePhoneShared = "vehicles.phone_shared"
 	ActVehicleCallSpam    = "vehicles.call_spam"
 	ActVehicleEscalated   = "vehicles.call_escalated"
+	ActVehicleAnnounced   = "vehicles.call_announced"
 )
 
 // Call refusals: the caller sees them as field errors on the plate.
@@ -400,6 +401,9 @@ func (s *VehicleService) afterAnswer(ctx context.Context, c VehicleCall, t CallT
 	if err := s.refreshOwnerMessages(ctx, c); err != nil {
 		return err
 	}
+	if err := s.refreshAnnouncements(ctx, c); err != nil {
+		return err
+	}
 	if t.Answer == AnswerCant || t.Answer == AnswerSpam {
 		return s.escalate(ctx, c, t.Answer)
 	}
@@ -476,7 +480,10 @@ func (s *VehicleService) expire(ctx context.Context, c VehicleCall) error {
 			return err
 		}
 	}
-	return s.refreshOwnerMessages(ctx, c)
+	if err := s.refreshOwnerMessages(ctx, c); err != nil {
+		return err
+	}
+	return s.refreshAnnouncements(ctx, c)
 }
 
 // VehicleCallTimer escalates and ends calls on time.

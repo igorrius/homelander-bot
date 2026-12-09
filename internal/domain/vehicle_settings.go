@@ -24,6 +24,10 @@ type VehicleSettings struct {
 	EscalateTo           string `json:"escalateTo"`
 	EscalateLabelID      int64  `json:"escalateLabelId"`
 	EscalateAfterMinutes int    `json:"escalateAfterMinutes"`
+	// AnnounceLabelID, when set, posts a call nobody answered in EscalateAfterMinutes to the label's chats and
+	// forum topics (and its people) with a public text: the plate and the reason, no names or phones. It is
+	// separate from EscalateTo: a community may tell only a group, only the admins, both or nobody.
+	AnnounceLabelID int64 `json:"announceLabelId"`
 	// CallMinutes is how long a call may be answered.
 	CallMinutes int `json:"callMinutes"`
 }
@@ -42,6 +46,7 @@ func (s *VehicleService) Settings(ctx context.Context) (VehicleSettings, error) 
 		CallsPerHour, CallsPerDay, SamePlateMinutes *int
 		EscalateTo                                  string
 		EscalateLabelID                             int64
+		AnnounceLabelID                             int64
 		EscalateAfterMinutes, CallMinutes           *int
 	}
 	_ = json.Unmarshal(v.Settings, &raw)
@@ -61,6 +66,13 @@ func (s *VehicleService) Settings(ctx context.Context) (VehicleSettings, error) 
 	case EscalateToLabel:
 		if _, err := s.R.Labels.Get(ctx, raw.EscalateLabelID); err == nil {
 			st.EscalateTo, st.EscalateLabelID = EscalateToLabel, raw.EscalateLabelID
+		} else if !errors.Is(err, ErrNotFound) {
+			return VehicleSettings{}, err
+		}
+	}
+	if raw.AnnounceLabelID != 0 {
+		if _, err := s.R.Labels.Get(ctx, raw.AnnounceLabelID); err == nil {
+			st.AnnounceLabelID = raw.AnnounceLabelID
 		} else if !errors.Is(err, ErrNotFound) {
 			return VehicleSettings{}, err
 		}
@@ -94,6 +106,13 @@ func (s *VehicleService) SaveSettings(ctx context.Context, st VehicleSettings, a
 		}
 	default:
 		v.add("escalateTo", "invalid")
+	}
+	if st.AnnounceLabelID != 0 {
+		if _, err := s.R.Labels.Get(ctx, st.AnnounceLabelID); errors.Is(err, ErrNotFound) {
+			v.add("announceLabelId", "invalid")
+		} else if err != nil {
+			return VehicleSettings{}, err
+		}
 	}
 	if err := v.err(); err != nil {
 		return VehicleSettings{}, err

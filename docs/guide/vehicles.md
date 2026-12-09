@@ -90,14 +90,28 @@ state, who answered and, when the owner sent it, the phone as a link to dial.
 | Same plate again after | 10 min | One caller can't call the same car sooner. |
 | A call lasts | 60 min | After this the owners' buttons stop working and an unanswered caller is told. |
 | Who hears about calls nobody answers | Admins | **Admins**, **People with a label** or **Nobody**. |
-| Tell them after | 10 min | If no owner answered by then. |
+| Announce in a group | off | A label; its chats and forum topics get a public post. |
+| Tell them after | 10 min | If no owner answered by then. Used by both the escalation and the announcement. |
 
 The escalation is a private message in the bot with the plate, the reason, the caller and the owners,
 **with their phones**, so that someone can phone them. That is why a label sends it only to the people
 who have the label, never to the label's chats. It also goes at once when an owner presses **Can't
 come soon** (once per call) or **Spam**.
 
-Every call, answer, shared phone, spam mark and escalation is in the audit log.
+**Announce in a group** is separate from who hears the escalation. Hang a label on a chat or a forum
+topic (say, a "Cars" topic) and choose it here. When no owner answers in time, that chat gets a
+public post with the plate and the reason only, with no names, flats or phones:
+
+> 🚗 The owner of the car **KA1609TB** is asked to come to it.
+> Reason: it blocks the way out.
+
+When an owner then answers, the post changes to "✅ The owner of the car KA1609TB has answered the
+call", and when the call ends without one, to "The call has ended". An owner's **Can't come soon**
+and **Spam** are never announced. A community whose admins don't handle cars can set the escalation
+to **Nobody** and announce only in the group. The people who have the label get the same post
+privately.
+
+Every call, answer, shared phone, spam mark, escalation and announcement is in the audit log.
 
 ## Modules and AI agents {#modules}
 

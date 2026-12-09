@@ -44,7 +44,7 @@ describe('VehiclesAdminPage', () => {
   })
 
   it('shows the call log and saves the escalation settings', async () => {
-    const settings = { callsPerHour: 5, callsPerDay: 20, samePlateMinutes: 10, escalateTo: 'admins', escalateLabelId: 0, escalateAfterMinutes: 10, callMinutes: 60 }
+    const settings = { callsPerHour: 5, callsPerDay: 20, samePlateMinutes: 10, escalateTo: 'admins', escalateLabelId: 0, announceLabelId: 0, escalateAfterMinutes: 10, callMinutes: 60 }
     const { calls } = mockApi({
       ...adminRoutes,
       'GET /admin/modules': { body: [feedModule(), vehiclesOn] },

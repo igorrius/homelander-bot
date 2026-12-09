@@ -153,6 +153,7 @@ export interface VehicleSettings {
   samePlateMinutes: number
   escalateTo: 'admins' | 'label' | 'none'
   escalateLabelId: number
+  announceLabelId: number
   escalateAfterMinutes: number
   callMinutes: number
 }
