@@ -42,11 +42,12 @@ type SentDeleter interface {
 }
 
 // MemberTagger is a Messenger that can give a group member a member tag (a
-// short label by their name). It never changes a tag the member has, nor
-// tags an admin: then it sets nothing and gives false. A *SendError when it
-// cannot (SendPermanent, for one, when the bot lacks the right).
+// short label by their name). It never changes a tag the member has unless
+// that tag is replace (non-empty), nor tags an admin: then it sets nothing and
+// gives false. A *SendError when it cannot (SendPermanent, for one, when the
+// bot lacks the right).
 type MemberTagger interface {
-	TagMember(ctx context.Context, to Destination, member, tag string) (bool, error)
+	TagMember(ctx context.Context, to Destination, member, tag, replace string) (bool, error)
 }
 
 // Pinner is a Messenger that can pin a message it sent earlier, without a

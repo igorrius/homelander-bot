@@ -227,8 +227,9 @@ templates, and check in shadow mode: the shadow recipients are told who would ge
 
 **Watch out.** A tag is at most 16 characters, without emoji, so keep templates short. Admins of the
 group, people not registered in Homelander and people without a residency of a status that has a
-template get no tag; the log says why, never who. A tag a member already has is never changed, so
-fix a wrong one by hand.
+template get no tag; the log says why, never who. A tag someone else set is never changed. To follow
+premise changes, listen to `bus:user.premises_changed` too and pass `{update: true}`: the module then
+replaces only the tags it set itself (see [Resident group](resident-group.md)).
 
 ## Let residents into a closed group {#closed-group}
 

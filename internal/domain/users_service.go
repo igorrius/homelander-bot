@@ -193,11 +193,29 @@ type UserService struct {
 
 // userActivated tells the modules, once the transaction is done, that u became an active user the bot can reach.
 func (s *UserService) userActivated(ctx context.Context, u User) {
+	s.coreEvent(ctx, UserActivatedTopic, u)
+}
+
+// premisesChanged tells the modules, once the transaction is done, that an admin changed the premises of user id.
+func (s *UserService) premisesChanged(ctx context.Context, id int64) error {
+	if s.Events == nil {
+		return nil
+	}
+	u, err := s.R.Users.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	s.coreEvent(ctx, UserPremisesChangedTopic, u)
+	return nil
+}
+
+// coreEvent hands a core event about u to the modules once the transaction is done.
+func (s *UserService) coreEvent(ctx context.Context, topic string, u User) {
 	if s.Events == nil {
 		return
 	}
 	events, payload := s.Events, userActivatedPayload(u)
-	storage.AfterCommit(ctx, func() { events(context.WithoutCancel(ctx), UserActivatedTopic, payload) })
+	storage.AfterCommitCtx(ctx, func(ctx context.Context) { events(context.WithoutCancel(ctx), topic, payload) })
 }
 
 const (
@@ -943,6 +961,9 @@ func (s *UserService) AddResidency(ctx context.Context, userID int64, r Residenc
 		if err := SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
 			return err
 		}
+		if err := s.premisesChanged(ctx, userID); err != nil {
+			return err
+		}
 		return s.audit(ctx, actor, ActUserUpdated, UserTarget(userID), map[string]any{"residencyAdded": r.ID})
 	})
 	return r, err
@@ -962,6 +983,9 @@ func (s *UserService) UpdateResidency(ctx context.Context, r Residency, actor Ac
 		if err := SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
 			return err
 		}
+		if err := s.premisesChanged(ctx, r.UserID); err != nil {
+			return err
+		}
 		return s.audit(ctx, actor, ActUserUpdated, UserTarget(r.UserID), map[string]any{"residencyUpdated": r.ID})
 	})
 }
@@ -977,6 +1001,9 @@ func (s *UserService) RemoveResidency(ctx context.Context, id int64, actor Actor
 			return err
 		}
 		if err := SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
+			return err
+		}
+		if err := s.premisesChanged(ctx, r.UserID); err != nil {
 			return err
 		}
 		return s.audit(ctx, actor, ActUserUpdated, UserTarget(r.UserID), map[string]any{"residencyRemoved": id})

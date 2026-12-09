@@ -27,6 +27,10 @@ type ChatAdmitter interface {
 // unblocked. Its payload is {user, resident}.
 const UserActivatedTopic = "user.activated"
 
+// UserPremisesChangedTopic is the core event (bus:user.premises_changed) of a person whose premises an admin added,
+// changed or removed (#336), so a module can follow it, say, with a new member tag. Its payload is {user, resident}.
+const UserPremisesChangedTopic = "user.premises_changed"
+
 // userActivatedPayload is what user.activated says about u: who (an id) and whether a resident, nothing else.
 func userActivatedPayload(u User) map[string]any {
 	return map[string]any{"user": u.ID, "resident": u.IsResident}

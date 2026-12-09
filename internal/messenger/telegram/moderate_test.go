@@ -169,7 +169,8 @@ func TestClassifyModerationErrors(t *testing.T) {
 	}
 }
 
-// A member tag goes only to a regular member without one: a tag they have, or an admin's title, stays.
+// A member tag goes only to a regular member without one: a tag they have, or an admin's title, stays; with
+// replace, a tag equal to it is replaced (#336).
 func TestTagMember(t *testing.T) {
 	r := newRig(t)
 	r.api.mod.userMembers = map[[2]int64]gotgbot.ChatMember{
@@ -183,7 +184,7 @@ func TestTagMember(t *testing.T) {
 		member string
 		want   bool
 	}{{"1", true}, {"2", false}, {"3", false}, {"4", true}} {
-		got, err := r.bot.TagMember(ctx, to, c.member, "S3 12a")
+		got, err := r.bot.TagMember(ctx, to, c.member, "S3 12a", "")
 		if err != nil || got != c.want {
 			t.Errorf("member %s = %v, %v; want %v", c.member, got, err, c.want)
 		}
@@ -191,10 +192,24 @@ func TestTagMember(t *testing.T) {
 	if tags := r.api.tags; len(tags) != 2 || tags[0] != (tagCall{-100, 1, "S3 12a"}) || tags[1] != (tagCall{-100, 4, "S3 12a"}) {
 		t.Fatalf("tags = %+v", tags)
 	}
+	r.api.tags = nil
+	r.api.mod.userMembers[[2]int64{-100, 6}] = gotgbot.ChatMemberMember{User: gotgbot.User{Id: 6}, Tag: "S3 12a"}
+	for _, c := range []struct {
+		member, replace string
+		want            bool
+	}{{"2", "S3 11", false}, {"2", "Neighbour", true}, {"6", "S3 12a", false}, {"1", "Neighbour", true}} {
+		got, err := r.bot.TagMember(ctx, to, c.member, "S3 12a", c.replace)
+		if err != nil || got != c.want {
+			t.Errorf("member %s replacing %q = %v, %v; want %v", c.member, c.replace, got, err, c.want)
+		}
+	}
+	if tags := r.api.tags; len(tags) != 2 || tags[0] != (tagCall{-100, 2, "S3 12a"}) || tags[1] != (tagCall{-100, 1, "S3 12a"}) {
+		t.Fatalf("replaced tags = %+v", tags)
+	}
 	r.api.tagErr = &gotgbot.TelegramError{Code: 400, Description: "Bad Request: not enough rights"}
 	r.api.mod.userMembers[[2]int64{-100, 5}] = gotgbot.ChatMemberMember{User: gotgbot.User{Id: 5}}
 	var se *domain.SendError
-	if _, err := r.bot.TagMember(ctx, to, "5", "x"); !errors.As(err, &se) || se.Kind != domain.SendPermanent {
+	if _, err := r.bot.TagMember(ctx, to, "5", "x", ""); !errors.As(err, &se) || se.Kind != domain.SendPermanent {
 		t.Fatalf("without the right = %v", err)
 	}
 }

@@ -57,9 +57,10 @@ Read module_guide first and show me the plan.
 
 **The plan should say:**
 
-- events: `bus:user.activated`, `chat.join_request` and `group.message`;
+- events: `bus:user.activated`, `bus:user.premises_changed`, `chat.join_request` and `group.message`;
 - permissions: `members.admit` and `messages.tag`, nothing else;
-- settings: `group` (`destination`), switches for each step, and a template per residency status.
+- settings: `group` (`destination`), switches for each step, a template per residency status, and
+  which premise gives the tag of a person with several (the first one added, or by status).
 
 **The core of the module:**
 
@@ -68,6 +69,7 @@ export function on_event(e) {
   const s = homelander.settings.get();
   const chat = s.group ? Number(s.group.split(":")[1]) : null; // "chat:<id>"
   if (chat === null) return; // not set up yet
+  const tpl = {owner: s.tpl_owner, tenant: s.tpl_tenant, registered: s.tpl_registered};
   if (e.type === "bus:user.activated" && e.data.payload.resident) {
     const key = "invited." + e.data.payload.user;
     if (homelander.kv.get(key)) return; // an event can come twice
@@ -77,8 +79,9 @@ export function on_event(e) {
       homelander.chat.approve(chat, e.data.user);
     }
   } else if (e.type === "group.message" && e.data.chat === chat && !e.data.bot && e.data.kind !== "member_left") {
-    homelander.msg.tag_members(chat, e.data.message,
-      {owner: s.tpl_owner, tenant: s.tpl_tenant, registered: s.tpl_registered});
+    homelander.msg.tag_members(chat, e.data.message, tpl, {update: true, pick: s.pick});
+  } else if (e.type === "bus:user.premises_changed") {
+    homelander.msg.tag_user(chat, e.data.payload.user, tpl, {update: true, pick: s.pick});
   }
 }
 ```
@@ -92,6 +95,9 @@ module would have done, then turn shadow mode off.
 
 - A tag is at most 16 characters, without emoji. Admins of the group get no tag (Telegram shows
   their title instead).
+- When an admin changes a person's premise, the module replaces the tag it set itself. A tag someone
+  set by hand is never changed. A second premise does not change the tag unless the premise that
+  gives it changed.
 - People who are not registered, or whose registration is not approved yet, get no invite and no
   tag, and their join requests wait for the group's admins.
 - The module never learns who anyone is: it gets a user number and whether that person is an active

@@ -60,15 +60,15 @@ type fakeMessenger struct {
 }
 
 type sentTag struct {
-	To          domain.Destination
-	Member, Tag string
+	To                   domain.Destination
+	Member, Tag, Replace string
 }
 
 // TagMember records the tag.
-func (f *fakeMessenger) TagMember(_ context.Context, to domain.Destination, member, tag string) (bool, error) {
+func (f *fakeMessenger) TagMember(_ context.Context, to domain.Destination, member, tag, replace string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.tags = append(f.tags, sentTag{to, member, tag})
+	f.tags = append(f.tags, sentTag{to, member, tag, replace})
 	return true, nil
 }
 

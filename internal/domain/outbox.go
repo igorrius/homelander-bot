@@ -56,8 +56,9 @@ type OutMessage struct {
 	DeleteMessage string
 	// TagMember, when set, makes the row give that member (their account id
 	// in the messenger) of the row's group the member tag Tag instead of
-	// sending anything, unless they have a tag already (#329).
-	TagMember, Tag string
+	// sending anything, unless they have a tag already (#329). A tag equal
+	// to TagReplace, a tag the module set before, is replaced (#336).
+	TagMember, Tag, TagReplace string
 	// Resend, on a media edit, sends the message anew in the row's place when
 	// the messenger refuses the edit for good (the message is gone or too old).
 	Resend bool

@@ -114,6 +114,22 @@ func (r InstalledModules) KVSet(ctx context.Context, module, key string, value j
 	return mapErr(err)
 }
 
+// MemberTag is the tag last set for user in chat on the module's behalf.
+func (r InstalledModules) MemberTag(ctx context.Context, module string, chat, user int64) (string, error) {
+	var tag string
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT tag FROM module_member_tags WHERE module = ? AND chat_id = ? AND user_id = ?`,
+		module, chat, user).Scan(&tag)
+	return tag, mapErr(err)
+}
+
+// SetMemberTag records the tag set for user in chat on the module's behalf.
+func (r InstalledModules) SetMemberTag(ctx context.Context, module string, chat, user int64, tag string, at time.Time) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_member_tags (module, chat_id, user_id, tag, updated_at)
+		VALUES (?, ?, ?, ?, ?) ON CONFLICT (module, chat_id, user_id) DO UPDATE SET tag = excluded.tag, updated_at = excluded.updated_at`,
+		module, chat, user, tag, fmtTime(at))
+	return mapErr(err)
+}
+
 // KVDelete removes a key.
 func (r InstalledModules) KVDelete(ctx context.Context, module, key string) error {
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM module_kv WHERE module = ? AND key = ?`, module, key)

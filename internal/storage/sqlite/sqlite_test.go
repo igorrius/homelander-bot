@@ -143,3 +143,27 @@ func TestAfterCommitRunsOnlyAfterTheOutermostCommit(t *testing.T) {
 		t.Fatalf("ran = %v, want %v", ran, want)
 	}
 }
+
+// A hook that writes gets a ctx outside the spent transaction: through the transaction's own ctx the write
+// would fail (#336, the bus:user.activated of an approval never reached the modules).
+func TestAfterCommitCtxWritesOutsideTheTransaction(t *testing.T) {
+	ctx := context.Background()
+	raw := openTemp(t)
+	if err := Migrate(ctx, raw, Migrations); err != nil {
+		t.Fatal(err)
+	}
+	db := DB{DB: raw}
+	var hookErr error
+	ran := false
+	err := db.InTx(ctx, func(ctx context.Context) error {
+		storage.AfterCommitCtx(ctx, func(ctx context.Context) {
+			ran = true
+			_, hookErr = db.Q(ctx).ExecContext(ctx,
+				`INSERT INTO settings(key, value, updated_at) VALUES ('after', '1', '2026-01-01T00:00:00Z')`)
+		})
+		return nil
+	})
+	if err != nil || !ran || hookErr != nil {
+		t.Fatalf("InTx = %v, ran %v, hook write = %v", err, ran, hookErr)
+	}
+}

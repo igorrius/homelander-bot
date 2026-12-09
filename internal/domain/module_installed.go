@@ -98,6 +98,11 @@ type InstalledModuleRepo interface {
 	// KVCount counts the module's keys that have not expired.
 	KVCount(ctx context.Context, module string, now time.Time) (int, error)
 
+	// MemberTag is the tag the core last set for user in chat on the module's behalf; ErrNotFound when none.
+	MemberTag(ctx context.Context, module string, chat, user int64) (string, error)
+	// SetMemberTag records the tag the core set (or queued) for user in chat on the module's behalf.
+	SetMemberTag(ctx context.Context, module string, chat, user int64, tag string, at time.Time) error
+
 	Enqueue(ctx context.Context, e *QueuedModuleEvent) error
 	// Due returns pending events whose time has come, oldest first.
 	Due(ctx context.Context, now time.Time, limit int) ([]QueuedModuleEvent, error)

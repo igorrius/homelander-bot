@@ -196,7 +196,7 @@ func (s *QuestionnaireService) emit(ctx context.Context, topic string, payload m
 		return
 	}
 	events := s.Events
-	storage.AfterCommit(ctx, func() { events(context.WithoutCancel(ctx), topic, payload) })
+	storage.AfterCommitCtx(ctx, func(ctx context.Context) { events(context.WithoutCancel(ctx), topic, payload) })
 }
 
 // Remind sends a fresh invitation to everyone whose unit hasn't sent a response yet (an admin's button); at most

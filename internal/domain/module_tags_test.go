@@ -11,7 +11,7 @@ const tagSource = `
 export function on_event(e) {
   if (e.type !== "group.message") return;
   const t = {owner: "S{{entrance}} {{premise}} {{ status }}", registered: "{{premise}} a much too long resident tag"};
-  try { homelander.kv.set("r", homelander.msg.tag_members(e.data.chat, e.data.message, t)); } catch (err) { homelander.kv.set("r", err.code); }
+  try { homelander.kv.set("r", homelander.msg.tag_members(e.data.chat, e.data.message, t, {pick: "status"})); } catch (err) { homelander.kv.set("r", err.code); }
   try { homelander.msg.tag_members(e.data.chat, "1", t); } catch (err) { homelander.kv.set("other", err.code); }
 }`
 
@@ -52,7 +52,7 @@ func TestModuleTagMembers(t *testing.T) {
 	}
 	owner := e.mkUser("+380500000011", func(u *domain.User) { u.FirstName, u.LastName = "Olena", "Owner" })
 	e.link(owner, "601")
-	// An owner who also lives elsewhere as a resident gets the owner's tag.
+	// An owner who also lives elsewhere as a resident gets the owner's tag (pick "status").
 	e.must(e.r.Residencies.Create(ctx, &domain.Residency{UserID: owner.ID, PremiseID: e.apt(e.house, 2), StatusID: byCode["registered"].ID}))
 	e.must(e.r.Residencies.Create(ctx, &domain.Residency{UserID: owner.ID, PremiseID: flat.ID, StatusID: byCode["owner"].ID}))
 	resident := e.mkUser("+380500000012")
@@ -137,5 +137,100 @@ func TestModuleTagMembers(t *testing.T) {
 	drain(t, rt)
 	if got := kv(t, e, "tags", "r"); got != `{"shadow":false,"tagged":1}` {
 		t.Errorf("join = %s", got)
+	}
+}
+
+const retagSource = `
+const t = {owner: "F{{premise}}", tenant: "T{{premise}}"};
+export function on_event(e) {
+  if (e.type === "group.message") {
+    homelander.kv.set("chat", e.data.chat);
+    homelander.kv.set("r", homelander.msg.tag_members(e.data.chat, e.data.message, t, {update: true}));
+    return;
+  }
+  if (e.type === "bus:user.premises_changed") {
+    homelander.kv.set("u", homelander.msg.tag_user(homelander.kv.get("chat"), e.data.payload.user, t, {update: true}));
+  }
+}`
+
+// With update a module follows the person's premise: its own tag is replaced when an admin changes the premise,
+// a tag someone else set never is, and a second premise keeps the first one's tag (#336).
+func TestModuleTagFollowsPremise(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, _ := messagesEnv(t)
+	e.users.Events = rt.OnCoreEvent
+	sts, err := e.r.Statuses.List(ctx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byCode := map[string]domain.ResidencyStatus{}
+	for _, s := range sts {
+		byCode[s.Code] = s
+	}
+	adm := e.mkUser("+380500000099", admin)
+	owner := e.mkUser("+380500000011")
+	e.link(owner, "601")
+	res, err := e.users.AddResidency(ctx, owner.ID, domain.Residency{PremiseID: e.apt(e.house, 4), StatusID: byCode["owner"].ID}, actor(adm))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := manifest("retag", []string{"group.message", "bus:user.premises_changed"}, []string{"retag.*"}, nil)
+	m.Messages.Tag = true
+	install(t, rt, m, retagSource)
+	if _, err := rt.SetShadow(ctx, "retag", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	pending := func() []domain.OutMessage {
+		t.Helper()
+		var out []domain.OutMessage
+		for _, it := range outbox(t, e, domain.ModuleOrigin("retag")) {
+			if it.State == domain.OutboxPending {
+				out = append(out, it.Msg)
+				it.State = domain.OutboxSent
+				e.must(e.r.Outbox.Update(ctx, &it))
+			}
+		}
+		return out
+	}
+	say := func(id, tag string) {
+		t.Helper()
+		rt.OnGroupEvent(ctx, domain.GroupEvent{Messenger: "telegram", ChatID: ch.ExternalID, MessageID: id, Kind: "text", Text: "hi",
+			FromExternalID: "601", FromName: "TG", FromTag: tag, At: e.clock.t})
+		drain(t, rt)
+	}
+	say("1", "")
+	if got := pending(); len(got) != 1 || got[0].Tag != "F4" || got[0].TagReplace != "" {
+		t.Fatalf("first tag = %+v\nlog:\n%s", got, logs(t, rt, "retag"))
+	}
+	// The same tag, or one someone else set: nothing.
+	say("2", "F4")
+	say("3", "Chair")
+	if got := pending(); len(got) != 0 {
+		t.Fatalf("unchanged = %+v", got)
+	}
+	// The admin moves the person to flat 6: the module's tag follows, replacing only its own.
+	res.PremiseID = e.apt(e.house, 6)
+	e.must(e.users.UpdateResidency(ctx, res, actor(adm)))
+	drain(t, rt)
+	if got := pending(); len(got) != 1 || got[0].TagMember != "601" || got[0].Tag != "F6" || got[0].TagReplace != "F4" {
+		t.Fatalf("after the move = %+v\nlog:\n%s", got, logs(t, rt, "retag"))
+	}
+	// A second premise, as a tenant: the first premise still gives the tag.
+	_, err = e.users.AddResidency(ctx, owner.ID, domain.Residency{PremiseID: e.apt(e.house, 8), StatusID: byCode["tenant"].ID}, actor(adm))
+	if err != nil {
+		t.Fatal(err)
+	}
+	drain(t, rt)
+	if got := pending(); len(got) != 0 {
+		t.Fatalf("second premise = %+v", got)
+	}
+	if got := kv(t, e, "retag", "u"); got != `{"shadow":false,"tagged":0}` {
+		t.Errorf("second premise result = %s\nlog:\n%s", got, logs(t, rt, "retag"))
+	}
+	// The first premise goes: the tenancy gives the tag now.
+	e.must(e.users.RemoveResidency(ctx, res.ID, actor(adm)))
+	drain(t, rt)
+	if got := pending(); len(got) != 1 || got[0].Tag != "T8" || got[0].TagReplace != "F6" {
+		t.Fatalf("after removal = %+v", got)
 	}
 }

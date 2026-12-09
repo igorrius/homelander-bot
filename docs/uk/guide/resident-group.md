@@ -56,10 +56,10 @@
 
 **У плані має бути:**
 
-- події: `bus:user.activated`, `chat.join_request` і `group.message`;
+- події: `bus:user.activated`, `bus:user.premises_changed`, `chat.join_request` і `group.message`;
 - дозволи: `members.admit` і `messages.tag`, більше нічого;
-- налаштування: `group` (`destination`), перемикачі для кожного кроку і шаблон для кожного статусу
-  проживання.
+- налаштування: `group` (`destination`), перемикачі для кожного кроку, шаблон для кожного статусу
+  проживання і яке приміщення дає тег людині з кількома (перше додане або за статусом).
 
 **Серце модуля:**
 
@@ -68,6 +68,7 @@ export function on_event(e) {
   const s = homelander.settings.get();
   const chat = s.group ? Number(s.group.split(":")[1]) : null; // "chat:<id>"
   if (chat === null) return; // ще не налаштовано
+  const tpl = {owner: s.tpl_owner, tenant: s.tpl_tenant, registered: s.tpl_registered};
   if (e.type === "bus:user.activated" && e.data.payload.resident) {
     const key = "invited." + e.data.payload.user;
     if (homelander.kv.get(key)) return; // подія може прийти двічі
@@ -77,8 +78,9 @@ export function on_event(e) {
       homelander.chat.approve(chat, e.data.user);
     }
   } else if (e.type === "group.message" && e.data.chat === chat && !e.data.bot && e.data.kind !== "member_left") {
-    homelander.msg.tag_members(chat, e.data.message,
-      {owner: s.tpl_owner, tenant: s.tpl_tenant, registered: s.tpl_registered});
+    homelander.msg.tag_members(chat, e.data.message, tpl, {update: true, pick: s.pick});
+  } else if (e.type === "bus:user.premises_changed") {
+    homelander.msg.tag_user(chat, e.data.payload.user, tpl, {update: true, pick: s.pick});
   }
 }
 ```
@@ -92,6 +94,9 @@ export function on_event(e) {
 
 - Тег — до 16 символів, без емодзі. Адміни групи тегу не отримують (Telegram показує замість нього
   їхню посаду).
+- Коли адмін змінює приміщення людини, модуль замінює тег, який поставив сам. Тег, поставлений
+  вручну, не змінюється ніколи. Друге приміщення не змінює тег, якщо не змінилося саме те
+  приміщення, з якого він береться.
 - Хто не зареєстрований або чию реєстрацію ще не схвалено, не отримує ні запрошення, ні тегу, а
   його заявка на вступ чекає на адмінів групи.
 - Модуль ніколи не дізнається, хто ці люди: він отримує номер користувача і те, чи це активний
