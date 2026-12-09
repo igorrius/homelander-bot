@@ -61,6 +61,9 @@ func TestVerifyInitData(t *testing.T) {
 			t.Errorf("%s: err = %v", name, err)
 		}
 	}
+	if id, err := telegram.VerifyInitData(miniAppToken, telegram.SignInitData(miniAppToken, 7, now), now, telegram.InitDataMaxAge); err != nil || id != "7" {
+		t.Fatalf("SignInitData = %q, %v", id, err)
+	}
 	if _, err := telegram.VerifyInitData("", good, now, telegram.InitDataMaxAge); !errors.Is(err, telegram.ErrInitData) {
 		t.Error("no bot token accepted")
 	}

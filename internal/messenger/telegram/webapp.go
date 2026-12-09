@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"sort"
 	"strconv"
@@ -20,6 +21,27 @@ var ErrInitData = errors.New("telegram: invalid mini app init data")
 // InitDataMaxAge is how old a Mini App's launch data may be: a form opened in
 // Telegram is filled in within the hour the bot's registration link lives.
 const InitDataMaxAge = 24 * time.Hour
+
+// SignInitData makes launch data as Telegram would for the user with the given
+// id opening a Mini App of the bot with botToken at the given time; for the
+// offline demo and tests.
+func SignInitData(botToken string, userID int64, at time.Time) string {
+	v := url.Values{}
+	v.Set("auth_date", strconv.FormatInt(at.Unix(), 10))
+	v.Set("user", fmt.Sprintf(`{"id":%d}`, userID))
+	pairs := []string{"auth_date=" + v.Get("auth_date"), "user=" + v.Get("user")}
+	v.Set("hash", hex.EncodeToString(initDataMAC(botToken, pairs)))
+	return v.Encode()
+}
+
+func initDataMAC(botToken string, pairs []string) []byte {
+	sort.Strings(pairs)
+	key := hmac.New(sha256.New, []byte("WebAppData"))
+	key.Write([]byte(botToken))
+	mac := hmac.New(sha256.New, key.Sum(nil))
+	mac.Write([]byte(strings.Join(pairs, "\n")))
+	return mac.Sum(nil)
+}
 
 // VerifyInitData checks the launch data (Telegram.WebApp.initData) of a Mini
 // App opened from this bot, as Telegram documents it: the hash is the
@@ -48,12 +70,7 @@ func VerifyInitData(botToken, initData string, now time.Time, maxAge time.Durati
 		}
 		pairs = append(pairs, k+"="+v[0])
 	}
-	sort.Strings(pairs)
-	key := hmac.New(sha256.New, []byte("WebAppData"))
-	key.Write([]byte(botToken))
-	mac := hmac.New(sha256.New, key.Sum(nil))
-	mac.Write([]byte(strings.Join(pairs, "\n")))
-	if !hmac.Equal(mac.Sum(nil), got) {
+	if !hmac.Equal(initDataMAC(botToken, pairs), got) {
 		return "", ErrInitData
 	}
 	at, err := strconv.ParseInt(vals.Get("auth_date"), 10, 64)
