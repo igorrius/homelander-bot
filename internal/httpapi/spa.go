@@ -68,10 +68,12 @@ func newSPA(static fs.FS, meta func() SPAMeta, icon func() func(context.Context)
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
+		titled := false
 		if m := simplePageSlug.FindStringSubmatch(r.URL.Path); m != nil && meta != nil {
 			if f := meta(); f != nil {
 				if title, desc, ok := f(r.Context(), m[1]); ok {
 					index = withMeta(index, title, desc)
+					titled = true
 				}
 			}
 		}
@@ -84,7 +86,11 @@ func newSPA(static fs.FS, meta func() SPAMeta, icon func() func(context.Context)
 		}
 		if head != nil {
 			if f := head(); f != nil {
-				if tags := f(r.Context(), r.URL.Path); tags != "" {
+				tags, title := f(r.Context(), r.URL.Path)
+				if title != "" && !titled {
+					index = withTitle(index, title)
+				}
+				if tags != "" {
 					index = withHead(index, tags)
 				}
 			}
@@ -96,8 +102,20 @@ func newSPA(static fs.FS, meta func() SPAMeta, icon func() func(context.Context)
 // SPAHead gives the tags index.html carries in its head at path: the site's
 // settings, so the web app knows at its first paint whether a site page
 // replaces the built-in one, and the colours of the loading screen. "" adds
-// nothing (the app then asks the API).
-type SPAHead func(ctx context.Context, path string) string
+// nothing (the app then asks the API). title, unless "", replaces the
+// document's title, so the browser tab shows the site's own name from the
+// start (a simple page's title from SPAMeta wins over it).
+type SPAHead func(ctx context.Context, path string) (tags, title string)
+
+// withTitle sets index.html's title.
+func withTitle(index []byte, title string) []byte {
+	t := "<title>" + html.EscapeString(title) + "</title>"
+	out := string(index)
+	if titleTag.MatchString(out) {
+		return []byte(titleTag.ReplaceAllLiteralString(out, t))
+	}
+	return withHead(index, t)
+}
 
 // withHead puts tags at the end of index.html's head.
 func withHead(index []byte, tags string) []byte {

@@ -90,3 +90,54 @@ func TestSiteManifestLoading(t *testing.T) {
 		}
 	}
 }
+
+func TestIndexTitle(t *testing.T) {
+	e := newAPIEnv(t)
+	e.static = fstest.MapFS{"index.html": {Data: []byte(`<!doctype html><html><head><title>Homelander</title></head><body></body></html>`)}}
+	e.rebuild()
+	title := func(path string) string {
+		t.Helper()
+		_, body := siteInIndex(t, e, path)
+		m := regexp.MustCompile(`<title>(.*?)</title>`).FindAllStringSubmatch(body, -1)
+		if len(m) != 1 {
+			t.Fatalf("%s: %d titles in %s", path, len(m), body)
+		}
+		return m[0][1]
+	}
+
+	// No name yet: the generic one stays.
+	if got := title("/"); got != "Homelander" {
+		t.Fatalf("no name: title %q", got)
+	}
+
+	// The community's name in its default language, escaped.
+	if _, err := e.api.Catalog.SaveSite(ctx, domain.SiteSettings{CommunityName: domain.LocalizedText{"en": "Oak <Street>", "uk": "Дубова <вулиця>"},
+		DefaultLocale: "en", Languages: []string{"en", "uk"}}, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/", "/my", "/admin/site", "/register"} {
+		if got := title(path); got != "Oak &lt;Street&gt;" {
+			t.Fatalf("%s: title %q", path, got)
+		}
+	}
+
+	// A published site: each page's own title where it shows, the name elsewhere and for a page without one.
+	v := e.draft(map[string]string{
+		"index.html":            "<!doctype html><html><head><title>\n  Oak   Street &amp; Co\n</title></head><body><homelander-account></homelander-account></body></html>",
+		"contacts.html":         "<html><head><title>Contacts</title></head><body><homelander-account></homelander-account></body></html>",
+		"about.html":            "<html><body><h1>About</h1><title>not this</title><homelander-account></homelander-account></body></html>",
+		domain.SiteManifestFile: `{"layout": "full"}`})
+	if err := e.api.Pages.Publish(ctx, v.ID, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{"/": "Oak Street &amp; Co", "/contacts": "Contacts", "/contacts/": "Contacts",
+		"/about": "Oak &lt;Street&gt;", "/my": "Oak &lt;Street&gt;", "/admin/site": "Oak &lt;Street&gt;"} {
+		if got := title(path); got != want {
+			t.Fatalf("%s: title %q, want %q", path, got, want)
+		}
+	}
+	site, _ := siteInIndex(t, e, "/")
+	if titles, _ := site["pageTitles"].(map[string]any); titles["/"] != "Oak Street & Co" || titles["/contacts"] != "Contacts" || titles["/about"] != nil {
+		t.Fatalf("pageTitles = %v", site["pageTitles"])
+	}
+}

@@ -108,6 +108,8 @@ export interface Site {
   pageUrl: string | null
   /** Site paths of the published pages ("/", "/contacts"); [] when nothing is published. */
   pages: string[]
+  /** The published pages' own <title> by site path; a page without one is left out. */
+  pageTitles?: Record<string, string>
   /** How the published pages are shown: under our header (framed) or in the whole window (full). */
   pageLayout?: PageLayout
   /** The loading screen's colours from the site's homelander.json; null: our own. */

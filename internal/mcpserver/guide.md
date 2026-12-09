@@ -319,6 +319,11 @@ their system switch. So:
   `async`, `defer` and `type="module"` scripts, stylesheets with `@import` and files of other sites
   stay links. Put plain scripts at the end of `<body>` (they run where they stand) and keep `.woff2`
   fonts as files next to the CSS. The stored files stay exactly as you uploaded them.
+- Give every page its own `<title>` in `<head>` (say "Contacts — Oak Street 5"): the browser tab
+  shows it from the first moment on that page's address. Homelander reads it when the site is
+  published (only the first `<title>`, before `<body>`); a page without one, and every app page
+  (cabinet, admin), shows the community's name. Changing `document.title` from a script does not
+  reach the tab, so the `<title>` is the only way.
 - Every tool result lists the version's `pages` with their addresses: check it after each change.
 
 ## 7. Working with drafts

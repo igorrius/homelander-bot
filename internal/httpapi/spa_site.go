@@ -17,29 +17,45 @@ const spaSiteID = "homelander-site"
 // app to start from, and, on an address where a full-layout site page shows,
 // the colours its manifest gives the loading screen. Without this the app
 // would show its own home (or its own header) until /api/v1/site answered,
-// and then swap it for the site's page.
-func (h handlerCtx) spaSite(ctx context.Context, path string) string {
+// and then swap it for the site's page. The title is the site page's own
+// <title> where one shows, else the community's name.
+func (h handlerCtx) spaSite(ctx context.Context, path string) (string, string) {
 	st, err := h.api.Catalog.Site(ctx)
 	if err != nil {
 		h.s.deps.Log.Warn("site not read for index.html", "err", err)
-		return ""
+		return "", ""
 	}
+	title := siteName(st)
 	body, err := h.siteBody(ctx, st)
 	if err != nil {
 		h.s.deps.Log.Warn("site not read for index.html", "err", err)
-		return ""
+		return "", title
+	}
+	if showsSitePage(path, body) {
+		titles, _ := body["pageTitles"].(map[string]string)
+		if t := titles[sitePath(path)]; t != "" {
+			title = t
+		}
 	}
 	// json.Marshal escapes <, > and &, so nothing in it can close the script element.
 	data, err := json.Marshal(body)
 	if err != nil {
-		return ""
+		return "", title
 	}
 	out := `<script id="` + spaSiteID + `" type="application/json">` + string(data) + `</script>`
 	if loading, ok := body["pageLoading"].(*domain.SiteLoading); ok && loading != nil &&
 		body["pageLayout"] == domain.PageLayoutFull && showsSitePage(path, body) {
 		out += bootStyle(loading)
 	}
-	return out
+	return out, title
+}
+
+// sitePath is path as a site page's path: "/" for the home page, no trailing slash.
+func sitePath(path string) string {
+	if p := strings.TrimSuffix(path, "/"); p != "" {
+		return p
+	}
+	return "/"
 }
 
 // showsSitePage reports whether the site's page takes the window at path: the
@@ -52,7 +68,7 @@ func showsSitePage(path string, body map[string]any) bool {
 		return true
 	}
 	pages, _ := body["pages"].([]string)
-	return slices.Contains(pages, strings.TrimSuffix(path, "/"))
+	return slices.Contains(pages, sitePath(path))
 }
 
 // bootStyle sets the loading screen's colours. They are "#rrggbb" or empty
