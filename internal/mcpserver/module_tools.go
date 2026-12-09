@@ -86,7 +86,7 @@ type (
 	}
 	moduleTestAction struct {
 		Event  int    `json:"event" jsonschema:"index of the event that asked for it"`
-		Call   string `json:"call" jsonschema:"data.set, table.upsert, table.delete, kv.set, bus.publish, msg.send, msg.delete, msg.delete_group, chat.approve, chat.decline, chat.invite, msg.tag_members, http.fetch or http.send"`
+		Call   string `json:"call" jsonschema:"data.set, table.upsert, table.delete, kv.set, bus.publish, msg.send, msg.delete, msg.delete_group, chat.approve, chat.decline, chat.invite, msg.tag_members, msg.tag_user, http.fetch or http.send"`
 		Args   any    `json:"args"`
 		Result any    `json:"result,omitempty"`
 	}

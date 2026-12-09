@@ -14,16 +14,21 @@ type TxRunner interface {
 
 type hooksKey struct{}
 
-type commitHooks struct{ fns []func() }
+type commitHooks struct {
+	fns []func(context.Context)
+	// outside is the ctx the outermost transaction was started from: no
+	// transaction in it, no hooks.
+	outside context.Context
+}
 
 // WithCommitHooks is for TxRunner implementations: it returns the ctx to run
 // a new outermost transaction in and run, which calls the functions given to
 // AfterCommit in that ctx, in order. Call run only after a commit.
 func WithCommitHooks(ctx context.Context) (context.Context, func()) {
-	h := &commitHooks{}
+	h := &commitHooks{outside: ctx}
 	return context.WithValue(ctx, hooksKey{}, h), func() {
 		for _, fn := range h.fns {
-			fn()
+			fn(h.outside)
 		}
 	}
 }
@@ -32,9 +37,16 @@ func WithCommitHooks(ctx context.Context) (context.Context, func()) {
 // when it rolls back. Outside a transaction it runs fn at once. Use it for
 // what others must not see before the change is saved, such as events.
 func AfterCommit(ctx context.Context, fn func()) {
+	AfterCommitCtx(ctx, func(context.Context) { fn() })
+}
+
+// AfterCommitCtx is AfterCommit for a function that reads or writes storage:
+// it gets a ctx outside the committed transaction (the ctx the transaction
+// was started from), never the transaction's own ctx, which is spent.
+func AfterCommitCtx(ctx context.Context, fn func(ctx context.Context)) {
 	if h, ok := ctx.Value(hooksKey{}).(*commitHooks); ok {
 		h.fns = append(h.fns, fn)
 		return
 	}
-	fn()
+	fn(ctx)
 }

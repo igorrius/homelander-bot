@@ -254,13 +254,14 @@ func (w *OutboxWorker) deliverDelete(ctx context.Context, it OutboxItem, now tim
 	return w.settle(ctx, it, err, now)
 }
 
-// deliverTag gives a group member a member tag unless they have one already.
+// deliverTag gives a group member a member tag unless they have one already
+// (other than TagReplace).
 // Like a deletion it is not skipped in a muted chat: it posts nothing.
 func (w *OutboxWorker) deliverTag(ctx context.Context, it OutboxItem, now time.Time) error {
 	m, err := w.Messengers.Get(it.Messenger)
 	if err == nil {
 		if t, ok := m.(MemberTagger); ok {
-			_, err = t.TagMember(ctx, it.To, it.Msg.TagMember, it.Msg.Tag)
+			_, err = t.TagMember(ctx, it.To, it.Msg.TagMember, it.Msg.Tag, it.Msg.TagReplace)
 		} else {
 			err = &SendError{Kind: SendPermanent, Err: errors.New("this messenger cannot tag members")}
 		}

@@ -135,12 +135,12 @@ func TestOutboxDeleteGroupMessage(t *testing.T) {
 func TestOutboxTagMember(t *testing.T) {
 	c := newChatEnv(t)
 	w := c.worker()
-	row := c.enqueueMsg(superGroup, "", "module:tags", domain.OutMessage{TagMember: "601", Tag: "S3 12a"})
+	row := c.enqueueMsg(superGroup, "", "module:tags", domain.OutMessage{TagMember: "601", Tag: "S3 12a", TagReplace: "S3 11"})
 	c.drain(w)
-	if got := c.msgr.tags; len(got) != 1 || got[0].Member != "601" || got[0].Tag != "S3 12a" || got[0].To != (domain.Destination{ChatID: superGroup}) {
+	if got := c.msgr.tags; len(got) != 1 || got[0].Member != "601" || got[0].Tag != "S3 12a" || got[0].Replace != "S3 11" || got[0].To != (domain.Destination{ChatID: superGroup}) {
 		t.Fatalf("tags = %+v", got)
 	}
-	if got, err := c.r.Outbox.Get(ctx, row.ID); err != nil || got.State != domain.OutboxSent || got.Msg.TagMember != "601" || got.Msg.Tag != "S3 12a" {
+	if got, err := c.r.Outbox.Get(ctx, row.ID); err != nil || got.State != domain.OutboxSent || got.Msg.TagMember != "601" || got.Msg.Tag != "S3 12a" || got.Msg.TagReplace != "S3 11" {
 		t.Fatalf("row = %+v, %v", got, err)
 	}
 	if len(c.msgr.sends) != 0 {
