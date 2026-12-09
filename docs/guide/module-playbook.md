@@ -16,6 +16,7 @@ your languages and with your settings, and you change whatever does not fit.
 | [States from the building's systems](#telemetry) | a webhook, tables, a value for the site | Power inputs, lifts, pumps, meters |
 | [Member tags from residency](#member-tags) | `group.message`, member tags | Seeing who is who in a big group |
 | [Let residents into a closed group](#closed-group) | join requests, invite links | A residents-only group |
+| [From registration to the group](resident-group.md) | invites, join requests, member tags in one module | The whole path of a new resident into the group |
 | [Call the owner from a plate camera](#plate-camera) | a webhook, `vehicles.call` | A car standing in the way of the gate |
 | [Weather forecast](build-a-module.md#steps) | a schedule, `http.fetch`, warnings | Morning forecast, frost and wind warnings |
 
@@ -208,35 +209,42 @@ house groups a member tag from their residency, such as
 - Tag whoever writes in the group or joins it.
 - A template per residency status is a setting; an
   empty template means no tag for that status.
-- Never change a tag someone already has.
+- When an admin changes a person's premise, update
+  the tag you set. Never change a tag someone else set.
+- For a person with several premises, a setting says
+  which one gives the tag: the first one added, or by
+  status.
 Read module_guide first and show me the plan.
 ```
 
 **The plan should say:**
 
-- events: `group.message` only;
+- events: `group.message` and `bus:user.premises_changed`;
 - permissions: `messages.tag`, nothing else;
-- settings: a template per residency status (with `{{entrance}}`, `{{premise}}`, `{{status}}`,
-  `{{house}}`).
+- settings: the group, a template per residency status (with `{{entrance}}`, `{{premise}}`,
+  `{{status}}`, `{{house}}`), and which premise gives the tag (`first` or `status`).
 
 **The core of the module:** on each `group.message` it calls
-`homelander.msg.tag_members(chat, message, templates)`, where `templates` maps a status code to its
-template. Homelander finds the person and fills in the template; the module never learns who it is.
+`homelander.msg.tag_members(chat, message, templates, {update: true, pick})`, where `templates` maps a
+status code to its template; on `bus:user.premises_changed` it calls
+`homelander.msg.tag_user(chat, user, templates, {update: true, pick})`. Homelander finds the person and
+their premise and fills in the template; the module never learns who it is or where they live.
 
 **Set it up.** Make the bot an admin of each house group with the right to manage tags, fill in the
 templates, and check in shadow mode: the shadow recipients are told who would get which tag.
 
 **Watch out.** A tag is at most 16 characters, without emoji, so keep templates short. Admins of the
 group, people not registered in Homelander and people without a residency of a status that has a
-template get no tag; the log says why, never who. A tag someone else set is never changed. To follow
-premise changes, listen to `bus:user.premises_changed` too and pass `{update: true}`: the module then
-replaces only the tags it set itself (see [Resident group](resident-group.md)).
+template get no tag; the log says why, never who. With `update: true` the module replaces only the
+tags it set itself; a tag someone set by hand is never changed. A second premise does not change the
+tag unless the premise that gives it changed. Renumbering premises in the housing stock does not
+update tags by itself.
 
 ## Let residents into a closed group {#closed-group}
 
-::: info Needs a recent version
-This recipe uses `members.admit`, which `module_guide` lists from the version that added it. If your
-agent does not find it there, update Homelander first.
+::: info Needs Homelander 1.12.0 or newer
+This recipe uses `members.admit`. To let residents in and tag them with one module, follow
+[From registration to the group](resident-group.md) instead.
 :::
 
 **Problem.** The community has a closed group for residents only. A bot cannot add people to a group;
