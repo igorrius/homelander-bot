@@ -141,6 +141,29 @@ func TestRegTokenInvalidateFor(t *testing.T) {
 	}
 }
 
+func TestRegTokenCurrentFor(t *testing.T) {
+	r := sqlite.RegTokens{DB: sqlitetest.New(t)}
+	for _, h := range []string{"old", "new"} {
+		tok := domain.RegistrationToken{TokenHash: []byte(h), ChannelType: "telegram", ExternalID: "1000001", ChatID: "1000001",
+			Phone: "+380500000001", ExpiresAt: t0.Add(time.Hour), CreatedAt: t0}
+		if err := r.Create(ctx, &tok); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := r.CurrentFor(ctx, "telegram", "1000001"); err != nil || string(got.TokenHash) != "new" {
+		t.Fatalf("CurrentFor = %+v, %v", got, err)
+	}
+	if err := r.InvalidateFor(ctx, "telegram", "1000001", t0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.CurrentFor(ctx, "telegram", "1000001"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("after use: %v", err)
+	}
+	if _, err := r.CurrentFor(ctx, "telegram", "1000002"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("other account: %v", err)
+	}
+}
+
 func TestNotificationsDefaultAndSave(t *testing.T) {
 	r := sqlite.Notifications{DB: sqlitetest.New(t)}
 	got, err := r.Get(ctx)

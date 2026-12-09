@@ -91,9 +91,12 @@ Either way the group comes back muted: turn on **Bot writes here** in **Chats**.
 
 ## Registration from the bot
 
-Nothing to configure. A person who shares their phone with the bot and is not registered gets a
-one-hour link to the registration form with the number already filled in. Links in bot messages
-are buttons when `PUBLIC_URL` is `https`, plain text otherwise (local development). The whole flow
+Nothing to configure, in BotFather either. A person who shares their phone with the bot and is not
+registered gets a button that opens the registration form inside Telegram (a Mini App) with the
+number already filled in; it works for an hour. The form checks Telegram's signature with the bot's
+token to know whose number it is, so no link with a secret is sent. Telegram Web shows it in a
+frame: only `/register` may be framed, and only by `web.telegram.org`. Links in bot messages are
+buttons when `PUBLIC_URL` is `https`, plain text otherwise (local development). The whole flow
 is in [People and registration](guide/people.md).
 
 ## Penalties

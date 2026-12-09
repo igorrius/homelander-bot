@@ -6,7 +6,11 @@ import { BrowserRouter } from 'react-router'
 import App from './App'
 import { prepareI18n } from './i18n'
 import { registerServiceWorker } from './lib/pwa'
+import { captureTelegramLaunch } from './lib/telegram'
 import { Providers } from './Providers'
+
+// Before any page takes the fragment out of the address bar.
+captureTelegramLaunch()
 
 // The boot screen of index.html stays until the texts of the visitor's language are here.
 void prepareI18n().then(() =>

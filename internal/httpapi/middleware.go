@@ -14,10 +14,20 @@ import (
 const contentSecurityPolicy = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
 	"frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 
+// registerCSP lets Telegram Web show the registration form as a Mini App in
+// its frame; the mobile and desktop apps open it in a web view, which needs nothing.
+// No other page may be framed.
+const registerCSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
+	"frame-ancestors 'self' https://web.telegram.org; base-uri 'none'; form-action 'self'"
+
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		if r.URL.Path == "/register" {
+			h.Set("Content-Security-Policy", registerCSP)
+		} else {
+			h.Set("Content-Security-Policy", contentSecurityPolicy)
+		}
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		next.ServeHTTP(w, r)
