@@ -170,6 +170,12 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.msgTagUser(ctx, args)
 	case "msg.dm":
 		return nil, modrt.Refuse("unsupported", "private messages need a personal-data purpose, which modules cannot declare yet")
+	case "vehicles.normalize":
+		return run.vehiclesNormalize(args)
+	case "vehicles.lookup":
+		return run.vehiclesLookup(ctx, args)
+	case "vehicles.call":
+		return run.vehiclesCall(ctx, args)
 	case "http.fetch":
 		return run.httpFetch(ctx, args)
 	case "http.send":

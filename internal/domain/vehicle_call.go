@@ -112,15 +112,23 @@ type VehicleCallRepo interface {
 	Update(ctx context.Context, c VehicleCall) error
 	SetTargetAnswer(ctx context.Context, t CallTarget) error
 	List(ctx context.Context, q CallQuery) ([]VehicleCall, int, error)
-	// CountByCaller counts a person's calls since a time, of one plate when plateNorm is set.
-	CountByCaller(ctx context.Context, callerID int64, plateNorm string, since time.Time) (int, error)
-	// SpamMarks counts the spam answers to a person's calls since a time.
-	SpamMarks(ctx context.Context, callerID int64, since time.Time) (int, error)
+	// CountByCaller counts a person's or a module's calls since a time, of one plate when plateNorm is set.
+	CountByCaller(ctx context.Context, by CallCaller, plateNorm string, since time.Time) (int, error)
+	// SpamMarks counts the spam answers to a person's or a module's calls since a time.
+	SpamMarks(ctx context.Context, by CallCaller, since time.Time) (int, error)
 	// Due returns open calls created before escalateBefore and not escalated, and live calls past their end.
 	Due(ctx context.Context, escalateBefore, now time.Time) ([]VehicleCall, error)
 	DeleteBefore(ctx context.Context, t time.Time) (int, error)
 	AddMessage(ctx context.Context, m CallMessage) error
+	// Days counts the calls since a time by day.
+	Days(ctx context.Context, since time.Time) ([]CallDay, error)
 	Messages(ctx context.Context, callID int64) ([]CallMessage, error)
+}
+
+// CallCaller is who made calls: a person (UserID) or, when Module is set, a module.
+type CallCaller struct {
+	UserID int64
+	Module string
 }
 
 // VehicleCallTarget is the audit target of a call.
@@ -196,6 +204,20 @@ func (s *VehicleService) Call(ctx context.Context, callerID int64, in CallInput,
 	if !canCall(caller) {
 		return VehicleCall{}, ErrForbidden
 	}
+	return s.place(ctx, CallCaller{UserID: callerID}, in, a)
+}
+
+// CallFromModule is a call an installed module makes on its own behalf (vehicles.call), say, from a plate camera:
+// the owners see the module's name, and the limits count the module's calls.
+func (s *VehicleService) CallFromModule(ctx context.Context, module string, in CallInput) (VehicleCall, error) {
+	if err := s.Modules.Require(ctx, VehiclesCode); err != nil {
+		return VehicleCall{}, err
+	}
+	return s.place(ctx, CallCaller{Module: module}, in, ModuleActor(module))
+}
+
+// place makes a call checked for its caller.
+func (s *VehicleService) place(ctx context.Context, by CallCaller, in CallInput, a Actor) (VehicleCall, error) {
 	in, norm, err := cleanCall(in)
 	if err != nil {
 		return VehicleCall{}, err
@@ -215,18 +237,24 @@ func (s *VehicleService) Call(ctx context.Context, callerID int64, in CallInput,
 		}
 		var targets []CallTarget
 		for _, car := range cars {
-			if car.UserID == callerID {
+			if by.Module == "" && car.UserID == by.UserID {
 				return &ValidationError{Fields: map[string]string{"plate": CallOwnCar}}
 			}
 			id := car.ID
 			targets = append(targets, CallTarget{UserID: car.UserID, VehicleID: &id, CarName: car.Name, CarPlate: car.Plate})
 		}
-		if err := s.checkLimits(ctx, callerID, norm, set); err != nil {
+		if err := s.checkLimits(ctx, by, norm, set); err != nil {
 			return err
 		}
 		now := s.Now()
-		out = VehicleCall{CallerID: &callerID, Plate: in.Plate, PlateNorm: norm, Reason: in.Reason, Note: in.Note, State: CallOpen,
+		out = VehicleCall{Plate: in.Plate, PlateNorm: norm, Reason: in.Reason, Note: in.Note, State: CallOpen,
 			CreatedAt: now, ExpiresAt: now.Add(time.Duration(set.CallMinutes) * time.Minute), Targets: targets}
+		if by.Module != "" {
+			out.CallerModule = by.Module
+		} else {
+			id := by.UserID
+			out.CallerID = &id
+		}
 		if err := s.R.VehicleCalls.Create(ctx, &out); err != nil {
 			return err
 		}
@@ -239,6 +267,7 @@ func (s *VehicleService) Call(ctx context.Context, callerID int64, in CallInput,
 			IP: a.IP}); err != nil {
 			return err
 		}
+		s.callEvent(ctx, out, "created", nil)
 		return s.notifyOwners(ctx, out)
 	})
 	return out, err
@@ -246,7 +275,7 @@ func (s *VehicleService) Call(ctx context.Context, callerID int64, in CallInput,
 
 // checkLimits refuses a caller over the hourly, daily or same-plate limit, or one whose calls were marked spam
 // twice in a day.
-func (s *VehicleService) checkLimits(ctx context.Context, callerID int64, norm string, set VehicleSettings) error {
+func (s *VehicleService) checkLimits(ctx context.Context, by CallCaller, norm string, set VehicleSettings) error {
 	now := s.Now()
 	type limit struct {
 		plate string
@@ -258,7 +287,7 @@ func (s *VehicleService) checkLimits(ctx context.Context, callerID int64, norm s
 		if l.max <= 0 {
 			continue
 		}
-		n, err := s.R.VehicleCalls.CountByCaller(ctx, callerID, l.plate, l.since)
+		n, err := s.R.VehicleCalls.CountByCaller(ctx, by, l.plate, l.since)
 		if err != nil {
 			return err
 		}
@@ -266,7 +295,7 @@ func (s *VehicleService) checkLimits(ctx context.Context, callerID int64, norm s
 			return ErrRateLimited
 		}
 	}
-	marks, err := s.R.VehicleCalls.SpamMarks(ctx, callerID, now.Add(-24*time.Hour))
+	marks, err := s.R.VehicleCalls.SpamMarks(ctx, by, now.Add(-24*time.Hour))
 	if err != nil {
 		return err
 	}
@@ -345,6 +374,7 @@ func (s *VehicleService) Answer(ctx context.Context, userID, callID int64, answe
 			return err
 		}
 		out = c
+		s.callEvent(ctx, c, "answered", &t)
 		after = append(after, func(ctx context.Context) error { return s.afterAnswer(ctx, c, t) })
 		return nil
 	})
@@ -441,6 +471,7 @@ func (s *VehicleService) expire(ctx context.Context, c VehicleCall) error {
 		return err
 	}
 	if c.State == CallExpired {
+		s.callEvent(ctx, c, "expired", nil)
 		if err := s.tellCaller(ctx, c, CallTarget{}); err != nil {
 			return err
 		}

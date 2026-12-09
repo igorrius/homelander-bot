@@ -28,7 +28,7 @@ export function IncomingCallCard({ c }: { c: IncomingCall }) {
           <Text size="xs" c="dimmed" style={{ flex: 'none' }}>{formatDateTime(c.createdAt, i18n.language)}</Text>
         </Group>
         <Text size="sm">{t('vehicles.calls.reasonLine', { reason })}</Text>
-        <Text size="sm">{t('vehicles.calls.callerLine', { who: personLine(c.caller, t('vehicles.calls.unknown')) })}</Text>
+        <Text size="sm">{t('vehicles.calls.callerLine', { who: c.module || personLine(c.caller, t('vehicles.calls.unknown')) })}</Text>
         {c.myAnswer && <Badge variant="light" color={answerColor[c.myAnswer]}>{t(`vehicles.calls.myAnswer.${c.myAnswer}`)}</Badge>}
         {!c.myAnswer && c.state === 'answered' && <Text size="sm" c="dimmed">{t('vehicles.calls.otherAnswered')}</Text>}
         {!c.myAnswer && c.answers.length === 0 && c.state !== 'answered' && <Text size="sm" c="dimmed">{t('vehicles.calls.ended')}</Text>}

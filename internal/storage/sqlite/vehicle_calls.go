@@ -176,9 +176,11 @@ func (r VehicleCalls) List(ctx context.Context, f domain.CallQuery) ([]domain.Ve
 }
 
 // CountByCaller counts a person's calls since a time (of one plate when plateNorm is set).
-func (r VehicleCalls) CountByCaller(ctx context.Context, callerID int64, plateNorm string, since time.Time) (int, error) {
-	q := `SELECT count(*) FROM vehicle_calls WHERE caller_id = ? AND created_at >= ?`
-	args := []any{callerID, fmtTime(since)}
+func (r VehicleCalls) CountByCaller(ctx context.Context, by domain.CallCaller, plateNorm string, since time.Time) (int, error) {
+	q, args := `SELECT count(*) FROM vehicle_calls WHERE caller_id = ? AND created_at >= ?`, []any{by.UserID, fmtTime(since)}
+	if by.Module != "" {
+		q, args = `SELECT count(*) FROM vehicle_calls WHERE caller_module = ? AND created_at >= ?`, []any{by.Module, fmtTime(since)}
+	}
 	if plateNorm != "" {
 		q += ` AND plate_norm = ?`
 		args = append(args, plateNorm)
@@ -189,10 +191,14 @@ func (r VehicleCalls) CountByCaller(ctx context.Context, callerID int64, plateNo
 }
 
 // SpamMarks counts the spam answers to a person's calls made since a time.
-func (r VehicleCalls) SpamMarks(ctx context.Context, callerID int64, since time.Time) (int, error) {
+func (r VehicleCalls) SpamMarks(ctx context.Context, by domain.CallCaller, since time.Time) (int, error) {
+	col, who := "c.caller_id", any(by.UserID)
+	if by.Module != "" {
+		col, who = "c.caller_module", by.Module
+	}
 	var n int
 	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM vehicle_call_targets t JOIN vehicle_calls c ON c.id = t.call_id
-		WHERE c.caller_id = ? AND c.created_at >= ? AND t.answer = 'spam'`, callerID, fmtTime(since)).Scan(&n)
+		WHERE `+col+` = ? AND c.created_at >= ? AND t.answer = 'spam'`, who, fmtTime(since)).Scan(&n)
 	return n, mapErr(err)
 }
 
@@ -240,6 +246,26 @@ func (r VehicleCalls) Messages(ctx context.Context, callID int64) ([]domain.Call
 		}
 		m.UserID, m.CreatedAt = intPtr(u), parseTime(at)
 		out = append(out, m)
+	}
+	return out, mapErr(rows.Err())
+}
+
+// Days counts the calls made since a time by day (in UTC) and by state, and how many were escalated.
+func (r VehicleCalls) Days(ctx context.Context, since time.Time) ([]domain.CallDay, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT substr(created_at, 1, 10) AS day, count(*),
+		sum(state = 'answered'), sum(state = 'declined'), sum(state = 'expired'), sum(escalated_at IS NOT NULL)
+		FROM vehicle_calls WHERE created_at >= ? GROUP BY day ORDER BY day`, fmtTime(since))
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.CallDay
+	for rows.Next() {
+		var d domain.CallDay
+		if err := rows.Scan(&d.Day, &d.Calls, &d.Answered, &d.Declined, &d.Expired, &d.Escalated); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, d)
 	}
 	return out, mapErr(rows.Err())
 }

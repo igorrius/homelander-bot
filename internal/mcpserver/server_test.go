@@ -130,6 +130,8 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	// The questionnaires module is not in Defs (off); TestMCPQuestionnaires turns it on.
 	e.deps.Questionnaires = &domain.QuestionnaireService{R: r, Now: c.Now, Modules: modules, Region: "UA"}
 	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.QuestionnaireProposalKinds(e.deps.Questionnaires, nil))
+	// The vehicles module is not in Defs (off); TestMCPVehicles turns it on.
+	e.deps.Vehicles = &domain.VehicleService{R: r, Now: c.Now, Modules: modules}
 	if setup != nil {
 		setup(e)
 	}

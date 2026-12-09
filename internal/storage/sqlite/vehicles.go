@@ -140,6 +140,12 @@ func (r Vehicles) Count(ctx context.Context) (int, error) {
 	return n, mapErr(err)
 }
 
+// Owners returns how many people registered a car and how many distinct plates there are.
+func (r Vehicles) Owners(ctx context.Context) (people, plates int, err error) {
+	err = r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(DISTINCT user_id), count(DISTINCT plate_norm) FROM vehicles`).Scan(&people, &plates)
+	return people, plates, mapErr(err)
+}
+
 // affectedOne turns "no row changed" into ErrNotFound.
 func affectedOne(res sql.Result, err error) error {
 	if err != nil {

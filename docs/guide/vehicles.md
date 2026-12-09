@@ -32,8 +32,10 @@ data download includes their cars.
 
 **Community → Vehicles** lists every car with its owner, newest first. Type any part of a plate,
 in any of the ways above, or the owner's name to find it. **Edit** fixes a plate or a name and
-**Remove** deletes a car. The person card has a **Cars** tab with that person's cars. Every add,
-change and removal is in the audit log.
+**Remove** deletes a car. **Download CSV** gives the whole register (plate as typed and normalised,
+the car's name, the owner, their premises, when it was added; no phones), and the download is in the
+audit log. The person card has a **Cars** tab with that person's cars. Every add, change and removal is
+in the audit log.
 
 The **Calls** tab is the log of every call of the last 90 days: when, the plate, who called and from
 which premises, the reason, each owner's answer, and whether the admins were told. Calls older than
@@ -95,3 +97,22 @@ who have the label, never to the label's chats. It also goes at once when an own
 come soon** (once per call) or **Spam**.
 
 Every call, answer, shared phone, spam mark and escalation is in the audit log.
+
+## Modules and AI agents {#modules}
+
+A [module](build-a-module.md) can use the register when the admin installs one that asks for it in its
+manifest (`"vehicles": {"read": true, "call": true}`), say, a plate camera at the gate that calls the
+owner of a car standing in the way:
+
+- `vehicles.normalize(plate)` gives the plate's normalised form (anyone);
+- `vehicles.lookup(plate)` says who registered it, as user and premise ids, never names or phones; every
+  lookup is in the audit log (`read`);
+- `vehicles.call(plate, reason, note)` calls the owners on the module's behalf: they see the module's
+  name, and the limits above count the module's calls (`call`);
+- the events `bus:vehicle.added`, `bus:vehicle.changed`, `bus:vehicle.removed` and `bus:vehicle.call`
+  (made, answered, escalated, ended) reach a module with `read`.
+
+An AI agent connected over [MCP](../mcp.md) gets `vehicles_stats`: the number of cars, owners and plates
+and the calls by day with the answer rate, with no names, phones or plates. It reads and changes the
+settings with `module_settings_get` and `module_settings_save` (code `vehicles`). Who owns which car stays
+in the panel.

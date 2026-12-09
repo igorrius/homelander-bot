@@ -129,6 +129,8 @@ export interface IncomingCall extends VehicleCall {
   carPlate: string
   myAnswer: '' | CallAnswer
   caller: CallPerson | null
+  /** The name of the module that called (a plate camera, say), when no person did. */
+  module?: string
   answers: CallAnswer[]
 }
 
@@ -141,6 +143,7 @@ export interface CallInput {
 /** A call in the admins' log. */
 export interface AdminCall extends VehicleCall {
   caller: CallPerson | null
+  module?: string
   owners: (CallPerson & { answer: '' | CallAnswer })[]
 }
 

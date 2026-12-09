@@ -452,6 +452,14 @@
         "cancelled": "Cancelled.",
         "dialogGone": "Start again: /car",
         "closed": "The call has ended or another owner answered it."
+      },
+      "export": {
+        "plate": "Plate",
+        "plateNorm": "Plate (normalised)",
+        "name": "Car",
+        "owner": "Owner",
+        "premises": "Premises",
+        "added": "Added"
       }
     }
   },
