@@ -9,6 +9,7 @@
 | `/rules` | Anyone | The default rules page. Shown in the menu only while one is set. |
 | `/polls` | Active residents | Open [polls](polls.md) the person may vote in, each with a button to a fresh ballot. In the menu while the module is on. |
 | `/projects` | Active residents, team members, admins | The [projects](projects.md#in-the-bot) in progress the person can see, each opening the project's card: progress, money while it collects, **I contributed**, and the team's buttons by their ticks. In the menu while the module is on. |
+| `/car` | Active residents, admins | [Call the owner](vehicles.md#call) of a car by its plate: asks the plate, then the reason. In the menu while the Vehicles module is on. |
 | `/penalties` | Admins | Active penalties in every chat, up to 20, each with **Lift**. Not in the menu. |
 | `/metrics` | Admins | Homelander's own [metrics](../configuration.md#metrics) over the last minutes as a picture, with a link to the live dashboard. Not in the menu. |
 
@@ -44,6 +45,12 @@ check of [ownership documents](cabinet.md#ownership-documents) they submitted fr
 - The [projects' dialogs](projects.md#in-the-bot): "I contributed", recording a contribution, adding an
   expense, closing a stage, posting the status, opening or closing the collection. One question at a
   time, **✖️ Cancel** at every step, 15 minutes per step.
+
+[Vehicles](vehicles.md#call) adds: to every owner of a called plate, the call with **🏃 I'm coming**,
+**📞 Send my phone number**, **🙅 Can't come soon** and **🚫 Spam**, updated once someone answers or the
+call ends; to the caller, each answer (with the owner's phone only after **Send my phone number**); to
+the admins or a label's people, privately, a call nobody answered in time, one an owner can't come to,
+or spam. `/car` asks one question at a time with **Cancel**, 10 minutes per step.
 
 ### Sharing the phone
 

@@ -145,6 +145,13 @@ if you like, a name. Admins can then find you by the plate when your car blocks 
 or something happens to it. Other residents don't see your list. Type the plate as it is on the
 car; spaces, dashes and Cyrillic or Latin letters don't matter.
 
+**Call the owner** (on the cabinet home, on **My cars**, or `/car` in the bot) reaches everyone who
+registered a plate, when a car blocks your way out or something happened to it. The owner sees your
+name and premises, not your phone. When someone calls you about your car, the bot and the cabinet home
+show the call with **I'm coming**, **Send my phone number**, **Can't come soon** and **Spam**; your
+phone goes to the caller only if you press **Send my phone number**. See
+[Call the owner](guide/vehicles.md#call).
+
 ## My penalties {#penalties}
 
 **My penalties** lists penalties from the house chats with their reason and end. If you think one is

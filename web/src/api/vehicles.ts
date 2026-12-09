@@ -87,3 +87,125 @@ export function useAdminRemoveVehicle() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: qkv.admin }),
   })
 }
+
+/** Why someone calls a car's owner; "other" needs a note. */
+export const callReasons = ['blocking', 'touched', 'lights', 'alarm', 'other'] as const
+export type CallReason = (typeof callReasons)[number]
+export type CallAnswer = 'coming' | 'phone' | 'cant' | 'spam'
+export type CallState = 'open' | 'answered' | 'declined' | 'expired'
+
+/** A person in a call as the other side sees them; the phone only once its owner chose to send it. */
+export interface CallPerson {
+  id: number
+  name: string
+  premises: string
+  phone?: string
+}
+
+export interface VehicleCall {
+  id: number
+  plate: string
+  plateNorm: string
+  reason: CallReason
+  note: string
+  state: CallState
+  answer: '' | 'coming' | 'phone'
+  escalated: boolean
+  createdAt: string
+  expiresAt: string
+}
+
+/** A call the person made. */
+export interface OutgoingCall extends VehicleCall {
+  live: boolean
+  answeredBy: CallPerson | null
+  owners: number
+  declined: number
+}
+
+/** A call that reached the person, with what they may still answer. */
+export interface IncomingCall extends VehicleCall {
+  carName: string
+  carPlate: string
+  myAnswer: '' | CallAnswer
+  caller: CallPerson | null
+  answers: CallAnswer[]
+}
+
+export interface CallInput {
+  plate: string
+  reason: CallReason
+  note: string
+}
+
+/** A call in the admins' log. */
+export interface AdminCall extends VehicleCall {
+  caller: CallPerson | null
+  owners: (CallPerson & { answer: '' | CallAnswer })[]
+}
+
+export interface VehicleSettings {
+  callsPerHour: number
+  callsPerDay: number
+  samePlateMinutes: number
+  escalateTo: 'admins' | 'label' | 'none'
+  escalateLabelId: number
+  escalateAfterMinutes: number
+  callMinutes: number
+}
+
+const qkc = {
+  mine: ['me', 'vehicle-calls'] as const,
+  admin: ['admin', 'vehicle-calls'] as const,
+  settings: ['admin', 'vehicles', 'settings'] as const,
+}
+
+/** The person's calls of the last day, both ways; refreshed while the page is open so answers show up. */
+export function useMyVehicleCalls(enabled = true) {
+  return useQuery({
+    queryKey: qkc.mine,
+    enabled,
+    refetchInterval: 15_000,
+    queryFn: () => api<{ outgoing: OutgoingCall[]; incoming: IncomingCall[] }>('/me/vehicle-calls'),
+  })
+}
+
+export function useCallOwner() {
+  const qc = useQueryClient()
+  return useMutation<OutgoingCall, ApiError, CallInput>({
+    mutationFn: (v) => api('/me/vehicle-calls', body('POST', v)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkc.mine }),
+  })
+}
+
+export function useAnswerCall() {
+  const qc = useQueryClient()
+  return useMutation<null, ApiError, { id: number; answer: CallAnswer }>({
+    mutationFn: ({ id, answer }) => api(`/me/vehicle-calls/${id}/answer`, body('POST', { answer })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: qkc.mine }),
+  })
+}
+
+export function useAdminVehicleCalls(f: { limit?: number; offset?: number }) {
+  const p = new URLSearchParams()
+  if (f.limit) p.set('limit', String(f.limit))
+  if (f.offset) p.set('offset', String(f.offset))
+  const qs = p.toString()
+  return useQuery({
+    queryKey: [...qkc.admin, qs] as const,
+    placeholderData: keepPreviousData,
+    queryFn: () => api<{ items: AdminCall[]; total: number }>(`/admin/vehicle-calls${qs ? `?${qs}` : ''}`),
+  })
+}
+
+export function useVehicleSettings() {
+  return useQuery({ queryKey: qkc.settings, queryFn: () => api<VehicleSettings>('/admin/vehicles/settings') })
+}
+
+export function useSaveVehicleSettings() {
+  const qc = useQueryClient()
+  return useMutation<VehicleSettings, ApiError, VehicleSettings>({
+    mutationFn: (v) => api('/admin/vehicles/settings', body('PUT', v)),
+    onSuccess: (v) => qc.setQueryData(qkc.settings, v),
+  })
+}

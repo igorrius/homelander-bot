@@ -1,0 +1,232 @@
+package httpapi
+
+import (
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+// registerVehicleCallsCabinet adds "call the owner" to the cabinet.
+func registerVehicleCallsCabinet(h handlerCtx) {
+	if h.api.Vehicles == nil {
+		return
+	}
+	m := h.s.API()
+	m.Handle("GET /api/v1/me/vehicle-calls", RequireUser(http.HandlerFunc(h.myVehicleCalls)))
+	m.Handle("POST /api/v1/me/vehicle-calls", RequireUser(http.HandlerFunc(h.callVehicleOwner)))
+	m.Handle("POST /api/v1/me/vehicle-calls/{id}/answer", RequireUser(http.HandlerFunc(h.answerVehicleCall)))
+}
+
+// registerVehicleCallsAdmin adds the call log and the module's settings.
+func registerVehicleCallsAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
+	if h.api.Vehicles == nil {
+		return
+	}
+	routes["GET /api/v1/admin/vehicle-calls"] = h.listVehicleCalls
+	routes["GET /api/v1/admin/vehicles/settings"] = h.vehicleSettings
+	routes["PUT /api/v1/admin/vehicles/settings"] = h.saveVehicleSettings
+}
+
+type callPersonDTO struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Premises string `json:"premises"`
+	Phone    string `json:"phone,omitempty"`
+}
+
+func toCallPerson(p *domain.CallPerson) *callPersonDTO {
+	if p == nil {
+		return nil
+	}
+	return &callPersonDTO{ID: p.ID, Name: p.Name, Premises: p.Premises, Phone: p.Phone}
+}
+
+type callDTO struct {
+	ID        int64     `json:"id"`
+	Plate     string    `json:"plate"`
+	PlateNorm string    `json:"plateNorm"`
+	Reason    string    `json:"reason"`
+	Note      string    `json:"note"`
+	State     string    `json:"state"`
+	Answer    string    `json:"answer"`
+	Escalated bool      `json:"escalated"`
+	CreatedAt time.Time `json:"createdAt"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+func toCall(c domain.VehicleCall) callDTO {
+	return callDTO{ID: c.ID, Plate: c.Plate, PlateNorm: c.PlateNorm, Reason: c.Reason, Note: c.Note, State: c.State,
+		Answer: c.Answer, Escalated: c.EscalatedAt != nil, CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt}
+}
+
+type outgoingCallDTO struct {
+	callDTO
+	Live       bool           `json:"live"`
+	AnsweredBy *callPersonDTO `json:"answeredBy"`
+	Owners     int            `json:"owners"`
+	Declined   int            `json:"declined"`
+}
+
+type incomingCallDTO struct {
+	callDTO
+	CarName  string         `json:"carName"`
+	CarPlate string         `json:"carPlate"`
+	MyAnswer string         `json:"myAnswer"`
+	Caller   *callPersonDTO `json:"caller"`
+	Answers  []string       `json:"answers"`
+}
+
+type myCallsDTO struct {
+	Outgoing []outgoingCallDTO `json:"outgoing"`
+	Incoming []incomingCallDTO `json:"incoming"`
+}
+
+func (h handlerCtx) myVehicleCalls(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	outs, ins, err := h.api.Vehicles.MyCallViews(r.Context(), u.ID)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out := myCallsDTO{Outgoing: make([]outgoingCallDTO, 0, len(outs)), Incoming: make([]incomingCallDTO, 0, len(ins))}
+	for _, o := range outs {
+		out.Outgoing = append(out.Outgoing, outgoingCallDTO{callDTO: toCall(o.Call), Live: o.Live, AnsweredBy: toCallPerson(o.AnsweredBy),
+			Owners: o.Owners, Declined: o.Declined})
+	}
+	for _, in := range ins {
+		out.Incoming = append(out.Incoming, incomingCallDTO{callDTO: toCall(in.Call), CarName: in.Target.CarName, CarPlate: in.Target.CarPlate,
+			MyAnswer: in.Target.Answer, Caller: toCallPerson(in.Caller), Answers: in.Answers})
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+type callInputDTO struct {
+	Plate  string `json:"plate"`
+	Reason string `json:"reason"`
+	Note   string `json:"note"`
+}
+
+func (h handlerCtx) callVehicleOwner(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	var in callInputDTO
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	c, err := h.api.Vehicles.Call(r.Context(), u.ID, domain.CallInput(in), h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusCreated, outgoingCallDTO{callDTO: toCall(c), Live: true, Owners: len(c.Targets)})
+}
+
+type callAnswerDTO struct {
+	Answer string `json:"answer"`
+}
+
+func (h handlerCtx) answerVehicleCall(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in callAnswerDTO
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Vehicles.Answer(r.Context(), u.ID, id, in.Answer, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type adminCallDTO struct {
+	callDTO
+	Caller *callPersonDTO   `json:"caller"`
+	Owners []adminCallOwner `json:"owners"`
+}
+
+type adminCallOwner struct {
+	callPersonDTO
+	Answer string `json:"answer"`
+}
+
+type adminCallPageDTO struct {
+	Items []adminCallDTO `json:"items"`
+	Total int            `json:"total"`
+}
+
+// listVehicleCalls: ?callerId=, ?ownerId=, ?limit=, ?offset=.
+func (h handlerCtx) listVehicleCalls(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	f := domain.CallQuery{}
+	bad := validationFields{}
+	for key, dst := range map[string]*int{"limit": &f.Limit, "offset": &f.Offset} {
+		if raw := q.Get(key); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n < 0 {
+				bad[key] = "invalid"
+				continue
+			}
+			*dst = n
+		}
+	}
+	for key, dst := range map[string]*int64{"callerId": &f.CallerID, "ownerId": &f.TargetID} {
+		if raw := q.Get(key); raw != "" {
+			n, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || n <= 0 {
+				bad[key] = "invalid"
+				continue
+			}
+			*dst = n
+		}
+	}
+	if len(bad) > 0 {
+		h.fail(w, &domain.ValidationError{Fields: bad})
+		return
+	}
+	u, _ := CurrentUser(r)
+	calls, total, err := h.api.Vehicles.AdminCalls(r.Context(), u.ID, f)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out := adminCallPageDTO{Items: make([]adminCallDTO, 0, len(calls)), Total: total}
+	for _, c := range calls {
+		item := adminCallDTO{callDTO: toCall(c.Call), Caller: toCallPerson(c.Caller), Owners: make([]adminCallOwner, 0, len(c.Owners))}
+		for _, p := range c.Owners {
+			item.Owners = append(item.Owners, adminCallOwner{callPersonDTO: *toCallPerson(&p), Answer: c.Answers[p.ID]})
+		}
+		out.Items = append(out.Items, item)
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlerCtx) vehicleSettings(w http.ResponseWriter, r *http.Request) {
+	st, err := h.api.Vehicles.Settings(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, st)
+}
+
+func (h handlerCtx) saveVehicleSettings(w http.ResponseWriter, r *http.Request) {
+	var in domain.VehicleSettings
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	st, err := h.api.Vehicles.SaveSettings(r.Context(), in, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, st)
+}

@@ -2390,7 +2390,51 @@
       "empty": "No cars yet: residents add them in the cabinet.",
       "noMatch": "No car matches.",
       "noneForPerson": "No cars.",
-      "personCard": "Cars"
+      "personCard": "Cars",
+      "tabs": {
+        "cars": "Cars",
+        "calls": "Calls",
+        "settings": "Settings"
+      },
+      "calls": {
+        "empty": "No calls yet.",
+        "hint": "Calls are kept for 90 days.",
+        "when": "When",
+        "caller": "Caller",
+        "owners": "Owners and answers",
+        "state": "State",
+        "states": {
+          "open": "Open",
+          "answered": "Answered",
+          "declined": "Declined",
+          "expired": "Unanswered"
+        },
+        "escalated": "Admins told"
+      },
+      "settings": {
+        "limits": "Limits for each caller (0 turns a limit off)",
+        "callsPerHour": "Calls an hour",
+        "callsPerHourHint": "How many calls one person may make in an hour.",
+        "callsPerDay": "Calls a day",
+        "callsPerDayHint": "How many calls one person may make in a day.",
+        "samePlateMinutes": "Same plate again after, min",
+        "samePlateMinutesHint": "A person can't call the same car again sooner.",
+        "callMinutes": "A call lasts, min",
+        "callMinutesHint": "After this the owners' buttons stop working.",
+        "escalateTo": "Who hears about calls nobody answers",
+        "escalateToHint": "Also told at once when an owner can't come or marks a call as spam. They get it privately in the bot, with the phones of the caller and the owners.",
+        "to": {
+          "admins": "Admins",
+          "label": "People with a label",
+          "none": "Nobody"
+        },
+        "label": "Label",
+        "labelHint": "Only the people with this label get it, privately; its chats do not (the message has phone numbers).",
+        "escalateAfterMinutes": "Tell them after, min",
+        "escalateAfterMinutesHint": "If no owner answered by then.",
+        "saved": "Saved",
+        "save": "Save"
+      }
     }
   },
   "notFound": {
@@ -2464,7 +2508,8 @@
     "project_draft": "The project is not published yet.",
     "report_busy": "The server is drawing another report. Try again in a minute.",
     "report_timeout": "The report took too long to draw. Try again in a minute.",
-    "report_no_table": "This level of the report has no per-premises table: residents are not shown one (a secret vote, results not shown yet, or the project's \"Show which premises contributed\" is off)."
+    "report_no_table": "This level of the report has no per-premises table: residents are not shown one (a secret vote, results not shown yet, or the project's \"Show which premises contributed\" is off).",
+    "call_closed": "The call has ended or another owner answered it."
   },
   "validation": {
     "required": "Required",
@@ -2841,7 +2886,12 @@
       "vehicles": {
         "added": "Car added",
         "changed": "Car changed",
-        "removed": "Car removed"
+        "removed": "Car removed",
+        "called": "Car owner called",
+        "call_answered": "Call answered",
+        "phone_shared": "Phone sent to caller",
+        "call_spam": "Call marked spam",
+        "call_escalated": "Call passed to admins"
       }
     }
   },
@@ -3179,7 +3229,7 @@
     },
     "vehicles": {
       "name": "Vehicles",
-      "description": "Residents add their cars (name and plate) in the cabinet; admins see every car and find its owner by plate."
+      "description": "Residents add their cars (name and plate) in the cabinet; admins see every car and find its owner by plate. Residents call a car's owner from the bot (/car) or the cabinet."
     }
   },
   "simplePage": {
@@ -3845,6 +3895,62 @@
     "plateHint": "As on the plate; spaces, dashes and the letter alphabet do not matter.",
     "name": "Name",
     "nameHint": "Optional, e.g. \"Blue Skoda\".",
-    "removeConfirm": "Remove the car {{plate}}?"
+    "removeConfirm": "Remove the car {{plate}}?",
+    "call": {
+      "title": "Call a car's owner",
+      "button": "Call the owner",
+      "intro": "A car blocks your way out, or something happened to a neighbour's car? Type its plate: everyone who registered it gets a message in the bot and here at once.",
+      "myCars": "My cars",
+      "reason": "What happened",
+      "reasons": {
+        "blocking": "Blocking the way out",
+        "touched": "The car was hit",
+        "lights": "Lights left on",
+        "alarm": "The alarm is going off",
+        "other": "Other"
+      },
+      "note": "A few words",
+      "noteHint": "Optional; required for \"Other\". Up to 200 characters.",
+      "notAnonymous": "The owner sees your name and premises. Your phone number is not shown to them.",
+      "send": "Call",
+      "not_registered": "Nobody registered this plate. Ask the admins.",
+      "own_car": "This is your own car."
+    },
+    "calls": {
+      "title": "Calls",
+      "incoming": "Calls to your cars",
+      "outgoing": "Your calls",
+      "incomingTitle": "You are called to the car",
+      "outgoingTitle": "You called the owner of",
+      "reasonLine": "Reason: {{reason}}",
+      "callerLine": "Called by: {{who}}",
+      "unknown": "unknown",
+      "myAnswer": {
+        "coming": "You are coming",
+        "phone": "You sent your phone number",
+        "cant": "You can't come soon",
+        "spam": "You marked it spam"
+      },
+      "otherAnswered": "Another owner has answered.",
+      "ended": "The call has ended.",
+      "answer": {
+        "coming": "I'm coming",
+        "phone": "Send my phone number",
+        "cant": "Can't come soon",
+        "spam": "Spam"
+      },
+      "phoneHint": "Your phone number goes only to the person who called, and only if you press \"Send my phone number\".",
+      "status": {
+        "waiting": "Waiting for an answer",
+        "coming": "The owner is coming",
+        "phone": "The owner sent their number",
+        "declined": "Declined",
+        "expired": "Nobody answered"
+      },
+      "reached": "Owners reached: {{count}}",
+      "answeredBy": "Answered: {{who}}",
+      "someDeclined": "Owners who can't come: {{count}}. Others may still answer.",
+      "escalated": "The admins were told about the call."
+    }
   }
 }
