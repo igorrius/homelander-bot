@@ -42,6 +42,8 @@ type ModuleRuntime struct {
 	// Admitters let modules approve join requests and invite people, by
 	// messenger type (#328); nil: modules cannot.
 	Admitters map[string]ChatAdmitter
+	// Vehicles serves vehicles.lookup and vehicles.call (#344); nil: modules cannot.
+	Vehicles *VehicleService
 	// Bus gets a ModuleTopicEvent for each event on a topic residents may
 	// follow, once the run is saved; nil: none.
 	Bus  *bus.Bus

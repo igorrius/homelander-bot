@@ -100,9 +100,9 @@ type PropertyService struct {
 	exportWG sync.WaitGroup
 }
 
-// Def is the property module's registry entry: on by default, no cabinet pages yet (step 4), no data items.
+// Def is the property module's registry entry: off by default, no cabinet pages yet (step 4), no data items.
 func (s *PropertyService) Def() ModuleDef {
-	return ModuleDef{Code: PropertyCode, NameKey: "modules.property.name", DescriptionKey: "modules.property.description", DefaultEnabled: true,
+	return ModuleDef{Code: PropertyCode, NameKey: "modules.property.name", DescriptionKey: "modules.property.description",
 		Purposes: []Purpose{{Code: PurposePropertyVerification, Category: privacy.CategoryVerification, ThirdParty: true,
 			TitleKey: "privacy.purpose.propertyVerification.title", DescriptionKey: "privacy.purpose.propertyVerification.about",
 			DataKeys:   []string{"privacy.data.ownershipDocuments", "privacy.data.share", "privacy.data.poa", "privacy.data.grantor"},

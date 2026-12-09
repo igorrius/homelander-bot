@@ -201,7 +201,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	projects := &domain.ProjectService{R: repos, Now: now, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: siteLocale,
 		Notifier: notifier, PublicURL: cfg.PublicURL.String(), Limits: limits, Store: documents}
-	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), questionnaires.Def(), property.Def(), projects.Def()}
+	vehicles := &domain.VehicleService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale}
+	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), questionnaires.Def(), property.Def(), projects.Def(),
+		vehicles.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
@@ -228,6 +230,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	moduleRuntime.Bus = events
 	questionnaires.Events = moduleRuntime.OnCoreEvent
 	users.Events = moduleRuntime.OnCoreEvent
+	vehicles.Events, moduleRuntime.Vehicles = moduleRuntime.OnCoreEvent, vehicles
 	bus.Subscribe(events, "ext-events", extEvents.Publish)
 	packs, err := privacy.Builtin()
 	if err != nil {
@@ -237,6 +240,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		DefaultPack: strings.ToLower(cfg.DefaultPhoneRegion), Core: domain.CorePurposes(), Locales: config.SupportedLocales,
 		PublicURL: cfg.PublicURL.String(), DefaultLocale: siteLocale, Notifier: notifier}
 	users.Privacy, projects.Privacy, property.Privacy, polls.Privacy = privacySvc, privacySvc, privacySvc, privacySvc
+	vehicles.Privacy = privacySvc
 	if err := privacySvc.Ensure(ctx); err != nil {
 		return fmt.Errorf("privacy rules: %w", err)
 	}
@@ -301,6 +305,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleFile(projects)
 	bot.HandleStart("project_", projects)
 	bot.HandleCommand("projects", projects)
+	bot.HandleButtons("veh:", vehicles, "")
+	bot.HandleCommand("car", vehicles)
+	bot.HandleText(vehicles)
 	bot.HandleCommand("metrics", &domain.HealthBot{R: repos, Now: now, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
 		Draw:         func(ctx context.Context, w io.Writer) error { return tel.PNG(ctx, w, telemetry.RenderOptions{}) },
 		DashboardURL: strings.TrimRight(cfg.PublicURL.String(), "/") + httpapi.MetricsDashboardPath})
@@ -311,6 +318,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		bot.SetFiles(api)
 	}
 	projects.BotURL, projects.LoginLink, projects.Messengers, projects.Feed = bot.BotURL, auth.CreateLoginLink, messengers, feed
+	vehicles.Messengers = messengers
 	questionnaires.BotURL, questionnaires.LoginLink, questionnaires.Messengers = bot.BotURL, auth.CreateLoginLink, messengers
 	bot.HandleStart("q_", questionnaires)
 	renderer := report.New(tr)
@@ -334,6 +342,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	worker.OnSent("poll:", polls.Sent)
 	worker.OnSent("contribution:", projects.ContributionSent)
 	worker.OnSent("project:", projects.StatusSent)
+	worker.OnSent("vcall:", vehicles.CallSent)
 	notifier.Wake = worker.Wake
 	penaltyWorker := domain.NewPenaltyWorker(repos, now, moderators, notifier, log)
 	penaltyWorker.Pages = pagesSvc
@@ -401,7 +410,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		domain.QuestionnaireProposalKinds(questionnaires, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Projects: projects,
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Projects: projects, Vehicles: vehicles,
 		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
@@ -418,7 +427,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports,
 		Questionnaires: questionnaires, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Modules: modules, Runtime: moduleRuntime,
-		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
+		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
 		Health: tel, Meter: tel.Meter("homelander/mcp")}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))
@@ -469,6 +478,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go domain.NewPollTimer(polls, log).Run(ctx)
 	go domain.RunQuestionnaireTimer(ctx, questionnaires, log)
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
+	go domain.NewVehicleCallTimer(vehicles, log).Run(ctx)
 	go leaveDue(ctx, chats, log)
 	if cfg.BackupDisabled {
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")

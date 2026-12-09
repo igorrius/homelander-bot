@@ -52,6 +52,8 @@ type Deps struct {
 	Feed      *domain.FeedService
 	Penalties *domain.PenaltyService
 	Projects  *domain.ProjectService
+	// Vehicles serves vehicles_stats and module_settings_* for the Vehicles module (nil: neither).
+	Vehicles *domain.VehicleService
 	// Proposals keeps the changes that wait for an admin (deletes, wider
 	// visibility); without it those changes are refused.
 	Proposals *domain.ProposalService
@@ -138,6 +140,9 @@ func New(d Deps) http.Handler {
 		}
 		if d.Questionnaires != nil {
 			t.addQuestionnaires(s)
+		}
+		if d.Vehicles != nil {
+			t.addVehicles(s)
 		}
 		s.AddReceivingMiddleware(measure)
 		return s

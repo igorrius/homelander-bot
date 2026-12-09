@@ -29,5 +29,7 @@ func NewRepos(db DB) domain.Repos {
 		InstalledModules:   InstalledModules{DB: db},
 		ServiceAccounts:    ServiceAccounts{DB: db},
 		LanguagePacks:      LanguagePacks{DB: db},
+		Vehicles:           Vehicles{DB: db},
+		VehicleCalls:       VehicleCalls{DB: db},
 	}
 }

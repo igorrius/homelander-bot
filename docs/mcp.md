@@ -7,7 +7,10 @@ writes **drafts of the site**: the home page `index.html` at `/` and more pages 
 pages) and publishes the whole site in the panel (**Admin → Site → Pages**). Every page an agent
 writes carries a visible "Powered by homelander-bot" link to the repository, and loads nothing from
 other sites (no CDNs, web fonts, analytics or outside images, which could set third-party cookies); a
-draft that breaks either rule is refused. A site you upload yourself as a zip is not checked.
+draft that breaks either rule is refused. Fonts and libraries the site needs are uploaded as files of
+the version. Pages get the visitor's light or dark choice live, and Homelander serves each page
+with its own stylesheets and scripts put inside it, minified, so the agent writes them readable
+(`page_guide` explains both). A site you upload yourself as a zip is not checked.
 
 By default the site's pages sit under Homelander's own header (with login, registration and the
 account menu). A site can instead take the **whole window**: its `homelander.json` says
@@ -236,7 +239,8 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `module_draft_save`, `module_test`, `module_propose` | save a module's draft, run it in the sandbox on a scenario of events, propose installing it |
 | `module_remove` | propose removing an installed module (its data waits hidden for 30 days) |
 | `module_logs`, `module_metrics` | an installed module's log (masked) and its metrics of the last minutes |
-| `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects) |
+| `module_settings_get`, `module_settings_save` | read a module's settings with what each means, and change some of them (feed, penalties, pages, projects, vehicles) |
+| `vehicles_stats` | the [Vehicles](guide/vehicles.md#modules) module's numbers: cars, owners, plates and the "call the owner" calls by day with the answer rate; never names, phones or plates |
 | `label_list`, `label_save`, `label_delete` | read [labels](guide/chats.md#labels) with the chats and topics they hang on, create and rename them; deleting one is a [proposal](#proposals). Labels with `status_id` are [kept by the system per residency status](guide/chats.md#labels-by-residency-status): they cannot be renamed or deleted |
 | `notifications_save` | choose the label that hears about new residents' applications, or every admin |
 | `chat_list` | read the chats and channels the bot is or was in, with their state, the bot's rights, topics and labels; never messages or members |

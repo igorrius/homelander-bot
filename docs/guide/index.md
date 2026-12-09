@@ -82,7 +82,9 @@ least one house and one residency status.
 
 - **Warnings** while something needs setting up: the setup checklist, a site address that
   residents' phones cannot open, backups that are off, failing or not reaching every storage, and a
-  personal data controller that is not named yet.
+  personal data controller that is not named yet. When a consent text changed and people must agree
+  again, how many still have to and how many the bot can reach, with **Remind again** (see
+  [When a text changes](privacy.md#when-a-text-changes)).
 - **Needs attention**: every queue that waits for an admin, one row each with its count and a link:
   new applications, new chats, ownership and powers of attorney to check, penalty appeals, project
   contributions to confirm, AI agent proposals and modules paused after errors. Only rows with

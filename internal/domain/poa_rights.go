@@ -81,14 +81,15 @@ func ownerStatusID(ctx context.Context, r Repos) (int64, error) {
 	return 0, nil
 }
 
-// propertyOn reports whether the property module is on, reading its stored state (on by default).
+// propertyOn reports whether the property module is on, reading its stored state (off by default, like
+// PropertyService.Def).
 func propertyOn(ctx context.Context, r Repos) (bool, error) {
 	if r.Modules == nil {
 		return true, nil
 	}
 	st, err := r.Modules.Get(ctx, PropertyCode)
 	if errors.Is(err, ErrNotFound) {
-		return true, nil
+		return false, nil
 	}
 	if err != nil {
 		return false, err

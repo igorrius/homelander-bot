@@ -70,8 +70,8 @@ type QuestionnaireService struct {
 // Def is the questionnaires module's registry entry.
 func (s *QuestionnaireService) Def() ModuleDef {
 	return ModuleDef{Code: QuestionnairesCode, NameKey: "modules.questionnaires.name",
-		DescriptionKey: "modules.questionnaires.description", DefaultEnabled: true,
-		Nav: []ModuleNav{{Key: "questionnaires", Path: "/my/questionnaires", LabelKey: "cabinet.nav.questionnaires", Icon: "form"}}}
+		DescriptionKey: "modules.questionnaires.description",
+		Nav:            []ModuleNav{{Key: "questionnaires", Path: "/my/questionnaires", LabelKey: "cabinet.nav.questionnaires", Icon: "form"}}}
 }
 
 func (s *QuestionnaireService) audit(ctx context.Context, a Actor, action string, id int64, details map[string]any) error {

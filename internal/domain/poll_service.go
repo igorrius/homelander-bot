@@ -93,7 +93,7 @@ type PollService struct {
 
 // Def is the polls module's registry entry.
 func (s *PollService) Def() ModuleDef {
-	return ModuleDef{Code: PollsCode, NameKey: "modules.polls.name", DescriptionKey: "modules.polls.description", DefaultEnabled: true,
+	return ModuleDef{Code: PollsCode, NameKey: "modules.polls.name", DescriptionKey: "modules.polls.description",
 		Nav:    []ModuleNav{{Key: "polls", Path: "/my/polls", LabelKey: "cabinet.nav.polls", Icon: "poll"}},
 		Ensure: s.ensure,
 		Purposes: []Purpose{{Code: PurposeOpenVote, Category: privacy.CategoryVisibility, TitleKey: "privacy.purpose.openVote.title",
