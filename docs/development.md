@@ -156,7 +156,12 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   `SentDeleter.DeleteSent` with the `message_id` the sent row recorded; `msg.delete_group(chat, message)` (manifest
   `messages.delete`) queues a row with `OutMessage.DeleteMessage` for anyone's message in an accepted group, such as
   a join notice (`group.message` kinds `member_joined`, `member_left`), refused in shadow mode and logged when the
-  chat's recorded `CanDelete` is false; buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
+  chat's recorded `CanDelete` is false; with manifest `members.admit` (`module_members.go`, #328) a module hears
+  `chat.join_request` (the Telegram adapter asks for `chat_join_request` updates and calls `ModuleRuntime.OnJoinRequest`;
+  the payload has the Homelander user id, never a messenger id) and calls `chat.approve` / `chat.decline` / `chat.invite`
+  through `ModuleRuntime.Admitters` (`domain.ChatAdmitter`, the Telegram `Bot`); `chat.invite` makes a one-person
+  link for 7 days and queues the core's own private message with it; `UserService` and `AuthService` publish the core
+  event `user.activated` (`bus:user.activated`) through `OnCoreEvent`; buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
   prefix `mod:`), `http.fetch` (`module_http.go`: https to the manifest's hosts, a direct client that
   dials public addresses only, the request's time paused out of the run's limit in `modrt`), `http.send`
   (`module_send.go`: an outgoing webhook saved in `module_sends` within the run's transaction and delivered

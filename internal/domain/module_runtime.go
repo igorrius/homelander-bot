@@ -39,6 +39,9 @@ type ModuleRuntime struct {
 	Data     *DataService
 	Modules  *ModuleService // the built-in modules, whose codes are taken
 	Notifier *Notifier      // nil: admins are not told about a pause
+	// Admitters let modules approve join requests and invite people, by
+	// messenger type (#328); nil: modules cannot.
+	Admitters map[string]ChatAdmitter
 	// Bus gets a ModuleTopicEvent for each event on a topic residents may
 	// follow, once the run is saved; nil: none.
 	Bus  *bus.Bus
@@ -692,6 +695,7 @@ type moduleRun struct {
 	calls   int
 	sent    int // messages sent in this run
 	deleted int // msg.delete calls in this run
+	admits  int // chat.approve, chat.decline and chat.invite calls in this run
 	fetches int // HTTP requests made in this run
 	sends   int // requests queued by http.send in this run
 	// test is set while module_test runs a draft: writes are recorded and

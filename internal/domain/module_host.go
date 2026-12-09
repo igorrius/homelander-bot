@@ -158,6 +158,12 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.msgDelete(ctx, args)
 	case "msg.delete_group":
 		return run.msgDeleteGroup(ctx, args)
+	case "chat.approve":
+		return run.chatDecide(ctx, args, true)
+	case "chat.decline":
+		return run.chatDecide(ctx, args, false)
+	case "chat.invite":
+		return run.chatInvite(ctx, args)
 	case "msg.dm":
 		return nil, modrt.Refuse("unsupported", "private messages need a personal-data purpose, which modules cannot declare yet")
 	case "http.fetch":

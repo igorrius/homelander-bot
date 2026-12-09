@@ -61,6 +61,7 @@ type fakeAPI struct {
 	allowed        []string // AllowedUpdates of the last GetUpdates
 	webhookAllowed []string
 	mod            modCalls
+	admit          admitCalls
 	pins           []pin
 	pinErr         error
 	unpins         []pin

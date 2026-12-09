@@ -3,6 +3,7 @@ package domain_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -313,6 +314,10 @@ func TestApplyWithTokenAfterPhoneBecameActive(t *testing.T) {
 func TestApproveWithChannelActivatesAndNotifies(t *testing.T) {
 	t.Parallel()
 	r := newRegEnv(t)
+	var events []string
+	r.users.Events = func(_ context.Context, topic string, p map[string]any) {
+		events = append(events, fmt.Sprintf("%s %v %v", topic, p["user"], p["resident"]))
+	}
 	tok := tokenOf(t, r.share("2001", "+380500000011"))
 	a := r.withToken(tok)
 	a.Locale = "en"
@@ -322,6 +327,9 @@ func TestApproveWithChannelActivatesAndNotifies(t *testing.T) {
 	got := r.get(u.ID)
 	if got.Status != domain.StatusActive || got.ActivatedAt == nil {
 		t.Fatalf("user = %+v", got)
+	}
+	if want := fmt.Sprintf("user.activated %d %v", u.ID, got.IsResident); len(events) != 1 || events[0] != want {
+		t.Errorf("events = %v, want %s", events, want)
 	}
 	if r.auditCount(domain.ActUserActivated) != 1 {
 		t.Fatal("user.activated not audited")
@@ -338,11 +346,16 @@ func TestApproveWithChannelActivatesAndNotifies(t *testing.T) {
 func TestApproveWithoutChannelAwaitsActivation(t *testing.T) {
 	t.Parallel()
 	r := newRegEnv(t)
+	events := 0
+	r.users.Events = func(context.Context, string, map[string]any) { events++ }
 	r.must(r.users.Apply(ctx, r.application("+380500000011"), public))
 	u, _ := r.r.Users.GetByPhone(ctx, "+380500000011")
 	r.must(r.users.Approve(ctx, u.ID, actor(r.admin)))
 	if got := r.get(u.ID); got.Status != domain.StatusAwaitingActivation {
 		t.Fatalf("user = %+v", got)
+	}
+	if events != 0 {
+		t.Errorf("an approved user the bot cannot reach yet: %d events", events)
 	}
 	if len(r.userNotices(u)) != 0 {
 		t.Fatal("notice queued for a user without a channel")

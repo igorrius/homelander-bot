@@ -347,3 +347,15 @@ func (f *offlineTelegram) await(chat int64, re *regexp.Regexp, d time.Duration) 
 	}
 	return "", false
 }
+
+func (f *offlineTelegram) ApproveChatJoinRequest(int64, int64, *gotgbot.ApproveChatJoinRequestOpts) (bool, error) {
+	return true, nil
+}
+
+func (f *offlineTelegram) DeclineChatJoinRequest(int64, int64, *gotgbot.DeclineChatJoinRequestOpts) (bool, error) {
+	return true, nil
+}
+
+func (f *offlineTelegram) CreateChatInviteLink(int64, *gotgbot.CreateChatInviteLinkOpts) (*gotgbot.ChatInviteLink, error) {
+	return &gotgbot.ChatInviteLink{InviteLink: "https://t.me/+offline"}, nil
+}

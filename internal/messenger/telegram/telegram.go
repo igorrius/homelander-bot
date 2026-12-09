@@ -47,6 +47,9 @@ type API interface {
 	EditMessageMedia(media gotgbot.InputMedia, opts *gotgbot.EditMessageMediaOpts) (*gotgbot.Message, bool, error)
 	PinChatMessage(chatId int64, messageId int64, opts *gotgbot.PinChatMessageOpts) (bool, error)
 	UnpinChatMessage(chatId int64, opts *gotgbot.UnpinChatMessageOpts) (bool, error)
+	ApproveChatJoinRequest(chatId int64, userId int64, opts *gotgbot.ApproveChatJoinRequestOpts) (bool, error)
+	DeclineChatJoinRequest(chatId int64, userId int64, opts *gotgbot.DeclineChatJoinRequestOpts) (bool, error)
+	CreateChatInviteLink(chatId int64, opts *gotgbot.CreateChatInviteLinkOpts) (*gotgbot.ChatInviteLink, error)
 }
 
 // Activator links a Telegram account to the user with the verified phone and
@@ -122,6 +125,7 @@ type Bot struct {
 	fileHandlers []domain.FileHandler
 	files        Files
 	members      Members
+	joins        JoinRequests
 	tr           *i18n.Bundle
 	locales      []string
 	publicURL    string
@@ -215,6 +219,8 @@ func updateKind(u gotgbot.Update) string {
 		return "chat_member"
 	case u.CallbackQuery != nil:
 		return "callback"
+	case u.ChatJoinRequest != nil:
+		return "join_request"
 	case u.Message == nil:
 		return "other"
 	case u.Message.Chat.Type == "private":
@@ -236,6 +242,10 @@ func (b *Bot) handleUpdate(ctx context.Context, u gotgbot.Update) {
 	}
 	if u.CallbackQuery != nil {
 		b.handleCallback(ctx, u.CallbackQuery)
+		return
+	}
+	if u.ChatJoinRequest != nil {
+		b.handleJoinRequest(ctx, u.ChatJoinRequest)
 		return
 	}
 	m := u.Message

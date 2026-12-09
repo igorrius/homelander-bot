@@ -67,10 +67,19 @@ func activate(a *authEnv, external, phone string) (domain.ActivationResult, doma
 func TestActivateAwaitingUser(t *testing.T) {
 	t.Parallel()
 	a := newAuthEnv(t)
+	var events []map[string]any
+	a.auth.Events = func(_ context.Context, topic string, p map[string]any) {
+		if topic == domain.UserActivatedTopic {
+			events = append(events, p)
+		}
+	}
 	u := a.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
 	res, got, err := activate(a, "111", "+380500000001")
 	if err != nil || res != domain.Activated || got.ID != u.ID {
 		t.Fatalf("activate = %s %+v %v", res, got, err)
+	}
+	if len(events) != 1 || events[0]["user"] != u.ID || len(events[0]) != 2 {
+		t.Errorf("events = %v", events)
 	}
 	stored := a.get(u.ID)
 	if stored.Status != domain.StatusActive || stored.ActivatedAt == nil {

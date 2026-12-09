@@ -2191,7 +2191,8 @@
         "messages": "Messages",
         "message": {
           "send": "to the chats an admin chooses",
-          "delete": "deletes messages in the house groups"
+          "delete": "deletes messages in the house groups",
+          "admit": "lets people into the house groups: approves join requests and sends invite links"
         },
         "skipped": "… unchanged lines: {{count}}"
       },
