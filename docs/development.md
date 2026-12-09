@@ -156,7 +156,12 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   `SentDeleter.DeleteSent` with the `message_id` the sent row recorded; `msg.delete_group(chat, message)` (manifest
   `messages.delete`) queues a row with `OutMessage.DeleteMessage` for anyone's message in an accepted group, such as
   a join notice (`group.message` kinds `member_joined`, `member_left`), refused in shadow mode and logged when the
-  chat's recorded `CanDelete` is false; buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
+  chat's recorded `CanDelete` is false; `msg.tag_members(chat, message, templates)` (manifest `messages.tag`, #329)
+  takes whom to tag from the queued event's `Private` column (`groupEventPrivate`: the author with the `sender_tag`
+  the message showed, or the members who joined), which `OnGroupEvent` fills only for modules with that permission and
+  the module never sees; it resolves the resident and residency and queues a row with `OutMessage.TagMember`, which the
+  worker turns into `MemberTagger.TagMember` (Telegram: `getChatMember` first, `setChatMemberTag` only for a member
+  without a tag); buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
   prefix `mod:`), `http.fetch` (`module_http.go`: https to the manifest's hosts, a direct client that
   dials public addresses only, the request's time paused out of the run's limit in `modrt`), `http.send`
   (`module_send.go`: an outgoing webhook saved in `module_sends` within the run's transaction and delivered

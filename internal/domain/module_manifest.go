@@ -84,6 +84,9 @@ type ModuleMessages struct {
 	// Delete lets it delete messages in accepted groups (msg.delete_group),
 	// such as the join and leave notices it gets as group.message (#299).
 	Delete bool `json:"delete,omitempty"`
+	// Tag lets it set Telegram member tags with msg.tag_members: the core
+	// finds the person and their residency, the module gives templates (#329).
+	Tag bool `json:"tag,omitempty"`
 }
 
 // ModuleSchema maps a payload's fields to their types: string, number, bool,

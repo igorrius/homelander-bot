@@ -43,6 +43,9 @@ type payloadJSON struct {
 	DeleteOf int64          `json:"delete_of,omitempty"` // the outbox row whose message this row deletes
 	// DeleteMessage is a message id in the row's chat this row deletes.
 	DeleteMessage string `json:"delete_message,omitempty"`
+	// TagMember is a member of the row's group to give the tag Tag.
+	TagMember string `json:"tag_member,omitempty"`
+	Tag       string `json:"tag,omitempty"`
 }
 
 type buttonJSON struct {
@@ -53,7 +56,8 @@ type buttonJSON struct {
 
 func encodePayload(m domain.OutMessage) (string, error) {
 	p := payloadJSON{Text: m.Text, Image: m.ImageAssetID, Pin: m.Pin, Unpin: m.Unpin, HTML: m.HTML, Edit: m.Edit,
-		File: m.ImageFileID, Resend: m.Resend, DeleteOf: m.DeleteOf, DeleteMessage: m.DeleteMessage}
+		File: m.ImageFileID, Resend: m.Resend, DeleteOf: m.DeleteOf, DeleteMessage: m.DeleteMessage,
+		TagMember: m.TagMember, Tag: m.Tag}
 	for _, b := range m.Buttons {
 		p.Buttons = append(p.Buttons, buttonJSON(b))
 	}
@@ -86,6 +90,7 @@ func scanOutbox(s scanner) (domain.OutboxItem, error) {
 	it.Msg.Text, it.Msg.ImageAssetID, it.Msg.Pin, it.Msg.Unpin = p.Text, p.Image, p.Pin, p.Unpin
 	it.Msg.HTML, it.Msg.Edit, it.Msg.ImageFileID, it.Msg.Resend = p.HTML, p.Edit, p.File, p.Resend
 	it.Msg.DeleteOf, it.Msg.DeleteMessage = p.DeleteOf, p.DeleteMessage
+	it.Msg.TagMember, it.Msg.Tag = p.TagMember, p.Tag
 	for _, b := range p.Buttons {
 		it.Msg.Buttons = append(it.Msg.Buttons, domain.LinkButton(b))
 	}
