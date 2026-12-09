@@ -228,6 +228,13 @@ const allShots = [
   { name: 'rules', path: '/p/rules', who: 'guest', size: desktop },
   { name: 'cabinet-home', path: '/my', who: 'resident', size: phone },
   { name: 'cabinet-penalties', path: '/my/penalties', who: 'resident', size: phone },
+  // Vehicles: the resident's cars with a neighbour's call waiting for an answer, and the admin's list of cars.
+  { name: 'cabinet-vehicles', path: '/my/vehicles', who: 'resident', size: phone,
+    act: async (page) => {
+      await page.getByText(/You are called|Вас викликають/).first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await page.waitForTimeout(300)
+    } },
+  { name: 'admin-vehicles', path: '/admin/modules/vehicles', who: 'admin', size: desktop },
   { name: 'cabinet-poll', path: '/my/polls/2', who: 'resident', size: phone },
   { name: 'cabinet-property', path: '/my', who: 'resident', size: phone, act: storageRoom },
   { name: 'cabinet-submit', path: '/my', who: 'resident', size: phone, act: submitForm },
