@@ -108,7 +108,10 @@ function SettingsForm({ initial }: { initial: VehicleSettings }) {
           <LabelSelect label={t('admin.vehicles.settings.label')} description={t('admin.vehicles.settings.labelHint')}
             value={v.escalateLabelId || null} onChange={(id) => setV((cur) => ({ ...cur, escalateLabelId: id ?? 0 }))} error={fields.escalateLabelId} />
         )}
-        {v.escalateTo !== 'none' && num('escalateAfterMinutes', 1, 1440)}
+        <LabelSelect label={t('admin.vehicles.settings.announce')} description={t('admin.vehicles.settings.announceHint')}
+          clearable placeholder={t('admin.vehicles.settings.announceOff')}
+          value={v.announceLabelId || null} onChange={(id) => setV((cur) => ({ ...cur, announceLabelId: id ?? 0 }))} error={fields.announceLabelId} />
+        {(v.escalateTo !== 'none' || v.announceLabelId > 0) && num('escalateAfterMinutes', 1, 1440)}
         {message && <Alert color="red" p="xs">{message}</Alert>}
         <Group justify="flex-end" gap="sm">
           {save.isSuccess && !dirty && <Text size="sm" c="teal">{t('admin.vehicles.settings.saved')}</Text>}

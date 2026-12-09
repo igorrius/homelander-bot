@@ -285,6 +285,12 @@ func (s *VehicleService) escalate(ctx context.Context, c VehicleCall, why string
 	if err != nil {
 		return err
 	}
+	if why == "" {
+		// The group hears only of calls nobody answered: an owner's "can't" or "spam" stays private.
+		if err := s.announce(ctx, c, set); err != nil {
+			return err
+		}
+	}
 	people, err := s.escalationPeople(ctx, set)
 	if err != nil || len(people) == 0 {
 		return err

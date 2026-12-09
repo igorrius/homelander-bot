@@ -346,3 +346,62 @@ func TestVehicleCallBot(t *testing.T) {
 		t.Fatalf("late = %+v, %v", r, err)
 	}
 }
+
+func TestVehicleCallAnnounce(t *testing.T) {
+	c := newCallEnv(t)
+	cars := domain.Label{Name: "cars", CreatedAt: c.clock.Now(), UpdatedAt: c.clock.Now()}
+	c.must(c.r.Labels.Create(ctx, &cars))
+	// The label reaches a neighbour privately here; in a community it sits on the group's "Cars" topic.
+	c.must(c.r.Labels.SetLabelsOf(ctx, domain.LabelTarget{Type: domain.TargetUser, ID: c.caller.ID}, []int64{cars.ID}))
+	set, err := c.svc.Settings(ctx)
+	c.must(err)
+	bad := set
+	bad.AnnounceLabelID = 999
+	if _, err := c.svc.SaveSettings(ctx, bad, actor(c.boss)); !field(err, "announceLabelId", "invalid") {
+		t.Fatalf("missing label = %v", err)
+	}
+	// Admins hear nothing; only the group is told.
+	set.EscalateTo, set.AnnounceLabelID = domain.EscalateToNone, cars.ID
+	_, err = c.svc.SaveSettings(ctx, set, actor(c.boss))
+	c.must(err)
+
+	// "Can't come" stays private: no announcement.
+	cant, err := c.call(domain.CallInput{Plate: "AA1234BB", Reason: "lights"})
+	c.must(err)
+	_, err = c.svc.Answer(ctx, c.a.ID, cant.ID, domain.AnswerCant, actor(c.a))
+	c.must(err)
+	if n := len(c.sent(callOrigin("vcalla", cant.ID))); n != 0 {
+		t.Fatalf("announced a 'can't': %d", n)
+	}
+
+	c.clock.Advance(11 * time.Minute)
+	call, err := c.svc.Call(ctx, c.boss.ID, domain.CallInput{Plate: "AA1234BB", Reason: "blocking", Note: "flat 7 says hi"}, actor(c.boss))
+	c.must(err)
+	c.clock.Advance(11 * time.Minute)
+	_, err = c.svc.RunCalls(ctx)
+	c.must(err)
+	ann := c.sent(callOrigin("vcalla", call.ID))
+	if len(ann) != 1 {
+		t.Fatalf("announcements = %d", len(ann))
+	}
+	text := ann[0].Msg.Text
+	if !strings.Contains(text, "AA1234BB") || !strings.Contains(text, "blocks the way") {
+		t.Fatalf("announcement = %q", text)
+	}
+	for _, private := range []string{"Olena", "Petro", "Koval", "flat 7", "+380"} {
+		if strings.Contains(text, private) {
+			t.Fatalf("announcement leaks %q: %q", private, text)
+		}
+	}
+	if n := len(c.sent(callOrigin("vcalle", call.ID))); n != 0 {
+		t.Fatalf("admins told with escalation off: %d", n)
+	}
+	// Once sent, an owner's answer edits it.
+	c.must(c.svc.AnnounceSent(ctx, ann[0], domain.SentMessage{ID: "777"}))
+	_, err = c.svc.Answer(ctx, c.b.ID, call.ID, domain.AnswerComing, actor(c.b))
+	c.must(err)
+	ann = c.sent(callOrigin("vcalla", call.ID))
+	if len(ann) != 2 || ann[1].Msg.Edit != "777" || !strings.Contains(ann[1].Msg.Text, "answered") {
+		t.Fatalf("after the answer = %+v", ann)
+	}
+}

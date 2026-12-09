@@ -430,6 +430,18 @@
         "expired": "None of the owners of {{.Plate}} answered the call.",
         "escalated": "The admins were told about the call."
       },
+      "announce": {
+        "open": "🚗 The owner of the car {{.Plate}} is asked to come to it.",
+        "answered": "✅ The owner of the car {{.Plate}} has answered the call. Thank you!",
+        "declined": "The call to the car {{.Plate}} has ended.",
+        "expired": "The call to the car {{.Plate}} has ended.",
+        "reason": {
+          "blocking": "Reason: it blocks the way out.",
+          "touched": "Reason: the car was hit.",
+          "lights": "Reason: its lights are on.",
+          "alarm": "Reason: its alarm went off."
+        }
+      },
       "escalate": {
         "noAnswer": "⚠️ Nobody answered a call to the car {{.Plate}} in {{.Minutes}} min.",
         "cant": "⚠️ The owner of {{.Plate}} can't come soon.",

@@ -2432,6 +2432,9 @@
         },
         "label": "Label",
         "labelHint": "Only the people with this label get it, privately; its chats do not (the message has phone numbers).",
+        "announce": "Announce in a group",
+        "announceHint": "When no owner answers in time, the chats and forum topics with this label get a public post: the plate and the reason only, no names, flats or phones. Independent of who is told above.",
+        "announceOff": "Don't announce",
         "escalateAfterMinutes": "Tell them after, min",
         "escalateAfterMinutesHint": "If no owner answered by then.",
         "saved": "Saved",
@@ -2895,6 +2898,7 @@
         "phone_shared": "Phone sent to caller",
         "call_spam": "Call marked spam",
         "call_escalated": "Call passed to admins",
+        "call_announced": "Call announced in the group",
         "lookup": "A module looked up a plate",
         "exported": "Car register downloaded"
       }
