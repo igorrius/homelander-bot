@@ -20,7 +20,7 @@ your languages and with your settings, and you change whatever does not fit.
 ## Clean up join and leave notices {#join-cleaner}
 
 **Problem.** Every time someone joins or leaves a house group, the messenger posts a notice
-("Anna joined the group"). In a big group they bury the real messages.
+("… joined the group"). In a big group they bury the real messages.
 
 **Ask your agent:**
 
