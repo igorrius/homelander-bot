@@ -507,6 +507,8 @@ func (s *seeder) run() (demoOutput, error) {
 	give(resident, "warning", "", "2.3", t.notes[3])
 
 	rc := s.login(resident.phone, resident.tg)
+	// The resident agreed to the account rules when registering, so the cabinet asks nothing.
+	s.agree(rc.Name+"="+rc.Value, "users.account")
 	var mine struct {
 		Items []struct {
 			ID int64 `json:"id"`
@@ -520,6 +522,7 @@ func (s *seeder) run() (demoOutput, error) {
 	s.property(cookie, houses, premise, people)
 	s.cabinetSubmissions(cookie, rc, houses, premise, people)
 	s.projects(cookie, rc, houses, premise, people, label["residents"])
+	s.vehicles(cookie, rc, people)
 	if s.err != nil {
 		return demoOutput{}, s.err
 	}

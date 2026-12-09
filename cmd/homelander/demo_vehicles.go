@@ -1,0 +1,36 @@
+package main
+
+import "fmt"
+
+// demoVehicleTexts are the demo's car names per language; the plates are the same everywhere.
+var demoVehicleTexts = map[string][3]string{
+	"uk": {"Сіра Škoda Octavia", "Синій Renault Kangoo", "Біла Toyota Corolla"},
+	"en": {"Grey Škoda Octavia", "Blue Renault Kangoo", "White Toyota Corolla"},
+}
+
+// vehicles turns the Vehicles module on, gives the resident two cars and a neighbour one, and has that neighbour call
+// the owner of the resident's first car, so the cabinet shows the cars and an incoming call waiting for an answer.
+func (s *seeder) vehicles(cookie string, resident demoCookie, people []demoPerson) {
+	if s.err != nil {
+		return
+	}
+	names := demoVehicleTexts[s.t.lang]
+	s.call("PUT", "/api/v1/admin/modules/vehicles", cookie, map[string]any{"enabled": true}, nil)
+	rc := resident.Name + "=" + resident.Value
+	s.agree(rc, "vehicles.registry")
+	s.call("POST", "/api/v1/me/vehicles", rc, map[string]string{"name": names[0], "plate": "HL-452-KX"}, nil)
+	s.call("POST", "/api/v1/me/vehicles", rc, map[string]string{"name": names[1], "plate": "BC 917 TA"}, nil)
+
+	neighbour := people[1]
+	nc := s.login(neighbour.phone, neighbour.tg)
+	if s.err != nil {
+		return
+	}
+	ncookie := nc.Name + "=" + nc.Value
+	s.agree(ncookie, "vehicles.registry")
+	s.call("POST", "/api/v1/me/vehicles", ncookie, map[string]string{"name": names[2], "plate": "KM 3310 E"}, nil)
+	s.call("POST", "/api/v1/me/vehicle-calls", ncookie, map[string]string{"plate": "hl 452 kx", "reason": "blocking"}, nil)
+	if s.err != nil {
+		s.err = fmt.Errorf("vehicles: %w", s.err)
+	}
+}
