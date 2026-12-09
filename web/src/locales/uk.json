@@ -2934,7 +2934,8 @@
       "polls": "Опитування",
       "projects": "Проєкти",
       "questionnaires": "Анкети",
-      "vehicles": "Мої авто"
+      "vehicles": "Мої авто",
+      "more": "Ще"
     },
     "home": {
       "greeting": "Вітаємо, {{name}}!",

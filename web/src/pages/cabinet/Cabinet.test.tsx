@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n, setLocale } from '../../i18n'
 import en from '../../locales/en.json'
 import uk from '../../locales/uk.json'
@@ -74,6 +74,31 @@ describe('Cabinet', () => {
     expect(within(nav).getByRole('link', { name: uk.cabinet.nav.home })).toHaveAttribute('aria-current', 'page')
     await user.click(within(nav).getByRole('link', { name: uk.cabinet.nav.site }))
     await waitFor(() => expect(currentLocation()).toBe('/'))
+  })
+
+  describe('on a narrow phone', () => {
+    const nav = (code: string, key: string, icon: string) => ({ code, nav: [{ key, path: `/my/${key}`, icon, labelKey: `cabinet.nav.${key}` }] })
+    const modules = [nav('feed', 'feed', 'news'), nav('polls', 'polls', 'poll'), nav('questionnaires', 'questionnaires', 'form'), nav('projects', 'projects', 'project'), nav('vehicles', 'vehicles', 'car')]
+    beforeEach(() => {
+      vi.stubGlobal('innerWidth', 360)
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('puts the sections that do not fit behind "More"', async () => {
+      mockApi({ ...residentRoutes, 'GET /modules': { body: modules } })
+      const { user } = renderApp('/my/vehicles')
+      const bar = await screen.findByRole('navigation', { name: uk.cabinet.nav.label })
+      await within(bar).findByRole('link', { name: uk.cabinet.nav.feed })
+      expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual([uk.cabinet.nav.home, uk.cabinet.nav.feed, uk.cabinet.nav.polls, uk.cabinet.nav.questionnaires])
+      const more = within(bar).getByRole('button', { name: uk.cabinet.nav.more })
+      await user.click(more)
+      const sheet = await screen.findByRole('dialog', { name: uk.cabinet.nav.more })
+      expect(within(sheet).getByRole('link', { name: uk.cabinet.nav.vehicles })).toHaveAttribute('aria-current', 'page')
+      await user.click(within(sheet).getByRole('link', { name: uk.cabinet.nav.projects }))
+      await waitFor(() => expect(currentLocation()).toBe('/my/projects'))
+    })
   })
 
   it('shows texts in English', async () => {
