@@ -47,6 +47,7 @@ type API interface {
 	EditMessageMedia(media gotgbot.InputMedia, opts *gotgbot.EditMessageMediaOpts) (*gotgbot.Message, bool, error)
 	PinChatMessage(chatId int64, messageId int64, opts *gotgbot.PinChatMessageOpts) (bool, error)
 	UnpinChatMessage(chatId int64, opts *gotgbot.UnpinChatMessageOpts) (bool, error)
+	SetChatMemberTag(chatId int64, userId int64, opts *gotgbot.SetChatMemberTagOpts) (bool, error)
 }
 
 // Activator links a Telegram account to the user with the verified phone and
@@ -62,9 +63,11 @@ type GroupMessage struct {
 	ChatID, ChatTitle, MessageID, ThreadID               string // ThreadID: forum topic, "" outside topics
 	FromExternalID, FromUsername, FromName, LanguageCode string
 	FromBot                                              bool
-	AnonymousAdmin                                       bool   // posted on behalf of the chat
-	Text                                                 string // the text, or a media caption
-	Kind                                                 string // text, photo, video, sticker, voice, document, member_joined, member_left, other
+	AnonymousAdmin                                       bool                 // posted on behalf of the chat
+	FromTag                                              string               // the sender's member tag or custom title in the group, "" = none
+	Joined                                               []domain.GroupMember // who joined or was added (member_joined)
+	Text                                                 string               // the text, or a media caption
+	Kind                                                 string               // text, photo, video, sticker, voice, document, member_joined, member_left, other
 	At                                                   time.Time
 	Reply                                                *GroupMessage // the replied message, one level deep
 }
@@ -73,7 +76,7 @@ type GroupMessage struct {
 func (g GroupMessage) Event() domain.GroupEvent {
 	e := domain.GroupEvent{Messenger: Type, ChatID: g.ChatID, MessageID: g.MessageID, ThreadID: g.ThreadID,
 		FromExternalID: g.FromExternalID, FromName: g.FromName, FromUsername: g.FromUsername, FromBot: g.FromBot,
-		AnonymousAdmin: g.AnonymousAdmin, Text: g.Text, Kind: g.Kind, At: g.At}
+		AnonymousAdmin: g.AnonymousAdmin, FromTag: g.FromTag, Joined: g.Joined, Text: g.Text, Kind: g.Kind, At: g.At}
 	if g.Reply != nil {
 		r := g.Reply.Event()
 		e.Reply = &r
@@ -268,6 +271,11 @@ func groupMessage(m *gotgbot.Message) GroupMessage {
 		g.FromName = strings.TrimSpace(m.From.FirstName + " " + m.From.LastName)
 		g.LanguageCode, g.FromBot = m.From.LanguageCode, m.From.IsBot
 		g.AnonymousAdmin = m.From.Id == anonymousAdminID || (m.SenderChat != nil && m.SenderChat.Id == m.Chat.Id)
+		g.FromTag = m.SenderTag
+	}
+	for _, u := range m.NewChatMembers {
+		g.Joined = append(g.Joined, domain.GroupMember{ExternalID: strconv.FormatInt(u.Id, 10), Username: u.Username,
+			Name: strings.TrimSpace(u.FirstName + " " + u.LastName), Bot: u.IsBot})
 	}
 	if m.IsTopicMessage && m.MessageThreadId != 0 {
 		g.ThreadID = strconv.FormatInt(m.MessageThreadId, 10)

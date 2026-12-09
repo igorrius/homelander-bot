@@ -301,3 +301,32 @@ func (b *Bot) DeleteSent(_ context.Context, to domain.Destination, messageID str
 	}
 	return nil
 }
+
+// TagMember gives a regular member of a group the member tag tag (Bot API
+// 9.5), unless they have one already: getChatMember is read first, and an
+// admin, the owner, someone who left or anyone with a tag is left as they are
+// (false). The bot needs the admin right to manage tags; without it Telegram
+// refuses and the result is a SendPermanent *SendError.
+func (b *Bot) TagMember(_ context.Context, to domain.Destination, member, tag string) (bool, error) {
+	chatID, err := strconv.ParseInt(to.ChatID, 10, 64)
+	if err != nil {
+		return false, &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", to.ChatID, err)}
+	}
+	userID, err := strconv.ParseInt(member, 10, 64)
+	if err != nil {
+		return false, &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram user id %q: %w", member, err)}
+	}
+	req := &gotgbot.RequestOpts{Timeout: b.sendTimeout}
+	cm, err := b.api.GetChatMember(chatID, userID, &gotgbot.GetChatMemberOpts{RequestOpts: req})
+	if err != nil {
+		return false, classify(err)
+	}
+	m := cm.MergeChatMember()
+	if (m.Status != "member" && m.Status != "restricted") || m.Tag != "" {
+		return false, nil
+	}
+	if _, err := b.api.SetChatMemberTag(chatID, userID, &gotgbot.SetChatMemberTagOpts{Tag: tag, RequestOpts: req}); err != nil {
+		return false, classify(err)
+	}
+	return true, nil
+}

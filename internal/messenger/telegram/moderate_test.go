@@ -168,3 +168,51 @@ func TestClassifyModerationErrors(t *testing.T) {
 		t.Errorf("retry after = %v", got.RetryAfter)
 	}
 }
+
+// A member tag goes only to a regular member without one: a tag they have, or an admin's title, stays.
+func TestTagMember(t *testing.T) {
+	r := newRig(t)
+	r.api.mod.userMembers = map[[2]int64]gotgbot.ChatMember{
+		{-100, 1}: gotgbot.ChatMemberMember{User: gotgbot.User{Id: 1}},
+		{-100, 2}: gotgbot.ChatMemberMember{User: gotgbot.User{Id: 2}, Tag: "Neighbour"},
+		{-100, 3}: gotgbot.ChatMemberAdministrator{User: gotgbot.User{Id: 3}},
+		{-100, 4}: gotgbot.ChatMemberRestricted{User: gotgbot.User{Id: 4}},
+	}
+	to := domain.Destination{ChatID: "-100"}
+	for _, c := range []struct {
+		member string
+		want   bool
+	}{{"1", true}, {"2", false}, {"3", false}, {"4", true}} {
+		got, err := r.bot.TagMember(ctx, to, c.member, "S3 12a")
+		if err != nil || got != c.want {
+			t.Errorf("member %s = %v, %v; want %v", c.member, got, err, c.want)
+		}
+	}
+	if tags := r.api.tags; len(tags) != 2 || tags[0] != (tagCall{-100, 1, "S3 12a"}) || tags[1] != (tagCall{-100, 4, "S3 12a"}) {
+		t.Fatalf("tags = %+v", tags)
+	}
+	r.api.tagErr = &gotgbot.TelegramError{Code: 400, Description: "Bad Request: not enough rights"}
+	r.api.mod.userMembers[[2]int64{-100, 5}] = gotgbot.ChatMemberMember{User: gotgbot.User{Id: 5}}
+	var se *domain.SendError
+	if _, err := r.bot.TagMember(ctx, to, "5", "x"); !errors.As(err, &se) || se.Kind != domain.SendPermanent {
+		t.Fatalf("without the right = %v", err)
+	}
+}
+
+// The sender's tag and who joined reach the sink.
+func TestGroupMessageTagAndJoined(t *testing.T) {
+	r := newRig(t)
+	r.chats.accepted = map[string]bool{"-1000000001": true}
+	chat := gotgbot.Chat{Id: -1000000001, Type: "supergroup", Title: "House"}
+	r.bot.HandleUpdate(ctx, gotgbot.Update{UpdateId: 20, Message: &gotgbot.Message{MessageId: 20, Date: 1764244800, Chat: chat,
+		From: &gotgbot.User{Id: 42}, Text: "hi", SenderTag: "S3 12a"}})
+	r.bot.HandleUpdate(ctx, gotgbot.Update{UpdateId: 21, Message: &gotgbot.Message{MessageId: 21, Date: 1764244800, Chat: chat,
+		From: &gotgbot.User{Id: 43}, NewChatMembers: []gotgbot.User{{Id: 44, FirstName: "Ann", Username: "ann"}, {Id: 45, IsBot: true}}}})
+	if len(r.sink.msgs) != 2 || r.sink.msgs[0].FromTag != "S3 12a" {
+		t.Fatalf("sink = %+v", r.sink.msgs)
+	}
+	j := r.sink.msgs[1].Joined
+	if len(j) != 2 || j[0] != (domain.GroupMember{ExternalID: "44", Name: "Ann", Username: "ann"}) || !j[1].Bot {
+		t.Fatalf("joined = %+v", j)
+	}
+}

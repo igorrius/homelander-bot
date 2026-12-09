@@ -131,3 +131,19 @@ func TestOutboxDeleteGroupMessage(t *testing.T) {
 		t.Fatalf("sends = %+v", c.msgr.sends)
 	}
 }
+
+func TestOutboxTagMember(t *testing.T) {
+	c := newChatEnv(t)
+	w := c.worker()
+	row := c.enqueueMsg(superGroup, "", "module:tags", domain.OutMessage{TagMember: "601", Tag: "S3 12a"})
+	c.drain(w)
+	if got := c.msgr.tags; len(got) != 1 || got[0].Member != "601" || got[0].Tag != "S3 12a" || got[0].To != (domain.Destination{ChatID: superGroup}) {
+		t.Fatalf("tags = %+v", got)
+	}
+	if got, err := c.r.Outbox.Get(ctx, row.ID); err != nil || got.State != domain.OutboxSent || got.Msg.TagMember != "601" || got.Msg.Tag != "S3 12a" {
+		t.Fatalf("row = %+v, %v", got, err)
+	}
+	if len(c.msgr.sends) != 0 {
+		t.Fatalf("sends = %+v", c.msgr.sends)
+	}
+}
