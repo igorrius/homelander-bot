@@ -4,17 +4,28 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
-import { searchPublicPremises, usePrefill, useRegister, useRegisterOptions, useRegistrationConsent, useSite } from '../api/public'
+import { searchPublicPremises, usePrefill, type PhoneProof, useRegister, useRegisterOptions, useRegistrationConsent, useSite } from '../api/public'
 import { PageShell } from '../components/PageShell'
 import { QrLink } from '../components/QrLink'
 import { PremisePicker } from '../components/PremisePicker'
 import { RenderedPage } from '../components/RenderedPage'
 import { useApiErrors } from '../lib/errors'
 import { useLocalized } from '../lib/localized'
+import { telegramLaunch, telegramPost } from '../lib/telegram'
 import { useOnce } from '../lib/useOnce'
 
-function Done({ botUrl }: { botUrl: string }) {
+function Done({ botUrl, inTelegram }: { botUrl: string; inTelegram: boolean }) {
   const { t } = useTranslation()
+  if (inTelegram)
+    return (
+      <Stack maw={520}>
+        <Title order={2}>{t('register.doneTitle')}</Title>
+        <Text>{t('register.doneTelegram')}</Text>
+        <Button onClick={() => telegramPost('web_app_close')} w="fit-content">
+          {t('register.backToChat')}
+        </Button>
+      </Stack>
+    )
   return (
     <Stack maw={520}>
       <Title order={2}>{t('register.doneTitle')}</Title>
@@ -48,8 +59,19 @@ const maxPremises = 20
 
 const isTokenInvalid = (err: unknown) => err instanceof ApiError && err.code === 'token_invalid'
 
-function LinkExpired({ botUrl }: { botUrl: string }) {
+function LinkExpired({ botUrl, inTelegram }: { botUrl: string; inTelegram: boolean }) {
   const { t } = useTranslation()
+  if (inTelegram)
+    return (
+      <Alert color="orange">
+        <Stack gap="xs">
+          <Text size="sm">{t('register.linkExpiredTelegram')}</Text>
+          <Button onClick={() => telegramPost('web_app_close')} size="xs" w="fit-content">
+            {t('register.backToChat')}
+          </Button>
+        </Stack>
+      </Alert>
+    )
   return (
     <Alert color="orange">
       <Stack gap="xs">
@@ -73,7 +95,11 @@ export function RegisterPage() {
   // The token is read once and taken out of the address bar, so it is not
   // kept in history or shared by copying the URL.
   const [token] = useState(() => tokenFromHash(location.hash))
-  const prefill = usePrefill(token)
+  // Opened from the bot's button as a Telegram Mini App: Telegram's signed
+  // launch data names the account the bot gave the proven phone to.
+  const [tg] = useState(() => telegramLaunch())
+  const [proof] = useState<PhoneProof | null>(() => (token !== null ? { token } : tg ? { initData: tg.initData } : null))
+  const prefill = usePrefill(proof)
   // Set when the server refused the token on submit (it expired meanwhile).
   const [dropped, setDropped] = useState(false)
   // What the person typed; null while they have not touched the field.
@@ -97,10 +123,16 @@ export function RegisterPage() {
   const { message, fields } = useApiErrors(isTokenInvalid(register.error) ? null : register.error)
 
   useEffect(() => {
+    if (tg) {
+      telegramPost('web_app_ready')
+      telegramPost('web_app_expand')
+    }
+  }, [tg])
+  useEffect(() => {
     if (location.hash) void navigate({ pathname: location.pathname, search: location.search }, { replace: true })
   }, [location.hash, location.pathname, location.search, navigate])
   const expired = prefill.isError || dropped
-  const locked = token !== null && prefill.isSuccess && !dropped
+  const locked = proof !== null && prefill.isSuccess && !dropped
   const phone = locked ? prefill.data.phone : (ownPhone ?? prefill.data?.phone ?? '')
   const setPhone = setOwnPhone
 
@@ -114,7 +146,7 @@ export function RegisterPage() {
       ...(needed && terms.data?.documentId ? { consentDocumentId: terms.data.documentId } : {}),
       ...(minAge > 0 ? { ageConfirmed: age } : {}),
       locale: i18n.language,
-      ...(locked && token !== null ? { token } : {}),
+      ...(locked && proof !== null ? proof : {}),
     }).catch((err: unknown) => {
       if (isTokenInvalid(err)) setDropped(true)
       // The consent text changed while the form was open: show the new one, ask again.
@@ -127,11 +159,11 @@ export function RegisterPage() {
   )
 
   const body = () => {
-    if (options.isPending || terms.isPending || (token !== null && prefill.isPending)) return <Loader />
+    if (options.isPending || terms.isPending || (proof !== null && prefill.isPending)) return <Loader />
     if (options.isError || terms.isError) return <Alert color="red">{t('errors.unknown')}</Alert>
     const { houses, statuses } = options.data
     if (houses.length === 0 || statuses.length === 0) return <Alert>{t('register.unavailable')}</Alert>
-    if (register.isSuccess) return <Done botUrl={site.data?.botUrl ?? ''} />
+    if (register.isSuccess) return <Done botUrl={site.data?.botUrl ?? ''} inTelegram={tg !== null && locked} />
     const chosen = rows.map((r) => r.premiseId)
     const rowsComplete = rows.every((r, i) => r.premiseId && r.statusId && chosen.indexOf(r.premiseId) === i)
     const complete = phone.trim() && firstName.trim() && lastName.trim() && rowsComplete && consent && (minAge === 0 || age)
@@ -144,7 +176,7 @@ export function RegisterPage() {
       <form onSubmit={onSubmit}>
         <Stack maw={520}>
           <Text c="dimmed">{t('register.intro')}</Text>
-          {expired && <LinkExpired botUrl={site.data?.botUrl ?? ''} />}
+          {expired && <LinkExpired botUrl={site.data?.botUrl ?? ''} inTelegram={tg !== null && token === null} />}
           <TextInput label={t('register.phone')} placeholder={t('login.phonePlaceholder')} type="tel" autoComplete="tel"
             value={phone} onChange={(e) => setPhone(e.currentTarget.value)} error={fields.phone}
             readOnly={locked} description={locked ? t('register.phoneConfirmed') : undefined} />

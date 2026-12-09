@@ -19,6 +19,10 @@ place, a storage room or another apartment too? Press **Add another premise** an
 its own status. An admin checks the application. Once it is approved, open the bot, press **Start** and share your phone: the bot
 answers with a link that opens your cabinet.
 
+You can also start in the bot: press **Start** and share your phone first. The bot then answers
+with an **Apply** button that opens the same form right inside Telegram, with your number already
+confirmed, and once approved you have nothing else to do.
+
 ## My home {#my-home}
 
 **My home** is the cabinet's first screen. It is a column of cards, and each shows only when it has

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -145,6 +146,14 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	e.updates = updatecheck.New("v0.1.0", "https://github.com/o/r", silent)
 	e.api = httpapi.API{
 		Updates: e.updates,
+		// A Mini App's launch data here is "tg:<telegram id>"; anything else is refused.
+		MiniApp: func(initData string) (domain.MessengerAccount, error) {
+			id, ok := strings.CutPrefix(initData, "tg:")
+			if !ok {
+				return domain.MessengerAccount{}, errors.New("bad init data")
+			}
+			return domain.MessengerAccount{Type: "telegram", ExternalID: id}, nil
+		},
 		Backups: &domain.BackupService{R: r, Now: clock, Runner: e.backups, Dir: e.backupDir,
 			Files: &domain.BackupFiles{N: notifier, Messengers: domain.Messengers{"telegram": e.msgr}}},
 		Users: &domain.UserService{R: r, Now: clock, Limits: limits, Region: "UA", PendingCap: 200, Locales: locs,

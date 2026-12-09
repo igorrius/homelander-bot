@@ -29,9 +29,10 @@ count, for example in polls, but they cannot sign in to the site or get bot mess
 [consent on paper](privacy.md) if your rules need it. If they later share their phone in the bot,
 their Telegram is linked to the same account.
 
-A person who starts in the bot instead (shares the phone before applying) gets a one-hour link to
-the form with the number already filled in and marked "Confirmed in Telegram". Their account is
-linked already, so approving it makes them active at once. Either way the bot tells them the
+A person who starts in the bot instead (shares the phone before applying) gets an **Apply** button
+that opens the form right inside Telegram, as a Mini App, for an hour, with the number already filled
+in and marked "Confirmed in Telegram". When they send it, the form offers to go back to the chat.
+Their account is linked already, so approving it makes them active at once. Either way the bot tells them the
 decision.
 
 Too many pending applications at once close the form for a while ("Too many applications are

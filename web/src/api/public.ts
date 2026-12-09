@@ -105,14 +105,19 @@ export interface Application {
   locale: string
   /** Registration link from the bot; the server uses the phone it proved. */
   token?: string
+  /** The form runs as a Telegram Mini App: its signed launch data stands in for token. */
+  initData?: string
 }
 
 /** The phone a registration link from the bot proved; null without a token. */
-export function usePrefill(token: string | null) {
+/** What proves the applicant's phone: the bot's link token, or the Telegram Mini App it was opened in. */
+export type PhoneProof = { token: string } | { initData: string }
+
+export function usePrefill(proof: PhoneProof | null) {
   return useQuery({
-    queryKey: ['prefill', token],
-    queryFn: () => api<{ phone: string }>('/register/prefill', { method: 'POST', body: JSON.stringify({ token }) }),
-    enabled: token !== null,
+    queryKey: ['prefill', proof],
+    queryFn: () => api<{ phone: string }>('/register/prefill', { method: 'POST', body: JSON.stringify(proof) }),
+    enabled: proof !== null,
     retry: false,
     staleTime: Infinity,
   })

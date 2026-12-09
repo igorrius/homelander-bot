@@ -493,12 +493,20 @@ func (b *Bot) offerFirstLogin(ctx context.Context, m *gotgbot.Message, lang stri
 	return true
 }
 
-// offerApplication sends the registration link as a button, or in the text
-// when it is not https (Telegram refuses such buttons). The contact keyboard
+// offerApplication sends the registration form as a Mini App button: it opens
+// inside Telegram, and the form finds the proven phone by the account that
+// opened it, so the link's token stays out of the URL. A link that is not
+// https goes in the text (Telegram refuses such buttons). The contact keyboard
 // was one-time, so it is already hidden.
 func (b *Bot) offerApplication(chatID int64, lang, url string) {
-	b.offerLink(chatID, b.tr.T(lang, "bot.apply.offer", nil, nil), b.tr.T(lang, "bot.apply.button", nil, nil), url,
-		gotgbot.ReplyKeyboardRemove{RemoveKeyboard: true})
+	text, button := b.tr.T(lang, "bot.apply.offer", nil, nil), b.tr.T(lang, "bot.apply.button", nil, nil)
+	if !strings.HasPrefix(url, "https://") {
+		b.offerLink(chatID, text, button, url, gotgbot.ReplyKeyboardRemove{RemoveKeyboard: true})
+		return
+	}
+	form, _, _ := strings.Cut(url, "#")
+	b.reply(chatID, text, gotgbot.InlineKeyboardMarkup{InlineKeyboard: [][]gotgbot.InlineKeyboardButton{{
+		{Text: button, WebApp: &gotgbot.WebAppInfo{Url: form}}}}})
 }
 
 // offerLink sends text with url as an inline button, or url in the text when

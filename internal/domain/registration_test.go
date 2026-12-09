@@ -274,6 +274,43 @@ func TestApplyWithTokenUsesTokenPhoneAndLinks(t *testing.T) {
 	}
 }
 
+func TestApplyFromMiniAppUsesTheAccountsLink(t *testing.T) {
+	t.Parallel()
+	r := newRegEnv(t)
+	r.share("2001", "+380500000011")
+	acct := domain.MessengerAccount{Type: "telegram", ExternalID: "2001"}
+	if phone, err := r.users.PrefillForAccount(ctx, acct); err != nil || phone != "+380500000011" {
+		t.Fatalf("PrefillForAccount = %q, %v", phone, err)
+	}
+	other := domain.MessengerAccount{Type: "telegram", ExternalID: "2002"}
+	if _, err := r.users.PrefillForAccount(ctx, other); !errors.Is(err, domain.ErrTokenInvalid) {
+		t.Fatalf("account without a link: %v", err)
+	}
+	a := r.application("")
+	a.Phone, a.Account = "", &acct
+	r.must(r.users.Apply(ctx, a, public))
+	u, err := r.r.Users.GetByPhone(ctx, "+380500000011")
+	if err != nil || u.Status != domain.StatusPendingApproval {
+		t.Fatalf("user = %+v, %v", u, err)
+	}
+	if ch, err := r.channelOf("2001"); err != nil || ch.UserID != u.ID {
+		t.Fatalf("channel = %+v, %v", ch, err)
+	}
+	if err := r.users.Apply(ctx, a, public); !errors.Is(err, domain.ErrTokenInvalid) {
+		t.Fatalf("second Apply = %v", err)
+	}
+}
+
+func TestMiniAppLinkExpires(t *testing.T) {
+	t.Parallel()
+	r := newRegEnv(t)
+	r.share("2001", "+380500000011")
+	r.clock.Advance(time.Hour + time.Second)
+	if _, err := r.users.PrefillForAccount(ctx, domain.MessengerAccount{Type: "telegram", ExternalID: "2001"}); !errors.Is(err, domain.ErrTokenInvalid) {
+		t.Fatalf("expired link: %v", err)
+	}
+}
+
 func TestApplyWithInvalidToken(t *testing.T) {
 	t.Parallel()
 	r := newRegEnv(t)

@@ -625,7 +625,9 @@ func TestContactUnknownGetsApplyButton(t *testing.T) {
 		t.Fatalf("reply = %q", msg.text)
 	}
 	kb, ok := msg.opts.ReplyMarkup.(gotgbot.InlineKeyboardMarkup)
-	if !ok || len(kb.InlineKeyboard) != 1 || kb.InlineKeyboard[0][0].Url != "https://example.com/register#t=abc" ||
+	// A Mini App: the form opens inside Telegram, without the token in its URL.
+	if !ok || len(kb.InlineKeyboard) != 1 || kb.InlineKeyboard[0][0].WebApp == nil ||
+		kb.InlineKeyboard[0][0].WebApp.Url != "https://example.com/register" || kb.InlineKeyboard[0][0].Url != "" ||
 		kb.InlineKeyboard[0][0].Text != r.tr.T("uk", "bot.apply.button", nil, nil) {
 		t.Fatalf("markup = %#v", msg.opts.ReplyMarkup)
 	}

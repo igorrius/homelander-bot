@@ -1,7 +1,8 @@
 import { screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import uk from '../locales/uk.json'
+import { captureTelegramLaunch } from '../lib/telegram'
 import { callsTo, mockApi } from '../test/api'
 import { publicRoutes } from '../test/fixtures'
 import { currentLocation, renderApp } from '../test/render'
@@ -183,6 +184,51 @@ describe('RegisterPage', () => {
       renderApp('/register')
       await screen.findByLabelText(uk.register.phone)
       expect(callsTo(calls, 'POST /register/prefill')).toHaveLength(0)
+    })
+  })
+
+  describe('as a Telegram Mini App', () => {
+    const launch = '#' + new URLSearchParams({ tgWebAppData: 'user=%7B%22id%22%3A2001%7D&hash=ab', tgWebAppVersion: '8.0' }).toString()
+    const postEvent = vi.fn()
+    beforeEach(() => {
+      captureTelegramLaunch(launch)
+      ;(window as unknown as { TelegramWebviewProxy: unknown }).TelegramWebviewProxy = { postEvent }
+    })
+    afterEach(() => {
+      sessionStorage.clear()
+      delete (window as unknown as { TelegramWebviewProxy?: unknown }).TelegramWebviewProxy
+      postEvent.mockReset()
+    })
+
+    it('locks the phone the bot proved and sends the launch data, then closes', async () => {
+      const { calls } = mockApi({
+        ...publicRoutes,
+        'POST /register/prefill': { body: { phone: '+380500000011' } },
+        'POST /register': { status: 202, body: { status: 'received' } },
+      })
+      const { user } = renderApp('/register')
+      const phone = await screen.findByDisplayValue('+380500000011')
+      expect(phone).toHaveAttribute('readonly')
+      expect(callsTo(calls, 'POST /register/prefill')[0]?.body).toEqual({ initData: 'user=%7B%22id%22%3A2001%7D&hash=ab' })
+      expect(postEvent).toHaveBeenCalledWith('web_app_ready', '{}')
+      await user.type(screen.getByLabelText(uk.register.firstName), 'Olena')
+      await user.type(screen.getByLabelText(uk.register.lastName), 'Test')
+      await pickPremise(user, uk.register.apartment, '12', 'House A · кв. 12')
+      await choose(user, uk.register.status, 'Власник')
+      await user.click(screen.getByRole('checkbox', { name: uk.register.consent }))
+      await user.click(submit())
+      expect(await screen.findByText(uk.register.doneTelegram)).toBeInTheDocument()
+      expect(callsTo(calls, 'POST /register')[0]?.body).toMatchObject({ phone: '+380500000011', initData: 'user=%7B%22id%22%3A2001%7D&hash=ab' })
+      await user.click(screen.getByRole('button', { name: uk.register.backToChat }))
+      expect(postEvent).toHaveBeenCalledWith('web_app_close', '{}')
+    })
+
+    it('sends the person back to the chat when the link ran out', async () => {
+      mockApi({ ...publicRoutes, 'POST /register/prefill': { status: 422, body: { error: { code: 'token_invalid' } } } })
+      renderApp('/register')
+      expect(await screen.findByText(uk.register.linkExpiredTelegram)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: uk.register.backToChat })).toBeInTheDocument()
+      expect(screen.getByLabelText(uk.register.phone)).not.toHaveAttribute('readonly')
     })
   })
 

@@ -315,6 +315,23 @@ func (r RegTokens) GetByHash(ctx context.Context, hash []byte) (domain.Registrat
 	return t, nil
 }
 
+// CurrentFor finds the newest unused token of a messenger account.
+func (r RegTokens) CurrentFor(ctx context.Context, channelType, externalID string) (domain.RegistrationToken, error) {
+	var (
+		t                domain.RegistrationToken
+		expires, created string
+		used             sql.NullString
+	)
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+regTokenColumns+` FROM registration_tokens
+		WHERE channel_type = ? AND external_id = ? AND used_at IS NULL ORDER BY id DESC LIMIT 1`, channelType, externalID).
+		Scan(&t.ID, &t.TokenHash, &t.ChannelType, &t.ExternalID, &t.ChatID, &t.Username, &t.Phone, &expires, &used, &created)
+	if err != nil {
+		return domain.RegistrationToken{}, mapErr(err)
+	}
+	t.ExpiresAt, t.UsedAt, t.CreatedAt = parseTime(expires), parseTimePtr(used), parseTime(created)
+	return t, nil
+}
+
 // MarkUsed stamps a token used.
 func (r RegTokens) MarkUsed(ctx context.Context, id int64, at time.Time) error {
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE registration_tokens SET used_at = ? WHERE id = ?`, fmtTime(at), id)

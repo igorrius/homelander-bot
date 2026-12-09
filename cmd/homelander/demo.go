@@ -64,7 +64,7 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer) error
 	_, _ = rand.Read(secret)
 	env := map[string]string{
 		"APP_SECRET": hex.EncodeToString(secret), "PUBLIC_URL": *publicURL,
-		"TELEGRAM_BOT_TOKEN": "1:demo", "HTTP_ADDR": *addr, "DATABASE_PATH": *dir + "/homelander.db",
+		"TELEGRAM_BOT_TOKEN": demoBotToken, "HTTP_ADDR": *addr, "DATABASE_PATH": *dir + "/homelander.db",
 		"BOOTSTRAP_ADMIN_PHONE": demoAdminPhone, "DEFAULT_LOCALE": *lang, "UPDATE_CHECK_DISABLED": "true",
 		"LOG_LEVEL": "error",
 	}
@@ -422,16 +422,22 @@ func (s *seeder) run() (demoOutput, error) {
 		p.tg = int64(2001 + i)
 		p.phone = fmt.Sprintf("+3805000002%02d", i+1)
 		s.share(p.tg, p.first, p.phone)
-		link, ok := s.tg.await(p.tg, regexp.MustCompile(`#t=([A-Za-z0-9_-]+)`), 10*time.Second)
+		// The bot's button opens the form as a Telegram Mini App (https) or is a
+		// link with a token (http); the Mini App proves the account with signed launch data.
+		link, ok := s.tg.await(p.tg, regexp.MustCompile(`/register(#t=[A-Za-z0-9_-]+)?$`), 10*time.Second)
 		if !ok {
 			if s.err == nil {
 				s.err = fmt.Errorf("no registration link for %s", p.first)
 			}
 			break
 		}
-		s.call("POST", "/api/v1/register", "", map[string]any{"token": strings.TrimPrefix(link, "#t="), "firstName": p.first, "lastName": p.last,
+		proof := map[string]any{"initData": telegram.SignInitData(demoBotToken, p.tg, time.Now())}
+		if _, tok, found := strings.Cut(link, "#t="); found {
+			proof = map[string]any{"token": tok}
+		}
+		s.call("POST", "/api/v1/register", "", mergeMaps(proof, map[string]any{"firstName": p.first, "lastName": p.last,
 			"premiseId": premise(houses[demoApplicants[i%len(demoApplicants)].house], demoApplicants[i%len(demoApplicants)].number),
-			"statusId":  opts.Statuses[i%len(opts.Statuses)].ID, "consent": true, "ageConfirmed": true, "locale": t.lang}, nil)
+			"statusId":  opts.Statuses[i%len(opts.Statuses)].ID, "consent": true, "ageConfirmed": true, "locale": t.lang}), nil)
 	}
 
 	// Neighbours talk in the forum, so the bot has seen them there.
@@ -928,4 +934,15 @@ func (s *seeder) areas(cookie string, houses []int64) {
 		s.err = err
 	}
 	s.upload("/api/v1/admin/premises/import", cookie, "premises.csv", csv.Bytes())
+}
+
+// demoBotToken is the offline bot's token; the demo signs Mini App launch data with it.
+const demoBotToken = "1:demo"
+
+// mergeMaps returns a with b's keys added.
+func mergeMaps(a, b map[string]any) map[string]any {
+	for k, v := range b {
+		a[k] = v
+	}
+	return a
 }

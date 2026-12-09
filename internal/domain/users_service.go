@@ -134,6 +134,9 @@ type Application struct {
 	AgeConfirmed bool
 	Locale       string
 	Token        string // registration link from the bot; its proven phone replaces Phone
+	// Account is the messenger account the form was opened in (a Telegram Mini
+	// App); the registration link the bot issued to it stands in for Token.
+	Account *MessengerAccount
 }
 
 // NewUser is what an admin enters to add a user directly.
@@ -271,7 +274,7 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 	}
 	v := validation{}
 	var phone string
-	if a.Token == "" {
+	if a.Token == "" && a.Account == nil {
 		var err error
 		if phone, err = NormalizePhone(a.Phone, s.Region); err != nil {
 			v.add("phone", "invalid")
@@ -303,6 +306,12 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 		var tok *RegistrationToken
 		if a.Token != "" {
 			t, err := s.useToken(ctx, a.Token)
+			if err != nil {
+				return err
+			}
+			tok, phone = &t, t.Phone
+		} else if a.Account != nil {
+			t, err := s.useAccountToken(ctx, *a.Account)
 			if err != nil {
 				return err
 			}
@@ -417,6 +426,27 @@ func (s *UserService) useToken(ctx context.Context, token string) (RegistrationT
 	return t, s.R.RegTokens.MarkUsed(ctx, t.ID, s.Now())
 }
 
+// useAccountToken checks the registration link the bot issued to a messenger
+// account and marks it used.
+func (s *UserService) useAccountToken(ctx context.Context, acct MessengerAccount) (RegistrationToken, error) {
+	t, err := s.validAccountToken(ctx, acct)
+	if err != nil {
+		return t, err
+	}
+	return t, s.R.RegTokens.MarkUsed(ctx, t.ID, s.Now())
+}
+
+func (s *UserService) validAccountToken(ctx context.Context, acct MessengerAccount) (RegistrationToken, error) {
+	if acct.Type == "" || acct.ExternalID == "" {
+		return RegistrationToken{}, ErrTokenInvalid
+	}
+	t, err := s.R.RegTokens.CurrentFor(ctx, acct.Type, acct.ExternalID)
+	if errors.Is(err, ErrNotFound) || (err == nil && !s.Now().Before(t.ExpiresAt)) {
+		return RegistrationToken{}, ErrTokenInvalid
+	}
+	return t, err
+}
+
 func (s *UserService) validToken(ctx context.Context, token string) (RegistrationToken, error) {
 	t, err := s.R.RegTokens.GetByHash(ctx, HashSecret(s.Secret, token))
 	if errors.Is(err, ErrNotFound) || (err == nil && (t.UsedAt != nil || !s.Now().Before(t.ExpiresAt))) {
@@ -437,6 +467,13 @@ func (s *UserService) PrefillRegistration(ctx context.Context, token string) (st
 		return "", ErrTokenInvalid
 	}
 	t, err := s.validToken(ctx, token)
+	return t.Phone, err
+}
+
+// PrefillForAccount returns the proven phone of the registration link the bot
+// issued to a messenger account, for the form opened inside that messenger.
+func (s *UserService) PrefillForAccount(ctx context.Context, acct MessengerAccount) (string, error) {
+	t, err := s.validAccountToken(ctx, acct)
 	return t.Phone, err
 }
 

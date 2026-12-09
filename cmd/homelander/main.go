@@ -405,7 +405,11 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
-		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data}, Events: extEvents}
+		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data}, Events: extEvents,
+		MiniApp: func(initData string) (domain.MessengerAccount, error) {
+			id, err := telegram.VerifyInitData(cfg.TelegramBotToken, initData, now(), telegram.InitDataMaxAge)
+			return domain.MessengerAccount{Type: telegram.Type, ExternalID: id}, err
+		}}
 	httpapi.RegisterPublic(server, api)
 	server.SetSPAMeta(httpapi.SimplePageMeta(pagesSvc, siteLocale))
 	httpapi.RegisterAdmin(server, api)

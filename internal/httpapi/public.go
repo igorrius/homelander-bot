@@ -40,6 +40,9 @@ type API struct {
 	ReportCards *domain.ReportCards
 	// Invites posts the invitation to join to chats; nil answers try_later.
 	Invites *domain.InviteService
+	// MiniApp checks the launch data of the registration form opened as a
+	// Telegram Mini App and names the account that opened it; nil refuses it.
+	MiniApp func(initData string) (domain.MessengerAccount, error)
 	// Privacy holds the personal data rules and consents; nil serves none of it.
 	Privacy *domain.PrivacyService
 	Backups *domain.BackupService
@@ -177,10 +180,21 @@ func (h handlerCtx) register(w http.ResponseWriter, r *http.Request) {
 		AgeConfirmed      bool   `json:"ageConfirmed"`
 		Locale            string `json:"locale"`
 		Token             string `json:"token"`
+		// InitData: the form runs as a Telegram Mini App; it stands in for Token.
+		InitData string `json:"initData"`
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
 		return
+	}
+	var acct *domain.MessengerAccount
+	if in.Token == "" && in.InitData != "" {
+		a, err := h.miniAppAccount(in.InitData)
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		acct = &a
 	}
 	premises := make([]domain.ApplicationPremise, 0, len(in.Premises))
 	for _, p := range in.Premises {
@@ -188,7 +202,7 @@ func (h handlerCtx) register(w http.ResponseWriter, r *http.Request) {
 	}
 	err := h.api.Users.Apply(r.Context(), domain.Application{Phone: in.Phone, FirstName: in.FirstName, LastName: in.LastName,
 		Premises: premises, PremiseID: in.PremiseID, StatusID: in.StatusID, Consent: in.Consent,
-		ConsentDocumentID: in.ConsentDocumentID, AgeConfirmed: in.AgeConfirmed, Locale: in.Locale, Token: in.Token}, h.actor(r))
+		ConsentDocumentID: in.ConsentDocumentID, AgeConfirmed: in.AgeConfirmed, Locale: in.Locale, Token: in.Token, Account: acct}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -217,16 +231,40 @@ func (h handlerCtx) registerPremises(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{"items": premiseHits(hits)})
 }
 
-// prefill returns the phone a registration link from the bot proved.
+// miniAppAccount names the Telegram account whose Mini App sent initData;
+// launch data that does not check out reads as an invalid registration link.
+func (h handlerCtx) miniAppAccount(initData string) (domain.MessengerAccount, error) {
+	if h.api.MiniApp == nil {
+		return domain.MessengerAccount{}, domain.ErrTokenInvalid
+	}
+	a, err := h.api.MiniApp(initData)
+	if err != nil {
+		return domain.MessengerAccount{}, domain.ErrTokenInvalid
+	}
+	return a, nil
+}
+
+// prefill returns the phone a registration link from the bot proved: by the
+// link's token, or, in a Telegram Mini App, by the account that opened it.
 func (h handlerCtx) prefill(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Token string `json:"token"`
+		Token    string `json:"token"`
+		InitData string `json:"initData"`
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
 		return
 	}
-	phone, err := h.api.Users.PrefillRegistration(r.Context(), in.Token)
+	var phone string
+	var err error
+	if in.Token == "" && in.InitData != "" {
+		var acct domain.MessengerAccount
+		if acct, err = h.miniAppAccount(in.InitData); err == nil {
+			phone, err = h.api.Users.PrefillForAccount(r.Context(), acct)
+		}
+	} else {
+		phone, err = h.api.Users.PrefillRegistration(r.Context(), in.Token)
+	}
 	if err != nil {
 		h.fail(w, err)
 		return

@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -265,6 +266,46 @@ func TestRegisterWithToken(t *testing.T) {
 	}
 	if r := e.do("POST", "/api/v1/register", body, "", ""); r.Code != 422 || r.errCode() != "token_invalid" {
 		t.Fatalf("reuse %d %s", r.Code, r.Body)
+	}
+}
+
+func TestMiniAppPrefillAndRegister(t *testing.T) {
+	e := newAPIEnv(t)
+	e.botLink("2001", "+380500000011")
+	r := e.do("POST", "/api/v1/register/prefill", map[string]string{"initData": "tg:2001"}, "", "")
+	if r.Code != 200 || r.json()["phone"] != "+380500000011" {
+		t.Fatalf("prefill %d %s", r.Code, r.Body)
+	}
+	for _, bad := range []string{"tg:2002", "forged"} {
+		if r := e.do("POST", "/api/v1/register/prefill", map[string]string{"initData": bad}, "", ""); r.Code != 422 || r.errCode() != "token_invalid" {
+			t.Fatalf("prefill %q: %d %s", bad, r.Code, r.Body)
+		}
+	}
+	body := map[string]any{"initData": "tg:2001", "phone": "+380500000099", "firstName": "Ivan", "lastName": "P",
+		"premiseId": e.apt(e.house, 3), "statusId": e.owner.ID, "consent": true, "locale": "uk"}
+	if r := e.do("POST", "/api/v1/register", body, "", ""); r.Code != 202 {
+		t.Fatalf("register %d %s", r.Code, r.Body)
+	}
+	u, err := e.r.Users.GetByPhone(ctx, "+380500000011")
+	if err != nil || u.Status != domain.StatusPendingApproval {
+		t.Fatalf("user = %+v, %v", u, err)
+	}
+	if _, err := e.r.Users.GetByPhone(ctx, "+380500000099"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatal("the form's phone used instead of the proven one")
+	}
+	if r := e.do("POST", "/api/v1/register", body, "", ""); r.Code != 422 || r.errCode() != "token_invalid" {
+		t.Fatalf("second register %d %s", r.Code, r.Body)
+	}
+}
+
+func TestRegisterPageMayBeFramedByTelegram(t *testing.T) {
+	e := newAPIEnv(t)
+	csp := e.do("GET", "/register", nil, "", "").Header().Get("Content-Security-Policy")
+	if !strings.Contains(csp, "frame-ancestors 'self' https://web.telegram.org") {
+		t.Fatalf("register CSP = %q", csp)
+	}
+	if csp := e.do("GET", "/login", nil, "", "").Header().Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'none'") {
+		t.Fatalf("login CSP = %q", csp)
 	}
 }
 

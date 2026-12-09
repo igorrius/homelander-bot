@@ -66,7 +66,11 @@ func dumpKeyboard(markup any) [][]dumpButton {
 	for _, row := range kb.InlineKeyboard {
 		var r []dumpButton
 		for _, b := range row {
-			r = append(r, dumpButton{Text: b.Text, URL: b.Url, Data: b.CallbackData})
+			url := b.Url
+			if b.WebApp != nil {
+				url = b.WebApp.Url
+			}
+			r = append(r, dumpButton{Text: b.Text, URL: url, Data: b.CallbackData})
 		}
 		out = append(out, r)
 	}
@@ -158,6 +162,9 @@ func (f *offlineTelegram) SendMessage(chat int64, text string, o *gotgbot.SendMe
 				for _, b := range row {
 					if b.Url != "" {
 						f.buttons = append(f.buttons, sentMsg{chat, thread, b.Url})
+					}
+					if b.WebApp != nil {
+						f.buttons = append(f.buttons, sentMsg{chat, thread, b.WebApp.Url})
 					}
 				}
 			}
