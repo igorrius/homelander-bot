@@ -34,6 +34,8 @@ type API struct {
 	Stock          *domain.StockService
 	Property       *domain.PropertyService
 	Projects       *domain.ProjectService
+	// Vehicles are residents' cars; nil serves none of it.
+	Vehicles *domain.VehicleService
 	// CommunityReports builds the register and coverage reports.
 	CommunityReports *domain.CommunityReportService
 	// ReportCards posts report cards to chats; nil answers try_later.

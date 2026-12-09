@@ -20,6 +20,7 @@ func registerModules(h handlerCtx, routes map[string]http.HandlerFunc) {
 	registerPenaltiesAdmin(h, routes)
 	registerSimplePagesAdmin(h, routes)
 	registerProjectsAdmin(h, routes)
+	registerVehiclesAdmin(h, routes)
 	registerPrivacyAdmin(h, routes)
 	registerInstalledModules(h, routes)
 	registerServiceAccounts(h, routes)

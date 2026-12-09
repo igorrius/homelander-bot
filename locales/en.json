@@ -516,6 +516,10 @@
       "moderation": {
         "title": "Order in chats",
         "about": "to apply the community's chat rules: warnings, restrictions, appeals"
+      },
+      "vehicles": {
+        "title": "Your cars",
+        "about": "so that admins and neighbours can reach you through the bot when your car blocks a way out or something happened to it"
       }
     },
     "data": {
@@ -542,7 +546,9 @@
       "choice": "your choice in a poll",
       "messengerAccount": "name, username and ID in Telegram",
       "chatActivity": "when you wrote in the community's chats",
-      "evidence": "messages a restriction was applied for"
+      "evidence": "messages a restriction was applied for",
+      "plate": "Registration plate",
+      "carName": "Car name"
     },
     "bot": {
       "agree": "✅ I agree",

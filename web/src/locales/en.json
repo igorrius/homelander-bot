@@ -107,7 +107,8 @@
       "projects": "Projects",
       "privacy": "Personal data",
       "proposals": "Agents' proposals",
-      "languages": "Languages"
+      "languages": "Languages",
+      "vehicles": "Vehicles"
     },
     "applications": {
       "title": "Applications",
@@ -2379,6 +2380,17 @@
         "dates": "By dates",
         "yearly": "Every year"
       }
+    },
+    "vehicles": {
+      "title": "Vehicles",
+      "description": "Residents' cars. Residents add them in the cabinet; you can find a car's owner by any part of the plate.",
+      "search": "Plate or owner's name",
+      "owner": "Owner",
+      "added": "Added",
+      "empty": "No cars yet: residents add them in the cabinet.",
+      "noMatch": "No car matches.",
+      "noneForPerson": "No cars.",
+      "personCard": "Cars"
     }
   },
   "notFound": {
@@ -2518,7 +2530,8 @@
     "needs_messenger": "Admin rights need a linked messenger to sign in.",
     "no_questions": "The form has no questions",
     "other_required": "Write your answer for \"Other\"",
-    "too_soon": "Too soon: try again later"
+    "too_soon": "Too soon: try again later",
+    "too_many_vehicles": "10 cars at most"
   },
   "qr": {
     "title": "QR code"
@@ -2824,6 +2837,11 @@
         "renewal": {
           "reminded": "Reminded people in the bot to agree to a changed consent text"
         }
+      },
+      "vehicles": {
+        "added": "Car added",
+        "changed": "Car changed",
+        "removed": "Car removed"
       }
     }
   },
@@ -2860,7 +2878,8 @@
       "feed": "News",
       "polls": "Polls",
       "projects": "Projects",
-      "questionnaires": "Questionnaires"
+      "questionnaires": "Questionnaires",
+      "vehicles": "My cars"
     },
     "home": {
       "greeting": "Hello, {{name}}!",
@@ -3157,6 +3176,10 @@
     "projects": {
       "name": "Projects",
       "description": "Common work in one place: a clean-up day, cameras, a battery for the entrance lights, new radiators. A project has a team that runs it from the cabinet, optional stages and progress, an optional collection from residents, and a page residents and the site can see."
+    },
+    "vehicles": {
+      "name": "Vehicles",
+      "description": "Residents add their cars (name and plate) in the cabinet; admins see every car and find its owner by plate."
     }
   },
   "simplePage": {
@@ -3809,5 +3832,19 @@
       "files": "Files: {{count}}",
       "checked": "Agreed: {{count}}"
     }
+  },
+  "vehicles": {
+    "title": "My cars",
+    "intro": "Add the cars you drive. When your car blocks someone's way out or something happens to it, neighbours and admins can reach you by its plate. Other residents never see your list.",
+    "add": "Add a car",
+    "edit": "Edit",
+    "remove": "Remove",
+    "save": "Save",
+    "empty": "No cars yet.",
+    "plate": "Plate",
+    "plateHint": "As on the plate; spaces, dashes and the letter alphabet do not matter.",
+    "name": "Name",
+    "nameHint": "Optional, e.g. \"Blue Skoda\".",
+    "removeConfirm": "Remove the car {{plate}}?"
   }
 }
