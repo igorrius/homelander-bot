@@ -14,6 +14,7 @@ your languages and with your settings, and you change whatever does not fit.
 | [Clean up join and leave notices](#join-cleaner) | `group.message`, deleting messages | Tidy house groups |
 | [A schedule from a public site](#schedule-feed) | a schedule, `http.fetch`, replacing a message | Outage schedules, waste days, any feed that changes |
 | [States from the building's systems](#telemetry) | a webhook, tables, a value for the site | Power inputs, lifts, pumps, meters |
+| [Member tags from residency](#member-tags) | `group.message`, member tags | Seeing who is who in a big group |
 | [Let residents into a closed group](#closed-group) | join requests, invite links | A residents-only group |
 | [Weather forecast](build-a-module.md#steps) | a schedule, `http.fetch`, warnings | Morning forecast, frost and wind warnings |
 
@@ -190,6 +191,44 @@ Read module_guide first and show me the plan.
 send changes, and a full state now and then, not every second. To tell residents in the chat when
 the power goes out, add messages to this module or let it `bus.publish` a topic and build a second
 module that listens to it.
+
+## Member tags from residency {#member-tags}
+
+**Problem.** In a big house group nobody knows who is who: which entrance, which flat, owner or
+tenant. Telegram can show a short member tag next to a member's name, but setting them by hand for
+hundreds of people is not realistic.
+
+**Ask your agent:**
+
+```text
+Build a Homelander module that gives members of our
+house groups a member tag from their residency, such as
+"2 / 45 / O" (entrance / premise / owner).
+- Tag whoever writes in the group or joins it.
+- A template per residency status is a setting; an
+  empty template means no tag for that status.
+- Never change a tag someone already has.
+Read module_guide first and show me the plan.
+```
+
+**The plan should say:**
+
+- events: `group.message` only;
+- permissions: `messages.tag`, nothing else;
+- settings: a template per residency status (with `{{entrance}}`, `{{premise}}`, `{{status}}`,
+  `{{house}}`).
+
+**The core of the module:** on each `group.message` it calls
+`homelander.msg.tag_members(chat, message, templates)`, where `templates` maps a status code to its
+template. Homelander finds the person and fills in the template; the module never learns who it is.
+
+**Set it up.** Make the bot an admin of each house group with the right to manage tags, fill in the
+templates, and check in shadow mode: the shadow recipients are told who would get which tag.
+
+**Watch out.** A tag is at most 16 characters, without emoji, so keep templates short. Admins of the
+group, people not registered in Homelander and people without a residency of a status that has a
+template get no tag; the log says why, never who. A tag a member already has is never changed, so
+fix a wrong one by hand.
 
 ## Let residents into a closed group {#closed-group}
 

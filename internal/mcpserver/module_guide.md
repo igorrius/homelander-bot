@@ -12,7 +12,7 @@ Walk the admin through these steps. Do not skip the plan.
 1. **Requirements.** Ask what should happen, when, where the signal comes from, what the module should keep
    and who may see it. Look at what exists first: `data_catalog`, `module_list`.
    Ready recipes for common modules (cleaning up join notices, a schedule from a public site, states from
-   the building's systems, letting residents into a closed group) are in the module playbook:
+   the building's systems, member tags, letting residents into a closed group) are in the module playbook:
    https://igorrius.github.io/homelander-bot/guide/module-playbook
 2. **Plan.** Tell the admin, in plain words, the manifest: the code and name, the events it listens to,
    the data it writes (`<code>.*` only) and reads, the topics it publishes, its settings. Add 2–3 test
