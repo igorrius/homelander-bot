@@ -30,5 +30,6 @@ func NewRepos(db DB) domain.Repos {
 		ServiceAccounts:    ServiceAccounts{DB: db},
 		LanguagePacks:      LanguagePacks{DB: db},
 		Vehicles:           Vehicles{DB: db},
+		VehicleCalls:       VehicleCalls{DB: db},
 	}
 }

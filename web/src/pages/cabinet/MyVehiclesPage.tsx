@@ -1,11 +1,13 @@
 import { Alert, Button, Card, Code, Group, Loader, Modal, Stack, Text, Title } from '@mantine/core'
-import { IconCar, IconPencil, IconPlus } from '@tabler/icons-react'
+import { IconCar, IconPencil, IconPhoneCall, IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { consentRequired } from '../../api/consents'
-import { useAddMyVehicle, useMyVehicles, useRemoveMyVehicle, useUpdateMyVehicle, type Vehicle, type VehicleInput } from '../../api/vehicles'
+import { useAddMyVehicle, useMyVehicleCalls, useMyVehicles, useRemoveMyVehicle, useUpdateMyVehicle, type Vehicle, type VehicleInput } from '../../api/vehicles'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { ConsentDialog } from '../../components/consent/ConsentDialog'
+import { CallOwnerForm } from '../../components/vehicles/CallOwnerForm'
+import { VehicleCallLists } from '../../components/vehicles/VehicleCalls'
 import { VehicleForm } from '../../components/vehicles/VehicleForm'
 import { errorText } from '../../lib/errors'
 
@@ -40,6 +42,8 @@ export function MyVehiclesPage() {
   const [editing, setEditing] = useState<Vehicle | null>(null)
   const [consentFor, setConsentFor] = useState<string | null>(null)
   const [pending, setPending] = useState<VehicleInput | null>(null)
+  const [calling, setCalling] = useState(false)
+  const calls = useMyVehicleCalls()
 
   const doAdd = (v: VehicleInput) => {
     setPending(v)
@@ -57,7 +61,12 @@ export function MyVehiclesPage() {
           <IconCar size={26} stroke={1.6} color="var(--mantine-color-teal-filled)" />
           <Title order={1} size="h2">{t('vehicles.title')}</Title>
         </Group>
-        <Button leftSection={<IconPlus size={16} />} onClick={() => { add.reset(); setAdding(true) }}>{t('vehicles.add')}</Button>
+        <Group gap="xs">
+          <Button variant="light" leftSection={<IconPhoneCall size={16} />} onClick={() => setCalling(true)} data-testid="call-owner">
+            {t('vehicles.call.button')}
+          </Button>
+          <Button leftSection={<IconPlus size={16} />} onClick={() => { add.reset(); setAdding(true) }}>{t('vehicles.add')}</Button>
+        </Group>
       </Group>
       <Text c="dimmed">{t('vehicles.intro')}</Text>
       {q.data.length === 0 ? (
@@ -65,6 +74,15 @@ export function MyVehiclesPage() {
       ) : (
         <Stack gap="sm">{q.data.map((v) => <VehicleCard key={v.id} v={v} onEdit={() => { update.reset(); setEditing(v) }} />)}</Stack>
       )}
+      {calls.data && calls.data.incoming.length + calls.data.outgoing.length > 0 && (
+        <Stack gap="sm">
+          <Title order={2} size="h4">{t('vehicles.calls.title')}</Title>
+          <VehicleCallLists incoming={calls.data.incoming} outgoing={calls.data.outgoing} />
+        </Stack>
+      )}
+      <Modal opened={calling} onClose={() => setCalling(false)} title={t('vehicles.call.title')}>
+        {calling && <CallOwnerForm onDone={() => setCalling(false)} />}
+      </Modal>
       <Modal opened={adding} onClose={() => setAdding(false)} title={t('vehicles.add')}>
         {adding && <VehicleForm error={consentRequired(add.error) ? null : add.error} pending={add.isPending}
           submitLabel={t('vehicles.save')} initial={pending ?? undefined} onSubmit={doAdd} />}

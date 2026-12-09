@@ -42,4 +42,28 @@ describe('VehiclesAdminPage', () => {
     renderApp('/admin/modules/vehicles')
     expect(await screen.findByText(uk.admin.moduleOff.title)).toBeInTheDocument()
   })
+
+  it('shows the call log and saves the escalation settings', async () => {
+    const settings = { callsPerHour: 5, callsPerDay: 20, samePlateMinutes: 10, escalateTo: 'admins', escalateLabelId: 0, escalateAfterMinutes: 10, callMinutes: 60 }
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/modules': { body: [feedModule(), vehiclesOn] },
+      'GET /admin/vehicle-calls': { body: { total: 1, items: [{ id: 3, plate: 'aa1234bb', plateNorm: 'AA1234BB', reason: 'blocking', note: '',
+        state: 'answered', answer: 'coming', escalated: true, createdAt: '2026-12-09T10:00:00Z', expiresAt: '2026-12-09T11:00:00Z',
+        caller: { id: 5, name: 'Іван Бондар', premises: 'кв. 40' }, owners: [{ id: 12, name: 'Олена Коваль', premises: 'кв. 12', answer: 'coming' }] }] } },
+      'GET /admin/vehicles/settings': { body: settings },
+      'PUT /admin/vehicles/settings': (req) => ({ body: req.body }),
+    })
+    const { user } = renderApp('/admin/modules/vehicles?tab=calls')
+    const row = await screen.findByTestId('admin-call-3')
+    expect(within(row).getByRole('link', { name: 'Іван Бондар' })).toHaveAttribute('href', '/admin/users/5')
+    expect(within(row).getByText(uk.admin.vehicles.calls.escalated)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: uk.admin.vehicles.tabs.settings }))
+    const perHour = await screen.findByTestId('setting-callsPerHour')
+    await user.clear(perHour)
+    await user.type(perHour, '3')
+    await user.click(screen.getByText(uk.admin.vehicles.settings.to.none))
+    await user.click(screen.getByTestId('vehicle-settings-save'))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/vehicles/settings')[0]?.body).toEqual({ ...settings, callsPerHour: 3, escalateTo: 'none' }))
+  }, 15000)
 })

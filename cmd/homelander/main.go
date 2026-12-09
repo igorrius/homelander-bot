@@ -201,7 +201,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	projects := &domain.ProjectService{R: repos, Now: now, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: siteLocale,
 		Notifier: notifier, PublicURL: cfg.PublicURL.String(), Limits: limits, Store: documents}
-	vehicles := &domain.VehicleService{R: repos, Now: now, Modules: modules}
+	vehicles := &domain.VehicleService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), questionnaires.Def(), property.Def(), projects.Def(),
 		vehicles.Def()}
 	data.Modules = modules
@@ -304,6 +304,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleFile(projects)
 	bot.HandleStart("project_", projects)
 	bot.HandleCommand("projects", projects)
+	bot.HandleButtons("veh:", vehicles, "")
+	bot.HandleCommand("car", vehicles)
+	bot.HandleText(vehicles)
 	bot.HandleCommand("metrics", &domain.HealthBot{R: repos, Now: now, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
 		Draw:         func(ctx context.Context, w io.Writer) error { return tel.PNG(ctx, w, telemetry.RenderOptions{}) },
 		DashboardURL: strings.TrimRight(cfg.PublicURL.String(), "/") + httpapi.MetricsDashboardPath})
@@ -314,6 +317,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		bot.SetFiles(api)
 	}
 	projects.BotURL, projects.LoginLink, projects.Messengers, projects.Feed = bot.BotURL, auth.CreateLoginLink, messengers, feed
+	vehicles.Messengers = messengers
 	questionnaires.BotURL, questionnaires.LoginLink, questionnaires.Messengers = bot.BotURL, auth.CreateLoginLink, messengers
 	bot.HandleStart("q_", questionnaires)
 	renderer := report.New(tr)
@@ -337,6 +341,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	worker.OnSent("poll:", polls.Sent)
 	worker.OnSent("contribution:", projects.ContributionSent)
 	worker.OnSent("project:", projects.StatusSent)
+	worker.OnSent("vcall:", vehicles.CallSent)
 	notifier.Wake = worker.Wake
 	penaltyWorker := domain.NewPenaltyWorker(repos, now, moderators, notifier, log)
 	penaltyWorker.Pages = pagesSvc
@@ -472,6 +477,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go domain.NewPollTimer(polls, log).Run(ctx)
 	go domain.RunQuestionnaireTimer(ctx, questionnaires, log)
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
+	go domain.NewVehicleCallTimer(vehicles, log).Run(ctx)
 	go leaveDue(ctx, chats, log)
 	if cfg.BackupDisabled {
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")

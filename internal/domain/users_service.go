@@ -73,6 +73,8 @@ type Repos struct {
 	LanguagePacks LanguagePackRepo
 	// Vehicles are the vehicles module's cars.
 	Vehicles VehicleRepo
+	// VehicleCalls are the vehicles module's "call the owner".
+	VehicleCalls VehicleCallRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

@@ -90,6 +90,14 @@ type VehicleService struct {
 	Modules *ModuleService
 	// Privacy asks for consent to the registry where the rules want it; nil asks nothing.
 	Privacy *PrivacyService
+	// Notifier and I18n send the calls' messages; nil sends none.
+	Notifier      *Notifier
+	I18n          Translator
+	DefaultLocale func(ctx context.Context) string
+	// Messengers answer the bot's dialog at once.
+	Messengers Messengers
+	// dialogs are the bot's "call the owner" dialogs in progress, by messenger account.
+	dialogs dialogs
 }
 
 // Def is the vehicles module's registry entry: off by default.
