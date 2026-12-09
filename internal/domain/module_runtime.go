@@ -574,9 +574,76 @@ func (r *ModuleRuntime) OnGroupEvent(ctx context.Context, e GroupEvent) {
 	}
 	payload := map[string]any{"chat": chat.ID, "chat_title": chat.Title, "thread": e.ThreadID, "message": e.MessageID,
 		"text": e.Text, "kind": e.Kind, "bot": e.FromBot, "at": e.At.UTC().Format(time.RFC3339Nano)}
-	if _, err := r.deliver(ctx, ModuleEventGroupMessage, payload, 0, ""); err != nil {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		r.Log.Warn("queueing group.message for modules failed", "err", err)
+		return
+	}
+	// Who the message is about stays beside the event, for msg.tag_members
+	// only: the module never sees it (#329).
+	var private json.RawMessage
+	if who := groupEventMembers(e); len(who) > 0 {
+		if private, err = json.Marshal(groupEventPrivate{Messenger: e.Messenger, Members: who}); err != nil {
+			r.Log.Warn("queueing group.message for modules failed", "err", err)
+			return
+		}
+	}
+	now := r.Now()
+	err = r.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		for _, m := range mods {
+			if !m.Running() || !m.Manifest.Listens(ModuleEventGroupMessage) {
+				continue
+			}
+			ev := QueuedModuleEvent{Module: m.Code, Kind: ModuleEventGroupMessage, Payload: body, NextAt: now, CreatedAt: now}
+			if m.Manifest.Messages.Tag {
+				ev.Private = private
+			}
+			if err := r.R.InstalledModules.Enqueue(ctx, &ev); err != nil {
+				return err
+			}
+		}
+		storage.AfterCommit(ctx, r.Wake)
+		return nil
+	})
+	if err != nil {
 		r.Log.Warn("queueing group.message for modules failed", "err", err)
 	}
+}
+
+// groupEventPrivate is what a queued group.message keeps for the core alone:
+// whom msg.tag_members may tag.
+type groupEventPrivate struct {
+	Messenger string          `json:"messenger"`
+	Members   []groupEventWho `json:"members"`
+}
+
+// groupEventWho is the author of a group message, or someone who joined.
+type groupEventWho struct {
+	ExternalID string `json:"id"`
+	Name       string `json:"name,omitempty"`
+	Username   string `json:"username,omitempty"`
+	// Tag is the member's tag as the message showed it; TagKnown is false when
+	// the message could not say (a join notice).
+	Tag      string `json:"tag,omitempty"`
+	TagKnown bool   `json:"tag_known,omitempty"`
+}
+
+// groupEventMembers is whom a group message is about: the people who joined,
+// for a join notice, or its author; never bots or admins posting as the chat.
+func groupEventMembers(e GroupEvent) []groupEventWho {
+	if e.Kind == "member_joined" {
+		var out []groupEventWho
+		for _, j := range e.Joined {
+			if !j.Bot && j.ExternalID != "" {
+				out = append(out, groupEventWho{ExternalID: j.ExternalID, Name: j.Name, Username: j.Username})
+			}
+		}
+		return out
+	}
+	if e.Kind == "member_left" || e.FromBot || e.AnonymousAdmin || e.FromExternalID == "" {
+		return nil
+	}
+	return []groupEventWho{{ExternalID: e.FromExternalID, Name: e.FromName, Username: e.FromUsername, Tag: e.FromTag, TagKnown: true}}
 }
 
 func (r *ModuleRuntime) wakeCh() chan struct{} {
@@ -696,6 +763,7 @@ type moduleRun struct {
 	sent    int // messages sent in this run
 	deleted int // msg.delete calls in this run
 	admits  int // chat.approve, chat.decline and chat.invite calls in this run
+	tagged  int // members msg.tag_members tagged (or would have) in this run
 	fetches int // HTTP requests made in this run
 	sends   int // requests queued by http.send in this run
 	// test is set while module_test runs a draft: writes are recorded and

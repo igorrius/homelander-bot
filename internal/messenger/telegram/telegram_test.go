@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -67,6 +68,23 @@ type fakeAPI struct {
 	unpins         []pin
 	unpinErr       error
 	mediaEdits     []mediaEdit
+	tags           []tagCall
+	tagErr         error
+}
+
+type tagCall struct {
+	chatID, userID int64
+	tag            string
+}
+
+func (f *fakeAPI) SetChatMemberTag(chatID, userID int64, opts *gotgbot.SetChatMemberTagOpts) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.tagErr != nil {
+		return false, f.tagErr
+	}
+	f.tags = append(f.tags, tagCall{chatID, userID, opts.Tag})
+	return true, nil
 }
 
 type pin struct {
@@ -448,7 +466,7 @@ func TestGroupMessageGoesToSinkWithoutReply(t *testing.T) {
 	got := r.sink.msgs[0]
 	want := GroupMessage{ChatID: "-100123", ChatTitle: "Будинок", MessageID: "77", ThreadID: "12", FromExternalID: "42",
 		FromUsername: "ivan", FromName: "Іван П", LanguageCode: "uk", Text: "Світла немає?", Kind: "text", At: time.Unix(1764244800, 0).UTC()}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("group message = %+v\nwant %+v", got, want)
 	}
 }

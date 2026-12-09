@@ -150,6 +150,7 @@ Check it like a permission request:
 | **Messages** (`messages.send`) | It posts only to the chats, topics and labels you choose in its settings; a label also reaches its people, privately. |
 | **Deleting messages** (`messages.delete`) | It deletes messages in the house groups, such as "joined the group" notices. Make the bot an admin of those groups with the right to delete messages. |
 | **Letting people into groups** (`members.admit`) | It hears requests to join the house groups, approves or declines them, and can send a person a personal invite link (the bot writes it in its own words; the link works for one person for 7 days). It learns only who asked as a user number and whether they are an active resident. Make the bot an admin of those groups with the right to invite users, and turn on "Approve new members" for join requests. |
+| **Member tags** (`messages.tag`) | It gives people who write or join in the house groups a tag (a short label by their name) built from their premise and residency status, and never changes a tag someone has. The module never learns who they are. Make the bot an admin of those groups with the right to manage tags. |
 | **Sites** it calls (`http`), and the webhooks it sends there | Are these the services you expect, and nothing else? Should a webhook be signed? |
 | **Webhooks** | Which device will call them? |
 | **Topics** it publishes, and those open to residents | Nothing about a person may be open to residents. |

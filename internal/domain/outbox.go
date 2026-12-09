@@ -54,6 +54,10 @@ type OutMessage struct {
 	// DeleteMessage, when set, makes the row delete that message (its id in
 	// the row's chat), one the bot did not send, instead of sending anything.
 	DeleteMessage string
+	// TagMember, when set, makes the row give that member (their account id
+	// in the messenger) of the row's group the member tag Tag instead of
+	// sending anything, unless they have a tag already (#329).
+	TagMember, Tag string
 	// Resend, on a media edit, sends the message anew in the row's place when
 	// the messenger refuses the edit for good (the message is gone or too old).
 	Resend bool

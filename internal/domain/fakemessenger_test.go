@@ -56,14 +56,29 @@ type fakeMessenger struct {
 	pinned       []unpinned
 	deletes      []unpinned
 	deleteErrs   []error // returned by DeleteSent one per call, in order
+	tags         []sentTag
+}
+
+type sentTag struct {
+	To          domain.Destination
+	Member, Tag string
+}
+
+// TagMember records the tag.
+func (f *fakeMessenger) TagMember(_ context.Context, to domain.Destination, member, tag string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.tags = append(f.tags, sentTag{to, member, tag})
+	return true, nil
 }
 
 var (
-	_ domain.Messenger   = (*fakeMessenger)(nil)
-	_ domain.FileSender  = (*fakeMessenger)(nil)
-	_ domain.MediaEditor = (*fakeMessenger)(nil)
-	_ domain.Pinner      = (*fakeMessenger)(nil)
-	_ domain.SentDeleter = (*fakeMessenger)(nil)
+	_ domain.Messenger    = (*fakeMessenger)(nil)
+	_ domain.FileSender   = (*fakeMessenger)(nil)
+	_ domain.MediaEditor  = (*fakeMessenger)(nil)
+	_ domain.Pinner       = (*fakeMessenger)(nil)
+	_ domain.SentDeleter  = (*fakeMessenger)(nil)
+	_ domain.MemberTagger = (*fakeMessenger)(nil)
 )
 
 // DeleteSent records the deletion; it takes errors from deleteErrs.

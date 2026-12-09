@@ -132,6 +132,7 @@
         "text": "You are invited to join «{{.Chat}}». The button works for one person and for 7 days.",
         "button": "Join"
       },
+      "shadowTag": "🏷 The member {{.Name}} would get the tag «{{.Tag}}».",
       "pressed": "Got it"
     }
   },

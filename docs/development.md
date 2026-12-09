@@ -161,7 +161,12 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   the payload has the Homelander user id, never a messenger id) and calls `chat.approve` / `chat.decline` / `chat.invite`
   through `ModuleRuntime.Admitters` (`domain.ChatAdmitter`, the Telegram `Bot`); `chat.invite` makes a one-person
   link for 7 days and queues the core's own private message with it; `UserService` and `AuthService` publish the core
-  event `user.activated` (`bus:user.activated`) through `OnCoreEvent`; buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
+  event `user.activated` (`bus:user.activated`) through `OnCoreEvent`; `msg.tag_members(chat, message, templates)` (manifest `messages.tag`, #329)
+  takes whom to tag from the queued event's `Private` column (`groupEventPrivate`: the author with the `sender_tag`
+  the message showed, or the members who joined), which `OnGroupEvent` fills only for modules with that permission and
+  the module never sees; it resolves the resident and residency and queues a row with `OutMessage.TagMember`, which the
+  worker turns into `MemberTagger.TagMember` (Telegram: `getChatMember` first, `setChatMemberTag` only for a member
+  without a tag); buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
   prefix `mod:`), `http.fetch` (`module_http.go`: https to the manifest's hosts, a direct client that
   dials public addresses only, the request's time paused out of the run's limit in `modrt`), `http.send`
   (`module_send.go`: an outgoing webhook saved in `module_sends` within the run's transaction and delivered

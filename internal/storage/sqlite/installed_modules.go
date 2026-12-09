@@ -136,8 +136,8 @@ func (r InstalledModules) Enqueue(ctx context.Context, e *domain.QueuedModuleEve
 	if e.State == "" {
 		e.State = domain.ModuleEventPending
 	}
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_events (module, kind, payload, hops, attempts, state, next_at, last_error, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, e.Module, e.Kind, string(e.Payload), e.Hops, e.Attempts, e.State,
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_events (module, kind, payload, private, hops, attempts, state, next_at, last_error, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, e.Module, e.Kind, string(e.Payload), string(e.Private), e.Hops, e.Attempts, e.State,
 		fmtTime(e.NextAt), e.LastError, fmtTime(e.CreatedAt))
 	if err != nil {
 		return mapErr(err)
@@ -148,7 +148,7 @@ func (r InstalledModules) Enqueue(ctx context.Context, e *domain.QueuedModuleEve
 
 // Due returns pending events whose time has come.
 func (r InstalledModules) Due(ctx context.Context, now time.Time, limit int) ([]domain.QueuedModuleEvent, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT id, module, kind, payload, hops, attempts, state, next_at, last_error, created_at
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT id, module, kind, payload, private, hops, attempts, state, next_at, last_error, created_at
 		FROM module_events WHERE state = 'pending' AND next_at <= ? ORDER BY next_at, id LIMIT ?`, fmtTime(now), limit)
 	if err != nil {
 		return nil, err
@@ -157,13 +157,16 @@ func (r InstalledModules) Due(ctx context.Context, now time.Time, limit int) ([]
 	var out []domain.QueuedModuleEvent
 	for rows.Next() {
 		var (
-			e                        domain.QueuedModuleEvent
-			payload, next, createdAt string
+			e                                 domain.QueuedModuleEvent
+			payload, private, next, createdAt string
 		)
-		if err := rows.Scan(&e.ID, &e.Module, &e.Kind, &payload, &e.Hops, &e.Attempts, &e.State, &next, &e.LastError, &createdAt); err != nil {
+		if err := rows.Scan(&e.ID, &e.Module, &e.Kind, &payload, &private, &e.Hops, &e.Attempts, &e.State, &next, &e.LastError, &createdAt); err != nil {
 			return nil, err
 		}
 		e.Payload, e.NextAt, e.CreatedAt = json.RawMessage(payload), parseTime(next), parseTime(createdAt)
+		if private != "" {
+			e.Private = json.RawMessage(private)
+		}
 		out = append(out, e)
 	}
 	return out, rows.Err()

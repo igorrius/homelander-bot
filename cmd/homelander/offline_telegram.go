@@ -225,6 +225,10 @@ func (f *offlineTelegram) UnpinChatMessage(int64, *gotgbot.UnpinChatMessageOpts)
 	return true, nil
 }
 
+func (f *offlineTelegram) SetChatMemberTag(int64, int64, *gotgbot.SetChatMemberTagOpts) (bool, error) {
+	return true, nil
+}
+
 func (f *offlineTelegram) GetChatMember(_ int64, user int64, _ *gotgbot.GetChatMemberOpts) (gotgbot.ChatMember, error) {
 	if f.botAdmin && user == 1 {
 		return gotgbot.ChatMemberAdministrator{User: gotgbot.User{Id: 1, IsBot: true},
