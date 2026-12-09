@@ -66,6 +66,11 @@
       tag_members: (chat, message, templates) => host("msg.tag_members", [chat, message, templates]),
       dm: (user, text) => host("msg.dm", [user, text]),
     },
+    chat: {
+      approve: (chat, user) => host("chat.approve", [chat, user]),
+      decline: (chat, user) => host("chat.decline", [chat, user]),
+      invite: (chat, user) => host("chat.invite", [chat, user]),
+    },
     http: {
       fetch: (request) => host("http.fetch", [typeof request === "string" ? { url: request } : request]),
       send: (request) => host("http.send", [request]),

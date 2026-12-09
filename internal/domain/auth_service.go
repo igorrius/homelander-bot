@@ -52,6 +52,8 @@ type AuthService struct {
 	Log     *slog.Logger
 	// OnActivated runs after an account an admin added was activated (to ask for consent); may be nil.
 	OnActivated func(ctx context.Context, u User) error
+	// Events hands core events (user.activated) to the modules; may be nil.
+	Events func(ctx context.Context, topic string, payload map[string]any)
 	// PublicURL and TokenTTL shape the registration links the bot hands out.
 	PublicURL string
 	TokenTTL  time.Duration
@@ -117,6 +119,9 @@ func (s *AuthService) ActivateChannel(ctx context.Context, typ, externalID, chat
 	})
 	if err != nil {
 		return Activation{}, err
+	}
+	if out.Result == Activated && s.Events != nil {
+		s.Events(ctx, UserActivatedTopic, userActivatedPayload(out.User))
 	}
 	if out.Result == Activated && s.OnActivated != nil {
 		// The account was added by an admin: the person has not agreed to anything yet.
