@@ -2934,7 +2934,8 @@
       "polls": "Polls",
       "projects": "Projects",
       "questionnaires": "Questionnaires",
-      "vehicles": "My cars"
+      "vehicles": "My cars",
+      "more": "More"
     },
     "home": {
       "greeting": "Hello, {{name}}!",

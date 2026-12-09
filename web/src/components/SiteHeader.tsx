@@ -25,7 +25,10 @@ function AccountMenu({ me }: { me: Me }) {
   const logout = useLogout()
   const { colorScheme, setColorScheme } = useMantineColorScheme()
   return (
-    <Menu position="bottom-end" width={240} shadow="md">
+    // Fixed to the screen, kept inside it: an absolutely placed dropdown that reached past the
+    // right edge widened the page on Android, which moved the menu again — the page jumped
+    // back and forth while the menu was open.
+    <Menu position="bottom-end" width={240} shadow="md" floatingStrategy="fixed" middlewares={{ flip: true, shift: { padding: 8 } }}>
       <Menu.Target>
         <UnstyledButton aria-label={fullName(me)} style={{ borderRadius: 999 }}>
           <Group gap={6} wrap="nowrap">

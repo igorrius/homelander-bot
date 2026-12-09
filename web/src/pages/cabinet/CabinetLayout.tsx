@@ -1,10 +1,11 @@
-import { AppShell, Box, Center, Container, Group, Loader, NavLink, Stack, Text, UnstyledButton } from '@mantine/core'
-import { useMediaQuery } from '@mantine/hooks'
-import { IconWorld, type Icon } from '@tabler/icons-react'
+import { AppShell, Box, Center, Container, Drawer, Group, Loader, NavLink, Stack, Text, UnstyledButton } from '@mantine/core'
+import { useDisclosure, useMediaQuery, useViewportSize } from '@mantine/hooks'
+import { IconDots, IconWorld, type Icon } from '@tabler/icons-react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, Outlet, useLocation } from 'react-router'
 import { useMe, useSite } from '../../api/public'
+import { bottomBarSlots, splitBottomEntries } from '../../cabinet/bottomBar'
 import { isSectionActive, useCabinetSections } from '../../cabinet/sections'
 import { HelpButton } from '../../components/HelpButton'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
@@ -16,7 +17,6 @@ import { InstallNavLink } from './InstallCard'
 /** Mantine's "sm" breakpoint: a sidebar from here up, a bottom bar below. */
 const WIDE = '(min-width: 48em)'
 const BOTTOM_BAR_HEIGHT = 64
-
 interface Entry {
   key: string
   to: string
@@ -53,27 +53,72 @@ function SideNav({ entries }: { entries: Entry[] }) {
   )
 }
 
+function BottomButton({ icon: IconC, label, active, ...rest }: { icon: Icon; label: string; active: boolean } & (
+  | { to: string; onClick?: undefined }
+  | { to?: undefined; onClick: () => void }
+)) {
+  const style = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 0, flex: '1 1 0' } as const
+  const inner = (
+    <>
+      <IconC size={24} stroke={active ? 2 : 1.6} />
+      <Text size="xs" fw={active ? 650 : 500} truncate maw="100%">
+        {label}
+      </Text>
+    </>
+  )
+  const c = active ? 'teal' : 'dimmed'
+  if (rest.to !== undefined) {
+    return (
+      <UnstyledButton component={Link} to={rest.to} aria-current={active ? 'page' : undefined} h="100%" c={c} style={style}>
+        {inner}
+      </UnstyledButton>
+    )
+  }
+  return (
+    <UnstyledButton onClick={rest.onClick} aria-haspopup="dialog" h="100%" c={c} style={style}>
+      {inner}
+    </UnstyledButton>
+  )
+}
+
+/**
+ * The phone bottom bar. When the sections don't fit the screen, the first ones stay on the bar
+ * and the rest (the site link last) go to a "More" sheet; "More" lights up when the current
+ * page is one of them.
+ */
 function BottomNav({ entries, label }: { entries: Entry[]; label: string }) {
+  const { t } = useTranslation()
+  const { width } = useViewportSize()
+  const [opened, { open, close }] = useDisclosure(false)
+  const { pathname } = useLocation()
+  // Close the sheet when a link in it is followed.
+  useEffect(close, [pathname, close])
+  const { bar, more } = splitBottomEntries(entries, bottomBarSlots(width || window.innerWidth))
+  const moreLabel = t('cabinet.nav.more')
   return (
     <Box component="nav" aria-label={label} h="100%">
-      <Group h="100%" gap={0} wrap="nowrap" grow>
-        {entries.map((e) => (
-          <UnstyledButton
-            key={e.key}
-            component={Link}
-            to={e.to}
-            aria-current={e.active ? 'page' : undefined}
-            h="100%"
-            c={e.active ? 'teal' : 'dimmed'}
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 0 }}
-          >
-            <e.icon size={24} stroke={e.active ? 2 : 1.6} />
-            <Text size="xs" fw={e.active ? 650 : 500} truncate maw="100%">
-              {e.label}
-            </Text>
-          </UnstyledButton>
+      <Group h="100%" gap={0} wrap="nowrap">
+        {bar.map((e) => (
+          <BottomButton key={e.key} to={e.to} icon={e.icon} label={e.label} active={e.active} />
         ))}
+        {more.length > 0 && <BottomButton icon={IconDots} label={moreLabel} active={more.some((e) => e.active)} onClick={open} />}
       </Group>
+      <Drawer opened={opened} onClose={close} position="bottom" title={moreLabel} radius="md" styles={{ content: { height: 'auto', maxHeight: '80dvh' } }}>
+        <Stack gap={2} pb="calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom))">
+          {more.map((e) => (
+            <NavLink
+              key={e.key}
+              component={Link}
+              to={e.to}
+              label={e.label}
+              leftSection={<e.icon size={20} stroke={1.6} />}
+              active={e.active}
+              aria-current={e.active ? 'page' : undefined}
+              onClick={close}
+            />
+          ))}
+        </Stack>
+      </Drawer>
     </Box>
   )
 }
@@ -96,6 +141,17 @@ export function CabinetLayout() {
   useEffect(() => {
     if (communityName) document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', communityName)
   }, [communityName])
+  // Nothing may widen the cabinet sideways: on Android a page wider than the screen also moves the
+  // header and the bottom bar (they are fixed to the widened page), so a stray wide element
+  // would push them off screen.
+  useEffect(() => {
+    const root = document.documentElement
+    const before = root.style.overflowX
+    root.style.overflowX = 'clip'
+    return () => {
+      root.style.overflowX = before
+    }
+  }, [])
   if (me.isPending) {
     return (
       <Center h="100vh">
