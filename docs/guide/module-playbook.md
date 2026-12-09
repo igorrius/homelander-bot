@@ -1,0 +1,286 @@
+# Module playbook
+
+Ready recipes for modules communities have already built with their AI agents. Each one says what
+problem it solves, gives a request you can paste to your agent, and lists what to check in the plan,
+how to set it up and what tends to go wrong. How building a module works in general (connecting the
+agent, the plan, the test, the proposal, shadow mode) is in [Build a module with an AI
+agent](build-a-module.md); this page assumes you have read it.
+
+A recipe is a starting point, not a module to install: your agent builds it for your community, in
+your languages and with your settings, and you change whatever does not fit.
+
+| Recipe | It uses | Good for |
+|---|---|---|
+| [Clean up join and leave notices](#join-cleaner) | `group.message`, deleting messages | Tidy house groups |
+| [A schedule from a public site](#schedule-feed) | a schedule, `http.fetch`, replacing a message | Outage schedules, waste days, any feed that changes |
+| [States from the building's systems](#telemetry) | a webhook, tables, a value for the site | Power inputs, lifts, pumps, meters |
+| [Let residents into a closed group](#closed-group) | join requests, invite links | A residents-only group |
+| [Weather forecast](build-a-module.md#steps) | a schedule, `http.fetch`, warnings | Morning forecast, frost and wind warnings |
+
+## Clean up join and leave notices {#join-cleaner}
+
+**Problem.** Every time someone joins or leaves a house group, the messenger posts a notice
+("Anna joined the group"). In a big group they bury the real messages.
+
+**Ask your agent:**
+
+```text
+Build a Homelander module that deletes "joined the group"
+and "left the group" notices in our house groups.
+Two settings: delete join notices (on), delete leave
+notices (on). Read module_guide first and show me the
+plan before you write code.
+```
+
+**The plan should say:**
+
+- events: `group.message` only;
+- permissions: `messages.delete`, and nothing else: no sites, no sending;
+- settings: two switches (`bool`).
+
+**The whole module** is a few lines; the agent writes something like this:
+
+```js
+export function on_event(e) {
+  if (e.type !== "group.message") return;
+  const kind = e.data.kind; // "member_joined", "member_left", "text", …
+  if (kind !== "member_joined" && kind !== "member_left") return;
+  const s = homelander.settings.get();
+  if (kind === "member_joined" && !s.joins) return;
+  if (kind === "member_left" && !s.leaves) return;
+  const r = homelander.msg.delete_group(e.data.chat, e.data.message);
+  if (r.deleted > 0) homelander.metric("deleted_total", 1, {kind});
+}
+```
+
+**Set it up.** Make the bot an admin of each house group with the right to delete messages. Without
+that right nothing is deleted, and the module's log says so. In shadow mode nothing is deleted
+either: the log says what would have been, so switch shadow mode off once the log looks right.
+
+**Watch out.** The module never learns who joined: the event carries only the chat, the message and
+its kind. The messenger refuses to delete messages older than 48 hours, so it cleans only from the
+moment it is installed.
+
+## A schedule from a public site {#schedule-feed}
+
+**Problem.** Some service publishes a schedule that matters to the building and changes now and
+then: planned power or water outages from the grid operator, waste collection days, a district
+heating plan. Residents want it in the chat every morning, and again when it changes, without anyone
+copying it by hand.
+
+**Ask your agent** (replace the source with yours):
+
+```text
+Build a Homelander module that posts our building's
+planned outage schedule to the chats of the labels I
+choose.
+- The source: <the public API or JSON address of the
+  schedule>, for <our group / area / address>.
+- Every morning at the time I set, post today's
+  schedule: when there is power and when there is not.
+- When today's schedule changes, replace the message
+  (delete the old one, post the new one). When
+  tomorrow's schedule appears, post it once.
+- The first run after install only learns the state
+  and posts nothing. "Run now" posts today's schedule.
+- Keep today's and tomorrow's schedule in the data
+  space, so our site can show it.
+- If the source does not answer, try again later and
+  post nothing wrong.
+Read module_guide first, show me the plan, and test a
+normal day, a change, and the source not answering.
+```
+
+**The plan should say:**
+
+- events: `install`, `upgrade`, `settings.changed` and a schedule often enough to catch changes
+  (`schedule:*/15 * * * *`, every 15 minutes);
+- sites: only the host of the source, in `http`;
+- messages: `messages.send` to the `labels` setting you choose (a label reaches its chats and people);
+- data: writes `<code>.today` and `<code>.tomorrow` (for the site), nothing else;
+- settings: what identifies your area at the source (group, region, address code), the labels, the
+  morning time.
+
+**What makes it work well:**
+
+- **Remember what was sent.** The module keeps, in its private `kv`, a fingerprint of the last
+  schedule it posted and the `ref` that `msg.send` returned. Each check compares the new schedule to
+  the fingerprint: same, nothing happens; different, `msg.delete(ref)` and a new `msg.send`. Events can
+  come twice, so this also keeps it from posting twice.
+- **The first run is quiet.** Right after install the module only learns where things stand.
+  Otherwise every install and update would post.
+- **Run now posts.** An event from **Run now** carries `"manual": true`: the module then posts today's
+  schedule at once, so you can check it without waiting for the morning.
+- **A bad answer throws.** When the source answers with an error, the module throws: the run changes
+  nothing and is tried again after 5 s, 30 s and 2 min, and the next check comes anyway. It never
+  posts an empty schedule because the source was down.
+- **Time zone.** A schedule event runs in the server's time zone. The module should count "this
+  morning" in the building's own time: from the source's dates when they carry an offset, or from a
+  setting.
+
+**Set it up.** Create a label for the outage news, put it on the house chats (and on the people who
+want it privately), choose it in the module's settings. Press **Run now** in shadow mode and check
+the message.
+
+**Watch out.** Telegram does not let a bot delete its messages after 48 hours, so replace only
+today's and tomorrow's messages. Keep the message short: the whole day as a few lines of "power on /
+power off" spans reads better on a phone than a grid of hours.
+
+## States from the building's systems {#telemetry}
+
+**Problem.** The building has a system that knows whether the power inputs, lifts or pumps work (a
+controller, Home Assistant, a dispatcher's service). Residents want to see it on the site at a
+glance: "Power is on, lift 2 in section 3 is down".
+
+**Ask your agent:**
+
+```text
+Build a Homelander module that takes the state of the
+building's systems from a webhook and keeps it for the
+site.
+- One webhook "state": {kind, id, state?, at?}. kind is
+  the system (power, lift, pump), id the sensor, state
+  on / off / unknown (missing = unknown), at when it
+  became so.
+- Keep a table with a row per sensor (its state, since
+  when, the last signal) and a table of changes.
+- Keep a summary per kind: all on, some, none, unknown,
+  for the site's cards.
+- Sensor names are a setting: one line per sensor,
+  "power/1 = Input 1".
+- Ignore a call older than what we already have.
+- Give the webhook a description and an example, so
+  whoever connects the system knows what to send.
+Read module_guide first and show me the plan.
+```
+
+**The plan should say:**
+
+- events: `install`, `upgrade`, `settings.changed`, `webhook:state`;
+- a webhook `state` with a schema (`{"kind": "string", "id": "string", "state": "string?", "at":
+  "time?"}`), a `description` and an `example`;
+- data: tables `<code>.registers` (a row per sensor) and `<code>.events` (changes), a value
+  `<code>.summary`; no messages, no sites;
+- settings: sensor names as `textarea`.
+
+**What makes it work well:**
+
+- **The sender owns the data.** The module does not guess that a sensor is down because it has been
+  quiet. If the system does not know a state, it sends `unknown`. This keeps the site from crying
+  wolf when only the link is down.
+- **Repeats change nothing.** A call with the same state only updates "last signal"; a change of
+  state adds a row to `<code>.events`. Calls older than the last one are ignored, so a resent backlog
+  cannot roll the state back.
+- **One summary for the site.** The site reads one value, `<code>.summary` (per kind: how many are
+  on, off, unknown, and each sensor), instead of working the state out from tables.
+- **Names come from settings**, so the sending system only needs stable ids. A named sensor appears
+  at once with the state "no data".
+
+**Set it up.**
+
+1. Install the module, fill in the sensor names.
+2. Create a [service account](modules.md#service-accounts) allowed to call the module's webhook, and
+   give its token and **Copy instructions** to whoever connects the system. The instructions and the
+   OpenAPI description (`/api/v1/hooks/openapi.json`) carry the webhook's description and example.
+3. To show the state on the public site, make `<code>.summary` visible to everyone in **Settings →
+   Data**. Keep the tables for admins.
+4. Ask your agent to add cards to the site that read `<code>.summary`.
+
+**Watch out.** A webhook takes at most 60 calls a minute per service account and 64 KiB a call:
+send changes, and a full state now and then, not every second. To tell residents in the chat when
+the power goes out, add messages to this module or let it `bus.publish` a topic and build a second
+module that listens to it.
+
+## Let residents into a closed group {#closed-group}
+
+::: info Needs a recent version
+This recipe uses `members.admit`, which `module_guide` lists from the version that added it. If your
+agent does not find it there, update Homelander first.
+:::
+
+**Problem.** The community has a closed group for residents only. A bot cannot add people to a group;
+it can only approve a request to join or give a person an invite link. Admins approve requests by
+hand and are never sure the person is a resident.
+
+**Ask your agent:**
+
+```text
+Build a Homelander module that lets our active
+residents into our closed group.
+- When an active resident asks to join the group I
+  choose, approve the request. Leave everyone else for
+  the group's admins: decline nobody.
+- When a person becomes an active resident, send them
+  a personal invite link to the group, once.
+Read module_guide first and show me the plan.
+```
+
+**The plan should say:**
+
+- events: `chat.join_request` and `bus:user.activated`;
+- permissions: `members.admit` (approve, decline, invite), nothing else;
+- settings: `group` (`destination`), the closed group.
+
+**The core of the module:**
+
+```js
+function group() {
+  const s = homelander.settings.get();
+  return s.group ? Number(s.group.split(":")[1]) : null; // "chat:<id>"
+}
+
+export function on_event(e) {
+  const chat = group();
+  if (chat === null) return; // not set up yet
+  if (e.type === "chat.join_request") {
+    if (e.data.chat !== chat || e.data.user === null) return;
+    if (e.data.active && e.data.resident) homelander.chat.approve(chat, e.data.user);
+    return;
+  }
+  if (e.type === "bus:user.activated" && e.data.payload.resident) {
+    const key = "invited." + e.data.payload.user;
+    if (homelander.kv.get(key)) return; // an event can come twice
+    const r = homelander.chat.invite(chat, e.data.payload.user);
+    if (r.sent) homelander.kv.set(key, true, 7 * 24 * 3600);
+  }
+}
+```
+
+**Set it up.**
+
+1. Make the bot an admin of the group with the right to invite users.
+2. In the group's invite settings turn on **Approve new members**, so joining by link becomes a
+   request the module sees.
+3. Accept the group in **Chats** and choose it in the module's settings.
+4. Check in shadow mode: the log says whom it would have approved or invited.
+
+**Watch out.** The module learns only a user number and whether that person is an active resident;
+never a name or phone. The invite is written by Homelander itself, in the person's language, and works
+for one person for 7 days. A person not registered in Homelander waits for the group's admins, as
+before.
+
+## Patterns that come up in every module {#patterns}
+
+- **Ask for the least.** Each permission is one more line an admin has to trust. A module that only
+  deletes notices needs no sites; a module that only keeps data needs no messages.
+- **Events come at least once.** Keep what you already did in `kv` (a fingerprint, a `ref`, a flag
+  with a TTL) and check it first.
+- **Fail loudly, change nothing.** Throw when a source answers badly: the run is rolled back and
+  retried. Ten failures in a row pause the module and tell the admins.
+- **A quiet first run.** On `install` and `upgrade` learn the state; do not post.
+- **Run now posts.** A module that posts at a set time should post on a manual run too.
+- **Labels, not chats.** Prefer a `labels` setting to a single chat: a label reaches its chats and,
+  privately, the people an admin gave it, and the admin can change who gets it without touching the
+  module.
+- **Data for the site.** Keep one summary value the site can read, and make only it public; keep the
+  details for admins.
+- **Words in settings.** Names, times and areas belong in settings, so the module fits another
+  building without a new version.
+
+## When a recipe does not fit {#gaps}
+
+A module only does what the host API offers. If your agent says something cannot be done (it cannot
+see people, cannot write to one person, cannot read the housing stock), that is by design or a gap in
+the core, not a bug in the module. Ask the agent to describe the gap in an issue on
+[GitHub](https://github.com/igorrius/homelander-bot/issues): several recipes above started as such
+gaps (deleting join notices, webhook instructions, letting people into groups).
