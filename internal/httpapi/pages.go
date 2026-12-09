@@ -179,25 +179,26 @@ func indexIfEmpty(p string) string {
 }
 
 // pageURL is the published page's address for the home page shell, or nil,
-// the site paths of the published pages ([] when nothing is published) and
-// the site's manifest (the zero one when nothing is published).
-func (h handlerCtx) pageURL(ctx context.Context) (any, []string, domain.SiteManifest, error) {
-	paths := []string{}
+// the site paths of the published pages ([] when nothing is published), their
+// own titles by path (see pageTitles) and the site's manifest (the zero one
+// when nothing is published).
+func (h handlerCtx) pageURL(ctx context.Context) (any, []string, map[string]string, domain.SiteManifest, error) {
+	paths, titles := []string{}, map[string]string{}
 	if h.api.Pages == nil {
-		return nil, paths, domain.SiteManifest{}, nil
+		return nil, paths, titles, domain.SiteManifest{}, nil
 	}
 	v, ok, err := h.api.Pages.Published(ctx)
 	if err != nil || !ok {
-		return nil, paths, domain.SiteManifest{}, err
+		return nil, paths, titles, domain.SiteManifest{}, err
 	}
 	for _, p := range domain.PagesOf(v.Files) {
 		paths = append(paths, p.Path)
 	}
 	m, err := h.api.Pages.Manifest(ctx, v.ID)
 	if err != nil {
-		return nil, paths, domain.SiteManifest{}, err
+		return nil, paths, titles, domain.SiteManifest{}, err
 	}
-	return publishedPageURL, paths, m, nil
+	return publishedPageURL, paths, h.pageTitles(ctx, v), m, nil
 }
 
 // maxPageUpload caps a page zip upload.

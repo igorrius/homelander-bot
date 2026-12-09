@@ -1,5 +1,6 @@
 import { Accordion, Alert, Anchor, Box, Container, Grid, Loader, Stack, Text, Title } from '@mantine/core'
 import { IconInfoCircle } from '@tabler/icons-react'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
@@ -40,6 +41,11 @@ export function SimplePageRoute() {
   const rawV = params.get('v')
   const v = rawV === null ? null : Number(rawV) || 0
   const q = useSimplePageRead(slug, v, i18n.language)
+  // The browser tab names the page, as index.html did for a public one; the community until it is known.
+  const tabTitle = q.data?.title || text(site.data?.communityName)
+  useEffect(() => {
+    if (tabTitle) document.title = tabTitle
+  }, [tabTitle])
 
   const shell = (body: React.ReactNode) => (
     <>

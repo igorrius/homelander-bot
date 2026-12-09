@@ -19,6 +19,9 @@ loading screen (which the site may colour to match itself), never Homelander's h
 first. If the site's page does not load, visitors get the built-in home page instead, so they can always
 log in.
 
+The browser tab shows each site page's own `<title>`, and the community's name on pages without one
+and on Homelander's own pages (cabinet, admin), from the very first moment.
+
 Everything the agent does is done as the admin who connected it, and the audit log shows it as
 "*admin* · via MCP (*agent*)".
 

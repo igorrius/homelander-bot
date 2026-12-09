@@ -775,7 +775,7 @@ func (h handlerCtx) writeSite(w http.ResponseWriter, r *http.Request, st domain.
 // index.html carries it too (see spaSite), so the first paint already knows
 // whether a site page replaces the built-in home.
 func (h handlerCtx) siteBody(ctx context.Context, st domain.SiteSettings) (map[string]any, error) {
-	pageURL, pages, manifest, err := h.pageURL(ctx)
+	pageURL, pages, titles, manifest, err := h.pageURL(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -800,6 +800,7 @@ func (h handlerCtx) siteBody(ctx context.Context, st domain.SiteSettings) (map[s
 		"defaultLocale": st.DefaultLocale, "languages": st.Languages, "availableLanguages": h.api.Catalog.AvailableLocales(),
 		"languageNames": names,
 		"registerUrl":   h.api.Cfg.PublicURL.String() + "/register", "botUrl": h.api.Messenger.BotURL(), "pageUrl": pageURL, "pages": pages,
+		"pageTitles":     titles,
 		"pageLayout":     manifest.PageLayout(),
 		"pageLoading":    manifest.Loading,
 		"publicUrlLocal": h.api.Cfg.PublicURLLocal(),

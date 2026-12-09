@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { BootScreen } from './components/BootScreen'
 import { SessionWatcher } from './components/SessionWatcher'
 import { SiteLocale } from './components/SiteLocale'
+import { SiteTitle } from './components/SiteTitle'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SitePageRoute } from './pages/SitePageRoute'
@@ -88,6 +89,7 @@ export default function App() {
   return (
     <>
       <SiteLocale />
+      <SiteTitle />
       <SessionWatcher />
       <Suspense fallback={<BootScreen />}>
       <Routes>
