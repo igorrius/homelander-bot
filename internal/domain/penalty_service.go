@@ -52,7 +52,7 @@ type PenaltyService struct {
 
 // Def is the penalties module's registry entry.
 func (s *PenaltyService) Def() ModuleDef {
-	return ModuleDef{Code: PenaltiesCode, NameKey: "modules.penalties.name", DescriptionKey: "modules.penalties.description",
+	return ModuleDef{Code: PenaltiesCode, NameKey: "modules.penalties.name", DescriptionKey: "modules.penalties.description", DefaultEnabled: true,
 		Ensure: s.ensureStats,
 		Purposes: []Purpose{{Code: PurposeModeration, Category: privacy.CategoryModeration, TitleKey: "privacy.purpose.moderation.title",
 			DescriptionKey: "privacy.purpose.moderation.about",

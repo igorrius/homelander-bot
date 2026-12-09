@@ -17,7 +17,7 @@ func newQEnv(t *testing.T) *qEnv {
 	t.Helper()
 	p := newPollEnv(t)
 	q := &qEnv{pollEnv: p, qs: &domain.QuestionnaireService{R: p.r, Now: p.clock.Now, Modules: p.modules, Region: "UA"}}
-	p.modules.Defs = append(p.modules.Defs, q.qs.Def())
+	p.modules.Defs = append(p.modules.Defs, on(q.qs.Def()))
 	return q
 }
 

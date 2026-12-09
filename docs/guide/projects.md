@@ -6,7 +6,7 @@ several stages. Residents see what is planned, what is being done and how far it
 actually run the project keep it up to date from the [resident cabinet](cabinet.md); admins manage
 every project from the admin panel, whether or not they are in its team. Money is an
 optional part: a project collects from residents only when its team switches the
-[collection](#parts) on. It is on by default; turn it off in
+[collection](#parts) on. It is off by default; turn it on in
 **Settings → Modules**.
 
 ::: info What works today

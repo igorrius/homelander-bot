@@ -67,7 +67,7 @@ func newCardEnv(t *testing.T) *cardEnv {
 	msgrs := domain.Messengers{"telegram": b.msgr}
 	c.projects = &domain.ProjectService{R: b.r, Now: b.clock.Now, Modules: b.modules, Data: b.data, Catalog: b.catalog, I18n: n.I18n,
 		DefaultLocale: n.DefaultLocale, Notifier: n, PublicURL: "https://example.com", BotURL: botURL, Messengers: msgrs}
-	b.modules.Defs = append(b.modules.Defs, c.projects.Def())
+	b.modules.Defs = append(b.modules.Defs, on(c.projects.Def()))
 	b.must(b.modules.EnsureAll(ctx))
 	c.community = &domain.CommunityReportService{R: b.r, Now: b.clock.Now, Modules: b.modules, I18n: n.I18n, DefaultLocale: n.DefaultLocale}
 	c.cards = &domain.ReportCards{R: b.r, Now: b.clock.Now, I18n: n.I18n, Notifier: n, Draw: c.draw, Polls: b.polls, Projects: c.projects,

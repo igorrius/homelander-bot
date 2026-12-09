@@ -625,3 +625,9 @@ func TestMCPModuleOwnedItem(t *testing.T) {
 		t.Errorf("reserved = %v %q", res.IsError, text(res))
 	}
 }
+
+// on returns d turned on by default: most built-in modules start off, and a test of a module wants it on.
+func on(d domain.ModuleDef) domain.ModuleDef {
+	d.DefaultEnabled = true
+	return d
+}
