@@ -137,7 +137,10 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	questionnaires := &domain.QuestionnaireService{R: r, Now: clock, Modules: modules, Region: "UA", Store: docstore.New(t.TempDir()),
 		Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://home.example"}
 	// Most modules start off by default; the API tests want every one on.
-	modules.Defs = []domain.ModuleDef{on(feed.Def()), on(simplePages.Def()), on(penalties.Def()), on(polls.Def()), on(questionnaires.Def()), on(property.Def()), on(projects.Def())}
+	// Vehicles stays off, as in a new community: its tests turn it on.
+	vehicles := &domain.VehicleService{R: r, Now: clock, Modules: modules}
+	modules.Defs = []domain.ModuleDef{on(feed.Def()), on(simplePages.Def()), on(penalties.Def()), on(polls.Def()), on(questionnaires.Def()), on(property.Def()), on(projects.Def()),
+		vehicles.Def()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -165,6 +168,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Catalog:          catalog,
 		Languages:        languages,
 		Projects:         projects,
+		Vehicles:         vehicles,
 		CommunityReports: &domain.CommunityReportService{R: r, Now: clock, Modules: modules, I18n: tr, DefaultLocale: defLocale, Location: time.UTC},
 		Stock:            stock,
 		Property:         property,

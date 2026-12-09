@@ -138,6 +138,13 @@ owner rights in that premise while it acts (polls and sends for owners); your ow
 same. While it is being checked,
 **Withdraw** takes it back. After a rejection you can submit again.
 
+## My cars {#vehicles}
+
+When the community uses the **Vehicles** module, **My cars** keeps the cars you drive: a plate and,
+if you like, a name. Admins can then find you by the plate when your car blocks someone's way out
+or something happens to it. Other residents don't see your list. Type the plate as it is on the
+car; spaces, dashes and Cyrillic or Latin letters don't matter.
+
 ## My penalties {#penalties}
 
 **My penalties** lists penalties from the house chats with their reason and end. If you think one is

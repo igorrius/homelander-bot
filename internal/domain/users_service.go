@@ -71,6 +71,8 @@ type Repos struct {
 	ServiceAccounts ServiceAccountRepo
 	// LanguagePacks are interface languages added without a release.
 	LanguagePacks LanguagePackRepo
+	// Vehicles are the vehicles module's cars.
+	Vehicles VehicleRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

@@ -53,6 +53,8 @@ const ProposalPage = lazy(() => import('./pages/admin/ProposalPage').then((m) =>
 const ProposalsPage = lazy(() => import('./pages/admin/ProposalsPage').then((m) => ({ default: m.ProposalsPage })))
 const MyPrivacyPage = lazy(() => import('./pages/cabinet/MyPrivacyPage').then((m) => ({ default: m.MyPrivacyPage })))
 const MyTokensPage = lazy(() => import('./pages/cabinet/MyTokensPage').then((m) => ({ default: m.MyTokensPage })))
+const MyVehiclesPage = lazy(() => import('./pages/cabinet/MyVehiclesPage').then((m) => ({ default: m.MyVehiclesPage })))
+const VehiclesAdminPage = lazy(() => import('./pages/admin/VehiclesAdminPage').then((m) => ({ default: m.VehiclesAdminPage })))
 const OverviewPage = lazy(() => import('./pages/admin/OverviewPage').then((m) => ({ default: m.OverviewPage })))
 const SiteSection = lazy(() => import('./pages/admin/SiteSection').then((m) => ({ default: m.SiteSection })))
 const LanguagesPage = lazy(() => import('./pages/admin/LanguagesPage').then((m) => ({ default: m.LanguagesPage })))
@@ -112,6 +114,7 @@ export default function App() {
           <Route path="projects/:id/manage" element={<ProjectManagePage />} />
           <Route path="privacy" element={<MyPrivacyPage />} />
           <Route path="tokens" element={<MyTokensPage />} />
+          <Route path="vehicles" element={<MyVehiclesPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route path="/admin" element={<AdminLayout />}>
@@ -163,6 +166,7 @@ export default function App() {
           <Route path="modules/questionnaires/new" element={<QuestionnairePage />} />
           <Route path="modules/questionnaires/:id" element={<QuestionnairePage />} />
           <Route path="modules/projects" element={<ProjectsAdminPage />} />
+          <Route path="modules/vehicles" element={<VehiclesAdminPage />} />
           <Route path="modules/projects/settings" element={<ProjectsSettings />} />
           <Route path="modules/projects/:id" element={<ProjectAdminPage />} />
           <Route path="modules/penalties/new" element={<PenaltyIssuePage />} />
