@@ -168,6 +168,9 @@ func (w *OutboxWorker) deliver(ctx context.Context, it OutboxItem, now time.Time
 	if it.Msg.DeleteOf != 0 || it.Msg.DeleteMessage != "" {
 		return w.deliverDelete(ctx, it, now)
 	}
+	if it.Msg.TagMember != "" {
+		return w.deliverTag(ctx, it, now)
+	}
 	return w.deliverSend(ctx, it, now)
 }
 
@@ -246,6 +249,20 @@ func (w *OutboxWorker) deliverDelete(ctx context.Context, it OutboxItem, now tim
 			err = d.DeleteSent(ctx, of.To, of.MessageID)
 		} else {
 			err = &SendError{Kind: SendPermanent, Err: errors.New("this messenger cannot delete messages")}
+		}
+	}
+	return w.settle(ctx, it, err, now)
+}
+
+// deliverTag gives a group member a member tag unless they have one already.
+// Like a deletion it is not skipped in a muted chat: it posts nothing.
+func (w *OutboxWorker) deliverTag(ctx context.Context, it OutboxItem, now time.Time) error {
+	m, err := w.Messengers.Get(it.Messenger)
+	if err == nil {
+		if t, ok := m.(MemberTagger); ok {
+			_, err = t.TagMember(ctx, it.To, it.Msg.TagMember, it.Msg.Tag)
+		} else {
+			err = &SendError{Kind: SendPermanent, Err: errors.New("this messenger cannot tag members")}
 		}
 	}
 	return w.settle(ctx, it, err, now)

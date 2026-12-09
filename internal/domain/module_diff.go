@@ -15,8 +15,8 @@ type ModulePermissions struct {
 	Webhooks  []string `json:"webhooks"`
 	HTTP      []string `json:"http"`
 	Settings  []string `json:"settings"`
-	// Messages is "send" when the module may post to chats and "delete" when
-	// it may delete messages in groups.
+	// Messages is "send" when the module may post to chats, "delete" when
+	// it may delete messages in groups and "tag" when it may tag members.
 	Messages []string `json:"messages"`
 }
 
@@ -28,6 +28,9 @@ func permissionsOf(m ModuleManifest) ModulePermissions {
 	}
 	if m.Messages.Delete {
 		p.Messages = append(p.Messages, "delete")
+	}
+	if m.Messages.Tag {
+		p.Messages = append(p.Messages, "tag")
 	}
 	for _, t := range m.Publishes {
 		if t.Visibility != "" {

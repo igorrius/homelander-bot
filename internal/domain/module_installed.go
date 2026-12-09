@@ -55,10 +55,14 @@ const (
 
 // QueuedModuleEvent is an event waiting in the durable queue for one module.
 type QueuedModuleEvent struct {
-	ID        int64
-	Module    string
-	Kind      string // "install", "bus:power.state_changed", "data.changed:house.address", …
-	Payload   json.RawMessage
+	ID      int64
+	Module  string
+	Kind    string // "install", "bus:power.state_changed", "data.changed:house.address", …
+	Payload json.RawMessage
+	// Private is what the core keeps beside the event and never hands to the
+	// module, such as who wrote a group message (see msg.tag_members); empty
+	// for most events.
+	Private   json.RawMessage
 	Hops      int // how many module runs led to it (a loop guard, see ModuleMaxHops)
 	Attempts  int
 	State     string

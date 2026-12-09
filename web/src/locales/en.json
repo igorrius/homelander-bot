@@ -2191,7 +2191,8 @@
         "messages": "Messages",
         "message": {
           "send": "to the chats an admin chooses",
-          "delete": "deletes messages in the house groups"
+          "delete": "deletes messages in the house groups",
+          "tag": "gives group members tags from their premise and status"
         },
         "skipped": "… unchanged lines: {{count}}"
       },

@@ -16,9 +16,20 @@ type GroupEvent struct {
 	FromBot                                bool
 	// AnonymousAdmin: posted on behalf of the chat by an admin who hides who they are.
 	AnonymousAdmin bool
-	Text, Kind     string // Kind: text, photo, video, sticker, voice, document, member_joined, member_left, other
-	At             time.Time
-	Reply          *GroupEvent // the replied message, one level deep
+	// FromTag is the sender's member tag (or an admin's custom title) in the
+	// group, "" when they have none or the messenger does not say.
+	FromTag string
+	// Joined are the people who joined or were added (Kind member_joined).
+	Joined     []GroupMember
+	Text, Kind string // Kind: text, photo, video, sticker, voice, document, member_joined, member_left, other
+	At         time.Time
+	Reply      *GroupEvent // the replied message, one level deep
+}
+
+// GroupMember is someone in a group, by their messenger account.
+type GroupMember struct {
+	ExternalID, Name, Username string
+	Bot                        bool
 }
 
 // PenaltyAdminOrigin is the outbox origin of private texts to an admin about penalties.
