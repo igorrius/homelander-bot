@@ -24,7 +24,7 @@ func TestVehiclesHTTP(t *testing.T) {
 		t.Fatalf("guest = %d", r.Code)
 	}
 	r := e.do("POST", "/api/v1/me/vehicles", map[string]any{"name": "Skoda", "plate": "аа 1234 вв"}, a, "")
-	if r.Code != 201 || r.json()["plateNorm"] != "AA1234BB" || r.json()["plate"] != "АА 1234 ВВ" {
+	if r.Code != 201 || r.json()["plateNorm"] != "AA1234BB" || r.json()["plate"] != "AA1234BB" {
 		t.Fatalf("add = %d %s", r.Code, r.Body)
 	}
 	id := int64(r.json()["id"].(float64))

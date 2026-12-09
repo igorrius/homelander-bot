@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
-	"github.com/igorrius/homelander-bot/internal/plate"
 )
 
 // VehicleCalls implements domain.VehicleCallRepo.
@@ -15,7 +14,7 @@ type VehicleCalls struct{ DB DB }
 
 var _ domain.VehicleCallRepo = VehicleCalls{}
 
-const callCols = `c.id, c.caller_id, c.caller_module, c.plate, c.plate_norm, c.reason, c.note, c.state, c.answer, c.answered_by,
+const callCols = `c.id, c.caller_id, c.caller_module, c.plate_norm, c.reason, c.note, c.state, c.answer, c.answered_by,
 	c.answered_at, c.escalated_at, c.created_at, c.expires_at`
 
 func scanCall(s scanner) (domain.VehicleCall, error) {
@@ -25,11 +24,11 @@ func scanCall(s scanner) (domain.VehicleCall, error) {
 		answered, escalated sql.NullString
 		created, expires    string
 	)
-	if err := s.Scan(&c.ID, &caller, &c.CallerModule, &c.Plate, &c.PlateNorm, &c.Reason, &c.Note, &c.State, &c.Answer, &by,
+	if err := s.Scan(&c.ID, &caller, &c.CallerModule, &c.PlateNorm, &c.Reason, &c.Note, &c.State, &c.Answer, &by,
 		&answered, &escalated, &created, &expires); err != nil {
 		return domain.VehicleCall{}, mapErr(err)
 	}
-	c.Plate = plate.Display(c.Plate) // calls made before 1.13.1 kept the case they were typed in
+	c.Plate = c.PlateNorm // a plate has one form since 1.13.1
 	c.CallerID, c.AnsweredBy = intPtr(caller), intPtr(by)
 	c.AnsweredAt, c.EscalatedAt = parseTimePtr(answered), parseTimePtr(escalated)
 	c.CreatedAt, c.ExpiresAt = parseTime(created), parseTime(expires)
@@ -38,9 +37,9 @@ func scanCall(s scanner) (domain.VehicleCall, error) {
 
 // Create stores a call and its targets.
 func (r VehicleCalls) Create(ctx context.Context, c *domain.VehicleCall) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO vehicle_calls (caller_id, caller_module, plate, plate_norm, reason, note,
-		state, answer, answered_by, answered_at, escalated_at, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		nullInt(c.CallerID), c.CallerModule, c.Plate, c.PlateNorm, c.Reason, c.Note, c.State, c.Answer, nullInt(c.AnsweredBy),
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO vehicle_calls (caller_id, caller_module, plate_norm, reason, note,
+		state, answer, answered_by, answered_at, escalated_at, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		nullInt(c.CallerID), c.CallerModule, c.PlateNorm, c.Reason, c.Note, c.State, c.Answer, nullInt(c.AnsweredBy),
 		fmtTimePtr(c.AnsweredAt), fmtTimePtr(c.EscalatedAt), fmtTime(c.CreatedAt), fmtTime(c.ExpiresAt))
 	if err != nil {
 		return mapErr(err)
@@ -51,8 +50,8 @@ func (r VehicleCalls) Create(ctx context.Context, c *domain.VehicleCall) error {
 	for i := range c.Targets {
 		t := &c.Targets[i]
 		t.CallID = c.ID
-		if _, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO vehicle_call_targets (call_id, user_id, vehicle_id, car_name, car_plate,
-			answer, answered_at) VALUES (?, ?, ?, ?, ?, ?, ?)`, t.CallID, t.UserID, nullInt(t.VehicleID), t.CarName, t.CarPlate, t.Answer,
+		if _, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO vehicle_call_targets (call_id, user_id, vehicle_id, car_name,
+			answer, answered_at) VALUES (?, ?, ?, ?, ?, ?)`, t.CallID, t.UserID, nullInt(t.VehicleID), t.CarName, t.Answer,
 			fmtTimePtr(t.AnsweredAt)); err != nil {
 			return mapErr(err)
 		}
@@ -69,7 +68,7 @@ func (r VehicleCalls) targets(ctx context.Context, ids []int64) (map[int64][]dom
 	for i, id := range ids {
 		args[i] = id
 	}
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT call_id, user_id, vehicle_id, car_name, car_plate, answer, answered_at
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT call_id, user_id, vehicle_id, car_name, answer, answered_at
 		FROM vehicle_call_targets WHERE call_id IN (?`+strings.Repeat(", ?", len(ids)-1)+`) ORDER BY call_id, user_id`, args...)
 	if err != nil {
 		return nil, mapErr(err)
@@ -81,10 +80,9 @@ func (r VehicleCalls) targets(ctx context.Context, ids []int64) (map[int64][]dom
 			v  sql.NullInt64
 			at sql.NullString
 		)
-		if err := rows.Scan(&t.CallID, &t.UserID, &v, &t.CarName, &t.CarPlate, &t.Answer, &at); err != nil {
+		if err := rows.Scan(&t.CallID, &t.UserID, &v, &t.CarName, &t.Answer, &at); err != nil {
 			return nil, mapErr(err)
 		}
-		t.CarPlate = plate.Display(t.CarPlate)
 		t.VehicleID, t.AnsweredAt = intPtr(v), parseTimePtr(at)
 		out[t.CallID] = append(out[t.CallID], t)
 	}
@@ -118,6 +116,9 @@ func (r VehicleCalls) query(ctx context.Context, q string, args ...any) ([]domai
 	}
 	for i := range out {
 		out[i].Targets = ts[out[i].ID]
+		for j := range out[i].Targets {
+			out[i].Targets[j].CarPlate = out[i].PlateNorm // every owner's car has the called plate
+		}
 	}
 	return out, nil
 }

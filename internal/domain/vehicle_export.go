@@ -36,7 +36,7 @@ func (s *VehicleService) ExportRegister(ctx context.Context, w io.Writer, lang s
 	if err != nil {
 		return err
 	}
-	head := []string{"plate", "plateNorm", "name", "owner", "premises", "added"}
+	head := []string{"plate", "name", "owner", "premises", "added"}
 	if s.I18n != nil {
 		for i, k := range head {
 			head[i] = s.t(loc, "export."+k, nil)
@@ -58,7 +58,7 @@ func (s *VehicleService) ExportRegister(ctx context.Context, w io.Writer, lang s
 		if r.LastName != "" {
 			owner += " " + r.LastName
 		}
-		if err := cw.Write([]string{r.Plate, r.PlateNorm, r.Name, owner, prem, r.CreatedAt.UTC().Format(time.DateOnly)}); err != nil {
+		if err := cw.Write([]string{r.PlateNorm, r.Name, owner, prem, r.CreatedAt.UTC().Format(time.DateOnly)}); err != nil {
 			return err
 		}
 	}

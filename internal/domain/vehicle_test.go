@@ -56,7 +56,7 @@ func TestVehicleModuleOffByDefault(t *testing.T) {
 func TestVehicleRegistry(t *testing.T) {
 	v := newVehEnv(t)
 	car := v.add(v.a, "  Blue   Skoda ", "аа 1234 вв")
-	if car.Name != "Blue Skoda" || car.Plate != "АА 1234 ВВ" || car.PlateNorm != "AA1234BB" {
+	if car.Name != "Blue Skoda" || car.Plate != "AA1234BB" || car.PlateNorm != "AA1234BB" {
 		t.Fatalf("car = %+v", car)
 	}
 	// The same plate typed another way is the same plate for its owner...
@@ -171,22 +171,5 @@ func TestVehicleNeedsConsentAndWithdrawalDeletes(t *testing.T) {
 	v.must(err)
 	if left, _ := v.r.Vehicles.ByUser(ctx, v.a.ID); len(left) != 0 {
 		t.Fatalf("cars after withdrawal = %+v", left)
-	}
-}
-
-func TestVehiclePlateShownInCapitals(t *testing.T) {
-	v := newVehEnv(t)
-	car := v.add(v.a, "", "ка 1609тв")
-	if car.Plate != "КА 1609ТВ" {
-		t.Fatalf("saved plate = %q", car.Plate)
-	}
-	// A car saved before plates were kept in capitals shows in capitals too.
-	old := domain.Vehicle{UserID: v.b.ID, Plate: "вс 917 та", PlateNorm: "BC917TA", CreatedAt: v.clock.Now(), UpdatedAt: v.clock.Now()}
-	if err := v.r.Vehicles.Create(ctx, &old); err != nil {
-		t.Fatal(err)
-	}
-	mine, err := v.svc.Mine(ctx, v.b.ID)
-	if err != nil || len(mine) != 1 || mine[0].Plate != "ВС 917 ТА" {
-		t.Fatalf("mine = %+v, %v", mine, err)
 	}
 }

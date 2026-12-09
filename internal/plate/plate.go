@@ -34,12 +34,6 @@ var lookalikes = map[rune]rune{
 	'Ο': 'O', 'Ρ': 'P', 'Τ': 'T', 'Υ': 'Y', 'Χ': 'X',
 }
 
-// Display returns the plate as people see it: the way it was typed, in upper case (Unicode NFKC first),
-// with runs of spaces made one. Separators and the script stay, so "ка 1609-тв" shows as "КА 1609-ТВ".
-func Display(s string) string {
-	return strings.Join(strings.Fields(strings.ToUpper(norm.NFKC.String(s))), " ")
-}
-
 // Normalize returns the plate's one form: only letters and digits, upper case,
 // look-alike letters in Latin. It may be empty.
 func Normalize(s string) string {

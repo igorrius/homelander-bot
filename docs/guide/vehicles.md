@@ -7,9 +7,10 @@ off by default; turn it on in **Settings → Modules**.
 
 ## Plates {#plates}
 
-A plate is shown as the resident typed it, in capital letters (`ка 1609-тв` shows as `КА 1609-ТВ`), and it is also kept in one form that every search
-matches. That form doesn't depend on a country's format. It only removes what differs when two
-people type the same plate:
+A plate is kept and shown in one form, whoever typed it and however: `ка 1609-тв` becomes
+`KA1609TB` in the cabinet, the panel, the bot and the CSV, and every search matches that form. It
+doesn't depend on a country's format. It only removes what differs when two people type the same
+plate:
 
 - upper case, with no spaces, dashes, dots or other separators;
 - Cyrillic and Greek letters that look like Latin ones (А В Е І К М Н О Р С Т У Х and their Greek
@@ -32,7 +33,7 @@ data download includes their cars.
 
 **Community → Vehicles** lists every car with its owner, newest first. Type any part of a plate,
 in any of the ways above, or the owner's name to find it. **Edit** fixes a plate or a name and
-**Remove** deletes a car. **Download CSV** gives the whole register (plate as typed and normalised,
+**Remove** deletes a car. **Download CSV** gives the whole register (plate,
 the car's name, the owner, their premises, when it was added; no phones), and the download is in the
 audit log. The person card has a **Cars** tab with that person's cars. Every add, change and removal is
 in the audit log.

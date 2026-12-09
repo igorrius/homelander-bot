@@ -42,7 +42,7 @@ func TestVehicleCallsHTTP(t *testing.T) {
 		t.Fatalf("incoming = %d %s", r.Code, r.Body)
 	}
 	got := in[0].(map[string]any)
-	if got["caller"].(map[string]any)["name"] != "Ivan Bondar" || len(got["answers"].([]any)) != 4 || got["carPlate"] != "AA 1234 BB" {
+	if got["caller"].(map[string]any)["name"] != "Ivan Bondar" || len(got["answers"].([]any)) != 4 || got["carPlate"] != "AA1234BB" {
 		t.Fatalf("incoming call = %v", got)
 	}
 
@@ -96,7 +96,7 @@ func TestVehicleCallsHTTP(t *testing.T) {
 		t.Fatalf("resident export = %d", r.Code)
 	}
 	r = e.do("GET", "/api/v1/admin/vehicles/export.csv?lang=en", nil, tok, "")
-	if body := r.Body.String(); r.Code != 200 || !strings.Contains(body, "AA 1234 BB,AA1234BB,,Olena Koval") || strings.Contains(body, owner.Phone) {
+	if body := r.Body.String(); r.Code != 200 || !strings.Contains(body, "AA1234BB,,Olena Koval") || strings.Contains(body, owner.Phone) {
 		t.Fatalf("export = %d %q", r.Code, body)
 	}
 }
