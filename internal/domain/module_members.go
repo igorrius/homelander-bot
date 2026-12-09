@@ -1,0 +1,229 @@
+package domain
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/modrt"
+)
+
+// ChatAdmitter is a messenger that can let people into a group (#328): a bot
+// cannot add a person to a group, it can only approve their request to join
+// or give them an invite link.
+type ChatAdmitter interface {
+	// ApproveJoin and DeclineJoin decide a person's pending request to join.
+	ApproveJoin(ctx context.Context, chatID, userID string) error
+	DeclineJoin(ctx context.Context, chatID, userID string) error
+	// InviteLink makes a link that lets one person in until expires; name
+	// tells admins in the chat's settings who made it.
+	InviteLink(ctx context.Context, chatID, name string, expires time.Time) (string, error)
+}
+
+// UserActivatedTopic is the core event (bus:user.activated) of a person who became an active user the bot can
+// reach: approved after sharing their phone, activated in the bot, an active user who linked the messenger, or
+// unblocked. Its payload is {user, resident}.
+const UserActivatedTopic = "user.activated"
+
+// userActivatedPayload is what user.activated says about u: who (an id) and whether a resident, nothing else.
+func userActivatedPayload(u User) map[string]any {
+	return map[string]any{"user": u.ID, "resident": u.IsResident}
+}
+
+// moduleInviteTTL is how long an invite link chat.invite sends works.
+const moduleInviteTTL = 7 * 24 * time.Hour
+
+// moduleAdmitPerRun caps chat.approve, chat.decline and chat.invite calls in one run.
+const moduleAdmitPerRun = 10
+
+// OnJoinRequest queues chat.join_request for the modules that admit members: a person asked to join an accepted
+// chat. They learn the person's Homelander user id (null when not registered) and whether that user is active and
+// a resident, never a name, phone or messenger id.
+func (r *ModuleRuntime) OnJoinRequest(ctx context.Context, messenger, chatExternalID, userExternalID string, at time.Time) {
+	n, err := r.listeners(ctx, ModuleEventJoinRequest, "")
+	if err != nil {
+		r.Log.Warn("listing modules failed", "err", err)
+		return
+	}
+	if n == 0 {
+		return
+	}
+	chat, err := r.R.Chats.GetByExternal(ctx, messenger, chatExternalID)
+	if err != nil || chat.State != ChatAccepted {
+		return
+	}
+	var (
+		user             any
+		active, resident bool
+	)
+	if c, err := r.R.Channels.GetByExternal(ctx, messenger, userExternalID); err == nil {
+		user = c.UserID
+		if u, err := r.R.Users.Get(ctx, c.UserID); err == nil {
+			active, resident = u.Status == StatusActive, u.IsResident
+		}
+	} else if !errors.Is(err, ErrNotFound) {
+		r.Log.Warn("looking up who asked to join failed", "err", err)
+		return
+	}
+	payload := map[string]any{"chat": chat.ID, "chat_title": chat.Title, "user": user, "active": active, "resident": resident,
+		"at": at.UTC().Format(time.RFC3339Nano)}
+	if _, err := r.deliver(ctx, ModuleEventJoinRequest, payload, 0, ""); err != nil {
+		r.Log.Warn("queueing chat.join_request for modules failed", "err", err)
+	}
+}
+
+// admitTarget reads (chat, user) of chat.approve, chat.decline and chat.invite and finds the chat and the user's
+// account in the chat's messenger. A soft problem (no account there) comes back as reason, with no error.
+func (run *moduleRun) admitTarget(ctx context.Context, call string, args []json.RawMessage) (Chat, User, Channel, string, error) {
+	if !run.mod.Manifest.Members.Admit {
+		return Chat{}, User{}, Channel{}, "", modrt.Refuse("forbidden", "the manifest does not let the module admit members (members.admit)")
+	}
+	var chatID, userID int64
+	if err := arg(args, 0, &chatID); err != nil {
+		return Chat{}, User{}, Channel{}, "", err
+	}
+	if err := arg(args, 1, &userID); err != nil {
+		return Chat{}, User{}, Channel{}, "", err
+	}
+	if chatID <= 0 || userID <= 0 {
+		return Chat{}, User{}, Channel{}, "", modrt.Refuse("invalid", "%s takes a chat id and a Homelander user id", call)
+	}
+	if run.admits >= moduleAdmitPerRun {
+		return Chat{}, User{}, Channel{}, "", modrt.Refuse("limit", "at most %d of chat.approve, chat.decline and chat.invite per event", moduleAdmitPerRun)
+	}
+	ch, err := run.rt.R.Chats.Get(ctx, chatID)
+	if errors.Is(err, ErrNotFound) || (err == nil && ch.State != ChatAccepted) {
+		return Chat{}, User{}, Channel{}, "", modrt.Refuse("not_accepted", "chat %d is not accepted or gone", chatID)
+	}
+	if err != nil {
+		return Chat{}, User{}, Channel{}, "", err
+	}
+	u, err := run.rt.R.Users.Get(ctx, userID)
+	if errors.Is(err, ErrNotFound) {
+		return Chat{}, User{}, Channel{}, "", modrt.Refuse("not_found", "user %d does not exist", userID)
+	}
+	if err != nil {
+		return Chat{}, User{}, Channel{}, "", err
+	}
+	run.admits++
+	chans, err := run.rt.R.Channels.ListByUser(ctx, u.ID)
+	if err != nil {
+		return Chat{}, User{}, Channel{}, "", err
+	}
+	for _, c := range chans {
+		if c.Type == ch.Messenger {
+			return ch, u, c, "", nil
+		}
+	}
+	return ch, u, Channel{}, "no_account", nil
+}
+
+// admitter is the chat's messenger as a ChatAdmitter.
+func (run *moduleRun) admitter(ch Chat) (ChatAdmitter, error) {
+	a := run.rt.Admitters[ch.Messenger]
+	if a == nil {
+		return nil, modrt.Refuse("unavailable", "this server cannot let people into %s chats", ch.Messenger)
+	}
+	return a, nil
+}
+
+// chatDecide approves or declines a person's pending request to join an accepted chat (#328).
+func (run *moduleRun) chatDecide(ctx context.Context, args []json.RawMessage, approve bool) (json.RawMessage, error) {
+	call, verb := "chat.decline", "declined"
+	if approve {
+		call, verb = "chat.approve", "approved"
+	}
+	ch, u, acct, reason, err := run.admitTarget(ctx, call, args)
+	if err != nil {
+		return nil, err
+	}
+	if reason != "" {
+		return ok(map[string]any{"done": false, "reason": reason})
+	}
+	if run.test != nil {
+		return ok(map[string]any{"done": true, "shadow": run.mod.Shadow, "test": true})
+	}
+	if run.mod.Shadow {
+		run.log("info", fmt.Sprintf("shadow mode: the request of user %d to join %q would have been %s", u.ID, ch.Title, verb),
+			map[string]any{"chat": ch.ID, "user": u.ID})
+		return ok(map[string]any{"done": false, "shadow": true})
+	}
+	a, err := run.admitter(ch)
+	if err != nil {
+		return nil, err
+	}
+	if approve {
+		err = a.ApproveJoin(ctx, ch.ExternalID, acct.ExternalID)
+	} else {
+		err = a.DeclineJoin(ctx, ch.ExternalID, acct.ExternalID)
+	}
+	if err != nil {
+		run.log("warn", fmt.Sprintf("the request of user %d to join %q was not %s: %v (is there a pending request, and is the bot an admin there with the right to invite users?)",
+			u.ID, ch.Title, verb, err), map[string]any{"chat": ch.ID, "user": u.ID})
+		return ok(map[string]any{"done": false, "reason": "refused"})
+	}
+	return ok(map[string]any{"done": true, "shadow": false})
+}
+
+// chatInvite gives an active user a one-time link into an accepted chat: the core makes the link and sends it to
+// them privately in its own words, so the module never writes to a person (#328).
+func (run *moduleRun) chatInvite(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
+	ch, u, acct, reason, err := run.admitTarget(ctx, "chat.invite", args)
+	if err != nil {
+		return nil, err
+	}
+	if reason == "" && u.Status != StatusActive {
+		reason = "not_active"
+	}
+	if reason != "" {
+		return ok(map[string]any{"sent": false, "reason": reason})
+	}
+	if run.test != nil {
+		return ok(map[string]any{"sent": true, "shadow": run.mod.Shadow, "test": true})
+	}
+	if run.mod.Shadow {
+		run.log("info", fmt.Sprintf("shadow mode: user %d would have been invited to %q", u.ID, ch.Title),
+			map[string]any{"chat": ch.ID, "user": u.ID})
+		return ok(map[string]any{"sent": false, "shadow": true})
+	}
+	n := run.rt.Notifier
+	if n == nil {
+		return nil, modrt.Refuse("unavailable", "messages are not available on this server")
+	}
+	a, err := run.admitter(ch)
+	if err != nil {
+		return nil, err
+	}
+	if !run.rt.sendRate.take(run.mod.Code, run.rt.Now(), 1) {
+		return nil, modrt.Refuse("limit", "at most %d messages an hour", moduleMsgPerHour)
+	}
+	name := run.mod.Code
+	if len(name) > 32 {
+		name = name[:32]
+	}
+	link, err := a.InviteLink(ctx, ch.ExternalID, name, run.rt.Now().Add(moduleInviteTTL))
+	if err != nil {
+		run.log("warn", fmt.Sprintf("no invite link to %q: %v (is the bot an admin there with the right to invite users?)", ch.Title, err),
+			map[string]any{"chat": ch.ID, "user": u.ID})
+		return ok(map[string]any{"sent": false, "reason": "refused"})
+	}
+	loc := u.Locale
+	if loc == "" && run.rt.DefaultLocale != nil {
+		loc = run.rt.DefaultLocale(ctx)
+	}
+	text := "You are invited to join «" + ch.Title + "». The button works for one person and for 7 days."
+	button := "Join"
+	if run.rt.I18n != nil {
+		text = run.rt.I18n.T(loc, "bot.modules.invite.text", map[string]any{"Chat": ch.Title}, nil)
+		button = run.rt.I18n.T(loc, "bot.modules.invite.button", nil, nil)
+	}
+	m := OutMessage{Text: text, Buttons: []LinkButton{{Text: button, URL: link}}}
+	userID := u.ID
+	if _, err := n.add(ctx, destination{acct.Type, Destination{ChatID: acct.ChatID}, userID}, m,
+		ModuleOrigin(run.mod.Code), nil, &userID); err != nil {
+		return nil, err
+	}
+	return ok(map[string]any{"sent": true, "shadow": false})
+}

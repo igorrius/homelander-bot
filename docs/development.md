@@ -156,7 +156,12 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   `SentDeleter.DeleteSent` with the `message_id` the sent row recorded; `msg.delete_group(chat, message)` (manifest
   `messages.delete`) queues a row with `OutMessage.DeleteMessage` for anyone's message in an accepted group, such as
   a join notice (`group.message` kinds `member_joined`, `member_left`), refused in shadow mode and logged when the
-  chat's recorded `CanDelete` is false; `msg.tag_members(chat, message, templates)` (manifest `messages.tag`, #329)
+  chat's recorded `CanDelete` is false; with manifest `members.admit` (`module_members.go`, #328) a module hears
+  `chat.join_request` (the Telegram adapter asks for `chat_join_request` updates and calls `ModuleRuntime.OnJoinRequest`;
+  the payload has the Homelander user id, never a messenger id) and calls `chat.approve` / `chat.decline` / `chat.invite`
+  through `ModuleRuntime.Admitters` (`domain.ChatAdmitter`, the Telegram `Bot`); `chat.invite` makes a one-person
+  link for 7 days and queues the core's own private message with it; `UserService` and `AuthService` publish the core
+  event `user.activated` (`bus:user.activated`) through `OnCoreEvent`; `msg.tag_members(chat, message, templates)` (manifest `messages.tag`, #329)
   takes whom to tag from the queued event's `Private` column (`groupEventPrivate`: the author with the `sender_tag`
   the message showed, or the members who joined), which `OnGroupEvent` fills only for modules with that permission and
   the module never sees; it resolves the resident and residency and queues a row with `OutMessage.TagMember`, which the

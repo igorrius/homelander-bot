@@ -184,6 +184,17 @@ type UserService struct {
 	DefaultLocale func(ctx context.Context) string
 	// Privacy records the applicant's consent; nil records none (tests of other things).
 	Privacy *PrivacyService
+	// Events hands core events (user.activated) to the modules once the transaction is done; may be nil.
+	Events func(ctx context.Context, topic string, payload map[string]any)
+}
+
+// userActivated tells the modules, once the transaction is done, that u became an active user the bot can reach.
+func (s *UserService) userActivated(ctx context.Context, u User) {
+	if s.Events == nil {
+		return
+	}
+	events, payload := s.Events, userActivatedPayload(u)
+	storage.AfterCommit(ctx, func() { events(context.WithoutCancel(ctx), UserActivatedTopic, payload) })
 }
 
 const (
@@ -571,6 +582,7 @@ func (s *UserService) review(ctx context.Context, id int64, actor Actor, approve
 			if err := s.audit(ctx, actor, ActUserActivated, UserTarget(id), nil); err != nil {
 				return err
 			}
+			s.userActivated(ctx, u)
 		}
 		if !linked {
 			return nil
@@ -788,6 +800,7 @@ func (s *UserService) Enable(ctx context.Context, id int64, actor Actor) error {
 		u.Status = StatusAwaitingActivation
 		if len(chans) > 0 {
 			u.Status = StatusActive
+			s.userActivated(ctx, u)
 		}
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return err

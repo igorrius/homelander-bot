@@ -77,6 +77,11 @@ Walk the admin through these steps. Do not skip the plan.
   `{"tag": true}` lets it give group members Telegram member tags with `msg.tag_members`, from their premise
   and residency status. The bot must be an admin of the group with the right to manage tags: tell the admin
   to give it.
+- `members`: `{"admit": true}` lets it let people into the house's groups: it may listen to
+  `chat.join_request` and call `chat.approve`, `chat.decline` and `chat.invite`. A bot cannot add a person
+  to a group; it can only approve their request to join or give them an invite link. The bot must be an
+  admin of the group with the right to invite users (Telegram: "Invite users via link"): tell the admin to
+  give it, and, for join requests, to turn on "Approve new members" in the group's invite settings.
 - `http`: host names it may call with `http.fetch` and `http.send`, exactly (`api.example.org`), at most 20;
   https only. A device in the building's own network (Home Assistant, a controller) is listed by its address,
   with a port when it is not 80 or 443: `192.168.1.20:8123`, `homeassistant.local`. The module reaches it, over
@@ -149,6 +154,8 @@ export function on_event(event) {
 | `bus:questionnaire.published`, `bus:questionnaire.response`, `bus:questionnaire.closed` | a questionnaire opened, got a sent (or changed) response, or ended; `publisher` is `core` | payload `{"id", "title", "audience"}`, `{"id", "unit", "premiseId", "changed"}` (never the answers) or `{"id", "title"}` |
 | `schedule:<cron>` | on a cron schedule: minute hour day month weekday (`*/30 * * * *`, `0 8 * * 1-5`), in the server's time zone | `{"at", "schedule"}` |
 | `schedule:$<key>` | at the time an admin chose: `<key>` is a setting of type `time` (every day at `HH:MM`) or `schedule` (a cron); nothing while it is not set | `{"at", "schedule"}` |
+| `chat.join_request` | someone asked to join an accepted group (needs `members.admit`) | `{"chat", "chat_title", "user", "active", "resident", "at"}`: `user` is the Homelander user id of whoever asked, `null` for someone not registered; `active` and `resident` say whether that user is active and a resident. Never a name, phone or messenger id. A request the module leaves alone waits for the group's admins |
+| `bus:user.activated` | a person became an active user the bot can write to: approved after sharing their phone, activated in the bot, an active user who linked the messenger, or unblocked; `publisher` is `core` | payload `{"user", "resident"}` |
 | `button` | someone pressed a button with `data` the module sent | `{"data", "user"}`: `user` is a Homelander user id, `null` for someone not registered |
 | `webhook:<name>` | an outside system called the webhook | `{"body", "service": {"id", "name"}}`: `body` matches the webhook's schema; `service` is the service account that called |
 
@@ -181,6 +188,8 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `msg.send(destination, text, {buttons?})` | posts `text` (≤ 4000 characters, plain) through the bot's outbox to a chat or forum topic, or to everyone carrying a label: its accepted chats and topics and the people an admin gave it (privately; the module never learns who); `destination` must be the value of one of the module's `destination` settings (`"chat:<id>"` or `"chat:<id>:<topic>"`), of its `label` settings (the label's id) or of its `labels` settings (a list of ids), which the admin chooses. A label that reaches nobody sends nothing, and the module's log says so. `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, or to whoever carries the labels the admin chose for the module's shadow mode, saying where it would have gone. Returns `{queued, shadow, ref}`: keep `ref` (in `kv`) to delete the message later. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
 | `msg.delete(ref)` | deletes what one `msg.send` posted, everywhere it went: a message not sent yet is never sent, a sent one is deleted through the outbox. The messenger may refuse a message that is too old (Telegram: 48 hours; a channel also needs the bot's right to post); then it stays, and the module's log does not say so. A ref of another module, or older than 30 days, does nothing. Returns `{deleted}`; ≤ 10 per event. To replace a message, delete the old one and send a new one |
 | `msg.delete_group(chat, message)` | deletes a message in an accepted group, by the `chat` and `message` of a `group.message` event (anyone's message, such as a join notice), through the outbox, also in a muted chat. When the bot is not allowed to delete messages there (it is not an admin with that right) nothing is deleted and the module's log says so. The messenger may refuse an old message (Telegram: 48 hours). In **shadow mode** nothing is deleted; the log says what would have been. Returns `{deleted, shadow}`. Needs `messages.delete`; ≤ 10 per event, together with `msg.delete` |
+| `chat.approve(chat, user)` / `chat.decline(chat, user)` | decides the pending request of `user` (a Homelander user id, as `chat.join_request` gives it) to join `chat` (an accepted chat's id). When the messenger refuses (no pending request, the bot lacks the right to invite users) nothing changes and the module's log says why. In **shadow mode** nothing is decided; the log says what would have been. Returns `{done, shadow?, reason?}`: `reason` is `no_account` (the user has no account in that chat's messenger) or `refused`. Needs `members.admit`; ≤ 10 per event together with `chat.invite` |
+| `chat.invite(chat, user)` | gives an active user a personal invite link into `chat`: it works for one person and for 7 days. The core makes the link and sends it to the person privately, in its own words in their language, with a "Join" button: the module never writes to a person itself. In **shadow mode** nothing is sent; the log says what would have been. Returns `{sent, shadow?, reason?}`: `reason` is `not_active`, `no_account` or `refused` (the bot lacks the right to invite users; the log says so). Counts towards the 120 messages an hour. Needs `members.admit`; ≤ 10 per event together with `chat.approve` and `chat.decline` |
 | `msg.tag_members(chat, message, templates)` | gives a member tag (Telegram: a label of ≤ 16 characters, no emoji, by a regular member's name) to the author of the `group.message` being handled (its `chat` and `message`) or, for `member_joined`, to the people who joined. `templates` maps a residency status code (`status_list`) to a template with `{{entrance}}` (entrance number), `{{premise}}` (premise number), `{{status}}` (the status's name) and `{{house}}`; an empty or missing template means no tag for that status. The core finds the person, never telling the module: a registered resident whose registration is approved, with the residency whose status has a template (by the statuses' order). **A tag the member has is never changed or removed**, admins are never tagged, and nothing is set when the person is not registered, has no such status or the tag is too long; the module's log says why, never who. Through the outbox, also in a muted chat. In **shadow mode** nothing is set: the shadow recipients are told who would get which tag. In `module_test` nobody is tagged (a test event has no author). Returns `{tagged, shadow}`. Needs `messages.tag`; ≤ 10 members per event |
 | `http.fetch(url or {url, method?, headers?, body?, timeout?})` | one HTTPS request to a host in the manifest's `http`; `method` GET (default), HEAD, POST, PUT, PATCH, DELETE; `body` a string or JSON; `timeout` seconds ≤ 10. Returns `{status, headers, body, json?}` (`json` when the answer is JSON; ≤ 512 KiB). Only public addresses (or local network ones as above), redirects only to listed hosts, ≤ 5 per event; its time does not count against the run's 2 seconds. A network error throws `http_failed` or `timeout` |
 | `http.send({url, method?, headers?, body?, sign?})` | an outgoing webhook: tells another system that something happened. Same hosts, headers and body as `http.fetch`; `method` POST (default), PUT, PATCH, DELETE or GET. It is queued in the run's transaction, so it leaves only when the run succeeds, and the module does not wait for it: the core sends it after the run and tries again after 1 min, 5 min, 30 min and 2 h when the other side fails (a network error, 408, 425, 429, 5xx); any other non-2xx answer is not retried. How each attempt went is in the module's log. `sign` names a `secret` setting: the request then carries `X-Homelander-Timestamp` (unix seconds) and `X-Homelander-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>" keyed with the secret>`; every request carries `X-Homelander-Delivery` (the same on retries, for the receiver to drop duplicates). In **shadow mode** it is logged, not sent. Returns `{queued, id?, shadow?}`; ≤ 10 per event, ≤ 1000 waiting per module |
@@ -287,6 +296,37 @@ export function on_event(e) {
   homelander.data.set("notices.today", {area: s.area, text}, {type: "json"});
   if (e.type === "schedule:$daily_at" || (before !== null && before !== text)) {
     homelander.msg.send(s.to, text);
+  }
+}
+```
+
+### Letting residents into a closed group
+
+A module that lets the community's active residents into a closed group: it approves their requests to
+join, declines nobody (strangers wait for the group's admins) and sends a personal invite link to everyone
+who becomes an active resident. Manifest: `"events": ["chat.join_request", "bus:user.activated"]`,
+`"members": {"admit": true}`, setting `group` (`destination`, the group the admin chose). Tell the admin to
+make the bot an admin of the group with the right to invite users, and to turn on "Approve new members".
+
+```js
+function group() {
+  const s = homelander.settings.get();
+  return s.group ? Number(s.group.split(":")[1]) : null; // "chat:<id>" or "chat:<id>:<topic>"
+}
+
+export function on_event(e) {
+  const chat = group();
+  if (chat === null) return; // not set up yet
+  if (e.type === "chat.join_request") {
+    if (e.data.chat !== chat || e.data.user === null) return;
+    if (e.data.active && e.data.resident) homelander.chat.approve(chat, e.data.user);
+    return;
+  }
+  if (e.type === "bus:user.activated" && e.data.payload.resident) {
+    const key = "invited." + e.data.payload.user;
+    if (homelander.kv.get(key)) return; // delivery is at least once
+    const r = homelander.chat.invite(chat, e.data.payload.user);
+    if (r.sent) homelander.kv.set(key, true, 7 * 24 * 3600);
   }
 }
 ```

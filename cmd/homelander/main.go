@@ -227,6 +227,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	extEvents := &domain.EventHub{}
 	moduleRuntime.Bus = events
 	questionnaires.Events = moduleRuntime.OnCoreEvent
+	users.Events = moduleRuntime.OnCoreEvent
 	bus.Subscribe(events, "ext-events", extEvents.Publish)
 	packs, err := privacy.Builtin()
 	if err != nil {
@@ -258,7 +259,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	auth := &domain.AuthService{R: repos, Now: now, Limits: limits, Secret: cfg.AppSecret, Region: cfg.DefaultPhoneRegion,
 		I18n: tr, BootstrapPhone: cfg.BootstrapAdminPhone, CodeTTL: codeTTL, MaxAttempts: maxCodeAttempts,
 		IdleTTL: cfg.SessionIdleTTL, MaxTTL: cfg.SessionMaxTTL, Log: log,
-		PublicURL: cfg.PublicURL.String(), TokenTTL: registrationTokenTTL,
+		PublicURL: cfg.PublicURL.String(), TokenTTL: registrationTokenTTL, Events: moduleRuntime.OnCoreEvent,
 		OnActivated: func(ctx context.Context, u domain.User) error {
 			_, err := privacySvc.AskInBot(ctx, u.ID, domain.PurposeAccount)
 			return err
@@ -284,6 +285,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	penalties.Pages, penalties.Moderators = pagesSvc, moderators
 	bot.SetCallbacks(penalties)
 	bot.SetMembers(penalties)
+	// Modules may let people into groups: they hear join requests and approve them or send invite links (#328).
+	moduleRuntime.Admitters = map[string]domain.ChatAdmitter{telegram.Type: bot}
+	bot.SetJoinRequests(moduleRuntime)
 	polls.BotURL = bot.BotURL
 	bot.HandleButtons("poll:", polls, "bot.busy.vote")
 	bot.HandleStart("poll_", polls)

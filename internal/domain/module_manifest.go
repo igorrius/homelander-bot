@@ -33,6 +33,7 @@ type ModuleManifest struct {
 	Webhooks  []ModuleWebhook `json:"webhooks,omitempty"`
 	Data      ModuleData      `json:"data"`
 	Messages  ModuleMessages  `json:"messages"`
+	Members   ModuleMembers   `json:"members,omitzero"`
 	// HTTP are the hosts the module may call (http.fetch, http.send): names
 	// on the internet, or local network addresses ("192.168.1.20:8123"),
 	// which it reaches only when an admin lists them too (ModuleLocalNetwork).
@@ -89,6 +90,13 @@ type ModuleMessages struct {
 	Tag bool `json:"tag,omitempty"`
 }
 
+// ModuleMembers says whether a module may let people into groups (#328).
+type ModuleMembers struct {
+	// Admit lets it hear chat.join_request and call chat.approve,
+	// chat.decline and chat.invite.
+	Admit bool `json:"admit,omitempty"`
+}
+
 // ModuleSchema maps a payload's fields to their types: string, number, bool,
 // time (an RFC 3339 string) or json (anything), each optionally a list
 // ("number[]") and optionally optional ("time?", "string[]?").
@@ -96,15 +104,16 @@ type ModuleSchema map[string]string
 
 // Event names a module may list in its manifest.
 const (
-	ModuleEventInstall         = "install"          // the module was installed
-	ModuleEventUpgrade         = "upgrade"          // a new version replaced the old one
-	ModuleEventSettingsChanged = "settings.changed" // an admin saved its settings
-	ModuleEventGroupMessage    = "group.message"    // a message in an accepted group
-	ModuleEventDataChanged     = "data.changed:"    // + a key or prefix.* it reads
-	ModuleEventBus             = "bus:"             // + a topic another module publishes
-	ModuleEventSchedule        = "schedule:"        // + a cron expression (#188)
-	ModuleEventWebhook         = "webhook:"         // + one of its webhooks (#189)
-	ModuleEventButton          = "button"           // a button it sent was pressed (#188)
+	ModuleEventInstall         = "install"           // the module was installed
+	ModuleEventUpgrade         = "upgrade"           // a new version replaced the old one
+	ModuleEventSettingsChanged = "settings.changed"  // an admin saved its settings
+	ModuleEventGroupMessage    = "group.message"     // a message in an accepted group
+	ModuleEventDataChanged     = "data.changed:"     // + a key or prefix.* it reads
+	ModuleEventBus             = "bus:"              // + a topic another module publishes
+	ModuleEventSchedule        = "schedule:"         // + a cron expression (#188)
+	ModuleEventWebhook         = "webhook:"          // + one of its webhooks (#189)
+	ModuleEventButton          = "button"            // a button it sent was pressed (#188)
+	ModuleEventJoinRequest     = "chat.join_request" // someone asked to join an accepted chat (#328)
 )
 
 // ModuleMaxHops is how many times an event may pass from module to module
@@ -299,6 +308,10 @@ func (m *ModuleManifest) checkEvent(e string, hooks map[string]bool) string {
 	case e == ModuleEventInstall, e == ModuleEventUpgrade, e == ModuleEventSettingsChanged,
 		e == ModuleEventGroupMessage, e == ModuleEventButton:
 		return ""
+	case e == ModuleEventJoinRequest:
+		if !m.Members.Admit {
+			return "needs_members_admit"
+		}
 	case strings.HasPrefix(e, ModuleEventDataChanged):
 		p := strings.TrimPrefix(e, ModuleEventDataChanged)
 		if !validPattern(p) {
