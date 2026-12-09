@@ -157,3 +157,10 @@ func admin(u *domain.User) { u.IsAdmin = true }
 var public = domain.Actor{IP: "10.0.0.1"}
 
 func actor(u domain.User) domain.Actor { return domain.Actor{UserID: &u.ID, IP: "10.0.0.2"} }
+
+// on returns d turned on by default: most built-in modules start off (only Pages,
+// Penalties and Feed are on), and a test of a module wants it on.
+func on(d domain.ModuleDef) domain.ModuleDef {
+	d.DefaultEnabled = true
+	return d
+}

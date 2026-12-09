@@ -132,6 +132,8 @@ func TestPollEndToEnd(t *testing.T) {
 	_ = json.Unmarshal(do(t, "POST", base+"/api/v1/admin/labels", `{"name":"residents","description":""}`, cookie, 201), &label)
 	do(t, "PUT", fmt.Sprintf("%s/api/v1/admin/chats/%d/labels", base, chats[0].ID), fmt.Sprintf(`{"labelIds":[%d]}`, label.ID), cookie, 204)
 
+	// Polls start off in a new community.
+	do(t, "PUT", base+"/api/v1/admin/modules/polls", `{"enabled":true}`, cookie, 200)
 	var poll struct {
 		ID int64 `json:"id"`
 	}

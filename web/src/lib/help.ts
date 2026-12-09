@@ -72,6 +72,7 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/modules/questionnaires/new', page: 'guide/questionnaires', anchor: 'building-a-form' },
   { path: '/admin/modules/questionnaires/:id', page: 'guide/questionnaires', anchor: 'while-it-runs', tabs: { results: 'answers', report: 'reports#questionnaire' } },
   { path: '/admin/modules/projects', page: 'guide/projects', anchor: 'in-the-admin-panel' },
+  { path: '/admin/modules/vehicles', page: 'guide/vehicles', anchor: 'in-the-panel' },
   { path: '/admin/modules/projects/settings', page: 'guide/projects', anchor: 'in-the-admin-panel' },
   { path: '/admin/modules/projects/:id', page: 'guide/projects', anchor: 'what-a-project-holds', tabs: { report: 'reports#project' } },
   { path: '/admin/notifications', page: 'guide/chats', anchor: 'notifications' },
@@ -93,6 +94,7 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/my/projects/:id/manage', page: 'residents', anchor: 'project-team' },
   { path: '/my/privacy', page: 'residents', anchor: 'my-data' },
   { path: '/my/tokens', page: 'residents', anchor: 'api-tokens' },
+  { path: '/my/vehicles', page: 'residents', anchor: 'vehicles' },
 ]
 
 /**

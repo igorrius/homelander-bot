@@ -2,7 +2,7 @@
 
 The **Penalties** module moderates the community chats: warnings, mutes, media bans, kicks, bans
 and message deletion. Admins give penalties with a reply command in the chat or from the panel;
-the person gets a private notice and can appeal. It is off by default: turn it on in
+the person gets a private notice and can appeal. It is on by default; turn it off in
 **Settings → Modules**.
 
 ## Before you start

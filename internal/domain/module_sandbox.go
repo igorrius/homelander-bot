@@ -119,7 +119,7 @@ type moduleTestKV struct {
 // replayed before the next event, so the module reads what it wrote.
 var moduleTestWrites = map[string]bool{"data.set": true, "table.upsert": true, "table.delete": true, "kv.set": true, "bus.publish": true,
 	"msg.send": true, "msg.delete": true, "msg.delete_group": true,
-	"chat.approve": true, "chat.decline": true, "chat.invite": true, "msg.tag_members": true, "msg.tag_user": true, "http.fetch": true, "http.send": true}
+	"chat.approve": true, "chat.decline": true, "chat.invite": true, "msg.tag_members": true, "msg.tag_user": true, "vehicles.call": true, "http.fetch": true, "http.send": true}
 
 func moduleTestReplayed(call string) bool {
 	return call == "data.set" || call == "table.upsert" || call == "table.delete"

@@ -5,7 +5,7 @@ owners give, and the scanned documents behind every record. An admin checks each
 its papers before it counts. Nothing is ever overwritten: a sale closes the old record and opens a
 new one, and the audit log keeps every change.
 
-It is on by default. Find it in the admin panel under **Community → Property**; the number next to
+It is off by default; turn it on in **Settings → Modules**. Find it in the admin panel under **Community → Property**; the number next to
 it is how many records wait to be checked. The premises themselves are the
 [housing stock](stock.md), which is always on.
 

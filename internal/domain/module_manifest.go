@@ -34,6 +34,7 @@ type ModuleManifest struct {
 	Data      ModuleData      `json:"data"`
 	Messages  ModuleMessages  `json:"messages"`
 	Members   ModuleMembers   `json:"members,omitzero"`
+	Vehicles  ModuleVehicles  `json:"vehicles,omitzero"`
 	// HTTP are the hosts the module may call (http.fetch, http.send): names
 	// on the internet, or local network addresses ("192.168.1.20:8123"),
 	// which it reaches only when an admin lists them too (ModuleLocalNetwork).
@@ -97,6 +98,19 @@ type ModuleMembers struct {
 	Admit bool `json:"admit,omitempty"`
 }
 
+// ModuleVehicles says what a module may do with the Vehicles module's register (#344). vehicles.normalize needs
+// nothing.
+type ModuleVehicles struct {
+	// Read lets it look a plate up (vehicles.lookup: the owners' user ids and premises) and hear the core events
+	// bus:vehicle.added, bus:vehicle.changed, bus:vehicle.removed and bus:vehicle.call.
+	Read bool `json:"read,omitempty"`
+	// Call lets it call a car's owners on its own behalf (vehicles.call), say, from a plate camera.
+	Call bool `json:"call,omitempty"`
+}
+
+// VehicleTopicPrefix starts the core events about the register and its calls.
+const VehicleTopicPrefix = "vehicle."
+
 // ModuleSchema maps a payload's fields to their types: string, number, bool,
 // time (an RFC 3339 string) or json (anything), each optionally a list
 // ("number[]") and optionally optional ("time?", "string[]?").
@@ -134,7 +148,7 @@ var (
 // moduleReservedCodes cannot name a module: the core's own data prefixes and
 // words that would read as the system.
 var moduleReservedCodes = []string{"core", "system", "homelander", "module", "modules", "admin", "admins", "data",
-	"site", "mcp", "api", "bus", "premises", "stock", "service", "user", "users", "residents", "public"}
+	"site", "mcp", "api", "bus", "premises", "stock", "service", "user", "users", "residents", "public", "vehicle"}
 
 // Validate checks the manifest on its own; Install also checks it against the
 // built-in modules and the data space. builtin are the built-in module codes.
@@ -321,8 +335,12 @@ func (m *ModuleManifest) checkEvent(e string, hooks map[string]bool) string {
 			return "not_readable"
 		}
 	case strings.HasPrefix(e, ModuleEventBus):
-		if !moduleTopicRe.MatchString(strings.TrimPrefix(e, ModuleEventBus)) {
+		topic := strings.TrimPrefix(e, ModuleEventBus)
+		if !moduleTopicRe.MatchString(topic) {
 			return "invalid"
+		}
+		if strings.HasPrefix(topic, VehicleTopicPrefix) && !m.Vehicles.Read {
+			return "needs_vehicles_read"
 		}
 	case strings.HasPrefix(e, ModuleEventScheduleSetting):
 		key := strings.TrimPrefix(e, ModuleEventScheduleSetting)

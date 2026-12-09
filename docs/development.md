@@ -169,7 +169,11 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   the module never sees; it resolves the resident and residency and queues a row with `OutMessage.TagMember`, which the
   worker turns into `MemberTagger.TagMember` (Telegram: `getChatMember` first, `setChatMemberTag` only for a member
   without a tag, or whose tag is `OutMessage.TagReplace`: the tag the core set for that module before, kept in
-  `module_member_tags`)); buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
+  `module_member_tags`)); with manifest `vehicles` (`vehicle_module.go`, #344) `vehicles.lookup` (`read`: owners as user
+  and premise ids, audited) and `vehicles.call` (`call`: `VehicleService.CallFromModule`, the caller stored as
+  `caller_module`, limits counted per module) through `ModuleRuntime.Vehicles`, `vehicles.normalize` for anyone, and
+  `VehicleService` publishes `vehicle.added` / `changed` / `removed` / `call` through `OnCoreEvent` (listening to
+  `bus:vehicle.*` needs `vehicles.read`); buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
   prefix `mod:`), `http.fetch` (`module_http.go`: https to the manifest's hosts, a direct client that
   dials public addresses only, the request's time paused out of the run's limit in `modrt`), `http.send`
   (`module_send.go`: an outgoing webhook saved in `module_sends` within the run's transaction and delivered

@@ -72,6 +72,11 @@
       decline: (chat, user) => host("chat.decline", [chat, user]),
       invite: (chat, user) => host("chat.invite", [chat, user]),
     },
+    vehicles: {
+      normalize: (plate) => host("vehicles.normalize", [plate]),
+      lookup: (plate) => host("vehicles.lookup", [plate]),
+      call: (plate, reason, note) => host("vehicles.call", [plate, reason, opt(note)]),
+    },
     http: {
       fetch: (request) => host("http.fetch", [typeof request === "string" ? { url: request } : request]),
       send: (request) => host("http.send", [request]),

@@ -1,5 +1,5 @@
 import { ActionIcon, Alert, Anchor, Badge, Breadcrumbs, Button, Card, Checkbox, Code, Grid, Group, List, Loader, Select, Stack, Table, Tabs, Text, TextInput, Title, Tooltip } from '@mantine/core'
-import { IconGavel, IconHistory, IconHome, IconId, IconMessages, IconPencil, IconShieldLock, IconTrash } from '@tabler/icons-react'
+import { IconCar, IconGavel, IconHistory, IconHome, IconId, IconMessages, IconPencil, IconShieldLock, IconTrash } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,6 +21,7 @@ import { AuditTable } from './AuditTable'
 import { PenaltyPager } from './PenaltyPager'
 import { IssueButton } from './PenaltyPersonPage'
 import { PenaltyTable } from './PenaltyTable'
+import { VehicleList } from './VehiclesAdminPage'
 import { useModuleEnabled } from '../../api/modules'
 import { useUserPenalties } from '../../api/penalties'
 import { LabelBadges } from './LabelBadges'
@@ -320,7 +321,7 @@ function Residencies({ card }: { card: UserCard }) {
   )
 }
 
-const tabs = ['details', 'apartments', 'channels', 'penalties', 'consents', 'history'] as const
+const tabs = ['details', 'apartments', 'channels', 'vehicles', 'penalties', 'consents', 'history'] as const
 type Tab = (typeof tabs)[number]
 
 function Count({ n }: { n: number }) {
@@ -335,6 +336,7 @@ export function UserCardPage() {
   const card = useUserCard(id)
   const me = useMe()
   const penaltiesOn = useModuleEnabled('penalties') === true
+  const vehiclesOn = useModuleEnabled('vehicles') === true
   const [penaltyPage, setPenaltyPage] = useState(1)
   const penalties = useUserPenalties(id, penaltiesOn, penaltyPage)
   const [params, setParams] = useSearchParams()
@@ -381,6 +383,11 @@ export function UserCardPage() {
               <Tabs.Tab value="channels" leftSection={<IconMessages size={16} />} rightSection={<Count n={card.data.channels.length} />}>
                 {t('admin.user.tabs.channels')}
               </Tabs.Tab>
+              {vehiclesOn && (
+                <Tabs.Tab value="vehicles" leftSection={<IconCar size={16} />}>
+                  {t('admin.vehicles.personCard')}
+                </Tabs.Tab>
+              )}
               {penaltiesOn && (
                 <Tabs.Tab value="penalties" leftSection={<IconGavel size={16} />} rightSection={<Count n={penalties.data?.total ?? 0} />}>
                   {t('admin.user.tabs.penalties')}
@@ -409,6 +416,11 @@ export function UserCardPage() {
                 {user.isAdmin && me.data?.id === user.id && <ConnectAgent user={user} />}
               </Stack>
             </Tabs.Panel>
+            {vehiclesOn && (
+              <Tabs.Panel value="vehicles">
+                {tab === 'vehicles' && <VehicleList userId={user.id} />}
+              </Tabs.Panel>
+            )}
             {penaltiesOn && (
               <Tabs.Panel value="penalties">
                 <Card>

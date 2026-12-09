@@ -31,7 +31,7 @@ func newPollEnv(t *testing.T) *pollEnv {
 	n := c.notifier()
 	p.polls = &domain.PollService{R: c.r, Now: c.clock.Now, Modules: p.modules, Data: c.data, Notifier: n, I18n: n.I18n,
 		DefaultLocale: n.DefaultLocale, PublicURL: "https://home.example", BotURL: func() string { return "https://t.me/test_bot" }}
-	p.modules.Defs = []domain.ModuleDef{p.polls.Def()}
+	p.modules.Defs = []domain.ModuleDef{on(p.polls.Def())}
 	c.data.Modules = p.modules
 	c.must(p.modules.EnsureAll(ctx))
 	sts, err := c.r.Statuses.List(ctx, false)
