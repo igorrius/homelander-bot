@@ -35,7 +35,11 @@ func newProp(t *testing.T) *propEnv {
 	p.mods = &domain.ModuleService{R: e.r, Now: e.clock.Now}
 	p.s = &domain.PropertyService{R: e.r, Now: e.clock.Now, Modules: p.mods, Store: docstore.New(p.dir), Location: time.UTC}
 	p.s.RemoveBackup = func(_ context.Context, d domain.Document) error { p.removed = append(p.removed, d); return nil }
-	p.mods.Defs = []domain.ModuleDef{p.s.Def()}
+	p.mods.Defs = []domain.ModuleDef{on(p.s.Def())}
+	// The module starts off; parts of the core read its stored state directly (powers of attorney).
+	if err := e.r.Modules.Save(ctx, domain.ModuleState{Code: domain.PropertyCode, Enabled: true, Settings: []byte("{}"), UpdatedAt: e.clock.Now()}); err != nil {
+		t.Fatal(err)
+	}
 	p.adm = e.mkUser("+380500000099", admin)
 	p.a = actor(p.adm)
 	return p

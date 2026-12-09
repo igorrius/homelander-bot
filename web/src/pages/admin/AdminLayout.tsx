@@ -1,42 +1,6 @@
 import { AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import {
-  IconBell,
-  IconBuildingCommunity,
-  IconBuildingWarehouse,
-  IconChartBar,
-  IconChartLine,
-  IconCheck,
-  IconChevronDown,
-  IconClipboardList,
-  IconDatabase,
-  IconDatabaseExport,
-  IconDeviceDesktop,
-  IconExternalLink,
-  IconFileCertificate,
-  IconFileText,
-  IconGavel,
-  IconHammer,
-  IconHistory,
-  IconHome,
-  IconInbox,
-  IconKey,
-  IconLanguage,
-  IconLayoutDashboard,
-  IconLogout,
-  IconMessages,
-  IconMoon,
-  IconNews,
-  IconPuzzle,
-  IconRobot,
-  IconShieldLock,
-  IconSun,
-  IconTags,
-  IconUserCircle,
-  IconUsers,
-  IconWorld,
-  type Icon,
-} from '@tabler/icons-react'
+import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconCheck, IconChevronDown, IconClipboardList, IconDatabase, IconDatabaseExport, IconDeviceDesktop, IconExternalLink, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconHome, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconLogout, IconMessages, IconMoon, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconSun, IconTags, IconUserCircle, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, Outlet, useLocation } from 'react-router'
 import { useSummary } from '../../api/admin'
@@ -81,6 +45,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
   const questionnairesOn = useModuleEnabled('questionnaires') === true
   const projectsOn = useModuleEnabled('projects') === true
   const propertyOn = useModuleEnabled('property') === true
+  const vehiclesOn = useModuleEnabled('vehicles') === true
   const pendingProperty = summary.data?.pendingProperty ?? 0
   const pendingProposals = summary.data?.pendingProposals ?? 0
   const openAppeals = summary.data?.openAppeals ?? 0
@@ -107,6 +72,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
         ...(pollsOn ? [{ to: '/admin/modules/polls', icon: IconChartBar, label: t('admin.nav.polls') }] : []),
         ...(questionnairesOn ? [{ to: '/admin/modules/questionnaires', icon: IconClipboardList, label: t('admin.nav.questionnaires') }] : []),
         ...(projectsOn ? [{ to: '/admin/modules/projects', icon: IconHammer, label: t('admin.nav.projects'), badge: pendingContributions }] : []),
+        ...(vehiclesOn ? [{ to: '/admin/modules/vehicles', icon: IconCar, label: t('admin.nav.vehicles') }] : []),
         ...(penaltiesOn ? [{ to: '/admin/modules/penalties', icon: IconGavel, label: t('admin.nav.penalties'), badge: openAppeals }] : []),
         ...(pagesOn ? [{ to: '/admin/modules/pages', icon: IconFileText, label: t('admin.nav.simplePages') }] : []),
       ],

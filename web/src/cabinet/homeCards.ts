@@ -8,6 +8,7 @@ import { PollsHomeCard } from '../pages/cabinet/PollsHomeCard'
 import { QuestionnairesHomeCard } from '../pages/cabinet/questionnaires/QuestionnairesPage'
 import { ProfileCard } from '../pages/cabinet/ProfileCard'
 import { SimplePagesCard } from '../pages/cabinet/SimplePagesCard'
+import { VehicleCallsCard } from '../pages/cabinet/VehicleCallsCard'
 
 /** One card of the cabinet home page. A card that has nothing to show renders null. */
 export interface HomeCard {
@@ -21,6 +22,8 @@ export interface HomeCard {
  */
 export const cabinetHomeCards: readonly HomeCard[] = [
   { key: 'consent', Component: ConsentReminderCard },
+  // A call to the person's car is urgent: it goes above everything else.
+  { key: 'vehicleCalls', Component: VehicleCallsCard },
   { key: 'feed', Component: FeedCard },
   { key: 'polls', Component: PollsHomeCard },
   { key: 'questionnaires', Component: QuestionnairesHomeCard },

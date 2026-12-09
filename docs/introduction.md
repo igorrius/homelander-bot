@@ -9,8 +9,11 @@ several houses who share common chats. One installation serves one community.
 It answers three questions every house chat runs into sooner or later:
 
 - **Who is actually a resident?** People apply with their phone number, house and apartment. An
-  admin approves them, and the bot links the application to their Telegram account. From then on
-  the system knows who is who, and residents sign in with a one-time code that the bot sends.
+  admin approves them, and the bot links the application to their Telegram account (the form can
+  open right inside Telegram, with the phone already confirmed). From then on the system knows who is
+  who, and residents sign in with a one-time code that the bot sends. A module can then let them into
+  a closed house group and give them a member tag with their entrance or apartment
+  ([From registration to the group](guide/resident-group.md)).
 - **How do we keep the chats in order?** The bot keeps a list of the groups, forums and topics it
   is in. Admins moderate with short reply commands (`/warn`, `/mute 24h 3.1`, `/ban 7d`), citing the
   house rules by item number. Every penalty is recorded, the person gets a private notice, and can
@@ -46,7 +49,8 @@ It answers three questions every house chat runs into sooner or later:
 - **Modules.** Features beyond the core (the feed, pages, penalties, polls, projects) are built-in
   modules that an admin turns on in **Settings → Modules**. An AI agent can also
   [build a module](guide/build-a-module.md): JavaScript that runs in a sandbox with only the
-  permissions an admin approved. What a module does is in the audit log as `module:<code>`.
+  permissions an admin approved. What a module does is in the audit log as `module:<code>`. The
+  [module playbook](guide/module-playbook.md) collects recipes of modules communities have built.
 - **Open to other systems.** Devices send data to a module's webhooks with a service account
   (**People → Service accounts**), residents read open data with their own API tokens, and modules
   call other systems' webhooks. Prometheus metrics are on the internal network.
@@ -55,6 +59,6 @@ It answers three questions every house chat runs into sooner or later:
 
 ## Status
 
-Homelander is in active development and runs in production for its first community. Releases follow
-[semantic versioning](upgrading.md#versions); while the version starts with `0.`, a new minor may
-need an action from you, which its upgrade notes describe.
+Homelander is in active development and runs in production for real communities. Releases follow
+[semantic versioning](upgrading.md#versions): every 1.x release installs without anything from you,
+and only a new major (2.0) may need an action, which its upgrade notes describe.

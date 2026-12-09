@@ -36,7 +36,7 @@ func newStatusEnv(t *testing.T) *statusEnv {
 		s.links = append(s.links, next)
 		return "https://example.com/login/link?t=secret", nil
 	}
-	f.modules.Defs = append(f.modules.Defs, s.svc.Def())
+	f.modules.Defs = append(f.modules.Defs, on(s.svc.Def()))
 	f.must(f.modules.EnsureAll(ctx))
 	s.p = &projEnv{env: f.env, modules: f.modules, svc: s.svc, admin: f.admin}
 	s.label = f.chatLabel()

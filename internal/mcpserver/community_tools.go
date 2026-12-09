@@ -140,6 +140,10 @@ func (t tools) moduleSettingsTable() map[string]moduleSettings {
 		out[domain.ProjectsCode] = settingsOf(d.Projects.Settings, d.Projects.SaveSettings,
 			"currency: the three-letter code (ISO 4217) of project collections, such as \"EUR\".")
 	}
+	if d.Vehicles != nil {
+		out[domain.VehiclesCode] = settingsOf(d.Vehicles.Settings, d.Vehicles.SaveSettings,
+			"callsPerHour, callsPerDay: calls one person may make (0: no limit). samePlateMinutes: the same person can't call the same plate again sooner. callMinutes (5–1440): how long owners may answer a call. escalateTo: \"admins\", \"label\" (the people with escalateLabelId, from label_list; never its chats) or \"none\": who hears, privately, about a call nobody answered in escalateAfterMinutes, one an owner can't come to, or spam.")
+	}
 	return out
 }
 

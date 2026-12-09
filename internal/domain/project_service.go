@@ -86,7 +86,7 @@ type ProjectService struct {
 
 // Def is the projects module's registry entry.
 func (s *ProjectService) Def() ModuleDef {
-	return ModuleDef{Code: ProjectsCode, NameKey: "modules.projects.name", DescriptionKey: "modules.projects.description", DefaultEnabled: true,
+	return ModuleDef{Code: ProjectsCode, NameKey: "modules.projects.name", DescriptionKey: "modules.projects.description",
 		Nav:    []ModuleNav{{Key: "projects", Path: "/my/projects", LabelKey: "cabinet.nav.projects", Icon: "project"}},
 		Ensure: s.ensure,
 		Purposes: []Purpose{

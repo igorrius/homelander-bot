@@ -106,6 +106,25 @@ A published page can show residents-only data to any logged-in resident. Publish
 looked at.
 :::
 
+### How your site looks and loads {#how-your-site-works}
+
+- **Under the header or in the whole window.** By default your pages sit under Homelander's header,
+  with login, registration and the account menu. A site can take the whole window instead: then every
+  page carries a small account widget (**Log in** and **Register** for guests, **My cabinet** and
+  **Admin panel** when signed in, the language switch), styled to fit the design. See
+  [MCP](../mcp.md) for the details an agent follows.
+- **Its own name in the tab.** The browser tab shows each page's own title, and the community's name
+  on pages without one.
+- **Light and dark.** Pages get the visitor's light or dark choice live, without a reload, and may
+  use their own fonts uploaded as files of the version.
+- **The visitor's own home.** For a signed-in resident a page learns the house, entrance, floor and
+  type of their premises (never the premise number), so it can show their own entrance first.
+- **Fast.** Each page comes in one response, with its own stylesheets and scripts put inside it, and
+  pages switch inside the app without flashing: the next one shows only once it is drawn. A visitor
+  of the site downloads only the site, not the cabinet or the admin panel. While the first page loads,
+  visitors see a plain loading screen, never the built-in page; if your page cannot load, the
+  built-in home page appears instead, so people can always log in.
+
 ### Site settings {#site-settings}
 
 A site your AI agent builds can describe its own settings, so you change them without a new version:

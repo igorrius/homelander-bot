@@ -26,22 +26,22 @@ hero:
 features:
   - icon: 🪪
     title: Verified residents
-    details: People register with their phone and apartment; an admin approves them, and the bot links their Telegram account. Logins are one-time codes in Telegram, no passwords. Personal data is used by consent, with a privacy policy made for you.
+    details: People register with their phone and apartment, right inside Telegram; an admin approves them, and the bot links their Telegram account. Logins are one-time codes in Telegram, no passwords. Personal data is used by consent, with a privacy policy made for you.
   - icon: 💬
     title: Chats and labels
-    details: The bot keeps a list of the groups, forums and topics it is in. You hang labels on them and on people, and send to a label, not to a chat ID — its chats, topics and people all get the message. New chats start muted.
+    details: The bot keeps a list of the groups, forums and topics it is in. You hang labels on them and on people, and send to a label, not to a chat ID — its chats, topics and people all get the message. New chats start muted. Modules can let residents into a closed group and give them member tags.
   - icon: ⚖️
     title: Penalties and appeals
     details: Warn, mute, ban, kick or clean up with a reply command; cite the house rules by item number. Residents can appeal from the bot or the cabinet.
   - icon: 📰
     title: Feed, pages and the site
-    details: Post news to chats by label, keep the house rules as numbered pages, and publish a home page — written by you or by an AI agent through MCP.
+    details: Post news to chats by label, keep the house rules as numbered pages, and publish your own site — written by you or by an AI agent through MCP, under Homelander's header or in the whole window, fast and in light and dark.
   - icon: 🏠
     title: Resident cabinet
     details: An installable web app (PWA) where residents see their home, the feed, rules and their own penalties, in the languages your community uses.
   - icon: 🗳️
-    title: Polls and projects
-    details: Polls with one vote per flat, turnout and results in the chats. Projects with stages, an optional collection and expenses, run by a team, with a live status message in the chats and the whole thing from the bot.
+    title: Polls, questionnaires and projects
+    details: Polls with one vote per flat, turnout and results in the chats. Questionnaires with conditional questions, one answer per flat or per person. Projects with stages, an optional collection and expenses, run by a team, with a live status message in the chats and the whole thing from the bot.
   - icon: 🏢
     title: Premises register
     details: Houses, entrances and floors from a few rules, areas, owners with shares and documents an admin checks, and an export for an audit.
@@ -53,7 +53,7 @@ features:
     details: Connect Claude or ChatGPT to set up the housing stock from photos, run labels, chats, languages and settings, design the site and build reports. Risky changes become proposals an admin applies.
   - icon: 🧩
     title: Modules built by AI
-    details: Describe what the building needs and the agent builds, tests and proposes a module. It runs in a sandbox with only what an admin approved, posts to the labels you choose and talks to devices through webhooks.
+    details: Describe what the building needs and the agent builds, tests and proposes a module. It runs in a sandbox with only what an admin approved, posts to the labels you choose and talks to devices through webhooks. A playbook collects recipes of modules communities have built.
   - icon: 🌐
     title: Your community's languages
     details: Ukrainian and English are built in. Turn off the one you don't need, or add any other language as a pack your AI agent translates.

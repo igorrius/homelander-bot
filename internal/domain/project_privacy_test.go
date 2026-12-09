@@ -15,7 +15,7 @@ func (m *moneyEnv) withPrivacy() *domain.PrivacyService {
 	m.t.Helper()
 	packs, err := privacy.Builtin()
 	m.must(err)
-	modules := &domain.ModuleService{R: m.r, Now: m.clock.Now, Defs: []domain.ModuleDef{m.svc.Def()}}
+	modules := &domain.ModuleService{R: m.r, Now: m.clock.Now, Defs: []domain.ModuleDef{on(m.svc.Def())}}
 	p := &domain.PrivacyService{R: m.r, Now: m.clock.Now, Modules: modules, I18n: m.svc.I18n, Packs: packs, DefaultPack: "ua",
 		Core: domain.CorePurposes(), Locales: []string{"uk", "en"}, PublicURL: "https://example.com",
 		DefaultLocale: func(context.Context) string { return "uk" }, Notifier: m.svc.Notifier}

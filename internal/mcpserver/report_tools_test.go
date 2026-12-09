@@ -98,7 +98,7 @@ func newReportEnv(t *testing.T) *reportEnv {
 			Notifier: n, PublicURL: pubURL}
 		re.projects = &domain.ProjectService{R: e.r, Now: now, Modules: re.modules, Data: e.deps.Data, Catalog: e.deps.Catalog, I18n: tr,
 			DefaultLocale: locale, Notifier: n, PublicURL: pubURL}
-		re.modules.Defs = []domain.ModuleDef{re.polls.Def(), re.projects.Def(), {Code: domain.PropertyCode, DefaultEnabled: true}}
+		re.modules.Defs = []domain.ModuleDef{on(re.polls.Def()), on(re.projects.Def()), {Code: domain.PropertyCode, DefaultEnabled: true}}
 		e.deps.Data.Modules = re.modules
 		e.must(re.modules.EnsureAll(ctx))
 		community := &domain.CommunityReportService{R: e.r, Now: now, Modules: re.modules, I18n: tr, DefaultLocale: locale, Location: time.UTC}

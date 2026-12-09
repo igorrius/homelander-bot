@@ -22,7 +22,7 @@ func newProjEnv(t *testing.T) *projEnv {
 	p := &projEnv{env: e}
 	p.modules = &domain.ModuleService{R: e.r, Now: e.clock.Now}
 	p.svc = &domain.ProjectService{R: e.r, Now: e.clock.Now, Modules: p.modules, Data: e.data, Catalog: e.catalog}
-	p.modules.Defs = []domain.ModuleDef{p.svc.Def()}
+	p.modules.Defs = []domain.ModuleDef{on(p.svc.Def())}
 	e.data.Modules = p.modules
 	if err := p.modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
