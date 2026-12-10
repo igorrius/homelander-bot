@@ -65,10 +65,13 @@ const (
 // AutoApprovedByList is the "auto" detail of a user.approved entry made because of the resident list.
 const AutoApprovedByList = "resident_list"
 
+const maxListNote = 200
+
+// The bounds of the pending applications setting.
 const (
-	maxListNote = 200
-	// MinPendingCap and MaxPendingCap bound the pending applications setting.
+	// MinPendingCap is the smallest cap an admin may set.
 	MinPendingCap = 10
+	// MaxPendingCap is the largest cap an admin may set.
 	MaxPendingCap = 100000
 )
 
