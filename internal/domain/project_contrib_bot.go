@@ -217,8 +217,8 @@ func (s *ProjectService) confirmers(ctx context.Context, p Project) ([]User, err
 	if err != nil || len(out) > 0 {
 		return out, err
 	}
-	yes, active := true, StatusActive
-	admins, _, err := s.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active, Limit: 100})
+	active := StatusActive
+	admins, _, err := s.R.Users.List(ctx, UserFilter{Staff: true, Status: &active, Limit: 100})
 	return admins, err
 }
 

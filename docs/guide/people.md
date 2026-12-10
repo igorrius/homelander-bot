@@ -69,7 +69,7 @@ QR code is for print; in a chat people tap the button. Each sending is in the **
 ## Users
 
 **Users** lists everyone, with a tab per status, a search by name, phone or premise number, and filters
-by house and role. **Add user** creates an account directly (phone, name, Resident and Admin): it
+by house and role. **Add user** creates an account directly (phone, name, Resident and, for an admin, the role): it
 starts as Awaiting activation, and the card shows a bot link to send the person.
 
 ![Users in the admin panel](/screenshots/en/admin-users-light.webp){.shot .light-only}
@@ -79,7 +79,7 @@ starts as Awaiting activation, and the card shows a bot link to send the person.
 
 | Tab | What is there |
 |---|---|
-| **Details** | Name, phone and the **Language of bot messages**. Roles: **Resident**, **Admin**, **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**. **Labels**: messages sent to these labels reach this person in the bot. |
+| **Details** | Name, phone and the **Language of bot messages**. **Resident**, **Role in the admin panel** (No role, Operator, Admin) and **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**. **Labels**: messages sent to these labels reach this person in the bot. |
 | **Premises** | **Add premise** (found by its number, any type; and the residency status), change or remove. A premise links to its card. |
 | **Messengers** | The linked Telegram account and **Unlink** (the person goes back to Awaiting activation). **Connected agents** with their [permissions](../mcp.md#permissions) and **Revoke**, and how to connect an AI agent. |
 | **History** | The person's recent actions from the audit log. |
@@ -92,8 +92,49 @@ The phone cannot change while Telegram is linked: unlink first.
 | Role | What it gives |
 |---|---|
 | **Resident** | Reads data and pages meant for residents. Applicants get it automatically. Without it a person can still open the cabinet but sees no residents-only content, and their premises are ignored. |
-| **Admin** | The whole admin panel. Admins can grant and remove admin, approve, reject and disable people. |
+| **Operator** | The day-to-day work in the admin panel, without the system (see below). |
+| **Admin** | The whole admin panel, including the system. Only admins give and take roles. |
 | **MCP (AI agent)** | Lets an admin connect an AI agent. Has no effect without Admin. Turning it or Admin off disconnects that person's agents. See [AI agents](../mcp.md). |
+
+A person has one panel role at a time: none, **Operator** or **Admin**. Pick it on the user card
+under **Role in the admin panel**.
+
+### Admins and operators {#operators}
+
+Give the people who look after residents every day the **Operator** role, and keep **Admin** for the
+one or two people who run the system. If an operator's Telegram is ever taken over, the system stays
+safe: an operator cannot hand out roles, connect AI agents, create service accounts, install modules
+or download a backup.
+
+| | Operator | Admin |
+|---|:-:|:-:|
+| Overview, applications, users: approve, reject, add, edit, disable, residencies, labels on a person | ✓ | ✓ |
+| Property checks (ownership, powers of attorney, documents) | ✓ | ✓ |
+| Chats (accept, mute, leave, labels of a chat), news feed, polls, questionnaires, pages | ✓ | ✓ |
+| Penalties and appeals, projects (not deleting one), cars and "call the owner" | ✓ | ✓ |
+| Reports of polls, projects and the community | ✓ | ✓ |
+| Roles of other people, MCP (AI agents), service accounts | | ✓ |
+| Modules, agents' proposals, data, site, languages, residency statuses, houses and the housing stock | | ✓ |
+| Labels, notifications, personal data settings, backups, audit log, metrics | | ✓ |
+| Settings of the news feed, penalties, projects, pages and cars; deleting a project | | ✓ |
+| Bulk exports (the property archive, premises and cars CSV) | | ✓ |
+
+- An operator does not change, disable or unlink admins and other operators: their cards are read-only
+  for an operator.
+- The sections an operator cannot use are hidden from their menu; opening one by its address says it
+  is for admins only.
+- Operators get the work notices admins get: appeals against penalties, contributions waiting for
+  confirmation, cars' escalations. Notices about the system (a paused module, a module's actions
+  failing) go to admins only.
+- Everyone who was an admin before operators existed is still an admin; the first admin always stays one,
+  and the last active admin cannot be made an operator.
+
+### Alerts about access {#access-alerts}
+
+Every admin gets a private message from the bot when someone is made an admin or an operator, when
+MCP is turned on for someone, when an AI agent is connected, and when a service account is created or
+gets a new token. The message says who did it. If you did not expect it, open the **Audit log** and
+disable the account on the person's card: that signs them out at once and disconnects their agents.
 
 ## Service accounts and API tokens {#service-accounts}
 

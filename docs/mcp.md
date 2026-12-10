@@ -32,7 +32,8 @@ Everything the agent does is done as the admin who connected it, and the audit l
 
 Only a user with both **Admin** and **MCP** turned on. Any admin can switch MCP on or off for any
 admin, including themselves, on the user card (**Admin → Users → the user → Roles → MCP**). The
-switch has no effect without Admin.
+switch has no effect without Admin. [Operators](guide/people.md#operators) cannot use MCP, and every
+admin gets a message from the bot when MCP is turned on for someone or an agent is connected.
 
 Turning MCP or Admin off, or disabling the user, disconnects every agent of that user at once; turning
 it back on does not bring them back — each agent needs a new approval.

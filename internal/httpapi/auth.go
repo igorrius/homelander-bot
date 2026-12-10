@@ -79,6 +79,22 @@ func RequireAdmin(h http.Handler) http.Handler {
 	})
 }
 
+// RequireStaff answers 401 when nobody is signed in and 403 unless the user is an
+// admin or an operator.
+func RequireStaff(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u, ok := CurrentUser(r)
+		switch {
+		case !ok:
+			WriteError(w, http.StatusUnauthorized, "unauthorized")
+		case !u.Staff():
+			WriteError(w, http.StatusForbidden, "forbidden")
+		default:
+			h.ServeHTTP(w, r)
+		}
+	})
+}
+
 // SetSessionCookie stores the session token in the browser.
 func SetSessionCookie(w http.ResponseWriter, token string, maxAge time.Duration) {
 	http.SetCookie(w, &http.Cookie{Name: SessionCookie, Value: token, Path: "/", MaxAge: int(maxAge.Seconds()),

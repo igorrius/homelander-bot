@@ -82,7 +82,7 @@ func (s *ChatService) activeAdmin(ctx context.Context, messenger, externalID str
 	if err != nil {
 		return nil, err
 	}
-	if u.Status != StatusActive || !u.IsAdmin {
+	if u.Status != StatusActive || !u.Staff() {
 		return nil, nil
 	}
 	return &u.ID, nil

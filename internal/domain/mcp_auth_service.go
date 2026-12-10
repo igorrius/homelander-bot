@@ -41,6 +41,8 @@ type McpAuthService struct {
 	// Resource is the MCP endpoint URL; a request naming another resource
 	// (RFC 8707) is refused. Empty accepts any.
 	Resource string
+	// Alerts tells admins when an agent is connected.
+	Alerts *AccessAlerts
 }
 
 func (s *McpAuthService) audit(ctx context.Context, a Actor, action string, userID int64, details map[string]any) error {
@@ -176,6 +178,9 @@ func (s *McpAuthService) Approve(ctx context.Context, u User, req MCPAuthRequest
 			}
 			if err := s.audit(ctx, a, ActMCPClientAuthorized, u.ID, map[string]any{"client": c.Name, "redirectHost": host,
 				"scopes": ScopeString(scopes)}); err != nil {
+				return err
+			}
+			if err := s.Alerts.Tell(ctx, AlertMCPConnected, personName(u)+" · "+c.Name, a); err != nil {
 				return err
 			}
 		}
