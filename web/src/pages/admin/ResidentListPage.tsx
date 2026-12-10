@@ -1,12 +1,13 @@
 import { Alert, Anchor, Badge, Button, Card, CloseButton, FileInput, Group, Loader, Modal, Pagination, Stack, Table, Tabs, Text, Textarea, TextInput } from '@mantine/core'
 import { useDebouncedCallback, useDisclosure } from '@mantine/hooks'
-import { IconAddressBook, IconFileTypeCsv, IconPlaylistAdd, IconTrash } from '@tabler/icons-react'
+import { IconListCheck, IconFileTypeCsv, IconPlaylistAdd, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import {
   listStates, useDeleteResidentList, useImportResidentList, useResidentList, type ListImportResult, type ListState, type ResidentListQuery,
 } from '../../api/residentList'
+import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { CountBadge } from '../../components/CountBadge'
 import { EmptyState } from '../../components/EmptyState'
@@ -134,7 +135,7 @@ function AddListModal({ opened, onClose, onDone }: { opened: boolean; onClose():
 }
 
 /**
- * People → Resident list: numbers admins know belong to residents, masked. An application whose phone Telegram proved
+ * Applications → Auto-approve by phone: numbers admins know belong to residents, masked. An application whose phone Telegram proved
  * and whose premises the list covers is approved at once.
  */
 export function ResidentListPage() {
@@ -175,7 +176,8 @@ export function ResidentListPage() {
   const total = list.data?.total ?? 0
   return (
     <Stack>
-      <PageHeader icon={IconAddressBook} title={t('admin.residentList.title')} description={t('admin.residentList.hint')}
+      <BackLink to="/admin/applications">{t('admin.applications.title')}</BackLink>
+      <PageHeader icon={IconListCheck} title={t('admin.residentList.title')} description={t('admin.residentList.hint')}
         actions={
           <Group gap="xs">
             {!!all && (
@@ -221,7 +223,7 @@ export function ResidentListPage() {
         <Alert color="red">{errorText(t, list.error)}</Alert>
       ) : list.data.items.length === 0 ? (
         <Card>
-          <EmptyState icon={IconAddressBook} title={t(all ? 'admin.residentList.noMatch' : 'admin.residentList.empty')}
+          <EmptyState icon={IconListCheck} title={t(all ? 'admin.residentList.noMatch' : 'admin.residentList.empty')}
             hint={all ? undefined : t('admin.residentList.emptyHint')}
             action={all ? undefined : <Button variant="light" leftSection={<IconPlaylistAdd size={16} />} onClick={open}>{t('admin.residentList.add')}</Button>} />
         </Card>

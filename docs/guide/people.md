@@ -38,14 +38,16 @@ decision.
 Too many pending applications at once close the form for a while ("Too many applications are
 waiting right now"), which protects you from floods. The limit is 200 by default; change it in
 **Applications → Settings** before you invite a large community. People on the
-[resident list](#resident-list) who confirmed their phone in Telegram are let through anyway.
+[auto-approve list](#auto-approve) who confirmed their phone in Telegram are let through anyway.
 
 **Approve several at once:** tick applications (or **Select all**) and press **Approve selected**.
 
-### Resident list: approve applications by themselves {#resident-list}
+### Auto-approve by phone {#auto-approve}
 
 When you already have the phone numbers of your residents (from the management company, a meeting,
-an old chat), put them on **People → Resident list**, and their applications approve themselves.
+an old chat), put them on **Applications → Auto-approve** (admins only), and their applications
+approve themselves. It is not a register of residents: only numbers to match applications against.
+People already registered are not on it.
 
 1. Press **Add a list**. Paste cells copied from Excel or Google Sheets, or pick a CSV file. The
    first line names the columns: **Phone** (required), **Premise**, **House**, **Status** and
@@ -72,8 +74,7 @@ with `auto: resident_list`.
 
 The table shows each number masked (`+380 50 ••• ••67`), its premise, status, note and state:
 **Not registered yet**, **Application to review**, **Registered** (with a link to the person),
-**Rejected** or **Disabled**. The counter on **Overview** shows how many have not registered yet.
-To find a number, type it whole in the search. Delete a line, or the whole list, at any time:
+**Rejected** or **Disabled**. To find a number, type it whole in the search. Delete a line, or the whole list, at any time:
 accounts stay as they are.
 
 The people on the list have not agreed to anything yet, so Homelander keeps their numbers only as

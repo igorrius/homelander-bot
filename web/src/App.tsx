@@ -125,7 +125,8 @@ export default function App() {
           <Route index element={<OverviewPage />} />
           <Route path="applications" element={<ApplicationsPage />} />
           <Route path="users" element={<UsersPage />} />
-          <Route path="resident-list" element={<ResidentListPage />} />
+          <Route path="applications/auto-approve" element={<ResidentListPage />} />
+          <Route path="resident-list" element={<Navigate to="/admin/applications/auto-approve" replace />} />
           <Route path="users/:id" element={<UserCardPage />} />
           <Route path="houses" element={<HousesPage />} />
           <Route path="houses/:id" element={<HousePage />} />

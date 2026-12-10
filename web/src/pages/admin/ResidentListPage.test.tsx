@@ -29,7 +29,7 @@ describe('ResidentListPage', () => {
 
   it('shows masked numbers with their state and person', async () => {
     mockApi(routes)
-    renderApp('/admin/resident-list')
+    renderApp('/admin/applications/auto-approve')
     expect(await screen.findByText('+380 50 ••• ••67')).toBeInTheDocument()
     expect(screen.getByText(/House A/)).toBeInTheDocument()
     expect(screen.getByText('Власник')).toBeInTheDocument()
@@ -39,7 +39,7 @@ describe('ResidentListPage', () => {
 
   it('checks pasted cells first, then saves them', async () => {
     const { calls } = mockApi(routes)
-    const { user } = renderApp('/admin/resident-list')
+    const { user } = renderApp('/admin/applications/auto-approve')
     await user.click(await screen.findByRole('button', { name: uk.admin.residentList.add }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText(uk.admin.residentList.paste), 'Телефон;Квартира{enter}0501234567;478')
@@ -54,16 +54,24 @@ describe('ResidentListPage', () => {
     expect(await screen.findByTestId('list-done')).toHaveTextContent('Схвалено заявок: 1.')
   })
 
+  it('lives under Applications, not in the menu', async () => {
+    mockApi(routes)
+    const { user } = renderApp('/admin/applications')
+    await user.click(await screen.findByRole('link', { name: uk.admin.residentList.open }))
+    expect(await screen.findByRole('heading', { name: uk.admin.residentList.title })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: uk.admin.residentList.title })).toBeNull()
+  })
+
   it('filters by state', async () => {
     const { calls } = mockApi(routes)
-    const { user } = renderApp('/admin/resident-list')
+    const { user } = renderApp('/admin/applications/auto-approve')
     await user.click(await screen.findByRole('tab', { name: new RegExp(uk.admin.residentList.states.waiting) }))
     await waitFor(() => expect(callsTo(calls, 'GET /admin/resident-list').at(-1)?.query.get('state')).toBe('waiting'))
   })
 
   it('deletes a row after confirmation', async () => {
     const { calls } = mockApi(routes)
-    const { user } = renderApp('/admin/resident-list')
+    const { user } = renderApp('/admin/applications/auto-approve')
     await user.click(await screen.findByRole('button', { name: uk.admin.residentList.delete }))
     await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/resident-list/delete')[0]?.body).toEqual({ ids: [7] }))

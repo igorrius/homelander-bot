@@ -129,8 +129,7 @@
       "privacy": "Personal data",
       "proposals": "Agents' proposals",
       "languages": "Languages",
-      "vehicles": "Vehicles",
-      "residentList": "Resident list"
+      "vehicles": "Vehicles"
     },
     "applications": {
       "title": "Applications",
@@ -140,7 +139,6 @@
       "reject": "Reject",
       "rejectConfirm": "Reject the application of {{name}}?",
       "emptyHint": "New applications appear here. Share the registration link in the community chat.",
-      "listPrompt": "Have phone numbers of your residents? Their applications can be approved by themselves:",
       "approvedMany": "Applications approved: {{count}}.",
       "selectAll": "Select all",
       "select": "Select {{name}}",
@@ -493,8 +491,7 @@
         "pending": "New applications",
         "awaiting": "Waiting for the bot",
         "active": "Active accounts",
-        "houses": "Houses",
-        "listWaiting": "From the list, not registered yet"
+        "houses": "Houses"
       },
       "latest": "Latest applications",
       "allApplications": "All applications",
@@ -2542,8 +2539,8 @@
       "export": "Download CSV"
     },
     "residentList": {
-      "title": "Resident list",
-      "hint": "Phone numbers you know belong to residents. An application whose phone the person confirmed in Telegram and whose premises the list covers is approved at once.",
+      "title": "Auto-approve by phone",
+      "hint": "Not a register of residents: only phone numbers whose applications approve themselves. An application whose phone the person confirmed in Telegram and whose premises match a line here is approved at once.",
       "add": "Add a list",
       "clear": "Delete the whole list",
       "clearConfirm": "Delete all {{count}} rows of the list? Accounts stay as they are.",
@@ -2563,7 +2560,7 @@
       "state": "State",
       "anyPremise": "Any premise",
       "anyStatus": "Any",
-      "empty": "The list is empty.",
+      "empty": "No numbers yet.",
       "emptyHint": "Add the phone numbers of residents you know, and their applications will be approved by themselves.",
       "noMatch": "Nothing matches.",
       "privacy": "The people on the list have not agreed to anything yet, so numbers are shown masked and are not stored whole: you find one by typing it whole. Once a person registers, their number is in their card as usual. The list never reaches AI agents or modules.",
@@ -2609,7 +2606,8 @@
         "empty": "There are no lines with data.",
         "too_many_rows": "Too many lines: at most 5000 at once.",
         "invalid": "The text could not be read as a table."
-      }
+      },
+      "open": "Auto-approve"
     }
   },
   "appError": {

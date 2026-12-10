@@ -766,28 +766,6 @@ func (s *UserService) ResidentList(ctx context.Context, f ResidentListFilter) (R
 	return page, nil
 }
 
-// ResidentListWaiting counts the rows whose number nobody has registered with yet.
-func (s *UserService) ResidentListWaiting(ctx context.Context) (int, error) {
-	if s.R.ResidentList == nil {
-		return 0, nil
-	}
-	rows, err := s.R.ResidentList.All(ctx)
-	if err != nil || len(rows) == 0 {
-		return 0, err
-	}
-	users, err := s.listUsers(ctx, rows)
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, r := range rows {
-		if users[r.PhoneHash] == nil {
-			n++
-		}
-	}
-	return n, nil
-}
-
 // DeleteResidentList removes rows of the list (ids nil: the whole list). Accounts are not touched.
 func (s *UserService) DeleteResidentList(ctx context.Context, ids []int64, all bool, a Actor) (int, error) {
 	if s.R.ResidentList == nil {
