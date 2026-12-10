@@ -15,7 +15,7 @@ type Users struct{ DB DB }
 var _ domain.UserRepo = Users{}
 
 const userColumns = `id, phone, first_name, last_name, locale, is_resident, is_admin, is_mcp, status, source,
-	approved_by, approved_at, activated_at, created_at, updated_at`
+	approved_by, approved_at, activated_at, created_at, updated_at, is_operator`
 
 func searchText(u *domain.User) string {
 	digits := strings.Map(func(r rune) rune {
@@ -32,10 +32,11 @@ func (r Users) Create(ctx context.Context, u *domain.User) error {
 	t := now()
 	u.CreatedAt, u.UpdatedAt = t, t
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO users (phone, first_name, last_name, locale, is_resident,
-		is_admin, is_mcp, status, source, approved_by, approved_at, activated_at, created_at, updated_at, search_text)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		is_admin, is_mcp, status, source, approved_by, approved_at, activated_at, created_at, updated_at, search_text, is_operator)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsResident), boolInt(u.IsAdmin), boolInt(u.IsMCP), u.Status, u.Source,
-		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(t), fmtTime(t), searchText(u))
+		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(t), fmtTime(t), searchText(u),
+		boolInt(u.IsOperator))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -48,9 +49,10 @@ func (r Users) Update(ctx context.Context, u *domain.User) error {
 	u.UpdatedAt = now()
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE users SET phone = ?, first_name = ?, last_name = ?, locale = ?,
 		is_resident = ?, is_admin = ?, is_mcp = ?, status = ?, source = ?, approved_by = ?, approved_at = ?, activated_at = ?,
-		updated_at = ?, search_text = ? WHERE id = ?`,
+		updated_at = ?, search_text = ?, is_operator = ? WHERE id = ?`,
 		u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsResident), boolInt(u.IsAdmin), boolInt(u.IsMCP), u.Status, u.Source,
-		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(u.UpdatedAt), searchText(u), u.ID)
+		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(u.UpdatedAt), searchText(u),
+		boolInt(u.IsOperator), u.ID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -66,6 +68,7 @@ type scanner interface{ Scan(dest ...any) error }
 type userRow struct {
 	u                     *domain.User
 	resident, admin, mcp  int
+	operator              int
 	approvedBy            sql.NullInt64
 	approvedAt, activated sql.NullString
 	createdAt, updatedAt  string
@@ -74,12 +77,13 @@ type userRow struct {
 func (r *userRow) dest() []any {
 	u := r.u
 	return []any{&u.ID, &u.Phone, &u.FirstName, &u.LastName, &u.Locale, &r.resident, &r.admin, &r.mcp, &u.Status, &u.Source,
-		&r.approvedBy, &r.approvedAt, &r.activated, &r.createdAt, &r.updatedAt}
+		&r.approvedBy, &r.approvedAt, &r.activated, &r.createdAt, &r.updatedAt, &r.operator}
 }
 
 func (r *userRow) finish() {
 	u := r.u
 	u.IsResident, u.IsAdmin, u.IsMCP = r.resident == 1, r.admin == 1, r.mcp == 1
+	u.IsOperator = r.operator == 1
 	u.ApprovedBy = intPtr(r.approvedBy)
 	u.ApprovedAt, u.ActivatedAt = parseTimePtr(r.approvedAt), parseTimePtr(r.activated)
 	u.CreatedAt, u.UpdatedAt = parseTime(r.createdAt), parseTime(r.updatedAt)
@@ -146,6 +150,13 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 	if f.IsAdmin != nil {
 		where = append(where, `is_admin = ?`)
 		args = append(args, boolInt(*f.IsAdmin))
+	}
+	if f.IsOperator != nil {
+		where = append(where, `is_operator = ?`)
+		args = append(args, boolInt(*f.IsOperator))
+	}
+	if f.Staff {
+		where = append(where, `(is_admin = 1 OR is_operator = 1)`)
 	}
 	if f.IsResident != nil {
 		where = append(where, `is_resident = ?`)

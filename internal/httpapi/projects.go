@@ -197,6 +197,8 @@ type projectDTO struct {
 	ShowContributors bool                  `json:"showContributors"`
 	ShowExpenses     bool                  `json:"showExpenses"`
 	ShowOnSite       bool                  `json:"showOnSite"`
+	ShowBalance      bool                  `json:"showBalance"`    // the project's switch
+	BalanceAllowed   bool                  `json:"balanceAllowed"` // the module's settings allow the switch
 	SitePage         string                `json:"sitePage"`
 	Polls            []projectPollDTO      `json:"polls"`
 	Stages           []projectStageDTO     `json:"stages"`
@@ -210,7 +212,8 @@ type projectDTO struct {
 	Counted *int `json:"counted"`
 	// Spent is the live expenses' total while they are on; null while off.
 	Spent *int64 `json:"spent"`
-	// Balance is collected − spent, for the Money and Project team and admins while both parts are on.
+	// Balance is collected − spent while both parts are on: for the Money and Project team and admins, and for
+	// everyone while the project shows it (Show the balance, allowed in the module's settings).
 	Balance *int64 `json:"balance,omitempty"`
 	// Progress is how far the work is (§4.3); null when only the status says it. ProgressPercent is the team's
 	// setting for a project without stages.
@@ -249,14 +252,15 @@ func coverURL(p domain.Project) *string {
 
 // toProject is a project as the viewer may see it (§6): team user ids only for admins,
 // linked polls that are drafts never.
-func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d domain.ProjectDetail) (projectDTO, error) {
+func (h handlerCtx) toProject(r *http.Request, n *namer, set domain.ProjectSettings, d domain.ProjectDetail) (projectDTO, error) {
+	currency := set.Currency
 	ctx := r.Context()
 	p, acc := d.Project, d.Access
 	out := projectDTO{ID: p.ID, Title: p.Title, Summary: p.Summary, Description: p.Description, CoverURL: coverURL(p),
 		Status: p.Status, Published: p.Published(), PublishedAt: p.PublishedAt, Scope: p.Scope, HouseIDs: ids(p.HouseIDs),
 		EntranceIDs: ids(p.EntranceIDs), PremiseTypes: premiseTypes(p.PremiseTypes), PlannedStart: p.PlannedStart,
 		PlannedEnd: p.PlannedEnd, ActualEnd: p.ActualEnd, PayWays: p.PayWays, ShowContributors: p.ShowContributors,
-		ShowExpenses: p.ShowExpenses, ShowOnSite: p.ShowOnSite, SitePage: p.SitePage, Polls: []projectPollDTO{},
+		ShowExpenses: p.ShowExpenses, ShowOnSite: p.ShowOnSite, ShowBalance: p.ShowBalance, BalanceAllowed: set.BalanceAllowed, SitePage: p.SitePage, Polls: []projectPollDTO{},
 		Stages: []projectStageDTO{}, Team: []projectMemberDTO{}, Currency: currency, MyPerms: acc.Perms,
 		ReadyToFinish: d.ReadyToFinish(), Report: projectReport(acc, p), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
 	if out.PayWays == nil || !p.CollectionOn {
@@ -272,9 +276,9 @@ func (h handlerCtx) toProject(r *http.Request, n *namer, currency string, d doma
 	m := d.Money
 	if p.ExpensesOn {
 		out.Spent = new(d.SpentTotal)
-		if p.CollectionOn && m.SeesMoney {
-			out.Balance = new(m.Totals.Collected - d.SpentTotal)
-		}
+	}
+	if b, ok := d.Balance(); ok {
+		out.Balance = &b
 	}
 	seesMoney := acc.UserID != 0 && acc.SeesMoney(p)
 	out.Can = projectCanDTO{Manage: acc.Manages(p), Edit: acc.Can(p, domain.OpProjectEdit) == nil,
@@ -376,7 +380,7 @@ func (h handlerCtx) projectDTOs(r *http.Request, list []domain.ProjectDetail) ([
 	}
 	out := make([]projectDTO, 0, len(list))
 	for _, d := range list {
-		dto, err := h.toProject(r, n, set.Currency, d)
+		dto, err := h.toProject(r, n, set, d)
 		if err != nil {
 			return nil, err
 		}
@@ -648,6 +652,7 @@ func (h handlerCtx) patchProject(w http.ResponseWriter, r *http.Request) {
 		ShowContributors *bool                 `json:"showContributors"`
 		ShowExpenses     *bool                 `json:"showExpenses"`
 		ShowOnSite       *bool                 `json:"showOnSite"`
+		ShowBalance      *bool                 `json:"showBalance"`
 		SitePage         *string               `json:"sitePage"`
 		PollIDs          *[]int64              `json:"pollIds"`
 		Collection       *stageInputDTO        `json:"collection"`
@@ -669,7 +674,7 @@ func (h handlerCtx) patchProject(w http.ResponseWriter, r *http.Request) {
 	pin := domain.ProjectInput{Title: in.Title, Summary: in.Summary, Description: in.Description, Status: in.Status, Scope: in.Scope,
 		HouseIDs: in.HouseIDs, EntranceIDs: in.EntranceIDs, PremiseTypes: in.PremiseTypes, PlannedStart: in.PlannedStart,
 		PlannedEnd: in.PlannedEnd, ActualEnd: in.ActualEnd, PayWays: in.PayWays, ShowContributors: in.ShowContributors,
-		ShowExpenses: in.ShowExpenses, ShowOnSite: in.ShowOnSite, SitePage: in.SitePage, PollIDs: in.PollIDs,
+		ShowExpenses: in.ShowExpenses, ShowOnSite: in.ShowOnSite, ShowBalance: in.ShowBalance, SitePage: in.SitePage, PollIDs: in.PollIDs,
 		CollectionOn: in.CollectionOn, ExpensesOn: in.ExpensesOn, Progress: progress, ClearProgress: clearProgress, LabelIDs: in.LabelIDs}
 	if in.Collection != nil {
 		c := in.Collection.domain()

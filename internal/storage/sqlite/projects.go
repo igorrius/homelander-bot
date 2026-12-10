@@ -16,11 +16,11 @@ var _ domain.ProjectRepo = Projects{}
 
 const projectColumns = `id, title, summary, description, cover_asset_id, status, scope, premise_types, planned_start,
 	planned_end, actual_end, pay_ways, show_contributors, show_expenses, show_on_site, site_page, published_at,
-	collection_on, expenses_on, progress, created_by, updated_by, created_at, updated_at`
+	collection_on, expenses_on, progress, show_balance, created_by, updated_by, created_at, updated_at`
 
 const projectSet = `title = ?, summary = ?, description = ?, cover_asset_id = ?, status = ?, scope = ?, premise_types = ?,
 	planned_start = ?, planned_end = ?, actual_end = ?, pay_ways = ?, show_contributors = ?, show_expenses = ?,
-	show_on_site = ?, site_page = ?, published_at = ?, collection_on = ?, expenses_on = ?, progress = ?, updated_by = ?,
+	show_on_site = ?, site_page = ?, published_at = ?, collection_on = ?, expenses_on = ?, progress = ?, show_balance = ?, updated_by = ?,
 	updated_at = ?`
 
 func nullDay(s string) any {
@@ -43,7 +43,7 @@ func scanProject(s scanner) (domain.Project, error) {
 	)
 	if err := s.Scan(&p.ID, &p.Title, &p.Summary, &p.Description, &cover, &status, &scope, &types, &start, &end, &actualEnd,
 		&ways, &p.ShowContributors, &p.ShowExpenses, &p.ShowOnSite, &p.SitePage, &published,
-		&p.CollectionOn, &p.ExpensesOn, &progress, &by1, &by2, &cr, &upd); err != nil {
+		&p.CollectionOn, &p.ExpensesOn, &progress, &p.ShowBalance, &by1, &by2, &cr, &upd); err != nil {
 		return domain.Project{}, mapErr(err)
 	}
 	if err := json.Unmarshal([]byte(types), &p.PremiseTypes); err != nil {
@@ -80,7 +80,7 @@ func projectArgs(p *domain.Project) ([]any, error) {
 	}
 	return []any{p.Title, p.Summary, p.Description, nullInt(p.CoverAssetID), string(p.Status), string(p.Scope), types,
 		nullDay(p.PlannedStart), nullDay(p.PlannedEnd), nullDay(p.ActualEnd), ways, p.ShowContributors, p.ShowExpenses,
-		p.ShowOnSite, p.SitePage, fmtTimePtr(p.PublishedAt), p.CollectionOn, p.ExpensesOn, progressArg(p.Progress), nullInt(p.UpdatedBy),
+		p.ShowOnSite, p.SitePage, fmtTimePtr(p.PublishedAt), p.CollectionOn, p.ExpensesOn, progressArg(p.Progress), p.ShowBalance, nullInt(p.UpdatedBy),
 		fmtTime(p.UpdatedAt)}, nil
 }
 

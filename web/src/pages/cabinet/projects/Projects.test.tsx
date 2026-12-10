@@ -149,6 +149,20 @@ describe('Admin projects', () => {
     expect(callsTo(calls, 'POST /admin/projects')[0].body).toEqual({ title: 'Barrier', summary: '' })
   })
 
+  it('lets an admin allow projects to show their balance', async () => {
+    const settings = { currency: 'UAH', balanceAllowed: false }
+    const { calls } = mockApi(admin({
+      'GET /admin/projects/settings': { body: settings },
+      'PUT /admin/projects/settings': { body: { ...settings, balanceAllowed: true } },
+    }))
+    const { user } = renderApp('/admin/modules/projects/settings')
+    const sw = await screen.findByRole('switch', { name: new RegExp(uk.admin.projects.balanceAllowed) })
+    expect(sw).not.toBeChecked()
+    await user.click(sw)
+    await user.click(screen.getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/projects/settings')[0]?.body).toEqual({ currency: 'UAH', balanceAllowed: true }))
+  })
+
   it('sets the team and publishes', async () => {
     const draft = project({ published: false, can: { money: false, seeMoney: false, contribute: false, manage: true, edit: true, stageStatus: true, admin: true, expenses: false, seeExpenses: false, export: false, postStatus: false, postUpdate: false },
       team: [{ userId: 3, name: 'Iryna Lead', money: false, work: false, manage: true }] })
@@ -682,6 +696,29 @@ describe('Project expenses and stage closing', () => {
     await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5')[0]?.body).toEqual({ expensesOn: true }))
     await user.click(await within(block).findByRole('switch', { name: new RegExp(uk.manage.expenses.showLines) }))
     await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5')[1]?.body).toEqual({ showExpenses: true }))
+  })
+
+  it('offers the balance switch only when the module allows it', async () => {
+    const leadCan = { ...can, manage: true, edit: true, stageStatus: true }
+    const off = closed({ can: leadCan, myPerms: { money: false, work: false, manage: true } })
+    mockApi(cabinet({ 'GET /projects/5': { body: off } }))
+    const first = renderApp('/my/projects/5/manage')
+    await screen.findByTestId('manage-expenses')
+    expect(screen.queryByTestId('show-balance')).not.toBeInTheDocument()
+    first.unmount()
+
+    const allowed = { ...off, balanceAllowed: true }
+    const { calls } = mockApi(cabinet({ 'GET /projects/5': { body: allowed }, 'PATCH /projects/5': { body: { ...allowed, showBalance: true } } }))
+    const { user } = renderApp('/my/projects/5/manage')
+    const block = await screen.findByTestId('manage-expenses')
+    await user.click(within(block).getByRole('switch', { name: new RegExp(uk.manage.expenses.showBalance) }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /projects/5')[0]?.body).toEqual({ showBalance: true }))
+  })
+
+  it('shows a resident the balance when the project shows it', async () => {
+    mockApi(cabinet({ 'GET /projects/5': { body: closed({ balanceAllowed: true, showBalance: true, balance: 50000 }) } }))
+    renderApp('/my/projects/5')
+    expect(await screen.findByTestId('spent')).toHaveTextContent(uk.projects.expenses.balance.replace(' {{amount}}', ''))
   })
 })
 

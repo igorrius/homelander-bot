@@ -152,7 +152,7 @@ func (s *QuestionnaireService) OpenFile(ctx context.Context, qid int64, name str
 	if f.QuestionnaireID != qid {
 		return QFile{}, nil, ErrNotFound
 	}
-	if !user.IsAdmin {
+	if !user.Staff() {
 		q, err := s.R.Questionnaires.Get(ctx, qid)
 		if err != nil {
 			return QFile{}, nil, err

@@ -10,7 +10,7 @@ export function project(over: Partial<Project> = {}): Project {
     status: 'execution', published: true, publishedAt: '2026-12-01T10:00:00Z', scope: 'houses', houseIds: [1], entranceIds: [], scopeText: 'House A',
     premiseTypes: ['apartment'], plannedStart: '2026-11-01', plannedEnd: '2027-01-31', actualEnd: '',
     payWays: [{ kind: 'account', recipient: 'Demo HOA', iban: 'UA213223130000026007233566001', purpose: 'Battery' }, { kind: 'cash', text: 'Emma, flat 17' }],
-    showContributors: false, showExpenses: false, showOnSite: true, sitePage: '',
+    showContributors: false, showExpenses: false, showOnSite: true, showBalance: false, balanceAllowed: false, sitePage: '',
     polls: [{ id: 7, question: 'Do we do it?', state: 'open' }],
     stages: [
       { id: 21, title: 'Battery and inverter', status: 'done', target: 1200000, collectionOpen: false, suggest: 'none', collected: 0, otherSources: [], contributed: 0 },

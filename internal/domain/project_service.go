@@ -127,6 +127,10 @@ func (s *ProjectService) audit(ctx context.Context, a Actor, action string, id i
 // ProjectSettings are the module's settings.
 type ProjectSettings struct {
 	Currency string `json:"currency"`
+	// BalanceAllowed lets a project show its balance (collected − spent) to residents, on the site and in the chats
+	// with its own "Show the balance to residents" switch (a standing community fund, say). Off by default: then
+	// only the Money and Project team and admins see a balance (owner, 2026-12-10).
+	BalanceAllowed bool `json:"balanceAllowed"`
 }
 
 // Settings returns the module's settings with their defaults filled in.
@@ -177,7 +181,7 @@ type ProjectInput struct {
 	PlannedStart, PlannedEnd, ActualEnd *string
 	PayWays                             *[]PayWay
 	ShowContributors, ShowExpenses      *bool
-	ShowOnSite                          *bool
+	ShowOnSite, ShowBalance             *bool
 	SitePage                            *string
 	PollIDs                             *[]int64
 	// LabelIDs are Announce to (§9).
@@ -296,6 +300,7 @@ func (in ProjectInput) apply(p *Project) map[string]fieldChange {
 	flag("showContributors", in.ShowContributors, &p.ShowContributors)
 	flag("showExpenses", in.ShowExpenses, &p.ShowExpenses)
 	flag("showOnSite", in.ShowOnSite, &p.ShowOnSite)
+	flag("showBalance", in.ShowBalance, &p.ShowBalance)
 	flag("collectionOn", in.CollectionOn, &p.CollectionOn)
 	flag("expensesOn", in.ExpensesOn, &p.ExpensesOn)
 	str("sitePage", in.SitePage, &p.SitePage)
@@ -491,7 +496,7 @@ func (s *ProjectService) Create(ctx context.Context, in ProjectInput, u User, a 
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return Project{}, err
 	}
-	if !u.IsAdmin {
+	if !u.Staff() {
 		return Project{}, ErrForbidden
 	}
 	now := s.Now()
@@ -534,6 +539,23 @@ type ProjectDetail struct {
 	SpentTotal int64
 	// Closing are the photos and acts of each Done stage's closing, by stage: filled by Get for signed-in viewers.
 	Closing map[int64][]ProjectFile
+	// BalancePublic: the module allows it and the project shows its balance to everyone (see BalanceShown).
+	BalancePublic bool
+}
+
+// Balance is collected − spent, and whether this viewer may see it: the Money and Project team and admins always
+// while both parts are on; everyone else only with BalancePublic.
+func (d ProjectDetail) Balance() (int64, bool) {
+	if !d.CollectionOn || !d.ExpensesOn || (!d.Money.SeesMoney && !d.BalancePublic) {
+		return 0, false
+	}
+	return d.Money.Totals.Collected - d.SpentTotal, true
+}
+
+// BalanceShown reports whether a project shows its balance to everyone: the module's settings allow it, the
+// project's switch is on and it keeps both the collection and expenses.
+func (p Project) BalanceShown(set ProjectSettings) bool {
+	return set.BalanceAllowed && p.ShowBalance && p.CollectionOn && p.ExpensesOn
 }
 
 // VisibleStages are the stages people see: none while the project has only its hidden one.
@@ -654,6 +676,13 @@ func (s *ProjectService) detail(ctx context.Context, p Project, acc ProjectAcces
 			d.SpentTotal += v
 		}
 	}
+	if p.ShowBalance && p.CollectionOn && p.ExpensesOn {
+		set, err := s.Settings(ctx)
+		if err != nil {
+			return d, err
+		}
+		d.BalancePublic = p.BalanceShown(set)
+	}
 	return d, nil
 }
 
@@ -694,7 +723,7 @@ func (s *ProjectService) List(ctx context.Context, tab string, u User, limit, of
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return nil, 0, err
 	}
-	if !u.IsResident && !u.IsAdmin {
+	if !u.IsResident && !u.Staff() {
 		return nil, 0, ErrResidentsOnly
 	}
 	yes := true
@@ -727,7 +756,7 @@ func (s *ProjectService) AdminList(ctx context.Context, tab string, u User, limi
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return nil, 0, err
 	}
-	if !u.IsAdmin {
+	if !u.Staff() {
 		return nil, 0, ErrForbidden
 	}
 	f := ProjectFilter{Limit: limit, Offset: offset}
@@ -776,7 +805,7 @@ func (s *ProjectService) ManagesAny(ctx context.Context, u User) (bool, error) {
 	if u.Status != StatusActive {
 		return false, nil
 	}
-	if u.IsAdmin {
+	if u.Staff() {
 		return true, nil
 	}
 	teams, err := s.R.Projects.TeamOf(ctx, u.ID)
@@ -863,6 +892,15 @@ func (s *ProjectService) checkParts(ctx context.Context, p Project, changed map[
 		}
 		if slices.ContainsFunc(stages, func(st ProjectStage) bool { return !st.Hidden }) {
 			v.add("progressPercent", "from_stages")
+		}
+	}
+	if c, ok := changed["showBalance"]; ok && c.To == true {
+		set, err := s.Settings(ctx)
+		if err != nil {
+			return err
+		}
+		if !set.BalanceAllowed {
+			v.add("showBalance", "balance_off")
 		}
 	}
 	return v.err()

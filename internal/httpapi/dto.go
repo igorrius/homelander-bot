@@ -43,6 +43,7 @@ type userDTO struct {
 	Locale      string         `json:"locale"`
 	IsResident  bool           `json:"isResident"`
 	IsAdmin     bool           `json:"isAdmin"`
+	IsOperator  bool           `json:"isOperator"`
 	IsMCP       *bool          `json:"isMcp,omitempty"`
 	Status      string         `json:"status,omitempty"`
 	Source      string         `json:"source,omitempty"`
@@ -51,6 +52,8 @@ type userDTO struct {
 	ApprovedAt  *time.Time     `json:"approvedAt,omitempty"`
 	ActivatedAt *time.Time     `json:"activatedAt,omitempty"`
 	Residencies []residencyDTO `json:"residencies"`
+	// ListHint is what the resident list says of a pending application: "auto" or "differs" (lists only).
+	ListHint string `json:"listHint,omitempty"`
 }
 
 type houseDTO struct {
@@ -207,7 +210,7 @@ func (n *namer) residencies(rs []domain.Residency) []residencyDTO {
 // toUser builds the public view of a user (no status details).
 func (n *namer) toUser(u domain.User, rs []domain.Residency) userDTO {
 	return userDTO{ID: u.ID, Phone: u.Phone, FirstName: u.FirstName, LastName: u.LastName, Locale: u.Locale,
-		IsResident: u.IsResident, IsAdmin: u.IsAdmin, Residencies: n.residencies(rs)}
+		IsResident: u.IsResident, IsAdmin: u.IsAdmin, IsOperator: u.IsOperator, Residencies: n.residencies(rs)}
 }
 
 // toAdminUser adds what only admins see.

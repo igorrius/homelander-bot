@@ -84,6 +84,22 @@
     "linkStay": "Stay"
   },
   "admin": {
+    "roles": {
+      "label": "Role in the admin panel",
+      "none": "No role",
+      "operator": "Operator",
+      "admin": "Admin",
+      "hint": {
+        "none": "Can't open the admin panel.",
+        "operator": "Day-to-day work: residents, property checks, chats, news, polls, penalties, projects, cars. No system settings.",
+        "admin": "Everything, including roles, modules, AI agents, service accounts, the site and backups."
+      },
+      "lockedForOperator": "Only an admin can change the accounts of admins and operators.",
+      "adminOnly": {
+        "title": "For admins only",
+        "text": "This section manages the system, so only admins open it. Ask an admin if you need a change here."
+      }
+    },
     "title": "Admin panel",
     "menu": "Menu",
     "residentPage": "Resident page",
@@ -113,7 +129,8 @@
       "privacy": "Personal data",
       "proposals": "Agents' proposals",
       "languages": "Languages",
-      "vehicles": "Vehicles"
+      "vehicles": "Vehicles",
+      "residentList": "Resident list"
     },
     "applications": {
       "title": "Applications",
@@ -122,7 +139,24 @@
       "approve": "Approve",
       "reject": "Reject",
       "rejectConfirm": "Reject the application of {{name}}?",
-      "emptyHint": "New applications appear here. Share the registration link in the community chat."
+      "emptyHint": "New applications appear here. Share the registration link in the community chat.",
+      "listPrompt": "Have phone numbers of your residents? Their applications can be approved by themselves:",
+      "approvedMany": "Applications approved: {{count}}.",
+      "selectAll": "Select all",
+      "select": "Select {{name}}",
+      "approveSelected": "Approve selected ({{count}})",
+      "listHint": {
+        "auto": "On the list",
+        "autoHint": "The phone is on the resident list: the application is approved by itself once the person shares the phone in the bot. You can also approve it now.",
+        "differs": "List: other premise",
+        "differsHint": "The phone is on the resident list, but with another premise or status. Check before approving."
+      },
+      "settings": {
+        "open": "Settings",
+        "title": "Application settings",
+        "pendingCap": "Applications that may wait at once",
+        "pendingCapHint": "When this many wait for approval, the form closes for a while (\"Too many applications are waiting right now\"). Raise it before inviting a large community. People on the resident list who confirmed their phone in Telegram are let through anyway."
+      }
     },
     "users": {
       "name": "Name",
@@ -136,6 +170,7 @@
       "house": "House",
       "status": "Status",
       "isAdmin": "Admin",
+      "role": "Role",
       "isResident": "Resident",
       "flags": "Roles",
       "telegram": "Telegram",
@@ -458,7 +493,8 @@
         "pending": "New applications",
         "awaiting": "Waiting for the bot",
         "active": "Active accounts",
-        "houses": "Houses"
+        "houses": "Houses",
+        "listWaiting": "From the list, not registered yet"
       },
       "latest": "Latest applications",
       "allApplications": "All applications",
@@ -1991,6 +2027,8 @@
       "currency": "Currency",
       "currencyHint": "A three-letter code. It only changes how amounts are shown.",
       "currencyExample": "Example: {{amount}}",
+      "balanceAllowed": "Allow projects to show their balance",
+      "balanceAllowedHint": "A project can then show residents, the site and the chats its balance (collected − spent) with its own switch under Expenses, for a standing community fund, say. Off: only the team and admins see a balance.",
       "team": {
         "title": "Team",
         "hint": "People who run the project from their cabinet. All three ticks make the project’s lead.",
@@ -2261,7 +2299,10 @@
       "actionWho": "Who may use it: {{setting}}",
       "activity": "Last calls",
       "activityEmpty": "Nobody has used the module's actions yet.",
-      "surface": { "bot": "bot", "cabinet": "cabinet" },
+      "surface": {
+        "bot": "bot",
+        "cabinet": "cabinet"
+      },
       "actionResult": {
         "ok": "done",
         "not_ok": "refused by the module",
@@ -2497,6 +2538,76 @@
         "save": "Save"
       },
       "export": "Download CSV"
+    },
+    "residentList": {
+      "title": "Resident list",
+      "hint": "Phone numbers you know belong to residents. An application whose phone the person confirmed in Telegram and whose premises the list covers is approved at once.",
+      "add": "Add a list",
+      "clear": "Delete the whole list",
+      "clearConfirm": "Delete all {{count}} rows of the list? Accounts stay as they are.",
+      "delete": "Delete the row",
+      "deleteConfirm": "Delete {{phone}} from the list? The account, if any, stays as it is.",
+      "format": "First line: the column names. Phone is required; Premise, House, Status and Note are optional. A premise is found by its number (\"478\" or \"apt 478\"); add House when two houses have the same number. Without a header line the columns are phone, premise, status, note. From Excel: select the cells and paste them here, or save as CSV.",
+      "paste": "Paste cells",
+      "pasteHint": "Phone\tPremise\tStatus\n+380 50 123 45 67\t478\towner",
+      "file": "Or a CSV file",
+      "save": "Save to the list",
+      "search": "Search",
+      "searchHint": "Whole phone number, premise or note",
+      "phone": "Phone",
+      "premise": "Premise",
+      "status": "Status",
+      "note": "Note",
+      "state": "State",
+      "anyPremise": "Any premise",
+      "anyStatus": "Any",
+      "empty": "The list is empty.",
+      "emptyHint": "Add the phone numbers of residents you know, and their applications will be approved by themselves.",
+      "noMatch": "Nothing matches.",
+      "privacy": "The people on the list have not agreed to anything yet, so numbers are shown masked and are not stored whole: you find one by typing it whole. Once a person registers, their number is in their card as usual. The list never reaches AI agents or modules.",
+      "states": {
+        "all": "All",
+        "waiting": "Not registered yet",
+        "review": "Application to review",
+        "registered": "Registered",
+        "rejected": "Rejected",
+        "disabled": "Disabled"
+      },
+      "check": {
+        "run": "Check",
+        "willAdd": "Will be added: {{count}}.",
+        "added": "Added to the list: {{count}}.",
+        "willApprove": "Waiting applications that will be approved: {{count}}.",
+        "approved": "Applications approved: {{count}}.",
+        "errors": "Lines with errors (skipped): {{count}}.",
+        "duplicates": "Repeated lines: {{count}}.",
+        "existing": "Already on the list: {{count}}.",
+        "line": "Line",
+        "why": "Why",
+        "duplicate": "The same phone and premise on an earlier line",
+        "exists": "Already on the list"
+      },
+      "reasons": {
+        "phone": {
+          "invalid": "Not a phone number"
+        },
+        "premise": {
+          "unknown": "No such premise",
+          "ambiguous": "Several premises have this number: add the House column"
+        },
+        "status": {
+          "unknown": "No such status"
+        },
+        "note": {
+          "too_long": "The note is too long (200 characters at most)"
+        }
+      },
+      "fileErrors": {
+        "no_phone": "No phone column found: name it \"Phone\" in the first line, or put the phones in the first column.",
+        "empty": "There are no lines with data.",
+        "too_many_rows": "Too many lines: at most 5000 at once.",
+        "invalid": "The text could not be read as a table."
+      }
     }
   },
   "notFound": {
@@ -2623,6 +2734,7 @@
     "has_contributions": "The stage has contributions: it cannot be deleted",
     "both": "Choose a premise or another source, not both",
     "pending": "Contributions are waiting for confirmation: confirm or reject them first",
+    "balance_off": "Showing the balance is not allowed in the Projects module’s settings",
     "from_stages": "The project has stages: progress comes from them",
     "off": "The project does not collect money: switch the collection on first",
     "has_expenses": "The stage has expenses: it cannot be deleted",
@@ -2662,6 +2774,8 @@
         "enabled": "Enabled",
         "admin_granted": "Admin rights granted",
         "admin_revoked": "Admin rights revoked",
+        "operator_granted": "Operator role granted",
+        "operator_revoked": "Operator role revoked",
         "resident_set": "Marked as resident",
         "resident_unset": "No longer a resident",
         "activated": "Activated on approval",
@@ -2963,6 +3077,13 @@
         "call_announced": "Call announced in the group",
         "lookup": "A module looked up a plate",
         "exported": "Car register downloaded"
+      },
+      "resident_list": {
+        "added": "Numbers added to the resident list",
+        "deleted": "Numbers deleted from the resident list"
+      },
+      "applications": {
+        "settings": "Application settings changed"
       }
     }
   },
@@ -3647,6 +3768,8 @@
       "switchHintOn": "On: everyone sees how much was spent. Switching it off hides the expenses again; recorded ones stay.",
       "showLines": "Show expense lines to residents",
       "showLinesHint": "Residents see each expense with its receipts in the cabinet. Off: only the total. The site never shows lines or files.",
+      "showBalance": "Show the balance to residents",
+      "showBalanceHint": "Residents, the site, the chats and the open report see collected − spent: useful for a standing community fund. Off: only the team and admins see it.",
       "add": "Add expense",
       "addTitle": "New expense",
       "editTitle": "Correct the expense",

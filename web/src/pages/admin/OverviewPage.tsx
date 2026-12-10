@@ -1,5 +1,6 @@
 import { Alert, Anchor, Badge, Card, Group, List, Loader, Progress, SimpleGrid, Stack, Text, ThemeIcon, Title, UnstyledButton } from '@mantine/core'
 import {
+  IconAddressBook,
   IconBell,
   IconBuildingCommunity,
   IconCircleCheck,
@@ -36,6 +37,7 @@ import { formatDateTime } from '../../lib/format'
 import { ApplicationList } from './ApplicationList'
 import { questionnairesPath } from './QuestionnairesAdminPage'
 import { helpUrl } from '../../lib/help'
+import { operatorMayOpen, useIsAdmin } from '../../lib/roles'
 
 const latestCount = 5
 
@@ -202,6 +204,7 @@ interface AttentionRow {
 /** Every queue that waits for an admin, one row each; the empty ones (and those of modules that are off) are left out. */
 function NeedsAttention() {
   const { t } = useTranslation()
+  const isAdmin = useIsAdmin()
   const summary = useSummary()
   const s = summary.data
   const rows: AttentionRow[] = [
@@ -212,7 +215,7 @@ function NeedsAttention() {
     { to: '/admin/modules/projects', icon: IconHammer, label: t('admin.overview.attention.contributions'), n: s?.pendingContributions },
     { to: '/admin/proposals', icon: IconRobot, label: t('admin.overview.attention.proposals'), n: s?.pendingProposals },
     { to: '/admin/modules', icon: IconPlugConnectedX, label: t('admin.overview.attention.paused'), n: s?.pausedModules },
-  ].filter((r) => (r.n ?? 0) > 0)
+  ].filter((r) => (r.n ?? 0) > 0 && (isAdmin || operatorMayOpen(r.to)))
   return (
     <Card>
       <Stack gap="sm">
@@ -282,6 +285,7 @@ function ShareStat({ to, label, done, of }: { to: string; label: string; done: n
 /** The community at a glance: people, houses, apartments with residents and confirmed ownership. */
 function CommunityNow() {
   const { t } = useTranslation()
+  const isAdmin = useIsAdmin() // the resident list is an admin's
   const s = useSummary().data
   const houses = useHouses()
   const c = useAdminCommunity().data
@@ -295,6 +299,9 @@ function CommunityNow() {
       <SimpleGrid cols={{ base: 2, md: 3, lg: 5 }}>
         <Stat to="/admin/users?status=active" icon={IconUserCheck} color="blue" label={t('admin.overview.stats.active')} value={s?.activeUsers} />
         <Stat to="/admin/users?status=awaiting_activation" icon={IconHourglass} color="yellow" label={t('admin.overview.stats.awaiting')} value={s?.awaitingActivation} />
+        {isAdmin && !!s?.residentListWaiting && (
+          <Stat to="/admin/resident-list?state=waiting" icon={IconAddressBook} color="gray" label={t('admin.overview.stats.listWaiting')} value={s.residentListWaiting} />
+        )}
         <Stat to="/admin/houses" icon={IconBuildingCommunity} color="grape" label={t('admin.overview.stats.houses')} value={houses.data?.length} />
         {!!cov?.premises && (
           <ShareStat
@@ -404,14 +411,16 @@ export function OverviewPage() {
   const site = useSite()
   const pollsOn = useModuleEnabled('polls') === true
   const questionnairesOn = useModuleEnabled('questionnaires') === true
+  // Setup, backups and personal data settings are the system's: an operator gets none of these cards.
+  const isAdmin = useIsAdmin()
   const s = summary.data
   return (
     <Stack>
       <PageHeader icon={IconLayoutDashboard} title={t('admin.overview.title')} description={t('admin.overview.hint')} />
       <LocalAddressWarning />
-      <SetupChecklist />
-      <BackupWarning />
-      {s?.privacyNoController && (
+      {isAdmin && <SetupChecklist />}
+      {isAdmin && <BackupWarning />}
+      {isAdmin && s?.privacyNoController && (
         <Alert color="yellow" variant="light" icon={<IconShieldLock size={20} />} title={t('admin.overview.privacy.title')}>
           <Stack gap="xs">
             <Text size="sm">{t('admin.overview.privacy.hint')}</Text>
@@ -421,7 +430,7 @@ export function OverviewPage() {
           </Stack>
         </Alert>
       )}
-      <ConsentRenewals />
+      {isAdmin && <ConsentRenewals />}
       <NeedsAttention />
       <CommunityNow />
       {(pollsOn || questionnairesOn) && (

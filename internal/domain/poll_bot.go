@@ -141,7 +141,7 @@ func (s *PollService) reportRows(ctx context.Context, u User, loc string, p Poll
 	if err != nil || !ok {
 		return nil, err
 	}
-	return [][]LinkButton{reportRow(s.I18n, loc, ReportPoll, p.ID, u.IsAdmin && len(p.LabelIDs) > 0)}, nil
+	return [][]LinkButton{reportRow(s.I18n, loc, ReportPoll, p.ID, u.Staff() && len(p.LabelIDs) > 0)}, nil
 }
 
 // pollCard is a poll in the bot for someone who cannot vote in it now (it ended, or the ballot is not theirs) but

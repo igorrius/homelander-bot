@@ -36,7 +36,50 @@ Their account is linked already, so approving it makes them active at once. Eith
 decision.
 
 Too many pending applications at once close the form for a while ("Too many applications are
-waiting right now"), which protects you from floods.
+waiting right now"), which protects you from floods. The limit is 200 by default; change it in
+**Applications → Settings** before you invite a large community. People on the
+[resident list](#resident-list) who confirmed their phone in Telegram are let through anyway.
+
+**Approve several at once:** tick applications (or **Select all**) and press **Approve selected**.
+
+### Resident list: approve applications by themselves {#resident-list}
+
+When you already have the phone numbers of your residents (from the management company, a meeting,
+an old chat), put them on **People → Resident list**, and their applications approve themselves.
+
+1. Press **Add a list**. Paste cells copied from Excel or Google Sheets, or pick a CSV file. The
+   first line names the columns: **Phone** (required), **Premise**, **House**, **Status** and
+   **Note** (optional, in English or Ukrainian). A premise is found by its number ("478" or
+   "apt 478"); add **House** when two houses share the number. Without a header line the columns
+   are phone, premise, status, note. Numbers may be written any way: the community's
+   phone region fills in a missing country code.
+2. Press **Check**. You see how many numbers will be added, which lines have errors (not a phone,
+   no such premise, an unknown status) and which repeat. Nothing is saved yet.
+3. Press **Save to the list**. Applications already waiting that the list covers are approved at
+   the same time.
+
+An application is approved by itself when **both** are true:
+
+- the person confirmed the phone in Telegram (applied from the bot, or shared the phone in the
+  bot later): a number typed on the site alone is never enough;
+- every premise of the application is on the list for that phone, with the same status when the
+  list names one. A line without a premise accepts any premise.
+
+Otherwise the application waits in **Applications** as usual, marked **On the list** (approved by
+itself once the person shares the phone in the bot) or **List: other premise** (check it first).
+The person gets the usual "approved" message in the bot, and the audit log has `user.approved`
+with `auto: resident_list`.
+
+The table shows each number masked (`+380 50 ••• ••67`), its premise, status, note and state:
+**Not registered yet**, **Application to review**, **Registered** (with a link to the person),
+**Rejected** or **Disabled**. The counter on **Overview** shows how many have not registered yet.
+To find a number, type it whole in the search. Delete a line, or the whole list, at any time:
+accounts stay as they are.
+
+The people on the list have not agreed to anything yet, so Homelander keeps their numbers only as
+a keyed hash (with the server's `APP_SECRET`) and a masked form: nobody can read the list back as
+numbers, and it never reaches AI agents or modules. If you change `APP_SECRET`, upload the list
+again.
 
 ### Invite a chat that already exists {#invite-a-chat}
 
@@ -69,7 +112,7 @@ QR code is for print; in a chat people tap the button. Each sending is in the **
 ## Users
 
 **Users** lists everyone, with a tab per status, a search by name, phone or premise number, and filters
-by house and role. **Add user** creates an account directly (phone, name, Resident and Admin): it
+by house and role. **Add user** creates an account directly (phone, name, Resident and, for an admin, the role): it
 starts as Awaiting activation, and the card shows a bot link to send the person.
 
 ![Users in the admin panel](/screenshots/en/admin-users-light.webp){.shot .light-only}
@@ -79,7 +122,7 @@ starts as Awaiting activation, and the card shows a bot link to send the person.
 
 | Tab | What is there |
 |---|---|
-| **Details** | Name, phone and the **Language of bot messages**. Roles: **Resident**, **Admin**, **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**. **Labels**: messages sent to these labels reach this person in the bot. |
+| **Details** | Name, phone and the **Language of bot messages**. **Resident**, **Role in the admin panel** (No role, Operator, Admin) and **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**. **Labels**: messages sent to these labels reach this person in the bot. |
 | **Premises** | **Add premise** (found by its number, any type; and the residency status), change or remove. A premise links to its card. |
 | **Messengers** | The linked Telegram account and **Unlink** (the person goes back to Awaiting activation). **Connected agents** with their [permissions](../mcp.md#permissions) and **Revoke**, and how to connect an AI agent. |
 | **History** | The person's recent actions from the audit log. |
@@ -92,8 +135,49 @@ The phone cannot change while Telegram is linked: unlink first.
 | Role | What it gives |
 |---|---|
 | **Resident** | Reads data and pages meant for residents. Applicants get it automatically. Without it a person can still open the cabinet but sees no residents-only content, and their premises are ignored. |
-| **Admin** | The whole admin panel. Admins can grant and remove admin, approve, reject and disable people. |
+| **Operator** | The day-to-day work in the admin panel, without the system (see below). |
+| **Admin** | The whole admin panel, including the system. Only admins give and take roles. |
 | **MCP (AI agent)** | Lets an admin connect an AI agent. Has no effect without Admin. Turning it or Admin off disconnects that person's agents. See [AI agents](../mcp.md). |
+
+A person has one panel role at a time: none, **Operator** or **Admin**. Pick it on the user card
+under **Role in the admin panel**.
+
+### Admins and operators {#operators}
+
+Give the people who look after residents every day the **Operator** role, and keep **Admin** for the
+one or two people who run the system. If an operator's Telegram is ever taken over, the system stays
+safe: an operator cannot hand out roles, connect AI agents, create service accounts, install modules
+or download a backup.
+
+| | Operator | Admin |
+|---|:-:|:-:|
+| Overview, applications, users: approve, reject, add, edit, disable, residencies, labels on a person | ✓ | ✓ |
+| Property checks (ownership, powers of attorney, documents) | ✓ | ✓ |
+| Chats (accept, mute, leave, labels of a chat), news feed, polls, questionnaires, pages | ✓ | ✓ |
+| Penalties and appeals, projects (not deleting one), cars and "call the owner" | ✓ | ✓ |
+| Reports of polls, projects and the community | ✓ | ✓ |
+| Roles of other people, MCP (AI agents), service accounts | | ✓ |
+| Modules, agents' proposals, data, site, languages, residency statuses, houses and the housing stock | | ✓ |
+| Labels, notifications, personal data settings, backups, audit log, metrics | | ✓ |
+| Settings of the news feed, penalties, projects, pages and cars; deleting a project | | ✓ |
+| Bulk exports (the property archive, premises and cars CSV) | | ✓ |
+
+- An operator does not change, disable or unlink admins and other operators: their cards are read-only
+  for an operator.
+- The sections an operator cannot use are hidden from their menu; opening one by its address says it
+  is for admins only.
+- Operators get the work notices admins get: appeals against penalties, contributions waiting for
+  confirmation, cars' escalations. Notices about the system (a paused module, a module's actions
+  failing) go to admins only.
+- Everyone who was an admin before operators existed is still an admin; the first admin always stays one,
+  and the last active admin cannot be made an operator.
+
+### Alerts about access {#access-alerts}
+
+Every admin gets a private message from the bot when someone is made an admin or an operator, when
+MCP is turned on for someone, when an AI agent is connected, and when a service account is created or
+gets a new token. The message says who did it. If you did not expect it, open the **Audit log** and
+disable the account on the person's card: that signs them out at once and disconnects their agents.
 
 ## Service accounts and API tokens {#service-accounts}
 

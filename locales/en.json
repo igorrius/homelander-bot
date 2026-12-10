@@ -155,6 +155,16 @@
       "cooldown": "⏱ {{.Action}}: please wait {{.Wait}} s before trying again.",
       "limited": "⏱ Too many tries. Please try again in a minute.",
       "failed": "⚠️ {{.Action}} didn't work. Please try again later."
+    },
+    "access": {
+      "system": "the system",
+      "footer": "If you didn't expect this, check the Audit log in the admin panel and switch the account off on the person's card.",
+      "adminGranted": "🔐 {{.By}} made {{.Subject}} an admin.",
+      "operatorGranted": "🔐 {{.By}} made {{.Subject}} an operator.",
+      "mcpGranted": "🔐 {{.By}} turned on AI agents (MCP) for {{.Subject}}.",
+      "mcpConnected": "🔐 An AI agent was connected: {{.Subject}}.",
+      "serviceCreated": "🔐 {{.By}} created the service account «{{.Subject}}».",
+      "serviceToken": "🔐 {{.By}} issued a new token for the service account «{{.Subject}}»."
     }
   },
   "notify": {
@@ -239,6 +249,7 @@
           "other": "Contributed: {{.N}} of {{.Count}} premises"
         },
         "spent": "Spent {{.Spent}}",
+        "balance": "Balance {{.Balance}}",
         "howToPay": "How to pay: {{.Ways}}",
         "contribute": "💰 I contributed",
         "more": "More",
@@ -771,6 +782,7 @@
       "workDone": "Done",
       "doneOn": "Done {{.Date}}",
       "spent": "Spent",
+      "balance": "Balance",
       "expenses": "Expenses",
       "col": {
         "premise": "Premise",

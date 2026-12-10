@@ -14,6 +14,7 @@ import { PenaltiesSettings } from './PenaltiesSettings'
 import { PenaltyAppeals } from './PenaltyAppeals'
 import { PenaltyPager } from './PenaltyPager'
 import { PenaltyTable } from './PenaltyTable'
+import { useIsAdmin } from '../../lib/roles'
 
 type Tab = 'active' | 'history' | 'appeals' | 'settings'
 
@@ -93,7 +94,8 @@ export function PenaltiesPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const raw = params.get('tab')
-  const tab: Tab = tabs.find((x) => x === raw) ?? 'active'
+  const isAdmin = useIsAdmin() // the module's settings are an admin's
+  const tab: Tab = tabs.find((x) => x === raw && (isAdmin || x !== 'settings')) ?? 'active'
   const on = useModuleEnabled('penalties') === true
   return (
     <Stack>
@@ -109,7 +111,7 @@ export function PenaltiesPage() {
             <Tabs.Tab value="active" leftSection={<IconGavel size={16} />}><ActiveLabel /></Tabs.Tab>
             <Tabs.Tab value="history" leftSection={<IconHistory size={16} />}>{t('admin.penalties.tabs.history')}</Tabs.Tab>
             <Tabs.Tab value="appeals" leftSection={<IconMessageReport size={16} />}><AppealsLabel /></Tabs.Tab>
-            <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.penalties.settings.tab')}</Tabs.Tab>
+            {isAdmin && <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.penalties.settings.tab')}</Tabs.Tab>}
           </Tabs.List>
           <Tabs.Panel value="active">
             <ListTab active />

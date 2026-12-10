@@ -752,7 +752,7 @@ func (s *ProjectService) confirmable(ctx context.Context, u User) ([]int64, erro
 	if u.Status != StatusActive {
 		return ids, nil
 	}
-	if u.IsAdmin {
+	if u.Staff() {
 		all, _, err := s.R.Projects.List(ctx, ProjectFilter{})
 		if err != nil {
 			return nil, err
@@ -797,7 +797,7 @@ func (s *ProjectService) CanConfirm(ctx context.Context, u User) (bool, error) {
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return false, err
 	}
-	if u.Status == StatusActive && u.IsAdmin {
+	if u.Status == StatusActive && u.Staff() {
 		return true, nil
 	}
 	ids, err := s.confirmable(ctx, u)

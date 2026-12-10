@@ -241,6 +241,10 @@ export interface Project {
   showContributors: boolean
   showExpenses: boolean
   showOnSite: boolean
+  /** Show the balance to residents, the site and the chats; takes effect only while balanceAllowed. */
+  showBalance: boolean
+  /** The module's settings allow projects to show their balance. */
+  balanceAllowed: boolean
   sitePage: string
   polls: { id: number; question: string; state: string }[]
   stages: ProjectStage[]
@@ -258,7 +262,8 @@ export interface Project {
   counted: number | null
   /** Spent on expenses; null while they are off. */
   spent: number | null
-  /** Collected − spent: for the Money and Project team and admins while both parts are on. */
+  /** Collected − spent while both parts are on: for the Money and Project team and admins, and for everyone while
+   * the project shows it (showBalance, allowed in the module's settings). */
   balance?: number
   /** How far the work is; null when only the status says it. */
   progress: WorkProgress | null
@@ -323,6 +328,7 @@ export interface ProjectInput {
   showContributors?: boolean
   showExpenses?: boolean
   showOnSite?: boolean
+  showBalance?: boolean
   sitePage?: string
   pollIds?: number[]
   collection?: StageInput
@@ -454,14 +460,20 @@ export function useProjectAdminAction(id: number) {
   })
 }
 
+/** The projects module's settings. balanceAllowed: projects may show their balance to residents (off by default). */
+export interface ProjectSettings {
+  currency: string
+  balanceAllowed: boolean
+}
+
 export function useProjectSettings() {
-  return useQuery({ queryKey: qkProjects.settings, queryFn: () => api<{ currency: string }>('/admin/projects/settings') })
+  return useQuery({ queryKey: qkProjects.settings, queryFn: () => api<ProjectSettings>('/admin/projects/settings') })
 }
 
 export function useSaveProjectSettings() {
   const qc = useQueryClient()
-  return useMutation<{ currency: string }, ApiError, { currency: string }>({
-    mutationFn: (body) => api<{ currency: string }>('/admin/projects/settings', json('PUT', body)),
+  return useMutation<ProjectSettings, ApiError, ProjectSettings>({
+    mutationFn: (body) => api<ProjectSettings>('/admin/projects/settings', json('PUT', body)),
     onSuccess: (s) => {
       qc.setQueryData(qkProjects.settings, s)
       changed(qc, 'admin')

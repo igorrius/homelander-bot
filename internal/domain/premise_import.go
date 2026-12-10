@@ -151,7 +151,8 @@ func parseInt(s string) (int, bool) {
 }
 
 // readCSV turns the bytes into text (UTF-8, falling back to windows-1251) and
-// a reader with the separator the header line uses.
+// a reader with the separator the first line uses: a comma, a semicolon or a
+// tab (cells copied from a spreadsheet).
 func readCSV(data []byte) *csv.Reader {
 	data = bytes.TrimPrefix(data, []byte("\ufeff"))
 	if !utf8.Valid(data) {
@@ -161,10 +162,15 @@ func readCSV(data []byte) *csv.Reader {
 	}
 	first, _, _ := bytes.Cut(data, []byte("\n"))
 	r := csv.NewReader(bytes.NewReader(data))
-	if bytes.Count(first, []byte(";")) > bytes.Count(first, []byte(",")) {
+	semi, comma, tab := bytes.Count(first, []byte(";")), bytes.Count(first, []byte(",")), bytes.Count(first, []byte("\t"))
+	switch {
+	case tab > semi && tab > comma: // cells copied from a spreadsheet
+		r.Comma = '\t'
+	case semi > comma:
 		r.Comma = ';'
 	}
-	r.LazyQuotes, r.FieldsPerRecord, r.TrimLeadingSpace = true, -1, true
+	// Leading spaces are trimmed, but not with tabs: that would swallow the empty cells between them.
+	r.LazyQuotes, r.FieldsPerRecord, r.TrimLeadingSpace = true, -1, r.Comma != '\t'
 	return r
 }
 
