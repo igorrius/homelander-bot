@@ -266,6 +266,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		I18n: tr, BootstrapPhone: cfg.BootstrapAdminPhone, CodeTTL: codeTTL, MaxAttempts: maxCodeAttempts,
 		IdleTTL: cfg.SessionIdleTTL, MaxTTL: cfg.SessionMaxTTL, Log: log,
 		PublicURL: cfg.PublicURL.String(), TokenTTL: registrationTokenTTL, Events: moduleRuntime.OnCoreEvent,
+		AutoApprove: users.AutoApproveLinked,
 		OnActivated: func(ctx context.Context, u domain.User) error {
 			_, err := privacySvc.AskInBot(ctx, u.ID, domain.PurposeAccount)
 			return err

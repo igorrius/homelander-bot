@@ -64,6 +64,7 @@ const PagePreviewPage = lazy(() => import('./pages/admin/PagePreviewPage').then(
 const StatusesPage = lazy(() => import('./pages/admin/StatusesPage').then((m) => ({ default: m.StatusesPage })))
 const UserCardPage = lazy(() => import('./pages/admin/UserCardPage').then((m) => ({ default: m.UserCardPage })))
 const UsersPage = lazy(() => import('./pages/admin/UsersPage').then((m) => ({ default: m.UsersPage })))
+const ResidentListPage = lazy(() => import('./pages/admin/ResidentListPage').then((m) => ({ default: m.ResidentListPage })))
 const PollPage = lazy(() => import('./pages/admin/PollPage').then((m) => ({ default: m.PollPage })))
 const PollsAdminPage = lazy(() => import('./pages/admin/PollsAdminPage').then((m) => ({ default: m.PollsAdminPage })))
 const QuestionnairePage = lazy(() => import('./pages/admin/QuestionnairePage').then((m) => ({ default: m.QuestionnairePage })))
@@ -121,6 +122,7 @@ export default function App() {
           <Route index element={<OverviewPage />} />
           <Route path="applications" element={<ApplicationsPage />} />
           <Route path="users" element={<UsersPage />} />
+          <Route path="resident-list" element={<ResidentListPage />} />
           <Route path="users/:id" element={<UserCardPage />} />
           <Route path="houses" element={<HousesPage />} />
           <Route path="houses/:id" element={<HousePage />} />
