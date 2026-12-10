@@ -574,11 +574,14 @@ export function useWithdraw(id: number) {
 
 export type ContributionFilter = 'all' | 'pending' | 'confirmed' | 'rejected' | 'cancelled'
 
-export function useContributions(id: number, state: ContributionFilter, enabled = true) {
+/** How many contributions one page of the list shows. */
+export const contributionsPageSize = 50
+
+export function useContributions(id: number, state: ContributionFilter, page = 1, enabled = true) {
   const place = useProjectsPlace()
   return useQuery({
-    queryKey: qkProjects.contributions(place, id, state),
-    queryFn: () => api<Page<Contribution>>(`${apiBase(place)}/${id}/contributions?pageSize=200${state === 'all' ? '' : `&state=${state}`}`),
+    queryKey: [...qkProjects.contributions(place, id, state), page] as const,
+    queryFn: () => api<Page<Contribution>>(`${apiBase(place)}/${id}/contributions?pageSize=${contributionsPageSize}&page=${page}${state === 'all' ? '' : `&state=${state}`}`),
     enabled,
     placeholderData: keepPreviousData,
   })

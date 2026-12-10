@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Card, Drawer, Group, Image, Progress, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Drawer, Group, Image, Pagination, Progress, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text } from '@mantine/core'
 import { IconDownload, IconFile, IconFileSpreadsheet, IconPhoto } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -15,8 +15,37 @@ const stateColor: Record<QRowState, string> = { none: 'gray', draft: 'yellow', s
 
 const fmt = (n: number, lang: string) => n.toLocaleString(lang, { maximumFractionDigits: 2 })
 
-/** One question's summary: bars for choices, average for numbers, a list of texts. */
-function SummaryCard({ s }: { s: QSummary }) {
+/** How many units one page of the responses table shows. */
+const rowsPerPage = 50
+
+/** How many texts a summary card lists before "Show all". */
+const shortList = 5
+
+/** Phones and e-mails are contacts, not answers to read through: the summary counts them, the table lists them. */
+const contactTypes = new Set<QQuestion['type']>(['phone', 'email'])
+
+/** A summary's texts: the first few, then all of them in a scrolling box on demand. */
+function TextList({ texts }: { texts: string[] }) {
+  const { t } = useTranslation()
+  const [all, setAll] = useState(false)
+  if (texts.length === 0) return null
+  const shown = all ? texts : texts.slice(0, shortList)
+  return (
+    <Stack gap={4}>
+      <Stack gap={4} mah={all ? 320 : undefined} style={all ? { overflowY: 'auto' } : undefined}>
+        {shown.map((x, i) => <Text key={i} size="sm" lineClamp={all ? undefined : 3} style={{ whiteSpace: 'pre-wrap' }}>• {x}</Text>)}
+      </Stack>
+      {texts.length > shortList && (
+        <Anchor component="button" type="button" size="sm" onClick={() => setAll(!all)}>
+          {all ? t('questionnaire.results.showLess') : t('questionnaire.results.showAll', { count: texts.length })}
+        </Anchor>
+      )}
+    </Stack>
+  )
+}
+
+/** One question's summary: bars for choices, average for numbers, a few texts; contacts only as a count. */
+function SummaryCard({ s, onShowResponses }: { s: QSummary; onShowResponses?: () => void }) {
   const { t, i18n } = useTranslation()
   const optionText = (o: QSummary['options'][number]) =>
     o.id === 'other' ? t('questionnaire.fill.other') : s.type === 'yes_no' ? t(`questionnaire.fill.${o.id}`) : o.text
@@ -42,23 +71,23 @@ function SummaryCard({ s }: { s: QSummary }) {
         )}
         {s.type === 'files' && <Text size="sm">{t('questionnaire.results.files', { count: s.files })}</Text>}
         {s.type === 'consent' && <Text size="sm">{t('questionnaire.results.checked', { count: s.checked })}</Text>}
-        {[...s.texts, ...s.otherTexts].length > 0 && (
-          <Stack gap={4} mah={220} style={{ overflowY: 'auto' }}>
-            {[...s.texts, ...s.otherTexts].map((x, i) => <Text key={i} size="sm" style={{ whiteSpace: 'pre-wrap' }}>• {x}</Text>)}
-          </Stack>
-        )}
+        {contactTypes.has(s.type) ? (
+          s.texts.length > 0 && onShowResponses && (
+            <Anchor component="button" type="button" size="sm" onClick={onShowResponses}>{t('questionnaire.results.contactsInTable')}</Anchor>
+          )
+        ) : <TextList texts={[...s.texts, ...s.otherTexts]} />}
       </Stack>
     </Card>
   )
 }
 
 /** The summary of every question. */
-export function QuestionnaireSummary({ summary }: { summary: QSummary[] }) {
+export function QuestionnaireSummary({ summary, onShowResponses }: { summary: QSummary[]; onShowResponses?: () => void }) {
   const { t } = useTranslation()
   if (summary.length === 0) return <Text c="dimmed">{t('questionnaire.results.noQuestions')}</Text>
   return (
     <SimpleGrid cols={{ base: 1, md: 2 }}>
-      {summary.map((s) => <SummaryCard key={s.id} s={s} />)}
+      {summary.map((s) => <SummaryCard key={s.id} s={s} onShowResponses={onShowResponses} />)}
     </SimpleGrid>
   )
 }
@@ -142,13 +171,17 @@ export function QuestionnaireResults({ q }: { q: AdminQuestionnaire }) {
   const [state, setState] = useState<string | null>(null)
   const [entrance, setEntrance] = useState<string | null>(null)
   const [open, setOpen] = useState<QResultRow | null>(null)
+  const [page, setPage] = useState(1)
   if (results.isPending) return <Skeleton h={200} radius="md" />
   if (results.isError) return <Alert color="red">{errorText(t, results.error)}</Alert>
   const r = results.data
   const entrances = [...new Set(r.rows.filter((x) => x.entranceNumber || x.entranceName).map((x) => `${x.houseName}|${x.entranceNumber}|${x.entranceName}`))]
   const entranceOf = (x: QResultRow) => `${x.houseName}|${x.entranceNumber}|${x.entranceName}`
   const rows = r.rows.filter((x) => (!state || x.state === state) && (!entrance || entranceOf(x) === entrance))
+  const pages = Math.ceil(rows.length / rowsPerPage)
+  const shown = rows.slice((Math.min(page, Math.max(pages, 1)) - 1) * rowsPerPage, Math.min(page, Math.max(pages, 1)) * rowsPerPage)
   const lang = i18n.language.startsWith('uk') ? 'uk' : 'en'
+  const contacts = q.schema.pages.flatMap((p) => p.questions).filter((x) => contactTypes.has(x.type))
   return (
     <Stack>
       <Group justify="space-between" gap="sm">
@@ -164,13 +197,13 @@ export function QuestionnaireResults({ q }: { q: AdminQuestionnaire }) {
           )}
         </Group>
       </Group>
-      {view === 'summary' ? <QuestionnaireSummary summary={r.summary} /> : (
+      {view === 'summary' ? <QuestionnaireSummary summary={r.summary} onShowResponses={() => setView('responses')} /> : (
         <Stack>
           <Group gap="sm">
-            <Select placeholder={t('questionnaire.results.allStates')} clearable value={state} onChange={setState} w={200}
+            <Select placeholder={t('questionnaire.results.allStates')} clearable value={state} onChange={(v) => { setState(v); setPage(1) }} w={200}
               data={(['submitted', 'draft', 'none'] as const).map((s) => ({ value: s, label: t(`questionnaire.results.state.${s}`) }))} />
             {entrances.length > 1 && (
-              <Select placeholder={t('questionnaire.results.allEntrances')} clearable value={entrance} onChange={setEntrance} w={220}
+              <Select placeholder={t('questionnaire.results.allEntrances')} clearable value={entrance} onChange={(v) => { setEntrance(v); setPage(1) }} w={220}
                 data={entrances.map((e) => {
                   const [house, num, name] = e.split('|')
                   return { value: e, label: [house, entranceLabel(t, { number: Number(num), name: name ?? '' }, true)].filter(Boolean).join(', ') }
@@ -184,12 +217,13 @@ export function QuestionnaireResults({ q }: { q: AdminQuestionnaire }) {
                   <Table.Tr>
                     <Table.Th>{t('questionnaire.results.unit')}</Table.Th>
                     <Table.Th>{t('questionnaire.results.where')}</Table.Th>
+                    {contacts.map((c) => <Table.Th key={c.id}>{c.title || c.id}</Table.Th>)}
                     <Table.Th>{t('questionnaire.results.stateTitle')}</Table.Th>
                     <Table.Th>{t('questionnaire.results.by')}</Table.Th>
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
-                  {rows.map((x) => (
+                  {shown.map((x) => (
                     <Table.Tr key={x.unit} style={{ cursor: x.state === 'none' ? undefined : 'pointer' }} data-testid={`row-${x.unit}`}
                       onClick={() => x.state !== 'none' && setOpen(x)}>
                       <Table.Td>{label(x)}{!x.inAudience && <Text span size="xs" c="dimmed"> · {t('questionnaire.results.left')}</Text>}</Table.Td>
@@ -197,6 +231,15 @@ export function QuestionnaireResults({ q }: { q: AdminQuestionnaire }) {
                         <Text size="sm">{[x.entranceNumber || x.entranceName ? entranceLabel(t, { number: x.entranceNumber, name: x.entranceName }, true) : '',
                           x.floor !== null ? t('cabinet.questionnaires.floor', { n: x.floor }) : ''].filter(Boolean).join(', ')}</Text>
                       </Table.Td>
+                      {contacts.map((c) => {
+                        const v = x.answers[c.id]?.text
+                        return (
+                          <Table.Td key={c.id} onClick={(e) => v && e.stopPropagation()}>
+                            {v ? <Anchor size="sm" href={`${c.type === 'phone' ? 'tel' : 'mailto'}:${v}`} style={{ whiteSpace: 'nowrap' }}>{v}</Anchor>
+                              : <Text size="sm" c="dimmed">—</Text>}
+                          </Table.Td>
+                        )
+                      })}
                       <Table.Td><Badge color={stateColor[x.state]} variant="light">{t(`questionnaire.results.state.${x.state}`)}</Badge></Table.Td>
                       <Table.Td>
                         <Text size="sm">{x.byName}</Text>
@@ -208,6 +251,7 @@ export function QuestionnaireResults({ q }: { q: AdminQuestionnaire }) {
               </Table>
             </Table.ScrollContainer>
           )}
+          {pages > 1 && <Pagination size="sm" total={pages} value={Math.min(page, pages)} onChange={setPage} data-testid="responses-pages" />}
         </Stack>
       )}
       <ResponseDrawer q={q} row={open} onClose={() => setOpen(null)} />

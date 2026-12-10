@@ -132,6 +132,41 @@ describe('Questionnaires in the admin panel', () => {
     // The conditional page was not shown to this flat.
     expect(within(drawer).queryByText('Covered them yourself?')).not.toBeInTheDocument()
   })
+  it('keeps the summary short: phones go to the table, long text lists fold', async () => {
+    const row = { unit: 'p3', premiseId: 3, houseName: '1', number: '3', type: 'apartment', entranceNumber: 2, entranceName: '', floor: 1,
+      personName: '', state: 'submitted', answers: { q1: { choices: ['no'] }, q2: { text: '+380501234567' } }, byName: 'Olena K', via: 'cabinet',
+      updatedAt: '2026-12-07T10:00:00Z', submittedAt: '2026-12-07T10:00:00Z', files: [], inAudience: true }
+    const base = { options: [], otherTexts: [], avg: null, min: null, max: null, files: 0, checked: 0, shown: 7, answered: 7 }
+    const texts = ['one', 'two', 'three', 'four', 'five', 'six', 'seven']
+    const results = { audience: 1, submitted: 1, drafts: 0, rows: [row], summary: [
+      { ...base, id: 'q2', title: 'Contact phone', type: 'phone', texts: ['+380501234567'] },
+      { ...base, id: 'q9', title: 'Comment', type: 'short_text', texts },
+    ] }
+    mockApi({ ...routes, 'GET /admin/questionnaires/7': { body: questionnaire({ state: 'open' }) }, 'GET /admin/questionnaires/7/results': { body: results } })
+    const { user } = renderApp('/admin/modules/questionnaires/7')
+    const comments = await screen.findByTestId('summary-q9')
+    expect(within(comments).getByText('• five')).toBeInTheDocument()
+    expect(within(comments).queryByText('• six')).not.toBeInTheDocument()
+    await user.click(within(comments).getByRole('button', { name: 'Показати всі (7)' }))
+    expect(within(comments).getByText('• seven')).toBeInTheDocument()
+    const phones = screen.getByTestId('summary-q2')
+    expect(within(phones).queryByText(/\+380501234567/)).not.toBeInTheDocument()
+    await user.click(within(phones).getByRole('button', { name: uk.questionnaire.results.contactsInTable }))
+    expect(within(screen.getByTestId('row-p3')).getByRole('link', { name: '+380501234567' })).toHaveAttribute('href', 'tel:+380501234567')
+  })
+  it('pages through a long table of responses', async () => {
+    const row = (n: number) => ({ unit: `p${n}`, premiseId: n, houseName: '1', number: String(n), type: 'apartment', entranceNumber: 1, entranceName: '', floor: 1,
+      personName: '', state: 'none', answers: {}, byName: '', via: '', updatedAt: null, submittedAt: null, files: [], inAudience: true })
+    const results = { audience: 120, submitted: 0, drafts: 0, rows: Array.from({ length: 120 }, (_, i) => row(i + 1)), summary: [] }
+    mockApi({ ...routes, 'GET /admin/questionnaires/7': { body: questionnaire({ state: 'open' }) }, 'GET /admin/questionnaires/7/results': { body: results } })
+    const { user } = renderApp('/admin/modules/questionnaires/7')
+    await user.click(await screen.findByText(/Відповіді \(120\)/))
+    expect(screen.getByTestId('row-p50')).toBeInTheDocument()
+    expect(screen.queryByTestId('row-p51')).not.toBeInTheDocument()
+    await user.click(within(screen.getByTestId('responses-pages')).getByRole('button', { name: '3' }))
+    expect(screen.getByTestId('row-p120')).toBeInTheDocument()
+    expect(screen.queryByTestId('row-p1')).not.toBeInTheDocument()
+  })
   it('reminds those who have not answered', async () => {
     const empty = { audience: 0, submitted: 0, drafts: 0, rows: [], summary: [] }
     const { calls } = mockApi({ ...routes, 'GET /admin/questionnaires/7': { body: questionnaire({ state: 'open' }) },

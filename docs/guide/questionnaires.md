@@ -24,7 +24,7 @@ default; turn it off in **Settings → Modules**.
 | **Short answer**, **Paragraph** | Types a line or a longer text. |
 | **Number** | Types a number within an optional minimum and maximum, with a unit (m², pcs). |
 | **Scale** | Picks a whole number, 1 to 5 by default (up to 10), with labels at both ends. |
-| **Date**, **Phone**, **E-mail** | Typed and checked; phones are stored in one format. |
+| **Date**, **Phone**, **E-mail** | Typed and checked; phones are stored in one format. A phone question starts filled with the person's own phone from their account, which they can change. |
 | **Photos and files** | Attaches photos or PDF files (up to 10). |
 | **Premise** | Nothing: it shows the premise the answer is about — number, entrance, floor — from the [housing stock](stock.md), so you never ask for them. |
 | **Consent checkbox** | Ticks a box, for example "I agree to an inspection". |
@@ -101,9 +101,10 @@ The **Answers** tab of a published questionnaire has two views.
 
 - **Summary**: for each question, how many answered of those it was shown to (a question hidden by a
   condition is not counted as unanswered), bars with counts and percentages for choices, the average,
-  lowest and highest number, and the texts people wrote.
+  lowest and highest number, and the first five texts people wrote (**Show all** lists the rest). Phones
+  and e-mails are only counted here: they are in the Responses table and the downloads.
 - **Responses**: a row per premise or person, also those who haven't answered, with its state (sent,
-  draft, no answer), who answered and when. Filter by state or entrance; a row opens the whole
+  draft, no answer), a column per phone or e-mail question, who answered and when, 50 rows a page. Filter by state or entrance; a row opens the whole
   response with its photos. A response of someone who moved out stays, marked as no longer in the
   audience.
 

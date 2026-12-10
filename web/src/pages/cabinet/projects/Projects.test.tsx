@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Project } from '../../../api/projects'
 import { i18n } from '../../../i18n'
 import uk from '../../../locales/uk.json'
-import { callsTo, mockApi } from '../../../test/api'
+import { callsTo, mockApi, type MockRequest } from '../../../test/api'
 import { adminRoutes, publicRoutes, residentRoutes, site } from '../../../test/fixtures'
 import { framedPage } from '../../../test/frame'
 import { currentLocation, renderApp } from '../../../test/render'
@@ -182,6 +182,25 @@ describe('Admin projects', () => {
     expect(screen.queryByTestId('manage-in-cabinet')).not.toBeInTheDocument()
   })
 
+  it('pages through a long list of contributions instead of cutting it off', async () => {
+    const live = project({ can: full, totals: { target: 2500000, collected: 0, otherSources: 0, others: [], contributed: 0, pending: { amount: 0, count: 0 } } })
+    const row = (id: number) => ({ id, stageId: 22, premise: null, otherName: `Donor ${id}`, amount: 100, day: '2026-12-02', way: 'other', note: '', state: 'confirmed',
+      reason: '', origin: 'team', createdBy: 'Adam Admin', confirmedBy: '', updatedBy: '', createdAt: '2026-12-02T10:00:00Z', decidedAt: null, updatedAt: '2026-12-02T10:00:00Z' })
+    const { calls } = mockApi(admin({
+      'GET /admin/projects/5': { body: live },
+      'GET /admin/projects/5/expenses': { body: { items: [], full: true } },
+      'GET /admin/projects/5/contributions': (req: MockRequest) => {
+        const page = Number(req.query.get('page') ?? '1')
+        return { body: { items: [row(page * 1000)], total: 120 } }
+      },
+    }))
+    const { user } = renderApp('/admin/modules/projects/5')
+    const pages = await screen.findByTestId('contributions-pages')
+    expect(await screen.findByText(/Donor 1000/)).toBeInTheDocument()
+    await user.click(within(pages).getByRole('button', { name: '3' }))
+    expect(await screen.findByText(/Donor 3000/)).toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/projects/5/contributions').at(-1)?.query.get('pageSize')).toBe('50')
+  }, 20000)
   it('manages everything about the project in the admin panel, through the admin API', async () => {
     // The admin is not in the team (myPerms all false) and still runs the whole project (owner, 2026-12-03).
     const live = project({ can: full, team: [{ userId: 3, name: 'Iryna Lead', money: false, work: true, manage: false }],

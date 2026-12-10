@@ -1,11 +1,11 @@
-import { ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Modal, NumberInput, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Text, Textarea, TextInput, Timeline, Title } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Modal, NumberInput, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Text, Textarea, TextInput, Timeline, Title } from '@mantine/core'
 import { IconCheck, IconDownload, IconHistory, IconPencil, IconPlus, IconX } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import {
-  csvUrl, manageLink, payWayKinds, searchProjectPremises, useContributionHistory, useContributions, useDecide, useEditContribution, useProjectsPlace, useQueue,
+  contributionsPageSize, csvUrl, manageLink, payWayKinds, searchProjectPremises, useContributionHistory, useContributions, useDecide, useEditContribution, useProjectsPlace, useQueue,
   useRecordContribution, type Contribution, type ContributionFilter, type Decision, type PayWayKind, type Project, type QueueItem,
 } from '../../api/projects'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -201,7 +201,8 @@ export function ContributionsBlock({ p }: { p: Project }) {
   const { t, i18n } = useTranslation()
   const place = useProjectsPlace()
   const [filter, setFilter] = useState<ContributionFilter>(p.totals?.pending && p.totals.pending.count > 0 ? 'pending' : 'all')
-  const list = useContributions(p.id, filter)
+  const [page, setPage] = useState(1)
+  const list = useContributions(p.id, filter, page)
   const d = useDecisions()
   const [recording, setRecording] = useState<Contribution | 'new' | null>(null)
   const [history, setHistory] = useState<number | null>(null)
@@ -223,7 +224,7 @@ export function ContributionsBlock({ p }: { p: Project }) {
         {ts?.perPremise ? <Text size="sm" c="dimmed">{t('projects.money.perPremise', { amount: formatMoney(ts.perPremise, p.currency, i18n.language) })}</Text> : null}
         {ts && ts.areaMissing > 0 && <Alert color="yellow" data-testid="area-missing">{t('manage.contributions.areaMissing', { n: ts.areaMissing })}</Alert>}
         <Group justify="space-between" gap="sm">
-          <SegmentedControl size="xs" value={filter} onChange={(v) => setFilter(v as ContributionFilter)}
+          <SegmentedControl size="xs" value={filter} onChange={(v) => { setFilter(v as ContributionFilter); setPage(1) }}
             data={(['pending', 'confirmed', 'all'] as const).map((f) => ({ value: f, label: t(`manage.contributions.filter.${f}`) }))} />
           <Group gap="xs">
             {p.can.export && (
@@ -244,6 +245,9 @@ export function ContributionsBlock({ p }: { p: Project }) {
           : list.data.items.map((c) => (
             <ContributionRow key={c.id} p={p} c={c} d={d} onEdit={() => setRecording(c)} onHistory={() => setHistory(c.id)} />
           ))}
+        {list.data && list.data.total > contributionsPageSize && (
+          <Pagination size="sm" total={Math.ceil(list.data.total / contributionsPageSize)} value={page} onChange={setPage} data-testid="contributions-pages" />
+        )}
         {d.decide.error && !d.asking && <Alert color="red">{errorText(t, d.decide.error)}</Alert>}
       </Stack>
       <DecisionModal d={d} />
