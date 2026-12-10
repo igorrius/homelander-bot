@@ -74,6 +74,7 @@ const (
 	ActSitePictureRemoved = "site.picture_removed"
 	ActSiteIconSet        = "site.icon_set"
 	ActSiteIconReset      = "site.icon_reset"
+	ActSiteMenuUpdated    = "site.menu_updated"
 	ActAssetDeleted       = "asset.deleted"
 	ActBootstrapAdmin     = "bootstrap.admin_created"
 	ActChatAdded          = "chat.added"

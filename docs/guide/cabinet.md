@@ -20,15 +20,20 @@ again without being asked for the phone or getting a new code.
 
 ## What residents see
 
-On a wide screen the sections are in a sidebar, on a phone in a bottom bar: **My home** and the
-sections of modules that are on (**News** from the feed, **Polls**, **Projects**).
-When a phone screen can't fit them all, the first ones stay on the bar and the rest, with the
-link back to the site, are under **More**.
+On a wide screen the sections are in a sidebar, on a phone in a bottom bar: **Cabinet**, the
+sections of modules that are on (**News** from the feed, **Polls**, **Projects**) and **Site**. In
+the middle of the bottom bar sits a big round button. What goes on it and the order of the rest an
+admin chooses for the community under **Site → Phone menu** (or over MCP, `site_save`): the
+**Cabinet** by default, or the **Site**, any section, or a module's action (say,
+"Open the barrier"). An action in the middle shows only to residents the module allows it; everyone
+else gets the cabinet there. Four sections fit beside the button; with more, three stay and the
+rest go under **More**. When a signed-in resident opens the site on a phone, the same bar stays at
+the bottom, so the site and the cabinet are one tap apart. Guests don't see it.
 
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-dark.webp){.shot .phone .dark-only}
 
-**My home** is a column of cards. Each appears only when it has something to show:
+The cabinet's home is a column of cards. Each appears only when it has something to show:
 
 | Card | Shows |
 |---|---|

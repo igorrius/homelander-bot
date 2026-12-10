@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
+import type { MobileMenu } from '../cabinet/bottomBar'
 import type { SettingField } from './installedModules'
 import { qk } from './public'
 import type { AdminCommunity, AdminUser, AuditEntry, House, HouseStats, HomeItem, Locale, LocalizedText, Me, Page, ResidencyStatus, Site, Summary, UserCard, UserStatus } from './types'
@@ -281,6 +282,11 @@ export function useSaveSite() {
 }
 
 /** Makes a picture the community's icon: the browser tab, the headers' logo, the home-screen icon. */
+/** Replaces the residents' bottom bar on phones. */
+export function useSaveSiteMenu() {
+  return useSiteMutation((menu: MobileMenu) => api<Site>('/admin/site/menu', json('PUT', menu)))
+}
+
 export function useUploadSiteIcon() {
   return useSiteMutation((file: File) => {
     const body = new FormData()

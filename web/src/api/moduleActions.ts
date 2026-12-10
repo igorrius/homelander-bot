@@ -25,8 +25,8 @@ export interface ActionResult {
 
 export const qka = { mine: ['me', 'actions'] as const }
 
-export function useMyActions() {
-  return useQuery({ queryKey: qka.mine, queryFn: () => api<MyAction[]>('/me/actions') })
+export function useMyActions(enabled = true) {
+  return useQuery({ queryKey: qka.mine, queryFn: () => api<MyAction[]>('/me/actions'), enabled })
 }
 
 /** Runs an action; 403 action_forbidden and 404 action_unavailable come back as an ApiError. */

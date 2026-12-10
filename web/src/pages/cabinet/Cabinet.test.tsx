@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n, setLocale } from '../../i18n'
 import en from '../../locales/en.json'
 import uk from '../../locales/uk.json'
-import { mockApi } from '../../test/api'
-import { admin, myHome, publicRoutes, residentRoutes } from '../../test/fixtures'
+import type { MyAction } from '../../api/moduleActions'
+import { callsTo, mockApi } from '../../test/api'
+import { admin, myHome, publicRoutes, residentRoutes, site } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 
 describe('Cabinet', () => {
@@ -91,13 +92,55 @@ describe('Cabinet', () => {
       const { user } = renderApp('/my/vehicles')
       const bar = await screen.findByRole('navigation', { name: uk.cabinet.nav.label })
       await within(bar).findByRole('link', { name: uk.cabinet.nav.feed })
-      expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual([uk.cabinet.nav.home, uk.cabinet.nav.feed, uk.cabinet.nav.polls, uk.cabinet.nav.questionnaires])
+      // Two on the left, the cabinet in the middle, one and "More" on the right.
+      expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual([uk.cabinet.nav.feed, uk.cabinet.nav.polls, uk.cabinet.nav.home, uk.cabinet.nav.questionnaires])
+      expect(within(bar).getByTestId('bar-center')).toHaveAttribute('href', '/my')
       const more = within(bar).getByRole('button', { name: uk.cabinet.nav.more })
       await user.click(more)
       const sheet = await screen.findByRole('dialog', { name: uk.cabinet.nav.more })
       expect(within(sheet).getByRole('link', { name: uk.cabinet.nav.vehicles })).toHaveAttribute('aria-current', 'page')
       await user.click(within(sheet).getByRole('link', { name: uk.cabinet.nav.projects }))
       await waitFor(() => expect(currentLocation()).toBe('/my/projects'))
+    })
+  })
+
+  describe('with the community\'s phone menu', () => {
+    const nav = (code: string, icon: string) => ({ code, nav: [{ key: code, path: `/my/${code}`, icon, labelKey: `cabinet.nav.${code}` }] })
+    const modules = [nav('feed', 'news'), nav('polls', 'poll')]
+    const gates: MyAction[] = [{ module: 'gates', moduleName: { uk: 'Ворота' }, name: 'open', label: { uk: 'Відчинити' }, confirm: true }]
+    const withMenu = (center: string, order: string[] = []) => ({ 'GET /site': { body: { ...site, mobileMenu: { center, order } } } })
+
+    it('puts the chosen item in the middle and the rest in the chosen order', async () => {
+      mockApi({ ...residentRoutes, 'GET /modules': { body: modules }, ...withMenu('site', ['polls', 'cabinet']) })
+      renderApp('/my')
+      const bar = await screen.findByRole('navigation', { name: uk.cabinet.nav.label })
+      await within(bar).findByRole('link', { name: uk.cabinet.nav.feed })
+      expect(within(bar).getByTestId('bar-center')).toHaveAttribute('href', '/')
+      expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual([uk.cabinet.nav.polls, uk.cabinet.nav.home, uk.cabinet.nav.site, uk.cabinet.nav.feed])
+    })
+
+    it('runs a module action from the middle button after confirming', async () => {
+      const { calls } = mockApi({
+        ...residentRoutes, ...withMenu('action:gates:open'),
+        'GET /me/actions': { body: gates },
+        'POST /me/actions/gates/open': { body: { ok: true, text: 'Відчиняю' } },
+      })
+      const { user } = renderApp('/my')
+      const bar = await screen.findByRole('navigation', { name: uk.cabinet.nav.label })
+      const center = await within(bar).findByRole('button', { name: 'Відчинити' })
+      await user.click(center)
+      const dialog = await screen.findByRole('dialog')
+      await user.click(within(dialog).getByRole('button', { name: uk.cabinet.actions.yes }))
+      expect(await screen.findByTestId('bar-action-result')).toHaveTextContent('Відчинити: Відчиняю')
+      expect(callsTo(calls, 'POST /me/actions/gates/open')).toHaveLength(1)
+    })
+
+    it('gives the cabinet the middle to a resident who may not use the action', async () => {
+      mockApi({ ...residentRoutes, ...withMenu('action:gates:open'), 'GET /me/actions': { body: [] } })
+      renderApp('/my')
+      const bar = await screen.findByRole('navigation', { name: uk.cabinet.nav.label })
+      await waitFor(() => expect(within(bar).getByTestId('bar-center')).toHaveAttribute('href', '/my'))
+      expect(within(bar).queryByRole('button', { name: 'Відчинити' })).not.toBeInTheDocument()
     })
   })
 

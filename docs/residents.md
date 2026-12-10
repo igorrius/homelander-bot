@@ -23,9 +23,9 @@ You can also start in the bot: press **Start** and share your phone first. The b
 with an **Apply** button that opens the same form right inside Telegram, with your number already
 confirmed, and once approved you have nothing else to do.
 
-## My home {#my-home}
+## Cabinet {#my-home}
 
-**My home** is the cabinet's first screen. It is a column of cards, and each shows only when it has
+**Cabinet** is the first screen (on a phone, a button in the bottom bar; your community chooses which one sits in the middle). It is a column of cards, and each shows only when it has
 something for you:
 
 - **Latest news**: important announcements first, then the newest posts.

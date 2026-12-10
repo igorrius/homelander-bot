@@ -1,4 +1,5 @@
 // Shapes of the JSON API (internal/httpapi), field names as the server sends them.
+import type { MobileMenu } from '../cabinet/bottomBar'
 import type { Locale } from '../i18n'
 
 export type { Locale }
@@ -118,6 +119,8 @@ export interface Site {
   homeItems: HomeItem[]
   /** The community's own icon (192×192 PNG); "" while the default icon is used. */
   iconUrl: string
+  /** The residents' bottom bar on phones: the middle item and the order of the rest. */
+  mobileMenu?: MobileMenu
   /** The build the server runs. */
   build: BuildInfo
 }

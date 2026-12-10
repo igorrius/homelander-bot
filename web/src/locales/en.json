@@ -350,7 +350,24 @@
         "pages": "Pages",
         "home": "Built-in page",
         "settings": "Settings",
-        "appearance": "Appearance"
+        "appearance": "Appearance",
+        "menu": "Phone menu"
+      },
+      "menu": {
+        "title": "Phone menu",
+        "hint": "The bottom menu residents see in the cabinet and on the site on a phone. What doesn't fit goes under “More”.",
+        "center": "Middle button",
+        "centerHint": "The big round button in the middle of the menu",
+        "pages": "Sections",
+        "actions": "Module actions",
+        "actionHint": "Only residents the module allows this action see the button; everyone else gets the cabinet in the middle.",
+        "order": "Order of the rest",
+        "orderHint": "The first four sit beside the middle button; if there are more, three stay and the rest go under “More”. New modules join at the end.",
+        "inMore": "under “More”",
+        "up": "Up: {{item}}",
+        "down": "Down: {{item}}",
+        "save": "Save",
+        "saved": "Saved"
       },
       "live": "Live now",
       "liveEmpty": "Nothing published — residents see the built-in page",
@@ -2681,7 +2698,8 @@
         "language_deleted": "Language deleted",
         "page_settings_saved": "Site settings changed",
         "icon_set": "Site icon changed",
-        "icon_reset": "Site icon reset to default"
+        "icon_reset": "Site icon reset to default",
+        "menu_updated": "Phone menu changed"
       },
       "asset": {
         "deleted": "Unused uploaded file deleted"
@@ -2988,7 +3006,7 @@
     "title": "My cabinet",
     "nav": {
       "label": "Cabinet sections",
-      "home": "My home",
+      "home": "Cabinet",
       "site": "Site",
       "feed": "News",
       "polls": "Polls",

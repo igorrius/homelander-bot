@@ -27,9 +27,9 @@ describe('Cabinet feed', () => {
     const link = await within(nav).findByRole('link', { name: uk.cabinet.nav.feed })
     expect(link).toHaveAttribute('href', '/my/feed')
     expect(link).toHaveAttribute('aria-current', 'page')
-    // The feed comes after "My home".
+    // The cabinet sits in the middle, the feed and the site beside it.
     const names = within(nav).getAllByRole('link').map((a) => a.textContent)
-    expect(names).toEqual([uk.cabinet.nav.home, uk.cabinet.nav.feed, uk.cabinet.nav.site])
+    expect(names).toEqual([uk.cabinet.nav.feed, uk.cabinet.nav.home, uk.cabinet.nav.site])
   })
 
   it('links a project\'s update to the project', async () => {

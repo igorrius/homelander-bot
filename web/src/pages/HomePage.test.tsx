@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { READY_TIMEOUT_MS } from '../components/PageFrame'
 import { resetBootSite } from '../api/public'
@@ -6,7 +6,7 @@ import { i18n } from '../i18n'
 import en from '../locales/en.json'
 import uk from '../locales/uk.json'
 import { mockApi } from '../test/api'
-import { publicRoutes, site } from '../test/fixtures'
+import { publicRoutes, residentRoutes, site } from '../test/fixtures'
 import { framedPage } from '../test/frame'
 import { renderApp } from '../test/render'
 
@@ -102,6 +102,22 @@ describe('HomePage', () => {
     expect(screen.getByTestId('full-page')).toContainElement(frame)
     expect(screen.queryByTestId('site-header-name')).not.toBeInTheDocument()
     expect(screen.queryByText('Привіт')).not.toBeInTheDocument()
+  })
+
+  it('keeps the resident bottom bar under the site for a signed-in resident, not for a guest', async () => {
+    const full = { 'GET /site': { body: { ...site, pageUrl: '/site/index.html', pageLayout: 'full', mobileMenu: { center: 'site', order: [] } } } }
+    mockApi({ ...residentRoutes, ...full })
+    const { unmount } = renderApp('/')
+    const bar = await screen.findByTestId('site-bottom-bar')
+    const nav = within(bar).getByRole('navigation', { name: uk.cabinet.nav.label })
+    expect(within(nav).getByTestId('bar-center')).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: uk.cabinet.nav.home })).toHaveAttribute('href', '/my')
+    unmount()
+    resetBootSite()
+    mockApi({ ...publicRoutes, ...full })
+    renderApp('/')
+    await waitFor(() => expect(document.querySelector('iframe')).not.toBeNull())
+    expect(screen.queryByTestId('site-bottom-bar')).not.toBeInTheDocument()
   })
 
   it('shows neither the built-in page nor a frame until it knows what is published', async () => {
