@@ -51,6 +51,8 @@ type userDTO struct {
 	ApprovedAt  *time.Time     `json:"approvedAt,omitempty"`
 	ActivatedAt *time.Time     `json:"activatedAt,omitempty"`
 	Residencies []residencyDTO `json:"residencies"`
+	// ListHint is what the resident list says of a pending application: "auto" or "differs" (lists only).
+	ListHint string `json:"listHint,omitempty"`
 }
 
 type houseDTO struct {

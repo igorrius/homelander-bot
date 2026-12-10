@@ -50,6 +50,9 @@ type AuthService struct {
 	// answer to the caller does not depend on whether a code was sent.
 	Deliver func(func())
 	Log     *slog.Logger
+	// AutoApprove approves a pending application right after its phone was proved, inside that transaction, when the
+	// resident list covers it (UserService.AutoApproveLinked); may be nil.
+	AutoApprove func(ctx context.Context, u User) (User, bool, error)
 	// OnActivated runs after an account an admin added was activated (to ask for consent); may be nil.
 	OnActivated func(ctx context.Context, u User) error
 	// Events hands core events (user.activated) to the modules; may be nil.
@@ -97,6 +100,9 @@ type Activation struct {
 	Result          ActivationResult
 	User            User
 	RegistrationURL string // set only for ApplyLink
+	// AutoApproved: a pending application the resident list covers was approved by this activation (Result is
+	// Activated); the approval already told the modules and recorded the consent given with the application.
+	AutoApproved bool
 }
 
 // ActivateChannel handles a phone the messenger verified as the sender's own:
@@ -120,10 +126,10 @@ func (s *AuthService) ActivateChannel(ctx context.Context, typ, externalID, chat
 	if err != nil {
 		return Activation{}, err
 	}
-	if out.Result == Activated && s.Events != nil {
+	if out.Result == Activated && !out.AutoApproved && s.Events != nil {
 		s.Events(ctx, UserActivatedTopic, userActivatedPayload(out.User))
 	}
-	if out.Result == Activated && s.OnActivated != nil {
+	if out.Result == Activated && !out.AutoApproved && s.OnActivated != nil {
 		// The account was added by an admin: the person has not agreed to anything yet.
 		if err := s.OnActivated(ctx, out.User); err != nil && s.Log != nil {
 			s.Log.Warn("after activation", "user", out.User.ID, "err", err)
@@ -200,6 +206,15 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 		}
 		if err := linkAccount(ctx, s.R, s.Now, u, acct); err != nil {
 			return Activation{}, err
+		}
+		if s.AutoApprove != nil {
+			got, ok, err := s.AutoApprove(ctx, u)
+			if err != nil {
+				return Activation{}, err
+			}
+			if ok {
+				return Activation{Result: Activated, User: got, AutoApproved: true}, nil
+			}
 		}
 		return Activation{Result: PendingLinked, User: u}, nil
 	case StatusActive:

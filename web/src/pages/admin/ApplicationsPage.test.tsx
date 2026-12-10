@@ -67,6 +67,37 @@ describe('ApplicationsPage', () => {
     expect(await within(dialog).findByText(uk.errors.internal)).toBeInTheDocument()
   })
 
+  it('approves the selected applications at once', async () => {
+    const other = adminUser({ id: 6, firstName: 'Petro', status: 'pending_approval', listHint: 'auto' })
+    const { calls } = mockApi({
+      ...routes,
+      'GET /admin/users': { body: { items: [pending, other], total: 2 } },
+      'POST /admin/applications/approve': { body: { approved: 2, failed: [] } },
+    })
+    const { user } = renderApp('/admin/applications')
+    expect(await screen.findByText(uk.admin.applications.listHint.auto)).toBeInTheDocument()
+    await user.click(screen.getByLabelText(uk.admin.applications.selectAll))
+    await user.click(screen.getByRole('button', { name: /Схвалити вибрані \(2\)/ }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/applications/approve')[0]?.body).toEqual({ ids: [5, 6] }))
+    expect(await screen.findByText('Схвалено заявок: 2.')).toBeInTheDocument()
+  })
+
+  it('changes the cap on waiting applications', async () => {
+    const { calls } = mockApi({
+      ...routes,
+      'GET /admin/applications/settings': { body: { pendingCap: 200, minPendingCap: 10, maxPendingCap: 100000 } },
+      'PUT /admin/applications/settings': { body: { pendingCap: 1500, minPendingCap: 10, maxPendingCap: 100000 } },
+    })
+    const { user } = renderApp('/admin/applications')
+    await user.click(await screen.findByRole('button', { name: uk.admin.applications.settings.open }))
+    const input = await screen.findByLabelText(uk.admin.applications.settings.pendingCap)
+    expect(input).toHaveValue('200')
+    await user.clear(input)
+    await user.type(input, '1500')
+    await user.click(screen.getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/applications/settings')[0]?.body).toEqual({ pendingCap: 1500 }))
+  })
+
   it('shows the empty state', async () => {
     mockApi(adminRoutes)
     renderApp('/admin/applications')

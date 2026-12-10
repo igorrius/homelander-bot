@@ -1,43 +1,132 @@
-import { Alert, Button, Card, Loader, Modal, Stack } from '@mantine/core'
+import { Alert, Anchor, Button, Card, Checkbox, Group, Loader, Modal, NumberInput, Stack, Text } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconInbox, IconQrcode } from '@tabler/icons-react'
+import { IconAddressBook, IconChecks, IconInbox, IconQrcode, IconSettings } from '@tabler/icons-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { useUsers } from '../../api/admin'
 import { useSite } from '../../api/public'
+import { useApplicationSettings, useApproveApplications, useSaveApplicationSettings } from '../../api/residentList'
 import { EmptyState } from '../../components/EmptyState'
 import { InviteLink } from '../../components/InviteLink'
 import { PageHeader } from '../../components/PageHeader'
-import { errorText } from '../../lib/errors'
+import { errorText, useApiErrors } from '../../lib/errors'
 import { ApplicationList } from './ApplicationList'
+
+/** The cap on waiting applications: past it the form closes for a while. */
+function SettingsModal({ opened, onClose }: { opened: boolean; onClose(): void }) {
+  const { t } = useTranslation()
+  const settings = useApplicationSettings()
+  const save = useSaveApplicationSettings()
+  const [cap, setCap] = useState<number | string>('')
+  const { message, fields } = useApiErrors(save.error)
+  const value = cap === '' ? settings.data?.pendingCap ?? '' : cap
+  const close = () => {
+    setCap('')
+    save.reset()
+    onClose()
+  }
+  return (
+    <Modal opened={opened} onClose={close} title={t('admin.applications.settings.title')} centered>
+      {settings.isPending ? (
+        <Loader size="sm" />
+      ) : settings.isError ? (
+        <Alert color="red">{errorText(t, settings.error)}</Alert>
+      ) : (
+        <Stack gap="sm">
+          <NumberInput label={t('admin.applications.settings.pendingCap')} description={t('admin.applications.settings.pendingCapHint')}
+            min={settings.data.minPendingCap} max={settings.data.maxPendingCap} allowDecimal={false} value={value} onChange={setCap}
+            error={fields.pendingCap} />
+          {message && <Alert color="red">{message}</Alert>}
+          <Group justify="flex-end">
+            <Button variant="default" onClick={close}>{t('common.cancel')}</Button>
+            <Button loading={save.isPending} disabled={value === ''} onClick={() => save.mutate({ pendingCap: Number(value) }, { onSuccess: close })}>
+              {t('common.save')}
+            </Button>
+          </Group>
+        </Stack>
+      )}
+    </Modal>
+  )
+}
 
 export function ApplicationsPage() {
   const { t } = useTranslation()
   const users = useUsers({ status: 'pending_approval', pageSize: 100 })
   const site = useSite()
   const [inviting, { open, close }] = useDisclosure(false)
+  const [setting, settingsModal] = useDisclosure(false)
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const approve = useApproveApplications()
+  const [approved, setApproved] = useState<number | null>(null)
+  const items = users.data?.items ?? []
+  // Only applications still on the page count: an approved one leaves the list.
+  const picked = items.filter((u) => selected.has(u.id)).map((u) => u.id)
+  const select = (id: number, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  const allOn = items.length > 0 && picked.length === items.length
   return (
     <Stack>
       <PageHeader icon={IconInbox} title={t('admin.applications.title')} description={t('admin.applications.hint')}
         actions={
-          <Button variant="light" leftSection={<IconQrcode size={16} />} onClick={open}>
-            {t('admin.invite.open')}
-          </Button>
+          <Group gap="xs">
+            <Button variant="default" leftSection={<IconSettings size={16} />} onClick={settingsModal.open}>
+              {t('admin.applications.settings.open')}
+            </Button>
+            <Button variant="light" leftSection={<IconQrcode size={16} />} onClick={open}>
+              {t('admin.invite.open')}
+            </Button>
+          </Group>
         } />
+      <Text size="sm" c="dimmed">
+        <IconAddressBook size={14} style={{ verticalAlign: 'middle' }} />{' '}
+        {t('admin.applications.listPrompt')}{' '}
+        <Anchor component={Link} to="/admin/resident-list" size="sm">{t('admin.residentList.title')}</Anchor>
+      </Text>
+      {approved !== null && (
+        <Alert color="green" withCloseButton onClose={() => setApproved(null)}>
+          {t('admin.applications.approvedMany', { count: approved })}
+        </Alert>
+      )}
+      {approve.error && <Alert color="red">{errorText(t, approve.error)}</Alert>}
       {users.isPending ? (
         <Loader />
       ) : users.isError ? (
         <Alert color="red">{errorText(t, users.error)}</Alert>
-      ) : users.data.items.length === 0 ? (
+      ) : items.length === 0 ? (
         <Card>
           <EmptyState icon={IconInbox} title={t('admin.applications.empty')} hint={t('admin.applications.emptyHint')}
             action={<Button variant="light" leftSection={<IconQrcode size={16} />} onClick={open}>{t('admin.invite.open')}</Button>} />
         </Card>
       ) : (
-        <ApplicationList users={users.data.items} />
+        <>
+          <Group justify="space-between" gap="sm">
+            <Checkbox label={t('admin.applications.selectAll')} checked={allOn} indeterminate={picked.length > 0 && !allOn}
+              onChange={(e) => setSelected(e.currentTarget.checked ? new Set(items.map((u) => u.id)) : new Set())} />
+            <Button color="green" leftSection={<IconChecks size={16} />} disabled={picked.length === 0} loading={approve.isPending}
+              onClick={() =>
+                approve.mutate(picked, {
+                  onSuccess: (res) => {
+                    setApproved(res.approved)
+                    setSelected(new Set())
+                  },
+                })
+              }>
+              {t('admin.applications.approveSelected', { count: picked.length })}
+            </Button>
+          </Group>
+          <ApplicationList users={items} selected={selected} onSelect={select} />
+        </>
       )}
       <Modal opened={inviting} onClose={close} title={t('admin.invite.title')} size="lg" centered>
         {site.data ? <InviteLink url={site.data.registerUrl} sendToChats /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <Loader size="sm" />}
       </Modal>
+      <SettingsModal opened={setting} onClose={settingsModal.close} />
     </Stack>
   )
 }

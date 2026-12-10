@@ -68,6 +68,7 @@ func RegisterAdmin(s *Server, api API) {
 	registerCommunityReports(h, routes)
 	registerInvite(h, routes)
 	registerProposals(h, routes)
+	registerResidentList(h, routes)
 	for pattern, fn := range routes {
 		s.API().Handle(pattern, RequireAdmin(fn))
 	}
@@ -157,6 +158,11 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out["newChats"] = chats
+	// Numbers on the resident list nobody has registered with yet.
+	if out["residentListWaiting"], err = h.api.Users.ResidentListWaiting(r.Context()); err != nil {
+		h.fail(w, err)
+		return
+	}
 	// Records waiting for a check in the property module (0 while it is off).
 	pending, err := h.api.Property.PendingCount(r.Context())
 	if err != nil {
@@ -280,6 +286,11 @@ func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	hints, err := h.api.Users.ListHints(r.Context(), users)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
 	out := make([]userDTO, 0, len(users))
 	for _, u := range users {
 		d, err := h.adminUser(r.Context(), n, u)
@@ -287,6 +298,7 @@ func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 			h.fail(w, err)
 			return
 		}
+		d.ListHint = hints[u.ID]
 		out = append(out, d)
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "total": total})

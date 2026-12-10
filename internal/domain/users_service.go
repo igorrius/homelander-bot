@@ -75,6 +75,9 @@ type Repos struct {
 	Vehicles VehicleRepo
 	// VehicleCalls are the vehicles module's "call the owner".
 	VehicleCalls VehicleCallRepo
+	// ResidentList is the admins' list of residents' phones that approves applications (and the application
+	// settings); nil: none.
+	ResidentList ResidentListRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.
@@ -343,8 +346,21 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 		if err != nil {
 			return err
 		}
-		if s.PendingCap > 0 && pending >= s.PendingCap {
-			return ErrTryLater
+		limit, err := s.pendingCap(ctx)
+		if err != nil {
+			return err
+		}
+		if limit > 0 && pending >= limit {
+			// A phone Telegram proved that is on the resident list is let through: it will not wait.
+			listed := false
+			if tok != nil {
+				if listed, err = s.onResidentList(ctx, phone); err != nil {
+					return err
+				}
+			}
+			if !listed {
+				return ErrTryLater
+			}
 		}
 		u, err := s.R.Users.GetByPhone(ctx, phone)
 		switch {
@@ -402,6 +418,10 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 			return err
 		}
 		if err := SyncStatusLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
+			return err
+		}
+		// On the resident list with the phone Telegram proved: approved now, nobody needs to look at it.
+		if approved, err := s.autoApprove(ctx, u, actor, true); err != nil || approved {
 			return err
 		}
 		return s.announceApplication(ctx, u, rs, via, pending+1)
@@ -614,40 +634,48 @@ func (s *UserService) review(ctx context.Context, id int64, actor Actor, approve
 		if err != nil {
 			return err
 		}
-		if u.Status != StatusPendingApproval {
-			return ErrConflict
-		}
-		linked, err := s.hasAnyChannel(ctx, u.ID)
-		if err != nil {
-			return err
-		}
-		action := ActUserRejected
-		now := s.Now()
-		switch {
-		case approve && linked: // Telegram already proved the phone: active at once
-			u.Status, u.ApprovedBy, u.ApprovedAt, u.ActivatedAt, action = StatusActive, actor.UserID, &now, &now, ActUserApproved
-		case approve:
-			u.Status, u.ApprovedBy, u.ApprovedAt, action = StatusAwaitingActivation, actor.UserID, &now, ActUserApproved
-		default:
-			u.Status = StatusRejected
-		}
-		if err := s.R.Users.Update(ctx, &u); err != nil {
-			return err
-		}
-		if err := s.audit(ctx, actor, action, UserTarget(id), nil); err != nil {
-			return err
-		}
-		if approve && linked {
-			if err := s.audit(ctx, actor, ActUserActivated, UserTarget(id), nil); err != nil {
-				return err
-			}
-			s.userActivated(ctx, u)
-		}
-		if !linked {
-			return nil
-		}
-		return s.notifyDecision(ctx, u, approve)
+		_, err = s.decide(ctx, u, actor, approve, nil, true)
+		return err
 	})
+}
+
+// decide approves or rejects the pending application of u inside the caller's
+// transaction; details go to the audit entry of the decision. With notify the
+// person hears the decision in the bot. Returns u as saved.
+func (s *UserService) decide(ctx context.Context, u User, actor Actor, approve bool, details map[string]any, notify bool) (User, error) {
+	if u.Status != StatusPendingApproval {
+		return u, ErrConflict
+	}
+	linked, err := s.hasAnyChannel(ctx, u.ID)
+	if err != nil {
+		return u, err
+	}
+	action := ActUserRejected
+	now := s.Now()
+	switch {
+	case approve && linked: // Telegram already proved the phone: active at once
+		u.Status, u.ApprovedBy, u.ApprovedAt, u.ActivatedAt, action = StatusActive, actor.UserID, &now, &now, ActUserApproved
+	case approve:
+		u.Status, u.ApprovedBy, u.ApprovedAt, action = StatusAwaitingActivation, actor.UserID, &now, ActUserApproved
+	default:
+		u.Status = StatusRejected
+	}
+	if err := s.R.Users.Update(ctx, &u); err != nil {
+		return u, err
+	}
+	if err := s.audit(ctx, actor, action, UserTarget(u.ID), details); err != nil {
+		return u, err
+	}
+	if approve && linked {
+		if err := s.audit(ctx, actor, ActUserActivated, UserTarget(u.ID), nil); err != nil {
+			return u, err
+		}
+		s.userActivated(ctx, u)
+	}
+	if !linked || !notify {
+		return u, nil
+	}
+	return u, s.notifyDecision(ctx, u, approve)
 }
 
 func (s *UserService) hasAnyChannel(ctx context.Context, userID int64) (bool, error) {
