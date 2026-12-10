@@ -98,12 +98,14 @@ Walk the admin through these steps. Do not skip the plan.
   "my flat" answer needs, without any other personal data.
 - `actions`: what it offers residents in the bot and the cabinet, such as "Open the barrier" or "Status", at
   most 20: `{"name": "open", "label": {…}, "description"?: {…}, "access": "users", "confirm"?: true,
-  "cooldown_s"?: 10}`. `name` is `[a-z][a-z0-9_]*`; `label` ≤ 40 characters. `access` names a setting of
+  "cooldown_s"?: 10}`. `name` is `[a-z][a-z0-9_]*`, ≤ 24 characters; `label` ≤ 40 characters (keep it short: it is a button). `access` names a setting of
   type `access`: the admin picks there the labels whose people may use it (nobody until they do). The core
   shows an action only to those people and checks it again on every call, before the module runs; the module
   never sees a call from anyone else. `confirm` asks "Are you sure?" first; `cooldown_s` (≤ 86400) is how
   long one person waits before calling it again. A press gives the module an `action:<name>` event (see
   Events) it answers at once. A new action is a new permission the admin approves.
+  In the bot residents find them under `/services`: a button per action under the module's name and `status`,
+  "Are you sure?" first when `confirm` is set, and the answer's `text` in place of the menu's text.
   Every call is in the audit log, refusals too. Beyond `cooldown_s`, the core lets one person make 20 calls a
   minute and an action take 60 a minute from everybody (the resident sees "too many calls, try later"); the
   admin can switch any action, or all of them, off without turning the module off; five failures in a row

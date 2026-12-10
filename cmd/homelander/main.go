@@ -330,6 +330,10 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	polls.ReportButtons, projects.ReportButtons = true, true
 	bot.HandleButtons("rep:", reportCards, "")
 	bot.HandleButtons(domain.ModuleButtonPrefix, moduleRuntime, "")
+	// Module actions residents may use (#237): /services and its menu.
+	moduleActions := &domain.ModuleActionsBot{RT: moduleRuntime, Messengers: messengers}
+	bot.HandleButtons(domain.ActionButtonPrefix, moduleActions, "")
+	bot.HandleCommand("services", moduleActions)
 	bot.HandleStart("home", reportCards)
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	worker.Instrument(tel.Meter("homelander/outbox"))
@@ -362,6 +366,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		}()
 	}
 	pagesSvc.OnRulesChanged = refreshMenu
+	moduleRuntime.MenuChanged = refreshMenu
 	catalog.SiteSaved = func(st domain.SiteSettings) {
 		tr.SetEnabled(st.Languages, st.DefaultLocale)
 		refreshMenu()

@@ -52,7 +52,10 @@ type ModuleRuntime struct {
 	// DefaultLocale is the site's language, for admins without one.
 	DefaultLocale func(ctx context.Context) string
 	PublicURL     string
-	Log           *slog.Logger
+	// MenuChanged is called when the bot's command menu may change: a module offering residents actions was installed
+	// or the last one removed. nil: nothing to refresh.
+	MenuChanged func()
+	Log         *slog.Logger
 	// Random serves random(); nil: math/rand.
 	Random func() float64
 	// Limits are each module's technical guards (time, memory).
@@ -93,6 +96,8 @@ type ModuleRuntime struct {
 	// actionLimits are the core-wide limits of action calls (#239).
 	actionLimits *ratelimit.Limiter
 	actionOnce   sync.Once
+	// withActions says whether an installed module offers residents actions: the bot's /services is in its menu.
+	withActions atomic.Bool
 }
 
 // moduleSlot is a module's loaded instance and the run it serves now.
@@ -144,6 +149,10 @@ func (r *ModuleRuntime) Refresh(ctx context.Context) error {
 		codes = append(codes, m.Code)
 	}
 	r.codes.Store(&codes)
+	actions := slices.ContainsFunc(mods, func(m InstalledModule) bool { return len(m.Manifest.Actions) > 0 })
+	if r.withActions.Swap(actions) != actions && r.MenuChanged != nil {
+		r.MenuChanged()
+	}
 	return nil
 }
 

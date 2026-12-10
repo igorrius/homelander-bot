@@ -44,7 +44,8 @@
       "polls": "My polls",
       "privacy": "My data and consents",
       "projects": "Projects",
-      "car": "Call a car's owner"
+      "car": "Call a car's owner",
+      "services": "Services: gates, barrier and more"
     },
     "apply": {
       "offer": "You are not registered yet. Fill in the application right here in Telegram: your number is already in it. It works for 1 hour.",
@@ -138,6 +139,22 @@
       "shadowReply": "🕶 Shadow mode of the module «{{.Module}}». This would go privately to the person who pressed its button:",
       "actionFailing": "⚠️ The action «{{.Action}}» of the module «{{.Module}}» has failed {{.Failures}} times in a row (last: {{.Error}}). You can switch it off on the module's page in the admin panel.",
       "pressed": "Got it"
+    },
+    "actions": {
+      "title": "What you can do:",
+      "moduleState": "• {{.Module}}: {{.State}}",
+      "none": "There is nothing here for you yet. The admins decide who may use each service.",
+      "refresh": "🔄 Refresh",
+      "confirm": "{{.Module}}\n{{.Action}}: are you sure?",
+      "yes": "Yes",
+      "no": "Cancel",
+      "busy": "⏳ {{.Action}}…",
+      "done": "done",
+      "noAccess": "⛔ You may not use this any more.",
+      "gone": "This is not available now.",
+      "cooldown": "⏱ {{.Action}}: please wait {{.Wait}} s before trying again.",
+      "limited": "⏱ Too many tries. Please try again in a minute.",
+      "failed": "⚠️ {{.Action}} didn't work. Please try again later."
     }
   },
   "notify": {

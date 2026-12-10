@@ -39,7 +39,7 @@ const (
 	moduleActionStatusKey = 200
 )
 
-var moduleActionNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
+var moduleActionNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,23}$`)
 
 // ModuleAction is an action a module offers residents.
 type ModuleAction struct {
