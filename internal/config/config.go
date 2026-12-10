@@ -189,8 +189,13 @@ func Load(getenv func(string) string) (Config, error) {
 		BootstrapAdminPhone: get("BOOTSTRAP_ADMIN_PHONE", ""),
 		DefaultLocale:       get("DEFAULT_LOCALE", "uk"),
 		DefaultPhoneRegion:  strings.ToUpper(get("DEFAULT_PHONE_REGION", "UA")),
-		SessionIdleTTL:      duration("SESSION_IDLE_TTL", "12h"),
+		SessionIdleTTL:      duration("SESSION_IDLE_TTL", "168h"),
 		SessionMaxTTL:       duration("SESSION_MAX_TTL", "168h"),
+	}
+	// The idle default never exceeds a shorter maximum someone set: before 1.17 it was 12h, and an
+	// install with, say, SESSION_MAX_TTL=72h must still start.
+	if get("SESSION_IDLE_TTL", "") == "" && cfg.SessionMaxTTL > 0 && cfg.SessionMaxTTL < cfg.SessionIdleTTL {
+		cfg.SessionIdleTTL = cfg.SessionMaxTTL
 	}
 
 	if s := need("APP_SECRET"); s != "" {
