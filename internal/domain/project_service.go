@@ -546,7 +546,7 @@ type ProjectDetail struct {
 // Balance is collected − spent, and whether this viewer may see it: the Money and Project team and admins always
 // while both parts are on; everyone else only with BalancePublic.
 func (d ProjectDetail) Balance() (int64, bool) {
-	if !d.CollectionOn || !d.ExpensesOn || !(d.Money.SeesMoney || d.BalancePublic) {
+	if !d.CollectionOn || !d.ExpensesOn || (!d.Money.SeesMoney && !d.BalancePublic) {
 		return 0, false
 	}
 	return d.Money.Totals.Collected - d.SpentTotal, true
