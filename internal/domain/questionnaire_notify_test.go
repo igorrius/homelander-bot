@@ -101,6 +101,38 @@ func TestQuestionnaireMessages(t *testing.T) {
 	}
 }
 
+// A person the announcement reaches privately through a label gets only it, not a second invitation; everyone
+// else who answers still gets the invitation.
+func TestQuestionnaireAnnouncedPersonNotInvitedTwice(t *testing.T) {
+	t.Parallel()
+	q := newQEnv(t)
+	q.withMessages()
+	a := q.resident("+380501000011", q.house, 5, q.owner)
+	b := q.resident("+380501000012", q.house, 6, q.owner)
+	q.link(a, "811")
+	q.link(b, "812")
+	l := q.mkLabel("Me")
+	q.bind(l, userT(a))
+	before := len(q.pending())
+	q.publish(func(in *domain.QuestionnaireInput) {
+		in.LabelIDs = ptr([]int64{l.ID})
+		in.HouseIDs = ptr([]int64{q.house.ID})
+	})
+	per := map[int64][]string{}
+	for _, it := range q.pending()[before:] {
+		if it.UserID == nil {
+			t.Fatalf("unexpected chat message %+v", it)
+		}
+		per[*it.UserID] = append(per[*it.UserID], it.Msg.Text)
+	}
+	if got := per[a.ID]; len(got) != 1 || !strings.Contains(got[0], "New questionnaire") {
+		t.Fatalf("labelled person got %q, want only the announcement", got)
+	}
+	if got := per[b.ID]; len(got) != 1 || !strings.Contains(got[0], "Please fill in") {
+		t.Fatalf("other person got %q, want the invitation", got)
+	}
+}
+
 func TestQuestionnaireFillLink(t *testing.T) {
 	t.Parallel()
 	q := newQEnv(t)
