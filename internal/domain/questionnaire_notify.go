@@ -142,17 +142,27 @@ func (s *QuestionnaireService) sendPersonal(ctx context.Context, q Questionnaire
 	return n, nil
 }
 
-// opened announces q in its labels' chats and invites everyone who answers it.
+// opened announces q to its labels (their chats and, privately, their people) and invites everyone else who
+// answers it: a person the announcement already reached privately gets no second invitation.
 func (s *QuestionnaireService) opened(ctx context.Context, q Questionnaire) error {
 	if s.Notifier != nil {
-		if len(q.LabelIDs) > 0 {
-			if _, err := s.Notifier.SendToLabels(ctx, q.LabelIDs, s.message(s.locale(ctx), "questionnaires.announce", q, nil), QuestionnaireOrigin(q.ID)); err != nil {
-				return err
-			}
-		}
 		people, err := s.waiting(ctx, q, true)
 		if err != nil {
 			return err
+		}
+		if len(q.LabelIDs) > 0 {
+			places, err := s.Notifier.LabelPlaces(ctx, q.LabelIDs)
+			if err != nil {
+				return err
+			}
+			for _, p := range places {
+				if p.User != 0 {
+					delete(people, p.User)
+				}
+			}
+			if _, err := s.Notifier.SendToLabels(ctx, q.LabelIDs, s.message(s.locale(ctx), "questionnaires.announce", q, nil), QuestionnaireOrigin(q.ID)); err != nil {
+				return err
+			}
 		}
 		if _, err := s.sendPersonal(ctx, q, people, "questionnaires.invite"); err != nil {
 			return err
