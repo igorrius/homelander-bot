@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { useHouses, useStatuses } from '../../api/admin'
+import { useMe } from '../../api/public'
 import {
   useCreateQuestionnaire, useDeleteQuestionnaire, useQuestionnaire, useQuestionnaireAction, useRemindQuestionnaire, useUpdateQuestionnaire,
   type AdminQuestionnaire, type QAnswers, type QAudience, type QSchema, type QuestionnaireInput,
@@ -24,6 +25,7 @@ import { QuestionnaireResults } from '../../components/questionnaire/Questionnai
 import { fromDateTimeLocal, toDateTimeLocal } from '../../lib/datetimeLocal'
 import { errorText, fieldErrors, useApiErrors } from '../../lib/errors'
 import { entranceLabel } from '../../lib/premises'
+import { phoneAnswers } from '../../lib/questionnaire'
 import { ModuleGate } from './ModuleOff'
 import { QuestionnaireStateBadge, questionnairesPath } from './QuestionnairesAdminPage'
 
@@ -73,6 +75,7 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
   const [announceOnly, setAnnounceOnly] = useState(q?.announceOnly ?? false)
   const [endsAt, setEndsAt] = useState(toDateTimeLocal(q?.endsAt ?? undefined))
   const [preview, setPreview] = useState<QAnswers>({})
+  const me = useMe() // the preview fills phone questions with the admin's own phone, as residents get theirs
   const [tab, setTab] = useState<string | null>(q && q.state !== 'draft' ? 'results' : 'form')
   const lastError = create.error ?? update.error ?? action.error ?? del.error
   const { message, fields } = useApiErrors(lastError)
@@ -204,7 +207,7 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
             <Alert color="blue" variant="light">{t('admin.questionnaires.form.previewHint')}</Alert>
             {title && <Title order={2} size="h3">{title}</Title>}
             {description && <Text style={{ whiteSpace: 'pre-wrap' }}>{description}</Text>}
-            <QuestionnaireFill schema={schema} answers={preview} onChange={setPreview} premise={t('admin.questionnaires.form.previewPremise')}
+            <QuestionnaireFill schema={schema} answers={{ ...phoneAnswers(schema, me.data?.phone), ...preview }} onChange={setPreview} premise={t('admin.questionnaires.form.previewPremise')}
               onSubmit={() => setPreview({})} submitLabel={t('admin.questionnaires.form.previewSubmit')} />
           </Stack>
         </Tabs.Panel>

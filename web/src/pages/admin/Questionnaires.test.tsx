@@ -102,6 +102,16 @@ describe('Questionnaires in the admin panel', () => {
     expect(await screen.findByText('Are the windows damaged?')).toBeInTheDocument()
   }, 20000)
 
+  it('previews a phone question filled with the admin\'s own phone, as residents get theirs', async () => {
+    mockApi(routes)
+    const { user } = renderApp('/admin/modules/questionnaires/7')
+    await user.click(await screen.findByRole('tab', { name: uk.admin.questionnaires.tabs.preview }))
+    const phone = await screen.findByRole('textbox', { name: /Contact phone/ })
+    await waitFor(() => expect(phone).toHaveValue('+380500000001'))
+    await user.clear(phone)
+    expect(phone).toHaveValue('')
+  }, 20000)
+
   it('shows server errors on the question they are about', async () => {
     mockApi({ ...routes, 'POST /admin/questionnaires/7/publish': { status: 422,
       body: { error: { code: 'validation', fields: { 'pages.0.questions.1.title': 'required' } } } } ,

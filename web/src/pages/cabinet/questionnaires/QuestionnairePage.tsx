@@ -16,6 +16,7 @@ import { QuestionnaireSummary } from '../../../components/questionnaire/Question
 import { errorText, fieldErrors } from '../../../lib/errors'
 import { formatDateTime } from '../../../lib/format'
 import { entranceLabel, premiseLabel } from '../../../lib/premises'
+import { phoneAnswers } from '../../../lib/questionnaire'
 import { NotFoundPage } from '../../NotFoundPage'
 
 /** How a unit's premise reads: "кв. 12, будинок 1, під'їзд 2, поверх 3"; null for a person. */
@@ -114,9 +115,7 @@ function FilesField({ q, unit, question, answer, set, known, onUploaded, disable
  * premise; they can change it. A saved response keeps what was saved.
  */
 function startAnswers(q: CabinetQuestionnaire, unit: QUnit, phone: string | undefined): QAnswers {
-  if (unit.response) return unit.response.answers
-  if (!phone) return {}
-  return Object.fromEntries((q.schema?.pages ?? []).flatMap((p) => p.questions).filter((x) => x.type === 'phone').map((x) => [x.id, { text: phone }]))
+  return unit.response ? unit.response.answers : phoneAnswers(q.schema, phone)
 }
 
 /** Answering for one unit: the form, a draft to come back to, and what was sent. */

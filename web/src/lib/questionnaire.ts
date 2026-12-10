@@ -14,6 +14,12 @@ export function nextId(prefix: string, taken: string[]): string {
 }
 
 export const allQuestions = (s: QSchema): QQuestion[] => s.pages.flatMap((p) => p.questions)
+/** Phone questions answered with the person's own phone: a new response starts with them, as the premise question
+ * starts with the premise; the person can change them. */
+export function phoneAnswers(s: QSchema | undefined, phone: string | undefined): QAnswers {
+  if (!s || !phone) return {}
+  return Object.fromEntries(allQuestions(s).filter((x) => x.type === 'phone').map((x) => [x.id, { text: phone }]))
+}
 export const optionIds = (os: QOption[] | undefined) => (os ?? []).map((o) => o.id)
 
 /** The answer's values as a condition compares them (the server does the same). */
