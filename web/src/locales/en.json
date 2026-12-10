@@ -2187,7 +2187,7 @@
         "reads": "Reads data",
         "publishes": "Tells other modules",
         "settings": "Settings",
-        "actions": "Offers residents",
+        "offers": "Offers residents",
         "none": "nothing",
         "test": "Sandbox test",
         "passed": "Passed",
