@@ -77,8 +77,8 @@ new draft with the same form and settings, for example to run the same survey ne
 ## Announcements and reminders {#announcements}
 
 When you publish, the chats and people of the labels in **Announce in** get an announcement with a
-**Fill in** button, and the bot sends everyone who is to answer a personal invitation with the same
-button. The button opens the bot, which answers with a one-time link that signs the person in and
+**Fill in** button, and the bot sends everyone else who is to answer a personal invitation with the
+same button: a person who already got the announcement privately gets no second message. The button opens the bot, which answers with a one-time link that signs the person in and
 opens the questionnaire in their cabinet; in a group chat it never carries a sign-in link.
 
 **Remind** sends a fresh invitation to everyone who hasn't answered: for **One response per
