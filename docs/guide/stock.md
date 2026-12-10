@@ -311,7 +311,7 @@ rooms. The search shows at most 20 matches, never who lives there.
 In a house with entrances, the premise reads "House 2 · entrance 2 · apt 17" here and everywhere
 else it is shown with its house: the residency picker, the users list, the cabinet.
 
-An admin adds or changes someone's premises on their user card (**Premises** tab) the same way, and
+An admin adds or changes someone's premises on their user card (**Premises** section) the same way, and
 may pick any type.
 
 ## After upgrading from apartment ranges
