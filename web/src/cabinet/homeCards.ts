@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import { ConsentReminderCard } from '../pages/cabinet/ConsentReminderCard'
 import { FeedCard } from '../pages/cabinet/FeedCard'
 import { InstallCard } from '../pages/cabinet/InstallCard'
+import { ModuleActionsCard } from '../pages/cabinet/ModuleActionsCard'
 import { MyHomeCard } from '../pages/cabinet/MyHomeCard'
 import { PenaltiesCard } from '../pages/cabinet/PenaltiesCard'
 import { PollsHomeCard } from '../pages/cabinet/PollsHomeCard'
@@ -24,6 +25,8 @@ export const cabinetHomeCards: readonly HomeCard[] = [
   { key: 'consent', Component: ConsentReminderCard },
   // A call to the person's car is urgent: it goes above everything else.
   { key: 'vehicleCalls', Component: VehicleCallsCard },
+  // What the person may do now (open the gate): above the news.
+  { key: 'actions', Component: ModuleActionsCard },
   { key: 'feed', Component: FeedCard },
   { key: 'polls', Component: PollsHomeCard },
   { key: 'questionnaires', Component: QuestionnairesHomeCard },

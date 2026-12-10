@@ -2963,6 +2963,18 @@
     }
   },
   "cabinet": {
+    "actions": {
+      "state": "Now: {{state}}",
+      "confirm": "Are you sure?",
+      "yes": "Yes",
+      "cancel": "Cancel",
+      "done": "done",
+      "cooldown": "{{action}}: please wait {{count}} s before trying again.",
+      "limited": "Too many tries. Please try again in a minute.",
+      "failed": "{{action}} didn't work. Please try again later.",
+      "noAccess": "You may not use this any more.",
+      "gone": "This is not available now."
+    },
     "title": "My cabinet",
     "nav": {
       "label": "Cabinet sections",
