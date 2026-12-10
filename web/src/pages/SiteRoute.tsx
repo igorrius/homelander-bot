@@ -14,10 +14,11 @@ import { PageFrame } from '../components/PageFrame'
 import { SiteHeader } from '../components/SiteHeader'
 import { VersionFooter } from '../components/VersionFooter'
 import { useLocalized } from '../lib/localized'
+import { loadFresh } from '../lib/staleBuild'
 import { NotFoundPage } from './NotFoundPage'
 
 // Loaded only where the built-in home shows: a site's visitors never need it.
-const BuiltInHome = lazy(() => import('../components/BuiltInHome').then((m) => ({ default: m.BuiltInHome })))
+const BuiltInHome = lazy(() => loadFresh(() => import('../components/BuiltInHome')).then((m) => ({ default: m.BuiltInHome })))
 
 /**
  * The site's addresses: the home page (/) and the published pages at their own addresses (/contacts →

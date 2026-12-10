@@ -2612,6 +2612,11 @@
       }
     }
   },
+  "appError": {
+    "title": "The page could not be opened",
+    "text": "A new version of the app may have come out. Reload the page.",
+    "reload": "Reload"
+  },
   "notFound": {
     "title": "Page not found",
     "home": "Go to the home page"
