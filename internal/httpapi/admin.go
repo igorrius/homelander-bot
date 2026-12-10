@@ -56,6 +56,7 @@ func RegisterAdmin(s *Server, api API) {
 		"PUT /api/v1/admin/site/settings":                      h.saveSiteSettings,
 		"POST /api/v1/admin/site/icon":                         h.uploadSiteIcon,
 		"DELETE /api/v1/admin/site/icon":                       h.resetSiteIcon,
+		"PUT /api/v1/admin/site/menu":                          h.saveSiteMenu,
 		"GET /api/v1/admin/audit":                              h.audit,
 	}
 	registerChats(h, routes)
@@ -803,6 +804,10 @@ func (h handlerCtx) siteBody(ctx context.Context, st domain.SiteSettings) (map[s
 	if err != nil {
 		return nil, err
 	}
+	menu, err := h.api.Catalog.SiteMenu(ctx)
+	if err != nil {
+		return nil, err
+	}
 	names := map[string]string{}
 	for _, l := range h.api.Catalog.AvailableLocales() {
 		names[l] = domain.LanguageName(l)
@@ -826,6 +831,7 @@ func (h handlerCtx) siteBody(ctx context.Context, st domain.SiteSettings) (map[s
 		"publicUrlLocal": h.api.Cfg.PublicURLLocal(),
 		"homeItems":      toHomeItems(st.HomeItems),
 		"iconUrl":        siteIconURL(icon, 192),
+		"mobileMenu":     toMobileMenu(menu),
 		"build":          map[string]string{"version": buildinfo.Display(), "commit": buildinfo.FullCommit(), "url": buildinfo.Link(), "repoUrl": buildinfo.RepoURL}}, nil
 }
 
@@ -844,6 +850,36 @@ func toHomeItems(in []domain.HomeItem) []homeItemDTO {
 		out = append(out, homeItemDTO{it.Key, title})
 	}
 	return out
+}
+
+type mobileMenuDTO struct {
+	Center string   `json:"center"`
+	Order  []string `json:"order"`
+}
+
+func toMobileMenu(m domain.MobileMenu) mobileMenuDTO {
+	d := mobileMenuDTO{Center: m.Center, Order: m.Order}
+	if d.Center == "" {
+		d.Center = domain.MenuItemCabinet
+	}
+	if d.Order == nil {
+		d.Order = []string{}
+	}
+	return d
+}
+
+// saveSiteMenu replaces the phone bottom bar's layout and answers like GET /api/v1/admin/site.
+func (h handlerCtx) saveSiteMenu(w http.ResponseWriter, r *http.Request) {
+	var in mobileMenuDTO
+	if err := decode(r, &in); err != nil {
+		h.fail(w, errBadRequest)
+		return
+	}
+	if _, err := h.api.Catalog.SaveSiteMenu(r.Context(), domain.MobileMenu(in), h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.adminSite(w, r)
 }
 
 func (h handlerCtx) adminSite(w http.ResponseWriter, r *http.Request) {

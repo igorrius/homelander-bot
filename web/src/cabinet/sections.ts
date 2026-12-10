@@ -1,8 +1,9 @@
-import { IconCar, IconChartBar, IconClipboardList, IconHammer, IconHome, IconNews, IconPuzzle, type Icon } from '@tabler/icons-react'
+import { IconCar, IconChartBar, IconClipboardList, IconHammer, IconNews, IconPuzzle, IconUserCircle, type Icon } from '@tabler/icons-react'
 import { useMyModules } from '../api/modules'
 
 /** One entry of the cabinet navigation (sidebar on wide screens, bottom bar on phones). */
 export interface CabinetSection {
+  /** The item's id in the community's bottom bar layout: "cabinet", or the module's code. */
   key: string
   to: string
   icon: Icon
@@ -14,7 +15,7 @@ export interface CabinetSection {
 
 /** Sections every cabinet has, in order. */
 export const baseSections: readonly CabinetSection[] = [
-  { key: 'home', to: '/my', icon: IconHome, labelKey: 'cabinet.nav.home', exact: true },
+  { key: 'cabinet', to: '/my', icon: IconUserCircle, labelKey: 'cabinet.nav.home', exact: true },
 ]
 
 /** Icons the API names for module sections; an unknown name gets the generic module icon. */
@@ -38,7 +39,7 @@ export function useCabinetSections(): readonly CabinetSection[] {
     ...baseSections,
     ...modules.data.flatMap((m) =>
       // Only cabinet pages belong in the cabinet navigation.
-      m.nav.filter((n) => n.path.startsWith('/my/')).map((n) => ({ key: `${m.code}.${n.key}`, to: n.path, icon: moduleIcons[n.icon] ?? IconPuzzle, labelKey: n.labelKey })),
+      m.nav.filter((n) => n.path.startsWith('/my/')).map((n) => ({ key: n.key === m.code ? m.code : `${m.code}.${n.key}`, to: n.path, icon: moduleIcons[n.icon] ?? IconPuzzle, labelKey: n.labelKey })),
     ),
   ]
 }

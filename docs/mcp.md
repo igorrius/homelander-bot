@@ -231,7 +231,7 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `stock_import` | create and update premises from CSV text in the [import format](guide/stock.md#import); a dry run unless `dry_run` is false |
 | `stock_rules_apply` | save a house's rules and make its premises; a [proposal](#proposals) when it would remove premises |
 | `stock_premise_delete`, `stock_entrance_delete` | propose deleting a premise or an empty entrance |
-| `site_get`, `site_save` | read and change the community's name and welcome text per language, its language, the built-in home page's cards and the site's icon (`icon_asset_id`: an image uploaded with `asset_upload`; `0` returns the default icon) |
+| `site_get`, `site_save` | read and change the community's name and welcome text per language, its language, the built-in home page's cards, the residents' phone menu (`mobile_menu`: the middle button and the order of the rest) and the site's icon (`icon_asset_id`: an image uploaded with `asset_upload`; `0` returns the default icon) |
 | `language_list`, `language_enable`, `language_disable` | see which [languages](guide/site.md#languages) the community uses and turn one on or off; texts in a language turned off are kept, and agents write only the languages that are on |
 | `language_add`, `language_strings_get`, `language_strings_save`, `language_validate` | [add a language](guide/site.md#add-a-language) the system does not ship and translate the site's and the bot's texts into it, part by part; each text is checked (placeholders, plural forms) |
 | `language_delete` | propose deleting an added language and its translations |

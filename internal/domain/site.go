@@ -67,4 +67,7 @@ type SiteRepo interface {
 	Icon(ctx context.Context) (SiteIcon, error)
 	// SaveIcon stores the community's icon; the zero value goes back to the default one.
 	SaveIcon(ctx context.Context, icon SiteIcon) error
+	// Menu returns the phone bottom bar's layout; the zero value when none was saved.
+	Menu(ctx context.Context) (MobileMenu, error)
+	SaveMenu(ctx context.Context, m MobileMenu) error
 }

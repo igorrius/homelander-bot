@@ -33,13 +33,24 @@ type (
 		Locales       []string             `json:"locales" jsonschema:"every language this server speaks"`
 		HomeItems     []homeItemIO         `json:"home_items"`
 		IconURL       string               `json:"icon_url,omitempty" jsonschema:"the community's own icon (192×192 PNG); absent: the product's default icon"`
+		MobileMenu    mobileMenuIO         `json:"mobile_menu"`
+		MenuItems     []string             `json:"mobile_menu_items" jsonschema:"the items the bottom bar can show now: cabinet, site and the cabinet sections of the modules that are on"`
+	}
+	mobileMenuIO struct {
+		Center string   `json:"center" jsonschema:"the item on the raised button in the middle of the residents' bottom bar on phones: cabinet (the default), site, a module's section (its code, e.g. feed) or a module's resident action as action:<module>:<action> (see module_get); a resident who may not use that action gets the cabinet there"`
+		Order  []string `json:"order" jsonschema:"the order of the other items (cabinet, site, module codes); items not listed follow in the system's order; what does not fit the screen goes under More"`
 	}
 	siteSaveIn struct {
 		CommunityName domain.LocalizedText `json:"community_name,omitempty" jsonschema:"replaces the name in the languages given; other languages stay"`
 		WelcomeText   domain.LocalizedText `json:"welcome_text,omitempty" jsonschema:"replaces the welcome text in the languages given"`
 		DefaultLocale *string              `json:"default_locale,omitempty" jsonschema:"one of the enabled languages"`
 		HomeItems     *[]homeItemIO        `json:"home_items,omitempty" jsonschema:"the full new list of home page cards, in order"`
+		MobileMenu    *mobileMenuIn        `json:"mobile_menu,omitempty" jsonschema:"the residents' bottom bar on phones: replaces both the middle item and the order"`
 		IconAssetID   *int64               `json:"icon_asset_id,omitempty" jsonschema:"an image uploaded with asset_upload (PNG, JPEG, WebP or GIF, at least 64×64; square is best) becomes the site's icon: the browser tab, the logo in the site's and the admin panel's header, the home-screen icon. 0 goes back to the default icon."`
+	}
+	mobileMenuIn struct {
+		Center string   `json:"center" jsonschema:"the item on the middle button: cabinet, site, a module code or action:<module>:<action>"`
+		Order  []string `json:"order,omitempty" jsonschema:"the order of the other items; omitted: the system's order"`
 	}
 	statusOut struct {
 		ID        int64                `json:"id"`
@@ -85,8 +96,21 @@ func (t tools) toSite(ctx context.Context, s domain.SiteSettings) (siteOut, erro
 	if err != nil {
 		return siteOut{}, err
 	}
+	menu, err := t.d.Catalog.SiteMenu(ctx)
+	if err != nil {
+		return siteOut{}, err
+	}
+	items, err := t.menuItems(ctx)
+	if err != nil {
+		return siteOut{}, err
+	}
+	center := menu.Center
+	if center == "" {
+		center = domain.MenuItemCabinet
+	}
 	o := siteOut{CommunityName: s.CommunityName, WelcomeText: s.WelcomeText, DefaultLocale: s.DefaultLocale, Languages: s.Languages,
-		Locales: t.d.Catalog.AvailableLocales(), HomeItems: make([]homeItemIO, 0, len(s.HomeItems))}
+		Locales: t.d.Catalog.AvailableLocales(), HomeItems: make([]homeItemIO, 0, len(s.HomeItems)),
+		MobileMenu: mobileMenuIO{Center: center, Order: menu.Order}, MenuItems: items}
 	if icon.Set() {
 		o.IconURL = strings.TrimRight(t.d.PublicURL, "/") + "/site-icon/192.png?v=" + icon.Version
 	}
@@ -94,6 +118,23 @@ func (t tools) toSite(ctx context.Context, s domain.SiteSettings) (siteOut, erro
 		o.HomeItems = append(o.HomeItems, homeItemIO{h.Key, h.Title})
 	}
 	return o, nil
+}
+
+// menuItems are the bottom bar's items now: the cabinet, the sections of the modules that are on, the site.
+func (t tools) menuItems(ctx context.Context) ([]string, error) {
+	out := []string{domain.MenuItemCabinet}
+	if t.d.Modules != nil {
+		list, err := t.d.Modules.List(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range list {
+			if m.Enabled && len(m.Nav) > 0 {
+				out = append(out, m.Code)
+			}
+		}
+	}
+	return append(out, domain.MenuItemSite), nil
 }
 
 func toStatus(s domain.ResidencyStatus) statusOut {
@@ -140,7 +181,7 @@ func (t tools) saveSiteIcon(ctx context.Context, assetID int64, a domain.Actor) 
 
 func (t tools) addSettings(s *mcp.Server) {
 	d := t.d
-	mcp.AddTool(s, &mcp.Tool{Name: "site_get", Description: "Read the site settings: the community's name and welcome text per language, the community's language, the cards of the built-in home page and the community's own icon, if it has one."},
+	mcp.AddTool(s, &mcp.Tool{Name: "site_get", Description: "Read the site settings: the community's name and welcome text per language, the community's language, the cards of the built-in home page, the residents' bottom bar on phones and the community's own icon, if it has one."},
 		handler(t, func(ctx context.Context, _ domain.Actor, _ noArgs) (siteOut, error) {
 			st, err := d.Catalog.Site(ctx)
 			if err != nil {
@@ -149,10 +190,15 @@ func (t tools) addSettings(s *mcp.Server) {
 			return t.toSite(ctx, st)
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "site_save", Description: "Change the site settings: only the fields given change (texts per language are merged). The community's name shows in the bot, the cabinet, the site and reports. To change the site's icon, upload the picture with asset_upload and pass its id as icon_asset_id; the uploaded picture is deleted once it becomes the icon."},
+	mcp.AddTool(s, &mcp.Tool{Name: "site_save", Description: "Change the site settings: only the fields given change (texts per language are merged). The community's name shows in the bot, the cabinet, the site and reports. mobile_menu sets the residents' bottom bar on phones: what sits on the raised middle button and the order of the rest. To change the site's icon, upload the picture with asset_upload and pass its id as icon_asset_id; the uploaded picture is deleted once it becomes the icon."},
 		handler(t, func(ctx context.Context, a domain.Actor, in siteSaveIn) (siteOut, error) {
 			if in.IconAssetID != nil {
 				if err := t.saveSiteIcon(ctx, *in.IconAssetID, a); err != nil {
+					return siteOut{}, err
+				}
+			}
+			if in.MobileMenu != nil {
+				if _, err := d.Catalog.SaveSiteMenu(ctx, domain.MobileMenu{Center: in.MobileMenu.Center, Order: in.MobileMenu.Order}, a); err != nil {
 					return siteOut{}, err
 				}
 			}

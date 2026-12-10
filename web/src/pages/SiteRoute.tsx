@@ -1,11 +1,14 @@
-import { Container } from '@mantine/core'
+import { Box, Container } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
-import { useRegisterOptions, useSite } from '../api/public'
+import { useMe, useRegisterOptions, useSite } from '../api/public'
 import { usePublicData } from '../api/publicData'
 import type { HomeItem } from '../api/types'
 import { BootScreen } from '../components/BootScreen'
+import { ResidentBottomBar } from '../cabinet/ResidentBottomBar'
+import { BOTTOM_BAR_HEIGHT, WIDE } from '../cabinet/residentNav'
 import { FullPage } from '../components/FullPage'
 import { PageFrame } from '../components/PageFrame'
 import { SiteHeader } from '../components/SiteHeader'
@@ -37,6 +40,7 @@ export function SiteRoute({ page: fixed }: { page?: string }) {
   const name = text(site.data?.communityName) || t('home.title')
   // The page that failed to show up; the built-in home stands in for it until another one is published.
   const [failed, setFailed] = useState<string | null>(null)
+  const bar = useSiteBar()
   if (site.isPending) return <BootScreen />
   const pages = site.data?.pages ?? []
   let src: string | null
@@ -48,8 +52,13 @@ export function SiteRoute({ page: fixed }: { page?: string }) {
     src = `/site/${page}.html`
   }
   if (!src) {
-    return <BuiltInHomePage name={name} welcome={text(site.data?.welcomeText) || t('home.welcomeDefault')}
-      homeItems={site.data?.homeItems ?? []} />
+    return (
+      <>
+        <BuiltInHomePage name={name} welcome={text(site.data?.welcomeText) || t('home.welcomeDefault')}
+          homeItems={site.data?.homeItems ?? []} />
+        {bar && <SiteBottomBar spacer />}
+      </>
+    )
   }
   const current = src
   const frame = (
@@ -57,12 +66,49 @@ export function SiteRoute({ page: fixed }: { page?: string }) {
       onFail={page === '' ? () => setFailed(current) : undefined} fill={site.data?.pageLayout === 'full'}
       loading={site.data?.pageLoading} />
   )
-  if (site.data?.pageLayout === 'full') return <FullPage>{frame}</FullPage>
+  if (site.data?.pageLayout === 'full') {
+    return (
+      <>
+        <FullPage bottom={bar ? SITE_BAR_SPACE : undefined}>{frame}</FullPage>
+        {bar && <SiteBottomBar />}
+      </>
+    )
+  }
   return (
     <>
       <SiteHeader title={name} />
       {/* Full width below our header: the page owns its own layout. */}
       {frame}
+      {bar && <SiteBottomBar spacer />}
+    </>
+  )
+}
+
+/** The room the bottom bar takes at the bottom of the window. */
+const SITE_BAR_SPACE = `calc(${BOTTOM_BAR_HEIGHT}px + env(safe-area-inset-bottom))`
+
+/** Whether the site shows the resident bottom bar: on a phone, to someone signed in. */
+function useSiteBar(): boolean {
+  const me = useMe()
+  const wide = useMediaQuery(WIDE, false, { getInitialValueInEffect: false })
+  return !wide && !!me.data
+}
+
+/**
+ * The cabinet's bottom bar under the site, so a resident moves between the site and the cabinet as
+ * between an app's tabs. spacer: also keep room for it at the end of the page.
+ */
+function SiteBottomBar({ spacer = false }: { spacer?: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {spacer && <Box h={SITE_BAR_SPACE} />}
+      <Box pos="fixed" left={0} right={0} bottom={0} bg="var(--mantine-color-body)" data-testid="site-bottom-bar"
+        style={{ zIndex: 200, height: SITE_BAR_SPACE, paddingBottom: 'env(safe-area-inset-bottom)', borderTop: '1px solid var(--mantine-color-default-border)' }}>
+        <Box h={BOTTOM_BAR_HEIGHT}>
+          <ResidentBottomBar label={t('cabinet.nav.label')} onSite />
+        </Box>
+      </Box>
     </>
   )
 }

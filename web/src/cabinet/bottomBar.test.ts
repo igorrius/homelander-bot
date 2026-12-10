@@ -1,20 +1,39 @@
 import { describe, expect, it } from 'vitest'
-import { bottomBarSlots, splitBottomEntries } from './bottomBar'
+import { defaultMenu, layoutBar, orderItems, parseActionItem } from './bottomBar'
+
+const items = (...ids: string[]) => ids.map((id) => ({ id }))
+const ids = (list: { id: string }[]) => list.map((i) => i.id)
 
 describe('bottom bar', () => {
-  it('fits more buttons on wider screens, never fewer than 4', () => {
-    expect(bottomBarSlots(320)).toBe(4)
-    expect(bottomBarSlots(360)).toBe(5)
-    expect(bottomBarSlots(412)).toBe(5)
-    expect(bottomBarSlots(480)).toBe(6)
-    expect(bottomBarSlots(0)).toBe(4)
+  it('puts the cabinet in the middle by default, the rest in the system order', () => {
+    const l = layoutBar(items('cabinet', 'feed', 'polls', 'site'), defaultMenu)
+    expect(l.center?.id).toBe('cabinet')
+    expect(ids(l.side)).toEqual(['feed', 'polls', 'site'])
+    expect(l.more).toEqual([])
   })
 
-  it('keeps every entry on the bar when they fit', () => {
-    expect(splitBottomEntries([1, 2, 3, 4, 5], 5)).toEqual({ bar: [1, 2, 3, 4, 5], more: [] })
+  it('puts the chosen item in the middle and follows the chosen order', () => {
+    const l = layoutBar(items('cabinet', 'feed', 'polls', 'questionnaires', 'site'), { center: 'site', order: ['polls', 'cabinet'] })
+    expect(l.center?.id).toBe('site')
+    expect(ids(l.side)).toEqual(['polls', 'cabinet', 'feed', 'questionnaires'])
   })
 
-  it('moves the rest behind "More", keeping one slot for it', () => {
-    expect(splitBottomEntries([1, 2, 3, 4, 5, 6, 7], 5)).toEqual({ bar: [1, 2, 3, 4], more: [5, 6, 7] })
+  it('falls back to the cabinet when the chosen item is not there', () => {
+    expect(layoutBar(items('cabinet', 'site'), { center: 'vehicles', order: [] }).center?.id).toBe('cabinet')
+  })
+
+  it('keeps three beside the middle and moves the rest behind "More"', () => {
+    const l = layoutBar(items('cabinet', 'feed', 'polls', 'questionnaires', 'projects', 'vehicles', 'site'), defaultMenu)
+    expect(ids(l.side)).toEqual(['feed', 'polls', 'questionnaires'])
+    expect(ids(l.more)).toEqual(['projects', 'vehicles', 'site'])
+  })
+
+  it('orders listed items first and keeps the others as they came', () => {
+    expect(ids(orderItems(items('a', 'b', 'c', 'd'), ['c', 'x', 'a']))).toEqual(['c', 'a', 'b', 'd'])
+  })
+
+  it('reads module action items', () => {
+    expect(parseActionItem('action:gate:open')).toEqual({ module: 'gate', name: 'open' })
+    expect(parseActionItem('site')).toBeNull()
   })
 })
