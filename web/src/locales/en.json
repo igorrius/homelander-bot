@@ -1611,6 +1611,8 @@
         "cancelledBecause": "Cancelled: {{reason}}",
         "resultsVisible": "Show the summary to residents after closing",
         "resultsVisibleHint": "Those who were to answer see counts and percentages per option and averages. Texts, phones, photos and single responses stay with admins.",
+        "announceOnly": "Announcement only, no personal invitations",
+        "announceOnlyHint": "Residents get no personal invitation from the bot and no automatic reminder: the questionnaire only appears as the announcement in the chats and labels above. The Remind button works as usual.",
         "remind": "Remind",
         "remindConfirm": "Send a reminder to everyone who hasn't answered yet (for premises: the people of premises without a response)? Reminders can go at most once in 12 hours.",
         "reminded": "Reminders sent: {{count}}",

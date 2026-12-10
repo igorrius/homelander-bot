@@ -31,6 +31,7 @@ type QuestionnaireInput struct {
 	LabelIDs           *[]int64
 	AllowEdit          *bool
 	ResultsVisible     *bool
+	AnnounceOnly       *bool
 	// EndsAt: a zero time clears the end.
 	EndsAt *time.Time
 }
@@ -121,6 +122,9 @@ func (in QuestionnaireInput) apply(q *Questionnaire) []string {
 	}
 	if in.ResultsVisible != nil {
 		set("resultsVisible", *in.ResultsVisible != q.ResultsVisible, func() { q.ResultsVisible = *in.ResultsVisible })
+	}
+	if in.AnnounceOnly != nil {
+		set("announceOnly", *in.AnnounceOnly != q.AnnounceOnly, func() { q.AnnounceOnly = *in.AnnounceOnly })
 	}
 	if in.EndsAt != nil {
 		var end *time.Time
@@ -240,6 +244,9 @@ func (s *QuestionnaireService) check(ctx context.Context, q *Questionnaire, publ
 	}
 	if publishing && q.Audience == QByLabels && len(q.TargetLabelIDs) == 0 {
 		v.add("targetLabelIds", "required")
+	}
+	if publishing && q.AnnounceOnly && len(q.LabelIDs) == 0 {
+		v.add("labelIds", "required") // announced nowhere and invited nobody: no one would hear of it
 	}
 	now := s.Now()
 	if q.EndsAt != nil && publishing {
@@ -447,7 +454,7 @@ func (s *QuestionnaireService) Duplicate(ctx context.Context, id int64, a Actor)
 	return s.Create(ctx, QuestionnaireInput{Title: &title, Description: &src.Description, Schema: &src.Schema,
 		Audience: &src.Audience, HouseIDs: &src.HouseIDs, EntranceIDs: &src.EntranceIDs, StatusIDs: &src.StatusIDs,
 		PremiseTypes: &src.PremiseTypes, TargetLabelIDs: &src.TargetLabelIDs, LabelIDs: &src.LabelIDs,
-		AllowEdit: &src.AllowEdit, ResultsVisible: &src.ResultsVisible}, a)
+		AllowEdit: &src.AllowEdit, ResultsVisible: &src.ResultsVisible, AnnounceOnly: &src.AnnounceOnly}, a)
 }
 
 // Get returns a questionnaire.

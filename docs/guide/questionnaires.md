@@ -81,6 +81,10 @@ When you publish, the chats and people of the labels in **Announce in** get an a
 same button: a person who already got the announcement privately gets no second message. The button opens the bot, which answers with a one-time link that signs the person in and
 opens the questionnaire in their cabinet; in a group chat it never carries a sign-in link.
 
+**Announcement only, no personal invitations** keeps it to the announcement in **Announce in**:
+nobody gets a personal invitation or the automatic reminder (it needs at least one label to publish).
+The questionnaire still waits in the cabinets of those who are to answer, and **Remind** still works.
+
 **Remind** sends a fresh invitation to everyone who hasn't answered: for **One response per
 premise**, to the residents of premises without a sent response. It works at most once in 12 hours.
 When the questionnaire closes in more than three days, a reminder also goes by itself a day before

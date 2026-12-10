@@ -45,6 +45,7 @@ type adminQuestionnaireDTO struct {
 	LabelIDs       []int64               `json:"labelIds"`
 	AllowEdit      bool                  `json:"allowEdit"`
 	ResultsVisible bool                  `json:"resultsVisible"`
+	AnnounceOnly   bool                  `json:"announceOnly"`
 	EndsAt         *time.Time            `json:"endsAt"`
 	State          domain.QState         `json:"state"`
 	PublishedAt    *time.Time            `json:"publishedAt"`
@@ -62,7 +63,7 @@ func (h handlerCtx) toAdminQuestionnaire(r *http.Request, n *namer, q domain.Que
 	ctx := r.Context()
 	d := adminQuestionnaireDTO{ID: q.ID, Title: q.Title, Description: q.Description, Schema: q.Schema, Audience: q.Audience,
 		HouseIDs: ids(q.HouseIDs), EntranceIDs: ids(q.EntranceIDs), StatusIDs: ids(q.StatusIDs), PremiseTypes: premiseTypes(q.PremiseTypes),
-		TargetLabelIDs: ids(q.TargetLabelIDs), LabelIDs: ids(q.LabelIDs), AllowEdit: q.AllowEdit, ResultsVisible: q.ResultsVisible,
+		TargetLabelIDs: ids(q.TargetLabelIDs), LabelIDs: ids(q.LabelIDs), AllowEdit: q.AllowEdit, ResultsVisible: q.ResultsVisible, AnnounceOnly: q.AnnounceOnly,
 		EndsAt: q.EndsAt, State: q.State, PublishedAt: q.PublishedAt, ClosedAt: q.ClosedAt, CancelReason: q.CancelReason, RemindedAt: q.RemindedAt,
 		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt}
 	if d.Schema.Pages == nil {
@@ -135,6 +136,7 @@ type questionnaireIn struct {
 	LabelIDs       *[]int64              `json:"labelIds"`
 	AllowEdit      *bool                 `json:"allowEdit"`
 	ResultsVisible *bool                 `json:"resultsVisible"`
+	AnnounceOnly   *bool                 `json:"announceOnly"`
 	// EndsAt: null keeps it, a zero time ("0001-01-01T00:00:00Z") or clearEnd removes it.
 	EndsAt   *time.Time `json:"endsAt"`
 	ClearEnd bool       `json:"clearEnd"`
@@ -143,7 +145,7 @@ type questionnaireIn struct {
 func (in questionnaireIn) input() domain.QuestionnaireInput {
 	out := domain.QuestionnaireInput{Title: in.Title, Description: in.Description, Schema: in.Schema, Audience: in.Audience,
 		HouseIDs: in.HouseIDs, EntranceIDs: in.EntranceIDs, StatusIDs: in.StatusIDs, PremiseTypes: in.PremiseTypes,
-		TargetLabelIDs: in.TargetLabelIDs, LabelIDs: in.LabelIDs, AllowEdit: in.AllowEdit, ResultsVisible: in.ResultsVisible, EndsAt: in.EndsAt}
+		TargetLabelIDs: in.TargetLabelIDs, LabelIDs: in.LabelIDs, AllowEdit: in.AllowEdit, ResultsVisible: in.ResultsVisible, AnnounceOnly: in.AnnounceOnly, EndsAt: in.EndsAt}
 	if in.ClearEnd {
 		out.EndsAt = &time.Time{}
 	}

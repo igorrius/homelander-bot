@@ -156,6 +156,9 @@ type Questionnaire struct {
 	TargetLabelIDs []int64
 	// LabelIDs are where the announcements go.
 	LabelIDs []int64
+	// AnnounceOnly sends only the announcement to LabelIDs: no personal invitation when it opens and no automatic
+	// reminder (an admin can still remind by hand).
+	AnnounceOnly bool
 	// AllowEdit lets a response change after it was submitted, until closing.
 	AllowEdit bool
 	// ResultsVisible shows the summary (never others' answers) to residents.

@@ -110,6 +110,8 @@ Other settings:
 
 - `label_ids`: where the announcement goes when it is published (labels from label_list: their chats,
   topics and people). Everyone who has to answer also gets a personal invitation from the bot.
+- `announce_only` (default false): only the announcement to `label_ids` goes out: no personal
+  invitations and no automatic reminder. Needs `label_ids` to publish.
 - `ends_at`: RFC 3339 time it closes by itself (at most a year ahead; required in the future to
   publish when set). Empty: it runs until an admin closes it. A reminder goes out a day before the
   end to those who have not answered.
