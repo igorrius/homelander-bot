@@ -1,5 +1,5 @@
 import { Alert, Button, Card, Code, Group, Loader, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
-import { IconArrowRight, IconCar, IconChartBar, IconFileCertificate, IconFileText, IconGavel, IconNews, IconPuzzle, IconRobot, type Icon } from '@tabler/icons-react'
+import { IconArrowRight, IconCar, IconDoorEnter, IconChartBar, IconFileCertificate, IconFileText, IconGavel, IconNews, IconPuzzle, IconRobot, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { pickText, useInstalledModules, useRemovedData, type InstalledModule, type RemovedModule } from '../../api/installedModules'
@@ -22,6 +22,8 @@ const modulePages: Record<string, { icon: Icon; to: string }> = {
   polls: { icon: IconChartBar, to: '/admin/modules/polls' },
   property: { icon: IconFileCertificate, to: '/admin/property' },
   vehicles: { icon: IconCar, to: '/admin/modules/vehicles' },
+  // The form for newcomers is switched on per group, in Chats.
+  joinguard: { icon: IconDoorEnter, to: '/admin/chats' },
 }
 
 function LastChange({ module: m }: { module: AdminModule }) {

@@ -29,7 +29,8 @@ func TestJoinGuard(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	boss := e.mkUser("+380500000091", admin)
-	chats := &domain.ChatService{R: e.r, Now: e.clock.Now}
+	modules := &domain.ModuleService{R: e.r, Now: e.clock.Now, Defs: []domain.ModuleDef{domain.JoinGuardDef()}}
+	chats := &domain.ChatService{R: e.r, Now: e.clock.Now, Modules: modules}
 	ch := domain.Chat{Messenger: "telegram", ExternalID: "-100", Kind: "supergroup", Title: "House", State: domain.ChatAccepted, BotStatus: "administrator"}
 	e.must(e.r.Chats.Create(ctx, &ch))
 	known := e.mkUser("+380500000092", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
@@ -37,7 +38,7 @@ func TestJoinGuard(t *testing.T) {
 	q := &fakeQueries{}
 	var fallback func()
 	stopped := 0
-	g := &domain.JoinGuard{R: e.r, Queries: q, PublicURL: "https://house.example.org/", Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	g := &domain.JoinGuard{R: e.r, Modules: modules, Queries: q, PublicURL: "https://house.example.org/", Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		After: func(d time.Duration, f func()) func() bool {
 			if d != domain.JoinFormWait {
 				t.Errorf("wait = %v", d)
@@ -49,6 +50,13 @@ func TestJoinGuard(t *testing.T) {
 	// The form is off: everyone is queued.
 	if g.OnJoinQuery(ctx, "telegram", "-100", "777", "q1") || len(q.answers) != 1 || q.answers[0] != "q1 queue" {
 		t.Fatalf("form off: answers %v", q.answers)
+	}
+	// The form belongs to the join requests module, off by default.
+	if err := chats.SetJoinForm(ctx, ch.ID, true, actor(boss)); !errors.Is(err, domain.ErrModuleOff) {
+		t.Fatalf("form with the module off = %v", err)
+	}
+	if _, err := modules.SetEnabled(ctx, domain.JoinGuardCode, true, actor(boss)); err != nil {
+		t.Fatal(err)
 	}
 	e.must(chats.SetJoinForm(ctx, ch.ID, true, actor(boss)))
 	if got, _ := e.r.Chats.Get(ctx, ch.ID); !got.JoinForm {
@@ -89,6 +97,21 @@ func TestJoinGuard(t *testing.T) {
 	forms := len(q.forms)
 	if g.OnJoinQuery(ctx, "telegram", "-100", "780", "q7") || len(q.forms) != forms {
 		t.Error("form over http")
+	}
+	// The module turned off: the switch stays, but nobody gets the form, and it can still be turned off.
+	g.PublicURL = "https://house.example.org/"
+	if _, err := modules.SetEnabled(ctx, domain.JoinGuardCode, false, actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	if g.OnJoinQuery(ctx, "telegram", "-100", "781", "q8") || len(q.forms) != forms || q.answers[len(q.answers)-1] != "q8 queue" {
+		t.Errorf("module off: forms %v, answers %v", q.forms, q.answers)
+	}
+	e.must(chats.SetJoinForm(ctx, ch.ID, false, actor(boss)))
+	if err := chats.SetJoinForm(ctx, ch.ID, true, actor(boss)); !errors.Is(err, domain.ErrModuleOff) {
+		t.Errorf("form on with the module off again = %v", err)
+	}
+	if _, err := modules.SetEnabled(ctx, domain.JoinGuardCode, true, actor(boss)); err != nil {
+		t.Fatal(err)
 	}
 	// The switch is audited, and refused for a channel.
 	if c := len(auditOf(t, e, domain.ActChatJoinFormOn)); c != 1 {

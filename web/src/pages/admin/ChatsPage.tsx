@@ -51,6 +51,8 @@ function ChatCard({ chat, labels, onLabels, onRename }: { chat: Chat; labels: La
   const left = chat.state === 'left'
   const writes = chat.state === 'accepted' && !chat.muted
   const moderation = useModuleEnabled('penalties') === true
+  // The form for newcomers belongs to the join requests module; a switch left on stays visible so it can be turned off.
+  const joinForm = useModuleEnabled('joinguard') === true || chat.joinForm
   return (
     <Card withBorder padding="md" data-chat data-testid="chat-card">
       <Stack gap="sm">
@@ -93,7 +95,7 @@ function ChatCard({ chat, labels, onLabels, onRename }: { chat: Chat; labels: La
         {!left && chat.muted && (
           <Alert color="orange" variant="light" icon={<IconVolumeOff size={16} />} p="xs">{t('admin.chats.mutedHint')}</Alert>
         )}
-        {!left && chat.kind !== 'channel' && (
+        {joinForm && !left && chat.kind !== 'channel' && (
           <Switch size="sm" label={t('admin.chats.joinForm')} description={t('admin.chats.joinFormHint')}
             aria-label={t('admin.chats.joinFormIn', { title: chat.title })} checked={chat.joinForm} disabled={action.isPending}
             onChange={(e) => action.mutate({ id: chat.id, action: e.currentTarget.checked ? 'join-form-on' : 'join-form-off' })} />

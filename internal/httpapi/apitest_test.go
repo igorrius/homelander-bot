@@ -137,10 +137,10 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	questionnaires := &domain.QuestionnaireService{R: r, Now: clock, Modules: modules, Region: "UA", Store: docstore.New(t.TempDir()),
 		Notifier: notifier, I18n: tr, DefaultLocale: defLocale, PublicURL: "https://home.example"}
 	// Most modules start off by default; the API tests want every one on.
-	// Vehicles stays off, as in a new community: its tests turn it on.
+	// Vehicles and join requests stay off, as in a new community: their tests turn them on.
 	vehicles := &domain.VehicleService{R: r, Now: clock, Modules: modules}
 	modules.Defs = []domain.ModuleDef{on(feed.Def()), on(simplePages.Def()), on(penalties.Def()), on(polls.Def()), on(questionnaires.Def()), on(property.Def()), on(projects.Def()),
-		vehicles.Def()}
+		vehicles.Def(), domain.JoinGuardDef()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 			Files: &domain.BackupFiles{N: notifier, Messengers: domain.Messengers{"telegram": e.msgr}}},
 		Users: &domain.UserService{R: r, Now: clock, Limits: limits, Region: "UA", PendingCap: 200, Locales: locs,
 			Secret: secret, Notifier: notifier, I18n: tr, PublicURL: "https://example.com", DefaultLocale: defLocale},
-		Chats:            &domain.ChatService{R: r, Now: clock, Messengers: domain.Messengers{"telegram": e.msgr}, Log: silent, LeaveGrace: 2 * time.Minute},
+		Chats:            &domain.ChatService{R: r, Now: clock, Messengers: domain.Messengers{"telegram": e.msgr}, Log: silent, LeaveGrace: 2 * time.Minute, Modules: modules},
 		Labels:           &domain.LabelService{R: r, Now: clock},
 		Notifier:         notifier,
 		Catalog:          catalog,

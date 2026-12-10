@@ -124,6 +124,14 @@ export function penaltiesModule(over: Partial<AdminModule> = {}): AdminModule {
   }
 }
 
+/** The join requests module (Guard Mode's form for newcomers) in the admin "Modules" section (off by default). */
+export function joinGuardModule(over: Partial<AdminModule> = {}): AdminModule {
+  return {
+    code: 'joinguard', nameKey: 'modules.joinguard.name', descriptionKey: 'modules.joinguard.description', enabled: false,
+    defaultEnabled: false, updatedAt: null, updatedBy: null, ...over,
+  }
+}
+
 /** The simple pages module in the admin "Modules" section (on by default). */
 export function pagesModule(over: Partial<AdminModule> = {}): AdminModule {
   return {

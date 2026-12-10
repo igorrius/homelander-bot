@@ -332,7 +332,15 @@ func TestChatJoinFormSwitch(t *testing.T) {
 	if err := e.r.Chats.Create(ctx, &ch); err != nil {
 		t.Fatal(err)
 	}
-	if r := e.do("POST", fmt.Sprintf("/api/v1/admin/chats/%d/join-form-on", ch.ID), nil, tok, ""); r.Code/100 != 2 {
+	// The form belongs to the join requests module, off in a new community.
+	on := fmt.Sprintf("/api/v1/admin/chats/%d/join-form-on", ch.ID)
+	if r := e.do("POST", on, nil, tok, ""); r.Code/100 == 2 || !strings.Contains(r.Body.String(), "module_disabled") {
+		t.Fatalf("on while the module is off: %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", "/api/v1/admin/modules/joinguard", map[string]any{"enabled": true}, tok, ""); r.Code != 200 {
+		t.Fatalf("module on %d %s", r.Code, r.Body)
+	}
+	if r := e.do("POST", on, nil, tok, ""); r.Code/100 != 2 {
 		t.Fatalf("on %d %s", r.Code, r.Body)
 	}
 	if r := e.do("GET", "/api/v1/admin/chats", nil, tok, ""); !strings.Contains(r.Body.String(), `"joinForm":true`) {

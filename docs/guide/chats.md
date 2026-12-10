@@ -42,7 +42,9 @@ A group's **Form for newcomers** switch matters when the bot is the group's guar
 ([Guard Mode](../telegram-bot-setup.md#guard-mode)). Then someone the community doesn't know who asks
 to join the group gets the registration form inside their join request; people the community knows
 (whatever their state) don't. Either way the request waits for the group's admins: Homelander never
-lets anyone in by itself. It is off for every chat until you turn it on.
+lets anyone in by itself. The switch shows once the **Join requests** module is on in **Modules**
+(it is off in a new community), and it is off for every chat until you turn it on. Turning the
+module off stops the form in every group at once.
 
 ## Forums and topics
 

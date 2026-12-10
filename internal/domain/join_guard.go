@@ -14,6 +14,15 @@ import (
 // modules that approve join requests), and a stranger to the community, in a chat where an admin turned the form on,
 // first gets the registration form inside the join request; the query is queued once they apply, or after JoinFormWait.
 
+// JoinGuardCode is the built-in module that turns the form for newcomers on (off by default). While it is off, or
+// while the bot is no group's guard, Homelander leaves join requests to the groups' admins.
+const JoinGuardCode = "joinguard"
+
+// JoinGuardDef is the module's registry entry: off by default.
+func JoinGuardDef() ModuleDef {
+	return ModuleDef{Code: JoinGuardCode, NameKey: "modules.joinguard.name", DescriptionKey: "modules.joinguard.description"}
+}
+
 // Answers to a join request query.
 const (
 	JoinQueue = "queue"
@@ -33,6 +42,7 @@ type JoinQueries interface {
 // JoinGuard answers join request queries.
 type JoinGuard struct {
 	R         Repos
+	Modules   interface{ Enabled(ctx context.Context, code string) (bool, error) }
 	Queries   JoinQueries
 	PublicURL string
 	Log       *slog.Logger
@@ -74,6 +84,9 @@ func (g *JoinGuard) Applied(ctx context.Context, queryID string) {
 func (g *JoinGuard) wantsForm(ctx context.Context, messenger, chatExternalID, userExternalID string) bool {
 	if !strings.HasPrefix(g.PublicURL, "https://") {
 		return false // Telegram opens https Mini Apps only
+	}
+	if on, err := g.Modules.Enabled(ctx, JoinGuardCode); err != nil || !on {
+		return false // the module is off: every request just waits for the admins
 	}
 	chat, err := g.R.Chats.GetByExternal(ctx, messenger, chatExternalID)
 	if err != nil || chat.State != ChatAccepted || !chat.JoinForm {

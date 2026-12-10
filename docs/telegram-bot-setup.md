@@ -82,7 +82,8 @@ and approve, reject, or queue each request". It is optional. With it on and the 
 guard in the group's settings, Telegram asks the bot about each join request and waits 10 seconds
 for an answer. Homelander never decides who gets in: it puts every request in the queue for the
 group's admins (and for modules that approve join requests, such as letting active residents in).
-What Guard Mode adds is the **Form for newcomers**: turn it on for the group in **Chats**, and
+What Guard Mode adds is the **Form for newcomers**: turn on the **Join requests** module in
+**Modules**, then the form for the group in **Chats**, and
 someone the community doesn't know who asks to join gets the registration form right in their
 request. They share their number with the bot from the form, apply, and the request then waits for
 the admins together with the application. If they close the form, the request is queued after

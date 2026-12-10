@@ -3224,6 +3224,10 @@
     }
   },
   "modules": {
+    "joinguard": {
+      "name": "Join requests",
+      "description": "For groups where the bot is the guard in Telegram (Guard Mode): someone the community doesn't know who asks to join gets the registration form right in their request. Groups are chosen in Chats. Admins of the group always decide who gets in."
+    },
     "feed": {
       "name": "News feed",
       "description": "Admins' announcements in the residents' cabinet. Each post can also go to Telegram chats by label, and the site can show the latest posts."
