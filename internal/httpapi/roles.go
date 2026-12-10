@@ -19,7 +19,7 @@ var operatorAreas = []string{
 // labels, settings of their own sections, which modules are on).
 var operatorReads = []string{
 	"/summary", "/community", "/houses", "/statuses", "/entrances", "/premises", "/stock", "/labels", "/assets",
-	"/feed/settings", "/modules",
+	"/feed/settings", "/modules", "/applications/settings",
 }
 
 // adminOnly are routes inside operator areas that stay with admins: MCP access,
@@ -38,6 +38,7 @@ var adminOnly = []string{
 // operatorWrites are single changes operators make outside their areas.
 var operatorWrites = []string{
 	"POST /api/v1/admin/premises/{id}/documents", // a resident's ownership document
+	"POST /api/v1/admin/applications/approve",    // approving several applications at once
 }
 
 const adminPrefix = "/api/v1/admin"
