@@ -36,6 +36,16 @@ Each chat has a **Bot writes here** switch.
 - The bot still reads a muted chat (new topics, its own rights), and **penalties still work**
   there.
 
+## Form for newcomers {#form-for-newcomers}
+
+A group's **Form for newcomers** switch matters when the bot is the group's guard in Telegram
+([Guard Mode](../telegram-bot-setup.md#guard-mode)). Then someone the community doesn't know who asks
+to join the group gets the registration form inside their join request; people the community knows
+(whatever their state) don't. Either way the request waits for the group's admins: Homelander never
+lets anyone in by itself. The switch shows once the **Join requests** module is on in **Modules**
+(it is off in a new community), and it is off for every chat until you turn it on. Turning the
+module off stops the form in every group at once.
+
 ## Forums and topics
 
 In a forum, each topic is listed under its forum and can carry its own labels. A topic the bot has

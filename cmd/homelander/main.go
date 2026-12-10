@@ -203,7 +203,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Notifier: notifier, PublicURL: cfg.PublicURL.String(), Limits: limits, Store: documents}
 	vehicles := &domain.VehicleService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), questionnaires.Def(), property.Def(), projects.Def(),
-		vehicles.Def()}
+		vehicles.Def(), domain.JoinGuardDef()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
@@ -274,7 +274,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		return fmt.Errorf("telegram client: %w", err)
 	}
 	messengers := domain.Messengers{}
-	chats := &domain.ChatService{R: repos, Now: now, Messengers: messengers, Log: log, LeaveGrace: leaveGrace}
+	chats := &domain.ChatService{R: repos, Now: now, Messengers: messengers, Log: log, LeaveGrace: leaveGrace, Modules: modules}
 	penaltySink := &domain.PenaltySink{S: penalties, Log: log}
 	bus.Subscribe(events, "penalties", penaltySink.OnGroupEvent)
 	bot, err := telegram.NewWithLocales(tgAPI, auth, chats, telegram.EventSink{Sink: domain.GroupPublisher{Bus: events}}, tr,
@@ -292,6 +292,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	// Modules may let people into groups: they hear join requests and approve them or send invite links (#328).
 	moduleRuntime.Admitters = map[string]domain.ChatAdmitter{telegram.Type: bot}
 	bot.SetJoinRequests(moduleRuntime)
+	// Guard Mode (#334): join request queries are queued for the admins, strangers first get the registration form.
+	joinGuard := &domain.JoinGuard{R: repos, Modules: modules, Queries: bot, PublicURL: cfg.PublicURL.String(), Log: log}
+	bot.SetJoinGuard(joinGuard)
 	polls.BotURL = bot.BotURL
 	bot.HandleButtons("poll:", polls, "bot.busy.vote")
 	bot.HandleStart("poll_", polls)
@@ -416,6 +419,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
 		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data}, Events: extEvents,
+		JoinGuard: joinGuard,
 		MiniApp: func(initData string) (domain.MessengerAccount, error) {
 			id, err := telegram.VerifyInitData(cfg.TelegramBotToken, initData, now(), telegram.InitDataMaxAge)
 			return domain.MessengerAccount{Type: telegram.Type, ExternalID: id}, err

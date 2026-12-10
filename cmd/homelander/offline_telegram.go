@@ -232,6 +232,14 @@ func (f *offlineTelegram) UnpinChatMessage(int64, *gotgbot.UnpinChatMessageOpts)
 	return true, nil
 }
 
+func (f *offlineTelegram) SendChatJoinRequestWebApp(string, string, *gotgbot.SendChatJoinRequestWebAppOpts) (bool, error) {
+	return true, nil
+}
+
+func (f *offlineTelegram) AnswerChatJoinRequestQuery(string, string, *gotgbot.AnswerChatJoinRequestQueryOpts) (bool, error) {
+	return true, nil
+}
+
 func (f *offlineTelegram) SetChatMemberTag(int64, int64, *gotgbot.SetChatMemberTagOpts) (bool, error) {
 	return true, nil
 }

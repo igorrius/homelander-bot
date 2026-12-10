@@ -13,6 +13,66 @@ type admitCalls struct {
 	approved, declined [][2]int64
 	links              []gotgbot.CreateChatInviteLinkOpts
 	err                error
+	// forms and answers are the join request queries shown a Mini App and settled: "query url" and "query result".
+	forms, answers []string
+	// formTimeout and answerTimeout are the time limits the last such calls were given.
+	formTimeout, answerTimeout time.Duration
+}
+
+func (f *fakeAPI) SendChatJoinRequestWebApp(query, url string, opts *gotgbot.SendChatJoinRequestWebAppOpts) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.admit.formTimeout = opts.RequestOpts.Timeout
+	f.admit.forms = append(f.admit.forms, query+" "+url)
+	return f.admit.err == nil, f.admit.err
+}
+
+func (f *fakeAPI) AnswerChatJoinRequestQuery(query, result string, opts *gotgbot.AnswerChatJoinRequestQueryOpts) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.admit.answerTimeout = opts.RequestOpts.Timeout
+	f.admit.answers = append(f.admit.answers, query+" "+result)
+	return f.admit.err == nil, f.admit.err
+}
+
+type fakeGuard struct{ queries []string }
+
+func (g *fakeGuard) OnJoinQuery(_ context.Context, messenger, chat, user, query string) bool {
+	g.queries = append(g.queries, messenger+" "+chat+" "+user+" "+query)
+	return false
+}
+
+func TestJoinRequestQueries(t *testing.T) {
+	r := newRig(t)
+	j := &fakeJoins{}
+	r.bot.SetJoinRequests(j)
+	req := gotgbot.Update{UpdateId: 6, ChatJoinRequest: &gotgbot.ChatJoinRequest{
+		Chat: gotgbot.Chat{Id: -1001, Type: "supergroup"}, From: gotgbot.User{Id: 42}, Date: 1764244800, QueryId: "q1"}}
+	// Without a guard the query is queued at once; the modules still hear about the request.
+	r.bot.HandleUpdate(ctx, req)
+	if a := r.api.admit.answers; len(a) != 1 || a[0] != "q1 queue" || len(j.calls) != 1 {
+		t.Fatalf("answers %v, modules %v", a, j.calls)
+	}
+	// With one, the guard answers.
+	g := &fakeGuard{}
+	r.bot.SetJoinGuard(g)
+	r.bot.HandleUpdate(ctx, req)
+	if len(g.queries) != 1 || g.queries[0] != "telegram -1001 42 q1" || len(r.api.admit.answers) != 1 || len(j.calls) != 2 {
+		t.Fatalf("guard %v, answers %v, modules %v", g.queries, r.api.admit.answers, j.calls)
+	}
+	// A request without a query (the bot is not the guard) goes to the modules only.
+	req.ChatJoinRequest.QueryId = ""
+	r.bot.HandleUpdate(ctx, req)
+	if len(g.queries) != 1 || len(j.calls) != 3 {
+		t.Errorf("no query: guard %v, modules %v", g.queries, j.calls)
+	}
+	if err := r.bot.ShowJoinForm(ctx, "q2", "https://example.org/register"); err != nil || r.api.admit.forms[0] != "q2 https://example.org/register" {
+		t.Errorf("form = %v, %v", r.api.admit.forms, err)
+	}
+	// Telegram waits 10 seconds for the answer: a form that fails late still leaves time to queue the request.
+	if sum := r.api.admit.formTimeout + r.api.admit.answerTimeout; r.api.admit.formTimeout == 0 || r.api.admit.answerTimeout == 0 || sum > 9*time.Second {
+		t.Errorf("form %v + answer %v must fit in 10 s with room for the lookups", r.api.admit.formTimeout, r.api.admit.answerTimeout)
+	}
 }
 
 func (f *fakeAPI) ApproveChatJoinRequest(chat, user int64, _ *gotgbot.ApproveChatJoinRequestOpts) (bool, error) {

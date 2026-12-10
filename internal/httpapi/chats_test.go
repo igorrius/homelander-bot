@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -295,6 +296,58 @@ func TestMiniAppPrefillAndRegister(t *testing.T) {
 	}
 	if r := e.do("POST", "/api/v1/register", body, "", ""); r.Code != 422 || r.errCode() != "token_invalid" {
 		t.Fatalf("second register %d %s", r.Code, r.Body)
+	}
+}
+
+type fakeJoinGuard struct{ applied []string }
+
+func (g *fakeJoinGuard) Applied(_ context.Context, query string) {
+	g.applied = append(g.applied, query)
+}
+
+func TestMiniAppFromJoinRequestSettlesTheQuery(t *testing.T) {
+	e := newAPIEnv(t)
+	g := &fakeJoinGuard{}
+	e.api.JoinGuard = g
+	e.rebuild()
+	e.botLink("2003", "+380500000013")
+	body := map[string]any{"initData": "tg:2003&chat_join_request_query_id=q9", "firstName": "Ivan", "lastName": "P",
+		"premiseId": e.apt(e.house, 3), "statusId": e.owner.ID, "consent": true, "locale": "uk"}
+	if r := e.do("POST", "/api/v1/register", body, "", ""); r.Code != 202 {
+		t.Fatalf("register %d %s", r.Code, r.Body)
+	}
+	if len(g.applied) != 1 || g.applied[0] != "q9" {
+		t.Fatalf("applied = %v", g.applied)
+	}
+	// A refused application settles nothing.
+	if r := e.do("POST", "/api/v1/register", body, "", ""); r.Code != 422 || len(g.applied) != 1 {
+		t.Fatalf("second register %d, applied %v", r.Code, g.applied)
+	}
+}
+
+func TestChatJoinFormSwitch(t *testing.T) {
+	e := newAPIEnv(t)
+	_, tok := e.adminToken()
+	ch := domain.Chat{Messenger: "telegram", ExternalID: "-100", Kind: "supergroup", Title: "Yard", State: domain.ChatAccepted, BotStatus: "administrator"}
+	if err := e.r.Chats.Create(ctx, &ch); err != nil {
+		t.Fatal(err)
+	}
+	// The form belongs to the join requests module, off in a new community.
+	on := fmt.Sprintf("/api/v1/admin/chats/%d/join-form-on", ch.ID)
+	if r := e.do("POST", on, nil, tok, ""); r.Code/100 == 2 || !strings.Contains(r.Body.String(), "module_disabled") {
+		t.Fatalf("on while the module is off: %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", "/api/v1/admin/modules/joinguard", map[string]any{"enabled": true}, tok, ""); r.Code != 200 {
+		t.Fatalf("module on %d %s", r.Code, r.Body)
+	}
+	if r := e.do("POST", on, nil, tok, ""); r.Code/100 != 2 {
+		t.Fatalf("on %d %s", r.Code, r.Body)
+	}
+	if r := e.do("GET", "/api/v1/admin/chats", nil, tok, ""); !strings.Contains(r.Body.String(), `"joinForm":true`) {
+		t.Fatalf("chats %s", r.Body)
+	}
+	if r := e.do("POST", fmt.Sprintf("/api/v1/admin/chats/%d/join-form-off", ch.ID), nil, tok, ""); r.Code/100 != 2 {
+		t.Fatalf("off %d %s", r.Code, r.Body)
 	}
 }
 

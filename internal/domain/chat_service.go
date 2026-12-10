@@ -42,6 +42,8 @@ type ChatService struct {
 	Messengers Messengers
 	Log        *slog.Logger
 	LeaveGrace time.Duration
+	// Modules says whether the join requests module is on; the form for newcomers can be turned on only then.
+	Modules *ModuleService
 }
 
 // ChatView is a chat with its topics and labels.
@@ -383,6 +385,38 @@ func (s *ChatService) SetMuted(ctx context.Context, id int64, muted bool, a Acto
 		action := ActChatUnmuted
 		if muted {
 			action = ActChatMuted
+		}
+		return s.audit(ctx, a, action, ChatTarget(id), nil)
+	})
+}
+
+// SetJoinForm turns Guard Mode's registration form for strangers who ask to join a chat on or off (#334). It only
+// matters while the community's bot is the chat's guard in Telegram; turning it on needs the join requests module on
+// (ErrModuleOff), turning it off never does.
+func (s *ChatService) SetJoinForm(ctx context.Context, id int64, on bool, a Actor) error {
+	if on {
+		if err := s.Modules.Require(ctx, JoinGuardCode); err != nil {
+			return err
+		}
+	}
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		ch, err := s.R.Chats.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if ch.State == ChatLeft || ch.Kind == ChatKindChannel {
+			return ErrConflict
+		}
+		if ch.JoinForm == on {
+			return nil
+		}
+		ch.JoinForm = on
+		if err := s.R.Chats.Update(ctx, &ch); err != nil {
+			return err
+		}
+		action := ActChatJoinFormOff
+		if on {
+			action = ActChatJoinFormOn
 		}
 		return s.audit(ctx, a, action, ChatTarget(id), nil)
 	})
