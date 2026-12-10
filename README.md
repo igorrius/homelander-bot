@@ -93,6 +93,9 @@ machine as small as a Raspberry Pi.
   own site (from a zip or written by an AI agent) sits under Homelander's header or takes the whole
   window with a small sign-in widget; it loads in one response, switches pages without flashing,
   follows light and dark, and can put a signed-in resident's own entrance first.
+- 🧑‍💼 **Admins and operators.** Operators run the day-to-day work (residents, chats, news, polls,
+  penalties, projects); the system (roles, modules, AI agents, service accounts, site, backups) stays
+  with admins, and every admin is told in the bot when anyone gets access.
 - 🧭 **Admin overview.** Where the panel opens: what waits for an admin (applications, chats,
   ownership checks, appeals, proposals, paused modules), setup warnings and the community at a glance.
 - 🤖 **AI agents through MCP.** Connect Claude or ChatGPT to design the site, fill in data, set up the

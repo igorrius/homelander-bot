@@ -117,6 +117,8 @@ type ServiceAccountService struct {
 	Now func() time.Time
 	// Data serves the external read API; nil serves none.
 	Data *DataService
+	// Alerts tells admins about new service accounts and tokens.
+	Alerts *AccessAlerts
 }
 
 // ServiceKey is a data item a service account may be allowed to read.
@@ -293,7 +295,10 @@ func (s *ServiceAccountService) Create(ctx context.Context, in ServiceAccountInp
 		if err := s.R.ServiceAccounts.Create(ctx, &acc); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, ActServiceCreated, acc, map[string]any{"scopes": ScopeString(acc.Scopes), "expiresAt": acc.ExpiresAt})
+		if err := s.audit(ctx, a, ActServiceCreated, acc, map[string]any{"scopes": ScopeString(acc.Scopes), "expiresAt": acc.ExpiresAt}); err != nil {
+			return err
+		}
+		return s.Alerts.Tell(ctx, AlertServiceCreated, acc.Name, a)
 	})
 	if err != nil {
 		return ServiceAccount{}, "", err
@@ -365,7 +370,10 @@ func (s *ServiceAccountService) Rotate(ctx context.Context, id int64, a Actor) (
 		if err := s.R.ServiceAccounts.SetToken(ctx, id, acc.TokenPrefix, acc.TokenHash); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, ActServiceRotated, acc, nil)
+		if err := s.audit(ctx, a, ActServiceRotated, acc, nil); err != nil {
+			return err
+		}
+		return s.Alerts.Tell(ctx, AlertServiceToken, acc.Name, a)
 	})
 	if err != nil {
 		return ServiceAccount{}, "", err

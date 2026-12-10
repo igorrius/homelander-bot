@@ -4,7 +4,7 @@ import type { UserCard } from '../../api/types'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi, type Route } from '../../test/api'
-import { adminPremiseSearch, adminRoutes, feedModule, houses, labels, penaltiesModule, penalty, site, statuses, userCard } from '../../test/fixtures'
+import { admin as meAdmin, adminPremiseSearch, adminRoutes, feedModule, houses, labels, penaltiesModule, penalty, site, statuses, userCard } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 import { choose, pickPremise } from '../../test/select'
 
@@ -270,8 +270,7 @@ describe('UserCardPage', () => {
   it('locks the first admin: no disable button, admin switch disabled', async () => {
     mockApi(routes(userCard({ isAdmin: true, source: 'bootstrap' })))
     renderApp('/admin/users/5')
-    const toggle = await screen.findByRole('switch', { name: uk.admin.user.isAdmin })
-    expect(toggle).toBeDisabled()
+    expect(await screen.findByRole('combobox', { name: uk.admin.roles.label })).toBeDisabled()
     expect(screen.queryByRole('button', { name: uk.admin.user.disable })).not.toBeInTheDocument()
     expect(screen.getByText(uk.admin.user.firstAdminLocked)).toBeInTheDocument()
   })
@@ -284,16 +283,24 @@ describe('UserCardPage', () => {
     expect(screen.queryByRole('button', { name: uk.admin.user.unlink })).not.toBeInTheDocument()
   })
 
-  it('toggles admin and shows last-admin refusal', async () => {
+  it('changes the role and shows last-admin refusal', async () => {
     const card = userCard({ isAdmin: true })
     const { calls } = mockApi(routes(card, { 'PATCH /admin/users/5': { status: 409, body: { error: { code: 'last_admin' } } } }))
     const { user } = renderApp('/admin/users/5')
-    const toggle = await screen.findByRole('switch', { name: uk.admin.user.isAdmin })
-    expect(toggle).toBeChecked()
-    await user.click(toggle)
+    expect(await screen.findByRole('combobox', { name: uk.admin.roles.label })).toHaveValue(uk.admin.roles.admin)
+    await choose(user, uk.admin.roles.label, uk.admin.roles.operator)
     expect(await screen.findByText(uk.errors.last_admin)).toBeInTheDocument()
-    expect(callsTo(calls, 'PATCH /admin/users/5').map((c) => c.body)).toEqual([{ isAdmin: false }])
-    expect(screen.getByRole('switch', { name: uk.admin.user.isAdmin })).toBeChecked()
+    expect(callsTo(calls, 'PATCH /admin/users/5').map((c) => c.body)).toEqual([{ isAdmin: false, isOperator: true }])
+    expect(screen.getByRole('combobox', { name: uk.admin.roles.label })).toHaveValue(uk.admin.roles.admin)
+  })
+
+  it('keeps an operator away from roles and from staff accounts', async () => {
+    mockApi({ ...routes(userCard({ isAdmin: true })), 'GET /me': { body: { ...meAdmin, isAdmin: false, isOperator: true } } })
+    renderApp('/admin/users/5')
+    expect(await screen.findByText(uk.admin.roles.lockedForOperator)).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: uk.admin.roles.label })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: uk.admin.user.isMcp })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: uk.admin.user.disable })).not.toBeInTheDocument()
   })
 
   it('unlinks Telegram after confirmation', async () => {
@@ -401,7 +408,7 @@ describe('UserCardPage', () => {
       }),
     )
     const { user } = renderApp('/admin/users/5')
-    await user.click(await screen.findByRole('switch', { name: uk.admin.user.isAdmin }))
+    await choose(user, uk.admin.roles.label, uk.admin.roles.none)
     expect(await screen.findByText(uk.errors.last_admin)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: uk.admin.user.approve }))
     expect(await screen.findByText(uk.userStatus.awaiting_activation)).toBeInTheDocument()
@@ -420,7 +427,7 @@ describe('UserCardPage', () => {
     expect(await screen.findByRole('heading', { name: 'Adam Admin' })).toBeInTheDocument()
     // Card 1 lists an audit entry targeting user 5; open it, fail a change there, then go back.
     await user.click(screen.getByRole('link', { name: 'Olena Test' }))
-    await user.click(await screen.findByRole('switch', { name: uk.admin.user.isAdmin }))
+    await choose(user, uk.admin.roles.label, uk.admin.roles.none)
     expect(await screen.findByText(uk.errors.last_admin)).toBeInTheDocument()
     await user.click(await section(uk.admin.user.tabs.history))
     await user.click((await screen.findAllByRole('link', { name: 'Adam Admin' }))[0])

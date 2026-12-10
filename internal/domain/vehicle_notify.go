@@ -325,8 +325,8 @@ func (s *VehicleService) escalationPeople(ctx context.Context, set VehicleSettin
 	var out []int64
 	switch set.EscalateTo {
 	case EscalateToAdmins:
-		yes, active := true, StatusActive
-		admins, _, err := s.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active, Limit: 1000})
+		active := StatusActive
+		admins, _, err := s.R.Users.List(ctx, UserFilter{Staff: true, Status: &active, Limit: 1000})
 		if err != nil {
 			return nil, err
 		}

@@ -488,7 +488,7 @@ export function UserCardPage() {
             {panel('channels', (
               <Stack>
                 <Channels card={card.data} />
-                {(user.isAdmin || (card.data.mcpGrants ?? []).length > 0) && <Agents card={card.data} />}
+                {me.data?.isAdmin && (user.isAdmin || (card.data.mcpGrants ?? []).length > 0) && <Agents card={card.data} />}
                 {user.isAdmin && me.data?.id === user.id && <ConnectAgent user={user} />}
               </Stack>
             ))}
@@ -498,9 +498,11 @@ export function UserCardPage() {
                 <Stack>
                   <Group justify="space-between">
                     <Title order={3} size="h4">{t('admin.user.audit')}</Title>
-                    <Anchor component={Link} to={`/admin/audit?userId=${user.id}`} size="sm">
-                      {t('admin.user.allAudit')}
-                    </Anchor>
+                    {me.data?.isAdmin && (
+                      <Anchor component={Link} to={`/admin/audit?userId=${user.id}`} size="sm">
+                        {t('admin.user.allAudit')}
+                      </Anchor>
+                    )}
                   </Group>
                   <AuditTable entries={card.data.audit} />
                 </Stack>

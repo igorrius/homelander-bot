@@ -582,7 +582,7 @@ func (h handlerCtx) cabinetUser(r *http.Request) (domain.User, error) {
 	if !ok {
 		return u, domain.ErrNeedsLogin
 	}
-	if !u.IsResident && !u.IsAdmin {
+	if !u.IsResident && !u.Staff() {
 		return u, domain.ErrResidentsOnly
 	}
 	return u, nil
