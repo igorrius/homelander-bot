@@ -1,7 +1,7 @@
 import { Box, Button, Drawer, Group, Modal, NavLink, Notification, Portal, Stack, Text, UnstyledButton } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconDots } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { type MouseEvent, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 import { pickText } from '../api/installedModules'
@@ -9,6 +9,7 @@ import { useRunAction } from '../api/moduleActions'
 import { actionOutcome } from './actionOutcome'
 import { layoutBar } from './bottomBar'
 import { BOTTOM_BAR_HEIGHT, type NavItem, useResidentNav } from './residentNav'
+import { type TabLinkProps, useTabLink } from './tabNav'
 
 /** The raised middle button's size. */
 const CENTER_SIZE = 56
@@ -16,6 +17,7 @@ const CENTER_SIZE = 56
 const LABEL_BOTTOM = 8
 
 function SideButton({ item, onClick }: { item: NavItem; onClick?: () => void }) {
+  const tab = useTabLink()
   const IconC = item.icon
   const c = item.active ? 'teal' : 'dimmed'
   const style = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 2, minWidth: 0, paddingBottom: LABEL_BOTTOM } as const
@@ -27,7 +29,7 @@ function SideButton({ item, onClick }: { item: NavItem; onClick?: () => void }) 
   )
   if (item.to !== undefined) {
     return (
-      <UnstyledButton component={Link} to={item.to} aria-current={item.active ? 'page' : undefined} h="100%" c={c} style={style}>
+      <UnstyledButton component={Link} {...tab(item.to)} aria-current={item.active ? 'page' : undefined} h="100%" c={c} style={style}>
         {inner}
       </UnstyledButton>
     )
@@ -39,8 +41,22 @@ function SideButton({ item, onClick }: { item: NavItem; onClick?: () => void }) 
   )
 }
 
+/** An entry of the "More" sheet: a bar link like the others; it also closes the sheet. */
+function MoreLink({ item, link, close }: { item: NavItem; link: TabLinkProps; close: () => void }) {
+  const { onClick, ...rest } = link
+  return (
+    <NavLink component={Link} {...rest} label={item.label} leftSection={<item.icon size={20} stroke={1.6} />}
+      active={item.active} aria-current={item.active ? 'page' : undefined}
+      onClick={(e: MouseEvent) => {
+        onClick?.(e)
+        close()
+      }} />
+  )
+}
+
 /** The raised round button in the middle: a page, or a module action run on the spot. */
 function CenterButton({ item, onRun, running }: { item: NavItem; onRun: () => void; running: boolean }) {
+  const tab = useTabLink()
   const IconC = item.icon
   const ring = '0 0 0 5px var(--mantine-color-body)'
   const circle = (
@@ -53,7 +69,7 @@ function CenterButton({ item, onRun, running }: { item: NavItem; onRun: () => vo
   const label = <Text fz={11} fw={700} c="teal" truncate maw="100%" style={{ flexShrink: 0 }}>{item.label}</Text>
   if (item.to !== undefined) {
     return (
-      <UnstyledButton component={Link} to={item.to} aria-current={item.active ? 'page' : undefined} h="100%" style={style} data-testid="bar-center">
+      <UnstyledButton component={Link} {...tab(item.to)} aria-current={item.active ? 'page' : undefined} h="100%" style={style} data-testid="bar-center">
         {circle}
         {label}
       </UnstyledButton>
@@ -100,6 +116,7 @@ export function ResidentBottomBar({ label, onSite = false }: { label: string; on
       onError: (err) => setResult(actionOutcome(t, name, undefined, err)),
     })
   }
+  const tab = useTabLink()
   const side_ = (e: NavItem) => <SideButton key={e.id} item={e} onClick={e.id === '__more' ? open : undefined} />
   return (
     <Box component="nav" aria-label={label} h="100%">
@@ -112,8 +129,7 @@ export function ResidentBottomBar({ label, onSite = false }: { label: string; on
       <Drawer opened={opened} onClose={close} position="bottom" title={moreLabel} radius="md" styles={{ content: { height: 'auto', maxHeight: '80dvh' } }}>
         <Stack gap={2} pb="calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom))">
           {more.map((e) => (
-            <NavLink key={e.id} component={Link} to={e.to ?? '/my'} label={e.label} leftSection={<e.icon size={20} stroke={1.6} />}
-              active={e.active} aria-current={e.active ? 'page' : undefined} onClick={close} />
+            <MoreLink key={e.id} item={e} link={tab(e.to ?? '/my')} close={close} />
           ))}
         </Stack>
       </Drawer>

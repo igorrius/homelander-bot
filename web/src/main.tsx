@@ -6,8 +6,12 @@ import { BrowserRouter } from 'react-router'
 import App from './App'
 import { prepareI18n } from './i18n'
 import { registerServiceWorker } from './lib/pwa'
+import { installStaleReleaseHandler } from './lib/staleBuild'
 import { captureTelegramLaunch } from './lib/telegram'
 import { Providers } from './Providers'
+
+// An app left open across a release reloads instead of going blank (see staleBuild).
+installStaleReleaseHandler()
 
 // Before any page takes the fragment out of the address bar.
 captureTelegramLaunch()

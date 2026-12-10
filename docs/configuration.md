@@ -71,7 +71,7 @@ The schedule, history and encryption key are set in the panel. See [Backups and 
 |---|---|---|
 | `DEFAULT_LOCALE` | `uk` | `uk` or `en`: the language used until an admin picks the site's default language in the panel (**Site**). Each person can switch among the [languages the community uses](guide/site.md#languages). |
 | `DEFAULT_PHONE_REGION` | `UA` | Region used to read phone numbers typed without a country code. |
-| `SESSION_IDLE_TTL` | `12h` | A session ends after this long without activity. |
+| `SESSION_IDLE_TTL` | `168h` | A session ends after this long without activity. |
 | `SESSION_MAX_TTL` | `168h` | A session ends after this long whatever happens. |
 | `TZ` | the server's, UTC in Docker | The time zone the bot writes dates in, such as the end of a [poll](guide/polls.md): `Europe/Kyiv`. A standard variable read by the Go runtime (time zones are built into the binary), so it is not in `.env.example`. |
 

@@ -73,7 +73,7 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.DefaultPhoneRegion != "UA" {
 		t.Errorf("DefaultPhoneRegion = %q", cfg.DefaultPhoneRegion)
 	}
-	if cfg.SessionIdleTTL != 12*time.Hour {
+	if cfg.SessionIdleTTL != 168*time.Hour {
 		t.Errorf("SessionIdleTTL = %v", cfg.SessionIdleTTL)
 	}
 	if cfg.SessionMaxTTL != 168*time.Hour {
@@ -146,6 +146,13 @@ func TestLoadRejectsUnsupportedLocale(t *testing.T) {
 	cfg := mustLoad(t, required(map[string]string{"DEFAULT_LOCALE": "en"}))
 	if cfg.DefaultLocale != "en" {
 		t.Errorf("DefaultLocale = %q", cfg.DefaultLocale)
+	}
+}
+
+func TestIdleDefaultFollowsShorterMax(t *testing.T) {
+	cfg := mustLoad(t, required(map[string]string{"SESSION_MAX_TTL": "72h"}))
+	if cfg.SessionIdleTTL != 72*time.Hour {
+		t.Errorf("SessionIdleTTL = %v, want 72h", cfg.SessionIdleTTL)
 	}
 }
 

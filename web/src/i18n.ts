@@ -1,5 +1,6 @@
 import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import { loadFresh } from './lib/staleBuild'
 
 /** The languages shipped with the app; others come as language packs from the server. */
 export const supportedLocales = ['uk', 'en'] as const
@@ -66,7 +67,7 @@ export async function loadLocale(locale: Locale): Promise<boolean> {
   const shippedText = shippedTexts[locale]
   try {
     if (shippedText) {
-      i18n.addResourceBundle(locale, 'translation', (await shippedText()).default, true, true)
+      i18n.addResourceBundle(locale, 'translation', (await loadFresh(shippedText)).default, true, true)
       return true
     }
     const res = await fetch(`/api/v1/i18n/${encodeURIComponent(locale)}`, { headers: { 'X-Requested-With': 'homelander' } })
