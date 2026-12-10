@@ -4091,7 +4091,10 @@
         "submitted": "Sent"
       },
       "files": "Files: {{count}}",
-      "checked": "Agreed: {{count}}"
+      "checked": "Agreed: {{count}}",
+      "showAll": "Show all ({{count}})",
+      "showLess": "Show less",
+      "contactsInTable": "Numbers and addresses are in the Responses tab and the export"
     }
   },
   "vehicles": {

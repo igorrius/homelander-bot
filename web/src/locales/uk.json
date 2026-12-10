@@ -4091,7 +4091,10 @@
         "submitted": "Надіслано"
       },
       "files": "Файлів: {{count}}",
-      "checked": "Погодилися: {{count}}"
+      "checked": "Погодилися: {{count}}",
+      "showAll": "Показати всі ({{count}})",
+      "showLess": "Згорнути",
+      "contactsInTable": "Номери й адреси — у вкладці «Відповіді» та в експорті"
     }
   },
   "vehicles": {

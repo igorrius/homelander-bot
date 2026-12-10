@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
+import { useMe } from '../../../api/public'
 import {
   questionnaireFileUrl, useAnswerQuestionnaire, useMyQuestionnaire, useQuestionnaireSummary, useUploadQuestionnaireFile,
   type CabinetQuestionnaire, type QAnswer, type QAnswers, type QFile, type QQuestion, type QUnit,
@@ -108,12 +109,29 @@ function FilesField({ q, unit, question, answer, set, known, onUploaded, disable
   )
 }
 
+/**
+ * A new response's starting answers: phone questions hold the person's own phone, as the premise question holds the
+ * premise; they can change it. A saved response keeps what was saved.
+ */
+function startAnswers(q: CabinetQuestionnaire, unit: QUnit, phone: string | undefined): QAnswers {
+  if (unit.response) return unit.response.answers
+  if (!phone) return {}
+  return Object.fromEntries((q.schema?.pages ?? []).flatMap((p) => p.questions).filter((x) => x.type === 'phone').map((x) => [x.id, { text: phone }]))
+}
+
 /** Answering for one unit: the form, a draft to come back to, and what was sent. */
 function UnitForm({ q, unit }: { q: CabinetQuestionnaire; unit: QUnit }) {
   const { t, i18n } = useTranslation()
   const label = useUnitLabel()
   const answer = useAnswerQuestionnaire(q.id)
-  const [answers, setAnswers] = useState<QAnswers>(unit.response?.answers ?? {})
+  const me = useMe()
+  const [answers, setAnswers] = useState<QAnswers>(() => startAnswers(q, unit, me.data?.phone))
+  // The account may load after the form: fill the phone then, unless the person has typed already.
+  const [prefilled, setPrefilled] = useState(Boolean(me.data?.phone))
+  if (!prefilled && me.data?.phone) {
+    setPrefilled(true)
+    if (!unit.response && Object.keys(answers).length === 0) setAnswers(startAnswers(q, unit, me.data.phone))
+  }
   const [known, setKnown] = useState<Record<string, QFile>>(() => Object.fromEntries(unit.files.map((f) => [f.name, f])))
   const submitted = unit.response?.state === 'submitted'
   const open = q.state === 'open'

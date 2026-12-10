@@ -31,6 +31,15 @@ describe('ApplicationsPage', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
+  it('pages through many applications instead of showing only the first ones', async () => {
+    const { calls } = mockApi({ ...routes, 'GET /admin/users': { body: { items: [pending], total: 120 } } })
+    const { user } = renderApp('/admin/applications')
+    const pages = await screen.findByTestId('applications-pages')
+    await user.click(within(pages).getByRole('button', { name: '3' }))
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/users').at(-1)?.query.get('page')).toBe('3'))
+    expect(callsTo(calls, 'GET /admin/users')[0].query.get('pageSize')).toBe('50')
+  })
+
   it('opens the registration link from the header', async () => {
     mockApi(routes)
     const { user } = renderApp('/admin/applications')
