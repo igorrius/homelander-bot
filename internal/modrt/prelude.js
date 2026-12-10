@@ -77,6 +77,11 @@
       lookup: (plate) => host("vehicles.lookup", [plate]),
       call: (plate, reason, note) => host("vehicles.call", [plate, reason, opt(note)]),
     },
+    stock: {
+      houses: () => host("stock.houses", []),
+      premise: (id, locale) => host("stock.premise", [id, opt(locale)]),
+      premises: (filter, limit) => host("stock.premises", [opt(filter), opt(limit)]),
+    },
     http: {
       fetch: (request) => host("http.fetch", [typeof request === "string" ? { url: request } : request]),
       send: (request) => host("http.send", [request]),

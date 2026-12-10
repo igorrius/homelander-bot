@@ -575,8 +575,16 @@ func (r *ModuleRuntime) OnButton(ctx context.Context, messenger, fromExternalID,
 	} else if !errors.Is(err, ErrNotFound) {
 		return ButtonReply{}, err
 	}
+	payload := map[string]any{"data": own, "user": user}
+	if m.Manifest.Stock.Read {
+		// Where the presser lives, as it is at the press (#313); nobody else's premises.
+		id, _ := user.(int64)
+		if payload["premises"], err = r.callerPremises(ctx, id); err != nil {
+			return ButtonReply{}, err
+		}
+	}
 	err = r.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		return r.enqueue(ctx, code, ModuleEventButton, map[string]any{"data": own, "user": user}, 0)
+		return r.enqueue(ctx, code, ModuleEventButton, payload, 0)
 	})
 	if err != nil {
 		return ButtonReply{}, err

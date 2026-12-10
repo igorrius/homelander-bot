@@ -173,7 +173,9 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   and premise ids, audited) and `vehicles.call` (`call`: `VehicleService.CallFromModule`, the caller stored as
   `caller_module`, limits counted per module) through `ModuleRuntime.Vehicles`, `vehicles.normalize` for anyone, and
   `VehicleService` publishes `vehicle.added` / `changed` / `removed` / `call` through `OnCoreEvent` (listening to
-  `bus:vehicle.*` needs `vehicles.read`); buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
+  `bus:vehicle.*` needs `vehicles.read`); with manifest `stock.read` (`module_stock.go`, #313) `stock.houses`, `stock.premise` and `stock.premises` read the
+  housing stock without people, and the `button` event carries the presser's premises and status codes (`callerPremises`, with
+  powers of attorney); buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
   prefix `mod:`), `http.fetch` (`module_http.go`: https to the manifest's hosts, a direct client that
   dials public addresses only, the request's time paused out of the run's limit in `modrt`), `http.send`
   (`module_send.go`: an outgoing webhook saved in `module_sends` within the run's transaction and delivered

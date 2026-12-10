@@ -2205,7 +2205,8 @@
           "admit": "lets people into the house groups: approves join requests and sends invite links",
           "tag": "gives group members tags from their premise and status",
           "vehicles_read": "Look up car plates (owners and premises) and hear when cars are added, changed, removed or called",
-          "vehicles_call": "Call a car's owners on its own behalf"
+          "vehicles_call": "Call a car's owners on its own behalf",
+          "stock_read": "reads the housing stock (houses, entrances, premise numbers, never who lives where) and learns the premises of whoever presses its buttons"
         },
         "skipped": "… unchanged lines: {{count}}"
       },

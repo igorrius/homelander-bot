@@ -35,6 +35,7 @@ type ModuleManifest struct {
 	Messages  ModuleMessages  `json:"messages"`
 	Members   ModuleMembers   `json:"members,omitzero"`
 	Vehicles  ModuleVehicles  `json:"vehicles,omitzero"`
+	Stock     ModuleStock     `json:"stock,omitzero"`
 	// HTTP are the hosts the module may call (http.fetch, http.send): names
 	// on the internet, or local network addresses ("192.168.1.20:8123"),
 	// which it reaches only when an admin lists them too (ModuleLocalNetwork).

@@ -176,6 +176,12 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.vehiclesLookup(ctx, args)
 	case "vehicles.call":
 		return run.vehiclesCall(ctx, args)
+	case "stock.houses":
+		return run.stockHouses(ctx)
+	case "stock.premise":
+		return run.stockPremise(ctx, args)
+	case "stock.premises":
+		return run.stockPremises(ctx, args)
 	case "http.fetch":
 		return run.httpFetch(ctx, args)
 	case "http.send":
