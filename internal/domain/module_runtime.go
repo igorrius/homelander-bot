@@ -87,10 +87,13 @@ type ModuleRuntime struct {
 	sendRate  moduleSendRate
 	// privateRate counts msg.send_premise calls per module and hour.
 	privateRate modulePrivateRate
+	cooldowns   actionCooldowns
 }
 
 // moduleSlot is a module's loaded instance and the run it serves now.
 type moduleSlot struct {
+	// mu keeps one run at a time on the instance: a resident's action runs beside the queue.
+	mu      sync.Mutex
 	version string
 	updated time.Time
 	inst    *modrt.Instance
@@ -814,6 +817,8 @@ func (r *ModuleRuntime) handle(ctx context.Context, ev QueuedModuleEvent) error 
 		if err != nil {
 			return err
 		}
+		slot.mu.Lock()
+		defer slot.mu.Unlock()
 		slot.run.Store(run)
 		defer slot.run.Store(nil)
 		if _, err := slot.inst.Call(ctx, "on_event", event); err != nil {

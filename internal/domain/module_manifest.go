@@ -44,6 +44,11 @@ type ModuleManifest struct {
 	// not supported yet: a module never sees people.
 	PersonalData []string             `json:"personal_data,omitempty"`
 	Settings     ModuleSettingsSchema `json:"settings"`
+	// Actions are what it offers residents in the bot and the cabinet, each guarded by an access setting (#236).
+	Actions []ModuleAction `json:"actions,omitempty"`
+	// Status is a data key it owns whose value (a string, or an object's "text") the bot and the cabinet show as the
+	// current state next to its actions ("Barrier: closed").
+	Status string `json:"status,omitempty"`
 }
 
 // ModuleTopic is an event a module publishes on the bus, with its payload's schema.
@@ -248,6 +253,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 		v.add("messages.dm", "unsupported")
 	}
 	m.Settings.check(v)
+	checkActions(v, m)
 	return v.err()
 }
 
@@ -394,6 +400,10 @@ func (m *ModuleManifest) CanWrite(key string) bool {
 // Listens reports whether the module gets an event of this kind: kind is an
 // exact event name, "bus:<topic>" or "data.changed:<key>".
 func (m *ModuleManifest) Listens(kind string) bool {
+	if name, ok := strings.CutPrefix(kind, ModuleEventAction); ok {
+		_, declared := m.Action(name)
+		return declared
+	}
 	for _, e := range m.Events {
 		if e == kind {
 			return true

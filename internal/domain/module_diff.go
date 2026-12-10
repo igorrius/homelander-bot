@@ -15,6 +15,8 @@ type ModulePermissions struct {
 	Webhooks  []string `json:"webhooks"`
 	HTTP      []string `json:"http"`
 	Settings  []string `json:"settings"`
+	// Actions are the resident actions it offers, "name (access setting)" (#236).
+	Actions []string `json:"actions"`
 	// Messages is "send" when the module may post to chats, "private" when it may write to people privately
 	// (a premise's residents, whoever pressed its button), "delete" when
 	// it may delete messages in groups, "tag" when it may tag members and
@@ -26,7 +28,10 @@ type ModulePermissions struct {
 
 func permissionsOf(m ModuleManifest) ModulePermissions {
 	p := ModulePermissions{Events: orEmpty(m.Events), Own: orEmpty(m.Data.Own), Read: orEmpty(m.Data.Read), HTTP: orEmpty(m.HTTP),
-		Publishes: []string{}, Webhooks: []string{}, Settings: []string{}, Messages: []string{}}
+		Publishes: []string{}, Webhooks: []string{}, Settings: []string{}, Messages: []string{}, Actions: []string{}}
+	for _, a := range m.Actions {
+		p.Actions = append(p.Actions, a.Name+" ("+a.Access+")")
+	}
 	if m.Messages.Send {
 		p.Messages = append(p.Messages, "send")
 	}
@@ -90,12 +95,12 @@ func (next ModulePermissions) added(prev ModulePermissions) ModulePermissions {
 	}
 	return ModulePermissions{Events: diff(next.Events, prev.Events), Own: covered(next.Own, prev.Own), Read: covered(next.Read, prev.Read),
 		Publishes: diff(next.Publishes, prev.Publishes), Webhooks: diff(next.Webhooks, prev.Webhooks), HTTP: diff(next.HTTP, prev.HTTP),
-		Settings: diff(next.Settings, prev.Settings), Messages: diff(next.Messages, prev.Messages)}
+		Settings: diff(next.Settings, prev.Settings), Messages: diff(next.Messages, prev.Messages), Actions: diff(next.Actions, prev.Actions)}
 }
 
 // Empty reports whether no permission is listed.
 func (p ModulePermissions) Empty() bool {
-	return len(p.Events)+len(p.Own)+len(p.Read)+len(p.Publishes)+len(p.Webhooks)+len(p.HTTP)+len(p.Settings)+len(p.Messages) == 0
+	return len(p.Events)+len(p.Own)+len(p.Read)+len(p.Publishes)+len(p.Webhooks)+len(p.HTTP)+len(p.Settings)+len(p.Messages)+len(p.Actions) == 0
 }
 
 // ModuleDiffLine is a line of a code change: Op is " " (kept), "+", "-", or

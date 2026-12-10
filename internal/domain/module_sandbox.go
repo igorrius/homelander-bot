@@ -8,6 +8,7 @@ import (
 	"maps"
 	"math/rand/v2"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -69,6 +70,8 @@ type ModuleTestRun struct {
 	Error      string    `json:"error,omitempty"`
 	DurationMS float64   `json:"duration_ms"`
 	HostCalls  int       `json:"host_calls"`
+	// Answer is what an action:<name> event answered: what the resident would see.
+	Answer *ModuleActionResult `json:"answer,omitempty"`
 }
 
 // ModuleTestAction is a host call that would have changed something.
@@ -262,6 +265,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 			return ModuleTestResult{}, err
 		}
 		kvBefore := maps.Clone(test.kv)
+		var answer *ModuleActionResult
 		began := time.Now()
 		runErr := r.R.Tx.InTx(context.WithValue(ctx, runKey{}, run), func(ctx context.Context) error {
 			if err := sb.replay(ctx, mod, test, start, offsets, &clock); err != nil {
@@ -279,8 +283,16 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 					return fmt.Errorf("load: %w", err)
 				}
 			}
-			if _, err := inst.Call(ctx, "on_event", event); err != nil {
+			out, err := inst.Call(ctx, "on_event", event)
+			if err != nil {
 				return err
+			}
+			if strings.HasPrefix(ev.Type, ModuleEventAction) {
+				res, ok := parseActionResult(out)
+				if !ok {
+					return fmt.Errorf("%s returned %s: an action answers {ok?, text, state?}", ev.Type, clip(string(out), 200))
+				}
+				answer = &res
 			}
 			return errSandbox
 		})
@@ -294,7 +306,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 			inst = nil
 		}
 		rr := ModuleTestRun{Event: i, Type: ev.Type, At: at, Result: "ok", DurationMS: float64(took.Microseconds()) / 1000,
-			HostCalls: run.calls}
+			HostCalls: run.calls, Answer: answer}
 		if runErr != nil {
 			res.Passed = false
 			rr.Result = code
