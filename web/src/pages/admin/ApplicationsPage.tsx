@@ -1,6 +1,6 @@
-import { Alert, Anchor, Button, Card, Checkbox, Group, Loader, Modal, NumberInput, Pagination, Stack, Text } from '@mantine/core'
+import { Alert, Button, Card, Checkbox, Group, Loader, Modal, NumberInput, Pagination, Stack } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconAddressBook, IconChecks, IconInbox, IconQrcode, IconSettings } from '@tabler/icons-react'
+import { IconListCheck, IconChecks, IconInbox, IconQrcode, IconSettings } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -85,6 +85,11 @@ export function ApplicationsPage() {
         actions={
           <Group gap="xs">
             {isAdmin && (
+              <Button variant="default" leftSection={<IconListCheck size={16} />} component={Link} to="/admin/applications/auto-approve">
+                {t('admin.residentList.open')}
+              </Button>
+            )}
+            {isAdmin && (
               <Button variant="default" leftSection={<IconSettings size={16} />} onClick={settingsModal.open}>
                 {t('admin.applications.settings.open')}
               </Button>
@@ -94,11 +99,6 @@ export function ApplicationsPage() {
             </Button>
           </Group>
         } />
-      <Text size="sm" c="dimmed">
-        <IconAddressBook size={14} style={{ verticalAlign: 'middle' }} />{' '}
-        {t('admin.applications.listPrompt')}{' '}
-        <Anchor component={Link} to="/admin/resident-list" size="sm">{t('admin.residentList.title')}</Anchor>
-      </Text>
       {approved !== null && (
         <Alert color="green" withCloseButton onClose={() => setApproved(null)}>
           {t('admin.applications.approvedMany', { count: approved })}
