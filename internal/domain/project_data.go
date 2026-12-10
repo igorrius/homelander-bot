@@ -34,6 +34,7 @@ var projectsColumns = []DataColumn{
 	{Name: "collected", Label: "Collected", Type: DataNumber},
 	{Name: "other_sources", Label: "Of which other sources", Type: DataNumber},
 	{Name: "spent", Label: "Spent", Type: DataNumber},
+	{Name: "balance", Label: "Balance", Type: DataNumber},
 	{Name: "contributed", Label: "Premises contributed", Type: DataNumber},
 	{Name: "counted", Label: "Premises counted", Type: DataNumber},
 	{Name: "stages", Label: "Stages", Type: DataText},
@@ -44,7 +45,8 @@ var projectsColumns = []DataColumn{
 
 const projectsListDescription = "Published projects with their status, progress, stages and, when the project collects money " +
 	"(collection = true), money totals (in currency units) and ways to pay; the money columns are empty otherwise, and spent " +
-	"is empty unless expenses = true. progress is 0–100: Done stages of the stages not cancelled, or the team's percentage " +
+	"is empty unless expenses = true. balance (collected − spent) is there only for a project that shows it to residents " +
+	"(allowed in the module's settings). progress is 0–100: Done stages of the stages not cancelled, or the team's percentage " +
 	"without stages; empty when only the status says it. stages and pay_ways are JSON lists. No people and no premises. " +
 	"Kept by the projects module."
 
@@ -220,6 +222,9 @@ func (s *ProjectService) Refresh(ctx context.Context) error {
 		}
 		if p.ExpensesOn {
 			cells["spent"] = amountNumber(d.SpentTotal)
+		}
+		if b, ok := d.Balance(); ok {
+			cells["balance"] = amountNumber(b)
 		}
 		if p.CoverAssetID != nil {
 			cells["cover"] = json.RawMessage(strconv.FormatInt(*p.CoverAssetID, 10))

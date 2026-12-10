@@ -868,6 +868,10 @@ func (b *projectReport) expenses(r *Report) error {
 	if b.p.CollectionOn {
 		// The progress report says it in its facts.
 		r.KPIs = append(r.KPIs, KPI{Label: b.t("report.project.spent", nil), Value: Money(b.d.SpentTotal), Tone: ToneNone})
+		// The balance: at the closed level (the team's), or at the open one while the project shows it to residents.
+		if b.closed || b.d.BalancePublic {
+			r.KPIs = append(r.KPIs, KPI{Label: b.t("report.project.balance", nil), Value: Money(b.d.Money.Totals.Collected - b.d.SpentTotal), Tone: ToneNone})
+		}
 	}
 	if !b.closed && !b.p.ShowExpenses {
 		r.Notes = append(r.Notes, b.t("report.project.note.noExpenseLines", nil))
