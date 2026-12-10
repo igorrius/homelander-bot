@@ -128,3 +128,37 @@ func TestQuestionnaireFillLink(t *testing.T) {
 		t.Fatal("an unknown account got a link")
 	}
 }
+
+// Announce only: the chosen chats get the announcement, residents get no personal invitation and no automatic
+// reminder; it can't be published without somewhere to announce it.
+func TestQuestionnaireAnnounceOnly(t *testing.T) {
+	t.Parallel()
+	q := newQEnv(t)
+	q.withMessages()
+	a := q.resident("+380501000021", q.house, 5, q.owner)
+	q.link(a, "821")
+	ch, _ := q.acceptedForum("-100777", "7")
+	l := q.mkLabel("House chat")
+	q.bind(l, domain.LabelTarget{Type: domain.TargetChat, ID: ch.ID})
+
+	nowhere := q.create(func(in *domain.QuestionnaireInput) { in.AnnounceOnly = ptr(true) })
+	qFieldErr(t, q.qs.Publish(ctx, nowhere.ID, q.a), "labelIds", "required")
+
+	before := len(q.pending())
+	x := q.publish(func(in *domain.QuestionnaireInput) {
+		in.AnnounceOnly = ptr(true)
+		in.LabelIDs = ptr([]int64{l.ID})
+		in.EndsAt = ptr(q.clock.t.Add(96 * time.Hour))
+	})
+	if !x.AnnounceOnly {
+		t.Fatal("announce only not saved")
+	}
+	sent := q.pending()[before:]
+	if len(sent) != 1 || sent[0].UserID != nil || !strings.Contains(sent[0].Msg.Text, "New questionnaire") {
+		t.Fatalf("published: %+v, want only the chat's announcement", sent)
+	}
+	q.clock.Advance(73 * time.Hour)
+	if n, err := q.qs.RemindDue(ctx); err != nil || n != 0 {
+		t.Fatalf("auto reminders = %d, %v", n, err)
+	}
+}

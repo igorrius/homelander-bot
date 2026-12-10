@@ -17,7 +17,7 @@ var _ domain.QuestionnaireRepo = Questionnaires{}
 
 const questionnaireColumns = `id, title, description, schema, audience, houses, entrances, statuses, premise_types,
 	target_labels, labels, allow_edit, results_visible, ends_at, state, published_at, closed_at, cancel_reason,
-	created_by, updated_by, created_at, updated_at, reminded_at`
+	created_by, updated_by, created_at, updated_at, reminded_at, announce_only`
 
 func scanQuestionnaire(s scanner) (domain.Questionnaire, error) {
 	var (
@@ -30,7 +30,7 @@ func scanQuestionnaire(s scanner) (domain.Questionnaire, error) {
 	)
 	if err := s.Scan(&q.ID, &q.Title, &q.Description, &schema, &audience, &houses, &entrances, &statuses, &types,
 		&targets, &labels, &q.AllowEdit, &q.ResultsVisible, &ends, &state, &published, &closed, &q.CancelReason,
-		&by1, &by2, &cr, &upd, &reminded); err != nil {
+		&by1, &by2, &cr, &upd, &reminded, &q.AnnounceOnly); err != nil {
 		return domain.Questionnaire{}, mapErr(err)
 	}
 	for _, f := range []struct {
@@ -54,7 +54,7 @@ func scanQuestionnaire(s scanner) (domain.Questionnaire, error) {
 
 const questionnaireSet = `title = ?, description = ?, schema = ?, audience = ?, houses = ?, entrances = ?, statuses = ?,
 	premise_types = ?, target_labels = ?, labels = ?, allow_edit = ?, results_visible = ?, ends_at = ?, state = ?,
-	published_at = ?, closed_at = ?, cancel_reason = ?, reminded_at = ?, updated_by = ?, updated_at = ?`
+	published_at = ?, closed_at = ?, cancel_reason = ?, reminded_at = ?, announce_only = ?, updated_by = ?, updated_at = ?`
 
 func questionnaireArgs(q *domain.Questionnaire) ([]any, error) {
 	for _, s := range []*[]int64{&q.HouseIDs, &q.EntranceIDs, &q.StatusIDs, &q.TargetLabelIDs, &q.LabelIDs} {
@@ -78,7 +78,7 @@ func questionnaireArgs(q *domain.Questionnaire) ([]any, error) {
 	}
 	return []any{q.Title, q.Description, enc[0], string(q.Audience), enc[1], enc[2], enc[3], enc[4], enc[5], enc[6],
 		q.AllowEdit, q.ResultsVisible, fmtTimePtr(q.EndsAt), string(q.State), fmtTimePtr(q.PublishedAt),
-		fmtTimePtr(q.ClosedAt), q.CancelReason, fmtTimePtr(q.RemindedAt), nullInt(q.UpdatedBy), fmtTime(q.UpdatedAt)}, nil
+		fmtTimePtr(q.ClosedAt), q.CancelReason, fmtTimePtr(q.RemindedAt), q.AnnounceOnly, nullInt(q.UpdatedBy), fmtTime(q.UpdatedAt)}, nil
 }
 
 // Create inserts q and sets its ID.

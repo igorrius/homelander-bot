@@ -81,6 +81,8 @@ export interface AdminQuestionnaire {
   labelIds: number[]
   allowEdit: boolean
   resultsVisible: boolean
+  /** Only the announcement to labelIds: no personal invitation, no automatic reminder. */
+  announceOnly: boolean
   endsAt: string | null
   state: QState
   publishedAt: string | null
@@ -108,6 +110,7 @@ export interface QuestionnaireInput {
   labelIds?: number[]
   allowEdit?: boolean
   resultsVisible?: boolean
+  announceOnly?: boolean
   endsAt?: string
   clearEnd?: boolean
 }

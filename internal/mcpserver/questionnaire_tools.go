@@ -63,6 +63,7 @@ type (
 		LabelIDs       []int64        `json:"label_ids"`
 		AllowEdit      bool           `json:"allow_edit"`
 		ResultsVisible bool           `json:"results_visible"`
+		AnnounceOnly   bool           `json:"announce_only"`
 		EndsAt         *time.Time     `json:"ends_at,omitempty"`
 		PublishedAt    *time.Time     `json:"published_at,omitempty"`
 		ClosedAt       *time.Time     `json:"closed_at,omitempty"`
@@ -120,6 +121,7 @@ type (
 		LabelIDs       *[]int64   `json:"label_ids,omitempty" jsonschema:"labels whose chats, topics and people get the announcement on publishing"`
 		AllowEdit      *bool      `json:"allow_edit,omitempty" jsonschema:"answers may change after sending, until it closes (default true)"`
 		ResultsVisible *bool      `json:"results_visible,omitempty" jsonschema:"residents see the summary once it is closed"`
+		AnnounceOnly   *bool      `json:"announce_only,omitempty" jsonschema:"only announce in the label_ids chats and people: no personal invitation when it opens and no automatic reminder; needs label_ids to publish"`
 		EndsAt         *string    `json:"ends_at,omitempty" jsonschema:"RFC 3339 time it closes by itself; empty clears it"`
 	}
 	qValidateOut struct {
@@ -156,7 +158,7 @@ func qQuestions(s domain.QSchema) int {
 func (t tools) toQ(ctx context.Context, q domain.Questionnaire) (qOut, error) {
 	o := qOut{ID: q.ID, Title: q.Title, Description: q.Description, State: string(q.State), Audience: string(q.Audience),
 		HouseIDs: nonNil(q.HouseIDs), EntranceIDs: nonNil(q.EntranceIDs), StatusIDs: nonNil(q.StatusIDs), PremiseTypes: []string{},
-		TargetLabelIDs: nonNil(q.TargetLabelIDs), LabelIDs: nonNil(q.LabelIDs), AllowEdit: q.AllowEdit, ResultsVisible: q.ResultsVisible,
+		TargetLabelIDs: nonNil(q.TargetLabelIDs), LabelIDs: nonNil(q.LabelIDs), AllowEdit: q.AllowEdit, ResultsVisible: q.ResultsVisible, AnnounceOnly: q.AnnounceOnly,
 		EndsAt: q.EndsAt, PublishedAt: q.PublishedAt, ClosedAt: q.ClosedAt, CancelReason: q.CancelReason, Schema: q.Schema,
 		AdminURL: t.qAdminURL(q.ID)}
 	if o.Schema.Pages == nil {
@@ -179,7 +181,7 @@ func (t tools) toQ(ctx context.Context, q domain.Questionnaire) (qOut, error) {
 func qInput(in qDraftIn) (domain.QuestionnaireInput, error) {
 	out := domain.QuestionnaireInput{Title: in.Title, Description: in.Description, HouseIDs: in.HouseIDs,
 		EntranceIDs: in.EntranceIDs, StatusIDs: in.StatusIDs, TargetLabelIDs: in.TargetLabelIDs, LabelIDs: in.LabelIDs,
-		AllowEdit: in.AllowEdit, ResultsVisible: in.ResultsVisible}
+		AllowEdit: in.AllowEdit, ResultsVisible: in.ResultsVisible, AnnounceOnly: in.AnnounceOnly}
 	if in.Schema != nil {
 		// The same JSON as domain.QSchema.
 		raw, err := json.Marshal(in.Schema)
@@ -306,7 +308,7 @@ func (t tools) addQuestionnaires(s *mcp.Server) {
 				return t.propose(ctx, kind, domain.QuestionnaireTarget(in.ID), domain.QuestionnaireProposalPayload{ID: in.ID}, in.Note, a)
 			}))
 	}
-	propose("questionnaire_publish", domain.ProposalQuestionnairePublish, "Propose publishing a draft questionnaire (run questionnaire_validate first). Nothing changes until an admin applies it in the panel; then it opens, the announcement goes to its label_ids and everyone who has to answer gets an invitation. Give the admin the admin_url.")
+	propose("questionnaire_publish", domain.ProposalQuestionnairePublish, "Propose publishing a draft questionnaire (run questionnaire_validate first). Nothing changes until an admin applies it in the panel; then it opens, the announcement goes to its label_ids and everyone who has to answer gets an invitation (unless announce_only). Give the admin the admin_url.")
 	propose("questionnaire_close", domain.ProposalQuestionnaireClose, "Propose closing an open questionnaire now (it stops taking answers; residents get the summary when results_visible is on). Nothing changes until an admin applies it in the panel.")
 	mcp.AddTool(s, &mcp.Tool{Name: "questionnaire_cancel", Description: "Propose cancelling an open questionnaire with a reason residents read; its answers stay for admins. Nothing changes until an admin applies it in the panel."},
 		handler(t, func(ctx context.Context, a domain.Actor, in qCancelIn) (proposalRef, error) {

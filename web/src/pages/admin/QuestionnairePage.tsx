@@ -70,6 +70,7 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
   const [announce, setAnnounce] = useState<number[]>(q?.labelIds ?? [])
   const [allowEdit, setAllowEdit] = useState(q?.allowEdit ?? true)
   const [resultsVisible, setResultsVisible] = useState(q?.resultsVisible ?? false)
+  const [announceOnly, setAnnounceOnly] = useState(q?.announceOnly ?? false)
   const [endsAt, setEndsAt] = useState(toDateTimeLocal(q?.endsAt ?? undefined))
   const [preview, setPreview] = useState<QAnswers>({})
   const [tab, setTab] = useState<string | null>(q && q.state !== 'draft' ? 'results' : 'form')
@@ -83,7 +84,7 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
 
   const input = (): QuestionnaireInput => {
     const end = fromDateTimeLocal(endsAt)
-    const base: QuestionnaireInput = { title: title.trim(), description: description.trim(), schema, allowEdit, resultsVisible, labelIds: announce, ...(end ? { endsAt: end } : { clearEnd: true }) }
+    const base: QuestionnaireInput = { title: title.trim(), description: description.trim(), schema, allowEdit, resultsVisible, announceOnly, labelIds: announce, ...(end ? { endsAt: end } : { clearEnd: true }) }
     if (frozen) return base
     return {
       ...base, audience, houseIds: houseIds.map(Number), entranceIds: entranceIds.map(Number), statusIds: statusIds.map(Number),
@@ -187,6 +188,8 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
               <Title order={3} size="h5" mt="xs">{t('admin.questionnaires.form.rules')}</Title>
               <LabelMultiSelect label={t('admin.questionnaires.form.announce')} description={t('admin.questionnaires.form.announceHint')}
                 value={announce} onChange={setAnnounce} error={fields.labelIds} disabled={!editable} />
+              <Switch label={t('admin.questionnaires.form.announceOnly')} description={t('admin.questionnaires.form.announceOnlyHint')} checked={announceOnly}
+                disabled={!editable} onChange={(e) => setAnnounceOnly(e.currentTarget.checked)} data-testid="announce-only" />
               <Switch label={t('admin.questionnaires.form.allowEdit')} description={t('admin.questionnaires.form.allowEditHint')} checked={allowEdit}
                 disabled={!editable} onChange={(e) => setAllowEdit(e.currentTarget.checked)} />
               <Switch label={t('admin.questionnaires.form.resultsVisible')} description={t('admin.questionnaires.form.resultsVisibleHint')} checked={resultsVisible}

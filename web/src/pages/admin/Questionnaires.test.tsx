@@ -17,7 +17,7 @@ function questionnaire(over: Partial<AdminQuestionnaire> = {}): AdminQuestionnai
   return {
     id: 7, title: 'Damage survey', description: '', audience: 'premise', houseIds: [], entranceIds: [], statusIds: [], premiseTypes: ['apartment'],
     targetLabelIds: [], labelIds: [], allowEdit: true, resultsVisible: false, endsAt: null, state: 'draft', publishedAt: null, closedAt: null,
-    cancelReason: '', remindedAt: null, stats: { audience: 10, submitted: 0, drafts: 0 }, createdAt: '2026-12-07T10:00:00Z', updatedAt: '2026-12-07T10:00:00Z',
+    cancelReason: '', remindedAt: null, announceOnly: false, stats: { audience: 10, submitted: 0, drafts: 0 }, createdAt: '2026-12-07T10:00:00Z', updatedAt: '2026-12-07T10:00:00Z',
     createdBy: { id: 1, name: 'Admin' }, updatedBy: null,
     schema: { pages: [
       { id: 'p1', title: 'Windows', questions: [
@@ -74,6 +74,15 @@ describe('Questionnaires in the admin panel', () => {
       { id: 'p2', questions: [] },
     ] } })
     await waitFor(() => expect(currentLocation()).toBe('/admin/modules/questionnaires/9'))
+  }, 20000)
+
+  it('saves "announcement only" so residents get no personal invitation', async () => {
+    const { calls } = mockApi({ ...routes, 'PATCH /admin/questionnaires/7': { body: questionnaire({ announceOnly: true }) } })
+    const { user } = renderApp('/admin/modules/questionnaires/7')
+    await user.click(await screen.findByRole('tab', { name: uk.admin.questionnaires.tabs.settings }))
+    await user.click(await screen.findByRole('switch', { name: new RegExp(uk.admin.questionnaires.form.announceOnly) }))
+    await user.click(screen.getByRole('button', { name: uk.admin.questionnaires.form.saveDraft }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/questionnaires/7')[0]?.body).toMatchObject({ announceOnly: true }))
   }, 20000)
 
   it('previews the form with Back/Next, required answers and a conditional page', async () => {

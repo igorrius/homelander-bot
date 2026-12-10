@@ -142,13 +142,17 @@ func (s *QuestionnaireService) sendPersonal(ctx context.Context, q Questionnaire
 	return n, nil
 }
 
-// opened announces q in its labels' chats and invites everyone who answers it.
+// opened announces q in its labels' chats and invites everyone who answers it, unless it is announced only.
 func (s *QuestionnaireService) opened(ctx context.Context, q Questionnaire) error {
 	if s.Notifier != nil {
 		if len(q.LabelIDs) > 0 {
 			if _, err := s.Notifier.SendToLabels(ctx, q.LabelIDs, s.message(s.locale(ctx), "questionnaires.announce", q, nil), QuestionnaireOrigin(q.ID)); err != nil {
 				return err
 			}
+		}
+		if q.AnnounceOnly {
+			s.emit(ctx, QEventPublished, map[string]any{"id": q.ID, "title": q.Title, "audience": string(q.Audience)})
+			return nil
 		}
 		people, err := s.waiting(ctx, q, true)
 		if err != nil {
@@ -247,10 +251,10 @@ func (s *QuestionnaireService) remind(ctx context.Context, q Questionnaire) (int
 	return n, s.R.Questionnaires.Update(ctx, &q)
 }
 
-// autoRemindDue says whether q's automatic reminder is due: a day before its end, when it runs at least three days
-// and nobody reminded in the last day.
+// autoRemindDue says whether q's automatic reminder is due: a day before its end, when it runs at least three days,
+// nobody reminded in the last day and it isn't announced only.
 func (s *QuestionnaireService) autoRemindDue(q Questionnaire) bool {
-	if q.State != QOpen || q.EndsAt == nil || q.PublishedAt == nil || q.EndsAt.Sub(*q.PublishedAt) < 3*qAutoRemindAhead {
+	if q.State != QOpen || q.AnnounceOnly || q.EndsAt == nil || q.PublishedAt == nil || q.EndsAt.Sub(*q.PublishedAt) < 3*qAutoRemindAhead {
 		return false
 	}
 	now := s.Now()
