@@ -62,6 +62,29 @@ describe('Cabinet questionnaires', () => {
     await user.click(await screen.findByRole('button', { name: uk.cabinet.questionnaires.saveDraft }))
     await waitFor(() => expect(callsTo(calls, 'PUT /questionnaires/5/units/p3')[0]?.body).toEqual({ answers: {}, submit: false }))
   })
+  it('fills a phone question with the person\'s own phone, which they can change', async () => {
+    const withPhone = survey({ schema: { pages: [{ id: 'p1', questions: [
+      { id: 'premise', type: 'premise', title: '' },
+      { id: 'phone', type: 'phone', title: 'Contact phone' },
+    ] }] } })
+    const { calls } = mockApi({ ...routes, 'GET /questionnaires/5': { body: withPhone }, 'PUT /questionnaires/5/units/p3': { body: withPhone } })
+    const { user } = renderApp('/my/questionnaires/5')
+    const input = await screen.findByRole('textbox', { name: /Contact phone/ })
+    await waitFor(() => expect(input).toHaveValue('+380500000002'))
+    await user.clear(input)
+    await user.type(input, '+380671112233')
+    await user.click(screen.getByRole('button', { name: uk.cabinet.questionnaires.saveDraft }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /questionnaires/5/units/p3')[0]?.body).toEqual({ answers: { phone: { text: '+380671112233' } }, submit: false }))
+  })
+
+  it('keeps a saved response as it was, without filling the phone', async () => {
+    const saved = survey({ units: [flat({ response: { state: 'draft', answers: {}, updatedAt: '2026-12-07T10:00:00Z', submittedAt: null, byName: 'F L', byMe: true } })],
+      schema: { pages: [{ id: 'p1', questions: [{ id: 'phone', type: 'phone', title: 'Contact phone' }] }] } })
+    mockApi({ ...routes, 'GET /questionnaires/5': { body: saved } })
+    renderApp('/my/questionnaires/5')
+    expect(await screen.findByRole('textbox', { name: /Contact phone/ })).toHaveValue('')
+  })
+
   it('shows the summary of a finished questionnaire that shows results', async () => {
     const summary = [{ id: 'windows', title: 'Windows damaged?', type: 'yes_no', shown: 4, answered: 4, options: [{ id: 'yes', text: '', count: 3 }, { id: 'no', text: '', count: 1 }],
       otherTexts: [], avg: null, min: null, max: null, texts: [], files: 0, checked: 0 }]

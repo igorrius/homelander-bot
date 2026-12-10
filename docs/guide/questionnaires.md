@@ -24,7 +24,7 @@ default; turn it off in **Settings → Modules**.
 | **Short answer**, **Paragraph** | Types a line or a longer text. |
 | **Number** | Types a number within an optional minimum and maximum, with a unit (m², pcs). |
 | **Scale** | Picks a whole number, 1 to 5 by default (up to 10), with labels at both ends. |
-| **Date**, **Phone**, **E-mail** | Typed and checked; phones are stored in one format. |
+| **Date**, **Phone**, **E-mail** | Typed and checked; phones are stored in one format. A phone question starts filled with the person's own phone from their account, which they can change. |
 | **Photos and files** | Attaches photos or PDF files (up to 10). |
 | **Premise** | Nothing: it shows the premise the answer is about — number, entrance, floor — from the [housing stock](stock.md), so you never ask for them. |
 | **Consent checkbox** | Ticks a box, for example "I agree to an inspection". |
