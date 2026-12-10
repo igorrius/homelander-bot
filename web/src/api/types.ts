@@ -81,6 +81,8 @@ export interface AdminUser extends Me {
   createdAt: string
   approvedAt?: string
   activatedAt?: string
+  /** What the resident list says of a pending application: approved once the phone is proved in the bot, or the list has other premises. */
+  listHint?: 'auto' | 'differs'
 }
 
 /** framed: our header, then the page; full: the page takes the whole window and carries <homelander-account>. */
@@ -315,6 +317,8 @@ export interface Summary {
   rejectedUsers: number
   /** Chats the bot is in that no admin has accepted yet. */
   newChats?: number
+  /** Numbers on the resident list nobody has registered with yet. */
+  residentListWaiting?: number
   /** A newer release than the running one; null when there is none or this build never checks. */
   update?: { version: string; url: string } | null
   /** Ownership records and powers of attorney waiting for a check (0 while the property module is off). */

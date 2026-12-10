@@ -129,7 +129,8 @@
       "privacy": "Personal data",
       "proposals": "Agents' proposals",
       "languages": "Languages",
-      "vehicles": "Vehicles"
+      "vehicles": "Vehicles",
+      "residentList": "Resident list"
     },
     "applications": {
       "title": "Applications",
@@ -138,7 +139,24 @@
       "approve": "Approve",
       "reject": "Reject",
       "rejectConfirm": "Reject the application of {{name}}?",
-      "emptyHint": "New applications appear here. Share the registration link in the community chat."
+      "emptyHint": "New applications appear here. Share the registration link in the community chat.",
+      "listPrompt": "Have phone numbers of your residents? Their applications can be approved by themselves:",
+      "approvedMany": "Applications approved: {{count}}.",
+      "selectAll": "Select all",
+      "select": "Select {{name}}",
+      "approveSelected": "Approve selected ({{count}})",
+      "listHint": {
+        "auto": "On the list",
+        "autoHint": "The phone is on the resident list: the application is approved by itself once the person shares the phone in the bot. You can also approve it now.",
+        "differs": "List: other premise",
+        "differsHint": "The phone is on the resident list, but with another premise or status. Check before approving."
+      },
+      "settings": {
+        "open": "Settings",
+        "title": "Application settings",
+        "pendingCap": "Applications that may wait at once",
+        "pendingCapHint": "When this many wait for approval, the form closes for a while (\"Too many applications are waiting right now\"). Raise it before inviting a large community. People on the resident list who confirmed their phone in Telegram are let through anyway."
+      }
     },
     "users": {
       "name": "Name",
@@ -458,7 +476,8 @@
         "pending": "New applications",
         "awaiting": "Waiting for the bot",
         "active": "Active accounts",
-        "houses": "Houses"
+        "houses": "Houses",
+        "listWaiting": "From the list, not registered yet"
       },
       "latest": "Latest applications",
       "allApplications": "All applications",
@@ -2263,7 +2282,10 @@
       "actionWho": "Who may use it: {{setting}}",
       "activity": "Last calls",
       "activityEmpty": "Nobody has used the module's actions yet.",
-      "surface": { "bot": "bot", "cabinet": "cabinet" },
+      "surface": {
+        "bot": "bot",
+        "cabinet": "cabinet"
+      },
       "actionResult": {
         "ok": "done",
         "not_ok": "refused by the module",
@@ -2499,6 +2521,76 @@
         "save": "Save"
       },
       "export": "Download CSV"
+    },
+    "residentList": {
+      "title": "Resident list",
+      "hint": "Phone numbers you know belong to residents. An application whose phone the person confirmed in Telegram and whose premises the list covers is approved at once.",
+      "add": "Add a list",
+      "clear": "Delete the whole list",
+      "clearConfirm": "Delete all {{count}} rows of the list? Accounts stay as they are.",
+      "delete": "Delete the row",
+      "deleteConfirm": "Delete {{phone}} from the list? The account, if any, stays as it is.",
+      "format": "First line: the column names. Phone is required; Premise, House, Status and Note are optional. A premise is found by its number (\"478\" or \"apt 478\"); add House when two houses have the same number. Without a header line the columns are phone, premise, status, note. From Excel: select the cells and paste them here, or save as CSV.",
+      "paste": "Paste cells",
+      "pasteHint": "Phone\tPremise\tStatus\n+380 50 123 45 67\t478\towner",
+      "file": "Or a CSV file",
+      "save": "Save to the list",
+      "search": "Search",
+      "searchHint": "Whole phone number, premise or note",
+      "phone": "Phone",
+      "premise": "Premise",
+      "status": "Status",
+      "note": "Note",
+      "state": "State",
+      "anyPremise": "Any premise",
+      "anyStatus": "Any",
+      "empty": "The list is empty.",
+      "emptyHint": "Add the phone numbers of residents you know, and their applications will be approved by themselves.",
+      "noMatch": "Nothing matches.",
+      "privacy": "The people on the list have not agreed to anything yet, so numbers are shown masked and are not stored whole: you find one by typing it whole. Once a person registers, their number is in their card as usual. The list never reaches AI agents or modules.",
+      "states": {
+        "all": "All",
+        "waiting": "Not registered yet",
+        "review": "Application to review",
+        "registered": "Registered",
+        "rejected": "Rejected",
+        "disabled": "Disabled"
+      },
+      "check": {
+        "run": "Check",
+        "willAdd": "Will be added: {{count}}.",
+        "added": "Added to the list: {{count}}.",
+        "willApprove": "Waiting applications that will be approved: {{count}}.",
+        "approved": "Applications approved: {{count}}.",
+        "errors": "Lines with errors (skipped): {{count}}.",
+        "duplicates": "Repeated lines: {{count}}.",
+        "existing": "Already on the list: {{count}}.",
+        "line": "Line",
+        "why": "Why",
+        "duplicate": "The same phone and premise on an earlier line",
+        "exists": "Already on the list"
+      },
+      "reasons": {
+        "phone": {
+          "invalid": "Not a phone number"
+        },
+        "premise": {
+          "unknown": "No such premise",
+          "ambiguous": "Several premises have this number: add the House column"
+        },
+        "status": {
+          "unknown": "No such status"
+        },
+        "note": {
+          "too_long": "The note is too long (200 characters at most)"
+        }
+      },
+      "fileErrors": {
+        "no_phone": "No phone column found: name it \"Phone\" in the first line, or put the phones in the first column.",
+        "empty": "There are no lines with data.",
+        "too_many_rows": "Too many lines: at most 5000 at once.",
+        "invalid": "The text could not be read as a table."
+      }
     }
   },
   "notFound": {
@@ -2967,6 +3059,13 @@
         "call_announced": "Call announced in the group",
         "lookup": "A module looked up a plate",
         "exported": "Car register downloaded"
+      },
+      "resident_list": {
+        "added": "Numbers added to the resident list",
+        "deleted": "Numbers deleted from the resident list"
+      },
+      "applications": {
+        "settings": "Application settings changed"
       }
     }
   },
