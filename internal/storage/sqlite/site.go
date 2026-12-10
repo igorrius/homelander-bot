@@ -91,6 +91,39 @@ func (r Site) SavePageSettings(ctx context.Context, values json.RawMessage) erro
 	return err
 }
 
+type siteMenuJSON struct {
+	Center string   `json:"center,omitempty"`
+	Order  []string `json:"order,omitempty"`
+}
+
+// Menu returns the phone bottom bar's layout from the "site.menu" setting.
+func (r Site) Menu(ctx context.Context) (domain.MobileMenu, error) {
+	var raw string
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT value FROM settings WHERE key = 'site.menu'`).Scan(&raw)
+	if errors.Is(mapErr(err), domain.ErrNotFound) {
+		return domain.MobileMenu{}, nil
+	}
+	if err != nil {
+		return domain.MobileMenu{}, err
+	}
+	var v siteMenuJSON
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		return domain.MobileMenu{}, err
+	}
+	return domain.MobileMenu(v), nil
+}
+
+// SaveMenu stores the phone bottom bar's layout.
+func (r Site) SaveMenu(ctx context.Context, m domain.MobileMenu) error {
+	raw, err := json.Marshal(siteMenuJSON(m))
+	if err != nil {
+		return err
+	}
+	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO settings (key, value, updated_at) VALUES ('site.menu', ?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, string(raw), fmtTime(now()))
+	return err
+}
+
 type siteIconJSON struct {
 	AssetID int64  `json:"assetId"`
 	Version string `json:"version"`
