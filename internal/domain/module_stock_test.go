@@ -153,4 +153,3 @@ func TestModuleReadsStock(t *testing.T) {
 	}
 
 }
-
