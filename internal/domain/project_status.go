@@ -221,6 +221,9 @@ func (s *ProjectService) StatusMessage(ctx context.Context, p Project) (OutMessa
 	if p.ExpensesOn {
 		body = append(body, s.t(loc, "notify.projects.status.spent", map[string]any{"Spent": FormatMoney(loc, set.Currency, d.SpentTotal)}))
 	}
+	if b, ok := d.Balance(); ok {
+		body = append(body, s.t(loc, "notify.projects.status.balance", map[string]any{"Balance": FormatMoney(loc, set.Currency, b)}))
+	}
 	if open != "" {
 		body = append(body, open)
 	}

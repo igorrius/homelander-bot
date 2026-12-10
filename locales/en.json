@@ -249,6 +249,7 @@
           "other": "Contributed: {{.N}} of {{.Count}} premises"
         },
         "spent": "Spent {{.Spent}}",
+        "balance": "Balance {{.Balance}}",
         "howToPay": "How to pay: {{.Ways}}",
         "contribute": "💰 I contributed",
         "more": "More",
@@ -781,6 +782,7 @@
       "workDone": "Done",
       "doneOn": "Done {{.Date}}",
       "spent": "Spent",
+      "balance": "Balance",
       "expenses": "Expenses",
       "col": {
         "premise": "Premise",
