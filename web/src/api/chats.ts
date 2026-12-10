@@ -30,7 +30,7 @@ export function useLabels(enabled = true) {
 
 export function useChatAction() {
   const qc = useQueryClient()
-  return useMutation<null, ApiError, { id: number; action: 'accept' | 'leave' | 'mute' | 'unmute' }>({
+  return useMutation<null, ApiError, { id: number; action: 'accept' | 'leave' | 'mute' | 'unmute' | 'join-form-on' | 'join-form-off' }>({
     mutationFn: ({ id, action }) => api<null>(`/admin/chats/${id}/${action}`, json('POST')),
     onSuccess: () => chatsChanged(qc),
   })

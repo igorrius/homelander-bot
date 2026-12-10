@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import uk from '../locales/uk.json'
@@ -229,6 +229,80 @@ describe('RegisterPage', () => {
       expect(await screen.findByText(uk.register.linkExpiredTelegram)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: uk.register.backToChat })).toBeInTheDocument()
       expect(screen.getByLabelText(uk.register.phone)).not.toHaveAttribute('readonly')
+    })
+  })
+
+  describe('opened from a join request (Guard Mode)', () => {
+    const initData = 'user=%7B%22id%22%3A2002%7D&chat_join_request_query_id=q9&hash=ab'
+    const postEvent = vi.fn()
+    beforeEach(() => {
+      captureTelegramLaunch('#' + new URLSearchParams({ tgWebAppData: initData, tgWebAppVersion: '10.1' }).toString())
+      ;(window as unknown as { TelegramWebviewProxy: unknown }).TelegramWebviewProxy = { postEvent }
+    })
+    afterEach(() => {
+      sessionStorage.clear()
+      delete (window as unknown as { TelegramWebviewProxy?: unknown }).TelegramWebviewProxy
+      postEvent.mockReset()
+    })
+
+    it('asks a stranger to share their number, then locks it once the bot has it', async () => {
+      let proven = false
+      const { calls } = mockApi({
+        ...publicRoutes,
+        'POST /register/prefill': () => (proven ? { body: { phone: '+380500000012' } } : { status: 422, body: { error: { code: 'token_invalid' } } }),
+        'POST /register': { status: 202, body: { status: 'received' } },
+      })
+      const { user } = renderApp('/register')
+      const box = await screen.findByTestId('share-phone')
+      expect(screen.queryByText(uk.register.linkExpiredTelegram)).not.toBeInTheDocument()
+      await user.click(within(box).getByRole('button', { name: uk.register.sharePhone }))
+      expect(postEvent).toHaveBeenCalledWith('web_app_request_phone', '{}')
+      proven = true
+      const phone = await screen.findByDisplayValue('+380500000012', {}, { timeout: 4000 })
+      expect(phone).toHaveAttribute('readonly')
+      expect(screen.queryByTestId('share-phone')).not.toBeInTheDocument()
+      await user.type(screen.getByLabelText(uk.register.firstName), 'Ivan')
+      await user.type(screen.getByLabelText(uk.register.lastName), 'Test')
+      await pickPremise(user, uk.register.apartment, '12', 'House A · кв. 12')
+      await choose(user, uk.register.status, 'Власник')
+      await user.click(screen.getByRole('checkbox', { name: uk.register.consent }))
+      await user.click(submit())
+      expect(await screen.findByText(uk.register.doneJoin)).toBeInTheDocument()
+      expect(callsTo(calls, 'POST /register')[0]?.body).toMatchObject({ initData })
+    })
+
+    // Telegram answers web_app_request_phone with phone_requested (core.telegram.org/api/web-events).
+    const telegramSays = (status: string) =>
+      act(() => (window as unknown as { Telegram: { WebView: { receiveEvent(n: string, d: unknown): void } } }).Telegram.WebView.receiveEvent('phone_requested', { status }))
+
+    it('stops waiting when the person declines to share, and lets them try again', async () => {
+      mockApi({ ...publicRoutes, 'POST /register/prefill': { status: 422, body: { error: { code: 'token_invalid' } } } })
+      const { user } = renderApp('/register')
+      const box = await screen.findByTestId('share-phone')
+      await user.click(within(box).getByRole('button', { name: uk.register.sharePhone }))
+      expect(screen.getByText(uk.register.sharePhoneWaiting)).toBeInTheDocument()
+      telegramSays('cancelled')
+      expect(await screen.findByText(uk.register.sharePhoneCancelled)).toBeInTheDocument()
+      expect(screen.queryByText(uk.register.sharePhoneWaiting)).not.toBeInTheDocument()
+      await user.click(within(box).getByRole('button', { name: uk.register.sharePhone }))
+      expect(postEvent).toHaveBeenCalledTimes(4) // ready, expand, and two requests
+      expect(screen.queryByText(uk.register.sharePhoneCancelled)).not.toBeInTheDocument()
+    })
+
+    it('asks for the number again as soon as Telegram says it was sent', async () => {
+      let proven = false
+      const { calls } = mockApi({
+        ...publicRoutes,
+        'POST /register/prefill': () => (proven ? { body: { phone: '+380500000012' } } : { status: 422, body: { error: { code: 'token_invalid' } } }),
+      })
+      const { user } = renderApp('/register')
+      const box = await screen.findByTestId('share-phone')
+      await user.click(within(box).getByRole('button', { name: uk.register.sharePhone }))
+      const before = callsTo(calls, 'POST /register/prefill').length
+      proven = true
+      telegramSays('sent')
+      expect(await screen.findByDisplayValue('+380500000012', {}, { timeout: 1000 })).toHaveAttribute('readonly')
+      expect(callsTo(calls, 'POST /register/prefill').length).toBeGreaterThan(before)
     })
   })
 

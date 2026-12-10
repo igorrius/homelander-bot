@@ -84,6 +84,8 @@ const (
 	ActChatMoved          = "chat.moved"
 	ActChatMuted          = "chat.muted"
 	ActChatUnmuted        = "chat.unmuted"
+	ActChatJoinFormOn     = "chat.join_form_on"
+	ActChatJoinFormOff    = "chat.join_form_off"
 	ActTopicRenamed       = "topic.renamed"
 	ActLabelCreated       = "label.created"
 	ActLabelUpdated       = "label.updated"

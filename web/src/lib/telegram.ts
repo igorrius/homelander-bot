@@ -74,3 +74,56 @@ export function telegramPost(name: string, data: object = {}): void {
     // not in Telegram after all
   }
 }
+
+type Receive = (name: string, data: unknown) => void
+interface TelegramReceiver {
+  Telegram?: { WebView?: { receiveEvent?: Receive } }
+}
+
+const listeners = new Set<Receive>()
+
+function deliver(name: string, data: unknown) {
+  for (const l of listeners) l(name, data)
+}
+
+// Another script (Telegram's own SDK) may have set receiveEvent first: it keeps getting every event.
+let prior: Receive | null = null
+function deliverChained(name: string, data: unknown) {
+  prior?.(name, data)
+  deliver(name, data)
+}
+
+/**
+ * Hears events the Telegram app sends to the Mini App (phone_requested…). The
+ * apps call window.Telegram.WebView.receiveEvent(name, data)
+ * (core.telegram.org/api/web-events); Telegram Web posts the same pair to the
+ * frame as a message. Returns the function that stops listening.
+ */
+export function onTelegramEvent(name: string, handler: (data: unknown) => void): () => void {
+  const w = window as unknown as TelegramReceiver
+  w.Telegram ??= {}
+  w.Telegram.WebView ??= {}
+  const before = w.Telegram.WebView.receiveEvent
+  if (before !== deliverChained) {
+    prior = before ?? null
+    w.Telegram.WebView.receiveEvent = deliverChained
+  }
+  const own: Receive = (n, d) => {
+    if (n === name) handler(d)
+  }
+  const fromWeb = (e: MessageEvent) => {
+    if (e.origin !== 'https://web.telegram.org' || typeof e.data !== 'string') return
+    try {
+      const m = JSON.parse(e.data) as { eventType?: string; eventData?: unknown }
+      if (m.eventType === name) handler(m.eventData)
+    } catch {
+      // not Telegram's message
+    }
+  }
+  listeners.add(own)
+  window.addEventListener('message', fromWeb)
+  return () => {
+    listeners.delete(own)
+    window.removeEventListener('message', fromWeb)
+  }
+}

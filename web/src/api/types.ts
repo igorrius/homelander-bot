@@ -369,6 +369,8 @@ export interface Chat {
   canDelete: boolean
   /** The bot sends nothing here (it still reads the chat and moderates). New chats start muted. */
   muted: boolean
+  /** Guard Mode: strangers who ask to join get the registration form (#334). */
+  joinForm: boolean
   addedBy: { externalId: string; userId: number | null }
   leaveAt: string | null
   leftAt: string | null

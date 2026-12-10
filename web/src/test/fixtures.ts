@@ -124,6 +124,14 @@ export function penaltiesModule(over: Partial<AdminModule> = {}): AdminModule {
   }
 }
 
+/** The join requests module (Guard Mode's form for newcomers) in the admin "Modules" section (off by default). */
+export function joinGuardModule(over: Partial<AdminModule> = {}): AdminModule {
+  return {
+    code: 'joinguard', nameKey: 'modules.joinguard.name', descriptionKey: 'modules.joinguard.description', enabled: false,
+    defaultEnabled: false, updatedAt: null, updatedBy: null, ...over,
+  }
+}
+
 /** The simple pages module in the admin "Modules" section (on by default). */
 export function pagesModule(over: Partial<AdminModule> = {}): AdminModule {
   return {
@@ -170,7 +178,7 @@ export function cabinetPost(over: Partial<CabinetPost> = {}): CabinetPost {
 /** A chat the bot is in that nobody accepted yet. */
 export function chat(over: Partial<Chat> = {}): Chat {
   return {
-    id: 1, messenger: 'telegram', kind: 'group', title: 'log', isForum: false, state: 'new', botStatus: 'member', canSend: true, canRestrict: false, canDelete: false, muted: false,
+    id: 1, messenger: 'telegram', kind: 'group', title: 'log', isForum: false, state: 'new', botStatus: 'member', canSend: true, canRestrict: false, canDelete: false, muted: false, joinForm: false,
     addedBy: { externalId: '', userId: null }, leaveAt: null, leftAt: null, firstSeenAt: '2026-11-27T10:00:00Z',
     lastSeenAt: '2026-11-27T10:00:00Z', labelIds: [], topics: [], ...over,
   }

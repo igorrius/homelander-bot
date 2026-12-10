@@ -53,7 +53,9 @@ type Chat struct {
 	CanSend                            bool
 	CanRestrict, CanDelete             bool // the bot's moderation rights, see BotRights
 	// Muted: the bot sends nothing here; it still reads the chat and moderates.
-	Muted                       bool
+	Muted bool
+	// JoinForm (Guard Mode, #334): a stranger who asks to join gets the registration form inside the join request.
+	JoinForm                    bool
 	AddedByExternalID           string
 	AddedByUserID, AcceptedBy   *int64
 	AcceptedAt, LeaveAt, LeftAt *time.Time

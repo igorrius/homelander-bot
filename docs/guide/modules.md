@@ -15,6 +15,7 @@ module as it was when it updated.
 | **Polls** | off | Residents vote privately with the bot or in the cabinet; the chat gets a pinned announcement and the results. See [Polls](polls.md). |
 | **Questionnaires** | off | Forms with pages, many question types and conditions, filled in per premise, per resident or by people with labels. See [Questionnaires](questionnaires.md). |
 | **Projects** | off | Common work in one place: who it is for, stages, statuses, ways to pay, and a team with per-project permissions that runs it from the cabinet. Residents see published projects in the cabinet and on the site, and say "I contributed" to an open collection. See [Projects](projects.md). |
+| **Join requests** | off | The **Form for newcomers** for groups where the bot is the guard in Telegram (Guard Mode): strangers asking to join get the registration form. Groups are chosen in [Chats](chats.md#form-for-newcomers). |
 | **Vehicles** | off | Residents' cars by plate, so admins can find a car's owner, and **Call the owner** from the bot and the cabinet. See [Vehicles](vehicles.md). |
 | **Property** | off | Owners of every premise with their shares, powers of attorney and scanned documents, each record checked by an admin against its papers. Admins only. See [Property](property.md). |
 

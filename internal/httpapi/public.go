@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -45,6 +47,11 @@ type API struct {
 	// MiniApp checks the launch data of the registration form opened as a
 	// Telegram Mini App and names the account that opened it; nil refuses it.
 	MiniApp func(initData string) (domain.MessengerAccount, error)
+	// JoinGuard settles the join request query of a form opened from a join request (Guard Mode, #334) once the
+	// person applied; nil: no guard.
+	JoinGuard interface {
+		Applied(ctx context.Context, queryID string)
+	}
 	// Privacy holds the personal data rules and consents; nil serves none of it.
 	Privacy *domain.PrivacyService
 	Backups *domain.BackupService
@@ -208,6 +215,12 @@ func (h handlerCtx) register(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.fail(w, err)
 		return
+	}
+	if acct != nil && h.api.JoinGuard != nil {
+		// The launch data checked out above; a form opened from a join request names its query.
+		if v, err := url.ParseQuery(in.InitData); err == nil && v.Get("chat_join_request_query_id") != "" {
+			h.api.JoinGuard.Applied(r.Context(), v.Get("chat_join_request_query_id"))
+		}
 	}
 	WriteJSON(w, http.StatusAccepted, map[string]string{"status": "received"})
 }

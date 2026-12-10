@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes, chat, labels, penaltiesModule, yard } from '../../test/fixtures'
+import { adminRoutes, chat, joinGuardModule, labels, penaltiesModule, yard } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 import { choose } from '../../test/select'
 
@@ -151,11 +151,40 @@ describe('ChatsPage', () => {
     await waitFor(() => expect(callsTo(calls, 'POST /admin/chats/2/unmute')).toHaveLength(1))
   })
 
+  const joinGuardOn = { 'GET /admin/modules': { body: [joinGuardModule({ enabled: true })] } }
+
   it('names each switch after its chat', async () => {
-    mockApi(routes())
+    mockApi({ ...routes(), ...joinGuardOn })
     renderApp('/admin/chats')
     const forum = await card('Our yard')
-    expect(within(forum).getByRole('switch')).toHaveAccessibleName(i18n.t('admin.chats.writesHereIn', { title: 'Our yard' }))
+    const [writes, joinForm] = within(forum).getAllByRole('switch')
+    expect(writes).toHaveAccessibleName(i18n.t('admin.chats.writesHereIn', { title: 'Our yard' }))
+    expect(joinForm).toHaveAccessibleName(i18n.t('admin.chats.joinFormIn', { title: 'Our yard' }))
+  })
+
+  it('turns the form for newcomers on (Guard Mode)', async () => {
+    const { calls } = mockApi({ ...routes(), ...joinGuardOn, 'POST /admin/chats/2/join-form-on': { body: null } })
+    const { user } = renderApp('/admin/chats')
+    const forum = await card('Our yard')
+    const toggle = within(forum).getByRole('switch', { name: i18n.t('admin.chats.joinFormIn', { title: 'Our yard' }) })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/chats/2/join-form-on')).toHaveLength(1))
+  })
+
+  it('hides the form for newcomers while the join requests module is off', async () => {
+    mockApi({ ...routes(), 'GET /admin/modules': { body: [joinGuardModule()] } })
+    renderApp('/admin/chats')
+    const forum = await card('Our yard')
+    expect(within(forum).getAllByRole('switch')).toHaveLength(1)
+    expect(within(forum).queryByRole('switch', { name: i18n.t('admin.chats.joinFormIn', { title: 'Our yard' }) })).not.toBeInTheDocument()
+  })
+
+  it('keeps a form left on visible with the module off, so it can be turned off', async () => {
+    mockApi({ ...routes([chat({ ...yard, joinForm: true })]), 'GET /admin/modules': { body: [joinGuardModule()] } })
+    renderApp('/admin/chats')
+    const forum = await card('Our yard')
+    expect(within(forum).getByRole('switch', { name: i18n.t('admin.chats.joinFormIn', { title: 'Our yard' }) })).toBeChecked()
   })
 
   it('has no switch on a left chat', async () => {

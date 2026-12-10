@@ -51,6 +51,8 @@ type API interface {
 	DeclineChatJoinRequest(chatId int64, userId int64, opts *gotgbot.DeclineChatJoinRequestOpts) (bool, error)
 	CreateChatInviteLink(chatId int64, opts *gotgbot.CreateChatInviteLinkOpts) (*gotgbot.ChatInviteLink, error)
 	SetChatMemberTag(chatId int64, userId int64, opts *gotgbot.SetChatMemberTagOpts) (bool, error)
+	SendChatJoinRequestWebApp(chatJoinRequestQueryId string, webAppUrl string, opts *gotgbot.SendChatJoinRequestWebAppOpts) (bool, error)
+	AnswerChatJoinRequestQuery(chatJoinRequestQueryId string, result string, opts *gotgbot.AnswerChatJoinRequestQueryOpts) (bool, error)
 }
 
 // Activator links a Telegram account to the user with the verified phone and
@@ -129,6 +131,7 @@ type Bot struct {
 	files        Files
 	members      Members
 	joins        JoinRequests
+	guard        JoinGuard
 	tr           *i18n.Bundle
 	locales      []string
 	publicURL    string
