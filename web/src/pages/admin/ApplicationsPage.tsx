@@ -12,6 +12,7 @@ import { InviteLink } from '../../components/InviteLink'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { ApplicationList } from './ApplicationList'
+import { useIsAdmin } from '../../lib/roles'
 
 /** The cap on waiting applications: past it the form closes for a while. */
 function SettingsModal({ opened, onClose }: { opened: boolean; onClose(): void }) {
@@ -70,14 +71,17 @@ export function ApplicationsPage() {
       return next
     })
   const allOn = items.length > 0 && picked.length === items.length
+  const isAdmin = useIsAdmin() // the applications settings are an admin's
   return (
     <Stack>
       <PageHeader icon={IconInbox} title={t('admin.applications.title')} description={t('admin.applications.hint')}
         actions={
           <Group gap="xs">
-            <Button variant="default" leftSection={<IconSettings size={16} />} onClick={settingsModal.open}>
-              {t('admin.applications.settings.open')}
-            </Button>
+            {isAdmin && (
+              <Button variant="default" leftSection={<IconSettings size={16} />} onClick={settingsModal.open}>
+                {t('admin.applications.settings.open')}
+              </Button>
+            )}
             <Button variant="light" leftSection={<IconQrcode size={16} />} onClick={open}>
               {t('admin.invite.open')}
             </Button>

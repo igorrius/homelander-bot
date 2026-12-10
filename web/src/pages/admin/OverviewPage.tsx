@@ -285,6 +285,7 @@ function ShareStat({ to, label, done, of }: { to: string; label: string; done: n
 /** The community at a glance: people, houses, apartments with residents and confirmed ownership. */
 function CommunityNow() {
   const { t } = useTranslation()
+  const isAdmin = useIsAdmin() // the resident list is an admin's
   const s = useSummary().data
   const houses = useHouses()
   const c = useAdminCommunity().data
@@ -298,7 +299,7 @@ function CommunityNow() {
       <SimpleGrid cols={{ base: 2, md: 3, lg: 5 }}>
         <Stat to="/admin/users?status=active" icon={IconUserCheck} color="blue" label={t('admin.overview.stats.active')} value={s?.activeUsers} />
         <Stat to="/admin/users?status=awaiting_activation" icon={IconHourglass} color="yellow" label={t('admin.overview.stats.awaiting')} value={s?.awaitingActivation} />
-        {!!s?.residentListWaiting && (
+        {isAdmin && !!s?.residentListWaiting && (
           <Stat to="/admin/resident-list?state=waiting" icon={IconAddressBook} color="gray" label={t('admin.overview.stats.listWaiting')} value={s.residentListWaiting} />
         )}
         <Stat to="/admin/houses" icon={IconBuildingCommunity} color="grape" label={t('admin.overview.stats.houses')} value={houses.data?.length} />
