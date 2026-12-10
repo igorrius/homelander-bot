@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/igorrius/homelander-bot/internal/modrt"
+	"github.com/igorrius/homelander-bot/internal/storage"
 )
 
 // Message guards: technical, not a quota of what a module may say.
@@ -359,8 +360,8 @@ func parseMsgRef(ref string) ([]int64, bool) {
 // (Telegram lets a bot delete its messages for 48 hours). A ref of another
 // module, or one the outbox no longer knows (after 30 days), does nothing.
 func (run *moduleRun) msgDelete(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
-	if !run.mod.Manifest.Messages.Send {
-		return nil, modrt.Refuse("forbidden", "the manifest does not let the module send messages (messages.send)")
+	if !run.mod.Manifest.Messages.Send && !run.mod.Manifest.Messages.Private {
+		return nil, modrt.Refuse("forbidden", "the manifest does not let the module send messages (messages.send or messages.private)")
 	}
 	var ref string
 	if err := arg(args, 0, &ref); err != nil {
@@ -490,6 +491,15 @@ var groupMessageIDRe = regexp.MustCompile(`^[0-9]{1,19}$`)
 // would have gone, to the chats, topics and people carrying the module's
 // shadow labels, or, when it has none, to every active admin privately.
 func (run *moduleRun) shadowSend(ctx context.Context, place string, noChats bool, m OutMessage) ([]int64, error) {
+	key := "bot.modules.shadow"
+	if noChats {
+		key = "bot.modules.shadowNoChats"
+	}
+	return run.shadowSendKey(ctx, key, place, m)
+}
+
+// shadowSendKey is shadowSend with the heading's text key (it gets Module and Place).
+func (run *moduleRun) shadowSendKey(ctx context.Context, key, place string, m OutMessage) ([]int64, error) {
 	r, mod := run.rt, run.mod
 	head := func(loc string) OutMessage {
 		if loc == "" && r.DefaultLocale != nil {
@@ -498,10 +508,6 @@ func (run *moduleRun) shadowSend(ctx context.Context, place string, noChats bool
 		h := "[" + mod.Code + " → " + place + "]"
 		if r.I18n != nil {
 			name := moduleName(mod.Manifest.Name, loc, mod.Code)
-			key := "bot.modules.shadow"
-			if noChats {
-				key = "bot.modules.shadowNoChats"
-			}
 			h = r.I18n.T(loc, key, map[string]any{"Module": name, "Place": place}, nil)
 		}
 		out := m
@@ -575,8 +581,33 @@ func (r *ModuleRuntime) OnButton(ctx context.Context, messenger, fromExternalID,
 	} else if !errors.Is(err, ErrNotFound) {
 		return ButtonReply{}, err
 	}
+	payload := map[string]any{"data": own, "user": user}
+	if m.Manifest.Stock.Read {
+		// Where the presser lives, as it is at the press (#313); nobody else's premises.
+		id, _ := user.(int64)
+		if payload["premises"], err = r.callerPremises(ctx, id); err != nil {
+			return ButtonReply{}, err
+		}
+	}
+	var private json.RawMessage
+	if m.Manifest.Messages.Private {
+		// Whom msg.reply answers, kept for the core alone (#312).
+		if private, err = json.Marshal(buttonEventPrivate{Messenger: messenger, ChatID: fromExternalID}); err != nil {
+			return ButtonReply{}, err
+		}
+	}
 	err = r.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		return r.enqueue(ctx, code, ModuleEventButton, map[string]any{"data": own, "user": user}, 0)
+		b, err := json.Marshal(payload)
+		if err != nil {
+			return err
+		}
+		now := r.Now()
+		if err := r.R.InstalledModules.Enqueue(ctx, &QueuedModuleEvent{Module: code, Kind: ModuleEventButton, Payload: b,
+			Private: private, NextAt: now, CreatedAt: now}); err != nil {
+			return err
+		}
+		storage.AfterCommit(ctx, r.Wake)
+		return nil
 	})
 	if err != nil {
 		return ButtonReply{}, err

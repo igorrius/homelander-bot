@@ -134,6 +134,8 @@
         "button": "Join"
       },
       "shadowTag": "🏷 The member {{.Name}} would get the tag «{{.Tag}}».",
+      "shadowPremise": "🕶 Shadow mode of the module «{{.Module}}». This would go privately to the residents of {{.Place}}:",
+      "shadowReply": "🕶 Shadow mode of the module «{{.Module}}». This would go privately to the person who pressed its button:",
       "pressed": "Got it"
     }
   },

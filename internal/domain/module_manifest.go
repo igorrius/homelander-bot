@@ -35,6 +35,7 @@ type ModuleManifest struct {
 	Messages  ModuleMessages  `json:"messages"`
 	Members   ModuleMembers   `json:"members,omitzero"`
 	Vehicles  ModuleVehicles  `json:"vehicles,omitzero"`
+	Stock     ModuleStock     `json:"stock,omitzero"`
 	// HTTP are the hosts the module may call (http.fetch, http.send): names
 	// on the internet, or local network addresses ("192.168.1.20:8123"),
 	// which it reaches only when an admin lists them too (ModuleLocalNetwork).
@@ -89,6 +90,9 @@ type ModuleMessages struct {
 	// Tag lets it set Telegram member tags with msg.tag_members and msg.tag_user (#336): the core
 	// finds the person and their residency, the module gives templates (#329).
 	Tag bool `json:"tag,omitempty"`
+	// Private lets it write to people privately without learning who they are (#312): to the residents of a
+	// premise (msg.send_premise) and to whoever pressed its button (msg.reply).
+	Private bool `json:"private,omitempty"`
 }
 
 // ModuleMembers says whether a module may let people into groups (#328).

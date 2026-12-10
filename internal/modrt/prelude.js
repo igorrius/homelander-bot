@@ -65,6 +65,8 @@
       delete_group: (chat, message) => host("msg.delete_group", [chat, message]),
       tag_members: (chat, message, templates, opts) => host("msg.tag_members", [chat, message, templates, opts ?? null]),
       tag_user: (chat, user, templates, opts) => host("msg.tag_user", [chat, user, templates, opts ?? null]),
+      send_premise: (premise, text, options) => host("msg.send_premise", [premise, text, opt(options)]),
+      reply: (text, options) => host("msg.reply", [text, opt(options)]),
       dm: (user, text) => host("msg.dm", [user, text]),
     },
     chat: {
@@ -76,6 +78,11 @@
       normalize: (plate) => host("vehicles.normalize", [plate]),
       lookup: (plate) => host("vehicles.lookup", [plate]),
       call: (plate, reason, note) => host("vehicles.call", [plate, reason, opt(note)]),
+    },
+    stock: {
+      houses: () => host("stock.houses", []),
+      premise: (id, locale) => host("stock.premise", [id, opt(locale)]),
+      premises: (filter, limit) => host("stock.premises", [opt(filter), opt(limit)]),
     },
     http: {
       fetch: (request) => host("http.fetch", [typeof request === "string" ? { url: request } : request]),
