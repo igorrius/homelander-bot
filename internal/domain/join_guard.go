@@ -1,0 +1,127 @@
+package domain
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Guard Mode (#334, Telegram Bot API 10.1): when the community's bot is a group's guard, each join request comes with a
+// query the bot must answer within 10 seconds, by showing the person a Mini App or by approving, declining or queueing
+// the request. Homelander never decides on its own who gets in: everyone is queued for the group's admins (and for
+// modules that approve join requests), and a stranger to the community, in a chat where an admin turned the form on,
+// first gets the registration form inside the join request; the query is queued once they apply, or after JoinFormWait.
+
+// Answers to a join request query.
+const (
+	JoinQueue = "queue"
+)
+
+// JoinFormWait is how long a stranger has to apply in the form before the request is queued anyway.
+const JoinFormWait = 15 * time.Minute
+
+// JoinQueries answers join request queries in a messenger.
+type JoinQueries interface {
+	// ShowJoinForm opens url as a Mini App for the person behind the query.
+	ShowJoinForm(ctx context.Context, queryID, url string) error
+	// AnswerJoinQuery settles the query: JoinQueue leaves the request to the chat's admins.
+	AnswerJoinQuery(ctx context.Context, queryID, result string) error
+}
+
+// JoinGuard answers join request queries.
+type JoinGuard struct {
+	R         Repos
+	Queries   JoinQueries
+	PublicURL string
+	Log       *slog.Logger
+	// Wait is how long a stranger has to apply (default JoinFormWait); After schedules the fallback (default
+	// time.AfterFunc), both for tests.
+	Wait  time.Duration
+	After func(time.Duration, func()) func() bool
+
+	mu      sync.Mutex
+	pending map[string]func() bool // query id → cancels its fallback
+}
+
+// OnJoinQuery answers a join request query at once: the registration form for a stranger in a chat with the form on,
+// the admins' queue for everyone else. It reports whether the form was shown.
+func (g *JoinGuard) OnJoinQuery(ctx context.Context, messenger, chatExternalID, userExternalID, queryID string) bool {
+	if g.wantsForm(ctx, messenger, chatExternalID, userExternalID) {
+		err := g.Queries.ShowJoinForm(ctx, queryID, g.formURL())
+		if err == nil {
+			g.wait(queryID)
+			return true
+		}
+		g.Log.Warn("showing the registration form to a join request failed; queueing it", "err", err)
+	}
+	g.answer(ctx, queryID)
+	return false
+}
+
+// Applied settles the query of a join request whose form was sent: the request now waits for the chat's admins, with
+// the application waiting for the community's. A query the guard no longer waits for (settled, or sent before a
+// restart) is answered too; Telegram refusing a settled one only costs a log line.
+func (g *JoinGuard) Applied(ctx context.Context, queryID string) {
+	if queryID == "" {
+		return
+	}
+	g.settle(queryID)
+	g.answer(ctx, queryID)
+}
+
+func (g *JoinGuard) wantsForm(ctx context.Context, messenger, chatExternalID, userExternalID string) bool {
+	if !strings.HasPrefix(g.PublicURL, "https://") {
+		return false // Telegram opens https Mini Apps only
+	}
+	chat, err := g.R.Chats.GetByExternal(ctx, messenger, chatExternalID)
+	if err != nil || chat.State != ChatAccepted || !chat.JoinForm {
+		return false
+	}
+	// Anyone the community knows in this messenger is not a stranger, whatever their state.
+	_, err = g.R.Channels.GetByExternal(ctx, messenger, userExternalID)
+	return err != nil
+}
+
+func (g *JoinGuard) formURL() string { return strings.TrimRight(g.PublicURL, "/") + "/register" }
+
+func (g *JoinGuard) answer(ctx context.Context, queryID string) {
+	if err := g.Queries.AnswerJoinQuery(ctx, queryID, JoinQueue); err != nil {
+		g.Log.Warn("answering a join request query failed", "err", err)
+	}
+}
+
+// wait remembers a query whose form is open and queues it after Wait unless the person applies first.
+func (g *JoinGuard) wait(queryID string) {
+	wait, after := g.Wait, g.After
+	if wait <= 0 {
+		wait = JoinFormWait
+	}
+	if after == nil {
+		after = func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.pending == nil {
+		g.pending = map[string]func() bool{}
+	}
+	g.pending[queryID] = after(wait, func() {
+		if g.settle(queryID) {
+			g.answer(context.Background(), queryID)
+		}
+	})
+}
+
+// settle forgets a waiting query; false when it was not waiting (unknown, or settled already).
+func (g *JoinGuard) settle(queryID string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	stop, ok := g.pending[queryID]
+	if !ok {
+		return false
+	}
+	delete(g.pending, queryID)
+	stop()
+	return true
+}

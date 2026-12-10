@@ -170,7 +170,7 @@ export function cabinetPost(over: Partial<CabinetPost> = {}): CabinetPost {
 /** A chat the bot is in that nobody accepted yet. */
 export function chat(over: Partial<Chat> = {}): Chat {
   return {
-    id: 1, messenger: 'telegram', kind: 'group', title: 'log', isForum: false, state: 'new', botStatus: 'member', canSend: true, canRestrict: false, canDelete: false, muted: false,
+    id: 1, messenger: 'telegram', kind: 'group', title: 'log', isForum: false, state: 'new', botStatus: 'member', canSend: true, canRestrict: false, canDelete: false, muted: false, joinForm: false,
     addedBy: { externalId: '', userId: null }, leaveAt: null, leftAt: null, firstSeenAt: '2026-11-27T10:00:00Z',
     lastSeenAt: '2026-11-27T10:00:00Z', labelIds: [], topics: [], ...over,
   }

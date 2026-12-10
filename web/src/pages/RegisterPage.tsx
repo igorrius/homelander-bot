@@ -14,13 +14,14 @@ import { useLocalized } from '../lib/localized'
 import { telegramLaunch, telegramPost } from '../lib/telegram'
 import { useOnce } from '../lib/useOnce'
 
-function Done({ botUrl, inTelegram }: { botUrl: string; inTelegram: boolean }) {
+function Done({ botUrl, inTelegram, joining }: { botUrl: string; inTelegram: boolean; joining: boolean }) {
   const { t } = useTranslation()
   if (inTelegram)
     return (
       <Stack maw={520}>
         <Title order={2}>{t('register.doneTitle')}</Title>
         <Text>{t('register.doneTelegram')}</Text>
+        {joining && <Text>{t('register.doneJoin')}</Text>}
         <Button onClick={() => telegramPost('web_app_close')} w="fit-content">
           {t('register.backToChat')}
         </Button>
@@ -58,6 +59,29 @@ interface PremiseRow {
 const maxPremises = 20
 
 const isTokenInvalid = (err: unknown) => err instanceof ApiError && err.code === 'token_invalid'
+
+/** How long the form waits for the number a stranger shares with the bot from inside the form. */
+const shareWait = 3 * 60 * 1000
+const sharePoll = 2000
+
+/**
+ * Opened from a join request (Guard Mode) by someone who never shared their number with the bot: Telegram asks
+ * them to share it, the bot gets it and proves the phone, and the form picks it up.
+ */
+function SharePhone({ waiting, onShare }: { waiting: boolean; onShare(): void }) {
+  const { t } = useTranslation()
+  return (
+    <Alert color="blue" data-testid="share-phone">
+      <Stack gap="xs">
+        <Text size="sm">{t('register.sharePhoneTelegram')}</Text>
+        <Button onClick={onShare} size="xs" w="fit-content" loading={waiting}>
+          {t('register.sharePhone')}
+        </Button>
+        {waiting && <Text size="xs" c="dimmed">{t('register.sharePhoneWaiting')}</Text>}
+      </Stack>
+    </Alert>
+  )
+}
 
 function LinkExpired({ botUrl, inTelegram }: { botUrl: string; inTelegram: boolean }) {
   const { t } = useTranslation()
@@ -132,6 +156,24 @@ export function RegisterPage() {
     if (location.hash) void navigate({ pathname: location.pathname, search: location.search }, { replace: true })
   }, [location.hash, location.pathname, location.search, navigate])
   const expired = prefill.isError || dropped
+  // A form opened from a join request (Guard Mode) by someone with no number proven yet: they share it from here.
+  const joining = tg !== null && token === null && new URLSearchParams(tg.initData).has('chat_join_request_query_id')
+  const [sharingSince, setSharingSince] = useState<number | null>(null)
+  const [shareTimedOut, setShareTimedOut] = useState(false)
+  const canShare = joining && prefill.isError && !dropped && !shareTimedOut
+  const { refetch } = prefill
+  useEffect(() => {
+    if (sharingSince === null || prefill.isSuccess || shareTimedOut) return
+    const id = setInterval(() => {
+      if (Date.now() - sharingSince > shareWait) setShareTimedOut(true)
+      else void refetch()
+    }, sharePoll)
+    return () => clearInterval(id)
+  }, [sharingSince, prefill.isSuccess, shareTimedOut, refetch])
+  const share = () => {
+    telegramPost('web_app_request_phone')
+    setSharingSince(Date.now())
+  }
   const locked = proof !== null && prefill.isSuccess && !dropped
   const phone = locked ? prefill.data.phone : (ownPhone ?? prefill.data?.phone ?? '')
   const setPhone = setOwnPhone
@@ -163,7 +205,7 @@ export function RegisterPage() {
     if (options.isError || terms.isError) return <Alert color="red">{t('errors.unknown')}</Alert>
     const { houses, statuses } = options.data
     if (houses.length === 0 || statuses.length === 0) return <Alert>{t('register.unavailable')}</Alert>
-    if (register.isSuccess) return <Done botUrl={site.data?.botUrl ?? ''} inTelegram={tg !== null && locked} />
+    if (register.isSuccess) return <Done botUrl={site.data?.botUrl ?? ''} inTelegram={tg !== null && locked} joining={joining} />
     const chosen = rows.map((r) => r.premiseId)
     const rowsComplete = rows.every((r, i) => r.premiseId && r.statusId && chosen.indexOf(r.premiseId) === i)
     const complete = phone.trim() && firstName.trim() && lastName.trim() && rowsComplete && consent && (minAge === 0 || age)
@@ -176,7 +218,8 @@ export function RegisterPage() {
       <form onSubmit={onSubmit}>
         <Stack maw={520}>
           <Text c="dimmed">{t('register.intro')}</Text>
-          {expired && <LinkExpired botUrl={site.data?.botUrl ?? ''} inTelegram={tg !== null && token === null} />}
+          {canShare && <SharePhone waiting={sharingSince !== null} onShare={share} />}
+          {expired && !canShare && <LinkExpired botUrl={site.data?.botUrl ?? ''} inTelegram={tg !== null && token === null} />}
           <TextInput label={t('register.phone')} placeholder={t('login.phonePlaceholder')} type="tel" autoComplete="tel"
             value={phone} onChange={(e) => setPhone(e.currentTarget.value)} error={fields.phone}
             readOnly={locked} description={locked ? t('register.phoneConfirmed') : undefined} />

@@ -150,9 +150,11 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	e.updates = updatecheck.New("v0.1.0", "https://github.com/o/r", silent)
 	e.api = httpapi.API{
 		Updates: e.updates,
-		// A Mini App's launch data here is "tg:<telegram id>"; anything else is refused.
+		// A Mini App's launch data here is "tg:<telegram id>", maybe followed by "&<more fields>"; anything else is
+		// refused.
 		MiniApp: func(initData string) (domain.MessengerAccount, error) {
-			id, ok := strings.CutPrefix(initData, "tg:")
+			first, _, _ := strings.Cut(initData, "&")
+			id, ok := strings.CutPrefix(first, "tg:")
 			if !ok {
 				return domain.MessengerAccount{}, errors.New("bad init data")
 			}

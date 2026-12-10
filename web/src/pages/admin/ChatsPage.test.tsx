@@ -155,7 +155,19 @@ describe('ChatsPage', () => {
     mockApi(routes())
     renderApp('/admin/chats')
     const forum = await card('Our yard')
-    expect(within(forum).getByRole('switch')).toHaveAccessibleName(i18n.t('admin.chats.writesHereIn', { title: 'Our yard' }))
+    const [writes, joinForm] = within(forum).getAllByRole('switch')
+    expect(writes).toHaveAccessibleName(i18n.t('admin.chats.writesHereIn', { title: 'Our yard' }))
+    expect(joinForm).toHaveAccessibleName(i18n.t('admin.chats.joinFormIn', { title: 'Our yard' }))
+  })
+
+  it('turns the form for newcomers on (Guard Mode)', async () => {
+    const { calls } = mockApi({ ...routes(), 'POST /admin/chats/2/join-form-on': { body: null } })
+    const { user } = renderApp('/admin/chats')
+    const forum = await card('Our yard')
+    const toggle = within(forum).getByRole('switch', { name: i18n.t('admin.chats.joinFormIn', { title: 'Our yard' }) })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/chats/2/join-form-on')).toHaveLength(1))
   })
 
   it('has no switch on a left chat', async () => {

@@ -78,10 +78,18 @@ The whole path from registration to a tagged member of the group is in
 ### Guard Mode in BotFather {#guard-mode}
 
 BotFather has a **Guard Mode** switch: "allows the bot to gate group joins through a custom mini app
-and approve, reject, or queue each request". Leave it **off**. Homelander does not answer these
-requests yet: a guard bot has to answer each join request within 10 seconds, and a request it does
-not answer is not decided the usual way. Homelander lets residents in with ordinary join requests
-and invite links, which need no BotFather setting.
+and approve, reject, or queue each request". It is optional. With it on and the bot made a group's
+guard in the group's settings, Telegram asks the bot about each join request and waits 10 seconds
+for an answer. Homelander never decides who gets in: it puts every request in the queue for the
+group's admins (and for modules that approve join requests, such as letting active residents in).
+What Guard Mode adds is the **Form for newcomers**: turn it on for the group in **Chats**, and
+someone the community doesn't know who asks to join gets the registration form right in their
+request. They share their number with the bot from the form, apply, and the request then waits for
+the admins together with the application. If they close the form, the request is queued after
+15 minutes anyway.
+
+Without Guard Mode, Homelander lets residents in with ordinary join requests and invite links, which
+need no BotFather setting. Guard Mode is new in Telegram: try it on a test group first.
 
 ## 4. Check that it works
 

@@ -388,6 +388,32 @@ func (s *ChatService) SetMuted(ctx context.Context, id int64, muted bool, a Acto
 	})
 }
 
+// SetJoinForm turns Guard Mode's registration form for strangers who ask to join a chat on or off (#334). It only
+// matters while the community's bot is the chat's guard in Telegram.
+func (s *ChatService) SetJoinForm(ctx context.Context, id int64, on bool, a Actor) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		ch, err := s.R.Chats.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if ch.State == ChatLeft || ch.Kind == ChatKindChannel {
+			return ErrConflict
+		}
+		if ch.JoinForm == on {
+			return nil
+		}
+		ch.JoinForm = on
+		if err := s.R.Chats.Update(ctx, &ch); err != nil {
+			return err
+		}
+		action := ActChatJoinFormOff
+		if on {
+			action = ActChatJoinFormOn
+		}
+		return s.audit(ctx, a, action, ChatTarget(id), nil)
+	})
+}
+
 // Accept lets a new chat receive messages.
 func (s *ChatService) Accept(ctx context.Context, id int64, a Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {

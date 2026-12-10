@@ -44,6 +44,10 @@
     "openBot": "Open the bot",
     "qrHint": "Scan with your phone if you are on a computer",
     "phoneConfirmed": "Confirmed in Telegram",
+    "sharePhoneTelegram": "To apply, share your phone number with the bot first. Telegram will ask you to confirm.",
+    "sharePhone": "Share my number",
+    "sharePhoneWaiting": "Waiting for your number…",
+    "doneJoin": "Your request to join the group waits for its administrators too.",
     "linkExpired": "This link has expired or was already used. Get a new one in the bot, or fill in the form yourself.",
     "linkExpiredTelegram": "The time for this application has run out. Go back to the chat and share your number again: the bot will send a new button.",
     "apartmentPlaceholder": "Start typing the number, e.g. 512",
@@ -553,6 +557,9 @@
       "muted": "Muted",
       "writesHere": "Bot writes here",
       "mutedHint": "The bot sends nothing here: no broadcasts, feed, pages or /rules answers. Moderation still works.",
+      "joinForm": "Form for newcomers",
+      "joinFormIn": "Form for newcomers in {{title}}",
+      "joinFormHint": "Works when the bot is this group's guard in Telegram (Guard Mode). Someone the community doesn't know who asks to join gets the registration form right in their request. Every request still waits for the group's admins.",
       "writesHereIn": "Bot writes to “{{title}}”"
     },
     "labels": {
@@ -2663,6 +2670,8 @@
         "removed": "Bot removed from the chat",
         "moved": "Chat got a new ID",
         "muted": "Chat muted",
+        "join_form_on": "Form for newcomers turned on in a chat",
+        "join_form_off": "Form for newcomers turned off in a chat",
         "unmuted": "Chat unmuted"
       },
       "topic": {

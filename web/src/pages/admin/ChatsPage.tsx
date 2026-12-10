@@ -93,6 +93,11 @@ function ChatCard({ chat, labels, onLabels, onRename }: { chat: Chat; labels: La
         {!left && chat.muted && (
           <Alert color="orange" variant="light" icon={<IconVolumeOff size={16} />} p="xs">{t('admin.chats.mutedHint')}</Alert>
         )}
+        {!left && chat.kind !== 'channel' && (
+          <Switch size="sm" label={t('admin.chats.joinForm')} description={t('admin.chats.joinFormHint')}
+            aria-label={t('admin.chats.joinFormIn', { title: chat.title })} checked={chat.joinForm} disabled={action.isPending}
+            onChange={(e) => action.mutate({ id: chat.id, action: e.currentTarget.checked ? 'join-form-on' : 'join-form-off' })} />
+        )}
         {chat.state !== 'left' && !chat.canSend && chat.botStatus !== 'unknown' && (
           <Alert color="orange" icon={<IconAlertTriangle size={16} />} p="xs">{t('admin.chats.cannotSend')}</Alert>
         )}

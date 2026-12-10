@@ -292,6 +292,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	// Modules may let people into groups: they hear join requests and approve them or send invite links (#328).
 	moduleRuntime.Admitters = map[string]domain.ChatAdmitter{telegram.Type: bot}
 	bot.SetJoinRequests(moduleRuntime)
+	// Guard Mode (#334): join request queries are queued for the admins, strangers first get the registration form.
+	joinGuard := &domain.JoinGuard{R: repos, Queries: bot, PublicURL: cfg.PublicURL.String(), Log: log}
+	bot.SetJoinGuard(joinGuard)
 	polls.BotURL = bot.BotURL
 	bot.HandleButtons("poll:", polls, "bot.busy.vote")
 	bot.HandleStart("poll_", polls)
@@ -416,6 +419,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
 		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data}, Events: extEvents,
+		JoinGuard: joinGuard,
 		MiniApp: func(initData string) (domain.MessengerAccount, error) {
 			id, err := telegram.VerifyInitData(cfg.TelegramBotToken, initData, now(), telegram.InitDataMaxAge)
 			return domain.MessengerAccount{Type: telegram.Type, ExternalID: id}, err
