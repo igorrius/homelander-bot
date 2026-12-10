@@ -21,6 +21,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/bus"
 	"github.com/igorrius/homelander-bot/internal/modrt"
 	"github.com/igorrius/homelander-bot/internal/obs"
+	"github.com/igorrius/homelander-bot/internal/ratelimit"
 	"github.com/igorrius/homelander-bot/internal/storage"
 )
 
@@ -88,6 +89,10 @@ type ModuleRuntime struct {
 	// privateRate counts msg.send_premise calls per module and hour.
 	privateRate modulePrivateRate
 	cooldowns   actionCooldowns
+	actionFails actionFailures
+	// actionLimits are the core-wide limits of action calls (#239).
+	actionLimits *ratelimit.Limiter
+	actionOnce   sync.Once
 }
 
 // moduleSlot is a module's loaded instance and the run it serves now.

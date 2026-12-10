@@ -13,6 +13,8 @@ export interface InstalledModule {
   shadow: boolean
   /** Who gets its shadow-mode messages: the chats and people carrying these labels; empty, every admin privately. */
   shadowLabels: number[]
+  /** Actions an admin switched off; "*" all of them. */
+  actionsOff?: string[]
   failures: number
   pausedAt: string | null
   pauseReason: string
@@ -50,6 +52,30 @@ export interface ModuleManifest {
   data: { own?: string[]; read?: string[] }
   http?: string[]
   settings: { fields?: SettingField[] }
+  /** What it offers residents in the bot and the cabinet, each guarded by an access setting. */
+  actions?: ModuleAction[]
+  /** A data key it keeps its current state in, shown next to its actions. */
+  status?: string
+}
+
+/** An action a module offers residents. */
+export interface ModuleAction {
+  name: string
+  label: Record<string, string>
+  description?: Record<string, string>
+  /** The key of the access setting naming who may use it. */
+  access: string
+  confirm?: boolean
+  cooldown_s?: number
+}
+
+/** A call of a module action, newest first: who, which, from where and how it went. */
+export interface ActionCall {
+  at: string
+  user: { id: number; name: string } | null
+  action: string
+  surface: 'bot' | 'cabinet' | string
+  result: string
 }
 
 export interface ModuleVersion {
@@ -76,6 +102,8 @@ export interface InstalledModuleView {
   metrics: boolean
   /** Schedule events an admin can run now, with their cron expressions. */
   schedules?: { event: string; cron: string }[]
+  /** The last calls of its actions (only for a module with actions). */
+  activity?: ActionCall[]
 }
 
 export interface ModuleLogLine {
@@ -195,7 +223,7 @@ function useModuleChange<In>(code: string, path: string, method: string) {
 
 /** Turns a module on or off, switches shadow mode, chooses who gets its shadow-mode messages or resumes a paused module. */
 export const useSetInstalledModule = (code: string) =>
-  useModuleChange<{ enabled?: boolean; shadow?: boolean; shadowLabels?: number[]; resume?: boolean }>(code, '', 'PUT')
+  useModuleChange<{ enabled?: boolean; shadow?: boolean; shadowLabels?: number[]; actionsOff?: string[]; resume?: boolean }>(code, '', 'PUT')
 
 /** Saves settings; a secret left empty keeps its saved value. */
 export const useSaveModuleSettings = (code: string) => useModuleChange<{ settings: Record<string, unknown> }>(code, '/settings', 'PUT')

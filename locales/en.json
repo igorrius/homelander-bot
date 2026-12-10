@@ -136,6 +136,7 @@
       "shadowTag": "🏷 The member {{.Name}} would get the tag «{{.Tag}}».",
       "shadowPremise": "🕶 Shadow mode of the module «{{.Module}}». This would go privately to the residents of {{.Place}}:",
       "shadowReply": "🕶 Shadow mode of the module «{{.Module}}». This would go privately to the person who pressed its button:",
+      "actionFailing": "⚠️ The action «{{.Action}}» of the module «{{.Module}}» has failed {{.Failures}} times in a row (last: {{.Error}}). You can switch it off on the module's page in the admin panel.",
       "pressed": "Got it"
     }
   },

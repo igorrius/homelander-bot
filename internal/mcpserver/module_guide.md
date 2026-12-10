@@ -104,6 +104,10 @@ Walk the admin through these steps. Do not skip the plan.
   never sees a call from anyone else. `confirm` asks "Are you sure?" first; `cooldown_s` (≤ 86400) is how
   long one person waits before calling it again. A press gives the module an `action:<name>` event (see
   Events) it answers at once. A new action is a new permission the admin approves.
+  Every call is in the audit log, refusals too. Beyond `cooldown_s`, the core lets one person make 20 calls a
+  minute and an action take 60 a minute from everybody (the resident sees "too many calls, try later"); the
+  admin can switch any action, or all of them, off without turning the module off; five failures in a row
+  tell the admins. So an action that drives something physical needs no limits of its own.
 - `status`: a key it owns (`gates.status`) whose value, a string or `{"text": …}`, the bot and the cabinet
   show next to its actions as the current state ("Barrier: closed"). Keep it current with `data.set`.
 - `http`: host names it may call with `http.fetch` and `http.send`, exactly (`api.example.org`), at most 20;

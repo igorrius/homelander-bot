@@ -61,7 +61,8 @@ type ModuleActionResult struct {
 	Text string `json:"text"`
 	// State is a short state the surfaces may show next to the actions ("closed").
 	State string `json:"state,omitempty"`
-	// Error is the core's reason when the module did not answer: forbidden, cooldown, unavailable, timeout, failed.
+	// Error is the core's reason when the module did not answer: cooldown, limited (the core's limits), timeout or
+	// failed.
 	Error string `json:"error,omitempty"`
 	// Wait is how many seconds are left of the cooldown, with Error "cooldown".
 	Wait int `json:"wait,omitempty"`
@@ -142,6 +143,9 @@ func (r *ModuleRuntime) ActionsFor(ctx context.Context, userID int64) ([]ModuleA
 			return nil, err
 		}
 		for _, a := range m.Manifest.Actions {
+			if m.ActionOff(a.Name) {
+				continue
+			}
 			labels := m.AccessLabels(a.Access)
 			if !slices.ContainsFunc(have, func(id int64) bool { return slices.Contains(labels, id) }) {
 				continue
@@ -218,9 +222,10 @@ func (c *actionCooldowns) wait(key string, now time.Time, cool time.Duration) ti
 }
 
 // RunAction calls a module's action for a person, from a surface, and returns what they see. The core checks that the
-// module runs, declares the action and that the person may use it before the module runs; then the module answers
-// within its time limit. ErrActionForbidden and ErrActionUnavailable say why not; a module that fails or does not
-// answer gives a result with Error "failed" or "timeout" (and a line in its log), never an error.
+// module runs, declares the action, has not been switched off and that the person may use it before the module runs,
+// then applies the action's cooldown and the core's limits; then the module answers within its time limit.
+// ErrActionForbidden and ErrActionUnavailable say why not; a module that fails or does not answer gives a result with
+// Error "failed" or "timeout" (and a line in its log), never an error. Every call is in the audit log (#239).
 func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID int64, surface string) (ModuleActionResult, error) {
 	m, err := r.R.InstalledModules.Get(ctx, code)
 	if errors.Is(err, ErrNotFound) {
@@ -233,18 +238,30 @@ func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID
 	if !ok || !m.Running() {
 		return ModuleActionResult{}, ErrActionUnavailable
 	}
+	refuse := func(result string, err error, res ModuleActionResult) (ModuleActionResult, error) {
+		if aerr := r.auditAction(ctx, code, name, userID, surface, result); aerr != nil {
+			return ModuleActionResult{}, aerr
+		}
+		return res, err
+	}
 	allowed, err := HasAccess(ctx, r.R, userID, m.AccessLabels(a.Access))
 	if err != nil {
 		return ModuleActionResult{}, err
 	}
 	if !allowed {
-		return ModuleActionResult{}, ErrActionForbidden
+		return refuse(ActionResultForbidden, ErrActionForbidden, ModuleActionResult{})
+	}
+	if m.ActionOff(name) {
+		return refuse(ActionResultOff, ErrActionUnavailable, ModuleActionResult{})
 	}
 	if a.CooldownS > 0 {
 		key := code + "/" + name + "/" + strconv.FormatInt(userID, 10)
 		if w := r.cooldowns.wait(key, r.Now(), time.Duration(a.CooldownS)*time.Second); w > 0 {
-			return ModuleActionResult{Error: "cooldown", Wait: int((w + time.Second - 1) / time.Second)}, nil
+			return refuse(ActionResultCooldown, nil, ModuleActionResult{Error: "cooldown", Wait: int((w + time.Second - 1) / time.Second)})
 		}
+	}
+	if r.actionLimited(code, name, userID) {
+		return refuse(ActionResultLimited, nil, ModuleActionResult{Error: "limited"})
 	}
 	payload := map[string]any{"action": name, "user": userID, "surface": surface, "request": newRunID()}
 	if m.Manifest.Stock.Read {
@@ -252,7 +269,20 @@ func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID
 			return ModuleActionResult{}, err
 		}
 	}
-	return r.runAction(ctx, m, ModuleEventAction+name, payload)
+	res, err := r.runAction(ctx, m, ModuleEventAction+name, payload)
+	if err != nil {
+		return res, err
+	}
+	result := res.Error
+	switch {
+	case result != "":
+	case res.OK:
+		result = "ok"
+	default:
+		result = "not_ok"
+	}
+	r.actionOutcome(ctx, m, name, result)
+	return refuse(result, nil, res)
 }
 
 // runAction runs an action event at once, outside the queue, and reads the module's answer.

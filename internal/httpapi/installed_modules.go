@@ -65,6 +65,7 @@ type installedDTO struct {
 	Enabled     bool              `json:"enabled"`
 	Shadow      bool              `json:"shadow"`
 	ShadowTo    []int64           `json:"shadowLabels"`
+	ActionsOff  []string          `json:"actionsOff"`
 	Failures    int               `json:"failures"`
 	PausedAt    *time.Time        `json:"pausedAt"`
 	PauseReason string            `json:"pauseReason"`
@@ -79,8 +80,34 @@ func (n *namer) toInstalled(r *http.Request, m domain.InstalledModule) installed
 		desc = map[string]string{}
 	}
 	return installedDTO{Code: m.Code, Version: m.Version, Name: m.Manifest.Name, Description: desc, Enabled: m.Enabled,
-		Shadow: m.Shadow, ShadowTo: shadowLabels(m.ShadowLabels), Failures: m.Failures, PausedAt: m.PausedAt, PauseReason: m.PauseReason,
+		Shadow: m.Shadow, ShadowTo: shadowLabels(m.ShadowLabels), ActionsOff: orEmptyStrings(m.ActionsOff), Failures: m.Failures, PausedAt: m.PausedAt, PauseReason: m.PauseReason,
 		InstalledBy: n.ref(r.Context(), m.InstalledBy), InstalledAt: m.InstalledAt, UpdatedAt: m.UpdatedAt}
+}
+
+// actionCallDTO is a call of one of the module's actions, as the module page's Activity shows it.
+type actionCallDTO struct {
+	At      time.Time `json:"at"`
+	User    *userRef  `json:"user"`
+	Action  string    `json:"action"`
+	Surface string    `json:"surface"`
+	Result  string    `json:"result"`
+}
+
+// moduleActivity is the last calls of a module's actions, newest first.
+func (h handlerCtx) moduleActivity(r *http.Request, n *namer, code string) ([]actionCallDTO, error) {
+	ctx := r.Context()
+	entries, _, err := h.api.Users.AuditLog(ctx, domain.AuditFilter{Target: domain.ModuleTarget(code), Actions: []string{domain.ActModuleAction},
+		Limit: 50})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]actionCallDTO, 0, len(entries))
+	for _, e := range entries {
+		str := func(k string) string { s, _ := e.Details[k].(string); return s }
+		out = append(out, actionCallDTO{At: e.At, User: n.ref(ctx, e.ActorUserID), Action: str("action"), Surface: str("surface"),
+			Result: str("result")})
+	}
+	return out, nil
 }
 
 // shadowLabels is never null in JSON.
@@ -275,19 +302,27 @@ func (h handlerCtx) writeInstalled(w http.ResponseWriter, r *http.Request, code 
 			schedules = append(schedules, map[string]string{"event": e, "cron": expr})
 		}
 	}
+	activity := []actionCallDTO{}
+	if len(m.Manifest.Actions) > 0 {
+		if activity, err = h.moduleActivity(r, n, code); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"module": n.toInstalled(r, m), "manifest": m.Manifest,
 		"settings": settings, "secretsSet": secrets, "versions": vs, "data": data, "schedules": schedules,
-		"metrics": h.api.Health != nil})
+		"metrics": h.api.Health != nil, "activity": activity})
 }
 
 func (h handlerCtx) setInstalled(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Enabled      *bool    `json:"enabled"`
-		Shadow       *bool    `json:"shadow"`
-		ShadowLabels *[]int64 `json:"shadowLabels"`
-		Resume       bool     `json:"resume"`
+		Enabled      *bool     `json:"enabled"`
+		Shadow       *bool     `json:"shadow"`
+		ShadowLabels *[]int64  `json:"shadowLabels"`
+		ActionsOff   *[]string `json:"actionsOff"`
+		Resume       bool      `json:"resume"`
 	}
-	if err := decode(r, &in); err != nil || (in.Enabled == nil && in.Shadow == nil && in.ShadowLabels == nil && !in.Resume) {
+	if err := decode(r, &in); err != nil || (in.Enabled == nil && in.Shadow == nil && in.ShadowLabels == nil && in.ActionsOff == nil && !in.Resume) {
 		h.fail(w, errBadRequest)
 		return
 	}
@@ -306,6 +341,12 @@ func (h handlerCtx) setInstalled(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.ShadowLabels != nil {
 		if _, err := h.api.Runtime.SetShadowLabels(ctx, code, *in.ShadowLabels, a); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
+	if in.ActionsOff != nil {
+		if _, err := h.api.Runtime.SetActionsOff(ctx, code, *in.ActionsOff, a); err != nil {
 			h.fail(w, err)
 			return
 		}

@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 )
 
@@ -30,6 +31,13 @@ type InstalledModule struct {
 	// chats, topics and people carrying these labels instead of every admin:
 	// admins have different duties and not all of them test every module.
 	ShadowLabels []int64
+	// ActionsOff are the actions an admin switched off (#239); "*" switches off all of them.
+	ActionsOff []string
+}
+
+// ActionOff reports whether an admin switched the action off, alone or with all the module's actions.
+func (m InstalledModule) ActionOff(name string) bool {
+	return slices.Contains(m.ActionsOff, "*") || slices.Contains(m.ActionsOff, name)
 }
 
 // ModuleVersion is a version of a module that was installed; an admin can
