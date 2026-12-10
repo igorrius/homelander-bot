@@ -2,47 +2,23 @@ import { Alert, Button, Card, Group, Modal, Stack, Text, Title } from '@mantine/
 import { IconClick } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
-import type { ApiError } from '../../api/client'
 import { pickText } from '../../api/installedModules'
-import { type ActionResult, type MyAction, useMyActions, useRunAction } from '../../api/moduleActions'
-
-type Outcome = { color: string; text: string }
-
-/** What a call came to, in words: the module's answer or the core's reason. */
-function outcome(t: TFunction, label: string, res?: ActionResult, err?: ApiError | null): Outcome | null {
-  if (err) {
-    if (err.code === 'action_forbidden') return { color: 'gray', text: t('cabinet.actions.noAccess') }
-    if (err.code === 'action_unavailable') return { color: 'gray', text: t('cabinet.actions.gone') }
-    return { color: 'red', text: t('cabinet.actions.failed', { action: label }) }
-  }
-  if (!res) return null
-  switch (res.error) {
-    case 'cooldown':
-      return { color: 'yellow', text: t('cabinet.actions.cooldown', { action: label, count: res.wait ?? 0 }) }
-    case 'limited':
-      return { color: 'yellow', text: t('cabinet.actions.limited') }
-    case 'failed':
-    case 'timeout':
-      return { color: 'red', text: t('cabinet.actions.failed', { action: label }) }
-  }
-  const text = res.text || t('cabinet.actions.done')
-  return res.ok ? { color: 'teal', text: `${label}: ${text}` } : { color: 'orange', text: `${label}: ${text}` }
-}
+import { type MyAction, useMyActions, useRunAction } from '../../api/moduleActions'
+import { type ActionOutcome, actionOutcome } from '../../cabinet/actionOutcome'
 
 /** One module's widget: its name, current state, a button per action and the last call's result. */
 function ModuleWidget({ code, actions }: { code: string; actions: MyAction[] }) {
   const { t, i18n } = useTranslation()
   const run = useRunAction()
   const [asking, setAsking] = useState<MyAction | null>(null)
-  const [last, setLast] = useState<Outcome | null>(null)
+  const [last, setLast] = useState<ActionOutcome | null>(null)
   const label = (a: MyAction) => pickText(a.label, i18n.language) || a.name
   const call = (a: MyAction) => {
     setAsking(null)
     setLast(null)
     run.mutate({ module: code, name: a.name }, {
-      onSuccess: (res) => setLast(outcome(t, label(a), res)),
-      onError: (err) => setLast(outcome(t, label(a), undefined, err)),
+      onSuccess: (res) => setLast(actionOutcome(t, label(a), res)),
+      onError: (err) => setLast(actionOutcome(t, label(a), undefined, err)),
     })
   }
   const first = actions[0]

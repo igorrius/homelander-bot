@@ -25,7 +25,8 @@ func TestAdminRoutesRequireAdmin(t *testing.T) {
 		{"POST", "/api/v1/admin/houses/1/premises/apply"}, {"DELETE", "/api/v1/admin/premises/1"},
 		{"GET", "/api/v1/admin/statuses"}, {"POST", "/api/v1/admin/statuses"}, {"PATCH", "/api/v1/admin/statuses/1"},
 		{"GET", "/api/v1/admin/site"}, {"PUT", "/api/v1/admin/site"},
-		{"POST", "/api/v1/admin/site/icon"}, {"DELETE", "/api/v1/admin/site/icon"}, {"GET", "/api/v1/admin/audit"},
+		{"POST", "/api/v1/admin/site/icon"}, {"DELETE", "/api/v1/admin/site/icon"}, {"PUT", "/api/v1/admin/site/menu"},
+		{"GET", "/api/v1/admin/audit"},
 		{"GET", "/api/v1/admin/proposals"}, {"GET", "/api/v1/admin/proposals/1"}, {"POST", "/api/v1/admin/proposals/1/apply"},
 		{"POST", "/api/v1/admin/proposals/1/reject"},
 		{"GET", "/api/v1/admin/languages"}, {"POST", "/api/v1/admin/languages"}, {"GET", "/api/v1/admin/languages/pl/file"},
@@ -389,6 +390,44 @@ func TestSiteHomeItemsAPI(t *testing.T) {
 	}
 	if !strings.Contains(e.do("GET", "/api/v1/site", nil, "", "").Body.String(), `"homeItems":[{"key":"contacts"`) {
 		t.Fatal("refused save changed the items")
+	}
+}
+
+func TestSiteMobileMenuAPI(t *testing.T) {
+	e, tok := adminEnv(t)
+	// The default: the cabinet in the middle, the system's order.
+	if !strings.Contains(e.do("GET", "/api/v1/site", nil, "", "").Body.String(), `"mobileMenu":{"center":"cabinet","order":[]}`) {
+		t.Fatal("default menu missing")
+	}
+	r := e.do("PUT", "/api/v1/admin/site/menu", map[string]any{"center": "site", "order": []string{"cabinet", "feed", "polls"}}, tok, "")
+	if r.Code != 200 {
+		t.Fatalf("save = %d %s", r.Code, r.Body)
+	}
+	want := `"mobileMenu":{"center":"site","order":["cabinet","feed","polls"]}`
+	for _, got := range []resp{r, e.do("GET", "/api/v1/site", nil, "", "")} {
+		if !strings.Contains(got.Body.String(), want) {
+			t.Fatalf("body = %s", got.Body)
+		}
+	}
+	// A module's resident action may sit in the middle.
+	if r := e.do("PUT", "/api/v1/admin/site/menu", map[string]any{"center": "action:gate:open", "order": []string{}}, tok, ""); r.Code != 200 {
+		t.Fatalf("action center = %d %s", r.Code, r.Body)
+	}
+	for _, c := range []struct {
+		body  map[string]any
+		field string
+		code  string
+	}{
+		{map[string]any{"center": "Bad Item"}, "center", "invalid"},
+		{map[string]any{"center": "site", "order": []string{"feed", "feed"}}, "order", "duplicate"},
+		{map[string]any{"center": "site", "order": []string{"action:gate:open"}}, "order", "invalid"},
+	} {
+		if r := e.do("PUT", "/api/v1/admin/site/menu", c.body, tok, ""); r.Code != 422 || fieldOf(r, c.field) != c.code {
+			t.Errorf("%v = %d %s", c.body, r.Code, r.Body)
+		}
+	}
+	if !strings.Contains(e.do("GET", "/api/v1/site", nil, "", "").Body.String(), `"mobileMenu":{"center":"action:gate:open","order":[]}`) {
+		t.Fatal("refused saves changed the menu")
 	}
 }
 
