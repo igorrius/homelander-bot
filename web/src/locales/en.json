@@ -237,6 +237,8 @@
       "noLabels": "No labels",
       "editLabels": "Edit labels",
       "labelsHint": "Messages sent to these labels come to this person in the bot.",
+      "grants": "May use",
+      "grantsInactive": "Only once the person is active: until then these labels give no access.",
       "premise": "Premise",
       "consents": {
         "title": "Data processing consents",
@@ -576,6 +578,8 @@
       "nameManaged": "Named after its residency status",
       "byStatusOnPerson": "Given by residency status",
       "people": "People: {{count}}",
+      "grantsHint": "The people with this label may use this module function. Chats carrying it grant nothing. Taking the label off a person takes the right away at once.",
+      "deleteGrants": "These people will lose access to: {{grants}}.",
       "peopleReachable": "Get messages now (active, bot linked): {{count}}"
     },
     "notifications": {
@@ -2222,6 +2226,7 @@
       }
     },
     "installed": {
+      "accessHint": "The people carrying these labels may use it; chats with them grant nothing. A residency status's own label means everyone with that status. Nobody chosen: nobody may.",
       "title": "Modules built by AI agents",
       "description": "Modules an AI agent built and an admin installed. Each runs on its own in a sandbox, reacts to its events and writes only its own data.",
       "versionLine": "Version {{version}} · {{date}}",

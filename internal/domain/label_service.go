@@ -43,6 +43,8 @@ type LabelView struct {
 	Targets            []LabelTarget
 	Users              []LabelUser // one per user target, in Targets order
 	UsedByApplications bool
+	// Grants are the module access fields naming the label: its people may use what they guard (#235).
+	Grants []AccessGrant
 }
 
 // LabelUser is a user a label hangs on; Reachable when messages sent to the
@@ -89,9 +91,14 @@ func (s *LabelService) List(ctx context.Context) ([]LabelView, error) {
 	if err != nil {
 		return nil, err
 	}
+	grants, err := AccessGrants(ctx, s.R)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]LabelView, 0, len(labels))
 	for _, l := range labels {
-		v := LabelView{Label: l, UsedByApplications: n.ApplicationsLabelID != nil && *n.ApplicationsLabelID == l.ID}
+		v := LabelView{Label: l, UsedByApplications: n.ApplicationsLabelID != nil && *n.ApplicationsLabelID == l.ID,
+			Grants: grantsOf(grants, l.ID)}
 		if v.Targets, err = s.R.Labels.Targets(ctx, l.ID); err != nil {
 			return nil, err
 		}
@@ -245,16 +252,30 @@ func (s *LabelService) SetLabels(ctx context.Context, t LabelTarget, labelIDs []
 		if err := s.R.Labels.SetLabelsOf(ctx, t, want); err != nil {
 			return err
 		}
+		var grants []AccessGrant
+		if t.Type == TargetUser {
+			if grants, err = AccessGrants(ctx, s.R); err != nil {
+				return err
+			}
+		}
+		// On a person, a label that grants access is an access change: the entry names what it grants (#235).
+		details := func(id int64) map[string]any {
+			d := map[string]any{"labelId": id}
+			if g := grantsOf(grants, id); len(g) > 0 {
+				d["grants"] = grantNames(g)
+			}
+			return d
+		}
 		for _, id := range want {
 			if !slices.Contains(had, id) {
-				if err := s.audit(ctx, a, ActLabelBound, t.auditTarget(), map[string]any{"labelId": id}); err != nil {
+				if err := s.audit(ctx, a, ActLabelBound, t.auditTarget(), details(id)); err != nil {
 					return err
 				}
 			}
 		}
 		for _, id := range had {
 			if !slices.Contains(want, id) {
-				if err := s.audit(ctx, a, ActLabelUnbound, t.auditTarget(), map[string]any{"labelId": id}); err != nil {
+				if err := s.audit(ctx, a, ActLabelUnbound, t.auditTarget(), details(id)); err != nil {
 					return err
 				}
 			}

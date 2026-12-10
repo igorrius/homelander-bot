@@ -135,6 +135,7 @@ filled in. Each field: `key` (`[a-z][a-z0-9_]*`), `type`, `label` (by language),
 | `destination` | `"chat:<id>"` or `"chat:<id>:<topic>"`: a chat, or a forum topic of one, by Homelander's ids | the admin picks it from the accepted chats |
 | `label` | a label's id: `msg.send` may post to the chats, topics and people carrying it | the admin picks it from the labels |
 | `labels` | a list of label ids: `msg.send` posts to all of them at once, each chat, topic and person once | the admin picks any number of labels; prefer it to `label` when a message may go to several places (a channel and a group) |
+| `access` | a list of label ids: the people carrying any of them (active ones only) may use what the field guards, such as the module's resident actions. Chats carrying them grant nothing; a residency status's own label (`status_id` in `label_list`) means everyone with that status | the admin picks the labels in the panel; nobody chosen means nobody may. An agent never sets it |
 | `house`, `entrance` | an id | |
 | `data_key` | a data key | |
 
