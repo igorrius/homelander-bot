@@ -636,7 +636,7 @@ func (s *DataService) Public(ctx context.Context, ip string) ([]DataView, error)
 // CanReadResidents reports whether u reads residents-level data: an active
 // resident or an active admin.
 func CanReadResidents(u User) bool {
-	return u.Status == StatusActive && (u.IsResident || u.IsAdmin)
+	return u.Status == StatusActive && (u.IsResident || u.Staff())
 }
 
 // ForUser returns the items u may read outside the admin panel: public and,

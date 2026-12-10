@@ -38,6 +38,8 @@ export interface Me {
   lastName: string
   locale: string
   isAdmin: boolean
+  /** Runs the day-to-day work in the admin panel, not the system (never with isAdmin). */
+  isOperator?: boolean
   isResident: boolean
   residencies: Residency[]
 }

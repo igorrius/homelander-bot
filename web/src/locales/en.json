@@ -84,6 +84,22 @@
     "linkStay": "Stay"
   },
   "admin": {
+    "roles": {
+      "label": "Role in the admin panel",
+      "none": "No role",
+      "operator": "Operator",
+      "admin": "Admin",
+      "hint": {
+        "none": "Can't open the admin panel.",
+        "operator": "Day-to-day work: residents, property checks, chats, news, polls, penalties, projects, cars. No system settings.",
+        "admin": "Everything, including roles, modules, AI agents, service accounts, the site and backups."
+      },
+      "lockedForOperator": "Only an admin can change the accounts of admins and operators.",
+      "adminOnly": {
+        "title": "For admins only",
+        "text": "This section manages the system, so only admins open it. Ask an admin if you need a change here."
+      }
+    },
     "title": "Admin panel",
     "menu": "Menu",
     "residentPage": "Resident page",
@@ -136,6 +152,7 @@
       "house": "House",
       "status": "Status",
       "isAdmin": "Admin",
+      "role": "Role",
       "isResident": "Resident",
       "flags": "Roles",
       "telegram": "Telegram",
@@ -2645,6 +2662,8 @@
         "enabled": "Enabled",
         "admin_granted": "Admin rights granted",
         "admin_revoked": "Admin rights revoked",
+        "operator_granted": "Operator role granted",
+        "operator_revoked": "Operator role revoked",
         "resident_set": "Marked as resident",
         "resident_unset": "No longer a resident",
         "activated": "Activated on approval",

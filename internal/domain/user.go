@@ -29,13 +29,16 @@ const (
 
 // User is a person known to the system.
 type User struct {
-	ID          int64
-	Phone       string // E.164
-	FirstName   string
-	LastName    string
-	Locale      string
-	IsResident  bool
-	IsAdmin     bool
+	ID         int64
+	Phone      string // E.164
+	FirstName  string
+	LastName   string
+	Locale     string
+	IsResident bool
+	IsAdmin    bool
+	// IsOperator: runs the day-to-day work (residents, penalties, chats, news,
+	// polls) but not the system; never together with IsAdmin. See Staff.
+	IsOperator  bool
 	IsMCP       bool // effective only with IsAdmin on an active user, see MCPEnabled
 	Status      UserStatus
 	Source      UserSource
@@ -63,6 +66,9 @@ type UserFilter struct {
 	HouseID    *int64
 	Status     *UserStatus
 	IsAdmin    *bool
+	IsOperator *bool
+	// Staff keeps admins and operators only.
+	Staff      bool
 	IsResident *bool
 	// NewestFirst orders by creation time, newest first, instead of by name.
 	NewestFirst bool
@@ -88,6 +94,30 @@ type ChannelRepo interface {
 	GetByExternal(ctx context.Context, typ, externalID string) (Channel, error)
 	Delete(ctx context.Context, id int64) error
 }
+
+// Staff reports whether the user works in the admin panel: an admin or an operator.
+// Operators reach only the day-to-day sections; the system stays with admins.
+func (u User) Staff() bool { return u.IsAdmin || u.IsOperator }
+
+// ActiveStaff is Staff for an active user.
+func (u User) ActiveStaff() bool { return u.Status == StatusActive && u.Staff() }
+
+// Role is "admin", "operator" or "" for everyone else.
+func (u User) Role() string {
+	switch {
+	case u.IsAdmin:
+		return RoleAdmin
+	case u.IsOperator:
+		return RoleOperator
+	}
+	return ""
+}
+
+// Panel roles.
+const (
+	RoleAdmin    = "admin"
+	RoleOperator = "operator"
+)
 
 // MCPEnabled reports whether the user may act through an MCP agent: active,
 // Admin and MCP all on.

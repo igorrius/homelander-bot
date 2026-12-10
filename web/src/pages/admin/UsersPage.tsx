@@ -30,7 +30,8 @@ export function UsersPage() {
     q: params.get('q') || undefined,
     houseId: numParam(params.get('houseId')),
     status: (userStatuses as string[]).includes(params.get('status') ?? '') ? (params.get('status') as UserStatus) : undefined,
-    isAdmin: boolParam(params.get('isAdmin')),
+    isAdmin: params.get('role') === 'admin' ? true : boolParam(params.get('isAdmin')),
+    isOperator: params.get('role') === 'operator' ? true : undefined,
     isResident: boolParam(params.get('isResident')),
     page: numParam(params.get('page')) ?? 1,
     pageSize,
@@ -97,8 +98,9 @@ export function UsersPage() {
           w={260} />
         <Select label={t('admin.users.house')} placeholder={t('common.any')} clearable value={params.get('houseId')}
           data={(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name }))} onChange={(v) => setParam('houseId', v)} w={180} />
-        <Select label={t('admin.users.isAdmin')} placeholder={t('common.any')} clearable value={params.get('isAdmin')}
-          data={yesNo} onChange={(v) => setParam('isAdmin', v)} w={130} />
+        <Select label={t('admin.users.role')} placeholder={t('common.any')} clearable value={params.get('role')}
+          data={[{ value: 'admin', label: t('admin.roles.admin') }, { value: 'operator', label: t('admin.roles.operator') }]}
+          onChange={(v) => setParam('role', v)} w={160} />
         <Select label={t('admin.users.isResident')} placeholder={t('common.any')} clearable value={params.get('isResident')}
           data={yesNo} onChange={(v) => setParam('isResident', v)} w={130} />
       </Group>
@@ -140,6 +142,7 @@ export function UsersPage() {
                     <Group gap={4}>
                       {u.isResident && <Badge variant="light">{t('admin.user.isResident')}</Badge>}
                       {u.isAdmin && <Badge variant="light" color="grape">{t('admin.user.isAdmin')}</Badge>}
+                      {u.isOperator && <Badge variant="light" color="blue">{t('admin.roles.operator')}</Badge>}
                       {u.isAdmin && u.isMcp && u.status === 'active' && <Badge variant="light" color="teal">{t('admin.user.isMcp')}</Badge>}
                     </Group>
                   </Table.Td>

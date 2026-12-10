@@ -111,7 +111,7 @@ func (s *ReportCards) subject(ctx context.Context, kind ReportKind, id int64, pi
 		if err := s.Polls.Modules.Require(ctx, PollsCode); err != nil {
 			return sub, err
 		}
-		if !u.IsAdmin || u.Status != StatusActive {
+		if !u.Staff() || u.Status != StatusActive {
 			return sub, ErrForbidden
 		}
 		p, err := s.R.Polls.Get(ctx, id)
@@ -138,7 +138,7 @@ func (s *ReportCards) subject(ctx context.Context, kind ReportKind, id int64, pi
 		if s.Questionnaires == nil {
 			return sub, ErrNotFound
 		}
-		if !u.IsAdmin || u.Status != StatusActive {
+		if !u.Staff() || u.Status != StatusActive {
 			return sub, ErrForbidden
 		}
 		q, err := s.Questionnaires.Get(ctx, id)
@@ -153,7 +153,7 @@ func (s *ReportCards) subject(ctx context.Context, kind ReportKind, id int64, pi
 		}
 		sub.quest, sub.labels, sub.title = q, q.LabelIDs, q.Title
 	case ReportRegister, ReportCoverage:
-		if !u.IsAdmin || u.Status != StatusActive {
+		if !u.Staff() || u.Status != StatusActive {
 			return sub, ErrForbidden
 		}
 		if id != 0 {

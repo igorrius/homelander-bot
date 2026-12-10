@@ -10,6 +10,7 @@ import { EmptyState } from '../../../components/EmptyState'
 import { CollectedBar, ProjectProgress, ProjectStatusBadge } from '../../../components/ProjectParts'
 import { errorText } from '../../../lib/errors'
 import { permWords } from '../../../lib/projects'
+import { isStaff } from '../../../lib/roles'
 import { NotFoundPage } from '../../NotFoundPage'
 import { QueueList } from '../../../components/projects/ContributionsBlock'
 
@@ -84,7 +85,7 @@ export function ProjectsPage() {
   const waiting = queue.data?.items.length ?? 0
   // A team member who is neither a resident nor an admin sees only the projects of their teams (an admin counts as a
   // resident here: they manage in the admin panel).
-  const onlyMine = me.data ? !me.data.isResident && !me.data.isAdmin : false
+  const onlyMine = me.data ? !me.data.isResident && !isStaff(me.data) : false
   const raw = params.get('tab')
   const tab: CabinetTab | 'queue' = raw === 'finished' || (raw === 'mine' && managesAny) || (raw === 'queue' && canConfirm) ? raw : 'active'
   return (

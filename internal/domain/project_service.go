@@ -491,7 +491,7 @@ func (s *ProjectService) Create(ctx context.Context, in ProjectInput, u User, a 
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return Project{}, err
 	}
-	if !u.IsAdmin {
+	if !u.Staff() {
 		return Project{}, ErrForbidden
 	}
 	now := s.Now()
@@ -694,7 +694,7 @@ func (s *ProjectService) List(ctx context.Context, tab string, u User, limit, of
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return nil, 0, err
 	}
-	if !u.IsResident && !u.IsAdmin {
+	if !u.IsResident && !u.Staff() {
 		return nil, 0, ErrResidentsOnly
 	}
 	yes := true
@@ -727,7 +727,7 @@ func (s *ProjectService) AdminList(ctx context.Context, tab string, u User, limi
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return nil, 0, err
 	}
-	if !u.IsAdmin {
+	if !u.Staff() {
 		return nil, 0, ErrForbidden
 	}
 	f := ProjectFilter{Limit: limit, Offset: offset}
@@ -776,7 +776,7 @@ func (s *ProjectService) ManagesAny(ctx context.Context, u User) (bool, error) {
 	if u.Status != StatusActive {
 		return false, nil
 	}
-	if u.IsAdmin {
+	if u.Staff() {
 		return true, nil
 	}
 	teams, err := s.R.Projects.TeamOf(ctx, u.ID)

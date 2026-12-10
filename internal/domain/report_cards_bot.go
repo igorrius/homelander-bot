@@ -107,7 +107,7 @@ func (s *ReportCards) botLevel(ctx context.Context, kind ReportKind, id int64, u
 			return sub, "", ErrNotFound
 		}
 		sub.poll, sub.title = p, p.Question
-		if u.IsAdmin {
+		if u.Staff() {
 			return sub, ReportClosed, nil
 		}
 		ok, err := s.Polls.InReportScope(ctx, p, u)
