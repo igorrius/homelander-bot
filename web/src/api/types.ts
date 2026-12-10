@@ -320,8 +320,6 @@ export interface Summary {
   rejectedUsers: number
   /** Chats the bot is in that no admin has accepted yet. */
   newChats?: number
-  /** Numbers on the resident list nobody has registered with yet. */
-  residentListWaiting?: number
   /** A newer release than the running one; null when there is none or this build never checks. */
   update?: { version: string; url: string } | null
   /** Ownership records and powers of attorney waiting for a check (0 while the property module is off). */

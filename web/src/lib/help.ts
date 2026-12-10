@@ -27,7 +27,7 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin', page: 'guide/index', anchor: 'overview' },
   { path: '/admin/applications', page: 'guide/people', anchor: 'how-a-resident-joins' },
   { path: '/admin/users', page: 'guide/people', anchor: 'users' },
-  { path: '/admin/resident-list', page: 'guide/people', anchor: 'resident-list' },
+  { path: '/admin/applications/auto-approve', page: 'guide/people', anchor: 'auto-approve' },
   { path: '/admin/users/:id', page: 'guide/people', anchor: 'the-user-card' },
   { path: '/admin/houses', page: 'guide/stock', anchor: 'houses' },
   { path: '/admin/houses/:id', page: 'guide/people', anchor: 'houses-and-premises' },

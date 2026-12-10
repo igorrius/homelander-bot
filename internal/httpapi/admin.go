@@ -164,11 +164,6 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out["newChats"] = chats
-	// Numbers on the resident list nobody has registered with yet.
-	if out["residentListWaiting"], err = h.api.Users.ResidentListWaiting(r.Context()); err != nil {
-		h.fail(w, err)
-		return
-	}
 	// Records waiting for a check in the property module (0 while it is off).
 	pending, err := h.api.Property.PendingCount(r.Context())
 	if err != nil {

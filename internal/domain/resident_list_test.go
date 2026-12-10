@@ -212,9 +212,6 @@ func TestResidentListPage(t *testing.T) {
 	if waiting.Total != 1 {
 		t.Errorf("waiting = %+v", waiting)
 	}
-	if n, _ := r.users.ResidentListWaiting(ctx); n != 1 {
-		t.Errorf("waiting count = %d", n)
-	}
 	n, err := r.users.DeleteResidentList(ctx, []int64{p.Entries[0].Row.ID}, false, domain.Actor{UserID: &r.admin.ID})
 	if err != nil || n != 1 {
 		t.Fatalf("delete = %d, %v", n, err)

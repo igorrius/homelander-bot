@@ -1,6 +1,6 @@
 import { Alert, AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconAddressBook, IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconCheck, IconChevronDown, IconClipboardList, IconDatabase, IconDatabaseExport, IconDeviceDesktop, IconExternalLink, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconHome, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconLogout, IconMessages, IconMoon, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconSun, IconTags, IconUserCircle, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
+import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconCheck, IconChevronDown, IconClipboardList, IconDatabase, IconDatabaseExport, IconDeviceDesktop, IconExternalLink, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconHome, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconLogout, IconMessages, IconMoon, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconSun, IconTags, IconUserCircle, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, Outlet, useLocation } from 'react-router'
 import { useSummary } from '../../api/admin'
@@ -59,7 +59,6 @@ function Nav({ onNavigate, isAdmin }: { onNavigate(): void; isAdmin: boolean }) 
       items: [
         { to: '/admin/applications', icon: IconInbox, label: t('admin.nav.applications'), badge: pending },
         { to: '/admin/users', icon: IconUsers, label: t('admin.nav.users') },
-        { to: '/admin/resident-list', icon: IconAddressBook, label: t('admin.nav.residentList') },
         { to: '/admin/service-accounts', icon: IconKey, label: t('admin.nav.serviceAccounts') },
       ],
     },
