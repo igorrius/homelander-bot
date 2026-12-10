@@ -319,6 +319,9 @@ func (s *ProjectService) card(ctx context.Context, u User, loc string, id int64)
 	if p.ExpensesOn {
 		body = append(body, s.t(loc, "notify.projects.status.spent", map[string]any{"Spent": money(d.SpentTotal)}))
 	}
+	if b, ok := d.Balance(); ok {
+		body = append(body, s.t(loc, "notify.projects.status.balance", map[string]any{"Balance": money(b)}))
+	}
 	if len(body) > 0 {
 		lines = append(lines, "")
 		lines = append(lines, body...)

@@ -103,6 +103,9 @@ type Project struct {
 	ShowContributors bool
 	ShowExpenses     bool
 	ShowOnSite       bool
+	// ShowBalance: residents, the site and the chats see the balance (collected − spent). It takes effect only
+	// while the module's settings allow it (ProjectSettings.BalanceAllowed) and both parts are on; see BalanceShown.
+	ShowBalance bool
 	// CollectionOn: the collection from residents is a part of the project (§4.3). While off no money is shown
 	// anywhere; the contributions stay, hidden.
 	CollectionOn bool

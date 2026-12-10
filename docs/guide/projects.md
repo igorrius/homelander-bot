@@ -64,6 +64,12 @@ projects of your own teams under **My projects**, with your ticks there.
 **Settings** holds the **currency**: a three-letter code such as `UAH`, `EUR` or `USD`, `UAH` by
 default. It only changes how amounts are shown; nothing is converted.
 
+**Settings** also holds **Allow projects to show their balance**, off by default. While it is off,
+only the team and admins ever see a project's balance (collected − spent). Switched on, each project
+that collects and keeps expenses gets its own [**Show the balance to residents**](#switches) switch.
+Switching it off again hides every project's balance at once; the projects' own switches stay as they
+were.
+
 ## What a project holds
 
 | Field | What it is |
@@ -238,6 +244,7 @@ Homelander never takes the money: it only shows people how to pay.
 |---|---|---|
 | **Show which premises contributed** | off | In the collection block, while the project collects. The **open collection**: residents see which premises contributed, never the amounts or names. In the cabinet only. See [Open collection](#open-collection). |
 | **Show expense lines to residents** | off | In the expenses block, while the project keeps expenses. Residents see each expense with its receipts in the cabinet; off, only the total. The site never shows lines or files. See [Expenses](#expenses). |
+| **Show the balance to residents** | off | In the expenses block, while the project collects and keeps expenses, and only when the module's **Settings** allow it. Residents, the site, `projects.list`, the chats' [status message](#status-message) and the open [report](#report) get the balance (collected − spent) next to the spent total. See [A standing fund](#standing-fund). |
 | **Show on the site** | on | The project is in `projects.list` and has a public page. |
 | **Site page** | empty | A custom page for the project: a site path such as `/cameras`, or an `https://` address of a page an [AI agent](../mcp.md) built. The project list and the cabinet then link there instead of the default page. |
 
@@ -340,7 +347,7 @@ Per stage and for the whole project:
 | **Waiting for confirmation** (money and count) | the Money and Project team, admins |
 | **Who gave how much**, history, who recorded it | the Money and Project team, admins |
 | **Spent**, while the project keeps [expenses](#expenses) | everyone, also the site |
-| **Balance** (collected − spent), while both parts are on | the Money and Project team, admins |
+| **Balance** (collected − spent), while both parts are on | the Money and Project team, admins; everyone, also the site, with **Show the balance to residents** |
 
 ### Suggested amount {#suggested-amount}
 
@@ -385,7 +392,8 @@ with nothing to contribute.
 - **Spent** is the sum of the expenses, per stage and for the project. Everyone sees it: next to the
   money in the collection block, or in its own **Expenses** block when the project does not collect;
   the site and `projects.list` get the sum. The team and admins also see the **balance**: collected
-  minus spent.
+  minus spent. Everyone else sees it only with **Show the balance to residents** (allowed in the
+  module's **Settings**).
 - **Show expense lines to residents** (off by default): residents see each expense with its receipts
   in the cabinet. Off, they see only the total. The site, the data space and AI agents never get lines
   or files.
@@ -421,6 +429,28 @@ They are UTF-8 with a BOM and follow the interface language like the
 [housing stock's CSV](stock.md): Ukrainian uses semicolons and a decimal comma (what Excel expects in a
 Ukrainian locale), English commas and a point. Each download is in the audit log
 (`project.exported`).
+
+## A standing fund {#standing-fund}
+
+Some communities keep a standing fund rather than one-off collections: neighbours chip in, the money
+pays for repairs as they come (the barrier, the entrance door, the intercom), and they top it up again
+when it runs low. One long-running project does it:
+
+1. Turn on **Allow projects to show their balance** in **Settings**.
+2. Create a project such as "Fund: barrier", publish it and keep it in **Execution**: a fund is never
+   Done.
+3. Switch on the **collection** and **expenses**, add the ways to pay (who holds the money) and turn
+   on **Show the balance to residents**. **Show expense lines to residents** shows what each repair cost,
+   with its receipt.
+4. Record the money the fund already holds as a contribution from **another source**, such as
+   "Balance on 1 March".
+5. Make each top-up a [stage](#stages-and-the-collection) ("Top-up, March") with its own target and,
+   if you like, a [suggested amount](#suggested-amount); open its collection, close it when it is done.
+6. Record every repair as an [expense](#expenses) with its receipt.
+
+Residents then see in the cabinet, on the site and in the chats how much was collected, how much was
+spent and what is left. When a repair runs as its own project, pay it from the fund with two records:
+an expense in the fund and a contribution from another source ("Fund: barrier") in the repair project.
 
 ## Report {#report}
 
@@ -678,7 +708,7 @@ them, and the Project tick switches the parts on and off. An admin outside the t
 | Who gave how much, waiting money, history | never | never | Money and Project ticks, admins |
 | Spent (while the project keeps expenses) | the sum, with **Show on the site** | yes | yes |
 | Expense lines and receipts | never | only with **Show expense lines to residents** | Money and Project ticks, admins (deleted ones and history too) |
-| Balance (collected − spent) | never | never | Money and Project ticks, admins |
+| Balance (collected − spent) | only with **Show the balance to residents** | only with **Show the balance to residents** | Money and Project ticks, admins |
 | Stage closing notes and photos | never | yes | yes |
 | [Updates](#updates) | as Feed posts, while the Feed's data is shown | yes | yes |
 | The chats' [status message](#status-message) | — | in the chats of the chosen labels, with only what the site may show | posting it: the Project tick and admins |
@@ -725,6 +755,7 @@ The module keeps the table `projects.list` in the [data space](site.md#module-da
 | `currency` | The module's currency, such as `UAH`. |
 | `target`, `collected`, `other_sources` | Amounts in currency units (`250.5`), not kopecks; empty unless `collection` is `true`. `collected` counts confirmed contributions only. |
 | `spent` | The expenses' total in currency units; empty unless `expenses` is `true`. Never the lines or files. |
+| `balance` | Collected − spent in currency units; empty unless the project shows its balance to residents (allowed in the module's **Settings**). |
 | `contributed`, `counted` | Premises that count and contributed, and premises that count; empty unless `collection` is `true`. |
 | `stages` | JSON text: a list of stages with `title`, `status`, `target`, `collected`, `contributed`, `spent` (the money ones `null` while the project does not collect, `spent` `null` while it keeps no expenses). |
 | `pay_ways` | JSON text: the ways to pay; empty unless `collection` is `true`. |

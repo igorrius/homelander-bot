@@ -155,7 +155,7 @@ function ExpenseRow({ p, e, onEdit, onDelete, onHistory }: { p: Project; e: Expe
   )
 }
 
-/** Spent (and the balance for the team), as one line. */
+/** Spent (and the balance, for the team or while the project shows it), as one line. */
 export function SpentLine({ p }: { p: Project }) {
   const { t, i18n } = useTranslation()
   if (p.spent === null) return null
@@ -235,6 +235,11 @@ export function ExpensesBlock({ p }: { p: Project }) {
             {p.expensesOn && (
               <Switch label={t('manage.expenses.showLines')} description={t('manage.expenses.showLinesHint')} checked={p.showExpenses}
                 disabled={update.isPending} onChange={(e) => update.mutate({ showExpenses: e.currentTarget.checked })} data-testid="show-expenses" />
+            )}
+            {p.expensesOn && p.collectionOn && (p.balanceAllowed || p.showBalance) && (
+              <Switch label={t('manage.expenses.showBalance')} description={t('manage.expenses.showBalanceHint')} checked={p.showBalance}
+                disabled={update.isPending} onChange={(e) => update.mutate({ showBalance: e.currentTarget.checked })}
+                error={fields.showBalance} data-testid="show-balance" />
             )}
             {message && <Alert color="red">{message}</Alert>}
           </>
