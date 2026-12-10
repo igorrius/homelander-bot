@@ -89,7 +89,13 @@ the admins together with the application. If they close the form, the request is
 15 minutes anyway.
 
 Without Guard Mode, Homelander lets residents in with ordinary join requests and invite links, which
-need no BotFather setting. Guard Mode is new in Telegram: try it on a test group first.
+need no BotFather setting.
+
+Telegram's documentation does not say what happens to a request whose query the bot never answers,
+how long a query stays open while the form is shown, or whether admins and modules can still approve
+a request after it was queued. The 15 minutes are Homelander's own limit, and a restart of
+Homelander forgets the waiting forms (a person who applies after it still gets their request
+queued). Guard Mode is new in Telegram: try it on a test group first.
 
 ## 4. Check that it works
 

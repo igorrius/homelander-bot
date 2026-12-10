@@ -15,18 +15,22 @@ type admitCalls struct {
 	err                error
 	// forms and answers are the join request queries shown a Mini App and settled: "query url" and "query result".
 	forms, answers []string
+	// formTimeout and answerTimeout are the time limits the last such calls were given.
+	formTimeout, answerTimeout time.Duration
 }
 
-func (f *fakeAPI) SendChatJoinRequestWebApp(query, url string, _ *gotgbot.SendChatJoinRequestWebAppOpts) (bool, error) {
+func (f *fakeAPI) SendChatJoinRequestWebApp(query, url string, opts *gotgbot.SendChatJoinRequestWebAppOpts) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.admit.formTimeout = opts.RequestOpts.Timeout
 	f.admit.forms = append(f.admit.forms, query+" "+url)
 	return f.admit.err == nil, f.admit.err
 }
 
-func (f *fakeAPI) AnswerChatJoinRequestQuery(query, result string, _ *gotgbot.AnswerChatJoinRequestQueryOpts) (bool, error) {
+func (f *fakeAPI) AnswerChatJoinRequestQuery(query, result string, opts *gotgbot.AnswerChatJoinRequestQueryOpts) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.admit.answerTimeout = opts.RequestOpts.Timeout
 	f.admit.answers = append(f.admit.answers, query+" "+result)
 	return f.admit.err == nil, f.admit.err
 }
@@ -64,6 +68,10 @@ func TestJoinRequestQueries(t *testing.T) {
 	}
 	if err := r.bot.ShowJoinForm(ctx, "q2", "https://example.org/register"); err != nil || r.api.admit.forms[0] != "q2 https://example.org/register" {
 		t.Errorf("form = %v, %v", r.api.admit.forms, err)
+	}
+	// Telegram waits 10 seconds for the answer: a form that fails late still leaves time to queue the request.
+	if sum := r.api.admit.formTimeout + r.api.admit.answerTimeout; r.api.admit.formTimeout == 0 || r.api.admit.answerTimeout == 0 || sum > 9*time.Second {
+		t.Errorf("form %v + answer %v must fit in 10 s with room for the lookups", r.api.admit.formTimeout, r.api.admit.answerTimeout)
 	}
 }
 

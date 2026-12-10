@@ -11,7 +11,7 @@ import { PremisePicker } from '../components/PremisePicker'
 import { RenderedPage } from '../components/RenderedPage'
 import { useApiErrors } from '../lib/errors'
 import { useLocalized } from '../lib/localized'
-import { telegramLaunch, telegramPost } from '../lib/telegram'
+import { onTelegramEvent, telegramLaunch, telegramPost } from '../lib/telegram'
 import { useOnce } from '../lib/useOnce'
 
 function Done({ botUrl, inTelegram, joining }: { botUrl: string; inTelegram: boolean; joining: boolean }) {
@@ -68,7 +68,7 @@ const sharePoll = 2000
  * Opened from a join request (Guard Mode) by someone who never shared their number with the bot: Telegram asks
  * them to share it, the bot gets it and proves the phone, and the form picks it up.
  */
-function SharePhone({ waiting, onShare }: { waiting: boolean; onShare(): void }) {
+function SharePhone({ waiting, cancelled, onShare }: { waiting: boolean; cancelled: boolean; onShare(): void }) {
   const { t } = useTranslation()
   return (
     <Alert color="blue" data-testid="share-phone">
@@ -78,6 +78,7 @@ function SharePhone({ waiting, onShare }: { waiting: boolean; onShare(): void })
           {t('register.sharePhone')}
         </Button>
         {waiting && <Text size="xs" c="dimmed">{t('register.sharePhoneWaiting')}</Text>}
+        {cancelled && <Text size="xs" c="orange">{t('register.sharePhoneCancelled')}</Text>}
       </Stack>
     </Alert>
   )
@@ -170,8 +171,21 @@ export function RegisterPage() {
     }, sharePoll)
     return () => clearInterval(id)
   }, [sharingSince, prefill.isSuccess, shareTimedOut, refetch])
+  // Telegram answers the request with phone_requested: "sent" (the contact went to the bot) or "cancelled".
+  const [shareCancelled, setShareCancelled] = useState(false)
+  useEffect(() => {
+    if (!joining) return
+    return onTelegramEvent('phone_requested', (data) => {
+      const status = (data as { status?: string } | null)?.status
+      if (status === 'cancelled') {
+        setSharingSince(null)
+        setShareCancelled(true)
+      } else if (status === 'sent') void refetch()
+    })
+  }, [joining, refetch])
   const share = () => {
     telegramPost('web_app_request_phone')
+    setShareCancelled(false)
     setSharingSince(Date.now())
   }
   const locked = proof !== null && prefill.isSuccess && !dropped
@@ -218,7 +232,7 @@ export function RegisterPage() {
       <form onSubmit={onSubmit}>
         <Stack maw={520}>
           <Text c="dimmed">{t('register.intro')}</Text>
-          {canShare && <SharePhone waiting={sharingSince !== null} onShare={share} />}
+          {canShare && <SharePhone waiting={sharingSince !== null} cancelled={shareCancelled} onShare={share} />}
           {expired && !canShare && <LinkExpired botUrl={site.data?.botUrl ?? ''} inTelegram={tg !== null && token === null} />}
           <TextInput label={t('register.phone')} placeholder={t('login.phonePlaceholder')} type="tel" autoComplete="tel"
             value={phone} onChange={(e) => setPhone(e.currentTarget.value)} error={fields.phone}

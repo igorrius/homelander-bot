@@ -47,6 +47,7 @@
     "sharePhoneTelegram": "To apply, share your phone number with the bot first. Telegram will ask you to confirm.",
     "sharePhone": "Share my number",
     "sharePhoneWaiting": "Waiting for your number…",
+    "sharePhoneCancelled": "You didn't share the number. Without it the form can't be sent; press the button again when you're ready.",
     "doneJoin": "Your request to join the group waits for its administrators too.",
     "linkExpired": "This link has expired or was already used. Get a new one in the bot, or fill in the form yourself.",
     "linkExpiredTelegram": "The time for this application has run out. Go back to the chat and share your number again: the bot will send a new button.",

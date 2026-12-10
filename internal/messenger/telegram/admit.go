@@ -30,20 +30,24 @@ func (b *Bot) SetJoinGuard(g JoinGuard) { b.guard = g }
 
 var _ domain.JoinQueries = (*Bot)(nil)
 
-// joinQueryTimeout keeps an answer to a join request query inside Telegram's 10 seconds.
-const joinQueryTimeout = 8 * time.Second
+// Telegram gives the bot 10 seconds to answer a join request query (Bot API, ChatJoinRequest.query_id). Showing the
+// form and, should that fail, queueing the request must both fit in them, so each call gets its own share.
+const (
+	joinFormTimeout   = 5 * time.Second
+	joinAnswerTimeout = 3 * time.Second
+)
 
 // ShowJoinForm opens url as a Mini App for the person behind a join request query.
 func (b *Bot) ShowJoinForm(_ context.Context, queryID, url string) error {
 	_, err := b.api.SendChatJoinRequestWebApp(queryID, url, &gotgbot.SendChatJoinRequestWebAppOpts{
-		RequestOpts: &gotgbot.RequestOpts{Timeout: joinQueryTimeout}})
+		RequestOpts: &gotgbot.RequestOpts{Timeout: joinFormTimeout}})
 	return err
 }
 
 // AnswerJoinQuery settles a join request query: "queue" leaves the request to the chat's admins.
 func (b *Bot) AnswerJoinQuery(_ context.Context, queryID, result string) error {
 	_, err := b.api.AnswerChatJoinRequestQuery(queryID, result, &gotgbot.AnswerChatJoinRequestQueryOpts{
-		RequestOpts: &gotgbot.RequestOpts{Timeout: joinQueryTimeout}})
+		RequestOpts: &gotgbot.RequestOpts{Timeout: joinAnswerTimeout}})
 	return err
 }
 
