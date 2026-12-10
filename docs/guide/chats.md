@@ -87,6 +87,23 @@ description can be changed. To stop it, turn off **Label for its people** on the
 **Settings → Residency statuses**: the label then stays as an ordinary one with the people it had,
 and you can delete it. Turning it on again creates a new label.
 
+### Labels that grant access {#labels-that-grant-access}
+
+A label on people can also say who **may use** something, such as a module's "Open the barrier". A
+module that offers such a function has a setting of its own, "Who may use it", where you pick
+labels. Then:
+
+- the people carrying any of those labels may use it, only while they are active; a disabled
+  person loses it at once;
+- chats and topics carrying the label grant nothing: nobody knows who reads a chat;
+- a residency status's label means everyone with that status ("every owner");
+- nobody picked means nobody may.
+
+On the **Labels** tab such a label shows 🔑 with the module and setting under **Used by**, and a
+person's card lists under **Labels** what they **May use**. Putting the label on a person or
+taking it off is an access change: the audit log names what it grants, and deleting the label
+warns who loses access.
+
 Typical labels:
 
 | Label | On | Used for |

@@ -139,6 +139,7 @@ function ModuleInstall({ p }: { p: Proposal }) {
   const rows: [string, string[]][] = [
     ['listens', v.events], ['writes', v.own], ['reads', v.read], ['publishes', v.publishes],
     ['messages', (v.messages ?? []).map((m) => t(`admin.proposals.module.message.${m}`))], ['http', v.http ?? []], ['settings', v.settings],
+    ...((v.actions ?? []).length > 0 ? [['offers', v.actions ?? []] as [string, string[]]] : []),
   ]
   return (
     <Stack gap="xs">
@@ -201,7 +202,7 @@ function AddedPermissions({ added }: { added: ModulePermissions }) {
   const rows: [string, string[]][] = [
     ['listens', added.events], ['writes', added.own], ['reads', added.read], ['publishes', added.publishes],
     ['webhooks', added.webhooks], ['messages', (added.messages ?? []).map((m) => t(`admin.proposals.module.message.${m}`))],
-    ['http', added.http], ['settings', added.settings],
+    ['http', added.http], ['settings', added.settings], ['offers', added.actions ?? []],
   ]
   const some = rows.filter(([, l]) => l.length > 0)
   if (some.length === 0) return <Alert color="green" variant="light">{t('admin.proposals.module.noNew')}</Alert>

@@ -33,6 +33,17 @@ describe('LabelsPage', () => {
     expect(within(row).getByText('Ann Lee')).toBeInTheDocument()
   })
 
+  it('shows the module functions a label grants, and warns before deleting it', async () => {
+    mockApi({ ...routes, 'GET /admin/labels': { body: [{ id: 6, name: 'gate', description: '', targets: [{ type: 'user', id: 7 }],
+      users: [{ id: 7, name: 'Ann Lee', reachable: true }], usedByApplications: false,
+      grants: [{ module: 'gates', moduleName: { uk: 'Шлагбаум', en: 'Gates' }, field: 'users', fieldLabel: { uk: 'Хто відкриває' }, labels: [6] }] }] } })
+    const { user } = renderApp('/admin/chats/labels')
+    const row = (await screen.findByText('gate')).closest('tr') as HTMLElement
+    expect(within(row).getByText('Шлагбаум: Хто відкриває')).toBeInTheDocument()
+    await user.click(within(row).getByRole('button', { name: uk.common.delete }))
+    expect(await screen.findByText(/Ці люди втратять доступ до: Шлагбаум: Хто відкриває/)).toBeInTheDocument()
+  })
+
   it('marks a label kept by residency status: no delete, name not editable', async () => {
     mockApi({ ...routes, 'GET /admin/statuses': { body: [{ id: 1, code: 'owner', names: { uk: 'Власник' }, sortOrder: 1, archived: false, autoLabel: true }] },
       'GET /admin/labels': { body: [{ id: 5, name: 'Власник', description: '', targets: [{ type: 'user', id: 7 }],

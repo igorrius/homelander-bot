@@ -50,6 +50,14 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
   switches, choices, times, schedules, message templates, a chat or forum topic to post to, one or more labels (the module then posts to every chat, topic and person carrying them),
   a house or an entrance, a data item. Secrets are never shown back: leave the field empty to keep
   the saved one.
+- **Resident actions**: for a module that offers residents actions (say, "Open the barrier"; residents find them
+  in the bot under [`/services`](bot-commands.md)), who may
+  use each one (the labels in its access setting), a switch per action and **Actions are on** for all of
+  them at once: an action switched off disappears from the bot and the cabinet and every call is refused,
+  while the rest of the module keeps working. **Last calls** lists who used which action, where and what
+  came of it, refusals included; every call is also in the audit log. Beyond each action's own pause
+  between calls, one person may make at most 20 calls a minute and an action takes at most 60 calls a
+  minute from everybody. When an action fails five times in a row, the admins get a private message once.
 - **Log**: the module's own lines and one line per run, newest first. Phones, e-mails, tokens and
   secrets are masked.
 - **Metrics**: runs, their time, memory and the module's own counters over the last minutes, kept

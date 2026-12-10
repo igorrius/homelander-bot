@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Group, Loader, Modal, Stack, Table, Text, TextInput, Textarea, Tooltip } from '@mantine/core'
-import { IconMessages, IconPlus } from '@tabler/icons-react'
+import { IconKey, IconMessages, IconPlus } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStatuses } from '../../api/admin'
@@ -7,6 +7,7 @@ import { useChats, useCreateLabel, useDeleteLabel, useLabels, useUpdateLabel } f
 import type { Label } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
+import { grantName } from '../../lib/access'
 import { labelPlaces } from '../../lib/chats'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { useLocalized } from '../../lib/localized'
@@ -46,7 +47,7 @@ const maxNamedPeople = 10
 
 /** The list of labels: where each hangs, what uses it. */
 export function LabelsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const labels = useLabels()
   const chats = useChats()
   const statuses = useStatuses()
@@ -66,6 +67,7 @@ export function LabelsPage() {
       t('admin.labels.deleteConfirm', { name: l.name }),
       l.targets.length > 0 ? t('admin.labels.deleteLoses', { places: [...shown(l), ...(collapsed(l) ? [t('admin.labels.people', { count: l.users.length })] : [])].join(', ') }) : '',
       l.usedByApplications ? t('admin.labels.deleteSetting', { settings: t('admin.labels.usedByApplications') }) : '',
+      (l.grants ?? []).length > 0 ? t('admin.labels.deleteGrants', { grants: (l.grants ?? []).map((g) => grantName(g, i18n.language)).join(', ') }) : '',
     ].filter(Boolean).join(' ')
   return (
     <Stack>
@@ -116,7 +118,16 @@ export function LabelsPage() {
                     </Group>
                   )}
                 </Table.Td>
-                <Table.Td>{l.usedByApplications && <Badge color="grape" radius="sm" tt="none">{t('admin.labels.usedByApplications')}</Badge>}</Table.Td>
+                <Table.Td>
+                  <Group gap={4}>
+                    {l.usedByApplications && <Badge color="grape" radius="sm" tt="none">{t('admin.labels.usedByApplications')}</Badge>}
+                    {(l.grants ?? []).map((g) => (
+                      <Tooltip key={`${g.module}.${g.field}`} label={t('admin.labels.grantsHint')} multiline w={280} withArrow>
+                        <Badge color="orange" variant="light" radius="sm" tt="none" leftSection={<IconKey size={12} />}>{grantName(g, i18n.language)}</Badge>
+                      </Tooltip>
+                    ))}
+                  </Group>
+                </Table.Td>
                 <Table.Td>
                   <Group gap={4} justify="flex-end" wrap="nowrap">
                     {l.targets.length > 0 && <TestSendButton target={{ type: 'label', id: l.id }} />}

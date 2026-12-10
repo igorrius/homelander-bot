@@ -224,4 +224,29 @@ describe('InstalledModulePage', () => {
     await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
     await waitFor(() => expect(callsTo(calls, 'DELETE /admin/installed-modules/power/data')).toHaveLength(1))
   })
+  it('switches resident actions off and shows who used them', async () => {
+    const v = view({ actionsOff: ['status'] })
+    v.manifest.settings.fields = [...(v.manifest.settings.fields ?? []), { key: 'users', type: 'access', label: { uk: 'Хто відчиняє' } }]
+    v.manifest.actions = [
+      { name: 'open', label: { uk: 'Відчинити' }, access: 'users' },
+      { name: 'status', label: { uk: 'Стан' }, access: 'users' },
+    ]
+    v.activity = [{ at: '2026-12-04T10:00:00Z', user: { id: 7, name: 'Аліса' }, action: 'open', surface: 'bot', result: 'ok' }]
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/installed-modules/power': { body: v },
+      'PUT /admin/installed-modules/power': { body: v },
+    })
+    const { user } = renderApp('/admin/modules/installed/power')
+    await user.click(await screen.findByRole('tab', { name: uk.admin.installed.tabs.actions }))
+    expect(screen.getByRole('switch', { name: 'Стан' })).not.toBeChecked()
+    expect(screen.getAllByText(uk.admin.installed.actionWho.replace('{{setting}}', 'Хто відчиняє'))).toHaveLength(2)
+    const activity = screen.getByTestId('action-activity')
+    expect(within(activity).getByRole('link', { name: 'Аліса' })).toHaveAttribute('href', '/admin/users/7')
+    expect(activity).toHaveTextContent(uk.admin.installed.actionResult.ok)
+    await user.click(screen.getByRole('switch', { name: 'Відчинити' }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power')[0]?.body).toEqual({ actionsOff: ['status', 'open'] }))
+    await user.click(within(screen.getByTestId('actions-all').closest('.mantine-Switch-root') as HTMLElement).getByRole('switch'))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power')[1]?.body).toEqual({ actionsOff: ['status', '*'] }))
+  })
 })

@@ -168,6 +168,10 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.msgTagMembers(ctx, args)
 	case "msg.tag_user":
 		return run.msgTagUser(ctx, args)
+	case "msg.send_premise":
+		return run.msgSendPremise(ctx, args)
+	case "msg.reply":
+		return run.msgReply(ctx, args)
 	case "msg.dm":
 		return nil, modrt.Refuse("unsupported", "private messages need a personal-data purpose, which modules cannot declare yet")
 	case "vehicles.normalize":
@@ -176,6 +180,12 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.vehiclesLookup(ctx, args)
 	case "vehicles.call":
 		return run.vehiclesCall(ctx, args)
+	case "stock.houses":
+		return run.stockHouses(ctx)
+	case "stock.premise":
+		return run.stockPremise(ctx, args)
+	case "stock.premises":
+		return run.stockPremises(ctx, args)
 	case "http.fetch":
 		return run.httpFetch(ctx, args)
 	case "http.send":

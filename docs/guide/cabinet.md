@@ -32,6 +32,7 @@ link back to the site, are under **More**.
 
 | Card | Shows |
 |---|---|
+| **A module's actions** | One card per module that offers actions the person may use (say, **Gates** with **Open** and **Status**): its current state, a button per action and the last result. An action may ask "Are you sure?" first. Who may use each action is set by an admin with [labels](chats.md#labels-that-grant-access); the server checks it again on every press, the same as [`/services`](bot-commands.md) in the bot. Modules never put their own code in the cabinet: the card is drawn from what the module declares. |
 | **Latest news** | Pinned [important posts](modules.md#important-posts) first, highlighted, then the newest feed posts, with **All posts**. |
 | **Waiting for your vote** | Open [polls](polls.md) where one of the person's premises has not voted yet. |
 | **Penalties** | When the person has an active penalty, an open appeal, or a penalty in the last 90 days. Leads to **My penalties**. |

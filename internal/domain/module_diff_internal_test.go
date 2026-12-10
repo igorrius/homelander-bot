@@ -42,6 +42,16 @@ func TestModulePermissionsAdded(t *testing.T) {
 	if fmt.Sprint(a.Events, a.Own, a.Read, a.HTTP) != "[group.message] [] [feed.posts] [api.grid.ua]" {
 		t.Errorf("added = %+v", a)
 	}
+	stock := prev
+	stock.Stock.Read = true
+	if a := permissionsOf(stock).added(permissionsOf(prev)); fmt.Sprint(a.Messages) != "[stock_read]" || a.Empty() {
+		t.Errorf("stock.read added = %+v", a)
+	}
+	act := prev
+	act.Actions = []ModuleAction{{Name: "open", Access: "users"}}
+	if a := permissionsOf(act).added(permissionsOf(prev)); fmt.Sprint(a.Actions) != "[open (users)]" || a.Empty() {
+		t.Errorf("an action added = %+v", a)
+	}
 	if !permissionsOf(prev).added(permissionsOf(prev)).Empty() {
 		t.Error("the same manifest adds nothing")
 	}

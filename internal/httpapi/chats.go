@@ -218,12 +218,17 @@ type labelDTO struct {
 	UsedByApplications bool             `json:"usedByApplications"`
 	// StatusID is set on a label the system keeps for a residency status.
 	StatusID *int64 `json:"statusId"`
+	// Grants are the module access fields naming the label: its people may use what they guard.
+	Grants []domain.AccessGrant `json:"grants"`
 }
 
 // toLabel converts a label view; userName names its users (nil when it has none).
 func toLabel(v domain.LabelView, userName func(id int64) string) labelDTO {
 	out := labelDTO{ID: v.ID, Name: v.Name, Description: v.Description, Targets: []labelTargetDTO{}, Users: []labelUserDTO{},
-		UsedByApplications: v.UsedByApplications, StatusID: v.StatusID}
+		UsedByApplications: v.UsedByApplications, StatusID: v.StatusID, Grants: v.Grants}
+	if out.Grants == nil {
+		out.Grants = []domain.AccessGrant{}
+	}
 	for _, t := range v.Targets {
 		out.Targets = append(out.Targets, labelTargetDTO(t))
 	}

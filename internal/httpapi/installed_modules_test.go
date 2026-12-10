@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -183,5 +184,46 @@ func TestAdminInstalledModules(t *testing.T) {
 	}
 	if r := e.do("DELETE", base, nil, tok, ""); r.Code != 404 {
 		t.Errorf("remove twice = %d", r.Code)
+	}
+}
+
+func TestAdminModuleActions(t *testing.T) {
+	e, tok := adminEnv(t)
+	eng, err := modrt.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := &domain.ModuleRuntime{R: e.r, Now: func() time.Time { return e.now }, Engine: eng, Data: e.api.Data, Modules: e.api.Modules,
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	e.api.Runtime = rt
+	e.rebuild()
+	label := func(s string) map[string]string { return map[string]string{"en": s} }
+	m := domain.ModuleManifest{Code: "gates", Version: "1.0.0", API: domain.ModuleAPI, Name: label("Gates"),
+		Data:     domain.ModuleData{Own: []string{"gates.*"}},
+		Settings: domain.ModuleSettingsSchema{Fields: []domain.ModuleSettingField{{Key: "users", Type: domain.SettingAccess, Label: label("Who")}}},
+		Actions: []domain.ModuleAction{{Name: "open", Label: label("Open"), Access: "users"},
+			{Name: "status", Label: label("Status"), Access: "users"}}}
+	if _, err := rt.Install(ctx, m, `export function on_event() { return "ok"; }`, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	base := "/api/v1/admin/installed-modules/gates"
+	r := e.do("GET", base, nil, tok, "")
+	if r.Code != 200 || !strings.Contains(r.Body.String(), `"actionsOff":[]`) || !strings.Contains(r.Body.String(), `"activity":[]`) {
+		t.Fatalf("module = %d %s", r.Code, r.Body)
+	}
+	// A refused call is in the activity too.
+	if _, err := rt.RunAction(ctx, "gates", "open", 0, domain.ActionSurfaceCabinet); !errors.Is(err, domain.ErrActionForbidden) {
+		t.Fatal(err)
+	}
+	r = e.do("PUT", base, map[string]any{"actionsOff": []string{"open"}}, tok, "")
+	if r.Code != 200 || !strings.Contains(r.Body.String(), `"actionsOff":["open"]`) ||
+		!strings.Contains(r.Body.String(), `"action":"open","surface":"cabinet","result":"forbidden"`) {
+		t.Fatalf("switch off = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", base, map[string]any{"actionsOff": []string{"fly"}}, tok, ""); r.Code != 422 {
+		t.Errorf("unknown action = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", base, map[string]any{"actionsOff": []string{}}, tok, ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"actionsOff":[]`) {
+		t.Errorf("back on = %d %s", r.Code, r.Body)
 	}
 }

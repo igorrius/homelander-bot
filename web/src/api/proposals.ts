@@ -99,6 +99,7 @@ export interface ModuleInstallPreview {
   read: string[]
   http: string[]
   settings: string[]
+  actions?: string[]
   /** "send" when the module may post to the chats an admin chooses. */
   messages: string[]
   source: string
@@ -130,6 +131,8 @@ export interface ModulePermissions {
   http: string[]
   settings: string[]
   messages: string[]
+  /** Resident actions, "name (access setting)". */
+  actions?: string[]
 }
 
 export interface ModuleDiffLine {

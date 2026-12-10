@@ -144,6 +144,16 @@ describe('UserCardPage', () => {
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/users/5/labels')[0]?.body).toEqual({ labelIds: [1, 2] }))
   })
 
+  it('shows the module functions the labels let the person use', async () => {
+    const gate = { id: 9, name: 'gate', description: '', targets: [], users: [], usedByApplications: false,
+      grants: [{ module: 'gates', moduleName: { uk: 'Шлагбаум' }, field: 'users', fieldLabel: { uk: 'Хто відкриває' }, labels: [9] }] }
+    mockApi(routes({ ...userCard(), labelIds: [1, 9] }, { 'GET /admin/labels': { body: [...labels, gate] } }))
+    renderApp('/admin/users/5')
+    const grants = await screen.findByTestId('label-grants')
+    expect(within(grants).getByText(uk.admin.user.grants)).toBeInTheDocument()
+    expect(within(grants).getByText('Шлагбаум: Хто відкриває')).toBeInTheDocument()
+  })
+
   it('shows the card', async () => {
     mockApi(routes(userCard()))
     renderApp('/admin/users/5?tab=apartments')

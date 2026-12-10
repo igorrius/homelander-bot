@@ -42,7 +42,7 @@ type ModuleOption struct {
 // ("HH:MM"), schedule (cron), template, secret, destination
 // ("chat:<id>" or "chat:<id>:<topic>") and data_key; {lang: text} for localized_text; a number, a boolean; the
 // option value(s); {"from","to"} for time_range; an id for label, house and
-// entrance.
+// entrance; label ids for labels and access (SettingAccess, who may use something).
 const (
 	SettingText          = "text"
 	SettingTextarea      = "textarea"
@@ -78,7 +78,7 @@ var (
 	settingTypes = []string{SettingText, SettingTextarea, SettingLocalizedText, SettingNumber, SettingBool, SettingSelect,
 		SettingMultiselect, SettingTime, SettingTimeRange, SettingSchedule, SettingTemplate, SettingSecret,
 		SettingDestination, SettingLabel, SettingLabels, SettingDataKey, SettingHouse, SettingEntrance,
-		SettingDate, SettingColor, SettingPeriod}
+		SettingDate, SettingColor, SettingPeriod, SettingAccess}
 	settingTimeRe = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 	// A destination is a chat, or a forum topic of one: chat:<id>[:<topic>].
 	settingDestRe  = regexp.MustCompile(`^chat:[1-9][0-9]{0,18}(:[1-9][0-9]{0,18})?$`)
@@ -335,7 +335,7 @@ func (f ModuleSettingField) value(raw json.RawMessage) (json.RawMessage, string)
 		}
 		b, _ := json.Marshal(p)
 		return b, ""
-	case SettingLabels:
+	case SettingLabels, SettingAccess:
 		var ids []int64
 		if json.Unmarshal(norm, &ids) != nil || len(ids) > 50 {
 			return nil, "invalid"

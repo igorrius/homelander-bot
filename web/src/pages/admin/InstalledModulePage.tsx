@@ -1,5 +1,5 @@
 import { Alert, Anchor, Badge, Button, Card, Code, Group, Loader, Modal, Spoiler, Stack, Switch, Table, Tabs, Text } from '@mantine/core'
-import { IconChartLine, IconDatabase, IconHistory, IconKey, IconList, IconPlayerPlay, IconPlus, IconPuzzle, IconSettings, IconTrash, IconWebhook } from '@tabler/icons-react'
+import { IconChartLine, IconClick, IconDatabase, IconHistory, IconKey, IconList, IconPlayerPlay, IconPlus, IconPuzzle, IconSettings, IconTrash, IconWebhook } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -58,6 +58,78 @@ function Controls({ view }: { view: InstalledModuleView }) {
         <Remove view={view} />
       </Stack>
     </Card>
+  )
+}
+
+/** The module's resident actions: who may use each, a switch per action and for all, and the last calls. */
+function Actions({ view }: { view: InstalledModuleView }) {
+  const { t, i18n } = useTranslation()
+  const m = view.module
+  const set = useSetInstalledModule(m.code)
+  const actions = view.manifest.actions ?? []
+  const off = m.actionsOff ?? []
+  const allOff = off.includes('*')
+  const fields = view.manifest.settings.fields ?? []
+  const toggle = (name: string, on: boolean) => set.mutate({ actionsOff: on ? off.filter((n) => n !== name) : [...off, name] })
+  return (
+    <Stack>
+      {set.error && <Alert color="red">{errorText(t, set.error)}</Alert>}
+      <Card withBorder>
+        <Stack gap="sm">
+          <Text size="sm" c="dimmed">{t('admin.installed.actionsHint')}</Text>
+          <Switch label={t('admin.installed.actionsAllOn')} description={t('admin.installed.actionsAllOnHint')} checked={!allOff}
+            color="teal" disabled={set.isPending} data-testid="actions-all" onChange={(e) => set.mutate({ actionsOff: e.currentTarget.checked ? off.filter((n) => n !== '*') : [...off, '*'] })} />
+          <Table>
+            <Table.Tbody>
+              {actions.map((a) => {
+                const field = fields.find((f) => f.key === a.access)
+                return (
+                  <Table.Tr key={a.name}>
+                    <Table.Td>
+                      <Text fw={500}>{pickText(a.label, i18n.language) || a.name}</Text>
+                      <Text size="xs" c="dimmed">{t('admin.installed.actionWho', { setting: pickText(field?.label, i18n.language) || a.access })}</Text>
+                    </Table.Td>
+                    <Table.Td w={1}>
+                      <Switch aria-label={pickText(a.label, i18n.language) || a.name} checked={!allOff && !off.includes(a.name)} disabled={set.isPending || allOff}
+                        onChange={(e) => toggle(a.name, e.currentTarget.checked)} />
+                    </Table.Td>
+                  </Table.Tr>
+                )
+              })}
+            </Table.Tbody>
+          </Table>
+        </Stack>
+      </Card>
+      <Card withBorder>
+        <Stack gap="xs">
+          <Text fw={600}>{t('admin.installed.activity')}</Text>
+          {(view.activity ?? []).length === 0 ? (
+            <Text size="sm" c="dimmed">{t('admin.installed.activityEmpty')}</Text>
+          ) : (
+            <Table striped data-testid="action-activity">
+              <Table.Tbody>
+                {(view.activity ?? []).map((c, i) => {
+                  const a = actions.find((x) => x.name === c.action)
+                  return (
+                    <Table.Tr key={i}>
+                      <Table.Td><Text size="xs">{formatDateTime(c.at, i18n.language)}</Text></Table.Td>
+                      <Table.Td>{c.user ? <Anchor component={Link} to={`/admin/users/${c.user.id}`} size="sm">{c.user.name}</Anchor> : '—'}</Table.Td>
+                      <Table.Td><Text size="sm">{a ? pickText(a.label, i18n.language) : c.action}</Text></Table.Td>
+                      <Table.Td><Text size="xs" c="dimmed">{t(`admin.installed.surface.${c.surface}`, { defaultValue: c.surface })}</Text></Table.Td>
+                      <Table.Td>
+                        <Badge variant="light" size="sm" color={c.result === 'ok' ? 'teal' : c.result === 'forbidden' || c.result === 'off' ? 'gray' : 'red'}>
+                          {t(`admin.installed.actionResult.${c.result}`, { defaultValue: c.result })}
+                        </Badge>
+                      </Table.Td>
+                    </Table.Tr>
+                  )
+                })}
+              </Table.Tbody>
+            </Table>
+          )}
+        </Stack>
+      </Card>
+    </Stack>
   )
 }
 
@@ -329,6 +401,7 @@ export function InstalledModulePage() {
           <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'settings' }, { replace: true })} keepMounted={false}>
             <Tabs.List mb="lg">
               <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.installed.tabs.settings')}</Tabs.Tab>
+              {(q.data.manifest.actions ?? []).length > 0 && <Tabs.Tab value="actions" leftSection={<IconClick size={16} />}>{t('admin.installed.tabs.actions')}</Tabs.Tab>}
               <Tabs.Tab value="log" leftSection={<IconList size={16} />}>{t('admin.installed.tabs.log')}</Tabs.Tab>
               {q.data.metrics && <Tabs.Tab value="metrics" leftSection={<IconChartLine size={16} />}>{t('admin.installed.tabs.metrics')}</Tabs.Tab>}
               <Tabs.Tab value="data" leftSection={<IconDatabase size={16} />}>{t('admin.installed.tabs.data')}</Tabs.Tab>
@@ -339,6 +412,7 @@ export function InstalledModulePage() {
               {/* A new version brings a new schema: the form starts again from it. */}
               <ModuleSettingsForm key={q.data.module.version} view={q.data} />
             </Tabs.Panel>
+            {(q.data.manifest.actions ?? []).length > 0 && <Tabs.Panel value="actions"><Actions view={q.data} /></Tabs.Panel>}
             <Tabs.Panel value="log"><Logs code={code} /></Tabs.Panel>
             {q.data.metrics && <Tabs.Panel value="metrics"><Metrics code={code} /></Tabs.Panel>}
             <Tabs.Panel value="data"><Data view={q.data} /></Tabs.Panel>

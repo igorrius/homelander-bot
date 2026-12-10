@@ -35,6 +35,7 @@ type ModuleManifest struct {
 	Messages  ModuleMessages  `json:"messages"`
 	Members   ModuleMembers   `json:"members,omitzero"`
 	Vehicles  ModuleVehicles  `json:"vehicles,omitzero"`
+	Stock     ModuleStock     `json:"stock,omitzero"`
 	// HTTP are the hosts the module may call (http.fetch, http.send): names
 	// on the internet, or local network addresses ("192.168.1.20:8123"),
 	// which it reaches only when an admin lists them too (ModuleLocalNetwork).
@@ -43,6 +44,11 @@ type ModuleManifest struct {
 	// not supported yet: a module never sees people.
 	PersonalData []string             `json:"personal_data,omitempty"`
 	Settings     ModuleSettingsSchema `json:"settings"`
+	// Actions are what it offers residents in the bot and the cabinet, each guarded by an access setting (#236).
+	Actions []ModuleAction `json:"actions,omitempty"`
+	// Status is a data key it owns whose value (a string, or an object's "text") the bot and the cabinet show as the
+	// current state next to its actions ("Barrier: closed").
+	Status string `json:"status,omitempty"`
 }
 
 // ModuleTopic is an event a module publishes on the bus, with its payload's schema.
@@ -89,6 +95,9 @@ type ModuleMessages struct {
 	// Tag lets it set Telegram member tags with msg.tag_members and msg.tag_user (#336): the core
 	// finds the person and their residency, the module gives templates (#329).
 	Tag bool `json:"tag,omitempty"`
+	// Private lets it write to people privately without learning who they are (#312): to the residents of a
+	// premise (msg.send_premise) and to whoever pressed its button (msg.reply).
+	Private bool `json:"private,omitempty"`
 }
 
 // ModuleMembers says whether a module may let people into groups (#328).
@@ -244,6 +253,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 		v.add("messages.dm", "unsupported")
 	}
 	m.Settings.check(v)
+	checkActions(v, m)
 	return v.err()
 }
 
@@ -390,6 +400,10 @@ func (m *ModuleManifest) CanWrite(key string) bool {
 // Listens reports whether the module gets an event of this kind: kind is an
 // exact event name, "bus:<topic>" or "data.changed:<key>".
 func (m *ModuleManifest) Listens(kind string) bool {
+	if name, ok := strings.CutPrefix(kind, ModuleEventAction); ok {
+		_, declared := m.Action(name)
+		return declared
+	}
 	for _, e := range m.Events {
 		if e == kind {
 			return true

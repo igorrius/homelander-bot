@@ -21,6 +21,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/bus"
 	"github.com/igorrius/homelander-bot/internal/modrt"
 	"github.com/igorrius/homelander-bot/internal/obs"
+	"github.com/igorrius/homelander-bot/internal/ratelimit"
 	"github.com/igorrius/homelander-bot/internal/storage"
 )
 
@@ -51,7 +52,10 @@ type ModuleRuntime struct {
 	// DefaultLocale is the site's language, for admins without one.
 	DefaultLocale func(ctx context.Context) string
 	PublicURL     string
-	Log           *slog.Logger
+	// MenuChanged is called when the bot's command menu may change: a module offering residents actions was installed
+	// or the last one removed. nil: nothing to refresh.
+	MenuChanged func()
+	Log         *slog.Logger
 	// Random serves random(); nil: math/rand.
 	Random func() float64
 	// Limits are each module's technical guards (time, memory).
@@ -85,10 +89,21 @@ type ModuleRuntime struct {
 	// scheduled is the minute (unix seconds) Schedule last looked at.
 	scheduled atomic.Int64
 	sendRate  moduleSendRate
+	// privateRate counts msg.send_premise calls per module and hour.
+	privateRate modulePrivateRate
+	cooldowns   actionCooldowns
+	actionFails actionFailures
+	// actionLimits are the core-wide limits of action calls (#239).
+	actionLimits *ratelimit.Limiter
+	actionOnce   sync.Once
+	// withActions says whether an installed module offers residents actions: the bot's /services is in its menu.
+	withActions atomic.Bool
 }
 
 // moduleSlot is a module's loaded instance and the run it serves now.
 type moduleSlot struct {
+	// mu keeps one run at a time on the instance: a resident's action runs beside the queue.
+	mu      sync.Mutex
 	version string
 	updated time.Time
 	inst    *modrt.Instance
@@ -134,6 +149,10 @@ func (r *ModuleRuntime) Refresh(ctx context.Context) error {
 		codes = append(codes, m.Code)
 	}
 	r.codes.Store(&codes)
+	actions := slices.ContainsFunc(mods, func(m InstalledModule) bool { return len(m.Manifest.Actions) > 0 })
+	if r.withActions.Swap(actions) != actions && r.MenuChanged != nil {
+		r.MenuChanged()
+	}
 	return nil
 }
 
@@ -766,8 +785,11 @@ type moduleRun struct {
 	deleted int // msg.delete calls in this run
 	admits  int // chat.approve, chat.decline and chat.invite calls in this run
 	tagged  int // members msg.tag_members tagged (or would have) in this run
-	fetches int // HTTP requests made in this run
-	sends   int // requests queued by http.send in this run
+	private int // msg.send_premise calls in this run
+	// shadowed counts private messages shown to the shadow recipients in this run.
+	shadowed int
+	fetches  int // HTTP requests made in this run
+	sends    int // requests queued by http.send in this run
 	// test is set while module_test runs a draft: writes are recorded and
 	// rolled back, key-value state lives in memory.
 	test *moduleTest
@@ -809,6 +831,8 @@ func (r *ModuleRuntime) handle(ctx context.Context, ev QueuedModuleEvent) error 
 		if err != nil {
 			return err
 		}
+		slot.mu.Lock()
+		defer slot.mu.Unlock()
 		slot.run.Store(run)
 		defer slot.run.Store(nil)
 		if _, err := slot.inst.Call(ctx, "on_event", event); err != nil {

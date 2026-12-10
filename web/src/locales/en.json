@@ -242,6 +242,8 @@
       "noLabels": "No labels",
       "editLabels": "Edit labels",
       "labelsHint": "Messages sent to these labels come to this person in the bot.",
+      "grants": "May use",
+      "grantsInactive": "Only once the person is active: until then these labels give no access.",
       "premise": "Premise",
       "consents": {
         "title": "Data processing consents",
@@ -584,6 +586,8 @@
       "nameManaged": "Named after its residency status",
       "byStatusOnPerson": "Given by residency status",
       "people": "People: {{count}}",
+      "grantsHint": "The people with this label may use this module function. Chats carrying it grant nothing. Taking the label off a person takes the right away at once.",
+      "deleteGrants": "These people will lose access to: {{grants}}.",
       "peopleReachable": "Get messages now (active, bot linked): {{count}}"
     },
     "notifications": {
@@ -2191,6 +2195,7 @@
         "reads": "Reads data",
         "publishes": "Tells other modules",
         "settings": "Settings",
+        "offers": "Offers residents",
         "none": "nothing",
         "test": "Sandbox test",
         "passed": "Passed",
@@ -2209,11 +2214,13 @@
         "messages": "Messages",
         "message": {
           "send": "to the chats an admin chooses",
+          "private": "writes privately to the residents of a premise and to whoever presses its buttons, never learning who they are",
           "delete": "deletes messages in the house groups",
           "admit": "lets people into the house groups: approves join requests and sends invite links",
           "tag": "gives group members tags from their premise and status",
           "vehicles_read": "Look up car plates (owners and premises) and hear when cars are added, changed, removed or called",
-          "vehicles_call": "Call a car's owners on its own behalf"
+          "vehicles_call": "Call a car's owners on its own behalf",
+          "stock_read": "reads the housing stock (houses, entrances, premise numbers, never who lives where) and learns the premises of whoever presses its buttons"
         },
         "skipped": "… unchanged lines: {{count}}"
       },
@@ -2230,6 +2237,24 @@
       }
     },
     "installed": {
+      "accessHint": "The people carrying these labels may use it; chats with them grant nothing. A residency status's own label means everyone with that status. Nobody chosen: nobody may.",
+      "actionsHint": "What the module offers residents in the bot and the cabinet. Who may use an action is set in its access setting; switch an action off to hide it from everyone at once.",
+      "actionsAllOn": "Actions are on",
+      "actionsAllOnHint": "Switching this off hides all of the module's actions and refuses every call, while the rest of the module keeps working.",
+      "actionWho": "Who may use it: {{setting}}",
+      "activity": "Last calls",
+      "activityEmpty": "Nobody has used the module's actions yet.",
+      "surface": { "bot": "bot", "cabinet": "cabinet" },
+      "actionResult": {
+        "ok": "done",
+        "not_ok": "refused by the module",
+        "failed": "failed",
+        "timeout": "no answer",
+        "forbidden": "no access",
+        "off": "switched off",
+        "cooldown": "too soon",
+        "limited": "too many calls"
+      },
       "title": "Modules built by AI agents",
       "description": "Modules an AI agent built and an admin installed. Each runs on its own in a sandbox, reacts to its events and writes only its own data.",
       "versionLine": "Version {{version}} · {{date}}",
@@ -2255,6 +2280,7 @@
       "resume": "Resume",
       "tabs": {
         "settings": "Settings",
+        "actions": "Resident actions",
         "log": "Log",
         "metrics": "Metrics",
         "data": "Data",
@@ -2712,6 +2738,9 @@
         "enabled": "Module turned on",
         "disabled": "Module turned off",
         "settings_saved": "Module settings changed",
+        "premise_message": "Module wrote privately to a premise's residents",
+        "action": "Resident used a module action",
+        "actions_off": "Module actions switched on or off",
         "installed": "Module installed",
         "paused": "Module paused after failures",
         "resumed": "Module resumed",
@@ -2944,6 +2973,18 @@
     }
   },
   "cabinet": {
+    "actions": {
+      "state": "Now: {{state}}",
+      "confirm": "Are you sure?",
+      "yes": "Yes",
+      "cancel": "Cancel",
+      "done": "done",
+      "cooldown": "{{action}}: please wait {{count}} s before trying again.",
+      "limited": "Too many tries. Please try again in a minute.",
+      "failed": "{{action}} didn't work. Please try again later.",
+      "noAccess": "You may not use this any more.",
+      "gone": "This is not available now."
+    },
     "title": "My cabinet",
     "nav": {
       "label": "Cabinet sections",
