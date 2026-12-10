@@ -194,9 +194,15 @@
         "apartments": "Приміщення",
         "channels": "Месенджери",
         "history": "Історія",
+        "vehicles": "Авто",
         "penalties": "Покарання",
         "consents": "Згоди"
       },
+      "sectionsNav": "Розділи картки",
+      "sectionGroups": {
+        "modules": "Модулі"
+      },
+      "allSections": "Усі розділи",
       "copyPhone": "Копіювати телефон",
       "copyLink": "Копіювати посилання",
       "isMcp": "MCP (ШІ-агент)",
@@ -2392,7 +2398,6 @@
       "empty": "Авто ще немає: мешканці додають їх у кабінеті.",
       "noMatch": "Нічого не знайдено.",
       "noneForPerson": "Авто немає.",
-      "personCard": "Авто",
       "tabs": {
         "cars": "Авто",
         "calls": "Виклики",

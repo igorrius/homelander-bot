@@ -1,15 +1,17 @@
-import { ActionIcon, Alert, Anchor, Badge, Breadcrumbs, Button, Card, Checkbox, Code, Grid, Group, List, Loader, Select, Stack, Table, Tabs, Text, TextInput, Title, Tooltip } from '@mantine/core'
-import { IconCar, IconGavel, IconHistory, IconHome, IconId, IconMessages, IconPencil, IconShieldLock, IconTrash } from '@tabler/icons-react'
+import { ActionIcon, Alert, Anchor, Badge, Box, Breadcrumbs, Button, Card, Checkbox, Code, Grid, Group, List, Loader, NavLink, Select, Stack, Table, Text, TextInput, Title, Tooltip } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
+import { IconCar, IconChevronRight, IconGavel, IconHistory, IconHome, IconId, IconMessages, IconPencil, IconShieldLock, IconTrash } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useMe } from '../../api/public'
 import {
   useAddResidency, useDeleteResidency, usePatchUser, useRevokeGrant, useSetGrantScopes, useStatuses, useUnlinkChannel, useUpdateResidency, useUserCard,
   type UserPatch,
 } from '../../api/admin'
 import type { AdminUser, Residency, UserCard } from '../../api/types'
+import { BackLink } from '../../components/BackLink'
 import { CountBadge } from '../../components/CountBadge'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { errorText, useApiErrors } from '../../lib/errors'
@@ -28,7 +30,7 @@ import { LabelBadges } from './LabelBadges'
 import { LabelsModal } from './LabelsModal'
 import { ResidencyEditor } from './ResidencyEditor'
 import { premiseLabel, premisePlace } from '../../lib/premises'
-import { Copy, UserSummary } from './UserSummary'
+import { Copy, UserControls, UserSummary } from './UserSummary'
 import { UserConsents } from './UserConsents'
 
 function useSaved() {
@@ -321,8 +323,71 @@ function Residencies({ card }: { card: UserCard }) {
   )
 }
 
-const tabs = ['details', 'apartments', 'channels', 'vehicles', 'penalties', 'consents', 'history'] as const
-type Tab = (typeof tabs)[number]
+/** The sections of the card, in the order of the menu: the person's own data first, then what modules add. */
+const sections = ['details', 'apartments', 'channels', 'consents', 'history', 'vehicles', 'penalties'] as const
+type Section = (typeof sections)[number]
+const moduleSections: readonly Section[] = ['vehicles', 'penalties']
+
+const sectionIcons: Record<Section, typeof IconId> = {
+  details: IconId,
+  apartments: IconHome,
+  channels: IconMessages,
+  consents: IconShieldLock,
+  history: IconHistory,
+  vehicles: IconCar,
+  penalties: IconGavel,
+}
+
+type NavItem = { key: Section; count?: number }
+
+/**
+ * The card's sections as a vertical menu: it holds any number of them (modules keep adding more), every count stays
+ * in sight, and nothing scrolls sideways. Each item is a link, so a section opens in a new tab and keeps its address.
+ */
+function SectionNav({ items, active, hrefFor, drill }: { items: NavItem[]; active: Section | null; hrefFor: (s: Section) => string; drill: boolean }) {
+  const { t } = useTranslation()
+  const groups = [
+    { label: null, items: items.filter((it) => !moduleSections.includes(it.key)) },
+    { label: t('admin.user.sectionGroups.modules'), items: items.filter((it) => moduleSections.includes(it.key)) },
+  ].filter((g) => g.items.length > 0)
+  return (
+    <Card p="xs" component="nav" aria-label={t('admin.user.sectionsNav')}>
+      <Stack gap="sm">
+        {groups.map((g, i) => (
+          <Stack key={g.label ?? i} gap={2}>
+            {g.label && (
+              <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm" pt={4} pb={4}>
+                {g.label}
+              </Text>
+            )}
+            {g.items.map((it) => {
+              const Icon = sectionIcons[it.key]
+              return (
+                <NavLink
+                  key={it.key}
+                  component={Link}
+                  to={hrefFor(it.key)}
+                  // Side by side, switching sections replaces the address; on a phone, Back returns to the menu.
+                  replace={!drill}
+                  label={t(`admin.user.tabs.${it.key}`)}
+                  leftSection={<Icon size={18} stroke={1.6} />}
+                  rightSection={(it.count !== undefined || drill) && (
+                    <Group gap={6} wrap="nowrap">
+                      {it.count !== undefined && <Count n={it.count} />}
+                      {drill && <IconChevronRight size={16} stroke={1.6} aria-hidden />}
+                    </Group>
+                  )}
+                  active={it.key === active}
+                  aria-current={it.key === active ? 'page' : undefined}
+                />
+              )
+            })}
+          </Stack>
+        ))}
+      </Stack>
+    </Card>
+  )
+}
 
 function Count({ n }: { n: number }) {
   return (
@@ -339,24 +404,52 @@ export function UserCardPage() {
   const vehiclesOn = useModuleEnabled('vehicles') === true
   const [penaltyPage, setPenaltyPage] = useState(1)
   const penalties = useUserPenalties(id, penaltiesOn, penaltyPage)
-  const [params, setParams] = useSearchParams()
+  // Wide screens show the menu and the open section side by side; phones show the menu, then a section on its own.
+  const wide = useMediaQuery('(min-width: 62em)', true, { getInitialValueInEffect: false })
+  const [params] = useSearchParams()
+  const { pathname } = useLocation()
   const raw = params.get('tab')
-  const tab: Tab = (tabs as readonly string[]).includes(raw ?? '') ? (raw as Tab) : 'details'
-  const setTab = (v: string | null) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        next.set('tab', v ?? 'details')
-        return next
-      },
-      { replace: true },
-    )
+  const on = (s: Section) => (s === 'vehicles' ? vehiclesOn : s === 'penalties' ? penaltiesOn : true)
+  const chosen: Section | null = (sections as readonly string[]).includes(raw ?? '') && on(raw as Section) ? (raw as Section) : null
+  // A phone with no section chosen (or an unknown one) shows the menu; a wide screen opens the details.
+  const tab: Section | null = chosen ?? (wide || raw ? 'details' : null)
+  const hrefFor = (s: Section) => {
+    const next = new URLSearchParams(params)
+    next.set('tab', s)
+    return `${pathname}?${next.toString()}`
+  }
+  const menuHref = (() => {
+    const next = new URLSearchParams(params)
+    next.delete('tab')
+    const q = next.toString()
+    return q ? `${pathname}?${q}` : pathname
+  })()
+  // On a phone a section opens at its top, not where the menu was scrolled to.
+  useEffect(() => {
+    if (!wide) window.scrollTo?.({ top: 0 })
+  }, [wide, tab])
   if (card.isPending) return <Loader />
   if (card.isError) return <Alert color="red">{errorText(t, card.error)}</Alert>
   const { user } = card.data
   const tg = card.data.channels.find((c) => c.type === 'telegram')
   const detailsKey = [user.firstName, user.lastName, user.phone, user.locale].join('|')
+  const navItems: NavItem[] = [
+    { key: 'details' },
+    { key: 'apartments', count: card.data.residencies.length },
+    { key: 'channels', count: card.data.channels.length },
+    { key: 'consents' },
+    { key: 'history' },
+    ...(vehiclesOn ? [{ key: 'vehicles' as const }] : []),
+    ...(penaltiesOn ? [{ key: 'penalties' as const, count: penalties.data?.total }] : []),
+  ]
+  const showMenu = wide || tab === null
+  const panel = (s: Section, children: ReactNode) => (
+    <Box component="section" aria-label={t(`admin.user.tabs.${s}`)} hidden={tab !== s}>
+      {children}
+    </Box>
+  )
   // key: sections keep form and error state; never show them on another user's card.
+  // Every section stays mounted while hidden, so unsaved edits survive a look at another one.
   return (
     <Stack key={id}>
       <Breadcrumbs>
@@ -368,84 +461,38 @@ export function UserCardPage() {
         </Text>
       </Breadcrumbs>
       <Grid gap="md" align="flex-start">
-        <Grid.Col span={{ base: 12, md: 4 }}>
-          <UserSummary card={card.data} />
+        <Grid.Col span={{ base: 12, md: 4 }} display={showMenu ? undefined : 'none'}>
+          <Stack gap="md">
+            <UserSummary card={card.data} />
+            <SectionNav items={navItems} active={wide ? tab : null} hrefFor={hrefFor} drill={!wide} />
+            <UserControls card={card.data} />
+          </Stack>
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 8 }}>
-          <Tabs value={tab} onChange={(v) => setTab(v)}>
-            <Tabs.List mb="md" style={{ flexWrap: 'nowrap', overflowX: 'auto' }}>
-              <Tabs.Tab value="details" leftSection={<IconId size={16} />}>
-                {t('admin.user.tabs.details')}
-              </Tabs.Tab>
-              <Tabs.Tab value="apartments" leftSection={<IconHome size={16} />} rightSection={<Count n={card.data.residencies.length} />}>
-                {t('admin.user.tabs.apartments')}
-              </Tabs.Tab>
-              <Tabs.Tab value="channels" leftSection={<IconMessages size={16} />} rightSection={<Count n={card.data.channels.length} />}>
-                {t('admin.user.tabs.channels')}
-              </Tabs.Tab>
-              {vehiclesOn && (
-                <Tabs.Tab value="vehicles" leftSection={<IconCar size={16} />}>
-                  {t('admin.vehicles.personCard')}
-                </Tabs.Tab>
-              )}
-              {penaltiesOn && (
-                <Tabs.Tab value="penalties" leftSection={<IconGavel size={16} />} rightSection={<Count n={penalties.data?.total ?? 0} />}>
-                  {t('admin.user.tabs.penalties')}
-                </Tabs.Tab>
-              )}
-              <Tabs.Tab value="consents" leftSection={<IconShieldLock size={16} />}>
-                {t('admin.user.tabs.consents')}
-              </Tabs.Tab>
-              <Tabs.Tab value="history" leftSection={<IconHistory size={16} />}>
-                {t('admin.user.tabs.history')}
-              </Tabs.Tab>
-            </Tabs.List>
-            <Tabs.Panel value="details">
+        <Grid.Col span={{ base: 12, md: 8 }} display={tab === null ? 'none' : undefined}>
+          <Stack gap="md">
+            {!wide && tab && (
+              // On a phone the menu is out of sight, so the section says what it is and how to get back.
+              <Stack gap={6}>
+                <BackLink to={menuHref}>{t('admin.user.allSections')}</BackLink>
+                <Title order={2} size="h3">{t(`admin.user.tabs.${tab}`)}</Title>
+              </Stack>
+            )}
+            {panel('details', (
               <Stack>
                 <Details key={detailsKey} user={user} />
                 <Labels card={card.data} />
               </Stack>
-            </Tabs.Panel>
-            <Tabs.Panel value="apartments">
-              <Residencies card={card.data} />
-            </Tabs.Panel>
-            <Tabs.Panel value="channels">
+            ))}
+            {panel('apartments', <Residencies card={card.data} />)}
+            {panel('channels', (
               <Stack>
                 <Channels card={card.data} />
                 {(user.isAdmin || (card.data.mcpGrants ?? []).length > 0) && <Agents card={card.data} />}
                 {user.isAdmin && me.data?.id === user.id && <ConnectAgent user={user} />}
               </Stack>
-            </Tabs.Panel>
-            {vehiclesOn && (
-              <Tabs.Panel value="vehicles">
-                {tab === 'vehicles' && <VehicleList userId={user.id} />}
-              </Tabs.Panel>
-            )}
-            {penaltiesOn && (
-              <Tabs.Panel value="penalties">
-                <Card>
-                  <Stack>
-                    {tg && (
-                      <Group justify="flex-end">
-                        <IssueButton messenger={tg.type} externalId={tg.externalId} />
-                      </Group>
-                    )}
-                    {penalties.isPending ? <Loader /> : penalties.isError ? <Alert color="red">{errorText(t, penalties.error)}</Alert>
-                      : penalties.data.items.length === 0 ? <Text c="dimmed">{t('admin.penalties.empty.person')}</Text>
-                      : (
-                        <Stack gap={0}>
-                          <PenaltyTable items={penalties.data.items} withPerson={false} canLift />
-                          <PenaltyPager total={penalties.data.total} page={penaltyPage} onChange={setPenaltyPage} />
-                        </Stack>
-                      )}
-                  </Stack>
-                </Card>
-              </Tabs.Panel>
-            )}
-            <Tabs.Panel value="consents">
-              {tab === 'consents' && <UserConsents userId={user.id} locale={user.locale} />}
-            </Tabs.Panel>
-            <Tabs.Panel value="history">
+            ))}
+            {panel('consents', tab === 'consents' && <UserConsents userId={user.id} locale={user.locale} />)}
+            {panel('history', (
               <Card>
                 <Stack>
                   <Group justify="space-between">
@@ -457,8 +504,28 @@ export function UserCardPage() {
                   <AuditTable entries={card.data.audit} />
                 </Stack>
               </Card>
-            </Tabs.Panel>
-          </Tabs>
+            ))}
+            {vehiclesOn && panel('vehicles', tab === 'vehicles' && <VehicleList userId={user.id} />)}
+            {penaltiesOn && panel('penalties', (
+              <Card>
+                <Stack>
+                  {tg && (
+                    <Group justify="flex-end">
+                      <IssueButton messenger={tg.type} externalId={tg.externalId} />
+                    </Group>
+                  )}
+                  {penalties.isPending ? <Loader /> : penalties.isError ? <Alert color="red">{errorText(t, penalties.error)}</Alert>
+                    : penalties.data.items.length === 0 ? <Text c="dimmed">{t('admin.penalties.empty.person')}</Text>
+                    : (
+                      <Stack gap={0}>
+                        <PenaltyTable items={penalties.data.items} withPerson={false} canLift />
+                        <PenaltyPager total={penalties.data.total} page={penaltyPage} onChange={setPenaltyPage} />
+                      </Stack>
+                    )}
+                </Stack>
+              </Card>
+            ))}
+          </Stack>
         </Grid.Col>
       </Grid>
     </Stack>

@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { UserCard } from '../../api/types'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
@@ -19,9 +19,25 @@ function routes(card: UserCard, extra: Record<string, Route> = {}) {
   }
 }
 
+/** Sets the screen width the card sees: wide shows the menu and a section side by side, a phone one at a time. */
+const narrowMatch = window.matchMedia
+function screenWidth(wide: boolean) {
+  window.matchMedia = (query: string) => ({ ...narrowMatch(query), matches: wide && query.includes('min-width') })
+}
+
+/** A section in the card's menu, by its name (and count, when it has one). */
+async function section(name: string | RegExp) {
+  const nav = await screen.findByRole('navigation', { name: uk.admin.user.sectionsNav })
+  return within(nav).findByRole('link', { name })
+}
+
 describe('UserCardPage', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('uk')
+    screenWidth(true)
+  })
+  afterEach(() => {
+    window.matchMedia = narrowMatch
   })
 
   it('shows the consents and records one signed on paper', async () => {
@@ -46,16 +62,49 @@ describe('UserCardPage', () => {
     expect(callsTo(calls, 'POST /admin/users/5/consents/paper')[0].body).toMatchObject({ purpose: 'projects.contributions', note: 'заява №5' })
   })
 
-  it('has a penalties tab with a count while the module is on', async () => {
+  it('lists penalties under modules with a count while the module is on', async () => {
     mockApi(routes(userCard(), {
       'GET /admin/modules': { body: [feedModule(), penaltiesModule({ enabled: true })] },
       'GET /admin/users/5/penalties': { body: { items: [penalty({ person: { ...penalty().person, userId: 5 } })], total: 1 } },
     }))
     const { user } = renderApp('/admin/users/5')
-    const tab = await screen.findByRole('tab', { name: new RegExp(uk.admin.user.tabs.penalties) })
+    const tab = await section(new RegExp(uk.admin.user.tabs.penalties))
+    expect(within(screen.getByRole('navigation', { name: uk.admin.user.sectionsNav })).getByText(uk.admin.user.sectionGroups.modules)).toBeInTheDocument()
     await waitFor(() => expect(tab.textContent).toContain('1'))
     await user.click(tab)
     expect(await screen.findByText(uk.admin.penalties.kind.mute)).toBeInTheDocument()
+    expect(tab).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('opens details for a section whose module is off', async () => {
+    mockApi(routes(userCard()))
+    renderApp('/admin/users/5?tab=penalties')
+    expect(await screen.findByLabelText(uk.register.firstName)).toBeVisible()
+    expect(await section(uk.admin.user.tabs.details)).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('on a phone shows the menu first, then one section with a way back', async () => {
+    screenWidth(false)
+    mockApi(routes(userCard()))
+    const { user } = renderApp('/admin/users/5')
+    const history = await section(uk.admin.user.tabs.history)
+    expect(screen.getByLabelText(uk.register.firstName)).not.toBeVisible()
+    expect(screen.queryByRole('link', { name: uk.admin.user.allSections })).not.toBeInTheDocument()
+    await user.click(history)
+    expect(currentLocation()).toBe('/admin/users/5?tab=history')
+    expect(await screen.findByText(uk.audit.action.user.approved)).toBeVisible()
+    expect(screen.queryByRole('navigation', { name: uk.admin.user.sectionsNav })).toBeNull()
+    await user.click(screen.getByRole('link', { name: uk.admin.user.allSections }))
+    expect(currentLocation()).toBe('/admin/users/5')
+    expect(screen.getByRole('navigation', { name: uk.admin.user.sectionsNav })).toBeVisible()
+  })
+
+  it('on a phone opens a linked section straight away', async () => {
+    screenWidth(false)
+    mockApi(routes(userCard()))
+    renderApp('/admin/users/5?tab=details')
+    expect(await screen.findByLabelText(uk.register.firstName)).toBeVisible()
+    expect(screen.getByRole('link', { name: uk.admin.user.allSections })).toBeInTheDocument()
   })
 
   it('opens the issue page for the user from the penalties tab', async () => {
@@ -70,11 +119,13 @@ describe('UserCardPage', () => {
       .toHaveAttribute('href', '/admin/modules/penalties/new?messenger=telegram&externalId=2000005')
   })
 
-  it('has no penalties tab while the module is off', async () => {
+  it('has no penalties section and no modules group while the module is off', async () => {
     mockApi(routes(userCard()))
     renderApp('/admin/users/5')
-    await screen.findByRole('tab', { name: uk.admin.user.tabs.details })
-    expect(screen.queryByRole('tab', { name: new RegExp(uk.admin.user.tabs.penalties) })).not.toBeInTheDocument()
+    await section(uk.admin.user.tabs.details)
+    const nav = screen.getByRole('navigation', { name: uk.admin.user.sectionsNav })
+    expect(within(nav).queryByRole('link', { name: new RegExp(uk.admin.user.tabs.penalties) })).not.toBeInTheDocument()
+    expect(within(nav).queryByText(uk.admin.user.sectionGroups.modules)).not.toBeInTheDocument()
   })
 
   it("shows and edits the person's labels", async () => {
@@ -105,35 +156,35 @@ describe('UserCardPage', () => {
     expect(within(residencies).getByRole('columnheader', { name: uk.admin.user.residencyStatus })).toBeInTheDocument()
   })
 
-  it('opens the details tab by default', async () => {
+  it('opens the details by default on a wide screen', async () => {
     mockApi(routes(userCard()))
     renderApp('/admin/users/5')
     expect(await screen.findByLabelText(uk.register.firstName)).toHaveValue('Olena')
     expect(screen.queryByRole('table', { name: uk.admin.user.residencies })).toBeNull()
   })
 
-  it('falls back to details for an unknown tab', async () => {
+  it('falls back to details for an unknown section', async () => {
     mockApi(routes(userCard()))
     renderApp('/admin/users/5?tab=bogus')
     expect(await screen.findByLabelText(uk.register.firstName)).toBeInTheDocument()
   })
 
-  it('keeps the open tab in the address', async () => {
+  it('keeps the open section in the address', async () => {
     mockApi(routes(userCard()))
     const { user } = renderApp('/admin/users/5')
-    await user.click(await screen.findByRole('tab', { name: uk.admin.user.tabs.history }))
+    await user.click(await section(uk.admin.user.tabs.history))
     expect(await screen.findByText(uk.audit.action.user.approved)).toBeInTheDocument()
     expect(currentLocation()).toBe('/admin/users/5?tab=history')
   })
 
-  it('keeps unsaved edits when the admin looks at another tab', async () => {
+  it('keeps unsaved edits when the admin looks at another section', async () => {
     mockApi(routes(userCard()))
     const { user } = renderApp('/admin/users/5')
     const first = await screen.findByLabelText(uk.register.firstName)
     await user.clear(first)
     await user.type(first, 'Olha')
-    await user.click(screen.getByRole('tab', { name: uk.admin.user.tabs.history }))
-    await user.click(screen.getByRole('tab', { name: uk.admin.user.tabs.details }))
+    await user.click(await section(uk.admin.user.tabs.history))
+    await user.click(await section(uk.admin.user.tabs.details))
     expect(await screen.findByLabelText(uk.register.firstName)).toHaveValue('Olha')
   })
 
@@ -151,12 +202,12 @@ describe('UserCardPage', () => {
     expect(await screen.findByRole('button', { name: uk.admin.user.copyLink })).toBeInTheDocument()
   })
 
-  it('counts apartments and messengers in the tab names', async () => {
+  it('counts apartments and messengers in the menu', async () => {
     mockApi(routes(userCard()))
     renderApp('/admin/users/5')
     await screen.findByRole('heading', { name: 'Olena Test' })
-    expect(screen.getByRole('tab', { name: new RegExp(`^${uk.admin.user.tabs.apartments}\\s*1$`) })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: new RegExp(`^${uk.admin.user.tabs.channels}\\s*1$`) })).toBeInTheDocument()
+    expect(await section(new RegExp(`^${uk.admin.user.tabs.apartments}\\s*1$`))).toBeInTheDocument()
+    expect(await section(new RegExp(`^${uk.admin.user.tabs.channels}\\s*1$`))).toBeInTheDocument()
   })
 
   it('offers the bot link to a person who has not activated yet', async () => {
@@ -361,7 +412,7 @@ describe('UserCardPage', () => {
     await user.click(screen.getByRole('link', { name: 'Olena Test' }))
     await user.click(await screen.findByRole('switch', { name: uk.admin.user.isAdmin }))
     expect(await screen.findByText(uk.errors.last_admin)).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: uk.admin.user.tabs.history }))
+    await user.click(await section(uk.admin.user.tabs.history))
     await user.click((await screen.findAllByRole('link', { name: 'Adam Admin' }))[0])
     expect(await screen.findByRole('heading', { name: 'Adam Admin' })).toBeInTheDocument()
     expect(screen.queryByText(uk.errors.last_admin)).not.toBeInTheDocument()

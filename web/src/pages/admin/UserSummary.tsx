@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Anchor, Avatar, Badge, Button, Card, CopyButton, Divider, Group, Paper, Stack, Switch, Text, Title, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Avatar, Badge, Button, Card, CopyButton, Group, Paper, Stack, Switch, Text, Title, Tooltip } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconBrandTelegram, IconCheck, IconCopy, IconPhone } from '@tabler/icons-react'
 import { QRCodeSVG } from 'qrcode.react'
@@ -60,25 +60,11 @@ function BotLink() {
   )
 }
 
-/** The left column of the user card: who this is, how to reach them, roles and the main actions. */
+/** The top of the user card's left column: who this is, how to reach them and, before activation, the bot link. */
 export function UserSummary({ card }: { card: UserCard }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { user } = card
-  const patch = usePatchUser(user.id)
-  const action = useUserAction()
-  const busy = patch.isPending || action.isPending
-  const saved = () => notifications.show({ message: t('common.saved'), color: 'green' })
-  const run = (a: UserAction) => {
-    patch.reset()
-    action.mutate({ id: user.id, action: a }, { onSuccess: saved })
-  }
-  const setFlag = (body: UserPatch) => {
-    action.reset()
-    patch.mutate(body, { onSuccess: saved })
-  }
-  const err = patch.error ?? action.error
   const telegram = card.channels.find((c) => c.type === 'telegram')
-  const firstAdmin = user.source === 'bootstrap'
   // Activated by an admin without a messenger: counts, but cannot sign in.
   const noMessenger = user.status === 'active' && card.channels.length === 0
   return (
@@ -125,8 +111,34 @@ export function UserSummary({ card }: { card: UserCard }) {
         </Stack>
 
         {user.status === 'awaiting_activation' && <BotLink />}
+      </Stack>
+    </Card>
+  )
+}
 
-        <Divider />
+/** The bottom of the user card's left column: roles, dates and the main actions. */
+export function UserControls({ card }: { card: UserCard }) {
+  const { t, i18n } = useTranslation()
+  const { user } = card
+  const patch = usePatchUser(user.id)
+  const action = useUserAction()
+  const busy = patch.isPending || action.isPending
+  const saved = () => notifications.show({ message: t('common.saved'), color: 'green' })
+  const run = (a: UserAction) => {
+    patch.reset()
+    action.mutate({ id: user.id, action: a }, { onSuccess: saved })
+  }
+  const setFlag = (body: UserPatch) => {
+    action.reset()
+    patch.mutate(body, { onSuccess: saved })
+  }
+  const err = patch.error ?? action.error
+  const firstAdmin = user.source === 'bootstrap'
+  // Activated by an admin without a messenger: counts, but cannot sign in.
+  const noMessenger = user.status === 'active' && card.channels.length === 0
+  return (
+    <Card>
+      <Stack gap="md">
         <Stack gap="xs">
           <Text size="xs" fw={600} c="dimmed" tt="uppercase">
             {t('admin.user.roles')}

@@ -61,6 +61,16 @@ async function groundFloorHouse(demo) {
   return h
 }
 
+/** Shows every module that adds a section to the person card as on, without turning it on for the other shots. */
+async function allPersonModules(page) {
+  await page.route('**/api/v1/admin/modules', async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    const on = new Set(['vehicles', 'penalties'])
+    await route.fulfill({ response: res, json: body.map((m) => (on.has(m.code) ? { ...m, enabled: true } : m)) })
+  })
+}
+
 /** The pages to check, with the ids of the demo's houses, a lived-in premise and a resident. */
 async function shotsFor(demo, lang) {
   const houses = await api(demo, '/admin/houses')
@@ -294,6 +304,9 @@ async function shotsFor(demo, lang) {
     { name: 'house', who: 'admin', path: `/admin/houses/${h1.id}` },
     { name: 'users', who: 'admin', path: '/admin/users' },
     { name: 'user-premises', who: 'admin', path: `/admin/users/${resident.id}?tab=apartments` },
+    // The person card with every module section on: its menu (on a phone, the menu alone) and one module section.
+    { name: 'user-card', who: 'admin', path: `/admin/users/${resident.id}`, before: allPersonModules },
+    { name: 'user-card-penalties', who: 'admin', path: `/admin/users/${resident.id}?tab=penalties`, before: allPersonModules },
     { name: 'applications', who: 'admin', path: '/admin/applications' },
     { name: 'poll-new', who: 'admin', path: '/admin/modules/polls/new' },
     { name: 'poll', who: 'admin', path: `/admin/modules/polls/${poll}` },

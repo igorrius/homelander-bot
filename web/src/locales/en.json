@@ -194,9 +194,15 @@
         "apartments": "Premises",
         "channels": "Messengers",
         "history": "History",
+        "vehicles": "Cars",
         "penalties": "Penalties",
         "consents": "Consents"
       },
+      "sectionsNav": "Card sections",
+      "sectionGroups": {
+        "modules": "Modules"
+      },
+      "allSections": "All sections",
       "copyPhone": "Copy phone",
       "copyLink": "Copy link",
       "isMcp": "MCP (AI agent)",
@@ -2392,7 +2398,6 @@
       "empty": "No cars yet: residents add them in the cabinet.",
       "noMatch": "No car matches.",
       "noneForPerson": "No cars.",
-      "personCard": "Cars",
       "tabs": {
         "cars": "Cars",
         "calls": "Calls",

@@ -54,7 +54,7 @@ agree again.
   it, the vote counts once it is given.
 - **Chats**: `/rules` answers with a link to the policy, since moderation processes data.
 
-Paper consents are recorded on the person's card, tab **Consents**.
+Paper consents are recorded on the person's card, section **Consents**.
 
 ## When a text changes
 

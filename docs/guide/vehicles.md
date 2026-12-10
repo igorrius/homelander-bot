@@ -35,7 +35,7 @@ data download includes their cars.
 in any of the ways above, or the owner's name to find it. **Edit** fixes a plate or a name and
 **Remove** deletes a car. **Download CSV** gives the whole register (plate,
 the car's name, the owner, their premises, when it was added; no phones), and the download is in the
-audit log. The person card has a **Cars** tab with that person's cars. Every add, change and removal is
+audit log. The person card has a **Cars** section (under Modules) with that person's cars. Every add, change and removal is
 in the audit log.
 
 The **Calls** tab is the log of every call of the last 90 days: when, the plate, who called and from
