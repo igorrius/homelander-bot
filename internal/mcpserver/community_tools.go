@@ -143,7 +143,9 @@ func (t tools) moduleSettingsTable() map[string]moduleSettings {
 	}
 	if d.Projects != nil {
 		out[domain.ProjectsCode] = settingsOf(d.Projects.Settings, d.Projects.SaveSettings,
-			"currency: the three-letter code (ISO 4217) of project collections, such as \"EUR\".")
+			"currency: the three-letter code (ISO 4217) of project collections, such as \"EUR\". balanceAllowed (default false): "+
+				"projects may show their balance (collected − spent) to residents, on the site and in the chats, each with its own "+
+				"\"Show the balance\" switch; off, only the team and admins see a balance. Send both fields.")
 	}
 	if d.Vehicles != nil {
 		out[domain.VehiclesCode] = settingsOf(d.Vehicles.Settings, d.Vehicles.SaveSettings,

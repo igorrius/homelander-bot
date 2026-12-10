@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { useLogout, useMe } from '../api/public'
 import type { Me } from '../api/types'
 import { fullName } from '../lib/format'
+import { isStaff } from '../lib/roles'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { SiteLogo } from './SiteLogo'
 import { premisePlace } from '../lib/premises'
@@ -62,7 +63,7 @@ function AccountMenu({ me }: { me: Me }) {
         <Menu.Item component={Link} to="/my" leftSection={<IconUserCircle size={16} />}>
           {t('home.cabinet')}
         </Menu.Item>
-        {me.isAdmin && (
+        {isStaff(me) && (
           <Menu.Item component={Link} to="/admin" leftSection={<IconLayoutDashboard size={16} />}>
             {t('home.admin')}
           </Menu.Item>

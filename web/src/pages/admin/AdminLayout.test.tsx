@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes, penaltiesModule, publicRoutes, resident } from '../../test/fixtures'
+import { admin, adminRoutes, penaltiesModule, publicRoutes, resident } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
 describe('AdminLayout', () => {
@@ -29,6 +29,17 @@ describe('AdminLayout', () => {
     const help = await screen.findByTestId('help-button')
     expect(help).toHaveAttribute('href', 'https://igorrius.github.io/homelander-bot/uk/guide/#overview')
     expect(help).toHaveAttribute('target', '_blank')
+  })
+
+  it('gives an operator the day-to-day sections only', async () => {
+    mockApi({ ...adminRoutes, 'GET /me': { body: { ...admin, isAdmin: false, isOperator: true } } })
+    renderApp('/admin/site')
+    expect(await screen.findByTestId('admin-only')).toHaveTextContent(uk.admin.roles.adminOnly.title)
+    expect(screen.getByRole('link', { name: uk.admin.nav.users })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: uk.admin.nav.chats })).toBeInTheDocument()
+    for (const name of [uk.admin.nav.site, uk.admin.nav.modules, uk.admin.nav.serviceAccounts, uk.admin.nav.backups, uk.admin.nav.audit, uk.admin.nav.houses]) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+    }
   })
 
   it('opens the overview by default', async () => {

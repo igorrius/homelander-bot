@@ -109,8 +109,8 @@ func (a ProjectAccess) Manages(p Project) bool {
 // projects as residents do, and a project of their own team with exactly their ticks. The cabinet's project routes
 // pass every call through it; Can stays the only check.
 func CabinetUser(u User) User {
-	if u.IsAdmin {
-		u.IsAdmin, u.IsResident = false, true
+	if u.Staff() {
+		u.IsAdmin, u.IsOperator, u.IsResident = false, false, true
 	}
 	return u
 }
@@ -120,7 +120,7 @@ func (s *ProjectService) access(ctx context.Context, p Project, u User) (Project
 	if u.ID == 0 || u.Status != StatusActive {
 		return ProjectAccess{}, nil
 	}
-	a := ProjectAccess{UserID: u.ID, Admin: u.IsAdmin, Resident: u.IsResident}
+	a := ProjectAccess{UserID: u.ID, Admin: u.Staff(), Resident: u.IsResident}
 	team, err := s.R.Projects.Team(ctx, p.ID)
 	if err != nil {
 		return a, err

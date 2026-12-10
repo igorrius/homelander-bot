@@ -462,7 +462,7 @@ func (b *pollReport) table(r *Report, closed bool) error {
 // level): an admin; a resident who may vote in p now; or, for a closed poll
 // whose units were kept, one whose premise (person mode: themself) could vote.
 func (s *PollService) InReportScope(ctx context.Context, p Poll, u User) (bool, error) {
-	if u.IsAdmin {
+	if u.Staff() {
 		return true, nil
 	}
 	units, err := s.Eligible(ctx, p, u.ID)

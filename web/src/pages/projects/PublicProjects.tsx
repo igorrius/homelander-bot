@@ -43,6 +43,8 @@ export interface PublicProject {
   counted?: number | null
   /** Spent on expenses while the project keeps them (expenses = true): the total only, never lines (§6). */
   spent?: number | null
+  /** Collected − spent: only for a project that shows it to residents (allowed in the module's settings). */
+  balance?: number | null
   stages: string
   pay_ways?: string | null
   page: string
@@ -213,6 +215,7 @@ export function PublicProjectPage() {
   const progress = rowProgress(p)
   const money = p.collection !== false && p.collected !== null && p.collected !== undefined
   const spent = p.expenses && p.spent !== null && p.spent !== undefined ? toMinor(p.spent) : null
+  const balance = money && spent !== null && p.balance !== null && p.balance !== undefined ? toMinor(p.balance) : null
   const planned = range(p.planned_start ?? '', p.planned_end ?? '')
   return (
     <Frame>
@@ -268,7 +271,16 @@ export function PublicProjectPage() {
                   {t('projects.money.contributed', { contributed: p.contributed ?? 0, counted: p.counted })}
                 </Text>
               ) : null}
-              {spent !== null && <Text size="sm" data-testid="public-spent">{t('projects.expenses.spent', { amount: formatMoney(spent, p.currency, i18n.language) })}</Text>}
+              {spent !== null && (
+                <Text size="sm" data-testid="public-spent">
+                  {t('projects.expenses.spent', { amount: formatMoney(spent, p.currency, i18n.language) })}
+                  {balance !== null && (
+                    <Text span c={balance < 0 ? 'red' : 'dimmed'} size="sm" data-testid="public-balance">
+                      {' · '}{t('projects.expenses.balance', { amount: formatMoney(balance, p.currency, i18n.language) })}
+                    </Text>
+                  )}
+                </Text>
+              )}
             </Stack>
           </Card>
         )}

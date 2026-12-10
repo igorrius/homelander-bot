@@ -87,8 +87,8 @@ describe('UsersPage', () => {
     const { user } = renderApp('/admin/users')
     await choose(user, uk.admin.users.house, 'House A')
     await user.click(screen.getByRole('tab', { name: new RegExp(uk.userStatus.active) }))
-    await choose(user, uk.admin.users.isAdmin, uk.common.yes)
-    await waitFor(() => expect(lastQuery(calls).get('isAdmin')).toBe('true'))
+    await choose(user, uk.admin.users.role, uk.admin.roles.operator)
+    await waitFor(() => expect(lastQuery(calls).get('isOperator')).toBe('true'))
     expect(lastQuery(calls).get('houseId')).toBe('1')
     expect(lastQuery(calls).get('status')).toBe('active')
     expect(currentLocation()).toContain('status=active')
@@ -149,11 +149,11 @@ describe('UsersPage', () => {
     await user.type(within(dialog).getByLabelText(uk.register.phone), '+380500000003')
     await user.type(within(dialog).getByLabelText(uk.register.firstName), 'Petro')
     await user.type(within(dialog).getByLabelText(uk.register.lastName), 'Test')
-    await user.click(within(dialog).getByRole('checkbox', { name: uk.admin.user.isAdmin }))
+    await choose(user, uk.admin.roles.label, uk.admin.roles.admin)
     await user.click(within(dialog).getByRole('button', { name: uk.common.save }))
     await waitFor(() => expect(currentLocation()).toBe('/admin/users/7'))
     expect(callsTo(calls, 'POST /admin/users').map((c) => c.body)).toEqual([
-      { phone: '+380500000003', firstName: 'Petro', lastName: 'Test', isResident: false, isAdmin: true },
+      { phone: '+380500000003', firstName: 'Petro', lastName: 'Test', isResident: false, isAdmin: true, isOperator: false },
     ])
   })
 

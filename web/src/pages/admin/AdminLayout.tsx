@@ -1,4 +1,4 @@
-import { AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
+import { Alert, AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconAddressBook, IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconCheck, IconChevronDown, IconClipboardList, IconDatabase, IconDatabaseExport, IconDeviceDesktop, IconExternalLink, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconHome, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconLogout, IconMessages, IconMoon, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconSun, IconTags, IconUserCircle, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +13,7 @@ import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { SiteLogo } from '../../components/SiteLogo'
 import { AdminVersion, ReportBugLink } from '../../components/VersionFooter'
 import { fullName } from '../../lib/format'
+import { isStaff, operatorMayOpen } from '../../lib/roles'
 
 interface NavItem {
   to: string
@@ -32,7 +33,7 @@ interface NavGroup {
   items: NavItem[]
 }
 
-function Nav({ onNavigate }: { onNavigate(): void }) {
+function Nav({ onNavigate, isAdmin }: { onNavigate(): void; isAdmin: boolean }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const summary = useSummary()
@@ -51,7 +52,7 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
   const openAppeals = summary.data?.openAppeals ?? 0
   const pendingContributions = summary.data?.pendingContributions ?? 0
   const pausedModules = summary.data?.pausedModules ?? 0
-  const groups: NavGroup[] = [
+  const all: NavGroup[] = [
     { items: [{ to: '/admin', icon: IconLayoutDashboard, label: t('admin.nav.overview'), exact: true }] },
     {
       label: t('admin.navGroup.people'),
@@ -95,6 +96,10 @@ function Nav({ onNavigate }: { onNavigate(): void }) {
       ],
     },
   ]
+  // Operators see only the day-to-day sections; the system stays with admins.
+  const groups = isAdmin ? all : all
+    .map((g) => ({ ...g, items: g.items.filter((it) => !it.external && operatorMayOpen(it.to)) }))
+    .filter((g) => g.items.length > 0)
   return (
     <Stack gap="lg">
       {groups.map((g, i) => (
@@ -223,6 +228,7 @@ function UserMenu({ me }: { me: Me }) {
 export function AdminLayout() {
   const { t } = useTranslation()
   const me = useMe()
+  const { pathname } = useLocation()
   const [opened, { toggle, close }] = useDisclosure(false)
   if (me.isPending) {
     return (
@@ -232,7 +238,8 @@ export function AdminLayout() {
     )
   }
   if (!me.data) return <Navigate to="/login" replace />
-  if (!me.data.isAdmin) return <Navigate to="/" replace />
+  if (!isStaff(me.data)) return <Navigate to="/" replace />
+  const isAdmin = me.data.isAdmin
   return (
     <AppShell header={{ height: 60 }} navbar={{ width: 250, breakpoint: 'sm', collapsed: { mobile: !opened } }} padding="lg">
       <AppShell.Header>
@@ -260,7 +267,7 @@ export function AdminLayout() {
       </AppShell.Header>
       <AppShell.Navbar p="sm">
         <AppShell.Section grow component={ScrollArea}>
-          <Nav onNavigate={close} />
+          <Nav onNavigate={close} isAdmin={isAdmin} />
         </AppShell.Section>
         <AppShell.Section pt="sm" px="sm" style={{ borderTop: '1px solid var(--app-shell-border-color)' }}>
           {/* On phones the header has no room for the title, so the version is here. */}
@@ -271,7 +278,11 @@ export function AdminLayout() {
         </AppShell.Section>
       </AppShell.Navbar>
       <AppShell.Main bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))">
-        <Outlet />
+        {isAdmin || operatorMayOpen(pathname) ? <Outlet /> : (
+          <Alert color="gray" title={t('admin.roles.adminOnly.title')} data-testid="admin-only">
+            {t('admin.roles.adminOnly.text')}
+          </Alert>
+        )}
       </AppShell.Main>
     </AppShell>
   )

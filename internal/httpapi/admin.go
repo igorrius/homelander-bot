@@ -21,7 +21,8 @@ const (
 	maxUpload       = 5<<20 + 1<<10
 )
 
-// RegisterAdmin adds the /api/v1/admin routes, all behind RequireAdmin.
+// RegisterAdmin adds the /api/v1/admin routes: the day-to-day ones (OperatorRoute)
+// behind RequireStaff, every other one behind RequireAdmin.
 func RegisterAdmin(s *Server, api API) {
 	h := handlerCtx{s, api}
 	routes := map[string]http.HandlerFunc{
@@ -70,7 +71,11 @@ func RegisterAdmin(s *Server, api API) {
 	registerProposals(h, routes)
 	registerResidentList(h, routes)
 	for pattern, fn := range routes {
-		s.API().Handle(pattern, RequireAdmin(fn))
+		if OperatorRoute(pattern) {
+			s.API().Handle(pattern, RequireStaff(fn))
+		} else {
+			s.API().Handle(pattern, RequireAdmin(fn))
+		}
 	}
 	if api.Dashboard != nil {
 		s.API().Handle("GET "+MetricsDashboardPath, RequireAdmin(dashboard(api.Dashboard)))
@@ -247,7 +252,8 @@ func hasType(chans []domain.Channel, typ string) bool {
 func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 	v := validationFields{}
 	q := r.URL.Query()
-	f := domain.UserFilter{Query: q.Get("q"), IsAdmin: queryBool(r, "isAdmin", v), IsResident: queryBool(r, "isResident", v)}
+	f := domain.UserFilter{Query: q.Get("q"), IsAdmin: queryBool(r, "isAdmin", v),
+		IsOperator: queryBool(r, "isOperator", v), IsResident: queryBool(r, "isResident", v)}
 	f.Limit, f.Offset = page(r)
 	if raw := q.Get("houseId"); raw != "" {
 		if id, err := strconv.ParseInt(raw, 10, 64); err == nil {
@@ -472,13 +478,14 @@ func (h handlerCtx) addUser(w http.ResponseWriter, r *http.Request) {
 		LastName   string `json:"lastName"`
 		IsResident bool   `json:"isResident"`
 		IsAdmin    bool   `json:"isAdmin"`
+		IsOperator bool   `json:"isOperator"`
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
 		return
 	}
 	u, err := h.api.Users.AddUser(r.Context(), domain.NewUser{Phone: in.Phone, FirstName: in.FirstName, LastName: in.LastName,
-		IsResident: in.IsResident, IsAdmin: in.IsAdmin}, h.actor(r))
+		IsResident: in.IsResident, IsAdmin: in.IsAdmin, IsOperator: in.IsOperator}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -508,6 +515,7 @@ func (h handlerCtx) patchUser(w http.ResponseWriter, r *http.Request) {
 		Locale     *string `json:"locale"`
 		IsResident *bool   `json:"isResident"`
 		IsAdmin    *bool   `json:"isAdmin"`
+		IsOperator *bool   `json:"isOperator"`
 		IsMCP      *bool   `json:"isMcp"`
 	}
 	if err := decode(r, &in); err != nil {

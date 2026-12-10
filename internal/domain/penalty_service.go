@@ -90,7 +90,7 @@ func (s *PenaltyService) admin(ctx context.Context, id *int64) (User, error) {
 	} else if err != nil {
 		return User{}, err
 	}
-	if !u.IsAdmin || u.Status != StatusActive {
+	if !u.Staff() || u.Status != StatusActive {
 		return User{}, ErrForbidden
 	}
 	return u, nil

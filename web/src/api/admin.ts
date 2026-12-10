@@ -24,6 +24,7 @@ export interface UserQuery {
   houseId?: number
   status?: UserStatus
   isAdmin?: boolean
+  isOperator?: boolean
   isResident?: boolean
   /** "newest" orders by application time, newest first; the default is by name. */
   sort?: 'newest'
@@ -88,6 +89,7 @@ export interface NewUser {
   lastName: string
   isResident: boolean
   isAdmin: boolean
+  isOperator?: boolean
 }
 
 export function useAddUser() {
@@ -109,7 +111,7 @@ export function useUserCard(id: number) {
   return useQuery({ queryKey: qka.user(id), queryFn: () => api<UserCard>(`/admin/users/${id}`) })
 }
 
-export type UserPatch = Partial<Pick<Me, 'firstName' | 'lastName' | 'phone' | 'locale' | 'isResident' | 'isAdmin'>> & { isMcp?: boolean }
+export type UserPatch = Partial<Pick<Me, 'firstName' | 'lastName' | 'phone' | 'locale' | 'isResident' | 'isAdmin' | 'isOperator'>> & { isMcp?: boolean }
 
 export function usePatchUser(id: number) {
   const qc = useQueryClient()

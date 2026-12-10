@@ -137,9 +137,11 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		return cfg.DefaultLocale
 	}
 	notifier := &domain.Notifier{R: repos, Now: now, I18n: tr, DefaultLocale: siteLocale}
+	alerts := &domain.AccessAlerts{R: repos, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale}
 	users := &domain.UserService{R: repos, Now: now, Limits: limits, Region: cfg.DefaultPhoneRegion,
 		PendingCap: pendingCap, Locales: config.SupportedLocales, AllLocales: tr.Supported,
-		Secret: cfg.AppSecret, Notifier: notifier, I18n: tr, PublicURL: cfg.PublicURL.String(), DefaultLocale: siteLocale}
+		Secret: cfg.AppSecret, Notifier: notifier, I18n: tr, PublicURL: cfg.PublicURL.String(), DefaultLocale: siteLocale,
+		Alerts: alerts}
 	labels := &domain.LabelService{R: repos, Now: now}
 	catalog := &domain.CatalogService{R: repos, Now: now, Locales: config.SupportedLocales, DefaultLocale: cfg.DefaultLocale, AllLocales: tr.Supported}
 	data := &domain.DataService{R: repos, Now: now, Limits: limits, Locales: config.SupportedLocales, AllLocales: tr.Supported, Secret: cfg.AppSecret, Bus: events}
@@ -409,7 +411,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	server.Instrument(tel.Meter("homelander/http"))
 	server.WithSession(auth)
 	mcpAuth := &domain.McpAuthService{R: repos, Now: now, Allowed: domain.RedirectPolicy(cfg.MCPRedirectURIs),
-		Resource: strings.TrimRight(cfg.PublicURL.String(), "/") + httpapi.MCPPath}
+		Resource: strings.TrimRight(cfg.PublicURL.String(), "/") + httpapi.MCPPath, Alerts: alerts}
 	var updates *updatecheck.Checker
 	if !cfg.UpdateCheckDisabled {
 		updates = updatecheck.New(buildinfo.Version, buildinfo.RepoURL, log)
@@ -424,7 +426,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
-		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data}, Events: extEvents,
+		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data, Alerts: alerts}, Events: extEvents,
 		JoinGuard: joinGuard,
 		MiniApp: func(initData string) (domain.MessengerAccount, error) {
 			id, err := telegram.VerifyInitData(cfg.TelegramBotToken, initData, now(), telegram.InitDataMaxAge)

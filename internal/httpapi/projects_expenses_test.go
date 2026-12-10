@@ -234,3 +234,31 @@ func TestProjectCSVEndpoints(t *testing.T) {
 		}
 	}
 }
+
+// The balance reaches residents only when the module's settings allow it and the project's switch is on.
+func TestProjectBalanceSwitchEndpoints(t *testing.T) {
+	rg := newExpenseRig(t)
+	if r := rg.form("POST", rg.cab("/expenses"), map[string]string{"what": "Repair", "amount": "30000"}, rg.money); r.Code != 201 {
+		t.Fatalf("expense = %d %s", r.Code, r.Body)
+	}
+	if r := rg.get(rg.cab(""), rg.lead); r.json()["balanceAllowed"] != false || r.json()["showBalance"] != false {
+		t.Fatalf("defaults: %s", r.Body)
+	}
+	if r := rg.do("PATCH", rg.cab(""), map[string]any{"showBalance": true}, rg.lead, ""); r.Code != 422 ||
+		!strings.Contains(r.Body.String(), `"showBalance":"balance_off"`) {
+		t.Fatalf("switch while not allowed = %d %s", r.Code, r.Body)
+	}
+	r := rg.do("PUT", "/api/v1/admin/projects/settings", map[string]any{"currency": "EUR", "balanceAllowed": true}, rg.admin, "")
+	if r.Code != 200 || r.json()["balanceAllowed"] != true {
+		t.Fatalf("settings = %d %s", r.Code, r.Body)
+	}
+	if r := rg.get(rg.cab(""), rg.home); r.json()["balance"] != nil || r.json()["balanceAllowed"] != true {
+		t.Fatalf("resident before the switch: %s", r.Body)
+	}
+	if r := rg.do("PATCH", rg.cab(""), map[string]any{"showBalance": true}, rg.lead, ""); r.Code != 200 || r.json()["showBalance"] != true {
+		t.Fatalf("switch = %d %s", r.Code, r.Body)
+	}
+	if r := rg.get(rg.cab(""), rg.home); r.json()["balance"] == nil || r.json()["balance"].(float64) != -30000 {
+		t.Fatalf("resident's balance: %v", r.json()["balance"])
+	}
+}

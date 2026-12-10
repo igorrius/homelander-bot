@@ -170,14 +170,15 @@ func TestProjectReportCollectionClosed(t *testing.T) {
 	if rep.Subtitle != "the whole community · Idea · Stages: 1 of 2 done" {
 		t.Errorf("subtitle = %q", rep.Subtitle)
 	}
-	// KPIs: collected of the stages' targets, contributed of counted, the open stage, spent, then pending (the card
-	// shows the first four).
+	// KPIs: collected of the stages' targets, contributed of counted, the open stage, spent, the balance (the closed
+	// level is the team's), then pending (the card shows the first four).
 	collected := int64(300000 + 800000 + 50000 + 70000 + 500000)
 	want := []domain.KPI{
 		{Label: "Collected", Value: domain.Money(collected), Of: &domain.Amount{V: 2500000, Unit: domain.UnitMoney}, Tone: domain.ToneDone},
 		{Label: "Premises contributed", Value: domain.Count(9), Of: &domain.Amount{V: 24}, Tone: domain.ToneDone},
 		{Label: "Collecting now for: Wiring", Value: domain.Money(850000), Of: &domain.Amount{V: 1300000, Unit: domain.UnitMoney}, Tone: domain.ToneAccent},
 		{Label: "Spent", Value: domain.Money(1225000), Tone: domain.ToneNone},
+		{Label: "Balance", Value: domain.Money(collected - 1225000), Tone: domain.ToneNone},
 		{Label: "Awaiting confirmation", Value: domain.Money(30000), Tone: domain.TonePending},
 	}
 	if got, w := mustJSON(t, rep.KPIs), mustJSON(t, want); got != w {

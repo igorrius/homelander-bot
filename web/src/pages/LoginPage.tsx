@@ -9,10 +9,11 @@ import { errorText, fieldErrors } from '../lib/errors'
 import { forgetPendingCode, pendingCodePhone, rememberPendingCode } from '../lib/pendingCode'
 import { safeNext } from '../lib/redirect'
 import { useOnce } from '../lib/useOnce'
+import { isStaff } from '../lib/roles'
 
-/** Where a user lands after login without a next address: admins in the panel, everyone else in the cabinet. */
+/** Where a user lands after login without a next address: admins and operators in the panel, everyone else in the cabinet. */
 function home(u: Me): string {
-  return u.isAdmin ? '/admin' : '/my'
+  return isStaff(u) ? '/admin' : '/my'
 }
 
 export function LoginPage() {

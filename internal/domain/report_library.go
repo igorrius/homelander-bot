@@ -56,7 +56,7 @@ func (s *ReportLibrary) Locale(ctx context.Context) string {
 }
 
 func reportAdmin(u User) error {
-	if !u.IsAdmin || u.Status != StatusActive {
+	if !u.Staff() || u.Status != StatusActive {
 		return ErrForbidden
 	}
 	return nil
