@@ -85,6 +85,8 @@ type ModuleRuntime struct {
 	// scheduled is the minute (unix seconds) Schedule last looked at.
 	scheduled atomic.Int64
 	sendRate  moduleSendRate
+	// privateRate counts msg.send_premise calls per module and hour.
+	privateRate modulePrivateRate
 }
 
 // moduleSlot is a module's loaded instance and the run it serves now.
@@ -766,8 +768,11 @@ type moduleRun struct {
 	deleted int // msg.delete calls in this run
 	admits  int // chat.approve, chat.decline and chat.invite calls in this run
 	tagged  int // members msg.tag_members tagged (or would have) in this run
-	fetches int // HTTP requests made in this run
-	sends   int // requests queued by http.send in this run
+	private int // msg.send_premise calls in this run
+	// shadowed counts private messages shown to the shadow recipients in this run.
+	shadowed int
+	fetches  int // HTTP requests made in this run
+	sends    int // requests queued by http.send in this run
 	// test is set while module_test runs a draft: writes are recorded and
 	// rolled back, key-value state lives in memory.
 	test *moduleTest

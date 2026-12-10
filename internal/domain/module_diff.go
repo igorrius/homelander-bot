@@ -15,7 +15,8 @@ type ModulePermissions struct {
 	Webhooks  []string `json:"webhooks"`
 	HTTP      []string `json:"http"`
 	Settings  []string `json:"settings"`
-	// Messages is "send" when the module may post to chats, "delete" when
+	// Messages is "send" when the module may post to chats, "private" when it may write to people privately
+	// (a premise's residents, whoever pressed its button), "delete" when
 	// it may delete messages in groups, "tag" when it may tag members and
 	// "admit" when it may let people into groups (members.admit), "vehicles_read" when it may look plates up and
 	// hear the register's events, "vehicles_call" when it may call a car's owners and "stock_read" when it may read
@@ -28,6 +29,9 @@ func permissionsOf(m ModuleManifest) ModulePermissions {
 		Publishes: []string{}, Webhooks: []string{}, Settings: []string{}, Messages: []string{}}
 	if m.Messages.Send {
 		p.Messages = append(p.Messages, "send")
+	}
+	if m.Messages.Private {
+		p.Messages = append(p.Messages, "private")
 	}
 	if m.Messages.Delete {
 		p.Messages = append(p.Messages, "delete")

@@ -2201,6 +2201,7 @@
         "messages": "Messages",
         "message": {
           "send": "to the chats an admin chooses",
+          "private": "writes privately to the residents of a premise and to whoever presses its buttons, never learning who they are",
           "delete": "deletes messages in the house groups",
           "admit": "lets people into the house groups: approves join requests and sends invite links",
           "tag": "gives group members tags from their premise and status",
@@ -2703,6 +2704,7 @@
         "enabled": "Module turned on",
         "disabled": "Module turned off",
         "settings_saved": "Module settings changed",
+        "premise_message": "Module wrote privately to a premise's residents",
         "installed": "Module installed",
         "paused": "Module paused after failures",
         "resumed": "Module resumed",

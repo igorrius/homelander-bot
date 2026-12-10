@@ -65,6 +65,8 @@
       delete_group: (chat, message) => host("msg.delete_group", [chat, message]),
       tag_members: (chat, message, templates, opts) => host("msg.tag_members", [chat, message, templates, opts ?? null]),
       tag_user: (chat, user, templates, opts) => host("msg.tag_user", [chat, user, templates, opts ?? null]),
+      send_premise: (premise, text, options) => host("msg.send_premise", [premise, text, opt(options)]),
+      reply: (text, options) => host("msg.reply", [text, opt(options)]),
       dm: (user, text) => host("msg.dm", [user, text]),
     },
     chat: {

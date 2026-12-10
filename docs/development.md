@@ -173,7 +173,11 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   and premise ids, audited) and `vehicles.call` (`call`: `VehicleService.CallFromModule`, the caller stored as
   `caller_module`, limits counted per module) through `ModuleRuntime.Vehicles`, `vehicles.normalize` for anyone, and
   `VehicleService` publishes `vehicle.added` / `changed` / `removed` / `call` through `OnCoreEvent` (listening to
-  `bus:vehicle.*` needs `vehicles.read`); with manifest `stock.read` (`module_stock.go`, #313) `stock.houses`, `stock.premise` and `stock.premises` read the
+  `bus:vehicle.*` needs `vehicles.read`); with manifest `messages.private` (`module_private.go`, #312) `msg.send_premise` (the core resolves a premise's
+  active residents with a messenger account, optionally by status code with powers of attorney, audits
+  `module.premise_message` as module → premise, own limits 200 a run and 1000 an hour, shadow mode shows the first 10 of a run)
+  and `msg.reply` (button events only: the presser's messenger and chat id sit in the queued event's `Private`,
+  `buttonEventPrivate`); with manifest `stock.read` (`module_stock.go`, #313) `stock.houses`, `stock.premise` and `stock.premises` read the
   housing stock without people, and the `button` event carries the presser's premises and status codes (`callerPremises`, with
   powers of attorney); buttons with data come back as the `button` event through `ModuleRuntime.OnButton`,
   prefix `mod:`), `http.fetch` (`module_http.go`: https to the manifest's hosts, a direct client that
