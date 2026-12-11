@@ -5,10 +5,12 @@ import { useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useWithdrawProperty, type MyPremise, type MyRecord } from '../../api/myProperty'
+import { fieldText } from '../../api/fields'
 import { formatDay, type RecordState } from '../../api/property'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { errorText } from '../../lib/errors'
 import { formatSize } from '../../lib/format'
+import { useLocalized } from '../../lib/localized'
 import { SubmitModal } from './SubmitModal'
 
 const stateColor: Record<RecordState, string> = { pending: 'yellow', verified: 'green', rejected: 'red' }
@@ -28,6 +30,7 @@ function localDay(at: string, lang: string): string {
 function RecordRow({ rec }: { rec: MyRecord }) {
   const { t, i18n } = useTranslation()
   const withdraw = useWithdrawProperty()
+  const label = useLocalized()
   const lang = i18n.language
   const what = rec.kind === 'ownership' ? t('cabinet.property.ownership', { share: rec.share }) : t('cabinet.property.poa', { name: rec.grantor })
   return (
@@ -40,6 +43,11 @@ function RecordRow({ rec }: { rec: MyRecord }) {
           </Stack>
           <Badge variant="light" color={stateColor[rec.state]} style={{ flexShrink: 0 }}>{t(`cabinet.property.state.${rec.state}`)}</Badge>
         </Group>
+        {(rec.fields ?? []).map((f) => (
+          <Text key={label(f.names)} size="xs" style={{ overflowWrap: 'anywhere' }}>
+            {`${label(f.names)}: ${fieldText(f, f.value, label, t('common.yes'), t('common.no'))}`}
+          </Text>
+        ))}
         {rec.kind === 'poa' && rec.scope && (
           <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>{t('cabinet.property.scopeLine', { scope: rec.scope })}</Text>
         )}

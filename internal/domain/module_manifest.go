@@ -36,6 +36,8 @@ type ModuleManifest struct {
 	Members   ModuleMembers   `json:"members,omitzero"`
 	Vehicles  ModuleVehicles  `json:"vehicles,omitzero"`
 	Stock     ModuleStock     `json:"stock,omitzero"`
+	// Fields are the custom fields (#382) it reads and writes, by code.
+	Fields ModuleFields `json:"fields,omitzero"`
 	// HTTP are the hosts the module may call (http.fetch, http.send): names
 	// on the internet, or local network addresses ("192.168.1.20:8123"),
 	// which it reaches only when an admin lists them too (ModuleLocalNetwork).
@@ -178,6 +180,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 	checkLocalized(v, "name", m.Name, 60, true)
 	checkLocalized(v, "description", m.Description, 500, false)
 	checkLocalized(v, "changes", m.Changes, 500, false)
+	m.Fields.check(v)
 	topics := map[string]bool{}
 	if len(m.Publishes) > 50 {
 		v.add("publishes", "too_many")
@@ -351,6 +354,9 @@ func (m *ModuleManifest) checkEvent(e string, hooks map[string]bool) string {
 		}
 		if strings.HasPrefix(topic, VehicleTopicPrefix) && !m.Vehicles.Read {
 			return "needs_vehicles_read"
+		}
+		if strings.HasPrefix(topic, FieldTopicPrefix) && len(m.Fields.Read)+len(m.Fields.Write) == 0 {
+			return "needs_fields_read"
 		}
 	case strings.HasPrefix(e, ModuleEventScheduleSetting):
 		key := strings.TrimPrefix(e, ModuleEventScheduleSetting)

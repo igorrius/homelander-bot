@@ -220,9 +220,22 @@ func StoredDocumentName(d Document) string {
 
 // OwnerFilter narrows the owners list.
 type OwnerFilter struct {
-	Query         string
+	// Query matches the name, the notes and the searchable custom fields of the owner's ownership records.
+	Query string
+	// FieldID with FieldOp keeps the owners with a current (not rejected, not ended) ownership record whose custom
+	// field is empty (FieldMissing) or filled (FieldFilled).
+	FieldID int64
+	FieldOp string
+	// Today is the day "current" is taken on (set by the service).
+	Today         string
 	Limit, Offset int
 }
+
+// Field filters of the owners list.
+const (
+	FieldMissing = "missing"
+	FieldFilled  = "filled"
+)
 
 // QueueFilter narrows the verification queue. HouseID 0 means the community premises.
 type QueueFilter struct {

@@ -100,9 +100,20 @@ func (r Property) Owner(ctx context.Context, id int64) (domain.Owner, error) {
 func (r Property) Owners(ctx context.Context, f domain.OwnerFilter) ([]domain.Owner, int, error) {
 	cond, args := "1 = 1", []any{}
 	for _, w := range strings.Fields(strings.ToLower(f.Query)) {
-		cond += ` AND (lower(o.name) LIKE ? ESCAPE '\' OR lower(o.notes) LIKE ? ESCAPE '\')`
+		cond += ` AND (lower(o.name) LIKE ? ESCAPE '\' OR lower(o.notes) LIKE ? ESCAPE '\' OR o.id IN (SELECT ow.owner_id
+			FROM custom_field_values v JOIN custom_fields cf ON cf.id = v.field_id AND cf.entity = 'ownership' AND cf.searchable = 1
+			AND cf.archived = 0 JOIN ownerships ow ON ow.id = v.entity_id WHERE v.search LIKE ? ESCAPE '\'))`
 		like := "%" + likeEscape(w) + "%"
-		args = append(args, like, like)
+		args = append(args, like, like, "%"+likeEscape(domain.NormSearch(w))+"%")
+	}
+	if f.FieldID != 0 && (f.FieldOp == domain.FieldMissing || f.FieldOp == domain.FieldFilled) {
+		has := `EXISTS (SELECT 1 FROM custom_field_values v WHERE v.field_id = ? AND v.entity_id = ow.id)`
+		if f.FieldOp == domain.FieldMissing {
+			has = `NOT ` + has
+		}
+		cond += ` AND o.id IN (SELECT ow.owner_id FROM ownerships ow WHERE ow.state <> 'rejected'
+			AND (ow.valid_to IS NULL OR ow.valid_to > ?) AND ` + has + `)`
+		args = append(args, f.Today, f.FieldID)
 	}
 	var total int
 	if err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM property_owners o WHERE `+cond, args...).Scan(&total); err != nil {

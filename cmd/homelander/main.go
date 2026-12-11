@@ -197,6 +197,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents, Limits: limits,
 		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(),
 		Exports: docstore.NewExports(filepath.Join(filepath.Dir(cfg.DatabasePath), "exports")), Log: log}
+	fields := &domain.FieldService{R: repos, Now: now, Region: cfg.DefaultPhoneRegion, Property: property}
 	// Exports a restart cut short, expired ones and stray files go before anyone can ask for them.
 	if err := property.SweepExports(ctx, true); err != nil {
 		log.Warn("register exports not cleaned", "err", err)
@@ -232,6 +233,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	moduleRuntime.Bus = events
 	questionnaires.Events = moduleRuntime.OnCoreEvent
 	users.Events = moduleRuntime.OnCoreEvent
+	fields.Events, moduleRuntime.Fields = moduleRuntime.OnCoreEvent, fields
 	vehicles.Events, moduleRuntime.Vehicles = moduleRuntime.OnCoreEvent, vehicles
 	bus.Subscribe(events, "ext-events", extEvents.Publish)
 	packs, err := privacy.Builtin()
@@ -422,7 +424,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		domain.QuestionnaireProposalKinds(questionnaires, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Projects: projects, Vehicles: vehicles,
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles,
 		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
@@ -439,7 +441,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	httpapi.RegisterCabinet(server, api)
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports,
 		Questionnaires: questionnaires, DefaultLocale: siteLocale}
-	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Modules: modules, Runtime: moduleRuntime,
+	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Fields: fields, Modules: modules, Runtime: moduleRuntime,
 		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
 		Health: tel, Meter: tel.Meter("homelander/mcp")}))

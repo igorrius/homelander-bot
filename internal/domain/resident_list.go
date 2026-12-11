@@ -418,9 +418,11 @@ type premiseIndex struct {
 	houses   map[int64]House
 }
 
-func (s *UserService) premiseIndex(ctx context.Context) (*premiseIndex, error) {
+func (s *UserService) premiseIndex(ctx context.Context) (*premiseIndex, error) { return newPremiseIndex(ctx, s.R) }
+
+func newPremiseIndex(ctx context.Context, r Repos) (*premiseIndex, error) {
 	ix := &premiseIndex{byNumber: map[string][]Premise{}, houses: map[int64]House{}}
-	houses, err := s.R.Houses.List(ctx, false)
+	houses, err := r.Houses.List(ctx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -430,7 +432,7 @@ func (s *UserService) premiseIndex(ctx context.Context) (*premiseIndex, error) {
 		ids = append(ids, h.ID)
 	}
 	for _, id := range ids {
-		ps, err := s.R.Premises.ByHouse(ctx, id)
+		ps, err := r.Premises.ByHouse(ctx, id)
 		if err != nil {
 			return nil, err
 		}

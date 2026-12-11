@@ -19,7 +19,7 @@ var operatorAreas = []string{
 // labels, settings of their own sections, which modules are on).
 var operatorReads = []string{
 	"/summary", "/community", "/houses", "/statuses", "/entrances", "/premises", "/stock", "/labels", "/assets",
-	"/feed/settings", "/modules", "/applications/settings",
+	"/feed/settings", "/modules", "/applications/settings", "/fields",
 }
 
 // adminOnly are routes inside operator areas that stay with admins: MCP access,

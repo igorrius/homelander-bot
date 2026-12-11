@@ -37,6 +37,8 @@ type Deps struct {
 	Languages *domain.LanguageService
 	// Stock serves the housing stock tools (nil: none of them).
 	Stock *domain.StockService
+	// Fields serves the custom field tools (nil: none of them).
+	Fields *domain.FieldService
 	// Modules serves module_list, module_enable and module_disable (nil: none of them).
 	Modules *domain.ModuleService
 	// Runtime serves the tools that build, test and propose modules a model
@@ -83,6 +85,7 @@ const instructions = `Homelander is the website and bot of one resident communit
 - Before writing or changing the site (index.html is the home page, every other root *.html is a page at /<name>), call page_guide (also the resource homelander://guide/page): the page runs in a sandbox with strict rules, under our header or, in the full layout, in the whole window with the <homelander-account> sign-in widget. The site's own settings (a holiday theme by dates, a banner), declared in its homelander.json, are read and changed with site_settings_get and site_settings_save.
 - Simple pages (house chat rules and other text pages at /p/<slug>) are Markdown in Homelander's own design, written with the simple_page_* tools; call simple_page_guide first.
 - Reports (poll turnout and results, project collections, ownership register, coverage) are read with report_list, report_data and report_file. To make a custom report, poster, slides or dashboard, call report_guide first (also the resource homelander://guide/report): everything you make must carry a visible "Powered by Homelander" credit with the repository link, and per-flat data never goes on public site pages.
+- Custom fields (fields admins define for a kind of record, such as a registry number on owners' ownership records) are read with fields_list and defined with fields_save; their values stay in the admin panel.
 - The housing stock (houses, entrances, premises and the floor rules that make them) is read with stock_overview and stock_house_get and set up with the stock_* tools; call stock_guide first (also the resource homelander://guide/stock), especially when working from photos, floor plans or tables. The stock never says who lives where.
 - Community settings (the site's name, texts and icon, its languages, residency statuses, modules) are read with site_get, language_list, status_list and module_list and changed with site_save, language_enable, language_disable, status_save and module_enable. Write texts only in the languages the community uses (languages in site_get). A language the system does not ship is added and translated with language_add, language_strings_get, language_strings_save and language_validate; deleting one (language_delete) is a proposal. Turning a module off (module_disable) is a proposal. A module's own settings are read and changed with module_settings_get and module_settings_save.
 - Modules you build: the admin can ask you to build a module, JavaScript that reacts to events (a schedule, a change in the data space, a message in a group, another module's event) and keeps its own data. Read module_guide first (also the resource homelander://guide/module) and follow its process: agree the requirements and a plan with the admin, save a draft (module_draft_save), test it in the sandbox (module_test) until it passes, then propose it (module_propose); only an admin installs it. module_list and module_get show modules and drafts; module_logs and module_metrics show how an installed module is doing. Removing an installed module (module_remove) is a proposal.
@@ -143,6 +146,9 @@ func New(d Deps) http.Handler {
 		}
 		if d.Vehicles != nil {
 			t.addVehicles(s)
+		}
+		if d.Fields != nil {
+			t.addFields(s)
 		}
 		s.AddReceivingMiddleware(measure)
 		return s

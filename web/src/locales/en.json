@@ -2304,7 +2304,8 @@
           "vehicles_call": "Call a car's owners on its own behalf",
           "stock_read": "reads the housing stock (houses, entrances, premise numbers, never who lives where) and learns the premises of whoever presses its buttons"
         },
-        "skipped": "… unchanged lines: {{count}}"
+        "skipped": "… unchanged lines: {{count}}",
+        "fields": "Additional fields"
       },
       "moduleRemove": "The module stops at once, and its settings, log and versions are deleted.",
       "moduleRemoveNoData": "It has no data of its own.",
@@ -2657,7 +2658,87 @@
       "audit": "Who changed what and when",
       "metrics": "Server health, opens in a new tab"
     },
-    "navGroupToggle": "Fold or unfold the “{{name}}” group"
+    "navGroupToggle": "Fold or unfold the “{{name}}” group",
+    "fields": {
+      "tab": "Fields",
+      "description": "Additional fields of ownership records, such as a property registry number or the number of the ownership record. You decide which fields there are, their type and rules; the values are filled on the premise card, from a file, or by a module.",
+      "add": "Add field",
+      "edit": "Edit field",
+      "name": "Name",
+      "code": "Code",
+      "codeHint": "Latin letters, digits and _; for files, modules and the export. Can't be changed later.",
+      "type": "Type",
+      "typeLocked": "Records already have values, so the type stays.",
+      "types": {
+        "text": "Text",
+        "number": "Number",
+        "date": "Date",
+        "yes_no": "Yes / no",
+        "single": "One of a list",
+        "multiple": "Several of a list",
+        "phone": "Phone",
+        "email": "E-mail",
+        "url": "Link"
+      },
+      "options": "Options",
+      "optionId": "Option code",
+      "optionName": "Option name",
+      "addOption": "Add option",
+      "pattern": "Pattern",
+      "patternHint": "Optional regular expression the whole value must match, e.g. \\d{13} for 13 digits.",
+      "min": "Minimum",
+      "max": "Maximum",
+      "required": "Required",
+      "requiredHint": "A record's values can't be saved without it.",
+      "unique": "Unique",
+      "uniqueHint": "No two records may have the same value.",
+      "searchable": "Searchable",
+      "searchableHint": "The owners search finds owners by this value.",
+      "export": "In the register export",
+      "exportHint": "A column in register.csv of the bulk export.",
+      "self": "Owner sees it",
+      "selfHint": "The owner sees this value in their cabinet. Otherwise only the admin panel does.",
+      "hint": "Hint",
+      "archived": "Archived",
+      "archive": "Archive",
+      "restore": "Restore",
+      "showArchived": "Show archived",
+      "empty": "No additional fields yet",
+      "values": "Additional fields",
+      "filter": "Filter by field",
+      "filterMissing": "{{name}}: empty",
+      "filterFilled": "{{name}}: filled",
+      "import": "Fill from a file",
+      "importHint": "One line per ownership record: a premise column (and house, if there are several houses; owner's name, if a premise has several owners), then a column per field, named by its code or name. Empty cells change nothing.",
+      "importFile": "CSV file",
+      "importPaste": "…or paste cells from a spreadsheet",
+      "importPastePlaceholder": "Premise\tOwner\tField name",
+      "importCheck": "Check",
+      "importColumns": "Fields in the file: {{list}}",
+      "importIgnored": "Columns left out: {{list}}",
+      "line": "Line",
+      "changes": "Changes",
+      "importWhy": {
+        "unknown": "not found",
+        "ambiguous": "several match; add the house or owner's name",
+        "none": "no current owner",
+        "required": "missing",
+        "duplicate": "the same value twice in the file"
+      },
+      "fileError": {
+        "no_premise": "The file has no premise column.",
+        "no_fields": "No column matches a field (by code or name).",
+        "empty": "The file has no data lines.",
+        "too_many_rows": "Too many lines in one file.",
+        "invalid": "The file can't be read as CSV."
+      },
+      "filled": "Filled: {{count}}",
+      "importApply": "Write ({{count}})",
+      "imported": "Records changed: {{count}}",
+      "importUpdated": "Will change: {{count}}",
+      "importSame": "Unchanged: {{count}}",
+      "importErrors": "Lines with errors: {{count}}"
+    }
   },
   "appError": {
     "title": "The page could not be opened",
@@ -2804,7 +2885,12 @@
     "no_questions": "The form has no questions",
     "other_required": "Write your answer for \"Other\"",
     "too_soon": "Too soon: try again later",
-    "too_many_vehicles": "10 cars at most"
+    "too_many_vehicles": "10 cars at most",
+    "pattern": "Doesn't match the field's pattern",
+    "unknown_option": "Not one of the options",
+    "has_values": "Records already have values",
+    "has_duplicates": "Records already share values",
+    "needs_fields_read": "Needs the fields it listens to in fields.read"
   },
   "qr": {
     "title": "QR code"
@@ -3012,6 +3098,14 @@
         "created": "Owner added",
         "updated": "Owner changed",
         "linked": "Owner linked to a user"
+      },
+      "field": {
+        "created": "Additional field created",
+        "updated": "Additional field changed",
+        "archived": "Additional field archived",
+        "restored": "Additional field restored",
+        "values": "Additional field values changed",
+        "imported": "Additional field values imported"
       },
       "ownership": {
         "created": "Ownership recorded",

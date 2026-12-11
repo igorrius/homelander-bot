@@ -78,6 +78,8 @@ type Repos struct {
 	// ResidentList is the admins' list of residents' phones that approves applications (and the application
 	// settings); nil: none.
 	ResidentList ResidentListRepo
+	// Fields are the custom fields admins define and their values (#382).
+	Fields FieldRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

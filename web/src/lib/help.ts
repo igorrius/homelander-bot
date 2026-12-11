@@ -43,6 +43,7 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/property/owners/:id', page: 'guide/property', anchor: 'owners' },
   { path: '/admin/property/report', page: 'guide/property', anchor: 'report' },
   { path: '/admin/property/export', page: 'guide/property', anchor: 'export' },
+  { path: '/admin/property/fields', page: 'guide/property', anchor: 'additional-fields' },
   { path: '/admin/chats', page: 'guide/chats' },
   { path: '/admin/chats/labels', page: 'guide/chats', anchor: 'labels' },
   { path: '/admin/statuses', page: 'guide/people', anchor: 'residency-statuses' },

@@ -44,12 +44,31 @@ type myRecordDTO struct {
 	ValidTo      *string               `json:"validTo"`
 	Documents    []myDocumentDTO       `json:"documents"`
 	Withdrawable bool                  `json:"withdrawable"`
-	CreatedAt    time.Time             `json:"createdAt"`
-	UpdatedAt    time.Time             `json:"updatedAt"`
+	// Fields are the additional fields of an ownership the owner may see (#382).
+	Fields    []myFieldDTO `json:"fields"`
+	CreatedAt time.Time    `json:"createdAt"`
+	UpdatedAt time.Time    `json:"updatedAt"`
 }
 
-func toMyRecord(r domain.MyRecord) myRecordDTO {
-	d := myRecordDTO{Kind: r.Kind, Documents: make([]myDocumentDTO, 0, len(r.Documents)), Withdrawable: r.Withdrawable}
+type myFieldDTO struct {
+	Names   domain.LocalizedText `json:"names"`
+	Type    domain.FieldType     `json:"type"`
+	Options []domain.FieldOption `json:"options"`
+	Value   any                  `json:"value"`
+}
+
+func toMyRecord(r domain.MyRecord, fields map[int64][]domain.SelfValue) myRecordDTO {
+	d := myRecordDTO{Kind: r.Kind, Documents: make([]myDocumentDTO, 0, len(r.Documents)), Withdrawable: r.Withdrawable,
+		Fields: []myFieldDTO{}}
+	if o := r.Ownership; o != nil {
+		for _, f := range fields[o.ID] {
+			opts := f.Options
+			if opts == nil {
+				opts = []domain.FieldOption{}
+			}
+			d.Fields = append(d.Fields, myFieldDTO{Names: f.Names, Type: f.Type, Options: opts, Value: f.Value})
+		}
+	}
 	if o := r.Ownership; o != nil {
 		d.ID, d.State, d.RejectReason, d.Share, d.ValidFrom, d.ValidTo = o.ID, o.State, o.RejectReason, o.Share.String(), o.ValidFrom, o.ValidTo
 		d.FromCabinet, d.CreatedAt, d.UpdatedAt = o.Source == domain.RecordFromCabinet, o.CreatedAt, o.UpdatedAt
@@ -100,13 +119,28 @@ func (h handlerCtx) myProperty(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	var fields map[int64][]domain.SelfValue
+	if h.api.Fields != nil {
+		var oids []int64
+		for _, p := range mine {
+			for _, rec := range p.Records {
+				if rec.Ownership != nil {
+					oids = append(oids, rec.Ownership.ID)
+				}
+			}
+		}
+		if fields, err = h.api.Fields.SelfValues(r.Context(), oids); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	out := make([]myPremiseDTO, 0, len(mine))
 	for _, p := range mine {
 		pr := premises[p.PremiseID]
 		d := myPremiseDTO{PremiseID: p.PremiseID, Resident: p.Resident, HouseName: n.houses[pr.HouseID].Name, Number: pr.Number, Type: pr.Type,
 			Records: make([]myRecordDTO, 0, len(p.Records))}
 		for _, rec := range p.Records {
-			d.Records = append(d.Records, toMyRecord(rec))
+			d.Records = append(d.Records, toMyRecord(rec, fields))
 		}
 		if p.Summary != nil {
 			d.Summary = &coOwnersDTO{Verified: p.Summary.Verified, Total: p.Summary.Total}
@@ -199,7 +233,7 @@ func (h handlerCtx) submitProperty(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, toMyRecord(rec))
+	WriteJSON(w, http.StatusCreated, toMyRecord(rec, nil))
 }
 
 func (h handlerCtx) withdrawProperty(w http.ResponseWriter, r *http.Request) {
