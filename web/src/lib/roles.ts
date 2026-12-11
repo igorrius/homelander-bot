@@ -37,7 +37,7 @@ const operatorPages = [
   '/admin/modules/pages',
 ]
 const adminOnlyPages = [
-  '/admin/property/export', '/admin/chats/labels', '/admin/modules/pages/settings', '/admin/modules/projects/settings',
+  '/admin/property/export', '/admin/property/fields', '/admin/chats/labels', '/admin/modules/pages/settings', '/admin/modules/projects/settings',
 ]
 
 /** Whether an operator may open this admin panel path. */

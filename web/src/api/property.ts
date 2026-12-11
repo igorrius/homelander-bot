@@ -51,6 +51,8 @@ export interface Ownership extends Check {
   shareDen: number
   validFrom: string
   validTo: string | null
+  /** Values of the additional fields, by field code. */
+  fields?: Record<string, unknown>
 }
 
 /** A power of attorney. validTo is its last day (inclusive), null without an end. */
@@ -173,7 +175,7 @@ export const qkp = {
   queue: (q: QueueQuery) => ['admin', 'property', 'queue', q] as const,
   premise: (id: number, on?: string) => ['admin', 'property', 'premise', id, on ?? ''] as const,
   states: (house: HouseKey) => ['admin', 'property', 'states', house] as const,
-  owners: (q: string, page: number) => ['admin', 'property', 'owners', q, page] as const,
+  owners: (q: string, page: number, field?: OwnerFieldFilter) => ['admin', 'property', 'owners', q, page, field ?? null] as const,
   owner: (id: number) => ['admin', 'property', 'owner', id] as const,
   suggestions: (id: number) => ['admin', 'property', 'suggestions', id] as const,
 }
@@ -216,10 +218,16 @@ export function usePropertyStates(house: HouseKey | null, enabled: boolean) {
   })
 }
 
-export function useOwners(q: string, page: number, pageSize = 20) {
+/** Keeps the owners whose current record has an additional field empty or filled. */
+export interface OwnerFieldFilter {
+  field: number
+  op: 'missing' | 'filled'
+}
+
+export function useOwners(q: string, page: number, pageSize = 20, field?: OwnerFieldFilter) {
   return useQuery({
-    queryKey: qkp.owners(q, page),
-    queryFn: () => api<Page<Owner>>(`/admin/property/owners${queryString({ q, page, pageSize })}`),
+    queryKey: qkp.owners(q, page, field),
+    queryFn: () => api<Page<Owner>>(`/admin/property/owners${queryString({ q, page, pageSize, field: field?.field, fieldOp: field?.op })}`),
     placeholderData: keepPreviousData,
   })
 }

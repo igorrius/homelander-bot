@@ -180,6 +180,14 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.vehiclesLookup(ctx, args)
 	case "vehicles.call":
 		return run.vehiclesCall(ctx, args)
+	case "fields.list":
+		return run.fieldsList(ctx)
+	case "fields.get":
+		return run.fieldsGet(ctx, args)
+	case "fields.set":
+		return run.fieldsSet(ctx, args)
+	case "fields.find":
+		return run.fieldsFind(ctx, args)
 	case "stock.houses":
 		return run.stockHouses(ctx)
 	case "stock.premise":

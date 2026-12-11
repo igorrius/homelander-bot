@@ -4,6 +4,7 @@ import { IconCloudCheck, IconCloudUpload, IconDots, IconFileText, IconPlus, Icon
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { useOwnershipFields } from '../../../api/fields'
 import { useModuleEnabled } from '../../../api/modules'
 import { DayInput } from '../../../components/DayInput'
 import { documentUrl, formatDay, ownershipCurrent, recordLabel, today, useDeleteDocument, usePremiseProperty, useRecordAction, type Owner,
@@ -12,6 +13,7 @@ import { errorText } from '../../../lib/errors'
 import { formatDateTime, formatSize } from '../../../lib/format'
 import { sumShares } from '../../../lib/share'
 import { CloseModal } from './CloseModal'
+import { FieldValuesLines, FieldValuesModal } from './FieldValues'
 import { OwnershipModal } from './OwnershipModal'
 import { PoaModal } from './PoaModal'
 import { ReasonModal } from './ReasonModal'
@@ -26,12 +28,14 @@ type Dialog =
   | { type: 'upload' }
   | { type: 'close' | 'reject' | 'delete'; rec: Rec; kind: RecordKind }
   | { type: 'links' | 'deleteDoc'; doc: PropertyDocument }
+  | { type: 'fields'; rec: Ownership }
 
 const kindOf = (r: Rec): RecordKind => ('share' in r ? 'ownership' : 'poa')
 
 /** One ownership or power of attorney: who, how much or what for, since when, its state and its actions. */
 function RecordRow({ rec, owners, onDialog }: { rec: Rec; owners: Owner[]; onDialog(d: Dialog): void }) {
   const { t, i18n } = useTranslation()
+  const defs = useOwnershipFields()
   const kind = kindOf(rec)
   const action = useRecordAction(kind)
   const owner = owners.find((o) => o.id === rec.ownerId)
@@ -52,6 +56,7 @@ function RecordRow({ rec, owners, onDialog }: { rec: Rec; owners: Owner[]; onDia
             : <Text size="sm" c="dimmed">{`→ ${rec.repUserName || rec.repName}`}</Text>}
         </Group>
         {'scope' in rec && <Text size="xs" style={{ overflowWrap: 'anywhere' }}>{rec.scope}</Text>}
+        {'share' in rec && <FieldValuesLines rec={rec} defs={defs} />}
         <Text size="xs" c="dimmed">
           {dates} · {t('admin.property.documents')}: {rec.documentIds.length}
         </Text>
@@ -72,6 +77,9 @@ function RecordRow({ rec, owners, onDialog }: { rec: Rec; owners: Owner[]; onDia
             {rec.state !== 'verified' && <Menu.Item onClick={verify}>{t('admin.property.verify')}</Menu.Item>}
             {rec.state !== 'rejected' && <Menu.Item onClick={() => onDialog({ type: 'reject', rec, kind })}>{t('admin.property.reject')}</Menu.Item>}
             <Menu.Item onClick={() => onDialog('share' in rec ? { type: 'ownership', rec } : { type: 'poa', rec })}>{t('admin.property.edit')}</Menu.Item>
+            {'share' in rec && defs.length > 0 && (
+              <Menu.Item onClick={() => onDialog({ type: 'fields', rec })}>{t('admin.fields.values')}</Menu.Item>
+            )}
             <Menu.Item onClick={() => onDialog({ type: 'close', rec, kind })}>{t('admin.property.close')}</Menu.Item>
             {rec.state === 'pending' && (
               <Menu.Item color="red" onClick={() => onDialog({ type: 'delete', rec, kind })}>{t('admin.property.delete')}</Menu.Item>
@@ -229,6 +237,7 @@ function DocumentsCard({ data, onDialog }: { data: Data; onDialog(d: Dialog): vo
 /** The dialog that is open, if any. */
 function Dialogs({ dialog, data, premiseId, onClose }: { dialog: Dialog | null; data: Data; premiseId: number; onClose(): void }) {
   const { t } = useTranslation()
+  const defs = useOwnershipFields()
   const kind = dialog && 'kind' in dialog ? dialog.kind : 'ownership'
   const action = useRecordAction(kind)
   const deleteDoc = useDeleteDocument()
@@ -249,6 +258,8 @@ function Dialogs({ dialog, data, premiseId, onClose }: { dialog: Dialog | null; 
       return <UploadModal opened onClose={close} premiseId={premiseId} ownerships={data.ownerships} poas={data.poas} owners={data.owners} />
     case 'links':
       return <LinksModal opened onClose={close} document={dialog.doc} ownerships={data.ownerships} poas={data.poas} owners={data.owners} />
+    case 'fields':
+      return <FieldValuesModal rec={dialog.rec} defs={defs} onClose={close} />
     case 'close':
       return <CloseModal opened onClose={close} record={dialog.rec} kind={dialog.kind} />
     case 'deleteDoc':

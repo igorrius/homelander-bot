@@ -48,6 +48,8 @@ type ExportedOwnership struct {
 	ValidFrom string  `json:"validFrom"`
 	ValidTo   *string `json:"validTo,omitempty"`
 	State     string  `json:"state"`
+	// Fields are the record's custom field values by field code (#382).
+	Fields RecordValues `json:"fields,omitempty"`
 }
 
 // ExportedPOA is one entry of a personal export.
@@ -137,8 +139,19 @@ func (s *PrivacyService) Export(ctx context.Context, userID int64, a Actor) (Per
 		if err != nil {
 			return out, err
 		}
+		ids := make([]int64, 0, len(own))
 		for _, o := range own {
-			out.Ownerships = append(out.Ownerships, ExportedOwnership{o.PremiseID, o.Share.String(), o.ValidFrom, o.ValidTo, string(o.State)})
+			ids = append(ids, o.ID)
+		}
+		vals := map[int64]RecordValues{}
+		if s.R.Fields != nil {
+			if vals, err = (&FieldService{R: s.R}).Values(ctx, FieldOnOwnership, ids); err != nil {
+				return out, err
+			}
+		}
+		for _, o := range own {
+			out.Ownerships = append(out.Ownerships, ExportedOwnership{o.PremiseID, o.Share.String(), o.ValidFrom, o.ValidTo, string(o.State),
+				vals[o.ID]})
 		}
 		poas, err := s.R.Property.POAsByRep(ctx, userID)
 		if err != nil {

@@ -24,6 +24,7 @@ const ChatsPage = lazy(() => loadFresh(() => import('./pages/admin/ChatsPage')).
 const HousePage = lazy(() => loadFresh(() => import('./pages/admin/HousePage')).then((m) => ({ default: m.HousePage })))
 const PremisePage = lazy(() => loadFresh(() => import('./pages/admin/stock/PremisePage')).then((m) => ({ default: m.PremisePage })))
 const ExportPage = lazy(() => loadFresh(() => import('./pages/admin/property/ExportPage')).then((m) => ({ default: m.ExportPage })))
+const FieldsPage = lazy(() => loadFresh(() => import('./pages/admin/property/FieldsPage')).then((m) => ({ default: m.FieldsPage })))
 const OwnerPage = lazy(() => loadFresh(() => import('./pages/admin/property/OwnerPage')).then((m) => ({ default: m.OwnerPage })))
 const OwnersPage = lazy(() => loadFresh(() => import('./pages/admin/property/OwnersPage')).then((m) => ({ default: m.OwnersPage })))
 const QueuePage = lazy(() => loadFresh(() => import('./pages/admin/property/QueuePage')).then((m) => ({ default: m.QueuePage })))
@@ -141,6 +142,7 @@ export default function App() {
           <Route path="property/owners" element={<OwnersPage />} />
           <Route path="property/owners/:id" element={<OwnerPage />} />
           <Route path="property/report" element={<PropertyReportPage />} />
+          <Route path="property/fields" element={<FieldsPage />} />
           <Route path="property/export" element={<ExportPage />} />
           <Route path="chats" element={<ChatsPage />} />
           <Route path="chats/labels" element={<LabelsPage />} />

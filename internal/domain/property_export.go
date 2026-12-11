@@ -98,6 +98,10 @@ type exportData struct {
 	limit    int64
 	// names are the current documents' names inside documents/.
 	names map[int64]string
+	// fields are the custom fields of ownership records exported as columns (#382), and values their values by
+	// record and field id.
+	fields []FieldDef
+	values map[int64]map[int64]string
 }
 
 // checkExport fills the request's defaults and checks it.
@@ -166,6 +170,9 @@ func (s *PropertyService) collectExport(ctx context.Context, req ExportRequest) 
 			ids = append(ids, p.OwnerID)
 		}
 		if d.owners, err = s.R.Property.OwnersByID(ctx, ids); err != nil {
+			return err
+		}
+		if err := s.exportFields(ctx, d); err != nil {
 			return err
 		}
 		entries, _, err := s.R.Audit.List(ctx, AuditFilter{Actions: deletedActions})
@@ -445,6 +452,7 @@ func (d *exportData) nameDocuments() {
 // exportWords are the export's words by language.
 var exportWords = map[string]map[string]string{
 	"en": {
+		"yes": "yes", "no": "no",
 		"house": "House", "entrance": "Entrance", "number": "Number", "type": "Type", "area": "Total area, m²",
 		"owner": "Owner", "ownerKind": "Owner kind", "share": "Share", "validFrom": "Valid from", "validTo": "Valid to",
 		"state": "State", "verifiedBy": "Verified by", "verifiedAt": "Verified at", "documents": "Documents",
@@ -462,6 +470,7 @@ var exportWords = map[string]map[string]string{
 		"common":  "Common", "missing": "file missing", "deletedDoc": "deleted",
 	},
 	"uk": {
+		"yes": "так", "no": "ні",
 		"house": "Будинок", "entrance": "Під'їзд", "number": "Номер", "type": "Тип", "area": "Загальна площа, м²",
 		"owner": "Власник", "ownerKind": "Вид власника", "share": "Частка", "validFrom": "Діє з", "validTo": "Діє до",
 		"state": "Стан", "verifiedBy": "Перевірив", "verifiedAt": "Перевірено", "documents": "Документи",
@@ -511,12 +520,59 @@ func (c csvWriter) done() error {
 	return c.cw.Error()
 }
 
-func (d *exportData) header(c csvWriter, keys []string) error {
+func (d *exportData) header(c csvWriter, keys []string) error { return c.cw.Write(d.headerCells(keys)) }
+
+func (d *exportData) headerCells(keys []string) []string {
 	h := make([]string, len(keys))
 	for i, k := range keys {
 		h[i] = d.word(k)
 	}
-	return c.cw.Write(h)
+	return h
+}
+
+// exportFields reads the custom fields of ownership records marked for export and their values.
+func (s *PropertyService) exportFields(ctx context.Context, d *exportData) error {
+	if s.R.Fields == nil {
+		return nil
+	}
+	defs, err := s.R.Fields.Defs(ctx, FieldOnOwnership, false)
+	if err != nil {
+		return err
+	}
+	for _, f := range defs {
+		if f.Export {
+			d.fields = append(d.fields, f)
+		}
+	}
+	if len(d.fields) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(d.ownerships))
+	for _, o := range d.ownerships {
+		ids = append(ids, o.ID)
+	}
+	d.values, err = (&FieldService{R: s.R}).RawValues(ctx, d.fields, ids)
+	return err
+}
+
+// fieldHeaders are the custom fields' column names.
+func (d *exportData) fieldHeaders() []string {
+	out := make([]string, len(d.fields))
+	for i, f := range d.fields {
+		out[i] = f.Name(d.req.Lang)
+	}
+	return out
+}
+
+// fieldCells are a record's custom field values, in fieldHeaders' order.
+func (d *exportData) fieldCells(ownershipID int64) []string {
+	out := make([]string, len(d.fields))
+	for i, f := range d.fields {
+		if v, ok := d.values[ownershipID][f.ID]; ok {
+			out[i] = f.Display(v, d.req.Lang, d.word("yes"), d.word("no"))
+		}
+	}
+	return out
 }
 
 func (d *exportData) userName(id *int64) string {
@@ -585,7 +641,7 @@ func (d *exportData) writeRegister(w io.Writer, missing map[int64]bool) error {
 	if err != nil {
 		return err
 	}
-	if err := d.header(c, registerColumns); err != nil {
+	if err := c.cw.Write(append(d.headerCells(registerColumns), d.fieldHeaders()...)); err != nil {
 		return err
 	}
 	held := map[int64][]Ownership{}
@@ -598,7 +654,7 @@ func (d *exportData) writeRegister(w io.Writer, missing map[int64]bool) error {
 	for _, p := range d.premises {
 		place := append(d.place(p.ID), formatArea(p.AreaTotal, d.req.Lang))
 		if len(held[p.ID]) == 0 {
-			if err := c.row(append(place, "", "", "", "", "", "", "", "")...); err != nil {
+			if err := c.row(append(append(place, "", "", "", "", "", "", "", ""), make([]string, len(d.fields))...)...); err != nil {
 				return err
 			}
 			continue
@@ -607,7 +663,7 @@ func (d *exportData) writeRegister(w io.Writer, missing map[int64]bool) error {
 			owner := d.owners[o.OwnerID]
 			row := append(slices.Clone(place), owner.Name, d.word("k."+string(owner.Kind)), o.Share.String(), o.ValidFrom,
 				d.word("s."+string(o.State)), d.userName(o.VerifiedBy), d.at(o.VerifiedAt, d.loc()), d.docRefs(o.DocumentIDs, docs, missing))
-			if err := c.row(row...); err != nil {
+			if err := c.row(append(row, d.fieldCells(o.ID)...)...); err != nil {
 				return err
 			}
 		}

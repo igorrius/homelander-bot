@@ -1,11 +1,13 @@
-import { Alert, Anchor, Badge, Card, Group, Loader, Pagination, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Anchor, Badge, Card, Group, Loader, Pagination, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks'
 import { IconBuildingStore, IconSearch, IconUser, IconUsers } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { useOwners } from '../../../api/property'
+import { useFields } from '../../../api/fields'
+import { useOwners, type OwnerFieldFilter } from '../../../api/property'
 import { EmptyState } from '../../../components/EmptyState'
 import { errorText } from '../../../lib/errors'
+import { useLocalized } from '../../../lib/localized'
 import { ModuleGate } from '../ModuleOff'
 import { PropertyHeader } from './PropertyHeader'
 
@@ -18,7 +20,12 @@ function Owners() {
   const q = params.get('q') ?? ''
   const page = Number(params.get('page') ?? '1') || 1
   const [debounced] = useDebouncedValue(q, 250)
-  const owners = useOwners(debounced, page, pageSize)
+  const label = useLocalized()
+  const defs = useFields().data?.items ?? []
+  // ?filter=<field id>:missing|filled keeps the owners whose current record has that field empty or filled.
+  const [fid, op] = (params.get('filter') ?? '').split(':')
+  const filter: OwnerFieldFilter | undefined = Number(fid) > 0 && (op === 'missing' || op === 'filled') ? { field: Number(fid), op } : undefined
+  const owners = useOwners(debounced, page, pageSize, filter)
   const set = (k: string, v: string) =>
     setParams((p) => {
       const next = new URLSearchParams(p)
@@ -31,8 +38,18 @@ function Owners() {
   return (
     <Stack>
       <PropertyHeader view="owners" />
-      <TextInput placeholder={t('admin.property.search')} aria-label={t('admin.property.search')} leftSection={<IconSearch size={16} />}
-        value={q} onChange={(e) => set('q', e.currentTarget.value)} maw={420} />
+      <Group gap="xs" align="flex-start">
+        <TextInput placeholder={t('admin.property.search')} aria-label={t('admin.property.search')} leftSection={<IconSearch size={16} />}
+          value={q} onChange={(e) => set('q', e.currentTarget.value)} maw={420} style={{ flex: 1 }} />
+        {defs.length > 0 && (
+          <Select aria-label={t('admin.fields.filter')} placeholder={t('admin.fields.filter')} clearable maw={320} data-testid="owners-field-filter"
+            value={filter ? `${filter.field}:${filter.op}` : null} onChange={(v) => set('filter', v ?? '')}
+            data={defs.flatMap((d) => [
+              { value: `${d.id}:missing`, label: t('admin.fields.filterMissing', { name: label(d.names) }) },
+              { value: `${d.id}:filled`, label: t('admin.fields.filterFilled', { name: label(d.names) }) },
+            ])} />
+        )}
+      </Group>
       {owners.isPending ? (
         <Loader />
       ) : owners.isError ? (
@@ -65,7 +82,7 @@ function Owners() {
   )
 }
 
-/** Every owner party, searchable by name or notes, 20 a page. */
+/** Every owner party, searchable by name, notes or searchable additional fields, 20 a page. */
 export function OwnersPage() {
   return (
     <ModuleGate code="property">

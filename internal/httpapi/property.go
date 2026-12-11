@@ -28,6 +28,7 @@ func registerProperty(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["POST /api/v1/admin/property/ownerships/{id}/verify"] = h.verifyOwnership
 	routes["POST /api/v1/admin/property/ownerships/{id}/reject"] = h.rejectOwnership
 	routes["DELETE /api/v1/admin/property/ownerships/{id}"] = h.deleteOwnership
+	routes["PUT /api/v1/admin/property/ownerships/{id}/fields"] = h.setOwnershipFields
 	routes["POST /api/v1/admin/property/poas"] = h.createPOA
 	routes["PATCH /api/v1/admin/property/poas/{id}"] = h.patchPOA
 	routes["POST /api/v1/admin/property/poas/{id}/verify"] = h.verifyPOA
@@ -99,13 +100,21 @@ type ownershipDTO struct {
 	ShareDen  int     `json:"shareDen"`
 	ValidFrom string  `json:"validFrom"`
 	ValidTo   *string `json:"validTo"`
+	// Fields are the record's custom field values by code (#382).
+	Fields domain.RecordValues `json:"fields"`
 	checkDTO
 }
 
 func (n *namer) ownership(ctx context.Context, o domain.Ownership) ownershipDTO {
-	return ownershipDTO{ID: o.ID, PremiseID: o.PremiseID, OwnerID: o.OwnerID, Share: o.Share.String(), ShareNum: o.Share.Num,
-		ShareDen: o.Share.Den, ValidFrom: o.ValidFrom, ValidTo: o.ValidTo,
+	d := ownershipDTO{ID: o.ID, PremiseID: o.PremiseID, OwnerID: o.OwnerID, Share: o.Share.String(), ShareNum: o.Share.Num,
+		ShareDen: o.Share.Den, ValidFrom: o.ValidFrom, ValidTo: o.ValidTo, Fields: domain.RecordValues{},
 		checkDTO: n.check(ctx, o.State, o.VerifiedBy, o.VerifiedAt, o.RejectReason, o.Source, o.CreatedBy, o.DocumentIDs, o.CreatedAt, o.UpdatedAt)}
+	if n.api.Fields != nil {
+		if vals, err := n.api.Fields.Values(ctx, domain.FieldOnOwnership, []int64{o.ID}); err == nil && vals[o.ID] != nil {
+			d.Fields = vals[o.ID]
+		}
+	}
+	return d
 }
 
 type poaDTO struct {
@@ -301,7 +310,16 @@ func (h handlerCtx) premiseProperty(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlerCtx) listOwners(w http.ResponseWriter, r *http.Request) {
-	f := domain.OwnerFilter{Query: r.URL.Query().Get("q")}
+	q := r.URL.Query()
+	f := domain.OwnerFilter{Query: q.Get("q"), FieldOp: q.Get("fieldOp")}
+	if raw := q.Get("field"); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id <= 0 || (f.FieldOp != domain.FieldMissing && f.FieldOp != domain.FieldFilled) {
+			h.fail(w, &domain.ValidationError{Fields: map[string]string{"field": "invalid"}})
+			return
+		}
+		f.FieldID = id
+	}
 	f.Limit, f.Offset = page(r)
 	list, total, err := h.api.Property.Owners(r.Context(), f)
 	if err != nil {

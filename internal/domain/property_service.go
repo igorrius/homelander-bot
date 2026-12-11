@@ -265,6 +265,7 @@ func (s *PropertyService) Owners(ctx context.Context, f OwnerFilter) ([]Owner, i
 	if err := s.require(ctx); err != nil {
 		return nil, 0, err
 	}
+	f.Today = s.Today()
 	return s.R.Property.Owners(ctx, f)
 }
 

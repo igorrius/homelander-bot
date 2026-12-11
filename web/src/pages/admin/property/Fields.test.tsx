@@ -1,0 +1,104 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { i18n } from '../../../i18n'
+import uk from '../../../locales/uk.json'
+import type { FieldDef } from '../../../api/fields'
+import type { Owner, Ownership, PremiseProperty } from '../../../api/property'
+import type { AdminModule } from '../../../api/types'
+import { callsTo, mockApi } from '../../../test/api'
+import { adminRoutes, houses, premiseOf } from '../../../test/fixtures'
+import { renderApp } from '../../../test/render'
+
+const f = uk.admin.fields
+
+const property: AdminModule = { code: 'property', nameKey: 'modules.property.name', descriptionKey: 'modules.property.description', enabled: true,
+  defaultEnabled: true, updatedAt: null, updatedBy: null }
+const field = (id: number, code: string, over: Partial<FieldDef> = {}): FieldDef => ({
+  id, code, entity: 'ownership', names: { uk: code === 'property_no' ? '№ майна' : '№ запису' }, hint: {}, type: 'text', options: [],
+  rules: {}, visibility: 'admins', searchable: true, listColumn: false, export: true, sortOrder: 0, archived: false, filled: 0,
+  createdAt: '2026-12-11T10:00:00Z', updatedAt: '2026-12-11T10:00:00Z', ...over,
+})
+const defs = [field(1, 'property_no', { rules: { pattern: '\\d{13}' }, filled: 1 }), field(2, 'record_no')]
+const premise = premiseOf({ id: 21, houseId: 1, houseName: 'House A', number: '21', type: 'apartment' }, { floor: 3, origin: 'rule' })
+const ivan: Owner = { id: 1, kind: 'person', name: 'Ivan Sample', userId: null, userName: '', notes: '', premises: 1, createdAt: '2026-11-01T10:00:00Z' }
+const own: Ownership = { id: 11, premiseId: 21, ownerId: 1, share: '1/1', shareNum: 1, shareDen: 1, validFrom: '2020-01-01', validTo: null,
+  state: 'verified', documentIds: [], verifiedBy: null, verifiedAt: null, rejectReason: '', source: 'admin', createdBy: null,
+  createdAt: '2026-11-30T10:00:00Z', updatedAt: '2026-11-30T10:00:00Z', fields: { property_no: '2892570380000' } }
+const card: PremiseProperty = { ownerships: [own], poas: [], documents: [], owners: [ivan], shares: { day: '2026-12-01', sum: '1/1', ok: true } }
+
+const routes = {
+  ...adminRoutes,
+  'GET /admin/modules': { body: [property] },
+  'GET /admin/fields': { body: { items: defs, max: 100 } },
+}
+
+describe('Additional fields', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('uk')
+  })
+
+  it('lists the fields and creates one', async () => {
+    const { calls } = mockApi({ ...routes, 'POST /admin/fields': { status: 201, body: field(3, 'contract_no') } })
+    const { user } = renderApp('/admin/property/fields')
+    const list = await screen.findByTestId('fields-list')
+    expect(within(list).getByText('№ майна')).toBeInTheDocument()
+    expect(within(list).getByText('property_no')).toBeInTheDocument()
+    await user.click(screen.getByTestId('add-field'))
+    const modal = await screen.findByTestId('field-modal')
+    await user.type(within(modal).getAllByLabelText(new RegExp(`^${f.name}`))[0], "№ договору")
+    await user.type(within(modal).getByLabelText(new RegExp(`^${f.code}`)), 'contract_no')
+    await user.click(within(modal).getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/fields')).toHaveLength(1))
+    expect(callsTo(calls, 'POST /admin/fields')[0].body).toMatchObject({ code: 'contract_no', entity: 'ownership', type: 'text',
+      names: { uk: '№ договору' } })
+  })
+
+  it('previews an import of pasted cells before writing', async () => {
+    const result = { fields: ['property_no'], ignored: [], updated: 1, same: 0, errors: 1, values: 1, lines: [
+      { line: 2, premise: '21', owner: 'Ivan Sample', outcome: 'update', changes: [{ code: 'property_no', before: '', after: '2892570380000' }], errors: {} },
+      { line: 3, premise: '99', owner: '', outcome: 'error', changes: [], errors: { premise: 'unknown' } },
+    ] }
+    const { calls } = mockApi({ ...routes, 'POST /admin/fields/import': (req) => ({ body: { ...result, dryRun: req.query.get('dryRun') === 'true' } }) })
+    const { user } = renderApp('/admin/property/fields')
+    await screen.findByTestId('fields-list')
+    await user.click(screen.getByRole('button', { name: f.import }))
+    const modal = await screen.findByTestId('fields-import')
+    await user.type(within(modal).getByLabelText(f.importPaste), 'Квартира;№ майна{enter}21;2892570380000')
+    await user.click(within(modal).getByRole('button', { name: f.importCheck }))
+    const preview = await screen.findByTestId('fields-import-preview')
+    expect(within(preview).getByText('№ майна: — → 2892570380000')).toBeInTheDocument()
+    expect(within(preview).getByText(new RegExp(f.importWhy.unknown))).toBeInTheDocument()
+    await user.click(within(modal).getByRole('button', { name: /Записати/ }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/fields/import')).toHaveLength(2))
+    expect(callsTo(calls, 'POST /admin/fields/import').map((c) => c.query.get('dryRun'))).toEqual(['true', null])
+  })
+
+  it('shows a record\'s values on the premise card and changes only what was edited', async () => {
+    const { calls } = mockApi({ ...routes,
+      'GET /admin/premises/21': { body: { premise, residents: [] } },
+      'GET /admin/stock/1': { body: { house: houses[0], rules: [], premises: [premise], entrances: [] } },
+      'GET /admin/premises/21/property': { body: card },
+      'PUT /admin/property/ownerships/11/fields': { body: { fields: { property_no: '2892570380000', record_no: '54009687' } } },
+    })
+    const { user } = renderApp('/admin/premises/21')
+    expect(await screen.findByText('№ майна: 2892570380000')).toBeInTheDocument()
+    const row = screen.getByTestId('record-ownership-11')
+    await user.click(within(row).getByRole('button', { name: uk.admin.property.edit }))
+    await user.click(await screen.findByRole('menuitem', { name: f.values }))
+    const modal = await screen.findByTestId('field-values-modal')
+    await user.type(within(modal).getByLabelText('№ запису'), '54009687')
+    await user.click(within(modal).getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/property/ownerships/11/fields')).toHaveLength(1))
+    expect(callsTo(calls, 'PUT /admin/property/ownerships/11/fields')[0].body).toEqual({ fields: { record_no: '54009687' } })
+  })
+
+  it('filters owners by an empty field', async () => {
+    const { calls } = mockApi({ ...routes, 'GET /admin/property/owners': { body: { items: [ivan], total: 1 } } })
+    const { user } = renderApp('/admin/property/owners')
+    await screen.findByTestId('owners-list')
+    await user.click(screen.getByTestId('owners-field-filter'))
+    await user.click(await screen.findByRole('option', { name: '№ запису: порожнє' }))
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/property/owners').some((c) => c.query.get('field') === '2' &&
+      c.query.get('fieldOp') === 'missing')).toBe(true))
+  })
+})

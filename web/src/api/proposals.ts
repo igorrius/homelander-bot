@@ -102,6 +102,8 @@ export interface ModuleInstallPreview {
   actions?: string[]
   /** "send" when the module may post to the chats an admin chooses. */
   messages: string[]
+  /** Additional fields it reads or writes, "code (read)" / "code (write)". */
+  fields?: string[]
   source: string
   lines: number
   test: ModuleTestSummary | null
@@ -133,6 +135,8 @@ export interface ModulePermissions {
   messages: string[]
   /** Resident actions, "name (access setting)". */
   actions?: string[]
+  /** Additional fields, "code (read)" / "code (write)". */
+  fields?: string[]
 }
 
 export interface ModuleDiffLine {

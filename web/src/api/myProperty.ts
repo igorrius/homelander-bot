@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { FieldOption, FieldType } from './fields'
 import { api, ApiError } from './client'
 import type { DocumentKind, RecordState } from './property'
-import type { PremiseType } from './types'
+import type { LocalizedText, PremiseType } from './types'
 
 export type SubmissionKind = 'ownership' | 'poa'
 
@@ -14,6 +15,14 @@ export interface MyDocument {
 }
 
 /** A record as its resident sees it: share for an ownership, grantor and scope for a power of attorney. */
+/** An additional field's value on the resident's own ownership record. */
+export interface MyField {
+  names: LocalizedText
+  type: FieldType
+  options: FieldOption[]
+  value: unknown
+}
+
 export interface MyRecord {
   kind: SubmissionKind
   id: number
@@ -28,6 +37,8 @@ export interface MyRecord {
   documents: MyDocument[]
   /** The resident's own pending submission, which they may take back. */
   withdrawable: boolean
+  /** Additional fields of an ownership the community shows its owner. */
+  fields?: MyField[]
   createdAt: string
   updatedAt: string
 }

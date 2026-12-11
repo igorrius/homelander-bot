@@ -35,7 +35,9 @@ type API struct {
 	Questionnaires *domain.QuestionnaireService
 	Stock          *domain.StockService
 	Property       *domain.PropertyService
-	Projects       *domain.ProjectService
+	// Fields are the custom fields admins define (#382); nil serves none of them.
+	Fields   *domain.FieldService
+	Projects *domain.ProjectService
 	// Vehicles are residents' cars; nil serves none of it.
 	Vehicles *domain.VehicleService
 	// CommunityReports builds the register and coverage reports.

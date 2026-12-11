@@ -84,6 +84,12 @@
       premise: (id, locale) => host("stock.premise", [id, opt(locale)]),
       premises: (filter, limit) => host("stock.premises", [opt(filter), opt(limit)]),
     },
+    fields: {
+      list: () => host("fields.list", []),
+      get: (entity, id) => host("fields.get", [entity, id]),
+      set: (entity, id, values) => host("fields.set", [entity, id, values]),
+      find: (code, value) => host("fields.find", [code, value]),
+    },
     http: {
       fetch: (request) => host("http.fetch", [typeof request === "string" ? { url: request } : request]),
       send: (request) => host("http.send", [request]),

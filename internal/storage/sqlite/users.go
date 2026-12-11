@@ -136,8 +136,10 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 			inHouse = ` AND p.house_id = ?`
 			args = append(args, *f.HouseID)
 		}
+		// ...and a searchable custom field of an ownership record of theirs (#382).
+		args = append(args, "%"+likeEscape(normSearch(raw))+"%")
 		where = append(where, `(search_text LIKE ? ESCAPE '\' OR id IN (SELECT r.user_id FROM residencies r
-			JOIN premises p ON p.id = r.premise_id WHERE p.number IN (?, ?, ?)`+inHouse+`))`)
+			JOIN premises p ON p.id = r.premise_id WHERE p.number IN (?, ?, ?)`+inHouse+`) OR id IN (`+ownerFieldUsers+`))`)
 	}
 	if f.HouseID != nil {
 		where = append(where, `id IN (SELECT r.user_id FROM residencies r JOIN premises p ON p.id = r.premise_id WHERE p.house_id = ?)`)
@@ -267,3 +269,13 @@ func (r Channels) Delete(ctx context.Context, id int64) error {
 	_, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM channels WHERE id = ?`, id)
 	return err
 }
+
+// ownerFieldUsers selects the users linked to an owner whose ownership record has a searchable custom field value
+// LIKE the one argument.
+const ownerFieldUsers = `SELECT po.user_id FROM custom_field_values v
+	JOIN custom_fields f ON f.id = v.field_id AND f.entity = 'ownership' AND f.searchable = 1 AND f.archived = 0
+	JOIN ownerships o ON o.id = v.entity_id JOIN property_owners po ON po.id = o.owner_id
+	WHERE po.user_id IS NOT NULL AND v.search LIKE ? ESCAPE '\'`
+
+// normSearch is a search word as custom field values are kept for search: lower-cased, apostrophes folded.
+func normSearch(s string) string { return domain.NormSearch(s) }

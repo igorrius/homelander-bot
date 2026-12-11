@@ -223,6 +223,43 @@ verification / no records, by entrance and house, premises by type and areas. Re
 level (counts only) on **My home**; the closed level adds the grid and a table with the number of
 verified owners and their shares — never who they are.
 
+## Additional fields {#additional-fields}
+
+Your community may need to keep more about an ownership than the share and the dates: the property's
+registry number, the number of the ownership record in the state register, the number of a contract.
+**Property → Fields** (admins only) lets you add such fields yourself, with no change to the program.
+
+A field has:
+
+- a **name** in each language the community uses, and a **code** (Latin letters, digits and `_`, such as
+  `property_no`) used by files, modules and the export; the code can't change later;
+- a **type**: text, number, date, yes / no, one of a list, several of a list, phone, e-mail or link;
+- **rules**: required, unique (no two records share a value), and for text a **pattern** (a regular
+  expression the whole value must match: `\d{13}` for exactly 13 digits, `\d{1,12}` for up to 12);
+- whether the **owners search** finds owners by it, whether it is a column of the [register
+  export](#export), and whether the **owner sees it** in their cabinet (otherwise only the admin panel does).
+
+Fields sit on ownership records, not on people or premises: when a flat is sold, the new record starts
+empty and the old one keeps its numbers in the history. Numbers are kept as text, so leading zeros and long
+numbers stay as typed.
+
+To fill values:
+
+- **By hand**: on the premise card, the **⋯** menu of an owner's record → **Additional fields**. The
+  values show under the record.
+- **From a file**: **Property → Fields → Fill from a file**, with a CSV file or cells pasted from a
+  spreadsheet. One line per record: a premise column (`Premise`, `Apartment`, `Квартира`, …), a house
+  column if you have several houses, an owner column (`Owner`, `Власник`) if a premise has several owners,
+  then a column per field named by its code or name. **Check** shows what would change and which lines
+  can't be read; **Write** saves the valid lines. Empty cells change nothing.
+- **By a module** that you allowed to write the field (see [modules](build-a-module.md)).
+
+On **Property → Owners**, the search also finds owners by searchable fields, and the **Filter by field**
+list keeps the owners whose current record has a field empty or filled, so you can see whose numbers are
+still missing. A field you no longer need goes to the archive: its values stay but are hidden; restore it
+to bring them back. A field with values keeps its type. Every change of a field and of a value is in the
+[audit log](#the-audit-log), with the old and the new value.
+
 ## Export for an audit {#export}
 
 **Property → Export** puts the register and its papers into one ZIP file, for an auditor, a general
@@ -247,7 +284,7 @@ records and files.
 
 | File | What it holds |
 |---|---|
-| `register.csv` | Every premise on the chosen date: house, entrance, number, type, total area, and each owner whose record holds on that date (not rejected): owner, person or organisation, share, valid from, state, who verified it and when, its documents. A premise without an owner has one row with the owner columns empty. |
+| `register.csv` | Every premise on the chosen date: house, entrance, number, type, total area, and each owner whose record holds on that date (not rejected): owner, person or organisation, share, valid from, state, who verified it and when, its documents, then a column per [additional field](#additional-fields) marked for the export. A premise without an owner has one row with the owner columns empty. |
 | `history.csv` | Everything ever recorded, premise by premise: every ownership and power of attorney (current, closed, rejected), records an admin deleted or a resident withdrew (from the audit log, with who, when and why), and every document: its kind, the name it was uploaded with, size, SHA-256, who uploaded it and which records it backs. A deleted document is listed with who deleted it, when and why; its file is not in the ZIP. |
 | `documents/` | The file of every document that is not deleted. |
 

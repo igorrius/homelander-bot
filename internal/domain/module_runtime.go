@@ -45,6 +45,8 @@ type ModuleRuntime struct {
 	Admitters map[string]ChatAdmitter
 	// Vehicles serves vehicles.lookup and vehicles.call (#344); nil: modules cannot.
 	Vehicles *VehicleService
+	// Fields serves fields.* (#382); nil: modules cannot.
+	Fields *FieldService
 	// Bus gets a ModuleTopicEvent for each event on a topic residents may
 	// follow, once the run is saved; nil: none.
 	Bus  *bus.Bus
