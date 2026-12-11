@@ -193,6 +193,24 @@ describe('Property', () => {
     expect((body.get('file') as File).name).toBe('scan.pdf')
   })
 
+  it('asks the admin to attest before uploading someone else\'s papers', async () => {
+    const { calls } = mockApi({ ...premiseRoutes, 'POST /admin/premises/21/documents': { status: 201, body: doc(9) },
+      'GET /me/attestations/property.verification': { body: { documentId: 31, version: 1, html: '<p>The person knows.</p>' } } })
+    const { user } = renderApp('/admin/premises/21')
+    await user.click(await screen.findByRole('button', { name: p.upload }))
+    const dialog = await screen.findByTestId('upload-modal')
+    await user.upload(dialog.querySelector('input[type=file]') as HTMLInputElement, new File(['%PDF-1.4'], 'scan.pdf', { type: 'application/pdf' }))
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Ivan Sample · 1/3' }))
+    const attest = await within(dialog).findByRole('checkbox', { name: p.attest })
+    await user.click(within(dialog).getByRole('button', { name: p.upload }))
+    expect(await within(dialog).findByText(uk.validation.required)).toBeInTheDocument()
+    expect(callsTo(calls, 'POST /admin/premises/21/documents')).toHaveLength(0)
+    await user.click(attest)
+    await user.click(within(dialog).getByRole('button', { name: p.upload }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/premises/21/documents')).toHaveLength(1))
+    expect((callsTo(calls, 'POST /admin/premises/21/documents')[0].body as FormData).get('attestationDocumentId')).toBe('31')
+  })
+
   it('colours the floor grid by ownership', async () => {
     const { calls } = mockApi({ ...premiseRoutes, 'GET /admin/property/states': { body: { 21: 'pending' } } })
     const { user } = renderApp('/admin/stock/1')

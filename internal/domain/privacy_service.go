@@ -529,7 +529,9 @@ func (s *PrivacyService) record(ctx context.Context, in GiveInput, kind, action,
 		}
 		e = ConsentEvent{UserID: in.UserID, SubjectRef: in.SubjectRef, Purpose: doc.Purpose, Action: action,
 			DocumentID: &doc.ID, Rule: rule, RulesetID: rs.ID, Target: target, Via: in.Via, Evidence: in.Evidence, At: s.Now()}
-		if in.Via == ViaPaper {
+		// A paper consent was recorded by an admin; an attestation in someone's log may be an admin's
+		// (uploading papers for them).
+		if in.Via == ViaPaper || (kind == DocAttestation && a.UserID != nil && in.UserID != nil && *a.UserID != *in.UserID) {
 			e.ByUser = a.UserID
 		}
 		if err := s.R.Privacy.AddEvent(ctx, &e); err != nil {

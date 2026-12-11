@@ -4,7 +4,10 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DayInput } from '../../../components/DayInput'
 import { useSaveRecord, type Owner, type PowerOfAttorney, type PropertyDocument } from '../../../api/property'
+import { useMe } from '../../../api/public'
 import { useApiErrors } from '../../../lib/errors'
+import { AdminAttestation } from './Attestation'
+import { othersPapers, useAdminAttestation } from './adminAttestation'
 import { DocumentChecks } from './OwnershipModal'
 import { OwnerSelect, UserSelect } from './Pickers'
 
@@ -35,6 +38,10 @@ export function PoaModal({ opened, onClose, premiseId, poa, owners, documents }:
   const [from, setFrom] = useState(poa?.validFrom ?? '')
   const [to, setTo] = useState(poa?.validTo ?? '')
   const [docs, setDocs] = useState<number[]>([])
+  const [tried, setTried] = useState(false)
+  const me = useMe().data?.id
+  const attest = useAdminAttestation(opened && !poa,
+    docs.some((id) => othersPapers('poa', isUser ? repUserId : null, documents.find((d) => d.id === id)?.uploadedBy?.id, me)), save.error)
   const { message, fields } = useApiErrors(save.error)
   const repMissing = isUser ? repUserId === null : !repName.trim()
   const grantorMissing = named ? !grantor.trim() : ownerId === null
@@ -43,11 +50,12 @@ export function PoaModal({ opened, onClose, premiseId, poa, owners, documents }:
     (isUser ? repUserId !== poa.repUserId : repName.trim() !== poa.repName || poa.repUserId !== null))
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (blocked) return
+    setTried(true)
+    if (blocked || attest.missing) return
     const body = {
       ...(named ? { grantor: grantor.trim() } : { ownerId: ownerId! }), scope: scope.trim(), validFrom: from, validTo: to === '' ? null : to,
       ...(isUser ? { repUserId: repUserId! } : { repName: repName.trim() }),
-      ...(poa ? { id: poa.id } : { premiseId, documentIds: docs }),
+      ...(poa ? { id: poa.id } : { premiseId, documentIds: docs, attestationDocumentId: attest.documentId }),
     }
     save.mutate(body, {
       onSuccess: () => {
@@ -86,6 +94,7 @@ export function PoaModal({ opened, onClose, premiseId, poa, owners, documents }:
               onChange={setTo} error={fields.validTo} miw={170} />
           </Group>
           {!poa && <DocumentChecks documents={documents} value={docs} onChange={setDocs} />}
+          <AdminAttestation state={attest} error={save.error} tried={tried} />
           <Text size="xs" c="dimmed">{t('admin.property.poaRightsHint')}</Text>
           {changesAssertion && <Alert color="yellow" p="xs"><Text size="sm">{t('admin.property.resetWarning')}</Text></Alert>}
           {(message || fields.documentIds) && <Alert color="red">{message ?? fields.documentIds}</Alert>}

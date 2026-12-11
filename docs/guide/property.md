@@ -97,6 +97,13 @@ three buttons:
    scope, the dates and the documents. The button is always available, even when the premise has no
    owner on record yet.
 
+When the community's privacy rules have a confirmation text, papers of someone else need the admin's
+**I confirm I may give the community this person's data** (the text is behind **What I confirm**):
+on an upload, when attaching a document to a record, and when a new record is saved with documents.
+Not asked for the admin's own ownership, or for a document the record's person sent themselves. The
+confirmation goes into the consent log: the person's, with the admin's name, when they have an
+account, otherwise the admin's.
+
 A new record is **To check**. It goes to the queue.
 
 ![The Property section of a premise card](/screenshots/en/admin-premise-property-light.webp){.shot .light-only}

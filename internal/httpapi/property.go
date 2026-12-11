@@ -477,7 +477,9 @@ type recordIn struct {
 	Grantor     *string  `json:"grantor"`
 	Scope       *string  `json:"scope"`
 	DocumentIDs []int64  `json:"documentIds"`
-	Reason      string   `json:"reason"`
+	// AttestationDocumentID: the attestation text the admin confirmed when documentIds are someone else's papers.
+	AttestationDocumentID int64  `json:"attestationDocumentId"`
+	Reason                string `json:"reason"`
 }
 
 func (in recordIn) validTo(v validationFields) (*string, bool) {
@@ -498,7 +500,8 @@ func (in recordIn) validTo(v validationFields) (*string, bool) {
 
 func (in recordIn) ownership() (domain.OwnershipInput, error) {
 	v := validationFields{}
-	out := domain.OwnershipInput{PremiseID: in.PremiseID, OwnerID: in.OwnerID, ValidFrom: in.ValidFrom, DocumentIDs: in.DocumentIDs}
+	out := domain.OwnershipInput{PremiseID: in.PremiseID, OwnerID: in.OwnerID, ValidFrom: in.ValidFrom, DocumentIDs: in.DocumentIDs,
+		AttestationDocumentID: in.AttestationDocumentID}
 	out.ValidTo, out.ClearValidTo = in.validTo(v)
 	if in.ShareNum != nil || in.ShareDen != nil {
 		if in.ShareNum == nil || in.ShareDen == nil {
@@ -520,7 +523,7 @@ func (in recordIn) ownership() (domain.OwnershipInput, error) {
 func (in recordIn) poa() (domain.POAInput, error) {
 	v := validationFields{}
 	out := domain.POAInput{PremiseID: in.PremiseID, OwnerID: in.OwnerID, Grantor: in.Grantor, RepUserID: in.RepUserID, RepName: in.RepName, Scope: in.Scope,
-		ValidFrom: in.ValidFrom, DocumentIDs: in.DocumentIDs}
+		ValidFrom: in.ValidFrom, DocumentIDs: in.DocumentIDs, AttestationDocumentID: in.AttestationDocumentID}
 	out.ValidTo, out.ClearValidTo = in.validTo(v)
 	return out, v.err()
 }
@@ -717,6 +720,11 @@ func (h handlerCtx) uploadDocument(w http.ResponseWriter, r *http.Request) {
 	v := validationFields{}
 	in := domain.UploadInput{PremiseID: id, Kind: domain.DocumentKind(r.FormValue("kind")), FileName: name, Data: data,
 		OwnershipIDs: idList(r.FormValue("ownershipIds"), "ownershipIds", v), POAIDs: idList(r.FormValue("poaIds"), "poaIds", v)}
+	if a := r.FormValue("attestationDocumentId"); a != "" {
+		if in.AttestationDocumentID, err = strconv.ParseInt(a, 10, 64); err != nil {
+			v["attestationDocumentId"] = "invalid"
+		}
+	}
 	if err := v.err(); err != nil {
 		h.fail(w, err)
 		return
@@ -767,12 +775,14 @@ func (h handlerCtx) setDocumentLinks(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		OwnershipIDs []int64 `json:"ownershipIds"`
 		POAIDs       []int64 `json:"poaIds"`
+		// AttestationDocumentID: the attestation text the admin confirmed, for papers of someone else.
+		AttestationDocumentID int64 `json:"attestationDocumentId"`
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
 		return
 	}
-	d, err := h.api.Property.SetLinks(r.Context(), id, in.OwnershipIDs, in.POAIDs, h.actor(r))
+	d, err := h.api.Property.SetLinks(r.Context(), id, in.OwnershipIDs, in.POAIDs, in.AttestationDocumentID, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return

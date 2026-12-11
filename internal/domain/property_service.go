@@ -442,6 +442,8 @@ type OwnershipInput struct {
 	ValidTo      *string
 	ClearValidTo bool
 	DocumentIDs  []int64
+	// AttestationDocumentID is the attestation text the admin confirmed when DocumentIDs are someone else's papers.
+	AttestationDocumentID int64
 	// Source is set on create only: RecordFromCabinet for a resident's submission.
 	Source RecordSource
 }
@@ -527,6 +529,9 @@ func (s *PropertyService) CreateOwnership(ctx context.Context, in OwnershipInput
 			if err := s.R.Property.Link(ctx, id, &o.ID, nil); err != nil {
 				return err
 			}
+		}
+		if err := s.attestLinks(ctx, in.DocumentIDs, []int64{o.ID}, nil, in.AttestationDocumentID, a); err != nil {
+			return err
 		}
 		d := ownershipDetails(o, owner)
 		if len(in.DocumentIDs) > 0 {
@@ -745,6 +750,8 @@ type POAInput struct {
 	ValidTo      *string
 	ClearValidTo bool
 	DocumentIDs  []int64
+	// AttestationDocumentID is the attestation text the admin confirmed when DocumentIDs are someone else's papers.
+	AttestationDocumentID int64
 	// Source is set on create only: RecordFromCabinet for a resident's submission, whose grantor may not be on
 	// record yet (the queue warns the admin).
 	Source RecordSource
@@ -874,6 +881,9 @@ func (s *PropertyService) CreatePOA(ctx context.Context, in POAInput, a Actor) (
 			if err := s.R.Property.Link(ctx, id, nil, &p.ID); err != nil {
 				return err
 			}
+		}
+		if err := s.attestLinks(ctx, in.DocumentIDs, nil, []int64{p.ID}, in.AttestationDocumentID, a); err != nil {
+			return err
 		}
 		d := poaDetails(p, owner)
 		if len(in.DocumentIDs) > 0 {

@@ -251,3 +251,49 @@ func TestPremisesListOwnershipFilter(t *testing.T) {
 		t.Errorf("delete owned premise = %d", r.Code)
 	}
 }
+
+func TestAdminUploadForSomeoneElseNeedsAttestationHTTP(t *testing.T) {
+	e, tok := adminEnv(t)
+	p := e.withPrivacy()
+	e.api.Property.Privacy = p
+	t.Cleanup(func() { e.api.Property.Privacy = nil })
+	premise := e.apt(e.house, 3)
+	r := e.do("POST", "/api/v1/admin/property/ownerships", map[string]any{"premiseId": premise,
+		"newOwner": map[string]any{"kind": "person", "name": "Kim Sample"}, "shareNum": 1, "shareDen": 1, "validFrom": "2020-01-01"}, tok, "")
+	if r.Code != 201 {
+		t.Fatalf("create = %d %s", r.Code, r.Body)
+	}
+	ownershipID := r.json()["id"]
+	ownership := fmt.Sprint(ownershipID)
+	if d := uploadDocument(e, tok, premise, testPDF, map[string]string{"kind": "extract", "ownershipIds": ownership}); d.Code != 422 ||
+		fieldOf(d, "attestation") != "required" {
+		t.Fatalf("upload without attestation = %d %s", d.Code, d.Body)
+	}
+	a := e.do("GET", "/api/v1/me/attestations/"+domain.PurposePropertyVerification+"?lang=en", nil, tok, "")
+	if a.Code != 200 {
+		t.Fatalf("attestation text = %d %s", a.Code, a.Body)
+	}
+	att := fmt.Sprint(a.json()["documentId"])
+	d := uploadDocument(e, tok, premise, testPDF, map[string]string{"kind": "extract", "ownershipIds": ownership, "attestationDocumentId": att})
+	if d.Code != 201 {
+		t.Fatalf("upload with attestation = %d %s", d.Code, d.Body)
+	}
+	doc := d.json()["id"]
+	// Attaching the scan to another record of someone else asks again.
+	r = e.do("POST", "/api/v1/admin/property/ownerships", map[string]any{"premiseId": premise,
+		"newOwner": map[string]any{"kind": "person", "name": "Sam Sample"}, "shareNum": 1, "shareDen": 2, "validFrom": "2021-01-01",
+		"documentIds": []any{doc}}, tok, "")
+	if r.Code != 422 || fieldOf(r, "attestation") != "required" {
+		t.Fatalf("create with papers, no attestation = %d %s", r.Code, r.Body)
+	}
+	links := fmt.Sprintf("/api/v1/admin/property/documents/%v/links", doc)
+	if r := e.do("PUT", links, map[string]any{"ownershipIds": []any{}, "poaIds": []any{}}, tok, ""); r.Code != 200 {
+		t.Fatalf("detach = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", links, map[string]any{"ownershipIds": []any{ownershipID}}, tok, ""); r.Code != 422 || fieldOf(r, "attestation") != "required" {
+		t.Fatalf("attach without attestation = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", links, map[string]any{"ownershipIds": []any{ownershipID}, "attestationDocumentId": a.json()["documentId"]}, tok, ""); r.Code != 200 {
+		t.Fatalf("attach with attestation = %d %s", r.Code, r.Body)
+	}
+}
