@@ -8,10 +8,14 @@ import { prepareI18n } from './i18n'
 import { registerServiceWorker } from './lib/pwa'
 import { installStaleReleaseHandler } from './lib/staleBuild'
 import { captureTelegramLaunch } from './lib/telegram'
+import { installVisualViewportBridge } from './lib/viewport'
 import { Providers } from './Providers'
 
 // An app left open across a release reloads instead of going blank (see staleBuild).
 installStaleReleaseHandler()
+
+// Dropdowns move out from under the phone keyboard (see viewport).
+installVisualViewportBridge()
 
 // Before any page takes the fragment out of the address bar.
 captureTelegramLaunch()
