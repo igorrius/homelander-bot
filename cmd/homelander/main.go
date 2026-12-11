@@ -274,7 +274,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 			return err
 		}}
 
-	tgAPI, err := newAPI(cfg.TelegramBotToken)
+	tgAPI, err := connectTelegram(ctx, newAPI, cfg.TelegramBotToken, log, telegramConnectWaits)
 	if err != nil {
 		return fmt.Errorf("telegram client: %w", err)
 	}
