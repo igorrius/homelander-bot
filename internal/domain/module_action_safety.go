@@ -120,32 +120,22 @@ func (r *ModuleRuntime) actionRate() *ratelimit.Limiter {
 	return r.actionLimits
 }
 
-// actionOutcome tells the admins privately when an action has failed actionFailAlert times in a row.
+// actionOutcome tells whoever the notification settings choose for module problems when an action has failed
+// actionFailAlert times in a row.
 func (r *ModuleRuntime) actionOutcome(ctx context.Context, m InstalledModule, name, result string) {
 	failed := result == "failed" || result == "timeout"
 	if !r.actionFails.add(m.Code+"/"+name, failed) || r.Notifier == nil || r.I18n == nil {
 		return
 	}
-	active, yes := StatusActive, true
-	admins, _, err := r.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
-	if err != nil {
-		r.Log.Warn("telling admins about a failing action failed", "module", m.Code, "err", err)
-		return
-	}
-	for _, u := range admins {
-		loc := u.Locale
-		if loc == "" && r.DefaultLocale != nil {
-			loc = r.DefaultLocale(ctx)
-		}
+	err := r.Notifier.Notice(ctx, NoticeModules, func(loc string) (OutMessage, error) {
 		label := name
 		if a, ok := m.Manifest.Action(name); ok {
 			label = moduleName(a.Label, loc, name)
 		}
-		text := r.I18n.T(loc, "bot.modules.actionFailing", map[string]any{"Module": moduleName(m.Manifest.Name, loc, m.Code),
-			"Action": label, "Failures": actionFailAlert, "Error": result}, nil)
-		if _, err := r.Notifier.SendToUser(ctx, u.ID, OutMessage{Text: text}, ModulesOrigin(u.ID)); err != nil {
-			r.Log.Warn("telling admins about a failing action failed", "module", m.Code, "err", err)
-			return
-		}
+		return OutMessage{Text: r.I18n.T(loc, "bot.modules.actionFailing", map[string]any{"Module": moduleName(m.Manifest.Name, loc, m.Code),
+			"Action": label, "Failures": actionFailAlert, "Error": result}, nil)}, nil
+	}, ModulesOrigin)
+	if err != nil {
+		r.Log.Warn("telling admins about a failing action failed", "module", m.Code, "err", err)
 	}
 }

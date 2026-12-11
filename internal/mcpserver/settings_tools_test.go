@@ -223,9 +223,11 @@ func TestMCPLabelsAndChats(t *testing.T) {
 		t.Errorf("muted = %v", c)
 	}
 
-	labels := ok(t, s, "notifications_save", map[string]any{"applications_label_id": id})
+	labels := ok(t, s, "notifications_save", map[string]any{"notice": "applications", "to": "labels", "label_ids": []any{id}})
 	first := labels["labels"].([]any)[0].(map[string]any)
-	if labels["applications_label_id"] != id || first["used_for_applications"] != true || len(first["chat_ids"].([]any)) != 1 ||
+	apps := labels["notices"].(map[string]any)["applications"].(map[string]any)
+	if apps["to"] != "labels" || apps["label_ids"].([]any)[0] != id || first["used_by_notices"].([]any)[0] != "applications" ||
+		labels["notices"].(map[string]any)["consent"].(map[string]any)["to"] != "admins" || len(first["chat_ids"].([]any)) != 1 ||
 		len(first["topic_ids"].([]any)) != 1 {
 		t.Errorf("labels = %v", labels)
 	}

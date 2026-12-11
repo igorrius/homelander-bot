@@ -518,6 +518,11 @@
         "hint": "Consent texts and the policy must name the legal or natural person responsible for the data. Until you do, they say “the administrators of this site”.",
         "open": "Open Personal data"
       },
+      "ended": {
+        "title": "Withdrew consent and still have an account: {{count}}",
+        "hint": "These people withdrew a consent the community can't serve them without (or it expired). The system deactivates nobody by itself: open the Consents tab and decide what to do with the account.",
+        "more": "And {{count}} more"
+      },
       "renewals": {
         "title": "Must agree to the new consent text: {{count}}",
         "hint": "The consent text changed, so these people must agree again. The bot already sent them the new text with an “I agree” button. Reachable in the bot: {{count}}; ask the rest in person.",
@@ -623,14 +628,13 @@
       "descriptionField": "Description",
       "newLabel": "New label",
       "create": "Create",
-      "usedByApplications": "New applications",
       "where": "Where",
       "usedBy": "Used by",
       "nowhere": "Not on any chat yet",
       "empty": "No labels yet.",
       "deleteConfirm": "Delete the label “{{name}}”?",
       "deleteLoses": "It will be removed from: {{places}}.",
-      "deleteSetting": "These notices will stop: {{settings}}.",
+      "deleteSetting": "These notices will no longer go to it: {{settings}}.",
       "byStatus": "By status",
       "byStatusHint": "Kept automatically: everyone with a residency of the status “{{status}}” has this label. Its name follows the status. Turn it off in Residency statuses.",
       "nameManaged": "Named after its residency status",
@@ -642,12 +646,31 @@
     },
     "notifications": {
       "title": "Notifications",
-      "description": "Where the system posts its own notices. Pick a label; every chat and every person with the bot carrying it gets the notice.",
-      "applications": "New applications",
-      "applicationsHint": "A short notice about each new application, without the phone number.",
-      "off": "Turn off",
-      "offPlaceholder": "Off",
-      "noChat": "This label does not reach an accepted chat or a person with the bot yet, so the notices will go nowhere."
+      "description": "Who gets the system's notices. For each kind choose: nobody, every admin privately in the bot, or labels — then every chat and every person with the bot that carries any of them gets it.",
+      "kinds": {
+        "applications": {
+          "title": "New applications",
+          "hint": "A short message about each new application, without the phone number."
+        },
+        "consent": {
+          "title": "Withdrawn consents",
+          "hint": "When someone withdraws a consent the community can't serve them without (membership and the other ones that aren't optional), or it expires. With the consent's name, what happens to the data and a link to the Consents tab."
+        },
+        "modules": {
+          "title": "Module problems",
+          "hint": "A module was paused after errors, or one of its actions keeps failing."
+        }
+      },
+      "to": {
+        "off": "Nobody",
+        "admins": "Every admin",
+        "labels": "Labels"
+      },
+      "labels": "Labels",
+      "labelsRequired": "Choose at least one label.",
+      "labelsInvalid": "This label is gone.",
+      "noChat": "These labels lead to no accepted chat and no person with the bot yet, so the notices will go nowhere.",
+      "accessNote": "Notices about new admin, operator or AI agent rights always go to every admin, so a hijacked account can't hand out access unseen."
     },
     "data": {
       "title": "Data",
@@ -2239,7 +2262,7 @@
       "moduleOff": "Residents lose what the module offers until it is turned on again. Its data is kept.",
       "chatLeave": "The bot will leave the chat and stop sending and moderating there. Only adding the bot again brings it back.",
       "labelUse": "Now on {{chats}} chats, {{topics}} topics and with {{users}} people privately.",
-      "labelApplications": "New residents' applications are announced through it; after the delete they go to every admin privately.",
+      "labelNotices": "These notices go through it: {{notices}}. After the delete they go to the other chosen labels, or to nobody if none is left.",
       "labelDelete": "The label will be removed everywhere: messages sent to it stop reaching these places. Settings that pointed to it lose it.",
       "module": {
         "version": "version {{version}}",

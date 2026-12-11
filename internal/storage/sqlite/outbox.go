@@ -357,8 +357,15 @@ func (r RegTokens) DeleteExpiredBefore(ctx context.Context, t time.Time) (int, e
 	return int(n), err
 }
 
+type noticeRouteJSON struct {
+	To       string  `json:"to"`
+	LabelIDs []int64 `json:"labelIds,omitempty"`
+}
+
 type notificationsJSON struct {
-	ApplicationsLabelID *int64 `json:"applicationsLabelId"`
+	Routes map[string]noticeRouteJSON `json:"routes,omitempty"`
+	// ApplicationsLabelID is how the applications' label was kept before notices had routes; read only.
+	ApplicationsLabelID *int64 `json:"applicationsLabelId,omitempty"`
 }
 
 // Get returns the settings; the zero value when nothing was saved.
@@ -371,13 +378,26 @@ func (r Notifications) Get(ctx context.Context) (domain.NotificationSettings, er
 		return domain.NotificationSettings{}, err
 	}
 	var v notificationsJSON
-	err = json.Unmarshal([]byte(raw), &v)
-	return domain.NotificationSettings(v), err
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		return domain.NotificationSettings{}, err
+	}
+	out := domain.NotificationSettings{Routes: map[string]domain.NoticeRoute{}}
+	for kind, x := range v.Routes {
+		out.Routes[kind] = domain.NoticeRoute{To: x.To, LabelIDs: x.LabelIDs}
+	}
+	if _, ok := out.Routes[domain.NoticeApplications]; !ok && v.ApplicationsLabelID != nil {
+		out.Routes[domain.NoticeApplications] = domain.NoticeRoute{To: domain.NoticeToLabels, LabelIDs: []int64{*v.ApplicationsLabelID}}
+	}
+	return out, nil
 }
 
 // Save writes the settings.
 func (r Notifications) Save(ctx context.Context, s domain.NotificationSettings) error {
-	raw, err := json.Marshal(notificationsJSON(s))
+	v := notificationsJSON{Routes: map[string]noticeRouteJSON{}}
+	for kind, x := range s.Routes {
+		v.Routes[kind] = noticeRouteJSON{To: x.To, LabelIDs: x.LabelIDs}
+	}
+	raw, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}

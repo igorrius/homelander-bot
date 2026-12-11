@@ -7,7 +7,7 @@ import { callsTo, mockApi } from '../../test/api'
 import { adminPost, adminRoutes, chat, feedModule, labels, yard } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 
-const unused = { id: 3, name: 'unused', description: '', targets: [{ type: 'chat' as const, id: 1 }], users: [], usedByApplications: false }
+const unused = { id: 3, name: 'unused', description: '', targets: [{ type: 'chat' as const, id: 1 }], users: [], usedByNotices: [] }
 const routes = {
   ...adminRoutes,
   'GET /admin/chats': { body: [chat(), yard] },
@@ -52,7 +52,7 @@ describe('FeedPostEditor', () => {
 
   it('offers a label that reaches only people', async () => {
     const person = (id: number, name: string, reachable: boolean) => ({ id, name, description: '', targets: [{ type: 'user' as const, id }],
-      users: [{ id, name: 'Ann Lee', reachable }], usedByApplications: false })
+      users: [{ id, name: 'Ann Lee', reachable }], usedByNotices: [] })
     mockApi({ ...routes, 'GET /admin/labels': { body: [...labels, person(8, 'testers', true), person(9, 'gone', false)] } })
     const { user } = renderApp('/admin/modules/feed/posts/new')
     await user.click(await labelsField())

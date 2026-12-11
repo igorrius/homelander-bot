@@ -123,6 +123,7 @@ func registerPrivacyAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
 	routes["POST /api/v1/admin/privacy/publish"] = h.privacyPublish
 	routes["DELETE /api/v1/admin/privacy/draft"] = h.privacyDiscard
 	routes["GET /api/v1/admin/privacy/renewals"] = h.privacyRenewals
+	routes["GET /api/v1/admin/privacy/ended"] = h.privacyEnded
 	routes["POST /api/v1/admin/privacy/renewals/remind"] = h.privacyRemindRenewals
 	routes["GET /api/v1/admin/users/{id}/consents"] = h.userConsents
 	routes["POST /api/v1/admin/users/{id}/consents/paper"] = h.paperConsent
@@ -328,6 +329,34 @@ func (h handlerCtx) privacyRenewals(w http.ResponseWriter, r *http.Request) {
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"people": st.People, "reachable": st.Reachable,
 		"lastReminded": st.LastReminded, "nextReminder": st.NextReminder})
+}
+
+// privacyEnded is who withdrew (or let expire) a consent the community can't do without and still has an open
+// account, for the admin Overview.
+func (h handlerCtx) privacyEnded(w http.ResponseWriter, r *http.Request) {
+	list, err := h.api.Privacy.ConsentsEnded(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	lang := r.URL.Query().Get("lang")
+	type person struct {
+		ID       int64     `json:"id"`
+		Name     string    `json:"name"`
+		Purposes []string  `json:"purposes"`
+		At       time.Time `json:"at"`
+	}
+	out := make([]person, 0, len(list))
+	for _, c := range list {
+		titles := make([]string, 0, len(c.Purposes))
+		for _, code := range c.Purposes {
+			if p, ok := h.api.Privacy.Purpose(code); ok {
+				titles = append(titles, h.api.Privacy.I18n.T(lang, p.TitleKey, nil, nil))
+			}
+		}
+		out = append(out, person{ID: c.UserID, Name: c.Name, Purposes: titles, At: c.At})
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"people": out})
 }
 
 // privacyRemindRenewals sends them the new texts in the bot again.

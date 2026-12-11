@@ -87,7 +87,13 @@ func (s *PrivacyService) expire(ctx context.Context) error {
 			}
 			x := ConsentEvent{UserID: e.UserID, Purpose: p.Code, Action: ConsentExpired, DocumentID: e.DocumentID, Rule: rule,
 				RulesetID: r.ID, Via: e.Via, At: now}
-			if err := s.R.Privacy.AddEvent(ctx, &x); err != nil {
+			err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+				if err := s.R.Privacy.AddEvent(ctx, &x); err != nil {
+					return err
+				}
+				return s.noticeConsentEnded(ctx, x)
+			})
+			if err != nil {
 				return err
 			}
 		}

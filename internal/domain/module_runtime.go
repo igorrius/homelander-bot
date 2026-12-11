@@ -1019,28 +1019,15 @@ func eventKind(kind string) string {
 // ModulesOrigin is the outbox origin of private notices to an admin about modules.
 func ModulesOrigin(userID int64) string { return fmt.Sprintf("modules:%d", userID) }
 
-// tellAdmins writes to every active admin that a module was paused.
+// tellAdmins tells whoever the notification settings choose for module problems that a module was paused.
 func (r *ModuleRuntime) tellAdmins(ctx context.Context, m InstalledModule, code string) error {
 	if r.Notifier == nil || r.I18n == nil {
 		return nil
 	}
-	active, yes := StatusActive, true
-	admins, _, err := r.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
-	if err != nil {
-		return err
-	}
-	for _, u := range admins {
-		loc := u.Locale
-		if loc == "" && r.DefaultLocale != nil {
-			loc = r.DefaultLocale(ctx)
-		}
+	return r.Notifier.Notice(ctx, NoticeModules, func(loc string) (OutMessage, error) {
 		name := moduleName(m.Manifest.Name, loc, m.Code)
-		text := r.I18n.T(loc, "bot.modules.paused", map[string]any{"Module": name, "Failures": m.Failures, "Error": code}, nil)
-		if _, err := r.Notifier.SendToUser(ctx, u.ID, OutMessage{Text: text}, ModulesOrigin(u.ID)); err != nil {
-			return err
-		}
-	}
-	return nil
+		return OutMessage{Text: r.I18n.T(loc, "bot.modules.paused", map[string]any{"Module": name, "Failures": m.Failures, "Error": code}, nil)}, nil
+	}, ModulesOrigin)
 }
 
 // moduleInstruments are the runtime's metrics.

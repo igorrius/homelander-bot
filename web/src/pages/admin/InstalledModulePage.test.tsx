@@ -118,7 +118,7 @@ describe('InstalledModulePage', () => {
   it('chooses who gets the messages in shadow mode by labels', async () => {
     const { calls } = mockApi({
       ...adminRoutes,
-      'GET /admin/labels': { body: [{ id: 3, name: 'розробка', description: '', targets: [], users: [], usedByApplications: false }] },
+      'GET /admin/labels': { body: [{ id: 3, name: 'розробка', description: '', targets: [], users: [], usedByNotices: [] }] },
       'GET /admin/chats': { body: [] },
       'GET /admin/installed-modules/power': { body: view() },
       'PUT /admin/installed-modules/power': { body: view({ shadowLabels: [3] }) },

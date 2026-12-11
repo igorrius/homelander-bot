@@ -33,12 +33,13 @@ type ChatLeavePreview struct {
 
 // LabelDeletePreview is the label that would go and where it hangs now.
 type LabelDeletePreview struct {
-	LabelID            int64  `json:"labelId"`
-	Name               string `json:"name"`
-	Chats              int    `json:"chats"`
-	Topics             int    `json:"topics"`
-	Users              int    `json:"users"`
-	UsedByApplications bool   `json:"usedByApplications"`
+	LabelID int64  `json:"labelId"`
+	Name    string `json:"name"`
+	Chats   int    `json:"chats"`
+	Topics  int    `json:"topics"`
+	Users   int    `json:"users"`
+	// UsedByNotices are the kinds of the core's notices that go to the label (NoticeKinds codes).
+	UsedByNotices []string `json:"usedByNotices"`
 }
 
 // ChatProposalKinds are the proposals of chats and labels.
@@ -92,8 +93,7 @@ func ChatProposalKinds(chats *ChatService, labels *LabelService, tr *i18n.Bundle
 				if err != nil {
 					return nil, "", err
 				}
-				p := LabelDeletePreview{LabelID: l.ID, Name: l.Name,
-					UsedByApplications: n.ApplicationsLabelID != nil && *n.ApplicationsLabelID == l.ID}
+				p := LabelDeletePreview{LabelID: l.ID, Name: l.Name, UsedByNotices: n.UsingLabel(l.ID)}
 				for _, tg := range targets {
 					switch tg.Type {
 					case TargetChat:

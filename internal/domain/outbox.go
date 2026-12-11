@@ -138,11 +138,6 @@ type OutboxRepo interface {
 	DropUnusedFiles(ctx context.Context, t time.Time) (int, error)
 }
 
-// NotificationSettings says where the core's own notices go.
-type NotificationSettings struct {
-	ApplicationsLabelID *int64
-}
-
 // NotificationRepo stores NotificationSettings.
 type NotificationRepo interface {
 	Get(ctx context.Context) (NotificationSettings, error) // zero value when unset

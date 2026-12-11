@@ -172,7 +172,7 @@ func TestLabelsCRUDAndTaken(t *testing.T) {
 		t.Fatalf("rename %d %s", r.Code, r.Body)
 	}
 	r = e.do("GET", "/api/v1/admin/labels", nil, tok, "")
-	if r.Code != 200 || !strings.Contains(r.Body.String(), `"targets":[]`) || !strings.Contains(r.Body.String(), `"usedByApplications":false`) {
+	if r.Code != 200 || !strings.Contains(r.Body.String(), `"targets":[]`) || !strings.Contains(r.Body.String(), `"usedByNotices":[]`) {
 		t.Fatalf("list %d %s", r.Code, r.Body)
 	}
 	if r := e.do("DELETE", fmt.Sprintf("/api/v1/admin/labels/%d", id), nil, tok, ""); r.Code != 204 {
@@ -184,19 +184,29 @@ func TestNotificationsSettings(t *testing.T) {
 	e := newAPIEnv(t)
 	_, tok := e.adminToken()
 	r := e.do("GET", "/api/v1/admin/settings/notifications", nil, tok, "")
-	if r.Code != 200 || r.Body.String() != `{"applicationsLabelId":null}`+"\n" {
+	routes := func(r resp) map[string]any { return r.json()["routes"].(map[string]any) }
+	if r.Code != 200 || routes(r)["applications"].(map[string]any)["to"] != "off" || routes(r)["consent"].(map[string]any)["to"] != "admins" ||
+		routes(r)["modules"].(map[string]any)["to"] != "admins" {
 		t.Fatalf("get %d %q", r.Code, r.Body)
 	}
 	r = e.do("POST", "/api/v1/admin/labels", map[string]string{"name": "journal"}, tok, "")
 	id := int64(r.json()["id"].(float64))
-	if r := e.do("PUT", "/api/v1/admin/settings/notifications", map[string]any{"applicationsLabelId": id}, tok, ""); r.Code != 200 {
+	put := func(kind string, route map[string]any) resp {
+		return e.do("PUT", "/api/v1/admin/settings/notifications", map[string]any{"routes": map[string]any{kind: route}}, tok, "")
+	}
+	if r := put("consent", map[string]any{"to": "labels", "labelIds": []int64{id}}); r.Code != 200 {
 		t.Fatalf("put %d %s", r.Code, r.Body)
 	}
-	if r := e.do("PUT", "/api/v1/admin/settings/notifications", map[string]any{"applicationsLabelId": 999}, tok, ""); r.Code != 422 {
+	if r := put("applications", map[string]any{"to": "labels", "labelIds": []int64{999}}); r.Code != 422 {
 		t.Fatalf("bad label %d %s", r.Code, r.Body)
 	}
-	if r := e.do("GET", "/api/v1/admin/settings/notifications", nil, tok, ""); r.json()["applicationsLabelId"] != float64(id) {
+	r = e.do("GET", "/api/v1/admin/settings/notifications", nil, tok, "")
+	c := routes(r)["consent"].(map[string]any)
+	if c["to"] != "labels" || c["labelIds"].([]any)[0] != float64(id) || routes(r)["applications"].(map[string]any)["to"] != "off" {
 		t.Fatalf("after put %s", r.Body)
+	}
+	if l := e.do("GET", "/api/v1/admin/labels", nil, tok, ""); !strings.Contains(l.Body.String(), `"usedByNotices":["consent"]`) {
+		t.Fatalf("labels %s", l.Body)
 	}
 }
 

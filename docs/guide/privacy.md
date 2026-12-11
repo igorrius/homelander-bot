@@ -81,6 +81,13 @@ and state. A person can withdraw an optional consent and download everything the
 about them as a file. A withdrawn or expired consent is handled after the rule's retention:
 contributions are anonymized, property scans deleted (S3 copies too).
 
+When someone withdraws a consent the community can't serve them without (membership and the other
+non-optional purposes), or it expires, the admins hear about it at once in the bot (who gets it is
+set in [Settings → Notifications](chats.md#notifications)): the person, the consent and what
+happens to the data. Until the account is disabled or the person agrees again, the admin
+**Overview** lists them with a link to their **Consents** tab. The system deactivates nobody by
+itself: the admins decide, and the retention rule still applies.
+
 ## Transfers
 
 The rules page shows the S3 storage backups are copied to (host and region). If it is in another

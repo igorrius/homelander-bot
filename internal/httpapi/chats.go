@@ -210,12 +210,13 @@ type labelUserDTO struct {
 }
 
 type labelDTO struct {
-	ID                 int64            `json:"id"`
-	Name               string           `json:"name"`
-	Description        string           `json:"description"`
-	Targets            []labelTargetDTO `json:"targets"`
-	Users              []labelUserDTO   `json:"users"`
-	UsedByApplications bool             `json:"usedByApplications"`
+	ID          int64            `json:"id"`
+	Name        string           `json:"name"`
+	Description string           `json:"description"`
+	Targets     []labelTargetDTO `json:"targets"`
+	Users       []labelUserDTO   `json:"users"`
+	// UsedByNotices are the kinds of the system's notices that go to the label.
+	UsedByNotices []string `json:"usedByNotices"`
 	// StatusID is set on a label the system keeps for a residency status.
 	StatusID *int64 `json:"statusId"`
 	// Grants are the module access fields naming the label: its people may use what they guard.
@@ -225,9 +226,12 @@ type labelDTO struct {
 // toLabel converts a label view; userName names its users (nil when it has none).
 func toLabel(v domain.LabelView, userName func(id int64) string) labelDTO {
 	out := labelDTO{ID: v.ID, Name: v.Name, Description: v.Description, Targets: []labelTargetDTO{}, Users: []labelUserDTO{},
-		UsedByApplications: v.UsedByApplications, StatusID: v.StatusID, Grants: v.Grants}
+		UsedByNotices: v.UsedByNotices, StatusID: v.StatusID, Grants: v.Grants}
 	if out.Grants == nil {
 		out.Grants = []domain.AccessGrant{}
+	}
+	if out.UsedByNotices == nil {
+		out.UsedByNotices = []string{}
 	}
 	for _, t := range v.Targets {
 		out.Targets = append(out.Targets, labelTargetDTO(t))
@@ -306,8 +310,14 @@ func (h handlerCtx) deleteLabel(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type noticeRouteDTO struct {
+	To       string  `json:"to"`
+	LabelIDs []int64 `json:"labelIds"`
+}
+
+// notificationsDTO is where each kind of the system's notices goes. A PUT may leave kinds out: they keep their route.
 type notificationsDTO struct {
-	ApplicationsLabelID *int64 `json:"applicationsLabelId"`
+	Routes map[string]noticeRouteDTO `json:"routes"`
 }
 
 func (h handlerCtx) getNotifications(w http.ResponseWriter, r *http.Request) {
@@ -316,7 +326,11 @@ func (h handlerCtx) getNotifications(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, notificationsDTO(n))
+	out := notificationsDTO{Routes: map[string]noticeRouteDTO{}}
+	for kind, x := range n.All() {
+		out.Routes[kind] = noticeRouteDTO{To: x.To, LabelIDs: x.LabelIDs}
+	}
+	WriteJSON(w, http.StatusOK, out)
 }
 
 func (h handlerCtx) putNotifications(w http.ResponseWriter, r *http.Request) {
@@ -325,7 +339,11 @@ func (h handlerCtx) putNotifications(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if err := h.api.Labels.SaveNotifications(r.Context(), domain.NotificationSettings(in), h.actor(r)); err != nil {
+	n := domain.NotificationSettings{Routes: map[string]domain.NoticeRoute{}}
+	for kind, x := range in.Routes {
+		n.Routes[kind] = domain.NoticeRoute{To: x.To, LabelIDs: x.LabelIDs}
+	}
+	if err := h.api.Labels.SaveNotifications(r.Context(), n, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}

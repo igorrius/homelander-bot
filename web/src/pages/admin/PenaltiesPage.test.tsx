@@ -192,7 +192,7 @@ describe('PenaltyPersonPage', () => {
   it('sends appeals to chosen labels', async () => {
     const { calls } = mockApi({ ...adminRoutes, ...on,
       'GET /admin/penalties/settings': { body: settings },
-      'GET /admin/labels': { body: [{ id: 4, name: 'Admins chat', description: '', targets: [{ type: 'chat', id: 2 }], users: [], usedByApplications: false }] },
+      'GET /admin/labels': { body: [{ id: 4, name: 'Admins chat', description: '', targets: [{ type: 'chat', id: 2 }], users: [], usedByNotices: [] }] },
       'PUT /admin/penalties/settings': (req) => ((req.body as { appealLabelIds: number[] }).appealLabelIds.length === 0
         ? { status: 422, body: { error: { code: 'validation', fields: { appealLabelIds: 'required' } } } }
         : { body: req.body }) })

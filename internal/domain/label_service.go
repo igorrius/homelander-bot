@@ -40,9 +40,10 @@ type LabelService struct {
 // LabelView is a label with its targets.
 type LabelView struct {
 	Label
-	Targets            []LabelTarget
-	Users              []LabelUser // one per user target, in Targets order
-	UsedByApplications bool
+	Targets []LabelTarget
+	Users   []LabelUser // one per user target, in Targets order
+	// UsedByNotices are the kinds of the core's notices that go to the label (NoticeKinds codes).
+	UsedByNotices []string
 	// Grants are the module access fields naming the label: its people may use what they guard (#235).
 	Grants []AccessGrant
 }
@@ -97,7 +98,7 @@ func (s *LabelService) List(ctx context.Context) ([]LabelView, error) {
 	}
 	out := make([]LabelView, 0, len(labels))
 	for _, l := range labels {
-		v := LabelView{Label: l, UsedByApplications: n.ApplicationsLabelID != nil && *n.ApplicationsLabelID == l.ID,
+		v := LabelView{Label: l, UsedByNotices: n.UsingLabel(l.ID),
 			Grants: grantsOf(grants, l.ID)}
 		if v.Targets, err = s.R.Labels.Targets(ctx, l.ID); err != nil {
 			return nil, err
@@ -180,12 +181,11 @@ func (s *LabelService) Delete(ctx context.Context, id int64, a Actor) error {
 		if err != nil {
 			return err
 		}
-		if n.ApplicationsLabelID != nil && *n.ApplicationsLabelID == id {
-			n.ApplicationsLabelID = nil
+		if n.withoutLabel(id) {
 			if err := s.R.Notifications.Save(ctx, n); err != nil {
 				return err
 			}
-			if err := s.audit(ctx, a, ActNotificationsSaved, NotificationsTarget, map[string]any{"applicationsLabelId": nil}); err != nil {
+			if err := s.audit(ctx, a, ActNotificationsSaved, NotificationsTarget, map[string]any{"routes": n.All()}); err != nil {
 				return err
 			}
 		}
@@ -289,20 +289,27 @@ func (s *LabelService) Notifications(ctx context.Context) (NotificationSettings,
 	return s.R.Notifications.Get(ctx)
 }
 
-// SaveNotifications changes where the core's own notices go.
+// SaveNotifications changes where the core's own notices go. Kinds left out of n keep their route.
 func (s *LabelService) SaveNotifications(ctx context.Context, n NotificationSettings, a Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		if n.ApplicationsLabelID != nil {
-			if _, err := s.R.Labels.Get(ctx, *n.ApplicationsLabelID); errors.Is(err, ErrNotFound) {
-				return &ValidationError{Fields: map[string]string{"applicationsLabelId": "invalid"}}
-			} else if err != nil {
-				return err
-			}
-		}
-		if err := s.R.Notifications.Save(ctx, n); err != nil {
+		in, err := checkNotificationSettings(ctx, s.R, n)
+		if err != nil {
 			return err
 		}
-		return s.audit(ctx, a, ActNotificationsSaved, NotificationsTarget, map[string]any{"applicationsLabelId": n.ApplicationsLabelID})
+		cur, err := s.R.Notifications.Get(ctx)
+		if err != nil {
+			return err
+		}
+		if cur.Routes == nil {
+			cur.Routes = map[string]NoticeRoute{}
+		}
+		for kind, r := range in.Routes {
+			cur.Routes[kind] = r
+		}
+		if err := s.R.Notifications.Save(ctx, cur); err != nil {
+			return err
+		}
+		return s.audit(ctx, a, ActNotificationsSaved, NotificationsTarget, map[string]any{"routes": cur.All()})
 	})
 }
 

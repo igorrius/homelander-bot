@@ -178,6 +178,24 @@
       "text": "📝 New application\n{{.Name}}\n{{.Premises}}\nVia: {{.Via}} · Waiting: {{.Pending}}",
       "button": "Open applications"
     },
+    "consent": {
+      "withdrawn": "🔒 {{.Name}} withdrew the consent “{{.Purpose}}”.",
+      "expired": "🔒 {{.Name}}: the consent “{{.Purpose}}” expired.",
+      "data": {
+        "keep": "The rules keep this data: another basis applies.",
+        "now": "The system handles this data as the rules say ({{.Mode}}) right away.",
+        "on": "The system will handle this data as the rules say ({{.Mode}}) on {{.Date}}.",
+        "manualNow": "The rules say to handle this data ({{.Mode}}) now; the system doesn't do it by itself.",
+        "manualOn": "The rules say to handle this data ({{.Mode}}) by {{.Date}}; the system doesn't do it by itself."
+      },
+      "mode": {
+        "delete": "delete",
+        "anonymize": "anonymize",
+        "keep_for_obligation": "keep"
+      },
+      "decide": "The system deactivates nobody by itself: decide what to do with the account.",
+      "button": "Open consents"
+    },
     "via": {
       "bot": "bot",
       "site": "site"

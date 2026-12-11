@@ -568,51 +568,49 @@ func linkMessage(text, button, url string) OutMessage {
 
 func (s *UserService) url(path string) string { return strings.TrimRight(s.PublicURL, "/") + path }
 
-// announceApplication posts a new application to the label chosen in the
-// notification settings. No phone number goes into a group.
+// announceApplication tells whoever the notification settings choose about a new application. No phone number
+// goes into it: it may land in a group.
 func (s *UserService) announceApplication(ctx context.Context, u User, rs []Residency, via string, pending int) error {
-	if s.Notifier == nil {
-		return nil
-	}
-	n, err := s.R.Notifications.Get(ctx)
-	if err != nil || n.ApplicationsLabelID == nil {
-		return err
-	}
-	loc := s.defaultLocale(ctx)
-	lines := make([]string, 0, len(rs))
-	var house, premise, status string
-	for i, r := range rs {
-		p, err := s.R.Premises.Get(ctx, r.PremiseID)
-		if err != nil {
-			return err
+	origin := "application:" + strconv.FormatInt(u.ID, 10)
+	return s.Notifier.Notice(ctx, NoticeApplications, func(loc string) (OutMessage, error) {
+		lines := make([]string, 0, len(rs))
+		var house, premise, status string
+		for i, r := range rs {
+			p, err := s.R.Premises.Get(ctx, r.PremiseID)
+			if err != nil {
+				return OutMessage{}, err
+			}
+			h, err := houseName(ctx, s.R, s.I18n, loc, p.HouseID)
+			if err != nil {
+				return OutMessage{}, err
+			}
+			st, err := s.R.Statuses.Get(ctx, r.StatusID)
+			if err != nil {
+				return OutMessage{}, err
+			}
+			name := st.Names[loc]
+			if name == "" {
+				name = st.Code
+			}
+			label := PremiseLabel(s.I18n, loc, p.Type, p.Number)
+			if i == 0 {
+				house, premise, status = h, label, name
+			}
+			lines = append(lines, h+", "+label+", "+name)
 		}
-		h, err := houseName(ctx, s.R, s.I18n, loc, p.HouseID)
-		if err != nil {
-			return err
+		// House, Premise and Status are the first premise, for texts written
+		// before an application could list several.
+		text := s.I18n.T(loc, "notify.application.text", map[string]any{
+			"Name": strings.TrimSpace(u.FirstName + " " + u.LastName), "Premises": strings.Join(lines, "\n"),
+			"House": house, "Premise": premise, "Status": status,
+			"Via": s.I18n.T(loc, "notify.via."+via, nil, nil), "Pending": pending}, nil)
+		return linkMessage(text, s.I18n.T(loc, "notify.application.button", nil, nil), s.url("/admin/applications")), nil
+	}, func(userID int64) string {
+		if userID == 0 {
+			return origin
 		}
-		st, err := s.R.Statuses.Get(ctx, r.StatusID)
-		if err != nil {
-			return err
-		}
-		name := st.Names[loc]
-		if name == "" {
-			name = st.Code
-		}
-		label := PremiseLabel(s.I18n, loc, p.Type, p.Number)
-		if i == 0 {
-			house, premise, status = h, label, name
-		}
-		lines = append(lines, h+", "+label+", "+name)
-	}
-	// House, Premise and Status are the first premise, for texts written
-	// before an application could list several.
-	text := s.I18n.T(loc, "notify.application.text", map[string]any{
-		"Name": strings.TrimSpace(u.FirstName + " " + u.LastName), "Premises": strings.Join(lines, "\n"),
-		"House": house, "Premise": premise, "Status": status,
-		"Via": s.I18n.T(loc, "notify.via."+via, nil, nil), "Pending": pending}, nil)
-	m := linkMessage(text, s.I18n.T(loc, "notify.application.button", nil, nil), s.url("/admin/applications"))
-	_, err = s.Notifier.SendToLabel(ctx, *n.ApplicationsLabelID, m, "application:"+strconv.FormatInt(u.ID, 10))
-	return err
+		return origin + ":" + strconv.FormatInt(userID, 10)
+	})
 }
 
 // notifyDecision tells a person with a linked messenger account how their

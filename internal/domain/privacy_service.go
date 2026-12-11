@@ -592,7 +592,10 @@ func (s *PrivacyService) Withdraw(ctx context.Context, userID int64, purpose, vi
 		if err := s.R.Privacy.AddEvent(ctx, &e); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, ActPrivacyConsentWithdrawn, e)
+		if err := s.audit(ctx, a, ActPrivacyConsentWithdrawn, e); err != nil {
+			return err
+		}
+		return s.noticeConsentEnded(ctx, e)
 	})
 	if err != nil {
 		return e, err

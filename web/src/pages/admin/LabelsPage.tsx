@@ -66,7 +66,9 @@ export function LabelsPage() {
     [
       t('admin.labels.deleteConfirm', { name: l.name }),
       l.targets.length > 0 ? t('admin.labels.deleteLoses', { places: [...shown(l), ...(collapsed(l) ? [t('admin.labels.people', { count: l.users.length })] : [])].join(', ') }) : '',
-      l.usedByApplications ? t('admin.labels.deleteSetting', { settings: t('admin.labels.usedByApplications') }) : '',
+      l.usedByNotices.length > 0
+        ? t('admin.labels.deleteSetting', { settings: l.usedByNotices.map((k) => t(`admin.notifications.kinds.${k}.title`)).join(', ') })
+        : '',
       (l.grants ?? []).length > 0 ? t('admin.labels.deleteGrants', { grants: (l.grants ?? []).map((g) => grantName(g, i18n.language)).join(', ') }) : '',
     ].filter(Boolean).join(' ')
   return (
@@ -120,7 +122,9 @@ export function LabelsPage() {
                 </Table.Td>
                 <Table.Td>
                   <Group gap={4}>
-                    {l.usedByApplications && <Badge color="grape" radius="sm" tt="none">{t('admin.labels.usedByApplications')}</Badge>}
+                    {l.usedByNotices.map((k) => (
+                      <Badge key={k} color="grape" radius="sm" tt="none">{t(`admin.notifications.kinds.${k}.title`)}</Badge>
+                    ))}
                     {(l.grants ?? []).map((g) => (
                       <Tooltip key={`${g.module}.${g.field}`} label={t('admin.labels.grantsHint')} multiline w={280} withArrow>
                         <Badge color="orange" variant="light" radius="sm" tt="none" leftSection={<IconKey size={12} />}>{grantName(g, i18n.language)}</Badge>

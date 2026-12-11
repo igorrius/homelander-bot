@@ -145,7 +145,7 @@ describe('UserCardPage', () => {
   })
 
   it('shows the module functions the labels let the person use', async () => {
-    const gate = { id: 9, name: 'gate', description: '', targets: [], users: [], usedByApplications: false,
+    const gate = { id: 9, name: 'gate', description: '', targets: [], users: [], usedByNotices: [],
       grants: [{ module: 'gates', moduleName: { uk: 'Шлагбаум' }, field: 'users', fieldLabel: { uk: 'Хто відкриває' }, labels: [9] }] }
     mockApi(routes({ ...userCard(), labelIds: [1, 9] }, { 'GET /admin/labels': { body: [...labels, gate] } }))
     renderApp('/admin/users/5')

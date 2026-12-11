@@ -117,7 +117,7 @@ func TestM2EndToEnd(t *testing.T) {
 	}
 	_ = json.Unmarshal(do(t, "POST", base+"/api/v1/admin/labels", `{"name":"journal","description":""}`, cookie, 201), &label)
 	do(t, "PUT", fmt.Sprintf("%s/api/v1/admin/chats/%d/labels", base, journalID), fmt.Sprintf(`{"labelIds":[%d]}`, label.ID), cookie, 204)
-	do(t, "PUT", base+"/api/v1/admin/settings/notifications", fmt.Sprintf(`{"applicationsLabelId":%d}`, label.ID), cookie, 200)
+	do(t, "PUT", base+"/api/v1/admin/settings/notifications", fmt.Sprintf(`{"routes":{"applications":{"to":"labels","labelIds":[%d]}}}`, label.ID), cookie, 200)
 
 	// A resident shares an unknown phone in the bot and gets a link (as text: PUBLIC_URL is not https).
 	person := &gotgbot.User{Id: 77, FirstName: "Olena", LanguageCode: "uk"}

@@ -134,6 +134,18 @@ describe('OverviewPage', () => {
     await waitFor(() => expect(callsTo(api.calls, 'POST /admin/privacy/renewals/remind')).toHaveLength(1))
   })
 
+  it('lists people who withdrew a consent the community needs, linking to their consents', async () => {
+    const people = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: `Person ${i + 1}`, purposes: ['Участь у громаді'], at: '2026-12-10T10:00:00Z' }))
+    const api = mockApi({ ...adminRoutes, 'GET /admin/privacy/ended': { body: { people } } })
+    renderApp('/admin')
+    const card = within(await screen.findByTestId('consents-ended'))
+    expect(card.getByText(uk.admin.overview.ended.title.replace('{{count}}', '6'))).toBeInTheDocument()
+    expect(card.getByRole('link', { name: 'Person 1' })).toHaveAttribute('href', '/admin/users/1?tab=consents')
+    expect(card.queryByRole('link', { name: 'Person 6' })).not.toBeInTheDocument()
+    expect(card.getByText(uk.admin.overview.ended.more.replace('{{count}}', '1'))).toBeInTheDocument()
+    expect(callsTo(api.calls, 'GET /admin/privacy/ended')[0].query.get('lang')).toBe('uk')
+  })
+
   it('hides the renewal card while nobody must agree again', async () => {
     mockApi({ ...adminRoutes, 'GET /admin/privacy/renewals': { body: { people: 0, reachable: 0, lastReminded: null, nextReminder: null } } })
     renderApp('/admin')

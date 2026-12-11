@@ -22,12 +22,12 @@ describe('LabelsPage', () => {
     renderApp('/admin/chats/labels')
     const row = (await screen.findByText('journal')).closest('tr') as HTMLElement
     expect(within(row).getByText('Our yard › Announcements')).toBeInTheDocument()
-    expect(within(row).getByText(uk.admin.labels.usedByApplications)).toBeInTheDocument()
+    expect(within(row).getByText(uk.admin.notifications.kinds.applications.title)).toBeInTheDocument()
   })
 
   it('lists the people a label hangs on', async () => {
     mockApi({ ...routes, 'GET /admin/labels': { body: [{ id: 4, name: 'testers', description: '', targets: [{ type: 'user', id: 7 }],
-      users: [{ id: 7, name: 'Ann Lee', reachable: true }], usedByApplications: false }] } })
+      users: [{ id: 7, name: 'Ann Lee', reachable: true }], usedByNotices: [] }] } })
     renderApp('/admin/chats/labels')
     const row = (await screen.findByText('testers')).closest('tr') as HTMLElement
     expect(within(row).getByText('Ann Lee')).toBeInTheDocument()
@@ -35,7 +35,7 @@ describe('LabelsPage', () => {
 
   it('shows the module functions a label grants, and warns before deleting it', async () => {
     mockApi({ ...routes, 'GET /admin/labels': { body: [{ id: 6, name: 'gate', description: '', targets: [{ type: 'user', id: 7 }],
-      users: [{ id: 7, name: 'Ann Lee', reachable: true }], usedByApplications: false,
+      users: [{ id: 7, name: 'Ann Lee', reachable: true }], usedByNotices: [],
       grants: [{ module: 'gates', moduleName: { uk: 'Шлагбаум', en: 'Gates' }, field: 'users', fieldLabel: { uk: 'Хто відкриває' }, labels: [6] }] }] } })
     const { user } = renderApp('/admin/chats/labels')
     const row = (await screen.findByText('gate')).closest('tr') as HTMLElement
@@ -47,7 +47,7 @@ describe('LabelsPage', () => {
   it('marks a label kept by residency status: no delete, name not editable', async () => {
     mockApi({ ...routes, 'GET /admin/statuses': { body: [{ id: 1, code: 'owner', names: { uk: 'Власник' }, sortOrder: 1, archived: false, autoLabel: true }] },
       'GET /admin/labels': { body: [{ id: 5, name: 'Власник', description: '', targets: [{ type: 'user', id: 7 }],
-        users: [{ id: 7, name: 'Ann Lee', reachable: true }], usedByApplications: false, statusId: 1 }] } })
+        users: [{ id: 7, name: 'Ann Lee', reachable: true }], usedByNotices: [], statusId: 1 }] } })
     const { user } = renderApp('/admin/chats/labels')
     const row = (await screen.findByText('Людей: 1')).closest('tr') as HTMLElement
     expect(within(row).queryByText('Ann Lee')).not.toBeInTheDocument()
@@ -59,7 +59,7 @@ describe('LabelsPage', () => {
 
   it('counts the people of a label on many people instead of naming them', async () => {
     const users = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, name: `Person ${i + 1}`, reachable: i < 5 }))
-    mockApi({ ...routes, 'GET /admin/labels': { body: [{ id: 4, name: 'many', description: '', usedByApplications: false,
+    mockApi({ ...routes, 'GET /admin/labels': { body: [{ id: 4, name: 'many', description: '', usedByNotices: [],
       targets: [{ type: 'chat', id: chat().id }, ...users.map((u) => ({ type: 'user', id: u.id }))], users }] } })
     renderApp('/admin/chats/labels')
     const row = (await screen.findByText('Людей: 12')).closest('tr') as HTMLElement
@@ -96,7 +96,7 @@ describe('LabelsPage', () => {
     await user.click(within(row).getByRole('button', { name: uk.common.delete }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/Our yard › Announcements/)).toBeInTheDocument()
-    expect(within(dialog).getByText(new RegExp(uk.admin.labels.usedByApplications))).toBeInTheDocument()
+    expect(within(dialog).getByText(new RegExp(uk.admin.notifications.kinds.applications.title))).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: uk.common.confirm }))
     await waitFor(() => expect(callsTo(calls, 'DELETE /admin/labels/2')).toHaveLength(1))
   })
