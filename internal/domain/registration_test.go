@@ -71,7 +71,8 @@ func (r *regEnv) journal() domain.Label {
 	r.must(r.chats.SetMuted(ctx, r.chat(oldGroup).ID, false, domain.Actor{}))
 	l := r.mkLabel("journal")
 	r.bind(l, domain.LabelTarget{Type: domain.TargetChat, ID: r.chat(oldGroup).ID})
-	r.must(r.r.Notifications.Save(ctx, domain.NotificationSettings{ApplicationsLabelID: &l.ID}))
+	r.must(r.r.Notifications.Save(ctx, domain.NotificationSettings{Routes: map[string]domain.NoticeRoute{
+		domain.NoticeApplications: {To: domain.NoticeToLabels, LabelIDs: []int64{l.ID}}}}))
 	return l
 }
 

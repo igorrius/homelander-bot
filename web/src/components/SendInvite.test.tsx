@@ -10,7 +10,7 @@ import { SendInvite } from './SendInvite'
 
 const render = (ui: ReactElement) => ({ ...renderWithProviders(ui), user: userEvent.setup() })
 const fill = (s: string, count: number) => s.replace('{{count}}', String(count))
-const labels = { body: [{ id: 3, name: 'мешканці', description: '', targets: [], users: [], usedByApplications: false }] }
+const labels = { body: [{ id: 3, name: 'мешканці', description: '', targets: [], users: [], usedByNotices: [] }] }
 
 describe('Send the invitation to chats', () => {
   beforeEach(async () => {

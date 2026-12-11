@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { qka } from './admin'
 import { api, ApiError } from './client'
-import type { Chat, Label, LabelTargetType, NotificationSettings, OutboxStatus } from './types'
+import type { Chat, Label, LabelTargetType, NotificationSettings, NotificationSettingsUpdate, OutboxStatus } from './types'
 
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) })
 
@@ -116,7 +116,7 @@ export function useNotifications() {
 
 export function useSaveNotifications() {
   const qc = useQueryClient()
-  return useMutation<NotificationSettings, ApiError, NotificationSettings>({
+  return useMutation<NotificationSettings, ApiError, NotificationSettingsUpdate>({
     mutationFn: (body) => api<NotificationSettings>('/admin/settings/notifications', json('PUT', body)),
     onSuccess: (data) => {
       qc.setQueryData(qkc.notifications, data)

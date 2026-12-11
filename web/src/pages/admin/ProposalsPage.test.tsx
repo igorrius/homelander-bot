@@ -82,13 +82,13 @@ describe('Agents’ proposals', () => {
   it('shows where a label hangs before it is deleted', async () => {
     const label = {
       ...proposal, kind: 'label.delete', target: 'label:4', summary: 'видалити мітку «Сусіди» усюди, де вона є',
-      preview: { labelId: 4, name: 'Сусіди', chats: 2, topics: 1, users: 0, usedByApplications: true },
+      preview: { labelId: 4, name: 'Сусіди', chats: 2, topics: 1, users: 0, usedByNotices: ['applications'] },
     }
     mockApi({ ...adminRoutes, 'GET /admin/proposals/5': { body: { proposal: label } } })
     renderApp('/admin/proposals/5')
     expect(await screen.findByRole('link', { name: 'Сусіди' })).toHaveAttribute('href', '/admin/chats/labels')
     expect(screen.getByText('Зараз на 2 чатах, 1 темах і в 0 людей особисто.')).toBeInTheDocument()
-    expect(screen.getByText(uk.admin.proposals.labelApplications)).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('admin.proposals.labelNotices', { notices: uk.admin.notifications.kinds.applications.title }))).toBeInTheDocument()
   })
 
   it('shows what a module an agent built may do, its test and its code', async () => {

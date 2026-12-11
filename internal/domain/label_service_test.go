@@ -107,17 +107,25 @@ func TestDeleteLabelClearsSettingKeepsQueue(t *testing.T) {
 	ls := c.labels()
 	a := actor(c.admin)
 	l, _ := ls.Create(ctx, "journal", "", a)
-	c.must(ls.SaveNotifications(ctx, domain.NotificationSettings{ApplicationsLabelID: &l.ID}, a))
+	other, _ := ls.Create(ctx, "board", "", a)
+	c.must(ls.SaveNotifications(ctx, domain.NotificationSettings{Routes: map[string]domain.NoticeRoute{
+		domain.NoticeApplications: {To: domain.NoticeToLabels, LabelIDs: []int64{l.ID}},
+		domain.NoticeConsent:      {To: domain.NoticeToLabels, LabelIDs: []int64{l.ID, other.ID}},
+	}}, a))
 	views, _ := ls.List(ctx)
-	if !views[0].UsedByApplications {
-		t.Fatal("UsedByApplications not reported")
+	if got := views[1].UsedByNotices; len(got) != 2 || got[0] != domain.NoticeApplications || got[1] != domain.NoticeConsent {
+		t.Fatalf("UsedByNotices = %v", got)
 	}
 	it := domain.OutboxItem{Messenger: "telegram", To: domain.Destination{ChatID: oldGroup}, Msg: domain.OutMessage{Text: "x"},
 		LabelID: &l.ID, State: domain.OutboxPending, NextAttemptAt: c.clock.t, CreatedAt: c.clock.t}
 	c.must(c.r.Outbox.Add(ctx, &it))
 	c.must(ls.Delete(ctx, l.ID, a))
-	if n, _ := ls.Notifications(ctx); n.ApplicationsLabelID != nil {
-		t.Fatalf("setting still points at the deleted label: %+v", n)
+	n, _ := ls.Notifications(ctx)
+	if r := n.Route(domain.NoticeApplications); r.To != domain.NoticeToOff || len(r.LabelIDs) != 0 {
+		t.Fatalf("applications still go to the deleted label: %+v", r)
+	}
+	if r := n.Route(domain.NoticeConsent); r.To != domain.NoticeToLabels || len(r.LabelIDs) != 1 || r.LabelIDs[0] != other.ID {
+		t.Fatalf("consent route lost its other label: %+v", r)
 	}
 	got, err := c.r.Outbox.Get(ctx, it.ID)
 	if err != nil || got.State != domain.OutboxPending || got.To.ChatID != oldGroup {
@@ -132,8 +140,36 @@ func TestSaveNotificationsValidates(t *testing.T) {
 	t.Parallel()
 	c := newChatEnv(t)
 	ls := c.labels()
-	bad := int64(999)
-	err := ls.SaveNotifications(ctx, domain.NotificationSettings{ApplicationsLabelID: &bad}, actor(c.admin))
-	fieldErr(t, err, "applicationsLabelId", "invalid")
+	save := func(kind string, r domain.NoticeRoute) error {
+		return ls.SaveNotifications(ctx, domain.NotificationSettings{Routes: map[string]domain.NoticeRoute{kind: r}}, actor(c.admin))
+	}
+	fieldErr(t, save(domain.NoticeApplications, domain.NoticeRoute{To: domain.NoticeToLabels, LabelIDs: []int64{999}}), "routes.applications", "invalid")
+	fieldErr(t, save(domain.NoticeConsent, domain.NoticeRoute{To: domain.NoticeToLabels}), "routes.consent", "required")
+	fieldErr(t, save(domain.NoticeConsent, domain.NoticeRoute{To: "everyone"}), "routes.consent", "invalid")
+	fieldErr(t, save("nope", domain.NoticeRoute{To: domain.NoticeToAdmins}), "routes.nope", "unknown")
 	c.must(ls.SaveNotifications(ctx, domain.NotificationSettings{}, actor(c.admin)))
+}
+
+func TestSaveNotificationsKeepsOtherKindsAndDefaults(t *testing.T) {
+	t.Parallel()
+	c := newChatEnv(t)
+	ls := c.labels()
+	a := actor(c.admin)
+	n, _ := ls.Notifications(ctx)
+	if n.Route(domain.NoticeApplications).To != domain.NoticeToOff || n.Route(domain.NoticeConsent).To != domain.NoticeToAdmins ||
+		n.Route(domain.NoticeModules).To != domain.NoticeToAdmins {
+		t.Fatalf("defaults = %+v", n.All())
+	}
+	l, _ := ls.Create(ctx, "board", "", a)
+	c.must(ls.SaveNotifications(ctx, domain.NotificationSettings{Routes: map[string]domain.NoticeRoute{
+		domain.NoticeConsent: {To: domain.NoticeToLabels, LabelIDs: []int64{l.ID, l.ID}}}}, a))
+	c.must(ls.SaveNotifications(ctx, domain.NotificationSettings{Routes: map[string]domain.NoticeRoute{
+		domain.NoticeModules: {To: domain.NoticeToOff}}}, a))
+	n, _ = ls.Notifications(ctx)
+	if r := n.Route(domain.NoticeConsent); r.To != domain.NoticeToLabels || len(r.LabelIDs) != 1 {
+		t.Fatalf("consent = %+v", r)
+	}
+	if n.Route(domain.NoticeModules).To != domain.NoticeToOff || n.Route(domain.NoticeApplications).To != domain.NoticeToOff {
+		t.Fatalf("routes = %+v", n.All())
+	}
 }

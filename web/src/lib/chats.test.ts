@@ -6,7 +6,7 @@ import { labelPlaces, reachesSomeone } from './chats'
 
 const onlyUser = (reachable: boolean): Label => ({
   id: 4, name: 'testers', description: '', targets: [{ type: 'user', id: 7 }],
-  users: [{ id: 7, name: 'Ann Lee', reachable }], usedByApplications: false,
+  users: [{ id: 7, name: 'Ann Lee', reachable }], usedByNotices: [],
 })
 
 describe('reachesSomeone', () => {
@@ -19,7 +19,7 @@ describe('reachesSomeone', () => {
   })
 
   it('does not count a muted chat or its topics', () => {
-    const l: Label = { id: 1, name: 'residents', description: '', targets: [{ type: 'chat', id: 2 }, { type: 'chat_topic', id: 21 }], users: [], usedByApplications: false }
+    const l: Label = { id: 1, name: 'residents', description: '', targets: [{ type: 'chat', id: 2 }, { type: 'chat_topic', id: 21 }], users: [], usedByNotices: [] }
     expect(reachesSomeone(l, [yard])).toBe(true)
     expect(reachesSomeone(l, [{ ...yard, muted: true }])).toBe(false)
   })

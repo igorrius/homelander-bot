@@ -142,6 +142,17 @@ post to** in the [Feed](modules.md#feed) works the same way. Who may vote is set
 
 ## Notifications
 
-**Settings → Notifications** chooses the label for **New applications**: each new application is
-announced there with the name, house, apartment and status, never the phone number. **Turn off**
-stops the notices. The page warns when the label reaches no accepted chat or person.
+**Settings → Notifications** chooses, for each kind of the system's own notices, who gets it:
+**Nobody**, **Every admin** (privately in the bot, in each admin's language) or **Labels** (every
+accepted chat, topic and person with the bot carrying any of the chosen labels). The kinds:
+
+| Kind | When | By default |
+| --- | --- | --- |
+| **New applications** | someone applies; the name, house, apartment and status, never the phone number | nobody |
+| **Withdrawn consents** | someone withdraws a consent the community can't serve them without (membership and the other non-optional ones), or it expires; what happens to the data, and a link to the person's **Consents** tab | every admin |
+| **Module problems** | a module was paused after errors, or one of its actions keeps failing | every admin |
+
+The page warns when the chosen labels reach no accepted chat or person. Deleting a label takes it
+out of these settings; a kind left without labels goes to nobody. Notices that someone got admin,
+operator or AI agent rights always go to every admin and can't be routed elsewhere: a hijacked
+account must not hand out access unseen.

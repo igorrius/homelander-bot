@@ -394,7 +394,8 @@ export interface Label {
   targets: { type: LabelTargetType; id: number }[]
   /** The people among the targets; reachable when messages to the label reach them now. */
   users: { id: number; name: string; reachable: boolean }[]
-  usedByApplications: boolean
+  /** The kinds of the system's notices that go to this label. */
+  usedByNotices: NoticeKind[]
   /** Set on a label the system keeps for a residency status: its people and name follow the status. */
   statusId?: number | null
   /** Module functions this label's people may use (an admin chose it in a module's access setting). */
@@ -410,8 +411,23 @@ export interface AccessGrant {
   labels: number[]
 }
 
+/** The kinds of the system's own notices, in the order the settings show them. */
+export const noticeKinds = ['applications', 'consent', 'modules'] as const
+export type NoticeKind = (typeof noticeKinds)[number]
+
+/** Where a kind of notice goes: nobody, every active admin privately, or the chats and people of some labels. */
+export interface NoticeRoute {
+  to: 'off' | 'admins' | 'labels'
+  labelIds: number[]
+}
+
 export interface NotificationSettings {
-  applicationsLabelId: number | null
+  routes: Record<NoticeKind, NoticeRoute>
+}
+
+/** A save may send only the kinds that changed. */
+export interface NotificationSettingsUpdate {
+  routes: Partial<Record<NoticeKind, NoticeRoute>>
 }
 
 export interface OutboxStatus {

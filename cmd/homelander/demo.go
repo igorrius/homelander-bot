@@ -384,7 +384,8 @@ func (s *seeder) run() (demoOutput, error) {
 	}
 	s.call("PUT", fmt.Sprintf("/api/v1/admin/topics/%d/labels", newsTopic), cookie, map[string]any{"labelIds": []int64{label["residents"]}}, nil)
 	s.call("PUT", fmt.Sprintf("/api/v1/admin/chats/%d/labels", journalID), cookie, map[string]any{"labelIds": []int64{label["journal"], label["backups"]}}, nil)
-	s.call("PUT", "/api/v1/admin/settings/notifications", cookie, map[string]any{"applicationsLabelId": label["journal"]}, nil)
+	s.call("PUT", "/api/v1/admin/settings/notifications", cookie, map[string]any{"routes": map[string]any{
+		"applications": map[string]any{"to": "labels", "labelIds": []any{label["journal"]}}}}, nil)
 
 	// Residents: added by the admin, then activated in the bot by sharing their phone.
 	var people []demoPerson

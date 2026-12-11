@@ -13,25 +13,27 @@ import (
 
 type (
 	labelOut struct {
-		ID          int64   `json:"id"`
-		Name        string  `json:"name"`
-		Description string  `json:"description,omitempty"`
-		Chats       []int64 `json:"chat_ids" jsonschema:"the chats the label hangs on (ids from chat_list)"`
-		Topics      []int64 `json:"topic_ids" jsonschema:"the forum topics the label hangs on"`
-		Users       int     `json:"users" jsonschema:"how many people get the label's messages privately (set in the panel)"`
-		// UsedForApplications: the core's notices about new applications go here.
-		UsedForApplications bool       `json:"used_for_applications"`
-		StatusID            int64      `json:"status_id,omitempty" jsonschema:"set on a label the system keeps for a residency status (ids from status_list): it goes to exactly the people with a residency of that status and is named after it. It cannot be renamed or deleted; hang it on chats and topics freely. Turn it off with status_save auto_label=false."`
-		Grants              []grantOut `json:"grants" jsonschema:"module functions the label's people may use: an admin chose it in the module's access setting. Chats carrying it grant nothing"`
+		ID            int64      `json:"id"`
+		Name          string     `json:"name"`
+		Description   string     `json:"description,omitempty"`
+		Chats         []int64    `json:"chat_ids" jsonschema:"the chats the label hangs on (ids from chat_list)"`
+		Topics        []int64    `json:"topic_ids" jsonschema:"the forum topics the label hangs on"`
+		Users         int        `json:"users" jsonschema:"how many people get the label's messages privately (set in the panel)"`
+		UsedByNotices []string   `json:"used_by_notices" jsonschema:"the kinds of the system's own notices that go to this label (see notices in label_list)"`
+		StatusID      int64      `json:"status_id,omitempty" jsonschema:"set on a label the system keeps for a residency status (ids from status_list): it goes to exactly the people with a residency of that status and is named after it. It cannot be renamed or deleted; hang it on chats and topics freely. Turn it off with status_save auto_label=false."`
+		Grants        []grantOut `json:"grants" jsonschema:"module functions the label's people may use: an admin chose it in the module's access setting. Chats carrying it grant nothing"`
 	}
 	grantOut struct {
 		Module string `json:"module" jsonschema:"the installed module's code"`
 		Field  string `json:"field" jsonschema:"its access setting"`
 	}
 	labelListOut struct {
-		Labels []labelOut `json:"labels"`
-		// ApplicationsLabelID is where notices about new applications go (0: to every admin).
-		ApplicationsLabelID int64 `json:"applications_label_id" jsonschema:"the label whose places hear about new residents' applications; 0: every admin privately"`
+		Labels  []labelOut                `json:"labels"`
+		Notices map[string]noticeRouteOut `json:"notices" jsonschema:"where each kind of the system's own notices goes: applications (a new resident's application), consent (someone withdrew or let expire a consent the community can't do without, such as membership), modules (an installed module was paused or an action keeps failing)"`
+	}
+	noticeRouteOut struct {
+		To       string  `json:"to" jsonschema:"off, admins (privately to every active admin) or labels"`
+		LabelIDs []int64 `json:"label_ids" jsonschema:"the labels whose chats, topics and people get it (to=labels)"`
 	}
 	labelSaveIn struct {
 		ID          int64   `json:"id,omitempty" jsonschema:"omit to create a label"`
@@ -46,7 +48,9 @@ type (
 		Proposal proposalRef `json:"proposal"`
 	}
 	notificationsIn struct {
-		ApplicationsLabelID int64 `json:"applications_label_id" jsonschema:"the label whose places hear about new residents' applications; 0: every admin privately"`
+		Notice   string  `json:"notice" jsonschema:"the kind of notice: applications, consent or modules"`
+		To       string  `json:"to" jsonschema:"off, admins (privately to every active admin) or labels"`
+		LabelIDs []int64 `json:"label_ids,omitempty" jsonschema:"the labels whose chats, topics and people get it; required for to=labels"`
 	}
 	topicOut struct {
 		ID       int64   `json:"id"`
@@ -262,13 +266,16 @@ func (t tools) addLabels(s *mcp.Server) {
 		if err != nil {
 			return labelListOut{}, err
 		}
-		out := labelListOut{Labels: make([]labelOut, 0, len(views))}
-		if n.ApplicationsLabelID != nil {
-			out.ApplicationsLabelID = *n.ApplicationsLabelID
+		out := labelListOut{Labels: make([]labelOut, 0, len(views)), Notices: map[string]noticeRouteOut{}}
+		for kind, r := range n.All() {
+			out.Notices[kind] = noticeRouteOut{To: r.To, LabelIDs: r.LabelIDs}
 		}
 		for _, v := range views {
 			l := labelOut{ID: v.ID, Name: v.Name, Description: v.Description, Chats: []int64{}, Topics: []int64{},
-				Users: len(v.Users), UsedForApplications: v.UsedByApplications}
+				Users: len(v.Users), UsedByNotices: v.UsedByNotices}
+			if l.UsedByNotices == nil {
+				l.UsedByNotices = []string{}
+			}
 			if v.StatusID != nil {
 				l.StatusID = *v.StatusID
 			}
@@ -337,17 +344,10 @@ func (t tools) addLabels(s *mcp.Server) {
 			return labelDeleteOut{Proposal: p}, err
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "notifications_save", Description: "Choose where notices about new residents' applications go: the places of one label, or (0) every admin privately."},
+	mcp.AddTool(s, &mcp.Tool{Name: "notifications_save", Description: "Choose where one kind of the system's own notices goes: off, privately to every active admin, or to the chats, topics and people of some labels. Other kinds keep their route; see notices in label_list."},
 		handler(t, func(ctx context.Context, a domain.Actor, in notificationsIn) (labelListOut, error) {
-			n, err := d.Labels.Notifications(ctx)
-			if err != nil {
-				return labelListOut{}, err
-			}
-			n.ApplicationsLabelID = nil
-			if in.ApplicationsLabelID != 0 {
-				id := in.ApplicationsLabelID
-				n.ApplicationsLabelID = &id
-			}
+			n := domain.NotificationSettings{Routes: map[string]domain.NoticeRoute{
+				in.Notice: {To: in.To, LabelIDs: in.LabelIDs}}}
 			if err := d.Labels.SaveNotifications(ctx, n, a); err != nil {
 				return labelListOut{}, err
 			}

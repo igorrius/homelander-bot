@@ -165,23 +165,47 @@ func TestRegTokenCurrentFor(t *testing.T) {
 }
 
 func TestNotificationsDefaultAndSave(t *testing.T) {
-	r := sqlite.Notifications{DB: sqlitetest.New(t)}
+	db := sqlitetest.New(t)
+	r := sqlite.Notifications{DB: db}
 	got, err := r.Get(ctx)
-	if err != nil || got.ApplicationsLabelID != nil {
+	if err != nil || len(got.Routes) != 0 {
 		t.Fatalf("default = %+v, %v", got, err)
 	}
-	id := int64(7)
-	if err := r.Save(ctx, domain.NotificationSettings{ApplicationsLabelID: &id}); err != nil {
+	want := domain.NotificationSettings{Routes: map[string]domain.NoticeRoute{
+		domain.NoticeApplications: {To: domain.NoticeToLabels, LabelIDs: []int64{7, 8}},
+		domain.NoticeConsent:      {To: domain.NoticeToOff},
+	}}
+	if err := r.Save(ctx, want); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := r.Get(ctx); got.ApplicationsLabelID == nil || *got.ApplicationsLabelID != 7 {
+	got, _ = r.Get(ctx)
+	if a := got.Routes[domain.NoticeApplications]; a.To != domain.NoticeToLabels || len(a.LabelIDs) != 2 || a.LabelIDs[1] != 8 ||
+		got.Routes[domain.NoticeConsent].To != domain.NoticeToOff {
 		t.Fatalf("after Save = %+v", got)
 	}
 	if err := r.Save(ctx, domain.NotificationSettings{}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := r.Get(ctx); got.ApplicationsLabelID != nil {
+	if got, _ := r.Get(ctx); len(got.Routes) != 0 {
 		t.Fatalf("after clearing = %+v", got)
+	}
+}
+
+// Settings saved before notices had routes kept one label for applications.
+func TestNotificationsReadsTheOldApplicationsLabel(t *testing.T) {
+	db := sqlitetest.New(t)
+	if _, err := db.Q(ctx).ExecContext(ctx, `INSERT INTO settings (key, value, updated_at) VALUES ('notifications', '{"applicationsLabelId":7}', '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := sqlite.Notifications{DB: db}.Get(ctx)
+	if a := got.Routes[domain.NoticeApplications]; err != nil || a.To != domain.NoticeToLabels || len(a.LabelIDs) != 1 || a.LabelIDs[0] != 7 {
+		t.Fatalf("old setting = %+v, %v", got, err)
+	}
+	if _, err := db.Q(ctx).ExecContext(ctx, `UPDATE settings SET value = '{"applicationsLabelId":null}' WHERE key = 'notifications'`); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := (sqlite.Notifications{DB: db}).Get(ctx); len(got.Routes) != 0 {
+		t.Fatalf("old cleared setting = %+v", got)
 	}
 }
 

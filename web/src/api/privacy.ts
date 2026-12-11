@@ -133,6 +133,22 @@ export function useConsentRenewals() {
   return useQuery({ queryKey: [...qkp.all, 'renewals'], queryFn: () => api<ConsentRenewals>('/admin/privacy/renewals') })
 }
 
+/** A person who withdrew (or let expire) a consent the community can't do without and whose account is still open. */
+export interface ConsentEnded {
+  id: number
+  name: string
+  /** The purposes' titles. */
+  purposes: string[]
+  at: string
+}
+
+export function useConsentsEnded(lang: string) {
+  return useQuery({
+    queryKey: [...qkp.all, 'ended', lang],
+    queryFn: () => api<{ people: ConsentEnded[] }>(`/admin/privacy/ended?lang=${encodeURIComponent(lang)}`),
+  })
+}
+
 /** Sends them the new texts in the bot again; at most once in 12 hours. */
 export function useRemindRenewals() {
   const qc = useQueryClient()

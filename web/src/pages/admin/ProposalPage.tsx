@@ -68,7 +68,11 @@ function ChatPreview({ p }: { p: Proposal }) {
         <>
           <Anchor component={Link} to="/admin/chats/labels" size="sm">{v.name}</Anchor>
           <Text size="sm">{t('admin.proposals.labelUse', { chats: v.chats, topics: v.topics, users: v.users })}</Text>
-          {v.usedByApplications && <Text size="sm">{t('admin.proposals.labelApplications')}</Text>}
+          {(v.usedByNotices ?? []).length > 0 && (
+            <Text size="sm">
+              {t('admin.proposals.labelNotices', { notices: (v.usedByNotices ?? []).map((k) => t(`admin.notifications.kinds.${k}.title`)).join(', ') })}
+            </Text>
+          )}
         </>
       )}
       <Text size="sm">{t('admin.proposals.labelDelete')}</Text>

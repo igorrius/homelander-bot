@@ -46,6 +46,8 @@ func newPrivacyEnv(t *testing.T) *privacyEnv {
 				DataKeys: []string{"privacy.data.ownershipDocuments"}, ThirdParty: true, OnWithdraw: onWithdraw("t.papers")},
 			{Code: domain.PurposeOpenVote, Category: privacy.CategoryVisibility, TitleKey: "privacy.purpose.openVote.title"},
 			{Code: domain.PurposeModeration, Category: privacy.CategoryModeration, TitleKey: "privacy.purpose.moderation.title"},
+			{Code: "t.optional", Category: privacy.CategoryFinance, TitleKey: "privacy.purpose.contributions.title",
+				DataKeys: []string{"privacy.data.amount"}, Optional: true},
 		}}}}
 	e.svc = &domain.PrivacyService{R: e.r, Now: e.clock.Now, Modules: modules, I18n: tr, Packs: packs, DefaultPack: "ua",
 		Core: domain.CorePurposes(), Locales: []string{"uk", "en"}, PublicURL: "https://h.example/",

@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { qka } from './admin'
 import { api, ApiError } from './client'
-import type { Visibility } from './types'
+import type { NoticeKind, Visibility } from './types'
 
 export type ProposalStatus = 'pending' | 'applied' | 'rejected' | 'superseded' | 'expired' | 'failed'
 
@@ -72,7 +72,7 @@ export interface LabelDeletePreview {
   chats: number
   topics: number
   users: number
-  usedByApplications: boolean
+  usedByNotices: NoticeKind[]
 }
 
 /** The last sandbox test of a module draft. */

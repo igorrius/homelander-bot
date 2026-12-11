@@ -25,7 +25,7 @@ import { useModuleEnabled } from '../../api/modules'
 import { usePolls } from '../../api/polls'
 import { useQuestionnaires } from '../../api/questionnaires'
 import { useBackup } from '../../api/backup'
-import { useConsentRenewals, useRemindRenewals } from '../../api/privacy'
+import { useConsentRenewals, useConsentsEnded, useRemindRenewals } from '../../api/privacy'
 import { notifications } from '@mantine/notifications'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { useSite } from '../../api/public'
@@ -124,6 +124,34 @@ function BackupWarning() {
       <Anchor component={Link} to="/admin/backups" size="sm">
         {t('admin.overview.backup.open')}
       </Anchor>
+    </Alert>
+  )
+}
+
+/** Shown while someone who withdrew (or let expire) a consent the community can't do without still has an open
+ * account: the admins decide what to do with it, from the person's Consents tab. */
+const endedShown = 5
+
+function ConsentsEnded() {
+  const { t, i18n } = useTranslation()
+  const q = useConsentsEnded(i18n.language)
+  const people = q.data?.people ?? []
+  if (people.length === 0) return null
+  return (
+    <Alert color="orange" variant="light" icon={<IconShieldLock size={20} />} title={t('admin.overview.ended.title', { count: people.length })}
+      data-testid="consents-ended">
+      <Stack gap="xs">
+        <Text size="sm">{t('admin.overview.ended.hint')}</Text>
+        <List size="sm" spacing={2}>
+          {people.slice(0, endedShown).map((p) => (
+            <List.Item key={p.id}>
+              <Anchor component={Link} to={`/admin/users/${p.id}?tab=consents`} size="sm">{p.name}</Anchor>
+              <Text span size="sm" c="dimmed">{' · '}{p.purposes.join(', ')}{' · '}{formatDateTime(p.at, i18n.language)}</Text>
+            </List.Item>
+          ))}
+        </List>
+        {people.length > endedShown && <Text size="xs" c="dimmed">{t('admin.overview.ended.more', { count: people.length - endedShown })}</Text>}
+      </Stack>
     </Alert>
   )
 }
@@ -425,6 +453,7 @@ export function OverviewPage() {
           </Stack>
         </Alert>
       )}
+      {isAdmin && <ConsentsEnded />}
       {isAdmin && <ConsentRenewals />}
       <NeedsAttention />
       <CommunityNow />

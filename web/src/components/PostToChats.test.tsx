@@ -40,7 +40,7 @@ describe('Post to chats', () => {
 
   it('lets the admin pick the labels of a community report', async () => {
     const { calls } = mockApi({
-      'GET /admin/labels': { body: [{ id: 3, name: 'мешканці', description: '', targets: [], users: [], usedByApplications: false }] },
+      'GET /admin/labels': { body: [{ id: 3, name: 'мешканці', description: '', targets: [], users: [], usedByNotices: [] }] },
       'GET /admin/reports/coverage/0/post': (req) => ({ body: req.query.get('labels') === '3' ? preview() : preview({ labelIds: [], places: [] }) }),
       'POST /admin/reports/coverage/0/post': { body: { chats: 2, replaced: 0 } },
     })

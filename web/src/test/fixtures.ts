@@ -193,8 +193,8 @@ export const yard: Chat = chat({
 })
 
 export const labels: Label[] = [
-  { id: 1, name: 'residents', description: '', targets: [{ type: 'chat', id: 2 }], users: [], usedByApplications: false },
-  { id: 2, name: 'journal', description: 'admins', targets: [{ type: 'chat_topic', id: 21 }], users: [], usedByApplications: true },
+  { id: 1, name: 'residents', description: '', targets: [{ type: 'chat', id: 2 }], users: [], usedByNotices: [] },
+  { id: 2, name: 'journal', description: 'admins', targets: [{ type: 'chat_topic', id: 21 }], users: [], usedByNotices: ['applications'] },
 ]
 
 export const dataItems: DataItem[] = [
