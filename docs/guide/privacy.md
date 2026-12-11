@@ -1,7 +1,7 @@
 # Personal data and consents
 
 Homelander keeps what a community needs about its people: names, phones, premises, money records,
-property papers. **Settings → Personal data** sets the rules for it: on what basis each kind of data
+property papers. **Security and maintenance → Personal data** sets the rules for it: on what basis each kind of data
 is processed, when people are asked to agree, how long data is kept after they withdraw, and the
 texts they agree to. Nothing here is legal advice: check the rules with a lawyer of your country.
 

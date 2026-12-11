@@ -4,7 +4,7 @@ The **Polls** module lets residents decide everyday things together: "do we put 
 yard?", "do we buy a spare battery for the lifts?", "which Saturday do we clean the yard?". Only the
 people you choose vote, a flat can count as one vote, everyone votes privately with the bot or in
 the cabinet, and the house chat sees a pinned announcement with the turnout and, at the end, the
-results. It is off by default; turn it on in **Settings → Modules**.
+results. It is off by default; turn it on in **Modules and integrations → Modules**.
 
 ![An open poll in the admin panel](/screenshots/en/admin-poll-light.webp){.shot .light-only}
 ![An open poll in the admin panel](/screenshots/en/admin-poll-dark.webp){.shot .dark-only}
@@ -17,7 +17,7 @@ a poll is not a legally binding general meeting of a residents' association.
 
 ## Creating a poll
 
-**Community → Polls → New poll**:
+**Communication → Polls → New poll**:
 
 | Field | What it does |
 |---|---|

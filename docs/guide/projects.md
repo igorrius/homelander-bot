@@ -7,7 +7,7 @@ actually run the project keep it up to date from the [resident cabinet](cabinet.
 every project from the admin panel, whether or not they are in its team. Money is an
 optional part: a project collects from residents only when its team switches the
 [collection](#parts) on. It is off by default; turn it on in
-**Settings → Modules**.
+**Modules and integrations → Modules**.
 
 ::: info What works today
 Projects with who they are for, stages, statuses, [progress](#progress), a team with permissions,
@@ -23,7 +23,7 @@ right in Telegram.
 
 ## How a project starts
 
-1. **Community → Projects → New project**: a title and a short summary. The project is a **draft**.
+1. **Community affairs → Projects → New project**: a title and a short summary. The project is a **draft**.
 2. The project's page opens. Fill in what you know (description, cover, dates, who it is for, stages or
    progress, linked polls and, when the project needs money from residents, the collection with its
    ways to pay), or leave it to the team.
@@ -41,7 +41,7 @@ go back to a draft.
 ![The projects in the admin panel](/screenshots/en/admin-projects-light.webp){.shot .light-only}
 ![The projects in the admin panel](/screenshots/en/admin-projects-dark.webp){.shot .dark-only}
 
-**Community → Projects** has the tabs **Active** (Idea, Preparation, Execution), **Drafts**,
+**Community affairs → Projects** has the tabs **Active** (Idea, Preparation, Execution), **Drafts**,
 **Finished** (Done, Cancelled) and **To confirm** (see [Confirming](#confirming)), plus **New project**
 and **Settings**.
 
@@ -305,7 +305,7 @@ Each new "I contributed" goes to the team members with the **Money** tick as a b
 
 The same contributions are in the cabinet: **Projects → To confirm** lists every waiting one of the
 running projects where you have the Money tick, oldest first. The admins' list is in the admin panel,
-**Community → Projects → To confirm**: the projects without an active Money member (the ones the bot
+**Community affairs → Projects → To confirm**: the projects without an active Money member (the ones the bot
 sends to the admins, whose message links there). An admin can still confirm any project's contribution
 under **Contributions** on the project's admin page. A Money member may confirm their own "I contributed";
 the audit log shows who did. Whichever way
@@ -740,7 +740,7 @@ already publishes one keeps it, and that page is shown at `/projects` instead of
 
 The module keeps the table `projects.list` in the [data space](site.md#module-data). It is
 **Everyone** by default, because the totals are public; an admin can make it **Residents** or
-**Admins** under **Settings → Data**. One row per published project with **Show on the site**:
+**Admins** under **Modules and integrations → Data**. One row per published project with **Show on the site**:
 
 | Column | What it holds |
 |---|---|
@@ -789,7 +789,7 @@ whole history:
 
 ## Turning it off
 
-**Settings → Modules → Projects**. While it is off, the **Projects** menu item and the cabinet
+**Modules and integrations → Modules → Projects**. While it is off, the **Projects** menu item and the cabinet
 section disappear, `/projects` leaves the bot's menu, the bot's buttons and its project links answer
 that projects are off, the status messages in the chats stop being edited (they catch up when it is on again), and
 `projects.list` is not served to the site, so the default site pages show no projects. Projects,

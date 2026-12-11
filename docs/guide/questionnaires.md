@@ -4,11 +4,11 @@ The **Questionnaires** module collects structured answers from your community: a
 a storm or an accident, meter readings, a parking census, a needs survey before a renovation. Unlike
 a [poll](polls.md), a questionnaire has many questions of different kinds, spread over pages, and some
 questions or pages appear only after a certain answer. Only registered residents answer. It is on by
-default; turn it off in **Settings → Modules**.
+default; turn it off in **Modules and integrations → Modules**.
 
 ## Building a form
 
-**Community → Questionnaires → New questionnaire**. Give it a **Title** and an optional
+**Communication → Questionnaires → New questionnaire**. Give it a **Title** and an optional
 **Introduction** (why you ask and what happens with the answers), then build the form on the
 **Form** tab:
 

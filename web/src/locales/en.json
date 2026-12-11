@@ -456,9 +456,13 @@
       }
     },
     "navGroup": {
-      "people": "People",
+      "residents": "Residents",
+      "buildings": "Housing",
+      "communication": "Communication",
+      "affairs": "Community affairs",
       "community": "Community",
-      "settings": "Settings"
+      "integrations": "Modules and integrations",
+      "maintenance": "Security and maintenance"
     },
     "invite": {
       "title": "Invite residents",
@@ -2632,7 +2636,28 @@
         "invalid": "The text could not be read as a table."
       },
       "open": "Auto-approve"
-    }
+    },
+    "search": {
+      "placeholder": "Find a section…",
+      "nothing": "Nothing found",
+      "premisesList": "Premises list",
+      "stockImport": "Housing stock import"
+    },
+    "navAbout": {
+      "site": "Site pages, appearance, phone menu",
+      "languages": "Which languages are on, translations",
+      "statuses": "Owner, tenant and other statuses in a premise",
+      "notifications": "Who gets the system's notices",
+      "modules": "Turn modules on or off, modules built by AI agents",
+      "proposals": "Changes proposed by AI agents",
+      "serviceAccounts": "Tokens for other systems and modules",
+      "data": "Values and tables for the site and modules",
+      "privacy": "Consents and rules for personal data",
+      "backups": "Database backups",
+      "audit": "Who changed what and when",
+      "metrics": "Server health, opens in a new tab"
+    },
+    "navGroupToggle": "Fold or unfold the “{{name}}” group"
   },
   "appError": {
     "title": "The page could not be opened",
