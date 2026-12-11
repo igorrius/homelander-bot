@@ -94,7 +94,7 @@ func hooksOpenAPIDoc(server, account, lang string, hooks []domain.ServiceHook) m
 		"paths": paths,
 		"components": map[string]any{
 			"securitySchemes": map[string]any{"token": map[string]any{"type": "http", "scheme": "bearer",
-				"description": "The service account's token, from People → Service accounts in the admin panel."}},
+				"description": "The service account's token, from Modules and integrations → Service accounts in the admin panel."}},
 			"schemas": map[string]any{"Error": map[string]any{"type": "object", "properties": map[string]any{
 				"error": map[string]any{"type": "object", "properties": map[string]any{
 					"code":    map[string]any{"type": "string"},

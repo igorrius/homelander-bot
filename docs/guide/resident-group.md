@@ -10,7 +10,7 @@ shows who they are with a member tag such as "2 / 45 / O" (entrance / premise / 
    with the number already filled in ([People and registration](people.md)).
 2. **They pick their premises** from the list (typing "45" offers "Entrance 2 · apt 45"), say who
    they are in each one (owner, tenant, …) and agree to the terms.
-3. **The registrars hear about it.** The label chosen in **Settings → Notifications** gets a short
+3. **The registrars hear about it.** The label chosen in **Community → Notifications** gets a short
    notice (never the phone number): its chats and topics, and the people who carry it, privately.
    The application is also in **Applications** and on **Overview**.
 4. **An admin approves.** The bot tells the person they were approved.
@@ -35,7 +35,7 @@ below.
    joining by the group's link then becomes a request, which the module approves for active
    residents and leaves to the group's admins for everyone else.
 5. Create a label for the people who approve applications (say, "Registrars"), give it to them, and
-   pick it in **Settings → Notifications** for new applications.
+   pick it in **Community → Notifications** for new applications.
 
 ## The module
 

@@ -11,7 +11,7 @@ Design: [database backups](https://github.com/igorrius/homelander-bot/blob/main/
 
 ## How it works
 
-- The service makes the backups itself, on a schedule set in the admin panel (**Settings →
+- The service makes the backups itself, on a schedule set in the admin panel (**Security and maintenance →
   Backups**). It needs no cron, so it works the same on Railway, in Docker and on a small Linux box.
 - Each backup is a consistent snapshot of the live database. It uses `VACUUM INTO`, SQLite's online
   copy, so the service keeps running while it is taken. The copy is checked with
@@ -94,7 +94,7 @@ backups to another bucket.
 | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | the access key |
 
 The endpoint, bucket and both keys are needed once any of them is set; the service does not start
-with half a setup. Then open **Settings → Backups → Storage** and press **Test connection**: it
+with half a setup. Then open **Security and maintenance → Backups → Storage** and press **Test connection**: it
 writes, lists and deletes a small file, which checks every permission backups need. The same tab
 can pause the uploads.
 
@@ -117,7 +117,7 @@ a lifecycle rule; the service does not need to know about it.
 ## Telegram
 
 The bot can send each encrypted backup as a file to Telegram. Nothing to set on the server: open
-**Settings → Backups → Storage**, pick a label under **Send to** and how often, and save.
+**Security and maintenance → Backups → Storage**, pick a label under **Send to** and how often, and save.
 
 - The file goes to every chat, forum topic and person with that label, the same places a message to
   that label reaches. The best receiver is a separate label (say `backups`) on a private group of

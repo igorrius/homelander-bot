@@ -184,7 +184,7 @@ disable the account on the person's card: that signs them out at once and discon
 
 Other systems work with the community through its API, each with a token of its own.
 
-- **Service accounts** (**People → Service accounts**) are for systems an admin connects: a meter or
+- **Service accounts** (**Modules and integrations → Service accounts**) are for systems an admin connects: a meter or
   an inverter in the building, a display in the lobby, Home Assistant, an outside site. Each one does
   only what you tick, in two parts:
   - **Sends data** (write): readings, telemetry or events go to the webhooks of installed modules;
@@ -211,7 +211,7 @@ ownership.
 
 ## Residency statuses {#residency-statuses}
 
-**Settings → Residency statuses** lists what a person can be in a premise. Owner, tenant and
+**Community → Residency statuses** lists what a person can be in a premise. Owner, tenant and
 registered (lives or is registered at the flat but does not own it) exist from the start;
 registration opens once there is at least one.
 

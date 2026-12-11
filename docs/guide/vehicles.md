@@ -3,7 +3,7 @@
 The **Vehicles** module keeps residents' cars, so that an admin can find a car's owner by its
 plate, and a resident can reach the owner at once with **Call the owner**. Residents add their own
 cars in the cabinet; admins don't check them, but they see every car and can fix or remove one. It is
-off by default; turn it on in **Settings → Modules**.
+off by default; turn it on in **Modules and integrations → Modules**.
 
 ## Plates {#plates}
 
@@ -31,7 +31,7 @@ data download includes their cars.
 
 ## In the panel {#in-the-panel}
 
-**Community → Vehicles** lists every car with its owner, newest first. Type any part of a plate,
+**Community affairs → Vehicles** lists every car with its owner, newest first. Type any part of a plate,
 in any of the ways above, or the owner's name to find it. **Edit** fixes a plate or a name and
 **Remove** deletes a car. **Download CSV** gives the whole register (plate,
 the car's name, the owner, their premises, when it was added; no phones), and the download is in the
@@ -82,7 +82,7 @@ state, who answered and, when the owner sent it, the phone as a link to dial.
 
 ### Limits and escalation {#settings}
 
-**Community → Vehicles → Settings**:
+**Community affairs → Vehicles → Settings**:
 
 | Setting | Default | |
 |---|---|---|

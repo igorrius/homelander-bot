@@ -37,7 +37,7 @@ the community's), and times are in the server's time zone (`TZ`).
 
 ## The poll report {#poll}
 
-Open a published poll in **Community → Polls** and choose the **Report** tab: the card's preview,
+Open a published poll in **Communication → Polls** and choose the **Report** tab: the card's preview,
 **Open** / **Closed**, and **PDF**, **PNG**, **CSV**. A cancelled poll has no report.
 
 ![The Report tab of a poll](/screenshots/en/admin-poll-report-light.webp){.shot .light-only}
@@ -84,7 +84,7 @@ A project's report is about the **whole project**, with the same numbers as its
 [status message in the chats](/guide/projects#status-message): collected against the sum of the
 stages' targets, how many premises contributed, what is being collected now.
 
-Open a published project in **Community → Projects** and choose the **Report** tab: the card's
+Open a published project in **Community affairs → Projects** and choose the **Report** tab: the card's
 preview, **Open** / **Closed**, and **PDF**, **PNG**, **CSV**. A draft has no report.
 
 ![The Report tab of a project](/screenshots/en/admin-project-report-light.webp){.shot .light-only}
@@ -157,7 +157,7 @@ level is on the admin panel's **Report** tab.
 ## The questionnaire report {#questionnaire}
 
 A questionnaire's report shows who answered and, when it may, what they chose. Open an open or closed
-questionnaire in **Community → Questionnaires** and choose the **Report** tab: the card's preview,
+questionnaire in **Communication → Questionnaires** and choose the **Report** tab: the card's preview,
 **Open** / **Closed**, and **PDF**, **PNG**, **CSV**. A draft or a cancelled questionnaire has no report.
 
 | In the report | Open level | Closed level |
@@ -177,7 +177,7 @@ questionnaire's [**Answers**](/guide/questionnaires#answers) tab and in its down
 ## The community reports {#community}
 
 Two reports are about the whole community rather than one poll or project: the **register of
-ownership** and **who is in Homelander**. Admins find them on **Community → Housing stock → Reports**
+ownership** and **who is in Homelander**. Admins find them on **Housing → Housing stock → Reports**
 (a tab per report), and the register also on **Property → Report**. Each has the card's preview,
 **Open** / **Closed**, and **PDF**, **PNG**, **CSV** (the CSV only at the closed level: the open level
 has no per-premises table).

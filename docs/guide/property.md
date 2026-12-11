@@ -5,7 +5,7 @@ owners give, and the scanned documents behind every record. An admin checks each
 its papers before it counts. Nothing is ever overwritten: a sale closes the old record and opens a
 new one, and the audit log keeps every change.
 
-It is off by default; turn it on in **Settings → Modules**. Find it in the admin panel under **Community → Property**; the number next to
+It is off by default; turn it on in **Modules and integrations → Modules**. Find it in the admin panel under **Residents → Property**; the number next to
 it is how many records wait to be checked. The premises themselves are the
 [housing stock](stock.md), which is always on.
 
@@ -32,7 +32,7 @@ An owner is a **Person** or an **Organisation**, with its name as in the papers 
   a company). When they are, link them by hand on the owner's card. Under **May be:** the card
   suggests users whose name matches or whose phone is written in the owner's notes.
 
-**Community → Property → Owners** lists every owner, with a search by name or notes. An owner's
+**Residents → Property → Owners** lists every owner, with a search by name or notes. An owner's
 card shows the notes, the linked user and all their records on every premise, and the powers of
 attorney they gave.
 
@@ -86,7 +86,7 @@ A document is a scan or a photo of the papers. Its **Kind** is **Register extrac
 
 ## Adding records
 
-Open the premise: **Community → Housing stock**, a premise, **Card**. Its **Property** section has
+Open the premise: **Housing → Housing stock**, a premise, **Card**. Its **Property** section has
 three buttons:
 
 1. **Upload**: choose the file, its **Kind**, and under **It backs** the records it backs (you can
@@ -123,7 +123,7 @@ Every record has a **⋯** menu: **Verified**, **Reject…**, **Edit**, **Close�
 
 ## Checking records
 
-**Community → Property → To check** is the verification queue: every record To check, newest
+**Residents → Property → To check** is the verification queue: every record To check, newest
 first, 10 a page. Filter it by house (**All houses**) and entrance (**All entrances**).
 
 1. Pick a record. Its data is on one side, the document on the other. A PDF opens right in the page
@@ -337,6 +337,6 @@ How it works, what the Backups page shows and how to bring the files back:
 
 ## Turning it off
 
-**Settings → Modules → Property**. While it is off, the **Property** menu item, the premise card's
+**Modules and integrations → Modules → Property**. While it is off, the **Property** menu item, the premise card's
 Property section, the **Ownership** colouring and the cabinet's **Ownership documents** disappear. The records and documents stay and come
 back when you turn it on again. The housing stock is not affected.

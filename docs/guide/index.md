@@ -20,7 +20,8 @@ Telegram. Nobody can remove the last active admin either.
 
 ## Find your way around the panel
 
-The panel lives at `/admin`. The side menu has four groups:
+The panel lives at `/admin`. The side menu first holds the day-to-day work, grouped by task, then
+the system's own groups, which are folded until you open them:
 
 ![Admin panel: overview](/screenshots/en/admin-overview-light.webp){.shot .light-only}
 ![Admin panel: overview](/screenshots/en/admin-overview-dark.webp){.shot .dark-only}
@@ -28,14 +29,32 @@ The panel lives at `/admin`. The side menu has four groups:
 | Group | Items |
 |---|---|
 | **Overview** | What waits for you, the community at a glance, open polls and questionnaires, the registration link. |
-| **People** | **Applications**, **Users** |
-| **Community** | **Houses**, **Housing stock**, **Chats**, and the pages of modules that are on: **Property**, **Feed**, **Polls**, **Projects**, **Penalties**, **Pages** |
-| **Settings** | **Site**, **Data**, **Modules**, **Notifications**, **Personal data**, **Backups**, **Residency statuses**, **Audit log** |
+| **Residents** | **Applications**, **Users**, **Property** |
+| **Housing** | **Houses**, **Housing stock** |
+| **Communication** | **Chats**, **Feed**, **Polls**, **Questionnaires**, **Pages** |
+| **Community affairs** | **Projects**, **Penalties**, **Vehicles** |
+| **Community** (folded) | **Site**, **Languages**, **Residency statuses**, **Notifications** |
+| **Modules and integrations** (folded) | **Modules**, **Agents' proposals**, **Service accounts**, **Data** |
+| **Security and maintenance** (folded) | **Personal data**, **Backups**, **Audit log**, **Metrics** |
+
+A module's item shows only while the module is on, always in its own place in its group. Click a
+group's heading to fold or unfold it; the panel remembers your choice in this browser, and the group
+of the page you are on is always open. Operators see only the work groups.
 
 A number next to a menu item says how many things wait for you there: applications, new chats,
-property records to check, changes AI agents proposed (**Agents' proposals**), open penalty appeals and
-project contributions to confirm. The numbers refresh by themselves every half minute. On a phone,
-where the menu is folded away, a red dot on the menu button says something inside waits.
+property records to check, changes AI agents proposed (**Agents' proposals**), paused modules, open
+penalty appeals and project contributions to confirm. While a group is folded, its heading shows
+the number for it. The numbers refresh by themselves every half minute. On a phone, where the menu
+is folded away, a red dot on the menu button says something inside waits.
+
+![Admin panel: the side menu on a phone](/screenshots/en/admin-menu-phone-light.webp){.shot .phone .light-only}
+![Admin panel: the side menu on a phone](/screenshots/en/admin-menu-phone-dark.webp){.shot .phone .dark-only}
+
+### Find a section {#find-a-section}
+
+The field at the top of the menu (or **Ctrl K**, **⌘ K** on a Mac, or **/**) finds any section by
+name, in the interface's language or in English, including places inside sections such as
+**Labels**, **Auto-approve by phone** or the site's **Phone menu** tab. Pick one to open it.
 
 The user menu (top right) switches the theme and the language, opens the site and logs you out.
 Its last line, "Powered by Homelander", links to the project on GitHub. When a newer release exists,
@@ -71,7 +90,7 @@ least one house and one residency status.
 
 - Review **Applications** as they come in ([People and registration](people.md)).
 - Turn on the [modules](modules.md) you want: the feed, pages (house rules) and penalties.
-- Enter owners and their documents, and check new records under **Community → Property**
+- Enter owners and their documents, and check new records under **Residents → Property**
   ([Property](property.md)).
 - Look at the **Audit log** now and then: every action of admins, the bot, modules and AI agents is
   there.
@@ -100,7 +119,7 @@ The page has no settings: what does not apply to the community is simply not sho
 
 ## The audit log {#audit-log}
 
-**Settings → Audit log** records every change: who (**By**), what (**Action**) to what (**Object**),
+**Security and maintenance → Audit log** records every change: who (**By**), what (**Action**) to what (**Object**),
 when and from which IP. Entries are never changed or deleted.
 
 - Every action is shown in plain words in the site's language (for example "Consent to personal

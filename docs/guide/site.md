@@ -10,8 +10,8 @@ at `/<name>`, and the Markdown [simple pages](modules.md#pages) at `/p/<slug>`. 
 ![The built-in home page](/screenshots/en/home-dark.webp){.shot .dark-only}
 
 Until you publish your own site, `/` shows the built-in page: the community name, the welcome text,
-a drawn map of the houses, and "Good to know" cards. **Settings → Site → Built-in page** sets
-(the languages themselves are set in **Settings → Languages**, see [Languages](#languages)):
+a drawn map of the houses, and "Good to know" cards. **Community → Site → Built-in page** sets
+(the languages themselves are set in **Community → Languages**, see [Languages](#languages)):
 
 - **Community name** and **Welcome text**, per language;
 - **Show under the quarter**: public data items to show as cards, with an optional card title and
@@ -26,7 +26,7 @@ cabinet** and, for admins, **Admin panel**.
 
 ## Site icon {#site-icon}
 
-Every community can have its own icon instead of the default Homelander one. **Settings → Site →
+Every community can have its own icon instead of the default Homelander one. **Community → Site →
 Appearance** shows the current icon; **Upload icon** replaces it and **Back to default** returns the
 default one. The icon shows:
 
@@ -48,7 +48,7 @@ Your AI agent can change it too: it uploads the picture with `asset_upload` and 
 
 By default the site, the cabinet, the admin panel and the bot speak Ukrainian and English, and
 everyone picks their own language with the switcher in the header. Languages apply to the whole
-system, so they have their own page, **Settings → Languages**. Under **Community languages** you can turn either one off, so only the languages your community needs are used:
+system, so they have their own page, **Community → Languages**. Under **Community languages** you can turn either one off, so only the languages your community needs are used:
 
 - a language turned off leaves the switcher (with one language left there is no switcher at all),
   the admin forms with text per language (the personal data texts too), and the bot's menu;
@@ -69,7 +69,7 @@ for example: "Add Polish and translate Homelander into it". The agent adds the l
 is saved: the placeholders in double curly braces must stay as in the original, and counted words get every
 plural form the language needs.
 
-**Settings → Languages → Added languages** shows each added language and how much of it
+**Community → Languages → Added languages** shows each added language and how much of it
 is translated. There you can also:
 
 - **File**: download the translation as JSON, to keep it or fix it by hand;
@@ -85,7 +85,7 @@ texts stay in Ukrainian or English.
 
 ## Your own site
 
-**Settings → Site → Pages** manages site versions. A version is a set of files: `index.html` for
+**Community → Site → Pages** manages site versions. A version is a set of files: `index.html` for
 the home page and any other root `*.html` page (`contacts.html` is served at `/contacts`).
 
 - **Upload zip**: a folder with `index.html`, other pages and their files. Up to 20 MB, 200 files,
@@ -133,7 +133,7 @@ banner text, an accent color. Ask the agent, for example: "Make a New Year theme
 20 December to 10 January, and let me turn it on or off myself". The agent describes the settings in
 the file `homelander.json` of the site version.
 
-Once that version is published, **Settings → Site → Settings** shows them as a form, the same kind
+Once that version is published, **Community → Site → Settings** shows them as a form, the same kind
 as a module's settings. A **period** setting is **Off**, **On**, or **By dates** (from and to, with
 **Every year**); the server decides each day whether it is on. Your values are kept when a new version
 is published; a setting the new version no longer has disappears, and a new one starts at its
@@ -143,7 +143,7 @@ them.
 
 ## The data space
 
-**Settings → Data** holds what pages and agents read: the house address, the manager's phone, a
+**Modules and integrations → Data** holds what pages and agents read: the house address, the manager's phone, a
 table of contractors, the feed.
 
 **New data** asks for a key (such as `house.address`; it cannot change later) and a kind:

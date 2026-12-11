@@ -1,10 +1,10 @@
-import { Alert, AppShell, Avatar, Box, Button, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
-import { useDisclosure } from '@mantine/hooks'
-import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconCheck, IconChevronDown, IconClipboardList, IconDatabase, IconDatabaseExport, IconDeviceDesktop, IconExternalLink, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconHome, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconLogout, IconMessages, IconMoon, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconSun, IconTags, IconUserCircle, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
+import { Alert, AppShell, Avatar, Box, Button, Collapse, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
+import { useDisclosure, useLocalStorage } from '@mantine/hooks'
+import { IconCheck, IconChevronDown, IconDeviceDesktop, IconExternalLink, IconHome, IconLogout, IconMoon, IconSun, IconUserCircle, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, Outlet, useLocation } from 'react-router'
 import { useSummary } from '../../api/admin'
-import { useModuleEnabled } from '../../api/modules'
+import { useAdminModules } from '../../api/modules'
 import { useLogout, useMe, useSite } from '../../api/public'
 import type { Me } from '../../api/types'
 import { CountBadge } from '../../components/CountBadge'
@@ -14,126 +14,96 @@ import { SiteLogo } from '../../components/SiteLogo'
 import { AdminVersion, ReportBugLink } from '../../components/VersionFooter'
 import { fullName } from '../../lib/format'
 import { isStaff, operatorMayOpen } from '../../lib/roles'
+import { AdminSearch, SearchButton } from './AdminSearch'
+import { badgeOf, isActive, systemGroups, workGroups, type AdminNavItem } from './adminNav'
 
-interface NavItem {
-  to: string
-  icon: Icon
-  label: string
-  badge?: number
-  /** Active only on this exact path, not on the paths below it. */
-  exact?: boolean
-  /** Another path prefix that belongs to this item (a version preview belongs to Site). */
-  also?: string
-  /** A page outside the app (the metrics dashboard), opened in a new tab. */
-  external?: boolean
+function NavItemLink({ it, badge, active, onNavigate }: { it: AdminNavItem; badge: number; active: boolean; onNavigate(): void }) {
+  const { t } = useTranslation()
+  return it.external ? (
+    <NavLink
+      component="a"
+      href={it.to}
+      target="_blank"
+      rel="noopener"
+      label={t(it.label)}
+      leftSection={<it.icon size={18} stroke={1.6} />}
+      rightSection={<IconExternalLink size={14} stroke={1.6} />}
+      onClick={onNavigate}
+    />
+  ) : (
+    <NavLink
+      component={Link}
+      to={it.to}
+      label={t(it.label)}
+      leftSection={<it.icon size={18} stroke={1.6} />}
+      active={active}
+      onClick={onNavigate}
+      rightSection={badge ? <CountBadge size="sm" n={badge} /> : undefined}
+    />
+  )
 }
 
-interface NavGroup {
-  label?: string
-  items: NavItem[]
+/** A heading that folds its group; while folded it carries the group's counters. */
+function GroupHeading({ label, open, badge, onToggle }: { label: string; open: boolean; badge: number; onToggle(): void }) {
+  const { t } = useTranslation()
+  return (
+    <UnstyledButton onClick={onToggle} px="sm" pb={4} aria-expanded={open} aria-label={t('admin.navGroupToggle', { name: label })}
+      data-testid="nav-group">
+      <Group justify="space-between" wrap="nowrap" gap={6}>
+        <Text size="xs" fw={600} c="dimmed" tt="uppercase">
+          {label}
+        </Text>
+        <Group gap={6} wrap="nowrap">
+          {!open && badge > 0 && <CountBadge size="sm" n={badge} />}
+          <IconChevronDown size={14} color="var(--mantine-color-dimmed)"
+            style={{ transform: open ? undefined : 'rotate(-90deg)', transition: 'transform 150ms ease' }} />
+        </Group>
+      </Group>
+    </UnstyledButton>
+  )
 }
 
+/**
+ * The side menu: the day-to-day work grouped by task, then the system's own groups (admins only),
+ * folded until opened. Each group remembers whether it is open; the group of the current page is
+ * always open.
+ */
 function Nav({ onNavigate, isAdmin }: { onNavigate(): void; isAdmin: boolean }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const summary = useSummary()
-  const pending = summary.data?.pendingApplications ?? 0
-  const newChats = summary.data?.newChats ?? 0
-  const feedOn = useModuleEnabled('feed') === true
-  const penaltiesOn = useModuleEnabled('penalties') === true
-  const pagesOn = useModuleEnabled('pages') === true
-  const pollsOn = useModuleEnabled('polls') === true
-  const questionnairesOn = useModuleEnabled('questionnaires') === true
-  const projectsOn = useModuleEnabled('projects') === true
-  const propertyOn = useModuleEnabled('property') === true
-  const vehiclesOn = useModuleEnabled('vehicles') === true
-  const pendingProperty = summary.data?.pendingProperty ?? 0
-  const pendingProposals = summary.data?.pendingProposals ?? 0
-  const openAppeals = summary.data?.openAppeals ?? 0
-  const pendingContributions = summary.data?.pendingContributions ?? 0
-  const pausedModules = summary.data?.pausedModules ?? 0
-  const all: NavGroup[] = [
-    { items: [{ to: '/admin', icon: IconLayoutDashboard, label: t('admin.nav.overview'), exact: true }] },
-    {
-      label: t('admin.navGroup.people'),
-      items: [
-        { to: '/admin/applications', icon: IconInbox, label: t('admin.nav.applications'), badge: pending },
-        { to: '/admin/users', icon: IconUsers, label: t('admin.nav.users') },
-        { to: '/admin/service-accounts', icon: IconKey, label: t('admin.nav.serviceAccounts') },
-      ],
-    },
-    {
-      label: t('admin.navGroup.community'),
-      items: [
-        { to: '/admin/houses', icon: IconBuildingCommunity, label: t('admin.nav.houses') },
-        { to: '/admin/stock', icon: IconBuildingWarehouse, label: t('admin.nav.stock'), also: '/admin/premises' },
-        ...(propertyOn ? [{ to: '/admin/property', icon: IconFileCertificate, label: t('admin.nav.property'), badge: pendingProperty }] : []),
-        { to: '/admin/chats', icon: IconMessages, label: t('admin.nav.chats'), badge: newChats },
-        ...(feedOn ? [{ to: '/admin/modules/feed', icon: IconNews, label: t('admin.nav.feed') }] : []),
-        ...(pollsOn ? [{ to: '/admin/modules/polls', icon: IconChartBar, label: t('admin.nav.polls') }] : []),
-        ...(questionnairesOn ? [{ to: '/admin/modules/questionnaires', icon: IconClipboardList, label: t('admin.nav.questionnaires') }] : []),
-        ...(projectsOn ? [{ to: '/admin/modules/projects', icon: IconHammer, label: t('admin.nav.projects'), badge: pendingContributions }] : []),
-        ...(vehiclesOn ? [{ to: '/admin/modules/vehicles', icon: IconCar, label: t('admin.nav.vehicles') }] : []),
-        ...(penaltiesOn ? [{ to: '/admin/modules/penalties', icon: IconGavel, label: t('admin.nav.penalties'), badge: openAppeals }] : []),
-        ...(pagesOn ? [{ to: '/admin/modules/pages', icon: IconFileText, label: t('admin.nav.simplePages') }] : []),
-      ],
-    },
-    {
-      label: t('admin.navGroup.settings'),
-      items: [
-        { to: '/admin/site', icon: IconWorld, label: t('admin.nav.site'), also: '/admin/pages' },
-        { to: '/admin/languages', icon: IconLanguage, label: t('admin.nav.languages') },
-        { to: '/admin/data', icon: IconDatabase, label: t('admin.nav.data') },
-        { to: '/admin/proposals', icon: IconRobot, label: t('admin.nav.proposals'), badge: pendingProposals },
-        { to: '/admin/modules', icon: IconPuzzle, label: t('admin.nav.modules'), exact: true, badge: pausedModules },
-        { to: '/admin/notifications', icon: IconBell, label: t('admin.nav.notifications') },
-        { to: '/admin/privacy', icon: IconShieldLock, label: t('admin.nav.privacy') },
-        { to: '/admin/backups', icon: IconDatabaseExport, label: t('admin.nav.backups') },
-        { to: '/admin/statuses', icon: IconTags, label: t('admin.nav.statuses') },
-        { to: '/admin/audit', icon: IconHistory, label: t('admin.nav.audit') },
-        { to: '/api/v1/admin/metrics/', icon: IconChartLine, label: t('admin.nav.metrics'), external: true },
-      ],
-    },
-  ]
+  const summary = useSummary().data
+  const modules = useAdminModules().data
+  const moduleOn = (code: string) => modules?.find((m) => m.code === code)?.enabled === true
+  const [toggled, setToggled] = useLocalStorage<Record<string, boolean>>({ key: 'admin-nav-groups', defaultValue: {} })
   // Operators see only the day-to-day sections; the system stays with admins.
-  const groups = isAdmin ? all : all
-    .map((g) => ({ ...g, items: g.items.filter((it) => !it.external && operatorMayOpen(it.to)) }))
+  const groups = [...workGroups, ...(isAdmin ? systemGroups : [])]
+    .map((g) => ({ ...g, items: g.items.filter((it) => (!it.module || moduleOn(it.module)) && (isAdmin || operatorMayOpen(it.to))) }))
     .filter((g) => g.items.length > 0)
   return (
-    <Stack gap="lg">
-      {groups.map((g, i) => (
-        <Stack key={g.label ?? i} gap={2}>
-          {g.label && (
-            <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm" pb={4}>
-              {g.label}
-            </Text>
-          )}
-          {g.items.map((it) => it.external ? (
-            <NavLink
-              key={it.to}
-              component="a"
-              href={it.to}
-              target="_blank"
-              rel="noopener"
-              label={it.label}
-              leftSection={<it.icon size={18} stroke={1.6} />}
-              rightSection={<IconExternalLink size={14} stroke={1.6} />}
-              onClick={onNavigate}
-            />
-          ) : (
-            <NavLink
-              key={it.to}
-              component={Link}
-              to={it.to}
-              label={it.label}
-              leftSection={<it.icon size={18} stroke={1.6} />}
-              active={it.exact ? pathname === it.to : pathname.startsWith(it.to) || (!!it.also && pathname.startsWith(it.also))}
-              onClick={onNavigate}
-              rightSection={it.badge ? <CountBadge size="sm" n={it.badge} /> : undefined}
-            />
-          ))}
-        </Stack>
-      ))}
+    <Stack gap="md">
+      <Box>
+        <SearchButton />
+        <AdminSearch isAdmin={isAdmin} moduleOn={moduleOn} />
+      </Box>
+      {groups.map((g, i) => {
+        const here = g.items.some((it) => isActive(it, pathname))
+        const open = !g.label || here || (toggled[g.label] ?? !g.folded)
+        return (
+          <Stack key={g.label ?? i} gap={2}>
+            {g.label && (
+              <GroupHeading label={t(g.label)} open={open} badge={g.items.reduce((n, it) => n + badgeOf(it, summary), 0)}
+                onToggle={() => setToggled({ ...toggled, [g.label!]: !open })} />
+            )}
+            <Collapse expanded={open} transitionDuration={150}>
+              <Stack gap={2}>
+                {g.items.map((it) => (
+                  <NavItemLink key={it.to} it={it} badge={badgeOf(it, summary)} active={isActive(it, pathname)} onNavigate={onNavigate} />
+                ))}
+              </Stack>
+            </Collapse>
+          </Stack>
+        )
+      })}
     </Stack>
   )
 }

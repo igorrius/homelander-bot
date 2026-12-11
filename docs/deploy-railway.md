@@ -153,7 +153,7 @@ service so it starts with the secrets and the domain.
 ## 6. Backups
 
 The service backs the database up by itself into `/data/backups`: daily at 03:00 UTC from the first
-start. After step 8, open **Settings → Backups** in the admin panel and press **Create encryption
+start. After step 8, open **Security and maintenance → Backups** in the admin panel and press **Create encryption
 key**. Keep the private key it shows outside Railway, for example in a password manager. Details and
 the restore procedure: [backups.md](backups.md).
 
@@ -204,7 +204,7 @@ Telegram ([backups.md → Ownership documents](backups.md#ownership-documents)).
 3. **Residency statuses**: owner and tenant exist; add others if you need them.
 4. Add the bot to the community group or forum and to the admins' journal, as an admin of the
    system. They appear under **Chats** as accepted. Create labels (for example "journal"), hang
-   them on the chats, and in **Settings → Notifications** pick the label that gets new
+   them on the chats, and in **Community → Notifications** pick the label that gets new
    applications. Details and checks: [Telegram bot setup](telegram-bot-setup.md). A group the bot
    was in before this version shows up only after a message in it, or after re-adding the bot.
 5. Pin the registration link from **Overview** (`https://<domain>/register`, also as a QR code) in the chat. Review the

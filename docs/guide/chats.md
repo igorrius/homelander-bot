@@ -84,7 +84,7 @@ those too.
 
 Such a label cannot be renamed, deleted, or given to or taken from a person by hand; its
 description can be changed. To stop it, turn off **Label for its people** on the status in
-**Settings → Residency statuses**: the label then stays as an ordinary one with the people it had,
+**Community → Residency statuses**: the label then stays as an ordinary one with the people it had,
 and you can delete it. Turning it on again creates a new label.
 
 ### Labels that grant access {#labels-that-grant-access}
@@ -142,7 +142,7 @@ post to** in the [Feed](modules.md#feed) works the same way. Who may vote is set
 
 ## Notifications
 
-**Settings → Notifications** chooses, for each kind of the system's own notices, who gets it:
+**Community → Notifications** chooses, for each kind of the system's own notices, who gets it:
 **Nobody**, **Every admin** (privately in the bot, in each admin's language) or **Labels** (every
 accepted chat, topic and person with the bot carrying any of the chosen labels). The kinds:
 

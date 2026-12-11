@@ -54,7 +54,7 @@ function LanguagesCard({ site }: { site: Site }) {
   )
 }
 
-/** Settings → Languages: the community's languages and the language packs added to it. */
+/** Community → Languages: the community's languages and the language packs added to it. */
 export function LanguagesPage() {
   const { t } = useTranslation()
   const site = useAdminSite()
