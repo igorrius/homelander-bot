@@ -47,6 +47,9 @@ penalty appeals and project contributions to confirm. While a group is folded, i
 the number for it. The numbers refresh by themselves every half minute. On a phone, where the menu
 is folded away, a red dot on the menu button says something inside waits.
 
+![Admin panel: the side menu on a phone](/screenshots/en/admin-menu-phone-light.webp){.shot .phone .light-only}
+![Admin panel: the side menu on a phone](/screenshots/en/admin-menu-phone-dark.webp){.shot .phone .dark-only}
+
 ### Find a section {#find-a-section}
 
 The field at the top of the menu (or **Ctrl K**, **⌘ K** on a Mac, or **/**) finds any section by
