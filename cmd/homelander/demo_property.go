@@ -130,6 +130,10 @@ func (s *seeder) uploadDocument(cookie string, premise int64, kind, name string,
 	_ = mw.WriteField("kind", kind)
 	_ = mw.WriteField("ownershipIds", ids(ownerships))
 	_ = mw.WriteField("poaIds", ids(poas))
+	// The admin confirms they may hand over the papers' people's data, as the panel asks them to.
+	if att := s.attestation(cookie); att != 0 {
+		_ = mw.WriteField("attestationDocumentId", fmt.Sprint(att))
+	}
 	fw, _ := mw.CreateFormFile("file", name)
 	_, _ = fw.Write(data)
 	_ = mw.Close()
@@ -152,6 +156,25 @@ func (s *seeder) uploadDocument(cookie string, premise int64, kind, name string,
 	var out struct{ ID int64 }
 	_ = json.Unmarshal(b, &out)
 	return out.ID
+}
+
+// attestation returns the attestation text for property papers the admin confirms, 0 when the rules have none.
+func (s *seeder) attestation(cookie string) int64 {
+	req, _ := http.NewRequest("GET", s.base+"/api/v1/me/attestations/property.verification", nil)
+	req.Header.Set("X-Requested-With", "homelander")
+	req.Header.Set("Cookie", cookie)
+	r, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return 0
+	}
+	defer func() { _ = r.Body.Close() }()
+	var out struct {
+		DocumentID int64 `json:"documentId"`
+	}
+	if r.StatusCode != http.StatusOK || json.NewDecoder(r.Body).Decode(&out) != nil {
+		return 0
+	}
+	return out.DocumentID
 }
 
 type demoRecord struct {

@@ -260,7 +260,7 @@ func (s *PropertyService) Submit(ctx context.Context, userID int64, in Submissio
 		}
 		for _, f := range in.Files {
 			up.PremiseID, up.Kind, up.FileName, up.Data = in.PremiseID, in.DocumentKind, f.Name, f.Data
-			d, err := s.Upload(ctx, up, a)
+			d, err := s.upload(ctx, up, a)
 			if err != nil {
 				return err
 			}
@@ -283,6 +283,9 @@ func (s *PropertyService) Submit(ctx context.Context, userID int64, in Submissio
 			_ = s.Store.Remove(name)
 		}
 		return MyRecord{}, err
+	}
+	if s.WakeBackup != nil {
+		s.WakeBackup()
 	}
 	return out, nil
 }

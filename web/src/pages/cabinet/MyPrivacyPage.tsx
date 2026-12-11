@@ -111,7 +111,7 @@ export function MyPrivacyPage() {
                     <Table.Tr key={e.id}>
                       <Table.Td><Text size="sm">{formatDateTime(e.at, i18n.language)}</Text></Table.Td>
                       <Table.Td><Text size="sm">{title(e.purpose)}</Text></Table.Td>
-                      <Table.Td><Text size="sm">{t(`myPrivacy.action.${e.action}`)} · {t(`myPrivacy.via.${e.via}`)}</Text></Table.Td>
+                      <Table.Td><Text size="sm">{e.action === 'attested' && e.byUser ? t('myPrivacy.action.attestedBy', { name: e.byUser.name }) : t(`myPrivacy.action.${e.action}`)} · {t(`myPrivacy.via.${e.via}`)}</Text></Table.Td>
                     </Table.Tr>
                   ))}
                 </Table.Tbody>

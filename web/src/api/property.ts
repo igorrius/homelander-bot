@@ -142,6 +142,8 @@ export interface OwnershipInput {
   /** null reopens the record. */
   validTo?: string | null
   documentIds?: number[]
+  /** The attestation text the admin confirmed when documentIds are someone else's papers. */
+  attestationDocumentId?: number
 }
 
 export interface PoaInput {
@@ -155,6 +157,8 @@ export interface PoaInput {
   validFrom?: string
   validTo?: string | null
   documentIds?: number[]
+  /** The attestation text the admin confirmed when documentIds are someone else's papers. */
+  attestationDocumentId?: number
 }
 
 export interface QueueQuery {
@@ -275,12 +279,13 @@ export function useRecordAction(kind: RecordKind) {
 
 export function useUploadDocument(premiseId: number) {
   const qc = useQueryClient()
-  return useMutation<PropertyDocument, ApiError, { file: File; kind: DocumentKind; ownershipIds: number[]; poaIds: number[] }>({
-    mutationFn: ({ file, kind, ownershipIds, poaIds }) => {
+  return useMutation<PropertyDocument, ApiError, { file: File; kind: DocumentKind; ownershipIds: number[]; poaIds: number[]; attestationDocumentId?: number }>({
+    mutationFn: ({ file, kind, ownershipIds, poaIds, attestationDocumentId }) => {
       const body = new FormData()
       body.append('kind', kind)
       body.append('ownershipIds', ownershipIds.join(','))
       body.append('poaIds', poaIds.join(','))
+      if (attestationDocumentId) body.append('attestationDocumentId', String(attestationDocumentId))
       body.append('file', file)
       return api<PropertyDocument>(`/admin/premises/${premiseId}/documents`, { method: 'POST', body })
     },
@@ -290,7 +295,7 @@ export function useUploadDocument(premiseId: number) {
 
 export function useSetDocumentLinks() {
   const qc = useQueryClient()
-  return useMutation<PropertyDocument, ApiError, { id: number; ownershipIds: number[]; poaIds: number[] }>({
+  return useMutation<PropertyDocument, ApiError, { id: number; ownershipIds: number[]; poaIds: number[]; attestationDocumentId?: number }>({
     mutationFn: ({ id, ...body }) => api<PropertyDocument>(`/admin/property/documents/${id}/links`, json('PUT', body)),
     onSuccess: () => propertyChanged(qc),
   })

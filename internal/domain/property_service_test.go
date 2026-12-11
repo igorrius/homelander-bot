@@ -58,8 +58,14 @@ func (p *propEnv) own(n int, name string, share domain.Share, from string) domai
 
 func (p *propEnv) upload(n int, data []byte, ownerships ...int64) domain.Document {
 	p.t.Helper()
-	d, err := p.s.Upload(ctx, domain.UploadInput{PremiseID: p.apt(p.house, n), Kind: domain.DocExtract, FileName: "extract.pdf",
-		Data: data, OwnershipIDs: ownerships}, p.a)
+	in := domain.UploadInput{PremiseID: p.apt(p.house, n), Kind: domain.DocExtract, FileName: "extract.pdf",
+		Data: data, OwnershipIDs: ownerships}
+	if p.s.Privacy != nil { // the admin attests they may hand over someone else's papers
+		att, err := p.s.Privacy.Text(ctx, domain.DocAttestation, domain.PurposePropertyVerification, "")
+		p.must(err)
+		in.AttestationDocumentID = att.ID
+	}
+	d, err := p.s.Upload(ctx, in, p.a)
 	p.must(err)
 	return d
 }
@@ -329,7 +335,7 @@ func TestPOAAssertingChange(t *testing.T) {
 		Scope: ptrOf("voting"), ValidFrom: ptrOf("2025-01-01")}, p.a)
 	p.must(err)
 	d := p.upload(1, pdfBytes)
-	_, err = p.s.SetLinks(ctx, d.ID, nil, []int64{poa.ID}, p.a)
+	_, err = p.s.SetLinks(ctx, d.ID, nil, []int64{poa.ID}, 0, p.a)
 	p.must(err)
 	v, err := p.s.VerifyPOA(ctx, poa.ID, p.a)
 	if err != nil || v.State != domain.StateVerified {
@@ -465,7 +471,7 @@ func TestDeleteOnlyDocumentOfVerified(t *testing.T) {
 	if err := p.s.DeleteDocument(ctx, first, "passport by mistake", p.a); !field(err, "document", "last_of_verified") {
 		t.Fatalf("delete only = %v", err)
 	}
-	if _, err := p.s.SetLinks(ctx, first, nil, nil, p.a); !field(err, "document", "last_of_verified") {
+	if _, err := p.s.SetLinks(ctx, first, nil, nil, 0, p.a); !field(err, "document", "last_of_verified") {
 		t.Fatalf("unlink only = %v", err)
 	}
 	p.upload(1, pngBytes, o.ID)
@@ -497,7 +503,7 @@ func TestLinkingKeepsState(t *testing.T) {
 	p := newProp(t)
 	o := p.verified(1, "Ivan Sample", domain.Share{Num: 1, Den: 1}, "2020-01-01")
 	d := p.upload(1, pngBytes)
-	got, err := p.s.SetLinks(ctx, d.ID, []int64{o.ID}, nil, p.a)
+	got, err := p.s.SetLinks(ctx, d.ID, []int64{o.ID}, nil, 0, p.a)
 	if err != nil || len(got.OwnershipIDs) != 1 || p.auditCount(domain.ActDocumentLinked) != 1 {
 		t.Fatalf("link = %+v, %v", got, err)
 	}

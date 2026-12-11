@@ -5,7 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { DayInput } from '../../../components/DayInput'
 import { ShareInput } from '../../../components/ShareInput'
 import { useSaveRecord, type Owner, type OwnerKind, type Ownership, type PropertyDocument } from '../../../api/property'
+import { useMe } from '../../../api/public'
 import { useApiErrors } from '../../../lib/errors'
+import { AdminAttestation } from './Attestation'
+import { othersPapers, useAdminAttestation } from './adminAttestation'
 import { formatSize } from '../../../lib/format'
 import { OwnerSelect } from './Pickers'
 
@@ -51,6 +54,11 @@ export function OwnershipModal({ opened, onClose, premiseId, ownership, owners, 
   const [den, setDen] = useState<number | string>(ownership?.shareDen ?? 1)
   const [from, setFrom] = useState(ownership?.validFrom ?? '')
   const [docs, setDocs] = useState<number[]>([])
+  const [tried, setTried] = useState(false)
+  const me = useMe().data?.id
+  const person = mode === 'existing' ? owners.find((o) => o.id === ownerId)?.userId : null
+  const attest = useAdminAttestation(opened && !ownership,
+    docs.some((id) => othersPapers('ownership', person, documents.find((d) => d.id === id)?.uploadedBy?.id, me)), save.error)
   const { message, fields } = useApiErrors(save.error)
   const shareBad = num === '' || den === '' || Number(num) < 1 || Number(num) > Number(den)
   const changesAssertion = ownership && ownership.state !== 'pending' &&
@@ -58,11 +66,12 @@ export function OwnershipModal({ opened, onClose, premiseId, ownership, owners, 
   const blocked = shareBad || !from || (mode === 'existing' ? ownerId === null : !name.trim())
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (blocked) return
+    setTried(true)
+    if (blocked || attest.missing) return
     const body = {
       shareNum: Number(num), shareDen: Number(den), validFrom: from,
       ...(mode === 'existing' ? { ownerId: ownerId! } : { newOwner: { kind, name: name.trim(), notes: notes.trim() } }),
-      ...(ownership ? { id: ownership.id } : { premiseId, documentIds: docs }),
+      ...(ownership ? { id: ownership.id } : { premiseId, documentIds: docs, attestationDocumentId: attest.documentId }),
     }
     save.mutate(body, {
       onSuccess: () => {
@@ -97,6 +106,7 @@ export function OwnershipModal({ opened, onClose, premiseId, ownership, owners, 
             <DayInput label={t('admin.property.from')} required value={from} miw={170} onChange={setFrom} error={fields.validFrom} />
           </Group>
           {!ownership && <DocumentChecks documents={documents} value={docs} onChange={setDocs} />}
+          <AdminAttestation state={attest} error={save.error} tried={tried} />
           {changesAssertion && <Alert color="yellow" p="xs"><Text size="sm">{t('admin.property.resetWarning')}</Text></Alert>}
           {(message || fields.documentIds) && <Alert color="red">{message ?? fields.documentIds}</Alert>}
           <Group justify="flex-end">

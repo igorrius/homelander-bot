@@ -50,6 +50,9 @@ agree again.
   collection. Without consent the person is counted but not named.
 - **Property**: before the first paper is sent for checking. A power of attorney also asks the
   representative to confirm they may give the owner's data.
+- **Property papers an admin uploads for someone else**: the admin ticks the same confirmation (see
+  [Property → Adding records](./property.md#adding-records)). It is not the person's consent: the
+  person sees it under **My data and consents** and can still withdraw their own.
 - **Open polls**: the cabinet warns that the flat's answer is shown; when the rules ask consent for
   it, the vote counts once it is given.
 - **Chats**: `/rules` answers with a link to the policy, since moderation processes data.

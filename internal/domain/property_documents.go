@@ -37,6 +37,9 @@ type UploadInput struct {
 	Data         []byte
 	OwnershipIDs []int64
 	POAIDs       []int64
+	// AttestationDocumentID is the attestation text the uploader confirmed: that they may hand over the papers'
+	// people's data. An admin needs it for papers of someone else while the rules have such a text.
+	AttestationDocumentID int64
 }
 
 // SniffDocument returns the content type of a document file when it is one of the allowed ones (PDF, JPEG,
@@ -102,12 +105,54 @@ func (s *PropertyService) checkRecordsOf(ctx context.Context, premiseID int64, o
 	return nil
 }
 
-// Upload stores a document of a premise and links it to records of that premise. Linking never changes a
-// record's state. The file goes to the store, its one encrypted copy to the backup (in the background).
+// Upload stores a document an admin uploads for a premise and links it to records of that premise. Papers of
+// someone else need the admin's attestation (see attestTargets). Linking never changes a record's state.
 func (s *PropertyService) Upload(ctx context.Context, in UploadInput, a Actor) (Document, error) {
 	if err := s.require(ctx); err != nil {
 		return Document{}, err
 	}
+	var out Document
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		if err := s.checkRecordsOf(ctx, in.PremiseID, in.OwnershipIDs, in.POAIDs); err != nil {
+			return err
+		}
+		targets, err := s.attestTargets(ctx, in.OwnershipIDs, in.POAIDs, a.UserID, a)
+		if err != nil {
+			return err
+		}
+		if len(in.OwnershipIDs)+len(in.POAIDs) == 0 {
+			targets = []attestTarget{{}} // papers of nobody yet: still someone's
+		}
+		if err := s.needAttestation(ctx, targets, in.AttestationDocumentID); err != nil {
+			return err
+		}
+		d, err := s.upload(ctx, in, a)
+		if err != nil {
+			return err
+		}
+		out = d
+		for i := range targets {
+			if targets[i].ref == "" {
+				targets[i].ref = "document:" + strconv.FormatInt(d.ID, 10)
+			}
+		}
+		return s.attest(ctx, targets, in.AttestationDocumentID, a)
+	})
+	if err != nil {
+		if out.StoredName != "" {
+			_ = s.Store.Remove(out.StoredName)
+		}
+		return Document{}, err
+	}
+	if s.WakeBackup != nil {
+		s.WakeBackup()
+	}
+	return out, nil
+}
+
+// upload stores a document of a premise and links it to records of that premise. The file goes to the store,
+// its one encrypted copy to the backup (in the background, woken by the caller).
+func (s *PropertyService) upload(ctx context.Context, in UploadInput, a Actor) (Document, error) {
 	v := validation{}
 	if !in.Kind.Valid() {
 		v.add("kind", "invalid")
@@ -165,9 +210,6 @@ func (s *PropertyService) Upload(ctx context.Context, in UploadInput, a Actor) (
 		}
 		return Document{}, err
 	}
-	if s.WakeBackup != nil {
-		s.WakeBackup()
-	}
 	return d, nil
 }
 
@@ -213,8 +255,9 @@ func (s *PropertyService) lastOfVerified(ctx context.Context, docID int64, owner
 var errLastOfVerified = &ValidationError{Fields: map[string]string{"document": "last_of_verified"}}
 
 // SetLinks sets which records of its premise a live document backs. Linking keeps the records' state; unlinking
-// the only document of a verified record is refused.
-func (s *PropertyService) SetLinks(ctx context.Context, docID int64, ownershipIDs, poaIDs []int64, a Actor) (Document, error) {
+// the only document of a verified record is refused. Attaching the papers to someone else's record needs the
+// admin's attestation (attestationDocID), as uploading them does.
+func (s *PropertyService) SetLinks(ctx context.Context, docID int64, ownershipIDs, poaIDs []int64, attestationDocID int64, a Actor) (Document, error) {
 	if err := s.require(ctx); err != nil {
 		return Document{}, err
 	}
@@ -271,6 +314,9 @@ func (s *PropertyService) SetLinks(ctx context.Context, docID int64, ownershipID
 				"ownerships": nonNil(addO), "poas": nonNil(addP)}); err != nil {
 				return err
 			}
+		}
+		if err := s.attestLinks(ctx, []int64{docID}, addO, addP, attestationDocID, a); err != nil {
+			return err
 		}
 		if len(dropO)+len(dropP) > 0 {
 			if err := s.audit(ctx, a, ActDocumentUnlinked, DocumentTarget(docID), map[string]any{"premise": d.PremiseID,

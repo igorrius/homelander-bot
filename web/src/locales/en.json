@@ -1987,7 +1987,8 @@
           "building": "It is still being prepared."
         }
       },
-      "report": "Report"
+      "report": "Report",
+      "attest": "I confirm I may give the community this person’s data from these papers"
     },
     "projects": {
       "title": "Projects",
@@ -3899,7 +3900,8 @@
       "given": "given",
       "withdrawn": "withdrawn",
       "expired": "expired",
-      "attested": "confirmed the right to enter someone’s data"
+      "attested": "confirmed the right to enter someone’s data",
+      "attestedBy": "Admin {{name}} confirmed the right to enter your data"
     },
     "via": {
       "web": "on the site",

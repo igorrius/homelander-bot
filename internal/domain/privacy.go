@@ -106,7 +106,7 @@ type ConsentEvent struct {
 	RulesetID  int64
 	Target     string // what an attestation is about, e.g. "poa:12"
 	Via        string
-	ByUser     *int64 // the admin who recorded a paper consent
+	ByUser     *int64 // the admin who recorded a paper consent, or attested for the person
 	Evidence   map[string]any
 	At         time.Time
 }
