@@ -6,8 +6,11 @@ import { callsTo, mockApi } from '../../test/api'
 import { admin, adminRoutes, penaltiesModule, publicRoutes, resident } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
+const toggle = (group: string) => uk.admin.navGroupToggle.replace('{{name}}', group)
+
 describe('AdminLayout', () => {
   beforeEach(async () => {
+    localStorage.removeItem('admin-nav-groups')
     await i18n.changeLanguage('uk')
   })
 
@@ -37,6 +40,7 @@ describe('AdminLayout', () => {
     expect(await screen.findByTestId('admin-only')).toHaveTextContent(uk.admin.roles.adminOnly.title)
     expect(screen.getByRole('link', { name: uk.admin.nav.users })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: uk.admin.nav.chats })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: toggle(uk.admin.navGroup.integrations) })).not.toBeInTheDocument()
     for (const name of [uk.admin.nav.site, uk.admin.nav.modules, uk.admin.nav.serviceAccounts, uk.admin.nav.backups, uk.admin.nav.audit, uk.admin.nav.houses]) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     }
@@ -63,25 +67,27 @@ describe('AdminLayout', () => {
     expect(link).toHaveAttribute('href', '/admin/chats')
   })
 
-  it('shows badges for proposals, open appeals and contributions to confirm', async () => {
+  it('shows badges for open appeals and contributions, and proposals on their folded group', async () => {
     mockApi({
       ...adminRoutes,
       'GET /admin/modules': { body: [penaltiesModule({ enabled: true }), { ...penaltiesModule({ enabled: true }), code: 'projects' }] },
       'GET /admin/summary': { body: { pendingApplications: 0, pendingProposals: 4, openAppeals: 5, pendingContributions: 6 } },
     })
     renderApp('/admin')
-    for (const [name, n] of [[uk.admin.nav.proposals, '4'], [uk.admin.nav.penalties, '5'], [uk.admin.nav.projects, '6']]) {
+    const group = await screen.findByRole('button', { name: toggle(uk.admin.navGroup.integrations) })
+    expect(await within(group).findByText('4')).toBeInTheDocument()
+    for (const [name, n] of [[uk.admin.nav.penalties, '5'], [uk.admin.nav.projects, '6']]) {
       const link = await screen.findByRole('link', { name: new RegExp(name) })
       expect(await within(link).findByText(n)).toBeInTheDocument()
     }
   })
 
-  it('shows a badge on Modules while a module is paused', async () => {
+  it('shows a badge on the folded group of Modules while a module is paused', async () => {
     mockApi({ ...adminRoutes, 'GET /admin/summary': { body: { pendingApplications: 0, pausedModules: 2 } } })
     // Not on the Overview, whose own list also names paused modules.
     renderApp('/admin/users')
-    const link = await screen.findByRole('link', { name: new RegExp(`^${uk.admin.nav.modules}`) })
-    expect(await within(link).findByText('2')).toBeInTheDocument()
+    const group = await screen.findByRole('button', { name: toggle(uk.admin.navGroup.integrations) })
+    expect(await within(group).findByText('2')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('menu-waiting')).toHaveAttribute('data-waiting', 'true'))
   })
 
@@ -97,27 +103,80 @@ describe('AdminLayout', () => {
     expect(await screen.findByTestId('menu-waiting')).toHaveAttribute('data-waiting', 'false')
   })
 
-  it('lists service accounts under People, not only under Modules', async () => {
+  it('lists service accounts under Modules and integrations', async () => {
     mockApi(adminRoutes)
-    renderApp('/admin')
+    renderApp('/admin/service-accounts')
     const link = await screen.findByRole('link', { name: uk.admin.nav.serviceAccounts })
     expect(link).toHaveAttribute('href', '/admin/service-accounts')
   })
 
   it('opens the metrics dashboard in a new tab', async () => {
     mockApi(adminRoutes)
-    renderApp('/admin')
+    const { user } = renderApp('/admin')
+    await user.click(await screen.findByRole('button', { name: toggle(uk.admin.navGroup.maintenance) }))
     const link = await screen.findByRole('link', { name: new RegExp(uk.admin.nav.metrics) })
     expect(link).toHaveAttribute('href', '/api/v1/admin/metrics/')
     expect(link).toHaveAttribute('target', '_blank')
   })
 
-  it('groups the menu', async () => {
-    mockApi(adminRoutes)
+  it('groups the menu by task, with the system groups folded', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/modules': { body: [penaltiesModule({ enabled: true })] } })
     renderApp('/admin/users')
-    for (const g of [uk.admin.navGroup.people, uk.admin.navGroup.community, uk.admin.navGroup.settings]) {
-      expect(await screen.findByText(g)).toBeInTheDocument()
+    for (const g of [uk.admin.navGroup.residents, uk.admin.navGroup.buildings, uk.admin.navGroup.communication, uk.admin.navGroup.affairs]) {
+      expect(await screen.findByRole('button', { name: toggle(g) })).toHaveAttribute('aria-expanded', 'true')
     }
+    for (const g of [uk.admin.navGroup.community, uk.admin.navGroup.integrations, uk.admin.navGroup.maintenance]) {
+      expect(screen.getByRole('button', { name: toggle(g) })).toHaveAttribute('aria-expanded', 'false')
+    }
+    expect(screen.queryByRole('link', { name: uk.admin.nav.site })).not.toBeInTheDocument()
+  })
+
+  it('unfolds a group and remembers it', async () => {
+    mockApi(adminRoutes)
+    const { user, unmount } = renderApp('/admin/users')
+    await user.click(await screen.findByRole('button', { name: toggle(uk.admin.navGroup.community) }))
+    expect(await screen.findByRole('link', { name: uk.admin.nav.languages })).toHaveAttribute('href', '/admin/languages')
+    unmount()
+    renderApp('/admin/users')
+    expect(await screen.findByRole('link', { name: uk.admin.nav.languages })).toBeInTheDocument()
+  })
+
+  it('folds a work group too', async () => {
+    mockApi(adminRoutes)
+    const { user } = renderApp('/admin')
+    await user.click(await screen.findByRole('button', { name: toggle(uk.admin.navGroup.buildings) }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: uk.admin.nav.stock })).not.toBeInTheDocument())
+  })
+
+  it('keeps the group of the current page open', async () => {
+    mockApi(adminRoutes)
+    renderApp('/admin/statuses')
+    expect(await screen.findByRole('link', { name: uk.admin.nav.statuses })).toHaveAttribute('data-active', 'true')
+    expect(screen.getByRole('button', { name: toggle(uk.admin.navGroup.community) })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('shows a module in the menu only while it is on', async () => {
+    mockApi({ ...adminRoutes, 'GET /admin/modules': { body: [penaltiesModule({ enabled: true })] } })
+    renderApp('/admin/users')
+    expect(await screen.findByRole('link', { name: uk.admin.nav.penalties })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: uk.admin.nav.polls })).not.toBeInTheDocument()
+  })
+
+  it('finds a section by name and opens it', async () => {
+    mockApi(adminRoutes)
+    const { user } = renderApp('/admin/users')
+    await user.click(await screen.findByTestId('admin-search'))
+    await user.type(await screen.findByPlaceholderText(uk.admin.search.placeholder), 'Мови')
+    await user.click(await screen.findByText(uk.admin.navAbout.languages))
+    expect(await screen.findByRole('heading', { name: uk.admin.languages.pageTitle })).toBeInTheDocument()
+  })
+
+  it('finds a section by its English name too', async () => {
+    mockApi(adminRoutes)
+    const { user } = renderApp('/admin/users')
+    await user.click(await screen.findByTestId('admin-search'))
+    await user.type(await screen.findByPlaceholderText(uk.admin.search.placeholder), 'backups')
+    expect(await screen.findByText(uk.admin.navAbout.backups)).toBeInTheDocument()
   })
 
   it('has an open-site button in the header that opens the home page in a new tab', async () => {

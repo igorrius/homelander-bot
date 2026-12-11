@@ -47,12 +47,12 @@ It answers three questions every house chat runs into sooner or later:
 - **Labels, not chat IDs.** Everything the system sends goes to a [label](guide/chats.md): the chats,
   forum topics and people carrying it get the message, people privately.
 - **Modules.** Features beyond the core (the feed, pages, penalties, polls, projects) are built-in
-  modules that an admin turns on in **Settings → Modules**. An AI agent can also
+  modules that an admin turns on in **Modules and integrations → Modules**. An AI agent can also
   [build a module](guide/build-a-module.md): JavaScript that runs in a sandbox with only the
   permissions an admin approved. What a module does is in the audit log as `module:<code>`. The
   [module playbook](guide/module-playbook.md) collects recipes of modules communities have built.
 - **Open to other systems.** Devices send data to a module's webhooks with a service account
-  (**People → Service accounts**), residents read open data with their own API tokens, and modules
+  (**Modules and integrations → Service accounts**), residents read open data with their own API tokens, and modules
   call other systems' webhooks. Prometheus metrics are on the internal network.
 - **Safe by default.** Logins by one-time codes, no passwords. New chats start muted. Every change
   is in the audit log. Backups are encrypted with a key that never leaves your computer.

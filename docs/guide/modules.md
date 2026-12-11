@@ -1,6 +1,6 @@
 # Modules
 
-Features beyond the core are built-in **modules**. **Settings → Modules** lists them, each with an
+Features beyond the core are built-in **modules**. **Modules and integrations → Modules** lists them, each with an
 on/off switch, whether it is on by default, who changed it last, and an **Open** button to the
 module's own admin page.
 
@@ -30,7 +30,7 @@ data tables.
 ## Modules built by AI agents {#installed}
 
 An AI agent connected over [MCP](../mcp.md#modules) can build a module with you; you install it by
-applying its proposal. Installed modules appear under **Settings → Modules → Modules built by AI
+applying its proposal. Installed modules appear under **Modules and integrations → Modules → Modules built by AI
 agents**, each with its state: **On** or **Off**, **Paused** after ten failures in a row, and
 **Shadow mode**. **Open** leads to the module's page:
 
@@ -89,7 +89,7 @@ How to build one step by step, and how a module works inside: [Build a module wi
 ### Service accounts and webhooks {#service-accounts}
 
 A module can take data from systems in the building (a meter, an inverter, a sensor) through its
-**webhooks**. Such a system gets a **service account**: **People → Service accounts**, or **Add a
+**webhooks**. Such a system gets a **service account**: **Modules and integrations → Service accounts**, or **Add a
 service account** under a webhook on the module's **Webhooks** tab, which ticks that webhook for you.
 
 - **Add a service account**: a name ("Meter in the switch room"), a note, the webhooks it may call
@@ -130,7 +130,7 @@ service account** under a webhook on the module's **Webhooks** tab, which ticks 
 
 ## Feed
 
-**Community → Feed** is the information feed: short news for residents.
+**Communication → Feed** is the information feed: short news for residents.
 
 ![The feed in the admin panel](/screenshots/en/admin-feed-light.webp){.shot .light-only}
 ![The feed in the admin panel](/screenshots/en/admin-feed-dark.webp){.shot .dark-only}
@@ -169,7 +169,7 @@ can show them.
 
 ## Pages
 
-**Community → Pages** holds simple text pages in Homelander's own design, at `/p/<slug>`: the
+**Communication → Pages** holds simple text pages in Homelander's own design, at `/p/<slug>`: the
 house chat rules, contacts, how-tos.
 
 ![A rules page with numbered items](/screenshots/en/rules-light.webp){.shot .light-only}

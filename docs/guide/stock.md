@@ -5,7 +5,7 @@ offices), technical rooms, parking places and storage rooms. Each premise has it
 number and type, and an entrance when its house has them. People register in a premise, polls count
 votes by premise, and the site shows counts of premises.
 
-Find it in the admin panel under **Community → Housing stock**. It has four tabs: **Floors** (one
+Find it in the admin panel under **Housing → Housing stock**. It has four tabs: **Floors** (one
 floor grid per house), **List**, **Areas** (statistics) and **Import** (areas and premises from a
 spreadsheet).
 
@@ -298,7 +298,7 @@ proposals**, where you see the same Create / Update / Remove lists and the numbe
 | The site, AI-built pages | The `premises.stats` data item: how many premises of each type per house and in total, and their total area in m². No numbers, no occupancy. |
 | AI agents | `premises.stats`, and through the stock tools the houses, entrances, rules and premises with their numbers, floors, areas and rooms, so they can [set the stock up](#with-an-ai-agent). Never who lives where, who owns what or who voted. |
 
-`premises.stats` is kept by the system and is public by default; on **Settings → Data** you can
+`premises.stats` is kept by the system and is public by default; on **Modules and integrations → Data** you can
 change only its visibility.
 
 ## Registration

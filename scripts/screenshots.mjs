@@ -40,6 +40,12 @@ async function reportPreview(page) {
   await page.waitForTimeout(300)
 }
 
+/** Unfolds the admin panel's side menu on a phone. */
+async function openPhoneMenu(page) {
+  await page.locator('header button.mantine-Burger-root').click()
+  await page.waitForTimeout(500)
+}
+
 /** Opens the queue item with two scanned pages. */
 async function openQueueItem(page) {
   // Flat 96 of section 2: a contract photographed in two pages.
@@ -88,6 +94,8 @@ const only = process.env.ONLY?.split(',')
 const allShots = [
   { name: 'home', path: '/', who: 'guest', size: desktop },
   { name: 'admin-overview', path: '/admin', who: 'admin', size: desktop },
+  // The side menu on a phone, unfolded from the header's button.
+  { name: 'admin-menu-phone', path: '/admin', who: 'admin', size: phone, act: openPhoneMenu },
   { name: 'admin-users', path: '/admin/users', who: 'admin', size: desktop },
   { name: 'admin-chats', path: '/admin/chats', who: 'admin', size: desktop },
   { name: 'admin-feed', path: '/admin/modules/feed', who: 'admin', size: desktop },

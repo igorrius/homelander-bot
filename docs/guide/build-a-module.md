@@ -194,7 +194,7 @@ agent has to test and propose again.
 
 ### 6. Set it up and watch it in shadow mode {#shadow}
 
-Open **Settings → Modules → Modules built by AI agents → Open** ([the module's page](modules.md#installed)).
+Open **Modules and integrations → Modules → Modules built by AI agents → Open** ([the module's page](modules.md#installed)).
 
 1. On **Settings**, fill in the form: where to post (the house chat or a forum topic), the building's
    latitude and longitude (any online map shows them for a point you click), the time, the language.

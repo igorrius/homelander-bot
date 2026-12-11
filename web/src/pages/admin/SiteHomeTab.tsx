@@ -93,7 +93,7 @@ export function SiteHomeTab({ site }: { site: Site }) {
   const data = useDataItems()
   const [communityName, setName] = useState(site.communityName)
   const [welcomeText, setWelcome] = useState(site.welcomeText)
-  // The languages themselves are set in Settings → Languages.
+  // The languages themselves are set in Community → Languages.
   const defaultLocale = site.defaultLocale
   const languages = enabledLocales(site.languages)
   const [items, setItems] = useState<HomeItem[]>(site.homeItems ?? [])

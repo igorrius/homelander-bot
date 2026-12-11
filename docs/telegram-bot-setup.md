@@ -109,7 +109,7 @@ queued). Guard Mode is new in Telegram: try it on a test group first.
    can also name it yourself.
 4. Create a label, hang it on a chat or topic, and press **Send test**. The result shows next to
    the button: delivered, or the reason it was not.
-5. In **Settings → Notifications**, pick the label for **New applications**. Each new application
+5. In **Community → Notifications**, pick the label for **New applications**. Each new application
    is announced there (name, house, apartment, status; never the phone number).
 
 ## 5. A group the bot was in before this version
@@ -135,6 +135,6 @@ is in [People and registration](guide/people.md).
 
 ## Penalties
 
-Turn the module on in **Settings → Modules**, and give the bot **Ban users** and **Delete
+Turn the module on in **Modules and integrations → Modules**, and give the bot **Ban users** and **Delete
 messages** in each community group or forum (step 3). Commands, rule citations, appeals and
 settings are in [Penalties](guide/penalties.md).

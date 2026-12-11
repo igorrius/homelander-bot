@@ -185,7 +185,7 @@ Read module_guide first and show me the plan.
 2. Create a [service account](modules.md#service-accounts) allowed to call the module's webhook, and
    give its token and **Copy instructions** to whoever connects the system. The instructions and the
    OpenAPI description (`/api/v1/hooks/openapi.json`) carry the webhook's description and example.
-3. To show the state on the public site, make `<code>.summary` visible to everyone in **Settings →
+3. To show the state on the public site, make `<code>.summary` visible to everyone in **Modules and integrations →
    Data**. Keep the tables for admins.
 4. Ask your agent to add cards to the site that read `<code>.summary`.
 

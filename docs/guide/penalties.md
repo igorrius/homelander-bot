@@ -3,7 +3,7 @@
 The **Penalties** module moderates the community chats: warnings, mutes, media bans, kicks, bans
 and message deletion. Admins give penalties with a reply command in the chat or from the panel;
 the person gets a private notice and can appeal. It is on by default; turn it off in
-**Settings → Modules**.
+**Modules and integrations → Modules**.
 
 ## Before you start
 
@@ -58,7 +58,7 @@ Chat owners, chat admins and bots.
 
 ## In the panel
 
-**Community → Penalties** has the tabs **Active**, **History**, **Appeals** and **Settings**, and a
+**Community affairs → Penalties** has the tabs **Active**, **History**, **Appeals** and **Settings**, and a
 "How to give a penalty" help panel.
 
 ![Active penalties in the admin panel](/screenshots/en/admin-penalties-light.webp){.shot .light-only}
