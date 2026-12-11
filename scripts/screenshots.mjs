@@ -49,7 +49,7 @@ async function openPhoneMenu(page) {
 /** Opens the queue item with two scanned pages. */
 async function openQueueItem(page) {
   // Flat 96 of section 2: a contract photographed in two pages.
-  await page.getByTestId('queue-item').filter({ hasText: /\b96\b/ }).first().click()
+  await page.getByTestId('queue-item').filter({ hasText: /\b96(?!\d)/ }).first().click()
   await page.getByTestId('queue-detail').waitFor()
   await page.waitForTimeout(500)
 }
@@ -145,6 +145,8 @@ const allShots = [
   // House 4: four entrances numbered through, one flat on floor 1 of entrance 2 (one rule, one exception).
   { name: 'admin-stock-entrances', path: entranceHouse, who: 'admin', size: desktop,
     act: async (page) => {
+      // The rules are folded into a summary; open the editor to show the exception.
+      await page.getByTestId('rules-edit').click()
       await page.getByTestId('rule-exception').first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
       await page.waitForTimeout(300)
     } },
