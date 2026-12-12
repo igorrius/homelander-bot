@@ -324,7 +324,7 @@ func TestReportCardsCaption(t *testing.T) {
 		button     string
 	}{
 		{poll, "en", "📊 Cameras?\nTurnout 64% (32 of 50) · Entrance 2 leads", "?start=poll_7", "Open the poll"},
-		{poll, "uk", "📊 Cameras?\nЯвка 64% (32 з 50) · попереду Entrance 2", "?start=poll_7", "Відкрити голосування"},
+		{poll, "uk", "📊 Cameras?\nЯвка 64% (32 з 50) · попереду Entrance 2", "?start=poll_7", "Відкрити опитування"},
 		{project, "en", "🏗 Cameras\nCollected: 45% of the target", "?start=project_7", "Open the project"},
 		{project, "uk", "🏗 Cameras\nCollected: 45% цілі", "?start=project_7", "Відкрити проєкт"},
 		{noTarget, "en", "🏗 Benches\nPremises contributed: 12 of 40 (30%)", "?start=project_7", "Open the project"},

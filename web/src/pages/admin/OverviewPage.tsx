@@ -35,7 +35,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { errorText, fieldErrors } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { ApplicationList } from './ApplicationList'
-import { questionnairesPath } from './QuestionnairesAdminPage'
+import { pollsPath, questionnairesPath } from './QuestionnairesAdminPage'
 import { helpUrl } from '../../lib/help'
 import { operatorMayOpen, useIsAdmin } from '../../lib/roles'
 
@@ -437,7 +437,7 @@ function OpenQuestionnaires() {
   const list = qs.data?.items.slice(0, latestCount) ?? []
   if (list.length === 0) return null
   return (
-    <RunningCard title={t('admin.overview.running.questionnaires')} all={questionnairesPath}>
+    <RunningCard title={t('admin.overview.running.questionnaires')} all={pollsPath}>
       {list.map((q) => (
         <RunningRow
           key={q.id}
@@ -460,7 +460,6 @@ export function OverviewPage() {
   const summary = useSummary()
   const site = useSite()
   const pollsOn = useModuleEnabled('polls') === true
-  const questionnairesOn = useModuleEnabled('questionnaires') === true
   // Setup, backups and personal data settings are the system's: an operator gets none of these cards.
   const isAdmin = useIsAdmin()
   const s = summary.data
@@ -485,10 +484,10 @@ export function OverviewPage() {
       {isAdmin && <ConsentRenewals />}
       <NeedsAttention />
       <CommunityNow />
-      {(pollsOn || questionnairesOn) && (
+      {pollsOn && (
         <SimpleGrid cols={{ base: 1, lg: 2 }}>
-          {pollsOn && <OpenPolls />}
-          {questionnairesOn && <OpenQuestionnaires />}
+          <OpenPolls />
+          <OpenQuestionnaires />
         </SimpleGrid>
       )}
       <SimpleGrid cols={{ base: 1, lg: 2 }}>

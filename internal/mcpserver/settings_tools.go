@@ -15,7 +15,7 @@ var moduleAbout = map[string]string{
 	domain.FeedCode:      "Admins' announcements in the residents' cabinet; each post can also go to Telegram chats by label, and the site can show the latest posts.",
 	domain.PenaltiesCode: "Warnings, mutes, bans and message deletion in house chats, given by admins replying to a message; penalties end on time.",
 	domain.PagesCode:     "Simple text pages at /p/… (house chat rules, contacts, how-tos) in Markdown, with editions and history.",
-	domain.PollsCode:     "Residents vote in the bot and the cabinet; a flat can count as one vote; announcements and results in chats.",
+	domain.PollsCode:     "Resident polls of two kinds: simple (one question, a one-tap vote in the bot and the cabinet, a flat can count as one vote, announcements and results in chats) and advanced (a form with pages of questions, built with the questionnaire_* tools).",
 	domain.PropertyCode:  "Owners of every premise with shares, powers of attorney and scanned documents, each checked by an admin.",
 	domain.ProjectsCode:  "Common work (a clean-up day, cameras, repairs) with a team, stages, an optional collection and a public page.",
 }

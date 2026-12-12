@@ -73,7 +73,7 @@ type QFileRepo interface {
 
 // Upload stores a photo or PDF for a files question of one of the user's units, before the answer refers to it.
 func (s *QuestionnaireService) Upload(ctx context.Context, qid, userID int64, unit PollUnit, question string, in UploadFile) (QFile, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return QFile{}, err
 	}
 	if s.Store == nil {
@@ -139,7 +139,7 @@ func (s *QuestionnaireService) Upload(ctx context.Context, qid, userID int64, un
 
 // OpenFile opens a response's file for an admin, or for a user who answers for the file's unit.
 func (s *QuestionnaireService) OpenFile(ctx context.Context, qid int64, name string, user User) (QFile, io.ReadCloser, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return QFile{}, nil, err
 	}
 	if s.Store == nil || !strings.HasPrefix(name, "q") {
@@ -276,7 +276,7 @@ type MyQuestionnaire struct {
 // Mine returns the questionnaires a user answers: open ones (tab "open") or finished ones they answered
 // ("finished"), newest first.
 func (s *QuestionnaireService) Mine(ctx context.Context, userID int64, tab string) ([]MyQuestionnaire, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return nil, err
 	}
 	states := []QState{QOpen}

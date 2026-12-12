@@ -139,7 +139,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	// Most modules start off by default; the API tests want every one on.
 	// Vehicles and join requests stay off, as in a new community: their tests turn them on.
 	vehicles := &domain.VehicleService{R: r, Now: clock, Modules: modules}
-	modules.Defs = []domain.ModuleDef{on(feed.Def()), on(simplePages.Def()), on(penalties.Def()), on(polls.Def()), on(questionnaires.Def()), on(property.Def()), on(projects.Def()),
+	modules.Defs = []domain.ModuleDef{on(feed.Def()), on(simplePages.Def()), on(penalties.Def()), on(polls.Def()), on(property.Def()), on(projects.Def()),
 		vehicles.Def(), domain.JoinGuardDef()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {

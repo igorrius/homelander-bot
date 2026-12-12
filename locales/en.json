@@ -961,9 +961,9 @@
         "state": "Answer"
       },
       "note": {
-        "answersLater": "The answers are shown once the questionnaire closes.",
+        "answersLater": "The answers are shown once the poll closes.",
         "answersAdmins": "The answers are for admins only; this level shows who answered.",
-        "noTexts": "Text answers, phones, e-mails, photos and names are never in a report: download them on the questionnaire's Answers tab.",
+        "noTexts": "Text answers, phones, e-mails, photos and names are never in a report: download them on the poll's Answers tab.",
         "person": "Each resident answers for themself, so there is no grid of premises. A person counts in the entrance of the premises the answers are about.",
         "folded": "Entrances and houses with fewer than three in the audience are not shown on their own: they are together in “Other”, and left out when even together they are fewer than three."
       }
@@ -979,7 +979,7 @@
         "poll": "Open the poll",
         "project": "Open the project",
         "home": "My home in the cabinet",
-        "questionnaire": "Open the questionnaire"
+        "questionnaire": "Open the poll"
       }
     },
     "post": {
@@ -1038,9 +1038,9 @@
       "module_remove": "remove the module «{{.module}}»",
       "chat_leave": "leave the chat «{{.title}}»",
       "label_delete": "delete the label «{{.name}}» everywhere it is used",
-      "questionnaire_publish": "publish the questionnaire «{{.title}}» to {{.units}} who fill it in",
-      "questionnaire_close": "close the questionnaire «{{.title}}» now",
-      "questionnaire_cancel": "cancel the questionnaire «{{.title}}»"
+      "questionnaire_publish": "publish the poll «{{.title}}» to {{.units}} who answer it",
+      "questionnaire_close": "close the poll «{{.title}}» now",
+      "questionnaire_cancel": "cancel the poll «{{.title}}»"
     },
     "visibility": {
       "public": "everyone, including guests",
@@ -1061,18 +1061,18 @@
     "button": "📲 Join"
   },
   "questionnaires": {
-    "announce": "📋 New questionnaire: “{{.Title}}”",
-    "invite": "📋 Please fill in the questionnaire “{{.Title}}”.",
+    "announce": "📋 New poll: “{{.Title}}”",
+    "invite": "📋 Please answer the poll “{{.Title}}”.",
     "until": "Answers are taken until {{.Until}}.",
-    "fill": "📝 Fill in",
-    "reminder": "⏰ A reminder: you haven't filled in the questionnaire “{{.Title}}” yet.",
-    "reminderPremise": "⏰ A reminder: the questionnaire “{{.Title}}” hasn't been sent for your premises yet. Anyone living there can fill it in.",
-    "closed": "📋 The questionnaire “{{.Title}}” has ended. Responses sent: {{.Count}}. Thank you to everyone who answered!",
+    "fill": "📝 Answer",
+    "reminder": "⏰ A reminder: you haven't answered the poll “{{.Title}}” yet.",
+    "reminderPremise": "⏰ A reminder: no answers to the poll “{{.Title}}” have been sent for your premises yet. Anyone living there can answer.",
+    "closed": "📋 The poll “{{.Title}}” has ended. Responses sent: {{.Count}}. Thank you to everyone who answered!",
     "results": "Summary: {{.URL}}",
-    "cancelled": "📋 The questionnaire “{{.Title}}” was cancelled. Reason: {{.Reason}}",
-    "open": "📋 “{{.Title}}”\nOpen the questionnaire in your cabinet: the link works once and signs you in.",
-    "unavailable": "This questionnaire isn't available.",
-    "notYours": "The questionnaire “{{.Title}}” is for other residents, not you.",
+    "cancelled": "📋 The poll “{{.Title}}” was cancelled. Reason: {{.Reason}}",
+    "open": "📋 “{{.Title}}”\nOpen the poll in your cabinet: the link works once and signs you in.",
+    "unavailable": "This poll isn't available.",
+    "notYours": "The poll “{{.Title}}” is for other residents, not you.",
     "tooMany": "Too many links in a short time. Try again in a few minutes."
   }
 }

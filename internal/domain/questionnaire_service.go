@@ -12,9 +12,6 @@ import (
 	"unicode/utf8"
 )
 
-// QuestionnairesCode is the questionnaires module's code.
-const QuestionnairesCode = "questionnaires"
-
 // QuestionnaireTarget is the audit target of a questionnaire.
 func QuestionnaireTarget(id int64) string { return "questionnaire:" + strconv.FormatInt(id, 10) }
 
@@ -66,13 +63,6 @@ type QuestionnaireService struct {
 	Messengers Messengers
 	// Events hands questionnaire events to the modules (after the transaction); may be nil.
 	Events func(ctx context.Context, topic string, payload map[string]any)
-}
-
-// Def is the questionnaires module's registry entry.
-func (s *QuestionnaireService) Def() ModuleDef {
-	return ModuleDef{Code: QuestionnairesCode, NameKey: "modules.questionnaires.name",
-		DescriptionKey: "modules.questionnaires.description",
-		Nav:            []ModuleNav{{Key: "questionnaires", Path: "/my/questionnaires", LabelKey: "cabinet.nav.questionnaires", Icon: "form"}}}
 }
 
 func (s *QuestionnaireService) audit(ctx context.Context, a Actor, action string, id int64, details map[string]any) error {
@@ -262,7 +252,7 @@ func (s *QuestionnaireService) check(ctx context.Context, q *Questionnaire, publ
 
 // Create adds a draft: one response per premise, editable until closing, results for admins only.
 func (s *QuestionnaireService) Create(ctx context.Context, in QuestionnaireInput, a Actor) (Questionnaire, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return Questionnaire{}, err
 	}
 	now := s.Now()
@@ -289,7 +279,7 @@ var qOpenEditable = map[string]bool{"title": true, "description": true, "schema"
 // Update changes a questionnaire. A draft changes freely; an open one its texts, its end, the
 // editing and results switches and where announcements go: who answers and what was asked stays.
 func (s *QuestionnaireService) Update(ctx context.Context, id int64, in QuestionnaireInput, a Actor) (Questionnaire, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return Questionnaire{}, err
 	}
 	var q Questionnaire
@@ -391,7 +381,7 @@ func (s *QuestionnaireService) Cancel(ctx context.Context, id int64, reason stri
 
 func (s *QuestionnaireService) transition(ctx context.Context, id int64, a Actor,
 	do func(ctx context.Context, q *Questionnaire) (string, map[string]any, error)) error {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return err
 	}
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -422,7 +412,7 @@ func (s *QuestionnaireService) transition(ctx context.Context, id int64, a Actor
 
 // Delete removes a draft; a published questionnaire can only be closed or cancelled.
 func (s *QuestionnaireService) Delete(ctx context.Context, id int64, a Actor) error {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return err
 	}
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -459,7 +449,7 @@ func (s *QuestionnaireService) Duplicate(ctx context.Context, id int64, a Actor)
 
 // Get returns a questionnaire.
 func (s *QuestionnaireService) Get(ctx context.Context, id int64) (Questionnaire, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return Questionnaire{}, err
 	}
 	return s.R.Questionnaires.Get(ctx, id)
@@ -475,7 +465,7 @@ var QuestionnaireTabStates = map[string][]QState{
 
 // List returns the questionnaires of a tab (drafts, open, finished, "" = all), newest first.
 func (s *QuestionnaireService) List(ctx context.Context, tab string, limit, offset int) ([]Questionnaire, int, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return nil, 0, err
 	}
 	states, ok := QuestionnaireTabStates[tab]
@@ -625,7 +615,7 @@ type ResponseInput struct {
 // Respond saves a user's answers for one of their units. A submitted response changes only
 // while the questionnaire allows editing; a draft can always be saved again until closing.
 func (s *QuestionnaireService) Respond(ctx context.Context, qid, userID int64, in ResponseInput) (QResponse, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return QResponse{}, err
 	}
 	var (
@@ -745,7 +735,7 @@ func (s *QuestionnaireService) Stats(ctx context.Context, q Questionnaire) (QSta
 
 // Responses returns a questionnaire's responses (admins).
 func (s *QuestionnaireService) Responses(ctx context.Context, id int64) ([]QResponse, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return nil, err
 	}
 	return s.R.Questionnaires.Responses(ctx, id)
@@ -753,7 +743,7 @@ func (s *QuestionnaireService) Responses(ctx context.Context, id int64) ([]QResp
 
 // CloseDue closes the open questionnaires whose end has come and returns how many.
 func (s *QuestionnaireService) CloseDue(ctx context.Context) (int, error) {
-	if on, err := s.Modules.Enabled(ctx, QuestionnairesCode); err != nil || !on {
+	if on, err := s.Modules.Enabled(ctx, PollsCode); err != nil || !on {
 		return 0, err
 	}
 	due, err := s.R.Questionnaires.Due(ctx, s.Now())

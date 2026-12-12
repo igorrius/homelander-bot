@@ -5,9 +5,9 @@ import { i18n } from '../../../i18n'
 import uk from '../../../locales/uk.json'
 import { callsTo, mockApi } from '../../../test/api'
 import { residentRoutes } from '../../../test/fixtures'
-import { renderApp } from '../../../test/render'
+import { currentLocation, renderApp } from '../../../test/render'
 
-const module = { code: 'questionnaires', nav: [{ key: 'questionnaires', path: '/my/questionnaires', labelKey: 'cabinet.nav.questionnaires', icon: 'form' }] }
+const module = { code: 'polls', nav: [{ key: 'polls', path: '/my/polls', labelKey: 'cabinet.nav.polls', icon: 'poll' }] }
 
 const flat = (over: Partial<QUnit> = {}): QUnit => ({
   unit: 'p3', premiseId: 3, houseName: '1', number: '3', type: 'apartment', entranceNumber: 2, entranceName: '', floor: 1,
@@ -29,6 +29,7 @@ const routes = {
   'GET /modules': { body: [module] },
   'GET /questionnaires': { body: { items: [survey({ schema: undefined })] } },
   'GET /questionnaires/5': { body: survey() },
+  'GET /polls': { body: { items: [], total: 0 } },
 }
 
 describe('Cabinet questionnaires', () => {
@@ -39,8 +40,18 @@ describe('Cabinet questionnaires', () => {
   it('shows what waits on the home page and in the list', async () => {
     mockApi(routes)
     renderApp('/my')
-    expect(await screen.findByTestId('cabinet-questionnaires')).toBeInTheDocument()
+    // Residents see one "Polls" card for every kind of poll.
+    expect(await screen.findByTestId('cabinet-polls')).toBeInTheDocument()
+    expect(screen.getByText(uk.cabinet.polls.waiting)).toBeInTheDocument()
     expect(screen.getByText(uk.cabinet.questionnaires.yourTurn)).toBeInTheDocument()
+  })
+
+  it('lists an advanced poll among the polls, and the old address leads there', async () => {
+    mockApi(routes)
+    renderApp('/my/questionnaires')
+    await waitFor(() => expect(currentLocation()).toBe('/my/polls'))
+    expect(await screen.findByTestId('cabinet-questionnaire-5')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: uk.cabinet.polls.title })).toBeInTheDocument()
   })
 
   it('fills in the form for the flat, with its premise filled in', async () => {

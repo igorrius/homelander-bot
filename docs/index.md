@@ -40,8 +40,8 @@ features:
     title: Resident cabinet
     details: An installable web app (PWA) where residents see their home, the feed, rules and their own penalties, in the languages your community uses.
   - icon: 🗳️
-    title: Polls, questionnaires and projects
-    details: Polls with one vote per flat, turnout and results in the chats. Questionnaires with conditional questions, one answer per flat or per person. Projects with stages, an optional collection and expenses, run by a team, with a live status message in the chats and the whole thing from the bot.
+    title: Polls and projects
+    details: Polls with one vote per flat, turnout and results in the chats. Advanced polls with several questions and conditions, one answer per flat or per person, in the same Polls section. Projects with stages, an optional collection and expenses, run by a team, with a live status message in the chats and the whole thing from the bot.
   - icon: 🏢
     title: Premises register
     details: Houses, entrances and floors from a few rules, areas, owners with shares and documents an admin checks, and an export for an audit.

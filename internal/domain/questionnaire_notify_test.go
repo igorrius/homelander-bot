@@ -53,7 +53,7 @@ func TestQuestionnaireMessages(t *testing.T) {
 			t.Fatalf("button = %+v", it.Msg.Buttons)
 		}
 	}
-	if !strings.Contains(sent[0].Msg.Text, "New questionnaire") || !strings.Contains(sent[1].Msg.Text, "Please fill in") {
+	if !strings.Contains(sent[0].Msg.Text, "New poll") || !strings.Contains(sent[1].Msg.Text, "Please answer") {
 		t.Fatalf("texts = %q / %q", sent[0].Msg.Text, sent[1].Msg.Text)
 	}
 	if len(*events) != 1 || (*events)[0].topic != domain.QEventPublished {
@@ -125,10 +125,10 @@ func TestQuestionnaireAnnouncedPersonNotInvitedTwice(t *testing.T) {
 		}
 		per[*it.UserID] = append(per[*it.UserID], it.Msg.Text)
 	}
-	if got := per[a.ID]; len(got) != 1 || !strings.Contains(got[0], "New questionnaire") {
+	if got := per[a.ID]; len(got) != 1 || !strings.Contains(got[0], "New poll") {
 		t.Fatalf("labelled person got %q, want only the announcement", got)
 	}
-	if got := per[b.ID]; len(got) != 1 || !strings.Contains(got[0], "Please fill in") {
+	if got := per[b.ID]; len(got) != 1 || !strings.Contains(got[0], "Please answer") {
 		t.Fatalf("other person got %q, want the invitation", got)
 	}
 }
@@ -186,7 +186,7 @@ func TestQuestionnaireAnnounceOnly(t *testing.T) {
 		t.Fatal("announce only not saved")
 	}
 	sent := q.pending()[before:]
-	if len(sent) != 1 || sent[0].UserID != nil || !strings.Contains(sent[0].Msg.Text, "New questionnaire") {
+	if len(sent) != 1 || sent[0].UserID != nil || !strings.Contains(sent[0].Msg.Text, "New poll") {
 		t.Fatalf("published: %+v, want only the chat's announcement", sent)
 	}
 	q.clock.Advance(73 * time.Hour)

@@ -28,10 +28,10 @@ the system's own groups, which are folded until you open them:
 
 | Group | Items |
 |---|---|
-| **Overview** | What waits for you, the community at a glance, open polls and questionnaires, the registration link. |
+| **Overview** | What waits for you, the community at a glance, open polls, the registration link. |
 | **Residents** | **Applications**, **Users**, **Property** |
 | **Housing** | **Houses**, **Housing stock** |
-| **Communication** | **Chats**, **Feed**, **Polls**, **Questionnaires**, **Pages** |
+| **Communication** | **Chats**, **Feed**, **Polls**, **Pages** |
 | **Community affairs** | **Projects**, **Penalties**, **Vehicles** |
 | **Community** (folded) | **Site**, **Languages**, **Residency statuses**, **Notifications** |
 | **Modules and integrations** (folded) | **Modules**, **Agents' proposals**, **Service accounts**, **Data** |
@@ -111,8 +111,8 @@ least one house and one residency status.
 - **Community now**: **Active accounts**, people **Waiting for the bot** (approved but not linked
   to Telegram yet), **Houses**, **Apartments with residents** (from the housing stock) and
   **Confirmed ownership** (while Property is on), each linking to its list or report.
-- **Open polls** and **Open questionnaires** with their turnout and end date, while those modules
-  are on and something is open.
+- **Open polls** and **Open advanced polls** with their turnout and end date, while the Polls module
+  is on and something is open.
 - **Invite residents** with the registration link and a QR code, and the **Latest applications**.
 
 The page has no settings: what does not apply to the community is simply not shown.

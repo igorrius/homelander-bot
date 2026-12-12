@@ -303,7 +303,7 @@ func (s *seeder) run() (demoOutput, error) {
 	s.call("GET", "/api/v1/me", cookie, nil, &me)
 	s.call("PATCH", fmt.Sprintf("/api/v1/admin/users/%d", me.ID), cookie, map[string]any{"firstName": admin.first, "lastName": admin.last}, nil)
 	// The demo shows every built-in module; most of them start off in a new community.
-	for _, code := range []string{"polls", "questionnaires", "property", "projects"} {
+	for _, code := range []string{"polls", "property", "projects"} {
 		s.call("PUT", "/api/v1/admin/modules/"+code, cookie, map[string]any{"enabled": true}, nil)
 	}
 
@@ -587,6 +587,30 @@ func (s *seeder) polls(cookie string, people []demoPerson, owner, residents int6
 	open := create(map[string]any{"question": t.pollOpen, "description": t.pollOpenDescription, "statusIds": []int64{owner},
 		"labelIds": []int64{residents}, "endsAt": ends(5 * 24 * time.Hour)})
 	vote(open, []int{1, 2, 4, 5}, []int{0, 1, 0})
+
+	// An advanced poll (a questionnaire) next to the simple ones; it waits for the demo resident's answers.
+	sv := demoSurveys[t.lang]
+	var q struct {
+		ID int64 `json:"id"`
+	}
+	s.call("POST", "/api/v1/admin/questionnaires", cookie, map[string]any{"title": sv[0], "description": sv[1], "audience": "premise",
+		"statusIds": statuses, "labelIds": []int64{residents}, "resultsVisible": true, "allowEdit": true, "endsAt": ends(7 * 24 * time.Hour),
+		"schema": map[string]any{"pages": []any{map[string]any{"id": "p1", "questions": []any{
+			map[string]any{"id": "premise", "type": "premise"},
+			map[string]any{"id": "rating", "type": "scale", "title": sv[2], "required": true},
+			map[string]any{"id": "day", "type": "single", "title": sv[3], "options": []any{
+				map[string]any{"id": "sat", "text": sv[4]}, map[string]any{"id": "sun", "text": sv[5]}}},
+		}}}}}, &q)
+	s.call("POST", fmt.Sprintf("/api/v1/admin/questionnaires/%d/publish", q.ID), cookie, nil, nil)
+}
+
+// demoSurveys is the demo's advanced poll by language: title, introduction, a scale question and a choice question
+// with its two options.
+var demoSurveys = map[string][6]string{
+	"uk": {"Чистота в під'їздах", "Кілька питань про прибирання: відповідь від кожної квартири.",
+		"Як ви оцінюєте прибирання під'їзду?", "Коли зручніше прибирати двір разом?", "У суботу зранку", "У неділю вдень"},
+	"en": {"Clean entrances", "A few questions about the cleaning: one answer per apartment.",
+		"How do you rate the cleaning of your entrance?", "When is a joint yard clean-up best?", "Saturday morning", "Sunday afternoon"},
 }
 
 // page creates a simple page and publishes its first edition; it returns the page id.

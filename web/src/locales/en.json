@@ -124,7 +124,6 @@
       "penalties": "Penalties",
       "simplePages": "Pages",
       "polls": "Polls",
-      "questionnaires": "Questionnaires",
       "stock": "Housing stock",
       "property": "Property",
       "projects": "Projects",
@@ -583,7 +582,7 @@
       },
       "running": {
         "polls": "Open polls",
-        "questionnaires": "Open questionnaires",
+        "questionnaires": "Open advanced polls",
         "all": "All",
         "noEnd": "No end date"
       },
@@ -1443,7 +1442,7 @@
     },
     "polls": {
       "title": "Polls",
-      "description": "Residents vote: privately with the bot in Telegram and in the cabinet.",
+      "description": "Two kinds of resident polls: simple (one question, a one-tap vote in the bot and the cabinet) and advanced (several questions and pages, answered in the cabinet).",
       "newPoll": "New poll",
       "back": "Back to polls",
       "tabs": {
@@ -1469,7 +1468,7 @@
           "drafts": "No drafts",
           "finished": "No finished polls yet"
         },
-        "emptyHint": "Create one with New poll."
+        "emptyHint": "Create one with New poll and choose simple or advanced."
       },
       "form": {
         "titleNew": "New poll",
@@ -1582,18 +1581,19 @@
           "overview": "Overview",
           "report": "Report"
         }
+      },
+      "kind": {
+        "simple": "Simple",
+        "simpleHint": "One question: a one-tap vote in the bot, automatic results, a \"decision passed\" rule.",
+        "advanced": "Advanced",
+        "advancedHint": "Several questions and pages: photos, phone, conditions; answers in a table and Excel."
       }
     },
     "questionnaires": {
-      "title": "Questionnaires",
-      "description": "Forms that premises or residents fill in: damage surveys, meter readings, needs and opinions.",
-      "new": "New questionnaire",
-      "back": "Questionnaires",
+      "title": "Advanced poll",
+      "back": "Back to polls",
       "tabs": {
-        "open": "Open",
-        "drafts": "Drafts",
-        "finished": "Finished",
-        "form": "Form",
+        "form": "Questions & pages",
         "settings": "Who and when",
         "preview": "Preview",
         "results": "Answers",
@@ -1611,20 +1611,14 @@
         "labels": "People with labels"
       },
       "audienceHint": {
-        "premise": "Any resident of a premise fills it in for the premise; co-residents see and can complete the same response.",
+        "premise": "Any resident of a premise answers for the premise; co-residents see and can complete the same response.",
         "person": "Each resident answers for themselves.",
         "labels": "Only people who carry one of the chosen labels answer, each for themselves."
       },
       "list": {
         "created": "Created {{date}}",
         "ends": "Ends {{date}}",
-        "answered": "{{done}} of {{of}} answered",
-        "empty": {
-          "open": "No open questionnaires",
-          "drafts": "No drafts",
-          "finished": "No finished questionnaires"
-        },
-        "emptyHint": "Create a questionnaire: add pages and questions, choose who fills it in, then publish."
+        "answered": "{{done}} of {{of}} answered"
       },
       "stats": {
         "audience": "Should answer",
@@ -1634,7 +1628,7 @@
       "form": {
         "title": "Title",
         "description": "Introduction",
-        "descriptionHint": "Shown above the form: why you ask and what happens with the answers.",
+        "descriptionHint": "Shown above the questions: why you ask and what happens with the answers.",
         "who": "Who fills it in",
         "targetLabels": "Labels",
         "targetLabelsHint": "People who carry any of these labels.",
@@ -1651,38 +1645,39 @@
         "allowEdit": "Answers can be changed until closing",
         "allowEditHint": "Off: a sent response is final.",
         "endsAt": "Closes at",
-        "endsAtHint": "Optional. Without it the questionnaire stays open until you close it.",
-        "frozen": "The questionnaire is open: you can change texts, but not the questions, their order, options or conditions.",
-        "finished": "The questionnaire is finished; its form can no longer change. Duplicate it to reuse the form.",
-        "previewHint": "This is how residents see the form. Answers here are not saved.",
+        "endsAtHint": "Optional. Without it the poll stays open until you close it.",
+        "frozen": "The poll is open: you can change texts, but not the questions, their order, options or conditions.",
+        "finished": "The poll is finished; its questions can no longer change. Duplicate it to reuse them.",
+        "previewHint": "This is how residents see the poll. Answers here are not saved.",
         "previewPremise": "Apt 12 · Entrance 1 · Floor 3 (example)",
         "previewSubmit": "Finish preview",
-        "formErrors": "Some questions need fixing: see the Form tab.",
+        "formErrors": "Some questions need fixing: see the Questions & pages tab.",
         "delete": "Delete",
         "deleteConfirm": "Delete this draft?",
         "duplicate": "Duplicate",
-        "cancel": "Cancel questionnaire",
+        "cancel": "Cancel poll",
         "cancelReason": "Reason",
         "close": "Close now",
-        "closeConfirm": "Close the questionnaire? No more answers will be accepted.",
+        "closeConfirm": "Close the poll? No more answers will be accepted.",
         "saveDraft": "Save draft",
         "save": "Save",
         "publish": "Publish",
-        "publishConfirm": "Publish the questionnaire? After that only texts can change.",
+        "publishConfirm": "Publish the poll? After that only texts can change.",
         "cancelledBecause": "Cancelled: {{reason}}",
         "resultsVisible": "Show the summary to residents after closing",
         "resultsVisibleHint": "Those who were to answer see counts and percentages per option and averages. Texts, phones, photos and single responses stay with admins.",
         "announceOnly": "Announcement only, no personal invitations",
-        "announceOnlyHint": "Residents get no personal invitation from the bot and no automatic reminder: the questionnaire only appears as the announcement in the chats and labels above. The Remind button works as usual.",
+        "announceOnlyHint": "Residents get no personal invitation from the bot and no automatic reminder: the poll only appears as the announcement in the chats and labels above. The Remind button works as usual.",
         "remind": "Remind",
         "remindConfirm": "Send a reminder to everyone who hasn't answered yet (for premises: the people of premises without a response)? Reminders can go at most once in 12 hours.",
         "reminded": "Reminders sent: {{count}}",
         "announce": "Announce in",
-        "announceHint": "Chats and people with these labels get an announcement with a \"Fill in\" button and, when it ends, how many answered. Besides, the bot sends a personal invitation to everyone who is to answer."
+        "announceHint": "Chats and people with these labels get an announcement with an \"Answer\" button and, when it ends, how many answered. Besides, the bot sends a personal invitation to everyone who is to answer."
       },
       "report": {
         "closedHint": "The closed level is for admins: the answers to choice questions, the grid of premises and a row per premises with its state and time. Text answers, phones, photos and names are never in a report."
-      }
+      },
+      "new": "New advanced poll"
     },
     "stock": {
       "title": "Housing stock",
@@ -2352,7 +2347,7 @@
       "questionnaire": {
         "counts": "Questions: {{questions}}. Fill it in now: {{units}}. Answered: {{submitted}}.",
         "reason": "Reason residents will read: {{reason}}",
-        "publish": "It opens for answers: the announcement goes to its labels and everyone who has to answer gets an invitation from the bot. Check the form on its Preview tab first.",
+        "publish": "It opens for answers: the announcement goes to its labels and everyone who has to answer gets an invitation from the bot. Check the questions on its Preview tab first.",
         "close": "It stops taking answers now. Those in it are told; with the summary on, they can see it.",
         "cancel": "It stops taking answers now, and those in it are told it was cancelled, with the reason. The answers stay for admins."
       }
@@ -2958,7 +2953,7 @@
     "builtin": "A shipped language cannot be changed",
     "managed": "Kept automatically by residency status",
     "needs_messenger": "Admin rights need a linked messenger to sign in.",
-    "no_questions": "The form has no questions",
+    "no_questions": "The poll has no questions",
     "other_required": "Write your answer for \"Other\"",
     "too_soon": "Too soon: try again later",
     "too_many_vehicles": "10 cars at most",
@@ -3159,16 +3154,16 @@
         "vote_changed": "Vote changed in a poll"
       },
       "questionnaire": {
-        "created": "Questionnaire created",
-        "updated": "Questionnaire changed",
-        "published": "Questionnaire published",
-        "closed": "Questionnaire closed",
-        "cancelled": "Questionnaire cancelled",
-        "deleted": "Questionnaire deleted",
-        "answered": "Questionnaire answered",
-        "answer_changed": "Questionnaire answer changed",
-        "exported": "Questionnaire answers downloaded",
-        "reminded": "Questionnaire reminder sent"
+        "created": "Advanced poll created",
+        "updated": "Advanced poll changed",
+        "published": "Advanced poll published",
+        "closed": "Advanced poll closed",
+        "cancelled": "Advanced poll cancelled",
+        "deleted": "Advanced poll deleted",
+        "answered": "Poll answers sent",
+        "answer_changed": "Poll answer changed",
+        "exported": "Poll answers downloaded",
+        "reminded": "Poll reminder sent"
       },
       "premise": {
         "created": "Premise created",
@@ -3337,7 +3332,7 @@
     "scope": {
       "read": "Read data, pages and reports (always)",
       "data": "Change site data and upload images",
-      "pages": "Write drafts of site pages, text pages, news posts and questionnaires",
+      "pages": "Write drafts of site pages, text pages, news posts and advanced polls",
       "stock": "Set up houses, entrances and premises (deleting needs an admin's approval)",
       "settings": "Change the community's settings: the site's name and texts, residency statuses, modules and their settings, labels and chats (turning a module off, deleting a label or leaving a chat needs an admin's approval)",
       "modules": "Build modules: write, test and propose small programs that react to events and keep their own data (only an admin installs them)",
@@ -3365,7 +3360,6 @@
       "feed": "News",
       "polls": "Polls",
       "projects": "Projects",
-      "questionnaires": "Questionnaires",
       "vehicles": "My cars",
       "more": "More"
     },
@@ -3454,7 +3448,7 @@
     },
     "polls": {
       "title": "Polls",
-      "subtitle": "Votes of your community.",
+      "subtitle": "Polls of your community: vote and answer questions.",
       "tabs": {
         "open": "Open",
         "finished": "Finished"
@@ -3496,7 +3490,7 @@
       "cannotVote": "You cannot vote in this poll, but you can follow its turnout and results.",
       "byFlat": "How the apartments voted",
       "back": "Back to polls",
-      "waiting": "Waiting for your vote",
+      "waiting": "Polls waiting for you",
       "all": "All polls",
       "searchFlat": "Apartment number",
       "noFlat": "No apartment with this number voted.",
@@ -3598,34 +3592,22 @@
       "of": "of {{of}} · {{pct}}%"
     },
     "questionnaires": {
-      "title": "Questionnaires",
-      "subtitle": "Questionnaires for you or your premises.",
-      "tabs": {
-        "open": "Open",
-        "finished": "Finished"
-      },
-      "empty": {
-        "open": "No questionnaires for you right now.",
-        "finished": "No finished questionnaires with your answers yet."
-      },
-      "yourTurn": "Waiting for you",
+      "yourTurn": "Waiting for your answers",
       "done": "Done",
       "closedBadge": "Finished",
       "until": "Until {{date}}",
       "closed": "Finished {{date}}",
-      "waiting": "Questionnaires waiting for you",
-      "all": "All questionnaires",
-      "back": "All questionnaires",
+      "back": "Back to polls",
       "house": "building {{name}}",
       "floor": "floor {{n}}",
       "pickUnit": "Which premises you answer for",
-      "closedNotice": "This questionnaire is finished: answers are no longer taken.",
+      "closedNotice": "This poll is finished: answers are no longer taken.",
       "answered": "Answer sent {{date}}",
       "answeredBy": "(by {{name}})",
       "change": "Change the answer",
       "view": "View the answer",
-      "noEdit": "This questionnaire can't be changed once sent.",
-      "draftBy": "{{name}} has started this questionnaire for your premises. You can carry on.",
+      "noEdit": "Answers to this poll can't be changed once sent.",
+      "draftBy": "{{name}} has started answering this poll for your premises. You can carry on.",
       "saveDraft": "Save draft",
       "saved": "Draft saved",
       "sent": "Answer sent",
@@ -3655,11 +3637,7 @@
     },
     "polls": {
       "name": "Polls",
-      "description": "Residents vote in the bot and the cabinet: only the people you choose vote, a flat can count as one vote, the chat gets a pinned announcement with the turnout, and the results at the end."
-    },
-    "questionnaires": {
-      "name": "Questionnaires",
-      "description": "Custom forms that premises or residents fill in: a form builder with pages, many question types and conditions; one response per premise, per resident or per labelled person; results for admins."
+      "description": "Resident polls in the bot and the cabinet. Simple: one question, a one-tap vote, an apartment can count as one vote, an announcement with turnout pinned in the chat, results and a \"decision passed\" rule at the end. Advanced: several questions and pages (photos, phone, conditions), one response per premise, resident or labelled person, answers in a table for admins."
     },
     "property": {
       "name": "Property",
@@ -4254,7 +4232,7 @@
       "not_answered": "is empty"
     },
     "fill": {
-      "empty": "This questionnaire has no questions yet.",
+      "empty": "This poll has no questions yet.",
       "pageOf": "Page {{n}} of {{total}}",
       "back": "Back",
       "next": "Next",
@@ -4317,7 +4295,7 @@
       "responses": "Responses ({{count}})",
       "answeredOf": "{{answered}} of {{shown}} who were shown the question answered",
       "numbers": "Average {{avg}} · from {{min}} to {{max}}",
-      "noQuestions": "The questionnaire has no questions to sum up.",
+      "noQuestions": "The poll has no questions to sum up.",
       "photosZip": "Photos (ZIP)",
       "allStates": "All states",
       "allEntrances": "All entrances",

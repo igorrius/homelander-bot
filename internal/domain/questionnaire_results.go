@@ -119,7 +119,7 @@ func (pi *premiseInfo) fill(ctx context.Context, id int64, r *QResultRow) error 
 
 // Results returns a questionnaire's rows (every unit of the audience and every response) and its summary (admins).
 func (s *QuestionnaireService) Results(ctx context.Context, id int64) (QResults, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return QResults{}, err
 	}
 	q, err := s.R.Questionnaires.Get(ctx, id)
@@ -319,7 +319,7 @@ func PublicSummary(in []QQuestionSummary) []QQuestionSummary {
 // Summary is a questionnaire's summary for a resident who answers it: only when it shows results, once it is
 // closed (results while it runs would steer the answers).
 func (s *QuestionnaireService) Summary(ctx context.Context, id, userID int64) ([]QQuestionSummary, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return nil, err
 	}
 	q, err := s.R.Questionnaires.Get(ctx, id)

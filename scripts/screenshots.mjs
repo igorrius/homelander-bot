@@ -88,6 +88,13 @@ async function submitForm(page) {
   await page.waitForTimeout(400)
 }
 
+/** Opens New poll in the polls section: the two kinds to choose from. */
+async function openNewPoll(page) {
+  await page.getByRole('button', { name: /Нове опитування|New poll/ }).click()
+  await page.getByRole('menu').waitFor()
+  await page.waitForTimeout(300)
+}
+
 // who: guest, admin or resident. full: the whole page, not just the first screen. act: what to do
 // on the page before the picture (open a popover, type a search).
 const only = process.env.ONLY?.split(',')
@@ -100,6 +107,7 @@ const allShots = [
   { name: 'admin-chats', path: '/admin/chats', who: 'admin', size: desktop },
   { name: 'admin-feed', path: '/admin/modules/feed', who: 'admin', size: desktop },
   { name: 'admin-penalties', path: '/admin/modules/penalties', who: 'admin', size: desktop },
+  { name: 'admin-polls', path: '/admin/modules/polls', who: 'admin', size: desktop, act: openNewPoll },
   { name: 'admin-poll', path: '/admin/modules/polls/2', who: 'admin', size: desktop },
   // The Report tab of the finished open-vote poll (reports step 1), and the report's card itself (one picture per
   // language, the same in both themes: it is what goes to chats).
@@ -245,6 +253,7 @@ const allShots = [
       await page.waitForTimeout(300)
     } },
   { name: 'admin-vehicles', path: '/admin/modules/vehicles', who: 'admin', size: desktop },
+  { name: 'cabinet-polls', path: '/my/polls', who: 'resident', size: phone },
   { name: 'cabinet-poll', path: '/my/polls/2', who: 'resident', size: phone },
   { name: 'cabinet-property', path: '/my', who: 'resident', size: phone, act: storageRoom },
   { name: 'cabinet-submit', path: '/my', who: 'resident', size: phone, act: submitForm },

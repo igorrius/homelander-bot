@@ -55,7 +55,14 @@ link to their project.
 
 ## Polls {#polls}
 
-**Polls** has the open and finished votes of the community.
+**Polls** has the open and finished polls of the community. A poll is either a single question you
+vote on, or several questions you answer, maybe over a few pages; both are in the same list, and the
+cabinet home shows the ones still waiting for you.
+
+![Both kinds of poll in one list](/screenshots/en/cabinet-polls-light.webp){.shot .phone .light-only}
+![Both kinds of poll in one list](/screenshots/en/cabinet-polls-dark.webp){.shot .phone .dark-only}
+
+### Voting on one question {#voting}
 
 - Open a poll, pick your answer and press **Vote**. You can vote in the bot as well: it sends you a
   ballot with a button for each answer, and `/polls` lists the open ones.
@@ -67,21 +74,20 @@ link to their project.
 
 You see every poll of the community, also those you cannot vote in.
 
-## Questionnaires {#questionnaires}
+### Answering several questions {#questionnaires}
 
-**Questionnaires** has the forms the community asks you to fill in, for example a survey of damage
-after an emergency. The cabinet home shows the ones still waiting for your answers.
+Some polls ask several questions, for example a survey of damage after an emergency.
 
-- A questionnaire for premises is answered once per premises: anyone living there can fill it in,
+- A poll for premises is answered once per premises: anyone living there can fill it in,
   and everyone of the premises sees the same answers. If you live in several premises, pick the one
-  you answer for at the top. A questionnaire for people is answered by each of you separately.
+  you answer for at the top. A poll for people is answered by each of you separately.
 - Go through the pages with **Next**. **Save draft** keeps what you entered so you, or someone of
   your premises, can finish later; **Send** sends the answers.
 - Photos and PDFs (JPEG, PNG or WebP, up to 10 MB each) are added with **Add photos or PDF**. Only
   you, the people of your premises and the community's admins can open them.
-- After sending, **Change the answer** works until the questionnaire closes, if the questionnaire
+- After sending, **Change the answer** works until the poll closes, if the poll
   allows changes.
-- When a finished questionnaire shows its summary, it is above the form: counts, percentages and
+- When a finished poll shows its summary, it is above the form: counts, percentages and
   averages, never other people's texts, phones or photos.
 
 ## Projects {#projects}

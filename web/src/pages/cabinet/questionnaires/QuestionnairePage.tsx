@@ -227,7 +227,7 @@ export function QuestionnairePage() {
   const unit = data.units.find((u) => u.unit === picked) ?? data.units[0]
   return (
     <Stack gap="lg">
-      <BackLink to="/my/questionnaires">{t('cabinet.questionnaires.back')}</BackLink>
+      <BackLink to="/my/polls">{t('cabinet.questionnaires.back')}</BackLink>
       <Stack gap={4}>
         <Title order={1} size="h2">{data.title}</Title>
         {data.description && <Text style={{ whiteSpace: 'pre-wrap' }}>{data.description}</Text>}

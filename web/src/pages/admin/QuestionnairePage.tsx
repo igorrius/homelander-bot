@@ -27,7 +27,7 @@ import { errorText, fieldErrors, useApiErrors } from '../../lib/errors'
 import { entranceLabel } from '../../lib/premises'
 import { phoneAnswers } from '../../lib/questionnaire'
 import { ModuleGate } from './ModuleOff'
-import { QuestionnaireStateBadge, questionnairesPath } from './QuestionnairesAdminPage'
+import { pollsPath, QuestionnaireStateBadge, questionnairesPath } from './QuestionnairesAdminPage'
 
 const audiences: QAudience[] = ['premise', 'person', 'labels']
 const emptySchema: QSchema = { pages: [{ id: 'p1', title: '', questions: [] }] }
@@ -220,7 +220,7 @@ function Editor({ q }: { q?: AdminQuestionnaire }) {
         <Group gap="sm">
           {q && draft && (
             <ConfirmButton color="red" variant="subtle" leftSection={<IconTrash size={16} />} disabled={busy}
-              message={t('admin.questionnaires.form.deleteConfirm')} onConfirm={() => del.mutate(q.id, { onSuccess: () => navigate(`${questionnairesPath}?tab=drafts`) })}>
+              message={t('admin.questionnaires.form.deleteConfirm')} onConfirm={() => del.mutate(q.id, { onSuccess: () => navigate(`${pollsPath}?tab=drafts`) })}>
               {t('admin.questionnaires.form.delete')}
             </ConfirmButton>
           )}
@@ -317,8 +317,8 @@ export function QuestionnairePage() {
   const n = id === undefined ? null : Number(id)
   return (
     <Stack>
-      <BackLink to={questionnairesPath}>{t('admin.questionnaires.back')}</BackLink>
-      <ModuleGate code="questionnaires">
+      <BackLink to={pollsPath}>{t('admin.questionnaires.back')}</BackLink>
+      <ModuleGate code="polls">
         {n === null ? (
           <Stack>
             <PageHeader icon={IconClipboardList} title={t('admin.questionnaires.new')} />

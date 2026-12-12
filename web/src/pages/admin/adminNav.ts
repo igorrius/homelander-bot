@@ -1,4 +1,4 @@
-import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconClipboardList, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconTags, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
+import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconTags, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
 import type { Summary } from '../../api/types'
 
 /** A summary counter shown as a badge next to an item. */
@@ -57,8 +57,7 @@ export const workGroups: AdminNavGroup[] = [
     items: [
       { to: '/admin/chats', icon: IconMessages, label: 'admin.nav.chats', badge: 'newChats' },
       { to: '/admin/modules/feed', icon: IconNews, label: 'admin.nav.feed', module: 'feed' },
-      { to: '/admin/modules/polls', icon: IconChartBar, label: 'admin.nav.polls', module: 'polls' },
-      { to: '/admin/modules/questionnaires', icon: IconClipboardList, label: 'admin.nav.questionnaires', module: 'questionnaires' },
+      { to: '/admin/modules/polls', icon: IconChartBar, label: 'admin.nav.polls', module: 'polls', also: '/admin/modules/questionnaires' },
       { to: '/admin/modules/pages', icon: IconFileText, label: 'admin.nav.simplePages', module: 'pages' },
     ],
   },

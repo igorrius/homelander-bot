@@ -9,7 +9,7 @@ import (
 
 func TestMCPQuestionnaires(t *testing.T) {
 	e := newEnvWith(t, func(e *env) {
-		e.deps.Modules.Defs = append(e.deps.Modules.Defs, on(e.deps.Questionnaires.Def()))
+		e.deps.Modules.Defs = append(e.deps.Modules.Defs, domain.ModuleDef{Code: domain.PollsCode, DefaultEnabled: true})
 	})
 	if err := e.deps.Modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
