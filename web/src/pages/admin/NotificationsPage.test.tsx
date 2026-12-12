@@ -11,6 +11,7 @@ const defaults: Record<string, Route> = {
   applications: { to: 'off', labelIds: [] },
   consent: { to: 'admins', labelIds: [] },
   modules: { to: 'admins', labelIds: [] },
+  erasure: { to: 'admins', labelIds: [] },
 }
 
 const routes = (over: Record<string, Route> = {}) => ({
@@ -32,7 +33,7 @@ describe('NotificationsPage', () => {
   it('shows every kind of notice with its saved route', async () => {
     mockApi(routes())
     renderApp('/admin/notifications')
-    for (const k of ['applications', 'consent', 'modules'] as const) {
+    for (const k of ['applications', 'consent', 'modules', 'erasure'] as const) {
       expect(await screen.findByText(uk.admin.notifications.kinds[k].title)).toBeInTheDocument()
     }
     expect(option('applications', 'off')).toBeChecked()

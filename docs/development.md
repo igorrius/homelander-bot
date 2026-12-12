@@ -161,8 +161,13 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   the payload has the Homelander user id, never a messenger id; the request is kept in `chat_join_requests` until the person joins or a module decides it, and `OnCoreEvent(user.activated)` delivers it again with `again: true`, #389) and calls `chat.approve` / `chat.decline` / `chat.invite`
   through `ModuleRuntime.Admitters` (`domain.ChatAdmitter`, the Telegram `Bot`); `chat.invite` makes a one-person
   link for 7 days and queues the core's own private message with it; `UserService` and `AuthService` publish the core
-  events `user.activated` and, after an admin changes a person's residencies, `user.premises_changed` (#336) through
+  events `user.activated`, after an admin changes a person's residencies `user.premises_changed` (#336) and, when
+  an account is disabled, marked moved out or erased (`UserService.MoveOut`, `Erase`, #394), `user.deactivated` through
   `OnCoreEvent` (with `storage.AfterCommitCtx`: a hook that writes must not use the spent transaction's ctx);
+  `chat.remove` (manifest `members.remove`, #394) takes a non-staff person out of a group through the admitter when it
+  is also a `domain.ChatRemover` (Telegram `Bot.Kick`: a ban lifted at once), audited `module.member_removed`; an
+  erased person's channels stay `ErasedAccountGrace` (24 h) so it still finds them, then `PrivacyService.Sweep`
+  deletes them (`Channels.DeleteOfErasedBefore`);
   `msg.tag_members(chat, message, templates, opts)` and `msg.tag_user(chat, user, templates, opts)` (manifest `messages.tag`, #329, #336)
   (`tag_members` takes whom to tag from the queued event's `Private` column (`groupEventPrivate`: the author with the `sender_tag`
   the message showed, or the members who joined), which `OnGroupEvent` fills only for modules with that permission and

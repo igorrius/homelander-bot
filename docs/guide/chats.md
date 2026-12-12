@@ -151,6 +151,7 @@ accepted chat, topic and person with the bot carrying any of the chosen labels).
 | **New applications** | someone applies; the name, house, apartment and status, never the phone number | nobody |
 | **Withdrawn consents** | someone withdraws a consent the community can't serve them without (membership and the other non-optional ones), or it expires; what happens to the data, and a link to the person's **Consents** tab | every admin |
 | **Module problems** | a module was paused after errors, or one of its actions keeps failing | every admin |
+| **Data erase requests** | someone asked in their cabinet to have their data erased; a link to the person's card ([when someone moves out](people.md#moved-out)) | every admin |
 
 The page warns when the chosen labels reach no accepted chat or person. Deleting a label takes it
 out of these settings; a kind left without labels goes to nobody. Notices that someone got admin,

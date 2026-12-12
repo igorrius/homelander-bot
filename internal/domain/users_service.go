@@ -204,6 +204,9 @@ type UserService struct {
 	Privacy *PrivacyService
 	// Events hands core events (user.activated) to the modules once the transaction is done; may be nil.
 	Events func(ctx context.Context, topic string, payload map[string]any)
+	// CloseOwnerships ends a person's current ownership records on a day (the property module's
+	// PropertyService.CloseOwnershipsOf); nil when there is no register.
+	CloseOwnerships func(ctx context.Context, userID int64, day string, a Actor) (int, error)
 }
 
 // userActivated tells the modules, once the transaction is done, that u became an active user the bot can reach.
@@ -939,25 +942,18 @@ func (s *UserService) Disable(ctx context.Context, id int64, actor Actor) error 
 		if u.Status == StatusDisabled {
 			return nil
 		}
-		if u.Source == SourceBootstrap {
-			return ErrFirstAdmin
-		}
-		if last, err := s.isLastActiveAdmin(ctx, u); err != nil {
+		was := u
+		if err := s.closeAccount(ctx, &u, actor, ActUserDisabled); err != nil {
 			return err
-		} else if last {
-			return ErrLastAdmin
 		}
-		u.Status = StatusDisabled
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return err
 		}
-		if err := s.R.Sessions.DeleteByUser(ctx, u.ID); err != nil {
+		if err := s.audit(ctx, actor, ActUserDisabled, UserTarget(id), nil); err != nil {
 			return err
 		}
-		if err := revokeUserGrants(ctx, s.R, s.Now(), u.ID, actor, ActUserDisabled); err != nil {
-			return err
-		}
-		return s.audit(ctx, actor, ActUserDisabled, UserTarget(id), nil)
+		s.deactivated(ctx, was, DeactivatedDisabled)
+		return nil
 	})
 }
 
@@ -971,7 +967,7 @@ func (s *UserService) Enable(ctx context.Context, id int64, actor Actor) error {
 		if err := s.guardStaff(ctx, actor, u); err != nil {
 			return err
 		}
-		if u.Status != StatusDisabled {
+		if u.Status != StatusDisabled || u.ErasedAt != nil {
 			return ErrConflict
 		}
 		chans, err := s.R.Channels.ListByUser(ctx, u.ID)

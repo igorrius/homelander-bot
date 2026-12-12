@@ -128,6 +128,28 @@ QR code is for print; in a chat people tap the button. Each sending is in the **
 | **Rejected** | The application was not approved. Sharing the phone with the bot again offers a new application. |
 | **Disabled** | Signed out and cannot sign in until enabled again. |
 
+### When someone moves out {#moved-out}
+
+Nothing is deleted outright, so votes, contributions and the audit log keep adding up. On the person's card:
+
+- **Moved out** closes the account (as **Disable** does), takes the person off all their premises and stops counting
+  them as a resident. Tick **Also end their ownership records** and give the new owner's first day to end their
+  current ownership records too (when the Property register is on). Admins and operators.
+- **Erase data** takes the person's data out: name, phone, premises, labels, cars, document scans, the values of
+  fields about them, personal tokens and connected agents; their contributions stay without their name. The account
+  stays as an empty record **#id** for the history, and their ownership records stay in the register, no longer
+  linked to the account. It cannot be undone. Admins only, and never on an admin's or operator's account: take the
+  role away first.
+
+A person can ask for it themselves under **My data and consents → Delete my data** in the cabinet. The admins hear
+about it in the bot (Settings → Notifications → **Data erase requests**), the **Overview** lists the requests, and the
+card shows **Erase data** and **Decline**. Declining tells the person in the bot to talk to the admins.
+
+Leaving the Telegram groups is a module's decision: the system tells the modules (`bus:user.deactivated`, with the
+reason `moved_out`, `disabled` or `erased`), and a module with `members.remove` takes the person out with
+`chat.remove` (see [Build a module](build-a-module.md)). The Telegram account of an erased person is kept for a day
+for that, then deleted.
+
 ## Users
 
 **Users** lists everyone, with a tab per status, a search by name, phone or premise number, and filters
@@ -141,7 +163,7 @@ starts as Awaiting activation, and the card shows a bot link to send the person.
 
 | Tab | What is there |
 |---|---|
-| **Details** | Name, phone and the **Language of bot messages**. **Resident**, **Role in the admin panel** (No role, Operator, Admin) and **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**. **Labels**: messages sent to these labels reach this person in the bot. |
+| **Details** | Name, phone and the **Language of bot messages**. **Resident**, **Role in the admin panel** (No role, Operator, Admin) and **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**, **Moved out** and **Erase data** ([when someone moves out](#moved-out)). **Labels**: messages sent to these labels reach this person in the bot. |
 | **Premises** | **Add premise** (found by its number, any type; and the residency status), change or remove. A premise links to its card. |
 | **Messengers** | The linked Telegram account and **Unlink** (the person goes back to Awaiting activation). **Connected agents** with their [permissions](../mcp.md#permissions) and **Revoke**, and how to connect an AI agent. |
 | **History** | The person's recent actions from the audit log. |

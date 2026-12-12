@@ -36,22 +36,25 @@ func houseRef(id int64) *int64 {
 }
 
 type userDTO struct {
-	ID          int64          `json:"id"`
-	Phone       string         `json:"phone"`
-	FirstName   string         `json:"firstName"`
-	LastName    string         `json:"lastName"`
-	Locale      string         `json:"locale"`
-	IsResident  bool           `json:"isResident"`
-	IsAdmin     bool           `json:"isAdmin"`
-	IsOperator  bool           `json:"isOperator"`
-	IsMCP       *bool          `json:"isMcp,omitempty"`
-	Status      string         `json:"status,omitempty"`
-	Source      string         `json:"source,omitempty"`
-	HasTelegram *bool          `json:"hasTelegram,omitempty"`
-	CreatedAt   *time.Time     `json:"createdAt,omitempty"`
-	ApprovedAt  *time.Time     `json:"approvedAt,omitempty"`
-	ActivatedAt *time.Time     `json:"activatedAt,omitempty"`
-	Residencies []residencyDTO `json:"residencies"`
+	ID          int64      `json:"id"`
+	Phone       string     `json:"phone"`
+	FirstName   string     `json:"firstName"`
+	LastName    string     `json:"lastName"`
+	Locale      string     `json:"locale"`
+	IsResident  bool       `json:"isResident"`
+	IsAdmin     bool       `json:"isAdmin"`
+	IsOperator  bool       `json:"isOperator"`
+	IsMCP       *bool      `json:"isMcp,omitempty"`
+	Status      string     `json:"status,omitempty"`
+	Source      string     `json:"source,omitempty"`
+	HasTelegram *bool      `json:"hasTelegram,omitempty"`
+	CreatedAt   *time.Time `json:"createdAt,omitempty"`
+	ApprovedAt  *time.Time `json:"approvedAt,omitempty"`
+	ActivatedAt *time.Time `json:"activatedAt,omitempty"`
+	// EraseRequestedAt: the person asked to have their data erased (#394); ErasedAt: it was (admin cards only).
+	EraseRequestedAt *time.Time     `json:"eraseRequestedAt,omitempty"`
+	ErasedAt         *time.Time     `json:"erasedAt,omitempty"`
+	Residencies      []residencyDTO `json:"residencies"`
 	// ListHint is what the resident list says of a pending application: "auto" or "differs" (lists only).
 	ListHint string `json:"listHint,omitempty"`
 }
@@ -219,5 +222,6 @@ func (n *namer) toAdminUser(u domain.User, rs []domain.Residency, hasTelegram bo
 	d.Status, d.Source, d.HasTelegram = string(u.Status), string(u.Source), &hasTelegram
 	d.IsMCP = &u.IsMCP
 	d.CreatedAt, d.ApprovedAt, d.ActivatedAt = &u.CreatedAt, u.ApprovedAt, u.ActivatedAt
+	d.EraseRequestedAt, d.ErasedAt = u.EraseRequestedAt, u.ErasedAt
 	return d
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -15,7 +16,7 @@ type Users struct{ DB DB }
 var _ domain.UserRepo = Users{}
 
 const userColumns = `id, phone, first_name, last_name, locale, is_resident, is_admin, is_mcp, status, source,
-	approved_by, approved_at, activated_at, created_at, updated_at, is_operator`
+	approved_by, approved_at, activated_at, created_at, updated_at, is_operator, erase_requested_at, erased_at`
 
 func searchText(u *domain.User) string {
 	digits := strings.Map(func(r rune) rune {
@@ -32,11 +33,12 @@ func (r Users) Create(ctx context.Context, u *domain.User) error {
 	t := now()
 	u.CreatedAt, u.UpdatedAt = t, t
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO users (phone, first_name, last_name, locale, is_resident,
-		is_admin, is_mcp, status, source, approved_by, approved_at, activated_at, created_at, updated_at, search_text, is_operator)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		is_admin, is_mcp, status, source, approved_by, approved_at, activated_at, created_at, updated_at, search_text, is_operator,
+		erase_requested_at, erased_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsResident), boolInt(u.IsAdmin), boolInt(u.IsMCP), u.Status, u.Source,
 		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(t), fmtTime(t), searchText(u),
-		boolInt(u.IsOperator))
+		boolInt(u.IsOperator), fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -49,10 +51,10 @@ func (r Users) Update(ctx context.Context, u *domain.User) error {
 	u.UpdatedAt = now()
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE users SET phone = ?, first_name = ?, last_name = ?, locale = ?,
 		is_resident = ?, is_admin = ?, is_mcp = ?, status = ?, source = ?, approved_by = ?, approved_at = ?, activated_at = ?,
-		updated_at = ?, search_text = ?, is_operator = ? WHERE id = ?`,
+		updated_at = ?, search_text = ?, is_operator = ?, erase_requested_at = ?, erased_at = ? WHERE id = ?`,
 		u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsResident), boolInt(u.IsAdmin), boolInt(u.IsMCP), u.Status, u.Source,
 		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(u.UpdatedAt), searchText(u),
-		boolInt(u.IsOperator), u.ID)
+		boolInt(u.IsOperator), fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), u.ID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -72,12 +74,13 @@ type userRow struct {
 	approvedBy            sql.NullInt64
 	approvedAt, activated sql.NullString
 	createdAt, updatedAt  string
+	eraseAsked, erased    sql.NullString
 }
 
 func (r *userRow) dest() []any {
 	u := r.u
 	return []any{&u.ID, &u.Phone, &u.FirstName, &u.LastName, &u.Locale, &r.resident, &r.admin, &r.mcp, &u.Status, &u.Source,
-		&r.approvedBy, &r.approvedAt, &r.activated, &r.createdAt, &r.updatedAt, &r.operator}
+		&r.approvedBy, &r.approvedAt, &r.activated, &r.createdAt, &r.updatedAt, &r.operator, &r.eraseAsked, &r.erased}
 }
 
 func (r *userRow) finish() {
@@ -87,6 +90,7 @@ func (r *userRow) finish() {
 	u.ApprovedBy = intPtr(r.approvedBy)
 	u.ApprovedAt, u.ActivatedAt = parseTimePtr(r.approvedAt), parseTimePtr(r.activated)
 	u.CreatedAt, u.UpdatedAt = parseTime(r.createdAt), parseTime(r.updatedAt)
+	u.EraseRequestedAt, u.ErasedAt = parseTimePtr(r.eraseAsked), parseTimePtr(r.erased)
 }
 
 func scanUser(s scanner) (domain.User, error) {
@@ -163,6 +167,9 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 	if f.IsResident != nil {
 		where = append(where, `is_resident = ?`)
 		args = append(args, boolInt(*f.IsResident))
+	}
+	if f.EraseRequested {
+		where = append(where, `erase_requested_at IS NOT NULL AND erased_at IS NULL`)
 	}
 	cond := strings.Join(where, " AND ")
 	q := r.DB.Q(ctx)
@@ -262,6 +269,18 @@ func (r Channels) ListByUser(ctx context.Context, userID int64) ([]domain.Channe
 // GetByExternal finds a channel by messenger type and external id.
 func (r Channels) GetByExternal(ctx context.Context, typ, externalID string) (domain.Channel, error) {
 	return scanChannel(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+channelColumns+` FROM channels WHERE type = ? AND external_id = ?`, typ, externalID))
+}
+
+// DeleteOfErasedBefore removes the messenger accounts of the people erased before t (#394): they were kept for a
+// while so modules could still take the person out of groups. It returns how many went.
+func (r Channels) DeleteOfErasedBefore(ctx context.Context, t time.Time) (int, error) {
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM channels WHERE user_id IN
+		(SELECT id FROM users WHERE erased_at IS NOT NULL AND erased_at < ?)`, fmtTime(t))
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
 }
 
 // Delete removes a channel.

@@ -23,9 +23,10 @@ var operatorReads = []string{
 }
 
 // adminOnly are routes inside operator areas that stay with admins: MCP access,
-// deleting a project, section settings and bulk exports of personal data.
+// erasing a person's data, deleting a project, section settings and bulk exports of personal data.
 var adminOnly = []string{
 	"/users/{id}/mcp-grants",
+	"/users/{id}/erase", // erasing a person's data (#394), and turning their request down
 	"PUT /api/v1/admin/penalties/settings",
 	"PUT /api/v1/admin/projects/settings",
 	"PUT /api/v1/admin/vehicles/settings",

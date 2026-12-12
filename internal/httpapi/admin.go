@@ -37,6 +37,10 @@ func RegisterAdmin(s *Server, api API) {
 		"POST /api/v1/admin/users/{id}/disable":                h.userAction(api.Users.Disable),
 		"POST /api/v1/admin/users/{id}/enable":                 h.userAction(api.Users.Enable),
 		"POST /api/v1/admin/users/{id}/activate":               h.userAction(api.Users.ActivateManually),
+		"POST /api/v1/admin/users/{id}/move-out":               h.moveOut,
+		"POST /api/v1/admin/users/{id}/erase":                  h.userAction(api.Users.Erase),
+		"POST /api/v1/admin/users/{id}/erase/decline":          h.userAction(api.Users.DeclineErase),
+		"GET /api/v1/admin/users/erase-requests":               h.eraseRequests,
 		"DELETE /api/v1/admin/users/{id}/channels/{channelId}": h.unlink,
 		"DELETE /api/v1/admin/users/{id}/mcp-grants/{grantId}": h.revokeGrant,
 		"PATCH /api/v1/admin/users/{id}/mcp-grants/{grantId}":  h.setGrantScopes,
@@ -540,6 +544,50 @@ func (h handlerCtx) userAction(fn func(context.Context, int64, domain.Actor) err
 		}
 		h.writeCard(w, r, id, http.StatusOK)
 	}
+}
+
+// moveOut marks a person as moved out (#394), ending their ownership records on ownershipEnd when given.
+func (h handlerCtx) moveOut(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		OwnershipEnd string `json:"ownershipEnd"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.api.Users.MoveOut(r.Context(), id, domain.MoveOutInput{OwnershipEnd: in.OwnershipEnd}, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeCard(w, r, id, http.StatusOK)
+}
+
+// eraseRequests lists the people who asked to have their data erased (#394), oldest first.
+func (h handlerCtx) eraseRequests(w http.ResponseWriter, r *http.Request) {
+	us, err := h.api.Users.EraseRequests(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	type item struct {
+		ID          int64     `json:"id"`
+		Name        string    `json:"name"`
+		RequestedAt time.Time `json:"requestedAt"`
+	}
+	out := make([]item, 0, len(us))
+	for _, u := range us {
+		name := strings.TrimSpace(u.FirstName + " " + u.LastName)
+		if name == "" {
+			name = u.Phone
+		}
+		out = append(out, item{u.ID, name, *u.EraseRequestedAt})
+	}
+	WriteJSON(w, http.StatusOK, out)
 }
 
 func (h handlerCtx) unlink(w http.ResponseWriter, r *http.Request) {

@@ -19,7 +19,13 @@ export type MyConsent = {
   html: string
 }
 
-export type MyConsents = { consents: MyConsent[]; history: ConsentEvent[]; policyUrl: string }
+export type MyConsents = {
+  consents: MyConsent[]
+  history: ConsentEvent[]
+  policyUrl: string
+  /** When the person asked to have their data erased; null when they have not (or the admins decided). */
+  eraseRequestedAt?: string | null
+}
 
 export const qkc = {
   all: ['me', 'consents'] as const,
@@ -62,6 +68,15 @@ export function useWithdrawConsent() {
   const qc = useQueryClient()
   return useMutation<unknown, ApiError, string>({
     mutationFn: (purpose) => api(`/me/consents/${encodeURIComponent(purpose)}`, json('DELETE')),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qkc.all }),
+  })
+}
+
+/** Asks the admins to erase the person's data (ask: true) or takes the request back. */
+export function useEraseRequest() {
+  const qc = useQueryClient()
+  return useMutation<unknown, ApiError, boolean>({
+    mutationFn: (ask) => api('/me/erase-request', json(ask ? 'POST' : 'DELETE')),
     onSuccess: () => qc.invalidateQueries({ queryKey: qkc.all }),
   })
 }

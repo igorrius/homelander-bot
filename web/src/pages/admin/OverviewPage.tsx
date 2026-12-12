@@ -4,6 +4,7 @@ import {
   IconBuildingCommunity,
   IconCircleCheck,
   IconCircleDashed,
+  IconEraser,
   IconFileCertificate,
   IconGavel,
   IconHammer,
@@ -20,7 +21,7 @@ import {
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { useAdminCommunity, useHouses, useStatuses, useSummary, useUsers } from '../../api/admin'
+import { useAdminCommunity, useEraseRequests, useHouses, useStatuses, useSummary, useUsers } from '../../api/admin'
 import { useModuleEnabled } from '../../api/modules'
 import { usePolls } from '../../api/polls'
 import { useQuestionnaires } from '../../api/questionnaires'
@@ -147,6 +148,32 @@ function ConsentsEnded() {
             <List.Item key={p.id}>
               <Anchor component={Link} to={`/admin/users/${p.id}?tab=consents`} size="sm">{p.name}</Anchor>
               <Text span size="sm" c="dimmed">{' · '}{p.purposes.join(', ')}{' · '}{formatDateTime(p.at, i18n.language)}</Text>
+            </List.Item>
+          ))}
+        </List>
+        {people.length > endedShown && <Text size="xs" c="dimmed">{t('admin.overview.ended.more', { count: people.length - endedShown })}</Text>}
+      </Stack>
+    </Alert>
+  )
+}
+
+/** Shown while people who asked to have their data erased wait for the admins (#394): they decide on the person's
+ * card. */
+function EraseRequests() {
+  const { t, i18n } = useTranslation()
+  const q = useEraseRequests()
+  const people = q.data ?? []
+  if (people.length === 0) return null
+  return (
+    <Alert color="yellow" variant="light" icon={<IconEraser size={20} />} title={t('admin.overview.erase.title', { count: people.length })}
+      data-testid="erase-requests">
+      <Stack gap="xs">
+        <Text size="sm">{t('admin.overview.erase.hint')}</Text>
+        <List size="sm" spacing={2}>
+          {people.slice(0, endedShown).map((p) => (
+            <List.Item key={p.id}>
+              <Anchor component={Link} to={`/admin/users/${p.id}`} size="sm">{p.name}</Anchor>
+              <Text span size="sm" c="dimmed">{' · '}{formatDateTime(p.requestedAt, i18n.language)}</Text>
             </List.Item>
           ))}
         </List>
@@ -453,6 +480,7 @@ export function OverviewPage() {
           </Stack>
         </Alert>
       )}
+      {isAdmin && <EraseRequests />}
       {isAdmin && <ConsentsEnded />}
       {isAdmin && <ConsentRenewals />}
       <NeedsAttention />

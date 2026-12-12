@@ -254,3 +254,87 @@ export function on_event(e) {
 		t.Errorf("old request approved: %v", adm.approved)
 	}
 }
+
+// kickAdmitter is a fakeAdmitter that can also take people out of a chat.
+type kickAdmitter struct {
+	fakeAdmitter
+	kicked []string // "chat/user"
+}
+
+func (f *kickAdmitter) Kick(_ context.Context, chat, user string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.kicked = append(f.kicked, chat+"/"+user)
+	return nil
+}
+
+// removeSource takes whoever the core says was deactivated out of the chat.
+func removeSource(chat int64) string {
+	return `
+export function on_event(e) {
+  if (e.type === "bus:user.deactivated") {
+    homelander.kv.set("ev", e.data.payload);
+    try { homelander.kv.set("r", homelander.chat.remove(` + itoa(chat) + `, e.data.payload.user)); } catch (err) { homelander.kv.set("r", err.code); }
+  }
+}`
+}
+
+func TestModuleRemovesMembers(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, _ := messagesEnv(t)
+	adm := &kickAdmitter{fakeAdmitter: fakeAdmitter{members: map[string]bool{"-100/702": true, "-100/703": true}}}
+	rt.Admitters = map[string]domain.ChatAdmitter{"telegram": adm}
+
+	// Without members.remove the call is refused.
+	m := manifest("remover", []string{"bus:user.deactivated"}, []string{"remover.*"}, nil)
+	install(t, rt, m, removeSource(ch.ID))
+	if _, err := rt.SetShadow(ctx, "remover", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	gone := e.mkUser("+380500000702", func(u *domain.User) { u.Status = domain.StatusDisabled })
+	e.link(gone, "702")
+	deactivate := func(u domain.User) {
+		t.Helper()
+		rt.OnCoreEvent(ctx, domain.UserDeactivatedTopic, map[string]any{"user": u.ID, "resident": true, "reason": domain.DeactivatedMovedOut})
+		drain(t, rt)
+	}
+	deactivate(gone)
+	if got := kv(t, e, "remover", "r"); got != `"forbidden"` {
+		t.Fatalf("without members.remove = %s", got)
+	}
+	if got := kv(t, e, "remover", "ev"); !strings.Contains(got, `"reason":"moved_out"`) {
+		t.Errorf("payload = %s", got)
+	}
+
+	m.Version = "1.0.1"
+	m.Members.Remove = true
+	install(t, rt, m, removeSource(ch.ID))
+	deactivate(gone)
+	if got := kv(t, e, "remover", "r"); got != `{"removed":true,"shadow":false}` || len(adm.kicked) != 1 || adm.kicked[0] != "-100/702" {
+		t.Fatalf("remove = %s, %v\nlog:\n%s", got, adm.kicked, logs(t, rt, "remover"))
+	}
+	if n := e.auditCount(domain.ActModuleMemberRemoved); n != 1 {
+		t.Errorf("audit = %d", n)
+	}
+	// Someone not in the chat is left alone; an admin is never removed; no account in the messenger is said so.
+	delete(adm.members, "-100/702")
+	deactivate(gone)
+	if got := kv(t, e, "remover", "r"); got != `{"reason":"not_member","removed":false}` {
+		t.Errorf("not member = %s", got)
+	}
+	boss := e.mkUser("+380500000703", admin)
+	e.link(boss, "703")
+	deactivate(boss)
+	if got := kv(t, e, "remover", "r"); got != `{"reason":"staff","removed":false}` {
+		t.Errorf("staff = %s", got)
+	}
+	lone := e.mkUser("+380500000704")
+	deactivate(lone)
+	if got := kv(t, e, "remover", "r"); got != `{"reason":"no_account","removed":false}` {
+		t.Errorf("no account = %s", got)
+	}
+	if len(adm.kicked) != 1 {
+		t.Errorf("kicked = %v", adm.kicked)
+	}
+}

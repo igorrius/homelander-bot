@@ -899,3 +899,31 @@ func (s *PropertyService) CreatePOA(ctx context.Context, in POAInput, a Actor) (
 	})
 	return out, err
 }
+
+// CloseOwnershipsOf ends on day the person's current ownership records (not rejected, no end yet) when they moved
+// out (#394), each as UpdateOwnership does (audited as ownership.closed). A record that starts on or after day is
+// left alone. It returns how many it ended.
+func (s *PropertyService) CloseOwnershipsOf(ctx context.Context, userID int64, day string, a Actor) (int, error) {
+	if err := s.require(ctx); err != nil {
+		return 0, err
+	}
+	n := 0
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		own, err := s.R.Property.OwnershipsByUser(ctx, userID)
+		if err != nil {
+			return err
+		}
+		for _, o := range own {
+			if o.ValidTo != nil || o.State == StateRejected || o.ValidFrom >= day {
+				continue
+			}
+			end := day
+			if _, err := s.UpdateOwnership(ctx, o.ID, OwnershipInput{ValidTo: &end}, a); err != nil {
+				return err
+			}
+			n++
+		}
+		return nil
+	})
+	return n, err
+}

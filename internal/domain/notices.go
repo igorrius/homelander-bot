@@ -42,6 +42,7 @@ var NoticeKinds = []NoticeKind{
 	{Code: NoticeApplications, Default: NoticeRoute{To: NoticeToOff}},
 	{Code: NoticeConsent, Default: NoticeRoute{To: NoticeToAdmins}},
 	{Code: NoticeModules, Default: NoticeRoute{To: NoticeToAdmins}},
+	{Code: NoticeErasure, Default: NoticeRoute{To: NoticeToAdmins}},
 }
 
 func noticeKind(code string) (NoticeKind, bool) {

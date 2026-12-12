@@ -311,6 +311,28 @@
         "record": "Record",
         "history": "Consent log",
         "empty": "No entries yet."
+      },
+      "leave": {
+        "moveOut": "Moved out",
+        "moveOutTitle": "Moved out: {{name}}",
+        "moveOutText": "The account closes (as with Disable), the person is taken off all their premises and no longer counts as a resident. The history stays: votes, contributions, the audit log.",
+        "closeOwnership": "Also end their ownership records (the premises were sold)",
+        "ownershipEnd": "The new owner's first day",
+        "ownershipEndHint": "This person's ownership records end the day before. Records that start on this day or later stay as they are.",
+        "groupsNote": "The community's module takes the person out of the Telegram groups if it is set up to: the system tells the modules the person moved out.",
+        "moveOutConfirm": "Mark as moved out",
+        "movedOut": "Marked as moved out",
+        "erase": "Erase data",
+        "eraseConfirm": "The name, phone, premises, labels, cars, document scans and field values of “{{name}}” will be deleted for good and the account closed. An empty record stays for the history (votes, contributions, the audit log), and their ownership records stay in the register, no longer linked to the person. This cannot be undone.",
+        "erased": "Data erased",
+        "declined": "Request declined",
+        "erasedAt": "This person's data was erased {{at}}. The record stays only for the history.",
+        "requestTitle": "Asks to have their data erased",
+        "requestText": "Asked {{at}}. Erase the data, or decline if the community must keep it: the person hears about it in the bot.",
+        "decline": "Decline",
+        "declineConfirm": "Decline the request? The person gets a message in the bot that their data was not erased for now and that they should talk to the admins.",
+        "adminsDecide": "An admin decides.",
+        "staffFirst": "This is an admin or an operator: take the role away before erasing their data."
       }
     },
     "audit": {
@@ -561,6 +583,10 @@
         "questionnaires": "Open questionnaires",
         "all": "All",
         "noEnd": "No end date"
+      },
+      "erase": {
+        "title": "Asking to have their data erased: {{count}}",
+        "hint": "Open the person's card: erase the data or decline the request."
       }
     },
     "theme": {
@@ -667,6 +693,10 @@
         "modules": {
           "title": "Module problems",
           "hint": "A module was paused after errors, or one of its actions keeps failing."
+        },
+        "erasure": {
+          "title": "Data erase requests",
+          "hint": "When someone asks in their cabinet to have their data erased. With a link to the person's card, where you erase it or decline the request."
         }
       },
       "to": {
@@ -2306,7 +2336,8 @@
           "tag": "gives group members tags from their premise and status",
           "vehicles_read": "Look up car plates (owners and premises) and hear when cars are added, changed, removed or called",
           "vehicles_call": "Call a car's owners on its own behalf",
-          "stock_read": "reads the housing stock (houses, entrances, premise numbers, never who lives where) and learns the premises of whoever presses its buttons"
+          "stock_read": "reads the housing stock (houses, entrances, premise numbers, never who lives where) and learns the premises of whoever presses its buttons",
+          "remove": "takes people out of the house's groups (no ban: they can come back by invitation)"
         },
         "skipped": "… unchanged lines: {{count}}",
         "fields": "Additional fields"
@@ -2965,7 +2996,12 @@
         "mcp_granted": "MCP turned on",
         "mcp_revoked": "MCP turned off",
         "token_created": "API token created",
-        "token_revoked": "API token revoked"
+        "token_revoked": "API token revoked",
+        "moved_out": "Marked as moved out",
+        "erase_requested": "Asked to have data erased",
+        "erase_cancelled": "Erase request taken back",
+        "erase_declined": "Erase request declined",
+        "erased": "Data erased"
       },
       "channel": {
         "linked": "Messenger linked",
@@ -3069,7 +3105,8 @@
         "data_kept": "Removed module’s data kept",
         "data_deleted": "Removed module’s data deleted",
         "local_network": "Modules' local network changed",
-        "run_now": "Module event run by hand"
+        "run_now": "Module event run by hand",
+        "member_removed": "A module took a person out of a group"
       },
       "feed": {
         "post_created": "Post created",
@@ -4101,6 +4138,14 @@
       "renewalTitle": "The consent text changed",
       "text": "The community keeps your name, phone and premise so you can be a member. Read the text and confirm your consent.",
       "read": "Read and agree"
+    },
+    "erase": {
+      "title": "Delete my data",
+      "about": "If you no longer live here (say, you sold your flat), ask the admins to delete your data. Once they confirm, your name, phone, premises and other data are deleted and your account closes. Your votes and contributions stay in the history, without your name.",
+      "ask": "Ask to delete",
+      "confirm": "Send the admins a request to delete your data? Until they decide, you can take it back.",
+      "requested": "Request sent {{at}}. The admins will look at it.",
+      "cancel": "Take the request back"
     }
   },
   "reports": {

@@ -88,6 +88,9 @@ happens to the data. Until the account is disabled or the person agrees again, t
 **Overview** lists them with a link to their **Consents** tab. The system deactivates nobody by
 itself: the admins decide, and the retention rule still applies.
 
+A person who moved out can ask to have their data deleted (**My data and consents → Delete my data**); an admin
+erases it or declines on the person's card. See [When someone moves out](people.md#moved-out).
+
 ## Transfers
 
 The rules page shows the S3 storage backups are copied to (host and region). If it is in another
