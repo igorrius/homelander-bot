@@ -156,6 +156,8 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.msgSend(ctx, args)
 	case "msg.delete":
 		return run.msgDelete(ctx, args)
+	case "msg.edit":
+		return run.msgEdit(ctx, args)
 	case "msg.delete_group":
 		return run.msgDeleteGroup(ctx, args)
 	case "chat.approve":

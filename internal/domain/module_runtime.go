@@ -791,6 +791,7 @@ type moduleRun struct {
 	calls   int
 	sent    int // messages sent in this run
 	deleted int // msg.delete calls in this run
+	edited  int // msg.edit calls in this run
 	admits  int // chat.approve, chat.decline and chat.invite calls in this run
 	tagged  int // members msg.tag_members tagged (or would have) in this run
 	private int // msg.send_premise calls in this run

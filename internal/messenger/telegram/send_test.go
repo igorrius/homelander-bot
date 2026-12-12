@@ -357,3 +357,20 @@ func TestDeleteSentCallsTelegram(t *testing.T) {
 		t.Fatalf("bad id: %v", err)
 	}
 }
+
+func TestSendSilent(t *testing.T) {
+	r := newRig(t)
+	if _, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "night", Silent: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.bot.Send(ctx, domain.Destination{ChatID: "-1001000000001"}, domain.OutMessage{Text: "day"}); err != nil {
+		t.Fatal(err)
+	}
+	got := r.api.messages()
+	if len(got) != 2 || got[0].opts == nil || !got[0].opts.DisableNotification {
+		t.Fatalf("silent send = %+v", got)
+	}
+	if got[1].opts != nil && got[1].opts.DisableNotification {
+		t.Errorf("a plain send is silent")
+	}
+}

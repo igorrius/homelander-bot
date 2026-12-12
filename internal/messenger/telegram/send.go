@@ -36,10 +36,10 @@ func (b *Bot) Send(_ context.Context, to domain.Destination, m domain.OutMessage
 		// The text is a plain caption, like a plain message: no parse mode.
 		photo := gotgbot.InputFileByReader(photoName(m.Image.ContentType), bytes.NewReader(m.Image.Data))
 		msg, err = b.api.SendPhoto(chatID, photo, &gotgbot.SendPhotoOpts{Caption: m.Text, MessageThreadId: thread, ReplyMarkup: markup,
-			RequestOpts: &gotgbot.RequestOpts{Timeout: b.photoTimeout}})
+			DisableNotification: m.Silent, RequestOpts: &gotgbot.RequestOpts{Timeout: b.photoTimeout}})
 	} else {
 		msg, err = b.api.SendMessage(chatID, m.Text, &gotgbot.SendMessageOpts{MessageThreadId: thread, ReplyMarkup: markup,
-			ParseMode: parseMode(m), RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}})
+			ParseMode: parseMode(m), DisableNotification: m.Silent, RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}})
 	}
 	if err != nil {
 		return domain.SentMessage{}, classify(err)

@@ -63,6 +63,8 @@ type privateOpts struct {
 	Buttons [][]moduleButton `json:"buttons"`
 	// Statuses limits msg.send_premise to people with a residency of these status codes there ("owner").
 	Statuses []string `json:"statuses"`
+	// Silent sends it without a notification.
+	Silent bool `json:"silent"`
 }
 
 func (run *moduleRun) privateAllowed() error {
@@ -213,7 +215,7 @@ func (run *moduleRun) msgSendPremise(ctx context.Context, args []json.RawMessage
 		Details: map[string]any{"module": run.mod.Code, "statuses": opts.Statuses, "reached": len(users) > 0, "shadow": run.mod.Shadow}}); err != nil {
 		return nil, err
 	}
-	m := OutMessage{Text: text, Keyboard: kb}
+	m := OutMessage{Text: text, Keyboard: kb, Silent: opts.Silent}
 	if len(users) == 0 {
 		return ok(map[string]any{"queued": false, "shadow": run.mod.Shadow, "ref": ""})
 	}
@@ -259,7 +261,7 @@ func (run *moduleRun) msgReply(ctx context.Context, args []json.RawMessage) (jso
 	if run.ev.Kind != ModuleEventButton {
 		return nil, modrt.Refuse("invalid", "msg.reply answers a button event only")
 	}
-	text, _, kb, err := run.privateText(args, 0)
+	text, opts, kb, err := run.privateText(args, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -288,7 +290,7 @@ func (run *moduleRun) msgReply(ctx context.Context, args []json.RawMessage) (jso
 	if !run.rt.sendRate.take(run.mod.Code, run.rt.Now(), 1) {
 		return nil, modrt.Refuse("limit", "at most %d messages an hour", moduleMsgPerHour)
 	}
-	m := OutMessage{Text: text, Keyboard: kb}
+	m := OutMessage{Text: text, Keyboard: kb, Silent: opts.Silent}
 	if run.mod.Shadow {
 		ids, err := run.shadowPrivate(ctx, "bot.modules.shadowReply", "", m)
 		if err != nil {
