@@ -52,7 +52,7 @@ a poll is not a legally binding general meeting of a residents' association.
 
 ## While it runs
 
-**Link** next to the poll's state copies a link to share it anywhere: the **bot link** opens the
+**Link** next to the poll's state (and on its row in the list) copies a link to share it anywhere: the **bot link** opens the
 poll in Telegram, the **cabinet link** opens it on the site.
 
 On publishing:

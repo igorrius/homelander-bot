@@ -94,6 +94,15 @@ describe('Polls in the admin panel', () => {
     await waitFor(async () => expect(await navigator.clipboard.readText()).toBe('https://t.me/test_bot?start=poll_7'))
   })
 
+  it('copies a poll\'s cabinet link right from the list', async () => {
+    mockApi(routes)
+    const { user } = renderApp('/admin/modules/polls?tab=open')
+    const row = await screen.findByTestId('poll-7')
+    await user.click(within(row).getByRole('button', { name: uk.admin.polls.share.button }))
+    await user.click(await screen.findByRole('menuitem', { name: uk.admin.polls.share.cabinet }))
+    await waitFor(async () => expect(await navigator.clipboard.readText()).toBe(window.location.origin + '/my/polls/7'))
+  })
+
   it('moves an open poll\'s end, shown and typed as dd.mm.yyyy hh:mm', async () => {
     const { calls } = mockApi({ ...routes, 'PATCH /admin/polls/7': (req) => ({ body: { ...adminPoll(), ...(req.body as object) } }) })
     const { user } = renderApp('/admin/modules/polls/7')
