@@ -343,6 +343,10 @@ async function shotsFor(demo, lang) {
       } },
     { name: 'register', who: 'guest', path: '/register', popover: true,
       act2: async (page) => {
+        // With a bot the page starts in it; the form is one click away.
+        const manual = page.getByRole('button', { name: /немає Telegram|have Telegram/ })
+        await manual.or(page.locator('input[aria-haspopup=listbox]').first()).first().waitFor()
+        if (await manual.isVisible()) await manual.click()
         await page.getByRole('combobox').first().waitFor()
         const picker = page.locator('input[aria-haspopup=listbox]').first()
         await picker.click()

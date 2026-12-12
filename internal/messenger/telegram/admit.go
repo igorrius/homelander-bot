@@ -89,6 +89,26 @@ func (b *Bot) DeclineJoin(_ context.Context, chatID, userID string) error {
 	return modErr(err)
 }
 
+// IsMember reports whether the user is in the chat now: its owner, an admin, a member, or restricted but still in it.
+func (b *Bot) IsMember(_ context.Context, chatID, userID string) (bool, error) {
+	c, u, err := ids(chatID, userID)
+	if err != nil {
+		return false, err
+	}
+	cm, err := b.api.GetChatMember(c, u, nil)
+	if err != nil {
+		return false, modErr(err)
+	}
+	m := cm.MergeChatMember()
+	switch m.Status {
+	case "creator", "administrator", "member":
+		return true, nil
+	case "restricted":
+		return m.IsMember, nil
+	}
+	return false, nil
+}
+
 // InviteLink makes a link that lets one person in until expires.
 func (b *Bot) InviteLink(_ context.Context, chatID, name string, expires time.Time) (string, error) {
 	c, _, err := ids(chatID, "")

@@ -19,6 +19,11 @@ async function fillForm(user: User) {
   await user.click(screen.getByRole('checkbox', { name: uk.register.consent }))
 }
 
+/** On the web the first step is the bot; these tests fill the form here, as people without Telegram do. */
+async function toForm(user: User) {
+  await user.click(await screen.findByRole('button', { name: uk.register.noTelegram }))
+}
+
 const submit = () => screen.getByRole('button', { name: uk.register.submit })
 
 describe('RegisterPage', () => {
@@ -29,6 +34,7 @@ describe('RegisterPage', () => {
   it('submits an application and shows the bot link with a QR code', async () => {
     const { calls } = mockApi({ ...publicRoutes, 'POST /register': { status: 202, body: { status: 'received' } } })
     const { user } = renderApp('/register')
+    await toForm(user)
     await fillForm(user)
     await user.click(submit())
     expect(await screen.findByText(uk.register.doneTitle)).toBeInTheDocument()
@@ -42,6 +48,7 @@ describe('RegisterPage', () => {
   it('sends several premises, each with its own status', async () => {
     const { calls } = mockApi({ ...publicRoutes, 'POST /register': { status: 202, body: { status: 'received' } } })
     const { user } = renderApp('/register')
+    await toForm(user)
     await fillForm(user)
     await user.click(screen.getByRole('button', { name: uk.register.addPremise }))
     await pickPremise(user, 'Приміщення 2', 'п', 'Спільне · м/м П-1')
@@ -60,6 +67,7 @@ describe('RegisterPage', () => {
   it('does not submit the same premise twice', async () => {
     mockApi(publicRoutes)
     const { user } = renderApp('/register')
+    await toForm(user)
     await fillForm(user)
     await user.click(screen.getByRole('button', { name: uk.register.addPremise }))
     await pickPremise(user, 'Приміщення 2', '12', 'House A · кв. 12')
@@ -71,6 +79,7 @@ describe('RegisterPage', () => {
   it('finds premises by number with their house, without a house select', async () => {
     const { calls } = mockApi(publicRoutes)
     const { user } = renderApp('/register')
+    await toForm(user)
     const box = await screen.findByRole('combobox', { name: uk.register.apartment })
     expect(screen.queryByRole('combobox', { name: /Будинок/ })).not.toBeInTheDocument()
     await user.type(box, '12')
@@ -83,6 +92,7 @@ describe('RegisterPage', () => {
   it('names a community premise "Common"', async () => {
     mockApi(publicRoutes)
     const { user } = renderApp('/register')
+    await toForm(user)
     await user.type(await screen.findByRole('combobox', { name: uk.register.apartment }), 'п')
     expect(await screen.findByRole('option', { name: 'Спільне · м/м П-1' }, { timeout: 2000 })).toBeInTheDocument()
   })
@@ -90,6 +100,7 @@ describe('RegisterPage', () => {
   it('keeps submit disabled until consent is given', async () => {
     mockApi(publicRoutes)
     const { user } = renderApp('/register')
+    await toForm(user)
     await fillForm(user)
     await user.click(screen.getByRole('checkbox', { name: uk.register.consent }))
     expect(submit()).toBeDisabled()
@@ -101,6 +112,7 @@ describe('RegisterPage', () => {
       'POST /register': { status: 422, body: { error: { code: 'validation', fields: { phone: 'invalid', 'premises.0.premiseId': 'taken' } } } },
     })
     const { user } = renderApp('/register')
+    await toForm(user)
     await fillForm(user)
     await user.click(submit())
     expect(await screen.findByText(uk.validation.invalid)).toBeInTheDocument()
@@ -112,9 +124,21 @@ describe('RegisterPage', () => {
   it('says try later when the queue is full', async () => {
     mockApi({ ...publicRoutes, 'POST /register': { status: 503, body: { error: { code: 'try_later' } } } })
     const { user } = renderApp('/register')
+    await toForm(user)
     await fillForm(user)
     await user.click(submit())
     expect(await screen.findByText(uk.errors.try_later)).toBeInTheDocument()
+  })
+
+  it('starts in the bot on the web, with the form one click away for people without Telegram', async () => {
+    const { calls } = mockApi(publicRoutes)
+    const { user } = renderApp('/register')
+    const start = await screen.findByTestId('start-in-bot')
+    expect(within(start).getByRole('link', { name: uk.register.openBot })).toHaveAttribute('href', 'https://t.me/test_bot')
+    expect(screen.queryByLabelText(uk.register.phone)).not.toBeInTheDocument()
+    await toForm(user)
+    expect(await screen.findByLabelText(uk.register.phone)).toBeInTheDocument()
+    expect(callsTo(calls, 'POST /register')).toHaveLength(0)
   })
 
   it('says registration is unavailable without houses', async () => {
@@ -181,7 +205,8 @@ describe('RegisterPage', () => {
 
     it('without a token does not call prefill', async () => {
       const { calls } = mockApi(publicRoutes)
-      renderApp('/register')
+      const { user } = renderApp('/register')
+      await toForm(user)
       await screen.findByLabelText(uk.register.phone)
       expect(callsTo(calls, 'POST /register/prefill')).toHaveLength(0)
     })
@@ -316,6 +341,7 @@ describe('RegisterPage', () => {
         'POST /register': { status: 202, body: { status: 'received' } },
       })
       const { user } = renderApp('/register')
+      await toForm(user)
       await user.type(await screen.findByLabelText(uk.register.phone), '+380500000002')
       await user.type(screen.getByLabelText(uk.register.firstName), 'Olena')
       await user.type(screen.getByLabelText(uk.register.lastName), 'Test')

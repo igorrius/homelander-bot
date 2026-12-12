@@ -167,3 +167,20 @@ func TestApproveDeclineInvite(t *testing.T) {
 		t.Error("invite: want an error")
 	}
 }
+
+func TestIsMember(t *testing.T) {
+	r := newRig(t)
+	r.api.mod.userMembers = map[[2]int64]gotgbot.ChatMember{}
+	r.api.mod.userMembers[[2]int64{-1001, 5}] = gotgbot.ChatMemberMember{User: gotgbot.User{Id: 5}}
+	r.api.mod.userMembers[[2]int64{-1001, 6}] = gotgbot.ChatMemberRestricted{User: gotgbot.User{Id: 6}, IsMember: true}
+	r.api.mod.userMembers[[2]int64{-1001, 7}] = gotgbot.ChatMemberRestricted{User: gotgbot.User{Id: 7}}
+	r.api.mod.userMembers[[2]int64{-1001, 8}] = gotgbot.ChatMemberLeft{User: gotgbot.User{Id: 8}}
+	for user, want := range map[string]bool{"5": true, "6": true, "7": false, "8": false} {
+		if got, err := r.bot.IsMember(ctx, "-1001", user); err != nil || got != want {
+			t.Errorf("%s: %v, %v", user, got, err)
+		}
+	}
+	if _, err := r.bot.IsMember(ctx, "-1001", "9"); err == nil {
+		t.Error("unknown: want an error")
+	}
+}
