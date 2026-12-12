@@ -138,6 +138,12 @@ func TestQuestionnaireResultsAPI(t *testing.T) {
 		t.Fatalf("unknown format = %d", r.Code)
 	}
 
+	if r := e.do("GET", admin+"/remind", nil, tok, ""); r.Code != 200 || r.json()["people"] != 0.0 {
+		t.Fatalf("remind count = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("GET", admin+"/remind", nil, res, ""); r.Code != 403 {
+		t.Fatalf("a resident read the remind count: %d", r.Code)
+	}
 	if r := e.do("POST", admin+"/remind", nil, tok, ""); r.Code != 200 || r.json()["people"] != 0.0 {
 		t.Fatalf("remind = %d %s", r.Code, r.Body)
 	}

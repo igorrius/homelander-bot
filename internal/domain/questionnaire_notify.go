@@ -238,6 +238,22 @@ func (s *QuestionnaireService) Remind(ctx context.Context, id int64, a Actor) (i
 	return n, err
 }
 
+// RemindCount says how many people a reminder for q would go to now: everyone whose unit hasn't sent a response.
+func (s *QuestionnaireService) RemindCount(ctx context.Context, id int64) (int, error) {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
+		return 0, err
+	}
+	q, err := s.R.Questionnaires.Get(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if q.State != QOpen {
+		return 0, ErrConflict
+	}
+	people, err := s.waiting(ctx, q, false)
+	return len(people), err
+}
+
 // remind reminds the people of units without a sent response and records when.
 func (s *QuestionnaireService) remind(ctx context.Context, q Questionnaire) (int, error) {
 	if s.Notifier == nil {

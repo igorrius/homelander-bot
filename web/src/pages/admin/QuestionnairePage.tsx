@@ -8,7 +8,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useHouses, useStatuses } from '../../api/admin'
 import { useMe } from '../../api/public'
 import {
-  useCreateQuestionnaire, useDeleteQuestionnaire, useQuestionnaire, useQuestionnaireAction, useRemindQuestionnaire, useUpdateQuestionnaire,
+  useCreateQuestionnaire, useDeleteQuestionnaire, useQuestionnaire, useQuestionnaireAction, useRemindCount, useRemindQuestionnaire, useUpdateQuestionnaire,
   type AdminQuestionnaire, type QAnswers, type QAudience, type QSchema, type QuestionnaireInput,
 } from '../../api/questionnaires'
 import { useEntrances } from '../../api/stock'
@@ -33,13 +33,27 @@ import { pollsPath, QuestionnaireStateBadge, questionnairesPath } from './Questi
 const audiences: QAudience[] = ['premise', 'person', 'labels']
 const emptySchema: QSchema = { pages: [{ id: 'p1', title: '', questions: [] }] }
 
-/** Reminds those who haven't answered; says how many people it reached. */
+/** Reminds those who haven't answered; the dialog first says how many people will get it, since in big houses it
+ * can be thousands; afterwards says how many it reached. */
 function RemindButton({ q, disabled }: { q: AdminQuestionnaire; disabled: boolean }) {
   const { t } = useTranslation()
   const remind = useRemindQuestionnaire()
+  const [confirming, setConfirming] = useState(false)
+  const count = useRemindCount(q.id, confirming)
+  const people = count.data?.people
   return (
     <ConfirmButton variant="default" leftSection={<IconBell size={16} />} disabled={disabled} loading={remind.isPending}
-      message={t('admin.questionnaires.form.remindConfirm')}
+      color="orange" onOpenChange={setConfirming} confirmDisabled={people === undefined || people === 0}
+      message={
+        <Stack gap="xs" mb="lg">
+          {people === undefined ? (
+            count.isError ? <Text c="red">{errorText(t, count.error)}</Text> : <Group gap="xs"><Loader size="xs" /><Text>{t('admin.questionnaires.form.remindCounting')}</Text></Group>
+          ) : (
+            <Text fw={600} size="lg">{t('admin.questionnaires.form.remindPeople', { count: people })}</Text>
+          )}
+          <Text>{t('admin.questionnaires.form.remindConfirm')}</Text>
+        </Stack>
+      }
       onConfirm={() => remind.mutate(q.id, {
         onSuccess: (r) => notifications.show({ message: t('admin.questionnaires.form.reminded', { count: r.people }), color: 'green' }),
         onError: (err) => notifications.show({ message: fieldErrors(t, err).remind ?? errorText(t, err), color: 'red' }),

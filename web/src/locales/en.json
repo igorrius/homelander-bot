@@ -1674,7 +1674,9 @@
         "announceOnly": "Announcement only, no personal invitations",
         "announceOnlyHint": "Residents get no personal invitation from the bot and no automatic reminder: the poll only appears as the announcement in the chats and labels above. The Remind button works as usual.",
         "remind": "Remind",
-        "remindConfirm": "Send a reminder to everyone who hasn't answered yet (for premises: the people of premises without a response)? Reminders can go at most once in 12 hours.",
+        "remindConfirm": "Each gets a personal bot message asking them to answer (for premises: the people of premises without a response). Reminders can go at most once in 12 hours.",
+        "remindPeople": "People who will get the reminder: {{count}}",
+        "remindCounting": "Counting who will get the reminder…",
         "reminded": "Reminders sent: {{count}}",
         "announce": "Announce in",
         "announceHint": "Chats and people with these labels get an announcement with an \"Answer\" button and, when it ends, how many answered. Besides, the bot sends a personal invitation to everyone who is to answer."

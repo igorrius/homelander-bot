@@ -91,7 +91,8 @@ nobody gets a personal invitation or the automatic reminder (it needs at least o
 The poll still waits in the cabinets of those who are to answer, and **Remind** still works.
 
 **Remind** sends a fresh invitation to everyone who hasn't answered: for **One response per
-premise**, to the residents of premises without a sent response. It works at most once in 12 hours.
+premise**, to the residents of premises without a sent response. Before sending, the dialog shows how many
+people will get it, so nobody messages thousands of residents by accident. It works at most once in 12 hours.
 When the poll closes in more than three days, a reminder also goes by itself a day before
 the end. When it ends, the labels get how many responses were sent (and, if the summary is shown,
 where to see it); a cancelled one, the reason.
