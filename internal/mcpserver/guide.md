@@ -47,6 +47,11 @@ What that means:
 - Links that should open in the whole window (for example to `/login` or `/register`) need
   `target="_top"`: `<a href="/register" target="_top">Join</a>`. Other links may use
   `target="_blank"`.
+- Phone, e-mail and other app links (`tel:`, `mailto:`, `sms:`, `geo:`, …) and links to other sites
+  work as plain `<a href>`: Homelander opens an app link in the whole window (the phone's dialer or
+  mail app takes it, the site stays open) and another site in a new tab, because the page's own
+  frame may show only this site. A script that opens such an address itself must do the same:
+  `window.open('tel:+15551234567', '_top')`, not `location.href = …`.
 
 ## 3. Reading data
 

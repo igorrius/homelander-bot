@@ -406,6 +406,11 @@ func TestPreviewInjectsNav(t *testing.T) {
 		!strings.HasSuffix(pub, "</script></body></html>") || !strings.Contains(pub, "homelander:ready") {
 		t.Fatalf("published = %q (stored %q)", pub, stored)
 	}
+	// App links (tel:, mailto:, …) go to the whole window and other sites to a new tab: the frame
+	// itself may show only our pages, so loading them there would end on an error page.
+	if !strings.Contains(pub, `"_top"`) || !strings.Contains(pub, `"_blank"`) || !strings.Contains(pub, "javascript|data|blob") {
+		t.Fatalf("published nav does not retarget app and external links: %q", pub)
+	}
 	// The tag covers the injected script too, so a new bridge is not served from a cache.
 	if tag := p.Header().Get("ETag"); len(tag) < 10 {
 		t.Fatalf("ETag = %q", tag)
