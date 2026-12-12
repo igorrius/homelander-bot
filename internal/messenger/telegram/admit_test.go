@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
 type admitCalls struct {
@@ -35,11 +37,14 @@ func (f *fakeAPI) AnswerChatJoinRequestQuery(query, result string, opts *gotgbot
 	return f.admit.err == nil, f.admit.err
 }
 
-type fakeGuard struct{ queries []string }
+type fakeGuard struct {
+	queries []string
+	form    bool
+}
 
 func (g *fakeGuard) OnJoinQuery(_ context.Context, messenger, chat, user, query string) bool {
 	g.queries = append(g.queries, messenger+" "+chat+" "+user+" "+query)
-	return false
+	return g.form
 }
 
 func TestJoinRequestQueries(t *testing.T) {
@@ -54,11 +59,15 @@ func TestJoinRequestQueries(t *testing.T) {
 		t.Fatalf("answers %v, modules %v", a, j.calls)
 	}
 	// With one, the guard answers.
-	g := &fakeGuard{}
+	g := &fakeGuard{form: true}
 	r.bot.SetJoinGuard(g)
 	r.bot.HandleUpdate(ctx, req)
 	if len(g.queries) != 1 || g.queries[0] != "telegram -1001 42 q1" || len(r.api.admit.answers) != 1 || len(j.calls) != 2 {
 		t.Fatalf("guard %v, answers %v, modules %v", g.queries, r.api.admit.answers, j.calls)
+	}
+	// The admins' list of requests learns that the form was shown (#391).
+	if j.calls[0].who.FormShown || !j.calls[1].who.FormShown {
+		t.Errorf("form shown: %+v", j.calls)
 	}
 	// A request without a query (the bot is not the guard) goes to the modules only.
 	req.ChatJoinRequest.QueryId = ""
@@ -102,12 +111,13 @@ func (f *fakeAPI) CreateChatInviteLink(_ int64, o *gotgbot.CreateChatInviteLinkO
 type joinCall struct {
 	messenger, chat, user string
 	at                    time.Time
+	who                   domain.JoinRequester
 }
 
 type fakeJoins struct{ calls []joinCall }
 
-func (j *fakeJoins) OnJoinRequest(_ context.Context, messenger, chat, user string, at time.Time) {
-	j.calls = append(j.calls, joinCall{messenger, chat, user, at})
+func (j *fakeJoins) OnJoinRequest(_ context.Context, messenger, chat, user string, at time.Time, who domain.JoinRequester) {
+	j.calls = append(j.calls, joinCall{messenger, chat, user, at, who})
 }
 
 func TestJoinRequestReported(t *testing.T) {
@@ -118,12 +128,13 @@ func TestJoinRequestReported(t *testing.T) {
 		return gotgbot.Update{UpdateId: 5, ChatJoinRequest: &gotgbot.ChatJoinRequest{
 			Chat: gotgbot.Chat{Id: -1001, Type: "supergroup"}, From: from, Date: 1764244800}}
 	}
-	r.bot.HandleUpdate(ctx, req(gotgbot.User{Id: 42, FirstName: "A"}))
+	r.bot.HandleUpdate(ctx, req(gotgbot.User{Id: 42, FirstName: "A", LastName: "B", Username: "ab"}))
 	r.bot.HandleUpdate(ctx, req(gotgbot.User{Id: 43, IsBot: true}))
 	if len(j.calls) != 1 {
 		t.Fatalf("calls = %+v", j.calls)
 	}
-	if c := j.calls[0]; c.messenger != Type || c.chat != "-1001" || c.user != "42" || !c.at.Equal(time.Unix(1764244800, 0)) {
+	if c := j.calls[0]; c.messenger != Type || c.chat != "-1001" || c.user != "42" || !c.at.Equal(time.Unix(1764244800, 0)) ||
+		c.who != (domain.JoinRequester{Name: "A B", Username: "ab"}) {
 		t.Errorf("call = %+v", c)
 	}
 }

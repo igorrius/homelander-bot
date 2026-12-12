@@ -112,4 +112,23 @@ describe('ApplicationsPage', () => {
     renderApp('/admin/applications')
     expect(await screen.findByText(uk.admin.applications.empty)).toBeInTheDocument()
   })
+
+  it('shows group join requests with their stage and lets one in', async () => {
+    const join = {
+      id: 7, chatId: 1, chatTitle: 'House group', name: 'Olena Popova', username: 'olena', requestedAt: '2026-12-12T08:59:00Z',
+      formShownAt: '2026-12-12T08:59:00Z', formOpenedAt: '2026-12-12T09:00:00Z', stage: 'form_opened', user: null,
+    }
+    const { calls } = mockApi({
+      ...routes,
+      'GET /admin/chats/join-requests': { body: { items: [join] } },
+      'POST /admin/chats/join-requests/7/approve': { status: 204 },
+    })
+    const { user } = renderApp('/admin/applications')
+    await user.click(await screen.findByRole('tab', { name: new RegExp(uk.admin.joinRequests.tab) }))
+    expect(await screen.findByText('Olena Popova')).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.joinRequests.stage.form_opened)).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.joinRequests.stageHint.form_opened)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.admin.joinRequests.approve }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/chats/join-requests/7/approve')).toHaveLength(1))
+  })
 })

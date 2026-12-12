@@ -1,17 +1,19 @@
-import { Alert, Button, Card, Checkbox, Group, Loader, Modal, NumberInput, Pagination, Stack } from '@mantine/core'
+import { Alert, Badge, Button, Card, Checkbox, Group, Loader, Modal, NumberInput, Pagination, Stack, Tabs } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconListCheck, IconChecks, IconInbox, IconQrcode, IconSettings } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useUsers } from '../../api/admin'
 import { useSite } from '../../api/public'
+import { useJoinRequests } from '../../api/chats'
 import { useApplicationSettings, useApproveApplications, useSaveApplicationSettings } from '../../api/residentList'
 import { EmptyState } from '../../components/EmptyState'
 import { InviteLink } from '../../components/InviteLink'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { ApplicationList } from './ApplicationList'
+import { JoinRequestList } from './JoinRequestList'
 import { useIsAdmin } from '../../lib/roles'
 
 /** The cap on waiting applications: past it the form closes for a while. */
@@ -79,6 +81,10 @@ export function ApplicationsPage() {
     })
   const allOn = items.length > 0 && picked.length === items.length
   const isAdmin = useIsAdmin() // the applications settings are an admin's
+  // Registrations (the community's own applications) and requests to join its Telegram groups (#391).
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'groups' ? 'groups' : 'registrations'
+  const joins = useJoinRequests()
   return (
     <Stack>
       <PageHeader icon={IconInbox} title={t('admin.applications.title')} description={t('admin.applications.hint')}
@@ -99,44 +105,61 @@ export function ApplicationsPage() {
             </Button>
           </Group>
         } />
-      {approved !== null && (
-        <Alert color="green" withCloseButton onClose={() => setApproved(null)}>
-          {t('admin.applications.approvedMany', { count: approved })}
-        </Alert>
-      )}
-      {approve.error && <Alert color="red">{errorText(t, approve.error)}</Alert>}
-      {users.isPending ? (
-        <Loader />
-      ) : users.isError ? (
-        <Alert color="red">{errorText(t, users.error)}</Alert>
-      ) : items.length === 0 ? (
-        <Card>
-          <EmptyState icon={IconInbox} title={t('admin.applications.empty')} hint={t('admin.applications.emptyHint')}
-            action={<Button variant="light" leftSection={<IconQrcode size={16} />} onClick={open}>{t('admin.invite.open')}</Button>} />
-        </Card>
-      ) : (
-        <>
-          <Group justify="space-between" gap="sm">
-            <Checkbox label={t('admin.applications.selectAll')} checked={allOn} indeterminate={picked.length > 0 && !allOn}
-              onChange={(e) => setSelected(e.currentTarget.checked ? new Set(items.map((u) => u.id)) : new Set())} />
-            <Button color="green" leftSection={<IconChecks size={16} />} disabled={picked.length === 0} loading={approve.isPending}
-              onClick={() =>
-                approve.mutate(picked, {
-                  onSuccess: (res) => {
-                    setApproved(res.approved)
-                    setSelected(new Set())
-                  },
-                })
-              }>
-              {t('admin.applications.approveSelected', { count: picked.length })}
-            </Button>
-          </Group>
-          <ApplicationList users={items} selected={selected} onSelect={select} />
-          {users.data.total > pageSize && (
-            <Pagination size="sm" total={Math.ceil(users.data.total / pageSize)} value={page} onChange={setPage} data-testid="applications-pages" />
+      <Tabs value={tab} onChange={(v) => setParams(v === 'groups' ? { tab: 'groups' } : {}, { replace: true })} keepMounted={false}>
+        <Tabs.List mb="md">
+          <Tabs.Tab value="registrations" rightSection={users.data && users.data.total > 0 ? <Badge size="sm" variant="light">{users.data.total}</Badge> : undefined}>
+            {t('admin.joinRequests.tabRegistrations')}
+          </Tabs.Tab>
+          <Tabs.Tab value="groups" rightSection={joins.data && joins.data.length > 0 ? <Badge size="sm" variant="light" color="orange">{joins.data.length}</Badge> : undefined}>
+            {t('admin.joinRequests.tab')}
+          </Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="registrations">
+          <Stack>
+          {approved !== null && (
+            <Alert color="green" withCloseButton onClose={() => setApproved(null)}>
+              {t('admin.applications.approvedMany', { count: approved })}
+            </Alert>
           )}
-        </>
-      )}
+          {approve.error && <Alert color="red">{errorText(t, approve.error)}</Alert>}
+          {users.isPending ? (
+            <Loader />
+          ) : users.isError ? (
+            <Alert color="red">{errorText(t, users.error)}</Alert>
+          ) : items.length === 0 ? (
+            <Card>
+              <EmptyState icon={IconInbox} title={t('admin.applications.empty')} hint={t('admin.applications.emptyHint')}
+                action={<Button variant="light" leftSection={<IconQrcode size={16} />} onClick={open}>{t('admin.invite.open')}</Button>} />
+            </Card>
+          ) : (
+            <>
+              <Group justify="space-between" gap="sm">
+                <Checkbox label={t('admin.applications.selectAll')} checked={allOn} indeterminate={picked.length > 0 && !allOn}
+                  onChange={(e) => setSelected(e.currentTarget.checked ? new Set(items.map((u) => u.id)) : new Set())} />
+                <Button color="green" leftSection={<IconChecks size={16} />} disabled={picked.length === 0} loading={approve.isPending}
+                  onClick={() =>
+                    approve.mutate(picked, {
+                      onSuccess: (res) => {
+                        setApproved(res.approved)
+                        setSelected(new Set())
+                      },
+                    })
+                  }>
+                  {t('admin.applications.approveSelected', { count: picked.length })}
+                </Button>
+              </Group>
+              <ApplicationList users={items} selected={selected} onSelect={select} />
+              {users.data.total > pageSize && (
+                <Pagination size="sm" total={Math.ceil(users.data.total / pageSize)} value={page} onChange={setPage} data-testid="applications-pages" />
+              )}
+            </>
+          )}
+          </Stack>
+        </Tabs.Panel>
+        <Tabs.Panel value="groups">
+          <JoinRequestList />
+        </Tabs.Panel>
+      </Tabs>
       <Modal opened={inviting} onClose={close} title={t('admin.invite.title')} size="lg" centered>
         {site.data ? <InviteLink url={site.data.registerUrl} sendToChats /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <Loader size="sm" />}
       </Modal>

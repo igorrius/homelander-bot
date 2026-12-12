@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
@@ -14,7 +15,7 @@ var _ domain.ChatAdmitter = (*Bot)(nil)
 
 // JoinRequests hears about people asking to join a chat (#328).
 type JoinRequests interface {
-	OnJoinRequest(ctx context.Context, messenger, chatExternalID, userExternalID string, at time.Time)
+	OnJoinRequest(ctx context.Context, messenger, chatExternalID, userExternalID string, at time.Time, who domain.JoinRequester)
 }
 
 // SetJoinRequests sets who hears about join requests; nil: nobody, they wait for the chat's admins.
@@ -53,9 +54,10 @@ func (b *Bot) AnswerJoinQuery(_ context.Context, queryID, result string) error {
 
 // handleJoinRequest answers a guard's query first (Telegram waits 10 seconds for it), then tells the modules.
 func (b *Bot) handleJoinRequest(ctx context.Context, r *gotgbot.ChatJoinRequest) {
+	shown := false
 	if r.QueryId != "" {
 		if b.guard != nil {
-			b.guard.OnJoinQuery(ctx, Type, strconv.FormatInt(r.Chat.Id, 10), strconv.FormatInt(r.From.Id, 10), r.QueryId)
+			shown = b.guard.OnJoinQuery(ctx, Type, strconv.FormatInt(r.Chat.Id, 10), strconv.FormatInt(r.From.Id, 10), r.QueryId)
 		} else if err := b.AnswerJoinQuery(ctx, r.QueryId, domain.JoinQueue); err != nil {
 			b.log.Warn("telegram join request query not answered", "err", err)
 		}
@@ -63,7 +65,8 @@ func (b *Bot) handleJoinRequest(ctx context.Context, r *gotgbot.ChatJoinRequest)
 	if b.joins == nil || r.From.IsBot {
 		return
 	}
-	b.joins.OnJoinRequest(ctx, Type, strconv.FormatInt(r.Chat.Id, 10), strconv.FormatInt(r.From.Id, 10), time.Unix(r.Date, 0).UTC())
+	who := domain.JoinRequester{Name: strings.TrimSpace(r.From.FirstName + " " + r.From.LastName), Username: r.From.Username, FormShown: shown}
+	b.joins.OnJoinRequest(ctx, Type, strconv.FormatInt(r.Chat.Id, 10), strconv.FormatInt(r.From.Id, 10), time.Unix(r.Date, 0).UTC(), who)
 }
 
 // ApproveJoin lets a person who asked to join into the chat.

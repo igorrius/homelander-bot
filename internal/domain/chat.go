@@ -84,20 +84,31 @@ type ChatRepo interface {
 	CountByState(ctx context.Context, s ChatState) (int, error)
 }
 
-// JoinRequest is a person's pending request to join an accepted chat, by their messenger account (#389).
+// JoinRequest is a person's pending request to join an accepted chat, by their messenger account (#389), with who
+// they say they are in the messenger and how far they got with the registration form Guard Mode showed them (#391).
 type JoinRequest struct {
+	ID             int64
 	ChatID         int64
 	UserExternalID string
+	Name, Username string
 	At             time.Time
+	// FormShownAt: Guard Mode showed the registration form inside the request; FormOpenedAt: the form was opened.
+	FormShownAt, FormOpenedAt *time.Time
 }
 
 // JoinRequestRepo keeps pending join requests, so a request made before the person became an active user can be
-// looked at again once they are.
+// looked at again once they are, and admins see what waits.
 type JoinRequestRepo interface {
-	// Save records a request, or moves the time of one already recorded.
+	// Save records a request; a new request of the same account to the same chat replaces the old one.
 	Save(ctx context.Context, r JoinRequest) error
+	// Get returns ErrNotFound for an unknown id.
+	Get(ctx context.Context, id int64) (JoinRequest, error)
+	// List returns the requests made at or after since, newest first.
+	List(ctx context.Context, since time.Time) ([]JoinRequest, error)
 	// ListByUser returns the requests of an account in messenger made at or after since, oldest first.
 	ListByUser(ctx context.Context, messenger, userExternalID string, since time.Time) ([]JoinRequest, error)
+	// MarkOpened records that the account opened the form of its requests that showed one.
+	MarkOpened(ctx context.Context, messenger, userExternalID string, at time.Time) error
 	// Delete forgets a request; nothing happens when there is none.
 	Delete(ctx context.Context, chatID int64, userExternalID string) error
 	// Prune forgets requests made before t.

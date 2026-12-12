@@ -296,6 +296,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.SetMembers(penalties)
 	// Modules may let people into groups: they hear join requests and approve them or send invite links (#328).
 	moduleRuntime.Admitters = map[string]domain.ChatAdmitter{telegram.Type: bot}
+	chats.Admitters = moduleRuntime.Admitters
 	bot.SetJoinRequests(moduleRuntime)
 	// Guard Mode (#334): join request queries are queued for the admins, strangers first get the registration form.
 	joinGuard := &domain.JoinGuard{R: repos, Modules: modules, Queries: bot, PublicURL: cfg.PublicURL.String(), Log: log}
