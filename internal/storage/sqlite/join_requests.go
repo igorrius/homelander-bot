@@ -29,7 +29,7 @@ func (r JoinRequests) ListByUser(ctx context.Context, messenger, userExternalID 
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []domain.JoinRequest
 	for rows.Next() {
 		var (
