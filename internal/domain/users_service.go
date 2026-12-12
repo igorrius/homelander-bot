@@ -80,6 +80,8 @@ type Repos struct {
 	ResidentList ResidentListRepo
 	// Fields are the custom fields admins define and their values (#382).
 	Fields FieldRepo
+	// JoinRequests are the pending requests to join accepted chats (#389); nil: none are kept.
+	JoinRequests JoinRequestRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

@@ -42,20 +42,40 @@ const moduleInviteTTL = 7 * 24 * time.Hour
 // moduleAdmitPerRun caps chat.approve, chat.decline and chat.invite calls in one run.
 const moduleAdmitPerRun = 10
 
+// joinRequestTTL is how long a pending join request is kept to be looked at again: one the admins neither approved
+// nor declined in a month is left to them.
+const joinRequestTTL = 30 * 24 * time.Hour
+
 // OnJoinRequest queues chat.join_request for the modules that admit members: a person asked to join an accepted
 // chat. They learn the person's Homelander user id (null when not registered) and whether that user is active and
-// a resident, never a name, phone or messenger id.
+// a resident, never a name, phone or messenger id. The request is kept until the person joins or a module decides
+// it: should they become an active user later, the modules hear it again (#389).
 func (r *ModuleRuntime) OnJoinRequest(ctx context.Context, messenger, chatExternalID, userExternalID string, at time.Time) {
+	chat, err := r.R.Chats.GetByExternal(ctx, messenger, chatExternalID)
+	if err != nil || chat.State != ChatAccepted {
+		return
+	}
+	if r.R.JoinRequests != nil {
+		now := r.Now()
+		if err := r.R.JoinRequests.Prune(ctx, now.Add(-joinRequestTTL)); err != nil {
+			r.Log.Warn("forgetting old join requests failed", "err", err)
+		}
+		if err := r.R.JoinRequests.Save(ctx, JoinRequest{ChatID: chat.ID, UserExternalID: userExternalID, At: at}); err != nil {
+			r.Log.Warn("keeping a join request failed", "err", err)
+		}
+	}
+	r.deliverJoinRequest(ctx, chat, messenger, userExternalID, at, false)
+}
+
+// deliverJoinRequest queues chat.join_request about one request for the modules that admit members; again marks a
+// request heard before, now that the person became an active user.
+func (r *ModuleRuntime) deliverJoinRequest(ctx context.Context, chat Chat, messenger, userExternalID string, at time.Time, again bool) {
 	n, err := r.listeners(ctx, ModuleEventJoinRequest, "")
 	if err != nil {
 		r.Log.Warn("listing modules failed", "err", err)
 		return
 	}
 	if n == 0 {
-		return
-	}
-	chat, err := r.R.Chats.GetByExternal(ctx, messenger, chatExternalID)
-	if err != nil || chat.State != ChatAccepted {
 		return
 	}
 	var (
@@ -72,9 +92,57 @@ func (r *ModuleRuntime) OnJoinRequest(ctx context.Context, messenger, chatExtern
 		return
 	}
 	payload := map[string]any{"chat": chat.ID, "chat_title": chat.Title, "user": user, "active": active, "resident": resident,
-		"at": at.UTC().Format(time.RFC3339Nano)}
+		"at": at.UTC().Format(time.RFC3339Nano), "again": again}
 	if _, err := r.deliver(ctx, ModuleEventJoinRequest, payload, 0, ""); err != nil {
 		r.Log.Warn("queueing chat.join_request for modules failed", "err", err)
+	}
+}
+
+// joinRequestsAgain queues chat.join_request again for the pending requests of a user who just became active: they
+// asked to join before an admin approved them (or before they proved their phone in the bot), when the modules could
+// only leave the request to the group's admins (#389).
+func (r *ModuleRuntime) joinRequestsAgain(ctx context.Context, userID int64) {
+	if r.R.JoinRequests == nil || userID <= 0 {
+		return
+	}
+	chans, err := r.R.Channels.ListByUser(ctx, userID)
+	if err != nil {
+		r.Log.Warn("looking up a user's accounts for their join requests failed", "user", userID, "err", err)
+		return
+	}
+	since := r.Now().Add(-joinRequestTTL)
+	for _, c := range chans {
+		reqs, err := r.R.JoinRequests.ListByUser(ctx, c.Type, c.ExternalID, since)
+		if err != nil {
+			r.Log.Warn("listing a user's join requests failed", "user", userID, "err", err)
+			continue
+		}
+		for _, jr := range reqs {
+			chat, err := r.R.Chats.Get(ctx, jr.ChatID)
+			if err != nil || chat.State != ChatAccepted {
+				continue
+			}
+			r.deliverJoinRequest(ctx, chat, c.Type, c.ExternalID, jr.At, true)
+		}
+	}
+}
+
+// joinedChat forgets the pending requests of people who are in the chat now.
+func (r *ModuleRuntime) joinedChat(ctx context.Context, e GroupEvent) {
+	if r.R.JoinRequests == nil || e.Kind != "member_joined" || len(e.Joined) == 0 {
+		return
+	}
+	chat, err := r.R.Chats.GetByExternal(ctx, e.Messenger, e.ChatID)
+	if err != nil {
+		return
+	}
+	for _, j := range e.Joined {
+		if j.ExternalID == "" {
+			continue
+		}
+		if err := r.R.JoinRequests.Delete(ctx, chat.ID, j.ExternalID); err != nil {
+			r.Log.Warn("forgetting a join request failed", "err", err)
+		}
 	}
 }
 
@@ -167,6 +235,11 @@ func (run *moduleRun) chatDecide(ctx context.Context, args []json.RawMessage, ap
 		run.log("warn", fmt.Sprintf("the request of user %d to join %q was not %s: %v (is there a pending request, and is the bot an admin there with the right to invite users?)",
 			u.ID, ch.Title, verb, err), map[string]any{"chat": ch.ID, "user": u.ID})
 		return ok(map[string]any{"done": false, "reason": "refused"})
+	}
+	if run.rt.R.JoinRequests != nil {
+		if err := run.rt.R.JoinRequests.Delete(ctx, ch.ID, acct.ExternalID); err != nil {
+			run.rt.Log.Warn("forgetting a decided join request failed", "err", err)
+		}
 	}
 	return ok(map[string]any{"done": true, "shadow": false})
 }

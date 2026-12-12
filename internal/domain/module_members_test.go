@@ -166,3 +166,77 @@ export function on_event(e) {
 		t.Errorf("without members.admit = %s", got)
 	}
 }
+
+// A request made before the person was an approved resident is heard again once they become active (#389), and only
+// while it is pending: not after a module decided it, nor after the person joined.
+func TestModuleHearsJoinRequestAgainOnActivation(t *testing.T) {
+	t.Parallel()
+	e, rt, _, _ := messagesEnv(t)
+	adm := &fakeAdmitter{}
+	rt.Admitters = map[string]domain.ChatAdmitter{"telegram": adm}
+	m := manifest("again", []string{"chat.join_request"}, []string{"again.*"}, nil)
+	m.Members.Admit = true
+	install(t, rt, m, `
+export function on_event(e) {
+  homelander.kv.set("req", e.data);
+  homelander.kv.set("n", (homelander.kv.get("n") || 0) + 1);
+  if (e.data.user !== null && e.data.active && e.data.resident) homelander.kv.set("r", homelander.chat.approve(e.data.chat, e.data.user));
+}`)
+	if _, err := rt.SetShadow(ctx, "again", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	activate := func(u domain.User) {
+		t.Helper()
+		u.Status = domain.StatusActive
+		if err := e.r.Users.Update(ctx, &u); err != nil {
+			t.Fatal(err)
+		}
+		rt.OnCoreEvent(ctx, domain.UserActivatedTopic, map[string]any{"user": u.ID, "resident": true})
+		drain(t, rt)
+	}
+
+	// Asked while the application waited for an admin: left to the group's admins.
+	pending := e.mkUser("+380500000003", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
+	e.link(pending, "603")
+	rt.OnJoinRequest(ctx, "telegram", "-100", "603", e.clock.t)
+	drain(t, rt)
+	if got := kv(t, e, "again", "req"); !strings.Contains(got, `"active":false`) || !strings.Contains(got, `"again":false`) || len(adm.approved) != 0 {
+		t.Fatalf("first = %s, %v", got, adm.approved)
+	}
+	// Approved: the module hears the same request again and lets them in.
+	activate(pending)
+	if got := kv(t, e, "again", "req"); !strings.Contains(got, `"active":true`) || !strings.Contains(got, `"again":true`) {
+		t.Errorf("again = %s", got)
+	}
+	if len(adm.approved) != 1 || adm.approved[0] != "-100/603" {
+		t.Fatalf("approved = %v\nlog:\n%s", adm.approved, logs(t, rt, "again"))
+	}
+	// Decided: never heard again.
+	activate(pending)
+	if got := kv(t, e, "again", "n"); got != "2" || len(adm.approved) != 1 {
+		t.Errorf("after the decision: n = %s, approved = %v", got, adm.approved)
+	}
+
+	// A stranger asks, then joins (an admin let them in): the request is forgotten.
+	rt.OnJoinRequest(ctx, "telegram", "-100", "777", e.clock.t)
+	drain(t, rt)
+	rt.OnGroupEvent(ctx, domain.GroupEvent{Messenger: "telegram", ChatID: "-100", MessageID: "1", Kind: "member_joined",
+		Joined: []domain.GroupMember{{ExternalID: "777", Name: "New"}}, At: e.clock.t})
+	drain(t, rt)
+	stranger := e.mkUser("+380500000004", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
+	e.link(stranger, "777")
+	activate(stranger)
+	if got := kv(t, e, "again", "n"); got != "3" || len(adm.approved) != 1 {
+		t.Errorf("after joining: n = %s, approved = %v", got, adm.approved)
+	}
+
+	// A request older than the time it is kept is left to the admins.
+	old := e.mkUser("+380500000005", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
+	e.link(old, "805")
+	rt.OnJoinRequest(ctx, "telegram", "-100", "805", e.clock.t.Add(-31*24*time.Hour))
+	drain(t, rt)
+	activate(old)
+	if len(adm.approved) != 1 {
+		t.Errorf("old request approved: %v", adm.approved)
+	}
+}

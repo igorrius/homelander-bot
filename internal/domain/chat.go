@@ -84,6 +84,26 @@ type ChatRepo interface {
 	CountByState(ctx context.Context, s ChatState) (int, error)
 }
 
+// JoinRequest is a person's pending request to join an accepted chat, by their messenger account (#389).
+type JoinRequest struct {
+	ChatID         int64
+	UserExternalID string
+	At             time.Time
+}
+
+// JoinRequestRepo keeps pending join requests, so a request made before the person became an active user can be
+// looked at again once they are.
+type JoinRequestRepo interface {
+	// Save records a request, or moves the time of one already recorded.
+	Save(ctx context.Context, r JoinRequest) error
+	// ListByUser returns the requests of an account in messenger made at or after since, oldest first.
+	ListByUser(ctx context.Context, messenger, userExternalID string, since time.Time) ([]JoinRequest, error)
+	// Delete forgets a request; nothing happens when there is none.
+	Delete(ctx context.Context, chatID int64, userExternalID string) error
+	// Prune forgets requests made before t.
+	Prune(ctx context.Context, before time.Time) error
+}
+
 // TopicRepo stores forum topics.
 type TopicRepo interface {
 	Create(ctx context.Context, t *Topic) error
