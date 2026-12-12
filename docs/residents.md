@@ -59,6 +59,9 @@ link to their project.
 vote on, or several questions you answer, maybe over a few pages; both are in the same list, and the
 cabinet home shows the ones still waiting for you.
 
+![Both kinds of poll in one list](/screenshots/en/cabinet-polls-light.webp){.shot .phone .light-only}
+![Both kinds of poll in one list](/screenshots/en/cabinet-polls-dark.webp){.shot .phone .dark-only}
+
 ### Voting on one question {#voting}
 
 - Open a poll, pick your answer and press **Vote**. You can vote in the bot as well: it sends you a

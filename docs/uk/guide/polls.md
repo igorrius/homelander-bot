@@ -15,6 +15,9 @@
 
 Мешканці бачать обидва види просто як **опитування**, в одному списку в кабінеті, і бот теж називає їх опитуваннями.
 
+![Розділ «Опитування» з відкритим меню «Нове опитування»: просте чи розширене](/screenshots/uk/admin-polls-light.webp){.shot .light-only}
+![Розділ «Опитування» з відкритим меню «Нове опитування»: просте чи розширене](/screenshots/uk/admin-polls-dark.webp){.shot .dark-only}
+
 ![Опитування, що триває, у панелі адміністратора](/screenshots/uk/admin-poll-light.webp){.shot .light-only}
 ![Опитування, що триває, у панелі адміністратора](/screenshots/uk/admin-poll-dark.webp){.shot .dark-only}
 

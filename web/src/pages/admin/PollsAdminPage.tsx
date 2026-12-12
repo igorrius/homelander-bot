@@ -116,7 +116,7 @@ function PollList({ tab }: { tab: PollTab }) {
 function NewPollButton() {
   const { t } = useTranslation()
   return (
-    <Menu position="bottom-end" width={300}>
+    <Menu position="bottom-start" width={300}>
       <Menu.Target>
         <Button leftSection={<IconPlus size={16} />} rightSection={<IconChevronDown size={14} />}>{t('admin.polls.newPoll')}</Button>
       </Menu.Target>

@@ -15,6 +15,9 @@ A poll comes in two kinds, and you choose one under **New poll**:
 
 Residents see both simply as **polls**, in one list in their cabinet, and the bot calls both polls.
 
+![The polls section with New poll open: Simple or Advanced](/screenshots/en/admin-polls-light.webp){.shot .light-only}
+![The polls section with New poll open: Simple or Advanced](/screenshots/en/admin-polls-dark.webp){.shot .dark-only}
+
 ![An open poll in the admin panel](/screenshots/en/admin-poll-light.webp){.shot .light-only}
 ![An open poll in the admin panel](/screenshots/en/admin-poll-dark.webp){.shot .dark-only}
 
