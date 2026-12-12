@@ -1,5 +1,6 @@
 import { IconCar, IconChartBar, IconClipboardList, IconHammer, IconNews, IconPuzzle, IconUserCircle, type Icon } from '@tabler/icons-react'
 import { useMyModules } from '../api/modules'
+import type { CabinetModule } from '../api/types'
 
 /** One entry of the cabinet navigation (sidebar on wide screens, bottom bar on phones). */
 export interface CabinetSection {
@@ -35,13 +36,15 @@ const moduleIcons: Record<string, Icon> = {
 export function useCabinetSections(): readonly CabinetSection[] {
   const modules = useMyModules()
   if (!modules.data) return baseSections
-  return [
-    ...baseSections,
-    ...modules.data.flatMap((m) =>
-      // Only cabinet pages belong in the cabinet navigation.
-      m.nav.filter((n) => n.path.startsWith('/my/')).map((n) => ({ key: n.key === m.code ? m.code : `${m.code}.${n.key}`, to: n.path, icon: moduleIcons[n.icon] ?? IconPuzzle, labelKey: n.labelKey })),
-    ),
-  ]
+  return [...baseSections, ...moduleSections(modules.data)]
+}
+
+/** The cabinet sections of the modules turned on. */
+export function moduleSections(modules: readonly CabinetModule[]): CabinetSection[] {
+  return modules.flatMap((m) =>
+    // Only cabinet pages belong in the cabinet navigation.
+    m.nav.filter((n) => n.path.startsWith('/my/')).map((n) => ({ key: n.key === m.code ? m.code : `${m.code}.${n.key}`, to: n.path, icon: moduleIcons[n.icon] ?? IconPuzzle, labelKey: n.labelKey })),
+  )
 }
 
 /** Whether a section is the current page. */

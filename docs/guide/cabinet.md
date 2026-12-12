@@ -30,6 +30,10 @@ else gets the cabinet there. Four sections fit beside the button; with more, thr
 rest go under **More**. When a signed-in resident opens the site on a phone, the same bar stays at
 the bottom, so the site and the cabinet are one tap apart. Guests don't see it.
 
+The page in the middle is the community's main one: the installed app opens on it, a resident
+lands on it after signing in, and the phone's back button returns there from other sections. With
+an action in the middle (it is pressed, not opened) that page is the cabinet.
+
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-dark.webp){.shot .phone .dark-only}
 

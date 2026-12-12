@@ -135,6 +135,45 @@ describe('Cabinet', () => {
       expect(callsTo(calls, 'POST /me/actions/gates/open')).toHaveLength(1)
     })
 
+    describe('the installed app', () => {
+      beforeEach(() => {
+        const real = window.matchMedia
+        vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ ...real(q), matches: q.includes('standalone') }))
+      })
+      afterEach(() => vi.restoreAllMocks())
+
+      it('opens on the page in the middle, and back there from another section', async () => {
+        mockApi({ ...residentRoutes, 'GET /modules': { body: modules }, ...withMenu('feed') })
+        const { user } = renderApp('/my')
+        await waitFor(() => expect(currentLocation()).toBe('/my/feed'))
+        const bar = await screen.findByRole('navigation', { name: uk.cabinet.nav.label })
+        await user.click(within(bar).getByRole('link', { name: uk.cabinet.nav.home }))
+        // Later visits to the cabinet stay there.
+        await waitFor(() => expect(currentLocation()).toBe('/my'))
+        expect(await screen.findByRole('heading', { name: uk.cabinet.myHome.title })).toBeInTheDocument()
+      })
+
+      it('opens on the site when the site is in the middle', async () => {
+        mockApi({ ...residentRoutes, ...withMenu('site') })
+        renderApp('/my')
+        await waitFor(() => expect(currentLocation()).toBe('/'))
+      })
+
+      it('opens on the cabinet when the middle is an action or a module that is off', async () => {
+        mockApi({ ...residentRoutes, ...withMenu('polls') })
+        renderApp('/my')
+        expect(await screen.findByRole('heading', { name: uk.cabinet.myHome.title })).toBeInTheDocument()
+        expect(currentLocation()).toBe('/my')
+      })
+    })
+
+    it('stays on the cabinet opened in a browser tab', async () => {
+      mockApi({ ...residentRoutes, 'GET /modules': { body: modules }, ...withMenu('feed') })
+      renderApp('/my')
+      expect(await screen.findByRole('heading', { name: uk.cabinet.myHome.title })).toBeInTheDocument()
+      expect(currentLocation()).toBe('/my')
+    })
+
     it('gives the cabinet the middle to a resident who may not use the action', async () => {
       mockApi({ ...residentRoutes, ...withMenu('action:gates:open'), 'GET /me/actions': { body: [] } })
       renderApp('/my')

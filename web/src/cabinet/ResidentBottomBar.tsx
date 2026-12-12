@@ -9,7 +9,13 @@ import { useRunAction } from '../api/moduleActions'
 import { actionOutcome } from './actionOutcome'
 import { layoutBar } from './bottomBar'
 import { BOTTOM_BAR_HEIGHT, type NavItem, useResidentNav } from './residentNav'
+import { useStartPath } from './startPage'
 import { type TabLinkProps, useTabLink } from './tabNav'
+
+/** The bar's links as tabs, "home" being the page the app opens on (the middle button's). */
+function useBarTabLink() {
+  return useTabLink(useStartPath() ?? undefined)
+}
 
 /** The raised middle button's size. */
 const CENTER_SIZE = 56
@@ -17,7 +23,7 @@ const CENTER_SIZE = 56
 const LABEL_BOTTOM = 8
 
 function SideButton({ item, onClick }: { item: NavItem; onClick?: () => void }) {
-  const tab = useTabLink()
+  const tab = useBarTabLink()
   const IconC = item.icon
   const c = item.active ? 'teal' : 'dimmed'
   const style = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 2, minWidth: 0, paddingBottom: LABEL_BOTTOM } as const
@@ -56,7 +62,7 @@ function MoreLink({ item, link, close }: { item: NavItem; link: TabLinkProps; cl
 
 /** The raised round button in the middle: a page, or a module action run on the spot. */
 function CenterButton({ item, onRun, running }: { item: NavItem; onRun: () => void; running: boolean }) {
-  const tab = useTabLink()
+  const tab = useBarTabLink()
   const IconC = item.icon
   const ring = '0 0 0 5px var(--mantine-color-body)'
   const circle = (
@@ -116,7 +122,7 @@ export function ResidentBottomBar({ label, onSite = false }: { label: string; on
       onError: (err) => setResult(actionOutcome(t, name, undefined, err)),
     })
   }
-  const tab = useTabLink()
+  const tab = useBarTabLink()
   const side_ = (e: NavItem) => <SideButton key={e.id} item={e} onClick={e.id === '__more' ? open : undefined} />
   return (
     <Box component="nav" aria-label={label} h="100%">

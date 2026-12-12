@@ -43,7 +43,8 @@ export function registerServiceWorker() {
   })
 }
 
-function isStandalone(): boolean {
+/** Whether the page runs as the installed app (home-screen icon), not in a browser tab. */
+export function isStandalone(): boolean {
   return window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 }
 
