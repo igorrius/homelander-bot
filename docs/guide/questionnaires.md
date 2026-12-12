@@ -55,7 +55,7 @@ On the **Who and when** tab:
 | **Every resident** | Each resident in scope answers for themselves. |
 | **People with labels** | Each person who carries one of the chosen [labels](chats.md#labels) answers for themselves. |
 
-The scope works as in polls: **Houses** and **Entrances** (either one; none: everyone),
+The scope works as in polls: **Houses** and **Entrances** (either one, but a house with some of its entrances chosen counts only through them; none: everyone),
 **Residency statuses** (none ticked: every status; a checked power of attorney counts as the owner's
 status) and, per premise, the **Premise types**. **Should answer now** says how many premises or
 people that is.
@@ -68,6 +68,8 @@ responses stay with admins.
 final. **Closes at** is optional: without it the poll stays open until you close it.
 
 ## While it runs
+
+**Link** next to the state of an open advanced poll copies its bot or cabinet link to share.
 
 Residents answer in their cabinet, under **Polls** ([how it looks to them](../residents.md#questionnaires)).
 
@@ -89,7 +91,8 @@ nobody gets a personal invitation or the automatic reminder (it needs at least o
 The poll still waits in the cabinets of those who are to answer, and **Remind** still works.
 
 **Remind** sends a fresh invitation to everyone who hasn't answered: for **One response per
-premise**, to the residents of premises without a sent response. It works at most once in 12 hours.
+premise**, to the residents of premises without a sent response. Before sending, the dialog shows how many
+people will get it, so nobody messages thousands of residents by accident. It works at most once in 12 hours.
 When the poll closes in more than three days, a reminder also goes by itself a day before
 the end. When it ends, the labels get how many responses were sent (and, if the summary is shown,
 where to see it); a cancelled one, the reason.

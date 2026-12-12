@@ -1527,7 +1527,7 @@
         "premiseTypes": "Which premises vote",
         "premiseTypesHint": "Parking places and storage rooms vote only when chosen. Common premises (no house) vote only in polls not limited to some houses.",
         "entrances": "Entrances",
-        "entrancesHint": "Residents of the chosen houses and entrances vote. Where the poll is announced is set by labels."
+        "entrancesHint": "Residents of the chosen houses and entrances vote. When some entrances of a house are chosen, only they vote, not the whole house. Where the poll is announced is set by labels."
       },
       "page": {
         "person": "Person",
@@ -1587,6 +1587,11 @@
         "simpleHint": "One question: a one-tap vote in the bot, automatic results, a \"decision passed\" rule.",
         "advanced": "Advanced",
         "advancedHint": "Several questions and pages: photos, phone, conditions; answers in a table and Excel."
+      },
+      "share": {
+        "button": "Link",
+        "bot": "Copy the bot link",
+        "cabinet": "Copy the cabinet link"
       }
     },
     "questionnaires": {
@@ -1636,7 +1641,7 @@
         "housesHint": "Leave empty for every house.",
         "allHouses": "Every house",
         "entrances": "Entrances",
-        "entrancesHint": "Residents of these entrances too (with houses: either).",
+        "entrancesHint": "Residents of these entrances too. When some entrances of a house are chosen, only they answer, not the whole house.",
         "statuses": "Residency statuses",
         "statusesHint": "None ticked: every status.",
         "premiseTypes": "Premise types",
@@ -1669,7 +1674,9 @@
         "announceOnly": "Announcement only, no personal invitations",
         "announceOnlyHint": "Residents get no personal invitation from the bot and no automatic reminder: the poll only appears as the announcement in the chats and labels above. The Remind button works as usual.",
         "remind": "Remind",
-        "remindConfirm": "Send a reminder to everyone who hasn't answered yet (for premises: the people of premises without a response)? Reminders can go at most once in 12 hours.",
+        "remindConfirm": "Each gets a personal bot message asking them to answer (for premises: the people of premises without a response). Reminders can go at most once in 12 hours.",
+        "remindPeople": "People who will get the reminder: {{count}}",
+        "remindCounting": "Counting who will get the reminder…",
         "reminded": "Reminders sent: {{count}}",
         "announce": "Announce in",
         "announceHint": "Chats and people with these labels get an announcement with an \"Answer\" button and, when it ends, how many answered. Besides, the bot sends a personal invitation to everyone who is to answer."

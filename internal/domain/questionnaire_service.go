@@ -201,13 +201,18 @@ func (s *QuestionnaireService) check(ctx context.Context, q *Questionnaire, publ
 			return err
 		}
 	}
+	narrowed := map[int64]bool{}
 	for _, id := range q.EntranceIDs {
-		if _, err := s.R.Entrances.Get(ctx, id); errors.Is(err, ErrNotFound) {
+		e, err := s.R.Entrances.Get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
 			v.add("entranceIds", "invalid")
 		} else if err != nil {
 			return err
+		} else {
+			narrowed[e.HouseID] = true
 		}
 	}
+	q.HouseIDs = narrowScope(q.HouseIDs, narrowed)
 	for _, id := range q.StatusIDs {
 		if _, err := s.R.Statuses.Get(ctx, id); errors.Is(err, ErrNotFound) {
 			v.add("statusIds", "invalid")

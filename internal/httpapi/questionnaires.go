@@ -23,6 +23,7 @@ func registerQuestionnairesAdmin(h handlerCtx, routes map[string]http.HandlerFun
 	routes["POST /api/v1/admin/questionnaires/{id}/duplicate"] = h.duplicateQuestionnaire
 	registerQuestionnaireResults(routes, h)
 	routes["POST /api/v1/admin/questionnaires/{id}/remind"] = h.remindQuestionnaire
+	routes["GET /api/v1/admin/questionnaires/{id}/remind"] = h.remindQuestionnaireCount
 }
 
 type questionnaireStatsDTO struct {
@@ -260,6 +261,21 @@ func (h handlerCtx) questionnaireAction(op string) http.HandlerFunc {
 		}
 		h.writeQuestionnaire(w, r, http.StatusOK, q)
 	}
+}
+
+// remindQuestionnaireCount says how many people a reminder would go to now, for the admin to confirm it.
+func (h handlerCtx) remindQuestionnaireCount(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	n, err := h.api.Questionnaires.RemindCount(r.Context(), id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]int{"people": n})
 }
 
 // remindQuestionnaire reminds everyone whose unit hasn't answered; it answers with how many people it went to.

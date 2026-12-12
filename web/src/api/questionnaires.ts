@@ -370,6 +370,17 @@ export const questionnaireExportUrl = (id: number, format: QExportFormat, lang: 
   `/api/v1/admin/questionnaires/${id}/export/${format}?lang=${encodeURIComponent(lang)}`
 
 /** Reminds everyone whose premise (or who) hasn't answered; at most once in 12 hours. */
+/** How many people a reminder would go to now; fetched only while the admin is confirming it. */
+export function useRemindCount(id: number, enabled: boolean) {
+  return useQuery<{ people: number }, ApiError>({
+    queryKey: ['admin', 'questionnaires', 'remind', id],
+    queryFn: () => api(`/admin/questionnaires/${id}/remind`),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+  })
+}
+
 export function useRemindQuestionnaire() {
   const qc = useQueryClient()
   return useMutation<{ people: number }, ApiError, number>({

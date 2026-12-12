@@ -499,7 +499,8 @@ func TestEligibleCommunityPremiseOnlyWithoutHouseFilter(t *testing.T) {
 }
 
 // A poll may be limited to entrances next to houses: residents of the chosen houses and of the
-// chosen entrances vote (a union); without either, everyone does.
+// chosen entrances vote (a union), except that a house with some of its entrances chosen counts only
+// through them; without either, everyone does.
 func TestEligibleEntrances(t *testing.T) {
 	p := newPollEnv(t)
 	e2 := domain.Entrance{HouseID: p.houseB.ID, Number: 2}
@@ -530,6 +531,16 @@ func TestEligibleEntrances(t *testing.T) {
 	}
 	if all := p.open(); !votes(all, elsewhere) || !votes(all, inEntrance) {
 		t.Error("a poll of everyone")
+	}
+	// A house with some of its own entrances chosen means just those entrances, not the whole house.
+	narrowed := p.open(func(in *domain.PollInput) {
+		in.HouseIDs, in.EntranceIDs = ptr([]int64{p.house.ID, p.houseB.ID}), ptr([]int64{e2.ID})
+	})
+	if !votes(narrowed, inEntrance) || votes(narrowed, elsewhere) || !votes(narrowed, inHouseA) {
+		t.Error("house A, house B and entrance 2 of house B")
+	}
+	if len(narrowed.HouseIDs) != 1 || narrowed.HouseIDs[0] != p.house.ID {
+		t.Errorf("houses = %v, want only house A", narrowed.HouseIDs)
 	}
 	if only.EntranceIDs[0] != e2.ID {
 		t.Errorf("entrances not kept: %+v", only.EntranceIDs)

@@ -184,10 +184,13 @@ describe('Questionnaires in the admin panel', () => {
   it('reminds those who have not answered', async () => {
     const empty = { audience: 0, submitted: 0, drafts: 0, rows: [], summary: [] }
     const { calls } = mockApi({ ...routes, 'GET /admin/questionnaires/7': { body: questionnaire({ state: 'open' }) },
-      'GET /admin/questionnaires/7/results': { body: empty }, 'POST /admin/questionnaires/7/remind': { body: { people: 3 } } })
+      'GET /admin/questionnaires/7/results': { body: empty }, 'GET /admin/questionnaires/7/remind': { body: { people: 1234 } },
+      'POST /admin/questionnaires/7/remind': { body: { people: 3 } } })
     const { user } = renderApp('/admin/modules/questionnaires/7')
     await user.click(await screen.findByRole('button', { name: uk.admin.questionnaires.form.remind }))
     const dialog = await screen.findByRole('dialog')
+    // The admin sees how many people the reminder goes to before sending it.
+    expect(await within(dialog).findByText(uk.admin.questionnaires.form.remindPeople.replace('{{count}}', '1234'))).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: uk.common.confirm }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/questionnaires/7/remind')).toHaveLength(1))
   })
