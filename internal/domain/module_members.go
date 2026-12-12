@@ -28,6 +28,15 @@ type ChatMembership interface {
 	IsMember(ctx context.Context, chatID, userID string) (bool, error)
 }
 
+// ChatRemover is a messenger that can take a person out of a group without keeping them out: they may come back by
+// an invite link (#394).
+type ChatRemover interface {
+	Kick(ctx context.Context, chatID, userID string) error
+}
+
+// ActModuleMemberRemoved is a module taking a person out of a group (chat.remove).
+const ActModuleMemberRemoved = "module.member_removed"
+
 // UserActivatedTopic is the core event (bus:user.activated) of a person who became an active user the bot can
 // reach: approved after sharing their phone, activated in the bot, an active user who linked the messenger, or
 // unblocked. Its payload is {user, resident}.
@@ -167,7 +176,11 @@ func (r *ModuleRuntime) joinedChat(ctx context.Context, e GroupEvent) {
 // admitTarget reads (chat, user) of chat.approve, chat.decline and chat.invite and finds the chat and the user's
 // account in the chat's messenger. A soft problem (no account there) comes back as reason, with no error.
 func (run *moduleRun) admitTarget(ctx context.Context, call string, args []json.RawMessage) (Chat, User, Channel, string, error) {
-	if !run.mod.Manifest.Members.Admit {
+	if call == "chat.remove" {
+		if !run.mod.Manifest.Members.Remove {
+			return Chat{}, User{}, Channel{}, "", modrt.Refuse("forbidden", "the manifest does not let the module remove members (members.remove)")
+		}
+	} else if !run.mod.Manifest.Members.Admit {
 		return Chat{}, User{}, Channel{}, "", modrt.Refuse("forbidden", "the manifest does not let the module admit members (members.admit)")
 	}
 	var chatID, userID int64
@@ -181,7 +194,7 @@ func (run *moduleRun) admitTarget(ctx context.Context, call string, args []json.
 		return Chat{}, User{}, Channel{}, "", modrt.Refuse("invalid", "%s takes a chat id and a Homelander user id", call)
 	}
 	if run.admits >= moduleAdmitPerRun {
-		return Chat{}, User{}, Channel{}, "", modrt.Refuse("limit", "at most %d of chat.approve, chat.decline and chat.invite per event", moduleAdmitPerRun)
+		return Chat{}, User{}, Channel{}, "", modrt.Refuse("limit", "at most %d of chat.approve, chat.decline, chat.invite and chat.remove per event", moduleAdmitPerRun)
 	}
 	ch, err := run.rt.R.Chats.Get(ctx, chatID)
 	if errors.Is(err, ErrNotFound) || (err == nil && ch.State != ChatAccepted) {
@@ -330,4 +343,54 @@ func (run *moduleRun) chatInvite(ctx context.Context, args []json.RawMessage) (j
 		return nil, err
 	}
 	return ok(map[string]any{"sent": true, "shadow": false})
+}
+
+// chatRemove takes a person out of an accepted group without keeping them out (#394): they may come back by an
+// invite link. Admins and operators are never removed. Audited as module.member_removed.
+func (run *moduleRun) chatRemove(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
+	ch, u, acct, reason, err := run.admitTarget(ctx, "chat.remove", args)
+	if err != nil {
+		return nil, err
+	}
+	if reason == "" && (u.Staff() || u.Source == SourceBootstrap) {
+		reason = "staff"
+	}
+	if reason != "" {
+		return ok(map[string]any{"removed": false, "reason": reason})
+	}
+	if run.test != nil {
+		return ok(map[string]any{"removed": true, "shadow": run.mod.Shadow, "test": true})
+	}
+	a, err := run.admitter(ch)
+	if err != nil {
+		return nil, err
+	}
+	rm, isRM := a.(ChatRemover)
+	if !isRM {
+		return nil, modrt.Refuse("unavailable", "this server cannot take people out of %s chats", ch.Messenger)
+	}
+	if mc, isMC := a.(ChatMembership); isMC {
+		in, err := mc.IsMember(ctx, ch.ExternalID, acct.ExternalID)
+		if err != nil {
+			run.log("warn", fmt.Sprintf("could not check whether user %d is in %q: %v", u.ID, ch.Title, err),
+				map[string]any{"chat": ch.ID, "user": u.ID})
+		} else if !in {
+			return ok(map[string]any{"removed": false, "reason": "not_member"})
+		}
+	}
+	if run.mod.Shadow {
+		run.log("info", fmt.Sprintf("shadow mode: user %d would have been removed from %q", u.ID, ch.Title),
+			map[string]any{"chat": ch.ID, "user": u.ID})
+		return ok(map[string]any{"removed": false, "shadow": true})
+	}
+	if err := rm.Kick(ctx, ch.ExternalID, acct.ExternalID); err != nil {
+		run.log("warn", fmt.Sprintf("user %d was not removed from %q: %v (is the bot an admin there with the right to ban users?)",
+			u.ID, ch.Title, err), map[string]any{"chat": ch.ID, "user": u.ID})
+		return ok(map[string]any{"removed": false, "reason": "refused"})
+	}
+	if err := run.rt.R.Audit.Add(ctx, AuditEntry{At: run.rt.Now(), ActorService: run.mod.Code, Action: ActModuleMemberRemoved,
+		Target: UserTarget(u.ID), Details: map[string]any{"module": run.mod.Code, "chat": ch.ID, "chatTitle": ch.Title}}); err != nil {
+		return nil, err
+	}
+	return ok(map[string]any{"removed": true, "shadow": false})
 }

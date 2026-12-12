@@ -164,6 +164,8 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.chatDecide(ctx, args, false)
 	case "chat.invite":
 		return run.chatInvite(ctx, args)
+	case "chat.remove":
+		return run.chatRemove(ctx, args)
 	case "msg.tag_members":
 		return run.msgTagMembers(ctx, args)
 	case "msg.tag_user":

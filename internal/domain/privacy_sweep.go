@@ -14,9 +14,14 @@ const privacySweepEvery = time.Hour
 // Sweep does what the rules say after consent ends: a consent past its rule's expiry gets an
 // "expired" entry, and once a withdrawn or expired consent's retention passed, its purpose's module
 // deletes or anonymizes the data (in the mode of the rule the consent ended under). It returns how
-// many consents' data it handled.
+// many consents' data it handled. It also deletes the messenger accounts of people erased more than
+// ErasedAccountGrace ago.
 func (s *PrivacyService) Sweep(ctx context.Context) (int, error) {
 	if err := s.expire(ctx); err != nil {
+		return 0, err
+	}
+	// Erased people's messenger accounts, kept a while for the modules to take them out of groups (#394).
+	if _, err := s.R.Channels.DeleteOfErasedBefore(ctx, s.Now().Add(-ErasedAccountGrace)); err != nil {
 		return 0, err
 	}
 	events, err := s.R.Privacy.Unhandled(ctx)

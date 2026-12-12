@@ -82,6 +82,10 @@ export interface AdminUser extends Me {
   createdAt: string
   approvedAt?: string
   activatedAt?: string
+  /** When the person asked to have their data erased and the admins have yet to decide. */
+  eraseRequestedAt?: string
+  /** When their data was erased: the account is an empty shell kept for the history. */
+  erasedAt?: string
   /** What the resident list says of a pending application: approved once the phone is proved in the bot, or the list has other premises. */
   listHint?: 'auto' | 'differs'
 }
@@ -429,7 +433,7 @@ export interface AccessGrant {
 }
 
 /** The kinds of the system's own notices, in the order the settings show them. */
-export const noticeKinds = ['applications', 'consent', 'modules'] as const
+export const noticeKinds = ['applications', 'consent', 'modules', 'erasure'] as const
 export type NoticeKind = (typeof noticeKinds)[number]
 
 /** Where a kind of notice goes: nobody, every active admin privately, or the chats and people of some labels. */

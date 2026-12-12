@@ -47,6 +47,10 @@ type User struct {
 	ActivatedAt *time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	// EraseRequestedAt is when the person asked to have their data erased and the admins have yet to decide (#394).
+	EraseRequestedAt *time.Time
+	// ErasedAt is when their data was erased: the account is an empty shell kept for the history.
+	ErasedAt *time.Time
 }
 
 // Channel is a linked messenger account of a user.
@@ -70,6 +74,8 @@ type UserFilter struct {
 	// Staff keeps admins and operators only.
 	Staff      bool
 	IsResident *bool
+	// EraseRequested keeps the people who asked to have their data erased and are not erased yet.
+	EraseRequested bool
 	// NewestFirst orders by creation time, newest first, instead of by name.
 	NewestFirst bool
 	Limit       int
@@ -93,6 +99,8 @@ type ChannelRepo interface {
 	ListByUser(ctx context.Context, userID int64) ([]Channel, error)
 	GetByExternal(ctx context.Context, typ, externalID string) (Channel, error)
 	Delete(ctx context.Context, id int64) error
+	// DeleteOfErasedBefore removes the accounts of the people erased before t.
+	DeleteOfErasedBefore(ctx context.Context, t time.Time) (int, error)
 }
 
 // Staff reports whether the user works in the admin panel: an admin or an operator.

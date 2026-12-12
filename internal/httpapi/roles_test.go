@@ -13,6 +13,10 @@ func TestOperatorRoute(t *testing.T) {
 	for pattern, want := range map[string]bool{
 		"GET /api/v1/admin/users":                              true,
 		"POST /api/v1/admin/users/{id}/approve":                true,
+		"POST /api/v1/admin/users/{id}/move-out":               true,
+		"GET /api/v1/admin/users/erase-requests":               true,
+		"POST /api/v1/admin/users/{id}/erase":                  false,
+		"POST /api/v1/admin/users/{id}/erase/decline":          false,
 		"PATCH /api/v1/admin/users/{id}":                       true,
 		"POST /api/v1/admin/penalties":                         true,
 		"POST /api/v1/admin/feed/posts/{id}/publish":           true,

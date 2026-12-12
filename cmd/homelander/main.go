@@ -197,6 +197,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents, Limits: limits,
 		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(),
 		Exports: docstore.NewExports(filepath.Join(filepath.Dir(cfg.DatabasePath), "exports")), Log: log}
+	users.CloseOwnerships = property.CloseOwnershipsOf
 	fields := &domain.FieldService{R: repos, Now: now, Region: cfg.DefaultPhoneRegion, Property: property}
 	// Exports a restart cut short, expired ones and stray files go before anyone can ask for them.
 	if err := property.SweepExports(ctx, true); err != nil {

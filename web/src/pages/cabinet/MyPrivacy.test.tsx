@@ -53,4 +53,21 @@ describe('My data and consents', () => {
     expect(reminder).toHaveTextContent(uk.myPrivacy.reminder.title)
     expect(within(reminder).getByRole('link', { name: uk.myPrivacy.title })).toHaveAttribute('href', '/my/privacy')
   })
+  it('asks the admins to erase the data and takes the request back', async () => {
+    let requested: string | null = null
+    const { calls } = mockApi({
+      ...residentRoutes,
+      'GET /me/consents': () => ({ body: { consents: [], history: [], policyUrl: '/p/privacy', eraseRequestedAt: requested } }),
+      'POST /me/erase-request': () => { requested = '2026-12-12T10:00:00Z'; return { status: 204 } },
+      'DELETE /me/erase-request': () => { requested = null; return { status: 204 } },
+    })
+    const { user } = renderApp('/my/privacy')
+    const card = await screen.findByTestId('erase-card')
+    await user.click(within(card).getByRole('button', { name: uk.myPrivacy.erase.ask }))
+    await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
+    await user.click(await within(card).findByRole('button', { name: uk.myPrivacy.erase.cancel }))
+    await waitFor(() => expect(callsTo(calls, 'DELETE /me/erase-request')).toHaveLength(1))
+    expect(callsTo(calls, 'POST /me/erase-request')).toHaveLength(1)
+    expect(await within(card).findByRole('button', { name: uk.myPrivacy.erase.ask })).toBeInTheDocument()
+  })
 })

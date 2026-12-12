@@ -1,8 +1,8 @@
 import { Alert, Anchor, Badge, Button, Card, Group, List, Loader, Stack, Table, Text, Title } from '@mantine/core'
-import { IconDownload, IconShieldLock } from '@tabler/icons-react'
+import { IconDownload, IconEraser, IconShieldLock } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMyConsents, useWithdrawConsent, type MyConsent } from '../../api/consents'
+import { useEraseRequest, useMyConsents, useWithdrawConsent, type MyConsent } from '../../api/consents'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { ConsentDialog } from '../../components/consent/ConsentDialog'
 import { errorText } from '../../lib/errors'
@@ -61,13 +61,50 @@ function ConsentCard({ c }: { c: MyConsent }) {
   )
 }
 
+/** Asking the admins to erase the person's data (when they moved out, say), or taking the request back. */
+function EraseCard({ requestedAt }: { requestedAt?: string | null }) {
+  const { t, i18n } = useTranslation()
+  const erase = useEraseRequest()
+  return (
+    <Card withBorder data-testid="erase-card">
+      <Stack gap="xs">
+        <Group gap="xs">
+          <IconEraser size={20} stroke={1.6} />
+          <Title order={2} size="h4">{t('myPrivacy.erase.title')}</Title>
+        </Group>
+        {requestedAt ? (
+          <>
+            <Text size="sm">{t('myPrivacy.erase.requested', { at: formatDateTime(requestedAt, i18n.language) })}</Text>
+            <Group>
+              <Button size="xs" variant="default" loading={erase.isPending} onClick={() => erase.mutate(false)}>
+                {t('myPrivacy.erase.cancel')}
+              </Button>
+            </Group>
+          </>
+        ) : (
+          <>
+            <Text size="sm" c="dimmed">{t('myPrivacy.erase.about')}</Text>
+            <Group>
+              <ConfirmButton size="xs" color="red" variant="light" loading={erase.isPending}
+                message={t('myPrivacy.erase.confirm')} onConfirm={() => erase.mutate(true)}>
+                {t('myPrivacy.erase.ask')}
+              </ConfirmButton>
+            </Group>
+          </>
+        )}
+        {erase.error && <Alert color="red">{errorText(t, erase.error)}</Alert>}
+      </Stack>
+    </Card>
+  )
+}
+
 /** The person's own data: their consents per purpose, the log, a copy of their data and their rights. */
 export function MyPrivacyPage() {
   const { t, i18n } = useTranslation()
   const q = useMyConsents(i18n.language)
   if (q.isPending) return <Loader />
   if (q.isError) return <Alert color="red">{errorText(t, q.error)}</Alert>
-  const { consents, history, policyUrl } = q.data
+  const { consents, history, policyUrl, eraseRequestedAt } = q.data
   const title = (code: string) => consents.find((c) => c.purpose === code)?.title ?? code
   return (
     <Stack gap="lg">
@@ -98,6 +135,7 @@ export function MyPrivacyPage() {
           </Group>
         </Stack>
       </Card>
+      <EraseCard requestedAt={eraseRequestedAt} />
       <Card withBorder>
         <Stack gap="xs">
           <Title order={2} size="h4">{t('myPrivacy.history')}</Title>

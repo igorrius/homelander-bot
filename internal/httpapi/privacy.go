@@ -25,6 +25,8 @@ func registerPrivacyPublic(h handlerCtx) {
 	m.Handle("DELETE /api/v1/me/consents/{purpose}", RequireUser(http.HandlerFunc(h.withdrawConsent)))
 	m.Handle("GET /api/v1/me/attestations/{purpose}", RequireUser(http.HandlerFunc(h.attestationText)))
 	m.Handle("GET /api/v1/me/export", RequireUser(http.HandlerFunc(h.myExport)))
+	m.Handle("POST /api/v1/me/erase-request", RequireUser(http.HandlerFunc(h.requestErase)))
+	m.Handle("DELETE /api/v1/me/erase-request", RequireUser(http.HandlerFunc(h.cancelErase)))
 }
 
 // myExport hands the person what the community keeps about them, as a JSON file.
@@ -570,7 +572,13 @@ func (h handlerCtx) myConsents(w http.ResponseWriter, r *http.Request) {
 	for _, e := range events {
 		history = append(history, h.toConsentEvent(r, n, e))
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"consents": out, "history": history, "policyUrl": domain.PolicyPath})
+	me, err := h.api.Users.Get(r.Context(), u.ID)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"consents": out, "history": history, "policyUrl": domain.PolicyPath,
+		"eraseRequestedAt": me.EraseRequestedAt})
 }
 
 // myConsent is one purpose's state and text, for the dialog shown when an action needs consent.
@@ -633,6 +641,26 @@ func (h handlerCtx) giveConsent(w http.ResponseWriter, r *http.Request) {
 func (h handlerCtx) withdrawConsent(w http.ResponseWriter, r *http.Request) {
 	u, _ := CurrentUser(r)
 	if _, err := h.api.Privacy.Withdraw(r.Context(), u.ID, r.PathValue("purpose"), domain.ViaWeb, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// requestErase records the person's own request to have their data erased (#394); the admins decide.
+func (h handlerCtx) requestErase(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	if err := h.api.Users.RequestErase(r.Context(), u.ID, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// cancelErase takes the person's request back.
+func (h handlerCtx) cancelErase(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	if err := h.api.Users.CancelEraseRequest(r.Context(), u.ID, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}

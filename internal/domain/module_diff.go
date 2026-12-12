@@ -20,7 +20,7 @@ type ModulePermissions struct {
 	// Messages is "send" when the module may post to chats, "private" when it may write to people privately
 	// (a premise's residents, whoever pressed its button), "delete" when
 	// it may delete messages in groups, "tag" when it may tag members and
-	// "admit" when it may let people into groups (members.admit), "vehicles_read" when it may look plates up and
+	// "admit" when it may let people into groups (members.admit), "remove" when it may take them out (members.remove), "vehicles_read" when it may look plates up and
 	// hear the register's events, "vehicles_call" when it may call a car's owners and "stock_read" when it may read
 	// the housing stock and learn the premises of who presses its buttons.
 	Messages []string `json:"messages"`
@@ -51,6 +51,9 @@ func permissionsOf(m ModuleManifest) ModulePermissions {
 	}
 	if m.Members.Admit {
 		p.Messages = append(p.Messages, "admit")
+	}
+	if m.Members.Remove {
+		p.Messages = append(p.Messages, "remove")
 	}
 	if m.Messages.Tag {
 		p.Messages = append(p.Messages, "tag")

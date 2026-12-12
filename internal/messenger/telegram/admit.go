@@ -11,7 +11,11 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-var _ domain.ChatAdmitter = (*Bot)(nil)
+var (
+	_ domain.ChatAdmitter   = (*Bot)(nil)
+	_ domain.ChatMembership = (*Bot)(nil)
+	_ domain.ChatRemover    = (*Bot)(nil)
+)
 
 // JoinRequests hears about people asking to join a chat (#328).
 type JoinRequests interface {

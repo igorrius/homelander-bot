@@ -74,7 +74,7 @@ export function cardChanged(qc: QueryClient, card: UserCard) {
   void qc.invalidateQueries({ queryKey: qka.summary })
 }
 
-export type UserAction = 'approve' | 'reject' | 'disable' | 'enable' | 'activate'
+export type UserAction = 'approve' | 'reject' | 'disable' | 'enable' | 'activate' | 'erase' | 'erase/decline'
 
 export function useUserAction() {
   const qc = useQueryClient()
@@ -82,6 +82,29 @@ export function useUserAction() {
     mutationFn: ({ id, action }) => api<UserCard>(`/admin/users/${id}/${action}`, json('POST')),
     onSuccess: (card) => cardChanged(qc, card),
   })
+}
+
+/** Marks a person as moved out; ownershipEnd ("YYYY-MM-DD") also ends their ownership records on that day. */
+export function useMoveOut() {
+  const qc = useQueryClient()
+  return useMutation<UserCard, ApiError, { id: number; ownershipEnd: string }>({
+    mutationFn: ({ id, ownershipEnd }) => api<UserCard>(`/admin/users/${id}/move-out`, json('POST', { ownershipEnd })),
+    onSuccess: (card) => {
+      cardChanged(qc, card)
+      void qc.invalidateQueries({ queryKey: ['admin', 'erase-requests'] })
+    },
+  })
+}
+
+export interface EraseRequest {
+  id: number
+  name: string
+  requestedAt: string
+}
+
+/** The people who asked to have their data erased, oldest first. */
+export function useEraseRequests() {
+  return useQuery({ queryKey: ['admin', 'erase-requests'], queryFn: () => api<EraseRequest[]>('/admin/users/erase-requests') })
 }
 
 export interface NewUser {

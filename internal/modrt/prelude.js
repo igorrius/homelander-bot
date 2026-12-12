@@ -73,6 +73,7 @@
       approve: (chat, user) => host("chat.approve", [chat, user]),
       decline: (chat, user) => host("chat.decline", [chat, user]),
       invite: (chat, user) => host("chat.invite", [chat, user]),
+      remove: (chat, user) => host("chat.remove", [chat, user]),
     },
     vehicles: {
       normalize: (plate) => host("vehicles.normalize", [plate]),

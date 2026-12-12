@@ -11,6 +11,7 @@ import { errorText } from '../../lib/errors'
 import { formatDateTime, fullName } from '../../lib/format'
 import { roleOf, rolePatch, useIsAdmin, type Role } from '../../lib/roles'
 import { StatusBadge } from './StatusBadge'
+import { EraseBlock, MoveOutButton } from './UserLeave'
 
 /** A small copy-to-clipboard icon button. */
 export function Copy({ value, label }: { value: string; label: string }) {
@@ -200,12 +201,16 @@ export function UserControls({ card }: { card: UserCard }) {
               {t('admin.user.activate')}
             </ConfirmButton>
           )}
-          {user.status === 'disabled' && (
+          {user.status === 'disabled' && !user.erasedAt && (
             <Button loading={busy} onClick={() => run('enable')}>
               {t('admin.user.enable')}
             </Button>
           )}
+          {!firstAdmin && !user.erasedAt && user.status !== 'pending_approval' && user.status !== 'rejected' && (
+            <MoveOutButton card={card} disabled={busy} />
+          )}
         </Group>}
+        {!locked && !firstAdmin && <EraseBlock card={card} canErase={viewerIsAdmin} />}
         {firstAdmin && (
           <Text size="xs" c="dimmed">
             {t('admin.user.firstAdminLocked')}

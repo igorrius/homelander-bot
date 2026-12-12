@@ -102,11 +102,13 @@ type ModuleMessages struct {
 	Private bool `json:"private,omitempty"`
 }
 
-// ModuleMembers says whether a module may let people into groups (#328).
+// ModuleMembers says whether a module may let people into groups (#328) and take them out (#394).
 type ModuleMembers struct {
 	// Admit lets it hear chat.join_request and call chat.approve,
 	// chat.decline and chat.invite.
 	Admit bool `json:"admit,omitempty"`
+	// Remove lets it take a person out of a group (chat.remove, #394), say, after bus:user.deactivated.
+	Remove bool `json:"remove,omitempty"`
 }
 
 // ModuleVehicles says what a module may do with the Vehicles module's register (#344). vehicles.normalize needs
