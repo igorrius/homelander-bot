@@ -150,6 +150,13 @@ reason `moved_out`, `disabled` or `erased`), and a module with `members.remove` 
 `chat.remove` (see [Build a module](build-a-module.md)). The Telegram account of an erased person is kept for a day
 for that, then deleted.
 
+**Coming back.** Someone who moved out may move in again. When they share their phone in the bot, it gives them the
+registration form as to anyone new; the application reuses their account, so their history stays theirs, and
+**Applications** marks it **Coming back · moved out** with the date. Once approved, the account works again with the
+premises from the application. To stop a person who moved out from applying again, press **Disable** on their card.
+Someone blocked with **Disable** cannot apply again: only **Enable** opens the account. An erased person registers as
+someone new.
+
 ## Users
 
 **Users** lists everyone, with a tab per status, a search by name, phone or premise number, and filters

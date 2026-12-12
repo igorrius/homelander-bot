@@ -540,4 +540,16 @@ describe('UserCardPage', () => {
     expect(screen.queryByRole('button', { name: uk.admin.user.enable })).toBeNull()
     expect(screen.queryByRole('button', { name: uk.admin.user.leave.moveOut })).toBeNull()
   })
+
+  it('lets an admin stop someone who moved out from coming back', async () => {
+    const moved = userCard({ status: 'disabled', isResident: false, movedOutAt: '2026-12-01T10:00:00Z' })
+    const { calls } = mockApi(routes(moved, { 'POST /admin/users/5/disable': { body: userCard({ status: 'disabled', isResident: false }) } }))
+    const { user } = renderApp('/admin/users/5')
+    expect(await screen.findByTestId('moved-out')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: uk.admin.user.leave.moveOut })).toBeNull()
+    expect(screen.getByRole('button', { name: uk.admin.user.enable })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: uk.admin.user.disable }))
+    await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/users/5/disable')).toHaveLength(1))
+  })
 })

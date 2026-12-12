@@ -77,7 +77,7 @@ describe('ApplicationsPage', () => {
   })
 
   it('approves the selected applications at once', async () => {
-    const other = adminUser({ id: 6, firstName: 'Petro', status: 'pending_approval', listHint: 'auto' })
+    const other = adminUser({ id: 6, firstName: 'Petro', status: 'pending_approval', listHint: 'auto', movedOutAt: '2026-11-01T10:00:00Z' })
     const { calls } = mockApi({
       ...routes,
       'GET /admin/users': { body: { items: [pending, other], total: 2 } },
@@ -85,6 +85,7 @@ describe('ApplicationsPage', () => {
     })
     const { user } = renderApp('/admin/applications')
     expect(await screen.findByText(uk.admin.applications.listHint.auto)).toBeInTheDocument()
+    expect(screen.getByTestId('returning')).toHaveTextContent('Повертається')
     await user.click(screen.getByLabelText(uk.admin.applications.selectAll))
     await user.click(screen.getByRole('button', { name: /Схвалити вибрані \(2\)/ }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/applications/approve')[0]?.body).toEqual({ ids: [5, 6] }))

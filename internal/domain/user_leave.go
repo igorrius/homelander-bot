@@ -142,7 +142,8 @@ func (s *UserService) MoveOut(ctx context.Context, id int64, in MoveOutInput, ac
 				return err
 			}
 		}
-		u.IsResident = false
+		now := s.Now()
+		u.IsResident, u.MovedOutAt = false, &now
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return err
 		}

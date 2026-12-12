@@ -86,6 +86,8 @@ export interface AdminUser extends Me {
   eraseRequestedAt?: string
   /** When their data was erased: the account is an empty shell kept for the history. */
   erasedAt?: string
+  /** When an admin marked the person as moved out; on a pending application it means they are coming back. */
+  movedOutAt?: string
   /** What the resident list says of a pending application: approved once the phone is proved in the bot, or the list has other premises. */
   listHint?: 'auto' | 'differs'
 }

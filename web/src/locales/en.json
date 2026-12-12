@@ -158,7 +158,8 @@
         "pendingCapHint": "When this many wait for approval, the form closes for a while (\"Too many applications are waiting right now\"). Raise it before inviting a large community. People on the resident list who confirmed their phone in Telegram are let through anyway.",
         "joinFormHours": "Hours to send the form from a group join request",
         "joinFormHoursHint": "When the bot shows the form to someone asking to join a group, it tells them how long they have. Whoever hasn't sent it by then is declined and can ask again. 0 = never decline."
-      }
+      },
+      "returning": "Coming back · moved out {{at}}"
     },
     "users": {
       "name": "Name",
@@ -332,7 +333,9 @@
         "decline": "Decline",
         "declineConfirm": "Decline the request? The person gets a message in the bot that their data was not erased for now and that they should talk to the admins.",
         "adminsDecide": "An admin decides.",
-        "staffFirst": "This is an admin or an operator: take the role away before erasing their data."
+        "staffFirst": "This is an admin or an operator: take the role away before erasing their data.",
+        "movedOutAt": "Moved out {{at}}. They may apply again in the bot; an admin approves it. To stop them coming back, press \"Disable\".",
+        "returning": "Coming back: moved out {{at}}. Once approved, the account works again with the premises from the application; the history stays."
       }
     },
     "audit": {

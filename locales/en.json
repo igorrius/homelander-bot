@@ -182,7 +182,8 @@
     "rejected": "Your application was not approved. For questions, contact the administrators.",
     "application": {
       "text": "📝 New application\n{{.Name}}\n{{.Premises}}\nVia: {{.Via}} · Waiting: {{.Pending}}",
-      "button": "Open applications"
+      "button": "Open applications",
+      "returning": "↩️ Coming back: moved out on {{.Date}}"
     },
     "consent": {
       "withdrawn": "🔒 {{.Name}} withdrew the consent “{{.Purpose}}”.",
