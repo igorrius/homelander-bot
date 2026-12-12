@@ -15,7 +15,8 @@ shows who they are with a member tag such as "2 / 45 / O" (entrance / premise / 
    The application is also in **Applications** and on **Overview**.
 4. **An admin approves.** The bot tells the person they were approved.
 5. **The bot lets them into the group.** A module sends the person a personal invite link (one
-   person, 7 days) and approves their request to join, because they are an active resident.
+   person, 7 days) and approves their request to join, because they are an active resident. Someone
+   who is in the group already gets no link.
    Telegram does not let a bot add a person to a group: a link or an approved request is as close
    to "add at once" as it gets.
 6. **The group shows who they are.** When they join or write, the module gives them a member tag

@@ -84,6 +84,30 @@ function SharePhone({ waiting, cancelled, onShare }: { waiting: boolean; cancell
   )
 }
 
+/**
+ * The form opened on the web, with no phone proven by the bot: the first step is the bot, which confirms the number
+ * and gives the same form back with it filled in, so approval then lets the person in at once. People without
+ * Telegram can still fill the form here.
+ */
+function StartInBot({ botUrl, onManual }: { botUrl: string; onManual(): void }) {
+  const { t } = useTranslation()
+  return (
+    <Stack maw={520} data-testid="start-in-bot">
+      <Text>{t('register.startInBot')}</Text>
+      <Button component="a" href={botUrl} target="_blank" rel="noopener noreferrer" w="fit-content">
+        {t('register.openBot')}
+      </Button>
+      <Text size="sm" c="dimmed">
+        {t('register.qrHint')}
+      </Text>
+      <QrLink url={botUrl} />
+      <Anchor component="button" type="button" size="sm" onClick={onManual} w="fit-content">
+        {t('register.noTelegram')}
+      </Anchor>
+    </Stack>
+  )
+}
+
 function LinkExpired({ botUrl, inTelegram }: { botUrl: string; inTelegram: boolean }) {
   const { t } = useTranslation()
   if (inTelegram)
@@ -127,6 +151,8 @@ export function RegisterPage() {
   const prefill = usePrefill(proof)
   // Set when the server refused the token on submit (it expired meanwhile).
   const [dropped, setDropped] = useState(false)
+  // Chose to fill the form here instead of starting in the bot.
+  const [manual, setManual] = useState(false)
   // What the person typed; null while they have not touched the field.
   const [ownPhone, setOwnPhone] = useState<string | null>(null)
   const [firstName, setFirstName] = useState('')
@@ -215,11 +241,12 @@ export function RegisterPage() {
   )
 
   const body = () => {
-    if (options.isPending || terms.isPending || (proof !== null && prefill.isPending)) return <Loader />
+    if (options.isPending || terms.isPending || (proof !== null && prefill.isPending) || (proof === null && site.isPending)) return <Loader />
     if (options.isError || terms.isError) return <Alert color="red">{t('errors.unknown')}</Alert>
     const { houses, statuses } = options.data
     if (houses.length === 0 || statuses.length === 0) return <Alert>{t('register.unavailable')}</Alert>
     if (register.isSuccess) return <Done botUrl={site.data?.botUrl ?? ''} inTelegram={tg !== null && locked} joining={joining} />
+    if (proof === null && !manual && site.data?.botUrl) return <StartInBot botUrl={site.data.botUrl} onManual={() => setManual(true)} />
     const chosen = rows.map((r) => r.premiseId)
     const rowsComplete = rows.every((r, i) => r.premiseId && r.statusId && chosen.indexOf(r.premiseId) === i)
     const complete = phone.trim() && firstName.trim() && lastName.trim() && rowsComplete && consent && (minAge === 0 || age)

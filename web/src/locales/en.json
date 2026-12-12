@@ -27,7 +27,9 @@
   },
   "register": {
     "title": "Registration application",
-    "intro": "Fill in the form. An administrator checks it, then you activate your account in the Telegram bot.",
+    "intro": "Fill in the form and an administrator will check it.",
+    "startInBot": "Start in the Telegram bot: it asks you to share your phone number and opens this form with the number already confirmed. Then, as soon as an administrator approves your application, you can log in.",
+    "noTelegram": "I don't have Telegram, fill in the form here",
     "phone": "Phone number",
     "firstName": "First name",
     "lastName": "Last name",

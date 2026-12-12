@@ -22,6 +22,12 @@ type ChatAdmitter interface {
 	InviteLink(ctx context.Context, chatID, name string, expires time.Time) (string, error)
 }
 
+// ChatMembership is a ChatAdmitter that can tell whether someone is in the chat already, so nobody already there gets
+// an invite link (#393).
+type ChatMembership interface {
+	IsMember(ctx context.Context, chatID, userID string) (bool, error)
+}
+
 // UserActivatedTopic is the core event (bus:user.activated) of a person who became an active user the bot can
 // reach: approved after sharing their phone, activated in the bot, an active user who linked the messenger, or
 // unblocked. Its payload is {user, resident}.
@@ -284,6 +290,15 @@ func (run *moduleRun) chatInvite(ctx context.Context, args []json.RawMessage) (j
 	a, err := run.admitter(ch)
 	if err != nil {
 		return nil, err
+	}
+	if mc, isMC := a.(ChatMembership); isMC {
+		in, err := mc.IsMember(ctx, ch.ExternalID, acct.ExternalID)
+		if err != nil {
+			run.log("warn", fmt.Sprintf("could not check whether user %d is in %q: %v", u.ID, ch.Title, err),
+				map[string]any{"chat": ch.ID, "user": u.ID})
+		} else if in {
+			return ok(map[string]any{"sent": false, "reason": "already_member"})
+		}
 	}
 	if !run.rt.sendRate.take(run.mod.Code, run.rt.Now(), 1) {
 		return nil, modrt.Refuse("limit", "at most %d messages an hour", moduleMsgPerHour)

@@ -11,8 +11,10 @@ phone in the bot → **Active**
 ![The registration form on a phone](/screenshots/en/register-light.webp){.shot .phone .light-only}
 ![The registration form on a phone](/screenshots/en/register-dark.webp){.shot .phone .dark-only}
 
-1. **Apply.** The person opens the registration link (`/register`, pinned in the chat) and fills in
-   phone, name, their apartment and **I am** (owner, tenant, …), and agrees to the terms. The
+1. **Apply.** The person opens the registration link (`/register`, pinned in the chat). It first
+   sends them to the bot: they share their phone there, and the bot opens the same form with the
+   number already confirmed, so approval lets them in at once. Someone without Telegram presses
+   **I don't have Telegram** and types the number in the form. They fill in name, their apartment and **I am** (owner, tenant, …), and agrees to the terms. The
    apartment is found by its number: typing "512" offers "Section 3 · apt 512", so there is no house
    to pick. Parking places, storage rooms and non-residential premises can be found the same way (see
    [Housing stock](stock.md#registration)). **Add another premise** lists more of them in the same
@@ -20,8 +22,8 @@ phone in the bot → **Active**
 2. **Approve.** The application appears in **Applications** and on **Overview**, and the label chosen
    in **Notifications** gets a short notice (never the phone number). Open the person to correct the
    details, then **Approve** or **Reject**.
-3. **Activate.** The person opens the bot, presses **Start** and shares their phone. The account is
-   now **Active**, and the bot says so with a one-time link that opens their cabinet without a code.
+3. **Activate.** Whoever confirmed the phone in the bot is **Active** as soon as you approve. Anyone
+   else opens the bot, presses **Start** and shares their phone. The account is now **Active**, and the bot says so with a one-time link that opens their cabinet without a code.
 
 **No Telegram?** If the person cannot use the bot, open their card and press **Activate without
 Telegram** (not offered for admins). They become **Active** and count wherever active residents

@@ -11,9 +11,14 @@ import (
 )
 
 type fakeAdmitter struct {
-	approved, declined []string // "chat/user"
-	links              []string // "chat/name/expires"
+	approved, declined []string        // "chat/user"
+	links              []string        // "chat/name/expires"
+	members            map[string]bool // "chat/user" in the chat already
 	err                error
+}
+
+func (f *fakeAdmitter) IsMember(_ context.Context, chat, user string) (bool, error) {
+	return f.members[chat+"/"+user], nil
 }
 
 func (f *fakeAdmitter) ApproveJoin(_ context.Context, chat, user string) error {
@@ -146,6 +151,15 @@ func TestModuleAdmitsMembers(t *testing.T) {
 	drain(t, rt)
 	if got := kv(t, e, "admit", "inv"); got != `{"reason":"not_active","sent":false}` {
 		t.Errorf("pending = %s", got)
+	}
+	// Someone in the group already gets no link.
+	member := e.mkUser("+380500000004")
+	e.link(member, "604")
+	adm.members = map[string]bool{"-100/604": true}
+	rt.OnCoreEvent(ctx, domain.UserActivatedTopic, map[string]any{"user": member.ID, "resident": true})
+	drain(t, rt)
+	if got := kv(t, e, "admit", "inv"); got != `{"reason":"already_member","sent":false}` || len(adm.links) != 1 {
+		t.Errorf("member = %s, links %v", got, adm.links)
 	}
 }
 
