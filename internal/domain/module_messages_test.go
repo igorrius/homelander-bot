@@ -680,3 +680,72 @@ func TestModuleDeleteGroupMessage(t *testing.T) {
 		t.Fatalf("outbox = %+v", items)
 	}
 }
+
+func TestModuleMsgEditAndSilent(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, _ := messagesEnv(t)
+	l := domain.Label{Name: "residents", CreatedAt: e.clock.t, UpdatedAt: e.clock.t}
+	if err := e.r.Labels.Create(ctx, &l); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.r.Labels.SetLabelsOf(ctx, domain.LabelTarget{Type: domain.TargetChat, ID: ch.ID}, []int64{l.ID}); err != nil {
+		t.Fatal(err)
+	}
+	m := manifest("power", []string{"install", "settings.changed"}, []string{"power.*"}, nil)
+	m.Messages.Send = true
+	m.Settings.Fields = []domain.ModuleSettingField{{Key: "where", Type: domain.SettingLabel, Label: map[string]string{"en": "Where"}}}
+	install(t, rt, m, `
+export function on_event(e) {
+  const s = homelander.settings.get();
+  if (!s.where || e.type !== "settings.changed") return;
+  const ref = homelander.kv.get("ref");
+  if (ref) { homelander.kv.set("ed", homelander.msg.edit(ref, "Today and tomorrow")); return; }
+  homelander.kv.set("ref", homelander.msg.send(s.where, "Today", {silent: true}).ref);
+  try { homelander.msg.edit("feed:1", "x"); } catch (err) { homelander.kv.set("bad", err.code); }
+  try { homelander.msg.edit("o1", ""); } catch (err) { homelander.kv.set("empty", err.code); }
+}`)
+	if _, err := rt.SetShadow(ctx, "power", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	save := func() {
+		t.Helper()
+		if _, err := rt.SaveSettings(ctx, "power", raw(fmt.Sprintf(`{"where":%d}`, l.ID)), domain.Actor{}); err != nil {
+			t.Fatal(err)
+		}
+		drain(t, rt)
+	}
+	save()
+	items := outbox(t, e, domain.ModuleOrigin("power"))
+	if len(items) != 1 || !items[0].Msg.Silent || items[0].Msg.Text != "Today" {
+		t.Fatalf("silent send = %+v\nlog:\n%s", items, logs(t, rt, "power"))
+	}
+	if got := kv(t, e, "power", "bad"); got != `"invalid"` {
+		t.Errorf("a ref that is not one = %s", got)
+	}
+	if got := kv(t, e, "power", "empty"); got != `"invalid"` {
+		t.Errorf("an empty text = %s", got)
+	}
+
+	// Not sent yet: the pending row gets the new text and stays silent.
+	save()
+	if got := kv(t, e, "power", "ed"); got != `{"edited":1}` {
+		t.Errorf("edit pending = %s", got)
+	}
+	items = outbox(t, e, domain.ModuleOrigin("power"))
+	if len(items) != 1 || items[0].Msg.Text != "Today and tomorrow" || !items[0].Msg.Silent || items[0].State != domain.OutboxPending {
+		t.Fatalf("pending row after edit = %+v", items)
+	}
+
+	// Sent: editing it queues a row that edits the message in its place.
+	sent := items[0]
+	sent.State, sent.MessageID = domain.OutboxSent, "42"
+	if err := e.r.Outbox.Update(ctx, &sent); err != nil {
+		t.Fatal(err)
+	}
+	save()
+	items = outbox(t, e, domain.ModuleOrigin("power"))
+	ed := items[len(items)-1]
+	if len(items) != 2 || ed.Msg.Edit != "42" || ed.To != sent.To || ed.Msg.Text != "Today and tomorrow" || ed.State != domain.OutboxPending {
+		t.Fatalf("edit row = %+v", ed)
+	}
+}

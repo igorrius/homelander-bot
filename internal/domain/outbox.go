@@ -59,6 +59,9 @@ type OutMessage struct {
 	// sending anything, unless they have a tag already (#329). A tag equal
 	// to TagReplace, a tag the module set before, is replaced (#336).
 	TagMember, Tag, TagReplace string
+	// Silent sends the message without a notification (Telegram:
+	// disable_notification), such as a schedule a module posts at night.
+	Silent bool
 	// Resend, on a media edit, sends the message anew in the row's place when
 	// the messenger refuses the edit for good (the message is gone or too old).
 	Resend bool

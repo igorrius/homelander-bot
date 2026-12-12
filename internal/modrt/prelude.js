@@ -62,6 +62,7 @@
     msg: {
       send: (destination, text, options) => host("msg.send", [destination, text, opt(options)]),
       delete: (ref) => host("msg.delete", [ref]),
+      edit: (ref, text, options) => host("msg.edit", [ref, text, opt(options)]),
       delete_group: (chat, message) => host("msg.delete_group", [chat, message]),
       tag_members: (chat, message, templates, opts) => host("msg.tag_members", [chat, message, templates, opts ?? null]),
       tag_user: (chat, user, templates, opts) => host("msg.tag_user", [chat, user, templates, opts ?? null]),
