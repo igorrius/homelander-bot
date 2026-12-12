@@ -4,7 +4,7 @@ import { i18n } from '../i18n'
 import { pendingCodeTTL, rememberPendingCode } from '../lib/pendingCode'
 import uk from '../locales/uk.json'
 import { callsTo, mockApi } from '../test/api'
-import { admin, publicRoutes, resident, residentRoutes } from '../test/fixtures'
+import { admin, feedCabinetModule, publicRoutes, resident, residentRoutes, site } from '../test/fixtures'
 import { currentLocation, renderApp } from '../test/render'
 
 const codeOk = { status: 202, body: { status: 'sent_if_allowed' } }
@@ -59,6 +59,19 @@ describe('LoginPage', () => {
     await user.click(screen.getByRole('button', { name: uk.login.submit }))
     await waitFor(() => expect(currentLocation()).toBe('/my'))
     expect(await screen.findByRole('heading', { name: uk.cabinet.myHome.title })).toBeInTheDocument()
+  })
+
+  it("sends a resident to the page on the community's middle button", async () => {
+    mockApi({
+      ...residentLogin(),
+      'GET /site': { body: { ...site, mobileMenu: { center: 'feed', order: [] } } },
+      'GET /modules': { body: [feedCabinetModule] },
+    })
+    const { user } = renderApp('/login')
+    await enterPhone(user)
+    await enterCode(user, '123456')
+    await user.click(screen.getByRole('button', { name: uk.login.submit }))
+    await waitFor(() => expect(currentLocation()).toBe('/my/feed'))
   })
 
   it('sends a resident to the cabinet page they came for', async () => {

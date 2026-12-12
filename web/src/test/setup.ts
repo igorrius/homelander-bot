@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import { loadLocale } from '../i18n'
+import { resetStartForTests } from '../cabinet/startPage'
 import { resetInstallDismissed } from '../lib/pwa'
 
 // The shipped languages load on demand in the app; tests have both from the start.
@@ -16,6 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   localStorage.clear()
   resetInstallDismissed()
+  resetStartForTests()
 })
 
 // Mantine reads these browser APIs that jsdom lacks.
