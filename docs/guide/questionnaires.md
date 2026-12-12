@@ -55,7 +55,7 @@ On the **Who and when** tab:
 | **Every resident** | Each resident in scope answers for themselves. |
 | **People with labels** | Each person who carries one of the chosen [labels](chats.md#labels) answers for themselves. |
 
-The scope works as in polls: **Houses** and **Entrances** (either one; none: everyone),
+The scope works as in polls: **Houses** and **Entrances** (either one, but a house with some of its entrances chosen counts only through them; none: everyone),
 **Residency statuses** (none ticked: every status; a checked power of attorney counts as the owner's
 status) and, per premise, the **Premise types**. **Should answer now** says how many premises or
 people that is.
@@ -68,6 +68,8 @@ responses stay with admins.
 final. **Closes at** is optional: without it the poll stays open until you close it.
 
 ## While it runs
+
+**Link** next to the state of an open advanced poll copies its bot or cabinet link to share.
 
 Residents answer in their cabinet, under **Polls** ([how it looks to them](../residents.md#questionnaires)).
 

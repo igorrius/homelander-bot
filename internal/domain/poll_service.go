@@ -288,13 +288,18 @@ func (s *PollService) check(ctx context.Context, p *Poll, publishing bool) error
 			return err
 		}
 	}
+	narrowed := map[int64]bool{}
 	for _, id := range p.EntranceIDs {
-		if _, err := s.R.Entrances.Get(ctx, id); errors.Is(err, ErrNotFound) {
+		e, err := s.R.Entrances.Get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
 			v.add("entranceIds", "invalid")
 		} else if err != nil {
 			return err
+		} else {
+			narrowed[e.HouseID] = true
 		}
 	}
+	p.HouseIDs = narrowScope(p.HouseIDs, narrowed)
 	if len(p.StatusIDs) == 0 {
 		v.add("statusIds", "required")
 	}
@@ -619,6 +624,18 @@ func eligibleUnits(p Poll, u User, rs []Residency) []PollUnit {
 	out := make([]PollUnit, 0, len(in))
 	for _, e := range in {
 		out = append(out, e.Unit)
+	}
+	return out
+}
+
+// narrowScope drops the houses that some chosen entrance belongs to: choosing a house and some of its entrances
+// means just those entrances, not the whole house (houses and entrances otherwise add up: living in either is enough).
+func narrowScope(houses []int64, narrowed map[int64]bool) []int64 {
+	out := make([]int64, 0, len(houses))
+	for _, id := range houses {
+		if !narrowed[id] {
+			out = append(out, id)
+		}
 	}
 	return out
 }

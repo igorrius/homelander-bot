@@ -18,6 +18,7 @@ import { ConfirmButton } from '../../components/ConfirmButton'
 import { DateTimeInput } from '../../components/DateTimeInput'
 import { LabelMultiSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
+import { PollShareLinks } from '../../components/PollShareLinks'
 import { QuestionnaireBuilder } from '../../components/questionnaire/QuestionnaireBuilder'
 import { QuestionnaireFill } from '../../components/questionnaire/QuestionnaireFill'
 import { AdminQuestionnaireReport } from '../../components/questionnaire/QuestionnaireReport'
@@ -302,7 +303,7 @@ function Loaded({ id }: { id: number }) {
   if (q.isError) return <Alert color="red">{t('errors.not_found')}</Alert>
   return (
     <Stack>
-      <PageHeader icon={IconClipboardList} title={q.data.title} actions={<QuestionnaireStateBadge state={q.data.state} />}
+      <PageHeader icon={IconClipboardList} title={q.data.title} actions={<Group gap="xs">{q.data.state === 'open' && <PollShareLinks start={`q_${q.data.id}`} path={`/my/questionnaires/${q.data.id}`} />}<QuestionnaireStateBadge state={q.data.state} /></Group>}
         description={q.data.cancelReason ? t('admin.questionnaires.form.cancelledBecause', { reason: q.data.cancelReason }) : undefined} />
       <Stats q={q.data} />
       <Editor key={`${q.data.id}-${q.data.state}`} q={q.data} />

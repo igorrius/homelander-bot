@@ -10,6 +10,7 @@ import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { DateTimeInput } from '../../components/DateTimeInput'
 import { PageHeader } from '../../components/PageHeader'
+import { PollShareLinks } from '../../components/PollShareLinks'
 import { PollResults } from '../../components/PollResults'
 import { AdminPollReport } from '../../components/PollReport'
 import { percent } from '../../lib/percent'
@@ -292,7 +293,7 @@ function Dashboard({ poll }: { poll: AdminPoll }) {
   )
   return (
     <Stack>
-      <PageHeader icon={IconChartBar} title={poll.question} actions={<PollStateBadge state={poll.state} />}
+      <PageHeader icon={IconChartBar} title={poll.question} actions={<Group gap="xs">{poll.state !== 'cancelled' && <PollShareLinks start={`poll_${poll.id}`} path={`/my/polls/${poll.id}`} />}<PollStateBadge state={poll.state} /></Group>}
         description={poll.description || undefined} />
       {poll.state === 'cancelled' && <Alert color="red">{t('admin.polls.page.cancelledNote', { reason: poll.cancelReason })}</Alert>}
       {poll.state === 'cancelled' ? overview : (

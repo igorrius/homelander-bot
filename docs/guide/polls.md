@@ -37,7 +37,7 @@ a poll is not a legally binding general meeting of a residents' association.
 | **Answers** | **Standard: For / Against** (translated for each person), or **Own answers**: 2–10 of them, with **Several can be chosen** and **At most**. There is no "abstain". |
 | **Statuses** | Who votes: residents whose premise has one of the ticked [residency statuses](people.md#houses-and-premises). All are ticked at first. |
 | **Houses** | Empty, with no entrances chosen either: every house. |
-| **Entrances** | Shown once any house has [entrances](stock.md#entrances). Residents of the chosen houses **and** of the chosen entrances vote: living in either is enough. With neither chosen, everyone does. This decides only who votes; where the poll is announced is still chosen with **Announce in chats**. |
+| **Entrances** | Shown once any house has [entrances](stock.md#entrances). Residents of the chosen houses **and** of the chosen entrances vote: living in either is enough. A house with some of its own entrances chosen counts only through those entrances, not as a whole. With neither chosen, everyone does. This decides only who votes; where the poll is announced is still chosen with **Announce in chats**. |
 | **How votes count** | **1 apartment = 1 vote**: each premise votes once; anyone registered in it may vote and the last vote counts. **1 person = 1 vote**: each eligible person votes once. |
 | **Which premises vote** | With 1 apartment = 1 vote: the [premise types](stock.md) that vote. Apartments and non-residential premises by default; parking places and storage rooms vote only when ticked. Common premises (no house) vote only in a poll for every house. |
 | **Ends** | Date and time, typed the way the interface writes them (12/15/2026 6:00 PM in English, 15.12.2026 18:00 in Ukrainian) or picked with the calendar button; at most 90 days after publishing. |
@@ -51,6 +51,9 @@ a poll is not a legally binding general meeting of a residents' association.
 **Publish** opens it.
 
 ## While it runs
+
+**Link** next to the poll's state copies a link to share it anywhere: the **bot link** opens the
+poll in Telegram, the **cabinet link** opens it on the site.
 
 On publishing:
 
