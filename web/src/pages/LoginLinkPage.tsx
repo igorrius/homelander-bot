@@ -9,6 +9,7 @@ import { PageShell } from '../components/PageShell'
 import { errorText } from '../lib/errors'
 import { fullName } from '../lib/format'
 import { safeNext } from '../lib/redirect'
+import { START_STATE } from '../cabinet/startPage'
 
 const EXPIRED = '/login?link=expired'
 
@@ -31,7 +32,10 @@ export function LoginLinkPage() {
     (switchUser: boolean) => {
       if (!token) return
       mutateAsync(switchUser ? { token, switch: true } : { token }).then(
-        ({ next }) => navigate(safeNext(next) ?? '/my', { replace: true }),
+        ({ next }) => {
+          const to = safeNext(next)
+          return navigate(to ?? '/my', { replace: true, state: to ? undefined : START_STATE })
+        },
         (err: unknown) => {
           if (!(err instanceof ApiError)) return
           if (err.code === 'token_invalid') navigate(EXPIRED, { replace: true })

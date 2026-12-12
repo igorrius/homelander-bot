@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-/** The installed app's start page and the bar's "home": back from another section returns here. */
+/** The bar's default "home", the cabinet; a community's home is the page on its middle button (see startPage). */
 export const TAB_HOME = '/my'
 
 interface TabState {
@@ -30,13 +30,13 @@ function fromHome(state: unknown): boolean {
  * - From any other page a section takes that page's place.
  * - Home from a section opened that way is a step back, so the history holds no second home.
  */
-export function useTabLink() {
+export function useTabLink(home = TAB_HOME) {
   const { pathname, state } = useLocation()
   const navigate = useNavigate()
-  const atHome = pathname === TAB_HOME
+  const atHome = pathname === home
   const cameFromHome = fromHome(state)
   return (to: string): TabLinkProps => {
-    if (to === TAB_HOME) {
+    if (to === home) {
       if (atHome) return { to, replace: true }
       if (cameFromHome) {
         return {

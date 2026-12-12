@@ -1,11 +1,12 @@
 import { AppShell, Center, Container, Group, Loader, NavLink, Stack } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, Outlet, useLocation } from 'react-router'
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { useMe, useSite } from '../../api/public'
 import { ResidentBottomBar } from '../../cabinet/ResidentBottomBar'
 import { BOTTOM_BAR_HEIGHT, type NavItem, useResidentNav, WIDE } from '../../cabinet/residentNav'
+import { CABINET, isStart, markLaunched, useStartPath } from '../../cabinet/startPage'
 import { HelpButton } from '../../components/HelpButton'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { Account, Brand } from '../../components/SiteHeader'
@@ -43,9 +44,21 @@ export function CabinetLayout() {
   const me = useMe()
   const site = useSite()
   const text = useLocalized()
-  const { pathname, search } = useLocation()
+  const { pathname, search, state } = useLocation()
   const wide = useMediaQuery(WIDE, false, { getInitialValueInEffect: false })
   const { items } = useResidentNav()
+  // Opened as a start (the app's icon, or just signed in) the cabinet hands over to the page on the
+  // middle button of the bar, which the community chose as the main one.
+  const [starting] = useState(() => pathname === CABINET && isStart(state))
+  const start = useStartPath()
+  const navigate = useNavigate()
+  const started = useRef(false)
+  useEffect(() => markLaunched(), [])
+  useEffect(() => {
+    if (!starting || started.current || !me.data || start === null) return
+    started.current = true
+    if (start !== CABINET) void navigate(start, { replace: true })
+  }, [starting, start, me.data, navigate])
   const communityName = text(site.data?.communityName)
   // iOS names a home-screen icon after this tag when the cabinet is added.
   useEffect(() => {
@@ -62,7 +75,7 @@ export function CabinetLayout() {
       root.style.overflowX = before
     }
   }, [])
-  if (me.isPending) {
+  if (me.isPending || (starting && me.data && start === null)) {
     return (
       <Center h="100vh">
         <Loader />

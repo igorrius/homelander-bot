@@ -10,6 +10,7 @@ import { forgetPendingCode, pendingCodePhone, rememberPendingCode } from '../lib
 import { safeNext } from '../lib/redirect'
 import { useOnce } from '../lib/useOnce'
 import { isStaff } from '../lib/roles'
+import { START_STATE } from '../cabinet/startPage'
 
 /** Where a user lands after login without a next address: admins and operators in the panel, everyone else in the cabinet. */
 function home(u: Me): string {
@@ -48,14 +49,14 @@ export function LoginPage() {
     try {
       const { user } = await verify.mutateAsync({ phone: phone.trim(), code })
       forgetPendingCode()
-      navigate(next ?? home(user), { replace: true })
+      navigate(next ?? home(user), { replace: true, state: next ? undefined : START_STATE })
     } catch (err) {
       setCode('')
       throw err
     }
   })
 
-  if (me.data && !verify.isSuccess) return <Navigate to={next ?? home(me.data)} replace />
+  if (me.data && !verify.isSuccess) return <Navigate to={next ?? home(me.data)} replace state={next ? undefined : START_STATE} />
 
   const onPhone = (e: FormEvent) => {
     e.preventDefault()
