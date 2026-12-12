@@ -113,7 +113,9 @@ normal day, a change, and the source not answering.
 - **One message, the current one.** In a quiet chat, keep only the latest schedule: delete the
   previous message whenever you post a new one (after midnight, when the schedule changes). Add
   tomorrow's schedule to today's message with `msg.edit(ref, text)` (no new message, no
-  notification), and post at night with `{silent: true}` so nobody is woken up.
+  notification), and post at night with `{silent: true}` so nobody is woken up. `{pin: true}` keeps the
+  current one pinned: deleting the old message takes its pin off, and the bot deletes the "pinned a
+  message" line (give it the rights to pin and to delete messages).
 - **The first run is quiet.** Right after install the module only learns where things stand.
   Otherwise every install and update would post.
 - **Run now posts.** An event from **Run now** carries `"manual": true`: the module then posts today's

@@ -272,16 +272,24 @@ func (w *OutboxWorker) deliverTag(ctx context.Context, it OutboxItem, now time.T
 // deliverEdit edits a message the bot sent. Like unpinning, it is not
 // skipped in a muted chat: it changes what is there, it adds nothing. A row
 // with a picture is a media edit; with Resend, an edit refused for good is
-// sent as a new message instead.
+// sent as a new message instead. With Pin it also pins the message, unless
+// this origin's pin is on it already; a row with Pin and no text only pins.
 func (w *OutboxWorker) deliverEdit(ctx context.Context, it OutboxItem, now time.Time) error {
 	if it.Msg.ImageAssetID != 0 || it.Msg.ImageFileID != 0 {
 		return w.deliverMediaEdit(ctx, it, now)
 	}
 	m, err := w.Messengers.Get(it.Messenger)
-	if err == nil {
+	if err != nil {
+		return w.settle(ctx, it, err, now)
+	}
+	if it.Msg.Text != "" || !it.Msg.Pin {
 		msg := it.Msg
-		msg.Edit = ""
+		msg.Edit, msg.Pin = "", false
 		err = m.Edit(ctx, it.To, it.Msg.Edit, msg)
+	}
+	// Pin: pin the message (after the edit, or alone when the row has no text).
+	if err == nil && it.Msg.Pin {
+		err = w.pinEdited(ctx, m, it, now)
 	}
 	return w.settle(ctx, it, err, now)
 }

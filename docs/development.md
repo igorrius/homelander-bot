@@ -155,7 +155,9 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   the rows still pending and queues for each sent one a row with `OutMessage.DeleteOf`, which the worker turns into
   `SentDeleter.DeleteSent` with the `message_id` the sent row recorded; `msg.edit(ref, text)` rewrites the rows still
   pending (`OutboxRepo.ReplaceMsg`) and queues for each sent one a row with `OutMessage.Edit`; `msg.send`'s `silent`
-  sets `OutMessage.Silent` (Telegram `disable_notification`); `msg.delete_group(chat, message)` (manifest
+  sets `OutMessage.Silent` (Telegram `disable_notification`) and `pin` sets `OutMessage.Pin` in chats; `msg.pin(ref)` queues
+  an `OutMessage.Edit` row with `Pin` and no text (pin only), `msg.unpin(ref)` an `OutMessage.Unpin` row for the module's origin;
+  the Telegram adapter deletes the "pinned a message" notice of the bot's own pins (`dropPinNotice`) when it gets one; `msg.delete_group(chat, message)` (manifest
   `messages.delete`) queues a row with `OutMessage.DeleteMessage` for anyone's message in an accepted group, such as
   a join notice (`group.message` kinds `member_joined`, `member_left`), refused in shadow mode and logged when the
   chat's recorded `CanDelete` is false; with manifest `members.admit` (`module_members.go`, #328) a module hears

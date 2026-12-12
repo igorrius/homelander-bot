@@ -749,3 +749,72 @@ export function on_event(e) {
 		t.Fatalf("edit row = %+v", ed)
 	}
 }
+
+func TestModuleMsgPinAndUnpin(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, _ := messagesEnv(t)
+	l := domain.Label{Name: "residents", CreatedAt: e.clock.t, UpdatedAt: e.clock.t}
+	if err := e.r.Labels.Create(ctx, &l); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.r.Labels.SetLabelsOf(ctx, domain.LabelTarget{Type: domain.TargetChat, ID: ch.ID}, []int64{l.ID}); err != nil {
+		t.Fatal(err)
+	}
+	m := manifest("power", []string{"install", "settings.changed"}, []string{"power.*"}, nil)
+	m.Messages.Send = true
+	m.Settings.Fields = []domain.ModuleSettingField{{Key: "where", Type: domain.SettingLabel, Label: map[string]string{"en": "Where"}}}
+	install(t, rt, m, `
+export function on_event(e) {
+  const s = homelander.settings.get();
+  if (!s.where || e.type !== "settings.changed") return;
+  const ref = homelander.kv.get("ref");
+  const step = homelander.kv.get("step") || 0;
+  homelander.kv.set("step", step + 1);
+  if (step === 0) { homelander.kv.set("ref", homelander.msg.send(s.where, "Status", {pin: true}).ref); return; }
+  if (step === 1) { homelander.kv.set("r", homelander.msg.pin(ref)); return; }
+  homelander.kv.set("r", homelander.msg.unpin(ref));
+  try { homelander.msg.pin("feed:1"); } catch (err) { homelander.kv.set("bad", err.code); }
+}`)
+	save := func() {
+		t.Helper()
+		if _, err := rt.SaveSettings(ctx, "power", raw(fmt.Sprintf(`{"where":%d}`, l.ID)), domain.Actor{}); err != nil {
+			t.Fatal(err)
+		}
+		drain(t, rt)
+	}
+	if _, err := rt.SetShadow(ctx, "power", false, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	save()
+	items := outbox(t, e, domain.ModuleOrigin("power"))
+	sent := items[len(items)-1]
+	if !sent.Msg.Pin || sent.To.ChatID != "-100" {
+		t.Fatalf("pinned send = %+v", sent)
+	}
+	sent.State, sent.MessageID = domain.OutboxSent, "42"
+	if err := e.r.Outbox.Update(ctx, &sent); err != nil {
+		t.Fatal(err)
+	}
+
+	// Pin a sent message: a row that only pins it.
+	save()
+	items = outbox(t, e, domain.ModuleOrigin("power"))
+	pin := items[len(items)-1]
+	if pin.Msg.Edit != "42" || !pin.Msg.Pin || pin.Msg.Text != "" || pin.To != sent.To {
+		t.Fatalf("pin row = %+v\nlog:\n%s", pin, logs(t, rt, "power"))
+	}
+	if got := kv(t, e, "power", "r"); got != `{"done":1,"shadow":false}` {
+		t.Errorf("pin = %s", got)
+	}
+
+	// Unpin: a row that takes the module's pins off in that chat.
+	save()
+	items = outbox(t, e, domain.ModuleOrigin("power"))
+	un := items[len(items)-1]
+	if un.Msg.Unpin != domain.ModuleOrigin("power") || un.To != sent.To {
+		t.Fatalf("unpin row = %+v", un)
+	}
+	if got := kv(t, e, "power", "bad"); got != `"invalid"` {
+		t.Errorf("a ref that is not one = %s", got)
+	}
+}
