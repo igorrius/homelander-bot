@@ -33,5 +33,6 @@ func NewRepos(db DB) domain.Repos {
 		VehicleCalls:       VehicleCalls{DB: db},
 		ResidentList:       ResidentList{DB: db},
 		Fields:             Fields{DB: db},
+		JoinRequests:       JoinRequests{DB: db},
 	}
 }

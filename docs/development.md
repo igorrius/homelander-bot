@@ -158,7 +158,7 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   a join notice (`group.message` kinds `member_joined`, `member_left`), refused in shadow mode and logged when the
   chat's recorded `CanDelete` is false; with manifest `members.admit` (`module_members.go`, #328) a module hears
   `chat.join_request` (the Telegram adapter asks for `chat_join_request` updates and calls `ModuleRuntime.OnJoinRequest`;
-  the payload has the Homelander user id, never a messenger id) and calls `chat.approve` / `chat.decline` / `chat.invite`
+  the payload has the Homelander user id, never a messenger id; the request is kept in `chat_join_requests` until the person joins or a module decides it, and `OnCoreEvent(user.activated)` delivers it again with `again: true`, #389) and calls `chat.approve` / `chat.decline` / `chat.invite`
   through `ModuleRuntime.Admitters` (`domain.ChatAdmitter`, the Telegram `Bot`); `chat.invite` makes a one-person
   link for 7 days and queues the core's own private message with it; `UserService` and `AuthService` publish the core
   events `user.activated` and, after an admin changes a person's residencies, `user.premises_changed` (#336) through
