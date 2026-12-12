@@ -361,6 +361,23 @@ export interface Topic {
 }
 
 /** A group, forum or channel the bot is or was in. */
+/** How far the person behind a group join request got (#391). */
+export type JoinStage = 'no_form' | 'form_shown' | 'form_opened' | 'phone_shared' | 'registered'
+
+/** A pending request to join one of the community's groups. */
+export interface JoinRequest {
+  id: number
+  chatId: number
+  chatTitle: string
+  name: string
+  username: string
+  requestedAt: string
+  formShownAt: string | null
+  formOpenedAt: string | null
+  stage: JoinStage
+  user: { id: number; firstName: string; lastName: string; status: string } | null
+}
+
 export interface Chat {
   id: number
   messenger: string

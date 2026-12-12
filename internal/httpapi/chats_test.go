@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
@@ -431,5 +432,30 @@ func TestMuteUnmute(t *testing.T) {
 	}
 	if r := e.do("POST", "/api/v1/admin/chats/999/mute", nil, tok, ""); r.Code != 404 {
 		t.Fatalf("unknown chat %d", r.Code)
+	}
+}
+
+func TestJoinRequestsList(t *testing.T) {
+	e := newAPIEnv(t)
+	_, tok := e.adminToken()
+	ch := domain.Chat{Messenger: "telegram", ExternalID: "-100", Kind: "supergroup", Title: "Yard", State: domain.ChatAccepted, BotStatus: "administrator"}
+	if err := e.r.Chats.Create(ctx, &ch); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if err := e.r.JoinRequests.Save(ctx, domain.JoinRequest{ChatID: ch.ID, UserExternalID: "42", Name: "Olena P", Username: "olena",
+		At: now, FormShownAt: &now}); err != nil {
+		t.Fatal(err)
+	}
+	r := e.do("GET", "/api/v1/admin/chats/join-requests", nil, tok, "")
+	if r.Code != 200 || !strings.Contains(r.Body.String(), `"name":"Olena P"`) || !strings.Contains(r.Body.String(), `"stage":"form_shown"`) ||
+		!strings.Contains(r.Body.String(), `"chatTitle":"Yard"`) {
+		t.Fatalf("list %d %s", r.Code, r.Body)
+	}
+	if r := e.do("POST", "/api/v1/admin/chats/join-requests/999/approve", nil, tok, ""); r.Code != 404 {
+		t.Errorf("unknown %d %s", r.Code, r.Body)
+	}
+	if r := e.do("GET", "/api/v1/admin/chats/join-requests", nil, "", ""); r.Code != 401 {
+		t.Errorf("anonymous %d", r.Code)
 	}
 }

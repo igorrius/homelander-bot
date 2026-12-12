@@ -89,7 +89,7 @@ func TestModuleAdmitsMembers(t *testing.T) {
 
 	ask := func(external string) {
 		t.Helper()
-		rt.OnJoinRequest(ctx, "telegram", "-100", external, e.clock.t)
+		rt.OnJoinRequest(ctx, "telegram", "-100", external, e.clock.t, domain.JoinRequester{})
 		drain(t, rt)
 	}
 	// A stranger: the module hears of them but learns nothing about them.
@@ -198,7 +198,7 @@ export function on_event(e) {
 	// Asked while the application waited for an admin: left to the group's admins.
 	pending := e.mkUser("+380500000003", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
 	e.link(pending, "603")
-	rt.OnJoinRequest(ctx, "telegram", "-100", "603", e.clock.t)
+	rt.OnJoinRequest(ctx, "telegram", "-100", "603", e.clock.t, domain.JoinRequester{})
 	drain(t, rt)
 	if got := kv(t, e, "again", "req"); !strings.Contains(got, `"active":false`) || !strings.Contains(got, `"again":false`) || len(adm.approved) != 0 {
 		t.Fatalf("first = %s, %v", got, adm.approved)
@@ -218,7 +218,7 @@ export function on_event(e) {
 	}
 
 	// A stranger asks, then joins (an admin let them in): the request is forgotten.
-	rt.OnJoinRequest(ctx, "telegram", "-100", "777", e.clock.t)
+	rt.OnJoinRequest(ctx, "telegram", "-100", "777", e.clock.t, domain.JoinRequester{})
 	drain(t, rt)
 	rt.OnGroupEvent(ctx, domain.GroupEvent{Messenger: "telegram", ChatID: "-100", MessageID: "1", Kind: "member_joined",
 		Joined: []domain.GroupMember{{ExternalID: "777", Name: "New"}}, At: e.clock.t})
@@ -233,7 +233,7 @@ export function on_event(e) {
 	// A request older than the time it is kept is left to the admins.
 	old := e.mkUser("+380500000005", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
 	e.link(old, "805")
-	rt.OnJoinRequest(ctx, "telegram", "-100", "805", e.clock.t.Add(-31*24*time.Hour))
+	rt.OnJoinRequest(ctx, "telegram", "-100", "805", e.clock.t.Add(-31*24*time.Hour), domain.JoinRequester{})
 	drain(t, rt)
 	activate(old)
 	if len(adm.approved) != 1 {

@@ -165,6 +165,12 @@
       "mcpConnected": "🔐 An AI agent was connected: {{.Subject}}.",
       "serviceCreated": "🔐 {{.By}} created the service account «{{.Subject}}».",
       "serviceToken": "🔐 {{.By}} issued a new token for the service account «{{.Subject}}»."
+    },
+    "joinForm": {
+      "deadline": {
+        "one": "To join “{{.Chat}}”, fill in and send the form that opened with your request within {{.Count}} hour. If you don't, the request is cancelled; then just ask to join again.",
+        "other": "To join “{{.Chat}}”, fill in and send the form that opened with your request within {{.Count}} hours. If you don't, the request is cancelled; then just ask to join again."
+      }
     }
   },
   "notify": {

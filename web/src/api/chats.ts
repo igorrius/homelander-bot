@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { qka } from './admin'
 import { api, ApiError } from './client'
-import type { Chat, Label, LabelTargetType, NotificationSettings, NotificationSettingsUpdate, OutboxStatus } from './types'
+import type { Chat, JoinRequest, Label, LabelTargetType, NotificationSettings, NotificationSettingsUpdate, OutboxStatus } from './types'
 
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) })
 
@@ -11,6 +11,7 @@ export const qkc = {
   labels: ['admin', 'labels'] as const,
   notifications: ['admin', 'notifications'] as const,
   outbox: (id: number) => ['admin', 'outbox', id] as const,
+  joinRequests: ['admin', 'join-requests'] as const,
 }
 
 /** After any change to chats or labels: both lists and the menu counter may differ. */
@@ -122,5 +123,24 @@ export function useSaveNotifications() {
       qc.setQueryData(qkc.notifications, data)
       void qc.invalidateQueries({ queryKey: qkc.labels })
     },
+  })
+}
+
+/** Pending requests to join the community's groups, with how far each person got (#391). */
+export function useJoinRequests() {
+  return useQuery({
+    queryKey: qkc.joinRequests,
+    queryFn: async () => (await api<{ items: JoinRequest[] }>('/admin/chats/join-requests')).items,
+    refetchInterval: 60_000,
+  })
+}
+
+/** Lets the person behind a join request into the group, or declines the request, in Telegram. */
+export function useDecideJoinRequest() {
+  const qc = useQueryClient()
+  return useMutation<null, ApiError, { id: number; action: 'approve' | 'decline' }>({
+    mutationFn: ({ id, action }) => api<null>(`/admin/chats/join-requests/${id}/${action}`, json('POST')),
+    // A request the messenger no longer has is gone from the list too.
+    onSettled: () => void qc.invalidateQueries({ queryKey: qkc.joinRequests }),
   })
 }

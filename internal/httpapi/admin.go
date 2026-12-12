@@ -71,6 +71,7 @@ func RegisterAdmin(s *Server, api API) {
 	registerInvite(h, routes)
 	registerProposals(h, routes)
 	registerResidentList(h, routes)
+	registerJoinRequests(h, routes)
 	registerFields(h, routes)
 	for pattern, fn := range routes {
 		if OperatorRoute(pattern) {

@@ -137,18 +137,19 @@ func (h handlerCtx) applicationSettings(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"pendingCap": st.PendingCap, "minPendingCap": domain.MinPendingCap,
-		"maxPendingCap": domain.MaxPendingCap})
+		"maxPendingCap": domain.MaxPendingCap, "joinFormHours": int(st.JoinFormDeadline() / time.Hour), "maxJoinFormHours": domain.MaxJoinFormHours})
 }
 
 func (h handlerCtx) saveApplicationSettings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		PendingCap int `json:"pendingCap"`
+		PendingCap    int  `json:"pendingCap"`
+		JoinFormHours *int `json:"joinFormHours"`
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
 		return
 	}
-	if _, err := h.api.Users.SaveApplicationSettings(r.Context(), domain.ApplicationSettings{PendingCap: in.PendingCap}, h.actor(r)); err != nil {
+	if _, err := h.api.Users.SaveApplicationSettings(r.Context(), domain.ApplicationSettings{PendingCap: in.PendingCap, JoinFormHours: in.JoinFormHours}, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}

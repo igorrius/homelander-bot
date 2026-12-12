@@ -277,6 +277,9 @@ func (h handlerCtx) prefill(w http.ResponseWriter, r *http.Request) {
 	if in.Token == "" && in.InitData != "" {
 		var acct domain.MessengerAccount
 		if acct, err = h.miniAppAccount(in.InitData); err == nil {
+			if h.api.Chats != nil {
+				h.api.Chats.JoinFormOpened(r.Context(), acct.Type, acct.ExternalID) // the admins' list of join requests
+			}
 			phone, err = h.api.Users.PrefillForAccount(r.Context(), acct)
 		}
 	} else {

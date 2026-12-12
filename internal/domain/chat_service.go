@@ -44,6 +44,8 @@ type ChatService struct {
 	LeaveGrace time.Duration
 	// Modules says whether the join requests module is on; the form for newcomers can be turned on only then.
 	Modules *ModuleService
+	// Admitters let people into groups, by messenger, for the panel's join requests (#391).
+	Admitters map[string]ChatAdmitter
 }
 
 // ChatView is a chat with its topics and labels.

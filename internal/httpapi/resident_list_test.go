@@ -41,6 +41,21 @@ func TestResidentListHTTP(t *testing.T) {
 	if r := e.do("PUT", "/api/v1/admin/applications/settings", map[string]any{"pendingCap": 1}, tok, ""); r.Code != 422 {
 		t.Errorf("tiny cap = %d", r.Code)
 	}
+	// The hours a stranger has to send the form: 1 by default, kept when left out, 0..72.
+	if r := e.do("GET", "/api/v1/admin/applications/settings", nil, tok, ""); r.json()["joinFormHours"].(float64) != 1 {
+		t.Errorf("default hours = %s", r.Body)
+	}
+	if r := e.do("PUT", "/api/v1/admin/applications/settings", map[string]any{"pendingCap": 500, "joinFormHours": 3}, tok, ""); r.Code != 200 ||
+		r.json()["joinFormHours"].(float64) != 3 {
+		t.Fatalf("hours = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", "/api/v1/admin/applications/settings", map[string]any{"pendingCap": 400}, tok, ""); r.Code != 200 ||
+		r.json()["joinFormHours"].(float64) != 3 {
+		t.Errorf("hours kept = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", "/api/v1/admin/applications/settings", map[string]any{"pendingCap": 400, "joinFormHours": 73}, tok, ""); r.Code != 422 {
+		t.Errorf("too many hours = %d", r.Code)
+	}
 	if r := e.do("POST", "/api/v1/admin/resident-list/delete", map[string]any{"all": true}, tok, ""); r.Code != 200 ||
 		r.json()["deleted"].(float64) != 1 {
 		t.Fatalf("delete = %d %s", r.Code, r.Body)

@@ -42,6 +42,14 @@ const moduleInviteTTL = 7 * 24 * time.Hour
 // moduleAdmitPerRun caps chat.approve, chat.decline and chat.invite calls in one run.
 const moduleAdmitPerRun = 10
 
+// JoinRequester is what the messenger says about whoever asked to join, for the admins' list of requests (#391):
+// never given to modules.
+type JoinRequester struct {
+	Name, Username string
+	// FormShown: Guard Mode showed them the registration form inside the request.
+	FormShown bool
+}
+
 // joinRequestTTL is how long a pending join request is kept to be looked at again: one the admins neither approved
 // nor declined in a month is left to them.
 const joinRequestTTL = 30 * 24 * time.Hour
@@ -50,7 +58,7 @@ const joinRequestTTL = 30 * 24 * time.Hour
 // chat. They learn the person's Homelander user id (null when not registered) and whether that user is active and
 // a resident, never a name, phone or messenger id. The request is kept until the person joins or a module decides
 // it: should they become an active user later, the modules hear it again (#389).
-func (r *ModuleRuntime) OnJoinRequest(ctx context.Context, messenger, chatExternalID, userExternalID string, at time.Time) {
+func (r *ModuleRuntime) OnJoinRequest(ctx context.Context, messenger, chatExternalID, userExternalID string, at time.Time, who JoinRequester) {
 	chat, err := r.R.Chats.GetByExternal(ctx, messenger, chatExternalID)
 	if err != nil || chat.State != ChatAccepted {
 		return
@@ -60,7 +68,11 @@ func (r *ModuleRuntime) OnJoinRequest(ctx context.Context, messenger, chatExtern
 		if err := r.R.JoinRequests.Prune(ctx, now.Add(-joinRequestTTL)); err != nil {
 			r.Log.Warn("forgetting old join requests failed", "err", err)
 		}
-		if err := r.R.JoinRequests.Save(ctx, JoinRequest{ChatID: chat.ID, UserExternalID: userExternalID, At: at}); err != nil {
+		jr := JoinRequest{ChatID: chat.ID, UserExternalID: userExternalID, Name: who.Name, Username: who.Username, At: at}
+		if who.FormShown {
+			jr.FormShownAt = &now
+		}
+		if err := r.R.JoinRequests.Save(ctx, jr); err != nil {
 			r.Log.Warn("keeping a join request failed", "err", err)
 		}
 	}

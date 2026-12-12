@@ -153,7 +153,9 @@
         "open": "Settings",
         "title": "Application settings",
         "pendingCap": "Applications that may wait at once",
-        "pendingCapHint": "When this many wait for approval, the form closes for a while (\"Too many applications are waiting right now\"). Raise it before inviting a large community. People on the resident list who confirmed their phone in Telegram are let through anyway."
+        "pendingCapHint": "When this many wait for approval, the form closes for a while (\"Too many applications are waiting right now\"). Raise it before inviting a large community. People on the resident list who confirmed their phone in Telegram are let through anyway.",
+        "joinFormHours": "Hours to send the form from a group join request",
+        "joinFormHoursHint": "When the bot shows the form to someone asking to join a group, it tells them how long they have. Whoever hasn't sent it by then is declined and can ask again. 0 = never decline."
       }
     },
     "users": {
@@ -2738,6 +2740,42 @@
       "importUpdated": "Will change: {{count}}",
       "importSame": "Unchanged: {{count}}",
       "importErrors": "Lines with errors: {{count}}"
+    },
+    "joinRequests": {
+      "tab": "Group requests",
+      "tabRegistrations": "Registrations",
+      "hint": "Who asked to join the community's Telegram groups and how far they got. Shows requests made since version 1.19, for the last 30 days. Let in and Decline act in Telegram at once. If the bot showed someone the form and it didn't come in time (set in Settings), the bot declines them itself, and they can ask again.",
+      "empty": "No requests to join the groups.",
+      "emptyHint": "When someone asks to join one of the community's groups, the request shows up here.",
+      "noName": "No name",
+      "asked": "Asked to join “{{chat}}” {{at}}",
+      "approve": "Let in",
+      "decline": "Decline",
+      "declineConfirm": "Decline the request of {{name}} to join the group?",
+      "openApplication": "Open the registration to approve it",
+      "openPerson": "Open the person's card",
+      "stage": {
+        "no_form": "No form shown",
+        "form_shown": "Form not opened",
+        "form_opened": "Form not finished",
+        "phone_shared": "Phone confirmed, form not sent",
+        "user_pending_approval": "Registration awaits approval",
+        "user_awaiting_activation": "Approved, not activated",
+        "user_active": "Approved resident",
+        "user_rejected": "Registration rejected",
+        "user_disabled": "Account disabled"
+      },
+      "stageHint": {
+        "no_form": "The person is not registered and was not shown the form: the form for newcomers is off in this chat, or the bot is not the group's guard. Decide yourself, or ask them to register in the bot.",
+        "form_shown": "The bot showed the form inside the request, but the person did not open it. You can ask them to open it or to register in the bot.",
+        "form_opened": "The person opened the form but did not share their phone or send it. Ask them to finish the form or to register in the bot.",
+        "phone_shared": "The phone is confirmed in the bot, but the form was not sent. Ask them to finish and send the form.",
+        "user_pending_approval": "The person registered. Approve the registration: the bot lets them into the group itself.",
+        "user_awaiting_activation": "The registration is approved, but the person has not confirmed their phone in the bot yet. Once they do, the bot lets them in.",
+        "user_active": "The person is approved already. The bot should have let them in; if the request still waits, press Let in.",
+        "user_rejected": "This person's registration was rejected.",
+        "user_disabled": "This person's account is disabled."
+      }
     }
   },
   "appError": {
@@ -2817,7 +2855,9 @@
     "report_busy": "The server is drawing another report. Try again in a minute.",
     "report_timeout": "The report took too long to draw. Try again in a minute.",
     "report_no_table": "This level of the report has no per-premises table: residents are not shown one (a secret vote, results not shown yet, or the project's \"Show which premises contributed\" is off).",
-    "call_closed": "The call has ended or another owner answered it."
+    "call_closed": "The call has ended or another owner answered it.",
+    "join_request_gone": "Telegram no longer has this request: someone decided it, or the person is in the group already or withdrew it.",
+    "bot_no_invite_rights": "The bot can't add members: make it an admin of the group with the right to invite users."
   },
   "validation": {
     "required": "Required",
@@ -2971,7 +3011,10 @@
         "muted": "Chat muted",
         "join_form_on": "Form for newcomers turned on in a chat",
         "join_form_off": "Form for newcomers turned off in a chat",
-        "unmuted": "Chat unmuted"
+        "unmuted": "Chat unmuted",
+        "join_approved": "Group join request accepted from the panel",
+        "join_declined": "Group join request declined from the panel",
+        "join_expired": "Group join request declined: the form wasn't sent in time"
       },
       "topic": {
         "renamed": "Topic renamed"

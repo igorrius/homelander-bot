@@ -82,6 +82,22 @@ a keyed hash (with the server's `APP_SECRET`) and a masked form: nobody can read
 numbers, and it never reaches AI agents or modules. If you change `APP_SECRET`, upload the list
 again.
 
+### Requests to join the groups {#group-requests}
+
+**Applications → Group requests** lists who asked to join the community's Telegram groups and how
+far each person got: no form shown (the form for newcomers is off, or the bot is not the group's
+guard), form not opened, form not finished, phone confirmed but form not sent, registration awaiting
+approval, or an approved resident. A link opens the person's registration or card. **Let in** and
+**Decline** act in Telegram at once and go to the audit log. Operators can use it too.
+
+Once a registration is approved, the bot lets the person in itself: the list is for the requests
+that wait on something else. It shows requests made since version 1.19, for the last 30 days.
+
+**Time to send the form.** When the bot shows the registration form with a join request, it also
+tells the person how many hours they have to send it (1 by default). If no application comes in
+time, the bot declines the request itself and the audit log says so; the person can simply ask to
+join again. Change the hours, or set 0 to never decline, in **Applications → Settings**.
+
 ### Invite a chat that already exists {#invite-a-chat}
 
 Often the community's chat was there before Homelander. To bring its people in, press **Send to
