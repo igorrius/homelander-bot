@@ -33,7 +33,7 @@
     "activatedLink": "Done, {{.Name}}! Your account is connected. The button below opens your resident cabinet right away, no code needed. It works once and for 5 minutes; later, send /cabinet and I will give you a new one.",
     "bootstrap": "You are the system's first administrator. Log in to the admin panel and fill in your name: {{.URL}}",
     "alreadyConnected": "Your account is already connected. Send /cabinet to open your resident cabinet.",
-    "pending": "An administrator is still reviewing your application. Share your number again once it is approved.",
+    "pending": "An administrator is still reviewing your application. Your number is already confirmed, so there is nothing more to do: I'll write to you as soon as it is decided.",
     "notRegistered": "This number is not registered in the system. Please contact an administrator.",
     "rateLimited": "Too many attempts. Please try again later.",
     "help": "To connect your account or apply for registration, send /start and share your phone number. To open your resident cabinet, send /cabinet.",

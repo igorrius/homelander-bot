@@ -38,7 +38,7 @@
     "submit": "Submit application",
     "unavailable": "Registration is not open yet. Please try again later.",
     "doneTitle": "Application received",
-    "doneText": "After an administrator approves it, open the bot and share your phone number. Then you can log in.",
+    "doneText": "One more step: open the bot now and share your phone number, without waiting for approval. Then, as soon as an administrator approves your application, the bot writes to you and you can log in.",
     "doneTelegram": "Once an administrator approves it, the bot will write to you in this chat. There is nothing else to do.",
     "backToChat": "Back to the chat",
     "openBot": "Open the bot",
