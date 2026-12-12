@@ -69,7 +69,7 @@ final. **Closes at** is optional: without it the poll stays open until you close
 
 ## While it runs
 
-**Link** next to the state of an open advanced poll copies its bot or cabinet link to share.
+**Link** next to the state of an open advanced poll (and on its row in the list) copies its bot or cabinet link to share.
 
 Residents answer in their cabinet, under **Polls** ([how it looks to them](../residents.md#questionnaires)).
 

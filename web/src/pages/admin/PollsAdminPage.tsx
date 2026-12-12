@@ -11,6 +11,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { ModuleGate } from './ModuleOff'
+import { PollShareLinks } from '../../components/PollShareLinks'
 import { QuestionnaireRow, questionnairesPath } from './QuestionnairesAdminPage'
 
 const stateColors: Record<PollState, string> = { draft: 'gray', open: 'teal', closed: 'blue', cancelled: 'red' }
@@ -41,15 +42,18 @@ function PollRow({ poll }: { poll: AdminPoll }) {
           {poll.createdBy && ` · ${poll.createdBy.name}`}
         </Text>
       </Stack>
-      <Group gap={6} justify="flex-end">
-        <Badge variant="outline" color="gray">{t('admin.polls.kind.simple')}</Badge>
-        <PollStateBadge state={poll.state} />
-        {r && poll.state !== 'cancelled' && (
-          <Badge variant="dot" color="teal">
-            {t(`admin.polls.list.turnout.${poll.count}`, { voted: r.cast, eligible: r.eligible })}
-          </Badge>
-        )}
-      </Group>
+      <Stack gap={8} align="flex-end">
+        <Group gap={6} justify="flex-end">
+          <Badge variant="outline" color="gray">{t('admin.polls.kind.simple')}</Badge>
+          <PollStateBadge state={poll.state} />
+          {r && poll.state !== 'cancelled' && (
+            <Badge variant="dot" color="teal">
+              {t(`admin.polls.list.turnout.${poll.count}`, { voted: r.cast, eligible: r.eligible })}
+            </Badge>
+          )}
+        </Group>
+        {poll.state !== 'draft' && poll.state !== 'cancelled' && <PollShareLinks start={`poll_${poll.id}`} path={`/my/polls/${poll.id}`} />}
+      </Stack>
     </Group>
   )
 }

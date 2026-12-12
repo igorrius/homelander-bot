@@ -2,6 +2,7 @@ import { Anchor, Badge, Group, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { type AdminQuestionnaire, type QState } from '../../api/questionnaires'
+import { PollShareLinks } from '../../components/PollShareLinks'
 import { formatDateTime } from '../../lib/format'
 
 const stateColors: Record<QState, string> = { draft: 'gray', open: 'teal', closed: 'blue', cancelled: 'red' }
@@ -29,13 +30,16 @@ export function QuestionnaireRow({ q }: { q: AdminQuestionnaire }) {
           {q.createdBy && ` · ${q.createdBy.name}`}
         </Text>
       </Stack>
-      <Group gap={6} justify="flex-end">
-        <Badge variant="outline" color="gray">{t('admin.polls.kind.advanced')}</Badge>
-        <QuestionnaireStateBadge state={q.state} />
-        {q.state !== 'draft' && (
-          <Badge variant="dot" color="teal">{t('admin.questionnaires.list.answered', { done: q.stats.submitted, of: q.stats.audience })}</Badge>
-        )}
-      </Group>
+      <Stack gap={8} align="flex-end">
+        <Group gap={6} justify="flex-end">
+          <Badge variant="outline" color="gray">{t('admin.polls.kind.advanced')}</Badge>
+          <QuestionnaireStateBadge state={q.state} />
+          {q.state !== 'draft' && (
+            <Badge variant="dot" color="teal">{t('admin.questionnaires.list.answered', { done: q.stats.submitted, of: q.stats.audience })}</Badge>
+          )}
+        </Group>
+        {q.state === 'open' && <PollShareLinks start={`q_${q.id}`} path={`/my/questionnaires/${q.id}`} />}
+      </Stack>
     </Group>
   )
 }
