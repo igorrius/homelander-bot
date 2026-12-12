@@ -100,6 +100,8 @@ reserved. `projects` is taken by the [Projects](projects.md#on-the-site) module'
 version cannot add `projects.html`, but a site that already publishes one keeps it, and that page
 wins over the default list. A page written by an agent must carry the "Powered by homelander-bot" link; a zip you
 upload yourself is not checked.
+Phone, e-mail and other app links (`tel:`, `mailto:`, …) open the phone's app and links to other
+sites open in a new tab, also in the installed app, without any `target` on the link.
 
 ::: warning
 A published page can show residents-only data to any logged-in resident. Publish only pages you have
