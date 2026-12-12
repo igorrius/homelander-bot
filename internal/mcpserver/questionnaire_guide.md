@@ -1,9 +1,14 @@
-# How to build a Homelander questionnaire
+# How to build a Homelander questionnaire (an advanced poll)
 
-A questionnaire is a form that residents fill in, in their cabinet or through the bot: a damage survey
-after an emergency, a list of who needs a parking space, an inventory of meters. It is not a poll: a
-poll asks one question and counts votes; a questionnaire has pages of questions of many kinds and
-keeps every answer.
+A questionnaire is the **advanced** kind of poll in the Polls module: a form that residents fill in, in
+their cabinet or through the bot: a damage survey after an emergency, a list of who needs a parking
+space, an inventory of meters. The **simple** kind asks one question and counts votes (residents vote
+with one tap in the bot); a questionnaire has pages of questions of many kinds and keeps every answer.
+The Polls module must be on.
+
+Residents and admins never see the word "questionnaire": the site, the cabinet and the bot call both
+kinds a **poll**, and the admin panel calls this one an **advanced poll**. Say "poll" (or "advanced
+poll" to an admin) when you talk to people; the tool names keep `questionnaire_`.
 
 You write **drafts** only. An admin publishes, closes or cancels a questionnaire: you can ask for it
 with `questionnaire_publish`, `questionnaire_close` and `questionnaire_cancel`, which make proposals the

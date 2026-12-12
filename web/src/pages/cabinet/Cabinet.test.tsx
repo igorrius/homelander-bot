@@ -79,7 +79,7 @@ describe('Cabinet', () => {
 
   describe('on a narrow phone', () => {
     const nav = (code: string, key: string, icon: string) => ({ code, nav: [{ key, path: `/my/${key}`, icon, labelKey: `cabinet.nav.${key}` }] })
-    const modules = [nav('feed', 'feed', 'news'), nav('polls', 'polls', 'poll'), nav('questionnaires', 'questionnaires', 'form'), nav('projects', 'projects', 'project'), nav('vehicles', 'vehicles', 'car')]
+    const modules = [nav('feed', 'feed', 'news'), nav('polls', 'polls', 'poll'), nav('projects', 'projects', 'project'), nav('vehicles', 'vehicles', 'car')]
     beforeEach(() => {
       vi.stubGlobal('innerWidth', 360)
     })
@@ -93,13 +93,13 @@ describe('Cabinet', () => {
       const bar = await screen.findByRole('navigation', { name: uk.cabinet.nav.label })
       await within(bar).findByRole('link', { name: uk.cabinet.nav.feed })
       // Two on the left, the cabinet in the middle, one and "More" on the right.
-      expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual([uk.cabinet.nav.feed, uk.cabinet.nav.polls, uk.cabinet.nav.home, uk.cabinet.nav.questionnaires])
+      expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual([uk.cabinet.nav.feed, uk.cabinet.nav.polls, uk.cabinet.nav.home, uk.cabinet.nav.projects])
       expect(within(bar).getByTestId('bar-center')).toHaveAttribute('href', '/my')
       const more = within(bar).getByRole('button', { name: uk.cabinet.nav.more })
       await user.click(more)
       const sheet = await screen.findByRole('dialog', { name: uk.cabinet.nav.more })
       expect(within(sheet).getByRole('link', { name: uk.cabinet.nav.vehicles })).toHaveAttribute('aria-current', 'page')
-      await user.click(within(sheet).getByRole('link', { name: uk.cabinet.nav.projects }))
+      await user.click(within(bar).getByRole('link', { name: uk.cabinet.nav.projects }))
       await waitFor(() => expect(currentLocation()).toBe('/my/projects'))
     })
   })

@@ -206,7 +206,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	projects := &domain.ProjectService{R: repos, Now: now, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: siteLocale,
 		Notifier: notifier, PublicURL: cfg.PublicURL.String(), Limits: limits, Store: documents}
 	vehicles := &domain.VehicleService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale}
-	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), questionnaires.Def(), property.Def(), projects.Def(),
+	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def(),
 		vehicles.Def(), domain.JoinGuardDef()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {

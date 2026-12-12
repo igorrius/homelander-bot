@@ -230,12 +230,12 @@ func (t tools) addQuestionnaires(s *mcp.Server) {
 			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: QuestionnaireGuideURI, MIMEType: "text/markdown", Text: QuestionnaireGuide}}}, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "questionnaire_guide", Description: "Read this before building a questionnaire (a form residents fill in: a damage survey, an inventory): the process, question types, conditions, who fills it in, settings, and how to read the answers."},
+	mcp.AddTool(s, &mcp.Tool{Name: "questionnaire_guide", Description: "Read this before building a questionnaire (an advanced poll: a form residents fill in, a damage survey, an inventory; residents see it as a poll): the process, question types, conditions, who fills it in, settings, and how to read the answers."},
 		func(context.Context, *mcp.CallToolRequest, noArgs) (*mcp.CallToolResult, any, error) {
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: QuestionnaireGuide}}}, nil, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "questionnaire_list", Description: "List the questionnaires, newest first: drafts, open, finished (closed and cancelled), with their state, audience, end and admin_url."},
+	mcp.AddTool(s, &mcp.Tool{Name: "questionnaire_list", Description: "List the questionnaires (advanced polls), newest first: drafts, open, finished (closed and cancelled), with their state, audience, end and admin_url."},
 		handler(t, func(ctx context.Context, _ domain.Actor, in qListIn) (qListOut, error) {
 			if in.Limit == 0 {
 				in.Limit = 50

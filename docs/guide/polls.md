@@ -6,6 +6,15 @@ people you choose vote, a flat can count as one vote, everyone votes privately w
 the cabinet, and the house chat sees a pinned announcement with the turnout and, at the end, the
 results. It is off by default; turn it on in **Modules and integrations → Modules**.
 
+A poll comes in two kinds, and you choose one under **New poll**:
+
+| Kind | When to use it |
+|---|---|
+| **Simple** | One question to decide: a one-tap vote in the bot or the cabinet, a flat can count as one vote, turnout, results and a "decision passed" rule. This page. |
+| **Advanced** | Several questions, maybe over pages: photos, phone, conditions, one response per premise or per person, answers in a table. See [Advanced polls](questionnaires.md). |
+
+Residents see both simply as **polls**, in one list in their cabinet, and the bot calls both polls.
+
 ![An open poll in the admin panel](/screenshots/en/admin-poll-light.webp){.shot .light-only}
 ![An open poll in the admin panel](/screenshots/en/admin-poll-dark.webp){.shot .dark-only}
 
@@ -17,7 +26,7 @@ a poll is not a legally binding general meeting of a residents' association.
 
 ## Creating a poll
 
-**Communication → Polls → New poll**:
+**Communication → Polls → New poll → Simple**:
 
 | Field | What it does |
 |---|---|

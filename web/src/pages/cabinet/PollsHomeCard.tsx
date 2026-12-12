@@ -4,14 +4,17 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useMyModules } from '../../api/modules'
 import { useCabinetPolls } from '../../api/polls'
+import { unitWaits, useMyQuestionnaires } from '../../api/questionnaires'
 import { PollListCard } from './PollsPage'
+import { QuestionnaireListCard } from './questionnaires/QuestionnairesPage'
 
-/** Open polls this person has not voted in yet, on the cabinet home; nothing otherwise. */
+/** Open polls of either kind still waiting for this person (a vote, or answers), on the cabinet home; nothing otherwise. */
 export function PollsHomeCard() {
   const { t } = useTranslation()
   const on = useMyModules().data?.some((m) => m.code === 'polls') ?? false
   const waiting = (useCabinetPolls('open', 1, on).data?.items ?? []).filter((p) => p.myTurn)
-  if (!on || waiting.length === 0) return null
+  const forms = (useMyQuestionnaires('open', on).data?.items ?? []).filter((q) => q.units.some(unitWaits))
+  if (!on || waiting.length + forms.length === 0) return null
   return (
     <Stack gap="sm" data-testid="cabinet-polls">
       <Group justify="space-between" align="center" wrap="nowrap">
@@ -24,6 +27,7 @@ export function PollsHomeCard() {
           <IconArrowRight size={15} stroke={1.8} aria-hidden />
         </Anchor>
       </Group>
+      {forms.map((q) => <QuestionnaireListCard key={`q${q.id}`} q={q} />)}
       {waiting.map((p) => <PollListCard key={p.id} poll={p} />)}
     </Stack>
   )

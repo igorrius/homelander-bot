@@ -215,7 +215,7 @@ func (s *QuestionnaireService) emit(ctx context.Context, topic string, payload m
 // Remind sends a fresh invitation to everyone whose unit hasn't sent a response yet (an admin's button); at most
 // once in qRemindGap. It returns how many people it went to.
 func (s *QuestionnaireService) Remind(ctx context.Context, id int64, a Actor) (int, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return 0, err
 	}
 	n := 0
@@ -275,7 +275,7 @@ func (s *QuestionnaireService) autoRemindDue(q Questionnaire) bool {
 
 // RemindDue sends the automatic reminders that are due and returns how many questionnaires it reminded.
 func (s *QuestionnaireService) RemindDue(ctx context.Context) (int, error) {
-	if on, err := s.Modules.Enabled(ctx, QuestionnairesCode); err != nil || !on || s.Notifier == nil {
+	if on, err := s.Modules.Enabled(ctx, PollsCode); err != nil || !on || s.Notifier == nil {
 		return 0, err
 	}
 	open, _, err := s.R.Questionnaires.List(ctx, []QState{QOpen}, 500, 0)
@@ -325,7 +325,7 @@ func (s *QuestionnaireService) OnStart(ctx context.Context, messenger, fromExter
 	if err != nil || u.Status != StatusActive {
 		return false, err
 	}
-	if on, err := s.Modules.Enabled(ctx, QuestionnairesCode); err != nil || !on {
+	if on, err := s.Modules.Enabled(ctx, PollsCode); err != nil || !on {
 		return false, err
 	}
 	loc := s.userLocale(ctx, u)

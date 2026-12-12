@@ -1,16 +1,19 @@
-# Questionnaires
+# Advanced polls {#questionnaires}
 
-The **Questionnaires** module collects structured answers from your community: a damage survey after
-a storm or an accident, meter readings, a parking census, a needs survey before a renovation. Unlike
-a [poll](polls.md), a questionnaire has many questions of different kinds, spread over pages, and some
-questions or pages appear only after a certain answer. Only registered residents answer. It is on by
-default; turn it off in **Modules and integrations → Modules**.
+An **advanced poll** is the second kind of poll in the [**Polls**](polls.md) module. It collects
+structured answers from your community: a damage survey after a storm or an accident, meter readings,
+a parking census, a needs survey before a renovation. Unlike a [simple poll](polls.md), it has many
+questions of different kinds, spread over pages, and some questions or pages appear only after a
+certain answer. Only registered residents answer. It works while the **Polls** module is on.
+
+Residents never have to tell the two kinds apart: the cabinet, the bot and their messages call both a
+**poll**, and both are in the same list. Only you choose the kind, when you create one.
 
 ## Building a form
 
-**Communication → Questionnaires → New questionnaire**. Give it a **Title** and an optional
+**Communication → Polls → New poll → Advanced**. Give it a **Title** and an optional
 **Introduction** (why you ask and what happens with the answers), then build the form on the
-**Form** tab:
+**Questions & pages** tab:
 
 - **Pages.** Respondents see one page at a time with **Back** and **Next**. Each page has an
   optional title and description. **Add page** adds one at the end; the arrows move it.
@@ -38,7 +41,7 @@ default; turn it off in **Modules and integrations → Modules**.
   Hidden questions are never required, and their answers are not kept.
 
 The **Preview** tab shows the form exactly as residents see it, with conditions working; nothing
-you type there is saved. **Save draft** keeps the questionnaire to finish later; a draft can be
+you type there is saved. **Save draft** keeps the poll to finish later; a draft can be
 incomplete. **Publish** checks the form (every question has a title, choice questions have options)
 and opens it.
 
@@ -62,32 +65,32 @@ counts and percentages per option and the averages of numbers; texts, phones, ph
 responses stay with admins.
 
 **Answers can be changed until closing** lets a sent response be edited; off, a sent response is
-final. **Closes at** is optional: without it the questionnaire stays open until you close it.
+final. **Closes at** is optional: without it the poll stays open until you close it.
 
 ## While it runs
 
-Residents fill it in in their cabinet, under **Questionnaires** ([how it looks to them](../residents.md#questionnaires)).
+Residents answer in their cabinet, under **Polls** ([how it looks to them](../residents.md#questionnaires)).
 
-An open questionnaire shows how many should answer, how many answered and how many started without
+An open advanced poll shows how many should answer, how many answered and how many started without
 sending. You can still change texts — titles, hints, option texts, the introduction — but not the
 questions, their order, options, limits or conditions: residents may already have answered them.
-**Close now** stops answers; **Cancel questionnaire** stops it with a reason. **Duplicate** makes a
+**Close now** stops answers; **Cancel poll** stops it with a reason. **Duplicate** makes a
 new draft with the same form and settings, for example to run the same survey next year.
 
 ## Announcements and reminders {#announcements}
 
 When you publish, the chats and people of the labels in **Announce in** get an announcement with a
-**Fill in** button, and the bot sends everyone else who is to answer a personal invitation with the
+**Answer** button, and the bot sends everyone else who is to answer a personal invitation with the
 same button: a person who already got the announcement privately gets no second message. The button opens the bot, which answers with a one-time link that signs the person in and
-opens the questionnaire in their cabinet; in a group chat it never carries a sign-in link.
+opens the poll in their cabinet; in a group chat it never carries a sign-in link.
 
 **Announcement only, no personal invitations** keeps it to the announcement in **Announce in**:
 nobody gets a personal invitation or the automatic reminder (it needs at least one label to publish).
-The questionnaire still waits in the cabinets of those who are to answer, and **Remind** still works.
+The poll still waits in the cabinets of those who are to answer, and **Remind** still works.
 
 **Remind** sends a fresh invitation to everyone who hasn't answered: for **One response per
 premise**, to the residents of premises without a sent response. It works at most once in 12 hours.
-When the questionnaire closes in more than three days, a reminder also goes by itself a day before
+When the poll closes in more than three days, a reminder also goes by itself a day before
 the end. When it ends, the labels get how many responses were sent (and, if the summary is shown,
 where to see it); a cancelled one, the reason.
 
@@ -97,7 +100,7 @@ person, never the answers.
 
 ## Answers {#answers}
 
-The **Answers** tab of a published questionnaire has two views.
+The **Answers** tab of a published advanced poll has two views.
 
 - **Summary**: for each question, how many answered of those it was shown to (a question hidden by a
   condition is not counted as unanswered), bars with counts and percentages for choices, the average,
@@ -112,12 +115,12 @@ The **Answers** tab of a published questionnaire has two views.
 floor, state and a column per question. **Photos (ZIP)** downloads the attached files, a folder per
 premise. Downloads have phones and texts in them and are recorded in the audit log.
 
-The **Report** tab draws the questionnaire as a picture, PDF or CSV and posts its card to chats: see
+The **Report** tab draws the poll as a picture, PDF or CSV and posts its card to chats: see
 [The questionnaire report](/guide/reports#questionnaire).
 
 ## With an AI agent {#ai}
 
-A [connected AI agent](../mcp.md) with the **Pages** permission can build a questionnaire for you from a
+A [connected AI agent](../mcp.md) with the **Pages** permission can build an advanced poll for you from a
 description, a photo of a paper form or a link to another form tool, and read the answers as the
 [questionnaire report](/guide/reports#questionnaire). It only writes drafts: publishing, closing and
 cancelling are [proposals](../mcp.md#proposals) you apply in **Agents' proposals**. Agents never get text

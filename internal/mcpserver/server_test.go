@@ -128,7 +128,7 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	// The feed module is not in Defs (off); TestMCPFeedDrafts turns it on.
 	e.deps.Feed = &domain.FeedService{R: r, Now: c.Now, Modules: modules, Data: e.deps.Data,
 		DefaultLocale: func(context.Context) string { return "uk" }, PublicURL: pubURL}
-	// The questionnaires module is not in Defs (off); TestMCPQuestionnaires turns it on.
+	// The polls module (questionnaires are one of its types) is not in Defs (off); TestMCPQuestionnaires turns it on.
 	e.deps.Questionnaires = &domain.QuestionnaireService{R: r, Now: c.Now, Modules: modules, Region: "UA"}
 	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.QuestionnaireProposalKinds(e.deps.Questionnaires, nil))
 	// The vehicles module is not in Defs (off); TestMCPVehicles turns it on.

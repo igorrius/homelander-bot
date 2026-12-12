@@ -146,6 +146,8 @@ export const residentRoutes = {
   'GET /me': { body: resident },
   'GET /me/home': { body: myHome },
   'GET /modules': { body: [] },
+  // Advanced polls are listed with the simple ones in the polls section.
+  'GET /questionnaires': { body: { items: [] } },
 }
 
 /** Routes for an admin session with an empty queue; the feed module is on. */
@@ -159,6 +161,8 @@ export const adminRoutes = {
   'GET /admin/statuses': { body: statuses },
   'GET /admin/modules': { body: [feedModule()] },
   'GET /admin/entrances': { body: [] },
+  // Advanced polls are listed with the simple ones in the polls section.
+  'GET /admin/questionnaires': { body: { items: [], total: 0 } },
 }
 
 /** A feed post as admins see it: a draft by default. */

@@ -6,7 +6,6 @@ import { ModuleActionsCard } from '../pages/cabinet/ModuleActionsCard'
 import { MyHomeCard } from '../pages/cabinet/MyHomeCard'
 import { PenaltiesCard } from '../pages/cabinet/PenaltiesCard'
 import { PollsHomeCard } from '../pages/cabinet/PollsHomeCard'
-import { QuestionnairesHomeCard } from '../pages/cabinet/questionnaires/QuestionnairesPage'
 import { ProfileCard } from '../pages/cabinet/ProfileCard'
 import { SimplePagesCard } from '../pages/cabinet/SimplePagesCard'
 import { VehicleCallsCard } from '../pages/cabinet/VehicleCallsCard'
@@ -29,7 +28,6 @@ export const cabinetHomeCards: readonly HomeCard[] = [
   { key: 'actions', Component: ModuleActionsCard },
   { key: 'feed', Component: FeedCard },
   { key: 'polls', Component: PollsHomeCard },
-  { key: 'questionnaires', Component: QuestionnairesHomeCard },
   { key: 'penalties', Component: PenaltiesCard },
   { key: 'pages', Component: SimplePagesCard },
   { key: 'install', Component: InstallCard },

@@ -125,7 +125,7 @@ func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error)
 		}
 	}
 	if s.Questionnaires != nil {
-		on, err := moduleOn(ctx, s.Questionnaires.Modules, QuestionnairesCode)
+		on, err := moduleOn(ctx, s.Questionnaires.Modules, PollsCode)
 		if err != nil {
 			return nil, err
 		}

@@ -29,7 +29,7 @@ func (q Questionnaire) reportAnswers(closed bool) bool {
 // Report builds q's report at a level, with every text in lang. A draft has no report (ErrNotFound), nor a
 // cancelled questionnaire (ErrConflict).
 func (s *QuestionnaireService) Report(ctx context.Context, q Questionnaire, level ReportLevel, lang string) (Report, error) {
-	if err := s.Modules.Require(ctx, QuestionnairesCode); err != nil {
+	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return Report{}, err
 	}
 	switch q.State {

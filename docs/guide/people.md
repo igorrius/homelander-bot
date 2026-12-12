@@ -201,7 +201,7 @@ or download a backup.
 |---|:-:|:-:|
 | Overview, applications, users: approve, reject, add, edit, disable, residencies, labels on a person | ✓ | ✓ |
 | Property checks (ownership, powers of attorney, documents) | ✓ | ✓ |
-| Chats (accept, mute, leave, labels of a chat), news feed, polls, questionnaires, pages | ✓ | ✓ |
+| Chats (accept, mute, leave, labels of a chat), news feed, polls (both kinds), pages | ✓ | ✓ |
 | Penalties and appeals, projects (not deleting one), cars and "call the owner" | ✓ | ✓ |
 | Reports of polls, projects and the community | ✓ | ✓ |
 | Roles of other people, MCP (AI agents), service accounts | | ✓ |

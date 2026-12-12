@@ -9,7 +9,7 @@ import { adminRoutes, labels } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 
 const module: AdminModule = {
-  code: 'questionnaires', nameKey: 'modules.questionnaires.name', descriptionKey: 'modules.questionnaires.description',
+  code: 'polls', nameKey: 'modules.polls.name', descriptionKey: 'modules.polls.description',
   enabled: true, defaultEnabled: true, updatedAt: null, updatedBy: null,
 }
 
@@ -45,12 +45,16 @@ describe('Questionnaires in the admin panel', () => {
     await i18n.changeLanguage('uk')
   })
 
-  it('lists questionnaires in the menu and opens one', async () => {
-    mockApi(routes)
+  it('lists advanced polls in the polls section and opens one', async () => {
+    mockApi({ ...routes, 'GET /admin/polls': { body: { items: [], total: 0 } } })
     const { user } = renderApp('/admin/modules/questionnaires')
+    // The old address leads to the one polls section.
+    await waitFor(() => expect(currentLocation()).toBe('/admin/modules/polls'))
     const nav = await screen.findByRole('navigation')
-    expect(await within(nav).findByRole('link', { name: uk.admin.nav.questionnaires })).toHaveAttribute('href', '/admin/modules/questionnaires')
+    expect(await within(nav).findByRole('link', { name: uk.admin.nav.polls })).toHaveAttribute('href', '/admin/modules/polls')
+    expect(within(nav).queryByRole('link', { name: /Анкет/ })).toBeNull()
     expect(await screen.findByText('Відповіли 4 з 10')).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.polls.kind.advanced)).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Damage survey' }))
     await waitFor(() => expect(currentLocation()).toBe('/admin/modules/questionnaires/7'))
   })

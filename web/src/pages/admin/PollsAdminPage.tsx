@@ -1,15 +1,17 @@
-import { Alert, Anchor, Badge, Button, Card, Divider, Group, Loader, Pagination, Stack, Tabs, Text } from '@mantine/core'
-import { IconChartBar, IconPlus } from '@tabler/icons-react'
+import { Alert, Anchor, Badge, Button, Card, Divider, Group, Loader, Menu, Pagination, Stack, Tabs, Text } from '@mantine/core'
+import { IconChartBar, IconChevronDown, IconClipboardList, IconPlus } from '@tabler/icons-react'
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { useModuleEnabled } from '../../api/modules'
 import { pageSize, usePolls, type AdminPoll, type PollState, type PollTab } from '../../api/polls'
+import { qPageSize, useQuestionnaires } from '../../api/questionnaires'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { ModuleGate } from './ModuleOff'
+import { QuestionnaireRow, questionnairesPath } from './QuestionnairesAdminPage'
 
 const stateColors: Record<PollState, string> = { draft: 'gray', open: 'teal', closed: 'blue', cancelled: 'red' }
 
@@ -40,6 +42,7 @@ function PollRow({ poll }: { poll: AdminPoll }) {
         </Text>
       </Stack>
       <Group gap={6} justify="flex-end">
+        <Badge variant="outline" color="gray">{t('admin.polls.kind.simple')}</Badge>
         <PollStateBadge state={poll.state} />
         {r && poll.state !== 'cancelled' && (
           <Badge variant="dot" color="teal">
@@ -51,46 +54,89 @@ function PollRow({ poll }: { poll: AdminPoll }) {
   )
 }
 
+/** A page switcher kept in the address under its own parameter, so the two lists page on their own. */
+function Pages({ total, size, param }: { total: number; size: number; param: string }) {
+  const [params, setParams] = useSearchParams()
+  if (total <= size) return null
+  return (
+    <Pagination total={Math.ceil(total / size)} value={Number(params.get(param)) || 1}
+      onChange={(p) => setParams((prev) => {
+        const next = new URLSearchParams(prev)
+        next.set(param, String(p))
+        return next
+      })} />
+  )
+}
+
+/** Both kinds of poll of one tab: advanced ones (several questions) first, then simple ones; one empty state for both. */
 function PollList({ tab }: { tab: PollTab }) {
   const { t } = useTranslation()
-  const [params, setParams] = useSearchParams()
-  const page = Number(params.get('page')) || 1
-  const polls = usePolls(tab, page)
-  if (polls.isPending) return <Loader />
+  const [params] = useSearchParams()
+  const polls = usePolls(tab, Number(params.get('page')) || 1)
+  const qs = useQuestionnaires(tab, Number(params.get('qpage')) || 1)
+  if (polls.isPending || qs.isPending) return <Loader />
   if (polls.isError) return <Alert color="red">{errorText(t, polls.error)}</Alert>
-  if (polls.data.items.length === 0) {
+  if (qs.isError) return <Alert color="red">{errorText(t, qs.error)}</Alert>
+  if (polls.data.total === 0 && qs.data.total === 0) {
     return (
       <Card withBorder>
         <EmptyState icon={IconChartBar} title={t(`admin.polls.list.empty.${tab}`)} hint={tab === 'drafts' ? t('admin.polls.list.emptyHint') : undefined} />
       </Card>
     )
   }
-  const total = polls.data.total
   return (
     <Stack>
-      <Card withBorder p={0}>
-        {polls.data.items.map((p, i) => (
-          <Fragment key={p.id}>
-            {i > 0 && <Divider />}
-            <PollRow poll={p} />
-          </Fragment>
-        ))}
-      </Card>
-      {total > pageSize && (
-        <Pagination total={Math.ceil(total / pageSize)} value={page}
-          onChange={(p) => setParams((prev) => {
-            const next = new URLSearchParams(prev)
-            next.set('page', String(p))
-            return next
-          })} />
+      {qs.data.items.length > 0 && (
+        <Card withBorder p={0}>
+          {qs.data.items.map((q, i) => (
+            <Fragment key={`q${q.id}`}>
+              {i > 0 && <Divider />}
+              <QuestionnaireRow q={q} />
+            </Fragment>
+          ))}
+        </Card>
       )}
+      <Pages total={qs.data.total} size={qPageSize} param="qpage" />
+      {polls.data.items.length > 0 && (
+        <Card withBorder p={0}>
+          {polls.data.items.map((p, i) => (
+            <Fragment key={p.id}>
+              {i > 0 && <Divider />}
+              <PollRow poll={p} />
+            </Fragment>
+          ))}
+        </Card>
+      )}
+      <Pages total={polls.data.total} size={pageSize} param="page" />
     </Stack>
+  )
+}
+
+/** "New poll": the admin picks the kind, simple (one question, a vote in the bot) or advanced (a form). */
+function NewPollButton() {
+  const { t } = useTranslation()
+  return (
+    <Menu position="bottom-end" width={300}>
+      <Menu.Target>
+        <Button leftSection={<IconPlus size={16} />} rightSection={<IconChevronDown size={14} />}>{t('admin.polls.newPoll')}</Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item component={Link} to="/admin/modules/polls/new" leftSection={<IconChartBar size={18} />}>
+          <Text size="sm" fw={500}>{t('admin.polls.kind.simple')}</Text>
+          <Text size="xs" c="dimmed">{t('admin.polls.kind.simpleHint')}</Text>
+        </Menu.Item>
+        <Menu.Item component={Link} to={`${questionnairesPath}/new`} leftSection={<IconClipboardList size={18} />}>
+          <Text size="sm" fw={500}>{t('admin.polls.kind.advanced')}</Text>
+          <Text size="xs" c="dimmed">{t('admin.polls.kind.advancedHint')}</Text>
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   )
 }
 
 const tabs: PollTab[] = ['open', 'drafts', 'finished']
 
-/** The polls module's admin page: polls by tab, or the turned-off card. */
+/** The polls module's admin page: both kinds of poll by tab, or the turned-off card. */
 export function PollsAdminPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
@@ -100,11 +146,7 @@ export function PollsAdminPage() {
   return (
     <Stack>
       <PageHeader icon={IconChartBar} title={t('admin.polls.title')} description={t('admin.polls.description')}
-        actions={on && (
-          <Button component={Link} to="/admin/modules/polls/new" leftSection={<IconPlus size={16} />}>
-            {t('admin.polls.newPoll')}
-          </Button>
-        )} />
+        actions={on && <NewPollButton />} />
       <ModuleGate code="polls">
         <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'open' }, { replace: true })} keepMounted={false}>
           <Tabs.List mb="lg">

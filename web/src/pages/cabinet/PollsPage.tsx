@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { cabinetPageSize, useCabinetPolls, type CabinetPoll } from '../../api/polls'
+import { useMyQuestionnaires } from '../../api/questionnaires'
 import { EmptyState } from '../../components/EmptyState'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { NotFoundPage } from '../NotFoundPage'
+import { QuestionnaireListCard } from './questionnaires/QuestionnairesPage'
 
 /** One poll in a list: question, until when, turnout, and whether it waits for this person. */
 export function PollListCard({ poll }: { poll: CabinetPoll }) {
@@ -34,14 +36,17 @@ export function PollListCard({ poll }: { poll: CabinetPoll }) {
   )
 }
 
+/** Every poll of a tab, whatever its kind: advanced ones (forms) first, then simple votes; one empty state. */
 function List({ tab }: { tab: 'open' | 'finished' }) {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
   const polls = useCabinetPolls(tab, page)
+  const qs = useMyQuestionnaires(tab)
   if (polls.error instanceof ApiError && polls.error.status === 404) return <NotFoundPage />
-  if (polls.isPending) return <Skeleton h={90} radius="md" />
+  if (polls.isPending || qs.isPending) return <Skeleton h={90} radius="md" />
   if (polls.isError) return <Alert color="red">{errorText(t, polls.error)}</Alert>
-  if (polls.data.items.length === 0) {
+  if (qs.isError) return <Alert color="red">{errorText(t, qs.error)}</Alert>
+  if (polls.data.total === 0 && qs.data.items.length === 0) {
     return (
       <Card>
         <EmptyState icon={IconChartBar} title={t(`cabinet.polls.empty.${tab}`)} />
@@ -50,6 +55,7 @@ function List({ tab }: { tab: 'open' | 'finished' }) {
   }
   return (
     <Stack>
+      {page === 1 && qs.data.items.map((q) => <QuestionnaireListCard key={`q${q.id}`} q={q} />)}
       {polls.data.items.map((p) => (
         <PollListCard key={p.id} poll={p} />
       ))}
@@ -60,7 +66,7 @@ function List({ tab }: { tab: 'open' | 'finished' }) {
   )
 }
 
-/** Open and finished polls of the community. */
+/** Open and finished polls of the community, of both kinds. */
 export function PollsPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()

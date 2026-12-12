@@ -303,7 +303,7 @@ func (s *seeder) run() (demoOutput, error) {
 	s.call("GET", "/api/v1/me", cookie, nil, &me)
 	s.call("PATCH", fmt.Sprintf("/api/v1/admin/users/%d", me.ID), cookie, map[string]any{"firstName": admin.first, "lastName": admin.last}, nil)
 	// The demo shows every built-in module; most of them start off in a new community.
-	for _, code := range []string{"polls", "questionnaires", "property", "projects"} {
+	for _, code := range []string{"polls", "property", "projects"} {
 		s.call("PUT", "/api/v1/admin/modules/"+code, cookie, map[string]any{"enabled": true}, nil)
 	}
 
