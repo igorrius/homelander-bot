@@ -91,11 +91,11 @@ describe('ApplicationsPage', () => {
     expect(await screen.findByText('Схвалено заявок: 2.')).toBeInTheDocument()
   })
 
-  it('changes the cap on waiting applications', async () => {
+  it('changes the cap on waiting applications and the hours to send the form', async () => {
     const { calls } = mockApi({
       ...routes,
-      'GET /admin/applications/settings': { body: { pendingCap: 200, minPendingCap: 10, maxPendingCap: 100000 } },
-      'PUT /admin/applications/settings': { body: { pendingCap: 1500, minPendingCap: 10, maxPendingCap: 100000 } },
+      'GET /admin/applications/settings': { body: { pendingCap: 200, minPendingCap: 10, maxPendingCap: 100000, joinFormHours: 1, maxJoinFormHours: 72 } },
+      'PUT /admin/applications/settings': { body: { pendingCap: 1500, minPendingCap: 10, maxPendingCap: 100000, joinFormHours: 2, maxJoinFormHours: 72 } },
     })
     const { user } = renderApp('/admin/applications')
     await user.click(await screen.findByRole('button', { name: uk.admin.applications.settings.open }))
@@ -103,8 +103,12 @@ describe('ApplicationsPage', () => {
     expect(input).toHaveValue('200')
     await user.clear(input)
     await user.type(input, '1500')
+    const hours = screen.getByLabelText(uk.admin.applications.settings.joinFormHours)
+    expect(hours).toHaveValue('1')
+    await user.clear(hours)
+    await user.type(hours, '2')
     await user.click(screen.getByRole('button', { name: uk.common.save }))
-    await waitFor(() => expect(callsTo(calls, 'PUT /admin/applications/settings')[0]?.body).toEqual({ pendingCap: 1500 }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/applications/settings')[0]?.body).toEqual({ pendingCap: 1500, joinFormHours: 2 }))
   })
 
   it('shows the empty state', async () => {

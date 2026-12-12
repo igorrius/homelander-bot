@@ -99,7 +99,8 @@ func (r ResidentList) Delete(ctx context.Context, ids []int64) (int, error) {
 }
 
 type applicationSettingsJSON struct {
-	PendingCap int `json:"pendingCap,omitempty"`
+	PendingCap    int  `json:"pendingCap,omitempty"`
+	JoinFormHours *int `json:"joinFormHours,omitempty"`
 }
 
 // Settings returns the application settings (the zero value when none were saved).
@@ -115,12 +116,12 @@ func (r ResidentList) Settings(ctx context.Context) (domain.ApplicationSettings,
 	if err := json.Unmarshal([]byte(raw), &v); err != nil {
 		return domain.ApplicationSettings{}, err
 	}
-	return domain.ApplicationSettings{PendingCap: v.PendingCap}, nil
+	return domain.ApplicationSettings{PendingCap: v.PendingCap, JoinFormHours: v.JoinFormHours}, nil
 }
 
 // SaveSettings replaces the application settings.
 func (r ResidentList) SaveSettings(ctx context.Context, s domain.ApplicationSettings) error {
-	raw, err := json.Marshal(applicationSettingsJSON{PendingCap: s.PendingCap})
+	raw, err := json.Marshal(applicationSettingsJSON{PendingCap: s.PendingCap, JoinFormHours: s.JoinFormHours})
 	if err != nil {
 		return err
 	}

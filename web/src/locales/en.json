@@ -153,7 +153,9 @@
         "open": "Settings",
         "title": "Application settings",
         "pendingCap": "Applications that may wait at once",
-        "pendingCapHint": "When this many wait for approval, the form closes for a while (\"Too many applications are waiting right now\"). Raise it before inviting a large community. People on the resident list who confirmed their phone in Telegram are let through anyway."
+        "pendingCapHint": "When this many wait for approval, the form closes for a while (\"Too many applications are waiting right now\"). Raise it before inviting a large community. People on the resident list who confirmed their phone in Telegram are let through anyway.",
+        "joinFormHours": "Hours to send the form from a group join request",
+        "joinFormHoursHint": "When the bot shows the form to someone asking to join a group, it tells them how long they have. Whoever hasn't sent it by then is declined and can ask again. 0 = never decline."
       }
     },
     "users": {
@@ -2742,7 +2744,7 @@
     "joinRequests": {
       "tab": "Group requests",
       "tabRegistrations": "Registrations",
-      "hint": "Who asked to join the community's Telegram groups and how far they got. Shows requests made since version 1.19, for the last 30 days. Let in and Decline act in Telegram at once.",
+      "hint": "Who asked to join the community's Telegram groups and how far they got. Shows requests made since version 1.19, for the last 30 days. Let in and Decline act in Telegram at once. If the bot showed someone the form and it didn't come in time (set in Settings), the bot declines them itself, and they can ask again.",
       "empty": "No requests to join the groups.",
       "emptyHint": "When someone asks to join one of the community's groups, the request shows up here.",
       "noName": "No name",
@@ -3011,7 +3013,8 @@
         "join_form_off": "Form for newcomers turned off in a chat",
         "unmuted": "Chat unmuted",
         "join_approved": "Group join request accepted from the panel",
-        "join_declined": "Group join request declined from the panel"
+        "join_declined": "Group join request declined from the panel",
+        "join_expired": "Group join request declined: the form wasn't sent in time"
       },
       "topic": {
         "renamed": "Topic renamed"

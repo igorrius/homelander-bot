@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 )
 
 // Pending join requests in the admin panel (#391): who asked to join an accepted group, how far they got with the
@@ -22,6 +23,8 @@ var (
 const (
 	ActJoinRequestApproved = "chat.join_approved"
 	ActJoinRequestDeclined = "chat.join_declined"
+	// ActJoinRequestExpired: the person did not send the registration form in time, the bot declined the request.
+	ActJoinRequestExpired = "chat.join_expired"
 )
 
 // JoinStage is how far the person behind a join request got on the way into the community.
@@ -176,4 +179,62 @@ func (s *ChatService) JoinFormOpened(ctx context.Context, messenger, userExterna
 	if err := s.R.JoinRequests.MarkOpened(ctx, messenger, userExternalID, s.Now()); err != nil && s.Log != nil {
 		s.Log.Warn("recording that a join request's form was opened failed", "err", err)
 	}
+}
+
+// ExpireJoinForms declines the join requests whose person got the registration form but did not send it within the
+// time the applications settings give (#391): the group's list of requests stays clean, and the person may ask
+// again. Someone who sent the form (their account belongs to a user now) waits for the admins as before.
+func (s *ChatService) ExpireJoinForms(ctx context.Context) (int, error) {
+	if s.R.JoinRequests == nil || s.R.ResidentList == nil {
+		return 0, nil
+	}
+	st, err := s.R.ResidentList.Settings(ctx)
+	if err != nil {
+		return 0, err
+	}
+	wait := st.JoinFormDeadline()
+	if wait <= 0 {
+		return 0, nil
+	}
+	now := s.Now()
+	reqs, err := s.R.JoinRequests.List(ctx, now.Add(-joinRequestTTL))
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, jr := range reqs {
+		if jr.FormShownAt == nil || now.Before(jr.FormShownAt.Add(wait)) {
+			continue
+		}
+		ch, err := s.R.Chats.Get(ctx, jr.ChatID)
+		if err != nil || ch.State != ChatAccepted {
+			continue
+		}
+		if _, err := s.R.Channels.GetByExternal(ctx, ch.Messenger, jr.UserExternalID); err == nil {
+			continue // they applied
+		} else if !errors.Is(err, ErrNotFound) {
+			return n, err
+		}
+		adm := s.Admitters[ch.Messenger]
+		if adm == nil {
+			continue
+		}
+		if err := adm.DeclineJoin(ctx, ch.ExternalID, jr.UserExternalID); err != nil && !isRequestMissing(err) {
+			if s.Log != nil {
+				s.Log.Warn("declining an expired join request failed", "chat", ch.ID, "err", err)
+			}
+			continue
+		}
+		err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+			if err := s.R.JoinRequests.Delete(ctx, jr.ChatID, jr.UserExternalID); err != nil {
+				return err
+			}
+			return s.audit(ctx, Actor{}, ActJoinRequestExpired, ChatTarget(ch.ID), map[string]any{"name": jr.Name, "hours": int(wait / time.Hour)})
+		})
+		if err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
 }

@@ -100,3 +100,69 @@ func TestJoinRequestsInThePanel(t *testing.T) {
 		}
 	}
 }
+
+// Someone who got the registration form with their join request and didn't send it in time is declined, so they ask
+// again (#391); people who applied, and requests without the form, wait for the admins.
+func TestExpireJoinForms(t *testing.T) {
+	t.Parallel()
+	e, rt, ch, _ := messagesEnv(t)
+	adm := &fakeAdmitter{}
+	chats := &domain.ChatService{R: e.r, Now: e.clock.Now, Admitters: map[string]domain.ChatAdmitter{"telegram": adm}}
+	boss := e.mkUser("+380500000099", admin)
+	ask := func(external string, shown bool) {
+		t.Helper()
+		rt.OnJoinRequest(ctx, "telegram", "-100", external, e.clock.t, domain.JoinRequester{Name: "N" + external, FormShown: shown})
+	}
+	applied := e.mkUser("+380500000003", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
+	e.link(applied, "603")
+	ask("603", true)
+	ask("701", false)
+	ask("702", true)
+
+	e.clock.Advance(59 * time.Minute)
+	n, err := chats.ExpireJoinForms(ctx)
+	e.must(err)
+	if n != 0 || len(adm.declined) != 0 {
+		t.Fatalf("too early: %d %v", n, adm.declined)
+	}
+	e.clock.Advance(2 * time.Minute)
+	n, err = chats.ExpireJoinForms(ctx)
+	e.must(err)
+	if n != 1 || len(adm.declined) != 1 || adm.declined[0] != "-100/702" {
+		t.Fatalf("expired: %d %v", n, adm.declined)
+	}
+	list, err := chats.JoinRequests(ctx)
+	e.must(err)
+	if len(list) != 2 {
+		t.Errorf("left = %+v", list)
+	}
+	entries, _, err := e.r.Audit.List(ctx, domain.AuditFilter{Target: domain.ChatTarget(ch.ID), Limit: 5})
+	e.must(err)
+	if len(entries) == 0 || entries[0].Action != domain.ActJoinRequestExpired {
+		t.Errorf("audit = %+v", entries)
+	}
+
+	// 0 hours: nobody is declined.
+	zero := 0
+	_, err = e.users.SaveApplicationSettings(ctx, domain.ApplicationSettings{PendingCap: 200, JoinFormHours: &zero}, actor(boss))
+	e.must(err)
+	ask("704", true)
+	e.clock.Advance(80 * time.Hour)
+	n, err = chats.ExpireJoinForms(ctx)
+	e.must(err)
+	if n != 0 {
+		t.Errorf("off: %d", n)
+	}
+	// Out of range is refused; leaving the hours out keeps them.
+	big := domain.MaxJoinFormHours + 1
+	if _, err := e.users.SaveApplicationSettings(ctx, domain.ApplicationSettings{PendingCap: 200, JoinFormHours: &big}, actor(boss)); err == nil {
+		t.Error("too many hours accepted")
+	}
+	_, err = e.users.SaveApplicationSettings(ctx, domain.ApplicationSettings{PendingCap: 150}, actor(boss))
+	e.must(err)
+	st, err := e.users.ApplicationSettings(ctx)
+	e.must(err)
+	if st.JoinFormHours == nil || *st.JoinFormHours != 0 || st.PendingCap != 150 {
+		t.Errorf("settings = %+v", st)
+	}
+}

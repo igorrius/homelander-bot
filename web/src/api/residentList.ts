@@ -57,6 +57,9 @@ export interface ApplicationSettings {
   pendingCap: number
   minPendingCap: number
   maxPendingCap: number
+  /** Hours a stranger shown the form with a group join request has to send it; 0 = never declined. */
+  joinFormHours: number
+  maxJoinFormHours: number
 }
 
 const keys = {
@@ -107,7 +110,7 @@ export function useApplicationSettings() {
 
 export function useSaveApplicationSettings() {
   const qc = useQueryClient()
-  return useMutation<ApplicationSettings, ApiError, { pendingCap: number }>({
+  return useMutation<ApplicationSettings, ApiError, { pendingCap: number; joinFormHours: number }>({
     mutationFn: (body) => api<ApplicationSettings>('/admin/applications/settings', { method: 'PUT', body: JSON.stringify(body) }),
     onSuccess: (s) => qc.setQueryData(keys.settings, s),
   })

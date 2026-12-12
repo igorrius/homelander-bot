@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -46,6 +47,11 @@ type JoinGuard struct {
 	Queries   JoinQueries
 	PublicURL string
 	Log       *slog.Logger
+	// Notifier, I18n and DefaultLocale tell the person, in the bot, how long they have to send the form before the
+	// request is declined (#391); a nil Notifier sends nothing.
+	Notifier      *Notifier
+	I18n          Translator
+	DefaultLocale func(ctx context.Context) string
 	// Wait is how long a stranger has to apply (default JoinFormWait); After schedules the fallback (default
 	// time.AfterFunc), both for tests.
 	Wait  time.Duration
@@ -58,10 +64,11 @@ type JoinGuard struct {
 // OnJoinQuery answers a join request query at once: the registration form for a stranger in a chat with the form on,
 // the admins' queue for everyone else. It reports whether the form was shown.
 func (g *JoinGuard) OnJoinQuery(ctx context.Context, messenger, chatExternalID, userExternalID, queryID string) bool {
-	if g.wantsForm(ctx, messenger, chatExternalID, userExternalID) {
+	if chat, ok := g.wantsForm(ctx, messenger, chatExternalID, userExternalID); ok {
 		err := g.Queries.ShowJoinForm(ctx, queryID, g.formURL())
 		if err == nil {
 			g.wait(queryID)
+			g.tellDeadline(ctx, chat, userExternalID)
 			return true
 		}
 		g.Log.Warn("showing the registration form to a join request failed; queueing it", "err", err)
@@ -81,20 +88,52 @@ func (g *JoinGuard) Applied(ctx context.Context, queryID string) {
 	g.answer(ctx, queryID)
 }
 
-func (g *JoinGuard) wantsForm(ctx context.Context, messenger, chatExternalID, userExternalID string) bool {
+func (g *JoinGuard) wantsForm(ctx context.Context, messenger, chatExternalID, userExternalID string) (Chat, bool) {
 	if !strings.HasPrefix(g.PublicURL, "https://") {
-		return false // Telegram opens https Mini Apps only
+		return Chat{}, false // Telegram opens https Mini Apps only
 	}
 	if on, err := g.Modules.Enabled(ctx, JoinGuardCode); err != nil || !on {
-		return false // the module is off: every request just waits for the admins
+		return Chat{}, false // the module is off: every request just waits for the admins
 	}
 	chat, err := g.R.Chats.GetByExternal(ctx, messenger, chatExternalID)
 	if err != nil || chat.State != ChatAccepted || !chat.JoinForm {
-		return false
+		return Chat{}, false
 	}
 	// Anyone the community knows in this messenger is not a stranger, whatever their state.
 	_, err = g.R.Channels.GetByExternal(ctx, messenger, userExternalID)
-	return err != nil
+	return chat, err != nil
+}
+
+// JoinFormOrigin is the outbox origin of the bot's word on how long a stranger has to send the form.
+const JoinFormOrigin = "join-form"
+
+// tellDeadline writes to the person who got the form how long they have to send it before their request is
+// declined (#391); nothing when requests are never declined. Telegram lets a bot write to whoever asked to join.
+func (g *JoinGuard) tellDeadline(ctx context.Context, chat Chat, userExternalID string) {
+	if g.Notifier == nil || g.R.ResidentList == nil {
+		return
+	}
+	st, err := g.R.ResidentList.Settings(ctx)
+	if err != nil {
+		g.Log.Warn("reading the application settings failed", "err", err)
+		return
+	}
+	hours := int(st.JoinFormDeadline() / time.Hour)
+	if hours <= 0 {
+		return
+	}
+	loc := ""
+	if g.DefaultLocale != nil {
+		loc = g.DefaultLocale(ctx)
+	}
+	text := fmt.Sprintf("To join «%s», fill in and send the form that opened with your request within %d h. "+
+		"If you don't, the request is cancelled; then just ask to join again.", chat.Title, hours)
+	if g.I18n != nil {
+		text = g.I18n.T(loc, "bot.joinForm.deadline", map[string]any{"Chat": chat.Title, "Count": hours}, hours)
+	}
+	if _, err := g.Notifier.SendPrivate(ctx, chat.Messenger, userExternalID, OutMessage{Text: text}, JoinFormOrigin); err != nil {
+		g.Log.Warn("telling the newcomer the form's deadline failed", "err", err)
+	}
 }
 
 func (g *JoinGuard) formURL() string { return strings.TrimRight(g.PublicURL, "/") + "/register" }

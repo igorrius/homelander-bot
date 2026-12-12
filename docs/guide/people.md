@@ -93,6 +93,11 @@ approval, or an approved resident. A link opens the person's registration or car
 Once a registration is approved, the bot lets the person in itself: the list is for the requests
 that wait on something else. It shows requests made since version 1.19, for the last 30 days.
 
+**Time to send the form.** When the bot shows the registration form with a join request, it also
+tells the person how many hours they have to send it (1 by default). If no application comes in
+time, the bot declines the request itself and the audit log says so; the person can simply ask to
+join again. Change the hours, or set 0 to never decline, in **Applications → Settings**.
+
 ### Invite a chat that already exists {#invite-a-chat}
 
 Often the community's chat was there before Homelander. To bring its people in, press **Send to

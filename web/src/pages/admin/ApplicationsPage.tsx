@@ -16,16 +16,19 @@ import { ApplicationList } from './ApplicationList'
 import { JoinRequestList } from './JoinRequestList'
 import { useIsAdmin } from '../../lib/roles'
 
-/** The cap on waiting applications: past it the form closes for a while. */
+/** The cap on waiting applications (past it the form closes for a while) and the hours to send the form from a join request. */
 function SettingsModal({ opened, onClose }: { opened: boolean; onClose(): void }) {
   const { t } = useTranslation()
   const settings = useApplicationSettings()
   const save = useSaveApplicationSettings()
   const [cap, setCap] = useState<number | string>('')
+  const [hours, setHours] = useState<number | string>('')
   const { message, fields } = useApiErrors(save.error)
   const value = cap === '' ? settings.data?.pendingCap ?? '' : cap
+  const hoursValue = hours === '' ? settings.data?.joinFormHours ?? '' : hours
   const close = () => {
     setCap('')
+    setHours('')
     save.reset()
     onClose()
   }
@@ -40,10 +43,14 @@ function SettingsModal({ opened, onClose }: { opened: boolean; onClose(): void }
           <NumberInput label={t('admin.applications.settings.pendingCap')} description={t('admin.applications.settings.pendingCapHint')}
             min={settings.data.minPendingCap} max={settings.data.maxPendingCap} allowDecimal={false} value={value} onChange={setCap}
             error={fields.pendingCap} />
+          <NumberInput label={t('admin.applications.settings.joinFormHours')} description={t('admin.applications.settings.joinFormHoursHint')}
+            min={0} max={settings.data.maxJoinFormHours} allowDecimal={false} value={hoursValue} onChange={setHours}
+            error={fields.joinFormHours} />
           {message && <Alert color="red">{message}</Alert>}
           <Group justify="flex-end">
             <Button variant="default" onClick={close}>{t('common.cancel')}</Button>
-            <Button loading={save.isPending} disabled={value === ''} onClick={() => save.mutate({ pendingCap: Number(value) }, { onSuccess: close })}>
+            <Button loading={save.isPending} disabled={value === '' || hoursValue === ''}
+              onClick={() => save.mutate({ pendingCap: Number(value), joinFormHours: Number(hoursValue) }, { onSuccess: close })}>
               {t('common.save')}
             </Button>
           </Group>

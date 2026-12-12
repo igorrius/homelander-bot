@@ -4,10 +4,13 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
+	"github.com/igorrius/homelander-bot/internal/i18n"
+	"github.com/igorrius/homelander-bot/locales"
 )
 
 type fakeQueries struct {
@@ -46,6 +49,11 @@ func TestJoinGuard(t *testing.T) {
 			fallback = f
 			return func() bool { stopped++; return true }
 		}}
+	tr, err := i18n.New(locales.FS, "uk", []string{"uk", "en"})
+	e.must(err)
+	g.I18n = tr
+	g.Notifier = &domain.Notifier{R: e.r, Now: e.clock.Now, I18n: tr}
+	g.DefaultLocale = func(ctxT) string { return "en" }
 
 	// The form is off: everyone is queued.
 	if g.OnJoinQuery(ctx, "telegram", "-100", "777", "q1") || len(q.answers) != 1 || q.answers[0] != "q1 queue" {
@@ -69,6 +77,11 @@ func TestJoinGuard(t *testing.T) {
 	// A stranger gets the form; the request is queued once they apply.
 	if !g.OnJoinQuery(ctx, "telegram", "-100", "777", "q4") || len(q.forms) != 1 || q.forms[0] != "q4 https://house.example.org/register" {
 		t.Fatalf("stranger: forms %v", q.forms)
+	}
+	// They are told how long they have to send it.
+	if told := outbox(t, e, domain.JoinFormOrigin); len(told) != 1 || told[0].To.ChatID != "777" ||
+		!strings.Contains(told[0].Msg.Text, "within 1 hour.") || !strings.Contains(told[0].Msg.Text, "House") {
+		t.Fatalf("deadline message = %+v", told)
 	}
 	n := len(q.answers)
 	g.Applied(ctx, "q4")

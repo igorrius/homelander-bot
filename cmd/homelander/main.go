@@ -299,7 +299,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	chats.Admitters = moduleRuntime.Admitters
 	bot.SetJoinRequests(moduleRuntime)
 	// Guard Mode (#334): join request queries are queued for the admins, strangers first get the registration form.
-	joinGuard := &domain.JoinGuard{R: repos, Modules: modules, Queries: bot, PublicURL: cfg.PublicURL.String(), Log: log}
+	joinGuard := &domain.JoinGuard{R: repos, Modules: modules, Queries: bot, PublicURL: cfg.PublicURL.String(), Log: log,
+		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale}
 	bot.SetJoinGuard(joinGuard)
 	polls.BotURL = bot.BotURL
 	bot.HandleButtons("poll:", polls, "bot.busy.vote")
@@ -593,6 +594,12 @@ func leaveDue(ctx context.Context, chats *domain.ChatService, log *slog.Logger) 
 				log.Warn("leaving chats failed", "err", err)
 			} else if n > 0 {
 				log.Info("left chats added by strangers", "count", n)
+			}
+			// Join requests whose registration form was not sent in time are declined (#391).
+			if n, err := chats.ExpireJoinForms(ctx); err != nil {
+				log.Warn("declining expired join requests failed", "err", err)
+			} else if n > 0 {
+				log.Info("declined join requests whose form was not sent", "count", n)
 			}
 		}
 	}

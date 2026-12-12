@@ -40,6 +40,24 @@ type ApplicationSettings struct {
 	// PendingCap is how many applications may wait for approval before the form closes for a while; 0 = the
 	// built-in default.
 	PendingCap int
+	// JoinFormHours is how long someone who asked to join a group and got the registration form has to send it
+	// before the bot declines their request (#391); nil = DefaultJoinFormHours, 0 = never.
+	JoinFormHours *int
+}
+
+// The time to send the registration form shown inside a join request.
+const (
+	DefaultJoinFormHours = 1
+	MaxJoinFormHours     = 72
+)
+
+// JoinFormDeadline is how long the form may stay unsent; 0: never declined.
+func (s ApplicationSettings) JoinFormDeadline() time.Duration {
+	h := DefaultJoinFormHours
+	if s.JoinFormHours != nil {
+		h = *s.JoinFormHours
+	}
+	return time.Duration(h) * time.Hour
 }
 
 // ResidentListRepo stores the resident list and the application settings.
@@ -247,11 +265,20 @@ func (s *UserService) SaveApplicationSettings(ctx context.Context, in Applicatio
 	if in.PendingCap < MinPendingCap || in.PendingCap > MaxPendingCap {
 		return ApplicationSettings{}, &ValidationError{Fields: map[string]string{"pendingCap": "out_of_range"}}
 	}
+	if in.JoinFormHours == nil { // not given: kept as it is
+		cur, err := s.R.ResidentList.Settings(ctx)
+		if err != nil {
+			return ApplicationSettings{}, err
+		}
+		in.JoinFormHours = cur.JoinFormHours
+	} else if *in.JoinFormHours < 0 || *in.JoinFormHours > MaxJoinFormHours {
+		return ApplicationSettings{}, &ValidationError{Fields: map[string]string{"joinFormHours": "out_of_range"}}
+	}
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if err := s.R.ResidentList.SaveSettings(ctx, in); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, ActApplicationsSettings, "applications", a.AuditDetails(map[string]any{"pendingCap": in.PendingCap}))
+		return s.audit(ctx, a, ActApplicationsSettings, "applications", a.AuditDetails(map[string]any{"pendingCap": in.PendingCap, "joinFormHours": in.JoinFormHours}))
 	})
 	return in, err
 }
