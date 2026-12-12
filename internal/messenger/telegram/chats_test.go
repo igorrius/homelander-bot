@@ -262,3 +262,14 @@ func TestJoinAndLeaveReachTheSink(t *testing.T) {
 		t.Fatalf("sink = %+v", r.sink.msgs)
 	}
 }
+
+func TestBotPinNoticeDeleted(t *testing.T) {
+	r := newRig(t)
+	r.chats.known = map[string]bool{"-1000000001": true} // skip the rights fetch
+	r.feed(t, "pin_notice_bot.json", "pin_notice_person.json")
+	r.api.mu.Lock()
+	defer r.api.mu.Unlock()
+	if len(r.api.mod.deletes) != 1 || len(r.api.mod.deletes[0]) != 1 || r.api.mod.deletes[0][0] != 91 {
+		t.Fatalf("deletes = %v: want only the notice of the bot's own pin", r.api.mod.deletes)
+	}
+}

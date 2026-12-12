@@ -147,3 +147,24 @@ func TestOutboxTagMember(t *testing.T) {
 		t.Fatalf("sends = %+v", c.msgr.sends)
 	}
 }
+
+func TestOutboxPinOnlyRow(t *testing.T) {
+	c := newChatEnv(t)
+	c.enqueueMsg(superGroup, "", "module:power", domain.OutMessage{Edit: "77", Pin: true})
+	c.runOnce(c.worker())
+	if ed := c.msgr.editsMade(); len(ed) != 0 {
+		t.Fatalf("a pin-only row edited: %+v", ed)
+	}
+	if len(c.msgr.pinned) != 1 || c.msgr.pinned[0].MessageID != "77" {
+		t.Fatalf("pinned = %+v", c.msgr.pinned)
+	}
+	// Pinned already by this origin: not pinned again.
+	c.enqueueMsg(superGroup, "", "module:power", domain.OutMessage{Edit: "77", Pin: true})
+	c.runOnce(c.worker())
+	if len(c.msgr.pinned) != 1 {
+		t.Fatalf("pinned twice: %+v", c.msgr.pinned)
+	}
+	if p := c.pending(); len(p) != 0 {
+		t.Fatalf("pending = %+v", p)
+	}
+}

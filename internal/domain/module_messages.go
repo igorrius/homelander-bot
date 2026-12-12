@@ -145,6 +145,7 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 		opts struct {
 			Buttons [][]moduleButton `json:"buttons"`
 			Silent  bool             `json:"silent"`
+			Pin     bool             `json:"pin"`
 		}
 	)
 	if err := arg(args, 1, &text); err != nil {
@@ -234,13 +235,18 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 	if !run.rt.sendRate.take(run.mod.Code, run.rt.Now(), 1) {
 		return nil, modrt.Refuse("limit", "at most %d messages an hour", moduleMsgPerHour)
 	}
-	m := OutMessage{Text: text, Keyboard: kb, Silent: opts.Silent}
+	// Shadow-mode messages go to admins privately: they are not pinned.
+	m := OutMessage{Text: text, Keyboard: kb, Silent: opts.Silent, Pin: opts.Pin && !run.mod.Shadow}
 	var ids []int64
 	if run.mod.Shadow {
 		ids, err = run.shadowSend(ctx, title, labels != nil && len(places) == 0, m)
 	} else if labels != nil {
 		for _, p := range places {
-			id, err := n.QueueAt(ctx, p, m, ModuleOrigin(run.mod.Code))
+			pm := m
+			if p.User != 0 {
+				pm.Pin = false // a person's private chat is not pinned
+			}
+			id, err := n.QueueAt(ctx, p, pm, ModuleOrigin(run.mod.Code))
 			if err != nil {
 				return nil, err
 			}
@@ -529,6 +535,87 @@ func (run *moduleRun) msgEdit(ctx context.Context, args []json.RawMessage) (json
 		}
 	}
 	return ok(map[string]any{"edited": done})
+}
+
+// msgPin pins (pin true) or unpins what one msg.send of the module posted,
+// by its ref, in every chat it went to, through the outbox: silently, as all
+// the bot's pins. A message not sent yet is pinned (or not) once it is. Unpin
+// takes off every pin the module left in those chats. The bot needs the right
+// to pin messages there. In shadow mode nothing is pinned or unpinned.
+func (run *moduleRun) msgPin(ctx context.Context, args []json.RawMessage, pin bool) (json.RawMessage, error) {
+	if !run.mod.Manifest.Messages.Send {
+		return nil, modrt.Refuse("forbidden", "the manifest does not let the module send messages (messages.send)")
+	}
+	var ref string
+	if err := arg(args, 0, &ref); err != nil {
+		return nil, err
+	}
+	if run.pinned >= moduleMsgPerRun {
+		return nil, modrt.Refuse("limit", "at most %d pins and unpins per event", moduleMsgPerRun)
+	}
+	if ref == "" {
+		return ok(map[string]any{"done": 0})
+	}
+	if run.test != nil {
+		if !strings.HasPrefix(ref, "test.") {
+			if _, valid := parseMsgRef(ref); !valid {
+				return nil, modrt.Refuse("invalid", "%q is not a ref msg.send returned", ref)
+			}
+		}
+		run.pinned++
+		return ok(map[string]any{"done": 1, "shadow": run.mod.Shadow, "test": true})
+	}
+	ids, valid := parseMsgRef(ref)
+	if !valid {
+		return nil, modrt.Refuse("invalid", "%q is not a ref msg.send returned", ref)
+	}
+	n := run.rt.Notifier
+	if n == nil {
+		return nil, modrt.Refuse("unavailable", "messages are not available on this server")
+	}
+	run.pinned++
+	if run.mod.Shadow {
+		run.log("info", "shadow mode: nothing pinned or unpinned", map[string]any{"pin": pin})
+		return ok(map[string]any{"done": 0, "shadow": true})
+	}
+	origin := ModuleOrigin(run.mod.Code)
+	done := 0
+	for _, id := range ids {
+		it, err := run.rt.R.Outbox.Get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if it.Origin != origin || it.Msg.DeleteOf != 0 || it.Msg.Edit != "" || it.Msg.Unpin != "" || it.UserID != nil {
+			continue // not a message in a chat (a person's private chat is not pinned)
+		}
+		switch it.State {
+		case OutboxPending:
+			m := it.Msg
+			m.Pin = pin
+			if err := run.rt.R.Outbox.ReplaceMsg(ctx, it.ID, m); errors.Is(err, ErrNotFound) {
+				continue
+			} else if err != nil {
+				return nil, err
+			}
+			done++
+		case OutboxSent:
+			if it.MessageID == "" {
+				continue
+			}
+			m := OutMessage{Edit: it.MessageID, Pin: true}
+			if !pin {
+				m = OutMessage{Unpin: origin}
+			}
+			if _, err := n.add(ctx, destination{it.Messenger, it.To, 0}, m, origin, nil, nil); err != nil {
+				return nil, err
+			}
+			done++
+		}
+	}
+	return ok(map[string]any{"done": done, "shadow": false})
 }
 
 // msgDeleteGroup deletes a message in an accepted group, by the chat (our id)

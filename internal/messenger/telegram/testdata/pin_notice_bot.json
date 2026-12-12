@@ -1,0 +1,5 @@
+{"update_id": 140, "message": {"message_id": 91, "date": 1764244800,
+  "chat": {"id": -1000000001, "type": "supergroup", "title": "log"},
+  "from": {"id": 1, "is_bot": true, "first_name": "Homelander", "username": "test_bot"},
+  "pinned_message": {"message_id": 90, "date": 1764244790, "chat": {"id": -1000000001, "type": "supergroup", "title": "log"},
+    "from": {"id": 1, "is_bot": true, "first_name": "Homelander"}, "text": "Schedule"}}}

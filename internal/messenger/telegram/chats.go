@@ -110,6 +110,11 @@ func (b *Bot) handleGroup(ctx context.Context, m *gotgbot.Message) {
 	if m.From == nil {
 		return
 	}
+	if m.PinnedMessage != nil && m.From.Id == b.botID {
+		// "… pinned a message": the bot's pins are silent, so is their notice.
+		b.dropPinNotice(m)
+		return
+	}
 	if ok, err := b.chats.IsAccepted(ctx, Type, info.ExternalID); err != nil {
 		b.log.Error("telegram chat state unknown", "chat", info.ExternalID, "err", err)
 	} else if ok {
@@ -146,5 +151,17 @@ func (b *Bot) fetchRights(ctx context.Context, c gotgbot.Chat) {
 	}
 	if err := b.chats.BotRightsChanged(ctx, chatInfo(c), rights(member.MergeChatMember(), c.Type)); err != nil {
 		b.log.Error("telegram chat rights not recorded", "chat", c.Id, "err", err)
+	}
+}
+
+// dropPinNotice deletes the service message a group shows when the bot pins a
+// message, so a pin (a module's schedule, a news post) leaves no line in the
+// chat. It needs the right to delete messages; without it the notice stays.
+// Telegram does not promise to send a bot the notice of its own pin: when it
+// does not come, it stays too.
+func (b *Bot) dropPinNotice(m *gotgbot.Message) {
+	if _, err := b.api.DeleteMessages(m.Chat.Id, []int64{m.MessageId}, &gotgbot.DeleteMessagesOpts{
+		RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
+		b.log.Info("telegram pin notice not deleted", "chat", m.Chat.Id, "message", m.MessageId, "err", err)
 	}
 }
