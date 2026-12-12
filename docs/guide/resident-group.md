@@ -99,7 +99,9 @@ module would have done, then turn shadow mode off.
   set by hand is never changed. A second premise does not change the tag unless the premise that
   gives it changed.
 - People who are not registered, or whose registration is not approved yet, get no invite and no
-  tag, and their join requests wait for the group's admins.
+  tag, and their join requests wait for the group's admins. Once an admin approves the registration,
+  the module hears the request again and lets the person in itself (when the request is no older than
+  30 days and nobody has decided it yet).
 - The module never learns who anyone is: it gets a user number and whether that person is an active
   resident, and Homelander itself finds the person's premise and writes the invite.
 - See the separate recipes in the [module playbook](module-playbook.md#closed-group) if you want
