@@ -144,6 +144,7 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 		text string
 		opts struct {
 			Buttons [][]moduleButton `json:"buttons"`
+			Silent  bool             `json:"silent"`
 		}
 	)
 	if err := arg(args, 1, &text); err != nil {
@@ -233,7 +234,7 @@ func (run *moduleRun) msgSend(ctx context.Context, args []json.RawMessage) (json
 	if !run.rt.sendRate.take(run.mod.Code, run.rt.Now(), 1) {
 		return nil, modrt.Refuse("limit", "at most %d messages an hour", moduleMsgPerHour)
 	}
-	m := OutMessage{Text: text, Keyboard: kb}
+	m := OutMessage{Text: text, Keyboard: kb, Silent: opts.Silent}
 	var ids []int64
 	if run.mod.Shadow {
 		ids, err = run.shadowSend(ctx, title, labels != nil && len(places) == 0, m)
@@ -422,6 +423,112 @@ func (run *moduleRun) msgDelete(ctx context.Context, args []json.RawMessage) (js
 		}
 	}
 	return ok(map[string]any{"deleted": done})
+}
+
+// msgEdit changes the text (and buttons) of what one msg.send, msg.send_premise
+// or msg.reply of the module posted, by its ref, everywhere it went, without a
+// new message or a notification: a message not sent yet is sent with the new
+// text, a sent one is edited through the outbox. Buttons are replaced: none
+// removes the ones it had. A shadow-mode message keeps its heading. A ref of
+// another module, or one the outbox no longer knows (after 30 days), does
+// nothing.
+func (run *moduleRun) msgEdit(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
+	if !run.mod.Manifest.Messages.Send && !run.mod.Manifest.Messages.Private {
+		return nil, modrt.Refuse("forbidden", "the manifest does not let the module send messages (messages.send or messages.private)")
+	}
+	var (
+		ref, text string
+		opts      struct {
+			Buttons [][]moduleButton `json:"buttons"`
+		}
+	)
+	if err := arg(args, 0, &ref); err != nil {
+		return nil, err
+	}
+	if err := arg(args, 1, &text); err != nil {
+		return nil, err
+	}
+	if err := arg(args, 2, &opts); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(text) == "" || utf8.RuneCountInString(text) > moduleMsgMaxText {
+		return nil, modrt.Refuse("invalid", "a message has 1 to %d characters", moduleMsgMaxText)
+	}
+	kb, err := run.buttons(opts.Buttons)
+	if err != nil {
+		return nil, err
+	}
+	if run.edited >= moduleMsgPerRun {
+		return nil, modrt.Refuse("limit", "at most %d edits per event", moduleMsgPerRun)
+	}
+	if ref == "" {
+		return ok(map[string]any{"edited": 0})
+	}
+	if run.test != nil {
+		if !strings.HasPrefix(ref, "test.") {
+			if _, valid := parseMsgRef(ref); !valid {
+				return nil, modrt.Refuse("invalid", "%q is not a ref msg.send returned", ref)
+			}
+		}
+		run.edited++
+		return ok(map[string]any{"edited": 1, "test": true})
+	}
+	ids, valid := parseMsgRef(ref)
+	if !valid {
+		return nil, modrt.Refuse("invalid", "%q is not a ref msg.send returned", ref)
+	}
+	n := run.rt.Notifier
+	if n == nil {
+		return nil, modrt.Refuse("unavailable", "messages are not available on this server")
+	}
+	if !run.rt.sendRate.take(run.mod.Code, run.rt.Now(), 1) {
+		return nil, modrt.Refuse("limit", "at most %d messages an hour", moduleMsgPerHour)
+	}
+	run.edited++
+	done := 0
+	for _, id := range ids {
+		it, err := run.rt.R.Outbox.Get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if it.Origin != ModuleOrigin(run.mod.Code) || it.Msg.DeleteOf != 0 || it.Msg.Edit != "" || it.Msg.Unpin != "" {
+			continue
+		}
+		body := text
+		if run.mod.Shadow {
+			// A shadow-mode message starts with the heading saying where it would have gone.
+			if head, _, found := strings.Cut(it.Msg.Text, "\n\n"); found {
+				body = head + "\n\n" + text
+				if utf8.RuneCountInString(body) > 4096 {
+					body = string([]rune(body)[:4095]) + "…"
+				}
+			}
+		}
+		switch it.State {
+		case OutboxPending:
+			m := it.Msg
+			m.Text, m.Keyboard, m.Buttons = body, kb, nil
+			if err := run.rt.R.Outbox.ReplaceMsg(ctx, it.ID, m); errors.Is(err, ErrNotFound) {
+				continue // sent meanwhile: too late for this edit
+			} else if err != nil {
+				return nil, err
+			}
+			done++
+		case OutboxSent:
+			if it.MessageID == "" {
+				continue
+			}
+			if _, err := n.add(ctx, destination{it.Messenger, it.To, 0}, OutMessage{Text: body, Keyboard: kb, HTML: it.Msg.HTML,
+				Edit: it.MessageID}, ModuleOrigin(run.mod.Code), nil, nil); err != nil {
+				return nil, err
+			}
+			done++
+		}
+	}
+	return ok(map[string]any{"edited": done})
 }
 
 // msgDeleteGroup deletes a message in an accepted group, by the chat (our id)

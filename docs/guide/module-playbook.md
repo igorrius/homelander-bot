@@ -110,6 +110,10 @@ normal day, a change, and the source not answering.
   schedule it posted and the `ref` that `msg.send` returned. Each check compares the new schedule to
   the fingerprint: same, nothing happens; different, `msg.delete(ref)` and a new `msg.send`. Events can
   come twice, so this also keeps it from posting twice.
+- **One message, the current one.** In a quiet chat, keep only the latest schedule: delete the
+  previous message whenever you post a new one (after midnight, when the schedule changes). Add
+  tomorrow's schedule to today's message with `msg.edit(ref, text)` (no new message, no
+  notification), and post at night with `{silent: true}` so nobody is woken up.
 - **The first run is quiet.** Right after install the module only learns where things stand.
   Otherwise every install and update would post.
 - **Run now posts.** An event from **Run now** carries `"manual": true`: the module then posts today's
