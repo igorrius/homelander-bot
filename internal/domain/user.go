@@ -51,6 +51,9 @@ type User struct {
 	EraseRequestedAt *time.Time
 	// ErasedAt is when their data was erased: the account is an empty shell kept for the history.
 	ErasedAt *time.Time
+	// MovedOutAt is when an admin marked the person as moved out (#396). While the account stays closed they may
+	// apply again on it, as a rejected applicant may; it is cleared when the account opens again.
+	MovedOutAt *time.Time
 }
 
 // Channel is a linked messenger account of a user.
@@ -130,3 +133,9 @@ const (
 // MCPEnabled reports whether the user may act through an MCP agent: active,
 // Admin and MCP all on.
 func (u User) MCPEnabled() bool { return u.Status == StatusActive && u.IsAdmin && u.IsMCP }
+
+// MayReapply tells whether the person behind a closed account may apply again themselves: a rejected applicant,
+// or someone who moved out (not blocked, not erased).
+func (u User) MayReapply() bool {
+	return u.Status == StatusRejected || (u.Status == StatusDisabled && u.MovedOutAt != nil && u.ErasedAt == nil)
+}

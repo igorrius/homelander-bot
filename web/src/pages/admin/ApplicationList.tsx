@@ -1,12 +1,12 @@
 import { Anchor, Badge, Button, Checkbox, Group, Paper, Stack, Text, Tooltip } from '@mantine/core'
-import { IconCheck, IconListCheck, IconX } from '@tabler/icons-react'
+import { IconArrowBackUp, IconCheck, IconListCheck, IconX } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useUserAction } from '../../api/admin'
 import type { AdminUser } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { errorText } from '../../lib/errors'
-import { formatDateTime, fullName } from '../../lib/format'
+import { formatDate, formatDateTime, fullName } from '../../lib/format'
 import { premisePlace } from '../../lib/premises'
 
 /** What the resident list says of the application, if anything. */
@@ -40,6 +40,11 @@ function Item({ u, selected, onSelect }: { u: AdminUser; selected?: boolean; onS
                 {fullName(u)}
               </Anchor>
               <ListHint hint={u.listHint} />
+              {u.movedOutAt && (
+                <Badge variant="light" color="blue" leftSection={<IconArrowBackUp size={12} />} data-testid="returning">
+                  {t('admin.applications.returning', { at: formatDate(u.movedOutAt, i18n.language) })}
+                </Badge>
+              )}
             </Group>
             <Group gap="xs" c="dimmed" fz="sm" wrap="wrap">
               <Text span inherit>{u.phone}</Text>

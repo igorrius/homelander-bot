@@ -534,3 +534,60 @@ func TestExpiredRegistrationTokensAreDeleted(t *testing.T) {
 		t.Fatalf("%d tokens left", left)
 	}
 }
+
+// Someone who moved out comes back (#396): the bot hands them the form, the application reuses their account (so the
+// history stays theirs), the admins see they are coming back, and approval opens the account with the new premises.
+// Someone blocked, or erased, gets nothing.
+func TestMovedOutComesBack(t *testing.T) {
+	t.Parallel()
+	r := newRegEnv(t)
+	r.journal()
+	tok := tokenOf(t, r.share("2001", "+380500000011"))
+	r.must(r.users.Apply(ctx, r.withToken(tok), public))
+	u, _ := r.r.Users.GetByPhone(ctx, "+380500000011")
+	r.must(r.users.Approve(ctx, u.ID, actor(r.admin)))
+	r.must(r.users.MoveOut(ctx, u.ID, domain.MoveOutInput{}, actor(r.admin)))
+	if got := r.get(u.ID); got.Status != domain.StatusDisabled || got.MovedOutAt == nil || !got.MayReapply() {
+		t.Fatalf("moved out = %+v", got)
+	}
+
+	tok = tokenOf(t, r.share("2001", "+380500000011"))
+	before := len(r.groupNotices())
+	r.must(r.users.Apply(ctx, r.withToken(tok), public))
+	got := r.get(u.ID)
+	if got.Status != domain.StatusPendingApproval || got.MovedOutAt == nil || !got.IsResident {
+		t.Fatalf("applied again = %+v", got)
+	}
+	if n := r.groupNotices(); len(n) != before+1 || !strings.Contains(n[len(n)-1].Msg.Text, "↩️") {
+		t.Fatalf("application notice = %+v", n)
+	}
+	if rs, _ := r.r.Residencies.ListByUser(ctx, u.ID); len(rs) != 1 {
+		t.Fatalf("residencies = %v", rs)
+	}
+	r.must(r.users.Approve(ctx, u.ID, actor(r.admin)))
+	if got := r.get(u.ID); got.Status != domain.StatusActive || got.MovedOutAt != nil {
+		t.Fatalf("approved = %+v", got)
+	}
+
+	// Blocked: no form, and the web form changes nothing.
+	r.must(r.users.MoveOut(ctx, u.ID, domain.MoveOutInput{}, actor(r.admin)))
+	r.must(r.users.Disable(ctx, u.ID, actor(r.admin)))
+	if got := r.get(u.ID); got.MovedOutAt != nil || got.MayReapply() {
+		t.Fatalf("blocked = %+v", got)
+	}
+	if a := r.share("2001", "+380500000011"); a.Result != domain.NotRegistered {
+		t.Fatalf("blocked share = %s", a.Result)
+	}
+	r.must(r.users.Apply(ctx, r.application("+380500000011"), public))
+	if got := r.get(u.ID); got.Status != domain.StatusDisabled {
+		t.Fatalf("blocked applied = %+v", got)
+	}
+
+	// Enable clears the mark.
+	other := r.setStatus("+380500000012", domain.StatusActive)
+	r.must(r.users.MoveOut(ctx, other.ID, domain.MoveOutInput{}, actor(r.admin)))
+	r.must(r.users.Enable(ctx, other.ID, actor(r.admin)))
+	if got := r.get(other.ID); got.MovedOutAt != nil {
+		t.Fatalf("enabled = %+v", got)
+	}
+}

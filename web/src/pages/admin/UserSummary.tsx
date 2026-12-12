@@ -8,7 +8,7 @@ import { useSite } from '../../api/public'
 import type { UserCard } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { errorText } from '../../lib/errors'
-import { formatDateTime, fullName } from '../../lib/format'
+import { formatDate, formatDateTime, fullName } from '../../lib/format'
 import { roleOf, rolePatch, useIsAdmin, type Role } from '../../lib/roles'
 import { StatusBadge } from './StatusBadge'
 import { EraseBlock, MoveOutButton } from './UserLeave'
@@ -175,6 +175,12 @@ export function UserControls({ card }: { card: UserCard }) {
           {user.activatedAt && ` · ${t('admin.user.activated', { at: formatDateTime(user.activatedAt, i18n.language) })}`}
         </Text>
 
+        {user.movedOutAt && !user.erasedAt && (
+          <Text size="xs" c="dimmed" data-testid="moved-out">
+            {t(user.status === 'pending_approval' ? 'admin.user.leave.returning' : 'admin.user.leave.movedOutAt',
+              { at: formatDate(user.movedOutAt, i18n.language) })}
+          </Text>
+        )}
         {locked && (
           <Text size="xs" c="dimmed">
             {t('admin.roles.lockedForOperator')}
@@ -191,7 +197,7 @@ export function UserControls({ card }: { card: UserCard }) {
               </ConfirmButton>
             </>
           )}
-          {!firstAdmin && (user.status === 'active' || user.status === 'awaiting_activation') && (
+          {!firstAdmin && (user.status === 'active' || user.status === 'awaiting_activation' || (user.status === 'disabled' && !!user.movedOutAt && !user.erasedAt)) && (
             <ConfirmButton color="red" variant="light" disabled={busy} message={t('admin.user.disableConfirm', { name: fullName(user) })} onConfirm={() => run('disable')}>
               {t('admin.user.disable')}
             </ConfirmButton>
@@ -206,7 +212,7 @@ export function UserControls({ card }: { card: UserCard }) {
               {t('admin.user.enable')}
             </Button>
           )}
-          {!firstAdmin && !user.erasedAt && user.status !== 'pending_approval' && user.status !== 'rejected' && (
+          {!firstAdmin && !user.erasedAt && !user.movedOutAt && user.status !== 'pending_approval' && user.status !== 'rejected' && (
             <MoveOutButton card={card} disabled={busy} />
           )}
         </Group>}

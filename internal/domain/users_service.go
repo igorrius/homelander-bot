@@ -375,9 +375,10 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 		}
 		u, err := s.R.Users.GetByPhone(ctx, phone)
 		switch {
-		case err == nil && u.Status != StatusRejected:
+		case err == nil && !u.MayReapply():
 			return nil
-		case err == nil: // a rejected person applies again: reuse the row
+		case err == nil: // a rejected person, or one who moved out, applies again: reuse the row (MovedOutAt stays
+			// until the decision, so the admins see that the person is coming back)
 			u.FirstName, u.LastName, u.Locale = first, last, a.Locale
 			u.Status, u.IsResident, u.Source = StatusPendingApproval, true, SourceApplication
 			u.ApprovedBy, u.ApprovedAt = nil, nil
@@ -611,6 +612,9 @@ func (s *UserService) announceApplication(ctx context.Context, u User, rs []Resi
 			"Name": strings.TrimSpace(u.FirstName + " " + u.LastName), "Premises": strings.Join(lines, "\n"),
 			"House": house, "Premise": premise, "Status": status,
 			"Via": s.I18n.T(loc, "notify.via."+via, nil, nil), "Pending": pending}, nil)
+		if u.MovedOutAt != nil {
+			text += "\n" + s.I18n.T(loc, "notify.application.returning", map[string]any{"Date": u.MovedOutAt.Format(time.DateOnly)}, nil)
+		}
 		return linkMessage(text, s.I18n.T(loc, "notify.application.button", nil, nil), s.url("/admin/applications")), nil
 	}, func(userID int64) string {
 		if userID == 0 {
@@ -663,8 +667,10 @@ func (s *UserService) decide(ctx context.Context, u User, actor Actor, approve b
 	now := s.Now()
 	switch {
 	case approve && linked: // Telegram already proved the phone: active at once
+		u.MovedOutAt = nil
 		u.Status, u.ApprovedBy, u.ApprovedAt, u.ActivatedAt, action = StatusActive, actor.UserID, &now, &now, ActUserApproved
 	case approve:
+		u.MovedOutAt = nil
 		u.Status, u.ApprovedBy, u.ApprovedAt, action = StatusAwaitingActivation, actor.UserID, &now, ActUserApproved
 	default:
 		u.Status = StatusRejected
@@ -940,7 +946,15 @@ func (s *UserService) Disable(ctx context.Context, id int64, actor Actor) error 
 			return err
 		}
 		if u.Status == StatusDisabled {
-			return nil
+			if u.MovedOutAt == nil {
+				return nil
+			}
+			// Moved out, now blocked as well: they may no longer apply again themselves.
+			u.MovedOutAt = nil
+			if err := s.R.Users.Update(ctx, &u); err != nil {
+				return err
+			}
+			return s.audit(ctx, actor, ActUserDisabled, UserTarget(id), nil)
 		}
 		was := u
 		if err := s.closeAccount(ctx, &u, actor, ActUserDisabled); err != nil {
@@ -974,7 +988,7 @@ func (s *UserService) Enable(ctx context.Context, id int64, actor Actor) error {
 		if err != nil {
 			return err
 		}
-		u.Status = StatusAwaitingActivation
+		u.Status, u.MovedOutAt = StatusAwaitingActivation, nil
 		if len(chans) > 0 {
 			u.Status = StatusActive
 			s.userActivated(ctx, u)

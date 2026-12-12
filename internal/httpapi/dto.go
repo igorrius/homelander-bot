@@ -52,9 +52,11 @@ type userDTO struct {
 	ApprovedAt  *time.Time `json:"approvedAt,omitempty"`
 	ActivatedAt *time.Time `json:"activatedAt,omitempty"`
 	// EraseRequestedAt: the person asked to have their data erased (#394); ErasedAt: it was (admin cards only).
-	EraseRequestedAt *time.Time     `json:"eraseRequestedAt,omitempty"`
-	ErasedAt         *time.Time     `json:"erasedAt,omitempty"`
-	Residencies      []residencyDTO `json:"residencies"`
+	EraseRequestedAt *time.Time `json:"eraseRequestedAt,omitempty"`
+	ErasedAt         *time.Time `json:"erasedAt,omitempty"`
+	// MovedOutAt: marked as moved out (#396); set on a pending application, the person is coming back.
+	MovedOutAt  *time.Time     `json:"movedOutAt,omitempty"`
+	Residencies []residencyDTO `json:"residencies"`
 	// ListHint is what the resident list says of a pending application: "auto" or "differs" (lists only).
 	ListHint string `json:"listHint,omitempty"`
 }
@@ -222,6 +224,6 @@ func (n *namer) toAdminUser(u domain.User, rs []domain.Residency, hasTelegram bo
 	d.Status, d.Source, d.HasTelegram = string(u.Status), string(u.Source), &hasTelegram
 	d.IsMCP = &u.IsMCP
 	d.CreatedAt, d.ApprovedAt, d.ActivatedAt = &u.CreatedAt, u.ApprovedAt, u.ActivatedAt
-	d.EraseRequestedAt, d.ErasedAt = u.EraseRequestedAt, u.ErasedAt
+	d.EraseRequestedAt, d.ErasedAt, d.MovedOutAt = u.EraseRequestedAt, u.ErasedAt, u.MovedOutAt
 	return d
 }

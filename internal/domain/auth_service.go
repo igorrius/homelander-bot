@@ -152,13 +152,14 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 			return Activation{}, err
 		}
 		if u.Phone == phone {
+			if u.MayReapply() {
+				return s.issueLink(ctx, acct, phone)
+			}
 			switch u.Status {
 			case StatusActive:
 				return Activation{Result: AlreadyConnected, User: u}, nil
 			case StatusPendingApproval:
 				return Activation{Result: PendingApproval, User: u}, nil
-			case StatusRejected:
-				return s.issueLink(ctx, acct, phone)
 			}
 			return neutral, nil
 		}
@@ -195,8 +196,8 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 		return Activation{}, err
 	}
 	switch u.Status {
-	case StatusRejected:
-		if linked {
+	case StatusRejected, StatusDisabled:
+		if linked || !u.MayReapply() {
 			return neutral, nil
 		}
 		return s.issueLink(ctx, acct, phone)
