@@ -6,8 +6,8 @@ package domain
 // Permission is one key of the catalog, such as "people.view".
 type Permission string
 
+// The catalog keys, grouped as the role editor shows them: people, communication, community work and system.
 const (
-	// People.
 	PermPeopleView         Permission = "people.view"
 	PermPeopleContacts     Permission = "people.contacts"
 	PermPeopleManage       Permission = "people.manage"
@@ -16,7 +16,6 @@ const (
 	PermPeopleErase        Permission = "people.erase"
 	PermRolesAssign        Permission = "roles.assign"
 
-	// Communication.
 	PermFeedPublish          Permission = "feed.publish"
 	PermPollsManage          Permission = "polls.manage"
 	PermPollsResultsView     Permission = "polls.results.view"
@@ -25,13 +24,11 @@ const (
 	PermPagesManage          Permission = "pages.manage"
 	PermInviteSend           Permission = "invite.send"
 
-	// Community work.
 	PermPenaltiesManage Permission = "penalties.manage"
 	PermProjectsManage  Permission = "projects.manage"
 	PermVehiclesManage  Permission = "vehicles.manage"
 	PermReportsView     Permission = "reports.view"
 
-	// System.
 	PermRolesManage         Permission = "roles.manage"
 	PermStockManage         Permission = "stock.manage"
 	PermLabelsManage        Permission = "labels.manage"
@@ -69,7 +66,7 @@ var PermissionCatalog = []PermissionDef{
 	{Key: PermPeopleContacts, Group: "people", Risk: true},
 	{Key: PermPeopleManage, Group: "people", Implies: []Permission{PermPeopleView}},
 	{Key: PermApplicationsReview, Group: "people", Implies: []Permission{PermPeopleView}},
-	{Key: PermPropertyManage, Group: "people"},
+	{Key: PermPropertyManage, Group: "people", Implies: []Permission{PermPeopleView}},
 	{Key: PermPeopleErase, Group: "people", Risk: true},
 	{Key: PermRolesAssign, Group: "people", Risk: true, Implies: []Permission{PermPeopleView}},
 
@@ -82,7 +79,7 @@ var PermissionCatalog = []PermissionDef{
 	{Key: PermInviteSend, Group: "communication"},
 
 	{Key: PermPenaltiesManage, Group: "work"},
-	{Key: PermProjectsManage, Group: "work"},
+	{Key: PermProjectsManage, Group: "work", Implies: []Permission{PermPeopleView}},
 	{Key: PermVehiclesManage, Group: "work"},
 	{Key: PermReportsView, Group: "work"},
 

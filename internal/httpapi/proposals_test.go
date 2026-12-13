@@ -78,3 +78,120 @@ func TestAdminProposals(t *testing.T) {
 		t.Errorf("missing = %d", r.Code)
 	}
 }
+
+// TestProposalsByKind: proposals are seen, applied and rejected by whoever holds their kind's permission (R11); the
+// routes are open to every role, the service decides per kind.
+func TestProposalsByKind(t *testing.T) {
+	e, adminTok := adminEnv(t)
+	agentAdmin := e.mkUser("+380500000097", admin)
+	agent := domain.Actor{UserID: &agentAdmin.ID, Via: domain.ViaMCP, Client: "Claude"}
+	vis, text := domain.VisAdmins, domain.DataText
+	if _, err := e.api.Data.Create(ctx, domain.DataInput{Key: "board", Kind: domain.DataValue, Visibility: &vis, ValueType: &text,
+		Value: json.RawMessage(`"x"`)}, domain.Actor{UserID: &agentAdmin.ID}); err != nil {
+		t.Fatal(err)
+	}
+	dataP, err := e.api.Proposals.Propose(ctx, domain.ProposalDataVisibility, "data:board",
+		domain.DataVisibilityPayload{Key: "board", Visibility: domain.VisPublic}, "", agent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	premise := e.apt(e.house, 9)
+	stockP, err := e.api.Proposals.Propose(ctx, domain.ProposalStockPremiseDelete, "premise:9",
+		domain.StockPremiseDeletePayload{PremiseID: premise}, "", agent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Kinds whose services this env does not plug in are stored as they are: the check comes before the kind runs.
+	raw := func(kind string) domain.Proposal {
+		p := domain.Proposal{Kind: kind, Target: kind, Payload: json.RawMessage(`{}`), Preview: json.RawMessage(`{}`),
+			Status: domain.ProposalPending, UserID: agentAdmin.ID, Client: "Claude", Created: e.now}
+		if err := e.r.Proposals.Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	moduleP, questP := raw(domain.ProposalModuleDisable), raw(domain.ProposalQuestionnairePublish)
+	path := func(p domain.Proposal, action string) string {
+		s := "/api/v1/admin/proposals/" + strconv.FormatInt(p.ID, 10)
+		if action != "" {
+			s += "/" + action
+		}
+		return s
+	}
+	kinds := func(tok string) []string {
+		t.Helper()
+		list, total := items(t, e.do("GET", "/api/v1/admin/proposals", nil, tok, ""))
+		out := []string{}
+		for _, x := range list {
+			out = append(out, x.(map[string]any)["kind"].(string))
+		}
+		if int(total) != len(out) {
+			t.Errorf("total %v, items %v", total, out)
+		}
+		return out
+	}
+	hash := func(p domain.Proposal, tok string) string {
+		t.Helper()
+		r := e.do("GET", path(p, ""), nil, tok, "")
+		if r.Code != 200 {
+			t.Fatalf("get %s = %d %s", p.Kind, r.Code, r.Body)
+		}
+		return r.json()["proposal"].(map[string]any)["previewHash"].(string)
+	}
+	forbidden := func(who string, r resp) {
+		t.Helper()
+		if r.Code != 403 || r.errCode() != "forbidden" {
+			t.Errorf("%s = %d %s, want 403 forbidden", who, r.Code, r.Body)
+		}
+	}
+
+	_, modsTok := e.holder("+380500000002", e.withRole("modules", domain.PermModulesManage))
+	_, stockTok := e.holder("+380500000003", e.withRole("stock", domain.PermStockManage))
+
+	// A modules-only role: sees and decides module proposals only.
+	if got := kinds(modsTok); len(got) != 1 || got[0] != domain.ProposalModuleDisable {
+		t.Errorf("modules list = %v", got)
+	}
+	for _, p := range []domain.Proposal{stockP, dataP, questP} {
+		if r := e.do("GET", path(p, ""), nil, modsTok, ""); r.Code != 404 {
+			t.Errorf("modules get %s = %d", p.Kind, r.Code)
+		}
+		forbidden("modules apply "+p.Kind, e.do("POST", path(p, "apply"), map[string]any{"previewHash": domain.PreviewHash(p.Preview)}, modsTok, ""))
+		forbidden("modules reject "+p.Kind, e.do("POST", path(p, "reject"), map[string]any{"comment": "no"}, modsTok, ""))
+	}
+	if r := e.do("GET", path(moduleP, ""), nil, modsTok, ""); r.Code != 200 {
+		t.Errorf("modules get module = %d %s", r.Code, r.Body)
+	}
+
+	// A stock-only role: sees stock proposals, applies them, and may not touch a module one.
+	if got := kinds(stockTok); len(got) != 1 || got[0] != domain.ProposalStockPremiseDelete {
+		t.Errorf("stock list = %v", got)
+	}
+	if r := e.do("GET", path(moduleP, ""), nil, stockTok, ""); r.Code != 404 {
+		t.Errorf("stock get module = %d", r.Code)
+	}
+	forbidden("stock apply module", e.do("POST", path(moduleP, "apply"), map[string]any{"previewHash": domain.PreviewHash(moduleP.Preview)}, stockTok, ""))
+	forbidden("stock reject module", e.do("POST", path(moduleP, "reject"), map[string]any{}, stockTok, ""))
+	r := e.do("POST", path(stockP, "apply"), map[string]any{"previewHash": hash(stockP, stockTok)}, stockTok, "")
+	if r.Code != 200 || r.json()["proposal"].(map[string]any)["status"] != "applied" {
+		t.Fatalf("stock apply = %d %s", r.Code, r.Body)
+	}
+	if _, err := e.r.Premises.Get(ctx, premise); err == nil {
+		t.Error("premise still there")
+	}
+	// Decided proposals of other kinds stay hidden: a refusal, not the 409 that shows the proposal.
+	forbidden("modules reject applied stock", e.do("POST", path(stockP, "reject"), map[string]any{}, modsTok, ""))
+
+	// The Administrator sees and decides every kind.
+	if got := kinds(adminTok); len(got) != 4 {
+		t.Errorf("administrator list = %v", got)
+	}
+	r = e.do("POST", path(dataP, "apply"), map[string]any{"previewHash": hash(dataP, adminTok)}, adminTok, "")
+	if r.Code != 200 {
+		t.Errorf("administrator apply data = %d %s", r.Code, r.Body)
+	}
+	r = e.do("POST", path(questP, "reject"), map[string]any{"comment": "later"}, adminTok, "")
+	if r.Code != 200 || r.json()["proposal"].(map[string]any)["status"] != "rejected" {
+		t.Errorf("administrator reject questionnaire = %d %s", r.Code, r.Body)
+	}
+}

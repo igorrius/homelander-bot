@@ -30,7 +30,7 @@ GET /api/v1/admin/applications/settings → applications.review
 GET /api/v1/admin/assets/{id} → staff
 GET /api/v1/admin/audit → audit.view
 GET /api/v1/admin/backup → backups.manage
-GET /api/v1/admin/chats → chats.manage
+GET /api/v1/admin/chats → staff
 GET /api/v1/admin/chats/join-requests → applications.review
 GET /api/v1/admin/community → staff
 GET /api/v1/admin/data → data.manage
@@ -54,7 +54,7 @@ GET /api/v1/admin/languages/{code}/file → site.manage
 GET /api/v1/admin/metrics/ → audit.view
 GET /api/v1/admin/module-network → modules.manage
 GET /api/v1/admin/modules → staff
-GET /api/v1/admin/outbox/{id} → chats.manage
+GET /api/v1/admin/outbox/{id} → staff
 GET /api/v1/admin/pages → site.manage
 GET /api/v1/admin/pages/{id} → site.manage
 GET /api/v1/admin/penalties → penalties.manage
@@ -103,8 +103,8 @@ GET /api/v1/admin/property/owners/{id} → property.manage
 GET /api/v1/admin/property/owners/{id}/suggestions → property.manage
 GET /api/v1/admin/property/queue → property.manage
 GET /api/v1/admin/property/states → property.manage
-GET /api/v1/admin/proposals → modules.manage
-GET /api/v1/admin/proposals/{id} → modules.manage
+GET /api/v1/admin/proposals → staff
+GET /api/v1/admin/proposals/{id} → staff
 GET /api/v1/admin/questionnaires → questionnaires.manage
 GET /api/v1/admin/questionnaires/{id} → questionnaires.manage
 GET /api/v1/admin/questionnaires/{id}/export/{format} → questionnaires.manage
@@ -180,6 +180,7 @@ POST /api/v1/admin/chats/{id}/test → chats.manage
 POST /api/v1/admin/chats/{id}/unmute → chats.manage
 POST /api/v1/admin/data → data.manage
 POST /api/v1/admin/data/assets → data.manage
+POST /api/v1/admin/feed/assets → feed.publish
 POST /api/v1/admin/feed/posts → feed.publish
 POST /api/v1/admin/feed/posts/{id}/publish → feed.publish
 POST /api/v1/admin/feed/posts/{id}/unpin → feed.publish
@@ -238,8 +239,8 @@ POST /api/v1/admin/property/ownerships/{id}/verify → property.manage
 POST /api/v1/admin/property/poas → property.manage
 POST /api/v1/admin/property/poas/{id}/reject → property.manage
 POST /api/v1/admin/property/poas/{id}/verify → property.manage
-POST /api/v1/admin/proposals/{id}/apply → modules.manage
-POST /api/v1/admin/proposals/{id}/reject → modules.manage
+POST /api/v1/admin/proposals/{id}/apply → staff
+POST /api/v1/admin/proposals/{id}/reject → staff
 POST /api/v1/admin/questionnaires → questionnaires.manage
 POST /api/v1/admin/questionnaires/{id}/cancel → questionnaires.manage
 POST /api/v1/admin/questionnaires/{id}/close → questionnaires.manage

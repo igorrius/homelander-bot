@@ -204,3 +204,50 @@ func TestProposalDeleteRejectSupersedeExpire(t *testing.T) {
 		t.Errorf("old = %s", got.Status)
 	}
 }
+
+// TestProposalDecidedByKindPermission: only a holder of the kind's permission applies or rejects (R11); a decided
+// proposal of another kind is refused, not shown as a conflict.
+func TestProposalDecidedByKindPermission(t *testing.T) {
+	t.Parallel()
+	p := newProposalEnv(t)
+	pr, err := p.svc.Propose(ctx, domain.ProposalDataVisibility, "data:board",
+		domain.DataVisibilityPayload{Key: "board", Visibility: domain.VisPublic}, "", p.agent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.mkRole("modules", domain.PermModulesManage)
+	p.mkRole("data", domain.PermDataManage)
+	mods := p.mkUser("+380500000011", holding("modules"))
+	data := p.mkUser("+380500000012", holding("data"))
+	hash := domain.PreviewHash(pr.Preview)
+	if got, err := p.svc.Apply(ctx, pr.ID, hash, actor(mods)); !errors.Is(err, domain.ErrForbidden) || got.ID != 0 {
+		t.Errorf("modules apply = %+v, %v", got, err)
+	}
+	if _, err := p.svc.Reject(ctx, pr.ID, "", actor(mods)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("modules reject = %v", err)
+	}
+	if _, err := p.svc.Apply(ctx, pr.ID, hash, domain.Actor{}); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("apply without a user = %v", err)
+	}
+	if v := p.visibility("board"); v != domain.VisAdmins {
+		t.Fatalf("visibility after refusals = %s", v)
+	}
+	if _, err := p.svc.GetFor(ctx, pr.ID, mods); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("modules get = %v", err)
+	}
+	if list, total, err := p.svc.ListFor(ctx, domain.ProposalFilter{}, mods); err != nil || total != 0 || len(list) != 0 {
+		t.Errorf("modules list = %v %d %v", list, total, err)
+	}
+	if list, total, err := p.svc.ListFor(ctx, domain.ProposalFilter{}, data); err != nil || total != 1 || len(list) != 1 {
+		t.Errorf("data list = %v %d %v", list, total, err)
+	}
+	if got, err := p.svc.Apply(ctx, pr.ID, hash, actor(data)); err != nil || got.Status != domain.ProposalApplied {
+		t.Fatalf("data apply = %+v, %v", got, err)
+	}
+	if _, err := p.svc.Reject(ctx, pr.ID, "", actor(mods)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("modules reject of an applied one = %v", err)
+	}
+	if list, total, err := p.svc.ListFor(ctx, domain.ProposalFilter{}, p.other); err != nil || total != 1 || len(list) != 1 {
+		t.Errorf("administrator list = %v %d %v", list, total, err)
+	}
+}

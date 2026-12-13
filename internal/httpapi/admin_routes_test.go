@@ -111,11 +111,44 @@ func (e *apiEnv) holder(phone string, role domain.Role) (domain.User, string) {
 	return u, e.login(u)
 }
 
+// goldenRoutes returns the route patterns of the golden file.
+func goldenRoutes(t *testing.T) []string {
+	t.Helper()
+	b, err := os.ReadFile(routesGolden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		pattern, _, ok := strings.Cut(l, " → ")
+		if !ok {
+			t.Fatalf("golden line %q has no →", l)
+		}
+		out = append(out, pattern)
+	}
+	return out
+}
+
+// TestEveryAdminRouteHasKnownPermission: every route names a catalog key or staff, and the routes the test env
+// serves are exactly the golden file's: a route left out of the env (an optional part off) fails here, and so does
+// a golden route the server does not answer (anonymous: 401, never 404 or 405).
 func TestEveryAdminRouteHasKnownPermission(t *testing.T) {
 	e := routeEnv(t)
 	routes := httpapi.AdminRoutePermissions(e.api)
-	if len(routes) < 260 {
-		t.Errorf("only %d admin routes: the table is not whole", len(routes))
+	golden := goldenRoutes(t)
+	for _, pattern := range golden {
+		if _, ok := routes[pattern]; !ok {
+			t.Errorf("%s: in %s but not registered in the test env", pattern, routesGolden)
+		}
+		method, path := routeRequest(pattern)
+		if r := e.do(method, path, nil, "", ""); r.Code != http.StatusUnauthorized {
+			t.Errorf("%s anonymous = %d, want 401 (not served?)", pattern, r.Code)
+		}
+	}
+	for pattern := range routes {
+		if !slices.Contains(golden, pattern) {
+			t.Errorf("%s: registered but not in %s", pattern, routesGolden)
+		}
 	}
 	for pattern, p := range routes {
 		if !strings.Contains(pattern, " /api/v1/admin/") {
@@ -341,5 +374,38 @@ func TestMePermissions(t *testing.T) {
 	}
 	if s, _ := json.Marshal(res["roles"]); string(s) != `[]` {
 		t.Errorf("resident roles = %s", s)
+	}
+}
+
+// TestFirstAdminKeepsAdministrator: the bootstrap administrator's Administrator role cannot be taken away through
+// the user card, even by another Administrator (409 first_admin).
+func TestFirstAdminKeepsAdministrator(t *testing.T) {
+	e := newAPIEnv(t)
+	first := e.mkUser("+380500000001", admin, func(u *domain.User) { u.Source = domain.SourceBootstrap })
+	adminTok := e.login(e.mkUser("+380500000099", admin))
+	admins, err := e.r.Roles.GetByKey(ctx, domain.RoleKeyAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.do("DELETE", "/api/v1/admin/users/"+itoa(first.ID)+"/roles/"+itoa(admins.ID), nil, adminTok, "")
+	if r.Code != http.StatusConflict || r.errCode() != "first_admin" {
+		t.Errorf("remove from the first admin = %d %s", r.Code, r.Body)
+	}
+	if u, _ := e.r.Users.Get(ctx, first.ID); !u.IsAdministrator() {
+		t.Error("the first admin lost Administrator")
+	}
+}
+
+// TestFeedAssetsForPublishers: a news publisher uploads a post's photo through feed/assets without data.manage; the
+// data space's own upload stays data.manage (R12).
+func TestFeedAssetsForPublishers(t *testing.T) {
+	e := newAPIEnv(t)
+	_, tok := e.holder("+380500000002", e.withRole("feed", domain.PermFeedPublish))
+	r := uploadFile(e, tok, "/api/v1/admin/feed/assets", "file", pngBytes)
+	if r.Code != http.StatusCreated || r.json()["url"] != "/api/v1/admin/assets/"+itoa(int64(r.json()["id"].(float64))) {
+		t.Fatalf("feed upload = %d %s", r.Code, r.Body)
+	}
+	if r := uploadFile(e, tok, "/api/v1/admin/data/assets", "file", pngBytes); !denied(r) {
+		t.Errorf("data upload by a publisher = %d %s", r.Code, r.Body)
 	}
 }

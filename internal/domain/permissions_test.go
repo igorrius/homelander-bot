@@ -57,7 +57,7 @@ func TestEffectiveImplies(t *testing.T) {
 	if !EffectivePerms([]Permission{PermPrivacyManage}).Has(PermPeopleContacts) {
 		t.Error("privacy.manage should imply people.contacts")
 	}
-	for _, p := range []Permission{PermPeopleManage, PermApplicationsReview, PermRolesAssign} {
+	for _, p := range []Permission{PermPeopleManage, PermApplicationsReview, PermRolesAssign, PermPropertyManage, PermProjectsManage} {
 		if !EffectivePerms([]Permission{p}).Has(PermPeopleView) {
 			t.Errorf("%q should imply people.view", p)
 		}

@@ -100,7 +100,13 @@ func adminRoutes(h handlerCtx) map[string]adminRoute {
 // RegisterAdmin adds the /api/v1/admin routes, each behind RequirePermission with the permission it names. A route
 // naming no known permission stops the server from starting.
 func RegisterAdmin(s *Server, api API) {
-	for pattern, rt := range adminRoutes(handlerCtx{s, api}) {
+	handleAdmin(s, adminRoutes(handlerCtx{s, api}))
+}
+
+// handleAdmin registers routes on s, each behind its permission. A route that names no catalog key or staff (an
+// unknown key, or the Administrator's "*") panics: access is decided by the table, never by default.
+func handleAdmin(s *Server, routes map[string]adminRoute) {
+	for pattern, rt := range routes {
 		if !domain.KnownPermission(rt.perm) || rt.perm == domain.PermAll {
 			panic("admin route " + pattern + " names no known permission: " + string(rt.perm))
 		}

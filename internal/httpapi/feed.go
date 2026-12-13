@@ -20,6 +20,8 @@ func registerFeedAdmin(h handlerCtx, routes map[string]adminRoute) {
 	routes["POST /api/v1/admin/feed/posts/{id}/publish"] = adminRoute{domain.PermFeedPublish, h.publishPost}
 	routes["DELETE /api/v1/admin/feed/posts/{id}"] = adminRoute{domain.PermFeedPublish, h.deletePost}
 	routes["POST /api/v1/admin/feed/posts/{id}/unpin"] = adminRoute{domain.PermFeedPublish, h.unpinPost}
+	// A post's photos: the same upload as data/assets, for whoever publishes news.
+	routes["POST /api/v1/admin/feed/assets"] = adminRoute{domain.PermFeedPublish, h.uploadDataImage}
 }
 
 // registerFeedCabinet adds the cabinet's feed routes (any signed-in user).

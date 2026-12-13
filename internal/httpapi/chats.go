@@ -10,7 +10,8 @@ import (
 
 // registerChats adds the admin routes for chats, labels and notifications.
 func registerChats(h handlerCtx, routes map[string]adminRoute) {
-	routes["GET /api/v1/admin/chats"] = adminRoute{domain.PermChatsManage, h.listChats}
+	// Every role picks chats as targets (feed, pages, notifications, module settings, labels).
+	routes["GET /api/v1/admin/chats"] = adminRoute{domain.PermStaff, h.listChats}
 	routes["POST /api/v1/admin/chats/{id}/accept"] = adminRoute{domain.PermChatsManage, h.chatAction(h.api.Chats.Accept)}
 	routes["POST /api/v1/admin/chats/{id}/leave"] = adminRoute{domain.PermChatsManage, h.chatAction(h.api.Chats.Leave)}
 	routes["POST /api/v1/admin/chats/{id}/mute"] = adminRoute{domain.PermChatsManage, h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
@@ -32,7 +33,8 @@ func registerChats(h handlerCtx, routes map[string]adminRoute) {
 	routes["POST /api/v1/admin/chats/{id}/test"] = adminRoute{domain.PermChatsManage, h.testSend(h.api.Notifier.TestChat)}
 	routes["POST /api/v1/admin/topics/{id}/test"] = adminRoute{domain.PermChatsManage, h.testSend(h.api.Notifier.TestTopic)}
 	routes["POST /api/v1/admin/labels/{id}/test"] = adminRoute{domain.PermLabelsManage, h.testSend(h.api.Notifier.TestLabel)}
-	routes["GET /api/v1/admin/outbox/{id}"] = adminRoute{domain.PermChatsManage, h.outboxStatus}
+	// The delivery state of a test send (chat, topic or label): it tells only state and last error.
+	routes["GET /api/v1/admin/outbox/{id}"] = adminRoute{domain.PermStaff, h.outboxStatus}
 	routes["GET /api/v1/admin/labels"] = adminRoute{domain.PermStaff, h.listLabels}
 	routes["POST /api/v1/admin/labels"] = adminRoute{domain.PermLabelsManage, h.createLabel}
 	routes["PATCH /api/v1/admin/labels/{id}"] = adminRoute{domain.PermLabelsManage, h.updateLabel}

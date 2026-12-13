@@ -14,10 +14,12 @@ func registerProposals(h handlerCtx, routes map[string]adminRoute) {
 	if h.api.Proposals == nil {
 		return
 	}
-	routes["GET /api/v1/admin/proposals"] = adminRoute{domain.PermModulesManage, h.listProposals}
-	routes["GET /api/v1/admin/proposals/{id}"] = adminRoute{domain.PermModulesManage, h.getProposal}
-	routes["POST /api/v1/admin/proposals/{id}/apply"] = adminRoute{domain.PermModulesManage, h.applyProposal}
-	routes["POST /api/v1/admin/proposals/{id}/reject"] = adminRoute{domain.PermModulesManage, h.rejectProposal}
+	// Any role reaches them; the service shows and decides only the kinds the person holds the permission of
+	// (domain.ProposalPermission).
+	routes["GET /api/v1/admin/proposals"] = adminRoute{domain.PermStaff, h.listProposals}
+	routes["GET /api/v1/admin/proposals/{id}"] = adminRoute{domain.PermStaff, h.getProposal}
+	routes["POST /api/v1/admin/proposals/{id}/apply"] = adminRoute{domain.PermStaff, h.applyProposal}
+	routes["POST /api/v1/admin/proposals/{id}/reject"] = adminRoute{domain.PermStaff, h.rejectProposal}
 }
 
 type proposalDTO struct {
@@ -56,7 +58,8 @@ func (n *namer) toProposal(r *http.Request, p domain.Proposal) proposalDTO {
 func (h handlerCtx) listProposals(w http.ResponseWriter, r *http.Request) {
 	f := domain.ProposalFilter{Status: domain.ProposalStatus(r.URL.Query().Get("status"))}
 	f.Limit, f.Offset = page(r)
-	list, total, err := h.api.Proposals.List(r.Context(), f)
+	viewer, _ := CurrentUser(r)
+	list, total, err := h.api.Proposals.ListFor(r.Context(), f, viewer)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -81,7 +84,8 @@ func (h handlerCtx) getProposal(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	p, err := h.api.Proposals.Get(r.Context(), id)
+	viewer, _ := CurrentUser(r)
+	p, err := h.api.Proposals.GetFor(r.Context(), id, viewer)
 	if err == nil && p.Status == domain.ProposalPending {
 		p, err = h.api.Proposals.Recheck(r.Context(), id)
 	}

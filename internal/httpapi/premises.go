@@ -367,6 +367,11 @@ func (h handlerCtx) writePremise(w http.ResponseWriter, r *http.Request, id int6
 		h.fail(w, err)
 		return
 	}
+	// Who lives there (names, phones, roles, status) is the people list's: without people.view the card has the
+	// premise only, with an empty residents list (the panel reads it as an array).
+	if viewer, _ := CurrentUser(r); !viewer.Can(domain.PermPeopleView) {
+		residents = nil
+	}
 	n, err := newNamer(r.Context(), h.api)
 	if err != nil {
 		h.fail(w, err)
