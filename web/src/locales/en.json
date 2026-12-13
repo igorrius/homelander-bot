@@ -3617,6 +3617,7 @@
       "house": "building {{name}}",
       "floor": "floor {{n}}",
       "pickUnit": "Which premises you answer for",
+      "unitsSent": "Sent {{n}} of {{of}}",
       "closedNotice": "This poll is finished: answers are no longer taken.",
       "answered": "Answer sent {{date}}",
       "answeredBy": "(by {{name}})",
