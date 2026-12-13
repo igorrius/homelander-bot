@@ -181,6 +181,44 @@ describe('Questionnaires in the admin panel', () => {
     expect(screen.getByTestId('row-p120')).toBeInTheDocument()
     expect(screen.queryByTestId('row-p1')).not.toBeInTheDocument()
   })
+  it('finds a flat by number or a phone, and filters the responses by an answer', async () => {
+    const row = (n: number, damaged: boolean, phone: string) => ({ unit: `p${n}`, premiseId: n, houseName: '1', number: String(n), type: 'apartment',
+      entranceNumber: 1, entranceName: '', floor: 1, personName: '', state: 'submitted', answers: { q1: { choices: [damaged ? 'yes' : 'no'] }, q2: { text: phone } },
+      byName: `Resident ${n}`, via: 'cabinet', updatedAt: '2026-12-07T10:00:00Z', submittedAt: '2026-12-07T10:00:00Z', files: [], inAudience: true })
+    const none = { ...row(30, false, ''), answers: {}, state: 'none', byName: '', submittedAt: null, updatedAt: null }
+    const results = { audience: 4, submitted: 3, drafts: 0, rows: [row(3, true, '+380501112233'), row(13, false, '+380503334455'), row(130, true, '+38 050 765-43-21'), none],
+      summary: [{ id: 'q1', title: 'Are the windows damaged?', type: 'yes_no', shown: 3, answered: 3, options: [{ id: 'yes', text: '', count: 2 }, { id: 'no', text: '', count: 1 }],
+        otherTexts: [], avg: null, min: null, max: null, texts: [], files: 0, checked: 0 }] }
+    mockApi({ ...routes, 'GET /admin/questionnaires/7': { body: questionnaire({ state: 'open' }) }, 'GET /admin/questionnaires/7/results': { body: results } })
+    const { user } = renderApp('/admin/modules/questionnaires/7')
+    // A choice in the summary opens the responses with that answer.
+    const card = await screen.findByTestId('summary-q1')
+    await user.click(within(card).getByRole('button', { name: uk.questionnaire.fill.yes }))
+    expect(screen.getByTestId('row-p3')).toBeInTheDocument()
+    expect(screen.getByTestId('row-p130')).toBeInTheDocument()
+    expect(screen.queryByTestId('row-p13')).not.toBeInTheDocument()
+    expect(screen.getByTestId('responses-found')).toHaveTextContent('2')
+    // Clearing the answer leaves "any answer to this question": the flat that did not answer stays hidden.
+    await user.click(within(screen.getByTestId('answer-option').parentElement!).getByRole('button', { hidden: true }))
+    expect(screen.getByTestId('row-p13')).toBeInTheDocument()
+    expect(screen.queryByTestId('row-p30')).not.toBeInTheDocument()
+    await user.click(within(screen.getByTestId('answer-question').parentElement!).getByRole('button', { hidden: true }))
+    expect(screen.getByTestId('row-p30')).toBeInTheDocument()
+    // A short number finds that flat only, not 130 or 13.
+    const search = screen.getByRole('textbox', { name: uk.questionnaire.results.search })
+    await user.type(search, '3')
+    expect(screen.getByTestId('row-p3')).toBeInTheDocument()
+    expect(screen.queryByTestId('row-p13')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('row-p130')).not.toBeInTheDocument()
+    // A longer number is looked for in phones; a name works too.
+    await user.clear(search)
+    await user.type(search, '0507654')
+    expect(screen.getByTestId('row-p130')).toBeInTheDocument()
+    expect(screen.queryByTestId('row-p3')).not.toBeInTheDocument()
+    await user.clear(search)
+    await user.type(search, 'resident 13')
+    expect(screen.queryByTestId('row-p3')).not.toBeInTheDocument()
+  })
   it('reminds those who have not answered', async () => {
     const empty = { audience: 0, submitted: 0, drafts: 0, rows: [], summary: [] }
     const { calls } = mockApi({ ...routes, 'GET /admin/questionnaires/7': { body: questionnaire({ state: 'open' }) },

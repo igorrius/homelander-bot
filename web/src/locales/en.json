@@ -4330,7 +4330,12 @@
       "checked": "Agreed: {{count}}",
       "showAll": "Show all ({{count}})",
       "showLess": "Show less",
-      "contactsInTable": "Numbers and addresses are in the Responses tab and the export"
+      "contactsInTable": "Numbers and addresses are in the Responses tab and the export",
+      "search": "Flat, name, phone",
+      "byAnswer": "Filter by answer",
+      "anyAnswer": "Any answer",
+      "pickAnswer": "Answer",
+      "found": "Found: {{count}}"
     }
   },
   "vehicles": {

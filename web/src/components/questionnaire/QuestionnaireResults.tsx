@@ -1,5 +1,5 @@
-import { Alert, Anchor, Badge, Button, Card, Drawer, Group, Image, Pagination, Progress, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text } from '@mantine/core'
-import { IconDownload, IconFile, IconFileSpreadsheet, IconPhoto } from '@tabler/icons-react'
+import { Alert, Anchor, Badge, Button, Card, Drawer, Group, Image, Pagination, Progress, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput } from '@mantine/core'
+import { IconDownload, IconFile, IconFileSpreadsheet, IconPhoto, IconSearch } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -44,8 +44,25 @@ function TextList({ texts }: { texts: string[] }) {
   )
 }
 
+/** Question types whose answers are picked from options, so the responses can be filtered by one. */
+const choiceTypes = new Set<QQuestion['type']>(['single', 'multiple', 'dropdown', 'yes_no'])
+
+/** A filter of the responses by one answer: the question and the option picked. */
+export interface AnswerFilter { question: string; option: string }
+
+/** Whether a row matches the search: a short number (up to 4 digits) finds that flat only; anything else is looked for in names, contacts and texts,
+ * longer numbers in phones whatever their spaces and dashes. */
+function matchesSearch(r: QResultRow, label: string, query: string): boolean {
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return true
+  const number = r.number.toLowerCase()
+  const texts = [label, r.personName, r.byName, ...Object.values(r.answers).flatMap((a) => [a.text ?? '', a.other ?? ''])].join('\n').toLowerCase()
+  const digits = texts.replace(/[^\d\n]/g, '')
+  return tokens.every((tok) => number === tok || (!/^\d{1,4}[a-zа-яіїєґ]?$/.test(tok) && (texts.includes(tok) || (/^\d+$/.test(tok) && digits.includes(tok)))))
+}
+
 /** One question's summary: bars for choices, average for numbers, a few texts; contacts only as a count. */
-function SummaryCard({ s, onShowResponses }: { s: QSummary; onShowResponses?: () => void }) {
+function SummaryCard({ s, onShowResponses, onPickOption }: { s: QSummary; onShowResponses?: () => void; onPickOption?: (f: AnswerFilter) => void }) {
   const { t, i18n } = useTranslation()
   const optionText = (o: QSummary['options'][number]) =>
     o.id === 'other' ? t('questionnaire.fill.other') : s.type === 'yes_no' ? t(`questionnaire.fill.${o.id}`) : o.text
@@ -59,7 +76,9 @@ function SummaryCard({ s, onShowResponses }: { s: QSummary; onShowResponses?: ()
           return (
             <Stack key={o.id} gap={2}>
               <Group justify="space-between" gap="xs" wrap="nowrap">
-                <Text size="sm">{optionText(o)}</Text>
+                {onPickOption && choiceTypes.has(s.type) && o.count > 0
+                  ? <Anchor component="button" type="button" size="sm" ta="left" onClick={() => onPickOption({ question: s.id, option: o.id })}>{optionText(o)}</Anchor>
+                  : <Text size="sm">{optionText(o)}</Text>}
                 <Text size="sm" c="dimmed" style={{ flex: 'none' }}>{o.count} · {Math.round(pct)}%</Text>
               </Group>
               <Progress value={pct} size="sm" />
@@ -82,12 +101,14 @@ function SummaryCard({ s, onShowResponses }: { s: QSummary; onShowResponses?: ()
 }
 
 /** The summary of every question. */
-export function QuestionnaireSummary({ summary, onShowResponses }: { summary: QSummary[]; onShowResponses?: () => void }) {
+export function QuestionnaireSummary({ summary, onShowResponses, onPickOption }: {
+  summary: QSummary[]; onShowResponses?: () => void; onPickOption?: (f: AnswerFilter) => void
+}) {
   const { t } = useTranslation()
   if (summary.length === 0) return <Text c="dimmed">{t('questionnaire.results.noQuestions')}</Text>
   return (
     <SimpleGrid cols={{ base: 1, md: 2 }}>
-      {summary.map((s) => <SummaryCard key={s.id} s={s} onShowResponses={onShowResponses} />)}
+      {summary.map((s) => <SummaryCard key={s.id} s={s} onShowResponses={onShowResponses} onPickOption={onPickOption} />)}
     </SimpleGrid>
   )
 }
@@ -172,12 +193,24 @@ export function QuestionnaireResults({ q }: { q: AdminQuestionnaire }) {
   const [entrance, setEntrance] = useState<string | null>(null)
   const [open, setOpen] = useState<QResultRow | null>(null)
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [answer, setAnswer] = useState<AnswerFilter | null>(null)
   if (results.isPending) return <Skeleton h={200} radius="md" />
   if (results.isError) return <Alert color="red">{errorText(t, results.error)}</Alert>
   const r = results.data
   const entrances = [...new Set(r.rows.filter((x) => x.entranceNumber || x.entranceName).map((x) => `${x.houseName}|${x.entranceNumber}|${x.entranceName}`))]
   const entranceOf = (x: QResultRow) => `${x.houseName}|${x.entranceNumber}|${x.entranceName}`
-  const rows = r.rows.filter((x) => (!state || x.state === state) && (!entrance || entranceOf(x) === entrance))
+  const choiceQuestions = q.schema.pages.flatMap((p) => p.questions).filter((x) => choiceTypes.has(x.type))
+  const answerQuestion = choiceQuestions.find((x) => x.id === answer?.question)
+  const optionsOf = (x: QQuestion) => [
+    ...(x.type === 'yes_no' ? ['yes', 'no'].map((v) => ({ value: v, label: t(`questionnaire.fill.${v}`) }))
+      : (x.options ?? []).map((o) => ({ value: o.id, label: o.text || o.id }))),
+    ...(x.other ? [{ value: 'other', label: t('questionnaire.fill.other') }] : []),
+  ]
+  const rows = r.rows.filter((x) => (!state || x.state === state) && (!entrance || entranceOf(x) === entrance)
+    && (!answer || (answer.option === '' ? (x.answers[answer.question]?.choices ?? []).length > 0 : (x.answers[answer.question]?.choices ?? []).includes(answer.option)))
+    && matchesSearch(x, label(x), search))
+  const filterByAnswer = (f: AnswerFilter | null) => { setAnswer(f); setPage(1) }
   const pages = Math.ceil(rows.length / rowsPerPage)
   const shown = rows.slice((Math.min(page, Math.max(pages, 1)) - 1) * rowsPerPage, Math.min(page, Math.max(pages, 1)) * rowsPerPage)
   const lang = i18n.language.startsWith('uk') ? 'uk' : 'en'
@@ -197,9 +230,12 @@ export function QuestionnaireResults({ q }: { q: AdminQuestionnaire }) {
           )}
         </Group>
       </Group>
-      {view === 'summary' ? <QuestionnaireSummary summary={r.summary} onShowResponses={() => setView('responses')} /> : (
+      {view === 'summary' ? <QuestionnaireSummary summary={r.summary} onShowResponses={() => setView('responses')}
+        onPickOption={(f) => { filterByAnswer(f); setState(null); setEntrance(null); setSearch(''); setView('responses') }} /> : (
         <Stack>
           <Group gap="sm">
+            <TextInput placeholder={t('questionnaire.results.search')} leftSection={<IconSearch size={16} />} value={search} w={240}
+              aria-label={t('questionnaire.results.search')} onChange={(e) => { setSearch(e.currentTarget.value); setPage(1) }} />
             <Select placeholder={t('questionnaire.results.allStates')} clearable value={state} onChange={(v) => { setState(v); setPage(1) }} w={200}
               data={(['submitted', 'draft', 'none'] as const).map((s) => ({ value: s, label: t(`questionnaire.results.state.${s}`) }))} />
             {entrances.length > 1 && (
@@ -209,7 +245,18 @@ export function QuestionnaireResults({ q }: { q: AdminQuestionnaire }) {
                   return { value: e, label: [house, entranceLabel(t, { number: Number(num), name: name ?? '' }, true)].filter(Boolean).join(', ') }
                 })} />
             )}
+            {choiceQuestions.length > 0 && (
+              <Select placeholder={t('questionnaire.results.byAnswer')} aria-label={t('questionnaire.results.byAnswer')} clearable w={260}
+                value={answer?.question ?? null} onChange={(v) => filterByAnswer(v ? { question: v, option: '' } : null)}
+                data={choiceQuestions.map((x) => ({ value: x.id, label: x.title || x.id }))} data-testid="answer-question" />
+            )}
+            {answerQuestion && (
+              <Select placeholder={t('questionnaire.results.anyAnswer')} aria-label={t('questionnaire.results.pickAnswer')} clearable w={200}
+                value={answer?.option || null} onChange={(v) => filterByAnswer({ question: answerQuestion.id, option: v ?? '' })}
+                data={optionsOf(answerQuestion)} data-testid="answer-option" />
+            )}
           </Group>
+          {rows.length !== r.rows.length && <Text size="sm" c="dimmed" data-testid="responses-found">{t('questionnaire.results.found', { count: rows.length })}</Text>}
           {rows.length === 0 ? <Text c="dimmed">{t('questionnaire.results.noRows')}</Text> : (
             <Table.ScrollContainer minWidth={560}>
               <Table highlightOnHover verticalSpacing="xs">
