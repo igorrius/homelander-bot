@@ -298,6 +298,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	// Modules may let people into groups: they hear join requests and approve them or send invite links (#328).
 	moduleRuntime.Admitters = map[string]domain.ChatAdmitter{telegram.Type: bot}
 	chats.Admitters = moduleRuntime.Admitters
+	// A rejected application also declines the person's pending requests to join the groups (#407).
+	users.DeclineJoinRequests = chats.DeclineJoinRequestsOf
 	bot.SetJoinRequests(moduleRuntime)
 	// Guard Mode (#334): join request queries are queued for the admins, strangers first get the registration form.
 	joinGuard := &domain.JoinGuard{R: repos, Modules: modules, Queries: bot, PublicURL: cfg.PublicURL.String(), Log: log,
@@ -498,6 +500,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
 	go domain.NewVehicleCallTimer(vehicles, log).Run(ctx)
 	go leaveDue(ctx, chats, log)
+	go eraseRejectedDue(ctx, users, log)
 	if cfg.BackupDisabled {
 		log.Warn("scheduled database backups are off (BACKUP_DISABLED)")
 	}
@@ -577,6 +580,27 @@ func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserSe
 			}
 			if err := syncLabels(ctx); err != nil {
 				log.Warn("labels by residency status not synced", "err", err)
+			}
+		}
+	}
+}
+
+// eraseRejectedEvery is how often the data of long-rejected applicants is looked for (#407).
+const eraseRejectedEvery = time.Hour
+
+// eraseRejectedDue erases the data of applicants still rejected after the time the application settings keep it.
+func eraseRejectedDue(ctx context.Context, users *domain.UserService, log *slog.Logger) {
+	t := time.NewTicker(eraseRejectedEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if n, err := users.EraseRejected(ctx); err != nil {
+				log.Warn("erasing rejected applicants failed", "err", err)
+			} else if n > 0 {
+				log.Info("erased rejected applicants", "count", n)
 			}
 		}
 	}

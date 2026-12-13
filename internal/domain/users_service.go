@@ -148,7 +148,17 @@ type Application struct {
 	// Account is the messenger account the form was opened in (a Telegram Mini
 	// App); the registration link the bot issued to it stands in for Token.
 	Account *MessengerAccount
+	// Note is the optional "additional information" the person wrote for the admins (#407), at most
+	// MaxApplicationNoteLen characters.
+	Note string
 }
+
+// MaxApplicationNoteLen is how long the applicant's "additional information" may be, and MaxRejectReasonLen the
+// reason an admin gives when rejecting an application (#407), in characters.
+const (
+	MaxApplicationNoteLen = 500
+	MaxRejectReasonLen    = 500
+)
 
 // NewUser is what an admin enters to add a user directly.
 type NewUser struct {
@@ -207,6 +217,9 @@ type UserService struct {
 	// CloseOwnerships ends a person's current ownership records on a day (the property module's
 	// PropertyService.CloseOwnershipsOf); nil when there is no register.
 	CloseOwnerships func(ctx context.Context, userID int64, day string, a Actor) (int, error)
+	// DeclineJoinRequests declines the pending requests of a rejected applicant to join the community's groups
+	// (ChatService.DeclineJoinRequestsOf, #407); nil declines none. It runs once the rejection is committed.
+	DeclineJoinRequests func(ctx context.Context, userID int64, a Actor)
 }
 
 // userActivated tells the modules, once the transaction is done, that u became an active user the bot can reach.
@@ -335,6 +348,10 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 		}
 	}
 	s.checkLocale(v, a.Locale)
+	note := strings.TrimSpace(a.Note)
+	if utf8.RuneCountInString(note) > MaxApplicationNoteLen {
+		v.add("note", "too_long")
+	}
 	if err := v.err(); err != nil {
 		return err
 	}
@@ -379,7 +396,8 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 			return nil
 		case err == nil: // a rejected person, or one who moved out, applies again: reuse the row (MovedOutAt stays
 			// until the decision, so the admins see that the person is coming back)
-			u.FirstName, u.LastName, u.Locale = first, last, a.Locale
+			// RejectedAt stays too: the admins see that the person was turned down before.
+			u.FirstName, u.LastName, u.Locale, u.ApplicationNote = first, last, a.Locale, note
 			u.Status, u.IsResident, u.Source = StatusPendingApproval, true, SourceApplication
 			u.ApprovedBy, u.ApprovedAt = nil, nil
 			if err := s.R.Users.Update(ctx, &u); err != nil {
@@ -396,7 +414,7 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 			}
 		case errors.Is(err, ErrNotFound):
 			u = User{Phone: phone, FirstName: first, LastName: last, Locale: a.Locale, IsResident: true,
-				Status: StatusPendingApproval, Source: SourceApplication}
+				Status: StatusPendingApproval, Source: SourceApplication, ApplicationNote: note}
 			if err := s.R.Users.Create(ctx, &u); err != nil {
 				return err
 			}
@@ -615,6 +633,13 @@ func (s *UserService) announceApplication(ctx context.Context, u User, rs []Resi
 		if u.MovedOutAt != nil {
 			text += "\n" + s.I18n.T(loc, "notify.application.returning", map[string]any{"Date": u.MovedOutAt.Format(time.DateOnly)}, nil)
 		}
+		if u.RejectedAt != nil {
+			text += "\n" + s.I18n.T(loc, "notify.application.rejectedBefore", map[string]any{"Date": u.RejectedAt.Format(time.DateOnly)}, nil)
+		}
+		// The note itself stays in the panel: the notice may land in a group.
+		if u.ApplicationNote != "" {
+			text += "\n" + s.I18n.T(loc, "notify.application.note", nil, nil)
+		}
 		return linkMessage(text, s.I18n.T(loc, "notify.application.button", nil, nil), s.url("/admin/applications")), nil
 	}, func(userID int64) string {
 		if userID == 0 {
@@ -625,8 +650,8 @@ func (s *UserService) announceApplication(ctx context.Context, u User, rs []Resi
 }
 
 // notifyDecision tells a person with a linked messenger account how their
-// application was decided.
-func (s *UserService) notifyDecision(ctx context.Context, u User, approved bool) error {
+// application was decided; a rejection carries the admin's reason when there is one.
+func (s *UserService) notifyDecision(ctx context.Context, u User, approved bool, reason string) error {
 	if s.Notifier == nil {
 		return nil
 	}
@@ -635,19 +660,31 @@ func (s *UserService) notifyDecision(ctx context.Context, u User, approved bool)
 	if approved {
 		m = linkMessage(s.I18n.T(loc, "notify.approved.text", nil, nil), s.I18n.T(loc, "notify.approved.button", nil, nil), s.url("/login"))
 	} else {
-		m = OutMessage{Text: s.I18n.T(loc, "notify.rejected", nil, nil)}
+		text := s.I18n.T(loc, "notify.rejected", nil, nil)
+		if reason != "" {
+			text += "\n\n" + s.I18n.T(loc, "notify.rejectedReason", map[string]any{"Reason": reason}, nil)
+		}
+		m = OutMessage{Text: text}
 	}
 	_, err := s.Notifier.SendToUser(ctx, u.ID, m, "decision:"+strconv.FormatInt(u.ID, 10))
 	return err
 }
 
-func (s *UserService) review(ctx context.Context, id int64, actor Actor, approve bool) error {
+func (s *UserService) review(ctx context.Context, id int64, actor Actor, approve bool, reason string) error {
+	reason = strings.TrimSpace(reason)
+	if utf8.RuneCountInString(reason) > MaxRejectReasonLen {
+		return &ValidationError{Fields: map[string]string{"reason": "too_long"}}
+	}
+	var details map[string]any
+	if reason != "" {
+		details = map[string]any{"reason": reason}
+	}
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		u, err := s.R.Users.Get(ctx, id)
 		if err != nil {
 			return err
 		}
-		_, err = s.decide(ctx, u, actor, approve, nil, true)
+		_, err = s.decideWithReason(ctx, u, actor, approve, details, true, reason)
 		return err
 	})
 }
@@ -656,6 +693,12 @@ func (s *UserService) review(ctx context.Context, id int64, actor Actor, approve
 // transaction; details go to the audit entry of the decision. With notify the
 // person hears the decision in the bot. Returns u as saved.
 func (s *UserService) decide(ctx context.Context, u User, actor Actor, approve bool, details map[string]any, notify bool) (User, error) {
+	return s.decideWithReason(ctx, u, actor, approve, details, notify, "")
+}
+
+// decideWithReason is decide with the reason of a rejection, which the person hears in the bot. A rejection also
+// declines the person's pending requests to join the community's groups, once the transaction is done (#407).
+func (s *UserService) decideWithReason(ctx context.Context, u User, actor Actor, approve bool, details map[string]any, notify bool, reason string) (User, error) {
 	if u.Status != StatusPendingApproval {
 		return u, ErrConflict
 	}
@@ -667,13 +710,13 @@ func (s *UserService) decide(ctx context.Context, u User, actor Actor, approve b
 	now := s.Now()
 	switch {
 	case approve && linked: // Telegram already proved the phone: active at once
-		u.MovedOutAt = nil
+		u.MovedOutAt, u.RejectedAt = nil, nil
 		u.Status, u.ApprovedBy, u.ApprovedAt, u.ActivatedAt, action = StatusActive, actor.UserID, &now, &now, ActUserApproved
 	case approve:
-		u.MovedOutAt = nil
+		u.MovedOutAt, u.RejectedAt = nil, nil
 		u.Status, u.ApprovedBy, u.ApprovedAt, action = StatusAwaitingActivation, actor.UserID, &now, ActUserApproved
 	default:
-		u.Status = StatusRejected
+		u.Status, u.RejectedAt = StatusRejected, &now
 	}
 	if err := s.R.Users.Update(ctx, &u); err != nil {
 		return u, err
@@ -687,10 +730,14 @@ func (s *UserService) decide(ctx context.Context, u User, actor Actor, approve b
 		}
 		s.userActivated(ctx, u)
 	}
+	if !approve && s.DeclineJoinRequests != nil {
+		decline, id := s.DeclineJoinRequests, u.ID
+		storage.AfterCommitCtx(ctx, func(ctx context.Context) { decline(context.WithoutCancel(ctx), id, actor) })
+	}
 	if !linked || !notify {
 		return u, nil
 	}
-	return u, s.notifyDecision(ctx, u, approve)
+	return u, s.notifyDecision(ctx, u, approve, reason)
 }
 
 func (s *UserService) hasAnyChannel(ctx context.Context, userID int64) (bool, error) {
@@ -700,12 +747,13 @@ func (s *UserService) hasAnyChannel(ctx context.Context, userID int64) (bool, er
 
 // Approve moves an application to awaiting activation.
 func (s *UserService) Approve(ctx context.Context, id int64, actor Actor) error {
-	return s.review(ctx, id, actor, true)
+	return s.review(ctx, id, actor, true, "")
 }
 
-// Reject turns an application down; the person may apply again later.
-func (s *UserService) Reject(ctx context.Context, id int64, actor Actor) error {
-	return s.review(ctx, id, actor, false)
+// Reject turns an application down; the person may apply again later. The optional reason (at most
+// MaxRejectReasonLen characters) goes to the person in the bot and to the audit entry.
+func (s *UserService) Reject(ctx context.Context, id int64, reason string, actor Actor) error {
+	return s.review(ctx, id, actor, false, reason)
 }
 
 // AddUser creates a user directly (admins and other non-residents).

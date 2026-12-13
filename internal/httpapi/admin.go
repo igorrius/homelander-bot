@@ -33,7 +33,7 @@ func RegisterAdmin(s *Server, api API) {
 		"GET /api/v1/admin/users/{id}":                         h.userCard,
 		"PATCH /api/v1/admin/users/{id}":                       h.patchUser,
 		"POST /api/v1/admin/users/{id}/approve":                h.userAction(api.Users.Approve),
-		"POST /api/v1/admin/users/{id}/reject":                 h.userAction(api.Users.Reject),
+		"POST /api/v1/admin/users/{id}/reject":                 h.rejectUser,
 		"POST /api/v1/admin/users/{id}/disable":                h.userAction(api.Users.Disable),
 		"POST /api/v1/admin/users/{id}/enable":                 h.userAction(api.Users.Enable),
 		"POST /api/v1/admin/users/{id}/activate":               h.userAction(api.Users.ActivateManually),
@@ -544,6 +544,32 @@ func (h handlerCtx) userAction(fn func(context.Context, int64, domain.Actor) err
 		}
 		h.writeCard(w, r, id, http.StatusOK)
 	}
+}
+
+// rejectUser turns an application down (#407). The body {"reason": "..."} is optional: the reason goes to the person
+// in the bot.
+func (h handlerCtx) rejectUser(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if r.ContentLength != 0 {
+		dec := json.NewDecoder(io.LimitReader(r.Body, maxJSONBody))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&in); err != nil && !errors.Is(err, io.EOF) {
+			h.fail(w, errBadRequest)
+			return
+		}
+	}
+	if err := h.api.Users.Reject(r.Context(), id, in.Reason, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeCard(w, r, id, http.StatusOK)
 }
 
 // moveOut marks a person as moved out (#394), ending their ownership records on ownershipEnd when given.

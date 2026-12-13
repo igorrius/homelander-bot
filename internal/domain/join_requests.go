@@ -238,3 +238,55 @@ func (s *ChatService) ExpireJoinForms(ctx context.Context) (int, error) {
 	}
 	return n, nil
 }
+
+// DeclineJoinRequestsOf declines the pending requests of a user's messenger accounts to join the community's accepted
+// chats (#407): the admins rejected their application, so the requests would only wait in the group for nothing.
+// Each declined request is audited as chat.join_declined with reason "user_rejected". Failures are logged: the
+// admins can still decline a request in the panel.
+func (s *ChatService) DeclineJoinRequestsOf(ctx context.Context, userID int64, a Actor) {
+	if s.R.JoinRequests == nil || userID <= 0 {
+		return
+	}
+	warn := func(msg string, err error) {
+		if s.Log != nil {
+			s.Log.Warn(msg, "user", userID, "err", err)
+		}
+	}
+	chans, err := s.R.Channels.ListByUser(ctx, userID)
+	if err != nil {
+		warn("looking up a rejected applicant's accounts failed", err)
+		return
+	}
+	since := s.Now().Add(-joinRequestTTL)
+	for _, c := range chans {
+		reqs, err := s.R.JoinRequests.ListByUser(ctx, c.Type, c.ExternalID, since)
+		if err != nil {
+			warn("listing a rejected applicant's join requests failed", err)
+			continue
+		}
+		for _, jr := range reqs {
+			ch, err := s.R.Chats.Get(ctx, jr.ChatID)
+			if err != nil || ch.State != ChatAccepted {
+				continue
+			}
+			adm := s.Admitters[ch.Messenger]
+			if adm == nil {
+				continue
+			}
+			if err := adm.DeclineJoin(ctx, ch.ExternalID, jr.UserExternalID); err != nil && !isRequestMissing(err) {
+				warn("declining a rejected applicant's join request failed", err)
+				continue
+			}
+			err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+				if err := s.R.JoinRequests.Delete(ctx, jr.ChatID, jr.UserExternalID); err != nil {
+					return err
+				}
+				return s.audit(ctx, a, ActJoinRequestDeclined, ChatTarget(ch.ID),
+					map[string]any{"name": jr.Name, "user": userID, "reason": "user_rejected"})
+			})
+			if err != nil {
+				warn("recording a declined join request failed", err)
+			}
+		}
+	}
+}

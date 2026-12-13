@@ -1,13 +1,13 @@
 import { Anchor, Badge, Button, Checkbox, Group, Paper, Stack, Text, Tooltip } from '@mantine/core'
-import { IconArrowBackUp, IconCheck, IconListCheck, IconX } from '@tabler/icons-react'
+import { IconArrowBackUp, IconBan, IconCheck, IconListCheck, IconMessage, IconX } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useUserAction } from '../../api/admin'
 import type { AdminUser } from '../../api/types'
-import { ConfirmButton } from '../../components/ConfirmButton'
 import { errorText } from '../../lib/errors'
 import { formatDate, formatDateTime, fullName } from '../../lib/format'
 import { premisePlace } from '../../lib/premises'
+import { RejectApplicationButton } from './RejectApplicationButton'
 
 /** What the resident list says of the application, if anything. */
 function ListHint({ hint }: { hint: AdminUser['listHint'] }) {
@@ -45,6 +45,11 @@ function Item({ u, selected, onSelect }: { u: AdminUser; selected?: boolean; onS
                   {t('admin.applications.returning', { at: formatDate(u.movedOutAt, i18n.language) })}
                 </Badge>
               )}
+              {u.rejectedAt && (
+                <Badge variant="light" color="red" leftSection={<IconBan size={12} />} data-testid="rejected-before">
+                  {t('admin.applications.rejectedBefore', { at: formatDate(u.rejectedAt, i18n.language) })}
+                </Badge>
+              )}
             </Group>
             <Group gap="xs" c="dimmed" fz="sm" wrap="wrap">
               <Text span inherit>{u.phone}</Text>
@@ -53,16 +58,22 @@ function Item({ u, selected, onSelect }: { u: AdminUser; selected?: boolean; onS
               )}
               <Text span inherit>{formatDateTime(u.createdAt, i18n.language)}</Text>
             </Group>
+            {u.applicationNote && (
+              <Group gap={6} wrap="nowrap" align="flex-start" data-testid="application-note">
+                <IconMessage size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-label={t('admin.applications.note')} />
+                <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{u.applicationNote}</Text>
+              </Group>
+            )}
           </Stack>
         </Group>
         <Group gap="xs" wrap="nowrap">
           <Button size="xs" color="green" leftSection={<IconCheck size={16} />} loading={busy} onClick={() => action.mutate({ id: u.id, action: 'approve' })}>
             {t('admin.applications.approve')}
           </Button>
-          <ConfirmButton size="xs" color="red" variant="light" leftSection={<IconX size={16} />} disabled={busy}
-            message={t('admin.applications.rejectConfirm', { name: fullName(u) })} onConfirm={() => action.mutate({ id: u.id, action: 'reject' })}>
+          <RejectApplicationButton size="xs" color="red" variant="light" leftSection={<IconX size={16} />} disabled={busy}
+            name={fullName(u)} onReject={(reason) => action.mutate({ id: u.id, action: 'reject', reason })}>
             {t('admin.applications.reject')}
-          </ConfirmButton>
+          </RejectApplicationButton>
         </Group>
       </Group>
       {action.error && (

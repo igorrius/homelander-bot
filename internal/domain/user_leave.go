@@ -272,7 +272,7 @@ func (s *UserService) Erase(ctx context.Context, id int64, actor Actor) error {
 			return err
 		}
 		now := s.Now()
-		u.FirstName, u.LastName, u.Phone, u.Locale = "", "", ErasedPhone(id), ""
+		u.FirstName, u.LastName, u.Phone, u.Locale, u.ApplicationNote = "", "", ErasedPhone(id), "", ""
 		u.IsResident, u.IsMCP = false, false
 		u.EraseRequestedAt, u.ErasedAt = nil, &now
 		if err := s.R.Users.Update(ctx, &u); err != nil {
@@ -282,8 +282,11 @@ func (s *UserService) Erase(ctx context.Context, id int64, actor Actor) error {
 			return err
 		}
 		// Also when the account was closed before (moved out, disabled): a module that acts only on erased people
-		// hears it.
-		s.deactivated(ctx, was, DeactivatedErased)
+		// hears it. A rejected applicant's account was never opened (#407): nothing to tell, and a module must not
+		// take them out of a group they were in before they applied.
+		if was.Status != StatusRejected {
+			s.deactivated(ctx, was, DeactivatedErased)
+		}
 		return nil
 	})
 }
@@ -390,4 +393,34 @@ func (s *UserService) noticeEraseRequested(ctx context.Context, u User) error {
 		text := s.I18n.T(loc, "notify.erase.requested", map[string]any{"Name": name}, nil)
 		return linkMessage(text, s.I18n.T(loc, "notify.erase.button", nil, nil), url), nil
 	}, func(to int64) string { return "erase:" + strconv.FormatInt(u.ID, 10) + ":" + strconv.FormatInt(to, 10) })
+}
+
+// EraseRejected erases the data of the applicants still rejected after the time the application settings keep it
+// (#407): their name, phone, premises, consents and note go; an empty account (#<id>) stays for the audit. Someone who
+// applied again in the meantime is pending, not rejected, and stays. It returns how many it erased.
+func (s *UserService) EraseRejected(ctx context.Context) (int, error) {
+	st, err := s.ApplicationSettings(ctx)
+	if err != nil {
+		return 0, err
+	}
+	keep := st.RejectedKeep()
+	if keep <= 0 {
+		return 0, nil
+	}
+	rejected := StatusRejected
+	us, _, err := s.R.Users.List(ctx, UserFilter{Status: &rejected})
+	if err != nil {
+		return 0, err
+	}
+	before, n := s.Now().Add(-keep), 0
+	for _, u := range us {
+		if u.ErasedAt != nil || u.Staff() || u.Source == SourceBootstrap || u.RejectedAt == nil || u.RejectedAt.After(before) {
+			continue
+		}
+		if err := s.Erase(ctx, u.ID, Actor{}); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
 }

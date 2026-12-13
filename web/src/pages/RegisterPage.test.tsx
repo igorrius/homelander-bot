@@ -45,6 +45,19 @@ describe('RegisterPage', () => {
     expect(screen.getByTitle(uk.qr.title)).toBeInTheDocument()
   })
 
+  it('sends the optional additional information for the admins', async () => {
+    const { calls } = mockApi({ ...publicRoutes, 'POST /register': { status: 202, body: { status: 'received' } } })
+    const { user } = renderApp('/register')
+    await toForm(user)
+    await fillForm(user)
+    const note = screen.getByLabelText(uk.register.note)
+    expect(note).toHaveAttribute('maxlength', '500')
+    await user.type(note, '  The flat changed owner  ')
+    await user.click(submit())
+    expect(await screen.findByText(uk.register.doneTitle)).toBeInTheDocument()
+    expect(callsTo(calls, 'POST /register')[0]?.body).toMatchObject({ note: 'The flat changed owner' })
+  })
+
   it('sends several premises, each with its own status', async () => {
     const { calls } = mockApi({ ...publicRoutes, 'POST /register': { status: 202, body: { status: 'received' } } })
     const { user } = renderApp('/register')
