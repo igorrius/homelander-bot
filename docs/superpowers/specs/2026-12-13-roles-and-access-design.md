@@ -232,6 +232,8 @@ applies **everywhere in the panel and the bot**, not only on the people list.
   vehicle calls and escalations, penalties and appeals, project contributions, questionnaire answers that carry a
   person, audit details, and staff notices in the bot. That includes the invitation-accepted message (§6): the
   inviter sees the phone only with `people.contacts`.
+- **Exception (2026-12-14).** Penalties act on chat members by their messenger id, often people who aren't
+  registered. So the penalties area keeps the messenger id for `penalties.manage` holders; the username is still masked.
 - **Name fallback.** Where a nameless person is shown by phone (`dto.go` `userName`), a viewer without the
   permission sees `#<id>`.
 - **CSV exports of personal data** stay under `privacy.manage`, which implies `people.contacts`.
