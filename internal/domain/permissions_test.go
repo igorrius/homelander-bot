@@ -1,0 +1,85 @@
+package domain
+
+import "testing"
+
+func TestCatalogKeysUniqueAndKnown(t *testing.T) {
+	if len(PermissionCatalog) != 29 {
+		t.Fatalf("catalog has %d keys, want 29", len(PermissionCatalog))
+	}
+	seen := map[Permission]bool{}
+	for _, d := range PermissionCatalog {
+		if seen[d.Key] {
+			t.Errorf("duplicate key %q", d.Key)
+		}
+		seen[d.Key] = true
+		if !KnownPermission(d.Key) {
+			t.Errorf("%q not known", d.Key)
+		}
+		switch d.Group {
+		case "people", "communication", "work", "system":
+		default:
+			t.Errorf("%q has bad group %q", d.Key, d.Group)
+		}
+	}
+	if !KnownPermission(PermStaff) || !KnownPermission(PermAll) {
+		t.Error("staff and * must be known")
+	}
+	if KnownPermission("nope") {
+		t.Error(`"nope" must be unknown`)
+	}
+}
+
+func TestRiskFlags(t *testing.T) {
+	want := map[Permission]bool{
+		PermPeopleContacts: true, PermPeopleErase: true, PermRolesAssign: true,
+		PermRolesManage: true, PermPrivacyManage: true, PermIntegrationsManage: true,
+	}
+	got := map[Permission]bool{}
+	for _, d := range PermissionCatalog {
+		if d.Risk {
+			got[d.Key] = true
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("risky = %v, want %v", got, want)
+	}
+	for k := range want {
+		if !got[k] {
+			t.Errorf("%q should be risky", k)
+		}
+	}
+}
+
+func TestEffectiveImplies(t *testing.T) {
+	if !EffectivePerms([]Permission{PermPollsManage}).Has(PermPollsResultsView) {
+		t.Error("polls.manage should imply polls.results.view")
+	}
+	if !EffectivePerms([]Permission{PermPrivacyManage}).Has(PermPeopleContacts) {
+		t.Error("privacy.manage should imply people.contacts")
+	}
+	for _, p := range []Permission{PermPeopleManage, PermApplicationsReview, PermRolesAssign} {
+		if !EffectivePerms([]Permission{p}).Has(PermPeopleView) {
+			t.Errorf("%q should imply people.view", p)
+		}
+	}
+	if EffectivePerms([]Permission{PermFeedPublish}).Has(PermPeopleView) {
+		t.Error("feed.publish must not imply people.view")
+	}
+}
+
+func TestAllSentinel(t *testing.T) {
+	all := PermSet{PermAll: true}
+	if !all.Has(PermPeopleErase) {
+		t.Error("* should have people.erase")
+	}
+	keys := make([]Permission, 0, len(PermissionCatalog))
+	for _, d := range PermissionCatalog {
+		keys = append(keys, d.Key)
+	}
+	if !all.Covers(EffectivePerms(keys)) {
+		t.Error("* should cover every catalog key")
+	}
+	if EffectivePerms([]Permission{PermAll})[PermPeopleView] {
+		t.Error("* must not be expanded")
+	}
+}
