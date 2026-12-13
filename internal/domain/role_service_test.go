@@ -3,6 +3,7 @@ package domain_test
 import (
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -518,7 +519,7 @@ func TestRoleLabelFollowsHolders(t *testing.T) {
 		t.Errorf("manager label %+v on %v", l, users)
 	}
 	adminRole := e.role(domain.RoleKeyAdmin)
-	if al, users := e.roleLabel(adminRole); al.Name != adminRole.Name || !slices.Equal(users, []int64{boss.ID}) {
+	if al, users := e.roleLabel(adminRole); al.Name != "Administrator" || !slices.Equal(users, []int64{boss.ID}) {
 		t.Errorf("admin label %+v on %v", al, users)
 	}
 	// Assign and Unassign keep it in step.
@@ -553,6 +554,144 @@ func TestRoleLabelFollowsHolders(t *testing.T) {
 	}
 	if after := e.auditCount(domain.ActLabelBound) + e.auditCount(domain.ActLabelUnbound) + e.auditCount(domain.ActLabelCreated); after != before {
 		t.Errorf("a second sync changed labels: %d -> %d", before, after)
+	}
+}
+
+// TestAdminLabelLocalised: the Administrator role can't be renamed, so its label is named in the community's default
+// language (the site's, else the locale given); custom roles keep their stored names.
+func TestAdminLabelLocalised(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	manager := e.mkRole("manager", domain.PermPeopleManage)
+	adminRole := e.role(domain.RoleKeyAdmin)
+	e.mkUser("+380500000450", admin)
+	sync := func(locale string) {
+		t.Helper()
+		if err := domain.SyncRoleLabels(ctx, e.r, e.clock.Now, locale, domain.Actor{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names := func() (string, string) {
+		al, _ := e.roleLabel(adminRole)
+		ml, _ := e.roleLabel(manager)
+		return al.Name, ml.Name
+	}
+	// No site language saved: the locale given names it.
+	sync("uk")
+	if a, m := names(); a != "Адміністратор" || m != "Manager" {
+		t.Errorf("uk community: %q, %q", a, m)
+	}
+	// The site's default language wins over the locale given.
+	if err := e.r.Site.Save(ctx, domain.SiteSettings{DefaultLocale: "en"}); err != nil {
+		t.Fatal(err)
+	}
+	sync("uk")
+	if a, m := names(); a != "Administrator" || m != "Manager" {
+		t.Errorf("en community: %q, %q", a, m)
+	}
+	if err := e.r.Site.Save(ctx, domain.SiteSettings{DefaultLocale: "uk"}); err != nil {
+		t.Fatal(err)
+	}
+	sync("en")
+	if a, _ := names(); a != "Адміністратор" {
+		t.Errorf("back to uk: %q", a)
+	}
+	// A language without a name of its own falls back to English.
+	if err := e.r.Site.Save(ctx, domain.SiteSettings{DefaultLocale: "de"}); err != nil {
+		t.Fatal(err)
+	}
+	sync("uk")
+	if a, _ := names(); a != "Administrator" {
+		t.Errorf("de community: %q", a)
+	}
+}
+
+// TestEnableStripsLegacyRolesQuietly: a role left on a person disabled before roles existed goes on Enable with
+// reason legacy_disabled, and no adminRemoved alert (nobody lost an active role).
+func TestEnableStripsLegacyRolesQuietly(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	tr, err := i18n.New(locales.FS, "uk", []string{"uk", "en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	en := func(ctxT) string { return "en" }
+	n := &domain.Notifier{R: e.r, Now: e.clock.Now, I18n: tr, DefaultLocale: en}
+	e.users.Alerts = &domain.AccessAlerts{R: e.r, Notifier: n, I18n: tr, DefaultLocale: en}
+	boss := e.mkUser("+380500000460", admin)
+	e.link(boss, "460")
+	legacy := e.mkUser("+380500000461", admin, func(u *domain.User) { u.Status = domain.StatusDisabled })
+	if err := e.users.Enable(ctx, legacy.ID, actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	if e.userRoleRows(legacy.ID) != 0 || e.get(legacy.ID).IsAdministrator() {
+		t.Error("the legacy Administrator role stayed")
+	}
+	if d := e.auditDetails(domain.ActRoleUnassigned); len(d) != 1 || d[0] != `{"reason":"legacy_disabled","role":"admin"}` {
+		t.Errorf("role.unassigned details = %q", d)
+	}
+	if texts := e.outboxTexts(); len(texts) != 0 {
+		t.Errorf("enable alerted: %q", texts)
+	}
+	// Disabling an active administrator still alerts.
+	second := e.mkUser("+380500000462", admin)
+	if err := e.users.Disable(ctx, second.ID, actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	if texts := e.outboxTexts(); len(texts) != 1 {
+		t.Errorf("disable alerts = %q", texts)
+	}
+}
+
+// TestAssignRefusesClosedAccounts: a disabled or erased person gets no role; a pending applicant or someone yet to
+// activate may.
+func TestAssignRefusesClosedAccounts(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	news := e.mkRole("news", domain.PermFeedPublish)
+	boss := e.mkUser("+380500000470", admin)
+	erasedAt := e.clock.Now()
+	for i, c := range []struct {
+		name string
+		mod  func(*domain.User)
+		want error
+	}{
+		{"disabled", func(u *domain.User) { u.Status = domain.StatusDisabled }, domain.ErrConflict},
+		{"erased", func(u *domain.User) { u.Status, u.ErasedAt = domain.StatusDisabled, &erasedAt }, domain.ErrConflict},
+		{"erased applicant", func(u *domain.User) { u.Status, u.ErasedAt = domain.StatusRejected, &erasedAt }, domain.ErrConflict},
+		{"pending", func(u *domain.User) { u.Status = domain.StatusPendingApproval }, nil},
+		{"awaiting", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation }, nil},
+	} {
+		u := e.mkUser("+38050000048"+strconv.Itoa(i), c.mod)
+		err := e.roles.Assign(ctx, u.ID, news.ID, actor(boss))
+		if !errors.Is(err, c.want) || (c.want != nil) == e.holds(u.ID, "news") {
+			t.Errorf("%s: assign = %v, holds %v", c.name, err, e.holds(u.ID, "news"))
+		}
+	}
+}
+
+// TestApproveSyncsRoleLabel: a pending applicant given a role gets its label once their approval makes them active.
+func TestApproveSyncsRoleLabel(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	news := e.mkRole("news", domain.PermFeedPublish)
+	boss := e.mkUser("+380500000490", admin)
+	p := e.mkUser("+380500000491", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
+	e.link(p, "491")
+	if err := e.roles.Assign(ctx, p.ID, news.ID, actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	if _, users := e.roleLabel(news); len(users) != 0 {
+		t.Fatalf("a pending holder has the label: %v", users)
+	}
+	if err := e.users.Approve(ctx, p.ID, actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	if e.get(p.ID).Status != domain.StatusActive {
+		t.Fatalf("approved status = %s", e.get(p.ID).Status)
+	}
+	if _, users := e.roleLabel(news); !slices.Equal(users, []int64{p.ID}) {
+		t.Errorf("after approval the label is on %v", users)
 	}
 }
 

@@ -153,6 +153,19 @@ func TestPatchUserIgnoresRoleFlags(t *testing.T) {
 	}
 }
 
+// TestDisableLastAdmin: the only Administrator can't disable themselves: 409 last_admin, and nothing changes.
+func TestDisableLastAdmin(t *testing.T) {
+	e, tok := adminEnv(t)
+	me, _ := e.r.Users.GetByPhone(ctx, "+380500000099")
+	r := e.do("POST", fmt.Sprintf("/api/v1/admin/users/%d/disable", me.ID), nil, tok, "")
+	if r.Code != 409 || r.errCode() != "last_admin" {
+		t.Errorf("disable the last admin = %d %s", r.Code, r.Body)
+	}
+	if got, _ := e.r.Users.Get(ctx, me.ID); got.Status != domain.StatusActive || !got.IsAdministrator() {
+		t.Errorf("the last admin changed: %+v", got)
+	}
+}
+
 func TestUnlinkChannel(t *testing.T) {
 	e, tok := adminEnv(t)
 	u := e.mkUser("+380500000001")

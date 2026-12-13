@@ -60,6 +60,15 @@ type AuthService struct {
 	// PublicURL and TokenTTL shape the registration links the bot hands out.
 	PublicURL string
 	TokenTTL  time.Duration
+	// DefaultLocale returns the community's default language (names the Administrator role's label); may be nil.
+	DefaultLocale func(ctx context.Context) string
+}
+
+func (s *AuthService) defaultLocale(ctx context.Context) string {
+	if s.DefaultLocale != nil {
+		return s.DefaultLocale(ctx)
+	}
+	return ""
 }
 
 const (
@@ -237,7 +246,7 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 			return Activation{}, err
 		}
 		if len(u.Roles) > 0 { // their role labels hang on active holders only
-			if err := SyncRoleLabels(ctx, s.R, s.Now, "", Actor{UserID: &u.ID}); err != nil {
+			if err := SyncRoleLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), Actor{UserID: &u.ID}); err != nil {
 				return Activation{}, err
 			}
 		}
@@ -370,7 +379,7 @@ func (s *AuthService) bootstrap(ctx context.Context, phone string) (User, error)
 	if err := s.audit(ctx, a, ActBootstrapAdmin, UserTarget(u.ID), nil); err != nil {
 		return User{}, err
 	}
-	return u, SyncRoleLabels(ctx, s.R, s.Now, "", a)
+	return u, SyncRoleLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), a)
 }
 
 func (s *AuthService) newCode() (string, error) {

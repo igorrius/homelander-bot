@@ -12,9 +12,24 @@ import (
 // to any label. The direction is one way, role → label: a label never grants a right, and admins can neither rename
 // or delete it nor give it to or take it from a person by hand (Label.Managed).
 
-// roleLabelName is the name a role's label gets.
-func roleLabelName(r Role) string {
+// systemRoleLabelNames names the system role's label in each shipped language. The system role can't be renamed,
+// so its stored name (English) would otherwise name the label in every community.
+var systemRoleLabelNames = map[string]string{
+	"uk": "Адміністратор",
+	"en": "Administrator",
+}
+
+// roleLabelName is the name a role's label gets: a custom role's stored name, or for the system role (Administrator)
+// its name in locale, English when locale has none.
+func roleLabelName(r Role, locale string) string {
 	name := strings.TrimSpace(r.Name)
+	if r.Key == RoleKeyAdmin {
+		if n, ok := systemRoleLabelNames[locale]; ok {
+			name = n
+		} else {
+			name = systemRoleLabelNames["en"]
+		}
+	}
 	if name == "" {
 		name = r.Key
 	}
@@ -26,9 +41,9 @@ func roleLabelName(r Role) string {
 
 // SyncRoleLabels makes the labels by role match the roles and who holds them: it creates and renames the labels
 // and gives them to or takes them from people. Run it in a transaction after any change to roles or their holders,
-// and at start. Role names are not translated, so locale names nothing yet; it keeps the signature of
-// SyncStatusLabels for the role editor of stage 2.
-func SyncRoleLabels(ctx context.Context, r Repos, now Clock, _ string, a Actor) error {
+// and at start. Custom roles' labels carry the role's stored name; the system role's label is named in the site's
+// default language, or in locale while the site has none saved (as SyncStatusLabels does).
+func SyncRoleLabels(ctx context.Context, r Repos, now Clock, locale string, a Actor) error {
 	audit := func(action, target string, d map[string]any) error {
 		d["auto"] = true
 		return r.Audit.Add(ctx, AuditEntry{At: now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action,
@@ -39,6 +54,10 @@ func SyncRoleLabels(ctx context.Context, r Repos, now Clock, _ string, a Actor) 
 		return err
 	}
 	labels, err := r.Labels.List(ctx)
+	if err != nil {
+		return err
+	}
+	locale, err = siteLocale(ctx, r, locale)
 	if err != nil {
 		return err
 	}
@@ -53,7 +72,7 @@ func SyncRoleLabels(ctx context.Context, r Repos, now Clock, _ string, a Actor) 
 	active := StatusActive
 	for _, role := range roles {
 		l, has := managed[role.ID]
-		switch name := freeLabelName(roleLabelName(role), taken, l.ID); {
+		switch name := freeLabelName(roleLabelName(role, locale), taken, l.ID); {
 		case !has:
 			id := role.ID
 			l = Label{Name: name, CreatedAt: now(), UpdatedAt: now(), RoleID: &id}

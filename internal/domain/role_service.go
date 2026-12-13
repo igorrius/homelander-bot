@@ -75,7 +75,8 @@ func (s *RoleService) load(ctx context.Context, userID, roleID int64) (User, Rol
 	return u, role, err
 }
 
-// Assign gives the role to the person. Giving a role they hold changes nothing.
+// Assign gives the role to the person. Giving a role they hold changes nothing. A disabled or erased person gets no
+// role (ErrConflict); one whose application is pending or who has yet to activate may.
 func (s *RoleService) Assign(ctx context.Context, userID, roleID int64, a Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		u, role, err := s.load(ctx, userID, roleID)
@@ -84,6 +85,9 @@ func (s *RoleService) Assign(ctx context.Context, userID, roleID int64, a Actor)
 		}
 		if err := s.mayChange(ctx, a, u, role); err != nil {
 			return err
+		}
+		if u.ErasedAt != nil || u.Status == StatusDisabled {
+			return ErrConflict
 		}
 		if u.holds(role.Key) {
 			return nil
@@ -126,7 +130,7 @@ func (s *RoleService) Unassign(ctx context.Context, userID, roleID int64, a Acto
 		if err := s.keepsAdministrator(ctx, u, role); err != nil {
 			return err
 		}
-		if err := s.unassign(ctx, u, role, a, nil); err != nil {
+		if err := s.unassign(ctx, u, role, a, nil, true); err != nil {
 			return err
 		}
 		if err := s.R.Sessions.DeleteByUser(ctx, u.ID); err != nil {
@@ -157,9 +161,13 @@ func (s *RoleService) keepsAdministrator(ctx context.Context, u User, role Role)
 	return nil
 }
 
+// StripLegacyDisabled is StripAll's reason when Enable clears roles a disabled person still held from before roles
+// existed: an audit entry only, no alert, since nobody lost an active role.
+const StripLegacyDisabled = "legacy_disabled"
+
 // unassign takes role from u (checked by the caller) with its audit entry; for Administrator it also disconnects
-// u's agents and alerts the administrators. details adds to the audit entry.
-func (s *RoleService) unassign(ctx context.Context, u User, role Role, a Actor, details map[string]any) error {
+// u's agents and, when alert is set, alerts the administrators. details adds to the audit entry.
+func (s *RoleService) unassign(ctx context.Context, u User, role Role, a Actor, details map[string]any, alert bool) error {
 	if err := s.R.Roles.Unassign(ctx, u.ID, role.ID); err != nil {
 		return err
 	}
@@ -176,12 +184,16 @@ func (s *RoleService) unassign(ctx context.Context, u User, role Role, a Actor, 
 	if err := revokeUserGrants(ctx, s.R, s.Now(), u.ID, a, ActRoleUnassigned); err != nil {
 		return err
 	}
+	if !alert {
+		return nil
+	}
 	return s.Alerts.Tell(ctx, AlertAdminRemoved, personName(u), a)
 }
 
 // StripAll takes every role from u, whose account is being closed (disabled or moved out), each with an audit entry
-// carrying reason. It runs inside the caller's transaction, after the caller's checks; it still refuses to take
-// Administrator from the first administrator or the last active one. The caller ends the sessions.
+// carrying reason; StripLegacyDisabled sends no adminRemoved alert. It runs inside the caller's transaction, after
+// the caller's checks; it still refuses to take Administrator from the first administrator or the last active one.
+// The caller ends the sessions.
 func (s *RoleService) StripAll(ctx context.Context, u User, a Actor, reason string) error {
 	if len(u.Roles) == 0 {
 		return nil
@@ -195,7 +207,7 @@ func (s *RoleService) StripAll(ctx context.Context, u User, a Actor, reason stri
 			if err := s.keepsAdministrator(ctx, u, role); err != nil {
 				return err
 			}
-			if err := s.unassign(ctx, u, role, a, map[string]any{"reason": reason}); err != nil {
+			if err := s.unassign(ctx, u, role, a, map[string]any{"reason": reason}, reason != StripLegacyDisabled); err != nil {
 				return err
 			}
 		}

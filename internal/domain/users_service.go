@@ -726,6 +726,11 @@ func (s *UserService) decideWithReason(ctx context.Context, u User, actor Actor,
 			return u, err
 		}
 		s.userActivated(ctx, u)
+		if len(u.Roles) > 0 { // their role labels hang on active holders only
+			if err := SyncRoleLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
+				return u, err
+			}
+		}
 	}
 	if !approve && s.DeclineJoinRequests != nil {
 		decline, id := s.DeclineJoinRequests, u.ID
@@ -1004,7 +1009,7 @@ func (s *UserService) Enable(ctx context.Context, id int64, actor Actor) error {
 		if u.Status != StatusDisabled || u.ErasedAt != nil {
 			return ErrConflict
 		}
-		if err := s.roleService().StripAll(ctx, u, actor, DeactivatedDisabled); err != nil {
+		if err := s.roleService().StripAll(ctx, u, actor, StripLegacyDisabled); err != nil {
 			return err
 		}
 		chans, err := s.R.Channels.ListByUser(ctx, u.ID)

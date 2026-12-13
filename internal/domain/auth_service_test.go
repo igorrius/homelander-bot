@@ -156,6 +156,7 @@ func TestBootstrapOnlyWithoutAdmins(t *testing.T) {
 	t.Parallel()
 	a := newAuthEnv(t)
 	a.auth.BootstrapPhone = "+380500000001"
+	a.auth.DefaultLocale = func(ctxT) string { return "uk" }
 	res, u, err := activate(a, "111", "380500000001")
 	if err != nil || res != domain.BootstrapAdmin || !u.IsAdministrator() || !u.Can(domain.PermPeopleErase) || u.Resident() ||
 		u.Status != domain.StatusActive || u.Source != domain.SourceBootstrap {
@@ -164,8 +165,8 @@ func TestBootstrapOnlyWithoutAdmins(t *testing.T) {
 	if a.auditCount(domain.ActBootstrapAdmin) != 1 {
 		t.Error("no bootstrap audit")
 	}
-	if _, users := a.roleLabel(a.role(domain.RoleKeyAdmin)); len(users) != 1 || users[0] != u.ID {
-		t.Errorf("the Administrator label is on %v", users)
+	if l, users := a.roleLabel(a.role(domain.RoleKeyAdmin)); len(users) != 1 || users[0] != u.ID || l.Name != "Адміністратор" {
+		t.Errorf("the Administrator label %q is on %v", l.Name, users)
 	}
 	// Once an admin exists the bootstrap phone gets the normal rules.
 	a.auth.BootstrapPhone = "+380500000002"
