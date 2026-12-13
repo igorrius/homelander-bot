@@ -24,15 +24,15 @@ const (
 )
 
 // registerServiceAccounts adds the panel's routes for service accounts.
-func registerServiceAccounts(h handlerCtx, routes map[string]http.HandlerFunc) {
+func registerServiceAccounts(h handlerCtx, routes map[string]adminRoute) {
 	if h.api.Runtime == nil || h.api.ServiceAccounts == nil {
 		return
 	}
-	routes["GET /api/v1/admin/service-accounts"] = h.listServiceAccounts
-	routes["POST /api/v1/admin/service-accounts"] = h.createServiceAccount
-	routes["PUT /api/v1/admin/service-accounts/{id}"] = h.updateServiceAccount
-	routes["DELETE /api/v1/admin/service-accounts/{id}"] = h.revokeServiceAccount
-	routes["POST /api/v1/admin/service-accounts/{id}/token"] = h.rotateServiceAccount
+	routes["GET /api/v1/admin/service-accounts"] = adminRoute{domain.PermIntegrationsManage, h.listServiceAccounts}
+	routes["POST /api/v1/admin/service-accounts"] = adminRoute{domain.PermIntegrationsManage, h.createServiceAccount}
+	routes["PUT /api/v1/admin/service-accounts/{id}"] = adminRoute{domain.PermIntegrationsManage, h.updateServiceAccount}
+	routes["DELETE /api/v1/admin/service-accounts/{id}"] = adminRoute{domain.PermIntegrationsManage, h.revokeServiceAccount}
+	routes["POST /api/v1/admin/service-accounts/{id}/token"] = adminRoute{domain.PermIntegrationsManage, h.rotateServiceAccount}
 }
 
 // registerHooks adds the module webhooks.

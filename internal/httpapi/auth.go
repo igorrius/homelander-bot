@@ -64,31 +64,17 @@ func RequireUser(h http.Handler) http.Handler {
 	})
 }
 
-// RequireAdmin answers 401 when nobody is signed in and 403 for non-admins.
-func RequireAdmin(h http.Handler) http.Handler {
+// RequirePermission answers 401 when nobody is signed in and 403 permission_denied unless the signed-in user may
+// do p (domain.User.Can: active, and p in the effective set of their roles; PermStaff is "holds any role"). Every
+// admin route goes through it with the permission it names (RegisterAdmin).
+func RequirePermission(p domain.Permission, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u, ok := CurrentUser(r)
 		switch {
 		case !ok:
 			WriteError(w, http.StatusUnauthorized, "unauthorized")
-		case !u.IsAdmin:
-			WriteError(w, http.StatusForbidden, "forbidden")
-		default:
-			h.ServeHTTP(w, r)
-		}
-	})
-}
-
-// RequireStaff answers 401 when nobody is signed in and 403 unless the user is an
-// admin or an operator.
-func RequireStaff(h http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		u, ok := CurrentUser(r)
-		switch {
-		case !ok:
-			WriteError(w, http.StatusUnauthorized, "unauthorized")
-		case !u.Staff():
-			WriteError(w, http.StatusForbidden, "forbidden")
+		case !u.Can(p):
+			WriteError(w, http.StatusForbidden, "permission_denied")
 		default:
 			h.ServeHTTP(w, r)
 		}

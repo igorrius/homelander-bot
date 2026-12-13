@@ -130,7 +130,8 @@ func TestVerifySetsCookieAndMe(t *testing.T) {
 	token := e.login(u)
 	r := e.do("GET", "/api/v1/me", nil, token, "")
 	v := r.json()
-	if r.Code != 200 || v["phone"] != "+380500000001" || v["isAdmin"] != true || v["isResident"] != true {
+	if r.Code != 200 || v["phone"] != "+380500000001" || v["resident"] != true ||
+		len(v["permissions"].([]any)) != 1 || v["permissions"].([]any)[0] != "*" || len(v["roles"].([]any)) != 1 {
 		t.Fatalf("me = %d %v", r.Code, v)
 	}
 	rs := v["residencies"].([]any)

@@ -92,7 +92,7 @@ func TestExternalReadAPI(t *testing.T) {
 	}
 
 	// Someone who is not a resident gets none.
-	guest := e.mkUser("+380500000012", func(u *domain.User) { u.IsResident = false })
+	guest := e.mkUser("+380500000012")
 	if r := e.do("POST", "/api/v1/me/tokens", map[string]any{"name": "x"}, e.login(guest), ""); r.Code != 403 {
 		t.Errorf("guest = %d %s", r.Code, r.Body)
 	}

@@ -10,14 +10,14 @@ import (
 )
 
 // registerProposals adds the panel's routes for agents' proposals.
-func registerProposals(h handlerCtx, routes map[string]http.HandlerFunc) {
+func registerProposals(h handlerCtx, routes map[string]adminRoute) {
 	if h.api.Proposals == nil {
 		return
 	}
-	routes["GET /api/v1/admin/proposals"] = h.listProposals
-	routes["GET /api/v1/admin/proposals/{id}"] = h.getProposal
-	routes["POST /api/v1/admin/proposals/{id}/apply"] = h.applyProposal
-	routes["POST /api/v1/admin/proposals/{id}/reject"] = h.rejectProposal
+	routes["GET /api/v1/admin/proposals"] = adminRoute{domain.PermModulesManage, h.listProposals}
+	routes["GET /api/v1/admin/proposals/{id}"] = adminRoute{domain.PermModulesManage, h.getProposal}
+	routes["POST /api/v1/admin/proposals/{id}/apply"] = adminRoute{domain.PermModulesManage, h.applyProposal}
+	routes["POST /api/v1/admin/proposals/{id}/reject"] = adminRoute{domain.PermModulesManage, h.rejectProposal}
 }
 
 type proposalDTO struct {

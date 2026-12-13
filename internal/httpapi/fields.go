@@ -10,14 +10,14 @@ import (
 
 // Custom fields (#382): the fields admins define (Property → Fields) and their values on ownership records.
 
-func registerFields(h handlerCtx, routes map[string]http.HandlerFunc) {
+func registerFields(h handlerCtx, routes map[string]adminRoute) {
 	if h.api.Fields == nil {
 		return
 	}
-	routes["GET /api/v1/admin/fields"] = h.listFields
-	routes["POST /api/v1/admin/fields"] = h.createField
-	routes["PATCH /api/v1/admin/fields/{id}"] = h.patchField
-	routes["POST /api/v1/admin/fields/import"] = h.importFields
+	routes["GET /api/v1/admin/fields"] = adminRoute{domain.PermStaff, h.listFields}
+	routes["POST /api/v1/admin/fields"] = adminRoute{domain.PermLabelsManage, h.createField}
+	routes["PATCH /api/v1/admin/fields/{id}"] = adminRoute{domain.PermLabelsManage, h.patchField}
+	routes["POST /api/v1/admin/fields/import"] = adminRoute{domain.PermLabelsManage, h.importFields}
 }
 
 type fieldDTO struct {

@@ -21,14 +21,14 @@ func registerVehicleCallsCabinet(h handlerCtx) {
 }
 
 // registerVehicleCallsAdmin adds the call log and the module's settings.
-func registerVehicleCallsAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
+func registerVehicleCallsAdmin(h handlerCtx, routes map[string]adminRoute) {
 	if h.api.Vehicles == nil {
 		return
 	}
-	routes["GET /api/v1/admin/vehicle-calls"] = h.listVehicleCalls
-	routes["GET /api/v1/admin/vehicles/export.csv"] = h.exportVehicles
-	routes["GET /api/v1/admin/vehicles/settings"] = h.vehicleSettings
-	routes["PUT /api/v1/admin/vehicles/settings"] = h.saveVehicleSettings
+	routes["GET /api/v1/admin/vehicle-calls"] = adminRoute{domain.PermVehiclesManage, h.listVehicleCalls}
+	routes["GET /api/v1/admin/vehicles/export.csv"] = adminRoute{domain.PermPrivacyManage, h.exportVehicles}
+	routes["GET /api/v1/admin/vehicles/settings"] = adminRoute{domain.PermVehiclesManage, h.vehicleSettings}
+	routes["PUT /api/v1/admin/vehicles/settings"] = adminRoute{domain.PermVehiclesManage, h.saveVehicleSettings}
 }
 
 type callPersonDTO struct {

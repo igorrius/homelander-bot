@@ -10,10 +10,10 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-func registerQuestionnaireResults(routes map[string]http.HandlerFunc, h handlerCtx) {
-	routes["GET /api/v1/admin/questionnaires/{id}/results"] = h.questionnaireResults
-	routes["GET /api/v1/admin/questionnaires/{id}/export/{format}"] = h.exportQuestionnaire
-	routes["GET /api/v1/admin/questionnaires/{id}/report/{format}"] = h.adminQuestionnaireReport
+func registerQuestionnaireResults(routes map[string]adminRoute, h handlerCtx) {
+	routes["GET /api/v1/admin/questionnaires/{id}/results"] = adminRoute{domain.PermQuestionnairesManage, h.questionnaireResults}
+	routes["GET /api/v1/admin/questionnaires/{id}/export/{format}"] = adminRoute{domain.PermQuestionnairesManage, h.exportQuestionnaire}
+	routes["GET /api/v1/admin/questionnaires/{id}/report/{format}"] = adminRoute{domain.PermQuestionnairesManage, h.adminQuestionnaireReport}
 }
 
 // adminQuestionnaireReport draws a questionnaire's report at either level for an admin; the closed level's downloads

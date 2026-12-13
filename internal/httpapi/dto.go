@@ -36,21 +36,22 @@ func houseRef(id int64) *int64 {
 }
 
 type userDTO struct {
-	ID          int64      `json:"id"`
-	Phone       string     `json:"phone"`
-	FirstName   string     `json:"firstName"`
-	LastName    string     `json:"lastName"`
-	Locale      string     `json:"locale"`
-	IsResident  bool       `json:"isResident"`
-	IsAdmin     bool       `json:"isAdmin"`
-	IsOperator  bool       `json:"isOperator"`
-	IsMCP       *bool      `json:"isMcp,omitempty"`
-	Status      string     `json:"status,omitempty"`
-	Source      string     `json:"source,omitempty"`
-	HasTelegram *bool      `json:"hasTelegram,omitempty"`
-	CreatedAt   *time.Time `json:"createdAt,omitempty"`
-	ApprovedAt  *time.Time `json:"approvedAt,omitempty"`
-	ActivatedAt *time.Time `json:"activatedAt,omitempty"`
+	ID        int64  `json:"id"`
+	Phone     string `json:"phone"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Locale    string `json:"locale"`
+	// Resident: active, with at least one residency (computed, never stored).
+	Resident bool `json:"resident"`
+	// Roles are the roles the person holds.
+	Roles       []roleRefDTO `json:"roles"`
+	IsMCP       *bool        `json:"isMcp,omitempty"`
+	Status      string       `json:"status,omitempty"`
+	Source      string       `json:"source,omitempty"`
+	HasTelegram *bool        `json:"hasTelegram,omitempty"`
+	CreatedAt   *time.Time   `json:"createdAt,omitempty"`
+	ApprovedAt  *time.Time   `json:"approvedAt,omitempty"`
+	ActivatedAt *time.Time   `json:"activatedAt,omitempty"`
 	// EraseRequestedAt: the person asked to have their data erased (#394); ErasedAt: it was (admin cards only).
 	EraseRequestedAt *time.Time `json:"eraseRequestedAt,omitempty"`
 	ErasedAt         *time.Time `json:"erasedAt,omitempty"`
@@ -219,7 +220,7 @@ func (n *namer) residencies(rs []domain.Residency) []residencyDTO {
 // toUser builds the public view of a user (no status details).
 func (n *namer) toUser(u domain.User, rs []domain.Residency) userDTO {
 	return userDTO{ID: u.ID, Phone: u.Phone, FirstName: u.FirstName, LastName: u.LastName, Locale: u.Locale,
-		IsResident: u.IsResident, IsAdmin: u.IsAdmin, IsOperator: u.IsOperator, Residencies: n.residencies(rs)}
+		Resident: u.Resident(), Roles: toRoleRefs(u.Roles), Residencies: n.residencies(rs)}
 }
 
 // toAdminUser adds what only admins see.

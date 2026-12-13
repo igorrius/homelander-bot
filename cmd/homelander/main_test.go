@@ -96,11 +96,11 @@ func TestRunEndToEnd(t *testing.T) {
 	resp := post(t, base+"/api/v1/auth/verify", `{"phone":"+380500000001","code":"`+code+`"}`, "", 200)
 	var verify struct {
 		User struct {
-			IsAdmin bool `json:"isAdmin"`
+			Permissions []string `json:"permissions"`
 		} `json:"user"`
 	}
 	_ = json.Unmarshal(resp.body, &verify)
-	if !verify.User.IsAdmin {
+	if len(verify.User.Permissions) != 1 || verify.User.Permissions[0] != "*" {
 		t.Fatalf("verify body %s", resp.body)
 	}
 	cookie := resp.cookie

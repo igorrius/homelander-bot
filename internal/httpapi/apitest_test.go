@@ -193,6 +193,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		Messenger: e.msgr,
 		Cfg:       cfg,
 	}
+	e.api.Roles = &domain.RoleService{R: r, Now: clock, DefaultLocale: defLocale}
 	e.api.SiteSettings = &domain.SiteSettingsService{R: r, Now: clock, Pages: e.api.Pages, Data: e.api.Data}
 	e.api.Pages.OnPublished = e.api.SiteSettings.Refresh
 	e.api.Proposals = &domain.ProposalService{R: r, Now: clock, Kinds: domain.MergeKinds(domain.DataProposalKinds(data, tr), domain.StockProposalKinds(stock, tr), domain.ModuleProposalKinds(modules, tr)), Notifier: notifier,
@@ -322,7 +323,7 @@ func (e *apiEnv) do(method, path string, body any, token, ip string) resp {
 
 func (e *apiEnv) mkUser(phone string, mod ...func(*domain.User)) domain.User {
 	e.t.Helper()
-	u := domain.User{Phone: phone, FirstName: "F", LastName: "L", Status: domain.StatusActive, Source: domain.SourceAdmin, IsResident: true}
+	u := domain.User{Phone: phone, FirstName: "F", LastName: "L", Status: domain.StatusActive, Source: domain.SourceAdmin}
 	for _, m := range mod {
 		m(&u)
 	}
@@ -333,7 +334,7 @@ func (e *apiEnv) mkUser(phone string, mod ...func(*domain.User)) domain.User {
 }
 
 // withResidency gives u a residency (the owner status) in premise and returns u loaded again: a resident is an
-// active person with a residency, and IsResident is derived from it at load.
+// active person with a residency, which the load computes.
 func (e *apiEnv) withResidency(u domain.User, premise int64) domain.User {
 	e.t.Helper()
 	if err := e.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, PremiseID: premise, StatusID: e.owner.ID}); err != nil {
@@ -376,7 +377,8 @@ func (e *apiEnv) login(u domain.User) string {
 	return ""
 }
 
-func admin(u *domain.User) { u.IsAdmin = true }
+// admin makes the stored user an Administrator.
+func admin(u *domain.User) { u.Roles = append(u.Roles, domain.RoleRef{Key: domain.RoleKeyAdmin}) }
 
 func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
 

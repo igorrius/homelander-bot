@@ -12,15 +12,15 @@ import (
 const maxLanguageFile = 4 << 20
 
 // registerLanguages adds the language pack routes when packs are served.
-func registerLanguages(h handlerCtx, routes map[string]http.HandlerFunc) {
+func registerLanguages(h handlerCtx, routes map[string]adminRoute) {
 	if h.api.Languages == nil {
 		return
 	}
-	routes["GET /api/v1/admin/languages"] = h.listLanguages
-	routes["POST /api/v1/admin/languages"] = h.addLanguage
-	routes["GET /api/v1/admin/languages/{code}/file"] = h.exportLanguage
-	routes["PUT /api/v1/admin/languages/{code}/file"] = h.importLanguage
-	routes["DELETE /api/v1/admin/languages/{code}"] = h.deleteLanguage
+	routes["GET /api/v1/admin/languages"] = adminRoute{domain.PermSiteManage, h.listLanguages}
+	routes["POST /api/v1/admin/languages"] = adminRoute{domain.PermSiteManage, h.addLanguage}
+	routes["GET /api/v1/admin/languages/{code}/file"] = adminRoute{domain.PermSiteManage, h.exportLanguage}
+	routes["PUT /api/v1/admin/languages/{code}/file"] = adminRoute{domain.PermSiteManage, h.importLanguage}
+	routes["DELETE /api/v1/admin/languages/{code}"] = adminRoute{domain.PermSiteManage, h.deleteLanguage}
 }
 
 type languageDTO struct {

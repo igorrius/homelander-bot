@@ -113,14 +113,14 @@ func TestFeedCabinet(t *testing.T) {
 		t.Fatalf("guest = %d", r.Code)
 	}
 	// An active account that is neither a resident nor an admin reads no posts.
-	outsider := e.login(e.mkUser("+380500000009", func(u *domain.User) { u.IsResident = false }))
+	outsider := e.login(e.mkUser("+380500000009"))
 	for _, path := range []string{"/api/v1/feed/posts", "/api/v1/feed/posts?pinned=1", fmt.Sprintf("/api/v1/feed/posts/%d", ids[3]),
 		fmt.Sprintf("/api/v1/feed/posts/%d/image", ids[21])} {
 		if r := e.do("GET", path, nil, outsider, ""); r.Code != 403 || r.errCode() != "residents_only" {
 			t.Fatalf("outsider %s = %d %s", path, r.Code, r.Body)
 		}
 	}
-	adminOnly := e.login(e.mkUser("+380500000008", func(u *domain.User) { u.IsResident, u.IsAdmin = false, true }))
+	adminOnly := e.login(e.mkUser("+380500000008", admin))
 	if r := e.do("GET", "/api/v1/feed/posts", nil, adminOnly, ""); r.Code != 200 {
 		t.Fatalf("admin who is not a resident = %d %s", r.Code, r.Body)
 	}

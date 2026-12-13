@@ -65,6 +65,9 @@ func (s *RoleService) mayChange(ctx context.Context, a Actor, target User, role 
 	return coversTarget(by, target)
 }
 
+// List returns every role, Administrator first.
+func (s *RoleService) List(ctx context.Context) ([]Role, error) { return s.R.Roles.List(ctx) }
+
 // load returns the person and the role, both checked to exist.
 func (s *RoleService) load(ctx context.Context, userID, roleID int64) (User, Role, error) {
 	role, err := s.R.Roles.Get(ctx, roleID)

@@ -201,7 +201,7 @@ func (h handlerCtx) oauthRevoke(w http.ResponseWriter, r *http.Request) {
 // mcpReason tells why u may not approve an agent ("" when allowed).
 func mcpReason(u domain.User) string {
 	switch {
-	case u.Status != domain.StatusActive || !u.IsAdmin:
+	case !u.IsAdministrator():
 		return "not_admin"
 	case !u.IsMCP:
 		return "mcp_off"

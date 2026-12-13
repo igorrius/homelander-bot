@@ -12,24 +12,24 @@ import (
 
 // registerInstalledModules adds the panel's routes for modules agents built
 // and admins installed: state, settings, log, metrics, data and versions.
-func registerInstalledModules(h handlerCtx, routes map[string]http.HandlerFunc) {
+func registerInstalledModules(h handlerCtx, routes map[string]adminRoute) {
 	if h.api.Runtime == nil {
 		return
 	}
-	routes["GET /api/v1/admin/installed-modules"] = h.listInstalled
-	routes["GET /api/v1/admin/installed-modules/{code}"] = h.getInstalled
-	routes["PUT /api/v1/admin/installed-modules/{code}"] = h.setInstalled
-	routes["PUT /api/v1/admin/installed-modules/{code}/settings"] = h.saveInstalledSettings
-	routes["GET /api/v1/admin/installed-modules/{code}/logs"] = h.installedLogs
-	routes["GET /api/v1/admin/installed-modules/{code}/metrics"] = h.installedMetrics
-	routes["GET /api/v1/admin/installed-modules/{code}/versions/{version}"] = h.installedVersion
-	routes["POST /api/v1/admin/installed-modules/{code}/rollback"] = h.rollbackInstalled
-	routes["POST /api/v1/admin/installed-modules/{code}/run"] = h.runInstalled
-	routes["DELETE /api/v1/admin/installed-modules/{code}"] = h.removeInstalled
-	routes["POST /api/v1/admin/installed-modules/{code}/keep-data"] = h.keepRemovedData
-	routes["DELETE /api/v1/admin/installed-modules/{code}/data"] = h.deleteRemovedData
-	routes["GET /api/v1/admin/module-network"] = h.getLocalNetwork
-	routes["PUT /api/v1/admin/module-network"] = h.saveLocalNetwork
+	routes["GET /api/v1/admin/installed-modules"] = adminRoute{domain.PermModulesManage, h.listInstalled}
+	routes["GET /api/v1/admin/installed-modules/{code}"] = adminRoute{domain.PermModulesManage, h.getInstalled}
+	routes["PUT /api/v1/admin/installed-modules/{code}"] = adminRoute{domain.PermModulesManage, h.setInstalled}
+	routes["PUT /api/v1/admin/installed-modules/{code}/settings"] = adminRoute{domain.PermModulesManage, h.saveInstalledSettings}
+	routes["GET /api/v1/admin/installed-modules/{code}/logs"] = adminRoute{domain.PermModulesManage, h.installedLogs}
+	routes["GET /api/v1/admin/installed-modules/{code}/metrics"] = adminRoute{domain.PermModulesManage, h.installedMetrics}
+	routes["GET /api/v1/admin/installed-modules/{code}/versions/{version}"] = adminRoute{domain.PermModulesManage, h.installedVersion}
+	routes["POST /api/v1/admin/installed-modules/{code}/rollback"] = adminRoute{domain.PermModulesManage, h.rollbackInstalled}
+	routes["POST /api/v1/admin/installed-modules/{code}/run"] = adminRoute{domain.PermModulesManage, h.runInstalled}
+	routes["DELETE /api/v1/admin/installed-modules/{code}"] = adminRoute{domain.PermModulesManage, h.removeInstalled}
+	routes["POST /api/v1/admin/installed-modules/{code}/keep-data"] = adminRoute{domain.PermModulesManage, h.keepRemovedData}
+	routes["DELETE /api/v1/admin/installed-modules/{code}/data"] = adminRoute{domain.PermModulesManage, h.deleteRemovedData}
+	routes["GET /api/v1/admin/module-network"] = adminRoute{domain.PermModulesManage, h.getLocalNetwork}
+	routes["PUT /api/v1/admin/module-network"] = adminRoute{domain.PermModulesManage, h.saveLocalNetwork}
 }
 
 // getLocalNetwork returns the addresses in the building's network modules

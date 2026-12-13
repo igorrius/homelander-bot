@@ -15,18 +15,18 @@ import (
 // maxListedFailures caps the failed deliveries listed on a poll's page.
 const maxListedFailures = 50
 
-func registerPollsAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/polls"] = h.listPolls
-	routes["POST /api/v1/admin/polls"] = h.createPoll
-	routes["GET /api/v1/admin/polls/{id}"] = h.getPoll
-	routes["PATCH /api/v1/admin/polls/{id}"] = h.patchPoll
-	routes["DELETE /api/v1/admin/polls/{id}"] = h.deletePoll
-	routes["POST /api/v1/admin/polls/{id}/publish"] = h.pollAction("publish")
-	routes["POST /api/v1/admin/polls/{id}/close"] = h.pollAction("close")
-	routes["POST /api/v1/admin/polls/{id}/cancel"] = h.pollAction("cancel")
-	routes["GET /api/v1/admin/polls/{id}/ballots"] = h.pollBallots
-	routes["GET /api/v1/admin/polls/{id}/export.csv"] = h.pollCSV
-	routes["GET /api/v1/admin/polls/{id}/report/{format}"] = h.adminPollReport
+func registerPollsAdmin(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/polls"] = adminRoute{domain.PermPollsResultsView, h.listPolls}
+	routes["POST /api/v1/admin/polls"] = adminRoute{domain.PermPollsManage, h.createPoll}
+	routes["GET /api/v1/admin/polls/{id}"] = adminRoute{domain.PermPollsResultsView, h.getPoll}
+	routes["PATCH /api/v1/admin/polls/{id}"] = adminRoute{domain.PermPollsManage, h.patchPoll}
+	routes["DELETE /api/v1/admin/polls/{id}"] = adminRoute{domain.PermPollsManage, h.deletePoll}
+	routes["POST /api/v1/admin/polls/{id}/publish"] = adminRoute{domain.PermPollsManage, h.pollAction("publish")}
+	routes["POST /api/v1/admin/polls/{id}/close"] = adminRoute{domain.PermPollsManage, h.pollAction("close")}
+	routes["POST /api/v1/admin/polls/{id}/cancel"] = adminRoute{domain.PermPollsManage, h.pollAction("cancel")}
+	routes["GET /api/v1/admin/polls/{id}/ballots"] = adminRoute{domain.PermPollsResultsView, h.pollBallots}
+	routes["GET /api/v1/admin/polls/{id}/export.csv"] = adminRoute{domain.PermPollsResultsView, h.pollCSV}
+	routes["GET /api/v1/admin/polls/{id}/report/{format}"] = adminRoute{domain.PermPollsResultsView, h.adminPollReport}
 }
 
 // registerPollsCabinet adds the cabinet's poll routes (residents and admins).
@@ -582,7 +582,8 @@ func (h handlerCtx) cabinetUser(r *http.Request) (domain.User, error) {
 	if !ok {
 		return u, domain.ErrNeedsLogin
 	}
-	if !u.IsResident && !u.Staff() {
+	// Residents vote; people with a role read the cabinet too (owner, Q6).
+	if !u.Resident() && !u.HasRole() {
 		return u, domain.ErrResidentsOnly
 	}
 	return u, nil

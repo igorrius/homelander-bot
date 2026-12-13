@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -16,7 +17,9 @@ import (
 
 // API bundles what the JSON handlers need.
 type API struct {
-	Users   *domain.UserService
+	Users *domain.UserService
+	// Roles gives roles to people and takes them away; nil serves no role routes.
+	Roles   *domain.RoleService
 	Catalog *domain.CatalogService
 	Data    *domain.DataService
 	Pages   *domain.PageService
@@ -343,16 +346,44 @@ func (h handlerCtx) logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h handlerCtx) meDTO(r *http.Request, u domain.User) (userDTO, error) {
+// meView is the signed-in person as /me shows them: the public view of the user and the permissions the panel and
+// the cabinet build their menus from (roles and access, spec §7).
+type meView struct {
+	userDTO
+	// Permissions is the effective set of the person's roles, staff included when they hold any; ["*"] for an
+	// Administrator.
+	Permissions []string `json:"permissions"`
+}
+
+func (h handlerCtx) meDTO(r *http.Request, u domain.User) (meView, error) {
 	n, err := newNamer(r.Context(), h.api)
 	if err != nil {
-		return userDTO{}, err
+		return meView{}, err
 	}
 	card, err := h.api.Users.Card(r.Context(), u.ID)
 	if err != nil {
-		return userDTO{}, err
+		return meView{}, err
 	}
-	return n.toUser(card.User, card.Residencies), nil
+	return meView{n.toUser(card.User, card.Residencies), mePermissions(card.User)}, nil
+}
+
+// mePermissions lists what u may do, sorted: nothing for an inactive person, "*" alone for an Administrator.
+func mePermissions(u domain.User) []string {
+	out := []string{}
+	switch {
+	case u.Status != domain.StatusActive:
+		return out
+	case u.IsAdministrator():
+		return []string{string(domain.PermAll)}
+	}
+	for p := range u.Perms {
+		out = append(out, string(p))
+	}
+	if u.HasRole() {
+		out = append(out, string(domain.PermStaff))
+	}
+	slices.Sort(out)
+	return out
 }
 
 func (h handlerCtx) me(w http.ResponseWriter, r *http.Request) {

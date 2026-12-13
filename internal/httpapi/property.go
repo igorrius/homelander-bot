@@ -14,30 +14,30 @@ import (
 )
 
 // The property module's admin routes. Nothing of it is served to residents, the site, the data space or MCP.
-func registerProperty(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/property/queue"] = h.propertyQueue
-	routes["GET /api/v1/admin/property/states"] = h.propertyStates
-	routes["GET /api/v1/admin/premises/{id}/property"] = h.premiseProperty
-	routes["GET /api/v1/admin/property/owners"] = h.listOwners
-	routes["POST /api/v1/admin/property/owners"] = h.createOwner
-	routes["GET /api/v1/admin/property/owners/{id}"] = h.ownerCard
-	routes["PATCH /api/v1/admin/property/owners/{id}"] = h.patchOwner
-	routes["GET /api/v1/admin/property/owners/{id}/suggestions"] = h.ownerSuggestions
-	routes["POST /api/v1/admin/property/ownerships"] = h.createOwnership
-	routes["PATCH /api/v1/admin/property/ownerships/{id}"] = h.patchOwnership
-	routes["POST /api/v1/admin/property/ownerships/{id}/verify"] = h.verifyOwnership
-	routes["POST /api/v1/admin/property/ownerships/{id}/reject"] = h.rejectOwnership
-	routes["DELETE /api/v1/admin/property/ownerships/{id}"] = h.deleteOwnership
-	routes["PUT /api/v1/admin/property/ownerships/{id}/fields"] = h.setOwnershipFields
-	routes["POST /api/v1/admin/property/poas"] = h.createPOA
-	routes["PATCH /api/v1/admin/property/poas/{id}"] = h.patchPOA
-	routes["POST /api/v1/admin/property/poas/{id}/verify"] = h.verifyPOA
-	routes["POST /api/v1/admin/property/poas/{id}/reject"] = h.rejectPOA
-	routes["DELETE /api/v1/admin/property/poas/{id}"] = h.deletePOA
-	routes["POST /api/v1/admin/premises/{id}/documents"] = h.uploadDocument
-	routes["GET /api/v1/admin/property/documents/{id}/file"] = h.documentFile
-	routes["PUT /api/v1/admin/property/documents/{id}/links"] = h.setDocumentLinks
-	routes["DELETE /api/v1/admin/property/documents/{id}"] = h.deleteDocument
+func registerProperty(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/property/queue"] = adminRoute{domain.PermPropertyManage, h.propertyQueue}
+	routes["GET /api/v1/admin/property/states"] = adminRoute{domain.PermPropertyManage, h.propertyStates}
+	routes["GET /api/v1/admin/premises/{id}/property"] = adminRoute{domain.PermPropertyManage, h.premiseProperty}
+	routes["GET /api/v1/admin/property/owners"] = adminRoute{domain.PermPropertyManage, h.listOwners}
+	routes["POST /api/v1/admin/property/owners"] = adminRoute{domain.PermPropertyManage, h.createOwner}
+	routes["GET /api/v1/admin/property/owners/{id}"] = adminRoute{domain.PermPropertyManage, h.ownerCard}
+	routes["PATCH /api/v1/admin/property/owners/{id}"] = adminRoute{domain.PermPropertyManage, h.patchOwner}
+	routes["GET /api/v1/admin/property/owners/{id}/suggestions"] = adminRoute{domain.PermPropertyManage, h.ownerSuggestions}
+	routes["POST /api/v1/admin/property/ownerships"] = adminRoute{domain.PermPropertyManage, h.createOwnership}
+	routes["PATCH /api/v1/admin/property/ownerships/{id}"] = adminRoute{domain.PermPropertyManage, h.patchOwnership}
+	routes["POST /api/v1/admin/property/ownerships/{id}/verify"] = adminRoute{domain.PermPropertyManage, h.verifyOwnership}
+	routes["POST /api/v1/admin/property/ownerships/{id}/reject"] = adminRoute{domain.PermPropertyManage, h.rejectOwnership}
+	routes["DELETE /api/v1/admin/property/ownerships/{id}"] = adminRoute{domain.PermPropertyManage, h.deleteOwnership}
+	routes["PUT /api/v1/admin/property/ownerships/{id}/fields"] = adminRoute{domain.PermPropertyManage, h.setOwnershipFields}
+	routes["POST /api/v1/admin/property/poas"] = adminRoute{domain.PermPropertyManage, h.createPOA}
+	routes["PATCH /api/v1/admin/property/poas/{id}"] = adminRoute{domain.PermPropertyManage, h.patchPOA}
+	routes["POST /api/v1/admin/property/poas/{id}/verify"] = adminRoute{domain.PermPropertyManage, h.verifyPOA}
+	routes["POST /api/v1/admin/property/poas/{id}/reject"] = adminRoute{domain.PermPropertyManage, h.rejectPOA}
+	routes["DELETE /api/v1/admin/property/poas/{id}"] = adminRoute{domain.PermPropertyManage, h.deletePOA}
+	routes["POST /api/v1/admin/premises/{id}/documents"] = adminRoute{domain.PermPropertyManage, h.uploadDocument}
+	routes["GET /api/v1/admin/property/documents/{id}/file"] = adminRoute{domain.PermPropertyManage, h.documentFile}
+	routes["PUT /api/v1/admin/property/documents/{id}/links"] = adminRoute{domain.PermPropertyManage, h.setDocumentLinks}
+	routes["DELETE /api/v1/admin/property/documents/{id}"] = adminRoute{domain.PermPropertyManage, h.deleteDocument}
 	registerPropertyExport(h, routes)
 }
 

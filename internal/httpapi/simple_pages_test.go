@@ -111,7 +111,7 @@ func TestPublicReadGuest(t *testing.T) {
 	if r := e.do("GET", "/api/v1/p/adm", nil, "", ""); r.Code != 404 {
 		t.Fatalf("admins guest = %d", r.Code)
 	}
-	outsider := e.login(e.mkUser("+380500000003", func(u *domain.User) { u.IsResident = false }))
+	outsider := e.login(e.mkUser("+380500000003"))
 	if r := e.do("GET", "/api/v1/p/res", nil, outsider, ""); r.Code != 403 || r.errCode() != "residents_only" {
 		t.Fatalf("residents outsider = %d %s", r.Code, r.Body)
 	}

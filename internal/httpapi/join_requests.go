@@ -9,16 +9,17 @@ import (
 )
 
 // Pending requests to join the community's groups (#391): who asked, how far they got with the registration form,
-// and letting them in or declining from the panel. Operators too: the routes are in the /chats area.
+// and letting them in or declining from the panel: applications.review (spec §4: registration applications and
+// group join requests).
 
-func registerJoinRequests(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/chats/join-requests"] = h.listJoinRequests
-	routes["POST /api/v1/admin/chats/join-requests/{id}/approve"] = h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
+func registerJoinRequests(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/chats/join-requests"] = adminRoute{domain.PermApplicationsReview, h.listJoinRequests}
+	routes["POST /api/v1/admin/chats/join-requests/{id}/approve"] = adminRoute{domain.PermApplicationsReview, h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
 		return h.api.Chats.DecideJoinRequest(ctx, id, true, a)
-	})
-	routes["POST /api/v1/admin/chats/join-requests/{id}/decline"] = h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
+	})}
+	routes["POST /api/v1/admin/chats/join-requests/{id}/decline"] = adminRoute{domain.PermApplicationsReview, h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
 		return h.api.Chats.DecideJoinRequest(ctx, id, false, a)
-	})
+	})}
 }
 
 type joinRequestDTO struct {

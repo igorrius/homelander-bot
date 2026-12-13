@@ -66,7 +66,7 @@ func TestCommunityReportsAdmin(t *testing.T) {
 func TestCommunityReportsRoles(t *testing.T) {
 	e, adm := adminEnv(t)
 	_, resident := pollUser(t, e, "+380501110001", 2, e.owner)
-	outsider := e.login(e.mkUser("+380501110002", func(u *domain.User) { u.IsResident = false }))
+	outsider := e.login(e.mkUser("+380501110002"))
 	// Residents: the coverage counts and its open PDF; the ownership register is for admins only.
 	r := e.do("GET", "/api/v1/reports", nil, resident, "")
 	if r.Code != 200 {

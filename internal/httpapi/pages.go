@@ -204,15 +204,15 @@ func (h handlerCtx) pageURL(ctx context.Context) (any, []string, map[string]stri
 // maxPageUpload caps a page zip upload.
 const maxPageUpload = 25 << 20
 
-func registerPages(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/pages"] = h.listPages
-	routes["POST /api/v1/admin/pages"] = h.uploadPage
-	routes["GET /api/v1/admin/pages/{id}"] = h.getPage
-	routes["DELETE /api/v1/admin/pages/{id}"] = h.deletePage
-	routes["POST /api/v1/admin/pages/{id}/copy"] = h.copyPage
-	routes["POST /api/v1/admin/pages/{id}/publish"] = h.publishPage
-	routes["POST /api/v1/admin/pages/{id}/preview"] = h.previewPage
-	routes["POST /api/v1/admin/pages/unpublish"] = h.unpublishPage
+func registerPages(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/pages"] = adminRoute{domain.PermSiteManage, h.listPages}
+	routes["POST /api/v1/admin/pages"] = adminRoute{domain.PermSiteManage, h.uploadPage}
+	routes["GET /api/v1/admin/pages/{id}"] = adminRoute{domain.PermSiteManage, h.getPage}
+	routes["DELETE /api/v1/admin/pages/{id}"] = adminRoute{domain.PermSiteManage, h.deletePage}
+	routes["POST /api/v1/admin/pages/{id}/copy"] = adminRoute{domain.PermSiteManage, h.copyPage}
+	routes["POST /api/v1/admin/pages/{id}/publish"] = adminRoute{domain.PermSiteManage, h.publishPage}
+	routes["POST /api/v1/admin/pages/{id}/preview"] = adminRoute{domain.PermSiteManage, h.previewPage}
+	routes["POST /api/v1/admin/pages/unpublish"] = adminRoute{domain.PermSiteManage, h.unpublishPage}
 }
 
 type pageFileDTO struct {

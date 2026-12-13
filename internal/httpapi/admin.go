@@ -21,48 +21,62 @@ const (
 	maxUpload       = 5<<20 + 1<<10
 )
 
-// RegisterAdmin adds the /api/v1/admin routes: the day-to-day ones (OperatorRoute)
-// behind RequireStaff, every other one behind RequireAdmin.
-func RegisterAdmin(s *Server, api API) {
-	h := handlerCtx{s, api}
-	routes := map[string]http.HandlerFunc{
-		"GET /api/v1/admin/summary":                            h.summary,
-		"GET /api/v1/admin/community":                          h.adminCommunity,
-		"GET /api/v1/admin/users":                              h.listUsers,
-		"POST /api/v1/admin/users":                             h.addUser,
-		"GET /api/v1/admin/users/{id}":                         h.userCard,
-		"PATCH /api/v1/admin/users/{id}":                       h.patchUser,
-		"POST /api/v1/admin/users/{id}/approve":                h.userAction(api.Users.Approve),
-		"POST /api/v1/admin/users/{id}/reject":                 h.rejectUser,
-		"POST /api/v1/admin/users/{id}/disable":                h.userAction(api.Users.Disable),
-		"POST /api/v1/admin/users/{id}/enable":                 h.userAction(api.Users.Enable),
-		"POST /api/v1/admin/users/{id}/activate":               h.userAction(api.Users.ActivateManually),
-		"POST /api/v1/admin/users/{id}/move-out":               h.moveOut,
-		"POST /api/v1/admin/users/{id}/erase":                  h.userAction(api.Users.Erase),
-		"POST /api/v1/admin/users/{id}/erase/decline":          h.userAction(api.Users.DeclineErase),
-		"GET /api/v1/admin/users/erase-requests":               h.eraseRequests,
-		"DELETE /api/v1/admin/users/{id}/channels/{channelId}": h.unlink,
-		"DELETE /api/v1/admin/users/{id}/mcp-grants/{grantId}": h.revokeGrant,
-		"PATCH /api/v1/admin/users/{id}/mcp-grants/{grantId}":  h.setGrantScopes,
-		"POST /api/v1/admin/users/{id}/residencies":            h.addResidency,
-		"PATCH /api/v1/admin/residencies/{id}":                 h.patchResidency,
-		"DELETE /api/v1/admin/residencies/{id}":                h.deleteResidency,
-		"GET /api/v1/admin/houses":                             h.listHouses,
-		"POST /api/v1/admin/houses":                            h.createHouse,
-		"GET /api/v1/admin/houses/{id}":                        h.houseDetail,
-		"PATCH /api/v1/admin/houses/{id}":                      h.patchHouse,
-		"GET /api/v1/admin/statuses":                           h.listStatuses,
-		"POST /api/v1/admin/statuses":                          h.createStatus,
-		"PATCH /api/v1/admin/statuses/{id}":                    h.patchStatus,
-		"GET /api/v1/admin/site":                               h.adminSite,
-		"PUT /api/v1/admin/site":                               h.saveSite,
-		"GET /api/v1/admin/site/settings":                      h.siteSettings,
-		"PUT /api/v1/admin/site/settings":                      h.saveSiteSettings,
-		"POST /api/v1/admin/site/icon":                         h.uploadSiteIcon,
-		"DELETE /api/v1/admin/site/icon":                       h.resetSiteIcon,
-		"PUT /api/v1/admin/site/menu":                          h.saveSiteMenu,
-		"GET /api/v1/admin/audit":                              h.audit,
+// adminRoute is an admin route's handler and the one permission it needs (roles and access, spec §5.2): default
+// deny, every route names its permission.
+type adminRoute struct {
+	perm domain.Permission
+	fn   http.HandlerFunc
+}
+
+// adminRoutes is every /api/v1/admin route of api's parts, by pattern ("METHOD /path").
+func adminRoutes(h handlerCtx) map[string]adminRoute {
+	staff, people, manage := domain.PermStaff, domain.PermPeopleView, domain.PermPeopleManage
+	routes := map[string]adminRoute{
+		"GET /api/v1/admin/summary":   {staff, h.summary},
+		"GET /api/v1/admin/community": {staff, h.adminCommunity},
+
+		"GET /api/v1/admin/users":                {people, h.listUsers},
+		"POST /api/v1/admin/users":               {manage, h.addUser},
+		"GET /api/v1/admin/users/{id}":           {people, h.userCard},
+		"PATCH /api/v1/admin/users/{id}":         {manage, h.patchUser},
+		"POST /api/v1/admin/users/{id}/approve":  {domain.PermApplicationsReview, h.userAction(h.api.Users.Approve)},
+		"POST /api/v1/admin/users/{id}/reject":   {domain.PermApplicationsReview, h.rejectUser},
+		"POST /api/v1/admin/users/{id}/disable":  {manage, h.userAction(h.api.Users.Disable)},
+		"POST /api/v1/admin/users/{id}/enable":   {manage, h.userAction(h.api.Users.Enable)},
+		"POST /api/v1/admin/users/{id}/activate": {manage, h.userAction(h.api.Users.ActivateManually)},
+		"POST /api/v1/admin/users/{id}/move-out": {manage, h.moveOut},
+		// Erasing a person's data is people.erase; the queue of erasure requests (and turning one down) is the
+		// privacy area's.
+		"POST /api/v1/admin/users/{id}/erase":                  {domain.PermPeopleErase, h.userAction(h.api.Users.Erase)},
+		"POST /api/v1/admin/users/{id}/erase/decline":          {domain.PermPrivacyManage, h.userAction(h.api.Users.DeclineErase)},
+		"GET /api/v1/admin/users/erase-requests":               {domain.PermPrivacyManage, h.eraseRequests},
+		"DELETE /api/v1/admin/users/{id}/channels/{channelId}": {manage, h.unlink},
+		"DELETE /api/v1/admin/users/{id}/mcp-grants/{grantId}": {domain.PermIntegrationsManage, h.revokeGrant},
+		"PATCH /api/v1/admin/users/{id}/mcp-grants/{grantId}":  {domain.PermIntegrationsManage, h.setGrantScopes},
+		"POST /api/v1/admin/users/{id}/residencies":            {manage, h.addResidency},
+		"PATCH /api/v1/admin/residencies/{id}":                 {manage, h.patchResidency},
+		"DELETE /api/v1/admin/residencies/{id}":                {manage, h.deleteResidency},
+
+		"GET /api/v1/admin/houses":        {staff, h.listHouses},
+		"POST /api/v1/admin/houses":       {domain.PermStockManage, h.createHouse},
+		"GET /api/v1/admin/houses/{id}":   {staff, h.houseDetail},
+		"PATCH /api/v1/admin/houses/{id}": {domain.PermStockManage, h.patchHouse},
+
+		"GET /api/v1/admin/statuses":        {staff, h.listStatuses},
+		"POST /api/v1/admin/statuses":       {domain.PermLabelsManage, h.createStatus},
+		"PATCH /api/v1/admin/statuses/{id}": {domain.PermLabelsManage, h.patchStatus},
+
+		"GET /api/v1/admin/site":          {domain.PermSiteManage, h.adminSite},
+		"PUT /api/v1/admin/site":          {domain.PermSiteManage, h.saveSite},
+		"GET /api/v1/admin/site/settings": {domain.PermSiteManage, h.siteSettings},
+		"PUT /api/v1/admin/site/settings": {domain.PermSiteManage, h.saveSiteSettings},
+		"POST /api/v1/admin/site/icon":    {domain.PermSiteManage, h.uploadSiteIcon},
+		"DELETE /api/v1/admin/site/icon":  {domain.PermSiteManage, h.resetSiteIcon},
+		"PUT /api/v1/admin/site/menu":     {domain.PermSiteManage, h.saveSiteMenu},
+
+		"GET /api/v1/admin/audit": {domain.PermAuditView, h.audit},
 	}
+	registerRoles(h, routes)
 	registerChats(h, routes)
 	registerData(h, routes)
 	registerPages(h, routes)
@@ -77,16 +91,32 @@ func RegisterAdmin(s *Server, api API) {
 	registerResidentList(h, routes)
 	registerJoinRequests(h, routes)
 	registerFields(h, routes)
-	for pattern, fn := range routes {
-		if OperatorRoute(pattern) {
-			s.API().Handle(pattern, RequireStaff(fn))
-		} else {
-			s.API().Handle(pattern, RequireAdmin(fn))
+	if h.api.Dashboard != nil {
+		routes["GET "+MetricsDashboardPath] = adminRoute{domain.PermAuditView, dashboard(h.api.Dashboard).ServeHTTP}
+	}
+	return routes
+}
+
+// RegisterAdmin adds the /api/v1/admin routes, each behind RequirePermission with the permission it names. A route
+// naming no known permission stops the server from starting.
+func RegisterAdmin(s *Server, api API) {
+	for pattern, rt := range adminRoutes(handlerCtx{s, api}) {
+		if !domain.KnownPermission(rt.perm) || rt.perm == domain.PermAll {
+			panic("admin route " + pattern + " names no known permission: " + string(rt.perm))
 		}
+		s.API().Handle(pattern, RequirePermission(rt.perm, rt.fn))
 	}
-	if api.Dashboard != nil {
-		s.API().Handle("GET "+MetricsDashboardPath, RequireAdmin(dashboard(api.Dashboard)))
+}
+
+// AdminRoutePermissions is the access table of the admin panel: every /api/v1/admin route of api's parts and the
+// permission it needs.
+func AdminRoutePermissions(api API) map[string]domain.Permission {
+	routes := adminRoutes(handlerCtx{api: api})
+	out := make(map[string]domain.Permission, len(routes))
+	for pattern, rt := range routes {
+		out[pattern] = rt.perm
 	}
+	return out
 }
 
 // MetricsDashboardPath is where admins see the metrics dashboard.
@@ -254,8 +284,16 @@ func hasType(chans []domain.Channel, typ string) bool {
 func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 	v := validationFields{}
 	q := r.URL.Query()
-	f := domain.UserFilter{Query: q.Get("q"), IsAdmin: queryBool(r, "isAdmin", v),
-		IsOperator: queryBool(r, "isOperator", v), IsResident: queryBool(r, "isResident", v)}
+	// role keeps the holders of the role with that key, staff=true the holders of any role, resident=true|false the
+	// residents or everyone else.
+	f := domain.UserFilter{Query: q.Get("q"), RoleKey: q.Get("role"), Resident: queryBool(r, "resident", v)}
+	switch q.Get("staff") {
+	case "":
+	case "true":
+		f.HasRole = true
+	default:
+		v["staff"] = "invalid"
+	}
 	f.Limit, f.Offset = page(r)
 	if raw := q.Get("houseId"); raw != "" {
 		if id, err := strconv.ParseInt(raw, 10, 64); err == nil {
@@ -476,9 +514,9 @@ func (h handlerCtx) revokeGrant(w http.ResponseWriter, r *http.Request) {
 // ignoredRoleFlags are the old role switches of the user forms, still sent by the panel: accepted and not read. A
 // resident is someone with a residency, and roles are given through the role endpoints (roles Task 5).
 type ignoredRoleFlags struct {
-	IsResident *bool `json:"isResident"`
-	IsAdmin    *bool `json:"isAdmin"`
-	IsOperator *bool `json:"isOperator"`
+	OldResident *bool `json:"isResident"`
+	OldAdmin    *bool `json:"isAdmin"`
+	OldOperator *bool `json:"isOperator"`
 }
 
 func (h handlerCtx) addUser(w http.ResponseWriter, r *http.Request) {

@@ -10,22 +10,22 @@ import (
 )
 
 // registerPenaltiesAdmin adds the admin routes of the penalties module.
-func registerPenaltiesAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/penalties"] = h.listPenalties
-	routes["GET /api/v1/admin/penalties/{id}"] = h.getPenalty
-	routes["POST /api/v1/admin/penalties/{id}/lift"] = h.liftPenalty
-	routes["GET /api/v1/admin/penalties/people/{messenger}/{externalId}"] = h.penaltyPerson
-	routes["GET /api/v1/admin/users/{id}/penalties"] = h.userPenalties
-	routes["GET /api/v1/admin/penalties/people"] = h.searchPenaltyPeople
-	routes["GET /api/v1/admin/penalties/people/{messenger}/{externalId}/chats"] = h.penaltyPersonChats
-	routes["GET /api/v1/admin/penalties/rules"] = h.penaltyRules
-	routes["POST /api/v1/admin/penalties/preview"] = h.previewPenalty
-	routes["POST /api/v1/admin/penalties"] = h.issuePenalty
-	routes["POST /api/v1/admin/penalties/{id}/end"] = h.changePenaltyEnd
-	routes["GET /api/v1/admin/penalties/settings"] = h.penaltySettings
-	routes["PUT /api/v1/admin/penalties/settings"] = h.savePenaltySettings
-	routes["GET /api/v1/admin/penalties/appeals"] = h.listAppeals
-	routes["POST /api/v1/admin/penalties/{id}/appeal"] = h.decideAppeal
+func registerPenaltiesAdmin(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/penalties"] = adminRoute{domain.PermPenaltiesManage, h.listPenalties}
+	routes["GET /api/v1/admin/penalties/{id}"] = adminRoute{domain.PermPenaltiesManage, h.getPenalty}
+	routes["POST /api/v1/admin/penalties/{id}/lift"] = adminRoute{domain.PermPenaltiesManage, h.liftPenalty}
+	routes["GET /api/v1/admin/penalties/people/{messenger}/{externalId}"] = adminRoute{domain.PermPenaltiesManage, h.penaltyPerson}
+	routes["GET /api/v1/admin/users/{id}/penalties"] = adminRoute{domain.PermPenaltiesManage, h.userPenalties}
+	routes["GET /api/v1/admin/penalties/people"] = adminRoute{domain.PermPenaltiesManage, h.searchPenaltyPeople}
+	routes["GET /api/v1/admin/penalties/people/{messenger}/{externalId}/chats"] = adminRoute{domain.PermPenaltiesManage, h.penaltyPersonChats}
+	routes["GET /api/v1/admin/penalties/rules"] = adminRoute{domain.PermPenaltiesManage, h.penaltyRules}
+	routes["POST /api/v1/admin/penalties/preview"] = adminRoute{domain.PermPenaltiesManage, h.previewPenalty}
+	routes["POST /api/v1/admin/penalties"] = adminRoute{domain.PermPenaltiesManage, h.issuePenalty}
+	routes["POST /api/v1/admin/penalties/{id}/end"] = adminRoute{domain.PermPenaltiesManage, h.changePenaltyEnd}
+	routes["GET /api/v1/admin/penalties/settings"] = adminRoute{domain.PermPenaltiesManage, h.penaltySettings}
+	routes["PUT /api/v1/admin/penalties/settings"] = adminRoute{domain.PermPenaltiesManage, h.savePenaltySettings}
+	routes["GET /api/v1/admin/penalties/appeals"] = adminRoute{domain.PermPenaltiesManage, h.listAppeals}
+	routes["POST /api/v1/admin/penalties/{id}/appeal"] = adminRoute{domain.PermPenaltiesManage, h.decideAppeal}
 }
 
 type penaltyPersonDTO struct {

@@ -21,13 +21,13 @@ func registerVehiclesCabinet(h handlerCtx) {
 }
 
 // registerVehiclesAdmin adds the admins' view of everyone's cars.
-func registerVehiclesAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
+func registerVehiclesAdmin(h handlerCtx, routes map[string]adminRoute) {
 	if h.api.Vehicles == nil {
 		return
 	}
-	routes["GET /api/v1/admin/vehicles"] = h.listVehicles
-	routes["PATCH /api/v1/admin/vehicles/{id}"] = h.patchVehicle
-	routes["DELETE /api/v1/admin/vehicles/{id}"] = h.deleteVehicle
+	routes["GET /api/v1/admin/vehicles"] = adminRoute{domain.PermVehiclesManage, h.listVehicles}
+	routes["PATCH /api/v1/admin/vehicles/{id}"] = adminRoute{domain.PermVehiclesManage, h.patchVehicle}
+	routes["DELETE /api/v1/admin/vehicles/{id}"] = adminRoute{domain.PermVehiclesManage, h.deleteVehicle}
 }
 
 type vehicleDTO struct {

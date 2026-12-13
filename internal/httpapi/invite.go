@@ -9,9 +9,9 @@ import (
 // The invitation to join posted to chats (admin panel, Invite residents): GET is what the send dialog shows (the
 // default text and the chats the ?labels= reach), POST posts it.
 
-func registerInvite(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/invite/post"] = h.invitePreview
-	routes["POST /api/v1/admin/invite/post"] = h.postInvite
+func registerInvite(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/invite/post"] = adminRoute{domain.PermInviteSend, h.invitePreview}
+	routes["POST /api/v1/admin/invite/post"] = adminRoute{domain.PermInviteSend, h.postInvite}
 }
 
 func (h handlerCtx) invitePreview(w http.ResponseWriter, r *http.Request) {

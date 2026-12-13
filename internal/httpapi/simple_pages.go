@@ -18,23 +18,23 @@ const (
 	maxRenderBody    = 102400
 )
 
-func registerSimplePagesAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/simple-pages"] = h.listSimplePages
-	routes["POST /api/v1/admin/simple-pages"] = h.createSimplePage
-	routes["GET /api/v1/admin/simple-pages/settings"] = h.pagesSettings
-	routes["PUT /api/v1/admin/simple-pages/settings"] = h.savePagesSettings
-	routes["POST /api/v1/admin/simple-pages/render"] = h.renderMarkdown
-	routes["GET /api/v1/admin/simple-pages/{id}"] = h.getSimplePage
-	routes["PATCH /api/v1/admin/simple-pages/{id}"] = h.patchSimplePage
-	routes["DELETE /api/v1/admin/simple-pages/{id}"] = h.deleteSimplePage
-	routes["POST /api/v1/admin/simple-pages/{id}/drafts"] = h.createSimpleDraft
-	routes["POST /api/v1/admin/simple-pages/{id}/unpublish"] = h.unpublishSimplePage
-	routes["POST /api/v1/admin/simple-pages/{id}/send"] = h.sendSimplePage
-	routes["GET /api/v1/admin/simple-pages/{id}/send/history"] = h.simplePageSends
-	routes["GET /api/v1/admin/simple-pages/versions/{vid}"] = h.getSimpleVersion
-	routes["PATCH /api/v1/admin/simple-pages/versions/{vid}"] = h.patchSimpleVersion
-	routes["DELETE /api/v1/admin/simple-pages/versions/{vid}"] = h.deleteSimpleVersion
-	routes["POST /api/v1/admin/simple-pages/versions/{vid}/publish"] = h.publishSimpleVersion
+func registerSimplePagesAdmin(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/simple-pages"] = adminRoute{domain.PermPagesManage, h.listSimplePages}
+	routes["POST /api/v1/admin/simple-pages"] = adminRoute{domain.PermPagesManage, h.createSimplePage}
+	routes["GET /api/v1/admin/simple-pages/settings"] = adminRoute{domain.PermPagesManage, h.pagesSettings}
+	routes["PUT /api/v1/admin/simple-pages/settings"] = adminRoute{domain.PermPagesManage, h.savePagesSettings}
+	routes["POST /api/v1/admin/simple-pages/render"] = adminRoute{domain.PermPagesManage, h.renderMarkdown}
+	routes["GET /api/v1/admin/simple-pages/{id}"] = adminRoute{domain.PermPagesManage, h.getSimplePage}
+	routes["PATCH /api/v1/admin/simple-pages/{id}"] = adminRoute{domain.PermPagesManage, h.patchSimplePage}
+	routes["DELETE /api/v1/admin/simple-pages/{id}"] = adminRoute{domain.PermPagesManage, h.deleteSimplePage}
+	routes["POST /api/v1/admin/simple-pages/{id}/drafts"] = adminRoute{domain.PermPagesManage, h.createSimpleDraft}
+	routes["POST /api/v1/admin/simple-pages/{id}/unpublish"] = adminRoute{domain.PermPagesManage, h.unpublishSimplePage}
+	routes["POST /api/v1/admin/simple-pages/{id}/send"] = adminRoute{domain.PermPagesManage, h.sendSimplePage}
+	routes["GET /api/v1/admin/simple-pages/{id}/send/history"] = adminRoute{domain.PermPagesManage, h.simplePageSends}
+	routes["GET /api/v1/admin/simple-pages/versions/{vid}"] = adminRoute{domain.PermPagesManage, h.getSimpleVersion}
+	routes["PATCH /api/v1/admin/simple-pages/versions/{vid}"] = adminRoute{domain.PermPagesManage, h.patchSimpleVersion}
+	routes["DELETE /api/v1/admin/simple-pages/versions/{vid}"] = adminRoute{domain.PermPagesManage, h.deleteSimpleVersion}
+	routes["POST /api/v1/admin/simple-pages/versions/{vid}/publish"] = adminRoute{domain.PermPagesManage, h.publishSimpleVersion}
 }
 
 // registerSimplePagesPublic adds the reader's routes: a page for anyone (the

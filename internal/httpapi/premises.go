@@ -10,20 +10,20 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-func registerPremises(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/stock/{house}"] = h.houseStock
-	routes["POST /api/v1/admin/houses/{id}/premises/apply"] = h.applyRules
-	routes["GET /api/v1/admin/stock/areas"] = h.stockAreas
-	routes["GET /api/v1/admin/premises"] = h.listPremises
-	routes["GET /api/v1/admin/premises/export.csv"] = h.exportPremises
-	routes["POST /api/v1/admin/premises/import"] = h.importPremises
-	routes["POST /api/v1/admin/premises"] = h.createPremise
-	routes["GET /api/v1/admin/premises/{id}"] = h.getPremise
-	routes["PATCH /api/v1/admin/premises/{id}"] = h.patchPremise
-	routes["DELETE /api/v1/admin/premises/{id}"] = h.deletePremise
-	routes["GET /api/v1/admin/entrances"] = h.listEntrances
-	routes["PATCH /api/v1/admin/entrances/{id}"] = h.renameEntrance
-	routes["DELETE /api/v1/admin/entrances/{id}"] = h.deleteEntrance
+func registerPremises(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/stock/{house}"] = adminRoute{domain.PermStaff, h.houseStock}
+	routes["POST /api/v1/admin/houses/{id}/premises/apply"] = adminRoute{domain.PermStockManage, h.applyRules}
+	routes["GET /api/v1/admin/stock/areas"] = adminRoute{domain.PermStaff, h.stockAreas}
+	routes["GET /api/v1/admin/premises"] = adminRoute{domain.PermStaff, h.listPremises}
+	routes["GET /api/v1/admin/premises/export.csv"] = adminRoute{domain.PermStockManage, h.exportPremises}
+	routes["POST /api/v1/admin/premises/import"] = adminRoute{domain.PermStockManage, h.importPremises}
+	routes["POST /api/v1/admin/premises"] = adminRoute{domain.PermStockManage, h.createPremise}
+	routes["GET /api/v1/admin/premises/{id}"] = adminRoute{domain.PermStaff, h.getPremise}
+	routes["PATCH /api/v1/admin/premises/{id}"] = adminRoute{domain.PermStockManage, h.patchPremise}
+	routes["DELETE /api/v1/admin/premises/{id}"] = adminRoute{domain.PermStockManage, h.deletePremise}
+	routes["GET /api/v1/admin/entrances"] = adminRoute{domain.PermStaff, h.listEntrances}
+	routes["PATCH /api/v1/admin/entrances/{id}"] = adminRoute{domain.PermStockManage, h.renameEntrance}
+	routes["DELETE /api/v1/admin/entrances/{id}"] = adminRoute{domain.PermStockManage, h.deleteEntrance}
 }
 
 type premiseDTO struct {
