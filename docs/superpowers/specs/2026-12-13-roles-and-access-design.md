@@ -87,7 +87,7 @@ flag. The first version:
 | Group | Key | Opens |
 |---|---|---|
 | People | `people.view` | the people list and cards: name, premises, roles |
-| People | `people.contacts` ⚠ | phones and messenger contacts |
+| People | `people.contacts` ⚠ | phones and messenger contacts, everywhere they appear (§5.4) |
 | People | `people.manage` | invite, change, disable a person; their residencies |
 | People | `applications.review` | registration applications and group join requests |
 | People | `property.manage` | ownership, powers of attorney, documents, checks |
@@ -130,7 +130,7 @@ Rules:
   editor under the module's name.
 - **Implied reads (my call).** A permission may imply others, declared in the catalog: every `*.manage` implies
   the reads of its own area, `polls.manage` implies `polls.results.view`, and `people.manage`,
-  `applications.review` and `roles.assign` imply `people.view`. `Can()` works on the *effective* set (roles'
+  `applications.review` and `roles.assign` imply `people.view`, and `privacy.manage` implies `people.contacts`. `Can()` works on the *effective* set (roles'
   permissions plus what they imply), and the no-escalation rules of §8 compare effective sets too. The role editor
   ticks an implied permission and greys it out. A route still names exactly one permission. A page that links
   across areas (penalties to a person's card) shows the link only when the person may open it.
@@ -184,7 +184,7 @@ The 263 routes fall into areas (users 29, property 28, simple-pages 17, penaltie
 chats 13, projects 12, premises 12, polls 12, feed 10, …). Mapping them is mechanical: one area mostly maps to one
 permission, and the exceptions of today's `adminOnly` list become their own permissions (`people.erase`,
 `privacy.manage` for the CSV exports, section settings under the section's permission). Where an area has reads and
-writes with different audiences (polls: manage vs results), the route's permission says which.
+writes with different audiences (polls: manage vs results), the route's permission says which. Phones are fields, not routes: §5.4.
 
 ### 5.3 Domain call sites
 
@@ -216,6 +216,31 @@ Each `Staff()` / `IsAdmin` / `IsResident` check becomes a named permission or `R
 
 The builder greps the remaining call sites. Each one is a deliberate choice of permission. None falls back to "any
 role".
+
+### 5.4 Phones and messenger contacts (`people.contacts`)
+
+`people.contacts` is the one permission that hides **fields**, not routes. The owner chose (2026-12-13) that it
+applies **everywhere in the panel and the bot**, not only on the people list.
+
+- **Personal contacts** are a person's phone and their messenger account details: username and external id. A
+  viewer without `people.contacts` gets them masked, using the format of today's `domain.MaskPhone` (`+380•••••67`),
+  and gets no username.
+- The masking happens in one place on the server: a helper the HTTP layer and the bot's staff messages call with
+  the viewer, e.g. `domain.ContactsFor(viewer, person)`. It is never left to the client.
+- **It covers** every place a phone or messenger account of a person shows to staff: the people list and cards,
+  applications and join requests, the resident list (#371), property owners and powers of attorney, vehicles and
+  vehicle calls and escalations, penalties and appeals, project contributions, questionnaire answers that carry a
+  person, audit details, and staff notices in the bot. That includes the invitation-accepted message (§6): the
+  inviter sees the phone only with `people.contacts`.
+- **Name fallback.** Where a nameless person is shown by phone (`dto.go` `userName`), a viewer without the
+  permission sees `#<id>`.
+- **CSV exports of personal data** stay under `privacy.manage`, which implies `people.contacts`.
+- **Tests.**
+  - A table test walks every admin `GET` route with a viewer who holds that route's permission but not
+    `people.contacts`, against fixtures with known phones and usernames, and fails if a known phone or username
+    appears anywhere in the response body.
+  - The same test runs for the bot's staff messages.
+- MCP is unchanged: it already masks phones unless the agent has the `personal` scope.
 
 ## 6. Invitations (how people who aren't residents get in)
 
@@ -407,7 +432,7 @@ The owner wants stages 1–3 in one release, so modules get rights at once. They
 with the release cut after the last one.
 
 1. **Foundation, no visible change.** Tables, migration, `Can`/`Resident`/`HasRole`, the route permission table
-   and its tests, the domain call sites, alerts, the first administrator's protection carried over to the role. Proven by the route tests: Administrator sees
+   and its tests, the domain call sites, contact masking (§5.4), alerts, the first administrator's protection carried over to the role. Proven by the route tests: Administrator sees
    exactly what admins see today, and a person without a role gets 403 everywhere.
 2. **Roles in the panel.** Role editor (catalog grouped, risk flags apart), role holders, role labels, invitations
    (panel and bot), `/me` permissions, menus by permission (panel, cabinet, bot per-chat menus), removal of
