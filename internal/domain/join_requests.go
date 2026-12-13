@@ -86,7 +86,7 @@ func (s *ChatService) JoinRequests(ctx context.Context) ([]JoinRequestView, erro
 }
 
 func (s *ChatService) joinStage(ctx context.Context, messenger string, jr JoinRequest) (JoinStage, *User, error) {
-	c, err := s.R.Channels.GetByExternal(ctx, messenger, jr.UserExternalID)
+	c, err := knownAccount(ctx, s.R, messenger, jr.UserExternalID)
 	switch {
 	case err == nil:
 		u, err := s.R.Users.Get(ctx, c.UserID)
@@ -210,7 +210,7 @@ func (s *ChatService) ExpireJoinForms(ctx context.Context) (int, error) {
 		if err != nil || ch.State != ChatAccepted {
 			continue
 		}
-		if _, err := s.R.Channels.GetByExternal(ctx, ch.Messenger, jr.UserExternalID); err == nil {
+		if _, err := knownAccount(ctx, s.R, ch.Messenger, jr.UserExternalID); err == nil {
 			continue // they applied
 		} else if !errors.Is(err, ErrNotFound) {
 			return n, err

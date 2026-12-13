@@ -163,10 +163,10 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 			}
 			return neutral, nil
 		}
-		if u.Status != StatusRejected {
+		if !u.FreesAccount() {
 			return neutral, nil
 		}
-		// Held by a rejected person with another phone: the account is free.
+		// Held by a rejected or erased person with another phone: the account is free.
 	case !errors.Is(err, ErrNotFound):
 		return Activation{}, err
 	}
@@ -261,6 +261,23 @@ func (s *AuthService) issueLink(ctx context.Context, acct account, phone string)
 	return Activation{Result: ApplyLink, RegistrationURL: strings.TrimRight(s.PublicURL, "/") + "/register#t=" + token}, nil
 }
 
+// knownAccount finds the person a messenger account belongs to, for the group join flow. An erased person's
+// account, kept a day only for the modules (#394), belongs to nobody: ErrNotFound, they are a stranger again.
+func knownAccount(ctx context.Context, r Repos, typ, externalID string) (Channel, error) {
+	c, err := r.Channels.GetByExternal(ctx, typ, externalID)
+	if err != nil {
+		return c, err
+	}
+	u, err := r.Users.Get(ctx, c.UserID)
+	if err != nil {
+		return Channel{}, err
+	}
+	if u.ErasedAt != nil {
+		return Channel{}, ErrNotFound
+	}
+	return c, nil
+}
+
 func hasChannel(ctx context.Context, r Repos, userID int64, typ string) (bool, error) {
 	chans, err := r.Channels.ListByUser(ctx, userID)
 	if err != nil {
@@ -274,8 +291,8 @@ func hasChannel(ctx context.Context, r Repos, userID int64, typ string) (bool, e
 	return false, nil
 }
 
-// linkAccount links acct to u, first taking it away from a rejected person
-// who held it. The caller has checked that this is allowed.
+// linkAccount links acct to u, first taking it away from a rejected or erased
+// person who held it. The caller has checked that this is allowed.
 func linkAccount(ctx context.Context, r Repos, now Clock, u User, acct account) error {
 	held, err := r.Channels.GetByExternal(ctx, acct.typ, acct.externalID)
 	switch {

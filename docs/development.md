@@ -171,7 +171,8 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   `chat.remove` (manifest `members.remove`, #394) takes a non-staff person out of a group through the admitter when it
   is also a `domain.ChatRemover` (Telegram `Bot.Kick`: a ban lifted at once), audited `module.member_removed`; an
   erased person's channels stay `ErasedAccountGrace` (24 h) so it still finds them, then `PrivacyService.Sweep`
-  deletes them (`Channels.DeleteOfErasedBefore`);
+  deletes them (`Channels.DeleteOfErasedBefore`); until then such a channel belongs to nobody for registration and
+  the group join flow (`User.FreesAccount`, `knownAccount`): the person registers as new and the channel moves to them;
   `msg.tag_members(chat, message, templates, opts)` and `msg.tag_user(chat, user, templates, opts)` (manifest `messages.tag`, #329, #336)
   (`tag_members` takes whom to tag from the queued event's `Private` column (`groupEventPrivate`: the author with the `sender_tag`
   the message showed, or the members who joined), which `OnGroupEvent` fills only for modules with that permission and
