@@ -130,7 +130,7 @@ Rules:
   editor under the module's name.
 - **Implied reads (my call).** A permission may imply others, declared in the catalog: every `*.manage` implies
   the reads of its own area, `polls.manage` implies `polls.results.view`, and `people.manage`,
-  `applications.review` and `roles.assign` imply `people.view`, and `privacy.manage` implies `people.contacts`. `Can()` works on the *effective* set (roles'
+  `applications.review`, `roles.assign`, `property.manage` and `projects.manage` imply `people.view`, and `privacy.manage` implies `people.contacts`. `Can()` works on the *effective* set (roles'
   permissions plus what they imply), and the no-escalation rules of §8 compare effective sets too. The role editor
   ticks an implied permission and greys it out. A route still names exactly one permission. A page that links
   across areas (penalties to a person's card) shows the link only when the person may open it.
