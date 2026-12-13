@@ -316,7 +316,7 @@ func TestMyData(t *testing.T) {
 	if r := e.do("GET", "/api/v1/me/data", nil, "", ""); r.Code != 401 {
 		t.Fatalf("guest = %d", r.Code)
 	}
-	resident := e.login(e.mkUser("+380500000001"))
+	resident := e.login(e.mkResident("+380500000001", e.apt(e.house, 3)))
 	r := e.do("GET", "/api/v1/me/data", nil, resident, "")
 	if r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list polls.list premises.stats projects.list" {
 		t.Fatalf("resident = %d %s", r.Code, r.Body)

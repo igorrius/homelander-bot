@@ -58,7 +58,7 @@ func (p *pollEnv) resident(phone string, flats ...any) domain.User {
 			StatusID: flats[i+2].(domain.ResidencyStatus).ID, CreatedAt: p.clock.t}
 		p.must(p.r.Residencies.Create(ctx, &r))
 	}
-	return u
+	return p.get(u.ID) // loaded again: IsResident comes from the residencies
 }
 
 func (p *pollEnv) input(mod ...func(*domain.PollInput)) domain.PollInput {

@@ -114,6 +114,22 @@ func (e *env) mkUser(phone string, mod ...func(*domain.User)) domain.User {
 	return u
 }
 
+// withResidency gives u a residency (the owner status) in premise and returns u loaded again. A resident is an
+// active person with a residency: IsResident is derived at load, and services read it from the user they get.
+func (e *env) withResidency(u domain.User, premise int64) domain.User {
+	e.t.Helper()
+	if err := e.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, PremiseID: premise, StatusID: e.owner.ID}); err != nil {
+		e.t.Fatal(err)
+	}
+	return e.get(u.ID)
+}
+
+// mkResident stores a user (as mkUser) who lives in premise.
+func (e *env) mkResident(phone string, premise int64, mod ...func(*domain.User)) domain.User {
+	e.t.Helper()
+	return e.withResidency(e.mkUser(phone, mod...), premise)
+}
+
 func (e *env) link(u domain.User, external string) domain.Channel {
 	e.t.Helper()
 	c := domain.Channel{UserID: u.ID, Type: "telegram", ExternalID: external, ChatID: external}

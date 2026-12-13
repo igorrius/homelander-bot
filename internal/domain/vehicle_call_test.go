@@ -18,7 +18,7 @@ type callEnv struct {
 	msgr         *fakeMessenger
 }
 
-// newCallEnv: a and b both registered AA1234BB; caller is a resident with no car; boss is an admin.
+// newCallEnv: a and b (flats 1 and 2) both registered AA1234BB; caller (flat 3) is a resident with no car; boss is an admin.
 func newCallEnv(t *testing.T) *callEnv {
 	t.Helper()
 	v := newVehEnv(t)
@@ -31,7 +31,7 @@ func newCallEnv(t *testing.T) *callEnv {
 	v.svc.Notifier = &domain.Notifier{R: v.r, Now: v.clock.Now, I18n: tr}
 	c := &callEnv{vehEnv: v, msgr: &fakeMessenger{}}
 	v.svc.Messengers = domain.Messengers{"telegram": c.msgr}
-	c.caller = v.mkUser("+380500000003", func(u *domain.User) { u.FirstName, u.LastName, u.Locale = "Ivan", "Bondar", "en" })
+	c.caller = v.mkResident("+380500000003", v.apt(v.house, 3), func(u *domain.User) { u.FirstName, u.LastName, u.Locale = "Ivan", "Bondar", "en" })
 	c.boss = v.mkUser("+380500000004", admin, func(u *domain.User) { u.IsResident, u.Locale = false, "en" })
 	for i, u := range []domain.User{v.a, v.b, c.caller, c.boss} {
 		v.link(u, string(rune('1'+i))+"00")

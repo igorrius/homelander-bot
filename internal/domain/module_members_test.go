@@ -87,9 +87,9 @@ func TestModuleAdmitsMembers(t *testing.T) {
 	adm := &fakeAdmitter{}
 	rt.Admitters = map[string]domain.ChatAdmitter{"telegram": adm}
 	install(t, rt, admitManifest(), admitSource(ch.ID))
-	resident := e.mkUser("+380500000002")
+	resident := e.mkResident("+380500000002", e.apt(e.house, 2))
 	e.link(resident, "602")
-	pending := e.mkUser("+380500000003", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
+	pending := e.mkResident("+380500000003", e.apt(e.house, 3), func(u *domain.User) { u.Status = domain.StatusPendingApproval })
 	e.link(pending, "603")
 
 	ask := func(external string) {
@@ -210,7 +210,7 @@ export function on_event(e) {
 	}
 
 	// Asked while the application waited for an admin: left to the group's admins.
-	pending := e.mkUser("+380500000003", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
+	pending := e.mkResident("+380500000003", e.apt(e.house, 3), func(u *domain.User) { u.Status = domain.StatusPendingApproval })
 	e.link(pending, "603")
 	rt.OnJoinRequest(ctx, "telegram", "-100", "603", e.clock.t, domain.JoinRequester{})
 	drain(t, rt)
@@ -237,7 +237,7 @@ export function on_event(e) {
 	rt.OnGroupEvent(ctx, domain.GroupEvent{Messenger: "telegram", ChatID: "-100", MessageID: "1", Kind: "member_joined",
 		Joined: []domain.GroupMember{{ExternalID: "777", Name: "New"}}, At: e.clock.t})
 	drain(t, rt)
-	stranger := e.mkUser("+380500000004", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
+	stranger := e.mkResident("+380500000004", e.apt(e.house, 4), func(u *domain.User) { u.Status = domain.StatusPendingApproval })
 	e.link(stranger, "777")
 	activate(stranger)
 	if got := kv(t, e, "again", "n"); got != "3" || len(adm.approved) != 1 {
@@ -245,7 +245,7 @@ export function on_event(e) {
 	}
 
 	// A request older than the time it is kept is left to the admins.
-	old := e.mkUser("+380500000005", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
+	old := e.mkResident("+380500000005", e.apt(e.house, 5), func(u *domain.User) { u.Status = domain.StatusPendingApproval })
 	e.link(old, "805")
 	rt.OnJoinRequest(ctx, "telegram", "-100", "805", e.clock.t.Add(-31*24*time.Hour), domain.JoinRequester{})
 	drain(t, rt)

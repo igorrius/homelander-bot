@@ -43,7 +43,9 @@ func newMoneyEnv(t *testing.T) *moneyEnv {
 		t.Fatal(err)
 	}
 	m.money = p.mkUser("+380500000011", func(u *domain.User) { u.FirstName, u.IsResident = "Olena", false })
-	m.work = p.mkUser("+380500000012", func(u *domain.User) { u.FirstName = "Petro" })
+	// Work and the outsider live in a parking space: residents, but of no counted home.
+	garage := p.mkPremise(p.house.ID, "P-9", domain.PremiseParking, nil).ID
+	m.work = p.mkResident("+380500000012", garage, func(u *domain.User) { u.FirstName = "Petro" })
 	m.lead = p.mkUser("+380500000013", func(u *domain.User) { u.FirstName, u.IsResident = "Lead", false })
 	p.link(m.money, "9011")
 	m.team(m.pr.ID, domain.TeamMember{UserID: m.money.ID, Perms: domain.ProjectPerms{Money: true}},
@@ -53,7 +55,7 @@ func newMoneyEnv(t *testing.T) *moneyEnv {
 	m.resident = m.live("+380500000021", "Iryna", 1)
 	m.flatmate = m.live("+380500000022", "Taras", 1)
 	m.two = m.live("+380500000023", "Oksana", 2)
-	m.outsider = p.mkUser("+380500000031", func(u *domain.User) { u.FirstName = "Out" }) // a resident of no premise
+	m.outsider = p.mkResident("+380500000031", garage, func(u *domain.User) { u.FirstName = "Out" }) // a resident of no counted premise
 	p.link(m.work, "9012")
 	p.link(m.resident, "9021")
 	return m
@@ -63,7 +65,7 @@ func (m *moneyEnv) live(phone, first string, flats ...int) domain.User {
 	m.t.Helper()
 	u := m.mkUser(phone, func(u *domain.User) { u.FirstName = first })
 	for _, n := range flats {
-		m.must(m.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, PremiseID: m.apt(m.house, n), StatusID: m.owner.ID}))
+		u = m.withResidency(u, m.apt(m.house, n))
 	}
 	return u
 }
@@ -282,7 +284,7 @@ func TestContributionPermissions(t *testing.T) {
 	m := newMoneyEnv(t)
 	flat2 := m.apt(m.house, 2)
 	other := m.create("Barrier")
-	otherLead := m.mkUser("+380500000051")
+	otherLead := m.mkResident("+380500000051", m.apt(m.house, 5))
 	m.team(other.ID, domain.TeamMember{UserID: otherLead.ID, Perms: domain.ProjectPerms{Money: true, Work: true, Manage: true}})
 	pending, err := m.submit(m.two, 700)
 	m.must(err)
@@ -611,8 +613,7 @@ func TestContributionQueue(t *testing.T) {
 		t.Errorf("admin panel queue with the admin as the Money member = %v", got)
 	}
 	// A Money member confirms their own "I contributed" (owner's decision: allowed, audited).
-	both := m.mkUser("+380500000071", func(u *domain.User) { u.FirstName = "Both" })
-	m.must(m.r.Residencies.Create(ctx, &domain.Residency{UserID: both.ID, PremiseID: m.apt(m.house, 7), StatusID: m.owner.ID}))
+	both := m.mkResident("+380500000071", m.apt(m.house, 7), func(u *domain.User) { u.FirstName = "Both" })
 	m.team(m.pr.ID, domain.TeamMember{UserID: both.ID, Perms: domain.ProjectPerms{Money: true}})
 	own, err := m.submit(both, 700)
 	m.must(err)

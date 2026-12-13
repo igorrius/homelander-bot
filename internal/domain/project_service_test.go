@@ -76,10 +76,10 @@ func (p *projEnv) listRows() []map[string]json.RawMessage {
 func TestProjectPermissionMatrix(t *testing.T) {
 	p := newProjEnv(t)
 	pr := p.create("Cameras")
-	money := p.mkUser("+380500000011")
-	work := p.mkUser("+380500000012")
-	lead := p.mkUser("+380500000013")
-	outsider := p.mkUser("+380500000014")
+	money := p.mkResident("+380500000011", p.apt(p.house, 1))
+	work := p.mkResident("+380500000012", p.apt(p.house, 2))
+	lead := p.mkResident("+380500000013", p.apt(p.house, 3))
+	outsider := p.mkResident("+380500000014", p.apt(p.house, 4))
 	helper := p.mkUser("+380500000015", func(u *domain.User) { u.IsResident = false })
 	members := []domain.TeamMember{
 		{UserID: money.ID, Perms: domain.ProjectPerms{Money: true}},
@@ -367,7 +367,7 @@ func TestProjectDeletePublishAndLists(t *testing.T) {
 	if err := p.svc.Publish(ctx, live.ID, p.admin, act(p.admin)); !errors.Is(err, domain.ErrConflict) {
 		t.Errorf("publish twice = %v", err)
 	}
-	resident := p.mkUser("+380500000031")
+	resident := p.mkResident("+380500000031", p.apt(p.house, 1))
 	helper := p.mkUser("+380500000032", func(u *domain.User) { u.IsResident = false })
 	p.team(draft.ID, domain.TeamMember{UserID: helper.ID, Perms: domain.ProjectPerms{Work: true}})
 	list, total, err := p.svc.List(ctx, domain.ProjectTabActive, resident, 20, 0)

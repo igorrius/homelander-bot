@@ -59,7 +59,7 @@ func TestExternalReadAPI(t *testing.T) {
 	e.value("board", domain.VisAdmins, "minutes")
 
 	// A resident makes a personal token; it reads what they see on the site.
-	resident := e.mkUser("+380500000011")
+	resident := e.mkResident("+380500000011", e.apt(e.house, 1))
 	rTok := e.login(resident)
 	r := e.do("POST", "/api/v1/me/tokens", map[string]any{"name": "Home Assistant"}, rTok, "")
 	if r.Code != 201 {
@@ -120,9 +120,12 @@ func TestExternalReadAPI(t *testing.T) {
 	if r := e.ext("/api/v1/ext/data/house.wifi", token, ""); r.Code != 401 {
 		t.Errorf("disabled resident = %d", r.Code)
 	}
-	second := e.mkUser("+380500000013")
+	second := e.mkResident("+380500000013", e.apt(e.house, 2))
 	sTok := e.login(second)
 	r = e.do("POST", "/api/v1/me/tokens", map[string]any{"name": "Phone"}, sTok, "")
+	if r.Code != 201 {
+		t.Fatalf("second create = %d %s", r.Code, r.Body)
+	}
 	tok2, id2 := r.json()["token"].(string), int64(r.json()["item"].(map[string]any)["id"].(float64))
 	if r := e.do("DELETE", "/api/v1/me/tokens/"+itoa(id2), nil, rTok, ""); r.Code != 404 && r.Code != 401 {
 		t.Errorf("someone else's token = %d", r.Code)
@@ -171,8 +174,12 @@ func TestExternalEventsStream(t *testing.T) {
 	if _, err := rt.RunOnce(ctx); err != nil {
 		t.Fatal(err)
 	}
-	rTok := e.login(e.mkUser("+380500000021"))
-	token := e.do("POST", "/api/v1/me/tokens", map[string]any{"name": "HA"}, rTok, "").json()["token"].(string)
+	rTok := e.login(e.mkResident("+380500000021", e.apt(e.house, 1)))
+	created := e.do("POST", "/api/v1/me/tokens", map[string]any{"name": "HA"}, rTok, "")
+	token, ok := created.json()["token"].(string)
+	if created.Code != 201 || !ok {
+		t.Fatalf("create = %d %s", created.Code, created.Body)
+	}
 	if r := e.ext("/api/v1/ext/events?topics=power.debug", token, ""); r.Code != 404 {
 		t.Errorf("a topic between modules = %d", r.Code)
 	}

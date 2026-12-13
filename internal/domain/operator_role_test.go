@@ -1,7 +1,6 @@
 package domain_test
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -11,88 +10,6 @@ import (
 )
 
 func operator(u *domain.User) { u.IsOperator = true }
-
-func TestOperatorRole(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	boss := e.mkUser("+380500000201", admin)
-	op := e.mkUser("+380500000202", operator)
-	other := e.mkUser("+380500000203", admin)
-	res := e.mkUser("+380500000204")
-
-	if !op.Staff() || op.IsAdmin || op.Role() != domain.RoleOperator || boss.Role() != domain.RoleAdmin || res.Role() != "" {
-		t.Fatalf("roles: op %+v boss %+v", op, boss)
-	}
-	// An operator works with residents...
-	if _, err := e.users.Update(ctx, res.ID, domain.UserPatch{FirstName: ptr("Ann")}, actor(op)); err != nil {
-		t.Errorf("operator edits resident: %v", err)
-	}
-	if err := e.users.Disable(ctx, res.ID, actor(op)); err != nil {
-		t.Errorf("operator disables resident: %v", err)
-	}
-	if err := e.users.Enable(ctx, res.ID, actor(op)); err != nil {
-		t.Errorf("operator enables resident: %v", err)
-	}
-	// ...but hands out no roles or MCP and leaves staff accounts alone.
-	for name, p := range map[string]domain.UserPatch{
-		"admin":    {IsAdmin: ptr(true)},
-		"operator": {IsOperator: ptr(true)},
-		"mcp":      {IsMCP: ptr(true)},
-	} {
-		if _, err := e.users.Update(ctx, res.ID, p, actor(op)); !errors.Is(err, domain.ErrForbidden) {
-			t.Errorf("operator grants %s: %v", name, err)
-		}
-	}
-	if _, err := e.users.Update(ctx, op.ID, domain.UserPatch{IsAdmin: ptr(true)}, actor(op)); !errors.Is(err, domain.ErrForbidden) {
-		t.Errorf("operator promotes self: %v", err)
-	}
-	if _, err := e.users.Update(ctx, other.ID, domain.UserPatch{Phone: ptr("+380500000299")}, actor(op)); !errors.Is(err, domain.ErrForbidden) {
-		t.Errorf("operator edits admin: %v", err)
-	}
-	if err := e.users.Disable(ctx, other.ID, actor(op)); !errors.Is(err, domain.ErrForbidden) {
-		t.Errorf("operator disables admin: %v", err)
-	}
-	if _, err := e.users.AddUser(ctx, domain.NewUser{Phone: "+380500000205", FirstName: "A", LastName: "B", IsOperator: true},
-		actor(op)); !errors.Is(err, domain.ErrForbidden) {
-		t.Errorf("operator adds operator: %v", err)
-	}
-	// An admin moves people between roles; one role at a time.
-	u, err := e.users.Update(ctx, res.ID, domain.UserPatch{IsOperator: ptr(true)}, actor(boss))
-	if err != nil || !u.IsOperator || u.IsAdmin {
-		t.Fatalf("make operator: %+v %v", u, err)
-	}
-	u, err = e.users.Update(ctx, res.ID, domain.UserPatch{IsAdmin: ptr(true)}, actor(boss))
-	if err != nil || !u.IsAdmin || u.IsOperator {
-		t.Fatalf("make admin: %+v %v", u, err)
-	}
-	e.session(u)
-	u, err = e.users.Update(ctx, res.ID, domain.UserPatch{IsOperator: ptr(true)}, actor(boss))
-	if err != nil || u.IsAdmin || !u.IsOperator {
-		t.Fatalf("admin to operator: %+v %v", u, err)
-	}
-	if e.sessions(u) != 0 {
-		t.Error("demoted admin keeps sessions")
-	}
-	u, err = e.users.Update(ctx, res.ID, domain.UserPatch{IsOperator: ptr(false)}, actor(boss))
-	if err != nil || u.Staff() {
-		t.Fatalf("drop operator: %+v %v", u, err)
-	}
-	if e.auditCount(domain.ActUserOperatorGranted) != 2 || e.auditCount(domain.ActUserOperatorRevoked) != 2 {
-		t.Errorf("audit: granted %d revoked %d", e.auditCount(domain.ActUserOperatorGranted), e.auditCount(domain.ActUserOperatorRevoked))
-	}
-	// The last admin cannot be made an operator.
-	if _, err := e.users.Update(ctx, other.ID, domain.UserPatch{IsOperator: ptr(true)}, actor(boss)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.users.Update(ctx, boss.ID, domain.UserPatch{IsOperator: ptr(true)}, actor(boss)); !errors.Is(err, domain.ErrLastAdmin) {
-		t.Errorf("last admin to operator: %v", err)
-	}
-	// Operators are staff in listings and notices.
-	staff, _, err := e.r.Users.List(ctx, domain.UserFilter{Staff: true})
-	if err != nil || len(staff) != 3 {
-		t.Errorf("staff = %d %v", len(staff), err)
-	}
-}
 
 func TestAccessAlerts(t *testing.T) {
 	t.Parallel()

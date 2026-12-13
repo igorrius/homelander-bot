@@ -70,7 +70,7 @@ func newProjReport(t *testing.T) *projReport {
 	r.wire, err = s.svc.AddStage(ctx, s.pr.ID, domain.StageInput{Title: ptr("Wiring"), Target: ptr(int64(1300000)), CollectionOpen: &open,
 		Suggest: &equal}, s.lead, act(s.lead))
 	s.must(err)
-	r.work = s.mkUser("+380500000014", func(u *domain.User) { u.FirstName = "Worker" })
+	r.work = s.mkResident("+380500000014", s.garage, func(u *domain.User) { u.FirstName = "Worker" })
 	s.p.team(s.pr.ID, domain.TeamMember{UserID: s.money.ID, Perms: domain.ProjectPerms{Money: true}},
 		domain.TeamMember{UserID: s.lead.ID, Perms: domain.ProjectPerms{Manage: true}},
 		domain.TeamMember{UserID: r.work.ID, Perms: domain.ProjectPerms{Work: true}})
@@ -94,10 +94,12 @@ func newProjReport(t *testing.T) *projReport {
 	// A resident of Е 8 says "I contributed": pending.
 	r.waiting = s.mkUser(secretPhone, func(u *domain.User) { u.FirstName, u.LastName = secretName, "Secretenko" })
 	s.must(s.r.Residencies.Create(ctx, &domain.Residency{UserID: r.waiting.ID, PremiseID: s.apt(r.he, 8), StatusID: s.tenantStatus().ID}))
+	r.waiting = s.get(r.waiting.ID)
 	_, err = s.svc.Submit(ctx, s.pr.ID, domain.ContributionInput{Amount: 30000, Way: domain.PayJar}, r.waiting, act(r.waiting))
 	s.must(err)
 	r.payer = s.mkUser("+380509998866", func(u *domain.User) { u.FirstName = "Payerovych" })
 	s.must(s.r.Residencies.Create(ctx, &domain.Residency{UserID: r.payer.ID, PremiseID: s.apt(s.house, 1), StatusID: s.tenantStatus().ID}))
+	r.payer = s.get(r.payer.ID)
 	_, err = s.svc.AddExpense(ctx, s.pr.ID, domain.ExpenseInput{StageID: r.battery.ID, What: "Battery pack", Amount: 1225000, Day: "2026-11-27"},
 		s.f().admin, act(s.f().admin))
 	s.must(err)

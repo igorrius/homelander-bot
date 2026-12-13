@@ -94,7 +94,7 @@ func TestFeedAdminPublishFlow(t *testing.T) {
 func TestFeedCabinet(t *testing.T) {
 	e, tok := adminEnv(t)
 	img := dataImage(t, e, tok)
-	resident := e.login(e.mkUser("+380500000001", func(u *domain.User) { u.FirstName = "Olena" }))
+	resident := e.login(e.mkResident("+380500000001", e.apt(e.house, 1), func(u *domain.User) { u.FirstName = "Olena" }))
 	var ids []int64
 	for i := range 22 {
 		body := map[string]any{"body": fmt.Sprintf("post %d", i), "imageAssetId": nil, "labelIds": []int64{}}
@@ -157,7 +157,7 @@ func TestFeedCabinet(t *testing.T) {
 
 func TestModuleOffEffects(t *testing.T) {
 	e, tok := adminEnv(t)
-	resident := e.login(e.mkUser("+380500000001"))
+	resident := e.login(e.mkResident("+380500000001", e.apt(e.house, 1)))
 	img := dataImage(t, e, tok)
 	r := e.do("POST", "/api/v1/admin/feed/posts", map[string]any{"body": "hi", "imageAssetId": img}, tok, "")
 	id := int64(r.json()["id"].(float64))

@@ -21,7 +21,7 @@ func (p *propEnv) resident(phone, first, last string, ns ...int) domain.User {
 	for _, n := range ns {
 		p.must(p.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, PremiseID: p.apt(p.house, n), StatusID: p.owner.ID}))
 	}
-	return u
+	return p.get(u.ID) // loaded again: IsResident comes from the residencies
 }
 
 func files(data ...[]byte) []domain.SubmissionFile {

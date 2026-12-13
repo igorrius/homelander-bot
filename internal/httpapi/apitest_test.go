@@ -245,6 +245,19 @@ func (e *apiEnv) mkHouse(name string, from, to int) domain.House {
 	return h
 }
 
+// mkPremise adds one premise to house h.
+func (e *apiEnv) mkPremise(h domain.House, number string, typ domain.PremiseType) int64 {
+	e.t.Helper()
+	p := domain.Premise{HouseID: h.ID, Number: number, Type: typ, SortKey: domain.PremiseSortKey(number), Origin: domain.OriginMigrated}
+	if err := e.r.Premises.Create(ctx, &p); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.api.Stock.Refresh(ctx); err != nil {
+		e.t.Fatal(err)
+	}
+	return p.ID
+}
+
 // apt is the id of premise n of house h.
 func (e *apiEnv) apt(h domain.House, n int) int64 {
 	e.t.Helper()
@@ -317,6 +330,26 @@ func (e *apiEnv) mkUser(phone string, mod ...func(*domain.User)) domain.User {
 		e.t.Fatal(err)
 	}
 	return u
+}
+
+// withResidency gives u a residency (the owner status) in premise and returns u loaded again: a resident is an
+// active person with a residency, and IsResident is derived from it at load.
+func (e *apiEnv) withResidency(u domain.User, premise int64) domain.User {
+	e.t.Helper()
+	if err := e.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, PremiseID: premise, StatusID: e.owner.ID}); err != nil {
+		e.t.Fatal(err)
+	}
+	got, err := e.r.Users.Get(ctx, u.ID)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return got
+}
+
+// mkResident stores a user (as mkUser) who lives in premise.
+func (e *apiEnv) mkResident(phone string, premise int64, mod ...func(*domain.User)) domain.User {
+	e.t.Helper()
+	return e.withResidency(e.mkUser(phone, mod...), premise)
 }
 
 var codeRe = regexp.MustCompile(`\b\d{6}\b`)
