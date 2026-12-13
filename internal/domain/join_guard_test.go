@@ -88,6 +88,16 @@ func TestJoinGuard(t *testing.T) {
 	if len(q.answers) != n+1 || q.answers[n] != "q4 queue" || stopped != 1 {
 		t.Fatalf("applied: answers %v, stopped %d", q.answers, stopped)
 	}
+	// An erased person is a stranger again, though their account is kept a day for the modules (#394).
+	erasedAt := e.clock.Now()
+	erased := e.mkUser("+380500000093", func(u *domain.User) {
+		u.Status, u.Phone, u.ErasedAt = domain.StatusDisabled, "#93", &erasedAt
+	})
+	e.link(erased, "93")
+	if !g.OnJoinQuery(ctx, "telegram", "-100", "93", "q4e") || q.forms[len(q.forms)-1] != "q4e https://house.example.org/register" {
+		t.Fatalf("erased: forms %v", q.forms)
+	}
+	g.Applied(ctx, "q4e")
 	// Or after the wait, when they don't.
 	g.OnJoinQuery(ctx, "telegram", "-100", "778", "q5")
 	fallback()

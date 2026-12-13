@@ -139,6 +139,13 @@ const (
 // Admin and MCP all on.
 func (u User) MCPEnabled() bool { return u.Status == StatusActive && u.IsAdmin && u.IsMCP }
 
+// FreesAccount tells whether the person's messenger account may be taken by someone who registers with it: a
+// rejected applicant's, or an erased person's (#394: the account is kept a day only so that the modules can still
+// find them in groups; the person behind it is a stranger again and registers as new).
+func (u User) FreesAccount() bool {
+	return u.Status == StatusRejected || u.ErasedAt != nil
+}
+
 // MayReapply tells whether the person behind a closed account may apply again themselves: a rejected applicant,
 // or someone who moved out (not blocked, not erased).
 func (u User) MayReapply() bool {

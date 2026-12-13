@@ -99,8 +99,8 @@ func (g *JoinGuard) wantsForm(ctx context.Context, messenger, chatExternalID, us
 	if err != nil || chat.State != ChatAccepted || !chat.JoinForm {
 		return Chat{}, false
 	}
-	// Anyone the community knows in this messenger is not a stranger, whatever their state.
-	_, err = g.R.Channels.GetByExternal(ctx, messenger, userExternalID)
+	// Anyone the community knows in this messenger is not a stranger, whatever their state; an erased person is.
+	_, err = knownAccount(ctx, g.R, messenger, userExternalID)
 	return chat, err != nil
 }
 

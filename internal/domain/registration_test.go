@@ -591,3 +591,44 @@ func TestMovedOutComesBack(t *testing.T) {
 		t.Fatalf("enabled = %+v", got)
 	}
 }
+
+// An erased person registers again as new (#394), also within the day their messenger account is kept for the
+// modules: the bot gives them the form, and the account moves to the new applicant.
+func TestErasedRegistersAgainAsNew(t *testing.T) {
+	t.Parallel()
+	r := newRegEnv(t)
+	tok := tokenOf(t, r.share("2001", "+380500000011"))
+	r.must(r.users.Apply(ctx, r.withToken(tok), public))
+	old, _ := r.r.Users.GetByPhone(ctx, "+380500000011")
+	r.must(r.users.Approve(ctx, old.ID, actor(r.admin)))
+	r.must(r.users.Erase(ctx, old.ID, actor(r.admin)))
+	if ch, err := r.channelOf("2001"); err != nil || ch.UserID != old.ID {
+		t.Fatalf("account of the erased = %+v, %v", ch, err)
+	}
+
+	tok = tokenOf(t, r.share("2001", "+380500000011"))
+	r.must(r.users.Apply(ctx, r.withToken(tok), public))
+	nu, err := r.r.Users.GetByPhone(ctx, "+380500000011")
+	if err != nil || nu.ID == old.ID || nu.Status != domain.StatusPendingApproval || nu.MovedOutAt != nil {
+		t.Fatalf("new applicant = %+v, %v", nu, err)
+	}
+	if ch, err := r.channelOf("2001"); err != nil || ch.UserID != nu.ID {
+		t.Fatalf("account not moved: %+v, %v", ch, err)
+	}
+	if got := r.get(old.ID); got.ErasedAt == nil || got.Phone != domain.ErasedPhone(old.ID) {
+		t.Fatalf("erased account touched: %+v", got)
+	}
+
+	// An erased rejected applicant (#407) too, with another phone this time.
+	tok = tokenOf(t, r.share("2002", "+380500000012"))
+	r.must(r.users.Apply(ctx, r.withToken(tok), public))
+	rej, _ := r.r.Users.GetByPhone(ctx, "+380500000012")
+	r.must(r.users.Reject(ctx, rej.ID, "", actor(r.admin)))
+	r.must(r.users.Erase(ctx, rej.ID, domain.Actor{}))
+	tok = tokenOf(t, r.share("2002", "+380500000013"))
+	r.must(r.users.Apply(ctx, r.withToken(tok), public))
+	nu2, err := r.r.Users.GetByPhone(ctx, "+380500000013")
+	if ch, _ := r.channelOf("2002"); err != nil || ch.UserID != nu2.ID {
+		t.Fatalf("account of the erased rejected not moved: %+v, %v", ch, err)
+	}
+}

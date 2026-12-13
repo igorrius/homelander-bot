@@ -550,7 +550,7 @@ func (s *UserService) PrefillForAccount(ctx context.Context, acct MessengerAccou
 }
 
 // linkFromToken links the account that proved the phone, re-checking the
-// decision order: the account may be free or held by a rejected person, and
+// decision order: the account may be free or held by a rejected or erased person, and
 // the applicant must not have another account of that type.
 func (s *UserService) linkFromToken(ctx context.Context, u User, t RegistrationToken) error {
 	acct := account{typ: t.ChannelType, externalID: t.ExternalID, chatID: t.ChatID, username: t.Username}
@@ -564,7 +564,7 @@ func (s *UserService) linkFromToken(ctx context.Context, u User, t RegistrationT
 		if err != nil {
 			return err
 		}
-		if holder.Status != StatusRejected {
+		if !holder.FreesAccount() {
 			return nil
 		}
 	case !errors.Is(err, ErrNotFound):
