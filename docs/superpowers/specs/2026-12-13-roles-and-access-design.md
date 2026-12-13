@@ -416,8 +416,10 @@ An agent acts with its administrator's rights, narrowed by scopes.
    - `is_resident = 1` without residencies (none expected; owner: no manually added users exist): audit entry
      `migration.resident_without_residency`, nothing else. The person stops counting as a resident, which is what
      the data already says.
-   - `is_resident = 0` with residencies: those residencies are deleted, with audit entry
-     `migration.residency_closed` (user, premise, status), and the status labels are synced on next start.
+   - `is_resident = 0` with residencies: the residencies are **kept** (owner, 2026-12-13: a residency is the fact,
+     and admins could add premises without ticking Resident, themselves included). One audit entry per person,
+     `migration.residency_kept` with `{"premises":[…]}`, lets an admin review them. The person counts as a resident
+     from then on, and the status labels are synced on next start. No residency is ever deleted by the migration.
 6. Drop `users.is_resident`, `users.is_admin`, `users.is_operator`.
    - My call: dropped in the same migration, not kept a release. A kept column is a second source of truth someone
      could read.
