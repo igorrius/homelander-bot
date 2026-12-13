@@ -11,6 +11,7 @@ import { errorText } from '../../lib/errors'
 import { formatDate, formatDateTime, fullName } from '../../lib/format'
 import { roleOf, rolePatch, useIsAdmin, type Role } from '../../lib/roles'
 import { StatusBadge } from './StatusBadge'
+import { RejectApplicationButton } from './RejectApplicationButton'
 import { EraseBlock, MoveOutButton } from './UserLeave'
 
 /** A small copy-to-clipboard icon button. */
@@ -126,9 +127,9 @@ export function UserControls({ card }: { card: UserCard }) {
   const action = useUserAction()
   const busy = patch.isPending || action.isPending
   const saved = () => notifications.show({ message: t('common.saved'), color: 'green' })
-  const run = (a: UserAction) => {
+  const run = (a: UserAction, reason?: string) => {
     patch.reset()
-    action.mutate({ id: user.id, action: a }, { onSuccess: saved })
+    action.mutate({ id: user.id, action: a, reason }, { onSuccess: saved })
   }
   const setFlag = (body: UserPatch) => {
     action.reset()
@@ -181,6 +182,18 @@ export function UserControls({ card }: { card: UserCard }) {
               { at: formatDate(user.movedOutAt, i18n.language) })}
           </Text>
         )}
+        {user.rejectedAt && !user.erasedAt && (user.status === 'rejected' || user.status === 'pending_approval') && (
+          <Text size="xs" c={user.status === 'pending_approval' ? 'red' : 'dimmed'} data-testid="rejected-at">
+            {t(user.status === 'pending_approval' ? 'admin.applications.rejectedBefore' : 'admin.user.rejectedAt',
+              { at: formatDate(user.rejectedAt, i18n.language) })}
+          </Text>
+        )}
+        {user.applicationNote && (
+          <Paper withBorder p="xs" data-testid="application-note">
+            <Text size="xs" c="dimmed" mb={2}>{t('admin.applications.note')}</Text>
+            <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{user.applicationNote}</Text>
+          </Paper>
+        )}
         {locked && (
           <Text size="xs" c="dimmed">
             {t('admin.roles.lockedForOperator')}
@@ -192,9 +205,9 @@ export function UserControls({ card }: { card: UserCard }) {
               <Button color="green" leftSection={<IconCheck size={16} />} loading={busy} onClick={() => run('approve')}>
                 {t('admin.user.approve')}
               </Button>
-              <ConfirmButton color="red" variant="light" disabled={busy} message={t('admin.applications.rejectConfirm', { name: fullName(user) })} onConfirm={() => run('reject')}>
+              <RejectApplicationButton color="red" variant="light" disabled={busy} name={fullName(user)} onReject={(reason) => run('reject', reason)}>
                 {t('admin.user.reject')}
-              </ConfirmButton>
+              </RejectApplicationButton>
             </>
           )}
           {!firstAdmin && (user.status === 'active' || user.status === 'awaiting_activation' || (user.status === 'disabled' && !!user.movedOutAt && !user.erasedAt)) && (

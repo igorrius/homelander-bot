@@ -88,6 +88,10 @@ export interface AdminUser extends Me {
   erasedAt?: string
   /** When an admin marked the person as moved out; on a pending application it means they are coming back. */
   movedOutAt?: string
+  /** The last application was rejected; on a pending application, the person was turned down before. */
+  rejectedAt?: string
+  /** What the person wrote in the form's "additional information". */
+  applicationNote?: string
   /** What the resident list says of a pending application: approved once the phone is proved in the bot, or the list has other premises. */
   listHint?: 'auto' | 'differs'
 }

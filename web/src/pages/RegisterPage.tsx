@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Anchor, Button, Checkbox, Group, Loader, Paper, ScrollArea, Select, Stack, Text, TextInput, Title } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Button, Checkbox, Group, Loader, Paper, ScrollArea, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { IconPlus, IconX } from '@tabler/icons-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +13,9 @@ import { useApiErrors } from '../lib/errors'
 import { useLocalized } from '../lib/localized'
 import { onTelegramEvent, telegramLaunch, telegramPost } from '../lib/telegram'
 import { useOnce } from '../lib/useOnce'
+
+/** How long the optional "additional information" may be, as the server allows. */
+const maxNote = 500
 
 function Done({ botUrl, inTelegram, joining }: { botUrl: string; inTelegram: boolean; joining: boolean }) {
   const { t } = useTranslation()
@@ -157,6 +160,7 @@ export function RegisterPage() {
   const [ownPhone, setOwnPhone] = useState<string | null>(null)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
+  const [note, setNote] = useState('')
   const [rows, setRows] = useState<PremiseRow[]>([{ key: 0, premiseId: null, statusId: null }])
   const [nextKey, setNextKey] = useState(1)
   const setRow = (key: number, patch: Partial<PremiseRow>) =>
@@ -223,6 +227,7 @@ export function RegisterPage() {
       phone: phone.trim(),
       firstName: firstName.trim(),
       lastName: lastName.trim(),
+      ...(note.trim() ? { note: note.trim() } : {}),
       premises: rows.map((r) => ({ premiseId: r.premiseId ?? 0, statusId: Number(r.statusId) })),
       consent,
       ...(needed && terms.data?.documentId ? { consentDocumentId: terms.data.documentId } : {}),
@@ -302,6 +307,8 @@ export function RegisterPage() {
               <Text size="xs" c="dimmed">{t('register.addPremiseHint')}</Text>
             </Stack>
           )}
+          <Textarea label={t('register.note')} description={t('register.noteHint', { max: maxNote })} autosize minRows={2} maxRows={6}
+            maxLength={maxNote} value={note} onChange={(e) => setNote(e.currentTarget.value)} error={fields.note} />
           {needed && terms.data?.html ? (
             <>
               <Text fw={500} size="sm">{t('register.consentTitle')}</Text>

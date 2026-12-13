@@ -54,6 +54,11 @@ type User struct {
 	// MovedOutAt is when an admin marked the person as moved out (#396). While the account stays closed they may
 	// apply again on it, as a rejected applicant may; it is cleared when the account opens again.
 	MovedOutAt *time.Time
+	// RejectedAt is when the person's last application was rejected (#407). It stays while they apply again, so the
+	// admins see they were turned down before, and is cleared when an application of theirs is approved.
+	RejectedAt *time.Time
+	// ApplicationNote is what the person wrote in the form's optional "additional information" field (#407).
+	ApplicationNote string
 }
 
 // Channel is a linked messenger account of a user.

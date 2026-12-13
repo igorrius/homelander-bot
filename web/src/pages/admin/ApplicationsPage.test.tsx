@@ -66,6 +66,24 @@ describe('ApplicationsPage', () => {
     await user.click(screen.getByRole('button', { name: uk.admin.applications.reject }))
     await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/users/5/reject')).toHaveLength(1))
+    expect(callsTo(calls, 'POST /admin/users/5/reject')[0].body).toBeNull()
+  })
+
+  it('rejects with a reason for the person', async () => {
+    const { calls } = mockApi(routes)
+    const { user } = renderApp('/admin/applications')
+    await user.click(await screen.findByRole('button', { name: uk.admin.applications.reject }))
+    await user.type(await screen.findByLabelText(uk.admin.applications.rejectReason), '  Send a document  ')
+    await user.click(screen.getByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/users/5/reject')[0]?.body).toEqual({ reason: 'Send a document' }))
+  })
+
+  it('shows an earlier rejection and the note the person wrote', async () => {
+    const again = adminUser({ status: 'pending_approval', rejectedAt: '2026-12-01T10:00:00Z', applicationNote: 'The flat changed owner' })
+    mockApi({ ...routes, 'GET /admin/users': { body: { items: [again], total: 1 } } })
+    renderApp('/admin/applications')
+    expect(await screen.findByTestId('rejected-before')).toHaveTextContent('Раніше відхилено')
+    expect(screen.getByTestId('application-note')).toHaveTextContent('The flat changed owner')
   })
 
   it('explains in the dialog when the registration link cannot be loaded', async () => {
@@ -92,11 +110,13 @@ describe('ApplicationsPage', () => {
     expect(await screen.findByText('Схвалено заявок: 2.')).toBeInTheDocument()
   })
 
-  it('changes the cap on waiting applications and the hours to send the form', async () => {
+  it('changes the cap on waiting applications, the hours to send the form and the days rejected data is kept', async () => {
     const { calls } = mockApi({
       ...routes,
-      'GET /admin/applications/settings': { body: { pendingCap: 200, minPendingCap: 10, maxPendingCap: 100000, joinFormHours: 1, maxJoinFormHours: 72 } },
-      'PUT /admin/applications/settings': { body: { pendingCap: 1500, minPendingCap: 10, maxPendingCap: 100000, joinFormHours: 2, maxJoinFormHours: 72 } },
+      'GET /admin/applications/settings': { body: { pendingCap: 200, minPendingCap: 10, maxPendingCap: 100000, joinFormHours: 1, maxJoinFormHours: 72,
+        rejectedEraseDays: 30, maxRejectedEraseDays: 365 } },
+      'PUT /admin/applications/settings': { body: { pendingCap: 1500, minPendingCap: 10, maxPendingCap: 100000, joinFormHours: 2, maxJoinFormHours: 72,
+        rejectedEraseDays: 0, maxRejectedEraseDays: 365 } },
     })
     const { user } = renderApp('/admin/applications')
     await user.click(await screen.findByRole('button', { name: uk.admin.applications.settings.open }))
@@ -108,8 +128,12 @@ describe('ApplicationsPage', () => {
     expect(hours).toHaveValue('1')
     await user.clear(hours)
     await user.type(hours, '2')
+    const days = screen.getByLabelText(uk.admin.applications.settings.rejectedEraseDays)
+    expect(days).toHaveValue('30')
+    await user.clear(days)
+    await user.type(days, '0')
     await user.click(screen.getByRole('button', { name: uk.common.save }))
-    await waitFor(() => expect(callsTo(calls, 'PUT /admin/applications/settings')[0]?.body).toEqual({ pendingCap: 1500, joinFormHours: 2 }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/applications/settings')[0]?.body).toEqual({ pendingCap: 1500, joinFormHours: 2, rejectedEraseDays: 0 }))
   })
 
   it('shows the empty state', async () => {

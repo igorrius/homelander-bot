@@ -78,8 +78,9 @@ export type UserAction = 'approve' | 'reject' | 'disable' | 'enable' | 'activate
 
 export function useUserAction() {
   const qc = useQueryClient()
-  return useMutation<UserCard, ApiError, { id: number; action: UserAction }>({
-    mutationFn: ({ id, action }) => api<UserCard>(`/admin/users/${id}/${action}`, json('POST')),
+  return useMutation<UserCard, ApiError, { id: number; action: UserAction; /** Why an application is rejected, for the person. */ reason?: string }>({
+    mutationFn: ({ id, action, reason }) =>
+      api<UserCard>(`/admin/users/${id}/${action}`, reason ? json('POST', { reason }) : json('POST')),
     onSuccess: (card) => cardChanged(qc, card),
   })
 }

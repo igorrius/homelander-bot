@@ -193,6 +193,8 @@ func (h handlerCtx) register(w http.ResponseWriter, r *http.Request) {
 		Token             string `json:"token"`
 		// InitData: the form runs as a Telegram Mini App; it stands in for Token.
 		InitData string `json:"initData"`
+		// Note: the optional "additional information" for the admins (#407).
+		Note string `json:"note"`
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
@@ -213,7 +215,7 @@ func (h handlerCtx) register(w http.ResponseWriter, r *http.Request) {
 	}
 	err := h.api.Users.Apply(r.Context(), domain.Application{Phone: in.Phone, FirstName: in.FirstName, LastName: in.LastName,
 		Premises: premises, PremiseID: in.PremiseID, StatusID: in.StatusID, Consent: in.Consent,
-		ConsentDocumentID: in.ConsentDocumentID, AgeConfirmed: in.AgeConfirmed, Locale: in.Locale, Token: in.Token, Account: acct}, h.actor(r))
+		ConsentDocumentID: in.ConsentDocumentID, AgeConfirmed: in.AgeConfirmed, Locale: in.Locale, Token: in.Token, Account: acct, Note: in.Note}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return

@@ -60,6 +60,9 @@ export interface ApplicationSettings {
   /** Hours a stranger shown the form with a group join request has to send it; 0 = never declined. */
   joinFormHours: number
   maxJoinFormHours: number
+  /** Days a rejected applicant's data is kept before the system erases it; 0 = kept for good. */
+  rejectedEraseDays: number
+  maxRejectedEraseDays: number
 }
 
 const keys = {
@@ -110,7 +113,7 @@ export function useApplicationSettings() {
 
 export function useSaveApplicationSettings() {
   const qc = useQueryClient()
-  return useMutation<ApplicationSettings, ApiError, { pendingCap: number; joinFormHours: number }>({
+  return useMutation<ApplicationSettings, ApiError, { pendingCap: number; joinFormHours: number; rejectedEraseDays: number }>({
     mutationFn: (body) => api<ApplicationSettings>('/admin/applications/settings', { method: 'PUT', body: JSON.stringify(body) }),
     onSuccess: (s) => qc.setQueryData(keys.settings, s),
   })
