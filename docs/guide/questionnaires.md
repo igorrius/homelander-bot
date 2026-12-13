@@ -110,7 +110,10 @@ The **Answers** tab of a published advanced poll has two views.
   lowest and highest number, and the first five texts people wrote (**Show all** lists the rest). Phones
   and e-mails are only counted here: they are in the Responses table and the downloads.
 - **Responses**: a row per premise or person, also those who haven't answered, with its state (sent,
-  draft, no answer), a column per phone or e-mail question, who answered and when, 50 rows a page. Filter by state or entrance; a row opens the whole
+  draft, no answer), a column per phone or e-mail question, who answered and when, 50 rows a page. Search by premise number (up to four digits
+  finds that premise only, so 3 doesn't bring 13 or 130), name, phone or e-mail and text answers; filter by
+  state, entrance or the answer to a choice question (pick the question alone to see everyone who answered
+  it). A choice in the Summary is a link that opens the table filtered by it. A row opens the whole
   response with its photos. A response of someone who moved out stays, marked as no longer in the
   audience.
 
