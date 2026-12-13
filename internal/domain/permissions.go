@@ -102,12 +102,17 @@ var PermissionCatalog = []PermissionDef{
 // PermSet is a set of permissions, usually an effective one (granted plus implied).
 type PermSet map[Permission]bool
 
+// implied indexes PermissionCatalog's Implies by key; built once.
+var implied = func() map[Permission][]Permission {
+	m := make(map[Permission][]Permission, len(PermissionCatalog))
+	for _, d := range PermissionCatalog {
+		m[d.Key] = d.Implies
+	}
+	return m
+}()
+
 // EffectivePerms returns the granted permissions closed under Implies. PermAll stays a single sentinel.
 func EffectivePerms(granted []Permission) PermSet {
-	implies := make(map[Permission][]Permission, len(PermissionCatalog))
-	for _, d := range PermissionCatalog {
-		implies[d.Key] = d.Implies
-	}
 	set := PermSet{}
 	queue := append([]Permission(nil), granted...)
 	for len(queue) > 0 {
@@ -117,9 +122,21 @@ func EffectivePerms(granted []Permission) PermSet {
 			continue
 		}
 		set[p] = true
-		queue = append(queue, implies[p]...)
+		queue = append(queue, implied[p]...)
 	}
 	return set
+}
+
+// PermissionsGranting returns the permissions whose grant gives p: p itself, PermAll and every catalog key that
+// implies p. A person's effective set Has(p) exactly when they are granted one of them.
+func PermissionsGranting(p Permission) []Permission {
+	out := []Permission{PermAll, p}
+	for _, d := range PermissionCatalog {
+		if d.Key != p && EffectivePerms([]Permission{d.Key})[p] {
+			out = append(out, d.Key)
+		}
+	}
+	return out
 }
 
 // Has reports whether the set holds p, directly or through the PermAll sentinel.

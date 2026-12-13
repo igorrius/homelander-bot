@@ -83,3 +83,41 @@ func TestAllSentinel(t *testing.T) {
 		t.Error("* must not be expanded")
 	}
 }
+
+func TestImpliesAreCatalogKeys(t *testing.T) {
+	keys := map[Permission]bool{}
+	for _, d := range PermissionCatalog {
+		keys[d.Key] = true
+	}
+	for _, d := range PermissionCatalog {
+		for _, p := range d.Implies {
+			if !keys[p] {
+				t.Errorf("%q implies %q, which is not a catalog key", d.Key, p)
+			}
+		}
+	}
+}
+
+func TestPermissionsGranting(t *testing.T) {
+	// Whatever grants p is exactly what makes EffectivePerms hold it.
+	probe := append([]Permission{PermAll, "module:x.y"}, catalogKeys()...)
+	for _, p := range append(catalogKeys(), "module:x.y") {
+		granting := map[Permission]bool{}
+		for _, q := range PermissionsGranting(p) {
+			granting[q] = true
+		}
+		for _, q := range probe {
+			if want := EffectivePerms([]Permission{q}).Has(p); granting[q] != want {
+				t.Errorf("PermissionsGranting(%q) has %q = %v, want %v", p, q, granting[q], want)
+			}
+		}
+	}
+}
+
+func catalogKeys() []Permission {
+	out := make([]Permission, len(PermissionCatalog))
+	for i, d := range PermissionCatalog {
+		out[i] = d.Key
+	}
+	return out
+}

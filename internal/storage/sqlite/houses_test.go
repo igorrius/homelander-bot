@@ -185,18 +185,19 @@ func TestHouseStats(t *testing.T) {
 	c.live(t, mkUser(t, c.users, "+380500000003", "C", "C", set(domain.StatusPendingApproval)), h, 5, owner)
 	c.live(t, mkUser(t, c.users, "+380500000004", "D", "D", set(domain.StatusRejected)), h, 7, owner)
 	c.live(t, mkUser(t, c.users, "+380500000005", "E", "E", set(domain.StatusDisabled)), h, 7, owner)
-	c.live(t, mkUser(t, c.users, "+380500000006", "F", "F", func(u *domain.User) { u.IsResident = false; u.IsAdmin = true }), h, 8, owner)
+	// An administrator with a residency counts like anyone else: the residency is the fact (roles, R7).
+	c.live(t, mkUser(t, c.users, "+380500000006", "F", "F", func(u *domain.User) { u.Roles = []domain.RoleRef{{Key: domain.RoleKeyAdmin}} }), h, 8, owner)
 	c.live(t, mkUser(t, c.users, "+380500000007", "G", "G"), other, 12, owner)
 	got, err := c.houses.Stats(ctx, h.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := domain.HouseStats{
-		People:            3,
-		ByResidencyStatus: map[int64]int{owner.ID: 2, tenant.ID: 1},
-		ByUserStatus:      map[domain.UserStatus]int{domain.StatusActive: 2, domain.StatusPendingApproval: 1},
+		People:            4,
+		ByResidencyStatus: map[int64]int{owner.ID: 3, tenant.ID: 1},
+		ByUserStatus:      map[domain.UserStatus]int{domain.StatusActive: 3, domain.StatusPendingApproval: 1},
 		ByType: map[domain.PremiseType]domain.TypeCount{
-			domain.PremiseApartment: {Total: 10, WithResidents: 2}, domain.PremiseNonresidential: {Total: 1}},
+			domain.PremiseApartment: {Total: 10, WithResidents: 3}, domain.PremiseNonresidential: {Total: 1}},
 		ByEntrance: []domain.EntranceStats{},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -231,12 +232,12 @@ func TestPendingApplications(t *testing.T) {
 	c.live(t, mkUser(t, c.users, "+380500000002", "B", "B", set(domain.StatusPendingApproval)), h, 3, owner)
 	c.live(t, mkUser(t, c.users, "+380500000003", "C", "C"), h, 4, owner)
 	c.live(t, mkUser(t, c.users, "+380500000004", "D", "D", set(domain.StatusRejected)), h, 5, owner)
-	c.live(t, mkUser(t, c.users, "+380500000005", "E", "E", func(u *domain.User) { u.Status, u.IsResident = domain.StatusPendingApproval, false }), h, 6, owner)
+	mkUser(t, c.users, "+380500000005", "E", "E", set(domain.StatusPendingApproval)) // no residency
 	got, err := c.premises.PendingApplications(ctx)
 	if err != nil || len(got) != 1 || got[c.apt(t, h, 3).ID] != 2 {
 		t.Errorf("PendingApplications = %v, %v", got, err)
 	}
-	// A, B and C; D is rejected, E is no resident.
+	// A, B and C; D is rejected, E lives nowhere.
 	if n, err := c.premises.CountedPeople(ctx); err != nil || n != 3 {
 		t.Errorf("CountedPeople = %d, %v", n, err)
 	}

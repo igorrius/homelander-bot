@@ -20,7 +20,7 @@ var _ domain.PremiseRepo = Premises{}
 const premiseSelect = `SELECT p.id, p.house_id, p.floor, p.number, p.type, p.sort_key, p.notes, p.area_total, p.area_living, p.rooms, p.origin,
 	p.rule_id, p.created_by, p.updated_by, p.created_at, p.updated_at,
 	(SELECT count(DISTINCT r.user_id) FROM residencies r JOIN users u ON u.id = r.user_id WHERE r.premise_id = p.id
-		AND u.is_resident = 1 AND u.status IN ('pending_approval', 'awaiting_activation', 'active')),
+		AND u.status IN ('pending_approval', 'awaiting_activation', 'active')),
 	p.entrance_id, e.number, e.name
 	FROM premises p` + premiseEntranceJoin
 
@@ -191,7 +191,7 @@ func (r Premises) List(ctx context.Context, f domain.PremiseFilter) ([]domain.Pr
 	from := ` FROM premises p LEFT JOIN houses h ON h.id = p.house_id` + premiseEntranceJoin + ` WHERE ` + strings.Join(where, " AND ")
 	if f.Occupied != nil {
 		occupied := `EXISTS (SELECT 1 FROM residencies r JOIN users u ON u.id = r.user_id WHERE r.premise_id = p.id
-			AND u.is_resident = 1 AND u.status IN ('pending_approval', 'awaiting_activation', 'active'))`
+			AND u.status IN ('pending_approval', 'awaiting_activation', 'active'))`
 		if !*f.Occupied {
 			occupied = `NOT ` + occupied
 		}
@@ -301,7 +301,7 @@ func (r Premises) InUse(ctx context.Context, ids []int64) (map[int64]bool, error
 // PendingApplications counts, per premise, the residents whose application waits for approval.
 func (r Premises) PendingApplications(ctx context.Context) (map[int64]int, error) {
 	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT r.premise_id, count(DISTINCT r.user_id) FROM residencies r
-		JOIN users u ON u.id = r.user_id WHERE u.is_resident = 1 AND u.status = 'pending_approval' GROUP BY 1`)
+		JOIN users u ON u.id = r.user_id WHERE u.status = 'pending_approval' GROUP BY 1`)
 	if err != nil {
 		return nil, err
 	}
@@ -323,14 +323,14 @@ func (r Premises) CountedPeople(ctx context.Context) (int, error) {
 	var n int
 	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(DISTINCT r.user_id) FROM residencies r JOIN users u ON u.id = r.user_id
 		JOIN premises p ON p.id = r.premise_id LEFT JOIN houses h ON h.id = p.house_id
-		WHERE u.is_resident = 1 AND u.status IN ('pending_approval', 'awaiting_activation', 'active')
+		WHERE u.status IN ('pending_approval', 'awaiting_activation', 'active')
 		AND (p.house_id IS NULL OR h.archived = 0)`).Scan(&n)
 	return n, err
 }
 
 // Residents lists the users registered in a premise.
 func (r Premises) Residents(ctx context.Context, premiseID int64) ([]domain.PremiseResident, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+prefixed("u.", userColumns)+`,
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+userSelect+`,
 		`+residencyColumns+`
 		FROM residencies r JOIN users u ON u.id = r.user_id JOIN premises p ON p.id = r.premise_id`+premiseEntranceJoin+`
 		WHERE r.premise_id = ? ORDER BY u.last_name, u.first_name, u.id`, premiseID)
@@ -348,7 +348,9 @@ func (r Premises) Residents(ctx context.Context, premiseID int64) ([]domain.Prem
 		if err := rows.Scan(append(row.dest(), residencyDest(&pr.Residency, &n)...)...); err != nil {
 			return nil, err
 		}
-		row.finish()
+		if err := row.finish(); err != nil {
+			return nil, err
+		}
 		finishResidency(&pr.Residency, n)
 		out = append(out, pr)
 	}

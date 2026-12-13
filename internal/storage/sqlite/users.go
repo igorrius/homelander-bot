@@ -15,8 +15,12 @@ type Users struct{ DB DB }
 
 var _ domain.UserRepo = Users{}
 
-const userColumns = `id, phone, first_name, last_name, locale, is_resident, is_admin, is_mcp, status, source,
-	approved_by, approved_at, activated_at, created_at, updated_at, is_operator, erase_requested_at, erased_at, moved_out_at, rejected_at, application_note`
+const userColumns = `id, phone, first_name, last_name, locale, is_mcp, status, source,
+	approved_by, approved_at, activated_at, created_at, updated_at, erase_requested_at, erased_at, moved_out_at, rejected_at, application_note`
+
+// userSelect is the select list of a user, the users row aliased u: its columns, then its roles and residency
+// (userAccess).
+var userSelect = prefixed("u.", userColumns) + ",\n\t" + userAccess
 
 func searchText(u *domain.User) string {
 	digits := strings.Map(func(r rune) rune {
@@ -28,35 +32,54 @@ func searchText(u *domain.User) string {
 	return strings.ToLower(u.FirstName + " " + u.LastName + " " + digits)
 }
 
-// Create inserts u and sets its ID and timestamps.
+// Create inserts u with its roles (each found by ID, or by Key when ID is 0; an unknown one is
+// domain.ErrNotFound), sets its ID and timestamps, and loads its roles, permissions and residency back. The
+// deprecated IsAdmin without Roles gives Administrator (removed in roles Task 6).
 func (r Users) Create(ctx context.Context, u *domain.User) error {
-	t := now()
-	u.CreatedAt, u.UpdatedAt = t, t
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO users (phone, first_name, last_name, locale, is_resident,
-		is_admin, is_mcp, status, source, approved_by, approved_at, activated_at, created_at, updated_at, search_text, is_operator,
-		erase_requested_at, erased_at, moved_out_at, rejected_at, application_note)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsResident), boolInt(u.IsAdmin), boolInt(u.IsMCP), u.Status, u.Source,
-		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(t), fmtTime(t), searchText(u),
-		boolInt(u.IsOperator), fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt),
-		fmtTimePtr(u.RejectedAt), u.ApplicationNote)
-	if err != nil {
-		return mapErr(err)
-	}
-	u.ID, err = res.LastInsertId()
-	return err
+	return r.DB.InTx(ctx, func(ctx context.Context) error {
+		t := now()
+		res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO users (phone, first_name, last_name, locale,
+			is_mcp, status, source, approved_by, approved_at, activated_at, created_at, updated_at, search_text,
+			erase_requested_at, erased_at, moved_out_at, rejected_at, application_note)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsMCP), u.Status, u.Source,
+			nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(t), fmtTime(t), searchText(u),
+			fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt),
+			fmtTimePtr(u.RejectedAt), u.ApplicationNote)
+		if err != nil {
+			return mapErr(err)
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		refs := u.Roles
+		if len(refs) == 0 && u.IsAdmin {
+			refs = []domain.RoleRef{{Key: domain.RoleKeyAdmin}}
+		}
+		if err := Roles(r).assignRefs(ctx, id, refs); err != nil {
+			return err
+		}
+		created := *u
+		created.ID, created.CreatedAt, created.UpdatedAt = id, t, t
+		if err := loadAccess(ctx, r.DB.Q(ctx), &created); err != nil {
+			return err
+		}
+		*u = created
+		return nil
+	})
 }
 
-// Update writes every mutable field of u.
+// Update writes every mutable field of u. Roles and residencies are not fields: it never changes them.
 func (r Users) Update(ctx context.Context, u *domain.User) error {
 	u.UpdatedAt = now()
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE users SET phone = ?, first_name = ?, last_name = ?, locale = ?,
-		is_resident = ?, is_admin = ?, is_mcp = ?, status = ?, source = ?, approved_by = ?, approved_at = ?, activated_at = ?,
-		updated_at = ?, search_text = ?, is_operator = ?, erase_requested_at = ?, erased_at = ?, moved_out_at = ?,
+		is_mcp = ?, status = ?, source = ?, approved_by = ?, approved_at = ?, activated_at = ?,
+		updated_at = ?, search_text = ?, erase_requested_at = ?, erased_at = ?, moved_out_at = ?,
 		rejected_at = ?, application_note = ? WHERE id = ?`,
-		u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsResident), boolInt(u.IsAdmin), boolInt(u.IsMCP), u.Status, u.Source,
+		u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsMCP), u.Status, u.Source,
 		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(u.UpdatedAt), searchText(u),
-		boolInt(u.IsOperator), fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt),
+		fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt),
 		fmtTimePtr(u.RejectedAt), u.ApplicationNote, u.ID)
 	if err != nil {
 		return mapErr(err)
@@ -69,11 +92,11 @@ func (r Users) Update(ctx context.Context, u *domain.User) error {
 
 type scanner interface{ Scan(dest ...any) error }
 
-// userRow scans userColumns into a domain.User.
+// userRow scans userSelect into a domain.User.
 type userRow struct {
 	u                     *domain.User
-	resident, admin, mcp  int
-	operator              int
+	mcp                   int
+	access                accessRow
 	approvedBy            sql.NullInt64
 	approvedAt, activated sql.NullString
 	createdAt, updatedAt  string
@@ -83,20 +106,20 @@ type userRow struct {
 
 func (r *userRow) dest() []any {
 	u := r.u
-	return []any{&u.ID, &u.Phone, &u.FirstName, &u.LastName, &u.Locale, &r.resident, &r.admin, &r.mcp, &u.Status, &u.Source,
-		&r.approvedBy, &r.approvedAt, &r.activated, &r.createdAt, &r.updatedAt, &r.operator, &r.eraseAsked, &r.erased, &r.movedOut,
-		&r.rejected, &u.ApplicationNote}
+	return append([]any{&u.ID, &u.Phone, &u.FirstName, &u.LastName, &u.Locale, &r.mcp, &u.Status, &u.Source,
+		&r.approvedBy, &r.approvedAt, &r.activated, &r.createdAt, &r.updatedAt, &r.eraseAsked, &r.erased, &r.movedOut,
+		&r.rejected, &u.ApplicationNote}, r.access.dest()...)
 }
 
-func (r *userRow) finish() {
+func (r *userRow) finish() error {
 	u := r.u
-	u.IsResident, u.IsAdmin, u.IsMCP = r.resident == 1, r.admin == 1, r.mcp == 1
-	u.IsOperator = r.operator == 1
+	u.IsMCP = r.mcp == 1
 	u.ApprovedBy = intPtr(r.approvedBy)
 	u.ApprovedAt, u.ActivatedAt = parseTimePtr(r.approvedAt), parseTimePtr(r.activated)
 	u.CreatedAt, u.UpdatedAt = parseTime(r.createdAt), parseTime(r.updatedAt)
 	u.EraseRequestedAt, u.ErasedAt = parseTimePtr(r.eraseAsked), parseTimePtr(r.erased)
 	u.MovedOutAt, u.RejectedAt = parseTimePtr(r.movedOut), parseTimePtr(r.rejected)
+	return r.access.fill(u)
 }
 
 func scanUser(s scanner) (domain.User, error) {
@@ -105,7 +128,9 @@ func scanUser(s scanner) (domain.User, error) {
 	if err := s.Scan(row.dest()...); err != nil {
 		return domain.User{}, mapErr(err)
 	}
-	row.finish()
+	if err := row.finish(); err != nil {
+		return domain.User{}, err
+	}
 	return u, nil
 }
 
@@ -120,12 +145,12 @@ func prefixed(alias, columns string) string {
 
 // Get returns the user with id, or domain.ErrNotFound.
 func (r Users) Get(ctx context.Context, id int64) (domain.User, error) {
-	return scanUser(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = ?`, id))
+	return scanUser(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+userSelect+` FROM users u WHERE u.id = ?`, id))
 }
 
 // GetByPhone returns the user with an E.164 phone, or domain.ErrNotFound.
 func (r Users) GetByPhone(ctx context.Context, phone string) (domain.User, error) {
-	return scanUser(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE phone = ?`, phone))
+	return scanUser(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+userSelect+` FROM users u WHERE u.phone = ?`, phone))
 }
 
 func likeEscape(s string) string {
@@ -159,20 +184,34 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 		where = append(where, `status = ?`)
 		args = append(args, *f.Status)
 	}
+	if f.RoleKey != "" {
+		where = append(where, holdsRole)
+		args = append(args, f.RoleKey)
+	}
+	if f.HasRole || f.Staff {
+		where = append(where, holdsAnyRole)
+	}
+	if f.Resident != nil {
+		where = append(where, negated(`(status = 'active' AND `+livesSomewhere+`)`, *f.Resident))
+	}
+	if f.Permission != "" {
+		granting := domain.PermissionsGranting(f.Permission)
+		where = append(where, `EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id
+			WHERE ur.user_id = u.id AND rp.permission IN (?`+strings.Repeat(", ?", len(granting)-1)+`))`)
+		for _, p := range granting {
+			args = append(args, p)
+		}
+	}
+	// The deprecated filters (removed in roles Task 6).
 	if f.IsAdmin != nil {
-		where = append(where, `is_admin = ?`)
-		args = append(args, boolInt(*f.IsAdmin))
+		where = append(where, negated(holdsRole, *f.IsAdmin))
+		args = append(args, domain.RoleKeyAdmin)
 	}
-	if f.IsOperator != nil {
-		where = append(where, `is_operator = ?`)
-		args = append(args, boolInt(*f.IsOperator))
-	}
-	if f.Staff {
-		where = append(where, `(is_admin = 1 OR is_operator = 1)`)
+	if f.IsOperator != nil && *f.IsOperator {
+		where = append(where, `0 = 1`)
 	}
 	if f.IsResident != nil {
-		where = append(where, `is_resident = ?`)
-		args = append(args, boolInt(*f.IsResident))
+		where = append(where, negated(livesSomewhere, *f.IsResident))
 	}
 	if f.EraseRequested {
 		where = append(where, `erase_requested_at IS NOT NULL AND erased_at IS NULL`)
@@ -180,7 +219,7 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 	cond := strings.Join(where, " AND ")
 	q := r.DB.Q(ctx)
 	var total int
-	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM users WHERE `+cond, args...).Scan(&total); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM users u WHERE `+cond, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	limit := f.Limit
@@ -191,7 +230,7 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 	if f.NewestFirst {
 		order = `created_at DESC, id DESC`
 	}
-	rows, err := q.QueryContext(ctx, `SELECT `+userColumns+` FROM users WHERE `+cond+
+	rows, err := q.QueryContext(ctx, `SELECT `+userSelect+` FROM users u WHERE `+cond+
 		` ORDER BY `+order+` LIMIT ? OFFSET ?`, append(args, limit, f.Offset)...)
 	if err != nil {
 		return nil, 0, err
@@ -208,11 +247,30 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 	return out, total, rows.Err()
 }
 
-// CountActiveAdmins counts admins whose status is active.
+// CountActiveAdmins counts the active holders of Administrator.
 func (r Users) CountActiveAdmins(ctx context.Context) (int, error) {
 	var n int
-	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM users WHERE is_admin = 1 AND status = 'active'`).Scan(&n)
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM users u WHERE u.status = 'active' AND `+holdsRole,
+		domain.RoleKeyAdmin).Scan(&n)
 	return n, err
+}
+
+// Conditions on the users row aliased u.
+const (
+	// holdsRole: the user holds the role whose key is the one argument.
+	holdsRole = `EXISTS (SELECT 1 FROM user_roles ur JOIN roles ro ON ro.id = ur.role_id WHERE ur.user_id = u.id AND ro.key = ?)`
+	// holdsAnyRole: the user holds a role.
+	holdsAnyRole = `EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id)`
+	// livesSomewhere: the user has a residency.
+	livesSomewhere = `EXISTS (SELECT 1 FROM residencies rs WHERE rs.user_id = u.id)`
+)
+
+// negated returns cond, or NOT cond when yes is false.
+func negated(cond string, yes bool) string {
+	if yes {
+		return cond
+	}
+	return `NOT ` + cond
 }
 
 // CountByStatus counts users in status s.

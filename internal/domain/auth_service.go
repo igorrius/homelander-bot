@@ -342,7 +342,9 @@ func (s *AuthService) bootstrap(ctx context.Context, phone string) (User, error)
 	switch {
 	case err == nil:
 		u.IsAdmin, u.Status, u.Source, u.ActivatedAt = true, StatusActive, SourceBootstrap, &now
-		err = s.R.Users.Update(ctx, &u)
+		if err = s.R.Users.Update(ctx, &u); err == nil {
+			err = setAdminRole(ctx, s.R, u.ID, true, nil)
+		}
 	case errors.Is(err, ErrNotFound):
 		u = User{Phone: phone, IsAdmin: true, Status: StatusActive, Source: SourceBootstrap, ActivatedAt: &now}
 		err = s.R.Users.Create(ctx, &u)

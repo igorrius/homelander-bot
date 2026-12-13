@@ -29,15 +29,28 @@ const (
 
 // User is a person known to the system.
 type User struct {
-	ID         int64
-	Phone      string // E.164
-	FirstName  string
-	LastName   string
-	Locale     string
+	ID        int64
+	Phone     string // E.164
+	FirstName string
+	LastName  string
+	Locale    string
+	// Roles are the roles the person holds, loaded with the user. Create gives them; Update never changes them.
+	Roles []RoleRef
+	// Perms is the effective set of the person's roles (granted plus implied), loaded with the user.
+	Perms PermSet
+	// HasResidency: the person has at least one residency, loaded with the user. Never stored.
+	HasResidency bool
+	// IsResident is HasResidency.
+	//
+	// Deprecated: derived from roles/residencies; removed in roles Task 6.
 	IsResident bool
-	IsAdmin    bool
-	// IsOperator: runs the day-to-day work (residents, penalties, chats, news,
-	// polls) but not the system; never together with IsAdmin. See Staff.
+	// IsAdmin: holds the Administrator role. On Create without Roles, true gives that role.
+	//
+	// Deprecated: derived from roles/residencies; removed in roles Task 6.
+	IsAdmin bool
+	// IsOperator is always false: the operator flag is gone.
+	//
+	// Deprecated: derived from roles/residencies; removed in roles Task 6.
 	IsOperator  bool
 	IsMCP       bool // effective only with IsAdmin on an active user, see MCPEnabled
 	Status      UserStatus
@@ -74,13 +87,32 @@ type Channel struct {
 
 // UserFilter narrows a user listing.
 type UserFilter struct {
-	Query      string
-	HouseID    *int64
-	Status     *UserStatus
-	IsAdmin    *bool
+	Query   string
+	HouseID *int64
+	Status  *UserStatus
+	// RoleKey keeps the holders of the role with this key.
+	RoleKey string
+	// HasRole keeps the holders of any role.
+	HasRole bool
+	// Resident: true keeps the residents (active, with a residency), false everyone else.
+	Resident *bool
+	// Permission keeps the people whose effective permissions hold it (Administrators included).
+	Permission Permission
+	// IsAdmin: true keeps the holders of Administrator, false the others.
+	//
+	// Deprecated: derived from roles/residencies; removed in roles Task 6.
+	IsAdmin *bool
+	// IsOperator: true matches nobody, false everyone.
+	//
+	// Deprecated: derived from roles/residencies; removed in roles Task 6.
 	IsOperator *bool
-	// Staff keeps admins and operators only.
-	Staff      bool
+	// Staff is HasRole.
+	//
+	// Deprecated: derived from roles/residencies; removed in roles Task 6.
+	Staff bool
+	// IsResident: true keeps the people with a residency (any status), false those without.
+	//
+	// Deprecated: derived from roles/residencies; removed in roles Task 6.
 	IsResident *bool
 	// EraseRequested keeps the people who asked to have their data erased and are not erased yet.
 	EraseRequested bool

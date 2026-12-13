@@ -17,6 +17,7 @@ import (
 type Repos struct {
 	Tx            storage.TxRunner
 	Users         UserRepo
+	Roles         RoleRepo
 	Channels      ChannelRepo
 	Houses        HouseRepo
 	Statuses      StatusRepo
@@ -798,6 +799,19 @@ func (s *UserService) AddUser(ctx context.Context, n NewUser, actor Actor) (User
 	return u, err
 }
 
+// setAdminRole gives or takes Administrator. Transitional: the user flags are gone and Users.Update never changes
+// roles, so the IsAdmin patch goes through the roles store (the role service replaces this in roles Task 4).
+func setAdminRole(ctx context.Context, r Repos, userID int64, on bool, by *int64) error {
+	role, err := r.Roles.GetByKey(ctx, RoleKeyAdmin)
+	if err != nil {
+		return err
+	}
+	if on {
+		return r.Roles.Assign(ctx, userID, role.ID, by)
+	}
+	return r.Roles.Unassign(ctx, userID, role.ID)
+}
+
 // isLastActiveAdmin reports whether u is the only active admin.
 func (s *UserService) isLastActiveAdmin(ctx context.Context, u User) (bool, error) {
 	if !u.IsAdmin || u.Status != StatusActive {
@@ -885,6 +899,7 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 			return err
 		}
 		var actions []string
+		adminChanged := false
 		// One role at a time: admin wins unless the patch asks for operator alone
 		// (an admin made an operator).
 		wantAdmin, wantOp := u.IsAdmin, u.IsOperator
@@ -917,7 +932,7 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 			} else {
 				actions = append(actions, ActUserAdminGranted)
 			}
-			u.IsAdmin = wantAdmin
+			u.IsAdmin, adminChanged = wantAdmin, true
 		}
 		if wantOp != u.IsOperator {
 			if wantOp {
@@ -948,6 +963,11 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 		}
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return err
+		}
+		if adminChanged {
+			if err := setAdminRole(ctx, s.R, u.ID, u.IsAdmin, actor.UserID); err != nil {
+				return err
+			}
 		}
 		if endSessions {
 			if err := s.R.Sessions.DeleteByUser(ctx, u.ID); err != nil {
