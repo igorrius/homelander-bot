@@ -123,6 +123,8 @@ func (h handlerCtx) questionnaireResults(w http.ResponseWriter, r *http.Request)
 		h.fail(w, err)
 		return
 	}
+	viewer, _ := CurrentUser(r)
+	res = res.ForViewer(viewer) // phone answers are the respondents' phones
 	rows := make([]qResultRowDTO, 0, len(res.Rows))
 	for _, x := range res.Rows {
 		d := qResultRowDTO{Unit: x.Unit.Key(), HouseName: x.HouseName, Number: x.Number, Type: x.Type, EntranceNumber: x.EntranceNumber,
@@ -170,7 +172,8 @@ func (h handlerCtx) exportQuestionnaire(w http.ResponseWriter, r *http.Request) 
 		lang = h.userLocale(r)
 	}
 	var buf bytes.Buffer
-	if err := h.api.Questionnaires.Export(r.Context(), id, format, lang, time.Local, &buf, h.actor(r)); err != nil {
+	viewer, _ := CurrentUser(r)
+	if err := h.api.Questionnaires.Export(r.Context(), id, format, lang, time.Local, &buf, viewer, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}

@@ -87,9 +87,12 @@ func ids(v []int64) []int64 {
 	return v
 }
 
-func toChat(c domain.ChatView) chatDTO {
+// toChat converts a chat view for viewer: the messenger id of who added the bot is a personal contact, "" without
+// people.contacts.
+func toChat(c domain.ChatView, viewer domain.User) chatDTO {
 	out := chatDTO{ID: c.ID, Messenger: c.Messenger, Kind: c.Kind, Title: c.Title, IsForum: c.IsForum, State: string(c.State),
-		BotStatus: c.BotStatus, CanSend: c.CanSend, CanRestrict: c.CanRestrict, CanDelete: c.CanDelete, Muted: c.Muted, JoinForm: c.JoinForm, AddedBy: addedByDTO{c.AddedByExternalID, c.AddedByUserID},
+		BotStatus: c.BotStatus, CanSend: c.CanSend, CanRestrict: c.CanRestrict, CanDelete: c.CanDelete, Muted: c.Muted, JoinForm: c.JoinForm,
+		AddedBy: addedByDTO{domain.ExternalIDFor(viewer, c.AddedByExternalID), c.AddedByUserID},
 		LeaveAt: c.LeaveAt, LeftAt: c.LeftAt, FirstSeenAt: c.FirstSeenAt, LastSeenAt: c.LastSeenAt,
 		LabelIDs: ids(c.LabelIDs), Topics: []topicDTO{}}
 	for _, t := range c.Topics {
@@ -105,9 +108,10 @@ func (h handlerCtx) listChats(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	viewer, _ := CurrentUser(r)
 	out := make([]chatDTO, 0, len(list))
 	for _, c := range list {
-		out = append(out, toChat(c))
+		out = append(out, toChat(c, viewer))
 	}
 	WriteJSON(w, http.StatusOK, out)
 }

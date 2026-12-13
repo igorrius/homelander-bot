@@ -161,7 +161,12 @@ func (h handlerCtx) setOwnershipFields(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"fields": vals})
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"fields": n.fieldValues(vals)})
 }
 
 type fieldChangeDTO struct {

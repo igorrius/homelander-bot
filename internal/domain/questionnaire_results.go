@@ -481,12 +481,13 @@ func exportAnswer(q QQuestion, a QAnswer, words map[string]string, lang string, 
 }
 
 // Export writes a questionnaire's responses in format (csv, xlsx, or files: a ZIP of the attached photos and
-// PDFs, a folder per premise) and audits it (admins).
-func (s *QuestionnaireService) Export(ctx context.Context, id int64, format, lang string, loc *time.Location, w io.Writer, a Actor) error {
+// PDFs, a folder per premise) and audits it (admins). The answers are as viewer may see them (QResults.ForViewer).
+func (s *QuestionnaireService) Export(ctx context.Context, id int64, format, lang string, loc *time.Location, w io.Writer, viewer User, a Actor) error {
 	res, err := s.Results(ctx, id)
 	if err != nil {
 		return err
 	}
+	res = res.ForViewer(viewer)
 	var rows [][]string
 	var head []string
 	switch format {

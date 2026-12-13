@@ -41,9 +41,11 @@ func (h handlerCtx) listJoinRequests(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	viewer, _ := CurrentUser(r)
 	items := make([]joinRequestDTO, 0, len(list))
 	for _, v := range list {
-		d := joinRequestDTO{ID: v.ID, ChatID: v.ChatID, ChatTitle: v.ChatTitle, Name: v.Name, Username: v.Username,
+		_, username := domain.ContactsFor(viewer, "", v.Username)
+		d := joinRequestDTO{ID: v.ID, ChatID: v.ChatID, ChatTitle: v.ChatTitle, Name: v.Name, Username: username,
 			RequestedAt: v.At, FormShownAt: v.FormShownAt, OpenedAt: v.FormOpenedAt, Stage: string(v.Stage)}
 		if v.User != nil {
 			d.User = &listUserDTO{ID: v.User.ID, FirstName: v.User.FirstName, LastName: v.User.LastName, Status: string(v.User.Status)}

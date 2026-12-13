@@ -165,9 +165,15 @@ func (h handlerCtx) searchPenaltyPeople(w http.ResponseWriter, r *http.Request) 
 		PremiseType domain.PremiseType `json:"premiseType"`
 		ChatIDs     []int64            `json:"chatIds"`
 	}
+	n, err := newNamer(r.Context(), h.api)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
 	out := make([]hitDTO, 0, len(hits))
 	for _, x := range hits {
-		out = append(out, hitDTO{x.Messenger, x.ExternalUserID, x.Name, x.Username, x.UserID, x.House, x.Premise, x.PremiseType, x.ChatIDs})
+		p := n.penaltyPerson(x.Messenger, x.ExternalUserID, x.Name, x.Username, x.UserID)
+		out = append(out, hitDTO{p.Messenger, p.ExternalID, p.Name, p.Username, p.UserID, x.House, x.Premise, x.PremiseType, x.ChatIDs})
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"items": out})
 }

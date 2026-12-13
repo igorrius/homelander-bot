@@ -359,7 +359,7 @@ func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 type channelDTO struct {
 	ID         int64     `json:"id"`
 	Type       string    `json:"type"`
-	ExternalID string    `json:"externalId"` // the messenger's user id; admins only
+	ExternalID string    `json:"externalId"` // the messenger's user id; "" without people.contacts
 	Username   string    `json:"username"`
 	LinkedAt   time.Time `json:"linkedAt"`
 }
@@ -384,7 +384,8 @@ type auditDTO struct {
 func toAudit(ctx context.Context, n *namer, es []domain.AuditEntry) []auditDTO {
 	out := make([]auditDTO, 0, len(es))
 	for _, e := range es {
-		d := auditDTO{ID: e.ID, At: e.At, Action: e.Action, Target: e.Target, ActorUserID: e.ActorUserID, ActorService: e.ActorService, Details: e.Details, IP: e.IP}
+		d := auditDTO{ID: e.ID, At: e.At, Action: e.Action, Target: e.Target, ActorUserID: e.ActorUserID, ActorService: e.ActorService,
+			Details: n.details(e.Details), IP: e.IP}
 		if e.ActorUserID != nil {
 			d.ActorName = n.userName(ctx, *e.ActorUserID)
 		}
@@ -427,7 +428,8 @@ func (h handlerCtx) writeCard(w http.ResponseWriter, r *http.Request, id int64, 
 	}
 	chans := make([]channelDTO, 0, len(card.Channels))
 	for _, c := range card.Channels {
-		chans = append(chans, channelDTO{c.ID, c.Type, c.ExternalID, c.Username, c.LinkedAt})
+		_, username := n.contacts("", c.Username)
+		chans = append(chans, channelDTO{c.ID, c.Type, n.externalID(c.ExternalID), username, c.LinkedAt})
 	}
 	grants := []mcpGrantDTO{}
 	if h.api.MCPAuth != nil {
@@ -654,13 +656,10 @@ func (h handlerCtx) eraseRequests(w http.ResponseWriter, r *http.Request) {
 		Name        string    `json:"name"`
 		RequestedAt time.Time `json:"requestedAt"`
 	}
+	viewer, _ := CurrentUser(r)
 	out := make([]item, 0, len(us))
 	for _, u := range us {
-		name := strings.TrimSpace(u.FirstName + " " + u.LastName)
-		if name == "" {
-			name = u.Phone
-		}
-		out = append(out, item{u.ID, name, *u.EraseRequestedAt})
+		out = append(out, item{u.ID, domain.DisplayName(viewer, u), *u.EraseRequestedAt})
 	}
 	WriteJSON(w, http.StatusOK, out)
 }

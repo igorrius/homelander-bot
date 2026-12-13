@@ -36,6 +36,13 @@ type penaltyPersonDTO struct {
 	UserID     *int64 `json:"userId"`
 }
 
+// penaltyPerson is a punished messenger account as the viewer may see it: its id and username are personal
+// contacts, "" without people.contacts (the name the messenger showed stays).
+func (n *namer) penaltyPerson(messenger, externalID, name, username string, userID *int64) penaltyPersonDTO {
+	_, username = n.contacts("", username)
+	return penaltyPersonDTO{Messenger: messenger, ExternalID: n.externalID(externalID), Name: name, Username: username, UserID: userID}
+}
+
 type penaltyChatDTO struct {
 	ID         int64               `json:"id"`
 	ChatID     int64               `json:"chatId"`
@@ -122,8 +129,7 @@ func (h handlerCtx) toPenalty(r *http.Request, n *namer, v domain.PenaltyView, e
 	n.chatNames(ctx)
 	d := penaltyDTO{ID: v.ID, Kind: v.Kind, State: v.State(), StartsAt: v.StartsAt, EndsAt: v.EndsAt, Note: v.Note,
 		IssuedVia: v.IssuedVia, CreatedAt: v.CreatedAt, Chats: []penaltyChatDTO{}, ConfirmBy: v.ConfirmBy, AnnulledAt: v.AnnulledAt,
-		Person: penaltyPersonDTO{Messenger: v.Messenger, ExternalID: v.ExternalUserID, Name: v.NameSnapshot,
-			Username: v.UsernameSnapshot, UserID: v.UserID}}
+		Person: n.penaltyPerson(v.Messenger, v.ExternalUserID, v.NameSnapshot, v.UsernameSnapshot, v.UserID)}
 	if v.IssuedBy != nil {
 		d.IssuedBy = &userRef{ID: *v.IssuedBy, Name: n.userName(ctx, *v.IssuedBy)}
 	}
@@ -239,9 +245,10 @@ func (h handlerCtx) penaltyPerson(w http.ResponseWriter, r *http.Request) {
 	for _, v := range vs {
 		out = append(out, h.toPenalty(r, n, v, nil))
 	}
+	p := n.penaltyPerson(who.Messenger, who.ExternalUserID, who.Name, who.Username, who.UserID)
 	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "total": total, "person": map[string]any{
-		"messenger": who.Messenger, "externalId": who.ExternalUserID, "name": who.Name, "username": who.Username,
-		"userId": who.UserID, "chats": seen}})
+		"messenger": p.Messenger, "externalId": p.ExternalID, "name": p.Name, "username": p.Username,
+		"userId": p.UserID, "chats": seen}})
 }
 
 func (h handlerCtx) userPenalties(w http.ResponseWriter, r *http.Request) {

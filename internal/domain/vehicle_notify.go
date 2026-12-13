@@ -91,8 +91,22 @@ func (s *VehicleService) premisesText(ctx context.Context, loc string, userID in
 	return strings.Join(parts, "; "), nil
 }
 
-// whoText is a person as a call shows them: "Name, House 1, apt 17".
-func (s *VehicleService) whoText(ctx context.Context, loc string, userID int64, phone bool) (string, error) {
+// showPhone is how a message shows a person's phone to its reader; nil leaves the phone out.
+type showPhone func(phone string) string
+
+// sharedPhone shows the phone as it is: to a caller the owner chose to send it to.
+func sharedPhone(p string) string { return p }
+
+// phoneFor shows phones as reader may see them (ContactsFor): whole with people.contacts, else masked.
+func phoneFor(reader User) showPhone {
+	return func(p string) string {
+		p, _ = ContactsFor(reader, p, "")
+		return p
+	}
+}
+
+// whoText is a person as a call shows them: "Name, House 1, apt 17", and their phone through phone (nil: none).
+func (s *VehicleService) whoText(ctx context.Context, loc string, userID int64, phone showPhone) (string, error) {
 	name := s.personName(ctx, userID)
 	prem, err := s.premisesText(ctx, loc, userID)
 	if err != nil {
@@ -102,16 +116,16 @@ func (s *VehicleService) whoText(ctx context.Context, loc string, userID int64, 
 	if prem != "" {
 		parts = append(parts, prem)
 	}
-	if phone {
+	if phone != nil {
 		if u, err := s.R.Users.Get(ctx, userID); err == nil && u.Phone != "" {
-			parts = append(parts, u.Phone)
+			parts = append(parts, phone(u.Phone))
 		}
 	}
 	return strings.Join(parts, ", "), nil
 }
 
 // callerText names who called: the person with their premises, or the module.
-func (s *VehicleService) callerText(ctx context.Context, loc string, c VehicleCall, phone bool) (string, error) {
+func (s *VehicleService) callerText(ctx context.Context, loc string, c VehicleCall, phone showPhone) (string, error) {
 	if c.CallerID == nil {
 		if c.CallerModule != "" {
 			return s.moduleCaller(ctx, c.CallerModule, loc), nil
@@ -135,7 +149,7 @@ func (s *VehicleService) reasonText(loc string, c VehicleCall) string {
 
 // ownerText is an owner's message about a call, with the state line for that owner.
 func (s *VehicleService) ownerText(ctx context.Context, loc string, c VehicleCall, t CallTarget) (string, error) {
-	who, err := s.callerText(ctx, loc, c, false)
+	who, err := s.callerText(ctx, loc, c, nil)
 	if err != nil {
 		return "", err
 	}
@@ -256,7 +270,7 @@ func (s *VehicleService) tellCaller(ctx context.Context, c VehicleCall, t CallTa
 	case "":
 		key = "caller.expired"
 	case AnswerPhone:
-		who, err := s.whoText(ctx, loc, t.UserID, true)
+		who, err := s.whoText(ctx, loc, t.UserID, sharedPhone)
 		if err != nil {
 			return err
 		}
@@ -304,7 +318,11 @@ func (s *VehicleService) escalate(ctx context.Context, c VehicleCall, why string
 	}
 	for _, id := range people {
 		loc := s.userLoc(ctx, id)
-		text, err := s.escalationText(ctx, loc, c, why, set)
+		reader, err := s.R.Users.Get(ctx, id)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		text, err := s.escalationText(ctx, loc, c, why, set, reader)
 		if err != nil {
 			return err
 		}
@@ -349,14 +367,16 @@ func (s *VehicleService) escalationPeople(ctx context.Context, set VehicleSettin
 	return out, nil
 }
 
-// escalationText is what the admins get: why, the car, the reason, the caller and every owner with phones.
-func (s *VehicleService) escalationText(ctx context.Context, loc string, c VehicleCall, why string, set VehicleSettings) (string, error) {
+// escalationText is what reader (who manages vehicles, or has the escalation label) gets: why, the car, the reason,
+// the caller and every owner with phones, as reader may see them.
+func (s *VehicleService) escalationText(ctx context.Context, loc string, c VehicleCall, why string, set VehicleSettings, reader User) (string, error) {
+	phone := phoneFor(reader)
 	head := map[string]any{"Plate": "<b>" + esc(c.Plate) + "</b>", "Minutes": set.EscalateAfterMinutes}
 	key := "escalate.noAnswer"
 	if why != "" {
 		key = "escalate." + why
 	}
-	who, err := s.callerText(ctx, loc, c, true)
+	who, err := s.callerText(ctx, loc, c, phone)
 	if err != nil {
 		return "", err
 	}
@@ -365,7 +385,7 @@ func (s *VehicleService) escalationText(ctx context.Context, loc string, c Vehic
 		s.t(loc, "escalate.caller", map[string]any{"Who": esc(who)}),
 		s.t(loc, "escalate.owners", nil)}
 	for _, t := range c.Targets {
-		o, err := s.whoText(ctx, loc, t.UserID, true)
+		o, err := s.whoText(ctx, loc, t.UserID, phone)
 		if err != nil {
 			return "", err
 		}

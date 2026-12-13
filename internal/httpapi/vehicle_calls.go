@@ -45,6 +45,15 @@ func toCallPerson(p *domain.CallPerson) *callPersonDTO {
 	return &callPersonDTO{ID: p.ID, Name: p.Name, Premises: p.Premises, Phone: p.Phone}
 }
 
+// staffCallPerson is a person of a call in the staff's log: a phone, were it there, as the viewer may see it.
+func staffCallPerson(p *domain.CallPerson, viewer domain.User) *callPersonDTO {
+	d := toCallPerson(p)
+	if d != nil {
+		d.Phone, _ = domain.ContactsFor(viewer, d.Phone, "")
+	}
+	return d
+}
+
 type callDTO struct {
 	ID        int64     `json:"id"`
 	Plate     string    `json:"plate"`
@@ -203,9 +212,9 @@ func (h handlerCtx) listVehicleCalls(w http.ResponseWriter, r *http.Request) {
 	}
 	out := adminCallPageDTO{Items: make([]adminCallDTO, 0, len(calls)), Total: total}
 	for _, c := range calls {
-		item := adminCallDTO{callDTO: toCall(c.Call), Caller: toCallPerson(c.Caller), Module: c.Module, Owners: make([]adminCallOwner, 0, len(c.Owners))}
+		item := adminCallDTO{callDTO: toCall(c.Call), Caller: staffCallPerson(c.Caller, u), Module: c.Module, Owners: make([]adminCallOwner, 0, len(c.Owners))}
 		for _, p := range c.Owners {
-			item.Owners = append(item.Owners, adminCallOwner{callPersonDTO: *toCallPerson(&p), Answer: c.Answers[p.ID]})
+			item.Owners = append(item.Owners, adminCallOwner{callPersonDTO: *staffCallPerson(&p, u), Answer: c.Answers[p.ID]})
 		}
 		out.Items = append(out.Items, item)
 	}

@@ -69,7 +69,7 @@ func TestQuestionnaireResults(t *testing.T) {
 
 	// CSV: a column per question, answers in words, cells guarded against formulas.
 	var buf bytes.Buffer
-	q.must(q.qs.Export(ctx, x.ID, domain.QExportCSV, "en", time.UTC, &buf, q.a))
+	q.must(q.qs.Export(ctx, x.ID, domain.QExportCSV, "en", time.UTC, &buf, q.admin, q.a))
 	recs, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(buf.String(), "\ufeff"))).ReadAll()
 	q.must(err)
 	head := strings.Join(recs[0], "|")
@@ -92,7 +92,7 @@ func TestQuestionnaireResults(t *testing.T) {
 
 	// XLSX opens as a zip with the sheet.
 	buf.Reset()
-	q.must(q.qs.Export(ctx, x.ID, domain.QExportXLSX, "uk", time.UTC, &buf, q.a))
+	q.must(q.qs.Export(ctx, x.ID, domain.QExportXLSX, "uk", time.UTC, &buf, q.admin, q.a))
 	zr, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
 	q.must(err)
 	var sheet string
@@ -109,7 +109,7 @@ func TestQuestionnaireResults(t *testing.T) {
 
 	// The photos as a zip, a folder per premise.
 	buf.Reset()
-	q.must(q.qs.Export(ctx, x.ID, domain.QExportFiles, "en", time.UTC, &buf, q.a))
+	q.must(q.qs.Export(ctx, x.ID, domain.QExportFiles, "en", time.UTC, &buf, q.admin, q.a))
 	zr, err = zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
 	q.must(err)
 	if len(zr.File) != 1 || !strings.HasSuffix(zr.File[0].Name, "apartment 5/1-window.png") {
