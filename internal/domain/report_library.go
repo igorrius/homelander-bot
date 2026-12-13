@@ -166,10 +166,16 @@ func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error)
 }
 
 // Build is the report of a kind (id: the poll or project; 0 for the community reports) at a level in lang, for a
-// holder of the kind's permission (ReportPermission; ErrForbidden otherwise). A draft or cancelled poll and a draft project have no report (ErrNotFound / ErrConflict /
-// ErrProjectDraft); a module that is off gives ErrModuleOff.
+// holder of the kind's permission (ReportPermission; ErrForbidden otherwise). It fails closed: a kind with no
+// permission of its own has no report here (ErrNotFound), for anyone, before anything else is looked at. A draft or
+// cancelled poll and a draft project have no report (ErrNotFound / ErrConflict / ErrProjectDraft); a module that is
+// off gives ErrModuleOff.
 func (s *ReportLibrary) Build(ctx context.Context, kind ReportKind, id int64, level ReportLevel, lang string, u User) (Report, error) {
-	if _, ok := ReportPermission(kind); ok && !canReport(u, kind) {
+	p, ok := ReportPermission(kind)
+	if !ok {
+		return Report{}, ErrNotFound
+	}
+	if !u.Can(p) {
 		return Report{}, ErrForbidden
 	}
 	if level != ReportOpen && level != ReportClosed {

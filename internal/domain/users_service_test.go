@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -357,6 +358,34 @@ func TestEnableRestoresStatus(t *testing.T) {
 	}
 	if e.get(withCh.ID).Status != domain.StatusActive || e.get(noCh.ID).Status != domain.StatusAwaitingActivation {
 		t.Errorf("statuses %s / %s", e.get(withCh.ID).Status, e.get(noCh.ID).Status)
+	}
+}
+
+// Enabling a blocked resident with a linked messenger makes them an active resident again: the modules hear
+// resident: true.
+func TestEnableTellsModulesResident(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	adm := e.mkUser("+380500000099", admin)
+	u := e.mkResident("+380500000001", e.apt(e.house, 3))
+	e.link(u, "111")
+	if err := e.users.Disable(ctx, u.ID, actor(adm)); err != nil {
+		t.Fatal(err)
+	}
+	var events []map[string]any
+	e.users.Events = func(_ context.Context, topic string, p map[string]any) {
+		if topic == domain.UserActivatedTopic {
+			events = append(events, p)
+		}
+	}
+	if err := e.users.Enable(ctx, u.ID, actor(adm)); err != nil {
+		t.Fatal(err)
+	}
+	if !e.get(u.ID).Resident() {
+		t.Fatalf("user = %+v, want an active resident", e.get(u.ID))
+	}
+	if len(events) != 1 || events[0]["user"] != u.ID || events[0]["resident"] != true {
+		t.Errorf("events = %v", events)
 	}
 }
 

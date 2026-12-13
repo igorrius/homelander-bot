@@ -128,15 +128,21 @@ func (s *AuthService) ActivateChannel(ctx context.Context, typ, externalID, chat
 	}
 	acct := account{typ: typ, externalID: externalID, chatID: chatID, username: username}
 	var out Activation
+	var activated map[string]any // the user.activated payload, read from the store in the transaction
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		out, err = s.activate(ctx, acct, phone)
+		if out, err = s.activate(ctx, acct, phone); err != nil {
+			return err
+		}
+		if out.Result == Activated && !out.AutoApproved && s.Events != nil {
+			activated, err = userActivatedPayload(ctx, s.R.Users, out.User.ID)
+		}
 		return err
 	})
 	if err != nil {
 		return Activation{}, err
 	}
-	if out.Result == Activated && !out.AutoApproved && s.Events != nil {
-		s.Events(ctx, UserActivatedTopic, userActivatedPayload(out.User))
+	if activated != nil {
+		s.Events(ctx, UserActivatedTopic, activated)
 	}
 	if out.Result == Activated && !out.AutoApproved && s.OnActivated != nil {
 		// The account was added by an admin: the person has not agreed to anything yet.

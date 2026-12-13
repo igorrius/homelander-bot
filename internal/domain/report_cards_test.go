@@ -493,4 +493,12 @@ func TestReportCardsByKind(t *testing.T) {
 	if _, err := lib.Build(ctx, domain.ReportRegister, 0, domain.ReportClosed, "en", viewer); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("register built for polls.results.view: %v", err)
 	}
+	// A kind with no permission of its own fails closed, for anyone, before anything else is looked at.
+	for _, u := range []domain.User{viewer, keeper, c.admin} {
+		for _, kind := range []domain.ReportKind{domain.ReportDemo, "unknown"} {
+			if _, err := lib.Build(ctx, kind, 0, "no-such-level", "en", u); !errors.Is(err, domain.ErrNotFound) {
+				t.Errorf("%s built for user %d: %v, want ErrNotFound", kind, u.ID, err)
+			}
+		}
+	}
 }

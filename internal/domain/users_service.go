@@ -219,31 +219,30 @@ type UserService struct {
 	DeclineJoinRequests func(ctx context.Context, userID int64, a Actor)
 }
 
-// userActivated tells the modules, once the transaction is done, that u became an active user the bot can reach.
-func (s *UserService) userActivated(ctx context.Context, u User) {
-	s.coreEvent(ctx, UserActivatedTopic, u)
+// userActivated tells the modules, once the transaction is done, that user id became an active user the bot can
+// reach. Call it after the person's status and residencies are stored: the payload is read from the store.
+func (s *UserService) userActivated(ctx context.Context, id int64) error {
+	return s.coreEvent(ctx, UserActivatedTopic, id)
 }
 
 // premisesChanged tells the modules, once the transaction is done, that an admin changed the premises of user id.
 func (s *UserService) premisesChanged(ctx context.Context, id int64) error {
+	return s.coreEvent(ctx, UserPremisesChangedTopic, id)
+}
+
+// coreEvent hands a core event about user id to the modules once the transaction is done, with the person as
+// stored now.
+func (s *UserService) coreEvent(ctx context.Context, topic string, id int64) error {
 	if s.Events == nil {
 		return nil
 	}
-	u, err := s.R.Users.Get(ctx, id)
+	payload, err := userActivatedPayload(ctx, s.R.Users, id)
 	if err != nil {
 		return err
 	}
-	s.coreEvent(ctx, UserPremisesChangedTopic, u)
-	return nil
-}
-
-// coreEvent hands a core event about u to the modules once the transaction is done.
-func (s *UserService) coreEvent(ctx context.Context, topic string, u User) {
-	if s.Events == nil {
-		return
-	}
-	events, payload := s.Events, userActivatedPayload(u)
+	events := s.Events
 	storage.AfterCommitCtx(ctx, func(ctx context.Context) { events(context.WithoutCancel(ctx), topic, payload) })
+	return nil
 }
 
 const (
@@ -426,6 +425,11 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 				return err
 			}
 			rs, ids = append(rs, r), append(ids, ap.PremiseID)
+		}
+		// u was read or created before its residencies were written: read it again, so what follows (the
+		// auto-approval and the modules' user.activated among it) sees the person as stored.
+		if u, err = s.R.Users.Get(ctx, u.ID); err != nil {
+			return err
 		}
 		if err := s.recordConsent(ctx, u, a, actor); err != nil {
 			return err
@@ -725,7 +729,9 @@ func (s *UserService) decideWithReason(ctx context.Context, u User, actor Actor,
 		if err := s.audit(ctx, actor, ActUserActivated, UserTarget(u.ID), nil); err != nil {
 			return u, err
 		}
-		s.userActivated(ctx, u)
+		if err := s.userActivated(ctx, u.ID); err != nil {
+			return u, err
+		}
 		if len(u.Roles) > 0 { // their role labels hang on active holders only
 			if err := SyncRoleLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
 				return u, err
@@ -1019,10 +1025,14 @@ func (s *UserService) Enable(ctx context.Context, id int64, actor Actor) error {
 		u.Status, u.MovedOutAt = StatusAwaitingActivation, nil
 		if len(chans) > 0 {
 			u.Status = StatusActive
-			s.userActivated(ctx, u)
 		}
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return err
+		}
+		if u.Status == StatusActive {
+			if err := s.userActivated(ctx, u.ID); err != nil {
+				return err
+			}
 		}
 		return s.audit(ctx, actor, ActUserEnabled, UserTarget(id), nil)
 	})

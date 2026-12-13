@@ -405,3 +405,27 @@ func TestVehicleCallAnnounce(t *testing.T) {
 		t.Fatalf("after the answer = %+v", ann)
 	}
 }
+
+// Escalations go to the people who manage vehicles (vehicles.manage), not to every role holder: someone who only
+// publishes the feed is not told.
+func TestEscalationsGoToVehicleManagers(t *testing.T) {
+	c := newCallEnv(t)
+	keeper := c.mkUser("+380500000041", holding(c.mkRole("keeper", domain.PermVehiclesManage).Key))
+	c.link(keeper, "2000041")
+	editor := c.mkUser("+380500000042", holding(c.mkRole("editor", domain.PermFeedPublish).Key))
+	c.link(editor, "2000042")
+	call, err := c.call(domain.CallInput{Plate: "AA1234BB", Reason: "touched"})
+	c.must(err)
+	if _, err := c.svc.Answer(ctx, c.a.ID, call.ID, domain.AnswerCant, actor(c.a)); err != nil {
+		t.Fatal(err)
+	}
+	to := map[int64]bool{}
+	for _, it := range c.sent(callOrigin("vcalle", call.ID)) {
+		if it.UserID != nil {
+			to[*it.UserID] = true
+		}
+	}
+	if !to[keeper.ID] || to[editor.ID] {
+		t.Fatalf("escalation to %v (keeper %d, editor %d)", to, keeper.ID, editor.ID)
+	}
+}

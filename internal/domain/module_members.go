@@ -46,10 +46,15 @@ const UserActivatedTopic = "user.activated"
 // changed or removed (#336), so a module can follow it, say, with a new member tag. Its payload is {user, resident}.
 const UserPremisesChangedTopic = "user.premises_changed"
 
-// userActivatedPayload is what user.activated says about u: who (an id) and whether a resident now (Resident),
-// nothing else.
-func userActivatedPayload(u User) map[string]any {
-	return map[string]any{"user": u.ID, "resident": u.Resident()}
+// userActivatedPayload is what user.activated (and user.premises_changed) says about user id: who (an id) and
+// whether a resident now (Resident), nothing else. It reads the person from the store (in the caller's
+// transaction), never from a struct a caller holds: that one may predate the residencies or status just written.
+func userActivatedPayload(ctx context.Context, users UserRepo, id int64) (map[string]any, error) {
+	u, err := users.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"user": u.ID, "resident": u.Resident()}, nil
 }
 
 // moduleInviteTTL is how long an invite link chat.invite sends works.

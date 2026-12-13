@@ -73,12 +73,13 @@ func TestActivateAwaitingUser(t *testing.T) {
 			events = append(events, p)
 		}
 	}
-	u := a.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
+	// Approved with a premise: once active in the bot they are a resident, and the modules hear so.
+	u := a.mkResident("+380500000001", a.apt(a.house, 3), func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
 	res, got, err := activate(a, "111", "+380500000001")
 	if err != nil || res != domain.Activated || got.ID != u.ID {
 		t.Fatalf("activate = %s %+v %v", res, got, err)
 	}
-	if len(events) != 1 || events[0]["user"] != u.ID || len(events[0]) != 2 {
+	if len(events) != 1 || events[0]["user"] != u.ID || events[0]["resident"] != true || len(events[0]) != 2 {
 		t.Errorf("events = %v", events)
 	}
 	stored := a.get(u.ID)
