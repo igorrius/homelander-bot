@@ -2991,6 +2991,10 @@
   },
   "audit": {
     "action": {
+      "role": {
+        "assigned": "Надано роль",
+        "unassigned": "Знято роль"
+      },
       "user": {
         "applied": "Подав заявку",
         "approved": "Схвалено",

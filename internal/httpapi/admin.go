@@ -473,21 +473,27 @@ func (h handlerCtx) revokeGrant(w http.ResponseWriter, r *http.Request) {
 	h.writeCard(w, r, id, http.StatusOK)
 }
 
+// ignoredRoleFlags are the old role switches of the user forms, still sent by the panel: accepted and not read. A
+// resident is someone with a residency, and roles are given through the role endpoints (roles Task 5).
+type ignoredRoleFlags struct {
+	IsResident *bool `json:"isResident"`
+	IsAdmin    *bool `json:"isAdmin"`
+	IsOperator *bool `json:"isOperator"`
+}
+
 func (h handlerCtx) addUser(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Phone      string `json:"phone"`
-		FirstName  string `json:"firstName"`
-		LastName   string `json:"lastName"`
-		IsResident bool   `json:"isResident"`
-		IsAdmin    bool   `json:"isAdmin"`
-		IsOperator bool   `json:"isOperator"`
+		Phone     string `json:"phone"`
+		FirstName string `json:"firstName"`
+		LastName  string `json:"lastName"`
+		ignoredRoleFlags
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
 		return
 	}
-	u, err := h.api.Users.AddUser(r.Context(), domain.NewUser{Phone: in.Phone, FirstName: in.FirstName, LastName: in.LastName,
-		IsResident: in.IsResident, IsAdmin: in.IsAdmin, IsOperator: in.IsOperator}, h.actor(r))
+	u, err := h.api.Users.AddUser(r.Context(), domain.NewUser{Phone: in.Phone, FirstName: in.FirstName, LastName: in.LastName},
+		h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -511,20 +517,19 @@ func (h handlerCtx) patchUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		FirstName  *string `json:"firstName"`
-		LastName   *string `json:"lastName"`
-		Phone      *string `json:"phone"`
-		Locale     *string `json:"locale"`
-		IsResident *bool   `json:"isResident"`
-		IsAdmin    *bool   `json:"isAdmin"`
-		IsOperator *bool   `json:"isOperator"`
-		IsMCP      *bool   `json:"isMcp"`
+		FirstName *string `json:"firstName"`
+		LastName  *string `json:"lastName"`
+		Phone     *string `json:"phone"`
+		Locale    *string `json:"locale"`
+		IsMCP     *bool   `json:"isMcp"`
+		ignoredRoleFlags
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
 		return
 	}
-	if _, err := h.api.Users.Update(r.Context(), id, domain.UserPatch(in), h.actor(r)); err != nil {
+	p := domain.UserPatch{FirstName: in.FirstName, LastName: in.LastName, Phone: in.Phone, Locale: in.Locale, IsMCP: in.IsMCP}
+	if _, err := h.api.Users.Update(r.Context(), id, p, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}

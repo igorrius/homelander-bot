@@ -45,17 +45,19 @@ type AuditRepo interface {
 
 // Audit action names.
 const (
-	ActUserApplied      = "user.applied"
-	ActUserApproved     = "user.approved"
-	ActUserRejected     = "user.rejected"
-	ActUserCreated      = "user.created"
-	ActUserUpdated      = "user.updated"
-	ActUserDisabled     = "user.disabled"
-	ActUserEnabled      = "user.enabled"
-	ActUserAdminGranted = "user.admin_granted"
-	ActUserAdminRevoked = "user.admin_revoked"
-	ActUserMCPGranted   = "user.mcp_granted"
-	// ActUserOperatorGranted and ActUserOperatorRevoked: the operator role.
+	ActUserApplied  = "user.applied"
+	ActUserApproved = "user.approved"
+	ActUserRejected = "user.rejected"
+	ActUserCreated  = "user.created"
+	ActUserUpdated  = "user.updated"
+	ActUserDisabled = "user.disabled"
+	ActUserEnabled  = "user.enabled"
+	// ActUserAdminGranted, ActUserAdminRevoked, ActUserOperatorGranted, ActUserOperatorRevoked, ActUserResidentSet
+	// and ActUserResidentUnset are no longer written (roles are given with ActRoleAssigned and ActRoleUnassigned, a
+	// resident is someone with a residency); they stay so the older entries of the audit log keep their texts.
+	ActUserAdminGranted    = "user.admin_granted"
+	ActUserAdminRevoked    = "user.admin_revoked"
+	ActUserMCPGranted      = "user.mcp_granted"
 	ActUserOperatorGranted = "user.operator_granted"
 	ActUserOperatorRevoked = "user.operator_revoked"
 	ActUserMCPRevoked      = "user.mcp_revoked"

@@ -9,8 +9,6 @@ import (
 	"github.com/igorrius/homelander-bot/locales"
 )
 
-func operator(u *domain.User) { u.IsOperator = true }
-
 func TestAccessAlerts(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -21,39 +19,48 @@ func TestAccessAlerts(t *testing.T) {
 	en := func(ctxT) string { return "en" }
 	n := &domain.Notifier{R: e.r, Now: e.clock.Now, I18n: tr, DefaultLocale: en}
 	e.users.Alerts = &domain.AccessAlerts{R: e.r, Notifier: n, I18n: tr, DefaultLocale: en}
+	e.roles.Alerts = e.users.Alerts
 	boss := e.mkUser("+380500000211", admin, func(u *domain.User) { u.FirstName, u.LastName = "Boss", "One" })
 	e.link(boss, "211")
 	second := e.mkUser("+380500000212", admin)
 	e.link(second, "212")
-	op := e.mkUser("+380500000213", operator)
-	e.link(op, "213")
+	manager, adminRole := e.mkRole("manager", domain.PermPeopleManage), e.role(domain.RoleKeyAdmin)
+	staff := e.mkUser("+380500000213", holding("manager"))
+	e.link(staff, "213")
 	res := e.mkUser("+380500000214", func(u *domain.User) { u.FirstName, u.LastName = "New", "Person" })
 
-	if _, err := e.users.Update(ctx, res.ID, domain.UserPatch{IsOperator: ptr(true)}, actor(boss)); err != nil {
+	// Another role is quiet: an audit entry only.
+	if err := e.roles.Assign(ctx, res.ID, manager.ID, actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.users.Update(ctx, res.ID, domain.UserPatch{LastName: ptr("Person")}, actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	if texts := e.outboxTexts(); len(texts) != 0 {
+		t.Fatalf("a role or a plain edit alerted: %q", texts)
+	}
+	if err := e.roles.Assign(ctx, res.ID, adminRole.ID, actor(boss)); err != nil {
 		t.Fatal(err)
 	}
 	texts := e.outboxTexts()
-	if len(texts) != 2 { // both admins, not the operator
+	if len(texts) != 2 { // both administrators, not the manager
 		t.Fatalf("alerts = %q", texts)
 	}
-	if !strings.Contains(texts[0], "Boss One") || !strings.Contains(texts[0], "New Person") || !strings.Contains(texts[0], "operator") {
+	if !strings.Contains(texts[0], "Boss One") || !strings.Contains(texts[0], "New Person") || !strings.Contains(texts[0], "admin") {
 		t.Errorf("alert text = %q", texts[0])
-	}
-	if _, err := e.users.Update(ctx, res.ID, domain.UserPatch{FirstName: ptr("Renamed")}, actor(boss)); err != nil {
-		t.Fatal(err)
-	}
-	if got := len(e.outboxTexts()); got != 2 {
-		t.Errorf("a plain edit alerted: %d", got)
-	}
-	if _, err := e.users.Update(ctx, res.ID, domain.UserPatch{IsAdmin: ptr(true)}, actor(boss)); err != nil {
-		t.Fatal(err)
 	}
 	if _, err := e.users.Update(ctx, res.ID, domain.UserPatch{IsMCP: ptr(true)}, actor(boss)); err != nil {
 		t.Fatal(err)
 	}
-	// The new admin has no messenger yet, so still two admins get each: 2 + 2 + 2.
-	if got := len(e.outboxTexts()); got != 6 {
+	// The new administrator has no messenger yet, so still two administrators get each: 2 + 2.
+	if got := len(e.outboxTexts()); got != 4 {
 		t.Errorf("alerts after admin+mcp = %d", got)
+	}
+	if err := e.roles.Unassign(ctx, res.ID, adminRole.ID, actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	if texts := e.outboxTexts(); len(texts) != 6 || !strings.Contains(texts[5], "no longer") {
+		t.Errorf("alerts after admin removed = %q", texts)
 	}
 	sa := &domain.ServiceAccountService{R: e.r, Now: e.clock.Now, Alerts: e.users.Alerts}
 	if _, err := e.data.Create(ctx, textValue("house.notes"), actor(boss)); err != nil {

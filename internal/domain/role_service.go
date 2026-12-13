@@ -1,0 +1,226 @@
+package domain
+
+import (
+	"context"
+	"errors"
+)
+
+// Audit actions of roles given and taken (roles and access, spec §8.4). Details: {"role": key}, and "reason" when
+// the roles went with the account (StripAll).
+const (
+	ActRoleAssigned   = "role.assigned"
+	ActRoleUnassigned = "role.unassigned"
+)
+
+// RoleService gives roles to people and takes them away (roles and access, spec §8). The rules:
+//   - no escalation: the actor holds roles.assign and every permission of the role, and every permission the
+//     person they act on holds (coversTarget);
+//   - Administrator is given and taken only by an Administrator;
+//   - nobody changes their own roles;
+//   - the last active Administrator keeps the role (ErrLastAdmin), and so does the first one (ErrFirstAdmin).
+//
+// The system itself (an actor without a user) may do anything but the last two; a module acting by itself never.
+// It edits no role: Administrator, the system role, is never changed here.
+type RoleService struct {
+	R      Repos
+	Now    Clock
+	Alerts *AccessAlerts
+	// DefaultLocale names the role labels while the site has no default language saved; may be nil.
+	DefaultLocale func(ctx context.Context) string
+}
+
+func (s *RoleService) locale(ctx context.Context) string {
+	if s.DefaultLocale == nil {
+		return ""
+	}
+	return s.DefaultLocale(ctx)
+}
+
+func (s *RoleService) audit(ctx context.Context, a Actor, action string, userID int64, details map[string]any) error {
+	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action,
+		Target: UserTarget(userID), Details: a.AuditDetails(details), IP: a.IP})
+}
+
+// mayChange refuses an actor who may not give or take role from target.
+func (s *RoleService) mayChange(ctx context.Context, a Actor, target User, role Role) error {
+	if a.Service != "" {
+		return ErrForbidden
+	}
+	if a.UserID == nil {
+		return nil
+	}
+	if *a.UserID == target.ID {
+		return ErrForbidden
+	}
+	by, err := actingUser(ctx, s.R, a)
+	if err != nil {
+		return err
+	}
+	if !by.Can(PermRolesAssign) || !by.Perms.Covers(EffectivePerms(role.Permissions)) {
+		return ErrForbidden
+	}
+	if role.Key == RoleKeyAdmin && !by.IsAdministrator() {
+		return ErrForbidden
+	}
+	return coversTarget(by, target)
+}
+
+// load returns the person and the role, both checked to exist.
+func (s *RoleService) load(ctx context.Context, userID, roleID int64) (User, Role, error) {
+	role, err := s.R.Roles.Get(ctx, roleID)
+	if err != nil {
+		return User{}, Role{}, err
+	}
+	u, err := s.R.Users.Get(ctx, userID)
+	return u, role, err
+}
+
+// Assign gives the role to the person. Giving a role they hold changes nothing.
+func (s *RoleService) Assign(ctx context.Context, userID, roleID int64, a Actor) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		u, role, err := s.load(ctx, userID, roleID)
+		if err != nil {
+			return err
+		}
+		if err := s.mayChange(ctx, a, u, role); err != nil {
+			return err
+		}
+		if u.holds(role.Key) {
+			return nil
+		}
+		if err := s.assign(ctx, u, role, a); err != nil {
+			return err
+		}
+		return SyncRoleLabels(ctx, s.R, s.Now, s.locale(ctx), a)
+	})
+}
+
+// assign gives role to u (checked by the caller) with its audit entry and alert.
+func (s *RoleService) assign(ctx context.Context, u User, role Role, a Actor) error {
+	if err := s.R.Roles.Assign(ctx, u.ID, role.ID, a.UserID); err != nil {
+		return err
+	}
+	if err := s.audit(ctx, a, ActRoleAssigned, u.ID, map[string]any{"role": role.Key}); err != nil {
+		return err
+	}
+	if role.Key == RoleKeyAdmin {
+		return s.Alerts.Tell(ctx, AlertAdminGranted, personName(u), a)
+	}
+	return nil
+}
+
+// Unassign takes the role from the person. Taking a role they don't hold changes nothing. Their sessions end, so
+// the narrower rights hold at once; an Administrator also loses their connected agents.
+func (s *RoleService) Unassign(ctx context.Context, userID, roleID int64, a Actor) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		u, role, err := s.load(ctx, userID, roleID)
+		if err != nil {
+			return err
+		}
+		if err := s.mayChange(ctx, a, u, role); err != nil {
+			return err
+		}
+		if !u.holds(role.Key) {
+			return nil
+		}
+		if err := s.keepsAdministrator(ctx, u, role); err != nil {
+			return err
+		}
+		if err := s.unassign(ctx, u, role, a, nil); err != nil {
+			return err
+		}
+		if err := s.R.Sessions.DeleteByUser(ctx, u.ID); err != nil {
+			return err
+		}
+		return SyncRoleLabels(ctx, s.R, s.Now, s.locale(ctx), a)
+	})
+}
+
+// keepsAdministrator refuses to take Administrator from the first administrator or the last active one.
+func (s *RoleService) keepsAdministrator(ctx context.Context, u User, role Role) error {
+	if role.Key != RoleKeyAdmin {
+		return nil
+	}
+	if u.Source == SourceBootstrap {
+		return ErrFirstAdmin
+	}
+	if !u.IsAdministrator() {
+		return nil
+	}
+	n, err := s.R.Users.CountActiveAdmins(ctx)
+	if err != nil {
+		return err
+	}
+	if n <= 1 {
+		return ErrLastAdmin
+	}
+	return nil
+}
+
+// unassign takes role from u (checked by the caller) with its audit entry; for Administrator it also disconnects
+// u's agents and alerts the administrators. details adds to the audit entry.
+func (s *RoleService) unassign(ctx context.Context, u User, role Role, a Actor, details map[string]any) error {
+	if err := s.R.Roles.Unassign(ctx, u.ID, role.ID); err != nil {
+		return err
+	}
+	d := map[string]any{"role": role.Key}
+	for k, v := range details {
+		d[k] = v
+	}
+	if err := s.audit(ctx, a, ActRoleUnassigned, u.ID, d); err != nil {
+		return err
+	}
+	if role.Key != RoleKeyAdmin {
+		return nil
+	}
+	if err := revokeUserGrants(ctx, s.R, s.Now(), u.ID, a, ActRoleUnassigned); err != nil {
+		return err
+	}
+	return s.Alerts.Tell(ctx, AlertAdminRemoved, personName(u), a)
+}
+
+// StripAll takes every role from u, whose account is being closed (disabled or moved out), each with an audit entry
+// carrying reason. It runs inside the caller's transaction, after the caller's checks; it still refuses to take
+// Administrator from the first administrator or the last active one. The caller ends the sessions.
+func (s *RoleService) StripAll(ctx context.Context, u User, a Actor, reason string) error {
+	if len(u.Roles) == 0 {
+		return nil
+	}
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		for _, ref := range u.Roles {
+			role, err := s.R.Roles.Get(ctx, ref.ID)
+			if err != nil {
+				return err
+			}
+			if err := s.keepsAdministrator(ctx, u, role); err != nil {
+				return err
+			}
+			if err := s.unassign(ctx, u, role, a, map[string]any{"reason": reason}); err != nil {
+				return err
+			}
+		}
+		return SyncRoleLabels(ctx, s.R, s.Now, s.locale(ctx), a)
+	})
+}
+
+// actingUser loads the user behind the actor; a missing one is ErrForbidden.
+func actingUser(ctx context.Context, r Repos, a Actor) (User, error) {
+	u, err := r.Users.Get(ctx, *a.UserID)
+	if errors.Is(err, ErrNotFound) {
+		return User{}, ErrForbidden
+	}
+	return u, err
+}
+
+// coversTarget refuses an actor (loaded, the user behind it) who would act on a person with rights the actor does
+// not have: every permission in the target's effective set must be in the actor's (the no-escalation rule applied
+// to acting on people). A target without permissions needs nothing; an actor who is not active has no rights.
+func coversTarget(by, target User) error {
+	if len(target.Perms) == 0 {
+		return nil
+	}
+	if by.Status != StatusActive || !by.Perms.Covers(target.Perms) {
+		return ErrForbidden
+	}
+	return nil
+}

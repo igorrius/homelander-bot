@@ -236,6 +236,11 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return Activation{}, err
 		}
+		if len(u.Roles) > 0 { // their role labels hang on active holders only
+			if err := SyncRoleLabels(ctx, s.R, s.Now, "", Actor{UserID: &u.ID}); err != nil {
+				return Activation{}, err
+			}
+		}
 		return Activation{Result: Activated, User: u}, linkAccount(ctx, s.R, s.Now, u, acct)
 	}
 	return neutral, nil
@@ -341,18 +346,31 @@ func (s *AuthService) bootstrap(ctx context.Context, phone string) (User, error)
 	u, err := s.R.Users.GetByPhone(ctx, phone)
 	switch {
 	case err == nil:
-		u.IsAdmin, u.Status, u.Source, u.ActivatedAt = true, StatusActive, SourceBootstrap, &now
-		if err = s.R.Users.Update(ctx, &u); err == nil {
-			err = setAdminRole(ctx, s.R, u.ID, true, nil)
-		}
+		u.Status, u.Source, u.ActivatedAt = StatusActive, SourceBootstrap, &now
+		err = s.R.Users.Update(ctx, &u)
 	case errors.Is(err, ErrNotFound):
-		u = User{Phone: phone, IsAdmin: true, Status: StatusActive, Source: SourceBootstrap, ActivatedAt: &now}
+		u = User{Phone: phone, Status: StatusActive, Source: SourceBootstrap, ActivatedAt: &now}
 		err = s.R.Users.Create(ctx, &u)
 	}
 	if err != nil {
 		return User{}, err
 	}
-	return u, s.audit(ctx, Actor{UserID: &u.ID}, ActBootstrapAdmin, UserTarget(u.ID), nil)
+	// The system makes the first administrator: no actor to check, so straight through the store.
+	role, err := s.R.Roles.GetByKey(ctx, RoleKeyAdmin)
+	if err != nil {
+		return User{}, err
+	}
+	if err := s.R.Roles.Assign(ctx, u.ID, role.ID, nil); err != nil {
+		return User{}, err
+	}
+	if u, err = s.R.Users.Get(ctx, u.ID); err != nil {
+		return User{}, err
+	}
+	a := Actor{UserID: &u.ID}
+	if err := s.audit(ctx, a, ActBootstrapAdmin, UserTarget(u.ID), nil); err != nil {
+		return User{}, err
+	}
+	return u, SyncRoleLabels(ctx, s.R, s.Now, "", a)
 }
 
 func (s *AuthService) newCode() (string, error) {

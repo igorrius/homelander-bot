@@ -105,8 +105,8 @@ type MoveOutInput struct {
 	OwnershipEnd string
 }
 
-// MoveOut marks a person as moved out: the account is closed (as Disable does), they no longer live anywhere or
-// count as a resident, and, if asked, their ownership records end. Their history stays. The modules hear
+// MoveOut marks a person as moved out: the account is closed (as Disable does) and loses every role, they no longer
+// live anywhere or count as a resident, and, if asked, their ownership records end. Their history stays. The modules hear
 // bus:user.deactivated with reason moved_out.
 func (s *UserService) MoveOut(ctx context.Context, id int64, in MoveOutInput, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -114,7 +114,7 @@ func (s *UserService) MoveOut(ctx context.Context, id int64, in MoveOutInput, ac
 		if err != nil {
 			return err
 		}
-		if err := s.guardStaff(ctx, actor, u); err != nil {
+		if err := s.guardTarget(ctx, actor, u); err != nil {
 			return err
 		}
 		if u.ErasedAt != nil {
@@ -122,6 +122,9 @@ func (s *UserService) MoveOut(ctx context.Context, id int64, in MoveOutInput, ac
 		}
 		was := u
 		if err := s.closeAccount(ctx, &u, actor, ActUserMovedOut); err != nil {
+			return err
+		}
+		if err := s.roleService().StripAll(ctx, was, actor, DeactivatedMovedOut); err != nil {
 			return err
 		}
 		n, err := s.dropResidencies(ctx, id, actor)
@@ -208,7 +211,7 @@ func (s *UserService) DeclineErase(ctx context.Context, id int64, actor Actor) e
 		if err != nil {
 			return err
 		}
-		if err := s.guardStaff(ctx, actor, u); err != nil {
+		if err := s.guardTarget(ctx, actor, u); err != nil {
 			return err
 		}
 		if u.EraseRequestedAt == nil || u.ErasedAt != nil {
@@ -238,15 +241,15 @@ func (s *UserService) DeclineErase(ctx context.Context, id int64, actor Actor) e
 // personal tokens, the values of fields about them, and what each purpose keeps (in the anonymize mode: their
 // contributions stay without them, their scans and cars go). The account stays, empty (#<id>, disabled), so the
 // history keeps adding up; their ownership records stay in the register, no longer linked to the account. The
-// messenger account is kept for ErasedAccountGrace so the modules can still take them out of groups. Admins and
-// operators must lose their role first.
+// messenger account is kept for ErasedAccountGrace so the modules can still take them out of groups. A person who
+// holds a role must lose it first: erasing stays a deliberate two-step.
 func (s *UserService) Erase(ctx context.Context, id int64, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		u, err := s.R.Users.Get(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := s.guardStaff(ctx, actor, u); err != nil {
+		if err := s.guardTarget(ctx, actor, u); err != nil {
 			return err
 		}
 		if u.ErasedAt != nil {
@@ -255,7 +258,7 @@ func (s *UserService) Erase(ctx context.Context, id int64, actor Actor) error {
 		if u.Source == SourceBootstrap {
 			return ErrFirstAdmin
 		}
-		if u.Staff() {
+		if len(u.Roles) > 0 {
 			return &ValidationError{Fields: map[string]string{"role": "staff"}}
 		}
 		was, requested := u, u.EraseRequestedAt != nil
@@ -414,7 +417,7 @@ func (s *UserService) EraseRejected(ctx context.Context) (int, error) {
 	}
 	before, n := s.Now().Add(-keep), 0
 	for _, u := range us {
-		if u.ErasedAt != nil || u.Staff() || u.Source == SourceBootstrap || u.RejectedAt == nil || u.RejectedAt.After(before) {
+		if u.ErasedAt != nil || len(u.Roles) > 0 || u.Source == SourceBootstrap || u.RejectedAt == nil || u.RejectedAt.After(before) {
 			continue
 		}
 		if err := s.Erase(ctx, u.ID, Actor{}); err != nil {

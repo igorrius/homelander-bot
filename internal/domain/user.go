@@ -52,7 +52,7 @@ type User struct {
 	//
 	// Deprecated: derived from roles/residencies; removed in roles Task 6.
 	IsOperator  bool
-	IsMCP       bool // effective only with IsAdmin on an active user, see MCPEnabled
+	IsMCP       bool // effective only for an active Administrator, see MCPEnabled
 	Status      UserStatus
 	Source      UserSource
 	ApprovedBy  *int64
@@ -143,33 +143,68 @@ type ChannelRepo interface {
 	DeleteOfErasedBefore(ctx context.Context, t time.Time) (int, error)
 }
 
-// Staff reports whether the user works in the admin panel: an admin or an operator.
-// Operators reach only the day-to-day sections; the system stays with admins.
-func (u User) Staff() bool { return u.IsAdmin || u.IsOperator }
+// Can reports whether the user may do what p names: active, and p is in the effective set of their roles. An
+// Administrator can do everything; PermStaff is HasRole.
+func (u User) Can(p Permission) bool {
+	if p == PermStaff {
+		return u.HasRole()
+	}
+	return u.Status == StatusActive && u.Perms.Has(p)
+}
 
-// ActiveStaff is Staff for an active user.
-func (u User) ActiveStaff() bool { return u.Status == StatusActive && u.Staff() }
+// Resident reports whether the user is a resident: active, with at least one residency.
+func (u User) Resident() bool { return u.Status == StatusActive && u.HasResidency }
 
-// Role is "admin", "operator" or "" for everyone else.
+// HasRole reports whether the user is active and holds at least one role (the PermStaff pseudo-permission).
+func (u User) HasRole() bool { return u.Status == StatusActive && len(u.Roles) > 0 }
+
+// IsAdministrator reports whether the user is active and holds Administrator.
+func (u User) IsAdministrator() bool { return u.Status == StatusActive && u.holds(RoleKeyAdmin) }
+
+// holds reports whether the user holds the role with key, whatever their status.
+func (u User) holds(key string) bool {
+	for _, r := range u.Roles {
+		if r.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+// Staff reports whether the user holds any role, whatever their status.
+//
+// Deprecated: use HasRole or Can; removed in roles Task 6.
+func (u User) Staff() bool { return len(u.Roles) > 0 }
+
+// ActiveStaff is HasRole.
+//
+// Deprecated: use HasRole; removed in roles Task 6.
+func (u User) ActiveStaff() bool { return u.HasRole() }
+
+// Role is "admin" for a holder of Administrator, "operator" for a holder of any other role, "" for everyone else.
+//
+// Deprecated: read Roles; removed in roles Task 6.
 func (u User) Role() string {
 	switch {
-	case u.IsAdmin:
+	case u.holds(RoleKeyAdmin):
 		return RoleAdmin
-	case u.IsOperator:
+	case len(u.Roles) > 0:
 		return RoleOperator
 	}
 	return ""
 }
 
 // Panel roles.
+//
+// Deprecated: roles are rows now (Role, RoleKeyAdmin); removed in roles Task 6.
 const (
-	RoleAdmin    = "admin"
+	RoleAdmin    = RoleKeyAdmin
 	RoleOperator = "operator"
 )
 
-// MCPEnabled reports whether the user may act through an MCP agent: active,
-// Admin and MCP all on.
-func (u User) MCPEnabled() bool { return u.Status == StatusActive && u.IsAdmin && u.IsMCP }
+// MCPEnabled reports whether the user may act through an MCP agent: the MCP switch is on and they are an active
+// Administrator (agents for other people come later).
+func (u User) MCPEnabled() bool { return u.IsMCP && u.IsAdministrator() }
 
 // FreesAccount tells whether the person's messenger account may be taken by someone who registers with it: a
 // rejected applicant's, or an erased person's (#394: the account is kept a day only so that the modules can still

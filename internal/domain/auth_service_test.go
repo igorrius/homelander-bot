@@ -157,11 +157,15 @@ func TestBootstrapOnlyWithoutAdmins(t *testing.T) {
 	a := newAuthEnv(t)
 	a.auth.BootstrapPhone = "+380500000001"
 	res, u, err := activate(a, "111", "380500000001")
-	if err != nil || res != domain.BootstrapAdmin || !u.IsAdmin || u.IsResident || u.Status != domain.StatusActive || u.Source != domain.SourceBootstrap {
+	if err != nil || res != domain.BootstrapAdmin || !u.IsAdministrator() || !u.Can(domain.PermPeopleErase) || u.Resident() ||
+		u.Status != domain.StatusActive || u.Source != domain.SourceBootstrap {
 		t.Fatalf("bootstrap = %s %+v %v", res, u, err)
 	}
 	if a.auditCount(domain.ActBootstrapAdmin) != 1 {
 		t.Error("no bootstrap audit")
+	}
+	if _, users := a.roleLabel(a.role(domain.RoleKeyAdmin)); len(users) != 1 || users[0] != u.ID {
+		t.Errorf("the Administrator label is on %v", users)
 	}
 	// Once an admin exists the bootstrap phone gets the normal rules.
 	a.auth.BootstrapPhone = "+380500000002"
@@ -176,7 +180,7 @@ func TestBootstrapReusesExistingRow(t *testing.T) {
 	a.auth.BootstrapPhone = "+380500000001"
 	u := a.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
 	res, got, err := activate(a, "111", "+380500000001")
-	if err != nil || res != domain.BootstrapAdmin || got.ID != u.ID || !got.IsAdmin {
+	if err != nil || res != domain.BootstrapAdmin || got.ID != u.ID || !got.IsAdministrator() {
 		t.Errorf("bootstrap over a pending row = %s %+v %v", res, got, err)
 	}
 }

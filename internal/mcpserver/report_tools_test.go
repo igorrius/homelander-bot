@@ -536,7 +536,10 @@ func TestMCPReportAccess(t *testing.T) {
 	// An MCP admin who loses Admin is cut off.
 	s := re.session(re.access)
 	ok(t, s, "report_list", nil)
-	if _, err := re.users.Update(ctx, re.admin.ID, domain.UserPatch{IsAdmin: ptr(false)}, domain.Actor{UserID: &other.ID}); err != nil {
+	adminRole, err := re.r.Roles.GetByKey(ctx, domain.RoleKeyAdmin)
+	re.must(err)
+	roles := &domain.RoleService{R: re.r, Now: time.Now}
+	if err := roles.Unassign(ctx, re.admin.ID, adminRole.ID, domain.Actor{UserID: &other.ID}); err != nil {
 		t.Fatal(err)
 	}
 	if res := post(re.srv.URL, re.access); res.StatusCode != 401 {

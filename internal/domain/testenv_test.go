@@ -28,6 +28,7 @@ type env struct {
 	r       domain.Repos
 	clock   *clock
 	users   *domain.UserService
+	roles   *domain.RoleService
 	catalog *domain.CatalogService
 	data    *domain.DataService
 	pages   *domain.PageService
@@ -42,6 +43,7 @@ func newEnv(t *testing.T) *env {
 	c := &clock{t: time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)}
 	e := &env{t: t, db: db, r: r, clock: c}
 	e.users = &domain.UserService{R: r, Now: c.Now, Limits: ratelimit.New(c.Now), Region: "UA", PendingCap: 200}
+	e.roles = &domain.RoleService{R: r, Now: c.Now}
 	e.catalog = &domain.CatalogService{R: r, Now: c.Now, Locales: []string{"uk", "en"}}
 	e.data = &domain.DataService{R: r, Now: c.Now, Limits: ratelimit.New(c.Now), Locales: []string{"uk", "en"}, Secret: []byte("test-secret")}
 	e.pages = &domain.PageService{R: r, Now: c.Now, Secret: []byte("test-secret")}

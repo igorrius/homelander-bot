@@ -110,6 +110,7 @@ func (a ProjectAccess) Manages(p Project) bool {
 // pass every call through it; Can stays the only check.
 func CabinetUser(u User) User {
 	if u.Staff() {
+		u.Roles, u.Perms = nil, nil
 		u.IsAdmin, u.IsOperator, u.IsResident = false, false, true
 	}
 	return u

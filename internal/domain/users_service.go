@@ -163,24 +163,20 @@ const (
 
 // NewUser is what an admin enters to add a user directly.
 type NewUser struct {
-	Phone      string
-	FirstName  string
-	LastName   string
-	IsResident bool
-	IsAdmin    bool
-	IsOperator bool
+	Phone     string
+	FirstName string
+	LastName  string
+	// RoleIDs are the roles the person gets, under the rules of RoleService.Assign.
+	RoleIDs []int64
 }
 
-// UserPatch changes the fields that are set.
+// UserPatch changes the fields that are set. Roles are not fields: RoleService gives and takes them.
 type UserPatch struct {
-	FirstName  *string
-	LastName   *string
-	Phone      *string
-	Locale     *string
-	IsResident *bool
-	IsAdmin    *bool
-	IsOperator *bool
-	IsMCP      *bool
+	FirstName *string
+	LastName  *string
+	Phone     *string
+	Locale    *string
+	IsMCP     *bool
 }
 
 // UserCard is everything the admin user page shows.
@@ -209,7 +205,7 @@ type UserService struct {
 	I18n          Translator
 	PublicURL     string
 	DefaultLocale func(ctx context.Context) string
-	// Alerts tells admins about new admins, operators and MCP access.
+	// Alerts tells the administrators about Administrator given or taken and MCP access.
 	Alerts *AccessAlerts
 	// Privacy records the applicant's consent; nil records none (tests of other things).
 	Privacy *PrivacyService
@@ -757,7 +753,8 @@ func (s *UserService) Reject(ctx context.Context, id int64, reason string, actor
 	return s.review(ctx, id, actor, false, reason)
 }
 
-// AddUser creates a user directly (admins and other non-residents).
+// AddUser creates a user directly (admins and other non-residents), with the roles n names: each under the rules of
+// RoleService.Assign, and a refused one adds nobody.
 func (s *UserService) AddUser(ctx context.Context, n NewUser, actor Actor) (User, error) {
 	v := validation{}
 	phone, err := NormalizePhone(n.Phone, s.Region)
@@ -765,17 +762,11 @@ func (s *UserService) AddUser(ctx context.Context, n NewUser, actor Actor) (User
 		v.add("phone", "invalid")
 	}
 	u := User{Phone: phone, FirstName: checkName(v, "firstName", n.FirstName), LastName: checkName(v, "lastName", n.LastName),
-		IsResident: n.IsResident, IsAdmin: n.IsAdmin, IsOperator: n.IsOperator && !n.IsAdmin, Status: StatusAwaitingActivation,
-		Source: SourceAdmin}
+		Status: StatusAwaitingActivation, Source: SourceAdmin}
 	if err := v.err(); err != nil {
 		return User{}, err
 	}
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		if u.Staff() {
-			if err := s.requireAdmin(ctx, actor); err != nil {
-				return err
-			}
-		}
 		if _, err := s.R.Users.GetByPhone(ctx, phone); err == nil {
 			return &ValidationError{Fields: map[string]string{"phone": "taken"}}
 		} else if !errors.Is(err, ErrNotFound) {
@@ -784,68 +775,85 @@ func (s *UserService) AddUser(ctx context.Context, n NewUser, actor Actor) (User
 		if err := s.R.Users.Create(ctx, &u); err != nil {
 			return err
 		}
-		if err := s.audit(ctx, actor, ActUserCreated, UserTarget(u.ID), map[string]any{"isAdmin": u.IsAdmin,
-			"isOperator": u.IsOperator, "isResident": n.IsResident}); err != nil {
+		if err := s.audit(ctx, actor, ActUserCreated, UserTarget(u.ID), nil); err != nil {
 			return err
 		}
-		switch {
-		case u.IsAdmin:
-			return s.Alerts.Tell(ctx, AlertAdminGranted, personName(u), actor)
-		case u.IsOperator:
-			return s.Alerts.Tell(ctx, AlertOperatorGranted, personName(u), actor)
+		if len(n.RoleIDs) == 0 {
+			return nil
 		}
-		return nil
+		rs := s.roleService()
+		for _, id := range n.RoleIDs {
+			role, err := s.R.Roles.Get(ctx, id)
+			if errors.Is(err, ErrNotFound) {
+				return &ValidationError{Fields: map[string]string{"roles": "invalid"}}
+			} else if err != nil {
+				return err
+			}
+			if err := rs.mayChange(ctx, actor, u, role); err != nil {
+				return err
+			}
+			if slices.ContainsFunc(u.Roles, func(r RoleRef) bool { return r.ID == role.ID }) {
+				continue
+			}
+			if err := rs.assign(ctx, u, role, actor); err != nil {
+				return err
+			}
+			u.Roles = append(u.Roles, RoleRef{ID: role.ID, Key: role.Key, Name: role.Name, System: role.System})
+		}
+		if err := SyncRoleLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
+			return err
+		}
+		u, err = s.R.Users.Get(ctx, u.ID)
+		return err
 	})
-	return u, err
+	if err != nil {
+		return User{}, err
+	}
+	return u, nil
 }
 
-// setAdminRole gives or takes Administrator. Transitional: the user flags are gone and Users.Update never changes
-// roles, so the IsAdmin patch goes through the roles store (the role service replaces this in roles Task 4).
-func setAdminRole(ctx context.Context, r Repos, userID int64, on bool, by *int64) error {
-	role, err := r.Roles.GetByKey(ctx, RoleKeyAdmin)
-	if err != nil {
-		return err
-	}
-	if on {
-		return r.Roles.Assign(ctx, userID, role.ID, by)
-	}
-	return r.Roles.Unassign(ctx, userID, role.ID)
+// roleService is the role service on the user service's stores, clock and alerts.
+func (s *UserService) roleService() *RoleService {
+	return &RoleService{R: s.R, Now: s.Now, Alerts: s.Alerts, DefaultLocale: s.DefaultLocale}
 }
 
 // isLastActiveAdmin reports whether u is the only active admin.
 func (s *UserService) isLastActiveAdmin(ctx context.Context, u User) (bool, error) {
-	if !u.IsAdmin || u.Status != StatusActive {
+	if !u.IsAdministrator() {
 		return false, nil
 	}
 	n, err := s.R.Users.CountActiveAdmins(ctx)
 	return n <= 1, err
 }
 
-// requireAdmin refuses an actor who is not an active admin: an operator may not
-// hand out roles or MCP access, nor change, block or unlink admins and other
-// operators. The system itself (no user) may.
+// requireAdmin refuses an actor who is not an active Administrator: only they turn MCP access on or off. The system
+// itself (no user) may.
 func (s *UserService) requireAdmin(ctx context.Context, a Actor) error {
 	if a.UserID == nil {
 		return nil
 	}
-	u, err := s.R.Users.Get(ctx, *a.UserID)
-	if errors.Is(err, ErrNotFound) {
-		return ErrForbidden
-	} else if err != nil {
+	u, err := actingUser(ctx, s.R, a)
+	if err != nil {
 		return err
 	}
-	if !u.IsAdmin || u.Status != StatusActive {
+	if !u.IsAdministrator() {
 		return ErrForbidden
 	}
 	return nil
 }
 
-// guardStaff refuses a non-admin actor on an admin's or operator's account.
-func (s *UserService) guardStaff(ctx context.Context, a Actor, target User) error {
-	if !target.Staff() {
+// guardTarget refuses an actor who would edit, block, move out, unlink or erase a person with rights the actor does
+// not have (see coversTarget): a manager can't touch an Administrator or anyone with more rights. The system itself
+// (no user) may.
+func (s *UserService) guardTarget(ctx context.Context, a Actor, target User) error {
+	if a.UserID == nil || len(target.Perms) == 0 {
 		return nil
 	}
-	return s.requireAdmin(ctx, a)
+	by, err := actingUser(ctx, s.R, a)
+	if err != nil {
+		return err
+	}
+	return coversTarget(by, target)
 }
 
 // Update applies a patch. Phone changes need a user without a linked channel.
@@ -856,10 +864,10 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 		if err != nil {
 			return err
 		}
-		if err := s.guardStaff(ctx, actor, u); err != nil {
+		if err := s.guardTarget(ctx, actor, u); err != nil {
 			return err
 		}
-		if p.IsAdmin != nil || p.IsOperator != nil || p.IsMCP != nil {
+		if p.IsMCP != nil {
 			if err := s.requireAdmin(ctx, actor); err != nil {
 				return err
 			}
@@ -899,51 +907,8 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 			return err
 		}
 		var actions []string
-		adminChanged := false
-		// One role at a time: admin wins unless the patch asks for operator alone
-		// (an admin made an operator).
-		wantAdmin, wantOp := u.IsAdmin, u.IsOperator
-		if p.IsAdmin != nil {
-			wantAdmin = *p.IsAdmin
-		}
-		if p.IsOperator != nil {
-			wantOp = *p.IsOperator
-		}
-		if wantAdmin && wantOp {
-			if p.IsOperator != nil && *p.IsOperator && p.IsAdmin == nil {
-				wantAdmin = false
-			} else {
-				wantOp = false
-			}
-		}
-		if wantAdmin != u.IsAdmin {
-			if !wantAdmin {
-				if u.Source == SourceBootstrap {
-					return ErrFirstAdmin
-				}
-				last, err := s.isLastActiveAdmin(ctx, u)
-				if err != nil {
-					return err
-				}
-				if last {
-					return ErrLastAdmin
-				}
-				actions, endSessions = append(actions, ActUserAdminRevoked), true
-			} else {
-				actions = append(actions, ActUserAdminGranted)
-			}
-			u.IsAdmin, adminChanged = wantAdmin, true
-		}
-		if wantOp != u.IsOperator {
-			if wantOp {
-				actions = append(actions, ActUserOperatorGranted)
-			} else {
-				actions, endSessions = append(actions, ActUserOperatorRevoked), true
-			}
-			u.IsOperator = wantOp
-		}
 		if p.IsMCP != nil && *p.IsMCP != u.IsMCP {
-			if *p.IsMCP && !u.IsAdmin {
+			if *p.IsMCP && !u.holds(RoleKeyAdmin) {
 				return &ValidationError{Fields: map[string]string{"isMcp": "invalid"}}
 			}
 			u.IsMCP = *p.IsMCP
@@ -953,33 +918,17 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 				actions = append(actions, ActUserMCPRevoked)
 			}
 		}
-		if p.IsResident != nil && *p.IsResident != u.IsResident {
-			u.IsResident = *p.IsResident
-			if u.IsResident {
-				actions = append(actions, ActUserResidentSet)
-			} else {
-				actions = append(actions, ActUserResidentUnset)
-			}
-		}
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return err
-		}
-		if adminChanged {
-			if err := setAdminRole(ctx, s.R, u.ID, u.IsAdmin, actor.UserID); err != nil {
-				return err
-			}
 		}
 		if endSessions {
 			if err := s.R.Sessions.DeleteByUser(ctx, u.ID); err != nil {
 				return err
 			}
 		}
-		for _, act := range actions {
-			if act == ActUserAdminRevoked || act == ActUserMCPRevoked {
-				if err := revokeUserGrants(ctx, s.R, s.Now(), u.ID, actor, act); err != nil {
-					return err
-				}
-				break
+		if slices.Contains(actions, ActUserMCPRevoked) {
+			if err := revokeUserGrants(ctx, s.R, s.Now(), u.ID, actor, ActUserMCPRevoked); err != nil {
+				return err
 			}
 		}
 		if p.FirstName != nil || p.LastName != nil || p.Phone != nil || p.Locale != nil {
@@ -989,10 +938,8 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 			if err := s.audit(ctx, actor, a, UserTarget(u.ID), nil); err != nil {
 				return err
 			}
-			alert := map[string]string{ActUserAdminGranted: AlertAdminGranted, ActUserOperatorGranted: AlertOperatorGranted,
-				ActUserMCPGranted: AlertMCPGranted}[a]
-			if alert != "" {
-				if err := s.Alerts.Tell(ctx, alert, personName(u), actor); err != nil {
+			if a == ActUserMCPGranted {
+				if err := s.Alerts.Tell(ctx, AlertMCPGranted, personName(u), actor); err != nil {
 					return err
 				}
 			}
@@ -1003,14 +950,15 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 	return out, err
 }
 
-// Disable blocks a user and ends their sessions.
+// Disable blocks a user, ends their sessions and takes every role they hold (audited, so nothing comes back on
+// Enable).
 func (s *UserService) Disable(ctx context.Context, id int64, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		u, err := s.R.Users.Get(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := s.guardStaff(ctx, actor, u); err != nil {
+		if err := s.guardTarget(ctx, actor, u); err != nil {
 			return err
 		}
 		if u.Status == StatusDisabled {
@@ -1028,6 +976,9 @@ func (s *UserService) Disable(ctx context.Context, id int64, actor Actor) error 
 		if err := s.closeAccount(ctx, &u, actor, ActUserDisabled); err != nil {
 			return err
 		}
+		if err := s.roleService().StripAll(ctx, was, actor, DeactivatedDisabled); err != nil {
+			return err
+		}
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return err
 		}
@@ -1039,18 +990,22 @@ func (s *UserService) Disable(ctx context.Context, id int64, actor Actor) error 
 	})
 }
 
-// Enable unblocks a user: active again with a linked channel, else awaiting activation.
+// Enable unblocks a user: active again with a linked channel, else awaiting activation, and without roles. Someone
+// disabled before roles existed may still hold one: it goes now, so it never comes back by surprise.
 func (s *UserService) Enable(ctx context.Context, id int64, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		u, err := s.R.Users.Get(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := s.guardStaff(ctx, actor, u); err != nil {
+		if err := s.guardTarget(ctx, actor, u); err != nil {
 			return err
 		}
 		if u.Status != StatusDisabled || u.ErasedAt != nil {
 			return ErrConflict
+		}
+		if err := s.roleService().StripAll(ctx, u, actor, DeactivatedDisabled); err != nil {
+			return err
 		}
 		chans, err := s.R.Channels.ListByUser(ctx, u.ID)
 		if err != nil {
@@ -1081,7 +1036,7 @@ func (s *UserService) ActivateManually(ctx context.Context, id int64, actor Acto
 		if u.Status != StatusAwaitingActivation {
 			return ErrConflict
 		}
-		if u.Staff() { // an admin or operator who cannot log in must not count as one
+		if len(u.Roles) > 0 { // someone with a role who cannot log in must not count as staff
 			return &ValidationError{Fields: map[string]string{"isAdmin": "needs_messenger"}}
 		}
 		now := s.Now()
@@ -1104,7 +1059,7 @@ func (s *UserService) UnlinkChannel(ctx context.Context, userID, channelID int64
 		if err != nil {
 			return err
 		}
-		if err := s.guardStaff(ctx, actor, u); err != nil {
+		if err := s.guardTarget(ctx, actor, u); err != nil {
 			return err
 		}
 		idx := slices.IndexFunc(chans, func(c Channel) bool { return c.ID == channelID })
@@ -1126,6 +1081,11 @@ func (s *UserService) UnlinkChannel(ctx context.Context, userID, channelID int64
 			u.Status = StatusAwaitingActivation
 			if err := s.R.Users.Update(ctx, &u); err != nil {
 				return err
+			}
+			if len(u.Roles) > 0 { // their role labels hang on active holders only
+				if err := SyncRoleLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
+					return err
+				}
 			}
 		}
 		if err := s.R.Sessions.DeleteByUser(ctx, userID); err != nil {

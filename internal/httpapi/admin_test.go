@@ -118,7 +118,8 @@ func TestAddUserAndCard(t *testing.T) {
 	}
 	card := r.json()
 	u := card["user"].(map[string]any)
-	if u["phone"] != "+380500000005" || u["status"] != "awaiting_activation" || u["isAdmin"] != true {
+	// The old role switch is accepted and not read: roles are given through the role endpoints.
+	if u["phone"] != "+380500000005" || u["status"] != "awaiting_activation" || u["isAdmin"] != false {
 		t.Errorf("user = %v", u)
 	}
 	id := strconv.Itoa(int(u["id"].(float64)))
@@ -135,17 +136,20 @@ func TestAddUserAndCard(t *testing.T) {
 	}
 }
 
-func TestPatchUserFlags(t *testing.T) {
+// TestPatchUserIgnoresRoleFlags: the old role switches are accepted and not read; roles are given through the role
+// endpoints (roles Task 5).
+func TestPatchUserIgnoresRoleFlags(t *testing.T) {
 	e, tok := adminEnv(t)
 	me, _ := e.r.Users.GetByPhone(ctx, "+380500000099")
 	r := e.do("PATCH", "/api/v1/admin/users/"+strconv.FormatInt(me.ID, 10), map[string]any{"isAdmin": false}, tok, "")
-	if r.Code != 409 || r.errCode() != "last_admin" {
-		t.Errorf("revoke last admin = %d %s", r.Code, r.Body)
+	if r.Code != 200 || r.json()["user"].(map[string]any)["isAdmin"] != true {
+		t.Errorf("isAdmin false on self = %d %s", r.Code, r.Body)
 	}
 	other := e.mkUser("+380500000001")
-	r = e.do("PATCH", "/api/v1/admin/users/"+strconv.FormatInt(other.ID, 10), map[string]any{"isAdmin": true, "firstName": "Нове"}, tok, "")
-	if r.Code != 200 || r.json()["user"].(map[string]any)["isAdmin"] != true || r.json()["user"].(map[string]any)["firstName"] != "Нове" {
-		t.Errorf("grant = %d %s", r.Code, r.Body)
+	r = e.do("PATCH", "/api/v1/admin/users/"+strconv.FormatInt(other.ID, 10), map[string]any{"isAdmin": true, "isOperator": true,
+		"isResident": true, "firstName": "Нове"}, tok, "")
+	if r.Code != 200 || r.json()["user"].(map[string]any)["isAdmin"] != false || r.json()["user"].(map[string]any)["firstName"] != "Нове" {
+		t.Errorf("isAdmin true = %d %s", r.Code, r.Body)
 	}
 }
 

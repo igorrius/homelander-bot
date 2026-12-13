@@ -262,6 +262,12 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	if err := syncStatusLabels(ctx); err != nil {
 		return fmt.Errorf("labels by residency status: %w", err)
 	}
+	// Labels by role follow the roles and their holders (also after the roles migration, an upgrade or a restore).
+	if err := repos.Tx.InTx(ctx, func(ctx context.Context) error {
+		return domain.SyncRoleLabels(ctx, repos, now, cfg.DefaultLocale, domain.Actor{})
+	}); err != nil {
+		return fmt.Errorf("labels by role: %w", err)
+	}
 	if err := siteSettings.Refresh(ctx); err != nil {
 		return fmt.Errorf("site settings: %w", err)
 	}

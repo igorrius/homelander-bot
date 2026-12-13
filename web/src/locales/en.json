@@ -2991,6 +2991,10 @@
   },
   "audit": {
     "action": {
+      "role": {
+        "assigned": "Role given",
+        "unassigned": "Role taken away"
+      },
       "user": {
         "applied": "Applied",
         "approved": "Approved",

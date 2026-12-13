@@ -13,7 +13,7 @@ type Labels struct{ DB DB }
 
 var _ domain.LabelRepo = Labels{}
 
-const labelColumns = `id, name, description, created_at, updated_at, residency_status_id`
+const labelColumns = `id, name, description, created_at, updated_at, residency_status_id, role_id`
 
 // labelKey folds a label name for uniqueness (SQLite's lower() only knows ASCII).
 func labelKey(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
@@ -22,22 +22,21 @@ func scanLabel(s scanner) (domain.Label, error) {
 	var (
 		l                domain.Label
 		created, updated string
-		status           sql.NullInt64
+		status, role     sql.NullInt64
 	)
-	if err := s.Scan(&l.ID, &l.Name, &l.Description, &created, &updated, &status); err != nil {
+	if err := s.Scan(&l.ID, &l.Name, &l.Description, &created, &updated, &status, &role); err != nil {
 		return domain.Label{}, mapErr(err)
 	}
-	if status.Valid {
-		l.StatusID = &status.Int64
-	}
+	l.StatusID, l.RoleID = intPtr(status), intPtr(role)
 	l.CreatedAt, l.UpdatedAt = parseTime(created), parseTime(updated)
 	return l, nil
 }
 
 // Create inserts l; ErrConflict when the case-folded name exists.
 func (r Labels) Create(ctx context.Context, l *domain.Label) error {
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO labels (name, name_key, description, created_at, updated_at, residency_status_id)
-		VALUES (?, ?, ?, ?, ?, ?)`, l.Name, labelKey(l.Name), l.Description, fmtTime(l.CreatedAt), fmtTime(l.UpdatedAt), l.StatusID)
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO labels (name, name_key, description, created_at, updated_at,
+		residency_status_id, role_id) VALUES (?, ?, ?, ?, ?, ?, ?)`, l.Name, labelKey(l.Name), l.Description,
+		fmtTime(l.CreatedAt), fmtTime(l.UpdatedAt), l.StatusID, l.RoleID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -45,10 +44,11 @@ func (r Labels) Create(ctx context.Context, l *domain.Label) error {
 	return err
 }
 
-// Update writes name, description, updated_at and the status the label follows.
+// Update writes name, description, updated_at and the status or role the label follows.
 func (r Labels) Update(ctx context.Context, l *domain.Label) error {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE labels SET name = ?, name_key = ?, description = ?, updated_at = ?,
-		residency_status_id = ? WHERE id = ?`, l.Name, labelKey(l.Name), l.Description, fmtTime(l.UpdatedAt), l.StatusID, l.ID)
+		residency_status_id = ?, role_id = ? WHERE id = ?`, l.Name, labelKey(l.Name), l.Description, fmtTime(l.UpdatedAt),
+		l.StatusID, l.RoleID, l.ID)
 	if err != nil {
 		return mapErr(err)
 	}
