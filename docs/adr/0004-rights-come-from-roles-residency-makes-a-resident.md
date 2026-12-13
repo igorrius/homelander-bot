@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-13
 - **Deciders:** Igor Artasevych
-- **Spec:** [Roles and access](../superpowers/specs/2026-12-13-roles-and-access-design.md)
+- **Spec:** [Roles and access](https://github.com/igorrius/homelander-bot/blob/main/docs/superpowers/specs/2026-12-13-roles-and-access-design.md)
 
 ## Context
 
