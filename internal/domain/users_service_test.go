@@ -213,7 +213,7 @@ func TestApproveReject(t *testing.T) {
 	if err := e.users.Approve(ctx, a.ID, actor(adm)); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.users.Reject(ctx, b.ID, actor(adm)); err != nil {
+	if err := e.users.Reject(ctx, b.ID, "", actor(adm)); err != nil {
 		t.Fatal(err)
 	}
 	ga, gb := e.get(a.ID), e.get(b.ID)

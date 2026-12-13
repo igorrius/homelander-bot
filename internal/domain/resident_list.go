@@ -43,6 +43,24 @@ type ApplicationSettings struct {
 	// JoinFormHours is how long someone who asked to join a group and got the registration form has to send it
 	// before the bot declines their request (#391); nil = DefaultJoinFormHours, 0 = never.
 	JoinFormHours *int
+	// RejectedEraseDays is how long a rejected applicant's data is kept before the system erases it, unless they
+	// apply again (#407); nil = DefaultRejectedEraseDays, 0 = never.
+	RejectedEraseDays *int
+}
+
+// How long a rejected applicant's data is kept.
+const (
+	DefaultRejectedEraseDays = 30
+	MaxRejectedEraseDays     = 365
+)
+
+// RejectedKeep is how long a rejected applicant's data is kept; 0: for good.
+func (s ApplicationSettings) RejectedKeep() time.Duration {
+	d := DefaultRejectedEraseDays
+	if s.RejectedEraseDays != nil {
+		d = *s.RejectedEraseDays
+	}
+	return time.Duration(d) * 24 * time.Hour
 }
 
 // The time to send the registration form shown inside a join request.
@@ -265,20 +283,26 @@ func (s *UserService) SaveApplicationSettings(ctx context.Context, in Applicatio
 	if in.PendingCap < MinPendingCap || in.PendingCap > MaxPendingCap {
 		return ApplicationSettings{}, &ValidationError{Fields: map[string]string{"pendingCap": "out_of_range"}}
 	}
+	cur, err := s.R.ResidentList.Settings(ctx)
+	if err != nil {
+		return ApplicationSettings{}, err
+	}
 	if in.JoinFormHours == nil { // not given: kept as it is
-		cur, err := s.R.ResidentList.Settings(ctx)
-		if err != nil {
-			return ApplicationSettings{}, err
-		}
 		in.JoinFormHours = cur.JoinFormHours
 	} else if *in.JoinFormHours < 0 || *in.JoinFormHours > MaxJoinFormHours {
 		return ApplicationSettings{}, &ValidationError{Fields: map[string]string{"joinFormHours": "out_of_range"}}
 	}
-	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+	if in.RejectedEraseDays == nil {
+		in.RejectedEraseDays = cur.RejectedEraseDays
+	} else if *in.RejectedEraseDays < 0 || *in.RejectedEraseDays > MaxRejectedEraseDays {
+		return ApplicationSettings{}, &ValidationError{Fields: map[string]string{"rejectedEraseDays": "out_of_range"}}
+	}
+	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if err := s.R.ResidentList.SaveSettings(ctx, in); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, ActApplicationsSettings, "applications", a.AuditDetails(map[string]any{"pendingCap": in.PendingCap, "joinFormHours": in.JoinFormHours}))
+		return s.audit(ctx, a, ActApplicationsSettings, "applications", a.AuditDetails(map[string]any{"pendingCap": in.PendingCap,
+			"joinFormHours": in.JoinFormHours, "rejectedEraseDays": in.RejectedEraseDays}))
 	})
 	return in, err
 }
@@ -445,7 +469,9 @@ type premiseIndex struct {
 	houses   map[int64]House
 }
 
-func (s *UserService) premiseIndex(ctx context.Context) (*premiseIndex, error) { return newPremiseIndex(ctx, s.R) }
+func (s *UserService) premiseIndex(ctx context.Context) (*premiseIndex, error) {
+	return newPremiseIndex(ctx, s.R)
+}
 
 func newPremiseIndex(ctx context.Context, r Repos) (*premiseIndex, error) {
 	ix := &premiseIndex{byNumber: map[string][]Premise{}, houses: map[int64]House{}}

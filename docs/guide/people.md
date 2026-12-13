@@ -19,6 +19,8 @@ phone in the bot → **Active**
    to pick. Parking places, storage rooms and non-residential premises can be found the same way (see
    [Housing stock](stock.md#registration)). **Add another premise** lists more of them in the same
    application, each with its own **I am**: an apartment, a parking place and a storage room, say.
+   **Additional information** (optional, up to 500 characters) is for anything the admins should
+   know, such as "the flat changed owner recently"; it shows in the application and on the card.
 2. **Approve.** The application appears in **Applications** and on **Overview**, and the label chosen
    in **Notifications** gets a short notice (never the phone number). Open the person to correct the
    details, then **Approve** or **Reject**.
@@ -43,6 +45,23 @@ waiting right now"), which protects you from floods. The limit is 200 by default
 [auto-approve list](#auto-approve) who confirmed their phone in Telegram are let through anyway.
 
 **Approve several at once:** tick applications (or **Select all**) and press **Approve selected**.
+
+### Rejecting an application {#reject}
+
+When you can't confirm who applied, you may simply leave the application waiting. **Reject** asks
+for confirmation and takes an optional **Reason**: the bot sends the person "Your application was
+not approved" with the reason under it, so they know what to do (say, "send a document showing you
+own the flat"). The audit log keeps the reason. Rejecting also:
+
+- declines the person's pending requests to join the community's groups in Telegram (the audit log
+  shows `chat.join_declined` with the reason `user_rejected`); someone already in a group stays;
+- leaves the door open: the person may share their phone with the bot and apply again. Their new
+  application is marked **Rejected before** with the date, in the notice and in the list.
+
+Rejected applicants' data (name, phone, premises, consents, the additional information) is erased
+after 30 days unless they apply again; change the days, or set 0 to keep it, in
+**Applications → Settings**. Only an empty account (#id) stays, for the audit log, and nobody is
+taken out of a group for it. To erase it sooner, use **Erase data** on the card.
 
 ### Auto-approve by phone {#auto-approve}
 
@@ -125,7 +144,7 @@ QR code is for print; in a chat people tap the button. Each sending is in the **
 | **Waiting for approval** | Applied; an admin has not decided yet. |
 | **Awaiting activation** | Approved or added by an admin; Telegram is not linked yet. |
 | **Active** | Can sign in and gets messages from the bot. |
-| **Rejected** | The application was not approved. Sharing the phone with the bot again offers a new application. |
+| **Rejected** | The application was not approved ([rejecting](#reject)). Sharing the phone with the bot again offers a new application. The data is erased after the days set in Applications → Settings. |
 | **Disabled** | Signed out and cannot sign in until enabled again. |
 
 ### When someone moves out {#moved-out}

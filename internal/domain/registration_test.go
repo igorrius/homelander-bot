@@ -405,7 +405,7 @@ func TestRejectWithChannelNotifies(t *testing.T) {
 	r := newRegEnv(t)
 	u := r.setStatus("+380500000011", domain.StatusPendingApproval)
 	r.share("2001", "+380500000011") // links while pending
-	r.must(r.users.Reject(ctx, u.ID, actor(r.admin)))
+	r.must(r.users.Reject(ctx, u.ID, "", actor(r.admin)))
 	n := r.userNotices(u)
 	if len(n) != 1 || n[0].Msg.Text != r.tr.T("uk", "notify.rejected", nil, nil) {
 		t.Fatalf("notices = %+v", n)

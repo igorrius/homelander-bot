@@ -16,7 +16,7 @@ type Users struct{ DB DB }
 var _ domain.UserRepo = Users{}
 
 const userColumns = `id, phone, first_name, last_name, locale, is_resident, is_admin, is_mcp, status, source,
-	approved_by, approved_at, activated_at, created_at, updated_at, is_operator, erase_requested_at, erased_at, moved_out_at`
+	approved_by, approved_at, activated_at, created_at, updated_at, is_operator, erase_requested_at, erased_at, moved_out_at, rejected_at, application_note`
 
 func searchText(u *domain.User) string {
 	digits := strings.Map(func(r rune) rune {
@@ -34,11 +34,12 @@ func (r Users) Create(ctx context.Context, u *domain.User) error {
 	u.CreatedAt, u.UpdatedAt = t, t
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO users (phone, first_name, last_name, locale, is_resident,
 		is_admin, is_mcp, status, source, approved_by, approved_at, activated_at, created_at, updated_at, search_text, is_operator,
-		erase_requested_at, erased_at, moved_out_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		erase_requested_at, erased_at, moved_out_at, rejected_at, application_note)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsResident), boolInt(u.IsAdmin), boolInt(u.IsMCP), u.Status, u.Source,
 		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(t), fmtTime(t), searchText(u),
-		boolInt(u.IsOperator), fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt))
+		boolInt(u.IsOperator), fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt),
+		fmtTimePtr(u.RejectedAt), u.ApplicationNote)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -51,10 +52,12 @@ func (r Users) Update(ctx context.Context, u *domain.User) error {
 	u.UpdatedAt = now()
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE users SET phone = ?, first_name = ?, last_name = ?, locale = ?,
 		is_resident = ?, is_admin = ?, is_mcp = ?, status = ?, source = ?, approved_by = ?, approved_at = ?, activated_at = ?,
-		updated_at = ?, search_text = ?, is_operator = ?, erase_requested_at = ?, erased_at = ?, moved_out_at = ? WHERE id = ?`,
+		updated_at = ?, search_text = ?, is_operator = ?, erase_requested_at = ?, erased_at = ?, moved_out_at = ?,
+		rejected_at = ?, application_note = ? WHERE id = ?`,
 		u.Phone, u.FirstName, u.LastName, u.Locale, boolInt(u.IsResident), boolInt(u.IsAdmin), boolInt(u.IsMCP), u.Status, u.Source,
 		nullInt(u.ApprovedBy), fmtTimePtr(u.ApprovedAt), fmtTimePtr(u.ActivatedAt), fmtTime(u.UpdatedAt), searchText(u),
-		boolInt(u.IsOperator), fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt), u.ID)
+		boolInt(u.IsOperator), fmtTimePtr(u.EraseRequestedAt), fmtTimePtr(u.ErasedAt), fmtTimePtr(u.MovedOutAt),
+		fmtTimePtr(u.RejectedAt), u.ApplicationNote, u.ID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -75,13 +78,14 @@ type userRow struct {
 	approvedAt, activated sql.NullString
 	createdAt, updatedAt  string
 	eraseAsked, erased    sql.NullString
-	movedOut              sql.NullString
+	movedOut, rejected    sql.NullString
 }
 
 func (r *userRow) dest() []any {
 	u := r.u
 	return []any{&u.ID, &u.Phone, &u.FirstName, &u.LastName, &u.Locale, &r.resident, &r.admin, &r.mcp, &u.Status, &u.Source,
-		&r.approvedBy, &r.approvedAt, &r.activated, &r.createdAt, &r.updatedAt, &r.operator, &r.eraseAsked, &r.erased, &r.movedOut}
+		&r.approvedBy, &r.approvedAt, &r.activated, &r.createdAt, &r.updatedAt, &r.operator, &r.eraseAsked, &r.erased, &r.movedOut,
+		&r.rejected, &u.ApplicationNote}
 }
 
 func (r *userRow) finish() {
@@ -92,7 +96,7 @@ func (r *userRow) finish() {
 	u.ApprovedAt, u.ActivatedAt = parseTimePtr(r.approvedAt), parseTimePtr(r.activated)
 	u.CreatedAt, u.UpdatedAt = parseTime(r.createdAt), parseTime(r.updatedAt)
 	u.EraseRequestedAt, u.ErasedAt = parseTimePtr(r.eraseAsked), parseTimePtr(r.erased)
-	u.MovedOutAt = parseTimePtr(r.movedOut)
+	u.MovedOutAt, u.RejectedAt = parseTimePtr(r.movedOut), parseTimePtr(r.rejected)
 }
 
 func scanUser(s scanner) (domain.User, error) {

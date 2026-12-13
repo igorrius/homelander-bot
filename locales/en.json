@@ -180,10 +180,13 @@
       "button": "Log in"
     },
     "rejected": "Your application was not approved. For questions, contact the administrators.",
+    "rejectedReason": "Reason: {{.Reason}}",
     "application": {
       "text": "📝 New application\n{{.Name}}\n{{.Premises}}\nVia: {{.Via}} · Waiting: {{.Pending}}",
       "button": "Open applications",
-      "returning": "↩️ Coming back: moved out on {{.Date}}"
+      "returning": "↩️ Coming back: moved out on {{.Date}}",
+      "rejectedBefore": "⛔ Rejected before: {{.Date}}",
+      "note": "💬 Has additional information — see the application"
     },
     "consent": {
       "withdrawn": "🔒 {{.Name}} withdrew the consent “{{.Purpose}}”.",

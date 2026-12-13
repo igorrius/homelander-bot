@@ -107,6 +107,8 @@ export interface Application {
   token?: string
   /** The form runs as a Telegram Mini App: its signed launch data stands in for token. */
   initData?: string
+  /** Optional "additional information" for the admins, at most 500 characters. */
+  note?: string
 }
 
 /** The phone a registration link from the bot proved; null without a token. */
