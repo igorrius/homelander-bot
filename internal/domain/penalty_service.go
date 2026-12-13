@@ -68,8 +68,8 @@ func (s *PenaltyService) wake() {
 	}
 }
 
-// Issuer returns the Homelander admin behind a messenger account; ErrForbidden
-// unless the account is linked to an active admin.
+// Issuer returns the Homelander user behind a messenger account; ErrForbidden
+// unless the account is linked to an active holder of penalties.manage.
 func (s *PenaltyService) Issuer(ctx context.Context, messenger, externalUserID string) (User, error) {
 	ch, err := s.R.Channels.GetByExternal(ctx, messenger, externalUserID)
 	if errors.Is(err, ErrNotFound) {
@@ -80,6 +80,7 @@ func (s *PenaltyService) Issuer(ctx context.Context, messenger, externalUserID s
 	return s.admin(ctx, &ch.UserID)
 }
 
+// admin returns user id if they may manage penalties (penalties.manage); ErrForbidden otherwise.
 func (s *PenaltyService) admin(ctx context.Context, id *int64) (User, error) {
 	if id == nil {
 		return User{}, ErrForbidden
@@ -90,7 +91,7 @@ func (s *PenaltyService) admin(ctx context.Context, id *int64) (User, error) {
 	} else if err != nil {
 		return User{}, err
 	}
-	if !u.Staff() || u.Status != StatusActive {
+	if !u.Can(PermPenaltiesManage) {
 		return User{}, ErrForbidden
 	}
 	return u, nil

@@ -40,26 +40,14 @@ type User struct {
 	Perms PermSet
 	// HasResidency: the person has at least one residency, loaded with the user. Never stored.
 	HasResidency bool
-	// IsResident is HasResidency.
-	//
-	// Deprecated: derived from roles/residencies; removed in roles Task 6.
-	IsResident bool
-	// IsAdmin: holds the Administrator role. On Create without Roles, true gives that role.
-	//
-	// Deprecated: derived from roles/residencies; removed in roles Task 6.
-	IsAdmin bool
-	// IsOperator is always false: the operator flag is gone.
-	//
-	// Deprecated: derived from roles/residencies; removed in roles Task 6.
-	IsOperator  bool
-	IsMCP       bool // effective only for an active Administrator, see MCPEnabled
-	Status      UserStatus
-	Source      UserSource
-	ApprovedBy  *int64
-	ApprovedAt  *time.Time
-	ActivatedAt *time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	IsMCP        bool // effective only for an active Administrator, see MCPEnabled
+	Status       UserStatus
+	Source       UserSource
+	ApprovedBy   *int64
+	ApprovedAt   *time.Time
+	ActivatedAt  *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 	// EraseRequestedAt is when the person asked to have their data erased and the admins have yet to decide (#394).
 	EraseRequestedAt *time.Time
 	// ErasedAt is when their data was erased: the account is an empty shell kept for the history.
@@ -98,22 +86,6 @@ type UserFilter struct {
 	Resident *bool
 	// Permission keeps the people whose effective permissions hold it (Administrators included).
 	Permission Permission
-	// IsAdmin: true keeps the holders of Administrator, false the others.
-	//
-	// Deprecated: derived from roles/residencies; removed in roles Task 6.
-	IsAdmin *bool
-	// IsOperator: true matches nobody, false everyone.
-	//
-	// Deprecated: derived from roles/residencies; removed in roles Task 6.
-	IsOperator *bool
-	// Staff is HasRole.
-	//
-	// Deprecated: derived from roles/residencies; removed in roles Task 6.
-	Staff bool
-	// IsResident: true keeps the people with a residency (any status), false those without.
-	//
-	// Deprecated: derived from roles/residencies; removed in roles Task 6.
-	IsResident *bool
 	// EraseRequested keeps the people who asked to have their data erased and are not erased yet.
 	EraseRequested bool
 	// NewestFirst orders by creation time, newest first, instead of by name.
@@ -170,37 +142,6 @@ func (u User) holds(key string) bool {
 	}
 	return false
 }
-
-// Staff reports whether the user holds any role, whatever their status.
-//
-// Deprecated: use HasRole or Can; removed in roles Task 6.
-func (u User) Staff() bool { return len(u.Roles) > 0 }
-
-// ActiveStaff is HasRole.
-//
-// Deprecated: use HasRole; removed in roles Task 6.
-func (u User) ActiveStaff() bool { return u.HasRole() }
-
-// Role is "admin" for a holder of Administrator, "operator" for a holder of any other role, "" for everyone else.
-//
-// Deprecated: read Roles; removed in roles Task 6.
-func (u User) Role() string {
-	switch {
-	case u.holds(RoleKeyAdmin):
-		return RoleAdmin
-	case len(u.Roles) > 0:
-		return RoleOperator
-	}
-	return ""
-}
-
-// Panel roles.
-//
-// Deprecated: roles are rows now (Role, RoleKeyAdmin); removed in roles Task 6.
-const (
-	RoleAdmin    = RoleKeyAdmin
-	RoleOperator = "operator"
-)
 
 // MCPEnabled reports whether the user may act through an MCP agent: the MCP switch is on and they are an active
 // Administrator (agents for other people come later).

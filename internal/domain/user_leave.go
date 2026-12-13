@@ -49,13 +49,15 @@ const (
 // can sign in with.
 func ErasedPhone(id int64) string { return "#" + strconv.FormatInt(id, 10) }
 
-// deactivated tells the modules, once the transaction is done, that u's account was closed.
+// deactivated tells the modules, once the transaction is done, that u's account was closed. u is the person as they
+// were just before (loaded before the status and residencies changed), so "resident" says whether they were a
+// resident (Resident) when it happened.
 func (s *UserService) deactivated(ctx context.Context, u User, reason string) {
 	if s.Events == nil {
 		return
 	}
 	events := s.Events
-	payload := map[string]any{"user": u.ID, "resident": u.IsResident, "reason": reason}
+	payload := map[string]any{"user": u.ID, "resident": u.Resident(), "reason": reason}
 	storage.AfterCommitCtx(ctx, func(ctx context.Context) { events(context.WithoutCancel(ctx), UserDeactivatedTopic, payload) })
 }
 
@@ -146,7 +148,7 @@ func (s *UserService) MoveOut(ctx context.Context, id int64, in MoveOutInput, ac
 			}
 		}
 		now := s.Now()
-		u.IsResident, u.MovedOutAt = false, &now
+		u.HasResidency, u.MovedOutAt = false, &now
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return err
 		}
@@ -276,7 +278,7 @@ func (s *UserService) Erase(ctx context.Context, id int64, actor Actor) error {
 		}
 		now := s.Now()
 		u.FirstName, u.LastName, u.Phone, u.Locale, u.ApplicationNote = "", "", ErasedPhone(id), "", ""
-		u.IsResident, u.IsMCP = false, false
+		u.HasResidency, u.IsMCP = false, false
 		u.EraseRequestedAt, u.ErasedAt = nil, &now
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return err

@@ -84,7 +84,7 @@ Penalties end by themselves. An unmute done by hand in Telegram is recorded as "
 |---|---|
 | **Send the person a notice** (private, without your name; only if they ever started the bot) | on |
 | **Quick durations** the panel offers (1–6) | 1h, 1d, 7d |
-| **Where appeals go**: to admins privately, or to the chats with chosen labels | to admins privately |
+| **Where appeals go**: privately to the people who manage penalties, or to the chats with chosen labels | privately to the people who manage penalties |
 
 ## Appeals
 
@@ -97,8 +97,8 @@ the penalty is unfair (up to 1000 characters) and waits 30 minutes. A person sig
 
 - Any penalty can be appealed within 14 days, and one still in force at any time. One appeal per
   penalty. A `/ban` that was never confirmed, or one Telegram refused everywhere, cannot be appealed.
-- New appeals are announced with an **Open in the panel** button, privately to every admin with a
-  linked Telegram, or to the label chosen in **Settings**. Put such a label only on an admins'
+- New appeals are announced with an **Open in the panel** button, privately to everyone who manages
+  penalties (the `penalties.manage` permission) and has a linked Telegram, or to the label chosen in **Settings**. Put such a label only on an admins'
   chat: the message has the person's name and text.
 - Decide on the penalty's page or in the **Appeals** tab. **Accept** lifts the penalty wherever it
   is still in force and marks it "Annulled on appeal": it no longer counts in statistics.

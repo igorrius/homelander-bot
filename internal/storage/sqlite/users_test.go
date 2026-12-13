@@ -43,7 +43,7 @@ func TestUserCreateGet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Phone != u.Phone || got.FirstName != "Іван" || !got.IsAdmin || got.IsResident ||
+	if got.Phone != u.Phone || got.FirstName != "Іван" || !got.IsAdministrator() || got.HasResidency ||
 		got.Status != domain.StatusActive || got.Locale != "uk" || got.ApprovedAt == nil || !got.ApprovedAt.Equal(approved) {
 		t.Errorf("Get = %+v", got)
 	}
@@ -197,11 +197,8 @@ func TestUserListFilters(t *testing.T) {
 	check("polls.results.view", domain.UserFilter{Permission: domain.PermPollsResultsView}, "A Admin", "E Polls")
 	check("module permission", domain.UserFilter{Permission: "module:x.y"}, "A Admin")
 	check("pending", domain.UserFilter{Status: ptr(domain.StatusPendingApproval)}, "B Pending")
-	// The deprecated filters map onto roles and residencies (removed in roles Task 6).
-	check("deprecated admins", domain.UserFilter{IsAdmin: ptr(true)}, "A Admin")
-	check("deprecated staff", domain.UserFilter{Staff: true}, "A Admin", "D Penalties", "E Polls")
-	check("deprecated residents", domain.UserFilter{IsResident: ptr(true)}, "G Disabled", "B Pending", "C Resident")
-	check("deprecated operators", domain.UserFilter{IsOperator: ptr(true)})
+	// The voters' filter of polls and questionnaires: active people with a residency, as before roles.
+	check("active residents", domain.UserFilter{Resident: ptr(true), Status: ptr(domain.StatusActive)}, "C Resident")
 }
 
 func TestUserHasResidency(t *testing.T) {
@@ -211,11 +208,11 @@ func TestUserHasResidency(t *testing.T) {
 	without := mkUser(t, c.users, "+380500000002", "B", "B")
 	c.live(t, with, h, 3, c.status(t, "owner"))
 	got, err := c.users.Get(ctx, with.ID)
-	if err != nil || !got.HasResidency || !got.IsResident {
+	if err != nil || !got.HasResidency || !got.Resident() {
 		t.Errorf("with a residency: %+v, %v", got, err)
 	}
 	got, err = c.users.GetByPhone(ctx, without.Phone)
-	if err != nil || got.HasResidency || got.IsResident {
+	if err != nil || got.HasResidency || got.Resident() {
 		t.Errorf("without a residency: %+v, %v", got, err)
 	}
 	list, _, _ := c.users.List(ctx, domain.UserFilter{})
@@ -231,23 +228,18 @@ func TestCreateWithAdminRole(t *testing.T) {
 		t.Errorf("Create filled %+v", u)
 	}
 	got, err := users.Get(ctx, u.ID)
-	if err != nil || !got.Perms.Has(domain.PermAll) || !got.Perms.Has(domain.PermPeopleErase) || !got.IsAdmin {
+	if err != nil || !got.Perms.Has(domain.PermAll) || !got.Perms.Has(domain.PermPeopleErase) || !got.IsAdministrator() {
 		t.Fatalf("Get = %+v, %v", got, err)
 	}
 	if len(got.Roles) != 1 || got.Roles[0] != (domain.RoleRef{ID: u.Roles[0].ID, Key: "admin", Name: "Administrator", System: true}) {
 		t.Errorf("Roles = %+v", got.Roles)
 	}
-	// The deprecated flag still grants the role on Create (removed in roles Task 6).
-	old := mkUser(t, users, "+380500000002", "B", "B", func(u *domain.User) { u.IsAdmin = true })
-	if got, _ := users.Get(ctx, old.ID); !got.Perms.Has(domain.PermAll) || len(got.Roles) != 1 {
-		t.Errorf("IsAdmin on Create: %+v", got)
-	}
 	// Update never touches roles.
-	got.IsAdmin, got.Roles = false, nil
+	got.Roles, got.Perms = nil, nil
 	if err := users.Update(ctx, &got); err != nil {
 		t.Fatal(err)
 	}
-	if again, _ := users.Get(ctx, u.ID); !again.IsAdmin || len(again.Roles) != 1 {
+	if again, _ := users.Get(ctx, u.ID); !again.IsAdministrator() || len(again.Roles) != 1 {
 		t.Errorf("after Update: %+v", again)
 	}
 	// An unknown role key is refused.

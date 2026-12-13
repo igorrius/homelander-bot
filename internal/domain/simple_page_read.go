@@ -22,7 +22,8 @@ var (
 // Viewer is who reads a page; a nil User is a guest.
 type Viewer struct{ User *User }
 
-func (v Viewer) admin() bool { return v.User != nil && v.User.Status == StatusActive && v.User.Staff() }
+// admin reports whether v manages pages (pages.manage): they read the admins-only pages too.
+func (v Viewer) admin() bool { return v.User != nil && v.User.Can(PermPagesManage) }
 
 // may reports whether v reads pages of a visibility, with the error to give
 // otherwise.

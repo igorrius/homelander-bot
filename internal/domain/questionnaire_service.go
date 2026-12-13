@@ -570,7 +570,7 @@ func (s *QuestionnaireService) Units(ctx context.Context, q Questionnaire, userI
 func (s *QuestionnaireService) Audience(ctx context.Context, q Questionnaire) ([]EligibleUnit, error) {
 	f := UserFilter{Status: ptrTo(StatusActive)}
 	if q.Audience != QByLabels {
-		f.IsResident = ptrTo(true)
+		f.Resident = ptrTo(true)
 	}
 	users, _, err := s.R.Users.List(ctx, f)
 	if err != nil {

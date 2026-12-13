@@ -366,7 +366,7 @@ func TestApproveWithChannelActivatesAndNotifies(t *testing.T) {
 	if got.Status != domain.StatusActive || got.ActivatedAt == nil {
 		t.Fatalf("user = %+v", got)
 	}
-	if want := fmt.Sprintf("user.activated %d %v", u.ID, got.IsResident); len(events) != 1 || events[0] != want {
+	if want := fmt.Sprintf("user.activated %d true", u.ID); !got.Resident() || len(events) != 1 || events[0] != want {
 		t.Errorf("events = %v, want %s", events, want)
 	}
 	if r.auditCount(domain.ActUserActivated) != 1 {
@@ -555,7 +555,7 @@ func TestMovedOutComesBack(t *testing.T) {
 	before := len(r.groupNotices())
 	r.must(r.users.Apply(ctx, r.withToken(tok), public))
 	got := r.get(u.ID)
-	if got.Status != domain.StatusPendingApproval || got.MovedOutAt == nil || !got.IsResident {
+	if got.Status != domain.StatusPendingApproval || got.MovedOutAt == nil || !got.HasResidency {
 		t.Fatalf("applied again = %+v", got)
 	}
 	if n := r.groupNotices(); len(n) != before+1 || !strings.Contains(n[len(n)-1].Msg.Text, "↩️") {

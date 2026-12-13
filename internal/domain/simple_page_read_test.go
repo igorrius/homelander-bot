@@ -24,7 +24,7 @@ func TestReadVisibilityMatrix(t *testing.T) {
 	p.published("res", domain.VisResidents, "1. a")
 	p.published("adm", domain.VisAdmins, "1. a")
 	resident := p.mkResident("+380500000002", p.apt(p.house, 2))
-	outsider := p.mkUser("+380500000003", func(u *domain.User) { u.IsResident = false })
+	outsider := p.mkUser("+380500000003")
 	viewers := []domain.Viewer{{}, viewer(resident), viewer(outsider), viewer(p.admin)}
 	want := map[string][]error{
 		"pub": {nil, nil, nil, nil},

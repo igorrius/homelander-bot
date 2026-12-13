@@ -21,7 +21,7 @@ func TestMCPAuditList(t *testing.T) {
 	}
 	ok(t, one, "site_save", map[string]any{"community_name": map[string]any{"uk": "Двір"}})
 	ok(t, two, "status_save", map[string]any{"code": "guest", "names": map[string]any{"uk": "Гість"}, "auto_label": false})
-	other := e.mkUser("+380500000097", func(u *domain.User) { u.IsAdmin = true })
+	other := e.mkUser("+380500000097", func(u *domain.User) { u.Roles = adminRole() })
 	if _, err := e.deps.Catalog.CreateStatus(ctx, domain.ResidencyStatus{Code: "lodger", Names: domain.LocalizedText{"uk": "Квартирант"}},
 		domain.Actor{UserID: &other.ID}); err != nil {
 		t.Fatal(err)

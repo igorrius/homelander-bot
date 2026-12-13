@@ -132,8 +132,8 @@ func (n *Notifier) Notice(ctx context.Context, kind string, build func(locale st
 	}
 	switch r := st.Route(kind); r.To {
 	case NoticeToAdmins:
-		active, yes := StatusActive, true
-		admins, _, err := n.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
+		active := StatusActive
+		admins, _, err := n.R.Users.List(ctx, UserFilter{RoleKey: RoleKeyAdmin, Status: &active})
 		if err != nil {
 			return err
 		}

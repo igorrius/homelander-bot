@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -58,7 +59,7 @@ func (p *pollEnv) resident(phone string, flats ...any) domain.User {
 			StatusID: flats[i+2].(domain.ResidencyStatus).ID, CreatedAt: p.clock.t}
 		p.must(p.r.Residencies.Create(ctx, &r))
 	}
-	return p.get(u.ID) // loaded again: IsResident comes from the residencies
+	return p.get(u.ID) // loaded again: Resident comes from the residencies
 }
 
 func (p *pollEnv) input(mod ...func(*domain.PollInput)) domain.PollInput {
@@ -612,4 +613,106 @@ func sameUnits(a, b []domain.EligibleUnit) bool {
 		}
 	}
 	return true
+}
+
+// TestPollEligibilityNeedsResidencyOnly: an active person with a residency of a status the poll allows votes, and
+// answers a questionnaire; there is no flag to set (roles spec §5.3). A role without a residency gives neither: staff
+// read the cabinet, they don't vote or answer as residents (owner, Q6). A residency of a status the poll leaves out
+// and a closed account give no vote either, as before.
+func TestPollEligibilityNeedsResidencyOnly(t *testing.T) {
+	t.Parallel()
+	q := newQEnv(t)
+	poll := q.open(func(in *domain.PollInput) { in.StatusIDs = ptr([]int64{q.owner.ID}) })
+	olena := q.resident("+380501000001", q.house, 5, q.owner)
+	tenant := q.resident("+380501000002", q.house, 6, q.tenant)
+	staff := q.mkUser("+380501000003", admin, func(u *domain.User) { u.FirstName = "Staff" })
+	gone := q.resident("+380501000004", q.house, 7, q.owner)
+	gone.Status = domain.StatusDisabled
+	q.must(q.r.Users.Update(ctx, &gone))
+	if !olena.Resident() || staff.Resident() || !staff.HasRole() {
+		t.Fatalf("resident %v, staff resident %v, staff role %v", olena.Resident(), staff.Resident(), staff.HasRole())
+	}
+	for _, tc := range []struct {
+		who  string
+		u    domain.User
+		want []domain.PollUnit
+	}{
+		{"resident with an allowed status", olena, []domain.PollUnit{q.unit(q.house, 5)}},
+		{"resident with a status the poll leaves out", tenant, nil},
+		{"Administrator living nowhere", staff, nil},
+		{"closed account", gone, nil},
+	} {
+		got, err := q.polls.Eligible(ctx, poll, tc.u.ID)
+		q.must(err)
+		if len(got) != len(tc.want) || (len(got) == 1 && got[0] != tc.want[0]) {
+			t.Errorf("%s: eligible %+v, want %+v", tc.who, got, tc.want)
+		}
+	}
+	voters, err := q.polls.Voters(ctx, poll)
+	q.must(err)
+	if len(voters) != 1 || len(voters[olena.ID]) != 1 {
+		t.Errorf("voters = %+v", voters)
+	}
+	if n, err := q.polls.EligibleUnits(ctx, poll); err != nil || n != 1 {
+		t.Errorf("eligible units = %d, %v", n, err)
+	}
+	if _, err := q.polls.Cast(ctx, poll.ID, staff.ID, q.unit(q.house, 5), 1, 0, "cabinet"); err == nil {
+		t.Error("a role without a residency voted")
+	}
+
+	// A questionnaire of every status: both residents answer, the Administrator does not.
+	x := q.publish()
+	for _, tc := range []struct {
+		who string
+		u   domain.User
+		n   int
+	}{{"owner", olena, 1}, {"tenant", tenant, 1}, {"Administrator living nowhere", staff, 0}, {"closed account", gone, 0}} {
+		units, err := q.qs.Units(ctx, x, tc.u.ID)
+		q.must(err)
+		if len(units) != tc.n {
+			t.Errorf("questionnaire, %s: units %+v", tc.who, units)
+		}
+	}
+	aud, err := q.qs.Audience(ctx, x)
+	q.must(err)
+	if len(aud) != 2 {
+		t.Errorf("questionnaire audience = %+v", aud)
+	}
+}
+
+// TestManagerWhoLives (roles review focus 2): a resident who holds a role with feed.publish votes once for their
+// premise as every resident does and reads the residents' data; the role gives feed.publish and nothing else, so
+// polls.manage is refused and the poll's report in the bot is the residents' open level, not the closed one.
+func TestManagerWhoLives(t *testing.T) {
+	t.Parallel()
+	c := newCardEnv(t)
+	poll := c.poll()
+	editor := c.mkRole("editor", domain.PermFeedPublish)
+	m := c.voter("+380501000010", "9510", 7, c.owner)
+	c.must(c.r.Roles.Assign(ctx, m.ID, editor.ID, nil))
+	m = c.get(m.ID)
+
+	units, err := c.polls.Eligible(ctx, poll, m.ID)
+	c.must(err)
+	if len(units) != 1 || units[0] != c.unit(c.house, 7) {
+		t.Fatalf("units = %+v", units)
+	}
+	if _, err := c.polls.Cast(ctx, poll.ID, m.ID, units[0], 1, 0, "cabinet"); err != nil {
+		t.Fatalf("vote: %v", err)
+	}
+	if voters, err := c.polls.Voters(ctx, poll); err != nil || len(voters[m.ID]) != 1 {
+		t.Fatalf("voters = %+v, %v", voters, err)
+	}
+	if !domain.CanReadResidents(m) {
+		t.Error("a resident manager can't read the residents' data")
+	}
+	if !m.Can(domain.PermFeedPublish) || m.Can(domain.PermPollsManage) || m.Can(domain.PermPollsResultsView) {
+		t.Errorf("perms = %v", m.Perms)
+	}
+	before := len(c.filesTo("9510"))
+	c.pressReport("9510", "rep:f:poll:"+strconv.FormatInt(poll.ID, 10))
+	files := c.filesTo("9510")
+	if len(files) != before+1 || !strings.Contains(files[len(files)-1].Name, "-report-open") {
+		t.Fatalf("bot report for the manager: %+v", files)
+	}
 }

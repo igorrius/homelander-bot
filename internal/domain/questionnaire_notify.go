@@ -87,7 +87,7 @@ func (s *QuestionnaireService) message(loc, key string, q Questionnaire, extra m
 func (s *QuestionnaireService) waiting(ctx context.Context, q Questionnaire, all bool) (map[int64][]PollUnit, error) {
 	f := UserFilter{Status: ptrTo(StatusActive)}
 	if q.Audience != QByLabels {
-		f.IsResident = ptrTo(true)
+		f.Resident = ptrTo(true)
 	}
 	users, _, err := s.R.Users.List(ctx, f)
 	if err != nil {

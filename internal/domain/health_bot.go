@@ -38,7 +38,7 @@ func (h *HealthBot) OnCommand(ctx context.Context, messenger, fromExternalID, _ 
 	if err != nil {
 		return false, err
 	}
-	if !u.IsAdmin || u.Status != StatusActive {
+	if !u.Can(PermAuditView) {
 		return false, nil
 	}
 	loc := u.Locale

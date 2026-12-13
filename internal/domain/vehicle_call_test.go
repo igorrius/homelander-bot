@@ -32,7 +32,7 @@ func newCallEnv(t *testing.T) *callEnv {
 	c := &callEnv{vehEnv: v, msgr: &fakeMessenger{}}
 	v.svc.Messengers = domain.Messengers{"telegram": c.msgr}
 	c.caller = v.mkResident("+380500000003", v.apt(v.house, 3), func(u *domain.User) { u.FirstName, u.LastName, u.Locale = "Ivan", "Bondar", "en" })
-	c.boss = v.mkUser("+380500000004", admin, func(u *domain.User) { u.IsResident, u.Locale = false, "en" })
+	c.boss = v.mkUser("+380500000004", admin, func(u *domain.User) { u.Locale = "en" })
 	for i, u := range []domain.User{v.a, v.b, c.caller, c.boss} {
 		v.link(u, string(rune('1'+i))+"00")
 	}
@@ -70,7 +70,7 @@ func TestVehicleCallReachesEveryOwner(t *testing.T) {
 	if _, err := c.call(domain.CallInput{Plate: "AA1234BB", Reason: "other"}); !field(err, "note", "required") {
 		t.Fatalf("other without note = %v", err)
 	}
-	stranger := c.mkUser("+380500000009", func(u *domain.User) { u.IsResident = false })
+	stranger := c.mkUser("+380500000009")
 	if _, err := c.svc.Call(ctx, stranger.ID, domain.CallInput{Plate: "AA1234BB", Reason: "blocking"}, actor(stranger)); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("non-resident = %v", err)
 	}

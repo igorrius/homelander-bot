@@ -736,8 +736,8 @@ func (run *moduleRun) shadowSendKey(ctx context.Context, key, place string, m Ou
 		}
 		return sent, nil
 	}
-	active, yes := StatusActive, true
-	admins, _, err := r.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
+	active := StatusActive
+	admins, _, err := r.R.Users.List(ctx, UserFilter{RoleKey: RoleKeyAdmin, Status: &active})
 	if err != nil {
 		return nil, err
 	}

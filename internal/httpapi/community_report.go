@@ -11,24 +11,24 @@ import (
 // (for My home) and the open-level PDF. Nothing on the public site.
 
 // The routes are spelled out by kind, since each kind of report needs its own permission (roles and access, spec
-// §5.3): the ownership register property.manage, the coverage report reports.view, a poll's card
-// polls.results.view, a questionnaire's questionnaires.manage and a project's projects.manage.
+// §5.3; domain.ReportPermission): the ownership register property.manage, the coverage report reports.view, a
+// poll's card polls.results.view, a questionnaire's questionnaires.manage and a project's projects.manage.
 func registerCommunityReports(h handlerCtx, routes map[string]adminRoute) {
-	for kind, perm := range map[domain.ReportKind]domain.Permission{
-		domain.ReportRegister: domain.PermPropertyManage,
-		domain.ReportCoverage: domain.PermReportsView,
-	} {
-		routes["GET /api/v1/admin/reports/"+string(kind)+"/{format}"] = adminRoute{perm, withKind(kind, h.adminCommunityReport)}
+	perm := func(kind domain.ReportKind) domain.Permission {
+		p, ok := domain.ReportPermission(kind)
+		if !ok {
+			panic("no permission for reports of kind " + string(kind))
+		}
+		return p
 	}
-	for kind, perm := range map[domain.ReportKind]domain.Permission{
-		domain.ReportRegister:      domain.PermPropertyManage,
-		domain.ReportCoverage:      domain.PermReportsView,
-		domain.ReportPoll:          domain.PermPollsResultsView,
-		domain.ReportQuestionnaire: domain.PermQuestionnairesManage,
-		domain.ReportProject:       domain.PermProjectsManage,
-	} {
-		routes["GET /api/v1/admin/reports/"+string(kind)+"/{id}/post"] = adminRoute{perm, withKind(kind, h.reportCardPreview)}
-		routes["POST /api/v1/admin/reports/"+string(kind)+"/{id}/post"] = adminRoute{perm, withKind(kind, h.postReportCard)}
+	for _, kind := range []domain.ReportKind{domain.ReportRegister, domain.ReportCoverage} {
+		routes["GET /api/v1/admin/reports/"+string(kind)+"/{format}"] = adminRoute{perm(kind), withKind(kind, h.adminCommunityReport)}
+	}
+	for _, kind := range []domain.ReportKind{domain.ReportRegister, domain.ReportCoverage, domain.ReportPoll,
+		domain.ReportQuestionnaire, domain.ReportProject} {
+		p := perm(kind)
+		routes["GET /api/v1/admin/reports/"+string(kind)+"/{id}/post"] = adminRoute{p, withKind(kind, h.reportCardPreview)}
+		routes["POST /api/v1/admin/reports/"+string(kind)+"/{id}/post"] = adminRoute{p, withKind(kind, h.postReportCard)}
 	}
 }
 

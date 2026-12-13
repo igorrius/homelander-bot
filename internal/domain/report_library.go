@@ -34,7 +34,8 @@ type ReportEntry struct {
 	Levels []ReportLevelFiles
 }
 
-// ReportLibrary lists and builds the community's reports for admins.
+// ReportLibrary lists and builds the community's reports for staff, each kind for the holders of its permission
+// (ReportPermission).
 type ReportLibrary struct {
 	R         Repos
 	Now       Clock
@@ -55,11 +56,14 @@ func (s *ReportLibrary) Locale(ctx context.Context) string {
 	return "uk"
 }
 
-func reportAdmin(u User) error {
-	if !u.Staff() || u.Status != StatusActive {
-		return ErrForbidden
+// reportAny refuses (ErrForbidden) someone who may read no kind of report (ReportPermission).
+func reportAny(u User) error {
+	for kind := range reportPerms {
+		if canReport(u, kind) {
+			return nil
+		}
 	}
-	return nil
+	return ErrForbidden
 }
 
 // levelFiles lists both levels with their files; table says which level has the per-flat table.
@@ -83,15 +87,15 @@ func moduleOn(ctx context.Context, m *ModuleService, code string) (bool, error) 
 	return m.Enabled(ctx, code)
 }
 
-// List is the reports the community has now, for an admin: the open and closed polls (no drafts, no cancelled
-// ones), the published projects of every status, newest first, then the register (while Property is on) and the
-// coverage report. A module that is off lists nothing.
+// List is the reports the community has now that u may read, each kind by its permission (ReportPermission): the
+// open and closed polls (no drafts, no cancelled ones), the published projects of every status, newest first, then
+// the register (while Property is on) and the coverage report. A module that is off lists nothing.
 func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error) {
-	if err := reportAdmin(u); err != nil {
+	if err := reportAny(u); err != nil {
 		return nil, err
 	}
 	out := []ReportEntry{}
-	if s.Polls != nil {
+	if s.Polls != nil && canReport(u, ReportPoll) {
 		on, err := moduleOn(ctx, s.Polls.Modules, PollsCode)
 		if err != nil {
 			return nil, err
@@ -107,7 +111,7 @@ func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error)
 			}
 		}
 	}
-	if s.Projects != nil {
+	if s.Projects != nil && canReport(u, ReportProject) {
 		on, err := moduleOn(ctx, s.Projects.Modules, ProjectsCode)
 		if err != nil {
 			return nil, err
@@ -124,7 +128,7 @@ func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error)
 			}
 		}
 	}
-	if s.Questionnaires != nil {
+	if s.Questionnaires != nil && canReport(u, ReportQuestionnaire) {
 		on, err := moduleOn(ctx, s.Questionnaires.Modules, PollsCode)
 		if err != nil {
 			return nil, err
@@ -147,6 +151,9 @@ func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error)
 		}
 		loc := s.Locale(ctx)
 		for _, k := range kinds {
+			if !canReport(u, k) {
+				continue
+			}
 			title := string(k)
 			if s.Community.I18n != nil {
 				title = s.Community.I18n.T(loc, "report."+string(k)+".title", nil, nil)
@@ -158,12 +165,12 @@ func (s *ReportLibrary) List(ctx context.Context, u User) ([]ReportEntry, error)
 	return out, nil
 }
 
-// Build is the report of a kind (id: the poll or project; 0 for the community reports) at a level in lang, for an
-// admin. A draft or cancelled poll and a draft project have no report (ErrNotFound / ErrConflict /
+// Build is the report of a kind (id: the poll or project; 0 for the community reports) at a level in lang, for a
+// holder of the kind's permission (ReportPermission; ErrForbidden otherwise). A draft or cancelled poll and a draft project have no report (ErrNotFound / ErrConflict /
 // ErrProjectDraft); a module that is off gives ErrModuleOff.
 func (s *ReportLibrary) Build(ctx context.Context, kind ReportKind, id int64, level ReportLevel, lang string, u User) (Report, error) {
-	if err := reportAdmin(u); err != nil {
-		return Report{}, err
+	if _, ok := ReportPermission(kind); ok && !canReport(u, kind) {
+		return Report{}, ErrForbidden
 	}
 	if level != ReportOpen && level != ReportClosed {
 		return Report{}, &ValidationError{Fields: map[string]string{"level": "invalid"}}

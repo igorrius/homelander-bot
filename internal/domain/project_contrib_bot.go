@@ -211,14 +211,14 @@ func (s *ProjectService) teamKeyboard(loc string, c Contribution, path string) [
 }
 
 // confirmers are the people a new "I contributed" goes to: the project's active Money members, or the active
-// admins when it has none (§8).
+// holders of projects.manage when it has none (§8).
 func (s *ProjectService) confirmers(ctx context.Context, p Project) ([]User, error) {
 	out, err := s.moneyMembers(ctx, p)
 	if err != nil || len(out) > 0 {
 		return out, err
 	}
 	active := StatusActive
-	admins, _, err := s.R.Users.List(ctx, UserFilter{Staff: true, Status: &active, Limit: 100})
+	admins, _, err := s.R.Users.List(ctx, UserFilter{Permission: PermProjectsManage, Status: &active, Limit: 100})
 	return admins, err
 }
 

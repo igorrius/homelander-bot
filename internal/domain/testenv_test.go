@@ -106,7 +106,7 @@ func (e *env) application(phone string) domain.Application {
 // mkUser stores a user directly.
 func (e *env) mkUser(phone string, mod ...func(*domain.User)) domain.User {
 	e.t.Helper()
-	u := domain.User{Phone: phone, FirstName: "F", LastName: "L", Status: domain.StatusActive, Source: domain.SourceAdmin, IsResident: true}
+	u := domain.User{Phone: phone, FirstName: "F", LastName: "L", Status: domain.StatusActive, Source: domain.SourceAdmin}
 	for _, m := range mod {
 		m(&u)
 	}
@@ -117,7 +117,7 @@ func (e *env) mkUser(phone string, mod ...func(*domain.User)) domain.User {
 }
 
 // withResidency gives u a residency (the owner status) in premise and returns u loaded again. A resident is an
-// active person with a residency: IsResident is derived at load, and services read it from the user they get.
+// active person with a residency: Resident is derived at load, and services read it from the user they get.
 func (e *env) withResidency(u domain.User, premise int64) domain.User {
 	e.t.Helper()
 	if err := e.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, PremiseID: premise, StatusID: e.owner.ID}); err != nil {
@@ -170,7 +170,8 @@ func (e *env) auditCount(action string) int {
 	return n
 }
 
-func admin(u *domain.User) { u.IsAdmin = true }
+// admin gives a user made by mkUser the Administrator role.
+func admin(u *domain.User) { u.Roles = append(u.Roles, domain.RoleRef{Key: domain.RoleKeyAdmin}) }
 
 var public = domain.Actor{IP: "10.0.0.1"}
 

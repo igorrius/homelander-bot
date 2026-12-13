@@ -1281,7 +1281,7 @@
         "saved": "Saved",
         "appealsTo": "Where appeals go",
         "appealsToHint": "The bot tells about a new appeal, with a button that opens it in the panel.",
-        "appealsAdmins": "To admins privately",
+        "appealsAdmins": "Privately to the people who manage penalties",
         "appealsLabels": "To chats with labels",
         "appealLabels": "Labels",
         "appealLabelsHint": "Pick only the admins’ chat: the message has the person’s name and the appeal text.",
@@ -2600,7 +2600,7 @@
         "escalateTo": "Who hears about calls nobody answers",
         "escalateToHint": "Also told at once when an owner can't come or marks a call as spam. They get it privately in the bot, with the phones of the caller and the owners.",
         "to": {
-          "admins": "Admins",
+          "admins": "People who manage vehicles",
           "label": "People with a label",
           "none": "Nobody"
         },

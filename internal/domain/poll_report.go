@@ -459,10 +459,10 @@ func (b *pollReport) table(r *Report, closed bool) error {
 }
 
 // InReportScope says whether u may open p's report in the cabinet (the open
-// level): an admin; a resident who may vote in p now; or, for a closed poll
+// level): a holder of polls.results.view; a resident who may vote in p now; or, for a closed poll
 // whose units were kept, one whose premise (person mode: themself) could vote.
 func (s *PollService) InReportScope(ctx context.Context, p Poll, u User) (bool, error) {
-	if u.Staff() {
+	if u.Can(PermPollsResultsView) {
 		return true, nil
 	}
 	units, err := s.Eligible(ctx, p, u.ID)

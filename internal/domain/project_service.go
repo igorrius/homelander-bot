@@ -491,12 +491,12 @@ func (s *ProjectService) check(ctx context.Context, p *Project, changed map[stri
 }
 
 // Create adds a draft project for the whole community, apartments and non-residential
-// premises, shown on the site once published. Admins only.
+// premises, shown on the site once published. Holders of projects.manage only.
 func (s *ProjectService) Create(ctx context.Context, in ProjectInput, u User, a Actor) (Project, error) {
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return Project{}, err
 	}
-	if !u.Staff() {
+	if !u.Can(PermProjectsManage) {
 		return Project{}, ErrForbidden
 	}
 	now := s.Now()
@@ -718,12 +718,12 @@ func tabStatuses(tab string) []ProjectStatus {
 }
 
 // List returns the published projects of a tab ("active" or "finished") for the cabinet:
-// residents and admins only.
+// residents and staff (CanReadResidents) only.
 func (s *ProjectService) List(ctx context.Context, tab string, u User, limit, offset int) ([]ProjectDetail, int, error) {
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return nil, 0, err
 	}
-	if !u.IsResident && !u.Staff() {
+	if !CanReadResidents(u) {
 		return nil, 0, ErrResidentsOnly
 	}
 	yes := true
@@ -751,12 +751,13 @@ func (s *ProjectService) details(ctx context.Context, list []Project, u User) ([
 	return out, nil
 }
 
-// AdminList returns an admin's tab: "drafts", "active" (published) or "finished" (published).
+// AdminList returns a tab of the admin panel for a holder of projects.manage: "drafts", "active" (published) or
+// "finished" (published).
 func (s *ProjectService) AdminList(ctx context.Context, tab string, u User, limit, offset int) ([]ProjectDetail, int, error) {
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return nil, 0, err
 	}
-	if !u.Staff() {
+	if !u.Can(PermProjectsManage) {
 		return nil, 0, ErrForbidden
 	}
 	f := ProjectFilter{Limit: limit, Offset: offset}
@@ -797,7 +798,7 @@ func (s *ProjectService) Mine(ctx context.Context, u User) ([]ProjectDetail, err
 	return s.details(ctx, list, u)
 }
 
-// ManagesAny reports whether u may manage at least one project (admins always).
+// ManagesAny reports whether u may manage at least one project (holders of projects.manage always).
 func (s *ProjectService) ManagesAny(ctx context.Context, u User) (bool, error) {
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return false, err
@@ -805,7 +806,7 @@ func (s *ProjectService) ManagesAny(ctx context.Context, u User) (bool, error) {
 	if u.Status != StatusActive {
 		return false, nil
 	}
-	if u.Staff() {
+	if u.Can(PermProjectsManage) {
 		return true, nil
 	}
 	teams, err := s.R.Projects.TeamOf(ctx, u.ID)

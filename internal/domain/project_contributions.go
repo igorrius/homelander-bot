@@ -743,7 +743,7 @@ type ContributionQueueItem struct {
 	Stage   ProjectStage
 }
 
-// confirmable returns the projects of u's confirmation queue. In the admin panel (u an admin) it is every project
+// confirmable returns the projects of u's confirmation queue. In the admin panel (u holds projects.manage) it is every project
 // collecting money without an active Money member — the projects whose "I contributed" the bot sends to the admins
 // (owner's decision), finished ones included. In the cabinet (u as CabinetUser gives it) it is the projects of the
 // person's Money ticks that are not finished. An admin still confirms any project's contributions from its page.
@@ -752,7 +752,7 @@ func (s *ProjectService) confirmable(ctx context.Context, u User) ([]int64, erro
 	if u.Status != StatusActive {
 		return ids, nil
 	}
-	if u.Staff() {
+	if u.Can(PermProjectsManage) {
 		all, _, err := s.R.Projects.List(ctx, ProjectFilter{})
 		if err != nil {
 			return nil, err
@@ -791,13 +791,13 @@ func (s *ProjectService) confirmable(ctx context.Context, u User) ([]int64, erro
 	return ids, nil
 }
 
-// CanConfirm reports whether u may confirm contributions from the queue: admins, and people with the Money
-// tick in a project that is not finished.
+// CanConfirm reports whether u may confirm contributions from the queue: holders of projects.manage, and people
+// with the Money tick in a project that is not finished.
 func (s *ProjectService) CanConfirm(ctx context.Context, u User) (bool, error) {
 	if err := s.Modules.Require(ctx, ProjectsCode); err != nil {
 		return false, err
 	}
-	if u.Status == StatusActive && u.Staff() {
+	if u.Can(PermProjectsManage) {
 		return true, nil
 	}
 	ids, err := s.confirmable(ctx, u)

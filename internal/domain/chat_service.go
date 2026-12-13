@@ -72,7 +72,7 @@ func (s *ChatService) audit(ctx context.Context, a Actor, action, target string,
 		Details: a.AuditDetails(details), IP: a.IP})
 }
 
-// activeAdmin returns the id of the active admin whose messenger account this is.
+// activeAdmin returns the id of the active holder of chats.manage whose messenger account this is.
 func (s *ChatService) activeAdmin(ctx context.Context, messenger, externalID string) (*int64, error) {
 	ch, err := s.R.Channels.GetByExternal(ctx, messenger, externalID)
 	if errors.Is(err, ErrNotFound) {
@@ -84,7 +84,7 @@ func (s *ChatService) activeAdmin(ctx context.Context, messenger, externalID str
 	if err != nil {
 		return nil, err
 	}
-	if u.Status != StatusActive || !u.Staff() {
+	if !u.Can(PermChatsManage) {
 		return nil, nil
 	}
 	return &u.ID, nil

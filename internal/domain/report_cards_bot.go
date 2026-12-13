@@ -89,7 +89,8 @@ func (s *ReportCards) botUser(ctx context.Context, messenger, externalID string)
 
 func (s *ReportCards) userLoc(ctx context.Context, u User) string { return s.I18n.Pick(u.Locale, s.locale(ctx)) }
 
-// botLevel is the level of a report the person gets in the bot (steps 1–2): a poll's closed level for admins, the
+// botLevel is the level of a report the person gets in the bot (steps 1–2): a poll's closed level for holders of
+// polls.results.view, the
 // open one for people in its scope; a project's highest of ProjectAccess.ReportLevels (the bot sees admins as
 // admins). ErrForbidden or ErrNotFound when there is none for them.
 func (s *ReportCards) botLevel(ctx context.Context, kind ReportKind, id int64, u User) (cardSubject, ReportLevel, error) {
@@ -107,7 +108,7 @@ func (s *ReportCards) botLevel(ctx context.Context, kind ReportKind, id int64, u
 			return sub, "", ErrNotFound
 		}
 		sub.poll, sub.title = p, p.Question
-		if u.Staff() {
+		if u.Can(PermPollsResultsView) {
 			return sub, ReportClosed, nil
 		}
 		ok, err := s.Polls.InReportScope(ctx, p, u)

@@ -395,7 +395,7 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 			// until the decision, so the admins see that the person is coming back)
 			// RejectedAt stays too: the admins see that the person was turned down before.
 			u.FirstName, u.LastName, u.Locale, u.ApplicationNote = first, last, a.Locale, note
-			u.Status, u.IsResident, u.Source = StatusPendingApproval, true, SourceApplication
+			u.Status, u.Source = StatusPendingApproval, SourceApplication
 			u.ApprovedBy, u.ApprovedAt = nil, nil
 			if err := s.R.Users.Update(ctx, &u); err != nil {
 				return err
@@ -410,7 +410,7 @@ func (s *UserService) Apply(ctx context.Context, a Application, actor Actor) err
 				}
 			}
 		case errors.Is(err, ErrNotFound):
-			u = User{Phone: phone, FirstName: first, LastName: last, Locale: a.Locale, IsResident: true,
+			u = User{Phone: phone, FirstName: first, LastName: last, Locale: a.Locale,
 				Status: StatusPendingApproval, Source: SourceApplication, ApplicationNote: note}
 			if err := s.R.Users.Create(ctx, &u); err != nil {
 				return err

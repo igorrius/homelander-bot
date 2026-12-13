@@ -33,8 +33,7 @@ func searchText(u *domain.User) string {
 }
 
 // Create inserts u with its roles (each found by ID, or by Key when ID is 0; an unknown one is
-// domain.ErrNotFound), sets its ID and timestamps, and loads its roles, permissions and residency back. The
-// deprecated IsAdmin without Roles gives Administrator (removed in roles Task 6).
+// domain.ErrNotFound), sets its ID and timestamps, and loads its roles, permissions and residency back.
 func (r Users) Create(ctx context.Context, u *domain.User) error {
 	return r.DB.InTx(ctx, func(ctx context.Context) error {
 		t := now()
@@ -53,11 +52,7 @@ func (r Users) Create(ctx context.Context, u *domain.User) error {
 		if err != nil {
 			return err
 		}
-		refs := u.Roles
-		if len(refs) == 0 && u.IsAdmin {
-			refs = []domain.RoleRef{{Key: domain.RoleKeyAdmin}}
-		}
-		if err := Roles(r).assignRefs(ctx, id, refs); err != nil {
+		if err := Roles(r).assignRefs(ctx, id, u.Roles); err != nil {
 			return err
 		}
 		created := *u
@@ -188,7 +183,7 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 		where = append(where, holdsRole)
 		args = append(args, f.RoleKey)
 	}
-	if f.HasRole || f.Staff {
+	if f.HasRole {
 		where = append(where, holdsAnyRole)
 	}
 	if f.Resident != nil {
@@ -201,17 +196,6 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 		for _, p := range granting {
 			args = append(args, p)
 		}
-	}
-	// The deprecated filters (removed in roles Task 6).
-	if f.IsAdmin != nil {
-		where = append(where, negated(holdsRole, *f.IsAdmin))
-		args = append(args, domain.RoleKeyAdmin)
-	}
-	if f.IsOperator != nil && *f.IsOperator {
-		where = append(where, `0 = 1`)
-	}
-	if f.IsResident != nil {
-		where = append(where, negated(livesSomewhere, *f.IsResident))
 	}
 	if f.EraseRequested {
 		where = append(where, `erase_requested_at IS NOT NULL AND erased_at IS NULL`)

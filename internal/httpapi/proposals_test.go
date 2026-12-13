@@ -138,15 +138,29 @@ func TestProposalsByKind(t *testing.T) {
 		}
 		return r.json()["proposal"].(map[string]any)["previewHash"].(string)
 	}
-	forbidden := func(who string, r resp) {
+	// A proposal of a kind the person may not decide is not found, as GET answers: its existence is not told.
+	hidden := func(who string, r resp) {
 		t.Helper()
-		if r.Code != 403 || r.errCode() != "forbidden" {
-			t.Errorf("%s = %d %s, want 403 forbidden", who, r.Code, r.Body)
+		if r.Code != 404 || r.errCode() != "not_found" {
+			t.Errorf("%s = %d %s, want 404 not_found", who, r.Code, r.Body)
 		}
+	}
+	pending := func(tok string) float64 {
+		t.Helper()
+		r := e.do("GET", "/api/v1/admin/summary", nil, tok, "")
+		if r.Code != 200 {
+			t.Fatalf("summary = %d %s", r.Code, r.Body)
+		}
+		return r.json()["pendingProposals"].(float64)
 	}
 
 	_, modsTok := e.holder("+380500000002", e.withRole("modules", domain.PermModulesManage))
 	_, stockTok := e.holder("+380500000003", e.withRole("stock", domain.PermStockManage))
+
+	// The summary counts only the kinds each person decides.
+	if m, s, a := pending(modsTok), pending(stockTok), pending(adminTok); m != 1 || s != 1 || a != 4 {
+		t.Errorf("pending proposals: modules %v, stock %v, administrator %v", m, s, a)
+	}
 
 	// A modules-only role: sees and decides module proposals only.
 	if got := kinds(modsTok); len(got) != 1 || got[0] != domain.ProposalModuleDisable {
@@ -156,8 +170,8 @@ func TestProposalsByKind(t *testing.T) {
 		if r := e.do("GET", path(p, ""), nil, modsTok, ""); r.Code != 404 {
 			t.Errorf("modules get %s = %d", p.Kind, r.Code)
 		}
-		forbidden("modules apply "+p.Kind, e.do("POST", path(p, "apply"), map[string]any{"previewHash": domain.PreviewHash(p.Preview)}, modsTok, ""))
-		forbidden("modules reject "+p.Kind, e.do("POST", path(p, "reject"), map[string]any{"comment": "no"}, modsTok, ""))
+		hidden("modules apply "+p.Kind, e.do("POST", path(p, "apply"), map[string]any{"previewHash": domain.PreviewHash(p.Preview)}, modsTok, ""))
+		hidden("modules reject "+p.Kind, e.do("POST", path(p, "reject"), map[string]any{"comment": "no"}, modsTok, ""))
 	}
 	if r := e.do("GET", path(moduleP, ""), nil, modsTok, ""); r.Code != 200 {
 		t.Errorf("modules get module = %d %s", r.Code, r.Body)
@@ -170,8 +184,8 @@ func TestProposalsByKind(t *testing.T) {
 	if r := e.do("GET", path(moduleP, ""), nil, stockTok, ""); r.Code != 404 {
 		t.Errorf("stock get module = %d", r.Code)
 	}
-	forbidden("stock apply module", e.do("POST", path(moduleP, "apply"), map[string]any{"previewHash": domain.PreviewHash(moduleP.Preview)}, stockTok, ""))
-	forbidden("stock reject module", e.do("POST", path(moduleP, "reject"), map[string]any{}, stockTok, ""))
+	hidden("stock apply module", e.do("POST", path(moduleP, "apply"), map[string]any{"previewHash": domain.PreviewHash(moduleP.Preview)}, stockTok, ""))
+	hidden("stock reject module", e.do("POST", path(moduleP, "reject"), map[string]any{}, stockTok, ""))
 	r := e.do("POST", path(stockP, "apply"), map[string]any{"previewHash": hash(stockP, stockTok)}, stockTok, "")
 	if r.Code != 200 || r.json()["proposal"].(map[string]any)["status"] != "applied" {
 		t.Fatalf("stock apply = %d %s", r.Code, r.Body)
@@ -179,8 +193,8 @@ func TestProposalsByKind(t *testing.T) {
 	if _, err := e.r.Premises.Get(ctx, premise); err == nil {
 		t.Error("premise still there")
 	}
-	// Decided proposals of other kinds stay hidden: a refusal, not the 409 that shows the proposal.
-	forbidden("modules reject applied stock", e.do("POST", path(stockP, "reject"), map[string]any{}, modsTok, ""))
+	// Decided proposals of other kinds stay hidden: not found, not the 409 that shows the proposal.
+	hidden("modules reject applied stock", e.do("POST", path(stockP, "reject"), map[string]any{}, modsTok, ""))
 
 	// The Administrator sees and decides every kind.
 	if got := kinds(adminTok); len(got) != 4 {

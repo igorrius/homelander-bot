@@ -22,7 +22,7 @@ func TestFirstAdminProtected(t *testing.T) {
 	if err := e.users.UnlinkChannel(ctx, first.ID, ch.ID, actor(second)); !errors.Is(err, domain.ErrFirstAdmin) {
 		t.Errorf("unlink err = %v", err)
 	}
-	if got := e.get(first.ID); got.Status != domain.StatusActive || !got.IsAdmin {
+	if got := e.get(first.ID); got.Status != domain.StatusActive || !got.IsAdministrator() {
 		t.Errorf("first admin changed: %+v", got)
 	}
 	if err := e.users.Disable(ctx, second.ID, actor(first)); err != nil {

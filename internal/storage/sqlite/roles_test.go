@@ -55,8 +55,8 @@ func TestRolesCRUDAndAssign(t *testing.T) {
 		t.Errorf("Roles = %+v", loaded.Roles)
 	}
 	if !loaded.Perms.Has(domain.PermFeedPublish) || !loaded.Perms.Has(domain.PermPollsResultsView) ||
-		loaded.Perms.Has(domain.PermPeopleView) || loaded.IsAdmin {
-		t.Errorf("Perms = %v, IsAdmin %v", loaded.Perms, loaded.IsAdmin)
+		loaded.Perms.Has(domain.PermPeopleView) || loaded.IsAdministrator() {
+		t.Errorf("Perms = %v, Administrator %v", loaded.Perms, loaded.IsAdministrator())
 	}
 	if n, err := roles.CountHolders(ctx, m.ID, true); err != nil || n != 1 {
 		t.Errorf("CountHolders = %d, %v", n, err)

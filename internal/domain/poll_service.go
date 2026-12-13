@@ -643,7 +643,7 @@ func narrowScope(houses []int64, narrowed map[int64]bool) []int64 {
 // eligibleIn is eligibleUnits with the premise each unit counts in: its own,
 // or, in person mode, the person's first residency in the poll's scope.
 func eligibleIn(p Poll, u User, rs []Residency) []EligibleUnit {
-	if !u.IsResident || u.Status != StatusActive {
+	if !u.Resident() {
 		return nil
 	}
 	types := p.PremiseTypes
@@ -683,7 +683,7 @@ func eligibleIn(p Poll, u User, rs []Residency) []EligibleUnit {
 
 // eligibleNow is every unit that may vote in p now, each once, by key.
 func (s *PollService) eligibleNow(ctx context.Context, p Poll) ([]EligibleUnit, error) {
-	users, _, err := s.R.Users.List(ctx, UserFilter{IsResident: ptrTo(true), Status: ptrTo(StatusActive)})
+	users, _, err := s.R.Users.List(ctx, UserFilter{Resident: ptrTo(true), Status: ptrTo(StatusActive)})
 	if err != nil {
 		return nil, err
 	}
@@ -726,7 +726,7 @@ func (s *PollService) EligibleAt(ctx context.Context, p Poll) (units []EligibleU
 // Voters returns every active resident who may vote in p now, with their
 // units, reading the residents and their residencies once.
 func (s *PollService) Voters(ctx context.Context, p Poll) (map[int64][]PollUnit, error) {
-	users, _, err := s.R.Users.List(ctx, UserFilter{IsResident: ptrTo(true), Status: ptrTo(StatusActive)})
+	users, _, err := s.R.Users.List(ctx, UserFilter{Resident: ptrTo(true), Status: ptrTo(StatusActive)})
 	if err != nil {
 		return nil, err
 	}

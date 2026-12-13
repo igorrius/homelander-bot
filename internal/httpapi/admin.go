@@ -213,10 +213,10 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out["pendingProperty"] = pending
-	// Changes agents proposed that wait for an admin.
+	// Changes agents proposed that wait for a decision: only the kinds the viewer may decide, as the list shows them.
 	out["pendingProposals"] = 0
-	if h.api.Proposals != nil {
-		if out["pendingProposals"], err = h.api.Proposals.PendingCount(r.Context()); err != nil {
+	if viewer, ok := CurrentUser(r); ok && h.api.Proposals != nil {
+		if out["pendingProposals"], err = h.api.Proposals.PendingCountFor(r.Context(), viewer); err != nil {
 			h.fail(w, err)
 			return
 		}

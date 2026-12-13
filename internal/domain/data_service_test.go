@@ -407,8 +407,8 @@ func TestDataForUser(t *testing.T) {
 		return strings.Join(out, " ")
 	}
 	resident := e.mkResident("+380500000001", e.apt(e.house, 1))
-	adminOnly := e.mkUser("+380500000002", admin, func(u *domain.User) { u.IsResident = false })
-	neither := e.mkUser("+380500000003", func(u *domain.User) { u.IsResident = false })
+	adminOnly := e.mkUser("+380500000002", admin)
+	neither := e.mkUser("+380500000003")
 	// Living somewhere, but not active: their residency gives no residents' items.
 	disabled := e.mkResident("+380500000004", e.apt(e.house, 4), func(u *domain.User) { u.Status = domain.StatusDisabled })
 	pending := e.mkResident("+380500000005", e.apt(e.house, 5), func(u *domain.User) { u.Status = domain.StatusPendingApproval })

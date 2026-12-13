@@ -31,7 +31,7 @@ func TestApplyCreatesPendingResident(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Status != domain.StatusPendingApproval || !u.IsResident || u.IsAdmin || u.Source != domain.SourceApplication || u.Locale != "uk" {
+	if u.Status != domain.StatusPendingApproval || !u.HasResidency || len(u.Roles) > 0 || u.Source != domain.SourceApplication || u.Locale != "uk" {
 		t.Errorf("user = %+v", u)
 	}
 	res, _ := e.r.Residencies.ListByUser(ctx, u.ID)
@@ -153,12 +153,12 @@ func TestApplyKnownPhoneChangesNothing(t *testing.T) {
 func TestApplyRejectedReapplies(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	u := e.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusRejected; u.IsResident = false })
+	u := e.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusRejected })
 	if err := e.users.Apply(ctx, e.application("+380500000001"), public); err != nil {
 		t.Fatal(err)
 	}
 	got := e.get(u.ID)
-	if got.Status != domain.StatusPendingApproval || got.FirstName != "Тест" || !got.IsResident {
+	if got.Status != domain.StatusPendingApproval || got.FirstName != "Тест" || !got.HasResidency {
 		t.Errorf("reapplied = %+v", got)
 	}
 }
@@ -237,7 +237,7 @@ func TestAddUserAwaitsActivation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Status != domain.StatusAwaitingActivation || u.Source != domain.SourceAdmin || !u.IsAdmin || u.IsResident || u.Phone != "+380500000001" {
+	if u.Status != domain.StatusAwaitingActivation || u.Source != domain.SourceAdmin || len(u.Roles) != 1 || u.Roles[0].Key != domain.RoleKeyAdmin || u.HasResidency || u.Phone != "+380500000001" {
 		t.Errorf("added = %+v", u)
 	}
 	_, err = e.users.AddUser(ctx, domain.NewUser{Phone: "+380500000001", FirstName: "A", LastName: "B"}, actor(adm))

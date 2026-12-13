@@ -42,11 +42,11 @@ func newMoneyEnv(t *testing.T) *moneyEnv {
 		p.admin, act(p.admin)); err != nil {
 		t.Fatal(err)
 	}
-	m.money = p.mkUser("+380500000011", func(u *domain.User) { u.FirstName, u.IsResident = "Olena", false })
+	m.money = p.mkUser("+380500000011", func(u *domain.User) { u.FirstName = "Olena" })
 	// Work and the outsider live in a parking space: residents, but of no counted home.
 	garage := p.mkPremise(p.house.ID, "P-9", domain.PremiseParking, nil).ID
 	m.work = p.mkResident("+380500000012", garage, func(u *domain.User) { u.FirstName = "Petro" })
-	m.lead = p.mkUser("+380500000013", func(u *domain.User) { u.FirstName, u.IsResident = "Lead", false })
+	m.lead = p.mkUser("+380500000013", func(u *domain.User) { u.FirstName = "Lead" })
 	p.link(m.money, "9011")
 	m.team(m.pr.ID, domain.TeamMember{UserID: m.money.ID, Perms: domain.ProjectPerms{Money: true}},
 		domain.TeamMember{UserID: m.work.ID, Perms: domain.ProjectPerms{Work: true}},

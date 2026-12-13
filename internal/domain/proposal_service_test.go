@@ -205,8 +205,9 @@ func TestProposalDeleteRejectSupersedeExpire(t *testing.T) {
 	}
 }
 
-// TestProposalDecidedByKindPermission: only a holder of the kind's permission applies or rejects (R11); a decided
-// proposal of another kind is refused, not shown as a conflict.
+// TestProposalDecidedByKindPermission: only a holder of the kind's permission applies or rejects (R11). A proposal
+// of another kind is not found, as GetFor answers, decided or not (not shown as a conflict); the pending count
+// counts only the kinds the viewer decides.
 func TestProposalDecidedByKindPermission(t *testing.T) {
 	t.Parallel()
 	p := newProposalEnv(t)
@@ -220,10 +221,19 @@ func TestProposalDecidedByKindPermission(t *testing.T) {
 	mods := p.mkUser("+380500000011", holding("modules"))
 	data := p.mkUser("+380500000012", holding("data"))
 	hash := domain.PreviewHash(pr.Preview)
-	if got, err := p.svc.Apply(ctx, pr.ID, hash, actor(mods)); !errors.Is(err, domain.ErrForbidden) || got.ID != 0 {
+	if n, err := p.svc.PendingCountFor(ctx, mods); err != nil || n != 0 {
+		t.Errorf("modules pending = %d, %v", n, err)
+	}
+	if n, err := p.svc.PendingCountFor(ctx, data); err != nil || n != 1 {
+		t.Errorf("data pending = %d, %v", n, err)
+	}
+	if n, err := p.svc.PendingCountFor(ctx, p.other); err != nil || n != 1 {
+		t.Errorf("administrator pending = %d, %v", n, err)
+	}
+	if got, err := p.svc.Apply(ctx, pr.ID, hash, actor(mods)); !errors.Is(err, domain.ErrNotFound) || got.ID != 0 {
 		t.Errorf("modules apply = %+v, %v", got, err)
 	}
-	if _, err := p.svc.Reject(ctx, pr.ID, "", actor(mods)); !errors.Is(err, domain.ErrForbidden) {
+	if _, err := p.svc.Reject(ctx, pr.ID, "", actor(mods)); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("modules reject = %v", err)
 	}
 	if _, err := p.svc.Apply(ctx, pr.ID, hash, domain.Actor{}); !errors.Is(err, domain.ErrForbidden) {
@@ -244,7 +254,7 @@ func TestProposalDecidedByKindPermission(t *testing.T) {
 	if got, err := p.svc.Apply(ctx, pr.ID, hash, actor(data)); err != nil || got.Status != domain.ProposalApplied {
 		t.Fatalf("data apply = %+v, %v", got, err)
 	}
-	if _, err := p.svc.Reject(ctx, pr.ID, "", actor(mods)); !errors.Is(err, domain.ErrForbidden) {
+	if _, err := p.svc.Reject(ctx, pr.ID, "", actor(mods)); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("modules reject of an applied one = %v", err)
 	}
 	if list, total, err := p.svc.ListFor(ctx, domain.ProposalFilter{}, p.other); err != nil || total != 1 || len(list) != 1 {

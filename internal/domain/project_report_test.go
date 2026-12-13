@@ -482,7 +482,7 @@ func TestProjectReportProgress(t *testing.T) {
 func TestProjectReportLevelsByRole(t *testing.T) {
 	r := newProjReport(t)
 	resident := r.payer
-	outsider := r.mkUser("+380500000099", func(u *domain.User) { u.IsResident = false })
+	outsider := r.mkUser("+380500000099")
 	type try struct {
 		u      domain.User
 		level  domain.ReportLevel

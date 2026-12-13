@@ -106,7 +106,7 @@ func TestVehicleRegistry(t *testing.T) {
 	if _, total, _ = v.svc.List(ctx, domain.VehicleQuery{UserID: v.a.ID}); total != 1 {
 		t.Fatalf("by user = %d", total)
 	}
-	admin := v.mkUser("+380500000099", func(u *domain.User) { u.IsAdmin = true })
+	admin := v.mkUser("+380500000099", admin)
 	if _, err := v.svc.AdminUpdate(ctx, car.ID, domain.VehicleInput{Name: "Fixed", Plate: "KA0001XO"}, actor(admin)); err != nil {
 		t.Fatal(err)
 	}

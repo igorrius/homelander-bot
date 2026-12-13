@@ -188,7 +188,7 @@ type accessRow struct {
 
 func (a *accessRow) dest() []any { return []any{&a.roles, &a.residency} }
 
-// fill sets the user's roles, effective permissions and residency, and the deprecated flags derived from them.
+// fill sets the user's roles, effective permissions and residency.
 func (a *accessRow) fill(u *domain.User) error {
 	var roles []struct {
 		ID     int64               `json:"id"`
@@ -200,16 +200,14 @@ func (a *accessRow) fill(u *domain.User) error {
 	if err := json.Unmarshal([]byte(a.roles), &roles); err != nil {
 		return err
 	}
-	u.Roles, u.IsAdmin = nil, false
+	u.Roles = nil
 	var granted []domain.Permission
 	for _, r := range roles {
 		u.Roles = append(u.Roles, domain.RoleRef{ID: r.ID, Key: r.Key, Name: r.Name, System: r.System == 1})
 		granted = append(granted, r.Perms...)
-		u.IsAdmin = u.IsAdmin || r.Key == domain.RoleKeyAdmin
 	}
 	u.Perms = domain.EffectivePerms(granted)
 	u.HasResidency = a.residency == 1
-	u.IsResident, u.IsOperator = u.HasResidency, false
 	return nil
 }
 

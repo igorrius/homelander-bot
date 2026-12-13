@@ -137,7 +137,8 @@ func (s *QuestionnaireService) Upload(ctx context.Context, qid, userID int64, un
 	return f, nil
 }
 
-// OpenFile opens a response's file for an admin, or for a user who answers for the file's unit.
+// OpenFile opens a response's file for a holder of questionnaires.manage, or for a user who answers for the file's
+// unit.
 func (s *QuestionnaireService) OpenFile(ctx context.Context, qid int64, name string, user User) (QFile, io.ReadCloser, error) {
 	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return QFile{}, nil, err
@@ -152,7 +153,7 @@ func (s *QuestionnaireService) OpenFile(ctx context.Context, qid int64, name str
 	if f.QuestionnaireID != qid {
 		return QFile{}, nil, ErrNotFound
 	}
-	if !user.Staff() {
+	if !user.Can(PermQuestionnairesManage) {
 		q, err := s.R.Questionnaires.Get(ctx, qid)
 		if err != nil {
 			return QFile{}, nil, err
