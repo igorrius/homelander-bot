@@ -1,7 +1,7 @@
 -- Roles replace the user flags. is_admin becomes the system role Administrator, is_operator a role
 -- "Operator" (only where someone had it), and the resident is computed: an active person with a
--- residency. Residencies are made to agree with today's is_resident before it goes, every change
--- written to the audit log. Role labels are created by SyncRoleLabels at startup.
+-- residency. No residency is deleted: where is_resident disagrees with the residencies, the audit
+-- log notes it. Role labels are created by SyncRoleLabels at startup.
 
 CREATE TABLE roles (
     id          INTEGER PRIMARY KEY,
@@ -60,18 +60,20 @@ INSERT INTO audit_log (at, action, target)
     SELECT strftime('%Y-%m-%dT%H:%M:%S.000000000Z', 'now'), 'migration.resident_without_residency', 'user:' || u.id
     FROM users u WHERE u.is_resident = 1 AND NOT EXISTS (SELECT 1 FROM residencies r WHERE r.user_id = u.id);
 
--- Residencies of people without the resident flag never counted; they are closed, one audit row each.
--- The residents' residencies are counted first, for the check below.
+-- Residencies of people without the resident flag are kept (admins can give premises without
+-- ticking Resident, so they may be real); such a person, if active, now counts as a resident. One
+-- audit row each, with the premises. The residencies are counted first, for the check below.
 CREATE TABLE roles_migration_kept (n INTEGER NOT NULL) STRICT;
-INSERT INTO roles_migration_kept SELECT count(*) FROM residencies r JOIN users u ON u.id = r.user_id WHERE u.is_resident = 1;
-INSERT INTO audit_log (at, action, target, details)
-    SELECT strftime('%Y-%m-%dT%H:%M:%S.000000000Z', 'now'), 'migration.residency_closed', 'user:' || r.user_id,
-        json_object('premise', r.premise_id, 'status', r.status_id)
-    FROM residencies r JOIN users u ON u.id = r.user_id WHERE u.is_resident = 0 ORDER BY r.id;
-DELETE FROM residencies WHERE user_id IN (SELECT id FROM users WHERE is_resident = 0);
+INSERT INTO roles_migration_kept SELECT count(*) FROM residencies;
+INSERT INTO audit_log (at, actor_user_id, action, target, details, ip)
+    SELECT strftime('%Y-%m-%dT%H:%M:%S.000000000Z', 'now'), NULL, 'migration.residency_kept', 'user:' || u.id,
+        json_object('premises', json((SELECT json_group_array(r.premise_id ORDER BY r.premise_id)
+            FROM residencies r WHERE r.user_id = u.id))), ''
+    FROM users u WHERE u.is_resident = 0 AND EXISTS (SELECT 1 FROM residencies r WHERE r.user_id = u.id)
+    ORDER BY u.id;
 
--- Count checks before the flags go: every administrator and operator holds the role, and every
--- residency of a resident is still there, and no other.
+-- Count checks before the flags go: every administrator and operator holds the role, and no
+-- residency was deleted.
 CREATE TABLE roles_migration_check (ok INTEGER NOT NULL CHECK (ok = 1)) STRICT;
 INSERT INTO roles_migration_check VALUES ((SELECT count(*) FROM users WHERE is_admin = 1) =
     (SELECT count(*) FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.key = 'admin'));

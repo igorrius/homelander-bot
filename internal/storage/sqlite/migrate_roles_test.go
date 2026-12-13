@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 )
@@ -163,6 +164,7 @@ func TestMigrateRoles(t *testing.T) {
 		g            // admin and operator
 		h            // disabled resident with a residency
 		i            // rejected applicant with a residency
+		j            // two residencies, no resident flag
 	)
 	addUser(exec, a, "active", 0, 1, 0)
 	addUser(exec, b, "active", 0, 0, 1)
@@ -173,12 +175,15 @@ func TestMigrateRoles(t *testing.T) {
 	addUser(exec, g, "active", 1, 1, 1)
 	addUser(exec, h, "disabled", 1, 0, 0)
 	addUser(exec, i, "rejected", 1, 0, 0)
+	addUser(exec, j, "active", 0, 0, 0)
 	addResidency(exec, d, 1, 2)
 	addResidency(exec, e, 2, 1)
 	addResidency(exec, f, 3, 1)
 	addResidency(exec, g, 3, 2)
 	addResidency(exec, h, 1, 1)
 	addResidency(exec, i, 2, 2)
+	addResidency(exec, j, 3, 1)
+	addResidency(exec, j, 1, 2)
 
 	if err := Migrate(context.Background(), db, Migrations); err != nil {
 		t.Fatal(err)
@@ -219,7 +224,7 @@ func TestMigrateRoles(t *testing.T) {
 	}
 
 	// Residencies.
-	for user, want := range map[int]int{c: 0, d: 0, e: 1, f: 1, g: 1, h: 1, i: 1} {
+	for user, want := range map[int]int{c: 0, d: 1, e: 1, f: 1, g: 1, h: 1, i: 1, j: 2} {
 		if n := count(t, db, `SELECT count(*) FROM residencies WHERE user_id = ?`, user); n != want {
 			t.Errorf("user %d residencies = %d, want %d", user, n, want)
 		}
@@ -228,14 +233,35 @@ func TestMigrateRoles(t *testing.T) {
 	if len(noRes) != 1 || noRes[0].target != fmt.Sprintf("user:%d", c) {
 		t.Errorf("migration.resident_without_residency rows = %+v", noRes)
 	}
-	closed := auditRows(t, db, "migration.residency_closed")
-	if len(closed) != 1 || closed[0].target != fmt.Sprintf("user:%d", d) ||
-		closed[0].details["premise"] != float64(1) || closed[0].details["status"] != float64(2) || len(closed[0].details) != 2 {
-		t.Errorf("migration.residency_closed rows = %+v", closed)
+	if n := count(t, db, `SELECT count(*) FROM residencies`); n != 8 {
+		t.Errorf("residencies = %d, want all 8 kept", n)
+	}
+	kept := map[string]string{}
+	rows, err := db.Query(`SELECT target, details FROM audit_log WHERE action = 'migration.residency_kept' AND ip = ''`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var target, details string
+		if err := rows.Scan(&target, &details); err != nil {
+			t.Fatal(err)
+		}
+		kept[target] = details
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{fmt.Sprintf("user:%d", d): `{"premises":[1]}`, fmt.Sprintf("user:%d", j): `{"premises":[1,3]}`}
+	if !maps.Equal(kept, want) || count(t, db, `SELECT count(*) FROM audit_log WHERE action = 'migration.residency_kept'`) != 2 {
+		t.Errorf("migration.residency_kept rows = %v, want %v", kept, want)
+	}
+	if n := count(t, db, `SELECT count(*) FROM audit_log WHERE action = 'migration.residency_closed'`); n != 0 {
+		t.Errorf("migration.residency_closed rows = %d, want 0", n)
 	}
 
 	// Every migration audit row reads back like one the application wrote.
-	for _, action := range []string{"migration.operator_role", "migration.resident_without_residency", "migration.residency_closed"} {
+	for _, action := range []string{"migration.operator_role", "migration.resident_without_residency", "migration.residency_kept"} {
 		for _, r := range auditRows(t, db, action) {
 			if r.actor.Valid {
 				t.Errorf("%s actor = %v, want none", action, r.actor)
@@ -245,8 +271,8 @@ func TestMigrateRoles(t *testing.T) {
 			}
 		}
 	}
-	if n := count(t, db, `SELECT count(*) FROM audit_log`); n != 4 {
-		t.Errorf("audit rows = %d, want 4", n)
+	if n := count(t, db, `SELECT count(*) FROM audit_log`); n != 5 {
+		t.Errorf("audit rows = %d, want 5", n)
 	}
 }
 
