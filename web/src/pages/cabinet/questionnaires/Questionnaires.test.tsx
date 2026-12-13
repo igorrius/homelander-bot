@@ -105,4 +105,22 @@ describe('Cabinet questionnaires', () => {
     const box = await screen.findByTestId('questionnaire-summary')
     expect(box).toHaveTextContent('3 · 75%')
   })
+  it('lists every premise of a person with many, one per line, and answers for the one picked', async () => {
+    const sentResp = { state: 'submitted' as const, answers: {}, updatedAt: '2026-12-07T10:00:00Z', submittedAt: '2026-12-07T10:00:00Z', byName: 'F L', byMe: true }
+    const units = [
+      flat({ unit: 'p157', premiseId: 157, number: '157', response: sentResp }),
+      flat({ unit: 'p296', premiseId: 296, number: '296', response: sentResp }),
+      ...['1062', '1062а', '1062б', '1062в', '1212'].map((n, i) => flat({ unit: `p${1000 + i}`, premiseId: 1000 + i, number: n, floor: 25 })),
+    ]
+    const { calls } = mockApi({ ...routes, 'GET /questionnaires/5': { body: survey({ units }) },
+      'PUT /questionnaires/5/units/p1004': { body: survey({ units }) } })
+    const { user } = renderApp('/my/questionnaires/5')
+    expect(await screen.findByText(i18n.t('cabinet.questionnaires.unitsSent', { n: 2, of: 7 }))).toBeInTheDocument()
+    for (const u of units) expect(screen.getByTestId(`pick-${u.unit}`)).toBeVisible()
+    await user.click(screen.getByTestId('pick-p1004'))
+    expect(screen.getByTestId('unit-p1004')).toHaveTextContent(/кв\. 1212/)
+    await user.click(screen.getByRole('radio', { name: uk.questionnaire.fill.yes }))
+    await user.click(screen.getByRole('button', { name: uk.questionnaire.fill.submit }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /questionnaires/5/units/p1004')).toHaveLength(1))
+  })
 })

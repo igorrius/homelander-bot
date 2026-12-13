@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Anchor, Button, Card, FileButton, Group, Image, SegmentedControl, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Button, Card, FileButton, Group, Image, Radio, Skeleton, Stack, Text, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconCheck, IconDeviceFloppy, IconFile, IconPhotoPlus, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -237,11 +237,26 @@ export function QuestionnairePage() {
         {data.state !== 'open' && <Alert color="gray">{t('cabinet.questionnaires.closedNotice')}</Alert>}
       </Stack>
       {data.units.length > 1 && (
-        <Stack gap={4}>
-          <Text size="sm" fw={500}>{t('cabinet.questionnaires.pickUnit')}</Text>
-          <SegmentedControl value={unit?.unit ?? ''} onChange={setPicked}
-            data={data.units.map((u) => ({ value: u.unit, label: (label(u) ?? '') + (u.response?.state === 'submitted' ? ' ✓' : '') }))} />
-        </Stack>
+        // One premise per line, so every premise shows on a phone too (a one-row control clipped all but the first two).
+        <Radio.Group value={unit?.unit ?? ''} onChange={setPicked} label={t('cabinet.questionnaires.pickUnit')}
+          description={t('cabinet.questionnaires.unitsSent', {
+            n: data.units.filter((u) => u.response?.state === 'submitted').length, of: data.units.length,
+          })}>
+          <Stack gap={6} mt="xs">
+            {data.units.map((u) => {
+              const sent = u.response?.state === 'submitted'
+              return (
+                <Radio.Card key={u.unit} value={u.unit} radius="md" p="sm" data-testid={`pick-${u.unit}`}>
+                  <Group wrap="nowrap" gap="sm">
+                    <Radio.Indicator />
+                    <Text size="sm" style={{ flex: 1 }}>{label(u)}</Text>
+                    {sent && <IconCheck size={18} color="var(--mantine-color-teal-filled)" aria-label={t('cabinet.questionnaires.done')} />}
+                  </Group>
+                </Radio.Card>
+              )
+            })}
+          </Stack>
+        </Radio.Group>
       )}
       {data.state === 'closed' && data.resultsVisible && <Summary id={data.id} />}
       {unit && <UnitForm key={unit.unit} q={data} unit={unit} />}
