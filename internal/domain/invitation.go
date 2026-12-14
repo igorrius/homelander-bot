@@ -144,6 +144,9 @@ func mayInvite(by User, roles []Role) error {
 		return ErrForbidden
 	}
 	for _, r := range roles {
+		if r.Automatic() {
+			return ErrForbidden
+		}
 		if !by.Perms.Covers(EffectivePerms(r.Permissions)) || (r.Key == RoleKeyAdmin && !by.IsAdministrator()) {
 			return ErrForbidden
 		}
@@ -194,6 +197,8 @@ func (s *InvitationService) loadRoles(ctx context.Context, v validation, ids []i
 	for _, id := range ids {
 		r, err := s.R.Roles.Get(ctx, id)
 		switch {
+		case err == nil && r.Automatic(): // Residents comes with a premise, never with an invitation's roles
+			v.add("roleIds", "invalid")
 		case err == nil:
 			out = append(out, r)
 		case errors.Is(err, ErrNotFound):

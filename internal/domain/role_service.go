@@ -17,7 +17,8 @@ const (
 //     person they act on holds (coversTarget);
 //   - Administrator is given and taken only by an Administrator;
 //   - nobody changes their own roles;
-//   - the last active Administrator keeps the role (ErrLastAdmin), and so does the first one (ErrFirstAdmin).
+//   - the last active Administrator keeps the role (ErrLastAdmin), and so does the first one (ErrFirstAdmin);
+//   - Residents, the automatic role, is given and taken by nobody: every resident holds it (RoleKeyResident).
 //
 // The system itself (an actor without a user) may do anything but the last two; a module acting by itself never.
 // The role editor (role_editor.go) makes, changes and deletes roles; Administrator, the system role, is never changed.
@@ -59,8 +60,12 @@ func (s *RoleService) mayChange(ctx context.Context, a Actor, target User, role 
 }
 
 // mayHandle is mayChange's part that does not depend on the person: it refuses an actor who may give (widen) or take
-// role from nobody, and returns the user behind the actor (nil for the system).
+// role from nobody, and returns the user behind the actor (nil for the system). Residents is given and taken by
+// nobody, the system included: residency alone makes its holders.
 func (s *RoleService) mayHandle(ctx context.Context, a Actor, role Role, widen bool) (*User, error) {
+	if role.Automatic() {
+		return nil, ErrForbidden
+	}
 	if a.Via == ViaMCP && (widen || role.Key == RoleKeyAdmin) {
 		return nil, ErrForbidden
 	}

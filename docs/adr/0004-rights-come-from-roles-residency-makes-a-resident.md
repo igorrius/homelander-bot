@@ -45,3 +45,17 @@ can follow a role (role → label), never the reverse.
 - New admin routes can't ship without a permission (the route table test fails).
 - Not covered: rights limited to one house or section, temporary users (#412) and agents for people who are not
   administrators. Each would build on this model when needed.
+
+## Amendment (2026-12-14): the automatic Residents role
+
+The owner added one more system role, **Residents** (key `resident`, migration `0074_resident_role.sql`), so that an
+administrator can let every resident use a module's function (open the barrier) without giving everyone a role by
+hand. It keeps the decision above intact:
+
+- Membership is computed from residencies, never stored. It is not among a person's roles, so it never makes anyone
+  staff, never opens the panel and never counts for the no-escalation rules (`User.ResidentPerms`, apart from
+  `User.Perms`). Nobody gives or takes it.
+- It holds only installed modules' ordinary permissions: no core permission and no risky one, so residency still
+  gives no panel rights. A module update that drops a permission, or makes it risky, takes it from the role.
+- Its name and description are fixed and it can't be deleted; only its permissions change, under the usual rules
+  (an agent's widening is always a proposal: anyone may become a resident at any moment).

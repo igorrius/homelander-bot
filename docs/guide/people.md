@@ -259,6 +259,12 @@ managed under **Residents → Roles** (for people with the right to manage roles
   confirmation. It takes the right to assign roles, and only an Administrator can give or take Administrator. Nobody changes their own roles. The first administrator keeps
   the Administrator role (it has no **×**), and the first administrator and the last active one cannot be
   disabled.
+- **Residents** is the second built-in role. Everyone who lives here holds it automatically, from their premises:
+  it is never given or taken by hand, a person gains it with their first premise and loses it with the last one
+  (or when disabled), and it does not show among the person's roles or open the panel. It holds only modules'
+  ordinary permissions, never the panel's or [sensitive](#sensitive) ones. To let every resident use a module's
+  function, such as opening the barrier, add that permission to it. Its name cannot change and it cannot be
+  deleted; its **People with the role** tab shows how many residents there are instead of listing them.
 - **New role** asks for a **Name**, a **Description** and ticks. The ticks are in folded sections, **People**,
   **Communication**, **Community work** and **System**, then one per module. Each section shows how many of its
   permissions the role has; open it to tick them, or tick the box before its name to give all its ordinary

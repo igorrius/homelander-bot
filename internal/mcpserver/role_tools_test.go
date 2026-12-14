@@ -166,7 +166,8 @@ func TestMCPRoleReads(t *testing.T) {
 			got = r
 		}
 	}
-	if len(list.Roles) != 2 || list.Roles[0]["key"] != domain.RoleKeyAdmin || list.Roles[0]["system"] != true || got == nil ||
+	if len(list.Roles) != 3 || list.Roles[0]["key"] != domain.RoleKeyAdmin || list.Roles[0]["system"] != true ||
+		list.Roles[1]["key"] != domain.RoleKeyResident || list.Roles[1]["system"] != true || got == nil ||
 		got["holders"] != float64(1) || got["name"] != "News" || !reflect.DeepEqual(got["permissions"], []any{"feed.publish"}) {
 		t.Errorf("role_list = %s", body)
 	}
@@ -522,5 +523,73 @@ func TestMCPRoleUnassignFormattedPhone(t *testing.T) {
 	res := call(t, s, "role_unassign", map[string]any{"phone": "+38 050-123-45-12", "role_id": news.ID})
 	if res.IsError || e.holds(holder.ID, news.Key) {
 		t.Errorf("role_unassign = %s, holder kept the role: %v", text(res), e.holds(holder.ID, news.Key))
+	}
+}
+
+const residentsRefused = "the Residents role is held by every resident automatically: nobody gives, takes or deletes it; change only its permissions with role_save"
+
+// TestMCPResidentsRole: an agent reads the Residents role and changes its permissions (a widening while anyone lives
+// here is a proposal, a narrowing happens at once), but never deletes, gives or takes it.
+func TestMCPResidentsRole(t *testing.T) {
+	e := newEnv(t)
+	s := e.rolesSession()
+	gate := domain.ModuleManifest{Code: "gate", Version: "1.0.0", API: domain.ModuleAPI, Name: map[string]string{"en": "Gate"},
+		Events: []string{"install"}, Data: domain.ModuleData{Own: []string{"gate.*"}},
+		Permissions: []domain.ModuleRolePermission{{Key: "open", Name: map[string]string{"en": "Open"}},
+			{Key: "close", Name: map[string]string{"en": "Close"}}, {Key: "cams", Name: map[string]string{"en": "Cameras"}, Risk: true}}}
+	e.must(e.r.InstalledModules.Save(ctx, domain.InstalledModule{Code: "gate", Version: "1.0.0", Manifest: gate,
+		Source: `export function on_event() {}`, Enabled: true, InstalledAt: e.deps.Now(), UpdatedAt: e.deps.Now()}))
+	house := domain.House{Name: "A"}
+	e.must(e.r.Houses.Create(ctx, &house))
+	flat := domain.Premise{HouseID: house.ID, Number: "1", Type: domain.PremiseApartment, SortKey: domain.PremiseSortKey("1"),
+		Origin: domain.OriginMigrated}
+	e.must(e.r.Premises.Create(ctx, &flat))
+	sts, err := e.r.Statuses.List(ctx, false)
+	e.must(err)
+	person := e.mkPerson("+380501234512")
+	e.must(e.r.Residencies.Create(ctx, &domain.Residency{UserID: person.ID, PremiseID: flat.ID, StatusID: sts[0].ID}))
+	res, err := e.r.Roles.GetByKey(ctx, domain.RoleKeyResident)
+	e.must(err)
+
+	r := ok(t, s, "role_get", map[string]any{"id": res.ID})["role"].(map[string]any)
+	if r["key"] != domain.RoleKeyResident || r["holders"] != float64(1) || r["system"] != true {
+		t.Errorf("role_get = %v", r)
+	}
+	// Widening while someone lives here: a proposal; applied, the resident has it.
+	out := ok(t, s, "role_save", map[string]any{"id": res.ID, "name": "Residents", "permissions": []string{"module:gate.open", "module:gate.close"}})
+	prop, _ := out["proposal"].(map[string]any)
+	if out["role"] != nil || prop == nil || prop["status"] != "pending" {
+		t.Fatalf("widen = %v", out)
+	}
+	e.applyProposal(int64(prop["id"].(float64)))
+	if u, _ := e.r.Users.Get(ctx, person.ID); !u.Can("module:gate.close") || len(u.Roles) != 0 {
+		t.Errorf("after the proposal: can %v, roles %v", u.Can("module:gate.close"), u.Roles)
+	}
+	// Narrowing: at once.
+	out = ok(t, s, "role_save", map[string]any{"id": res.ID, "name": "Residents", "permissions": []string{"module:gate.open"}})
+	if r, _ := out["role"].(map[string]any); r == nil || out["proposal"] != nil || !reflect.DeepEqual(r["permissions"], []any{"module:gate.open"}) {
+		t.Errorf("narrow = %v", out)
+	}
+	// Core and risky permissions are refused.
+	for _, p := range []string{"feed.publish", "module:gate.cams"} {
+		if res := call(t, s, "role_save", map[string]any{"id": res.ID, "name": "Residents", "permissions": []string{p}}); !res.IsError ||
+			!strings.Contains(text(res), "validation failed") {
+			t.Errorf("role_save with %s = %s", p, text(res))
+		}
+	}
+	for _, c := range []struct {
+		tool string
+		args map[string]any
+	}{
+		{"role_delete", map[string]any{"id": res.ID}},
+		{"role_assign", map[string]any{"phone": person.Phone, "role_id": res.ID}},
+		{"role_unassign", map[string]any{"phone": person.Phone, "role_id": res.ID}},
+	} {
+		if got := call(t, s, c.tool, c.args); !got.IsError || !strings.Contains(text(got), residentsRefused) {
+			t.Errorf("%s = %s", c.tool, text(got))
+		}
+	}
+	if _, err := e.r.Roles.Get(ctx, res.ID); err != nil {
+		t.Errorf("Residents gone: %v", err)
 	}
 }

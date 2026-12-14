@@ -19,12 +19,17 @@ export type ModulePermission = `module:${string}`
 /** The key of the Administrator role. */
 export const adminRoleKey = 'admin'
 
+/** The key of Residents, the automatic role every resident holds. */
+export const residentRoleKey = 'resident'
+
 /**
- * A role's name for display. The Administrator is stored with its English name, so the panel names it in the
- * viewer's language; other roles are the community's own and show as written.
+ * A role's name for display. The system roles (Administrator, Residents) are stored with their English names, so the
+ * panel names them in the viewer's language; other roles are the community's own and show as written.
  */
 export function roleName(t: (key: string) => string, r: { key: string; name: string }): string {
-  return r.key === adminRoleKey ? t('admin.user.administrator') : r.name
+  if (r.key === adminRoleKey) return t('admin.user.administrator')
+  if (r.key === residentRoleKey) return t('admin.roles.residents.name')
+  return r.name
 }
 
 /** Whether the person may do p: "*" (the Administrator) matches every permission. */

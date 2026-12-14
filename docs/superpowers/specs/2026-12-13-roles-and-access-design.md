@@ -64,6 +64,12 @@ Rights have two independent sources:
 - **Staff** = an active person with at least one role.
 - **Administrator** is the one system role: it holds every permission, including every module permission, now and
   later. It cannot be edited or deleted. `users.is_admin` becomes this role.
+- **Residents** (owner, 2026-12-14; [ADR-0004 amendment](../../adr/0004-rights-come-from-roles-residency-makes-a-resident.md#amendment-2026-12-14-the-automatic-residents-role))
+  is the second system role, key `resident`. Every resident holds it automatically: computed from residencies, never
+  stored, never in `User.Roles`, so it makes nobody staff and counts for no escalation rule. It holds only modules'
+  ordinary (not risky) permissions, so a status still gives no panel rights; its name is fixed, it can't be deleted
+  or given by hand, and it has no label. `GET /admin/roles` counts residents as its holders and marks it
+  `automatic`; its holders list is empty.
 - No default Operator role (owner: it was a stub, no community has operators). No role templates (owner: job titles
   differ; admins make their own).
 - Statuses never give panel rights (owner, Q8).

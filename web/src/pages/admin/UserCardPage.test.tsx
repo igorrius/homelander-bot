@@ -4,7 +4,7 @@ import type { UserCard } from '../../api/types'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi, type Route } from '../../test/api'
-import { admin as meAdmin, adminPremiseSearch, adminRole, adminRoutes, feedModule, houses, labels, penaltiesModule, penalty, roles, site, statuses, userCard } from '../../test/fixtures'
+import { admin as meAdmin, adminPremiseSearch, adminRole, adminRoutes, feedModule, houses, labels, penaltiesModule, penalty, residentsRole, roles, site, statuses, userCard } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 import { choose, pickPremise } from '../../test/select'
 
@@ -311,9 +311,9 @@ describe('UserCardPage', () => {
     expect(await screen.findByText(uk.errors.first_admin)).toBeInTheDocument()
   })
 
-  it('lists every role held, each with a remove button, and offers the roles not held', async () => {
+  it('lists every role held, each with a remove button, and offers the roles not held (never the automatic Residents)', async () => {
     const { calls } = mockApi(routes(userCard({ roles: [adminRole, { id: 2, key: 'editor', name: 'Editor' }] }), {
-      'GET /admin/roles': { body: [...roles, { id: 3, key: 'r_polls', name: 'Polls', description: '', system: false, permissions: ['polls.manage'], holders: 0, labelId: null }] },
+      'GET /admin/roles': { body: [...roles, residentsRole, { id: 3, key: 'r_polls', name: 'Polls', description: '', system: false, automatic: false, permissions: ['polls.manage'], holders: 0, labelId: null }] },
       'DELETE /admin/users/5/roles/2': { body: userCard({ roles: [adminRole] }) },
     }))
     const { user } = renderApp('/admin/users/5')
@@ -331,8 +331,8 @@ describe('UserCardPage', () => {
     const me = { ...meAdmin, roles: [{ id: 4, key: 'r_hr', name: 'HR' }], permissions: ['roles.assign', 'people.view', 'feed.publish', 'staff'] }
     mockApi({ ...routes(userCard({ roles: [{ id: 2, key: 'editor', name: 'Editor' }] }), {
       'GET /admin/roles': { body: [...roles,
-        { id: 3, key: 'r_polls', name: 'Polls', description: '', system: false, permissions: ['polls.manage'], holders: 0, labelId: null },
-        { id: 5, key: 'r_news', name: 'News', description: '', system: false, permissions: ['feed.publish'], holders: 0, labelId: null }] },
+        { id: 3, key: 'r_polls', name: 'Polls', description: '', system: false, automatic: false, permissions: ['polls.manage'], holders: 0, labelId: null },
+        { id: 5, key: 'r_news', name: 'News', description: '', system: false, automatic: false, permissions: ['feed.publish'], holders: 0, labelId: null }] },
     }), 'GET /me': { body: me } })
     const { user } = renderApp('/admin/users/5')
     expect(await screen.findByRole('button', { name: removeRole('Editor') })).toBeInTheDocument()

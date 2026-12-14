@@ -23,12 +23,15 @@ func registerRoles(h handlerCtx, routes map[string]adminRoute) {
 	routes["DELETE /api/v1/admin/users/{id}/roles/{roleId}"] = adminRoute{domain.PermRolesAssign, h.unassignRole}
 }
 
+// roleDTO is a role as the panel lists it. Automatic marks Residents: every resident holds it, so holders counts the
+// residents and the holders list is empty; nobody gives or takes it.
 type roleDTO struct {
 	ID          int64    `json:"id"`
 	Key         string   `json:"key"`
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 	System      bool     `json:"system"`
+	Automatic   bool     `json:"automatic"`
 	Permissions []string `json:"permissions"`
 	Holders     int      `json:"holders"`
 	LabelID     *int64   `json:"labelId"`
@@ -39,7 +42,7 @@ func toRoleDTO(v domain.RoleView) roleDTO {
 	for _, p := range v.Permissions {
 		perms = append(perms, string(p))
 	}
-	return roleDTO{v.ID, v.Key, v.Name, v.Description, v.System, perms, v.Holders, v.LabelID}
+	return roleDTO{v.ID, v.Key, v.Name, v.Description, v.System, v.Automatic(), perms, v.Holders, v.LabelID}
 }
 
 // roleRefDTO is a role as a person's card and /me name it.
@@ -174,7 +177,8 @@ func (h handlerCtx) deleteRole(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// roleHolders lists everyone who holds the role, named as the viewer may see them.
+// roleHolders lists everyone who holds the role, named as the viewer may see them. For Residents (automatic) the list
+// is empty: every resident holds it, and GET /admin/roles counts them.
 func (h handlerCtx) roleHolders(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r, "id")
 	if err != nil {

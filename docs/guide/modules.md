@@ -75,8 +75,9 @@ them under **Permissions for roles**, so you see what you can hand out before yo
 - They appear in the role editor in **Residents → Roles**, in a section under the module's name; a risky one is
   marked **Sensitive** there. Putting a risky one into a role alerts every Administrator. An Administrator holds them all.
 - Every resident action requires such a permission: only people whose roles hold it see the action and can call it,
-  and the core checks it again on every call. To let residents use an action, add its permission to a role and give
-  them the role; labels never give access to an action. The same permissions tell the module who pressed a
+  and the core checks it again on every call. To give an action to every resident, add its permission to the
+  [Residents](people.md#roles) role; to give it to some people, add it to another role and give them that role.
+  Labels never give access to an action. The same permissions tell the module who pressed a
   button of its messages.
 - An update or a roll back that drops a permission takes it from every role, with an audit entry for each role.
 - Removing the module takes its permissions from the roles at once when it left no data; otherwise they stay

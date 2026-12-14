@@ -214,6 +214,9 @@ and those of installed [modules](guide/modules.md#permissions), with risky ones 
   changing their own roles. Adding a risky permission to a role and an agent's proposal to widen a role in use or to
   give one also alert the Administrators in the bot.
 - **The Administrator role is never changed through an agent**: not created, edited, given or taken.
+- **Residents**, the role every resident holds automatically, can only have its permissions changed (modules'
+  ordinary ones): adding one is always a proposal, removing one happens at once. It is never given,
+  taken or deleted, and its holders are counted, never listed.
 - **Giving a role** is always a proposal. The admin gives the agent a phone (`+<country code> …`); `role_assign`
   answers the same whether or not anyone has it, and the agent never learns who it is. `proposal_get` shows the phone
   masked and no preview or result, and `audit_list` hides people as targets. The admin sees who has the phone only in

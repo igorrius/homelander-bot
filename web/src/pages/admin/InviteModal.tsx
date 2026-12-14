@@ -58,7 +58,8 @@ function InviteForm({ onCreated, onCancel }: { onCreated(c: CreatedInvitation): 
   const mayAssign = can(me, 'roles.assign')
   const roles = useRoles(mayAssign)
   const catalog = usePermissionCatalog().data ?? []
-  const offered = mayAssign ? (roles.data ?? []).filter((r) => coversRoles(me, { roles: [r] }, roles.data)) : []
+  // Residents comes with a premise, never by hand.
+  const offered = mayAssign ? (roles.data ?? []).filter((r) => !r.automatic && coversRoles(me, { roles: [r] }, roles.data)) : []
   const statuses = (useStatuses().data ?? []).filter((s) => !s.archived)
 
   const [firstName, setFirstName] = useState('')

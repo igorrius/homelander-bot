@@ -439,6 +439,9 @@ holds them all), and `resident`.
 4. Try it in shadow mode: a person without the role sees no reset action and gets nothing from **Details**; a person
    with it sees the action in the bot under `/services`.
 
+To give an action to every resident instead (say, "Open the barrier"), add its permission to the built-in **Residents**
+role: everyone who lives here holds it automatically. It takes only ordinary permissions, never a risky one.
+
 **Watch out.** A module without the check lets anyone who sees the status message read the details: the core only
 guards actions, not what a module does on a button. Taking the permission from the role, or an update that drops
 it, takes it away at once; the module never learns who the people are, only what the presser holds.

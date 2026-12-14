@@ -125,7 +125,15 @@
       "summaryEmpty": "Nothing yet. Open a section on the left and tick permissions.",
       "riskyBadge": "Sensitive",
       "riskyCount": "Sensitive permissions: {{count}}",
-      "unsaved": "Unsaved changes"
+      "unsaved": "Unsaved changes",
+      "residents": {
+        "name": "Residents",
+        "description": "Every resident holds it automatically.",
+        "hint": "Everyone who lives here holds this role automatically, from their premises. It can hold only modules' ordinary permissions: use it to let all residents use a module's function, such as opening the barrier.",
+        "empty": "No installed module declares permissions yet.",
+        "noRisky": "Sensitive permissions are never given to every resident, so they are not listed here.",
+        "holders": "Every resident holds this role automatically. Residents now: {{count}}."
+      }
     },
     "title": "Admin panel",
     "menu": "Menu",
@@ -3218,7 +3226,8 @@
     "unknown_option": "Not one of the options",
     "has_values": "Records already have values",
     "has_duplicates": "Records already share values",
-    "needs_fields_read": "Needs the fields it listens to in fields.read"
+    "needs_fields_read": "Needs the fields it listens to in fields.read",
+    "residents_role": "The Residents role holds only modules' ordinary permissions"
   },
   "qr": {
     "title": "QR code"
