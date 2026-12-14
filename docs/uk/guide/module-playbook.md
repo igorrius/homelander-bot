@@ -477,7 +477,7 @@ export function on_event(e) {
 
 **У плані має бути:**
 
-- `pages`: `journal` з `"permission": "journal.read"`, `"surfaces": ["admin", "cabinet", "bot"]`;
+- `pages`: `journal` з `"permission": "journal.read"`, `"surfaces": ["admin", "cabinet", "bot"]`, `"command": "board"` (власна команда `/board` у меню бота);
 - `forms`: `question` з `"permission": "vote"` і полем `person`, захищеним `vote`;
 - `people: {"read": true}`, для поля доповідача і щоб рахувати членів через `people.with_permission("vote")`;
 - що кнопку `call` перевіряють двічі: ядро перевіряє `journal.read`, модуль перевіряє `chair` з `permissions`;

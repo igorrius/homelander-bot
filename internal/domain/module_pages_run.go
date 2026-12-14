@@ -29,6 +29,8 @@ type ModulePageView struct {
 	Surfaces   []string          `json:"surfaces"`
 	AdminGroup string            `json:"adminGroup"`
 	Card       bool              `json:"card"`
+	// Command is the page's own bot command, while the page is shown in the bot.
+	Command string `json:"command,omitempty"`
 }
 
 // ModuleFormView is a form as a person opens it: its fields, the choices of its person fields, and the values a
@@ -74,7 +76,7 @@ func (r *ModuleRuntime) PagesFor(ctx context.Context, userID int64) ([]ModulePag
 				continue
 			}
 			out = append(out, ModulePageView{Module: m.Code, ModuleName: m.Manifest.Name, Name: p.Name, Title: p.Title,
-				Icon: p.Icon, Surfaces: surfaces, AdminGroup: p.Group(), Card: p.Card})
+				Icon: p.Icon, Surfaces: surfaces, AdminGroup: p.Group(), Card: p.Card, Command: p.BotCommand()})
 		}
 	}
 	return out, nil

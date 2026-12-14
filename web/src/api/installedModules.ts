@@ -63,7 +63,7 @@ export interface ModuleManifest {
   /** A data key it keeps its current state in, shown next to its actions. */
   status?: string
   /** Its own pages, each a menu item for the holders of its permission. */
-  pages?: { name: string; title: Record<string, string>; icon?: string; permission: string; surfaces: string[]; admin_group?: string; card?: boolean }[]
+  pages?: { name: string; title: Record<string, string>; icon?: string; permission: string; surfaces: string[]; admin_group?: string; card?: boolean; command?: string }[]
   /** Forms its pages and its bot messages open. */
   forms?: { name: string; title: Record<string, string>; permission: string; submit?: Record<string, string>; fields: SettingField[] }[]
   /** It may list the holders of its permissions. */

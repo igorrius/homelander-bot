@@ -125,6 +125,7 @@ type Bot struct {
 	buttons   []buttonRoute
 	starts    []startRoute
 	commands  []commandRoute
+	dynamic   []domain.DynamicCommandHandler
 	texts     []domain.TextHandler
 	// fileHandlers take private photos and documents; files reads them.
 	fileHandlers []domain.FileHandler

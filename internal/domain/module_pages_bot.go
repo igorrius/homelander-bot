@@ -8,6 +8,7 @@ import (
 	"html"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -635,4 +636,58 @@ func (r *ModuleRuntime) PrunePageKeys(ctx context.Context) error {
 		return fmt.Errorf("prune page keys: %w", err)
 	}
 	return nil
+}
+
+// botMaxPageCommands keeps the page commands within Telegram's 100 commands a menu, with room for the bot's own.
+const botMaxPageCommands = 80
+
+// MenuCommands are the person's module pages in the bot, one command each (module pages: own menu items).
+func (b *ModuleActionsBot) MenuCommands(ctx context.Context, u User) []MenuCommand {
+	if b.RT.I18n == nil || u.Status != StatusActive {
+		return nil
+	}
+	pages, err := b.pagesFor(ctx, u)
+	if err != nil {
+		return nil
+	}
+	loc := b.loc(ctx, u)
+	out := []MenuCommand{}
+	for _, p := range pages {
+		if p.Command == "" || len(out) == botMaxPageCommands {
+			continue
+		}
+		out = append(out, MenuCommand{Name: p.Command, Description: moduleName(p.Title, loc, p.Name)})
+	}
+	return out
+}
+
+// OnDynamicCommand opens the page whose command is name, for a person who may open it in the bot.
+func (b *ModuleActionsBot) OnDynamicCommand(ctx context.Context, messenger, fromExternalID, chatID, name string) (bool, error) {
+	if b.RT.I18n == nil {
+		return false, nil
+	}
+	u, err := b.user(ctx, messenger, fromExternalID)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	pages, err := b.pagesFor(ctx, u)
+	if err != nil {
+		return false, err
+	}
+	i := slices.IndexFunc(pages, func(p ModulePageView) bool { return p.Command == name })
+	if i < 0 {
+		return false, nil
+	}
+	rep, err := b.page(ctx, u, b.loc(ctx, u), pages[i].Module, pages[i].Name, "", "")
+	if err != nil {
+		return false, err
+	}
+	ms, err := b.Messengers.Get(messenger)
+	if err != nil {
+		return false, err
+	}
+	_, err = ms.Send(ctx, Destination{ChatID: chatID}, OutMessage{Text: rep.Text, HTML: rep.HTML, Keyboard: rep.Keyboard})
+	return err == nil, err
 }

@@ -46,7 +46,11 @@ func permissionsOf(m ModuleManifest) ModulePermissions {
 	}
 	// Pages and forms are listed with the actions: each is what people may open, and who (module pages).
 	for _, pg := range m.Pages {
-		p.Actions = append(p.Actions, "page "+pg.Name+" ("+strings.Join(pg.Surfaces, ", ")+"; permission: "+pg.Permission+")")
+		line := "page " + pg.Name + " (" + strings.Join(pg.Surfaces, ", ") + "; permission: " + pg.Permission
+		if c := pg.BotCommand(); c != "" {
+			line += "; bot command: /" + c
+		}
+		p.Actions = append(p.Actions, line+")")
 	}
 	for _, f := range m.Forms {
 		p.Actions = append(p.Actions, "form "+f.Name+" (permission: "+f.Permission+")")

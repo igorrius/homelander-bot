@@ -367,6 +367,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleButtons(domain.ActionButtonPrefix, moduleActions, "")
 	bot.HandleButtons(domain.PageButtonPrefix, moduleActions.Pages(), "")
 	bot.HandleCommand("services", moduleActions)
+	bot.HandleDynamicCommands(moduleActions)
 	bot.HandleStart("home", reportCards)
 	// Invitations (roles and access §6): the link claims the invitation, the shared phone accepts it.
 	bot.HandleStart(domain.InvitationStartPrefix, invitations)

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -212,6 +213,9 @@ func (r *ModuleRuntime) Logs(ctx context.Context, code string, before int64, lim
 // exports on_event. Top-level code runs, but host calls there are refused.
 func (r *ModuleRuntime) Check(ctx context.Context, m ModuleManifest, source string) error {
 	if err := m.Validate(r.builtinCodes()); err != nil {
+		return err
+	}
+	if err := r.checkPageCommands(ctx, m); err != nil {
 		return err
 	}
 	items, err := r.R.Data.List(ctx)
@@ -1131,4 +1135,30 @@ func (mi *moduleInstruments) call(ctx context.Context, module, fn, result string
 	}
 	mi.calls.Add(ctx, 1, metric.WithAttributes(attribute.String("module", module), attribute.String("call", fn),
 		attribute.String("result", result)))
+}
+
+// checkPageCommands refuses a page command another installed module's page already has: the bot has one menu.
+func (r *ModuleRuntime) checkPageCommands(ctx context.Context, m ModuleManifest) error {
+	mods, err := r.R.InstalledModules.List(ctx)
+	if err != nil {
+		return err
+	}
+	taken := map[string]string{}
+	for _, o := range mods {
+		if o.Code == m.Code {
+			continue
+		}
+		for _, p := range o.Manifest.Pages {
+			if c := p.BotCommand(); c != "" {
+				taken[c] = o.Code
+			}
+		}
+	}
+	for i, p := range m.Pages {
+		if by, ok := taken[p.BotCommand()]; ok {
+			return &ValidationError{Fields: map[string]string{"pages." + strconv.Itoa(i) + ".command": "taken"},
+				Details: map[string]string{"module": by}}
+		}
+	}
+	return nil
 }

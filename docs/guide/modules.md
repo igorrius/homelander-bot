@@ -96,8 +96,9 @@ Each page is guarded by one of the module's permissions, so it appears only to p
   the built-in items. It opens at `/admin/m/<module>/<page>`.
 - **In the cabinet**, as a section of its menu at `/my/m/<module>/<page>`. Such a page can also be put into the phone
   bottom bar in **Site → Phone menu**, and may show a card on the cabinet home.
-- **In the bot**, in `/services`, above the actions: the page is a message with buttons, and a form opens inside
-  Telegram.
+- **In the bot**, as a command of its own in the bot's menu (such as `/board`), only for the people who may open it;
+  the page is also listed in `/services`, above the actions. The page is a message with buttons, and a form opens
+  inside Telegram.
 
 The module fills a page from a fixed set of blocks (headings, text, notices, figures, tables, cards, progress, a
 timeline, charts, tabs, buttons, a pager and forms); Homelander draws them in its own look. A module never brings HTML
