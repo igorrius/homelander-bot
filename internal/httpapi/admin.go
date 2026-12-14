@@ -530,7 +530,7 @@ type oldRoleFlags struct {
 	Operator *bool `json:"isOperator"`
 }
 
-// refuse answers 400 use_roles for every old flag the body carries, and reports whether it did.
+// refuse answers a validation error (use_roles) for every old flag the body carries, and reports whether it did.
 func (f oldRoleFlags) refuse(h handlerCtx, w http.ResponseWriter) bool {
 	fields := map[string]string{}
 	for name, v := range map[string]*bool{"isResident": f.Resident, "isAdmin": f.Admin, "isOperator": f.Operator} {
