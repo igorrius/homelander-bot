@@ -181,7 +181,7 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 	case "msg.reply":
 		return run.msgReply(ctx, args)
 	case "msg.dm":
-		return nil, modrt.Refuse("unsupported", "private messages need a personal-data purpose, which modules cannot declare yet")
+		return run.msgDM(ctx, args)
 	case "vehicles.normalize":
 		return run.vehiclesNormalize(args)
 	case "vehicles.lookup":

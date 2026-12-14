@@ -3386,6 +3386,7 @@
         "enabled": "Module turned on",
         "disabled": "Module turned off",
         "settings_saved": "Module settings changed",
+        "person_message": "Module wrote privately to a holder of its permission",
         "premise_message": "Module wrote privately to a premise's residents",
         "action": "Resident used a module action",
         "call": "Someone pressed a button on a module's page",

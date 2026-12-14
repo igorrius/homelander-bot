@@ -70,7 +70,7 @@
       tag_user: (chat, user, templates, opts) => host("msg.tag_user", [chat, user, templates, opts ?? null]),
       send_premise: (premise, text, options) => host("msg.send_premise", [premise, text, opt(options)]),
       reply: (text, options) => host("msg.reply", [text, opt(options)]),
-      dm: (user, text) => host("msg.dm", [user, text]),
+      dm: (user, text, options) => host("msg.dm", [user, text, opt(options)]),
     },
     chat: {
       approve: (chat, user) => host("chat.approve", [chat, user]),

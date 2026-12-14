@@ -482,7 +482,10 @@ Read module_guide first and show me the plan.
 - `forms`: `question` with `"permission": "vote"` and a `person` field guarded by `vote`;
 - `people: {"read": true}`, for the reporter field and to count members with `people.with_permission("vote")`;
 - that a `call` button is checked twice: the core checks `journal.read`, the module checks `chair` from
-  `permissions`.
+  `permissions`;
+- for a "vote now" reminder: `messages.private`, and `msg.dm(id, text)` to each member from
+  `people.with_permission("vote")` who has not voted yet. `msg.dm` reaches only holders of the module's own
+  permissions, never a plain resident.
 
 **The core of the module:**
 

@@ -480,7 +480,10 @@ export function on_event(e) {
 - `pages`: `journal` з `"permission": "journal.read"`, `"surfaces": ["admin", "cabinet", "bot"]`;
 - `forms`: `question` з `"permission": "vote"` і полем `person`, захищеним `vote`;
 - `people: {"read": true}`, для поля доповідача і щоб рахувати членів через `people.with_permission("vote")`;
-- що кнопку `call` перевіряють двічі: ядро перевіряє `journal.read`, модуль перевіряє `chair` з `permissions`.
+- що кнопку `call` перевіряють двічі: ядро перевіряє `journal.read`, модуль перевіряє `chair` з `permissions`;
+- для нагадування «проголосуйте»: `messages.private` і `msg.dm(id, text)` кожному члену з
+  `people.with_permission("vote")`, хто ще не голосував. `msg.dm` пише лише власникам дозволів самого модуля,
+  ніколи звичайному мешканцю.
 
 **Основа модуля:**
 
