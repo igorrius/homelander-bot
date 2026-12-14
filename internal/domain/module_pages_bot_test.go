@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -82,4 +83,77 @@ func TestModulePagesBot(t *testing.T) {
 	if r, err := pages.OnButton(ctx, "telegram", "923", "1", "mp:o:board:journal"); err != nil || !strings.Contains(r.Text, "may not open") {
 		t.Errorf("resident = %+v, %v", r, err)
 	}
+}
+
+// A bot page is a command of its own in the menu of the people who may open it, and the command opens it.
+func TestModulePageCommands(t *testing.T) {
+	t.Parallel()
+	e, rt, reader, _, _, res := boardEnv(t)
+	tr, err := i18n.New(locales.FS, "uk", []string{"uk", "en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt.I18n, rt.DefaultLocale = tr, func(_ ctxT) string { return "en" }
+	msgr := &fakeMessenger{}
+	bot := &domain.ModuleActionsBot{RT: rt, Messengers: domain.Messengers{"telegram": msgr}}
+	e.link(reader, "931")
+	e.link(res, "933")
+
+	if got := bot.MenuCommands(ctx, e.get(reader.ID)); len(got) != 1 || got[0].Name != "journal" || got[0].Description != "Journal" {
+		t.Errorf("reader's commands = %+v", got)
+	}
+	if got := bot.MenuCommands(ctx, e.get(res.ID)); len(got) != 0 {
+		t.Errorf("a resident without the role gets %+v", got)
+	}
+	if taken, err := bot.OnDynamicCommand(ctx, "telegram", "933", "933", "journal"); taken || err != nil {
+		t.Errorf("resident's /journal = %v, %v", taken, err)
+	}
+	if taken, err := bot.OnDynamicCommand(ctx, "telegram", "931", "931", "nope"); taken || err != nil {
+		t.Errorf("/nope = %v, %v", taken, err)
+	}
+	if taken, err := bot.OnDynamicCommand(ctx, "telegram", "931", "931", "journal"); !taken || err != nil {
+		t.Fatalf("/journal = %v, %v", taken, err)
+	}
+	if len(msgr.sends) != 1 || !strings.Contains(msgr.sends[0].Msg.Text, "<b>Journal</b>") || msgr.sends[0].To.ChatID != "931" {
+		t.Errorf("sent = %+v", msgr.sends)
+	}
+
+	// Another module cannot take the same command; its own name or a free one is fine.
+	other := boardManifest()
+	other.Code, other.Data.Own = "minutes", []string{"minutes.*"}
+	if err := rt.Check(ctx, other, boardSource); !hasField(err, "pages.0.command", "taken") {
+		t.Errorf("same command = %v", err)
+	}
+	other.Pages[0].Command = "minutes"
+	if err := rt.Check(ctx, other, boardSource); err != nil {
+		t.Errorf("own command = %v", err)
+	}
+}
+
+func TestModulePageCommandRules(t *testing.T) {
+	t.Parallel()
+	for cmd, want := range map[string]string{"services": "reserved", "Board": "invalid", "board-x": "invalid"} {
+		m := boardManifest()
+		m.Pages[0].Command = cmd
+		if err := m.Validate(nil); !hasField(err, "pages.0.command", want) {
+			t.Errorf("%s: %v", cmd, err)
+		}
+	}
+	m := boardManifest()
+	m.Pages[0].Surfaces, m.Pages[0].Command = []string{"cabinet"}, "board"
+	if err := m.Validate(nil); !hasField(err, "pages.0.command", "not_in_bot") {
+		t.Errorf("not in bot: %v", err)
+	}
+	m = boardManifest()
+	m.Pages = append(m.Pages, m.Pages[0])
+	m.Pages[1].Name = "second"
+	m.Pages[1].Command = "journal"
+	if err := m.Validate(nil); !hasField(err, "pages.1.command", "duplicate") {
+		t.Errorf("duplicate: %v", err)
+	}
+}
+
+func hasField(err error, field, code string) bool {
+	var v *domain.ValidationError
+	return errors.As(err, &v) && v.Fields[field] == code
 }

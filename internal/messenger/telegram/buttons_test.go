@@ -197,3 +197,44 @@ func TestButtonRouteHandlerChoosesBusyText(t *testing.T) {
 		t.Fatalf("a press without a busy text was flashed: %+v", ed)
 	}
 }
+
+// fakeDynamic has the command "board" for active people.
+type fakeDynamic struct{ got []string }
+
+func (f *fakeDynamic) MenuCommands(_ context.Context, u domain.User) []domain.MenuCommand {
+	if u.Status != domain.StatusActive {
+		return nil
+	}
+	return []domain.MenuCommand{{Name: "board", Description: "Board decisions"}}
+}
+
+func (f *fakeDynamic) OnDynamicCommand(_ context.Context, messenger, from, chat, name string) (bool, error) {
+	f.got = append(f.got, messenger+" "+from+" "+chat+" "+name)
+	return name == "board", nil
+}
+
+func TestDynamicCommands(t *testing.T) {
+	r := newRig(t)
+	d := &fakeDynamic{}
+	r.bot.HandleCommand("polls", &fakeCommand{ok: true})
+	r.bot.HandleDynamicCommands(d)
+	u := domain.User{ID: 1, Status: domain.StatusActive, Locale: "uk"}
+	if err := r.bot.SetChatMenu(ctx, "42", u); err != nil {
+		t.Fatal(err)
+	}
+	cmds := r.api.commands["chat:42/"]
+	if last := cmds[len(cmds)-1]; last.Command != "board" || last.Description != "Board decisions" {
+		t.Fatalf("menu = %+v", cmds)
+	}
+	// A routed command never reaches it; an unknown one gets the help.
+	r.bot.HandleUpdate(ctx, textUpdate(1, 42, "uk", "/polls"))
+	r.bot.HandleUpdate(ctx, textUpdate(2, 42, "uk", "/Board"))
+	r.bot.HandleUpdate(ctx, textUpdate(3, 42, "uk", "/nope"))
+	if len(d.got) != 2 || d.got[0] != "telegram 42 42 board" || d.got[1] != "telegram 42 42 nope" {
+		t.Fatalf("got %v", d.got)
+	}
+	m := r.api.messages()
+	if len(m) != 1 || m[0].text != r.tr.T("uk", "bot.help", nil, nil) {
+		t.Fatalf("messages = %+v", m)
+	}
+}

@@ -100,6 +100,20 @@ type CommandHandler interface {
 	InMenuFor(ctx context.Context, u User) bool
 }
 
+// MenuCommand is one command in a person's bot menu: its name (without "/") and what it does.
+type MenuCommand struct {
+	Name        string
+	Description string
+}
+
+// DynamicCommandHandler answers commands that are not known when the bot starts, such as module pages' own commands.
+type DynamicCommandHandler interface {
+	// MenuCommands are the person's commands now, in their language.
+	MenuCommands(ctx context.Context, u User) []MenuCommand
+	// OnDynamicCommand answers /name; false when it is none of the handler's commands for this person.
+	OnDynamicCommand(ctx context.Context, messenger, fromExternalID, chatID, name string) (bool, error)
+}
+
 // SentMessage is what a messenger posted.
 type SentMessage struct {
 	ID string // the messenger's message id

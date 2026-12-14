@@ -73,7 +73,28 @@ type ModulePage struct {
 	AdminGroup string `json:"admin_group,omitempty"`
 	// Card shows the page's card (the page rendered for surface card) on the cabinet home.
 	Card bool `json:"card,omitempty"`
+	// Command is the page's own command in the bot's menu (without "/"), for a page shown in the bot; empty means
+	// the page's name.
+	Command string `json:"command,omitempty"`
 }
+
+// BotCommand is the page's command in the bot's menu, or "" when the page is not in the bot.
+func (p ModulePage) BotCommand() string {
+	if !slices.Contains(p.Surfaces, PageSurfaceBot) {
+		return ""
+	}
+	if p.Command != "" {
+		return p.Command
+	}
+	return p.Name
+}
+
+// ReservedBotCommands are the bot's own commands: a module page cannot take them.
+var ReservedBotCommands = []string{"start", "cabinet", "rules", "penalties", "polls", "privacy", "projects", "car",
+	"services", "metrics", "help", "settings", "register", "menu", "stop", "cancel"}
+
+// modPageCommandRe is a Telegram bot command a page may take.
+var modPageCommandRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 
 // On says whether the page is shown on a surface.
 func (p ModulePage) On(surface string) bool {
@@ -134,7 +155,7 @@ func checkPages(v validation, m *ModuleManifest) {
 	if len(m.Pages) > moduleMaxPages {
 		v.add("pages", "too_many")
 	}
-	seen := map[string]bool{}
+	seen, commands := map[string]bool{}, map[string]bool{}
 	for i, p := range m.Pages {
 		f := "pages." + strconv.Itoa(i)
 		if !modPageNameRe.MatchString(p.Name) {
@@ -165,6 +186,20 @@ func checkPages(v validation, m *ModuleManifest) {
 		}
 		if p.Card && !slices.Contains(p.Surfaces, PageSurfaceCabinet) {
 			v.add(f+".card", "invalid")
+		}
+		switch cmd := p.BotCommand(); {
+		case p.Command != "" && !slices.Contains(p.Surfaces, PageSurfaceBot):
+			v.add(f+".command", "not_in_bot")
+		case cmd == "":
+		case !modPageCommandRe.MatchString(cmd):
+			v.add(f+".command", "invalid")
+		case slices.Contains(ReservedBotCommands, cmd):
+			v.add(f+".command", "reserved")
+		case commands[cmd]:
+			v.add(f+".command", "duplicate")
+		}
+		if cmd := p.BotCommand(); cmd != "" {
+			commands[cmd] = true
 		}
 	}
 	if len(m.Forms) > moduleMaxForms {
@@ -211,7 +246,7 @@ func checkPages(v validation, m *ModuleManifest) {
 func pageGuards(m ModuleManifest) []string {
 	out := make([]string, 0, len(m.Pages))
 	for _, p := range m.Pages {
-		out = append(out, "page:"+p.Name+"\x00"+p.Permission+"\x00"+strings.Join(p.Surfaces, ","))
+		out = append(out, "page:"+p.Name+"\x00"+p.Permission+"\x00"+strings.Join(p.Surfaces, ",")+"\x00"+p.BotCommand())
 	}
 	slices.Sort(out)
 	return out

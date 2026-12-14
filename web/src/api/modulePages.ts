@@ -22,6 +22,8 @@ export interface MyPage {
   adminGroup: string
   /** It also has a card on the cabinet home. */
   card: boolean
+  /** The page's own bot command, while it is shown in the bot. */
+  command?: string
 }
 
 export type Tone = '' | 'default' | 'muted' | 'info' | 'success' | 'warning' | 'danger'

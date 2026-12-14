@@ -297,7 +297,7 @@ and Homelander draws them on every surface in its own look (the bot as one messa
 
 ```json
 "pages": [{"name": "journal", "title": {"en": "Board decisions"}, "icon": "gavel", "permission": "journal.read",
-           "surfaces": ["admin", "cabinet", "bot"], "admin_group": "affairs", "card": true}],
+           "surfaces": ["admin", "cabinet", "bot"], "admin_group": "affairs", "card": true, "command": "board"}],
 "forms": [{"name": "question", "title": {"en": "New question"}, "permission": "vote", "submit": {"en": "Put to the vote"},
            "fields": [{"key": "title", "type": "text", "label": {"en": "Question"}, "required": true},
                       {"key": "due", "type": "datetime", "label": {"en": "Vote until"}},
@@ -310,7 +310,11 @@ and Homelander draws them on every surface in its own look (the bot as one messa
   check, alert, info, settings, star, heart, money, box, map, clock, shield`; `permission` one of the module's
   own; `surfaces` any of `admin` (staff only), `cabinet`, `bot`; `admin_group` the panel's menu group:
   `residents`, `buildings`, `communication` or `affairs` (default); `card: true` (with `cabinet`) also shows
-  the page's short form on the cabinet home.
+  the page's short form on the cabinet home; `command` (a page with `bot`) its own command in the bot's menu,
+  `[a-z][a-z0-9_]*` ≤ 32, default the page's `name`: only the people who may open the page see it, and it answers
+  with the page. Not one of the bot's own (`start`, `cabinet`, `rules`, `penalties`, `polls`, `privacy`,
+  `projects`, `car`, `services`, `metrics`, `help`, `settings`, `register`, `menu`, `stop`, `cancel`), not another
+  installed module's page command (`taken`). Pick a short word people will type: `board`, `meters`.
 - `forms` (≤ 20): `name`, `title`, `permission`, optional `submit` (the button's text), `fields` (≤ 30) of the
   settings' types except `secret`, `destination`, `data_key` and `schedule`.
 - `people.read: true` allows `people.*` and `person` fields.

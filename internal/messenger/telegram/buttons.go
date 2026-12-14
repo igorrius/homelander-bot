@@ -44,6 +44,11 @@ func (b *Bot) HandleText(h domain.TextHandler) {
 	b.texts = append(b.texts, h)
 }
 
+// HandleDynamicCommands offers h the private commands no route takes, and adds h's commands to each person's menu.
+func (b *Bot) HandleDynamicCommands(h domain.DynamicCommandHandler) {
+	b.dynamic = append(b.dynamic, h)
+}
+
 // HandleCommand routes the private command /name to h.
 func (b *Bot) HandleCommand(name string, h domain.CommandHandler) {
 	b.commands = append(b.commands, commandRoute{name, h})
@@ -158,7 +163,37 @@ func (b *Bot) routeCommand(ctx context.Context, m *gotgbot.Message) (handled, ta
 		}
 		return true, ok && err == nil
 	}
+	name, ok := b.commandName(m.Text)
+	if !ok {
+		return false, false
+	}
+	for _, h := range b.dynamic {
+		ok, err := h.OnDynamicCommand(ctx, Type, strconv.FormatInt(m.From.Id, 10), strconv.FormatInt(m.Chat.Id, 10), name)
+		if err != nil {
+			b.log.Warn("telegram command not handled", "command", name, "err", err)
+			return true, false
+		}
+		if ok {
+			return true, true
+		}
+	}
 	return false, false
+}
+
+// commandName is the command of a text ("/board" or "/board@thisbot"), lowercased; false for any other text.
+func (b *Bot) commandName(text string) (string, bool) {
+	word, _, _ := strings.Cut(text, " ")
+	name, ok := strings.CutPrefix(word, "/")
+	if !ok || name == "" {
+		return "", false
+	}
+	if n, at, found := strings.Cut(name, "@"); found {
+		if !strings.EqualFold(at, b.username) {
+			return "", false
+		}
+		name = n
+	}
+	return strings.ToLower(name), true
 }
 
 // menuCommandsFor are the routed commands in u's menu now.
@@ -167,6 +202,11 @@ func (b *Bot) menuCommandsFor(ctx context.Context, lang string, u domain.User) [
 	for _, r := range b.commands {
 		if r.h.InMenuFor(ctx, u) {
 			out = append(out, gotgbot.BotCommand{Command: r.name, Description: b.tr.T(lang, "bot.commands."+r.name, nil, nil)})
+		}
+	}
+	for _, h := range b.dynamic {
+		for _, c := range h.MenuCommands(ctx, u) {
+			out = append(out, gotgbot.BotCommand{Command: c.Name, Description: c.Description})
 		}
 	}
 	return out

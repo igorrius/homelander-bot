@@ -478,7 +478,7 @@ Read module_guide first and show me the plan.
 
 **The plan should say:**
 
-- `pages`: `journal` with `"permission": "journal.read"`, `"surfaces": ["admin", "cabinet", "bot"]`;
+- `pages`: `journal` with `"permission": "journal.read"`, `"surfaces": ["admin", "cabinet", "bot"]`, `"command": "board"` (its own `/board` in the bot's menu);
 - `forms`: `question` with `"permission": "vote"` and a `person` field guarded by `vote`;
 - `people: {"read": true}`, for the reporter field and to count members with `people.with_permission("vote")`;
 - that a `call` button is checked twice: the core checks `journal.read`, the module checks `chair` from

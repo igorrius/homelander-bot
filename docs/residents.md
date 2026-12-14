@@ -161,7 +161,7 @@ phone goes to the caller only if you press **Send my phone number**. See
 ## A module's pages {#module-pages}
 
 A module of your community may have pages of its own, for example the board's decisions for its members. You see such a
-page in the cabinet menu, and in the bot's `/services`, only if one of your roles allows it. Its buttons and forms work
+page in the cabinet menu, and as its own command in the bot's menu, only if one of your roles allows it. Its buttons and forms work
 the same way everywhere; a form opened from the bot opens inside Telegram.
 
 ## My penalties {#penalties}

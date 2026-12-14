@@ -24,7 +24,7 @@ module fills a page with **blocks** from a fixed catalog; Homelander draws them 
 module writes data and logic, never interface code.
 
 ```
-manifest pages/forms ──▶ menu items by permission (admin sidebar · cabinet nav · bot /services)
+manifest pages/forms ──▶ menu items by permission (admin sidebar · cabinet nav · own bot command)
 person opens a page ──▶ core checks permission ──▶ view:<page> event (sync) ──▶ module returns blocks
 person presses a button ──▶ core checks ──▶ call:<page> / opens a form / opens another page
 person submits a form ──▶ core checks permission and validates values ──▶ form:<form> event (sync)
@@ -148,7 +148,7 @@ in the "Board" role, one source of truth.
   which `site.menu` accepts), so they appear in the cabinet menu and, unchanged, among the items the community may
   order in "Menu on phones". Route `/my/m/:module/:page`. Pages with `card` show a card on the cabinet home.
 - **Forms** open in a modal (admin, cabinet) or inline (`form` block).
-- **Bot.** `/services` lists the person's `bot` pages above the actions. A page is one message: blocks as text, their
+- **Bot.** Each `bot` page has its own command in the person's bot menu (`command`, default the page's `name`; not one of the bot's own commands, not another installed module's page command: `taken` at install), added 2026-12-14 after the owner found pages hidden under `/services`. `/services` also lists the person's `bot` pages above the actions. A page is one message: blocks as text, their
   buttons as inline keys, and "◀ Menu". A key's target is stored on the server (`mp:<id>`), so Telegram's 64-byte
   limit does not bind args. A form opens as a Telegram Mini App (`/tg/form/<id>`) checked with the Mini App's launch
   data; after submit the page message refreshes. Action results show their buttons too.
