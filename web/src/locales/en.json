@@ -3186,6 +3186,12 @@
         "updated": "Role changed",
         "deleted": "Role deleted"
       },
+      "invitation": {
+        "created": "Invitation created",
+        "accepted": "Invitation accepted",
+        "revoked": "Invitation revoked",
+        "expired": "Invitation expired"
+      },
       "user": {
         "applied": "Applied",
         "approved": "Approved",

@@ -287,6 +287,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	messengers := domain.Messengers{}
 	chats := &domain.ChatService{R: repos, Now: now, Messengers: messengers, Log: log, LeaveGrace: leaveGrace, Modules: modules}
+	invitations := &domain.InvitationService{R: repos, Now: now, Secret: cfg.AppSecret, Region: cfg.DefaultPhoneRegion,
+		Limits: limits, Notifier: notifier, Messengers: messengers, I18n: tr, PublicURL: cfg.PublicURL.String(),
+		DefaultLocale: siteLocale, Alerts: alerts, OnActivated: auth.OnActivated, Events: moduleRuntime.OnCoreEvent, Log: log}
 	penaltySink := &domain.PenaltySink{S: penalties, Log: log}
 	bus.Subscribe(events, "penalties", penaltySink.OnGroupEvent)
 	bot, err := telegram.NewWithLocales(tgAPI, auth, chats, telegram.EventSink{Sink: domain.GroupPublisher{Bus: events}}, tr,
@@ -495,7 +498,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 			}
 		}()
 	}
-	go cleanup(ctx, auth, users, notifier, syncStatusLabels, log)
+	go cleanup(ctx, auth, users, invitations, notifier, syncStatusLabels, log)
 	go worker.Run(ctx)
 	go penaltyWorker.Run(ctx)
 	go moduleRuntime.Run(ctx)
@@ -557,10 +560,12 @@ func serveMetrics(addr string, h http.Handler, log *slog.Logger, errc chan<- err
 	return srv, nil
 }
 
-// cleanup deletes expired sessions, registration and login links, and old outbox rows every hour, and syncs the
-// labels by residency status (powers of attorney start and end by date).
-func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserService, notifier *domain.Notifier,
-	syncLabels func(context.Context) error, log *slog.Logger) {
+// cleanup deletes expired sessions, registration and login links, and old outbox rows every hour, expires the
+// invitations whose lifetime is over, and syncs the labels by residency status (powers of attorney start and end
+// by date).
+func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserService,
+	invitations *domain.InvitationService, notifier *domain.Notifier, syncLabels func(context.Context) error,
+	log *slog.Logger) {
 	t := time.NewTicker(cleanupEvery)
 	defer t.Stop()
 	for {
@@ -575,6 +580,11 @@ func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserSe
 			}
 			if _, err := users.CleanRegistrationTokens(ctx); err != nil {
 				log.Warn("registration link cleanup failed", "err", err)
+			}
+			if n, err := invitations.ExpireDue(ctx); err != nil {
+				log.Warn("invitation expiry failed", "err", err)
+			} else if n > 0 {
+				log.Info("invitations expired", "count", n)
 			}
 			if _, err := auth.CleanLoginLinks(ctx); err != nil {
 				log.Warn("login link cleanup failed", "err", err)

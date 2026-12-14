@@ -103,6 +103,18 @@ const (
 	ActUserForceActivated = "user.activated_manually"
 )
 
+// Audit actions of invitations (roles and access, spec §6). The target is InvitationTarget; the raw code is never
+// in the details.
+const (
+	ActInvitationCreated  = "invitation.created"
+	ActInvitationAccepted = "invitation.accepted"
+	ActInvitationRevoked  = "invitation.revoked"
+	ActInvitationExpired  = "invitation.expired"
+)
+
+// InvitationTarget is the audit target of an invitation.
+func InvitationTarget(id int64) string { return "invitation:" + strconv.FormatInt(id, 10) }
+
 // UserTarget is the audit target of a user.
 func UserTarget(id int64) string { return "user:" + strconv.FormatInt(id, 10) }
 

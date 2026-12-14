@@ -83,6 +83,8 @@ type Repos struct {
 	Fields FieldRepo
 	// JoinRequests are the pending requests to join accepted chats (#389); nil: none are kept.
 	JoinRequests JoinRequestRepo
+	// Invitations are the invitations administrators make for people who aren't residents (roles and access §6).
+	Invitations InvitationRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.
@@ -276,16 +278,27 @@ func (s *UserService) checkResidency(ctx context.Context, v validation, premiseI
 
 // checkResidencyAt is checkResidency reporting under the given field names.
 func (s *UserService) checkResidencyAt(ctx context.Context, v validation, premiseField, statusField string, premiseID, statusID int64, registering bool) error {
-	p, err := s.R.Premises.Get(ctx, premiseID)
+	if registering {
+		p, err := s.R.Premises.Get(ctx, premiseID)
+		if err == nil && !slices.Contains(RegistrationTypes, p.Type) {
+			v.add(premiseField, "invalid")
+		}
+	}
+	return checkResidencyRules(ctx, s.R, v, premiseField, statusField, premiseID, statusID)
+}
+
+// checkResidencyRules checks the premise and status of a residency an admin gives (a residency change, an
+// invitation): the premise exists and its house is not archived, the status exists and is not archived. Problems
+// are reported under the given field names.
+func checkResidencyRules(ctx context.Context, r Repos, v validation, premiseField, statusField string, premiseID, statusID int64) error {
+	p, err := r.Premises.Get(ctx, premiseID)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		v.add(premiseField, "invalid")
 	case err != nil:
 		return err
-	case registering && !slices.Contains(RegistrationTypes, p.Type):
-		v.add(premiseField, "invalid")
 	case p.HouseID != 0:
-		h, err := s.R.Houses.Get(ctx, p.HouseID)
+		h, err := r.Houses.Get(ctx, p.HouseID)
 		if err != nil {
 			return err
 		}
@@ -293,7 +306,7 @@ func (s *UserService) checkResidencyAt(ctx context.Context, v validation, premis
 			v.add(premiseField, "invalid")
 		}
 	}
-	st, err := s.R.Statuses.Get(ctx, statusID)
+	st, err := r.Statuses.Get(ctx, statusID)
 	switch {
 	case errors.Is(err, ErrNotFound) || (err == nil && st.Archived):
 		v.add(statusField, "invalid")

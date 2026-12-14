@@ -25,7 +25,8 @@ const (
 	ActRoleDeleted = "role.deleted"
 )
 
-// StripRoleDeleted is the reason of each role.unassigned entry a role's deletion writes for its holders.
+// StripRoleDeleted is the reason of each role.unassigned entry a role's deletion writes for its holders, and of each
+// invitation.revoked entry for the open invitations that named the role.
 const StripRoleDeleted = "role_deleted"
 
 // Limits of a role's texts, in characters.
@@ -272,7 +273,8 @@ func (s *RoleService) Update(ctx context.Context, id int64, in RoleInput, a Acto
 }
 
 // Delete removes a role: it is taken from every holder (whatever their status, each audited with
-// StripRoleDeleted, their sessions ended), its label goes, then the role. Nobody deletes a role they hold.
+// StripRoleDeleted, their sessions ended), the open invitations naming it are revoked, its label goes, then the
+// role. Nobody deletes a role they hold.
 func (s *RoleService) Delete(ctx context.Context, id int64, a Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		by, err := s.editor(ctx, a)
@@ -297,6 +299,10 @@ func (s *RoleService) Delete(ctx context.Context, id int64, a Actor) error {
 			if err := s.R.Sessions.DeleteByUser(ctx, u.ID); err != nil {
 				return err
 			}
+		}
+		// An open invitation naming the role is revoked rather than left to give less than its inviter meant.
+		if err := revokeNamingRole(ctx, s.R, s.Now, r.ID, a, StripRoleDeleted); err != nil {
+			return err
 		}
 		labels, err := s.R.Labels.List(ctx)
 		if err != nil {
