@@ -306,7 +306,7 @@ by an agent.
 - **At once:** reading roles and permissions, creating a role, renaming one, taking permissions from one, deleting
   a role nobody holds, and taking a role from a person whose phone you gave the agent.
 - **A proposal you decide:** adding permissions to a role in use (someone holds it, whatever their status, or an
-  open invitation names it), deleting a role someone holds, and giving a role to a person. Whoever holds the
+  open invitation or a pending proposal to give it names it), deleting a role someone holds, and giving a role to a person. Whoever holds the
   permission the change needs applies or rejects it in **Admin → Agents' proposals**, and applying checks
   again, as that person, that they may give these rights and are not changing their own roles.
 - **The agent never sees people.** It gets no names, phones or premises: a role shows how many people hold it,

@@ -303,6 +303,7 @@ func TestAgentRoleProposalAlert(t *testing.T) {
 	staff := p.mkUser("+380500001051", holding("news", "manager"))
 	p.link(staff, "1051")
 	free := p.mkRole("free", domain.PermFeedPublish)
+	spare := p.mkRole("spare", domain.PermFeedPublish)
 	alerts := func() []string {
 		var out []string
 		for _, s := range p.outboxTexts() {
@@ -325,10 +326,11 @@ func TestAgentRoleProposalAlert(t *testing.T) {
 	if got = alerts(); len(got) != 4 || !strings.Contains(got[3], as.Summary) {
 		t.Fatalf("role.assign alerts = %q", got)
 	}
-	// Deleting, narrowing, renaming, and widening a role nobody holds or is invited to are not alerted.
+	// Deleting, narrowing, renaming, and widening a role nobody holds, is invited to or is proposed for are not
+	// alerted (free has a pending role.assign now, so it is in use).
 	p.mustPropose(p.remove(news.ID))
 	p.mustPropose(p.save(domain.RoleSavePayload{RoleID: news.ID, Name: "Newsroom", Permissions: []domain.Permission{domain.PermFeedPublish}}))
-	p.mustPropose(p.save(domain.RoleSavePayload{RoleID: free.ID, Name: "Free",
+	p.mustPropose(p.save(domain.RoleSavePayload{RoleID: spare.ID, Name: "Spare",
 		Permissions: []domain.Permission{domain.PermFeedPublish, domain.PermPollsManage}}))
 	if got = alerts(); len(got) != 4 {
 		t.Errorf("alerts after delete, narrow and unheld = %q", got)

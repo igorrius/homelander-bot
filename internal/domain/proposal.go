@@ -85,6 +85,8 @@ type ProposalRepo interface {
 	Update(ctx context.Context, p Proposal) error
 	// PendingFor returns the pending proposals of a kind and target.
 	PendingFor(ctx context.Context, kind, target string) ([]Proposal, error)
+	// CountPendingPrefix counts the pending proposals of a kind whose target starts with prefix.
+	CountPendingPrefix(ctx context.Context, kind, prefix string) (int, error)
 	// ExpirePending marks pending proposals created before t as expired.
 	ExpirePending(ctx context.Context, before time.Time) (int, error)
 	CountPending(ctx context.Context, since time.Time) (int, error)

@@ -218,3 +218,38 @@ func TestAgentKeepsHiddenModulePermission(t *testing.T) {
 		t.Errorf("agent narrows a role with a hidden key = %v, %v", got.Permissions, err)
 	}
 }
+
+// TestPendingAssignMakesRoleInUse: a pending role.assign naming a role makes it in use (D2), so an agent cannot
+// propose giving a narrow role and then widen it directly; once the proposal is decided, the role is free again.
+func TestPendingAssignMakesRoleInUse(t *testing.T) {
+	t.Parallel()
+	p := newRoleProposalEnv(t)
+	r := p.mkRole("r", domain.PermFeedPublish)
+	other := p.mkRole("other", domain.PermFeedPublish)
+	wider := domain.RoleInput{Name: "R", Permissions: []domain.Permission{domain.PermFeedPublish, domain.PermPeopleView}}
+
+	pr := p.mustPropose(p.assign(r.ID, "+380500001091"))
+	if inUse, err := p.roles.InUse(ctx, r.ID); err != nil || !inUse {
+		t.Errorf("InUse with a pending role.assign = %v, %v", inUse, err)
+	}
+	if needs, err := p.roles.NeedsApproval(ctx, r.ID, wider); err != nil || !needs {
+		t.Errorf("NeedsApproval = %v, %v", needs, err)
+	}
+	if _, err := p.roles.Update(ctx, r.ID, wider, p.agent); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("agent widens a role a pending role.assign names = %v", err)
+	}
+	if got := p.role("r").Permissions; !slices.Equal(got, []domain.Permission{domain.PermFeedPublish}) {
+		t.Errorf("role r = %v", got)
+	}
+	// Another role is not touched by that proposal.
+	if inUse, err := p.roles.InUse(ctx, other.ID); err != nil || inUse {
+		t.Errorf("InUse of another role = %v, %v", inUse, err)
+	}
+	// Rejected, it no longer counts.
+	if _, err := p.svc.Reject(ctx, pr.ID, "", actor(p.other)); err != nil {
+		t.Fatal(err)
+	}
+	if inUse, err := p.roles.InUse(ctx, r.ID); err != nil || inUse {
+		t.Errorf("InUse after the proposal was rejected = %v, %v", inUse, err)
+	}
+}

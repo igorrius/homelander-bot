@@ -13,15 +13,19 @@ import (
 //     Administrator's approval (NeedsApproval: the agent proposes it instead);
 //   - it deletes only a role nobody holds.
 
-// InUse reports whether the role is in use (D2): someone holds it, whatever their status, or an open invitation
-// names it, since accepting that gives the role.
+// InUse reports whether the role is in use (D2): someone holds it, whatever their status, an open invitation names
+// it, or a pending role.assign proposal gives it, since accepting either gives the role.
 func (s *RoleService) InUse(ctx context.Context, id int64) (bool, error) {
 	n, err := s.R.Roles.CountHolders(ctx, id, false)
 	if err != nil || n > 0 {
 		return n > 0, err
 	}
 	open, err := s.R.Invitations.OpenNamingRole(ctx, id)
-	return len(open) > 0, err
+	if err != nil || len(open) > 0 {
+		return len(open) > 0, err
+	}
+	n, err = s.R.Proposals.CountPendingPrefix(ctx, ProposalRoleAssign, RoleTarget(id)+"/assign:")
+	return n > 0, err
 }
 
 // NeedsApproval reports whether saving in to the role would widen a role in use: the cleaned input (with the hidden

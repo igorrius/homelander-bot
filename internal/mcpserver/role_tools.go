@@ -197,7 +197,7 @@ func (t tools) addRoles(s *mcp.Server) {
 			return out, nil
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "role_save", Description: "Create a role (no id) or change one: its name, description and the full list of permissions it grants. Creating, renaming and narrowing happen at once; adding permissions to a role someone holds (or an open invitation names) is a proposal an admin applies in the panel: give them the admin_url."},
+	mcp.AddTool(s, &mcp.Tool{Name: "role_save", Description: "Create a role (no id) or change one: its name, description and the full list of permissions it grants. Creating, renaming and narrowing happen at once; adding permissions to a role someone holds (or an open invitation or a pending role_assign names) is a proposal an admin applies in the panel: give them the admin_url."},
 		handler(t, func(ctx context.Context, a domain.Actor, in roleSaveIn) (roleSaveOut, error) {
 			input := domain.RoleInput{Name: in.Name, Description: in.Description, Permissions: perms(in.Permissions)}
 			if in.ID == 0 {

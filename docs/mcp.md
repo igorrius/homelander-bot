@@ -126,8 +126,8 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
   `questionnaire_close`, `questionnaire_cancel`);
 - applying floor rules that remove premises (`stock_rules_apply`; an Apply that only creates and
   updates happens at once);
-- adding permissions to a role someone holds, or that an open invitation names (`role_save`), deleting a role someone
-  holds (`role_delete`) and giving a role to a person (`role_assign`), see [Roles](#roles-scope);
+- adding permissions to a role someone holds, or that an open invitation or a pending `role_assign` names
+  (`role_save`), deleting a role someone holds (`role_delete`) and giving a role to a person (`role_assign`), see [Roles](#roles-scope);
 - showing a data item to more people: `admins` → `residents` → `public` (through
   `data_set_visibility` or `data_set_value`). Making an item visible to fewer people, creating items
   and changing values and rows still happen at once. When `data_set_value` changes a value and widens
@@ -208,7 +208,7 @@ and those of installed [modules](guide/modules.md#permissions), with risky ones 
 - **At once:** creating a role, renaming it, taking permissions from it, deleting a role nobody holds, and
   `role_unassign`.
 - **Proposals:** adding permissions to a role in use (someone holds it, whatever their status, or an open invitation
-  names it), deleting a role someone holds, and `role_assign`. Whoever holds the right the change needs decides in
+  or a pending `role_assign` proposal names it), deleting a role someone holds, and `role_assign`. Whoever holds the right the change needs decides in
   **Admin → Agents' proposals**, and applying checks again, as that person, that they may give these rights and are not
   changing their own roles. Adding a risky permission to a role and an agent's proposal to widen a role in use or to
   give one also alert the Administrators in the bot.
