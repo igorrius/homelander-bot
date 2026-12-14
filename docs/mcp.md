@@ -220,8 +220,8 @@ and those of installed [modules](guide/modules.md#permissions), with risky ones 
   has can only be rejected: a proposal never creates an account.
 - **Taking a role from a phone** (`role_unassign`) happens at once and gives the same answer whether or not anyone has
   that phone or held the role. It is a real change all the same: it is in the audit log with the agent's name, so the admin sees
-  every such step. An agent that uses it on the connecting admin's own phone is refused, because nobody changes their
-  own roles.
+  every such step. An agent that uses it on the connecting admin's own phone, for a role that admin holds, is refused,
+  because nobody changes their own roles.
 
 More in [Roles and permissions](guide/people.md#agents-and-roles).
 

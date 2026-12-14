@@ -264,11 +264,12 @@ managed under **Residents → Roles** (for people with the right to manage roles
   permissions](#sensitive). A permission that another one includes is ticked and greyed out: **Manage polls**
   includes **See poll results**, and so on.
 - **Modules add permissions of their own.** A module built with an AI agent may declare rights such as "reset the
-  boiler" (see [Modules](modules.md#permissions)). They appear in the editor under the module's name, in their
-  own group, and a risky one in the [sensitive block](#sensitive). An Administrator holds them all, now and for
+  boiler" (see [Modules](modules.md#permissions)). They appear in the editor in a block of their own headed by the
+  module's name; a risky one sits in the [sensitive block](#sensitive) instead, named «module»: permission (the
+  module's name first). An Administrator holds them all, now and for
   every module installed later. When a module update (or a roll back) drops a permission, the system takes it
-  from every role that had it and records each change in the audit log (`role.updated`, reason "module
-  upgrade"). Removing a module that left no data takes its permissions from the roles at once; when its data
+  from every role that had it and records each change in the audit log (`role.updated`, reason
+  `module_upgrade`). Removing a module that left no data takes its permissions from the roles at once; when its data
   waits, they stay in the roles but hidden and not working, and are taken when the data is deleted or kept (or
   after 30 days). Installing the module again within that time brings them back.
 - **You cannot give what you do not hold.** The editor lets you add only permissions you have yourself, and the
@@ -316,8 +317,8 @@ by an agent.
   rejected: a proposal never creates an account.
 - **Taking a role from a phone happens at once**, with the same answer whether or not anyone has that phone or
   held the role. It is still a real change: the audit log records it with the agent's name, so you see every
-  such step. An agent that calls it on the phone of the admin who connected it is refused, because nobody
-  changes their own roles.
+  such step. An agent that calls it on the phone of the admin who connected it, for a role that admin holds, is
+  refused, because nobody changes their own roles.
 
 ### Labels and other rules about self-service {#self-service}
 
