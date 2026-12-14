@@ -87,22 +87,12 @@ description can be changed. To stop it, turn off **Label for its people** on the
 **Community → Residency statuses**: the label then stays as an ordinary one with the people it had,
 and you can delete it. Turning it on again creates a new label.
 
-### Labels that grant access {#labels-that-grant-access}
+### Labels give no rights {#labels-give-no-rights}
 
-A label on people can also say who **may use** something, such as a module's "Open the barrier". A
-module that offers such a function has a setting of its own, "Who may use it", where you pick
-labels. Then:
-
-- the people carrying any of those labels may use it, only while they are active; a disabled
-  person loses it at once;
-- chats and topics carrying the label grant nothing: nobody knows who reads a chat;
-- a residency status's label means everyone with that status ("every owner");
-- nobody picked means nobody may.
-
-On the **Labels** tab such a label shows 🔑 with the module and setting under **Used by**, and a
-person's card lists under **Labels** what they **May use**. Putting the label on a person or
-taking it off is an access change: the audit log names what it grants, and deleting the label
-warns who loses access.
+A label only says where messages go. It never lets anyone use or see anything. Who may use a module's
+action, such as "Open the barrier", comes from roles: the module declares a permission for the action, you add
+that permission to a role in **Residents → Roles** and give the role to the people, residents included, who may
+use it. See [Permissions for roles](modules.md#permissions).
 
 Typical labels:
 

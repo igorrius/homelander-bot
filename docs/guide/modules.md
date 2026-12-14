@@ -51,7 +51,7 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
   the saved one.
 - **Resident actions**: for a module that offers residents actions (say, "Open the barrier"; residents find them
   in the bot under [`/services`](bot-commands.md)), who may
-  use each one (the labels in its access setting, or the permission it names: see [Permissions for roles](#permissions)), a switch per action and **Actions are on** for all of
+  use each one (the roles holding the permission it names: see [Permissions for roles](#permissions)), a switch per action and **Actions are on** for all of
   them at once: an action switched off disappears from the bot and the cabinet and every call is refused,
   while the rest of the module keeps working. **Last calls** lists who used which action, where and what
   came of it, refusals included; every call is also in the audit log. Beyond each action's own pause
@@ -74,8 +74,9 @@ them under **Permissions for roles**, so you see what you can hand out before yo
 
 - They appear in the role editor in **Residents → Roles**, in a section under the module's name; a risky one is
   marked **Sensitive** there. Putting a risky one into a role alerts every Administrator. An Administrator holds them all.
-- An action may require such a permission instead of a label: only people whose roles hold it see the action and can
-  call it, and the core checks it again on every call. The same permissions tell the module who pressed a
+- Every resident action requires such a permission: only people whose roles hold it see the action and can call it,
+  and the core checks it again on every call. To let residents use an action, add its permission to a role and give
+  them the role; labels never give access to an action. The same permissions tell the module who pressed a
   button of its messages.
 - An update or a roll back that drops a permission takes it from every role, with an audit entry for each role.
 - Removing the module takes its permissions from the roles at once when it left no data; otherwise they stay

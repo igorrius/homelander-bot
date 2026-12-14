@@ -162,8 +162,9 @@ A module can also take data from systems in the building (a meter, an inverter) 
 called with a [service account](guide/modules.md#service-accounts) you create in the panel, and open a
 topic to residents, whose own systems follow it with their [API tokens](residents.md#api-tokens). Private
 messages to people are not supported. A module may also offer residents **actions** ("Open the barrier",
-"Status") that appear in the bot and the cabinet only for the people carrying the labels you choose in its
-settings, and that the core checks on every call. The agent follows the process in `module_guide`:
+"Status"), each guarded by one of the module's own permissions: they appear in the bot and the cabinet only for
+the people whose role holds it ([Permissions for roles](guide/modules.md#permissions)), and the core checks it on
+every call. The agent follows the process in `module_guide`:
 
 1. **Requirements and plan.** It asks what should happen and tells you, in plain words, what the
    module will listen to, which data it will write (only keys starting with its code, such as

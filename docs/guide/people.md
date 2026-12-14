@@ -279,7 +279,8 @@ managed under **Residents → Roles** (for people with the right to manage roles
   roles. A role that carries rights you lack can be changed only by someone who has them.
 - **Each role has its own label** (the **Label** under the role's name), kept by the system on everyone who holds the
   role, so a message to the label reaches them. Delete a role and its label goes too, with the role taken from
-  everyone who had it and any open invitation that names it revoked.
+  everyone who had it and any open invitation that names it revoked. It works one way: labels only route messages,
+  and no label gives a right, a module's resident actions included.
 - There is no **Operator** any more. If your database had operators, the update turned them into a role called
   **Operator** with the same rights, so nobody lost access.
 - Taking someone out of use (**Disable**, **Moved out**) also strips their roles. When the person holds a role this
