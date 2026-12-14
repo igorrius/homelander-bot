@@ -224,7 +224,12 @@ func (s *RoleService) Holders(ctx context.Context, id int64) ([]User, error) {
 
 // queueHolders queues the menus of everyone who holds r, whose permissions changed.
 func (s *RoleService) queueHolders(ctx context.Context, r Role) error {
-	holders, _, err := s.R.Users.List(ctx, UserFilter{RoleKey: r.Key})
+	return queueRoleHolders(ctx, s.R, r.Key)
+}
+
+// queueRoleHolders queues the menus of everyone who holds the role with key.
+func queueRoleHolders(ctx context.Context, r Repos, key string) error {
+	holders, _, err := r.Users.List(ctx, UserFilter{RoleKey: key})
 	if err != nil {
 		return err
 	}
@@ -232,7 +237,7 @@ func (s *RoleService) queueHolders(ctx context.Context, r Role) error {
 	for _, u := range holders {
 		ids = append(ids, u.ID)
 	}
-	return queueMenus(ctx, s.R, ids...)
+	return queueMenus(ctx, r, ids...)
 }
 
 // Create makes a role. Its key is random and never changes.

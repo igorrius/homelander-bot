@@ -227,13 +227,32 @@ func TestModuleUpgradeDropsPermission(t *testing.T) {
 		t.Errorf("the rollback queued menus: %v", got)
 	}
 
+	// A rollback prunes too: the role gains a key that only v1.0.0 declares, then v1.1.0 is rolled back to.
+	if err := e.r.Roles.Update(ctx, &domain.Role{ID: e.role("r").ID, Key: "r", Name: "R", Permissions: perms(domain.PermFeedPublish, open, cams)}); err != nil {
+		t.Fatal(err)
+	}
+	e.clearQueue()
+	if _, err := rt.Rollback(ctx, "gate", "1.1.0", domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.rolePerms("r"); !slices.Equal(got, perms(domain.PermFeedPublish, open)) {
+		t.Errorf("after the rollback to v1.1.0 = %v", got)
+	}
+	want = `{"name":"R","reason":"module_upgrade","removed":["module:gate.cameras.view"],"role":"r"}`
+	if d := e.auditDetails(domain.ActRoleUpdated); len(d) != 2 || d[1] != want {
+		t.Errorf("role.updated = %q, want a second %q", d, want)
+	}
+	if got := e.queued(); got[h.ID] != "900" {
+		t.Errorf("the pruning rollback queued %v, want H", got)
+	}
+
 	install(t, rt, gateVersion("1.2.0", "cameras.view"), quietSource)
 	if got := e.rolePerms("r"); !slices.Equal(got, perms(domain.PermFeedPublish)) {
 		t.Errorf("after v1.2.0 = %v", got)
 	}
 	want = `{"name":"R","reason":"module_upgrade","removed":["module:gate.open"],"role":"r"}`
-	if d := e.auditDetails(domain.ActRoleUpdated); len(d) != 2 || d[1] != want {
-		t.Errorf("role.updated = %q, want a second %q", d, want)
+	if d := e.auditDetails(domain.ActRoleUpdated); len(d) != 3 || d[2] != want {
+		t.Errorf("role.updated = %q, want a third %q", d, want)
 	}
 }
 

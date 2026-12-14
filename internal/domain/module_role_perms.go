@@ -181,15 +181,7 @@ func pruneModulePerms(ctx context.Context, r Repos, now Clock, code string, keep
 				"removed": removed, "reason": reason})}); err != nil {
 			return err
 		}
-		holders, _, err := r.Users.List(ctx, UserFilter{RoleKey: role.Key})
-		if err != nil {
-			return err
-		}
-		ids := make([]int64, 0, len(holders))
-		for _, u := range holders {
-			ids = append(ids, u.ID)
-		}
-		if err := queueMenus(ctx, r, ids...); err != nil {
+		if err := queueRoleHolders(ctx, r, role.Key); err != nil {
 			return err
 		}
 	}
