@@ -135,10 +135,10 @@ func (c *Crypt) stateOf(head []byte) fileState {
 		return statePlain
 	}
 	id := head[len(sealMagic)+1 : len(sealMagic)+1+keyIDLen]
-	switch k := c.key(id); {
-	case k == nil:
+	switch c.key(id) {
+	case nil:
 		return stateUnknown
-	case k == c.current:
+	case c.current:
 		return stateCurrent
 	default:
 		return statePrevious
@@ -337,7 +337,7 @@ func (s *sealedReader) load(i int64) error {
 		n = int64(headerLen) + s.size + s.chunks*tagLen - off
 	}
 	ct := make([]byte, n)
-	if _, err := s.r.ReadAt(ct, off); err != nil && !(errors.Is(err, io.EOF) && last) {
+	if _, err := s.r.ReadAt(ct, off); err != nil && (!errors.Is(err, io.EOF) || !last) {
 		return err
 	}
 	p, err := s.g.Open(s.plain[:0], chunkNonce(s.h, uint32(i)), ct, chunkAD(s.h, s.name, last)) //nolint:gosec // at most 10 MB / 64 KB chunks for documents; exports are far below 2^32 chunks
