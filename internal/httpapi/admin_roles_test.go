@@ -1,0 +1,139 @@
+package httpapi_test
+
+import (
+	"net/http"
+	"strconv"
+	"testing"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+// TestRoleEditorEndpoints: an Administrator creates, renames and deletes a role; the system role is refused.
+func TestRoleEditorEndpoints(t *testing.T) {
+	e := newAPIEnv(t)
+	tok := e.login(e.mkUser("+380500000099", admin))
+
+	r := e.do("POST", "/api/v1/admin/roles", map[string]any{"name": "Editors", "description": "News",
+		"permissions": []string{"feed.publish"}}, tok, "")
+	if r.Code != http.StatusCreated {
+		t.Fatalf("create = %d %s", r.Code, r.Body)
+	}
+	created := r.json()
+	key, _ := created["key"].(string)
+	if len(key) < 2 || key[:2] != "r_" || created["holders"] != float64(0) || created["name"] != "Editors" {
+		t.Errorf("created = %v", created)
+	}
+	id := strconv.FormatInt(int64(created["id"].(float64)), 10)
+
+	r = e.do("PATCH", "/api/v1/admin/roles/"+id, map[string]any{"name": "Writers", "description": "News",
+		"permissions": []string{"feed.publish"}}, tok, "")
+	if r.Code != http.StatusOK || r.json()["name"] != "Writers" {
+		t.Fatalf("patch = %d %s", r.Code, r.Body)
+	}
+
+	r = e.do("GET", "/api/v1/admin/roles", nil, tok, "")
+	var found bool
+	var list []map[string]any
+	if err := jsonUnmarshal(r.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range list {
+		if x["key"] == key {
+			found = true
+			if x["labelId"] == nil || x["name"] != "Writers" {
+				t.Errorf("listed = %v", x)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("role not listed: %s", r.Body)
+	}
+
+	if r = e.do("DELETE", "/api/v1/admin/roles/"+id, nil, tok, ""); r.Code != http.StatusNoContent {
+		t.Fatalf("delete = %d %s", r.Code, r.Body)
+	}
+
+	adminRole, _ := e.r.Roles.GetByKey(ctx, domain.RoleKeyAdmin)
+	r = e.do("PATCH", "/api/v1/admin/roles/"+strconv.FormatInt(adminRole.ID, 10),
+		map[string]any{"name": "Boss", "description": "", "permissions": []string{"feed.publish"}}, tok, "")
+	if r.Code != http.StatusForbidden || errCode(r) != "forbidden" {
+		t.Errorf("patch admin = %d %s", r.Code, r.Body)
+	}
+}
+
+// TestRoleEditorRefusesSentinel: "*" is never written into a role, even by an Administrator (a 422 validation
+// answer with the field permissions).
+func TestRoleEditorRefusesSentinel(t *testing.T) {
+	e := newAPIEnv(t)
+	tok := e.login(e.mkUser("+380500000099", admin))
+	r := e.do("POST", "/api/v1/admin/roles", map[string]any{"name": "Root", "description": "",
+		"permissions": []string{"*"}}, tok, "")
+	if r.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("sentinel = %d %s", r.Code, r.Body)
+	}
+	fields, _ := r.json()["error"].(map[string]any)["fields"].(map[string]any)
+	if fields["permissions"] == nil {
+		t.Errorf("fields = %v", fields)
+	}
+}
+
+// TestPermissionCatalogEndpoint: the catalog in order, with groups, risk and implied keys.
+func TestPermissionCatalogEndpoint(t *testing.T) {
+	e := newAPIEnv(t)
+	_, tok := e.holder("+380500000002", e.withRole("viewer", domain.PermPeopleView))
+	r := e.do("GET", "/api/v1/admin/permissions", nil, tok, "")
+	var list []struct {
+		Key     string   `json:"key"`
+		Group   string   `json:"group"`
+		Risk    bool     `json:"risk"`
+		Implies []string `json:"implies"`
+	}
+	if err := jsonUnmarshal(r.Body.Bytes(), &list); err != nil {
+		t.Fatalf("%d %s", r.Code, r.Body)
+	}
+	if len(list) != 29 || list[0].Key != "people.view" {
+		t.Fatalf("catalog = %d entries, first %v", len(list), list[0])
+	}
+	risky := map[string]bool{"people.contacts": true, "people.erase": true, "roles.assign": true, "roles.manage": true,
+		"modules.manage": true, "privacy.manage": true, "integrations.manage": true}
+	for _, p := range list {
+		if p.Risk != risky[p.Key] || p.Implies == nil || p.Group == "" {
+			t.Errorf("entry %+v", p)
+		}
+		if p.Key == "polls.manage" && (len(p.Implies) != 1 || p.Implies[0] != "polls.results.view") {
+			t.Errorf("polls.manage implies %v", p.Implies)
+		}
+	}
+}
+
+// TestRoleHoldersMaskNameless: a nameless holder is "#<id>" to a viewer without people.contacts.
+func TestRoleHoldersMaskNameless(t *testing.T) {
+	e := newAPIEnv(t)
+	role := e.withRole("crew", domain.PermFeedPublish)
+	holder, _ := e.holder("+380500000002", role)
+	nameless := e.mkResident("+380500000003", e.apt(e.house, 3), func(u *domain.User) {
+		u.FirstName, u.LastName = "", ""
+		u.Roles = []domain.RoleRef{{ID: role.ID, Key: role.Key, Name: role.Name}}
+	})
+	_, tok := e.holder("+380500000004", e.withRole("viewer", domain.PermPeopleView))
+
+	r := e.do("GET", "/api/v1/admin/roles/"+strconv.FormatInt(role.ID, 10)+"/holders", nil, tok, "")
+	var list []map[string]any
+	if err := jsonUnmarshal(r.Body.Bytes(), &list); err != nil || len(list) != 2 {
+		t.Fatalf("holders = %d %s", r.Code, r.Body)
+	}
+	for _, x := range list {
+		switch int64(x["id"].(float64)) {
+		case nameless.ID:
+			if x["name"] != "#"+strconv.FormatInt(nameless.ID, 10) || x["status"] != "active" {
+				t.Errorf("nameless = %v", x)
+			}
+		case holder.ID:
+			if x["name"] != "F L" {
+				t.Errorf("holder = %v", x)
+			}
+		default:
+			t.Errorf("unexpected %v", x)
+		}
+	}
+}

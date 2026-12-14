@@ -18,6 +18,7 @@ DELETE /api/v1/admin/property/ownerships/{id} → property.manage
 DELETE /api/v1/admin/property/poas/{id} → property.manage
 DELETE /api/v1/admin/questionnaires/{id} → questionnaires.manage
 DELETE /api/v1/admin/residencies/{id} → people.manage
+DELETE /api/v1/admin/roles/{id} → roles.manage
 DELETE /api/v1/admin/service-accounts/{id} → integrations.manage
 DELETE /api/v1/admin/simple-pages/versions/{vid} → pages.manage
 DELETE /api/v1/admin/simple-pages/{id} → pages.manage
@@ -65,6 +66,7 @@ GET /api/v1/admin/penalties/people/{messenger}/{externalId}/chats → penalties.
 GET /api/v1/admin/penalties/rules → penalties.manage
 GET /api/v1/admin/penalties/settings → penalties.manage
 GET /api/v1/admin/penalties/{id} → penalties.manage
+GET /api/v1/admin/permissions → staff
 GET /api/v1/admin/polls → polls.results.view
 GET /api/v1/admin/polls/{id} → polls.results.view
 GET /api/v1/admin/polls/{id}/ballots → polls.results.view
@@ -120,6 +122,7 @@ GET /api/v1/admin/reports/register/{format} → property.manage
 GET /api/v1/admin/reports/register/{id}/post → property.manage
 GET /api/v1/admin/resident-list → applications.review
 GET /api/v1/admin/roles → staff
+GET /api/v1/admin/roles/{id}/holders → people.view
 GET /api/v1/admin/service-accounts → integrations.manage
 GET /api/v1/admin/settings/notifications → notifications.manage
 GET /api/v1/admin/simple-pages → pages.manage
@@ -159,6 +162,7 @@ PATCH /api/v1/admin/property/ownerships/{id} → property.manage
 PATCH /api/v1/admin/property/poas/{id} → property.manage
 PATCH /api/v1/admin/questionnaires/{id} → questionnaires.manage
 PATCH /api/v1/admin/residencies/{id} → people.manage
+PATCH /api/v1/admin/roles/{id} → roles.manage
 PATCH /api/v1/admin/simple-pages/versions/{vid} → pages.manage
 PATCH /api/v1/admin/simple-pages/{id} → pages.manage
 PATCH /api/v1/admin/statuses/{id} → labels.manage
@@ -255,6 +259,7 @@ POST /api/v1/admin/reports/questionnaire/{id}/post → questionnaires.manage
 POST /api/v1/admin/reports/register/{id}/post → property.manage
 POST /api/v1/admin/resident-list/delete → applications.review
 POST /api/v1/admin/resident-list/import → applications.review
+POST /api/v1/admin/roles → roles.manage
 POST /api/v1/admin/service-accounts → integrations.manage
 POST /api/v1/admin/service-accounts/{id}/token → integrations.manage
 POST /api/v1/admin/simple-pages → pages.manage

@@ -8,12 +8,17 @@ import (
 
 // The role endpoints (roles and access, spec §8): the list of roles for every staff page, and roles given and taken
 // on a person's card. The role service checks the rules (no escalation, nobody changes their own roles, the last
-// Administrator stays). The role editor (stage 2) builds on these.
+// Administrator stays). The role editor (stage 2) creates, changes and deletes roles under the same service.
 func registerRoles(h handlerCtx, routes map[string]adminRoute) {
 	if h.api.Roles == nil {
 		return
 	}
 	routes["GET /api/v1/admin/roles"] = adminRoute{domain.PermStaff, h.listRoles}
+	routes["GET /api/v1/admin/permissions"] = adminRoute{domain.PermStaff, h.listPermissions}
+	routes["POST /api/v1/admin/roles"] = adminRoute{domain.PermRolesManage, h.createRole}
+	routes["PATCH /api/v1/admin/roles/{id}"] = adminRoute{domain.PermRolesManage, h.updateRole}
+	routes["DELETE /api/v1/admin/roles/{id}"] = adminRoute{domain.PermRolesManage, h.deleteRole}
+	routes["GET /api/v1/admin/roles/{id}/holders"] = adminRoute{domain.PermPeopleView, h.roleHolders}
 	routes["POST /api/v1/admin/users/{id}/roles"] = adminRoute{domain.PermRolesAssign, h.assignRole}
 	routes["DELETE /api/v1/admin/users/{id}/roles/{roleId}"] = adminRoute{domain.PermRolesAssign, h.unassignRole}
 }
@@ -25,6 +30,16 @@ type roleDTO struct {
 	Description string   `json:"description"`
 	System      bool     `json:"system"`
 	Permissions []string `json:"permissions"`
+	Holders     int      `json:"holders"`
+	LabelID     *int64   `json:"labelId"`
+}
+
+func toRoleDTO(v domain.RoleView) roleDTO {
+	perms := make([]string, 0, len(v.Permissions))
+	for _, p := range v.Permissions {
+		perms = append(perms, string(p))
+	}
+	return roleDTO{v.ID, v.Key, v.Name, v.Description, v.System, perms, v.Holders, v.LabelID}
 }
 
 // roleRefDTO is a role as a person's card and /me name it.
@@ -43,18 +58,129 @@ func toRoleRefs(rs []domain.RoleRef) []roleRefDTO {
 }
 
 func (h handlerCtx) listRoles(w http.ResponseWriter, r *http.Request) {
-	roles, err := h.api.Roles.List(r.Context())
+	views, err := h.api.Roles.Views(r.Context())
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
-	out := make([]roleDTO, 0, len(roles))
-	for _, x := range roles {
-		perms := make([]string, 0, len(x.Permissions))
-		for _, p := range x.Permissions {
-			perms = append(perms, string(p))
+	out := make([]roleDTO, 0, len(views))
+	for _, v := range views {
+		out = append(out, toRoleDTO(v))
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+// permissionDTO is one catalog key as the role editor shows it; its name and description are panel texts.
+type permissionDTO struct {
+	Key     string   `json:"key"`
+	Group   string   `json:"group"`
+	Risk    bool     `json:"risk"`
+	Implies []string `json:"implies"`
+}
+
+func (h handlerCtx) listPermissions(w http.ResponseWriter, _ *http.Request) {
+	out := make([]permissionDTO, 0, len(domain.PermissionCatalog))
+	for _, d := range domain.PermissionCatalog {
+		implies := make([]string, 0, len(d.Implies))
+		for _, p := range d.Implies {
+			implies = append(implies, string(p))
 		}
-		out = append(out, roleDTO{x.ID, x.Key, x.Name, x.Description, x.System, perms})
+		out = append(out, permissionDTO{string(d.Key), d.Group, d.Risk, implies})
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+// roleBody is what the editor sends for a role.
+type roleBody struct {
+	Name        string              `json:"name"`
+	Description string              `json:"description"`
+	Permissions []domain.Permission `json:"permissions"`
+}
+
+// writeRole answers with the role as the list shows it.
+func (h handlerCtx) writeRole(w http.ResponseWriter, r *http.Request, id int64, status int) {
+	views, err := h.api.Roles.Views(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	for _, v := range views {
+		if v.ID == id {
+			WriteJSON(w, status, toRoleDTO(v))
+			return
+		}
+	}
+	h.fail(w, domain.ErrNotFound)
+}
+
+func (h handlerCtx) createRole(w http.ResponseWriter, r *http.Request) {
+	var in roleBody
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	role, err := h.api.Roles.Create(r.Context(), domain.RoleInput{Name: in.Name, Description: in.Description,
+		Permissions: in.Permissions}, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeRole(w, r, role.ID, http.StatusCreated)
+}
+
+func (h handlerCtx) updateRole(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in roleBody
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Roles.Update(r.Context(), id, domain.RoleInput{Name: in.Name, Description: in.Description,
+		Permissions: in.Permissions}, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.writeRole(w, r, id, http.StatusOK)
+}
+
+func (h handlerCtx) deleteRole(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.api.Roles.Delete(r.Context(), id, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// roleHolders lists everyone who holds the role, named as the viewer may see them.
+func (h handlerCtx) roleHolders(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	users, err := h.api.Roles.Holders(r.Context(), id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	viewer, _ := CurrentUser(r)
+	type holder struct {
+		ID     int64  `json:"id"`
+		Name   string `json:"name"`
+		Status string `json:"status"`
+	}
+	out := make([]holder, 0, len(users))
+	for _, u := range users {
+		out = append(out, holder{u.ID, domain.DisplayName(viewer, u), string(u.Status)})
 	}
 	WriteJSON(w, http.StatusOK, out)
 }

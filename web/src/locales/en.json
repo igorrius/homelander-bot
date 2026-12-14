@@ -2813,6 +2813,174 @@
         "user_rejected": "This person's registration was rejected.",
         "user_disabled": "This person's account is disabled."
       }
+    },
+    "perm": {
+      "people": {
+        "view": {
+          "name": "See people",
+          "description": "The people list and cards: name, premises and roles."
+        },
+        "contacts": {
+          "name": "See contact details",
+          "description": "Phones and messenger contacts, everywhere they appear."
+        },
+        "manage": {
+          "name": "Manage people",
+          "description": "Invite, change and disable a person, and manage their residencies."
+        },
+        "erase": {
+          "name": "Erase personal data",
+          "description": "Erase a person's data."
+        }
+      },
+      "applications": {
+        "review": {
+          "name": "Review applications",
+          "description": "Registration applications and group join requests."
+        }
+      },
+      "property": {
+        "manage": {
+          "name": "Manage property records",
+          "description": "Ownership, powers of attorney, documents and checks."
+        }
+      },
+      "roles": {
+        "assign": {
+          "name": "Give and take roles",
+          "description": "Give people roles and take them away, within the rules against escalation."
+        },
+        "manage": {
+          "name": "Manage roles",
+          "description": "Create and change roles."
+        }
+      },
+      "feed": {
+        "publish": {
+          "name": "Publish news",
+          "description": "News posts, with photos, to chosen chats and topics."
+        }
+      },
+      "polls": {
+        "manage": {
+          "name": "Manage polls",
+          "description": "Create and close polls."
+        },
+        "results": {
+          "view": {
+            "name": "See poll results",
+            "description": "Poll results and turnout."
+          }
+        }
+      },
+      "questionnaires": {
+        "manage": {
+          "name": "Manage questionnaires",
+          "description": "Questionnaires and their answers."
+        }
+      },
+      "chats": {
+        "manage": {
+          "name": "Manage chats",
+          "description": "Chats, topics and chat labels."
+        }
+      },
+      "pages": {
+        "manage": {
+          "name": "Manage pages",
+          "description": "Simple pages, such as house rules."
+        }
+      },
+      "invite": {
+        "send": {
+          "name": "Send invitations to chats",
+          "description": "The post that invites residents to join, sent to chats."
+        }
+      },
+      "penalties": {
+        "manage": {
+          "name": "Manage penalties",
+          "description": "Penalties and appeals."
+        }
+      },
+      "projects": {
+        "manage": {
+          "name": "Manage projects",
+          "description": "Projects and collections."
+        }
+      },
+      "vehicles": {
+        "manage": {
+          "name": "Manage vehicles",
+          "description": "Vehicles and calls to their owners."
+        }
+      },
+      "reports": {
+        "view": {
+          "name": "See community reports",
+          "description": "Community reports."
+        }
+      },
+      "stock": {
+        "manage": {
+          "name": "Manage the housing stock",
+          "description": "Houses, entrances and premises."
+        }
+      },
+      "labels": {
+        "manage": {
+          "name": "Manage labels",
+          "description": "Labels, residency statuses and custom fields."
+        }
+      },
+      "site": {
+        "manage": {
+          "name": "Manage the site",
+          "description": "The site, its menu, languages and texts."
+        }
+      },
+      "modules": {
+        "manage": {
+          "name": "Manage modules",
+          "description": "Modules, proposals and module settings."
+        }
+      },
+      "data": {
+        "manage": {
+          "name": "Manage the data space",
+          "description": "The data space."
+        }
+      },
+      "notifications": {
+        "manage": {
+          "name": "Manage system notices",
+          "description": "Who gets system notices."
+        }
+      },
+      "privacy": {
+        "manage": {
+          "name": "Manage privacy",
+          "description": "Consents, erasure requests and bulk exports of personal data."
+        }
+      },
+      "backups": {
+        "manage": {
+          "name": "Manage backups",
+          "description": "Backups."
+        }
+      },
+      "audit": {
+        "view": {
+          "name": "See the audit log",
+          "description": "The audit log, metrics and system health."
+        }
+      },
+      "integrations": {
+        "manage": {
+          "name": "Manage integrations",
+          "description": "Agents and service accounts."
+        }
+      }
     }
   },
   "appError": {
