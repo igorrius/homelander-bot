@@ -25,8 +25,13 @@ step.
 - It **runs in a sandbox** inside Homelander (QuickJS in WebAssembly): no files, no network of its own,
   2 seconds of its own code and 32 MiB of memory per event. Events wait in a queue in the database, so
   nothing is lost when the server restarts.
-- It **never sees people**: no names, phones or who lives where. It cannot pick a person to write to;
-  people get its messages only through a label an admin chose, privately.
+- It **never sees people's contacts**: no phones or who lives where. It cannot pick a person to write to;
+  people get its messages only through a label an admin chose, privately. With `people.read` it may know the
+  names of those whose roles hold one of its own permissions (the board's members), so "who is on the board" is
+  set by roles, not by typing names.
+- It may have **pages of its own** in the panel, the cabinet and the bot, with forms, each for the holders of one of
+  its permissions. It fills them from a fixed set of blocks (tables, cards, figures, charts…), never its own HTML.
+  See [Module pages and forms](modules.md#module-pages).
 
 ## How it works {#architecture}
 

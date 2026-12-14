@@ -19,6 +19,7 @@ your languages and with your settings, and you change whatever does not fit.
 | [From registration to the group](resident-group.md) | invites, join requests, member tags in one module | The whole path of a new resident into the group |
 | [Call the owner from a plate camera](#plate-camera) | a webhook, `vehicles.call` | A car standing in the way of the gate |
 | [Staff-only controls](#staff-controls) | module permissions, an action, a button | A reset only the boiler room's staff may press |
+| [A board's own pages](#board-pages) | pages, forms, people by permission | A journal and a new-question form only the board sees |
 | [Weather forecast](build-a-module.md#steps) | a schedule, `http.fetch`, warnings | Morning forecast, frost and wind warnings |
 
 ## Clean up join and leave notices {#join-cleaner}
@@ -445,6 +446,88 @@ role: everyone who lives here holds it automatically. It takes only ordinary per
 **Watch out.** A module without the check lets anyone who sees the status message read the details: the core only
 guards actions, not what a module does on a button. Taking the permission from the role, or an update that drops
 it, takes it away at once; the module never learns who the people are, only what the presser holds.
+
+## A board's own pages {#board-pages}
+
+::: info Needs a recent version
+This recipe uses the manifest's `pages`, `forms` and `people`, which `module_guide` lists from the version that
+added them.
+:::
+
+**Problem.** A community's board votes on questions. Members need a list of open questions and a way to put a new
+one; the chair closes them; everyone else should not see the board's journal at all. The list of members must not
+be a text setting that goes stale: whoever has the role is on the board.
+
+**Ask your agent:**
+
+```text
+Build a Homelander module for the board.
+- Permissions: "journal.read" (see the journal),
+  "vote" (put questions, vote), "chair" (close
+  questions, risky).
+- A page "Board decisions" for journal.read in the
+  panel, the cabinet and the bot: open questions as a
+  table with a Close button (only the chair may close),
+  tabs Open / Closed, and a "New question" button.
+- A form "New question" for vote: title, details,
+  vote until (date and time), reporter (a person who
+  holds vote).
+- Keep the journal in the module's own data.
+Read module_guide first and show me the plan.
+```
+
+**The plan should say:**
+
+- `pages`: `journal` with `"permission": "journal.read"`, `"surfaces": ["admin", "cabinet", "bot"]`;
+- `forms`: `question` with `"permission": "vote"` and a `person` field guarded by `vote`;
+- `people: {"read": true}`, for the reporter field and to count members with `people.with_permission("vote")`;
+- that a `call` button is checked twice: the core checks `journal.read`, the module checks `chair` from
+  `permissions`;
+- for a "vote now" reminder: `messages.private`, and `msg.dm(id, text)` to each member from
+  `people.with_permission("vote")` who has not voted yet. `msg.dm` reaches only holders of the module's own
+  permissions, never a plain resident.
+
+**The core of the module:**
+
+```js
+export function on_event(e) {
+  const d = e.data;
+  if (e.type === "view:journal") {
+    const closed = d.arg === "closed";
+    const rows = homelander.table.rows("board.questions", {status: closed ? "closed" : "open"});
+    return {blocks: [
+      {type: "tabs", items: [{label: "Open", arg: ""}, {label: "Closed", arg: "closed"}]},
+      {type: "table", columns: [{key: "title", label: "Question"}, {key: "until", label: "Vote until"}],
+       empty: "No questions",
+       rows: rows.map((r) => ({cells: r.cells, buttons: closed || !d.permissions.includes("chair") ? [] :
+         [{label: "Close", call: "close", arg: String(r.id), confirm: "Close this question?"}]}))},
+      {type: "buttons", buttons: [{label: "New question", form: "question", style: "primary"}]},
+    ]};
+  }
+  if (e.type === "call:journal" && d.call === "close") {
+    if (!d.permissions.includes("chair")) return {ok: false, text: "Only the chair closes questions."};
+    homelander.table.upsert("board.questions", [{id: Number(d.arg), cells: {status: "closed"}}]);
+    return "Closed.";
+  }
+  if (e.type === "form:question") {
+    homelander.table.upsert("board.questions", [{cells: {title: d.values.title, until: d.values.until || "", status: "open"}}],
+      {columns: [{name: "title", type: "text"}, {name: "until", type: "text"}, {name: "status", type: "text"}]});
+    return {text: "Added.", goto: {page: "journal", arg: ""}};
+  }
+}
+```
+
+**Set it up.**
+
+1. Apply the proposal. It lists the three permissions under **Permissions for roles**, and the page and the form.
+2. In **Residents → Roles** make the roles "Board member" (journal.read, vote) and "Chair" (all three), and give them.
+3. The page appears in **Community affairs** in the panel, in the cabinet's menu and in the bot's `/services`, only
+   for them. The reporter field offers only the people who hold `vote`.
+4. To show the journal on the community's site to the chair only, give its data item **Also visible to** the chair's
+   permission (**Data** → the item): the site then gets it only for them.
+
+**Watch out.** The journal stays in the module's data, visible to admins only: residents never receive it. A row's
+**Close** button reaches every member, so the module must check `chair` itself.
 
 ## Patterns that come up in every module {#patterns}
 

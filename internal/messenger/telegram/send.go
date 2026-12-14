@@ -73,7 +73,10 @@ func keyboard(m domain.OutMessage) (gotgbot.InlineKeyboardMarkup, bool) {
 		r := make([]gotgbot.InlineKeyboardButton, 0, len(row))
 		for _, btn := range row {
 			b := gotgbot.InlineKeyboardButton{Text: btn.Text, Url: btn.URL}
-			if btn.URL == "" {
+			switch {
+			case btn.WebApp != "":
+				b.Url, b.WebApp = "", &gotgbot.WebAppInfo{Url: btn.WebApp}
+			case btn.URL == "":
 				b.CallbackData = btn.Data
 			}
 			r = append(r, b)

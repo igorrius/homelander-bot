@@ -309,9 +309,17 @@ func (h handlerCtx) writeInstalled(w http.ResponseWriter, r *http.Request, code 
 			return
 		}
 	}
+	// people: who a person field of the settings may name (the holders of its module permission).
+	people := map[string][]domain.PersonRef{}
+	if h.api.Runtime != nil {
+		if people, err = h.api.Runtime.PeopleFor(r.Context(), code, m.Manifest.Settings.Fields); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"module": n.toInstalled(r, m), "manifest": m.Manifest,
 		"settings": settings, "secretsSet": secrets, "versions": vs, "data": data, "schedules": schedules,
-		"metrics": h.api.Health != nil, "activity": activity})
+		"metrics": h.api.Health != nil, "activity": activity, "people": people})
 }
 
 func (h handlerCtx) setInstalled(w http.ResponseWriter, r *http.Request) {

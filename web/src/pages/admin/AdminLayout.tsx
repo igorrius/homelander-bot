@@ -15,7 +15,8 @@ import { AdminVersion, ReportBugLink } from '../../components/VersionFooter'
 import { fullName } from '../../lib/format'
 import { can, canOpen } from '../../lib/permissions'
 import { AdminSearch, SearchButton } from './AdminSearch'
-import { badgeOf, isActive, systemGroups, workGroups, type AdminNavItem } from './adminNav'
+import { useMyPages } from '../../api/modulePages'
+import { badgeOf, isActive, systemGroups, withModulePages, workGroups, type AdminNavItem } from './adminNav'
 
 function NavItemLink({ it, badge, active, onNavigate }: { it: AdminNavItem; badge: number; active: boolean; onNavigate(): void }) {
   const { t } = useTranslation()
@@ -25,7 +26,7 @@ function NavItemLink({ it, badge, active, onNavigate }: { it: AdminNavItem; badg
       href={it.to}
       target="_blank"
       rel="noopener"
-      label={t(it.label)}
+      label={it.text ?? t(it.label)}
       leftSection={<it.icon size={18} stroke={1.6} />}
       rightSection={<IconExternalLink size={14} stroke={1.6} />}
       onClick={onNavigate}
@@ -34,7 +35,7 @@ function NavItemLink({ it, badge, active, onNavigate }: { it: AdminNavItem; badg
     <NavLink
       component={Link}
       to={it.to}
-      label={t(it.label)}
+      label={it.text ?? t(it.label)}
       leftSection={<it.icon size={18} stroke={1.6} />}
       active={active}
       onClick={onNavigate}
@@ -69,20 +70,21 @@ function GroupHeading({ label, open, badge, onToggle }: { label: string; open: b
  * open; the group of the current page is always open.
  */
 function Nav({ onNavigate, me }: { onNavigate(): void; me: Me }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const pages = useMyPages().data
   const { pathname } = useLocation()
   const summary = useSummary().data
   const modules = useAdminModules().data
   const moduleOn = (code: string) => modules?.find((m) => m.code === code)?.enabled === true
   const [toggled, setToggled] = useLocalStorage<Record<string, boolean>>({ key: 'admin-nav-groups', defaultValue: {} })
-  const groups = [...workGroups, ...systemGroups]
+  const groups = [...withModulePages(workGroups, pages, i18n.language), ...systemGroups]
     .map((g) => ({ ...g, items: g.items.filter((it) => (!it.module || moduleOn(it.module)) && canOpen(me, it.to)) }))
     .filter((g) => g.items.length > 0)
   return (
     <Stack gap="md">
       <Box>
         <SearchButton />
-        <AdminSearch me={me} moduleOn={moduleOn} />
+        <AdminSearch me={me} moduleOn={moduleOn} pages={pages} />
       </Box>
       {groups.map((g, i) => {
         const here = g.items.some((it) => isActive(it, pathname))

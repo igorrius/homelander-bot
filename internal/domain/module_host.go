@@ -181,7 +181,7 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 	case "msg.reply":
 		return run.msgReply(ctx, args)
 	case "msg.dm":
-		return nil, modrt.Refuse("unsupported", "private messages need a personal-data purpose, which modules cannot declare yet")
+		return run.msgDM(ctx, args)
 	case "vehicles.normalize":
 		return run.vehiclesNormalize(args)
 	case "vehicles.lookup":
@@ -196,6 +196,10 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.fieldsSet(ctx, args)
 	case "fields.find":
 		return run.fieldsFind(ctx, args)
+	case "people.with_permission":
+		return run.peopleWithPermission(ctx, args)
+	case "people.get":
+		return run.peopleGet(ctx, args)
 	case "stock.houses":
 		return run.stockHouses(ctx)
 	case "stock.premise":

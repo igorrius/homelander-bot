@@ -64,6 +64,11 @@ it):
 | `public` | everyone, guests too | `fetch('/api/v1/public/data')` |
 | `residents` | signed-in residents and admins | a `homelander:data` message from our header |
 | `admins` | nobody on the site (admins see it in the panel) | never |
+| `admins` with **readers** | only the holders of one module permission (the admin sets it on the item) | the same `homelander:data` message, only for them |
+
+A block only some people should see (the board's journal for the chair) needs both: the item with readers, so the
+data reaches only them, and `viewer.permissions` to decide whether to draw the block. Hiding a block alone
+protects nothing: whatever reaches the page can be read in it.
 
 The same page then shows more when a resident is logged in: for example "60% collected" for
 everyone and which apartments paid for residents. **Design for both states**: the page must look
@@ -119,9 +124,12 @@ not post `homelander:ready` yourself and do not remove the `hl` parameter from t
    the latest one in `window.homelanderData`, for code that starts later (an `async` script).
 2. The message comes after the page has loaded (images and scripts included), and again when the
    visitor switches language or the data is reloaded:
-   - signed in: `{ type: 'homelander:data', viewer: { signedIn: true, resident: true|false, admin: true|false, homes: [ ... ] }, items: { ... } }`
+   - signed in: `{ type: 'homelander:data', viewer: { signedIn: true, resident: true|false, admin: true|false, homes: [ ... ], permissions: [ ... ] }, items: { ... } }`
      — `items` has the same shape as `/api/v1/public/data` and holds the public items **and**, for
-     a resident or an admin, the `residents` items. `homes` says where the viewer lives, one entry
+     a resident or an admin, the `residents` items, and the items whose readers the viewer holds.
+     `permissions` are the module permissions the viewer holds through their roles
+     (`module:<code>.<key>`), or `['*']` for an Administrator, who holds them all:
+     `const can = (p) => v.permissions.includes('*') || v.permissions.includes(p)`. `homes` says where the viewer lives, one entry
      per house, entrance, floor and type of their premises (empty for someone without any):
      `{ house: 'House A', entrance: 2, entranceName: 'Section 2', floor: 7, type: 'apartment' }`
      (`house` is `''` for a premise of the whole community, `entrance` and `floor` may be `null`,

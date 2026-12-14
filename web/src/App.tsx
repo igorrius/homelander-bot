@@ -17,6 +17,8 @@ const CabinetLayout = lazy(() => loadFresh(() => import('./pages/cabinet/Cabinet
 const FeedPage = lazy(() => loadFresh(() => import('./pages/cabinet/FeedPage')).then((m) => ({ default: m.FeedPage })))
 const FeedPostPage = lazy(() => loadFresh(() => import('./pages/cabinet/FeedPostPage')).then((m) => ({ default: m.FeedPostPage })))
 const MyPenaltiesPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyPenaltiesPage')).then((m) => ({ default: m.MyPenaltiesPage })))
+const ModulePageScreen = lazy(() => loadFresh(() => import('./components/modulePage/ModulePageScreen')).then((m) => ({ default: m.ModulePageScreen })))
+const MiniAppFormPage = lazy(() => loadFresh(() => import('./pages/MiniAppFormPage')).then((m) => ({ default: m.MiniAppFormPage })))
 const AdminLayout = lazy(() => loadFresh(() => import('./pages/admin/AdminLayout')).then((m) => ({ default: m.AdminLayout })))
 const ApplicationsPage = lazy(() => loadFresh(() => import('./pages/admin/ApplicationsPage')).then((m) => ({ default: m.ApplicationsPage })))
 const AuditPage = lazy(() => loadFresh(() => import('./pages/admin/AuditPage')).then((m) => ({ default: m.AuditPage })))
@@ -105,6 +107,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/tg/form/:key" element={<MiniAppFormPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/login/link" element={<LoginLinkPage />} />
         <Route path="/oauth/authorize" element={<OAuthAuthorizePage />} />
@@ -124,6 +127,7 @@ export default function App() {
           <Route path="privacy" element={<MyPrivacyPage />} />
           <Route path="tokens" element={<MyTokensPage />} />
           <Route path="vehicles" element={<MyVehiclesPage />} />
+          <Route path="m/:module/:page" element={<ModulePageScreen surface="cabinet" />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route path="/admin" element={<AdminLayout />}>
@@ -187,6 +191,7 @@ export default function App() {
           <Route path="modules/penalties/new" element={<PenaltyIssuePage />} />
           <Route path="modules/penalties/:id" element={<PenaltyPage />} />
           <Route path="modules/penalties/people/:messenger/:externalId" element={<PenaltyPersonPage />} />
+          <Route path="m/:module/:page" element={<ModulePageScreen surface="admin" />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="backups" element={<BackupsPage />} />
           <Route path="privacy" element={<PrivacyPage />} />

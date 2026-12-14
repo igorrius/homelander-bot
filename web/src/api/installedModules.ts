@@ -26,7 +26,7 @@ export interface InstalledModule {
 export type SettingType =
   | 'text' | 'textarea' | 'localized_text' | 'number' | 'bool' | 'select' | 'multiselect' | 'time' | 'time_range'
   | 'schedule' | 'template' | 'secret' | 'destination' | 'label' | 'labels' | 'data_key' | 'house' | 'entrance'
-  | 'date' | 'color' | 'period'
+  | 'date' | 'color' | 'period' | 'list' | 'datetime' | 'person'
 
 /** One field of a module's settings schema. */
 export interface SettingField {
@@ -40,6 +40,10 @@ export interface SettingField {
   default?: unknown
   options?: { value: string; label: Record<string, string> }[]
   vars?: string[]
+  /** A list's columns: each row is an object of these fields. */
+  fields?: SettingField[]
+  /** A person field: the module permission whose holders may be chosen. */
+  permission?: string
 }
 
 export interface ModuleManifest {
@@ -58,6 +62,12 @@ export interface ModuleManifest {
   permissions?: ModuleRolePermission[]
   /** A data key it keeps its current state in, shown next to its actions. */
   status?: string
+  /** Its own pages, each a menu item for the holders of its permission. */
+  pages?: { name: string; title: Record<string, string>; icon?: string; permission: string; surfaces: string[]; admin_group?: string; card?: boolean }[]
+  /** Forms its pages and its bot messages open. */
+  forms?: { name: string; title: Record<string, string>; permission: string; submit?: Record<string, string>; fields: SettingField[] }[]
+  /** It may list the holders of its permissions. */
+  people?: { read?: boolean }
 }
 
 /** An action a module offers residents. */
@@ -114,6 +124,8 @@ export interface InstalledModuleView {
   schedules?: { event: string; cron: string }[]
   /** The last calls of its actions (only for a module with actions). */
   activity?: ActionCall[]
+  /** Who a person field of its settings may name, by module permission key. */
+  people?: Record<string, { id: number; name: string }[]>
 }
 
 export interface ModuleLogLine {

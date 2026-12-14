@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -16,14 +17,14 @@ const contentSecurityPolicy = "default-src 'self'; img-src 'self' data:; style-s
 
 // registerCSP lets Telegram Web show the registration form as a Mini App in
 // its frame; the mobile and desktop apps open it in a web view, which needs nothing.
-// No other page may be framed.
+// A module's form opened from the bot (/tg/form/<key>) is a Mini App too. No other page may be framed.
 const registerCSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
 	"frame-ancestors 'self' https://web.telegram.org; base-uri 'none'; form-action 'self'"
 
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		if r.URL.Path == "/register" {
+		if r.URL.Path == "/register" || strings.HasPrefix(r.URL.Path, "/tg/form/") {
 			h.Set("Content-Security-Policy", registerCSP)
 		} else {
 			h.Set("Content-Security-Policy", contentSecurityPolicy)

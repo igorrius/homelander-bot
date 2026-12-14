@@ -88,8 +88,8 @@ func (t tools) propose(ctx context.Context, kind, target string, payload any, no
 	return proposalRef{ID: p.ID, Status: string(p.Status), AdminURL: t.d.Proposals.AdminURL(p.ID), Summary: p.Summary}, nil
 }
 
-func (t tools) proposeVisibility(ctx context.Context, key string, v domain.Visibility, note string, a domain.Actor) (proposalRef, error) {
-	return t.propose(ctx, domain.ProposalDataVisibility, "data:"+key, domain.DataVisibilityPayload{Key: key, Visibility: v}, note, a)
+func (t tools) proposeVisibility(ctx context.Context, key string, v domain.Visibility, readers *domain.Permission, note string, a domain.Actor) (proposalRef, error) {
+	return t.propose(ctx, domain.ProposalDataVisibility, "data:"+key, domain.DataVisibilityPayload{Key: key, Visibility: v, Readers: readers}, note, a)
 }
 
 func (t tools) addProposals(s *mcp.Server) {

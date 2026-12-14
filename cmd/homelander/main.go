@@ -353,8 +353,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleButtons("rep:", reportCards, "")
 	bot.HandleButtons(domain.ModuleButtonPrefix, moduleRuntime, "")
 	// Module actions residents may use (#237): /services and its menu.
-	moduleActions := &domain.ModuleActionsBot{RT: moduleRuntime, Messengers: messengers}
+	moduleActions := &domain.ModuleActionsBot{RT: moduleRuntime, Messengers: messengers, PublicURL: cfg.PublicURL.String()}
 	bot.HandleButtons(domain.ActionButtonPrefix, moduleActions, "")
+	bot.HandleButtons(domain.PageButtonPrefix, moduleActions.Pages(), "")
 	bot.HandleCommand("services", moduleActions)
 	bot.HandleStart("home", reportCards)
 	// Invitations (roles and access §6): the link claims the invitation, the shared phone accepts it.
@@ -465,7 +466,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
 		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data, Alerts: alerts}, Events: extEvents,
-		JoinGuard: joinGuard,
+		JoinGuard: joinGuard, ModuleBot: moduleActions,
 		MiniApp: func(initData string) (domain.MessengerAccount, error) {
 			id, err := telegram.VerifyInitData(cfg.TelegramBotToken, initData, now(), telegram.InitDataMaxAge)
 			return domain.MessengerAccount{Type: telegram.Type, ExternalID: id}, err
@@ -520,7 +521,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 			}
 		}()
 	}
-	go cleanup(ctx, auth, users, invitations, notifier, syncStatusLabels, log)
+	go cleanup(ctx, auth, users, invitations, notifier, syncStatusLabels, moduleRuntime.PrunePageKeys, log)
 	go worker.Run(ctx)
 	go menuWorker.Run(ctx)
 	go penaltyWorker.Run(ctx)
@@ -588,7 +589,7 @@ func serveMetrics(addr string, h http.Handler, log *slog.Logger, errc chan<- err
 // by date).
 func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserService,
 	invitations *domain.InvitationService, notifier *domain.Notifier, syncLabels func(context.Context) error,
-	log *slog.Logger) {
+	pruneKeys func(context.Context) error, log *slog.Logger) {
 	t := time.NewTicker(cleanupEvery)
 	defer t.Stop()
 	for {
@@ -619,6 +620,9 @@ func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserSe
 			}
 			if err := syncLabels(ctx); err != nil {
 				log.Warn("labels by residency status not synced", "err", err)
+			}
+			if err := pruneKeys(ctx); err != nil {
+				log.Warn("module page keys not pruned", "err", err)
 			}
 		}
 	}

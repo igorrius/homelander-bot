@@ -1,5 +1,9 @@
 import { IconCar, IconChartBar, IconClipboardList, IconHammer, IconNews, IconPuzzle, IconUserCircle, type Icon } from '@tabler/icons-react'
+import { useTranslation } from 'react-i18next'
+import { pickText } from '../api/installedModules'
+import { type MyPage, useMyPages } from '../api/modulePages'
 import { useMyModules } from '../api/modules'
+import { pageIcon, pagePath } from '../components/modulePage/pageKit'
 import type { CabinetModule } from '../api/types'
 
 /** One entry of the cabinet navigation (sidebar on wide screens, bottom bar on phones). */
@@ -10,6 +14,8 @@ export interface CabinetSection {
   icon: Icon
   /** Translation key of the label. */
   labelKey: string
+  /** The label itself (a module page's title): used instead of labelKey. */
+  label?: string
   /** Active only on this exact path, not on the paths below it. */
   exact?: boolean
 }
@@ -35,8 +41,21 @@ const moduleIcons: Record<string, Icon> = {
  */
 export function useCabinetSections(): readonly CabinetSection[] {
   const modules = useMyModules()
+  const pages = useMyPages()
+  const { i18n } = useTranslation()
   if (!modules.data) return baseSections
-  return [...baseSections, ...moduleSections(modules.data)]
+  return [...baseSections, ...moduleSections(modules.data), ...pageSections(pages.data ?? [], i18n.language)]
+}
+
+/**
+ * The cabinet pages of model-built modules the person may open (GET /me/pages). Their key, page:<module>:<page>, is
+ * the id the community may put in the phone bottom bar.
+ */
+export function pageSections(pages: readonly MyPage[], lang: string): CabinetSection[] {
+  return pages.filter((p) => p.surfaces.includes('cabinet')).map((p) => ({
+    key: `page:${p.module}:${p.name}`, to: pagePath('cabinet', p.module, p.name), icon: pageIcon(p.icon), labelKey: '',
+    label: pickText(p.title, lang) || p.name,
+  }))
 }
 
 /** The cabinet sections of the modules turned on. */

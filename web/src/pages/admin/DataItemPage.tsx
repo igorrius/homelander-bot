@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Code, Group, Input, Loader, Stack, Text, Textarea } from '@mantine/core'
+import { Alert, Button, Card, Code, Group, Input, Loader, Select, Stack, Text, Textarea } from '@mantine/core'
 import { IconDatabase, IconLock } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +6,8 @@ import { BackLink } from '../../components/BackLink'
 import { useNavigate, useParams } from 'react-router'
 import { publicDataUrl, useDataItem, useDeleteDataItem, usePatchDataItem } from '../../api/data'
 import { isCoreOwner, useModuleName } from '../../api/modules'
+import { pickText } from '../../api/installedModules'
+import { usePermissionCatalog } from '../../api/roles'
 import type { DataItem } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
@@ -42,6 +44,8 @@ function Settings({ item }: { item: DataItem }) {
           </>
         )}
         <VisibilityControl value={item.visibility} disabled={patch.isPending} onChange={(visibility) => patch.mutate({ visibility })} />
+        {item.visibility === 'admins' && <ReadersSelect item={item} pending={patch.isPending} error={fields.readers}
+          onChange={(readers) => patch.mutate({ readers })} />}
         {item.visibility === 'public' && (
           <Text size="sm">
             {t('admin.data.publicUrl')} <Code>{publicDataUrl(item.key)}</Code>
@@ -50,6 +54,24 @@ function Settings({ item }: { item: DataItem }) {
         {message && <Alert color="red">{message}</Alert>}
       </Stack>
     </Card>
+  )
+}
+
+/**
+ * Who else reads an admins item: the holders of one module permission get it on the site (homelander:data), as the
+ * chair alone sees a board's journal. Its roles decide who that is.
+ */
+function ReadersSelect({ item, pending, error, onChange }: { item: DataItem; pending: boolean; error?: string; onChange(v: string): void }) {
+  const { t, i18n } = useTranslation()
+  const catalog = usePermissionCatalog().data ?? []
+  const data = catalog.filter((p) => p.group === 'module').map((p) => ({
+    value: p.key,
+    label: `${pickText(p.moduleName, i18n.language) || p.module}: ${pickText(p.name, i18n.language) || p.key}`,
+  }))
+  return (
+    <Select label={t('admin.data.readers')} description={t('admin.data.readersHint')} placeholder={t('admin.data.readersNone')}
+      data={data} value={item.readers || null} clearable searchable disabled={pending} error={error}
+      onChange={(v) => onChange(v ?? '')} data-testid="data-readers" />
   )
 }
 

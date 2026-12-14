@@ -71,6 +71,8 @@ type API struct {
 	Proposals *domain.ProposalService
 	// Runtime runs the modules agents build; nil serves none of their pages.
 	Runtime *domain.ModuleRuntime
+	// ModuleBot shows module pages in the bot; page forms opened there as a Mini App report back through it.
+	ModuleBot *domain.ModuleActionsBot
 	// ServiceAccounts are the outside systems that call module webhooks; nil
 	// (or no Runtime) serves no webhooks.
 	ServiceAccounts *domain.ServiceAccountService
@@ -380,6 +382,12 @@ func mePermissions(u domain.User) []string {
 	}
 	for p := range u.Perms {
 		out = append(out, string(p))
+	}
+	// The module permissions the Residents role gives a resident (the site's viewer gets them too).
+	for p := range u.ResidentPerms {
+		if !u.Perms.Has(p) && u.Can(p) {
+			out = append(out, string(p))
+		}
 	}
 	if u.HasRole() {
 		out = append(out, string(domain.PermStaff))

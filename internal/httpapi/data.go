@@ -33,16 +33,18 @@ type userRef struct {
 }
 
 type dataItemDTO struct {
-	Key         string              `json:"key"`
-	Kind        domain.DataKind     `json:"kind"`
-	Description string              `json:"description"`
-	Visibility  domain.Visibility   `json:"visibility"`
-	ValueType   domain.DataType     `json:"valueType,omitempty"`
-	Value       json.RawMessage     `json:"value,omitempty"`
-	Columns     []domain.DataColumn `json:"columns,omitempty"`
-	RowCount    int                 `json:"rowCount"`
-	UpdatedAt   time.Time           `json:"updatedAt"`
-	UpdatedBy   *userRef            `json:"updatedBy"`
+	Key         string            `json:"key"`
+	Kind        domain.DataKind   `json:"kind"`
+	Description string            `json:"description"`
+	Visibility  domain.Visibility `json:"visibility"`
+	// Readers is the module permission whose holders also read an admins item on the site; "" none.
+	Readers   domain.Permission   `json:"readers"`
+	ValueType domain.DataType     `json:"valueType,omitempty"`
+	Value     json.RawMessage     `json:"value,omitempty"`
+	Columns   []domain.DataColumn `json:"columns,omitempty"`
+	RowCount  int                 `json:"rowCount"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+	UpdatedBy *userRef            `json:"updatedBy"`
 	// Owner is the code of the module that writes the item, or null.
 	Owner        *string `json:"owner"`
 	OwnerEnabled bool    `json:"ownerEnabled"`
@@ -58,8 +60,8 @@ type dataRowDTO struct {
 }
 
 func (h handlerCtx) toDataItem(r *http.Request, n *namer, it domain.DataItem) dataItemDTO {
-	d := dataItemDTO{Key: it.Key, Kind: it.Kind, Description: it.Description, Visibility: it.Visibility, ValueType: it.ValueType,
-		Value: it.Value, Columns: it.Columns, RowCount: it.RowCount, UpdatedAt: it.UpdatedAt}
+	d := dataItemDTO{Key: it.Key, Kind: it.Kind, Description: it.Description, Visibility: it.Visibility, Readers: it.Readers,
+		ValueType: it.ValueType, Value: it.Value, Columns: it.Columns, RowCount: it.RowCount, UpdatedAt: it.UpdatedAt}
 	if it.Kind == domain.DataTable && d.Columns == nil {
 		d.Columns = []domain.DataColumn{}
 	}
@@ -137,6 +139,7 @@ type dataIn struct {
 	Kind        domain.DataKind      `json:"kind"`
 	Description *string              `json:"description"`
 	Visibility  *domain.Visibility   `json:"visibility"`
+	Readers     *domain.Permission   `json:"readers"`
 	ValueType   *domain.DataType     `json:"valueType"`
 	Value       json.RawMessage      `json:"value"`
 	Columns     *[]domain.DataColumn `json:"columns"`
@@ -144,7 +147,7 @@ type dataIn struct {
 
 func (in dataIn) input() domain.DataInput {
 	return domain.DataInput{Key: in.Key, Kind: in.Kind, Description: in.Description, Visibility: in.Visibility,
-		ValueType: in.ValueType, Value: in.Value, Columns: in.Columns}
+		Readers: in.Readers, ValueType: in.ValueType, Value: in.Value, Columns: in.Columns}
 }
 
 func (h handlerCtx) createData(w http.ResponseWriter, r *http.Request) {

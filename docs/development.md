@@ -197,7 +197,7 @@ path to try for each role. Data in `~/.cache/homelander-try-projects`, `--fresh`
   (`module_local.go`: an admin's list in `settings` key `modules.local_network`; a URL whose host:port both it
   and the manifest list goes through a client that dials private addresses only, never loopback or link-local) and
   `schedule:<cron>` / `schedule:$<setting>` events (`module_schedule.go`, fired by `Run` once a minute,
-  last minute kept in `module_schedules`). `msg.dm` is refused until modules can declare a
+  last minute kept in `module_schedules`). `msg.dm` writes only to holders of the module's own permissions (through a role); before that it was refused until modules could declare a
   personal-data purpose. `ModuleRuntime.Remove` (`module_remove.go`, also the proposal kind
   `module.remove`) deletes the module's row, which cascades to its kv, queue, log, versions and
   schedules; if it owned data, a `module_removals` row keeps that data hidden and its prefix reserved

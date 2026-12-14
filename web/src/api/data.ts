@@ -22,6 +22,8 @@ export interface DataInput {
   kind?: DataKind
   description?: string
   visibility?: Visibility
+  /** A module permission whose holders also read an admins item on the site; '' removes it. */
+  readers?: string
   valueType?: DataType
   value?: unknown
   columns?: DataColumn[]

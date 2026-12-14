@@ -23,6 +23,8 @@ func VisibilityWidens(from, to Visibility) bool { return visRank[to] > visRank[f
 type DataVisibilityPayload struct {
 	Key        string     `json:"key"`
 	Visibility Visibility `json:"visibility"`
+	// Readers, when set, is the module permission whose holders also read an admins item ("" removes it).
+	Readers *Permission `json:"readers,omitempty"`
 }
 
 // DataDeletePayload asks to delete an item.
@@ -39,6 +41,7 @@ type DataProposalPreview struct {
 	Rows        int        `json:"rows"`
 	From        Visibility `json:"from,omitempty"`
 	To          Visibility `json:"to,omitempty"`
+	Readers     Permission `json:"readers,omitempty"`
 }
 
 func dataPreview(ctx context.Context, d *DataService, key string) (DataProposalPreview, error) {
@@ -70,6 +73,10 @@ func DataProposalKinds(d *DataService, tr *i18n.Bundle) map[string]ProposalKind 
 					return nil, "", err
 				}
 				p.To = in.Visibility
+				if in.Readers != nil && *in.Readers != "" {
+					p.Readers = *in.Readers
+					return p, t(lang, "proposal.summary.data_readers", map[string]any{"key": in.Key, "readers": string(*in.Readers)}), nil
+				}
 				return p, t(lang, "proposal.summary.data_visibility", map[string]any{"key": in.Key,
 					"to": t(lang, "proposal.visibility."+string(in.Visibility), nil)}), nil
 			},
@@ -78,8 +85,8 @@ func DataProposalKinds(d *DataService, tr *i18n.Bundle) map[string]ProposalKind 
 				if err := json.Unmarshal(raw, &in); err != nil {
 					return nil, err
 				}
-				it, err := d.Patch(ctx, in.Key, DataInput{Visibility: &in.Visibility}, a)
-				return map[string]any{"key": it.Key, "visibility": it.Visibility}, err
+				it, err := d.Patch(ctx, in.Key, DataInput{Visibility: &in.Visibility, Readers: in.Readers}, a)
+				return map[string]any{"key": it.Key, "visibility": it.Visibility, "readers": it.Readers}, err
 			},
 		},
 		ProposalDataDelete: {

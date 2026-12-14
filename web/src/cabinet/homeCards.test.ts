@@ -5,7 +5,7 @@ const keys = (input: Parameters<typeof visibleCards>[0]) => visibleCards(input).
 
 describe('visibleCards', () => {
   it('keeps only the cards that need nothing for a person with no modules and no residency', () => {
-    expect(keys({ modules: [], resident: false })).toEqual(['consent', 'install', 'profile'])
+    expect(keys({ modules: [], resident: false })).toEqual(['consent', 'modulePages', 'install', 'profile'])
   })
 
   it('shows the feed card only while the feed module is in the list', () => {

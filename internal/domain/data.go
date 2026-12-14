@@ -58,10 +58,13 @@ type DataItem struct {
 	Kind        DataKind
 	Description string
 	Visibility  Visibility
-	ValueType   DataType        // value items
-	Value       json.RawMessage // value items; "null" when empty
-	Columns     []DataColumn    // table items
-	RowCount    int             // table items, filled on read
+	// Readers is a module permission whose holders may also read an admins-only item outside the panel (the site's
+	// signed-in data, the cabinet); "" for none. Only with VisAdmins.
+	Readers   Permission
+	ValueType DataType        // value items
+	Value     json.RawMessage // value items; "null" when empty
+	Columns   []DataColumn    // table items
+	RowCount  int             // table items, filled on read
 	// Owner is the module that writes the item ("module:feed"); "" for items
 	// admins keep. An owned item is read-only except its visibility.
 	Owner     string

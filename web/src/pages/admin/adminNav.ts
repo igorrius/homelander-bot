@@ -1,5 +1,8 @@
 import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconTags, IconUserShield, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
+import { pickText } from '../../api/installedModules'
+import type { MyPage } from '../../api/modulePages'
 import type { Summary } from '../../api/types'
+import { pageIcon, pagePath } from '../../components/modulePage/pageKit'
 
 /** A summary counter shown as a badge next to an item. */
 type BadgeKey = keyof Pick<Summary, 'pendingApplications' | 'newChats' | 'pendingProperty' | 'pendingProposals' | 'openAppeals' | 'pendingContributions' | 'pausedModules'>
@@ -9,6 +12,8 @@ export interface AdminNavItem {
   icon: Icon
   /** Locale key of the item's name. */
   label: string
+  /** The name itself, for a module's page (its manifest's title): used instead of label. */
+  text?: string
   /** Locale key of the one-line description on the Settings page. */
   description?: string
   badge?: BadgeKey
@@ -117,4 +122,23 @@ export function isActive(it: AdminNavItem, pathname: string): boolean {
 /** The counter of an item, 0 when nothing waits. */
 export function badgeOf(it: AdminNavItem, summary: Summary | undefined): number {
   return (it.badge && summary?.[it.badge]) || 0
+}
+
+/**
+ * The work groups with the module pages the person may open in the panel (GET /me/pages): each after the built-in
+ * items of the group its manifest names. The server checked the permission; the page checks it again when opened.
+ */
+export function withModulePages(groups: AdminNavGroup[], pages: readonly MyPage[] | undefined, lang: string): AdminNavGroup[] {
+  const admin = (pages ?? []).filter((p) => p.surfaces.includes('admin'))
+  if (admin.length === 0) return groups
+  return groups.map((g) => {
+    const mine = admin.filter((p) => g.label === `admin.navGroup.${p.adminGroup || 'affairs'}`)
+    if (mine.length === 0) return g
+    return {
+      ...g,
+      items: [...g.items, ...mine.map((p) => ({
+        to: pagePath('admin', p.module, p.name), icon: pageIcon(p.icon), label: '', text: pickText(p.title, lang) || p.name,
+      }))],
+    }
+  })
 }

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
+import type { PageButton } from './modulePages'
 
 /** A module action the signed-in person may use now (GET /me/actions). */
 export interface MyAction {
@@ -21,6 +22,8 @@ export interface ActionResult {
   error?: 'cooldown' | 'limited' | 'failed' | 'timeout'
   /** Seconds left of the cooldown, with error "cooldown". */
   wait?: number
+  /** Where the answer leads on: the module's pages, forms or a link. */
+  buttons?: PageButton[]
 }
 
 export const qka = { mine: ['me', 'actions'] as const }

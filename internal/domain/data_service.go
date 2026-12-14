@@ -55,9 +55,11 @@ type DataInput struct {
 	Kind        DataKind
 	Description *string
 	Visibility  *Visibility
-	ValueType   *DataType
-	Value       json.RawMessage
-	Columns     *[]DataColumn
+	// Readers sets the module permission whose holders may also read an admins-only item; "" clears it.
+	Readers   *Permission
+	ValueType *DataType
+	Value     json.RawMessage
+	Columns   *[]DataColumn
 }
 
 // DataView is an item with its rows (tables only).
@@ -133,6 +135,9 @@ func (s *DataService) Create(ctx context.Context, in DataInput, a Actor) (DataIt
 		}
 		it.Visibility = *in.Visibility
 	}
+	if in.Readers != nil {
+		it.Readers = *in.Readers
+	}
 	switch in.Kind {
 	case DataValue:
 		if in.Columns != nil {
@@ -181,6 +186,7 @@ func (s *DataService) Create(ctx context.Context, in DataInput, a Actor) (DataIt
 // normalises them.
 func (s *DataService) check(ctx context.Context, it *DataItem) error {
 	v := validation{}
+	checkReaders(v, it)
 	if utf8.RuneCountInString(it.Description) > maxDataDesc {
 		v.add("description", "too_long")
 	}
@@ -338,7 +344,10 @@ func (s *DataService) Patch(ctx context.Context, key string, in DataInput, a Act
 			it.Description = strings.TrimSpace(*in.Description)
 			changed = append(changed, "description")
 		}
-		oldVis := it.Visibility
+		oldVis, oldReaders := it.Visibility, it.Readers
+		if in.Readers != nil {
+			it.Readers = *in.Readers
+		}
 		if in.Visibility != nil {
 			if !in.Visibility.Valid() {
 				v.add("visibility", "invalid")
@@ -386,7 +395,7 @@ func (s *DataService) Patch(ctx context.Context, key string, in DataInput, a Act
 		if err := s.refreshRefs(ctx, it); err != nil {
 			return err
 		}
-		if len(changed) > 0 || it.Visibility != oldVis {
+		if len(changed) > 0 || it.Visibility != oldVis || it.Readers != oldReaders {
 			s.changed(ctx, it, DataUpdated)
 		}
 		if len(changed) > 0 {
@@ -394,8 +403,9 @@ func (s *DataService) Patch(ctx context.Context, key string, in DataInput, a Act
 				return err
 			}
 		}
-		if it.Visibility != oldVis {
-			return s.audit(ctx, a, ActDataVisibilitySet, it.Key, map[string]any{"from": string(oldVis), "to": string(it.Visibility)})
+		if it.Visibility != oldVis || it.Readers != oldReaders {
+			return s.audit(ctx, a, ActDataVisibilitySet, it.Key, map[string]any{"from": string(oldVis), "to": string(it.Visibility),
+				"readersFrom": string(oldReaders), "readersTo": string(it.Readers)})
 		}
 		return nil
 	})
@@ -646,10 +656,33 @@ func (s *DataService) ForUser(ctx context.Context, u User) ([]DataView, error) {
 	if !s.Limits.Allow("medata:"+strconv.FormatInt(u.ID, 10), publicLimit, publicWindow) {
 		return nil, ErrRateLimited
 	}
+	only := []Visibility{VisPublic}
 	if CanReadResidents(u) {
-		return s.views(ctx, VisPublic, VisResidents)
+		only = append(only, VisResidents)
 	}
-	return s.views(ctx, VisPublic)
+	// Admins-only items with readers reach the holders of that permission, and nobody else (not even an
+	// Administrator outside the panel, unless they hold it, which an Administrator always does).
+	views, err := s.views(ctx, append(only, VisAdmins)...)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(views, func(v DataView) bool {
+		return v.Item.Visibility == VisAdmins && (v.Item.Readers == "" || !u.Can(v.Item.Readers))
+	}), nil
+}
+
+var dataReadersRe = regexp.MustCompile(`^module:[a-z][a-z0-9_]{1,31}\.[a-z][a-z0-9_.]{0,47}$`)
+
+// checkReaders: readers name a module permission, and only an admins-only item has them (a wider item is read by
+// more people anyway).
+func checkReaders(v validation, it *DataItem) {
+	switch {
+	case it.Readers == "":
+	case !dataReadersRe.MatchString(string(it.Readers)):
+		v.add("readers", "invalid")
+	case it.Visibility != VisAdmins:
+		v.add("readers", "readers_need_admins")
+	}
 }
 
 func (s *DataService) views(ctx context.Context, only ...Visibility) ([]DataView, error) {
