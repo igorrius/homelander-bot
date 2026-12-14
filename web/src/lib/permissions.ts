@@ -16,6 +16,14 @@ export type Permission =
 /** The key of the Administrator role. */
 export const adminRoleKey = 'admin'
 
+/**
+ * A role's name for display. The Administrator is stored with its English name, so the panel names it in the
+ * viewer's language; other roles are the community's own and show as written.
+ */
+export function roleName(t: (key: string) => string, r: { key: string; name: string }): string {
+  return r.key === adminRoleKey ? t('admin.user.administrator') : r.name
+}
+
 /** Whether the person may do p: "*" (the Administrator) matches every permission. */
 export function can(me: { permissions?: readonly string[] } | null | undefined, p: Permission): boolean {
   const have = me?.permissions

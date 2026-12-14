@@ -9,7 +9,7 @@ import type { UserCard } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { errorText } from '../../lib/errors'
 import { formatDate, formatDateTime, fullName } from '../../lib/format'
-import { adminRoleKey, can, canAll, coversRoles, holdsRole, useCan } from '../../lib/permissions'
+import { adminRoleKey, can, canAll, coversRoles, holdsRole, roleName, useCan } from '../../lib/permissions'
 import { StatusBadge } from './StatusBadge'
 import { RejectApplicationButton } from './RejectApplicationButton'
 import { EraseBlock, MoveOutButton } from './UserLeave'
@@ -171,7 +171,7 @@ export function UserControls({ card }: { card: UserCard }) {
           <Group gap={6}>
             {user.resident && <Badge variant="light">{t('admin.user.resident')}</Badge>}
             {user.roles.filter((r) => !(mayAssign && adminRole && r.key === adminRoleKey)).map((r) => (
-              <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'}>{r.name}</Badge>
+              <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'}>{roleName(t, r)}</Badge>
             ))}
           </Group>
           {/* Only an Administrator gives or takes Administrator, and never their own. */}

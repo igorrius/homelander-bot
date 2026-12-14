@@ -10,7 +10,7 @@ import { useHouses, useRoles, useSummary, useUsers, type UserQuery } from '../..
 import { userStatuses, type UserStatus } from '../../api/types'
 import { errorText } from '../../lib/errors'
 import { fullName } from '../../lib/format'
-import { adminRoleKey, holdsRole, useCan } from '../../lib/permissions'
+import { adminRoleKey, holdsRole, roleName, useCan } from '../../lib/permissions'
 import { AddUserModal } from './AddUserModal'
 import { StatusBadge } from './StatusBadge'
 import { PageHeader } from '../../components/PageHeader'
@@ -101,7 +101,7 @@ export function UsersPage() {
         <Select label={t('admin.users.house')} placeholder={t('common.any')} clearable value={params.get('houseId')}
           data={(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name }))} onChange={(v) => setParam('houseId', v)} w={180} />
         <Select label={t('admin.users.role')} placeholder={t('common.any')} clearable value={params.get('role')}
-          data={(roles.data ?? []).map((r) => ({ value: r.key, label: r.name }))}
+          data={(roles.data ?? []).map((r) => ({ value: r.key, label: roleName(t, r) }))}
           onChange={(v) => setParam('role', v)} w={160} />
         <Select label={t('admin.users.resident')} placeholder={t('common.any')} clearable value={params.get('resident')}
           data={yesNo} onChange={(v) => setParam('resident', v)} w={130} />
@@ -144,7 +144,7 @@ export function UsersPage() {
                     <Group gap={4}>
                       {u.resident && <Badge variant="light">{t('admin.user.resident')}</Badge>}
                       {u.roles.map((r) => (
-                        <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'}>{r.name}</Badge>
+                        <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'}>{roleName(t, r)}</Badge>
                       ))}
                       {holdsRole(u, adminRoleKey) && u.isMcp && u.status === 'active' && <Badge variant="light" color="teal">{t('admin.user.isMcp')}</Badge>}
                     </Group>

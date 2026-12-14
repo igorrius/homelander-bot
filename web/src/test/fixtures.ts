@@ -93,6 +93,7 @@ export const adminPremiseSearch = (req: MockRequest) => {
   return { body: { items, total: items.length } }
 }
 
+/** Routes every page needs: site, register options and a guest /me. */
 export const publicRoutes = {
   'GET /site': { body: site },
   'GET /register/options': { body: registerOptions },
@@ -156,13 +157,13 @@ export const residentRoutes = {
   'GET /questionnaires': { body: { items: [] } },
 }
 
-/** Routes for an admin session with an empty queue; the feed module is on. */
 /** The community's roles (GET /admin/roles): the Administrator and one made by an admin. */
 export const roles: Role[] = [
   { ...adminRole, description: 'Everything', system: true, permissions: ['*'] },
   { id: 2, key: 'editor', name: 'Editor', description: 'News', system: false, permissions: ['feed.publish'] },
 ]
 
+/** Routes for an admin session with an empty queue; the feed module is on. */
 export const adminRoutes = {
   ...publicRoutes,
   'GET /me': { body: admin },

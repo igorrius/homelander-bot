@@ -29,6 +29,18 @@ describe('UsersPage', () => {
     expect(row.textContent).not.toContain('✓')
   })
 
+  it('names the Administrator role in the viewer\'s language, not as the server stores it', async () => {
+    mockApi({ ...routes, 'GET /admin/users': { body: { items: [adminUser({ roles: [adminRole] })], total: 1 } } })
+    const { user } = renderApp('/admin/users')
+    const row = (await screen.findByRole('link', { name: 'Olena Test' })).closest('tr')!
+    expect(within(row).getByText(uk.admin.user.administrator)).toBeInTheDocument()
+    expect(within(row).queryByText('Administrator')).toBeNull()
+    await user.click(await screen.findByRole('combobox', { name: uk.admin.users.role }))
+    expect(await screen.findByRole('option', { name: uk.admin.user.administrator })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Administrator' })).toBeNull()
+    expect(screen.getByRole('option', { name: 'Editor' })).toBeInTheDocument()
+  })
+
   it('marks an effective MCP agent, but not a stored flag without admin or on an inactive user', async () => {
     const items = [
       adminUser({ id: 1, firstName: 'Agent', lastName: 'One', roles: [adminRole], isMcp: true }),
