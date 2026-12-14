@@ -1,7 +1,7 @@
 # Roles and access: staff who serve residents
 
 - **Date:** 2026-12-13
-- **Status:** Draft for the owner's review
+- **Status:** Draft for the owner's review. Stage 2 built 2026-12-14; owner decisions D1–D3 (below) were built as the recommended defaults on 2026-12-14, the owner card is still open (a decline is a one-line revert)
 - **Decision record:** [ADR-0004](../../adr/0004-rights-come-from-roles-residency-makes-a-resident.md)
 - **Product design (Ukrainian, with the owner's answers):** the Claude Doc "Рольовий доступ (RBAC) у Homelander: solution design"
 - **Replaces:** the operator role of #369 (`users.is_operator`, `internal/httpapi/roles.go`)
@@ -108,7 +108,7 @@ flag. The first version:
 | System | `stock.manage` | houses, entrances, premises |
 | System | `labels.manage` | labels, residency statuses, custom fields |
 | System | `site.manage` | site, menu, languages, texts |
-| System | `modules.manage` | modules, proposals, module settings |
+| System | `modules.manage` ⚠ | modules, proposals, module settings |
 | System | `data.manage` | the data space |
 | System | `notifications.manage` | who gets system notices |
 | System | `privacy.manage` ⚠ | consents, erasure requests, bulk exports of personal data |
@@ -117,6 +117,9 @@ flag. The first version:
 | System | `integrations.manage` ⚠ | MCP agents and service accounts |
 
 ⚠ = risk flag: shown apart in the role editor with a warning, and adding one to a role alerts the administrators (§8).
+**D1 (built as recommended, 2026-12-14, owner card open):** `modules.manage` is risk-flagged too, because a module reads
+and changes community data: seven flagged keys in all (`people.contacts`, `people.erase`, `roles.assign`, `roles.manage`,
+`modules.manage`, `privacy.manage`, `integrations.manage`). An invitation for a role that holds any of them needs a phone.
 
 Rules:
 
@@ -296,8 +299,17 @@ If a link is forwarded, whoever opens it first gets the role. That is acceptable
 who accepted and can take the role back. It is not acceptable for Administrator or risk-flagged permissions, hence
 the required phone.
 
-**Residents without Telegram (#242)** keep working. The admin creates an invitation with the phone and a premise and
-presses "Activate without Telegram". That makes the account directly, as today, and the person still can't sign in.
+**The claim step (as built).** `/start inv_<code>` of an open invitation records a claim of the opener's messenger account
+on it (valid one hour; a stale claim falls to the ordinary `/start` path) and the bot asks for the phone. When the account
+shares its own phone, the claim is accepted by the table above. A refused link gets one neutral answer and never the
+registration form. An invitation that has lost all its premises (a premise or status deleted) and has no role is refused.
+The inviter gets one message on acceptance, the phone and username shown through `ContactsFor` (masked without
+`people.contacts`).
+
+**Residents without Telegram (#242)** keep working, by a manual route. For an open invitation with a phone, a premise and
+no role, an admin with `people.manage` presses "Activate without Telegram", in the creation dialog or from the Invitations
+list. The same acceptance rules apply with the phone of the invitation; the account becomes active without a messenger and
+the person still can't sign in until they share the phone in the bot. The audit actor is the admin who pressed it.
 
 `POST /api/v1/admin/users` (add by phone) is removed. In the UI, "Add user" becomes "Invite a person". The "Resident"
 checkbox and "No role" go.
@@ -350,6 +362,20 @@ the checks.** No client keeps its own list.
 5. **Disabled, moved out or erased** people lose every role at once: the roles are removed and audited, not just
    ignored, so nothing comes back by surprise on enable. Their bot menu scope is deleted.
 6. Checks run on the server for every request and bot action. Hiding menus is convenience.
+7. **D2: taking someone out of use also needs `roles.assign`.** Disabling a person, or moving them out, removes their
+   roles (item 5). When the person holds a role, the actor needs `roles.assign` and must cover that role, not only
+   `people.manage`; otherwise `people.manage` would be a way to strip a peer's roles.
+8. **D3: labels and self-service.**
+   - The backup label can be given or removed only with `backups.manage`; labels that route system notices only with
+     `notifications.manage`. This holds on people and on chats and topics (`chats.manage` alone does not reach them),
+     and for removal as well as giving, so nobody is silently cut off from backups or notices.
+   - Nobody but an Administrator changes their own labels.
+   - Nobody adds, changes or removes their own residency, or approves their own application (this holds for
+     Administrators too; bulk approval reports it as failed).
+
+**Owner decisions D1–D3** (the risk flag on `modules.manage`, D2 and D3 above) were built as the recommended defaults
+on 2026-12-14. The owner card is still open; the owner has not approved them. If one is declined, it is a one-line
+revert.
 
 ## 9. Modules
 

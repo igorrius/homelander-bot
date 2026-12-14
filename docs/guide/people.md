@@ -179,8 +179,8 @@ someone new.
 ## Users
 
 **Users** lists everyone, with a tab per status, a search by name, phone or premise number, and filters
-by house and role. **Add user** creates an account directly (phone, name and, for an Administrator, the switch): it
-starts as Awaiting activation, and the card shows a bot link to send the person.
+by house and role. **Invite a person** adds someone new ([below](#invitations)); the **Invitations** tab lists the
+invitations made.
 
 ![Users in the admin panel](/screenshots/en/admin-users-light.webp){.shot .light-only}
 ![Users in the admin panel](/screenshots/en/admin-users-dark.webp){.shot .dark-only}
@@ -189,7 +189,7 @@ starts as Awaiting activation, and the card shows a bot link to send the person.
 
 | Tab | What is there |
 |---|---|
-| **Details** | Name, phone and the **Language of bot messages**. Staff without the right to see contacts get the phone masked (`+380•••••67`, say) and no messenger username. The **Administrator** switch and **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**, **Moved out** and **Erase data** ([when someone moves out](#moved-out)). **Labels**: messages sent to these labels reach this person in the bot. |
+| **Details** | Name, phone and the **Language of bot messages**. Staff without the right to see contacts get the phone masked (`+380•••••67`, say) and no messenger username. The **Administrator** switch, the person's **Roles** and **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**, **Moved out** and **Erase data** ([when someone moves out](#moved-out)). **Labels**: messages sent to these labels reach this person in the bot. |
 | **Premises** | **Add premise** (found by its number, any type; and the residency status), change or remove. A premise links to its card. |
 | **Messengers** | The linked Telegram account and **Unlink** (the person goes back to Awaiting activation). **Connected agents** with their [permissions](../mcp.md#permissions) and **Revoke**, and how to connect an AI agent. |
 | **History** | The person's recent actions from the audit log. |
@@ -197,29 +197,107 @@ starts as Awaiting activation, and the card shows a bot link to send the person.
 
 The phone cannot change while Telegram is linked: unlink first.
 
+## Inviting a person {#invitations}
+
+Residents apply for themselves. Staff, and residents you want to add yourself, are **invited**: on **Users**, press
+**Invite a person**.
+
+![The invitation dialog](/screenshots/en/admin-invite-light.webp){.shot .light-only}
+![The invitation dialog](/screenshots/en/admin-invite-dark.webp){.shot .dark-only}
+
+1. Give the **name** and choose **Roles**, **Premises** (each with a residency status), or both. At least one is
+   required. You are offered only the roles whose rights you hold yourself.
+2. **Valid for, days**: 7 by default, at most 30.
+3. **Phone number**: optional, **required** when a role is Administrator or carries a
+   [sensitive permission](#sensitive). Then only that verified number can accept the invitation.
+4. **Create invitation.** You get a personal one-time link (`t.me/<bot>?start=inv_…`), a QR code and a ready text.
+   **They are shown once**: the system keeps only a hash of the code, so copy the link now or make a new invitation.
+   Homelander cannot send it for you: a bot may not write to someone first. Send it any way you like.
+
+**What the person does.** Opens the link, which starts the bot, and shares their phone. The bot accepts only their
+own contact. What follows depends on who owns the number:
+
+| The number is… | Result |
+|---|---|
+| Unknown | A new active account with the invitation's name, roles and premises, linked to their Telegram. |
+| An active account, or one awaiting activation | The roles and premises are added to it. One account per phone. |
+| A disabled account | Refused. Enable the account first. |
+| An account with a waiting application | Refused. Approve or reject the application first. |
+| A rejected person | The account is reused, with the invitation's name, roles and premises; the old application's premises are dropped. |
+| An erased person | Treated as unknown: a new account. |
+| Another number than the invitation names | Refused. |
+
+Before accepting, the system checks again, as the inviter: the inviter is still active, still may give each role,
+and the phone rule holds for the roles as they are now. If anything fails, the invitation is refused. A refused
+link gets one neutral answer, the same for an unknown, used, revoked, expired or otherwise refused link, and the bot
+never offers such a person the registration form. New people go through the usual consent step.
+
+**You are told.** The inviter gets one message when it is accepted: who accepted, with the phone masked unless you
+may see contacts, and a link to the card. If it is refused for a reason you can fix (a disabled account, a waiting
+application, a wrong number), you are told that too. If someone forwards the link, whoever opens it first gets the
+role, which is why a phone is required for the roles that matter most.
+
+**Invitations tab.** Each invitation has a status: **Open**, **Accepted**, **Revoked** or **Expired**, with who
+invited, until when and the account made. **Revoke** an open one and its link stops working. The audit log records
+`invitation.created`, `.accepted`, `.revoked` and `.expired`.
+
+**No Telegram?** For an open invitation that has a phone and a premise and no role, **Activate without Telegram**
+(in the dialog right after creating it, and in the Invitations list) makes the account at once, as on
+an application (see **No Telegram?** above): active, but it cannot sign in or get bot messages until the person
+shares their phone in the bot. It is never offered for an invitation with a role.
+
 ## Roles and permissions {#roles}
 
-What a person may do in the panel comes from their **roles**, and a role is a set of permissions.
+What a person may do in the panel comes from their **roles**, and a role is a set of permissions. Roles are
+managed under **Residents → Roles** (for people with the right to manage roles).
 
-- **Administrator** is the one built-in role. It holds every permission, now and in later versions, and
-  it cannot be edited or deleted. On the user card, the **Administrator** switch gives or takes it. Only
-  Administrators can flip it. The first administrator and the last active one are protected: the switch
-  is locked for them, and they cannot be disabled.
-- There is no **Operator** any more. No community used it. If your database had operators, the update
-  turned them into a role called **Operator** with the same rights they had, so nobody lost access.
-- **Creating and editing roles, and inviting staff by a personal link, come in the next update.** Until
-  then everyone with panel access is an Administrator, apart from any migrated role.
-- **MCP (AI agent)** lets an Administrator connect an AI agent. It has no effect without the
-  Administrator role. Turning it or Administrator off disconnects that person's agents. See
-  [AI agents](../mcp.md).
+![The role editor](/screenshots/en/admin-roles-light.webp){.shot .light-only}
+![The role editor](/screenshots/en/admin-roles-dark.webp){.shot .dark-only}
 
-Menus and buttons show only what the person may use. A section they cannot use is not in their menu,
-and opening it by its address says so.
+- **Administrator** is the built-in role. It holds every permission, now and in later versions, and it cannot be
+  edited or deleted. On the user card, the **Administrator** switch gives or takes it. Only Administrators can flip
+  it. The first administrator and the last active one are protected: the switch is locked for them, and they
+  cannot be disabled.
+- **New role** asks for a **Name**, a **Description** and ticks. The ticks are in four groups, **People**,
+  **Communication**, **Community work** and **System**, and a separate block of [sensitive
+  permissions](#sensitive). A permission that another one includes is ticked and greyed out: **Manage polls**
+  includes **See poll results**, and so on.
+- **You cannot give what you do not hold.** The editor lets you add only permissions you have yourself, and the
+  invitation dialog and the **Roles** field on a card offer only roles your rights cover. Nobody changes their own
+  roles. A role that carries rights you lack can be changed only by someone who has them.
+- **Each role has its own label** (the **Label** under the role's name), kept by the system on everyone who holds the
+  role, so a message to the label reaches them. Delete a role and its label goes too, with the role taken from
+  everyone who had it and any open invitation that names it revoked.
+- There is no **Operator** any more. If your database had operators, the update turned them into a role called
+  **Operator** with the same rights, so nobody lost access.
+- Taking someone out of use (**Disable**, **Moved out**) also strips their roles. When the person holds a role this
+  needs the right to give roles, not only to manage people.
+- **MCP (AI agent)** lets an Administrator connect an AI agent. It has no effect without the Administrator role.
+  Turning it or Administrator off disconnects that person's agents. See [AI agents](../mcp.md).
 
-**Phones and messengers.** Seeing a person's phone or messenger username takes the `people.contacts`
-permission. Staff without it see the phone masked (`+380•••••67`, say) and no messenger username,
-everywhere in the panel and in the bot's messages to staff. People who manage penalties still see the
-messenger id they need to apply a penalty.
+Menus and buttons show only what the person may use. The panel's side menu lists only the pages the person's roles
+open, and a section they cannot use says so when opened by its address.
+
+### Sensitive permissions {#sensitive}
+
+Seven permissions open personal data, other people's rights or the whole system: see contacts, erase personal data,
+give roles, manage roles, manage modules, manage privacy, and manage integrations (agents and service accounts).
+They sit apart in the editor with a warning. Adding one to a role alerts every Administrator in the bot, and an
+invitation for a role that carries one needs a phone. Managing modules is on the list because a module can read
+and change community data.
+
+### Labels and other rules about self-service {#self-service}
+
+- The backup label needs the right to manage backups. Labels that route system notices need the right to manage
+  notifications. This holds on people and on chats and topics, for giving and for taking away, so nobody silently
+  cuts someone off backups or notices.
+- Nobody but an Administrator changes their own labels.
+- Nobody adds, changes or removes their own residency, or approves their own application.
+
+**Phones and messengers.** Seeing a person's phone or messenger username takes the **See contacts** permission
+(`people.contacts`). Staff without it see the phone masked (`+380•••••67`, say) and no messenger username,
+everywhere in the panel and in the bot's messages to staff. People who manage penalties still see the messenger id
+they need to apply a penalty.
 
 ### Who is a resident {#who-is-a-resident}
 

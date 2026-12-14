@@ -73,6 +73,7 @@ What it answers depends on who the number belongs to:
 | `BOOTSTRAP_ADMIN_PHONE`, and there is no admin yet | Makes the person the first admin. |
 | Approved or added by an admin | Links Telegram: the account is active. Sends a one-time link to the cabinet. |
 | Already linked | Suggests `/cabinet`. |
+| Opened a personal invitation link (`/start inv_…`) | Asks for the phone, then follows the [invitation rules](people.md#invitations): an account with the invitation's roles and premises, or one neutral answer when the invitation is refused. Never the registration form. |
 | In an application that is waiting | Links Telegram and says it will write once the application is decided. |
 | Unknown or rejected | Sends a one-hour link to the application form with the number filled in. |
 
