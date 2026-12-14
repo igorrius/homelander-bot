@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -49,9 +50,10 @@ func (r Roles) GetByKey(ctx context.Context, key string) (domain.Role, error) {
 	return scanRole(r.DB.Q(ctx).QueryRowContext(ctx, roleSelect+` WHERE r.key = ?`, key))
 }
 
-// List returns every role, the system role first, then by name.
+// List returns every role: Administrator first, then Residents, then by name.
 func (r Roles) List(ctx context.Context) ([]domain.Role, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, roleSelect+` ORDER BY r.system DESC, r.name, r.id`)
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, roleSelect+` ORDER BY r.key = ? DESC, r.system DESC, r.name, r.id`,
+		domain.RoleKeyAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -145,11 +147,18 @@ func (r Roles) Unassign(ctx context.Context, userID, roleID int64) error {
 	return err
 }
 
-// CountHolders counts the users holding the role; with activeOnly, the active ones.
+// CountHolders counts the users holding the role; with activeOnly, the active ones. Residents is held by the
+// residents, who are active by definition.
 func (r Roles) CountHolders(ctx context.Context, roleID int64, activeOnly bool) (int, error) {
 	var n int
-	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM user_roles ur JOIN users u ON u.id = ur.user_id
-		WHERE ur.role_id = ? AND (? = 0 OR u.status = 'active')`, roleID, boolInt(activeOnly)).Scan(&n)
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT CASE WHEN r.key = ?
+			THEN (SELECT count(*) FROM users u WHERE `+isResident+`)
+			ELSE (SELECT count(*) FROM user_roles ur JOIN users u ON u.id = ur.user_id
+				WHERE ur.role_id = r.id AND (? = 0 OR u.status = 'active')) END
+		FROM roles r WHERE r.id = ?`, domain.RoleKeyResident, boolInt(activeOnly), roleID).Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
 	return n, err
 }
 
@@ -173,22 +182,26 @@ func (r Roles) assignRefs(ctx context.Context, userID int64, refs []domain.RoleR
 }
 
 // userAccess is what a user's row loads besides its columns: their roles, each with its permissions, as a JSON
-// array, and whether they have a residency. It reads the users row aliased u, in the same statement: one query per
-// user, never one per role.
+// array, whether they have a residency, and the Residents role's permissions (a JSON array). It reads the users row
+// aliased u, in the same statement: one query per user, never one per role.
 const userAccess = `(SELECT json_group_array(json_object('id', ro.id, 'key', ro.key, 'name', ro.name, 'system', ro.system,
 		'perms', json((SELECT json_group_array(rp.permission) FROM role_permissions rp WHERE rp.role_id = ro.id))) ORDER BY ro.id)
 		FROM user_roles ur JOIN roles ro ON ro.id = ur.role_id WHERE ur.user_id = u.id),
-	EXISTS (SELECT 1 FROM residencies rs WHERE rs.user_id = u.id)`
+	EXISTS (SELECT 1 FROM residencies rs WHERE rs.user_id = u.id),
+	(SELECT json_group_array(rp.permission) FROM role_permissions rp JOIN roles ro ON ro.id = rp.role_id
+		WHERE ro.key = '` + domain.RoleKeyResident + `')`
 
 // accessRow scans userAccess.
 type accessRow struct {
 	roles     string
 	residency int
+	residents string
 }
 
-func (a *accessRow) dest() []any { return []any{&a.roles, &a.residency} }
+func (a *accessRow) dest() []any { return []any{&a.roles, &a.residency, &a.residents} }
 
-// fill sets the user's roles, effective permissions and residency.
+// fill sets the user's roles, effective permissions, residency and, with a residency, the Residents role's
+// permissions.
 func (a *accessRow) fill(u *domain.User) error {
 	var roles []struct {
 		ID     int64               `json:"id"`
@@ -208,6 +221,14 @@ func (a *accessRow) fill(u *domain.User) error {
 	}
 	u.Perms = domain.EffectivePerms(granted)
 	u.HasResidency = a.residency == 1
+	u.ResidentPerms = nil
+	if u.HasResidency {
+		var perms []domain.Permission
+		if err := json.Unmarshal([]byte(a.residents), &perms); err != nil {
+			return err
+		}
+		u.ResidentPerms = domain.EffectivePerms(perms)
+	}
 	return nil
 }
 

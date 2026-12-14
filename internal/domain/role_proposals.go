@@ -16,7 +16,8 @@ import (
 //   - applying runs the role service's own methods as the applier, so every rule of §8 holds for them: roles.assign
 //     or roles.manage, coverage of every permission, nobody changes their own roles. Nothing escalates through a
 //     proposal;
-//   - Administrator is never proposed: every Check and Apply refuses it (ErrForbidden), whoever applies;
+//   - Administrator is never proposed: every Check and Apply refuses it (ErrForbidden), whoever applies; Residents
+//     only for a change of its permissions (role.save);
 //   - the agent never learns about people (D3): role.assign names a phone, its Check never fails because of it, its
 //     summary names only the role and the masked phone, its target holds an HMAC of the phone (AssignTarget), its
 //     result no user id; the preview names the person found for the panel only (ProposalHidesPreview);
@@ -113,13 +114,17 @@ func (s *RoleService) AssignTarget(roleID int64, phone string) (string, error) {
 func ProposalHidesPreview(kind string) bool { return kind == ProposalRoleAssign }
 
 // proposedRole loads the role a proposal names. Administrator is never proposed (ErrForbidden): NeedsApproval and the
-// coverage checks would not stop it, since Administrator's PermAll covers everything.
-func (s *RoleService) proposedRole(ctx context.Context, id int64) (Role, error) {
+// coverage checks would not stop it, since Administrator's PermAll covers everything. Residents is proposed only for
+// a change of its permissions (save): nobody deletes it, gives it or takes it.
+func (s *RoleService) proposedRole(ctx context.Context, id int64, save bool) (Role, error) {
 	r, err := s.R.Roles.Get(ctx, id)
 	if err != nil {
 		return Role{}, err
 	}
-	if r.System || r.Key == RoleKeyAdmin {
+	switch {
+	case r.Automatic() && save:
+		return r, nil
+	case r.System || r.Key == RoleKeyAdmin:
 		return Role{}, ErrForbidden
 	}
 	return r, nil
@@ -145,7 +150,7 @@ func (s *RoleService) proposedPhone(phone string) (string, error) {
 
 // checkSave is role.save's preview.
 func (s *RoleService) checkSave(ctx context.Context, in RoleSavePayload) (RoleSavePreview, Role, error) {
-	r, err := s.proposedRole(ctx, in.RoleID)
+	r, err := s.proposedRole(ctx, in.RoleID, true)
 	if err != nil {
 		return RoleSavePreview{}, Role{}, err
 	}
@@ -153,12 +158,14 @@ func (s *RoleService) checkSave(ctx context.Context, in RoleSavePayload) (RoleSa
 	if err != nil {
 		return RoleSavePreview{}, Role{}, err
 	}
-	clean, err := checkRole(RoleInput{Name: in.Name, Description: in.Description, Permissions: in.Permissions}, modules)
+	clean, err := s.cleanInput(r, RoleInput{Name: in.Name, Description: in.Description, Permissions: in.Permissions}, modules, risk)
 	if err != nil {
 		return RoleSavePreview{}, Role{}, err
 	}
-	if err := s.nameFree(ctx, clean.Name, r.ID); err != nil {
-		return RoleSavePreview{}, Role{}, err
+	if !r.System {
+		if err := s.nameFree(ctx, clean.Name, r.ID); err != nil {
+			return RoleSavePreview{}, Role{}, err
+		}
 	}
 	perms := keepHidden(r.Permissions, clean.Permissions, modules)
 	p := RoleSavePreview{RoleID: r.ID, Name: clean.Name, OldName: r.Name, Description: clean.Description,
@@ -190,7 +197,7 @@ func (s *RoleService) checkAssign(ctx context.Context, in RoleAssignPayload) (Ro
 	if err != nil {
 		return RoleAssignPreview{}, err
 	}
-	r, err := s.proposedRole(ctx, in.RoleID)
+	r, err := s.proposedRole(ctx, in.RoleID, false)
 	if err != nil {
 		return RoleAssignPreview{}, err
 	}
@@ -251,7 +258,7 @@ func RoleProposalKinds(s *RoleService, tr *i18n.Bundle) map[string]ProposalKind 
 				if err := json.Unmarshal(raw, &in); err != nil {
 					return nil, err
 				}
-				if _, err := s.proposedRole(ctx, in.RoleID); err != nil {
+				if _, err := s.proposedRole(ctx, in.RoleID, true); err != nil {
 					return nil, err
 				}
 				r, err := s.Update(ctx, in.RoleID, RoleInput{Name: in.Name, Description: in.Description, Permissions: in.Permissions}, a)
@@ -279,7 +286,7 @@ func RoleProposalKinds(s *RoleService, tr *i18n.Bundle) map[string]ProposalKind 
 				if err := json.Unmarshal(raw, &in); err != nil {
 					return nil, "", err
 				}
-				r, err := s.proposedRole(ctx, in.RoleID)
+				r, err := s.proposedRole(ctx, in.RoleID, false)
 				if err != nil {
 					return nil, "", err
 				}
@@ -294,7 +301,7 @@ func RoleProposalKinds(s *RoleService, tr *i18n.Bundle) map[string]ProposalKind 
 				if err := json.Unmarshal(raw, &in); err != nil {
 					return nil, err
 				}
-				r, err := s.proposedRole(ctx, in.RoleID)
+				r, err := s.proposedRole(ctx, in.RoleID, false)
 				if err != nil {
 					return nil, err
 				}
@@ -329,7 +336,7 @@ func RoleProposalKinds(s *RoleService, tr *i18n.Bundle) map[string]ProposalKind 
 				if err != nil {
 					return nil, err
 				}
-				r, err := s.proposedRole(ctx, in.RoleID)
+				r, err := s.proposedRole(ctx, in.RoleID, false)
 				if err != nil {
 					return nil, err
 				}

@@ -19,6 +19,9 @@ import (
 // errAdminRole is every role tool's answer about the Administrator role.
 const errAdminRole = plainError("the Administrator role is never changed through an agent; an Administrator does it in the panel")
 
+// errResidentsRole is the answer of role_delete, role_assign and role_unassign about the Residents role.
+const errResidentsRole = plainError("the Residents role is held by every resident automatically: nobody gives, takes or deletes it; change only its permissions with role_save")
+
 // unassignNote is role_unassign's answer, whoever has the phone.
 const unassignNote = "If a person with this phone held the role, they no longer do."
 
@@ -28,9 +31,9 @@ type (
 		Key         string   `json:"key" jsonschema:"never changes"`
 		Name        string   `json:"name"`
 		Description string   `json:"description"`
-		System      bool     `json:"system" jsonschema:"true for Administrator, which holds every permission and is never changed through you"`
+		System      bool     `json:"system" jsonschema:"true for the built-in roles: Administrator (key admin), which holds every permission and is never changed through you, and Residents (key resident), which every resident holds automatically and which takes only modules' ordinary (not risky) permissions"`
 		Permissions []string `json:"permissions" jsonschema:"the keys the role grants (permission_catalog names them)"`
-		Holders     int      `json:"holders" jsonschema:"how many active people hold it"`
+		Holders     int      `json:"holders" jsonschema:"how many active people hold it (for Residents: how many residents)"`
 	}
 	roleListOut struct {
 		Roles []roleOut `json:"roles"`
@@ -113,13 +116,18 @@ func (t tools) roleView(ctx context.Context, id int64) (roleOut, error) {
 	return roleOut{}, domain.ErrNotFound
 }
 
-// changeable loads the role a tool changes: Administrator is errAdminRole.
-func (t tools) changeable(ctx context.Context, id int64) (domain.Role, error) {
+// changeable loads the role a tool changes: Administrator is errAdminRole, and so is any other system role but
+// Residents, whose permissions (only) change when save is set (errResidentsRole otherwise).
+func (t tools) changeable(ctx context.Context, id int64, save bool) (domain.Role, error) {
 	r, err := t.d.Roles.R.Roles.Get(ctx, id)
 	if err != nil {
 		return domain.Role{}, err
 	}
-	if r.System || r.Key == domain.RoleKeyAdmin {
+	switch {
+	case r.Automatic() && save:
+	case r.Automatic():
+		return domain.Role{}, errResidentsRole
+	case r.System || r.Key == domain.RoleKeyAdmin:
 		return domain.Role{}, errAdminRole
 	}
 	return r, nil
@@ -154,7 +162,7 @@ func englishOrFirst(m map[string]string) string {
 
 func (t tools) addRoles(s *mcp.Server) {
 	d := t.d
-	mcp.AddTool(s, &mcp.Tool{Name: "role_list", Description: "List the roles: named sets of permissions an admin gives to people. Each says how many active people hold it, never who. Administrator (system) holds every permission and is never changed through you."},
+	mcp.AddTool(s, &mcp.Tool{Name: "role_list", Description: "List the roles: named sets of permissions an admin gives to people. Each says how many active people hold it, never who. Administrator (system) holds every permission and is never changed through you. Residents (system, key resident) is held by every resident automatically: to let all residents use a module's function, add that module's ordinary permission to it with role_save."},
 		handler(t, func(ctx context.Context, _ domain.Actor, _ noArgs) (roleListOut, error) {
 			views, err := d.Roles.Views(ctx)
 			out := roleListOut{Roles: make([]roleOut, 0, len(views))}
@@ -197,7 +205,7 @@ func (t tools) addRoles(s *mcp.Server) {
 			return out, nil
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "role_save", Description: "Create a role (no id) or change one: its name, description and the full list of permissions it grants. Creating, renaming and narrowing happen at once; adding permissions to a role someone holds (or an open invitation or a pending role_assign names) is a proposal an admin applies in the panel: give them the admin_url."},
+	mcp.AddTool(s, &mcp.Tool{Name: "role_save", Description: "Create a role (no id) or change one: its name, description and the full list of permissions it grants. Creating, renaming and narrowing happen at once; adding permissions to a role someone holds (or an open invitation or a pending role_assign names) is a proposal an admin applies in the panel: give them the admin_url. Residents keeps its name and description (what you send for them is ignored) and takes only modules' permissions that are not risky."},
 		handler(t, func(ctx context.Context, a domain.Actor, in roleSaveIn) (roleSaveOut, error) {
 			input := domain.RoleInput{Name: in.Name, Description: in.Description, Permissions: perms(in.Permissions)}
 			if in.ID == 0 {
@@ -208,7 +216,7 @@ func (t tools) addRoles(s *mcp.Server) {
 				v, err := t.roleView(ctx, r.ID)
 				return roleSaveOut{Role: &v}, err
 			}
-			if _, err := t.changeable(ctx, in.ID); err != nil {
+			if _, err := t.changeable(ctx, in.ID, true); err != nil {
 				return roleSaveOut{}, err
 			}
 			widens, err := d.Roles.NeedsApproval(ctx, in.ID, input)
@@ -232,7 +240,7 @@ func (t tools) addRoles(s *mcp.Server) {
 
 	mcp.AddTool(s, &mcp.Tool{Name: "role_delete", Description: "Delete a role. A role nobody holds goes at once; deleting one someone holds (they would lose it) is a proposal an admin applies in the panel: give them the admin_url."},
 		handler(t, func(ctx context.Context, a domain.Actor, in roleDeleteIn) (roleDeleteOut, error) {
-			r, err := t.changeable(ctx, in.ID)
+			r, err := t.changeable(ctx, in.ID, false)
 			if err != nil {
 				return roleDeleteOut{}, err
 			}
@@ -260,7 +268,7 @@ func (t tools) addRoles(s *mcp.Server) {
 			if err != nil {
 				return roleAssignOut{}, inputError("phone must be a phone number, best in international form (+<country code> …)")
 			}
-			r, err := t.changeable(ctx, in.RoleID)
+			r, err := t.changeable(ctx, in.RoleID, false)
 			if err != nil {
 				return roleAssignOut{}, err
 			}
@@ -282,7 +290,7 @@ func (t tools) addRoles(s *mcp.Server) {
 			if err != nil {
 				return roleUnassignOut{}, inputError("phone must be a phone number, best in international form (+<country code> …)")
 			}
-			if _, err := t.changeable(ctx, in.RoleID); err != nil {
+			if _, err := t.changeable(ctx, in.RoleID, false); err != nil {
 				return roleUnassignOut{}, err
 			}
 			if err := d.Roles.UnassignByPhone(ctx, phone, in.RoleID, a); err != nil {

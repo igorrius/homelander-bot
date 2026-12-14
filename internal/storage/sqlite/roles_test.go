@@ -37,7 +37,8 @@ func TestRolesCRUDAndAssign(t *testing.T) {
 		t.Errorf("GetByKey(nope) err = %v", err)
 	}
 	all, err := roles.List(ctx)
-	if err != nil || len(all) != 2 || all[0].Key != "admin" || all[1].Key != "manager" || !slices.Equal(all[1].Permissions, wantPerms) {
+	if err != nil || len(all) != 3 || all[0].Key != "admin" || all[1].Key != domain.RoleKeyResident || all[2].Key != "manager" ||
+		!slices.Equal(all[2].Permissions, wantPerms) {
 		t.Errorf("List = %+v, %v", all, err)
 	}
 

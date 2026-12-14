@@ -186,3 +186,48 @@ func TestRoleHoldersMaskNameless(t *testing.T) {
 		}
 	}
 }
+
+// TestResidentsRoleEndpoints: Residents is listed second, automatic, with the residents as its holders count; its
+// holders list is empty (the count says it); its permissions change, its name doesn't; it is never deleted or given.
+func TestResidentsRoleEndpoints(t *testing.T) {
+	e := newAPIEnv(t)
+	boss := e.mkUser("+380500000099", admin)
+	tok := e.login(boss)
+	alice := e.mkResident("+380500000002", e.apt(e.house, 2))
+	res, err := e.r.Roles.GetByKey(ctx, domain.RoleKeyResident)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strconv.FormatInt(res.ID, 10)
+
+	var list []map[string]any
+	if err := jsonUnmarshal(e.do("GET", "/api/v1/admin/roles", nil, tok, "").Body.Bytes(), &list); err != nil || len(list) < 2 {
+		t.Fatalf("roles = %v, %v", list, err)
+	}
+	if x := list[1]; x["key"] != domain.RoleKeyResident || x["system"] != true || x["automatic"] != true || x["holders"] != float64(1) ||
+		x["labelId"] != nil {
+		t.Errorf("Residents = %v", x)
+	}
+	if list[0]["automatic"] != false {
+		t.Errorf("Administrator = %v", list[0])
+	}
+	r := e.do("GET", "/api/v1/admin/roles/"+id+"/holders", nil, tok, "")
+	if r.Code != http.StatusOK || r.Body.String() != "[]\n" {
+		t.Errorf("holders = %d %q", r.Code, r.Body)
+	}
+	r = e.do("PATCH", "/api/v1/admin/roles/"+id, map[string]any{"name": "Мешканці", "permissions": []string{"feed.publish"}}, tok, "")
+	if r.Code != http.StatusUnprocessableEntity {
+		t.Errorf("patch with a core permission = %d %s", r.Code, r.Body)
+	}
+	r = e.do("PATCH", "/api/v1/admin/roles/"+id, map[string]any{"name": "Мешканці", "permissions": []string{}}, tok, "")
+	if r.Code != http.StatusOK || r.json()["name"] != "Residents" {
+		t.Errorf("patch = %d %s", r.Code, r.Body)
+	}
+	if r = e.do("DELETE", "/api/v1/admin/roles/"+id, nil, tok, ""); r.Code != http.StatusForbidden {
+		t.Errorf("delete = %d %s", r.Code, r.Body)
+	}
+	r = e.do("POST", "/api/v1/admin/users/"+strconv.FormatInt(alice.ID, 10)+"/roles", map[string]any{"roleId": res.ID}, tok, "")
+	if r.Code != http.StatusForbidden {
+		t.Errorf("assign = %d %s", r.Code, r.Body)
+	}
+}

@@ -9,7 +9,8 @@ import (
 
 // Labels by role (roles and access, spec §3.1). Every role has one label the system keeps: it is named as the role
 // and hangs on exactly the role's active holders, so messages and notices can go to "all managers" the way they go
-// to any label. The direction is one way, role → label: a label never grants a right, and admins can neither rename
+// to any label. Residents, the automatic role, has none: its holders are the residents, whom the residency
+// statuses' labels already reach. The direction is one way, role → label: a label never grants a right, and admins can neither rename
 // or delete it nor give it to or take it from a person by hand (Label.Managed).
 
 // systemRoleLabelNames names the system role's label in each shipped language. The system role can't be renamed,
@@ -71,6 +72,10 @@ func SyncRoleLabels(ctx context.Context, r Repos, now Clock, locale string, a Ac
 	}
 	active := StatusActive
 	for _, role := range roles {
+		// Residents has no label: each residency status has its own (SyncStatusLabels).
+		if role.Automatic() {
+			continue
+		}
 		l, has := managed[role.ID]
 		switch name := freeLabelName(roleLabelName(role, locale), taken, l.ID); {
 		case !has:

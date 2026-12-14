@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -36,8 +37,12 @@ type User struct {
 	Locale    string
 	// Roles are the roles the person holds, loaded with the user. Create gives them; Update never changes them.
 	Roles []RoleRef
-	// Perms is the effective set of the person's roles (granted plus implied), loaded with the user.
+	// Perms is the effective set of the person's roles (granted plus implied), loaded with the user. It is what the
+	// no-escalation rules compare, so it never holds the Residents role's permissions.
 	Perms PermSet
+	// ResidentPerms are the Residents role's permissions, loaded with a user who has a residency (nil otherwise).
+	// Can honours them, module permissions only, while the person is a resident.
+	ResidentPerms PermSet
 	// HasResidency: the person has at least one residency, loaded with the user. Never stored.
 	HasResidency bool
 	IsMCP        bool // effective only for an active Administrator, see MCPEnabled
@@ -118,13 +123,20 @@ type ChannelRepo interface {
 	DeleteOfErasedBefore(ctx context.Context, t time.Time) (int, error)
 }
 
-// Can reports whether the user may do what p names: active, and p is in the effective set of their roles. An
-// Administrator can do everything; PermStaff is HasRole.
+// Can reports whether the user may do what p names: active, and p is in the effective set of their roles, or p is a
+// module permission of the Residents role and they are a resident. An Administrator can do everything; PermStaff is
+// HasRole.
 func (u User) Can(p Permission) bool {
 	if p == PermStaff {
 		return u.HasRole()
 	}
-	return u.Status == StatusActive && u.Perms.Has(p)
+	return u.Status == StatusActive && (u.Perms.Has(p) || u.residentCan(p))
+}
+
+// residentCan reports whether the Residents role gives a resident p. Only a module permission counts, whatever the
+// store holds: residency never opens the core's rights.
+func (u User) residentCan(p Permission) bool {
+	return u.Resident() && u.ResidentPerms[p] && strings.HasPrefix(string(p), ModulePermPrefix)
 }
 
 // Resident reports whether the user is a resident: active, with at least one residency.

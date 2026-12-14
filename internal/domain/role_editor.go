@@ -18,6 +18,9 @@ import (
 //   - a role holds only catalog keys, core or of an installed module: never PermAll, PermStaff or an unknown key,
 //     even when an Administrator asks; the keys of a module that is gone stay through an edit (D1);
 //   - Administrator, the system role, is never edited or deleted, and nobody deletes a role they hold;
+//   - Residents, the automatic system role, is never deleted and keeps its name and description; it holds only the
+//     installed modules' ordinary permissions, never a core or a risky one (checkResidents), so a residency never
+//     opens the panel;
 //   - an agent widens no role in use and deletes no held role (role_agent.go);
 //   - adding a risky permission, core or module (D6), alerts the administrators (riskPermissionAdded); every change
 //     is audited.
@@ -134,6 +137,18 @@ func checkRole(in RoleInput, modules PermSet) (RoleInput, error) {
 	return out, v.err()
 }
 
+// checkResidents refuses, for the Residents role, any permission that is not an installed module's ordinary one: a
+// core key or a risky module key is "residents_role". The keys of a module that is gone (D1) are not sent; keepHidden
+// adds them after.
+func checkResidents(perms []Permission, modules, risk PermSet) error {
+	for _, p := range perms {
+		if !modules[p] || risk[p] {
+			return &ValidationError{Fields: map[string]string{"permissions": "residents_role"}}
+		}
+	}
+	return nil
+}
+
 // keepHidden returns in with the keys of stored that belong to a module no longer in modules (D1): nobody can send
 // them, and the role keeps them through an edit.
 func keepHidden(stored, in []Permission, modules PermSet) []Permission {
@@ -218,11 +233,15 @@ func (s *RoleService) Views(ctx context.Context) ([]RoleView, error) {
 	return out, nil
 }
 
-// Holders returns everyone who holds the role, whatever their status, by name.
+// Holders returns everyone who holds the role, whatever their status, by name. Residents lists nobody: every
+// resident holds it, and RoleView.Holders counts them.
 func (s *RoleService) Holders(ctx context.Context, id int64) ([]User, error) {
 	r, err := s.R.Roles.Get(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if r.Automatic() {
+		return []User{}, nil
 	}
 	us, _, err := s.R.Users.List(ctx, UserFilter{RoleKey: r.Key})
 	if err != nil {
@@ -239,7 +258,7 @@ func (s *RoleService) queueHolders(ctx context.Context, r Role) error {
 	return queueRoleHolders(ctx, s.R, r.Key)
 }
 
-// queueRoleHolders queues the menus of everyone who holds the role with key.
+// queueRoleHolders queues the menus of everyone who holds the role with key: for Residents, every resident.
 func queueRoleHolders(ctx context.Context, r Repos, key string) error {
 	holders, _, err := r.Users.List(ctx, UserFilter{RoleKey: key})
 	if err != nil {
@@ -250,6 +269,20 @@ func queueRoleHolders(ctx context.Context, r Repos, key string) error {
 		ids = append(ids, u.ID)
 	}
 	return queueMenus(ctx, r, ids...)
+}
+
+// cleanInput is checkRole for an update of r: Residents keeps its name and description and takes only modules'
+// ordinary permissions (checkResidents).
+func (s *RoleService) cleanInput(r Role, in RoleInput, modules, risk PermSet) (RoleInput, error) {
+	if !r.Automatic() {
+		return checkRole(in, modules)
+	}
+	in.Name, in.Description = r.Name, r.Description
+	in, err := checkRole(in, modules)
+	if err != nil {
+		return in, err
+	}
+	return in, checkResidents(in.Permissions, modules, risk)
 }
 
 // Create makes a role. Its key is random and never changes.
@@ -293,7 +326,8 @@ func (s *RoleService) Create(ctx context.Context, in RoleInput, a Actor) (Role, 
 }
 
 // Update changes a role's name, description and permissions. The editor must hold every permission the role has
-// before and after. An agent may not widen a role in use (NeedsApproval); it proposes that instead.
+// before and after. An agent may not widen a role in use (NeedsApproval); it proposes that instead. Of Residents only
+// the permissions change: the name and description sent are ignored.
 func (s *RoleService) Update(ctx context.Context, id int64, in RoleInput, a Actor) (Role, error) {
 	var r Role
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -304,14 +338,14 @@ func (s *RoleService) Update(ctx context.Context, id int64, in RoleInput, a Acto
 		if r, err = s.R.Roles.Get(ctx, id); err != nil {
 			return err
 		}
-		if r.System {
+		if r.System && !r.Automatic() {
 			return ErrForbidden
 		}
 		modules, risk, err := s.moduleCatalog(ctx)
 		if err != nil {
 			return err
 		}
-		if in, err = checkRole(in, modules); err != nil {
+		if in, err = s.cleanInput(r, in, modules, risk); err != nil {
 			return err
 		}
 		// D1: the role keeps the keys of a module that is gone (nobody can send them); the editor still holds them.
@@ -329,8 +363,10 @@ func (s *RoleService) Update(ctx context.Context, id int64, in RoleInput, a Acto
 				return ErrForbidden
 			}
 		}
-		if err := s.nameFree(ctx, in.Name, r.ID); err != nil {
-			return err
+		if !r.System {
+			if err := s.nameFree(ctx, in.Name, r.ID); err != nil {
+				return err
+			}
 		}
 		had := r.Permissions
 		r.Name, r.Description, r.Permissions = in.Name, in.Description, in.Permissions

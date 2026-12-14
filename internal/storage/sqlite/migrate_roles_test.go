@@ -284,8 +284,8 @@ func TestMigrateRolesWithoutOperators(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkRolesSchema(t, db)
-	if n := count(t, db, `SELECT count(*) FROM roles`); n != 1 {
-		t.Errorf("roles = %d, want only admin", n)
+	if n := count(t, db, `SELECT count(*) FROM roles WHERE key <> 'resident'`); n != 1 {
+		t.Errorf("roles = %d, want only admin (and Residents, 0074)", n)
 	}
 	if !holds(t, db, 1, "admin") {
 		t.Errorf("admin lost")
@@ -304,10 +304,37 @@ func TestMigrateRolesFreshDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkRolesSchema(t, db)
-	if n := count(t, db, `SELECT count(*) FROM roles`); n != 1 {
-		t.Errorf("roles = %d, want only admin", n)
+	if n := count(t, db, `SELECT count(*) FROM roles WHERE key <> 'resident'`); n != 1 {
+		t.Errorf("roles = %d, want only admin (and Residents, 0074)", n)
 	}
 	if n := count(t, db, `SELECT count(*) FROM user_roles`); n != 0 {
 		t.Errorf("user_roles = %d", n)
+	}
+}
+
+// TestMigrateResidentRole: 0074 adds the Residents system role, with no permissions and no holder rows: who holds it
+// is computed. Nothing else changes.
+func TestMigrateResidentRole(t *testing.T) {
+	db, exec := rolesCommunity(t)
+	addUser(exec, 1, "active", 1, 1, 0)
+	addResidency(exec, 1, 1, 1)
+	if err := Migrate(context.Background(), db, upTo(t, 73)); err != nil {
+		t.Fatal(err)
+	}
+	userRoles, audit := count(t, db, `SELECT count(*) FROM user_roles`), count(t, db, `SELECT count(*) FROM audit_log`)
+	if err := Migrate(context.Background(), db, Migrations); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, db, `SELECT count(*) FROM roles WHERE key = 'resident' AND name = 'Residents' AND system = 1`); n != 1 {
+		t.Errorf("Residents rows = %d", n)
+	}
+	if p := rolePermissions(t, db, "resident"); len(p) != 0 {
+		t.Errorf("Residents permissions = %v", p)
+	}
+	if holds(t, db, 1, "resident") || count(t, db, `SELECT count(*) FROM user_roles`) != userRoles {
+		t.Error("the migration stored a holder")
+	}
+	if count(t, db, `SELECT count(*) FROM audit_log`) != audit || count(t, db, `SELECT count(*) FROM labels WHERE role_id IS NOT NULL`) != 0 {
+		t.Error("the migration wrote more than the role")
 	}
 }

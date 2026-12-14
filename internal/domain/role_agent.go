@@ -14,7 +14,8 @@ import (
 //   - it deletes only a role nobody holds.
 
 // InUse reports whether the role is in use (D2): someone holds it, whatever their status, an open invitation names
-// it, or a pending role.assign proposal gives it, since accepting either gives the role.
+// it, or a pending role.assign proposal gives it, since accepting either gives the role. Residents is in use while
+// anyone is a resident.
 func (s *RoleService) InUse(ctx context.Context, id int64) (bool, error) {
 	n, err := s.R.Roles.CountHolders(ctx, id, false)
 	if err != nil || n > 0 {
@@ -36,11 +37,11 @@ func (s *RoleService) NeedsApproval(ctx context.Context, id int64, in RoleInput)
 	if err != nil {
 		return false, err
 	}
-	modules, _, err := s.moduleCatalog(ctx)
+	modules, risk, err := s.moduleCatalog(ctx)
 	if err != nil {
 		return false, err
 	}
-	if in, err = checkRole(in, modules); err != nil {
+	if in, err = s.cleanInput(r, in, modules, risk); err != nil {
 		return false, err
 	}
 	return s.widensInUse(ctx, r, keepHidden(r.Permissions, in.Permissions, modules))

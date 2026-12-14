@@ -388,9 +388,10 @@ func TestRoleViewsAndHolders(t *testing.T) {
 	for _, v := range vs {
 		keys = append(keys, v.Key)
 	}
-	if !slices.Equal(keys, []string{domain.RoleKeyAdmin, "alpha", "zeta"}) {
+	if !slices.Equal(keys, []string{domain.RoleKeyAdmin, domain.RoleKeyResident, "alpha", "zeta"}) {
 		t.Fatalf("views = %v", keys)
 	}
+	vs = slices.Delete(vs, 1, 2) // Residents: TestResidentsRoleHolders
 	al, _ := e.roleLabel(alpha)
 	if vs[0].Holders != 1 || vs[1].Holders != 1 || vs[2].Holders != 0 {
 		t.Errorf("holders = %d %d %d", vs[0].Holders, vs[1].Holders, vs[2].Holders)

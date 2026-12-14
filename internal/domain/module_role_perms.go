@@ -151,15 +151,27 @@ const (
 	StripModuleRemoved = "module_removed"
 )
 
-// pruneModulePerms takes from every role the module:<code>.* keys whose short key is not in keep (nil: all of
-// them). Each role it changes gets one role.updated entry {"role", "name", "removed": [full keys], "reason"} and its
-// holders' menus are queued. Call it inside the lifecycle step's transaction.
-func pruneModulePerms(ctx context.Context, r Repos, now Clock, code string, keep []string, a Actor, reason string) error {
+// pruneModulePerms takes from every role the module:<code>.* keys the installed manifest no longer declares
+// (declared nil: all of them), and from Residents also those it declares risky: Residents holds only ordinary ones.
+// Each role it changes gets one role.updated entry {"role", "name", "removed": [full keys], "reason"} and its
+// holders' menus are queued (for Residents, every resident's). Call it inside the lifecycle step's transaction.
+func pruneModulePerms(ctx context.Context, r Repos, now Clock, code string, declared []ModuleRolePermission, a Actor, reason string) error {
 	roles, err := r.Roles.List(ctx)
 	if err != nil {
 		return err
 	}
+	var all, ordinary []string
+	for _, p := range declared {
+		all = append(all, p.Key)
+		if !p.Risk {
+			ordinary = append(ordinary, p.Key)
+		}
+	}
 	for _, role := range roles {
+		keep := all
+		if role.Automatic() {
+			keep = ordinary
+		}
 		var kept, removed []Permission
 		for _, p := range role.Permissions {
 			if c, key, ok := ParseModulePermission(p); ok && c == code && !slices.Contains(keep, key) {
@@ -185,15 +197,6 @@ func pruneModulePerms(ctx context.Context, r Repos, now Clock, code string, keep
 		}
 	}
 	return nil
-}
-
-// permissionKeys are the short keys a manifest declares.
-func permissionKeys(m ModuleManifest) []string {
-	keys := make([]string, 0, len(m.Permissions))
-	for _, p := range m.Permissions {
-		keys = append(keys, p.Key)
-	}
-	return keys
 }
 
 // modulePermissionPreview lists the permissions m declares with how many roles hold each now.

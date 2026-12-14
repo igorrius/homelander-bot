@@ -185,7 +185,11 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 		where = append(where, `status = ?`)
 		args = append(args, *f.Status)
 	}
-	if f.RoleKey != "" {
+	switch f.RoleKey {
+	case "":
+	case domain.RoleKeyResident: // held by every resident, never stored
+		where = append(where, isResident)
+	default:
 		where = append(where, holdsRole)
 		args = append(args, f.RoleKey)
 	}
@@ -193,7 +197,7 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 		where = append(where, holdsAnyRole)
 	}
 	if f.Resident != nil {
-		where = append(where, negated(`(status = 'active' AND `+livesSomewhere+`)`, *f.Resident))
+		where = append(where, negated(`(`+isResident+`)`, *f.Resident))
 	}
 	if f.Permission != "" {
 		granting := domain.PermissionsGranting(f.Permission)
@@ -253,6 +257,8 @@ const (
 	holdsAnyRole = `EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id)`
 	// livesSomewhere: the user has a residency.
 	livesSomewhere = `EXISTS (SELECT 1 FROM residencies rs WHERE rs.user_id = u.id)`
+	// isResident: the user is a resident, active with a residency (and so holds the Residents role).
+	isResident = `u.status = 'active' AND ` + livesSomewhere
 )
 
 // negated returns cond, or NOT cond when yes is false.
