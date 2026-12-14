@@ -73,7 +73,7 @@ type ModuleTestRun struct {
 	// Answer is what an action:<name> event answered: what the resident would see.
 	Answer *ModuleActionResult `json:"answer,omitempty"`
 	// Page is what a view:, call: or form: event answered, as the core checked it: a page's blocks, or a reply.
-	Page json.RawMessage `json:"page,omitempty"`
+	Page any `json:"page,omitempty"`
 }
 
 // ModuleTestAction is a host call that would have changed something.
@@ -335,7 +335,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 			inst = nil
 		}
 		rr := ModuleTestRun{Event: i, Type: ev.Type, At: at, Result: "ok", DurationMS: float64(took.Microseconds()) / 1000,
-			HostCalls: run.calls, Answer: answer, Page: page}
+			HostCalls: run.calls, Answer: answer, Page: rawValue(page)}
 		if runErr != nil {
 			res.Passed = false
 			rr.Result = code
@@ -465,4 +465,16 @@ func (t *moduleTest) metric(name string, counter bool, series string, value floa
 	}
 	t.metrics = append(t.metrics, ModuleTestMetric{Event: t.event, Name: name, Kind: kind, Value: value, Labels: labels})
 	return nil
+}
+
+// rawValue decodes a JSON answer for a report whose schema needs an object, not bytes; nothing stays nil.
+func rawValue(b json.RawMessage) any {
+	if len(b) == 0 {
+		return nil
+	}
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		return nil
+	}
+	return v
 }
