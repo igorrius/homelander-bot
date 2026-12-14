@@ -80,9 +80,11 @@ export function useCan(p: Permission): boolean {
 /**
  * The permission each admin panel page needs: the one of the page's main GET route in the server's access table.
  * Editors of a dictionary every staff role reads (roles, statuses, chat labels, property fields) and pages that only write
- * (the stock import, a new poll) need their write permission. A path takes the entry of its longest prefix.
+ * (the stock import, a new poll) need their write permission. A path takes the entry of its longest prefix. A list
+ * means any of them opens the page (the polls page lists both kinds, each for whoever may read it); its first element
+ * is the permission of the page's main GET route.
  */
-export const pagePermission: Record<string, Permission> = {
+export const pagePermission: Record<string, Permission | readonly Permission[]> = {
   '/admin': 'staff',
   '/admin/applications': 'applications.review',
   '/admin/resident-list': 'applications.review',
@@ -112,7 +114,7 @@ export const pagePermission: Record<string, Permission> = {
   '/admin/audit': 'audit.view',
   '/api/v1/admin/metrics': 'audit.view',
   '/admin/modules/feed': 'feed.publish',
-  '/admin/modules/polls': 'polls.results.view',
+  '/admin/modules/polls': ['polls.results.view', 'questionnaires.manage'],
   '/admin/modules/polls/new': 'polls.manage',
   '/admin/modules/questionnaires': 'questionnaires.manage',
   '/admin/modules/pages': 'pages.manage',
@@ -121,8 +123,8 @@ export const pagePermission: Record<string, Permission> = {
   '/admin/modules/vehicles': 'vehicles.manage',
 }
 
-/** The permission a panel path needs (query and trailing slash ignored); "staff" for a path not listed. */
-export function pagePermissionOf(path: string): Permission {
+/** The permission (or any-of list) a panel path needs (query and trailing slash ignored); "staff" for a path not listed. */
+export function pagePermissionOf(path: string): Permission | readonly Permission[] {
   const p = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
   let best = ''
   for (const k of Object.keys(pagePermission)) {
@@ -133,5 +135,6 @@ export function pagePermissionOf(path: string): Permission {
 
 /** Whether the person may open the panel page at path. */
 export function canOpen(me: { permissions?: readonly string[] } | null | undefined, path: string): boolean {
-  return can(me, pagePermissionOf(path))
+  const need = pagePermissionOf(path)
+  return typeof need === 'string' ? can(me, need) : need.some((p) => can(me, p))
 }
