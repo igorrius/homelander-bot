@@ -109,7 +109,7 @@ again.
 far each person got: no form shown (the form for newcomers is off, or the bot is not the group's
 guard), form not opened, form not finished, phone confirmed but form not sent, registration awaiting
 approval, or an approved resident. A link opens the person's registration or card. **Let in** and
-**Decline** act in Telegram at once and go to the audit log. Operators can use it too.
+**Decline** act in Telegram at once and go to the audit log. Anyone who may review applications can use it.
 
 Once a registration is approved, the bot lets the person in itself: the list is for the requests
 that wait on something else. It shows requests made since version 1.19, for the last 30 days.
@@ -153,12 +153,12 @@ Nothing is deleted outright, so votes, contributions and the audit log keep addi
 
 - **Moved out** closes the account (as **Disable** does), takes the person off all their premises and stops counting
   them as a resident. Tick **Also end their ownership records** and give the new owner's first day to end their
-  current ownership records too (when the Property register is on). Admins and operators.
+  current ownership records too (when the Property register is on). People with the right to manage people.
 - **Erase data** takes the person's data out: name, phone, premises, labels, cars, document scans, the values of
   fields about them, personal tokens and connected agents; their contributions stay without their name. The account
   stays as an empty record **#id** for the history, and their ownership records stay in the register, no longer
-  linked to the account. It cannot be undone. Admins only, and never on an admin's or operator's account: take the
-  role away first.
+  linked to the account. It cannot be undone. Administrators only, and never on the account of someone who holds a role: take
+  the role away first.
 
 A person can ask for it themselves under **My data and consents → Delete my data** in the cabinet. The admins hear
 about it in the bot (Settings → Notifications → **Data erase requests**), the **Overview** lists the requests, and the
@@ -179,7 +179,7 @@ someone new.
 ## Users
 
 **Users** lists everyone, with a tab per status, a search by name, phone or premise number, and filters
-by house and role. **Add user** creates an account directly (phone, name, Resident and, for an admin, the role): it
+by house and role. **Add user** creates an account directly (phone, name and, for an Administrator, the switch): it
 starts as Awaiting activation, and the card shows a bot link to send the person.
 
 ![Users in the admin panel](/screenshots/en/admin-users-light.webp){.shot .light-only}
@@ -189,7 +189,7 @@ starts as Awaiting activation, and the card shows a bot link to send the person.
 
 | Tab | What is there |
 |---|---|
-| **Details** | Name, phone and the **Language of bot messages**. **Resident**, **Role in the admin panel** (No role, Operator, Admin) and **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**, **Moved out** and **Erase data** ([when someone moves out](#moved-out)). **Labels**: messages sent to these labels reach this person in the bot. |
+| **Details** | Name, phone and the **Language of bot messages**. Staff without the right to see contacts get the phone masked (`+380•••••67`, say) and no messenger username. The **Administrator** switch and **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**, **Moved out** and **Erase data** ([when someone moves out](#moved-out)). **Labels**: messages sent to these labels reach this person in the bot. |
 | **Premises** | **Add premise** (found by its number, any type; and the residency status), change or remove. A premise links to its card. |
 | **Messengers** | The linked Telegram account and **Unlink** (the person goes back to Awaiting activation). **Connected agents** with their [permissions](../mcp.md#permissions) and **Revoke**, and how to connect an AI agent. |
 | **History** | The person's recent actions from the audit log. |
@@ -197,51 +197,43 @@ starts as Awaiting activation, and the card shows a bot link to send the person.
 
 The phone cannot change while Telegram is linked: unlink first.
 
-## Roles
+## Roles and permissions {#roles}
 
-| Role | What it gives |
-|---|---|
-| **Resident** | Reads data and pages meant for residents. Applicants get it automatically. Without it a person can still open the cabinet but sees no residents-only content, and their premises are ignored. |
-| **Operator** | The day-to-day work in the admin panel, without the system (see below). |
-| **Admin** | The whole admin panel, including the system. Only admins give and take roles. |
-| **MCP (AI agent)** | Lets an admin connect an AI agent. Has no effect without Admin. Turning it or Admin off disconnects that person's agents. See [AI agents](../mcp.md). |
+What a person may do in the panel comes from their **roles**, and a role is a set of permissions.
 
-A person has one panel role at a time: none, **Operator** or **Admin**. Pick it on the user card
-under **Role in the admin panel**.
+- **Administrator** is the one built-in role. It holds every permission, now and in later versions, and
+  it cannot be edited or deleted. On the user card, the **Administrator** switch gives or takes it. Only
+  Administrators can flip it. The first administrator and the last active one are protected: the switch
+  is locked for them, and they cannot be disabled.
+- There is no **Operator** any more. No community used it. If your database had operators, the update
+  turned them into a role called **Operator** with the same rights they had, so nobody lost access.
+- **Creating and editing roles, and inviting staff by a personal link, come in the next update.** Until
+  then everyone with panel access is an Administrator, apart from any migrated role.
+- **MCP (AI agent)** lets an Administrator connect an AI agent. It has no effect without the
+  Administrator role. Turning it or Administrator off disconnects that person's agents. See
+  [AI agents](../mcp.md).
 
-### Admins and operators {#operators}
+Menus and buttons show only what the person may use. A section they cannot use is not in their menu,
+and opening it by its address says so.
 
-Give the people who look after residents every day the **Operator** role, and keep **Admin** for the
-one or two people who run the system. If an operator's Telegram is ever taken over, the system stays
-safe: an operator cannot hand out roles, connect AI agents, create service accounts, install modules
-or download a backup.
+**Phones and messengers.** Seeing a person's phone or messenger username takes the `people.contacts`
+permission. Staff without it see the phone masked (`+380•••••67`, say) and no messenger username,
+everywhere in the panel and in the bot's messages to staff. People who manage penalties still see the
+messenger id they need to apply a penalty.
 
-| | Operator | Admin |
-|---|:-:|:-:|
-| Overview, applications, users: approve, reject, add, edit, disable, residencies, labels on a person | ✓ | ✓ |
-| Property checks (ownership, powers of attorney, documents) | ✓ | ✓ |
-| Chats (accept, mute, leave, labels of a chat), news feed, polls (both kinds), pages | ✓ | ✓ |
-| Penalties and appeals, projects (not deleting one), cars and "call the owner" | ✓ | ✓ |
-| Reports of polls, projects and the community | ✓ | ✓ |
-| Roles of other people, MCP (AI agents), service accounts | | ✓ |
-| Modules, agents' proposals, data, site, languages, residency statuses, houses and the housing stock | | ✓ |
-| Labels, notifications, personal data settings, backups, audit log, metrics | | ✓ |
-| Settings of the news feed, penalties, projects, pages and cars; deleting a project | | ✓ |
-| Bulk exports (the property archive, premises and cars CSV) | | ✓ |
+### Who is a resident {#who-is-a-resident}
 
-- An operator does not change, disable or unlink admins and other operators: their cards are read-only
-  for an operator.
-- The sections an operator cannot use are hidden from their menu; opening one by its address says it
-  is for admins only.
-- Operators get the work notices admins get: appeals against penalties, contributions waiting for
-  confirmation, cars' escalations. Notices about the system (a paused module, a module's actions
-  failing) go to admins only.
-- Everyone who was an admin before operators existed is still an admin; the first admin always stays one,
-  and the last active admin cannot be made an operator.
+A resident is simply an active person with at least one premise. There is no **Resident** checkbox:
+add a premise to the person's card and they count, remove the last one and they stop counting. Polls,
+the cabinet's residents-only content and the counts on house pages follow the same rule.
+
+When the update moved to this rule, nobody lost a premise. People who had premises but no **Resident**
+tick became residents. Each of them is listed in the **Audit log** as `migration.residency_kept`, so an
+Administrator can review them.
 
 ### Alerts about access {#access-alerts}
 
-Every admin gets a private message from the bot when someone is made an admin or an operator, when
+Every Administrator gets a private message from the bot when someone is made an Administrator or loses the role, when
 MCP is turned on for someone, when an AI agent is connected, and when a service account is created or
 gets a new token. The message says who did it. If you did not expect it, open the **Audit log** and
 disable the account on the person's card: that signs them out at once and disconnects their agents.

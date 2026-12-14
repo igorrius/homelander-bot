@@ -154,6 +154,6 @@ accepted chat, topic and person with the bot carrying any of the chosen labels).
 | **Data erase requests** | someone asked in their cabinet to have their data erased; a link to the person's card ([when someone moves out](people.md#moved-out)) | every admin |
 
 The page warns when the chosen labels reach no accepted chat or person. Deleting a label takes it
-out of these settings; a kind left without labels goes to nobody. Notices that someone got admin,
-operator or AI agent rights always go to every admin and can't be routed elsewhere: a hijacked
+out of these settings; a kind left without labels goes to nobody. Notices that someone got or lost
+Administrator or AI agent rights always go to every admin and can't be routed elsewhere: a hijacked
 account must not hand out access unseen.
