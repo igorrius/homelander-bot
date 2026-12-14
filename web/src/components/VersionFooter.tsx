@@ -29,7 +29,7 @@ export function PoweredBy({ children }: { children?: ReactNode }) {
 }
 
 /**
- * The bottom of the public built-in home page and simple pages:
+ * The bottom of the public built-in home page, simple pages and the resident cabinet:
  * "Powered by Homelander · a1b2c3d", with only the repository linked.
  */
 export function VersionFooter() {
@@ -42,17 +42,6 @@ export function VersionFooter() {
         {b.version}
       </PoweredBy>
     </Group>
-  )
-}
-
-/** The cabinet's quiet version line under its title: the version as plain text. */
-export function ResidentVersion() {
-  const b = useSite().data?.build
-  if (!b) return null
-  return (
-    <Text size="xs" c="dimmed" lh={1.3} data-testid="resident-version">
-      {b.version}
-    </Text>
   )
 }
 

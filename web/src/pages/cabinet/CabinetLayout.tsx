@@ -1,4 +1,4 @@
-import { AppShell, Center, Container, Group, Loader, NavLink, Stack } from '@mantine/core'
+import { AppShell, Box, Center, Container, Group, Loader, NavLink, Stack } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,7 +10,7 @@ import { CABINET, isStart, markLaunched, useStartPath } from '../../cabinet/star
 import { HelpButton } from '../../components/HelpButton'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { Account, Brand } from '../../components/SiteHeader'
-import { PoweredBy, ResidentVersion } from '../../components/VersionFooter'
+import { VersionFooter } from '../../components/VersionFooter'
 import { useLocalized } from '../../lib/localized'
 import { InstallNavLink } from './InstallCard'
 
@@ -94,7 +94,7 @@ export function CabinetLayout() {
     >
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between" wrap="nowrap" gap="md">
-          <Brand title={name} to="/my" testId="cabinet-header-name" subtitle={<ResidentVersion />} />
+          <Brand title={name} to="/my" testId="cabinet-header-name" />
           <Group gap="sm" wrap="nowrap" style={{ flex: 'none' }}>
             <Account />
             <HelpButton />
@@ -115,9 +115,10 @@ export function CabinetLayout() {
       <AppShell.Main bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))">
         <Container size={640} px={0} py={{ base: 'xs', sm: 'md' }}>
           <Outlet />
-          <Center mt="xl">
-            <PoweredBy />
-          </Center>
+          {/* The version, for residents' screenshots when they report a problem. */}
+          <Box mt="xl">
+            <VersionFooter />
+          </Box>
         </Container>
       </AppShell.Main>
     </AppShell>

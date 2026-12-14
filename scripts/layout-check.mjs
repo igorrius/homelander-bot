@@ -282,8 +282,6 @@ async function shotsFor(demo, lang) {
         await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
         await page.waitForTimeout(500)
       } },
-    { name: 'cabinet-community-numbers', who: 'resident', path: '/my',
-      act2: async (page) => { await page.getByTestId('community-numbers').waitFor() } },
     // The audit export (step 5): the demo is small, so it downloads at once; a large one is prepared in the background.
     { name: 'property-export', who: 'admin', path: '/admin/property/export' },
     { name: 'property-export-large', who: 'admin', path: '/admin/property/export',

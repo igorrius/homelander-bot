@@ -5,7 +5,7 @@ import { bugReportUrl } from '../lib/bugReport'
 import { mockApi } from '../test/api'
 import { site } from '../test/fixtures'
 import { renderWithProviders } from '../test/render'
-import { AdminVersion, PoweredBy, ReportBugLink, ResidentVersion, VersionFooter } from './VersionFooter'
+import { AdminVersion, PoweredBy, ReportBugLink, VersionFooter } from './VersionFooter'
 
 const summary = { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, disabledUsers: 0, rejectedUsers: 0 }
 const update = { version: 'v0.4.0', url: 'https://github.com/igorrius/homelander-bot/releases/tag/v0.4.0' }
@@ -34,15 +34,6 @@ describe('VersionFooter', () => {
     const line = await screen.findByTestId('powered-by')
     expect(line).toHaveTextContent(/^Працює на Homelander$/)
     expect(within(line).getByRole('link', { name: 'Homelander' })).toHaveAttribute('href', site.build.repoUrl)
-  })
-
-  it('shows residents the version as plain text, with no update', async () => {
-    mockApi({ 'GET /site': { body: site }, 'GET /admin/summary': { body: { ...summary, update } } })
-    renderWithProviders(<ResidentVersion />)
-    const line = await screen.findByTestId('resident-version')
-    expect(line).toHaveTextContent(/^a1b2c3d$/)
-    expect(within(line).queryAllByRole('link')).toHaveLength(0)
-    expect(screen.queryByTestId('update-available')).toBeNull()
   })
 
   it('gives admins the build link and a newer release', async () => {

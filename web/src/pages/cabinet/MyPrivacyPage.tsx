@@ -2,6 +2,7 @@ import { Alert, Anchor, Badge, Button, Card, Group, List, Loader, Stack, Table, 
 import { IconDownload, IconEraser, IconShieldLock } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { useEraseRequest, useMyConsents, useWithdrawConsent, type MyConsent } from '../../api/consents'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { ConsentDialog } from '../../components/consent/ConsentDialog'
@@ -158,6 +159,10 @@ export function MyPrivacyPage() {
           )}
         </Stack>
       </Card>
+      <Stack gap={2}>
+        <Anchor component={Link} to="/my/tokens" size="sm" data-testid="my-tokens-link">{t('myTokens.title')}</Anchor>
+        <Text size="xs" c="dimmed">{t('myPrivacy.tokensHint')}</Text>
+      </Stack>
     </Stack>
   )
 }

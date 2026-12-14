@@ -63,9 +63,6 @@ export function ProfileCard() {
         <Anchor component={Link} to="/my/privacy" size="sm" data-testid="my-privacy-link">
           {t('myPrivacy.title')}
         </Anchor>
-        <Anchor component={Link} to="/my/tokens" size="sm" data-testid="my-tokens-link">
-          {t('myTokens.title')}
-        </Anchor>
       </Group>
     </Card>
   )

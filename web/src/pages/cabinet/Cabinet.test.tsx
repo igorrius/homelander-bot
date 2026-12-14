@@ -47,8 +47,13 @@ describe('Cabinet', () => {
     expect(within(profile).getByText(uk.cabinet.profile.linked)).toBeInTheDocument()
     expect(within(profile).getByText(uk.language.uk)).toBeInTheDocument()
     expect(within(profile).getByText(uk.cabinet.profile.hint)).toBeInTheDocument()
-    // The community name is in the cabinet header.
+    // The community name is in the cabinet header; the version is at the bottom, for screenshots of a problem.
     expect(screen.getByTestId('cabinet-header-name')).toHaveTextContent('Тестова громада')
+    expect(screen.getByTestId('cabinet-header-name')).not.toHaveTextContent(site.build.version)
+    expect(await screen.findByTestId('version-footer')).toHaveTextContent(site.build.version)
+    // A plain resident's cabinet: no community statistics, and API tokens only on My data.
+    expect(screen.queryByText(/охоплення|coverage/i)).not.toBeInTheDocument()
+    expect(within(profile).queryByRole('link', { name: uk.myTokens.title })).not.toBeInTheDocument()
   })
 
   it('explains an empty home to a user without apartments', async () => {

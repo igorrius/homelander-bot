@@ -3864,13 +3864,6 @@
       "hint": "Residents’ “I contributed” waiting for you, oldest first. Check the jar or the account, then confirm or reject.",
       "empty": "Nothing to confirm"
     },
-    "numbers": {
-      "title": "Our community in numbers",
-      "hint": "Counts only: which flat is which is never shown.",
-      "coverage": "Apartments with residents in Homelander",
-      "coveragePremises": "Premises with residents in Homelander",
-      "of": "of {{of}} · {{pct}}%"
-    },
     "questionnaires": {
       "yourTurn": "Waiting for your answers",
       "done": "Done",
@@ -4349,6 +4342,7 @@
     "withdrawConfirm": "Withdraw the consent “{{purpose}}”?"
   },
   "myPrivacy": {
+    "tokensHint": "Your own system, a smart home for example, can read your cabinet’s data with a token.",
     "title": "My data and consents",
     "intro": "See what you agreed to, give or withdraw consent. Withdrawing does not affect what was done before it.",
     "noneAsked": "The community’s rules ask your consent for nothing.",
@@ -4433,14 +4427,12 @@
     "register": {
       "title": "Register of ownership",
       "description": "Premises by type, their areas, and how many have their ownership verified, by entrance and house.",
-      "closedHint": "Adds the grid of premises painted by ownership and the table per premise: area, state, the number of verified owners and their shares. Never who the owners are. Not for chats: downloads go to the audit log.",
-      "button": "Ownership report (PDF)"
+      "closedHint": "Adds the grid of premises painted by ownership and the table per premise: area, state, the number of verified owners and their shares. Never who the owners are. Not for chats: downloads go to the audit log."
     },
     "coverage": {
       "title": "Who is in Homelander",
       "description": "Apartments with at least one registered resident, by entrance and house, and the other premises with residents.",
-      "closedHint": "Adds the grid of apartments painted by who is registered and the table per apartment: residents and applications waiting. No names or phones. Not for chats: downloads go to the audit log.",
-      "button": "Coverage report (PDF)"
+      "closedHint": "Adds the grid of apartments painted by who is registered and the table per apartment: residents and applications waiting. No names or phones. Not for chats: downloads go to the audit log."
     },
     "post": {
       "button": "Post to chats",

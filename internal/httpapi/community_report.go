@@ -40,12 +40,6 @@ func withKind(kind domain.ReportKind, fn http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func registerCommunityReportsCabinet(h handlerCtx) {
-	m := h.s.API()
-	m.Handle("GET /api/v1/reports", RequireUser(http.HandlerFunc(h.communitySummary)))
-	m.Handle("GET /api/v1/reports/{kind}/pdf", RequireUser(http.HandlerFunc(h.cabinetCommunityReport)))
-}
-
 func communityReportName(kind domain.ReportKind, level domain.ReportLevel) string {
 	return string(kind) + "-report-" + string(level)
 }
@@ -78,52 +72,4 @@ func (h handlerCtx) adminCommunityReport(w http.ResponseWriter, r *http.Request)
 		audit = func() error { return h.api.CommunityReports.ReportExported(r.Context(), h.actor(r), kind, level, format) }
 	}
 	h.writeReport(w, r, rep, format, communityReportName(kind, level), audit)
-}
-
-// cabinetCommunityReport is the coverage report's open-level PDF for a resident. The ownership register's report
-// is for admins only, in the admin panel.
-func (h handlerCtx) cabinetCommunityReport(w http.ResponseWriter, r *http.Request) {
-	if _, err := h.cabinetUser(r); err != nil {
-		h.fail(w, err)
-		return
-	}
-	kind, err := domain.ParseCommunityKind(r.PathValue("kind"))
-	if err != nil {
-		h.fail(w, err)
-		return
-	}
-	if kind != domain.ReportCoverage {
-		h.fail(w, domain.ErrNotFound)
-		return
-	}
-	rep, err := h.api.CommunityReports.Build(r.Context(), kind, domain.ReportOpen, h.reportLocale(r))
-	if err != nil {
-		h.fail(w, err)
-		return
-	}
-	h.writeReport(w, r, rep, "pdf", communityReportName(kind, domain.ReportOpen), nil)
-}
-
-type coverageCountsDTO struct {
-	Apartments bool `json:"apartments"`
-	Premises   int  `json:"premises"`
-	Covered    int  `json:"covered"`
-}
-
-// communitySummary is the coverage report's open-level counts, for the cabinet's My home. Ownership counts are
-// not shown to residents: admins see them in the admin panel.
-func (h handlerCtx) communitySummary(w http.ResponseWriter, r *http.Request) {
-	if _, err := h.cabinetUser(r); err != nil {
-		h.fail(w, err)
-		return
-	}
-	s, err := h.api.CommunityReports.Summary(r.Context())
-	if err != nil {
-		h.fail(w, err)
-		return
-	}
-	out := struct {
-		Coverage coverageCountsDTO `json:"coverage"`
-	}{Coverage: coverageCountsDTO{s.Coverage.Apartments, s.Coverage.Premises, s.Coverage.Covered}}
-	WriteJSON(w, http.StatusOK, out)
 }
