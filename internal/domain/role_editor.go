@@ -15,9 +15,11 @@ import (
 // The role editor (roles and access, spec §4, §8.1): administrators make, change and delete roles. The rules:
 //   - the editor is a person holding roles.manage; a module or service acting by itself never edits roles;
 //   - no escalation: the editor holds every permission the role has before and after the change;
-//   - a role holds only catalog keys: never PermAll, PermStaff or an unknown key, even when an Administrator asks;
+//   - a role holds only catalog keys, core or of an installed module: never PermAll, PermStaff or an unknown key,
+//     even when an Administrator asks; the keys of a module that is gone stay through an edit (D1);
 //   - Administrator, the system role, is never edited or deleted, and nobody deletes a role they hold;
-//   - adding a risk-flagged permission alerts the administrators (riskPermissionAdded); every change is audited.
+//   - adding a risky permission, core or module (D6), alerts the administrators (riskPermissionAdded); every change
+//     is audited.
 
 // Audit actions of the role editor. Details: {"role": key, "name": name} and, on create and update, "permissions".
 const (
@@ -90,9 +92,10 @@ func (s *RoleService) editor(ctx context.Context, a Actor) (User, error) {
 	return by, nil
 }
 
-// checkRole cleans the input: names trimmed, permissions deduplicated in catalog order. Every permission must be a
-// catalog key; the sentinels PermAll and PermStaff are refused like an unknown key.
-func checkRole(in RoleInput) (RoleInput, error) {
+// checkRole cleans the input: names trimmed, permissions deduplicated, core keys in catalog order, then module keys
+// (those in modules, the installed modules' catalog) sorted by full key, so by module. Every permission must be a
+// core catalog key or in modules; the sentinels PermAll and PermStaff are refused like an unknown key.
+func checkRole(in RoleInput, modules PermSet) (RoleInput, error) {
 	out := RoleInput{Name: strings.TrimSpace(in.Name), Description: strings.TrimSpace(in.Description),
 		Permissions: []Permission{}}
 	v := validation{}
@@ -115,10 +118,28 @@ func checkRole(in RoleInput) (RoleInput, error) {
 			delete(want, d.Key)
 		}
 	}
+	var mods []Permission
+	for p := range want {
+		if modules[p] {
+			mods = append(mods, p)
+			delete(want, p)
+		}
+	}
+	slices.Sort(mods)
+	out.Permissions = append(out.Permissions, mods...)
 	if len(want) > 0 {
 		v.add("permissions", "invalid")
 	}
 	return out, v.err()
+}
+
+// moduleCatalog loads the installed modules' permissions as a set, for checkRole, and RiskPermissions, for alertRisk.
+func (s *RoleService) moduleCatalog(ctx context.Context) (modules, risk PermSet, err error) {
+	catalog, err := ModulePermissionCatalog(ctx, s.R)
+	if err != nil {
+		return nil, nil, err
+	}
+	return modulePermSet(catalog), riskOf(catalog), nil
 }
 
 // nameFree refuses a name another role has, in any case (self is the role being renamed, 0 for a new one).
@@ -144,10 +165,11 @@ func (s *RoleService) auditRole(ctx context.Context, a Actor, action string, r R
 		Target: RoleTarget(r.ID), Details: a.AuditDetails(d), IP: a.IP})
 }
 
-// alertRisk alerts the administrators once when now grants a risk-flagged permission that had does not.
-func (s *RoleService) alertRisk(ctx context.Context, name string, had, now []Permission, a Actor) error {
-	for _, d := range PermissionCatalog {
-		if d.Risk && slices.Contains(now, d.Key) && !slices.Contains(had, d.Key) {
+// alertRisk alerts the administrators once when now grants a risky permission (risk: RiskPermissions, core or
+// module, D6) that had does not.
+func (s *RoleService) alertRisk(ctx context.Context, name string, had, now []Permission, risk PermSet, a Actor) error {
+	for _, p := range now {
+		if risk[p] && !slices.Contains(had, p) {
 			return s.Alerts.Tell(ctx, AlertRiskPermission, name, a)
 		}
 	}
@@ -221,7 +243,11 @@ func (s *RoleService) Create(ctx context.Context, in RoleInput, a Actor) (Role, 
 		if err != nil {
 			return err
 		}
-		if in, err = checkRole(in); err != nil {
+		modules, risk, err := s.moduleCatalog(ctx)
+		if err != nil {
+			return err
+		}
+		if in, err = checkRole(in, modules); err != nil {
 			return err
 		}
 		if !by.Perms.Covers(EffectivePerms(in.Permissions)) {
@@ -241,7 +267,7 @@ func (s *RoleService) Create(ctx context.Context, in RoleInput, a Actor) (Role, 
 		if err := s.auditRole(ctx, a, ActRoleCreated, r, true); err != nil {
 			return err
 		}
-		if err := s.alertRisk(ctx, r.Name, nil, r.Permissions, a); err != nil {
+		if err := s.alertRisk(ctx, r.Name, nil, r.Permissions, risk, a); err != nil {
 			return err
 		}
 		return SyncRoleLabels(ctx, s.R, s.Now, s.locale(ctx), a)
@@ -264,8 +290,18 @@ func (s *RoleService) Update(ctx context.Context, id int64, in RoleInput, a Acto
 		if r.System {
 			return ErrForbidden
 		}
-		if in, err = checkRole(in); err != nil {
+		modules, risk, err := s.moduleCatalog(ctx)
+		if err != nil {
 			return err
+		}
+		if in, err = checkRole(in, modules); err != nil {
+			return err
+		}
+		// D1: the role keeps the keys of a module that is gone (nobody can send them); the editor still holds them.
+		for _, p := range r.Permissions {
+			if strings.HasPrefix(string(p), ModulePermPrefix) && !modules[p] {
+				in.Permissions = append(in.Permissions, p)
+			}
 		}
 		if !by.Perms.Covers(EffectivePerms(r.Permissions)) || !by.Perms.Covers(EffectivePerms(in.Permissions)) {
 			return ErrForbidden
@@ -286,7 +322,7 @@ func (s *RoleService) Update(ctx context.Context, id int64, in RoleInput, a Acto
 		if err := s.auditRole(ctx, a, ActRoleUpdated, r, true); err != nil {
 			return err
 		}
-		if err := s.alertRisk(ctx, r.Name, had, r.Permissions, a); err != nil {
+		if err := s.alertRisk(ctx, r.Name, had, r.Permissions, risk, a); err != nil {
 			return err
 		}
 		return SyncRoleLabels(ctx, s.R, s.Now, s.locale(ctx), a)

@@ -406,9 +406,13 @@ func (s *InvitationService) recheck(ctx context.Context, inv Invitation, inviter
 			return nil, false, nil
 		}
 	}
+	risk, err := RiskPermissions(ctx, s.R)
+	if err != nil {
+		return nil, false, err
+	}
 	rs, a := s.roleService(), Actor{UserID: &inviter.ID}
 	for _, r := range roles {
-		if RoleNeedsPhone(r) && inv.Phone == "" {
+		if RoleNeedsPhone(r, risk) && inv.Phone == "" {
 			return nil, false, nil
 		}
 		if err := rs.mayChange(ctx, a, who, r); errors.Is(err, ErrForbidden) {

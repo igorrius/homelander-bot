@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"cmp"
+	"context"
 	"regexp"
 	"slices"
 	"strconv"
@@ -77,4 +79,67 @@ func checkRolePermissions(v validation, m *ModuleManifest) {
 		checkLocalized(v, f+".name", p.Name, 60, true)
 		checkLocalized(v, f+".description", p.Description, 300, false)
 	}
+}
+
+// ModulePermissionInfo is a module permission as the role editor offers it: Key is the full key a role holds.
+type ModulePermissionInfo struct {
+	Key         Permission        `json:"key"`
+	Module      string            `json:"module"`
+	ModuleName  map[string]string `json:"moduleName"`
+	Name        map[string]string `json:"name"`
+	Description map[string]string `json:"description,omitempty"`
+	Risk        bool              `json:"risk"`
+}
+
+// ModulePermissionCatalog lists the permissions every installed module declares, whether it is on, off or paused:
+// by module code, then in manifest order. A removed module's permissions are not in it (D1 keeps them in roles).
+func ModulePermissionCatalog(ctx context.Context, r Repos) ([]ModulePermissionInfo, error) {
+	mods, err := r.InstalledModules.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(mods, func(a, b InstalledModule) int { return cmp.Compare(a.Code, b.Code) })
+	out := []ModulePermissionInfo{}
+	for _, m := range mods {
+		for _, p := range m.Manifest.Permissions {
+			out = append(out, ModulePermissionInfo{Key: ModulePermission(m.Code, p.Key), Module: m.Code,
+				ModuleName: m.Manifest.Name, Name: p.Name, Description: p.Description, Risk: p.Risk})
+		}
+	}
+	return out, nil
+}
+
+// modulePermSet is the set of the catalog's full keys.
+func modulePermSet(catalog []ModulePermissionInfo) PermSet {
+	set := make(PermSet, len(catalog))
+	for _, p := range catalog {
+		set[p.Key] = true
+	}
+	return set
+}
+
+// RiskPermissions returns the risky keys: the core catalog's and those of installed modules' permissions flagged
+// "risk" (D6).
+func RiskPermissions(ctx context.Context, r Repos) (PermSet, error) {
+	catalog, err := ModulePermissionCatalog(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	return riskOf(catalog), nil
+}
+
+// riskOf is RiskPermissions with the module catalog loaded.
+func riskOf(catalog []ModulePermissionInfo) PermSet {
+	set := PermSet{}
+	for _, d := range PermissionCatalog {
+		if d.Risk {
+			set[d.Key] = true
+		}
+	}
+	for _, p := range catalog {
+		if p.Risk {
+			set[p.Key] = true
+		}
+	}
+	return set
 }

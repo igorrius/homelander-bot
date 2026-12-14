@@ -120,25 +120,14 @@ type InvitationService struct {
 	Log    *slog.Logger
 }
 
-// riskPermissions are the catalog keys flagged as a risk.
-var riskPermissions = func() PermSet {
-	set := PermSet{}
-	for _, d := range PermissionCatalog {
-		if d.Risk {
-			set[d.Key] = true
-		}
-	}
-	return set
-}()
-
 // RoleNeedsPhone reports whether an invitation giving r must name the phone that accepts it: r is Administrator,
-// or holds (effectively) every permission or a risk-flagged one.
-func RoleNeedsPhone(r Role) bool {
+// or holds (effectively) every permission or a risky one; risk is RiskPermissions, core and module keys alike (D6).
+func RoleNeedsPhone(r Role, risk PermSet) bool {
 	if r.Key == RoleKeyAdmin {
 		return true
 	}
 	for p := range EffectivePerms(r.Permissions) {
-		if p == PermAll || riskPermissions[p] {
+		if p == PermAll || risk[p] {
 			return true
 		}
 	}
@@ -284,8 +273,14 @@ func (s *InvitationService) Create(ctx context.Context, in NewInvitation, a Acto
 			if phone, err = NormalizePhone(in.Phone, s.Region); err != nil {
 				v.add("phone", "invalid")
 			}
-		} else if slices.ContainsFunc(roles, RoleNeedsPhone) {
-			v.add("phone", "required")
+		} else {
+			risk, err := RiskPermissions(ctx, s.R)
+			if err != nil {
+				return err
+			}
+			if slices.ContainsFunc(roles, func(r Role) bool { return RoleNeedsPhone(r, risk) }) {
+				v.add("phone", "required")
+			}
 		}
 		if err := v.err(); err != nil {
 			return err

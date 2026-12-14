@@ -309,6 +309,11 @@ func TestRoleDeleteRevokesInvitations(t *testing.T) {
 
 func TestRoleNeedsPhone(t *testing.T) {
 	t.Parallel()
+	e := gateRoleEnv(t)
+	risk, err := domain.RiskPermissions(ctx, e.r)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cases := []struct {
 		r    domain.Role
 		want bool
@@ -320,10 +325,28 @@ func TestRoleNeedsPhone(t *testing.T) {
 		{domain.Role{Key: "x", Permissions: []domain.Permission{domain.PermPrivacyManage}}, true},
 		{domain.Role{Key: "x", Permissions: []domain.Permission{domain.PermFeedPublish, domain.PermPeopleView}}, false},
 		{domain.Role{Key: "x"}, false},
+		// D6: a module's risky permission is risky like a core one.
+		{domain.Role{Key: "x", Permissions: []domain.Permission{domain.ModulePermission("gate", "cameras.view")}}, true},
+		{domain.Role{Key: "x", Permissions: []domain.Permission{domain.ModulePermission("gate", "open")}}, false},
 	}
 	for _, c := range cases {
-		if got := domain.RoleNeedsPhone(c.r); got != c.want {
+		if got := domain.RoleNeedsPhone(c.r, risk); got != c.want {
 			t.Errorf("RoleNeedsPhone(%+v) = %v", c.r, got)
 		}
+	}
+}
+
+func TestInvitationModuleRiskNeedsPhone(t *testing.T) {
+	t.Parallel()
+	e := gateRoleEnv(t)
+	boss := e.mkUser("+380500000790", admin)
+	cams := e.mkRole("cams", domain.ModulePermission("gate", "cameras.view"))
+	opener := e.mkRole("opener", domain.ModulePermission("gate", "open"))
+	s := e.invitations()
+	if _, _, err := s.Create(ctx, domain.NewInvitation{FirstName: "Olena", RoleIDs: []int64{cams.ID}}, actor(boss)); fieldReason(err, "phone") != "required" {
+		t.Errorf("a module risk role without a phone = %v", err)
+	}
+	if _, _, err := s.Create(ctx, domain.NewInvitation{FirstName: "Olena", RoleIDs: []int64{opener.ID}}, actor(boss)); err != nil {
+		t.Errorf("a plain module role without a phone = %v", err)
 	}
 }
