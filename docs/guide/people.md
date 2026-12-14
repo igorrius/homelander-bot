@@ -259,14 +259,16 @@ managed under **Residents → Roles** (for people with the right to manage roles
   confirmation. It takes the right to assign roles, and only an Administrator can give or take Administrator. Nobody changes their own roles. The first administrator keeps
   the Administrator role (it has no **×**), and the first administrator and the last active one cannot be
   disabled.
-- **New role** asks for a **Name**, a **Description** and ticks. The ticks are in four groups, **People**,
-  **Communication**, **Community work** and **System**, and a separate block of [sensitive
-  permissions](#sensitive). A permission that another one includes is ticked and greyed out: **Manage polls**
-  includes **See poll results**, and so on.
+- **New role** asks for a **Name**, a **Description** and ticks. The ticks are in folded sections, **People**,
+  **Communication**, **Community work** and **System**, then one per module. Each section shows how many of its
+  permissions the role has; open it to tick them, or tick the box before its name to give all its ordinary
+  permissions at once ([sensitive ones](#sensitive) never come that way). **Find a permission** searches names and
+  descriptions and opens the sections that match. On the right, **The role can** lists everything the role gives,
+  counts its sensitive permissions and says when there are unsaved changes. A permission that another one includes
+  is ticked and greyed out: **Manage polls** includes **See poll results**, and so on.
 - **Modules add permissions of their own.** A module built with an AI agent may declare rights such as "reset the
-  boiler" (see [Modules](modules.md#permissions)). They appear in the editor in a block of their own headed by the
-  module's name; a risky one sits in the [sensitive block](#sensitive) instead, named «module»: permission (the
-  module's name first). An Administrator holds them all, now and for
+  boiler" (see [Modules](modules.md#permissions)). They appear in the editor in a section of their own headed by the
+  module's name, a risky one marked **Sensitive** there. An Administrator holds them all, now and for
   every module installed later. When a module update (or a roll back) drops a permission, the system takes it
   from every role that had it and records each change in the audit log (`role.updated`, reason
   `module_upgrade`). Removing a module that left no data takes its permissions from the roles at once; when its data
@@ -292,8 +294,8 @@ open, and a section they cannot use says so when opened by its address.
 
 Seven permissions open personal data, other people's rights or the whole system: see contacts, erase personal data,
 give roles, manage roles, manage modules, manage privacy, and manage integrations (agents and service accounts).
-A module can mark a permission of its own as risky too (one that moves something physical, say). They sit
-apart in the editor with a warning. Adding one to a role alerts every Administrator in the bot, and an
+A module can mark a permission of its own as risky too (one that moves something physical, say). In the editor
+each is marked **Sensitive** in its own section, with the warning on hover. Adding one to a role alerts every Administrator in the bot, and an
 invitation for a role that carries one needs a phone. Managing modules is on the list because a module can read
 and change community data.
 

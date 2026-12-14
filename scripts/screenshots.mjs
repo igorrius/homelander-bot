@@ -114,6 +114,8 @@ async function ensureManager(page, lang) {
 async function openRoleEditor(page, lang) {
   const id = await ensureManager(page, lang)
   await page.goto(new URL(`/admin/roles/${id}`, page.url()).href, { waitUntil: 'networkidle' })
+  // Unfold one section so the picture shows the ticks next to the summary.
+  await page.getByRole('button', { name: /^(Звʼязок|Communication)/ }).click()
   await page.waitForTimeout(600)
 }
 

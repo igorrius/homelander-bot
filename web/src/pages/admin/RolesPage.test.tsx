@@ -25,6 +25,16 @@ function permName(key: Perm): string {
 const risky = permissionCatalog.filter((p) => p.risk).map((p) => p.key)
 const groupNames = [uk.admin.roles.groups.people, uk.admin.roles.groups.communication, uk.admin.roles.groups.work, uk.admin.roles.groups.system]
 
+// The catalog group a section heading names.
+function sectionKey(title: string): string {
+  return ['people', 'communication', 'work', 'system'][groupNames.indexOf(title)]
+}
+
+// Unfolds a section by its heading.
+async function openSection(user: { click(e: Element): Promise<void> }, title: string) {
+  await user.click(await screen.findByRole('button', { name: new RegExp(`^${title}`) }))
+}
+
 // A staff member who may edit roles and publish news, and nothing else.
 const meEditor = { ...meAdmin, roles: [{ id: 3, key: 'r_boss', name: 'Boss' }], permissions: ['roles.manage', 'feed.publish', 'staff'] }
 
@@ -59,19 +69,24 @@ describe('RolesPage', () => {
     await waitFor(() => expect(callsTo(calls, 'DELETE /admin/roles/2')).toHaveLength(1))
   })
 
-  it('groups the catalog in four headings and keeps the seven sensitive permissions apart, with a warning', async () => {
+  it('folds the catalog into sections with counters, each sensitive permission marked in its own section', async () => {
     mockApi(routes)
-    renderApp('/admin/roles/new')
+    const { user } = renderApp('/admin/roles/new')
+    // Folded at first: a button per section with how many of its permissions the role has, and no checkboxes shown.
     for (const g of groupNames) {
-      const group = await screen.findByRole('group', { name: g })
-      expect(within(group).getAllByRole('checkbox').length).toBeGreaterThan(0)
-      for (const k of risky) expect(within(group).queryByRole('checkbox', { name: permName(k) })).toBeNull()
+      const total = permissionCatalog.filter((p) => p.group === sectionKey(g)).length
+      expect(await screen.findByRole('button', { name: new RegExp(`${g}.*0/${total}`) })).toBeInTheDocument()
     }
-    const sensitive = screen.getByRole('group', { name: uk.admin.roles.risky })
-    expect(within(sensitive).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label') ?? (c as HTMLInputElement).labels?.[0]?.textContent))
-      .toEqual(risky.map(permName))
+    expect(screen.queryByRole('checkbox', { name: permName('feed.publish') })).toBeNull()
+    for (const g of groupNames) await openSection(user, g)
+    // Every sensitive permission sits in its own catalog group, marked, with the warning on hover.
+    for (const k of risky) {
+      const def = permissionCatalog.find((p) => p.key === k)!
+      const group = screen.getByRole('group', { name: groupNames[['people', 'communication', 'work', 'system'].indexOf(def.group)] })
+      const box = within(group).getByRole('checkbox', { name: permName(k) })
+      expect(within(box.closest('.mantine-Checkbox-root') as HTMLElement).getByText(uk.admin.roles.riskyBadge)).toBeInTheDocument()
+    }
     expect(risky).toHaveLength(7)
-    expect(within(sensitive).getByText(uk.admin.roles.riskyWarning)).toBeInTheDocument()
     // Each permission carries its description.
     expect(screen.getByText(uk.admin.perm.feed.publish.description)).toBeInTheDocument()
   })
@@ -79,6 +94,7 @@ describe('RolesPage', () => {
   it('ticks and greys out what a ticked permission implies, and sends only what was granted', async () => {
     const { calls } = mockApi({ ...routes, 'POST /admin/roles': { status: 201, body: { ...editor, id: 5, name: 'Polls', permissions: ['polls.manage'], holders: 0, labelId: null } } })
     const { user } = renderApp('/admin/roles/new')
+    await openSection(user, uk.admin.roles.groups.communication)
     const results = await screen.findByRole('checkbox', { name: permName('polls.results.view') })
     expect(results).not.toBeChecked()
     expect(results).toBeEnabled()
@@ -91,6 +107,55 @@ describe('RolesPage', () => {
     await waitFor(() => expect(currentLocation()).toBe('/admin/roles/5'))
   })
 
+  it("ticks a whole section's ordinary permissions at once, never its sensitive ones, and clears them again", { timeout: 30_000 }, async () => {
+    const { calls } = mockApi({ ...routes, 'POST /admin/roles': { status: 201, body: { ...editor, id: 5, permissions: [], holders: 0, labelId: null } } })
+    const { user } = renderApp('/admin/roles/new')
+    const people = uk.admin.roles.groups.people
+    const all = await screen.findByRole('checkbox', { name: uk.admin.roles.selectSection.replace('{{name}}', people) })
+    await user.click(all)
+    expect(all).toBeChecked()
+    await openSection(user, people)
+    const group = screen.getByRole('group', { name: people })
+    for (const p of permissionCatalog.filter((d) => d.group === 'people')) {
+      const box = within(group).getByRole('checkbox', { name: permName(p.key) })
+      if (p.risk) expect(box).not.toBeChecked()
+      else expect(box).toBeChecked()
+    }
+    // A sensitive one ticked by hand stays when the section is cleared.
+    await user.click(within(group).getByRole('checkbox', { name: permName('people.contacts') }))
+    await user.click(all)
+    expect(all).not.toBeChecked()
+    await user.type(screen.getByLabelText(uk.admin.roles.name), 'Contacts')
+    await user.click(screen.getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/roles').map((c) => c.body)).toEqual([{ name: 'Contacts', description: '', permissions: ['people.contacts'] }]))
+  })
+
+  it('finds a permission by its name or description and opens the sections that have it', async () => {
+    mockApi(routes)
+    const { user } = renderApp('/admin/roles/new')
+    const search = await screen.findByRole('textbox', { name: uk.admin.roles.search })
+    await user.type(search, uk.admin.perm.feed.publish.name.slice(0, 8).toLowerCase())
+    expect(screen.getByRole('checkbox', { name: permName('feed.publish') })).toBeVisible()
+    expect(screen.queryByRole('button', { name: new RegExp(uk.admin.roles.groups.system) })).toBeNull()
+    await user.clear(search)
+    await user.type(search, 'zzzz')
+    expect(screen.getByText(uk.admin.roles.noMatch)).toBeInTheDocument()
+  })
+
+  it('sums up what the role can do, counts its sensitive permissions and says when there are unsaved changes', async () => {
+    mockApi(routes)
+    const { user } = renderApp('/admin/roles/2')
+    const summary = (await screen.findByText(uk.admin.roles.summary)).closest('.mantine-Paper-root') as HTMLElement
+    await waitFor(() => expect(within(summary).getByText(permName('feed.publish'))).toBeInTheDocument())
+    // polls.manage implies seeing the results: both are listed.
+    expect(within(summary).getByText(permName('polls.results.view'))).toBeInTheDocument()
+    expect(within(summary).queryByText(uk.admin.roles.unsaved)).toBeNull()
+    await openSection(user, uk.admin.roles.groups.people)
+    await user.click(screen.getByRole('checkbox', { name: permName('people.contacts') }))
+    expect(within(summary).getByText(uk.admin.roles.riskyCount.replace('{{count}}', '1'))).toBeInTheDocument()
+    expect(within(summary).getByText(uk.admin.roles.unsaved)).toBeInTheDocument()
+  })
+
   it('shows a refused name by its field', async () => {
     mockApi({ ...routes, 'POST /admin/roles': { status: 422, body: { error: { code: 'validation', fields: { name: 'taken' } } } } })
     const { user } = renderApp('/admin/roles/new')
@@ -101,31 +166,29 @@ describe('RolesPage', () => {
 
   it('lets an editor give only the permissions they hold', async () => {
     mockApi({ ...routes, 'GET /me': { body: meEditor } })
-    renderApp('/admin/roles/new')
-    await screen.findByRole('group', { name: uk.admin.roles.groups.people })
-    for (const g of groupNames) {
-      const enabled = within(screen.getByRole('group', { name: g })).getAllByRole('checkbox').filter((c) => !(c as HTMLInputElement).disabled)
-      expect(enabled.map((c) => (c as HTMLInputElement).labels?.[0]?.textContent)).toEqual(g === uk.admin.roles.groups.communication ? [permName('feed.publish')] : [])
-    }
-    // The sensitive block: only what the editor holds themselves (roles.manage).
-    const sensitive = screen.getByRole('group', { name: uk.admin.roles.risky })
-    expect(within(sensitive).getAllByRole('checkbox').filter((c) => !(c as HTMLInputElement).disabled).map((c) => (c as HTMLInputElement).labels?.[0]?.textContent))
-      .toEqual([permName('roles.manage')])
+    const { user } = renderApp('/admin/roles/new')
+    await screen.findByRole('button', { name: new RegExp(uk.admin.roles.groups.people) })
+    for (const g of groupNames) await openSection(user, g)
+    const enabled = groupNames.flatMap((g) => within(screen.getByRole('group', { name: g })).getAllByRole('checkbox'))
+      .filter((c) => !(c as HTMLInputElement).disabled).map((c) => c.getAttribute('aria-label'))
+    // Only what the editor holds themselves: feed.publish and the sensitive roles.manage.
+    expect(enabled.sort()).toEqual([permName('feed.publish'), permName('roles.manage')].sort())
   })
 
-  it("shows each module's permissions in a block under its name, its risky ones among the sensitive", async () => {
+  it("shows each module's permissions in a section under its name, its risky ones marked there", async () => {
     mockApi({ ...routes, 'GET /admin/permissions': { body: [...permissionCatalog, ...gatePermissions] } })
-    renderApp('/admin/roles/new')
-    const gate = await screen.findByRole('group', { name: 'Gate' })
-    // The module's block comes after the four core groups, the sensitive block last.
-    const titles = screen.getAllByRole('group').map((g) => g.getAttribute('aria-labelledby')).map((id) => document.getElementById(id ?? '')?.textContent)
-    expect(titles).toEqual([...groupNames, 'Gate', uk.admin.roles.risky])
+    const { user } = renderApp('/admin/roles/new')
+    await screen.findByRole('button', { name: /Gate/ })
+    // The module's section comes after the four core groups.
+    const titles = screen.getAllByRole('checkbox', { name: new RegExp(uk.admin.roles.selectSection.replace('{{name}}', '.*')) })
+      .map((c) => c.getAttribute('aria-label'))
+    expect(titles).toEqual([...groupNames, 'Gate'].map((n) => uk.admin.roles.selectSection.replace('{{name}}', n)))
+    await openSection(user, 'Gate')
+    const gate = screen.getByRole('group', { name: 'Gate' })
     // Named in the viewer's language from the manifest, with its description.
-    expect(within(gate).getAllByRole('checkbox').map((c) => (c as HTMLInputElement).labels?.[0]?.textContent)).toEqual(['Відкривати шлагбаум'])
+    expect(within(gate).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Відкривати шлагбаум', 'See the cameras'])
     expect(within(gate).getByText('Open the barrier from the bot.')).toBeInTheDocument()
-    const sensitive = screen.getByRole('group', { name: uk.admin.roles.risky })
-    expect(within(sensitive).getByRole('checkbox', { name: '«Gate»: See the cameras' })).toBeInTheDocument()
-    expect(within(sensitive).getAllByRole('checkbox')).toHaveLength(8)
+    expect(within(gate).getByText(uk.admin.roles.riskyBadge)).toBeInTheDocument()
   })
 
   it('disables a module permission the editor lacks and sends the ticked module keys', async () => {
@@ -135,9 +198,12 @@ describe('RolesPage', () => {
       'POST /admin/roles': { status: 201, body: { ...editor, id: 6, name: 'Gate', permissions: ['module:gate.open'], holders: 0, labelId: null } },
     })
     const { user } = renderApp('/admin/roles/new')
-    const open = await screen.findByRole('checkbox', { name: 'Відкривати шлагбаум' })
+    await screen.findByRole('button', { name: /Gate/ })
+    await openSection(user, 'Gate')
+    await openSection(user, uk.admin.roles.groups.communication)
+    const open = screen.getByRole('checkbox', { name: 'Відкривати шлагбаум' })
     expect(open).toBeEnabled()
-    expect(screen.getByRole('checkbox', { name: '«Gate»: See the cameras' })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'See the cameras' })).toBeDisabled()
     await user.click(open)
     await user.click(screen.getByRole('checkbox', { name: permName('feed.publish') }))
     await user.type(screen.getByLabelText(uk.admin.roles.name), 'Gate')
@@ -151,6 +217,7 @@ describe('RolesPage', () => {
     const { user } = renderApp('/admin/roles/2')
     const name = await screen.findByLabelText(uk.admin.roles.name)
     await waitFor(() => expect(name).toHaveValue('Editor'))
+    await openSection(user, uk.admin.roles.groups.communication)
     expect(screen.getByRole('checkbox', { name: permName('feed.publish') })).toBeChecked()
     await user.clear(name)
     await user.type(name, 'News')

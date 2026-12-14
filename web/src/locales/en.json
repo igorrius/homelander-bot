@@ -110,7 +110,6 @@
         "work": "Community work",
         "system": "System"
       },
-      "risky": "Sensitive permissions",
       "riskyWarning": "These open personal data, other people's rights or the whole system. Give them only to people you trust: adding one to a role alerts every administrator.",
       "label": "Label",
       "labelHint": "The system keeps this label on everyone who holds the role, so messages and notices can reach them.",
@@ -118,7 +117,15 @@
       "system": "Holds every permission, now and later. This role can't be changed or deleted.",
       "locked": "This role gives rights you don't have, so only someone who holds them can change it.",
       "noHolders": "Nobody holds this role yet.",
-      "modulePermission": "«{{module}}»: {{name}}"
+      "search": "Find a permission…",
+      "noMatch": "No permissions match.",
+      "count": "{{on}}/{{total}}",
+      "selectSection": "All ordinary permissions in «{{name}}»",
+      "summary": "The role can",
+      "summaryEmpty": "Nothing yet. Open a section on the left and tick permissions.",
+      "riskyBadge": "Sensitive",
+      "riskyCount": "Sensitive permissions: {{count}}",
+      "unsaved": "Unsaved changes"
     },
     "title": "Admin panel",
     "menu": "Menu",
