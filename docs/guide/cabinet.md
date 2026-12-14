@@ -54,7 +54,7 @@ The cabinet's home is a column of cards. Each appears only when it has something
 | **Community pages** | Published pages the person may read: rules, contacts, how-tos. |
 | **Install the app** | Installs the cabinet. On iPhone: **Share → Add to Home Screen**. |
 | **My home** | Each of the person's premises: house, entrance (when the house has them), number and type ("apt 512", "parking П-14"), floor, how many floors its section has, the total and living area and rooms (when an admin filled them in), and the residency status. Never anyone else's. While the [Property](property.md) module is on, each premise also has **Ownership documents** (below). |
-| **Profile** | Name, phone, whether Telegram is linked, language. Changes go through an admin. A link to **My data and consents**, where **API tokens** are at the bottom. |
+| **Profile** | One row at the bottom with the person's name. It opens the **Profile** page (also in the account menu): name, phone, whether Telegram is linked, language (changes go through an admin), then **My data and consents** and **API tokens**. |
 
 ## Ownership documents
 

@@ -1,5 +1,5 @@
-import { Anchor, Badge, Card, Divider, Group, Stack, Text, Title } from '@mantine/core'
-import { IconInfoCircle, IconUserCircle } from '@tabler/icons-react'
+import { Avatar, Badge, Card, Divider, Group, Stack, Text, UnstyledButton } from '@mantine/core'
+import { IconChevronRight, IconInfoCircle } from '@tabler/icons-react'
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -8,8 +8,8 @@ import { useMe } from '../../api/public'
 import { fullName, maskPhone } from '../../lib/format'
 import { useLanguageName } from '../../lib/languages'
 
-/** The signed-in user's own details, read-only: admins change them. */
-export function ProfileCard() {
+/** The signed-in user's own details, read-only: admins change them. Shown on the Profile page. */
+export function ProfileDetails() {
   const { t } = useTranslation()
   const languageName = useLanguageName()
   const me = useMe().data
@@ -32,12 +32,6 @@ export function ProfileCard() {
   ]
   return (
     <Card data-testid="cabinet-profile">
-      <Group gap="xs" mb="sm">
-        <IconUserCircle size={20} stroke={1.7} color="var(--mantine-color-teal-filled)" />
-        <Title order={2} size="h4">
-          {t('cabinet.profile.title')}
-        </Title>
-      </Group>
       <Stack gap={0}>
         {rows.map((r, i) => (
           <Fragment key={r.label}>
@@ -59,11 +53,28 @@ export function ProfileCard() {
           {t('cabinet.profile.hint')}
         </Text>
       </Group>
-      <Group gap="md" mt="xs">
-        <Anchor component={Link} to="/my/privacy" size="sm" data-testid="my-privacy-link">
-          {t('myPrivacy.title')}
-        </Anchor>
-      </Group>
+    </Card>
+  )
+}
+
+/** The cabinet home's way to the Profile page: one row with the person's name. */
+export function ProfileCard() {
+  const { t } = useTranslation()
+  const me = useMe().data
+  if (!me) return null
+  const name = fullName(me)
+  return (
+    <Card p={0}>
+      <UnstyledButton component={Link} to="/my/profile" p="md" data-testid="cabinet-profile-link">
+        <Group wrap="nowrap" gap="sm">
+          <Avatar color="teal" radius="xl">{name.slice(0, 1).toUpperCase()}</Avatar>
+          <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
+            <Text fw={600} style={{ overflowWrap: 'anywhere' }}>{name}</Text>
+            <Text size="sm" c="dimmed">{t('cabinet.profile.rowHint')}</Text>
+          </Stack>
+          <IconChevronRight size={18} color="var(--mantine-color-dimmed)" style={{ flex: 'none' }} />
+        </Group>
+      </UnstyledButton>
     </Card>
   )
 }

@@ -40,33 +40,44 @@ describe('Cabinet', () => {
     expect(within(home).getByText(/^62,3\s?м²$/)).toBeInTheDocument()
     expect(within(home).getByText(/^34,1\s?м²$/)).toBeInTheDocument()
     expect(within(home).getByText(uk.cabinet.myHome.rooms)).toBeInTheDocument()
-    const profile = screen.getByTestId('cabinet-profile')
-    expect(within(profile).getByText('Olena Test')).toBeInTheDocument()
-    expect(within(profile).getByText('+••••••••0002')).toBeInTheDocument()
-    expect(within(profile).queryByText('+380500000002')).not.toBeInTheDocument()
-    expect(within(profile).getByText(uk.cabinet.profile.linked)).toBeInTheDocument()
-    expect(within(profile).getByText(uk.language.uk)).toBeInTheDocument()
-    expect(within(profile).getByText(uk.cabinet.profile.hint)).toBeInTheDocument()
+    // The home has one row to the Profile; the details are on that page.
+    const row = screen.getByTestId('cabinet-profile-link')
+    expect(row).toHaveAttribute('href', '/my/profile')
+    expect(row).toHaveTextContent('Olena Test')
     // The community name is in the cabinet header; the version is at the bottom, for screenshots of a problem.
     expect(screen.getByTestId('cabinet-header-name')).toHaveTextContent('Тестова громада')
     expect(screen.getByTestId('cabinet-header-name')).not.toHaveTextContent(site.build.version)
     expect(await screen.findByTestId('version-footer')).toHaveTextContent(site.build.version)
-    // A plain resident's cabinet: no community statistics, and API tokens only on My data.
+    // A plain resident's cabinet: no community statistics.
     expect(screen.queryByText(/охоплення|coverage/i)).not.toBeInTheDocument()
-    expect(within(profile).queryByRole('link', { name: uk.myTokens.title })).not.toBeInTheDocument()
+  })
+
+  it('shows the Profile page: the details, then consents and API tokens', async () => {
+    mockApi(residentRoutes)
+    renderApp('/my/profile')
+    const profile = await screen.findByTestId('cabinet-profile')
+    expect(within(profile).getByText('Olena Test')).toBeInTheDocument()
+    expect(within(profile).getByText('+••••••••0002')).toBeInTheDocument()
+    expect(within(profile).queryByText('+380500000002')).not.toBeInTheDocument()
+    expect(await within(profile).findByText(uk.cabinet.profile.linked)).toBeInTheDocument()
+    expect(within(profile).getByText(uk.language.uk)).toBeInTheDocument()
+    expect(within(profile).getByText(uk.cabinet.profile.hint)).toBeInTheDocument()
+    expect(screen.getByTestId('my-privacy-link')).toHaveAttribute('href', '/my/privacy')
+    expect(screen.getByTestId('my-tokens-link')).toHaveAttribute('href', '/my/tokens')
+    expect(screen.getByText(uk.cabinet.profile.tokensHint)).toBeInTheDocument()
   })
 
   it('explains an empty home to a user without apartments', async () => {
     mockApi({ ...publicRoutes, 'GET /me': { body: { ...admin, resident: true } }, 'GET /me/home': { body: { homes: [], telegramLinked: false } } })
     renderApp('/my')
     expect(await screen.findByText(uk.cabinet.myHome.empty)).toBeInTheDocument()
-    expect(screen.getByText(uk.cabinet.profile.notLinked)).toBeInTheDocument()
+    expect(screen.getByTestId('cabinet-profile-link')).toBeInTheDocument()
   })
 
   it('shows a role holder without residency no home card, only the profile', async () => {
     mockApi({ ...publicRoutes, 'GET /me': { body: admin }, 'GET /me/home': { body: { homes: [], telegramLinked: false } } })
     renderApp('/my')
-    expect(await screen.findByText(uk.cabinet.profile.notLinked)).toBeInTheDocument()
+    expect(await screen.findByTestId('cabinet-profile-link')).toBeInTheDocument()
     expect(screen.queryByText(uk.cabinet.myHome.empty)).not.toBeInTheDocument()
   })
 

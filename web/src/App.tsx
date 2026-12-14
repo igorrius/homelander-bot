@@ -55,6 +55,7 @@ const PrivacyPage = lazy(() => loadFresh(() => import('./pages/admin/PrivacyPage
 const ProposalPage = lazy(() => loadFresh(() => import('./pages/admin/ProposalPage')).then((m) => ({ default: m.ProposalPage })))
 const ProposalsPage = lazy(() => loadFresh(() => import('./pages/admin/ProposalsPage')).then((m) => ({ default: m.ProposalsPage })))
 const MyPrivacyPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyPrivacyPage')).then((m) => ({ default: m.MyPrivacyPage })))
+const ProfilePage = lazy(() => loadFresh(() => import('./pages/cabinet/ProfilePage')).then((m) => ({ default: m.ProfilePage })))
 const MyTokensPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyTokensPage')).then((m) => ({ default: m.MyTokensPage })))
 const MyVehiclesPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyVehiclesPage')).then((m) => ({ default: m.MyVehiclesPage })))
 const VehiclesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/VehiclesAdminPage')).then((m) => ({ default: m.VehiclesAdminPage })))
@@ -119,6 +120,7 @@ export default function App() {
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/:id" element={<ProjectPage />} />
           <Route path="projects/:id/manage" element={<ProjectManagePage />} />
+          <Route path="profile" element={<ProfilePage />} />
           <Route path="privacy" element={<MyPrivacyPage />} />
           <Route path="tokens" element={<MyTokensPage />} />
           <Route path="vehicles" element={<MyVehiclesPage />} />

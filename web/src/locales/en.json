@@ -3662,6 +3662,9 @@
       "entrance": "Entrance"
     },
     "profile": {
+      "rowHint": "My details, consents, API tokens",
+      "privacyHint": "Consents, download and erase your data",
+      "tokensHint": "Access for your smart home and other systems",
       "title": "Profile",
       "name": "Name",
       "phone": "Phone",
@@ -4342,7 +4345,6 @@
     "withdrawConfirm": "Withdraw the consent “{{purpose}}”?"
   },
   "myPrivacy": {
-    "tokensHint": "Your own system, a smart home for example, can read your cabinet’s data with a token.",
     "title": "My data and consents",
     "intro": "See what you agreed to, give or withdraw consent. Withdrawing does not affect what was done before it.",
     "noneAsked": "The community’s rules ask your consent for nothing.",

@@ -1,5 +1,5 @@
 import { Avatar, Box, Button, Container, Group, Loader, Menu, Stack, Text, UnstyledButton, useMantineColorScheme, type MantineColorScheme } from '@mantine/core'
-import { IconCheck, IconChevronDown, IconDeviceDesktop, IconHome2, IconLayoutDashboard, IconLogout, IconMoon, IconSun, IconUserCircle, type Icon } from '@tabler/icons-react'
+import { IconCheck, IconChevronDown, IconDeviceDesktop, IconHome2, IconId, IconLayoutDashboard, IconLogout, IconMoon, IconSun, IconUserCircle, type Icon } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -62,6 +62,9 @@ function AccountMenu({ me }: { me: Me }) {
         <Menu.Divider />
         <Menu.Item component={Link} to="/my" leftSection={<IconUserCircle size={16} />}>
           {t('home.cabinet')}
+        </Menu.Item>
+        <Menu.Item component={Link} to="/my/profile" leftSection={<IconId size={16} />}>
+          {t('cabinet.profile.title')}
         </Menu.Item>
         {can(me, 'staff') && (
           <Menu.Item component={Link} to="/admin" leftSection={<IconLayoutDashboard size={16} />}>

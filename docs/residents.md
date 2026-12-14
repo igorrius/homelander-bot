@@ -35,7 +35,7 @@ something for you:
 - **My home**: each of your premises with its house, number, floor (and how many floors its section
   has), areas and your residency
   status. Nobody else's.
-- **Profile**: your name, phone, Telegram and language. To change them, ask an admin.
+- **Profile**: a row with your name; it opens your Profile page (also in the account menu) with your name, phone, Telegram and language (to change them, ask an admin), **My data and consents** and **API tokens**.
 
 ### Install the app {#install}
 
@@ -167,7 +167,7 @@ the bot sends you their decision.
 
 ## My data and consents {#my-data}
 
-**My data and consents** (in the profile card) shows what the community keeps about you, for what,
+**My data and consents** (on your Profile page) shows what the community keeps about you, for what,
 and the consents you gave, with their texts. There you can:
 
 - give a consent the community asks for, or agree to a changed text;
@@ -178,7 +178,7 @@ and the consents you gave, with their texts. There you can:
 
 ## API tokens {#api-tokens}
 
-**API tokens** (at the bottom of **My data and consents**, linked from the profile card) let your own system, such as Home Assistant, read the house's
+**API tokens** (on your Profile page) let your own system, such as Home Assistant, read the house's
 data that you see in the cabinet and follow the events modules open to residents (the power state,
 say). A token cannot change anything.
 
