@@ -14,9 +14,16 @@ import (
 //   - it deletes only a role nobody holds.
 
 // InUse reports whether the role is in use (D2): someone holds it, whatever their status, an open invitation names
-// it, or a pending role.assign proposal gives it, since accepting either gives the role. Residents is in use while
-// anyone is a resident.
+// it, or a pending role.assign proposal gives it, since accepting either gives the role. Residents is always in use:
+// anyone may become a resident at any moment (an approved application, an invitation with premises).
 func (s *RoleService) InUse(ctx context.Context, id int64) (bool, error) {
+	r, err := s.R.Roles.Get(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if r.Key == RoleKeyResident {
+		return true, nil
+	}
 	n, err := s.R.Roles.CountHolders(ctx, id, false)
 	if err != nil || n > 0 {
 		return n > 0, err

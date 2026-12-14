@@ -181,7 +181,8 @@ func TestResidentsRoleHolders(t *testing.T) {
 	e := newEnv(t)
 	boss := e.mkUser("+380500002030", admin)
 	res := e.residents()
-	if in, err := e.roles.InUse(ctx, res.ID); err != nil || in {
+	// Always in use: anyone may become a resident at any moment, so an agent's widening is always a proposal.
+	if in, err := e.roles.InUse(ctx, res.ID); err != nil || !in {
 		t.Errorf("InUse with no resident = %v, %v", in, err)
 	}
 	e.mkResident("+380500002031", e.apt(e.house, 1))
@@ -220,6 +221,16 @@ func TestResidentsRoleHolders(t *testing.T) {
 }
 
 // Every resident's menu follows the role's permissions, and a person's follows their residencies.
+func TestCustomRoleMayShareResidentsStoredName(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	boss := e.mkUser("+380500002035", admin)
+	// The panel names system roles in the viewer's language, so their stored English names don't block a custom role.
+	if _, err := e.roles.Create(ctx, domain.RoleInput{Name: "residents"}, actor(boss)); err != nil {
+		t.Fatalf("Create named like Residents: %v", err)
+	}
+}
+
 func TestResidentsRoleMenus(t *testing.T) {
 	t.Parallel()
 	e, rt := moduleEnv(t)
@@ -302,7 +313,7 @@ func TestResidentsRolePrune(t *testing.T) {
 	}
 }
 
-// An agent narrows the Residents role at once; a widening while anyone lives here is a proposal.
+// An agent narrows the Residents role at once; a widening is always a proposal.
 func TestResidentsRoleAgent(t *testing.T) {
 	t.Parallel()
 	e, rt := moduleEnv(t)
@@ -310,12 +321,15 @@ func TestResidentsRoleAgent(t *testing.T) {
 	open, closeP := domain.ModulePermission("gate", "open"), domain.ModulePermission("gate", "close")
 	boss := e.mkUser("+380500002060", admin)
 	res := e.residents()
-	// Nobody lives here yet: widening needs no approval.
-	if need, err := e.roles.NeedsApproval(ctx, res.ID, domain.RoleInput{Permissions: []domain.Permission{open}}); err != nil || need {
+	// Even with nobody living here yet a widening needs approval: anyone may become a resident at any moment.
+	if need, err := e.roles.NeedsApproval(ctx, res.ID, domain.RoleInput{Permissions: []domain.Permission{open}}); err != nil || !need {
 		t.Errorf("NeedsApproval with no resident = %v, %v", need, err)
 	}
-	if _, err := e.roles.Update(ctx, res.ID, domain.RoleInput{Permissions: []domain.Permission{open}}, agent(boss)); err != nil {
-		t.Fatalf("agent widens an empty Residents role: %v", err)
+	if _, err := e.roles.Update(ctx, res.ID, domain.RoleInput{Permissions: []domain.Permission{open}}, agent(boss)); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("agent widens an empty Residents role = %v", err)
+	}
+	if _, err := e.roles.Update(ctx, res.ID, domain.RoleInput{Permissions: []domain.Permission{open}}, actor(boss)); err != nil {
+		t.Fatalf("admin widens Residents: %v", err)
 	}
 	e.mkResident("+380500002061", e.apt(e.house, 1))
 	in := domain.RoleInput{Permissions: []domain.Permission{open, closeP}}

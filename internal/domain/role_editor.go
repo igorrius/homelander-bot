@@ -169,14 +169,16 @@ func (s *RoleService) moduleCatalog(ctx context.Context) (modules, risk PermSet,
 	return modulePermSet(catalog), riskOf(catalog), nil
 }
 
-// nameFree refuses a name another role has, in any case (self is the role being renamed, 0 for a new one).
+// nameFree refuses a name another role has, in any case (self is the role being renamed, 0 for a new one). Residents'
+// stored name is skipped: the panel names it in the viewer's language, and a community may have had its own role of
+// that name before Residents came.
 func (s *RoleService) nameFree(ctx context.Context, name string, self int64) error {
 	roles, err := s.R.Roles.List(ctx)
 	if err != nil {
 		return err
 	}
 	for _, r := range roles {
-		if r.ID != self && strings.EqualFold(strings.TrimSpace(r.Name), name) {
+		if r.ID != self && r.Key != RoleKeyResident && strings.EqualFold(strings.TrimSpace(r.Name), name) {
 			return &ValidationError{Fields: map[string]string{"name": "taken"}}
 		}
 	}

@@ -58,4 +58,4 @@ hand. It keeps the decision above intact:
 - It holds only installed modules' ordinary permissions: no core permission and no risky one, so residency still
   gives no panel rights. A module update that drops a permission, or makes it risky, takes it from the role.
 - Its name and description are fixed and it can't be deleted; only its permissions change, under the usual rules
-  (an agent's widening while anyone lives here is a proposal).
+  (an agent's widening is always a proposal: anyone may become a resident at any moment).
