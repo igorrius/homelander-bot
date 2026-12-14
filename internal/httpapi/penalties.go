@@ -36,11 +36,13 @@ type penaltyPersonDTO struct {
 	UserID     *int64 `json:"userId"`
 }
 
-// penaltyPerson is a punished messenger account as the viewer may see it: its id and username are personal
-// contacts, "" without people.contacts (the name the messenger showed stays).
+// penaltyPerson is a punished messenger account as the viewer may see it. Penalties act on chat members by their
+// messenger id, often people who aren't registered, so the penalties area (every route of it needs penalties.manage)
+// keeps the id whole (spec §5.4, the exception); the username is a personal contact, "" without people.contacts.
+// The name the messenger showed stays.
 func (n *namer) penaltyPerson(messenger, externalID, name, username string, userID *int64) penaltyPersonDTO {
 	_, username = n.contacts("", username)
-	return penaltyPersonDTO{Messenger: messenger, ExternalID: n.externalID(externalID), Name: name, Username: username, UserID: userID}
+	return penaltyPersonDTO{Messenger: messenger, ExternalID: externalID, Name: name, Username: username, UserID: userID}
 }
 
 type penaltyChatDTO struct {

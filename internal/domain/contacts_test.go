@@ -150,11 +150,18 @@ func TestBotStaffNoticeMasked(t *testing.T) {
 	})
 
 	t.Run("application", func(t *testing.T) {
+		// Read by a reviewer without people.contacts: the notice goes to a label they carry.
 		r := newRegEnv(t)
-		reviewer := r.mkUser("+380500000041", admin)
+		reviewer := r.mkUser("+380500000041", holding(r.mkRole("reviewer", domain.PermApplicationsReview).Key))
 		r.link(reviewer, "2000041")
+		if reviewer.Can(domain.PermPeopleContacts) {
+			t.Fatal("the reviewer holds people.contacts")
+		}
+		l := domain.Label{Name: "reviewers", CreatedAt: r.clock.t, UpdatedAt: r.clock.t}
+		r.must(r.r.Labels.Create(ctx, &l))
+		r.must(r.r.Labels.SetLabelsOf(ctx, domain.LabelTarget{Type: domain.TargetUser, ID: reviewer.ID}, []int64{l.ID}))
 		r.must(r.r.Notifications.Save(ctx, domain.NotificationSettings{Routes: map[string]domain.NoticeRoute{
-			domain.NoticeApplications: {To: domain.NoticeToAdmins}}}))
+			domain.NoticeApplications: {To: domain.NoticeToLabels, LabelIDs: []int64{l.ID}}}}))
 		a := r.application("+380501234567")
 		a.FirstName, a.LastName = "Ivan", "Petrenko"
 		r.must(r.users.Apply(ctx, a, public))
@@ -167,6 +174,55 @@ func TestBotStaffNoticeMasked(t *testing.T) {
 		for _, it := range n {
 			if strings.Contains(it.Msg.Text, "501234567") || strings.Contains(it.Msg.Text, domain.MaskPhone(u.Phone)) {
 				t.Errorf("application notice carries a phone: %q", it.Msg.Text)
+			}
+		}
+	})
+
+	t.Run("module shadow tag", func(t *testing.T) {
+		// A module in shadow mode tells its shadow labels whom it would tag: the member's @username only to a person
+		// holding people.contacts, never to a chat or to a person without it.
+		e, rt, ch, tp := messagesEnv(t)
+		sts, err := e.r.Statuses.List(ctx, false)
+		e.must(err)
+		var owner int64 // the owner's template is short enough for a tag
+		for _, s := range sts {
+			if s.Code == "owner" {
+				owner = s.ID
+			}
+		}
+		member := e.mkUser("+380500000011", func(u *domain.User) { u.FirstName, u.LastName = "Olena", "Owner" })
+		e.link(member, "601")
+		e.must(e.r.Residencies.Create(ctx, &domain.Residency{UserID: member.ID, PremiseID: e.apt(e.house, 2), StatusID: owner}))
+		keeper := e.mkUser("+380500000041", holding(e.mkRole("keeper", domain.PermModulesManage).Key))
+		e.link(keeper, "2000041")
+		trusted := e.mkUser("+380500000042", holding(e.mkRole("trusted", domain.PermModulesManage, domain.PermPeopleContacts).Key))
+		e.link(trusted, "2000042")
+		l := domain.Label{Name: "shadow", CreatedAt: e.clock.t, UpdatedAt: e.clock.t}
+		e.must(e.r.Labels.Create(ctx, &l))
+		for _, tg := range []domain.LabelTarget{{Type: domain.TargetUser, ID: keeper.ID}, {Type: domain.TargetUser, ID: trusted.ID},
+			{Type: domain.TargetTopic, ID: tp.ID}} {
+			e.must(e.r.Labels.SetLabelsOf(ctx, tg, []int64{l.ID}))
+		}
+		m := manifest("tags", []string{"group.message"}, []string{"tags.*"}, nil)
+		m.Messages.Tag = true
+		install(t, rt, m, tagSource)
+		if _, err := rt.SetShadowLabels(ctx, "tags", []int64{l.ID}, domain.Actor{}); err != nil {
+			t.Fatal(err)
+		}
+		rt.OnGroupEvent(ctx, domain.GroupEvent{Messenger: "telegram", ChatID: ch.ExternalID, MessageID: "41", Kind: "text", Text: "hi",
+			FromExternalID: "601", FromName: "TG 601", FromUsername: "leaky_user", At: e.clock.t})
+		drain(t, rt)
+		texts := map[string]string{}
+		for _, it := range outbox(t, e, domain.ModuleOrigin("tags")) {
+			texts[it.To.ChatID] = it.Msg.Text
+		}
+		if len(texts) != 3 {
+			t.Fatalf("shadow messages = %v; r = %s\nlog:\n%s", texts, kv(t, e, "tags", "r"), logs(t, rt, "tags"))
+		}
+		for to, text := range texts {
+			wantUsername := to == "2000042"
+			if !strings.Contains(text, "Olena Owner") || strings.Contains(text, "leaky_user") != wantUsername {
+				t.Errorf("shadow message to %s (username wanted: %v) = %q", to, wantUsername, text)
 			}
 		}
 	})

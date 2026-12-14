@@ -244,24 +244,27 @@ func (n *namer) toAdminUser(u domain.User, rs []domain.Residency, hasTelegram bo
 	return d
 }
 
-// contactKeys are the audit detail keys that hold a person's messenger account (username or id): emptied for a
-// viewer without people.contacts. Phones are found by their form, whatever the key.
-var contactKeys = map[string]bool{"username": true, "externalId": true, "external_id": true, "externalUserId": true,
-	"addedBy": true, "fromExternalId": true}
+// contactKeys are the audit detail keys the system writes with a person's messenger account in them, emptied for a
+// viewer without people.contacts whatever the value's type (an id may be stored as a number):
+//   - addedBy: who added the bot to a chat (chat.added, chat.auto_left), their messenger id;
+//   - by_external_id: the chat admin who lifted a penalty by hand in the messenger (penalty.lifted_in_telegram).
+//
+// No audit entry stores a username. Phones are found by their form, whatever the key (owner and representative
+// names, custom field values).
+var contactKeys = map[string]bool{"addedBy": true, "by_external_id": true}
 
 // details returns audit details as the viewer may see them: without people.contacts, every phone in them (at any
-// depth) masked and every messenger username or id emptied. The entry itself is not changed.
+// depth) masked and every messenger account emptied. The entry itself is not changed.
 func (n *namer) details(d map[string]any) map[string]any {
 	if d == nil || n.viewer.Can(domain.PermPeopleContacts) {
 		return d
 	}
 	out := make(map[string]any, len(d))
 	for k, v := range d {
-		if s, ok := v.(string); ok && contactKeys[k] {
-			if s != "" {
-				v = ""
-			}
-		} else {
+		switch {
+		case contactKeys[k] && v != nil && v != "":
+			v = ""
+		case !contactKeys[k]:
 			v = n.detail(v)
 		}
 		out[k] = v

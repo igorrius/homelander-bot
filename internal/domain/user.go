@@ -75,9 +75,12 @@ type Channel struct {
 
 // UserFilter narrows a user listing.
 type UserFilter struct {
-	Query   string
-	HouseID *int64
-	Status  *UserStatus
+	Query string
+	// NoContacts: the query matches no personal contact (the phone, a custom phone field), for a viewer without
+	// people.contacts (spec §5.4); names, premise numbers and other searchable fields still match.
+	NoContacts bool
+	HouseID    *int64
+	Status     *UserStatus
 	// RoleKey keeps the holders of the role with this key.
 	RoleKey string
 	// HasRole keeps the holders of any role.

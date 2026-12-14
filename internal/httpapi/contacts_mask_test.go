@@ -2,7 +2,9 @@ package httpapi_test
 
 import (
 	"fmt"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -57,10 +59,14 @@ func seedLeaks(t *testing.T, e *apiEnv) leakFixtures {
 	f.applicant = e.mkUser(leakyPhone2, func(u *domain.User) { u.FirstName, u.Status = "Leaky", domain.StatusPendingApproval })
 	must(e.r.Residencies.Create(ctx, &domain.Residency{UserID: f.applicant.ID, PremiseID: e.apt(e.house, 3), StatusID: e.owner.ID}))
 
-	// Audit: the person acted, was acted on, and their phone, username and messenger id sit in the details.
+	// Audit: the person acted and was acted on; the details carry their messenger id under the keys the system writes
+	// it with (chat.added's addedBy, here a number; penalty.lifted_in_telegram's by_external_id) and their phones
+	// where names and field values hold them, nested too. The real producers' entries are seeded below.
+	ext, err := strconv.ParseInt(leakyExternal, 10, 64)
+	must(err)
 	must(e.r.Audit.Add(ctx, domain.AuditEntry{At: e.now, ActorUserID: &f.person.ID, Action: domain.ActUserUpdated,
-		Target: domain.UserTarget(f.person.ID), Details: map[string]any{"phone": leakyPhone, "username": leakyUsername,
-			"externalId": leakyExternal, "addedBy": leakyExternal, "ownerName": leakyPhone2,
+		Target: domain.UserTarget(f.person.ID), Details: map[string]any{"addedBy": ext, "by_external_id": leakyExternal,
+			"ownerName": leakyPhone2, "repName": leakyPhone,
 			"nested": map[string]any{"before": leakyPhone, "list": []any{leakyPhone2}}}}))
 
 	// Chats: a group the person added the bot to, with a join request of theirs.
@@ -189,6 +195,19 @@ func seedLeaks(t *testing.T, e *apiEnv) leakFixtures {
 	must(e.r.Questionnaires.SaveResponse(ctx, &domain.QResponse{QuestionnaireID: q.ID, Unit: domain.PollUnit{UserID: f.person.ID},
 		Answers: map[string]domain.QAnswer{"q1": {Text: leakyPhone}}, State: domain.QRSubmitted, By: &f.person.ID, Via: "cabinet",
 		CreatedAt: e.now, UpdatedAt: e.now, SubmittedAt: &now}))
+
+	// A mute lifted by hand in Telegram by the person (as a chat admin): PenaltyService.MemberChanged audits their
+	// messenger id as by_external_id. Last, so the entry is on the audit log's first page.
+	mute, err := e.api.Penalties.Issue(ctx, domain.IssueRequest{Kind: domain.PenaltyMute, Messenger: "telegram", ExternalUserID: leakyExternal,
+		ChatIDs: []int64{yard.ID}, Via: domain.ViaPanel}, act)
+	must(err)
+	must(e.api.Penalties.MemberChanged(ctx, "telegram", yard.ExternalID, leakyExternal, leakyExternal,
+		domain.Permissions{Messages: true, Media: true, Other: true, Previews: true, Polls: true}, false))
+	if d, err := e.api.Penalties.Detail(ctx, mute.ID); err != nil || !slices.ContainsFunc(d.Audit, func(a domain.AuditEntry) bool {
+		return a.Action == domain.ActPenaltyLiftedInTelegram && a.Details["by_external_id"] == leakyExternal
+	}) {
+		t.Fatalf("the lifted mute's audit = %+v, %v", d.Audit, err)
+	}
 	return f
 }
 
@@ -213,6 +232,9 @@ func (f leakFixtures) leakPath(pattern string) string {
 			main = b.id
 		}
 	}
+	if path == "/api/v1/admin/property/owners/{id}/suggestions" {
+		main = id(f.phoneOwner) // named by a phone: the people suggested have that phone
+	}
 	// Exports as CSV (text to search), reports as SVG.
 	format := "svg"
 	if strings.Contains(path, "/export/") {
@@ -231,15 +253,24 @@ func (f leakFixtures) leakPath(pattern string) string {
 	return pathParam.ReplaceAllString(path, "1")
 }
 
-// leaks returns the needles found in body.
-func leaks(body string) []string {
+// leaks returns the needles found in the body of a route. The penalties area keeps the messenger id (spec §5.4,
+// the exception; every route of it needs penalties.manage): there the id is no leak, the username still is.
+func leaks(pattern, body string) []string {
 	var out []string
 	for _, n := range leakNeedles {
+		if n == leakyExternal && penaltiesRoute(pattern) {
+			continue
+		}
 		if strings.Contains(body, n) {
 			out = append(out, n)
 		}
 	}
 	return out
+}
+
+// penaltiesRoute: the route is of the penalties area.
+func penaltiesRoute(pattern string) bool {
+	return strings.Contains(pattern, "/api/v1/admin/penalties") || strings.HasSuffix(pattern, "/users/{id}/penalties")
 }
 
 // walkGETs signs in (people and roles numbered by walk), for each admin GET route, a holder of the route's permission (a feed publisher for staff
@@ -274,7 +305,7 @@ func walkGETs(t *testing.T, e *apiEnv, f leakFixtures, walk int, extra ...domain
 		if r.Code == 401 || denied(r) {
 			t.Fatalf("%s (%s) = %d %s", pattern, path, r.Code, r.Body)
 		}
-		if found := leaks(r.Body.String()); len(found) > 0 {
+		if found := leaks(pattern, r.Body.String()); len(found) > 0 {
 			shown[pattern] = found
 		}
 	}
@@ -287,6 +318,21 @@ func walkGETs(t *testing.T, e *apiEnv, f leakFixtures, walk int, extra ...domain
 func TestNoPhoneLeaksWithoutContacts(t *testing.T) {
 	e := routeEnv(t)
 	f := seedLeaks(t, e)
+
+	// The audit log as a whole (before the walks' sign-ins fill its first page): the real producers' entries (chat.added's addedBy, penalty.lifted_in_telegram's
+	// by_external_id) carry the person's messenger id, which an audit.view holder without people.contacts never sees.
+	_, auditor := e.holder("+380500000201", e.withRole("auditor", domain.PermAuditView))
+	_, trusted := e.holder("+380500000202", e.withRole("auditor.contacts", domain.PermAuditView, domain.PermPeopleContacts))
+	full := e.do("GET", "/api/v1/admin/audit?pageSize=100", nil, trusted, "").Body.String()
+	for _, key := range []string{`"addedBy":"` + leakyExternal + `"`, `"by_external_id":"` + leakyExternal + `"`} {
+		if !strings.Contains(full, key) {
+			t.Errorf("the audit log lacks %s to a holder of people.contacts (fixture missing?)", key)
+		}
+	}
+	if r := e.do("GET", "/api/v1/admin/audit?pageSize=100", nil, auditor, ""); r.Code != 200 || len(leaks("", r.Body.String())) > 0 ||
+		!strings.Contains(r.Body.String(), `"by_external_id":""`) || !strings.Contains(r.Body.String(), `"addedBy":""`) {
+		t.Errorf("audit log without people.contacts = %d %s", r.Code, r.Body)
+	}
 
 	shown, skipped := walkGETs(t, e, f, 1)
 	for pattern, found := range shown {
@@ -306,6 +352,10 @@ func TestNoPhoneLeaksWithoutContacts(t *testing.T) {
 		if _, ok := withContacts[pattern]; !ok {
 			t.Errorf("%s: the fixtures show no contact to a holder of people.contacts (fixture missing?)", pattern)
 		}
+	}
+
+	if len(leakyRoutes) != 28 {
+		t.Errorf("leaky routes = %d, want 28", len(leakyRoutes))
 	}
 
 	// The Administrator sees the person's card unchanged.
@@ -342,6 +392,7 @@ var leakyRoutes = []string{
 	"GET /api/v1/admin/projects/{id}/expenses/{eid}",
 	"GET /api/v1/admin/property/owners",
 	"GET /api/v1/admin/property/owners/{id}",
+	"GET /api/v1/admin/property/owners/{id}/suggestions",
 	"GET /api/v1/admin/property/queue",
 	"GET /api/v1/admin/questionnaires/{id}/export/{format}",
 	"GET /api/v1/admin/questionnaires/{id}/results",
@@ -375,5 +426,82 @@ func TestMaskedOwnerNameKept(t *testing.T) {
 	}
 	if o, _, _, _ := e.api.Property.OwnerCard(ctx, f.phoneOwner); o.Name != "Olena Koval" {
 		t.Errorf("renamed owner = %+v", o)
+	}
+}
+
+// TestPenaltiesKeepMessengerID (spec §5.4, the exception): penalties act on chat members by their messenger id, so a
+// holder of penalties.manage alone sees it on the penalties list, a penalty, a person's page and the search hits; the
+// username stays hidden. Issued from such a hit (no username sent), the penalty still keeps the account's username.
+func TestPenaltiesKeepMessengerID(t *testing.T) {
+	e := routeEnv(t)
+	f := seedLeaks(t, e)
+	if err := e.r.Penalties.SeeMember(ctx, domain.SeenMember{ChatID: 1, Messenger: "telegram", ExternalUserID: leakyExternal,
+		Name: "Seen Leaky", Username: leakyUsername, LastSeenAt: e.now}); err != nil {
+		t.Fatal(err)
+	}
+	_, tok := e.holder("+380500000301", e.withRole("moderator", domain.PermPenaltiesManage))
+	for _, path := range []string{
+		"/api/v1/admin/penalties",
+		"/api/v1/admin/penalties/" + itoa(f.penalty),
+		"/api/v1/admin/penalties/people/telegram/" + leakyExternal,
+		"/api/v1/admin/users/" + itoa(f.person.ID) + "/penalties",
+		"/api/v1/admin/penalties/appeals",
+		"/api/v1/admin/penalties/people?q=" + url.QueryEscape("Seen Leaky"),
+	} {
+		r := e.do("GET", path, nil, tok, "")
+		body := r.Body.String()
+		if r.Code != 200 || !strings.Contains(body, `"externalId":"`+leakyExternal+`"`) || strings.Contains(body, leakyUsername) {
+			t.Errorf("%s = %d %s", path, r.Code, body)
+		}
+	}
+
+	// Issued from the search hit: the hit has no username, the stored penalty has the account's.
+	r := e.do("POST", "/api/v1/admin/penalties", map[string]any{"kind": "warning", "messenger": "telegram", "externalId": leakyExternal,
+		"name": "Seen Leaky", "username": "", "chatIds": []int64{1}}, tok, "")
+	if r.Code != 201 || !strings.Contains(r.Body.String(), `"externalId":"`+leakyExternal+`"`) || strings.Contains(r.Body.String(), leakyUsername) {
+		t.Fatalf("issue = %d %s", r.Code, r.Body)
+	}
+	d, err := e.api.Penalties.Detail(ctx, int64(r.json()["id"].(float64)))
+	if err != nil || d.UsernameSnapshot != leakyUsername {
+		t.Errorf("stored username = %q, %v; want %q", d.UsernameSnapshot, err, leakyUsername)
+	}
+}
+
+// TestPeopleSearchByPhoneNeedsContacts (R17): the people list and the penalties' people search find a person by
+// their phone only for a viewer with people.contacts, so a search cannot tell whose a number is; by name, anyone.
+func TestPeopleSearchByPhoneNeedsContacts(t *testing.T) {
+	e := routeEnv(t)
+	f := seedLeaks(t, e)
+	_, viewer := e.holder("+380500000401", e.withRole("viewer", domain.PermPeopleView, domain.PermPenaltiesManage))
+	_, trusted := e.holder("+380500000402", e.withRole("trusted", domain.PermPeopleView, domain.PermPenaltiesManage, domain.PermPeopleContacts))
+	ids := func(tok, path string) []int64 {
+		t.Helper()
+		r := e.do("GET", path, nil, tok, "")
+		if r.Code != 200 {
+			t.Fatalf("%s = %d %s", path, r.Code, r.Body)
+		}
+		var out []int64
+		for _, it := range r.json()["items"].([]any) {
+			if id, ok := it.(map[string]any)["id"].(float64); ok {
+				out = append(out, int64(id))
+			} else if id, ok := it.(map[string]any)["userId"].(float64); ok {
+				out = append(out, int64(id))
+			}
+		}
+		return out
+	}
+	for _, path := range []string{"/api/v1/admin/users?q=501234567", "/api/v1/admin/penalties/people?q=501234567"} {
+		if got := ids(trusted, path); !slices.Contains(got, f.person.ID) {
+			t.Errorf("%s with people.contacts = %v, want the person %d", path, got, f.person.ID)
+		}
+		if got := ids(viewer, path); len(got) != 0 {
+			t.Errorf("%s without people.contacts = %v, want nothing", path, got)
+		}
+	}
+	// By name: the applicant "Leaky", for both.
+	for _, tok := range []string{viewer, trusted} {
+		if got := ids(tok, "/api/v1/admin/users?q=leaky"); !slices.Contains(got, f.applicant.ID) {
+			t.Errorf("by name = %v, want the applicant %d", got, f.applicant.ID)
+		}
 	}
 }

@@ -156,6 +156,12 @@ func likeEscape(s string) string {
 func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, int, error) {
 	where := []string{"1 = 1"}
 	var args []any
+	// search_text is the name and the phone's digits (searchText); without contacts only the name part counts, and a
+	// custom phone field is not searched.
+	text, fieldUsers := `search_text`, ownerFieldUsers
+	if f.NoContacts {
+		text, fieldUsers = `rtrim(search_text, '0123456789 ')`, ownerFieldUsers+` AND f.type <> 'phone'`
+	}
 	for _, raw := range strings.Fields(f.Query) {
 		tok := strings.ToLower(raw)
 		// A word also matches the whole number of a premise the user lives in
@@ -168,8 +174,8 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 		}
 		// ...and a searchable custom field of an ownership record of theirs (#382).
 		args = append(args, "%"+likeEscape(normSearch(raw))+"%")
-		where = append(where, `(search_text LIKE ? ESCAPE '\' OR id IN (SELECT r.user_id FROM residencies r
-			JOIN premises p ON p.id = r.premise_id WHERE p.number IN (?, ?, ?)`+inHouse+`) OR id IN (`+ownerFieldUsers+`))`)
+		where = append(where, `(`+text+` LIKE ? ESCAPE '\' OR id IN (SELECT r.user_id FROM residencies r
+			JOIN premises p ON p.id = r.premise_id WHERE p.number IN (?, ?, ?)`+inHouse+`) OR id IN (`+fieldUsers+`))`)
 	}
 	if f.HouseID != nil {
 		where = append(where, `id IN (SELECT r.user_id FROM residencies r JOIN premises p ON p.id = r.premise_id WHERE p.house_id = ?)`)

@@ -212,6 +212,11 @@ func (s *PenaltyService) Issue(ctx context.Context, req IssueRequest, a Actor) (
 		if err != nil {
 			return err
 		}
+		if req.Via == ViaPanel {
+			if req.Username, err = s.storedUsername(ctx, req.Messenger, req.ExternalUserID, req.Username); err != nil {
+				return err
+			}
+		}
 		now := s.Now()
 		p = Penalty{Kind: req.Kind, Messenger: req.Messenger, ExternalUserID: req.ExternalUserID, NameSnapshot: req.Name,
 			UsernameSnapshot: req.Username, StartsAt: now, Note: req.Note, Evidence: req.Evidence, IssuedBy: &issuer.ID,
@@ -514,4 +519,27 @@ func (s *PenaltyService) Recent(ctx context.Context, messenger, externalUserID s
 		}
 	}
 	return warnings, mutes, nil
+}
+
+// storedUsername is the messenger username the system knows for an account: its linked channel's, else the one it
+// was last seen with in a chat; given when neither has one. The panel's search hits carry no username to staff
+// without people.contacts (spec §5.4), so the penalty's snapshot does not rely on what the panel sent.
+func (s *PenaltyService) storedUsername(ctx context.Context, messenger, externalUserID, given string) (string, error) {
+	ch, err := s.R.Channels.GetByExternal(ctx, messenger, externalUserID)
+	switch {
+	case err == nil && ch.Username != "":
+		return ch.Username, nil
+	case err != nil && !errors.Is(err, ErrNotFound):
+		return "", err
+	}
+	seen, err := s.R.Penalties.SeenMembers(ctx, messenger, externalUserID)
+	if err != nil {
+		return "", err
+	}
+	for _, m := range seen { // most recent first
+		if m.Username != "" {
+			return m.Username, nil
+		}
+	}
+	return given, nil
 }

@@ -149,7 +149,8 @@ func (h handlerCtx) changePenaltyEnd(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlerCtx) searchPenaltyPeople(w http.ResponseWriter, r *http.Request) {
-	hits, err := h.api.Penalties.SearchPeople(r.Context(), r.URL.Query().Get("q"), 20)
+	viewer, _ := CurrentUser(r)
+	hits, err := h.api.Penalties.SearchPeople(r.Context(), r.URL.Query().Get("q"), 20, viewer)
 	if err != nil {
 		h.fail(w, err)
 		return

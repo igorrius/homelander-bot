@@ -292,7 +292,10 @@ func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	// role keeps the holders of the role with that key, staff=true the holders of any role, resident=true|false the
 	// residents or everyone else.
-	f := domain.UserFilter{Query: q.Get("q"), RoleKey: q.Get("role"), Resident: queryBool(r, "resident", v)}
+	viewer, _ := CurrentUser(r)
+	// Without people.contacts the search matches no phone: a hit would tell whose number it is (spec §5.4).
+	f := domain.UserFilter{Query: q.Get("q"), NoContacts: !viewer.Can(domain.PermPeopleContacts), RoleKey: q.Get("role"),
+		Resident: queryBool(r, "resident", v)}
 	switch q.Get("staff") {
 	case "":
 	case "true":
