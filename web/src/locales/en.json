@@ -2419,7 +2419,12 @@
         "assignRole": "Role to give: {{name}}",
         "phone": "Phone",
         "nobody": "Nobody has this phone. Reject the proposal; to bring a new person in, send an invitation.",
-        "holders": "People who hold it: {{count}}"
+        "holders": "People who hold it: {{count}}",
+        "description": "Description: {{text}}",
+        "descriptionNew": "New description: {{text}}",
+        "descriptionRemoved": "The description is removed",
+        "invitations": "Open invitations: {{count}}",
+        "disabled": "This person is disabled, and a disabled person can't get a role. Reject the proposal, or enable the person on their card first."
       },
       "moduleRemove": "The module stops at once, and its settings, log and versions are deleted.",
       "moduleRemoveNoData": "It has no data of its own.",

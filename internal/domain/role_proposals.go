@@ -51,15 +51,17 @@ type RoleAssignPayload struct {
 // RoleSavePreview is what saving a role would do: its names before and after, the permissions added and removed (the
 // risky ones among the added), and who it reaches.
 type RoleSavePreview struct {
-	RoleID      int64        `json:"roleId"`
-	Name        string       `json:"name"`
-	OldName     string       `json:"oldName"`
-	Description string       `json:"description"`
-	Added       []Permission `json:"added"`
-	Removed     []Permission `json:"removed"`
-	Risky       []Permission `json:"risky"`
-	Holders     int          `json:"holders"`
-	Invitations int          `json:"invitations"`
+	RoleID      int64  `json:"roleId"`
+	Name        string `json:"name"`
+	OldName     string `json:"oldName"`
+	Description string `json:"description"`
+	// OldDescription is the stored one, so the panel shows a changed description.
+	OldDescription string       `json:"oldDescription"`
+	Added          []Permission `json:"added"`
+	Removed        []Permission `json:"removed"`
+	Risky          []Permission `json:"risky"`
+	Holders        int          `json:"holders"`
+	Invitations    int          `json:"invitations"`
 }
 
 // RoleDeletePreview is what deleting a role would do: take it from its holders (any status) and revoke the open
@@ -160,7 +162,8 @@ func (s *RoleService) checkSave(ctx context.Context, in RoleSavePayload) (RoleSa
 	}
 	perms := keepHidden(r.Permissions, clean.Permissions, modules)
 	p := RoleSavePreview{RoleID: r.ID, Name: clean.Name, OldName: r.Name, Description: clean.Description,
-		Added: []Permission{}, Removed: []Permission{}, Risky: []Permission{}}
+		OldDescription: r.Description,
+		Added:          []Permission{}, Removed: []Permission{}, Risky: []Permission{}}
 	for _, k := range perms {
 		if !slices.Contains(r.Permissions, k) {
 			p.Added = append(p.Added, k)

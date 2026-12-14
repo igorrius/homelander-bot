@@ -133,6 +133,8 @@ export interface RoleSavePreview {
   name: string
   oldName: string
   description: string
+  /** The stored description (missing in a preview made before it was added). */
+  oldDescription?: string
   added: string[]
   removed: string[]
   /** The sensitive ones among the added. */

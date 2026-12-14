@@ -309,6 +309,7 @@ function RoleSave({ p }: { p: Proposal }) {
           ? t('admin.proposals.role.rename', { from: v.oldName, to: v.name })
           : t('admin.proposals.role.name', { name: v.name })}
       </Text>
+      <RoleDescription v={v} />
       <PermissionList keys={v.added ?? []} testId="role-added" label={t('admin.proposals.role.adds')} />
       <PermissionList keys={v.removed ?? []} testId="role-removed" label={t('admin.proposals.role.removes')} color="red" />
       {(v.risky ?? []).length > 0 && (
@@ -317,8 +318,21 @@ function RoleSave({ p }: { p: Proposal }) {
         </Alert>
       )}
       <Text size="sm">{t('admin.proposals.role.holders', { count: v.holders })}</Text>
+      {v.invitations > 0 && <Text size="sm">{t('admin.proposals.role.invitations', { count: v.invitations })}</Text>}
     </Stack>
   )
+}
+
+/** The description a role.save leaves: new, kept or removed. */
+function RoleDescription({ v }: { v: RoleSavePreview }) {
+  const { t } = useTranslation()
+  const old = v.oldDescription ?? ''
+  if (v.description !== old) {
+    return v.description
+      ? <Text size="sm">{t('admin.proposals.role.descriptionNew', { text: v.description })}</Text>
+      : <Text size="sm">{t('admin.proposals.role.descriptionRemoved')}</Text>
+  }
+  return v.description ? <Text size="sm" c="dimmed">{t('admin.proposals.role.description', { text: v.description })}</Text> : null
 }
 
 /** What deleting a role would take away. */
@@ -335,7 +349,7 @@ function RoleDelete({ p }: { p: Proposal }) {
   )
 }
 
-/** Who a role would go to: the person found by the phone, or a note that nobody has it. */
+/** Who a role would go to: the person found by the phone (a disabled one can't get it), or a note that nobody has it. */
 function RoleAssign({ p }: { p: Proposal }) {
   const { t } = useTranslation()
   const name = usePermissionName()
@@ -353,6 +367,7 @@ function RoleAssign({ p }: { p: Proposal }) {
             <Badge variant="light" color="gray">{t(`userStatus.${v.person.status}`, { defaultValue: v.person.status })}</Badge>
           </Group>
           {v.person.premises.length > 0 && <Text size="sm">{v.person.premises.map((x) => premiseLabel(t, x)).join(', ')}</Text>}
+          {v.person.status === 'disabled' && <Alert color="yellow" variant="light">{t('admin.proposals.role.disabled')}</Alert>}
         </Stack>
       ) : (
         <Alert color="yellow" variant="light">{t('admin.proposals.role.nobody')}</Alert>
@@ -370,7 +385,9 @@ function Decide({ p }: { p: Proposal }) {
   const changed = apply.error?.code === 'proposal_changed'
   // A role.assign whose phone belongs to nobody (any more) answers proposal_pending.
   const nobody = p.kind === 'role.assign' && apply.error?.code === 'proposal_pending'
-  const noPerson = p.kind === 'role.assign' && !(p.preview as RoleAssignPreview | null)?.person
+  // Nobody to give the role to: no person has the phone, or the person is disabled (Apply would be refused).
+  const assignTo = p.kind === 'role.assign' ? (p.preview as RoleAssignPreview | null)?.person : undefined
+  const noPerson = p.kind === 'role.assign' && (!assignTo || assignTo.status === 'disabled')
   return (
     <Stack gap="sm">
       {changed ? (

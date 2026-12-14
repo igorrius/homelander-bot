@@ -376,3 +376,22 @@ func TestRoleDeleteProposal(t *testing.T) {
 		}
 	}
 }
+
+// TestRoleSavePreviewDescription: a role.save preview carries the stored description next to the new one, so the
+// panel shows the applier what text they approve.
+func TestRoleSavePreviewDescription(t *testing.T) {
+	t.Parallel()
+	p := newRoleProposalEnv(t)
+	r, err := p.roles.Create(ctx, domain.RoleInput{Name: "Desk", Description: "Answers questions",
+		Permissions: []domain.Permission{domain.PermFeedPublish}}, actor(p.other))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sv := p.mustPropose(p.save(domain.RoleSavePayload{RoleID: r.ID, Name: "Desk", Description: "Writes the news",
+		Permissions: []domain.Permission{domain.PermFeedPublish}}))
+	var prev domain.RoleSavePreview
+	if err := json.Unmarshal(sv.Preview, &prev); err != nil || prev.Description != "Writes the news" ||
+		prev.OldDescription != "Answers questions" {
+		t.Errorf("save preview = %s, %v", sv.Preview, err)
+	}
+}
