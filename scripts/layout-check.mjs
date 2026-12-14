@@ -271,7 +271,8 @@ async function shotsFor(demo, lang) {
         await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
         await page.getByTestId('report-post').click()
         await page.getByTestId('report-post-labels').click()
-        await page.getByRole('option').first().click()
+        // The demo's "residents" label carries the news topic; the role labels (Administrator, …) reach only people.
+        await page.getByRole('option', { name: 'residents', exact: true }).click()
         await page.getByTestId('report-post-places').waitFor({ timeout: 10000 })
         await page.getByRole('dialog').locator('h2').click() // closes the label list, not the dialog
         await page.waitForTimeout(400)
