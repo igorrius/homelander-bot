@@ -611,7 +611,7 @@ func (b *Bot) SetChatMenu(ctx context.Context, chatID string, u domain.User) err
 	cmds = append(cmds, b.menuCommandsFor(ctx, lang, u)...)
 	if _, err := b.api.SetMyCommands(cmds, &gotgbot.SetMyCommandsOpts{Scope: gotgbot.BotCommandScopeChat{ChatId: id},
 		RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
-		return classify(err)
+		return classifyMenu(err)
 	}
 	return nil
 }
@@ -625,7 +625,19 @@ func (b *Bot) DeleteChatMenu(_ context.Context, chatID string) error {
 	}
 	if _, err := b.api.DeleteMyCommands(&gotgbot.DeleteMyCommandsOpts{Scope: gotgbot.BotCommandScopeChat{ChatId: id},
 		RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
-		return classify(err)
+		return classifyMenu(err)
 	}
 	return nil
+}
+
+// classifyMenu is classify for the idempotent menu calls. The long wait classify gives a timeout (so a message is
+// not posted twice) is dropped: setting a menu twice does no harm, and the menu worker would take that wait for
+// Telegram asking everyone to pause. Only a real 429 keeps its RetryAfter.
+func classifyMenu(err error) *domain.SendError {
+	se := classify(err)
+	var te *gotgbot.TelegramError
+	if se.Kind == domain.SendRetry && (!errors.As(err, &te) || te.Code != 429) {
+		se.RetryAfter = 0
+	}
+	return se
 }

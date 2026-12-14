@@ -66,9 +66,10 @@ func (r Menus) Done(ctx context.Context, j domain.MenuJob) error {
 	return mapErr(err)
 }
 
-// Later puts the menu off until notBefore and counts a failure.
-func (r Menus) Later(ctx context.Context, userID int64, notBefore time.Time) error {
-	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE bot_menu_queue SET not_before = ?, attempts = attempts + 1 WHERE user_id = ?`,
-		fmtTime(notBefore), userID)
+// Later puts the job's menu off until notBefore and counts a failure, unless it was queued again since.
+func (r Menus) Later(ctx context.Context, j domain.MenuJob, notBefore time.Time) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE bot_menu_queue SET not_before = ?, attempts = attempts + 1
+		WHERE user_id = ? AND not_before = ? AND attempts = ?`,
+		fmtTime(notBefore), j.UserID, fmtTime(j.NotBefore), j.Attempts)
 	return mapErr(err)
 }

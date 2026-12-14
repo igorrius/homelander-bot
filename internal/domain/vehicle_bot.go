@@ -105,7 +105,7 @@ func (s *VehicleService) OnCommand(ctx context.Context, messenger, fromExternalI
 // InMenuFor says whether /car is in the person's menu: while the module is on, for a resident or a holder of
 // vehicles.manage.
 func (s *VehicleService) InMenuFor(ctx context.Context, u User) bool {
-	if !u.Resident() && !u.Can(PermVehiclesManage) {
+	if !canCall(u) {
 		return false
 	}
 	on, err := s.Modules.Enabled(ctx, VehiclesCode)

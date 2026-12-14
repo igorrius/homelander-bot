@@ -55,8 +55,8 @@ type MenuQueueRepo interface {
 	Due(ctx context.Context, now time.Time, limit int) ([]MenuJob, error)
 	// Done takes a menu off the queue, unless it was queued again since Due returned it.
 	Done(ctx context.Context, job MenuJob) error
-	// Later puts a menu off until notBefore and counts a failure.
-	Later(ctx context.Context, userID int64, notBefore time.Time) error
+	// Later puts a menu off until notBefore and counts a failure, unless it was queued again since Due returned it.
+	Later(ctx context.Context, job MenuJob, notBefore time.Time) error
 }
 
 // queueMenus queues the menus of users whose rights may have changed. Call it inside the change's transaction, and
@@ -185,5 +185,5 @@ func (w *MenuWorker) settle(ctx context.Context, j MenuJob, failed error, now ti
 		w.log().Warn("bot menu dropped", "user", j.UserID, "attempts", j.Attempts+1, "err", failed)
 		return stop, w.R.Menus.Done(ctx, j)
 	}
-	return stop, w.R.Menus.Later(ctx, j.UserID, now.Add(max(se.RetryAfter, menuRetryMin)))
+	return stop, w.R.Menus.Later(ctx, j, now.Add(max(se.RetryAfter, menuRetryMin)))
 }

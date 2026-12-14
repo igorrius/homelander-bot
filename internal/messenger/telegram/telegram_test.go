@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -71,6 +72,7 @@ type fakeAPI struct {
 	mediaEdits     []mediaEdit
 	tags           []tagCall
 	tagErr         error
+	menuErr        error // fails SetMyCommands and DeleteMyCommands
 }
 
 type tagCall struct {
@@ -169,6 +171,9 @@ func (f *fakeAPI) SetMyCommands(c []gotgbot.BotCommand, o *gotgbot.SetMyCommands
 	if f.commands == nil {
 		f.commands = map[string][]gotgbot.BotCommand{}
 	}
+	if f.menuErr != nil {
+		return false, f.menuErr
+	}
 	f.commands[scopeName(o.Scope)+"/"+o.LanguageCode] = c
 	return true, nil
 }
@@ -176,6 +181,9 @@ func (f *fakeAPI) SetMyCommands(c []gotgbot.BotCommand, o *gotgbot.SetMyCommands
 func (f *fakeAPI) DeleteMyCommands(o *gotgbot.DeleteMyCommandsOpts) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.menuErr != nil {
+		return false, f.menuErr
+	}
 	f.deleted2 = append(f.deleted2, scopeName(o.Scope)+"/"+o.LanguageCode)
 	return true, nil
 }
@@ -809,5 +817,32 @@ func TestContactInvitationAccepted(t *testing.T) {
 	kb, ok := msgs[0].opts.ReplyMarkup.(gotgbot.InlineKeyboardMarkup)
 	if !ok || kb.InlineKeyboard[0][0].Url != r.act.cabinetURL || kb.InlineKeyboard[0][0].Text != r.tr.T("en", "bot.cabinet.button", nil, nil) {
 		t.Errorf("markup = %#v", msgs[0].opts.ReplyMarkup)
+	}
+}
+
+// TestChatMenuErrors: setting or deleting a menu is idempotent, so a timeout is retried at the worker's own pace
+// (no RetryAfter, which would pause every menu); only a real 429 keeps its wait.
+func TestChatMenuErrors(t *testing.T) {
+	r := newRig(t)
+	u := domain.User{ID: 7, Status: domain.StatusActive, HasResidency: true, Locale: "en"}
+	calls := map[string]func() error{
+		"set":    func() error { return r.bot.SetChatMenu(ctx, "42", u) },
+		"delete": func() error { return r.bot.DeleteChatMenu(ctx, "42") },
+	}
+	for name, call := range calls {
+		r.api.menuErr = fmt.Errorf("post: %w", context.DeadlineExceeded)
+		var se *domain.SendError
+		if err := call(); !errors.As(err, &se) || se.Kind != domain.SendRetry || se.RetryAfter != 0 {
+			t.Errorf("%s, timeout: %v", name, err)
+		}
+		r.api.menuErr = &gotgbot.TelegramError{Method: "setMyCommands", Code: 429, Description: "Too Many Requests",
+			ResponseParams: &gotgbot.ResponseParameters{RetryAfter: 7}}
+		if err := call(); !errors.As(err, &se) || se.Kind != domain.SendRetry || se.RetryAfter != 7*time.Second {
+			t.Errorf("%s, 429: %v", name, err)
+		}
+		r.api.menuErr = &gotgbot.TelegramError{Method: "setMyCommands", Code: 502, Description: "Bad Gateway"}
+		if err := call(); !errors.As(err, &se) || se.Kind != domain.SendRetry || se.RetryAfter != 0 {
+			t.Errorf("%s, 502: %v", name, err)
+		}
 	}
 }

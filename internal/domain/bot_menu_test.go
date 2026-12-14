@@ -405,3 +405,51 @@ func TestModuleToggleEnqueuesAll(t *testing.T) {
 		t.Fatalf("queue %v", got)
 	}
 }
+
+// A timeout reaches the worker as a retry without RetryAfter: no global pause, the row waits the 30 s floor.
+func TestMenuWorkerTimeoutDoesNotPause(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	var ids []int64
+	for i := range 3 {
+		u := e.mkUser("+38050000050" + strconv.Itoa(i))
+		e.link(u, strconv.Itoa(500+i))
+		ids = append(ids, u.ID)
+	}
+	if _, err := e.r.Menus.EnqueueAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	menus := &fakeMenus{err: &domain.SendError{Kind: domain.SendRetry, Err: context.DeadlineExceeded}}
+	w := e.menuWorker(menus)
+	if n, err := w.RunOnce(ctx); err != nil || n != 3 {
+		t.Fatalf("round tried %d, %v: the worker paused", n, err)
+	}
+	want := e.clock.Now().Add(30 * time.Second).UTC().Format("2006-01-02T15:04:05.000000000Z")
+	for _, id := range ids {
+		if at, n, ok := e.queueRow(id); !ok || n != 1 || at != want {
+			t.Errorf("user %d: %q %d %v, want %q", id, at, n, ok, want)
+		}
+	}
+	e.clock.Advance(30 * time.Second)
+	menus.err = nil
+	if n, _ := w.RunOnce(ctx); n != 3 || len(e.queued()) != 0 {
+		t.Errorf("after the floor: tried %d, queued %v", n, e.queued())
+	}
+}
+
+// Applying a module.disable proposal goes through ModuleService.SetEnabled, so it queues everyone's menu.
+func TestModuleDisableProposalEnqueuesAll(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	boss := e.mkUser("+380500000350", admin)
+	ann := e.mkUser("+380500000351")
+	e.link(ann, "351")
+	mods := &domain.ModuleService{R: e.r, Now: e.clock.Now, Defs: []domain.ModuleDef{{Code: domain.PollsCode, DefaultEnabled: true}}}
+	apply := domain.ModuleProposalKinds(mods, nil)[domain.ProposalModuleDisable].Apply
+	if _, err := apply(ctx, []byte(`{"code":"`+domain.PollsCode+`"}`), actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.queued(); len(got) != 1 || got[ann.ID] != "351" {
+		t.Fatalf("queue %v", got)
+	}
+}
