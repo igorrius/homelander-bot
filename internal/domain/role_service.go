@@ -20,7 +20,7 @@ const (
 //   - the last active Administrator keeps the role (ErrLastAdmin), and so does the first one (ErrFirstAdmin).
 //
 // The system itself (an actor without a user) may do anything but the last two; a module acting by itself never.
-// It edits no role: Administrator, the system role, is never changed here.
+// The role editor (role_editor.go) makes, changes and deletes roles; Administrator, the system role, is never changed.
 type RoleService struct {
 	R      Repos
 	Now    Clock

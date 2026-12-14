@@ -2984,7 +2984,10 @@
     "action": {
       "role": {
         "assigned": "Надано роль",
-        "unassigned": "Знято роль"
+        "unassigned": "Знято роль",
+        "created": "Створено роль",
+        "updated": "Змінено роль",
+        "deleted": "Видалено роль"
       },
       "user": {
         "applied": "Подав заявку",

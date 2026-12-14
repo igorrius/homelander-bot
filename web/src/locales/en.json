@@ -2984,7 +2984,10 @@
     "action": {
       "role": {
         "assigned": "Role given",
-        "unassigned": "Role taken away"
+        "unassigned": "Role taken away",
+        "created": "Role created",
+        "updated": "Role changed",
+        "deleted": "Role deleted"
       },
       "user": {
         "applied": "Applied",

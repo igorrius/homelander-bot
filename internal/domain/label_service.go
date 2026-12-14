@@ -177,23 +177,33 @@ func (s *LabelService) Delete(ctx context.Context, id int64, a Actor) error {
 		if l.Managed() {
 			return ErrManagedLabel
 		}
-		n, err := s.R.Notifications.Get(ctx)
-		if err != nil {
-			return err
-		}
-		if n.withoutLabel(id) {
-			if err := s.R.Notifications.Save(ctx, n); err != nil {
-				return err
-			}
-			if err := s.audit(ctx, a, ActNotificationsSaved, NotificationsTarget, map[string]any{"routes": n.All()}); err != nil {
-				return err
-			}
-		}
-		if err := s.R.Labels.Delete(ctx, id); err != nil {
-			return err
-		}
-		return s.audit(ctx, a, ActLabelDeleted, LabelAuditTarget(id), map[string]any{"name": l.Name})
+		return removeLabel(ctx, s.R, s.Now, l, a)
 	})
+}
+
+// removeLabel deletes l (checked by the caller) and takes it out of the notice routes that name it, with their
+// audit entries. Run it in a transaction.
+func removeLabel(ctx context.Context, r Repos, now Clock, l Label, a Actor) error {
+	audit := func(action, target string, d map[string]any) error {
+		return r.Audit.Add(ctx, AuditEntry{At: now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action,
+			Target: target, Details: a.AuditDetails(d), IP: a.IP})
+	}
+	n, err := r.Notifications.Get(ctx)
+	if err != nil {
+		return err
+	}
+	if n.withoutLabel(l.ID) {
+		if err := r.Notifications.Save(ctx, n); err != nil {
+			return err
+		}
+		if err := audit(ActNotificationsSaved, NotificationsTarget, map[string]any{"routes": n.All()}); err != nil {
+			return err
+		}
+	}
+	if err := r.Labels.Delete(ctx, l.ID); err != nil {
+		return err
+	}
+	return audit(ActLabelDeleted, LabelAuditTarget(l.ID), map[string]any{"name": l.Name})
 }
 
 func (s *LabelService) targetExists(ctx context.Context, t LabelTarget) error {

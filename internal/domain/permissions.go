@@ -87,7 +87,7 @@ var PermissionCatalog = []PermissionDef{
 	{Key: PermStockManage, Group: "system"},
 	{Key: PermLabelsManage, Group: "system"},
 	{Key: PermSiteManage, Group: "system"},
-	{Key: PermModulesManage, Group: "system"},
+	{Key: PermModulesManage, Group: "system", Risk: true},
 	{Key: PermDataManage, Group: "system"},
 	{Key: PermNotificationsManage, Group: "system"},
 	{Key: PermPrivacyManage, Group: "system", Risk: true, Implies: []Permission{PermPeopleContacts}},

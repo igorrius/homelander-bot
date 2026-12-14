@@ -33,6 +33,7 @@ func TestRiskFlags(t *testing.T) {
 	want := map[Permission]bool{
 		PermPeopleContacts: true, PermPeopleErase: true, PermRolesAssign: true,
 		PermRolesManage: true, PermPrivacyManage: true, PermIntegrationsManage: true,
+		PermModulesManage: true, // D1: a module runs code with the data it is given
 	}
 	got := map[Permission]bool{}
 	for _, d := range PermissionCatalog {
