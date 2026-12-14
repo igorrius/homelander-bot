@@ -248,6 +248,10 @@ func (s *InvitationService) Create(ctx context.Context, in NewInvitation, a Acto
 		if err != nil {
 			return err
 		}
+		// Roles named without roles.assign are refused before they are looked up, so an unknown id tells nothing.
+		if len(in.RoleIDs) > 0 && !by.Can(PermRolesAssign) {
+			return ErrForbidden
+		}
 		v := validation{}
 		roles, err := s.loadRoles(ctx, v, in.RoleIDs)
 		if err != nil {

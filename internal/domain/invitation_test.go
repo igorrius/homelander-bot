@@ -181,6 +181,9 @@ func TestInvitationNoEscalation(t *testing.T) {
 	if _, _, err := s.Create(ctx, domain.NewInvitation{FirstName: "A", RoleIDs: []int64{news.ID}}, actor(clerk)); !errors.Is(err, domain.ErrForbidden) {
 		t.Errorf("a role without roles.assign = %v", err)
 	}
+	if _, _, err := s.Create(ctx, domain.NewInvitation{FirstName: "A", RoleIDs: []int64{999999}}, actor(clerk)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("an unknown role without roles.assign = %v, want forbidden (no probing)", err)
+	}
 	if _, _, err := s.Create(ctx, domain.NewInvitation{FirstName: "A", Premises: premise}, actor(clerk)); err != nil {
 		t.Errorf("premises only without roles.assign = %v", err)
 	}
