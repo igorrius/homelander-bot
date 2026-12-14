@@ -327,7 +327,7 @@ func TestAdminPagesFlow(t *testing.T) {
 	}
 }
 
-func TestAdminPagesRequireAdmin(t *testing.T) {
+func TestAdminPagesRefuseResidents(t *testing.T) {
 	e := newAPIEnv(t)
 	resident := e.login(e.mkUser("+380501110002"))
 	for _, rt := range [][2]string{{"GET", "/api/v1/admin/pages"}, {"POST", "/api/v1/admin/pages/1/publish"},

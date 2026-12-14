@@ -11,13 +11,13 @@ import (
 // application whose phone Telegram proved and whose premises the list covers is approved at once. Also the
 // application settings (the cap on pending applications) and approving several applications at once.
 
-func registerResidentList(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/resident-list"] = h.residentList
-	routes["POST /api/v1/admin/resident-list/import"] = h.importResidentList
-	routes["POST /api/v1/admin/resident-list/delete"] = h.deleteResidentList
-	routes["GET /api/v1/admin/applications/settings"] = h.applicationSettings
-	routes["PUT /api/v1/admin/applications/settings"] = h.saveApplicationSettings
-	routes["POST /api/v1/admin/applications/approve"] = h.approveApplications
+func registerResidentList(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/resident-list"] = adminRoute{domain.PermApplicationsReview, h.residentList}
+	routes["POST /api/v1/admin/resident-list/import"] = adminRoute{domain.PermApplicationsReview, h.importResidentList}
+	routes["POST /api/v1/admin/resident-list/delete"] = adminRoute{domain.PermApplicationsReview, h.deleteResidentList}
+	routes["GET /api/v1/admin/applications/settings"] = adminRoute{domain.PermApplicationsReview, h.applicationSettings}
+	routes["PUT /api/v1/admin/applications/settings"] = adminRoute{domain.PermApplicationsReview, h.saveApplicationSettings}
+	routes["POST /api/v1/admin/applications/approve"] = adminRoute{domain.PermApplicationsReview, h.approveApplications}
 }
 
 type listPremiseDTO struct {

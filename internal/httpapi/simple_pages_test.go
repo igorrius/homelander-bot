@@ -111,7 +111,7 @@ func TestPublicReadGuest(t *testing.T) {
 	if r := e.do("GET", "/api/v1/p/adm", nil, "", ""); r.Code != 404 {
 		t.Fatalf("admins guest = %d", r.Code)
 	}
-	outsider := e.login(e.mkUser("+380500000003", func(u *domain.User) { u.IsResident = false }))
+	outsider := e.login(e.mkUser("+380500000003"))
 	if r := e.do("GET", "/api/v1/p/res", nil, outsider, ""); r.Code != 403 || r.errCode() != "residents_only" {
 		t.Fatalf("residents outsider = %d %s", r.Code, r.Body)
 	}
@@ -157,7 +157,7 @@ func TestVisibleForResident(t *testing.T) {
 	_, tok := e.adminToken()
 	e.simplePage(tok, "rules", "public", "1. a")
 	e.simplePage(tok, "adm", "admins", "1. a")
-	res := e.login(e.mkUser("+380500000002"))
+	res := e.login(e.mkResident("+380500000002", e.apt(e.house, 2)))
 	r := e.do("GET", "/api/v1/simple-pages/visible", nil, res, "")
 	if r.Code != 200 || !strings.Contains(r.Body.String(), `"slug":"rules"`) || strings.Contains(r.Body.String(), "adm") {
 		t.Fatalf("visible = %d %s", r.Code, r.Body)

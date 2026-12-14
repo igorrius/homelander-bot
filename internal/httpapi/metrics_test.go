@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/httpapi"
 	"github.com/igorrius/homelander-bot/internal/telemetry"
 )
@@ -33,7 +32,7 @@ func TestMetricsDashboardAndRoutes(t *testing.T) {
 	e.h = s.Handler()
 
 	resident := e.mkUser("+380500000011")
-	admin := e.mkUser("+380500000012", func(u *domain.User) { u.IsAdmin = true })
+	admin := e.mkUser("+380500000012", admin)
 	if r := e.do("GET", httpapi.MetricsDashboardPath, nil, "", ""); r.Code != http.StatusUnauthorized {
 		t.Fatalf("guest: %d", r.Code)
 	}

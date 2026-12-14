@@ -112,3 +112,44 @@ func TestPremisesStatsArePublic(t *testing.T) {
 		t.Errorf("premises.stats = %d %s", r.Code, r.Body)
 	}
 }
+
+// TestPremiseCardResidentsNeedPeopleView: every role opens a premise card, but who lives there (names, phones, roles,
+// status) is shown only with people.view; without it the residents list is empty (R12). Phones stay masked without
+// people.contacts.
+func TestPremiseCardResidentsNeedPeopleView(t *testing.T) {
+	e := newAPIEnv(t)
+	busy := e.apt(e.house, 3)
+	e.mkResident("+380500000001", busy)
+	path := fmt.Sprintf("/api/v1/admin/premises/%d", busy)
+	card := func(who, tok string) map[string]any {
+		t.Helper()
+		r := e.do("GET", path, nil, tok, "")
+		if r.Code != 200 {
+			t.Fatalf("%s card = %d %s", who, r.Code, r.Body)
+		}
+		v := r.json()
+		if v["premise"].(map[string]any)["number"] != "3" {
+			t.Errorf("%s premise = %v", who, v["premise"])
+		}
+		return v
+	}
+	_, feedTok := e.holder("+380500000002", e.withRole("feed", domain.PermFeedPublish))
+	if v := card("feed", feedTok); v["residents"] == nil || len(v["residents"].([]any)) != 0 || strings.Contains(fmt.Sprint(v), "+380500000001") {
+		t.Errorf("feed sees residents: %v", v)
+	}
+	_, viewTok := e.holder("+380500000003", e.withRole("viewer", domain.PermPeopleView))
+	_, propTok := e.holder("+380500000004", e.withRole("property", domain.PermPropertyManage)) // implies people.view (R13)
+	adminTok := e.login(e.mkUser("+380500000099", admin))
+	// Their phone is whole only with people.contacts (spec §5.4).
+	masked := domain.MaskPhone("+380500000001")
+	for who, tok := range map[string]string{"people.view": viewTok, "property.manage": propTok, "administrator": adminTok} {
+		want := masked
+		if who == "administrator" {
+			want = "+380500000001"
+		}
+		res := card(who, tok)["residents"].([]any)
+		if len(res) != 1 || res[0].(map[string]any)["user"].(map[string]any)["phone"] != want {
+			t.Errorf("%s residents = %v", who, res)
+		}
+	}
+}

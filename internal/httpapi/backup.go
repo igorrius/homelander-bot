@@ -9,11 +9,11 @@ import (
 )
 
 // registerBackup adds the admin routes for database backups.
-func registerBackup(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/backup"] = h.getBackup
-	routes["PUT /api/v1/admin/backup/settings"] = h.putBackupSettings
-	routes["POST /api/v1/admin/backup/run"] = h.runBackup
-	routes["POST /api/v1/admin/backup/s3/test"] = h.testBackupS3
+func registerBackup(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/backup"] = adminRoute{domain.PermBackupsManage, h.getBackup}
+	routes["PUT /api/v1/admin/backup/settings"] = adminRoute{domain.PermBackupsManage, h.putBackupSettings}
+	routes["POST /api/v1/admin/backup/run"] = adminRoute{domain.PermBackupsManage, h.runBackup}
+	routes["POST /api/v1/admin/backup/s3/test"] = adminRoute{domain.PermBackupsManage, h.testBackupS3}
 }
 
 type backupSettingsDTO struct {

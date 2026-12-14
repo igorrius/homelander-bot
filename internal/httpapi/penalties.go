@@ -10,22 +10,22 @@ import (
 )
 
 // registerPenaltiesAdmin adds the admin routes of the penalties module.
-func registerPenaltiesAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/penalties"] = h.listPenalties
-	routes["GET /api/v1/admin/penalties/{id}"] = h.getPenalty
-	routes["POST /api/v1/admin/penalties/{id}/lift"] = h.liftPenalty
-	routes["GET /api/v1/admin/penalties/people/{messenger}/{externalId}"] = h.penaltyPerson
-	routes["GET /api/v1/admin/users/{id}/penalties"] = h.userPenalties
-	routes["GET /api/v1/admin/penalties/people"] = h.searchPenaltyPeople
-	routes["GET /api/v1/admin/penalties/people/{messenger}/{externalId}/chats"] = h.penaltyPersonChats
-	routes["GET /api/v1/admin/penalties/rules"] = h.penaltyRules
-	routes["POST /api/v1/admin/penalties/preview"] = h.previewPenalty
-	routes["POST /api/v1/admin/penalties"] = h.issuePenalty
-	routes["POST /api/v1/admin/penalties/{id}/end"] = h.changePenaltyEnd
-	routes["GET /api/v1/admin/penalties/settings"] = h.penaltySettings
-	routes["PUT /api/v1/admin/penalties/settings"] = h.savePenaltySettings
-	routes["GET /api/v1/admin/penalties/appeals"] = h.listAppeals
-	routes["POST /api/v1/admin/penalties/{id}/appeal"] = h.decideAppeal
+func registerPenaltiesAdmin(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/penalties"] = adminRoute{domain.PermPenaltiesManage, h.listPenalties}
+	routes["GET /api/v1/admin/penalties/{id}"] = adminRoute{domain.PermPenaltiesManage, h.getPenalty}
+	routes["POST /api/v1/admin/penalties/{id}/lift"] = adminRoute{domain.PermPenaltiesManage, h.liftPenalty}
+	routes["GET /api/v1/admin/penalties/people/{messenger}/{externalId}"] = adminRoute{domain.PermPenaltiesManage, h.penaltyPerson}
+	routes["GET /api/v1/admin/users/{id}/penalties"] = adminRoute{domain.PermPenaltiesManage, h.userPenalties}
+	routes["GET /api/v1/admin/penalties/people"] = adminRoute{domain.PermPenaltiesManage, h.searchPenaltyPeople}
+	routes["GET /api/v1/admin/penalties/people/{messenger}/{externalId}/chats"] = adminRoute{domain.PermPenaltiesManage, h.penaltyPersonChats}
+	routes["GET /api/v1/admin/penalties/rules"] = adminRoute{domain.PermPenaltiesManage, h.penaltyRules}
+	routes["POST /api/v1/admin/penalties/preview"] = adminRoute{domain.PermPenaltiesManage, h.previewPenalty}
+	routes["POST /api/v1/admin/penalties"] = adminRoute{domain.PermPenaltiesManage, h.issuePenalty}
+	routes["POST /api/v1/admin/penalties/{id}/end"] = adminRoute{domain.PermPenaltiesManage, h.changePenaltyEnd}
+	routes["GET /api/v1/admin/penalties/settings"] = adminRoute{domain.PermPenaltiesManage, h.penaltySettings}
+	routes["PUT /api/v1/admin/penalties/settings"] = adminRoute{domain.PermPenaltiesManage, h.savePenaltySettings}
+	routes["GET /api/v1/admin/penalties/appeals"] = adminRoute{domain.PermPenaltiesManage, h.listAppeals}
+	routes["POST /api/v1/admin/penalties/{id}/appeal"] = adminRoute{domain.PermPenaltiesManage, h.decideAppeal}
 }
 
 type penaltyPersonDTO struct {
@@ -34,6 +34,15 @@ type penaltyPersonDTO struct {
 	Name       string `json:"name"`
 	Username   string `json:"username"`
 	UserID     *int64 `json:"userId"`
+}
+
+// penaltyPerson is a punished messenger account as the viewer may see it. Penalties act on chat members by their
+// messenger id, often people who aren't registered, so the penalties area (every route of it needs penalties.manage)
+// keeps the id whole (spec §5.4, the exception); the username is a personal contact, "" without people.contacts.
+// The name the messenger showed stays.
+func (n *namer) penaltyPerson(messenger, externalID, name, username string, userID *int64) penaltyPersonDTO {
+	_, username = n.contacts("", username)
+	return penaltyPersonDTO{Messenger: messenger, ExternalID: externalID, Name: name, Username: username, UserID: userID}
 }
 
 type penaltyChatDTO struct {
@@ -122,8 +131,7 @@ func (h handlerCtx) toPenalty(r *http.Request, n *namer, v domain.PenaltyView, e
 	n.chatNames(ctx)
 	d := penaltyDTO{ID: v.ID, Kind: v.Kind, State: v.State(), StartsAt: v.StartsAt, EndsAt: v.EndsAt, Note: v.Note,
 		IssuedVia: v.IssuedVia, CreatedAt: v.CreatedAt, Chats: []penaltyChatDTO{}, ConfirmBy: v.ConfirmBy, AnnulledAt: v.AnnulledAt,
-		Person: penaltyPersonDTO{Messenger: v.Messenger, ExternalID: v.ExternalUserID, Name: v.NameSnapshot,
-			Username: v.UsernameSnapshot, UserID: v.UserID}}
+		Person: n.penaltyPerson(v.Messenger, v.ExternalUserID, v.NameSnapshot, v.UsernameSnapshot, v.UserID)}
 	if v.IssuedBy != nil {
 		d.IssuedBy = &userRef{ID: *v.IssuedBy, Name: n.userName(ctx, *v.IssuedBy)}
 	}
@@ -239,9 +247,10 @@ func (h handlerCtx) penaltyPerson(w http.ResponseWriter, r *http.Request) {
 	for _, v := range vs {
 		out = append(out, h.toPenalty(r, n, v, nil))
 	}
+	p := n.penaltyPerson(who.Messenger, who.ExternalUserID, who.Name, who.Username, who.UserID)
 	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "total": total, "person": map[string]any{
-		"messenger": who.Messenger, "externalId": who.ExternalUserID, "name": who.Name, "username": who.Username,
-		"userId": who.UserID, "chats": seen}})
+		"messenger": p.Messenger, "externalId": p.ExternalID, "name": p.Name, "username": p.Username,
+		"userId": p.UserID, "chats": seen}})
 }
 
 func (h handlerCtx) userPenalties(w http.ResponseWriter, r *http.Request) {

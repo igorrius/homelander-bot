@@ -1,13 +1,13 @@
-import { Anchor, Group, Table, Text } from '@mantine/core'
+import { Group, Table, Text } from '@mantine/core'
 import { IconHistory, IconRobot } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 import { useModuleName } from '../../api/modules'
 import type { AuditEntry } from '../../api/types'
 import { EmptyState } from '../../components/EmptyState'
 import { useAuditAction } from '../../lib/audit'
 import { formatDateTime } from '../../lib/format'
 import { useLocalized } from '../../lib/localized'
+import { PageLink } from '../../components/PageLink'
 
 /** Where an audit target links to, by its kind ("user:5" → that user's card). */
 function targetHref(target: string): string | null {
@@ -50,9 +50,9 @@ function Target({ target, name: given }: { target: string; name: string }) {
   const user = /^user:(\d+)$/.exec(target)
   return (
     <>
-      <Anchor component={Link} to={href}>
+      <PageLink to={href}>
         {name}
-      </Anchor>
+      </PageLink>
       {user && (
         <Text span size="xs" c="dimmed" ml={4}>
           #{user[1]}

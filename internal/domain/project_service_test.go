@@ -27,7 +27,7 @@ func newProjEnv(t *testing.T) *projEnv {
 	if err := p.modules.EnsureAll(ctx); err != nil {
 		t.Fatal(err)
 	}
-	p.admin = e.mkUser("+380500000001", func(u *domain.User) { u.IsAdmin, u.FirstName = true, "Admin" })
+	p.admin = e.mkUser("+380500000001", func(u *domain.User) { admin(u); u.FirstName = "Admin" })
 	return p
 }
 
@@ -76,11 +76,11 @@ func (p *projEnv) listRows() []map[string]json.RawMessage {
 func TestProjectPermissionMatrix(t *testing.T) {
 	p := newProjEnv(t)
 	pr := p.create("Cameras")
-	money := p.mkUser("+380500000011")
-	work := p.mkUser("+380500000012")
-	lead := p.mkUser("+380500000013")
-	outsider := p.mkUser("+380500000014")
-	helper := p.mkUser("+380500000015", func(u *domain.User) { u.IsResident = false })
+	money := p.mkResident("+380500000011", p.apt(p.house, 1))
+	work := p.mkResident("+380500000012", p.apt(p.house, 2))
+	lead := p.mkResident("+380500000013", p.apt(p.house, 3))
+	outsider := p.mkResident("+380500000014", p.apt(p.house, 4))
+	helper := p.mkUser("+380500000015")
 	members := []domain.TeamMember{
 		{UserID: money.ID, Perms: domain.ProjectPerms{Money: true}},
 		{UserID: work.ID, Perms: domain.ProjectPerms{Work: true}},
@@ -367,8 +367,8 @@ func TestProjectDeletePublishAndLists(t *testing.T) {
 	if err := p.svc.Publish(ctx, live.ID, p.admin, act(p.admin)); !errors.Is(err, domain.ErrConflict) {
 		t.Errorf("publish twice = %v", err)
 	}
-	resident := p.mkUser("+380500000031")
-	helper := p.mkUser("+380500000032", func(u *domain.User) { u.IsResident = false })
+	resident := p.mkResident("+380500000031", p.apt(p.house, 1))
+	helper := p.mkUser("+380500000032")
 	p.team(draft.ID, domain.TeamMember{UserID: helper.ID, Perms: domain.ProjectPerms{Work: true}})
 	list, total, err := p.svc.List(ctx, domain.ProjectTabActive, resident, 20, 0)
 	if err != nil || total != 1 || list[0].ID != live.ID {
@@ -510,5 +510,44 @@ func TestModulePageNames(t *testing.T) {
 	}
 	if got := domain.PagesOf([]domain.PageFile{{Path: "projects.html"}}); len(got) != 1 {
 		t.Errorf("PagesOf drops projects.html: %v", got)
+	}
+}
+
+// TestProjectsNeedProjectsManage (roles spec §5.3): projects are managed with projects.manage, not with any role. In
+// the cabinet every role holder is a reader, as residents are (owner, Q6): they read published projects and manage
+// none through a role.
+func TestProjectsNeedProjectsManage(t *testing.T) {
+	t.Parallel()
+	p := newProjEnv(t)
+	pm := p.mkUser("+380500000041", holding(p.mkRole("projects", domain.PermProjectsManage).Key))
+	editor := p.mkUser("+380500000042", holding(p.mkRole("editor", domain.PermFeedPublish).Key))
+	title := "Cameras"
+	if _, err := p.svc.Create(ctx, domain.ProjectInput{Title: &title}, editor, act(editor)); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("feed.publish creates a project: %v", err)
+	}
+	if _, _, err := p.svc.AdminList(ctx, domain.ProjectTabDrafts, editor, 10, 0); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("feed.publish lists drafts: %v", err)
+	}
+	pr, err := p.svc.Create(ctx, domain.ProjectInput{Title: &title}, pm, act(pm))
+	p.must(err)
+	if list, _, err := p.svc.AdminList(ctx, domain.ProjectTabDrafts, pm, 10, 0); err != nil || len(list) != 1 {
+		t.Fatalf("projects.manage drafts = %v, %v", list, err)
+	}
+	if ok, err := p.svc.ManagesAny(ctx, editor); err != nil || ok {
+		t.Errorf("feed.publish manages a project: %v %v", ok, err)
+	}
+	p.publish(pr.ID)
+	for _, u := range []domain.User{pm, editor} {
+		cab := domain.CabinetUser(u)
+		if len(cab.Roles) != 0 || cab.Can(domain.PermProjectsManage) || !cab.Resident() {
+			t.Errorf("cabinet user %+v", cab)
+		}
+		list, _, err := p.svc.List(ctx, domain.ProjectTabActive, cab, 10, 0)
+		if err != nil || len(list) != 1 {
+			t.Errorf("cabinet list for %s = %v, %v", u.FirstName, list, err)
+		}
+		if ok, err := p.svc.ManagesAny(ctx, cab); err != nil || ok {
+			t.Errorf("cabinet: %s manages a project: %v %v", u.Phone, ok, err)
+		}
 	}
 }

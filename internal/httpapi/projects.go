@@ -12,21 +12,21 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-// registerProjectsAdmin adds the admin panel's project routes. Admins manage everything about every project there
-// (owner, 2026-12-03): list, create, team, publish, delete, reopen and the module's settings, plus every management
-// route of the cabinet under /admin/projects, served by the same handlers with the admin's full rights.
-func registerProjectsAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/projects"] = h.adminProjects
-	routes["POST /api/v1/admin/projects"] = h.createProject
-	routes["GET /api/v1/admin/projects/settings"] = h.projectSettings
-	routes["PUT /api/v1/admin/projects/settings"] = h.saveProjectSettings
-	routes["GET /api/v1/admin/projects/{id}"] = h.adminProject
-	routes["PUT /api/v1/admin/projects/{id}/team"] = h.setProjectTeam
-	routes["POST /api/v1/admin/projects/{id}/publish"] = h.publishProject
-	routes["POST /api/v1/admin/projects/{id}/reopen"] = h.reopenProject
-	routes["POST /api/v1/admin/projects/{id}/delete"] = h.deleteProject
+// registerProjectsAdmin adds the admin panel's project routes, all projects.manage. Its holders manage everything
+// about every project there (owner, 2026-12-03): list, create, team, publish, delete, reopen and the module's
+// settings, plus every management route of the cabinet under /admin/projects, served by the same handlers.
+func registerProjectsAdmin(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/projects"] = adminRoute{domain.PermProjectsManage, h.adminProjects}
+	routes["POST /api/v1/admin/projects"] = adminRoute{domain.PermProjectsManage, h.createProject}
+	routes["GET /api/v1/admin/projects/settings"] = adminRoute{domain.PermProjectsManage, h.projectSettings}
+	routes["PUT /api/v1/admin/projects/settings"] = adminRoute{domain.PermProjectsManage, h.saveProjectSettings}
+	routes["GET /api/v1/admin/projects/{id}"] = adminRoute{domain.PermProjectsManage, h.adminProject}
+	routes["PUT /api/v1/admin/projects/{id}/team"] = adminRoute{domain.PermProjectsManage, h.setProjectTeam}
+	routes["POST /api/v1/admin/projects/{id}/publish"] = adminRoute{domain.PermProjectsManage, h.publishProject}
+	routes["POST /api/v1/admin/projects/{id}/reopen"] = adminRoute{domain.PermProjectsManage, h.reopenProject}
+	routes["POST /api/v1/admin/projects/{id}/delete"] = adminRoute{domain.PermProjectsManage, h.deleteProject}
 	for pattern, fn := range h.projectManageRoutes() {
-		routes[pattern] = fn
+		routes[pattern] = adminRoute{domain.PermProjectsManage, fn}
 	}
 }
 

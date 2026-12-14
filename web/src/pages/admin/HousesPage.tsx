@@ -9,6 +9,7 @@ import { errorText } from '../../lib/errors'
 import { HouseForm } from './HouseForm'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
+import { useCan } from '../../lib/permissions'
 
 export function HousesPage() {
   const { t } = useTranslation()
@@ -17,6 +18,7 @@ export function HousesPage() {
   const houses = useHouses(showArchived)
   const create = useCreateHouse()
   const [adding, { open, close }] = useDisclosure(false)
+  const mayAdd = useCan('stock.manage')
   const startAdding = () => {
     create.reset()
     open()
@@ -24,11 +26,11 @@ export function HousesPage() {
   return (
     <Stack>
       <PageHeader icon={IconBuildingCommunity} title={t('admin.houses.title')}
-        actions={
+        actions={mayAdd && (
           <Button leftSection={<IconPlus size={16} />} onClick={startAdding}>
             {t('admin.houses.add')}
           </Button>
-        } />
+        )} />
       <Switch label={t('admin.houses.showArchived')} checked={showArchived} onChange={(e) => setShowArchived(e.currentTarget.checked)} />
       {houses.isPending ? (
         <Loader />
@@ -37,7 +39,7 @@ export function HousesPage() {
       ) : houses.data.length === 0 ? (
         <Card>
           <EmptyState icon={IconBuildingCommunity} title={t('admin.houses.empty')} hint={t('admin.houses.emptyHint')}
-            action={<Button leftSection={<IconPlus size={16} />} onClick={startAdding}>{t('admin.houses.add')}</Button>} />
+            action={mayAdd && <Button leftSection={<IconPlus size={16} />} onClick={startAdding}>{t('admin.houses.add')}</Button>} />
         </Card>
       ) : (
         <Card p={0}>

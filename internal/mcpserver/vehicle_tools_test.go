@@ -21,7 +21,7 @@ func TestMCPVehicles(t *testing.T) {
 	if _, err := e.deps.Modules.SetEnabled(ctx, domain.VehiclesCode, true, domain.Actor{}); err != nil {
 		t.Fatal(err)
 	}
-	u := domain.User{Phone: "+380500000009", FirstName: "Olena", Status: domain.StatusActive, Source: domain.SourceAdmin, IsResident: true}
+	u := domain.User{Phone: "+380500000009", FirstName: "Olena", Status: domain.StatusActive, Source: domain.SourceAdmin}
 	if err := e.r.Users.Create(ctx, &u); err != nil {
 		t.Fatal(err)
 	}

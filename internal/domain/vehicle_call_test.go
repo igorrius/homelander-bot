@@ -18,7 +18,7 @@ type callEnv struct {
 	msgr         *fakeMessenger
 }
 
-// newCallEnv: a and b both registered AA1234BB; caller is a resident with no car; boss is an admin.
+// newCallEnv: a and b (flats 1 and 2) both registered AA1234BB; caller (flat 3) is a resident with no car; boss is an admin.
 func newCallEnv(t *testing.T) *callEnv {
 	t.Helper()
 	v := newVehEnv(t)
@@ -31,8 +31,8 @@ func newCallEnv(t *testing.T) *callEnv {
 	v.svc.Notifier = &domain.Notifier{R: v.r, Now: v.clock.Now, I18n: tr}
 	c := &callEnv{vehEnv: v, msgr: &fakeMessenger{}}
 	v.svc.Messengers = domain.Messengers{"telegram": c.msgr}
-	c.caller = v.mkUser("+380500000003", func(u *domain.User) { u.FirstName, u.LastName, u.Locale = "Ivan", "Bondar", "en" })
-	c.boss = v.mkUser("+380500000004", admin, func(u *domain.User) { u.IsResident, u.Locale = false, "en" })
+	c.caller = v.mkResident("+380500000003", v.apt(v.house, 3), func(u *domain.User) { u.FirstName, u.LastName, u.Locale = "Ivan", "Bondar", "en" })
+	c.boss = v.mkUser("+380500000004", admin, func(u *domain.User) { u.Locale = "en" })
 	for i, u := range []domain.User{v.a, v.b, c.caller, c.boss} {
 		v.link(u, string(rune('1'+i))+"00")
 	}
@@ -70,7 +70,7 @@ func TestVehicleCallReachesEveryOwner(t *testing.T) {
 	if _, err := c.call(domain.CallInput{Plate: "AA1234BB", Reason: "other"}); !field(err, "note", "required") {
 		t.Fatalf("other without note = %v", err)
 	}
-	stranger := c.mkUser("+380500000009", func(u *domain.User) { u.IsResident = false })
+	stranger := c.mkUser("+380500000009")
 	if _, err := c.svc.Call(ctx, stranger.ID, domain.CallInput{Plate: "AA1234BB", Reason: "blocking"}, actor(stranger)); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("non-resident = %v", err)
 	}
@@ -403,5 +403,29 @@ func TestVehicleCallAnnounce(t *testing.T) {
 	ann = c.sent(callOrigin("vcalla", call.ID))
 	if len(ann) != 2 || ann[1].Msg.Edit != "777" || !strings.Contains(ann[1].Msg.Text, "answered") {
 		t.Fatalf("after the answer = %+v", ann)
+	}
+}
+
+// Escalations go to the people who manage vehicles (vehicles.manage), not to every role holder: someone who only
+// publishes the feed is not told.
+func TestEscalationsGoToVehicleManagers(t *testing.T) {
+	c := newCallEnv(t)
+	keeper := c.mkUser("+380500000041", holding(c.mkRole("keeper", domain.PermVehiclesManage).Key))
+	c.link(keeper, "2000041")
+	editor := c.mkUser("+380500000042", holding(c.mkRole("editor", domain.PermFeedPublish).Key))
+	c.link(editor, "2000042")
+	call, err := c.call(domain.CallInput{Plate: "AA1234BB", Reason: "touched"})
+	c.must(err)
+	if _, err := c.svc.Answer(ctx, c.a.ID, call.ID, domain.AnswerCant, actor(c.a)); err != nil {
+		t.Fatal(err)
+	}
+	to := map[int64]bool{}
+	for _, it := range c.sent(callOrigin("vcalle", call.ID)) {
+		if it.UserID != nil {
+			to[*it.UserID] = true
+		}
+	}
+	if !to[keeper.ID] || to[editor.ID] {
+		t.Fatalf("escalation to %v (keeper %d, editor %d)", to, keeper.ID, editor.ID)
 	}
 }

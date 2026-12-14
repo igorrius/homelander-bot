@@ -59,7 +59,7 @@ func (e *apiEnv) registerClient(redirect string) string {
 	return r.json()["client_id"].(string)
 }
 
-func mcpAdmin(u *domain.User) { u.IsAdmin, u.IsMCP = true, true }
+func mcpAdmin(u *domain.User) { admin(u); u.IsMCP = true }
 
 func TestOAuthMetadata(t *testing.T) {
 	e := newAPIEnv(t)

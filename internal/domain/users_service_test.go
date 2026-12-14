@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -31,7 +32,7 @@ func TestApplyCreatesPendingResident(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Status != domain.StatusPendingApproval || !u.IsResident || u.IsAdmin || u.Source != domain.SourceApplication || u.Locale != "uk" {
+	if u.Status != domain.StatusPendingApproval || !u.HasResidency || len(u.Roles) > 0 || u.Source != domain.SourceApplication || u.Locale != "uk" {
 		t.Errorf("user = %+v", u)
 	}
 	res, _ := e.r.Residencies.ListByUser(ctx, u.ID)
@@ -153,12 +154,12 @@ func TestApplyKnownPhoneChangesNothing(t *testing.T) {
 func TestApplyRejectedReapplies(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	u := e.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusRejected; u.IsResident = false })
+	u := e.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusRejected })
 	if err := e.users.Apply(ctx, e.application("+380500000001"), public); err != nil {
 		t.Fatal(err)
 	}
 	got := e.get(u.ID)
-	if got.Status != domain.StatusPendingApproval || got.FirstName != "Тест" || !got.IsResident {
+	if got.Status != domain.StatusPendingApproval || got.FirstName != "Тест" || !got.HasResidency {
 		t.Errorf("reapplied = %+v", got)
 	}
 }
@@ -232,11 +233,12 @@ func TestAddUserAwaitsActivation(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
-	u, err := e.users.AddUser(ctx, domain.NewUser{Phone: "0500000001", FirstName: "A", LastName: "B", IsAdmin: true}, actor(adm))
+	u, err := e.users.AddUser(ctx, domain.NewUser{Phone: "0500000001", FirstName: "A", LastName: "B",
+		RoleIDs: []int64{e.role(domain.RoleKeyAdmin).ID}}, actor(adm))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Status != domain.StatusAwaitingActivation || u.Source != domain.SourceAdmin || !u.IsAdmin || u.IsResident || u.Phone != "+380500000001" {
+	if u.Status != domain.StatusAwaitingActivation || u.Source != domain.SourceAdmin || len(u.Roles) != 1 || u.Roles[0].Key != domain.RoleKeyAdmin || u.HasResidency || u.Phone != "+380500000001" {
 		t.Errorf("added = %+v", u)
 	}
 	_, err = e.users.AddUser(ctx, domain.NewUser{Phone: "+380500000001", FirstName: "A", LastName: "B"}, actor(adm))
@@ -265,7 +267,7 @@ func TestLastAdminProtected(t *testing.T) {
 	e := newEnv(t)
 	adm := e.mkUser("+380500000099", admin)
 	ch := e.link(adm, "999")
-	if _, err := e.users.Update(ctx, adm.ID, domain.UserPatch{IsAdmin: ptr(false)}, actor(adm)); !errors.Is(err, domain.ErrLastAdmin) {
+	if err := e.roles.Unassign(ctx, adm.ID, e.role(domain.RoleKeyAdmin).ID, domain.Actor{}); !errors.Is(err, domain.ErrLastAdmin) {
 		t.Errorf("revoke err = %v", err)
 	}
 	if err := e.users.Disable(ctx, adm.ID, actor(adm)); !errors.Is(err, domain.ErrLastAdmin) {
@@ -275,11 +277,11 @@ func TestLastAdminProtected(t *testing.T) {
 		t.Errorf("unlink err = %v", err)
 	}
 	second := e.mkUser("+380500000098", admin)
-	if _, err := e.users.Update(ctx, adm.ID, domain.UserPatch{IsAdmin: ptr(false)}, actor(second)); err != nil {
+	if err := e.roles.Unassign(ctx, adm.ID, e.role(domain.RoleKeyAdmin).ID, actor(second)); err != nil {
 		t.Errorf("revoke with a second admin = %v", err)
 	}
-	if e.auditCount(domain.ActUserAdminRevoked) != 1 {
-		t.Error("no admin_revoked audit")
+	if e.auditCount(domain.ActRoleUnassigned) != 1 {
+		t.Error("no role.unassigned audit")
 	}
 }
 
@@ -293,8 +295,7 @@ func TestSessionsEndedOnSensitiveChanges(t *testing.T) {
 		do   func(u domain.User, ch domain.Channel) error
 	}{
 		{"admin revoke", func(u domain.User, _ domain.Channel) error {
-			_, err := e.users.Update(ctx, u.ID, domain.UserPatch{IsAdmin: ptr(false)}, actor(adm))
-			return err
+			return e.roles.Unassign(ctx, u.ID, e.role(domain.RoleKeyAdmin).ID, actor(adm))
 		}},
 		{"disable", func(u domain.User, _ domain.Channel) error { return e.users.Disable(ctx, u.ID, actor(adm)) }},
 		{"unlink", func(u domain.User, ch domain.Channel) error {
@@ -357,6 +358,34 @@ func TestEnableRestoresStatus(t *testing.T) {
 	}
 	if e.get(withCh.ID).Status != domain.StatusActive || e.get(noCh.ID).Status != domain.StatusAwaitingActivation {
 		t.Errorf("statuses %s / %s", e.get(withCh.ID).Status, e.get(noCh.ID).Status)
+	}
+}
+
+// Enabling a blocked resident with a linked messenger makes them an active resident again: the modules hear
+// resident: true.
+func TestEnableTellsModulesResident(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	adm := e.mkUser("+380500000099", admin)
+	u := e.mkResident("+380500000001", e.apt(e.house, 3))
+	e.link(u, "111")
+	if err := e.users.Disable(ctx, u.ID, actor(adm)); err != nil {
+		t.Fatal(err)
+	}
+	var events []map[string]any
+	e.users.Events = func(_ context.Context, topic string, p map[string]any) {
+		if topic == domain.UserActivatedTopic {
+			events = append(events, p)
+		}
+	}
+	if err := e.users.Enable(ctx, u.ID, actor(adm)); err != nil {
+		t.Fatal(err)
+	}
+	if !e.get(u.ID).Resident() {
+		t.Fatalf("user = %+v, want an active resident", e.get(u.ID))
+	}
+	if len(events) != 1 || events[0]["user"] != u.ID || events[0]["resident"] != true {
+		t.Errorf("events = %v", events)
 	}
 }
 
@@ -423,13 +452,13 @@ func TestMCPFlag(t *testing.T) {
 	if _, err := e.users.Update(ctx, resident.ID, domain.UserPatch{IsMCP: ptr(true)}, actor(adm)); !errors.As(err, &ve) || ve.Fields["isMcp"] != "invalid" {
 		t.Errorf("mcp on non-admin = %v", err)
 	}
-	if _, err := e.users.Update(ctx, other.ID, domain.UserPatch{IsAdmin: ptr(false)}, actor(adm)); err != nil {
+	if err := e.roles.Unassign(ctx, other.ID, e.role(domain.RoleKeyAdmin).ID, actor(adm)); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.get(other.ID); !got.IsMCP || got.MCPEnabled() {
 		t.Errorf("after admin revoked: IsMCP=%v enabled=%v", got.IsMCP, got.MCPEnabled())
 	}
-	if _, err := e.users.Update(ctx, other.ID, domain.UserPatch{IsAdmin: ptr(true)}, actor(adm)); err != nil {
+	if err := e.roles.Assign(ctx, other.ID, e.role(domain.RoleKeyAdmin).ID, actor(adm)); err != nil {
 		t.Fatal(err)
 	}
 	if !e.get(other.ID).MCPEnabled() {

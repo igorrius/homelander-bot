@@ -13,7 +13,7 @@ import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { SiteLogo } from '../../components/SiteLogo'
 import { AdminVersion, ReportBugLink } from '../../components/VersionFooter'
 import { fullName } from '../../lib/format'
-import { isStaff, operatorMayOpen } from '../../lib/roles'
+import { can, canOpen } from '../../lib/permissions'
 import { AdminSearch, SearchButton } from './AdminSearch'
 import { badgeOf, isActive, systemGroups, workGroups, type AdminNavItem } from './adminNav'
 
@@ -64,26 +64,25 @@ function GroupHeading({ label, open, badge, onToggle }: { label: string; open: b
 }
 
 /**
- * The side menu: the day-to-day work grouped by task, then the system's own groups (admins only),
- * folded until opened. Each group remembers whether it is open; the group of the current page is
- * always open.
+ * The side menu: the day-to-day work grouped by task, then the system's own groups, folded until
+ * opened. It lists only the pages the person's permissions open. Each group remembers whether it is
+ * open; the group of the current page is always open.
  */
-function Nav({ onNavigate, isAdmin }: { onNavigate(): void; isAdmin: boolean }) {
+function Nav({ onNavigate, me }: { onNavigate(): void; me: Me }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const summary = useSummary().data
   const modules = useAdminModules().data
   const moduleOn = (code: string) => modules?.find((m) => m.code === code)?.enabled === true
   const [toggled, setToggled] = useLocalStorage<Record<string, boolean>>({ key: 'admin-nav-groups', defaultValue: {} })
-  // Operators see only the day-to-day sections; the system stays with admins.
-  const groups = [...workGroups, ...(isAdmin ? systemGroups : [])]
-    .map((g) => ({ ...g, items: g.items.filter((it) => (!it.module || moduleOn(it.module)) && (isAdmin || operatorMayOpen(it.to))) }))
+  const groups = [...workGroups, ...systemGroups]
+    .map((g) => ({ ...g, items: g.items.filter((it) => (!it.module || moduleOn(it.module)) && canOpen(me, it.to)) }))
     .filter((g) => g.items.length > 0)
   return (
     <Stack gap="md">
       <Box>
         <SearchButton />
-        <AdminSearch isAdmin={isAdmin} moduleOn={moduleOn} />
+        <AdminSearch me={me} moduleOn={moduleOn} />
       </Box>
       {groups.map((g, i) => {
         const here = g.items.some((it) => isActive(it, pathname))
@@ -108,11 +107,11 @@ function Nav({ onNavigate, isAdmin }: { onNavigate(): void; isAdmin: boolean }) 
   )
 }
 
-/** Whether anything in the menu waits for an admin (its badges), for the folded menu's button on phones. */
+/** Whether anything in the menu waits for the person (the badges of pages they may open), for the folded menu's button on phones. */
 function useWaiting(): boolean {
   const d = useSummary().data
-  return !!d && [d.pendingApplications, d.newChats, d.pendingProperty, d.pendingProposals, d.openAppeals, d.pendingContributions, d.pausedModules]
-    .some((n) => (n ?? 0) > 0)
+  const me = useMe().data
+  return !!d && [...workGroups, ...systemGroups].some((g) => g.items.some((it) => canOpen(me, it.to) && badgeOf(it, d) > 0))
 }
 
 /** The phone menu's button. The menu is folded away there, so a dot on it says something inside waits. */
@@ -207,8 +206,7 @@ export function AdminLayout() {
     )
   }
   if (!me.data) return <Navigate to="/login" replace />
-  if (!isStaff(me.data)) return <Navigate to="/" replace />
-  const isAdmin = me.data.isAdmin
+  if (!can(me.data, 'staff')) return <Navigate to="/" replace />
   return (
     <AppShell header={{ height: 60 }} navbar={{ width: 250, breakpoint: 'sm', collapsed: { mobile: !opened } }} padding="lg">
       <AppShell.Header>
@@ -236,7 +234,7 @@ export function AdminLayout() {
       </AppShell.Header>
       <AppShell.Navbar p="sm">
         <AppShell.Section grow component={ScrollArea}>
-          <Nav onNavigate={close} isAdmin={isAdmin} />
+          <Nav onNavigate={close} me={me.data} />
         </AppShell.Section>
         <AppShell.Section pt="sm" px="sm" style={{ borderTop: '1px solid var(--app-shell-border-color)' }}>
           {/* On phones the header has no room for the title, so the version is here. */}
@@ -247,9 +245,9 @@ export function AdminLayout() {
         </AppShell.Section>
       </AppShell.Navbar>
       <AppShell.Main bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))">
-        {isAdmin || operatorMayOpen(pathname) ? <Outlet /> : (
-          <Alert color="gray" title={t('admin.roles.adminOnly.title')} data-testid="admin-only">
-            {t('admin.roles.adminOnly.text')}
+        {canOpen(me.data, pathname) ? <Outlet /> : (
+          <Alert color="gray" title={t('admin.roles.noAccess.title')} data-testid="no-access">
+            {t('admin.roles.noAccess.text')}
           </Alert>
         )}
       </AppShell.Main>

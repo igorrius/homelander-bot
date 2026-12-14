@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-// AccessAlerts tells every active admin, privately in the bot, when someone gets
-// power over the system: the admin or operator role, an MCP agent, a service
-// account or its new token. A hijacked account that hands out access is then
-// seen at once by the other admins. A nil *AccessAlerts tells nobody.
+// AccessAlerts tells every active Administrator, privately in the bot, when someone gets or loses power over the
+// system: Administrator given or taken, a risky permission added to a role, an MCP agent, a service account or its
+// new token. A hijacked account that hands out access is then seen at once by the other administrators. Other roles
+// are given quietly (an audit entry only). A nil *AccessAlerts tells nobody.
 type AccessAlerts struct {
 	R             Repos
 	Notifier      *Notifier
@@ -19,12 +19,15 @@ type AccessAlerts struct {
 
 // Access alert kinds; each is the i18n key bot.access.<kind>.
 const (
-	AlertAdminGranted    = "adminGranted"
-	AlertOperatorGranted = "operatorGranted"
-	AlertMCPGranted      = "mcpGranted"
-	AlertMCPConnected    = "mcpConnected"
-	AlertServiceCreated  = "serviceCreated"
-	AlertServiceToken    = "serviceToken"
+	AlertAdminGranted = "adminGranted"
+	AlertAdminRemoved = "adminRemoved"
+	// AlertRiskPermission: a risky permission was added to a role (the role editor, stage 2); the subject names the
+	// role and the permission.
+	AlertRiskPermission = "riskPermissionAdded"
+	AlertMCPGranted     = "mcpGranted"
+	AlertMCPConnected   = "mcpConnected"
+	AlertServiceCreated = "serviceCreated"
+	AlertServiceToken   = "serviceToken"
 )
 
 // AccessOrigin is the outbox origin of access alerts to one admin.
@@ -38,7 +41,7 @@ func personName(u User) string {
 	return u.Phone
 }
 
-// Tell queues the alert kind to every active admin. Subject is who got the
+// Tell queues the alert kind to every active Administrator. Subject is who got the
 // access (a person's or a service account's name); the actor is named too.
 func (a *AccessAlerts) Tell(ctx context.Context, kind, subject string, actor Actor) error {
 	if a == nil || a.Notifier == nil || a.I18n == nil {
@@ -50,8 +53,8 @@ func (a *AccessAlerts) Tell(ctx context.Context, kind, subject string, actor Act
 			by = personName(u)
 		}
 	}
-	active, yes := StatusActive, true
-	admins, _, err := a.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
+	active := StatusActive
+	admins, _, err := a.R.Users.List(ctx, UserFilter{RoleKey: RoleKeyAdmin, Status: &active})
 	if err != nil {
 		return err
 	}

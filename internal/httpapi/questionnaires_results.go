@@ -10,10 +10,10 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-func registerQuestionnaireResults(routes map[string]http.HandlerFunc, h handlerCtx) {
-	routes["GET /api/v1/admin/questionnaires/{id}/results"] = h.questionnaireResults
-	routes["GET /api/v1/admin/questionnaires/{id}/export/{format}"] = h.exportQuestionnaire
-	routes["GET /api/v1/admin/questionnaires/{id}/report/{format}"] = h.adminQuestionnaireReport
+func registerQuestionnaireResults(routes map[string]adminRoute, h handlerCtx) {
+	routes["GET /api/v1/admin/questionnaires/{id}/results"] = adminRoute{domain.PermQuestionnairesManage, h.questionnaireResults}
+	routes["GET /api/v1/admin/questionnaires/{id}/export/{format}"] = adminRoute{domain.PermQuestionnairesManage, h.exportQuestionnaire}
+	routes["GET /api/v1/admin/questionnaires/{id}/report/{format}"] = adminRoute{domain.PermQuestionnairesManage, h.adminQuestionnaireReport}
 }
 
 // adminQuestionnaireReport draws a questionnaire's report at either level for an admin; the closed level's downloads
@@ -123,6 +123,8 @@ func (h handlerCtx) questionnaireResults(w http.ResponseWriter, r *http.Request)
 		h.fail(w, err)
 		return
 	}
+	viewer, _ := CurrentUser(r)
+	res = res.ForViewer(viewer) // phone answers are the respondents' phones
 	rows := make([]qResultRowDTO, 0, len(res.Rows))
 	for _, x := range res.Rows {
 		d := qResultRowDTO{Unit: x.Unit.Key(), HouseName: x.HouseName, Number: x.Number, Type: x.Type, EntranceNumber: x.EntranceNumber,
@@ -170,7 +172,8 @@ func (h handlerCtx) exportQuestionnaire(w http.ResponseWriter, r *http.Request) 
 		lang = h.userLocale(r)
 	}
 	var buf bytes.Buffer
-	if err := h.api.Questionnaires.Export(r.Context(), id, format, lang, time.Local, &buf, h.actor(r)); err != nil {
+	viewer, _ := CurrentUser(r)
+	if err := h.api.Questionnaires.Export(r.Context(), id, format, lang, time.Local, &buf, viewer, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}

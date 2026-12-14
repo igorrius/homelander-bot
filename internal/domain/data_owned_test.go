@@ -96,7 +96,7 @@ func TestDataOfDisabledModuleIsNotServed(t *testing.T) {
 	if _, err := e.data.Patch(ctx, "feed.posts", domain.DataInput{Visibility: ptr(domain.VisPublic)}, a); err != nil {
 		t.Fatal(err)
 	}
-	resident := e.mkUser("+380500000002")
+	resident := e.mkResident("+380500000002", e.apt(e.house, 2))
 	keys := func(vs []domain.DataView, err error) string {
 		t.Helper()
 		if err != nil {

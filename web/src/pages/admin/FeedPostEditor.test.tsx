@@ -190,7 +190,8 @@ describe('FeedPostEditor', () => {
   })
 
   it('limits the text to the caption length once an image is added', async () => {
-    mockApi({ ...routes, 'POST /admin/data/assets': { status: 201, body: { id: 12, url: '/api/v1/admin/assets/12' } } })
+    // The feed's own upload route: a news editor (feed.publish) may not touch the data space.
+    const { calls } = mockApi({ ...routes, 'POST /admin/feed/assets': { status: 201, body: { id: 12, url: '/api/v1/admin/assets/12' } } })
     const { user, container } = renderApp('/admin/modules/feed/posts/new')
     const field = await bodyField()
     await user.click(field)
@@ -202,6 +203,7 @@ describe('FeedPostEditor', () => {
     expect(screen.getByText(i18n.t('admin.feed.editor.tooLongWithImage', { max: 1000 }))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: uk.admin.feed.editor.saveDraft })).toBeDisabled()
     expect(container.querySelector('img[src="/api/v1/admin/assets/12"]')).not.toBeNull()
+    expect(callsTo(calls, 'POST /admin/data/assets')).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: uk.admin.feed.editor.removeImage }))
     expect(await screen.findByText('1001 / 4000')).toBeInTheDocument()
   })

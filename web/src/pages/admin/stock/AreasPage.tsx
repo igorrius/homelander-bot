@@ -7,11 +7,13 @@ import { EmptyState } from '../../../components/EmptyState'
 import { formatArea } from '../../../lib/area'
 import { errorText } from '../../../lib/errors'
 import { StockHeader } from './StockHeader'
+import { useCan } from '../../../lib/permissions'
 
 /** Total and living area per house and in total, with the average apartment. */
 export function AreasPage() {
   const { t, i18n } = useTranslation()
   const areas = useAreas()
+  const mayImport = useCan('stock.manage')
   const area = (v: number, known: number) => (known > 0 ? formatArea(v, i18n.language) : '—')
   const cells = (a: AreaStats) => (
     <>
@@ -66,11 +68,13 @@ export function AreasPage() {
             </Table.ScrollContainer>
           </Card>
           <Text size="sm" c="dimmed">{t('admin.areas.hint')}</Text>
-          <div>
-            <Button component={Link} to="/admin/stock/import" variant="light" leftSection={<IconFileImport size={16} />}>
-              {t('admin.areas.fill')}
-            </Button>
-          </div>
+          {mayImport && (
+            <div>
+              <Button component={Link} to="/admin/stock/import" variant="light" leftSection={<IconFileImport size={16} />}>
+                {t('admin.areas.fill')}
+              </Button>
+            </div>
+          )}
         </>
       )}
     </Stack>

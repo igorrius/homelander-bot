@@ -1,15 +1,15 @@
-import { ActionIcon, Alert, Anchor, Avatar, Badge, Button, Card, CopyButton, Group, Paper, Select, Stack, Switch, Text, Title, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Avatar, Badge, Button, Card, CopyButton, Group, Paper, Stack, Switch, Text, Title, Tooltip } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconBrandTelegram, IconCheck, IconCopy, IconPhone } from '@tabler/icons-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useTranslation } from 'react-i18next'
-import { usePatchUser, useUserAction, type UserAction, type UserPatch } from '../../api/admin'
-import { useSite } from '../../api/public'
+import { usePatchUser, useRoles, useSetRole, useUserAction, type UserAction, type UserPatch } from '../../api/admin'
+import { useMe, useSite } from '../../api/public'
 import type { UserCard } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { errorText } from '../../lib/errors'
 import { formatDate, formatDateTime, fullName } from '../../lib/format'
-import { roleOf, rolePatch, useIsAdmin, type Role } from '../../lib/roles'
+import { adminRoleKey, can, canAll, coversRoles, holdsRole, roleName, useCan } from '../../lib/permissions'
 import { StatusBadge } from './StatusBadge'
 import { RejectApplicationButton } from './RejectApplicationButton'
 import { EraseBlock, MoveOutButton } from './UserLeave'
@@ -67,6 +67,8 @@ function BotLink() {
 export function UserSummary({ card }: { card: UserCard }) {
   const { t } = useTranslation()
   const { user } = card
+  // Without people.contacts the server sends the phone masked: shown as it is, with nothing to copy.
+  const contacts = useCan('people.contacts')
   const telegram = card.channels.find((c) => c.type === 'telegram')
   // Activated by an admin without a messenger: counts, but cannot sign in.
   const noMessenger = user.status === 'active' && card.channels.length === 0
@@ -94,7 +96,7 @@ export function UserSummary({ card }: { card: UserCard }) {
           <Group gap="xs" wrap="nowrap">
             <IconPhone size={16} aria-hidden />
             <Text size="sm">{user.phone}</Text>
-            <Copy value={user.phone} label={t('admin.user.copyPhone')} />
+            {contacts && <Copy value={user.phone} label={t('admin.user.copyPhone')} />}
           </Group>
           <Group gap="xs" wrap="nowrap">
             <IconBrandTelegram size={16} aria-hidden />
@@ -125,29 +127,40 @@ export function UserControls({ card }: { card: UserCard }) {
   const { user } = card
   const patch = usePatchUser(user.id)
   const action = useUserAction()
-  const busy = patch.isPending || action.isPending
+  const setRole = useSetRole(user.id)
+  const busy = patch.isPending || action.isPending || setRole.isPending
   const saved = () => notifications.show({ message: t('common.saved'), color: 'green' })
-  const run = (a: UserAction, reason?: string) => {
+  const reset = () => {
     patch.reset()
+    action.reset()
+    setRole.reset()
+  }
+  const run = (a: UserAction, reason?: string) => {
+    reset()
     action.mutate({ id: user.id, action: a, reason }, { onSuccess: saved })
   }
   const setFlag = (body: UserPatch) => {
-    action.reset()
+    reset()
     patch.mutate(body, { onSuccess: saved })
   }
-  const err = patch.error ?? action.error
+  const err = patch.error ?? action.error ?? setRole.error
   const firstAdmin = user.source === 'bootstrap'
   // Activated by an admin without a messenger: counts, but cannot sign in.
   const noMessenger = user.status === 'active' && card.channels.length === 0
-  // Operators work with residents; roles, MCP and the accounts of admins and operators stay with admins.
-  const viewerIsAdmin = useIsAdmin()
-  const role = roleOf(user)
-  const locked = !viewerIsAdmin && role !== 'none'
-  const roles: { value: Role; label: string }[] = [
-    { value: 'none', label: t('admin.roles.none') },
-    { value: 'operator', label: t('admin.roles.operator') },
-    { value: 'admin', label: t('admin.roles.admin') },
-  ]
+  const me = useMe().data
+  const mayAssign = can(me, 'roles.assign')
+  const roles = useRoles()
+  const adminRole = roles.data?.find((r) => r.key === adminRoleKey)
+  const administrator = holdsRole(user, adminRoleKey)
+  // Nobody changes a person whose roles give rights they don't hold (the server refuses it).
+  const locked = !coversRoles(me, user, roles.data)
+  const mayManage = can(me, 'people.manage') && !locked
+  const mayReview = can(me, 'applications.review') && !locked
+  const setAdministrator = (on: boolean) => {
+    if (!adminRole) return
+    reset()
+    setRole.mutate({ roleId: adminRole.id, on }, { onSuccess: saved })
+  }
   return (
     <Card>
       <Stack gap="md">
@@ -155,18 +168,22 @@ export function UserControls({ card }: { card: UserCard }) {
           <Text size="xs" fw={600} c="dimmed" tt="uppercase">
             {t('admin.user.roles')}
           </Text>
-          <Switch label={t('admin.user.isResident')} checked={user.isResident} disabled={busy || locked} onChange={(e) => setFlag({ isResident: e.currentTarget.checked })} />
-          {viewerIsAdmin ? (
-            <>
-              <Select label={t('admin.roles.label')} data={roles} value={role} allowDeselect={false} w={220}
-                disabled={busy || firstAdmin || (noMessenger && role === 'none')} data-testid="role-select"
-                description={noMessenger && role === 'none' ? t('admin.user.adminNeedsMessenger') : t(`admin.roles.hint.${role}`)}
-                onChange={(v) => v && v !== role && setFlag(rolePatch(v as Role))} />
-              <Switch label={t('admin.user.isMcp')} checked={user.isAdmin && !!user.isMcp}
-                disabled={busy || !user.isAdmin} onChange={(e) => setFlag({ isMcp: e.currentTarget.checked })} />
-            </>
-          ) : role !== 'none' && (
-            <Badge variant="light" color={role === 'admin' ? 'grape' : 'blue'} w="fit-content">{t(`admin.roles.${role}`)}</Badge>
+          <Group gap={6}>
+            {user.resident && <Badge variant="light">{t('admin.user.resident')}</Badge>}
+            {user.roles.filter((r) => !(mayAssign && adminRole && r.key === adminRoleKey)).map((r) => (
+              <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'}>{roleName(t, r)}</Badge>
+            ))}
+          </Group>
+          {/* Only an Administrator gives or takes Administrator, and never their own. */}
+          {mayAssign && adminRole && (
+            <Switch label={t('admin.user.administrator')} checked={administrator} data-testid="admin-switch"
+              disabled={busy || firstAdmin || !canAll(me) || me?.id === user.id || (noMessenger && !administrator)}
+              description={noMessenger && !administrator ? t('admin.user.adminNeedsMessenger') : t('admin.user.administratorHint')}
+              onChange={(e) => setAdministrator(e.currentTarget.checked)} />
+          )}
+          {canAll(me) && (
+            <Switch label={t('admin.user.isMcp')} checked={administrator && !!user.isMcp}
+              disabled={busy || !administrator} onChange={(e) => setFlag({ isMcp: e.currentTarget.checked })} />
           )}
         </Stack>
 
@@ -196,11 +213,11 @@ export function UserControls({ card }: { card: UserCard }) {
         )}
         {locked && (
           <Text size="xs" c="dimmed">
-            {t('admin.roles.lockedForOperator')}
+            {t('admin.roles.lockedForStaff')}
           </Text>
         )}
         {!locked && <Group gap="xs">
-          {user.status === 'pending_approval' && (
+          {mayReview && user.status === 'pending_approval' && (
             <>
               <Button color="green" leftSection={<IconCheck size={16} />} loading={busy} onClick={() => run('approve')}>
                 {t('admin.user.approve')}
@@ -210,26 +227,26 @@ export function UserControls({ card }: { card: UserCard }) {
               </RejectApplicationButton>
             </>
           )}
-          {!firstAdmin && (user.status === 'active' || user.status === 'awaiting_activation' || (user.status === 'disabled' && !!user.movedOutAt && !user.erasedAt)) && (
+          {mayManage && !firstAdmin && (user.status === 'active' || user.status === 'awaiting_activation' || (user.status === 'disabled' && !!user.movedOutAt && !user.erasedAt)) && (
             <ConfirmButton color="red" variant="light" disabled={busy} message={t('admin.user.disableConfirm', { name: fullName(user) })} onConfirm={() => run('disable')}>
               {t('admin.user.disable')}
             </ConfirmButton>
           )}
-          {user.status === 'awaiting_activation' && role === 'none' && (
+          {mayManage && user.status === 'awaiting_activation' && user.roles.length === 0 && (
             <ConfirmButton variant="light" disabled={busy} message={t('admin.user.activateConfirm', { name: fullName(user) })} onConfirm={() => run('activate')}>
               {t('admin.user.activate')}
             </ConfirmButton>
           )}
-          {user.status === 'disabled' && !user.erasedAt && (
+          {mayManage && user.status === 'disabled' && !user.erasedAt && (
             <Button loading={busy} onClick={() => run('enable')}>
               {t('admin.user.enable')}
             </Button>
           )}
-          {!firstAdmin && !user.erasedAt && !user.movedOutAt && user.status !== 'pending_approval' && user.status !== 'rejected' && (
+          {mayManage && !firstAdmin && !user.erasedAt && !user.movedOutAt && user.status !== 'pending_approval' && user.status !== 'rejected' && (
             <MoveOutButton card={card} disabled={busy} />
           )}
         </Group>}
-        {!locked && !firstAdmin && <EraseBlock card={card} canErase={viewerIsAdmin} />}
+        {!locked && !firstAdmin && <EraseBlock card={card} canErase={can(me, 'people.erase')} canDecline={can(me, 'privacy.manage')} />}
         {firstAdmin && (
           <Text size="xs" c="dimmed">
             {t('admin.user.firstAdminLocked')}

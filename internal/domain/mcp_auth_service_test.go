@@ -249,11 +249,9 @@ func TestMCPVerifyChecksUser(t *testing.T) {
 		back func() error
 	}{
 		{"admin revoked", func() error {
-			_, err := m.users.Update(ctx, m.admin.ID, domain.UserPatch{IsAdmin: ptr(false)}, actor(other))
-			return err
+			return m.roles.Unassign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, actor(other))
 		}, func() error {
-			_, err := m.users.Update(ctx, m.admin.ID, domain.UserPatch{IsAdmin: ptr(true)}, actor(other))
-			return err
+			return m.roles.Assign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, actor(other))
 		}},
 		{"mcp revoked", func() error {
 			_, err := m.users.Update(ctx, m.admin.ID, domain.UserPatch{IsMCP: ptr(false)}, actor(other))
@@ -263,7 +261,17 @@ func TestMCPVerifyChecksUser(t *testing.T) {
 			return err
 		}},
 		{"disabled", func() error { return m.users.Disable(ctx, m.admin.ID, actor(other)) },
-			func() error { m.link(m.admin, "777"); return m.users.Enable(ctx, m.admin.ID, actor(other)) }},
+			func() error {
+				m.link(m.admin, "777")
+				if err := m.users.Enable(ctx, m.admin.ID, actor(other)); err != nil {
+					return err
+				}
+				// Disabling took Administrator away; it does not come back on Enable.
+				if m.get(m.admin.ID).IsAdministrator() {
+					return errors.New("Administrator came back on Enable")
+				}
+				return m.roles.Assign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, actor(other))
+			}},
 	}
 	for _, s := range steps {
 		tk := m.tokens()
@@ -320,11 +328,9 @@ func TestMCPCutOffRevokesOldTokens(t *testing.T) {
 		cut, back func() error
 	}{
 		{"admin revoked", func() error {
-			_, err := m.users.Update(ctx, m.admin.ID, domain.UserPatch{IsAdmin: ptr(false)}, actor(other))
-			return err
+			return m.roles.Unassign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, actor(other))
 		}, func() error {
-			_, err := m.users.Update(ctx, m.admin.ID, domain.UserPatch{IsAdmin: ptr(true)}, actor(other))
-			return err
+			return m.roles.Assign(ctx, m.admin.ID, m.role(domain.RoleKeyAdmin).ID, actor(other))
 		}},
 		{"mcp off", func() error {
 			_, err := m.users.Update(ctx, m.admin.ID, domain.UserPatch{IsMCP: ptr(false)}, actor(other))

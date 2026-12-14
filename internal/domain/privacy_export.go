@@ -79,7 +79,7 @@ type PersonalExport struct {
 		Locale      string     `json:"locale"`
 		Status      string     `json:"status"`
 		Resident    bool       `json:"resident"`
-		Admin       bool       `json:"admin"`
+		Roles       []string   `json:"roles"`
 		CreatedAt   time.Time  `json:"createdAt"`
 		ActivatedAt *time.Time `json:"activatedAt,omitempty"`
 	} `json:"profile"`
@@ -102,7 +102,11 @@ func (s *PrivacyService) Export(ctx context.Context, userID int64, a Actor) (Per
 	out.ExportedAt = s.Now()
 	p := &out.Profile
 	p.FirstName, p.LastName, p.Phone, p.Locale, p.Status = u.FirstName, u.LastName, u.Phone, u.Locale, string(u.Status)
-	p.Resident, p.Admin, p.CreatedAt, p.ActivatedAt = u.IsResident, u.IsAdmin, u.CreatedAt, u.ActivatedAt
+	p.Resident, p.CreatedAt, p.ActivatedAt = u.Resident(), u.CreatedAt, u.ActivatedAt
+	p.Roles = []string{}
+	for _, r := range u.Roles {
+		p.Roles = append(p.Roles, r.Name)
+	}
 	rs, err := s.R.Residencies.ListByUser(ctx, userID)
 	if err != nil {
 		return out, err

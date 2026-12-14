@@ -1,0 +1,119 @@
+import { useMe } from '../api/public'
+
+/**
+ * A permission key of the catalog (internal/domain/permissions.go), plus "staff": holds any role. The server's
+ * access table (internal/httpapi/testdata/admin_route_permissions.txt) names one for every admin route; the panel
+ * shows only what the person's /me permissions open (roles and access, spec §7).
+ */
+export type Permission =
+  | 'staff'
+  | 'people.view' | 'people.contacts' | 'people.manage' | 'applications.review' | 'property.manage' | 'people.erase' | 'roles.assign'
+  | 'feed.publish' | 'polls.manage' | 'polls.results.view' | 'questionnaires.manage' | 'chats.manage' | 'pages.manage' | 'invite.send'
+  | 'penalties.manage' | 'projects.manage' | 'vehicles.manage' | 'reports.view'
+  | 'roles.manage' | 'stock.manage' | 'labels.manage' | 'site.manage' | 'modules.manage' | 'data.manage'
+  | 'notifications.manage' | 'privacy.manage' | 'backups.manage' | 'audit.view' | 'integrations.manage'
+
+/** The key of the Administrator role. */
+export const adminRoleKey = 'admin'
+
+/**
+ * A role's name for display. The Administrator is stored with its English name, so the panel names it in the
+ * viewer's language; other roles are the community's own and show as written.
+ */
+export function roleName(t: (key: string) => string, r: { key: string; name: string }): string {
+  return r.key === adminRoleKey ? t('admin.user.administrator') : r.name
+}
+
+/** Whether the person may do p: "*" (the Administrator) matches every permission. */
+export function can(me: { permissions?: readonly string[] } | null | undefined, p: Permission): boolean {
+  const have = me?.permissions
+  return !!have && (have.includes('*') || have.includes(p))
+}
+
+/** Whether the person holds every permission, now and later: the Administrator role. */
+export function canAll(me: { permissions?: readonly string[] } | null | undefined): boolean {
+  return !!me?.permissions?.includes('*')
+}
+
+/** Whether the person holds the role with this key ("admin": the Administrator). */
+export function holdsRole(u: { roles?: readonly { key: string }[] } | null | undefined, key: string): boolean {
+  return !!u?.roles?.some((r) => r.key === key)
+}
+
+/**
+ * Whether the viewer's rights cover every permission of the target's roles. The server refuses to let anyone change
+ * a person with more rights than their own (an Administrator included); roles are the community's list.
+ */
+export function coversRoles(me: { permissions?: readonly string[] } | null | undefined, target: { roles?: readonly { id: number; key: string }[] },
+  roles: readonly { id: number; permissions: readonly string[] }[] | undefined): boolean {
+  if (canAll(me)) return true
+  const have = me?.permissions ?? []
+  return (target.roles ?? []).every((r) => {
+    if (r.key === adminRoleKey) return false
+    const role = roles?.find((x) => x.id === r.id)
+    return !!role && role.permissions.every((p) => have.includes(p))
+  })
+}
+
+/** Whether the signed-in person may do p (false while loading). */
+export function useCan(p: Permission): boolean {
+  return can(useMe().data, p)
+}
+
+/**
+ * The permission each admin panel page needs: the one of the page's main GET route in the server's access table.
+ * Editors of a dictionary every staff role reads (statuses, chat labels, property fields) and pages that only write
+ * (the stock import, a new poll) need their write permission. A path takes the entry of its longest prefix.
+ */
+export const pagePermission: Record<string, Permission> = {
+  '/admin': 'staff',
+  '/admin/applications': 'applications.review',
+  '/admin/resident-list': 'applications.review',
+  '/admin/users': 'people.view',
+  '/admin/houses': 'staff',
+  '/admin/stock': 'staff',
+  '/admin/stock/import': 'stock.manage',
+  '/admin/stock/reports': 'reports.view',
+  '/admin/premises': 'staff',
+  '/admin/property': 'property.manage',
+  '/admin/property/fields': 'labels.manage',
+  '/admin/property/export': 'privacy.manage',
+  '/admin/chats': 'staff',
+  '/admin/chats/labels': 'labels.manage',
+  '/admin/statuses': 'labels.manage',
+  '/admin/site': 'site.manage',
+  '/admin/pages': 'site.manage',
+  '/admin/languages': 'site.manage',
+  '/admin/notifications': 'notifications.manage',
+  '/admin/modules': 'modules.manage',
+  '/admin/proposals': 'staff',
+  '/admin/service-accounts': 'integrations.manage',
+  '/admin/data': 'data.manage',
+  '/admin/privacy': 'privacy.manage',
+  '/admin/backups': 'backups.manage',
+  '/admin/audit': 'audit.view',
+  '/api/v1/admin/metrics': 'audit.view',
+  '/admin/modules/feed': 'feed.publish',
+  '/admin/modules/polls': 'polls.results.view',
+  '/admin/modules/polls/new': 'polls.manage',
+  '/admin/modules/questionnaires': 'questionnaires.manage',
+  '/admin/modules/pages': 'pages.manage',
+  '/admin/modules/projects': 'projects.manage',
+  '/admin/modules/penalties': 'penalties.manage',
+  '/admin/modules/vehicles': 'vehicles.manage',
+}
+
+/** The permission a panel path needs (query and trailing slash ignored); "staff" for a path not listed. */
+export function pagePermissionOf(path: string): Permission {
+  const p = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
+  let best = ''
+  for (const k of Object.keys(pagePermission)) {
+    if ((p === k || p.startsWith(k + '/')) && k.length > best.length) best = k
+  }
+  return best ? pagePermission[best] : 'staff'
+}
+
+/** Whether the person may open the panel page at path. */
+export function canOpen(me: { permissions?: readonly string[] } | null | undefined, path: string): boolean {
+  return can(me, pagePermissionOf(path))
+}

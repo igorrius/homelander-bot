@@ -73,12 +73,13 @@ func TestActivateAwaitingUser(t *testing.T) {
 			events = append(events, p)
 		}
 	}
-	u := a.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
+	// Approved with a premise: once active in the bot they are a resident, and the modules hear so.
+	u := a.mkResident("+380500000001", a.apt(a.house, 3), func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
 	res, got, err := activate(a, "111", "+380500000001")
 	if err != nil || res != domain.Activated || got.ID != u.ID {
 		t.Fatalf("activate = %s %+v %v", res, got, err)
 	}
-	if len(events) != 1 || events[0]["user"] != u.ID || len(events[0]) != 2 {
+	if len(events) != 1 || events[0]["user"] != u.ID || events[0]["resident"] != true || len(events[0]) != 2 {
 		t.Errorf("events = %v", events)
 	}
 	stored := a.get(u.ID)
@@ -156,12 +157,17 @@ func TestBootstrapOnlyWithoutAdmins(t *testing.T) {
 	t.Parallel()
 	a := newAuthEnv(t)
 	a.auth.BootstrapPhone = "+380500000001"
+	a.auth.DefaultLocale = func(ctxT) string { return "uk" }
 	res, u, err := activate(a, "111", "380500000001")
-	if err != nil || res != domain.BootstrapAdmin || !u.IsAdmin || u.IsResident || u.Status != domain.StatusActive || u.Source != domain.SourceBootstrap {
+	if err != nil || res != domain.BootstrapAdmin || !u.IsAdministrator() || !u.Can(domain.PermPeopleErase) || u.Resident() ||
+		u.Status != domain.StatusActive || u.Source != domain.SourceBootstrap {
 		t.Fatalf("bootstrap = %s %+v %v", res, u, err)
 	}
 	if a.auditCount(domain.ActBootstrapAdmin) != 1 {
 		t.Error("no bootstrap audit")
+	}
+	if l, users := a.roleLabel(a.role(domain.RoleKeyAdmin)); len(users) != 1 || users[0] != u.ID || l.Name != "Адміністратор" {
+		t.Errorf("the Administrator label %q is on %v", l.Name, users)
 	}
 	// Once an admin exists the bootstrap phone gets the normal rules.
 	a.auth.BootstrapPhone = "+380500000002"
@@ -176,7 +182,7 @@ func TestBootstrapReusesExistingRow(t *testing.T) {
 	a.auth.BootstrapPhone = "+380500000001"
 	u := a.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusPendingApproval })
 	res, got, err := activate(a, "111", "+380500000001")
-	if err != nil || res != domain.BootstrapAdmin || got.ID != u.ID || !got.IsAdmin {
+	if err != nil || res != domain.BootstrapAdmin || got.ID != u.ID || !got.IsAdministrator() {
 		t.Errorf("bootstrap over a pending row = %s %+v %v", res, got, err)
 	}
 }

@@ -451,3 +451,26 @@ func TestAppealNoticeLabelReachesNobody(t *testing.T) {
 		t.Fatalf("notices = %+v", items)
 	}
 }
+
+// TestAppealsGoToPenaltyManagers (roles spec §5.3): an appeal reaches, privately, the holders of penalties.manage
+// (Administrators included) and not someone whose role gives other rights.
+func TestAppealsGoToPenaltyManagers(t *testing.T) {
+	t.Parallel()
+	e := newAppealEnv(t)
+	judge := e.mkUser("+380500000041", holding(e.mkRole("judge", domain.PermPenaltiesManage).Key))
+	e.link(judge, "2000041")
+	editor := e.mkUser("+380500000042", holding(e.mkRole("editor", domain.PermFeedPublish).Key))
+	e.link(editor, "2000042")
+	pen := e.issue(e.req(domain.PenaltyWarning, 0, e.yard))
+	_, err := e.pen.AppealFromCabinet(ctx, e.person.ID, pen.ID, "unfair")
+	e.must(err)
+	to := map[int64]bool{}
+	for _, it := range e.outbox(domain.PenaltyAppealAdminsOrigin(pen.ID)) {
+		if it.UserID != nil {
+			to[*it.UserID] = true
+		}
+	}
+	if !to[judge.ID] || to[editor.ID] {
+		t.Fatalf("appeal notices to %v (judge %d, editor %d)", to, judge.ID, editor.ID)
+	}
+}

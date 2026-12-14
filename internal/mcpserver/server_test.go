@@ -138,8 +138,8 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	}
 	e.srv = httptest.NewServer(mcpserver.New(e.deps))
 	t.Cleanup(e.srv.Close)
-	e.admin = e.mkUser("+380500000099", func(u *domain.User) { u.IsAdmin, u.IsMCP = true, true })
-	e.mkUser("+380500000098", func(u *domain.User) { u.IsAdmin = true })
+	e.admin = e.mkUser("+380500000099", func(u *domain.User) { u.Roles, u.IsMCP = adminRole(), true })
+	e.mkUser("+380500000098", func(u *domain.User) { u.Roles = adminRole() })
 	e.access = e.token(e.admin)
 	gs, _ := auth.Grants(ctx, e.admin.ID)
 	e.grant = gs[0]
@@ -157,6 +157,9 @@ func (e *env) applyProposal(id int64) {
 		e.t.Fatal(err)
 	}
 }
+
+// adminRole is the Administrator role, for a user made by mkUser.
+func adminRole() []domain.RoleRef { return []domain.RoleRef{{Key: domain.RoleKeyAdmin}} }
 
 func (e *env) mkUser(phone string, mod func(*domain.User)) domain.User {
 	e.t.Helper()

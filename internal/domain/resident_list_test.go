@@ -1,7 +1,9 @@
 package domain_test
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -263,5 +265,53 @@ func TestApproveMany(t *testing.T) {
 	n, failed, err := r.users.ApproveMany(ctx, append(ids, r.admin.ID), domain.Actor{UserID: &r.admin.ID})
 	if err != nil || n != 2 || len(failed) != 1 || failed[0] != r.admin.ID {
 		t.Fatalf("approved %d, failed %v, err %v", n, failed, err)
+	}
+}
+
+// activatedEvents records the user.activated events the user service hands to the modules, as "<user> <resident>".
+func (r *regEnv) activatedEvents() *[]string {
+	var events []string
+	r.users.Events = func(_ context.Context, topic string, p map[string]any) {
+		if topic == domain.UserActivatedTopic {
+			events = append(events, fmt.Sprintf("%v %v", p["user"], p["resident"]))
+		}
+	}
+	return &events
+}
+
+// An application the resident list approves in the bot makes an active resident: a live module that invites
+// residents to the house group hears resident: true, read from the stored person with the premises just written.
+func TestResidentListApprovalTellsModulesResident(t *testing.T) {
+	t.Parallel()
+	r := newRegEnv(t)
+	events := r.activatedEvents()
+	r.importList(listFile("phone,premise", "+380501112233,3"), false)
+	u := r.applyInBot("3001", "+380501112233", 3)
+	if !u.Resident() {
+		t.Fatalf("user = %+v, want an active resident", u)
+	}
+	if want := fmt.Sprintf("%d true", u.ID); len(*events) != 1 || (*events)[0] != want {
+		t.Errorf("events = %v, want [%s]", *events, want)
+	}
+}
+
+// Someone who moved out applies again in the bot and the resident list approves them: resident: true, though the
+// account was read before its new premises were written.
+func TestResidentListReapplyTellsModulesResident(t *testing.T) {
+	t.Parallel()
+	r := newRegEnv(t)
+	r.importList(listFile("phone,premise", "+380501112233,3"), false)
+	u := r.applyInBot("3001", "+380501112233", 3)
+	r.must(r.users.MoveOut(ctx, u.ID, domain.MoveOutInput{}, actor(r.admin)))
+	if got := r.get(u.ID); got.HasResidency || !got.MayReapply() {
+		t.Fatalf("moved out = %+v", got)
+	}
+	events := r.activatedEvents()
+	again := r.applyInBot("3001", "+380501112233", 3)
+	if again.ID != u.ID || !again.Resident() {
+		t.Fatalf("applied again = %+v, want the same account, an active resident", again)
+	}
+	if want := fmt.Sprintf("%d true", u.ID); len(*events) != 1 || (*events)[0] != want {
+		t.Errorf("events = %v, want [%s]", *events, want)
 	}
 }

@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useMe } from '../../api/public'
 import {
-  useAddResidency, useDeleteResidency, usePatchUser, useRevokeGrant, useSetGrantScopes, useStatuses, useUnlinkChannel, useUpdateResidency, useUserCard,
+  useAddResidency, useDeleteResidency, usePatchUser, useRevokeGrant, useRoles, useSetGrantScopes, useStatuses, useUnlinkChannel, useUpdateResidency, useUserCard,
   type UserPatch,
 } from '../../api/admin'
 import type { AdminUser, Residency, UserCard } from '../../api/types'
@@ -18,6 +18,7 @@ import { errorText, useApiErrors } from '../../lib/errors'
 import { formatDateTime, fullName } from '../../lib/format'
 import { useLanguageName, useLanguages } from '../../lib/languages'
 import { useLocalized } from '../../lib/localized'
+import { adminRoleKey, can, coversRoles, holdsRole } from '../../lib/permissions'
 import { useLabels } from '../../api/chats'
 import { AuditTable } from './AuditTable'
 import { PenaltyPager } from './PenaltyPager'
@@ -38,7 +39,7 @@ function useSaved() {
   return () => notifications.show({ message: t('common.saved'), color: 'green' })
 }
 
-function Details({ user }: { user: AdminUser }) {
+function Details({ user, readOnly }: { user: AdminUser; readOnly: boolean }) {
   const { t } = useTranslation()
   const patch = usePatchUser(user.id)
   const saved = useSaved()
@@ -66,28 +67,33 @@ function Details({ user }: { user: AdminUser }) {
         <Stack>
           <Title order={3} size="h4">{t('admin.user.details')}</Title>
           <Group grow align="flex-start">
-            <TextInput label={t('register.firstName')} value={firstName} onChange={(e) => setFirstName(e.currentTarget.value)} error={fields.firstName} />
-            <TextInput label={t('register.lastName')} value={lastName} onChange={(e) => setLastName(e.currentTarget.value)} error={fields.lastName} />
+            <TextInput label={t('register.firstName')} value={firstName} onChange={(e) => setFirstName(e.currentTarget.value)} error={fields.firstName}
+              readOnly={readOnly} />
+            <TextInput label={t('register.lastName')} value={lastName} onChange={(e) => setLastName(e.currentTarget.value)} error={fields.lastName}
+              readOnly={readOnly} />
           </Group>
           <Group grow align="flex-start">
+            {/* A masked phone (no people.contacts) is shown as it came and sent back only when changed. */}
             <TextInput label={t('register.phone')} type="tel" value={phone} onChange={(e) => setPhone(e.currentTarget.value)} error={fields.phone}
-              description={user.hasTelegram ? t('admin.user.phoneLocked') : undefined} />
+              readOnly={readOnly} description={user.hasTelegram && !readOnly ? t('admin.user.phoneLocked') : undefined} />
             <Select label={t('admin.user.locale')} value={locale} onChange={(v) => v && setLocale(v)} allowDeselect={false}
-              data={languages.map((l) => ({ value: l, label: languageName(l) }))} error={fields.locale} />
+              data={languages.map((l) => ({ value: l, label: languageName(l) }))} error={fields.locale} readOnly={readOnly} />
           </Group>
           {message && <Alert color="red">{message}</Alert>}
-          <Group>
-            <Button type="submit" loading={patch.isPending}>
-              {t('admin.user.saveDetails')}
-            </Button>
-          </Group>
+          {!readOnly && (
+            <Group>
+              <Button type="submit" loading={patch.isPending}>
+                {t('admin.user.saveDetails')}
+              </Button>
+            </Group>
+          )}
         </Stack>
       </form>
     </Card>
   )
 }
 
-function Labels({ card }: { card: UserCard }) {
+function Labels({ card, readOnly }: { card: UserCard; readOnly: boolean }) {
   const { t } = useTranslation()
   const labels = useLabels()
   const [editing, setEditing] = useState(false)
@@ -96,7 +102,7 @@ function Labels({ card }: { card: UserCard }) {
       <Stack gap="sm">
         <Group justify="space-between">
           <Title order={3} size="h4">{t('admin.user.labels')}</Title>
-          <Button size="xs" variant="default" onClick={() => setEditing(true)}>{t('admin.user.editLabels')}</Button>
+          {!readOnly && <Button size="xs" variant="default" onClick={() => setEditing(true)}>{t('admin.user.editLabels')}</Button>}
         </Group>
         <LabelBadges ids={card.labelIds} labels={labels.data ?? []} empty={t('admin.user.noLabels')} />
         <Text size="xs" c="dimmed">{t('admin.user.labelsHint')}</Text>
@@ -110,7 +116,7 @@ function Labels({ card }: { card: UserCard }) {
   )
 }
 
-function Channels({ card }: { card: UserCard }) {
+function Channels({ card, readOnly }: { card: UserCard; readOnly: boolean }) {
   const { t, i18n } = useTranslation()
   const unlink = useUnlinkChannel(card.user.id)
   const saved = useSaved()
@@ -130,7 +136,7 @@ function Channels({ card }: { card: UserCard }) {
                   {formatDateTime(c.linkedAt, i18n.language)}
                 </Text>
               </Group>
-              {card.user.source !== 'bootstrap' && (
+              {!readOnly && card.user.source !== 'bootstrap' && (
                 <ConfirmButton size="xs" color="red" variant="light" loading={unlink.isPending} message={t('admin.user.unlinkHint')}
                   onConfirm={() => unlink.mutate(c.id, { onSuccess: saved })}>
                   {t('admin.user.unlink')}
@@ -232,7 +238,7 @@ function ConnectAgent({ user }: { user: AdminUser }) {
   )
 }
 
-function Residencies({ card }: { card: UserCard }) {
+function Residencies({ card, readOnly }: { card: UserCard; readOnly: boolean }) {
   const { t } = useTranslation()
   const text = useLocalized()
   const statuses = useStatuses()
@@ -271,7 +277,7 @@ function Residencies({ card }: { card: UserCard }) {
           )}
         </Table.Td>
         <Table.Td>
-          <Group gap="xs" justify="flex-end" wrap="nowrap">
+          {!readOnly && <Group gap="xs" justify="flex-end" wrap="nowrap">
             <ActionIcon variant="subtle" aria-label={t('admin.user.editResidency')} onClick={() => {
               update.reset()
               setEditing(r.id)
@@ -282,7 +288,7 @@ function Residencies({ card }: { card: UserCard }) {
               message={t('admin.user.removeResidencyConfirm', { place: premisePlace(t, r) })} onConfirm={() => remove.mutate(r.id, { onSuccess: saved })}>
               <IconTrash size={16} />
             </ConfirmButton>
-          </Group>
+          </Group>}
         </Table.Td>
       </Table.Tr>
     )
@@ -291,7 +297,7 @@ function Residencies({ card }: { card: UserCard }) {
       <Stack>
         <Group justify="space-between">
           <Title order={3} size="h4">{t('admin.user.residencies')}</Title>
-          {editing !== 'new' && (
+          {!readOnly && editing !== 'new' && (
             <Button size="xs" variant="light" onClick={() => {
               add.reset()
               setEditing('new')
@@ -300,7 +306,6 @@ function Residencies({ card }: { card: UserCard }) {
             </Button>
           )}
         </Group>
-        {!card.user.isResident && card.residencies.length > 0 && <Alert color="yellow">{t('admin.user.notResidentHint')}</Alert>}
         <Table.ScrollContainer minWidth={440}>
         <Table aria-label={t('admin.user.residencies')}>
           <Table.Thead>
@@ -401,8 +406,11 @@ export function UserCardPage() {
   const id = Number(useParams().id)
   const card = useUserCard(id)
   const me = useMe()
-  const penaltiesOn = useModuleEnabled('penalties') === true
-  const vehiclesOn = useModuleEnabled('vehicles') === true
+  const roles = useRoles()
+  // Each section and button follows the route it calls (the server's access table).
+  const penaltiesOn = useModuleEnabled('penalties') === true && can(me.data, 'penalties.manage')
+  const vehiclesOn = useModuleEnabled('vehicles') === true && can(me.data, 'vehicles.manage')
+  const consentsOn = can(me.data, 'privacy.manage')
   const [penaltyPage, setPenaltyPage] = useState(1)
   const penalties = useUserPenalties(id, penaltiesOn, penaltyPage)
   // Wide screens show the menu and the open section side by side; phones show the menu, then a section on its own.
@@ -410,7 +418,7 @@ export function UserCardPage() {
   const [params] = useSearchParams()
   const { pathname } = useLocation()
   const raw = params.get('tab')
-  const on = (s: Section) => (s === 'vehicles' ? vehiclesOn : s === 'penalties' ? penaltiesOn : true)
+  const on = (s: Section) => (s === 'vehicles' ? vehiclesOn : s === 'penalties' ? penaltiesOn : s === 'consents' ? consentsOn : true)
   const chosen: Section | null = (sections as readonly string[]).includes(raw ?? '') && on(raw as Section) ? (raw as Section) : null
   // A phone with no section chosen (or an unknown one) shows the menu; a wide screen opens the details.
   const tab: Section | null = chosen ?? (wide || raw ? 'details' : null)
@@ -432,13 +440,16 @@ export function UserCardPage() {
   if (card.isPending) return <Loader />
   if (card.isError) return <Alert color="red">{errorText(t, card.error)}</Alert>
   const { user } = card.data
+  // Changing the person needs people.manage and rights that cover every permission of their roles.
+  const readOnly = !can(me.data, 'people.manage') || !coversRoles(me.data, user, roles.data)
+  const administrator = holdsRole(user, adminRoleKey)
   const tg = card.data.channels.find((c) => c.type === 'telegram')
   const detailsKey = [user.firstName, user.lastName, user.phone, user.locale].join('|')
   const navItems: NavItem[] = [
     { key: 'details' },
     { key: 'apartments', count: card.data.residencies.length },
     { key: 'channels', count: card.data.channels.length },
-    { key: 'consents' },
+    ...(consentsOn ? [{ key: 'consents' as const }] : []),
     { key: 'history' },
     ...(vehiclesOn ? [{ key: 'vehicles' as const }] : []),
     ...(penaltiesOn ? [{ key: 'penalties' as const, count: penalties.data?.total }] : []),
@@ -480,25 +491,25 @@ export function UserCardPage() {
             )}
             {panel('details', (
               <Stack>
-                <Details key={detailsKey} user={user} />
-                <Labels card={card.data} />
+                <Details key={detailsKey} user={user} readOnly={readOnly} />
+                <Labels card={card.data} readOnly={readOnly} />
               </Stack>
             ))}
-            {panel('apartments', <Residencies card={card.data} />)}
+            {panel('apartments', <Residencies card={card.data} readOnly={readOnly} />)}
             {panel('channels', (
               <Stack>
-                <Channels card={card.data} />
-                {me.data?.isAdmin && (user.isAdmin || (card.data.mcpGrants ?? []).length > 0) && <Agents card={card.data} />}
-                {user.isAdmin && me.data?.id === user.id && <ConnectAgent user={user} />}
+                <Channels card={card.data} readOnly={readOnly} />
+                {can(me.data, 'integrations.manage') && (administrator || (card.data.mcpGrants ?? []).length > 0) && <Agents card={card.data} />}
+                {administrator && me.data?.id === user.id && <ConnectAgent user={user} />}
               </Stack>
             ))}
-            {panel('consents', tab === 'consents' && <UserConsents userId={user.id} locale={user.locale} />)}
+            {consentsOn && panel('consents', tab === 'consents' && <UserConsents userId={user.id} locale={user.locale} />)}
             {panel('history', (
               <Card>
                 <Stack>
                   <Group justify="space-between">
                     <Title order={3} size="h4">{t('admin.user.audit')}</Title>
-                    {me.data?.isAdmin && (
+                    {can(me.data, 'audit.view') && (
                       <Anchor component={Link} to={`/admin/audit?userId=${user.id}`} size="sm">
                         {t('admin.user.allAudit')}
                       </Anchor>

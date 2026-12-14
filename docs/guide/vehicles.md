@@ -89,7 +89,7 @@ state, who answered and, when the owner sent it, the phone as a link to dial.
 | Calls an hour, Calls a day | 5, 20 | Per caller; 0 turns a limit off. |
 | Same plate again after | 10 min | One caller can't call the same car sooner. |
 | A call lasts | 60 min | After this the owners' buttons stop working and an unanswered caller is told. |
-| Who hears about calls nobody answers | Admins | **Admins**, **People with a label** or **Nobody**. |
+| Who hears about calls nobody answers | People who manage vehicles | **People who manage vehicles** (the `vehicles.manage` permission), **People with a label** or **Nobody**. |
 | Announce in a group | off | A label; its chats and forum topics get a public post. |
 | Tell them after | 10 min | If no owner answered by then. Used by both the escalation and the announcement. |
 

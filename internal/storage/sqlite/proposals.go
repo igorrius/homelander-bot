@@ -81,6 +81,16 @@ func (r Proposals) List(ctx context.Context, f domain.ProposalFilter) ([]domain.
 	if f.GrantID != 0 {
 		where, args = append(where, "grant_id = ?"), append(args, f.GrantID)
 	}
+	if f.Kinds != nil {
+		if len(f.Kinds) == 0 {
+			where = append(where, "0 = 1")
+		} else {
+			where = append(where, "kind IN (?"+strings.Repeat(", ?", len(f.Kinds)-1)+")")
+			for _, k := range f.Kinds {
+				args = append(args, k)
+			}
+		}
+	}
 	cond := ""
 	if len(where) > 0 {
 		cond = " WHERE " + strings.Join(where, " AND ")

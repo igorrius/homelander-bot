@@ -11,6 +11,7 @@ import { ModuleGate } from './ModuleOff'
 import { personName } from '../../lib/penalties'
 import { PenaltyPager } from './PenaltyPager'
 import { PenaltyTable } from './PenaltyTable'
+import { PageLink } from '../../components/PageLink'
 
 /** Opens the issue page with this person already picked. */
 export function IssueButton({ messenger, externalId }: { messenger: string; externalId: string }) {
@@ -38,7 +39,7 @@ function Person({ messenger, externalId }: { messenger: string; externalId: stri
           <Group gap="sm" wrap="wrap">
             <Title order={2} size="h3">{personName(person)}</Title>
             {person.userId ? (
-              <Anchor component={Link} to={`/admin/users/${person.userId}?tab=penalties`} size="sm">{t('admin.penalties.person.card')}</Anchor>
+              <PageLink to={`/admin/users/${person.userId}?tab=penalties`} size="sm">{t('admin.penalties.person.card')}</PageLink>
             ) : (
               <Badge variant="light" color="gray">{t('admin.penalties.person.notRegistered')}</Badge>
             )}

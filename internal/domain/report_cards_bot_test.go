@@ -31,7 +31,7 @@ func TestReportBotPDF(t *testing.T) {
 	c := newCardEnv(t)
 	p := c.poll()
 	pollID, projID := strconv.FormatInt(p.ID, 10), strconv.FormatInt(c.pr.ID, 10)
-	outsider := c.mkUser("+380500000099", func(u *domain.User) { u.IsResident = false })
+	outsider := c.mkUser("+380500000099")
 	c.link(outsider, "9099")
 	cases := []struct {
 		who, tg, data string

@@ -21,48 +21,62 @@ const (
 	maxUpload       = 5<<20 + 1<<10
 )
 
-// RegisterAdmin adds the /api/v1/admin routes: the day-to-day ones (OperatorRoute)
-// behind RequireStaff, every other one behind RequireAdmin.
-func RegisterAdmin(s *Server, api API) {
-	h := handlerCtx{s, api}
-	routes := map[string]http.HandlerFunc{
-		"GET /api/v1/admin/summary":                            h.summary,
-		"GET /api/v1/admin/community":                          h.adminCommunity,
-		"GET /api/v1/admin/users":                              h.listUsers,
-		"POST /api/v1/admin/users":                             h.addUser,
-		"GET /api/v1/admin/users/{id}":                         h.userCard,
-		"PATCH /api/v1/admin/users/{id}":                       h.patchUser,
-		"POST /api/v1/admin/users/{id}/approve":                h.userAction(api.Users.Approve),
-		"POST /api/v1/admin/users/{id}/reject":                 h.rejectUser,
-		"POST /api/v1/admin/users/{id}/disable":                h.userAction(api.Users.Disable),
-		"POST /api/v1/admin/users/{id}/enable":                 h.userAction(api.Users.Enable),
-		"POST /api/v1/admin/users/{id}/activate":               h.userAction(api.Users.ActivateManually),
-		"POST /api/v1/admin/users/{id}/move-out":               h.moveOut,
-		"POST /api/v1/admin/users/{id}/erase":                  h.userAction(api.Users.Erase),
-		"POST /api/v1/admin/users/{id}/erase/decline":          h.userAction(api.Users.DeclineErase),
-		"GET /api/v1/admin/users/erase-requests":               h.eraseRequests,
-		"DELETE /api/v1/admin/users/{id}/channels/{channelId}": h.unlink,
-		"DELETE /api/v1/admin/users/{id}/mcp-grants/{grantId}": h.revokeGrant,
-		"PATCH /api/v1/admin/users/{id}/mcp-grants/{grantId}":  h.setGrantScopes,
-		"POST /api/v1/admin/users/{id}/residencies":            h.addResidency,
-		"PATCH /api/v1/admin/residencies/{id}":                 h.patchResidency,
-		"DELETE /api/v1/admin/residencies/{id}":                h.deleteResidency,
-		"GET /api/v1/admin/houses":                             h.listHouses,
-		"POST /api/v1/admin/houses":                            h.createHouse,
-		"GET /api/v1/admin/houses/{id}":                        h.houseDetail,
-		"PATCH /api/v1/admin/houses/{id}":                      h.patchHouse,
-		"GET /api/v1/admin/statuses":                           h.listStatuses,
-		"POST /api/v1/admin/statuses":                          h.createStatus,
-		"PATCH /api/v1/admin/statuses/{id}":                    h.patchStatus,
-		"GET /api/v1/admin/site":                               h.adminSite,
-		"PUT /api/v1/admin/site":                               h.saveSite,
-		"GET /api/v1/admin/site/settings":                      h.siteSettings,
-		"PUT /api/v1/admin/site/settings":                      h.saveSiteSettings,
-		"POST /api/v1/admin/site/icon":                         h.uploadSiteIcon,
-		"DELETE /api/v1/admin/site/icon":                       h.resetSiteIcon,
-		"PUT /api/v1/admin/site/menu":                          h.saveSiteMenu,
-		"GET /api/v1/admin/audit":                              h.audit,
+// adminRoute is an admin route's handler and the one permission it needs (roles and access, spec §5.2): default
+// deny, every route names its permission.
+type adminRoute struct {
+	perm domain.Permission
+	fn   http.HandlerFunc
+}
+
+// adminRoutes is every /api/v1/admin route of api's parts, by pattern ("METHOD /path").
+func adminRoutes(h handlerCtx) map[string]adminRoute {
+	staff, people, manage := domain.PermStaff, domain.PermPeopleView, domain.PermPeopleManage
+	routes := map[string]adminRoute{
+		"GET /api/v1/admin/summary":   {staff, h.summary},
+		"GET /api/v1/admin/community": {staff, h.adminCommunity},
+
+		"GET /api/v1/admin/users":                {people, h.listUsers},
+		"POST /api/v1/admin/users":               {manage, h.addUser},
+		"GET /api/v1/admin/users/{id}":           {people, h.userCard},
+		"PATCH /api/v1/admin/users/{id}":         {manage, h.patchUser},
+		"POST /api/v1/admin/users/{id}/approve":  {domain.PermApplicationsReview, h.userAction(h.api.Users.Approve)},
+		"POST /api/v1/admin/users/{id}/reject":   {domain.PermApplicationsReview, h.rejectUser},
+		"POST /api/v1/admin/users/{id}/disable":  {manage, h.userAction(h.api.Users.Disable)},
+		"POST /api/v1/admin/users/{id}/enable":   {manage, h.userAction(h.api.Users.Enable)},
+		"POST /api/v1/admin/users/{id}/activate": {manage, h.userAction(h.api.Users.ActivateManually)},
+		"POST /api/v1/admin/users/{id}/move-out": {manage, h.moveOut},
+		// Erasing a person's data is people.erase; the queue of erasure requests (and turning one down) is the
+		// privacy area's.
+		"POST /api/v1/admin/users/{id}/erase":                  {domain.PermPeopleErase, h.userAction(h.api.Users.Erase)},
+		"POST /api/v1/admin/users/{id}/erase/decline":          {domain.PermPrivacyManage, h.userAction(h.api.Users.DeclineErase)},
+		"GET /api/v1/admin/users/erase-requests":               {domain.PermPrivacyManage, h.eraseRequests},
+		"DELETE /api/v1/admin/users/{id}/channels/{channelId}": {manage, h.unlink},
+		"DELETE /api/v1/admin/users/{id}/mcp-grants/{grantId}": {domain.PermIntegrationsManage, h.revokeGrant},
+		"PATCH /api/v1/admin/users/{id}/mcp-grants/{grantId}":  {domain.PermIntegrationsManage, h.setGrantScopes},
+		"POST /api/v1/admin/users/{id}/residencies":            {manage, h.addResidency},
+		"PATCH /api/v1/admin/residencies/{id}":                 {manage, h.patchResidency},
+		"DELETE /api/v1/admin/residencies/{id}":                {manage, h.deleteResidency},
+
+		"GET /api/v1/admin/houses":        {staff, h.listHouses},
+		"POST /api/v1/admin/houses":       {domain.PermStockManage, h.createHouse},
+		"GET /api/v1/admin/houses/{id}":   {staff, h.houseDetail},
+		"PATCH /api/v1/admin/houses/{id}": {domain.PermStockManage, h.patchHouse},
+
+		"GET /api/v1/admin/statuses":        {staff, h.listStatuses},
+		"POST /api/v1/admin/statuses":       {domain.PermLabelsManage, h.createStatus},
+		"PATCH /api/v1/admin/statuses/{id}": {domain.PermLabelsManage, h.patchStatus},
+
+		"GET /api/v1/admin/site":          {domain.PermSiteManage, h.adminSite},
+		"PUT /api/v1/admin/site":          {domain.PermSiteManage, h.saveSite},
+		"GET /api/v1/admin/site/settings": {domain.PermSiteManage, h.siteSettings},
+		"PUT /api/v1/admin/site/settings": {domain.PermSiteManage, h.saveSiteSettings},
+		"POST /api/v1/admin/site/icon":    {domain.PermSiteManage, h.uploadSiteIcon},
+		"DELETE /api/v1/admin/site/icon":  {domain.PermSiteManage, h.resetSiteIcon},
+		"PUT /api/v1/admin/site/menu":     {domain.PermSiteManage, h.saveSiteMenu},
+
+		"GET /api/v1/admin/audit": {domain.PermAuditView, h.audit},
 	}
+	registerRoles(h, routes)
 	registerChats(h, routes)
 	registerData(h, routes)
 	registerPages(h, routes)
@@ -77,16 +91,38 @@ func RegisterAdmin(s *Server, api API) {
 	registerResidentList(h, routes)
 	registerJoinRequests(h, routes)
 	registerFields(h, routes)
-	for pattern, fn := range routes {
-		if OperatorRoute(pattern) {
-			s.API().Handle(pattern, RequireStaff(fn))
-		} else {
-			s.API().Handle(pattern, RequireAdmin(fn))
+	if h.api.Dashboard != nil {
+		routes["GET "+MetricsDashboardPath] = adminRoute{domain.PermAuditView, dashboard(h.api.Dashboard).ServeHTTP}
+	}
+	return routes
+}
+
+// RegisterAdmin adds the /api/v1/admin routes, each behind RequirePermission with the permission it names. A route
+// naming no known permission stops the server from starting.
+func RegisterAdmin(s *Server, api API) {
+	handleAdmin(s, adminRoutes(handlerCtx{s, api}))
+}
+
+// handleAdmin registers routes on s, each behind its permission. A route that names no catalog key or staff (an
+// unknown key, or the Administrator's "*") panics: access is decided by the table, never by default.
+func handleAdmin(s *Server, routes map[string]adminRoute) {
+	for pattern, rt := range routes {
+		if !domain.KnownPermission(rt.perm) || rt.perm == domain.PermAll {
+			panic("admin route " + pattern + " names no known permission: " + string(rt.perm))
 		}
+		s.API().Handle(pattern, RequirePermission(rt.perm, rt.fn))
 	}
-	if api.Dashboard != nil {
-		s.API().Handle("GET "+MetricsDashboardPath, RequireAdmin(dashboard(api.Dashboard)))
+}
+
+// AdminRoutePermissions is the access table of the admin panel: every /api/v1/admin route of api's parts and the
+// permission it needs.
+func AdminRoutePermissions(api API) map[string]domain.Permission {
+	routes := adminRoutes(handlerCtx{api: api})
+	out := make(map[string]domain.Permission, len(routes))
+	for pattern, rt := range routes {
+		out[pattern] = rt.perm
 	}
+	return out
 }
 
 // MetricsDashboardPath is where admins see the metrics dashboard.
@@ -177,10 +213,10 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out["pendingProperty"] = pending
-	// Changes agents proposed that wait for an admin.
+	// Changes agents proposed that wait for a decision: only the kinds the viewer may decide, as the list shows them.
 	out["pendingProposals"] = 0
-	if h.api.Proposals != nil {
-		if out["pendingProposals"], err = h.api.Proposals.PendingCount(r.Context()); err != nil {
+	if viewer, ok := CurrentUser(r); ok && h.api.Proposals != nil {
+		if out["pendingProposals"], err = h.api.Proposals.PendingCountFor(r.Context(), viewer); err != nil {
 			h.fail(w, err)
 			return
 		}
@@ -254,8 +290,19 @@ func hasType(chans []domain.Channel, typ string) bool {
 func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 	v := validationFields{}
 	q := r.URL.Query()
-	f := domain.UserFilter{Query: q.Get("q"), IsAdmin: queryBool(r, "isAdmin", v),
-		IsOperator: queryBool(r, "isOperator", v), IsResident: queryBool(r, "isResident", v)}
+	// role keeps the holders of the role with that key, staff=true the holders of any role, resident=true|false the
+	// residents or everyone else.
+	viewer, _ := CurrentUser(r)
+	// Without people.contacts the search matches no phone: a hit would tell whose number it is (spec §5.4).
+	f := domain.UserFilter{Query: q.Get("q"), NoContacts: !viewer.Can(domain.PermPeopleContacts), RoleKey: q.Get("role"),
+		Resident: queryBool(r, "resident", v)}
+	switch q.Get("staff") {
+	case "":
+	case "true":
+		f.HasRole = true
+	default:
+		v["staff"] = "invalid"
+	}
 	f.Limit, f.Offset = page(r)
 	if raw := q.Get("houseId"); raw != "" {
 		if id, err := strconv.ParseInt(raw, 10, 64); err == nil {
@@ -315,7 +362,7 @@ func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 type channelDTO struct {
 	ID         int64     `json:"id"`
 	Type       string    `json:"type"`
-	ExternalID string    `json:"externalId"` // the messenger's user id; admins only
+	ExternalID string    `json:"externalId"` // the messenger's user id; "" without people.contacts
 	Username   string    `json:"username"`
 	LinkedAt   time.Time `json:"linkedAt"`
 }
@@ -340,7 +387,8 @@ type auditDTO struct {
 func toAudit(ctx context.Context, n *namer, es []domain.AuditEntry) []auditDTO {
 	out := make([]auditDTO, 0, len(es))
 	for _, e := range es {
-		d := auditDTO{ID: e.ID, At: e.At, Action: e.Action, Target: e.Target, ActorUserID: e.ActorUserID, ActorService: e.ActorService, Details: e.Details, IP: e.IP}
+		d := auditDTO{ID: e.ID, At: e.At, Action: e.Action, Target: e.Target, ActorUserID: e.ActorUserID, ActorService: e.ActorService,
+			Details: n.details(e.Details), IP: e.IP}
 		if e.ActorUserID != nil {
 			d.ActorName = n.userName(ctx, *e.ActorUserID)
 		}
@@ -383,7 +431,8 @@ func (h handlerCtx) writeCard(w http.ResponseWriter, r *http.Request, id int64, 
 	}
 	chans := make([]channelDTO, 0, len(card.Channels))
 	for _, c := range card.Channels {
-		chans = append(chans, channelDTO{c.ID, c.Type, c.ExternalID, c.Username, c.LinkedAt})
+		_, username := n.contacts("", c.Username)
+		chans = append(chans, channelDTO{c.ID, c.Type, n.externalID(c.ExternalID), username, c.LinkedAt})
 	}
 	grants := []mcpGrantDTO{}
 	if h.api.MCPAuth != nil {
@@ -473,21 +522,45 @@ func (h handlerCtx) revokeGrant(w http.ResponseWriter, r *http.Request) {
 	h.writeCard(w, r, id, http.StatusOK)
 }
 
+// oldRoleFlags are the role switches the user forms used to have. They are refused: a resident is someone with a
+// residency, and roles are given through the role endpoints.
+type oldRoleFlags struct {
+	Resident *bool `json:"isResident"`
+	Admin    *bool `json:"isAdmin"`
+	Operator *bool `json:"isOperator"`
+}
+
+// refuse answers a validation error (use_roles) for every old flag the body carries, and reports whether it did.
+func (f oldRoleFlags) refuse(h handlerCtx, w http.ResponseWriter) bool {
+	fields := map[string]string{}
+	for name, v := range map[string]*bool{"isResident": f.Resident, "isAdmin": f.Admin, "isOperator": f.Operator} {
+		if v != nil {
+			fields[name] = "use_roles"
+		}
+	}
+	if len(fields) == 0 {
+		return false
+	}
+	h.fail(w, &domain.ValidationError{Fields: fields})
+	return true
+}
+
 func (h handlerCtx) addUser(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Phone      string `json:"phone"`
-		FirstName  string `json:"firstName"`
-		LastName   string `json:"lastName"`
-		IsResident bool   `json:"isResident"`
-		IsAdmin    bool   `json:"isAdmin"`
-		IsOperator bool   `json:"isOperator"`
+		Phone     string `json:"phone"`
+		FirstName string `json:"firstName"`
+		LastName  string `json:"lastName"`
+		oldRoleFlags
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
 		return
 	}
-	u, err := h.api.Users.AddUser(r.Context(), domain.NewUser{Phone: in.Phone, FirstName: in.FirstName, LastName: in.LastName,
-		IsResident: in.IsResident, IsAdmin: in.IsAdmin, IsOperator: in.IsOperator}, h.actor(r))
+	if in.refuse(h, w) {
+		return
+	}
+	u, err := h.api.Users.AddUser(r.Context(), domain.NewUser{Phone: in.Phone, FirstName: in.FirstName, LastName: in.LastName},
+		h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -511,20 +584,22 @@ func (h handlerCtx) patchUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		FirstName  *string `json:"firstName"`
-		LastName   *string `json:"lastName"`
-		Phone      *string `json:"phone"`
-		Locale     *string `json:"locale"`
-		IsResident *bool   `json:"isResident"`
-		IsAdmin    *bool   `json:"isAdmin"`
-		IsOperator *bool   `json:"isOperator"`
-		IsMCP      *bool   `json:"isMcp"`
+		FirstName *string `json:"firstName"`
+		LastName  *string `json:"lastName"`
+		Phone     *string `json:"phone"`
+		Locale    *string `json:"locale"`
+		IsMCP     *bool   `json:"isMcp"`
+		oldRoleFlags
 	}
 	if err := decode(r, &in); err != nil {
 		h.fail(w, err)
 		return
 	}
-	if _, err := h.api.Users.Update(r.Context(), id, domain.UserPatch(in), h.actor(r)); err != nil {
+	if in.refuse(h, w) {
+		return
+	}
+	p := domain.UserPatch{FirstName: in.FirstName, LastName: in.LastName, Phone: in.Phone, Locale: in.Locale, IsMCP: in.IsMCP}
+	if _, err := h.api.Users.Update(r.Context(), id, p, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -605,13 +680,10 @@ func (h handlerCtx) eraseRequests(w http.ResponseWriter, r *http.Request) {
 		Name        string    `json:"name"`
 		RequestedAt time.Time `json:"requestedAt"`
 	}
+	viewer, _ := CurrentUser(r)
 	out := make([]item, 0, len(us))
 	for _, u := range us {
-		name := strings.TrimSpace(u.FirstName + " " + u.LastName)
-		if name == "" {
-			name = u.Phone
-		}
-		out = append(out, item{u.ID, name, *u.EraseRequestedAt})
+		out = append(out, item{u.ID, domain.DisplayName(viewer, u), *u.EraseRequestedAt})
 	}
 	WriteJSON(w, http.StatusOK, out)
 }

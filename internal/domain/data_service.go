@@ -633,10 +633,10 @@ func (s *DataService) Public(ctx context.Context, ip string) ([]DataView, error)
 	return s.views(ctx, VisPublic)
 }
 
-// CanReadResidents reports whether u reads residents-level data: an active
-// resident or an active admin.
+// CanReadResidents reports whether u reads residents-level data: a resident, or an active holder of any role
+// (owner, roles Q6: staff read the resident cabinet, read-only).
 func CanReadResidents(u User) bool {
-	return u.Status == StatusActive && (u.IsResident || u.Staff())
+	return u.Resident() || u.HasRole()
 }
 
 // ForUser returns the items u may read outside the admin panel: public and,

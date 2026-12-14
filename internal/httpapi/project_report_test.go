@@ -31,7 +31,7 @@ func newReportRig(t *testing.T) *reportRig {
 		rg.money, ""); r.Code != 201 {
 		t.Fatalf("record = %d %s", r.Code, r.Body)
 	}
-	manageU := rg.mkUser("+380500000041", func(u *domain.User) { u.IsResident = false })
+	manageU := rg.mkUser("+380500000041")
 	rg.manage = rg.login(manageU)
 	team := map[string]any{"members": []map[string]any{
 		{"userId": rg.moneyID(), "money": true},
@@ -42,7 +42,7 @@ func newReportRig(t *testing.T) *reportRig {
 	if r := rg.do("PUT", rg.path("/team"), team, rg.admin, ""); r.Code != 200 {
 		t.Fatalf("team = %d %s", r.Code, r.Body)
 	}
-	rg.stranger = rg.login(rg.mkUser("+380500000042", func(u *domain.User) { u.IsResident = false }))
+	rg.stranger = rg.login(rg.mkUser("+380500000042"))
 	return rg
 }
 

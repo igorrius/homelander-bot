@@ -29,24 +29,25 @@ const (
 
 // User is a person known to the system.
 type User struct {
-	ID         int64
-	Phone      string // E.164
-	FirstName  string
-	LastName   string
-	Locale     string
-	IsResident bool
-	IsAdmin    bool
-	// IsOperator: runs the day-to-day work (residents, penalties, chats, news,
-	// polls) but not the system; never together with IsAdmin. See Staff.
-	IsOperator  bool
-	IsMCP       bool // effective only with IsAdmin on an active user, see MCPEnabled
-	Status      UserStatus
-	Source      UserSource
-	ApprovedBy  *int64
-	ApprovedAt  *time.Time
-	ActivatedAt *time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID        int64
+	Phone     string // E.164
+	FirstName string
+	LastName  string
+	Locale    string
+	// Roles are the roles the person holds, loaded with the user. Create gives them; Update never changes them.
+	Roles []RoleRef
+	// Perms is the effective set of the person's roles (granted plus implied), loaded with the user.
+	Perms PermSet
+	// HasResidency: the person has at least one residency, loaded with the user. Never stored.
+	HasResidency bool
+	IsMCP        bool // effective only for an active Administrator, see MCPEnabled
+	Status       UserStatus
+	Source       UserSource
+	ApprovedBy   *int64
+	ApprovedAt   *time.Time
+	ActivatedAt  *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 	// EraseRequestedAt is when the person asked to have their data erased and the admins have yet to decide (#394).
 	EraseRequestedAt *time.Time
 	// ErasedAt is when their data was erased: the account is an empty shell kept for the history.
@@ -74,14 +75,20 @@ type Channel struct {
 
 // UserFilter narrows a user listing.
 type UserFilter struct {
-	Query      string
+	Query string
+	// NoContacts: the query matches no personal contact (the phone, a custom phone field), for a viewer without
+	// people.contacts (spec §5.4); names, premise numbers and other searchable fields still match.
+	NoContacts bool
 	HouseID    *int64
 	Status     *UserStatus
-	IsAdmin    *bool
-	IsOperator *bool
-	// Staff keeps admins and operators only.
-	Staff      bool
-	IsResident *bool
+	// RoleKey keeps the holders of the role with this key.
+	RoleKey string
+	// HasRole keeps the holders of any role.
+	HasRole bool
+	// Resident: true keeps the residents (active, with a residency), false everyone else.
+	Resident *bool
+	// Permission keeps the people whose effective permissions hold it (Administrators included).
+	Permission Permission
 	// EraseRequested keeps the people who asked to have their data erased and are not erased yet.
 	EraseRequested bool
 	// NewestFirst orders by creation time, newest first, instead of by name.
@@ -111,33 +118,37 @@ type ChannelRepo interface {
 	DeleteOfErasedBefore(ctx context.Context, t time.Time) (int, error)
 }
 
-// Staff reports whether the user works in the admin panel: an admin or an operator.
-// Operators reach only the day-to-day sections; the system stays with admins.
-func (u User) Staff() bool { return u.IsAdmin || u.IsOperator }
-
-// ActiveStaff is Staff for an active user.
-func (u User) ActiveStaff() bool { return u.Status == StatusActive && u.Staff() }
-
-// Role is "admin", "operator" or "" for everyone else.
-func (u User) Role() string {
-	switch {
-	case u.IsAdmin:
-		return RoleAdmin
-	case u.IsOperator:
-		return RoleOperator
+// Can reports whether the user may do what p names: active, and p is in the effective set of their roles. An
+// Administrator can do everything; PermStaff is HasRole.
+func (u User) Can(p Permission) bool {
+	if p == PermStaff {
+		return u.HasRole()
 	}
-	return ""
+	return u.Status == StatusActive && u.Perms.Has(p)
 }
 
-// Panel roles.
-const (
-	RoleAdmin    = "admin"
-	RoleOperator = "operator"
-)
+// Resident reports whether the user is a resident: active, with at least one residency.
+func (u User) Resident() bool { return u.Status == StatusActive && u.HasResidency }
 
-// MCPEnabled reports whether the user may act through an MCP agent: active,
-// Admin and MCP all on.
-func (u User) MCPEnabled() bool { return u.Status == StatusActive && u.IsAdmin && u.IsMCP }
+// HasRole reports whether the user is active and holds at least one role (the PermStaff pseudo-permission).
+func (u User) HasRole() bool { return u.Status == StatusActive && len(u.Roles) > 0 }
+
+// IsAdministrator reports whether the user is active and holds Administrator.
+func (u User) IsAdministrator() bool { return u.Status == StatusActive && u.holds(RoleKeyAdmin) }
+
+// holds reports whether the user holds the role with key, whatever their status.
+func (u User) holds(key string) bool {
+	for _, r := range u.Roles {
+		if r.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+// MCPEnabled reports whether the user may act through an MCP agent: the MCP switch is on and they are an active
+// Administrator (agents for other people come later).
+func (u User) MCPEnabled() bool { return u.IsMCP && u.IsAdministrator() }
 
 // FreesAccount tells whether the person's messenger account may be taken by someone who registers with it: a
 // rejected applicant's, or an erased person's (#394: the account is kept a day only so that the modules can still

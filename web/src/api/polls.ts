@@ -187,9 +187,10 @@ function pollsChanged(qc: QueryClient, poll?: AdminPoll) {
 
 export const pageSize = 20
 
-export function usePolls(tab: PollTab, page: number) {
+export function usePolls(tab: PollTab, page: number, enabled = true) {
   return useQuery({
     queryKey: qkp.list(tab, page),
+    enabled,
     queryFn: () => api<Page<AdminPoll>>(`/admin/polls?tab=${tab}&page=${page}&pageSize=${pageSize}`),
     placeholderData: keepPreviousData,
   })

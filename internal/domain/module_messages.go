@@ -694,8 +694,14 @@ func (run *moduleRun) shadowSend(ctx context.Context, place string, noChats bool
 
 // shadowSendKey is shadowSend with the heading's text key (it gets Module and Place).
 func (run *moduleRun) shadowSendKey(ctx context.Context, key, place string, m OutMessage) ([]int64, error) {
+	return run.shadowSendFor(ctx, key, place, func(*User) OutMessage { return m })
+}
+
+// shadowSendFor is shadowSendKey with a message made for each reader: the person a private message goes to, nil for
+// a chat or topic (or a person who cannot be read).
+func (run *moduleRun) shadowSendFor(ctx context.Context, key, place string, msgFor func(reader *User) OutMessage) ([]int64, error) {
 	r, mod := run.rt, run.mod
-	head := func(loc string) OutMessage {
+	head := func(loc string, reader *User) OutMessage {
 		if loc == "" && r.DefaultLocale != nil {
 			loc = r.DefaultLocale(ctx)
 		}
@@ -704,6 +710,7 @@ func (run *moduleRun) shadowSendKey(ctx context.Context, key, place string, m Ou
 			name := moduleName(mod.Manifest.Name, loc, mod.Code)
 			h = r.I18n.T(loc, key, map[string]any{"Module": name, "Place": place}, nil)
 		}
+		m := msgFor(reader)
 		out := m
 		out.Text = h + "\n\n" + m.Text
 		if utf8.RuneCountInString(out.Text) > 4096 {
@@ -723,12 +730,13 @@ func (run *moduleRun) shadowSendKey(ctx context.Context, key, place string, m Ou
 		}
 		for _, p := range places {
 			loc := ""
+			var reader *User
 			if p.User != 0 {
 				if u, err := r.R.Users.Get(ctx, p.User); err == nil {
-					loc = u.Locale
+					loc, reader = u.Locale, &u
 				}
 			}
-			id, err := r.Notifier.QueueAt(ctx, p, head(loc), ModuleOrigin(mod.Code))
+			id, err := r.Notifier.QueueAt(ctx, p, head(loc, reader), ModuleOrigin(mod.Code))
 			if err != nil {
 				return sent, err
 			}
@@ -736,13 +744,13 @@ func (run *moduleRun) shadowSendKey(ctx context.Context, key, place string, m Ou
 		}
 		return sent, nil
 	}
-	active, yes := StatusActive, true
-	admins, _, err := r.R.Users.List(ctx, UserFilter{IsAdmin: &yes, Status: &active})
+	active := StatusActive
+	admins, _, err := r.R.Users.List(ctx, UserFilter{RoleKey: RoleKeyAdmin, Status: &active})
 	if err != nil {
 		return nil, err
 	}
 	for _, u := range admins {
-		id, err := r.Notifier.SendToUserID(ctx, u.ID, head(u.Locale), ModuleOrigin(mod.Code))
+		id, err := r.Notifier.SendToUserID(ctx, u.ID, head(u.Locale, &u), ModuleOrigin(mod.Code))
 		if err != nil {
 			return sent, err
 		}

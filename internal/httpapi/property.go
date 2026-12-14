@@ -14,30 +14,30 @@ import (
 )
 
 // The property module's admin routes. Nothing of it is served to residents, the site, the data space or MCP.
-func registerProperty(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/property/queue"] = h.propertyQueue
-	routes["GET /api/v1/admin/property/states"] = h.propertyStates
-	routes["GET /api/v1/admin/premises/{id}/property"] = h.premiseProperty
-	routes["GET /api/v1/admin/property/owners"] = h.listOwners
-	routes["POST /api/v1/admin/property/owners"] = h.createOwner
-	routes["GET /api/v1/admin/property/owners/{id}"] = h.ownerCard
-	routes["PATCH /api/v1/admin/property/owners/{id}"] = h.patchOwner
-	routes["GET /api/v1/admin/property/owners/{id}/suggestions"] = h.ownerSuggestions
-	routes["POST /api/v1/admin/property/ownerships"] = h.createOwnership
-	routes["PATCH /api/v1/admin/property/ownerships/{id}"] = h.patchOwnership
-	routes["POST /api/v1/admin/property/ownerships/{id}/verify"] = h.verifyOwnership
-	routes["POST /api/v1/admin/property/ownerships/{id}/reject"] = h.rejectOwnership
-	routes["DELETE /api/v1/admin/property/ownerships/{id}"] = h.deleteOwnership
-	routes["PUT /api/v1/admin/property/ownerships/{id}/fields"] = h.setOwnershipFields
-	routes["POST /api/v1/admin/property/poas"] = h.createPOA
-	routes["PATCH /api/v1/admin/property/poas/{id}"] = h.patchPOA
-	routes["POST /api/v1/admin/property/poas/{id}/verify"] = h.verifyPOA
-	routes["POST /api/v1/admin/property/poas/{id}/reject"] = h.rejectPOA
-	routes["DELETE /api/v1/admin/property/poas/{id}"] = h.deletePOA
-	routes["POST /api/v1/admin/premises/{id}/documents"] = h.uploadDocument
-	routes["GET /api/v1/admin/property/documents/{id}/file"] = h.documentFile
-	routes["PUT /api/v1/admin/property/documents/{id}/links"] = h.setDocumentLinks
-	routes["DELETE /api/v1/admin/property/documents/{id}"] = h.deleteDocument
+func registerProperty(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/property/queue"] = adminRoute{domain.PermPropertyManage, h.propertyQueue}
+	routes["GET /api/v1/admin/property/states"] = adminRoute{domain.PermPropertyManage, h.propertyStates}
+	routes["GET /api/v1/admin/premises/{id}/property"] = adminRoute{domain.PermPropertyManage, h.premiseProperty}
+	routes["GET /api/v1/admin/property/owners"] = adminRoute{domain.PermPropertyManage, h.listOwners}
+	routes["POST /api/v1/admin/property/owners"] = adminRoute{domain.PermPropertyManage, h.createOwner}
+	routes["GET /api/v1/admin/property/owners/{id}"] = adminRoute{domain.PermPropertyManage, h.ownerCard}
+	routes["PATCH /api/v1/admin/property/owners/{id}"] = adminRoute{domain.PermPropertyManage, h.patchOwner}
+	routes["GET /api/v1/admin/property/owners/{id}/suggestions"] = adminRoute{domain.PermPropertyManage, h.ownerSuggestions}
+	routes["POST /api/v1/admin/property/ownerships"] = adminRoute{domain.PermPropertyManage, h.createOwnership}
+	routes["PATCH /api/v1/admin/property/ownerships/{id}"] = adminRoute{domain.PermPropertyManage, h.patchOwnership}
+	routes["POST /api/v1/admin/property/ownerships/{id}/verify"] = adminRoute{domain.PermPropertyManage, h.verifyOwnership}
+	routes["POST /api/v1/admin/property/ownerships/{id}/reject"] = adminRoute{domain.PermPropertyManage, h.rejectOwnership}
+	routes["DELETE /api/v1/admin/property/ownerships/{id}"] = adminRoute{domain.PermPropertyManage, h.deleteOwnership}
+	routes["PUT /api/v1/admin/property/ownerships/{id}/fields"] = adminRoute{domain.PermPropertyManage, h.setOwnershipFields}
+	routes["POST /api/v1/admin/property/poas"] = adminRoute{domain.PermPropertyManage, h.createPOA}
+	routes["PATCH /api/v1/admin/property/poas/{id}"] = adminRoute{domain.PermPropertyManage, h.patchPOA}
+	routes["POST /api/v1/admin/property/poas/{id}/verify"] = adminRoute{domain.PermPropertyManage, h.verifyPOA}
+	routes["POST /api/v1/admin/property/poas/{id}/reject"] = adminRoute{domain.PermPropertyManage, h.rejectPOA}
+	routes["DELETE /api/v1/admin/property/poas/{id}"] = adminRoute{domain.PermPropertyManage, h.deletePOA}
+	routes["POST /api/v1/admin/premises/{id}/documents"] = adminRoute{domain.PermPropertyManage, h.uploadDocument}
+	routes["GET /api/v1/admin/property/documents/{id}/file"] = adminRoute{domain.PermPropertyManage, h.documentFile}
+	routes["PUT /api/v1/admin/property/documents/{id}/links"] = adminRoute{domain.PermPropertyManage, h.setDocumentLinks}
+	routes["DELETE /api/v1/admin/property/documents/{id}"] = adminRoute{domain.PermPropertyManage, h.deleteDocument}
 	registerPropertyExport(h, routes)
 }
 
@@ -56,8 +56,10 @@ type ownerDTO struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+// owner converts an owner party. A person entered without a name is named by their phone (a cabinet submission of
+// a nameless user): masked without people.contacts.
 func (n *namer) owner(ctx context.Context, o domain.Owner) ownerDTO {
-	d := ownerDTO{ID: o.ID, Kind: o.Kind, Name: o.Name, UserID: o.UserID, Notes: o.Notes, Premises: o.Premises, CreatedAt: o.CreatedAt}
+	d := ownerDTO{ID: o.ID, Kind: o.Kind, Name: domain.MaskIfPhone(n.viewer, o.Name), UserID: o.UserID, Notes: o.Notes, Premises: o.Premises, CreatedAt: o.CreatedAt}
 	if o.UserID != nil {
 		d.UserName = n.userName(ctx, *o.UserID)
 	}
@@ -111,10 +113,19 @@ func (n *namer) ownership(ctx context.Context, o domain.Ownership) ownershipDTO 
 		checkDTO: n.check(ctx, o.State, o.VerifiedBy, o.VerifiedAt, o.RejectReason, o.Source, o.CreatedBy, o.DocumentIDs, o.CreatedAt, o.UpdatedAt)}
 	if n.api.Fields != nil {
 		if vals, err := n.api.Fields.Values(ctx, domain.FieldOnOwnership, []int64{o.ID}); err == nil && vals[o.ID] != nil {
-			d.Fields = vals[o.ID]
+			d.Fields = n.fieldValues(vals[o.ID])
 		}
 	}
 	return d
+}
+
+// fieldValues returns a record's custom field values as the viewer may see them: a phone field holds a person's
+// phone, masked without people.contacts (the panel sends back only the values it changed).
+func (n *namer) fieldValues(v domain.RecordValues) domain.RecordValues {
+	if v == nil || n.viewer.Can(domain.PermPeopleContacts) {
+		return v
+	}
+	return domain.RecordValues(n.details(v))
 }
 
 type poaDTO struct {
@@ -451,6 +462,17 @@ func (h handlerCtx) patchOwner(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	if oi.Name != nil {
+		// A name the viewer was shown masked comes back as it was shown: the stored phone stays.
+		o, _, _, err := h.api.Property.OwnerCard(r.Context(), id)
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		if viewer, _ := CurrentUser(r); *oi.Name != o.Name && *oi.Name == domain.MaskIfPhone(viewer, o.Name) {
+			oi.Name = nil
+		}
+	}
 	if _, err := h.api.Property.UpdateOwner(r.Context(), id, oi, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
@@ -474,9 +496,11 @@ func (h handlerCtx) ownerSuggestions(w http.ResponseWriter, r *http.Request) {
 		Name  string `json:"name"`
 		Phone string `json:"phone"`
 	}
+	viewer, _ := CurrentUser(r)
 	out := make([]suggestion, 0, len(us))
 	for _, u := range us {
-		out = append(out, suggestion{u.ID, strings.TrimSpace(u.FirstName + " " + u.LastName), u.Phone})
+		phone, _ := domain.ContactsFor(viewer, u.Phone, "")
+		out = append(out, suggestion{u.ID, strings.TrimSpace(u.FirstName + " " + u.LastName), phone})
 	}
 	WriteJSON(w, http.StatusOK, out)
 }

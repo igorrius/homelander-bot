@@ -56,6 +56,29 @@ func parseReportCardOrigin(origin string) (ReportKind, int64, bool) {
 	return ReportKind(kind), id, ok && ok2 && err == nil && cardKind(ReportKind(kind))
 }
 
+// ReportPermission is the permission the reports of a kind need in the panel and the bot (roles spec §5.3): poll
+// reports polls.results.view, questionnaire reports questionnaires.manage, project reports projects.manage, the
+// ownership register property.manage and the community's coverage report reports.view. ok is false for a kind
+// that has none.
+func ReportPermission(kind ReportKind) (p Permission, ok bool) {
+	p, ok = reportPerms[kind]
+	return p, ok
+}
+
+var reportPerms = map[ReportKind]Permission{
+	ReportPoll:          PermPollsResultsView,
+	ReportQuestionnaire: PermQuestionnairesManage,
+	ReportProject:       PermProjectsManage,
+	ReportRegister:      PermPropertyManage,
+	ReportCoverage:      PermReportsView,
+}
+
+// canReport reports whether u holds the permission of the reports of kind.
+func canReport(u User, kind ReportKind) bool {
+	p, ok := ReportPermission(kind)
+	return ok && u.Can(p)
+}
+
 // cardKind says whether a report of the kind can go to chats.
 func cardKind(k ReportKind) bool {
 	return k == ReportPoll || k == ReportProject || k == ReportQuestionnaire || k == ReportRegister || k == ReportCoverage
@@ -103,7 +126,8 @@ type cardSubject struct {
 }
 
 // subject checks that u may post the report and finds its labels: the poll's or the project's own, the picked
-// ones for the community reports. Admins post every report; a project's Project tick its project.
+// ones for the community reports. The holders of a kind's permission (ReportPermission) post its reports; a
+// project's card follows the project's access (projects.manage, or the Project tick).
 func (s *ReportCards) subject(ctx context.Context, kind ReportKind, id int64, picked []int64, u User) (cardSubject, error) {
 	sub := cardSubject{kind: kind, id: id}
 	switch kind {
@@ -111,7 +135,7 @@ func (s *ReportCards) subject(ctx context.Context, kind ReportKind, id int64, pi
 		if err := s.Polls.Modules.Require(ctx, PollsCode); err != nil {
 			return sub, err
 		}
-		if !u.Staff() || u.Status != StatusActive {
+		if !canReport(u, kind) {
 			return sub, ErrForbidden
 		}
 		p, err := s.R.Polls.Get(ctx, id)
@@ -138,7 +162,7 @@ func (s *ReportCards) subject(ctx context.Context, kind ReportKind, id int64, pi
 		if s.Questionnaires == nil {
 			return sub, ErrNotFound
 		}
-		if !u.Staff() || u.Status != StatusActive {
+		if !canReport(u, kind) {
 			return sub, ErrForbidden
 		}
 		q, err := s.Questionnaires.Get(ctx, id)
@@ -153,7 +177,7 @@ func (s *ReportCards) subject(ctx context.Context, kind ReportKind, id int64, pi
 		}
 		sub.quest, sub.labels, sub.title = q, q.LabelIDs, q.Title
 	case ReportRegister, ReportCoverage:
-		if !u.Staff() || u.Status != StatusActive {
+		if !canReport(u, kind) {
 			return sub, ErrForbidden
 		}
 		if id != 0 {

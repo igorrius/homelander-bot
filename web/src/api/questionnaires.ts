@@ -132,9 +132,10 @@ function changed(qc: QueryClient, q?: AdminQuestionnaire) {
 
 export const qPageSize = 20
 
-export function useQuestionnaires(tab: QTab, page: number) {
+export function useQuestionnaires(tab: QTab, page: number, enabled = true) {
   return useQuery({
     queryKey: qkq.list(tab, page),
+    enabled,
     queryFn: () => api<Page<AdminQuestionnaire>>(`/admin/questionnaires?tab=${tab}&page=${page}&pageSize=${qPageSize}`),
     placeholderData: keepPreviousData,
   })

@@ -5,6 +5,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SendInvite } from './SendInvite'
+import { useCan } from '../lib/permissions'
 
 const downloadSize = 1024
 
@@ -41,6 +42,8 @@ function downloadPng(svg: SVGSVGElement | null, onFail: () => void) {
  */
 export function InviteLink({ url, sendToChats = false }: { url: string; sendToChats?: boolean }) {
   const { t } = useTranslation()
+  // POST /admin/invite/post needs invite.send.
+  const mayInvite = useCan('invite.send')
   const svg = useRef<SVGSVGElement>(null)
   return (
     <Group align="center" gap="lg" wrap="wrap">
@@ -69,7 +72,7 @@ export function InviteLink({ url, sendToChats = false }: { url: string; sendToCh
           <Button variant="default" size="xs" leftSection={<IconDownload size={16} />} onClick={() => downloadPng(svg.current, () => notifications.show({ color: 'red', message: t('admin.invite.downloadFailed') }))}>
             {t('admin.invite.download')}
           </Button>
-          {sendToChats && <SendInvite />}
+          {sendToChats && mayInvite && <SendInvite />}
         </Group>
       </Stack>
       {/* The file gets the standard 4-module white margin, so it scans when printed or posted on a dark chat. */}

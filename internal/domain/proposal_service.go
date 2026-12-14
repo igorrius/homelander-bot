@@ -141,6 +141,18 @@ func (s *ProposalService) Get(ctx context.Context, id int64) (Proposal, error) {
 	return s.R.Proposals.Get(ctx, id)
 }
 
+// GetFor returns one proposal to viewer in the panel: a proposal of a kind viewer may not decide is ErrNotFound.
+func (s *ProposalService) GetFor(ctx context.Context, id int64, viewer User) (Proposal, error) {
+	p, err := s.Get(ctx, id)
+	if err != nil {
+		return Proposal{}, err
+	}
+	if !MayDecideProposal(viewer, p.Kind) {
+		return Proposal{}, ErrNotFound
+	}
+	return p, nil
+}
+
 // List returns proposals, newest first, and how many match.
 func (s *ProposalService) List(ctx context.Context, f ProposalFilter) ([]Proposal, int, error) {
 	if err := s.expire(ctx); err != nil {
@@ -152,9 +164,28 @@ func (s *ProposalService) List(ctx context.Context, f ProposalFilter) ([]Proposa
 	return s.R.Proposals.List(ctx, f)
 }
 
-// PendingCount is how many proposals wait for an admin.
+// ListFor is List for viewer in the panel: only the kinds viewer may decide.
+func (s *ProposalService) ListFor(ctx context.Context, f ProposalFilter, viewer User) ([]Proposal, int, error) {
+	f.Kinds = proposalKindsFor(viewer)
+	return s.List(ctx, f)
+}
+
+// PendingCount is how many proposals wait for a decision, of every kind.
 func (s *ProposalService) PendingCount(ctx context.Context) (int, error) {
 	return s.R.Proposals.CountPending(ctx, s.Now().Add(-ProposalTTL))
+}
+
+// PendingCountFor is how many proposals wait for viewer: only the kinds viewer may decide, as ListFor lists them.
+func (s *ProposalService) PendingCountFor(ctx context.Context, viewer User) (int, error) {
+	kinds := proposalKindsFor(viewer)
+	switch {
+	case kinds == nil: // the Administrator: every kind
+		return s.PendingCount(ctx)
+	case len(kinds) == 0:
+		return 0, nil
+	}
+	_, n, err := s.List(ctx, ProposalFilter{Status: ProposalPending, Kinds: kinds, Limit: 1})
+	return n, err
 }
 
 // Recheck computes what proposal id would do now and stores it. A proposal
@@ -163,7 +194,7 @@ func (s *ProposalService) Recheck(ctx context.Context, id int64) (Proposal, erro
 	var p Proposal
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		if p, err = s.pending(ctx, id); err != nil {
+		if p, err = s.pending(ctx, id, nil); err != nil {
 			return err
 		}
 		return s.refresh(ctx, &p)
@@ -171,7 +202,10 @@ func (s *ProposalService) Recheck(ctx context.Context, id int64) (Proposal, erro
 	return p, err
 }
 
-func (s *ProposalService) pending(ctx context.Context, id int64) (Proposal, error) {
+// pending loads proposal id and refuses one that is no longer pending. With a decider, it first refuses one the
+// decider may not decide (ErrNotFound, as GetFor answers: its existence is not told), before anything about the
+// proposal is told.
+func (s *ProposalService) pending(ctx context.Context, id int64, decider *Actor) (Proposal, error) {
 	if err := s.expire(ctx); err != nil {
 		return Proposal{}, err
 	}
@@ -179,10 +213,31 @@ func (s *ProposalService) pending(ctx context.Context, id int64) (Proposal, erro
 	if err != nil {
 		return p, err
 	}
+	if decider != nil {
+		if err := s.mayDecide(ctx, *decider, p.Kind); err != nil {
+			return Proposal{}, err
+		}
+	}
 	if p.Status != ProposalPending {
 		return p, ErrConflict
 	}
 	return p, nil
+}
+
+// mayDecide refuses an actor who may not decide a proposal of kind: one without a user (ErrForbidden), or whose user
+// lacks the kind's permission (ProposalPermission; ErrNotFound, so a proposal of another area stays unseen).
+func (s *ProposalService) mayDecide(ctx context.Context, a Actor, kind string) error {
+	if a.UserID == nil {
+		return ErrForbidden
+	}
+	u, err := actingUser(ctx, s.R, a)
+	if err != nil {
+		return err
+	}
+	if !MayDecideProposal(u, kind) {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // refresh re-checks p against the current state and stores the result.
@@ -223,7 +278,8 @@ func failReason(err error) string {
 	return "conflict"
 }
 
-// Apply does what proposal id asks, as a. seen is the PreviewHash of the
+// Apply does what proposal id asks, as a, who must hold the permission of the proposal's kind
+// (ProposalPermission; ErrNotFound otherwise, as for a proposal that does not exist). seen is the PreviewHash of the
 // preview the admin looked at: when the change would now do something else,
 // the new preview is stored and ErrProposalChanged returned, so the admin
 // decides on what will really happen. A proposal that became impossible is
@@ -233,7 +289,7 @@ func (s *ProposalService) Apply(ctx context.Context, id int64, seen string, a Ac
 	var outcome error
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		if p, err = s.pending(ctx, id); err != nil {
+		if p, err = s.pending(ctx, id, &a); err != nil {
 			return err
 		}
 		before := PreviewHash(p.Preview)
@@ -265,7 +321,8 @@ func (s *ProposalService) Apply(ctx context.Context, id int64, seen string, a Ac
 	return p, err
 }
 
-// Reject turns proposal id down with an optional comment the agent reads.
+// Reject turns proposal id down with an optional comment the agent reads. a must hold the permission of the
+// proposal's kind (ErrNotFound otherwise).
 func (s *ProposalService) Reject(ctx context.Context, id int64, comment string, a Actor) (Proposal, error) {
 	comment = strings.TrimSpace(comment)
 	if utf8.RuneCountInString(comment) > maxProposalComment {
@@ -274,7 +331,7 @@ func (s *ProposalService) Reject(ctx context.Context, id int64, comment string, 
 	var p Proposal
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		if p, err = s.pending(ctx, id); err != nil {
+		if p, err = s.pending(ctx, id, &a); err != nil {
 			return err
 		}
 		now := s.Now()

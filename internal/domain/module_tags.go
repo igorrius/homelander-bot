@@ -278,18 +278,29 @@ func (run *moduleRun) shadowTag(ctx context.Context, ch Chat, name string, m gro
 	if name == "" {
 		name = m.Name
 	}
-	if m.Username != "" {
-		name = strings.TrimSpace(name + " @" + m.Username)
-	}
 	loc := ""
 	if r.DefaultLocale != nil {
 		loc = r.DefaultLocale(ctx)
 	}
-	text := fmt.Sprintf("🏷 %q → %s", tag, name)
-	if r.I18n != nil {
-		text = r.I18n.T(loc, "bot.modules.shadowTag", map[string]any{"Tag": tag, "Name": name}, nil)
+	render := func(who string) OutMessage {
+		text := fmt.Sprintf("🏷 %q → %s", tag, who)
+		if r.I18n != nil {
+			text = r.I18n.T(loc, "bot.modules.shadowTag", map[string]any{"Tag": tag, "Name": who}, nil)
+		}
+		return OutMessage{Text: text}
 	}
-	_, err := run.shadowSend(ctx, ch.Title, false, OutMessage{Text: text})
+	// The member's @username is a personal contact (spec §5.4): only a person with people.contacts reads it; a chat
+	// or topic carrying a shadow label never does.
+	plain, withUsername := render(name), render(name)
+	if m.Username != "" {
+		withUsername = render(strings.TrimSpace(name + " @" + m.Username))
+	}
+	_, err := run.shadowSendFor(ctx, "bot.modules.shadow", ch.Title, func(reader *User) OutMessage {
+		if reader != nil && reader.Can(PermPeopleContacts) {
+			return withUsername
+		}
+		return plain
+	})
 	return err
 }
 

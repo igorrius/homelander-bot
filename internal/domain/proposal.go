@@ -8,8 +8,9 @@ import (
 
 // A Proposal is a change an admin's AI agent asked for that waits for a
 // person: deleting something, making data more visible, an Apply of the
-// housing stock that removes premises. Any admin applies or rejects it in the
-// panel; the agent reads the outcome (MCP design §5).
+// housing stock that removes premises. Whoever holds the permission of its kind
+// (ProposalPermission) applies or rejects it in the panel; the agent reads the
+// outcome (MCP design §5).
 type Proposal struct {
 	ID     int64
 	Kind   string // e.g. "data.visibility"
@@ -69,8 +70,10 @@ type ProposalFilter struct {
 	Status  ProposalStatus // "" = any
 	UserID  int64          // 0 = any
 	GrantID int64          // 0 = any
-	Limit   int
-	Offset  int
+	// Kinds keeps only these kinds; nil = any, empty = none.
+	Kinds  []string
+	Limit  int
+	Offset int
 }
 
 // ProposalRepo stores proposals; they are never deleted.

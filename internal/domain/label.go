@@ -15,10 +15,13 @@ type Label struct {
 	// hangs on exactly the people with a residency of that status, and its
 	// name follows the status. Admins hang it on chats and topics freely.
 	StatusID *int64
+	// RoleID is set on a label the system keeps for a role: it hangs on exactly the role's active holders, and its
+	// name follows the role (see SyncRoleLabels). It grants nothing.
+	RoleID *int64
 }
 
 // Managed says whether the system keeps the label's people and name.
-func (l Label) Managed() bool { return l.StatusID != nil }
+func (l Label) Managed() bool { return l.StatusID != nil || l.RoleID != nil }
 
 // Label target types.
 const (

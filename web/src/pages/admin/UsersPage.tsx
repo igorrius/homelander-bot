@@ -6,10 +6,11 @@ import { CountBadge } from '../../components/CountBadge'
 import { EmptyState } from '../../components/EmptyState'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { useHouses, useSummary, useUsers, type UserQuery } from '../../api/admin'
+import { useHouses, useRoles, useSummary, useUsers, type UserQuery } from '../../api/admin'
 import { userStatuses, type UserStatus } from '../../api/types'
 import { errorText } from '../../lib/errors'
 import { fullName } from '../../lib/format'
+import { adminRoleKey, holdsRole, roleName, useCan } from '../../lib/permissions'
 import { AddUserModal } from './AddUserModal'
 import { StatusBadge } from './StatusBadge'
 import { PageHeader } from '../../components/PageHeader'
@@ -25,14 +26,15 @@ export function UsersPage() {
   const [search, setSearch] = useState(params.get('q') ?? '')
   const [adding, { open, close }] = useDisclosure(false)
   const houses = useHouses(true)
+  const roles = useRoles()
+  const mayAdd = useCan('people.manage')
 
   const q: UserQuery = {
     q: params.get('q') || undefined,
     houseId: numParam(params.get('houseId')),
     status: (userStatuses as string[]).includes(params.get('status') ?? '') ? (params.get('status') as UserStatus) : undefined,
-    isAdmin: params.get('role') === 'admin' ? true : boolParam(params.get('isAdmin')),
-    isOperator: params.get('role') === 'operator' ? true : undefined,
-    isResident: boolParam(params.get('isResident')),
+    role: params.get('role') || undefined,
+    resident: boolParam(params.get('resident')),
     page: numParam(params.get('page')) ?? 1,
     pageSize,
   }
@@ -74,7 +76,7 @@ export function UsersPage() {
   return (
     <Stack>
       <PageHeader icon={IconUsers} title={t('admin.users.title')}
-        actions={<Button leftSection={<IconUserPlus size={16} />} onClick={open}>{t('admin.users.add')}</Button>} />
+        actions={mayAdd && <Button leftSection={<IconUserPlus size={16} />} onClick={open}>{t('admin.users.add')}</Button>} />
       <Tabs variant="pills" value={q.status ?? 'all'} onChange={(v) => setParam('status', v && v !== 'all' ? v : null)}>
         <Tabs.List>
           <Tabs.Tab value="all">{t('admin.users.tabs.all')}</Tabs.Tab>
@@ -99,10 +101,10 @@ export function UsersPage() {
         <Select label={t('admin.users.house')} placeholder={t('common.any')} clearable value={params.get('houseId')}
           data={(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name }))} onChange={(v) => setParam('houseId', v)} w={180} />
         <Select label={t('admin.users.role')} placeholder={t('common.any')} clearable value={params.get('role')}
-          data={[{ value: 'admin', label: t('admin.roles.admin') }, { value: 'operator', label: t('admin.roles.operator') }]}
+          data={(roles.data ?? []).map((r) => ({ value: r.key, label: roleName(t, r) }))}
           onChange={(v) => setParam('role', v)} w={160} />
-        <Select label={t('admin.users.isResident')} placeholder={t('common.any')} clearable value={params.get('isResident')}
-          data={yesNo} onChange={(v) => setParam('isResident', v)} w={130} />
+        <Select label={t('admin.users.resident')} placeholder={t('common.any')} clearable value={params.get('resident')}
+          data={yesNo} onChange={(v) => setParam('resident', v)} w={130} />
       </Group>
       {users.isPending ? (
         <Loader />
@@ -140,10 +142,11 @@ export function UsersPage() {
                   </Table.Td>
                   <Table.Td>
                     <Group gap={4}>
-                      {u.isResident && <Badge variant="light">{t('admin.user.isResident')}</Badge>}
-                      {u.isAdmin && <Badge variant="light" color="grape">{t('admin.user.isAdmin')}</Badge>}
-                      {u.isOperator && <Badge variant="light" color="blue">{t('admin.roles.operator')}</Badge>}
-                      {u.isAdmin && u.isMcp && u.status === 'active' && <Badge variant="light" color="teal">{t('admin.user.isMcp')}</Badge>}
+                      {u.resident && <Badge variant="light">{t('admin.user.resident')}</Badge>}
+                      {u.roles.map((r) => (
+                        <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'}>{roleName(t, r)}</Badge>
+                      ))}
+                      {holdsRole(u, adminRoleKey) && u.isMcp && u.status === 'active' && <Badge variant="light" color="teal">{t('admin.user.isMcp')}</Badge>}
                     </Group>
                   </Table.Td>
                   <Table.Td>

@@ -32,17 +32,41 @@ export interface Residency {
   proxyStatusNames?: LocalizedText | null
 }
 
-export interface Me {
+/** A role as a person's card and /me name it. */
+export interface RoleRef {
   id: number
+  /** "admin" for the Administrator, the one system role. */
+  key: string
+  name: string
+}
+
+/** A role of the community (GET /admin/roles). */
+export interface Role extends RoleRef {
+  description: string
+  /** The Administrator: cannot be edited or deleted. */
+  system: boolean
+  permissions: string[]
+}
+
+/** A person as the API shows them. */
+export interface User {
+  id: number
+  /** Masked by the server for a viewer without people.contacts: shown as it comes, never sent back. */
   phone: string
   firstName: string
   lastName: string
   locale: string
-  isAdmin: boolean
-  /** Runs the day-to-day work in the admin panel, not the system (never with isAdmin). */
-  isOperator?: boolean
-  isResident: boolean
+  /** Active with at least one residency (computed by the server, never stored). */
+  resident: boolean
+  /** The roles the person holds. */
+  roles: RoleRef[]
   residencies: Residency[]
+}
+
+/** The signed-in person: what they may do comes with them. */
+export interface Me extends User {
+  /** Effective permission keys, "staff" included when they hold any role; ["*"] for an Administrator. */
+  permissions: string[]
 }
 
 /** One premise of the signed-in user, with its house: the cabinet's "My home". */
@@ -73,7 +97,7 @@ export interface MyHome {
   telegramLinked: boolean
 }
 
-export interface AdminUser extends Me {
+export interface AdminUser extends User {
   status: UserStatus
   source: 'application' | 'admin' | 'bootstrap'
   hasTelegram: boolean

@@ -29,13 +29,15 @@ func newProjectRig(t *testing.T) *projectRig {
 	rg := &projectRig{apiEnv: e}
 	adminU := e.mkUser("+380500000001", admin)
 	rg.admin, rg.adminID = e.login(adminU), adminU.ID
-	moneyU := e.mkUser("+380500000002", func(u *domain.User) { u.FirstName, u.LastName = "Olena", "Moneyova" })
-	workU := e.mkUser("+380500000003", func(u *domain.User) { u.FirstName, u.LastName = "Petro", "Workenko" })
-	rg.leadUser = e.mkUser("+380500000004", func(u *domain.User) { u.FirstName, u.LastName = "Iryna", "Leadenko" })
+	// The team, the resident and the outsider live in a parking space: residents, but of no counted home.
+	garage := e.mkPremise(e.house, "P-9", domain.PremiseParking)
+	moneyU := e.mkResident("+380500000002", garage, func(u *domain.User) { u.FirstName, u.LastName = "Olena", "Moneyova" })
+	workU := e.mkResident("+380500000003", garage, func(u *domain.User) { u.FirstName, u.LastName = "Petro", "Workenko" })
+	rg.leadUser = e.mkResident("+380500000004", garage, func(u *domain.User) { u.FirstName, u.LastName = "Iryna", "Leadenko" })
 	rg.money, rg.work, rg.lead = e.login(moneyU), e.login(workU), e.login(rg.leadUser)
 	rg.workID = workU.ID
-	rg.resident = e.login(e.mkUser("+380500000005"))
-	outsiderU := e.mkUser("+380500000006")
+	rg.resident = e.login(e.mkResident("+380500000005", garage))
+	outsiderU := e.mkResident("+380500000006", garage)
 	rg.outsider = e.login(outsiderU)
 
 	r := e.do("POST", "/api/v1/admin/projects", map[string]any{"title": "Cameras in the yard", "summary": "Two cameras"}, rg.admin, "")

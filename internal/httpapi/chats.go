@@ -9,36 +9,38 @@ import (
 )
 
 // registerChats adds the admin routes for chats, labels and notifications.
-func registerChats(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/chats"] = h.listChats
-	routes["POST /api/v1/admin/chats/{id}/accept"] = h.chatAction(h.api.Chats.Accept)
-	routes["POST /api/v1/admin/chats/{id}/leave"] = h.chatAction(h.api.Chats.Leave)
-	routes["POST /api/v1/admin/chats/{id}/mute"] = h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
+func registerChats(h handlerCtx, routes map[string]adminRoute) {
+	// Every role picks chats as targets (feed, pages, notifications, module settings, labels).
+	routes["GET /api/v1/admin/chats"] = adminRoute{domain.PermStaff, h.listChats}
+	routes["POST /api/v1/admin/chats/{id}/accept"] = adminRoute{domain.PermChatsManage, h.chatAction(h.api.Chats.Accept)}
+	routes["POST /api/v1/admin/chats/{id}/leave"] = adminRoute{domain.PermChatsManage, h.chatAction(h.api.Chats.Leave)}
+	routes["POST /api/v1/admin/chats/{id}/mute"] = adminRoute{domain.PermChatsManage, h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
 		return h.api.Chats.SetMuted(ctx, id, true, a)
-	})
-	routes["POST /api/v1/admin/chats/{id}/unmute"] = h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
+	})}
+	routes["POST /api/v1/admin/chats/{id}/unmute"] = adminRoute{domain.PermChatsManage, h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
 		return h.api.Chats.SetMuted(ctx, id, false, a)
-	})
-	routes["POST /api/v1/admin/chats/{id}/join-form-on"] = h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
+	})}
+	routes["POST /api/v1/admin/chats/{id}/join-form-on"] = adminRoute{domain.PermChatsManage, h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
 		return h.api.Chats.SetJoinForm(ctx, id, true, a)
-	})
-	routes["POST /api/v1/admin/chats/{id}/join-form-off"] = h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
+	})}
+	routes["POST /api/v1/admin/chats/{id}/join-form-off"] = adminRoute{domain.PermChatsManage, h.chatAction(func(ctx context.Context, id int64, a domain.Actor) error {
 		return h.api.Chats.SetJoinForm(ctx, id, false, a)
-	})
-	routes["PUT /api/v1/admin/chats/{id}/labels"] = h.setLabels(domain.TargetChat)
-	routes["PUT /api/v1/admin/topics/{id}/labels"] = h.setLabels(domain.TargetTopic)
-	routes["PUT /api/v1/admin/users/{id}/labels"] = h.setLabels(domain.TargetUser)
-	routes["PATCH /api/v1/admin/topics/{id}"] = h.renameTopic
-	routes["POST /api/v1/admin/chats/{id}/test"] = h.testSend(h.api.Notifier.TestChat)
-	routes["POST /api/v1/admin/topics/{id}/test"] = h.testSend(h.api.Notifier.TestTopic)
-	routes["POST /api/v1/admin/labels/{id}/test"] = h.testSend(h.api.Notifier.TestLabel)
-	routes["GET /api/v1/admin/outbox/{id}"] = h.outboxStatus
-	routes["GET /api/v1/admin/labels"] = h.listLabels
-	routes["POST /api/v1/admin/labels"] = h.createLabel
-	routes["PATCH /api/v1/admin/labels/{id}"] = h.updateLabel
-	routes["DELETE /api/v1/admin/labels/{id}"] = h.deleteLabel
-	routes["GET /api/v1/admin/settings/notifications"] = h.getNotifications
-	routes["PUT /api/v1/admin/settings/notifications"] = h.putNotifications
+	})}
+	routes["PUT /api/v1/admin/chats/{id}/labels"] = adminRoute{domain.PermChatsManage, h.setLabels(domain.TargetChat)}
+	routes["PUT /api/v1/admin/topics/{id}/labels"] = adminRoute{domain.PermChatsManage, h.setLabels(domain.TargetTopic)}
+	routes["PUT /api/v1/admin/users/{id}/labels"] = adminRoute{domain.PermPeopleManage, h.setLabels(domain.TargetUser)}
+	routes["PATCH /api/v1/admin/topics/{id}"] = adminRoute{domain.PermChatsManage, h.renameTopic}
+	routes["POST /api/v1/admin/chats/{id}/test"] = adminRoute{domain.PermChatsManage, h.testSend(h.api.Notifier.TestChat)}
+	routes["POST /api/v1/admin/topics/{id}/test"] = adminRoute{domain.PermChatsManage, h.testSend(h.api.Notifier.TestTopic)}
+	routes["POST /api/v1/admin/labels/{id}/test"] = adminRoute{domain.PermLabelsManage, h.testSend(h.api.Notifier.TestLabel)}
+	// The delivery state of a test send (chat, topic or label): it tells only state and last error.
+	routes["GET /api/v1/admin/outbox/{id}"] = adminRoute{domain.PermStaff, h.outboxStatus}
+	routes["GET /api/v1/admin/labels"] = adminRoute{domain.PermStaff, h.listLabels}
+	routes["POST /api/v1/admin/labels"] = adminRoute{domain.PermLabelsManage, h.createLabel}
+	routes["PATCH /api/v1/admin/labels/{id}"] = adminRoute{domain.PermLabelsManage, h.updateLabel}
+	routes["DELETE /api/v1/admin/labels/{id}"] = adminRoute{domain.PermLabelsManage, h.deleteLabel}
+	routes["GET /api/v1/admin/settings/notifications"] = adminRoute{domain.PermNotificationsManage, h.getNotifications}
+	routes["PUT /api/v1/admin/settings/notifications"] = adminRoute{domain.PermNotificationsManage, h.putNotifications}
 }
 
 type addedByDTO struct {
@@ -85,9 +87,12 @@ func ids(v []int64) []int64 {
 	return v
 }
 
-func toChat(c domain.ChatView) chatDTO {
+// toChat converts a chat view for viewer: the messenger id of who added the bot is a personal contact, "" without
+// people.contacts.
+func toChat(c domain.ChatView, viewer domain.User) chatDTO {
 	out := chatDTO{ID: c.ID, Messenger: c.Messenger, Kind: c.Kind, Title: c.Title, IsForum: c.IsForum, State: string(c.State),
-		BotStatus: c.BotStatus, CanSend: c.CanSend, CanRestrict: c.CanRestrict, CanDelete: c.CanDelete, Muted: c.Muted, JoinForm: c.JoinForm, AddedBy: addedByDTO{c.AddedByExternalID, c.AddedByUserID},
+		BotStatus: c.BotStatus, CanSend: c.CanSend, CanRestrict: c.CanRestrict, CanDelete: c.CanDelete, Muted: c.Muted, JoinForm: c.JoinForm,
+		AddedBy: addedByDTO{domain.ExternalIDFor(viewer, c.AddedByExternalID), c.AddedByUserID},
 		LeaveAt: c.LeaveAt, LeftAt: c.LeftAt, FirstSeenAt: c.FirstSeenAt, LastSeenAt: c.LastSeenAt,
 		LabelIDs: ids(c.LabelIDs), Topics: []topicDTO{}}
 	for _, t := range c.Topics {
@@ -103,9 +108,10 @@ func (h handlerCtx) listChats(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	viewer, _ := CurrentUser(r)
 	out := make([]chatDTO, 0, len(list))
 	for _, c := range list {
-		out = append(out, toChat(c))
+		out = append(out, toChat(c, viewer))
 	}
 	WriteJSON(w, http.StatusOK, out)
 }

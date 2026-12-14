@@ -316,7 +316,7 @@ func TestMyData(t *testing.T) {
 	if r := e.do("GET", "/api/v1/me/data", nil, "", ""); r.Code != 401 {
 		t.Fatalf("guest = %d", r.Code)
 	}
-	resident := e.login(e.mkUser("+380500000001"))
+	resident := e.login(e.mkResident("+380500000001", e.apt(e.house, 3)))
 	r := e.do("GET", "/api/v1/me/data", nil, resident, "")
 	if r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list polls.list premises.stats projects.list" {
 		t.Fatalf("resident = %d %s", r.Code, r.Body)
@@ -332,11 +332,11 @@ func TestMyData(t *testing.T) {
 	if row["pic"] != fmt.Sprintf("/api/v1/assets/%d", img) {
 		t.Fatalf("public image = %v", row["pic"])
 	}
-	adminOnly := e.login(e.mkUser("+380500000002", admin, func(u *domain.User) { u.IsResident = false }))
+	adminOnly := e.login(e.mkUser("+380500000002", admin))
 	if r := e.do("GET", "/api/v1/me/data", nil, adminOnly, ""); r.Code != 200 || keysOf(r.json()) != "contacts dues feed.posts house.address pages.list polls.list premises.stats projects.list" {
 		t.Fatalf("admin = %d %s", r.Code, r.Body)
 	}
-	neither := e.login(e.mkUser("+380500000003", func(u *domain.User) { u.IsResident = false }))
+	neither := e.login(e.mkUser("+380500000003"))
 	if r := e.do("GET", "/api/v1/me/data", nil, neither, ""); r.Code != 200 || keysOf(r.json()) != "contacts house.address pages.list premises.stats projects.list" {
 		t.Fatalf("not a resident = %d %s", r.Code, r.Body)
 	}

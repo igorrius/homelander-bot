@@ -3,7 +3,8 @@ import { Spotlight, spotlight, type SpotlightActionData } from '@mantine/spotlig
 import { IconAdjustments, IconBuildingWarehouse, IconDeviceMobile, IconFileImport, IconHome, IconPalette, IconPhoneCheck, IconSearch, IconTag } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import { operatorMayOpen } from '../../lib/roles'
+import type { Me } from '../../api/types'
+import { canOpen } from '../../lib/permissions'
 import { systemGroups, workGroups, type AdminNavItem } from './adminNav'
 
 /** Places inside sections that people look for by name, though the menu does not list them. */
@@ -22,11 +23,11 @@ const deeper: { to: string; icon: AdminNavItem['icon']; label: string; parent: s
  * "Find a section" (Ctrl+K / ⌘K): jumps to any page of the panel the person may open, by its name in
  * the interface's language or in English. Built from the same lists as the menu and the Settings page.
  */
-export function AdminSearch({ isAdmin, moduleOn }: { isAdmin: boolean; moduleOn(code: string): boolean }) {
+export function AdminSearch({ me, moduleOn }: { me: Me; moduleOn(code: string): boolean }) {
   const { t, i18n } = useTranslation()
   const en = i18n.getFixedT('en')
   const navigate = useNavigate()
-  const may = (to: string) => isAdmin || operatorMayOpen(to.split('?')[0])
+  const may = (to: string) => canOpen(me, to)
   const action = (id: string, to: string, icon: AdminNavItem['icon'], label: string, group: string, description?: string, keywords: string[] = []): SpotlightActionData => {
     const IconC = icon
     return {
@@ -42,11 +43,10 @@ export function AdminSearch({ isAdmin, moduleOn }: { isAdmin: boolean; moduleOn(
       actions.push(action(it.to, it.to, it.icon, t(it.label), g.label ? t(g.label) : t('admin.nav.overview'), undefined, [en(it.label)]))
     }
   }
-  if (isAdmin) {
-    for (const s of systemGroups) {
-      for (const it of s.items) {
-        actions.push(action(it.to, it.to, it.icon, t(it.label), t(s.label!), it.description && t(it.description), [en(it.label)]))
-      }
+  for (const s of systemGroups) {
+    for (const it of s.items) {
+      if (!may(it.to)) continue
+      actions.push(action(it.to, it.to, it.icon, t(it.label), t(s.label!), it.description && t(it.description), [en(it.label)]))
     }
   }
   for (const d of deeper) {

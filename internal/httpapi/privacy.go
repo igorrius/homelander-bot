@@ -114,21 +114,21 @@ func splitTitle(src string) (title, rest string) {
 
 // registerPrivacyAdmin adds the admin's personal data section: the rules, their draft, the texts,
 // and a resident's consents.
-func registerPrivacyAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
+func registerPrivacyAdmin(h handlerCtx, routes map[string]adminRoute) {
 	if h.api.Privacy == nil {
 		return
 	}
-	routes["GET /api/v1/admin/privacy"] = h.privacyAdmin
-	routes["POST /api/v1/admin/privacy/fill"] = h.privacyFill
-	routes["PUT /api/v1/admin/privacy/draft"] = h.privacySaveDraft
-	routes["PUT /api/v1/admin/privacy/draft/texts"] = h.privacySaveText
-	routes["POST /api/v1/admin/privacy/publish"] = h.privacyPublish
-	routes["DELETE /api/v1/admin/privacy/draft"] = h.privacyDiscard
-	routes["GET /api/v1/admin/privacy/renewals"] = h.privacyRenewals
-	routes["GET /api/v1/admin/privacy/ended"] = h.privacyEnded
-	routes["POST /api/v1/admin/privacy/renewals/remind"] = h.privacyRemindRenewals
-	routes["GET /api/v1/admin/users/{id}/consents"] = h.userConsents
-	routes["POST /api/v1/admin/users/{id}/consents/paper"] = h.paperConsent
+	routes["GET /api/v1/admin/privacy"] = adminRoute{domain.PermPrivacyManage, h.privacyAdmin}
+	routes["POST /api/v1/admin/privacy/fill"] = adminRoute{domain.PermPrivacyManage, h.privacyFill}
+	routes["PUT /api/v1/admin/privacy/draft"] = adminRoute{domain.PermPrivacyManage, h.privacySaveDraft}
+	routes["PUT /api/v1/admin/privacy/draft/texts"] = adminRoute{domain.PermPrivacyManage, h.privacySaveText}
+	routes["POST /api/v1/admin/privacy/publish"] = adminRoute{domain.PermPrivacyManage, h.privacyPublish}
+	routes["DELETE /api/v1/admin/privacy/draft"] = adminRoute{domain.PermPrivacyManage, h.privacyDiscard}
+	routes["GET /api/v1/admin/privacy/renewals"] = adminRoute{domain.PermPrivacyManage, h.privacyRenewals}
+	routes["GET /api/v1/admin/privacy/ended"] = adminRoute{domain.PermPrivacyManage, h.privacyEnded}
+	routes["POST /api/v1/admin/privacy/renewals/remind"] = adminRoute{domain.PermPrivacyManage, h.privacyRemindRenewals}
+	routes["GET /api/v1/admin/users/{id}/consents"] = adminRoute{domain.PermPrivacyManage, h.userConsents}
+	routes["POST /api/v1/admin/users/{id}/consents/paper"] = adminRoute{domain.PermPrivacyManage, h.paperConsent}
 }
 
 // offsiteDTO is the S3 storage backups go to: the host and region, which say the country they are kept in.

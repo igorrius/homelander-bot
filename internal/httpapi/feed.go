@@ -10,16 +10,18 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-func registerFeedAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/feed/settings"] = h.feedSettings
-	routes["PUT /api/v1/admin/feed/settings"] = h.saveFeedSettings
-	routes["GET /api/v1/admin/feed/posts"] = h.listPosts
-	routes["POST /api/v1/admin/feed/posts"] = h.createPost
-	routes["GET /api/v1/admin/feed/posts/{id}"] = h.getPost
-	routes["PATCH /api/v1/admin/feed/posts/{id}"] = h.patchPost
-	routes["POST /api/v1/admin/feed/posts/{id}/publish"] = h.publishPost
-	routes["DELETE /api/v1/admin/feed/posts/{id}"] = h.deletePost
-	routes["POST /api/v1/admin/feed/posts/{id}/unpin"] = h.unpinPost
+func registerFeedAdmin(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/feed/settings"] = adminRoute{domain.PermFeedPublish, h.feedSettings}
+	routes["PUT /api/v1/admin/feed/settings"] = adminRoute{domain.PermFeedPublish, h.saveFeedSettings}
+	routes["GET /api/v1/admin/feed/posts"] = adminRoute{domain.PermFeedPublish, h.listPosts}
+	routes["POST /api/v1/admin/feed/posts"] = adminRoute{domain.PermFeedPublish, h.createPost}
+	routes["GET /api/v1/admin/feed/posts/{id}"] = adminRoute{domain.PermFeedPublish, h.getPost}
+	routes["PATCH /api/v1/admin/feed/posts/{id}"] = adminRoute{domain.PermFeedPublish, h.patchPost}
+	routes["POST /api/v1/admin/feed/posts/{id}/publish"] = adminRoute{domain.PermFeedPublish, h.publishPost}
+	routes["DELETE /api/v1/admin/feed/posts/{id}"] = adminRoute{domain.PermFeedPublish, h.deletePost}
+	routes["POST /api/v1/admin/feed/posts/{id}/unpin"] = adminRoute{domain.PermFeedPublish, h.unpinPost}
+	// A post's photos: the same upload as data/assets, for whoever publishes news.
+	routes["POST /api/v1/admin/feed/assets"] = adminRoute{domain.PermFeedPublish, h.uploadDataImage}
 }
 
 // registerFeedCabinet adds the cabinet's feed routes (any signed-in user).

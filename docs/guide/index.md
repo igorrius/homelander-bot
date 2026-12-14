@@ -39,7 +39,7 @@ the system's own groups, which are folded until you open them:
 
 A module's item shows only while the module is on, always in its own place in its group. Click a
 group's heading to fold or unfold it; the panel remembers your choice in this browser, and the group
-of the page you are on is always open. Operators see only the work groups.
+of the page you are on is always open. People see only the groups their roles allow.
 
 A number next to a menu item says how many things wait for you there: applications, new chats,
 property records to check, changes AI agents proposed (**Agents' proposals**), paused modules, open

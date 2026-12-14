@@ -79,8 +79,8 @@ func newCardEnv(t *testing.T) *cardEnv {
 	b.w.OnSent("report:", c.cards.Sent)
 	b.polls.BotURL = botURL
 	b.polls.ReportButtons, c.projects.ReportButtons = true, true
-	c.lead = b.mkUser("+380500000013", func(u *domain.User) { u.FirstName, u.IsResident = "Lead", false })
-	c.money = b.mkUser("+380500000011", func(u *domain.User) { u.FirstName, u.IsResident = "Olena", false })
+	c.lead = b.mkUser("+380500000013", func(u *domain.User) { u.FirstName = "Lead" })
+	c.money = b.mkUser("+380500000011", func(u *domain.User) { u.FirstName = "Olena" })
 	c.res = b.voter("+380500000021", "9021", 5, b.owner)
 	b.link(c.lead, "9013")
 	b.link(c.money, "9011")
@@ -430,5 +430,75 @@ func TestReportCardsReachPeople(t *testing.T) {
 	}
 	if fresh != 2 {
 		t.Fatalf("new cards on repost = %d, want one to each person", fresh)
+	}
+}
+
+// TestReportCardsByKind (roles spec §5.3): each kind of report card needs its own permission. A holder of
+// polls.results.view gets a poll's closed report in the bot and posts its card, but not the ownership register; a
+// holder of property.manage posts the register and gets nothing of the poll beyond a resident's share.
+func TestReportCardsByKind(t *testing.T) {
+	c := newCardEnv(t)
+	c.modules.Defs = append(c.modules.Defs, on((&domain.PropertyService{}).Def()))
+	c.must(c.modules.EnsureAll(ctx))
+	p := c.poll()
+	results := c.mkRole("results", domain.PermPollsResultsView)
+	property := c.mkRole("property", domain.PermPropertyManage)
+	viewer := c.mkUser("+380501000020", holding(results.Key))
+	c.link(viewer, "9520")
+	keeper := c.mkUser("+380501000021", holding(property.Key))
+	c.link(keeper, "9521")
+
+	before := len(c.filesTo("9520"))
+	c.pressReport("9520", "rep:f:poll:"+strconv.FormatInt(p.ID, 10))
+	if files := c.filesTo("9520"); len(files) != before+1 || !strings.Contains(files[len(files)-1].Name, "-report-closed") {
+		t.Fatalf("poll report for polls.results.view: %+v", files)
+	}
+	cases := []struct {
+		name string
+		kind domain.ReportKind
+		id   int64
+		u    domain.User
+		want error
+	}{
+		{"poll card, polls.results.view", domain.ReportPoll, p.ID, viewer, nil},
+		{"poll card, property.manage", domain.ReportPoll, p.ID, keeper, domain.ErrForbidden},
+		{"register, polls.results.view", domain.ReportRegister, 0, viewer, domain.ErrForbidden},
+		{"register, property.manage", domain.ReportRegister, 0, keeper, nil},
+		{"coverage, property.manage", domain.ReportCoverage, 0, keeper, domain.ErrForbidden},
+		{"coverage, polls.results.view", domain.ReportCoverage, 0, viewer, domain.ErrForbidden},
+		{"register, Administrator", domain.ReportRegister, 0, c.admin, nil},
+	}
+	for _, tc := range cases {
+		_, err := c.cards.Preview(ctx, tc.kind, tc.id, []int64{c.residents.ID}, tc.u)
+		if (tc.want == nil) != (err == nil) || (tc.want != nil && !errors.Is(err, tc.want)) {
+			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
+		}
+	}
+	lib := &domain.ReportLibrary{R: c.r, Now: c.clock.Now, Polls: c.polls, Projects: c.projects, Community: c.community}
+	kinds := func(u domain.User) map[domain.ReportKind]bool {
+		es, err := lib.List(ctx, u)
+		c.must(err)
+		out := map[domain.ReportKind]bool{}
+		for _, e := range es {
+			out[e.Kind] = true
+		}
+		return out
+	}
+	if k := kinds(viewer); !k[domain.ReportPoll] || k[domain.ReportRegister] || k[domain.ReportProject] || k[domain.ReportCoverage] {
+		t.Errorf("library for polls.results.view: %v", k)
+	}
+	if k := kinds(keeper); k[domain.ReportPoll] || !k[domain.ReportRegister] {
+		t.Errorf("library for property.manage: %v", k)
+	}
+	if _, err := lib.Build(ctx, domain.ReportRegister, 0, domain.ReportClosed, "en", viewer); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("register built for polls.results.view: %v", err)
+	}
+	// A kind with no permission of its own fails closed, for anyone, before anything else is looked at.
+	for _, u := range []domain.User{viewer, keeper, c.admin} {
+		for _, kind := range []domain.ReportKind{domain.ReportDemo, "unknown"} {
+			if _, err := lib.Build(ctx, kind, 0, "no-such-level", "en", u); !errors.Is(err, domain.ErrNotFound) {
+				t.Errorf("%s built for user %d: %v, want ErrNotFound", kind, u.ID, err)
+			}
+		}
 	}
 }

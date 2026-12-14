@@ -1,4 +1,4 @@
-import type { AdminModule, AdminPost, AdminUser, CabinetModule, CabinetPost, Chat, DataItem, DataRow, House, Label, Me, MyHome, Premise, PremiseHit, RegisterOptions, ResidencyStatus, Site, UserCard } from '../api/types'
+import type { AdminModule, AdminPost, AdminUser, CabinetModule, CabinetPost, Chat, DataItem, DataRow, House, Label, Me, MyHome, Premise, PremiseHit, RegisterOptions, ResidencyStatus, Role, Site, UserCard } from '../api/types'
 import type { MockRequest } from './api'
 import type { Penalty } from '../api/penalties'
 import type { AdminPoll, CabinetPoll } from '../api/polls'
@@ -40,15 +40,21 @@ export const resident: Me = {
   firstName: 'Olena',
   lastName: 'Test',
   locale: 'uk',
-  isAdmin: false,
-  isResident: true,
+  resident: true,
+  roles: [],
+  permissions: [],
   residencies: [{ id: 11, premiseId: 112, number: '12', type: 'apartment', floor: 3, houseId: 1, houseName: 'House A', statusId: 1, statusNames: statuses[0].names }],
 }
 
-export const admin: Me = { ...resident, id: 1, phone: '+380500000001', firstName: 'Adam', lastName: 'Admin', isAdmin: true, isResident: false, residencies: [] }
+/** The Administrator role as /me and cards name it. */
+export const adminRole = { id: 1, key: 'admin', name: 'Administrator' }
+
+export const admin: Me = { ...resident, id: 1, phone: '+380500000001', firstName: 'Adam', lastName: 'Admin', resident: false, roles: [adminRole],
+  permissions: ['*'], residencies: [] }
 
 export function adminUser(over: Partial<AdminUser> = {}): AdminUser {
-  return { ...resident, status: 'active', source: 'application', hasTelegram: true, createdAt: '2026-11-20T10:00:00Z', ...over }
+  const { permissions: _, ...user } = resident
+  return { ...user, status: 'active', source: 'application', hasTelegram: true, createdAt: '2026-11-20T10:00:00Z', ...over }
 }
 
 export function userCard(over: Partial<AdminUser> = {}): UserCard {
@@ -87,6 +93,7 @@ export const adminPremiseSearch = (req: MockRequest) => {
   return { body: { items, total: items.length } }
 }
 
+/** Routes every page needs: site, register options and a guest /me. */
 export const publicRoutes = {
   'GET /site': { body: site },
   'GET /register/options': { body: registerOptions },
@@ -150,10 +157,17 @@ export const residentRoutes = {
   'GET /questionnaires': { body: { items: [] } },
 }
 
+/** The community's roles (GET /admin/roles): the Administrator and one made by an admin. */
+export const roles: Role[] = [
+  { ...adminRole, description: 'Everything', system: true, permissions: ['*'] },
+  { id: 2, key: 'editor', name: 'Editor', description: 'News', system: false, permissions: ['feed.publish'] },
+]
+
 /** Routes for an admin session with an empty queue; the feed module is on. */
 export const adminRoutes = {
   ...publicRoutes,
   'GET /me': { body: admin },
+  'GET /admin/roles': { body: roles },
   'GET /admin/summary': { body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, disabledUsers: 0, rejectedUsers: 0 } },
   'GET /admin/community': { body: { coverage: { apartments: true, premises: 0, covered: 0 }, ownership: null } },
   'GET /admin/users': { body: { items: [], total: 0 } },

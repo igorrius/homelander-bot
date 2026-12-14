@@ -162,7 +162,7 @@ func (s *PenaltyService) tellAboutAppeal(ctx context.Context, v PenaltyView, ap 
 		// The labels reach no place now (a muted or left chat): tell the admins instead.
 	}
 	active := StatusActive
-	admins, _, err := s.R.Users.List(ctx, UserFilter{Staff: true, Status: &active})
+	admins, _, err := s.R.Users.List(ctx, UserFilter{Permission: PermPenaltiesManage, Status: &active})
 	if err != nil {
 		return err
 	}

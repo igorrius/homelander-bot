@@ -25,8 +25,8 @@ func newVehEnv(t *testing.T) *vehEnv {
 	v.mods = &domain.ModuleService{R: e.r, Now: e.clock.Now}
 	v.svc = &domain.VehicleService{R: e.r, Now: e.clock.Now, Modules: v.mods}
 	v.mods.Defs = []domain.ModuleDef{on(v.svc.Def())}
-	v.a = e.mkUser("+380500000001", func(u *domain.User) { u.FirstName, u.LastName = "Olena", "Koval" })
-	v.b = e.mkUser("+380500000002", func(u *domain.User) { u.FirstName, u.LastName = "Petro", "Marchuk" })
+	v.a = e.mkResident("+380500000001", e.apt(e.house, 1), func(u *domain.User) { u.FirstName, u.LastName = "Olena", "Koval" })
+	v.b = e.mkResident("+380500000002", e.apt(e.house, 2), func(u *domain.User) { u.FirstName, u.LastName = "Petro", "Marchuk" })
 	return v
 }
 
@@ -106,7 +106,7 @@ func TestVehicleRegistry(t *testing.T) {
 	if _, total, _ = v.svc.List(ctx, domain.VehicleQuery{UserID: v.a.ID}); total != 1 {
 		t.Fatalf("by user = %d", total)
 	}
-	admin := v.mkUser("+380500000099", func(u *domain.User) { u.IsAdmin = true })
+	admin := v.mkUser("+380500000099", admin)
 	if _, err := v.svc.AdminUpdate(ctx, car.ID, domain.VehicleInput{Name: "Fixed", Plate: "KA0001XO"}, actor(admin)); err != nil {
 		t.Fatal(err)
 	}

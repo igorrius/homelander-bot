@@ -11,37 +11,6 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-func TestAdminRoutesRequireAdmin(t *testing.T) {
-	e := newAPIEnv(t)
-	resident := e.login(e.mkUser("+380500000001"))
-	routes := [][2]string{
-		{"GET", "/api/v1/admin/summary"}, {"GET", "/api/v1/admin/community"}, {"GET", "/api/v1/admin/users"}, {"POST", "/api/v1/admin/users"},
-		{"GET", "/api/v1/admin/users/1"}, {"PATCH", "/api/v1/admin/users/1"}, {"POST", "/api/v1/admin/users/1/approve"},
-		{"POST", "/api/v1/admin/users/1/reject"}, {"POST", "/api/v1/admin/users/1/disable"}, {"POST", "/api/v1/admin/users/1/enable"},
-		{"DELETE", "/api/v1/admin/users/1/channels/1"}, {"POST", "/api/v1/admin/users/1/residencies"},
-		{"PATCH", "/api/v1/admin/residencies/1"}, {"DELETE", "/api/v1/admin/residencies/1"},
-		{"GET", "/api/v1/admin/houses"}, {"POST", "/api/v1/admin/houses"}, {"GET", "/api/v1/admin/houses/1"},
-		{"PATCH", "/api/v1/admin/houses/1"}, {"GET", "/api/v1/admin/stock/1"}, {"GET", "/api/v1/admin/premises"},
-		{"POST", "/api/v1/admin/houses/1/premises/apply"}, {"DELETE", "/api/v1/admin/premises/1"},
-		{"GET", "/api/v1/admin/statuses"}, {"POST", "/api/v1/admin/statuses"}, {"PATCH", "/api/v1/admin/statuses/1"},
-		{"GET", "/api/v1/admin/site"}, {"PUT", "/api/v1/admin/site"},
-		{"POST", "/api/v1/admin/site/icon"}, {"DELETE", "/api/v1/admin/site/icon"}, {"PUT", "/api/v1/admin/site/menu"},
-		{"GET", "/api/v1/admin/audit"},
-		{"GET", "/api/v1/admin/proposals"}, {"GET", "/api/v1/admin/proposals/1"}, {"POST", "/api/v1/admin/proposals/1/apply"},
-		{"POST", "/api/v1/admin/proposals/1/reject"},
-		{"GET", "/api/v1/admin/languages"}, {"POST", "/api/v1/admin/languages"}, {"GET", "/api/v1/admin/languages/pl/file"},
-		{"PUT", "/api/v1/admin/languages/pl/file"}, {"DELETE", "/api/v1/admin/languages/pl"},
-	}
-	for _, rt := range routes {
-		if r := e.do(rt[0], rt[1], "{}", "", ""); r.Code != 401 {
-			t.Errorf("%s %s anonymous = %d", rt[0], rt[1], r.Code)
-		}
-		if r := e.do(rt[0], rt[1], "{}", resident, ""); r.Code != 403 {
-			t.Errorf("%s %s resident = %d", rt[0], rt[1], r.Code)
-		}
-	}
-}
-
 func adminEnv(t *testing.T) (*apiEnv, string) {
 	e := newAPIEnv(t)
 	return e, e.login(e.mkUser("+380500000099", admin))
@@ -64,7 +33,7 @@ func TestUsersListSearchAndPaging(t *testing.T) {
 	if total != 30 || len(list) != 5 {
 		t.Errorf("page 2: %d items, total %v", len(list), total)
 	}
-	list, total = items(t, e.do("GET", "/api/v1/admin/users?isAdmin=true", nil, tok, ""))
+	list, total = items(t, e.do("GET", "/api/v1/admin/users?role=admin", nil, tok, ""))
 	if total != 1 || list[0].(map[string]any)["hasTelegram"] != true || list[0].(map[string]any)["status"] != "active" {
 		t.Errorf("admins = %v", list)
 	}
@@ -74,14 +43,26 @@ func TestUsersListSearchAndPaging(t *testing.T) {
 	if r := e.do("GET", "/api/v1/admin/users?status=bogus", nil, tok, ""); r.Code != 422 {
 		t.Errorf("bad status filter = %d", r.Code)
 	}
+	if _, total := items(t, e.do("GET", "/api/v1/admin/users?staff=true", nil, tok, "")); total != 1 {
+		t.Errorf("staff = %v", total)
+	}
+	if _, total := items(t, e.do("GET", "/api/v1/admin/users?resident=false", nil, tok, "")); total != 31 {
+		t.Errorf("not residents = %v", total)
+	}
+	if r := e.do("GET", "/api/v1/admin/users?staff=false", nil, tok, ""); r.Code != 422 {
+		t.Errorf("staff=false = %d", r.Code)
+	}
+	if r := e.do("GET", "/api/v1/admin/users?resident=maybe", nil, tok, ""); r.Code != 422 {
+		t.Errorf("bad resident filter = %d", r.Code)
+	}
 }
 
 func TestUsersListNewestFirst(t *testing.T) {
 	e, tok := adminEnv(t)
 	e.mkUser("+380500000101", func(u *domain.User) { u.LastName = "Abel" })
 	e.mkUser("+380500000102", func(u *domain.User) { u.LastName = "Zed" })
-	list, _ := items(t, e.do("GET", "/api/v1/admin/users?sort=newest&isAdmin=false", nil, tok, ""))
-	if len(list) != 2 || list[0].(map[string]any)["lastName"] != "Zed" {
+	list, _ := items(t, e.do("GET", "/api/v1/admin/users?sort=newest", nil, tok, ""))
+	if len(list) != 3 || list[0].(map[string]any)["lastName"] != "Zed" || list[1].(map[string]any)["lastName"] != "Abel" {
 		t.Errorf("newest first = %v", list)
 	}
 	if r := e.do("GET", "/api/v1/admin/users?sort=bogus", nil, tok, ""); r.Code != 422 {
@@ -112,13 +93,14 @@ func TestApproveFlow(t *testing.T) {
 
 func TestAddUserAndCard(t *testing.T) {
 	e, tok := adminEnv(t)
-	r := e.do("POST", "/api/v1/admin/users", map[string]any{"phone": "0500000005", "firstName": "Ада", "lastName": "Лав", "isResident": false, "isAdmin": true}, tok, "")
+	r := e.do("POST", "/api/v1/admin/users", map[string]any{"phone": "0500000005", "firstName": "Ада", "lastName": "Лав"}, tok, "")
 	if r.Code != 201 {
 		t.Fatalf("add = %d %s", r.Code, r.Body)
 	}
 	card := r.json()
 	u := card["user"].(map[string]any)
-	if u["phone"] != "+380500000005" || u["status"] != "awaiting_activation" || u["isAdmin"] != true {
+	// The old role switch is accepted and not read: roles are given through the role endpoints.
+	if u["phone"] != "+380500000005" || u["status"] != "awaiting_activation" || len(u["roles"].([]any)) != 0 {
 		t.Errorf("user = %v", u)
 	}
 	id := strconv.Itoa(int(u["id"].(float64)))
@@ -135,17 +117,36 @@ func TestAddUserAndCard(t *testing.T) {
 	}
 }
 
-func TestPatchUserFlags(t *testing.T) {
+// TestPatchUserRefusesOldRoleFlags: the old role switches answer 422 validation (use_roles), and nothing changes.
+func TestPatchUserRefusesOldRoleFlags(t *testing.T) {
+	e, tok := adminEnv(t)
+	other := e.mkUser("+380500000001")
+	path := "/api/v1/admin/users/" + strconv.FormatInt(other.ID, 10)
+	for _, flag := range []string{"isAdmin", "isOperator", "isResident"} {
+		r := e.do("PATCH", path, map[string]any{flag: true, "firstName": "Нове"}, tok, "")
+		if r.Code != 422 || !strings.Contains(r.Body.String(), flag) || !strings.Contains(r.Body.String(), "use_roles") {
+			t.Errorf("%s = %d %s", flag, r.Code, r.Body)
+		}
+	}
+	u := e.do("GET", path, nil, tok, "").json()["user"].(map[string]any)
+	if len(u["roles"].([]any)) != 0 || u["resident"] != false || u["firstName"] == "Нове" {
+		t.Errorf("user changed: %v", u)
+	}
+	if r := e.do("POST", "/api/v1/admin/users", map[string]any{"phone": "0500000007", "firstName": "А", "lastName": "Б", "isAdmin": true}, tok, ""); r.Code != 422 {
+		t.Errorf("add with isAdmin = %d %s", r.Code, r.Body)
+	}
+}
+
+// TestDisableLastAdmin: the only Administrator can't disable themselves: 409 last_admin, and nothing changes.
+func TestDisableLastAdmin(t *testing.T) {
 	e, tok := adminEnv(t)
 	me, _ := e.r.Users.GetByPhone(ctx, "+380500000099")
-	r := e.do("PATCH", "/api/v1/admin/users/"+strconv.FormatInt(me.ID, 10), map[string]any{"isAdmin": false}, tok, "")
+	r := e.do("POST", fmt.Sprintf("/api/v1/admin/users/%d/disable", me.ID), nil, tok, "")
 	if r.Code != 409 || r.errCode() != "last_admin" {
-		t.Errorf("revoke last admin = %d %s", r.Code, r.Body)
+		t.Errorf("disable the last admin = %d %s", r.Code, r.Body)
 	}
-	other := e.mkUser("+380500000001")
-	r = e.do("PATCH", "/api/v1/admin/users/"+strconv.FormatInt(other.ID, 10), map[string]any{"isAdmin": true, "firstName": "Нове"}, tok, "")
-	if r.Code != 200 || r.json()["user"].(map[string]any)["isAdmin"] != true || r.json()["user"].(map[string]any)["firstName"] != "Нове" {
-		t.Errorf("grant = %d %s", r.Code, r.Body)
+	if got, _ := e.r.Users.Get(ctx, me.ID); got.Status != domain.StatusActive || !got.IsAdministrator() {
+		t.Errorf("the last admin changed: %+v", got)
 	}
 }
 

@@ -136,7 +136,7 @@ func newReportEnv(t *testing.T) *reportEnv {
 	}
 	people := map[int]domain.User{}
 	for i := 1; i <= 8; i++ {
-		u := e.mkUser(secretPhone+strconv.Itoa(i), func(u *domain.User) { u.FirstName, u.LastName, u.IsResident = secretFirst, secretLast, true })
+		u := e.mkUser(secretPhone+strconv.Itoa(i), func(u *domain.User) { u.FirstName, u.LastName = secretFirst, secretLast })
 		e.must(e.r.Residencies.Create(ctx, &domain.Residency{UserID: u.ID, PremiseID: re.flats[i-1], StatusID: sts[0].ID}))
 		people[i] = u
 	}
@@ -536,7 +536,10 @@ func TestMCPReportAccess(t *testing.T) {
 	// An MCP admin who loses Admin is cut off.
 	s := re.session(re.access)
 	ok(t, s, "report_list", nil)
-	if _, err := re.users.Update(ctx, re.admin.ID, domain.UserPatch{IsAdmin: ptr(false)}, domain.Actor{UserID: &other.ID}); err != nil {
+	adminRole, err := re.r.Roles.GetByKey(ctx, domain.RoleKeyAdmin)
+	re.must(err)
+	roles := &domain.RoleService{R: re.r, Now: time.Now}
+	if err := roles.Unassign(ctx, re.admin.ID, adminRole.ID, domain.Actor{UserID: &other.ID}); err != nil {
 		t.Fatal(err)
 	}
 	if res := post(re.srv.URL, re.access); res.StatusCode != 401 {

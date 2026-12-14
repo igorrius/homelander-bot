@@ -21,6 +21,8 @@ import { ModuleGate } from './ModuleOff'
 import { PollForm } from './PollForm'
 import { PollStateBadge } from './PollsAdminPage'
 import { premiseLabel } from '../../lib/premises'
+import { useCan } from '../../lib/permissions'
+import { ReadOnly } from '../../components/ReadOnly'
 
 const deliveryColors: Record<DeliveryState, string> = { pending: 'yellow', sent: 'teal', failed: 'red' }
 
@@ -224,6 +226,7 @@ function CancelButton({ poll }: { poll: AdminPoll }) {
 function Dashboard({ poll }: { poll: AdminPoll }) {
   const { t, i18n } = useTranslation()
   const close = usePollAction()
+  const mayManage = useCan('polls.manage') // close, cancel and edit; the results are polls.results.view
   const r = poll.result
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'report' ? 'report' : 'overview'
@@ -273,7 +276,7 @@ function Dashboard({ poll }: { poll: AdminPoll }) {
       </Grid.Col>
       <Grid.Col span={{ base: 12, md: 5 }}>
         <Stack>
-          {poll.state === 'open' && (
+          {mayManage && poll.state === 'open' && (
             <Card withBorder>
               <Group gap="sm">
                 <ConfirmButton leftSection={<IconPlayerStop size={16} />} loading={close.isPending} message={t('admin.polls.page.closeConfirm')}
@@ -285,7 +288,7 @@ function Dashboard({ poll }: { poll: AdminPoll }) {
               {close.error && <Alert color="red" mt="sm">{errorText(t, close.error)}</Alert>}
             </Card>
           )}
-          {poll.state === 'open' && <OpenEdits key={poll.updatedAt} poll={poll} />}
+          {mayManage && poll.state === 'open' && <OpenEdits key={poll.updatedAt} poll={poll} />}
           {poll.labelIds.length > 0 && <Deliveries poll={poll} />}
         </Stack>
       </Grid.Col>
@@ -313,13 +316,16 @@ function Dashboard({ poll }: { poll: AdminPoll }) {
 function Loaded({ id }: { id: number }) {
   const { t } = useTranslation()
   const poll = usePoll(id)
+  const mayManage = useCan('polls.manage')
   if (poll.isError) return <Alert color="red">{errorText(t, poll.error)}</Alert>
   if (!poll.data) return <Loader />
   if (poll.data.state === 'draft') {
     return (
       <Stack>
         <PageHeader icon={IconChartBar} title={t('admin.polls.form.titleDraft')} actions={<PollStateBadge state="draft" />} />
-        <PollForm key={poll.data.id} poll={poll.data} />
+        <ReadOnly readOnly={!mayManage}>
+          <PollForm key={poll.data.id} poll={poll.data} />
+        </ReadOnly>
       </Stack>
     )
   }

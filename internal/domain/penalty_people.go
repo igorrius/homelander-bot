@@ -22,8 +22,11 @@ type PersonHit struct {
 
 // SearchPeople finds people by name, phone or @username: registered users
 // first, then members only seen in chats. Queries shorter than two letters
-// find nothing.
-func (s *PenaltyService) SearchPeople(ctx context.Context, q string, limit int) ([]PersonHit, error) {
+// find nothing. The phone and the username are personal contacts (spec §5.4):
+// they are searched only for a viewer with people.contacts, so a search
+// cannot tell who has a number; everyone else finds people by name (and what
+// else the people list searches that is no contact).
+func (s *PenaltyService) SearchPeople(ctx context.Context, q string, limit int, viewer User) ([]PersonHit, error) {
 	if err := s.Modules.Require(ctx, PenaltiesCode); err != nil {
 		return nil, err
 	}
@@ -54,14 +57,18 @@ func (s *PenaltyService) SearchPeople(ctx context.Context, q string, limit int) 
 		}
 		out = append(out, h)
 	}
+	contacts := viewer.Can(PermPeopleContacts)
 	active := StatusActive
-	users, _, err := s.R.Users.List(ctx, UserFilter{Query: q, Status: &active, Limit: limit})
+	users, _, err := s.R.Users.List(ctx, UserFilter{Query: q, NoContacts: !contacts, Status: &active, Limit: limit})
 	if err != nil {
 		return nil, err
 	}
 	low := strings.ToLower(q)
+	matches := func(m SeenMember) bool {
+		return strings.Contains(strings.ToLower(m.Name), low) || (contacts && strings.Contains(strings.ToLower(m.Username), low))
+	}
 	for _, m := range seen { // a registered person found by the name or username seen in a chat
-		if strings.Contains(strings.ToLower(m.Name), low) || strings.Contains(strings.ToLower(m.Username), low) {
+		if matches(m) {
 			if ch, err := s.R.Channels.GetByExternal(ctx, m.Messenger, m.ExternalUserID); err == nil {
 				if u, err := s.R.Users.Get(ctx, ch.UserID); err == nil && u.Status == StatusActive &&
 					!slices.ContainsFunc(users, func(x User) bool { return x.ID == u.ID }) {
@@ -89,7 +96,7 @@ func (s *PenaltyService) SearchPeople(ctx context.Context, q string, limit int) 
 		}
 	}
 	for _, m := range seen {
-		if strings.Contains(strings.ToLower(m.Name), low) || strings.Contains(strings.ToLower(m.Username), low) {
+		if matches(m) {
 			add(PersonHit{Messenger: m.Messenger, ExternalUserID: m.ExternalUserID, Name: m.Name, Username: m.Username})
 		}
 	}

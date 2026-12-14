@@ -46,9 +46,15 @@ const UserActivatedTopic = "user.activated"
 // changed or removed (#336), so a module can follow it, say, with a new member tag. Its payload is {user, resident}.
 const UserPremisesChangedTopic = "user.premises_changed"
 
-// userActivatedPayload is what user.activated says about u: who (an id) and whether a resident, nothing else.
-func userActivatedPayload(u User) map[string]any {
-	return map[string]any{"user": u.ID, "resident": u.IsResident}
+// userActivatedPayload is what user.activated (and user.premises_changed) says about user id: who (an id) and
+// whether a resident now (Resident), nothing else. It reads the person from the store (in the caller's
+// transaction), never from a struct a caller holds: that one may predate the residencies or status just written.
+func userActivatedPayload(ctx context.Context, users UserRepo, id int64) (map[string]any, error) {
+	u, err := users.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"user": u.ID, "resident": u.Resident()}, nil
 }
 
 // moduleInviteTTL is how long an invite link chat.invite sends works.
@@ -112,7 +118,7 @@ func (r *ModuleRuntime) deliverJoinRequest(ctx context.Context, chat Chat, messe
 	if c, err := r.R.Channels.GetByExternal(ctx, messenger, userExternalID); err == nil {
 		user = c.UserID
 		if u, err := r.R.Users.Get(ctx, c.UserID); err == nil {
-			active, resident = u.Status == StatusActive, u.IsResident
+			active, resident = u.Status == StatusActive, u.Resident()
 		}
 	} else if !errors.Is(err, ErrNotFound) {
 		r.Log.Warn("looking up who asked to join failed", "err", err)
@@ -346,13 +352,14 @@ func (run *moduleRun) chatInvite(ctx context.Context, args []json.RawMessage) (j
 }
 
 // chatRemove takes a person out of an accepted group without keeping them out (#394): they may come back by an
-// invite link. Admins and operators are never removed. Audited as module.member_removed.
+// invite link. Staff (people who hold a role) and the first administrator are never removed. Audited as
+// module.member_removed.
 func (run *moduleRun) chatRemove(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
 	ch, u, acct, reason, err := run.admitTarget(ctx, "chat.remove", args)
 	if err != nil {
 		return nil, err
 	}
-	if reason == "" && (u.Staff() || u.Source == SourceBootstrap) {
+	if reason == "" && (u.HasRole() || u.Source == SourceBootstrap) {
 		reason = "staff"
 	}
 	if reason != "" {

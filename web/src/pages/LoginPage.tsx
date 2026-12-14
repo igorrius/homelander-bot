@@ -9,12 +9,12 @@ import { errorText, fieldErrors } from '../lib/errors'
 import { forgetPendingCode, pendingCodePhone, rememberPendingCode } from '../lib/pendingCode'
 import { safeNext } from '../lib/redirect'
 import { useOnce } from '../lib/useOnce'
-import { isStaff } from '../lib/roles'
+import { can } from '../lib/permissions'
 import { START_STATE } from '../cabinet/startPage'
 
-/** Where a user lands after login without a next address: admins and operators in the panel, everyone else in the cabinet. */
+/** Where a user lands after login without a next address: whoever holds a role in the panel, everyone else in the cabinet. */
 function home(u: Me): string {
-  return isStaff(u) ? '/admin' : '/my'
+  return can(u, 'staff') ? '/admin' : '/my'
 }
 
 export function LoginPage() {

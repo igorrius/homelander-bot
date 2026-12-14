@@ -28,12 +28,12 @@ func newNoticeEnv(t *testing.T) *noticeEnv {
 	}
 	e.svc.Notifier = &domain.Notifier{R: e.r, Now: e.clock.Now, I18n: tr, DefaultLocale: func(context.Context) string { return "uk" }}
 	for i, loc := range []string{"en", ""} {
-		a := e.mkUser("+38050000010"+string(rune('0'+i)), func(u *domain.User) { u.IsAdmin, u.Locale = true, loc })
+		a := e.mkUser("+38050000010"+string(rune('0'+i)), func(u *domain.User) { admin(u); u.Locale = loc })
 		e.link(a, "90"+string(rune('0'+i)))
 		e.admins = append(e.admins, a)
 	}
 	// A disabled admin hears nothing.
-	off := e.mkUser("+380500000109", func(u *domain.User) { u.IsAdmin, u.Status = true, domain.StatusDisabled })
+	off := e.mkUser("+380500000109", func(u *domain.User) { admin(u); u.Status = domain.StatusDisabled })
 	e.link(off, "909")
 	return e
 }

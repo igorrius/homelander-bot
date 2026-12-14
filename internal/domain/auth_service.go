@@ -60,6 +60,15 @@ type AuthService struct {
 	// PublicURL and TokenTTL shape the registration links the bot hands out.
 	PublicURL string
 	TokenTTL  time.Duration
+	// DefaultLocale returns the community's default language (names the Administrator role's label); may be nil.
+	DefaultLocale func(ctx context.Context) string
+}
+
+func (s *AuthService) defaultLocale(ctx context.Context) string {
+	if s.DefaultLocale != nil {
+		return s.DefaultLocale(ctx)
+	}
+	return ""
 }
 
 const (
@@ -119,15 +128,21 @@ func (s *AuthService) ActivateChannel(ctx context.Context, typ, externalID, chat
 	}
 	acct := account{typ: typ, externalID: externalID, chatID: chatID, username: username}
 	var out Activation
+	var activated map[string]any // the user.activated payload, read from the store in the transaction
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		out, err = s.activate(ctx, acct, phone)
+		if out, err = s.activate(ctx, acct, phone); err != nil {
+			return err
+		}
+		if out.Result == Activated && !out.AutoApproved && s.Events != nil {
+			activated, err = userActivatedPayload(ctx, s.R.Users, out.User.ID)
+		}
 		return err
 	})
 	if err != nil {
 		return Activation{}, err
 	}
-	if out.Result == Activated && !out.AutoApproved && s.Events != nil {
-		s.Events(ctx, UserActivatedTopic, userActivatedPayload(out.User))
+	if activated != nil {
+		s.Events(ctx, UserActivatedTopic, activated)
 	}
 	if out.Result == Activated && !out.AutoApproved && s.OnActivated != nil {
 		// The account was added by an admin: the person has not agreed to anything yet.
@@ -236,6 +251,11 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 		if err := s.R.Users.Update(ctx, &u); err != nil {
 			return Activation{}, err
 		}
+		if len(u.Roles) > 0 { // their role labels hang on active holders only
+			if err := SyncRoleLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), Actor{UserID: &u.ID}); err != nil {
+				return Activation{}, err
+			}
+		}
 		return Activation{Result: Activated, User: u}, linkAccount(ctx, s.R, s.Now, u, acct)
 	}
 	return neutral, nil
@@ -341,16 +361,31 @@ func (s *AuthService) bootstrap(ctx context.Context, phone string) (User, error)
 	u, err := s.R.Users.GetByPhone(ctx, phone)
 	switch {
 	case err == nil:
-		u.IsAdmin, u.Status, u.Source, u.ActivatedAt = true, StatusActive, SourceBootstrap, &now
+		u.Status, u.Source, u.ActivatedAt = StatusActive, SourceBootstrap, &now
 		err = s.R.Users.Update(ctx, &u)
 	case errors.Is(err, ErrNotFound):
-		u = User{Phone: phone, IsAdmin: true, Status: StatusActive, Source: SourceBootstrap, ActivatedAt: &now}
+		u = User{Phone: phone, Status: StatusActive, Source: SourceBootstrap, ActivatedAt: &now}
 		err = s.R.Users.Create(ctx, &u)
 	}
 	if err != nil {
 		return User{}, err
 	}
-	return u, s.audit(ctx, Actor{UserID: &u.ID}, ActBootstrapAdmin, UserTarget(u.ID), nil)
+	// The system makes the first administrator: no actor to check, so straight through the store.
+	role, err := s.R.Roles.GetByKey(ctx, RoleKeyAdmin)
+	if err != nil {
+		return User{}, err
+	}
+	if err := s.R.Roles.Assign(ctx, u.ID, role.ID, nil); err != nil {
+		return User{}, err
+	}
+	if u, err = s.R.Users.Get(ctx, u.ID); err != nil {
+		return User{}, err
+	}
+	a := Actor{UserID: &u.ID}
+	if err := s.audit(ctx, a, ActBootstrapAdmin, UserTarget(u.ID), nil); err != nil {
+		return User{}, err
+	}
+	return u, SyncRoleLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), a)
 }
 
 func (s *AuthService) newCode() (string, error) {

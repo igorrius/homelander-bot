@@ -46,7 +46,7 @@ func TestMoveOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := p.get(u.ID)
-	if got.Status != domain.StatusDisabled || got.IsResident || got.FirstName != "F" || got.Phone != u.Phone {
+	if got.Status != domain.StatusDisabled || got.HasResidency || got.FirstName != "F" || got.Phone != u.Phone {
 		t.Errorf("user = %+v", got)
 	}
 	if rs, _ := p.r.Residencies.ListByUser(ctx, u.ID); len(rs) != 0 {
@@ -131,7 +131,7 @@ func TestEraseRequestAndErase(t *testing.T) {
 	}
 	got := e.get(u.ID)
 	if got.FirstName != "" || got.LastName != "" || got.Phone != domain.ErasedPhone(u.ID) || got.ErasedAt == nil ||
-		got.EraseRequestedAt != nil || got.Status != domain.StatusDisabled || got.IsResident {
+		got.EraseRequestedAt != nil || got.Status != domain.StatusDisabled || got.HasResidency {
 		t.Errorf("erased user = %+v", got)
 	}
 	if rs, _ := e.r.Residencies.ListByUser(ctx, u.ID); len(rs) != 0 {

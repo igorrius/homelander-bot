@@ -10,10 +10,34 @@ import (
 // Property module is on, and the coverage report. Admins get both levels in every format; residents get the counts
 // (for My home) and the open-level PDF. Nothing on the public site.
 
-func registerCommunityReports(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/reports/{kind}/{format}"] = h.adminCommunityReport
-	routes["GET /api/v1/admin/reports/{kind}/{id}/post"] = h.reportCardPreview
-	routes["POST /api/v1/admin/reports/{kind}/{id}/post"] = h.postReportCard
+// The routes are spelled out by kind, since each kind of report needs its own permission (roles and access, spec
+// §5.3; domain.ReportPermission): the ownership register property.manage, the coverage report reports.view, a
+// poll's card polls.results.view, a questionnaire's questionnaires.manage and a project's projects.manage.
+func registerCommunityReports(h handlerCtx, routes map[string]adminRoute) {
+	perm := func(kind domain.ReportKind) domain.Permission {
+		p, ok := domain.ReportPermission(kind)
+		if !ok {
+			panic("no permission for reports of kind " + string(kind))
+		}
+		return p
+	}
+	for _, kind := range []domain.ReportKind{domain.ReportRegister, domain.ReportCoverage} {
+		routes["GET /api/v1/admin/reports/"+string(kind)+"/{format}"] = adminRoute{perm(kind), withKind(kind, h.adminCommunityReport)}
+	}
+	for _, kind := range []domain.ReportKind{domain.ReportRegister, domain.ReportCoverage, domain.ReportPoll,
+		domain.ReportQuestionnaire, domain.ReportProject} {
+		p := perm(kind)
+		routes["GET /api/v1/admin/reports/"+string(kind)+"/{id}/post"] = adminRoute{p, withKind(kind, h.reportCardPreview)}
+		routes["POST /api/v1/admin/reports/"+string(kind)+"/{id}/post"] = adminRoute{p, withKind(kind, h.postReportCard)}
+	}
+}
+
+// withKind serves a route of one report kind to a handler that reads the kind from the path.
+func withKind(kind domain.ReportKind, fn http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r.SetPathValue("kind", string(kind))
+		fn(w, r)
+	}
 }
 
 func registerCommunityReportsCabinet(h handlerCtx) {

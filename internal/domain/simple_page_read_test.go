@@ -23,8 +23,8 @@ func TestReadVisibilityMatrix(t *testing.T) {
 	p.published("pub", domain.VisPublic, "1. a")
 	p.published("res", domain.VisResidents, "1. a")
 	p.published("adm", domain.VisAdmins, "1. a")
-	resident := p.mkUser("+380500000002")
-	outsider := p.mkUser("+380500000003", func(u *domain.User) { u.IsResident = false })
+	resident := p.mkResident("+380500000002", p.apt(p.house, 2))
+	outsider := p.mkUser("+380500000003")
 	viewers := []domain.Viewer{{}, viewer(resident), viewer(outsider), viewer(p.admin)}
 	want := map[string][]error{
 		"pub": {nil, nil, nil, nil},
@@ -250,7 +250,7 @@ func TestVisibleForViewer(t *testing.T) {
 	p.published("rules", domain.VisPublic, "1. a")
 	p.published("res", domain.VisResidents, "1. a")
 	p.published("adm", domain.VisAdmins, "1. a")
-	resident := p.mkUser("+380500000002")
+	resident := p.mkResident("+380500000002", p.apt(p.house, 2))
 	got, err := p.pages.Visible(ctx, viewer(resident))
 	p.must(err)
 	if len(got) != 2 || got[0].Slug != "res" || got[1].URL != "https://home.example/p/rules" {

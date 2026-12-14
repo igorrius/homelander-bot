@@ -395,7 +395,7 @@ func (s *seeder) run() (demoOutput, error) {
 		var card struct {
 			User struct{ ID int64 } `json:"user"`
 		}
-		s.call("POST", "/api/v1/admin/users", cookie, map[string]any{"phone": p.phone, "firstName": p.first, "lastName": p.last, "isResident": true}, &card)
+		s.call("POST", "/api/v1/admin/users", cookie, map[string]any{"phone": p.phone, "firstName": p.first, "lastName": p.last}, &card)
 		st := status["owner"]
 		if i%4 == 3 {
 			st = status["tenant"]

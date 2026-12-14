@@ -8,6 +8,8 @@ import { premiseTypes, type Entrance, type Premise, type PremiseType } from '../
 import { areaToNumber, decimalSeparator, numberToArea } from '../../../lib/area'
 import { useApiErrors } from '../../../lib/errors'
 import { entranceLabel, premiseLabel } from '../../../lib/premises'
+import { useCan } from '../../../lib/permissions'
+import { ReadOnly } from '../../../components/ReadOnly'
 
 /** An area input in m² with the language's decimal separator (two decimals at most). */
 function AreaInput({ label, value, onChange, error }: { label: string; value: number | string; onChange(v: number | string): void; error?: string }) {
@@ -54,6 +56,8 @@ export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved =
   const remove = useDeletePremise()
   const busy = create.isPending || update.isPending
   const { message, fields } = useApiErrors(create.error ?? update.error ?? remove.error)
+  // Every staff role reads the stock; changing it is stock.manage.
+  const readOnly = !useCan('stock.manage')
   const trimmed = number.trim()
   const taken = trimmed !== '' && siblings.some((p) => p.number === trimmed && p.id !== premise?.id)
   const floorValue = floor === '' ? null : Number(floor)
@@ -77,6 +81,7 @@ export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved =
     else create.mutate({ houseId: defaults.houseId, ...body }, { onSuccess: done })
   }
   return (
+    <ReadOnly readOnly={readOnly}>
     <form onSubmit={onSubmit}>
       <Stack gap="xs">
         <Group grow align="flex-start" gap="xs" wrap="nowrap">
@@ -120,12 +125,14 @@ export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved =
           </Group>
         ) : (
         <Group justify="space-between" gap="xs">
-          <Group gap="xs">
-            <Button type="submit" size="xs" loading={busy} disabled={blocked}>{t('common.save')}</Button>
-            {premise && (
-              <Button size="xs" variant="subtle" color="red" onClick={() => setConfirming(true)}>{t('common.delete')}</Button>
-            )}
-          </Group>
+          {!readOnly && (
+            <Group gap="xs">
+              <Button type="submit" size="xs" loading={busy} disabled={blocked}>{t('common.save')}</Button>
+              {premise && (
+                <Button size="xs" variant="subtle" color="red" onClick={() => setConfirming(true)}>{t('common.delete')}</Button>
+              )}
+            </Group>
+          )}
           {premise && showCardLink && (
             <Anchor component={Link} to={`/admin/premises/${premise.id}`} size="sm">{t('admin.stock.card')}</Anchor>
           )}
@@ -133,5 +140,6 @@ export function PremiseEditor({ premise, defaults, siblings, onDone, onRemoved =
         )}
       </Stack>
     </form>
+    </ReadOnly>
   )
 }

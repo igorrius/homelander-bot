@@ -10,20 +10,20 @@ import (
 // maxQuestionnaireBody fits the largest form (200 questions with options and texts).
 const maxQuestionnaireBody = 1 << 20
 
-func registerQuestionnairesAdmin(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/questionnaires"] = h.listQuestionnaires
-	routes["POST /api/v1/admin/questionnaires"] = h.createQuestionnaire
-	routes["GET /api/v1/admin/questionnaires/{id}"] = h.getQuestionnaire
-	routes["PATCH /api/v1/admin/questionnaires/{id}"] = h.patchQuestionnaire
-	routes["DELETE /api/v1/admin/questionnaires/{id}"] = h.deleteQuestionnaire
-	routes["POST /api/v1/admin/questionnaires/{id}/validate"] = h.questionnaireAction("validate")
-	routes["POST /api/v1/admin/questionnaires/{id}/publish"] = h.questionnaireAction("publish")
-	routes["POST /api/v1/admin/questionnaires/{id}/close"] = h.questionnaireAction("close")
-	routes["POST /api/v1/admin/questionnaires/{id}/cancel"] = h.questionnaireAction("cancel")
-	routes["POST /api/v1/admin/questionnaires/{id}/duplicate"] = h.duplicateQuestionnaire
+func registerQuestionnairesAdmin(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/questionnaires"] = adminRoute{domain.PermQuestionnairesManage, h.listQuestionnaires}
+	routes["POST /api/v1/admin/questionnaires"] = adminRoute{domain.PermQuestionnairesManage, h.createQuestionnaire}
+	routes["GET /api/v1/admin/questionnaires/{id}"] = adminRoute{domain.PermQuestionnairesManage, h.getQuestionnaire}
+	routes["PATCH /api/v1/admin/questionnaires/{id}"] = adminRoute{domain.PermQuestionnairesManage, h.patchQuestionnaire}
+	routes["DELETE /api/v1/admin/questionnaires/{id}"] = adminRoute{domain.PermQuestionnairesManage, h.deleteQuestionnaire}
+	routes["POST /api/v1/admin/questionnaires/{id}/validate"] = adminRoute{domain.PermQuestionnairesManage, h.questionnaireAction("validate")}
+	routes["POST /api/v1/admin/questionnaires/{id}/publish"] = adminRoute{domain.PermQuestionnairesManage, h.questionnaireAction("publish")}
+	routes["POST /api/v1/admin/questionnaires/{id}/close"] = adminRoute{domain.PermQuestionnairesManage, h.questionnaireAction("close")}
+	routes["POST /api/v1/admin/questionnaires/{id}/cancel"] = adminRoute{domain.PermQuestionnairesManage, h.questionnaireAction("cancel")}
+	routes["POST /api/v1/admin/questionnaires/{id}/duplicate"] = adminRoute{domain.PermQuestionnairesManage, h.duplicateQuestionnaire}
 	registerQuestionnaireResults(routes, h)
-	routes["POST /api/v1/admin/questionnaires/{id}/remind"] = h.remindQuestionnaire
-	routes["GET /api/v1/admin/questionnaires/{id}/remind"] = h.remindQuestionnaireCount
+	routes["POST /api/v1/admin/questionnaires/{id}/remind"] = adminRoute{domain.PermQuestionnairesManage, h.remindQuestionnaire}
+	routes["GET /api/v1/admin/questionnaires/{id}/remind"] = adminRoute{domain.PermQuestionnairesManage, h.remindQuestionnaireCount}
 }
 
 type questionnaireStatsDTO struct {

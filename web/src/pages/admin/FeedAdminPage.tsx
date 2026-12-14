@@ -14,7 +14,7 @@ import { reachesSomeone } from '../../lib/chats'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { ModuleGate } from './ModuleOff'
-import { useIsAdmin } from '../../lib/roles'
+import { useCan } from '../../lib/permissions'
 
 type Tab = 'posts' | 'settings'
 const pageSize = 20
@@ -197,8 +197,8 @@ function SettingsTab() {
 export function FeedAdminPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const isAdmin = useIsAdmin() // the feed's settings are an admin's
-  const tab: Tab = isAdmin && params.get('tab') === 'settings' ? 'settings' : 'posts'
+  const maySettings = useCan('feed.publish') // GET/PUT /admin/feed/settings
+  const tab: Tab = maySettings && params.get('tab') === 'settings' ? 'settings' : 'posts'
   const on = useModuleEnabled('feed') === true
   return (
     <Stack>
@@ -212,7 +212,7 @@ export function FeedAdminPage() {
         <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'posts' }, { replace: true })} keepMounted={false}>
           <Tabs.List mb="lg">
             <Tabs.Tab value="posts" leftSection={<IconList size={16} />}>{t('admin.feed.tabs.posts')}</Tabs.Tab>
-            {isAdmin && <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.feed.tabs.settings')}</Tabs.Tab>}
+            {maySettings && <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.feed.tabs.settings')}</Tabs.Tab>}
           </Tabs.List>
           <Tabs.Panel value="posts">
             <PostsTab />

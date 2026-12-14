@@ -15,16 +15,16 @@ import (
 // maxDataBody caps data request bodies: a 64 KiB JSON value or up to 1000 rows.
 const maxDataBody = 2 << 20
 
-func registerData(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/assets/{id}"] = h.adminAsset
-	routes["POST /api/v1/admin/data/assets"] = h.uploadDataImage
-	routes["GET /api/v1/admin/data"] = h.listData
-	routes["POST /api/v1/admin/data"] = h.createData
-	routes["GET /api/v1/admin/data/{key}"] = h.getData
-	routes["PATCH /api/v1/admin/data/{key}"] = h.patchData
-	routes["DELETE /api/v1/admin/data/{key}"] = h.deleteData
-	routes["PUT /api/v1/admin/data/{key}/rows"] = h.putDataRows
-	routes["DELETE /api/v1/admin/data/{key}/rows/{rowId}"] = h.deleteDataRow
+func registerData(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/assets/{id}"] = adminRoute{domain.PermStaff, h.adminAsset}
+	routes["POST /api/v1/admin/data/assets"] = adminRoute{domain.PermDataManage, h.uploadDataImage}
+	routes["GET /api/v1/admin/data"] = adminRoute{domain.PermDataManage, h.listData}
+	routes["POST /api/v1/admin/data"] = adminRoute{domain.PermDataManage, h.createData}
+	routes["GET /api/v1/admin/data/{key}"] = adminRoute{domain.PermDataManage, h.getData}
+	routes["PATCH /api/v1/admin/data/{key}"] = adminRoute{domain.PermDataManage, h.patchData}
+	routes["DELETE /api/v1/admin/data/{key}"] = adminRoute{domain.PermDataManage, h.deleteData}
+	routes["PUT /api/v1/admin/data/{key}/rows"] = adminRoute{domain.PermDataManage, h.putDataRows}
+	routes["DELETE /api/v1/admin/data/{key}/rows/{rowId}"] = adminRoute{domain.PermDataManage, h.deleteDataRow}
 }
 
 type userRef struct {

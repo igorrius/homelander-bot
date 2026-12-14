@@ -5,8 +5,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { useChats, useLabels } from '../../api/chats'
-import { adminAssetUrl, useUploadDataImage } from '../../api/data'
-import { useCreatePost, useDeletePost, useFeedPost, useFeedSettings, usePublishPost, useUnpinPost, useUpdatePost, type PostInput } from '../../api/feed'
+import { adminAssetUrl } from '../../api/data'
+import { useCreatePost, useDeletePost, useFeedPost, useFeedSettings, usePublishPost, useUnpinPost, useUpdatePost, useUploadFeedImage, type PostInput } from '../../api/feed'
 import { useMe } from '../../api/public'
 import type { AdminPost, DeliveryState, Label } from '../../api/types'
 import { BackLink } from '../../components/BackLink'
@@ -128,7 +128,7 @@ function Editor({ post, initialLabels, offered }: EditorProps) {
   const publish = usePublishPost()
   const del = useDeletePost()
   const unpin = useUnpinPost()
-  const upload = useUploadDataImage()
+  const upload = useUploadFeedImage()
   const [body, setBody] = useState(post?.body ?? '')
   const [imageAssetId, setImageAssetId] = useState<number | null>(post?.imageAssetId ?? null)
   const [labelIds, setLabelIds] = useState<number[]>(initialLabels)

@@ -16,6 +16,7 @@ import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { ModuleSettingsForm } from './ModuleSettingsForm'
 import { VisibilityBadge } from './VisibilityControl'
+import { PageLink } from '../../components/PageLink'
 
 /** The state of an installed module as badges: on/off, paused, shadow mode. */
 export function InstalledBadges({ m }: { m: InstalledModule }) {
@@ -113,7 +114,7 @@ function Actions({ view }: { view: InstalledModuleView }) {
                   return (
                     <Table.Tr key={i}>
                       <Table.Td><Text size="xs">{formatDateTime(c.at, i18n.language)}</Text></Table.Td>
-                      <Table.Td>{c.user ? <Anchor component={Link} to={`/admin/users/${c.user.id}`} size="sm">{c.user.name}</Anchor> : '—'}</Table.Td>
+                      <Table.Td>{c.user ? <PageLink to={`/admin/users/${c.user.id}`} size="sm">{c.user.name}</PageLink> : '—'}</Table.Td>
                       <Table.Td><Text size="sm">{a ? pickText(a.label, i18n.language) : c.action}</Text></Table.Td>
                       <Table.Td><Text size="xs" c="dimmed">{t(`admin.installed.surface.${c.surface}`, { defaultValue: c.surface })}</Text></Table.Td>
                       <Table.Td>

@@ -104,13 +104,14 @@ func (a ProjectAccess) Manages(p Project) bool {
 	return a.Admin || (a.CanView(p) && a.InTeam())
 }
 
-// CabinetUser is u as the resident cabinet sees them (owner, 2026-12-03): admins manage projects in the admin
-// panel, so in the cabinet their admin rights are dropped and they count as a resident — they see published
-// projects as residents do, and a project of their own team with exactly their ticks. The cabinet's project routes
-// pass every call through it; Can stays the only check.
+// CabinetUser is u as the resident cabinet sees them (owner, 2026-12-03): staff manage projects in the admin
+// panel (projects.manage), so in the cabinet the roles of an active holder of any role are dropped and they count
+// as a resident (roles Q6: staff read the resident cabinet) — they see published projects as residents do, and a
+// project of their own team with exactly their ticks. The cabinet's project routes pass every call through it;
+// ProjectAccess.Can stays the only check, and nobody manages a project there through a role.
 func CabinetUser(u User) User {
-	if u.Staff() {
-		u.IsAdmin, u.IsOperator, u.IsResident = false, false, true
+	if u.HasRole() {
+		u.Roles, u.Perms, u.HasResidency = nil, nil, true
 	}
 	return u
 }
@@ -120,7 +121,7 @@ func (s *ProjectService) access(ctx context.Context, p Project, u User) (Project
 	if u.ID == 0 || u.Status != StatusActive {
 		return ProjectAccess{}, nil
 	}
-	a := ProjectAccess{UserID: u.ID, Admin: u.Staff(), Resident: u.IsResident}
+	a := ProjectAccess{UserID: u.ID, Admin: u.Can(PermProjectsManage), Resident: u.Resident()}
 	team, err := s.R.Projects.Team(ctx, p.ID)
 	if err != nil {
 		return a, err

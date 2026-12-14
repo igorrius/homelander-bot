@@ -21,6 +21,7 @@ type statusEnv struct {
 	pr          domain.Project
 	money, lead domain.User
 	resident    domain.User
+	garage      int64    // a parking space the team and the resident live in
 	links       []string // login links minted, by next path
 }
 
@@ -43,9 +44,11 @@ func newStatusEnv(t *testing.T) *statusEnv {
 	s.w = f.worker()
 	s.w.OnSent("project:", s.svc.StatusSent)
 	s.timer = &domain.ProjectStatusTimer{S: s.svc, Log: discardLog()}
-	s.money = f.mkUser("+380500000011", func(u *domain.User) { u.FirstName = "Olena" })
-	s.lead = f.mkUser("+380500000013", func(u *domain.User) { u.FirstName = "Lead" })
-	s.resident = f.mkUser("+380500000021", func(u *domain.User) { u.FirstName, u.IsResident = "Iryna", true })
+	// The team and the resident live in a parking space: residents, but of no counted home.
+	s.garage = f.mkPremise(f.house.ID, "P-9", domain.PremiseParking, nil).ID
+	s.money = f.mkResident("+380500000011", s.garage, func(u *domain.User) { u.FirstName = "Olena" })
+	s.lead = f.mkResident("+380500000013", s.garage, func(u *domain.User) { u.FirstName = "Lead" })
+	s.resident = f.mkResident("+380500000021", s.garage, func(u *domain.User) { u.FirstName = "Iryna" })
 	f.link(s.resident, "9021")
 	labels := []int64{s.label.ID}
 	s.pr = s.p.create("Cameras", func(in *domain.ProjectInput) { in.Summary, in.LabelIDs = ptr("Two cameras over the yard"), &labels })

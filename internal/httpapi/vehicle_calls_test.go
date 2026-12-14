@@ -10,9 +10,9 @@ import (
 
 func TestVehicleCallsHTTP(t *testing.T) {
 	e, tok := adminEnv(t)
-	owner := e.mkUser("+380500000001", func(u *domain.User) { u.FirstName, u.LastName = "Olena", "Koval" })
+	owner := e.mkResident("+380500000001", e.apt(e.house, 1), func(u *domain.User) { u.FirstName, u.LastName = "Olena", "Koval" })
 	o := e.login(owner)
-	c := e.login(e.mkUser("+380500000002", func(u *domain.User) { u.FirstName, u.LastName = "Ivan", "Bondar" }))
+	c := e.login(e.mkResident("+380500000002", e.apt(e.house, 2), func(u *domain.User) { u.FirstName, u.LastName = "Ivan", "Bondar" }))
 
 	call := map[string]any{"plate": "AA1234BB", "reason": "blocking"}
 	if r := e.do("POST", "/api/v1/me/vehicle-calls", call, c, ""); r.Code != 404 || r.errCode() != "module_disabled" {

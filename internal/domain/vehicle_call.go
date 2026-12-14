@@ -189,8 +189,8 @@ func cleanCall(in CallInput) (CallInput, string, error) {
 	return in, norm, v.err()
 }
 
-// canCall says whether a person may call: an active resident or admin.
-func canCall(u User) bool { return u.Status == StatusActive && (u.IsResident || u.Staff()) }
+// canCall says whether a person may call: a resident, or an active holder of vehicles.manage.
+func canCall(u User) bool { return u.Resident() || u.Can(PermVehiclesManage) }
 
 // Call reaches everyone who registered the plate: a private message with buttons in the bot, and a card in
 // the cabinet. It refuses a plate nobody registered, the caller's own car, and a caller over the limits.

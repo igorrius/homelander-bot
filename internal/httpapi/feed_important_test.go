@@ -73,7 +73,7 @@ func TestFeedAPIRelevantUntilInvalid(t *testing.T) {
 
 func TestFeedAPICabinetPinned(t *testing.T) {
 	e, tok := adminEnv(t)
-	resident := e.login(e.mkUser("+380500000001"))
+	resident := e.login(e.mkResident("+380500000001", e.apt(e.house, 1)))
 	mk := func(body string, important bool) int64 {
 		r := e.do("POST", "/api/v1/admin/feed/posts", map[string]any{"body": body, "important": important}, tok, "")
 		id := int64(r.json()["id"].(float64))
@@ -101,7 +101,7 @@ func TestFeedAPICabinetPinned(t *testing.T) {
 
 func TestFeedAPIUnpinNeedsAdmin(t *testing.T) {
 	e, tok := adminEnv(t)
-	resident := e.login(e.mkUser("+380500000001"))
+	resident := e.login(e.mkResident("+380500000001", e.apt(e.house, 1)))
 	r := e.do("POST", "/api/v1/admin/feed/posts", map[string]any{"body": "x", "important": true}, tok, "")
 	id := int64(r.json()["id"].(float64))
 	if r := e.do("POST", fmt.Sprintf("/api/v1/admin/feed/posts/%d/unpin", id), nil, resident, ""); r.Code != 403 {

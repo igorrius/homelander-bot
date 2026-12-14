@@ -9,9 +9,9 @@ import (
 
 // registerModules adds the admin routes of the module registry and of the
 // feed module.
-func registerModules(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/modules"] = h.listModules
-	routes["PUT /api/v1/admin/modules/{code}"] = h.setModule
+func registerModules(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/modules"] = adminRoute{domain.PermStaff, h.listModules}
+	routes["PUT /api/v1/admin/modules/{code}"] = adminRoute{domain.PermModulesManage, h.setModule}
 	registerFeedAdmin(h, routes)
 	registerPollsAdmin(h, routes)
 	if h.api.Questionnaires != nil {

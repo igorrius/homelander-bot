@@ -23,30 +23,54 @@ func TestSearchPeople(t *testing.T) {
 	p.seen(p.yard, "2000020", "Olena T", "olena_t")
 	p.seen(p.yard, "2000030", "Іван Бачений", "ivan_seen")
 	p.seen(p.yard2, "2000030", "Іван Бачений", "ivan_seen")
+	all := viewerWith(domain.PermAll)
 
-	hits, err := p.pen.SearchPeople(ctx, "олена", 20)
+	hits, err := p.pen.SearchPeople(ctx, "олена", 20, all)
 	p.must(err)
 	if len(hits) != 1 || hits[0].UserID == nil || *hits[0].UserID != olena.ID || hits[0].ExternalUserID != "2000020" ||
 		hits[0].Name != "Олена Тестова" || len(hits[0].ChatIDs) != 1 {
 		t.Fatalf("registered = %+v", hits)
 	}
-	hits, err = p.pen.SearchPeople(ctx, "ІВАН", 20)
+	hits, err = p.pen.SearchPeople(ctx, "ІВАН", 20, all)
 	p.must(err)
 	if len(hits) != 1 || hits[0].UserID != nil || hits[0].Username != "ivan_seen" || len(hits[0].ChatIDs) != 2 {
 		t.Fatalf("seen = %+v", hits)
 	}
-	hits, err = p.pen.SearchPeople(ctx, "@ivan_s", 20)
+	hits, err = p.pen.SearchPeople(ctx, "@ivan_s", 20, all)
 	p.must(err)
 	if len(hits) != 1 || hits[0].ExternalUserID != "2000030" {
 		t.Fatalf("by username = %+v", hits)
 	}
-	hits, err = p.pen.SearchPeople(ctx, "olena_t", 20)
+	hits, err = p.pen.SearchPeople(ctx, "olena_t", 20, all)
 	p.must(err)
 	if len(hits) != 1 || hits[0].UserID == nil {
 		t.Fatalf("seen username of a registered person = %+v (one hit, registered)", hits)
 	}
-	if hits, _ := p.pen.SearchPeople(ctx, "і", 20); len(hits) != 0 {
+	if hits, _ := p.pen.SearchPeople(ctx, "і", 20, all); len(hits) != 0 {
 		t.Errorf("one letter = %+v", hits)
+	}
+
+	// The phone and the username are personal contacts (R17): searched only for a viewer with people.contacts.
+	hits, err = p.pen.SearchPeople(ctx, "500000020", 20, all)
+	p.must(err)
+	if len(hits) != 1 || hits[0].UserID == nil || *hits[0].UserID != olena.ID {
+		t.Fatalf("by phone with people.contacts = %+v", hits)
+	}
+	moderator := viewerWith(domain.PermPenaltiesManage)
+	for _, q := range []string{"500000020", "+380500000020", "@ivan_s", "olena_t"} {
+		if hits, err := p.pen.SearchPeople(ctx, q, 20, moderator); err != nil || len(hits) != 0 {
+			t.Errorf("%q without people.contacts = %+v, %v; want nothing", q, hits, err)
+		}
+	}
+	hits, err = p.pen.SearchPeople(ctx, "олена", 20, moderator)
+	p.must(err)
+	if len(hits) != 1 || hits[0].ExternalUserID != "2000020" {
+		t.Errorf("by name without people.contacts = %+v", hits)
+	}
+	hits, err = p.pen.SearchPeople(ctx, "ІВАН", 20, moderator)
+	p.must(err)
+	if len(hits) != 1 || hits[0].ExternalUserID != "2000030" {
+		t.Errorf("a seen member by name without people.contacts = %+v", hits)
 	}
 }
 

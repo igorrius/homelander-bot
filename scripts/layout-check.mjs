@@ -81,7 +81,7 @@ async function shotsFor(demo, lang) {
   const parking = byKind('other')[0]
   const lived = (await api(demo, '/admin/premises?occupied=true&pageSize=1')).items[0]
   const unset = (await api(demo, '/admin/premises?area=missing&pageSize=1')).items[0]
-  const resident = (await api(demo, '/admin/users?isResident=true&status=active&pageSize=1')).items[0]
+  const resident = (await api(demo, '/admin/users?resident=true&status=active&pageSize=1')).items[0]
   // An export prepared in the background (step 5), so the list of prepared exports has a ready one.
   await api(demo, '/admin/property/exports', 'POST', { house: String(h1.id), lang })
   for (let i = 0; i < 50 && (await api(demo, '/admin/property/exports')).items.some((e) => e.status === 'building'); i++) {
@@ -271,7 +271,8 @@ async function shotsFor(demo, lang) {
         await page.getByTestId('report-preview').waitFor({ timeout: 20000 })
         await page.getByTestId('report-post').click()
         await page.getByTestId('report-post-labels').click()
-        await page.getByRole('option').first().click()
+        // The demo's "residents" label carries the news topic; the role labels (Administrator, …) reach only people.
+        await page.getByRole('option', { name: 'residents', exact: true }).click()
         await page.getByTestId('report-post-places').waitFor({ timeout: 10000 })
         await page.getByRole('dialog').locator('h2').click() // closes the label list, not the dialog
         await page.waitForTimeout(400)

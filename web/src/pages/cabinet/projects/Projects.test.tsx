@@ -108,7 +108,7 @@ describe('Cabinet projects', () => {
 
   it('shows an admin outside the team a project as a resident: no My projects, To confirm or Manage', async () => {
     // The cabinet's answers treat an admin as a resident (owner, 2026-12-03); admins manage in the admin panel.
-    mockApi({ ...cabinet(), 'GET /me': { body: { ...(adminRoutes['GET /me'].body), isResident: false } },
+    mockApi({ ...cabinet(), 'GET /me': { body: { ...(adminRoutes['GET /me'].body), resident: false } },
       'GET /projects/queue': { body: { items: [], canConfirm: false } } })
     const { user } = renderApp('/my/projects')
     await user.click(await screen.findByTestId('project-5'))

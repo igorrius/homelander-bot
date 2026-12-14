@@ -10,14 +10,15 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-// The export of the register for an audit (design §10.5): admin only, like every route registered here.
-func registerPropertyExport(h handlerCtx, routes map[string]http.HandlerFunc) {
-	routes["GET /api/v1/admin/property/export/estimate"] = h.exportEstimate
-	routes["GET /api/v1/admin/property/export.zip"] = h.exportDownload
-	routes["POST /api/v1/admin/property/exports"] = h.startExport
-	routes["GET /api/v1/admin/property/exports"] = h.listExports
-	routes["GET /api/v1/admin/property/exports/{token}/file"] = h.exportFile
-	routes["DELETE /api/v1/admin/property/exports/{token}"] = h.deleteExport
+// The export of the register for an audit (design §10.5): a bulk export of personal data, so privacy.manage, like
+// every route registered here.
+func registerPropertyExport(h handlerCtx, routes map[string]adminRoute) {
+	routes["GET /api/v1/admin/property/export/estimate"] = adminRoute{domain.PermPrivacyManage, h.exportEstimate}
+	routes["GET /api/v1/admin/property/export.zip"] = adminRoute{domain.PermPrivacyManage, h.exportDownload}
+	routes["POST /api/v1/admin/property/exports"] = adminRoute{domain.PermPrivacyManage, h.startExport}
+	routes["GET /api/v1/admin/property/exports"] = adminRoute{domain.PermPrivacyManage, h.listExports}
+	routes["GET /api/v1/admin/property/exports/{token}/file"] = adminRoute{domain.PermPrivacyManage, h.exportFile}
+	routes["DELETE /api/v1/admin/property/exports/{token}"] = adminRoute{domain.PermPrivacyManage, h.deleteExport}
 }
 
 // exportDownloadTime is how long a ZIP may take to reach the browser (the server's write timeout is a minute).
