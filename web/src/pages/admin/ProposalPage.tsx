@@ -4,11 +4,13 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
-import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type RoleAssignPreview, type RoleDeletePreview, type RoleSavePreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { usePermissionCatalog } from '../../api/roles'
 import { BackLink } from '../../components/BackLink'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
+import { premiseLabel } from '../../lib/premises'
 import { ProposalStatusBadge } from './ProposalStatusBadge'
 import { VisibilityBadge } from './VisibilityControl'
 
@@ -270,6 +272,95 @@ function CodeDiff({ lines }: { lines: ModuleDiffLine[] }) {
   )
 }
 
+/** A permission key as a name: a core one from the panel texts, a module's from the catalog in the viewer's language. */
+function usePermissionName() {
+  const { t, i18n } = useTranslation()
+  const catalog = usePermissionCatalog().data
+  return (key: string) => {
+    if (!key.startsWith('module:')) return t(`admin.perm.${key}.name`, { defaultValue: key })
+    const d = catalog?.find((c) => c.key === key)
+    return (d && pickText(d.name, i18n.language)) || key
+  }
+}
+
+function PermissionList({ keys, testId, label, color }: { keys: string[]; testId: string; label: string; color?: string }) {
+  const name = usePermissionName()
+  if (keys.length === 0) return null
+  return (
+    <Stack gap={2} data-testid={testId}>
+      <Text size="sm" fw={600} c={color}>{label} ({keys.length})</Text>
+      <List size="sm" spacing={2}>
+        {keys.map((k) => <List.Item key={k}>{name(k)}</List.Item>)}
+      </List>
+    </Stack>
+  )
+}
+
+/** What saving a role would change, and how many people it reaches. */
+function RoleSave({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const name = usePermissionName()
+  const v = p.preview as RoleSavePreview | null
+  if (!v) return null
+  return (
+    <Stack gap="xs" data-testid="role-save">
+      <Text size="sm">
+        {v.oldName !== v.name
+          ? t('admin.proposals.role.rename', { from: v.oldName, to: v.name })
+          : t('admin.proposals.role.name', { name: v.name })}
+      </Text>
+      <PermissionList keys={v.added ?? []} testId="role-added" label={t('admin.proposals.role.adds')} />
+      <PermissionList keys={v.removed ?? []} testId="role-removed" label={t('admin.proposals.role.removes')} color="red" />
+      {(v.risky ?? []).length > 0 && (
+        <Alert color="orange" variant="light" data-testid="role-risky">
+          {t('admin.proposals.role.risky', { list: (v.risky ?? []).map(name).join(', ') })}
+        </Alert>
+      )}
+      <Text size="sm">{t('admin.proposals.role.holders', { count: v.holders })}</Text>
+    </Stack>
+  )
+}
+
+/** What deleting a role would take away. */
+function RoleDelete({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const v = p.preview as RoleDeletePreview | null
+  if (!v) return null
+  return (
+    <Stack gap="xs">
+      <Text size="sm">{t('admin.proposals.role.name', { name: v.name })}</Text>
+      <Text size="sm">{t('admin.proposals.role.deleteHolders', { count: v.holders })}</Text>
+      <Text size="sm">{t('admin.proposals.role.deleteInvitations', { count: v.invitations })}</Text>
+    </Stack>
+  )
+}
+
+/** Who a role would go to: the person found by the phone, or a note that nobody has it. */
+function RoleAssign({ p }: { p: Proposal }) {
+  const { t } = useTranslation()
+  const name = usePermissionName()
+  const v = p.preview as RoleAssignPreview | null
+  if (!v) return null
+  return (
+    <Stack gap="xs">
+      <Text size="sm">{t('admin.proposals.role.assignRole', { name: v.roleName })}</Text>
+      {(v.permissions ?? []).length > 0 && <Text size="sm" c="dimmed">{(v.permissions ?? []).map(name).join(', ')}</Text>}
+      <Text size="sm">{t('admin.proposals.role.phone')}: <Code>{v.phone}</Code></Text>
+      {v.person ? (
+        <Stack gap={2}>
+          <Group gap="xs">
+            <Anchor component={Link} to={`/admin/users/${v.person.id}`} size="sm">{v.person.name}</Anchor>
+            <Badge variant="light" color="gray">{t(`userStatus.${v.person.status}`, { defaultValue: v.person.status })}</Badge>
+          </Group>
+          {v.person.premises.length > 0 && <Text size="sm">{v.person.premises.map((x) => premiseLabel(t, x)).join(', ')}</Text>}
+        </Stack>
+      ) : (
+        <Alert color="yellow" variant="light">{t('admin.proposals.role.nobody')}</Alert>
+      )}
+    </Stack>
+  )
+}
+
 function Decide({ p }: { p: Proposal }) {
   const { t } = useTranslation()
   const apply = useApplyProposal(p.id)
@@ -277,17 +368,22 @@ function Decide({ p }: { p: Proposal }) {
   const [comment, setComment] = useState('')
   const err = apply.error ?? reject.error
   const changed = apply.error?.code === 'proposal_changed'
+  // A role.assign whose phone belongs to nobody (any more) answers proposal_pending.
+  const nobody = p.kind === 'role.assign' && apply.error?.code === 'proposal_pending'
+  const noPerson = p.kind === 'role.assign' && !(p.preview as RoleAssignPreview | null)?.person
   return (
     <Stack gap="sm">
       {changed ? (
         <Alert color="yellow">{t('admin.proposals.changed')}</Alert>
+      ) : nobody ? (
+        <Alert color="yellow">{t('admin.proposals.role.nobody')}</Alert>
       ) : err ? (
         <Alert color="red">{errorText(t, err)}</Alert>
       ) : null}
       <Textarea label={t('admin.proposals.comment')} description={t('admin.proposals.commentHint')} maxLength={500} autosize minRows={2}
         value={comment} onChange={(e) => setComment(e.currentTarget.value)} />
       <Group>
-        <Button loading={apply.isPending} disabled={reject.isPending} onClick={() => { apply.reset(); apply.mutate(p.previewHash) }}>
+        <Button loading={apply.isPending} disabled={reject.isPending || noPerson} onClick={() => { apply.reset(); apply.mutate(p.previewHash) }}>
           {t('admin.proposals.apply')}
         </Button>
         <Button variant="default" color="red" loading={reject.isPending} disabled={apply.isPending} onClick={() => reject.mutate(comment)}>
@@ -355,6 +451,9 @@ export function ProposalPage() {
           {p.kind === 'module.remove' && <ModuleRemove p={p} />}
           {p.kind === 'language.delete' && <LanguageDelete p={p} />}
           {(p.kind === 'chat.leave' || p.kind === 'label.delete') && <ChatPreview p={p} />}
+          {p.kind === 'role.save' && <RoleSave p={p} />}
+          {p.kind === 'role.delete' && <RoleDelete p={p} />}
+          {p.kind === 'role.assign' && <RoleAssign p={p} />}
           {p.kind.startsWith('questionnaire.') && <QuestionnairePreview p={p} />}
         </Stack>
       </Card>

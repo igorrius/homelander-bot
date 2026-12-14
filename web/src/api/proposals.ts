@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { qka } from './admin'
 import { api, ApiError } from './client'
-import type { NoticeKind, Visibility } from './types'
+import type { NoticeKind, PremiseType, UserStatus, Visibility } from './types'
 
 export type ProposalStatus = 'pending' | 'applied' | 'rejected' | 'superseded' | 'expired' | 'failed'
 
@@ -127,6 +127,38 @@ export interface ModulePermissionPreview {
 }
 
 /** What removing a module would do (kind module.remove). */
+/** What saving a role would do (kind role.save): names before and after, permission keys added and removed, who it reaches. */
+export interface RoleSavePreview {
+  roleId: number
+  name: string
+  oldName: string
+  description: string
+  added: string[]
+  removed: string[]
+  /** The sensitive ones among the added. */
+  risky: string[]
+  holders: number
+  invitations: number
+}
+
+/** What deleting a role would do (kind role.delete). */
+export interface RoleDeletePreview {
+  roleId: number
+  name: string
+  holders: number
+  invitations: number
+}
+
+/** What giving a role to the person with a phone would do (kind role.assign); person is null when nobody has the phone. */
+export interface RoleAssignPreview {
+  roleId: number
+  roleName: string
+  permissions: string[]
+  /** Masked. */
+  phone: string
+  person: { id: number; name: string; status: UserStatus; premises: { houseId: number; number: string; type: PremiseType }[] } | null
+}
+
 export interface ModuleRemovePreview {
   code: string
   version: string

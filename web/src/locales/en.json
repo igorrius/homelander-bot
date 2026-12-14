@@ -2408,6 +2408,19 @@
         "risk": "Sensitive",
         "rolesHolding": "Roles that already hold it: {{count}}"
       },
+      "role": {
+        "name": "Role: {{name}}",
+        "rename": "Role: {{from}} → {{to}}",
+        "adds": "Adds",
+        "removes": "Removes",
+        "risky": "Sensitive permissions are added: {{list}}. Whoever holds this role will be able to use them.",
+        "deleteHolders": "People who hold it lose it: {{count}}",
+        "deleteInvitations": "Open invitations revoked: {{count}}",
+        "assignRole": "Role to give: {{name}}",
+        "phone": "Phone",
+        "nobody": "Nobody has this phone. Reject the proposal; to bring a new person in, send an invitation.",
+        "holders": "People who hold it: {{count}}"
+      },
       "moduleRemove": "The module stops at once, and its settings, log and versions are deleted.",
       "moduleRemoveNoData": "It has no data of its own.",
       "moduleRemoveData": "Its data is hidden and deleted in {{days}} days unless an admin keeps it; installing the module again takes it back:",
