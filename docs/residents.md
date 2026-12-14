@@ -165,6 +165,11 @@ unfair, write why under **Appeal** (up to 1000 characters): within 14 days, or a
 is in force, once per penalty. The bot's notice has an **Appeal** button too. The admins answer, and
 the bot sends you their decision.
 
+## Profile {#profile}
+
+**Profile** (the row with your name at the bottom of the cabinet, or the account menu) shows your name, phone,
+Telegram and language. To change them, ask an admin. Below are **My data and consents** and **API tokens**.
+
 ## My data and consents {#my-data}
 
 **My data and consents** (on your Profile page) shows what the community keeps about you, for what,
