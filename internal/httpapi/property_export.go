@@ -5,6 +5,7 @@ import (
 	"mime"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -188,9 +189,15 @@ func (h handlerCtx) listExports(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "keep": domain.ExportKeep.Hours(), "max": domain.MaxKeptExports})
 }
 
-// exportFile serves a prepared export to an admin while it has not expired; it can be resumed (Range).
+// exportFile serves a prepared export to an admin while it has not expired; it can be resumed (Range). A download
+// is audited once: a request for a later part (a resumed download) is not.
 func (h handlerCtx) exportFile(w http.ResponseWriter, r *http.Request) {
-	e, f, err := h.api.Property.OpenExport(r.Context(), r.PathValue("token"))
+	var a *domain.Actor
+	if rg := r.Header.Get("Range"); rg == "" || strings.HasPrefix(strings.ReplaceAll(rg, " ", ""), "bytes=0-") {
+		actor := h.actor(r)
+		a = &actor
+	}
+	e, f, err := h.api.Property.OpenExport(r.Context(), r.PathValue("token"), a)
 	if err != nil {
 		h.fail(w, err)
 		return

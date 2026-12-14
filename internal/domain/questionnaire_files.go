@@ -138,8 +138,8 @@ func (s *QuestionnaireService) Upload(ctx context.Context, qid, userID int64, un
 }
 
 // OpenFile opens a response's file for a holder of questionnaires.manage, or for a user who answers for the file's
-// unit.
-func (s *QuestionnaireService) OpenFile(ctx context.Context, qid int64, name string, user User) (QFile, io.ReadCloser, error) {
+// unit. A manager opening a file of a unit they don't answer for is written to the audit log as a.
+func (s *QuestionnaireService) OpenFile(ctx context.Context, qid int64, name string, user User, a Actor) (QFile, io.ReadCloser, error) {
 	if err := s.Modules.Require(ctx, PollsCode); err != nil {
 		return QFile{}, nil, err
 	}
@@ -153,21 +153,28 @@ func (s *QuestionnaireService) OpenFile(ctx context.Context, qid int64, name str
 	if f.QuestionnaireID != qid {
 		return QFile{}, nil, ErrNotFound
 	}
-	if !user.Can(PermQuestionnairesManage) {
-		q, err := s.R.Questionnaires.Get(ctx, qid)
-		if err != nil {
-			return QFile{}, nil, err
-		}
-		units, err := s.Units(ctx, q, user.ID)
-		if err != nil {
-			return QFile{}, nil, err
-		}
-		if !slices.ContainsFunc(units, func(e EligibleUnit) bool { return e.Unit == f.Unit }) {
-			return QFile{}, nil, ErrNotFound
-		}
+	q, err := s.R.Questionnaires.Get(ctx, qid)
+	if err != nil {
+		return QFile{}, nil, err
+	}
+	units, err := s.Units(ctx, q, user.ID)
+	if err != nil {
+		return QFile{}, nil, err
+	}
+	own := slices.ContainsFunc(units, func(e EligibleUnit) bool { return e.Unit == f.Unit })
+	if !own && !user.Can(PermQuestionnairesManage) {
+		return QFile{}, nil, ErrNotFound
 	}
 	rc, err := s.Store.Open(f.StoredName)
-	return f, rc, err
+	if err != nil || own {
+		return f, rc, err
+	}
+	if err := s.audit(ctx, a, ActQuestionnaireFileViewed, qid, map[string]any{"file": f.ID, "fileName": f.FileName,
+		"unit": f.Unit.Key()}); err != nil {
+		_ = rc.Close()
+		return QFile{}, nil, err
+	}
+	return f, rc, nil
 }
 
 // unitFiles returns a unit's live files, for checking answers.

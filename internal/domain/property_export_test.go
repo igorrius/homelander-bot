@@ -367,7 +367,7 @@ func TestStartExportBuilds(t *testing.T) {
 		!list[0].ExpiresAt.Equal(p.clock.Now().Add(24*time.Hour)) {
 		t.Fatalf("list = %+v", list)
 	}
-	got, f, err := p.s.OpenExport(ctx, e.Token)
+	got, f, err := p.s.OpenExport(ctx, e.Token, &p.a)
 	p.must(err)
 	data, _ := io.ReadAll(f)
 	_ = f.Close()
@@ -381,13 +381,16 @@ func TestStartExportBuilds(t *testing.T) {
 	if d := p.details(domain.ActRegisterExported); d["mode"] != "background" || d["scope"] != "all" {
 		t.Errorf("audit = %v", d)
 	}
+	if d := p.details(domain.ActRegisterDownloaded); d["export"] == nil {
+		t.Errorf("download audit = %v", d)
+	}
 	if name := p.s.ExportFileName(ctx, got); name != "register-2026-11-27.zip" {
 		t.Errorf("name = %q", name)
 	}
 
 	// A day later the link is dead and the sweep removes the file.
 	p.clock.Advance(24*time.Hour + time.Minute)
-	if _, _, err := p.s.OpenExport(ctx, e.Token); !errors.Is(err, domain.ErrNotFound) {
+	if _, _, err := p.s.OpenExport(ctx, e.Token, &p.a); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("expired open: %v", err)
 	}
 	if list, _ := p.s.ListExports(ctx); len(list) != 0 {
@@ -430,7 +433,7 @@ func TestStartExportLimits(t *testing.T) {
 		t.Errorf("after a delete: %v", err)
 	}
 	p.s.WaitExports()
-	if _, _, err := p.s.OpenExport(ctx, "not-a-token"); !errors.Is(err, domain.ErrNotFound) {
+	if _, _, err := p.s.OpenExport(ctx, "not-a-token", nil); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("bad token: %v", err)
 	}
 	if err := p.s.DeleteExport(ctx, strings.Repeat("f", 64)); !errors.Is(err, domain.ErrNotFound) {

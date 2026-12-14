@@ -226,8 +226,9 @@ func (s *PropertyService) exportByToken(ctx context.Context, token string) (Regi
 	return s.R.Property.ExportByToken(ctx, token)
 }
 
-// OpenExport opens a ready export that has not expired; anything else is ErrNotFound.
-func (s *PropertyService) OpenExport(ctx context.Context, token string) (RegisterExport, ExportReader, error) {
+// OpenExport opens a ready export that has not expired; anything else is ErrNotFound. With a, the download is
+// written to the audit log (nil: a resumed part of a download already written).
+func (s *PropertyService) OpenExport(ctx context.Context, token string, a *Actor) (RegisterExport, ExportReader, error) {
 	if err := s.require(ctx); err != nil {
 		return RegisterExport{}, nil, err
 	}
@@ -239,7 +240,14 @@ func (s *PropertyService) OpenExport(ctx context.Context, token string) (Registe
 		return RegisterExport{}, nil, ErrNotFound
 	}
 	f, err := s.Exports.Open(e.ID)
-	return e, f, err
+	if err != nil || a == nil {
+		return e, f, err
+	}
+	if err := s.audit(ctx, *a, ActRegisterDownloaded, RegisterTarget, map[string]any{"export": e.ID, "size": e.Size}); err != nil {
+		_ = f.Close()
+		return RegisterExport{}, nil, err
+	}
+	return e, f, nil
 }
 
 // ExportFileName names a prepared export's ZIP like a downloaded one.

@@ -3463,7 +3463,8 @@
         "answered": "Poll answers sent",
         "answer_changed": "Poll answer changed",
         "exported": "Poll answers downloaded",
-        "reminded": "Poll reminder sent"
+        "reminded": "Poll reminder sent",
+        "file_viewed": "Poll answer file opened by the team"
       },
       "premise": {
         "created": "Premise created",
@@ -3509,7 +3510,8 @@
         "uploaded": "Document uploaded",
         "linked": "Document attached",
         "unlinked": "Document detached",
-        "deleted": "Document deleted"
+        "deleted": "Document deleted",
+        "viewed": "Document opened"
       },
       "project": {
         "created": "Project created",
@@ -3568,7 +3570,8 @@
         "posted": "Invitation to join posted to chats"
       },
       "register": {
-        "exported": "Ownership register exported for an audit"
+        "exported": "Ownership register exported for an audit",
+        "downloaded": "Prepared ownership register downloaded"
       },
       "privacy": {
         "consent": {

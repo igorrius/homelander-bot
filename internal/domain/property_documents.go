@@ -375,8 +375,8 @@ func (s *PropertyService) DeleteDocument(ctx context.Context, id int64, reason s
 	return s.Store.Remove(d.StoredName)
 }
 
-// OpenDocument returns a live document and its file.
-func (s *PropertyService) OpenDocument(ctx context.Context, id int64) (Document, io.ReadCloser, error) {
+// OpenDocument returns a live document and its file, and writes who opened it to the audit log.
+func (s *PropertyService) OpenDocument(ctx context.Context, id int64, a Actor) (Document, io.ReadCloser, error) {
 	if err := s.require(ctx); err != nil {
 		return Document{}, nil, err
 	}
@@ -389,6 +389,11 @@ func (s *PropertyService) OpenDocument(ctx context.Context, id int64) (Document,
 	}
 	f, err := s.Store.Open(d.StoredName)
 	if err != nil {
+		return Document{}, nil, err
+	}
+	details := map[string]any{"premise": d.PremiseID, "kind": d.Kind, "fileName": d.FileName}
+	if err := s.audit(ctx, a, ActDocumentViewed, DocumentTarget(d.ID), details); err != nil {
+		_ = f.Close()
 		return Document{}, nil, err
 	}
 	return d, f, nil

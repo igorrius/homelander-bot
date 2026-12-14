@@ -278,7 +278,7 @@ meeting or your own archive. Only admins can open it.
    the server; you can also delete it yourself. One is prepared at a time, and at most three are kept.
 
 Every export is in the audit log as `register.exported`: who, which premises, the date and how many
-records and files.
+records and files. Each download of a prepared export is there too, as `register.downloaded`.
 
 ### What is inside {#export-contents}
 
@@ -307,16 +307,17 @@ a public folder. Files left by a restart are removed when the bot starts.
 
 ## The audit log
 
-Every change is in the audit log, with the premise:
+Every change is in the audit log, with the premise. So is every look at a scan: each time an admin
+opens a document in the panel, `document.viewed` records who, when and which file.
 
 | Records | Actions |
 |---|---|
 | Owners | `owner.created`, `owner.updated`, `owner.linked` |
 | Ownerships | `ownership.created`, `ownership.updated`, `ownership.verified`, `ownership.rejected`, `ownership.closed`, `ownership.deleted` |
 | Powers of attorney | `poa.created`, `poa.updated`, `poa.verified`, `poa.rejected`, `poa.closed`, `poa.deleted` |
-| Documents | `document.uploaded`, `document.linked`, `document.unlinked`, `document.deleted` |
+| Documents | `document.uploaded`, `document.linked`, `document.unlinked`, `document.deleted`, `document.viewed` |
 | Withdrawn submissions | `ownership.withdrawn`, `poa.withdrawn` |
-| Export | `register.exported` |
+| Export | `register.exported`, `register.downloaded` |
 
 A resident's submission is logged with the resident as the actor: the owner made for them, the
 record and each uploaded file.

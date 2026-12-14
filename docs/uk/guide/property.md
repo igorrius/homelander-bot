@@ -280,7 +280,7 @@
    його можна видалити й самому. Одночасно готується один, зберігається не більше трьох.
 
 Кожен експорт є в журналі дій як `register.exported`: хто, які приміщення, дата і скільки записів та
-файлів.
+файлів. Кожне завантаження підготовленого експорту теж є там, як `register.downloaded`.
 
 ### Що всередині {#export-contents}
 
@@ -310,16 +310,17 @@ CSV-файли в UTF-8 з BOM, тож Excel і LibreOffice правильно �
 
 ## Журнал дій {#the-audit-log}
 
-Кожна зміна є в журналі дій, разом із приміщенням:
+Кожна зміна є в журналі дій, разом із приміщенням. Так само й кожен перегляд скану: щоразу, коли
+адміністратор відкриває документ у панелі, `document.viewed` записує, хто, коли і який файл.
 
 | Записи | Дії |
 |---|---|
 | Власники | `owner.created`, `owner.updated`, `owner.linked` |
 | Власність | `ownership.created`, `ownership.updated`, `ownership.verified`, `ownership.rejected`, `ownership.closed`, `ownership.deleted` |
 | Довіреності | `poa.created`, `poa.updated`, `poa.verified`, `poa.rejected`, `poa.closed`, `poa.deleted` |
-| Документи | `document.uploaded`, `document.linked`, `document.unlinked`, `document.deleted` |
+| Документи | `document.uploaded`, `document.linked`, `document.unlinked`, `document.deleted`, `document.viewed` |
 | Відкликані подання | `ownership.withdrawn`, `poa.withdrawn` |
-| Експорт | `register.exported` |
+| Експорт | `register.exported`, `register.downloaded` |
 
 Подання мешканця записується в журнал із мешканцем як виконавцем: створений для нього власник, запис
 і кожен завантажений файл.
