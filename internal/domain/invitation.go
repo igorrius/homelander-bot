@@ -231,6 +231,11 @@ func (s *InvitationService) Create(ctx context.Context, in NewInvitation, a Acto
 		inv  Invitation
 		code string
 	)
+	// An agent invites nobody: an invitation is accepted as its inviter, without the agent's flag, so one an agent
+	// made would give roles.
+	if a.Via == ViaMCP {
+		return Invitation{}, "", ErrForbidden
+	}
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		by, err := s.inviter(ctx, a)
 		if err != nil {

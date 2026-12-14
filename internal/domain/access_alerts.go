@@ -7,8 +7,8 @@ import (
 )
 
 // AccessAlerts tells every active Administrator, privately in the bot, when someone gets or loses power over the
-// system: Administrator given or taken, a risky permission added to a role, an MCP agent, a service account or its
-// new token. A hijacked account that hands out access is then seen at once by the other administrators. Other roles
+// system: Administrator given or taken, a risky permission added to a role, an agent proposing wider rights, an MCP
+// agent, a service account or its new token. A hijacked account that hands out access is then seen at once by the other administrators. Other roles
 // are given quietly (an audit entry only). A nil *AccessAlerts tells nobody.
 type AccessAlerts struct {
 	R             Repos
@@ -28,6 +28,9 @@ const (
 	AlertMCPConnected   = "mcpConnected"
 	AlertServiceCreated = "serviceCreated"
 	AlertServiceToken   = "serviceToken"
+	// AlertAgentRoleProposal: an agent proposes wider rights (a role.save widening a role in use, or a role.assign);
+	// the subject is the proposal's summary.
+	AlertAgentRoleProposal = "agentRoleProposal"
 )
 
 // AccessOrigin is the outbox origin of access alerts to one admin.

@@ -350,3 +350,28 @@ func TestInvitationModuleRiskNeedsPhone(t *testing.T) {
 		t.Errorf("a plain module role without a phone = %v", err)
 	}
 }
+
+// TestAgentInvitesNobody: an invitation is accepted as its inviter, without the MCP flag, so one an agent made would
+// give roles; an agent invites nobody, whatever it names.
+func TestAgentInvitesNobody(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	boss := e.mkUser("+380500000790", admin, func(u *domain.User) { u.IsMCP = true })
+	helper := e.mkRole("helper", domain.PermFeedPublish)
+	s := e.invitations()
+	for _, in := range []domain.NewInvitation{
+		{FirstName: "Olena", RoleIDs: []int64{helper.ID}},
+		{FirstName: "Olena", Premises: []domain.InvitationPremise{{PremiseID: e.apt(e.house, 1), StatusID: e.owner.ID}}},
+	} {
+		if _, _, err := s.Create(ctx, in, agent(boss)); !errors.Is(err, domain.ErrForbidden) {
+			t.Errorf("agent invites = %v", err)
+		}
+	}
+	if n := e.auditCount(domain.ActInvitationCreated); n != 0 {
+		t.Errorf("invitation.created = %d", n)
+	}
+	// The same Administrator in the panel may.
+	if _, _, err := s.Create(ctx, domain.NewInvitation{FirstName: "Olena", RoleIDs: []int64{helper.ID}}, actor(boss)); err != nil {
+		t.Errorf("panel invites = %v", err)
+	}
+}

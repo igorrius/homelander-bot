@@ -11,7 +11,7 @@ func allProposalKinds() map[string]domain.ProposalKind {
 	return domain.MergeKinds(domain.DataProposalKinds(nil, nil), domain.StockProposalKinds(nil, nil),
 		domain.ModuleProposalKinds(nil, nil), domain.ChatProposalKinds(nil, nil, nil),
 		domain.InstalledModuleProposalKinds(nil, nil), domain.LanguageProposalKinds(nil, nil),
-		domain.QuestionnaireProposalKinds(nil, nil))
+		domain.QuestionnaireProposalKinds(nil, nil), domain.RoleProposalKinds(nil, nil))
 }
 
 // TestEveryProposalKindHasPermission: each kind of proposal names the catalog key that decides it (R11).
@@ -26,6 +26,8 @@ func TestEveryProposalKindHasPermission(t *testing.T) {
 		"chat.leave":           domain.PermChatsManage, "label.delete": domain.PermLabelsManage,
 		"module.disable": domain.PermModulesManage, "module.install": domain.PermModulesManage,
 		"module.remove": domain.PermModulesManage,
+		"role.save":     domain.PermRolesManage, "role.delete": domain.PermRolesManage,
+		"role.assign": domain.PermRolesAssign,
 	}
 	kinds := allProposalKinds()
 	if len(kinds) != len(want) {
