@@ -171,15 +171,10 @@ const allShots = [
       await page.getByTestId('project-report-open').click()
       await reportPreview(page)
     } },
-  // The community reports (reports step 3): Housing stock → Reports, both cards, and the counts on My home.
+  // The community reports (reports step 3): Housing stock → Reports and both cards.
   { name: 'admin-stock-reports', path: '/admin/stock/reports', who: 'admin', size: desktop, full: true, act: reportPreview },
   { name: 'report-register-card', card: '/admin/reports/register/png?level=open', who: 'admin' },
   { name: 'report-coverage-card', card: '/admin/reports/coverage/png?level=open', who: 'admin' },
-  { name: 'cabinet-community-numbers', path: '/my', who: 'resident', size: narrow,
-    act: async (page) => {
-      await page.getByTestId('community-numbers').evaluate((el) => el.scrollIntoView({ block: 'center' }))
-      await page.waitForTimeout(400)
-    } },
   { name: 'admin-site', path: '/admin/site?tab=home', who: 'admin', size: desktop },
   // Building a module with an AI agent (docs/guide/build-a-module.md): the consent screen with the Modules
   // permission, and the demo agent's proposal to install its weather module.

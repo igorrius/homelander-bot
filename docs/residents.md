@@ -34,7 +34,7 @@ something for you:
 - **Community pages**: the house rules, contacts and how-tos.
 - **My home**: each of your premises with its house, number, floor (and how many floors its section
   has), areas and your residency
-  status. Nobody else's. With **Our community in numbers** at the bottom.
+  status. Nobody else's.
 - **Profile**: your name, phone, Telegram and language. To change them, ask an admin.
 
 ### Install the app {#install}
@@ -178,7 +178,7 @@ and the consents you gave, with their texts. There you can:
 
 ## API tokens {#api-tokens}
 
-**API tokens** (in the account menu and the profile card) let your own system, such as Home Assistant, read the house's
+**API tokens** (at the bottom of **My data and consents**, linked from the profile card) let your own system, such as Home Assistant, read the house's
 data that you see in the cabinet and follow the events modules open to residents (the power state,
 say). A token cannot change anything.
 

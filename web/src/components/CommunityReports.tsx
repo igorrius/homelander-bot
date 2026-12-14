@@ -1,13 +1,11 @@
-import { Group, Paper, Progress, Stack, Tabs, Text, Title } from '@mantine/core'
-import { IconBuildingCommunity, IconFileCertificate, IconUsersGroup } from '@tabler/icons-react'
+import { Stack, Tabs, Text } from '@mantine/core'
+import { IconFileCertificate, IconUsersGroup } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
-import {
-  cabinetCommunityReportPath, communityReportFile, communityReportPath, useCommunitySummary, type CommunityReportKind,
-} from '../api/communityReports'
+import { communityReportFile, communityReportPath, type CommunityReportKind } from '../api/communityReports'
 import { adminCardBase } from '../api/reportCards'
 import { PostToChats } from './PostToChats'
-import { ReportPanel, ReportPdfButton } from './ReportPanel'
+import { ReportPanel } from './ReportPanel'
 
 /** One community report in the admin panel: what it is, then the card's preview, the level and the downloads. */
 export function CommunityReportPanel({ kind }: { kind: CommunityReportKind }) {
@@ -47,44 +45,5 @@ export function CommunityReportTabs({ register }: { register: boolean }) {
         </Tabs.Panel>
       ))}
     </Tabs>
-  )
-}
-
-function Share({ label, done, of, kind }: { label: string; done: number; of: number; kind: CommunityReportKind }) {
-  const { t, i18n } = useTranslation()
-  const pct = of > 0 ? Math.round((done / of) * 100) : 0
-  const n = (v: number) => v.toLocaleString(i18n.language === 'uk' ? 'uk-UA' : 'en-GB')
-  return (
-    <Paper withBorder p="md" data-testid={`community-${kind}`}>
-      <Stack gap={6}>
-        <Text size="sm" c="dimmed">{label}</Text>
-        <Group gap={6} align="baseline">
-          <Text fw={700} size="xl">{n(done)}</Text>
-          <Text size="sm" c="dimmed">{t('cabinet.numbers.of', { of: n(of), pct })}</Text>
-        </Group>
-        <Progress value={pct} color="teal" size="sm" aria-label={label} />
-        <ReportPdfButton label={t(`reports.${kind}.button`)} path={(lang) => cabinetCommunityReportPath(kind, lang)} file={communityReportFile(kind, 'pdf', 'open')} />
-      </Stack>
-    </Paper>
-  )
-}
-
-/** The cabinet's "Our community in numbers" on My home: who is in the system, with its open PDF. Ownership is
- * not shown to residents: admins see it in the admin panel. */
-export function CommunityNumbers() {
-  const { t } = useTranslation()
-  const q = useCommunitySummary()
-  if (!q.data) return null
-  const { coverage } = q.data
-  return (
-    <Stack gap="sm" mt="lg" data-testid="community-numbers">
-      <Group gap="xs">
-        <IconBuildingCommunity size={18} stroke={1.7} color="var(--mantine-color-teal-filled)" />
-        <Title order={3} size="h5">{t('cabinet.numbers.title')}</Title>
-      </Group>
-      <Text size="sm" c="dimmed">{t('cabinet.numbers.hint')}</Text>
-      <Share kind="coverage" label={t(coverage.apartments ? 'cabinet.numbers.coverage' : 'cabinet.numbers.coveragePremises')}
-        done={coverage.covered} of={coverage.premises} />
-    </Stack>
   )
 }

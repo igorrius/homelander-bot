@@ -298,10 +298,10 @@ Reports (#132) are drawn on the server in pure Go, without a browser, so they fi
   `CountedPeople`, and while Property is on `PropertyRepo.PremiseStates` (today) and, for the closed register table,
   `ExportOwnerships` (verified owners and `sumOn`). The register needs Property (`ErrModuleOff` → 404
   `module_disabled`). The open level has counts, the donut and the ranking only; the closed adds grids and the table.
-  HTTP: `GET /api/v1/admin/reports/{register|coverage}/{svg|pdf|png|csv}?level=&lang=` (admins),
-  `GET /api/v1/reports` (the counts for My home) and `GET /api/v1/reports/{kind}/pdf` (the open PDF, residents).
+  HTTP: `GET /api/v1/admin/reports/{register|coverage}/{svg|pdf|png|csv}?level=&lang=` (admins only; residents get
+  no community reports in the cabinet).
   Closed downloads are audited as `report.exported` on target `premises`. Web: `components/CommunityReports.tsx`
-  (Housing stock → Reports tabs, Property → Report, the cabinet's `CommunityNumbers`).
+  (Housing stock → Reports tabs, Property → Report).
 - **Cards in chats** are `domain.ReportCards` (`internal/domain/report_cards.go`, bot in `report_cards_bot.go`):
   `Post(ctx, kind, id, labels, pin, u, a)` builds the open report in the community's language, draws the PNG through
   `domain.ReportDrawer` (the renderer; busy or slow wraps `domain.ErrReportBusy`) and queues per chat place

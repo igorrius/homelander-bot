@@ -92,7 +92,7 @@ type RegisterCounts struct {
 	Premises, Verified, Pending, None int
 }
 
-// CommunitySummary is what the cabinet's My home shows of the two reports: their open-level counts.
+// CommunitySummary is what the admin Overview shows of the two reports: their open-level counts.
 type CommunitySummary struct {
 	Coverage CoverageCounts
 	// Register is nil while Property is off.

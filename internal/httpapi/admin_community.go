@@ -2,6 +2,12 @@ package httpapi
 
 import "net/http"
 
+type coverageCountsDTO struct {
+	Apartments bool `json:"apartments"`
+	Premises   int  `json:"premises"`
+	Covered    int  `json:"covered"`
+}
+
 type ownershipCountsDTO struct {
 	Premises int `json:"premises"`
 	Verified int `json:"verified"`

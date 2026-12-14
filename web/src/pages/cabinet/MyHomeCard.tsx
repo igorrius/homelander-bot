@@ -10,7 +10,6 @@ import { formatArea } from '../../lib/area'
 import { errorText } from '../../lib/errors'
 import { useLocalized } from '../../lib/localized'
 import { entranceLabel, premiseLabel } from '../../lib/premises'
-import { CommunityNumbers } from '../../components/CommunityReports'
 import { OwnershipBlock } from './OwnershipBlock'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -137,7 +136,6 @@ export function MyHomeCard() {
           {elsewhere.map((p) => <RecordsOnly key={p.premiseId} premise={p} />)}
         </Stack>
       )}
-      <CommunityNumbers />
     </Card>
   )
 }
