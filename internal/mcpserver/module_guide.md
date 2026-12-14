@@ -107,8 +107,11 @@ Walk the admin through these steps. Do not skip the plan.
   "my flat" answer needs, without any other personal data.
 - `actions`: what it offers residents in the bot and the cabinet, such as "Open the barrier" or "Status", at
   most 20: `{"name": "open", "label": {…}, "description"?: {…}, "access": "users", "confirm"?: true,
-  "cooldown_s"?: 10}`. `name` is `[a-z][a-z0-9_]*`, ≤ 24 characters; `label` ≤ 40 characters (keep it short: it is a button). `access` names a setting of
-  type `access`: the admin picks there the labels whose people may use it (nobody until they do). The core
+  "cooldown_s"?: 10}`. `name` is `[a-z][a-z0-9_]*`, ≤ 24 characters; `label` ≤ 40 characters (keep it short: it is a button).
+  Each action has exactly one of `access` and `permission`. `access` names a setting of
+  type `access`: the admin picks there the labels whose people may use it (nobody until they do). `permission`
+  names one of the module's own `permissions` (see below) instead: whoever holds it through a role may use the
+  action, and the admin gives it in **Residents → Roles**, not in a setting. Either way the core
   shows an action only to those people and checks it again on every call, before the module runs; the module
   never sees a call from anyone else. `confirm` asks "Are you sure?" first; `cooldown_s` (≤ 86400) is how
   long one person waits before calling it again. A press gives the module an `action:<name>` event (see
@@ -119,6 +122,16 @@ Walk the admin through these steps. Do not skip the plan.
   minute and an action take 60 a minute from everybody (the resident sees "too many calls, try later"); the
   admin can switch any action, or all of them, off without turning the module off; five failures in a row
   tell the admins. So an action that drives something physical needs no limits of its own.
+- `permissions`: rights of its own that an admin gives to roles, such as "reset the boiler":
+  `[{"key": "boiler.reset", "name": {…}, "description"?: {…}, "risk"?: true}]`, at most 20. `key` matches
+  `^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$`, ≤ 32 characters, unique in the manifest; the full key, as the admin sees it
+  in the role editor under the module's name, is `module:<code>.<key>`. `name` is required, by language, ≤ 60
+  characters; `description` is optional, ≤ 300; `risk: true` marks a right that can do harm or touch what is
+  physical: the editor puts it in the sensitive block and the admins get an alert when a role gains it. An
+  action's `permission` names one of these keys. A manifest without `permissions` works exactly as before.
+  An update that drops a key takes it from every role (audited); removing the module hides its keys with its
+  data and drops them at once when there is none. Administrators hold every permission of every module.
+  A new permission is shown to the admin when they approve the install or the update ("Permissions for roles").
 - `status`: a key it owns (`gates.status`) whose value, a string or `{"text": …}`, the bot and the cabinet
   show next to its actions as the current state ("Barrier: closed"). Keep it current with `data.set`.
 - `http`: host names it may call with `http.fetch` and `http.send`, exactly (`api.example.org`), at most 20;
@@ -200,8 +213,8 @@ export function on_event(event) {
 | `bus:user.premises_changed` | an admin added, changed or removed a premise (or its residency status) of a person; `publisher` is `core`. Use it to follow the person's premise, e.g. with `msg.tag_user(..., {update: true})` | payload `{"user", "resident"}` |
 | `bus:vehicle.added`, `bus:vehicle.changed`, `bus:vehicle.removed` | a resident (or an admin) added, changed or removed a car; `publisher` is `core`. Needs `vehicles.read` | payload `{"vehicle", "user", "plate", "plate_norm"}`: `plate` as typed, `plate_norm` the normalised form |
 | `bus:vehicle.call` | a "call the owner" was made, answered, declined, escalated (nobody answered in time, or an owner can't come) or ended; `publisher` is `core`. Needs `vehicles.read` | payload `{"call", "plate_norm", "reason", "event", "state", "answer", "by"?, "owners", "module"}`: `event` is `created`, `answered`, `escalated` or `expired`; `state` is `open`, `answered`, `declined` or `expired`; `answer` (`coming`, `phone`, `cant`, `spam`) and `by` (the owner's user id) come with `answered`; `owners` are user ids; `module` is the module that called, `""` for a person. Never names or phones |
-| `action:<name>` | a resident allowed by the action's `access` setting called one of its `actions`, in the bot or the cabinet. The module does not list it in `events` | `{"action", "user", "surface", "request", "premises"?}`: `user` the caller's Homelander user id, `surface` `bot` or `cabinet`, `request` a unique id; `premises` as in `button`, with `stock.read`. **Return the answer** the resident sees, within the run's time: `{text, ok?, state?}` (`text` ≤ 1000 characters; `ok: false` when it did not work, say, the controller did not answer; `state` a short line such as `"open"`), or a plain string. Anything else, an error or running out of time shows the resident "it didn't work" and goes to the log; it is not retried and does not count towards pausing the module. Writes and messages of the run happen as in any event |
-| `button` | someone pressed a button with `data` the module sent | `{"data", "user", "premises"?}`: `user` is a Homelander user id, `null` for someone not registered. With `stock.read`, `premises` are the premises the presser (an active resident) lives in, as at the press: `[{id, status}]`, `status` the code of their residency status there (`owner`, `tenant`, …; a checked power of attorney makes it the owner's); `[]` for someone not registered or with no premise |
+| `action:<name>` | a resident allowed by the action's `access` setting or `permission` called one of its `actions`, in the bot or the cabinet. The module does not list it in `events` | `{"action", "user", "surface", "request", "permissions", "resident", "premises"?}`: `user` the caller's Homelander user id, `surface` `bot` or `cabinet`, `request` a unique id; `permissions` and `resident` as in `button`; `premises` as in `button`, with `stock.read`. **Return the answer** the resident sees, within the run's time: `{text, ok?, state?}` (`text` ≤ 1000 characters; `ok: false` when it did not work, say, the controller did not answer; `state` a short line such as `"open"`), or a plain string. Anything else, an error or running out of time shows the resident "it didn't work" and goes to the log; it is not retried and does not count towards pausing the module. Writes and messages of the run happen as in any event |
+| `button` | someone pressed a button with `data` the module sent | `{"data", "user", "permissions", "resident", "premises"?}`: `user` is a Homelander user id, `null` for someone not registered. `permissions` lists the short keys (`boiler.reset`, as in the manifest, in its order) of **this module's own** permissions the presser holds through their roles (an Administrator holds them all); it never lists a core permission or another module's, and it is `[]` for a module without `permissions`. `resident` is true when the presser is an active resident. For someone not registered or not active, `permissions` is `[]` and `resident` is `false`. Anyone can press a button that reached them, so the module must check `permissions` itself before it does or tells anything privileged on a press. With `stock.read`, `premises` are the premises the presser (an active resident) lives in, as at the press: `[{id, status}]`, `status` the code of their residency status there (`owner`, `tenant`, …; a checked power of attorney makes it the owner's); `[]` for someone not registered or with no premise |
 | `bus:fields.changed` | additional field values of a record changed (in the panel, by an import, by MCP or by a module, this one too); `publisher` is `core`. Needs at least one field in `fields` | payload `{"entity", "id", "fields", "premise", "by_module"?}`: `entity` is `ownership`, `id` the record's id, `fields` the codes that changed (never the values: read the ones you may with `fields.get`), `premise` the record's premise id, `by_module` the module that wrote them |
 | `webhook:<name>` | an outside system called the webhook | `{"body", "service": {"id", "name"}}`: `body` matches the webhook's schema; `service` is the service account that called |
 
@@ -300,6 +313,9 @@ system. Everything runs in a QuickJS sandbox.
 - An `action:<name>` event runs like any other; its run shows the `answer` the resident would see. Give it the data a
   call would: `{"type": "action:open", "data": {"action": "open", "user": 7, "surface": "bot", "request": "t1"}}`. Who may
   call it is the core's to check: the test does not.
+- A `button` or `action:<name>` test event may carry `permissions` (short keys) and `resident` to try both sides of
+  a check: `{"type": "button", "data": {"data": "details", "user": 7, "permissions": ["boiler.view"], "resident": true}}`.
+  Without them the event has `[]` and `false`.
 - `stock.*` reads the real housing stock. A `button` event in a test carries whatever `premises` you give it:
   `{"type": "button", "data": {"data": "who", "user": 7, "premises": [{"id": 12, "status": "owner"}]}}`.
 - The answer: `runs` (per event: `ok` or an error code with its message), `actions` (every write and

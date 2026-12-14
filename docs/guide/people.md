@@ -263,6 +263,14 @@ managed under **Residents → Roles** (for people with the right to manage roles
   **Communication**, **Community work** and **System**, and a separate block of [sensitive
   permissions](#sensitive). A permission that another one includes is ticked and greyed out: **Manage polls**
   includes **See poll results**, and so on.
+- **Modules add permissions of their own.** A module built with an AI agent may declare rights such as "reset the
+  boiler" (see [Modules](modules.md#permissions)). They appear in the editor under the module's name, in their
+  own group, and a risky one in the [sensitive block](#sensitive). An Administrator holds them all, now and for
+  every module installed later. When a module update (or a roll back) drops a permission, the system takes it
+  from every role that had it and records each change in the audit log (`role.updated`, reason "module
+  upgrade"). Removing a module that left no data takes its permissions from the roles at once; when its data
+  waits, they stay in the roles but hidden and not working, and are taken when the data is deleted or kept (or
+  after 30 days). Installing the module again within that time brings them back.
 - **You cannot give what you do not hold.** The editor lets you add only permissions you have yourself, and the
   invitation dialog and the **Roles** field on a card offer only roles your rights cover. Nobody changes their own
   roles. A role that carries rights you lack can be changed only by someone who has them.
@@ -283,9 +291,33 @@ open, and a section they cannot use says so when opened by its address.
 
 Seven permissions open personal data, other people's rights or the whole system: see contacts, erase personal data,
 give roles, manage roles, manage modules, manage privacy, and manage integrations (agents and service accounts).
-They sit apart in the editor with a warning. Adding one to a role alerts every Administrator in the bot, and an
+A module can mark a permission of its own as risky too (one that moves something physical, say). They sit
+apart in the editor with a warning. Adding one to a role alerts every Administrator in the bot, and an
 invitation for a role that carries one needs a phone. Managing modules is on the list because a module can read
 and change community data.
+
+### AI agents and roles {#agents-and-roles}
+
+An Administrator can let a connected [AI agent](../mcp.md#roles-scope) work with roles. This needs the **Roles**
+permission on the consent page, which is never ticked by default and only an Administrator can tick. The
+agent acts as you, and the Administrator role never goes through it: it cannot be created, changed, given or taken
+by an agent.
+
+- **At once:** reading roles and permissions, creating a role, renaming one, taking permissions from one, deleting
+  a role nobody holds, and taking a role from a person whose phone you gave the agent.
+- **A proposal you decide:** adding permissions to a role in use (someone holds it, whatever their status, or an
+  open invitation names it), deleting a role someone holds, and giving a role to a person. Whoever holds the
+  permission the change needs applies or rejects it in **Admin → Agents' proposals**, and applying checks
+  again, as that person, that they may give these rights and are not changing their own roles.
+- **The agent never sees people.** It gets no names, phones or premises: a role shows how many people hold it,
+  never who. Giving a role is always a proposal, and the agent gets the same answer whether or not anyone has the
+  phone; the proposal shows the phone masked to the agent. You see who has the phone only in the panel, and when you
+  apply or reject the proposal its status shows whether someone had that phone. An unknown phone can only be
+  rejected: a proposal never creates an account.
+- **Taking a role from a phone happens at once**, with the same answer whether or not anyone has that phone or
+  held the role. It is still a real change: the audit log records it with the agent's name, so you see every
+  such step. An agent that calls it on the phone of the admin who connected it is refused, because nobody
+  changes their own roles.
 
 ### Labels and other rules about self-service {#self-service}
 
@@ -312,7 +344,8 @@ Administrator can review them.
 
 ### Alerts about access {#access-alerts}
 
-Every Administrator gets a private message from the bot when someone is made an Administrator or loses the role, when
+Every Administrator gets a private message from the bot when someone is made an Administrator or loses the role, when a
+risky permission (a core one or a module's) is added to a role, when an AI agent proposes to widen a role in use or to give a role, when
 MCP is turned on for someone, when an AI agent is connected, and when a service account is created or
 gets a new token. The message says who did it. If you did not expect it, open the **Audit log** and
 disable the account on the person's card: that signs them out at once and disconnects their agents.
