@@ -454,7 +454,10 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 		b.offerApplication(m.Chat.Id, lang, act.RegistrationURL)
 		return
 	}
-	if err == nil && res == domain.Activated && b.offerFirstLogin(ctx, m, lang, user) {
+	if err == nil && res == domain.Activated && b.offerFirstLogin(ctx, m, lang, "bot.activatedLink", user) {
+		return
+	}
+	if err == nil && res == domain.InvitationAccepted && b.offerFirstLogin(ctx, m, lang, "bot.invitation.accepted", user) {
 		return
 	}
 	var key string
@@ -475,23 +478,28 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 		key = "bot.pending"
 	case res == domain.PendingLinked:
 		key = "bot.pendingLinked"
+	case res == domain.InvitationAccepted:
+		key, data = "bot.invitation.accepted", map[string]any{"Name": user.FirstName}
+	case res == domain.InvitationRefused:
+		key = "bot.invitation.invalid" // the one neutral answer, never the registration form
 	default:
 		key = "bot.notRegistered"
 	}
 	b.reply(m.Chat.Id, b.tr.T(lang, key, data, nil), remove)
 }
 
-// offerFirstLogin greets a just-activated person with a one-time login link
-// to the cabinet, so the first visit needs no code: a link opened in
-// Telegram's in-app browser hides the chat the code would come to. False when
-// no link could be made; the caller then sends the plain greeting.
-func (b *Bot) offerFirstLogin(ctx context.Context, m *gotgbot.Message, lang string, user domain.User) bool {
+// offerFirstLogin greets a just-activated person (or one who accepted an
+// invitation) with the text key and a one-time login link to the cabinet, so
+// the first visit needs no code: a link opened in Telegram's in-app browser
+// hides the chat the code would come to. False when no link could be made;
+// the caller then sends the plain greeting.
+func (b *Bot) offerFirstLogin(ctx context.Context, m *gotgbot.Message, lang, key string, user domain.User) bool {
 	_, url, err := b.act.CabinetLink(ctx, Type, strconv.FormatInt(m.From.Id, 10))
 	if err != nil {
 		b.log.Warn("telegram first login link failed", "err", err)
 		return false
 	}
-	b.offerLink(m.Chat.Id, b.tr.T(lang, "bot.activatedLink", map[string]any{"Name": user.FirstName}, nil),
+	b.offerLink(m.Chat.Id, b.tr.T(lang, key, map[string]any{"Name": user.FirstName}, nil),
 		b.tr.T(lang, "bot.cabinet.button", nil, nil), url, gotgbot.ReplyKeyboardRemove{RemoveKeyboard: true})
 	return true
 }
@@ -527,32 +535,23 @@ func (b *Bot) offerLink(chatID int64, text, button, url string, plain gotgbot.Re
 // menu for; their default-scope menus are removed.
 var legacyMenuLocales = []string{"", "uk", "en", "ru"}
 
-// SetCommands sets the bot's command menu for private chats in every locale,
-// offers /rules in groups while there is a default rules page, and removes
-// menus other software left in the default scope.
+// SetCommands sets the default menu of private chats, /start only, in every
+// locale (people get their own menus per chat, SetChatMenu), offers /rules in
+// groups while there is a default rules page, and removes menus other software
+// left in the default scope.
 func (b *Bot) SetCommands(ctx context.Context) error {
 	for _, lang := range legacyMenuLocales {
 		if _, err := b.api.DeleteMyCommands(&gotgbot.DeleteMyCommandsOpts{Scope: gotgbot.BotCommandScopeDefault{}, LanguageCode: lang}); err != nil {
 			return fmt.Errorf("telegram deleteMyCommands %q: %w", lang, err)
 		}
 	}
-	rules := false
-	if p := b.rulesProvider(); p != nil {
-		ok, err := p.HasDefault(context.Background())
-		if err != nil {
-			return fmt.Errorf("rules page: %w", err)
-		}
-		rules = ok
+	rules, err := b.hasRules(ctx)
+	if err != nil {
+		return err
 	}
+	// A stranger's menu: what anyone may use.
 	menu := func(lang string) []gotgbot.BotCommand {
-		cmds := []gotgbot.BotCommand{
-			{Command: "start", Description: b.tr.T(lang, "bot.commands.start", nil, nil)},
-			{Command: "cabinet", Description: b.tr.T(lang, "bot.commands.cabinet", nil, nil)},
-		}
-		if rules {
-			cmds = append(cmds, gotgbot.BotCommand{Command: "rules", Description: b.tr.T(lang, "bot.commands.rules", nil, nil)})
-		}
-		return append(cmds, b.menuCommands(ctx, lang)...)
+		return []gotgbot.BotCommand{{Command: "start", Description: b.tr.T(lang, "bot.commands.start", nil, nil)}}
 	}
 	if err := b.setGroupMenu(rules); err != nil {
 		return err
@@ -575,4 +574,70 @@ func (b *Bot) SetCommands(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// hasRules reports whether there is a default rules page for /rules.
+func (b *Bot) hasRules(ctx context.Context) (bool, error) {
+	p := b.rulesProvider()
+	if p == nil {
+		return false, nil
+	}
+	ok, err := p.HasDefault(ctx)
+	if err != nil {
+		return false, fmt.Errorf("rules page: %w", err)
+	}
+	return ok, nil
+}
+
+// SetChatMenu sets u's own menu in their private chat (roles and access §7), in their language: /start, /cabinet,
+// /rules while there is a default rules page, and the routed commands u may use. Errors are *domain.SendError.
+func (b *Bot) SetChatMenu(ctx context.Context, chatID string, u domain.User) error {
+	id, err := strconv.ParseInt(chatID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", chatID, err)}
+	}
+	rules, err := b.hasRules(ctx)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendRetry, Err: err}
+	}
+	lang := b.tr.Pick(u.Locale)
+	cmds := []gotgbot.BotCommand{
+		{Command: "start", Description: b.tr.T(lang, "bot.commands.start", nil, nil)},
+		{Command: "cabinet", Description: b.tr.T(lang, "bot.commands.cabinet", nil, nil)},
+	}
+	if rules {
+		cmds = append(cmds, gotgbot.BotCommand{Command: "rules", Description: b.tr.T(lang, "bot.commands.rules", nil, nil)})
+	}
+	cmds = append(cmds, b.menuCommandsFor(ctx, lang, u)...)
+	if _, err := b.api.SetMyCommands(cmds, &gotgbot.SetMyCommandsOpts{Scope: gotgbot.BotCommandScopeChat{ChatId: id},
+		RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
+		return classifyMenu(err)
+	}
+	return nil
+}
+
+// DeleteChatMenu removes a person's own menu from their chat: the chat shows the default one again. Errors are
+// *domain.SendError.
+func (b *Bot) DeleteChatMenu(_ context.Context, chatID string) error {
+	id, err := strconv.ParseInt(chatID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", chatID, err)}
+	}
+	if _, err := b.api.DeleteMyCommands(&gotgbot.DeleteMyCommandsOpts{Scope: gotgbot.BotCommandScopeChat{ChatId: id},
+		RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
+		return classifyMenu(err)
+	}
+	return nil
+}
+
+// classifyMenu is classify for the idempotent menu calls. The long wait classify gives a timeout (so a message is
+// not posted twice) is dropped: setting a menu twice does no harm, and the menu worker would take that wait for
+// Telegram asking everyone to pause. Only a real 429 keeps its RetryAfter.
+func classifyMenu(err error) *domain.SendError {
+	se := classify(err)
+	var te *gotgbot.TelegramError
+	if se.Kind == domain.SendRetry && (!errors.As(err, &te) || te.Code != 429) {
+		se.RetryAfter = 0
+	}
+	return se
 }

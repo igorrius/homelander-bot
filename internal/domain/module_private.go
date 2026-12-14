@@ -306,15 +306,20 @@ func (run *moduleRun) msgReply(ctx context.Context, args []json.RawMessage) (jso
 }
 
 // shadowPrivate shows the shadow recipients a private message the module would have sent, for the first ones of a
-// run; later ones are only logged, so a mailing to every flat does not flood the admins.
+// run; later ones are only logged, so a mailing to every flat does not flood the admins. The message was meant for
+// residents, not staff: each reader sees the phones in it as they may (MaskPhonesInText, spec §5.4).
 func (run *moduleRun) shadowPrivate(ctx context.Context, key, place string, m OutMessage) ([]int64, error) {
 	run.shadowed++
 	if run.shadowed > moduleShadowPerRun {
 		run.log("info", "shadow mode: a private message would have gone to "+orText(place, "the person who pressed"),
-			map[string]any{"text": m.Text})
+			map[string]any{"text": MaskPhonesInText(nil, m.Text)})
 		return nil, nil
 	}
-	return run.shadowSendKey(ctx, key, place, m)
+	return run.shadowSendFor(ctx, key, place, func(reader *User) OutMessage {
+		out := m
+		out.Text = MaskPhonesInText(reader, m.Text)
+		return out
+	})
 }
 
 func orText(s, def string) string {

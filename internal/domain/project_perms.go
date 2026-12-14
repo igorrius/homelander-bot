@@ -215,3 +215,7 @@ func (a ProjectAccess) CanPostReport(p Project) error {
 	}
 	return ErrForbidden
 }
+
+// SeesCabinet reports whether the resident cabinet is shown to the person: a resident, or a role holder without
+// residency (who sees it read-only, owner Q6). Single source for the cabinet menus.
+func SeesCabinet(u User) bool { return u.Resident() || u.HasRole() }

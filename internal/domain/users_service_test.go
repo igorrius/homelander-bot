@@ -229,22 +229,6 @@ func TestApproveReject(t *testing.T) {
 	}
 }
 
-func TestAddUserAwaitsActivation(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	adm := e.mkUser("+380500000099", admin)
-	u, err := e.users.AddUser(ctx, domain.NewUser{Phone: "0500000001", FirstName: "A", LastName: "B",
-		RoleIDs: []int64{e.role(domain.RoleKeyAdmin).ID}}, actor(adm))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if u.Status != domain.StatusAwaitingActivation || u.Source != domain.SourceAdmin || len(u.Roles) != 1 || u.Roles[0].Key != domain.RoleKeyAdmin || u.HasResidency || u.Phone != "+380500000001" {
-		t.Errorf("added = %+v", u)
-	}
-	_, err = e.users.AddUser(ctx, domain.NewUser{Phone: "+380500000001", FirstName: "A", LastName: "B"}, actor(adm))
-	wantFields(t, err, map[string]string{"phone": "taken"})
-}
-
 func TestPhoneEditRules(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -505,4 +489,118 @@ func TestActivateManually(t *testing.T) {
 	newAdmin := e.mkUser("+447911000003", admin, func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
 	err := e.users.ActivateManually(ctx, newAdmin.ID, actor(adm))
 	wantFields(t, err, map[string]string{"isAdmin": "needs_messenger"})
+}
+
+// TestResidencySelfGrantRefused: a residency makes a person a resident, with the rights residents have; nobody but
+// an Administrator adds, changes or removes their own.
+func TestResidencySelfGrantRefused(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	boss := e.mkResident("+380500000700", e.apt(e.house, 1), admin)
+	mgr := e.mkResident("+380500000701", e.apt(e.house, 2), holding(e.mkRole("mgr", domain.PermPeopleManage).Key))
+	rows := func(u domain.User) []domain.Residency {
+		rs, err := e.r.Residencies.ListByUser(ctx, u.ID)
+		e.must(err)
+		return rs
+	}
+	own := rows(mgr)[0]
+	if _, err := e.users.AddResidency(ctx, mgr.ID, domain.Residency{PremiseID: e.apt(e.house, 4), StatusID: e.owner.ID}, actor(mgr)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("add own = %v", err)
+	}
+	if err := e.users.UpdateResidency(ctx, domain.Residency{ID: own.ID, PremiseID: e.apt(e.house, 5), StatusID: e.owner.ID}, actor(mgr)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("change own = %v", err)
+	}
+	if err := e.users.RemoveResidency(ctx, own.ID, actor(mgr)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("remove own = %v", err)
+	}
+	if rs := rows(mgr); len(rs) != 1 || rs[0].PremiseID != own.PremiseID {
+		t.Errorf("stored anyway: %+v", rs)
+	}
+	if n := e.auditCount(domain.ActUserUpdated); n != 0 {
+		t.Errorf("audited %d", n)
+	}
+
+	r, err := e.users.AddResidency(ctx, boss.ID, domain.Residency{PremiseID: e.apt(e.house, 6), StatusID: e.owner.ID}, actor(boss))
+	if err != nil {
+		t.Fatalf("an Administrator adds their own = %v", err)
+	}
+	if err := e.users.UpdateResidency(ctx, domain.Residency{ID: r.ID, PremiseID: e.apt(e.house, 7), StatusID: e.owner.ID}, actor(boss)); err != nil {
+		t.Errorf("an Administrator changes their own = %v", err)
+	}
+	if err := e.users.RemoveResidency(ctx, r.ID, actor(boss)); err != nil {
+		t.Errorf("an Administrator removes their own = %v", err)
+	}
+	// Someone else's, within the manager's rights: as before.
+	other := e.mkResident("+380500000702", e.apt(e.house, 8))
+	if _, err := e.users.AddResidency(ctx, other.ID, domain.Residency{PremiseID: e.apt(e.house, 9), StatusID: e.owner.ID}, actor(mgr)); err != nil {
+		t.Errorf("a manager adds a resident's = %v", err)
+	}
+}
+
+// TestApproveOwnApplicationRefused: nobody approves or rejects their own application.
+func TestApproveOwnApplicationRefused(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.must(e.users.Apply(ctx, e.application("+380500000710"), public))
+	u, err := e.r.Users.GetByPhone(ctx, "+380500000710")
+	e.must(err)
+	if err := e.users.Approve(ctx, u.ID, actor(u)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("approve own = %v", err)
+	}
+	if err := e.users.Reject(ctx, u.ID, "", actor(u)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("reject own = %v", err)
+	}
+	if n, failed, err := e.users.ApproveMany(ctx, []int64{u.ID}, actor(u)); err != nil || n != 0 || len(failed) != 1 {
+		t.Errorf("approve own in bulk = %d, %v, %v", n, failed, err)
+	}
+	if got := e.get(u.ID); got.Status != domain.StatusPendingApproval {
+		t.Errorf("status = %s", got.Status)
+	}
+	boss := e.mkUser("+380500000711", admin)
+	if err := e.users.Approve(ctx, u.ID, actor(boss)); err != nil {
+		t.Errorf("approve by another = %v", err)
+	}
+}
+
+// TestDisableRoleHolderNeedsRolesAssign (D2): disabling or moving out a person takes their roles, so with a role
+// it also needs roles.assign; a person without one needs only what it needed before.
+func TestDisableRoleHolderNeedsRolesAssign(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		do   func(e *env, id int64, a domain.Actor) error
+	}{
+		{"disable", func(e *env, id int64, a domain.Actor) error { return e.users.Disable(ctx, id, a) }},
+		{"move out", func(e *env, id int64, a domain.Actor) error {
+			return e.users.MoveOut(ctx, id, domain.MoveOutInput{}, a)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.mkUser("+380500000720", admin)
+			news := e.mkRole("news", domain.PermFeedPublish)
+			mgr := e.mkUser("+380500000721", holding(e.mkRole("mgr", domain.PermPeopleManage, domain.PermFeedPublish).Key))
+			assigner := e.mkUser("+380500000722", holding(e.mkRole("assigner", domain.PermPeopleManage, domain.PermFeedPublish,
+				domain.PermRolesAssign).Key))
+			editor := e.mkResident("+380500000723", e.apt(e.house, 1), holding(news.Key))
+			plain := e.mkResident("+380500000724", e.apt(e.house, 2))
+
+			if err := tc.do(e, editor.ID, actor(mgr)); !errors.Is(err, domain.ErrForbidden) {
+				t.Errorf("without roles.assign = %v", err)
+			}
+			if got := e.get(editor.ID); got.Status != domain.StatusActive || !e.holds(editor.ID, news.Key) || !got.Resident() {
+				t.Errorf("changed anyway: %+v", got)
+			}
+			if err := tc.do(e, editor.ID, actor(assigner)); err != nil {
+				t.Errorf("with roles.assign = %v", err)
+			}
+			if got := e.get(editor.ID); got.Status != domain.StatusDisabled || e.holds(editor.ID, news.Key) {
+				t.Errorf("after = %+v", got)
+			}
+			if err := tc.do(e, plain.ID, actor(mgr)); err != nil {
+				t.Errorf("a person without a role = %v", err)
+			}
+		})
+	}
 }

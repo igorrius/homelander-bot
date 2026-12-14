@@ -166,7 +166,11 @@ func TestSetCommandsGroupMenuWhenDefault(t *testing.T) {
 	if g := r.api.commands["groups/"]; len(g) != 1 || g[0].Command != "rules" {
 		t.Fatalf("group menu = %+v", r.api.commands)
 	}
-	priv := r.api.commands["private/uk"]
+	u := domain.User{ID: 1, Status: domain.StatusActive}
+	if err := r.bot.SetChatMenu(ctx, "42", u); err != nil {
+		t.Fatal(err)
+	}
+	priv := r.api.commands["chat:42/"]
 	if len(priv) != 3 || priv[2].Command != "rules" {
 		t.Fatalf("private menu = %+v", priv)
 	}
@@ -174,7 +178,10 @@ func TestSetCommandsGroupMenuWhenDefault(t *testing.T) {
 	if err := r.bot.SetCommands(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.api.commands["private/uk"]) != 2 || !strings.Contains(strings.Join(r.api.deleted2, ","), "groups/") {
+	if err := r.bot.SetChatMenu(ctx, "42", u); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.api.commands["chat:42/"]) != 2 || !strings.Contains(strings.Join(r.api.deleted2, ","), "groups/") {
 		t.Fatalf("after removing the default: %+v deleted %v", r.api.commands, r.api.deleted2)
 	}
 }

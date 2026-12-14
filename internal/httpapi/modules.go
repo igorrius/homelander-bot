@@ -95,6 +95,11 @@ func (h handlerCtx) setModule(w http.ResponseWriter, r *http.Request) {
 // myModules lists the modules that are on with their cabinet navigation:
 // the cabinet builds its menu from it.
 func (h handlerCtx) myModules(w http.ResponseWriter, r *http.Request) {
+	// A person who is neither a resident nor a role holder has no cabinet to build a menu for.
+	if u, ok := CurrentUser(r); !ok || !domain.SeesCabinet(u) {
+		WriteJSON(w, http.StatusOK, []struct{}{})
+		return
+	}
 	list, err := h.api.Modules.List(r.Context())
 	if err != nil {
 		h.fail(w, err)

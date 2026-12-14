@@ -177,23 +177,33 @@ func (s *LabelService) Delete(ctx context.Context, id int64, a Actor) error {
 		if l.Managed() {
 			return ErrManagedLabel
 		}
-		n, err := s.R.Notifications.Get(ctx)
-		if err != nil {
-			return err
-		}
-		if n.withoutLabel(id) {
-			if err := s.R.Notifications.Save(ctx, n); err != nil {
-				return err
-			}
-			if err := s.audit(ctx, a, ActNotificationsSaved, NotificationsTarget, map[string]any{"routes": n.All()}); err != nil {
-				return err
-			}
-		}
-		if err := s.R.Labels.Delete(ctx, id); err != nil {
-			return err
-		}
-		return s.audit(ctx, a, ActLabelDeleted, LabelAuditTarget(id), map[string]any{"name": l.Name})
+		return removeLabel(ctx, s.R, s.Now, l, a)
 	})
+}
+
+// removeLabel deletes l (checked by the caller) and takes it out of the notice routes that name it, with their
+// audit entries. Run it in a transaction.
+func removeLabel(ctx context.Context, r Repos, now Clock, l Label, a Actor) error {
+	audit := func(action, target string, d map[string]any) error {
+		return r.Audit.Add(ctx, AuditEntry{At: now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action,
+			Target: target, Details: a.AuditDetails(d), IP: a.IP})
+	}
+	n, err := r.Notifications.Get(ctx)
+	if err != nil {
+		return err
+	}
+	if n.withoutLabel(l.ID) {
+		if err := r.Notifications.Save(ctx, n); err != nil {
+			return err
+		}
+		if err := audit(ActNotificationsSaved, NotificationsTarget, map[string]any{"routes": n.All()}); err != nil {
+			return err
+		}
+	}
+	if err := r.Labels.Delete(ctx, l.ID); err != nil {
+		return err
+	}
+	return audit(ActLabelDeleted, LabelAuditTarget(l.ID), map[string]any{"name": l.Name})
 }
 
 func (s *LabelService) targetExists(ctx context.Context, t LabelTarget) error {
@@ -249,6 +259,9 @@ func (s *LabelService) SetLabels(ctx context.Context, t LabelTarget, labelIDs []
 		}
 		slices.Sort(want)
 		want = slices.Compact(want)
+		if err := s.mayLabel(ctx, a, t, had, want); err != nil {
+			return err
+		}
 		if err := s.R.Labels.SetLabelsOf(ctx, t, want); err != nil {
 			return err
 		}
@@ -280,8 +293,70 @@ func (s *LabelService) SetLabels(ctx context.Context, t LabelTarget, labelIDs []
 				}
 			}
 		}
+		// The /services menu depends on a person's access labels.
+		if t.Type == TargetUser {
+			return queueMenus(ctx, s.R, t.ID)
+		}
 		return nil
 	})
+}
+
+// mayLabel refuses an actor who would use labels to get round the permissions (D3). On a chat, a forum topic or a
+// person: giving or taking the label backups go to needs backups.manage, and a label a notice route uses
+// notifications.manage. On a person only: nobody but an Administrator changes their own labels, and a person with
+// rights the actor lacks is not labelled at all (coversTarget). had and want are the target's labels before and
+// after. The system itself (no user) may.
+func (s *LabelService) mayLabel(ctx context.Context, a Actor, t LabelTarget, had, want []int64) error {
+	if a.UserID == nil {
+		return nil
+	}
+	by, err := actingUser(ctx, s.R, a)
+	if err != nil {
+		return err
+	}
+	if t.Type == TargetUser {
+		if *a.UserID == t.ID && !by.IsAdministrator() {
+			return ErrForbidden
+		}
+		target, err := s.R.Users.Get(ctx, t.ID)
+		if err != nil {
+			return err
+		}
+		if err := coversTarget(by, target); err != nil {
+			return err
+		}
+	}
+	var changed []int64
+	for _, id := range want {
+		if !slices.Contains(had, id) {
+			changed = append(changed, id)
+		}
+	}
+	for _, id := range had {
+		if !slices.Contains(want, id) {
+			changed = append(changed, id)
+		}
+	}
+	if len(changed) == 0 {
+		return nil
+	}
+	backups, err := s.R.Backups.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	notices, err := s.R.Notifications.Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, id := range changed {
+		if id == backups.TelegramLabelID && !by.Can(PermBackupsManage) {
+			return ErrForbidden
+		}
+		if len(notices.UsingLabel(id)) > 0 && !by.Can(PermNotificationsManage) {
+			return ErrForbidden
+		}
+	}
+	return nil
 }
 
 // Notifications returns where the core's own notices go.

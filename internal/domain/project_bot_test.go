@@ -192,7 +192,7 @@ func TestProjectBotList(t *testing.T) {
 	// The module off: the bot's help.
 	_, err = b.modules.SetEnabled(ctx, domain.ProjectsCode, false, act(b.admin))
 	b.must(err)
-	if ok, err := b.svc.OnCommand(ctx, "telegram", "9021", "9021"); ok || err != nil || b.svc.InMenu(ctx) {
+	if ok, err := b.svc.OnCommand(ctx, "telegram", "9021", "9021"); ok || err != nil || b.svc.InMenuFor(ctx, b.admin) {
 		t.Errorf("off = %v %v", ok, err)
 	}
 }

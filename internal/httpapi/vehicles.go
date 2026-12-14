@@ -127,10 +127,12 @@ type vehiclePageDTO struct {
 	Total int               `json:"total"`
 }
 
-// listVehicles: ?q= (plate or owner's name), ?userId=, ?limit=, ?offset=.
+// listVehicles: ?q= (plate or owner's name; their phone too for a viewer with people.contacts), ?userId=, ?limit=,
+// ?offset=.
 func (h handlerCtx) listVehicles(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	f := domain.VehicleQuery{Q: q.Get("q")}
+	viewer, _ := CurrentUser(r)
+	f := domain.VehicleQuery{Q: q.Get("q"), NoContacts: !viewer.Can(domain.PermPeopleContacts)}
 	bad := validationFields{}
 	for key, dst := range map[string]*int{"limit": &f.Limit, "offset": &f.Offset} {
 		if raw := q.Get(key); raw != "" {

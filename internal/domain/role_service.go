@@ -20,7 +20,7 @@ const (
 //   - the last active Administrator keeps the role (ErrLastAdmin), and so does the first one (ErrFirstAdmin).
 //
 // The system itself (an actor without a user) may do anything but the last two; a module acting by itself never.
-// It edits no role: Administrator, the system role, is never changed here.
+// The role editor (role_editor.go) makes, changes and deletes roles; Administrator, the system role, is never changed.
 type RoleService struct {
 	R      Repos
 	Now    Clock
@@ -107,6 +107,9 @@ func (s *RoleService) assign(ctx context.Context, u User, role Role, a Actor) er
 	if err := s.R.Roles.Assign(ctx, u.ID, role.ID, a.UserID); err != nil {
 		return err
 	}
+	if err := queueMenus(ctx, s.R, u.ID); err != nil {
+		return err
+	}
 	if err := s.audit(ctx, a, ActRoleAssigned, u.ID, map[string]any{"role": role.Key}); err != nil {
 		return err
 	}
@@ -172,6 +175,9 @@ const StripLegacyDisabled = "legacy_disabled"
 // u's agents and, when alert is set, alerts the administrators. details adds to the audit entry.
 func (s *RoleService) unassign(ctx context.Context, u User, role Role, a Actor, details map[string]any, alert bool) error {
 	if err := s.R.Roles.Unassign(ctx, u.ID, role.ID); err != nil {
+		return err
+	}
+	if err := queueMenus(ctx, s.R, u.ID); err != nil {
 		return err
 	}
 	d := map[string]any{"role": role.Key}

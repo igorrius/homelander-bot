@@ -95,6 +95,40 @@ async function openNewPoll(page) {
   await page.waitForTimeout(300)
 }
 
+/** Makes the sample "Manager" role (once per demo) and returns its id. */
+async function ensureManager(page, lang) {
+  return page.evaluate(async (l) => {
+    const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'homelander' }
+    const roles = await (await fetch('/api/v1/admin/roles', { headers })).json()
+    const name = l === 'uk' ? 'Менеджер' : 'Manager'
+    const have = roles.find((r) => r.name === name)
+    if (have) return have.id
+    const body = { name, description: l === 'uk' ? 'Новини, опитування та звернення мешканців' : 'News, polls and residents\' requests',
+      permissions: ['people.view', 'applications.review', 'feed.publish', 'polls.manage', 'questionnaires.manage', 'penalties.manage', 'reports.view'] }
+    const made = await (await fetch('/api/v1/admin/roles', { method: 'POST', headers, body: JSON.stringify(body) })).json()
+    return made.id
+  }, lang)
+}
+
+/** Opens the sample role in the role editor. */
+async function openRoleEditor(page, lang) {
+  const id = await ensureManager(page, lang)
+  await page.goto(new URL(`/admin/roles/${id}`, page.url()).href, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(600)
+}
+
+/** Opens the "Invite a person" dialog with the sample role ticked. */
+async function openInvite(page, lang) {
+  await ensureManager(page, lang)
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: /Запросити людину|Invite a person/ }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.waitFor()
+  await dialog.getByRole('textbox').first().fill(lang === 'uk' ? 'Олена' : 'Elena')
+  await dialog.getByRole('checkbox', { name: /Менеджер|Manager/ }).check()
+  await page.waitForTimeout(500)
+}
+
 // who: guest, admin or resident. full: the whole page, not just the first screen. act: what to do
 // on the page before the picture (open a popover, type a search).
 const only = process.env.ONLY?.split(',')
@@ -104,6 +138,8 @@ const allShots = [
   // The side menu on a phone, unfolded from the header's button.
   { name: 'admin-menu-phone', path: '/admin', who: 'admin', size: phone, act: openPhoneMenu },
   { name: 'admin-users', path: '/admin/users', who: 'admin', size: desktop },
+  { name: 'admin-roles', path: '/admin/roles', who: 'admin', size: desktop, full: true, act: openRoleEditor },
+  { name: 'admin-invite', path: '/admin/users', who: 'admin', size: desktop, act: openInvite },
   { name: 'admin-chats', path: '/admin/chats', who: 'admin', size: desktop },
   { name: 'admin-feed', path: '/admin/modules/feed', who: 'admin', size: desktop },
   { name: 'admin-penalties', path: '/admin/modules/penalties', who: 'admin', size: desktop },

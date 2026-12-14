@@ -38,7 +38,7 @@ type leakFixtures struct {
 // seedLeaks fills every area of the routes env with the leaky person: the user list and card (channels, audit),
 // an application, a join request, the resident list, labels, data, chats added by them, a property owner and a
 // power of attorney, a car with a call that escalated, a penalty with an appeal, a project team and contribution,
-// a poll ballot and a questionnaire response with a phone answer.
+// a poll ballot and a questionnaire response with a phone answer, an invitation naming a phone.
 func seedLeaks(t *testing.T, e *apiEnv) leakFixtures {
 	t.Helper()
 	must := func(err error) {
@@ -195,6 +195,12 @@ func seedLeaks(t *testing.T, e *apiEnv) leakFixtures {
 	must(e.r.Questionnaires.SaveResponse(ctx, &domain.QResponse{QuestionnaireID: q.ID, Unit: domain.PollUnit{UserID: f.person.ID},
 		Answers: map[string]domain.QAnswer{"q1": {Text: leakyPhone}}, State: domain.QRSubmitted, By: &f.person.ID, Via: "cabinet",
 		CreatedAt: e.now, UpdatedAt: e.now, SubmittedAt: &now}))
+
+	// Invitations: one names the applicant's phone, the number that alone may accept it.
+	if _, _, err := e.api.Invitations.Create(ctx, domain.NewInvitation{FirstName: "Invited", Phone: leakyPhone2,
+		Premises: []domain.InvitationPremise{{PremiseID: e.apt(e.house, 6), StatusID: e.owner.ID}}}, act); err != nil {
+		t.Fatal(err)
+	}
 
 	// A mute lifted by hand in Telegram by the person (as a chat admin): PenaltyService.MemberChanged audits their
 	// messenger id as by_external_id. Last, so the entry is on the audit log's first page.
@@ -354,8 +360,8 @@ func TestNoPhoneLeaksWithoutContacts(t *testing.T) {
 		}
 	}
 
-	if len(leakyRoutes) != 28 {
-		t.Errorf("leaky routes = %d, want 28", len(leakyRoutes))
+	if len(leakyRoutes) != 29 {
+		t.Errorf("leaky routes = %d, want 29", len(leakyRoutes))
 	}
 
 	// The Administrator sees the person's card unchanged.
@@ -375,6 +381,7 @@ var leakyRoutes = []string{
 	"GET /api/v1/admin/chats",
 	"GET /api/v1/admin/chats/join-requests",
 	"GET /api/v1/admin/data",
+	"GET /api/v1/admin/invitations",
 	"GET /api/v1/admin/labels",
 	"GET /api/v1/admin/penalties",
 	"GET /api/v1/admin/penalties/appeals",

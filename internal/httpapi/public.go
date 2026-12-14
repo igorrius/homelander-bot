@@ -49,6 +49,8 @@ type API struct {
 	ReportCards *domain.ReportCards
 	// Invites posts the invitation to join to chats; nil answers try_later.
 	Invites *domain.InviteService
+	// Invitations are the invitations of people who aren't residents (roles and access, spec §6); nil serves none.
+	Invitations *domain.InvitationService
 	// MiniApp checks the launch data of the registration form opened as a
 	// Telegram Mini App and names the account that opened it; nil refuses it.
 	MiniApp func(initData string) (domain.MessengerAccount, error)

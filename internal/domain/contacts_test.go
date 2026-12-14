@@ -252,3 +252,28 @@ func TestBotStaffNoticeMasked(t *testing.T) {
 		}
 	})
 }
+
+func TestMaskPhonesInText(t *testing.T) {
+	staff, trusted := viewerWith(domain.PermModulesManage), viewerWith(domain.PermPeopleContacts)
+	const text = "Call +1 555 010 1234 now"
+	masked := "Call " + domain.MaskPhone("+15550101234") + " now"
+	for _, tc := range []struct {
+		name   string
+		viewer *domain.User
+		in     string
+		want   string
+	}{
+		{"without contacts", &staff, text, masked},
+		{"with contacts", &trusted, text, text},
+		{"a chat or topic", nil, text, masked},
+		{"no phone", &staff, "Flat 12, 3 cars", "Flat 12, 3 cars"},
+		{"grouped", &staff, "Owner: +1 (555) 010-1234.", "Owner: " + domain.MaskPhone("+15550101234") + "."},
+		{"two", &staff, "+15550101234, +15550109876", domain.MaskPhone("+15550101234") + ", " + domain.MaskPhone("+15550109876")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := domain.MaskPhonesInText(tc.viewer, tc.in); got != tc.want {
+				t.Errorf("MaskPhonesInText(%q) = %q; want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}

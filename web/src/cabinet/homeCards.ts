@@ -14,6 +14,10 @@ import { VehicleCallsCard } from '../pages/cabinet/VehicleCallsCard'
 export interface HomeCard {
   key: string
   Component: ComponentType
+  /** Shown only while this module is in the person's module list (GET /modules). */
+  module?: string
+  /** Shown only to a resident: a role holder without residency sees the cabinet read-only (no voting, no own home). */
+  needs?: 'resident'
 }
 
 /**
@@ -23,14 +27,25 @@ export interface HomeCard {
 export const cabinetHomeCards: readonly HomeCard[] = [
   { key: 'consent', Component: ConsentReminderCard },
   // A call to the person's car is urgent: it goes above everything else.
-  { key: 'vehicleCalls', Component: VehicleCallsCard },
+  { key: 'vehicleCalls', Component: VehicleCallsCard, module: 'vehicles', needs: 'resident' },
   // What the person may do now (open the gate): above the news.
-  { key: 'actions', Component: ModuleActionsCard },
-  { key: 'feed', Component: FeedCard },
-  { key: 'polls', Component: PollsHomeCard },
-  { key: 'penalties', Component: PenaltiesCard },
-  { key: 'pages', Component: SimplePagesCard },
+  { key: 'actions', Component: ModuleActionsCard, needs: 'resident' },
+  { key: 'feed', Component: FeedCard, module: 'feed' },
+  { key: 'polls', Component: PollsHomeCard, module: 'polls', needs: 'resident' },
+  { key: 'penalties', Component: PenaltiesCard, module: 'penalties', needs: 'resident' },
+  { key: 'pages', Component: SimplePagesCard, module: 'pages' },
   { key: 'install', Component: InstallCard },
-  { key: 'myHome', Component: MyHomeCard },
+  { key: 'myHome', Component: MyHomeCard, needs: 'resident' },
   { key: 'profile', Component: ProfileCard },
 ]
+
+/** What decides which cards a person sees: the codes of their modules (GET /modules) and whether they are a resident (/me). */
+export interface CardInput {
+  modules: readonly string[]
+  resident: boolean
+}
+
+/** The cards this person sees: same checks as the server menu (module on, resident), the rest render nothing. */
+export function visibleCards({ modules, resident }: CardInput): readonly HomeCard[] {
+  return cabinetHomeCards.filter((c) => (!c.module || modules.includes(c.module)) && (c.needs !== 'resident' || resident))
+}

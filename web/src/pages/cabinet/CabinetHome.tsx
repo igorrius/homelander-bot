@@ -1,14 +1,18 @@
 import { Stack, Text, Title } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { useTranslation } from 'react-i18next'
+import { useMyModules } from '../../api/modules'
 import { useMe } from '../../api/public'
-import { cabinetHomeCards } from '../../cabinet/homeCards'
+import { visibleCards } from '../../cabinet/homeCards'
 import { InstallReminder } from './InstallCard'
 
 /** The cabinet's index page: a greeting, then the registered home cards in order. */
 export function CabinetHome() {
   const { t } = useTranslation()
-  const name = useMe().data?.firstName.trim()
+  const me = useMe().data
+  const name = me?.firstName.trim()
+  const modules = useMyModules().data?.map((m) => m.code) ?? []
+  const cards = visibleCards({ modules, resident: !!me?.resident })
   // Wide screens have the sidebar entry instead (CabinetLayout).
   const wide = useMediaQuery('(min-width: 48em)', false, { getInitialValueInEffect: false })
   return (
@@ -19,7 +23,7 @@ export function CabinetHome() {
         </Title>
         <Text c="dimmed">{t('cabinet.home.subtitle')}</Text>
       </Stack>
-      {cabinetHomeCards.map(({ key, Component }) => (
+      {cards.map(({ key, Component }) => (
         <Component key={key} />
       ))}
       {!wide && <InstallReminder />}

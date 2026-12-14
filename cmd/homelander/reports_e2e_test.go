@@ -88,13 +88,13 @@ func TestReportCardsEndToEnd(t *testing.T) {
 	_ = json.Unmarshal(do(t, "GET", base+"/api/v1/admin/statuses", "", cookie, 200), &statuses)
 	owner := statuses[0].ID
 	resident := gotgbot.User{Id: 1001, FirstName: "Olena", LanguageCode: "uk"}
-	var card struct {
-		User struct{ ID int64 } `json:"user"`
+	// Invited with flat 5 and activated without Telegram, then linked in the bot.
+	var created struct {
+		Invitation struct{ ID int64 } `json:"invitation"`
 	}
-	_ = json.Unmarshal(do(t, "POST", base+"/api/v1/admin/users", `{"phone":"+380500000101","firstName":"Olena","lastName":"K"}`,
-		cookie, 201), &card)
-	do(t, "POST", fmt.Sprintf("%s/api/v1/admin/users/%d/residencies", base, card.User.ID), fmt.Sprintf(`{"premiseId":%d,"statusId":%d}`, flat5, owner),
-		cookie, 201)
+	_ = json.Unmarshal(do(t, "POST", base+"/api/v1/admin/invitations", fmt.Sprintf(`{"phone":"+380500000101","firstName":"Olena","lastName":"K","premises":[{"premiseId":%d,"statusId":%d}]}`,
+		flat5, owner), cookie, 201), &created)
+	do(t, "POST", fmt.Sprintf("%s/api/v1/admin/invitations/%d/activate", base, created.Invitation.ID), "", cookie, 200)
 	tg.push(&gotgbot.Message{MessageId: 10, Chat: gotgbot.Chat{Id: resident.Id, Type: "private"}, From: &resident,
 		Contact: &gotgbot.Contact{PhoneNumber: "380500000101", UserId: resident.Id, FirstName: "Olena"}})
 	tg.waitForChat(t, resident.Id, regexp.MustCompile(`.`))

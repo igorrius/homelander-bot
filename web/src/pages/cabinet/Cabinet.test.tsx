@@ -52,10 +52,17 @@ describe('Cabinet', () => {
   })
 
   it('explains an empty home to a user without apartments', async () => {
-    mockApi({ ...publicRoutes, 'GET /me': { body: admin }, 'GET /me/home': { body: { homes: [], telegramLinked: false } } })
+    mockApi({ ...publicRoutes, 'GET /me': { body: { ...admin, resident: true } }, 'GET /me/home': { body: { homes: [], telegramLinked: false } } })
     renderApp('/my')
     expect(await screen.findByText(uk.cabinet.myHome.empty)).toBeInTheDocument()
     expect(screen.getByText(uk.cabinet.profile.notLinked)).toBeInTheDocument()
+  })
+
+  it('shows a role holder without residency no home card, only the profile', async () => {
+    mockApi({ ...publicRoutes, 'GET /me': { body: admin }, 'GET /me/home': { body: { homes: [], telegramLinked: false } } })
+    renderApp('/my')
+    expect(await screen.findByText(uk.cabinet.profile.notLinked)).toBeInTheDocument()
+    expect(screen.queryByText(uk.cabinet.myHome.empty)).not.toBeInTheDocument()
   })
 
   it('shows the entrance of a home in a house with entrances', async () => {

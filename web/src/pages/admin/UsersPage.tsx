@@ -6,12 +6,14 @@ import { CountBadge } from '../../components/CountBadge'
 import { EmptyState } from '../../components/EmptyState'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { useHouses, useRoles, useSummary, useUsers, type UserQuery } from '../../api/admin'
+import { useHouses, useSummary, useUsers, type UserQuery } from '../../api/admin'
+import { useRoles } from '../../api/roles'
 import { userStatuses, type UserStatus } from '../../api/types'
 import { errorText } from '../../lib/errors'
 import { fullName } from '../../lib/format'
 import { adminRoleKey, holdsRole, roleName, useCan } from '../../lib/permissions'
-import { AddUserModal } from './AddUserModal'
+import { InvitationsList } from './InvitationsList'
+import { InviteModal } from './InviteModal'
 import { StatusBadge } from './StatusBadge'
 import { PageHeader } from '../../components/PageHeader'
 import { premisePlace } from '../../lib/premises'
@@ -24,10 +26,12 @@ export function UsersPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState(params.get('q') ?? '')
-  const [adding, { open, close }] = useDisclosure(false)
+  const [inviting, { open, close }] = useDisclosure(false)
   const houses = useHouses(true)
   const roles = useRoles()
-  const mayAdd = useCan('people.manage')
+  // Inviting a person and the invitations are people.manage.
+  const mayInvite = useCan('people.manage')
+  const invitations = mayInvite && params.get('tab') === 'invitations'
 
   const q: UserQuery = {
     q: params.get('q') || undefined,
@@ -38,7 +42,7 @@ export function UsersPage() {
     page: numParam(params.get('page')) ?? 1,
     pageSize,
   }
-  const users = useUsers(q)
+  const users = useUsers(q, !invitations)
   const summary = useSummary()
   const sd = summary.data
   const counts: Partial<Record<UserStatus, number>> = sd
@@ -53,6 +57,21 @@ export function UsersPage() {
         if (value) next.set(key, value)
         else next.delete(key)
         if (key !== 'page') next.set('page', '1')
+        return next
+      },
+      { replace: true },
+    )
+  }
+  /** Shows a status tab of the people (back to page 1) or the invitations. */
+  const showTab = (v: string | null) => {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('status')
+        next.delete('tab')
+        if (v === 'invitations') next.set('tab', v)
+        else if (v && v !== 'all') next.set('status', v)
+        next.set('page', '1')
         return next
       },
       { replace: true },
@@ -76,8 +95,8 @@ export function UsersPage() {
   return (
     <Stack>
       <PageHeader icon={IconUsers} title={t('admin.users.title')}
-        actions={mayAdd && <Button leftSection={<IconUserPlus size={16} />} onClick={open}>{t('admin.users.add')}</Button>} />
-      <Tabs variant="pills" value={q.status ?? 'all'} onChange={(v) => setParam('status', v && v !== 'all' ? v : null)}>
+        actions={mayInvite && <Button leftSection={<IconUserPlus size={16} />} onClick={open}>{t('admin.users.invite')}</Button>} />
+      <Tabs variant="pills" value={invitations ? 'invitations' : (q.status ?? 'all')} onChange={showTab}>
         <Tabs.List>
           <Tabs.Tab value="all">{t('admin.users.tabs.all')}</Tabs.Tab>
           {userStatuses.map((s) => (
@@ -85,89 +104,96 @@ export function UsersPage() {
               {t(`userStatus.${s}`)}
             </Tabs.Tab>
           ))}
+          {mayInvite && <Tabs.Tab value="invitations">{t('admin.users.tabs.invitations')}</Tabs.Tab>}
         </Tabs.List>
       </Tabs>
-      <Group align="flex-end">
-        <TextInput label={t('admin.users.search')} placeholder={t('admin.users.searchHint')} value={search}
-          onChange={(e) => {
-            setSearch(e.currentTarget.value)
-            searchLater(e.currentTarget.value)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && search) clearSearch()
-          }}
-          rightSection={search ? <CloseButton size="sm" aria-label={t('admin.users.clearSearch')} onClick={clearSearch} /> : undefined}
-          w={260} />
-        <Select label={t('admin.users.house')} placeholder={t('common.any')} clearable value={params.get('houseId')}
-          data={(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name }))} onChange={(v) => setParam('houseId', v)} w={180} />
-        <Select label={t('admin.users.role')} placeholder={t('common.any')} clearable value={params.get('role')}
-          data={(roles.data ?? []).map((r) => ({ value: r.key, label: roleName(t, r) }))}
-          onChange={(v) => setParam('role', v)} w={160} />
-        <Select label={t('admin.users.resident')} placeholder={t('common.any')} clearable value={params.get('resident')}
-          data={yesNo} onChange={(v) => setParam('resident', v)} w={130} />
-      </Group>
-      {users.isPending ? (
-        <Loader />
-      ) : users.isError ? (
-        <Alert color="red">{errorText(t, users.error)}</Alert>
-      ) : users.data.items.length === 0 ? (
-        <Card>
-          <EmptyState icon={IconUserSearch} title={t('admin.users.empty')} />
-        </Card>
+      {invitations ? (
+        <InvitationsList />
       ) : (
-        <Card p={0}>
-        <Table.ScrollContainer minWidth={720}>
-          <Table striped>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('admin.users.name')}</Table.Th>
-                <Table.Th>{t('admin.users.phone')}</Table.Th>
-                <Table.Th>{t('admin.users.status')}</Table.Th>
-                <Table.Th>{t('admin.users.flags')}</Table.Th>
-                <Table.Th>{t('admin.users.telegram')}</Table.Th>
-                <Table.Th>{t('admin.users.apartments')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {users.data.items.map((u) => (
-                <Table.Tr key={u.id}>
-                  <Table.Td>
-                    <Anchor component={Link} to={`/admin/users/${u.id}`}>
-                      {fullName(u)}
-                    </Anchor>
-                  </Table.Td>
-                  <Table.Td>{u.phone}</Table.Td>
-                  <Table.Td>
-                    <StatusBadge status={u.status} />
-                  </Table.Td>
-                  <Table.Td>
-                    <Group gap={4}>
-                      {u.resident && <Badge variant="light">{t('admin.user.resident')}</Badge>}
-                      {u.roles.map((r) => (
-                        <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'}>{roleName(t, r)}</Badge>
-                      ))}
-                      {holdsRole(u, adminRoleKey) && u.isMcp && u.status === 'active' && <Badge variant="light" color="teal">{t('admin.user.isMcp')}</Badge>}
-                    </Group>
-                  </Table.Td>
-                  <Table.Td>
-                    {u.hasTelegram && (
-                      <Tooltip label={t('admin.users.linked')} withArrow>
-                        <IconBrandTelegram size={18} stroke={1.6} role="img" aria-label={t('admin.users.linked')} color="var(--mantine-color-blue-6)" />
-                      </Tooltip>
-                    )}
-                  </Table.Td>
-                  <Table.Td>{u.residencies.map((r) => premisePlace(t, r)).join('; ')}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-        </Card>
+        <>
+          <Group align="flex-end">
+            <TextInput label={t('admin.users.search')} placeholder={t('admin.users.searchHint')} value={search}
+              onChange={(e) => {
+                setSearch(e.currentTarget.value)
+                searchLater(e.currentTarget.value)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && search) clearSearch()
+              }}
+              rightSection={search ? <CloseButton size="sm" aria-label={t('admin.users.clearSearch')} onClick={clearSearch} /> : undefined}
+              w={260} />
+            <Select label={t('admin.users.house')} placeholder={t('common.any')} clearable value={params.get('houseId')}
+              data={(houses.data ?? []).map((h) => ({ value: String(h.id), label: h.name }))} onChange={(v) => setParam('houseId', v)} w={180} />
+            <Select label={t('admin.users.role')} placeholder={t('common.any')} clearable value={params.get('role')}
+              data={(roles.data ?? []).map((r) => ({ value: r.key, label: roleName(t, r) }))}
+              onChange={(v) => setParam('role', v)} w={160} />
+            <Select label={t('admin.users.resident')} placeholder={t('common.any')} clearable value={params.get('resident')}
+              data={yesNo} onChange={(v) => setParam('resident', v)} w={130} />
+          </Group>
+          {users.isPending ? (
+            <Loader />
+          ) : users.isError ? (
+            <Alert color="red">{errorText(t, users.error)}</Alert>
+          ) : users.data.items.length === 0 ? (
+            <Card>
+              <EmptyState icon={IconUserSearch} title={t('admin.users.empty')} />
+            </Card>
+          ) : (
+            <Card p={0}>
+            <Table.ScrollContainer minWidth={720}>
+              <Table striped>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t('admin.users.name')}</Table.Th>
+                    <Table.Th>{t('admin.users.phone')}</Table.Th>
+                    <Table.Th>{t('admin.users.status')}</Table.Th>
+                    <Table.Th>{t('admin.users.flags')}</Table.Th>
+                    <Table.Th>{t('admin.users.telegram')}</Table.Th>
+                    <Table.Th>{t('admin.users.apartments')}</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {users.data.items.map((u) => (
+                    <Table.Tr key={u.id}>
+                      <Table.Td>
+                        <Anchor component={Link} to={`/admin/users/${u.id}`}>
+                          {fullName(u)}
+                        </Anchor>
+                      </Table.Td>
+                      <Table.Td>{u.phone}</Table.Td>
+                      <Table.Td>
+                        <StatusBadge status={u.status} />
+                      </Table.Td>
+                      <Table.Td>
+                        <Group gap={4}>
+                          {u.resident && <Badge variant="light">{t('admin.user.resident')}</Badge>}
+                          {u.roles.map((r) => (
+                            <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'}>{roleName(t, r)}</Badge>
+                          ))}
+                          {holdsRole(u, adminRoleKey) && u.isMcp && u.status === 'active' && <Badge variant="light" color="teal">{t('admin.user.isMcp')}</Badge>}
+                        </Group>
+                      </Table.Td>
+                      <Table.Td>
+                        {u.hasTelegram && (
+                          <Tooltip label={t('admin.users.linked')} withArrow>
+                            <IconBrandTelegram size={18} stroke={1.6} role="img" aria-label={t('admin.users.linked')} color="var(--mantine-color-blue-6)" />
+                          </Tooltip>
+                        )}
+                      </Table.Td>
+                      <Table.Td>{u.residencies.map((r) => premisePlace(t, r)).join('; ')}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
+            </Card>
+          )}
+          {total > pageSize && (
+            <Pagination total={Math.ceil(total / pageSize)} value={q.page} onChange={(p) => setParam('page', String(p))} />
+          )}
+        </>
       )}
-      {total > pageSize && (
-        <Pagination total={Math.ceil(total / pageSize)} value={q.page} onChange={(p) => setParam('page', String(p))} />
-      )}
-      <AddUserModal opened={adding} onClose={close} />
+      <InviteModal opened={inviting} onClose={close} />
     </Stack>
   )
 }

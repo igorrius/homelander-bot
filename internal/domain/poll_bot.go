@@ -556,8 +556,12 @@ func (s *PollService) OnCommand(ctx context.Context, messenger, fromExternalID, 
 	return err == nil, err
 }
 
-// InMenu says whether /polls is in the bot's menu: while the module is on.
-func (s *PollService) InMenu(ctx context.Context) bool {
+// InMenuFor says whether /polls is in the person's menu: while the module is on, for a resident (it lists
+// the polls the person can vote in).
+func (s *PollService) InMenuFor(ctx context.Context, u User) bool {
+	if !u.Resident() {
+		return false
+	}
 	on, err := s.Modules.Enabled(ctx, PollsCode)
 	return err == nil && on
 }

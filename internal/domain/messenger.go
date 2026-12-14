@@ -93,10 +93,11 @@ type TextHandler interface {
 }
 
 // CommandHandler answers a private command; false means not taken (the bot
-// answers with its help). InMenu says whether the command is in the menu now.
+// answers with its help). InMenuFor says whether the command is in the person's
+// own menu now: the same checks as the command's, which still runs them on use.
 type CommandHandler interface {
 	OnCommand(ctx context.Context, messenger, fromExternalID, chatID string) (bool, error)
-	InMenu(ctx context.Context) bool
+	InMenuFor(ctx context.Context, u User) bool
 }
 
 // SentMessage is what a messenger posted.

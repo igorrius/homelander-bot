@@ -1,0 +1,345 @@
+package domain
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base32"
+	"errors"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// The role editor (roles and access, spec §4, §8.1): administrators make, change and delete roles. The rules:
+//   - the editor is a person holding roles.manage; a module or service acting by itself never edits roles;
+//   - no escalation: the editor holds every permission the role has before and after the change;
+//   - a role holds only catalog keys: never PermAll, PermStaff or an unknown key, even when an Administrator asks;
+//   - Administrator, the system role, is never edited or deleted, and nobody deletes a role they hold;
+//   - adding a risk-flagged permission alerts the administrators (riskPermissionAdded); every change is audited.
+
+// Audit actions of the role editor. Details: {"role": key, "name": name} and, on create and update, "permissions".
+const (
+	ActRoleCreated = "role.created"
+	ActRoleUpdated = "role.updated"
+	ActRoleDeleted = "role.deleted"
+)
+
+// StripRoleDeleted is the reason of each role.unassigned entry a role's deletion writes for its holders, and of each
+// invitation.revoked entry for the open invitations that named the role.
+const StripRoleDeleted = "role_deleted"
+
+// Limits of a role's texts, in characters.
+const (
+	MaxRoleName        = 64
+	MaxRoleDescription = 500
+)
+
+// RoleTarget is the audit target of a role.
+func RoleTarget(id int64) string { return "role:" + strconv.FormatInt(id, 10) }
+
+// RoleInput is what the editor sends for a role: its name, description and granted permissions.
+type RoleInput struct {
+	Name, Description string
+	Permissions       []Permission
+}
+
+// RoleView is a role as the editor lists it: with how many active people hold it and the label the system keeps
+// for it (nil until SyncRoleLabels made one).
+type RoleView struct {
+	Role
+	Holders int
+	LabelID *int64
+}
+
+// roleKeyEncoding spells a role's random key: lowercase base32 without padding.
+var roleKeyEncoding = base32.NewEncoding("abcdefghijklmnopqrstuvwxyz234567").WithPadding(base32.NoPadding)
+
+// newRoleKey returns a key no role has: "r_" and 5 random bytes (8 characters).
+func (s *RoleService) newRoleKey(ctx context.Context) (string, error) {
+	for range 5 {
+		b := make([]byte, 5)
+		if _, err := rand.Read(b); err != nil {
+			return "", err
+		}
+		key := "r_" + roleKeyEncoding.EncodeToString(b)
+		_, err := s.R.Roles.GetByKey(ctx, key)
+		if errors.Is(err, ErrNotFound) {
+			return key, nil
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	return "", ErrConflict
+}
+
+// editor loads the person behind a, who must hold roles.manage. The system and services edit no role.
+func (s *RoleService) editor(ctx context.Context, a Actor) (User, error) {
+	if a.Service != "" || a.UserID == nil {
+		return User{}, ErrForbidden
+	}
+	by, err := actingUser(ctx, s.R, a)
+	if err != nil {
+		return User{}, err
+	}
+	if !by.Can(PermRolesManage) {
+		return User{}, ErrForbidden
+	}
+	return by, nil
+}
+
+// checkRole cleans the input: names trimmed, permissions deduplicated in catalog order. Every permission must be a
+// catalog key; the sentinels PermAll and PermStaff are refused like an unknown key.
+func checkRole(in RoleInput) (RoleInput, error) {
+	out := RoleInput{Name: strings.TrimSpace(in.Name), Description: strings.TrimSpace(in.Description),
+		Permissions: []Permission{}}
+	v := validation{}
+	switch {
+	case out.Name == "":
+		v.add("name", "required")
+	case utf8.RuneCountInString(out.Name) > MaxRoleName:
+		v.add("name", "too_long")
+	}
+	if utf8.RuneCountInString(out.Description) > MaxRoleDescription {
+		v.add("description", "too_long")
+	}
+	want := PermSet{}
+	for _, p := range in.Permissions {
+		want[p] = true
+	}
+	for _, d := range PermissionCatalog {
+		if want[d.Key] {
+			out.Permissions = append(out.Permissions, d.Key)
+			delete(want, d.Key)
+		}
+	}
+	if len(want) > 0 {
+		v.add("permissions", "invalid")
+	}
+	return out, v.err()
+}
+
+// nameFree refuses a name another role has, in any case (self is the role being renamed, 0 for a new one).
+func (s *RoleService) nameFree(ctx context.Context, name string, self int64) error {
+	roles, err := s.R.Roles.List(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range roles {
+		if r.ID != self && strings.EqualFold(strings.TrimSpace(r.Name), name) {
+			return &ValidationError{Fields: map[string]string{"name": "taken"}}
+		}
+	}
+	return nil
+}
+
+func (s *RoleService) auditRole(ctx context.Context, a Actor, action string, r Role, withPerms bool) error {
+	d := map[string]any{"role": r.Key, "name": r.Name}
+	if withPerms {
+		d["permissions"] = r.Permissions
+	}
+	return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, ActorService: a.Service, Action: action,
+		Target: RoleTarget(r.ID), Details: a.AuditDetails(d), IP: a.IP})
+}
+
+// alertRisk alerts the administrators once when now grants a risk-flagged permission that had does not.
+func (s *RoleService) alertRisk(ctx context.Context, name string, had, now []Permission, a Actor) error {
+	for _, d := range PermissionCatalog {
+		if d.Risk && slices.Contains(now, d.Key) && !slices.Contains(had, d.Key) {
+			return s.Alerts.Tell(ctx, AlertRiskPermission, name, a)
+		}
+	}
+	return nil
+}
+
+// Views returns every role with its active holders and label, Administrator first, then by name.
+func (s *RoleService) Views(ctx context.Context) ([]RoleView, error) {
+	roles, err := s.R.Roles.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	labels, err := s.R.Labels.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byRole := map[int64]int64{}
+	for _, l := range labels {
+		if l.RoleID != nil {
+			byRole[*l.RoleID] = l.ID
+		}
+	}
+	out := make([]RoleView, 0, len(roles))
+	for _, r := range roles {
+		v := RoleView{Role: r}
+		if v.Holders, err = s.R.Roles.CountHolders(ctx, r.ID, true); err != nil {
+			return nil, err
+		}
+		if id, ok := byRole[r.ID]; ok {
+			v.LabelID = &id
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// Holders returns everyone who holds the role, whatever their status, by name.
+func (s *RoleService) Holders(ctx context.Context, id int64) ([]User, error) {
+	r, err := s.R.Roles.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	us, _, err := s.R.Users.List(ctx, UserFilter{RoleKey: r.Key})
+	if err != nil {
+		return nil, err
+	}
+	if us == nil {
+		us = []User{}
+	}
+	return us, nil
+}
+
+// queueHolders queues the menus of everyone who holds r, whose permissions changed.
+func (s *RoleService) queueHolders(ctx context.Context, r Role) error {
+	holders, _, err := s.R.Users.List(ctx, UserFilter{RoleKey: r.Key})
+	if err != nil {
+		return err
+	}
+	ids := make([]int64, 0, len(holders))
+	for _, u := range holders {
+		ids = append(ids, u.ID)
+	}
+	return queueMenus(ctx, s.R, ids...)
+}
+
+// Create makes a role. Its key is random and never changes.
+func (s *RoleService) Create(ctx context.Context, in RoleInput, a Actor) (Role, error) {
+	var r Role
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		by, err := s.editor(ctx, a)
+		if err != nil {
+			return err
+		}
+		if in, err = checkRole(in); err != nil {
+			return err
+		}
+		if !by.Perms.Covers(EffectivePerms(in.Permissions)) {
+			return ErrForbidden
+		}
+		if err := s.nameFree(ctx, in.Name, 0); err != nil {
+			return err
+		}
+		key, err := s.newRoleKey(ctx)
+		if err != nil {
+			return err
+		}
+		r = Role{Key: key, Name: in.Name, Description: in.Description, Permissions: in.Permissions}
+		if err := s.R.Roles.Create(ctx, &r); err != nil {
+			return err
+		}
+		if err := s.auditRole(ctx, a, ActRoleCreated, r, true); err != nil {
+			return err
+		}
+		if err := s.alertRisk(ctx, r.Name, nil, r.Permissions, a); err != nil {
+			return err
+		}
+		return SyncRoleLabels(ctx, s.R, s.Now, s.locale(ctx), a)
+	})
+	return r, err
+}
+
+// Update changes a role's name, description and permissions. The editor must hold every permission the role has
+// before and after.
+func (s *RoleService) Update(ctx context.Context, id int64, in RoleInput, a Actor) (Role, error) {
+	var r Role
+	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		by, err := s.editor(ctx, a)
+		if err != nil {
+			return err
+		}
+		if r, err = s.R.Roles.Get(ctx, id); err != nil {
+			return err
+		}
+		if r.System {
+			return ErrForbidden
+		}
+		if in, err = checkRole(in); err != nil {
+			return err
+		}
+		if !by.Perms.Covers(EffectivePerms(r.Permissions)) || !by.Perms.Covers(EffectivePerms(in.Permissions)) {
+			return ErrForbidden
+		}
+		if err := s.nameFree(ctx, in.Name, r.ID); err != nil {
+			return err
+		}
+		had := r.Permissions
+		r.Name, r.Description, r.Permissions = in.Name, in.Description, in.Permissions
+		if err := s.R.Roles.Update(ctx, &r); err != nil {
+			return err
+		}
+		if was, now := EffectivePerms(had), EffectivePerms(r.Permissions); !maps.Equal(was, now) {
+			if err := s.queueHolders(ctx, r); err != nil {
+				return err
+			}
+		}
+		if err := s.auditRole(ctx, a, ActRoleUpdated, r, true); err != nil {
+			return err
+		}
+		if err := s.alertRisk(ctx, r.Name, had, r.Permissions, a); err != nil {
+			return err
+		}
+		return SyncRoleLabels(ctx, s.R, s.Now, s.locale(ctx), a)
+	})
+	return r, err
+}
+
+// Delete removes a role: it is taken from every holder (whatever their status, each audited with
+// StripRoleDeleted, their sessions ended), the open invitations naming it are revoked, its label goes, then the
+// role. Nobody deletes a role they hold.
+func (s *RoleService) Delete(ctx context.Context, id int64, a Actor) error {
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		by, err := s.editor(ctx, a)
+		if err != nil {
+			return err
+		}
+		r, err := s.R.Roles.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if r.System || by.holds(r.Key) || !by.Perms.Covers(EffectivePerms(r.Permissions)) {
+			return ErrForbidden
+		}
+		holders, _, err := s.R.Users.List(ctx, UserFilter{RoleKey: r.Key})
+		if err != nil {
+			return err
+		}
+		for _, u := range holders {
+			if err := s.unassign(ctx, u, r, a, map[string]any{"reason": StripRoleDeleted}, true); err != nil {
+				return err
+			}
+			if err := s.R.Sessions.DeleteByUser(ctx, u.ID); err != nil {
+				return err
+			}
+		}
+		// An open invitation naming the role is revoked rather than left to give less than its inviter meant.
+		if err := revokeNamingRole(ctx, s.R, s.Now, r.ID, a, StripRoleDeleted); err != nil {
+			return err
+		}
+		labels, err := s.R.Labels.List(ctx)
+		if err != nil {
+			return err
+		}
+		for _, l := range labels {
+			if l.RoleID != nil && *l.RoleID == r.ID {
+				if err := removeLabel(ctx, s.R, s.Now, l, a); err != nil {
+					return err
+				}
+			}
+		}
+		if err := s.R.Roles.Delete(ctx, r.ID); err != nil {
+			return err
+		}
+		return s.auditRole(ctx, a, ActRoleDeleted, r, true)
+	})
+}

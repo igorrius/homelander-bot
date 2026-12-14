@@ -839,8 +839,8 @@ func (s *PrivacyService) OnCommand(ctx context.Context, messenger, fromExternalI
 	return err == nil, err
 }
 
-// InMenu reports that /privacy is always in the bot's menu.
-func (s *PrivacyService) InMenu(context.Context) bool { return s.Notifier != nil }
+// InMenuFor reports that /privacy is in everyone's menu while the bot can answer it.
+func (s *PrivacyService) InMenuFor(context.Context, User) bool { return s.Notifier != nil }
 
 // askButton shows the consent text of a purpose with "I agree" under the /privacy list.
 func (s *PrivacyService) askButton(ctx context.Context, messenger, fromExternalID, purpose string) (ButtonReply, error) {

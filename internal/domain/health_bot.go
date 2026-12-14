@@ -62,5 +62,5 @@ func (h *HealthBot) OnCommand(ctx context.Context, messenger, fromExternalID, _ 
 	return err == nil, err
 }
 
-// InMenu keeps /metrics out of the bot's menu, which every resident sees.
-func (h *HealthBot) InMenu(context.Context) bool { return false }
+// InMenuFor puts /metrics in the menu of the holders of audit.view, who may use it.
+func (h *HealthBot) InMenuFor(_ context.Context, u User) bool { return u.Can(PermAuditView) }

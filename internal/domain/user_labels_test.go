@@ -184,3 +184,70 @@ func TestTestLabelUserOnly(t *testing.T) {
 		t.Fatalf("TestLabel = %v, %v", ids, err)
 	}
 }
+
+// TestUserLabelsGuard (D3): labels on people are no way around the permissions. Nobody but an Administrator changes
+// their own labels; the label backups go to needs backups.manage, a label a notice route uses needs
+// notifications.manage, and a person the actor's rights don't cover is not labelled at all.
+func TestUserLabelsGuard(t *testing.T) {
+	t.Parallel()
+	c := newChatEnv(t)
+	ls := c.labels()
+	mgr := c.mkUser("+380500000020", holding(c.mkRole("mgr", domain.PermPeopleManage).Key))
+	backer := c.mkUser("+380500000021", holding(c.mkRole("backer", domain.PermPeopleManage, domain.PermBackupsManage).Key))
+	router := c.mkUser("+380500000022", holding(c.mkRole("router", domain.PermPeopleManage, domain.PermNotificationsManage).Key))
+	resident := c.mkResident("+380500000023", c.apt(c.house, 1))
+	plain, backup, notice := c.mkLabel("plain"), c.mkLabel("backups"), c.mkLabel("applications")
+	st, err := c.r.Backups.Settings(ctx)
+	c.must(err)
+	st.TelegramLabelID = backup.ID
+	c.must(c.r.Backups.SaveSettings(ctx, st))
+	c.must(c.r.Notifications.Save(ctx, domain.NotificationSettings{Routes: map[string]domain.NoticeRoute{
+		domain.NoticeApplications: {To: domain.NoticeToLabels, LabelIDs: []int64{notice.ID}}}}))
+
+	labelsOf := func(u domain.User) []int64 {
+		got, _ := c.r.Labels.LabelsOf(ctx, userT(u))
+		return got
+	}
+	refused := func(name string, u domain.User, ids []int64, by domain.User) {
+		t.Helper()
+		before := labelsOf(u)
+		if err := ls.SetLabels(ctx, userT(u), ids, actor(by)); !errors.Is(err, domain.ErrForbidden) {
+			t.Errorf("%s = %v; want ErrForbidden", name, err)
+		}
+		if after := labelsOf(u); !reflect.DeepEqual(after, before) {
+			t.Errorf("%s stored labels %v (had %v)", name, after, before)
+		}
+	}
+	allowed := func(name string, u domain.User, ids []int64, by domain.Actor) {
+		t.Helper()
+		if err := ls.SetLabels(ctx, userT(u), ids, by); err != nil {
+			t.Errorf("%s = %v", name, err)
+		}
+	}
+
+	refused("own labels", mgr, []int64{plain.ID}, mgr)
+	allowed("an Administrator's own labels", c.admin, []int64{plain.ID}, actor(c.admin))
+	allowed("a plain label on a resident", resident, []int64{plain.ID}, actor(mgr))
+	refused("the backup label without backups.manage", resident, []int64{plain.ID, backup.ID}, mgr)
+	allowed("the backup label with backups.manage", resident, []int64{plain.ID, backup.ID}, actor(backer))
+	refused("taking the backup label without backups.manage", resident, []int64{plain.ID}, mgr)
+	allowed("keeping the backup label as it is", resident, []int64{backup.ID}, actor(mgr))
+	refused("a notice label without notifications.manage", resident, []int64{backup.ID, notice.ID}, mgr)
+	allowed("a notice label with notifications.manage", resident, []int64{backup.ID, notice.ID}, actor(router))
+	refused("labelling an Administrator", c.admin, []int64{}, mgr)
+	allowed("the system", mgr, []int64{plain.ID}, domain.Actor{})
+}
+
+func TestSetLabelsOnUserQueuesTheMenu(t *testing.T) {
+	t.Parallel()
+	c := newChatEnv(t)
+	ls := c.labels()
+	a := actor(c.admin)
+	u := c.mkUser("+380500000012")
+	l := c.mkLabel("gate")
+	c.link(u, "412")
+	c.must(ls.SetLabels(ctx, userT(u), []int64{l.ID}, a))
+	if got := c.queued(); got[u.ID] != "412" {
+		t.Fatalf("queue = %v, want %d queued", got, u.ID)
+	}
+}

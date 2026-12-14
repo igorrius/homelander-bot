@@ -486,7 +486,8 @@ func (h handlerCtx) ownerSuggestions(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	us, err := h.api.Property.Suggestions(r.Context(), id)
+	viewer, _ := CurrentUser(r)
+	us, err := h.api.Property.Suggestions(r.Context(), id, viewer)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -496,7 +497,6 @@ func (h handlerCtx) ownerSuggestions(w http.ResponseWriter, r *http.Request) {
 		Name  string `json:"name"`
 		Phone string `json:"phone"`
 	}
-	viewer, _ := CurrentUser(r)
 	out := make([]suggestion, 0, len(us))
 	for _, u := range us {
 		phone, _ := domain.ContactsFor(viewer, u.Phone, "")

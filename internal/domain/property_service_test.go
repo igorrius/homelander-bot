@@ -403,7 +403,7 @@ func TestSuggestions(t *testing.T) {
 	p.mkUser("+380670000003", func(u *domain.User) { u.FirstName, u.LastName = "Petro", "Ivanenko" })
 	owner, err := p.s.CreateOwner(ctx, domain.OwnerInput{Name: ptrOf("Ivanenko Olena Petrivna"), Notes: ptrOf("call +380 67 000 00 01")}, p.a)
 	p.must(err)
-	got, err := p.s.Suggestions(ctx, owner.ID)
+	got, err := p.s.Suggestions(ctx, owner.ID, p.adm)
 	if err != nil || len(got) != 2 || got[0].ID != byPhone.ID || got[1].ID != byName.ID {
 		t.Fatalf("Suggestions = %+v, %v", got, err)
 	}
@@ -510,5 +510,23 @@ func TestLinkingKeepsState(t *testing.T) {
 	again, _ := p.r.Property.Ownership(ctx, o.ID)
 	if again.State != domain.StateVerified {
 		t.Errorf("state = %s", again.State)
+	}
+}
+
+// TestOwnerSuggestionsNoPhoneMatchWithoutContacts (spec §5.4): a phone in the owner's notes finds a person only for a
+// viewer who may read phones; otherwise the suggestion would tell whose number it is.
+func TestOwnerSuggestionsNoPhoneMatchWithoutContacts(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	byPhone := p.mkUser("+15550101234", func(u *domain.User) { u.FirstName, u.LastName = "Someone", "Else" })
+	owner, err := p.s.CreateOwner(ctx, domain.OwnerInput{Name: ptrOf("Nobody Known"), Notes: ptrOf("call +1 555 010 1234")}, p.a)
+	p.must(err)
+	keeper := p.mkUser("+380500000098", holding(p.mkRole("keeper", domain.PermPropertyManage).Key))
+	if got, err := p.s.Suggestions(ctx, owner.ID, keeper); err != nil || len(got) != 0 {
+		t.Errorf("without people.contacts = %+v, %v", got, err)
+	}
+	privacy := p.mkUser("+380500000097", holding(p.mkRole("privacy", domain.PermPropertyManage, domain.PermPrivacyManage).Key))
+	if got, err := p.s.Suggestions(ctx, owner.ID, privacy); err != nil || len(got) != 1 || got[0].ID != byPhone.ID {
+		t.Errorf("with privacy.manage = %+v, %v", got, err)
 	}
 }
