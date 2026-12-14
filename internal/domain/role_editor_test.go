@@ -334,7 +334,7 @@ func TestRoleDeleteRemovesHoldersAndLabel(t *testing.T) {
 	if d := e.auditDetails(domain.ActRoleUnassigned); len(d) != 2 || d[0] != want || d[1] != want {
 		t.Errorf("role.unassigned details = %q", d)
 	}
-	if d := e.auditDetails(domain.ActRoleDeleted); len(d) != 1 || d[0] != `{"name":"Manager","role":"manager"}` {
+	if d := e.auditDetails(domain.ActRoleDeleted); len(d) != 1 || d[0] != `{"name":"Manager","permissions":["people.view"],"role":"manager"}` {
 		t.Errorf("role.deleted details = %q", d)
 	}
 	if e.sessions(h1) != 0 || e.sessions(h2) != 0 {

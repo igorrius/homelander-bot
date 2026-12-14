@@ -189,7 +189,7 @@ invitations made.
 
 | Tab | What is there |
 |---|---|
-| **Details** | Name, phone and the **Language of bot messages**. Staff without the right to see contacts get the phone masked (`+380•••••67`, say) and no messenger username. The **Administrator** switch, the person's **Roles** and **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**, **Moved out** and **Erase data** ([when someone moves out](#moved-out)). **Labels**: messages sent to these labels reach this person in the bot. |
+| **Details** | Name, phone and the **Language of bot messages**. Staff without the right to see contacts get the phone masked (`+380•••••67`, say) and no messenger username. The person's **Roles** (a badge for each, and an **Add role** select) and **MCP (AI agent)**. **Approve** / **Reject**, **Disable** / **Enable**, **Moved out** and **Erase data** ([when someone moves out](#moved-out)). **Labels**: messages sent to these labels reach this person in the bot. |
 | **Premises** | **Add premise** (found by its number, any type; and the residency status), change or remove. A premise links to its card. |
 | **Messengers** | The linked Telegram account and **Unlink** (the person goes back to Awaiting activation). **Connected agents** with their [permissions](../mcp.md#permissions) and **Revoke**, and how to connect an AI agent. |
 | **History** | The person's recent actions from the audit log. |
@@ -255,9 +255,10 @@ managed under **Residents → Roles** (for people with the right to manage roles
 ![The role editor](/screenshots/en/admin-roles-dark.webp){.shot .dark-only}
 
 - **Administrator** is the built-in role. It holds every permission, now and in later versions, and it cannot be
-  edited or deleted. On the user card, the **Administrator** switch gives or takes it. Only Administrators can flip
-  it. The first administrator and the last active one are protected: the switch is locked for them, and they
-  cannot be disabled.
+  edited or deleted. On the user card, **Add role** gives it and the **×** on its badge takes it away, after a
+  confirmation. It takes the right to assign roles, and only an Administrator can give or take Administrator. Nobody changes their own roles. The first administrator keeps
+  the Administrator role (it has no **×**), and the first administrator and the last active one cannot be
+  disabled.
 - **New role** asks for a **Name**, a **Description** and ticks. The ticks are in four groups, **People**,
   **Communication**, **Community work** and **System**, and a separate block of [sensitive
   permissions](#sensitive). A permission that another one includes is ticked and greyed out: **Manage polls**
@@ -292,7 +293,7 @@ and change community data.
   notifications. This holds on people and on chats and topics, for giving and for taking away, so nobody silently
   cuts someone off backups or notices.
 - Nobody but an Administrator changes their own labels.
-- Nobody adds, changes or removes their own residency, or approves their own application.
+- Nobody but an Administrator adds, changes or removes their own residency. Nobody, Administrators included, approves their own application.
 
 **Phones and messengers.** Seeing a person's phone or messenger username takes the **See contacts** permission
 (`people.contacts`). Staff without it see the phone masked (`+380•••••67`, say) and no messenger username,

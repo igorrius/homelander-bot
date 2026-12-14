@@ -370,8 +370,8 @@ the checks.** No client keeps its own list.
      `notifications.manage`. This holds on people and on chats and topics (`chats.manage` alone does not reach them),
      and for removal as well as giving, so nobody is silently cut off from backups or notices.
    - Nobody but an Administrator changes their own labels.
-   - Nobody adds, changes or removes their own residency, or approves their own application (this holds for
-     Administrators too; bulk approval reports it as failed).
+   - Nobody but an Administrator adds, changes or removes their own residency. Nobody, Administrators included,
+     approves their own application (bulk approval reports it as failed).
 
 **Owner decisions D1–D3** (the risk flag on `modules.manage`, D2 and D3 above) were built as the recommended defaults
 on 2026-12-14. The owner card is still open; the owner has not approved them. If one is declined, it is a one-line

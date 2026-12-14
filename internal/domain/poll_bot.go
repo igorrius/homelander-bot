@@ -556,10 +556,10 @@ func (s *PollService) OnCommand(ctx context.Context, messenger, fromExternalID, 
 	return err == nil, err
 }
 
-// InMenuFor says whether /polls is in the person's menu: while the module is on, for a resident or a holder of
-// polls.results.view.
+// InMenuFor says whether /polls is in the person's menu: while the module is on, for a resident (it lists
+// the polls the person can vote in).
 func (s *PollService) InMenuFor(ctx context.Context, u User) bool {
-	if !u.Resident() && !u.Can(PermPollsResultsView) {
+	if !u.Resident() {
 		return false
 	}
 	on, err := s.Modules.Enabled(ctx, PollsCode)

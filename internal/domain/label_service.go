@@ -293,6 +293,10 @@ func (s *LabelService) SetLabels(ctx context.Context, t LabelTarget, labelIDs []
 				}
 			}
 		}
+		// The /services menu depends on a person's access labels.
+		if t.Type == TargetUser {
+			return queueMenus(ctx, s.R, t.ID)
+		}
 		return nil
 	})
 }

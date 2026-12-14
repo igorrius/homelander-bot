@@ -109,7 +109,7 @@ func TestInMenuFor(t *testing.T) {
 		want bool
 	}{
 		{"polls: resident", polls, resident, true},
-		{"polls: results viewer", polls, staff(domain.PermPollsResultsView), true},
+		{"polls: results viewer, not a resident", polls, staff(domain.PermPollsResultsView), false},
 		{"polls: another role", polls, staff(domain.PermFeedPublish), false},
 		{"polls: no residency, no role", polls, nobody, false},
 		{"polls: closed account", polls, movedOut, false},
@@ -308,7 +308,7 @@ func TestMenuWorkerRateAndRetry(t *testing.T) {
 		t.Fatalf("left %d", len(got))
 	}
 
-	// Telegram asks to wait: the row comes back after at least 30 s, and goes after the fifth failure.
+	// Telegram asks to wait: the row comes back after 30 s, 1 min, 2 min ... (doubling, an hour at most), and goes after the last failure.
 	e.clearQueue()
 	one := e.mkUser("+380500000430")
 	e.link(one, "430")
@@ -320,11 +320,12 @@ func TestMenuWorkerRateAndRetry(t *testing.T) {
 			t.Fatal(err)
 		}
 		at, n, ok := e.queueRow(one.ID)
-		want := e.clock.Now().Add(30 * time.Second).UTC().Format("2006-01-02T15:04:05.000000000Z")
+		wait := 30 * time.Second << (attempt - 1)
+		want := e.clock.Now().Add(wait).UTC().Format("2006-01-02T15:04:05.000000000Z")
 		if !ok || n != attempt || at != want {
 			t.Fatalf("after failure %d: %q %d %v, want %q", attempt, at, n, ok, want)
 		}
-		e.clock.Advance(29 * time.Second)
+		e.clock.Advance(wait - time.Second)
 		if c, _ := w.RunOnce(ctx); c != 0 {
 			t.Fatalf("tried again before its time (failure %d)", attempt)
 		}
@@ -451,5 +452,19 @@ func TestModuleDisableProposalEnqueuesAll(t *testing.T) {
 	}
 	if got := e.queued(); len(got) != 1 || got[ann.ID] != "351" {
 		t.Fatalf("queue %v", got)
+	}
+}
+
+func TestMenuBackoff(t *testing.T) {
+	t.Parallel()
+	var total time.Duration
+	for a := 0; a < domain.MenuMaxAttempts-1; a++ {
+		total += domain.MenuBackoff(a)
+	}
+	if total < time.Hour {
+		t.Errorf("a menu is kept for %v, want at least an hour", total)
+	}
+	if domain.MenuBackoff(0) != 30*time.Second || domain.MenuBackoff(1) != time.Minute || domain.MenuBackoff(30) != time.Hour {
+		t.Errorf("backoff = %v %v %v", domain.MenuBackoff(0), domain.MenuBackoff(1), domain.MenuBackoff(30))
 	}
 }

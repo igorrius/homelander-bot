@@ -18,10 +18,13 @@ import (
 const (
 	// MenuPerSecond is how many menus the worker sets or deletes a second, well under Telegram's limits.
 	MenuPerSecond = 4
-	// MenuMaxAttempts is how many times a menu is tried before it is dropped.
-	MenuMaxAttempts = 5
-	// menuRetryMin is the least wait before a failed menu is tried again.
+	// MenuMaxAttempts is how many times a menu is tried before it is dropped. With the backoff below the waits are
+	// 30s, 1m, 2m, 4m, 8m, 16m and 32m, so a menu is kept for about an hour.
+	MenuMaxAttempts = 8
+	// menuRetryMin is the wait after the first failure; it doubles with each further one.
 	menuRetryMin = 30 * time.Second
+	// menuRetryMax caps the wait.
+	menuRetryMax = time.Hour
 	// menuTick is how often the worker takes a batch.
 	menuTick = time.Second
 	// menuMessenger is the messenger whose chats have menus.
@@ -160,8 +163,8 @@ func (w *MenuWorker) apply(ctx context.Context, j MenuJob) error {
 	return w.Menus.DeleteChatMenu(ctx, j.ChatID)
 }
 
-// settle takes the job off the queue or puts it off after a failure (at least menuRetryMin, longer when Telegram
-// asks), dropping it after MenuMaxAttempts. stop: Telegram asked to wait, the round ends.
+// settle takes the job off the queue or puts it off after a failure (menuRetryMin doubling with each failure up to
+// menuRetryMax, longer when Telegram asks), dropping it after MenuMaxAttempts. stop: Telegram asked to wait, the round ends.
 func (w *MenuWorker) settle(ctx context.Context, j MenuJob, failed error, now time.Time) (stop bool, err error) {
 	if failed == nil {
 		return false, w.R.Menus.Done(ctx, j)
@@ -185,5 +188,13 @@ func (w *MenuWorker) settle(ctx context.Context, j MenuJob, failed error, now ti
 		w.log().Warn("bot menu dropped", "user", j.UserID, "attempts", j.Attempts+1, "err", failed)
 		return stop, w.R.Menus.Done(ctx, j)
 	}
-	return stop, w.R.Menus.Later(ctx, j, now.Add(max(se.RetryAfter, menuRetryMin)))
+	return stop, w.R.Menus.Later(ctx, j, now.Add(max(se.RetryAfter, menuBackoff(j.Attempts))))
+}
+
+// menuBackoff is the wait after a menu failed attempts times before: menuRetryMin * 2^attempts, at most menuRetryMax.
+func menuBackoff(attempts int) time.Duration {
+	if attempts >= 7 {
+		return menuRetryMax
+	}
+	return min(menuRetryMin<<attempts, menuRetryMax)
 }

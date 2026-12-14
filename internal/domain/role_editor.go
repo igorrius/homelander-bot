@@ -191,10 +191,13 @@ func (s *RoleService) Holders(ctx context.Context, id int64) ([]User, error) {
 		return nil, err
 	}
 	us, _, err := s.R.Users.List(ctx, UserFilter{RoleKey: r.Key})
+	if err != nil {
+		return nil, err
+	}
 	if us == nil {
 		us = []User{}
 	}
-	return us, err
+	return us, nil
 }
 
 // queueHolders queues the menus of everyone who holds r, whose permissions changed.
@@ -337,6 +340,6 @@ func (s *RoleService) Delete(ctx context.Context, id int64, a Actor) error {
 		if err := s.R.Roles.Delete(ctx, r.ID); err != nil {
 			return err
 		}
-		return s.auditRole(ctx, a, ActRoleDeleted, r, false)
+		return s.auditRole(ctx, a, ActRoleDeleted, r, true)
 	})
 }

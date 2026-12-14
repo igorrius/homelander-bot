@@ -45,7 +45,8 @@
       "privacy": "My data and consents",
       "projects": "Projects",
       "car": "Call a car's owner",
-      "services": "Services: gates, barrier and more"
+      "services": "Services: gates, barrier and more",
+      "metrics": "Metrics and health of the system"
     },
     "apply": {
       "offer": "You are not registered yet. Fill in the application right here in Telegram: your number is already in it. It works for 1 hour.",
