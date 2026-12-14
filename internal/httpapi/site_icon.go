@@ -20,6 +20,10 @@ const SiteIconPrefix = "/site-icon/"
 func registerSiteIcon(h handlerCtx) {
 	h.s.MountPrefix(SiteIconPrefix, http.HandlerFunc(h.siteIconFile))
 	h.s.Mount("/favicon.ico", http.HandlerFunc(h.favicon))
+	// iPhones and iPads also ask for these fixed addresses on their own
+	// (bookmarks, Favorites, pages that have not loaded their links yet).
+	h.s.Mount("/apple-touch-icon.png", http.HandlerFunc(h.appleTouchIcon))
+	h.s.Mount("/apple-touch-icon-precomposed.png", http.HandlerFunc(h.appleTouchIcon))
 	h.s.spaIcon = func(ctx context.Context) string {
 		icon, err := h.api.Catalog.SiteIcon(ctx)
 		if err != nil {
@@ -53,6 +57,17 @@ func (h handlerCtx) siteIconFile(w http.ResponseWriter, r *http.Request) {
 // it), and the default file while none is set.
 func (h handlerCtx) favicon(w http.ResponseWriter, r *http.Request) {
 	h.writeSiteIcon(w, r, 32, func() { h.s.spa.ServeHTTP(w, r) })
+}
+
+// appleTouchIcon serves the community's home-screen icon (180, on white) at
+// the addresses Apple devices ask for without a link, and the default house
+// icon of the web app while none is set.
+func (h handlerCtx) appleTouchIcon(w http.ResponseWriter, r *http.Request) {
+	h.writeSiteIcon(w, r, 180, func() {
+		def := r.Clone(r.Context())
+		def.URL.Path = "/apple-touch-icon.png"
+		h.s.spa.ServeHTTP(w, def)
+	})
 }
 
 func (h handlerCtx) writeSiteIcon(w http.ResponseWriter, r *http.Request, size int, none func()) {
