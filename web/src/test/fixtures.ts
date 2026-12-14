@@ -159,9 +159,14 @@ export const residentRoutes = {
 
 /** The community's roles (GET /admin/roles): the Administrator and one made by an admin. */
 export const roles: Role[] = [
-  { ...adminRole, description: 'Everything', system: true, permissions: ['*'], holders: 1, labelId: null },
-  { id: 2, key: 'editor', name: 'Editor', description: 'News', system: false, permissions: ['feed.publish'], holders: 0, labelId: null },
+  { ...adminRole, description: 'Everything', system: true, automatic: false, permissions: ['*'], holders: 1, labelId: null },
+  { id: 2, key: 'editor', name: 'Editor', description: 'News', system: false, automatic: false, permissions: ['feed.publish'], holders: 0, labelId: null },
 ]
+
+/** Residents (GET /admin/roles): the automatic system role every resident holds; holders counts the residents. */
+export const residentsRole: Role = {
+  id: 9, key: 'resident', name: 'Residents', description: '', system: true, automatic: true, permissions: [], holders: 42, labelId: null,
+}
 
 /** The permission catalog (GET /admin/permissions) as the server sends it, in catalog order. */
 export const permissionCatalog: PermissionDef[] = [

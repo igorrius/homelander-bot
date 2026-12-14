@@ -148,7 +148,11 @@ function Summary({ sections, has, dirty, saving, locked }: {
   )
 }
 
-/** A role's name, description and permissions; a new role when role is undefined. holders is the second tab, if any. */
+/**
+ * A role's name, description and permissions; a new role when role is undefined. holders is the second tab, if any.
+ * Residents (automatic) keeps its name and description and offers only modules' ordinary permissions: the server
+ * refuses the core's and the sensitive ones for it.
+ */
 function RoleForm({ role, catalog, holders }: { role?: Role; catalog: PermissionDef[]; holders?: ReactNode }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -158,6 +162,7 @@ function RoleForm({ role, catalog, holders }: { role?: Role; catalog: Permission
   const create = useCreateRole()
   const update = useUpdateRole(role?.id ?? 0)
   const m = role ? update : create
+  const automatic = !!role?.automatic
   const [name, setName] = useState(role?.name ?? '')
   const [description, setDescription] = useState(role?.description ?? '')
   const [query, setQuery] = useState('')
@@ -175,12 +180,15 @@ function RoleForm({ role, catalog, holders }: { role?: Role; catalog: Permission
   }
   const dirty = name.trim() !== (role?.name ?? '') || description.trim() !== (role?.description ?? '') ||
     sent(granted).join() !== sent(new Set(role?.permissions ?? [])).join()
-  // The four core groups, then every installed module's own permissions, a section per module in catalog order.
-  const modules = [...new Set(catalog.filter((d) => d.group === 'module').map((d) => d.module ?? ''))]
+  // The four core groups, then every installed module's own permissions, a section per module in catalog order. For
+  // Residents only the modules' ordinary permissions.
+  const offeredModule = catalog.filter((d) => d.group === 'module' && !(automatic && d.risk))
+  const hiddenRisky = automatic && catalog.some((d) => d.group === 'module' && d.risk)
+  const modules = [...new Set(offeredModule.map((d) => d.module ?? ''))]
   const sections: Section[] = [
-    ...groups.map((g) => ({ key: g, title: t(`admin.roles.groups.${g}`), perms: catalog.filter((d) => d.group === g) })),
+    ...(automatic ? [] : groups.map((g) => ({ key: g, title: t(`admin.roles.groups.${g}`), perms: catalog.filter((d) => d.group === g) }))),
     ...modules.map((code) => {
-      const perms = catalog.filter((d) => d.group === 'module' && d.module === code)
+      const perms = offeredModule.filter((d) => d.module === code)
       return { key: `module:${code}`, title: pickText(perms[0].moduleName, i18n.language) || code, perms }
     }),
   ].filter((s) => s.perms.length > 0)
@@ -198,7 +206,9 @@ function RoleForm({ role, catalog, holders }: { role?: Role; catalog: Permission
     })
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    m.mutate({ name: name.trim(), description: description.trim(), permissions: sent(granted) }, {
+    // Residents' name and description are fixed: sent as stored, the server keeps them anyway.
+    const texts = automatic && role ? { name: role.name, description: role.description } : { name: name.trim(), description: description.trim() }
+    m.mutate({ ...texts, permissions: sent(granted) }, {
       onSuccess: (saved) => {
         notifications.show({ message: t('common.saved'), color: 'green' })
         if (!role) navigate(`/admin/roles/${saved.id}`, { replace: true })
@@ -209,10 +219,13 @@ function RoleForm({ role, catalog, holders }: { role?: Role; catalog: Permission
       },
     })
   }
-  const permissions = (
+  const permissions = automatic && sections.length === 0 ? (
+    <Text c="dimmed">{t(hiddenRisky ? 'admin.roles.residents.noRisky' : 'admin.roles.residents.empty')}</Text>
+  ) : (
     <Grid gap="lg" align="flex-start">
       <Grid.Col span={{ base: 12, md: 8 }}>
         <Stack gap="sm">
+          {hiddenRisky && <Text size="sm" c="dimmed">{t('admin.roles.residents.noRisky')}</Text>}
           <TextInput leftSection={<IconSearch size={16} aria-hidden />} placeholder={t('admin.roles.search')}
             aria-label={t('admin.roles.search')} value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
           {shown.length === 0 && <Text c="dimmed">{t('admin.roles.noMatch')}</Text>}
@@ -237,13 +250,16 @@ function RoleForm({ role, catalog, holders }: { role?: Role; catalog: Permission
   return (
     <form onSubmit={onSubmit}>
       <Stack>
+        {automatic && <Alert color="blue">{t('admin.roles.residents.hint')}</Alert>}
         {locked && <Alert color="gray">{t('admin.roles.locked')}</Alert>}
-        <Group grow align="flex-start" wrap="wrap">
-          <TextInput label={t('admin.roles.name')} value={name} onChange={(e) => setName(e.currentTarget.value)} error={fields.name}
-            disabled={locked} miw={220} />
-          <Textarea label={t('admin.roles.descriptionField')} value={description} onChange={(e) => setDescription(e.currentTarget.value)}
-            error={fields.description} disabled={locked} autosize minRows={1} miw={220} />
-        </Group>
+        {!automatic && (
+          <Group grow align="flex-start" wrap="wrap">
+            <TextInput label={t('admin.roles.name')} value={name} onChange={(e) => setName(e.currentTarget.value)} error={fields.name}
+              disabled={locked} miw={220} />
+            <Textarea label={t('admin.roles.descriptionField')} value={description} onChange={(e) => setDescription(e.currentTarget.value)}
+              error={fields.description} disabled={locked} autosize minRows={1} miw={220} />
+          </Group>
+        )}
         {holders ? (
           <Tabs defaultValue="permissions" keepMounted={false}>
             <Tabs.List mb="md">
@@ -278,6 +294,12 @@ function RoleHolders({ id }: { id: number }) {
       </Table.Tbody>
     </Table>
   )
+}
+
+/** Who holds Residents: every resident, counted, never listed (they may be hundreds). */
+function ResidentsHolders({ count }: { count: number }) {
+  const { t } = useTranslation()
+  return <Text>{t('admin.roles.residents.holders', { count })}</Text>
 }
 
 /** The label the system keeps on the role's holders (spec §3.1), linking to the labels. */
@@ -320,15 +342,16 @@ export function RoleEditor() {
     )
   }
   if (!role) return <Stack>{back}<Alert color="red">{t('errors.not_found')}</Alert></Stack>
-  // Who holds the role is a list of people: only for a viewer who may see people.
+  // Who holds the role is a list of people: only for a viewer who may see people. Residents only counts them, as the
+  // list of roles does for every staff member.
   const mayView = can(me, 'people.view')
-  const holders = <RoleHolders id={role.id} />
+  const holders = role.automatic ? <ResidentsHolders count={role.holders} /> : <RoleHolders id={role.id} />
   return (
     <Stack>
       {back}
       <PageHeader icon={IconUserShield} title={roleName(t, role)} />
       <RoleLabel role={role} />
-      {role.system ? (
+      {role.system && !role.automatic ? (
         <Tabs defaultValue="permissions" keepMounted={false}>
           <Tabs.List mb="md">
             <Tabs.Tab value="permissions">{t('admin.roles.tabs.permissions')}</Tabs.Tab>
@@ -337,7 +360,7 @@ export function RoleEditor() {
           <Tabs.Panel value="permissions"><Text>{t('admin.roles.system')}</Text></Tabs.Panel>
           {mayView && <Tabs.Panel value="holders">{holders}</Tabs.Panel>}
         </Tabs>
-      ) : <RoleForm key={role.id} role={role} catalog={catalog.data} holders={mayView ? holders : undefined} />}
+      ) : <RoleForm key={role.id} role={role} catalog={catalog.data} holders={mayView || role.automatic ? holders : undefined} />}
     </Stack>
   )
 }

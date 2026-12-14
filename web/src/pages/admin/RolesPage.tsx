@@ -10,7 +10,10 @@ import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
 import { roleName } from '../../lib/permissions'
 
-/** The community's roles: the Administrator first, then the roles admins made, each with how many people hold it. */
+/**
+ * The community's roles: the Administrator first, then Residents (every resident holds it; only its permissions
+ * change), then the roles admins made, each with how many people hold it.
+ */
 export function RolesPage() {
   const { t } = useTranslation()
   const roles = useRoles()
@@ -42,20 +45,22 @@ export function RolesPage() {
               <Table.Tr key={r.id}>
                 <Table.Td>
                   <Anchor component={Link} to={`/admin/roles/${r.id}`} fw={500}>{roleName(t, r)}</Anchor>
-                  {/* The Administrator is stored with its English texts: described in the viewer's language. */}
-                  <Text size="xs" c="dimmed">{r.system ? t('admin.roles.system') : r.description}</Text>
+                  {/* The system roles are stored with their English texts: described in the viewer's language. */}
+                  <Text size="xs" c="dimmed">
+                    {r.automatic ? t('admin.roles.residents.description') : r.system ? t('admin.roles.system') : r.description}
+                  </Text>
                 </Table.Td>
                 <Table.Td>
                   <Badge variant="light" color={r.holders > 0 ? 'blue' : 'gray'} radius="sm">{r.holders}</Badge>
                 </Table.Td>
                 <Table.Td>
-                  {!r.system && (
+                  {(!r.system || r.automatic) && (
                     <Group gap={4} justify="flex-end" wrap="nowrap">
                       <Button size="xs" variant="subtle" component={Link} to={`/admin/roles/${r.id}`}>{t('common.edit')}</Button>
-                      <ConfirmButton size="xs" variant="subtle" color="red" loading={del.isPending && del.variables === r.id}
+                      {!r.system && <ConfirmButton size="xs" variant="subtle" color="red" loading={del.isPending && del.variables === r.id}
                         message={t('admin.roles.deleteConfirm', { name: r.name, count: r.holders })} onConfirm={() => remove(r)}>
                         {t('common.delete')}
-                      </ConfirmButton>
+                      </ConfirmButton>}
                     </Group>
                   )}
                 </Table.Td>

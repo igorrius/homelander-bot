@@ -162,9 +162,9 @@ export function UserControls({ card }: { card: UserCard }) {
   const mayChangeRoles = mayAssign && !locked && me?.id !== user.id
   const mayTake = (key: string) => mayChangeRoles && !(key === adminRoleKey && firstAdmin)
   // A disabled or erased person gets no role. Only roles the viewer's rights cover are offered (Administrator only to
-  // an Administrator), and Administrator needs a messenger to sign in.
+  // an Administrator), and Administrator needs a messenger to sign in. Residents comes with a premise, never by hand.
   const offered = mayChangeRoles && user.status !== 'disabled' && !user.erasedAt
-    ? (roles.data ?? []).filter((r) => !holdsRole(user, r.key) && coversRoles(me, { roles: [r] }, roles.data) && !(r.key === adminRoleKey && noMessenger))
+    ? (roles.data ?? []).filter((r) => !r.automatic && !holdsRole(user, r.key) && coversRoles(me, { roles: [r] }, roles.data) && !(r.key === adminRoleKey && noMessenger))
     : []
   const give = (roleId: number) => {
     reset()

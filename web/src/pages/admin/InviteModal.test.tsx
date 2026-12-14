@@ -6,16 +6,17 @@ import type { Role } from '../../api/types'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi, type Route } from '../../test/api'
-import { admin, adminPremiseSearch, gatePermissions, permissionCatalog, roles, statuses, userCard } from '../../test/fixtures'
+import { admin, adminPremiseSearch, gatePermissions, permissionCatalog, residentsRole, roles, statuses, userCard } from '../../test/fixtures'
 import { renderWithProviders } from '../../test/render'
 import { pickPremise } from '../../test/select'
 import { InviteModal } from './InviteModal'
 
-/** The fixtures' roles and two more: one with people.contacts (a risk-flagged permission), one with roles.manage. */
+/** The fixtures' roles, Residents, and two more: one with people.contacts (a risk-flagged permission), one with roles.manage. */
 const allRoles: Role[] = [
   ...roles,
-  { id: 3, key: 'r_contacts', name: 'Contacts', description: '', system: false, permissions: ['people.contacts'], holders: 0, labelId: null },
-  { id: 4, key: 'r_system', name: 'System', description: '', system: false, permissions: ['roles.manage'], holders: 0, labelId: null },
+  residentsRole,
+  { id: 3, key: 'r_contacts', name: 'Contacts', description: '', system: false, automatic: false, permissions: ['people.contacts'], holders: 0, labelId: null },
+  { id: 4, key: 'r_system', name: 'System', description: '', system: false, automatic: false, permissions: ['roles.manage'], holders: 0, labelId: null },
 ]
 
 const navigate = vi.fn()
@@ -50,6 +51,15 @@ describe('InviteModal', () => {
     await i18n.changeLanguage('uk')
   })
 
+  it('never offers the automatic Residents role', async () => {
+    mockApi(routes())
+    render()
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByRole('checkbox', { name: 'Editor' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('checkbox', { name: uk.admin.roles.residents.name })).toBeNull()
+    expect(within(dialog).queryByRole('checkbox', { name: 'Residents' })).toBeNull()
+  })
+
   it('makes the phone required for a role with a risk-flagged permission', async () => {
     mockApi(routes())
     const { user } = render()
@@ -66,7 +76,7 @@ describe('InviteModal', () => {
   })
 
   it("makes the phone required for a role with a module's risk-flagged permission", async () => {
-    const cams: Role = { id: 5, key: 'r_cams', name: 'Cameras', description: '', system: false, permissions: ['module:gate.cameras.view'], holders: 0, labelId: null }
+    const cams: Role = { id: 5, key: 'r_cams', name: 'Cameras', description: '', system: false, automatic: false, permissions: ['module:gate.cameras.view'], holders: 0, labelId: null }
     mockApi(routes(admin, { 'GET /admin/roles': { body: [...allRoles, cams] }, 'GET /admin/permissions': { body: [...permissionCatalog, ...gatePermissions] } }))
     const { user } = render()
     const dialog = await screen.findByRole('dialog')

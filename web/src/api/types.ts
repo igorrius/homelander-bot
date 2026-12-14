@@ -44,11 +44,16 @@ export interface RoleRef {
 /** A role of the community (GET /admin/roles). */
 export interface Role extends RoleRef {
   description: string
-  /** The Administrator: cannot be edited or deleted. */
+  /** A built-in role: the Administrator (never edited or deleted) or Residents (only its permissions change). */
   system: boolean
+  /**
+   * Residents: every resident holds it automatically, from their premises. Nobody gives or takes it, it holds only
+   * modules' ordinary permissions, holders counts the residents and the holders list is empty.
+   */
+  automatic: boolean
   /** The permissions the role grants (without what they imply); ["*"] for the Administrator. */
   permissions: string[]
-  /** How many active people hold it. */
+  /** How many active people hold it (for Residents: how many residents there are). */
   holders: number
   /** The label the system keeps for the role's holders (null until it is made). */
   labelId: number | null

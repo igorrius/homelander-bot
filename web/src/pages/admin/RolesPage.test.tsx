@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { admin as meAdmin, adminRoutes, gatePermissions, labels, permissionCatalog, roles } from '../../test/fixtures'
+import { admin as meAdmin, adminRoutes, gatePermissions, labels, permissionCatalog, residentsRole, roles } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 
 const editor = { ...roles[1], permissions: ['feed.publish', 'polls.manage'], holders: 3, labelId: 4 }
 const routes = {
   ...adminRoutes,
-  'GET /admin/roles': { body: [{ ...roles[0], holders: 2 }, editor] },
+  'GET /admin/roles': { body: [{ ...roles[0], holders: 2 }, residentsRole, editor] },
   'GET /admin/labels': { body: [...labels, { id: 4, name: 'Editor', description: '', targets: [], users: [], usedByNotices: [] }] },
   'GET /admin/roles/2/holders': { body: [{ id: 7, name: 'Ann Lee', status: 'active' }] },
 }
@@ -47,15 +47,21 @@ describe('RolesPage', () => {
     mockApi(routes)
     renderApp('/admin/roles')
     const rows = (await screen.findAllByRole('row')).slice(1)
-    expect(rows).toHaveLength(2)
+    expect(rows).toHaveLength(3)
     expect(within(rows[0]).getByText(uk.admin.user.administrator)).toBeInTheDocument()
     expect(within(rows[0]).getByText('2')).toBeInTheDocument()
     expect(within(rows[0]).queryByRole('link', { name: uk.common.edit })).toBeNull()
     expect(within(rows[0]).queryByRole('button', { name: uk.common.delete })).toBeNull()
-    expect(within(rows[1]).getByText('Editor')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('3')).toBeInTheDocument()
-    expect(within(rows[1]).getByRole('link', { name: uk.common.edit })).toHaveAttribute('href', '/admin/roles/2')
-    expect(within(rows[1]).getByRole('button', { name: uk.common.delete })).toBeInTheDocument()
+    // Residents, right after: named in the viewer's language, held by every resident, editable, never deleted.
+    expect(within(rows[1]).getByText(uk.admin.roles.residents.name)).toBeInTheDocument()
+    expect(within(rows[1]).getByText(uk.admin.roles.residents.description)).toBeInTheDocument()
+    expect(within(rows[1]).getByText('42')).toBeInTheDocument()
+    expect(within(rows[1]).getByRole('link', { name: uk.common.edit })).toHaveAttribute('href', '/admin/roles/9')
+    expect(within(rows[1]).queryByRole('button', { name: uk.common.delete })).toBeNull()
+    expect(within(rows[2]).getByText('Editor')).toBeInTheDocument()
+    expect(within(rows[2]).getByText('3')).toBeInTheDocument()
+    expect(within(rows[2]).getByRole('link', { name: uk.common.edit })).toHaveAttribute('href', '/admin/roles/2')
+    expect(within(rows[2]).getByRole('button', { name: uk.common.delete })).toBeInTheDocument()
   })
 
   it('asks before deleting a role, naming how many hold it', async () => {
@@ -241,6 +247,44 @@ describe('RolesPage', () => {
     renderApp('/admin/roles/2')
     const link = await screen.findByRole('link', { name: 'Editor' })
     expect(link).toHaveAttribute('href', '/admin/chats/labels')
+  })
+
+  it('edits only the module permissions of Residents, with the hint, its ordinary ones only', { timeout: 30_000 }, async () => {
+    const { calls } = mockApi({
+      ...routes, 'GET /admin/permissions': { body: [...permissionCatalog, ...gatePermissions] },
+      'PATCH /admin/roles/9': { body: { ...residentsRole, permissions: ['module:gate.open'] } },
+    })
+    const { user } = renderApp('/admin/roles/9')
+    expect(await screen.findByRole('heading', { name: uk.admin.roles.residents.name })).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.roles.residents.hint)).toBeInTheDocument()
+    // Name and description are fixed; no core section; the sensitive module permission is not offered.
+    expect(screen.queryByLabelText(uk.admin.roles.name)).toBeNull()
+    expect(screen.queryByLabelText(uk.admin.roles.descriptionField)).toBeNull()
+    for (const g of groupNames) expect(screen.queryByRole('button', { name: new RegExp(`^${g}`) })).toBeNull()
+    expect(screen.getByText(uk.admin.roles.residents.noRisky)).toBeInTheDocument()
+    await openSection(user, 'Gate')
+    const gate = await screen.findByRole('group', { name: 'Gate' })
+    expect(within(gate).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Відкривати шлагбаум'])
+    await user.click(within(gate).getByRole('checkbox', { name: 'Відкривати шлагбаум' }))
+    await user.click(screen.getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'PATCH /admin/roles/9').map((c) => c.body))
+      .toEqual([{ name: 'Residents', description: '', permissions: ['module:gate.open'] }]))
+    expect(screen.queryByRole('link', { name: uk.admin.roles.label })).toBeNull()
+  })
+
+  it('says when no module declares permissions for Residents', async () => {
+    mockApi(routes)
+    renderApp('/admin/roles/9')
+    expect(await screen.findByText(uk.admin.roles.residents.empty)).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('says every resident holds Residents instead of listing them', async () => {
+    const { calls } = mockApi(routes)
+    const { user } = renderApp('/admin/roles/9')
+    await user.click(await screen.findByRole('tab', { name: uk.admin.roles.tabs.holders }))
+    expect(await screen.findByText(uk.admin.roles.residents.holders.replace('{{count}}', '42'))).toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/roles/9/holders')).toHaveLength(0)
   })
 
   it('opens from the side menu under People', async () => {
