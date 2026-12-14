@@ -434,7 +434,7 @@ holds them all), and `resident`.
 
 1. Apply the proposal. It lists `boiler.reset` and `boiler.view` under **Permissions for roles**.
 2. In **Residents → Roles** make a role (say, "Boiler room"), and tick the two permissions under the module's name;
-   the risky one sits in the sensitive block, and ticking it alerts the Administrators.
+   the risky one is marked **Sensitive**, and ticking it alerts the Administrators.
 3. Give the role to the people who look after the boiler, on their user card.
 4. Try it in shadow mode: a person without the role sees no reset action and gets nothing from **Details**; a person
    with it sees the action in the bot under `/services`.

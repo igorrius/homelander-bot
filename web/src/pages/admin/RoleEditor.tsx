@@ -1,7 +1,8 @@
-import { Alert, Anchor, Button, Checkbox, Group, Loader, Paper, Stack, Table, Tabs, Text, TextInput, Textarea, Title } from '@mantine/core'
+import { Accordion, Alert, Anchor, Badge, Box, Button, Checkbox, Grid, Group, List, Loader, Paper, Stack, Table, Tabs, Text, TextInput, Textarea, Title, Tooltip } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
-import { IconAlertTriangle, IconTag, IconUserShield } from '@tabler/icons-react'
-import { useId, useState, type FormEvent } from 'react'
+import { IconAlertTriangle, IconSearch, IconTag, IconUserShield } from '@tabler/icons-react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useLabels } from '../../api/chats'
@@ -19,62 +20,148 @@ import { StatusBadge } from './StatusBadge'
 /** The catalog's groups, in the order the editor shows them. */
 const groups = ['people', 'communication', 'work', 'system'] as const
 
-/**
- * A permission's name and description: a core one's are panel texts (admin.perm.<key>), a module's come from its
- * manifest in the viewer's language. Among the sensitive ones a module's permission is prefixed with its module's name.
- */
+/** A permission's name and description: a core one's are panel texts (admin.perm.<key>), a module's come from its manifest in the viewer's language. */
 function usePermissionText() {
   const { t, i18n } = useTranslation()
-  return (p: PermissionDef, withModule = false) => {
+  return (p: PermissionDef) => {
     if (p.group !== 'module') return { name: t(`admin.perm.${p.key}.name`), description: t(`admin.perm.${p.key}.description`) }
-    const name = pickText(p.name, i18n.language) || p.key
-    return {
-      name: withModule ? t('admin.roles.modulePermission', { module: pickText(p.moduleName, i18n.language) || p.module, name }) : name,
-      description: pickText(p.description, i18n.language) || undefined,
-    }
+    return { name: pickText(p.name, i18n.language) || p.key, description: pickText(p.description, i18n.language) || undefined }
   }
 }
 
-/** One block of permissions under a heading: a catalog group, a module, or the sensitive permissions apart. */
-function PermissionBlock({ title, perms, checked, disabled, onToggle, warning }: {
+/** One section of the editor: a catalog group or one module's own permissions, its sensitive ones among them. */
+interface Section {
+  key: string
   title: string
+  perms: PermissionDef[]
+}
+
+/** Lower-cased text a search query is matched against: the permission's name and description. */
+function matches(text: { name: string; description?: string }, query: string): boolean {
+  if (!query) return true
+  return `${text.name} ${text.description ?? ''}`.toLocaleLowerCase().includes(query)
+}
+
+/**
+ * One folded section (spec: role editor, compact sections): its title, how many of its permissions the role has, and a
+ * checkbox that ticks or clears every ordinary permission in it the editor may give. Sensitive ones are never ticked in bulk.
+ */
+function SectionItem({ section, perms, checked, disabled, allowed, onToggle }: {
+  section: Section
   perms: PermissionDef[]
   checked(key: string): boolean
   disabled(key: string): boolean
-  onToggle(key: string, on: boolean): void
-  warning?: string
+  /** Whether the editor may give the permission at all (what another one implies counts too, so clearing clears it). */
+  allowed(key: string): boolean
+  onToggle(keys: string[], on: boolean): void
 }) {
+  const { t } = useTranslation()
   const text = usePermissionText()
   const heading = useId()
-  const body = (
-    <Stack gap="sm" role="group" aria-labelledby={heading}>
-      <Group gap={6}>
-        {warning && <IconAlertTriangle size={18} color="var(--mantine-color-orange-6)" aria-hidden />}
-        <Title order={3} size="h5" id={heading}>{title}</Title>
+  const on = section.perms.filter((p) => checked(p.key)).length
+  const bulk = section.perms.filter((p) => !p.risk && allowed(p.key)).map((p) => p.key as string)
+  const allOn = bulk.length > 0 && bulk.every(checked)
+  const riskyOn = section.perms.filter((p) => p.risk && checked(p.key)).length
+  return (
+    <Accordion.Item value={section.key}>
+      <Group gap={0} wrap="nowrap" pl="md">
+        <Checkbox aria-label={t('admin.roles.selectSection', { name: section.title })} checked={allOn}
+          indeterminate={!allOn && on > 0} disabled={bulk.length === 0} onChange={() => onToggle(bulk, !allOn)} />
+        <Accordion.Control>
+          <Group gap="xs" justify="space-between" wrap="nowrap" pr="xs">
+            <Text fw={500} id={heading}>{section.title}</Text>
+            <Group gap={6} wrap="nowrap">
+              {riskyOn > 0 && (
+                <Badge color="orange" variant="light" tt="none" leftSection={<IconAlertTriangle size={12} aria-hidden />}>{riskyOn}</Badge>
+              )}
+              <Text size="sm" c={on > 0 ? 'teal' : 'dimmed'} fw={on > 0 ? 600 : undefined} style={{ whiteSpace: 'nowrap' }}>
+                {t('admin.roles.count', { on, total: section.perms.length })}
+              </Text>
+            </Group>
+          </Group>
+        </Accordion.Control>
       </Group>
-      {warning && <Text size="sm" c="dimmed">{warning}</Text>}
-      {perms.map((p) => {
-        const { name, description } = text(p, !!warning)
-        return (
-          <Checkbox key={p.key} label={name} description={description}
-            checked={checked(p.key)} disabled={disabled(p.key)} onChange={(e) => onToggle(p.key, e.currentTarget.checked)} />
-        )
-      })}
-    </Stack>
+      <Accordion.Panel>
+        <Stack gap="sm" role="group" aria-labelledby={heading}>
+          {perms.map((p) => {
+            const { name, description } = text(p)
+            const label = p.risk ? (
+              <Group gap={6} component="span">
+                <span>{name}</span>
+                <Tooltip label={t('admin.roles.riskyWarning')} multiline w={320} withArrow>
+                  <Badge color="orange" variant="light" size="sm" leftSection={<IconAlertTriangle size={12} aria-hidden />}>
+                    {t('admin.roles.riskyBadge')}
+                  </Badge>
+                </Tooltip>
+              </Group>
+            ) : name
+            return (
+              <Checkbox key={p.key} label={label} aria-label={name} description={description}
+                checked={checked(p.key)} disabled={disabled(p.key)} onChange={(e) => onToggle([p.key], e.currentTarget.checked)} />
+            )
+          })}
+        </Stack>
+      </Accordion.Panel>
+    </Accordion.Item>
   )
-  return warning ? <Paper withBorder p="md" style={{ borderColor: 'var(--mantine-color-orange-4)' }}>{body}</Paper> : body
 }
 
-/** A role's name, description and permissions; a new role when role is undefined. */
-function RoleForm({ role, catalog }: { role?: Role; catalog: PermissionDef[] }) {
+/** What the role can do, section by section, with its sensitive permissions counted, and the save button. */
+function Summary({ sections, has, dirty, saving, locked }: {
+  sections: Section[]
+  has(key: string): boolean
+  dirty: boolean
+  saving: boolean
+  locked: boolean
+}) {
+  const { t } = useTranslation()
+  const text = usePermissionText()
+  const parts = sections.map((s) => ({ ...s, perms: s.perms.filter((p) => has(p.key)) })).filter((s) => s.perms.length > 0)
+  const risky = parts.flatMap((s) => s.perms).filter((p) => p.risk).length
+  return (
+    <Paper withBorder p="md">
+      <Stack gap="sm">
+        <Title order={3} size="h5">{t('admin.roles.summary')}</Title>
+        {parts.length === 0 && <Text size="sm" c="dimmed">{t('admin.roles.summaryEmpty')}</Text>}
+        {parts.map((s) => (
+          <Stack key={s.key} gap={2}>
+            <Text size="xs" c="dimmed" tt="uppercase" fw={600}>{s.title}</Text>
+            <List size="sm" spacing={2}>
+              {s.perms.map((p) => (
+                <List.Item key={p.key} icon={p.risk ? <IconAlertTriangle size={14} color="var(--mantine-color-orange-6)" aria-hidden /> : undefined}>
+                  {text(p).name}
+                </List.Item>
+              ))}
+            </List>
+          </Stack>
+        ))}
+        {risky > 0 && (
+          <Alert color="orange" icon={<IconAlertTriangle size={18} />} p="xs">
+            <Text size="sm" fw={500}>{t('admin.roles.riskyCount', { count: risky })}</Text>
+            <Text size="xs">{t('admin.roles.riskyWarning')}</Text>
+          </Alert>
+        )}
+        {dirty && <Text size="sm" c="orange">{t('admin.roles.unsaved')}</Text>}
+        <Button type="submit" loading={saving} disabled={locked} fullWidth>{t('common.save')}</Button>
+      </Stack>
+    </Paper>
+  )
+}
+
+/** A role's name, description and permissions; a new role when role is undefined. holders is the second tab, if any. */
+function RoleForm({ role, catalog, holders }: { role?: Role; catalog: PermissionDef[]; holders?: ReactNode }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const me = useMe().data
+  const text = usePermissionText()
+  const narrow = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false })
   const create = useCreateRole()
   const update = useUpdateRole(role?.id ?? 0)
   const m = role ? update : create
   const [name, setName] = useState(role?.name ?? '')
   const [description, setDescription] = useState(role?.description ?? '')
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState<string[]>([])
   // The permissions the role grants; what they imply is ticked and greyed out, never sent.
   const [granted, setGranted] = useState(() => new Set(role?.permissions ?? []))
   const implies = new Map(catalog.map((d) => [d.key as string, d.implies]))
@@ -82,20 +169,36 @@ function RoleForm({ role, catalog }: { role?: Role; catalog: PermissionDef[] }) 
   const all = effective(granted, catalog)
   // The server lets an editor change only a role whose rights they hold, and add only permissions they hold.
   const locked = !!role && ![...effective(role.permissions, catalog)].every((p) => can(me, p as PermissionDef['key']))
-  // Every installed module's own permissions, a block per module in catalog order (by module code).
+  const sent = (set: Set<string>) => {
+    const implied = effective([...set].flatMap((k) => implies.get(k) ?? []), catalog)
+    return catalog.map((d) => d.key as string).filter((k) => set.has(k) && !implied.has(k))
+  }
+  const dirty = name.trim() !== (role?.name ?? '') || description.trim() !== (role?.description ?? '') ||
+    sent(granted).join() !== sent(new Set(role?.permissions ?? [])).join()
+  // The four core groups, then every installed module's own permissions, a section per module in catalog order.
   const modules = [...new Set(catalog.filter((d) => d.group === 'module').map((d) => d.module ?? ''))]
+  const sections: Section[] = [
+    ...groups.map((g) => ({ key: g, title: t(`admin.roles.groups.${g}`), perms: catalog.filter((d) => d.group === g) })),
+    ...modules.map((code) => {
+      const perms = catalog.filter((d) => d.group === 'module' && d.module === code)
+      return { key: `module:${code}`, title: pickText(perms[0].moduleName, i18n.language) || code, perms }
+    }),
+  ].filter((s) => s.perms.length > 0)
+  const q = query.trim().toLocaleLowerCase()
+  const shown = sections.map((s) => ({ section: s, perms: s.perms.filter((p) => matches(text(p), q)) })).filter((s) => s.perms.length > 0)
   const { fields } = useApiErrors(m.error)
-  const toggle = (key: string, on: boolean) =>
+  const toggle = (keys: string[], on: boolean) =>
     setGranted((old) => {
       const next = new Set(old)
-      if (on) next.add(key)
-      else next.delete(key)
+      for (const k of keys) {
+        if (on) next.add(k)
+        else next.delete(k)
+      }
       return next
     })
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    const permissions = catalog.map((d) => d.key as string).filter((k) => granted.has(k) && !impliedByOthers.has(k))
-    m.mutate({ name: name.trim(), description: description.trim(), permissions }, {
+    m.mutate({ name: name.trim(), description: description.trim(), permissions: sent(granted) }, {
       onSuccess: (saved) => {
         notifications.show({ message: t('common.saved'), color: 'green' })
         if (!role) navigate(`/admin/roles/${saved.id}`, { replace: true })
@@ -106,28 +209,51 @@ function RoleForm({ role, catalog }: { role?: Role; catalog: PermissionDef[] }) 
       },
     })
   }
-  const block = (key: string, title: string, perms: PermissionDef[], warning?: string) => (
-    <PermissionBlock key={key} title={title} perms={perms} warning={warning} checked={(k) => all.has(k)}
-      disabled={(k) => locked || impliedByOthers.has(k) || !can(me, k as PermissionDef['key'])} onToggle={toggle} />
+  const permissions = (
+    <Grid gap="lg" align="flex-start">
+      <Grid.Col span={{ base: 12, md: 8 }}>
+        <Stack gap="sm">
+          <TextInput leftSection={<IconSearch size={16} aria-hidden />} placeholder={t('admin.roles.search')}
+            aria-label={t('admin.roles.search')} value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
+          {shown.length === 0 && <Text c="dimmed">{t('admin.roles.noMatch')}</Text>}
+          {/* While searching, every section with a match is open; otherwise the ones the editor opened. */}
+          <Accordion multiple variant="contained" chevronPosition="right" value={q ? shown.map((s) => s.section.key) : open}
+            onChange={(v) => { if (!q) setOpen(v) }}>
+            {shown.map(({ section, perms }) => (
+              <SectionItem key={section.key} section={section} perms={perms} checked={(k) => all.has(k)}
+                disabled={(k) => locked || impliedByOthers.has(k) || !can(me, k as PermissionDef['key'])}
+                allowed={(k) => !locked && can(me, k as PermissionDef['key'])} onToggle={toggle} />
+            ))}
+          </Accordion>
+        </Stack>
+      </Grid.Col>
+      <Grid.Col span={{ base: 12, md: 4 }}>
+        <Box style={narrow ? undefined : { position: 'sticky', top: 'var(--mantine-spacing-md)' }}>
+          <Summary sections={sections} has={(k) => all.has(k)} dirty={dirty} saving={m.isPending} locked={locked} />
+        </Box>
+      </Grid.Col>
+    </Grid>
   )
   return (
     <form onSubmit={onSubmit}>
       <Stack>
         {locked && <Alert color="gray">{t('admin.roles.locked')}</Alert>}
-        <TextInput label={t('admin.roles.name')} value={name} onChange={(e) => setName(e.currentTarget.value)} error={fields.name}
-          disabled={locked} />
-        <Textarea label={t('admin.roles.descriptionField')} value={description} onChange={(e) => setDescription(e.currentTarget.value)}
-          error={fields.description} disabled={locked} autosize minRows={2} />
-        {groups.map((g) => block(g, t(`admin.roles.groups.${g}`), catalog.filter((d) => d.group === g && !d.risk)))}
-        {modules.map((code) => {
-          const perms = catalog.filter((d) => d.group === 'module' && d.module === code)
-          const plain = perms.filter((d) => !d.risk)
-          return plain.length > 0 && block(`module:${code}`, pickText(perms[0].moduleName, i18n.language) || code, plain)
-        })}
-        {block('risky', t('admin.roles.risky'), catalog.filter((d) => d.risk), t('admin.roles.riskyWarning'))}
-        <Group justify="flex-end">
-          <Button type="submit" loading={m.isPending} disabled={locked}>{t('common.save')}</Button>
+        <Group grow align="flex-start" wrap="wrap">
+          <TextInput label={t('admin.roles.name')} value={name} onChange={(e) => setName(e.currentTarget.value)} error={fields.name}
+            disabled={locked} miw={220} />
+          <Textarea label={t('admin.roles.descriptionField')} value={description} onChange={(e) => setDescription(e.currentTarget.value)}
+            error={fields.description} disabled={locked} autosize minRows={1} miw={220} />
         </Group>
+        {holders ? (
+          <Tabs defaultValue="permissions" keepMounted={false}>
+            <Tabs.List mb="md">
+              <Tabs.Tab value="permissions">{t('admin.roles.tabs.permissions')}</Tabs.Tab>
+              <Tabs.Tab value="holders">{t('admin.roles.tabs.holders')}</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="permissions">{permissions}</Tabs.Panel>
+            <Tabs.Panel value="holders">{holders}</Tabs.Panel>
+          </Tabs>
+        ) : permissions}
       </Stack>
     </form>
   )
@@ -194,25 +320,24 @@ export function RoleEditor() {
     )
   }
   if (!role) return <Stack>{back}<Alert color="red">{t('errors.not_found')}</Alert></Stack>
+  // Who holds the role is a list of people: only for a viewer who may see people.
+  const mayView = can(me, 'people.view')
+  const holders = <RoleHolders id={role.id} />
   return (
     <Stack>
       {back}
       <PageHeader icon={IconUserShield} title={roleName(t, role)} />
       <RoleLabel role={role} />
-      <Tabs defaultValue="permissions" keepMounted={false}>
-        <Tabs.List mb="md">
-          <Tabs.Tab value="permissions">{t('admin.roles.tabs.permissions')}</Tabs.Tab>
-          {can(me, 'people.view') && <Tabs.Tab value="holders">{t('admin.roles.tabs.holders')}</Tabs.Tab>}
-        </Tabs.List>
-        <Tabs.Panel value="permissions">
-          {role.system ? <Text>{t('admin.roles.system')}</Text> : <RoleForm key={role.id} role={role} catalog={catalog.data} />}
-        </Tabs.Panel>
-        {can(me, 'people.view') && (
-          <Tabs.Panel value="holders">
-            <RoleHolders id={role.id} />
-          </Tabs.Panel>
-        )}
-      </Tabs>
+      {role.system ? (
+        <Tabs defaultValue="permissions" keepMounted={false}>
+          <Tabs.List mb="md">
+            <Tabs.Tab value="permissions">{t('admin.roles.tabs.permissions')}</Tabs.Tab>
+            {mayView && <Tabs.Tab value="holders">{t('admin.roles.tabs.holders')}</Tabs.Tab>}
+          </Tabs.List>
+          <Tabs.Panel value="permissions"><Text>{t('admin.roles.system')}</Text></Tabs.Panel>
+          {mayView && <Tabs.Panel value="holders">{holders}</Tabs.Panel>}
+        </Tabs>
+      ) : <RoleForm key={role.id} role={role} catalog={catalog.data} holders={mayView ? holders : undefined} />}
     </Stack>
   )
 }

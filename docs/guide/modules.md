@@ -72,8 +72,8 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
 A module may declare permissions of its own, such as "reset the boiler". The proposal to install or update it lists
 them under **Permissions for roles**, so you see what you can hand out before you apply it. Afterwards:
 
-- They appear in the role editor in **Residents → Roles**, under the module's name; a risky one sits in the
-  sensitive block. Putting a risky one into a role alerts every Administrator. An Administrator holds them all.
+- They appear in the role editor in **Residents → Roles**, in a section under the module's name; a risky one is
+  marked **Sensitive** there. Putting a risky one into a role alerts every Administrator. An Administrator holds them all.
 - An action may require such a permission instead of a label: only people whose roles hold it see the action and can
   call it, and the core checks it again on every call. The same permissions tell the module who pressed a
   button of its messages.
