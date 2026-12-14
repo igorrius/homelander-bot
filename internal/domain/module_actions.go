@@ -46,8 +46,11 @@ type ModuleAction struct {
 	Name        string            `json:"name"`
 	Label       map[string]string `json:"label"`
 	Description map[string]string `json:"description,omitempty"`
-	// Access is the key of the access setting (#235) naming who may call it; nobody chosen: nobody.
-	Access string `json:"access"`
+	// Access is the key of the access setting (#235) naming who may call it; nobody chosen: nobody. An action has
+	// either Access or Permission.
+	Access string `json:"access,omitempty"`
+	// Permission is the short key of one of the module's own permissions: whoever holds it may call the action.
+	Permission string `json:"permission,omitempty"`
 	// Confirm asks the resident "Are you sure?" before the call.
 	Confirm bool `json:"confirm,omitempty"`
 	// CooldownS is how long one person waits before calling it again (0: no wait).
@@ -89,7 +92,14 @@ func checkActions(v validation, m *ModuleManifest) {
 		seen[a.Name] = true
 		checkLocalized(v, f+".label", a.Label, 40, true)
 		checkLocalized(v, f+".description", a.Description, 200, false)
-		if !slices.ContainsFunc(m.Settings.Fields, func(s ModuleSettingField) bool { return s.Key == a.Access && s.Type == SettingAccess }) {
+		switch {
+		case a.Access != "" && a.Permission != "":
+			v.add(f+".permission", "access_and_permission")
+		case a.Permission != "":
+			if _, ok := m.RolePermission(a.Permission); !ok {
+				v.add(f+".permission", "unknown_permission")
+			}
+		case !slices.ContainsFunc(m.Settings.Fields, func(s ModuleSettingField) bool { return s.Key == a.Access && s.Type == SettingAccess }):
 			v.add(f+".access", "no_access_setting")
 		}
 		if a.CooldownS < 0 || a.CooldownS > moduleActionMaxCool {

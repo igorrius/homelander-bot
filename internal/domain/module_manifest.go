@@ -46,7 +46,10 @@ type ModuleManifest struct {
 	// not supported yet: a module never sees people.
 	PersonalData []string             `json:"personal_data,omitempty"`
 	Settings     ModuleSettingsSchema `json:"settings"`
-	// Actions are what it offers residents in the bot and the cabinet, each guarded by an access setting (#236).
+	// Permissions are the module's own permissions roles may hold, as module:<code>.<key> (roles and access, spec §9).
+	Permissions []ModuleRolePermission `json:"permissions,omitempty"`
+	// Actions are what it offers residents in the bot and the cabinet, each guarded by an access setting (#236) or by
+	// one of its own permissions.
 	Actions []ModuleAction `json:"actions,omitempty"`
 	// Status is a data key it owns whose value (a string, or an object's "text") the bot and the cabinet show as the
 	// current state next to its actions ("Barrier: closed").
@@ -258,6 +261,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 		v.add("messages.dm", "unsupported")
 	}
 	m.Settings.check(v)
+	checkRolePermissions(v, m)
 	checkActions(v, m)
 	return v.err()
 }
