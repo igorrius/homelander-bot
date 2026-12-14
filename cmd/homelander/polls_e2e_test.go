@@ -102,7 +102,7 @@ func TestPollEndToEnd(t *testing.T) {
 		var card struct {
 			User struct{ ID int64 } `json:"user"`
 		}
-		_ = json.Unmarshal(do(t, "POST", base+"/api/v1/admin/users", fmt.Sprintf(`{"phone":%q,"firstName":%q,"lastName":"K","isResident":true}`,
+		_ = json.Unmarshal(do(t, "POST", base+"/api/v1/admin/users", fmt.Sprintf(`{"phone":%q,"firstName":%q,"lastName":"K"}`,
 			phone, p.FirstName), cookie, 201), &card)
 		do(t, "POST", fmt.Sprintf("%s/api/v1/admin/users/%d/residencies", base, card.User.ID),
 			fmt.Sprintf(`{"premiseId":%d,"statusId":%d}`, flat5, owner), cookie, 201)

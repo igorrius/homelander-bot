@@ -133,7 +133,6 @@ fi
 OWNER=$(api GET /admin/statuses | jq -r '[.[] | select(.code=="owner")][0].id')
 ME=$(api GET /me)
 MYID=$(jq -r .id <<<"$ME")
-api PATCH "/admin/users/$MYID" '{"isResident":true}' >/dev/null
 if [[ $(jq '.residencies | length' <<<"$ME") == 0 ]]; then
 	api POST "/admin/users/$MYID/residencies" "{\"premiseId\":$APT,\"statusId\":$OWNER}" >/dev/null
 fi

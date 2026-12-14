@@ -81,7 +81,7 @@ async function shotsFor(demo, lang) {
   const parking = byKind('other')[0]
   const lived = (await api(demo, '/admin/premises?occupied=true&pageSize=1')).items[0]
   const unset = (await api(demo, '/admin/premises?area=missing&pageSize=1')).items[0]
-  const resident = (await api(demo, '/admin/users?isResident=true&status=active&pageSize=1')).items[0]
+  const resident = (await api(demo, '/admin/users?resident=true&status=active&pageSize=1')).items[0]
   // An export prepared in the background (step 5), so the list of prepared exports has a ready one.
   await api(demo, '/admin/property/exports', 'POST', { house: String(h1.id), lang })
   for (let i = 0; i < 50 && (await api(demo, '/admin/property/exports')).items.some((e) => e.status === 'building'); i++) {

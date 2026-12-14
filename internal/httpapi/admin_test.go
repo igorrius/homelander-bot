@@ -93,7 +93,7 @@ func TestApproveFlow(t *testing.T) {
 
 func TestAddUserAndCard(t *testing.T) {
 	e, tok := adminEnv(t)
-	r := e.do("POST", "/api/v1/admin/users", map[string]any{"phone": "0500000005", "firstName": "Ада", "lastName": "Лав", "isResident": false, "isAdmin": true}, tok, "")
+	r := e.do("POST", "/api/v1/admin/users", map[string]any{"phone": "0500000005", "firstName": "Ада", "lastName": "Лав"}, tok, "")
 	if r.Code != 201 {
 		t.Fatalf("add = %d %s", r.Code, r.Body)
 	}
@@ -117,20 +117,23 @@ func TestAddUserAndCard(t *testing.T) {
 	}
 }
 
-// TestPatchUserIgnoresRoleFlags: the old role switches are accepted and not read; roles are given through the role
-// endpoints (roles Task 5).
-func TestPatchUserIgnoresRoleFlags(t *testing.T) {
+// TestPatchUserRefusesOldRoleFlags: the old role switches answer 422 validation (use_roles), and nothing changes.
+func TestPatchUserRefusesOldRoleFlags(t *testing.T) {
 	e, tok := adminEnv(t)
-	me, _ := e.r.Users.GetByPhone(ctx, "+380500000099")
-	r := e.do("PATCH", "/api/v1/admin/users/"+strconv.FormatInt(me.ID, 10), map[string]any{"isAdmin": false}, tok, "")
-	if r.Code != 200 || len(r.json()["user"].(map[string]any)["roles"].([]any)) != 1 {
-		t.Errorf("isAdmin false on self = %d %s", r.Code, r.Body)
-	}
 	other := e.mkUser("+380500000001")
-	r = e.do("PATCH", "/api/v1/admin/users/"+strconv.FormatInt(other.ID, 10), map[string]any{"isAdmin": true, "isOperator": true,
-		"isResident": true, "firstName": "Нове"}, tok, "")
-	if u := r.json()["user"].(map[string]any); r.Code != 200 || len(u["roles"].([]any)) != 0 || u["resident"] != false || u["firstName"] != "Нове" {
-		t.Errorf("isAdmin true = %d %s", r.Code, r.Body)
+	path := "/api/v1/admin/users/" + strconv.FormatInt(other.ID, 10)
+	for _, flag := range []string{"isAdmin", "isOperator", "isResident"} {
+		r := e.do("PATCH", path, map[string]any{flag: true, "firstName": "Нове"}, tok, "")
+		if r.Code != 422 || !strings.Contains(r.Body.String(), flag) || !strings.Contains(r.Body.String(), "use_roles") {
+			t.Errorf("%s = %d %s", flag, r.Code, r.Body)
+		}
+	}
+	u := e.do("GET", path, nil, tok, "").json()["user"].(map[string]any)
+	if len(u["roles"].([]any)) != 0 || u["resident"] != false || u["firstName"] == "Нове" {
+		t.Errorf("user changed: %v", u)
+	}
+	if r := e.do("POST", "/api/v1/admin/users", map[string]any{"phone": "0500000007", "firstName": "А", "lastName": "Б", "isAdmin": true}, tok, ""); r.Code != 422 {
+		t.Errorf("add with isAdmin = %d %s", r.Code, r.Body)
 	}
 }
 
