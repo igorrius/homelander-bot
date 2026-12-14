@@ -21,20 +21,13 @@ func TestModuleActionSafety(t *testing.T) {
 	en := func(_ ctxT) string { return "en" }
 	rt.Notifier = &domain.Notifier{R: e.r, Now: e.clock.Now, I18n: tr, DefaultLocale: en}
 	rt.I18n, rt.DefaultLocale = tr, en
-	ls := &domain.LabelService{R: e.r, Now: e.clock.Now}
 	boss := e.mkUser("+380500000061", admin)
 	e.link(boss, "661")
 	a := actor(boss)
-	gate, err := ls.Create(ctx, "Barrier users", "", a)
-	e.must(err)
 	install(t, rt, gateManifest(), gateSource)
-	alice := e.mkUser("+380500000062")
-	bob := e.mkUser("+380500000063")
-	e.must(ls.SetLabels(ctx, userT(alice), []int64{gate.ID}, a))
-	e.must(ls.SetLabels(ctx, userT(bob), []int64{gate.ID}, a))
-	if _, err := rt.SaveSettings(ctx, "gates", raw(`{"users":[`+itoa(gate.ID)+`]}`), a); err != nil {
-		t.Fatal(err)
-	}
+	e.mkRole("gate_users", domain.ModulePermission("gates", "use"))
+	alice := e.mkUser("+380500000062", holding("gate_users"))
+	bob := e.mkUser("+380500000063", holding("gate_users"))
 	names := func(userID int64) string {
 		t.Helper()
 		views, err := rt.ActionsFor(ctx, userID)

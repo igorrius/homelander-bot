@@ -237,17 +237,3 @@ func TestUserLabelsGuard(t *testing.T) {
 	refused("labelling an Administrator", c.admin, []int64{}, mgr)
 	allowed("the system", mgr, []int64{plain.ID}, domain.Actor{})
 }
-
-func TestSetLabelsOnUserQueuesTheMenu(t *testing.T) {
-	t.Parallel()
-	c := newChatEnv(t)
-	ls := c.labels()
-	a := actor(c.admin)
-	u := c.mkUser("+380500000012")
-	l := c.mkLabel("gate")
-	c.link(u, "412")
-	c.must(ls.SetLabels(ctx, userT(u), []int64{l.ID}, a))
-	if got := c.queued(); got[u.ID] != "412" {
-		t.Fatalf("queue = %v, want %d queued", got, u.ID)
-	}
-}

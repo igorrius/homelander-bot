@@ -28,16 +28,14 @@ export function on_event(e) {
 func gateManifest() domain.ModuleManifest {
 	m := manifest("gates", []string{"install"}, []string{"gates.*"}, nil)
 	m.Name = map[string]string{"en": "Gates"}
-	m.Settings = domain.ModuleSettingsSchema{Fields: []domain.ModuleSettingField{
-		{Key: "users", Type: domain.SettingAccess, Label: map[string]string{"en": "Who may open"}},
-	}}
 	label := func(s string) map[string]string { return map[string]string{"en": s} }
+	m.Permissions = []domain.ModuleRolePermission{{Key: "use", Name: label("Use the gates")}}
 	m.Actions = []domain.ModuleAction{
-		{Name: "open", Label: label("Open"), Access: "users", Confirm: true, CooldownS: 10},
-		{Name: "status", Label: label("Status"), Access: "users"},
-		{Name: "broken", Label: label("Broken"), Access: "users"},
-		{Name: "bad", Label: label("Bad"), Access: "users"},
-		{Name: "busy", Label: label("Busy"), Access: "users"},
+		{Name: "open", Label: label("Open"), Permission: "use", Confirm: true, CooldownS: 10},
+		{Name: "status", Label: label("Status"), Permission: "use"},
+		{Name: "broken", Label: label("Broken"), Permission: "use"},
+		{Name: "bad", Label: label("Bad"), Permission: "use"},
+		{Name: "busy", Label: label("Busy"), Permission: "use"},
 	}
 	m.Status = "gates.status"
 	return m
@@ -53,13 +51,13 @@ func TestModuleActionsManifest(t *testing.T) {
 		t.Error("listens to its actions only")
 	}
 	bad := gateManifest()
-	bad.Actions[0].Access = "nobody"
+	bad.Actions[0].Permission = "nobody"
 	bad.Actions[1].Name = "Open Now"
 	bad.Actions[2].Name = "open"
 	bad.Actions[3].CooldownS = -1
 	bad.Status = "power.state"
 	var v *domain.ValidationError
-	if err := bad.Validate(nil); !errors.As(err, &v) || v.Fields["actions.0.access"] != "no_access_setting" ||
+	if err := bad.Validate(nil); !errors.As(err, &v) || v.Fields["actions.0.permission"] != "unknown_permission" ||
 		v.Fields["actions.1.name"] != "invalid" || v.Fields["actions.2.name"] != "duplicate" ||
 		v.Fields["actions.3.cooldown_s"] != "invalid" || v.Fields["status"] != "not_own" {
 		t.Fatalf("err = %v", err)
@@ -70,26 +68,21 @@ func TestModuleRunAction(t *testing.T) {
 	t.Parallel()
 	e, rt := moduleEnv(t)
 	rt.Limits.Timeout = 300 * time.Millisecond
-	ls := &domain.LabelService{R: e.r, Now: e.clock.Now}
 	boss := e.mkUser("+380500000051", admin)
 	a := actor(boss)
-	gate, err := ls.Create(ctx, "Barrier users", "", a)
-	e.must(err)
 	install(t, rt, gateManifest(), gateSource)
+	users := e.mkRole("gate_users", domain.ModulePermission("gates", "use"))
 	alice := e.mkUser("+380500000052")
 	bob := e.mkUser("+380500000053")
-	e.must(ls.SetLabels(ctx, userT(alice), []int64{gate.ID}, a))
 
-	// Nobody chosen yet: nobody may, and nobody sees the actions.
+	// Nobody holds the permission yet: nobody may, and nobody sees the actions.
 	if _, err := rt.RunAction(ctx, "gates", "open", alice.ID, domain.ActionSurfaceBot); !errors.Is(err, domain.ErrActionForbidden) {
-		t.Fatalf("before access is chosen: %v", err)
+		t.Fatalf("before the role is given: %v", err)
 	}
 	if got, _ := rt.ActionsFor(ctx, alice.ID); len(got) != 0 {
-		t.Errorf("actions before access = %+v", got)
+		t.Errorf("actions before the role = %+v", got)
 	}
-	if _, err := rt.SaveSettings(ctx, "gates", raw(`{"users":[`+itoa(gate.ID)+`]}`), a); err != nil {
-		t.Fatal(err)
-	}
+	e.must(e.roles.Assign(ctx, alice.ID, users.ID, a))
 	views, err := rt.ActionsFor(ctx, alice.ID)
 	if err != nil || len(views) != 5 || views[0].Name != "open" || !views[0].Confirm || views[0].ModuleName["en"] != "Gates" {
 		t.Fatalf("alice's actions = %+v, %v", views, err)
@@ -144,13 +137,13 @@ func TestModuleRunAction(t *testing.T) {
 		t.Errorf("log:\n%s", l)
 	}
 
-	// Without access by any route: a stranger, a person whose label was taken off, a disabled person.
+	// Without the permission: a stranger, a person whose role was taken off.
 	if _, err := rt.RunAction(ctx, "gates", "status", bob.ID, domain.ActionSurfaceBot); !errors.Is(err, domain.ErrActionForbidden) {
 		t.Errorf("bob = %v", err)
 	}
-	e.must(ls.SetLabels(ctx, userT(alice), nil, a))
+	e.must(e.roles.Unassign(ctx, alice.ID, users.ID, a))
 	if _, err := rt.RunAction(ctx, "gates", "status", alice.ID, domain.ActionSurfaceBot); !errors.Is(err, domain.ErrActionForbidden) {
-		t.Errorf("label taken off = %v", err)
+		t.Errorf("role taken off = %v", err)
 	}
 	if _, err := rt.RunAction(ctx, "gates", "fly", alice.ID, domain.ActionSurfaceBot); !errors.Is(err, domain.ErrActionUnavailable) {
 		t.Errorf("no such action = %v", err)
@@ -188,17 +181,14 @@ func TestModuleActionInSandbox(t *testing.T) {
 }
 
 // rightsManifest is the gate module declaring open and cameras.view: it listens to button, offers open (to whoever
-// holds module:gate.open) and status (to the labels of its access setting users), and records what it gets.
+// holds module:gate.open) and status (to whoever holds module:gate.cameras.view), and records what it gets.
 func rightsManifest() domain.ModuleManifest {
 	m := gatePermsManifest()
 	m.Events = []string{"button"}
-	m.Settings = domain.ModuleSettingsSchema{Fields: []domain.ModuleSettingField{
-		{Key: "users", Type: domain.SettingAccess, Label: map[string]string{"en": "Who may see the status"}},
-	}}
 	label := func(s string) map[string]string { return map[string]string{"en": s} }
 	m.Actions = []domain.ModuleAction{
 		{Name: "open", Label: label("Open"), Permission: "open"},
-		{Name: "status", Label: label("Status"), Access: "users"},
+		{Name: "status", Label: label("Status"), Permission: "cameras.view"},
 	}
 	return m
 }
@@ -278,7 +268,7 @@ func TestActionByPermission(t *testing.T) {
 	}
 
 	// An Administrator holds every module permission.
-	if views, err := rt.ActionsFor(ctx, a.ID); err != nil || !slices.Equal(actionNames(views), []string{"gate/open"}) {
+	if views, err := rt.ActionsFor(ctx, a.ID); err != nil || !slices.Equal(actionNames(views), []string{"gate/open", "gate/status"}) {
 		t.Errorf("A's actions = %v, %v", actionNames(views), err)
 	}
 	if out, err := rt.RunAction(ctx, "gate", "open", a.ID, domain.ActionSurfaceBot); err != nil || !out.OK {
@@ -289,7 +279,7 @@ func TestActionByPermission(t *testing.T) {
 	}
 
 	// Switched off: nobody sees or runs it.
-	if _, err := rt.SetActionsOff(ctx, "gate", []string{"open"}, domain.Actor{}); err != nil {
+	if _, err := rt.SetActionsOff(ctx, "gate", []string{"open", "status"}, domain.Actor{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, u := range []domain.User{h, a} {
@@ -302,18 +292,25 @@ func TestActionByPermission(t *testing.T) {
 	}
 }
 
-func TestAccessActionUnchanged(t *testing.T) {
+// Labels route messages and grant nothing: a resident carrying a label, even their residency status's own, gets no
+// action until a role gives them the permission that guards it.
+func TestLabelsGrantNoAction(t *testing.T) {
 	t.Parallel()
 	e, rt, h, res, a := rightsEnv(t)
 	ls := &domain.LabelService{R: e.r, Now: e.clock.Now}
-	gate, err := ls.Create(ctx, "Status readers", "", actor(a))
+	readers, err := ls.Create(ctx, "Status readers", "", actor(a))
 	e.must(err)
-	if _, err := rt.SaveSettings(ctx, "gate", raw(`{"users":[`+itoa(gate.ID)+`]}`), actor(a)); err != nil {
-		t.Fatal(err)
+	e.must(ls.SetLabels(ctx, userT(res), []int64{readers.ID}, actor(a)))
+	if views, err := rt.ActionsFor(ctx, res.ID); err != nil || len(views) != 0 {
+		t.Errorf("Res's actions by a label = %v, %v", actionNames(views), err)
 	}
-	e.must(ls.SetLabels(ctx, userT(res), []int64{gate.ID}, actor(a)))
+	if _, err := rt.RunAction(ctx, "gate", "status", res.ID, domain.ActionSurfaceBot); !errors.Is(err, domain.ErrActionForbidden) {
+		t.Errorf("Res's status by a label: %v", err)
+	}
 
-	want := map[int64][]string{h.ID: {"gate/open"}, res.ID: {"gate/status"}, a.ID: {"gate/open"}}
+	viewers := e.mkRole("viewers", domain.ModulePermission("gate", "cameras.view"))
+	e.must(e.roles.Assign(ctx, res.ID, viewers.ID, actor(a)))
+	want := map[int64][]string{h.ID: {"gate/open"}, res.ID: {"gate/status"}, a.ID: {"gate/open", "gate/status"}}
 	for id, names := range want {
 		if views, err := rt.ActionsFor(ctx, id); err != nil || !slices.Equal(actionNames(views), names) {
 			t.Errorf("%d's actions = %v, %v; want %v", id, actionNames(views), err, names)
@@ -322,13 +319,11 @@ func TestAccessActionUnchanged(t *testing.T) {
 	if out, err := rt.RunAction(ctx, "gate", "status", res.ID, domain.ActionSurfaceBot); err != nil || !out.OK {
 		t.Errorf("Res's status = %+v, %v", out, err)
 	}
-	if f := eventFields(t, e, "gate", "action:status"); f["permissions"] != `[]` || f["resident"] != "true" {
+	if f := eventFields(t, e, "gate", "action:status"); f["permissions"] != `["cameras.view"]` || f["resident"] != "true" {
 		t.Errorf("Res's status event = %v", f)
 	}
-	for _, u := range []domain.User{h, a} {
-		if _, err := rt.RunAction(ctx, "gate", "status", u.ID, domain.ActionSurfaceBot); !errors.Is(err, domain.ErrActionForbidden) {
-			t.Errorf("%d's status without the label: %v", u.ID, err)
-		}
+	if _, err := rt.RunAction(ctx, "gate", "status", h.ID, domain.ActionSurfaceBot); !errors.Is(err, domain.ErrActionForbidden) {
+		t.Errorf("H's status without cameras.view: %v", err)
 	}
 }
 
@@ -360,10 +355,10 @@ func TestMenusQueuedWhenActionsChange(t *testing.T) {
 		t.Errorf("an upgrade with the same actions queued %v", got)
 	}
 
-	// Another guard is another menu: status now needs cameras.view.
+	// Another guard is another menu: status now needs open.
 	guarded := rightsManifest()
 	guarded.Version = "1.0.2"
-	guarded.Actions[1].Access, guarded.Actions[1].Permission = "", "cameras.view"
+	guarded.Actions[1].Permission = "open"
 	install(t, rt, guarded, rightsSource)
 	if got := e.queued(); !maps.Equal(got, everyone) {
 		t.Errorf("an upgrade changing a guard queued %v, want %v", got, everyone)

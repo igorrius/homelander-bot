@@ -48,8 +48,8 @@ func TestModulePermissionsAdded(t *testing.T) {
 		t.Errorf("stock.read added = %+v", a)
 	}
 	act := prev
-	act.Actions = []ModuleAction{{Name: "open", Access: "users"}}
-	if a := permissionsOf(act).added(permissionsOf(prev)); fmt.Sprint(a.Actions) != "[open (users)]" || a.Empty() {
+	act.Actions = []ModuleAction{{Name: "open", Permission: "open"}}
+	if a := permissionsOf(act).added(permissionsOf(prev)); fmt.Sprint(a.Actions) != "[open (permission: open)]" || a.Empty() {
 		t.Errorf("an action added = %+v", a)
 	}
 	if !permissionsOf(prev).added(permissionsOf(prev)).Empty() {

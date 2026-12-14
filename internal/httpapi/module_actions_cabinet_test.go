@@ -1,8 +1,6 @@
 package httpapi_test
 
 import (
-	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -26,23 +24,17 @@ func TestCabinetModuleActions(t *testing.T) {
 	label := func(s string) map[string]string { return map[string]string{"en": s} }
 	m := domain.ModuleManifest{Code: "gates", Version: "1.0.0", API: domain.ModuleAPI, Name: label("Gates"),
 		Data:     domain.ModuleData{Own: []string{"gates.*"}},
-		Settings: domain.ModuleSettingsSchema{Fields: []domain.ModuleSettingField{{Key: "users", Type: domain.SettingAccess, Label: label("Who")}}},
-		Actions: []domain.ModuleAction{{Name: "open", Label: label("Open"), Access: "users", Confirm: true, CooldownS: 30},
-			{Name: "status", Label: label("Status"), Access: "users"}}}
+		Permissions: []domain.ModuleRolePermission{{Key: "use", Name: label("Use the gates")}},
+		Actions: []domain.ModuleAction{{Name: "open", Label: label("Open"), Permission: "use", Confirm: true, CooldownS: 30},
+			{Name: "status", Label: label("Status"), Permission: "use"}}}
 	if _, err := rt.Install(ctx, m, `export function on_event(e) { return {text: "Done " + e.data.surface}; }`, domain.Actor{}); err != nil {
 		t.Fatal(err)
 	}
-	users, err := e.api.Labels.Create(ctx, "Barrier", "", domain.Actor{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := rt.SaveSettings(ctx, "gates", json.RawMessage(fmt.Sprintf(`{"users":[%d]}`, users.ID)), domain.Actor{}); err != nil {
-		t.Fatal(err)
-	}
+	users := e.withRole("gate_users", domain.ModulePermission("gates", "use"))
 	alice := e.mkUser("+380500000081")
 	tok := e.login(alice)
 
-	// Without access: no widgets, and a call is refused at the endpoint, whatever the page shows.
+	// Without the permission: no widgets, and a call is refused at the endpoint, whatever the page shows.
 	if r := e.do("GET", "/api/v1/me/actions", nil, tok, ""); r.Code != 200 || strings.TrimSpace(r.Body.String()) != "[]" {
 		t.Fatalf("no access = %d %s", r.Code, r.Body)
 	}
@@ -53,7 +45,7 @@ func TestCabinetModuleActions(t *testing.T) {
 		t.Errorf("signed out = %d", r.Code)
 	}
 
-	if err := e.api.Labels.SetLabels(ctx, domain.LabelTarget{Type: domain.TargetUser, ID: alice.ID}, []int64{users.ID}, domain.Actor{}); err != nil {
+	if err := e.r.Roles.Assign(ctx, alice.ID, users.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	r := e.do("GET", "/api/v1/me/actions", nil, tok, "")

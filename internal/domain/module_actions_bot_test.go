@@ -24,19 +24,14 @@ func TestModuleActionsBot(t *testing.T) {
 	rt.MenuChanged = func() { menuChanged.Add(1) }
 	msgr := &fakeMessenger{}
 	bot := &domain.ModuleActionsBot{RT: rt, Messengers: domain.Messengers{"telegram": msgr}}
-	ls := &domain.LabelService{R: e.r, Now: e.clock.Now}
 	boss := e.mkUser("+380500000071", admin)
 	a := actor(boss)
-	gate, err := ls.Create(ctx, "Barrier users", "", a)
-	e.must(err)
 
 	install(t, rt, gateManifest(), gateSource)
 	if menuChanged.Load() != 1 {
 		t.Errorf("after install: refreshed %d", menuChanged.Load())
 	}
-	if _, err := rt.SaveSettings(ctx, "gates", raw(`{"users":[`+itoa(gate.ID)+`]}`), a); err != nil {
-		t.Fatal(err)
-	}
+	users := e.mkRole("gate_users", domain.ModulePermission("gates", "use"))
 	alice := e.mkUser("+380500000072", func(u *domain.User) { u.Locale = "en" })
 	e.link(alice, "772")
 	press := func(data string) domain.ButtonReply {
@@ -62,8 +57,8 @@ func TestModuleActionsBot(t *testing.T) {
 	}
 
 	// With access: the module (its state once it keeps one) and a button per action, two in a row, and Refresh.
-	e.must(ls.SetLabels(ctx, userT(alice), []int64{gate.ID}, a))
-	if !bot.InMenuFor(ctx, alice) {
+	e.must(e.roles.Assign(ctx, alice.ID, users.ID, a))
+	if !bot.InMenuFor(ctx, e.get(alice.ID)) {
 		t.Error("/services not in the menu of someone with access")
 	}
 	if taken, err := bot.OnCommand(ctx, "telegram", "772", "772"); !taken || err != nil {
@@ -113,9 +108,9 @@ func TestModuleActionsBot(t *testing.T) {
 	if _, err := bot.OnButton(ctx, "telegram", "772", "1", "ma:gates"); err == nil {
 		t.Error("bad data taken")
 	}
-	e.must(ls.SetLabels(ctx, userT(alice), nil, a))
+	e.must(e.roles.Unassign(ctx, alice.ID, users.ID, a))
 	if r := press("ma:gates:open:y"); !strings.HasPrefix(r.Text, "⛔ You may not use this") || !strings.Contains(r.Text, "nothing here") {
-		t.Errorf("label taken off = %q", r.Text)
+		t.Errorf("role taken off = %q", r.Text)
 	}
 	calls, _, _ := e.r.Audit.List(ctx, domain.AuditFilter{Actions: []string{domain.ActModuleAction}, Limit: 1})
 	if len(calls) != 1 || calls[0].Details["result"] != "forbidden" || calls[0].Details["surface"] != "bot" {
