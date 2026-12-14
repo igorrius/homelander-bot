@@ -52,8 +52,10 @@ export interface ModuleManifest {
   data: { own?: string[]; read?: string[] }
   http?: string[]
   settings: { fields?: SettingField[] }
-  /** What it offers residents in the bot and the cabinet, each guarded by an access setting. */
+  /** What it offers residents in the bot and the cabinet, each guarded by an access setting or a permission. */
   actions?: ModuleAction[]
+  /** Its own permissions roles may hold (module:<code>.<key>); a risky one is as sensitive as a core one. */
+  permissions?: ModuleRolePermission[]
   /** A data key it keeps its current state in, shown next to its actions. */
   status?: string
 }
@@ -63,10 +65,20 @@ export interface ModuleAction {
   name: string
   label: Record<string, string>
   description?: Record<string, string>
-  /** The key of the access setting naming who may use it. */
-  access: string
+  /** The key of the access setting naming who may use it (exactly one of access and permission). */
+  access?: string
+  /** The key of one of the module's own permissions: the roles holding it may use it. */
+  permission?: string
   confirm?: boolean
   cooldown_s?: number
+}
+
+/** A permission a module declares for roles; key is short ("cameras.view"). */
+export interface ModuleRolePermission {
+  key: string
+  name: Record<string, string>
+  description?: Record<string, string>
+  risk?: boolean
 }
 
 /** A call of a module action, newest first: who, which, from where and how it went. */

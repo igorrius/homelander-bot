@@ -1,7 +1,7 @@
 // Shapes of the JSON API (internal/httpapi), field names as the server sends them.
 import type { MobileMenu } from '../cabinet/bottomBar'
 import type { Locale } from '../i18n'
-import type { Permission } from '../lib/permissions'
+import type { ModulePermission, Permission } from '../lib/permissions'
 
 export type { Locale }
 export type LocalizedText = Partial<Record<Locale, string>>
@@ -54,14 +54,22 @@ export interface Role extends RoleRef {
   labelId: number | null
 }
 
-/** One catalog permission (GET /admin/permissions), in catalog order; its name and description are panel texts. */
+/**
+ * One catalog permission (GET /admin/permissions), in catalog order: the core keys, named by panel texts
+ * (admin.perm.<key>), then every installed module's own (group "module"), named by the module's manifest.
+ */
 export interface PermissionDef {
-  key: Permission
-  group: 'people' | 'communication' | 'work' | 'system'
+  key: Permission | ModulePermission
+  group: 'people' | 'communication' | 'work' | 'system' | 'module'
   /** Risk-flagged: shown apart with a warning, and adding it to a role alerts the administrators. */
   risk: boolean
   /** The permissions it gives with it. */
-  implies: Permission[]
+  implies: (Permission | ModulePermission)[]
+  /** A module's permission: the module's code and name, the permission's name and description, by language. */
+  module?: string
+  moduleName?: Record<string, string>
+  name?: Record<string, string>
+  description?: Record<string, string>
 }
 
 /** A person who holds a role (GET /admin/roles/{id}/holders), named as the viewer may see them. */

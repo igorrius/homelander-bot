@@ -3,7 +3,8 @@ import { IconArrowRight, IconRobot } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
+import { pickText } from '../../api/installedModules'
+import { useApplyProposal, useProposal, useRejectProposal, type ChatLeavePreview, type DataProposalPreview, type LabelDeletePreview, type ModuleDiffLine, type ModuleInstallPreview, type ModulePermissionPreview, type ModulePermissions, type ModuleRemovePreview, type Proposal, type QuestionnaireProposalPreview, type StockApplyPreview, type StockDeletePreview } from '../../api/proposals'
 import { BackLink } from '../../components/BackLink'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
@@ -162,6 +163,7 @@ function ModuleInstall({ p }: { p: Proposal }) {
           </List.Item>
         ))}
       </List>
+      {(v.rolePermissions ?? []).length > 0 && <RolePermissions perms={v.rolePermissions ?? []} />}
       <Group gap="xs">
         <Text size="sm" fw={600}>{t('admin.proposals.module.test')}</Text>
         {v.test ? (
@@ -201,6 +203,33 @@ function ModuleInstall({ p }: { p: Proposal }) {
   )
 }
 
+/** The permissions a module declares for roles: each name, the risky ones marked, and how many roles hold it now. */
+function RolePermissions({ perms }: { perms: ModulePermissionPreview[] }) {
+  const { t, i18n } = useTranslation()
+  return (
+    <Stack gap={4} data-testid="role-permissions">
+      <Text size="sm" fw={600}>{t('admin.proposals.module.rolePermissions')}</Text>
+      <Text size="xs" c="dimmed">{t('admin.proposals.module.rolePermissionsHint')}</Text>
+      <List size="sm" spacing={4}>
+        {perms.map((p) => {
+          const description = pickText(p.description, i18n.language)
+          return (
+            <List.Item key={p.key}>
+              <Group gap={6}>
+                <Text size="sm" span>{pickText(p.name, i18n.language) || p.key}</Text>
+                <Code>{p.key}</Code>
+                {p.risk && <Badge color="orange" variant="light" size="sm">{t('admin.proposals.module.risk')}</Badge>}
+              </Group>
+              {description && <Text size="xs" c="dimmed">{description}</Text>}
+              {p.roles > 0 && <Text size="xs">{t('admin.proposals.module.rolesHolding', { count: p.roles })}</Text>}
+            </List.Item>
+          )
+        })}
+      </List>
+    </Stack>
+  )
+}
+
 /** What an update may do that the installed version may not. */
 function AddedPermissions({ added }: { added: ModulePermissions }) {
   const { t } = useTranslation()
@@ -208,6 +237,7 @@ function AddedPermissions({ added }: { added: ModulePermissions }) {
     ['listens', added.events], ['writes', added.own], ['reads', added.read], ['publishes', added.publishes],
     ['webhooks', added.webhooks], ['messages', (added.messages ?? []).map((m) => t(`admin.proposals.module.message.${m}`))],
     ['http', added.http], ['settings', added.settings], ['offers', added.actions ?? []], ['fields', added.fields ?? []],
+    ['rolePermissions', added.rolePermissions ?? []],
   ]
   const some = rows.filter(([, l]) => l.length > 0)
   if (some.length === 0) return <Alert color="green" variant="light">{t('admin.proposals.module.noNew')}</Alert>

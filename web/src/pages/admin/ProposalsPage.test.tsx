@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
@@ -109,6 +109,28 @@ describe('Agents’ proposals', () => {
     expect(screen.getByText(uk.admin.proposals.module.passed)).toBeInTheDocument()
     expect(screen.getByText(/data\.set × 2/)).toBeInTheDocument()
     expect(screen.getByText('export function on_event(e) {}')).toBeInTheDocument()
+  })
+
+  it('lists the permissions a module to install declares for roles', async () => {
+    const mod = {
+      ...proposal, kind: 'module.install', target: 'module:gate', summary: 'встановити модуль «Gate» 1.0.0, який зібрав агент',
+      preview: { code: 'gate', version: '1.0.0', name: { en: 'Gate' }, events: ['install'], publishes: [], webhooks: [], own: ['gate.*'],
+        read: [], http: [], settings: [], messages: [], source: 'export function on_event(e) {}', lines: 1, hash: 'abc', test: null,
+        rolePermissions: [
+          { key: 'open', name: { en: 'Open the barrier' }, risk: false, roles: 0 },
+          { key: 'cameras.view', name: { en: 'See the cameras' }, description: { en: 'Live pictures of the entrance.' }, risk: true, roles: 1 },
+        ] },
+    }
+    mockApi({ ...adminRoutes, 'GET /admin/proposals/8': { body: { proposal: mod } } })
+    renderApp('/admin/proposals/8')
+    const block = (await screen.findByText(uk.admin.proposals.module.rolePermissions)).closest('[data-testid="role-permissions"]') as HTMLElement
+    const open = within(block).getByText('Open the barrier').closest('li') as HTMLElement
+    const cams = within(block).getByText('See the cameras').closest('li') as HTMLElement
+    expect(within(open).queryByText(uk.admin.proposals.module.risk)).toBeNull()
+    expect(within(open).queryByText(/: 0$/)).toBeNull()
+    expect(within(cams).getByText(uk.admin.proposals.module.risk)).toBeInTheDocument()
+    expect(within(cams).getByText('Live pictures of the entrance.')).toBeInTheDocument()
+    expect(within(cams).getByText(uk.admin.proposals.module.rolesHolding.replace('{{count}}', '1'))).toBeInTheDocument()
   })
 
   it('shows an update\'s new permissions and its code change', async () => {

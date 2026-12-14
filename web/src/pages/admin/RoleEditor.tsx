@@ -5,6 +5,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useLabels } from '../../api/chats'
+import { pickText } from '../../api/installedModules'
 import { useMe } from '../../api/public'
 import { useCreateRole, usePermissionCatalog, useRoleHolders, useRoles, useUpdateRole } from '../../api/roles'
 import type { PermissionDef, Role } from '../../api/types'
@@ -18,7 +19,23 @@ import { StatusBadge } from './StatusBadge'
 /** The catalog's groups, in the order the editor shows them. */
 const groups = ['people', 'communication', 'work', 'system'] as const
 
-/** One block of permissions under a heading: a catalog group, or the sensitive permissions apart. */
+/**
+ * A permission's name and description: a core one's are panel texts (admin.perm.<key>), a module's come from its
+ * manifest in the viewer's language. Among the sensitive ones a module's permission is prefixed with its module's name.
+ */
+function usePermissionText() {
+  const { t, i18n } = useTranslation()
+  return (p: PermissionDef, withModule = false) => {
+    if (p.group !== 'module') return { name: t(`admin.perm.${p.key}.name`), description: t(`admin.perm.${p.key}.description`) }
+    const name = pickText(p.name, i18n.language) || p.key
+    return {
+      name: withModule ? t('admin.roles.modulePermission', { module: pickText(p.moduleName, i18n.language) || p.module, name }) : name,
+      description: pickText(p.description, i18n.language) || undefined,
+    }
+  }
+}
+
+/** One block of permissions under a heading: a catalog group, a module, or the sensitive permissions apart. */
 function PermissionBlock({ title, perms, checked, disabled, onToggle, warning }: {
   title: string
   perms: PermissionDef[]
@@ -27,7 +44,7 @@ function PermissionBlock({ title, perms, checked, disabled, onToggle, warning }:
   onToggle(key: string, on: boolean): void
   warning?: string
 }) {
-  const { t } = useTranslation()
+  const text = usePermissionText()
   const heading = useId()
   const body = (
     <Stack gap="sm" role="group" aria-labelledby={heading}>
@@ -36,10 +53,13 @@ function PermissionBlock({ title, perms, checked, disabled, onToggle, warning }:
         <Title order={3} size="h5" id={heading}>{title}</Title>
       </Group>
       {warning && <Text size="sm" c="dimmed">{warning}</Text>}
-      {perms.map((p) => (
-        <Checkbox key={p.key} label={t(`admin.perm.${p.key}.name`)} description={t(`admin.perm.${p.key}.description`)}
-          checked={checked(p.key)} disabled={disabled(p.key)} onChange={(e) => onToggle(p.key, e.currentTarget.checked)} />
-      ))}
+      {perms.map((p) => {
+        const { name, description } = text(p, !!warning)
+        return (
+          <Checkbox key={p.key} label={name} description={description}
+            checked={checked(p.key)} disabled={disabled(p.key)} onChange={(e) => onToggle(p.key, e.currentTarget.checked)} />
+        )
+      })}
     </Stack>
   )
   return warning ? <Paper withBorder p="md" style={{ borderColor: 'var(--mantine-color-orange-4)' }}>{body}</Paper> : body
@@ -47,7 +67,7 @@ function PermissionBlock({ title, perms, checked, disabled, onToggle, warning }:
 
 /** A role's name, description and permissions; a new role when role is undefined. */
 function RoleForm({ role, catalog }: { role?: Role; catalog: PermissionDef[] }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const me = useMe().data
   const create = useCreateRole()
@@ -62,6 +82,8 @@ function RoleForm({ role, catalog }: { role?: Role; catalog: PermissionDef[] }) 
   const all = effective(granted, catalog)
   // The server lets an editor change only a role whose rights they hold, and add only permissions they hold.
   const locked = !!role && ![...effective(role.permissions, catalog)].every((p) => can(me, p as PermissionDef['key']))
+  // Every installed module's own permissions, a block per module in catalog order (by module code).
+  const modules = [...new Set(catalog.filter((d) => d.group === 'module').map((d) => d.module ?? ''))]
   const { fields } = useApiErrors(m.error)
   const toggle = (key: string, on: boolean) =>
     setGranted((old) => {
@@ -84,8 +106,8 @@ function RoleForm({ role, catalog }: { role?: Role; catalog: PermissionDef[] }) 
       },
     })
   }
-  const block = (title: string, perms: PermissionDef[], warning?: string) => (
-    <PermissionBlock key={title} title={title} perms={perms} warning={warning} checked={(k) => all.has(k)}
+  const block = (key: string, title: string, perms: PermissionDef[], warning?: string) => (
+    <PermissionBlock key={key} title={title} perms={perms} warning={warning} checked={(k) => all.has(k)}
       disabled={(k) => locked || impliedByOthers.has(k) || !can(me, k as PermissionDef['key'])} onToggle={toggle} />
   )
   return (
@@ -96,8 +118,13 @@ function RoleForm({ role, catalog }: { role?: Role; catalog: PermissionDef[] }) 
           disabled={locked} />
         <Textarea label={t('admin.roles.descriptionField')} value={description} onChange={(e) => setDescription(e.currentTarget.value)}
           error={fields.description} disabled={locked} autosize minRows={2} />
-        {groups.map((g) => block(t(`admin.roles.groups.${g}`), catalog.filter((d) => d.group === g && !d.risk)))}
-        {block(t('admin.roles.risky'), catalog.filter((d) => d.risk), t('admin.roles.riskyWarning'))}
+        {groups.map((g) => block(g, t(`admin.roles.groups.${g}`), catalog.filter((d) => d.group === g && !d.risk)))}
+        {modules.map((code) => {
+          const perms = catalog.filter((d) => d.group === 'module' && d.module === code)
+          const plain = perms.filter((d) => !d.risk)
+          return plain.length > 0 && block(`module:${code}`, pickText(perms[0].moduleName, i18n.language) || code, plain)
+        })}
+        {block('risky', t('admin.roles.risky'), catalog.filter((d) => d.risk), t('admin.roles.riskyWarning'))}
         <Group justify="flex-end">
           <Button type="submit" loading={m.isPending} disabled={locked}>{t('common.save')}</Button>
         </Group>

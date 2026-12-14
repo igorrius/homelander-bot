@@ -70,22 +70,36 @@ func (h handlerCtx) listRoles(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, out)
 }
 
-// permissionDTO is one catalog key as the role editor shows it; its name and description are panel texts.
+// permissionDTO is one catalog key as the role editor shows it. A core key's name and description are panel texts;
+// a module's permission (group "module") carries its module and its names from the module's manifest.
 type permissionDTO struct {
-	Key     string   `json:"key"`
-	Group   string   `json:"group"`
-	Risk    bool     `json:"risk"`
-	Implies []string `json:"implies"`
+	Key         string            `json:"key"`
+	Group       string            `json:"group"`
+	Risk        bool              `json:"risk"`
+	Implies     []string          `json:"implies"`
+	Module      string            `json:"module,omitempty"`
+	ModuleName  map[string]string `json:"moduleName,omitempty"`
+	Name        map[string]string `json:"name,omitempty"`
+	Description map[string]string `json:"description,omitempty"`
 }
 
-func (h handlerCtx) listPermissions(w http.ResponseWriter, _ *http.Request) {
-	out := make([]permissionDTO, 0, len(domain.PermissionCatalog))
+func (h handlerCtx) listPermissions(w http.ResponseWriter, r *http.Request) {
+	modules, err := domain.ModulePermissionCatalog(r.Context(), h.api.Roles.R)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out := make([]permissionDTO, 0, len(domain.PermissionCatalog)+len(modules))
 	for _, d := range domain.PermissionCatalog {
 		implies := make([]string, 0, len(d.Implies))
 		for _, p := range d.Implies {
 			implies = append(implies, string(p))
 		}
-		out = append(out, permissionDTO{string(d.Key), d.Group, d.Risk, implies})
+		out = append(out, permissionDTO{Key: string(d.Key), Group: d.Group, Risk: d.Risk, Implies: implies})
+	}
+	for _, p := range modules {
+		out = append(out, permissionDTO{Key: string(p.Key), Group: "module", Risk: p.Risk, Implies: []string{},
+			Module: p.Module, ModuleName: p.ModuleName, Name: p.Name, Description: p.Description})
 	}
 	WriteJSON(w, http.StatusOK, out)
 }

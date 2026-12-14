@@ -6,7 +6,7 @@ import type { Role } from '../../api/types'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi, type Route } from '../../test/api'
-import { admin, adminPremiseSearch, permissionCatalog, roles, statuses, userCard } from '../../test/fixtures'
+import { admin, adminPremiseSearch, gatePermissions, permissionCatalog, roles, statuses, userCard } from '../../test/fixtures'
 import { renderWithProviders } from '../../test/render'
 import { pickPremise } from '../../test/select'
 import { InviteModal } from './InviteModal'
@@ -59,6 +59,19 @@ describe('InviteModal', () => {
     await user.click(await within(dialog).findByRole('checkbox', { name: 'Editor' }))
     expect(submit()).toBeEnabled()
     await user.click(within(dialog).getByRole('checkbox', { name: 'Contacts' }))
+    expect(submit()).toBeDisabled()
+    expect(within(dialog).getByText(uk.admin.invite.phoneRequired)).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText(new RegExp(uk.register.phone)), '+380500000003')
+    expect(submit()).toBeEnabled()
+  })
+
+  it("makes the phone required for a role with a module's risk-flagged permission", async () => {
+    const cams: Role = { id: 5, key: 'r_cams', name: 'Cameras', description: '', system: false, permissions: ['module:gate.cameras.view'], holders: 0, labelId: null }
+    mockApi(routes(admin, { 'GET /admin/roles': { body: [...allRoles, cams] }, 'GET /admin/permissions': { body: [...permissionCatalog, ...gatePermissions] } }))
+    const { user } = render()
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(uk.register.firstName), 'Petro')
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Cameras' }))
     expect(submit()).toBeDisabled()
     expect(within(dialog).getByText(uk.admin.invite.phoneRequired)).toBeInTheDocument()
     await user.type(within(dialog).getByLabelText(new RegExp(uk.register.phone)), '+380500000003')

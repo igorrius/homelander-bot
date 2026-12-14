@@ -117,7 +117,8 @@
       "deleteConfirm": "Delete the role “{{name}}”? People with the role: {{count}}. They lose it at once.",
       "system": "Holds every permission, now and later. This role can't be changed or deleted.",
       "locked": "This role gives rights you don't have, so only someone who holds them can change it.",
-      "noHolders": "Nobody holds this role yet."
+      "noHolders": "Nobody holds this role yet.",
+      "modulePermission": "«{{module}}»: {{name}}"
     },
     "title": "Admin panel",
     "menu": "Menu",
@@ -2401,7 +2402,11 @@
           "remove": "takes people out of the house's groups (no ban: they can come back by invitation)"
         },
         "skipped": "… unchanged lines: {{count}}",
-        "fields": "Additional fields"
+        "fields": "Additional fields",
+        "rolePermissions": "Permissions for roles",
+        "rolePermissionsHint": "Roles can be given these on the roles page; the module learns which of them the person pressing its buttons holds.",
+        "risk": "Sensitive",
+        "rolesHolding": "Roles that already hold it: {{count}}"
       },
       "moduleRemove": "The module stops at once, and its settings, log and versions are deleted.",
       "moduleRemoveNoData": "It has no data of its own.",
@@ -2421,6 +2426,7 @@
       "actionsAllOn": "Actions are on",
       "actionsAllOnHint": "Switching this off hides all of the module's actions and refuses every call, while the rest of the module keeps working.",
       "actionWho": "Who may use it: {{setting}}",
+      "actionWhoPermission": "Who may use it: roles with «{{permission}}»",
       "activity": "Last calls",
       "activityEmpty": "Nobody has used the module's actions yet.",
       "surface": {

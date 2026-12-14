@@ -112,6 +112,18 @@ export interface ModuleInstallPreview {
   added?: ModulePermissions
   /** An update: its code change ("~" stands for unchanged lines left out). */
   diff?: ModuleDiffLine[]
+  /** The permissions it declares for roles, each with how many roles hold it now (a reinstalled module's kept ones). */
+  rolePermissions?: ModulePermissionPreview[]
+}
+
+/** A permission a module to install declares for roles; key is short. */
+export interface ModulePermissionPreview {
+  key: string
+  name: Record<string, string>
+  description?: Record<string, string>
+  risk: boolean
+  /** How many roles hold it now. */
+  roles: number
 }
 
 /** What removing a module would do (kind module.remove). */
@@ -137,6 +149,8 @@ export interface ModulePermissions {
   actions?: string[]
   /** Additional fields, "code (read)" / "code (write)". */
   fields?: string[]
+  /** The module's own permissions for roles, "key" or "key (risk)". */
+  rolePermissions?: string[]
 }
 
 export interface ModuleDiffLine {
