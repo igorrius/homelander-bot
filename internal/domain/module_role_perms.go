@@ -143,3 +143,87 @@ func riskOf(catalog []ModulePermissionInfo) PermSet {
 	}
 	return set
 }
+
+// Reasons of the role.updated entries written when a module's permissions leave the roles.
+const (
+	// StripModuleUpgrade: the installed manifest (an upgrade, a rollback or an install again) no longer declares them.
+	StripModuleUpgrade = "module_upgrade"
+	// StripModuleRemoved: the module was removed and nothing of it waits (no data, or its data was kept or deleted).
+	StripModuleRemoved = "module_removed"
+)
+
+// pruneModulePerms takes from every role the module:<code>.* keys whose short key is not in keep (nil: all of
+// them). Each role it changes gets one role.updated entry {"role", "name", "removed": [full keys], "reason"} and its
+// holders' menus are queued. Call it inside the lifecycle step's transaction.
+func pruneModulePerms(ctx context.Context, r Repos, now Clock, code string, keep []string, a Actor, reason string) error {
+	roles, err := r.Roles.List(ctx)
+	if err != nil {
+		return err
+	}
+	for _, role := range roles {
+		var kept, removed []Permission
+		for _, p := range role.Permissions {
+			if c, key, ok := ParseModulePermission(p); ok && c == code && !slices.Contains(keep, key) {
+				removed = append(removed, p)
+			} else {
+				kept = append(kept, p)
+			}
+		}
+		if len(removed) == 0 {
+			continue
+		}
+		role.Permissions = kept
+		if err := r.Roles.Update(ctx, &role); err != nil {
+			return err
+		}
+		if err := r.Audit.Add(ctx, AuditEntry{At: now(), ActorUserID: a.UserID, ActorService: a.Service, Action: ActRoleUpdated,
+			Target: RoleTarget(role.ID), IP: a.IP, Details: a.AuditDetails(map[string]any{"role": role.Key, "name": role.Name,
+				"removed": removed, "reason": reason})}); err != nil {
+			return err
+		}
+		holders, _, err := r.Users.List(ctx, UserFilter{RoleKey: role.Key})
+		if err != nil {
+			return err
+		}
+		ids := make([]int64, 0, len(holders))
+		for _, u := range holders {
+			ids = append(ids, u.ID)
+		}
+		if err := queueMenus(ctx, r, ids...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// permissionKeys are the short keys a manifest declares.
+func permissionKeys(m ModuleManifest) []string {
+	keys := make([]string, 0, len(m.Permissions))
+	for _, p := range m.Permissions {
+		keys = append(keys, p.Key)
+	}
+	return keys
+}
+
+// modulePermissionPreview lists the permissions m declares with how many roles hold each now.
+func modulePermissionPreview(ctx context.Context, r Repos, m ModuleManifest) ([]ModulePermissionPreview, error) {
+	out := make([]ModulePermissionPreview, 0, len(m.Permissions))
+	if len(m.Permissions) == 0 {
+		return out, nil
+	}
+	roles, err := r.Roles.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range m.Permissions {
+		full := ModulePermission(m.Code, p.Key)
+		n := 0
+		for _, role := range roles {
+			if slices.Contains(role.Permissions, full) {
+				n++
+			}
+		}
+		out = append(out, ModulePermissionPreview{Key: p.Key, Name: p.Name, Description: p.Description, Risk: p.Risk, Roles: n})
+	}
+	return out, nil
+}

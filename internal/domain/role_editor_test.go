@@ -477,6 +477,22 @@ func TestModuleRiskPermissionAlert(t *testing.T) {
 	}
 }
 
+// Creating a role with a risky module permission alerts once, as an update does.
+func TestModuleRiskPermissionAlertOnCreate(t *testing.T) {
+	t.Parallel()
+	e := gateRoleEnv(t)
+	e.withAlerts()
+	boss := e.mkUser("+380500000675", admin, func(u *domain.User) { u.FirstName, u.LastName = "Boss", "One" })
+	e.link(boss, "675")
+	if _, err := e.roles.Create(ctx, domain.RoleInput{Name: "Watcher", Permissions: []domain.Permission{
+		domain.ModulePermission("gate", "open"), domain.ModulePermission("gate", "cameras.view")}}, actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	if texts := e.outboxTexts(); len(texts) != 1 || !strings.Contains(texts[0], "Watcher") {
+		t.Errorf("alerts = %q", texts)
+	}
+}
+
 // D1: a module: key whose module is gone stays in the role through an edit, and the editor must still hold it.
 func TestRoleUpdateKeepsHiddenModulePermission(t *testing.T) {
 	t.Parallel()
