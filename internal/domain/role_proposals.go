@@ -14,7 +14,7 @@ import (
 // Role proposals (roles and access, spec §10): what an agent may not do to roles directly, it proposes, and a person
 // in the panel decides. The rules:
 //   - applying runs the role service's own methods as the applier, so every rule of §8 holds for them: roles.assign
-//     or roles.manage, coverage of every permission, nobody changes their own roles. Nothing escalates through a
+//     or roles.manage, coverage of every permission, nobody but an Administrator changes their own roles. Nothing escalates through a
 //     proposal;
 //   - Administrator is never proposed: every Check and Apply refuses it (ErrForbidden), whoever applies; Residents
 //     only for a change of its permissions (role.save);

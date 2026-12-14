@@ -7,8 +7,8 @@ import (
 )
 
 // The role endpoints (roles and access, spec §8): the list of roles for every staff page, and roles given and taken
-// on a person's card. The role service checks the rules (no escalation, nobody changes their own roles, the last
-// Administrator stays). The role editor (stage 2) creates, changes and deletes roles under the same service.
+// on a person's card. The role service checks the rules (no escalation, nobody but an Administrator changes their own
+// roles, the last Administrator stays). The role editor (stage 2) creates, changes and deletes roles under the same service.
 func registerRoles(h handlerCtx, routes map[string]adminRoute) {
 	if h.api.Roles == nil {
 		return

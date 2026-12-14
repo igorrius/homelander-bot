@@ -136,7 +136,7 @@ func (t tools) changeable(ctx context.Context, id int64, save bool) (domain.Role
 // roleError words what the role service refuses an Administrator's agent.
 func roleError(err error) error {
 	if errors.Is(err, domain.ErrForbidden) {
-		return plainError("forbidden: nobody changes their own roles or deletes a role they hold, and an agent widens no role in use (propose it with role_save instead)")
+		return plainError("forbidden: an agent changes no roles of the admin who connected it, nobody deletes a role they hold, and an agent widens no role in use (propose it with role_save instead)")
 	}
 	return err
 }

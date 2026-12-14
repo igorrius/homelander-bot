@@ -256,7 +256,9 @@ managed under **Residents → Roles** (for people with the right to manage roles
 
 - **Administrator** is the built-in role. It holds every permission, now and in later versions, and it cannot be
   edited or deleted. On the user card, **Add role** gives it and the **×** on its badge takes it away, after a
-  confirmation. It takes the right to assign roles, and only an Administrator can give or take Administrator. Nobody changes their own roles. The first administrator keeps
+  confirmation. It takes the right to assign roles, and only an Administrator can give or take Administrator. Only an Administrator gives and takes their own roles, on their own card (say, a board-member role, to get
+  its label's messages): they hold every permission already, so it changes none of their rights. They cannot take
+  Administrator from themselves; another Administrator can. The first administrator keeps
   the Administrator role (it has no **×**), and the first administrator and the last active one cannot be
   disabled.
 - **Residents** is the second built-in role. Everyone who lives here holds it automatically, from their premises:
@@ -281,7 +283,7 @@ managed under **Residents → Roles** (for people with the right to manage roles
   waits, they stay in the roles but hidden and not working, and are taken when the data is deleted or kept (or
   after 30 days). Installing the module again within that time brings them back.
 - **You cannot give what you do not hold.** The editor lets you add only permissions you have yourself, and the
-  invitation dialog and the **Roles** field on a card offer only roles your rights cover. Nobody changes their own
+  invitation dialog and the **Roles** field on a card offer only roles your rights cover. Nobody but an Administrator changes their own
   roles. A role that carries rights you lack can be changed only by someone who has them.
 - **Each role has its own label** (the **Label** under the role's name), kept by the system on everyone who holds the
   role, so a message to the label reaches them. Delete a role and its label goes too, with the role taken from
@@ -318,7 +320,7 @@ by an agent.
 - **A proposal you decide:** adding permissions to a role in use (someone holds it, whatever their status, or an
   open invitation or a pending proposal to give it names it), deleting a role someone holds, and giving a role to a person. Whoever holds the
   permission the change needs applies or rejects it in **Admin → Agents' proposals**, and applying checks
-  again, as that person, that they may give these rights and are not changing their own roles.
+  again, as that person, that they may give these rights and, unless they are an Administrator, are not changing their own roles.
 - **The agent never sees people.** It gets no names, phones or premises: a role shows how many people hold it,
   never who. Giving a role is always a proposal, and the agent gets the same answer whether or not anyone has the
   phone; the proposal shows the phone masked to the agent. You see who has the phone only in the panel, and when you
@@ -327,7 +329,7 @@ by an agent.
 - **Taking a role from a phone happens at once**, with the same answer whether or not anyone has that phone or
   held the role. It is still a real change: the audit log records it with the agent's name, so you see every
   such step. An agent that calls it on the phone of the admin who connected it, for a role that admin holds, is
-  refused, because nobody changes their own roles.
+  refused: an agent changes no roles of the admin who connected it.
 
 ### Labels and other rules about self-service {#self-service}
 
