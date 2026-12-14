@@ -17,6 +17,10 @@ func TestParseScopes(t *testing.T) {
 		"pages data read pages": {"read", "data", "pages"},
 		"read":                  {"read"},
 		"data bogus":            {"read", "data"},
+		// roles is never granted because an agent asks: only an Administrator's tick gives it.
+		"read roles":       {"read"},
+		"roles":            {"read"},
+		"pages roles data": {"read", "data", "pages"},
 	} {
 		if got := domain.ParseScopes(in); !reflect.DeepEqual(got, want) {
 			t.Errorf("ParseScopes(%q) = %v, want %v", in, got, want)
@@ -96,6 +100,30 @@ func TestMCPScopesConsent(t *testing.T) {
 	}
 	if g := m.grantOf(); !reflect.DeepEqual(g.Scopes, []string{"read"}) {
 		t.Errorf("read-only grant = %v", g.Scopes)
+	}
+
+	// roles: asked for, it is not granted…
+	r = m.req()
+	r.Scope = "read roles"
+	if _, err := m.auth.Approve(ctx, m.admin, r, actor(m.admin)); err != nil {
+		t.Fatal(err)
+	}
+	if g := m.grantOf(); g.Has(domain.ScopeRoles) {
+		t.Errorf("roles granted because the agent asked: %v", g.Scopes)
+	}
+	// …an Administrator ticking it grants it…
+	r.Granted = []string{"pages", "roles"}
+	if _, err := m.auth.Approve(ctx, m.admin, r, actor(m.admin)); err != nil {
+		t.Fatal(err)
+	}
+	if g := m.grantOf(); !reflect.DeepEqual(g.Scopes, []string{"read", "pages", "roles"}) {
+		t.Errorf("ticked roles = %v", g.Scopes)
+	}
+	// …and nobody without Administrator may tick it.
+	notAdmin := m.admin
+	notAdmin.Roles = nil
+	if _, err := m.auth.Approve(ctx, notAdmin, r, actor(m.admin)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("roles ticked without Administrator = %v", err)
 	}
 }
 

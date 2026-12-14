@@ -4,7 +4,7 @@ import type { InstalledModule, InstalledModuleView } from '../../api/installedMo
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes } from '../../test/fixtures'
+import { admin, adminRoutes } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
 function installed(over: Partial<InstalledModule> = {}): InstalledModule {
@@ -248,5 +248,33 @@ describe('InstalledModulePage', () => {
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power')[0]?.body).toEqual({ actionsOff: ['status', 'open'] }))
     await user.click(within(screen.getByTestId('actions-all').closest('.mantine-Switch-root') as HTMLElement).getByRole('switch'))
     await waitFor(() => expect(callsTo(calls, 'PUT /admin/installed-modules/power')[1]?.body).toEqual({ actionsOff: ['status', '*'] }))
+  })
+
+  it("names an action's permission and links to the roles for a viewer who may change them", async () => {
+    const v = view()
+    v.manifest.settings.fields = [...(v.manifest.settings.fields ?? []), { key: 'users', type: 'access', label: { uk: 'Хто дивиться' } }]
+    v.manifest.permissions = [{ key: 'open', name: { en: 'Open the barrier' } }]
+    v.manifest.actions = [
+      { name: 'open', label: { uk: 'Відчинити' }, permission: 'open' },
+      { name: 'status', label: { uk: 'Стан' }, access: 'users' },
+    ]
+    const who = uk.admin.installed.actionWhoPermission.replace('{{permission}}', 'Open the barrier')
+    mockApi({ ...adminRoutes, 'GET /admin/installed-modules/power': { body: v } })
+    const { user } = renderApp('/admin/modules/installed/power')
+    await user.click(await screen.findByRole('tab', { name: uk.admin.installed.tabs.actions }))
+    expect(screen.getByRole('link', { name: who })).toHaveAttribute('href', '/admin/roles')
+    expect(screen.getByText(uk.admin.installed.actionWho.replace('{{setting}}', 'Хто дивиться'))).toBeInTheDocument()
+  })
+
+  it("names an action's permission without a link for a viewer who may not change roles", async () => {
+    const v = view()
+    v.manifest.permissions = [{ key: 'open', name: { en: 'Open the barrier' } }]
+    v.manifest.actions = [{ name: 'open', label: { uk: 'Відчинити' }, permission: 'open' }]
+    const me = { ...admin, roles: [{ id: 3, key: 'r_mods', name: 'Mods' }], permissions: ['staff', 'modules.manage'] }
+    mockApi({ ...adminRoutes, 'GET /me': { body: me }, 'GET /admin/installed-modules/power': { body: v } })
+    const { user } = renderApp('/admin/modules/installed/power')
+    await user.click(await screen.findByRole('tab', { name: uk.admin.installed.tabs.actions }))
+    expect(screen.getByText(uk.admin.installed.actionWhoPermission.replace('{{permission}}', 'Open the barrier'))).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Open the barrier/ })).toBeNull()
   })
 })

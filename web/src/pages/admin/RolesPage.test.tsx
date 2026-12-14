@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { admin as meAdmin, adminRoutes, labels, permissionCatalog, roles } from '../../test/fixtures'
+import { admin as meAdmin, adminRoutes, gatePermissions, labels, permissionCatalog, roles } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 
 const editor = { ...roles[1], permissions: ['feed.publish', 'polls.manage'], holders: 3, labelId: 4 }
@@ -111,6 +111,39 @@ describe('RolesPage', () => {
     const sensitive = screen.getByRole('group', { name: uk.admin.roles.risky })
     expect(within(sensitive).getAllByRole('checkbox').filter((c) => !(c as HTMLInputElement).disabled).map((c) => (c as HTMLInputElement).labels?.[0]?.textContent))
       .toEqual([permName('roles.manage')])
+  })
+
+  it("shows each module's permissions in a block under its name, its risky ones among the sensitive", async () => {
+    mockApi({ ...routes, 'GET /admin/permissions': { body: [...permissionCatalog, ...gatePermissions] } })
+    renderApp('/admin/roles/new')
+    const gate = await screen.findByRole('group', { name: 'Gate' })
+    // The module's block comes after the four core groups, the sensitive block last.
+    const titles = screen.getAllByRole('group').map((g) => g.getAttribute('aria-labelledby')).map((id) => document.getElementById(id ?? '')?.textContent)
+    expect(titles).toEqual([...groupNames, 'Gate', uk.admin.roles.risky])
+    // Named in the viewer's language from the manifest, with its description.
+    expect(within(gate).getAllByRole('checkbox').map((c) => (c as HTMLInputElement).labels?.[0]?.textContent)).toEqual(['Відкривати шлагбаум'])
+    expect(within(gate).getByText('Open the barrier from the bot.')).toBeInTheDocument()
+    const sensitive = screen.getByRole('group', { name: uk.admin.roles.risky })
+    expect(within(sensitive).getByRole('checkbox', { name: '«Gate»: See the cameras' })).toBeInTheDocument()
+    expect(within(sensitive).getAllByRole('checkbox')).toHaveLength(8)
+  })
+
+  it('disables a module permission the editor lacks and sends the ticked module keys', async () => {
+    const me = { ...meEditor, permissions: [...meEditor.permissions, 'module:gate.open'] }
+    const { calls } = mockApi({
+      ...routes, 'GET /me': { body: me }, 'GET /admin/permissions': { body: [...permissionCatalog, ...gatePermissions] },
+      'POST /admin/roles': { status: 201, body: { ...editor, id: 6, name: 'Gate', permissions: ['module:gate.open'], holders: 0, labelId: null } },
+    })
+    const { user } = renderApp('/admin/roles/new')
+    const open = await screen.findByRole('checkbox', { name: 'Відкривати шлагбаум' })
+    expect(open).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: '«Gate»: See the cameras' })).toBeDisabled()
+    await user.click(open)
+    await user.click(screen.getByRole('checkbox', { name: permName('feed.publish') }))
+    await user.type(screen.getByLabelText(uk.admin.roles.name), 'Gate')
+    await user.click(screen.getByRole('button', { name: uk.common.save }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/roles').map((c) => c.body))
+      .toEqual([{ name: 'Gate', description: '', permissions: ['feed.publish', 'module:gate.open'] }]))
   })
 
   it('edits a role and lists who holds it, each linking to their card', async () => {

@@ -818,3 +818,46 @@ export function on_event(e) {
 		t.Errorf("a ref that is not one = %s", got)
 	}
 }
+
+func TestButtonEventCarriesRights(t *testing.T) {
+	t.Parallel()
+	e, rt, h, _, _ := rightsEnv(t)
+	plain := manifest("plain", []string{"button"}, nil, nil)
+	install(t, rt, plain, `export function on_event(e) { homelander.kv.set("press." + e.data.data, e.data); }`)
+	press := func(code, from, data string) {
+		t.Helper()
+		if _, err := rt.OnButton(ctx, "telegram", from, "1", domain.ModuleButtonPrefix+code+":"+data); err != nil {
+			t.Fatalf("%s presses %s: %v", from, data, err)
+		}
+	}
+	press("gate", "801", "h")
+	press("gate", "802", "res")
+	press("gate", "803", "a")
+	press("gate", "999", "nobody")
+	press("plain", "801", "h")
+	drain(t, rt)
+
+	// A has no premise here: an Administrator is not a resident by their role.
+	for _, c := range []struct{ module, key, user, perms, resident string }{
+		{"gate", "press.h", itoa(h.ID), `["open"]`, "false"},
+		{"gate", "press.res", "", `[]`, "true"},
+		{"gate", "press.a", "", `["open","cameras.view"]`, "false"},
+		{"gate", "press.nobody", "null", `[]`, "false"},
+		// Another module's permissions are never in a module's event; one declaring none gets [].
+		{"plain", "press.h", itoa(h.ID), `[]`, "false"},
+	} {
+		f := eventFields(t, e, c.module, c.key)
+		if f["permissions"] != c.perms || f["resident"] != c.resident || (c.user != "" && f["user"] != c.user) {
+			t.Errorf("%s %s = %v; want permissions %s, resident %s", c.module, c.key, f, c.perms, c.resident)
+		}
+	}
+
+	// Someone disabled may do nothing.
+	h.Status = domain.StatusDisabled
+	e.must(e.r.Users.Update(ctx, &h))
+	press("gate", "801", "off")
+	drain(t, rt)
+	if f := eventFields(t, e, "gate", "press.off"); f["permissions"] != `[]` || f["resident"] != "false" || f["user"] != itoa(h.ID) {
+		t.Errorf("a disabled presser = %v", f)
+	}
+}

@@ -175,7 +175,8 @@
       "mcpGranted": "🔐 {{.By}} turned on AI agents (MCP) for {{.Subject}}.",
       "mcpConnected": "🔐 An AI agent was connected: {{.Subject}}.",
       "serviceCreated": "🔐 {{.By}} created the service account «{{.Subject}}».",
-      "serviceToken": "🔐 {{.By}} issued a new token for the service account «{{.Subject}}»."
+      "serviceToken": "🔐 {{.By}} issued a new token for the service account «{{.Subject}}».",
+      "agentRoleProposal": "🔐 {{.By}}'s AI agent proposes wider rights: {{.Subject}}."
     },
     "joinForm": {
       "deadline": {
@@ -1054,7 +1055,10 @@
       "label_delete": "delete the label «{{.name}}» everywhere it is used",
       "questionnaire_publish": "publish the poll «{{.title}}» to {{.units}} who answer it",
       "questionnaire_close": "close the poll «{{.title}}» now",
-      "questionnaire_cancel": "cancel the poll «{{.title}}»"
+      "questionnaire_cancel": "cancel the poll «{{.title}}»",
+      "role_save": "change the role «{{.role}}» (permissions to add: {{.added}}, to remove: {{.removed}})",
+      "role_delete": "delete the role «{{.role}}»",
+      "role_assign": "give the role «{{.role}}» to {{.phone}}"
     },
     "visibility": {
       "public": "everyone, including guests",

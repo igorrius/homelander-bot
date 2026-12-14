@@ -106,6 +106,55 @@ func TestPermissionCatalogEndpoint(t *testing.T) {
 	}
 }
 
+// TestPermissionCatalogEndpointModules: after the core keys, every installed module's permissions with the module's
+// code and name, their own names and their risk.
+func TestPermissionCatalogEndpointModules(t *testing.T) {
+	e := newAPIEnv(t)
+	m := domain.ModuleManifest{Code: "gate", Version: "1.0.0", API: domain.ModuleAPI,
+		Name: map[string]string{"en": "Gate"}, Events: []string{"install"},
+		Data: domain.ModuleData{Own: []string{"gate.*"}},
+		Permissions: []domain.ModuleRolePermission{
+			{Key: "open", Name: map[string]string{"en": "Open the barrier"}},
+			{Key: "cameras.view", Name: map[string]string{"en": "See the cameras"}, Risk: true},
+		}}
+	if err := e.r.InstalledModules.Save(ctx, domain.InstalledModule{Code: "gate", Version: "1.0.0", Manifest: m,
+		Source: `export function on_event() {}`, Enabled: true, InstalledAt: e.now, UpdatedAt: e.now}); err != nil {
+		t.Fatal(err)
+	}
+	_, tok := e.holder("+380500000002", e.withRole("viewer", domain.PermPeopleView))
+	r := e.do("GET", "/api/v1/admin/permissions", nil, tok, "")
+	var list []struct {
+		Key        string            `json:"key"`
+		Group      string            `json:"group"`
+		Risk       bool              `json:"risk"`
+		Implies    []string          `json:"implies"`
+		Module     string            `json:"module"`
+		ModuleName map[string]string `json:"moduleName"`
+		Name       map[string]string `json:"name"`
+	}
+	if err := jsonUnmarshal(r.Body.Bytes(), &list); err != nil {
+		t.Fatalf("%d %s", r.Code, r.Body)
+	}
+	if len(list) != 31 {
+		t.Fatalf("catalog = %d entries: %s", len(list), r.Body)
+	}
+	for _, p := range list[:29] {
+		if p.Group == "module" || p.Module != "" || p.Name != nil {
+			t.Errorf("core entry %+v", p)
+		}
+	}
+	open, cams := list[29], list[30]
+	if open.Key != "module:gate.open" || open.Group != "module" || open.Module != "gate" ||
+		open.Name["en"] != "Open the barrier" || open.ModuleName["en"] != "Gate" || open.Risk ||
+		open.Implies == nil || len(open.Implies) != 0 {
+		t.Errorf("open = %+v", open)
+	}
+	if cams.Key != "module:gate.cameras.view" || cams.Group != "module" || !cams.Risk ||
+		cams.Name["en"] != "See the cameras" {
+		t.Errorf("cameras = %+v", cams)
+	}
+}
+
 // TestRoleHoldersMaskNameless: a nameless holder is "#<id>" to a viewer without people.contacts.
 func TestRoleHoldersMaskNameless(t *testing.T) {
 	e := newAPIEnv(t)

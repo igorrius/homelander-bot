@@ -15,17 +15,21 @@ const (
 	ScopeStock    = "stock"    // housing stock: houses, entrances, premises and their rules
 	ScopeSettings = "settings" // community settings: the site's texts, residency statuses, modules
 	ScopeModules  = "modules"  // build, test and propose modules (an admin installs them)
+	// ScopeRoles lets an agent read roles, make and narrow them, and propose wider rights. It is never in the default
+	// set and never granted because an agent asks (ParseScopes drops it): only an Administrator's tick on the consent
+	// screen gives it (Approve).
+	ScopeRoles = "roles"
 	// ScopePersonal lets an agent see personal data unmasked: phone values and
 	// phone columns of the data space. Without it they are masked.
 	ScopePersonal = "personal"
 )
 
 // MCPScopes lists every scope in the order the consent screen shows them.
-var MCPScopes = []string{ScopeRead, ScopeData, ScopePages, ScopeStock, ScopeSettings, ScopeModules, ScopePersonal}
+var MCPScopes = []string{ScopeRead, ScopeData, ScopePages, ScopeStock, ScopeSettings, ScopeModules, ScopeRoles, ScopePersonal}
 
 // MCPDefaultScopes is what an agent gets when it asks for no scope: what every
 // agent could do before scopes existed, so older clients keep working. Other
-// scopes (stock, settings, modules, personal) are granted only when the admin ticks them on the consent screen.
+// scopes (stock, settings, modules, roles, personal) are granted only when the admin ticks them on the consent screen.
 var MCPDefaultScopes = []string{ScopeRead, ScopeData, ScopePages}
 
 // ActMCPScopesChanged is an admin narrowing an agent's scopes on a user card.
@@ -33,7 +37,8 @@ const ActMCPScopesChanged = "mcp.scopes_changed"
 
 // ParseScopes reads an OAuth scope string (space-separated). Unknown scopes are
 // dropped; read is always added; an empty or all-unknown string means the
-// default set. The result is in MCPScopes order.
+// default set. roles counts as asked for but is dropped too: an agent never
+// gets it by asking. The result is in MCPScopes order.
 func ParseScopes(s string) []string {
 	asked := strings.Fields(s)
 	known := 0
@@ -45,6 +50,7 @@ func ParseScopes(s string) []string {
 	if known == 0 {
 		return slices.Clone(MCPDefaultScopes)
 	}
+	asked = slices.DeleteFunc(asked, func(a string) bool { return a == ScopeRoles })
 	return NormalizeScopes(append(asked, ScopeRead))
 }
 

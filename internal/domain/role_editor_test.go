@@ -410,3 +410,122 @@ func TestRoleViewsAndHolders(t *testing.T) {
 	}
 	_ = boss
 }
+
+// gateRoleEnv is an env with the gate module installed: open, and cameras.view (risky).
+func gateRoleEnv(t *testing.T) *env {
+	t.Helper()
+	e, rt := moduleEnv(t)
+	install(t, rt, gatePermsManifest(), "export function on_event() {}")
+	return e
+}
+
+func TestRoleEditorModulePermission(t *testing.T) {
+	t.Parallel()
+	e := gateRoleEnv(t)
+	boss := e.mkUser("+380500000660", admin)
+	open := domain.ModulePermission("gate", "open")
+
+	r, err := e.roles.Create(ctx, domain.RoleInput{Name: "Guard", Permissions: []domain.Permission{open, domain.PermFeedPublish}}, actor(boss))
+	if err != nil {
+		t.Fatalf("create with module:gate.open = %v", err)
+	}
+	if got := e.role(r.Key); !slices.Equal(got.Permissions, []domain.Permission{domain.PermFeedPublish, open}) {
+		t.Errorf("stored = %v", got.Permissions)
+	}
+	for _, p := range []domain.Permission{"module:gate.nope", "module:other.open", "module:gate", "module:"} {
+		_, err := e.roles.Create(ctx, domain.RoleInput{Name: "Bad " + string(p), Permissions: []domain.Permission{p}}, actor(boss))
+		if fieldReason(err, "permissions") != "invalid" {
+			t.Errorf("create with %q = %v", p, err)
+		}
+	}
+
+	e.mkRole("editor", domain.PermRolesManage, domain.PermFeedPublish)
+	ed := e.mkUser("+380500000661", holding("editor"))
+	if _, err := e.roles.Create(ctx, domain.RoleInput{Name: "Opener", Permissions: []domain.Permission{open}}, actor(ed)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("editor without module:gate.open = %v", err)
+	}
+	e.mkRole("gatekeeper", domain.PermRolesManage, open)
+	gk := e.mkUser("+380500000662", holding("gatekeeper"))
+	if _, err := e.roles.Create(ctx, domain.RoleInput{Name: "Opener", Permissions: []domain.Permission{open}}, actor(gk)); err != nil {
+		t.Errorf("editor holding module:gate.open = %v", err)
+	}
+}
+
+func TestModuleRiskPermissionAlert(t *testing.T) {
+	t.Parallel()
+	e := gateRoleEnv(t)
+	e.withAlerts()
+	boss := e.mkUser("+380500000670", admin, func(u *domain.User) { u.FirstName, u.LastName = "Boss", "One" })
+	e.link(boss, "670")
+	r, err := e.roles.Create(ctx, domain.RoleInput{Name: "Guard", Permissions: []domain.Permission{domain.PermFeedPublish}}, actor(boss))
+	if err != nil {
+		t.Fatal(err)
+	}
+	update := func(perms ...domain.Permission) {
+		t.Helper()
+		if _, err := e.roles.Update(ctx, r.ID, domain.RoleInput{Name: "Guard", Permissions: perms}, actor(boss)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	update(domain.PermFeedPublish, domain.ModulePermission("gate", "open"))
+	if texts := e.outboxTexts(); len(texts) != 0 {
+		t.Errorf("adding module:gate.open alerted: %q", texts)
+	}
+	update(domain.PermFeedPublish, domain.ModulePermission("gate", "open"), domain.ModulePermission("gate", "cameras.view"))
+	if texts := e.outboxTexts(); len(texts) != 1 || !strings.Contains(texts[0], "Guard") {
+		t.Errorf("adding module:gate.cameras.view: alerts = %q", texts)
+	}
+}
+
+// Creating a role with a risky module permission alerts once, as an update does.
+func TestModuleRiskPermissionAlertOnCreate(t *testing.T) {
+	t.Parallel()
+	e := gateRoleEnv(t)
+	e.withAlerts()
+	boss := e.mkUser("+380500000675", admin, func(u *domain.User) { u.FirstName, u.LastName = "Boss", "One" })
+	e.link(boss, "675")
+	if _, err := e.roles.Create(ctx, domain.RoleInput{Name: "Watcher", Permissions: []domain.Permission{
+		domain.ModulePermission("gate", "open"), domain.ModulePermission("gate", "cameras.view")}}, actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	if texts := e.outboxTexts(); len(texts) != 1 || !strings.Contains(texts[0], "Watcher") {
+		t.Errorf("alerts = %q", texts)
+	}
+}
+
+// D1: a module: key whose module is gone stays in the role through an edit, and the editor must still hold it.
+func TestRoleUpdateKeepsHiddenModulePermission(t *testing.T) {
+	t.Parallel()
+	e := gateRoleEnv(t)
+	boss := e.mkUser("+380500000680", admin)
+	gone := domain.ModulePermission("gone", "x")
+	r := e.mkRole("keeper", domain.PermFeedPublish, gone)
+
+	got, err := e.roles.Update(ctx, r.ID, domain.RoleInput{Name: "Keeper 2",
+		Permissions: []domain.Permission{domain.PermFeedPublish, domain.PermPollsManage}}, actor(boss))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []domain.Permission{domain.PermFeedPublish, domain.PermPollsManage, gone}
+	if !slices.Equal(got.Permissions, want) {
+		t.Errorf("returned = %v, want %v", got.Permissions, want)
+	}
+	// The store reads a role's permissions back in key order.
+	sorted := slices.Sorted(slices.Values(want))
+	if s := e.role("keeper"); s.Name != "Keeper 2" || !slices.Equal(s.Permissions, sorted) {
+		t.Errorf("stored = %+v, want %v", s, sorted)
+	}
+	if _, err := e.roles.Update(ctx, r.ID, domain.RoleInput{Name: "Keeper 2", Permissions: []domain.Permission{gone}}, actor(boss)); fieldReason(err, "permissions") != "invalid" {
+		t.Errorf("sending %s = %v", gone, err)
+	}
+
+	e.mkRole("editor", domain.PermRolesManage, domain.PermFeedPublish, domain.PermPollsManage)
+	ed := e.mkUser("+380500000681", holding("editor"))
+	if _, err := e.roles.Update(ctx, r.ID, domain.RoleInput{Name: "Keeper 3",
+		Permissions: []domain.Permission{domain.PermFeedPublish}}, actor(ed)); !errors.Is(err, domain.ErrForbidden) {
+		t.Errorf("editor without %s = %v", gone, err)
+	}
+	if s := e.role("keeper"); s.Name != "Keeper 2" || !slices.Equal(s.Permissions, sorted) {
+		t.Errorf("after a refused update = %+v", s)
+	}
+}

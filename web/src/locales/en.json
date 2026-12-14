@@ -117,7 +117,8 @@
       "deleteConfirm": "Delete the role “{{name}}”? People with the role: {{count}}. They lose it at once.",
       "system": "Holds every permission, now and later. This role can't be changed or deleted.",
       "locked": "This role gives rights you don't have, so only someone who holds them can change it.",
-      "noHolders": "Nobody holds this role yet."
+      "noHolders": "Nobody holds this role yet.",
+      "modulePermission": "«{{module}}»: {{name}}"
     },
     "title": "Admin panel",
     "menu": "Menu",
@@ -2401,7 +2402,29 @@
           "remove": "takes people out of the house's groups (no ban: they can come back by invitation)"
         },
         "skipped": "… unchanged lines: {{count}}",
-        "fields": "Additional fields"
+        "fields": "Additional fields",
+        "rolePermissions": "Permissions for roles",
+        "rolePermissionsHint": "Roles can be given these on the roles page; the module learns which of them the person pressing its buttons holds.",
+        "risk": "Sensitive",
+        "rolesHolding": "Roles that already hold it: {{count}}"
+      },
+      "role": {
+        "name": "Role: {{name}}",
+        "rename": "Role: {{from}} → {{to}}",
+        "adds": "Adds",
+        "removes": "Removes",
+        "risky": "Sensitive permissions are added: {{list}}. Whoever holds this role will be able to use them.",
+        "deleteHolders": "People who hold it lose it: {{count}}",
+        "deleteInvitations": "Open invitations revoked: {{count}}",
+        "assignRole": "Role to give: {{name}}",
+        "phone": "Phone",
+        "nobody": "Nobody has this phone. Reject the proposal; to bring a new person in, send an invitation.",
+        "holders": "People who hold it: {{count}}",
+        "description": "Description: {{text}}",
+        "descriptionNew": "New description: {{text}}",
+        "descriptionRemoved": "The description is removed",
+        "invitations": "Open invitations: {{count}}",
+        "disabled": "This person is disabled, and a disabled person can't get a role. Reject the proposal, or enable the person on their card first."
       },
       "moduleRemove": "The module stops at once, and its settings, log and versions are deleted.",
       "moduleRemoveNoData": "It has no data of its own.",
@@ -2421,6 +2444,7 @@
       "actionsAllOn": "Actions are on",
       "actionsAllOnHint": "Switching this off hides all of the module's actions and refuses every call, while the rest of the module keeps working.",
       "actionWho": "Who may use it: {{setting}}",
+      "actionWhoPermission": "Who may use it: roles with «{{permission}}»",
       "activity": "Last calls",
       "activityEmpty": "Nobody has used the module's actions yet.",
       "surface": {
@@ -3581,6 +3605,7 @@
       "stock": "Set up houses, entrances and premises (deleting needs an admin's approval)",
       "settings": "Change the community's settings: the site's name and texts, residency statuses, modules and their settings, labels and chats (turning a module off, deleting a label or leaving a chat needs an admin's approval)",
       "modules": "Build modules: write, test and propose small programs that react to events and keep their own data (only an admin installs them)",
+      "roles": "See and change roles; giving roles and wider rights wait for an administrator",
       "personal": "See personal data unmasked: phone numbers in the data space. Without it the agent sees them masked (+38•••••••67)"
     }
   },

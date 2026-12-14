@@ -783,10 +783,15 @@ func (r *ModuleRuntime) OnButton(ctx context.Context, messenger, fromExternalID,
 	} else if !errors.Is(err, ErrNotFound) {
 		return ButtonReply{}, err
 	}
-	payload := map[string]any{"data": own, "user": user}
+	id, _ := user.(int64)
+	perms, resident, err := r.presserRights(ctx, m, id)
+	if err != nil {
+		return ButtonReply{}, err
+	}
+	// What the presser may do in this module (D5): additive, a module that does not read them goes on as before.
+	payload := map[string]any{"data": own, "user": user, "permissions": perms, "resident": resident}
 	if m.Manifest.Stock.Read {
 		// Where the presser lives, as it is at the press (#313); nobody else's premises.
-		id, _ := user.(int64)
 		if payload["premises"], err = r.callerPremises(ctx, id); err != nil {
 			return ButtonReply{}, err
 		}

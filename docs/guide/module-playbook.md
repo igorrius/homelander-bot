@@ -18,6 +18,7 @@ your languages and with your settings, and you change whatever does not fit.
 | [Let residents into a closed group](#closed-group) | join requests, invite links | A residents-only group |
 | [From registration to the group](resident-group.md) | invites, join requests, member tags in one module | The whole path of a new resident into the group |
 | [Call the owner from a plate camera](#plate-camera) | a webhook, `vehicles.call` | A car standing in the way of the gate |
+| [Staff-only controls](#staff-controls) | module permissions, an action, a button | A reset only the boiler room's staff may press |
 | [Weather forecast](build-a-module.md#steps) | a schedule, `http.fetch`, warnings | Morning forecast, frost and wind warnings |
 
 ## Clean up join and leave notices {#join-cleaner}
@@ -371,6 +372,76 @@ for the camera's webhook and give its token to whoever set the camera up.
 **Watch out.** The community's call limits (Vehicles → Settings) count the module's calls together: a
 noisy camera hits them and gets `limited`. Escalations still go to the admins or a label's people as
 for residents' calls.
+
+## Staff-only controls {#staff-controls}
+
+::: info Needs a recent version
+This recipe uses the manifest's `permissions` and an action's `permission`, which `module_guide` lists from the
+version that added them.
+:::
+
+**Problem.** A module reports on the boiler room and can reset the boiler. Everyone may see "the boiler is on", but
+only the people who look after it may reset it or read the details, and you do not want to hang those people on a
+label by hand: you want a role.
+
+**Ask your agent:**
+
+```text
+Build a Homelander module for the boiler room.
+- Two permissions for roles: "boiler.reset" (risky:
+  it restarts the boiler) and "boiler.view" (read the
+  details).
+- A resident action "Reset the boiler" that needs
+  boiler.reset.
+- Post the boiler's status to the chat I choose, with
+  a "Details" button. Whoever presses it gets the
+  details privately only when they hold boiler.view;
+  everyone else gets nothing.
+Read module_guide first and show me the plan.
+```
+
+**The plan should say:**
+
+- permissions: `boiler.reset` with `"risk": true` and `boiler.view`, each with a name in your languages; no more;
+- the action `reset` with `"permission": "boiler.reset"` (and no `access`: an action has one or the other);
+- manifest rights: `actions`, `messages.send` for the status, `messages.private` for the private answer and `http` for the
+  controller's address;
+- settings: `destination`, the chat for the status message;
+- that the module checks `permissions` itself when the button is pressed, because anyone in the chat may press it.
+
+**The core of the module:**
+
+```js
+export function on_event(e) {
+  if (e.type === "action:reset") {
+    // The core has already checked boiler.reset: only people whose role holds it get here.
+    homelander.http.send({url: "https://controller.example/reset", method: "POST"});
+    return {text: "The boiler is restarting.", state: "restarting"};
+  }
+  if (e.type === "button" && e.data.data === "details") {
+    // Anyone could press the button: check the right here.
+    if (!e.data.permissions.includes("boiler.view")) return;
+    homelander.msg.reply("Pressure 1.8 bar, supply 62 degrees.");
+  }
+}
+```
+
+`msg.reply` answers in a `button` event only, privately, to the person who pressed. The press event carries
+`permissions`, the short keys of the module's own permissions the presser holds through their roles (an Administrator
+holds them all), and `resident`.
+
+**Set it up.**
+
+1. Apply the proposal. It lists `boiler.reset` and `boiler.view` under **Permissions for roles**.
+2. In **Residents → Roles** make a role (say, "Boiler room"), and tick the two permissions under the module's name;
+   the risky one sits in the sensitive block, and ticking it alerts the Administrators.
+3. Give the role to the people who look after the boiler, on their user card.
+4. Try it in shadow mode: a person without the role sees no reset action and gets nothing from **Details**; a person
+   with it sees the action in the bot under `/services`.
+
+**Watch out.** A module without the check lets anyone who sees the status message read the details: the core only
+guards actions, not what a module does on a button. Taking the permission from the role, or an update that drops
+it, takes it away at once; the module never learns who the people are, only what the presser holds.
 
 ## Patterns that come up in every module {#patterns}
 

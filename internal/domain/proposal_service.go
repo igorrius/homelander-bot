@@ -105,7 +105,13 @@ func (s *ProposalService) Propose(ctx context.Context, kind, target string, payl
 		if err := s.audit(ctx, a, ActProposalCreated, p, map[string]any{"note": note}); err != nil {
 			return err
 		}
-		return s.tell(ctx, p)
+		if err := s.tell(ctx, p); err != nil {
+			return err
+		}
+		if k.Proposed != nil {
+			return k.Proposed(ctx, p, a)
+		}
+		return nil
 	})
 	return p, err
 }

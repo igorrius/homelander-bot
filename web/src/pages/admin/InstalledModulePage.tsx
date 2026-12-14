@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   pickText, useInstalledModule, useModuleLogs, useModuleMetrics, useModuleVersion, useRemoveModule, useRollbackModule, useRunModule, useSetInstalledModule,
-  type InstalledModule, type InstalledModuleView, type ModuleLogLine,
+  type InstalledModule, type InstalledModuleView, type ModuleAction, type ModuleLogLine,
 } from '../../api/installedModules'
 import { useServiceAccounts, type ServiceAccountsView } from '../../api/serviceAccounts'
 import { BackLink } from '../../components/BackLink'
@@ -62,6 +62,21 @@ function Controls({ view }: { view: InstalledModuleView }) {
   )
 }
 
+/**
+ * Who may use an action: the people its access setting names, or the roles holding the module's permission it needs
+ * (a link to the roles for whoever may change them).
+ */
+function ActionWho({ view, action }: { view: InstalledModuleView; action: ModuleAction }) {
+  const { t, i18n } = useTranslation()
+  if (action.permission) {
+    const perm = (view.manifest.permissions ?? []).find((p) => p.key === action.permission)
+    const text = t('admin.installed.actionWhoPermission', { permission: pickText(perm?.name, i18n.language) || action.permission })
+    return <Text size="xs" c="dimmed"><PageLink to="/admin/roles" size="xs">{text}</PageLink></Text>
+  }
+  const field = (view.manifest.settings.fields ?? []).find((f) => f.key === action.access)
+  return <Text size="xs" c="dimmed">{t('admin.installed.actionWho', { setting: pickText(field?.label, i18n.language) || action.access })}</Text>
+}
+
 /** The module's resident actions: who may use each, a switch per action and for all, and the last calls. */
 function Actions({ view }: { view: InstalledModuleView }) {
   const { t, i18n } = useTranslation()
@@ -70,7 +85,6 @@ function Actions({ view }: { view: InstalledModuleView }) {
   const actions = view.manifest.actions ?? []
   const off = m.actionsOff ?? []
   const allOff = off.includes('*')
-  const fields = view.manifest.settings.fields ?? []
   const toggle = (name: string, on: boolean) => set.mutate({ actionsOff: on ? off.filter((n) => n !== name) : [...off, name] })
   return (
     <Stack>
@@ -83,12 +97,11 @@ function Actions({ view }: { view: InstalledModuleView }) {
           <Table>
             <Table.Tbody>
               {actions.map((a) => {
-                const field = fields.find((f) => f.key === a.access)
                 return (
                   <Table.Tr key={a.name}>
                     <Table.Td>
                       <Text fw={500}>{pickText(a.label, i18n.language) || a.name}</Text>
-                      <Text size="xs" c="dimmed">{t('admin.installed.actionWho', { setting: pickText(field?.label, i18n.language) || a.access })}</Text>
+                      <ActionWho view={view} action={a} />
                     </Table.Td>
                     <Table.Td w={1}>
                       <Switch aria-label={pickText(a.label, i18n.language) || a.name} checked={!allOff && !off.includes(a.name)} disabled={set.isPending || allOff}

@@ -85,6 +85,8 @@ type ProposalRepo interface {
 	Update(ctx context.Context, p Proposal) error
 	// PendingFor returns the pending proposals of a kind and target.
 	PendingFor(ctx context.Context, kind, target string) ([]Proposal, error)
+	// CountPendingPrefix counts the pending proposals of a kind whose target starts with prefix.
+	CountPendingPrefix(ctx context.Context, kind, prefix string) (int, error)
 	// ExpirePending marks pending proposals created before t as expired.
 	ExpirePending(ctx context.Context, before time.Time) (int, error)
 	CountPending(ctx context.Context, since time.Time) (int, error)
@@ -98,4 +100,7 @@ type ProposalKind struct {
 	Check func(ctx context.Context, payload json.RawMessage, lang string) (preview any, summary string, err error)
 	// Apply does it as a (the deciding admin) and returns what it did.
 	Apply func(ctx context.Context, payload json.RawMessage, a Actor) (result any, err error)
+	// Proposed, when set, runs in Propose's transaction after the proposal p is stored, as the agent a: e.g. to
+	// alert the administrators of what it asks.
+	Proposed func(ctx context.Context, p Proposal, a Actor) error
 }

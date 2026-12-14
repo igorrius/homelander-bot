@@ -24,6 +24,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/ratelimit"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite"
 	"github.com/igorrius/homelander-bot/internal/storage/sqlite/sqlitetest"
+	"github.com/igorrius/homelander-bot/web"
 )
 
 var ctx = context.Background()
@@ -133,6 +134,13 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.QuestionnaireProposalKinds(e.deps.Questionnaires, nil))
 	// The vehicles module is not in Defs (off); TestMCPVehicles turns it on.
 	e.deps.Vehicles = &domain.VehicleService{R: r, Now: c.Now, Modules: modules}
+	e.deps.Roles = &domain.RoleService{R: r, Now: c.Now, Region: "UA", Secret: []byte("0123456789abcdef0123456789abcdef")}
+	texts, err := domain.LoadPermissionTexts(web.Locales(), "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.deps.PermissionTexts = texts
+	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.RoleProposalKinds(e.deps.Roles, nil))
 	if setup != nil {
 		setup(e)
 	}

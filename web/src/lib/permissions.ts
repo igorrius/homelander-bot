@@ -13,6 +13,9 @@ export type Permission =
   | 'roles.manage' | 'stock.manage' | 'labels.manage' | 'site.manage' | 'modules.manage' | 'data.manage'
   | 'notifications.manage' | 'privacy.manage' | 'backups.manage' | 'audit.view' | 'integrations.manage'
 
+/** A module's own permission (module:<code>.<key>): declared by its manifest, held by roles like a core one. */
+export type ModulePermission = `module:${string}`
+
 /** The key of the Administrator role. */
 export const adminRoleKey = 'admin'
 
@@ -25,7 +28,7 @@ export function roleName(t: (key: string) => string, r: { key: string; name: str
 }
 
 /** Whether the person may do p: "*" (the Administrator) matches every permission. */
-export function can(me: { permissions?: readonly string[] } | null | undefined, p: Permission): boolean {
+export function can(me: { permissions?: readonly string[] } | null | undefined, p: Permission | ModulePermission): boolean {
   const have = me?.permissions
   return !!have && (have.includes('*') || have.includes(p))
 }

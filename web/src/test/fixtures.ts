@@ -196,6 +196,14 @@ export const permissionCatalog: PermissionDef[] = [
   { key: 'integrations.manage', group: 'system', risk: true, implies: [] },
 ]
 
+/** A gate module's permissions as the catalog lists them after the core keys: one plain, one risk-flagged. */
+export const gatePermissions: PermissionDef[] = [
+  { key: 'module:gate.open', group: 'module', risk: false, implies: [], module: 'gate', moduleName: { en: 'Gate' },
+    name: { en: 'Open the barrier', uk: 'Відкривати шлагбаум' }, description: { en: 'Open the barrier from the bot.' } },
+  { key: 'module:gate.cameras.view', group: 'module', risk: true, implies: [], module: 'gate', moduleName: { en: 'Gate' },
+    name: { en: 'See the cameras' } },
+]
+
 /** Routes for an admin session with an empty queue; the feed module is on. */
 export const adminRoutes = {
   ...publicRoutes,

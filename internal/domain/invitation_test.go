@@ -309,6 +309,11 @@ func TestRoleDeleteRevokesInvitations(t *testing.T) {
 
 func TestRoleNeedsPhone(t *testing.T) {
 	t.Parallel()
+	e := gateRoleEnv(t)
+	risk, err := domain.RiskPermissions(ctx, e.r)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cases := []struct {
 		r    domain.Role
 		want bool
@@ -320,10 +325,53 @@ func TestRoleNeedsPhone(t *testing.T) {
 		{domain.Role{Key: "x", Permissions: []domain.Permission{domain.PermPrivacyManage}}, true},
 		{domain.Role{Key: "x", Permissions: []domain.Permission{domain.PermFeedPublish, domain.PermPeopleView}}, false},
 		{domain.Role{Key: "x"}, false},
+		// D6: a module's risky permission is risky like a core one.
+		{domain.Role{Key: "x", Permissions: []domain.Permission{domain.ModulePermission("gate", "cameras.view")}}, true},
+		{domain.Role{Key: "x", Permissions: []domain.Permission{domain.ModulePermission("gate", "open")}}, false},
 	}
 	for _, c := range cases {
-		if got := domain.RoleNeedsPhone(c.r); got != c.want {
+		if got := domain.RoleNeedsPhone(c.r, risk); got != c.want {
 			t.Errorf("RoleNeedsPhone(%+v) = %v", c.r, got)
 		}
+	}
+}
+
+func TestInvitationModuleRiskNeedsPhone(t *testing.T) {
+	t.Parallel()
+	e := gateRoleEnv(t)
+	boss := e.mkUser("+380500000790", admin)
+	cams := e.mkRole("cams", domain.ModulePermission("gate", "cameras.view"))
+	opener := e.mkRole("opener", domain.ModulePermission("gate", "open"))
+	s := e.invitations()
+	if _, _, err := s.Create(ctx, domain.NewInvitation{FirstName: "Olena", RoleIDs: []int64{cams.ID}}, actor(boss)); fieldReason(err, "phone") != "required" {
+		t.Errorf("a module risk role without a phone = %v", err)
+	}
+	if _, _, err := s.Create(ctx, domain.NewInvitation{FirstName: "Olena", RoleIDs: []int64{opener.ID}}, actor(boss)); err != nil {
+		t.Errorf("a plain module role without a phone = %v", err)
+	}
+}
+
+// TestAgentInvitesNobody: an invitation is accepted as its inviter, without the MCP flag, so one an agent made would
+// give roles; an agent invites nobody, whatever it names.
+func TestAgentInvitesNobody(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	boss := e.mkUser("+380500000790", admin, func(u *domain.User) { u.IsMCP = true })
+	helper := e.mkRole("helper", domain.PermFeedPublish)
+	s := e.invitations()
+	for _, in := range []domain.NewInvitation{
+		{FirstName: "Olena", RoleIDs: []int64{helper.ID}},
+		{FirstName: "Olena", Premises: []domain.InvitationPremise{{PremiseID: e.apt(e.house, 1), StatusID: e.owner.ID}}},
+	} {
+		if _, _, err := s.Create(ctx, in, agent(boss)); !errors.Is(err, domain.ErrForbidden) {
+			t.Errorf("agent invites = %v", err)
+		}
+	}
+	if n := e.auditCount(domain.ActInvitationCreated); n != 0 {
+		t.Errorf("invitation.created = %d", n)
+	}
+	// The same Administrator in the panel may.
+	if _, _, err := s.Create(ctx, domain.NewInvitation{FirstName: "Olena", RoleIDs: []int64{helper.ID}}, actor(boss)); err != nil {
+		t.Errorf("panel invites = %v", err)
 	}
 }

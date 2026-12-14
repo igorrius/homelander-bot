@@ -177,7 +177,8 @@
       "mcpGranted": "🔐 AI-агентів (MCP) увімкнено для: {{.Subject}}. Увімкнув акаунт: {{.By}}.",
       "mcpConnected": "🔐 Підключено AI-агента: {{.Subject}}.",
       "serviceCreated": "🔐 Створено сервісний акаунт «{{.Subject}}». Створив акаунт: {{.By}}.",
-      "serviceToken": "🔐 Новий токен сервісного акаунта «{{.Subject}}». Видав акаунт: {{.By}}."
+      "serviceToken": "🔐 Новий токен сервісного акаунта «{{.Subject}}». Видав акаунт: {{.By}}.",
+      "agentRoleProposal": "🔐 AI-агент акаунта {{.By}} пропонує ширші права: {{.Subject}}."
     },
     "joinForm": {
       "deadline": {
@@ -1070,7 +1071,10 @@
       "label_delete": "видалити мітку «{{.name}}» усюди, де вона є",
       "questionnaire_publish": "опублікувати опитування «{{.title}}» для {{.units}} учасників",
       "questionnaire_close": "завершити опитування «{{.title}}» зараз",
-      "questionnaire_cancel": "скасувати опитування «{{.title}}»"
+      "questionnaire_cancel": "скасувати опитування «{{.title}}»",
+      "role_save": "змінити роль «{{.role}}» (дозволів додати: {{.added}}, прибрати: {{.removed}})",
+      "role_delete": "видалити роль «{{.role}}»",
+      "role_assign": "надати роль «{{.role}}» людині з номером {{.phone}}"
     },
     "visibility": {
       "public": "усі, зокрема гості",

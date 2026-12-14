@@ -56,3 +56,23 @@ func TestModulePermissionsAdded(t *testing.T) {
 		t.Error("the same manifest adds nothing")
 	}
 }
+
+func TestDiffRolePermissions(t *testing.T) {
+	t.Parallel()
+	name := map[string]string{"en": "x"}
+	prev := ModuleManifest{Permissions: []ModuleRolePermission{{Key: "open", Name: name}},
+		Actions: []ModuleAction{{Name: "open", Permission: "open"}}}
+	next := prev
+	next.Permissions = append(append([]ModuleRolePermission{}, prev.Permissions...), ModuleRolePermission{Key: "cameras.view", Name: name, Risk: true})
+	p := permissionsOf(next)
+	if fmt.Sprint(p.RolePermissions) != "[open cameras.view (risk)]" || fmt.Sprint(p.Actions) != "[open (permission: open)]" {
+		t.Errorf("permissionsOf = %+v", p)
+	}
+	a := p.added(permissionsOf(prev))
+	if fmt.Sprint(a.RolePermissions) != "[cameras.view (risk)]" || len(a.Actions) != 0 || a.Empty() {
+		t.Errorf("added = %+v", a)
+	}
+	if r := permissionsOf(ModuleManifest{}).RolePermissions; r == nil || len(r) != 0 {
+		t.Errorf("no permissions = %#v, want an empty list", r)
+	}
+}

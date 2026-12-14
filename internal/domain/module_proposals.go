@@ -95,6 +95,19 @@ type ModuleInstallPreview struct {
 	// lacks, and Diff its code change (both only for an update).
 	Added *ModulePermissions `json:"added,omitempty"`
 	Diff  []ModuleDiffLine   `json:"diff,omitempty"`
+	// RolePermissions are the permissions the module declares for roles, each with how many roles hold it now
+	// (a module installed again finds the roles that kept its keys, D1).
+	RolePermissions []ModulePermissionPreview `json:"rolePermissions"`
+}
+
+// ModulePermissionPreview is a permission a module to install declares; Key is short, Roles counts the roles that
+// hold its full key now.
+type ModulePermissionPreview struct {
+	Key         string            `json:"key"`
+	Name        map[string]string `json:"name"`
+	Description map[string]string `json:"description,omitempty"`
+	Risk        bool              `json:"risk"`
+	Roles       int               `json:"roles"`
 }
 
 func orEmpty(s []string) []string {
@@ -123,6 +136,9 @@ func InstalledModuleProposalKinds(r *ModuleRuntime, tr *i18n.Bundle) map[string]
 					Events: perm.Events, Publishes: perm.Publishes, Webhooks: perm.Webhooks, Own: perm.Own, Read: perm.Read,
 					HTTP: perm.HTTP, Settings: perm.Settings, Messages: perm.Messages, Actions: perm.Actions, Fields: perm.Fields, Source: d.Source,
 					Lines: strings.Count(d.Source, "\n") + 1, Test: d.Test, Hash: d.Hash}
+				if p.RolePermissions, err = modulePermissionPreview(ctx, r.R, m); err != nil {
+					return nil, "", err
+				}
 				if prev != nil {
 					added := perm.added(permissionsOf(prev.Manifest))
 					p.Added, p.Diff = &added, lineDiff(prev.Source, d.Source)

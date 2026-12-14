@@ -149,6 +149,14 @@ func (r Proposals) PendingFor(ctx context.Context, kind, target string) ([]domai
 	return out, rows.Err()
 }
 
+// CountPendingPrefix counts the pending proposals of a kind whose target starts with prefix.
+func (r Proposals) CountPendingPrefix(ctx context.Context, kind, prefix string) (int, error) {
+	var n int
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM proposals WHERE status = 'pending' AND kind = ?
+		AND substr(target, 1, length(?)) = ?`, kind, prefix, prefix).Scan(&n)
+	return n, err
+}
+
 // ExpirePending marks pending proposals created before t as expired.
 func (r Proposals) ExpirePending(ctx context.Context, before time.Time) (int, error) {
 	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE proposals SET status = 'expired' WHERE status = 'pending' AND created_at < ?`,

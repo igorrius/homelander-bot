@@ -1,9 +1,9 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes } from '../../test/fixtures'
+import { adminRoutes, gatePermissions, permissionCatalog } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
 const proposal = {
@@ -111,6 +111,28 @@ describe('Agents’ proposals', () => {
     expect(screen.getByText('export function on_event(e) {}')).toBeInTheDocument()
   })
 
+  it('lists the permissions a module to install declares for roles', async () => {
+    const mod = {
+      ...proposal, kind: 'module.install', target: 'module:gate', summary: 'встановити модуль «Gate» 1.0.0, який зібрав агент',
+      preview: { code: 'gate', version: '1.0.0', name: { en: 'Gate' }, events: ['install'], publishes: [], webhooks: [], own: ['gate.*'],
+        read: [], http: [], settings: [], messages: [], source: 'export function on_event(e) {}', lines: 1, hash: 'abc', test: null,
+        rolePermissions: [
+          { key: 'open', name: { en: 'Open the barrier' }, risk: false, roles: 0 },
+          { key: 'cameras.view', name: { en: 'See the cameras' }, description: { en: 'Live pictures of the entrance.' }, risk: true, roles: 1 },
+        ] },
+    }
+    mockApi({ ...adminRoutes, 'GET /admin/proposals/8': { body: { proposal: mod } } })
+    renderApp('/admin/proposals/8')
+    const block = (await screen.findByText(uk.admin.proposals.module.rolePermissions)).closest('[data-testid="role-permissions"]') as HTMLElement
+    const open = within(block).getByText('Open the barrier').closest('li') as HTMLElement
+    const cams = within(block).getByText('See the cameras').closest('li') as HTMLElement
+    expect(within(open).queryByText(uk.admin.proposals.module.risk)).toBeNull()
+    expect(within(open).queryByText(/: 0$/)).toBeNull()
+    expect(within(cams).getByText(uk.admin.proposals.module.risk)).toBeInTheDocument()
+    expect(within(cams).getByText('Live pictures of the entrance.')).toBeInTheDocument()
+    expect(within(cams).getByText(uk.admin.proposals.module.rolesHolding.replace('{{count}}', '1'))).toBeInTheDocument()
+  })
+
   it('shows an update\'s new permissions and its code change', async () => {
     const upd = {
       ...proposal, kind: 'module.install', target: 'module:power', summary: 'оновити модуль «Світло» з 1.0.0 до 1.1.0',
@@ -150,5 +172,119 @@ describe('Agents’ proposals', () => {
     expect(await screen.findByText(uk.admin.proposals.moduleRemove)).toBeInTheDocument()
     expect(screen.getByText(/через 30 днів/)).toBeInTheDocument()
     expect(screen.getByText('weather.forecast')).toBeInTheDocument()
+  })
+  describe('role proposals', () => {
+    const withModules = { 'GET /admin/permissions': { body: [...permissionCatalog, ...gatePermissions] } }
+    const roleProposal = (kind: string, preview: unknown, summary = 'зміна ролі') => ({ ...proposal, id: 9, kind, target: 'role:2', summary, preview })
+
+    it('shows a role saving: names, what it adds and removes, a warning and who holds it', async () => {
+      const p = roleProposal('role.save', {
+        roleId: 2, name: 'Редактор новин', oldName: 'Редактор', description: '', added: ['feed.publish', 'module:gate.open'],
+        removed: ['people.view'], risky: ['module:gate.cameras.view'], holders: 2, invitations: 0,
+      })
+      mockApi({ ...adminRoutes, ...withModules, 'GET /admin/proposals/9': { body: { proposal: p } } })
+      renderApp('/admin/proposals/9')
+      const block = (await screen.findByTestId('role-save')) as HTMLElement
+      expect(within(block).getByText(i18n.t('admin.proposals.role.rename', { from: 'Редактор', to: 'Редактор новин' }))).toBeInTheDocument()
+      const adds = within(block).getByTestId('role-added')
+      expect(within(adds).getByText(uk.admin.perm.feed.publish.name)).toBeInTheDocument()
+      expect(await within(adds).findByText('Відкривати шлагбаум')).toBeInTheDocument()
+      expect(within(within(block).getByTestId('role-removed')).getByText(uk.admin.perm.people.view.name)).toBeInTheDocument()
+      expect(within(block).getByTestId('role-risky')).toBeInTheDocument()
+      expect(within(block).getByText(i18n.t('admin.proposals.role.holders', { count: 2 }))).toBeInTheDocument()
+    })
+
+    it('shows a new description and the open invitations that would get the role', async () => {
+      const p = roleProposal('role.save', {
+        roleId: 2, name: 'Редактор', oldName: 'Редактор', description: 'Пише новини', oldDescription: 'Старий опис',
+        added: ['feed.publish'], removed: [], risky: [], holders: 0, invitations: 2,
+      })
+      mockApi({ ...adminRoutes, 'GET /admin/proposals/9': { body: { proposal: p } } })
+      renderApp('/admin/proposals/9')
+      const block = (await screen.findByTestId('role-save')) as HTMLElement
+      expect(within(block).getByText(i18n.t('admin.proposals.role.descriptionNew', { text: 'Пише новини' }))).toBeInTheDocument()
+      expect(within(block).getByText(i18n.t('admin.proposals.role.invitations', { count: 2 }))).toBeInTheDocument()
+    })
+
+    it('shows the description it keeps, or that it is removed', async () => {
+      const keep = roleProposal('role.save', {
+        roleId: 2, name: 'Редактор', oldName: 'Редактор', description: 'Пише новини', oldDescription: 'Пише новини',
+        added: ['feed.publish'], removed: [], risky: [], holders: 1, invitations: 0,
+      })
+      mockApi({ ...adminRoutes, 'GET /admin/proposals/9': { body: { proposal: keep } } })
+      const { unmount } = renderApp('/admin/proposals/9')
+      const block = (await screen.findByTestId('role-save')) as HTMLElement
+      expect(within(block).getByText(i18n.t('admin.proposals.role.description', { text: 'Пише новини' }))).toBeInTheDocument()
+      unmount()
+      const drop = roleProposal('role.save', {
+        roleId: 2, name: 'Редактор', oldName: 'Редактор', description: '', oldDescription: 'Пише новини',
+        added: ['feed.publish'], removed: [], risky: [], holders: 1, invitations: 0,
+      })
+      mockApi({ ...adminRoutes, 'GET /admin/proposals/9': { body: { proposal: drop } } })
+      renderApp('/admin/proposals/9')
+      expect(await screen.findByText(uk.admin.proposals.role.descriptionRemoved)).toBeInTheDocument()
+    })
+
+    it('shows no warning when nothing risky is added', async () => {
+      const p = roleProposal('role.save', {
+        roleId: 2, name: 'Редактор', oldName: 'Редактор', description: '', added: ['feed.publish'], removed: [], risky: [], holders: 0, invitations: 0,
+      })
+      mockApi({ ...adminRoutes, 'GET /admin/proposals/9': { body: { proposal: p } } })
+      renderApp('/admin/proposals/9')
+      await screen.findByTestId('role-save')
+      expect(screen.queryByTestId('role-risky')).toBeNull()
+      expect(screen.queryByTestId('role-removed')).toBeNull()
+      expect(screen.queryByText(i18n.t('admin.proposals.role.invitations', { count: 0 }))).toBeNull()
+      expect(screen.queryByText(uk.admin.proposals.role.descriptionRemoved)).toBeNull()
+    })
+
+    it('shows what deleting a role takes away', async () => {
+      const p = roleProposal('role.delete', { roleId: 2, name: 'Редактор', holders: 2, invitations: 1 })
+      mockApi({ ...adminRoutes, 'GET /admin/proposals/9': { body: { proposal: p } } })
+      renderApp('/admin/proposals/9')
+      expect(await screen.findByText(i18n.t('admin.proposals.role.deleteHolders', { count: 2 }))).toBeInTheDocument()
+      expect(screen.getByText(i18n.t('admin.proposals.role.deleteInvitations', { count: 1 }))).toBeInTheDocument()
+    })
+
+    const person = { id: 14, name: 'Ірина Мельник', status: 'active', premises: [{ houseId: 3, number: '17', type: 'apartment' }] }
+    const assign = (who: unknown) => roleProposal('role.assign', { roleId: 2, roleName: 'Редактор', permissions: ['feed.publish'], phone: '+38•••••4567', person: who })
+
+    it('shows who a role would go to and lets the admin apply', async () => {
+      mockApi({ ...adminRoutes, 'GET /admin/proposals/9': { body: { proposal: assign(person) } } })
+      renderApp('/admin/proposals/9')
+      expect(await screen.findByText('+38•••••4567')).toBeInTheDocument()
+      expect(screen.getByText(i18n.t('admin.proposals.role.assignRole', { name: 'Редактор' }))).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Ірина Мельник' })).toHaveAttribute('href', '/admin/users/14')
+      expect(screen.getByText(uk.premise.label.apartment.replace('{{n}}', '17'))).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: uk.admin.proposals.apply })).toBeEnabled()
+    })
+
+    it('says nobody has the phone and cannot be applied', async () => {
+      mockApi({ ...adminRoutes, 'GET /admin/proposals/9': { body: { proposal: assign(null) } } })
+      renderApp('/admin/proposals/9')
+      expect(await screen.findByText(uk.admin.proposals.role.nobody)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: uk.admin.proposals.apply })).toBeDisabled()
+    })
+
+    it('shows a disabled person and that they cannot get a role', async () => {
+      mockApi({ ...adminRoutes, 'GET /admin/proposals/9': { body: { proposal: assign({ ...person, status: 'disabled' }) } } })
+      renderApp('/admin/proposals/9')
+      expect(await screen.findByRole('link', { name: 'Ірина Мельник' })).toHaveAttribute('href', '/admin/users/14')
+      expect(screen.getByText(uk.userStatus.disabled)).toBeInTheDocument()
+      expect(screen.getByText(uk.admin.proposals.role.disabled)).toBeInTheDocument()
+      expect(screen.queryByText(uk.admin.proposals.role.nobody)).toBeNull()
+      expect(screen.getByRole('button', { name: uk.admin.proposals.apply })).toBeDisabled()
+    })
+
+    it('explains it when the person disappeared before Apply', async () => {
+      mockApi({
+        ...adminRoutes,
+        'GET /admin/proposals/9': { body: { proposal: assign(person) } },
+        'POST /admin/proposals/9/apply': { status: 409, body: { error: { code: 'proposal_pending' } } },
+      })
+      const { user } = renderApp('/admin/proposals/9')
+      await user.click(await screen.findByRole('button', { name: uk.admin.proposals.apply }))
+      expect(await screen.findByText(uk.admin.proposals.role.nobody)).toBeInTheDocument()
+    })
   })
 })

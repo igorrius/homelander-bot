@@ -82,12 +82,13 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Modules (`modules`) | [build modules](#modules): save drafts, test them in a sandbox, propose installing them; only an admin installs |
 | Personal data (`personal`) | see phone numbers in the data space as they are; without it they are [masked](#masking) |
 | Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
+| Roles (`roles`) | [read and change roles](#roles-scope): create, rename and narrow them; widening one in use, deleting a held one and giving a role are [proposals](#proposals). Never ticked by default; only an Administrator ticks it |
 
 Untick a permission to keep the agent from it; reading is always allowed. An agent that asks for
 nothing in particular (most do) asks for read, data and pages, which is what every agent could do
-before permissions existed; agents connected before keep those. **Housing stock**, **Settings**, **Modules** and **Personal
+before permissions existed; agents connected before keep those. **Housing stock**, **Settings**, **Modules**, **Roles** and **Personal
 data** are never ticked by default: the consent page shows them unticked, and you tick them when you want the
-agent to set up the stock or the community (connect the agent again to give them to one connected
+agent to set up the stock or the community, or to work with roles (connect the agent again to give them to one connected
 before).
 
 The agent sees only the tools its permissions allow. If it calls another one anyway, it gets the
@@ -125,6 +126,8 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
   `questionnaire_close`, `questionnaire_cancel`);
 - applying floor rules that remove premises (`stock_rules_apply`; an Apply that only creates and
   updates happens at once);
+- adding permissions to a role someone holds, or that an open invitation or a pending `role_assign` names
+  (`role_save`), deleting a role someone holds (`role_delete`) and giving a role to a person (`role_assign`), see [Roles](#roles-scope);
 - showing a data item to more people: `admins` → `residents` → `public` (through
   `data_set_visibility` or `data_set_value`). Making an item visible to fewer people, creating items
   and changing values and rows still happen at once. When `data_set_value` changes a value and widens
@@ -132,8 +135,8 @@ Some changes are hard to undo or show data to more people, so the agent cannot m
 
 The agent's answer then carries the proposal with a link, which the agent gives you. The admin who
 connected the agent also gets a bot message with the link. **Admin → Agents' proposals** lists them
-(the navigation shows how many wait, and so does Overview). Any admin can decide, not only the one
-who connected the agent:
+(the navigation shows how many wait, and so does Overview). Not only the admin who connected the agent can
+decide: whoever holds the permission the change needs can:
 
 - The page shows what applying does **now**: it is checked against the current data each time the
   page opens (for visibility, from → to and who will see it; for a delete, what is lost).
@@ -193,6 +196,34 @@ and propose a fix. A module that fails ten times in a row is paused, and admins 
 For admins, [Build a module with an AI agent](guide/build-a-module.md) walks through it step by step on
 a weather module: connecting the agent, a request to paste, the plan, the test, the proposal and shadow
 mode, with a diagram of how a module works inside.
+
+## Roles {#roles-scope}
+
+An agent with the **Roles** permission helps an Administrator set up who may do what. It acts as the Administrator who
+connected it and only ever sees roles, never people: a role shows how many active people hold it, not who. The
+tools are `role_list`, `role_get`, `permission_catalog` (every permission a role can grant: the core ones in English
+and those of installed [modules](guide/modules.md#permissions), with risky ones marked), `role_save`,
+`role_delete`, `role_assign` and `role_unassign`.
+
+- **At once:** creating a role, renaming it, taking permissions from it, deleting a role nobody holds, and
+  `role_unassign`.
+- **Proposals:** adding permissions to a role in use (someone holds it, whatever their status, or an open invitation
+  or a pending `role_assign` proposal names it), deleting a role someone holds, and `role_assign`. Whoever holds the right the change needs decides in
+  **Admin → Agents' proposals**, and applying checks again, as that person, that they may give these rights and are not
+  changing their own roles. Adding a risky permission to a role and an agent's proposal to widen a role in use or to
+  give one also alert the Administrators in the bot.
+- **The Administrator role is never changed through an agent**: not created, edited, given or taken.
+- **Giving a role** is always a proposal. The admin gives the agent a phone (`+<country code> …`); `role_assign`
+  answers the same whether or not anyone has it, and the agent never learns who it is. `proposal_get` shows the phone
+  masked and no preview or result, and `audit_list` hides people as targets. The admin sees who has the phone only in
+  the panel; once they apply or reject the proposal, its status shows whether someone had that phone. A phone nobody
+  has can only be rejected: a proposal never creates an account.
+- **Taking a role from a phone** (`role_unassign`) happens at once and gives the same answer whether or not anyone has
+  that phone or held the role. It is a real change all the same: it is in the audit log with the agent's name, so the admin sees
+  every such step. An agent that uses it on the connecting admin's own phone, for a role that admin holds, is refused,
+  because nobody changes their own roles.
+
+More in [Roles and permissions](guide/people.md#agents-and-roles).
 
 ## Other agents
 
@@ -256,6 +287,8 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `questionnaire_list`, `questionnaire_get` | read the [advanced polls](guide/questionnaires.md): form, audience, settings, state and counts |
 | `questionnaire_save_draft`, `questionnaire_validate` | write a draft questionnaire from a description, a photo of a paper form or another form tool, and run every check publishing runs; open questionnaires are not changed |
 | `questionnaire_publish`, `questionnaire_close`, `questionnaire_cancel` | propose publishing a draft, or closing or cancelling an open questionnaire (an admin [applies it](#proposals)); the answers are read with `report_data` / `report_file`, kind `questionnaire`, never with texts, phones or names |
+| `role_list`, `role_get`, `permission_catalog` | read [roles](#roles-scope) with how many people hold each (never who), and every permission a role can grant, the modules' included; needs `roles` |
+| `role_save`, `role_delete`, `role_assign`, `role_unassign` | create, rename and narrow roles and delete one nobody holds at once; widening a role in use, deleting a held role and giving a role are [proposals](#roles-scope); `role_unassign` takes a role from a phone you give it, at once and audited; needs `roles` |
 | `proposal_list`, `proposal_get` | read the agent's own proposals: status, what they would do, the admin's comment and the result |
 | `asset_upload` | upload an image for image values and cells |
 | `asset_list`, `asset_delete` | list uploaded files and whether anything uses them; delete one nothing uses |

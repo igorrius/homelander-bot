@@ -28,6 +28,8 @@ type AuditFilter struct {
 	Actions []string
 	// ActionPrefixes keeps entries whose action starts with one of these ("data."); empty = any.
 	ActionPrefixes []string
+	// HideTargetPrefixes drops entries whose target starts with one of these ("user:").
+	HideTargetPrefixes []string
 	// Via keeps entries made through a channel ("mcp"); Grant those of one agent's grant.
 	Via   string
 	Grant int64

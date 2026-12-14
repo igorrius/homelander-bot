@@ -62,6 +62,16 @@ func (t tools) toProposal(p domain.Proposal, full bool) proposalOut {
 		AdminURL: t.d.Proposals.AdminURL(p.ID), Created: p.Created, Decided: p.Decided, Comment: p.Comment}
 	if full {
 		o.Preview, o.Result, o.Payload = decodeJSON(p.Preview), decodeJSON(p.Result), decodeJSON(p.Payload)
+		// The agent never learns about people (D3): role.assign's preview names the person found for the panel.
+		if domain.ProposalHidesPreview(p.Kind) {
+			o.Preview, o.Result = nil, nil
+			// No MCP tool returns a person's phone: the payload keeps the role id and shows the phone masked.
+			if m, ok := o.Payload.(map[string]any); ok {
+				if ph, ok := m["phone"].(string); ok {
+					m["phone"] = domain.MaskPhone(ph)
+				}
+			}
+		}
 	}
 	return o
 }
