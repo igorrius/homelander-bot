@@ -30,6 +30,10 @@ type ModuleSettingField struct {
 	Default  json.RawMessage   `json:"default,omitempty"`
 	Options  []ModuleOption    `json:"options,omitempty"` // select, multiselect
 	Vars     []string          `json:"vars,omitempty"`    // template: the variables it may use
+	// Fields are a list's columns: each row of a list setting is an object of them (scalar types only).
+	Fields []ModuleSettingField `json:"fields,omitempty"`
+	// Permission names, for a person field, the module permission whose holders it offers.
+	Permission string `json:"permission,omitempty"`
 }
 
 // ModuleOption is a choice of a select or multiselect setting.
@@ -72,42 +76,63 @@ const (
 	// "YYYY-MM-DD", or "MM-DD" when yearly (a yearly period may wrap over
 	// the new year: from "12-20" to "01-10").
 	SettingPeriod = "period"
+	// SettingList is repeated rows of sub-fields (Fields); the module gets an array of objects. Min and Max bound the
+	// number of rows.
+	SettingList = "list"
+	// SettingDatetime is a date and a time of day, "YYYY-MM-DDTHH:MM".
+	SettingDatetime = "datetime"
+	// SettingPerson is one of the people who hold the module permission Permission; the module gets their user id. It
+	// needs the manifest's people.read.
+	SettingPerson = "person"
 )
 
 var (
 	settingTypes = []string{SettingText, SettingTextarea, SettingLocalizedText, SettingNumber, SettingBool, SettingSelect,
 		SettingMultiselect, SettingTime, SettingTimeRange, SettingSchedule, SettingTemplate, SettingSecret,
 		SettingDestination, SettingLabel, SettingLabels, SettingDataKey, SettingHouse, SettingEntrance,
-		SettingDate, SettingColor, SettingPeriod}
-	settingTimeRe = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
+		SettingDate, SettingColor, SettingPeriod, SettingList, SettingDatetime, SettingPerson}
+	// listColumnTypes are what a list's columns may be: one value each, no nested lists.
+	listColumnTypes = []string{SettingText, SettingTextarea, SettingNumber, SettingBool, SettingSelect, SettingTime,
+		SettingDate, SettingDatetime, SettingColor, SettingPerson, SettingLabel, SettingHouse, SettingEntrance}
+	settingDatetimeRe = regexp.MustCompile(`^([0-9]{4}-[0-9]{2}-[0-9]{2})T([01][0-9]|2[0-3]):[0-5][0-9]$`)
+	settingTimeRe     = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 	// A destination is a chat, or a forum topic of one: chat:<id>[:<topic>].
 	settingDestRe  = regexp.MustCompile(`^chat:[1-9][0-9]{0,18}(:[1-9][0-9]{0,18})?$`)
 	settingColorRe = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 )
 
 func (s ModuleSettingsSchema) check(v validation) {
-	if len(s.Fields) > 50 {
-		v.add("settings.fields", "too_many")
+	checkSettingFields(v, "settings.fields", s.Fields, settingTypes, 50)
+}
+
+// checkSettingFields checks a list of fields (a module's settings, a form's fields or a list's columns) under prefix p,
+// allowing the given types and at most max fields.
+func checkSettingFields(v validation, prefix string, fields []ModuleSettingField, types []string, max int) {
+	if len(fields) > max {
+		v.add(prefix, "too_many")
 	}
 	keys := map[string]bool{}
-	for i, f := range s.Fields {
-		p := "settings.fields." + strconv.Itoa(i)
+	for i, f := range fields {
+		p := prefix + "." + strconv.Itoa(i)
 		if !moduleNameRe.MatchString(f.Key) || len(f.Key) > 50 {
 			v.add(p+".key", "invalid")
 		} else if keys[f.Key] {
 			v.add(p+".key", "duplicate")
 		}
 		keys[f.Key] = true
-		if !slices.Contains(settingTypes, f.Type) {
+		if !slices.Contains(types, f.Type) {
 			v.add(p+".type", "invalid")
 			continue
 		}
 		checkLocalized(v, p+".label", f.Label, 200, true)
 		checkLocalized(v, p+".help", f.Help, 1000, false)
-		if (f.Min != nil || f.Max != nil) && f.Type != SettingNumber {
+		if (f.Min != nil || f.Max != nil) && f.Type != SettingNumber && f.Type != SettingList {
 			v.add(p+".min", "invalid")
 		}
 		if f.Min != nil && f.Max != nil && *f.Min > *f.Max {
+			v.add(p+".max", "invalid")
+		}
+		if f.Type == SettingList && ((f.Min != nil && (*f.Min < 0 || *f.Min > listMaxRows)) || (f.Max != nil && (*f.Max < 1 || *f.Max > listMaxRows))) {
 			v.add(p+".max", "invalid")
 		}
 		choice := f.Type == SettingSelect || f.Type == SettingMultiselect
@@ -130,6 +155,17 @@ func (s ModuleSettingsSchema) check(v validation) {
 				v.add(p+".vars", "invalid")
 			}
 		}
+		if (f.Permission != "") != (f.Type == SettingPerson) {
+			v.add(p+".permission", "invalid")
+		}
+		if f.Type == SettingList {
+			if len(f.Fields) == 0 {
+				v.add(p+".fields", "required")
+			}
+			checkSettingFields(v, p+".fields", f.Fields, listColumnTypes, 20)
+		} else if len(f.Fields) > 0 {
+			v.add(p+".fields", "invalid")
+		}
 		if f.Type == SettingSecret && len(f.Default) > 0 {
 			v.add(p+".default", "invalid")
 		}
@@ -138,6 +174,19 @@ func (s ModuleSettingsSchema) check(v validation) {
 				v.add(p+".default", reason)
 			}
 		}
+	}
+}
+
+// listMaxRows is the most rows a list field holds.
+const listMaxRows = 100
+
+// personFields walks fields and the columns of their lists, calling fn for each person field.
+func personFields(fields []ModuleSettingField, fn func(f ModuleSettingField)) {
+	for _, f := range fields {
+		if f.Type == SettingPerson {
+			fn(f)
+		}
+		personFields(f.Fields, fn)
 	}
 }
 
@@ -309,8 +358,20 @@ func (f ModuleSettingField) value(raw json.RawMessage) (json.RawMessage, string)
 			return nil, "invalid"
 		}
 		return norm, ""
-	case SettingLabel, SettingHouse, SettingEntrance:
+	case SettingLabel, SettingHouse, SettingEntrance, SettingPerson:
 		return norm, id()
+	case SettingDatetime:
+		var s string
+		if json.Unmarshal(norm, &s) != nil {
+			return nil, "invalid"
+		}
+		m := settingDatetimeRe.FindStringSubmatch(s)
+		if m == nil || !validDate(m[1]) {
+			return nil, "invalid"
+		}
+		return norm, ""
+	case SettingList:
+		return f.listValue(norm)
 	case SettingDate:
 		var s string
 		if json.Unmarshal(norm, &s) != nil || !validDate(s) {
@@ -355,6 +416,35 @@ func (f ModuleSettingField) value(raw json.RawMessage) (json.RawMessage, string)
 		return b, ""
 	}
 	return nil, "invalid"
+}
+
+// listValue checks a list's rows: an array of objects of its columns, each column as a field of its own (required,
+// defaults, no unknown keys), within the list's bounds.
+func (f ModuleSettingField) listValue(norm json.RawMessage) (json.RawMessage, string) {
+	var rows []json.RawMessage
+	if json.Unmarshal(norm, &rows) != nil {
+		return nil, "invalid"
+	}
+	max := listMaxRows
+	if f.Max != nil {
+		max = int(*f.Max)
+	}
+	if len(rows) > max {
+		return nil, "too_many_rows_list"
+	}
+	if f.Min != nil && len(rows) < int(*f.Min) {
+		return nil, "too_few"
+	}
+	out := make([]json.RawMessage, 0, len(rows))
+	for _, r := range rows {
+		b, err := ModuleSettingsSchema{Fields: f.Fields}.Normalize(r)
+		if err != nil {
+			return nil, "invalid"
+		}
+		out = append(out, b)
+	}
+	b, _ := json.Marshal(out)
+	return b, ""
 }
 
 func (f ModuleSettingField) hasOption(v string) bool {

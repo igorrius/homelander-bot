@@ -36,5 +36,6 @@ func NewRepos(db DB) domain.Repos {
 		JoinRequests:       JoinRequests{DB: db},
 		Invitations:        Invitations{DB: db},
 		Menus:              Menus{DB: db},
+		PageKeys:           PageKeys{DB: db},
 	}
 }

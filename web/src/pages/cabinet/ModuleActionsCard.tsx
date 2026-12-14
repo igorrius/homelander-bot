@@ -4,6 +4,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { pickText } from '../../api/installedModules'
 import { type MyAction, useMyActions, useRunAction } from '../../api/moduleActions'
+import type { PageButton } from '../../api/modulePages'
+import { ModuleForm } from '../../components/modulePage/ModuleForm'
+import { pagePath } from '../../components/modulePage/pageKit'
+import { useNavigate } from 'react-router'
 import { type ActionOutcome, actionOutcome } from '../../cabinet/actionOutcome'
 
 /** One module's widget: its name, current state, a button per action and the last call's result. */
@@ -12,12 +16,25 @@ function ModuleWidget({ code, actions }: { code: string; actions: MyAction[] }) 
   const run = useRunAction()
   const [asking, setAsking] = useState<MyAction | null>(null)
   const [last, setLast] = useState<ActionOutcome | null>(null)
+  const [next, setNext] = useState<PageButton[]>([])
+  const [form, setForm] = useState<PageButton | null>(null)
+  const navigate = useNavigate()
+  const follow = (b: PageButton) => {
+    if (b.form) setForm(b)
+    else if (b.page) navigate(pagePath('cabinet', code, b.page, b.arg ?? ''))
+    else if (b.url?.startsWith('/')) navigate(b.url)
+    else if (b.url) window.open(b.url, '_blank', 'noopener')
+  }
   const label = (a: MyAction) => pickText(a.label, i18n.language) || a.name
   const call = (a: MyAction) => {
     setAsking(null)
     setLast(null)
+    setNext([])
     run.mutate({ module: code, name: a.name }, {
-      onSuccess: (res) => setLast(actionOutcome(t, label(a), res)),
+      onSuccess: (res) => {
+        setLast(actionOutcome(t, label(a), res))
+        setNext(res.buttons ?? [])
+      },
       onError: (err) => setLast(actionOutcome(t, label(a), undefined, err)),
     })
   }
@@ -39,7 +56,26 @@ function ModuleWidget({ code, actions }: { code: string; actions: MyAction[] }) 
           ))}
         </Group>
         {last && <Alert color={last.color} variant="light" data-testid="action-result">{last.text}</Alert>}
+        {next.length > 0 && (
+          <Group gap="xs" data-testid="action-next">
+            {next.map((b, i) => (
+              <Button key={i} size="xs" variant={b.style === 'primary' ? 'filled' : 'light'} color={b.style === 'danger' ? 'red' : undefined}
+                onClick={() => follow(b)}>{b.label}</Button>
+            ))}
+          </Group>
+        )}
       </Stack>
+      <Modal opened={form !== null} onClose={() => setForm(null)} title={form?.label} size="lg" centered>
+        {form && (
+          <ModuleForm module={code} form={form.form ?? ''} values={form.values} arg={form.arg ?? ''} surface="cabinet"
+            onCancel={() => setForm(null)}
+            onDone={(r) => {
+              setForm(null)
+              setLast({ color: 'teal', text: r.text || t('modulePage.done') })
+              setNext([])
+            }} />
+        )}
+      </Modal>
       <Modal opened={asking !== null} onClose={() => setAsking(null)} title={asking ? label(asking) : ''} centered>
         <Stack>
           <Text>{t('cabinet.actions.confirm')}</Text>

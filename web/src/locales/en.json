@@ -853,7 +853,10 @@
         "premises": "Housing stock"
       },
       "ownerCore": "System: {{name}}",
-      "ownedAlertCore": "Managed by the system (\"{{name}}\"): only who can see it can be changed here."
+      "ownedAlertCore": "Managed by the system (\"{{name}}\"): only who can see it can be changed here.",
+      "readers": "Also visible to",
+      "readersHint": "Holders of this module permission get the item on the site too, through their roles. Everyone else does not.",
+      "readersNone": "Nobody else"
     },
     "pages": {
       "title": "Site page",
@@ -2410,6 +2413,7 @@
           "vehicles_read": "Look up car plates (owners and premises) and hear when cars are added, changed, removed or called",
           "vehicles_call": "Call a car's owners on its own behalf",
           "stock_read": "reads the housing stock (houses, entrances, premise numbers, never who lives where) and learns the premises of whoever presses its buttons",
+          "people_read": "reads the names of the people whose roles hold its permissions (no phones or other contacts)",
           "remove": "takes people out of the house's groups (no ban: they can come back by invitation)"
         },
         "skipped": "… unchanged lines: {{count}}",
@@ -2636,6 +2640,10 @@
         "on": "On",
         "dates": "By dates",
         "yearly": "Every year"
+      },
+      "list": {
+        "add": "Add a row",
+        "remove": "Remove the row"
       }
     },
     "vehicles": {
@@ -3153,7 +3161,13 @@
     "report_no_table": "This level of the report has no per-premises table: residents are not shown one (a secret vote, results not shown yet, or the project's \"Show which premises contributed\" is off).",
     "call_closed": "The call has ended or another owner answered it.",
     "join_request_gone": "Telegram no longer has this request: someone decided it, or the person is in the group already or withdrew it.",
-    "bot_no_invite_rights": "The bot can't add members: make it an admin of the group with the right to invite users."
+    "bot_no_invite_rights": "The bot can't add members: make it an admin of the group with the right to invite users.",
+    "page_forbidden": "You may not open this.",
+    "page_unavailable": "This is not available now.",
+    "page_limited": "Too many tries. Please try again in a minute.",
+    "page_failed": "The module didn't answer properly. Please try again later.",
+    "page_timeout": "The module took too long to answer. Please try again later.",
+    "miniapp_invalid": "Open this form again from the bot."
   },
   "validation": {
     "required": "Required",
@@ -3227,7 +3241,11 @@
     "has_values": "Records already have values",
     "has_duplicates": "Records already share values",
     "needs_fields_read": "Needs the fields it listens to in fields.read",
-    "residents_role": "The Residents role holds only modules' ordinary permissions"
+    "residents_role": "The Residents role holds only modules' ordinary permissions",
+    "not_a_holder": "This person can't be chosen here",
+    "too_few": "Too few rows",
+    "too_many_rows_list": "Too many rows",
+    "readers_need_admins": "Only an admins item has readers"
   },
   "qr": {
     "title": "QR code"
@@ -3370,6 +3388,8 @@
         "settings_saved": "Module settings changed",
         "premise_message": "Module wrote privately to a premise's residents",
         "action": "Resident used a module action",
+        "call": "Someone pressed a button on a module's page",
+        "form": "Someone sent a module's form",
         "actions_off": "Module actions switched on or off",
         "installed": "Module installed",
         "paused": "Module paused after failures",
@@ -4666,5 +4686,18 @@
       "someDeclined": "Owners who can't come: {{count}}. Others may still answer.",
       "escalated": "The admins were told about the call."
     }
+  },
+  "modulePage": {
+    "submit": "Send",
+    "empty": "Nothing here yet.",
+    "prev": "‹ Back",
+    "next": "Next ›",
+    "done": "Done.",
+    "back": "Back to the start",
+    "yes": "Yes",
+    "open": "Open",
+    "onlyTelegram": "This form opens from the bot in Telegram.",
+    "sent": "Sent.",
+    "close": "Close"
   }
 }

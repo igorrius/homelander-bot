@@ -72,6 +72,8 @@ type ModuleTestRun struct {
 	HostCalls  int       `json:"host_calls"`
 	// Answer is what an action:<name> event answered: what the resident would see.
 	Answer *ModuleActionResult `json:"answer,omitempty"`
+	// Page is what a view:, call: or form: event answered, as the core checked it: a page's blocks, or a reply.
+	Page json.RawMessage `json:"page,omitempty"`
 }
 
 // ModuleTestAction is a host call that would have changed something.
@@ -197,7 +199,7 @@ func (d ModuleDraft) eventData(ev ModuleTestEvent) json.RawMessage {
 			return mustJSON(map[string]any{"version": d.Version, "previous": "0.0.0"})
 		}
 	}
-	if ev.Type != ModuleEventButton && !strings.HasPrefix(ev.Type, ModuleEventAction) {
+	if _, _, page := pageEvent(ev.Type); ev.Type != ModuleEventButton && !strings.HasPrefix(ev.Type, ModuleEventAction) && !page {
 		return data
 	}
 	var fields map[string]json.RawMessage
@@ -288,6 +290,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 		}
 		kvBefore := maps.Clone(test.kv)
 		var answer *ModuleActionResult
+		var page json.RawMessage
 		began := time.Now()
 		runErr := r.R.Tx.InTx(context.WithValue(ctx, runKey{}, run), func(ctx context.Context) error {
 			if err := sb.replay(ctx, mod, test, start, offsets, &clock); err != nil {
@@ -310,11 +313,15 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 				return err
 			}
 			if strings.HasPrefix(ev.Type, ModuleEventAction) {
-				res, ok := parseActionResult(out)
+				res, ok := parseActionResult(out, d.Manifest)
 				if !ok {
-					return fmt.Errorf("%s returned %s: an action answers {ok?, text, state?}", ev.Type, clip(string(out), 200))
+					return fmt.Errorf("%s returned %s: an action answers {ok?, text, state?, buttons?}", ev.Type, clip(string(out), 200))
 				}
 				answer = &res
+			} else if kind, name, ok := pageEvent(ev.Type); ok {
+				if page, err = parsePageAnswer(kind, name, out, d.Manifest); err != nil {
+					return fmt.Errorf("%s: %w", ev.Type, err)
+				}
 			}
 			return errSandbox
 		})
@@ -328,7 +335,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 			inst = nil
 		}
 		rr := ModuleTestRun{Event: i, Type: ev.Type, At: at, Result: "ok", DurationMS: float64(took.Microseconds()) / 1000,
-			HostCalls: run.calls, Answer: answer}
+			HostCalls: run.calls, Answer: answer, Page: page}
 		if runErr != nil {
 			res.Passed = false
 			rr.Result = code

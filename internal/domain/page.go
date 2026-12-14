@@ -71,7 +71,7 @@ type SitePage struct {
 // route. Keep in sync with web/src/lib/reservedPages.ts.
 var ReservedPageNames = []string{
 	"admin", "login", "register", "oauth", "site", "api", "mcp", "healthz", "my",
-	"assets", "telegram", "favicon", "robots", "sitemap", "p",
+	"assets", "telegram", "favicon", "robots", "sitemap", "p", "tg",
 }
 
 // ModulePageNames are the addresses of the app's own default pages (the Projects

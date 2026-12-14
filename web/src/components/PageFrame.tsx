@@ -84,7 +84,16 @@ function useAccountData(enabled: boolean, lang: string): AccountData | null {
 /** What the page learns about the viewer: residents data reaches it only through this message. */
 export type FrameData =
   | { type: 'homelander:data'; viewer: { signedIn: false }; items: null }
-  | { type: 'homelander:data'; viewer: { signedIn: true; resident: boolean; admin: boolean; homes: FrameHome[] }; items: Record<string, PublicItem> | null }
+  | { type: 'homelander:data'; viewer: { signedIn: true; resident: boolean; admin: boolean; homes: FrameHome[]; permissions: string[] }; items: Record<string, PublicItem> | null }
+
+/**
+ * The module permissions of the viewer, for a page that shows a block only to their holders ("*" for an
+ * Administrator, who holds them all). Only module permissions: the core's are the panel's business. Hiding a block
+ * protects nothing by itself: data only holders may read reaches the page only for them (an item's readers).
+ */
+function framePermissions(perms: readonly string[] | undefined): string[] {
+  return (perms ?? []).filter((p) => p === '*' || p.startsWith('module:'))
+}
 
 /** The homelander:data message for the current viewer; null while it is not known yet. */
 function useFrameData(enabled: boolean): FrameData | null {
@@ -98,7 +107,7 @@ function useFrameData(enabled: boolean): FrameData | null {
     // A failed load still tells the page who is looking, so it shows the public view instead of waiting.
     return {
       type: 'homelander:data',
-      viewer: { signedIn: true, resident: me.data.resident, admin: canAll(me.data), homes: frameHomes(me.data) },
+      viewer: { signedIn: true, resident: me.data.resident, admin: canAll(me.data), homes: frameHomes(me.data), permissions: framePermissions(me.data.permissions) },
       items: mine.data ?? null,
     }
   }, [enabled, me.isPending, me.data, mine.isPending, mine.data])

@@ -67,6 +67,8 @@ type ModuleActionResult struct {
 	Error string `json:"error,omitempty"`
 	// Wait is how many seconds are left of the cooldown, with Error "cooldown".
 	Wait int `json:"wait,omitempty"`
+	// Buttons lead on from the answer: the module's pages, forms or a link (module pages, 2026-12-14).
+	Buttons []PageButton `json:"buttons,omitempty"`
 }
 
 // Errors of RunAction a surface turns into a message.
@@ -218,6 +220,7 @@ func actionGuards(m ModuleManifest) []string {
 	for _, a := range m.Actions {
 		out = append(out, a.Name+"\x00permission:"+a.Permission)
 	}
+	out = append(out, pageGuards(m)...)
 	slices.Sort(out)
 	return out
 }
@@ -364,9 +367,32 @@ func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID
 
 // runAction runs an action event at once, outside the queue, and reads the module's answer.
 func (r *ModuleRuntime) runAction(ctx context.Context, m InstalledModule, kind string, payload map[string]any) (ModuleActionResult, error) {
-	body, err := json.Marshal(payload)
+	out, code, err := r.runSync(ctx, m, kind, payload, func(out json.RawMessage) (json.RawMessage, error) {
+		res, ok := parseActionResult(out, m.Manifest)
+		if !ok {
+			return nil, fmt.Errorf("%s returned %s: an action answers {ok?, text, state?, buttons?}", kind, clip(string(out), 200))
+		}
+		return json.Marshal(res)
+	})
 	if err != nil {
 		return ModuleActionResult{}, err
+	}
+	if code != "" {
+		return ModuleActionResult{Error: code}, nil
+	}
+	var res ModuleActionResult
+	_ = json.Unmarshal(out, &res)
+	return res, nil
+}
+
+// runSync runs an event at once, outside the queue (an action, a page, a call, a form), and gives parse what the module
+// returned; parse's error fails the run like a module error. code is "timeout" or "failed" when the run failed (it is
+// in the module's log, never an error of the call); err is the core's own trouble.
+func (r *ModuleRuntime) runSync(ctx context.Context, m InstalledModule, kind string, payload map[string]any,
+	parse func(json.RawMessage) (json.RawMessage, error)) (out json.RawMessage, code string, err error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, "", err
 	}
 	now := r.Now()
 	ev := QueuedModuleEvent{Module: m.Code, Kind: kind, Payload: body, CreatedAt: now}
@@ -374,9 +400,8 @@ func (r *ModuleRuntime) runAction(ctx context.Context, m InstalledModule, kind s
 	event, err := json.Marshal(map[string]any{"type": kind, "id": 0, "at": now.UTC().Format(time.RFC3339Nano), "attempt": 1,
 		"hops": 0, "data": ev.Payload})
 	if err != nil {
-		return ModuleActionResult{}, err
+		return nil, "", err
 	}
-	var out json.RawMessage
 	start := time.Now()
 	runErr := r.R.Tx.InTx(context.WithValue(ctx, runKey{}, run), func(ctx context.Context) error {
 		ctx = withModuleHops(ctx, 1)
@@ -388,16 +413,12 @@ func (r *ModuleRuntime) runAction(ctx context.Context, m InstalledModule, kind s
 		defer slot.mu.Unlock()
 		slot.run.Store(run)
 		defer slot.run.Store(nil)
-		out, err = slot.inst.Call(ctx, "on_event", event)
+		raw, err := slot.inst.Call(ctx, "on_event", event)
 		if err != nil {
 			return err
 		}
-		res, ok := parseActionResult(out)
-		if !ok {
-			return fmt.Errorf("%s returned %s: an action answers {ok?, text, state?}", kind, clip(string(out), 200))
-		}
-		out, _ = json.Marshal(res)
-		return nil
+		out, err = parse(raw)
+		return err
 	})
 	if runErr == nil && run.sends > 0 && !m.Shadow {
 		r.wakeSends()
@@ -405,31 +426,39 @@ func (r *ModuleRuntime) runAction(ctx context.Context, m InstalledModule, kind s
 	r.finishAction(ctx, run, runErr, time.Since(start))
 	if runErr != nil {
 		if errorCode(runErr) == "timeout" {
-			return ModuleActionResult{Error: "timeout"}, nil
+			return nil, "timeout", nil
 		}
-		return ModuleActionResult{Error: "failed"}, nil
+		return nil, "failed", nil
 	}
-	var res ModuleActionResult
-	_ = json.Unmarshal(out, &res)
-	return res, nil
+	return out, "", nil
 }
 
-// parseActionResult reads what on_event returned for an action: {ok?, text, state?}, or a bare string as the text.
-func parseActionResult(raw json.RawMessage) (ModuleActionResult, bool) {
+// parseActionResult reads what on_event returned for an action: {ok?, text, state?, buttons?}, or a bare string as the
+// text. Buttons may open the module's pages and forms, or a link (no calls: an action has no page).
+func parseActionResult(raw json.RawMessage, man ModuleManifest) (ModuleActionResult, bool) {
 	var s string
 	if json.Unmarshal(raw, &s) == nil {
 		s = strings.TrimSpace(s)
 		return ModuleActionResult{OK: true, Text: clip(s, moduleActionMaxText)}, s != ""
 	}
 	var in struct {
-		OK    *bool           `json:"ok"`
-		Text  string          `json:"text"`
-		State json.RawMessage `json:"state"`
+		OK      *bool           `json:"ok"`
+		Text    string          `json:"text"`
+		State   json.RawMessage `json:"state"`
+		Buttons []PageButton    `json:"buttons"`
 	}
 	if json.Unmarshal(raw, &in) != nil || strings.TrimSpace(in.Text) == "" || len(in.State) > moduleActionMaxState {
 		return ModuleActionResult{}, false
 	}
 	res := ModuleActionResult{OK: in.OK == nil || *in.OK, Text: clip(in.Text, moduleActionMaxText)}
+	if len(in.Buttons) > 0 {
+		pv := pageCheck{man: man, noCall: true}
+		pv.buttons("buttons", in.Buttons, pageMaxButtons)
+		if pv.problem != "" {
+			return ModuleActionResult{}, false
+		}
+		res.Buttons = in.Buttons
+	}
 	if len(in.State) > 0 && string(in.State) != "null" {
 		res.State = stateLine(in.State)
 	}

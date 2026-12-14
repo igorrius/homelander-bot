@@ -532,6 +532,8 @@ export interface DataItem {
   kind: DataKind
   description: string
   visibility: Visibility
+  /** An admins item: the module permission whose holders also read it on the site; '' none. */
+  readers?: string
   valueType?: DataType
   value?: unknown
   columns?: DataColumn[]

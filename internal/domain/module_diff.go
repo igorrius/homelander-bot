@@ -24,7 +24,8 @@ type ModulePermissions struct {
 	// it may delete messages in groups, "tag" when it may tag members and
 	// "admit" when it may let people into groups (members.admit), "remove" when it may take them out (members.remove), "vehicles_read" when it may look plates up and
 	// hear the register's events, "vehicles_call" when it may call a car's owners and "stock_read" when it may read
-	// the housing stock and learn the premises of who presses its buttons.
+	// the housing stock and learn the premises of who presses its buttons, "people_read" when it may read the names of
+	// who holds its permissions.
 	Messages []string `json:"messages"`
 	// Fields are the custom fields it reads and writes, "code (read)" or "code (write)" (#382).
 	Fields []string `json:"fields"`
@@ -42,6 +43,13 @@ func permissionsOf(m ModuleManifest) ModulePermissions {
 	}
 	for _, a := range m.Actions {
 		p.Actions = append(p.Actions, a.Name+" (permission: "+a.Permission+")")
+	}
+	// Pages and forms are listed with the actions: each is what people may open, and who (module pages).
+	for _, pg := range m.Pages {
+		p.Actions = append(p.Actions, "page "+pg.Name+" ("+strings.Join(pg.Surfaces, ", ")+"; permission: "+pg.Permission+")")
+	}
+	for _, f := range m.Forms {
+		p.Actions = append(p.Actions, "form "+f.Name+" (permission: "+f.Permission+")")
 	}
 	for _, rp := range m.Permissions {
 		if rp.Risk {
@@ -76,6 +84,9 @@ func permissionsOf(m ModuleManifest) ModulePermissions {
 	}
 	if m.Stock.Read {
 		p.Messages = append(p.Messages, "stock_read")
+	}
+	if m.People.Read {
+		p.Messages = append(p.Messages, "people_read")
 	}
 	for _, t := range m.Publishes {
 		if t.Visibility != "" {

@@ -17,6 +17,8 @@ type LinkButton struct {
 	// Data, when URL is empty, makes it a button the bot answers itself
 	// (Telegram callback data, at most 64 bytes).
 	Data string
+	// WebApp, when set, opens this https address as a Telegram Mini App (private chats only).
+	WebApp string
 }
 
 // OutMessage is a message to send, already localized. With an image it is a

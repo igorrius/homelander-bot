@@ -87,6 +87,8 @@ type Repos struct {
 	Invitations InvitationRepo
 	// Menus is the queue of per-person bot menus to set or delete (roles and access §7); nil: none are kept.
 	Menus MenuQueueRepo
+	// PageKeys are what the keys under module pages in the bot do (module pages); nil: pages are not in the bot.
+	PageKeys PageKeyRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

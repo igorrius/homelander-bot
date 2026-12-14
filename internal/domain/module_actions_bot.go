@@ -19,6 +19,8 @@ const ActionButtonPrefix = "ma:"
 type ModuleActionsBot struct {
 	RT         *ModuleRuntime
 	Messengers Messengers
+	// PublicURL is the site's address: page forms open as a Mini App under it, and site links get it ("": neither).
+	PublicURL string
 }
 
 // InMenuFor says whether /services is in the person's menu: while they have an action to use.
@@ -27,7 +29,11 @@ func (b *ModuleActionsBot) InMenuFor(ctx context.Context, u User) bool {
 		return false
 	}
 	views, err := b.RT.ActionsFor(ctx, u.ID)
-	return err == nil && len(views) > 0
+	if err == nil && len(views) > 0 {
+		return true
+	}
+	pages, err := b.pagesFor(ctx, u)
+	return err == nil && len(pages) > 0
 }
 
 // OnCommand answers /services with the person's menu; false (the bot's help) for someone it does not know.
@@ -178,11 +184,21 @@ func (b *ModuleActionsBot) menu(ctx context.Context, u User, loc string) (string
 		return "", nil, err
 	}
 	t := func(key string, data map[string]any) string { return b.RT.I18n.T(loc, "bot.actions."+key, data, nil) }
-	if len(views) == 0 {
+	pageLines, pageKeys, err := b.pagesMenu(ctx, u, loc)
+	if err != nil {
+		return "", nil, err
+	}
+	if len(views) == 0 && len(pageKeys) == 0 {
 		return t("none", nil), [][]LinkButton{}, nil
 	}
-	lines := []string{t("title", nil)}
-	var kb [][]LinkButton
+	lines := pageLines
+	kb := pageKeys
+	if len(views) > 0 {
+		if len(lines) > 0 {
+			lines = append(lines, "")
+		}
+		lines = append(lines, t("title", nil))
+	}
 	last := ""
 	for _, v := range views {
 		if v.Module != last {

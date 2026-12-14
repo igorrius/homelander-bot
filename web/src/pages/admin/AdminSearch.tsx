@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import type { Me } from '../../api/types'
 import { canOpen } from '../../lib/permissions'
-import { systemGroups, workGroups, type AdminNavItem } from './adminNav'
+import type { MyPage } from '../../api/modulePages'
+import { systemGroups, withModulePages, workGroups, type AdminNavItem } from './adminNav'
 
 /** Places inside sections that people look for by name, though the menu does not list them. */
 const deeper: { to: string; icon: AdminNavItem['icon']; label: string; parent: string }[] = [
@@ -23,7 +24,7 @@ const deeper: { to: string; icon: AdminNavItem['icon']; label: string; parent: s
  * "Find a section" (Ctrl+K / ⌘K): jumps to any page of the panel the person may open, by its name in
  * the interface's language or in English. Built from the same lists as the menu and the Settings page.
  */
-export function AdminSearch({ me, moduleOn }: { me: Me; moduleOn(code: string): boolean }) {
+export function AdminSearch({ me, moduleOn, pages }: { me: Me; moduleOn(code: string): boolean; pages?: readonly MyPage[] }) {
   const { t, i18n } = useTranslation()
   const en = i18n.getFixedT('en')
   const navigate = useNavigate()
@@ -37,10 +38,10 @@ export function AdminSearch({ me, moduleOn }: { me: Me; moduleOn(code: string): 
     }
   }
   const actions: SpotlightActionData[] = []
-  for (const g of workGroups) {
+  for (const g of withModulePages(workGroups, pages, i18n.language)) {
     for (const it of g.items) {
       if ((it.module && !moduleOn(it.module)) || !may(it.to)) continue
-      actions.push(action(it.to, it.to, it.icon, t(it.label), g.label ? t(g.label) : t('admin.nav.overview'), undefined, [en(it.label)]))
+      actions.push(action(it.to, it.to, it.icon, it.text ?? t(it.label), g.label ? t(g.label) : t('admin.nav.overview'), undefined, it.text ? [] : [en(it.label)]))
     }
   }
   for (const s of systemGroups) {

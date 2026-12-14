@@ -35,7 +35,7 @@ export function useResidentNav(onSite = false): { items: NavItem[]; centerId: st
   const wanted = parseActionItem(menu.center)
   const actions = useMyActions(wanted !== null)
   const items: NavItem[] = [
-    ...sections.map((s) => ({ id: s.key, to: s.to, icon: s.icon, label: t(s.labelKey), active: !onSite && isSectionActive(s, pathname) })),
+    ...sections.map((s) => ({ id: s.key, to: s.to, icon: s.icon, label: s.label ?? t(s.labelKey), active: !onSite && isSectionActive(s, pathname) })),
     { id: 'site', to: '/', icon: IconWorld, label: t('cabinet.nav.site'), active: onSite },
   ]
   const action = wanted && actions.data?.find((a) => a.module === wanted.module && a.name === wanted.name)

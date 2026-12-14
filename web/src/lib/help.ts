@@ -59,6 +59,7 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/proposals/:id', page: 'mcp', anchor: 'proposals' },
   { path: '/admin/modules', page: 'guide/modules' },
   { path: '/admin/modules/installed/:code', page: 'guide/modules', anchor: 'installed' },
+  { path: '/admin/m/:module/:page', page: 'guide/modules', anchor: 'module-pages' },
   { path: '/admin/service-accounts', page: 'guide/people', anchor: 'service-accounts' },
   { path: '/admin/modules/feed', page: 'guide/modules', anchor: 'feed' },
   { path: '/admin/modules/feed/posts/:id', page: 'guide/modules', anchor: 'feed' },
@@ -101,6 +102,7 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/my/privacy', page: 'residents', anchor: 'my-data' },
   { path: '/my/tokens', page: 'residents', anchor: 'api-tokens' },
   { path: '/my/vehicles', page: 'residents', anchor: 'vehicles' },
+  { path: '/my/m/:module/:page', page: 'residents', anchor: 'module-pages' },
 ]
 
 /**

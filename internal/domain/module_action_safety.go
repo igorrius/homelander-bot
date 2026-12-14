@@ -19,6 +19,10 @@ const (
 	// ActModuleAction is a person's call of a module action, whatever came of it: the person, the module, the
 	// action, the surface and the result.
 	ActModuleAction = "module.action"
+	// ActModuleCall and ActModuleForm are a person's call button on a module's page and a form they submitted, whatever
+	// came of it (module pages).
+	ActModuleCall = "module.call"
+	ActModuleForm = "module.form"
 	// ActModuleActionsOff is an admin switching a module's actions off or on.
 	ActModuleActionsOff = "module.actions_off"
 )
@@ -93,6 +97,12 @@ func (r *ModuleRuntime) SetActionsOff(ctx context.Context, code string, off []st
 			return err
 		}
 		out = m
+		// A switched off action leaves people's bot menus, a switched on one comes back (#425).
+		if r.R.Menus != nil {
+			if _, err := r.R.Menus.EnqueueAll(ctx); err != nil {
+				return err
+			}
+		}
 		return r.audit(ctx, a, ActModuleActionsOff, code, map[string]any{"off": names, "before": orEmpty(prev)})
 	})
 	return out, err

@@ -54,6 +54,12 @@ type ModuleManifest struct {
 	// Status is a data key it owns whose value (a string, or an object's "text") the bot and the cabinet show as the
 	// current state next to its actions ("Barrier: closed").
 	Status string `json:"status,omitempty"`
+	// Pages and Forms are where people work with the module: menu items in the admin panel, the cabinet and the bot,
+	// each guarded by one of its own permissions (module pages, 2026-12-14).
+	Pages []ModulePage `json:"pages,omitempty"`
+	Forms []ModuleForm `json:"forms,omitempty"`
+	// People lets it read who holds its permissions, by name (people.with_permission, people.get).
+	People ModulePeople `json:"people,omitzero"`
 }
 
 // ModuleTopic is an event a module publishes on the bus, with its payload's schema.
@@ -263,6 +269,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 	m.Settings.check(v)
 	checkRolePermissions(v, m)
 	checkActions(v, m)
+	checkPages(v, m)
 	return v.err()
 }
 
@@ -414,6 +421,14 @@ func (m *ModuleManifest) CanWrite(key string) bool {
 func (m *ModuleManifest) Listens(kind string) bool {
 	if name, ok := strings.CutPrefix(kind, ModuleEventAction); ok {
 		_, declared := m.Action(name)
+		return declared
+	}
+	if k, name, ok := pageEvent(kind); ok {
+		if k == ModuleEventForm {
+			_, declared := m.Form(name)
+			return declared
+		}
+		_, declared := m.Page(name)
 		return declared
 	}
 	for _, e := range m.Events {

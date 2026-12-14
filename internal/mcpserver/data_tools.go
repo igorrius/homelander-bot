@@ -31,6 +31,7 @@ type itemOut struct {
 	Columns     []domain.DataColumn `json:"columns,omitempty"`
 	RowCount    *int                `json:"row_count,omitempty"`
 	Owner       string              `json:"owner,omitempty" jsonschema:"module:<code> when a module writes the item: read-only except its visibility"`
+	Readers     string              `json:"readers,omitempty" jsonschema:"an admins item: the module permission whose holders also read it on the site (homelander:data)"`
 	UpdatedAt   time.Time           `json:"updated_at"`
 	// Proposal is set when part of the change waits for an admin.
 	Proposal *proposalRef `json:"proposal,omitempty" jsonschema:"set when the change waits for an admin: tell them to open admin_url"`
@@ -92,7 +93,7 @@ func toItem(it domain.DataItem, withValue bool) itemOut {
 // toItemMasked is toItem that masks a phone value when mask is set.
 func toItemMasked(it domain.DataItem, withValue, mask bool) itemOut {
 	o := itemOut{Key: it.Key, Kind: string(it.Kind), Description: it.Description, Visibility: string(it.Visibility),
-		Owner: it.Owner, UpdatedAt: it.UpdatedAt}
+		Owner: it.Owner, Readers: string(it.Readers), UpdatedAt: it.UpdatedAt}
 	switch it.Kind {
 	case domain.DataValue:
 		o.ValueType = string(it.ValueType)
@@ -196,9 +197,10 @@ type (
 		IDs []int64 `json:"ids"`
 	}
 	visibilityIn struct {
-		Key        string `json:"key"`
-		Visibility string `json:"visibility" jsonschema:"public: anyone; residents: signed-in residents and admins; admins: only admins"`
-		Note       string `json:"note,omitempty" jsonschema:"why, for the admin who decides on widening (up to 500 characters)"`
+		Key        string  `json:"key"`
+		Visibility string  `json:"visibility" jsonschema:"public: anyone; residents: signed-in residents and admins; admins: only admins"`
+		Readers    *string `json:"readers,omitempty" jsonschema:"only with visibility admins: a module permission (module:<code>.<key>) whose holders also read the item on the site; empty string removes it"`
+		Note       string  `json:"note,omitempty" jsonschema:"why, for the admin who decides on widening (up to 500 characters)"`
 	}
 	deleteIn struct {
 		Key  string `json:"key"`
@@ -312,7 +314,7 @@ func (t tools) addData(s *mcp.Server) {
 			default:
 				var prop *proposalRef
 				if di.Visibility != nil && domain.VisibilityWidens(cur.Item.Visibility, *di.Visibility) {
-					p, err := t.proposeVisibility(ctx, in.Key, *di.Visibility, in.Note, a)
+					p, err := t.proposeVisibility(ctx, in.Key, *di.Visibility, nil, in.Note, a)
 					if err != nil {
 						return itemOut{}, err
 					}
@@ -384,20 +386,26 @@ func (t tools) addData(s *mcp.Server) {
 			return doneOut{true}, d.Data.DeleteRows(ctx, in.Key, in.IDs, a)
 		}))
 
-	mcp.AddTool(s, &mcp.Tool{Name: "data_set_visibility", Description: "Set who can read an item: public (anyone, through /api/v1/public/data), residents (signed-in residents and admins; site pages get it in a homelander:data message) or admins (only admins, in the panel and here). Narrowing applies at once; widening (admins → residents → public) becomes a proposal an admin applies in the panel: the answer then has a proposal with its admin_url."},
+	mcp.AddTool(s, &mcp.Tool{Name: "data_set_visibility", Description: "Set who can read an item: public (anyone, through /api/v1/public/data), residents (signed-in residents and admins; site pages get it in a homelander:data message) or admins (only admins, in the panel and here). An admins item may also name readers, a module permission whose holders get it on the site too (e.g. a board's journal only the chair sees). Narrowing applies at once; widening (admins → residents → public) becomes a proposal an admin applies in the panel: the answer then has a proposal with its admin_url."},
 		handler(t, func(ctx context.Context, a domain.Actor, in visibilityIn) (itemOut, error) {
 			v := domain.Visibility(in.Visibility)
 			cur, err := d.Data.Get(ctx, in.Key)
 			if err != nil {
 				return itemOut{}, err
 			}
-			if v.Valid() && domain.VisibilityWidens(cur.Item.Visibility, v) {
-				p, err := t.proposeVisibility(ctx, in.Key, v, in.Note, a)
+			var readers *domain.Permission
+			if in.Readers != nil {
+				r := domain.Permission(*in.Readers)
+				readers = &r
+			}
+			// Wider visibility, or readers added or changed, shows the item to more people: an admin decides.
+			if v.Valid() && (domain.VisibilityWidens(cur.Item.Visibility, v) || (readers != nil && *readers != "" && *readers != cur.Item.Readers)) {
+				p, err := t.proposeVisibility(ctx, in.Key, v, readers, in.Note, a)
 				out := toItem(cur.Item, false)
 				out.Proposal = &p
 				return out, err
 			}
-			it, err := d.Data.Patch(ctx, in.Key, domain.DataInput{Visibility: &v}, a)
+			it, err := d.Data.Patch(ctx, in.Key, domain.DataInput{Visibility: &v, Readers: readers}, a)
 			return toItem(it, false), err
 		}))
 

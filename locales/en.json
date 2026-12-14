@@ -166,6 +166,17 @@
       "limited": "⏱ Too many tries. Please try again in a minute.",
       "failed": "⚠️ {{.Action}} didn't work. Please try again later."
     },
+    "pages": {
+      "title": "Pages:",
+      "refresh": "🔄 Refresh",
+      "menu": "☰ Menu",
+      "expired": "This button is too old. Here is the menu again.",
+      "noAccess": "⛔ You may not open this any more.",
+      "gone": "This is not available now.",
+      "limited": "⏱ Too many tries. Please try again in a minute.",
+      "failed": "⚠️ This didn't work. Please try again later.",
+      "openForm": "✏️ Open the form"
+    },
     "access": {
       "system": "the system",
       "footer": "If you didn't expect this, check the Audit log in the admin panel and switch the account off on the person's card.",
@@ -1042,6 +1053,7 @@
     "open": "Review",
     "summary": {
       "data_visibility": "make the data item «{{.key}}» visible to {{.to}}",
+      "data_readers": "let the holders of «{{.readers}}» read the data item «{{.key}}» on the site",
       "data_delete": "delete the data item «{{.key}}» ({{.rows}} rows)",
       "stock_apply": "apply the rules of «{{.house}}»: create {{.create}}, update {{.update}}, remove {{.remove}} premises",
       "stock_premise_delete": "delete premise {{.number}} of «{{.house}}»",

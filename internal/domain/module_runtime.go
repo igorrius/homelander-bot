@@ -151,7 +151,9 @@ func (r *ModuleRuntime) Refresh(ctx context.Context) error {
 		codes = append(codes, m.Code)
 	}
 	r.codes.Store(&codes)
-	actions := slices.ContainsFunc(mods, func(m InstalledModule) bool { return len(m.Manifest.Actions) > 0 })
+	actions := slices.ContainsFunc(mods, func(m InstalledModule) bool {
+		return len(m.Manifest.Actions) > 0 || slices.ContainsFunc(m.Manifest.Pages, func(p ModulePage) bool { return p.On(PageSurfaceBot) })
+	})
 	if r.withActions.Swap(actions) != actions && r.MenuChanged != nil {
 		r.MenuChanged()
 	}
@@ -447,6 +449,10 @@ func (r *ModuleRuntime) SetEnabled(ctx context.Context, code string, on bool, a 
 			action = ActModuleEnabled
 		}
 		storage.AfterCommit(ctx, func() { r.drop(code) })
+		// What the module offers in people's bot menus comes and goes with it (#425).
+		if err := r.menusFollowActions(ctx, actionGuards(m.Manifest), nil); err != nil {
+			return err
+		}
 		return r.audit(ctx, a, action, code, nil)
 	})
 	return out, err
@@ -485,6 +491,9 @@ func (r *ModuleRuntime) SaveSettings(ctx context.Context, code string, raw json.
 			return err
 		}
 		if norm, err = m.Manifest.Settings.Normalize(m.Manifest.Settings.withSecrets(raw, m.Settings)); err != nil {
+			return err
+		}
+		if err := r.checkPeople(ctx, m, m.Manifest.Settings.Fields, norm); err != nil {
 			return err
 		}
 		m.Settings, m.UpdatedAt = norm, r.Now()

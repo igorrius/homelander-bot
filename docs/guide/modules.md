@@ -87,6 +87,27 @@ them under **Permissions for roles**, so you see what you can hand out before yo
 
 See also [Roles and permissions](people.md#roles).
 
+### Module pages and forms {#module-pages}
+
+A module may also have **pages** of its own, such as "Board decisions" or "Meter readings", and **forms** they open.
+Each page is guarded by one of the module's permissions, so it appears only to people whose roles hold it:
+
+- **In the panel**, in the menu group the module chose (Residents, Housing, Communication or Community affairs), after
+  the built-in items. It opens at `/admin/m/<module>/<page>`.
+- **In the cabinet**, as a section of its menu at `/my/m/<module>/<page>`. Such a page can also be put into the phone
+  bottom bar in **Site → Phone menu**, and may show a card on the cabinet home.
+- **In the bot**, in `/services`, above the actions: the page is a message with buttons, and a form opens inside
+  Telegram.
+
+The module fills a page from a fixed set of blocks (headings, text, notices, figures, tables, cards, progress, a
+timeline, charts, tabs, buttons, a pager and forms); Homelander draws them in its own look. A module never brings HTML
+or scripts of its own. Every opening, button and form is checked against the permission again on the server, and every
+button press and form sent is in the audit log.
+
+A form or a setting may ask for a **person**: the list offers only the people whose roles hold the permission the
+module names (never Administrators by the mere fact of being one, never all residents), so "the chair" or "a board
+member" is set by giving roles, not by typing names.
+
 ### A removed module's data {#removed}
 
 A removed module's own data (`<code>.*`) is not deleted at once. It is hidden from the site, residents

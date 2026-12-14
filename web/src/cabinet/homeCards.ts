@@ -3,6 +3,7 @@ import { ConsentReminderCard } from '../pages/cabinet/ConsentReminderCard'
 import { FeedCard } from '../pages/cabinet/FeedCard'
 import { InstallCard } from '../pages/cabinet/InstallCard'
 import { ModuleActionsCard } from '../pages/cabinet/ModuleActionsCard'
+import { ModulePagesCard } from '../pages/cabinet/ModulePagesCard'
 import { MyHomeCard } from '../pages/cabinet/MyHomeCard'
 import { PenaltiesCard } from '../pages/cabinet/PenaltiesCard'
 import { PollsHomeCard } from '../pages/cabinet/PollsHomeCard'
@@ -30,6 +31,8 @@ export const cabinetHomeCards: readonly HomeCard[] = [
   { key: 'vehicleCalls', Component: VehicleCallsCard, module: 'vehicles', needs: 'resident' },
   // What the person may do now (open the gate): above the news.
   { key: 'actions', Component: ModuleActionsCard, needs: 'resident' },
+  // Cards of modules' own pages (a page with card: true), for whoever its permission lets open it.
+  { key: 'modulePages', Component: ModulePagesCard },
   { key: 'feed', Component: FeedCard, module: 'feed' },
   { key: 'polls', Component: PollsHomeCard, module: 'polls', needs: 'resident' },
   { key: 'penalties', Component: PenaltiesCard, module: 'penalties', needs: 'resident' },

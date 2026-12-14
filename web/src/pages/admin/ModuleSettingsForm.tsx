@@ -1,6 +1,7 @@
-import { Alert, Button, Checkbox, ColorInput, Group, MultiSelect, NumberInput, PasswordInput, SegmentedControl, Select, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core'
+import { ActionIcon, Alert, Button, Card, Checkbox, ColorInput, Group, MultiSelect, NumberInput, PasswordInput, SegmentedControl, Select, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useHouses } from '../../api/admin'
 import { useChats } from '../../api/chats'
@@ -12,38 +13,7 @@ import { LabelMultiSelect, LabelSelect } from '../../components/LabelPicker'
 import { LocalizedTextInputs } from '../../components/LocalizedTextInputs'
 import type { ApiError } from '../../api/client'
 import { useApiErrors } from '../../lib/errors'
-
-type Values = Record<string, unknown>
-
-/** The form's starting values: what is saved, else the default; secrets start empty. */
-function initial(fields: SettingField[], saved: Record<string, unknown>): Values {
-  const out: Values = {}
-  for (const f of fields) {
-    if (f.type === 'secret') out[f.key] = ''
-    else out[f.key] = saved[f.key] ?? f.default ?? null
-  }
-  return out
-}
-
-/** What is sent: empty inputs are left out (the default applies, a secret keeps its value). */
-function payload(fields: SettingField[], values: Values): Values {
-  const out: Values = {}
-  for (const f of fields) {
-    let x = values[f.key]
-    if (f.type === 'localized_text' && x && typeof x === 'object') {
-      const m = Object.fromEntries(Object.entries(x as LocalizedText).filter(([, s]) => (s ?? '').trim() !== ''))
-      x = Object.keys(m).length ? m : null
-    }
-    if (f.type === 'period' && x && typeof x === 'object' && !(x as Period).mode) x = null
-    if (f.type === 'time_range' && x && typeof x === 'object') {
-      const r = x as { from?: string; to?: string }
-      x = r.from || r.to ? r : null
-    }
-    if (x === null || x === undefined || x === '' || (Array.isArray(x) && x.length === 0)) continue
-    out[f.key] = x
-  }
-  return out
-}
+import { initial, payload, PeopleContext, type Period, type Values } from './settingsValues'
 
 type PickerProps = { common: { label: string; description?: string; error?: string; required?: boolean }; value: unknown; onChange(v: unknown): void }
 const idOf = (v: unknown) => (typeof v === 'number' ? String(v) : null)
@@ -91,7 +61,6 @@ function EntranceSelect({ common, value, onChange }: PickerProps) {
   )
 }
 
-type Period = { mode?: 'off' | 'on' | 'dates'; from?: string; to?: string; yearly?: boolean }
 
 /** A period: off, on, or between two dates (every year: by day and month, may wrap over the new year). */
 function PeriodInput({ common, value, onChange }: PickerProps & { value: Period | null }) {
@@ -125,7 +94,52 @@ function PeriodInput({ common, value, onChange }: PickerProps & { value: Period 
   )
 }
 
-function FieldInput({ f, value, onChange, error, secretSet }: { f: SettingField; value: unknown; onChange(v: unknown): void; error?: string; secretSet: boolean }) {
+/** A person: one of the holders of the field's module permission. */
+function PersonSelect({ f, common, value, onChange }: PickerProps & { f: SettingField }) {
+  const people = useContext(PeopleContext)[f.permission ?? ''] ?? []
+  return (
+    <Select {...common} clearable searchable data={people.map((p) => ({ value: String(p.id), label: p.name }))}
+      value={idOf(value)} onChange={(v) => onChange(toId(v))} nothingFoundMessage="—" />
+  )
+}
+
+/** A list: rows of the field's sub-fields, added and removed by the person within min and max. */
+function ListInput({ f, common, value, onChange, error }: PickerProps & { f: SettingField; error?: string }) {
+  const { t } = useTranslation()
+  const rows = Array.isArray(value) ? (value as Values[]) : []
+  const sub = f.fields ?? []
+  const max = f.max ?? 100
+  const set = (i: number, row: Values) => onChange(rows.map((r, j) => (j === i ? row : r)))
+  return (
+    <Stack gap={6}>
+      <Text size="sm" fw={500}>{common.label}{common.required && <Text span c="red"> *</Text>}</Text>
+      {common.description && <Text size="xs" c="dimmed">{common.description}</Text>}
+      {rows.map((row, i) => (
+        <Card key={i} withBorder padding="sm" data-testid="list-row">
+          <Group align="flex-start" wrap="nowrap" gap="xs">
+            <Stack gap="xs" style={{ flex: 1 }}>
+              {sub.map((c) => (
+                <FieldInput key={c.key} f={c} value={row?.[c.key]} secretSet={false} onChange={(v) => set(i, { ...row, [c.key]: v })} />
+              ))}
+            </Stack>
+            <ActionIcon variant="subtle" color="red" aria-label={t('admin.settings.list.remove')} onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+              <IconTrash size={16} />
+            </ActionIcon>
+          </Group>
+        </Card>
+      ))}
+      {rows.length < max && (
+        <Button variant="light" size="xs" w="fit-content" leftSection={<IconPlus size={14} />}
+          onClick={() => onChange([...rows, initial(sub, {})])}>
+          {t('admin.settings.list.add')}
+        </Button>
+      )}
+      {error && <Text size="xs" c="red">{error}</Text>}
+    </Stack>
+  )
+}
+
+export function FieldInput({ f, value, onChange, error, secretSet }: { f: SettingField; value: unknown; onChange(v: unknown): void; error?: string; secretSet: boolean }) {
   const { t, i18n } = useTranslation()
   const label = pickText(f.label, i18n.language) || f.key
   const description = pickText(f.help, i18n.language) || undefined
@@ -162,6 +176,12 @@ function FieldInput({ f, value, onChange, error, secretSet }: { f: SettingField;
     }
     case 'date':
       return <TextInput {...common} type="date" value={str} onChange={(e) => onChange(e.currentTarget.value || null)} />
+    case 'datetime':
+      return <TextInput {...common} type="datetime-local" value={str} onChange={(e) => onChange(e.currentTarget.value.slice(0, 16) || null)} />
+    case 'person':
+      return <PersonSelect f={f} {...picker} />
+    case 'list':
+      return <ListInput f={f} {...picker} error={error} />
     case 'color':
       return <ColorInput {...common} format="hex" value={str} onChange={(v) => onChange(v || null)} />
     case 'period':
@@ -192,6 +212,8 @@ function FieldInput({ f, value, onChange, error, secretSet }: { f: SettingField;
 
 export interface SettingsFormProps {
   fields: SettingField[]
+  /** Who person fields may name. */
+  people?: Record<string, { id: number; name: string }[]>
   /** The saved values (secrets never come back). */
   saved: Record<string, unknown>
   secretsSet?: string[]
@@ -202,11 +224,12 @@ export interface SettingsFormProps {
 }
 
 /** Settings as a form drawn from a schema: a module's, or the site's own. */
-export function SettingsForm({ fields, saved, secretsSet = [], pending, error, onSave }: SettingsFormProps) {
+export function SettingsForm({ fields, people = {}, saved, secretsSet = [], pending, error, onSave }: SettingsFormProps) {
   const { t } = useTranslation()
   const [values, setValues] = useState<Values>(() => initial(fields, saved))
   const { message, fields: errs } = useApiErrors(error)
   return (
+    <PeopleContext.Provider value={people}>
     <form
       onSubmit={(e) => {
         e.preventDefault()
@@ -227,6 +250,7 @@ export function SettingsForm({ fields, saved, secretsSet = [], pending, error, o
         </Group>
       </Stack>
     </form>
+    </PeopleContext.Provider>
   )
 }
 
@@ -237,7 +261,7 @@ export function ModuleSettingsForm({ view }: { view: InstalledModuleView }) {
   const save = useSaveModuleSettings(view.module.code)
   if (fields.length === 0) return <Text c="dimmed">{t('admin.installed.noSettings')}</Text>
   return (
-    <SettingsForm fields={fields} saved={view.settings} secretsSet={view.secretsSet} pending={save.isPending} error={save.error}
+    <SettingsForm fields={fields} people={view.people} saved={view.settings} secretsSet={view.secretsSet} pending={save.isPending} error={save.error}
       onSave={(settings, done) => save.mutate({ settings }, { onSuccess: (v) => done(v.settings) })} />
   )
 }

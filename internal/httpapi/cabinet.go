@@ -37,6 +37,7 @@ func RegisterCabinet(s *Server, api API) {
 	registerVehiclesCabinet(h)
 	registerVehicleCallsCabinet(h)
 	registerActionsCabinet(h)
+	registerModulePages(h)
 }
 
 // authLink spends a login link from the bot and opens a session. Only this

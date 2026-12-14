@@ -14,7 +14,7 @@ type Data struct{ DB DB }
 
 var _ domain.DataRepo = Data{}
 
-const dataColumns = `i.id, i.key, i.kind, i.description, i.visibility, i.value_type, i.value_json, i.columns_json,
+const dataColumns = `i.id, i.key, i.kind, i.description, i.visibility, i.readers, i.value_type, i.value_json, i.columns_json,
 	i.owner, i.created_by, i.updated_by, i.created_at, i.updated_at,
 	(SELECT count(*) FROM data_rows r WHERE r.item_id = i.id)`
 
@@ -27,7 +27,7 @@ func scanDataItem(s scanner) (domain.DataItem, error) {
 		createdBy, updatedBy sql.NullInt64
 		created, updated     string
 	)
-	if err := s.Scan(&it.ID, &it.Key, &kind, &it.Description, &vis, &vtype, &value, &cols,
+	if err := s.Scan(&it.ID, &it.Key, &kind, &it.Description, &vis, &it.Readers, &vtype, &value, &cols,
 		&owner, &createdBy, &updatedBy, &created, &updated, &it.RowCount); err != nil {
 		return domain.DataItem{}, mapErr(err)
 	}
@@ -69,9 +69,9 @@ func (r Data) Create(ctx context.Context, it *domain.DataItem) error {
 	if err != nil {
 		return err
 	}
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO data_items (key, kind, description, visibility, value_type,
-		value_json, columns_json, owner, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		it.Key, string(it.Kind), it.Description, visArg(it.Visibility), vtype, value, cols, nullStr(it.Owner),
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO data_items (key, kind, description, visibility, readers, value_type,
+		value_json, columns_json, owner, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		it.Key, string(it.Kind), it.Description, visArg(it.Visibility), string(it.Readers), vtype, value, cols, nullStr(it.Owner),
 		nullInt(it.CreatedBy), nullInt(it.UpdatedBy), fmtTime(it.CreatedAt), fmtTime(it.UpdatedAt))
 	if err != nil {
 		return mapErr(err)
@@ -86,9 +86,9 @@ func (r Data) Update(ctx context.Context, it *domain.DataItem) error {
 	if err != nil {
 		return err
 	}
-	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE data_items SET description = ?, visibility = ?, value_type = ?,
+	res, err := r.DB.Q(ctx).ExecContext(ctx, `UPDATE data_items SET description = ?, visibility = ?, readers = ?, value_type = ?,
 		value_json = ?, columns_json = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
-		it.Description, visArg(it.Visibility), vtype, value, cols, nullInt(it.UpdatedBy), fmtTime(it.UpdatedAt), it.ID)
+		it.Description, visArg(it.Visibility), string(it.Readers), vtype, value, cols, nullInt(it.UpdatedBy), fmtTime(it.UpdatedAt), it.ID)
 	if err != nil {
 		return mapErr(err)
 	}

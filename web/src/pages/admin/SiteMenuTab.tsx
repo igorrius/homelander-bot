@@ -44,7 +44,7 @@ export function SiteMenuTab({ site }: { site: Site }) {
   const [order, setOrder] = useState<string[]>(saved.order)
   const [done, setDone] = useState(false)
   const pages: Item[] = [
-    ...useCabinetSections().map((s) => ({ id: s.key, label: t(s.labelKey) })),
+    ...useCabinetSections().map((s) => ({ id: s.key, label: s.label ?? t(s.labelKey) })),
     { id: 'site', label: t('cabinet.nav.site') },
   ]
   const actions = useActionItems()

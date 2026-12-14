@@ -151,7 +151,10 @@ Walk the admin through these steps. Do not skip the plan.
   how often to send) and an `example` body that matches the schema: whoever connects the system, often with an
   AI model, reads them in the panel's **Copy instructions** and at `GET /api/v1/hooks/openapi.json` (OpenAPI 3.1
   of the webhooks that token may call, read with the same token; `?lang=uk` picks the language).
-- `personal_data`: must stay empty; modules never see people.
+- `pages`, `forms`, `people`: the module's own pages in the panel, the cabinet and the bot, the forms they open,
+  and reading who holds its permissions. See **Pages and forms** below.
+- `personal_data`: must stay empty; modules never see people's contacts. The only names a module may read are of
+  the holders of its own permissions, with `people.read` (see Pages and forms).
 
 ### Schemas
 
@@ -186,6 +189,9 @@ filled in. Each field: `key` (`[a-z][a-z0-9_]*`), `type`, `label` (by language),
 | `labels` | a list of label ids: `msg.send` posts to all of them at once, each chat, topic and person once | the admin picks any number of labels; prefer it to `label` when a message may go to several places (a channel and a group) |
 | `house`, `entrance` | an id | |
 | `data_key` | a data key | |
+| `datetime` | `"YYYY-MM-DDTHH:MM"` | |
+| `list` | rows: `[{…}, …]`, each an object of the list's own `fields` (any type above but `list`, `secret`, `schedule`) | `fields` (≤ 10), `min`/`max` rows (≤ 100) |
+| `person` | a Homelander user id: one of the people whose roles hold the module permission `permission` (never all residents, never an Administrator just for being one) | `permission`; needs `people.read` |
 
 ## Events
 
@@ -267,6 +273,8 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `vehicles.normalize(plate)` | the plate in the one form the core matches: upper case, no spaces or separators, Cyrillic and Greek letters that look Latin read as Latin, other letters kept. Returns `{plate_norm, valid}` (`valid`: 2–16 letters and digits). Needs nothing |
 | `vehicles.lookup(plate)` | who registered a plate: `{registered, plate_norm, owners: [{user, vehicle, premises}]}`: `user` a Homelander user id, `vehicle` the car's id, `premises` the ids of their premises. Never names or phones. Every lookup is in the audit log. Throws `module_disabled` while the Vehicles module is off, `invalid` for something that is not a plate. Needs `vehicles.read` |
 | `vehicles.call(plate, reason, note?)` | calls every owner of the plate, as a resident's call does: they get the call in the bot and the cabinet with their buttons, and see the module's name as who calls. `reason` is `blocking`, `touched`, `lights`, `alarm` or `other` (`other` needs `note`, ≤ 200 characters). The community's limits count the module's calls (per hour, per day, the same plate again). Answers come as `bus:vehicle.call`. In **shadow mode** nothing is sent; the log says what would have been. In `module_test` nothing is sent and it returns `{called, test: true, owners}` (whom it would reach). Returns `{called: true, call, owners}`, or `{called: false, reason}` with `reason` `not_registered` or `limited`. Needs `vehicles.call` |
+| `people.with_permission(key)` | the people who hold the module's own permission `key` through a role (not the Residents role, not Administrators just for being one), active, sorted by name: `[{id, name}]`, at most 500. Use it instead of a list of names in a setting: "the board" is whoever has the role. Needs `people.read` |
+| `people.get(id)` | an active person: `{id, name, permissions}` (`permissions`: their keys among the module's own), or `null`. Needs `people.read` |
 | `http.fetch(url or {url, method?, headers?, body?, timeout?})` | one HTTPS request to a host in the manifest's `http`; `method` GET (default), HEAD, POST, PUT, PATCH, DELETE; `body` a string or JSON; `timeout` seconds ≤ 10. Returns `{status, headers, body, json?}` (`json` when the answer is JSON; ≤ 512 KiB). Only public addresses (or local network ones as above), redirects only to listed hosts, ≤ 5 per event; its time does not count against the run's 2 seconds. A network error throws `http_failed` or `timeout` |
 | `http.send({url, method?, headers?, body?, sign?})` | an outgoing webhook: tells another system that something happened. Same hosts, headers and body as `http.fetch`; `method` POST (default), PUT, PATCH, DELETE or GET. It is queued in the run's transaction, so it leaves only when the run succeeds, and the module does not wait for it: the core sends it after the run and tries again after 1 min, 5 min, 30 min and 2 h when the other side fails (a network error, 408, 425, 429, 5xx); any other non-2xx answer is not retried. How each attempt went is in the module's log. `sign` names a `secret` setting: the request then carries `X-Homelander-Timestamp` (unix seconds) and `X-Homelander-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>" keyed with the secret>`; every request carries `X-Homelander-Delivery` (the same on retries, for the receiver to drop duplicates). In **shadow mode** it is logged, not sent. Returns `{queued, id?, shadow?}`; ≤ 10 per event, ≤ 1000 waiting per module |
 | `log(level, message, attrs?)` | the module's log (`debug`, `info`, `warn`, `error`); `console.log` etc. also write there |
@@ -279,6 +287,82 @@ are one transaction: when the run fails, none of them stays.
 
 There is no `fetch` other than `http.fetch`, no timers (`setTimeout`: use a `schedule:` event), no file
 system. Everything runs in a QuickJS sandbox.
+
+## Pages and forms
+
+A module may have **pages** of its own: a menu item in the admin panel, the cabinet and the bot for the people whose
+roles hold the page's permission. The module never brings HTML: it answers with **blocks** from a fixed catalog,
+and Homelander draws them on every surface in its own look (the bot as one message with buttons).
+
+```json
+"pages": [{"name": "journal", "title": {"en": "Board decisions"}, "icon": "gavel", "permission": "journal.read",
+           "surfaces": ["admin", "cabinet", "bot"], "admin_group": "affairs", "card": true}],
+"forms": [{"name": "question", "title": {"en": "New question"}, "permission": "vote", "submit": {"en": "Put to the vote"},
+           "fields": [{"key": "title", "type": "text", "label": {"en": "Question"}, "required": true},
+                      {"key": "due", "type": "datetime", "label": {"en": "Vote until"}},
+                      {"key": "reporter", "type": "person", "permission": "vote", "label": {"en": "Reporter"}}]}],
+"people": {"read": true}
+```
+
+- `pages` (≤ 10): `name` `[a-z][a-z0-9_]*` ≤ 24; `title` by language ≤ 60; `icon` one of `gavel, vote, file, list,
+  calendar, chart, users, user, home, building, key, car, tool, bolt, droplet, flame, bell, message, clipboard,
+  check, alert, info, settings, star, heart, money, box, map, clock, shield`; `permission` one of the module's
+  own; `surfaces` any of `admin` (staff only), `cabinet`, `bot`; `admin_group` the panel's menu group:
+  `residents`, `buildings`, `communication` or `affairs` (default); `card: true` (with `cabinet`) also shows
+  the page's short form on the cabinet home.
+- `forms` (≤ 20): `name`, `title`, `permission`, optional `submit` (the button's text), `fields` (≤ 30) of the
+  settings' types except `secret`, `destination`, `data_key` and `schedule`.
+- `people.read: true` allows `people.*` and `person` fields.
+
+**Events** (the module does not list them in `events`; each answers at once, like an action):
+
+| `type` | When | `data` | Return |
+|---|---|---|---|
+| `view:<page>` | someone opens the page (or its card) | `{page, arg, surface, user, permissions, resident, locale, premises?}`; `surface` `admin`, `cabinet`, `bot` or `card` | `{title?, blocks: […]}` or the array of blocks |
+| `call:<page>` | a `call` button on the page was pressed | `{page, call, arg, …as view}` | `{ok?, text?, goto?: {page?, arg}}` or a string |
+| `form:<form>` | someone sent the form | `{form, values, arg, …as view}`; `values` already checked against the fields | `{ok?, text?, errors?: {field: "why"}, goto?}` or a string |
+
+The core checks the page's (or form's) permission before every one of them, and refuses everyone else; `permissions`
+lets the module check finer rights itself (only the chair may close a question). `arg` (≤ 200 bytes) is whatever a
+button, a tab or the pager gave: an id, a filter, a page number. Every call and form is in the audit log. Limits:
+60 opens and 20 calls or forms a minute per person. An answer outside the catalog, an error or a timeout shows "it
+didn't work" and goes to the log, with the reason.
+
+**Blocks** (≤ 60 a page, ≤ 64 KB). Every block may have `tone`: `default`, `muted`, `info`, `success`, `warning`,
+`danger`.
+
+| `type` | Fields |
+|---|---|
+| `heading` | `text` |
+| `text` | `text` (≤ 4000): `**bold**`, `_italic_`, `[link](https://…)`, line breaks |
+| `notice` | `text`, `title?` |
+| `stats` | `items: [{label, value, hint?, tone?}]` (≤ 8): big figures |
+| `fields` | `items: [{label, value, hint?, tone?}]` (≤ 30): label and value lines |
+| `table` | `columns: [{key, label, align?}]` (≤ 8), `rows: [{cells: {key: value}, buttons?, tone?}]` (≤ 100), `empty?` |
+| `cards` | `items: [{title, subtitle?, text?, badge?: {text, tone?}, meta?, buttons?}]` (≤ 50) |
+| `progress` | `label`, `value`, `max`, `text?` |
+| `timeline` | `items: [{at: "YYYY-MM-DD[THH:MM]", title, text?, tone?}]` (≤ 50) |
+| `chart` | `kind: "bar" \| "line"`, `points: [{label, value}]` (≤ 60), `title?`, `unit?` |
+| `tabs` | `items: [{label, arg}]` (2–8), `active?`: each tab opens the page with its `arg` |
+| `buttons` | `buttons` (≤ 8) |
+| `pager` | `prev?`, `next?` (the args of those pages), `text?` |
+| `form` | `form` (a form's name), `arg?`, `values?`: the form drawn in the page |
+| `divider` | |
+
+A **button** (`{label, style?, confirm?, arg?}` plus exactly one of `page`, `call`, `form`, `url`; ≤ 3 in a row or
+card): `page` opens one of the module's pages with `arg`; `call` sends `call:<page>` to this page; `form` opens a
+form, prefilled with `values`; `url` is `https://…` or a path of this site. `style` is `default`, `primary`,
+`danger` or `subtle`; `confirm` is the question asked first. In the bot a form opens inside Telegram.
+
+An **action's answer** may also carry `buttons` (no `call`): where to go next, such as "Open the journal".
+
+To keep data only some people see (a journal only the chair reads), keep it in the module's own data (admins only)
+and show it on a page guarded by that permission. When the community's **site** should show it too, the admin can
+give the item **readers** (the same permission): then the site gets it only for them.
+
+Test a page with `module_test`: `{"type": "view:journal", "data": {"page": "journal", "arg": "", "surface": "cabinet",
+"user": 7, "permissions": ["journal.read"]}}`; the run's `page` shows the answer as the core accepted it (or why
+not).
 
 ## Limits
 

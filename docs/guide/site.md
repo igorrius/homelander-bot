@@ -165,6 +165,12 @@ The **Description** is shown to admins and to the AI agent; write what the item 
 
 New items are **Admins** until you change that.
 
+An **Admins** item can also be **visible to** the holders of one module permission (**Also visible to** on the item's
+page): the site then gets it only for people whose roles hold that permission, such as the board's journal for the
+chair alone. A page shows such a block only to them; everyone else never receives the data.
+
+
+
 ### Module data
 
 Modules keep their own items: `feed.posts`, `pages.list`, `penalties.stats`,
