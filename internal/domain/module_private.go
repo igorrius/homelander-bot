@@ -312,7 +312,7 @@ func (run *moduleRun) shadowPrivate(ctx context.Context, key, place string, m Ou
 	run.shadowed++
 	if run.shadowed > moduleShadowPerRun {
 		run.log("info", "shadow mode: a private message would have gone to "+orText(place, "the person who pressed"),
-			map[string]any{"text": m.Text})
+			map[string]any{"text": MaskPhonesInText(nil, m.Text)})
 		return nil, nil
 	}
 	return run.shadowSendFor(ctx, key, place, func(reader *User) OutMessage {

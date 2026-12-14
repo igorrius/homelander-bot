@@ -180,3 +180,27 @@ export function on_event(e) {
 		t.Errorf("the Administrator reads %q", got)
 	}
 }
+
+// TestShadowPrivateLogMasksPhones: past the first few shadow messages of a run a module's private message is only
+// logged; the log, which staff with modules.manage read, shows the phones masked too.
+func TestShadowPrivateLogMasksPhones(t *testing.T) {
+	t.Parallel()
+	e, rt, _, _ := messagesEnv(t)
+	flat := e.apt(e.house, 5)
+	e.link(e.mkResident("+380500000036", flat), "636")
+	m := manifest("owner", []string{"bus:owner.go"}, []string{"owner.*"}, nil)
+	m.Messages.Private = true
+	install(t, rt, m, `
+export function on_event(e) {
+  for (let i = 0; i < 12; i++) homelander.msg.send_premise(e.data.payload.flat, "Owner: +15550101234");
+}`)
+	rt.OnCoreEvent(ctx, "owner.go", map[string]any{"flat": flat})
+	drain(t, rt)
+	l := logs(t, rt, "owner")
+	if !strings.Contains(l, "a private message would have gone to") {
+		t.Fatalf("no logged shadow message:\n%s", l)
+	}
+	if strings.Contains(l, "+15550101234") {
+		t.Errorf("the log shows the raw phone:\n%s", l)
+	}
+}
