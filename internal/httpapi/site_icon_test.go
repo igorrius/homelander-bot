@@ -35,7 +35,8 @@ const iconIndex = `<!doctype html><html><head>
 
 func TestSiteIcon(t *testing.T) {
 	e, tok := adminEnv(t)
-	e.static = fstest.MapFS{"index.html": {Data: []byte(iconIndex)}, "favicon.ico": {Data: []byte("default-ico")}}
+	e.static = fstest.MapFS{"index.html": {Data: []byte(iconIndex)}, "favicon.ico": {Data: []byte("default-ico")},
+		"apple-touch-icon.png": {Data: []byte("default-apple")}}
 	e.rebuild()
 
 	// The default icon: nothing at /site-icon/, the built files elsewhere.
@@ -44,6 +45,11 @@ func TestSiteIcon(t *testing.T) {
 	}
 	if r := e.do("GET", "/favicon.ico", nil, "", ""); r.Code != 200 || r.Body.String() != "default-ico" {
 		t.Fatalf("default favicon = %d %q", r.Code, r.Body)
+	}
+	for _, p := range []string{"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"} {
+		if r := e.do("GET", p, nil, "", ""); r.Code != 200 || r.Body.String() != "default-apple" {
+			t.Fatalf("default %s = %d %q", p, r.Code, r.Body)
+		}
 	}
 	if r := e.do("GET", "/", nil, "", ""); !strings.Contains(r.Body.String(), `href="/favicon.svg"`) {
 		t.Fatalf("default index = %s", r.Body)
@@ -99,6 +105,15 @@ func TestSiteIcon(t *testing.T) {
 	if r := e.do("GET", "/favicon.ico", nil, "", ""); r.Code != 200 || r.Header().Get("Content-Type") != "image/png" {
 		t.Fatalf("favicon = %d %q", r.Code, r.Header().Get("Content-Type"))
 	}
+	// Apple devices that ask the fixed addresses get the same opaque 180 icon.
+	want180 := e.do("GET", "/site-icon/180.png?v="+v, nil, "", "").Body.Bytes()
+	for _, p := range []string{"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"} {
+		r := e.do("GET", p, nil, "", "")
+		if r.Code != 200 || r.Header().Get("Content-Type") != "image/png" || !bytes.Equal(r.Body.Bytes(), want180) ||
+			strings.Contains(r.Header().Get("Cache-Control"), "immutable") {
+			t.Fatalf("%s with icon = %d %q %q", p, r.Code, r.Header().Get("Content-Type"), r.Header().Get("Cache-Control"))
+		}
+	}
 	page := e.do("GET", "/admin/site", nil, "", "").Body.String()
 	if strings.Contains(page, "/favicon.svg") || strings.Contains(page, "/apple-touch-icon.png") ||
 		!strings.Contains(page, `<link rel="apple-touch-icon" href="/site-icon/180.png?v=`+v+`" />`) ||
@@ -132,6 +147,9 @@ func TestSiteIcon(t *testing.T) {
 	}
 	if r := e.do("GET", "/favicon.ico", nil, "", ""); r.Body.String() != "default-ico" {
 		t.Fatalf("favicon after reset = %q", r.Body)
+	}
+	if r := e.do("GET", "/apple-touch-icon-precomposed.png", nil, "", ""); r.Body.String() != "default-apple" {
+		t.Fatalf("apple icon after reset = %q", r.Body)
 	}
 	if img := e.api.Catalog.SiteIconImage(t.Context()); img != nil {
 		t.Fatal("report icon after reset")
