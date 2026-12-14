@@ -109,7 +109,8 @@ type MoveOutInput struct {
 
 // MoveOut marks a person as moved out: the account is closed (as Disable does) and loses every role, they no longer
 // live anywhere or count as a resident, and, if asked, their ownership records end. Their history stays. The modules hear
-// bus:user.deactivated with reason moved_out.
+// bus:user.deactivated with reason moved_out. As with Disable, a person with a role is moved out only by a holder of
+// roles.assign.
 func (s *UserService) MoveOut(ctx context.Context, id int64, in MoveOutInput, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		u, err := s.R.Users.Get(ctx, id)
@@ -121,6 +122,9 @@ func (s *UserService) MoveOut(ctx context.Context, id int64, in MoveOutInput, ac
 		}
 		if u.ErasedAt != nil {
 			return ErrConflict
+		}
+		if err := s.mayStripRoles(ctx, actor, u); err != nil {
+			return err
 		}
 		was := u
 		if err := s.closeAccount(ctx, &u, actor, ActUserMovedOut); err != nil {

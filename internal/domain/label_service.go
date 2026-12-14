@@ -259,6 +259,11 @@ func (s *LabelService) SetLabels(ctx context.Context, t LabelTarget, labelIDs []
 		}
 		slices.Sort(want)
 		want = slices.Compact(want)
+		if t.Type == TargetUser {
+			if err := s.mayLabel(ctx, a, t.ID, had, want); err != nil {
+				return err
+			}
+		}
 		if err := s.R.Labels.SetLabelsOf(ctx, t, want); err != nil {
 			return err
 		}
@@ -292,6 +297,61 @@ func (s *LabelService) SetLabels(ctx context.Context, t LabelTarget, labelIDs []
 		}
 		return nil
 	})
+}
+
+// mayLabel refuses an actor who would use a person's labels to get round the permissions (D3): nobody but an
+// Administrator changes their own labels; giving or taking the label backups go to needs backups.manage, and a label
+// a notice route uses notifications.manage; a person with rights the actor lacks is not labelled at all
+// (coversTarget). had and want are the person's labels before and after. The system itself (no user) may.
+func (s *LabelService) mayLabel(ctx context.Context, a Actor, userID int64, had, want []int64) error {
+	if a.UserID == nil {
+		return nil
+	}
+	by, err := actingUser(ctx, s.R, a)
+	if err != nil {
+		return err
+	}
+	if *a.UserID == userID && !by.IsAdministrator() {
+		return ErrForbidden
+	}
+	target, err := s.R.Users.Get(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if err := coversTarget(by, target); err != nil {
+		return err
+	}
+	var changed []int64
+	for _, id := range want {
+		if !slices.Contains(had, id) {
+			changed = append(changed, id)
+		}
+	}
+	for _, id := range had {
+		if !slices.Contains(want, id) {
+			changed = append(changed, id)
+		}
+	}
+	if len(changed) == 0 {
+		return nil
+	}
+	backups, err := s.R.Backups.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	notices, err := s.R.Notifications.Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, id := range changed {
+		if id == backups.TelegramLabelID && !by.Can(PermBackupsManage) {
+			return ErrForbidden
+		}
+		if len(notices.UsingLabel(id)) > 0 && !by.Can(PermNotificationsManage) {
+			return ErrForbidden
+		}
+	}
+	return nil
 }
 
 // Notifications returns where the core's own notices go.

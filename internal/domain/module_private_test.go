@@ -137,3 +137,46 @@ func TestModulePrivateMessages(t *testing.T) {
 		t.Errorf("reply outbox = %+v", last)
 	}
 }
+
+// TestShadowPrivateMasksPhones (spec §5.4): a module's private message seen in shadow mode by a person carrying the
+// shadow label shows phones as that person may see them.
+func TestShadowPrivateMasksPhones(t *testing.T) {
+	t.Parallel()
+	e, rt, _, _ := messagesEnv(t)
+	boss, err := e.r.Users.GetByPhone(ctx, "+380500000001")
+	e.must(err)
+	flat := e.apt(e.house, 5)
+	resident := e.mkResident("+380500000035", flat)
+	e.link(resident, "635")
+	keeper := e.mkUser("+380500000041", holding(e.mkRole("keeper", domain.PermModulesManage).Key))
+	e.link(keeper, "2000041")
+	l := domain.Label{Name: "shadow", CreatedAt: e.clock.t, UpdatedAt: e.clock.t}
+	e.must(e.r.Labels.Create(ctx, &l))
+	for _, u := range []domain.User{keeper, boss} {
+		e.must(e.r.Labels.SetLabelsOf(ctx, domain.LabelTarget{Type: domain.TargetUser, ID: u.ID}, []int64{l.ID}))
+	}
+	m := manifest("owner", []string{"bus:owner.go"}, []string{"owner.*"}, nil)
+	m.Messages.Private = true
+	install(t, rt, m, `
+export function on_event(e) {
+  homelander.kv.set("r", homelander.msg.send_premise(e.data.payload.flat, "Owner: +15550101234"));
+}`)
+	if _, err := rt.SetShadowLabels(ctx, "owner", []int64{l.ID}, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	rt.OnCoreEvent(ctx, "owner.go", map[string]any{"flat": flat})
+	drain(t, rt)
+	texts := map[string]string{}
+	for _, it := range outbox(t, e, domain.ModuleOrigin("owner")) {
+		texts[it.To.ChatID] = it.Msg.Text
+	}
+	if len(texts) != 2 {
+		t.Fatalf("shadow messages = %v; r = %s\nlog:\n%s", texts, kv(t, e, "owner", "r"), logs(t, rt, "owner"))
+	}
+	if got := texts["2000041"]; strings.Contains(got, "+15550101234") || !strings.Contains(got, domain.MaskPhone("+15550101234")) {
+		t.Errorf("the keeper reads %q", got)
+	}
+	if got := texts["501"]; !strings.Contains(got, "+15550101234") {
+		t.Errorf("the Administrator reads %q", got)
+	}
+}

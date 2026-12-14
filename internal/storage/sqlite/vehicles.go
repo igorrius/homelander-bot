@@ -93,12 +93,17 @@ func (r Vehicles) ByPlate(ctx context.Context, norm string) ([]domain.Vehicle, e
 }
 
 // List returns a page of cars with their owners, newest first, and the number of matches. Each word of
-// q matches the normalised plate (any part) or the owner's name.
+// q matches the normalised plate (any part) or the owner's name and phone (search_text); with NoContacts only the
+// name part of search_text counts, as in Users.List.
 func (r Vehicles) List(ctx context.Context, f domain.VehicleQuery) ([]domain.VehicleRow, int, error) {
 	where := []string{"1 = 1"}
 	var args []any
+	text := `u.search_text`
+	if f.NoContacts {
+		text = `rtrim(u.search_text, '0123456789 ')`
+	}
 	for _, raw := range strings.Fields(f.Q) {
-		cond := `u.search_text LIKE ? ESCAPE '\'`
+		cond := text + ` LIKE ? ESCAPE '\'`
 		args = append(args, "%"+likeEscape(strings.ToLower(raw))+"%")
 		if n := plate.Normalize(raw); n != "" {
 			cond += ` OR v.plate_norm LIKE ? ESCAPE '\'`

@@ -314,7 +314,7 @@ func (s *UserService) pendingCap(ctx context.Context) (int, error) {
 }
 
 // ApproveMany approves the pending applications with these ids, each on its own; ids that cannot be approved (no
-// longer pending, not found) are returned in failed.
+// longer pending, not found, the actor's own) are returned in failed.
 func (s *UserService) ApproveMany(ctx context.Context, ids []int64, a Actor) (approved int, failed []int64, err error) {
 	if len(ids) == 0 || len(ids) > maxBulk {
 		return 0, nil, &ValidationError{Fields: map[string]string{"ids": "invalid"}}
@@ -324,7 +324,7 @@ func (s *UserService) ApproveMany(ctx context.Context, ids []int64, a Actor) (ap
 		switch err := s.Approve(ctx, id, a); {
 		case err == nil:
 			approved++
-		case errors.Is(err, ErrConflict) || errors.Is(err, ErrNotFound):
+		case errors.Is(err, ErrConflict) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrForbidden):
 			failed = append(failed, id)
 		default:
 			return approved, failed, err

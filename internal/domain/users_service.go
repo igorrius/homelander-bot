@@ -676,6 +676,9 @@ func (s *UserService) review(ctx context.Context, id int64, actor Actor, approve
 	if utf8.RuneCountInString(reason) > MaxRejectReasonLen {
 		return &ValidationError{Fields: map[string]string{"reason": "too_long"}}
 	}
+	if actor.UserID != nil && *actor.UserID == id { // nobody decides their own application
+		return ErrForbidden
+	}
 	var details map[string]any
 	if reason != "" {
 		details = map[string]any{"reason": reason}
@@ -753,7 +756,7 @@ func (s *UserService) hasAnyChannel(ctx context.Context, userID int64) (bool, er
 	return len(chans) > 0, err
 }
 
-// Approve moves an application to awaiting activation.
+// Approve moves an application to awaiting activation. Nobody approves or rejects their own (ErrForbidden).
 func (s *UserService) Approve(ctx context.Context, id int64, actor Actor) error {
 	return s.review(ctx, id, actor, true, "")
 }
@@ -867,6 +870,38 @@ func (s *UserService) guardTarget(ctx context.Context, a Actor, target User) err
 	return coversTarget(by, target)
 }
 
+// mayStripRoles refuses an actor without roles.assign who would close the account of a person holding a role:
+// closing it takes every role (spec §8.5), and taking roles is roles.assign's (D2). The system itself (no user) may.
+func (s *UserService) mayStripRoles(ctx context.Context, a Actor, target User) error {
+	if a.UserID == nil || len(target.Roles) == 0 {
+		return nil
+	}
+	by, err := actingUser(ctx, s.R, a)
+	if err != nil {
+		return err
+	}
+	if !by.Can(PermRolesAssign) {
+		return ErrForbidden
+	}
+	return nil
+}
+
+// notOwnResidency refuses an actor who would add, change or remove a residency of their own: a residency makes a
+// resident, so only an Administrator gives one to themselves. The system itself (no user) may.
+func (s *UserService) notOwnResidency(ctx context.Context, a Actor, userID int64) error {
+	if a.UserID == nil || *a.UserID != userID {
+		return nil
+	}
+	by, err := actingUser(ctx, s.R, a)
+	if err != nil {
+		return err
+	}
+	if !by.IsAdministrator() {
+		return ErrForbidden
+	}
+	return nil
+}
+
 // Update applies a patch. Phone changes need a user without a linked channel.
 func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor Actor) (User, error) {
 	var out User
@@ -962,7 +997,7 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 }
 
 // Disable blocks a user, ends their sessions and takes every role they hold (audited, so nothing comes back on
-// Enable).
+// Enable); a person with a role is disabled only by a holder of roles.assign.
 func (s *UserService) Disable(ctx context.Context, id int64, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		u, err := s.R.Users.Get(ctx, id)
@@ -982,6 +1017,9 @@ func (s *UserService) Disable(ctx context.Context, id int64, actor Actor) error 
 				return err
 			}
 			return s.audit(ctx, actor, ActUserDisabled, UserTarget(id), nil)
+		}
+		if err := s.mayStripRoles(ctx, actor, u); err != nil {
+			return err
 		}
 		was := u
 		if err := s.closeAccount(ctx, &u, actor, ActUserDisabled); err != nil {
@@ -1130,11 +1168,14 @@ func (s *UserService) saveResidency(ctx context.Context, r *Residency, create bo
 	return err
 }
 
-// AddResidency registers a user in another premise.
+// AddResidency registers a user in another premise. Only an Administrator adds one of their own.
 func (s *UserService) AddResidency(ctx context.Context, userID int64, r Residency, actor Actor) (Residency, error) {
 	r.UserID, r.CreatedAt = userID, s.Now()
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if _, err := s.R.Users.Get(ctx, userID); err != nil {
+			return err
+		}
+		if err := s.notOwnResidency(ctx, actor, userID); err != nil {
 			return err
 		}
 		if err := s.saveResidency(ctx, &r, true); err != nil {
@@ -1151,11 +1192,14 @@ func (s *UserService) AddResidency(ctx context.Context, userID int64, r Residenc
 	return r, err
 }
 
-// UpdateResidency changes a residency's premise or status.
+// UpdateResidency changes a residency's premise or status. Only an Administrator changes one of their own.
 func (s *UserService) UpdateResidency(ctx context.Context, r Residency, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		old, err := s.R.Residencies.Get(ctx, r.ID)
 		if err != nil {
+			return err
+		}
+		if err := s.notOwnResidency(ctx, actor, old.UserID); err != nil {
 			return err
 		}
 		r.UserID = old.UserID
@@ -1172,11 +1216,14 @@ func (s *UserService) UpdateResidency(ctx context.Context, r Residency, actor Ac
 	})
 }
 
-// RemoveResidency deletes a residency.
+// RemoveResidency deletes a residency. Only an Administrator removes one of their own.
 func (s *UserService) RemoveResidency(ctx context.Context, id int64, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		r, err := s.R.Residencies.Get(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.notOwnResidency(ctx, actor, r.UserID); err != nil {
 			return err
 		}
 		if err := s.R.Residencies.Delete(ctx, id); err != nil {
