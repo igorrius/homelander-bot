@@ -385,7 +385,7 @@ func TestMCPRoleAssignOnePhone(t *testing.T) {
 		if got["status"] != want {
 			t.Errorf("proposal %d: %v", i, got["status"])
 		}
-		if p, _ := got["payload"].(map[string]any); p["phone"] != "+380501234512" {
+		if p, _ := got["payload"].(map[string]any); p["phone"] != domain.MaskPhone("+380501234512") {
 			t.Errorf("payload %d = %v", i, got["payload"])
 		}
 		targets = append(targets, got["target"])
@@ -485,5 +485,42 @@ func TestMCPRoleUnassign(t *testing.T) {
 	}
 	if _, n, _ := e.deps.Proposals.List(ctx, domain.ProposalFilter{UserID: e.admin.ID}); n != 0 {
 		t.Errorf("%d proposals made", n)
+	}
+}
+
+// proposal_get shows a role.assign payload with the phone masked and the role id kept; no full phone anywhere.
+func TestMCPRoleAssignPayloadMasked(t *testing.T) {
+	e := newEnv(t)
+	s := e.rolesSession()
+	news := e.mkRole("News", domain.PermFeedPublish)
+	const phone = "+380509876512"
+	p := ok(t, s, "role_assign", map[string]any{"phone": phone, "role_id": news.ID})["proposal"].(map[string]any)
+	res := call(t, s, "proposal_get", map[string]any{"id": p["id"]})
+	if res.IsError {
+		t.Fatalf("proposal_get = %s", text(res))
+	}
+	var got map[string]any
+	_ = json.Unmarshal([]byte(text(res)), &got)
+	payload, _ := got["payload"].(map[string]any)
+	if payload["phone"] != domain.MaskPhone(phone) || payload["role_id"] != float64(news.ID) {
+		t.Errorf("payload = %v", got["payload"])
+	}
+	body := text(res)
+	for _, full := range []string{phone, "380509876512", "+38 050 987 65 12"} {
+		if strings.Contains(body, full) {
+			t.Errorf("proposal_get holds the full phone %q: %s", full, body)
+		}
+	}
+}
+
+// role_unassign reads a phone written with spaces and dashes the same as its E.164 form.
+func TestMCPRoleUnassignFormattedPhone(t *testing.T) {
+	e := newEnv(t)
+	s := e.rolesSession()
+	news := e.mkRole("News", domain.PermFeedPublish)
+	holder := e.mkPerson("+380501234512", news.Key)
+	res := call(t, s, "role_unassign", map[string]any{"phone": "+38 050-123-45-12", "role_id": news.ID})
+	if res.IsError || e.holds(holder.ID, news.Key) {
+		t.Errorf("role_unassign = %s, holder kept the role: %v", text(res), e.holds(holder.ID, news.Key))
 	}
 }

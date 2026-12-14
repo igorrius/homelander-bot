@@ -65,6 +65,12 @@ func (t tools) toProposal(p domain.Proposal, full bool) proposalOut {
 		// The agent never learns about people (D3): role.assign's preview names the person found for the panel.
 		if domain.ProposalHidesPreview(p.Kind) {
 			o.Preview, o.Result = nil, nil
+			// No MCP tool returns a person's phone: the payload keeps the role id and shows the phone masked.
+			if m, ok := o.Payload.(map[string]any); ok {
+				if ph, ok := m["phone"].(string); ok {
+					m["phone"] = domain.MaskPhone(ph)
+				}
+			}
 		}
 	}
 	return o

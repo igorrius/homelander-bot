@@ -278,13 +278,14 @@ func (t tools) addRoles(s *mcp.Server) {
 
 	mcp.AddTool(s, &mcp.Tool{Name: "role_unassign", Description: "Take a role from the person with a phone the admin gave you. It happens at once. The answer is the same whether or not anyone with the phone held the role."},
 		handler(t, func(ctx context.Context, a domain.Actor, in roleUnassignIn) (roleUnassignOut, error) {
-			if _, err := domain.NormalizePhone(in.Phone, d.Roles.Region); err != nil {
+			phone, err := domain.NormalizePhone(in.Phone, d.Roles.Region)
+			if err != nil {
 				return roleUnassignOut{}, inputError("phone must be a phone number, best in international form (+<country code> …)")
 			}
 			if _, err := t.changeable(ctx, in.RoleID); err != nil {
 				return roleUnassignOut{}, err
 			}
-			if err := d.Roles.UnassignByPhone(ctx, in.Phone, in.RoleID, a); err != nil {
+			if err := d.Roles.UnassignByPhone(ctx, phone, in.RoleID, a); err != nil {
 				return roleUnassignOut{}, roleError(err)
 			}
 			return roleUnassignOut{Done: true, Note: unassignNote}, nil
