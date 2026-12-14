@@ -59,7 +59,7 @@
       "wrongPhone": "Someone opened your invitation for {{.Name}} with a phone number other than the one it names. It wasn't accepted and still works for the right number.",
       "disabled": "Your invitation for {{.Name}} wasn't accepted: the account with that phone number is blocked. Unblock it first, then the invitation will work.",
       "pending": "Your invitation for {{.Name}} wasn't accepted: there is an open application from that phone number. Approve or reject it first, then the invitation will work.",
-      "rightsChanged": "Your invitation for {{.Name}} wasn't accepted: the access it gives is now more than you may grant (your rights, its roles or the person's account have changed). Revoke it and create a new one if it is still needed."
+      "rightsChanged": "Your invitation for {{.Name}} can no longer be accepted as it is. Check its roles, premises and your own rights, then invite again."
     },
     "cabinet": {
       "offer": "Your resident cabinet is one tap away. The link logs you in, works once and only for 5 minutes — do not forward it.",

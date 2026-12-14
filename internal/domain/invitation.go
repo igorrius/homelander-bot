@@ -115,8 +115,6 @@ type InvitationService struct {
 	PublicURL     string
 	DefaultLocale func(ctx context.Context) string
 	Alerts        *AccessAlerts
-	// OnActivated runs after an invitation made or activated an account (to ask for consent); may be nil.
-	OnActivated func(ctx context.Context, u User) error
 	// Events hands core events to the modules once the transaction is done; may be nil.
 	Events func(ctx context.Context, topic string, payload map[string]any)
 	Log    *slog.Logger

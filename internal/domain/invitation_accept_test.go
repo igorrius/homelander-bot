@@ -3,6 +3,7 @@ package domain_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -103,8 +104,11 @@ func (e *invEnv) notices() []string {
 }
 
 func (e *invEnv) claims() int {
+	e.t.Helper()
 	var n int
-	_ = e.db.QueryRow(`SELECT count(*) FROM invitation_claims`).Scan(&n)
+	if err := e.db.QueryRow(`SELECT count(*) FROM invitation_claims`).Scan(&n); err != nil {
+		e.t.Fatal(err)
+	}
 	return n
 }
 
@@ -182,14 +186,14 @@ func TestInvitationAcceptance(t *testing.T) {
 			code := e.invite(ordinary(e))
 			someone := e.mkUser("+380500000101")
 			if err := e.r.Invitations.Close(ctx, e.invID, domain.InvitationUsed, e.clock.t, &someone.ID); err != nil {
-				t.Fatal(err)
+				e.t.Fatal(err)
 			}
 			return code, "11", ""
 		}},
 		{name: "revoked", closed: true, prepare: func(e *invEnv) (string, string, string) {
 			code := e.invite(ordinary(e))
 			if err := e.inv.Revoke(ctx, e.invID, actor(e.boss)); err != nil {
-				t.Fatal(err)
+				e.t.Fatal(err)
 			}
 			return code, "11", ""
 		}},
@@ -260,6 +264,9 @@ func TestInvitationAcceptance(t *testing.T) {
 			if len(e.activated) != 0 {
 				t.Errorf("OnActivated ran for an active account: %+v", e.activated)
 			}
+			if !slices.Contains(e.events, domain.UserPremisesChangedTopic) {
+				t.Errorf("user.premises_changed not emitted: %v", e.events)
+			}
 			for _, ev := range e.events {
 				if ev == domain.UserActivatedTopic {
 					t.Errorf("user.activated for an active account: %v", e.events)
@@ -320,7 +327,7 @@ func TestInvitationAcceptance(t *testing.T) {
 			u := e.mkUser("+380500000901")
 			u.Phone, u.Status, u.ErasedAt = "#"+strconv.FormatInt(u.ID, 10), domain.StatusDisabled, ptr(e.clock.t)
 			if err := e.r.Users.Update(ctx, &u); err != nil {
-				t.Fatal(err)
+				e.t.Fatal(err)
 			}
 			e.link(u, "91") // kept a day for the modules
 			e.rejectedID = u.ID
@@ -335,7 +342,7 @@ func TestInvitationAcceptance(t *testing.T) {
 			code := e.invite(ordinary(e))
 			e.manager.Permissions = []domain.Permission{domain.PermPeopleManage, domain.PermFeedPublish, domain.PermPeopleErase}
 			if err := e.r.Roles.Update(ctx, &e.manager); err != nil {
-				t.Fatal(err)
+				e.t.Fatal(err)
 			}
 			return code, "111", "+380500001101"
 		}, check: func(t *testing.T, e *invEnv, _ domain.Activation) {
@@ -349,7 +356,7 @@ func TestInvitationAcceptance(t *testing.T) {
 			code := e.invite(ordinary(e))
 			e.boss.Status = domain.StatusDisabled
 			if err := e.r.Users.Update(ctx, &e.boss); err != nil {
-				t.Fatal(err)
+				e.t.Fatal(err)
 			}
 			return code, "121", "+380500001201"
 		}, check: func(t *testing.T, e *invEnv, _ domain.Activation) {
@@ -365,7 +372,7 @@ func TestInvitationAcceptance(t *testing.T) {
 			code := e.invite(ordinary(e))
 			e.helper.Permissions = []domain.Permission{domain.PermFeedPublish, domain.PermPeopleErase}
 			if err := e.r.Roles.Update(ctx, &e.helper); err != nil {
-				t.Fatal(err)
+				e.t.Fatal(err)
 			}
 			return code, "131", "+380500001301"
 		}, check: func(t *testing.T, e *invEnv, _ domain.Activation) {
@@ -379,7 +386,7 @@ func TestInvitationAcceptance(t *testing.T) {
 			p := e.mkPremise(e.house.ID, "77", domain.PremiseApartment, nil)
 			code := e.invite(domain.NewInvitation{Premises: []domain.InvitationPremise{{PremiseID: p.ID, StatusID: e.owner.ID}}})
 			if _, err := e.db.Exec(`DELETE FROM premises WHERE id = ?`, p.ID); err != nil {
-				t.Fatal(err)
+				e.t.Fatal(err)
 			}
 			return code, "141", "+380500001401"
 		}, check: func(t *testing.T, e *invEnv, _ domain.Activation) {
@@ -413,7 +420,7 @@ func TestInvitationAcceptance(t *testing.T) {
 			code := e.invite(in)
 			e.boss.Status = domain.StatusDisabled
 			if err := e.r.Users.Update(ctx, &e.boss); err != nil {
-				t.Fatal(err)
+				e.t.Fatal(err)
 			}
 			return code, "122", "+380500001221"
 		}, check: func(t *testing.T, e *invEnv, _ domain.Activation) {
@@ -592,8 +599,9 @@ func TestActivateWithoutMessenger(t *testing.T) {
 	apt := e.apt(e.house, 6)
 	premise := []domain.InvitationPremise{{PremiseID: apt, StatusID: e.owner.ID}}
 
+	pressing := e.mkUser("+380500004100", admin) // not the inviter
 	e.invite(domain.NewInvitation{Phone: "+380500004001", Premises: premise})
-	u, err := e.inv.ActivateWithoutMessenger(ctx, e.invID, actor(e.boss))
+	u, err := e.inv.ActivateWithoutMessenger(ctx, e.invID, actor(pressing))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -613,8 +621,20 @@ func TestActivateWithoutMessenger(t *testing.T) {
 	}
 	entries, _, err := e.r.Audit.List(ctx, domain.AuditFilter{Actions: []string{domain.ActInvitationAccepted}})
 	if err != nil || len(entries) != 1 || len(entries[0].Details) != 1 || entries[0].Details["manual"] != true ||
-		entries[0].ActorUserID == nil || *entries[0].ActorUserID != e.boss.ID {
+		entries[0].ActorUserID == nil || *entries[0].ActorUserID != pressing.ID {
 		t.Errorf("audit = %+v, %v", entries, err)
+	}
+	// The account and residency entries name the admin who pressed, not the inviter.
+	for _, act := range []string{domain.ActUserCreated, domain.ActUserUpdated} {
+		es, _, err := e.r.Audit.List(ctx, domain.AuditFilter{Actions: []string{act}, Target: domain.UserTarget(u.ID)})
+		if err != nil || len(es) == 0 {
+			t.Fatalf("%s audit = %+v, %v", act, es, err)
+		}
+		for _, en := range es {
+			if en.ActorUserID == nil || *en.ActorUserID != pressing.ID {
+				t.Errorf("%s attributed to %v, want the pressing admin %d", act, en.ActorUserID, pressing.ID)
+			}
+		}
 	}
 	// Later the person shares that phone in the bot: the ordinary path links the account.
 	if got := e.share("401", "+380500004001"); got.Result != domain.Activated || e.linkedTo("401") != u.ID {

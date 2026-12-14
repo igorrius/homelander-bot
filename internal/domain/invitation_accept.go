@@ -303,7 +303,12 @@ func (s *InvitationService) accept(ctx context.Context, inv Invitation, phone st
 
 	// Every check passed: the writes.
 	byInviter := Actor{UserID: &inviter.ID}
-	u, becameActive, err := s.openAccount(ctx, inv, phone, target, inviter, now)
+	// The account and residency entries name whoever acted: the admin who pressed, when activated by hand.
+	byActor := byInviter
+	if hand != nil {
+		byActor = hand.a
+	}
+	u, becameActive, err := s.openAccount(ctx, inv, phone, target, inviter, byActor, now)
 	if err != nil {
 		return acceptance{}, err
 	}
@@ -318,7 +323,7 @@ func (s *InvitationService) accept(ctx context.Context, inv Invitation, phone st
 		}
 		rolesAdded = true
 	}
-	premisesAdded, err := s.addPremises(ctx, u.ID, inv.Premises, byInviter, now)
+	premisesAdded, err := s.addPremises(ctx, u.ID, inv.Premises, byActor, now)
 	if err != nil {
 		return acceptance{}, err
 	}
@@ -421,8 +426,7 @@ func (s *InvitationService) recheck(ctx context.Context, inv Invitation, inviter
 // openAccount makes the account the invitation is accepted on active: a new one with the invitation's name, an
 // awaiting one activated, a rejected one reused (spec §6). An active one stays as it is. becameActive tells
 // whether it was not active before.
-func (s *InvitationService) openAccount(ctx context.Context, inv Invitation, phone string, target *User, inviter User, now time.Time) (User, bool, error) {
-	by := Actor{UserID: &inviter.ID}
+func (s *InvitationService) openAccount(ctx context.Context, inv Invitation, phone string, target *User, inviter User, by Actor, now time.Time) (User, bool, error) {
 	if target == nil {
 		u := User{Phone: phone, FirstName: inv.FirstName, LastName: inv.LastName, Status: StatusActive, Source: SourceAdmin,
 			ApprovedBy: &inviter.ID, ApprovedAt: &now, ActivatedAt: &now}

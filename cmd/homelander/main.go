@@ -289,7 +289,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	chats := &domain.ChatService{R: repos, Now: now, Messengers: messengers, Log: log, LeaveGrace: leaveGrace, Modules: modules}
 	invitations := &domain.InvitationService{R: repos, Now: now, Secret: cfg.AppSecret, Region: cfg.DefaultPhoneRegion,
 		Limits: limits, Notifier: notifier, Messengers: messengers, I18n: tr, PublicURL: cfg.PublicURL.String(),
-		DefaultLocale: siteLocale, Alerts: alerts, OnActivated: auth.OnActivated, Events: moduleRuntime.OnCoreEvent, Log: log}
+		DefaultLocale: siteLocale, Alerts: alerts, Events: moduleRuntime.OnCoreEvent, Log: log}
 	penaltySink := &domain.PenaltySink{S: penalties, Log: log}
 	bus.Subscribe(events, "penalties", penaltySink.OnGroupEvent)
 	bot, err := telegram.NewWithLocales(tgAPI, auth, chats, telegram.EventSink{Sink: domain.GroupPublisher{Bus: events}}, tr,
