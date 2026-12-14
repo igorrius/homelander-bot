@@ -18,6 +18,7 @@ import (
 //   - a role holds only catalog keys, core or of an installed module: never PermAll, PermStaff or an unknown key,
 //     even when an Administrator asks; the keys of a module that is gone stay through an edit (D1);
 //   - Administrator, the system role, is never edited or deleted, and nobody deletes a role they hold;
+//   - an agent widens no role in use and deletes no held role (role_agent.go);
 //   - adding a risky permission, core or module (D6), alerts the administrators (riskPermissionAdded); every change
 //     is audited.
 
@@ -131,6 +132,17 @@ func checkRole(in RoleInput, modules PermSet) (RoleInput, error) {
 		v.add("permissions", "invalid")
 	}
 	return out, v.err()
+}
+
+// keepHidden returns in with the keys of stored that belong to a module no longer in modules (D1): nobody can send
+// them, and the role keeps them through an edit.
+func keepHidden(stored, in []Permission, modules PermSet) []Permission {
+	for _, p := range stored {
+		if strings.HasPrefix(string(p), ModulePermPrefix) && !modules[p] {
+			in = append(in, p)
+		}
+	}
+	return in
 }
 
 // moduleCatalog loads the installed modules' permissions as a set, for checkRole, and RiskPermissions, for alertRisk.
@@ -281,7 +293,7 @@ func (s *RoleService) Create(ctx context.Context, in RoleInput, a Actor) (Role, 
 }
 
 // Update changes a role's name, description and permissions. The editor must hold every permission the role has
-// before and after.
+// before and after. An agent may not widen a role in use (NeedsApproval); it proposes that instead.
 func (s *RoleService) Update(ctx context.Context, id int64, in RoleInput, a Actor) (Role, error) {
 	var r Role
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -303,13 +315,19 @@ func (s *RoleService) Update(ctx context.Context, id int64, in RoleInput, a Acto
 			return err
 		}
 		// D1: the role keeps the keys of a module that is gone (nobody can send them); the editor still holds them.
-		for _, p := range r.Permissions {
-			if strings.HasPrefix(string(p), ModulePermPrefix) && !modules[p] {
-				in.Permissions = append(in.Permissions, p)
-			}
-		}
+		in.Permissions = keepHidden(r.Permissions, in.Permissions, modules)
 		if !by.Perms.Covers(EffectivePerms(r.Permissions)) || !by.Perms.Covers(EffectivePerms(in.Permissions)) {
 			return ErrForbidden
+		}
+		// An agent widens no role in use: it proposes that instead (spec §10).
+		if a.Via == ViaMCP {
+			widens, err := s.widensInUse(ctx, r, in.Permissions)
+			if err != nil {
+				return err
+			}
+			if widens {
+				return ErrForbidden
+			}
 		}
 		if err := s.nameFree(ctx, in.Name, r.ID); err != nil {
 			return err
@@ -337,7 +355,7 @@ func (s *RoleService) Update(ctx context.Context, id int64, in RoleInput, a Acto
 
 // Delete removes a role: it is taken from every holder (whatever their status, each audited with
 // StripRoleDeleted, their sessions ended), the open invitations naming it are revoked, its label goes, then the
-// role. Nobody deletes a role they hold.
+// role. Nobody deletes a role they hold; an agent deletes only a role nobody holds.
 func (s *RoleService) Delete(ctx context.Context, id int64, a Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		by, err := s.editor(ctx, a)
@@ -350,6 +368,16 @@ func (s *RoleService) Delete(ctx context.Context, id int64, a Actor) error {
 		}
 		if r.System || by.holds(r.Key) || !by.Perms.Covers(EffectivePerms(r.Permissions)) {
 			return ErrForbidden
+		}
+		// An agent deletes only a role nobody holds, whatever their status.
+		if a.Via == ViaMCP {
+			n, err := s.R.Roles.CountHolders(ctx, r.ID, false)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				return ErrForbidden
+			}
 		}
 		holders, _, err := s.R.Users.List(ctx, UserFilter{RoleKey: r.Key})
 		if err != nil {

@@ -27,6 +27,10 @@ type RoleService struct {
 	Alerts *AccessAlerts
 	// DefaultLocale names the role labels while the site has no default language saved; may be nil.
 	DefaultLocale func(ctx context.Context) string
+	// Region reads a phone written without its country code (UnassignByPhone).
+	Region string
+	// Secret is the app secret, for the HMAC of a phone in a role.assign proposal's target (D3).
+	Secret []byte
 }
 
 func (s *RoleService) locale(ctx context.Context) string {
@@ -41,28 +45,42 @@ func (s *RoleService) audit(ctx context.Context, a Actor, action string, userID 
 		Target: UserTarget(userID), Details: a.AuditDetails(details), IP: a.IP})
 }
 
-// mayChange refuses an actor who may not give or take role from target.
-func (s *RoleService) mayChange(ctx context.Context, a Actor, target User, role Role) error {
-	if a.Service != "" {
+// mayChange refuses an actor who may not give (widen) or take role from target. An agent never gives a role, nor
+// gives or takes Administrator.
+func (s *RoleService) mayChange(ctx context.Context, a Actor, target User, role Role, widen bool) error {
+	by, err := s.mayHandle(ctx, a, role, widen)
+	if err != nil || by == nil {
+		return err
+	}
+	if by.ID == target.ID {
 		return ErrForbidden
+	}
+	return coversTarget(*by, target)
+}
+
+// mayHandle is mayChange's part that does not depend on the person: it refuses an actor who may give (widen) or take
+// role from nobody, and returns the user behind the actor (nil for the system).
+func (s *RoleService) mayHandle(ctx context.Context, a Actor, role Role, widen bool) (*User, error) {
+	if a.Via == ViaMCP && (widen || role.Key == RoleKeyAdmin) {
+		return nil, ErrForbidden
+	}
+	if a.Service != "" {
+		return nil, ErrForbidden
 	}
 	if a.UserID == nil {
-		return nil
-	}
-	if *a.UserID == target.ID {
-		return ErrForbidden
+		return nil, nil
 	}
 	by, err := actingUser(ctx, s.R, a)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !by.Can(PermRolesAssign) || !by.Perms.Covers(EffectivePerms(role.Permissions)) {
-		return ErrForbidden
+		return nil, ErrForbidden
 	}
 	if role.Key == RoleKeyAdmin && !by.IsAdministrator() {
-		return ErrForbidden
+		return nil, ErrForbidden
 	}
-	return coversTarget(by, target)
+	return &by, nil
 }
 
 // List returns every role, Administrator first.
@@ -86,7 +104,7 @@ func (s *RoleService) Assign(ctx context.Context, userID, roleID int64, a Actor)
 		if err != nil {
 			return err
 		}
-		if err := s.mayChange(ctx, a, u, role); err != nil {
+		if err := s.mayChange(ctx, a, u, role, true); err != nil {
 			return err
 		}
 		if u.ErasedAt != nil || u.Status == StatusDisabled {
@@ -127,7 +145,7 @@ func (s *RoleService) Unassign(ctx context.Context, userID, roleID int64, a Acto
 		if err != nil {
 			return err
 		}
-		if err := s.mayChange(ctx, a, u, role); err != nil {
+		if err := s.mayChange(ctx, a, u, role, false); err != nil {
 			return err
 		}
 		if !u.holds(role.Key) {

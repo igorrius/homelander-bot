@@ -415,7 +415,7 @@ func (s *InvitationService) recheck(ctx context.Context, inv Invitation, inviter
 		if RoleNeedsPhone(r, risk) && inv.Phone == "" {
 			return nil, false, nil
 		}
-		if err := rs.mayChange(ctx, a, who, r); errors.Is(err, ErrForbidden) {
+		if err := rs.mayChange(ctx, a, who, r, true); errors.Is(err, ErrForbidden) {
 			return nil, false, nil
 		} else if err != nil {
 			return nil, false, err
