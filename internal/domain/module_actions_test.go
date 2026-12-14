@@ -394,3 +394,46 @@ func TestMenusQueuedWhenActionsChange(t *testing.T) {
 		t.Errorf("removing actions queued %v, want %v", got, everyone)
 	}
 }
+
+// A sandbox test event for a button or an action that does not carry permissions and resident gets [] and false, as
+// the module guide promises, so a handler that reads them runs; values the event carries pass through unchanged.
+func TestModuleTestEventRights(t *testing.T) {
+	t.Parallel()
+	_, rt := moduleEnv(t)
+	const src = `
+export function on_event(e) {
+  homelander.kv.set(e.type + "." + e.data.n, {can: e.data.permissions.includes("open"), resident: e.data.resident});
+  return "Done";
+}`
+	if _, err := rt.SaveDraft(ctx, rightsManifest(), src, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := rt.TestDraft(ctx, "gate", domain.ModuleTestScenario{Events: []domain.ModuleTestEvent{
+		{Type: "button", Data: raw(`{"data":"details","user":7,"n":1}`)},
+		{Type: "action:open", Data: raw(`{"action":"open","user":7,"surface":"bot","n":2}`)},
+		{Type: "button", Data: raw(`{"data":"details","user":7,"n":3,"permissions":["open"],"resident":true}`)},
+		{Type: "action:open", Data: raw(`{"action":"open","user":7,"n":4,"permissions":["open"]}`)},
+		{Type: "button"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Passed {
+		t.Fatalf("runs = %+v", res.Runs)
+	}
+	want := []string{
+		`["button.1",{"can":false,"resident":false},null]`,
+		`["action:open.2",{"can":false,"resident":false},null]`,
+		`["button.3",{"can":true,"resident":true},null]`,
+		`["action:open.4",{"can":true,"resident":false},null]`,
+		`["button.undefined",{"can":false,"resident":false},null]`,
+	}
+	if len(res.Actions) != len(want) {
+		t.Fatalf("actions = %+v", res.Actions)
+	}
+	for i, w := range want {
+		if got := string(res.Actions[i].Args); got != w {
+			t.Errorf("event %d: kv.set%s, want %s", i+1, got, w)
+		}
+	}
+}

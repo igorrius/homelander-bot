@@ -182,18 +182,40 @@ func (s ModuleTestScenario) check(m ModuleManifest) ([]time.Duration, error) {
 	return offsets, nil
 }
 
-// eventData is an event's data in a test, filled in for the core's own events.
+// eventData is an event's data in a test, filled in for the core's own events. A button or action event always has
+// permissions and resident live, so a test event without them gets [] and false (as the module guide says); values
+// the event carries pass through unchanged.
 func (d ModuleDraft) eventData(ev ModuleTestEvent) json.RawMessage {
+	data := json.RawMessage("{}")
 	if len(ev.Data) > 0 && string(ev.Data) != "null" {
-		return ev.Data
+		data = ev.Data
+	} else {
+		switch ev.Type {
+		case ModuleEventInstall:
+			return mustJSON(map[string]any{"version": d.Version})
+		case ModuleEventUpgrade:
+			return mustJSON(map[string]any{"version": d.Version, "previous": "0.0.0"})
+		}
 	}
-	switch ev.Type {
-	case ModuleEventInstall:
-		return mustJSON(map[string]any{"version": d.Version})
-	case ModuleEventUpgrade:
-		return mustJSON(map[string]any{"version": d.Version, "previous": "0.0.0"})
+	if ev.Type != ModuleEventButton && !strings.HasPrefix(ev.Type, ModuleEventAction) {
+		return data
 	}
-	return json.RawMessage("{}")
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil || fields == nil {
+		return data // not an object: the module gets what the test gave
+	}
+	_, hasPerms := fields["permissions"]
+	_, hasResident := fields["resident"]
+	if hasPerms && hasResident {
+		return data
+	}
+	if !hasPerms {
+		fields["permissions"] = json.RawMessage("[]")
+	}
+	if !hasResident {
+		fields["resident"] = json.RawMessage("false")
+	}
+	return mustJSON(fields)
 }
 
 // TestDraft runs a draft on a scenario of events with a fake clock. Reads see
