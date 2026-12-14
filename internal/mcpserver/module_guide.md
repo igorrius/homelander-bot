@@ -109,8 +109,10 @@ Walk the admin through these steps. Do not skip the plan.
   most 20: `{"name": "open", "label": {…}, "description"?: {…}, "permission": "open", "confirm"?: true,
   "cooldown_s"?: 10}`. `name` is `[a-z][a-z0-9_]*`, ≤ 24 characters; `label` ≤ 40 characters (keep it short: it is a button).
   Every action names a `permission`: one of the module's own `permissions` (see below). Whoever holds it through a
-  role may use the action: the admin adds the permission to a role in **Residents → Roles** and gives that role to
-  the people (residents included) who may use it. Labels never give anyone an action: they only route messages.
+  role may use the action: to give it to every resident, the admin adds the permission to the built-in **Residents**
+  role (every resident holds it automatically; it takes only permissions that are not `risk`); to give it to some
+  people, they add it to another role and give that role to them. Labels never give anyone an action: they only
+  route messages.
   The core shows an action only to those people and checks it again on every call, before the module runs; the module
   never sees a call from anyone else. `confirm` asks "Are you sure?" first; `cooldown_s` (≤ 86400) is how
   long one person waits before calling it again. A press gives the module an `action:<name>` event (see
