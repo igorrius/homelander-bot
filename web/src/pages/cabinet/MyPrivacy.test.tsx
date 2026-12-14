@@ -34,8 +34,6 @@ describe('My data and consents', () => {
     expect(within(account).getByText(uk.myPrivacy.state.none)).toBeInTheDocument()
     expect(within(screen.getByTestId('consent-projects.contributions')).getByText(uk.myPrivacy.state.given)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: new RegExp(uk.myPrivacy.export) })).toHaveAttribute('href', '/api/v1/me/export')
-    // API tokens live here, at the bottom: a feature for the few.
-    expect(screen.getByRole('link', { name: uk.myTokens.title })).toHaveAttribute('href', '/my/tokens')
 
     await user.click(within(account).getByRole('button', { name: uk.myPrivacy.agree }))
     const dialog = await screen.findByTestId('consent-dialog')

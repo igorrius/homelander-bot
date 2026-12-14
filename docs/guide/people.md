@@ -375,8 +375,8 @@ Other systems work with the community through its API, each with a token of its 
   Each module's page has a **Webhooks** tab with its addresses and the accounts that may call them.
   Creating, changing and revoking are in the audit log. The details of each call:
   [Service accounts and webhooks](modules.md#service-accounts).
-- **API tokens** are for residents' own systems: a resident makes one in the cabinet (at the bottom
-  of My data and consents) and it reads only what that resident sees there. A token cannot change
+- **API tokens** are for residents' own systems: a resident makes one in the cabinet (on their
+  Profile page) and it reads only what that resident sees there. A token cannot change
   anything. See [API tokens](../residents.md#api-tokens).
 
 ## Houses and premises
