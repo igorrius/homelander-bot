@@ -310,8 +310,6 @@
       "noLabels": "No labels",
       "editLabels": "Edit labels",
       "labelsHint": "Messages sent to these labels come to this person in the bot.",
-      "grants": "May use",
-      "grantsInactive": "Only once the person is active: until then these labels give no access.",
       "premise": "Premise",
       "consents": {
         "title": "Data processing consents",
@@ -740,8 +738,6 @@
       "nameManaged": "Named after its residency status",
       "byStatusOnPerson": "Given by residency status",
       "people": "People: {{count}}",
-      "grantsHint": "The people with this label may use this module function. Chats carrying it grant nothing. Taking the label off a person takes the right away at once.",
-      "deleteGrants": "These people will lose access to: {{grants}}.",
       "peopleReachable": "Get messages now (active, bot linked): {{count}}"
     },
     "notifications": {
@@ -2446,11 +2442,9 @@
       }
     },
     "installed": {
-      "accessHint": "The people carrying these labels may use it; chats with them grant nothing. A residency status's own label means everyone with that status. Nobody chosen: nobody may.",
-      "actionsHint": "What the module offers residents in the bot and the cabinet. Who may use an action is set in its access setting; switch an action off to hide it from everyone at once.",
+      "actionsHint": "What the module offers residents in the bot and the cabinet. Who may use an action: the roles holding the module permission it needs (Residents → Roles); switch an action off to hide it from everyone at once.",
       "actionsAllOn": "Actions are on",
       "actionsAllOnHint": "Switching this off hides all of the module's actions and refuses every call, while the rest of the module keeps working.",
-      "actionWho": "Who may use it: {{setting}}",
       "actionWhoPermission": "Who may use it: roles with «{{permission}}»",
       "activity": "Last calls",
       "activityEmpty": "Nobody has used the module's actions yet.",

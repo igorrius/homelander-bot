@@ -62,19 +62,12 @@ function Controls({ view }: { view: InstalledModuleView }) {
   )
 }
 
-/**
- * Who may use an action: the people its access setting names, or the roles holding the module's permission it needs
- * (a link to the roles for whoever may change them).
- */
+/** Who may use an action: the roles holding the module's permission it needs (a link to the roles). */
 function ActionWho({ view, action }: { view: InstalledModuleView; action: ModuleAction }) {
   const { t, i18n } = useTranslation()
-  if (action.permission) {
-    const perm = (view.manifest.permissions ?? []).find((p) => p.key === action.permission)
-    const text = t('admin.installed.actionWhoPermission', { permission: pickText(perm?.name, i18n.language) || action.permission })
-    return <Text size="xs" c="dimmed"><PageLink to="/admin/roles" size="xs">{text}</PageLink></Text>
-  }
-  const field = (view.manifest.settings.fields ?? []).find((f) => f.key === action.access)
-  return <Text size="xs" c="dimmed">{t('admin.installed.actionWho', { setting: pickText(field?.label, i18n.language) || action.access })}</Text>
+  const perm = (view.manifest.permissions ?? []).find((p) => p.key === action.permission)
+  const text = t('admin.installed.actionWhoPermission', { permission: pickText(perm?.name, i18n.language) || action.permission })
+  return <Text size="xs" c="dimmed"><PageLink to="/admin/roles" size="xs">{text}</PageLink></Text>
 }
 
 /** The module's resident actions: who may use each, a switch per action and for all, and the last calls. */

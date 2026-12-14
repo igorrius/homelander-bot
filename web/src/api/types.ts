@@ -480,17 +480,6 @@ export interface Label {
   usedByNotices: NoticeKind[]
   /** Set on a label the system keeps for a residency status: its people and name follow the status. */
   statusId?: number | null
-  /** Module functions this label's people may use (an admin chose it in a module's access setting). */
-  grants?: AccessGrant[]
-}
-
-/** A module's access setting and the labels chosen for it: their people may use what it guards. */
-export interface AccessGrant {
-  module: string
-  moduleName: Record<string, string>
-  field: string
-  fieldLabel: Record<string, string>
-  labels: number[]
 }
 
 /** The kinds of the system's own notices, in the order the settings show them. */

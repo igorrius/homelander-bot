@@ -226,10 +226,10 @@ describe('InstalledModulePage', () => {
   })
   it('switches resident actions off and shows who used them', async () => {
     const v = view({ actionsOff: ['status'] })
-    v.manifest.settings.fields = [...(v.manifest.settings.fields ?? []), { key: 'users', type: 'access', label: { uk: 'Хто відчиняє' } }]
+    v.manifest.permissions = [{ key: 'use', name: { uk: 'Користуватися шлагбаумом' } }]
     v.manifest.actions = [
-      { name: 'open', label: { uk: 'Відчинити' }, access: 'users' },
-      { name: 'status', label: { uk: 'Стан' }, access: 'users' },
+      { name: 'open', label: { uk: 'Відчинити' }, permission: 'use' },
+      { name: 'status', label: { uk: 'Стан' }, permission: 'use' },
     ]
     v.activity = [{ at: '2026-12-04T10:00:00Z', user: { id: 7, name: 'Аліса' }, action: 'open', surface: 'bot', result: 'ok' }]
     const { calls } = mockApi({
@@ -240,7 +240,7 @@ describe('InstalledModulePage', () => {
     const { user } = renderApp('/admin/modules/installed/power')
     await user.click(await screen.findByRole('tab', { name: uk.admin.installed.tabs.actions }))
     expect(screen.getByRole('switch', { name: 'Стан' })).not.toBeChecked()
-    expect(screen.getAllByText(uk.admin.installed.actionWho.replace('{{setting}}', 'Хто відчиняє'))).toHaveLength(2)
+    expect(screen.getAllByText(uk.admin.installed.actionWhoPermission.replace('{{permission}}', 'Користуватися шлагбаумом'))).toHaveLength(2)
     const activity = screen.getByTestId('action-activity')
     expect(within(activity).getByRole('link', { name: 'Аліса' })).toHaveAttribute('href', '/admin/users/7')
     expect(activity).toHaveTextContent(uk.admin.installed.actionResult.ok)
@@ -252,18 +252,13 @@ describe('InstalledModulePage', () => {
 
   it("names an action's permission and links to the roles for a viewer who may change them", async () => {
     const v = view()
-    v.manifest.settings.fields = [...(v.manifest.settings.fields ?? []), { key: 'users', type: 'access', label: { uk: 'Хто дивиться' } }]
     v.manifest.permissions = [{ key: 'open', name: { en: 'Open the barrier' } }]
-    v.manifest.actions = [
-      { name: 'open', label: { uk: 'Відчинити' }, permission: 'open' },
-      { name: 'status', label: { uk: 'Стан' }, access: 'users' },
-    ]
+    v.manifest.actions = [{ name: 'open', label: { uk: 'Відчинити' }, permission: 'open' }]
     const who = uk.admin.installed.actionWhoPermission.replace('{{permission}}', 'Open the barrier')
     mockApi({ ...adminRoutes, 'GET /admin/installed-modules/power': { body: v } })
     const { user } = renderApp('/admin/modules/installed/power')
     await user.click(await screen.findByRole('tab', { name: uk.admin.installed.tabs.actions }))
     expect(screen.getByRole('link', { name: who })).toHaveAttribute('href', '/admin/roles')
-    expect(screen.getByText(uk.admin.installed.actionWho.replace('{{setting}}', 'Хто дивиться'))).toBeInTheDocument()
   })
 
   it("names an action's permission without a link for a viewer who may not change roles", async () => {

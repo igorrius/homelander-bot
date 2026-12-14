@@ -179,8 +179,6 @@ function FieldInput({ f, value, onChange, error, secretSet }: { f: SettingField;
       return <LabelSetting {...picker} />
     case 'labels':
       return <LabelsSetting {...picker} />
-    case 'access':
-      return <LabelsSetting {...picker} common={{ ...common, description: [description, t('admin.installed.accessHint')].filter(Boolean).join(' ') }} />
     case 'data_key':
       return <DataKeySelect {...picker} />
     case 'house':

@@ -179,7 +179,7 @@ export interface ModulePermissions {
   http: string[]
   settings: string[]
   messages: string[]
-  /** Resident actions, "name (access setting)". */
+  /** Resident actions, "name (permission: key)". */
   actions?: string[]
   /** Additional fields, "code (read)" / "code (write)". */
   fields?: string[]

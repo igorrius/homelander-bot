@@ -15,7 +15,7 @@ const gate: InstalledModuleView = {
   module: { code: 'gate', version: '1.0.0', name: { uk: 'Шлагбаум' }, description: {}, enabled: true, shadow: false, shadowLabels: [], failures: 0,
     pausedAt: null, pauseReason: '', installedBy: null, installedAt: '2026-12-04T10:00:00Z', updatedAt: '2026-12-04T10:00:00Z' },
   manifest: { code: 'gate', version: '1.0.0', name: { uk: 'Шлагбаум' }, data: {}, settings: {},
-    actions: [{ name: 'open', label: { uk: 'Відкрити' }, access: 'who' }] },
+    actions: [{ name: 'open', label: { uk: 'Відкрити' }, permission: 'open' }], permissions: [{ key: 'open', name: { uk: 'Відкривати' } }] },
   settings: {}, secretsSet: [], versions: [], data: [], metrics: false,
 }
 

@@ -28,7 +28,7 @@ import { PenaltyTable } from './PenaltyTable'
 import { VehicleList } from './VehiclesAdminPage'
 import { useModuleEnabled } from '../../api/modules'
 import { useUserPenalties } from '../../api/penalties'
-import { LabelBadges, LabelGrants } from './LabelBadges'
+import { LabelBadges } from './LabelBadges'
 import { LabelsModal } from './LabelsModal'
 import { ResidencyEditor } from './ResidencyEditor'
 import { premiseLabel, premisePlace } from '../../lib/premises'
@@ -107,7 +107,6 @@ function Labels({ card, readOnly }: { card: UserCard; readOnly: boolean }) {
         </Group>
         <LabelBadges ids={card.labelIds} labels={labels.data ?? []} empty={t('admin.user.noLabels')} />
         <Text size="xs" c="dimmed">{t('admin.user.labelsHint')}</Text>
-        <LabelGrants ids={card.labelIds} labels={labels.data ?? []} active={card.user.status === 'active'} />
       </Stack>
       {editing && (
         <LabelsModal target={{ type: 'user', id: card.user.id }} current={card.labelIds} title={t('admin.user.editLabels')}
