@@ -29,12 +29,13 @@ import (
 // InvitationStatus is where an invitation is in its life: open until accepted, revoked or expired.
 type InvitationStatus string
 
-// Invitation statuses.
+// Invitation statuses. InvitationUsed is stored and shown as "accepted" (the name InvitationAccepted is the bot's
+// ActivationResult of an active account that accepted one).
 const (
-	InvitationOpen     InvitationStatus = "open"
-	InvitationAccepted InvitationStatus = "accepted"
-	InvitationRevoked  InvitationStatus = "revoked"
-	InvitationExpired  InvitationStatus = "expired"
+	InvitationOpen    InvitationStatus = "open"
+	InvitationUsed    InvitationStatus = "accepted"
+	InvitationRevoked InvitationStatus = "revoked"
+	InvitationExpired InvitationStatus = "expired"
 )
 
 const (
@@ -98,7 +99,7 @@ type NewInvitation struct {
 	Days                       int
 }
 
-// InvitationService creates, lists, revokes and expires invitations, and (later) lets the bot accept them.
+// InvitationService creates, lists, revokes and expires invitations, and lets the bot accept them (invitation_accept.go).
 type InvitationService struct {
 	R      Repos
 	Now    Clock

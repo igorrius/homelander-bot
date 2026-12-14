@@ -357,6 +357,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleButtons(domain.ActionButtonPrefix, moduleActions, "")
 	bot.HandleCommand("services", moduleActions)
 	bot.HandleStart("home", reportCards)
+	// Invitations (roles and access §6): the link claims the invitation, the shared phone accepts it.
+	bot.HandleStart(domain.InvitationStartPrefix, invitations)
+	auth.Invitations = invitations
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	worker.Instrument(tel.Meter("homelander/outbox"))
 	// The spacing between sends keeps a real bot under Telegram's flood limits; the offline one (the demo, tests)

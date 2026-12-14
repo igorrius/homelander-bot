@@ -85,7 +85,7 @@ func TestInvitationRepo(t *testing.T) {
 
 	// Close: once only.
 	closed := at.Add(2 * time.Hour)
-	if err := invs.Close(ctx, inv.ID, domain.InvitationAccepted, closed, &by.ID); err != nil {
+	if err := invs.Close(ctx, inv.ID, domain.InvitationUsed, closed, &by.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := invs.Close(ctx, inv.ID, domain.InvitationRevoked, closed, nil); !errors.Is(err, domain.ErrConflict) {
@@ -95,7 +95,7 @@ func TestInvitationRepo(t *testing.T) {
 		t.Errorf("Close(999) = %v", err)
 	}
 	g, _ := invs.Get(ctx, inv.ID)
-	if g.Status != domain.InvitationAccepted || g.ClosedAt == nil || !g.ClosedAt.Equal(closed) ||
+	if g.Status != domain.InvitationUsed || g.ClosedAt == nil || !g.ClosedAt.Equal(closed) ||
 		g.AcceptedUserID == nil || *g.AcceptedUserID != by.ID {
 		t.Errorf("after Close = %+v", g)
 	}

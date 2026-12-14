@@ -29,7 +29,19 @@ const (
 	BootstrapAdmin   ActivationResult = "bootstrap_admin"
 	ApplyLink        ActivationResult = "apply_link"     // unknown or rejected phone: a registration link was issued
 	PendingLinked    ActivationResult = "pending_linked" // pending application: the account was linked to it
+	// InvitationAccepted: an active account accepted an invitation and got its roles or premises (no consent step,
+	// no user.activated). A new, awaiting or rejected account an invitation made active is Activated.
+	InvitationAccepted ActivationResult = "invitation_accepted"
+	// InvitationRefused: the account opened an invitation that can't be accepted; the neutral answer, never the
+	// registration form.
+	InvitationRefused ActivationResult = "invitation_refused"
 )
+
+// InvitationAcceptor accepts the invitation a messenger account opened (InvitationService). ok false: the account
+// has no live claim, and the ordinary activation goes on.
+type InvitationAcceptor interface {
+	AcceptClaim(ctx context.Context, typ, externalID, chatID, username, phone string) (a Activation, ok bool, err error)
+}
 
 // AuthService activates messenger channels, sends login codes and manages sessions.
 type AuthService struct {
@@ -62,6 +74,8 @@ type AuthService struct {
 	TokenTTL  time.Duration
 	// DefaultLocale returns the community's default language (names the Administrator role's label); may be nil.
 	DefaultLocale func(ctx context.Context) string
+	// Invitations accepts the invitation an account opened before it shared its phone; nil: none.
+	Invitations InvitationAcceptor
 }
 
 func (s *AuthService) defaultLocale(ctx context.Context) string {
@@ -157,6 +171,13 @@ func (s *AuthService) ActivateChannel(ctx context.Context, typ, externalID, chat
 type account struct{ typ, externalID, chatID, username string }
 
 func (s *AuthService) activate(ctx context.Context, acct account, phone string) (Activation, error) {
+	// 0. The account opened an invitation link: the invitation decides, whatever it says.
+	if s.Invitations != nil {
+		out, ok, err := s.Invitations.AcceptClaim(ctx, acct.typ, acct.externalID, acct.chatID, acct.username, phone)
+		if err != nil || ok {
+			return out, err
+		}
+	}
 	neutral := Activation{Result: NotRegistered}
 	// 1. The account is already linked to someone.
 	held, err := s.R.Channels.GetByExternal(ctx, acct.typ, acct.externalID)

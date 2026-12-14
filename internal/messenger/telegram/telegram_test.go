@@ -689,3 +689,55 @@ func TestStartSaysTheNoticeUnderThePrompt(t *testing.T) {
 		t.Fatalf("start = %q, want %q", got, want)
 	}
 }
+
+// An open invitation link (the handler did not answer it) asks for the phone as /start does.
+func TestStartInvitationAsksContact(t *testing.T) {
+	r := newRig(t)
+	s := &fakeStart{ok: false}
+	r.bot.HandleStart(domain.InvitationStartPrefix, s)
+	r.bot.HandleUpdate(ctx, textUpdate(1, 42, "en", "/start inv_AAAAAAAAAAAAAAAAAAAAAA"))
+	if len(s.got) != 1 || s.got[0] != "telegram 42 42 inv_AAAAAAAAAAAAAAAAAAAAAA" {
+		t.Fatalf("start got %v", s.got)
+	}
+	msgs := r.api.messages()
+	if len(msgs) != 1 || msgs[0].text != r.tr.T("en", "bot.start.prompt", nil, nil) {
+		t.Fatalf("messages = %+v", msgs)
+	}
+	if kb, ok := msgs[0].opts.ReplyMarkup.(gotgbot.ReplyKeyboardMarkup); !ok || !kb.Keyboard[0][0].RequestContact {
+		t.Errorf("keyboard = %#v", msgs[0].opts.ReplyMarkup)
+	}
+}
+
+// A refused invitation gets the neutral answer, never the registration form.
+func TestContactInvitationRefused(t *testing.T) {
+	r := newRig(t)
+	r.act.result = domain.InvitationRefused
+	r.bot.HandleUpdate(ctx, contactUpdate(42, 42, "+380500000001"))
+	msgs := r.api.messages()
+	if len(msgs) != 1 || msgs[0].text != r.tr.T("uk", "bot.invitation.invalid", nil, nil) {
+		t.Fatalf("messages = %+v", msgs)
+	}
+	if _, ok := msgs[0].opts.ReplyMarkup.(gotgbot.ReplyKeyboardRemove); !ok {
+		t.Errorf("keyboard not removed: %#v", msgs[0].opts.ReplyMarkup)
+	}
+	if len(r.act.cabinetCalls) != 0 {
+		t.Errorf("a refused invitation got a cabinet link: %v", r.act.cabinetCalls)
+	}
+}
+
+// An active account that accepted an invitation is told so, with a one-time link to the cabinet.
+func TestContactInvitationAccepted(t *testing.T) {
+	r := newRig(t)
+	r.act.result = domain.InvitationAccepted
+	r.act.user = domain.User{FirstName: "Olena", Locale: "en"}
+	r.act.cabinetURL = "https://example.com/login/link?t=abc"
+	r.bot.HandleUpdate(ctx, contactUpdate(42, 42, "+380500000001"))
+	msgs := r.api.messages()
+	if len(msgs) != 1 || msgs[0].text != r.tr.T("en", "bot.invitation.accepted", map[string]any{"Name": "Olena"}, nil) {
+		t.Fatalf("messages = %+v", msgs)
+	}
+	kb, ok := msgs[0].opts.ReplyMarkup.(gotgbot.InlineKeyboardMarkup)
+	if !ok || kb.InlineKeyboard[0][0].Url != r.act.cabinetURL || kb.InlineKeyboard[0][0].Text != r.tr.T("en", "bot.cabinet.button", nil, nil) {
+		t.Errorf("markup = %#v", msgs[0].opts.ReplyMarkup)
+	}
+}

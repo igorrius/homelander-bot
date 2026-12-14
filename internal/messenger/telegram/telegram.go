@@ -454,7 +454,10 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 		b.offerApplication(m.Chat.Id, lang, act.RegistrationURL)
 		return
 	}
-	if err == nil && res == domain.Activated && b.offerFirstLogin(ctx, m, lang, user) {
+	if err == nil && res == domain.Activated && b.offerFirstLogin(ctx, m, lang, "bot.activatedLink", user) {
+		return
+	}
+	if err == nil && res == domain.InvitationAccepted && b.offerFirstLogin(ctx, m, lang, "bot.invitation.accepted", user) {
 		return
 	}
 	var key string
@@ -475,23 +478,28 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 		key = "bot.pending"
 	case res == domain.PendingLinked:
 		key = "bot.pendingLinked"
+	case res == domain.InvitationAccepted:
+		key, data = "bot.invitation.accepted", map[string]any{"Name": user.FirstName}
+	case res == domain.InvitationRefused:
+		key = "bot.invitation.invalid" // the one neutral answer, never the registration form
 	default:
 		key = "bot.notRegistered"
 	}
 	b.reply(m.Chat.Id, b.tr.T(lang, key, data, nil), remove)
 }
 
-// offerFirstLogin greets a just-activated person with a one-time login link
-// to the cabinet, so the first visit needs no code: a link opened in
-// Telegram's in-app browser hides the chat the code would come to. False when
-// no link could be made; the caller then sends the plain greeting.
-func (b *Bot) offerFirstLogin(ctx context.Context, m *gotgbot.Message, lang string, user domain.User) bool {
+// offerFirstLogin greets a just-activated person (or one who accepted an
+// invitation) with the text key and a one-time login link to the cabinet, so
+// the first visit needs no code: a link opened in Telegram's in-app browser
+// hides the chat the code would come to. False when no link could be made;
+// the caller then sends the plain greeting.
+func (b *Bot) offerFirstLogin(ctx context.Context, m *gotgbot.Message, lang, key string, user domain.User) bool {
 	_, url, err := b.act.CabinetLink(ctx, Type, strconv.FormatInt(m.From.Id, 10))
 	if err != nil {
 		b.log.Warn("telegram first login link failed", "err", err)
 		return false
 	}
-	b.offerLink(m.Chat.Id, b.tr.T(lang, "bot.activatedLink", map[string]any{"Name": user.FirstName}, nil),
+	b.offerLink(m.Chat.Id, b.tr.T(lang, key, map[string]any{"Name": user.FirstName}, nil),
 		b.tr.T(lang, "bot.cabinet.button", nil, nil), url, gotgbot.ReplyKeyboardRemove{RemoveKeyboard: true})
 	return true
 }
