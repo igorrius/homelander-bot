@@ -381,8 +381,8 @@ version that added them.
 :::
 
 **Problem.** A module reports on the boiler room and can reset the boiler. Everyone may see "the boiler is on", but
-only the people who look after it may reset it or read the details, and you do not want to hang those people on a
-label by hand: you want a role.
+only the people who look after it may reset it or read the details. Labels only route messages and give no rights:
+this is a role.
 
 **Ask your agent:**
 
@@ -403,7 +403,7 @@ Read module_guide first and show me the plan.
 **The plan should say:**
 
 - permissions: `boiler.reset` with `"risk": true` and `boiler.view`, each with a name in your languages; no more;
-- the action `reset` with `"permission": "boiler.reset"` (and no `access`: an action has one or the other);
+- the action `reset` with `"permission": "boiler.reset"` (every action names one of the module's permissions);
 - manifest rights: `actions`, `messages.send` for the status, `messages.private` for the private answer and `http` for the
   controller's address;
 - settings: `destination`, the chat for the status message;

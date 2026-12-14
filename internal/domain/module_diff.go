@@ -15,7 +15,7 @@ type ModulePermissions struct {
 	Webhooks  []string `json:"webhooks"`
 	HTTP      []string `json:"http"`
 	Settings  []string `json:"settings"`
-	// Actions are the resident actions it offers, "name (access setting)" (#236) or "name (permission: key)".
+	// Actions are the resident actions it offers, "name (permission: key)" (#236).
 	Actions []string `json:"actions"`
 	// RolePermissions are the module's own permissions roles may hold, "key" or "key (risk)" (spec §9).
 	RolePermissions []string `json:"rolePermissions"`
@@ -41,11 +41,7 @@ func permissionsOf(m ModuleManifest) ModulePermissions {
 		p.Fields = append(p.Fields, c+" (write)")
 	}
 	for _, a := range m.Actions {
-		if a.Permission != "" {
-			p.Actions = append(p.Actions, a.Name+" (permission: "+a.Permission+")")
-		} else {
-			p.Actions = append(p.Actions, a.Name+" ("+a.Access+")")
-		}
+		p.Actions = append(p.Actions, a.Name+" (permission: "+a.Permission+")")
 	}
 	for _, rp := range m.Permissions {
 		if rp.Risk {

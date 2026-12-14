@@ -26,7 +26,7 @@ export interface InstalledModule {
 export type SettingType =
   | 'text' | 'textarea' | 'localized_text' | 'number' | 'bool' | 'select' | 'multiselect' | 'time' | 'time_range'
   | 'schedule' | 'template' | 'secret' | 'destination' | 'label' | 'labels' | 'data_key' | 'house' | 'entrance'
-  | 'date' | 'color' | 'period' | 'access'
+  | 'date' | 'color' | 'period'
 
 /** One field of a module's settings schema. */
 export interface SettingField {
@@ -52,7 +52,7 @@ export interface ModuleManifest {
   data: { own?: string[]; read?: string[] }
   http?: string[]
   settings: { fields?: SettingField[] }
-  /** What it offers residents in the bot and the cabinet, each guarded by an access setting or a permission. */
+  /** What it offers residents in the bot and the cabinet, each guarded by one of its permissions. */
   actions?: ModuleAction[]
   /** Its own permissions roles may hold (module:<code>.<key>); a risky one is as sensitive as a core one. */
   permissions?: ModuleRolePermission[]
@@ -65,10 +65,8 @@ export interface ModuleAction {
   name: string
   label: Record<string, string>
   description?: Record<string, string>
-  /** The key of the access setting naming who may use it (exactly one of access and permission). */
-  access?: string
   /** The key of one of the module's own permissions: the roles holding it may use it. */
-  permission?: string
+  permission: string
   confirm?: boolean
   cooldown_s?: number
 }

@@ -200,9 +200,9 @@ func TestAdminModuleActions(t *testing.T) {
 	label := func(s string) map[string]string { return map[string]string{"en": s} }
 	m := domain.ModuleManifest{Code: "gates", Version: "1.0.0", API: domain.ModuleAPI, Name: label("Gates"),
 		Data:     domain.ModuleData{Own: []string{"gates.*"}},
-		Settings: domain.ModuleSettingsSchema{Fields: []domain.ModuleSettingField{{Key: "users", Type: domain.SettingAccess, Label: label("Who")}}},
-		Actions: []domain.ModuleAction{{Name: "open", Label: label("Open"), Access: "users"},
-			{Name: "status", Label: label("Status"), Access: "users"}}}
+		Permissions: []domain.ModuleRolePermission{{Key: "use", Name: label("Use the gates")}},
+		Actions: []domain.ModuleAction{{Name: "open", Label: label("Open"), Permission: "use"},
+			{Name: "status", Label: label("Status"), Permission: "use"}}}
 	if _, err := rt.Install(ctx, m, `export function on_event() { return "ok"; }`, domain.Actor{}); err != nil {
 		t.Fatal(err)
 	}

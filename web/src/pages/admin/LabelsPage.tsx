@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Group, Loader, Modal, Stack, Table, Text, TextInput, Textarea, Tooltip } from '@mantine/core'
-import { IconKey, IconMessages, IconPlus } from '@tabler/icons-react'
+import { IconMessages, IconPlus } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStatuses } from '../../api/admin'
@@ -7,7 +7,6 @@ import { useChats, useCreateLabel, useDeleteLabel, useLabels, useUpdateLabel } f
 import type { Label } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { PageHeader } from '../../components/PageHeader'
-import { grantName } from '../../lib/access'
 import { labelPlaces } from '../../lib/chats'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { useLocalized } from '../../lib/localized'
@@ -47,7 +46,7 @@ const maxNamedPeople = 10
 
 /** The list of labels: where each hangs, what uses it. */
 export function LabelsPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const labels = useLabels()
   const chats = useChats()
   const statuses = useStatuses()
@@ -69,7 +68,6 @@ export function LabelsPage() {
       l.usedByNotices.length > 0
         ? t('admin.labels.deleteSetting', { settings: l.usedByNotices.map((k) => t(`admin.notifications.kinds.${k}.title`)).join(', ') })
         : '',
-      (l.grants ?? []).length > 0 ? t('admin.labels.deleteGrants', { grants: (l.grants ?? []).map((g) => grantName(g, i18n.language)).join(', ') }) : '',
     ].filter(Boolean).join(' ')
   return (
     <Stack>
@@ -124,11 +122,6 @@ export function LabelsPage() {
                   <Group gap={4}>
                     {l.usedByNotices.map((k) => (
                       <Badge key={k} color="grape" radius="sm" tt="none">{t(`admin.notifications.kinds.${k}.title`)}</Badge>
-                    ))}
-                    {(l.grants ?? []).map((g) => (
-                      <Tooltip key={`${g.module}.${g.field}`} label={t('admin.labels.grantsHint')} multiline w={280} withArrow>
-                        <Badge color="orange" variant="light" radius="sm" tt="none" leftSection={<IconKey size={12} />}>{grantName(g, i18n.language)}</Badge>
-                      </Tooltip>
                     ))}
                   </Group>
                 </Table.Td>

@@ -10,9 +10,8 @@ import (
 )
 
 // Module permissions (roles and access, spec §9): a module declares its own permissions in its manifest
-// ("open the barrier", "see the cameras"); a role holds them as module:<code>.<key> next to the core's keys, and a
-// module action may be guarded by one instead of an access setting. A permission exists only while an installed
-// manifest declares it.
+// ("open the barrier", "see the cameras"); a role holds them as module:<code>.<key> next to the core's keys, and
+// every module action is guarded by one. A permission exists only while an installed manifest declares it.
 
 // ModulePermPrefix starts the full key of a module permission: module:<code>.<key>.
 const ModulePermPrefix = "module:"

@@ -87,22 +87,26 @@ func TestActionGuard(t *testing.T) {
 	if err := m.Validate(nil); err != nil {
 		t.Fatalf("an action guarded by a permission: %v", err)
 	}
-	both := gatePermsManifest()
-	both.Settings = domain.ModuleSettingsSchema{Fields: []domain.ModuleSettingField{
-		{Key: "users", Type: domain.SettingAccess, Label: map[string]string{"en": "Who may open"}}}}
-	both.Actions = []domain.ModuleAction{{Name: "open", Label: label, Permission: "open", Access: "users"}}
-	if f := validationFields(t, both.Validate(nil)); f["actions.0.permission"] != "access_and_permission" {
-		t.Errorf("both: %v", f)
-	}
 	neither := gatePermsManifest()
 	neither.Actions = []domain.ModuleAction{{Name: "open", Label: label}}
-	if f := validationFields(t, neither.Validate(nil)); f["actions.0.access"] != "no_access_setting" {
-		t.Errorf("neither: %v", f)
+	if f := validationFields(t, neither.Validate(nil)); f["actions.0.permission"] != "required" {
+		t.Errorf("no permission: %v", f)
 	}
 	unknown := gatePermsManifest()
 	unknown.Actions = []domain.ModuleAction{{Name: "open", Label: label, Permission: "nope"}}
 	if f := validationFields(t, unknown.Validate(nil)); f["actions.0.permission"] != "unknown_permission" {
 		t.Errorf("unknown: %v", f)
+	}
+	// Labels never guard an action: a manifest still naming an access setting is refused, and so is the setting.
+	var old domain.ModuleManifest
+	if err := json.Unmarshal([]byte(`{"code":"gate","version":"1.0.0","api":"`+domain.ModuleAPI+`","name":{"en":"Gate"},
+		"settings":{"fields":[{"key":"users","type":"access","label":{"en":"Who may open"}}]},
+		"actions":[{"name":"open","label":{"en":"Open"},"access":"users"}]}`), &old); err != nil {
+		t.Fatal(err)
+	}
+	f := validationFields(t, old.Validate(nil))
+	if f["actions.0.permission"] != "required" || f["settings.fields.0.type"] != "invalid" {
+		t.Errorf("access by labels: %v", f)
 	}
 }
 
@@ -128,8 +132,7 @@ func TestManifestWithoutPermissionsUnchanged(t *testing.T) {
 	t.Parallel()
 	m := manifest("gate", []string{"install"}, []string{"gate.*"}, nil)
 	m.Settings = domain.ModuleSettingsSchema{Fields: []domain.ModuleSettingField{
-		{Key: "users", Type: domain.SettingAccess, Label: map[string]string{"en": "Who may open"}}}}
-	m.Actions = []domain.ModuleAction{{Name: "open", Label: map[string]string{"en": "Open"}, Access: "users"}}
+		{Key: "users", Type: domain.SettingLabels, Label: map[string]string{"en": "Who hears"}}}}
 	if err := m.Validate(nil); err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +141,7 @@ func TestManifestWithoutPermissionsUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(b)
-	if !strings.Contains(s, `"access":"users"`) || strings.Contains(s, `"permissions"`) || strings.Contains(s, `"permission"`) {
+	if strings.Contains(s, `"permissions"`) || strings.Contains(s, `"permission"`) || strings.Contains(s, `"actions"`) {
 		t.Errorf("manifest JSON = %s", s)
 	}
 	const src = "export function on_event() {}"
@@ -150,8 +153,8 @@ func TestManifestWithoutPermissionsUnchanged(t *testing.T) {
 	if got := domain.ModuleHash(back, src); got != h {
 		t.Errorf("hash after a round trip = %s, want %s", got, h)
 	}
-	// Pinned from the code before module permissions existed.
-	if h != "4515a493e674d88d786446286f5df258" {
+	// Pinned from the code before module permissions existed (the manifest has no actions: they need permissions now).
+	if h != "64389d5d467f9052f2c82a98e9713701" {
 		t.Errorf("ModuleHash = %s, changed from before module permissions", h)
 	}
 }

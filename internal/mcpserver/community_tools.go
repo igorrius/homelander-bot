@@ -13,19 +13,14 @@ import (
 
 type (
 	labelOut struct {
-		ID            int64      `json:"id"`
-		Name          string     `json:"name"`
-		Description   string     `json:"description,omitempty"`
-		Chats         []int64    `json:"chat_ids" jsonschema:"the chats the label hangs on (ids from chat_list)"`
-		Topics        []int64    `json:"topic_ids" jsonschema:"the forum topics the label hangs on"`
-		Users         int        `json:"users" jsonschema:"how many people get the label's messages privately (set in the panel)"`
-		UsedByNotices []string   `json:"used_by_notices" jsonschema:"the kinds of the system's own notices that go to this label (see notices in label_list)"`
-		StatusID      int64      `json:"status_id,omitempty" jsonschema:"set on a label the system keeps for a residency status (ids from status_list): it goes to exactly the people with a residency of that status and is named after it. It cannot be renamed or deleted; hang it on chats and topics freely. Turn it off with status_save auto_label=false."`
-		Grants        []grantOut `json:"grants" jsonschema:"module functions the label's people may use: an admin chose it in the module's access setting. Chats carrying it grant nothing"`
-	}
-	grantOut struct {
-		Module string `json:"module" jsonschema:"the installed module's code"`
-		Field  string `json:"field" jsonschema:"its access setting"`
+		ID            int64    `json:"id"`
+		Name          string   `json:"name"`
+		Description   string   `json:"description,omitempty"`
+		Chats         []int64  `json:"chat_ids" jsonschema:"the chats the label hangs on (ids from chat_list)"`
+		Topics        []int64  `json:"topic_ids" jsonschema:"the forum topics the label hangs on"`
+		Users         int      `json:"users" jsonschema:"how many people get the label's messages privately (set in the panel)"`
+		UsedByNotices []string `json:"used_by_notices" jsonschema:"the kinds of the system's own notices that go to this label (see notices in label_list)"`
+		StatusID      int64    `json:"status_id,omitempty" jsonschema:"set on a label the system keeps for a residency status (ids from status_list): it goes to exactly the people with a residency of that status and is named after it. It cannot be renamed or deleted; hang it on chats and topics freely. Turn it off with status_save auto_label=false."`
 	}
 	labelListOut struct {
 		Labels  []labelOut                `json:"labels"`
@@ -278,10 +273,6 @@ func (t tools) addLabels(s *mcp.Server) {
 			}
 			if v.StatusID != nil {
 				l.StatusID = *v.StatusID
-			}
-			l.Grants = []grantOut{}
-			for _, g := range v.Grants {
-				l.Grants = append(l.Grants, grantOut{Module: g.Module, Field: g.Field})
 			}
 			for _, tg := range v.Targets {
 				switch tg.Type {

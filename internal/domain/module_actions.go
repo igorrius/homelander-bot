@@ -16,8 +16,8 @@ import (
 )
 
 // Resident actions of modules (#236): a module declares actions ("Open the barrier", "Status") in its manifest, each
-// guarded by one of its access settings (#235). The core shows them only to the people allowed, checks access again on
-// every call before the module runs, and gives the module an action:<name> event with the caller's user id; the
+// guarded by one of its own permissions, which people hold through roles (labels only route messages). The core shows
+// them only to the people allowed, checks the permission again on every call before the module runs, and gives the module an action:<name> event with the caller's user id; the
 // module answers at once with what the resident sees: a text, and optionally a state ("closed") surfaces may show.
 
 // ModuleEventAction starts the event of a resident's action: action:<name>. A module gets the events of the actions
@@ -46,10 +46,8 @@ type ModuleAction struct {
 	Name        string            `json:"name"`
 	Label       map[string]string `json:"label"`
 	Description map[string]string `json:"description,omitempty"`
-	// Access is the key of the access setting (#235) naming who may call it; nobody chosen: nobody. An action has
-	// either Access or Permission.
-	Access string `json:"access,omitempty"`
 	// Permission is the short key of one of the module's own permissions: whoever holds it may call the action.
+	// Every action names one.
 	Permission string `json:"permission,omitempty"`
 	// Confirm asks the resident "Are you sure?" before the call.
 	Confirm bool `json:"confirm,omitempty"`
@@ -92,15 +90,10 @@ func checkActions(v validation, m *ModuleManifest) {
 		seen[a.Name] = true
 		checkLocalized(v, f+".label", a.Label, 40, true)
 		checkLocalized(v, f+".description", a.Description, 200, false)
-		switch {
-		case a.Access != "" && a.Permission != "":
-			v.add(f+".permission", "access_and_permission")
-		case a.Permission != "":
-			if _, ok := m.RolePermission(a.Permission); !ok {
-				v.add(f+".permission", "unknown_permission")
-			}
-		case !slices.ContainsFunc(m.Settings.Fields, func(s ModuleSettingField) bool { return s.Key == a.Access && s.Type == SettingAccess }):
-			v.add(f+".access", "no_access_setting")
+		if a.Permission == "" {
+			v.add(f+".permission", "required")
+		} else if _, ok := m.RolePermission(a.Permission); !ok {
+			v.add(f+".permission", "unknown_permission")
 		}
 		if a.CooldownS < 0 || a.CooldownS > moduleActionMaxCool {
 			v.add(f+".cooldown_s", "invalid")
@@ -133,7 +126,7 @@ type ModuleActionView struct {
 }
 
 // ActionsFor lists the actions a person may use now: of running modules, not switched off, and guarded by a module
-// permission they hold or by an access setting naming a label they carry, in module and manifest order.
+// permission they hold, in module and manifest order.
 func (r *ModuleRuntime) ActionsFor(ctx context.Context, userID int64) ([]ModuleActionView, error) {
 	out := []ModuleActionView{}
 	u, err := r.presser(ctx, userID)
@@ -144,8 +137,6 @@ func (r *ModuleRuntime) ActionsFor(ctx context.Context, userID int64) ([]ModuleA
 	if err != nil {
 		return nil, err
 	}
-	var have []int64 // the person's labels, read once the first access-guarded action asks
-	haveRead := false
 	for _, m := range mods {
 		if !m.Running() || len(m.Manifest.Actions) == 0 {
 			continue
@@ -155,13 +146,7 @@ func (r *ModuleRuntime) ActionsFor(ctx context.Context, userID int64) ([]ModuleA
 			if m.ActionOff(a.Name) {
 				continue
 			}
-			if a.Permission == "" && !haveRead {
-				if have, err = accessLabelsOf(ctx, r.R, u.ID); err != nil {
-					return nil, err
-				}
-				haveRead = true
-			}
-			if !actionAllowed(m, a, u, have) {
+			if !mayRun(m, a, u) {
 				continue
 			}
 			views = append(views, ModuleActionView{Module: m.Code, ModuleName: m.Manifest.Name, Name: a.Name, Label: a.Label,
@@ -194,30 +179,10 @@ func (r *ModuleRuntime) presser(ctx context.Context, userID int64) (User, error)
 	return u, err
 }
 
-// mayRun says whether a person may call a module's action: one guarded by a permission, whoever holds the module's
-// permission (an Administrator holds them all); one guarded by an access setting, an active person carrying one of
-// the labels it names (as before module permissions).
-func (r *ModuleRuntime) mayRun(ctx context.Context, m InstalledModule, a ModuleAction, u User) (bool, error) {
-	var have []int64
-	if a.Permission == "" && u.Status == StatusActive {
-		var err error
-		if have, err = accessLabelsOf(ctx, r.R, u.ID); err != nil {
-			return false, err
-		}
-	}
-	return actionAllowed(m, a, u, have), nil
-}
-
-// actionAllowed is mayRun with the person's labels at hand (have; read only for an access-guarded action).
-func actionAllowed(m InstalledModule, a ModuleAction, u User, have []int64) bool {
-	if a.Permission != "" {
-		return u.Can(ModulePermission(m.Code, a.Permission))
-	}
-	if u.Status != StatusActive {
-		return false
-	}
-	labels := m.AccessLabels(a.Access)
-	return slices.ContainsFunc(have, func(id int64) bool { return slices.Contains(labels, id) })
+// mayRun says whether a person may call a module's action: an active person holding the module's permission that
+// guards it (an Administrator holds them all). A manifest stored without one lets nobody.
+func mayRun(m InstalledModule, a ModuleAction, u User) bool {
+	return a.Permission != "" && u.Can(ModulePermission(m.Code, a.Permission))
 }
 
 // presserRights are what a module's button and action events say the presser may do (D5): their keys among this
@@ -251,11 +216,7 @@ func rightsOf(m InstalledModule, u User) ([]string, bool) {
 func actionGuards(m ModuleManifest) []string {
 	out := make([]string, 0, len(m.Actions))
 	for _, a := range m.Actions {
-		guard := "access:" + a.Access
-		if a.Permission != "" {
-			guard = "permission:" + a.Permission
-		}
-		out = append(out, a.Name+"\x00"+guard)
+		out = append(out, a.Name+"\x00permission:"+a.Permission)
 	}
 	slices.Sort(out)
 	return out
@@ -362,11 +323,7 @@ func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID
 	if err != nil {
 		return ModuleActionResult{}, err
 	}
-	allowed, err := r.mayRun(ctx, m, a, u)
-	if err != nil {
-		return ModuleActionResult{}, err
-	}
-	if !allowed {
+	if !mayRun(m, a, u) {
 		return refuse(ActionResultForbidden, ErrActionForbidden, ModuleActionResult{})
 	}
 	if m.ActionOff(name) {
