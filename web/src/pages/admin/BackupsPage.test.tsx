@@ -202,4 +202,37 @@ describe('Overview backup warning', () => {
     expect(screen.queryByText(uk.admin.overview.backup.staleTitle)).not.toBeInTheDocument()
     expect(screen.queryByText(uk.admin.overview.backup.offTitle)).not.toBeInTheDocument()
   })
+  it('makes a documents key once and turns documents encryption on', async () => {
+    const enc = { enabled: false, keyId: '', plain: 3, sealed: 0, oldKey: 0, unknownKey: 0, pending: 0, converting: false, lastError: '', problem: '' as const }
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/backup': { body: { ...ok, documentEncryption: enc } },
+      'POST /admin/backup/documents-key': { body: { key: 'ab'.repeat(32) } },
+    })
+    const { user } = renderApp('/admin/backups?tab=encryption')
+    expect(await screen.findByText(uk.admin.backups.docEnc.title)).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: uk.admin.backups.docEnc.switch })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: uk.admin.backups.docEnc.generate }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('ab'.repeat(32))).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: uk.admin.backups.docEnc.done })).toBeDisabled()
+    await user.click(within(dialog).getByRole('checkbox'))
+    await user.click(within(dialog).getByRole('button', { name: uk.admin.backups.docEnc.done }))
+    expect(callsTo(calls, 'POST /admin/backup/documents-key')).toHaveLength(1)
+  })
+
+  it('turns documents encryption on when the server has a key, and warns about unreadable files', async () => {
+    const enc = { enabled: false, keyId: '0123456789abcdef', plain: 2, sealed: 0, oldKey: 0, unknownKey: 1, pending: 0, converting: false, lastError: '', problem: 'unknown_key' as const }
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/backup': { body: { ...ok, documentEncryption: enc } },
+      'PUT /admin/backup/documents-encryption': { body: { ...ok, documentEncryption: { ...enc, enabled: true, pending: 2 } } },
+    })
+    const { user } = renderApp('/admin/backups?tab=encryption')
+    expect(await screen.findByText(uk.admin.backups.docEnc.unknownKey.replace('{{count}}', '1'))).toBeInTheDocument()
+    expect(screen.getByText(uk.admin.backups.docEnc.keyId.replace('{{id}}', '0123456789abcdef'))).toBeInTheDocument()
+    await user.click(screen.getByRole('switch', { name: uk.admin.backups.docEnc.switch }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/backup/documents-encryption')[0]?.body).toEqual({ enabled: true }))
+    expect(await screen.findByText(uk.admin.backups.docEnc.converting.replace('{{count}}', '2'))).toBeInTheDocument()
+  })
 })

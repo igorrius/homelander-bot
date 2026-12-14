@@ -188,3 +188,32 @@ func (r Backups) CleanRuns(ctx context.Context, before time.Time) (int, error) {
 	n, err := res.RowsAffected()
 	return int(n), err
 }
+
+type docCryptJSON struct {
+	Enabled bool `json:"enabled"`
+}
+
+// DocumentEncryption returns the documents' encryption setting (key "documents.encryption"); off when never saved.
+func (r Backups) DocumentEncryption(ctx context.Context) (domain.DocumentEncryptionSettings, error) {
+	var raw string
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT value FROM settings WHERE key = 'documents.encryption'`).Scan(&raw)
+	if errors.Is(mapErr(err), domain.ErrNotFound) {
+		return domain.DocumentEncryptionSettings{}, nil
+	} else if err != nil {
+		return domain.DocumentEncryptionSettings{}, err
+	}
+	var v docCryptJSON
+	err = json.Unmarshal([]byte(raw), &v)
+	return domain.DocumentEncryptionSettings(v), err
+}
+
+// SaveDocumentEncryption writes the documents' encryption setting.
+func (r Backups) SaveDocumentEncryption(ctx context.Context, s domain.DocumentEncryptionSettings) error {
+	raw, err := json.Marshal(docCryptJSON(s))
+	if err != nil {
+		return err
+	}
+	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO settings (key, value, updated_at) VALUES ('documents.encryption', ?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, string(raw), fmtTime(now()))
+	return err
+}

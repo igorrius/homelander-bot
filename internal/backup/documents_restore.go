@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"filippo.io/age"
 
@@ -21,7 +22,7 @@ import (
 // DocumentRestore brings documents back into the store from their encrypted copies: from S3, or from a folder
 // (the files downloaded from the Telegram backup chat, e.g. a Telegram Desktop export; sub-folders are searched).
 type DocumentRestore struct {
-	Store domain.DocumentStore
+	Store RestoreStore
 	// S3 is used when Folder is empty.
 	S3     ObjectStore
 	Folder string
@@ -31,17 +32,27 @@ type DocumentRestore struct {
 	Out io.Writer
 }
 
-// RestoreReport counts what a document restore did.
+// RestoreStore is the documents folder a restore writes to (docstore.Dir).
+type RestoreStore interface {
+	domain.DocumentStore
+	// Readable says whether a file is there and opens with the documents keys the server has.
+	Readable(name string) bool
+	// Quarantine moves an unreadable file aside, keeping it.
+	Quarantine(name string, now time.Time) error
+}
+
+// RestoreReport counts what a document restore did. Quarantined counts files that were there but sealed with a
+// documents key the server does not have: moved aside and restored like missing ones.
 type RestoreReport struct {
-	Restored, Present, Missing, Failed int
+	Restored, Present, Missing, Failed, Quarantined int
 }
 
 // Problems is the number of documents that are still not on the volume.
 func (r RestoreReport) Problems() int { return r.Missing + r.Failed }
 
 // Run restores every document of docs whose file is not in the store. A document whose copy is not found is
-// Missing; one whose copy does not decrypt or does not match its checksum is Failed. Nothing already there is
-// touched.
+// Missing; one whose copy does not decrypt or does not match its checksum is Failed. A readable file already there
+// is never touched; one encrypted with a lost documents key is moved to the quarantine folder first.
 func (r DocumentRestore) Run(ctx context.Context, docs []domain.Document) (RestoreReport, error) {
 	var rep RestoreReport
 	ids, err := age.ParseIdentities(strings.NewReader(r.Identity))
@@ -67,9 +78,19 @@ func (r DocumentRestore) Run(ctx context.Context, docs []domain.Document) (Resto
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 	for _, d := range docs {
-		if d.StoredName == "" || r.Store.Exists(d.StoredName) {
+		if d.StoredName == "" || r.Store.Readable(d.StoredName) {
 			rep.Present++
 			continue
+		}
+		if r.Store.Exists(d.StoredName) {
+			if err := r.Store.Quarantine(d.StoredName, time.Now()); err != nil {
+				rep.Failed++
+				say("failed   %s (document %d, %s): cannot move the unreadable file aside: %v", d.StoredName, d.ID, d.FileName, err)
+				continue
+			}
+			rep.Quarantined++
+			say("moved    %s (document %d, %s) to the quarantine folder: encrypted with a documents key the server does not have",
+				d.StoredName, d.ID, d.FileName)
 		}
 		// A file's copy has the name it was backed up under (documents and project files differ).
 		name := d.BackupName

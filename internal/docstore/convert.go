@@ -1,0 +1,165 @@
+package docstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+var _ domain.DocumentCipher = (*Dir)(nil)
+
+// names lists the folder's document files.
+func (d *Dir) names() ([]string, error) {
+	entries, err := os.ReadDir(d.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range entries {
+		if !e.IsDir() && validName.MatchString(e.Name()) {
+			out = append(out, e.Name())
+		}
+	}
+	return out, nil
+}
+
+// state reads a file's first bytes.
+func (d *Dir) state(name string) (fileState, error) {
+	f, err := os.Open(filepath.Clean(filepath.Join(d.path, name)))
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = f.Close() }()
+	head := make([]byte, headerLen)
+	n, err := io.ReadFull(f, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return 0, err
+	}
+	return d.Crypt.stateOf(head[:n]), nil
+}
+
+// KeyID is the current documents key's id; "" without one.
+func (d *Dir) KeyID() string { return d.Crypt.KeyID() }
+
+// SetEncrypt turns sealing of new files on or off.
+func (d *Dir) SetEncrypt(on bool) { d.Crypt.SetEncrypt(on) }
+
+// EncryptionStats counts the files by state, reading only their first bytes.
+func (d *Dir) EncryptionStats(ctx context.Context) (domain.DocumentCryptStats, error) {
+	var st domain.DocumentCryptStats
+	names, err := d.names()
+	if err != nil {
+		return st, err
+	}
+	for _, n := range names {
+		if err := ctx.Err(); err != nil {
+			return st, err
+		}
+		s, err := d.state(n)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue // removed meanwhile
+		}
+		if err != nil {
+			return st, err
+		}
+		switch s {
+		case statePlain:
+			st.Plain++
+		case stateCurrent:
+			st.Sealed++
+		case statePrevious:
+			st.OldKey++
+		default:
+			st.UnknownKey++
+		}
+	}
+	return st, nil
+}
+
+// Convert brings every file to the wanted state: sealed with the current key (encrypt), or plain. A file sealed with
+// the previous key is sealed again with the current one, or made plain. A file sealed with an unknown key is never
+// touched. done is called after each file changed. It stops at the first error, or when ctx ends; run it again to
+// go on.
+func (d *Dir) Convert(ctx context.Context, encrypt bool, done func()) error {
+	if encrypt && d.Crypt.KeyID() == "" {
+		return errors.New("no documents key is set")
+	}
+	names, err := d.names()
+	if err != nil {
+		return err
+	}
+	for _, n := range names {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		s, err := d.state(n)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if s == stateUnknown || (encrypt && s == stateCurrent) || (!encrypt && s == statePlain) {
+			continue
+		}
+		if err := d.rewrite(n, encrypt); err != nil {
+			return fmt.Errorf("document file %s: %w", n, err)
+		}
+		if done != nil {
+			done()
+		}
+	}
+	return nil
+}
+
+func (d *Dir) rewrite(name string, encrypt bool) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	data, err := d.read(name)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil // removed meanwhile
+	}
+	if err != nil {
+		return err
+	}
+	if encrypt {
+		data = d.Crypt.seal(name, data)
+	}
+	return d.write(filepath.Join(d.path, name), data)
+}
+
+// Readable says whether a file is there and opens with the keys set: plain, or sealed with a known key.
+func (d *Dir) Readable(name string) bool {
+	if _, err := d.file(name); err != nil {
+		return false
+	}
+	s, err := d.state(name)
+	return err == nil && s != stateUnknown
+}
+
+// Quarantine moves a file into the "quarantine" sub-folder, under its name and the time, so a restore can bring the
+// document back while the unreadable file is kept, not deleted.
+func (d *Dir) Quarantine(name string, now time.Time) error {
+	path, err := d.file(name)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(d.path, QuarantineDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return os.Rename(path, filepath.Join(dir, name+"."+strconv.FormatInt(now.Unix(), 10)))
+}

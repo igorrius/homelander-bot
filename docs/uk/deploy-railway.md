@@ -31,8 +31,10 @@
    - `TELEGRAM_BOT_TOKEN`: токен від @BotFather;
    - `BOOTSTRAP_ADMIN_PHONE`: ваш телефон, наприклад `+380…`; він стане першим адміністратором.
 
-   Решту змінних не чіпайте: `APP_SECRET` і `TELEGRAM_WEBHOOK_SECRET` генеруються самі, а
-   `PUBLIC_URL` іде за доменом сервісу. Натисніть **Deploy**.
+   Решту змінних не чіпайте: `APP_SECRET`, `TELEGRAM_WEBHOOK_SECRET` і `DOCUMENTS_KEY` генеруються
+   самі, а `PUBLIC_URL` іде за доменом сервісу. Натисніть **Deploy**. Згодом скопіюйте
+   `DOCUMENTS_KEY` у свій сейф: він шифрує збережені документи, коли ви це ввімкнете
+   ([backups.md](backups.md#encrypting-the-documents-on-the-server)).
 3. **Перевірте**, що розгортання **Active**, а `https://<домен>/healthz` відповідає
    `{"status":"ok"}`. Домен видно на вкладці сервісу **Deployments**.
 4. **Станьте першим адміністратором** ([крок 8](#8-become-the-first-admin)), увімкніть
@@ -133,7 +135,9 @@ railway config apply
 | `TELEGRAM_BOT_TOKEN` | токен із кроку 1 |
 | `BOOTSTRAP_ADMIN_PHONE` | ваш номер, наприклад `+380…`; потрібен лише доти, доки не зʼявиться перший адміністратор |
 
-За бажанням: `MCP_REDIRECT_URIS` (через кому) — перелік redirect URI, які можуть реєструвати
+За бажанням: `DOCUMENTS_KEY` (ще один `openssl rand -hex 32`, збережений у вашому сейфі) дає
+адміністраторові змогу шифрувати збережені документи на томі; див.
+[backups.md](backups.md#encrypting-the-documents-on-the-server). `MCP_REDIRECT_URIS` (через кому) — перелік redirect URI, які можуть реєструвати
 ШІ-агенти, щоб підключитися через MCP. Для Claude і локальних клієнтів не задавайте її; див.
 [mcp.md](mcp.md).
 

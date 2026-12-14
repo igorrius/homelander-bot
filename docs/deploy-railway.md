@@ -32,8 +32,10 @@ The template runs the newest release image `ghcr.io/igorrius/homelander-bot:1` w
    - `TELEGRAM_BOT_TOKEN`: the token from @BotFather;
    - `BOOTSTRAP_ADMIN_PHONE`: your phone, e.g. `+380…`; it becomes the first admin.
 
-   Leave the other variables as they are: `APP_SECRET` and `TELEGRAM_WEBHOOK_SECRET` are generated
-   for you, and `PUBLIC_URL` follows the service's domain. Press **Deploy**.
+   Leave the other variables as they are: `APP_SECRET`, `TELEGRAM_WEBHOOK_SECRET` and
+   `DOCUMENTS_KEY` are generated for you, and `PUBLIC_URL` follows the service's domain. Press
+   **Deploy**. Copy `DOCUMENTS_KEY` into your safe later: it encrypts the stored documents once you
+   turn that on ([backups.md](backups.md#encrypting-the-documents-on-the-server)).
 3. **Check** that the deployment is **Active**, and that `https://<domain>/healthz` answers
    `{"status":"ok"}`. The domain is on the service's **Deployments** tab.
 4. **Become the first admin** ([step 8](#8-become-the-first-admin)), turn on
@@ -132,7 +134,9 @@ Service `homelander` → **Variables**. Add:
 | `TELEGRAM_BOT_TOKEN` | the token from step 1 |
 | `BOOTSTRAP_ADMIN_PHONE` | your phone, e.g. `+380…`; used only until the first admin exists |
 
-Optional: `MCP_REDIRECT_URIS` (comma-separated) lists the redirect URIs AI agents may register to
+Optional: `DOCUMENTS_KEY` (another `openssl rand -hex 32`, kept in your safe) lets an admin encrypt the
+stored documents on the volume; see [backups.md](backups.md#encrypting-the-documents-on-the-server).
+`MCP_REDIRECT_URIS` (comma-separated) lists the redirect URIs AI agents may register to
 connect through MCP. Leave it unset for Claude and local clients; see [mcp.md](mcp.md).
 
 Never paste these values into a chat, an issue or a file in the repository. `.railway/railway.ts`

@@ -243,6 +243,20 @@ func TestDocumentsDirDefault(t *testing.T) {
 	}
 }
 
+func TestDocumentsKeys(t *testing.T) {
+	k1, k2 := strings.Repeat("ab", 32), strings.Repeat("CD", 32)
+	cfg := mustLoad(t, required(map[string]string{"DOCUMENTS_KEY": k2, "DOCUMENTS_KEY_PREVIOUS": k1}))
+	if cfg.DocumentsKey != strings.ToLower(k2) || cfg.DocumentsKeyPrevious != k1 {
+		t.Errorf("keys = %q %q", cfg.DocumentsKey, cfg.DocumentsKeyPrevious)
+	}
+	if cfg := mustLoad(t, required(nil)); cfg.DocumentsKey != "" {
+		t.Errorf("default key = %q", cfg.DocumentsKey)
+	}
+	mustFail(t, required(map[string]string{"DOCUMENTS_KEY": "short"}), "DOCUMENTS_KEY")
+	mustFail(t, required(map[string]string{"DOCUMENTS_KEY_PREVIOUS": k1}), "DOCUMENTS_KEY_PREVIOUS")
+	mustFail(t, required(map[string]string{"DOCUMENTS_KEY": k1, "DOCUMENTS_KEY_PREVIOUS": k1}), "DOCUMENTS_KEY_PREVIOUS")
+}
+
 func TestLoadBackupS3(t *testing.T) {
 	cfg := mustLoad(t, required(nil))
 	if cfg.BackupS3.Configured() {

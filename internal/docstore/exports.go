@@ -16,7 +16,11 @@ import (
 // Exports is the folder of the register exports prepared in the background (design §10.5): "exports" next to the
 // database on the volume, never served by the web server. A file is "export-<id>.zip", written as
 // "export-<id>.zip.part" and renamed when complete.
-type Exports struct{ path string }
+// With Crypt on, the file is sealed (see crypt.go) and read back decrypted, resumable as before.
+type Exports struct {
+	path  string
+	Crypt *Crypt
+}
 
 var _ domain.ExportFiles = (*Exports)(nil)
 
@@ -35,11 +39,25 @@ func (e *Exports) file(id int64) string {
 type exportFile struct {
 	*os.File
 	final string
+	seal  *sealWriter // nil: plain
 }
 
-// Commit syncs the file and makes it the export's file.
+func (f *exportFile) Write(p []byte) (int, error) {
+	if f.seal != nil {
+		return f.seal.Write(p)
+	}
+	return f.File.Write(p)
+}
+
+// Commit syncs the file and makes it the export's file; the size is the export's own (plain) size.
 func (f *exportFile) Commit() (int64, error) {
-	err := f.Sync()
+	var err error
+	if f.seal != nil {
+		err = f.seal.Close()
+	}
+	if err == nil {
+		err = f.Sync()
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -49,6 +67,9 @@ func (f *exportFile) Commit() (int64, error) {
 	if err != nil {
 		_ = os.Remove(f.Name())
 		return 0, fmt.Errorf("write export: %w", err)
+	}
+	if f.seal != nil {
+		return f.seal.n, nil
 	}
 	fi, err := os.Stat(f.final)
 	if err != nil {
@@ -73,13 +94,26 @@ func (e *Exports) Create(id int64) (domain.ExportFile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("write export: %w", err)
 	}
-	return &exportFile{File: f, final: final}, nil
+	out := &exportFile{File: f, final: final}
+	if e.Crypt.Encrypting() {
+		out.seal = e.Crypt.newSealWriter(f, filepath.Base(final))
+	}
+	return out, nil
 }
 
 type exportReader struct {
 	*os.File
 	mod time.Time
 }
+
+type sealedExport struct {
+	*sealedReader
+	f   *os.File
+	mod time.Time
+}
+
+func (r sealedExport) ModTime() time.Time { return r.mod }
+func (r sealedExport) Close() error       { return r.f.Close() }
 
 func (r exportReader) ModTime() time.Time { return r.mod }
 
@@ -97,7 +131,17 @@ func (e *Exports) Open(id int64) (domain.ExportReader, error) {
 		_ = f.Close()
 		return nil, err
 	}
-	return exportReader{File: f, mod: fi.ModTime()}, nil
+	head := make([]byte, headerLen)
+	n, _ := f.ReadAt(head, 0)
+	if e.Crypt.stateOf(head[:n]) == statePlain {
+		return exportReader{File: f, mod: fi.ModTime()}, nil
+	}
+	r, err := e.Crypt.openSealed(f, fi.Size(), filepath.Base(e.file(id)))
+	if err != nil {
+		_ = f.Close()
+		return nil, fmt.Errorf("export %d: %w", id, err)
+	}
+	return sealedExport{sealedReader: r, f: f, mod: fi.ModTime()}, nil
 }
 
 func removeFile(path string) error {

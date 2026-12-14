@@ -48,7 +48,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useSearchParams } from 'react-router'
-import { useBackup, useRunBackup, useSaveBackupSettings, useTestBackupS3, type BackupRun, type BackupS3, type BackupSettings, type BackupStatus } from '../../api/backup'
+import { useBackup, useNewDocumentsKey, useRunBackup, useSaveBackupSettings, useSetDocumentEncryption, useTestBackupS3, type BackupRun, type BackupS3, type BackupSettings, type BackupStatus,
+  type DocumentEncryption } from '../../api/backup'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { LabelSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
@@ -364,6 +365,91 @@ function KeySection({ settings }: { settings: BackupSettings }) {
       )}
       {message && <Alert color="red">{message}</Alert>}
       <CreateKeyModal opened={creating} onClose={() => setCreating(false)} onSave={setKey} saving={save.isPending} />
+    </Section>
+  )
+}
+
+/** Shows a new documents key once, for the admin to keep and set as DOCUMENTS_KEY. */
+function DocumentsKeyModal({ value, onClose }: { value: string | null; onClose(): void }) {
+  const { t } = useTranslation()
+  const [saved, setSaved] = useState(false)
+  return (
+    <Modal opened={value !== null} onClose={onClose} title={t('admin.backups.docEnc.modalTitle')} size="lg" centered>
+      <Stack>
+        <Text size="sm">{t('admin.backups.docEnc.modalHint')}</Text>
+        <Text size="sm" fw={500}>{t('admin.backups.docEnc.variable')}: <Code>DOCUMENTS_KEY</Code></Text>
+        <Code block aria-label="DOCUMENTS_KEY" style={{ wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
+          {value}
+        </Code>
+        <Group>
+          <CopyButton value={value ?? ''}>
+            {({ copied, copy }) => (
+              <Button variant="default" onClick={copy}>
+                {copied ? t('common.copied') : t('common.copy')}
+              </Button>
+            )}
+          </CopyButton>
+        </Group>
+        <Checkbox label={t('admin.backups.docEnc.savedIt')} checked={saved} onChange={(e) => setSaved(e.currentTarget.checked)} />
+        <Group justify="flex-end">
+          <Button disabled={!saved} onClick={onClose}>
+            {t('admin.backups.docEnc.done')}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  )
+}
+
+/** Encryption of the stored documents on the server's own disk (DOCUMENTS_KEY), next to the backups' key. */
+function DocumentEncryptionSection({ enc }: { enc: DocumentEncryption }) {
+  const { t } = useTranslation()
+  const set = useSetDocumentEncryption()
+  const newKey = useNewDocumentsKey()
+  const [shown, setShown] = useState<string | null>(null)
+  const { message } = useApiErrors(set.error ?? newKey.error)
+  const total = enc.plain + enc.sealed + enc.oldKey + enc.unknownKey
+  const hasKey = enc.keyId !== ''
+  return (
+    <Section icon={enc.enabled ? IconLock : IconLockOpen} color={enc.enabled && hasKey ? 'teal' : 'gray'} title={t('admin.backups.docEnc.title')}
+      description={enc.enabled && hasKey ? t('admin.backups.docEnc.on') : t('admin.backups.docEnc.off')}>
+      {enc.problem === 'unknown_key' && (
+        <Alert color="red" icon={<IconAlertTriangle size={18} />}>{t('admin.backups.docEnc.unknownKey', { count: enc.unknownKey })}</Alert>
+      )}
+      {enc.problem === 'no_key' && <Alert color="orange" icon={<IconAlertTriangle size={18} />}>{t('admin.backups.docEnc.noKey')}</Alert>}
+      <Switch label={t('admin.backups.docEnc.switch')} checked={enc.enabled} disabled={set.isPending || (!hasKey && !enc.enabled)}
+        onChange={(e) => set.mutate(e.currentTarget.checked)} />
+      <Text size="sm" c="dimmed">{t('admin.backups.docEnc.what')}</Text>
+      {hasKey ? (
+        <Stack gap={4}>
+          <Text size="sm">{t('admin.backups.docEnc.keyId', { id: enc.keyId })}</Text>
+          <Text size="xs" c="dimmed">{t('admin.backups.docEnc.keyFromHost')}</Text>
+        </Stack>
+      ) : (
+        <Stack gap="xs">
+          <Text size="sm">{t('admin.backups.docEnc.noKeyYet')}</Text>
+          <Group>
+            <Button variant="default" leftSection={<IconKey size={18} />} loading={newKey.isPending}
+              onClick={() => newKey.mutate(undefined, { onSuccess: (d) => setShown(d.key) })}>
+              {t('admin.backups.docEnc.generate')}
+            </Button>
+          </Group>
+        </Stack>
+      )}
+      {total > 0 && (
+        <Stack gap={2} data-testid="documents-encryption">
+          <Text size="sm" fw={500}>{t('admin.backups.docEnc.counts', { sealed: enc.sealed + enc.oldKey, total })}</Text>
+          {enc.pending > 0 && (
+            <Text size="sm" c="blue">
+              {t(enc.enabled ? 'admin.backups.docEnc.converting' : 'admin.backups.docEnc.decrypting', { count: enc.pending })}
+            </Text>
+          )}
+          {enc.oldKey > 0 && enc.enabled && <Text size="xs" c="dimmed">{t('admin.backups.docEnc.oldKey', { count: enc.oldKey })}</Text>}
+          {enc.lastError && <Text size="sm" c="orange" style={{ wordBreak: 'break-word' }}>{t('admin.backups.docEnc.lastError', { error: enc.lastError })}</Text>}
+        </Stack>
+      )}
+      {message && <Alert color="red">{message}</Alert>}
+      <DocumentsKeyModal value={shown} onClose={() => setShown(null)} />
     </Section>
   )
 }
@@ -760,7 +846,10 @@ export function BackupsPage() {
               </Stack>
             </Tabs.Panel>
             <Tabs.Panel value="encryption">
-              <KeySection settings={st.settings} />
+              <Stack>
+                <KeySection settings={st.settings} />
+                {st.documentEncryption && <DocumentEncryptionSection enc={st.documentEncryption} />}
+              </Stack>
             </Tabs.Panel>
             <Tabs.Panel value="runs">
               <RunsSection runs={st.runs} />

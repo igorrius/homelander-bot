@@ -166,6 +166,45 @@ Telegram label below").
 from S3. A copy in Telegram cannot be deleted by the bot: delete it in the chat by hand. The audit
 log entry `document.deleted` names the file.
 
+### Encrypting the documents on the server
+
+The documents are files on the server's volume. Their backups are always encrypted, but on the volume
+they are kept as they are, unless an admin turns on **Backups → Encryption → Documents on the server**.
+Then every file (ownership papers, project receipts and photos, poll answer files) is encrypted with
+`DOCUMENTS_KEY`, and so is a prepared register export while it waits for download. The panel opens them
+as before: the server decrypts each one when it is shown.
+
+**What it protects.** A copy of the volume, or a snapshot of it, that leaks without the server's
+variables. It does **not** protect against someone who can open the hosting project (they see the
+variables too), a broken-into server, or an admin account in the wrong hands: an admin sees the
+documents by design. Against the last one, every look at a document is in the
+[audit log](guide/property.md#the-audit-log).
+
+**The key.** `DOCUMENTS_KEY` is 64 hex digits (`openssl rand -hex 32`).
+
+- The Railway template makes one when the service is created. Copy it from the service's
+  **Variables** into your safe (a password manager).
+- Without one, **Make a documents key** on the page shows a new key once. The server keeps no copy.
+  Save it in your safe, then add it to the service's variables as `DOCUMENTS_KEY`. Railway restarts
+  the service by itself; the switch works once the server sees the key.
+- A key alone changes nothing: the switch is off until an admin turns it on.
+
+**Turning it on (or off).** New files are encrypted at once. The existing ones are encrypted in the
+background, one by one, and the page shows how many are left; nothing has to wait for it, and a
+restart carries on where it stopped. Turning it off decrypts them the same way. Each file says itself
+whether it is encrypted and with which key, so a folder half way through is always read correctly.
+
+**Changing the key.** Put the old key in `DOCUMENTS_KEY_PREVIOUS` and the new one in
+`DOCUMENTS_KEY`. Files on the old key stay readable and move to the new one in the background. When
+the page shows none left on the previous key, remove `DOCUMENTS_KEY_PREVIOUS`.
+
+**If the key is lost.** The page and the Overview show how many files cannot be opened, and nothing
+rewrites them. Put the key back from your safe. Without it, bring the documents back from their
+backups: `homelander restore documents` (below) moves each unreadable file into `quarantine/` in the
+documents folder (it is kept, not deleted) and restores the document from its backup, encrypted with
+the new key. A document whose backup never went out (no backup key, S3 or Telegram label) cannot be
+restored, so keep the backups set up.
+
 ### Bringing the documents back
 
 The database backup knows which documents existed; the files come back separately.
@@ -188,11 +227,13 @@ The database backup knows which documents existed; the files come back separatel
 `restore documents`:
 
 - searches the folder and its sub-folders (a Telegram Desktop export has them);
-- skips files already on the volume, and never replaces anything;
+- skips files already on the volume, and never replaces anything (a file encrypted with a lost
+  documents key is moved into `quarantine/` and restored);
 - checks each restored file against its SHA-256;
 - lists the documents still missing and exits with an error when any is missing.
 
-It needs `DATABASE_PATH` and `DOCUMENTS_DIR` (and `BACKUP_S3_*` for `--from s3`). Without
+It needs `DATABASE_PATH` and `DOCUMENTS_DIR` (and `BACKUP_S3_*` for `--from s3`), and `DOCUMENTS_KEY`
+when the documents are encrypted on the server. Without
 `--identity` it reads the key from `BACKUP_AGE_IDENTITY`. On Docker, run it as `docker compose run
 --rm homelander restore documents …` with the folder mounted, as for a [restore](#docker).
 

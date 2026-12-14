@@ -3,6 +3,7 @@
 package docstore
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -10,19 +11,29 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sync"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
 // Dir is a folder of document files. Names are made by domain.StoredDocumentName and domain.StoredProjectFileName;
 // any other is refused, so
-// nothing outside the folder can be reached.
-type Dir struct{ path string }
+// nothing outside the folder can be reached. With Crypt, files may be sealed (see crypt.go): a file's own first bytes
+// say whether it is, so a folder half way through turning encryption on or off is read correctly.
+type Dir struct {
+	path  string
+	Crypt *Crypt
+	// mu keeps a conversion from writing back a file that was removed or replaced meanwhile.
+	mu sync.Mutex
+}
 
 var _ domain.DocumentStore = (*Dir)(nil)
 
 // New returns the store in dir; the folder is made on the first write.
 func New(dir string) *Dir { return &Dir{path: dir} }
+
+// QuarantineDir is the sub-folder unreadable files are moved to (see Quarantine).
+const QuarantineDir = "quarantine"
 
 // Path is the folder.
 func (d *Dir) Path() string { return d.path }
@@ -37,12 +48,22 @@ func (d *Dir) file(name string) (string, error) {
 	return filepath.Join(d.path, name), nil
 }
 
-// Put writes a file atomically: a temporary file in the folder, synced, then renamed.
+// Put writes a file atomically: a temporary file in the folder, synced, then renamed. It is sealed while encryption
+// is on.
 func (d *Dir) Put(name string, data []byte) error {
 	path, err := d.file(name)
 	if err != nil {
 		return err
 	}
+	if d.Crypt.Encrypting() {
+		data = d.Crypt.seal(name, data)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.write(path, data)
+}
+
+func (d *Dir) write(path string, data []byte) error {
 	if err := os.MkdirAll(d.path, 0o700); err != nil {
 		return fmt.Errorf("documents folder: %w", err)
 	}
@@ -70,17 +91,36 @@ func (d *Dir) Put(name string, data []byte) error {
 	return nil
 }
 
-// Open opens a file; a missing one is domain.ErrNotFound.
+// Open opens a file, decrypting a sealed one; a missing one is domain.ErrNotFound, one sealed with a key the server
+// does not have is ErrUnknownKey.
 func (d *Dir) Open(name string) (io.ReadCloser, error) {
+	data, err := d.read(name)
+	if err != nil {
+		return nil, err
+	}
+	return io.NopCloser(bytes.NewReader(data)), nil
+}
+
+// read returns a file's plain bytes.
+func (d *Dir) read(name string) ([]byte, error) {
 	path, err := d.file(name)
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.Open(filepath.Clean(path))
+	raw, err := os.ReadFile(filepath.Clean(path))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("document file %s is missing (restore the documents): %w", name, domain.ErrNotFound)
 	}
-	return f, err
+	if err != nil {
+		return nil, err
+	}
+	switch d.Crypt.stateOf(raw) {
+	case statePlain:
+		return raw, nil
+	case stateUnknown:
+		return nil, fmt.Errorf("document file %s: %w", name, ErrUnknownKey)
+	}
+	return d.Crypt.unseal(name, raw)
 }
 
 // Remove deletes a file; a missing one is not an error.
@@ -89,6 +129,8 @@ func (d *Dir) Remove(name string) error {
 	if err != nil {
 		return err
 	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
