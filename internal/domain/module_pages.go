@@ -437,7 +437,7 @@ func (c *pageCheck) buttons(at string, bs []PageButton, max int) {
 				c.bad(p+".form", "the manifest has no form %q", b.Form)
 			}
 		case b.URL != "":
-			if !(strings.HasPrefix(b.URL, "https://") || (strings.HasPrefix(b.URL, "/") && !strings.HasPrefix(b.URL, "//"))) || len(b.URL) > 2000 {
+			if !strings.HasPrefix(b.URL, "https://") && (!strings.HasPrefix(b.URL, "/") || strings.HasPrefix(b.URL, "//")) || len(b.URL) > 2000 {
 				c.bad(p+".url", "a link is https://… or a path of this site (/…)")
 			}
 		}
@@ -620,7 +620,7 @@ func parsePageContent(raw json.RawMessage, man ModuleManifest) (ModulePageConten
 	dec := json.NewDecoder(bytes.NewReader(trim))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&out); err != nil {
-		return ModulePageContent{}, fmt.Errorf("a page answers {title?, blocks: [...]} (or the array of blocks): %v", err)
+		return ModulePageContent{}, fmt.Errorf("a page answers {title?, blocks: [...]} (or the array of blocks): %w", err)
 	}
 	c := pageCheck{man: man}
 	c.text("title", out.Title, 100, false)
@@ -658,7 +658,7 @@ func parsePageReply(raw json.RawMessage, man ModuleManifest, fields []ModuleSett
 	dec := json.NewDecoder(bytes.NewReader(trim))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil {
-		return ModulePageReply{}, fmt.Errorf("a call or a form answers {ok?, text?, errors?, goto?}: %v", err)
+		return ModulePageReply{}, fmt.Errorf("a call or a form answers {ok?, text?, errors?, goto?}: %w", err)
 	}
 	out := ModulePageReply{OK: in.OK == nil || *in.OK, Text: clip(in.Text, moduleActionMaxText)}
 	if len(in.Errors) > 0 {
