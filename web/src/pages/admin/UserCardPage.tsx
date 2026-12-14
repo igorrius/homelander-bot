@@ -7,9 +7,10 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useMe } from '../../api/public'
 import {
-  useAddResidency, useDeleteResidency, usePatchUser, useRevokeGrant, useRoles, useSetGrantScopes, useStatuses, useUnlinkChannel, useUpdateResidency, useUserCard,
+  useAddResidency, useDeleteResidency, usePatchUser, useRevokeGrant, useSetGrantScopes, useStatuses, useUnlinkChannel, useUpdateResidency, useUserCard,
   type UserPatch,
 } from '../../api/admin'
+import { useRoles } from '../../api/roles'
 import type { AdminUser, Residency, UserCard } from '../../api/types'
 import { BackLink } from '../../components/BackLink'
 import { CountBadge } from '../../components/CountBadge'

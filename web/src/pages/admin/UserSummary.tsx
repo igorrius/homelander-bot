@@ -1,9 +1,10 @@
-import { ActionIcon, Alert, Anchor, Avatar, Badge, Button, Card, CopyButton, Group, Paper, Stack, Switch, Text, Title, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Avatar, Badge, Button, Card, CopyButton, Group, Paper, Select, Stack, Switch, Text, Title, Tooltip } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconBrandTelegram, IconCheck, IconCopy, IconPhone } from '@tabler/icons-react'
+import { IconBrandTelegram, IconCheck, IconCopy, IconPhone, IconX } from '@tabler/icons-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useTranslation } from 'react-i18next'
-import { usePatchUser, useRoles, useSetRole, useUserAction, type UserAction, type UserPatch } from '../../api/admin'
+import { usePatchUser, useUserAction, type UserAction, type UserPatch } from '../../api/admin'
+import { useAssignRole, useRoles, useUnassignRole } from '../../api/roles'
 import { useMe, useSite } from '../../api/public'
 import type { UserCard } from '../../api/types'
 import { ConfirmButton } from '../../components/ConfirmButton'
@@ -127,13 +128,15 @@ export function UserControls({ card }: { card: UserCard }) {
   const { user } = card
   const patch = usePatchUser(user.id)
   const action = useUserAction()
-  const setRole = useSetRole(user.id)
-  const busy = patch.isPending || action.isPending || setRole.isPending
+  const assign = useAssignRole(user.id)
+  const unassign = useUnassignRole(user.id)
+  const busy = patch.isPending || action.isPending || assign.isPending || unassign.isPending
   const saved = () => notifications.show({ message: t('common.saved'), color: 'green' })
   const reset = () => {
     patch.reset()
     action.reset()
-    setRole.reset()
+    assign.reset()
+    unassign.reset()
   }
   const run = (a: UserAction, reason?: string) => {
     reset()
@@ -143,23 +146,33 @@ export function UserControls({ card }: { card: UserCard }) {
     reset()
     patch.mutate(body, { onSuccess: saved })
   }
-  const err = patch.error ?? action.error ?? setRole.error
+  const err = patch.error ?? action.error ?? assign.error ?? unassign.error
   const firstAdmin = user.source === 'bootstrap'
   // Activated by an admin without a messenger: counts, but cannot sign in.
   const noMessenger = user.status === 'active' && card.channels.length === 0
   const me = useMe().data
   const mayAssign = can(me, 'roles.assign')
   const roles = useRoles()
-  const adminRole = roles.data?.find((r) => r.key === adminRoleKey)
   const administrator = holdsRole(user, adminRoleKey)
   // Nobody changes a person whose roles give rights they don't hold (the server refuses it).
   const locked = !coversRoles(me, user, roles.data)
   const mayManage = can(me, 'people.manage') && !locked
   const mayReview = can(me, 'applications.review') && !locked
-  const setAdministrator = (on: boolean) => {
-    if (!adminRole) return
+  // Roles are given and taken by roles.assign, never on one's own card; the first administrator keeps Administrator.
+  const mayChangeRoles = mayAssign && !locked && me?.id !== user.id
+  const mayTake = (key: string) => mayChangeRoles && !(key === adminRoleKey && firstAdmin)
+  // A disabled or erased person gets no role. Only roles the viewer's rights cover are offered (Administrator only to
+  // an Administrator), and Administrator needs a messenger to sign in.
+  const offered = mayChangeRoles && user.status !== 'disabled' && !user.erasedAt
+    ? (roles.data ?? []).filter((r) => !holdsRole(user, r.key) && coversRoles(me, { roles: [r] }, roles.data) && !(r.key === adminRoleKey && noMessenger))
+    : []
+  const give = (roleId: number) => {
     reset()
-    setRole.mutate({ roleId: adminRole.id, on }, { onSuccess: saved })
+    assign.mutate(roleId, { onSuccess: saved })
+  }
+  const take = (roleId: number) => {
+    reset()
+    unassign.mutate(roleId, { onSuccess: saved })
   }
   return (
     <Card>
@@ -170,16 +183,25 @@ export function UserControls({ card }: { card: UserCard }) {
           </Text>
           <Group gap={6}>
             {user.resident && <Badge variant="light">{t('admin.user.resident')}</Badge>}
-            {user.roles.filter((r) => !(mayAssign && adminRole && r.key === adminRoleKey)).map((r) => (
-              <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'}>{roleName(t, r)}</Badge>
+            {user.roles.map((r) => (
+              <Badge key={r.id} variant="light" color={r.key === adminRoleKey ? 'grape' : 'blue'} pr={mayTake(r.key) ? 3 : undefined}
+                rightSection={mayTake(r.key) && (
+                  <ConfirmButton size="compact-xs" variant="transparent" color="gray" px={2} disabled={busy}
+                    aria-label={t('admin.user.removeRole', { role: roleName(t, r) })} title={t('admin.user.removeRole', { role: roleName(t, r) })}
+                    message={t('admin.user.removeRoleConfirm', { role: roleName(t, r), name: fullName(user) })} onConfirm={() => take(r.id)}>
+                    <IconX size={12} />
+                  </ConfirmButton>
+                )}>
+                {roleName(t, r)}
+              </Badge>
             ))}
           </Group>
-          {/* Only an Administrator gives or takes Administrator, and never their own. */}
-          {mayAssign && adminRole && (
-            <Switch label={t('admin.user.administrator')} checked={administrator} data-testid="admin-switch"
-              disabled={busy || firstAdmin || !canAll(me) || me?.id === user.id || (noMessenger && !administrator)}
-              description={noMessenger && !administrator ? t('admin.user.adminNeedsMessenger') : t('admin.user.administratorHint')}
-              onChange={(e) => setAdministrator(e.currentTarget.checked)} />
+          {offered.length > 0 && (
+            <Select label={t('admin.user.addRole')} placeholder={t('admin.user.addRoleHint')} size="xs" value={null} disabled={busy}
+              data={offered.map((r) => ({ value: String(r.id), label: roleName(t, r) }))} onChange={(v) => v && give(Number(v))} />
+          )}
+          {mayChangeRoles && canAll(me) && noMessenger && !administrator && (
+            <Text size="xs" c="dimmed">{t('admin.user.adminNeedsMessenger')}</Text>
           )}
           {canAll(me) && (
             <Switch label={t('admin.user.isMcp')} checked={administrator && !!user.isMcp}

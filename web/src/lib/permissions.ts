@@ -55,6 +55,23 @@ export function coversRoles(me: { permissions?: readonly string[] } | null | und
   })
 }
 
+/**
+ * The permissions perms give: themselves and, through the catalog's implies, everything they bring with them (spec
+ * §4: polls.manage gives polls.results.view). The role editor ticks and greys out what a granted permission implies.
+ */
+export function effective(perms: Iterable<string>, catalog: readonly { key: string; implies: readonly string[] }[]): Set<string> {
+  const implies = new Map(catalog.map((d) => [d.key, d.implies]))
+  const out = new Set<string>()
+  const queue = [...perms]
+  while (queue.length > 0) {
+    const p = queue.pop() as string
+    if (out.has(p)) continue
+    out.add(p)
+    queue.push(...(implies.get(p) ?? []))
+  }
+  return out
+}
+
 /** Whether the signed-in person may do p (false while loading). */
 export function useCan(p: Permission): boolean {
   return can(useMe().data, p)
@@ -62,7 +79,7 @@ export function useCan(p: Permission): boolean {
 
 /**
  * The permission each admin panel page needs: the one of the page's main GET route in the server's access table.
- * Editors of a dictionary every staff role reads (statuses, chat labels, property fields) and pages that only write
+ * Editors of a dictionary every staff role reads (roles, statuses, chat labels, property fields) and pages that only write
  * (the stock import, a new poll) need their write permission. A path takes the entry of its longest prefix.
  */
 export const pagePermission: Record<string, Permission> = {
@@ -70,6 +87,7 @@ export const pagePermission: Record<string, Permission> = {
   '/admin/applications': 'applications.review',
   '/admin/resident-list': 'applications.review',
   '/admin/users': 'people.view',
+  '/admin/roles': 'roles.manage',
   '/admin/houses': 'staff',
   '/admin/stock': 'staff',
   '/admin/stock/import': 'stock.manage',

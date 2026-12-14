@@ -1,4 +1,4 @@
-import type { AdminModule, AdminPost, AdminUser, CabinetModule, CabinetPost, Chat, DataItem, DataRow, House, Label, Me, MyHome, Premise, PremiseHit, RegisterOptions, ResidencyStatus, Role, Site, UserCard } from '../api/types'
+import type { AdminModule, AdminPost, AdminUser, CabinetModule, CabinetPost, Chat, DataItem, DataRow, House, Label, Me, MyHome, PermissionDef, Premise, PremiseHit, RegisterOptions, ResidencyStatus, Role, Site, UserCard } from '../api/types'
 import type { MockRequest } from './api'
 import type { Penalty } from '../api/penalties'
 import type { AdminPoll, CabinetPoll } from '../api/polls'
@@ -159,8 +159,41 @@ export const residentRoutes = {
 
 /** The community's roles (GET /admin/roles): the Administrator and one made by an admin. */
 export const roles: Role[] = [
-  { ...adminRole, description: 'Everything', system: true, permissions: ['*'] },
-  { id: 2, key: 'editor', name: 'Editor', description: 'News', system: false, permissions: ['feed.publish'] },
+  { ...adminRole, description: 'Everything', system: true, permissions: ['*'], holders: 1, labelId: null },
+  { id: 2, key: 'editor', name: 'Editor', description: 'News', system: false, permissions: ['feed.publish'], holders: 0, labelId: null },
+]
+
+/** The permission catalog (GET /admin/permissions) as the server sends it, in catalog order. */
+export const permissionCatalog: PermissionDef[] = [
+  { key: 'people.view', group: 'people', risk: false, implies: [] },
+  { key: 'people.contacts', group: 'people', risk: true, implies: [] },
+  { key: 'people.manage', group: 'people', risk: false, implies: ['people.view'] },
+  { key: 'applications.review', group: 'people', risk: false, implies: ['people.view'] },
+  { key: 'property.manage', group: 'people', risk: false, implies: ['people.view'] },
+  { key: 'people.erase', group: 'people', risk: true, implies: [] },
+  { key: 'roles.assign', group: 'people', risk: true, implies: ['people.view'] },
+  { key: 'feed.publish', group: 'communication', risk: false, implies: [] },
+  { key: 'polls.manage', group: 'communication', risk: false, implies: ['polls.results.view'] },
+  { key: 'polls.results.view', group: 'communication', risk: false, implies: [] },
+  { key: 'questionnaires.manage', group: 'communication', risk: false, implies: [] },
+  { key: 'chats.manage', group: 'communication', risk: false, implies: [] },
+  { key: 'pages.manage', group: 'communication', risk: false, implies: [] },
+  { key: 'invite.send', group: 'communication', risk: false, implies: [] },
+  { key: 'penalties.manage', group: 'work', risk: false, implies: [] },
+  { key: 'projects.manage', group: 'work', risk: false, implies: ['people.view'] },
+  { key: 'vehicles.manage', group: 'work', risk: false, implies: [] },
+  { key: 'reports.view', group: 'work', risk: false, implies: [] },
+  { key: 'roles.manage', group: 'system', risk: true, implies: [] },
+  { key: 'stock.manage', group: 'system', risk: false, implies: [] },
+  { key: 'labels.manage', group: 'system', risk: false, implies: [] },
+  { key: 'site.manage', group: 'system', risk: false, implies: [] },
+  { key: 'modules.manage', group: 'system', risk: true, implies: [] },
+  { key: 'data.manage', group: 'system', risk: false, implies: [] },
+  { key: 'notifications.manage', group: 'system', risk: false, implies: [] },
+  { key: 'privacy.manage', group: 'system', risk: true, implies: ['people.contacts'] },
+  { key: 'backups.manage', group: 'system', risk: false, implies: [] },
+  { key: 'audit.view', group: 'system', risk: false, implies: [] },
+  { key: 'integrations.manage', group: 'system', risk: true, implies: [] },
 ]
 
 /** Routes for an admin session with an empty queue; the feed module is on. */
@@ -168,6 +201,7 @@ export const adminRoutes = {
   ...publicRoutes,
   'GET /me': { body: admin },
   'GET /admin/roles': { body: roles },
+  'GET /admin/permissions': { body: permissionCatalog },
   'GET /admin/summary': { body: { pendingApplications: 0, awaitingActivation: 0, activeUsers: 1, disabledUsers: 0, rejectedUsers: 0 } },
   'GET /admin/community': { body: { coverage: { apartments: true, premises: 0, covered: 0 }, ownership: null } },
   'GET /admin/users': { body: { items: [], total: 0 } },

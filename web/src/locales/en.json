@@ -93,7 +93,31 @@
         "title": "Not part of your role",
         "text": "Your roles don't open this section. Ask an administrator if you need it."
       },
-      "lockedForStaff": "This person's roles give rights you don't have, so only someone who holds them can change this account."
+      "lockedForStaff": "This person's roles give rights you don't have, so only someone who holds them can change this account.",
+      "title": "Roles",
+      "description": "A role is a set of permissions. Give roles to the people who help run the community.",
+      "add": "New role",
+      "name": "Name",
+      "descriptionField": "Description",
+      "holders": "People with the role",
+      "tabs": {
+        "permissions": "Permissions",
+        "holders": "People with the role"
+      },
+      "groups": {
+        "people": "People",
+        "communication": "Communication",
+        "work": "Community work",
+        "system": "System"
+      },
+      "risky": "Sensitive permissions",
+      "riskyWarning": "These open personal data, other people's rights or the whole system. Give them only to people you trust: adding one to a role alerts every administrator.",
+      "label": "Label",
+      "labelHint": "The system keeps this label on everyone who holds the role, so messages and notices can reach them.",
+      "deleteConfirm": "Delete the role “{{name}}”? People with the role: {{count}}. They lose it at once.",
+      "system": "Holds every permission, now and later. This role can't be changed or deleted.",
+      "locked": "This role gives rights you don't have, so only someone who holds them can change it.",
+      "noHolders": "Nobody holds this role yet."
     },
     "title": "Admin panel",
     "menu": "Menu",
@@ -123,7 +147,8 @@
       "privacy": "Personal data",
       "proposals": "Agents' proposals",
       "languages": "Languages",
-      "vehicles": "Vehicles"
+      "vehicles": "Vehicles",
+      "roles": "Roles"
     },
     "applications": {
       "title": "Applications",
@@ -334,7 +359,11 @@
         "movedOutAt": "Moved out {{at}}. They may apply again in the bot; an admin approves it. To stop them coming back, press \"Disable\".",
         "returning": "Coming back: moved out {{at}}. Once approved, the account works again with the premises from the application; the history stays."
       },
-      "rejectedAt": "Application rejected on {{at}}"
+      "rejectedAt": "Application rejected on {{at}}",
+      "addRole": "Add role",
+      "addRoleHint": "Choose a role",
+      "removeRole": "Take the role {{role}}",
+      "removeRoleConfirm": "Take the role “{{role}}” from {{name}}? They will be logged out at once."
     },
     "audit": {
       "empty": "No entries.",

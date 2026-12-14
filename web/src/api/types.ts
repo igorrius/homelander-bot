@@ -1,6 +1,7 @@
 // Shapes of the JSON API (internal/httpapi), field names as the server sends them.
 import type { MobileMenu } from '../cabinet/bottomBar'
 import type { Locale } from '../i18n'
+import type { Permission } from '../lib/permissions'
 
 export type { Locale }
 export type LocalizedText = Partial<Record<Locale, string>>
@@ -45,7 +46,29 @@ export interface Role extends RoleRef {
   description: string
   /** The Administrator: cannot be edited or deleted. */
   system: boolean
+  /** The permissions the role grants (without what they imply); ["*"] for the Administrator. */
   permissions: string[]
+  /** How many active people hold it. */
+  holders: number
+  /** The label the system keeps for the role's holders (null until it is made). */
+  labelId: number | null
+}
+
+/** One catalog permission (GET /admin/permissions), in catalog order; its name and description are panel texts. */
+export interface PermissionDef {
+  key: Permission
+  group: 'people' | 'communication' | 'work' | 'system'
+  /** Risk-flagged: shown apart with a warning, and adding it to a role alerts the administrators. */
+  risk: boolean
+  /** The permissions it gives with it. */
+  implies: Permission[]
+}
+
+/** A person who holds a role (GET /admin/roles/{id}/holders), named as the viewer may see them. */
+export interface RoleHolder {
+  id: number
+  name: string
+  status: UserStatus
 }
 
 /** A person as the API shows them. */

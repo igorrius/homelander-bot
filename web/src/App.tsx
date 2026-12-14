@@ -67,6 +67,8 @@ const PagePreviewPage = lazy(() => loadFresh(() => import('./pages/admin/PagePre
 const StatusesPage = lazy(() => loadFresh(() => import('./pages/admin/StatusesPage')).then((m) => ({ default: m.StatusesPage })))
 const UserCardPage = lazy(() => loadFresh(() => import('./pages/admin/UserCardPage')).then((m) => ({ default: m.UserCardPage })))
 const UsersPage = lazy(() => loadFresh(() => import('./pages/admin/UsersPage')).then((m) => ({ default: m.UsersPage })))
+const RolesPage = lazy(() => loadFresh(() => import('./pages/admin/RolesPage')).then((m) => ({ default: m.RolesPage })))
+const RoleEditor = lazy(() => loadFresh(() => import('./pages/admin/RoleEditor')).then((m) => ({ default: m.RoleEditor })))
 const ResidentListPage = lazy(() => loadFresh(() => import('./pages/admin/ResidentListPage')).then((m) => ({ default: m.ResidentListPage })))
 const PollPage = lazy(() => loadFresh(() => import('./pages/admin/PollPage')).then((m) => ({ default: m.PollPage })))
 const PollsAdminPage = lazy(() => loadFresh(() => import('./pages/admin/PollsAdminPage')).then((m) => ({ default: m.PollsAdminPage })))
@@ -129,6 +131,9 @@ export default function App() {
           <Route path="applications/auto-approve" element={<ResidentListPage />} />
           <Route path="resident-list" element={<Navigate to="/admin/applications/auto-approve" replace />} />
           <Route path="users/:id" element={<UserCardPage />} />
+          <Route path="roles" element={<RolesPage />} />
+          <Route path="roles/new" element={<RoleEditor />} />
+          <Route path="roles/:id" element={<RoleEditor />} />
           <Route path="houses" element={<HousesPage />} />
           <Route path="houses/:id" element={<HousePage />} />
           <Route path="stock" element={<StockPage />} />

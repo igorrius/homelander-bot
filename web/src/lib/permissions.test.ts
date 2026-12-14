@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { can, pagePermission, pagePermissionOf } from './permissions'
+import { can, effective, pagePermission, pagePermissionOf } from './permissions'
 
 describe('permissions', () => {
   it('lets the Administrator do everything', () => {
@@ -17,10 +17,22 @@ describe('permissions', () => {
     expect(can(null, 'staff')).toBe(false)
   })
 
+  it('closes granted permissions over what they imply', () => {
+    const catalog = [
+      { key: 'polls.manage', implies: ['polls.results.view'] },
+      { key: 'privacy.manage', implies: ['people.contacts'] },
+      { key: 'roles.assign', implies: ['people.view'] },
+    ]
+    expect([...effective(['polls.manage', 'roles.assign'], catalog)].sort()).toEqual(['people.view', 'polls.manage', 'polls.results.view', 'roles.assign'])
+    expect([...effective([], catalog)]).toEqual([])
+    expect([...effective(['feed.publish'], catalog)]).toEqual(['feed.publish'])
+  })
+
   it('names the permission of a page by its path', () => {
     expect(pagePermissionOf('/admin')).toBe('staff')
     expect(pagePermissionOf('/admin/')).toBe('staff')
     expect(pagePermissionOf('/admin/users/5')).toBe('people.view')
+    expect(pagePermissionOf('/admin/roles/new')).toBe('roles.manage')
     expect(pagePermissionOf('/admin/modules/feed/posts/new')).toBe('feed.publish')
     expect(pagePermissionOf('/admin/modules')).toBe('modules.manage')
     expect(pagePermissionOf('/admin/modules/polls/3')).toBe('polls.results.view')
@@ -78,9 +90,10 @@ describe('pagePermission against the server access table', () => {
   }
 
   // Deliberate exceptions: the page asks for more than its GET route. The editors of a dictionary every staff role
-  // reads (statuses, chat labels, property fields: GET is "staff") change it only with labels.manage, and pages
-  // that only write have no GET route of their own (the stock import, a new poll).
+  // reads (roles, statuses, chat labels, property fields: GET is "staff") change it only with its write permission
+  // (roles.manage, labels.manage), and pages that only write have no GET route of their own (the stock import, a new poll).
   const exceptions: Record<string, string> = {
+    '/admin/roles': 'roles.manage',
     '/admin/statuses': 'labels.manage',
     '/admin/chats/labels': 'labels.manage',
     '/admin/property/fields': 'labels.manage',
