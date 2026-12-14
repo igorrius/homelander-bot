@@ -312,8 +312,11 @@ func (r *ModuleRuntime) install(ctx context.Context, m ModuleManifest, source st
 		if err := r.audit(ctx, a, action, m.Code, details); err != nil {
 			return err
 		}
-		// Roles keep only the permissions this manifest declares.
+		// Roles keep only the permissions this manifest declares, and menus follow its actions (D7).
 		if err := pruneModulePerms(ctx, r.R, r.Now, m.Code, permissionKeys(m), a, StripModuleUpgrade); err != nil {
+			return err
+		}
+		if err := r.menusFollowActions(ctx, actionGuards(prev.Manifest), actionGuards(m)); err != nil {
 			return err
 		}
 		if out.Running() && m.Listens(kind) {

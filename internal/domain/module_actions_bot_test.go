@@ -125,3 +125,15 @@ func TestModuleActionsBot(t *testing.T) {
 		t.Errorf("stranger's press = %+v, %v", r, err)
 	}
 }
+
+func TestServicesMenuForPermissionHolder(t *testing.T) {
+	t.Parallel()
+	_, rt, h, res, a := rightsEnv(t)
+	bot := &domain.ModuleActionsBot{RT: rt}
+	if !bot.InMenuFor(ctx, h) || !bot.InMenuFor(ctx, a) {
+		t.Error("/services not in the menu of someone holding the action's permission")
+	}
+	if bot.InMenuFor(ctx, res) {
+		t.Error("/services in the menu of a resident without the permission")
+	}
+}

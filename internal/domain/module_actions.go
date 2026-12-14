@@ -132,39 +132,143 @@ type ModuleActionView struct {
 	State string `json:"state,omitempty"`
 }
 
-// ActionsFor lists the actions a person may use now: of running modules, guarded by an access setting naming a label
-// they carry, in module and manifest order.
+// ActionsFor lists the actions a person may use now: of running modules, not switched off, and guarded by a module
+// permission they hold or by an access setting naming a label they carry, in module and manifest order.
 func (r *ModuleRuntime) ActionsFor(ctx context.Context, userID int64) ([]ModuleActionView, error) {
 	out := []ModuleActionView{}
-	have, err := accessLabelsOf(ctx, r.R, userID)
-	if err != nil || len(have) == 0 {
+	u, err := r.presser(ctx, userID)
+	if err != nil || u.Status != StatusActive {
 		return out, err
 	}
 	mods, err := r.R.InstalledModules.List(ctx)
 	if err != nil {
 		return nil, err
 	}
+	var have []int64 // the person's labels, read once the first access-guarded action asks
+	haveRead := false
 	for _, m := range mods {
 		if !m.Running() || len(m.Manifest.Actions) == 0 {
+			continue
+		}
+		var views []ModuleActionView
+		for _, a := range m.Manifest.Actions {
+			if m.ActionOff(a.Name) {
+				continue
+			}
+			if a.Permission == "" && !haveRead {
+				if have, err = accessLabelsOf(ctx, r.R, u.ID); err != nil {
+					return nil, err
+				}
+				haveRead = true
+			}
+			if !actionAllowed(m, a, u, have) {
+				continue
+			}
+			views = append(views, ModuleActionView{Module: m.Code, ModuleName: m.Manifest.Name, Name: a.Name, Label: a.Label,
+				Description: a.Description, Confirm: a.Confirm})
+		}
+		if len(views) == 0 {
 			continue
 		}
 		state, err := r.actionState(ctx, m)
 		if err != nil {
 			return nil, err
 		}
-		for _, a := range m.Manifest.Actions {
-			if m.ActionOff(a.Name) {
-				continue
-			}
-			labels := m.AccessLabels(a.Access)
-			if !slices.ContainsFunc(have, func(id int64) bool { return slices.Contains(labels, id) }) {
-				continue
-			}
-			out = append(out, ModuleActionView{Module: m.Code, ModuleName: m.Manifest.Name, Name: a.Name, Label: a.Label,
-				Description: a.Description, Confirm: a.Confirm, State: state})
+		for i := range views {
+			views[i].State = state
 		}
+		out = append(out, views...)
 	}
 	return out, nil
+}
+
+// presser loads the person behind a press or a call; someone unknown (or no id) is a zero User, who may do nothing.
+func (r *ModuleRuntime) presser(ctx context.Context, userID int64) (User, error) {
+	if userID <= 0 {
+		return User{}, nil
+	}
+	u, err := r.R.Users.Get(ctx, userID)
+	if errors.Is(err, ErrNotFound) {
+		return User{}, nil
+	}
+	return u, err
+}
+
+// mayRun says whether a person may call a module's action: one guarded by a permission, whoever holds the module's
+// permission (an Administrator holds them all); one guarded by an access setting, an active person carrying one of
+// the labels it names (as before module permissions).
+func (r *ModuleRuntime) mayRun(ctx context.Context, m InstalledModule, a ModuleAction, u User) (bool, error) {
+	var have []int64
+	if a.Permission == "" && u.Status == StatusActive {
+		var err error
+		if have, err = accessLabelsOf(ctx, r.R, u.ID); err != nil {
+			return false, err
+		}
+	}
+	return actionAllowed(m, a, u, have), nil
+}
+
+// actionAllowed is mayRun with the person's labels at hand (have; read only for an access-guarded action).
+func actionAllowed(m InstalledModule, a ModuleAction, u User, have []int64) bool {
+	if a.Permission != "" {
+		return u.Can(ModulePermission(m.Code, a.Permission))
+	}
+	if u.Status != StatusActive {
+		return false
+	}
+	labels := m.AccessLabels(a.Access)
+	return slices.ContainsFunc(have, func(id int64) bool { return slices.Contains(labels, id) })
+}
+
+// presserRights are what a module's button and action events say the presser may do (D5): their keys among this
+// module's own permissions, short form, in manifest order, and whether they are a resident. Someone unregistered,
+// unknown or not active: none (never nil) and false.
+func (r *ModuleRuntime) presserRights(ctx context.Context, m InstalledModule, userID int64) (perms []string, resident bool, err error) {
+	u, err := r.presser(ctx, userID)
+	if err != nil {
+		return nil, false, err
+	}
+	perms, resident = rightsOf(m, u)
+	return perms, resident, nil
+}
+
+// rightsOf is presserRights for a loaded person.
+func rightsOf(m InstalledModule, u User) ([]string, bool) {
+	perms := []string{}
+	if u.Status != StatusActive {
+		return perms, false
+	}
+	for _, p := range m.Manifest.Permissions {
+		if u.Can(ModulePermission(m.Code, p.Key)) {
+			perms = append(perms, p.Key)
+		}
+	}
+	return perms, u.Resident()
+}
+
+// actionGuards are a manifest's actions as name and guard, sorted: when they change, /services may appear in or leave
+// anyone's menu (D7).
+func actionGuards(m ModuleManifest) []string {
+	out := make([]string, 0, len(m.Actions))
+	for _, a := range m.Actions {
+		guard := "access:" + a.Access
+		if a.Permission != "" {
+			guard = "permission:" + a.Permission
+		}
+		out = append(out, a.Name+"\x00"+guard)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// menusFollowActions queues every person's menu when a module's actions (name and guard) changed (D7). Call it
+// inside the change's transaction.
+func (r *ModuleRuntime) menusFollowActions(ctx context.Context, before, after []string) error {
+	if r.R.Menus == nil || slices.Equal(before, after) {
+		return nil
+	}
+	_, err := r.R.Menus.EnqueueAll(ctx)
+	return err
 }
 
 // actionState is the module's status value as a line: a string, or an object's "text".
@@ -254,7 +358,11 @@ func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID
 		}
 		return res, err
 	}
-	allowed, err := HasAccess(ctx, r.R, userID, m.AccessLabels(a.Access))
+	u, err := r.presser(ctx, userID)
+	if err != nil {
+		return ModuleActionResult{}, err
+	}
+	allowed, err := r.mayRun(ctx, m, a, u)
 	if err != nil {
 		return ModuleActionResult{}, err
 	}
@@ -273,7 +381,9 @@ func (r *ModuleRuntime) RunAction(ctx context.Context, code, name string, userID
 	if r.actionLimited(code, name, userID) {
 		return refuse(ActionResultLimited, nil, ModuleActionResult{Error: "limited"})
 	}
-	payload := map[string]any{"action": name, "user": userID, "surface": surface, "request": newRunID()}
+	perms, resident := rightsOf(m, u)
+	payload := map[string]any{"action": name, "user": userID, "surface": surface, "request": newRunID(),
+		"permissions": perms, "resident": resident}
 	if m.Manifest.Stock.Read {
 		if payload["premises"], err = r.callerPremises(ctx, userID); err != nil {
 			return ModuleActionResult{}, err

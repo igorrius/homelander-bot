@@ -42,6 +42,10 @@ func (r *ModuleRuntime) Remove(ctx context.Context, code string, a Actor) (*Modu
 			// Nothing of the module waits: its permissions leave the roles now. With data they stay (D1).
 			return err
 		}
+		// Its actions leave everyone's services (D7).
+		if err := r.menusFollowActions(ctx, actionGuards(m.Manifest), nil); err != nil {
+			return err
+		}
 		if err := r.audit(ctx, a, ActModuleRemoved, code, details); err != nil {
 			return err
 		}
