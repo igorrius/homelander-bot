@@ -113,8 +113,12 @@ func markMigrated(ctx context.Context, path string, house int64) error {
 	return err
 }
 
+// demoStartBudget is how long the demo waits for the service: a fresh database runs every migration first, which
+// takes a few seconds under the race detector and more on a busy CI runner.
+const demoStartBudget = time.Minute
+
 func waitHealthy(ctx context.Context, base string, done <-chan error) error {
-	for range 400 {
+	for deadline := time.Now().Add(demoStartBudget); time.Now().Before(deadline); {
 		select {
 		case err := <-done:
 			return fmt.Errorf("demo: the service stopped: %w", err)
