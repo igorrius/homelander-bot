@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi, type MockRequest } from '../../test/api'
-import { admin, adminRole, adminRoutes, adminUser, houses, userCard } from '../../test/fixtures'
+import { admin, adminRole, adminRoutes, adminUser, houses } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 import { choose } from '../../test/select'
 
@@ -154,40 +154,50 @@ describe('UsersPage', () => {
     await waitFor(() => expect(lastQuery(calls).get('page')).toBe('2'))
   })
 
-  it('adds an Administrator and opens the card', async () => {
-    const card = userCard({ id: 7, firstName: 'Petro', lastName: 'Test', phone: '+380500000003', status: 'awaiting_activation' })
-    const { calls } = mockApi({ ...routes, 'POST /admin/users': { status: 201, body: card }, 'GET /admin/users/7': { body: card },
-      'POST /admin/users/7/roles': { body: { ...card, user: { ...card.user, roles: [adminRole] } } } })
+  it('invites a person instead of adding one by phone', async () => {
+    mockApi(routes)
     const { user } = renderApp('/admin/users')
-    await user.click(await screen.findByRole('button', { name: uk.admin.users.add }))
+    await user.click(await screen.findByRole('button', { name: uk.admin.users.invite }))
     const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByLabelText(uk.register.phone), '+380500000003')
-    await user.type(within(dialog).getByLabelText(uk.register.firstName), 'Petro')
-    await user.type(within(dialog).getByLabelText(uk.register.lastName), 'Test')
-    expect(within(dialog).queryByRole('checkbox', { name: uk.admin.user.resident })).toBeNull()
-    await user.click(await within(dialog).findByRole('switch', { name: new RegExp(`^${uk.admin.user.administrator}`) }))
-    await user.click(within(dialog).getByRole('button', { name: uk.common.save }))
-    await waitFor(() => expect(currentLocation()).toBe('/admin/users/7'))
-    expect(callsTo(calls, 'POST /admin/users').map((c) => c.body)).toEqual([{ phone: '+380500000003', firstName: 'Petro', lastName: 'Test' }])
-    expect(callsTo(calls, 'POST /admin/users/7/roles').map((c) => c.body)).toEqual([{ roleId: 1 }])
+    expect(within(dialog).getByRole('button', { name: uk.admin.invite.create })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Додати користувача' })).toBeNull()
   })
 
-  it('offers no Add button without people.manage', async () => {
+  it('offers no invitation without people.manage', async () => {
     mockApi({ ...routes, 'GET /me': { body: { ...admin, permissions: ['people.view', 'staff'] } } })
     renderApp('/admin/users')
     expect(await screen.findByRole('link', { name: 'Olena Test' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: uk.admin.users.add })).toBeNull()
+    expect(screen.queryByRole('button', { name: uk.admin.users.invite })).toBeNull()
+    expect(screen.queryByRole('tab', { name: uk.admin.users.tabs.invitations })).toBeNull()
   })
 
-  it('shows a taken phone', async () => {
-    mockApi({ ...routes, 'POST /admin/users': { status: 422, body: { error: { code: 'validation', fields: { phone: 'taken' } } } } })
+  it('lists the invitations with their status and revokes an open one', async () => {
+    const open = { id: 5, firstName: 'Petro', lastName: 'Test', phone: '+380500000003', roles: [{ id: 2, key: 'editor', name: 'Editor' }],
+      premises: [], createdBy: { id: 1, name: 'Adam Admin' }, createdAt: '2026-12-14T10:00:00Z', expiresAt: '2026-12-21T10:00:00Z',
+      status: 'open', acceptedUser: null }
+    const used = { ...open, id: 6, firstName: 'Ivan', lastName: 'Koval', status: 'accepted', acceptedUser: { id: 9, name: 'Ivan K.' } }
+    let revoked = false
+    const { calls } = mockApi({
+      ...routes,
+      'GET /admin/invitations': () => ({ body: [revoked ? { ...open, status: 'revoked' } : open, used] }),
+      'DELETE /admin/invitations/5': () => {
+        revoked = true
+        return { status: 204 }
+      },
+    })
     const { user } = renderApp('/admin/users')
-    await user.click(await screen.findByRole('button', { name: uk.admin.users.add }))
-    const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByLabelText(uk.register.phone), '+380500000002')
-    await user.type(within(dialog).getByLabelText(uk.register.firstName), 'Petro')
-    await user.type(within(dialog).getByLabelText(uk.register.lastName), 'Test')
-    await user.click(within(dialog).getByRole('button', { name: uk.common.save }))
-    expect(await within(dialog).findByText(uk.validation.taken)).toBeInTheDocument()
+    await user.click(await screen.findByRole('tab', { name: uk.admin.users.tabs.invitations }))
+    await waitFor(() => expect(currentLocation()).toContain('tab=invitations'))
+    const row = (await screen.findByText('Petro Test')).closest('tr')!
+    expect(within(row).getByText(uk.admin.invite.status.open)).toBeInTheDocument()
+    expect(within(row).getByText('Editor')).toBeInTheDocument()
+    const usedRow = screen.getByText('Ivan Koval').closest('tr')!
+    expect(within(usedRow).getByRole('link', { name: 'Ivan K.' })).toHaveAttribute('href', '/admin/users/9')
+    expect(within(usedRow).getByText(uk.admin.invite.status.accepted)).toBeInTheDocument()
+    expect(within(usedRow).queryByRole('button', { name: uk.admin.invite.revoke })).toBeNull()
+    await user.click(within(row).getByRole('button', { name: uk.admin.invite.revoke }))
+    await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
+    await waitFor(() => expect(callsTo(calls, 'DELETE /admin/invitations/5')).toHaveLength(1))
+    expect(await within((await screen.findByText('Petro Test')).closest('tr')!).findByText(uk.admin.invite.status.revoked)).toBeInTheDocument()
   })
 })

@@ -37,6 +37,12 @@ an action in the middle (it is pressed, not opened) that page is the cabinet.
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-light.webp){.shot .phone .light-only}
 ![The resident cabinet on a phone](/screenshots/en/cabinet-home-dark.webp){.shot .phone .dark-only}
 
+The cabinet shows each person only what is theirs. Cards and sections that belong to residents (the person's
+polls, penalties, **My home**, a module's actions, calls to their car) show only to a **resident**: an active
+person with at least one premise. Staff with a role but no premise still open the cabinet and see the feed and
+the community pages, read-only: they cannot vote and have no home of their own. A section of a module shows only
+while the module is on.
+
 The cabinet's home is a column of cards. Each appears only when it has something to show:
 
 | Card | Shows |

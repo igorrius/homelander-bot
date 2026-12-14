@@ -3,7 +3,7 @@ import { api, ApiError } from './client'
 import type { MobileMenu } from '../cabinet/bottomBar'
 import type { SettingField } from './installedModules'
 import { qk } from './public'
-import type { AdminCommunity, AdminUser, AuditEntry, House, HouseStats, HomeItem, Locale, LocalizedText, Page, ResidencyStatus, Role, Site, Summary, User, UserCard, UserStatus } from './types'
+import type { AdminCommunity, AdminUser, AuditEntry, House, HouseStats, HomeItem, Locale, LocalizedText, Page, ResidencyStatus, Site, Summary, User, UserCard, UserStatus } from './types'
 
 /** Query keys of the admin API; all start with 'admin' so logout can drop them together. */
 export const qka = {
@@ -60,8 +60,10 @@ export function useAdminCommunity() {
   return useQuery({ queryKey: qka.community, queryFn: () => api<AdminCommunity>('/admin/community') })
 }
 
-export function useUsers(q: UserQuery) {
+/** The users matching q; enabled: false while the list is not shown. */
+export function useUsers(q: UserQuery, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: qka.users(q),
     queryFn: () => api<Page<AdminUser>>(`/admin/users${queryString(q)}`),
     placeholderData: keepPreviousData,
@@ -109,20 +111,6 @@ export function useEraseRequests() {
   return useQuery({ queryKey: ['admin', 'erase-requests'], queryFn: () => api<EraseRequest[]>('/admin/users/erase-requests') })
 }
 
-export interface NewUser {
-  phone: string
-  firstName: string
-  lastName: string
-}
-
-export function useAddUser() {
-  const qc = useQueryClient()
-  return useMutation<UserCard, ApiError, NewUser>({
-    mutationFn: (body) => api<UserCard>('/admin/users', json('POST', body)),
-    onSuccess: (card) => cardChanged(qc, card),
-  })
-}
-
 export function useHouses(includeArchived = false) {
   return useQuery({
     queryKey: qka.houses(includeArchived),
@@ -135,23 +123,6 @@ export function useUserCard(id: number) {
 }
 
 export type UserPatch = Partial<Pick<User, 'firstName' | 'lastName' | 'phone' | 'locale'>> & { isMcp?: boolean }
-
-/** The community's roles, the Administrator first. */
-export function useRoles(enabled = true) {
-  return useQuery({ queryKey: ['admin', 'roles'], queryFn: () => api<Role[]>('/admin/roles'), enabled, staleTime: 60_000 })
-}
-
-/** Gives the person a role (POST) or takes it away (DELETE); answers with their card. */
-export function useSetRole(userId: number) {
-  const qc = useQueryClient()
-  return useMutation<UserCard, ApiError, { roleId: number; on: boolean }>({
-    mutationFn: ({ roleId, on }) =>
-      on
-        ? api<UserCard>(`/admin/users/${userId}/roles`, json('POST', { roleId }))
-        : api<UserCard>(`/admin/users/${userId}/roles/${roleId}`, json('DELETE')),
-    onSuccess: (card) => cardChanged(qc, card),
-  })
-}
 
 export function usePatchUser(id: number) {
   const qc = useQueryClient()

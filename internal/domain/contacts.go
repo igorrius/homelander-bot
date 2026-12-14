@@ -102,3 +102,23 @@ func (r QResults) ForViewer(viewer User) QResults {
 	r.Rows, r.Summary = rows, sum
 	return r
 }
+
+// phoneInText is a phone written in free text: "+" and 9 to 15 digits, maybe grouped by spaces, "-", "(" and ")".
+var phoneInText = regexp.MustCompile(`\+[0-9](?:[ ()-]*[0-9]){8,14}`)
+
+// MaskPhonesInText masks every phone written in text (a module's message, a note) for viewer, as MaskPhone does;
+// unchanged for a viewer with people.contacts. A nil viewer is a chat or topic: phones are always masked there.
+func MaskPhonesInText(viewer *User, text string) string {
+	if viewer != nil && viewer.Can(PermPeopleContacts) {
+		return text
+	}
+	return phoneInText.ReplaceAllStringFunc(text, func(m string) string {
+		digits := strings.Map(func(r rune) rune {
+			if r >= '0' && r <= '9' {
+				return r
+			}
+			return -1
+		}, m)
+		return MaskPhone("+" + digits)
+	})
+}

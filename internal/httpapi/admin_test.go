@@ -91,26 +91,15 @@ func TestApproveFlow(t *testing.T) {
 	}
 }
 
-func TestAddUserAndCard(t *testing.T) {
+func TestUserCard(t *testing.T) {
 	e, tok := adminEnv(t)
-	r := e.do("POST", "/api/v1/admin/users", map[string]any{"phone": "0500000005", "firstName": "Ада", "lastName": "Лав"}, tok, "")
-	if r.Code != 201 {
-		t.Fatalf("add = %d %s", r.Code, r.Body)
-	}
-	card := r.json()
-	u := card["user"].(map[string]any)
-	// The old role switch is accepted and not read: roles are given through the role endpoints.
-	if u["phone"] != "+380500000005" || u["status"] != "awaiting_activation" || len(u["roles"].([]any)) != 0 {
-		t.Errorf("user = %v", u)
-	}
-	id := strconv.Itoa(int(u["id"].(float64)))
-	got := e.do("GET", "/api/v1/admin/users/"+id, nil, tok, "").json()
+	other := e.mkUser("+380500000005", func(u *domain.User) { u.FirstName, u.LastName, u.Status = "Ада", "Лав", domain.StatusAwaitingActivation })
+	got := e.do("GET", "/api/v1/admin/users/"+strconv.FormatInt(other.ID, 10), nil, tok, "").json()
 	if _, ok := got["channels"].([]any); !ok {
 		t.Errorf("channels = %#v", got["channels"])
 	}
-	audit := got["audit"].([]any)
-	if len(audit) != 1 || audit[0].(map[string]any)["action"] != "user.created" {
-		t.Errorf("audit = %v", audit)
+	if u := got["user"].(map[string]any); u["phone"] != "+380500000005" || u["status"] != "awaiting_activation" || len(u["roles"].([]any)) != 0 {
+		t.Errorf("user = %v", u)
 	}
 	if r := e.do("GET", "/api/v1/admin/users/9999", nil, tok, ""); r.Code != 404 {
 		t.Errorf("missing user = %d", r.Code)
@@ -131,9 +120,6 @@ func TestPatchUserRefusesOldRoleFlags(t *testing.T) {
 	u := e.do("GET", path, nil, tok, "").json()["user"].(map[string]any)
 	if len(u["roles"].([]any)) != 0 || u["resident"] != false || u["firstName"] == "Нове" {
 		t.Errorf("user changed: %v", u)
-	}
-	if r := e.do("POST", "/api/v1/admin/users", map[string]any{"phone": "0500000007", "firstName": "А", "lastName": "Б", "isAdmin": true}, tok, ""); r.Code != 422 {
-		t.Errorf("add with isAdmin = %d %s", r.Code, r.Body)
 	}
 }
 

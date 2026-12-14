@@ -30,12 +30,9 @@ func TestModuleActionsBot(t *testing.T) {
 	gate, err := ls.Create(ctx, "Barrier users", "", a)
 	e.must(err)
 
-	if bot.InMenu(ctx) {
-		t.Error("in the menu with no module offering actions")
-	}
 	install(t, rt, gateManifest(), gateSource)
-	if !bot.InMenu(ctx) || menuChanged.Load() != 1 {
-		t.Errorf("after install: in menu %v, refreshed %d", bot.InMenu(ctx), menuChanged.Load())
+	if menuChanged.Load() != 1 {
+		t.Errorf("after install: refreshed %d", menuChanged.Load())
 	}
 	if _, err := rt.SaveSettings(ctx, "gates", raw(`{"users":[`+itoa(gate.ID)+`]}`), a); err != nil {
 		t.Fatal(err)
@@ -59,8 +56,16 @@ func TestModuleActionsBot(t *testing.T) {
 		t.Fatalf("no access: %v %v %+v", taken, err, msgr.sends)
 	}
 
+	// /services is in the menu of the people who have an action to use.
+	if bot.InMenuFor(ctx, alice) {
+		t.Error("/services in the menu of someone without access")
+	}
+
 	// With access: the module (its state once it keeps one) and a button per action, two in a row, and Refresh.
 	e.must(ls.SetLabels(ctx, userT(alice), []int64{gate.ID}, a))
+	if !bot.InMenuFor(ctx, alice) {
+		t.Error("/services not in the menu of someone with access")
+	}
 	if taken, err := bot.OnCommand(ctx, "telegram", "772", "772"); !taken || err != nil {
 		t.Fatal(err)
 	}

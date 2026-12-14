@@ -294,8 +294,9 @@ func (s *PropertyService) OwnerCard(ctx context.Context, id int64) (Owner, []Own
 var phoneLike = regexp.MustCompile(`\+?[0-9][0-9 ()\-]{7,}[0-9]`)
 
 // Suggestions are users who may be this owner (at most 5): those with a phone written in the owner's notes
-// first, then those whose name has the owner's name words. An admin links one by hand (design call 8).
-func (s *PropertyService) Suggestions(ctx context.Context, ownerID int64) ([]User, error) {
+// first, then those whose name has the owner's name words. An admin links one by hand (design call 8). The phones
+// count only for a viewer with people.contacts (spec §5.4): to anyone else a match would tell whose number it is.
+func (s *PropertyService) Suggestions(ctx context.Context, ownerID int64, viewer User) ([]User, error) {
 	if err := s.require(ctx); err != nil {
 		return nil, err
 	}
@@ -313,7 +314,12 @@ func (s *PropertyService) Suggestions(ctx context.Context, ownerID int64) ([]Use
 			}
 		}
 	}
-	for _, raw := range phoneLike.FindAllString(o.Notes, 3) {
+	contacts := viewer.Can(PermPeopleContacts)
+	var phones []string
+	if contacts {
+		phones = phoneLike.FindAllString(o.Notes, 3)
+	}
+	for _, raw := range phones {
 		digits := strings.Map(func(r rune) rune {
 			if r >= '0' && r <= '9' {
 				return r
@@ -340,7 +346,7 @@ func (s *PropertyService) Suggestions(ctx context.Context, ownerID int64) ([]Use
 		queries = words
 	}
 	for _, q := range queries {
-		us, _, err := s.R.Users.List(ctx, UserFilter{Query: q, Limit: 5})
+		us, _, err := s.R.Users.List(ctx, UserFilter{Query: q, NoContacts: !contacts, Limit: 5})
 		if err != nil {
 			return nil, err
 		}

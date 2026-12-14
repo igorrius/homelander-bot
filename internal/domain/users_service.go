@@ -83,6 +83,10 @@ type Repos struct {
 	Fields FieldRepo
 	// JoinRequests are the pending requests to join accepted chats (#389); nil: none are kept.
 	JoinRequests JoinRequestRepo
+	// Invitations are the invitations administrators make for people who aren't residents (roles and access §6).
+	Invitations InvitationRepo
+	// Menus is the queue of per-person bot menus to set or delete (roles and access §7); nil: none are kept.
+	Menus MenuQueueRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.
@@ -161,15 +165,6 @@ const (
 	MaxRejectReasonLen    = 500
 )
 
-// NewUser is what an admin enters to add a user directly.
-type NewUser struct {
-	Phone     string
-	FirstName string
-	LastName  string
-	// RoleIDs are the roles the person gets, under the rules of RoleService.Assign.
-	RoleIDs []int64
-}
-
 // UserPatch changes the fields that are set. Roles are not fields: RoleService gives and takes them.
 type UserPatch struct {
 	FirstName *string
@@ -222,11 +217,17 @@ type UserService struct {
 // userActivated tells the modules, once the transaction is done, that user id became an active user the bot can
 // reach. Call it after the person's status and residencies are stored: the payload is read from the store.
 func (s *UserService) userActivated(ctx context.Context, id int64) error {
+	if err := queueMenus(ctx, s.R, id); err != nil {
+		return err
+	}
 	return s.coreEvent(ctx, UserActivatedTopic, id)
 }
 
 // premisesChanged tells the modules, once the transaction is done, that an admin changed the premises of user id.
 func (s *UserService) premisesChanged(ctx context.Context, id int64) error {
+	if err := queueMenus(ctx, s.R, id); err != nil { // a resident's commands come and go with their premises
+		return err
+	}
 	return s.coreEvent(ctx, UserPremisesChangedTopic, id)
 }
 
@@ -276,16 +277,27 @@ func (s *UserService) checkResidency(ctx context.Context, v validation, premiseI
 
 // checkResidencyAt is checkResidency reporting under the given field names.
 func (s *UserService) checkResidencyAt(ctx context.Context, v validation, premiseField, statusField string, premiseID, statusID int64, registering bool) error {
-	p, err := s.R.Premises.Get(ctx, premiseID)
+	if registering {
+		p, err := s.R.Premises.Get(ctx, premiseID)
+		if err == nil && !slices.Contains(RegistrationTypes, p.Type) {
+			v.add(premiseField, "invalid")
+		}
+	}
+	return checkResidencyRules(ctx, s.R, v, premiseField, statusField, premiseID, statusID)
+}
+
+// checkResidencyRules checks the premise and status of a residency an admin gives (a residency change, an
+// invitation): the premise exists and its house is not archived, the status exists and is not archived. Problems
+// are reported under the given field names.
+func checkResidencyRules(ctx context.Context, r Repos, v validation, premiseField, statusField string, premiseID, statusID int64) error {
+	p, err := r.Premises.Get(ctx, premiseID)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		v.add(premiseField, "invalid")
 	case err != nil:
 		return err
-	case registering && !slices.Contains(RegistrationTypes, p.Type):
-		v.add(premiseField, "invalid")
 	case p.HouseID != 0:
-		h, err := s.R.Houses.Get(ctx, p.HouseID)
+		h, err := r.Houses.Get(ctx, p.HouseID)
 		if err != nil {
 			return err
 		}
@@ -293,7 +305,7 @@ func (s *UserService) checkResidencyAt(ctx context.Context, v validation, premis
 			v.add(premiseField, "invalid")
 		}
 	}
-	st, err := s.R.Statuses.Get(ctx, statusID)
+	st, err := r.Statuses.Get(ctx, statusID)
 	switch {
 	case errors.Is(err, ErrNotFound) || (err == nil && st.Archived):
 		v.add(statusField, "invalid")
@@ -676,6 +688,9 @@ func (s *UserService) review(ctx context.Context, id int64, actor Actor, approve
 	if utf8.RuneCountInString(reason) > MaxRejectReasonLen {
 		return &ValidationError{Fields: map[string]string{"reason": "too_long"}}
 	}
+	if actor.UserID != nil && *actor.UserID == id { // nobody decides their own application
+		return ErrForbidden
+	}
 	var details map[string]any
 	if reason != "" {
 		details = map[string]any{"reason": reason}
@@ -753,7 +768,7 @@ func (s *UserService) hasAnyChannel(ctx context.Context, userID int64) (bool, er
 	return len(chans) > 0, err
 }
 
-// Approve moves an application to awaiting activation.
+// Approve moves an application to awaiting activation. Nobody approves or rejects their own (ErrForbidden).
 func (s *UserService) Approve(ctx context.Context, id int64, actor Actor) error {
 	return s.review(ctx, id, actor, true, "")
 }
@@ -762,65 +777,6 @@ func (s *UserService) Approve(ctx context.Context, id int64, actor Actor) error 
 // MaxRejectReasonLen characters) goes to the person in the bot and to the audit entry.
 func (s *UserService) Reject(ctx context.Context, id int64, reason string, actor Actor) error {
 	return s.review(ctx, id, actor, false, reason)
-}
-
-// AddUser creates a user directly (admins and other non-residents), with the roles n names: each under the rules of
-// RoleService.Assign, and a refused one adds nobody.
-func (s *UserService) AddUser(ctx context.Context, n NewUser, actor Actor) (User, error) {
-	v := validation{}
-	phone, err := NormalizePhone(n.Phone, s.Region)
-	if err != nil {
-		v.add("phone", "invalid")
-	}
-	u := User{Phone: phone, FirstName: checkName(v, "firstName", n.FirstName), LastName: checkName(v, "lastName", n.LastName),
-		Status: StatusAwaitingActivation, Source: SourceAdmin}
-	if err := v.err(); err != nil {
-		return User{}, err
-	}
-	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		if _, err := s.R.Users.GetByPhone(ctx, phone); err == nil {
-			return &ValidationError{Fields: map[string]string{"phone": "taken"}}
-		} else if !errors.Is(err, ErrNotFound) {
-			return err
-		}
-		if err := s.R.Users.Create(ctx, &u); err != nil {
-			return err
-		}
-		if err := s.audit(ctx, actor, ActUserCreated, UserTarget(u.ID), nil); err != nil {
-			return err
-		}
-		if len(n.RoleIDs) == 0 {
-			return nil
-		}
-		rs := s.roleService()
-		for _, id := range n.RoleIDs {
-			role, err := s.R.Roles.Get(ctx, id)
-			if errors.Is(err, ErrNotFound) {
-				return &ValidationError{Fields: map[string]string{"roles": "invalid"}}
-			} else if err != nil {
-				return err
-			}
-			if err := rs.mayChange(ctx, actor, u, role); err != nil {
-				return err
-			}
-			if slices.ContainsFunc(u.Roles, func(r RoleRef) bool { return r.ID == role.ID }) {
-				continue
-			}
-			if err := rs.assign(ctx, u, role, actor); err != nil {
-				return err
-			}
-			u.Roles = append(u.Roles, RoleRef{ID: role.ID, Key: role.Key, Name: role.Name, System: role.System})
-		}
-		if err := SyncRoleLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
-			return err
-		}
-		u, err = s.R.Users.Get(ctx, u.ID)
-		return err
-	})
-	if err != nil {
-		return User{}, err
-	}
-	return u, nil
 }
 
 // roleService is the role service on the user service's stores, clock and alerts.
@@ -865,6 +821,38 @@ func (s *UserService) guardTarget(ctx context.Context, a Actor, target User) err
 		return err
 	}
 	return coversTarget(by, target)
+}
+
+// mayStripRoles refuses an actor without roles.assign who would close the account of a person holding a role:
+// closing it takes every role (spec §8.5), and taking roles is roles.assign's (D2). The system itself (no user) may.
+func (s *UserService) mayStripRoles(ctx context.Context, a Actor, target User) error {
+	if a.UserID == nil || len(target.Roles) == 0 {
+		return nil
+	}
+	by, err := actingUser(ctx, s.R, a)
+	if err != nil {
+		return err
+	}
+	if !by.Can(PermRolesAssign) {
+		return ErrForbidden
+	}
+	return nil
+}
+
+// notOwnResidency refuses an actor who would add, change or remove a residency of their own: a residency makes a
+// resident, so only an Administrator gives one to themselves. The system itself (no user) may.
+func (s *UserService) notOwnResidency(ctx context.Context, a Actor, userID int64) error {
+	if a.UserID == nil || *a.UserID != userID {
+		return nil
+	}
+	by, err := actingUser(ctx, s.R, a)
+	if err != nil {
+		return err
+	}
+	if !by.IsAdministrator() {
+		return ErrForbidden
+	}
+	return nil
 }
 
 // Update applies a patch. Phone changes need a user without a linked channel.
@@ -945,6 +933,11 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 		if p.FirstName != nil || p.LastName != nil || p.Phone != nil || p.Locale != nil {
 			actions = append(actions, ActUserUpdated)
 		}
+		if p.Locale != nil { // the menu speaks the person's language
+			if err := queueMenus(ctx, s.R, u.ID); err != nil {
+				return err
+			}
+		}
 		for _, a := range actions {
 			if err := s.audit(ctx, actor, a, UserTarget(u.ID), nil); err != nil {
 				return err
@@ -962,7 +955,7 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 }
 
 // Disable blocks a user, ends their sessions and takes every role they hold (audited, so nothing comes back on
-// Enable).
+// Enable); a person with a role is disabled only by a holder of roles.assign.
 func (s *UserService) Disable(ctx context.Context, id int64, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		u, err := s.R.Users.Get(ctx, id)
@@ -983,6 +976,9 @@ func (s *UserService) Disable(ctx context.Context, id int64, actor Actor) error 
 			}
 			return s.audit(ctx, actor, ActUserDisabled, UserTarget(id), nil)
 		}
+		if err := s.mayStripRoles(ctx, actor, u); err != nil {
+			return err
+		}
 		was := u
 		if err := s.closeAccount(ctx, &u, actor, ActUserDisabled); err != nil {
 			return err
@@ -994,6 +990,9 @@ func (s *UserService) Disable(ctx context.Context, id int64, actor Actor) error 
 			return err
 		}
 		if err := s.audit(ctx, actor, ActUserDisabled, UserTarget(id), nil); err != nil {
+			return err
+		}
+		if err := queueMenus(ctx, s.R, id); err != nil { // the menu goes with the account
 			return err
 		}
 		s.deactivated(ctx, was, DeactivatedDisabled)
@@ -1089,6 +1088,12 @@ func (s *UserService) UnlinkChannel(ctx context.Context, userID, channelID int64
 		} else if last && len(chans) == 1 {
 			return ErrLastAdmin
 		}
+		// Queued while the channel is there: the queue keeps the chat whose menu is deleted.
+		if chans[idx].Type == menuMessenger {
+			if err := queueMenus(ctx, s.R, userID); err != nil {
+				return err
+			}
+		}
 		if err := s.R.Channels.Delete(ctx, channelID); err != nil {
 			return err
 		}
@@ -1130,11 +1135,14 @@ func (s *UserService) saveResidency(ctx context.Context, r *Residency, create bo
 	return err
 }
 
-// AddResidency registers a user in another premise.
+// AddResidency registers a user in another premise. Only an Administrator adds one of their own.
 func (s *UserService) AddResidency(ctx context.Context, userID int64, r Residency, actor Actor) (Residency, error) {
 	r.UserID, r.CreatedAt = userID, s.Now()
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if _, err := s.R.Users.Get(ctx, userID); err != nil {
+			return err
+		}
+		if err := s.notOwnResidency(ctx, actor, userID); err != nil {
 			return err
 		}
 		if err := s.saveResidency(ctx, &r, true); err != nil {
@@ -1151,11 +1159,14 @@ func (s *UserService) AddResidency(ctx context.Context, userID int64, r Residenc
 	return r, err
 }
 
-// UpdateResidency changes a residency's premise or status.
+// UpdateResidency changes a residency's premise or status. Only an Administrator changes one of their own.
 func (s *UserService) UpdateResidency(ctx context.Context, r Residency, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		old, err := s.R.Residencies.Get(ctx, r.ID)
 		if err != nil {
+			return err
+		}
+		if err := s.notOwnResidency(ctx, actor, old.UserID); err != nil {
 			return err
 		}
 		r.UserID = old.UserID
@@ -1172,11 +1183,14 @@ func (s *UserService) UpdateResidency(ctx context.Context, r Residency, actor Ac
 	})
 }
 
-// RemoveResidency deletes a residency.
+// RemoveResidency deletes a residency. Only an Administrator removes one of their own.
 func (s *UserService) RemoveResidency(ctx context.Context, id int64, actor Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		r, err := s.R.Residencies.Get(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.notOwnResidency(ctx, actor, r.UserID); err != nil {
 			return err
 		}
 		if err := s.R.Residencies.Delete(ctx, id); err != nil {

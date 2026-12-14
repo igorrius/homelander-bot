@@ -376,37 +376,6 @@ func (e *env) onlyChannel(u domain.User) int64 {
 	return cs[0].ID
 }
 
-func TestAddUserWithRoles(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	boss := e.mkUser("+380500000390", admin)
-	e.mkRole("assigner", domain.PermRolesAssign, domain.PermPeopleManage, domain.PermFeedPublish)
-	polls, news := e.mkRole("polls", domain.PermPollsManage), e.mkRole("news", domain.PermFeedPublish)
-	adminRole := e.role(domain.RoleKeyAdmin)
-	mgr := e.mkUser("+380500000391", holding("assigner"))
-
-	for name, ids := range map[string][]int64{"wider": {news.ID, polls.ID}, "admin": {adminRole.ID}} {
-		_, err := e.users.AddUser(ctx, domain.NewUser{Phone: "+380500000392", FirstName: "A", LastName: "B", RoleIDs: ids}, actor(mgr))
-		if !errors.Is(err, domain.ErrForbidden) {
-			t.Errorf("%s: add = %v", name, err)
-		}
-		if _, err := e.r.Users.GetByPhone(ctx, "+380500000392"); !errors.Is(err, domain.ErrNotFound) {
-			t.Errorf("%s: the refused user was stored: %v", name, err)
-		}
-	}
-	u, err := e.users.AddUser(ctx, domain.NewUser{Phone: "+380500000392", FirstName: "A", LastName: "B", RoleIDs: []int64{news.ID}}, actor(mgr))
-	if err != nil || len(u.Roles) != 1 || u.Roles[0].Key != "news" || !u.Perms.Has(domain.PermFeedPublish) {
-		t.Errorf("add with a covered role = %+v %v", u, err)
-	}
-	u, err = e.users.AddUser(ctx, domain.NewUser{Phone: "+380500000393", FirstName: "A", LastName: "B", RoleIDs: []int64{adminRole.ID}}, actor(boss))
-	if err != nil || !e.holds(u.ID, domain.RoleKeyAdmin) || !u.Perms.Has(domain.PermAll) {
-		t.Errorf("administrator adds an administrator = %+v %v", u, err)
-	}
-	if e.auditCount(domain.ActRoleAssigned) != 2 {
-		t.Errorf("role.assigned audits = %d", e.auditCount(domain.ActRoleAssigned))
-	}
-}
-
 func TestDisableStripsRoles(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -717,8 +686,10 @@ func TestRoleLabelFollowsActivation(t *testing.T) {
 	a := newAuthEnv(t)
 	news := a.mkRole("news", domain.PermFeedPublish)
 	boss := a.mkUser("+380500000440", admin)
-	u, err := a.users.AddUser(ctx, domain.NewUser{Phone: "+380500000441", FirstName: "A", LastName: "B", RoleIDs: []int64{news.ID}}, actor(boss))
-	if err != nil {
+	u := a.mkUser("+380500000441", func(u *domain.User) {
+		u.Status, u.Roles = domain.StatusAwaitingActivation, []domain.RoleRef{{ID: news.ID, Key: news.Key}}
+	})
+	if err := domain.SyncRoleLabels(ctx, a.r, a.clock.Now, "en", actor(boss)); err != nil {
 		t.Fatal(err)
 	}
 	if _, users := a.roleLabel(news); len(users) != 0 {

@@ -35,3 +35,6 @@ func ParseAmountForTest(s string) (int64, bool) { return parseAmount(s, maxTarge
 
 // ParseDayForTest exposes parseTypedDay.
 func ParseDayForTest(s string, today time.Time) (string, bool) { return parseTypedDay(s, today) }
+
+// MenuBackoff exposes menuBackoff to the tests.
+var MenuBackoff = menuBackoff

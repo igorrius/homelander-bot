@@ -287,6 +287,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	messengers := domain.Messengers{}
 	chats := &domain.ChatService{R: repos, Now: now, Messengers: messengers, Log: log, LeaveGrace: leaveGrace, Modules: modules}
+	invitations := &domain.InvitationService{R: repos, Now: now, Secret: cfg.AppSecret, Region: cfg.DefaultPhoneRegion,
+		Limits: limits, Notifier: notifier, Messengers: messengers, I18n: tr, PublicURL: cfg.PublicURL.String(),
+		DefaultLocale: siteLocale, Alerts: alerts, Events: moduleRuntime.OnCoreEvent, Log: log}
 	penaltySink := &domain.PenaltySink{S: penalties, Log: log}
 	bus.Subscribe(events, "penalties", penaltySink.OnGroupEvent)
 	bot, err := telegram.NewWithLocales(tgAPI, auth, chats, telegram.EventSink{Sink: domain.GroupPublisher{Bus: events}}, tr,
@@ -354,6 +357,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleButtons(domain.ActionButtonPrefix, moduleActions, "")
 	bot.HandleCommand("services", moduleActions)
 	bot.HandleStart("home", reportCards)
+	// Invitations (roles and access §6): the link claims the invitation, the shared phone accepts it.
+	bot.HandleStart(domain.InvitationStartPrefix, invitations)
+	auth.Invitations = invitations
 	worker := domain.NewOutboxWorker(repos, now, messengers, chats, log)
 	worker.Instrument(tel.Meter("homelander/outbox"))
 	// The spacing between sends keeps a real bot under Telegram's flood limits; the offline one (the demo, tests)
@@ -376,12 +382,23 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	if err := bot.SetCommands(ctx); err != nil {
 		log.Warn("telegram command menu not set", "err", err)
 	}
-	// What /rules can answer changed: refresh the command menus (in the background).
+	// Each person's own menu (roles and access §7): the worker trickles the queue out, MenuPerSecond a second.
+	// Everyone's is queued once at start, so people get theirs after an upgrade too.
+	menuWorker := &domain.MenuWorker{R: repos, Now: now, Menus: bot, Log: log}
+	queueAllMenus := func(ctx context.Context) {
+		if _, err := repos.Menus.EnqueueAll(ctx); err != nil {
+			log.Warn("bot menus not queued", "err", err)
+		}
+	}
+	queueAllMenus(ctx)
+	// What the menus offer changed (rules, languages, modules): refresh the default and group menus, then
+	// everyone's own (in the background).
 	refreshMenu := func() {
 		go func() {
 			if err := bot.SetCommands(context.Background()); err != nil {
 				log.Warn("telegram command menu not refreshed", "err", err)
 			}
+			queueAllMenus(context.Background())
 		}()
 	}
 	pagesSvc.OnRulesChanged = refreshMenu
@@ -397,8 +414,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		refreshMenu()
 		return nil
 	}
+	// A module with commands queues everyone's menu in its own transaction; /rules also sits in the group menu.
 	modules.Changed = func(code string) {
-		if code == domain.PagesCode || code == domain.PollsCode || code == domain.ProjectsCode {
+		if code == domain.PagesCode {
 			refreshMenu()
 		}
 	}
@@ -436,7 +454,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Roles: &domain.RoleService{R: repos, Now: now, Alerts: alerts, DefaultLocale: siteLocale}, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
 		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles,
-		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites,
+		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites, Invitations: invitations,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
 		ServiceAccounts: &domain.ServiceAccountService{R: repos, Now: now, Data: data, Alerts: alerts}, Events: extEvents,
@@ -495,8 +513,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 			}
 		}()
 	}
-	go cleanup(ctx, auth, users, notifier, syncStatusLabels, log)
+	go cleanup(ctx, auth, users, invitations, notifier, syncStatusLabels, log)
 	go worker.Run(ctx)
+	go menuWorker.Run(ctx)
 	go penaltyWorker.Run(ctx)
 	go moduleRuntime.Run(ctx)
 	go siteSettings.Run(ctx, func(err error) { log.Warn("site settings not refreshed", "err", err) })
@@ -557,10 +576,12 @@ func serveMetrics(addr string, h http.Handler, log *slog.Logger, errc chan<- err
 	return srv, nil
 }
 
-// cleanup deletes expired sessions, registration and login links, and old outbox rows every hour, and syncs the
-// labels by residency status (powers of attorney start and end by date).
-func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserService, notifier *domain.Notifier,
-	syncLabels func(context.Context) error, log *slog.Logger) {
+// cleanup deletes expired sessions, registration and login links, and old outbox rows every hour, expires the
+// invitations whose lifetime is over, and syncs the labels by residency status (powers of attorney start and end
+// by date).
+func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserService,
+	invitations *domain.InvitationService, notifier *domain.Notifier, syncLabels func(context.Context) error,
+	log *slog.Logger) {
 	t := time.NewTicker(cleanupEvery)
 	defer t.Stop()
 	for {
@@ -575,6 +596,11 @@ func cleanup(ctx context.Context, auth *domain.AuthService, users *domain.UserSe
 			}
 			if _, err := users.CleanRegistrationTokens(ctx); err != nil {
 				log.Warn("registration link cleanup failed", "err", err)
+			}
+			if n, err := invitations.ExpireDue(ctx); err != nil {
+				log.Warn("invitation expiry failed", "err", err)
+			} else if n > 0 {
+				log.Info("invitations expired", "count", n)
 			}
 			if _, err := auth.CleanLoginLinks(ctx); err != nil {
 				log.Warn("login link cleanup failed", "err", err)

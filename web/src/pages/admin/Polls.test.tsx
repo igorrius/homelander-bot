@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminPoll, adminRoutes, chat, feedModule, labels, pollsModule, yard } from '../../test/fixtures'
+import { admin, adminPoll, adminRoutes, chat, feedModule, labels, pollsModule, yard } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 
 const routes = {
@@ -37,6 +37,29 @@ describe('Polls in the admin panel', () => {
     expect(await within(nav).findByRole('link', { name: uk.admin.nav.polls })).toHaveAttribute('href', '/admin/modules/polls')
     await user.click(await screen.findByRole('link', { name: 'Cameras in the yard?' }))
     await waitFor(() => expect(currentLocation()).toBe('/admin/modules/polls/7'))
+  })
+
+  const qItem = { id: 4, title: 'Parking census', audience: 'premise', state: 'open', stats: { audience: 10, submitted: 4, drafts: 0 }, createdAt: '2026-12-07T10:00:00Z', closedAt: null, endsAt: null, createdBy: null }
+  const viewer = (...permissions: string[]) => ({ ...routes, 'GET /me': { body: { ...admin, permissions, roles: [{ id: 2, key: 'r', name: 'R' }] } },
+    'GET /admin/questionnaires': { body: { items: [qItem], total: 1 } } })
+
+  it('shows a questionnaires-only viewer the entry and the advanced polls, no simple polls', async () => {
+    const { calls } = mockApi(viewer('questionnaires.manage', 'staff'))
+    renderApp('/admin/modules/questionnaires')
+    const nav = await screen.findByRole('navigation')
+    expect(await within(nav).findByRole('link', { name: uk.admin.nav.polls })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Parking census' })).toBeInTheDocument()
+    expect(currentLocation()).toBe('/admin/modules/polls')
+    expect(screen.queryByRole('link', { name: 'Cameras in the yard?' })).not.toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/polls')).toHaveLength(0)
+  })
+
+  it('shows a results-only viewer no advanced polls', async () => {
+    const { calls } = mockApi(viewer('polls.results.view', 'staff'))
+    renderApp('/admin/modules/polls')
+    expect(await screen.findByRole('link', { name: 'Cameras in the yard?' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Parking census' })).not.toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/questionnaires')).toHaveLength(0)
   })
 
   it('creates a standard For/Against poll with every status ticked', async () => {

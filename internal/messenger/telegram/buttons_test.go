@@ -38,9 +38,10 @@ func (f *fakeStart) OnStart(_ context.Context, messenger, from, chat, payload st
 }
 
 type fakeCommand struct {
-	got    []string
-	ok     bool
-	inMenu bool
+	got []string
+	ok  bool
+	// inMenu says who has the command in their menu; nil: nobody.
+	inMenu func(domain.User) bool
 }
 
 func (f *fakeCommand) OnCommand(_ context.Context, messenger, from, chat string) (bool, error) {
@@ -48,7 +49,9 @@ func (f *fakeCommand) OnCommand(_ context.Context, messenger, from, chat string)
 	return f.ok, nil
 }
 
-func (f *fakeCommand) InMenu(context.Context) bool { return f.inMenu }
+func (f *fakeCommand) InMenuFor(_ context.Context, u domain.User) bool {
+	return f.inMenu != nil && f.inMenu(u)
+}
 
 func pollCallback(data string) gotgbot.Update {
 	return gotgbot.Update{UpdateId: 9, CallbackQuery: &gotgbot.CallbackQuery{Id: "cb1", From: gotgbot.User{Id: 1000001, LanguageCode: "en"}, Data: data,
@@ -152,21 +155,23 @@ func TestCommandRouted(t *testing.T) {
 
 func TestMenuIncludesHandledCommand(t *testing.T) {
 	r := newRig(t)
-	c := &fakeCommand{inMenu: true}
+	on := true
+	c := &fakeCommand{inMenu: func(domain.User) bool { return on }}
 	r.bot.HandleCommand("polls", c)
-	if err := r.bot.SetCommands(ctx); err != nil {
+	u := domain.User{ID: 1, Status: domain.StatusActive, Locale: "uk"}
+	if err := r.bot.SetChatMenu(ctx, "42", u); err != nil {
 		t.Fatal(err)
 	}
-	cmds := r.api.commands["private/uk"]
+	cmds := r.api.commands["chat:42/"]
 	if len(cmds) != 3 || cmds[2].Command != "polls" || cmds[2].Description != r.tr.T("uk", "bot.commands.polls", nil, nil) {
 		t.Fatalf("menu = %+v", cmds)
 	}
-	c.inMenu = false
-	if err := r.bot.SetCommands(ctx); err != nil {
+	on = false
+	if err := r.bot.SetChatMenu(ctx, "42", u); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.api.commands["private/uk"]) != 2 {
-		t.Fatalf("menu with polls off = %+v", r.api.commands["private/uk"])
+	if len(r.api.commands["chat:42/"]) != 2 {
+		t.Fatalf("menu with polls off = %+v", r.api.commands["chat:42/"])
 	}
 }
 

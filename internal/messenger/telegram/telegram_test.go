@@ -3,12 +3,14 @@ package telegram
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -70,6 +72,7 @@ type fakeAPI struct {
 	mediaEdits     []mediaEdit
 	tags           []tagCall
 	tagErr         error
+	menuErr        error // fails SetMyCommands and DeleteMyCommands
 }
 
 type tagCall struct {
@@ -149,13 +152,15 @@ func (f *fakeAPI) GetChatMember(chatID, userID int64, _ *gotgbot.GetChatMemberOp
 }
 
 func scopeName(s gotgbot.BotCommandScope) string {
-	switch s.(type) {
+	switch s := s.(type) {
 	case gotgbot.BotCommandScopeAllPrivateChats:
 		return "private"
 	case gotgbot.BotCommandScopeAllGroupChats:
 		return "groups"
 	case nil, gotgbot.BotCommandScopeDefault:
 		return "default"
+	case gotgbot.BotCommandScopeChat:
+		return "chat:" + strconv.FormatInt(s.ChatId, 10)
 	}
 	return "other"
 }
@@ -166,6 +171,9 @@ func (f *fakeAPI) SetMyCommands(c []gotgbot.BotCommand, o *gotgbot.SetMyCommands
 	if f.commands == nil {
 		f.commands = map[string][]gotgbot.BotCommand{}
 	}
+	if f.menuErr != nil {
+		return false, f.menuErr
+	}
 	f.commands[scopeName(o.Scope)+"/"+o.LanguageCode] = c
 	return true, nil
 }
@@ -173,6 +181,9 @@ func (f *fakeAPI) SetMyCommands(c []gotgbot.BotCommand, o *gotgbot.SetMyCommands
 func (f *fakeAPI) DeleteMyCommands(o *gotgbot.DeleteMyCommandsOpts) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.menuErr != nil {
+		return false, f.menuErr
+	}
 	f.deleted2 = append(f.deleted2, scopeName(o.Scope)+"/"+o.LanguageCode)
 	return true, nil
 }
@@ -582,8 +593,7 @@ func TestSetCommands(t *testing.T) {
 	}
 	for key, lang := range map[string]string{"private/": "uk", "private/uk": "uk", "private/en": "en"} {
 		cmds := r.api.commands[key]
-		if len(cmds) != 2 || cmds[0].Command != "start" || cmds[0].Description != r.tr.T(lang, "bot.commands.start", nil, nil) ||
-			cmds[1].Command != "cabinet" || cmds[1].Description != r.tr.T(lang, "bot.commands.cabinet", nil, nil) {
+		if len(cmds) != 1 || cmds[0].Command != "start" || cmds[0].Description != r.tr.T(lang, "bot.commands.start", nil, nil) {
 			t.Errorf("%s = %+v", key, cmds)
 		}
 	}
@@ -596,6 +606,74 @@ func TestSetCommands(t *testing.T) {
 		if !found {
 			t.Errorf("%s not deleted (deleted %v)", want, r.api.deleted2)
 		}
+	}
+}
+
+// TestDefaultMenuIsStartOnly (roles spec §7): a stranger's menu is /start, whatever the commands and the rules page;
+// people get theirs per chat.
+func TestDefaultMenuIsStartOnly(t *testing.T) {
+	r, _, _ := rulesRig(t)
+	r.bot.HandleCommand("polls", &fakeCommand{inMenu: func(domain.User) bool { return true }})
+	if err := r.bot.SetCommands(ctx); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for key, cmds := range r.api.commands {
+		if !strings.HasPrefix(key, "private/") {
+			continue
+		}
+		n++
+		if len(cmds) != 1 || cmds[0].Command != "start" {
+			t.Errorf("%s = %+v", key, cmds)
+		}
+	}
+	if n != 1+len(r.tr.Enabled()) {
+		t.Errorf("%d private menus set: %v", n, r.api.commands)
+	}
+	if g := r.api.commands["groups/"]; len(g) != 1 || g[0].Command != "rules" {
+		t.Errorf("group menu = %+v", g)
+	}
+}
+
+// TestChatMenuForPerson: a person's own menu, in their language, from the same checks as the commands.
+func TestChatMenuForPerson(t *testing.T) {
+	r := newRig(t)
+	r.bot.HandleCommand("polls", &fakeCommand{inMenu: domain.User.Resident})
+	r.bot.HandleCommand("metrics", &fakeCommand{inMenu: func(u domain.User) bool { return u.Can(domain.PermAuditView) }})
+	names := func(cmds []gotgbot.BotCommand) string {
+		var out []string
+		for _, c := range cmds {
+			out = append(out, c.Command)
+		}
+		return strings.Join(out, ",")
+	}
+	resident := domain.User{ID: 7, Status: domain.StatusActive, HasResidency: true, Locale: "en"}
+	if err := r.bot.SetChatMenu(ctx, "42", resident); err != nil {
+		t.Fatal(err)
+	}
+	cmds := r.api.commands["chat:42/"]
+	if names(cmds) != "start,cabinet,polls" || cmds[2].Description != r.tr.T("en", "bot.commands.polls", nil, nil) ||
+		cmds[0].Description != r.tr.T("en", "bot.commands.start", nil, nil) {
+		t.Fatalf("resident's menu = %+v (all %v)", cmds, r.api.commands)
+	}
+	auditor := resident
+	auditor.Roles, auditor.Perms = []domain.RoleRef{{Key: "a"}}, domain.EffectivePerms([]domain.Permission{domain.PermAuditView})
+	if err := r.bot.SetChatMenu(ctx, "43", auditor); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(r.api.commands["chat:43/"]); got != "start,cabinet,polls,metrics" {
+		t.Errorf("auditor's menu = %s", got)
+	}
+	if err := r.bot.DeleteChatMenu(ctx, "42"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(r.api.deleted2, "chat:42/") {
+		t.Errorf("deleted %v", r.api.deleted2)
+	}
+	if err := r.bot.SetChatMenu(ctx, "x", resident); err == nil {
+		t.Error("a bad chat id taken")
+	} else if se := (*domain.SendError)(nil); !errors.As(err, &se) || se.Kind != domain.SendPermanent {
+		t.Errorf("bad chat id: %v", err)
 	}
 }
 
@@ -687,5 +765,84 @@ func TestStartSaysTheNoticeUnderThePrompt(t *testing.T) {
 	want := r.tr.T("en", "bot.start.prompt", nil, nil) + "\n\nnotice en"
 	if got := r.api.messages()[0].text; got != want {
 		t.Fatalf("start = %q, want %q", got, want)
+	}
+}
+
+// An open invitation link (the handler did not answer it) asks for the phone as /start does.
+func TestStartInvitationAsksContact(t *testing.T) {
+	r := newRig(t)
+	s := &fakeStart{ok: false}
+	r.bot.HandleStart(domain.InvitationStartPrefix, s)
+	r.bot.HandleUpdate(ctx, textUpdate(1, 42, "en", "/start inv_AAAAAAAAAAAAAAAAAAAAAA"))
+	if len(s.got) != 1 || s.got[0] != "telegram 42 42 inv_AAAAAAAAAAAAAAAAAAAAAA" {
+		t.Fatalf("start got %v", s.got)
+	}
+	msgs := r.api.messages()
+	if len(msgs) != 1 || msgs[0].text != r.tr.T("en", "bot.start.prompt", nil, nil) {
+		t.Fatalf("messages = %+v", msgs)
+	}
+	if kb, ok := msgs[0].opts.ReplyMarkup.(gotgbot.ReplyKeyboardMarkup); !ok || !kb.Keyboard[0][0].RequestContact {
+		t.Errorf("keyboard = %#v", msgs[0].opts.ReplyMarkup)
+	}
+}
+
+// A refused invitation gets the neutral answer, never the registration form.
+func TestContactInvitationRefused(t *testing.T) {
+	r := newRig(t)
+	r.act.result = domain.InvitationRefused
+	r.bot.HandleUpdate(ctx, contactUpdate(42, 42, "+380500000001"))
+	msgs := r.api.messages()
+	if len(msgs) != 1 || msgs[0].text != r.tr.T("uk", "bot.invitation.invalid", nil, nil) {
+		t.Fatalf("messages = %+v", msgs)
+	}
+	if _, ok := msgs[0].opts.ReplyMarkup.(gotgbot.ReplyKeyboardRemove); !ok {
+		t.Errorf("keyboard not removed: %#v", msgs[0].opts.ReplyMarkup)
+	}
+	if len(r.act.cabinetCalls) != 0 {
+		t.Errorf("a refused invitation got a cabinet link: %v", r.act.cabinetCalls)
+	}
+}
+
+// An active account that accepted an invitation is told so, with a one-time link to the cabinet.
+func TestContactInvitationAccepted(t *testing.T) {
+	r := newRig(t)
+	r.act.result = domain.InvitationAccepted
+	r.act.user = domain.User{FirstName: "Olena", Locale: "en"}
+	r.act.cabinetURL = "https://example.com/login/link?t=abc"
+	r.bot.HandleUpdate(ctx, contactUpdate(42, 42, "+380500000001"))
+	msgs := r.api.messages()
+	if len(msgs) != 1 || msgs[0].text != r.tr.T("en", "bot.invitation.accepted", map[string]any{"Name": "Olena"}, nil) {
+		t.Fatalf("messages = %+v", msgs)
+	}
+	kb, ok := msgs[0].opts.ReplyMarkup.(gotgbot.InlineKeyboardMarkup)
+	if !ok || kb.InlineKeyboard[0][0].Url != r.act.cabinetURL || kb.InlineKeyboard[0][0].Text != r.tr.T("en", "bot.cabinet.button", nil, nil) {
+		t.Errorf("markup = %#v", msgs[0].opts.ReplyMarkup)
+	}
+}
+
+// TestChatMenuErrors: setting or deleting a menu is idempotent, so a timeout is retried at the worker's own pace
+// (no RetryAfter, which would pause every menu); only a real 429 keeps its wait.
+func TestChatMenuErrors(t *testing.T) {
+	r := newRig(t)
+	u := domain.User{ID: 7, Status: domain.StatusActive, HasResidency: true, Locale: "en"}
+	calls := map[string]func() error{
+		"set":    func() error { return r.bot.SetChatMenu(ctx, "42", u) },
+		"delete": func() error { return r.bot.DeleteChatMenu(ctx, "42") },
+	}
+	for name, call := range calls {
+		r.api.menuErr = fmt.Errorf("post: %w", context.DeadlineExceeded)
+		var se *domain.SendError
+		if err := call(); !errors.As(err, &se) || se.Kind != domain.SendRetry || se.RetryAfter != 0 {
+			t.Errorf("%s, timeout: %v", name, err)
+		}
+		r.api.menuErr = &gotgbot.TelegramError{Method: "setMyCommands", Code: 429, Description: "Too Many Requests",
+			ResponseParams: &gotgbot.ResponseParameters{RetryAfter: 7}}
+		if err := call(); !errors.As(err, &se) || se.Kind != domain.SendRetry || se.RetryAfter != 7*time.Second {
+			t.Errorf("%s, 429: %v", name, err)
+		}
+		r.api.menuErr = &gotgbot.TelegramError{Method: "setMyCommands", Code: 502, Description: "Bad Gateway"}
+		if err := call(); !errors.As(err, &se) || se.Kind != domain.SendRetry || se.RetryAfter != 0 {
+			t.Errorf("%s, 502: %v", name, err)
+		}
 	}
 }

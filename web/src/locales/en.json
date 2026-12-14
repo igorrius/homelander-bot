@@ -93,7 +93,31 @@
         "title": "Not part of your role",
         "text": "Your roles don't open this section. Ask an administrator if you need it."
       },
-      "lockedForStaff": "This person's roles give rights you don't have, so only someone who holds them can change this account."
+      "lockedForStaff": "This person's roles give rights you don't have, so only someone who holds them can change this account.",
+      "title": "Roles",
+      "description": "A role is a set of permissions. Give roles to the people who help run the community.",
+      "add": "New role",
+      "name": "Name",
+      "descriptionField": "Description",
+      "holders": "People with the role",
+      "tabs": {
+        "permissions": "Permissions",
+        "holders": "People with the role"
+      },
+      "groups": {
+        "people": "People",
+        "communication": "Communication",
+        "work": "Community work",
+        "system": "System"
+      },
+      "risky": "Sensitive permissions",
+      "riskyWarning": "These open personal data, other people's rights or the whole system. Give them only to people you trust: adding one to a role alerts every administrator.",
+      "label": "Label",
+      "labelHint": "The system keeps this label on everyone who holds the role, so messages and notices can reach them.",
+      "deleteConfirm": "Delete the role “{{name}}”? People with the role: {{count}}. They lose it at once.",
+      "system": "Holds every permission, now and later. This role can't be changed or deleted.",
+      "locked": "This role gives rights you don't have, so only someone who holds them can change it.",
+      "noHolders": "Nobody holds this role yet."
     },
     "title": "Admin panel",
     "menu": "Menu",
@@ -123,7 +147,8 @@
       "privacy": "Personal data",
       "proposals": "Agents' proposals",
       "languages": "Languages",
-      "vehicles": "Vehicles"
+      "vehicles": "Vehicles",
+      "roles": "Roles"
     },
     "applications": {
       "title": "Applications",
@@ -164,7 +189,7 @@
       "phone": "Phone",
       "apartments": "Premises",
       "title": "Users",
-      "add": "Add user",
+      "invite": "Invite a person",
       "search": "Search",
       "searchHint": "Name, phone or apartment",
       "clearSearch": "Clear search",
@@ -177,13 +202,13 @@
       "linked": "Telegram linked",
       "empty": "No users found.",
       "tabs": {
-        "all": "All"
+        "all": "All",
+        "invitations": "Invitations"
       }
     },
     "user": {
       "resident": "Resident",
       "administrator": "Administrator",
-      "administratorHint": "Everything, including roles, modules, AI agents, service accounts, the site and backups.",
       "details": "Details",
       "saveDetails": "Save details",
       "locale": "Language of bot messages",
@@ -334,7 +359,11 @@
         "movedOutAt": "Moved out {{at}}. They may apply again in the bot; an admin approves it. To stop them coming back, press \"Disable\".",
         "returning": "Coming back: moved out {{at}}. Once approved, the account works again with the premises from the application; the history stays."
       },
-      "rejectedAt": "Application rejected on {{at}}"
+      "rejectedAt": "Application rejected on {{at}}",
+      "addRole": "Add role",
+      "addRoleHint": "Choose a role",
+      "removeRole": "Take the role {{role}}",
+      "removeRoleConfirm": "Take the role “{{role}}” from {{name}}? They will be logged out at once."
     },
     "audit": {
       "empty": "No entries.",
@@ -513,6 +542,34 @@
         "pinHint": "Silently, without a notification. Needs the bot to be allowed to pin.",
         "confirm": "Send",
         "sent": "Sent to chats: {{count}}."
+      },
+      "person": "Invite a person",
+      "intro": "Staff get roles, residents get premises: choose at least one. The person accepts the invitation in the bot by sharing their phone number.",
+      "roles": "Roles",
+      "rolesHint": "Only the roles your own rights cover are offered.",
+      "phoneHint": "Optional. When given, only this number can accept the invitation.",
+      "phoneRequired": "Required: a chosen role gives sensitive rights. Only this number can accept the invitation.",
+      "premises": "Premises",
+      "days": "Valid for, days",
+      "daysHint": "From 1 to 30 days.",
+      "accessRequired": "Choose at least one role or premise.",
+      "create": "Create invitation",
+      "created": "The invitation is ready. Send the person the link or let them scan the QR code: the link is shown only now.",
+      "readyText": "Hello, {{name}}! You are invited to join our community. Open this link in Telegram and share your phone number with the bot: {{link}}",
+      "readyTextLabel": "Ready text",
+      "copyText": "Copy text",
+      "activateHint": "For a person who doesn't use Telegram: the account is made now, with the invitation's premises.",
+      "empty": "No invitations yet.",
+      "expires": "Valid until",
+      "createdBy": "Invited by",
+      "acceptedBy": "Account",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke the invitation of {{name}}? Its link stops working.",
+      "status": {
+        "open": "Open",
+        "accepted": "Accepted",
+        "revoked": "Revoked",
+        "expired": "Expired"
       }
     },
     "overview": {
@@ -2813,6 +2870,174 @@
         "user_rejected": "This person's registration was rejected.",
         "user_disabled": "This person's account is disabled."
       }
+    },
+    "perm": {
+      "people": {
+        "view": {
+          "name": "See people",
+          "description": "The people list and cards: name, premises and roles."
+        },
+        "contacts": {
+          "name": "See contact details",
+          "description": "Phones and messenger contacts, everywhere they appear."
+        },
+        "manage": {
+          "name": "Manage people",
+          "description": "Invite, change and disable a person, and manage their residencies."
+        },
+        "erase": {
+          "name": "Erase personal data",
+          "description": "Erase a person's data."
+        }
+      },
+      "applications": {
+        "review": {
+          "name": "Review applications",
+          "description": "Registration applications and group join requests."
+        }
+      },
+      "property": {
+        "manage": {
+          "name": "Manage property records",
+          "description": "Ownership, powers of attorney, documents and checks."
+        }
+      },
+      "roles": {
+        "assign": {
+          "name": "Give and take roles",
+          "description": "Give people roles and take them away, within the rules against escalation."
+        },
+        "manage": {
+          "name": "Manage roles",
+          "description": "Create and change roles."
+        }
+      },
+      "feed": {
+        "publish": {
+          "name": "Publish news",
+          "description": "News posts, with photos, to chosen chats and topics."
+        }
+      },
+      "polls": {
+        "manage": {
+          "name": "Manage polls",
+          "description": "Create and close polls."
+        },
+        "results": {
+          "view": {
+            "name": "See poll results",
+            "description": "Poll results and turnout."
+          }
+        }
+      },
+      "questionnaires": {
+        "manage": {
+          "name": "Manage questionnaires",
+          "description": "Questionnaires and their answers."
+        }
+      },
+      "chats": {
+        "manage": {
+          "name": "Manage chats",
+          "description": "Chats, topics and chat labels."
+        }
+      },
+      "pages": {
+        "manage": {
+          "name": "Manage pages",
+          "description": "Simple pages, such as house rules."
+        }
+      },
+      "invite": {
+        "send": {
+          "name": "Send invitations to chats",
+          "description": "The post that invites residents to join, sent to chats."
+        }
+      },
+      "penalties": {
+        "manage": {
+          "name": "Manage penalties",
+          "description": "Penalties and appeals."
+        }
+      },
+      "projects": {
+        "manage": {
+          "name": "Manage projects",
+          "description": "Projects and collections."
+        }
+      },
+      "vehicles": {
+        "manage": {
+          "name": "Manage vehicles",
+          "description": "Vehicles and calls to their owners."
+        }
+      },
+      "reports": {
+        "view": {
+          "name": "See community reports",
+          "description": "Community reports."
+        }
+      },
+      "stock": {
+        "manage": {
+          "name": "Manage the housing stock",
+          "description": "Houses, entrances and premises."
+        }
+      },
+      "labels": {
+        "manage": {
+          "name": "Manage labels",
+          "description": "Labels, residency statuses and custom fields."
+        }
+      },
+      "site": {
+        "manage": {
+          "name": "Manage the site",
+          "description": "The site, its menu, languages and texts."
+        }
+      },
+      "modules": {
+        "manage": {
+          "name": "Manage modules",
+          "description": "Modules, proposals and module settings."
+        }
+      },
+      "data": {
+        "manage": {
+          "name": "Manage the data space",
+          "description": "The data space."
+        }
+      },
+      "notifications": {
+        "manage": {
+          "name": "Manage system notices",
+          "description": "Who gets system notices."
+        }
+      },
+      "privacy": {
+        "manage": {
+          "name": "Manage privacy",
+          "description": "Consents, erasure requests and bulk exports of personal data."
+        }
+      },
+      "backups": {
+        "manage": {
+          "name": "Manage backups",
+          "description": "Backups."
+        }
+      },
+      "audit": {
+        "view": {
+          "name": "See the audit log",
+          "description": "The audit log, metrics and system health."
+        }
+      },
+      "integrations": {
+        "manage": {
+          "name": "Manage integrations",
+          "description": "Agents and service accounts."
+        }
+      }
     }
   },
   "appError": {
@@ -2984,7 +3209,16 @@
     "action": {
       "role": {
         "assigned": "Role given",
-        "unassigned": "Role taken away"
+        "unassigned": "Role taken away",
+        "created": "Role created",
+        "updated": "Role changed",
+        "deleted": "Role deleted"
+      },
+      "invitation": {
+        "created": "Invitation created",
+        "accepted": "Invitation accepted",
+        "revoked": "Invitation revoked",
+        "expired": "Invitation expired"
       },
       "user": {
         "applied": "Applied",

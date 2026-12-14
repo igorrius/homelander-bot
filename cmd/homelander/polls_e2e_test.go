@@ -95,17 +95,16 @@ func TestPollEndToEnd(t *testing.T) {
 	_ = json.Unmarshal(do(t, "GET", base+"/api/v1/admin/statuses", "", cookie, 200), &statuses)
 	owner := statuses[0].ID
 
-	// Two owners of flat 5, activated in the bot.
+	// Two owners of flat 5, invited and activated without Telegram, then linked in the bot.
 	people := []gotgbot.User{{Id: 1001, FirstName: "Olena", LanguageCode: "en"}, {Id: 1002, FirstName: "Taras", LanguageCode: "en"}}
 	for i, p := range people {
 		phone := fmt.Sprintf("+38050000010%d", i+1)
-		var card struct {
-			User struct{ ID int64 } `json:"user"`
+		var created struct {
+			Invitation struct{ ID int64 } `json:"invitation"`
 		}
-		_ = json.Unmarshal(do(t, "POST", base+"/api/v1/admin/users", fmt.Sprintf(`{"phone":%q,"firstName":%q,"lastName":"K"}`,
-			phone, p.FirstName), cookie, 201), &card)
-		do(t, "POST", fmt.Sprintf("%s/api/v1/admin/users/%d/residencies", base, card.User.ID),
-			fmt.Sprintf(`{"premiseId":%d,"statusId":%d}`, flat5, owner), cookie, 201)
+		_ = json.Unmarshal(do(t, "POST", base+"/api/v1/admin/invitations", fmt.Sprintf(`{"phone":%q,"firstName":%q,"lastName":"K","premises":[{"premiseId":%d,"statusId":%d}]}`,
+			phone, p.FirstName, flat5, owner), cookie, 201), &created)
+		do(t, "POST", fmt.Sprintf("%s/api/v1/admin/invitations/%d/activate", base, created.Invitation.ID), "", cookie, 200)
 		tg.push(&gotgbot.Message{MessageId: 10 + int64(i), Chat: gotgbot.Chat{Id: p.Id, Type: "private"}, From: &p,
 			Contact: &gotgbot.Contact{PhoneNumber: strings.TrimPrefix(phone, "+"), UserId: p.Id, FirstName: p.FirstName}})
 		tg.waitForChat(t, p.Id, regexp.MustCompile(`.`))

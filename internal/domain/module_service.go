@@ -125,6 +125,10 @@ func (s *ModuleService) SetEnabled(ctx context.Context, code string, on bool, a 
 			if err := s.audit(ctx, a, action, code, nil); err != nil {
 				return err
 			}
+			// Its commands come into everyone's menu or leave it.
+			if err := queueAllMenus(ctx, s.R, code); err != nil {
+				return err
+			}
 		}
 		out, err = s.Get(ctx, code)
 		return err

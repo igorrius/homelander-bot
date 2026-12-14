@@ -47,8 +47,8 @@ func TestHealthBot(t *testing.T) {
 	if err != nil || string(f.Data) != "\x89PNG fake" || f.ContentType != "image/png" {
 		t.Fatalf("file %+v %v", f, err)
 	}
-	if h.InMenu(ctx) {
-		t.Fatal("/metrics in the menu every resident sees")
+	if !h.InMenuFor(ctx, e.get(boss.ID)) {
+		t.Fatal("/metrics not in an admin's menu")
 	}
 
 	h.Draw = func(context.Context, io.Writer) error { return errors.New("boom") }

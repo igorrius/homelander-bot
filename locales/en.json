@@ -45,13 +45,23 @@
       "privacy": "My data and consents",
       "projects": "Projects",
       "car": "Call a car's owner",
-      "services": "Services: gates, barrier and more"
+      "services": "Services: gates, barrier and more",
+      "metrics": "Metrics and health of the system"
     },
     "apply": {
       "offer": "You are not registered yet. Fill in the application right here in Telegram: your number is already in it. It works for 1 hour.",
       "button": "📝 Fill in the application"
     },
     "pendingLinked": "Your application is waiting for an administrator. I will write to you as soon as it is decided.",
+    "invitation": {
+      "invalid": "This invitation link isn't valid. Ask the person who sent it for a new one.",
+      "accepted": "Done, {{.Name}}! The invitation is accepted and your access is updated. Send /cabinet whenever you need your cabinet.",
+      "acceptedNotice": "Your invitation was accepted: {{.Name}}, phone {{.Phone}}{{if .Username}}, account @{{.Username}}{{end}}. If this isn't the person you invited, take the access back on their card: {{.URL}}",
+      "wrongPhone": "Someone opened your invitation for {{.Name}} with a phone number other than the one it names. It wasn't accepted and still works for the right number.",
+      "disabled": "Your invitation for {{.Name}} wasn't accepted: the account with that phone number is blocked. Unblock it first, then the invitation will work.",
+      "pending": "Your invitation for {{.Name}} wasn't accepted: there is an open application from that phone number. Approve or reject it first, then the invitation will work.",
+      "rightsChanged": "Your invitation for {{.Name}} can no longer be accepted as it is. Check its roles, premises and your own rights, then invite again."
+    },
     "cabinet": {
       "offer": "Your resident cabinet is one tap away. The link logs you in, works once and only for 5 minutes — do not forward it.",
       "button": "🏠 Open cabinet"

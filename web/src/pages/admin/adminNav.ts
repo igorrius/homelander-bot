@@ -1,4 +1,4 @@
-import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconTags, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
+import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconTags, IconUserShield, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
 import type { Summary } from '../../api/types'
 
 /** A summary counter shown as a badge next to an item. */
@@ -42,6 +42,7 @@ export const workGroups: AdminNavGroup[] = [
     items: [
       { to: '/admin/applications', icon: IconInbox, label: 'admin.nav.applications', badge: 'pendingApplications' },
       { to: '/admin/users', icon: IconUsers, label: 'admin.nav.users' },
+      { to: '/admin/roles', icon: IconUserShield, label: 'admin.nav.roles' },
       { to: '/admin/property', icon: IconFileCertificate, label: 'admin.nav.property', badge: 'pendingProperty', module: 'property' },
     ],
   },

@@ -21,8 +21,14 @@ type ModuleActionsBot struct {
 	Messengers Messengers
 }
 
-// InMenu says whether /services is in the bot's menu: while an installed module offers residents actions.
-func (b *ModuleActionsBot) InMenu(context.Context) bool { return b.RT.withActions.Load() }
+// InMenuFor says whether /services is in the person's menu: while they have an action to use.
+func (b *ModuleActionsBot) InMenuFor(ctx context.Context, u User) bool {
+	if u.Status != StatusActive || !b.RT.withActions.Load() {
+		return false
+	}
+	views, err := b.RT.ActionsFor(ctx, u.ID)
+	return err == nil && len(views) > 0
+}
 
 // OnCommand answers /services with the person's menu; false (the bot's help) for someone it does not know.
 func (b *ModuleActionsBot) OnCommand(ctx context.Context, messenger, fromExternalID, chatID string) (bool, error) {

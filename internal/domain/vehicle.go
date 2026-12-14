@@ -42,12 +42,14 @@ type VehicleInput struct {
 	Plate string
 }
 
-// VehicleQuery filters the admins' list. Q matches the normalised plate (any part) or the owner's name.
+// VehicleQuery filters the admins' list. Q matches the normalised plate (any part), the owner's name or, unless
+// NoContacts (a viewer without people.contacts, spec §5.4), the owner's phone.
 type VehicleQuery struct {
-	Q      string
-	UserID int64 // 0: everyone
-	Limit  int
-	Offset int
+	Q          string
+	UserID     int64 // 0: everyone
+	NoContacts bool
+	Limit      int
+	Offset     int
 }
 
 // VehicleRow is a car with its owner, for admins.
