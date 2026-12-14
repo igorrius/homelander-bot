@@ -86,6 +86,16 @@ describe('UserCardPage', () => {
     expect(tab).toHaveAttribute('aria-current', 'page')
   })
 
+  it('counts the person\'s cars in the menu while the vehicles module is on', async () => {
+    mockApi(routes(userCard(), {
+      'GET /admin/modules': { body: [feedModule(), penaltiesModule({ code: 'vehicles', nameKey: 'modules.vehicles.name', enabled: true })] },
+      'GET /admin/vehicles': { body: { items: [], total: 2 } },
+    }))
+    renderApp('/admin/users/5')
+    const tab = await section(new RegExp(uk.admin.user.tabs.vehicles))
+    await waitFor(() => expect(tab.textContent).toContain('2'))
+  })
+
   it('opens details for a section whose module is off', async () => {
     mockApi(routes(userCard()))
     renderApp('/admin/users/5?tab=penalties')

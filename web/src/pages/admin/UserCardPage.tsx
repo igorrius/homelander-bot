@@ -26,6 +26,7 @@ import { PenaltyPager } from './PenaltyPager'
 import { IssueButton } from './PenaltyPersonPage'
 import { PenaltyTable } from './PenaltyTable'
 import { VehicleList } from './VehiclesAdminPage'
+import { useAdminVehicles } from '../../api/vehicles'
 import { useModuleEnabled } from '../../api/modules'
 import { useUserPenalties } from '../../api/penalties'
 import { LabelBadges } from './LabelBadges'
@@ -413,6 +414,8 @@ export function UserCardPage() {
   const consentsOn = can(me.data, 'privacy.manage')
   const [penaltyPage, setPenaltyPage] = useState(1)
   const penalties = useUserPenalties(id, penaltiesOn, penaltyPage)
+  // Only the count, for the menu; the section loads its own list.
+  const vehicles = useAdminVehicles({ userId: id, limit: 1 }, vehiclesOn)
   // Wide screens show the menu and the open section side by side; phones show the menu, then a section on its own.
   const wide = useMediaQuery('(min-width: 62em)', true, { getInitialValueInEffect: false })
   const [params] = useSearchParams()
@@ -451,7 +454,7 @@ export function UserCardPage() {
     { key: 'channels', count: card.data.channels.length },
     ...(consentsOn ? [{ key: 'consents' as const }] : []),
     { key: 'history' },
-    ...(vehiclesOn ? [{ key: 'vehicles' as const }] : []),
+    ...(vehiclesOn ? [{ key: 'vehicles' as const, count: vehicles.data?.total }] : []),
     ...(penaltiesOn ? [{ key: 'penalties' as const, count: penalties.data?.total }] : []),
   ]
   const showMenu = wide || tab === null

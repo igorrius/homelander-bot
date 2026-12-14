@@ -17,8 +17,8 @@ export function VisibilityControl({ value, onChange, disabled }: { value: Visibi
   )
 }
 
-/** The visibility of an item as a coloured badge. */
+/** The visibility of an item as a coloured badge, always whole: in a table it keeps its column wide enough. */
 export function VisibilityBadge({ value }: { value: Visibility }) {
   const { t } = useTranslation()
-  return <Badge variant="light" color={colors[value]}>{t(`admin.data.visibility.${value}`)}</Badge>
+  return <Badge variant="light" color={colors[value]} miw="max-content">{t(`admin.data.visibility.${value}`)}</Badge>
 }
