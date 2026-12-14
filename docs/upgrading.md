@@ -227,6 +227,31 @@ already exists. Nothing needs to be set. What an admin should know:
 - **Callers are not anonymous.** The owner sees the caller's name and premise; say so to residents
   when you turn the module on.
 
+### Roles and access {#roles}
+
+The release with roles moves everyone's rights into roles by itself, at the first start, and keeps
+every person, residency, premise and ownership record. Nothing needs to be set before you upgrade.
+What an admin should check after it:
+
+- **Admins hold the Administrator role**, with every permission, now and later. The first admin keeps
+  their protection: they can't be disabled, erased or lose the role.
+- **Former operators hold a role named "Operator"**, created only if your community had operators, with
+  the same rights they had. Rename it or change its permissions on **Residents → Roles**. It doesn't
+  include **See contacts**: without it phones and messenger contacts are hidden everywhere, so add it
+  if your operators need them. See [roles and permissions](guide/people.md#roles).
+- **"Add user" is gone.** Staff and residents you add yourself get a personal invitation link
+  instead; the person signs in through Telegram with their own phone. See
+  [inviting a person](guide/people.md#invitations).
+- **Labels give no rights.** A module button that was opened to people with a label is hidden until
+  the module declares a permission and you add it to a role, or to **Residents**, the role every
+  resident holds automatically. See [who is a resident](guide/people.md#who-is-a-resident).
+- **The bot menu is per person**: each person sees only the commands they may use.
+- **AI agents** manage roles only with the new `roles` scope, which no connection has until you give
+  it; giving a role or widening one is always a proposal you apply in the panel.
+
+Going back to an older version means restoring the backup made before the upgrade.
+
+
 ## Checking that an image is genuine (optional)
 
 Each release image is signed in GitHub Actions without a stored key. With
