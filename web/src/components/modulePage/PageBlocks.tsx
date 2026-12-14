@@ -189,10 +189,12 @@ function Block({ b, a }: { b: PageBlock; a: BlockActions }) {
     case 'tabs': {
       const items = b.items ?? []
       const active = b.active ?? (items.some((it) => it.arg === a.arg) ? a.arg : items[0]?.arg ?? '')
+      // Mantine refuses an empty tab value, and "" is the usual arg of the first tab: values carry a prefix.
+      const tab = (arg: string | undefined) => `tab:${arg ?? ''}`
       return (
-        <Tabs value={active} onChange={(v) => v !== null && v !== active && a.go(v)}>
+        <Tabs value={tab(active)} onChange={(v) => v !== null && v !== tab(active) && a.go(v.slice(4))}>
           <Tabs.List>
-            {items.map((it, i) => <Tabs.Tab key={i} value={it.arg ?? ''}>{it.label}</Tabs.Tab>)}
+            {items.map((it, i) => <Tabs.Tab key={i} value={tab(it.arg)}>{it.label}</Tabs.Tab>)}
           </Tabs.List>
         </Tabs>
       )

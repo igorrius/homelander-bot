@@ -16,6 +16,7 @@ const content: PageContent = {
   title: 'Board decisions',
   blocks: [
     { type: 'stats', items: [{ label: 'Open', value: '2' }] },
+    { type: 'tabs', items: [{ label: 'Open tab', arg: '' }, { label: 'Closed tab', arg: 'closed' }] },
     { type: 'table', columns: [{ key: 'q', label: 'Question' }], rows: [{ cells: { q: 'Roof repair' }, buttons: [{ label: 'Close', call: 'close', arg: '7', confirm: 'Close it?' }] }] },
     { type: 'buttons', buttons: [{ label: 'New question', form: 'question', style: 'primary' }] },
   ],
@@ -54,6 +55,8 @@ describe('module pages', () => {
     const page = await screen.findByTestId('module-page')
     expect(await within(page).findByText('Roof repair')).toBeInTheDocument()
     expect(within(page).getByRole('heading', { name: 'Board decisions' })).toBeInTheDocument()
+    // A first tab with an empty arg is the active one (Mantine refuses an empty tab value).
+    expect(within(page).getByRole('tab', { name: 'Open tab' })).toHaveAttribute('aria-selected', 'true')
 
     await user.click(within(page).getByRole('button', { name: 'Close' }))
     expect(await screen.findByText('Close it?')).toBeInTheDocument()
