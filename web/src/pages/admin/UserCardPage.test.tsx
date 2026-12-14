@@ -349,11 +349,24 @@ describe('UserCardPage', () => {
     expect(screen.queryByRole('combobox', { name: uk.admin.user.addRole })).not.toBeInTheDocument()
   })
 
-  it('changes no roles on your own card', async () => {
-    mockApi(routes(userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', roles: [adminRole] }), { 'GET /admin/users/1': { body: userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', roles: [adminRole] }) } }))
+  it('lets an Administrator change their own roles, all but Administrator', async () => {
+    const own = userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', roles: [adminRole, { id: 2, key: 'editor', name: 'Editor' }] })
+    mockApi(routes(own, { 'GET /admin/users/1': { body: own }, 'GET /admin/roles': { body: [...roles,
+      { id: 5, key: 'r_board', name: 'Board', description: '', system: false, automatic: false, permissions: ['feed.publish'], holders: 0, labelId: null }] } }))
+    const { user } = renderApp('/admin/users/1')
+    expect(await screen.findByRole('button', { name: removeRole('Editor') })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: removeRole(administrator) })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('combobox', { name: uk.admin.user.addRole }))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Board'])
+  })
+
+  it('changes no roles on your own card without Administrator', async () => {
+    const me = { ...meAdmin, roles: [{ id: 2, key: 'editor', name: 'Editor' }], permissions: ['roles.assign', 'people.view', 'feed.publish', 'staff'] }
+    const own = userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', roles: [{ id: 2, key: 'editor', name: 'Editor' }] })
+    mockApi({ ...routes(own, { 'GET /admin/users/1': { body: own } }), 'GET /me': { body: me } })
     renderApp('/admin/users/1')
     expect(await screen.findByRole('heading', { name: 'Adam Admin' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: removeRole(administrator) })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: removeRole('Editor') })).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: uk.admin.user.addRole })).not.toBeInTheDocument()
   })
 

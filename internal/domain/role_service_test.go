@@ -197,16 +197,42 @@ func TestAssignAdministratorOnlyByAdministrator(t *testing.T) {
 
 func TestNoSelfChange(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t)
-	manager := e.mkRole("manager", domain.PermPeopleManage)
-	adminRole := e.role(domain.RoleKeyAdmin)
-	boss := e.mkUser("+380500000330", admin)
-	e.mkUser("+380500000331", admin)
-	if err := e.roles.Assign(ctx, boss.ID, manager.ID, actor(boss)); !errors.Is(err, domain.ErrForbidden) || e.holds(boss.ID, "manager") {
-		t.Errorf("assign to self = %v", err)
+	m := newMCPEnv(t)
+	manager := m.mkRole("manager", domain.PermPeopleManage, domain.PermRolesAssign)
+	news := m.mkRole("news", domain.PermFeedPublish)
+	adminRole := m.role(domain.RoleKeyAdmin)
+	boss := m.get(m.mkUser("+380500000330", admin).ID)
+	m.mkUser("+380500000331", admin)
+	// An Administrator gives and takes their own roles: they hold every permission already. Their sessions stay.
+	if err := m.roles.Assign(ctx, boss.ID, news.ID, actor(boss)); err != nil || !m.holds(boss.ID, "news") {
+		t.Errorf("administrator assigns to self = %v", err)
 	}
-	if err := e.roles.Unassign(ctx, boss.ID, adminRole.ID, actor(boss)); !errors.Is(err, domain.ErrForbidden) || !e.holds(boss.ID, domain.RoleKeyAdmin) {
-		t.Errorf("unassign from self = %v", err)
+	m.session(boss)
+	if err := m.roles.Unassign(ctx, boss.ID, news.ID, actor(boss)); err != nil || m.holds(boss.ID, "news") {
+		t.Errorf("administrator unassigns from self = %v", err)
+	}
+	if m.sessions(boss) != 1 {
+		t.Error("an administrator taking a role from themselves lost their sessions")
+	}
+	// Never Administrator itself, and never through an agent.
+	if err := m.roles.Unassign(ctx, boss.ID, adminRole.ID, actor(boss)); !errors.Is(err, domain.ErrForbidden) || !m.holds(boss.ID, domain.RoleKeyAdmin) {
+		t.Errorf("unassign Administrator from self = %v", err)
+	}
+	if err := m.roles.Assign(ctx, boss.ID, news.ID, actor(boss)); err != nil {
+		t.Fatal(err)
+	}
+	agent := actor(boss)
+	agent.Via = domain.ViaMCP
+	if err := m.roles.Unassign(ctx, boss.ID, news.ID, agent); !errors.Is(err, domain.ErrForbidden) || !m.holds(boss.ID, "news") {
+		t.Errorf("agent unassigns from its admin = %v", err)
+	}
+	// Anyone else who assigns roles changes nobody's roles of their own.
+	lead := m.get(m.mkUser("+380500000332", holding("manager")).ID)
+	if err := m.roles.Assign(ctx, lead.ID, news.ID, actor(lead)); !errors.Is(err, domain.ErrForbidden) || m.holds(lead.ID, "news") {
+		t.Errorf("non-administrator assigns to self = %v", err)
+	}
+	if err := m.roles.Unassign(ctx, lead.ID, manager.ID, actor(lead)); !errors.Is(err, domain.ErrForbidden) || !m.holds(lead.ID, "manager") {
+		t.Errorf("non-administrator unassigns from self = %v", err)
 	}
 }
 

@@ -158,9 +158,11 @@ export function UserControls({ card }: { card: UserCard }) {
   const locked = !coversRoles(me, user, roles.data)
   const mayManage = can(me, 'people.manage') && !locked
   const mayReview = can(me, 'applications.review') && !locked
-  // Roles are given and taken by roles.assign, never on one's own card; the first administrator keeps Administrator.
-  const mayChangeRoles = mayAssign && !locked && me?.id !== user.id
-  const mayTake = (key: string) => mayChangeRoles && !(key === adminRoleKey && firstAdmin)
+  // Roles are given and taken by roles.assign. On one's own card only an Administrator changes them (they hold every
+  // permission already), and never takes Administrator from themselves; the first administrator keeps Administrator.
+  const self = me?.id === user.id
+  const mayChangeRoles = mayAssign && !locked && (!self || holdsRole(me, adminRoleKey))
+  const mayTake = (key: string) => mayChangeRoles && !(key === adminRoleKey && (firstAdmin || self))
   // A disabled or erased person gets no role. Only roles the viewer's rights cover are offered (Administrator only to
   // an Administrator), and Administrator needs a messenger to sign in. Residents comes with a premise, never by hand.
   const offered = mayChangeRoles && user.status !== 'disabled' && !user.erasedAt

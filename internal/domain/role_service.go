@@ -16,7 +16,8 @@ const (
 //   - no escalation: the actor holds roles.assign and every permission of the role, and every permission the
 //     person they act on holds (coversTarget);
 //   - Administrator is given and taken only by an Administrator;
-//   - nobody changes their own roles;
+//   - nobody changes their own roles, but an Administrator, who holds every permission already, so nothing escalates:
+//     they give and take their own roles in the panel, all but Administrator itself (never through an agent);
 //   - the last active Administrator keeps the role (ErrLastAdmin), and so does the first one (ErrFirstAdmin);
 //   - Residents, the automatic role, is given and taken by nobody: every resident holds it (RoleKeyResident).
 //
@@ -54,9 +55,20 @@ func (s *RoleService) mayChange(ctx context.Context, a Actor, target User, role 
 		return err
 	}
 	if by.ID == target.ID {
-		return ErrForbidden
+		return maySelfChange(*by, a, role)
 	}
 	return coversTarget(*by, target)
+}
+
+// maySelfChange refuses a person changing their own roles unless they are an Administrator in the panel: holding
+// every permission, they gain nothing from a role (only its label), and taking one leaves their rights as they were.
+// Administrator itself they never take from themselves (another Administrator does), and an agent changes no roles
+// of the admin who connected it.
+func maySelfChange(by User, a Actor, role Role) error {
+	if !by.IsAdministrator() || role.Key == RoleKeyAdmin || a.Via == ViaMCP {
+		return ErrForbidden
+	}
+	return nil
 }
 
 // mayHandle is mayChange's part that does not depend on the person: it refuses an actor who may give (widen) or take
@@ -143,7 +155,8 @@ func (s *RoleService) assign(ctx context.Context, u User, role Role, a Actor) er
 }
 
 // Unassign takes the role from the person. Taking a role they don't hold changes nothing. Their sessions end, so
-// the narrower rights hold at once; an Administrator also loses their connected agents.
+// the narrower rights hold at once (not when an Administrator takes a role from themselves: their rights stay); an
+// Administrator also loses their connected agents.
 func (s *RoleService) Unassign(ctx context.Context, userID, roleID int64, a Actor) error {
 	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		u, role, err := s.load(ctx, userID, roleID)
@@ -162,8 +175,11 @@ func (s *RoleService) Unassign(ctx context.Context, userID, roleID int64, a Acto
 		if err := s.unassign(ctx, u, role, a, nil, true); err != nil {
 			return err
 		}
-		if err := s.R.Sessions.DeleteByUser(ctx, u.ID); err != nil {
-			return err
+		// An Administrator taking a role from themselves keeps every right, so their sessions stay.
+		if a.UserID == nil || *a.UserID != u.ID {
+			if err := s.R.Sessions.DeleteByUser(ctx, u.ID); err != nil {
+				return err
+			}
 		}
 		return SyncRoleLabels(ctx, s.R, s.Now, s.locale(ctx), a)
 	})

@@ -348,7 +348,9 @@ the checks.** No client keeps its own list.
 1. **No escalation.**
    - `roles.assign` gives or takes only roles whose every permission the assigner holds.
    - `roles.manage` adds to a role only permissions the editor holds.
-   - Nobody changes their own roles. The last active Administrator can't lose the role or be disabled
+   - Nobody changes their own roles, except an Administrator in the panel (owner, 2026-12-14): holding every
+     permission, they gain nothing from a role but its label. They never take Administrator from themselves, and an
+     agent never changes the roles of the admin who connected it. The last active Administrator can't lose the role or be disabled
      (`ErrLastAdmin`, as today).
 2. **Administrator** is given and taken only by a holder of Administrator.
 3. **The first administrator keeps today's protection (owner, Q9).** The account made from

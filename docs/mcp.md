@@ -210,8 +210,8 @@ and those of installed [modules](guide/modules.md#permissions), with risky ones 
   `role_unassign`.
 - **Proposals:** adding permissions to a role in use (someone holds it, whatever their status, or an open invitation
   or a pending `role_assign` proposal names it), deleting a role someone holds, and `role_assign`. Whoever holds the right the change needs decides in
-  **Admin → Agents' proposals**, and applying checks again, as that person, that they may give these rights and are not
-  changing their own roles. Adding a risky permission to a role and an agent's proposal to widen a role in use or to
+  **Admin → Agents' proposals**, and applying checks again, as that person, that they may give these rights and, unless they
+  are an Administrator, are not changing their own roles. Adding a risky permission to a role and an agent's proposal to widen a role in use or to
   give one also alert the Administrators in the bot.
 - **The Administrator role is never changed through an agent**: not created, edited, given or taken.
 - **Residents**, the role every resident holds automatically, can only have its permissions changed (modules'
@@ -225,7 +225,7 @@ and those of installed [modules](guide/modules.md#permissions), with risky ones 
 - **Taking a role from a phone** (`role_unassign`) happens at once and gives the same answer whether or not anyone has
   that phone or held the role. It is a real change all the same: it is in the audit log with the agent's name, so the admin sees
   every such step. An agent that uses it on the connecting admin's own phone, for a role that admin holds, is refused,
-  because nobody changes their own roles.
+  because an agent changes no roles of the admin who connected it.
 
 More in [Roles and permissions](guide/people.md#agents-and-roles).
 
