@@ -218,6 +218,7 @@ func (h handlerCtx) authorizeInfo(w http.ResponseWriter, r *http.Request) {
 	ru, _ := url.Parse(q.Get("redirect_uri"))
 	// The scopes the agent asks for (ticked at first; read always first and fixed)
 	// and the others the admin may tick too, for the consent screen's checkboxes.
+	// roles is never ticked at first (ParseScopes drops it), so it is always offered.
 	asked := domain.ParseScopes(q.Get("scope"))
 	offered := []string{}
 	for _, sc := range domain.MCPScopes {

@@ -50,8 +50,18 @@ func newRoleProposalEnv(t *testing.T) *roleProposalEnv {
 }
 
 func (p *roleProposalEnv) assign(roleID int64, phone string) (domain.Proposal, error) {
-	return p.svc.Propose(ctx, domain.ProposalRoleAssign, p.roles.AssignTarget(roleID, phone),
+	return p.svc.Propose(ctx, domain.ProposalRoleAssign, p.target(roleID, phone),
 		domain.RoleAssignPayload{RoleID: roleID, Phone: phone}, "", p.agent)
+}
+
+// target is the role.assign target of the role and phone.
+func (p *roleProposalEnv) target(roleID int64, phone string) string {
+	p.t.Helper()
+	target, err := p.roles.AssignTarget(roleID, phone)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return target
 }
 
 func (p *roleProposalEnv) save(in domain.RoleSavePayload) (domain.Proposal, error) {
@@ -257,7 +267,7 @@ func TestRoleAssignTarget(t *testing.T) {
 		t.Errorf("another phone: %s, %s", p.status(second.ID), p.status(third.ID))
 	}
 
-	target := p.roles.AssignTarget(news.ID, phone)
+	target := p.target(news.ID, phone)
 	if second.Target != target || !regexp.MustCompile(`^role:\d+/assign:[0-9a-f]{16}$`).MatchString(target) {
 		t.Errorf("target = %q", target)
 	}
@@ -268,8 +278,20 @@ func TestRoleAssignTarget(t *testing.T) {
 	if strings.Contains(hash, strings.TrimPrefix(phone, "+")) || strings.Contains(hash, phone[len(phone)-4:]) {
 		t.Errorf("target %q holds the phone", target)
 	}
-	if target == p.roles.AssignTarget(news.ID, another) {
+	if target == p.target(news.ID, another) {
 		t.Error("two phones, one target")
+	}
+}
+
+// TestRoleAssignTargetNeedsSecret: without the app secret anyone could compute the HMAC and read the phone back out of
+// a target (phones are a small space), so no target is made.
+func TestRoleAssignTargetNeedsSecret(t *testing.T) {
+	t.Parallel()
+	for _, secret := range [][]byte{nil, {}} {
+		s := &domain.RoleService{Secret: secret}
+		if target, err := s.AssignTarget(1, "+380500001041"); err == nil || target != "" {
+			t.Errorf("secret %q: target = %q, %v", secret, target, err)
+		}
 	}
 }
 

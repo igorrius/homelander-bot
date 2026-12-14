@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -280,10 +281,10 @@ func TestUserCardConnectedAgents(t *testing.T) {
 
 func TestOAuthScopes(t *testing.T) {
 	e := newAPIEnv(t)
-	if j := e.raw("GET", "/.well-known/oauth-authorization-server", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages stock settings modules personal]" {
+	if j := e.raw("GET", "/.well-known/oauth-authorization-server", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages stock settings modules roles personal]" {
 		t.Errorf("AS scopes_supported = %v", j["scopes_supported"])
 	}
-	if j := e.raw("GET", "/.well-known/oauth-protected-resource/mcp", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages stock settings modules personal]" {
+	if j := e.raw("GET", "/.well-known/oauth-protected-resource/mcp", "").json(); fmt.Sprint(j["scopes_supported"]) != "[read data pages stock settings modules roles personal]" {
 		t.Errorf("PRM scopes_supported = %v", j["scopes_supported"])
 	}
 
@@ -291,11 +292,16 @@ func TestOAuthScopes(t *testing.T) {
 	tok := e.login(adm)
 	clientID := e.registerClient(claudeCB)
 	info := "/api/v1/oauth/authorize-info?client_id=" + clientID + "&redirect_uri=" + url.QueryEscape(claudeCB)
-	if j := e.do("GET", info, nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read data pages]" || fmt.Sprint(j["offered"]) != "[stock settings modules personal]" {
+	if j := e.do("GET", info, nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read data pages]" || fmt.Sprint(j["offered"]) != "[stock settings modules roles personal]" {
 		t.Errorf("default scopes asked = %v, offered %v", j["scopes"], j["offered"])
 	}
 	if j := e.do("GET", info+"&scope=pages", nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read pages]" {
 		t.Errorf("scopes asked = %v", j["scopes"])
+	}
+	// roles is never ticked at first, even when the agent asks for it: only offered.
+	if j := e.do("GET", info+"&scope="+url.QueryEscape("read roles"), nil, tok, "").json(); fmt.Sprint(j["scopes"]) != "[read]" ||
+		!slices.Contains(j["offered"].([]any), any("roles")) {
+		t.Errorf("roles asked: scopes %v, offered %v", j["scopes"], j["offered"])
 	}
 
 	// The admin unticks data: the token answer and the user card say read pages.

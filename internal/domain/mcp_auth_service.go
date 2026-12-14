@@ -141,6 +141,10 @@ func (s *McpAuthService) Approve(ctx context.Context, u User, req MCPAuthRequest
 			if !slices.Contains(MCPScopes, g) {
 				return "", ErrInvalidRequest
 			}
+			// roles comes only from an Administrator's own tick (ParseScopes never gives it).
+			if g == ScopeRoles && !u.IsAdministrator() {
+				return "", ErrForbidden
+			}
 		}
 		scopes = NormalizeScopes(req.Granted)
 	}

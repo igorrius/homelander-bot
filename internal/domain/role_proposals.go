@@ -97,9 +97,14 @@ type RoleAssignPremise struct {
 }
 
 // AssignTarget is the target of a role.assign proposal (D3): the role and 16 hex digits of an HMAC of the phone, so a
-// second proposal for the same role and phone replaces the first and no phone is in an audit target.
-func (s *RoleService) AssignTarget(roleID int64, phone string) string {
-	return RoleTarget(roleID) + "/assign:" + hex.EncodeToString(HashSecret(s.Secret, "role-assign:"+phone))[:16]
+// second proposal for the same role and phone replaces the first and no phone is in an audit target. phone is the
+// E.164 form (NormalizePhone), so that every spelling of one phone is one target. Without the app secret anyone could
+// compute the HMAC and read the phone back (phones are a small space): no target then.
+func (s *RoleService) AssignTarget(roleID int64, phone string) (string, error) {
+	if len(s.Secret) == 0 {
+		return "", errors.New("role assign target: no app secret")
+	}
+	return RoleTarget(roleID) + "/assign:" + hex.EncodeToString(HashSecret(s.Secret, "role-assign:"+phone))[:16], nil
 }
 
 // ProposalHidesPreview reports whether the agent may not read a proposal's preview: role.assign's names a person.

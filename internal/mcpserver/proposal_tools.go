@@ -62,6 +62,10 @@ func (t tools) toProposal(p domain.Proposal, full bool) proposalOut {
 		AdminURL: t.d.Proposals.AdminURL(p.ID), Created: p.Created, Decided: p.Decided, Comment: p.Comment}
 	if full {
 		o.Preview, o.Result, o.Payload = decodeJSON(p.Preview), decodeJSON(p.Result), decodeJSON(p.Payload)
+		// The agent never learns about people (D3): role.assign's preview names the person found for the panel.
+		if domain.ProposalHidesPreview(p.Kind) {
+			o.Preview, o.Result = nil, nil
+		}
 	}
 	return o
 }

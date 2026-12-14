@@ -3587,6 +3587,7 @@
       "stock": "Set up houses, entrances and premises (deleting needs an admin's approval)",
       "settings": "Change the community's settings: the site's name and texts, residency statuses, modules and their settings, labels and chats (turning a module off, deleting a label or leaving a chat needs an admin's approval)",
       "modules": "Build modules: write, test and propose small programs that react to events and keep their own data (only an admin installs them)",
+      "roles": "See and change roles; giving roles and wider rights wait for an administrator",
       "personal": "See personal data unmasked: phone numbers in the data space. Without it the agent sees them masked (+38•••••••67)"
     }
   },

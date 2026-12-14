@@ -55,8 +55,9 @@ func (e *env) toolNames(token string) []string {
 func TestMCPEveryToolHasAScope(t *testing.T) {
 	re := newReportEnv(t)
 	e := re.env
-	all := e.toolNames(e.tokenWith(e.admin, domain.ScopeString(domain.MCPScopes), nil))
-	for _, want := range []string{"data_catalog", "page_update_draft", "simple_page_update_draft", "report_file", "asset_upload"} {
+	// roles is granted only when ticked, so every scope is ticked here.
+	all := e.toolNames(e.tokenWith(e.admin, domain.ScopeString(domain.MCPScopes), domain.MCPScopes))
+	for _, want := range []string{"data_catalog", "page_update_draft", "simple_page_update_draft", "report_file", "asset_upload", "role_assign"} {
 		if !slices.Contains(all, want) {
 			t.Fatalf("full-scope tools/list lacks %s: %v", want, all)
 		}

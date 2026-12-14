@@ -17,6 +17,10 @@ import (
 var auditAreas = []string{"data.", "page.", "pages.", "site.", "status.", "house.", "entrance.", "premise.", "premises.",
 	"label.", "notifications.", "chat.", "topic.", "module.", "proposal.", "feed.", "asset."}
 
+// auditPersonTargets are the targets of entries about one person: never shown, whatever the area (a label bound to a
+// person, such as a role's label once a role.assign proposal is applied, would name them by id).
+var auditPersonTargets = []string{"user:"}
+
 // auditHidden are detail keys that name a person or are only for the panel.
 var auditHidden = []string{"via", "client", "grant", "addedBy"}
 
@@ -94,7 +98,8 @@ func (t tools) addAudit(s *mcp.Server) {
 			if in.Limit < 1 || in.Limit > 100 || in.Offset < 0 {
 				return auditListOut{}, inputError("limit must be 1..100 and offset at least 0")
 			}
-			f := domain.AuditFilter{Target: in.Target, ActionPrefixes: auditAreas, Limit: in.Limit, Offset: in.Offset}
+			f := domain.AuditFilter{Target: in.Target, ActionPrefixes: auditAreas, HideTargetPrefixes: auditPersonTargets,
+				Limit: in.Limit, Offset: in.Offset}
 			var err error
 			if f.Since, err = parseTimeArg("since", in.Since); err != nil {
 				return auditListOut{}, err

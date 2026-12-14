@@ -54,6 +54,9 @@ func (r Audit) List(ctx context.Context, f domain.AuditFilter) ([]domain.AuditEn
 		}
 		where += " AND (" + strings.Join(ors, " OR ") + ")"
 	}
+	for _, p := range f.HideTargetPrefixes {
+		where, args = where+" AND substr(target, 1, ?) <> ?", append(args, len(p), p)
+	}
 	if f.Via != "" {
 		where, args = where+" AND json_extract(details, '$.via') = ?", append(args, f.Via)
 	}

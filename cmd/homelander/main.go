@@ -447,12 +447,19 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	if !cfg.UpdateCheckDisabled {
 		updates = updatecheck.New(buildinfo.Version, buildinfo.RepoURL, log)
 	}
+	// One role service for the panel, role proposals and the MCP role tools; Secret keys role.assign targets (D3).
+	roles := &domain.RoleService{R: repos, Now: now, Alerts: alerts, DefaultLocale: siteLocale, Region: cfg.DefaultPhoneRegion,
+		Secret: cfg.AppSecret}
+	permissionTexts, err := domain.LoadPermissionTexts(web.Locales(), "en")
+	if err != nil {
+		return err
+	}
 	proposals := &domain.ProposalService{R: repos, Now: now, Kinds: domain.MergeKinds(domain.DataProposalKinds(data, tr), domain.StockProposalKinds(stock, tr),
 		domain.ModuleProposalKinds(modules, tr), domain.ChatProposalKinds(chats, labels, tr),
 		domain.InstalledModuleProposalKinds(moduleRuntime, tr), domain.LanguageProposalKinds(languages, tr),
-		domain.QuestionnaireProposalKinds(questionnaires, tr)), Notifier: notifier,
+		domain.QuestionnaireProposalKinds(questionnaires, tr), domain.RoleProposalKinds(roles, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
-	api := httpapi.API{Updates: updates, Users: users, Roles: &domain.RoleService{R: repos, Now: now, Alerts: alerts, DefaultLocale: siteLocale}, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
+	api := httpapi.API{Updates: updates, Users: users, Roles: roles, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
 		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles,
 		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites, Invitations: invitations,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
@@ -473,7 +480,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Fields: fields, Modules: modules, Runtime: moduleRuntime,
 		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
-		Health: tel, Meter: tel.Meter("homelander/mcp")}))
+		Health: tel, Meter: tel.Meter("homelander/mcp"), Roles: roles, PermissionTexts: permissionTexts}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))
 	webhookPath := telegram.WebhookPath(cfg.AppSecret)
 	if cfg.TelegramUpdates == config.UpdatesWebhook {

@@ -2,6 +2,7 @@ package sqlite_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -98,5 +99,19 @@ func TestAuditFilterActions(t *testing.T) {
 	list, total, err := a.List(ctx, domain.AuditFilter{Actions: []string{"ownership.deleted", "poa.withdrawn"}})
 	if err != nil || total != 2 || len(list) != 2 {
 		t.Errorf("filtered = %d %v", total, err)
+	}
+}
+
+func TestAuditFilterHideTargets(t *testing.T) {
+	c := newCatalog(t)
+	a := sqlite.Audit{DB: c.premises.DB}
+	for _, target := range []string{"user:7", "label:3", "users:x", "chat:5"} {
+		if err := a.Add(ctx, domain.AuditEntry{At: time.Now(), Action: "label.bound", Target: target, Details: map[string]any{}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, total, err := a.List(ctx, domain.AuditFilter{HideTargetPrefixes: []string{"user:"}})
+	if err != nil || total != 3 || len(list) != 3 || slices.ContainsFunc(list, func(e domain.AuditEntry) bool { return e.Target == "user:7" }) {
+		t.Errorf("hidden = %d %v %v", total, list, err)
 	}
 }
