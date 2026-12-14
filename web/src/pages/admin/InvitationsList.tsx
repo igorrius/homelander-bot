@@ -1,8 +1,8 @@
 import { Alert, Anchor, Badge, Card, Group, Loader, Table } from '@mantine/core'
 import { IconMailForward } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
-import { useInvitations, useRevokeInvitation, type InvitationStatus } from '../../api/invitations'
+import { Link, useNavigate } from 'react-router'
+import { useActivateInvitation, useInvitations, useRevokeInvitation, type InvitationStatus } from '../../api/invitations'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { EmptyState } from '../../components/EmptyState'
 import { errorText } from '../../lib/errors'
@@ -16,6 +16,8 @@ export function InvitationsList() {
   const { t, i18n } = useTranslation()
   const list = useInvitations()
   const revoke = useRevokeInvitation()
+  const activate = useActivateInvitation()
+  const navigate = useNavigate()
   if (list.isPending) return <Loader />
   if (list.isError) return <Alert color="red">{errorText(t, list.error)}</Alert>
   if (list.data.length === 0) {
@@ -28,6 +30,7 @@ export function InvitationsList() {
   return (
     <>
       {revoke.error && <Alert color="red">{errorText(t, revoke.error)}</Alert>}
+      {activate.error && <Alert color="red">{errorText(t, activate.error)}</Alert>}
       <Card p={0}>
         <Table.ScrollContainer minWidth={760}>
           <Table striped>
@@ -71,12 +74,20 @@ export function InvitationsList() {
                       )}
                     </Table.Td>
                     <Table.Td>
+                      <Group gap={4} wrap="nowrap">
+                      {inv.status === 'open' && inv.phone !== '' && inv.premises.length > 0 && inv.roles.length === 0 && (
+                        <ConfirmButton size="xs" variant="light" disabled={activate.isPending} message={t('admin.user.activateConfirm', { name })}
+                          onConfirm={() => activate.mutate(inv.id, { onSuccess: (card) => navigate(`/admin/users/${card.user.id}`) })}>
+                          {t('admin.user.activate')}
+                        </ConfirmButton>
+                      )}
                       {inv.status === 'open' && (
                         <ConfirmButton size="xs" color="red" variant="light" disabled={revoke.isPending}
                           message={t('admin.invite.revokeConfirm', { name })} onConfirm={() => revoke.mutate(inv.id)}>
                           {t('admin.invite.revoke')}
                         </ConfirmButton>
                       )}
+                      </Group>
                     </Table.Td>
                   </Table.Tr>
                 )

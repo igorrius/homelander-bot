@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Invitation } from '../../api/invitations'
 import type { Role } from '../../api/types'
 import { i18n } from '../../i18n'
@@ -17,6 +17,9 @@ const allRoles: Role[] = [
   { id: 3, key: 'r_contacts', name: 'Contacts', description: '', system: false, permissions: ['people.contacts'], holders: 0, labelId: null },
   { id: 4, key: 'r_system', name: 'System', description: '', system: false, permissions: ['roles.manage'], holders: 0, labelId: null },
 ]
+
+const navigate = vi.fn()
+vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => navigate }))
 
 const link = 'https://t.me/test_bot?start=inv_AAAAAAAAAAAAAAAAAAAAAA'
 
@@ -43,6 +46,7 @@ const submit = () => within(screen.getByRole('dialog')).getByRole('button', { na
 
 describe('InviteModal', () => {
   beforeEach(async () => {
+    navigate.mockClear()
     await i18n.changeLanguage('uk')
   })
 
@@ -55,6 +59,18 @@ describe('InviteModal', () => {
     await user.click(await within(dialog).findByRole('checkbox', { name: 'Editor' }))
     expect(submit()).toBeEnabled()
     await user.click(within(dialog).getByRole('checkbox', { name: 'Contacts' }))
+    expect(submit()).toBeDisabled()
+    expect(within(dialog).getByText(uk.admin.invite.phoneRequired)).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText(new RegExp(uk.register.phone)), '+380500000003')
+    expect(submit()).toBeEnabled()
+  })
+
+  it('makes the phone required for the Administrator role alone', async () => {
+    mockApi(routes())
+    const { user } = render()
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(uk.register.firstName), 'Petro')
+    await user.click(await within(dialog).findByRole('checkbox', { name: uk.admin.user.administrator }))
     expect(submit()).toBeDisabled()
     expect(within(dialog).getByText(uk.admin.invite.phoneRequired)).toBeInTheDocument()
     await user.type(within(dialog).getByLabelText(new RegExp(uk.register.phone)), '+380500000003')
@@ -97,7 +113,8 @@ describe('InviteModal', () => {
     expect(days).toHaveValue('7')
     await user.clear(days)
     await user.type(days, '99')
-    expect(Number((days as HTMLInputElement).value)).toBeLessThanOrEqual(30)
+    await user.tab()
+    expect(days).toHaveValue('30')
     await user.clear(days)
     await user.type(days, '7')
     await user.type(within(dialog).getByLabelText(uk.register.firstName), 'Petro')
@@ -153,6 +170,7 @@ describe('InviteModal', () => {
     await user.click(await within(dialog).findByRole('button', { name: uk.admin.user.activate }))
     await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/invitations/5/activate')).toHaveLength(1))
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/admin/users/7'))
   })
 
   it('offers no activation without a phone', async () => {

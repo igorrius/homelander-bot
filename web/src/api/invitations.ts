@@ -59,8 +59,8 @@ export interface CreatedInvitation {
 export const qki = { list: ['admin', 'invitations'] as const }
 
 /** Every invitation, newest first (needs people.manage). */
-export function useInvitations(enabled = true) {
-  return useQuery({ queryKey: qki.list, queryFn: () => api<Invitation[]>('/admin/invitations'), enabled })
+export function useInvitations() {
+  return useQuery({ queryKey: qki.list, queryFn: () => api<Invitation[]>('/admin/invitations') })
 }
 
 export function useCreateInvitation() {

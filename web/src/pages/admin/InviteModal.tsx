@@ -128,7 +128,7 @@ function InviteForm({ onCreated, onCancel }: { onCreated(c: CreatedInvitation): 
           </Button>
         </Stack>
         <NumberInput label={t('admin.invite.days')} description={t('admin.invite.daysHint')} value={days} onChange={setDays} min={1}
-          max={invitationMaxDays} clampBehavior="strict" allowDecimal={false} allowNegative={false} error={fields.days} w={180} />
+          max={invitationMaxDays} clampBehavior="blur" allowDecimal={false} allowNegative={false} error={fields.days} w={180} />
         {fields.access && <Alert color="red">{t('admin.invite.accessRequired')}</Alert>}
         {message && <Alert color="red">{message}</Alert>}
         <Group justify="flex-end">

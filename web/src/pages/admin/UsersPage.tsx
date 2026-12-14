@@ -42,7 +42,7 @@ export function UsersPage() {
     page: numParam(params.get('page')) ?? 1,
     pageSize,
   }
-  const users = useUsers(q)
+  const users = useUsers(q, !invitations)
   const summary = useSummary()
   const sd = summary.data
   const counts: Partial<Record<UserStatus, number>> = sd

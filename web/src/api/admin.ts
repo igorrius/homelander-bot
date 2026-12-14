@@ -60,8 +60,10 @@ export function useAdminCommunity() {
   return useQuery({ queryKey: qka.community, queryFn: () => api<AdminCommunity>('/admin/community') })
 }
 
-export function useUsers(q: UserQuery) {
+/** The users matching q; enabled: false while the list is not shown. */
+export function useUsers(q: UserQuery, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: qka.users(q),
     queryFn: () => api<Page<AdminUser>>(`/admin/users${queryString(q)}`),
     placeholderData: keepPreviousData,
