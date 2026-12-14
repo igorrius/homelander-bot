@@ -5,7 +5,7 @@ import uk from '../../../locales/uk.json'
 import type { ApplyPlan, StockView } from '../../../api/stock'
 import type { Entrance, Premise, PremiseRule } from '../../../api/types'
 import { callsTo, mockApi } from '../../../test/api'
-import { adminRoutes, adminUser, houses, premiseOf, resident } from '../../../test/fixtures'
+import { admin, adminRoutes, adminUser, houses, premiseOf, resident } from '../../../test/fixtures'
 import { currentLocation, renderApp } from '../../../test/render'
 import { choose } from '../../../test/select'
 import { entranceLabel } from '../../../lib/premises'
@@ -293,6 +293,25 @@ describe('Housing stock', () => {
     expect(await screen.findByRole('heading', { name: 'кв. 1' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Olena Test' })).toHaveAttribute('href', '/admin/users/5')
     expect(screen.getByText(uk.premise.origin.rule)).toBeInTheDocument()
+  })
+
+  it('leaves the residents out for a viewer without people.view, and the premise read-only without stock.manage', async () => {
+    mockApi({ ...routes, 'GET /me': { body: { ...admin, permissions: ['feed.publish', 'staff'] } },
+      'GET /admin/premises/1': { body: { premise: premises[1], residents: [] } } })
+    renderApp('/admin/premises/1')
+    expect(await screen.findByRole('heading', { name: 'кв. 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: uk.admin.premises.residents })).toBeNull()
+    expect(screen.queryByText(uk.admin.premises.noResidentsCard)).toBeNull()
+    expect(screen.getByLabelText(uk.admin.stock.number)).toBeDisabled()
+    expect(screen.queryByRole('button', { name: uk.common.save })).toBeNull()
+  })
+
+  it('hides the floor rules and new premises from a viewer without stock.manage', async () => {
+    mockApi({ ...routes, 'GET /me': { body: { ...admin, permissions: ['feed.publish', 'staff'] } } })
+    renderApp('/admin/stock/1')
+    expect(await screen.findByRole('button', { name: /кв\. 1\b/ })).toBeInTheDocument()
+    expect(screen.queryByTestId('rule-line')).toBeNull()
+    expect(screen.queryByRole('button', { name: uk.admin.stock.addNoFloor })).toBeNull()
   })
   it('folds saved rules into lines and opens them to edit', async () => {
     mockApi(routes)

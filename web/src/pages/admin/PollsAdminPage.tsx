@@ -13,6 +13,7 @@ import { formatDateTime } from '../../lib/format'
 import { ModuleGate } from './ModuleOff'
 import { PollShareLinks } from '../../components/PollShareLinks'
 import { QuestionnaireRow, questionnairesPath } from './QuestionnairesAdminPage'
+import { useCan } from '../../lib/permissions'
 
 const stateColors: Record<PollState, string> = { draft: 'gray', open: 'teal', closed: 'blue', cancelled: 'red' }
 
@@ -76,12 +77,17 @@ function Pages({ total, size, param }: { total: number; size: number; param: str
 function PollList({ tab }: { tab: PollTab }) {
   const { t } = useTranslation()
   const [params] = useSearchParams()
-  const polls = usePolls(tab, Number(params.get('page')) || 1)
-  const qs = useQuestionnaires(tab, Number(params.get('qpage')) || 1)
-  if (polls.isPending || qs.isPending) return <Loader />
+  // Each list shows for whoever may read it: polls.results.view and questionnaires.manage are separate permissions.
+  const mayPolls = useCan('polls.results.view')
+  const mayQs = useCan('questionnaires.manage')
+  const polls = usePolls(tab, Number(params.get('page')) || 1, mayPolls)
+  const qs = useQuestionnaires(tab, Number(params.get('qpage')) || 1, mayQs)
+  if ((mayPolls && polls.isPending) || (mayQs && qs.isPending)) return <Loader />
   if (polls.isError) return <Alert color="red">{errorText(t, polls.error)}</Alert>
   if (qs.isError) return <Alert color="red">{errorText(t, qs.error)}</Alert>
-  if (polls.data.total === 0 && qs.data.total === 0) {
+  const pollPage = polls.data ?? { items: [], total: 0 }
+  const qPage = qs.data ?? { items: [], total: 0 }
+  if (pollPage.total === 0 && qPage.total === 0) {
     return (
       <Card withBorder>
         <EmptyState icon={IconChartBar} title={t(`admin.polls.list.empty.${tab}`)} hint={tab === 'drafts' ? t('admin.polls.list.emptyHint') : undefined} />
@@ -90,9 +96,9 @@ function PollList({ tab }: { tab: PollTab }) {
   }
   return (
     <Stack>
-      {qs.data.items.length > 0 && (
+      {qPage.items.length > 0 && (
         <Card withBorder p={0}>
-          {qs.data.items.map((q, i) => (
+          {qPage.items.map((q, i) => (
             <Fragment key={`q${q.id}`}>
               {i > 0 && <Divider />}
               <QuestionnaireRow q={q} />
@@ -100,10 +106,10 @@ function PollList({ tab }: { tab: PollTab }) {
           ))}
         </Card>
       )}
-      <Pages total={qs.data.total} size={qPageSize} param="qpage" />
-      {polls.data.items.length > 0 && (
+      <Pages total={qPage.total} size={qPageSize} param="qpage" />
+      {pollPage.items.length > 0 && (
         <Card withBorder p={0}>
-          {polls.data.items.map((p, i) => (
+          {pollPage.items.map((p, i) => (
             <Fragment key={p.id}>
               {i > 0 && <Divider />}
               <PollRow poll={p} />
@@ -111,7 +117,7 @@ function PollList({ tab }: { tab: PollTab }) {
           ))}
         </Card>
       )}
-      <Pages total={polls.data.total} size={pageSize} param="page" />
+      <Pages total={pollPage.total} size={pageSize} param="page" />
     </Stack>
   )
 }
@@ -119,20 +125,27 @@ function PollList({ tab }: { tab: PollTab }) {
 /** "New poll": the admin picks the kind, simple (one question, a vote in the bot) or advanced (a form). */
 function NewPollButton() {
   const { t } = useTranslation()
+  const mayPoll = useCan('polls.manage')
+  const mayQ = useCan('questionnaires.manage')
+  if (!mayPoll && !mayQ) return null
   return (
     <Menu position="bottom-start" width={300}>
       <Menu.Target>
         <Button leftSection={<IconPlus size={16} />} rightSection={<IconChevronDown size={14} />}>{t('admin.polls.newPoll')}</Button>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item component={Link} to="/admin/modules/polls/new" leftSection={<IconChartBar size={18} />}>
-          <Text size="sm" fw={500}>{t('admin.polls.kind.simple')}</Text>
-          <Text size="xs" c="dimmed">{t('admin.polls.kind.simpleHint')}</Text>
-        </Menu.Item>
-        <Menu.Item component={Link} to={`${questionnairesPath}/new`} leftSection={<IconClipboardList size={18} />}>
-          <Text size="sm" fw={500}>{t('admin.polls.kind.advanced')}</Text>
-          <Text size="xs" c="dimmed">{t('admin.polls.kind.advancedHint')}</Text>
-        </Menu.Item>
+        {mayPoll && (
+          <Menu.Item component={Link} to="/admin/modules/polls/new" leftSection={<IconChartBar size={18} />}>
+            <Text size="sm" fw={500}>{t('admin.polls.kind.simple')}</Text>
+            <Text size="xs" c="dimmed">{t('admin.polls.kind.simpleHint')}</Text>
+          </Menu.Item>
+        )}
+        {mayQ && (
+          <Menu.Item component={Link} to={`${questionnairesPath}/new`} leftSection={<IconClipboardList size={18} />}>
+            <Text size="sm" fw={500}>{t('admin.polls.kind.advanced')}</Text>
+            <Text size="xs" c="dimmed">{t('admin.polls.kind.advancedHint')}</Text>
+          </Menu.Item>
+        )}
       </Menu.Dropdown>
     </Menu>
   )

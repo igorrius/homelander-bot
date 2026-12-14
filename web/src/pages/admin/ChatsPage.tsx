@@ -14,6 +14,8 @@ import { ChatsTabs } from './ChatsTabs'
 import { LabelBadges } from './LabelBadges'
 import { LabelsModal } from './LabelsModal'
 import { TestSendButton } from './TestSendButton'
+import { useCan } from '../../lib/permissions'
+import { ReadOnly } from '../../components/ReadOnly'
 
 const setupGuideURL = 'https://github.com/igorrius/homelander-bot/blob/main/docs/telegram-bot-setup.md'
 
@@ -151,7 +153,13 @@ export function ChatsPage() {
   const present = list.filter((c) => c.state !== 'left')
   const left = list.filter((c) => c.state === 'left')
   const hasNew = list.some((c) => c.state === 'new')
-  const card = (c: Chat) => <ChatCard key={c.id} chat={c} labels={labels.data ?? []} onLabels={setEditing} onRename={setRenaming} />
+  // Every staff role sees the chats; accepting, muting, labels and the rest are chats.manage.
+  const readOnly = !useCan('chats.manage')
+  const card = (c: Chat) => (
+    <ReadOnly key={c.id} readOnly={readOnly}>
+      <ChatCard chat={c} labels={labels.data ?? []} onLabels={setEditing} onRename={setRenaming} />
+    </ReadOnly>
+  )
   return (
     <Stack>
       <PageHeader icon={IconMessages} title={t('admin.chats.title')} description={t('admin.chats.description')} />

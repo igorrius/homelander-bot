@@ -15,7 +15,7 @@ import { formatDate, formatDateTime } from '../../lib/format'
 import { ModuleGate } from './ModuleOff'
 import { SimplePageNewModal } from './SimplePageNewModal'
 import { VisibilityBadge } from './VisibilityControl'
-import { useIsAdmin } from '../../lib/roles'
+import { useCan } from '../../lib/permissions'
 
 /** The page's state: its live edition, or that only drafts exist. */
 export function SimplePageState({ page }: { page: SimplePageItem }) {
@@ -85,14 +85,14 @@ function List() {
 export function SimplePagesPage() {
   const { t } = useTranslation()
   const on = useModuleEnabled('pages') === true
-  const isAdmin = useIsAdmin()
+  const maySettings = useCan('pages.manage')
   const [opened, { open, close }] = useDisclosure(false)
   return (
     <Stack>
       <PageHeader icon={IconFileText} title={t('admin.simplePages.title')} description={t('admin.simplePages.description')}
         actions={on && (
           <Group gap="xs">
-            {isAdmin && (
+            {maySettings && (
               <Button variant="default" component={Link} to="/admin/modules/pages/settings" leftSection={<IconSettings size={16} />}>
                 {t('admin.simplePages.settings')}
               </Button>

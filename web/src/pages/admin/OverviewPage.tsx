@@ -29,7 +29,7 @@ import { useBackup } from '../../api/backup'
 import { useConsentRenewals, useConsentsEnded, useRemindRenewals } from '../../api/privacy'
 import { notifications } from '@mantine/notifications'
 import { ConfirmButton } from '../../components/ConfirmButton'
-import { useSite } from '../../api/public'
+import { useMe, useSite } from '../../api/public'
 import { InviteLink } from '../../components/InviteLink'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText, fieldErrors } from '../../lib/errors'
@@ -37,13 +37,24 @@ import { formatDateTime } from '../../lib/format'
 import { ApplicationList } from './ApplicationList'
 import { pollsPath, questionnairesPath } from './QuestionnairesAdminPage'
 import { helpUrl } from '../../lib/help'
-import { operatorMayOpen, useIsAdmin } from '../../lib/roles'
+import { can, canOpen } from '../../lib/permissions'
+import { PageLink } from '../../components/PageLink'
 
 const latestCount = 5
 
+/** A card that opens its page, or a plain card when the person may not open that page. */
+function StatCard({ to, children }: { to: string; children: ReactNode }) {
+  const me = useMe().data
+  return canOpen(me, to) ? (
+    <Card component={Link} to={to} padding="md" style={{ textDecoration: 'none', color: 'inherit' }}>{children}</Card>
+  ) : (
+    <Card padding="md">{children}</Card>
+  )
+}
+
 function Stat({ to, icon: IconC, label, value, color }: { to: string; icon: Icon; label: string; value: number | undefined; color: string }) {
   return (
-    <Card component={Link} to={to} padding="md" style={{ textDecoration: 'none', color: 'inherit' }}>
+    <StatCard to={to}>
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <Stack gap={4}>
           <Text size="sm" c="dimmed">
@@ -57,7 +68,7 @@ function Stat({ to, icon: IconC, label, value, color }: { to: string; icon: Icon
           <IconC size={22} stroke={1.6} />
         </ThemeIcon>
       </Group>
-    </Card>
+    </StatCard>
   )
 }
 
@@ -146,7 +157,7 @@ function ConsentsEnded() {
         <List size="sm" spacing={2}>
           {people.slice(0, endedShown).map((p) => (
             <List.Item key={p.id}>
-              <Anchor component={Link} to={`/admin/users/${p.id}?tab=consents`} size="sm">{p.name}</Anchor>
+              <PageLink to={`/admin/users/${p.id}?tab=consents`} size="sm">{p.name}</PageLink>
               <Text span size="sm" c="dimmed">{' · '}{p.purposes.join(', ')}{' · '}{formatDateTime(p.at, i18n.language)}</Text>
             </List.Item>
           ))}
@@ -172,7 +183,7 @@ function EraseRequests() {
         <List size="sm" spacing={2}>
           {people.slice(0, endedShown).map((p) => (
             <List.Item key={p.id}>
-              <Anchor component={Link} to={`/admin/users/${p.id}`} size="sm">{p.name}</Anchor>
+              <PageLink to={`/admin/users/${p.id}`} size="sm">{p.name}</PageLink>
               <Text span size="sm" c="dimmed">{' · '}{formatDateTime(p.requestedAt, i18n.language)}</Text>
             </List.Item>
           ))}
@@ -258,7 +269,7 @@ interface AttentionRow {
 /** Every queue that waits for an admin, one row each; the empty ones (and those of modules that are off) are left out. */
 function NeedsAttention() {
   const { t } = useTranslation()
-  const isAdmin = useIsAdmin()
+  const me = useMe().data
   const summary = useSummary()
   const s = summary.data
   const rows: AttentionRow[] = [
@@ -269,7 +280,7 @@ function NeedsAttention() {
     { to: '/admin/modules/projects', icon: IconHammer, label: t('admin.overview.attention.contributions'), n: s?.pendingContributions },
     { to: '/admin/proposals', icon: IconRobot, label: t('admin.overview.attention.proposals'), n: s?.pendingProposals },
     { to: '/admin/modules', icon: IconPlugConnectedX, label: t('admin.overview.attention.paused'), n: s?.pausedModules },
-  ].filter((r) => (r.n ?? 0) > 0 && (isAdmin || operatorMayOpen(r.to)))
+  ].filter((r) => (r.n ?? 0) > 0 && canOpen(me, r.to))
   return (
     <Card>
       <Stack gap="sm">
@@ -317,7 +328,7 @@ function NeedsAttention() {
 function ShareStat({ to, label, done, of }: { to: string; label: string; done: number; of: number }) {
   const pct = of > 0 ? Math.round((done * 100) / of) : 0
   return (
-    <Card component={Link} to={to} padding="md" style={{ textDecoration: 'none', color: 'inherit' }}>
+    <StatCard to={to}>
       <Stack gap={6}>
         <Text size="sm" c="dimmed">
           {label}
@@ -332,7 +343,7 @@ function ShareStat({ to, label, done, of }: { to: string; label: string; done: n
         </Group>
         <Progress value={pct} size="sm" aria-hidden />
       </Stack>
-    </Card>
+    </StatCard>
   )
 }
 
@@ -460,16 +471,16 @@ export function OverviewPage() {
   const summary = useSummary()
   const site = useSite()
   const pollsOn = useModuleEnabled('polls') === true
-  // Setup, backups and personal data settings are the system's: an operator gets none of these cards.
-  const isAdmin = useIsAdmin()
+  // Each card shows for whoever may use what it reads and links to (the server's access table).
+  const me = useMe().data
   const s = summary.data
   return (
     <Stack>
       <PageHeader icon={IconLayoutDashboard} title={t('admin.overview.title')} description={t('admin.overview.hint')} />
       <LocalAddressWarning />
-      {isAdmin && <SetupChecklist />}
-      {isAdmin && <BackupWarning />}
-      {isAdmin && s?.privacyNoController && (
+      {can(me, 'stock.manage') && can(me, 'labels.manage') && <SetupChecklist />}
+      {can(me, 'backups.manage') && <BackupWarning />}
+      {can(me, 'privacy.manage') && s?.privacyNoController && (
         <Alert color="yellow" variant="light" icon={<IconShieldLock size={20} />} title={t('admin.overview.privacy.title')}>
           <Stack gap="xs">
             <Text size="sm">{t('admin.overview.privacy.hint')}</Text>
@@ -479,15 +490,15 @@ export function OverviewPage() {
           </Stack>
         </Alert>
       )}
-      {isAdmin && <EraseRequests />}
-      {isAdmin && <ConsentsEnded />}
-      {isAdmin && <ConsentRenewals />}
+      {can(me, 'privacy.manage') && <EraseRequests />}
+      {can(me, 'privacy.manage') && <ConsentsEnded />}
+      {can(me, 'privacy.manage') && <ConsentRenewals />}
       <NeedsAttention />
       <CommunityNow />
-      {pollsOn && (
+      {pollsOn && (can(me, 'polls.results.view') || can(me, 'questionnaires.manage')) && (
         <SimpleGrid cols={{ base: 1, lg: 2 }}>
-          <OpenPolls />
-          <OpenQuestionnaires />
+          {can(me, 'polls.results.view') && <OpenPolls />}
+          {can(me, 'questionnaires.manage') && <OpenQuestionnaires />}
         </SimpleGrid>
       )}
       <SimpleGrid cols={{ base: 1, lg: 2 }}>
@@ -499,7 +510,7 @@ export function OverviewPage() {
             {site.data ? <InviteLink url={site.data.registerUrl} sendToChats /> : site.isError ? <Alert color="red">{errorText(t, site.error)}</Alert> : <Loader size="sm" />}
           </Stack>
         </Card>
-        <LatestApplications />
+        {can(me, 'applications.review') && <LatestApplications />}
       </SimpleGrid>
     </Stack>
   )

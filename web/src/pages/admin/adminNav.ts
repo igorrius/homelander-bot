@@ -31,8 +31,8 @@ export interface AdminNavGroup {
 }
 
 /**
- * The side menu: first the day-to-day work, grouped by task, then the system's own groups (admins
- * only), folded by default. The order inside a group is fixed, so a module switched on takes its own
+ * The side menu: first the day-to-day work, grouped by task, then the system's own groups, folded
+ * by default. Each page needs its permission (lib/permissions.ts pagePermission). The order inside a group is fixed, so a module switched on takes its own
  * place instead of landing at the end.
  */
 export const workGroups: AdminNavGroup[] = [
@@ -71,7 +71,7 @@ export const workGroups: AdminNavGroup[] = [
   },
 ]
 
-/** The system's own groups, at the end of the menu (admins only). */
+/** The system's own groups, at the end of the menu (each page shown to whoever its permission opens it for). */
 export const systemGroups: AdminNavGroup[] = [
   {
     label: 'admin.navGroup.community',

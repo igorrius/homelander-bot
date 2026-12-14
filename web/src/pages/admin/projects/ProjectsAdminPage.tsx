@@ -13,7 +13,7 @@ import { errorText, useApiErrors } from '../../../lib/errors'
 import { formatDateTime } from '../../../lib/format'
 import { progressText } from '../../../lib/projects'
 import { ModuleGate } from '../ModuleOff'
-import { useIsAdmin } from '../../../lib/roles'
+import { useCan } from '../../../lib/permissions'
 
 const projectAdminPath = (id: number) => `/admin/modules/projects/${id}`
 
@@ -118,13 +118,13 @@ function Page() {
   const raw = params.get('tab')
   const tab: Tab = raw === 'queue' || tabs.includes(raw as AdminTab) ? (raw as Tab) : 'active'
   const on = useModuleEnabled('projects') === true
-  const isAdmin = useIsAdmin()
+  const maySettings = useCan('projects.manage')
   return (
     <Stack>
       <PageHeader icon={IconHammer} title={t('admin.projects.title')} description={t('admin.projects.description')}
         actions={on && (
           <>
-            {isAdmin && (
+            {maySettings && (
               <Button component={Link} to="/admin/modules/projects/settings" variant="default" leftSection={<IconSettings size={16} />}>
                 {t('admin.projects.settings')}
               </Button>

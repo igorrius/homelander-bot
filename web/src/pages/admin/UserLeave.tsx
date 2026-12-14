@@ -67,11 +67,12 @@ export function MoveOutButton({ card, disabled }: { card: UserCard; disabled?: b
 }
 
 /** The erase controls: the person's request (with Erase and Decline), an admin's own Erase, or that it was erased. */
-export function EraseBlock({ card, canErase }: { card: UserCard; canErase: boolean }) {
+export function EraseBlock({ card, canErase, canDecline }: { card: UserCard; canErase: boolean; canDecline: boolean }) {
   const { t, i18n } = useTranslation()
   const { user } = card
   const action = useUserAction()
-  const staff = user.isAdmin || user.isOperator
+  // A person who holds a role is refused erasure until their roles are taken away.
+  const staff = user.roles.length > 0
   const run = (a: 'erase' | 'erase/decline') =>
     action.mutate({ id: user.id, action: a }, {
       onSuccess: () => notifications.show({ message: t(a === 'erase' ? 'admin.user.leave.erased' : 'admin.user.leave.declined'), color: 'green' }),
@@ -96,13 +97,15 @@ export function EraseBlock({ card, canErase }: { card: UserCard; canErase: boole
           <Stack gap="xs">
             <Text size="sm">{t('admin.user.leave.requestText', { at: formatDateTime(user.eraseRequestedAt, i18n.language) })}</Text>
             {canErase && staff && <Text size="xs" c="dimmed">{t('admin.user.leave.staffFirst')}</Text>}
-            {canErase ? (
+            {canErase || canDecline ? (
               <Group gap="xs">
                 {eraseButton}
-                <ConfirmButton size="xs" variant="default" disabled={action.isPending} message={t('admin.user.leave.declineConfirm')}
-                  onConfirm={() => run('erase/decline')}>
-                  {t('admin.user.leave.decline')}
-                </ConfirmButton>
+                {canDecline && (
+                  <ConfirmButton size="xs" variant="default" disabled={action.isPending} message={t('admin.user.leave.declineConfirm')}
+                    onConfirm={() => run('erase/decline')}>
+                    {t('admin.user.leave.decline')}
+                  </ConfirmButton>
+                )}
               </Group>
             ) : (
               <Text size="xs" c="dimmed">{t('admin.user.leave.adminsDecide')}</Text>

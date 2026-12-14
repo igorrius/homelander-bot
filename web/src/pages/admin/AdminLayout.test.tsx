@@ -34,16 +34,29 @@ describe('AdminLayout', () => {
     expect(help).toHaveAttribute('target', '_blank')
   })
 
-  it('gives an operator the day-to-day sections only', async () => {
-    mockApi({ ...adminRoutes, 'GET /me': { body: { ...admin, isAdmin: false, isOperator: true } } })
+  it('shows a staff member only the pages their permissions open', async () => {
+    mockApi({ ...adminRoutes, 'GET /me': { body: { ...admin, permissions: ['feed.publish', 'staff'], roles: [{ id: 2, key: 'editor', name: 'Editor' }] } } })
+    renderApp('/admin')
+    expect(await screen.findByRole('link', { name: uk.admin.nav.feed })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: uk.admin.nav.backups })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: uk.admin.nav.users })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: toggle(uk.admin.navGroup.maintenance) })).not.toBeInTheDocument()
+  })
+
+  it('tells a staff member a page they may not open is not theirs', async () => {
+    mockApi({ ...adminRoutes, 'GET /me': { body: { ...admin, permissions: ['feed.publish', 'staff'], roles: [{ id: 2, key: 'editor', name: 'Editor' }] } } })
     renderApp('/admin/site')
-    expect(await screen.findByTestId('admin-only')).toHaveTextContent(uk.admin.roles.adminOnly.title)
-    expect(screen.getByRole('link', { name: uk.admin.nav.users })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: uk.admin.nav.chats })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: toggle(uk.admin.navGroup.integrations) })).not.toBeInTheDocument()
-    for (const name of [uk.admin.nav.site, uk.admin.nav.modules, uk.admin.nav.serviceAccounts, uk.admin.nav.backups, uk.admin.nav.audit, uk.admin.nav.houses]) {
+    expect(await screen.findByTestId('no-access')).toHaveTextContent(uk.admin.roles.noAccess.title)
+    expect(await screen.findByRole('link', { name: uk.admin.nav.feed })).toBeInTheDocument()
+    for (const name of [uk.admin.nav.site, uk.admin.nav.modules, uk.admin.nav.serviceAccounts, uk.admin.nav.audit]) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     }
+  })
+
+  it('sends a person without a role to the site', async () => {
+    mockApi({ ...adminRoutes, 'GET /me': { body: { ...admin, permissions: [], roles: [] } } })
+    renderApp('/admin/users')
+    expect(await screen.findByRole('heading', { name: 'Тестова громада' })).toBeInTheDocument()
   })
 
   it('opens the overview by default', async () => {

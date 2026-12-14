@@ -8,6 +8,7 @@ import type { Entrance } from '../../../api/types'
 import { useApiErrors } from '../../../lib/errors'
 import { entranceLabel } from '../../../lib/premises'
 import classes from './FloorGrid.module.css'
+import { useCan } from '../../../lib/permissions'
 
 /**
  * The header of an entrance's column group in the floor grid: its name; clicking it opens a small
@@ -21,6 +22,7 @@ export function EntranceHeader({ entrance }: { entrance: Entrance }) {
   const remove = useDeleteEntrance()
   const { message, fields } = useApiErrors(rename.error ?? remove.error)
   const label = entranceLabel(t, entrance)
+  const mayEdit = useCan('stock.manage')
   const plain = entranceLabel(t, { number: entrance.number, name: '' })
   const open = () => {
     setName(entrance.name)
@@ -36,6 +38,13 @@ export function EntranceHeader({ entrance }: { entrance: Entrance }) {
         notifications.show({ color: 'green', message: t('admin.stock.saved') })
       },
     })
+  }
+  if (!mayEdit) {
+    return (
+      <span className={classes.headButton} title={label}>
+        <span className={classes.headText}>{label}</span>
+      </span>
+    )
   }
   return (
     <Popover opened={opened} onChange={setOpened} position="bottom-start" withArrow trapFocus shadow="md" width={280}

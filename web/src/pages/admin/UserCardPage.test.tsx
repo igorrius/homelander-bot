@@ -4,7 +4,7 @@ import type { UserCard } from '../../api/types'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi, type Route } from '../../test/api'
-import { admin as meAdmin, adminPremiseSearch, adminRoutes, feedModule, houses, labels, penaltiesModule, penalty, site, statuses, userCard } from '../../test/fixtures'
+import { admin as meAdmin, adminPremiseSearch, adminRole, adminRoutes, feedModule, houses, labels, penaltiesModule, penalty, site, statuses, userCard } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 import { choose, pickPremise } from '../../test/select'
 
@@ -30,6 +30,9 @@ async function section(name: string | RegExp) {
   const nav = await screen.findByRole('navigation', { name: uk.admin.user.sectionsNav })
   return within(nav).findByRole('link', { name })
 }
+
+// The switch's name carries its hint too.
+const adminSwitch = new RegExp(`^${uk.admin.user.administrator}`)
 
 describe('UserCardPage', () => {
   beforeEach(async () => {
@@ -268,39 +271,81 @@ describe('UserCardPage', () => {
   })
 
   it('locks the first admin: no disable button, admin switch disabled', async () => {
-    mockApi(routes(userCard({ isAdmin: true, source: 'bootstrap' })))
+    mockApi(routes(userCard({ roles: [adminRole], source: 'bootstrap' })))
     renderApp('/admin/users/5')
-    expect(await screen.findByRole('combobox', { name: uk.admin.roles.label })).toBeDisabled()
+    expect(await screen.findByRole('switch', { name: adminSwitch })).toBeDisabled()
     expect(screen.queryByRole('button', { name: uk.admin.user.disable })).not.toBeInTheDocument()
     expect(screen.getByText(uk.admin.user.firstAdminLocked)).toBeInTheDocument()
   })
 
   it('hides unlink for the first admin', async () => {
-    mockApi(routes(userCard({ isAdmin: true, source: 'bootstrap' })))
+    mockApi(routes(userCard({ roles: [adminRole], source: 'bootstrap' })))
     renderApp('/admin/users/5?tab=channels')
     expect(await screen.findByRole('heading', { name: uk.admin.user.channels })).toBeInTheDocument()
     expect(screen.getAllByText('@olena_test').length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: uk.admin.user.unlink })).not.toBeInTheDocument()
   })
 
-  it('changes the role and shows last-admin refusal', async () => {
-    const card = userCard({ isAdmin: true })
-    const { calls } = mockApi(routes(card, { 'PATCH /admin/users/5': { status: 409, body: { error: { code: 'last_admin' } } } }))
+  it('makes a person an Administrator through the role endpoint', async () => {
+    const { calls } = mockApi(routes(userCard(), { 'POST /admin/users/5/roles': { body: userCard({ roles: [adminRole] }) } }))
     const { user } = renderApp('/admin/users/5')
-    expect(await screen.findByRole('combobox', { name: uk.admin.roles.label })).toHaveValue(uk.admin.roles.admin)
-    await choose(user, uk.admin.roles.label, uk.admin.roles.operator)
-    expect(await screen.findByText(uk.errors.last_admin)).toBeInTheDocument()
-    expect(callsTo(calls, 'PATCH /admin/users/5').map((c) => c.body)).toEqual([{ isAdmin: false, isOperator: true }])
-    expect(screen.getByRole('combobox', { name: uk.admin.roles.label })).toHaveValue(uk.admin.roles.admin)
+    const sw = await screen.findByRole('switch', { name: adminSwitch })
+    expect(sw).not.toBeChecked()
+    await user.click(sw)
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/users/5/roles').map((c) => c.body)).toEqual([{ roleId: 1 }]))
+    await waitFor(() => expect(screen.getByRole('switch', { name: adminSwitch })).toBeChecked())
+    expect(callsTo(calls, 'PATCH /admin/users/5')).toHaveLength(0)
   })
 
-  it('keeps an operator away from roles and from staff accounts', async () => {
-    mockApi({ ...routes(userCard({ isAdmin: true })), 'GET /me': { body: { ...meAdmin, isAdmin: false, isOperator: true } } })
+  it('takes Administrator away and shows the last-admin refusal', async () => {
+    const card = userCard({ roles: [adminRole] })
+    const { calls } = mockApi(routes(card, { 'DELETE /admin/users/5/roles/1': { status: 409, body: { error: { code: 'last_admin' } } } }))
+    const { user } = renderApp('/admin/users/5')
+    const sw = await screen.findByRole('switch', { name: adminSwitch })
+    expect(sw).toBeChecked()
+    await user.click(sw)
+    expect(await screen.findByText(uk.errors.last_admin)).toBeInTheDocument()
+    expect(callsTo(calls, 'DELETE /admin/users/5/roles/1')).toHaveLength(1)
+    expect(screen.getByRole('switch', { name: adminSwitch })).toBeChecked()
+  })
+
+  it('shows the first-admin refusal of the role endpoint', async () => {
+    mockApi(routes(userCard({ roles: [adminRole] }), { 'DELETE /admin/users/5/roles/1': { status: 409, body: { error: { code: 'first_admin' } } } }))
+    const { user } = renderApp('/admin/users/5')
+    await user.click(await screen.findByRole('switch', { name: adminSwitch }))
+    expect(await screen.findByText(uk.errors.first_admin)).toBeInTheDocument()
+  })
+
+  it('shows residency and roles as facts, with no resident switch', async () => {
+    mockApi(routes(userCard({ resident: true, roles: [{ id: 2, key: 'editor', name: 'Editor' }] })))
     renderApp('/admin/users/5')
-    expect(await screen.findByText(uk.admin.roles.lockedForOperator)).toBeInTheDocument()
-    expect(screen.queryByRole('combobox', { name: uk.admin.roles.label })).not.toBeInTheDocument()
+    expect(await screen.findByText('Editor')).toBeInTheDocument()
+    expect(screen.getAllByText(uk.admin.user.resident).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('switch', { name: uk.admin.user.resident })).toBeNull()
+  })
+
+  it('keeps a staff member away from roles and from accounts with more rights', async () => {
+    mockApi({ ...routes(userCard({ roles: [adminRole] })), 'GET /me': { body: { ...meAdmin, roles: [{ id: 2, key: 'editor', name: 'Editor' }],
+      permissions: ['people.manage', 'people.view', 'staff'] } } })
+    renderApp('/admin/users/5')
+    expect(await screen.findByText(uk.admin.roles.lockedForStaff)).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: adminSwitch })).not.toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: uk.admin.user.isMcp })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: uk.admin.user.disable })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: uk.admin.user.saveDetails })).not.toBeInTheDocument()
+  })
+
+  it('shows a viewer with people.view only the card, without changes', async () => {
+    mockApi({ ...routes(userCard()), 'GET /me': { body: { ...meAdmin, roles: [{ id: 2, key: 'viewer', name: 'Viewer' }],
+      permissions: ['people.view', 'staff'] } } })
+    renderApp('/admin/users/5')
+    expect(await screen.findByRole('heading', { name: 'Olena Test' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: uk.admin.user.saveDetails })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: uk.admin.user.disable })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: uk.admin.user.editLabels })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: adminSwitch })).not.toBeInTheDocument()
+    const nav = await screen.findByRole('navigation', { name: uk.admin.user.sectionsNav })
+    expect(within(nav).queryByRole('link', { name: uk.admin.user.tabs.consents })).toBeNull()
   })
 
   it('unlinks Telegram after confirmation', async () => {
@@ -338,7 +383,7 @@ describe('UserCardPage', () => {
   })
 
   it('offers no activation without Telegram to an admin', async () => {
-    mockApi(routes({ ...userCard({ status: 'awaiting_activation', isAdmin: true, hasTelegram: false }), channels: [] }))
+    mockApi(routes({ ...userCard({ status: 'awaiting_activation', roles: [adminRole], hasTelegram: false }), channels: [] }))
     renderApp('/admin/users/5')
     await screen.findByRole('heading', { name: 'Olena Test' })
     expect(screen.queryByRole('button', { name: uk.admin.user.activate })).toBeNull()
@@ -402,13 +447,13 @@ describe('UserCardPage', () => {
 
   it('clears a refused flag error after a later action succeeds', async () => {
     mockApi(
-      routes(userCard({ status: 'pending_approval', isAdmin: true }), {
-        'PATCH /admin/users/5': { status: 409, body: { error: { code: 'last_admin' } } },
-        'POST /admin/users/5/approve': { body: userCard({ status: 'awaiting_activation', isAdmin: true }) },
+      routes(userCard({ status: 'pending_approval', roles: [adminRole] }), {
+        'DELETE /admin/users/5/roles/1': { status: 409, body: { error: { code: 'last_admin' } } },
+        'POST /admin/users/5/approve': { body: userCard({ status: 'awaiting_activation', roles: [adminRole] }) },
       }),
     )
     const { user } = renderApp('/admin/users/5')
-    await choose(user, uk.admin.roles.label, uk.admin.roles.none)
+    await user.click(await screen.findByRole('switch', { name: adminSwitch }))
     expect(await screen.findByText(uk.errors.last_admin)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: uk.admin.user.approve }))
     expect(await screen.findByText(uk.userStatus.awaiting_activation)).toBeInTheDocument()
@@ -416,18 +461,18 @@ describe('UserCardPage', () => {
   })
 
   it("does not carry one user's errors to another user's cached card", async () => {
-    const other = userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', isAdmin: true })
+    const other = userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', roles: [adminRole] })
     mockApi(
-      routes(userCard({ isAdmin: true }), {
+      routes(userCard({ roles: [adminRole] }), {
         'GET /admin/users/1': { body: other },
-        'PATCH /admin/users/5': { status: 409, body: { error: { code: 'last_admin' } } },
+        'DELETE /admin/users/5/roles/1': { status: 409, body: { error: { code: 'last_admin' } } },
       }),
     )
     const { user } = renderApp('/admin/users/1?tab=history')
     expect(await screen.findByRole('heading', { name: 'Adam Admin' })).toBeInTheDocument()
     // Card 1 lists an audit entry targeting user 5; open it, fail a change there, then go back.
     await user.click(screen.getByRole('link', { name: 'Olena Test' }))
-    await choose(user, uk.admin.roles.label, uk.admin.roles.none)
+    await user.click(await screen.findByRole('switch', { name: adminSwitch }))
     expect(await screen.findByText(uk.errors.last_admin)).toBeInTheDocument()
     await user.click(await section(uk.admin.user.tabs.history))
     await user.click((await screen.findAllByRole('link', { name: 'Adam Admin' }))[0])
@@ -436,7 +481,7 @@ describe('UserCardPage', () => {
   })
 
   it('offers the MCP switch only to an admin', async () => {
-    const { calls } = mockApi(routes(userCard({ isAdmin: true, isMcp: false }), { 'PATCH /admin/users/5': { body: userCard({ isAdmin: true, isMcp: true }) } }))
+    const { calls } = mockApi(routes(userCard({ roles: [adminRole], isMcp: false }), { 'PATCH /admin/users/5': { body: userCard({ roles: [adminRole], isMcp: true }) } }))
     const { user } = renderApp('/admin/users/5')
     const sw = await screen.findByRole('switch', { name: uk.admin.user.isMcp })
     expect(sw).not.toBeDisabled()
@@ -445,7 +490,7 @@ describe('UserCardPage', () => {
   })
 
   it('shows MCP off and disabled for a non-admin', async () => {
-    mockApi(routes(userCard({ isAdmin: false, isMcp: true })))
+    mockApi(routes(userCard({ roles: [], isMcp: true })))
     renderApp('/admin/users/5')
     const sw = await screen.findByRole('switch', { name: uk.admin.user.isMcp })
     expect(sw).toBeDisabled()
@@ -453,7 +498,7 @@ describe('UserCardPage', () => {
   })
 
   it('revokes a connected agent after confirmation', async () => {
-    const card = { ...userCard({ isAdmin: true, isMcp: true }), mcpGrants: [{ id: 3, clientName: 'Claude', createdAt: '2026-11-25T10:00:00Z', lastUsedAt: null, scopes: ['read', 'data', 'pages'] }] }
+    const card = { ...userCard({ roles: [adminRole], isMcp: true }), mcpGrants: [{ id: 3, clientName: 'Claude', createdAt: '2026-11-25T10:00:00Z', lastUsedAt: null, scopes: ['read', 'data', 'pages'] }] }
     const { calls } = mockApi(routes(card, { 'DELETE /admin/users/5/mcp-grants/3': { body: { ...card, mcpGrants: [] } } }))
     const { user } = renderApp('/admin/users/5?tab=channels')
     expect(await screen.findByRole('heading', { name: uk.admin.user.agents.title })).toBeInTheDocument()
@@ -465,7 +510,7 @@ describe('UserCardPage', () => {
 
   it('narrows what a connected agent may do', async () => {
     const grant = { id: 3, clientName: 'Claude', createdAt: '2026-11-25T10:00:00Z', lastUsedAt: null, scopes: ['read', 'data', 'pages'] }
-    const card = { ...userCard({ isAdmin: true, isMcp: true }), mcpGrants: [grant] }
+    const card = { ...userCard({ roles: [adminRole], isMcp: true }), mcpGrants: [grant] }
     const narrowed = { ...card, mcpGrants: [{ ...grant, scopes: ['read', 'pages'] }] }
     const { calls } = mockApi(routes(card, { 'PATCH /admin/users/5/mcp-grants/3': { body: narrowed } }))
     const { user } = renderApp('/admin/users/5?tab=channels')
@@ -479,7 +524,7 @@ describe('UserCardPage', () => {
   })
 
   it('shows an admin how to connect an agent on their own card', async () => {
-    const own = { ...userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', isAdmin: true, isMcp: true }), mcpGrants: [] }
+    const own = { ...userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', roles: [adminRole], isMcp: true }), mcpGrants: [] }
     mockApi({ ...routes(own), 'GET /admin/users/1': { body: own } })
     renderApp('/admin/users/1?tab=channels')
     const url = `${window.location.origin}/mcp`
@@ -495,7 +540,7 @@ describe('UserCardPage', () => {
   })
 
   it('lists connected agents above the connection instructions', async () => {
-    const own = { ...userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', isAdmin: true, isMcp: true }), mcpGrants: [] }
+    const own = { ...userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', roles: [adminRole], isMcp: true }), mcpGrants: [] }
     mockApi({ ...routes(own), 'GET /admin/users/1': { body: own } })
     renderApp('/admin/users/1?tab=channels')
     const connect = await screen.findByRole('heading', { name: uk.admin.user.connect.title })
@@ -504,20 +549,20 @@ describe('UserCardPage', () => {
   })
 
   it('asks the admin to turn MCP on first', async () => {
-    const own = { ...userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', isAdmin: true, isMcp: false }), mcpGrants: [] }
+    const own = { ...userCard({ id: 1, firstName: 'Adam', lastName: 'Admin', roles: [adminRole], isMcp: false }), mcpGrants: [] }
     mockApi({ ...routes(own), 'GET /admin/users/1': { body: own } })
     renderApp('/admin/users/1?tab=channels')
     expect(await screen.findByText(uk.admin.user.connect.turnOnFirst)).toBeInTheDocument()
   })
 
   it("does not show connection steps on another user's card", async () => {
-    mockApi(routes(userCard({ isAdmin: true, isMcp: true })))
+    mockApi(routes(userCard({ roles: [adminRole], isMcp: true })))
     renderApp('/admin/users/5?tab=channels')
     expect(await screen.findByRole('heading', { name: uk.admin.user.agents.title })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: uk.admin.user.connect.title })).toBeNull()
   })
   it('marks a person as moved out', async () => {
-    const after = userCard({ status: 'disabled', isResident: false })
+    const after = userCard({ status: 'disabled', resident: false })
     const { calls } = mockApi(routes(userCard(), { 'POST /admin/users/5/move-out': { body: after } }))
     const { user } = renderApp('/admin/users/5')
     await user.click(await screen.findByRole('button', { name: uk.admin.user.leave.moveOut }))
@@ -542,8 +587,8 @@ describe('UserCardPage', () => {
   })
 
   it('lets an admin stop someone who moved out from coming back', async () => {
-    const moved = userCard({ status: 'disabled', isResident: false, movedOutAt: '2026-12-01T10:00:00Z' })
-    const { calls } = mockApi(routes(moved, { 'POST /admin/users/5/disable': { body: userCard({ status: 'disabled', isResident: false }) } }))
+    const moved = userCard({ status: 'disabled', resident: false, movedOutAt: '2026-12-01T10:00:00Z' })
+    const { calls } = mockApi(routes(moved, { 'POST /admin/users/5/disable': { body: userCard({ status: 'disabled', resident: false }) } }))
     const { user } = renderApp('/admin/users/5')
     expect(await screen.findByTestId('moved-out')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: uk.admin.user.leave.moveOut })).toBeNull()

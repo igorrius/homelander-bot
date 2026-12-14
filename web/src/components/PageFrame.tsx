@@ -9,6 +9,7 @@ import { isOurPageUrl } from '../lib/pageUrl'
 import type { PageLoading } from '../api/types'
 import { frameHomes, type FrameHome } from '../lib/frameHomes'
 import { BootScreen } from './BootScreen'
+import { can, canAll } from '../lib/permissions'
 
 /** The frame may run scripts and open links, never share our origin (no allow-same-origin). */
 export const PAGE_SANDBOX =
@@ -70,7 +71,8 @@ function useAccountData(enabled: boolean, lang: string): AccountData | null {
     return {
       type: 'homelander:account',
       signedIn: Boolean(me.data),
-      admin: Boolean(me.data?.isAdmin),
+      // The panel link: whoever holds a role.
+      admin: can(me.data, 'staff'),
       lang,
       languages: JSON.parse(key) as AccountData['languages'],
       labels: { login: t('home.login'), register: t('home.register'), cabinet: t('home.cabinet'), admin: t('home.admin'),
@@ -96,7 +98,7 @@ function useFrameData(enabled: boolean): FrameData | null {
     // A failed load still tells the page who is looking, so it shows the public view instead of waiting.
     return {
       type: 'homelander:data',
-      viewer: { signedIn: true, resident: me.data.isResident, admin: me.data.isAdmin, homes: frameHomes(me.data) },
+      viewer: { signedIn: true, resident: me.data.resident, admin: canAll(me.data), homes: frameHomes(me.data) },
       items: mine.data ?? null,
     }
   }, [enabled, me.isPending, me.data, mine.isPending, mine.data])

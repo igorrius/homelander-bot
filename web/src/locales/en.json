@@ -89,20 +89,11 @@
   },
   "admin": {
     "roles": {
-      "label": "Role in the admin panel",
-      "none": "No role",
-      "operator": "Operator",
-      "admin": "Admin",
-      "hint": {
-        "none": "Can't open the admin panel.",
-        "operator": "Day-to-day work: residents, property checks, chats, news, polls, penalties, projects, cars. No system settings.",
-        "admin": "Everything, including roles, modules, AI agents, service accounts, the site and backups."
+      "noAccess": {
+        "title": "Not part of your role",
+        "text": "Your roles don't open this section. Ask an administrator if you need it."
       },
-      "lockedForOperator": "Only an admin can change the accounts of admins and operators.",
-      "adminOnly": {
-        "title": "For admins only",
-        "text": "This section manages the system, so only admins open it. Ask an admin if you need a change here."
-      }
+      "lockedForStaff": "This person's roles give rights you don't have, so only someone who holds them can change this account."
     },
     "title": "Admin panel",
     "menu": "Menu",
@@ -179,9 +170,8 @@
       "clearSearch": "Clear search",
       "house": "House",
       "status": "Status",
-      "isAdmin": "Admin",
       "role": "Role",
-      "isResident": "Resident",
+      "resident": "Resident",
       "flags": "Roles",
       "telegram": "Telegram",
       "linked": "Telegram linked",
@@ -191,8 +181,9 @@
       }
     },
     "user": {
-      "isResident": "Resident",
-      "isAdmin": "Admin",
+      "resident": "Resident",
+      "administrator": "Administrator",
+      "administratorHint": "Everything, including roles, modules, AI agents, service accounts, the site and backups.",
       "details": "Details",
       "saveDetails": "Save details",
       "locale": "Language of bot messages",
@@ -219,7 +210,6 @@
       "editResidency": "Change premise",
       "removeResidency": "Remove premise",
       "removeResidencyConfirm": "Remove {{place}} from this user?",
-      "notResidentHint": "Not marked as a resident: the premises are kept but not counted.",
       "audit": "Recent actions",
       "allAudit": "All entries",
       "created": "Created {{at}}",
@@ -2874,6 +2864,7 @@
     "not_found": "Not found.",
     "conflict": "This action is not possible in the current state.",
     "forbidden": "You do not have access to this.",
+    "permission_denied": "Your roles don't allow this.",
     "last_admin": "This is the last active administrator: they cannot lose admin rights or be disabled.",
     "first_admin": "This is the first administrator: they cannot be disabled, lose admin rights or be unlinked from a messenger.",
     "rate_limited": "Too many attempts. Please wait a few minutes and try again.",

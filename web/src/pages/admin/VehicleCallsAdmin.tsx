@@ -1,13 +1,13 @@
-import { Alert, Anchor, Badge, Button, Card, Code, Divider, Group, Input, Loader, NumberInput, Pagination, SegmentedControl, Stack, Table, Text } from '@mantine/core'
+import { Alert, Badge, Button, Card, Code, Divider, Group, Input, Loader, NumberInput, Pagination, SegmentedControl, Stack, Table, Text } from '@mantine/core'
 import { IconPhoneCall } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 import { useAdminVehicleCalls, useSaveVehicleSettings, useVehicleSettings, type VehicleSettings } from '../../api/vehicles'
 import { EmptyState } from '../../components/EmptyState'
 import { LabelSelect } from '../../components/LabelPicker'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
+import { PageLink } from '../../components/PageLink'
 
 const pageSize = 50
 
@@ -42,7 +42,7 @@ export function VehicleCallLog() {
                   <Table.Td>{formatDateTime(c.createdAt, i18n.language)}</Table.Td>
                   <Table.Td><Code fw={700}>{c.plate}</Code></Table.Td>
                   <Table.Td>
-                    {c.caller ? <Anchor component={Link} to={`/admin/users/${c.caller.id}`}>{c.caller.name || `#${c.caller.id}`}</Anchor>
+                    {c.caller ? <PageLink to={`/admin/users/${c.caller.id}`}>{c.caller.name || `#${c.caller.id}`}</PageLink>
                       : (c.module || t('vehicles.calls.unknown'))}
                     {c.caller?.premises && <Text size="xs" c="dimmed">{c.caller.premises}</Text>}
                   </Table.Td>
@@ -54,7 +54,7 @@ export function VehicleCallLog() {
                     <Stack gap={2}>
                       {c.owners.map((o) => (
                         <Text key={o.id} size="sm">
-                          <Anchor component={Link} to={`/admin/users/${o.id}`}>{o.name || `#${o.id}`}</Anchor>
+                          <PageLink to={`/admin/users/${o.id}`}>{o.name || `#${o.id}`}</PageLink>
                           {o.answer && ` — ${t(`vehicles.calls.myAnswer.${o.answer}`)}`}
                         </Text>
                       ))}

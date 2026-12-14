@@ -119,6 +119,17 @@ export function useDeletePost() {
   })
 }
 
+/** Uploads a news photo (feed.publish: the post's own route, not the data space's) and returns its asset id. */
+export function useUploadFeedImage() {
+  return useMutation<{ id: number; url: string }, ApiError, File>({
+    mutationFn: (file) => {
+      const body = new FormData()
+      body.append('file', file)
+      return api<{ id: number; url: string }>('/admin/feed/assets', { method: 'POST', body })
+    },
+  })
+}
+
 /** The cabinet feed, 20 posts a page; the next page comes by the cursor of the last one. */
 export function useCabinetFeed(enabled = true) {
   return useInfiniteQuery({

@@ -11,6 +11,7 @@ import { premiseEntrance, premiseLabel } from '../../../lib/premises'
 import { StatusBadge } from '../StatusBadge'
 import { PremiseProperty } from '../property/PremiseProperty'
 import { PremiseEditor } from './PremiseEditor'
+import { useCan } from '../../../lib/permissions'
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -30,6 +31,9 @@ export function PremisePage() {
   const card = usePremise(id)
   const houseKey = card.data ? (card.data.premise.houseId ?? 'common') : null
   const siblings = useStock(houseKey)
+  // Without people.view the server sends no residents: the block is left out, not shown empty.
+  const mayPeople = useCan('people.view')
+  const mayProperty = useCan('property.manage')
   if (card.isPending) return <Loader />
   if (card.isError) return <Alert color="red">{errorText(t, card.error)}</Alert>
   const { premise: p, residents } = card.data
@@ -57,7 +61,7 @@ export function PremisePage() {
             <Anchor component={Link} to={gridLink} size="sm">{t('admin.premises.grid')}</Anchor>
           </Stack>
         </Card>
-        <Card withBorder>
+        {mayPeople && <Card withBorder>
           <Stack gap="sm">
             <Title order={3} size="h4">{t('admin.premises.residents')}</Title>
             {residents.length === 0 ? (
@@ -79,9 +83,9 @@ export function PremisePage() {
               </Stack>
             )}
           </Stack>
-        </Card>
+        </Card>}
       </SimpleGrid>
-      <PremiseProperty premiseId={p.id} />
+      {mayProperty && <PremiseProperty premiseId={p.id} />}
     </Stack>
   )
 }

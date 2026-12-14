@@ -12,6 +12,7 @@ import { light, ownershipColor, registrationColor, strong, typeColor } from './c
 import { EntranceHeader } from './EntranceHeader'
 import classes from './FloorGrid.module.css'
 import { PremiseEditor } from './PremiseEditor'
+import { useCan } from '../../../lib/permissions'
 
 type ColorBy = 'type' | 'registration' | 'ownership'
 
@@ -70,6 +71,7 @@ export function FloorGrid({ house, premises, entrances = [], hasRules = false }:
 }) {
   const { t } = useTranslation()
   const phone = useMediaQuery('(max-width: 48em)')
+  const mayAdd = useCan('stock.manage') // a new premise
   const [colorBy, setColorBy] = useState<ColorBy>('type')
   const propertyOn = useModuleEnabled('property') === true
   const states = usePropertyStates(house ? house.id : 'common', propertyOn && colorBy === 'ownership')
@@ -234,6 +236,7 @@ export function FloorGrid({ house, premises, entrances = [], hasRules = false }:
   }
 
   const add = (floor: number | null, column?: Column) => {
+    if (!mayAdd) return null
     const entrance = column?.entrance ?? null
     const key = `+${floor ?? 'none'}${column ? `|${column.key}` : ''}`
     const where = column ? (entrance ? entranceLabel(t, entrance) : t('premise.noEntrance')) : null

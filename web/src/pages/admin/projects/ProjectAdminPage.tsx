@@ -18,7 +18,7 @@ import { errorText, useApiErrors } from '../../../lib/errors'
 import { fullName, maskPhone } from '../../../lib/format'
 import { NotFoundPage } from '../../NotFoundPage'
 import { ModuleGate } from '../ModuleOff'
-import { useIsAdmin } from '../../../lib/roles'
+import { useCan } from '../../../lib/permissions'
 
 type Member = ProjectPerms & { userId: number; name: string }
 const perms = ['money', 'work', 'manage'] as const
@@ -121,7 +121,7 @@ function AdminCard({ p }: { p: Project }) {
   const { t } = useTranslation()
   const act = useProjectAdminAction(p.id)
   const [deleting, setDeleting] = useState(false)
-  const isAdmin = useIsAdmin() // deleting a project is an admin's
+  const mayDelete = useCan('projects.manage') // POST /admin/projects/{id}/delete
   return (
     <Card withBorder data-testid="project-admin-card">
       <Stack gap="sm">
@@ -154,7 +154,7 @@ function AdminCard({ p }: { p: Project }) {
           {p.published && (
             <Button component={Link} to={`/my/projects/${p.id}`} variant="default" leftSection={<IconEye size={16} />}>{t('admin.projects.view')}</Button>
           )}
-          {isAdmin && <Button variant="subtle" color="red" leftSection={<IconTrash size={16} />} onClick={() => setDeleting(true)}>{t('admin.projects.delete')}</Button>}
+          {mayDelete && <Button variant="subtle" color="red" leftSection={<IconTrash size={16} />} onClick={() => setDeleting(true)}>{t('admin.projects.delete')}</Button>}
         </Group>
         {act.error && <Alert color="red">{errorText(t, act.error)}</Alert>}
       </Stack>

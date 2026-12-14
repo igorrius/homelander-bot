@@ -12,6 +12,8 @@ import { useLocalized } from '../../lib/localized'
 import { entranceLabel } from '../../lib/premises'
 import { HouseForm } from './HouseForm'
 import { PageHeader } from '../../components/PageHeader'
+import { useCan } from '../../lib/permissions'
+import { ReadOnly } from '../../components/ReadOnly'
 
 /** The house's areas: total, living, the average apartment and how many premises have an area. */
 function AreaCard({ houseId }: { houseId: number }) {
@@ -101,6 +103,7 @@ export function HousePage() {
   const id = Number(useParams().id)
   const detail = useHouse(id)
   const update = useUpdateHouse(id)
+  const mayEdit = useCan('stock.manage')
   if (detail.isPending) return <Loader />
   if (detail.isError) return <Alert color="red">{errorText(t, detail.error)}</Alert>
   const { house, stats } = detail.data
@@ -126,8 +129,10 @@ export function HousePage() {
           <Group justify="space-between">
             <Title order={3}>{t('admin.house.settings')}</Title>
           </Group>
-          <HouseForm key={JSON.stringify(house)} initial={house} busy={update.isPending} error={update.error}
-            onSave={(v) => update.mutate(v, { onSuccess: () => notifications.show({ message: t('common.saved'), color: 'green' }) })} />
+          <ReadOnly readOnly={!mayEdit}>
+            <HouseForm key={JSON.stringify(house)} initial={house} busy={update.isPending} error={update.error}
+              onSave={(v) => update.mutate(v, { onSuccess: () => notifications.show({ message: t('common.saved'), color: 'green' }) })} />
+          </ReadOnly>
         </Stack>
       </Card>
     </Stack>

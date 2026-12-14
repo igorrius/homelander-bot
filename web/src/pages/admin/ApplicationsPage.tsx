@@ -14,7 +14,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { errorText, useApiErrors } from '../../lib/errors'
 import { ApplicationList } from './ApplicationList'
 import { JoinRequestList } from './JoinRequestList'
-import { useIsAdmin } from '../../lib/roles'
+import { useCan } from '../../lib/permissions'
 
 /**
  * The cap on waiting applications (past it the form closes for a while), the hours to send the form from a join request
@@ -97,7 +97,7 @@ export function ApplicationsPage() {
       return next
     })
   const allOn = items.length > 0 && picked.length === items.length
-  const isAdmin = useIsAdmin() // the applications settings are an admin's
+  const mayReview = useCan('applications.review') // the resident list and the applications settings
   // Registrations (the community's own applications) and requests to join its Telegram groups (#391).
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'groups' ? 'groups' : 'registrations'
@@ -107,12 +107,12 @@ export function ApplicationsPage() {
       <PageHeader icon={IconInbox} title={t('admin.applications.title')} description={t('admin.applications.hint')}
         actions={
           <Group gap="xs">
-            {isAdmin && (
+            {mayReview && (
               <Button variant="default" leftSection={<IconListCheck size={16} />} component={Link} to="/admin/applications/auto-approve">
                 {t('admin.residentList.open')}
               </Button>
             )}
-            {isAdmin && (
+            {mayReview && (
               <Button variant="default" leftSection={<IconSettings size={16} />} onClick={settingsModal.open}>
                 {t('admin.applications.settings.open')}
               </Button>

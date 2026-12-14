@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi, type MockRequest } from '../../test/api'
-import { adminRoutes, adminUser, houses, userCard } from '../../test/fixtures'
+import { admin, adminRole, adminRoutes, adminUser, houses, userCard } from '../../test/fixtures'
 import { currentLocation, renderApp } from '../../test/render'
 import { choose } from '../../test/select'
 
@@ -31,9 +31,9 @@ describe('UsersPage', () => {
 
   it('marks an effective MCP agent, but not a stored flag without admin or on an inactive user', async () => {
     const items = [
-      adminUser({ id: 1, firstName: 'Agent', lastName: 'One', isAdmin: true, isMcp: true }),
-      adminUser({ id: 2, firstName: 'Plain', lastName: 'Two', isAdmin: false, isMcp: true }),
-      adminUser({ id: 3, firstName: 'Off', lastName: 'Three', isAdmin: true, isMcp: true, status: 'disabled' }),
+      adminUser({ id: 1, firstName: 'Agent', lastName: 'One', roles: [adminRole], isMcp: true }),
+      adminUser({ id: 2, firstName: 'Plain', lastName: 'Two', roles: [], isMcp: true }),
+      adminUser({ id: 3, firstName: 'Off', lastName: 'Three', roles: [adminRole], isMcp: true, status: 'disabled' }),
     ]
     mockApi({ ...routes, 'GET /admin/users': { body: { items, total: 3 } } })
     renderApp('/admin/users')
@@ -82,13 +82,15 @@ describe('UsersPage', () => {
     await waitFor(() => expect(lastQuery(calls).has('q')).toBe(false))
   })
 
-  it('filters by house, status and flags', async () => {
+  it('filters by house, status, role and residency', async () => {
     const { calls } = mockApi(routes)
     const { user } = renderApp('/admin/users')
     await choose(user, uk.admin.users.house, 'House A')
     await user.click(screen.getByRole('tab', { name: new RegExp(uk.userStatus.active) }))
-    await choose(user, uk.admin.users.role, uk.admin.roles.operator)
-    await waitFor(() => expect(lastQuery(calls).get('isOperator')).toBe('true'))
+    await choose(user, uk.admin.users.role, 'Editor')
+    await waitFor(() => expect(lastQuery(calls).get('role')).toBe('editor'))
+    await choose(user, uk.admin.users.resident, uk.common.yes)
+    await waitFor(() => expect(lastQuery(calls).get('resident')).toBe('true'))
     expect(lastQuery(calls).get('houseId')).toBe('1')
     expect(lastQuery(calls).get('status')).toBe('active')
     expect(currentLocation()).toContain('status=active')
@@ -140,21 +142,29 @@ describe('UsersPage', () => {
     await waitFor(() => expect(lastQuery(calls).get('page')).toBe('2'))
   })
 
-  it('adds a user and opens the card', async () => {
+  it('adds an Administrator and opens the card', async () => {
     const card = userCard({ id: 7, firstName: 'Petro', lastName: 'Test', phone: '+380500000003', status: 'awaiting_activation' })
-    const { calls } = mockApi({ ...routes, 'POST /admin/users': { status: 201, body: card }, 'GET /admin/users/7': { body: card } })
+    const { calls } = mockApi({ ...routes, 'POST /admin/users': { status: 201, body: card }, 'GET /admin/users/7': { body: card },
+      'POST /admin/users/7/roles': { body: { ...card, user: { ...card.user, roles: [adminRole] } } } })
     const { user } = renderApp('/admin/users')
     await user.click(await screen.findByRole('button', { name: uk.admin.users.add }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText(uk.register.phone), '+380500000003')
     await user.type(within(dialog).getByLabelText(uk.register.firstName), 'Petro')
     await user.type(within(dialog).getByLabelText(uk.register.lastName), 'Test')
-    await choose(user, uk.admin.roles.label, uk.admin.roles.admin)
+    expect(within(dialog).queryByRole('checkbox', { name: uk.admin.user.resident })).toBeNull()
+    await user.click(await within(dialog).findByRole('switch', { name: new RegExp(`^${uk.admin.user.administrator}`) }))
     await user.click(within(dialog).getByRole('button', { name: uk.common.save }))
     await waitFor(() => expect(currentLocation()).toBe('/admin/users/7'))
-    expect(callsTo(calls, 'POST /admin/users').map((c) => c.body)).toEqual([
-      { phone: '+380500000003', firstName: 'Petro', lastName: 'Test', isResident: false, isAdmin: true, isOperator: false },
-    ])
+    expect(callsTo(calls, 'POST /admin/users').map((c) => c.body)).toEqual([{ phone: '+380500000003', firstName: 'Petro', lastName: 'Test' }])
+    expect(callsTo(calls, 'POST /admin/users/7/roles').map((c) => c.body)).toEqual([{ roleId: 1 }])
+  })
+
+  it('offers no Add button without people.manage', async () => {
+    mockApi({ ...routes, 'GET /me': { body: { ...admin, permissions: ['people.view', 'staff'] } } })
+    renderApp('/admin/users')
+    expect(await screen.findByRole('link', { name: 'Olena Test' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: uk.admin.users.add })).toBeNull()
   })
 
   it('shows a taken phone', async () => {

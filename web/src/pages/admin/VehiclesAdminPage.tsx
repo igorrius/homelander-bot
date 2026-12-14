@@ -1,9 +1,9 @@
-import { Alert, Anchor, Button, Card, CloseButton, Code, Group, Loader, Modal, Pagination, Stack, Table, Tabs, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Card, CloseButton, Code, Group, Loader, Modal, Pagination, Stack, Table, Tabs, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconCar, IconDownload, IconPencil, IconPhoneCall, IconSearch, IconSettings } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { useAdminRemoveVehicle, useAdminUpdateVehicle, useAdminVehicles, type AdminVehicle } from '../../api/vehicles'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { EmptyState } from '../../components/EmptyState'
@@ -13,7 +13,8 @@ import { errorText } from '../../lib/errors'
 import { formatDate } from '../../lib/format'
 import { ModuleGate } from './ModuleOff'
 import { VehicleCallLog, VehicleSettingsTab } from './VehicleCallsAdmin'
-import { useIsAdmin } from '../../lib/roles'
+import { useCan } from '../../lib/permissions'
+import { PageLink } from '../../components/PageLink'
 
 const pageSize = 50
 
@@ -27,7 +28,7 @@ export function VehicleList({ userId }: { userId?: number }) {
   const update = useAdminUpdateVehicle()
   const remove = useAdminRemoveVehicle()
   const [editing, setEditing] = useState<AdminVehicle | null>(null)
-  const isAdmin = useIsAdmin()
+  const mayExport = useCan('privacy.manage') // GET /admin/vehicles/export.csv
   const total = list.data?.total ?? 0
   return (
     <Stack>
@@ -36,7 +37,7 @@ export function VehicleList({ userId }: { userId?: number }) {
           <TextInput leftSection={<IconSearch size={16} />} placeholder={t('admin.vehicles.search')} value={typed} maw={420} style={{ flex: 1 }}
             onChange={(e) => { setTyped(e.currentTarget.value); setPage(1) }}
             rightSection={typed && <CloseButton size="sm" aria-label={t('common.close')} onClick={() => setTyped('')} />} />
-          {isAdmin && (
+          {mayExport && (
             <Button component="a" href={`/api/v1/admin/vehicles/export.csv?lang=${i18n.language}`} download variant="light"
               leftSection={<IconDownload size={16} />}>{t('admin.vehicles.export')}</Button>
           )}
@@ -69,9 +70,9 @@ export function VehicleList({ userId }: { userId?: number }) {
                     <Table.Td>{v.name}</Table.Td>
                     {!userId && (
                       <Table.Td>
-                        <Anchor component={Link} to={`/admin/users/${v.owner.id}`}>
+                        <PageLink to={`/admin/users/${v.owner.id}`}>
                           {[v.owner.firstName, v.owner.lastName].filter(Boolean).join(' ') || `#${v.owner.id}`}
-                        </Anchor>
+                        </PageLink>
                       </Table.Td>
                     )}
                     <Table.Td>{formatDate(v.createdAt, i18n.language)}</Table.Td>
@@ -107,8 +108,8 @@ export function VehiclesAdminPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const raw = params.get('tab')
-  const isAdmin = useIsAdmin() // settings and the export are an admin's
-  const tab: Tab = tabs.find((x) => x === raw && (isAdmin || x !== 'settings')) ?? 'cars'
+  const maySettings = useCan('vehicles.manage') // GET/PUT /admin/vehicles/settings
+  const tab: Tab = tabs.find((x) => x === raw && (maySettings || x !== 'settings')) ?? 'cars'
   return (
     <Stack>
       <PageHeader icon={IconCar} title={t('admin.vehicles.title')} description={t('admin.vehicles.description')} />
@@ -117,7 +118,7 @@ export function VehiclesAdminPage() {
           <Tabs.List mb="lg">
             <Tabs.Tab value="cars" leftSection={<IconCar size={16} />}>{t('admin.vehicles.tabs.cars')}</Tabs.Tab>
             <Tabs.Tab value="calls" leftSection={<IconPhoneCall size={16} />}>{t('admin.vehicles.tabs.calls')}</Tabs.Tab>
-            {isAdmin && <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.vehicles.tabs.settings')}</Tabs.Tab>}
+            {maySettings && <Tabs.Tab value="settings" leftSection={<IconSettings size={16} />}>{t('admin.vehicles.tabs.settings')}</Tabs.Tab>}
           </Tabs.List>
           <Tabs.Panel value="cars"><VehicleList /></Tabs.Panel>
           <Tabs.Panel value="calls"><VehicleCallLog /></Tabs.Panel>
