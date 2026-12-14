@@ -286,6 +286,47 @@ func TestRestoreDocumentsFromS3(t *testing.T) {
 	}
 }
 
+// A documents key lost: the files sealed with it are moved aside and the documents come back from the backup, sealed
+// with the new key.
+func TestRestoreDocumentsAfterLostKey(t *testing.T) {
+	e := newDocEnv(t, true)
+	_, s3 := newS3(t)
+	e.b.S3 = s3
+	lost, _ := docstore.ParseKey(docstore.GenerateKey())
+	e.store.Crypt = docstore.NewCrypt(lost, nil)
+	e.store.Crypt.SetEncrypt(true)
+	d := e.doc("%PDF-1.4 sealed")
+	if n, _ := e.b.RunOnce(ctx); n != 1 {
+		t.Fatal("not backed up")
+	}
+	fresh, _ := docstore.ParseKey(docstore.GenerateKey())
+	e.store.Crypt = docstore.NewCrypt(fresh, nil)
+	e.store.Crypt.SetEncrypt(true)
+	if e.store.Readable(d.StoredName) {
+		t.Fatal("readable with another key")
+	}
+	docs, _ := e.r.Property.AllDocuments(ctx)
+	rep, err := backup.DocumentRestore{Store: e.store, S3: s3, Identity: e.priv}.Run(ctx, docs)
+	if err != nil || rep.Restored != 1 || rep.Quarantined != 1 || rep.Problems() != 0 {
+		t.Fatalf("report = %+v, %v", rep, err)
+	}
+	f, err := e.store.Open(d.StoredName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(f)
+	_ = f.Close()
+	if string(body) != "%PDF-1.4 sealed" {
+		t.Errorf("body = %q", body)
+	}
+	if st, _ := e.store.EncryptionStats(ctx); st.Sealed != 1 || st.UnknownKey != 0 {
+		t.Errorf("stats = %+v", st)
+	}
+	if q, _ := os.ReadDir(filepath.Join(e.store.Path(), docstore.QuarantineDir)); len(q) != 1 {
+		t.Errorf("quarantine = %v", q)
+	}
+}
+
 // projectFile stores a project receipt's row and file, as an upload does.
 func (e *docEnv) projectFile(body string) domain.ProjectFile {
 	e.t.Helper()

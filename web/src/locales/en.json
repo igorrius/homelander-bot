@@ -613,7 +613,9 @@
         "offTitle": "Database backups are off",
         "staleTitle": "Database backups are not working",
         "partialTitle": "Database backups do not reach every storage",
-        "open": "Open backup settings"
+        "open": "Open backup settings",
+        "docEncTitle": "Some documents cannot be opened",
+        "docEncNoKey": "Documents encryption has no key"
       },
       "privacy": {
         "title": "Name the personal data controller",
@@ -1161,6 +1163,29 @@
         "hint": "Each scan is encrypted with the backup key and copied once on its own: to S3, or as a file to the Telegram backup label. The database backup does not contain them.",
         "noKey": "set an encryption key above",
         "noPlace": "set up S3 storage or a Telegram label below"
+      },
+      "docEnc": {
+        "title": "Documents on the server",
+        "on": "Ownership papers, receipts and poll files are encrypted on the server's disk with DOCUMENTS_KEY. They open as usual in the panel.",
+        "off": "Ownership papers, receipts and poll files are stored on the server's disk unencrypted. Their backups are encrypted either way.",
+        "what": "This protects the files if a copy of the disk or its snapshot leaks without the server's settings. It does not protect against someone with access to the hosting project or an admin account: for that, every look at a document is in the audit log.",
+        "switch": "Encrypt documents on the server",
+        "noKeyYet": "The server has no documents key. Make one, keep it in your safe and add it to the server's settings as DOCUMENTS_KEY. The switch works once the server sees it.",
+        "generate": "Make a documents key",
+        "keyId": "The server's key: {{id}}",
+        "keyFromHost": "If the key was made by the hosting template, copy DOCUMENTS_KEY from the hosting's variables into your safe. Without it the documents cannot be read if the variable is lost; they can still be restored from the backups.",
+        "counts": "Encrypted: {{sealed}} of {{total}} files",
+        "converting": "Encrypting in the background: {{count}} files left. Nothing needs to wait for it.",
+        "decrypting": "Decrypting in the background: {{count}} files left.",
+        "oldKey": "{{count}} files are still on the previous key; they move to the current one in the background.",
+        "lastError": "The background work stopped and will try again: {{error}}",
+        "unknownKey": "{{count}} files are encrypted with a key the server does not have, so they cannot be opened. Put the right key back in DOCUMENTS_KEY (from your safe), or restore the documents from the backups: the restore moves these files aside and brings them back.",
+        "noKey": "Encryption is on, but the server has no DOCUMENTS_KEY: new documents are stored unencrypted and encrypted ones cannot be opened. Put the key from your safe back in the server's settings.",
+        "modalTitle": "New documents key",
+        "modalHint": "This key is shown once and is not kept anywhere on the server. Save it in your safe (a password manager), then add it to the server's settings as DOCUMENTS_KEY. On Railway: the service, Variables, New variable. The service restarts by itself.",
+        "variable": "Variable name",
+        "savedIt": "I saved the key in a safe place",
+        "done": "Done"
       }
     },
     "reportBug": "Report a bug",
@@ -3463,7 +3488,8 @@
         "answered": "Poll answers sent",
         "answer_changed": "Poll answer changed",
         "exported": "Poll answers downloaded",
-        "reminded": "Poll reminder sent"
+        "reminded": "Poll reminder sent",
+        "file_viewed": "Poll answer file opened by the team"
       },
       "premise": {
         "created": "Premise created",
@@ -3509,7 +3535,8 @@
         "uploaded": "Document uploaded",
         "linked": "Document attached",
         "unlinked": "Document detached",
-        "deleted": "Document deleted"
+        "deleted": "Document deleted",
+        "viewed": "Document opened"
       },
       "project": {
         "created": "Project created",
@@ -3568,7 +3595,8 @@
         "posted": "Invitation to join posted to chats"
       },
       "register": {
-        "exported": "Ownership register exported for an audit"
+        "exported": "Ownership register exported for an audit",
+        "downloaded": "Prepared ownership register downloaded"
       },
       "privacy": {
         "consent": {
@@ -3612,6 +3640,10 @@
       },
       "applications": {
         "settings": "Application settings changed"
+      },
+      "documents": {
+        "encryption_updated": "Encryption of documents on the server turned on or off",
+        "key_generated": "Documents key made"
       }
     }
   },

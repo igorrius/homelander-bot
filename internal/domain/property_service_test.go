@@ -493,7 +493,7 @@ func TestDeleteOnlyDocumentOfVerified(t *testing.T) {
 	if again.State != domain.StateVerified || len(again.DocumentIDs) != 2 {
 		t.Errorf("record after delete = %+v", again)
 	}
-	if _, _, err := p.s.OpenDocument(ctx, first); !errors.Is(err, domain.ErrNotFound) {
+	if _, _, err := p.s.OpenDocument(ctx, first, p.a); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("open deleted = %v", err)
 	}
 }
@@ -528,5 +528,20 @@ func TestOwnerSuggestionsNoPhoneMatchWithoutContacts(t *testing.T) {
 	privacy := p.mkUser("+380500000097", holding(p.mkRole("privacy", domain.PermPropertyManage, domain.PermPrivacyManage).Key))
 	if got, err := p.s.Suggestions(ctx, owner.ID, privacy); err != nil || len(got) != 1 || got[0].ID != byPhone.ID {
 		t.Errorf("with privacy.manage = %+v, %v", got, err)
+	}
+}
+
+func TestOpenDocumentAudited(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	d := p.upload(1, pngBytes)
+	_, f, err := p.s.OpenDocument(ctx, d.ID, p.a)
+	p.must(err)
+	_ = f.Close()
+	if p.auditCount(domain.ActDocumentViewed) != 1 {
+		t.Fatal("view not audited")
+	}
+	if got := p.details(domain.ActDocumentViewed); got["fileName"] != d.FileName || got["kind"] != string(d.Kind) {
+		t.Errorf("details = %v", got)
 	}
 }

@@ -17,6 +17,9 @@ import (
 // ActRegisterExported is the audit action of an export of the register for an audit (design §10.5, §14).
 const ActRegisterExported = "register.exported"
 
+// ActRegisterDownloaded is an admin downloading an export prepared in the background.
+const ActRegisterDownloaded = "register.downloaded"
+
 // RegisterTarget is the audit target of the export.
 const RegisterTarget = "register"
 

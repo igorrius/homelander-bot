@@ -252,7 +252,7 @@ func (h handlerCtx) questionnaireFile(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	f, body, err := h.api.Questionnaires.OpenFile(r.Context(), id, r.PathValue("name"), u)
+	f, body, err := h.api.Questionnaires.OpenFile(r.Context(), id, r.PathValue("name"), u, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return

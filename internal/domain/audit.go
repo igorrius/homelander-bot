@@ -213,6 +213,9 @@ const (
 	ActQuestionnaireExported = "questionnaire.exported"
 	// ActQuestionnaireReminded is a reminder to those who haven't answered (details: people, by).
 	ActQuestionnaireReminded = "questionnaire.reminded"
+	// ActQuestionnaireFileViewed is a holder of questionnaires.manage opening a file of a unit they don't answer for
+	// (details: file, fileName, unit).
+	ActQuestionnaireFileViewed = "questionnaire.file_viewed"
 )
 
 // PollTarget is the audit target of a poll.

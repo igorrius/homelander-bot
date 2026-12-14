@@ -59,26 +59,32 @@ func TestQuestionnaireFiles(t *testing.T) {
 	q.must(err)
 
 	// The owner and an admin open it; a resident of another house does not.
-	if _, rc, err := q.qs.OpenFile(ctx, x.ID, one.StoredName, u); err != nil {
+	if _, rc, err := q.qs.OpenFile(ctx, x.ID, one.StoredName, u, domain.Actor{UserID: &u.ID}); err != nil {
 		t.Fatalf("owner: %v", err)
 	} else {
 		_ = rc.Close()
 	}
+	if n := q.auditCount(domain.ActQuestionnaireFileViewed); n != 0 {
+		t.Fatalf("own file audited: %d", n)
+	}
 	admin, err := q.r.Users.Get(ctx, q.admin.ID)
 	q.must(err)
-	if _, rc, err := q.qs.OpenFile(ctx, x.ID, one.StoredName, admin); err != nil {
+	if _, rc, err := q.qs.OpenFile(ctx, x.ID, one.StoredName, admin, domain.Actor{UserID: &admin.ID}); err != nil {
 		t.Fatalf("admin: %v", err)
 	} else {
 		_ = rc.Close()
 	}
-	if _, _, err := q.qs.OpenFile(ctx, x.ID, one.StoredName, other); !errors.Is(err, domain.ErrNotFound) {
+	if n := q.auditCount(domain.ActQuestionnaireFileViewed); n != 1 {
+		t.Fatalf("admin's view audited %d times", n)
+	}
+	if _, _, err := q.qs.OpenFile(ctx, x.ID, one.StoredName, other, domain.Actor{UserID: &other.ID}); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("stranger: %v", err)
 	}
 
 	// Dropping a photo from the answer deletes it.
 	_, err = q.qs.Respond(ctx, x.ID, u.ID, domain.ResponseInput{Unit: flat, Answers: with(two.StoredName), Submit: true})
 	q.must(err)
-	if _, _, err := q.qs.OpenFile(ctx, x.ID, one.StoredName, u); !errors.Is(err, domain.ErrNotFound) {
+	if _, _, err := q.qs.OpenFile(ctx, x.ID, one.StoredName, u, domain.Actor{UserID: &u.ID}); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("dropped file still served: %v", err)
 	}
 	if _, err := store.Open(one.StoredName); err == nil {

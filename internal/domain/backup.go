@@ -161,6 +161,9 @@ type BackupRepo interface {
 	LastDestOK(ctx context.Context, name string) (*time.Time, error)
 	// CleanRuns deletes runs that started before t.
 	CleanRuns(ctx context.Context, before time.Time) (int, error)
+	// DocumentEncryption returns the documents' encryption setting; off when never saved.
+	DocumentEncryption(ctx context.Context) (DocumentEncryptionSettings, error)
+	SaveDocumentEncryption(ctx context.Context, s DocumentEncryptionSettings) error
 }
 
 // Backup audit actions and target.
@@ -215,6 +218,8 @@ type BackupStatus struct {
 	Partial bool
 	// Documents is how far the property documents' own backups are.
 	Documents DocumentBackupStats
+	// DocumentEncryption is how the stored files are kept on the volume; nil when the server cannot encrypt them.
+	DocumentEncryption *DocumentEncryptionStatus
 }
 
 // BackupService manages the backup settings and reports their health.
@@ -229,6 +234,8 @@ type BackupService struct {
 	S3Tester BackupS3Tester
 	// Files counts the places a label reaches; nil: Telegram is not shown.
 	Files *BackupFiles
+	// Encryption keeps the stored files encrypted on the volume; nil: not available.
+	Encryption *DocumentEncryptionService
 }
 
 const backupRunsShown = 20
@@ -275,6 +282,13 @@ func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
 		if fs.LastError != "" {
 			st.Documents.LastError = fs.LastError
 		}
+	}
+	if s.Encryption != nil && s.Encryption.Cipher != nil {
+		enc, err := s.Encryption.Status(ctx)
+		if err != nil {
+			return st, err
+		}
+		st.DocumentEncryption = &enc
 	}
 	for _, r := range st.Runs {
 		if r.Status != BackupRunning {

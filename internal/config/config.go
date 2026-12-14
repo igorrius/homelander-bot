@@ -79,6 +79,11 @@ type Config struct {
 	// DocumentsDir is the folder of the property module's scanned documents; by default "documents" next to the
 	// database file (the same volume). Each file is backed up once on its own, not in the database backup.
 	DocumentsDir string
+	// DocumentsKey (DOCUMENTS_KEY) encrypts the stored documents when an admin turns that on: 64 hex digits. ""
+	// means none. DocumentsKeyPrevious (DOCUMENTS_KEY_PREVIOUS) is the key before a change: files sealed with it stay
+	// readable and move to the new key.
+	DocumentsKey         string
+	DocumentsKeyPrevious string
 	// BackupDisabled stops scheduled backups whatever the panel says (for a
 	// staging copy of production data).
 	BackupDisabled bool
@@ -283,6 +288,19 @@ func Load(getenv func(string) string) (Config, error) {
 
 	cfg.BackupDir = BackupDir(getenv, cfg.DatabasePath)
 	cfg.DocumentsDir = DocumentsDir(getenv, cfg.DatabasePath)
+	cfg.DocumentsKey = strings.ToLower(get("DOCUMENTS_KEY", ""))
+	cfg.DocumentsKeyPrevious = strings.ToLower(get("DOCUMENTS_KEY_PREVIOUS", ""))
+	for _, k := range []struct{ name, v string }{{"DOCUMENTS_KEY", cfg.DocumentsKey}, {"DOCUMENTS_KEY_PREVIOUS", cfg.DocumentsKeyPrevious}} {
+		if k.v != "" && !documentsKey.MatchString(k.v) {
+			errs = append(errs, fmt.Errorf("%s must be 64 hex digits (openssl rand -hex 32)", k.name))
+		}
+	}
+	if cfg.DocumentsKeyPrevious != "" && cfg.DocumentsKey == "" {
+		errs = append(errs, errors.New("DOCUMENTS_KEY_PREVIOUS is set without DOCUMENTS_KEY"))
+	}
+	if cfg.DocumentsKeyPrevious != "" && cfg.DocumentsKeyPrevious == cfg.DocumentsKey {
+		errs = append(errs, errors.New("DOCUMENTS_KEY_PREVIOUS is the same as DOCUMENTS_KEY"))
+	}
 	switch v := strings.ToLower(get("BACKUP_DISABLED", "false")); v {
 	case "true", "1", "yes":
 		cfg.BackupDisabled = true
@@ -329,6 +347,8 @@ func BackupDir(getenv func(string) string, databasePath string) string {
 	}
 	return filepath.Join(filepath.Dir(databasePath), "backups")
 }
+
+var documentsKey = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // DocumentsDir is DOCUMENTS_DIR, or "documents" next to the database file.
 func DocumentsDir(getenv func(string) string, databasePath string) string {
@@ -392,6 +412,8 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("TrustProxy", c.TrustProxy),
 		slog.String("BackupDir", c.BackupDir),
 		slog.String("DocumentsDir", c.DocumentsDir),
+		slog.Bool("DocumentsKeySet", c.DocumentsKey != ""),
+		slog.Bool("DocumentsKeyPreviousSet", c.DocumentsKeyPrevious != ""),
 		slog.Bool("BackupDisabled", c.BackupDisabled),
 		slog.Bool("UpdateCheckDisabled", c.UpdateCheckDisabled),
 		slog.String("BackupS3Endpoint", c.BackupS3.Endpoint),

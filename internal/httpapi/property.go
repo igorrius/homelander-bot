@@ -791,7 +791,7 @@ func (h handlerCtx) documentFile(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	d, f, err := h.api.Property.OpenDocument(r.Context(), id)
+	d, f, err := h.api.Property.OpenDocument(r.Context(), id, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return

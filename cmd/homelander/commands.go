@@ -285,10 +285,13 @@ func afterRestore(ctx context.Context, dbPath, identity string, getenv func(stri
 	if err != nil || len(docs) == 0 {
 		return err
 	}
-	store := docstore.New(config.DocumentsDir(getenv, dbPath))
+	store, err := documentStore(ctx, dbPath, getenv)
+	if err != nil {
+		return err
+	}
 	missing := 0
 	for _, d := range docs {
-		if !store.Exists(d.StoredName) {
+		if !store.Readable(d.StoredName) {
 			missing++
 		}
 	}
@@ -313,8 +316,8 @@ func runDocumentRestore(ctx context.Context, r backup.DocumentRestore, docs []do
 	if err != nil {
 		return fmt.Errorf("restore documents: %w", err)
 	}
-	if _, err := fmt.Fprintf(stdout, "documents: %d restored, %d already there, %d missing, %d failed\n",
-		rep.Restored, rep.Present, rep.Missing, rep.Failed); err != nil {
+	if _, err := fmt.Fprintf(stdout, "documents: %d restored, %d already there, %d missing, %d failed, %d unreadable moved to quarantine\n",
+		rep.Restored, rep.Present, rep.Missing, rep.Failed, rep.Quarantined); err != nil {
 		return err
 	}
 	if rep.Problems() > 0 {
@@ -353,7 +356,11 @@ func restoreDocumentsCmd(ctx context.Context, args []string, getenv func(string)
 	if err != nil {
 		return err
 	}
-	r := backup.DocumentRestore{Store: docstore.New(config.DocumentsDir(getenv, dbPath)), Identity: identity, Out: stdout}
+	store, err := documentStore(ctx, dbPath, getenv)
+	if err != nil {
+		return err
+	}
+	r := backup.DocumentRestore{Store: store, Identity: identity, Out: stdout}
 	if *from == "s3" {
 		s3, err := s3From(getenv)
 		if err != nil {
@@ -367,4 +374,27 @@ func restoreDocumentsCmd(ctx context.Context, args []string, getenv func(string)
 		r.Folder = *from
 	}
 	return runDocumentRestore(ctx, r, docs, stdout)
+}
+
+// documentStore is the documents folder as the server keeps it: with DOCUMENTS_KEY (and DOCUMENTS_KEY_PREVIOUS), and
+// writing new files encrypted when the database's switch says so. A restore then writes documents back the same way.
+func documentStore(ctx context.Context, dbPath string, getenv func(string) string) (*docstore.Dir, error) {
+	crypt, err := documentsCrypt(strings.ToLower(strings.TrimSpace(getenv("DOCUMENTS_KEY"))),
+		strings.ToLower(strings.TrimSpace(getenv("DOCUMENTS_KEY_PREVIOUS"))))
+	if err != nil {
+		return nil, err
+	}
+	db, err := sqlite.Open(ctx, dbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = db.Close() }()
+	set, err := sqlite.Backups{DB: sqlite.DB{DB: db}}.DocumentEncryption(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("documents encryption setting: %w", err)
+	}
+	crypt.SetEncrypt(set.Enabled)
+	store := docstore.New(config.DocumentsDir(getenv, dbPath))
+	store.Crypt = crypt
+	return store, nil
 }

@@ -58,6 +58,26 @@ export type BackupStatus = {
   partial: boolean
   /** The property module's documents: each is backed up once on its own (S3 or Telegram). */
   documents?: { total: number; backedUp: number; waiting: number; lastError: string }
+  /** How the stored documents are kept on the server's volume; null: not available. */
+  documentEncryption?: DocumentEncryption | null
+}
+
+/** Encryption of the stored documents on the volume (DOCUMENTS_KEY). */
+export type DocumentEncryption = {
+  enabled: boolean
+  /** Names the key the server has ("" none), so it can be matched with the one in the safe. */
+  keyId: string
+  plain: number
+  sealed: number
+  /** Encrypted with DOCUMENTS_KEY_PREVIOUS; they move to the current key. */
+  oldKey: number
+  /** Encrypted with a key the server does not have: unreadable. */
+  unknownKey: number
+  /** Files not yet as the switch wants them. */
+  pending: number
+  converting: boolean
+  lastError: string
+  problem: '' | 'unknown_key' | 'no_key'
 }
 
 export const qkb = { status: ['admin', 'backup'] as const }
@@ -69,7 +89,8 @@ export function useBackup() {
   return useQuery({
     queryKey: qkb.status,
     queryFn: () => api<BackupStatus>('/admin/backup'),
-    refetchInterval: (q) => (q.state.data?.runs[0]?.status === 'running' ? 3000 : false),
+    refetchInterval: (q) =>
+      q.state.data?.runs[0]?.status === 'running' || (q.state.data?.documentEncryption?.pending ?? 0) > 0 ? 3000 : false,
   })
 }
 
@@ -96,5 +117,21 @@ export function useRunBackup() {
 export function useTestBackupS3() {
   return useMutation<{ ok: boolean; error: string }, ApiError, void>({
     mutationFn: () => api('/admin/backup/s3/test', json('POST')),
+  })
+}
+
+/** Turns the encryption of stored documents on or off; the files follow in the background. */
+export function useSetDocumentEncryption() {
+  const qc = useQueryClient()
+  return useMutation<BackupStatus, ApiError, boolean>({
+    mutationFn: (enabled) => api<BackupStatus>('/admin/backup/documents-encryption', json('PUT', { enabled })),
+    onSuccess: (data) => qc.setQueryData(qkb.status, data),
+  })
+}
+
+/** Makes a documents key to keep and set as DOCUMENTS_KEY; the server keeps no copy. */
+export function useNewDocumentsKey() {
+  return useMutation<{ key: string }, ApiError, void>({
+    mutationFn: () => api('/admin/backup/documents-key', json('POST')),
   })
 }

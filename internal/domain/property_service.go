@@ -49,6 +49,8 @@ const (
 	ActDocumentLinked    = "document.linked"
 	ActDocumentUnlinked  = "document.unlinked"
 	ActDocumentDeleted   = "document.deleted"
+	// ActDocumentViewed is an admin opening a document's file in the panel.
+	ActDocumentViewed = "document.viewed"
 	// A resident took back their own pending submission (design §11).
 	ActOwnershipWithdrawn = "ownership.withdrawn"
 	ActPOAWithdrawn       = "poa.withdrawn"

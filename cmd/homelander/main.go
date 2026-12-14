@@ -192,11 +192,21 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	questionnaires := &domain.QuestionnaireService{R: repos, Now: now, Modules: modules, Region: cfg.DefaultPhoneRegion,
 		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
+	crypt, err := documentsCrypt(cfg.DocumentsKey, cfg.DocumentsKeyPrevious)
+	if err != nil {
+		return err
+	}
 	documents := docstore.New(cfg.DocumentsDir)
+	exports := docstore.NewExports(filepath.Join(filepath.Dir(cfg.DatabasePath), "exports"))
+	documents.Crypt, exports.Crypt = crypt, crypt
+	encryption := &domain.DocumentEncryptionService{R: repos, Now: now, Cipher: documents, Log: log}
+	if err := encryption.Apply(ctx); err != nil {
+		return fmt.Errorf("documents encryption: %w", err)
+	}
 	questionnaires.Store = documents
 	property := &domain.PropertyService{R: repos, Now: now, Modules: modules, Store: documents, Limits: limits,
 		Notifier: notifier, I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(),
-		Exports: docstore.NewExports(filepath.Join(filepath.Dir(cfg.DatabasePath), "exports")), Log: log}
+		Exports: exports, Log: log}
 	users.CloseOwnerships = property.CloseOwnershipsOf
 	fields := &domain.FieldService{R: repos, Now: now, Region: cfg.DefaultPhoneRegion, Property: property}
 	// Exports a restart cut short, expired ones and stray files go before anyone can ask for them.
@@ -424,7 +434,8 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	auth.Messenger = bot
 
 	backups := &backup.Engine{DB: rawDB, R: repos, Dir: cfg.BackupDir, Now: now, Log: log, Scheduled: !cfg.BackupDisabled}
-	backupSvc := &domain.BackupService{R: repos, Now: now, Runner: backups, Dir: cfg.BackupDir, DisabledByEnv: cfg.BackupDisabled}
+	backupSvc := &domain.BackupService{R: repos, Now: now, Runner: backups, Dir: cfg.BackupDir, DisabledByEnv: cfg.BackupDisabled,
+		Encryption: encryption}
 	files := &domain.BackupFiles{N: notifier, Messengers: messengers, RetryWait: 30 * time.Second}
 	backups.Files, backupSvc.Files = files, files
 	docBackup := &backup.DocumentBackup{R: repos, Store: documents, Files: files, Now: now, Log: log}
@@ -539,6 +550,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	go backups.Run(ctx)
 	go docBackup.Run(ctx)
+	go encryption.Run(ctx)
 	go property.RunExportSweeper(ctx, log)
 	go privacySvc.RunSweeper(ctx, log)
 	if updates != nil {
@@ -671,4 +683,21 @@ func leaveDue(ctx context.Context, chats *domain.ChatService, log *slog.Logger) 
 			}
 		}
 	}
+}
+
+// documentsCrypt is the documents' encryption from DOCUMENTS_KEY and DOCUMENTS_KEY_PREVIOUS (both may be "").
+func documentsCrypt(current, previous string) (*docstore.Crypt, error) {
+	var cur, prev *docstore.Key
+	var err error
+	if current != "" {
+		if cur, err = docstore.ParseKey(current); err != nil {
+			return nil, fmt.Errorf("DOCUMENTS_KEY: %w", err)
+		}
+	}
+	if previous != "" {
+		if prev, err = docstore.ParseKey(previous); err != nil {
+			return nil, fmt.Errorf("DOCUMENTS_KEY_PREVIOUS: %w", err)
+		}
+	}
+	return docstore.NewCrypt(cur, prev), nil
 }

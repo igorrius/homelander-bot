@@ -14,6 +14,8 @@ func registerBackup(h handlerCtx, routes map[string]adminRoute) {
 	routes["PUT /api/v1/admin/backup/settings"] = adminRoute{domain.PermBackupsManage, h.putBackupSettings}
 	routes["POST /api/v1/admin/backup/run"] = adminRoute{domain.PermBackupsManage, h.runBackup}
 	routes["POST /api/v1/admin/backup/s3/test"] = adminRoute{domain.PermBackupsManage, h.testBackupS3}
+	routes["PUT /api/v1/admin/backup/documents-encryption"] = adminRoute{domain.PermBackupsManage, h.putDocumentEncryption}
+	routes["POST /api/v1/admin/backup/documents-key"] = adminRoute{domain.PermBackupsManage, h.newDocumentsKey}
 }
 
 type backupSettingsDTO struct {
@@ -79,6 +81,22 @@ type backupStatusDTO struct {
 	Partial       bool               `json:"partial"`
 	// Documents counts the property documents and their own backups (each file once, S3 or Telegram).
 	Documents documentBackupDTO `json:"documents"`
+	// DocumentEncryption is how the stored files are kept on the volume; null when not available.
+	DocumentEncryption *documentEncryptionDTO `json:"documentEncryption"`
+}
+
+type documentEncryptionDTO struct {
+	Enabled    bool   `json:"enabled"`
+	KeyID      string `json:"keyId"`
+	Plain      int    `json:"plain"`
+	Sealed     int    `json:"sealed"`
+	OldKey     int    `json:"oldKey"`
+	UnknownKey int    `json:"unknownKey"`
+	Pending    int    `json:"pending"`
+	Converting bool   `json:"converting"`
+	LastError  string `json:"lastError"`
+	// Problem: "unknown_key", "no_key" or "".
+	Problem string `json:"problem"`
 }
 
 type documentBackupDTO struct {
@@ -117,7 +135,47 @@ func (h handlerCtx) getBackup(w http.ResponseWriter, r *http.Request) {
 	if st.LastOK != nil {
 		out.LastSuccessAt = &st.LastOK.StartedAt
 	}
+	if e := st.DocumentEncryption; e != nil {
+		out.DocumentEncryption = &documentEncryptionDTO{Enabled: e.Enabled, KeyID: e.KeyID, Plain: e.Stats.Plain,
+			Sealed: e.Stats.Sealed, OldKey: e.Stats.OldKey, UnknownKey: e.Stats.UnknownKey, Pending: e.Pending(),
+			Converting: e.Converting, LastError: e.LastError, Problem: e.Problem()}
+	}
 	WriteJSON(w, http.StatusOK, out)
+}
+
+// putDocumentEncryption turns the encryption of the stored documents on or off; the files follow in the background.
+func (h handlerCtx) putDocumentEncryption(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if h.api.Backups.Encryption == nil {
+		h.fail(w, domain.ErrNotFound)
+		return
+	}
+	if err := h.api.Backups.Encryption.SetEnabled(r.Context(), in.Enabled, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.getBackup(w, r)
+}
+
+// newDocumentsKey makes a documents key for the admin to keep and set as DOCUMENTS_KEY; it is never stored.
+func (h handlerCtx) newDocumentsKey(w http.ResponseWriter, r *http.Request) {
+	if h.api.Backups.Encryption == nil {
+		h.fail(w, domain.ErrNotFound)
+		return
+	}
+	key, err := h.api.Backups.Encryption.GenerateKey(r.Context(), h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	WriteJSON(w, http.StatusOK, map[string]string{"key": key})
 }
 
 func (h handlerCtx) putBackupSettings(w http.ResponseWriter, r *http.Request) {

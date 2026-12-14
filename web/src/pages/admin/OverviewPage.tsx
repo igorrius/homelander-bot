@@ -122,21 +122,34 @@ function LocalAddressWarning() {
   )
 }
 
-/** Shown when backups are off or none succeeded lately. */
+/** Shown when backups are off or none succeeded lately, and when stored documents cannot be opened. */
 function BackupWarning() {
   const { t } = useTranslation()
   const backup = useBackup()
   const st = backup.data
   if (!st) return null
   const off = !st.settings.enabled || st.disabledByEnv
-  if (!off && !st.stale && !st.partial) return null
-  const title = off ? 'offTitle' : st.stale ? 'staleTitle' : 'partialTitle'
+  const docProblem = st.documentEncryption?.problem
+  const backupTitle = off ? 'offTitle' : st.stale ? 'staleTitle' : st.partial ? 'partialTitle' : null
+  if (!backupTitle && !docProblem) return null
   return (
-    <Alert color={st.stale && !off ? 'red' : 'orange'} variant="light" title={t(`admin.overview.backup.${title}`)}>
-      <Anchor component={Link} to="/admin/backups" size="sm">
-        {t('admin.overview.backup.open')}
-      </Anchor>
-    </Alert>
+    <>
+      {docProblem && (
+        <Alert color="red" variant="light"
+          title={t(docProblem === 'unknown_key' ? 'admin.overview.backup.docEncTitle' : 'admin.overview.backup.docEncNoKey')}>
+          <Anchor component={Link} to="/admin/backups?tab=encryption" size="sm">
+            {t('admin.overview.backup.open')}
+          </Anchor>
+        </Alert>
+      )}
+      {backupTitle && (
+        <Alert color={st.stale && !off ? 'red' : 'orange'} variant="light" title={t(`admin.overview.backup.${backupTitle}`)}>
+          <Anchor component={Link} to="/admin/backups" size="sm">
+            {t('admin.overview.backup.open')}
+          </Anchor>
+        </Alert>
+      )}
+    </>
   )
 }
 

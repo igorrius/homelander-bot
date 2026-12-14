@@ -13,7 +13,8 @@ func TestBackupRoutesNeedAdmin(t *testing.T) {
 	e := newAPIEnv(t)
 	resident := e.login(e.mkUser("+380501234567"))
 	for _, rt := range [][2]string{{"GET", "/api/v1/admin/backup"}, {"PUT", "/api/v1/admin/backup/settings"}, {"POST", "/api/v1/admin/backup/run"},
-		{"POST", "/api/v1/admin/backup/s3/test"}} {
+		{"POST", "/api/v1/admin/backup/s3/test"}, {"PUT", "/api/v1/admin/backup/documents-encryption"},
+		{"POST", "/api/v1/admin/backup/documents-key"}} {
 		if r := e.do(rt[0], rt[1], "{}", "", ""); r.Code != 401 {
 			t.Errorf("%s %s anonymous = %d", rt[0], rt[1], r.Code)
 		}
@@ -56,6 +57,23 @@ func TestBackupStatusAndSettings(t *testing.T) {
 	run := runs[0].(map[string]any)
 	if len(runs) != 1 || run["status"] != "ok" || run["encrypted"] != true || body["stale"] != false || body["lastSuccessAt"] == nil {
 		t.Fatalf("after run = %v", body)
+	}
+}
+
+func TestDocumentEncryptionRoutes(t *testing.T) {
+	e := newAPIEnv(t)
+	_, tok := e.adminToken()
+	enc := e.do("GET", "/api/v1/admin/backup", nil, tok, "").json()["documentEncryption"].(map[string]any)
+	if enc["enabled"] != false || enc["keyId"] != "" || enc["problem"] != "" {
+		t.Fatalf("status = %v", enc)
+	}
+	if r := e.do("PUT", "/api/v1/admin/backup/documents-encryption", map[string]any{"enabled": true}, tok, ""); r.Code != 422 ||
+		!strings.Contains(r.Body.String(), "documentsKey") {
+		t.Fatalf("on without a key %d %s", r.Code, r.Body)
+	}
+	r := e.do("POST", "/api/v1/admin/backup/documents-key", nil, tok, "")
+	if key, _ := r.json()["key"].(string); r.Code != 200 || len(key) != 64 || r.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("key %d %s", r.Code, r.Body)
 	}
 }
 
