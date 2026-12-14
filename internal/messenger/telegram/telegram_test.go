@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -149,13 +150,15 @@ func (f *fakeAPI) GetChatMember(chatID, userID int64, _ *gotgbot.GetChatMemberOp
 }
 
 func scopeName(s gotgbot.BotCommandScope) string {
-	switch s.(type) {
+	switch s := s.(type) {
 	case gotgbot.BotCommandScopeAllPrivateChats:
 		return "private"
 	case gotgbot.BotCommandScopeAllGroupChats:
 		return "groups"
 	case nil, gotgbot.BotCommandScopeDefault:
 		return "default"
+	case gotgbot.BotCommandScopeChat:
+		return "chat:" + strconv.FormatInt(s.ChatId, 10)
 	}
 	return "other"
 }
@@ -582,8 +585,7 @@ func TestSetCommands(t *testing.T) {
 	}
 	for key, lang := range map[string]string{"private/": "uk", "private/uk": "uk", "private/en": "en"} {
 		cmds := r.api.commands[key]
-		if len(cmds) != 2 || cmds[0].Command != "start" || cmds[0].Description != r.tr.T(lang, "bot.commands.start", nil, nil) ||
-			cmds[1].Command != "cabinet" || cmds[1].Description != r.tr.T(lang, "bot.commands.cabinet", nil, nil) {
+		if len(cmds) != 1 || cmds[0].Command != "start" || cmds[0].Description != r.tr.T(lang, "bot.commands.start", nil, nil) {
 			t.Errorf("%s = %+v", key, cmds)
 		}
 	}
@@ -596,6 +598,74 @@ func TestSetCommands(t *testing.T) {
 		if !found {
 			t.Errorf("%s not deleted (deleted %v)", want, r.api.deleted2)
 		}
+	}
+}
+
+// TestDefaultMenuIsStartOnly (roles spec §7): a stranger's menu is /start, whatever the commands and the rules page;
+// people get theirs per chat.
+func TestDefaultMenuIsStartOnly(t *testing.T) {
+	r, _, _ := rulesRig(t)
+	r.bot.HandleCommand("polls", &fakeCommand{inMenu: func(domain.User) bool { return true }})
+	if err := r.bot.SetCommands(ctx); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for key, cmds := range r.api.commands {
+		if !strings.HasPrefix(key, "private/") {
+			continue
+		}
+		n++
+		if len(cmds) != 1 || cmds[0].Command != "start" {
+			t.Errorf("%s = %+v", key, cmds)
+		}
+	}
+	if n != 1+len(r.tr.Enabled()) {
+		t.Errorf("%d private menus set: %v", n, r.api.commands)
+	}
+	if g := r.api.commands["groups/"]; len(g) != 1 || g[0].Command != "rules" {
+		t.Errorf("group menu = %+v", g)
+	}
+}
+
+// TestChatMenuForPerson: a person's own menu, in their language, from the same checks as the commands.
+func TestChatMenuForPerson(t *testing.T) {
+	r := newRig(t)
+	r.bot.HandleCommand("polls", &fakeCommand{inMenu: domain.User.Resident})
+	r.bot.HandleCommand("metrics", &fakeCommand{inMenu: func(u domain.User) bool { return u.Can(domain.PermAuditView) }})
+	names := func(cmds []gotgbot.BotCommand) string {
+		var out []string
+		for _, c := range cmds {
+			out = append(out, c.Command)
+		}
+		return strings.Join(out, ",")
+	}
+	resident := domain.User{ID: 7, Status: domain.StatusActive, HasResidency: true, Locale: "en"}
+	if err := r.bot.SetChatMenu(ctx, "42", resident); err != nil {
+		t.Fatal(err)
+	}
+	cmds := r.api.commands["chat:42/"]
+	if names(cmds) != "start,cabinet,polls" || cmds[2].Description != r.tr.T("en", "bot.commands.polls", nil, nil) ||
+		cmds[0].Description != r.tr.T("en", "bot.commands.start", nil, nil) {
+		t.Fatalf("resident's menu = %+v (all %v)", cmds, r.api.commands)
+	}
+	auditor := resident
+	auditor.Roles, auditor.Perms = []domain.RoleRef{{Key: "a"}}, domain.EffectivePerms([]domain.Permission{domain.PermAuditView})
+	if err := r.bot.SetChatMenu(ctx, "43", auditor); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(r.api.commands["chat:43/"]); got != "start,cabinet,polls,metrics" {
+		t.Errorf("auditor's menu = %s", got)
+	}
+	if err := r.bot.DeleteChatMenu(ctx, "42"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(r.api.deleted2, "chat:42/") {
+		t.Errorf("deleted %v", r.api.deleted2)
+	}
+	if err := r.bot.SetChatMenu(ctx, "x", resident); err == nil {
+		t.Error("a bad chat id taken")
+	} else if se := (*domain.SendError)(nil); !errors.As(err, &se) || se.Kind != domain.SendPermanent {
+		t.Errorf("bad chat id: %v", err)
 	}
 }
 

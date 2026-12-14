@@ -352,6 +352,10 @@ func linkAccount(ctx context.Context, r Repos, now Clock, u User, acct account) 
 	if err := r.Channels.Create(ctx, &c); err != nil {
 		return err
 	}
+	// The chat now shows u's menu (the earlier holder's is replaced in the same chat).
+	if err := queueMenus(ctx, r, u.ID); err != nil {
+		return err
+	}
 	return r.Audit.Add(ctx, AuditEntry{At: now(), ActorUserID: &u.ID, Action: ActChannelLinked, Target: UserTarget(u.ID),
 		Details: map[string]any{"type": acct.typ}})
 }
@@ -359,6 +363,9 @@ func linkAccount(ctx context.Context, r Repos, now Clock, u User, acct account) 
 func (s *AuthService) link(ctx context.Context, u User, typ, externalID, chatID, username string) error {
 	c := Channel{UserID: u.ID, Type: typ, ExternalID: externalID, ChatID: chatID, Username: username, LinkedAt: s.Now()}
 	if err := s.R.Channels.Create(ctx, &c); err != nil {
+		return err
+	}
+	if err := queueMenus(ctx, s.R, u.ID); err != nil {
 		return err
 	}
 	return s.audit(ctx, Actor{UserID: &u.ID}, ActChannelLinked, UserTarget(u.ID), map[string]any{"type": typ})

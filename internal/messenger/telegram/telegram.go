@@ -535,32 +535,23 @@ func (b *Bot) offerLink(chatID int64, text, button, url string, plain gotgbot.Re
 // menu for; their default-scope menus are removed.
 var legacyMenuLocales = []string{"", "uk", "en", "ru"}
 
-// SetCommands sets the bot's command menu for private chats in every locale,
-// offers /rules in groups while there is a default rules page, and removes
-// menus other software left in the default scope.
+// SetCommands sets the default menu of private chats, /start only, in every
+// locale (people get their own menus per chat, SetChatMenu), offers /rules in
+// groups while there is a default rules page, and removes menus other software
+// left in the default scope.
 func (b *Bot) SetCommands(ctx context.Context) error {
 	for _, lang := range legacyMenuLocales {
 		if _, err := b.api.DeleteMyCommands(&gotgbot.DeleteMyCommandsOpts{Scope: gotgbot.BotCommandScopeDefault{}, LanguageCode: lang}); err != nil {
 			return fmt.Errorf("telegram deleteMyCommands %q: %w", lang, err)
 		}
 	}
-	rules := false
-	if p := b.rulesProvider(); p != nil {
-		ok, err := p.HasDefault(context.Background())
-		if err != nil {
-			return fmt.Errorf("rules page: %w", err)
-		}
-		rules = ok
+	rules, err := b.hasRules(ctx)
+	if err != nil {
+		return err
 	}
+	// A stranger's menu: what anyone may use.
 	menu := func(lang string) []gotgbot.BotCommand {
-		cmds := []gotgbot.BotCommand{
-			{Command: "start", Description: b.tr.T(lang, "bot.commands.start", nil, nil)},
-			{Command: "cabinet", Description: b.tr.T(lang, "bot.commands.cabinet", nil, nil)},
-		}
-		if rules {
-			cmds = append(cmds, gotgbot.BotCommand{Command: "rules", Description: b.tr.T(lang, "bot.commands.rules", nil, nil)})
-		}
-		return append(cmds, b.menuCommands(ctx, lang)...)
+		return []gotgbot.BotCommand{{Command: "start", Description: b.tr.T(lang, "bot.commands.start", nil, nil)}}
 	}
 	if err := b.setGroupMenu(rules); err != nil {
 		return err
@@ -581,6 +572,60 @@ func (b *Bot) SetCommands(ctx context.Context) error {
 		if _, err := b.api.SetMyCommands(menu(lang), &gotgbot.SetMyCommandsOpts{Scope: gotgbot.BotCommandScopeAllPrivateChats{}, LanguageCode: lang}); err != nil {
 			return fmt.Errorf("telegram setMyCommands %q: %w", lang, err)
 		}
+	}
+	return nil
+}
+
+// hasRules reports whether there is a default rules page for /rules.
+func (b *Bot) hasRules(ctx context.Context) (bool, error) {
+	p := b.rulesProvider()
+	if p == nil {
+		return false, nil
+	}
+	ok, err := p.HasDefault(ctx)
+	if err != nil {
+		return false, fmt.Errorf("rules page: %w", err)
+	}
+	return ok, nil
+}
+
+// SetChatMenu sets u's own menu in their private chat (roles and access §7), in their language: /start, /cabinet,
+// /rules while there is a default rules page, and the routed commands u may use. Errors are *domain.SendError.
+func (b *Bot) SetChatMenu(ctx context.Context, chatID string, u domain.User) error {
+	id, err := strconv.ParseInt(chatID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", chatID, err)}
+	}
+	rules, err := b.hasRules(ctx)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendRetry, Err: err}
+	}
+	lang := b.tr.Pick(u.Locale)
+	cmds := []gotgbot.BotCommand{
+		{Command: "start", Description: b.tr.T(lang, "bot.commands.start", nil, nil)},
+		{Command: "cabinet", Description: b.tr.T(lang, "bot.commands.cabinet", nil, nil)},
+	}
+	if rules {
+		cmds = append(cmds, gotgbot.BotCommand{Command: "rules", Description: b.tr.T(lang, "bot.commands.rules", nil, nil)})
+	}
+	cmds = append(cmds, b.menuCommandsFor(ctx, lang, u)...)
+	if _, err := b.api.SetMyCommands(cmds, &gotgbot.SetMyCommandsOpts{Scope: gotgbot.BotCommandScopeChat{ChatId: id},
+		RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
+		return classify(err)
+	}
+	return nil
+}
+
+// DeleteChatMenu removes a person's own menu from their chat: the chat shows the default one again. Errors are
+// *domain.SendError.
+func (b *Bot) DeleteChatMenu(_ context.Context, chatID string) error {
+	id, err := strconv.ParseInt(chatID, 10, 64)
+	if err != nil {
+		return &domain.SendError{Kind: domain.SendPermanent, Err: fmt.Errorf("telegram chat id %q: %w", chatID, err)}
+	}
+	if _, err := b.api.DeleteMyCommands(&gotgbot.DeleteMyCommandsOpts{Scope: gotgbot.BotCommandScopeChat{ChatId: id},
+		RequestOpts: &gotgbot.RequestOpts{Timeout: b.sendTimeout}}); err != nil {
+		return classify(err)
 	}
 	return nil
 }

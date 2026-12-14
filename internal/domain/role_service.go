@@ -107,6 +107,9 @@ func (s *RoleService) assign(ctx context.Context, u User, role Role, a Actor) er
 	if err := s.R.Roles.Assign(ctx, u.ID, role.ID, a.UserID); err != nil {
 		return err
 	}
+	if err := queueMenus(ctx, s.R, u.ID); err != nil {
+		return err
+	}
 	if err := s.audit(ctx, a, ActRoleAssigned, u.ID, map[string]any{"role": role.Key}); err != nil {
 		return err
 	}
@@ -172,6 +175,9 @@ const StripLegacyDisabled = "legacy_disabled"
 // u's agents and, when alert is set, alerts the administrators. details adds to the audit entry.
 func (s *RoleService) unassign(ctx context.Context, u User, role Role, a Actor, details map[string]any, alert bool) error {
 	if err := s.R.Roles.Unassign(ctx, u.ID, role.ID); err != nil {
+		return err
+	}
+	if err := queueMenus(ctx, s.R, u.ID); err != nil {
 		return err
 	}
 	d := map[string]any{"role": role.Key}

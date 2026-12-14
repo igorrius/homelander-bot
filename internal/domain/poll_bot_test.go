@@ -199,7 +199,7 @@ func TestPollsCommandListsVotable(t *testing.T) {
 	if err != nil || !ok || len(got) != 1 || len(got[0].Keyboard) != 1 || !strings.Contains(got[0].Keyboard[0][0].Text, "Mine?") {
 		t.Fatalf("/polls = %v %v %+v", ok, err, got)
 	}
-	if !b.polls.InMenu(ctx) {
+	if !b.polls.InMenuFor(ctx, domain.User{Status: domain.StatusActive, HasResidency: true}) {
 		t.Fatal("not in menu while on")
 	}
 }

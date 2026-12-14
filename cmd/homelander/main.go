@@ -382,12 +382,23 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	if err := bot.SetCommands(ctx); err != nil {
 		log.Warn("telegram command menu not set", "err", err)
 	}
-	// What /rules can answer changed: refresh the command menus (in the background).
+	// Each person's own menu (roles and access §7): the worker trickles the queue out, MenuPerSecond a second.
+	// Everyone's is queued once at start, so people get theirs after an upgrade too.
+	menuWorker := &domain.MenuWorker{R: repos, Now: now, Menus: bot, Log: log}
+	queueAllMenus := func(ctx context.Context) {
+		if _, err := repos.Menus.EnqueueAll(ctx); err != nil {
+			log.Warn("bot menus not queued", "err", err)
+		}
+	}
+	queueAllMenus(ctx)
+	// What the menus offer changed (rules, languages, modules): refresh the default and group menus, then
+	// everyone's own (in the background).
 	refreshMenu := func() {
 		go func() {
 			if err := bot.SetCommands(context.Background()); err != nil {
 				log.Warn("telegram command menu not refreshed", "err", err)
 			}
+			queueAllMenus(context.Background())
 		}()
 	}
 	pagesSvc.OnRulesChanged = refreshMenu
@@ -403,8 +414,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		refreshMenu()
 		return nil
 	}
+	// A module with commands queues everyone's menu in its own transaction; /rules also sits in the group menu.
 	modules.Changed = func(code string) {
-		if code == domain.PagesCode || code == domain.PollsCode || code == domain.ProjectsCode {
+		if code == domain.PagesCode {
 			refreshMenu()
 		}
 	}
@@ -503,6 +515,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	go cleanup(ctx, auth, users, invitations, notifier, syncStatusLabels, log)
 	go worker.Run(ctx)
+	go menuWorker.Run(ctx)
 	go penaltyWorker.Run(ctx)
 	go moduleRuntime.Run(ctx)
 	go siteSettings.Run(ctx, func(err error) { log.Warn("site settings not refreshed", "err", err) })

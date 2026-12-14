@@ -102,8 +102,12 @@ func (s *VehicleService) OnCommand(ctx context.Context, messenger, fromExternalI
 	return true, s.say(ctx, messenger, chatID, OutMessage{Text: s.t(loc, "bot.askPlate", nil), Keyboard: s.cancelKeyboard(loc)})
 }
 
-// InMenu says whether /car is in the bot's menu: while the module is on.
-func (s *VehicleService) InMenu(ctx context.Context) bool {
+// InMenuFor says whether /car is in the person's menu: while the module is on, for a resident or a holder of
+// vehicles.manage.
+func (s *VehicleService) InMenuFor(ctx context.Context, u User) bool {
+	if !u.Resident() && !u.Can(PermVehiclesManage) {
+		return false
+	}
 	on, err := s.Modules.Enabled(ctx, VehiclesCode)
 	return err == nil && on
 }

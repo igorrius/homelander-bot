@@ -161,11 +161,11 @@ func (b *Bot) routeCommand(ctx context.Context, m *gotgbot.Message) (handled, ta
 	return false, false
 }
 
-// menuCommands are the routed commands in the menu now.
-func (b *Bot) menuCommands(ctx context.Context, lang string) []gotgbot.BotCommand {
+// menuCommandsFor are the routed commands in u's menu now.
+func (b *Bot) menuCommandsFor(ctx context.Context, lang string, u domain.User) []gotgbot.BotCommand {
 	var out []gotgbot.BotCommand
 	for _, r := range b.commands {
-		if r.h.InMenu(ctx) {
+		if r.h.InMenuFor(ctx, u) {
 			out = append(out, gotgbot.BotCommand{Command: r.name, Description: b.tr.T(lang, "bot.commands."+r.name, nil, nil)})
 		}
 	}

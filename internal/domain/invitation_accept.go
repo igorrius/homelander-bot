@@ -348,6 +348,9 @@ func (s *InvitationService) accept(ctx context.Context, inv Invitation, phone st
 	if err := s.R.Invitations.Close(ctx, inv.ID, InvitationUsed, now, &u.ID); err != nil {
 		return acceptance{}, err
 	}
+	if err := queueMenus(ctx, s.R, u.ID); err != nil { // new rights, premises or a new account: a new menu
+		return acceptance{}, err
+	}
 	audit, details := Actor{UserID: &u.ID}, map[string]any(nil)
 	if hand != nil {
 		audit, details = hand.a, map[string]any{"manual": true}

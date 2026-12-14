@@ -163,6 +163,9 @@ func (s *UserService) MoveOut(ctx context.Context, id int64, in MoveOutInput, ac
 		if err := s.audit(ctx, actor, ActUserMovedOut, UserTarget(id), d); err != nil {
 			return err
 		}
+		if err := queueMenus(ctx, s.R, id); err != nil { // the menu goes with the account
+			return err
+		}
 		s.deactivated(ctx, was, DeactivatedMovedOut)
 		return nil
 	})
@@ -288,6 +291,10 @@ func (s *UserService) Erase(ctx context.Context, id int64, actor Actor) error {
 			return err
 		}
 		if err := s.audit(ctx, actor, ActUserErased, UserTarget(id), map[string]any{"requested": requested}); err != nil {
+			return err
+		}
+		// Queued while the messenger account is still kept (ErasedAccountGrace): the queue keeps the chat.
+		if err := queueMenus(ctx, s.R, id); err != nil {
 			return err
 		}
 		// Also when the account was closed before (moved out, disabled): a module that acts only on erased people

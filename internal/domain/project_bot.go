@@ -117,8 +117,11 @@ func (s *ProjectService) OnCommand(ctx context.Context, messenger, fromExternalI
 	return err == nil, err
 }
 
-// InMenu says whether /projects is in the bot's menu: while the module is on.
-func (s *ProjectService) InMenu(ctx context.Context) bool {
+// InMenuFor says whether /projects is in the person's menu: while the module is on, for whoever sees the cabinet.
+func (s *ProjectService) InMenuFor(ctx context.Context, u User) bool {
+	if !SeesCabinet(u) {
+		return false
+	}
 	on, err := s.Modules.Enabled(ctx, ProjectsCode)
 	return err == nil && on
 }

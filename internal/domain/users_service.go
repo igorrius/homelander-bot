@@ -85,6 +85,8 @@ type Repos struct {
 	JoinRequests JoinRequestRepo
 	// Invitations are the invitations administrators make for people who aren't residents (roles and access §6).
 	Invitations InvitationRepo
+	// Menus is the queue of per-person bot menus to set or delete (roles and access §7); nil: none are kept.
+	Menus MenuQueueRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.
@@ -215,11 +217,17 @@ type UserService struct {
 // userActivated tells the modules, once the transaction is done, that user id became an active user the bot can
 // reach. Call it after the person's status and residencies are stored: the payload is read from the store.
 func (s *UserService) userActivated(ctx context.Context, id int64) error {
+	if err := queueMenus(ctx, s.R, id); err != nil {
+		return err
+	}
 	return s.coreEvent(ctx, UserActivatedTopic, id)
 }
 
 // premisesChanged tells the modules, once the transaction is done, that an admin changed the premises of user id.
 func (s *UserService) premisesChanged(ctx context.Context, id int64) error {
+	if err := queueMenus(ctx, s.R, id); err != nil { // a resident's commands come and go with their premises
+		return err
+	}
 	return s.coreEvent(ctx, UserPremisesChangedTopic, id)
 }
 
@@ -925,6 +933,11 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatch, actor A
 		if p.FirstName != nil || p.LastName != nil || p.Phone != nil || p.Locale != nil {
 			actions = append(actions, ActUserUpdated)
 		}
+		if p.Locale != nil { // the menu speaks the person's language
+			if err := queueMenus(ctx, s.R, u.ID); err != nil {
+				return err
+			}
+		}
 		for _, a := range actions {
 			if err := s.audit(ctx, actor, a, UserTarget(u.ID), nil); err != nil {
 				return err
@@ -977,6 +990,9 @@ func (s *UserService) Disable(ctx context.Context, id int64, actor Actor) error 
 			return err
 		}
 		if err := s.audit(ctx, actor, ActUserDisabled, UserTarget(id), nil); err != nil {
+			return err
+		}
+		if err := queueMenus(ctx, s.R, id); err != nil { // the menu goes with the account
 			return err
 		}
 		s.deactivated(ctx, was, DeactivatedDisabled)
@@ -1071,6 +1087,12 @@ func (s *UserService) UnlinkChannel(ctx context.Context, userID, channelID int64
 			return err
 		} else if last && len(chans) == 1 {
 			return ErrLastAdmin
+		}
+		// Queued while the channel is there: the queue keeps the chat whose menu is deleted.
+		if chans[idx].Type == menuMessenger {
+			if err := queueMenus(ctx, s.R, userID); err != nil {
+				return err
+			}
 		}
 		if err := s.R.Channels.Delete(ctx, channelID); err != nil {
 			return err

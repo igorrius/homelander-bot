@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base32"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -196,6 +197,19 @@ func (s *RoleService) Holders(ctx context.Context, id int64) ([]User, error) {
 	return us, err
 }
 
+// queueHolders queues the menus of everyone who holds r, whose permissions changed.
+func (s *RoleService) queueHolders(ctx context.Context, r Role) error {
+	holders, _, err := s.R.Users.List(ctx, UserFilter{RoleKey: r.Key})
+	if err != nil {
+		return err
+	}
+	ids := make([]int64, 0, len(holders))
+	for _, u := range holders {
+		ids = append(ids, u.ID)
+	}
+	return queueMenus(ctx, s.R, ids...)
+}
+
 // Create makes a role. Its key is random and never changes.
 func (s *RoleService) Create(ctx context.Context, in RoleInput, a Actor) (Role, error) {
 	var r Role
@@ -260,6 +274,11 @@ func (s *RoleService) Update(ctx context.Context, id int64, in RoleInput, a Acto
 		r.Name, r.Description, r.Permissions = in.Name, in.Description, in.Permissions
 		if err := s.R.Roles.Update(ctx, &r); err != nil {
 			return err
+		}
+		if was, now := EffectivePerms(had), EffectivePerms(r.Permissions); !maps.Equal(was, now) {
+			if err := s.queueHolders(ctx, r); err != nil {
+				return err
+			}
 		}
 		if err := s.auditRole(ctx, a, ActRoleUpdated, r, true); err != nil {
 			return err
