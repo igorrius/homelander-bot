@@ -163,15 +163,6 @@ const (
 	MaxRejectReasonLen    = 500
 )
 
-// NewUser is what an admin enters to add a user directly.
-type NewUser struct {
-	Phone     string
-	FirstName string
-	LastName  string
-	// RoleIDs are the roles the person gets, under the rules of RoleService.Assign.
-	RoleIDs []int64
-}
-
 // UserPatch changes the fields that are set. Roles are not fields: RoleService gives and takes them.
 type UserPatch struct {
 	FirstName *string
@@ -778,65 +769,6 @@ func (s *UserService) Approve(ctx context.Context, id int64, actor Actor) error 
 // MaxRejectReasonLen characters) goes to the person in the bot and to the audit entry.
 func (s *UserService) Reject(ctx context.Context, id int64, reason string, actor Actor) error {
 	return s.review(ctx, id, actor, false, reason)
-}
-
-// AddUser creates a user directly (admins and other non-residents), with the roles n names: each under the rules of
-// RoleService.Assign, and a refused one adds nobody.
-func (s *UserService) AddUser(ctx context.Context, n NewUser, actor Actor) (User, error) {
-	v := validation{}
-	phone, err := NormalizePhone(n.Phone, s.Region)
-	if err != nil {
-		v.add("phone", "invalid")
-	}
-	u := User{Phone: phone, FirstName: checkName(v, "firstName", n.FirstName), LastName: checkName(v, "lastName", n.LastName),
-		Status: StatusAwaitingActivation, Source: SourceAdmin}
-	if err := v.err(); err != nil {
-		return User{}, err
-	}
-	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
-		if _, err := s.R.Users.GetByPhone(ctx, phone); err == nil {
-			return &ValidationError{Fields: map[string]string{"phone": "taken"}}
-		} else if !errors.Is(err, ErrNotFound) {
-			return err
-		}
-		if err := s.R.Users.Create(ctx, &u); err != nil {
-			return err
-		}
-		if err := s.audit(ctx, actor, ActUserCreated, UserTarget(u.ID), nil); err != nil {
-			return err
-		}
-		if len(n.RoleIDs) == 0 {
-			return nil
-		}
-		rs := s.roleService()
-		for _, id := range n.RoleIDs {
-			role, err := s.R.Roles.Get(ctx, id)
-			if errors.Is(err, ErrNotFound) {
-				return &ValidationError{Fields: map[string]string{"roles": "invalid"}}
-			} else if err != nil {
-				return err
-			}
-			if err := rs.mayChange(ctx, actor, u, role); err != nil {
-				return err
-			}
-			if slices.ContainsFunc(u.Roles, func(r RoleRef) bool { return r.ID == role.ID }) {
-				continue
-			}
-			if err := rs.assign(ctx, u, role, actor); err != nil {
-				return err
-			}
-			u.Roles = append(u.Roles, RoleRef{ID: role.ID, Key: role.Key, Name: role.Name, System: role.System})
-		}
-		if err := SyncRoleLabels(ctx, s.R, s.Now, s.defaultLocale(ctx), actor); err != nil {
-			return err
-		}
-		u, err = s.R.Users.Get(ctx, u.ID)
-		return err
-	})
-	if err != nil {
-		return User{}, err
-	}
-	return u, nil
 }
 
 // roleService is the role service on the user service's stores, clock and alerts.

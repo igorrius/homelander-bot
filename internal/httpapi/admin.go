@@ -36,7 +36,6 @@ func adminRoutes(h handlerCtx) map[string]adminRoute {
 		"GET /api/v1/admin/community": {staff, h.adminCommunity},
 
 		"GET /api/v1/admin/users":                {people, h.listUsers},
-		"POST /api/v1/admin/users":               {manage, h.addUser},
 		"GET /api/v1/admin/users/{id}":           {people, h.userCard},
 		"PATCH /api/v1/admin/users/{id}":         {manage, h.patchUser},
 		"POST /api/v1/admin/users/{id}/approve":  {domain.PermApplicationsReview, h.userAction(h.api.Users.Approve)},
@@ -87,6 +86,7 @@ func adminRoutes(h handlerCtx) map[string]adminRoute {
 	registerProperty(h, routes)
 	registerCommunityReports(h, routes)
 	registerInvite(h, routes)
+	registerInvitations(h, routes)
 	registerProposals(h, routes)
 	registerResidentList(h, routes)
 	registerJoinRequests(h, routes)
@@ -543,29 +543,6 @@ func (f oldRoleFlags) refuse(h handlerCtx, w http.ResponseWriter) bool {
 	}
 	h.fail(w, &domain.ValidationError{Fields: fields})
 	return true
-}
-
-func (h handlerCtx) addUser(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Phone     string `json:"phone"`
-		FirstName string `json:"firstName"`
-		LastName  string `json:"lastName"`
-		oldRoleFlags
-	}
-	if err := decode(r, &in); err != nil {
-		h.fail(w, err)
-		return
-	}
-	if in.refuse(h, w) {
-		return
-	}
-	u, err := h.api.Users.AddUser(r.Context(), domain.NewUser{Phone: in.Phone, FirstName: in.FirstName, LastName: in.LastName},
-		h.actor(r))
-	if err != nil {
-		h.fail(w, err)
-		return
-	}
-	h.writeCard(w, r, u.ID, http.StatusCreated)
 }
 
 func (h handlerCtx) userCard(w http.ResponseWriter, r *http.Request) {

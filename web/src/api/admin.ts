@@ -109,20 +109,6 @@ export function useEraseRequests() {
   return useQuery({ queryKey: ['admin', 'erase-requests'], queryFn: () => api<EraseRequest[]>('/admin/users/erase-requests') })
 }
 
-export interface NewUser {
-  phone: string
-  firstName: string
-  lastName: string
-}
-
-export function useAddUser() {
-  const qc = useQueryClient()
-  return useMutation<UserCard, ApiError, NewUser>({
-    mutationFn: (body) => api<UserCard>('/admin/users', json('POST', body)),
-    onSuccess: (card) => cardChanged(qc, card),
-  })
-}
-
 export function useHouses(includeArchived = false) {
   return useQuery({
     queryKey: qka.houses(includeArchived),

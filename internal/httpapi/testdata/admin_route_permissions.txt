@@ -4,6 +4,7 @@ DELETE /api/v1/admin/entrances/{id} → stock.manage
 DELETE /api/v1/admin/feed/posts/{id} → feed.publish
 DELETE /api/v1/admin/installed-modules/{code} → modules.manage
 DELETE /api/v1/admin/installed-modules/{code}/data → modules.manage
+DELETE /api/v1/admin/invitations/{id} → people.manage
 DELETE /api/v1/admin/labels/{id} → labels.manage
 DELETE /api/v1/admin/languages/{code} → site.manage
 DELETE /api/v1/admin/pages/{id} → site.manage
@@ -48,6 +49,7 @@ GET /api/v1/admin/installed-modules/{code} → modules.manage
 GET /api/v1/admin/installed-modules/{code}/logs → modules.manage
 GET /api/v1/admin/installed-modules/{code}/metrics → modules.manage
 GET /api/v1/admin/installed-modules/{code}/versions/{version} → modules.manage
+GET /api/v1/admin/invitations → people.manage
 GET /api/v1/admin/invite/post → invite.send
 GET /api/v1/admin/labels → staff
 GET /api/v1/admin/languages → site.manage
@@ -195,6 +197,8 @@ POST /api/v1/admin/houses/{id}/premises/apply → stock.manage
 POST /api/v1/admin/installed-modules/{code}/keep-data → modules.manage
 POST /api/v1/admin/installed-modules/{code}/rollback → modules.manage
 POST /api/v1/admin/installed-modules/{code}/run → modules.manage
+POST /api/v1/admin/invitations → people.manage
+POST /api/v1/admin/invitations/{id}/activate → people.manage
 POST /api/v1/admin/invite/post → invite.send
 POST /api/v1/admin/labels → labels.manage
 POST /api/v1/admin/labels/{id}/test → labels.manage
@@ -271,7 +275,6 @@ POST /api/v1/admin/simple-pages/{id}/unpublish → pages.manage
 POST /api/v1/admin/site/icon → site.manage
 POST /api/v1/admin/statuses → labels.manage
 POST /api/v1/admin/topics/{id}/test → chats.manage
-POST /api/v1/admin/users → people.manage
 POST /api/v1/admin/users/{id}/activate → people.manage
 POST /api/v1/admin/users/{id}/approve → applications.review
 POST /api/v1/admin/users/{id}/consents/paper → privacy.manage

@@ -387,27 +387,28 @@ func (s *seeder) run() (demoOutput, error) {
 	s.call("PUT", "/api/v1/admin/settings/notifications", cookie, map[string]any{"routes": map[string]any{
 		"applications": map[string]any{"to": "labels", "labelIds": []any{label["journal"]}}}}, nil)
 
-	// Residents: added by the admin, then activated in the bot by sharing their phone.
+	// Residents: invited by the admin with their premises and activated without Telegram, then linked in the bot by
+	// sharing their phone.
 	var people []demoPerson
 	for i, p := range t.residents {
 		p.tg = int64(1001 + i)
 		p.phone = fmt.Sprintf("+3805000001%02d", i+1)
-		var card struct {
-			User struct{ ID int64 } `json:"user"`
-		}
-		s.call("POST", "/api/v1/admin/users", cookie, map[string]any{"phone": p.phone, "firstName": p.first, "lastName": p.last}, &card)
 		st := status["owner"]
 		if i%4 == 3 {
 			st = status["tenant"]
 		}
 		home := demoHomes[i%len(demoHomes)]
-		s.call("POST", fmt.Sprintf("/api/v1/admin/users/%d/residencies", card.User.ID), cookie,
-			map[string]any{"premiseId": premise(houses[home.house], home.number), "statusId": st}, nil)
+		premises := []map[string]any{{"premiseId": premise(houses[home.house], home.number), "statusId": st}}
 		// A few have a second premise that does not vote by default: a storage room, a parking place.
 		if extra, ok := demoExtras[i]; ok {
-			s.call("POST", fmt.Sprintf("/api/v1/admin/users/%d/residencies", card.User.ID), cookie,
-				map[string]any{"premiseId": premise(houses[extra.house], t.prefix(extra.number)), "statusId": st}, nil)
+			premises = append(premises, map[string]any{"premiseId": premise(houses[extra.house], t.prefix(extra.number)), "statusId": st})
 		}
+		var created struct {
+			Invitation struct{ ID int64 } `json:"invitation"`
+		}
+		s.call("POST", "/api/v1/admin/invitations", cookie, map[string]any{"phone": p.phone, "firstName": p.first, "lastName": p.last,
+			"premises": premises}, &created)
+		s.call("POST", fmt.Sprintf("/api/v1/admin/invitations/%d/activate", created.Invitation.ID), cookie, nil, nil)
 		s.share(p.tg, p.first, p.phone)
 		people = append(people, p)
 	}

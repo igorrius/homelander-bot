@@ -229,22 +229,6 @@ func TestApproveReject(t *testing.T) {
 	}
 }
 
-func TestAddUserAwaitsActivation(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	adm := e.mkUser("+380500000099", admin)
-	u, err := e.users.AddUser(ctx, domain.NewUser{Phone: "0500000001", FirstName: "A", LastName: "B",
-		RoleIDs: []int64{e.role(domain.RoleKeyAdmin).ID}}, actor(adm))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if u.Status != domain.StatusAwaitingActivation || u.Source != domain.SourceAdmin || len(u.Roles) != 1 || u.Roles[0].Key != domain.RoleKeyAdmin || u.HasResidency || u.Phone != "+380500000001" {
-		t.Errorf("added = %+v", u)
-	}
-	_, err = e.users.AddUser(ctx, domain.NewUser{Phone: "+380500000001", FirstName: "A", LastName: "B"}, actor(adm))
-	wantFields(t, err, map[string]string{"phone": "taken"})
-}
-
 func TestPhoneEditRules(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

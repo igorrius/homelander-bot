@@ -189,7 +189,7 @@
       "phone": "Phone",
       "apartments": "Premises",
       "title": "Users",
-      "add": "Add user",
+      "invite": "Invite a person",
       "search": "Search",
       "searchHint": "Name, phone or apartment",
       "clearSearch": "Clear search",
@@ -202,13 +202,13 @@
       "linked": "Telegram linked",
       "empty": "No users found.",
       "tabs": {
-        "all": "All"
+        "all": "All",
+        "invitations": "Invitations"
       }
     },
     "user": {
       "resident": "Resident",
       "administrator": "Administrator",
-      "administratorHint": "Everything, including roles, modules, AI agents, service accounts, the site and backups.",
       "details": "Details",
       "saveDetails": "Save details",
       "locale": "Language of bot messages",
@@ -542,6 +542,34 @@
         "pinHint": "Silently, without a notification. Needs the bot to be allowed to pin.",
         "confirm": "Send",
         "sent": "Sent to chats: {{count}}."
+      },
+      "person": "Invite a person",
+      "intro": "Staff get roles, residents get premises: choose at least one. The person accepts the invitation in the bot by sharing their phone number.",
+      "roles": "Roles",
+      "rolesHint": "Only the roles your own rights cover are offered.",
+      "phoneHint": "Optional. When given, only this number can accept the invitation.",
+      "phoneRequired": "Required: a chosen role gives sensitive rights. Only this number can accept the invitation.",
+      "premises": "Premises",
+      "days": "Valid for, days",
+      "daysHint": "From 1 to 30 days.",
+      "accessRequired": "Choose at least one role or premise.",
+      "create": "Create invitation",
+      "created": "The invitation is ready. Send the person the link or let them scan the QR code: the link is shown only now.",
+      "readyText": "Hello, {{name}}! You are invited to join our community. Open this link in Telegram and share your phone number with the bot: {{link}}",
+      "readyTextLabel": "Ready text",
+      "copyText": "Copy text",
+      "activateHint": "For a person who doesn't use Telegram: the account is made now, with the invitation's premises.",
+      "empty": "No invitations yet.",
+      "expires": "Valid until",
+      "createdBy": "Invited by",
+      "acceptedBy": "Account",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke the invitation of {{name}}? Its link stops working.",
+      "status": {
+        "open": "Open",
+        "accepted": "Accepted",
+        "revoked": "Revoked",
+        "expired": "Expired"
       }
     },
     "overview": {
