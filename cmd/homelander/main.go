@@ -216,8 +216,11 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	projects := &domain.ProjectService{R: repos, Now: now, Modules: modules, Data: data, Catalog: catalog, I18n: tr, DefaultLocale: siteLocale,
 		Notifier: notifier, PublicURL: cfg.PublicURL.String(), Limits: limits, Store: documents}
 	vehicles := &domain.VehicleService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale}
+	requests := &domain.RequestService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
+		Region: cfg.DefaultPhoneRegion, PublicURL: cfg.PublicURL.String(), Store: documents}
+	users.EraseHooks = append(users.EraseHooks, requests.EraseAuthor)
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def(),
-		vehicles.Def(), domain.JoinGuardDef()}
+		vehicles.Def(), requests.Def(), domain.JoinGuardDef()}
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
@@ -450,6 +453,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	property.WakeBackup, property.RemoveBackup = docBackup.Wake, docBackup.Remove
 	projects.WakeBackup, projects.RemoveBackup = docBackup.Wake, docBackup.Remove
 	questionnaires.FileAdded, questionnaires.RemoveBackup = docBackup.Wake, docBackup.Remove
+	requests.FileAdded = docBackup.Wake
 
 	server := httpapi.New(cfg, httpapi.Deps{DB: rawDB, I18n: tr, Log: log, Static: web.Dist()})
 	server.Instrument(tel.Meter("homelander/http"))
@@ -473,7 +477,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		domain.QuestionnaireProposalKinds(questionnaires, tr), domain.RoleProposalKinds(roles, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Roles: roles, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles,
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles, Requests: requests,
 		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites, Invitations: invitations,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
@@ -491,7 +495,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	reportLibrary := &domain.ReportLibrary{R: repos, Now: now, Polls: polls, Projects: projects, Community: communityReports,
 		Questionnaires: questionnaires, DefaultLocale: siteLocale}
 	server.Mount(httpapi.MCPPath, mcpserver.New(mcpserver.Deps{Auth: mcpAuth, Data: data, Proposals: proposals, Stock: stock, Fields: fields, Modules: modules, Runtime: moduleRuntime,
-		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
+		Audit: repos.Audit, Labels: labels, Chats: chats, Feed: feed, Questionnaires: questionnaires, Penalties: penalties, Projects: projects, Vehicles: vehicles, Requests: requests, Pages: pages, SiteSettings: siteSettings, SimplePages: pagesSvc, Catalog: catalog, Languages: languages,
 		Reports: reportLibrary, Render: renderer, Limits: limits, PublicURL: cfg.PublicURL.String(), Now: now, Log: log,
 		Health: tel, Meter: tel.Meter("homelander/mcp"), Roles: roles, PermissionTexts: permissionTexts}))
 	server.MountPrefix("/site/", httpapi.SiteHandler(api))
@@ -544,6 +548,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go domain.RunQuestionnaireTimer(ctx, questionnaires, log)
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
 	go domain.NewVehicleCallTimer(vehicles, log).Run(ctx)
+	go domain.RunRequestUploadsCleaner(ctx, requests, log)
 	go leaveDue(ctx, chats, log)
 	go eraseRejectedDue(ctx, users, log)
 	if cfg.BackupDisabled {

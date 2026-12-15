@@ -1,0 +1,151 @@
+package domain
+
+import (
+	"context"
+	"html"
+	"strconv"
+	"strings"
+)
+
+// The requests module's private messages: the dispatchers hear of a new request, an assignee of their assignment,
+// the team of a resident's comment, and the resident (with the "me too" followers) of public changes.
+
+func (s *RequestService) locale(ctx context.Context) string {
+	if s.DefaultLocale != nil {
+		return s.DefaultLocale(ctx)
+	}
+	return "uk"
+}
+
+func (s *RequestService) userLoc(ctx context.Context, u User) string {
+	if s.I18n == nil {
+		return "uk"
+	}
+	return s.I18n.Pick(u.Locale, s.locale(ctx))
+}
+
+func (s *RequestService) t(loc, key string, data map[string]any) string {
+	return s.I18n.T(loc, "notify.requests."+key, data, nil)
+}
+
+func requestOrigin(id int64) string { return "requests:" + strconv.FormatInt(id, 10) }
+
+// link is the request's page for the person: the panel for the team, the cabinet otherwise.
+func (s *RequestService) link(id int64, team bool) string {
+	if s.PublicURL == "" {
+		return ""
+	}
+	base := strings.TrimRight(s.PublicURL, "/")
+	if team {
+		return base + "/admin/requests/" + strconv.FormatInt(id, 10)
+	}
+	return base + "/my/requests/" + strconv.FormatInt(id, 10)
+}
+
+// message writes one notice: a title line, an optional quoted text and the link.
+func (s *RequestService) message(loc, key string, r Request, text string, team bool, extra ...string) OutMessage {
+	data := map[string]any{"Number": r.Number, "Title": html.EscapeString(r.Title)}
+	for i := 0; i+1 < len(extra); i += 2 {
+		data[extra[i]] = html.EscapeString(extra[i+1])
+	}
+	var b strings.Builder
+	b.WriteString(s.t(loc, key, data))
+	if text != "" {
+		if len([]rune(text)) > 800 {
+			text = string([]rune(text)[:800]) + "…"
+		}
+		b.WriteString("\n\n<blockquote>" + html.EscapeString(text) + "</blockquote>")
+	}
+	if l := s.link(r.ID, team); l != "" {
+		b.WriteString("\n\n<a href=\"" + html.EscapeString(l) + "\">" + s.t(loc, "open", nil) + "</a>")
+	}
+	return OutMessage{Text: b.String(), HTML: true}
+}
+
+func (s *RequestService) send(ctx context.Context, userID int64, build func(loc string) OutMessage, r Request) {
+	if s.Notifier == nil || s.I18n == nil {
+		return
+	}
+	u, err := s.R.Users.Get(ctx, userID)
+	if err != nil || u.Status != StatusActive {
+		return
+	}
+	_, _ = s.Notifier.SendToUser(ctx, u.ID, build(s.userLoc(ctx, u)), requestOrigin(r.ID))
+}
+
+// dispatchers are the active people who hold requests.dispatch.
+func (s *RequestService) dispatchers(ctx context.Context) []User {
+	active := StatusActive
+	us, _, err := s.R.Users.List(ctx, UserFilter{Permission: PermRequestsDispatch, Status: &active, Limit: 200})
+	if err != nil {
+		return nil
+	}
+	return us
+}
+
+// notifyNew tells the dispatchers of a new request (not the one who filed it).
+func (s *RequestService) notifyNew(ctx context.Context, r Request) {
+	cat, _ := s.R.Requests.Category(ctx, r.CategoryID)
+	ug, _ := s.R.Requests.Urgency(ctx, r.UrgencyID)
+	for _, d := range s.dispatchers(ctx) {
+		if r.AuthorUserID != nil && d.ID == *r.AuthorUserID {
+			continue
+		}
+		s.send(ctx, d.ID, func(loc string) OutMessage {
+			return s.message(loc, "new", r, "", true, "Category", cat.Name, "Urgency", ug.Name)
+		}, r)
+	}
+}
+
+// notifyAssignee tells a person a request was assigned to them.
+func (s *RequestService) notifyAssignee(ctx context.Context, r Request, userID int64) {
+	s.send(ctx, userID, func(loc string) OutMessage { return s.message(loc, "assigned", r, "", true) }, r)
+}
+
+// notifyTeam tells the assignees (or, with none, the dispatchers) of a resident's comment.
+func (s *RequestService) notifyTeam(ctx context.Context, r Request, key, text string, by int64) {
+	ids := r.Assignees
+	if len(ids) == 0 {
+		for _, d := range s.dispatchers(ctx) {
+			ids = append(ids, d.ID)
+		}
+	}
+	for _, id := range ids {
+		if id != by {
+			s.send(ctx, id, func(loc string) OutMessage { return s.message(loc, key, r, text, true) }, r)
+		}
+	}
+}
+
+// notifyResident tells the author, the person filed for and the followers of a public change: a comment, or the
+// state the request is now in (with the public texts that came with it, such as the outcome).
+func (s *RequestService) notifyResident(ctx context.Context, r Request, kind, text string, by int64) {
+	proc, _ := processByKey(r.Process)
+	node, _ := proc.Node(r.State)
+	ids := []int64{}
+	for _, p := range []*int64{r.AuthorUserID, r.OnBehalfUserID} {
+		if p != nil && *p != by {
+			ids = append(ids, *p)
+		}
+	}
+	followers, _ := s.R.Requests.Followers(ctx, r.ID)
+	for _, f := range followers {
+		if f != by {
+			ids = append(ids, f)
+		}
+	}
+	seen := map[int64]bool{}
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		// The author who is also on the team (an admin filing for themself) still gets the cabinet link.
+		s.send(ctx, id, func(loc string) OutMessage {
+			if kind == "comment" {
+				return s.message(loc, "comment", r, text, false)
+			}
+			return s.message(loc, "state", r, text, false, "State", nodeName(node, true, loc))
+		}, r)
+	}
+}

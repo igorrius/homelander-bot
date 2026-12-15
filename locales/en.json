@@ -561,6 +561,14 @@
       "requested": "🗑 {{.Name}} asks to have their data erased. Decide on the person's card: erase it or decline the request.",
       "button": "Open the card",
       "declined": "The admins have not deleted your data for now. If you still want it deleted, please contact them."
+    },
+    "requests": {
+      "new": "🆕 New request #{{.Number}}: {{.Title}}\n{{.Category}} · {{.Urgency}}",
+      "assigned": "🛠 Request #{{.Number}} was assigned to you: {{.Title}}",
+      "residentComment": "💬 A resident wrote in request #{{.Number}} ({{.Title}}):",
+      "comment": "💬 News on your request #{{.Number}} ({{.Title}}):",
+      "state": "📋 Your request #{{.Number}} ({{.Title}}): {{.State}}",
+      "open": "Open the request"
     }
   },
   "feed": {

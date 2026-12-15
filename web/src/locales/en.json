@@ -3103,6 +3103,24 @@
           "name": "Manage integrations",
           "description": "Agents and service accounts."
         }
+      },
+      "requests": {
+        "file_for": {
+          "name": "File requests for others",
+          "description": "Take phone calls and file requests for residents or callers."
+        },
+        "dispatch": {
+          "name": "Dispatch requests",
+          "description": "See every request, accept, assign, move and close them."
+        },
+        "work": {
+          "name": "Work on requests",
+          "description": "See and work the requests assigned to you or to your category team."
+        },
+        "manage": {
+          "name": "Set up requests",
+          "description": "Request categories, urgencies, teams and processes."
+        }
       }
     }
   },
@@ -3644,6 +3662,16 @@
       "documents": {
         "encryption_updated": "Encryption of documents on the server turned on or off",
         "key_generated": "Documents key made"
+      },
+      "requests": {
+        "filed": "Filed a request",
+        "commented": "Commented on a request",
+        "transitioned": "Moved a request along its process",
+        "moved": "Moved a request by hand",
+        "assigned": "Assigned a request",
+        "entry_published": "Made a team note of a request public",
+        "category_saved": "Saved a request category",
+        "urgency_saved": "Saved a request urgency"
       }
     }
   },
@@ -3694,7 +3722,8 @@
       "polls": "Polls",
       "projects": "Projects",
       "vehicles": "My cars",
-      "more": "More"
+      "more": "More",
+      "requests": "Requests"
     },
     "home": {
       "greeting": "Hello, {{name}}!",
@@ -3980,6 +4009,10 @@
     "vehicles": {
       "name": "Vehicles",
       "description": "Residents add their cars (name and plate) in the cabinet; admins see every car and find its owner by plate. Residents call a car's owner from the bot (/car) or the cabinet."
+    },
+    "requests": {
+      "name": "Requests",
+      "description": "Residents, admins and a dispatcher file requests (a leak, a stopped lift); a team accepts, assigns and closes them, with a public part for the resident and a closed part for the team."
     }
   },
   "simplePage": {

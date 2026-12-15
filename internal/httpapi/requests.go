@@ -1,0 +1,671 @@
+package httpapi
+
+import (
+	"io"
+	"mime"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+// The requests module (spec 2026-12-15, epic #445). One set of routes serves the cabinet and the team: the domain
+// checks every call against the person (resident, assignee, category team, dispatcher). The panel's own routes are
+// the board, the setup and the dispatcher's powers, each naming its permission.
+
+func registerRequestsCabinet(h handlerCtx) {
+	if h.api.Requests == nil {
+		return
+	}
+	m := h.s.API()
+	m.Handle("GET /api/v1/me/requests", RequireUser(http.HandlerFunc(h.myRequests)))
+	m.Handle("GET /api/v1/me/requests/catalog", RequireUser(http.HandlerFunc(h.requestCatalog)))
+	m.Handle("POST /api/v1/me/requests", RequireUser(http.HandlerFunc(h.fileRequest)))
+	m.Handle("POST /api/v1/me/requests/files", RequireUser(http.HandlerFunc(h.uploadRequestFile)))
+	m.Handle("GET /api/v1/me/requests/{id}", RequireUser(http.HandlerFunc(h.getRequest)))
+	m.Handle("POST /api/v1/me/requests/{id}/comments", RequireUser(http.HandlerFunc(h.commentRequest)))
+	m.Handle("POST /api/v1/me/requests/{id}/transitions", RequireUser(http.HandlerFunc(h.transitionRequest)))
+	m.Handle("PUT /api/v1/me/requests/{id}/follow", RequireUser(http.HandlerFunc(h.followRequest)))
+	m.Handle("DELETE /api/v1/me/requests/{id}/follow", RequireUser(http.HandlerFunc(h.followRequest)))
+	m.Handle("GET /api/v1/me/requests/{id}/files/{name}", RequireUser(http.HandlerFunc(h.requestFile)))
+}
+
+func registerRequestsAdmin(h handlerCtx, routes map[string]adminRoute) {
+	if h.api.Requests == nil {
+		return
+	}
+	routes["GET /api/v1/admin/requests"] = adminRoute{domain.PermRequestsWork, h.boardRequests}
+	routes["GET /api/v1/admin/requests/stats"] = adminRoute{domain.PermRequestsWork, h.requestStats}
+	routes["POST /api/v1/admin/requests"] = adminRoute{domain.PermRequestsFileFor, h.fileRequestStaff}
+	routes["POST /api/v1/admin/requests/{id}/move"] = adminRoute{domain.PermRequestsDispatch, h.moveRequest}
+	routes["PUT /api/v1/admin/requests/{id}/assignees"] = adminRoute{domain.PermRequestsDispatch, h.assignRequest}
+	routes["POST /api/v1/admin/requests/{id}/entries/{entry}/publish"] = adminRoute{domain.PermRequestsWork, h.publishRequestEntry}
+	routes["GET /api/v1/admin/requests/assignable"] = adminRoute{domain.PermRequestsDispatch, h.assignableRequest}
+	routes["GET /api/v1/admin/request-setup"] = adminRoute{domain.PermRequestsManage, h.requestSetup}
+	routes["POST /api/v1/admin/request-setup/categories"] = adminRoute{domain.PermRequestsManage, h.saveRequestCategory}
+	routes["PUT /api/v1/admin/request-setup/categories/{id}"] = adminRoute{domain.PermRequestsManage, h.saveRequestCategory}
+	routes["POST /api/v1/admin/request-setup/urgencies"] = adminRoute{domain.PermRequestsManage, h.saveRequestUrgency}
+	routes["PUT /api/v1/admin/request-setup/urgencies/{id}"] = adminRoute{domain.PermRequestsManage, h.saveRequestUrgency}
+}
+
+// ---- DTOs ----
+
+type requestCategoryDTO struct {
+	ID               int64   `json:"id"`
+	Name             string  `json:"name"`
+	Icon             string  `json:"icon"`
+	DefaultUrgencyID *int64  `json:"defaultUrgencyId"`
+	ResidentsMayFile bool    `json:"residentsMayFile"`
+	Process          string  `json:"process"`
+	TeamRoleIDs      []int64 `json:"teamRoleIds"`
+	Archived         bool    `json:"archived"`
+}
+
+func toRequestCategory(c domain.RequestCategory) requestCategoryDTO {
+	if c.TeamRoleIDs == nil {
+		c.TeamRoleIDs = []int64{}
+	}
+	return requestCategoryDTO{ID: c.ID, Name: c.Name, Icon: c.Icon, DefaultUrgencyID: c.DefaultUrgencyID,
+		ResidentsMayFile: c.ResidentsMayFile, Process: c.Process, TeamRoleIDs: c.TeamRoleIDs, Archived: c.Archived}
+}
+
+type requestUrgencyDTO struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Color    string `json:"color"`
+	Archived bool   `json:"archived"`
+}
+
+func toRequestUrgency(u domain.RequestUrgency) requestUrgencyDTO {
+	return requestUrgencyDTO{ID: u.ID, Name: u.Name, Color: u.Color, Archived: u.Archived}
+}
+
+type requestPlaceDTO struct {
+	Scope          string `json:"scope"`
+	HouseID        int64  `json:"houseId,omitempty"`
+	HouseName      string `json:"houseName,omitempty"`
+	EntranceID     int64  `json:"entranceId,omitempty"`
+	EntranceNumber int    `json:"entranceNumber,omitempty"`
+	EntranceName   string `json:"entranceName,omitempty"`
+	PremiseID      int64  `json:"premiseId,omitempty"`
+	PremiseNumber  string `json:"premiseNumber,omitempty"`
+	Floor          *int   `json:"floor,omitempty"`
+	Text           string `json:"text,omitempty"`
+}
+
+func toRequestPlace(p domain.RequestPlace) requestPlaceDTO {
+	return requestPlaceDTO{Scope: p.Scope, HouseID: p.HouseID, HouseName: p.HouseName, EntranceID: p.EntranceID,
+		EntranceNumber: p.EntranceNumber, EntranceName: p.EntranceName, PremiseID: p.PremiseID, PremiseNumber: p.PremiseNumber,
+		Floor: p.Floor, Text: p.Text}
+}
+
+type requestItemDTO struct {
+	ID             int64           `json:"id"`
+	Number         int64           `json:"number"`
+	Title          string          `json:"title"`
+	CategoryID     int64           `json:"categoryId"`
+	UrgencyID      int64           `json:"urgencyId"`
+	State          string          `json:"state"`
+	Process        string          `json:"process"`
+	Place          requestPlaceDTO `json:"place"`
+	Source         string          `json:"source"`
+	AuthorUserID   *int64          `json:"authorUserId"`
+	AuthorModule   string          `json:"authorModule,omitempty"`
+	OnBehalfUserID *int64          `json:"onBehalfUserId"`
+	CallerName     string          `json:"callerName,omitempty"`
+	CallerPhone    string          `json:"callerPhone,omitempty"`
+	Assignees      []int64         `json:"assignees"`
+	Team           bool            `json:"team"`
+	Own            bool            `json:"own"`
+	CreatedAt      time.Time       `json:"createdAt"`
+	UpdatedAt      time.Time       `json:"updatedAt"`
+	ClosedAt       *time.Time      `json:"closedAt"`
+}
+
+func toRequestItem(r domain.Request, p domain.RequestPlace, team, own bool) requestItemDTO {
+	if r.Assignees == nil {
+		r.Assignees = []int64{}
+	}
+	return requestItemDTO{ID: r.ID, Number: r.Number, Title: r.Title, CategoryID: r.CategoryID, UrgencyID: r.UrgencyID,
+		State: r.State, Process: r.Process, Place: toRequestPlace(p), Source: r.Source, AuthorUserID: r.AuthorUserID,
+		AuthorModule: r.AuthorModule, OnBehalfUserID: r.OnBehalfUserID, CallerName: r.CallerName, CallerPhone: r.CallerPhone,
+		Assignees: r.Assignees, Team: team, Own: own, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ClosedAt: r.ClosedAt}
+}
+
+type requestFileDTO struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	FileName    string `json:"fileName"`
+	ContentType string `json:"contentType"`
+	Size        int64  `json:"size"`
+}
+
+func toRequestFile(f domain.RequestFile) requestFileDTO {
+	return requestFileDTO{ID: f.ID, Name: f.StoredName, FileName: f.FileName, ContentType: f.ContentType, Size: f.Size}
+}
+
+type requestEntryDTO struct {
+	ID           int64            `json:"id"`
+	Kind         string           `json:"kind"`
+	Public       bool             `json:"public"`
+	AuthorUserID *int64           `json:"authorUserId"`
+	AuthorModule string           `json:"authorModule,omitempty"`
+	Text         string           `json:"text"`
+	Data         map[string]any   `json:"data"`
+	Files        []requestFileDTO `json:"files"`
+	CreatedAt    time.Time        `json:"createdAt"`
+	Erased       bool             `json:"erased"`
+}
+
+func toRequestEntry(e domain.RequestEntry) requestEntryDTO {
+	files := make([]requestFileDTO, 0, len(e.Files))
+	for _, f := range e.Files {
+		files = append(files, toRequestFile(f))
+	}
+	if e.Data == nil {
+		e.Data = map[string]any{}
+	}
+	return requestEntryDTO{ID: e.ID, Kind: e.Kind, Public: e.Public, AuthorUserID: e.AuthorUserID, AuthorModule: e.AuthorModule,
+		Text: e.Text, Data: e.Data, Files: files, CreatedAt: e.CreatedAt, Erased: e.ErasedAt != nil}
+}
+
+type requestEdgeDTO struct {
+	ID      string                `json:"id"`
+	To      string                `json:"to"`
+	Label   map[string]string     `json:"label"`
+	Require []domain.ProcessField `json:"require"`
+}
+
+type requestViewDTO struct {
+	requestItemDTO
+	Category   requestCategoryDTO `json:"category"`
+	Urgency    requestUrgencyDTO  `json:"urgency"`
+	Names      map[string]string  `json:"names"`
+	Following  bool               `json:"following"`
+	Followers  int                `json:"followers"`
+	Entries    []requestEntryDTO  `json:"entries"`
+	Edges      []requestEdgeDTO   `json:"edges"`
+	CanMove    bool               `json:"canMove"`
+	CanAssign  bool               `json:"canAssign"`
+	CanComment bool               `json:"canComment"`
+	CanFollow  bool               `json:"canFollow"`
+	Process    domain.Process     `json:"processGraph"`
+}
+
+func toRequestView(v domain.RequestView) requestViewDTO {
+	out := requestViewDTO{requestItemDTO: toRequestItem(v.Request, v.Place, v.Team, v.Own),
+		Category: toRequestCategory(v.Category), Urgency: toRequestUrgency(v.Urgency), Names: map[string]string{},
+		Following: v.Following, Followers: v.Followers, Entries: []requestEntryDTO{}, Edges: []requestEdgeDTO{},
+		CanMove: v.CanMove, CanAssign: v.CanAssign, CanComment: v.CanComment, CanFollow: v.CanFollow, Process: v.Process}
+	if !v.Team {
+		out.Category.TeamRoleIDs = []int64{}
+	}
+	for id, n := range v.Names {
+		out.Names[strconv.FormatInt(id, 10)] = n
+	}
+	for _, e := range v.Entries {
+		out.Entries = append(out.Entries, toRequestEntry(e))
+	}
+	for _, e := range v.Edges {
+		req := e.Require
+		if req == nil {
+			req = []domain.ProcessField{}
+		}
+		out.Edges = append(out.Edges, requestEdgeDTO{ID: e.ID, To: e.To, Label: e.Label, Require: req})
+	}
+	return out
+}
+
+// ---- reading ----
+
+func (h handlerCtx) listRequests(w http.ResponseWriter, r *http.Request, mine bool) {
+	u, _ := CurrentUser(r)
+	q := r.URL.Query()
+	f := domain.RequestQuery{State: q.Get("state"), Q: q.Get("q")}
+	bad := validationFields{}
+	f.Open = queryBool(r, "open", bad)
+	for key, dst := range map[string]*int{"limit": &f.Limit, "offset": &f.Offset} {
+		if raw := q.Get(key); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n < 0 {
+				bad[key] = "invalid"
+				continue
+			}
+			*dst = n
+		}
+	}
+	for key, dst := range map[string]*int64{"categoryId": &f.CategoryID, "urgencyId": &f.UrgencyID, "assigneeId": &f.AssigneeID,
+		"entranceId": &f.EntranceID} {
+		if raw := q.Get(key); raw != "" {
+			n, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || n <= 0 {
+				bad[key] = "invalid"
+				continue
+			}
+			*dst = n
+		}
+	}
+	if q.Get("assignee") == "me" {
+		f.AssigneeID = u.ID
+	}
+	if len(bad) > 0 {
+		h.fail(w, &domain.ValidationError{Fields: bad})
+		return
+	}
+	items, total, err := h.api.Requests.List(r.Context(), u, f, mine)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out := make([]requestItemDTO, 0, len(items))
+	for _, it := range items {
+		out = append(out, toRequestItem(it.Request, it.Place, it.Team, it.Own))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "total": total})
+}
+
+func (h handlerCtx) myRequests(w http.ResponseWriter, r *http.Request) { h.listRequests(w, r, true) }
+func (h handlerCtx) boardRequests(w http.ResponseWriter, r *http.Request) {
+	h.listRequests(w, r, false)
+}
+
+// requestCatalog gives what a form needs: the categories the person may file (residents: those open to them) and
+// the urgencies.
+func (h handlerCtx) requestCatalog(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	cats, err := h.api.Requests.Categories(r.Context(), false)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	urgs, err := h.api.Requests.Urgencies(r.Context(), false)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	staff := u.Can(domain.PermRequestsFileFor) || u.Can(domain.PermRequestsWork)
+	oc := []requestCategoryDTO{}
+	for _, c := range cats {
+		if staff || c.ResidentsMayFile {
+			d := toRequestCategory(c)
+			if !staff {
+				d.TeamRoleIDs = []int64{}
+			}
+			oc = append(oc, d)
+		}
+	}
+	ou := []requestUrgencyDTO{}
+	for _, x := range urgs {
+		ou = append(ou, toRequestUrgency(x))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "process": domain.BasicProcess,
+		"staff": staff})
+}
+
+func (h handlerCtx) getRequest(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	v, err := h.api.Requests.Get(r.Context(), u, id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, toRequestView(v))
+}
+
+func (h handlerCtx) requestStats(w http.ResponseWriter, r *http.Request) {
+	st, err := h.api.Requests.Stats(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, toRequestStats(st))
+}
+
+type requestStatsDTO struct {
+	Open             int            `json:"open"`
+	Closed           int            `json:"closed"`
+	ByState          map[string]int `json:"byState"`
+	ByCategory       map[string]int `json:"byCategory"`
+	ByUrgency        map[string]int `json:"byUrgency"`
+	MedianCloseHours float64        `json:"medianCloseHours"`
+}
+
+func toRequestStats(st domain.RequestStats) requestStatsDTO {
+	out := requestStatsDTO{Open: st.Open, Closed: st.Closed, ByState: st.ByState, ByCategory: map[string]int{},
+		ByUrgency: map[string]int{}, MedianCloseHours: st.MedianCloseHours}
+	for k, v := range st.ByCategory {
+		out.ByCategory[strconv.FormatInt(k, 10)] = v
+	}
+	for k, v := range st.ByUrgency {
+		out.ByUrgency[strconv.FormatInt(k, 10)] = v
+	}
+	return out
+}
+
+// ---- filing and acting ----
+
+type newRequestDTO struct {
+	CategoryID     int64   `json:"categoryId"`
+	UrgencyID      int64   `json:"urgencyId"`
+	Title          string  `json:"title"`
+	Text           string  `json:"text"`
+	Scope          string  `json:"scope"`
+	PremiseID      int64   `json:"premiseId"`
+	EntranceID     int64   `json:"entranceId"`
+	HouseID        int64   `json:"houseId"`
+	PlaceText      string  `json:"placeText"`
+	FileIDs        []int64 `json:"fileIds"`
+	OnBehalfUserID int64   `json:"onBehalfUserId"`
+	CallerName     string  `json:"callerName"`
+	CallerPhone    string  `json:"callerPhone"`
+	Source         string  `json:"source"`
+}
+
+func (in newRequestDTO) domain() domain.NewRequest {
+	return domain.NewRequest{CategoryID: in.CategoryID, UrgencyID: in.UrgencyID, Title: in.Title, Text: in.Text, Scope: in.Scope,
+		PremiseID: in.PremiseID, EntranceID: in.EntranceID, HouseID: in.HouseID, PlaceText: in.PlaceText, FileIDs: in.FileIDs,
+		OnBehalfUserID: in.OnBehalfUserID, CallerName: in.CallerName, CallerPhone: in.CallerPhone, Source: in.Source}
+}
+
+func (h handlerCtx) fileRequestAs(w http.ResponseWriter, r *http.Request, staff bool) {
+	u, _ := CurrentUser(r)
+	var in newRequestDTO
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	nr := in.domain()
+	if !staff {
+		// The cabinet never files for others or as the dispatcher; the panel's intake route does.
+		nr.OnBehalfUserID, nr.CallerName, nr.CallerPhone = 0, "", ""
+		if nr.Source != domain.RequestSourceBot {
+			nr.Source = domain.RequestSourceCabinet
+		}
+	} else if nr.Source == "" {
+		nr.Source = domain.RequestSourceDispatcher
+	}
+	req, err := h.api.Requests.File(r.Context(), u, nr, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusCreated, map[string]any{"id": req.ID, "number": req.Number})
+}
+
+func (h handlerCtx) fileRequest(w http.ResponseWriter, r *http.Request) { h.fileRequestAs(w, r, false) }
+func (h handlerCtx) fileRequestStaff(w http.ResponseWriter, r *http.Request) {
+	h.fileRequestAs(w, r, true)
+}
+
+type requestCommentDTO struct {
+	Text    string  `json:"text"`
+	Public  bool    `json:"public"`
+	FileIDs []int64 `json:"fileIds"`
+}
+
+func (h handlerCtx) commentRequest(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in requestCommentDTO
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	e, err := h.api.Requests.Comment(r.Context(), u, id, in.Text, in.Public, in.FileIDs, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusCreated, toRequestEntry(e))
+}
+
+type requestTransitionDTO struct {
+	Edge      string             `json:"edge"`
+	Assignees []int64            `json:"assignees"`
+	Texts     map[string]string  `json:"texts"`
+	Files     map[string][]int64 `json:"files"`
+}
+
+func (h handlerCtx) transitionRequest(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in requestTransitionDTO
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Requests.Transition(r.Context(), u, id, in.Edge, domain.TransitionInput{Assignees: in.Assignees,
+		Texts: in.Texts, Files: in.Files}, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.getRequest(w, r)
+}
+
+func (h handlerCtx) followRequest(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.api.Requests.Follow(r.Context(), u, id, r.Method == http.MethodPut); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type requestMoveDTO struct {
+	To     string `json:"to"`
+	Text   string `json:"text"`
+	Public bool   `json:"public"`
+}
+
+func (h handlerCtx) moveRequest(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in requestMoveDTO
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Requests.Move(r.Context(), u, id, in.To, in.Text, in.Public, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.getRequest(w, r)
+}
+
+func (h handlerCtx) assignRequest(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		Assignees []int64 `json:"assignees"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Requests.Assign(r.Context(), u, id, in.Assignees, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.getRequest(w, r)
+}
+
+func (h handlerCtx) publishRequestEntry(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	entry, err := pathID(r, "entry")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.api.Requests.PublishEntry(r.Context(), u, id, entry, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h handlerCtx) assignableRequest(w http.ResponseWriter, r *http.Request) {
+	cat, err := strconv.ParseInt(r.URL.Query().Get("categoryId"), 10, 64)
+	if err != nil || cat <= 0 {
+		h.fail(w, &domain.ValidationError{Fields: map[string]string{"categoryId": "invalid"}})
+		return
+	}
+	ps, err := h.api.Requests.Assignable(r.Context(), cat)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, map[string]any{"id": p.ID, "name": p.Name})
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+// ---- setup ----
+
+func (h handlerCtx) requestSetup(w http.ResponseWriter, r *http.Request) {
+	cats, err := h.api.Requests.Categories(r.Context(), true)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	urgs, err := h.api.Requests.Urgencies(r.Context(), true)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	oc, ou := []requestCategoryDTO{}, []requestUrgencyDTO{}
+	for _, c := range cats {
+		oc = append(oc, toRequestCategory(c))
+	}
+	for _, u := range urgs {
+		ou = append(ou, toRequestUrgency(u))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "processes": []domain.Process{domain.BasicProcess},
+		"icons": domain.RequestCategoryIcons, "colors": domain.RequestUrgencyColors})
+}
+
+func optionalPathID(r *http.Request) (int64, error) {
+	if r.PathValue("id") == "" {
+		return 0, nil
+	}
+	return pathID(r, "id")
+}
+
+func (h handlerCtx) saveRequestCategory(w http.ResponseWriter, r *http.Request) {
+	id, err := optionalPathID(r)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in requestCategoryDTO
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	c, err := h.api.Requests.SaveCategory(r.Context(), domain.RequestCategory{ID: id, Name: in.Name, Icon: in.Icon,
+		DefaultUrgencyID: in.DefaultUrgencyID, ResidentsMayFile: in.ResidentsMayFile, Process: in.Process,
+		TeamRoleIDs: in.TeamRoleIDs, Archived: in.Archived}, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, toRequestCategory(c))
+}
+
+func (h handlerCtx) saveRequestUrgency(w http.ResponseWriter, r *http.Request) {
+	id, err := optionalPathID(r)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in requestUrgencyDTO
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	u, err := h.api.Requests.SaveUrgency(r.Context(), domain.RequestUrgency{ID: id, Name: in.Name, Color: in.Color,
+		Archived: in.Archived}, h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, toRequestUrgency(u))
+}
+
+// ---- files ----
+
+func (h handlerCtx) uploadRequestFile(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	data, name, ok := h.readUploadLimit(w, r, "file", domain.MaxDocumentSize)
+	if !ok {
+		return
+	}
+	f, err := h.api.Requests.Upload(r.Context(), u, domain.UploadFile{Name: name, Data: data})
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusCreated, toRequestFile(f))
+}
+
+// requestFile serves a request's file to a person who sees its entry, never cached.
+func (h handlerCtx) requestFile(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	f, body, err := h.api.Requests.OpenFile(r.Context(), u, id, r.PathValue("name"))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	defer func() { _ = body.Close() }()
+	disposition := "inline"
+	if r.URL.Query().Get("download") != "" {
+		disposition = "attachment"
+	}
+	hd := w.Header()
+	hd.Set("Content-Type", f.ContentType)
+	hd.Set("Content-Length", strconv.FormatInt(f.Size, 10))
+	hd.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": f.FileName}))
+	hd.Set("Cache-Control", "private, no-store")
+	hd.Set("Content-Security-Policy", documentCSP)
+	hd.Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.Copy(w, body)
+}

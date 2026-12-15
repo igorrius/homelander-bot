@@ -21,6 +21,7 @@ func registerModules(h handlerCtx, routes map[string]adminRoute) {
 	registerSimplePagesAdmin(h, routes)
 	registerProjectsAdmin(h, routes)
 	registerVehiclesAdmin(h, routes)
+	registerRequestsAdmin(h, routes)
 	registerVehicleCallsAdmin(h, routes)
 	registerPrivacyAdmin(h, routes)
 	registerInstalledModules(h, routes)
