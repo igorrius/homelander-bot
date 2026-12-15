@@ -1,20 +1,23 @@
-import { Alert, Badge, Button, Card, ColorSwatch, Group, Loader, Modal, MultiSelect, Select, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Badge, Button, Card, ColorSwatch, Group, Loader, Modal, MultiSelect, Radio, Select, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core'
 import { IconPencil, IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  useRequestSetup, useSaveCategory, useSaveUrgency, type CategoryInput, type RequestCategory, type RequestSetup, type RequestUrgency, type UrgencyInput,
+  useRequestSetup, useSaveCategory, useSaveUrgency, type CategoryInput, type RequestCategory, type RequestDistribution, type RequestSetup, type RequestUrgency, type UrgencyInput,
 } from '../../api/requests'
 import { useRoles } from '../../api/roles'
 import { CategoryIcon, UrgencyBadge } from '../../components/requests/parts'
 import { errorText, fieldErrors } from '../../lib/errors'
-import { roleName } from '../../lib/permissions'
+import { roleName, useCan } from '../../lib/permissions'
+import { LabelSelect } from '../../components/LabelPicker'
+
 
 function CategoryForm({ setup, initial, onDone }: { setup: RequestSetup; initial: RequestCategory | null; onDone(): void }) {
   const { t } = useTranslation()
   const roles = useRoles()
   const save = useSaveCategory()
-  const [v, setV] = useState<CategoryInput>(initial ?? { name: '', icon: 'wrench', defaultUrgencyId: null, residentsMayFile: true, teamRoleIds: [], archived: false })
+  const canLabels = useCan('labels.manage')
+  const [v, setV] = useState<CategoryInput>(initial ?? { name: '', icon: 'wrench', defaultUrgencyId: null, residentsMayFile: true, teamRoleIds: [], distribution: 'dispatcher', notifyLabelId: null, archived: false })
   const fields = fieldErrors(t, save.error)
   return (
     <Stack>
@@ -29,6 +32,18 @@ function CategoryForm({ setup, initial, onDone }: { setup: RequestSetup; initial
       <MultiSelect label={t('requests.setup.team')} description={t('requests.setup.teamHint')} value={v.teamRoleIds.map(String)} error={fields.teamRoleIds}
         onChange={(ids) => setV((x) => ({ ...x, teamRoleIds: ids.map(Number) }))} searchable
         data={(roles.data ?? []).filter((r) => !r.automatic).map((r) => ({ value: String(r.id), label: roleName(t, r) }))} />
+      <Radio.Group label={t('requests.setup.distribution')} value={v.distribution} error={fields.distribution}
+        onChange={(d) => setV((x) => ({ ...x, distribution: d as RequestDistribution }))}>
+        <Stack gap={8} mt={6}>
+          {(['dispatcher', 'team', 'both'] as const).map((d) => (
+            <Radio key={d} value={d} label={t(`requests.setup.dist.${d}`)} description={t(`requests.setup.dist.${d}Hint`)} data-testid={`dist-${d}`} />
+          ))}
+        </Stack>
+      </Radio.Group>
+      {canLabels && (
+        <LabelSelect label={t('requests.setup.notifyLabel')} description={t('requests.setup.notifyLabelHint')} value={v.notifyLabelId}
+          onChange={(id) => setV((x) => ({ ...x, notifyLabelId: id }))} error={fields.notifyLabelId} />
+      )}
       <Switch label={t('requests.setup.residents')} description={t('requests.setup.residentsHint')} checked={v.residentsMayFile}
         onChange={(e) => { const c = e.currentTarget.checked; setV((x) => ({ ...x, residentsMayFile: c })) }} />
       {initial && <Switch label={t('requests.setup.archived')} description={t('requests.setup.archivedHint')} checked={v.archived}
@@ -109,7 +124,8 @@ export function RequestSetupTab() {
                     <Table.Tr key={c.id} opacity={c.archived ? 0.55 : 1} data-testid={`setup-category-${c.id}`}>
                       <Table.Td><Group gap="xs" wrap="nowrap"><CategoryIcon icon={c.icon} /><Text size="sm" fw={500}>{c.name}</Text>
                         {c.archived && <Badge size="xs" variant="default">{t('requests.setup.archivedBadge')}</Badge>}</Group></Table.Td>
-                      <Table.Td><Text size="sm">{team(c.teamRoleIds).join(', ') || <Text span c="dimmed" size="sm">{t('requests.setup.dispatchersOnly')}</Text>}</Text></Table.Td>
+                      <Table.Td><Text size="sm">{team(c.teamRoleIds).join(', ') || <Text span c="dimmed" size="sm">{t('requests.setup.dispatchersOnly')}</Text>}</Text>
+                        <Text size="xs" c="dimmed">{t(`requests.setup.dist.${c.distribution}`)}</Text></Table.Td>
                       <Table.Td><UrgencyBadge u={urgName(c.defaultUrgencyId)} /></Table.Td>
                       <Table.Td><Text size="sm">{c.residentsMayFile ? t('requests.setup.whoResidents') : t('requests.setup.whoStaff')}</Text></Table.Td>
                       <Table.Td><Group justify="flex-end"><Button size="xs" variant="subtle" leftSection={<IconPencil size={14} />} onClick={() => setCat(c)}>{t('common.edit')}</Button></Group></Table.Td>

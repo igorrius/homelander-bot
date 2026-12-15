@@ -21,7 +21,8 @@ var _ domain.RequestRepo = Requests{}
 
 // Categories returns the categories in their order, with their teams.
 func (r Requests) Categories(ctx context.Context, withArchived bool) ([]domain.RequestCategory, error) {
-	q := `SELECT id, name, icon, default_urgency_id, residents_may_file, process, position, archived FROM request_categories`
+	q := `SELECT id, name, icon, default_urgency_id, residents_may_file, process, position, archived, distribution,
+		notify_label_id FROM request_categories`
 	if !withArchived {
 		q += ` WHERE archived = 0`
 	}
@@ -55,13 +56,13 @@ func (r Requests) Categories(ctx context.Context, withArchived bool) ([]domain.R
 func scanCategory(s scanner) (domain.RequestCategory, error) {
 	var (
 		c        domain.RequestCategory
-		urg      sql.NullInt64
+		urg, lbl sql.NullInt64
 		may, arc int
 	)
-	if err := s.Scan(&c.ID, &c.Name, &c.Icon, &urg, &may, &c.Process, &c.Position, &arc); err != nil {
+	if err := s.Scan(&c.ID, &c.Name, &c.Icon, &urg, &may, &c.Process, &c.Position, &arc, &c.Distribution, &lbl); err != nil {
 		return c, mapErr(err)
 	}
-	c.DefaultUrgencyID, c.ResidentsMayFile, c.Archived = intPtr(urg), may == 1, arc == 1
+	c.DefaultUrgencyID, c.ResidentsMayFile, c.Archived, c.NotifyLabelID = intPtr(urg), may == 1, arc == 1, intPtr(lbl)
 	return c, nil
 }
 
@@ -85,7 +86,7 @@ func (r Requests) teams(ctx context.Context) (map[int64][]int64, error) {
 // Category returns a category with its team.
 func (r Requests) Category(ctx context.Context, id int64) (domain.RequestCategory, error) {
 	c, err := scanCategory(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT id, name, icon, default_urgency_id, residents_may_file,
-		process, position, archived FROM request_categories WHERE id = ?`, id))
+		process, position, archived, distribution, notify_label_id FROM request_categories WHERE id = ?`, id))
 	if err != nil {
 		return c, err
 	}
@@ -99,8 +100,9 @@ func (r Requests) SaveCategory(ctx context.Context, c *domain.RequestCategory) e
 	q := r.DB.Q(ctx)
 	if c.ID == 0 {
 		res, err := q.ExecContext(ctx, `INSERT INTO request_categories (name, icon, default_urgency_id, residents_may_file,
-			process, position, archived) VALUES (?, ?, ?, ?, ?, ?, ?)`, c.Name, c.Icon, nullInt(c.DefaultUrgencyID),
-			boolInt(c.ResidentsMayFile), c.Process, c.Position, boolInt(c.Archived))
+			process, position, archived, distribution, notify_label_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.Name, c.Icon,
+			nullInt(c.DefaultUrgencyID), boolInt(c.ResidentsMayFile), c.Process, c.Position, boolInt(c.Archived),
+			c.Distribution, nullInt(c.NotifyLabelID))
 		if err != nil {
 			return mapErr(err)
 		}
@@ -108,8 +110,9 @@ func (r Requests) SaveCategory(ctx context.Context, c *domain.RequestCategory) e
 			return err
 		}
 	} else if err := affected(q.ExecContext(ctx, `UPDATE request_categories SET name = ?, icon = ?, default_urgency_id = ?,
-		residents_may_file = ?, process = ?, archived = ? WHERE id = ?`, c.Name, c.Icon, nullInt(c.DefaultUrgencyID),
-		boolInt(c.ResidentsMayFile), c.Process, boolInt(c.Archived), c.ID)); err != nil {
+		residents_may_file = ?, process = ?, archived = ?, distribution = ?, notify_label_id = ? WHERE id = ?`, c.Name, c.Icon,
+		nullInt(c.DefaultUrgencyID), boolInt(c.ResidentsMayFile), c.Process, boolInt(c.Archived), c.Distribution,
+		nullInt(c.NotifyLabelID), c.ID)); err != nil {
 		return err
 	}
 	if _, err := q.ExecContext(ctx, `DELETE FROM request_category_roles WHERE category_id = ?`, c.ID); err != nil {

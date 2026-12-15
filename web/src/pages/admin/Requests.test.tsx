@@ -20,7 +20,7 @@ const process: Process = {
   ],
   edges: [],
 }
-const plumbing = { id: 1, name: 'Сантехніка', icon: 'droplet', defaultUrgencyId: 2, residentsMayFile: true, process: 'basic', teamRoleIds: [], archived: false }
+const plumbing = { id: 1, name: 'Сантехніка', icon: 'droplet', defaultUrgencyId: 2, residentsMayFile: true, process: 'basic', teamRoleIds: [], distribution: 'team' as const, notifyLabelId: null, archived: false }
 const urgent = { id: 1, name: 'Аварійна', color: 'red', archived: false }
 const normal = { id: 2, name: 'Звичайна', color: 'blue', archived: false }
 const catalog: RequestCatalog = {
@@ -41,7 +41,7 @@ const view = (over: Partial<RequestView> = {}): RequestView => ({
   ],
   edges: [{ id: 'accept', to: 'accepted', label: names('Прийняти', 'Accept'), require: [{ key: 'assignee', type: 'assignee', required: true, label: names('Виконавець', 'Assignee') }] },
     { id: 'reject', to: 'rejected', label: names('Відхилити', 'Reject'), require: [{ key: 'reason', type: 'textarea', required: true, public: true, label: names('Причина', 'Reason') }] }],
-  canMove: true, canAssign: true, canComment: true, canFollow: false, processGraph: process, ...over,
+  canMove: true, canAssign: true, canComment: true, canFollow: false, canTake: false, processGraph: process, ...over,
 })
 const requestsOn = feedModule({ code: 'requests', nameKey: 'modules.requests.name', descriptionKey: 'modules.requests.description', defaultEnabled: false })
 
@@ -112,6 +112,19 @@ describe('Requests in the panel', () => {
     await waitFor(() => expect(callsTo(calls, 'POST /admin/requests')[0]?.body).toMatchObject({
       scope: 'premise', premiseId: 120, onBehalfUserId: 22, callerName: 'Петро Коваленко',
     }))
+  }, 20000)
+
+  it('lets a team member take a new request', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/modules': { body: [feedModule(), requestsOn] },
+      'GET /me/requests/7': { body: view({ canTake: true, canMove: false, canAssign: false, edges: [] }) },
+      'POST /me/requests/7/take': { status: 409, body: { error: { code: 'conflict' } } },
+    })
+    const { user } = renderApp('/admin/requests/7')
+    await user.click(await screen.findByTestId('take'))
+    await waitFor(() => expect(callsTo(calls, 'POST /me/requests/7/take')).toHaveLength(1))
+    expect(await screen.findByText(uk.requests.takenAlready)).toBeInTheDocument()
   }, 20000)
 
   it('shows the public and closed parts apart and asks for an assignee to accept', async () => {

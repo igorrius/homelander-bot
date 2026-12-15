@@ -26,6 +26,7 @@ func registerRequestsCabinet(h handlerCtx) {
 	m.Handle("GET /api/v1/me/requests/{id}", RequireUser(http.HandlerFunc(h.getRequest)))
 	m.Handle("POST /api/v1/me/requests/{id}/comments", RequireUser(http.HandlerFunc(h.commentRequest)))
 	m.Handle("POST /api/v1/me/requests/{id}/transitions", RequireUser(http.HandlerFunc(h.transitionRequest)))
+	m.Handle("POST /api/v1/me/requests/{id}/take", RequireUser(http.HandlerFunc(h.takeRequest)))
 	m.Handle("PUT /api/v1/me/requests/{id}/follow", RequireUser(http.HandlerFunc(h.followRequest)))
 	m.Handle("DELETE /api/v1/me/requests/{id}/follow", RequireUser(http.HandlerFunc(h.followRequest)))
 	m.Handle("GET /api/v1/me/requests/{id}/files/{name}", RequireUser(http.HandlerFunc(h.requestFile)))
@@ -60,6 +61,8 @@ type requestCategoryDTO struct {
 	ResidentsMayFile bool    `json:"residentsMayFile"`
 	Process          string  `json:"process"`
 	TeamRoleIDs      []int64 `json:"teamRoleIds"`
+	Distribution     string  `json:"distribution"`
+	NotifyLabelID    *int64  `json:"notifyLabelId"`
 	Archived         bool    `json:"archived"`
 }
 
@@ -68,7 +71,8 @@ func toRequestCategory(c domain.RequestCategory) requestCategoryDTO {
 		c.TeamRoleIDs = []int64{}
 	}
 	return requestCategoryDTO{ID: c.ID, Name: c.Name, Icon: c.Icon, DefaultUrgencyID: c.DefaultUrgencyID,
-		ResidentsMayFile: c.ResidentsMayFile, Process: c.Process, TeamRoleIDs: c.TeamRoleIDs, Archived: c.Archived}
+		ResidentsMayFile: c.ResidentsMayFile, Process: c.Process, TeamRoleIDs: c.TeamRoleIDs, Distribution: c.Distribution,
+		NotifyLabelID: c.NotifyLabelID, Archived: c.Archived}
 }
 
 type requestUrgencyDTO struct {
@@ -191,6 +195,7 @@ type requestViewDTO struct {
 	CanAssign  bool               `json:"canAssign"`
 	CanComment bool               `json:"canComment"`
 	CanFollow  bool               `json:"canFollow"`
+	CanTake    bool               `json:"canTake"`
 	Process    domain.Process     `json:"processGraph"`
 	// OnBehalfPhone: the phone of the person filed for, team only (masked without people.contacts).
 	OnBehalfPhone string `json:"onBehalfPhone,omitempty"`
@@ -200,7 +205,7 @@ func toRequestView(v domain.RequestView) requestViewDTO {
 	out := requestViewDTO{requestItemDTO: toRequestItem(v.Request, v.Place, v.Team, v.Own),
 		Category: toRequestCategory(v.Category), Urgency: toRequestUrgency(v.Urgency), Names: map[string]string{},
 		Following: v.Following, Followers: v.Followers, Entries: []requestEntryDTO{}, Edges: []requestEdgeDTO{},
-		CanMove: v.CanMove, CanAssign: v.CanAssign, CanComment: v.CanComment, CanFollow: v.CanFollow, Process: v.Process,
+		CanMove: v.CanMove, CanAssign: v.CanAssign, CanComment: v.CanComment, CanFollow: v.CanFollow, CanTake: v.CanTake, Process: v.Process,
 		OnBehalfPhone: v.OnBehalfPhone}
 	if !v.Team {
 		out.Category.TeamRoleIDs = []int64{}
@@ -478,6 +483,21 @@ func (h handlerCtx) transitionRequest(w http.ResponseWriter, r *http.Request) {
 	h.getRequest(w, r)
 }
 
+// takeRequest: a member of the category's team takes a new request themselves; 409 when someone was first.
+func (h handlerCtx) takeRequest(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Requests.Take(r.Context(), u, id, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.getRequest(w, r)
+}
+
 func (h handlerCtx) followRequest(w http.ResponseWriter, r *http.Request) {
 	u, _ := CurrentUser(r)
 	id, err := pathID(r, "id")
@@ -641,7 +661,7 @@ func (h handlerCtx) saveRequestCategory(w http.ResponseWriter, r *http.Request) 
 	}
 	c, err := h.api.Requests.SaveCategory(r.Context(), domain.RequestCategory{ID: id, Name: in.Name, Icon: in.Icon,
 		DefaultUrgencyID: in.DefaultUrgencyID, ResidentsMayFile: in.ResidentsMayFile, Process: in.Process,
-		TeamRoleIDs: in.TeamRoleIDs, Archived: in.Archived}, h.actor(r))
+		TeamRoleIDs: in.TeamRoleIDs, Distribution: in.Distribution, NotifyLabelID: in.NotifyLabelID, Archived: in.Archived}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return

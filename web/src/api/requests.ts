@@ -13,8 +13,14 @@ export interface RequestCategory {
   process: string
   /** The roles that work the category's requests (empty for residents). */
   teamRoleIds: number[]
+  /** Who hands out its new requests: the dispatcher assigns, the team takes them itself, or both. */
+  distribution: RequestDistribution
+  /** A label its new requests are also posted to (a team's chat); it grants no rights. */
+  notifyLabelId: number | null
   archived: boolean
 }
+
+export type RequestDistribution = 'dispatcher' | 'team' | 'both'
 
 export interface RequestUrgency {
   id: number
@@ -146,6 +152,8 @@ export interface RequestView extends RequestItem {
   canAssign: boolean
   canComment: boolean
   canFollow: boolean
+  /** The viewer's team takes this category's requests and this one is still new: "Take it". */
+  canTake: boolean
   processGraph: Process
 }
 
@@ -296,6 +304,15 @@ export function useTransition(id: number) {
   return useMutation<RequestView, ApiError, TransitionInput>({
     mutationFn: (v) => api(`/me/requests/${id}/transitions`, json('POST', v)),
     onSuccess: changed,
+  })
+}
+
+export function useTake(id: number) {
+  const changed = useChanged()
+  return useMutation<RequestView, ApiError, void>({
+    mutationFn: () => api<RequestView>(`/me/requests/${id}/take`, json('POST', {})),
+    // Someone else was first (409): reload, so the page shows who has it.
+    onSettled: () => changed(),
   })
 }
 

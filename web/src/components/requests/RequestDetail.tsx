@@ -1,7 +1,7 @@
 import { Alert, Badge, Button, Card, Grid, Group, Loader, Stack, Text, Title } from '@mantine/core'
-import { IconBell, IconBellOff, IconEye, IconLock, IconPhone } from '@tabler/icons-react'
+import { IconBell, IconBellOff, IconEye, IconHandGrab, IconLock, IconPhone } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
-import { useComment, useFollow, usePublishEntry, useRequest, type RequestView } from '../../api/requests'
+import { useComment, useFollow, usePublishEntry, useRequest, useTake, type RequestView } from '../../api/requests'
 import { errorText } from '../../lib/errors'
 import { DispatcherTools, EdgeButtons } from './actions'
 import { CommentBox, RequestFacts, Timeline } from './parts'
@@ -32,6 +32,7 @@ export function RequestDetail({ id }: { id: number }) {
   const q = useRequest(id)
   const comment = useComment(id)
   const follow = useFollow(id)
+  const take = useTake(id)
   const publish = usePublishEntry(id)
   if (q.isPending) return <Loader />
   if (q.isError) return <Alert color="red">{errorText(t, q.error)}</Alert>
@@ -45,7 +46,13 @@ export function RequestDetail({ id }: { id: number }) {
         <RequestFacts v={v} isPublicView={!team} />
         {team && <Who v={v} />}
         <Group gap="xs" justify="space-between">
-          <EdgeButtons v={v} isPublicView={!team} />
+          <Group gap="xs">
+            {v.canTake && (
+              <Button size="sm" leftSection={<IconHandGrab size={16} />} loading={take.isPending} onClick={() => take.mutate()} data-testid="take">
+                {t('requests.take')}</Button>
+            )}
+            <EdgeButtons v={v} isPublicView={!team} />
+          </Group>
           <Group gap="xs">
             {team && <DispatcherTools v={v} />}
             {v.canFollow && (
@@ -56,6 +63,7 @@ export function RequestDetail({ id }: { id: number }) {
           </Group>
         </Group>
         {follow.error && <Alert color="red">{errorText(t, follow.error)}</Alert>}
+        {take.error && <Alert color="orange">{take.error.status === 409 ? t('requests.takenAlready') : errorText(t, take.error)}</Alert>}
       </Stack>
     </Card>
   )

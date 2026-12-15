@@ -582,7 +582,13 @@
         "unavailable": "This request can't take comments any more.",
         "askComment": "Write your comment on request No. {{.Number}} in one message.",
         "added": "Comment added. The team will see it.",
-        "notAdded": "The comment wasn't added. Open the request in the cabinet."
+        "notAdded": "The comment wasn't added. Open the request in the cabinet.",
+        "take": "✋ Take it",
+        "taken": "✅ Request no. {{.Number}} ({{.Title}}) was taken by {{.Name}}",
+        "takenToast": "The request is yours",
+        "alreadyTaken": "Someone already took it",
+        "gone": "Request no. {{.Number}} ({{.Title}}) is no longer new",
+        "notYours": "This request is not for your team"
       }
     }
   },

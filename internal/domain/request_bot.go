@@ -79,7 +79,8 @@ func (s *RequestService) replyKeyboard(loc string, id int64) [][]LinkButton {
 	return [][]LinkButton{{{Text: s.t(loc, "bot.reply", nil), Data: RequestButtonPrefix + "c:" + strconv.FormatInt(id, 10)}}}
 }
 
-// OnButton answers "Reply" (req:c:<id>): the bot waits for the person's comment; req:x cancels.
+// OnButton answers "Reply" (req:c:<id>): the bot waits for the person's comment; req:x cancels; req:t:<id> is
+// "Take it".
 func (s *RequestService) OnButton(ctx context.Context, messenger, fromExternalID, _ string, data string) (ButtonReply, error) {
 	rest, ok := strings.CutPrefix(data, RequestButtonPrefix)
 	if !ok {
@@ -98,6 +99,13 @@ func (s *RequestService) OnButton(ctx context.Context, messenger, fromExternalID
 		s.dialogs.drop(key)
 		return ButtonReply{Keep: true, Toast: s.t(loc, "bot.cancelled", nil)}, nil
 	}
+	if idText, ok := strings.CutPrefix(rest, "t:"); ok {
+		id, err := strconv.ParseInt(idText, 10, 64)
+		if err != nil {
+			return ButtonReply{}, ErrNotFound
+		}
+		return s.takeButton(ctx, u, loc, id)
+	}
 	idText, ok := strings.CutPrefix(rest, "c:")
 	id, err := strconv.ParseInt(idText, 10, 64)
 	if !ok || err != nil {
@@ -111,6 +119,34 @@ func (s *RequestService) OnButton(ctx context.Context, messenger, fromExternalID
 	s.dialogs.set(key, dialog{step: stepNote, chatID: fromExternalID, plate: idText, expires: s.Now().Add(DialogWait)})
 	err = s.say(ctx, messenger, fromExternalID, OutMessage{Text: s.t(loc, "bot.askComment", map[string]any{"Number": v.Number}),
 		Keyboard: [][]LinkButton{{{Text: s.t(loc, "bot.cancel", nil), Data: RequestButtonPrefix + "x"}}}})
+	return ButtonReply{Keep: true}, err
+}
+
+// takeButton answers "Take it" (req:t:<id>): the first of the team to press it gets the request; the message then
+// says who has it, for everyone who presses after (in a team's group chat too).
+func (s *RequestService) takeButton(ctx context.Context, u User, loc string, id int64) (ButtonReply, error) {
+	r, err := s.Take(ctx, u, id, Actor{UserID: &u.ID})
+	switch {
+	case err == nil:
+		m := s.message(loc, "bot.taken", r, "", true, "Name", DisplayName(u, u))
+		return ButtonReply{Text: m.Text, HTML: true, Toast: s.t(loc, "bot.takenToast", nil)}, nil
+	case errors.Is(err, ErrConflict):
+		v, gerr := s.Get(ctx, u, id)
+		if gerr != nil {
+			return ButtonReply{Keep: true, Toast: s.t(loc, "bot.unavailable", nil)}, nil
+		}
+		if len(v.Assignees) == 0 { // moved on without anyone: nothing to take
+			return ButtonReply{Text: s.message(loc, "bot.gone", v.Request, "", true).Text, HTML: true}, nil
+		}
+		names := []string{}
+		for _, a := range v.Assignees {
+			names = append(names, v.Names[a])
+		}
+		m := s.message(loc, "bot.taken", v.Request, "", true, "Name", strings.Join(names, ", "))
+		return ButtonReply{Text: m.Text, HTML: true, Toast: s.t(loc, "bot.alreadyTaken", nil)}, nil
+	case errors.Is(err, ErrForbidden), errors.Is(err, ErrNotFound), errors.Is(err, ErrModuleOff):
+		return ButtonReply{Keep: true, Toast: s.t(loc, "bot.notYours", nil)}, nil
+	}
 	return ButtonReply{Keep: true}, err
 }
 

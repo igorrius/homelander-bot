@@ -540,3 +540,81 @@ func RunRequestUploadsCleaner(ctx context.Context, s *RequestService, log *slog.
 		}
 	}
 }
+
+// takeEdge is the edge a team member takes a new request by: the first leaving the start node that asks for an
+// assignee (Basic: "accept").
+func takeEdge(p Process) (ProcessEdge, bool) {
+	for _, e := range p.Leaving(p.Start()) {
+		for _, f := range e.Require {
+			if f.Type == PFieldAssignee {
+				return e, true
+			}
+		}
+	}
+	return ProcessEdge{}, false
+}
+
+// mayTakeOn says whether u may take r themselves now: its category lets the team take its requests, u is on that
+// team (holds its role), and r is still new with no one on it.
+func (s *RequestService) mayTakeOn(u User, cat RequestCategory, r Request) bool {
+	proc, ok := processByKey(r.Process)
+	if !ok || !cat.TeamTakes() || !s.mayWork(u, cat) || !onTeam(u, cat) || r.State != proc.Start() || len(r.Assignees) > 0 {
+		return false
+	}
+	_, ok = takeEdge(proc)
+	return ok
+}
+
+// Take lets a member of a category's team take a new request themselves ("Take it"): they become its assignee and it
+// moves on as the dispatcher's accept would. The first one wins; anyone after gets ErrConflict (the request is
+// taken), the dispatcher may still reassign it.
+func (s *RequestService) Take(ctx context.Context, u User, id int64, a Actor) (Request, error) {
+	if err := s.Modules.Require(ctx, RequestsCode); err != nil {
+		return Request{}, err
+	}
+	v, err := s.viewer(ctx, u)
+	if err != nil {
+		return Request{}, err
+	}
+	var r Request
+	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		if r, err = s.load(ctx, v, id); err != nil {
+			return err
+		}
+		cat, err := s.R.Requests.Category(ctx, r.CategoryID)
+		if err != nil {
+			return err
+		}
+		if !cat.TeamTakes() || !s.mayWork(u, cat) || !onTeam(u, cat) {
+			return ErrForbidden
+		}
+		if !s.mayTakeOn(u, cat, r) {
+			return ErrConflict // taken by someone, or moved on
+		}
+		proc, _ := processByKey(r.Process)
+		edge, _ := takeEdge(proc)
+		from := r.State
+		if _, err := s.addEntry(ctx, u, r, RequestEntry{Kind: EntryTransition, Public: true,
+			Data: map[string]any{"from": from, "to": edge.To, "edge": edge.ID, "taken": true}}, nil); err != nil {
+			return err
+		}
+		if err := s.assign(ctx, u, &r, []int64{u.ID}, a); err != nil {
+			return err
+		}
+		r.State, r.UpdatedAt = edge.To, s.Now()
+		if err := s.R.Requests.Update(ctx, r); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, a, ActRequestTransitioned, r.ID, map[string]any{"edge": edge.ID, "from": from, "to": edge.To,
+			"taken": true}); err != nil {
+			return err
+		}
+		s.event(ctx, RequestTransitionedTopic, r, map[string]any{"from_state": from, "edge": edge.ID})
+		return nil
+	})
+	if err != nil {
+		return Request{}, err
+	}
+	s.afterCommit(ctx, func(ctx context.Context) { s.notifyResident(ctx, r, "state", "", u.ID) })
+	return r, nil
+}

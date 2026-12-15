@@ -102,8 +102,10 @@ func (s *seeder) requests(cookie string, resident, worker demoCookie, houses []i
 		if i == 1 {
 			def = urg[1]
 		}
+		// Lifts go through the dispatcher; the team takes electricity itself; plumbing either way.
+		dist := []string{"both", "dispatcher", "team", "dispatcher"}[i]
 		s.call("POST", "/api/v1/admin/request-setup/categories", cookie, map[string]any{"name": w.categories[i], "icon": icon,
-			"defaultUrgencyId": def, "residentsMayFile": true, "teamRoleIds": team}, &c)
+			"defaultUrgencyId": def, "residentsMayFile": true, "teamRoleIds": team, "distribution": dist}, &c)
 		cat[i] = c.ID
 	}
 
