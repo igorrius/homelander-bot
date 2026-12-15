@@ -4933,7 +4933,18 @@
       "color": "Colour",
       "noUrgencies": "No levels yet.",
       "process": "Process",
-      "processHint": "Every category runs the basic process: New → Accepted → In progress → Done → Closed, rejecting from any open step. The process editor comes in a later version."
+      "processHint": "Every category runs the basic process: New → Accepted → In progress → Done → Closed, rejecting from any open step. The process editor comes in a later version.",
+      "distribution": "Who hands out new requests",
+      "notifyLabel": "Also post to a label",
+      "notifyLabelHint": "For example, the team's group chat. A label only delivers the message; only holders of a team role can take the request.",
+      "dist": {
+        "dispatcher": "The dispatcher assigns",
+        "dispatcherHint": "The dispatchers hear of a new request and assign someone.",
+        "team": "The team takes it",
+        "teamHint": "Everyone on the team gets a new request with \"Take it\"; whoever is first works it. The dispatcher may reassign.",
+        "both": "Both",
+        "bothHint": "Both the dispatchers and the team hear of a new request; a worker may take it, the dispatcher may assign it."
+      }
     },
     "my": {
       "title": "Requests",
@@ -4946,6 +4957,8 @@
       "noCategories": "The community hasn't opened any category for residents yet."
     },
     "resident": "A resident",
-    "team": "The team"
+    "team": "The team",
+    "take": "Take it",
+    "takenAlready": "Someone already took this request: the page is refreshed to show who."
   }
 }

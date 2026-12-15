@@ -122,10 +122,28 @@ func (s *RequestService) SaveCategory(ctx context.Context, c RequestCategory, a 
 	if _, ok := processByKey(c.Process); !ok {
 		v.add("process", "invalid")
 	}
+	if c.Distribution == "" { // not given: a change keeps the category's own, a new one starts with the dispatcher
+		c.Distribution = RequestDistDispatcher
+		if c.ID != 0 {
+			if old, err := s.R.Requests.Category(ctx, c.ID); err == nil {
+				c.Distribution = old.Distribution
+			}
+		}
+	}
+	if !slices.Contains([]string{RequestDistDispatcher, RequestDistTeam, RequestDistBoth}, c.Distribution) {
+		v.add("distribution", "invalid")
+	} else if c.TeamTakes() && len(c.TeamRoleIDs) == 0 {
+		v.add("teamRoleIds", "required") // a team that takes its requests must exist
+	}
 	if err := v.err(); err != nil {
 		return c, err
 	}
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		if c.NotifyLabelID != nil {
+			if _, err := s.R.Labels.Get(ctx, *c.NotifyLabelID); err != nil {
+				return &ValidationError{Fields: map[string]string{"notifyLabelId": "invalid"}}
+			}
+		}
 		if c.DefaultUrgencyID != nil {
 			if u, err := s.R.Requests.Urgency(ctx, *c.DefaultUrgencyID); err != nil || u.Archived {
 				return &ValidationError{Fields: map[string]string{"defaultUrgencyId": "invalid"}}
@@ -158,7 +176,7 @@ func (s *RequestService) SaveCategory(ctx context.Context, c RequestCategory, a 
 			return err
 		}
 		return s.audit(ctx, a, ActRequestCategorySaved, 0, map[string]any{"category": c.ID, "name": c.Name, "archived": c.Archived,
-			"team": c.TeamRoleIDs})
+			"team": c.TeamRoleIDs, "distribution": c.Distribution, "notifyLabel": c.NotifyLabelID})
 	})
 	return c, err
 }
@@ -597,7 +615,9 @@ type RequestView struct {
 	CanAssign  bool
 	CanComment bool
 	CanFollow  bool
-	Process    Process
+	// CanTake: the viewer may take it themselves (their team takes the category's requests and it is still new).
+	CanTake bool
+	Process Process
 }
 
 // Get returns a request as the person sees it.
@@ -693,6 +713,7 @@ func (s *RequestService) view(ctx context.Context, v requestViewer, r Request) (
 		}
 	}
 	out.CanMove, out.CanAssign = v.dispatch, v.dispatch && !proc.Final(r.State)
+	out.CanTake = s.mayTakeOn(v.user, out.Category, r)
 	out.CanComment = out.Team || out.Own
 	out.CanFollow = !out.Own && !out.Team && v.neighbour(r)
 	return out, nil
@@ -842,6 +863,11 @@ func (s *RequestService) mayWork(u User, cat RequestCategory) bool {
 	if u.Can(PermRequestsDispatch) {
 		return true
 	}
+	return onTeam(u, cat)
+}
+
+// onTeam: u holds one of the category's team roles (a dispatcher works every category without being on its team).
+func onTeam(u User, cat RequestCategory) bool {
 	return slices.ContainsFunc(u.Roles, func(r RoleRef) bool { return slices.Contains(cat.TeamRoleIDs, r.ID) })
 }
 

@@ -30,6 +30,21 @@ work its requests) and a switch saying whether residents may file in it. Every c
 now. An **urgency level** has a name and a colour. A category or an urgency level is archived, never deleted, so old
 requests keep their names. A community has at most 50 categories and 10 urgency levels.
 
+### Who hands out new requests {#distribution}
+
+Each category says how its new requests reach someone:
+
+| Setting | What happens |
+| --- | --- |
+| **The dispatcher assigns** (default) | the dispatchers hear of a new request and accept it with an assignee |
+| **The team takes it** | everyone on the category's team gets the new request in the bot with **Take it**; whoever presses first becomes its assignee and it is accepted. The others see who took it, in the bot and on its page |
+| **Both** | the dispatchers and the team hear; a worker may take it, or the dispatcher assigns it |
+
+The team is made of roles: create a role such as *Plumbers* with **Work on requests**, give it to the two plumbers,
+and choose it as the team of *Plumbing*. Only holders of a team role can take a request; a dispatcher may still
+reassign a taken one. A category may also post its new requests to a **label**, for example the team's group chat;
+the label only delivers the message and grants no rights.
+
 ## Filing a request {#filing}
 
 A request has a category, a short title, a text with up to 10 files (photos or PDF), and a **place**: one premise,
@@ -85,7 +100,8 @@ A closed comment can be made public later by its author or a dispatcher; it can'
 
 ## Notifications {#notifications}
 
-The bot tells dispatchers about every new request, an assignee about their assignment, the team about a resident's
+The bot tells the dispatchers or the category's team (as [the category says](#distribution)) about every new
+request, an assignee about their assignment, the team about a resident's
 comment, and the author, the resident it was filed for and the followers about public comments and changes of
 step. Each message links to the request.
 

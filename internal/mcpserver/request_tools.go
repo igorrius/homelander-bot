@@ -30,6 +30,8 @@ type requestCategoryOut struct {
 	DefaultUrgencyID *int64  `json:"default_urgency_id"`
 	ResidentsMayFile bool    `json:"residents_may_file"`
 	TeamRoleIDs      []int64 `json:"team_role_ids"`
+	Distribution     string  `json:"distribution"`
+	NotifyLabelID    *int64  `json:"notify_label_id"`
 	Archived         bool    `json:"archived"`
 }
 
@@ -52,6 +54,8 @@ type requestCategoryIn struct {
 	DefaultUrgencyID *int64  `json:"default_urgency_id,omitempty" jsonschema:"the urgency residents' requests get"`
 	ResidentsMayFile bool    `json:"residents_may_file" jsonschema:"residents pick this category themselves; false: only staff file it"`
 	TeamRoleIDs      []int64 `json:"team_role_ids,omitempty" jsonschema:"roles whose holders with requests.work see and work its requests"`
+	Distribution     string  `json:"distribution,omitempty" jsonschema:"who hands out new requests: dispatcher (default; the dispatchers hear and assign), team (the team hears and one member takes each), both"`
+	NotifyLabelID    *int64  `json:"notify_label_id,omitempty" jsonschema:"a label (label_list) new requests are also posted to, e.g. the team's group chat; it grants no rights"`
 	Archived         bool    `json:"archived,omitempty" jsonschema:"hide it from new requests; existing requests keep it"`
 }
 
@@ -76,7 +80,8 @@ func categoryOut(c domain.RequestCategory) requestCategoryOut {
 		c.TeamRoleIDs = []int64{}
 	}
 	return requestCategoryOut{ID: c.ID, Name: c.Name, Icon: c.Icon, DefaultUrgencyID: c.DefaultUrgencyID,
-		ResidentsMayFile: c.ResidentsMayFile, TeamRoleIDs: c.TeamRoleIDs, Archived: c.Archived}
+		ResidentsMayFile: c.ResidentsMayFile, TeamRoleIDs: c.TeamRoleIDs, Distribution: c.Distribution,
+		NotifyLabelID: c.NotifyLabelID, Archived: c.Archived}
 }
 
 func urgencyOut(u domain.RequestUrgency) requestUrgencyOut {
@@ -115,12 +120,13 @@ func (t tools) addRequests(s *mcp.Server) {
 			return out, nil
 		}))
 	mcp.AddTool(s, &mcp.Tool{Name: "requests_category_save", Description: "Create (no id) or change a request category: " +
-		"its name, icon, default urgency, whether residents may pick it, and its team (role ids from requests_setup_get). " +
+		"its name, icon, default urgency, whether residents may pick it, its team (role ids from requests_setup_get), how new " +
+		"requests are handed out (the dispatcher assigns, the team takes them itself, or both) and a label they are also posted to. " +
 		"Archive a category instead of deleting it. Written to the audit log."},
 		handler(t, func(ctx context.Context, a domain.Actor, in requestCategoryIn) (requestCategoryOut, error) {
 			c, err := t.d.Requests.SaveCategory(ctx, domain.RequestCategory{ID: in.ID, Name: in.Name, Icon: in.Icon,
 				DefaultUrgencyID: in.DefaultUrgencyID, ResidentsMayFile: in.ResidentsMayFile, TeamRoleIDs: in.TeamRoleIDs,
-				Archived: in.Archived}, a)
+				Distribution: in.Distribution, NotifyLabelID: in.NotifyLabelID, Archived: in.Archived}, a)
 			return categoryOut(c), err
 		}))
 	mcp.AddTool(s, &mcp.Tool{Name: "requests_urgency_save", Description: "Create (no id) or change an urgency level of " +
