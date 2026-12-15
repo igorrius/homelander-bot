@@ -448,6 +448,11 @@ func (b *Bot) handleContact(ctx context.Context, m *gotgbot.Message, lang string
 	act, err := b.act.ActivateChannel(ctx, Type, strconv.FormatInt(m.From.Id, 10), strconv.FormatInt(m.Chat.Id, 10),
 		m.From.Username, m.Contact.PhoneNumber)
 	res, user := act.Result, act.User
+	if err == nil {
+		// Why an activation went the way it did, for the admins' support questions; never the phone itself.
+		b.log.Info("telegram contact", "result", string(res), "reason", act.Reason, "user", user.ID,
+			"has_username", m.From.Username != "")
+	}
 	if err == nil && res != domain.NotRegistered && user.Locale != "" {
 		lang = b.tr.Pick(user.Locale)
 	}

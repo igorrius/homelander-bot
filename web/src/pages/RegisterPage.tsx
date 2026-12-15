@@ -68,8 +68,9 @@ const shareWait = 3 * 60 * 1000
 const sharePoll = 2000
 
 /**
- * Opened from a join request (Guard Mode) by someone who never shared their number with the bot: Telegram asks
- * them to share it, the bot gets it and proves the phone, and the form picks it up.
+ * Opened inside Telegram with no number proven (from a join request, from the bot's menu, or the bot's link
+ * outlived its hour): Telegram asks them to share it, the bot gets it and proves the phone, and the form picks it
+ * up, so the application carries the Telegram account and approval lets the person in at once.
  */
 function SharePhone({ waiting, cancelled, onShare }: { waiting: boolean; cancelled: boolean; onShare(): void }) {
   const { t } = useTranslation()
@@ -152,8 +153,9 @@ export function RegisterPage() {
   const [tg] = useState(() => telegramLaunch())
   const [proof] = useState<PhoneProof | null>(() => (token !== null ? { token } : tg ? { initData: tg.initData } : null))
   const prefill = usePrefill(proof)
-  // Set when the server refused the token on submit (it expired meanwhile).
-  const [dropped, setDropped] = useState(false)
+  // When the server refused the token on submit (it expired meanwhile); a proof fetched later replaces it.
+  const [refusedAt, setRefusedAt] = useState<number | null>(null)
+  const dropped = refusedAt !== null && !(prefill.isSuccess && prefill.dataUpdatedAt > refusedAt)
   // Chose to fill the form here instead of starting in the bot.
   const [manual, setManual] = useState(false)
   // What the person typed; null while they have not touched the field.
@@ -187,24 +189,29 @@ export function RegisterPage() {
     if (location.hash) void navigate({ pathname: location.pathname, search: location.search }, { replace: true })
   }, [location.hash, location.pathname, location.search, navigate])
   const expired = prefill.isError || dropped
-  // A form opened from a join request (Guard Mode) by someone with no number proven yet: they share it from here.
+  // A form opened from a join request (Guard Mode).
   const joining = tg !== null && token === null && new URLSearchParams(tg.initData).has('chat_join_request_query_id')
+  // Inside Telegram, a number typed by hand proves nothing and leaves the account unlinked: whoever has no proven
+  // number (none yet, or the bot's link expired) shares it from here instead.
+  const inTelegram = tg !== null && token === null
   const [sharingSince, setSharingSince] = useState<number | null>(null)
   const [shareTimedOut, setShareTimedOut] = useState(false)
-  const canShare = joining && prefill.isError && !dropped && !shareTimedOut
+  const canShare = inTelegram && (prefill.isError || dropped) && !shareTimedOut
   const { refetch } = prefill
+  // The number came once the prefill answered after the share began (an earlier answer may be a link that expired).
+  const shared = sharingSince !== null && prefill.isSuccess && prefill.dataUpdatedAt > sharingSince
   useEffect(() => {
-    if (sharingSince === null || prefill.isSuccess || shareTimedOut) return
+    if (sharingSince === null || shared || shareTimedOut) return
     const id = setInterval(() => {
       if (Date.now() - sharingSince > shareWait) setShareTimedOut(true)
       else void refetch()
     }, sharePoll)
     return () => clearInterval(id)
-  }, [sharingSince, prefill.isSuccess, shareTimedOut, refetch])
+  }, [sharingSince, shared, shareTimedOut, refetch])
   // Telegram answers the request with phone_requested: "sent" (the contact went to the bot) or "cancelled".
   const [shareCancelled, setShareCancelled] = useState(false)
   useEffect(() => {
-    if (!joining) return
+    if (!inTelegram) return
     return onTelegramEvent('phone_requested', (data) => {
       const status = (data as { status?: string } | null)?.status
       if (status === 'cancelled') {
@@ -212,7 +219,7 @@ export function RegisterPage() {
         setShareCancelled(true)
       } else if (status === 'sent') void refetch()
     })
-  }, [joining, refetch])
+  }, [inTelegram, refetch])
   const share = () => {
     telegramPost('web_app_request_phone')
     setShareCancelled(false)
@@ -235,7 +242,7 @@ export function RegisterPage() {
       locale: i18n.language,
       ...(locked && proof !== null ? proof : {}),
     }).catch((err: unknown) => {
-      if (isTokenInvalid(err)) setDropped(true)
+      if (isTokenInvalid(err)) setRefusedAt(Date.now())
       // The consent text changed while the form was open: show the new one, ask again.
       if (err instanceof ApiError && err.fields.consent === 'outdated') {
         setConsent(false)
@@ -268,7 +275,7 @@ export function RegisterPage() {
           {expired && !canShare && <LinkExpired botUrl={site.data?.botUrl ?? ''} inTelegram={tg !== null && token === null} />}
           <TextInput label={t('register.phone')} placeholder={t('login.phonePlaceholder')} type="tel" autoComplete="tel"
             value={phone} onChange={(e) => setPhone(e.currentTarget.value)} error={fields.phone}
-            readOnly={locked} description={locked ? t('register.phoneConfirmed') : undefined} />
+            readOnly={locked || inTelegram} description={locked ? t('register.phoneConfirmed') : undefined} />
           <TextInput label={t('register.firstName')} autoComplete="given-name" value={firstName}
             onChange={(e) => setFirstName(e.currentTarget.value)} error={fields.firstName} />
           <TextInput label={t('register.lastName')} autoComplete="family-name" value={lastName}
