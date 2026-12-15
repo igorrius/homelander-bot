@@ -1,13 +1,14 @@
-import { Alert, Button, Checkbox, Group, Modal, MultiSelect, NumberInput, Select, Stack, Text, Textarea } from '@mantine/core'
+import { Alert, Button, Checkbox, Group, Modal, MultiSelect, Select, Stack, Text, Textarea } from '@mantine/core'
 import { IconArrowsShuffle, IconCopy, IconCopyOff, IconUserPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { pickText } from '../../api/installedModules'
 import { ApiError } from '../../api/client'
-import { useAssign, useAssignable, useMerge, useMove, useTransition, useUnmerge, type RequestEdge, type RequestFile, type RequestView } from '../../api/requests'
+import { useDebouncedValue } from '@mantine/hooks'
+import { useAssign, useAssignable, useBoardRequests, useMerge, useMove, useTransition, useUnmerge, type RequestItem, type RequestEdge, type RequestFile, type RequestView } from '../../api/requests'
 import { errorText, fieldErrors } from '../../lib/errors'
 import { FilePicker } from './parts'
-import { isFinal, stateName } from '../../lib/requests'
+import { isFinal, placeText, stateName } from '../../lib/requests'
 
 /** Edges that end in a final step (close, reject, cancel) look like a warning. */
 function edgeColor(v: RequestView, e: RequestEdge): string | undefined {
@@ -162,20 +163,44 @@ function AssignForm({ v, onDone }: { v: RequestView; onDone(): void }) {
   )
 }
 
+/**
+ * Pick the main request: searched by number or words; with nothing typed, the open requests of the same category
+ * come first, those about the same place on top. Each option shows the number, title, place and step.
+ */
 function MergeForm({ v, onDone }: { v: RequestView; onDone(): void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const merge = useMerge(v.id)
-  const [main, setMain] = useState<number | ''>('')
+  const [typed, setTyped] = useState('')
+  const [q] = useDebouncedValue(typed.trim(), 250)
+  const [main, setMain] = useState<string | null>(null)
+  const list = useBoardRequests(q ? { q, limit: 20 } : { open: true, categoryId: v.categoryId, limit: 50 })
+  const samePlace = (r: RequestItem) => placeText(t, r.place) === placeText(t, v.place)
+  const items = (list.data?.items ?? []).filter((r) => r.id !== v.id && !r.duplicateOf && !isFinal(v.processGraph, r.state))
+    .sort((a, b) => Number(samePlace(b)) - Number(samePlace(a)))
+  const byNumber = new Map(items.map((r) => [String(r.number), r]))
   const reason = merge.error instanceof ApiError ? merge.error.fields.main : undefined
   return (
     <Stack>
       <Text size="sm" c="dimmed">{t('requests.merge.hint')}</Text>
-      <NumberInput label={t('requests.merge.main')} required min={1} allowDecimal={false} allowNegative={false} prefix="№" data-autofocus
-        value={main} onChange={(n) => setMain(typeof n === 'number' ? n : '')} error={reason && t(`requests.merge.errors.${reason}`, { defaultValue: t('validation.invalid') })} />
+      <Select label={t('requests.merge.main')} placeholder={t('requests.merge.search')} required searchable data-autofocus
+        searchValue={typed} onSearchChange={setTyped} value={main} onChange={setMain} filter={({ options }) => options}
+        nothingFoundMessage={list.isFetching ? t('common.loading') : t('requests.merge.none')} maxDropdownHeight={320}
+        data={items.map((r) => ({ value: String(r.number), label: `№${r.number} · ${r.title}` }))}
+        renderOption={({ option }) => {
+          const r = byNumber.get(option.value)
+          return r ? (
+            <Stack gap={0}>
+              <Text size="sm">№{r.number} · {r.title}</Text>
+              <Text size="xs" c="dimmed">{placeText(t, r.place)} · {stateName(v.processGraph, r.state, i18n.language)}
+                {r.duplicates ? ` · ${t('requests.board.duplicatesHint', { count: r.duplicates })}` : ''}</Text>
+            </Stack>
+          ) : option.label
+        }}
+        error={reason && t(`requests.merge.errors.${reason}`, { defaultValue: t('validation.invalid') })} data-testid="merge-main" />
       {merge.error && !reason && <Alert color="red">{errorText(t, merge.error)}</Alert>}
       <Group justify="flex-end">
         <Button variant="default" onClick={onDone}>{t('common.cancel')}</Button>
-        <Button disabled={main === ''} loading={merge.isPending} onClick={() => main !== '' && merge.mutate(main, { onSuccess: onDone })} data-testid="merge-submit">
+        <Button disabled={!main} loading={merge.isPending} onClick={() => main && merge.mutate(Number(main), { onSuccess: onDone })} data-testid="merge-submit">
           {t('requests.merge.submit')}
         </Button>
       </Group>

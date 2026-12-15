@@ -372,7 +372,10 @@ func (r Requests) List(ctx context.Context, q domain.RequestQuery) ([]domain.Req
 		if n, err := strconv.ParseInt(strings.TrimPrefix(s, "#"), 10, 64); err == nil {
 			where, args = append(where, `number = ?`), append(args, n)
 		} else {
-			where, args = append(where, `title LIKE ? ESCAPE '\'`), append(args, "%"+likeEscape(s)+"%")
+			// Every word, in any case and script.
+			for _, w := range strings.Fields(strings.ToLower(s)) {
+				where, args = append(where, `fold(title) LIKE ? ESCAPE '\'`), append(args, "%"+likeEscape(w)+"%")
+			}
 		}
 	}
 	w := ""

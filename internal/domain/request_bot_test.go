@@ -260,6 +260,12 @@ func TestRequestDuplicates(t *testing.T) {
 	if v := r.view(r.a, dup.ID); v.Main == nil || v.MainVisible || v.Main.Title != "" || v.Main.ID != 0 || v.Main.Number != flat.Number {
 		t.Fatalf("a's view of a private main = %+v %v", v.Main, v.MainVisible)
 	}
+	// The search for a main request folds case in any script and matches every word.
+	r.file(r.b, domain.NewRequest{Title: "Ліфт у секції 3 стоїть", Scope: domain.RequestScopeHouse, HouseID: r.house.ID})
+	found, _, err := r.svc.List(ctx, r.dispatcher, domain.RequestQuery{Q: "ЛІФТ стоїть"}, false)
+	if err != nil || len(found) != 1 || found[0].Title != "Ліфт у секції 3 стоїть" {
+		t.Fatalf("search = %+v, %v", found, err)
+	}
 	if r.auditCount(domain.ActRequestMerged) != 3 || r.auditCount(domain.ActRequestUnmerged) != 1 {
 		t.Fatalf("audit merged %d unmerged %d", r.auditCount(domain.ActRequestMerged), r.auditCount(domain.ActRequestUnmerged))
 	}

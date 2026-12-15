@@ -92,7 +92,7 @@ comment box sends to the team by default; tick **The resident reads it** to make
 ## Duplicates {#duplicates}
 
 When many people report one problem (a lift stops and ten neighbours write), the dispatcher opens one of the
-extra requests and presses **Duplicate of…**, then types the number of the main request. The duplicate closes
+extra requests and presses **Duplicate of…**, then finds the main request by its number or words of its title (open requests of the same category are offered first). The duplicate closes
 with the note "Merged into request #N", and its author is told so in the bot. A request merged into a duplicate
 goes to that duplicate's main request.
 

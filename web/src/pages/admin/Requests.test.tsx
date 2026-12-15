@@ -210,13 +210,15 @@ describe('Requests in the cabinet', () => {
     expect(await screen.findByText('Ліфт не їде')).toBeInTheDocument()
   }, 20000)
 
-  it('marks a request a duplicate by the main one\'s number', async () => {
+  it('marks a request a duplicate of one picked by its title', async () => {
     const { calls } = mockApi(dupRoutes())
     const { user } = renderApp('/admin/requests/30')
     await user.click(await screen.findByTestId('merge'))
-    await user.type(await screen.findByLabelText(new RegExp(uk.requests.merge.main)), '999')
+    await user.click(await screen.findByRole('combobox', { name: new RegExp(uk.requests.merge.main) }))
+    await user.click(await screen.findByRole('option', { name: /Тече зі стелі/ }))
     await user.click(screen.getByTestId('merge-submit'))
-    await waitFor(() => expect(callsTo(calls, 'PUT /admin/requests/30/merge')[0]?.body).toEqual({ main: 999 }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/requests/30/merge')[0]?.body).toEqual({ main: 12 }))
+    expect(callsTo(calls, 'GET /admin/requests')[0].query.get('categoryId')).toBe('1')
     expect(await screen.findByText(uk.requests.merge.errors.not_found)).toBeInTheDocument()
   }, 20000)
 

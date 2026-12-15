@@ -4972,7 +4972,7 @@
       "button": "Duplicate of…",
       "title": "Mark as a duplicate",
       "hint": "The request closes and joins the main one. Its author gets the main request's news on this request, and closing the main one closes this one too. A private main request stays closed to the author.",
-      "main": "Main request number",
+      "main": "Main request",
       "submit": "Mark as duplicate",
       "unmerge": "Split off",
       "unmergeHint": "The request opens again at the step it was on.",
@@ -4983,7 +4983,9 @@
         "not_found": "No request has that number",
         "self": "A request can't be a duplicate of itself",
         "closed": "The main request is already closed"
-      }
+      },
+      "search": "Number or words of the title",
+      "none": "No open requests found"
     },
     "duplicates": "Duplicates ({{count}})",
     "duplicatesHint": "These close together with this one, and their authors get its news.",
