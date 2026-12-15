@@ -1,17 +1,55 @@
-import { Alert, Button, Group, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core'
+import { Alert, Badge, Button, Card, Group, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useFileRequest, usePremisePeople, type NewRequestInput, type PremisePerson, type RequestCatalog, type RequestFile, type RequestPlace, type RequestScope } from '../../api/requests'
+import { useFileRequest, useFollow, useMyRequests, usePremisePeople, type RequestItem, type NewRequestInput, type PremisePerson, type RequestCatalog, type RequestFile, type RequestPlace, type RequestScope } from '../../api/requests'
 import { searchAdminPremises } from '../../api/stock'
 import { errorText, fieldErrors } from '../../lib/errors'
 import { PremisePicker } from '../PremisePicker'
 import { CategoryIcon, FilePicker } from './parts'
 import { placeText } from '../../lib/requests'
+import { PageLink } from '../PageLink'
+import { IconBell, IconCheck } from '@tabler/icons-react'
 
 const masked = (p: PremisePerson) => p.phone.includes('•')
 const personLabel = (p: PremisePerson) => [p.name, p.status, p.phone].filter(Boolean).join(' · ')
 
 const placeKey = (p: RequestPlace) => `${p.scope}:${p.premiseId ?? p.entranceId ?? p.houseId ?? 0}`
+
+/** "Me too" on a neighbour's open request: the person follows it and gets its news. */
+function SameRow({ r }: { r: RequestItem }) {
+  const { t } = useTranslation()
+  const follow = useFollow(r.id)
+  return (
+    <Group justify="space-between" wrap="nowrap" gap="xs">
+      <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+        <Text size="sm" c="dimmed">№{r.number}</Text>
+        <PageLink to={`/my/requests/${r.id}`} size="sm" truncate>{r.title}</PageLink>
+      </Group>
+      {r.own ? <Badge variant="default">{t('requests.same.own')}</Badge>
+        : follow.isSuccess ? <Badge color="teal" variant="light" leftSection={<IconCheck size={12} />}>{t('requests.same.following')}</Badge>
+          : <Button size="xs" variant="light" leftSection={<IconBell size={14} />} loading={follow.isPending} onClick={() => follow.mutate(true)}
+            data-testid={`same-${r.id}`}>{t('requests.same.follow')}</Button>}
+    </Group>
+  )
+}
+
+/** Open requests about a shared place (entrance, house, community), shown before a resident files the same again. */
+function SameProblem({ place }: { place: RequestPlace }) {
+  const { t } = useTranslation()
+  const list = useMyRequests({ open: true, limit: 200 })
+  const same = (list.data?.items ?? []).filter((r) => r.place.scope === place.scope && !r.duplicateOf
+    && (r.place.entranceId ?? 0) === (place.entranceId ?? 0) && (r.place.houseId ?? 0) === (place.houseId ?? 0))
+  if (same.length === 0) return null
+  return (
+    <Card withBorder bg="var(--mantine-color-blue-light)" data-testid="same-problem">
+      <Stack gap={6}>
+        <Text size="sm" fw={600}>{t('requests.same.title')}</Text>
+        <Text size="xs" c="dimmed">{t('requests.same.hint')}</Text>
+        {same.slice(0, 5).map((r) => <SameRow key={r.id} r={r} />)}
+      </Stack>
+    </Card>
+  )
+}
 
 /**
  * A new request. A resident picks a category open to residents and one of their own places; staff filing for
@@ -76,6 +114,7 @@ export function RequestForm({ catalog, staff, onDone, onCancel }: {
 
   // The places on offer: a resident's own; staff choose the kind first, then the place (a premise is searched).
   const placeOptions = (staff ? ownPlaces.filter((p) => p.scope === scope) : ownPlaces).map((p) => ({ value: placeKey(p), label: placeText(t, p) }))
+  const chosen = ownPlaces.find((x) => placeKey(x) === place)
   const ready = categoryId !== null && title.trim() !== '' && (staff && scope === 'premise' ? premiseId !== null : place !== null)
 
   return (
@@ -115,6 +154,7 @@ export function RequestForm({ catalog, staff, onDone, onCancel }: {
         <Select label={t('requests.form.place')} description={t('requests.form.placeHint')} value={place} onChange={setPlace} data={placeOptions}
           error={fields.premiseId ?? fields.entranceId ?? fields.houseId ?? fields.scope} allowDeselect={false} />
       )}
+      {!staff && chosen && chosen.scope !== 'premise' && <SameProblem place={chosen} />}
       {staff && scope === 'premise' && premiseId !== null && (
         <Select label={t('requests.form.who')} data-testid="request-who" value={who} onChange={pickWho} allowDeselect={false}
           placeholder={people.isLoading ? t('common.loading') : t('requests.form.whoPick')} error={fields.onBehalfUserId}

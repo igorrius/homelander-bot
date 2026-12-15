@@ -4804,7 +4804,11 @@
       "moved": "Moved by hand to: {{to}}",
       "assigned": "Assigned: {{names}}",
       "unassigned": "Assignees removed",
-      "follow": "Started following"
+      "follow": "Started following",
+      "merged": "Merged into request #{{number}}: the same problem",
+      "duplicate": "Duplicate: request #{{number}}",
+      "unmerged": "Split from request #{{number}}",
+      "duplicateRemoved": "Request #{{number}} split off"
     },
     "comment": {
       "placeholder": "Write a comment…",
@@ -4895,7 +4899,9 @@
       "columnEmpty": "Empty",
       "empty": "No requests here.",
       "noMatch": "Nothing found.",
-      "emptyHint": "Residents file requests in the cabinet; a dispatcher files one for someone who called or came in with New request."
+      "emptyHint": "Residents file requests in the cabinet; a dispatcher files one for someone who called or came in with New request.",
+      "duplicates": "+{{count}}",
+      "duplicatesHint": "Duplicates: {{count}}"
     },
     "admin": {
       "title": "Requests",
@@ -4961,6 +4967,32 @@
     "resident": "A resident",
     "team": "The team",
     "take": "Take it",
-    "takenAlready": "Someone already took this request: the page is refreshed to show who."
+    "takenAlready": "Someone already took this request: the page is refreshed to show who.",
+    "merge": {
+      "button": "Duplicate of…",
+      "title": "Mark as a duplicate",
+      "hint": "The request closes and joins the main one. Its author gets the main request's news on this request, and closing the main one closes this one too. A private main request stays closed to the author.",
+      "main": "Main request number",
+      "submit": "Mark as duplicate",
+      "unmerge": "Split off",
+      "unmergeHint": "The request opens again at the step it was on.",
+      "mainOf": "Merged into request #{{number}}",
+      "mainOfHint": "News of the main request comes here.",
+      "open": "Open the main request",
+      "errors": {
+        "not_found": "No request has that number",
+        "self": "A request can't be a duplicate of itself",
+        "closed": "The main request is already closed"
+      }
+    },
+    "duplicates": "Duplicates ({{count}})",
+    "duplicatesHint": "These close together with this one, and their authors get its news.",
+    "same": {
+      "title": "Maybe someone already reported it",
+      "hint": "Open requests about this place. If it's the same problem, press \"Me too\" to get its news instead of filing a new one.",
+      "follow": "Me too",
+      "following": "You follow it",
+      "own": "Your request"
+    }
   }
 }

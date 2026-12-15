@@ -31,7 +31,7 @@ const leak: RequestItem = {
   id: 7, number: 12, title: 'Тече зі стелі', categoryId: 1, urgencyId: 2, state: 'new', process: 'basic',
   place: { scope: 'premise', houseId: 3, houseName: 'Будинок 1', premiseId: 9, premiseNumber: '17' }, source: 'cabinet',
   authorUserId: 5, onBehalfUserId: null, assignees: [], team: true, own: false,
-  createdAt: '2026-12-15T08:00:00Z', updatedAt: '2026-12-15T08:00:00Z', closedAt: null,
+  createdAt: '2026-12-15T08:00:00Z', updatedAt: '2026-12-15T08:00:00Z', closedAt: null, duplicateOf: null, duplicates: 0,
 }
 const view = (over: Partial<RequestView> = {}): RequestView => ({
   ...leak, category: plumbing, urgency: normal, names: { 5: 'Олена Коваленко', 8: 'Андрій Мельник' }, following: false, followers: 0,
@@ -41,7 +41,8 @@ const view = (over: Partial<RequestView> = {}): RequestView => ({
   ],
   edges: [{ id: 'accept', to: 'accepted', label: names('Прийняти', 'Accept'), require: [{ key: 'assignee', type: 'assignee', required: true, label: names('Виконавець', 'Assignee') }] },
     { id: 'reject', to: 'rejected', label: names('Відхилити', 'Reject'), require: [{ key: 'reason', type: 'textarea', required: true, public: true, label: names('Причина', 'Reason') }] }],
-  canMove: true, canAssign: true, canComment: true, canFollow: false, canTake: false, processGraph: process, ...over,
+  canMove: true, canAssign: true, canComment: true, canFollow: false, canTake: false, canMerge: true, canUnmerge: false, main: null, duplicateList: [],
+  processGraph: process, ...over,
 })
 const requestsOn = feedModule({ code: 'requests', nameKey: 'modules.requests.name', descriptionKey: 'modules.requests.description', defaultEnabled: false })
 
@@ -187,5 +188,50 @@ describe('Requests in the cabinet', () => {
     await waitFor(() => expect(callsTo(calls, 'POST /me/requests')[0]?.body).toEqual({
       categoryId: 1, title: 'Тече зі стелі', text: '', fileIds: [], scope: 'premise', premiseId: 9,
     }))
+  }, 15000)
+
+  const dupRoutes = () => ({
+    ...adminRoutes,
+    'GET /admin/modules': { body: [feedModule(), requestsOn] },
+    'GET /me/requests/catalog': { body: catalog },
+    'GET /admin/requests': { body: { items: [{ ...leak, duplicates: 2 }], total: 1 } },
+    'GET /me/requests/7': { body: view({ duplicates: 2, duplicateList: [{ id: 30, number: 31, title: 'Ліфт не їде' }, { id: 32, number: 33, title: 'Ліфт' }] }) },
+    'GET /me/requests/30': { body: view({ id: 30, number: 31 }) },
+    'PUT /admin/requests/30/merge': { status: 422, body: { error: { code: 'validation', fields: { main: 'not_found' } } } },
+  })
+
+  it('shows a main request with its duplicates folded and counted', async () => {
+    mockApi(dupRoutes())
+    const { user } = renderApp('/admin/requests')
+    const row = await screen.findByTestId('request-7')
+    expect(within(row).getByTestId('duplicates-badge')).toHaveTextContent('+2')
+    await user.click(within(row).getByText('Тече зі стелі'))
+    await user.click(await screen.findByText(uk.requests.duplicates.replace('{{count}}', '2')))
+    expect(await screen.findByText('Ліфт не їде')).toBeInTheDocument()
+  }, 20000)
+
+  it('marks a request a duplicate by the main one\'s number', async () => {
+    const { calls } = mockApi(dupRoutes())
+    const { user } = renderApp('/admin/requests/30')
+    await user.click(await screen.findByTestId('merge'))
+    await user.type(await screen.findByLabelText(new RegExp(uk.requests.merge.main)), '999')
+    await user.click(screen.getByTestId('merge-submit'))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/requests/30/merge')[0]?.body).toEqual({ main: 999 }))
+    expect(await screen.findByText(uk.requests.merge.errors.not_found)).toBeInTheDocument()
+  }, 20000)
+
+  it('offers "me too" on a neighbour\'s open request about the same place', async () => {
+    const { calls } = mockApi({
+      ...residentRoutes,
+      'GET /me/requests/catalog': { body: { ...catalog, staff: false, fileFor: false, places: [{ scope: 'house', houseId: 3, houseName: 'Будинок 1' }] } },
+      'GET /me/requests': { body: { items: [{ ...leak, id: 40, number: 41, title: 'Ліфт стоїть', team: false, own: false, place: { scope: 'house', houseId: 3, houseName: 'Будинок 1' } }], total: 1 } },
+      'PUT /me/requests/40/follow': { status: 204 },
+    })
+    const { user } = renderApp('/my/requests/new')
+    const box = await screen.findByTestId('same-problem')
+    expect(within(box).getByText('Ліфт стоїть')).toBeInTheDocument()
+    await user.click(within(box).getByTestId('same-40'))
+    await waitFor(() => expect(callsTo(calls, 'PUT /me/requests/40/follow')).toHaveLength(1))
+    expect(await within(box).findByText(uk.requests.same.following)).toBeInTheDocument()
   }, 15000)
 })

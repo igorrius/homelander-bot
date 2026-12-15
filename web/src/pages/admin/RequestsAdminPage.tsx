@@ -1,6 +1,6 @@
-import { Alert, Badge, Button, Card, Checkbox, CloseButton, Group, Loader, Modal, Pagination, ScrollArea, SegmentedControl, Select, Stack, Table, Tabs, Text, TextInput } from '@mantine/core'
+import { Alert, Badge, Button, Card, Checkbox, CloseButton, Group, Loader, Modal, Pagination, ScrollArea, SegmentedControl, Select, Stack, Table, Tabs, Text, TextInput, Tooltip } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { IconColumns, IconList, IconPlus, IconSearch, IconSettings, IconTool } from '@tabler/icons-react'
+import { IconColumns, IconCopy, IconList, IconPlus, IconSearch, IconSettings, IconTool } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -23,6 +23,19 @@ function useLookup(catalog: RequestCatalog | undefined) {
   const cat = (id: number) => catalog?.categories.find((c) => c.id === id)
   const urg = (id: number) => catalog?.urgencies.find((u) => u.id === id)
   return { cat, urg }
+}
+
+/** "+N": how many duplicates were merged into a request (they are not on the board themselves). */
+function DuplicatesBadge({ n }: { n: number }) {
+  const { t } = useTranslation()
+  if (!n) return null
+  return (
+    <Tooltip label={t('requests.board.duplicatesHint', { count: n })}>
+      <Badge size="sm" variant="light" color="grape" leftSection={<IconCopy size={12} />} style={{ flexShrink: 0 }} data-testid="duplicates-badge">
+        {t('requests.board.duplicates', { count: n })}
+      </Badge>
+    </Tooltip>
+  )
 }
 
 /** The board as a table: newest first, each row opens the request. */
@@ -51,7 +64,10 @@ function RequestTable({ items, catalog }: { items: RequestItem[]; catalog: Reque
                   <Group gap={8} wrap="nowrap">
                     <CategoryIcon icon={cat(r.categoryId)?.icon ?? 'other'} />
                     <Stack gap={0} style={{ minWidth: 0 }}>
-                      <PageLink to={`/admin/requests/${r.id}`} fw={500}>{r.title}</PageLink>
+                      <Group gap={6} wrap="nowrap">
+                        <PageLink to={`/admin/requests/${r.id}`} fw={500}>{r.title}</PageLink>
+                        <DuplicatesBadge n={r.duplicates} />
+                      </Group>
                       <Text size="xs" c="dimmed">{cat(r.categoryId)?.name}{r.callerName ? ` · ${t('requests.board.call')}` : ''}</Text>
                     </Stack>
                   </Group>
@@ -95,7 +111,7 @@ function RequestColumns({ items, catalog }: { items: RequestItem[]; catalog: Req
                     </Group>
                     <Text size="sm" fw={500} lineClamp={2}>{r.title}</Text>
                     <Text size="xs" c="dimmed" mt={2}>{placeText(t, r.place)}</Text>
-                    <Group gap={4} mt={6}><UrgencyBadge u={urg(r.urgencyId)} />
+                    <Group gap={4} mt={6}><UrgencyBadge u={urg(r.urgencyId)} /><DuplicatesBadge n={r.duplicates} />
                       {r.assignees.length > 0 && <Badge size="sm" variant="default">{t('requests.board.assigned', { count: r.assignees.length })}</Badge>}
                     </Group>
                   </Card>

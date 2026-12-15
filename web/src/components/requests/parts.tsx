@@ -67,6 +67,12 @@ function entryLine(t: TFunction, v: RequestView, e: RequestEntry, lang: string, 
     return ids.length ? t('requests.entry.assigned', { names: ids.map((id) => personName(v, id, t)).join(', ') }) : t('requests.entry.unassigned')
   }
   if (e.kind === 'follow') return t('requests.entry.follow')
+  if (e.kind === 'system') {
+    if (d.merged_into) return t('requests.entry.merged', { number: d.merged_into })
+    if (d.duplicate) return t('requests.entry.duplicate', { number: d.duplicate })
+    if (d.unmerged_from) return t('requests.entry.unmerged', { number: d.unmerged_from })
+    if (d.duplicate_removed) return t('requests.entry.duplicateRemoved', { number: d.duplicate_removed })
+  }
   return ''
 }
 
