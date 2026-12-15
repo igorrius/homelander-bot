@@ -89,6 +89,23 @@ moves the person may take now (**Accept**, **Mark done**, **Close**, **Reject**â
 **Assignees** and **Move**. Below, the two parts side by side: what the resident reads, and the closed part. The
 comment box sends to the team by default; tick **The resident reads it** to make it public.
 
+## Duplicates {#duplicates}
+
+When many people report one problem (a lift stops and ten neighbours write), the dispatcher opens one of the
+extra requests and presses **Duplicate ofâ€¦**, then types the number of the main request. The duplicate closes
+with the note "Merged into request #N", and its author is told so in the bot. A request merged into a duplicate
+goes to that duplicate's main request.
+
+- The board shows only the main request, with a **+N** badge. A search by number still finds a duplicate.
+- The main request's page has a folded **Duplicates (N)** list with a link to each.
+- Everything public on the main request (comments, its state, the outcome when it closes) also reaches the
+  people of every duplicate, on their own request. A main request about someone else's flat stays closed to
+  them: they see only its number.
+- **Split off** undoes it: the request opens again at the step it was on.
+
+To head off duplicates, a resident who picks an entrance, a house or the whole community in the form sees the
+open requests about that place and can press **Me too** to follow one instead of filing a new one.
+
 ## Public and closed parts {#parts}
 
 Everything added to a request is either **public** (the resident and the neighbours who follow it read it) or in
