@@ -617,7 +617,15 @@ type RequestView struct {
 	CanFollow  bool
 	// CanTake: the viewer may take it themselves (their team takes the category's requests and it is still new).
 	CanTake bool
-	Process Process
+	// CanMerge: a dispatcher may mark it a duplicate; CanUnmerge: undo that.
+	CanMerge   bool
+	CanUnmerge bool
+	// Main is the request this one was merged into: its number for everyone, the rest only if the viewer sees it.
+	Main        *RequestRef
+	MainVisible bool
+	// DuplicateList: the requests merged into this one, for the team.
+	DuplicateList []RequestRef
+	Process       Process
 }
 
 // Get returns a request as the person sees it.
@@ -712,8 +720,26 @@ func (s *RequestService) view(ctx context.Context, v requestViewer, r Request) (
 			out.Edges = append(out.Edges, RequestEdgeView{ID: e.ID, To: e.To, Label: e.Label, Require: e.Require})
 		}
 	}
-	out.CanMove, out.CanAssign = v.dispatch, v.dispatch && !proc.Final(r.State)
-	out.CanTake = s.mayTakeOn(v.user, out.Category, r)
+	out.CanMove, out.CanAssign = v.dispatch && r.DuplicateOf == nil, v.dispatch && !proc.Final(r.State)
+	out.CanTake = r.DuplicateOf == nil && s.mayTakeOn(v.user, out.Category, r)
+	out.CanMerge = v.dispatch && r.DuplicateOf == nil && !proc.Final(r.State)
+	out.CanUnmerge = v.dispatch && r.DuplicateOf != nil
+	if r.DuplicateOf != nil {
+		if m, err := s.R.Requests.Get(ctx, *r.DuplicateOf); err == nil {
+			out.Main, out.MainVisible = &RequestRef{ID: m.ID, Number: m.Number}, v.sees(m)
+			if out.MainVisible {
+				out.Main.Title, out.Main.State = m.Title, m.State
+			} else {
+				out.Main.ID = 0
+			}
+		}
+	}
+	out.DuplicateList = []RequestRef{}
+	if out.Team && r.Duplicates > 0 {
+		if out.DuplicateList, err = s.duplicatesOf(ctx, r.ID); err != nil {
+			return out, err
+		}
+	}
 	out.CanComment = out.Team || out.Own
 	out.CanFollow = !out.Own && !out.Team && v.neighbour(r)
 	return out, nil
@@ -786,6 +812,8 @@ func (s *RequestService) List(ctx context.Context, u User, q RequestQuery, mine 
 	if q.Limit <= 0 || q.Limit > 200 {
 		q.Limit = 50
 	}
+	// The board shows a main request once, with a count of its duplicates; a search by number still finds them.
+	q.HideDuplicates = !mine && q.Q == ""
 	rs, total, err := s.R.Requests.List(ctx, q)
 	if err != nil {
 		return nil, 0, err

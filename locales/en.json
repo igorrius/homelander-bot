@@ -569,6 +569,7 @@
       "residentComment": "💬 A resident wrote in request #{{.Number}} ({{.Title}}):",
       "comment": "💬 News on your request #{{.Number}} ({{.Title}}):",
       "state": "📋 Your request #{{.Number}} ({{.Title}}): {{.State}}",
+      "merged": "🔗 Your request #{{.Number}} ({{.Title}}) was merged into request #{{.Main}} about the same problem. You'll get its news here.",
       "open": "Open the request",
       "bot": {
         "noAccess": "Requests are for the community's residents: once you have a premise here, you can file one.",

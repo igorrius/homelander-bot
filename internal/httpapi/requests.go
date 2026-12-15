@@ -40,6 +40,8 @@ func registerRequestsAdmin(h handlerCtx, routes map[string]adminRoute) {
 	routes["GET /api/v1/admin/requests/stats"] = adminRoute{domain.PermRequestsWork, h.requestStats}
 	routes["POST /api/v1/admin/requests"] = adminRoute{domain.PermRequestsFileFor, h.fileRequestStaff}
 	routes["POST /api/v1/admin/requests/{id}/move"] = adminRoute{domain.PermRequestsDispatch, h.moveRequest}
+	routes["PUT /api/v1/admin/requests/{id}/merge"] = adminRoute{domain.PermRequestsDispatch, h.mergeRequest}
+	routes["DELETE /api/v1/admin/requests/{id}/merge"] = adminRoute{domain.PermRequestsDispatch, h.unmergeRequest}
 	routes["PUT /api/v1/admin/requests/{id}/assignees"] = adminRoute{domain.PermRequestsDispatch, h.assignRequest}
 	routes["POST /api/v1/admin/requests/{id}/entries/{entry}/publish"] = adminRoute{domain.PermRequestsWork, h.publishRequestEntry}
 	routes["GET /api/v1/admin/requests/assignable"] = adminRoute{domain.PermRequestsDispatch, h.assignableRequest}
@@ -126,6 +128,10 @@ type requestItemDTO struct {
 	CreatedAt      time.Time       `json:"createdAt"`
 	UpdatedAt      time.Time       `json:"updatedAt"`
 	ClosedAt       *time.Time      `json:"closedAt"`
+	// DuplicateOf: merged into that request (its id; 0 to a viewer who can't open it); Duplicates: how many were
+	// merged into this one.
+	DuplicateOf *int64 `json:"duplicateOf"`
+	Duplicates  int    `json:"duplicates"`
 }
 
 func toRequestItem(r domain.Request, p domain.RequestPlace, team, own bool) requestItemDTO {
@@ -135,7 +141,19 @@ func toRequestItem(r domain.Request, p domain.RequestPlace, team, own bool) requ
 	return requestItemDTO{ID: r.ID, Number: r.Number, Title: r.Title, CategoryID: r.CategoryID, UrgencyID: r.UrgencyID,
 		State: r.State, Process: r.Process, Place: toRequestPlace(p), Source: r.Source, AuthorUserID: r.AuthorUserID,
 		AuthorModule: r.AuthorModule, OnBehalfUserID: r.OnBehalfUserID, CallerName: r.CallerName, CallerPhone: r.CallerPhone,
-		Assignees: r.Assignees, Team: team, Own: own, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ClosedAt: r.ClosedAt}
+		Assignees: r.Assignees, Team: team, Own: own, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ClosedAt: r.ClosedAt,
+		DuplicateOf: r.DuplicateOf, Duplicates: r.Duplicates}
+}
+
+type requestRefDTO struct {
+	ID     int64  `json:"id,omitempty"`
+	Number int64  `json:"number"`
+	Title  string `json:"title,omitempty"`
+	State  string `json:"state,omitempty"`
+}
+
+func toRequestRef(r domain.RequestRef) requestRefDTO {
+	return requestRefDTO{ID: r.ID, Number: r.Number, Title: r.Title, State: r.State}
 }
 
 type requestFileDTO struct {
@@ -196,7 +214,13 @@ type requestViewDTO struct {
 	CanComment bool               `json:"canComment"`
 	CanFollow  bool               `json:"canFollow"`
 	CanTake    bool               `json:"canTake"`
-	Process    domain.Process     `json:"processGraph"`
+	CanMerge   bool               `json:"canMerge"`
+	CanUnmerge bool               `json:"canUnmerge"`
+	// Main: the request this one was merged into (id and title only if the viewer may open it); DuplicateList: the
+	// requests merged into this one, team only.
+	Main          *requestRefDTO  `json:"main"`
+	DuplicateList []requestRefDTO `json:"duplicateList"`
+	Process       domain.Process  `json:"processGraph"`
 	// OnBehalfPhone: the phone of the person filed for, team only (masked without people.contacts).
 	OnBehalfPhone string `json:"onBehalfPhone,omitempty"`
 }
@@ -206,7 +230,17 @@ func toRequestView(v domain.RequestView) requestViewDTO {
 		Category: toRequestCategory(v.Category), Urgency: toRequestUrgency(v.Urgency), Names: map[string]string{},
 		Following: v.Following, Followers: v.Followers, Entries: []requestEntryDTO{}, Edges: []requestEdgeDTO{},
 		CanMove: v.CanMove, CanAssign: v.CanAssign, CanComment: v.CanComment, CanFollow: v.CanFollow, CanTake: v.CanTake, Process: v.Process,
-		OnBehalfPhone: v.OnBehalfPhone}
+		OnBehalfPhone: v.OnBehalfPhone, CanMerge: v.CanMerge, CanUnmerge: v.CanUnmerge, DuplicateList: []requestRefDTO{}}
+	if v.Main != nil {
+		m := toRequestRef(*v.Main)
+		out.Main = &m
+		if !v.MainVisible {
+			out.DuplicateOf = nil
+		}
+	}
+	for _, d := range v.DuplicateList {
+		out.DuplicateList = append(out.DuplicateList, toRequestRef(d))
+	}
 	if !v.Team {
 		out.Category.TeamRoleIDs = []int64{}
 	}
@@ -531,6 +565,41 @@ func (h handlerCtx) moveRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.api.Requests.Move(r.Context(), u, id, in.To, in.Text, in.Public, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.getRequest(w, r)
+}
+
+func (h handlerCtx) mergeRequest(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		Main int64 `json:"main"` // the main request's number
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Requests.Merge(r.Context(), u, id, in.Main, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.getRequest(w, r)
+}
+
+func (h handlerCtx) unmergeRequest(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Requests.Unmerge(r.Context(), u, id, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}

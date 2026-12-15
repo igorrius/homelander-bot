@@ -3672,7 +3672,9 @@
         "assigned": "Assigned a request",
         "entry_published": "Made a team note of a request public",
         "category_saved": "Saved a request category",
-        "urgency_saved": "Saved a request urgency"
+        "urgency_saved": "Saved a request urgency",
+        "merged": "Request marked as a duplicate",
+        "unmerged": "Duplicate split from its main request"
       }
     }
   },
