@@ -4857,6 +4857,12 @@
       "placeHint": "Your premise, or a shared place you live by: the entrance, the house.",
       "placePick": "Choose the place",
       "premise": "Premise number",
+      "who": "Who is calling",
+      "whoPick": "Pick a resident or \"Someone else\"",
+      "whoHint": "This flat's residents from the register: their name and phone are filled in and can be changed. The request is filed for the resident, who gets its news in the bot.",
+      "whoNone": "No one is registered in this flat yet.",
+      "whoOther": "Someone else (not registered)",
+      "phoneInProfile": "In the profile: {{phone}}. Hidden without the right to see contacts; fill in only if they call from another number.",
       "callerName": "Caller's name",
       "callerPhone": "Caller's phone",
       "title": "In short",
@@ -4887,13 +4893,13 @@
       "columnEmpty": "Empty",
       "empty": "No requests here.",
       "noMatch": "Nothing found.",
-      "emptyHint": "Residents file requests in the cabinet; a dispatcher files calls with Take a call."
+      "emptyHint": "Residents file requests in the cabinet; a dispatcher files one for someone who called or came in with New request."
     },
     "admin": {
       "title": "Requests",
       "description": "Residents' requests and calls: accept, assign, work and close them.",
-      "intake": "Take a call",
-      "intakeTitle": "A new request",
+      "intake": "New request",
+      "intakeTitle": "A request for a resident or a caller",
       "tabs": {
         "board": "Requests",
         "setup": "Setup"

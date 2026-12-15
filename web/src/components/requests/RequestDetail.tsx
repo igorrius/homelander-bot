@@ -12,7 +12,7 @@ function Who({ v }: { v: RequestView }) {
   const lines: string[] = []
   if (v.authorModule) lines.push(t('requests.filedByModule', { code: v.authorModule }))
   else if (v.authorUserId) lines.push(t('requests.filedBy', { name: personName(v, v.authorUserId, t) }))
-  if (v.onBehalfUserId) lines.push(t('requests.filedFor', { name: personName(v, v.onBehalfUserId, t) }))
+  if (v.onBehalfUserId) lines.push(t('requests.filedFor', { name: [personName(v, v.onBehalfUserId, t), v.onBehalfPhone].filter(Boolean).join(' · ') }))
   return (
     <Stack gap={2}>
       {lines.map((l) => <Text key={l} size="sm">{l}</Text>)}

@@ -1,6 +1,6 @@
 import { Alert, Badge, Button, Card, Checkbox, CloseButton, Group, Loader, Modal, Pagination, ScrollArea, SegmentedControl, Select, Stack, Table, Tabs, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { IconColumns, IconList, IconPhone, IconPlus, IconSearch, IconSettings, IconTool } from '@tabler/icons-react'
+import { IconColumns, IconList, IconPlus, IconSearch, IconSettings, IconTool } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -177,7 +177,7 @@ export function RequestsAdminPage() {
   return (
     <Stack>
       <PageHeader icon={IconTool} title={t('requests.admin.title')} description={t('requests.admin.description')}
-        actions={mayFile && <Button leftSection={<IconPhone size={16} />} onClick={() => setIntake(true)} data-testid="intake">{t('requests.admin.intake')}</Button>} />
+        actions={mayFile && <Button leftSection={<IconPlus size={16} />} onClick={() => setIntake(true)} data-testid="intake">{t('requests.admin.intake')}</Button>} />
       <ModuleGate code="requests">
         <Tabs value={tab} onChange={(v) => setParams({ tab: v ?? 'board' }, { replace: true })} keepMounted={false}>
           <Tabs.List mb="lg">
@@ -188,7 +188,7 @@ export function RequestsAdminPage() {
           <Tabs.Panel value="setup"><RequestSetupTab /></Tabs.Panel>
         </Tabs>
       </ModuleGate>
-      <Modal opened={intake} onClose={() => setIntake(false)} title={<Group gap="xs"><IconPlus size={18} />{t('requests.admin.intakeTitle')}</Group>} size="lg">
+      <Modal opened={intake} onClose={() => setIntake(false)} title={t('requests.admin.intakeTitle')} size="lg">
         {intake && catalog.data && <RequestForm catalog={catalog.data} staff onCancel={() => setIntake(false)}
           onDone={(r) => { setIntake(false); void navigate(`/admin/requests/${r.id}`) }} />}
         {intake && catalog.isPending && <Loader />}

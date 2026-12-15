@@ -1,12 +1,15 @@
 import { Alert, Button, Group, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useFileRequest, type NewRequestInput, type RequestCatalog, type RequestFile, type RequestPlace, type RequestScope } from '../../api/requests'
+import { useFileRequest, usePremisePeople, type NewRequestInput, type PremisePerson, type RequestCatalog, type RequestFile, type RequestPlace, type RequestScope } from '../../api/requests'
 import { searchAdminPremises } from '../../api/stock'
 import { errorText, fieldErrors } from '../../lib/errors'
 import { PremisePicker } from '../PremisePicker'
 import { CategoryIcon, FilePicker } from './parts'
 import { placeText } from '../../lib/requests'
+
+const masked = (p: PremisePerson) => p.phone.includes('•')
+const personLabel = (p: PremisePerson) => [p.name, p.status, p.phone].filter(Boolean).join(' · ')
 
 const placeKey = (p: RequestPlace) => `${p.scope}:${p.premiseId ?? p.entranceId ?? p.houseId ?? 0}`
 
@@ -35,6 +38,17 @@ export function RequestForm({ catalog, staff, onDone, onCancel }: {
   const [files, setFiles] = useState<RequestFile[]>([])
   const [callerName, setCallerName] = useState('')
   const [callerPhone, setCallerPhone] = useState('')
+  // Intake for a flat: its residents are offered; picking one files for them and fills their name and phone (still
+  // editable: a relative may call, or from another number). "other" is a caller who is not in the system.
+  const people = usePremisePeople(staff && scope === 'premise' ? premiseId : null)
+  const [who, setWho] = useState<string | null>(null)
+  const person = people.data?.find((p) => String(p.id) === who)
+  const pickWho = (value: string | null) => {
+    setWho(value)
+    const p = people.data?.find((x) => String(x.id) === value)
+    setCallerName(p?.name ?? '')
+    setCallerPhone(p && !masked(p) ? p.phone : '')
+  }
   const fields = fieldErrors(t, file.error)
 
   const submit = () => {
@@ -44,6 +58,7 @@ export function RequestForm({ catalog, staff, onDone, onCancel }: {
       if (urgencyId) v.urgencyId = Number(urgencyId)
       if (callerName.trim()) v.callerName = callerName.trim()
       if (callerPhone.trim()) v.callerPhone = callerPhone.trim()
+      if (person && scope === 'premise') v.onBehalfUserId = person.id
     }
     if (staff && scope === 'premise') {
       v.premiseId = premiseId ?? 0
@@ -90,7 +105,7 @@ export function RequestForm({ catalog, staff, onDone, onCancel }: {
           <SegmentedControl value={scope} onChange={(s) => { setScope(s as RequestScope); setPlace(null) }} data={(['premise', 'entrance', 'house', 'community'] as const).map((s) => ({ value: s, label: t(`requests.scope.${s}`) }))} />
           {scope === 'premise' ? (
             <PremisePicker label={t('requests.form.premise')} placeholder={t('register.apartmentPlaceholder')} value={premiseId}
-              onChange={(id) => setPremiseId(id)} search={searchAdminPremises} error={fields.premiseId} />
+              onChange={(id) => { setPremiseId(id); pickWho(null) }} search={searchAdminPremises} error={fields.premiseId} />
           ) : (
             <Select aria-label={t('requests.form.place')} value={place} onChange={setPlace} data={placeOptions} error={fields.entranceId ?? fields.houseId}
               placeholder={t('requests.form.placePick')} />
@@ -100,10 +115,18 @@ export function RequestForm({ catalog, staff, onDone, onCancel }: {
         <Select label={t('requests.form.place')} description={t('requests.form.placeHint')} value={place} onChange={setPlace} data={placeOptions}
           error={fields.premiseId ?? fields.entranceId ?? fields.houseId ?? fields.scope} allowDeselect={false} />
       )}
+      {staff && scope === 'premise' && premiseId !== null && (
+        <Select label={t('requests.form.who')} data-testid="request-who" value={who} onChange={pickWho} allowDeselect={false}
+          placeholder={people.isLoading ? t('common.loading') : t('requests.form.whoPick')} error={fields.onBehalfUserId}
+          description={people.data?.length === 0 ? t('requests.form.whoNone') : t('requests.form.whoHint')}
+          data={[...(people.data ?? []).map((p) => ({ value: String(p.id), label: personLabel(p) })),
+            { value: 'other', label: t('requests.form.whoOther') }]} />
+      )}
       {staff && (
         <Group grow align="flex-start">
           <TextInput label={t('requests.form.callerName')} value={callerName} onChange={(e) => setCallerName(e.currentTarget.value)} error={fields.callerName} />
-          <TextInput label={t('requests.form.callerPhone')} type="tel" value={callerPhone} onChange={(e) => setCallerPhone(e.currentTarget.value)} error={fields.callerPhone} />
+          <TextInput label={t('requests.form.callerPhone')} type="tel" value={callerPhone} onChange={(e) => setCallerPhone(e.currentTarget.value)} error={fields.callerPhone}
+            description={person && masked(person) ? t('requests.form.phoneInProfile', { phone: person.phone }) : undefined} />
         </Group>
       )}
       <TextInput label={t('requests.form.title')} placeholder={t('requests.form.titlePlaceholder')} required maxLength={120}

@@ -451,6 +451,14 @@ func (s *RequestService) File(ctx context.Context, u User, in NewRequest, a Acto
 				return &ValidationError{Fields: map[string]string{"onBehalfUserId": "invalid"}}
 			}
 			r.OnBehalfUserID = &o.ID
+			// The caller is that resident: their name and phone stay in their profile only (one source of truth);
+			// the request keeps a caller's name or phone only where it differs (a relative calling, another number).
+			if r.CallerName == strings.TrimSpace(o.FirstName+" "+o.LastName) {
+				r.CallerName = ""
+			}
+			if r.CallerPhone == o.Phone {
+				r.CallerPhone = ""
+			}
 		}
 		if !staff {
 			n, err := s.R.Requests.CountFiledSince(ctx, u.ID, s.Now().Add(-24*time.Hour))
@@ -576,6 +584,8 @@ type RequestView struct {
 	Place    RequestPlace
 	// Names of the people in it, by user id (the author, the person filed for, the assignees, the entries' authors).
 	Names map[int64]string
+	// OnBehalfPhone is the phone of the person filed for, for the team (masked without people.contacts).
+	OnBehalfPhone string
 	// Team: the viewer sees the closed part, the caller and the assignees.
 	Team       bool
 	Own        bool
@@ -641,8 +651,15 @@ func (s *RequestService) view(ctx context.Context, v requestViewer, r Request) (
 		if !v.author(r) {
 			out.AuthorUserID, out.OnBehalfUserID = nil, nil
 		}
-	} else if !v.user.Can(PermPeopleContacts) {
-		out.CallerPhone = MaskPhone(out.CallerPhone)
+	} else {
+		if !v.user.Can(PermPeopleContacts) {
+			out.CallerPhone = MaskPhone(out.CallerPhone)
+		}
+		if out.OnBehalfUserID != nil {
+			if o, err := s.R.Users.Get(ctx, *out.OnBehalfUserID); err == nil {
+				out.OnBehalfPhone, _ = ContactsFor(v.user, o.Phone, "")
+			}
+		}
 	}
 	ids := slices.Clone(out.Assignees)
 	for _, p := range []*int64{out.AuthorUserID, out.OnBehalfUserID} {
@@ -907,4 +924,48 @@ func (s *RequestService) WaitingCount(ctx context.Context, u User) (int, error) 
 	}
 	_, total, err := s.R.Requests.List(ctx, q)
 	return total, err
+}
+
+// RequestPerson is a resident of a premise as the person filing a request for them sees them: the phone is masked
+// without people.contacts.
+type RequestPerson struct {
+	ID     int64
+	Name   string
+	Phone  string
+	Status ResidencyStatus
+}
+
+// PremisePeople lists the active residents of a premise, for the dispatcher's intake: picking one files the request
+// for them (OnBehalfUserID) and fills the caller's name and phone. The caller holds requests.file_for.
+func (s *RequestService) PremisePeople(ctx context.Context, u User, premiseID int64) ([]RequestPerson, error) {
+	if err := s.Modules.Require(ctx, RequestsCode); err != nil {
+		return nil, err
+	}
+	if !u.Can(PermRequestsFileFor) {
+		return nil, ErrForbidden
+	}
+	if _, err := s.R.Premises.Get(ctx, premiseID); err != nil {
+		return nil, err
+	}
+	rs, err := s.R.Premises.Residents(ctx, premiseID)
+	if err != nil {
+		return nil, err
+	}
+	statuses := map[int64]ResidencyStatus{}
+	out := []RequestPerson{}
+	for _, r := range rs {
+		if r.User.Status != StatusActive {
+			continue
+		}
+		st, ok := statuses[r.Residency.StatusID]
+		if !ok {
+			if st, err = s.R.Statuses.Get(ctx, r.Residency.StatusID); err != nil {
+				return nil, err
+			}
+			statuses[st.ID] = st
+		}
+		phone, _ := ContactsFor(u, r.User.Phone, "")
+		out = append(out, RequestPerson{ID: r.User.ID, Name: DisplayName(u, r.User), Phone: phone, Status: st})
+	}
+	return out, nil
 }

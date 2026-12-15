@@ -136,6 +136,8 @@ export interface RequestView extends RequestItem {
   urgency: RequestUrgency
   /** People's names by id, as the viewer may see them. */
   names: Record<string, string>
+  /** The phone of the person it was filed for; team only, masked without people.contacts. */
+  onBehalfPhone?: string
   following: boolean
   followers: number
   entries: RequestEntry[]
@@ -333,6 +335,16 @@ export function useAssignable(categoryId: number, enabled = true) {
   return useQuery({
     queryKey: qkr.assignable(categoryId), enabled: enabled && categoryId > 0,
     queryFn: () => api<{ id: number; name: string }[]>(`/admin/requests/assignable?categoryId=${categoryId}`),
+  })
+}
+
+/** A premise's resident as the intake form lists them: the phone is masked (•) without people.contacts. */
+export interface PremisePerson { id: number; name: string; phone: string; status: string }
+
+export function usePremisePeople(premiseId: number | null) {
+  return useQuery({
+    queryKey: ['requests', 'premise-people', premiseId], enabled: !!premiseId,
+    queryFn: () => api<PremisePerson[]>(`/admin/requests/premise-people?premiseId=${premiseId}`),
   })
 }
 

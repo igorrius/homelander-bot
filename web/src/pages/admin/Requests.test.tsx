@@ -4,7 +4,7 @@ import type { Process, RequestCatalog, RequestItem, RequestView } from '../../ap
 import { i18n } from '../../i18n'
 import uk from '../../locales/uk.json'
 import { callsTo, mockApi } from '../../test/api'
-import { adminRoutes, feedModule, residentRoutes } from '../../test/fixtures'
+import { adminPremiseSearch, adminRoutes, feedModule, residentRoutes } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 
 const names = (u: string, e: string) => ({ uk: u, en: e })
@@ -76,6 +76,41 @@ describe('Requests in the panel', () => {
     await user.click(screen.getByTestId('file-request'))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/requests')[0]?.body).toMatchObject({
       categoryId: 1, scope: 'community', title: 'Ліфт стоїть', callerName: 'Ольга', callerPhone: '0671234567',
+    }))
+  }, 20000)
+
+  it('fills the caller from the flat\'s residents and files for them', async () => {
+    const { calls } = mockApi({
+      ...adminRoutes,
+      'GET /admin/modules': { body: [feedModule(), requestsOn] },
+      'GET /me/requests/catalog': { body: catalog },
+      'GET /admin/requests': { body: { items: [], total: 0 } },
+      'GET /admin/premises': adminPremiseSearch,
+      'GET /admin/requests/premise-people': { body: [
+        { id: 21, name: 'Олена Коваленко', phone: '+380671234567', status: 'Власник' },
+        { id: 22, name: 'Петро Коваленко', phone: '+38 067 ••• •• 99', status: 'Орендар' },
+      ] },
+      'POST /admin/requests': { status: 201, body: { id: 8, number: 13 } },
+      'GET /me/requests/8': { body: view({ id: 8, number: 13 }) },
+    })
+    const { user } = renderApp('/admin/requests')
+    await user.click(await screen.findByTestId('intake'))
+    await user.click(await screen.findByTestId('category-1'))
+    await user.type(screen.getByRole('combobox', { name: uk.requests.form.premise }), '120')
+    await user.click((await screen.findAllByRole('option'))[0])
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/requests/premise-people')[0]?.query.get('premiseId')).toBe('120'))
+    await user.click(screen.getByRole('combobox', { name: uk.requests.form.who }))
+    await user.click(await screen.findByRole('option', { name: /Олена Коваленко/ }))
+    expect(screen.getByLabelText(uk.requests.form.callerName)).toHaveValue('Олена Коваленко')
+    expect(screen.getByLabelText(uk.requests.form.callerPhone)).toHaveValue('+380671234567')
+    // A masked phone is not copied into the field.
+    await user.click(screen.getByRole('combobox', { name: uk.requests.form.who }))
+    await user.click(await screen.findByRole('option', { name: /Петро Коваленко/ }))
+    expect(screen.getByLabelText(uk.requests.form.callerPhone)).toHaveValue('')
+    await user.type(screen.getByLabelText(new RegExp(uk.requests.form.title)), 'Тече кран')
+    await user.click(screen.getByTestId('file-request'))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/requests')[0]?.body).toMatchObject({
+      scope: 'premise', premiseId: 120, onBehalfUserId: 22, callerName: 'Петро Коваленко',
     }))
   }, 20000)
 

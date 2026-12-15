@@ -57,9 +57,13 @@ format the visual editor will use.
 **Community affairs → Requests** is the board. The **Requests** tab lists them newest first, with search by number
 or words, open, closed or all, a category, an urgency level and **Assigned to me**; the second view shows the open
 requests in columns, one per step. The menu item counts the new requests for a dispatcher and their own open ones
-for a worker. **Take a call** (with **File requests for others**) files a request for a caller: the category, the
-urgency, the place (a premise by its number, an entrance, a house or the community), the caller's name and phone,
-the title, the details and files. The **Setup** tab (with **Set up requests**) holds the categories with their
+for a worker. **New request** (with **File requests for others**) files a request for someone who called or came
+in: the category, the urgency, the place (a premise by its number, an entrance, a house or the community), who it
+is from, the title, the details and files. Once a premise is chosen, **Who is calling** lists its registered
+residents: picking one files the request for them (they get its news in the bot) and fills in their name and phone,
+which stay editable for a relative or another number; the request keeps a name or phone only where it differs from
+the person's profile. **Someone else** is a caller who is not registered. Without the right to see contacts the
+resident's phone shows masked and is not filled in. The **Setup** tab (with **Set up requests**) holds the categories with their
 teams and the urgency levels.
 
 A request's page shows its title, category, number, step, urgency, assignees, place and who filed it, then the

@@ -125,6 +125,7 @@ GET /api/v1/admin/reports/register/{id}/post → property.manage
 GET /api/v1/admin/request-setup → requests.manage
 GET /api/v1/admin/requests → requests.work
 GET /api/v1/admin/requests/assignable → requests.dispatch
+GET /api/v1/admin/requests/premise-people → requests.file_for
 GET /api/v1/admin/requests/stats → requests.work
 GET /api/v1/admin/resident-list → applications.review
 GET /api/v1/admin/roles → staff

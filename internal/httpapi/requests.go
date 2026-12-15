@@ -42,6 +42,7 @@ func registerRequestsAdmin(h handlerCtx, routes map[string]adminRoute) {
 	routes["PUT /api/v1/admin/requests/{id}/assignees"] = adminRoute{domain.PermRequestsDispatch, h.assignRequest}
 	routes["POST /api/v1/admin/requests/{id}/entries/{entry}/publish"] = adminRoute{domain.PermRequestsWork, h.publishRequestEntry}
 	routes["GET /api/v1/admin/requests/assignable"] = adminRoute{domain.PermRequestsDispatch, h.assignableRequest}
+	routes["GET /api/v1/admin/requests/premise-people"] = adminRoute{domain.PermRequestsFileFor, h.requestPremisePeople}
 	routes["GET /api/v1/admin/request-setup"] = adminRoute{domain.PermRequestsManage, h.requestSetup}
 	routes["POST /api/v1/admin/request-setup/categories"] = adminRoute{domain.PermRequestsManage, h.saveRequestCategory}
 	routes["PUT /api/v1/admin/request-setup/categories/{id}"] = adminRoute{domain.PermRequestsManage, h.saveRequestCategory}
@@ -191,13 +192,16 @@ type requestViewDTO struct {
 	CanComment bool               `json:"canComment"`
 	CanFollow  bool               `json:"canFollow"`
 	Process    domain.Process     `json:"processGraph"`
+	// OnBehalfPhone: the phone of the person filed for, team only (masked without people.contacts).
+	OnBehalfPhone string `json:"onBehalfPhone,omitempty"`
 }
 
 func toRequestView(v domain.RequestView) requestViewDTO {
 	out := requestViewDTO{requestItemDTO: toRequestItem(v.Request, v.Place, v.Team, v.Own),
 		Category: toRequestCategory(v.Category), Urgency: toRequestUrgency(v.Urgency), Names: map[string]string{},
 		Following: v.Following, Followers: v.Followers, Entries: []requestEntryDTO{}, Edges: []requestEdgeDTO{},
-		CanMove: v.CanMove, CanAssign: v.CanAssign, CanComment: v.CanComment, CanFollow: v.CanFollow, Process: v.Process}
+		CanMove: v.CanMove, CanAssign: v.CanAssign, CanComment: v.CanComment, CanFollow: v.CanFollow, Process: v.Process,
+		OnBehalfPhone: v.OnBehalfPhone}
 	if !v.Team {
 		out.Category.TeamRoleIDs = []int64{}
 	}
@@ -567,6 +571,28 @@ func (h handlerCtx) assignableRequest(w http.ResponseWriter, r *http.Request) {
 	out := make([]map[string]any, 0, len(ps))
 	for _, p := range ps {
 		out = append(out, map[string]any{"id": p.ID, "name": p.Name})
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+// requestPremisePeople lists a premise's active residents for the intake form: picking one files for them and fills
+// the caller's name and phone.
+func (h handlerCtx) requestPremisePeople(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := strconv.ParseInt(r.URL.Query().Get("premiseId"), 10, 64)
+	if err != nil || id <= 0 {
+		h.fail(w, &domain.ValidationError{Fields: map[string]string{"premiseId": "invalid"}})
+		return
+	}
+	ps, err := h.api.Requests.PremisePeople(r.Context(), u, id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	loc := h.userLocale(r)
+	out := make([]map[string]any, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, map[string]any{"id": p.ID, "name": p.Name, "phone": p.Phone, "status": statusName(p.Status, loc)})
 	}
 	WriteJSON(w, http.StatusOK, out)
 }
