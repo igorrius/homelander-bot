@@ -1,11 +1,11 @@
-import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconTags, IconUserShield, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
+import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconChartBar, IconChartLine, IconDatabase, IconDatabaseExport, IconFileCertificate, IconFileText, IconGavel, IconHammer, IconHistory, IconInbox, IconKey, IconLanguage, IconLayoutDashboard, IconMessages, IconNews, IconPuzzle, IconRobot, IconShieldLock, IconTags, IconTool, IconUserShield, IconUsers, IconWorld, type Icon } from '@tabler/icons-react'
 import { pickText } from '../../api/installedModules'
 import type { MyPage } from '../../api/modulePages'
 import type { Summary } from '../../api/types'
 import { pageIcon, pagePath } from '../../components/modulePage/pageKit'
 
 /** A summary counter shown as a badge next to an item. */
-type BadgeKey = keyof Pick<Summary, 'pendingApplications' | 'newChats' | 'pendingProperty' | 'pendingProposals' | 'openAppeals' | 'pendingContributions' | 'pausedModules'>
+type BadgeKey = keyof Pick<Summary, 'pendingApplications' | 'newChats' | 'pendingProperty' | 'pendingProposals' | 'openAppeals' | 'pendingContributions' | 'pausedModules' | 'waitingRequests'>
 
 export interface AdminNavItem {
   to: string
@@ -70,6 +70,7 @@ export const workGroups: AdminNavGroup[] = [
   {
     label: 'admin.navGroup.affairs',
     items: [
+      { to: '/admin/requests', icon: IconTool, label: 'admin.nav.requests', badge: 'waitingRequests', module: 'requests' },
       { to: '/admin/modules/projects', icon: IconHammer, label: 'admin.nav.projects', badge: 'pendingContributions', module: 'projects' },
       { to: '/admin/modules/penalties', icon: IconGavel, label: 'admin.nav.penalties', badge: 'openAppeals', module: 'penalties' },
       { to: '/admin/modules/vehicles', icon: IconCar, label: 'admin.nav.vehicles', module: 'vehicles' },

@@ -268,7 +268,7 @@ func (s *BackupService) Status(ctx context.Context) (BackupStatus, error) {
 		}
 	}
 	// Property's documents, the projects' and the questionnaires' files are backed up the same way: one count.
-	for _, q := range []FileBackupQueue{s.R.Property, s.R.Expenses, s.R.QuestionnaireFiles} {
+	for _, q := range []FileBackupQueue{s.R.Property, s.R.Expenses, s.R.QuestionnaireFiles, s.R.Requests} {
 		if q == nil {
 			continue
 		}

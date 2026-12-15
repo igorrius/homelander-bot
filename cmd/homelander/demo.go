@@ -528,7 +528,8 @@ func (s *seeder) run() (demoOutput, error) {
 	s.property(cookie, houses, premise, people)
 	s.cabinetSubmissions(cookie, rc, houses, premise, people)
 	s.projects(cookie, rc, houses, premise, people, label["residents"])
-	s.vehicles(cookie, rc, people)
+	neighbour := s.vehicles(cookie, rc, people)
+	s.requests(cookie, rc, neighbour, houses, people)
 	if s.err != nil {
 		return demoOutput{}, s.err
 	}

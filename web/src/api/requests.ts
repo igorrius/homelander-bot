@@ -1,0 +1,393 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, ApiError } from './client'
+
+/** Per-language text ({ uk: "…", en: "…" }). */
+export type Texts = Record<string, string>
+
+export interface RequestCategory {
+  id: number
+  name: string
+  icon: string
+  defaultUrgencyId: number | null
+  residentsMayFile: boolean
+  process: string
+  /** The roles that work the category's requests (empty for residents). */
+  teamRoleIds: number[]
+  /** Who hands out its new requests: the dispatcher assigns, the team takes them itself, or both. */
+  distribution: RequestDistribution
+  /** A label its new requests are also posted to (a team's chat); it grants no rights. */
+  notifyLabelId: number | null
+  archived: boolean
+}
+
+export type RequestDistribution = 'dispatcher' | 'team' | 'both'
+
+export interface RequestUrgency {
+  id: number
+  name: string
+  /** One of the colours the setup offers (red, orange, yellow, blue, gray…). */
+  color: string
+  archived: boolean
+}
+
+export type RequestScope = 'premise' | 'entrance' | 'house' | 'community'
+
+/** Where a request is: one premise, an entrance, a house or the whole community. */
+export interface RequestPlace {
+  scope: RequestScope
+  houseId?: number
+  houseName?: string
+  entranceId?: number
+  entranceNumber?: number
+  entranceName?: string
+  premiseId?: number
+  premiseNumber?: string
+  floor?: number
+  text?: string
+}
+
+export interface ProcessNode {
+  id: string
+  kind?: 'start' | 'final' | ''
+  name: Texts
+  public_name?: Texts
+  x: number
+  y: number
+}
+
+export interface ProcessField {
+  key: string
+  type: 'assignee' | 'textarea' | 'files'
+  label?: Texts
+  required?: boolean
+  public?: boolean
+}
+
+export interface ProcessEdge {
+  id: string
+  from: string
+  to: string
+  who: string[]
+  require?: ProcessField[]
+  label: Texts
+}
+
+export interface Process {
+  id: string
+  version: number
+  nodes: ProcessNode[]
+  edges: ProcessEdge[]
+}
+
+/** A request in a list. */
+export interface RequestItem {
+  id: number
+  number: number
+  title: string
+  categoryId: number
+  urgencyId: number
+  state: string
+  process: string
+  place: RequestPlace
+  source: string
+  authorUserId: number | null
+  authorModule?: string
+  onBehalfUserId: number | null
+  callerName?: string
+  callerPhone?: string
+  assignees: number[]
+  /** The viewer works it and sees its closed part. */
+  team: boolean
+  /** The viewer filed it, it was filed for them, or it is about their premise. */
+  own: boolean
+  createdAt: string
+  updatedAt: string
+  closedAt: string | null
+}
+
+export interface RequestFile {
+  id: number
+  name: string
+  fileName: string
+  contentType: string
+  size: number
+}
+
+export type EntryKind = 'comment' | 'transition' | 'assignment' | 'system' | 'follow'
+
+export interface RequestEntry {
+  id: number
+  kind: EntryKind
+  /** false: the team's closed part. */
+  public: boolean
+  authorUserId: number | null
+  authorModule?: string
+  text: string
+  data: Record<string, unknown> | null
+  files: RequestFile[]
+  createdAt: string
+  erased: boolean
+}
+
+/** An edge the viewer may take now. */
+export interface RequestEdge {
+  id: string
+  to: string
+  label: Texts
+  require: ProcessField[]
+}
+
+export interface RequestView extends RequestItem {
+  category: RequestCategory
+  urgency: RequestUrgency
+  /** People's names by id, as the viewer may see them. */
+  names: Record<string, string>
+  /** The phone of the person it was filed for; team only, masked without people.contacts. */
+  onBehalfPhone?: string
+  following: boolean
+  followers: number
+  entries: RequestEntry[]
+  edges: RequestEdge[]
+  canMove: boolean
+  canAssign: boolean
+  canComment: boolean
+  canFollow: boolean
+  /** The viewer's team takes this category's requests and this one is still new: "Take it". */
+  canTake: boolean
+  processGraph: Process
+}
+
+export interface RequestCatalog {
+  categories: RequestCategory[]
+  urgencies: RequestUrgency[]
+  process: Process
+  /** The person files or works as staff. */
+  staff: boolean
+  /** The person files for others (any place, a caller). */
+  fileFor: boolean
+  /** Where the person may file: their own places, or for staff every house and entrance. */
+  places: RequestPlace[]
+}
+
+export interface RequestFilter {
+  open?: boolean
+  state?: string
+  categoryId?: number
+  urgencyId?: number
+  assignee?: 'me'
+  entranceId?: number
+  q?: string
+  limit?: number
+  offset?: number
+}
+
+export interface NewRequestInput {
+  categoryId: number
+  urgencyId?: number
+  title: string
+  text: string
+  scope: RequestScope
+  premiseId?: number
+  entranceId?: number
+  houseId?: number
+  placeText?: string
+  fileIds: number[]
+  onBehalfUserId?: number
+  callerName?: string
+  callerPhone?: string
+}
+
+export interface TransitionInput {
+  edge: string
+  assignees?: number[]
+  texts?: Record<string, string>
+  files?: Record<string, number[]>
+}
+
+export interface RequestSetup {
+  categories: RequestCategory[]
+  urgencies: RequestUrgency[]
+  processes: Process[]
+  icons: string[]
+  colors: string[]
+}
+
+export interface RequestStats {
+  open: number
+  closed: number
+  byState: Record<string, number>
+  byCategory: Record<string, number>
+  byUrgency: Record<string, number>
+  medianCloseHours: number
+}
+
+export const qkr = {
+  all: ['requests'] as const,
+  catalog: ['requests', 'catalog'] as const,
+  mine: (f: RequestFilter) => ['requests', 'mine', f] as const,
+  board: (f: RequestFilter) => ['requests', 'board', f] as const,
+  one: (id: number) => ['requests', 'one', id] as const,
+  setup: ['requests', 'setup'] as const,
+  assignable: (categoryId: number) => ['requests', 'assignable', categoryId] as const,
+}
+
+const json = (method: string, v?: unknown): RequestInit => ({ method, body: v === undefined ? undefined : JSON.stringify(v) })
+
+function queryString(f: RequestFilter): string {
+  const p = new URLSearchParams()
+  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '' && v !== null) p.set(k, String(v))
+  const s = p.toString()
+  return s ? `?${s}` : ''
+}
+
+/** Where a request's file is served (inline; download=1 saves it). */
+export function requestFileUrl(requestId: number, f: RequestFile, download = false): string {
+  return `/api/v1/me/requests/${requestId}/files/${encodeURIComponent(f.fileName)}${download ? '?download=1' : ''}`
+}
+
+export function useRequestCatalog(enabled = true) {
+  return useQuery({ queryKey: qkr.catalog, queryFn: () => api<RequestCatalog>('/me/requests/catalog'), enabled, staleTime: 60_000 })
+}
+
+export function useMyRequests(f: RequestFilter) {
+  return useQuery({
+    queryKey: qkr.mine(f), placeholderData: keepPreviousData,
+    queryFn: () => api<{ items: RequestItem[]; total: number }>(`/me/requests${queryString(f)}`),
+  })
+}
+
+export function useBoardRequests(f: RequestFilter, enabled = true) {
+  return useQuery({
+    queryKey: qkr.board(f), placeholderData: keepPreviousData, enabled,
+    queryFn: () => api<{ items: RequestItem[]; total: number }>(`/admin/requests${queryString(f)}`),
+  })
+}
+
+export function useRequest(id: number) {
+  return useQuery({ queryKey: qkr.one(id), queryFn: () => api<RequestView>(`/me/requests/${id}`), enabled: id > 0 })
+}
+
+function useChanged() {
+  const qc = useQueryClient()
+  return (v?: RequestView) => {
+    if (v) qc.setQueryData(qkr.one(v.id), v)
+    void qc.invalidateQueries({ queryKey: qkr.all })
+  }
+}
+
+/** Files a request: from the cabinet, or (staff) from the panel's intake for anyone. */
+export function useFileRequest(staff: boolean) {
+  const changed = useChanged()
+  return useMutation<{ id: number; number: number }, ApiError, NewRequestInput>({
+    mutationFn: (v) => api(staff ? '/admin/requests' : '/me/requests', json('POST', v)),
+    onSuccess: () => changed(),
+  })
+}
+
+/** Uploads one file for a request, comment or step; its id then goes with them. */
+export function uploadRequestFile(file: File): Promise<RequestFile> {
+  const body = new FormData()
+  body.set('file', file)
+  return api<RequestFile>('/me/requests/files', { method: 'POST', body })
+}
+
+export function useComment(id: number) {
+  const changed = useChanged()
+  return useMutation<RequestEntry, ApiError, { text: string; public: boolean; fileIds: number[] }>({
+    mutationFn: (v) => api(`/me/requests/${id}/comments`, json('POST', v)),
+    onSuccess: () => changed(),
+  })
+}
+
+export function useTransition(id: number) {
+  const changed = useChanged()
+  return useMutation<RequestView, ApiError, TransitionInput>({
+    mutationFn: (v) => api(`/me/requests/${id}/transitions`, json('POST', v)),
+    onSuccess: changed,
+  })
+}
+
+export function useTake(id: number) {
+  const changed = useChanged()
+  return useMutation<RequestView, ApiError, void>({
+    mutationFn: () => api<RequestView>(`/me/requests/${id}/take`, json('POST', {})),
+    // Someone else was first (409): reload, so the page shows who has it.
+    onSettled: () => changed(),
+  })
+}
+
+export function useFollow(id: number) {
+  const changed = useChanged()
+  return useMutation<null, ApiError, boolean>({
+    mutationFn: (on) => api(`/me/requests/${id}/follow`, json(on ? 'PUT' : 'DELETE')),
+    onSuccess: () => changed(),
+  })
+}
+
+export function useMove(id: number) {
+  const changed = useChanged()
+  return useMutation<RequestView, ApiError, { to: string; text: string; public: boolean }>({
+    mutationFn: (v) => api(`/admin/requests/${id}/move`, json('POST', v)),
+    onSuccess: changed,
+  })
+}
+
+export function useAssign(id: number) {
+  const changed = useChanged()
+  return useMutation<RequestView, ApiError, number[]>({
+    mutationFn: (assignees) => api(`/admin/requests/${id}/assignees`, json('PUT', { assignees })),
+    onSuccess: changed,
+  })
+}
+
+export function usePublishEntry(id: number) {
+  const changed = useChanged()
+  return useMutation<null, ApiError, number>({
+    mutationFn: (entry) => api(`/admin/requests/${id}/entries/${entry}/publish`, json('POST')),
+    onSuccess: () => changed(),
+  })
+}
+
+export function useAssignable(categoryId: number, enabled = true) {
+  return useQuery({
+    queryKey: qkr.assignable(categoryId), enabled: enabled && categoryId > 0,
+    queryFn: () => api<{ id: number; name: string }[]>(`/admin/requests/assignable?categoryId=${categoryId}`),
+  })
+}
+
+/** A premise's resident as the intake form lists them: the phone is masked (•) without people.contacts. */
+export interface PremisePerson { id: number; name: string; phone: string; status: string }
+
+export function usePremisePeople(premiseId: number | null) {
+  return useQuery({
+    queryKey: ['requests', 'premise-people', premiseId], enabled: !!premiseId,
+    queryFn: () => api<PremisePerson[]>(`/admin/requests/premise-people?premiseId=${premiseId}`),
+  })
+}
+
+export function useRequestStats(enabled = true) {
+  return useQuery({ queryKey: ['requests', 'stats'], enabled, queryFn: () => api<RequestStats>('/admin/requests/stats') })
+}
+
+export function useRequestSetup(enabled = true) {
+  return useQuery({ queryKey: qkr.setup, enabled, queryFn: () => api<RequestSetup>('/admin/request-setup') })
+}
+
+export type CategoryInput = Omit<RequestCategory, 'id' | 'process'> & { id?: number }
+export type UrgencyInput = Omit<RequestUrgency, 'id'> & { id?: number }
+
+export function useSaveCategory() {
+  const qc = useQueryClient()
+  return useMutation<RequestCategory, ApiError, CategoryInput>({
+    mutationFn: ({ id, ...v }) => api(id ? `/admin/request-setup/categories/${id}` : '/admin/request-setup/categories', json(id ? 'PUT' : 'POST', v)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}
+
+export function useSaveUrgency() {
+  const qc = useQueryClient()
+  return useMutation<RequestUrgency, ApiError, UrgencyInput>({
+    mutationFn: ({ id, ...v }) => api(id ? `/admin/request-setup/urgencies/${id}` : '/admin/request-setup/urgencies', json(id ? 'PUT' : 'POST', v)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}

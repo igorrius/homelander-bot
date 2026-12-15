@@ -158,6 +158,17 @@ show the call with **I'm coming**, **Send my phone number**, **Can't come soon**
 phone goes to the caller only if you press **Send my phone number**. See
 [Call the owner](guide/vehicles.md#call).
 
+## Requests {#requests}
+
+When the community uses the **Requests** module, **Requests** in the cabinet is where you report a problem: a
+leak, a broken lift, a dark landing. **New request** asks what it is about, where (your premise, or the entrance or
+house you live in), a short title, details and photos. The team that handles that kind of request reads it; a
+request about a shared place is also seen by your neighbours, without your name, and they may **Follow** it.
+
+The request's page shows its step (received, accepted, work done…) and its history; you may add a comment with
+photos at any time. The bot tells you about every step and comment, and sends the outcome when the request is
+closed. See [Requests](guide/requests.md).
+
 ## A module's pages {#module-pages}
 
 A module of your community may have pages of its own, for example the board's decisions for its members. You see such a
