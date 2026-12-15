@@ -69,6 +69,9 @@ format the visual editor will use.
 
 ## In the panel {#in-the-panel}
 
+![The requests board in the panel](/screenshots/en/admin-requests-light.webp){.shot .light-only}
+![The requests board in the panel](/screenshots/en/admin-requests-dark.webp){.shot .dark-only}
+
 **Community affairs → Requests** is the board. The **Requests** tab lists them newest first, with search by number
 or words, open, closed or all, a category, an urgency level and **Assigned to me**; the second view shows the open
 requests in columns, one per step. The menu item counts the new requests for a dispatcher and their own open ones

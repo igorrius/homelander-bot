@@ -286,6 +286,9 @@ const allShots = [
       await page.waitForTimeout(300)
     } },
   { name: 'admin-vehicles', path: '/admin/modules/vehicles', who: 'admin', size: desktop },
+  // Requests: the resident's leak with the team's answers, and the dispatcher's board.
+  { name: 'cabinet-request', path: '/my/requests/1', who: 'resident', size: phone },
+  { name: 'admin-requests', path: '/admin/requests', who: 'admin', size: desktop },
   { name: 'cabinet-polls', path: '/my/polls', who: 'resident', size: phone },
   { name: 'cabinet-poll', path: '/my/polls/2', who: 'resident', size: phone },
   { name: 'cabinet-property', path: '/my', who: 'resident', size: phone, act: storageRoom },
