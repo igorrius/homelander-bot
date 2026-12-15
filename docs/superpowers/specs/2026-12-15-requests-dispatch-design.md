@@ -14,7 +14,7 @@
 
 Residents, admins and a dispatcher file requests ("the pipe leaks in flat 478", "lift 1 in section 3 stopped").
 A team (dispatcher, workers, approvers) moves each request through a process the community designs itself. Every
-step can carry context: comments, photos, files, receipts. The resident sees their part; the team also has a
+step can carry context: comments, photos, files (a shop receipt is just a file). The resident sees their part; the team also has a
 closed part where it talks and decides. Modules can open requests on their own ("the building system says a lift
 stopped"). Everything works from the panel, the cabinet, the bot and the MCP, and is safe by default.
 
@@ -25,8 +25,9 @@ thousand residents, a team of 1–20 people.
 
 - **A. Leak.** A resident of flat 478 sends a request from the bot with two photos, "water from the ceiling".
   The dispatcher accepts it as *Plumbing / Emergency*, assigns the plumber. The plumber writes in the closed part
-  "riser valve, need a part", attaches the shop receipt (650 UAH). Work done, "after" photo goes to the public part.
-  The resident confirms, or reopens within 3 days.
+  "riser valve, need a part" and attaches a photo of the shop receipt. The work needs the manager's approval, which is
+  recorded. Work done, "after" photo goes to the public part. The dispatcher closes the request with a final comment
+  ("valve replaced, riser checked"); the resident gets it in the bot as the request's outcome.
 - **B. Phone call.** An elderly resident of 980а calls. The dispatcher files the request on their behalf with name
   and phone (visible only to the team, masked without `people.contacts`).
 - **C. Lift.** The telemetry module reports lift `s3.p1` off. After 10 minutes a rule opens *Lifts / High* for
@@ -78,12 +79,11 @@ The timeline is the single source of a request's history. Each entry:
 
 | Field | Notes |
 |---|---|
-| Kind | `comment`, `files`, `transition`, `assignment`, `approval`, `expense`, `field`, `system` |
+| Kind | `comment`, `files`, `transition`, `assignment`, `approval`, `field`, `system` |
 | Visibility | `public` (resident and team) or `team` (closed part) |
 | Author | person, module or rule |
 | Text | plain text with line breaks, up to 4000 characters |
 | Files | photos (JPEG/PNG/WebP/HEIC → JPEG), PDF; up to 10 per entry, 20 MB each |
-| Expense | `expense` only: amount, currency (community default), payee, a receipt file. Bookkeeping only, no payments |
 
 - **Two parts, one timeline.** Residents receive only `public` entries, filtered on the server in one place
   (`requests_read.go`), with a test per endpoint and per bot message that a `team` entry never leaks.
@@ -115,14 +115,14 @@ The timeline is the single source of a request's history. Each entry:
     {"id": "accept", "from": "new", "to": "accepted", "who": ["permission:requests.dispatch"],
      "require": [{"key": "assignee", "type": "assignee", "required": true}]},
     {"id": "start", "from": "accepted", "to": "in_work", "who": ["assignee"]},
-    {"id": "ask_money", "from": "in_work", "to": "approval", "who": ["assignee"],
-     "require": [{"key": "estimate", "type": "money", "required": true}, {"key": "why", "type": "textarea"}]},
+    {"id": "ask_approval", "from": "in_work", "to": "approval", "who": ["assignee"],
+     "require": [{"key": "what", "type": "textarea", "required": true}, {"key": "files", "type": "files"}]},
     {"id": "approve", "from": "approval", "to": "in_work",
      "approvals": {"who": ["role:manager"], "count": 1, "not_requester": true}},
     {"id": "finish", "from": "in_work", "to": "done", "who": ["assignee"],
      "require": [{"key": "after", "type": "files", "visibility": "public"}]},
-    {"id": "confirm", "from": "done", "to": "closed", "who": ["author", "permission:requests.dispatch"],
-     "auto": {"after": "72h"}},
+    {"id": "close", "from": "done", "to": "closed", "who": ["permission:requests.dispatch"],
+     "require": [{"key": "outcome", "type": "textarea", "required": true, "visibility": "public"}]},
     {"id": "reopen", "from": "done", "to": "in_work", "who": ["author"], "require": [{"key": "why", "type": "textarea", "required": true, "visibility": "public"}]},
     {"id": "reject", "from": "*", "to": "rejected", "who": ["permission:requests.dispatch"],
      "require": [{"key": "reason", "type": "textarea", "required": true, "visibility": "public"}]}
@@ -137,17 +137,33 @@ and typed configuration. #6 adds node kinds (trigger, filter, action); it does n
 
 - `who`: any of `author` (the resident who filed it, or anyone with a residency in its premise, see §14 Q1),
   `assignee`, `role:<key>`, `permission:<key>`, `module`. Checked on the server on every call.
-- `require`: fields from the module-pages field catalog (text, textarea, number, money, select, datetime, files,
+- `require`: fields from the module-pages field catalog (text, textarea, number, select, datetime, files,
   person, assignee, urgency), each with `visibility` (`team` default, or `public`).
 - `approvals`: `who` (roles/permissions), `count` (N), `not_requester` (default true: nobody approves their own
-  request for money). The request waits on the source node until N distinct approvers press approve; one reject
+  request). The request waits on the source node until N distinct approvers press approve; one reject
   sends it back. Every vote is a timeline entry.
 - `condition` (optional, a small fixed set, no code): `urgency in [...]`, `category in [...]`, `field <op> value`
-  (e.g. `estimate > 2000` goes to approval, below it straight on).
+  (e.g. a `needs_approval` checkbox set on the previous step sends it to approval, otherwise straight on).
 - `effects` (optional): `assign` (a role or person), `notify` (a label, the assignees, the author, followers),
   `set_urgency`, `publish` (a bus event, §9).
 - `auto`: `after` a duration in the state (with the deadline calendar, §7), or `on_event` (a bus topic matched by
   the rule that opened the request, e.g. "lift on again"; case C).
+
+### 6.2a Closing and manual moves (owner, 2026-12-15)
+
+A request is a long-running task that the team moves back and forth; the graph is the usual path, not a cage.
+
+- **Who closes is part of the process.** Each edge into a `final` node names its `who`. The Basic template:
+  the dispatcher or an admin closes with a required public **outcome** comment. Optionally an admin adds a
+  "waiting for the resident's confirmation" node: the author confirms, and `auto.after` (e.g. `72h`) closes it if
+  they stay silent. The auto-close applies only where that node exists.
+- **The outcome reaches the resident.** On closing, the author (and followers) get the outcome comment privately in
+  the bot ("Request #1234 closed: valve replaced, riser checked"), and see it in the cabinet.
+- **Manual move.** People with `requests.dispatch` (and administrators) may move a request to any node of its
+  process, also backwards, without an edge, with a required comment (team or public). It is a `transition` entry
+  marked `manual`, audited. Edges with `approvals` can't be skipped this way unless the process allows it
+  (`manual_skip: true` on the node).
+- **Who sets this up:** whoever holds `requests.manage`, in the process editor (§6.5) or through the MCP.
 
 ### 6.3 Validation
 
@@ -191,7 +207,6 @@ Core permissions (catalog of the roles spec, group "Community work"):
 | `requests.dispatch` | see all requests, assign, take dispatcher edges, make entries public |
 | `requests.work` | see requests assigned to you or to your category team; take `assignee` edges |
 | `requests.approve` | be counted as an approver where the process names this permission |
-| `requests.expenses.view` | see `expense` entries and the sums (otherwise hidden even in the team part) |
 | `requests.manage` ⚠ | categories, urgencies, processes, deadline rules, auto-request rules |
 
 - Residents need no permission: they file for premises where they have a residency and see requests per §14 Q1.
@@ -262,7 +277,7 @@ The agent doesn't read individual requests in v1 (§14 Q4): they carry names, fl
 
 - **Cabinet:** "My requests" (with followed ones), "New request" form (category, place from my premises or a
   common area, text, photos, urgency only if the category allows residents to choose), a request page with the
-  public timeline and the resident's edges (confirm, reopen, comment).
+  public timeline and the resident's edges (reopen, comment, confirm where the process asks for it).
 - **Bot:** `/request` opens the form as a Mini App (photos from the phone); status changes come privately with
   the public name of the state; reply to comment; "me too" button on common-area requests.
 - **Panel:** the board (list and columns by state, filters: category, urgency, section, assignee, overdue), the
@@ -279,7 +294,7 @@ The agent doesn't read individual requests in v1 (§14 Q4): they carry names, fl
 - Files served only through an authorised endpoint, never a public URL; type sniffed; EXIF location stripped from
   photos.
 - Limits: a resident files at most 10 requests a day and 3 a minute; files as in §5.
-- Approvals: distinct people, `not_requester` default; an approver can't approve their own `ask_money`.
+- Approvals: distinct people, `not_requester` default; an approver can't approve their own `ask_approval`.
 - Everything that changes a request, the setup or a rule is in the audit log; deadline actions too.
 - Erasure: a person's requests keep the history, with their name, contacts, texts and files removed.
 
@@ -304,6 +319,6 @@ Each stage ships its MCP tools and docs (EN + UK).
    message with a link and no account.
 3. **Open requests when a process changes:** **stay on their version, moved only by the publish dialog's mapping**.
 4. **The agent and request contents:** **v1 stats and setup only**; reading individual requests with masking later.
-5. **Expenses:** **an entry with amount and receipt, hidden behind `requests.expenses.view`, no link to Projects
-   yet**, or link a request's expenses to a project or fund.
-6. **Closing:** **the resident confirms; auto-close after 72 h** (configurable per process).
+
+Decided by the owner (2026-12-15): **no expenses** for now (receipts are plain files; a link to Projects may come
+later); **closing** as in §6.2a.
