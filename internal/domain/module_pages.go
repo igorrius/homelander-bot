@@ -90,7 +90,7 @@ func (p ModulePage) BotCommand() string {
 }
 
 // ReservedBotCommands are the bot's own commands: a module page cannot take them.
-var ReservedBotCommands = []string{"start", "cabinet", "rules", "penalties", "polls", "privacy", "projects", "car",
+var ReservedBotCommands = []string{"start", "cabinet", "rules", "penalties", "polls", "privacy", "projects", "car", "request",
 	"services", "metrics", "help", "settings", "register", "menu", "stop", "cancel"}
 
 // modPageCommandRe is a Telegram bot command a page may take.

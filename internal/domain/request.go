@@ -70,8 +70,29 @@ type RequestCategory struct {
 	Process string
 	// TeamRoleIDs are the roles whose holders with requests.work see and work its requests.
 	TeamRoleIDs []int64
-	Position    int
-	Archived    bool
+	// Distribution is who hands out its new requests (RequestDist*): the dispatcher assigns, the team takes them
+	// itself ("Take it"), or both.
+	Distribution string
+	// NotifyLabelID, when set, also posts its new requests to a label (a team's group chat and the people given
+	// it); a label only routes the message, taking a request still needs the team's role.
+	NotifyLabelID *int64
+	Position      int
+	Archived      bool
+}
+
+// How a category hands out its new requests.
+const (
+	// RequestDistDispatcher: the dispatchers hear of new requests and assign them.
+	RequestDistDispatcher = "dispatcher"
+	// RequestDistTeam: the category's team hears of new requests and one of them takes each.
+	RequestDistTeam = "team"
+	// RequestDistBoth: both hear; the team may take a request, the dispatcher may assign it.
+	RequestDistBoth = "both"
+)
+
+// TeamTakes says whether the category's team may take its new requests themselves.
+func (c RequestCategory) TeamTakes() bool {
+	return c.Distribution == RequestDistTeam || c.Distribution == RequestDistBoth
 }
 
 // RequestUrgency is how urgent a request is ("Emergency", "Normal"); the community sets its own list.

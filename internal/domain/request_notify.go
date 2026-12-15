@@ -83,17 +83,63 @@ func (s *RequestService) dispatchers(ctx context.Context) []User {
 	return us
 }
 
-// notifyNew tells the dispatchers of a new request (not the one who filed it).
+// teamOf lists the active holders of a category's team roles who may work its requests.
+func (s *RequestService) teamOf(ctx context.Context, cat RequestCategory) []User {
+	active := StatusActive
+	us, _, err := s.R.Users.List(ctx, UserFilter{Permission: PermRequestsWork, Status: &active, Limit: 500})
+	if err != nil {
+		return nil
+	}
+	out := []User{}
+	for _, u := range us {
+		if onTeam(u, cat) && s.mayWork(u, cat) {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// takeKeyboard is the "Take it" button under a team's message about a new request.
+func (s *RequestService) takeKeyboard(loc string, id int64) [][]LinkButton {
+	return [][]LinkButton{{{Text: s.t(loc, "bot.take", nil), Data: RequestButtonPrefix + "t:" + strconv.FormatInt(id, 10)}}}
+}
+
+// notifyNew tells of a new request (never the one who filed it), by its category's distribution: the dispatchers,
+// and/or the category's team with "Take it"; and the category's label, if it has one.
 func (s *RequestService) notifyNew(ctx context.Context, r Request) {
 	cat, _ := s.R.Requests.Category(ctx, r.CategoryID)
 	ug, _ := s.R.Requests.Urgency(ctx, r.UrgencyID)
-	for _, d := range s.dispatchers(ctx) {
-		if r.AuthorUserID != nil && d.ID == *r.AuthorUserID {
-			continue
+	build := func(take bool) func(loc string) OutMessage {
+		return func(loc string) OutMessage {
+			m := s.message(loc, "new", r, "", true, "Category", cat.Name, "Urgency", ug.Name)
+			if take {
+				m.Keyboard = s.takeKeyboard(loc, r.ID)
+			}
+			return m
 		}
-		s.send(ctx, d.ID, func(loc string) OutMessage {
-			return s.message(loc, "new", r, "", true, "Category", cat.Name, "Urgency", ug.Name)
-		}, r)
+	}
+	told := map[int64]bool{}
+	if r.AuthorUserID != nil {
+		told[*r.AuthorUserID] = true
+	}
+	if cat.TeamTakes() {
+		for _, u := range s.teamOf(ctx, cat) {
+			if !told[u.ID] {
+				told[u.ID] = true
+				s.send(ctx, u.ID, build(true), r)
+			}
+		}
+	}
+	if cat.Distribution != RequestDistTeam {
+		for _, d := range s.dispatchers(ctx) {
+			if !told[d.ID] {
+				told[d.ID] = true
+				s.send(ctx, d.ID, build(false), r)
+			}
+		}
+	}
+	if cat.NotifyLabelID != nil && s.Notifier != nil && s.I18n != nil {
+		_, _ = s.Notifier.SendToLabels(ctx, []int64{*cat.NotifyLabelID}, build(cat.TeamTakes())(s.locale(ctx)), requestOrigin(r.ID))
 	}
 }
 
@@ -142,10 +188,17 @@ func (s *RequestService) notifyResident(ctx context.Context, r Request, kind, te
 		seen[id] = true
 		// The author who is also on the team (an admin filing for themself) still gets the cabinet link.
 		s.send(ctx, id, func(loc string) OutMessage {
+			var m OutMessage
 			if kind == "comment" {
-				return s.message(loc, "comment", r, text, false)
+				m = s.message(loc, "comment", r, text, false)
+			} else {
+				m = s.message(loc, "state", r, text, false, "State", nodeName(node, true, loc))
 			}
-			return s.message(loc, "state", r, text, false, "State", nodeName(node, true, loc))
+			// An open request can be answered from the bot.
+			if node.Kind != NodeFinal {
+				m.Keyboard = s.replyKeyboard(loc, r.ID)
+			}
+			return m
 		}, r)
 	}
 }

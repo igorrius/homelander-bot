@@ -60,6 +60,11 @@ const MyPrivacyPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyPriva
 const ProfilePage = lazy(() => loadFresh(() => import('./pages/cabinet/ProfilePage')).then((m) => ({ default: m.ProfilePage })))
 const MyTokensPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyTokensPage')).then((m) => ({ default: m.MyTokensPage })))
 const MyVehiclesPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyVehiclesPage')).then((m) => ({ default: m.MyVehiclesPage })))
+const MyRequestsPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyRequestsPage')).then((m) => ({ default: m.MyRequestsPage })))
+const MyRequestNewPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyRequestsPage')).then((m) => ({ default: m.MyRequestNewPage })))
+const MyRequestPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyRequestsPage')).then((m) => ({ default: m.MyRequestPage })))
+const RequestsAdminPage = lazy(() => loadFresh(() => import('./pages/admin/RequestsAdminPage')).then((m) => ({ default: m.RequestsAdminPage })))
+const RequestPage = lazy(() => loadFresh(() => import('./pages/admin/RequestPage')).then((m) => ({ default: m.RequestPage })))
 const VehiclesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/VehiclesAdminPage')).then((m) => ({ default: m.VehiclesAdminPage })))
 const OverviewPage = lazy(() => loadFresh(() => import('./pages/admin/OverviewPage')).then((m) => ({ default: m.OverviewPage })))
 const SiteSection = lazy(() => loadFresh(() => import('./pages/admin/SiteSection')).then((m) => ({ default: m.SiteSection })))
@@ -127,6 +132,9 @@ export default function App() {
           <Route path="privacy" element={<MyPrivacyPage />} />
           <Route path="tokens" element={<MyTokensPage />} />
           <Route path="vehicles" element={<MyVehiclesPage />} />
+          <Route path="requests" element={<MyRequestsPage />} />
+          <Route path="requests/new" element={<MyRequestNewPage />} />
+          <Route path="requests/:id" element={<MyRequestPage />} />
           <Route path="m/:module/:page" element={<ModulePageScreen surface="cabinet" />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
@@ -186,6 +194,8 @@ export default function App() {
           <Route path="modules/questionnaires/:id" element={<QuestionnairePage />} />
           <Route path="modules/projects" element={<ProjectsAdminPage />} />
           <Route path="modules/vehicles" element={<VehiclesAdminPage />} />
+          <Route path="requests" element={<RequestsAdminPage />} />
+          <Route path="requests/:id" element={<RequestPage />} />
           <Route path="modules/projects/settings" element={<ProjectsSettings />} />
           <Route path="modules/projects/:id" element={<ProjectAdminPage />} />
           <Route path="modules/penalties/new" element={<PenaltyIssuePage />} />

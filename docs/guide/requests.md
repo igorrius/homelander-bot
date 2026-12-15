@@ -6,9 +6,7 @@ process until it is closed, and the resident hears about every step that concern
 it on in **Modules and integrations → Modules**.
 
 ::: info Being built
-This version brings the module's core: permissions, categories and urgency levels, the basic process, files, the
-closed team part, notifications and the API. The screens in the panel, the cabinet and the bot come in the next
-versions.
+The process editor, deadlines and links to other modules come in later versions.
 :::
 
 ## Who does what {#roles}
@@ -32,12 +30,30 @@ work its requests) and a switch saying whether residents may file in it. Every c
 now. An **urgency level** has a name and a colour. A category or an urgency level is archived, never deleted, so old
 requests keep their names. A community has at most 50 categories and 10 urgency levels.
 
+### Who hands out new requests {#distribution}
+
+Each category says how its new requests reach someone:
+
+| Setting | What happens |
+| --- | --- |
+| **The dispatcher assigns** (default) | the dispatchers hear of a new request and accept it with an assignee |
+| **The team takes it** | everyone on the category's team gets the new request in the bot with **Take it**; whoever presses first becomes its assignee and it is accepted. The others see who took it, in the bot and on its page |
+| **Both** | the dispatchers and the team hear; a worker may take it, or the dispatcher assigns it |
+
+The team is made of roles: create a role such as *Plumbers* with **Work on requests**, give it to the two plumbers,
+and choose it as the team of *Plumbing*. Only holders of a team role can take a request; a dispatcher may still
+reassign a taken one. A category may also post its new requests to a **label**, for example the team's group chat;
+the label only delivers the message and grants no rights.
+
 ## Filing a request {#filing}
 
 A request has a category, a short title, a text with up to 10 files (photos or PDF), and a **place**: one premise,
 an entrance, a house or the whole community. A resident files only about their own premises or the shared places
 they live by, with the category's default urgency, and at most 10 requests a day. Staff with **File requests for
 others** may choose any place and urgency, and file for a resident or for a caller (a name and a phone).
+
+In the bot, `/request` sends a one-time link to the form. Every message the bot sends a resident about an open
+request has **Reply**: the next message they send is added as a public comment.
 
 ## The process {#process}
 
@@ -50,6 +66,25 @@ request. Accepting asks for an assignee; closing and rejecting ask for a public 
 receives in the bot. A dispatcher may also move a request to any step, back or forward, with a comment: a request
 is a long task that goes back and forth. The process is stored as a graph (nodes and edges with positions), the
 format the visual editor will use.
+
+## In the panel {#in-the-panel}
+
+**Community affairs → Requests** is the board. The **Requests** tab lists them newest first, with search by number
+or words, open, closed or all, a category, an urgency level and **Assigned to me**; the second view shows the open
+requests in columns, one per step. The menu item counts the new requests for a dispatcher and their own open ones
+for a worker. **New request** (with **File requests for others**) files a request for someone who called or came
+in: the category, the urgency, the place (a premise by its number, an entrance, a house or the community), who it
+is from, the title, the details and files. Once a premise is chosen, **Who is calling** lists its registered
+residents: picking one files the request for them (they get its news in the bot) and fills in their name and phone,
+which stay editable for a relative or another number; the request keeps a name or phone only where it differs from
+the person's profile. **Someone else** is a caller who is not registered. Without the right to see contacts the
+resident's phone shows masked and is not filled in. The **Setup** tab (with **Set up requests**) holds the categories with their
+teams and the urgency levels.
+
+A request's page shows its title, category, number, step, urgency, assignees, place and who filed it, then the
+moves the person may take now (**Accept**, **Mark done**, **Close**, **Reject**…), and for a dispatcher
+**Assignees** and **Move**. Below, the two parts side by side: what the resident reads, and the closed part. The
+comment box sends to the team by default; tick **The resident reads it** to make it public.
 
 ## Public and closed parts {#parts}
 
@@ -65,7 +100,8 @@ A closed comment can be made public later by its author or a dispatcher; it can'
 
 ## Notifications {#notifications}
 
-The bot tells dispatchers about every new request, an assignee about their assignment, the team about a resident's
+The bot tells the dispatchers or the category's team (as [the category says](#distribution)) about every new
+request, an assignee about their assignment, the team about a resident's
 comment, and the author, the resident it was filed for and the followers about public comments and changes of
 step. Each message links to the request.
 

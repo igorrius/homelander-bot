@@ -30,6 +30,12 @@ type RequestService struct {
 	Events func(ctx context.Context, topic string, payload map[string]any)
 	// FileAdded is told when a file is stored, so the document backup runs soon; nil: nothing.
 	FileAdded func()
+	// LoginLink mints a one-time login link to a cabinet path for /request; nil answers without one.
+	LoginLink func(ctx context.Context, userID int64, next string) (string, error)
+	// Messengers answer the bot at once (a login link never waits in the outbox).
+	Messengers Messengers
+
+	dialogs dialogs
 }
 
 // Def is the requests module's registry entry: off by default.
@@ -116,10 +122,28 @@ func (s *RequestService) SaveCategory(ctx context.Context, c RequestCategory, a 
 	if _, ok := processByKey(c.Process); !ok {
 		v.add("process", "invalid")
 	}
+	if c.Distribution == "" { // not given: a change keeps the category's own, a new one starts with the dispatcher
+		c.Distribution = RequestDistDispatcher
+		if c.ID != 0 {
+			if old, err := s.R.Requests.Category(ctx, c.ID); err == nil {
+				c.Distribution = old.Distribution
+			}
+		}
+	}
+	if !slices.Contains([]string{RequestDistDispatcher, RequestDistTeam, RequestDistBoth}, c.Distribution) {
+		v.add("distribution", "invalid")
+	} else if c.TeamTakes() && len(c.TeamRoleIDs) == 0 {
+		v.add("teamRoleIds", "required") // a team that takes its requests must exist
+	}
 	if err := v.err(); err != nil {
 		return c, err
 	}
 	err := s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		if c.NotifyLabelID != nil {
+			if _, err := s.R.Labels.Get(ctx, *c.NotifyLabelID); err != nil {
+				return &ValidationError{Fields: map[string]string{"notifyLabelId": "invalid"}}
+			}
+		}
 		if c.DefaultUrgencyID != nil {
 			if u, err := s.R.Requests.Urgency(ctx, *c.DefaultUrgencyID); err != nil || u.Archived {
 				return &ValidationError{Fields: map[string]string{"defaultUrgencyId": "invalid"}}
@@ -152,7 +176,7 @@ func (s *RequestService) SaveCategory(ctx context.Context, c RequestCategory, a 
 			return err
 		}
 		return s.audit(ctx, a, ActRequestCategorySaved, 0, map[string]any{"category": c.ID, "name": c.Name, "archived": c.Archived,
-			"team": c.TeamRoleIDs})
+			"team": c.TeamRoleIDs, "distribution": c.Distribution, "notifyLabel": c.NotifyLabelID})
 	})
 	return c, err
 }
@@ -445,6 +469,14 @@ func (s *RequestService) File(ctx context.Context, u User, in NewRequest, a Acto
 				return &ValidationError{Fields: map[string]string{"onBehalfUserId": "invalid"}}
 			}
 			r.OnBehalfUserID = &o.ID
+			// The caller is that resident: their name and phone stay in their profile only (one source of truth);
+			// the request keeps a caller's name or phone only where it differs (a relative calling, another number).
+			if r.CallerName == strings.TrimSpace(o.FirstName+" "+o.LastName) {
+				r.CallerName = ""
+			}
+			if r.CallerPhone == o.Phone {
+				r.CallerPhone = ""
+			}
 		}
 		if !staff {
 			n, err := s.R.Requests.CountFiledSince(ctx, u.ID, s.Now().Add(-24*time.Hour))
@@ -570,6 +602,8 @@ type RequestView struct {
 	Place    RequestPlace
 	// Names of the people in it, by user id (the author, the person filed for, the assignees, the entries' authors).
 	Names map[int64]string
+	// OnBehalfPhone is the phone of the person filed for, for the team (masked without people.contacts).
+	OnBehalfPhone string
 	// Team: the viewer sees the closed part, the caller and the assignees.
 	Team       bool
 	Own        bool
@@ -581,7 +615,9 @@ type RequestView struct {
 	CanAssign  bool
 	CanComment bool
 	CanFollow  bool
-	Process    Process
+	// CanTake: the viewer may take it themselves (their team takes the category's requests and it is still new).
+	CanTake bool
+	Process Process
 }
 
 // Get returns a request as the person sees it.
@@ -635,8 +671,15 @@ func (s *RequestService) view(ctx context.Context, v requestViewer, r Request) (
 		if !v.author(r) {
 			out.AuthorUserID, out.OnBehalfUserID = nil, nil
 		}
-	} else if !v.user.Can(PermPeopleContacts) {
-		out.CallerPhone = MaskPhone(out.CallerPhone)
+	} else {
+		if !v.user.Can(PermPeopleContacts) {
+			out.CallerPhone = MaskPhone(out.CallerPhone)
+		}
+		if out.OnBehalfUserID != nil {
+			if o, err := s.R.Users.Get(ctx, *out.OnBehalfUserID); err == nil {
+				out.OnBehalfPhone, _ = ContactsFor(v.user, o.Phone, "")
+			}
+		}
 	}
 	ids := slices.Clone(out.Assignees)
 	for _, p := range []*int64{out.AuthorUserID, out.OnBehalfUserID} {
@@ -670,6 +713,7 @@ func (s *RequestService) view(ctx context.Context, v requestViewer, r Request) (
 		}
 	}
 	out.CanMove, out.CanAssign = v.dispatch, v.dispatch && !proc.Final(r.State)
+	out.CanTake = s.mayTakeOn(v.user, out.Category, r)
 	out.CanComment = out.Team || out.Own
 	out.CanFollow = !out.Own && !out.Team && v.neighbour(r)
 	return out, nil
@@ -819,5 +863,135 @@ func (s *RequestService) mayWork(u User, cat RequestCategory) bool {
 	if u.Can(PermRequestsDispatch) {
 		return true
 	}
+	return onTeam(u, cat)
+}
+
+// onTeam: u holds one of the category's team roles (a dispatcher works every category without being on its team).
+func onTeam(u User, cat RequestCategory) bool {
 	return slices.ContainsFunc(u.Roles, func(r RoleRef) bool { return slices.Contains(cat.TeamRoleIDs, r.ID) })
+}
+
+// Places lists where u may file as a resident: their premises, then their entrances and houses, then the
+// community when they live here (the cabinet form's choice).
+func (s *RequestService) Places(ctx context.Context, u User) ([]RequestPlace, error) {
+	v, err := s.viewer(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	out := []RequestPlace{}
+	add := func(r Request) error {
+		p, err := s.placeOf(ctx, r)
+		if err == nil {
+			out = append(out, p)
+		}
+		return err
+	}
+	for _, id := range v.premises {
+		if err := add(Request{Scope: RequestScopePremise, PremiseID: &id}); err != nil {
+			return nil, err
+		}
+	}
+	for _, id := range v.entrance {
+		if err := add(Request{Scope: RequestScopeEntrance, EntranceID: &id}); err != nil {
+			return nil, err
+		}
+	}
+	for _, id := range v.houses {
+		if err := add(Request{Scope: RequestScopeHouse, HouseID: &id}); err != nil {
+			return nil, err
+		}
+	}
+	if len(v.premises) > 0 {
+		out = append(out, RequestPlace{Scope: RequestScopeCommunity})
+	}
+	return out, nil
+}
+
+// AllPlaces lists every house and entrance (staff filing for anyone; premises are searched by number).
+func (s *RequestService) AllPlaces(ctx context.Context) ([]RequestPlace, error) {
+	hs, err := s.R.Houses.List(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	es, err := s.R.Entrances.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := map[int64]string{}
+	out := []RequestPlace{}
+	for _, h := range hs {
+		names[h.ID] = h.Name
+		out = append(out, RequestPlace{Scope: RequestScopeHouse, HouseID: h.ID, HouseName: h.Name})
+	}
+	for _, e := range es {
+		if n, ok := names[e.HouseID]; ok {
+			out = append(out, RequestPlace{Scope: RequestScopeEntrance, HouseID: e.HouseID, HouseName: n, EntranceID: e.ID,
+				EntranceNumber: e.Number, EntranceName: e.Name})
+		}
+	}
+	return append(out, RequestPlace{Scope: RequestScopeCommunity}), nil
+}
+
+// WaitingCount is the panel's badge: for a dispatcher the requests still at the process's start (nobody took them),
+// for a worker the open requests assigned to them; 0 while the module is off or for anyone else.
+func (s *RequestService) WaitingCount(ctx context.Context, u User) (int, error) {
+	if on, err := s.Modules.Enabled(ctx, RequestsCode); err != nil || !on {
+		return 0, err
+	}
+	open := true
+	q := RequestQuery{Open: &open, Limit: 1}
+	switch {
+	case u.Can(PermRequestsDispatch):
+		q.State = BasicProcess.Start()
+	case u.Can(PermRequestsWork):
+		q.AssigneeID = u.ID
+	default:
+		return 0, nil
+	}
+	_, total, err := s.R.Requests.List(ctx, q)
+	return total, err
+}
+
+// RequestPerson is a resident of a premise as the person filing a request for them sees them: the phone is masked
+// without people.contacts.
+type RequestPerson struct {
+	ID     int64
+	Name   string
+	Phone  string
+	Status ResidencyStatus
+}
+
+// PremisePeople lists the active residents of a premise, for the dispatcher's intake: picking one files the request
+// for them (OnBehalfUserID) and fills the caller's name and phone. The caller holds requests.file_for.
+func (s *RequestService) PremisePeople(ctx context.Context, u User, premiseID int64) ([]RequestPerson, error) {
+	if err := s.Modules.Require(ctx, RequestsCode); err != nil {
+		return nil, err
+	}
+	if !u.Can(PermRequestsFileFor) {
+		return nil, ErrForbidden
+	}
+	if _, err := s.R.Premises.Get(ctx, premiseID); err != nil {
+		return nil, err
+	}
+	rs, err := s.R.Premises.Residents(ctx, premiseID)
+	if err != nil {
+		return nil, err
+	}
+	statuses := map[int64]ResidencyStatus{}
+	out := []RequestPerson{}
+	for _, r := range rs {
+		if r.User.Status != StatusActive {
+			continue
+		}
+		st, ok := statuses[r.Residency.StatusID]
+		if !ok {
+			if st, err = s.R.Statuses.Get(ctx, r.Residency.StatusID); err != nil {
+				return nil, err
+			}
+			statuses[st.ID] = st
+		}
+		phone, _ := ContactsFor(u, r.User.Phone, "")
+		out = append(out, RequestPerson{ID: r.User.ID, Name: DisplayName(u, r.User), Phone: phone, Status: st})
+	}
+	return out, nil
 }

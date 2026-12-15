@@ -3,6 +3,7 @@ package domain_test
 import (
 	"errors"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/igorrius/homelander-bot/internal/docstore"
@@ -417,5 +418,33 @@ func TestRequestEraseAuthor(t *testing.T) {
 		if e.AuthorUserID != nil && *e.AuthorUserID == r.a.ID && (e.Text != "" || e.ErasedAt == nil) {
 			t.Fatalf("erased author's entry = %+v", e)
 		}
+	}
+}
+
+func TestRequestIntakeForResident(t *testing.T) {
+	r := newReqEnv(t)
+	flat := r.apt(r.house, 1)
+	// The dispatcher sees the flat's residents; without people.contacts their phones are masked.
+	ps, err := r.svc.PremisePeople(ctx, r.dispatcher, flat)
+	if err != nil || len(ps) != 1 || ps[0].ID != r.a.ID || ps[0].Phone == r.a.Phone || ps[0].Status.ID == 0 {
+		t.Fatalf("people = %+v, %v", ps, err)
+	}
+	if _, err := r.svc.PremisePeople(ctx, r.a, flat); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("a resident listed a flat's people: %v", err)
+	}
+	// Filed for that resident with their own name and phone: the request keeps no copy of them.
+	d := r.file(r.dispatcher, domain.NewRequest{Scope: domain.RequestScopePremise, PremiseID: flat, OnBehalfUserID: r.a.ID,
+		CallerName: strings.TrimSpace(r.a.FirstName + " " + r.a.LastName), CallerPhone: r.a.Phone})
+	if d.OnBehalfUserID == nil || *d.OnBehalfUserID != r.a.ID || d.CallerName != "" || d.CallerPhone != "" {
+		t.Fatalf("request = %+v", d)
+	}
+	if v := r.view(r.dispatcher, d.ID); v.OnBehalfPhone == "" || v.OnBehalfPhone == r.a.Phone {
+		t.Fatalf("the dispatcher sees the resident's phone as %q", v.OnBehalfPhone)
+	}
+	// A relative calling from another number: the number they called from is kept.
+	d = r.file(r.dispatcher, domain.NewRequest{Scope: domain.RequestScopePremise, PremiseID: flat, OnBehalfUserID: r.a.ID,
+		CallerPhone: "050 999 88 77"})
+	if d.CallerPhone != "+380509998877" {
+		t.Fatalf("caller phone = %q", d.CallerPhone)
 	}
 }

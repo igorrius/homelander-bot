@@ -26,6 +26,7 @@ func registerRequestsCabinet(h handlerCtx) {
 	m.Handle("GET /api/v1/me/requests/{id}", RequireUser(http.HandlerFunc(h.getRequest)))
 	m.Handle("POST /api/v1/me/requests/{id}/comments", RequireUser(http.HandlerFunc(h.commentRequest)))
 	m.Handle("POST /api/v1/me/requests/{id}/transitions", RequireUser(http.HandlerFunc(h.transitionRequest)))
+	m.Handle("POST /api/v1/me/requests/{id}/take", RequireUser(http.HandlerFunc(h.takeRequest)))
 	m.Handle("PUT /api/v1/me/requests/{id}/follow", RequireUser(http.HandlerFunc(h.followRequest)))
 	m.Handle("DELETE /api/v1/me/requests/{id}/follow", RequireUser(http.HandlerFunc(h.followRequest)))
 	m.Handle("GET /api/v1/me/requests/{id}/files/{name}", RequireUser(http.HandlerFunc(h.requestFile)))
@@ -42,6 +43,7 @@ func registerRequestsAdmin(h handlerCtx, routes map[string]adminRoute) {
 	routes["PUT /api/v1/admin/requests/{id}/assignees"] = adminRoute{domain.PermRequestsDispatch, h.assignRequest}
 	routes["POST /api/v1/admin/requests/{id}/entries/{entry}/publish"] = adminRoute{domain.PermRequestsWork, h.publishRequestEntry}
 	routes["GET /api/v1/admin/requests/assignable"] = adminRoute{domain.PermRequestsDispatch, h.assignableRequest}
+	routes["GET /api/v1/admin/requests/premise-people"] = adminRoute{domain.PermRequestsFileFor, h.requestPremisePeople}
 	routes["GET /api/v1/admin/request-setup"] = adminRoute{domain.PermRequestsManage, h.requestSetup}
 	routes["POST /api/v1/admin/request-setup/categories"] = adminRoute{domain.PermRequestsManage, h.saveRequestCategory}
 	routes["PUT /api/v1/admin/request-setup/categories/{id}"] = adminRoute{domain.PermRequestsManage, h.saveRequestCategory}
@@ -59,6 +61,8 @@ type requestCategoryDTO struct {
 	ResidentsMayFile bool    `json:"residentsMayFile"`
 	Process          string  `json:"process"`
 	TeamRoleIDs      []int64 `json:"teamRoleIds"`
+	Distribution     string  `json:"distribution"`
+	NotifyLabelID    *int64  `json:"notifyLabelId"`
 	Archived         bool    `json:"archived"`
 }
 
@@ -67,7 +71,8 @@ func toRequestCategory(c domain.RequestCategory) requestCategoryDTO {
 		c.TeamRoleIDs = []int64{}
 	}
 	return requestCategoryDTO{ID: c.ID, Name: c.Name, Icon: c.Icon, DefaultUrgencyID: c.DefaultUrgencyID,
-		ResidentsMayFile: c.ResidentsMayFile, Process: c.Process, TeamRoleIDs: c.TeamRoleIDs, Archived: c.Archived}
+		ResidentsMayFile: c.ResidentsMayFile, Process: c.Process, TeamRoleIDs: c.TeamRoleIDs, Distribution: c.Distribution,
+		NotifyLabelID: c.NotifyLabelID, Archived: c.Archived}
 }
 
 type requestUrgencyDTO struct {
@@ -190,14 +195,18 @@ type requestViewDTO struct {
 	CanAssign  bool               `json:"canAssign"`
 	CanComment bool               `json:"canComment"`
 	CanFollow  bool               `json:"canFollow"`
+	CanTake    bool               `json:"canTake"`
 	Process    domain.Process     `json:"processGraph"`
+	// OnBehalfPhone: the phone of the person filed for, team only (masked without people.contacts).
+	OnBehalfPhone string `json:"onBehalfPhone,omitempty"`
 }
 
 func toRequestView(v domain.RequestView) requestViewDTO {
 	out := requestViewDTO{requestItemDTO: toRequestItem(v.Request, v.Place, v.Team, v.Own),
 		Category: toRequestCategory(v.Category), Urgency: toRequestUrgency(v.Urgency), Names: map[string]string{},
 		Following: v.Following, Followers: v.Followers, Entries: []requestEntryDTO{}, Edges: []requestEdgeDTO{},
-		CanMove: v.CanMove, CanAssign: v.CanAssign, CanComment: v.CanComment, CanFollow: v.CanFollow, Process: v.Process}
+		CanMove: v.CanMove, CanAssign: v.CanAssign, CanComment: v.CanComment, CanFollow: v.CanFollow, CanTake: v.CanTake, Process: v.Process,
+		OnBehalfPhone: v.OnBehalfPhone}
 	if !v.Team {
 		out.Category.TeamRoleIDs = []int64{}
 	}
@@ -299,8 +308,26 @@ func (h handlerCtx) requestCatalog(w http.ResponseWriter, r *http.Request) {
 	for _, x := range urgs {
 		ou = append(ou, toRequestUrgency(x))
 	}
+	places, err := h.api.Requests.Places(r.Context(), u)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if u.Can(domain.PermRequestsFileFor) {
+		// Staff file anywhere: every house and entrance on top of their own places; premises are searched.
+		all, err := h.api.Requests.AllPlaces(r.Context())
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		places = all
+	}
+	op := make([]requestPlaceDTO, 0, len(places))
+	for _, p := range places {
+		op = append(op, toRequestPlace(p))
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "process": domain.BasicProcess,
-		"staff": staff})
+		"staff": staff, "fileFor": u.Can(domain.PermRequestsFileFor), "places": op})
 }
 
 func (h handlerCtx) getRequest(w http.ResponseWriter, r *http.Request) {
@@ -456,6 +483,21 @@ func (h handlerCtx) transitionRequest(w http.ResponseWriter, r *http.Request) {
 	h.getRequest(w, r)
 }
 
+// takeRequest: a member of the category's team takes a new request themselves; 409 when someone was first.
+func (h handlerCtx) takeRequest(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Requests.Take(r.Context(), u, id, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.getRequest(w, r)
+}
+
 func (h handlerCtx) followRequest(w http.ResponseWriter, r *http.Request) {
 	u, _ := CurrentUser(r)
 	id, err := pathID(r, "id")
@@ -553,6 +595,28 @@ func (h handlerCtx) assignableRequest(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, out)
 }
 
+// requestPremisePeople lists a premise's active residents for the intake form: picking one files for them and fills
+// the caller's name and phone.
+func (h handlerCtx) requestPremisePeople(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := strconv.ParseInt(r.URL.Query().Get("premiseId"), 10, 64)
+	if err != nil || id <= 0 {
+		h.fail(w, &domain.ValidationError{Fields: map[string]string{"premiseId": "invalid"}})
+		return
+	}
+	ps, err := h.api.Requests.PremisePeople(r.Context(), u, id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	loc := h.userLocale(r)
+	out := make([]map[string]any, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, map[string]any{"id": p.ID, "name": p.Name, "phone": p.Phone, "status": statusName(p.Status, loc)})
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
 // ---- setup ----
 
 func (h handlerCtx) requestSetup(w http.ResponseWriter, r *http.Request) {
@@ -597,7 +661,7 @@ func (h handlerCtx) saveRequestCategory(w http.ResponseWriter, r *http.Request) 
 	}
 	c, err := h.api.Requests.SaveCategory(r.Context(), domain.RequestCategory{ID: id, Name: in.Name, Icon: in.Icon,
 		DefaultUrgencyID: in.DefaultUrgencyID, ResidentsMayFile: in.ResidentsMayFile, Process: in.Process,
-		TeamRoleIDs: in.TeamRoleIDs, Archived: in.Archived}, h.actor(r))
+		TeamRoleIDs: in.TeamRoleIDs, Distribution: in.Distribution, NotifyLabelID: in.NotifyLabelID, Archived: in.Archived}, h.actor(r))
 	if err != nil {
 		h.fail(w, err)
 		return
