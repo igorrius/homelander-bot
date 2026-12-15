@@ -324,3 +324,39 @@ export function on_event() {
 		t.Fatalf("the engine's directory holds %v (%v)", entries, err)
 	}
 }
+
+// Every event, host call and result passes strings through the WASM heap;
+// none of them may stay there. Before the fix each call leaked its JSON and
+// K7's telemetry module grew by a page every few minutes.
+func TestCallsDoNotGrowMemory(t *testing.T) {
+	e := newEngine(t)
+	big := strings.Repeat("Ввід 1 power/1 ", 2000) // ~32 KiB, ASCII and Cyrillic
+	host := func(_ context.Context, name string, args json.RawMessage) (json.RawMessage, error) {
+		b, _ := json.Marshal(map[string]string{"name": name, "text": big})
+		return b, nil
+	}
+	i, err := e.Load(context.Background(), `
+export function on_event(e) {
+  const r = homelander.data.get("x");
+  homelander.log("info", e.text.slice(0, 10), {n: r.text.length});
+  return {echo: e.text, got: r.text};
+}`, host, nil, Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(i.Close)
+	arg, _ := json.Marshal(map[string]string{"text": big})
+	call := func(n int) {
+		for range n {
+			if _, err := i.Call(context.Background(), "on_event", arg); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	call(20) // the heap settles
+	before := i.MemoryBytes()
+	call(200) // a leak of the strings alone would be over 25 MiB
+	if grown := i.MemoryBytes() - before; grown > 1<<20 {
+		t.Fatalf("memory grew by %d bytes over 200 calls (from %d)", grown, before)
+	}
+}
