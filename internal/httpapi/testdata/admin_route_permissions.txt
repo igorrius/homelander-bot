@@ -122,6 +122,10 @@ GET /api/v1/admin/reports/project/{id}/post → projects.manage
 GET /api/v1/admin/reports/questionnaire/{id}/post → questionnaires.manage
 GET /api/v1/admin/reports/register/{format} → property.manage
 GET /api/v1/admin/reports/register/{id}/post → property.manage
+GET /api/v1/admin/request-setup → requests.manage
+GET /api/v1/admin/requests → requests.work
+GET /api/v1/admin/requests/assignable → requests.dispatch
+GET /api/v1/admin/requests/stats → requests.work
 GET /api/v1/admin/resident-list → applications.review
 GET /api/v1/admin/roles → staff
 GET /api/v1/admin/roles/{id}/holders → people.view
@@ -262,6 +266,11 @@ POST /api/v1/admin/reports/poll/{id}/post → polls.results.view
 POST /api/v1/admin/reports/project/{id}/post → projects.manage
 POST /api/v1/admin/reports/questionnaire/{id}/post → questionnaires.manage
 POST /api/v1/admin/reports/register/{id}/post → property.manage
+POST /api/v1/admin/request-setup/categories → requests.manage
+POST /api/v1/admin/request-setup/urgencies → requests.manage
+POST /api/v1/admin/requests → requests.file_for
+POST /api/v1/admin/requests/{id}/entries/{entry}/publish → requests.work
+POST /api/v1/admin/requests/{id}/move → requests.dispatch
 POST /api/v1/admin/resident-list/delete → applications.review
 POST /api/v1/admin/resident-list/import → applications.review
 POST /api/v1/admin/roles → roles.manage
@@ -305,6 +314,9 @@ PUT /api/v1/admin/projects/settings → projects.manage
 PUT /api/v1/admin/projects/{id}/team → projects.manage
 PUT /api/v1/admin/property/documents/{id}/links → property.manage
 PUT /api/v1/admin/property/ownerships/{id}/fields → property.manage
+PUT /api/v1/admin/request-setup/categories/{id} → requests.manage
+PUT /api/v1/admin/request-setup/urgencies/{id} → requests.manage
+PUT /api/v1/admin/requests/{id}/assignees → requests.dispatch
 PUT /api/v1/admin/service-accounts/{id} → integrations.manage
 PUT /api/v1/admin/settings/notifications → notifications.manage
 PUT /api/v1/admin/simple-pages/settings → pages.manage

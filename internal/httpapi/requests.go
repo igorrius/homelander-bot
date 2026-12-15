@@ -299,8 +299,26 @@ func (h handlerCtx) requestCatalog(w http.ResponseWriter, r *http.Request) {
 	for _, x := range urgs {
 		ou = append(ou, toRequestUrgency(x))
 	}
+	places, err := h.api.Requests.Places(r.Context(), u)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if u.Can(domain.PermRequestsFileFor) {
+		// Staff file anywhere: every house and entrance on top of their own places; premises are searched.
+		all, err := h.api.Requests.AllPlaces(r.Context())
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		places = all
+	}
+	op := make([]requestPlaceDTO, 0, len(places))
+	for _, p := range places {
+		op = append(op, toRequestPlace(p))
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "process": domain.BasicProcess,
-		"staff": staff})
+		"staff": staff, "fileFor": u.Can(domain.PermRequestsFileFor), "places": op})
 }
 
 func (h handlerCtx) getRequest(w http.ResponseWriter, r *http.Request) {

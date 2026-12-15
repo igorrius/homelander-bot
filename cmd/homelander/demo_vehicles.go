@@ -10,9 +10,10 @@ var demoVehicleTexts = map[string][3]string{
 
 // vehicles turns the Vehicles module on, gives the resident two cars and a neighbour one, and has that neighbour call
 // the owner of the resident's first car, so the cabinet shows the cars and an incoming call waiting for an answer.
-func (s *seeder) vehicles(cookie string, resident demoCookie, people []demoPerson) {
+// It returns the neighbour's session (a demo person signs in once: the offline bot keeps every code it sent).
+func (s *seeder) vehicles(cookie string, resident demoCookie, people []demoPerson) demoCookie {
 	if s.err != nil {
-		return
+		return demoCookie{}
 	}
 	names := demoVehicleTexts[s.t.lang]
 	s.call("PUT", "/api/v1/admin/modules/vehicles", cookie, map[string]any{"enabled": true}, nil)
@@ -24,7 +25,7 @@ func (s *seeder) vehicles(cookie string, resident demoCookie, people []demoPerso
 	neighbour := people[1]
 	nc := s.login(neighbour.phone, neighbour.tg)
 	if s.err != nil {
-		return
+		return demoCookie{}
 	}
 	ncookie := nc.Name + "=" + nc.Value
 	s.agree(ncookie, "vehicles.registry")
@@ -33,4 +34,5 @@ func (s *seeder) vehicles(cookie string, resident demoCookie, people []demoPerso
 	if s.err != nil {
 		s.err = fmt.Errorf("vehicles: %w", s.err)
 	}
+	return nc
 }

@@ -50,6 +50,7 @@ func routeEnv(t *testing.T) *apiEnv {
 		t.Fatal(err)
 	}
 	e.api.Privacy = p
+	e.api.Requests = &domain.RequestService{R: e.r, Now: clock, Modules: e.api.Modules, Region: "UA"}
 	e.api.Dashboard = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	e.rebuild()
 	if fixture := e.mkResident("+380500000001", e.apt(e.house, 1)); fixture.ID != 1 {

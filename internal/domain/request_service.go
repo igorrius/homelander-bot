@@ -821,3 +821,84 @@ func (s *RequestService) mayWork(u User, cat RequestCategory) bool {
 	}
 	return slices.ContainsFunc(u.Roles, func(r RoleRef) bool { return slices.Contains(cat.TeamRoleIDs, r.ID) })
 }
+
+// Places lists where u may file as a resident: their premises, then their entrances and houses, then the
+// community when they live here (the cabinet form's choice).
+func (s *RequestService) Places(ctx context.Context, u User) ([]RequestPlace, error) {
+	v, err := s.viewer(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	out := []RequestPlace{}
+	add := func(r Request) error {
+		p, err := s.placeOf(ctx, r)
+		if err == nil {
+			out = append(out, p)
+		}
+		return err
+	}
+	for _, id := range v.premises {
+		if err := add(Request{Scope: RequestScopePremise, PremiseID: &id}); err != nil {
+			return nil, err
+		}
+	}
+	for _, id := range v.entrance {
+		if err := add(Request{Scope: RequestScopeEntrance, EntranceID: &id}); err != nil {
+			return nil, err
+		}
+	}
+	for _, id := range v.houses {
+		if err := add(Request{Scope: RequestScopeHouse, HouseID: &id}); err != nil {
+			return nil, err
+		}
+	}
+	if len(v.premises) > 0 {
+		out = append(out, RequestPlace{Scope: RequestScopeCommunity})
+	}
+	return out, nil
+}
+
+// AllPlaces lists every house and entrance (staff filing for anyone; premises are searched by number).
+func (s *RequestService) AllPlaces(ctx context.Context) ([]RequestPlace, error) {
+	hs, err := s.R.Houses.List(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	es, err := s.R.Entrances.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := map[int64]string{}
+	out := []RequestPlace{}
+	for _, h := range hs {
+		names[h.ID] = h.Name
+		out = append(out, RequestPlace{Scope: RequestScopeHouse, HouseID: h.ID, HouseName: h.Name})
+	}
+	for _, e := range es {
+		if n, ok := names[e.HouseID]; ok {
+			out = append(out, RequestPlace{Scope: RequestScopeEntrance, HouseID: e.HouseID, HouseName: n, EntranceID: e.ID,
+				EntranceNumber: e.Number, EntranceName: e.Name})
+		}
+	}
+	return append(out, RequestPlace{Scope: RequestScopeCommunity}), nil
+}
+
+// WaitingCount is the panel's badge: for a dispatcher the requests still at the process's start (nobody took them),
+// for a worker the open requests assigned to them; 0 while the module is off or for anyone else.
+func (s *RequestService) WaitingCount(ctx context.Context, u User) (int, error) {
+	if on, err := s.Modules.Enabled(ctx, RequestsCode); err != nil || !on {
+		return 0, err
+	}
+	open := true
+	q := RequestQuery{Open: &open, Limit: 1}
+	switch {
+	case u.Can(PermRequestsDispatch):
+		q.State = BasicProcess.Start()
+	case u.Can(PermRequestsWork):
+		q.AssigneeID = u.ID
+	default:
+		return 0, nil
+	}
+	_, total, err := s.R.Requests.List(ctx, q)
+	return total, err
+}
