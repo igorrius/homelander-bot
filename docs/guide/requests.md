@@ -6,9 +6,8 @@ process until it is closed, and the resident hears about every step that concern
 it on in **Modules and integrations → Modules**.
 
 ::: info Being built
-This version brings the module's core: permissions, categories and urgency levels, the basic process, files, the
-closed team part, notifications and the API. The screens in the panel, the cabinet and the bot come in the next
-versions.
+The bot's own form (`/request`) and the process editor come in later versions; for now a resident files in the
+cabinet, and the bot sends them every step.
 :::
 
 ## Who does what {#roles}
@@ -50,6 +49,21 @@ request. Accepting asks for an assignee; closing and rejecting ask for a public 
 receives in the bot. A dispatcher may also move a request to any step, back or forward, with a comment: a request
 is a long task that goes back and forth. The process is stored as a graph (nodes and edges with positions), the
 format the visual editor will use.
+
+## In the panel {#in-the-panel}
+
+**Community affairs → Requests** is the board. The **Requests** tab lists them newest first, with search by number
+or words, open, closed or all, a category, an urgency level and **Assigned to me**; the second view shows the open
+requests in columns, one per step. The menu item counts the new requests for a dispatcher and their own open ones
+for a worker. **Take a call** (with **File requests for others**) files a request for a caller: the category, the
+urgency, the place (a premise by its number, an entrance, a house or the community), the caller's name and phone,
+the title, the details and files. The **Setup** tab (with **Set up requests**) holds the categories with their
+teams and the urgency levels.
+
+A request's page shows its title, category, number, step, urgency, assignees, place and who filed it, then the
+moves the person may take now (**Accept**, **Mark done**, **Close**, **Reject**…), and for a dispatcher
+**Assignees** and **Move**. Below, the two parts side by side: what the resident reads, and the closed part. The
+comment box sends to the team by default; tick **The resident reads it** to make it public.
 
 ## Public and closed parts {#parts}
 
