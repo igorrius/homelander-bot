@@ -186,12 +186,23 @@ export function on_event() { while (keep.length < 300) keep.push(new Array(10000
 	if b := i.MemoryBytes(); b > 16<<20 {
 		t.Fatalf("a fresh instance has %d bytes", b)
 	}
-	out, err := i.Call(context.Background(), "on_event", nil)
-	if err != nil || string(out) != "true" {
-		t.Fatalf("got %s, %v", out, err)
-	}
-	if !i.Dead() {
-		t.Fatalf("an instance that grew to %d bytes should be dropped", i.memory.Load())
+	// QuickJS-NG counts arrays against the limit (0.10 let them slip
+	// through): the module is stopped with out of memory before its heap
+	// grows far; and should it still grow past four times the limit, the
+	// instance is dropped after the call.
+	_, err := i.Call(context.Background(), "on_event", nil)
+	var js *JSError
+	switch {
+	case errors.As(err, &js) && strings.Contains(js.Message, "out of memory"):
+		if b := i.MemoryBytes(); b > 4*(4<<20) && !i.Dead() {
+			t.Fatalf("an instance that grew to %d bytes should be dropped", b)
+		}
+	case err == nil:
+		if !i.Dead() {
+			t.Fatalf("an instance that grew to %d bytes should be dropped", i.memory.Load())
+		}
+	default:
+		t.Fatalf("want out of memory or a dropped instance, got %v", err)
 	}
 }
 
