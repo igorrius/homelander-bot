@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import uk from '../locales/uk.json'
@@ -261,12 +261,55 @@ describe('RegisterPage', () => {
       expect(postEvent).toHaveBeenCalledWith('web_app_close', '{}')
     })
 
-    it('sends the person back to the chat when the link ran out', async () => {
-      mockApi({ ...publicRoutes, 'POST /register/prefill': { status: 422, body: { error: { code: 'token_invalid' } } } })
-      renderApp('/register')
-      expect(await screen.findByText(uk.register.linkExpiredTelegram)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: uk.register.backToChat })).toBeInTheDocument()
-      expect(screen.getByLabelText(uk.register.phone)).not.toHaveAttribute('readonly')
+    // Opened after the bot's link outlived its hour (K7, 2026-12-15): a number typed by hand would leave the
+    // application without the Telegram account, so the person shares it from the form instead.
+    it('asks to share the number again when the link ran out, and takes no typed number', async () => {
+      let proven = false
+      const { calls } = mockApi({
+        ...publicRoutes,
+        'POST /register/prefill': () => (proven ? { body: { phone: '+380500000011' } } : { status: 422, body: { error: { code: 'token_invalid' } } }),
+        'POST /register': { status: 202, body: { status: 'received' } },
+      })
+      const { user } = renderApp('/register')
+      const box = await screen.findByTestId('share-phone')
+      expect(screen.getByLabelText(uk.register.phone)).toHaveAttribute('readonly')
+      await user.click(within(box).getByRole('button', { name: uk.register.sharePhone }))
+      expect(postEvent).toHaveBeenCalledWith('web_app_request_phone', '{}')
+      proven = true
+      expect(await screen.findByDisplayValue('+380500000011', {}, { timeout: 4000 })).toHaveAttribute('readonly')
+      await user.type(screen.getByLabelText(uk.register.firstName), 'Olena')
+      await user.type(screen.getByLabelText(uk.register.lastName), 'Test')
+      await pickPremise(user, uk.register.apartment, '12', 'House A · кв. 12')
+      await choose(user, uk.register.status, 'Власник')
+      await user.click(screen.getByRole('checkbox', { name: uk.register.consent }))
+      await user.click(submit())
+      expect(await screen.findByText(uk.register.doneTelegram)).toBeInTheDocument()
+      expect(callsTo(calls, 'POST /register')[0]?.body).toMatchObject({ initData: 'user=%7B%22id%22%3A2001%7D&hash=ab' })
+    })
+
+    it('asks to share the number again when the link runs out while the form is filled in', async () => {
+      let fresh = false
+      const { calls } = mockApi({
+        ...publicRoutes,
+        'POST /register/prefill': { body: { phone: '+380500000011' } },
+        'POST /register': () => (fresh ? { status: 202, body: { status: 'received' } } : { status: 422, body: { error: { code: 'token_invalid' } } }),
+      })
+      const { user } = renderApp('/register')
+      await screen.findByDisplayValue('+380500000011')
+      await user.type(screen.getByLabelText(uk.register.firstName), 'Olena')
+      await user.type(screen.getByLabelText(uk.register.lastName), 'Test')
+      await pickPremise(user, uk.register.apartment, '12', 'House A · кв. 12')
+      await choose(user, uk.register.status, 'Власник')
+      await user.click(screen.getByRole('checkbox', { name: uk.register.consent }))
+      await user.click(submit())
+      const box = await screen.findByTestId('share-phone')
+      expect(screen.getByLabelText(uk.register.phone)).toHaveAttribute('readonly')
+      fresh = true
+      await user.click(within(box).getByRole('button', { name: uk.register.sharePhone }))
+      await waitFor(() => expect(screen.queryByTestId('share-phone')).not.toBeInTheDocument(), { timeout: 4000 })
+      await user.click(submit())
+      expect(await screen.findByText(uk.register.doneTelegram)).toBeInTheDocument()
+      expect(callsTo(calls, 'POST /register')[1]?.body).toMatchObject({ initData: 'user=%7B%22id%22%3A2001%7D&hash=ab' })
     })
   })
 

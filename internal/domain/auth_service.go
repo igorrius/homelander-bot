@@ -126,6 +126,11 @@ type Activation struct {
 	// AutoApproved: a pending application the resident list covers was approved by this activation (Result is
 	// Activated); the approval already told the modules and recorded the consent given with the application.
 	AutoApproved bool
+	// Reason says, for the logs only, why a NotRegistered answer was neutral (the person hears the same text
+	// whatever it is): invalid_phone, account_other_phone (this account is linked to someone with another phone),
+	// phone_other_account (the phone belongs to someone linked to another account), reapply_refused,
+	// account_status_<status> or status_<status>.
+	Reason string
 }
 
 // ActivateChannel handles a phone the messenger verified as the sender's own:
@@ -138,7 +143,7 @@ func (s *AuthService) ActivateChannel(ctx context.Context, typ, externalID, chat
 	}
 	phone, err := NormalizePhone(verifiedPhone, s.Region)
 	if err != nil {
-		return Activation{Result: NotRegistered}, nil
+		return Activation{Result: NotRegistered, Reason: "invalid_phone"}, nil
 	}
 	acct := account{typ: typ, externalID: externalID, chatID: chatID, username: username}
 	var out Activation
@@ -178,7 +183,7 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 			return out, err
 		}
 	}
-	neutral := Activation{Result: NotRegistered}
+	neutral := func(reason string) Activation { return Activation{Result: NotRegistered, Reason: reason} }
 	// 1. The account is already linked to someone.
 	held, err := s.R.Channels.GetByExternal(ctx, acct.typ, acct.externalID)
 	switch {
@@ -197,10 +202,10 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 			case StatusPendingApproval:
 				return Activation{Result: PendingApproval, User: u}, nil
 			}
-			return neutral, nil
+			return neutral("account_status_" + string(u.Status)), nil
 		}
 		if !u.FreesAccount() {
-			return neutral, nil
+			return neutral("account_other_phone"), nil
 		}
 		// Held by a rejected or erased person with another phone: the account is free.
 	case !errors.Is(err, ErrNotFound):
@@ -233,13 +238,16 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 	}
 	switch u.Status {
 	case StatusRejected, StatusDisabled:
-		if linked || !u.MayReapply() {
-			return neutral, nil
+		if linked {
+			return neutral("phone_other_account"), nil
+		}
+		if !u.MayReapply() {
+			return neutral("reapply_refused"), nil
 		}
 		return s.issueLink(ctx, acct, phone)
 	case StatusPendingApproval:
 		if linked {
-			return neutral, nil
+			return neutral("phone_other_account"), nil
 		}
 		if err := linkAccount(ctx, s.R, s.Now, u, acct); err != nil {
 			return Activation{}, err
@@ -257,7 +265,7 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 	case StatusActive:
 		// Activated by an admin without a messenger: the proven phone links it.
 		if linked {
-			return neutral, nil
+			return neutral("phone_other_account"), nil
 		}
 		if err := linkAccount(ctx, s.R, s.Now, u, acct); err != nil {
 			return Activation{}, err
@@ -265,7 +273,7 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 		return Activation{Result: Activated, User: u}, nil
 	case StatusAwaitingActivation:
 		if linked {
-			return neutral, nil
+			return neutral("phone_other_account"), nil
 		}
 		now := s.Now()
 		u.Status, u.ActivatedAt = StatusActive, &now
@@ -279,7 +287,7 @@ func (s *AuthService) activate(ctx context.Context, acct account, phone string) 
 		}
 		return Activation{Result: Activated, User: u}, linkAccount(ctx, s.R, s.Now, u, acct)
 	}
-	return neutral, nil
+	return neutral("status_" + string(u.Status)), nil
 }
 
 // issueLink hands out a one-time registration link for a proven phone; older

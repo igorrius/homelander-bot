@@ -479,3 +479,39 @@ func TestActivateLinksManuallyActivatedUser(t *testing.T) {
 		t.Errorf("second account = %s %v", res, err)
 	}
 }
+
+// TestActivateWithoutUsername: a Telegram account with no @username activates like any other (K7, 2026-12-15).
+func TestActivateWithoutUsername(t *testing.T) {
+	t.Parallel()
+	a := newAuthEnv(t)
+	u := a.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
+	got, err := a.auth.ActivateChannel(ctx, "telegram", "111", "111", "", "380500000001")
+	if err != nil || got.Result != domain.Activated || got.User.ID != u.ID {
+		t.Fatalf("activate = %+v, %v", got, err)
+	}
+	if ch, err := a.r.Channels.GetByExternal(ctx, "telegram", "111"); err != nil || ch.UserID != u.ID || ch.Username != "" {
+		t.Errorf("channel = %+v, %v", ch, err)
+	}
+}
+
+// TestActivateNeutralReasons: the person hears the same neutral text, the log says why.
+func TestActivateNeutralReasons(t *testing.T) {
+	t.Parallel()
+	a := newAuthEnv(t)
+	other := a.mkUser("+380500000002")
+	a.link(other, "111")
+	a.mkUser("+380500000001", func(u *domain.User) { u.Status = domain.StatusAwaitingActivation })
+	held := a.mkUser("+380500000003")
+	a.link(held, "333")
+	cases := []struct{ external, phone, want string }{
+		{"111", "+380500000001", "account_other_phone"},
+		{"444", "+380500000003", "phone_other_account"},
+		{"555", "12", "invalid_phone"},
+	}
+	for _, c := range cases {
+		got, err := a.auth.ActivateChannel(ctx, "telegram", c.external, c.external, "", c.phone)
+		if err != nil || got.Result != domain.NotRegistered || got.Reason != c.want {
+			t.Errorf("%s/%s = %+v, %v; want reason %s", c.external, c.phone, got, err, c.want)
+		}
+	}
+}
