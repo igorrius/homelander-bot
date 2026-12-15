@@ -18,6 +18,9 @@ type demoRequestWords struct {
 	trashTitle, trashText string
 	trashOutcome          string
 	residentReply         string
+	// Two more calls about the same lift, merged into the first as duplicates.
+	liftAgain [2]string
+	callers   [2]string
 }
 
 var demoRequestTexts = map[string]demoRequestWords{
@@ -38,6 +41,8 @@ var demoRequestTexts = map[string]demoRequestWords{
 		trashText:     "Контейнери переповнені з понеділка.",
 		trashOutcome:  "Перевізник вивіз контейнери й додав вивезення по четвергах.",
 		residentReply: "Дякую! Буду вдома з 18:00.",
+		liftAgain:     [2]string{"Не працює ліфт", "Ліфт стоїть, не можу підняти візок"},
+		callers:       [2]string{"Ігор Савчук", "Марія Литвин"},
 	},
 	"en": {
 		urgencies:  [3]string{"Emergency", "Urgent", "Normal"},
@@ -56,12 +61,14 @@ var demoRequestTexts = map[string]demoRequestWords{
 		trashText:     "The bins have been overflowing since Monday.",
 		trashOutcome:  "The carrier emptied the bins and added a Thursday collection.",
 		residentReply: "Thank you! I'm home from 6 pm.",
+		liftAgain:     [2]string{"Lift not working", "Lift is stuck, I can't get the pram up"},
+		callers:       [2]string{"Ihor Savchuk", "Maria Lytvyn"},
 	},
 }
 
 // requests turns the Requests module on with categories, urgency levels and a repair team, and fills the board: the
 // resident's leak (accepted, with a closed team note and a public answer), a dark landing, a dispatcher's call about a
-// lift, and a closed request about the bins.
+// lift (with two duplicates merged into it), and a closed request about the bins.
 func (s *seeder) requests(cookie string, resident, worker demoCookie, houses []int64, people []demoPerson) {
 	if s.err != nil {
 		return
@@ -131,8 +138,8 @@ func (s *seeder) requests(cookie string, resident, worker demoCookie, houses []i
 			house = p.HouseID
 		}
 	}
-	type filed struct{ ID int64 }
-	var leak, trash filed
+	type filed struct{ ID, Number int64 }
+	var leak, trash, lift filed
 	s.call("POST", "/api/v1/me/requests", rc, map[string]any{"categoryId": cat[0], "title": w.leakTitle, "text": w.leakText,
 		"scope": "premise", "premiseId": flat}, &leak)
 	lightPlace := map[string]any{"scope": "house", "houseId": house}
@@ -144,7 +151,14 @@ func (s *seeder) requests(cookie string, resident, worker demoCookie, houses []i
 
 	// The dispatcher takes a call about a lift and files a request about the bins.
 	s.call("POST", "/api/v1/admin/requests", cookie, map[string]any{"categoryId": cat[1], "urgencyId": urg[0], "title": w.liftTitle,
-		"text": w.liftText, "scope": "house", "houseId": houses[1], "callerName": w.caller, "callerPhone": "+380671234567"}, nil)
+		"text": w.liftText, "scope": "house", "houseId": houses[1], "callerName": w.caller, "callerPhone": "+380671234567"}, &lift)
+	// Two more neighbours call about the same lift; the dispatcher marks their requests duplicates of the first.
+	for i, title := range w.liftAgain {
+		var d filed
+		s.call("POST", "/api/v1/admin/requests", cookie, map[string]any{"categoryId": cat[1], "title": title, "text": w.liftText,
+			"scope": "house", "houseId": houses[1], "callerName": w.callers[i]}, &d)
+		s.call("PUT", fmt.Sprintf("/api/v1/admin/requests/%d/merge", d.ID), cookie, map[string]any{"main": lift.Number}, nil)
+	}
 	s.call("POST", "/api/v1/admin/requests", cookie, map[string]any{"categoryId": cat[3], "title": w.trashTitle, "text": w.trashText,
 		"scope": "house", "houseId": houses[0]}, &trash)
 

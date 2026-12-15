@@ -155,3 +155,118 @@ func TestRequestTeamTakes(t *testing.T) {
 		t.Fatalf("a taking team without roles = %v", err)
 	}
 }
+
+// outboxTo returns the texts queued for a person, oldest first.
+func (r *reqEnv) outboxTo(u domain.User) []string {
+	r.t.Helper()
+	rows, err := r.db.Query(`SELECT payload FROM outbox WHERE user_id = ? ORDER BY id`, u.ID)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []string{}
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			r.t.Fatal(err)
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+func TestRequestDuplicates(t *testing.T) {
+	r := newReqEnv(t)
+	tr, err := i18n.New(locales.FS, "uk", []string{"uk", "en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.svc.I18n = tr
+	r.svc.Notifier = &domain.Notifier{R: r.r, Now: r.clock.Now, I18n: tr}
+	r.link(r.a, "701")
+	r.link(r.b, "702")
+	// b reports the lift for the house; a reports the same from their flat (a private request).
+	main := r.file(r.b, domain.NewRequest{Title: "Lift stopped", Scope: domain.RequestScopeHouse, HouseID: r.house.ID})
+	dup := r.file(r.a, domain.NewRequest{Title: "Lift is dead"})
+	private := r.file(r.b, domain.NewRequest{Title: "Lift again", Scope: domain.RequestScopePremise, PremiseID: r.apt(r.house, 2)})
+
+	// Only a dispatcher merges; not into itself, not into a number that doesn't exist.
+	if _, err := r.svc.Merge(ctx, r.plumber, dup.ID, main.Number, actor(r.plumber)); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("plumber merges = %v", err)
+	}
+	for _, n := range []int64{dup.Number, 999} {
+		if _, err := r.svc.Merge(ctx, r.dispatcher, dup.ID, n, actor(r.dispatcher)); !errors.As(err, new(*domain.ValidationError)) {
+			t.Fatalf("merge into %d = %v", n, err)
+		}
+	}
+	if !r.view(r.dispatcher, dup.ID).CanMerge {
+		t.Fatal("dispatcher can't merge")
+	}
+	got, err := r.svc.Merge(ctx, r.dispatcher, dup.ID, main.Number, actor(r.dispatcher))
+	if err != nil || got.State != domain.MergedState || got.ClosedAt == nil || got.DuplicateOf == nil || *got.DuplicateOf != main.ID {
+		t.Fatalf("merged = %+v, %v", got, err)
+	}
+	if out := r.outboxTo(r.a); len(out) == 0 || !strings.Contains(out[len(out)-1], "№"+itoa(main.Number)) {
+		t.Fatalf("a was not told of the merge: %v", out)
+	}
+	// A request merged into a duplicate goes to the main one.
+	if _, err := r.svc.Merge(ctx, r.dispatcher, private.ID, dup.Number, actor(r.dispatcher)); err != nil {
+		t.Fatal(err)
+	}
+	if v := r.view(r.dispatcher, private.ID); v.Main == nil || v.Main.ID != main.ID {
+		t.Fatalf("private's main = %+v", v.Main)
+	}
+	// A duplicate takes no steps of its own; it is merged once.
+	if _, err := r.svc.Move(ctx, r.dispatcher, dup.ID, "in_work", "x", true, actor(r.dispatcher)); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("move a duplicate = %v", err)
+	}
+	if _, err := r.svc.Merge(ctx, r.dispatcher, dup.ID, main.Number, actor(r.dispatcher)); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("merge twice = %v", err)
+	}
+
+	// The board shows the main request with its count; the team sees the list on it.
+	board, _, err := r.svc.List(ctx, r.dispatcher, domain.RequestQuery{}, false)
+	if err != nil || len(board) != 1 || board[0].ID != main.ID || board[0].Duplicates != 2 {
+		t.Fatalf("board = %+v, %v", board, err)
+	}
+	if v := r.view(r.dispatcher, main.ID); len(v.DuplicateList) != 2 || v.DuplicateList[0].ID != dup.ID {
+		t.Fatalf("duplicate list = %+v", v.DuplicateList)
+	}
+	// a sees the house's main request (a neighbour); its number and title are on a's duplicate.
+	if v := r.view(r.a, dup.ID); v.Main == nil || !v.MainVisible || v.Main.Title != "Lift stopped" || v.CanMerge || v.CanUnmerge {
+		t.Fatalf("a's view of the duplicate = %+v", v.Main)
+	}
+
+	// Closing the main request tells the duplicates' people, on their own requests.
+	before := len(r.outboxTo(r.a))
+	if _, err := r.svc.Move(ctx, r.dispatcher, main.ID, "closed", "Lift repaired", true, actor(r.dispatcher)); err != nil {
+		t.Fatal(err)
+	}
+	out := r.outboxTo(r.a)
+	if len(out) != before+1 || !strings.Contains(out[len(out)-1], "№"+itoa(dup.Number)) {
+		t.Fatalf("a after the main closed: %v", out[before:])
+	}
+
+	// Undo: the duplicate opens again in the state it had.
+	back, err := r.svc.Unmerge(ctx, r.dispatcher, dup.ID, actor(r.dispatcher))
+	if err != nil || back.State != "new" || back.ClosedAt != nil || back.DuplicateOf != nil {
+		t.Fatalf("unmerged = %+v, %v", back, err)
+	}
+	// A main about someone else's flat stays closed to the duplicate's author: only its number shows.
+	flat := r.file(r.b, domain.NewRequest{Title: "Smell of gas", Scope: domain.RequestScopePremise, PremiseID: r.apt(r.house, 2)})
+	if _, err := r.svc.Merge(ctx, r.dispatcher, back.ID, flat.Number, actor(r.dispatcher)); err != nil {
+		t.Fatal(err)
+	}
+	if v := r.view(r.a, dup.ID); v.Main == nil || v.MainVisible || v.Main.Title != "" || v.Main.ID != 0 || v.Main.Number != flat.Number {
+		t.Fatalf("a's view of a private main = %+v %v", v.Main, v.MainVisible)
+	}
+	// The search for a main request folds case in any script and matches every word.
+	r.file(r.b, domain.NewRequest{Title: "Ліфт у секції 3 стоїть", Scope: domain.RequestScopeHouse, HouseID: r.house.ID})
+	found, _, err := r.svc.List(ctx, r.dispatcher, domain.RequestQuery{Q: "ЛІФТ стоїть"}, false)
+	if err != nil || len(found) != 1 || found[0].Title != "Ліфт у секції 3 стоїть" {
+		t.Fatalf("search = %+v, %v", found, err)
+	}
+	if r.auditCount(domain.ActRequestMerged) != 3 || r.auditCount(domain.ActRequestUnmerged) != 1 {
+		t.Fatalf("audit merged %d unmerged %d", r.auditCount(domain.ActRequestMerged), r.auditCount(domain.ActRequestUnmerged))
+	}
+}

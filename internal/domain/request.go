@@ -134,6 +134,10 @@ type Request struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	ClosedAt       *time.Time
+	// DuplicateOf is the main request this one was merged into (spec: duplicates); while set, it is closed and its
+	// people hear the main request's public news. Duplicates counts the requests merged into this one (read only).
+	DuplicateOf *int64
+	Duplicates  int
 }
 
 // RequestEntry is one line of a request's timeline: a comment, a transition, an assignment or a system note. Public
@@ -203,6 +207,10 @@ type RequestQuery struct {
 	AssigneeID int64
 	// EntranceID keeps requests of that entrance and of premises in it.
 	EntranceID int64
+	// HideDuplicates leaves out requests merged into another (the board shows the main one); DuplicateOf keeps only
+	// those merged into that request.
+	HideDuplicates bool
+	DuplicateOf    int64
 	// Q matches the number or the title.
 	Q      string
 	Limit  int
@@ -247,6 +255,7 @@ type RequestRepo interface {
 	// Create inserts r with the next number and sets its ID and Number.
 	Create(ctx context.Context, r *Request) error
 	Get(ctx context.Context, id int64) (Request, error)
+	ByNumber(ctx context.Context, number int64) (Request, error)
 	// Update writes the category, urgency, state, assignees, title and times.
 	Update(ctx context.Context, r Request) error
 	// List returns a page of requests, newest first, and how many match.
@@ -295,6 +304,8 @@ const (
 	ActRequestEntryPublished = "requests.entry_published"
 	ActRequestCategorySaved  = "requests.category_saved"
 	ActRequestUrgencySaved   = "requests.urgency_saved"
+	ActRequestMerged         = "requests.merged"
+	ActRequestUnmerged       = "requests.unmerged"
 )
 
 // The core events about requests, on the bus for modules: no names, phones, texts or files.

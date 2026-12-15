@@ -18,6 +18,7 @@ DELETE /api/v1/admin/property/exports/{token} → privacy.manage
 DELETE /api/v1/admin/property/ownerships/{id} → property.manage
 DELETE /api/v1/admin/property/poas/{id} → property.manage
 DELETE /api/v1/admin/questionnaires/{id} → questionnaires.manage
+DELETE /api/v1/admin/requests/{id}/merge → requests.dispatch
 DELETE /api/v1/admin/residencies/{id} → people.manage
 DELETE /api/v1/admin/roles/{id} → roles.manage
 DELETE /api/v1/admin/service-accounts/{id} → integrations.manage
@@ -318,6 +319,7 @@ PUT /api/v1/admin/property/ownerships/{id}/fields → property.manage
 PUT /api/v1/admin/request-setup/categories/{id} → requests.manage
 PUT /api/v1/admin/request-setup/urgencies/{id} → requests.manage
 PUT /api/v1/admin/requests/{id}/assignees → requests.dispatch
+PUT /api/v1/admin/requests/{id}/merge → requests.dispatch
 PUT /api/v1/admin/service-accounts/{id} → integrations.manage
 PUT /api/v1/admin/settings/notifications → notifications.manage
 PUT /api/v1/admin/simple-pages/settings → pages.manage

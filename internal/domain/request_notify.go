@@ -164,41 +164,39 @@ func (s *RequestService) notifyTeam(ctx context.Context, r Request, key, text st
 }
 
 // notifyResident tells the author, the person filed for and the followers of a public change: a comment, or the
-// state the request is now in (with the public texts that came with it, such as the outcome).
+// state the request is now in (with the public texts that came with it, such as the outcome). The people of its
+// duplicates hear it too, on their own request.
 func (s *RequestService) notifyResident(ctx context.Context, r Request, kind, text string, by int64) {
 	proc, _ := processByKey(r.Process)
 	node, _ := proc.Node(r.State)
-	ids := []int64{}
-	for _, p := range []*int64{r.AuthorUserID, r.OnBehalfUserID} {
-		if p != nil && *p != by {
-			ids = append(ids, *p)
-		}
-	}
-	followers, _ := s.R.Requests.Followers(ctx, r.ID)
-	for _, f := range followers {
-		if f != by {
-			ids = append(ids, f)
-		}
-	}
 	seen := map[int64]bool{}
-	for _, id := range ids {
-		if seen[id] {
-			continue
+	tell := func(about Request, ids []int64) {
+		for _, id := range ids {
+			// The author who is also on the team (an admin filing for themself) still gets the cabinet link.
+			s.send(ctx, id, func(loc string) OutMessage {
+				var m OutMessage
+				if kind == "comment" {
+					m = s.message(loc, "comment", about, text, false)
+				} else {
+					m = s.message(loc, "state", about, text, false, "State", nodeName(node, true, loc))
+				}
+				// An open request can be answered from the bot; a duplicate's people answer on their own request.
+				if node.Kind != NodeFinal {
+					m.Keyboard = s.replyKeyboard(loc, about.ID)
+				}
+				return m
+			}, about)
 		}
-		seen[id] = true
-		// The author who is also on the team (an admin filing for themself) still gets the cabinet link.
-		s.send(ctx, id, func(loc string) OutMessage {
-			var m OutMessage
-			if kind == "comment" {
-				m = s.message(loc, "comment", r, text, false)
-			} else {
-				m = s.message(loc, "state", r, text, false, "State", nodeName(node, true, loc))
-			}
-			// An open request can be answered from the bot.
-			if node.Kind != NodeFinal {
-				m.Keyboard = s.replyKeyboard(loc, r.ID)
-			}
-			return m
-		}, r)
+	}
+	tell(r, s.residentsOf(ctx, r, by, seen))
+	if r.Duplicates == 0 {
+		return
+	}
+	dups, _, err := s.R.Requests.List(ctx, RequestQuery{DuplicateOf: r.ID, Limit: 1000})
+	if err != nil {
+		return
+	}
+	for _, d := range dups {
+		tell(d, s.residentsOf(ctx, d, by, seen))
 	}
 }

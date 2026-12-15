@@ -108,6 +108,9 @@ func (s *RequestService) Transition(ctx context.Context, u User, id int64, edgeI
 		if r, err = s.load(ctx, v, id); err != nil {
 			return err
 		}
+		if r.DuplicateOf != nil {
+			return ErrConflict // a duplicate moves with its main request
+		}
 		proc, ok := processByKey(r.Process)
 		if !ok {
 			return ErrConflict
@@ -236,6 +239,9 @@ func (s *RequestService) Move(ctx context.Context, u User, id int64, to, text st
 		if r, err = s.load(ctx, v, id); err != nil {
 			return err
 		}
+		if r.DuplicateOf != nil {
+			return ErrConflict // a duplicate moves with its main request
+		}
 		proc, _ := processByKey(r.Process)
 		if _, ok := proc.Node(to); !ok || to == r.State {
 			return &ValidationError{Fields: map[string]string{"to": "invalid"}}
@@ -288,6 +294,9 @@ func (s *RequestService) Assign(ctx context.Context, u User, id int64, assignees
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if r, err = s.load(ctx, v, id); err != nil {
 			return err
+		}
+		if r.DuplicateOf != nil {
+			return ErrConflict // a duplicate moves with its main request
 		}
 		if err := s.assign(ctx, u, &r, assignees, a); err != nil {
 			return err
@@ -580,6 +589,9 @@ func (s *RequestService) Take(ctx context.Context, u User, id int64, a Actor) (R
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
 		if r, err = s.load(ctx, v, id); err != nil {
 			return err
+		}
+		if r.DuplicateOf != nil {
+			return ErrConflict // a duplicate moves with its main request
 		}
 		cat, err := s.R.Requests.Category(ctx, r.CategoryID)
 		if err != nil {

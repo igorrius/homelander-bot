@@ -1,5 +1,6 @@
-import { Alert, Badge, Button, Card, Grid, Group, Loader, Stack, Text, Title } from '@mantine/core'
-import { IconBell, IconBellOff, IconEye, IconHandGrab, IconLock, IconPhone } from '@tabler/icons-react'
+import { Accordion, Alert, Badge, Button, Card, Grid, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { IconBell, IconBellOff, IconCopy, IconEye, IconHandGrab, IconLink, IconLock, IconPhone } from '@tabler/icons-react'
+import { PageLink } from '../PageLink'
 import { useTranslation } from 'react-i18next'
 import { useComment, useFollow, usePublishEntry, useRequest, useTake, type RequestView } from '../../api/requests'
 import { errorText } from '../../lib/errors'
@@ -20,6 +21,44 @@ function Who({ v }: { v: RequestView }) {
         <Group gap={6}><IconPhone size={14} /><Text size="sm">{[v.callerName, v.callerPhone].filter(Boolean).join(' · ')}</Text></Group>
       )}
     </Stack>
+  )
+}
+
+/** On a duplicate: the main request it was merged into (a link when the viewer may open it). */
+function MainNote({ v, base }: { v: RequestView; base: string }) {
+  const { t } = useTranslation()
+  if (!v.main) return null
+  return (
+    <Alert color="blue" variant="light" icon={<IconLink size={18} />} title={t('requests.merge.mainOf', { number: v.main.number })} data-testid="main-note">
+      <Stack gap={4}>
+        <Text size="sm">{t('requests.merge.mainOfHint')}</Text>
+        {v.main.id ? <PageLink to={`${base}/${v.main.id}`} size="sm">{v.main.title ?? t('requests.merge.open')}</PageLink> : null}
+      </Stack>
+    </Alert>
+  )
+}
+
+/** On a main request, for the team: the duplicates merged into it, folded. */
+function Duplicates({ v }: { v: RequestView }) {
+  const { t } = useTranslation()
+  if (v.duplicateList.length === 0) return null
+  return (
+    <Accordion variant="contained" data-testid="duplicates">
+      <Accordion.Item value="d">
+        <Accordion.Control icon={<IconCopy size={16} />}>{t('requests.duplicates', { count: v.duplicateList.length })}</Accordion.Control>
+        <Accordion.Panel>
+          <Text size="xs" c="dimmed" mb="xs">{t('requests.duplicatesHint')}</Text>
+          <Stack gap={6}>
+            {v.duplicateList.map((d) => (
+              <Group key={d.number} gap="xs" wrap="nowrap">
+                <Text size="sm" c="dimmed">№{d.number}</Text>
+                <PageLink to={`/admin/requests/${d.id}`} size="sm">{d.title}</PageLink>
+              </Group>
+            ))}
+          </Stack>
+        </Accordion.Panel>
+      </Accordion.Item>
+    </Accordion>
   )
 }
 
@@ -64,6 +103,8 @@ export function RequestDetail({ id }: { id: number }) {
         </Group>
         {follow.error && <Alert color="red">{errorText(t, follow.error)}</Alert>}
         {take.error && <Alert color="orange">{take.error.status === 409 ? t('requests.takenAlready') : errorText(t, take.error)}</Alert>}
+        <MainNote v={v} base={team ? '/admin/requests' : '/my/requests'} />
+        {team && <Duplicates v={v} />}
       </Stack>
     </Card>
   )

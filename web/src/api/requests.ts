@@ -103,6 +103,18 @@ export interface RequestItem {
   createdAt: string
   updatedAt: string
   closedAt: string | null
+  /** Merged into that request (its id; null to a viewer who can't open it, or not merged). */
+  duplicateOf: number | null
+  /** How many requests were merged into this one. */
+  duplicates: number
+}
+
+/** Another request by number; id, title and state only when the viewer may open it. */
+export interface RequestRef {
+  id?: number
+  number: number
+  title?: string
+  state?: string
 }
 
 export interface RequestFile {
@@ -154,6 +166,13 @@ export interface RequestView extends RequestItem {
   canFollow: boolean
   /** The viewer's team takes this category's requests and this one is still new: "Take it". */
   canTake: boolean
+  /** A dispatcher may mark it a duplicate of another request, or undo that. */
+  canMerge: boolean
+  canUnmerge: boolean
+  /** The request this one was merged into. */
+  main: RequestRef | null
+  /** The requests merged into this one (team only). */
+  duplicateList: RequestRef[]
   processGraph: Process
 }
 
@@ -329,6 +348,20 @@ export function useMove(id: number) {
   return useMutation<RequestView, ApiError, { to: string; text: string; public: boolean }>({
     mutationFn: (v) => api(`/admin/requests/${id}/move`, json('POST', v)),
     onSuccess: changed,
+  })
+}
+
+export function useMerge(id: number) {
+  const changed = useChanged()
+  return useMutation<RequestView, ApiError, number>({
+    mutationFn: (main) => api<RequestView>(`/admin/requests/${id}/merge`, json('PUT', { main })), onSuccess: changed,
+  })
+}
+
+export function useUnmerge(id: number) {
+  const changed = useChanged()
+  return useMutation<RequestView, ApiError>({
+    mutationFn: () => api<RequestView>(`/admin/requests/${id}/merge`, json('DELETE')), onSuccess: changed,
   })
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"sort"
 	"strconv"
 	"strings"
@@ -185,20 +186,22 @@ func (r Requests) SaveUrgency(ctx context.Context, u *domain.RequestUrgency) err
 
 const requestCols = `id, number, title, category_id, urgency_id, scope, premise_id, entrance_id, house_id, place_text,
 	author_user_id, author_module, on_behalf_user_id, caller_name, caller_phone, source, process, state, created_at,
-	updated_at, closed_at`
+	updated_at, closed_at, duplicate_of, (SELECT count(*) FROM requests d WHERE d.duplicate_of = requests.id)`
 
 func scanRequest(s scanner) (domain.Request, error) {
 	var (
 		x                                   domain.Request
 		premise, entrance, house, author, o sql.NullInt64
+		dup                                 sql.NullInt64
 		created, updated                    string
 		closed                              sql.NullString
 	)
 	if err := s.Scan(&x.ID, &x.Number, &x.Title, &x.CategoryID, &x.UrgencyID, &x.Scope, &premise, &entrance, &house,
 		&x.PlaceText, &author, &x.AuthorModule, &o, &x.CallerName, &x.CallerPhone, &x.Source, &x.Process, &x.State,
-		&created, &updated, &closed); err != nil {
+		&created, &updated, &closed, &dup, &x.Duplicates); err != nil {
 		return x, mapErr(err)
 	}
+	x.DuplicateOf = intPtr(dup)
 	x.PremiseID, x.EntranceID, x.HouseID = intPtr(premise), intPtr(entrance), intPtr(house)
 	x.AuthorUserID, x.OnBehalfUserID = intPtr(author), intPtr(o)
 	x.CreatedAt, x.UpdatedAt, x.ClosedAt = parseTime(created), parseTime(updated), parseTimePtr(closed)
@@ -214,10 +217,10 @@ func (r Requests) Create(ctx context.Context, x *domain.Request) error {
 	}
 	res, err := q.ExecContext(ctx, `INSERT INTO requests (number, title, category_id, urgency_id, scope, premise_id, entrance_id,
 		house_id, place_text, author_user_id, author_module, on_behalf_user_id, caller_name, caller_phone, source, process,
-		state, created_at, updated_at, closed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		state, created_at, updated_at, closed_at, duplicate_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.Title, x.CategoryID, x.UrgencyID, x.Scope, nullInt(x.PremiseID), nullInt(x.EntranceID), nullInt(x.HouseID),
 		x.PlaceText, nullInt(x.AuthorUserID), x.AuthorModule, nullInt(x.OnBehalfUserID), x.CallerName, x.CallerPhone, x.Source,
-		x.Process, x.State, fmtTime(x.CreatedAt), fmtTime(x.UpdatedAt), fmtTimePtr(x.ClosedAt))
+		x.Process, x.State, fmtTime(x.CreatedAt), fmtTime(x.UpdatedAt), fmtTimePtr(x.ClosedAt), nullInt(x.DuplicateOf))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -266,6 +269,18 @@ func (r Requests) assignees(ctx context.Context, xs []domain.Request) error {
 	return rows.Err()
 }
 
+// ByNumber returns the request with that number.
+func (r Requests) ByNumber(ctx context.Context, n int64) (domain.Request, error) {
+	var id int64
+	if err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT id FROM requests WHERE number = ?`, n).Scan(&id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.Request{}, domain.ErrNotFound
+		}
+		return domain.Request{}, err
+	}
+	return r.Get(ctx, id)
+}
+
 // Get returns a request with its assignees.
 func (r Requests) Get(ctx context.Context, id int64) (domain.Request, error) {
 	x, err := scanRequest(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+requestCols+` FROM requests WHERE id = ?`, id))
@@ -280,8 +295,8 @@ func (r Requests) Get(ctx context.Context, id int64) (domain.Request, error) {
 // Update writes what changes on a request.
 func (r Requests) Update(ctx context.Context, x domain.Request) error {
 	if err := affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE requests SET title = ?, category_id = ?, urgency_id = ?, state = ?,
-		updated_at = ?, closed_at = ? WHERE id = ?`, x.Title, x.CategoryID, x.UrgencyID, x.State, fmtTime(x.UpdatedAt),
-		fmtTimePtr(x.ClosedAt), x.ID)); err != nil {
+		updated_at = ?, closed_at = ?, duplicate_of = ? WHERE id = ?`, x.Title, x.CategoryID, x.UrgencyID, x.State,
+		fmtTime(x.UpdatedAt), fmtTimePtr(x.ClosedAt), nullInt(x.DuplicateOf), x.ID)); err != nil {
 		return err
 	}
 	return r.setAssignees(ctx, x.ID, x.Assignees)
@@ -331,6 +346,12 @@ func (r Requests) List(ctx context.Context, q domain.RequestQuery) ([]domain.Req
 			where = append(where, `closed_at IS NOT NULL`)
 		}
 	}
+	if q.HideDuplicates {
+		where = append(where, `duplicate_of IS NULL`)
+	}
+	if q.DuplicateOf != 0 {
+		where, args = append(where, `duplicate_of = ?`), append(args, q.DuplicateOf)
+	}
 	if q.State != "" {
 		where, args = append(where, `state = ?`), append(args, q.State)
 	}
@@ -351,7 +372,10 @@ func (r Requests) List(ctx context.Context, q domain.RequestQuery) ([]domain.Req
 		if n, err := strconv.ParseInt(strings.TrimPrefix(s, "#"), 10, 64); err == nil {
 			where, args = append(where, `number = ?`), append(args, n)
 		} else {
-			where, args = append(where, `title LIKE ? ESCAPE '\'`), append(args, "%"+likeEscape(s)+"%")
+			// Every word, in any case and script.
+			for _, w := range strings.Fields(strings.ToLower(s)) {
+				where, args = append(where, `fold(title) LIKE ? ESCAPE '\'`), append(args, "%"+likeEscape(w)+"%")
+			}
 		}
 	}
 	w := ""

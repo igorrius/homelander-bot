@@ -1,12 +1,14 @@
 import { Alert, Button, Checkbox, Group, Modal, MultiSelect, Select, Stack, Text, Textarea } from '@mantine/core'
-import { IconArrowsShuffle, IconUserPlus } from '@tabler/icons-react'
+import { IconArrowsShuffle, IconCopy, IconCopyOff, IconUserPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { pickText } from '../../api/installedModules'
-import { useAssign, useAssignable, useMove, useTransition, type RequestEdge, type RequestFile, type RequestView } from '../../api/requests'
+import { ApiError } from '../../api/client'
+import { useDebouncedValue } from '@mantine/hooks'
+import { useAssign, useAssignable, useBoardRequests, useMerge, useMove, useTransition, useUnmerge, type RequestItem, type RequestEdge, type RequestFile, type RequestView } from '../../api/requests'
 import { errorText, fieldErrors } from '../../lib/errors'
 import { FilePicker } from './parts'
-import { isFinal, stateName } from '../../lib/requests'
+import { isFinal, placeText, stateName } from '../../lib/requests'
 
 /** Edges that end in a final step (close, reject, cancel) look like a warning. */
 function edgeColor(v: RequestView, e: RequestEdge): string | undefined {
@@ -88,17 +90,26 @@ function EdgeForm({ v, e, isPublicView, onDone }: { v: RequestView; e: RequestEd
   )
 }
 
-/** The dispatcher's tools: move to any step with a comment, and change the assignees. */
+/** The dispatcher's tools: move to any step with a comment, change the assignees, mark a duplicate (or undo it). */
 export function DispatcherTools({ v }: { v: RequestView }) {
   const { t } = useTranslation()
   const [moving, setMoving] = useState(false)
   const [assigning, setAssigning] = useState(false)
+  const [merging, setMerging] = useState(false)
+  const unmerge = useUnmerge(v.id)
   return (
     <>
       <Group gap="xs">
         {v.canAssign && <Button size="sm" variant="default" leftSection={<IconUserPlus size={16} />} onClick={() => setAssigning(true)}>{t('requests.assign')}</Button>}
         {v.canMove && <Button size="sm" variant="default" leftSection={<IconArrowsShuffle size={16} />} onClick={() => setMoving(true)}>{t('requests.move.button')}</Button>}
+        {v.canMerge && <Button size="sm" variant="default" leftSection={<IconCopy size={16} />} onClick={() => setMerging(true)} data-testid="merge">{t('requests.merge.button')}</Button>}
+        {v.canUnmerge && <Button size="sm" variant="default" leftSection={<IconCopyOff size={16} />} loading={unmerge.isPending} title={t('requests.merge.unmergeHint')}
+          onClick={() => unmerge.mutate()} data-testid="unmerge">{t('requests.merge.unmerge')}</Button>}
       </Group>
+      {unmerge.error && <Alert color="red" mt="xs">{errorText(t, unmerge.error)}</Alert>}
+      <Modal opened={merging} onClose={() => setMerging(false)} title={t('requests.merge.title')}>
+        {merging && <MergeForm v={v} onDone={() => setMerging(false)} />}
+      </Modal>
       <Modal opened={moving} onClose={() => setMoving(false)} title={t('requests.move.title')}>
         {moving && <MoveForm v={v} onDone={() => setMoving(false)} />}
       </Modal>
@@ -147,6 +158,51 @@ function AssignForm({ v, onDone }: { v: RequestView; onDone(): void }) {
       <Group justify="flex-end">
         <Button variant="default" onClick={onDone}>{t('common.cancel')}</Button>
         <Button loading={assign.isPending} onClick={() => assign.mutate(ids.map(Number), { onSuccess: onDone })}>{t('common.save')}</Button>
+      </Group>
+    </Stack>
+  )
+}
+
+/**
+ * Pick the main request: searched by number or words; with nothing typed, the open requests of the same category
+ * come first, those about the same place on top. Each option shows the number, title, place and step.
+ */
+function MergeForm({ v, onDone }: { v: RequestView; onDone(): void }) {
+  const { t, i18n } = useTranslation()
+  const merge = useMerge(v.id)
+  const [typed, setTyped] = useState('')
+  const [q] = useDebouncedValue(typed.trim(), 250)
+  const [main, setMain] = useState<string | null>(null)
+  const list = useBoardRequests(q ? { q, limit: 20 } : { open: true, categoryId: v.categoryId, limit: 50 })
+  const samePlace = (r: RequestItem) => placeText(t, r.place) === placeText(t, v.place)
+  const items = (list.data?.items ?? []).filter((r) => r.id !== v.id && !r.duplicateOf && !isFinal(v.processGraph, r.state))
+    .sort((a, b) => Number(samePlace(b)) - Number(samePlace(a)))
+  const byNumber = new Map(items.map((r) => [String(r.number), r]))
+  const reason = merge.error instanceof ApiError ? merge.error.fields.main : undefined
+  return (
+    <Stack>
+      <Text size="sm" c="dimmed">{t('requests.merge.hint')}</Text>
+      <Select label={t('requests.merge.main')} placeholder={t('requests.merge.search')} required searchable data-autofocus
+        searchValue={typed} onSearchChange={setTyped} value={main} onChange={setMain} filter={({ options }) => options}
+        nothingFoundMessage={list.isFetching ? t('common.loading') : t('requests.merge.none')} maxDropdownHeight={320}
+        data={items.map((r) => ({ value: String(r.number), label: `№${r.number} · ${r.title}` }))}
+        renderOption={({ option }) => {
+          const r = byNumber.get(option.value)
+          return r ? (
+            <Stack gap={0}>
+              <Text size="sm">№{r.number} · {r.title}</Text>
+              <Text size="xs" c="dimmed">{placeText(t, r.place)} · {stateName(v.processGraph, r.state, i18n.language)}
+                {r.duplicates ? ` · ${t('requests.board.duplicatesHint', { count: r.duplicates })}` : ''}</Text>
+            </Stack>
+          ) : option.label
+        }}
+        error={reason && t(`requests.merge.errors.${reason}`, { defaultValue: t('validation.invalid') })} data-testid="merge-main" />
+      {merge.error && !reason && <Alert color="red">{errorText(t, merge.error)}</Alert>}
+      <Group justify="flex-end">
+        <Button variant="default" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button disabled={!main} loading={merge.isPending} onClick={() => main && merge.mutate(Number(main), { onSuccess: onDone })} data-testid="merge-submit">
+          {t('requests.merge.submit')}
+        </Button>
       </Group>
     </Stack>
   )
