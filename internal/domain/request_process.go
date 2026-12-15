@@ -202,13 +202,13 @@ func names(uk, en string) map[string]string { return map[string]string{"uk": uk,
 var BasicProcess = Process{
 	ID: "basic", Version: 1,
 	Nodes: []ProcessNode{
-		{ID: "new", Kind: NodeStart, Name: names("Нова", "New"), PublicName: names("Отримано", "Received"), X: 0, Y: 0},
-		{ID: "accepted", Name: names("Прийнята", "Accepted"), PublicName: names("Прийнято в роботу", "Accepted"), X: 240, Y: 0},
+		{ID: "new", Kind: NodeStart, Name: names("Нове", "New"), PublicName: names("Отримано", "Received"), X: 0, Y: 0},
+		{ID: "accepted", Name: names("Прийняте", "Accepted"), PublicName: names("Прийнято в роботу", "Accepted"), X: 240, Y: 0},
 		{ID: "in_work", Name: names("В роботі", "In progress"), X: 480, Y: 0},
-		{ID: "done", Name: names("Виконана", "Done"), PublicName: names("Роботи виконано", "Work done"), X: 720, Y: 0},
-		{ID: "closed", Kind: NodeFinal, Name: names("Закрита", "Closed"), X: 960, Y: 0},
-		{ID: "rejected", Kind: NodeFinal, Name: names("Відхилена", "Rejected"), X: 480, Y: 200},
-		{ID: "cancelled", Kind: NodeFinal, Name: names("Скасована", "Cancelled"), PublicName: names("Скасовано вами", "Cancelled by you"), X: 0, Y: 200},
+		{ID: "done", Name: names("Виконане", "Done"), PublicName: names("Роботи виконано", "Work done"), X: 720, Y: 0},
+		{ID: "closed", Kind: NodeFinal, Name: names("Закрите", "Closed"), X: 960, Y: 0},
+		{ID: "rejected", Kind: NodeFinal, Name: names("Відхилене", "Rejected"), X: 480, Y: 200},
+		{ID: "cancelled", Kind: NodeFinal, Name: names("Скасоване", "Cancelled"), PublicName: names("Скасовано вами", "Cancelled by you"), X: 0, Y: 200},
 	},
 	Edges: []ProcessEdge{
 		{ID: "accept", From: "new", To: "accepted", Who: []string{whoPerm + string(PermRequestsDispatch)},
@@ -226,7 +226,7 @@ var BasicProcess = Process{
 		{ID: "reject", From: "*", To: "rejected", Who: []string{whoPerm + string(PermRequestsDispatch)},
 			Label:   names("Відхилити", "Reject"),
 			Require: []ProcessField{{Key: "reason", Type: PFieldText, Required: true, Public: true, Label: names("Причина", "Reason")}}},
-		{ID: "cancel", From: "new", To: "cancelled", Who: []string{WhoAuthor}, Label: names("Скасувати заявку", "Cancel the request"),
+		{ID: "cancel", From: "new", To: "cancelled", Who: []string{WhoAuthor}, Label: names("Скасувати звернення", "Cancel the request"),
 			Require: []ProcessField{{Key: "reason", Type: PFieldText, Public: true, Label: names("Чому", "Why")}}},
 	},
 }

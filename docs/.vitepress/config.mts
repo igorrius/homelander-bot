@@ -163,7 +163,7 @@ function sidebarUk(): DefaultTheme.SidebarItem[] {
         { text: 'Звіти', link: '/uk/guide/reports' },
         { text: 'Проєкти', link: '/uk/guide/projects' },
         { text: 'Автомобілі', link: '/uk/guide/vehicles' },
-        { text: 'Заявки', link: '/uk/guide/requests' },
+        { text: 'Звернення', link: '/uk/guide/requests' },
         { text: 'Сайт, сторінки й дані', link: '/uk/guide/site' },
         { text: 'Кабінет мешканця', link: '/uk/guide/cabinet' },
         { text: 'Команди бота', link: '/uk/guide/bot-commands' },
