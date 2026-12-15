@@ -309,6 +309,11 @@ func (s *UserService) Erase(ctx context.Context, id int64, actor Actor) error {
 
 // erasePersonal deletes what the purposes, the fields, the tokens and the join requests keep about a person.
 func (s *UserService) erasePersonal(ctx context.Context, id int64, actor Actor) error {
+	for _, h := range s.EraseHooks {
+		if err := h(ctx, id); err != nil {
+			return err
+		}
+	}
 	if s.Privacy != nil {
 		// Before the owners are unlinked: the property's step finds the person's records through them.
 		for _, p := range s.Privacy.Purposes() {

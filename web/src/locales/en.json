@@ -164,7 +164,8 @@
       "proposals": "Agents' proposals",
       "languages": "Languages",
       "vehicles": "Vehicles",
-      "roles": "Roles"
+      "roles": "Roles",
+      "requests": "Requests"
     },
     "applications": {
       "title": "Applications",
@@ -3103,6 +3104,24 @@
           "name": "Manage integrations",
           "description": "Agents and service accounts."
         }
+      },
+      "requests": {
+        "file_for": {
+          "name": "File requests for others",
+          "description": "Take phone calls and file requests for residents or callers."
+        },
+        "dispatch": {
+          "name": "Dispatch requests",
+          "description": "See every request, accept, assign, move and close them."
+        },
+        "work": {
+          "name": "Work on requests",
+          "description": "See and work the requests assigned to you or to your category team."
+        },
+        "manage": {
+          "name": "Set up requests",
+          "description": "Request categories, urgencies, teams and processes."
+        }
       }
     }
   },
@@ -3644,6 +3663,16 @@
       "documents": {
         "encryption_updated": "Encryption of documents on the server turned on or off",
         "key_generated": "Documents key made"
+      },
+      "requests": {
+        "filed": "Filed a request",
+        "commented": "Commented on a request",
+        "transitioned": "Moved a request along its process",
+        "moved": "Moved a request by hand",
+        "assigned": "Assigned a request",
+        "entry_published": "Made a team note of a request public",
+        "category_saved": "Saved a request category",
+        "urgency_saved": "Saved a request urgency"
       }
     }
   },
@@ -3694,7 +3723,8 @@
       "polls": "Polls",
       "projects": "Projects",
       "vehicles": "My cars",
-      "more": "More"
+      "more": "More",
+      "requests": "Requests"
     },
     "home": {
       "greeting": "Hello, {{name}}!",
@@ -3980,6 +4010,10 @@
     "vehicles": {
       "name": "Vehicles",
       "description": "Residents add their cars (name and plate) in the cabinet; admins see every car and find its owner by plate. Residents call a car's owner from the bot (/car) or the cabinet."
+    },
+    "requests": {
+      "name": "Requests",
+      "description": "Residents, admins and a dispatcher file requests (a leak, a stopped lift); a team accepts, assigns and closes them, with a public part for the resident and a closed part for the team."
     }
   },
   "simplePage": {
@@ -4732,5 +4766,199 @@
     "onlyTelegram": "This form opens from the bot in Telegram.",
     "sent": "Sent.",
     "close": "Close"
+  },
+  "requests": {
+    "someone": "Someone",
+    "module": "Module {{code}}",
+    "teamOnly": "Closed part: only the team reads it",
+    "erased": "Removed at the person's request.",
+    "history": "History",
+    "publicPart": "What the resident reads",
+    "publicPartHint": "The resident who filed it, the one it was filed for and neighbours who follow it read this part.",
+    "teamPart": "Closed part (team)",
+    "teamPartHint": "Only dispatchers, the category's team and the assignees read it.",
+    "teamEmpty": "Nothing in the closed part yet.",
+    "publish": "Show to the resident",
+    "publishHint": "Move this comment to the public part. It can't be hidden again.",
+    "follow": "Follow",
+    "unfollow": "Stop following",
+    "followers": "Following: {{count}}",
+    "filedBy": "Filed by {{name}}",
+    "filedByModule": "Filed by module {{code}}",
+    "filedFor": "For {{name}}",
+    "attach": "Attach files",
+    "attachHint": "Photos or PDF, up to {{max}}, 10 MB each",
+    "assign": "Assignees",
+    "assignees": "Assignees",
+    "assigneesHint": "People of the category's team, dispatchers and workers. Each gets a message in the bot.",
+    "noAssignable": "Nobody to assign: give someone a role in the category's team.",
+    "edgeTo": "The request goes to: {{to}}",
+    "field": {
+      "public": "The resident reads it.",
+      "team": "Only the team reads it."
+    },
+    "entry": {
+      "transition": "Now: {{to}}",
+      "moved": "Moved by hand to: {{to}}",
+      "assigned": "Assigned: {{names}}",
+      "unassigned": "Assignees removed",
+      "follow": "Started following"
+    },
+    "comment": {
+      "placeholder": "Write a comment…",
+      "teamPlaceholder": "A note for the team…",
+      "public": "The resident reads it",
+      "publicHint": "Untick to keep it in the closed part, for the team only.",
+      "send": "Send",
+      "sendTeam": "Send to the team"
+    },
+    "move": {
+      "button": "Move",
+      "title": "Move to another step",
+      "hint": "A request may go back or forward to any step. Say why: the comment stays in its history.",
+      "to": "Step",
+      "comment": "Why",
+      "submit": "Move"
+    },
+    "place": {
+      "community": "The whole community",
+      "entrance": "entrance {{n}}",
+      "premise": "№ {{n}}"
+    },
+    "scope": {
+      "premise": "Premise",
+      "entrance": "Entrance",
+      "house": "House",
+      "community": "Community"
+    },
+    "icons": {
+      "wrench": "Tools",
+      "droplet": "Water",
+      "bolt": "Electricity",
+      "elevator": "Lift",
+      "flame": "Heating, gas",
+      "trash": "Rubbish",
+      "broom": "Cleaning",
+      "key": "Keys, access",
+      "tree": "Yard, greenery",
+      "door": "Doors, windows",
+      "camera": "Cameras",
+      "wifi": "Internet",
+      "car": "Parking",
+      "building": "Building",
+      "alert": "Emergency",
+      "other": "Other"
+    },
+    "form": {
+      "category": "What is it about?",
+      "urgency": "Urgency",
+      "urgencyDefault": "The category's default",
+      "place": "Where",
+      "placeHint": "Your premise, or a shared place you live by: the entrance, the house.",
+      "placePick": "Choose the place",
+      "premise": "Premise number",
+      "who": "Who is calling",
+      "whoPick": "Pick a resident or \"Someone else\"",
+      "whoHint": "This flat's residents from the register: their name and phone are filled in and can be changed. The request is filed for the resident, who gets its news in the bot.",
+      "whoNone": "No one is registered in this flat yet.",
+      "whoOther": "Someone else (not registered)",
+      "phoneInProfile": "In the profile: {{phone}}. Hidden without the right to see contacts; fill in only if they call from another number.",
+      "callerName": "Caller's name",
+      "callerPhone": "Caller's phone",
+      "title": "In short",
+      "titlePlaceholder": "e.g. Water leaking from the ceiling in the bathroom",
+      "text": "Details",
+      "textPlaceholder": "What happened, since when, how to get in…",
+      "photos": "Add photos",
+      "whoSees": "The team that handles it reads your request. If it is about a shared place, your neighbours see it too, without your name.",
+      "submit": "Send the request"
+    },
+    "board": {
+      "search": "Number or words",
+      "open": "Open",
+      "closed": "Closed",
+      "all": "All",
+      "category": "Category",
+      "urgency": "Urgency",
+      "mine": "Assigned to me",
+      "view": "View",
+      "list": "List",
+      "columns": "Columns",
+      "request": "Request",
+      "place": "Place",
+      "state": "Step",
+      "filed": "Filed",
+      "call": "phone call",
+      "assigned": "Assignees: {{count}}",
+      "columnEmpty": "Empty",
+      "empty": "No requests here.",
+      "noMatch": "Nothing found.",
+      "emptyHint": "Residents file requests in the cabinet; a dispatcher files one for someone who called or came in with New request."
+    },
+    "admin": {
+      "title": "Requests",
+      "description": "Residents' requests and calls: accept, assign, work and close them.",
+      "intake": "New request",
+      "intakeTitle": "A request for a resident or a caller",
+      "tabs": {
+        "board": "Requests",
+        "setup": "Setup"
+      }
+    },
+    "setup": {
+      "categories": "Categories",
+      "categoriesHint": "What requests are about, and which team works each kind.",
+      "newCategory": "New category",
+      "editCategory": "Category",
+      "name": "Name",
+      "icon": "Icon",
+      "defaultUrgency": "Default urgency",
+      "defaultUrgencyHint": "A resident's request gets it; a dispatcher may choose another.",
+      "team": "Team",
+      "teamHint": "People with these roles see and work the category's requests, its closed part included.",
+      "residents": "Residents may file",
+      "residentsHint": "Off: only staff file in this category (e.g. internal jobs).",
+      "archived": "Archived",
+      "archivedHint": "Nobody files in it any more; its requests keep the name.",
+      "archivedBadge": "archived",
+      "dispatchersOnly": "dispatchers only",
+      "who": "Who files",
+      "whoResidents": "residents and staff",
+      "whoStaff": "staff only",
+      "noCategories": "No categories yet: add the first one, e.g. Plumbing.",
+      "urgencies": "Urgency levels",
+      "urgenciesHint": "A name and a colour, e.g. Emergency (red), Normal (blue).",
+      "newUrgency": "New level",
+      "editUrgency": "Urgency level",
+      "color": "Colour",
+      "noUrgencies": "No levels yet.",
+      "process": "Process",
+      "processHint": "Every category runs the basic process: New → Accepted → In progress → Done → Closed, rejecting from any open step. The process editor comes in a later version.",
+      "distribution": "Who hands out new requests",
+      "notifyLabel": "Also post to a label",
+      "notifyLabelHint": "For example, the team's group chat. A label only delivers the message; only holders of a team role can take the request.",
+      "dist": {
+        "dispatcher": "The dispatcher assigns",
+        "dispatcherHint": "The dispatchers hear of a new request and assign someone.",
+        "team": "The team takes it",
+        "teamHint": "Everyone on the team gets a new request with \"Take it\"; whoever is first works it. The dispatcher may reassign.",
+        "both": "Both",
+        "bothHint": "Both the dispatchers and the team hear of a new request; a worker may take it, the dispatcher may assign it."
+      }
+    },
+    "my": {
+      "title": "Requests",
+      "new": "New request",
+      "intro": "Report a problem in your home or the building. You'll get every step in the bot.",
+      "neighbours": "neighbours'",
+      "empty": "No open requests.",
+      "emptyClosed": "No closed requests.",
+      "noPlaces": "Requests are for residents: once you have a premise here, you can file one.",
+      "noCategories": "The community hasn't opened any category for residents yet."
+    },
+    "resident": "A resident",
+    "team": "The team",
+    "take": "Take it",
+    "takenAlready": "Someone already took this request: the page is refreshed to show who."
   }
 }

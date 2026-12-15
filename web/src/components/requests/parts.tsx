@@ -1,0 +1,202 @@
+import { ActionIcon, Anchor, Badge, Button, Card, Checkbox, CloseButton, FileButton, Group, Loader, Paper, Stack, Text, Textarea, ThemeIcon, Tooltip } from '@mantine/core'
+import {
+  IconAlertTriangle, IconArrowRight, IconBolt, IconBucket, IconBuilding, IconCamera, IconCar, IconDoor, IconDroplet, IconElevator,
+  IconEye, IconFile, IconFlame, IconKey, IconLock, IconPaperclip, IconPhoto, IconTool, IconTrash, IconTree, IconUserCheck, IconWifi,
+  IconWorld, type Icon,
+} from '@tabler/icons-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import {
+  requestFileUrl, uploadRequestFile, type Process, type RequestEntry, type RequestFile, type RequestUrgency, type RequestView,
+} from '../../api/requests'
+import { errorText } from '../../lib/errors'
+import { isFinal, personName, placeText, stateName } from '../../lib/requests'
+import { formatDateTime, formatSize } from '../../lib/format'
+
+/** The icons a category may take (domain.RequestCategoryIcons). */
+const categoryIcons: Record<string, Icon> = {
+  wrench: IconTool, droplet: IconDroplet, bolt: IconBolt, elevator: IconElevator, flame: IconFlame, trash: IconTrash,
+  broom: IconBucket, key: IconKey, tree: IconTree, door: IconDoor, camera: IconCamera, wifi: IconWifi, car: IconCar,
+  building: IconBuilding, alert: IconAlertTriangle, other: IconTool,
+}
+
+export function CategoryIcon({ icon, size = 18 }: { icon: string; size?: number }) {
+  const C = categoryIcons[icon] ?? IconTool
+  return <C size={size} stroke={1.6} />
+}
+
+export function UrgencyBadge({ u }: { u: Pick<RequestUrgency, 'name' | 'color'> | undefined }) {
+  if (!u) return null
+  return <Badge color={u.color} variant="light" size="sm">{u.name}</Badge>
+}
+
+const stateColors: Record<string, string> = { new: 'blue', accepted: 'cyan', in_work: 'orange', done: 'teal', closed: 'gray', rejected: 'red', cancelled: 'gray' }
+
+export function StateBadge({ p, state, isPublic }: { p: Process | undefined; state: string; isPublic?: boolean }) {
+  const { i18n } = useTranslation()
+  return <Badge color={stateColors[state] ?? 'violet'} variant={isFinal(p, state) ? 'outline' : 'filled'} size="sm">{stateName(p, state, i18n.language, isPublic)}</Badge>
+}
+
+/** A file of an entry: a photo as a thumbnail, anything else as a link. */
+export function FileChip({ requestId, f }: { requestId: number; f: RequestFile }) {
+  const url = requestFileUrl(requestId, f)
+  if (f.contentType.startsWith('image/')) {
+    return (
+      <Anchor href={url} target="_blank" rel="noreferrer" aria-label={f.name}>
+        <img src={url} alt={f.name} style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 6, display: 'block' }} />
+      </Anchor>
+    )
+  }
+  return (
+    <Button component="a" href={url} target="_blank" rel="noreferrer" size="xs" variant="default" leftSection={<IconFile size={14} />}>
+      {f.name} · {formatSize(f.size)}
+    </Button>
+  )
+}
+
+/** What a timeline entry says beyond its text: a move, an assignment. */
+function entryLine(t: TFunction, v: RequestView, e: RequestEntry, lang: string, isPublic: boolean): string {
+  const d = (e.data ?? {}) as Record<string, unknown>
+  if (e.kind === 'transition') {
+    const to = stateName(v.processGraph, String(d.to ?? ''), lang, isPublic)
+    return d.manual ? t('requests.entry.moved', { to }) : t('requests.entry.transition', { to })
+  }
+  if (e.kind === 'assignment') {
+    const ids = (d.assignees as number[] | undefined) ?? []
+    return ids.length ? t('requests.entry.assigned', { names: ids.map((id) => personName(v, id, t)).join(', ') }) : t('requests.entry.unassigned')
+  }
+  if (e.kind === 'follow') return t('requests.entry.follow')
+  return ''
+}
+
+/** One entry of the timeline. */
+function Entry({ v, e, isPublicView, onPublish }: { v: RequestView; e: RequestEntry; isPublicView: boolean; onPublish?(id: number): void }) {
+  const { t, i18n } = useTranslation()
+  const line = entryLine(t, v, e, i18n.language, isPublicView)
+  const who = e.authorModule ? t('requests.module', { code: e.authorModule }) : personName(v, e.authorUserId, t)
+  return (
+    <Paper withBorder p="sm" radius="md" data-testid={`entry-${e.id}`}
+      bg={e.public ? undefined : 'var(--mantine-color-yellow-light)'}>
+      <Group justify="space-between" gap="xs" wrap="nowrap" mb={line || e.text || e.files.length ? 4 : 0}>
+        <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+          {!e.public && <Tooltip label={t('requests.teamOnly')}><IconLock size={14} aria-label={t('requests.teamOnly')} /></Tooltip>}
+          <Text size="sm" fw={600} truncate>{who}</Text>
+          <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>{formatDateTime(e.createdAt, i18n.language)}</Text>
+        </Group>
+        {onPublish && !e.public && e.kind === 'comment' && !e.erased && (
+          <Tooltip label={t('requests.publishHint')}>
+            <ActionIcon variant="subtle" size="sm" aria-label={t('requests.publish')} onClick={() => onPublish(e.id)}><IconWorld size={14} /></ActionIcon>
+          </Tooltip>
+        )}
+      </Group>
+      {line && <Group gap={4}><IconArrowRight size={14} /><Text size="sm" fw={500}>{line}</Text></Group>}
+      {e.erased ? <Text size="sm" c="dimmed" fs="italic">{t('requests.erased')}</Text>
+        : e.text && <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{e.text}</Text>}
+      {e.files.length > 0 && <Group gap="xs" mt={6}>{e.files.map((f) => <FileChip key={f.id} requestId={v.id} f={f} />)}</Group>}
+    </Paper>
+  )
+}
+
+/** The timeline: every entry the viewer may read, oldest first; filter picks a part. */
+export function Timeline({ v, filter, isPublicView, onPublish, empty }: {
+  v: RequestView; filter?: (e: RequestEntry) => boolean; isPublicView: boolean; onPublish?(id: number): void; empty?: string
+}) {
+  const list = v.entries.filter(filter ?? (() => true))
+  if (list.length === 0 && empty) return <Text size="sm" c="dimmed">{empty}</Text>
+  return <Stack gap="xs">{list.map((e) => <Entry key={e.id} v={v} e={e} isPublicView={isPublicView} onPublish={onPublish} />)}</Stack>
+}
+
+/** Files chosen and uploaded at once (photos or PDF); their ids go with the form. */
+export function FilePicker({ files, onChange, max = 10, label }: { files: RequestFile[]; onChange(f: RequestFile[]): void; max?: number; label?: string }) {
+  const { t } = useTranslation()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const add = async (picked: File[]) => {
+    setBusy(true)
+    setError(null)
+    const out = [...files]
+    try {
+      for (const f of picked.slice(0, max - files.length)) out.push(await uploadRequestFile(f))
+    } catch (err) {
+      setError(errorText(t, err))
+    } finally {
+      setBusy(false)
+      onChange(out)
+    }
+  }
+  return (
+    <Stack gap={6}>
+      <Group gap="xs">
+        <FileButton multiple accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(f) => void add(f)} disabled={busy || files.length >= max}>
+          {(props) => <Button {...props} size="xs" variant="light" leftSection={busy ? <Loader size={12} /> : <IconPaperclip size={14} />}>
+            {label ?? t('requests.attach')}</Button>}
+        </FileButton>
+        <Text size="xs" c="dimmed">{t('requests.attachHint', { max })}</Text>
+      </Group>
+      {files.length > 0 && (
+        <Group gap="xs">
+          {files.map((f) => (
+            <Badge key={f.id} variant="default" leftSection={f.contentType.startsWith('image/') ? <IconPhoto size={12} /> : <IconFile size={12} />}
+              rightSection={<CloseButton size="xs" aria-label={t('common.delete')} onClick={() => onChange(files.filter((x) => x.id !== f.id))} />}>
+              {f.name}
+            </Badge>
+          ))}
+        </Group>
+      )}
+      {error && <Text size="sm" c="red">{error}</Text>}
+    </Stack>
+  )
+}
+
+/** The comment box: the team chooses the part; a resident's comment is always public. */
+export function CommentBox({ team, pending, error, onSend }: {
+  team: boolean; pending: boolean; error: unknown; onSend(v: { text: string; public: boolean; fileIds: number[] }, done: () => void): void
+}) {
+  const { t } = useTranslation()
+  const [text, setText] = useState('')
+  const [files, setFiles] = useState<RequestFile[]>([])
+  const [pub, setPub] = useState(!team)
+  const send = () => onSend({ text: text.trim(), public: pub, fileIds: files.map((f) => f.id) }, () => { setText(''); setFiles([]) })
+  return (
+    <Card withBorder data-testid="comment-box">
+      <Stack gap="xs">
+        <Textarea autosize minRows={2} maxRows={8} placeholder={team && !pub ? t('requests.comment.teamPlaceholder') : t('requests.comment.placeholder')}
+          value={text} onChange={(e) => setText(e.currentTarget.value)} />
+        <FilePicker files={files} onChange={setFiles} />
+        <Group justify="space-between">
+          {team ? (
+            <Checkbox label={t('requests.comment.public')} description={t('requests.comment.publicHint')} checked={pub}
+              onChange={(e) => setPub(e.currentTarget.checked)} />
+          ) : <span />}
+          <Button onClick={send} loading={pending} disabled={!text.trim() && files.length === 0}
+            leftSection={pub ? <IconEye size={16} /> : <IconLock size={16} />}>
+            {pub ? t('requests.comment.send') : t('requests.comment.sendTeam')}
+          </Button>
+        </Group>
+        {!!error && <Text size="sm" c="red">{errorText(t, error)}</Text>}
+      </Stack>
+    </Card>
+  )
+}
+
+/** The heading block of a request: number, title, state, urgency, category, place, assignees. */
+export function RequestFacts({ v, isPublicView }: { v: RequestView; isPublicView: boolean }) {
+  const { t, i18n } = useTranslation()
+  return (
+    <Stack gap={6}>
+      <Group gap="xs">
+        <ThemeIcon variant="light" size="md" aria-hidden><CategoryIcon icon={v.category.icon} /></ThemeIcon>
+        <Text size="sm" c="dimmed">{v.category.name} · №{v.number} · {formatDateTime(v.createdAt, i18n.language)}</Text>
+      </Group>
+      <Group gap="xs">
+        <StateBadge p={v.processGraph} state={v.state} isPublic={isPublicView} />
+        <UrgencyBadge u={v.urgency} />
+        {v.assignees.length > 0 && !isPublicView && (
+          <Badge variant="default" size="sm" leftSection={<IconUserCheck size={12} />}>{v.assignees.map((id) => personName(v, id, t)).join(', ')}</Badge>
+        )}
+      </Group>
+      <Text size="sm">{placeText(t, v.place)}</Text>
+    </Stack>
+  )
+}

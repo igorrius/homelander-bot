@@ -46,7 +46,8 @@
       "projects": "Projects",
       "car": "Call a car's owner",
       "services": "Community services",
-      "metrics": "Metrics and health of the system"
+      "metrics": "Metrics and health of the system",
+      "request": "File a request (a leak, the lift, the light)"
     },
     "apply": {
       "offer": "You are not registered yet. Fill in the application right here in Telegram: your number is already in it. It works for 1 hour.",
@@ -561,6 +562,34 @@
       "requested": "🗑 {{.Name}} asks to have their data erased. Decide on the person's card: erase it or decline the request.",
       "button": "Open the card",
       "declined": "The admins have not deleted your data for now. If you still want it deleted, please contact them."
+    },
+    "requests": {
+      "new": "🆕 New request #{{.Number}}: {{.Title}}\n{{.Category}} · {{.Urgency}}",
+      "assigned": "🛠 Request #{{.Number}} was assigned to you: {{.Title}}",
+      "residentComment": "💬 A resident wrote in request #{{.Number}} ({{.Title}}):",
+      "comment": "💬 News on your request #{{.Number}} ({{.Title}}):",
+      "state": "📋 Your request #{{.Number}} ({{.Title}}): {{.State}}",
+      "open": "Open the request",
+      "bot": {
+        "noAccess": "Requests are for the community's residents: once you have a premise here, you can file one.",
+        "noLink": "File a request in the cabinet on the community's site.",
+        "tooMany": "Too many links in a row. Try again in a few minutes.",
+        "open": "Describe the problem and add photos in the form. I'll tell you here about every step.",
+        "openButton": "📝 New request",
+        "reply": "💬 Reply",
+        "cancel": "Cancel",
+        "cancelled": "Cancelled",
+        "unavailable": "This request can't take comments any more.",
+        "askComment": "Write your comment on request No. {{.Number}} in one message.",
+        "added": "Comment added. The team will see it.",
+        "notAdded": "The comment wasn't added. Open the request in the cabinet.",
+        "take": "✋ Take it",
+        "taken": "✅ Request no. {{.Number}} ({{.Title}}) was taken by {{.Name}}",
+        "takenToast": "The request is yours",
+        "alreadyTaken": "Someone already took it",
+        "gone": "Request no. {{.Number}} ({{.Title}}) is no longer new",
+        "notYours": "This request is not for your team"
+      }
     }
   },
   "feed": {

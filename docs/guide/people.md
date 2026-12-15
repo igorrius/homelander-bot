@@ -301,8 +301,9 @@ open, and a section they cannot use says so when opened by its address.
 
 ### Sensitive permissions {#sensitive}
 
-Seven permissions open personal data, other people's rights or the whole system: see contacts, erase personal data,
-give roles, manage roles, manage modules, manage privacy, and manage integrations (agents and service accounts).
+Eight permissions open personal data, other people's rights or the whole system: see contacts, erase personal data,
+give roles, manage roles, manage modules, manage privacy, manage integrations (agents and service accounts), and
+set up [requests](requests.md) (it decides who sees a category's closed part).
 A module can mark a permission of its own as risky too (one that moves something physical, say). In the editor
 each is marked **Sensitive** in its own section, with the warning on hover. Adding one to a role alerts every Administrator in the bot, and an
 invitation for a role that carries one needs a phone. Managing modules is on the list because a module can read

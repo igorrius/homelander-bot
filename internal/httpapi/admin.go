@@ -238,6 +238,15 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Requests waiting for the viewer: new ones for a dispatcher, their own open ones for a worker.
+	out["waitingRequests"] = 0
+	if h.api.Requests != nil {
+		u, _ := CurrentUser(r)
+		if out["waitingRequests"], err = h.api.Requests.WaitingCount(r.Context(), u); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	// The personal data rules name no controller yet: an admin must say who it is.
 	out["privacyNoController"] = false
 	if h.api.Privacy != nil {

@@ -79,6 +79,8 @@ type Repos struct {
 	// ResidentList is the admins' list of residents' phones that approves applications (and the application
 	// settings); nil: none.
 	ResidentList ResidentListRepo
+	// Requests are the requests module's catalog, requests, timelines and files.
+	Requests RequestRepo
 	// Fields are the custom fields admins define and their values (#382).
 	Fields FieldRepo
 	// JoinRequests are the pending requests to join accepted chats (#389); nil: none are kept.
@@ -187,7 +189,9 @@ type UserCard struct {
 
 // UserService manages applications, review and admin changes to users.
 type UserService struct {
-	R          Repos
+	R Repos
+	// EraseHooks run when a person is erased, in the transaction, to wipe what modules keep about them.
+	EraseHooks []func(ctx context.Context, userID int64) error
 	Now        Clock
 	Limits     *ratelimit.Limiter
 	Region     string

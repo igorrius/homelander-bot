@@ -79,6 +79,8 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/modules/questionnaires/:id', page: 'guide/questionnaires', anchor: 'while-it-runs', tabs: { results: 'answers', report: 'reports#questionnaire' } },
   { path: '/admin/modules/projects', page: 'guide/projects', anchor: 'in-the-admin-panel' },
   { path: '/admin/modules/vehicles', page: 'guide/vehicles', anchor: 'in-the-panel' },
+  { path: '/admin/requests', page: 'guide/requests', anchor: 'in-the-panel', tabs: { setup: 'categories' } },
+  { path: '/admin/requests/:id', page: 'guide/requests', anchor: 'parts' },
   { path: '/admin/modules/projects/settings', page: 'guide/projects', anchor: 'in-the-admin-panel' },
   { path: '/admin/modules/projects/:id', page: 'guide/projects', anchor: 'what-a-project-holds', tabs: { report: 'reports#project' } },
   { path: '/admin/notifications', page: 'guide/chats', anchor: 'notifications' },
@@ -102,6 +104,9 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/my/privacy', page: 'residents', anchor: 'my-data' },
   { path: '/my/tokens', page: 'residents', anchor: 'api-tokens' },
   { path: '/my/vehicles', page: 'residents', anchor: 'vehicles' },
+  { path: '/my/requests', page: 'residents', anchor: 'requests' },
+  { path: '/my/requests/new', page: 'residents', anchor: 'requests' },
+  { path: '/my/requests/:id', page: 'residents', anchor: 'requests' },
   { path: '/my/m/:module/:page', page: 'residents', anchor: 'module-pages' },
 ]
 

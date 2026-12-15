@@ -10,6 +10,7 @@ export type Permission =
   | 'people.view' | 'people.contacts' | 'people.manage' | 'applications.review' | 'property.manage' | 'people.erase' | 'roles.assign'
   | 'feed.publish' | 'polls.manage' | 'polls.results.view' | 'questionnaires.manage' | 'chats.manage' | 'pages.manage' | 'invite.send'
   | 'penalties.manage' | 'projects.manage' | 'vehicles.manage' | 'reports.view'
+  | 'requests.file_for' | 'requests.dispatch' | 'requests.work' | 'requests.manage'
   | 'roles.manage' | 'stock.manage' | 'labels.manage' | 'site.manage' | 'modules.manage' | 'data.manage'
   | 'notifications.manage' | 'privacy.manage' | 'backups.manage' | 'audit.view' | 'integrations.manage'
 
@@ -129,6 +130,7 @@ export const pagePermission: Record<string, Permission | readonly Permission[]> 
   '/admin/modules/projects': 'projects.manage',
   '/admin/modules/penalties': 'penalties.manage',
   '/admin/modules/vehicles': 'vehicles.manage',
+  '/admin/requests': ['requests.work', 'requests.manage', 'requests.file_for'],
 }
 
 /** The permission (or any-of list) a panel path needs (query and trailing slash ignored); "staff" for a path not listed. */

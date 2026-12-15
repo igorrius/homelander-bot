@@ -1,0 +1,153 @@
+import { Alert, Button, Checkbox, Group, Modal, MultiSelect, Select, Stack, Text, Textarea } from '@mantine/core'
+import { IconArrowsShuffle, IconUserPlus } from '@tabler/icons-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { pickText } from '../../api/installedModules'
+import { useAssign, useAssignable, useMove, useTransition, type RequestEdge, type RequestFile, type RequestView } from '../../api/requests'
+import { errorText, fieldErrors } from '../../lib/errors'
+import { FilePicker } from './parts'
+import { isFinal, stateName } from '../../lib/requests'
+
+/** Edges that end in a final step (close, reject, cancel) look like a warning. */
+function edgeColor(v: RequestView, e: RequestEdge): string | undefined {
+  if (!isFinal(v.processGraph, e.to)) return undefined
+  return e.to === 'closed' ? 'teal' : 'red'
+}
+
+/** The buttons of the moves the viewer may take now; a move that asks for something opens its form. */
+export function EdgeButtons({ v, isPublicView }: { v: RequestView; isPublicView: boolean }) {
+  const { t, i18n } = useTranslation()
+  const [open, setOpen] = useState<RequestEdge | null>(null)
+  const go = useTransition(v.id)
+  if (v.edges.length === 0) return null
+  return (
+    <>
+      <Group gap="xs">
+        {v.edges.map((e) => (
+          <Button key={e.id} size="sm" variant={isFinal(v.processGraph, e.to) ? 'light' : 'filled'} color={edgeColor(v, e)} data-testid={`edge-${e.id}`}
+            loading={go.isPending && go.variables?.edge === e.id}
+            onClick={() => (e.require.length ? setOpen(e) : go.mutate({ edge: e.id }))}>
+            {pickText(e.label, i18n.language) || e.id}
+          </Button>
+        ))}
+      </Group>
+      {go.error && !open && <Alert color="red" mt="xs">{errorText(t, go.error)}</Alert>}
+      <Modal opened={open !== null} onClose={() => setOpen(null)} title={open ? pickText(open.label, i18n.language) : ''}>
+        {open && <EdgeForm v={v} e={open} isPublicView={isPublicView} onDone={() => setOpen(null)} />}
+      </Modal>
+    </>
+  )
+}
+
+function EdgeForm({ v, e, isPublicView, onDone }: { v: RequestView; e: RequestEdge; isPublicView: boolean; onDone(): void }) {
+  const { t, i18n } = useTranslation()
+  const go = useTransition(v.id)
+  const needsAssignee = e.require.some((f) => f.type === 'assignee')
+  const people = useAssignable(v.categoryId, needsAssignee)
+  const [assignees, setAssignees] = useState<string[]>(v.assignees.map(String))
+  const [texts, setTexts] = useState<Record<string, string>>({})
+  const [files, setFiles] = useState<Record<string, RequestFile[]>>({})
+  const fields = fieldErrors(t, go.error)
+  const submit = () => go.mutate({
+    edge: e.id, assignees: needsAssignee ? assignees.map(Number) : undefined, texts,
+    files: Object.fromEntries(Object.entries(files).map(([k, fs]) => [k, fs.map((f) => f.id)])),
+  }, { onSuccess: onDone })
+  return (
+    <Stack>
+      <Text size="sm" c="dimmed">{t('requests.edgeTo', { to: stateName(v.processGraph, e.to, i18n.language, isPublicView) })}</Text>
+      {e.require.map((f) => {
+        const label = pickText(f.label, i18n.language) || f.key
+        const hint = f.public ? t('requests.field.public') : t('requests.field.team')
+        if (f.type === 'assignee') {
+          return (
+            <MultiSelect key={f.key} label={label} required={f.required} searchable data={(people.data ?? []).map((p) => ({ value: String(p.id), label: p.name }))}
+              value={assignees} onChange={setAssignees} error={fields[f.key]} nothingFoundMessage={t('requests.noAssignable')} />
+          )
+        }
+        if (f.type === 'files') {
+          return (
+            <Stack key={f.key} gap={4}>
+              <Text size="sm" fw={500}>{label}</Text>
+              <FilePicker files={files[f.key] ?? []} onChange={(fs) => setFiles((m) => ({ ...m, [f.key]: fs }))} />
+              <Text size="xs" c="dimmed">{hint}</Text>
+            </Stack>
+          )
+        }
+        return (
+          <Textarea key={f.key} label={label} required={f.required} description={hint} autosize minRows={3}
+            value={texts[f.key] ?? ''} onChange={(ev) => { const s = ev.currentTarget.value; setTexts((m) => ({ ...m, [f.key]: s })) }}
+            error={fields[f.key]} />
+        )
+      })}
+      {go.error && Object.keys(fields).length === 0 && <Alert color="red">{errorText(t, go.error)}</Alert>}
+      <Group justify="flex-end">
+        <Button variant="default" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button onClick={submit} loading={go.isPending} color={edgeColor(v, e)}>{pickText(e.label, i18n.language)}</Button>
+      </Group>
+    </Stack>
+  )
+}
+
+/** The dispatcher's tools: move to any step with a comment, and change the assignees. */
+export function DispatcherTools({ v }: { v: RequestView }) {
+  const { t } = useTranslation()
+  const [moving, setMoving] = useState(false)
+  const [assigning, setAssigning] = useState(false)
+  return (
+    <>
+      <Group gap="xs">
+        {v.canAssign && <Button size="sm" variant="default" leftSection={<IconUserPlus size={16} />} onClick={() => setAssigning(true)}>{t('requests.assign')}</Button>}
+        {v.canMove && <Button size="sm" variant="default" leftSection={<IconArrowsShuffle size={16} />} onClick={() => setMoving(true)}>{t('requests.move.button')}</Button>}
+      </Group>
+      <Modal opened={moving} onClose={() => setMoving(false)} title={t('requests.move.title')}>
+        {moving && <MoveForm v={v} onDone={() => setMoving(false)} />}
+      </Modal>
+      <Modal opened={assigning} onClose={() => setAssigning(false)} title={t('requests.assign')}>
+        {assigning && <AssignForm v={v} onDone={() => setAssigning(false)} />}
+      </Modal>
+    </>
+  )
+}
+
+function MoveForm({ v, onDone }: { v: RequestView; onDone(): void }) {
+  const { t, i18n } = useTranslation()
+  const move = useMove(v.id)
+  const [to, setTo] = useState<string | null>(null)
+  const [text, setText] = useState('')
+  const [pub, setPub] = useState(false)
+  const fields = fieldErrors(t, move.error)
+  return (
+    <Stack>
+      <Text size="sm" c="dimmed">{t('requests.move.hint')}</Text>
+      <Select label={t('requests.move.to')} required value={to} onChange={setTo} error={fields.to}
+        data={v.processGraph.nodes.filter((n) => n.id !== v.state).map((n) => ({ value: n.id, label: stateName(v.processGraph, n.id, i18n.language) }))} />
+      <Textarea label={t('requests.move.comment')} required autosize minRows={3} value={text} onChange={(e) => setText(e.currentTarget.value)} error={fields.text} />
+      <Checkbox label={t('requests.comment.public')} description={t('requests.comment.publicHint')} checked={pub} onChange={(e) => setPub(e.currentTarget.checked)} />
+      {move.error && Object.keys(fields).length === 0 && <Alert color="red">{errorText(t, move.error)}</Alert>}
+      <Group justify="flex-end">
+        <Button variant="default" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button disabled={!to || !text.trim()} loading={move.isPending} onClick={() => to && move.mutate({ to, text: text.trim(), public: pub }, { onSuccess: onDone })}>
+          {t('requests.move.submit')}
+        </Button>
+      </Group>
+    </Stack>
+  )
+}
+
+function AssignForm({ v, onDone }: { v: RequestView; onDone(): void }) {
+  const { t } = useTranslation()
+  const people = useAssignable(v.categoryId)
+  const assign = useAssign(v.id)
+  const [ids, setIds] = useState<string[]>(v.assignees.map(String))
+  return (
+    <Stack>
+      <MultiSelect label={t('requests.assignees')} description={t('requests.assigneesHint')} searchable value={ids} onChange={setIds}
+        data={(people.data ?? []).map((p) => ({ value: String(p.id), label: p.name }))} nothingFoundMessage={t('requests.noAssignable')} />
+      {assign.error && <Alert color="red">{errorText(t, assign.error)}</Alert>}
+      <Group justify="flex-end">
+        <Button variant="default" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button loading={assign.isPending} onClick={() => assign.mutate(ids.map(Number), { onSuccess: onDone })}>{t('common.save')}</Button>
+      </Group>
+    </Stack>
+  )
+}

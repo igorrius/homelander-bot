@@ -43,6 +43,8 @@ type API struct {
 	Projects *domain.ProjectService
 	// Vehicles are residents' cars; nil serves none of it.
 	Vehicles *domain.VehicleService
+	// Requests is the requests module (epic #445); nil: its routes are left out.
+	Requests *domain.RequestService
 	// CommunityReports builds the register and coverage reports.
 	CommunityReports *domain.CommunityReportService
 	// ReportCards posts report cards to chats; nil answers try_later.

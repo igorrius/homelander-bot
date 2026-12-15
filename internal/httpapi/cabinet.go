@@ -35,6 +35,7 @@ func RegisterCabinet(s *Server, api API) {
 	registerProjectsExpenses(h)
 	registerProjectsTelegram(h)
 	registerVehiclesCabinet(h)
+	registerRequestsCabinet(h)
 	registerVehicleCallsCabinet(h)
 	registerActionsCabinet(h)
 	registerModulePages(h)

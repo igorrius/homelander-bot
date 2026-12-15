@@ -134,6 +134,8 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.QuestionnaireProposalKinds(e.deps.Questionnaires, nil))
 	// The vehicles module is not in Defs (off); TestMCPVehicles turns it on.
 	e.deps.Vehicles = &domain.VehicleService{R: r, Now: c.Now, Modules: modules}
+	// The requests module is not in Defs (off); TestMCPRequests turns it on.
+	e.deps.Requests = &domain.RequestService{R: r, Now: c.Now, Modules: modules, Region: "UA"}
 	e.deps.Roles = &domain.RoleService{R: r, Now: c.Now, Region: "UA", Secret: []byte("0123456789abcdef0123456789abcdef")}
 	texts, err := domain.LoadPermissionTexts(web.Locales(), "en")
 	if err != nil {
