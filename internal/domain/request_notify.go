@@ -142,10 +142,17 @@ func (s *RequestService) notifyResident(ctx context.Context, r Request, kind, te
 		seen[id] = true
 		// The author who is also on the team (an admin filing for themself) still gets the cabinet link.
 		s.send(ctx, id, func(loc string) OutMessage {
+			var m OutMessage
 			if kind == "comment" {
-				return s.message(loc, "comment", r, text, false)
+				m = s.message(loc, "comment", r, text, false)
+			} else {
+				m = s.message(loc, "state", r, text, false, "State", nodeName(node, true, loc))
 			}
-			return s.message(loc, "state", r, text, false, "State", nodeName(node, true, loc))
+			// An open request can be answered from the bot.
+			if node.Kind != NodeFinal {
+				m.Keyboard = s.replyKeyboard(loc, r.ID)
+			}
+			return m
 		}, r)
 	}
 }

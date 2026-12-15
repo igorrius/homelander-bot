@@ -340,6 +340,9 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	bot.HandleFile(projects)
 	bot.HandleStart("project_", projects)
 	bot.HandleCommand("projects", projects)
+	bot.HandleButtons(domain.RequestButtonPrefix, requests, "")
+	bot.HandleCommand("request", requests)
+	bot.HandleText(requests)
 	bot.HandleButtons("veh:", vehicles, "")
 	bot.HandleCommand("car", vehicles)
 	bot.HandleText(vehicles)
@@ -354,6 +357,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	}
 	projects.BotURL, projects.LoginLink, projects.Messengers, projects.Feed = bot.BotURL, auth.CreateLoginLink, messengers, feed
 	vehicles.Messengers = messengers
+	requests.LoginLink, requests.Messengers = auth.CreateLoginLink, messengers
 	questionnaires.BotURL, questionnaires.LoginLink, questionnaires.Messengers = bot.BotURL, auth.CreateLoginLink, messengers
 	bot.HandleStart("q_", questionnaires)
 	renderer := report.New(tr)

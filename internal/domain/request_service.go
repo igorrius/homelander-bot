@@ -30,6 +30,12 @@ type RequestService struct {
 	Events func(ctx context.Context, topic string, payload map[string]any)
 	// FileAdded is told when a file is stored, so the document backup runs soon; nil: nothing.
 	FileAdded func()
+	// LoginLink mints a one-time login link to a cabinet path for /request; nil answers without one.
+	LoginLink func(ctx context.Context, userID int64, next string) (string, error)
+	// Messengers answer the bot at once (a login link never waits in the outbox).
+	Messengers Messengers
+
+	dialogs dialogs
 }
 
 // Def is the requests module's registry entry: off by default.

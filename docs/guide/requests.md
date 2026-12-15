@@ -6,8 +6,7 @@ process until it is closed, and the resident hears about every step that concern
 it on in **Modules and integrations → Modules**.
 
 ::: info Being built
-The bot's own form (`/request`) and the process editor come in later versions; for now a resident files in the
-cabinet, and the bot sends them every step.
+The process editor, deadlines and links to other modules come in later versions.
 :::
 
 ## Who does what {#roles}
@@ -37,6 +36,9 @@ A request has a category, a short title, a text with up to 10 files (photos or P
 an entrance, a house or the whole community. A resident files only about their own premises or the shared places
 they live by, with the category's default urgency, and at most 10 requests a day. Staff with **File requests for
 others** may choose any place and urgency, and file for a resident or for a caller (a name and a phone).
+
+In the bot, `/request` sends a one-time link to the form. Every message the bot sends a resident about an open
+request has **Reply**: the next message they send is added as a public comment.
 
 ## The process {#process}
 

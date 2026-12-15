@@ -46,7 +46,8 @@
       "projects": "Projects",
       "car": "Call a car's owner",
       "services": "Community services",
-      "metrics": "Metrics and health of the system"
+      "metrics": "Metrics and health of the system",
+      "request": "File a request (a leak, the lift, the light)"
     },
     "apply": {
       "offer": "You are not registered yet. Fill in the application right here in Telegram: your number is already in it. It works for 1 hour.",
@@ -568,7 +569,21 @@
       "residentComment": "💬 A resident wrote in request #{{.Number}} ({{.Title}}):",
       "comment": "💬 News on your request #{{.Number}} ({{.Title}}):",
       "state": "📋 Your request #{{.Number}} ({{.Title}}): {{.State}}",
-      "open": "Open the request"
+      "open": "Open the request",
+      "bot": {
+        "noAccess": "Requests are for the community's residents: once you have a premise here, you can file one.",
+        "noLink": "File a request in the cabinet on the community's site.",
+        "tooMany": "Too many links in a row. Try again in a few minutes.",
+        "open": "Describe the problem and add photos in the form. I'll tell you here about every step.",
+        "openButton": "📝 New request",
+        "reply": "💬 Reply",
+        "cancel": "Cancel",
+        "cancelled": "Cancelled",
+        "unavailable": "This request can't take comments any more.",
+        "askComment": "Write your comment on request No. {{.Number}} in one message.",
+        "added": "Comment added. The team will see it.",
+        "notAdded": "The comment wasn't added. Open the request in the cabinet."
+      }
     }
   },
   "feed": {
