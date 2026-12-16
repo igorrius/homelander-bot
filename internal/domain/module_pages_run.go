@@ -176,7 +176,76 @@ func (r *ModuleRuntime) OpenPage(ctx context.Context, code, page, arg string, us
 	if err := json.Unmarshal(out, &c); err != nil {
 		return ModulePageContent{}, err
 	}
+	r.pictures(ctx, m, &c)
 	return c, nil
+}
+
+// pictures gives every picture of a page an address the viewer can load, when the module may read an item that
+// refers to it (its own data or what its manifest reads, of a module that is on); any other picture is left out
+// (no address) and shows as an empty frame.
+func (r *ModuleRuntime) pictures(ctx context.Context, m InstalledModule, c *ModulePageContent) {
+	if r.Data == nil {
+		return
+	}
+	allowed := map[int64]bool{}
+	for _, img := range PageImages(c) {
+		ok, seen := allowed[img.Asset]
+		if !seen {
+			ok = r.pictureAllowed(ctx, m, img.Asset)
+			allowed[img.Asset] = ok
+		}
+		if ok {
+			img.Src = r.Data.SignedAssetURL(img.Asset)
+		}
+	}
+}
+
+func (r *ModuleRuntime) pictureAllowed(ctx context.Context, m InstalledModule, asset int64) bool {
+	refs, err := r.R.Data.AssetRefs(ctx, asset)
+	if err != nil || len(refs) == 0 {
+		return false
+	}
+	off, err := r.Data.Modules.DisabledOwners(ctx)
+	if err != nil {
+		return false
+	}
+	for _, ref := range refs {
+		if !off[ref.Owner] && m.Manifest.CanRead(ref.Key) {
+			return true
+		}
+	}
+	return false
+}
+
+// PageImages are the pictures a page names, wherever they sit.
+func PageImages(c *ModulePageContent) []*PageImage {
+	var out []*PageImage
+	add := func(img *PageImage) {
+		if img != nil && img.Asset > 0 {
+			out = append(out, img)
+		}
+	}
+	var walk func(bs []PageBlock)
+	walk = func(bs []PageBlock) {
+		for i := range bs {
+			b := &bs[i]
+			add(b.Image)
+			for j := range b.Items {
+				add(b.Items[j].Avatar)
+				add(b.Items[j].Image)
+				walk(b.Items[j].Children)
+			}
+			for j := range b.Rows {
+				for _, cell := range b.Rows[j].Cells {
+					add(cell.Avatar)
+				}
+			}
+			walk(b.Children)
+			walk(b.Aside)
+		}
+	}
+	walk(c.Blocks)
+	return out
 }
 
 // ErrPageLimited refuses a page opened, a call pressed or a form sent too often.

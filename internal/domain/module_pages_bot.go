@@ -425,7 +425,7 @@ func (r *botPage) render(title string, blocks []PageBlock) (string, [][]LinkButt
 				n++
 				var cells []string
 				for _, col := range bl.Columns {
-					if v := string(row.Cells[col.Key]); v != "" {
+					if v := string(row.Cells[col.Key].Text); v != "" {
 						cells = append(cells, esc(v))
 					}
 				}

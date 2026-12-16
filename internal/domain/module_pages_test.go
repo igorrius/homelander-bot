@@ -65,7 +65,7 @@ func TestModulePagesManifest(t *testing.T) {
 	}
 	bad := boardManifest()
 	bad.Pages = append(bad.Pages, domain.ModulePage{Name: "journal", Title: map[string]string{"en": "J"}, Permission: "nobody",
-		Surfaces: []string{"bot", "fax"}, Icon: "rocket", AdminGroup: "system", Card: true})
+		Surfaces: []string{"bot", "fax"}, Icon: "no-such-icon", AdminGroup: "system", Card: true})
 	bad.People.Read = false
 	bad.Forms[0].Fields[2].Permission = "nobody"
 	var v *domain.ValidationError
@@ -74,6 +74,38 @@ func TestModulePagesManifest(t *testing.T) {
 		v.Fields["pages.1.icon"] != "invalid" || v.Fields["pages.1.admin_group"] != "invalid" ||
 		v.Fields["pages.1.card"] != "invalid" || v.Fields["forms.0.fields"] == "" {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestModulePageParent(t *testing.T) {
+	t.Parallel()
+	title := map[string]string{"en": "x"}
+	sub := func(name, parent string) domain.ModulePage {
+		return domain.ModulePage{Name: name, Title: title, Permission: "read", Surfaces: []string{"admin"}, Parent: parent}
+	}
+	ok := boardManifest()
+	ok.Pages = append(ok.Pages, sub("question", "journal"))
+	if err := ok.Validate(nil); err != nil {
+		t.Fatalf("a sub-page: %v", err)
+	}
+	for want, pages := range map[string][]domain.ModulePage{
+		"invalid": {sub("a", "a")},
+		"unknown": {sub("a", "nope")},
+		"nested":  {sub("a", "journal"), sub("b", "a")},
+	} {
+		m := boardManifest()
+		m.Pages = append(m.Pages, pages...)
+		var v *domain.ValidationError
+		err := m.Validate(nil)
+		found := false
+		if errors.As(err, &v) {
+			for k, code := range v.Fields {
+				found = found || strings.HasSuffix(k, ".parent") && code == want
+			}
+		}
+		if !found {
+			t.Errorf("%s: err = %v", want, err)
+		}
 	}
 }
 

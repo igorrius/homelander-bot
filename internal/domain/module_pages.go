@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/igorrius/homelander-bot/internal/domain/pageicons"
 )
 
 // Module pages (docs/superpowers/specs/2026-12-14-module-pages-design.md): a module declares pages and forms in its
@@ -34,10 +36,9 @@ const (
 // Admin menu groups a module page may join (no new groups).
 var pageAdminGroups = []string{"residents", "buildings", "communication", "affairs"}
 
-// PageIcons are the icon names a page may use; the panel maps each to its own icon.
-var PageIcons = []string{"gavel", "vote", "file", "list", "calendar", "chart", "users", "user", "home", "building",
-	"key", "car", "tool", "bolt", "droplet", "flame", "bell", "message", "clipboard", "check", "alert", "info",
-	"settings", "star", "heart", "money", "box", "map", "clock", "shield"}
+// ValidPageIcon says whether a page, a menu item or a block may name the icon: any outline icon of Tabler Icons by its
+// name (gavel, file-text, bulb, …), or one of the short names of the first catalog (vote, file, chart, …).
+func ValidPageIcon(name string) bool { return pageicons.Name(name) != "" }
 
 // Limits of pages, forms and what a module answers.
 const (
@@ -45,7 +46,11 @@ const (
 	moduleMaxForms     = 20
 	moduleMaxFormField = 30
 	pageMaxBlocks      = 60
-	pageMaxBytes       = 64 << 10
+	pageMaxNodes       = 400
+	pageMaxDepth       = 6
+	pageMaxRows        = 200
+	pageMaxBytes       = 256 << 10
+	pageMaxDocument    = 100000
 	pageMaxButtons     = 8
 	pageMaxRowButtons  = 3
 	pageMaxArg         = 200
@@ -76,6 +81,9 @@ type ModulePage struct {
 	// Command is the page's own command in the bot's menu (without "/"), for a page shown in the bot; empty means
 	// the page's name.
 	Command string `json:"command,omitempty"`
+	// Parent makes the page a sub-page of another of the module's pages: menus show it under the parent, and its
+	// crumbs start there.
+	Parent string `json:"parent,omitempty"`
 }
 
 // BotCommand is the page's command in the bot's menu, or "" when the page is not in the bot.
@@ -165,7 +173,7 @@ func checkPages(v validation, m *ModuleManifest) {
 		}
 		seen[p.Name] = true
 		checkLocalized(v, f+".title", p.Title, 60, true)
-		if p.Icon != "" && !slices.Contains(PageIcons, p.Icon) {
+		if p.Icon != "" && !ValidPageIcon(p.Icon) {
 			v.add(f+".icon", "invalid")
 		}
 		if p.Permission == "" {
@@ -179,6 +187,15 @@ func checkPages(v validation, m *ModuleManifest) {
 		for j, s := range p.Surfaces {
 			if (s != PageSurfaceAdmin && s != PageSurfaceCabinet && s != PageSurfaceBot) || slices.Index(p.Surfaces, s) != j {
 				v.add(f+".surfaces", "invalid")
+			}
+		}
+		if p.Parent != "" {
+			if p.Parent == p.Name {
+				v.add(f+".parent", "invalid")
+			} else if pp, ok := m.Page(p.Parent); !ok {
+				v.add(f+".parent", "unknown")
+			} else if pp.Parent != "" {
+				v.add(f+".parent", "nested") // one level of sub-pages
 			}
 		}
 		if p.AdminGroup != "" && !slices.Contains(pageAdminGroups, p.AdminGroup) {
@@ -305,7 +322,34 @@ type PageBadge struct {
 	Tone string   `json:"tone,omitempty"`
 }
 
-// PageItem is one entry of a stats, fields, cards, timeline or tabs block.
+// PageLink opens one of the module's pages with an arg, or a link (https://… or a path of this site).
+type PageLink struct {
+	Page string `json:"page,omitempty"`
+	Arg  string `json:"arg,omitempty"`
+	URL  string `json:"url,omitempty"`
+}
+
+// PageImage is a picture of the community's data space by its asset id; the core checks the module may read it and
+// fills Src with an address the viewer can load. Text is an avatar's letters when there is no picture.
+type PageImage struct {
+	Asset int64  `json:"asset,omitempty"`
+	Src   string `json:"src,omitempty"`
+	Text  string `json:"text,omitempty"`
+}
+
+// PageCrumb is one step of a page's crumbs: a label, and the page it opens (none for the page itself).
+type PageCrumb struct {
+	Label string  `json:"label"`
+	Page  string  `json:"page,omitempty"`
+	Arg   *string `json:"arg,omitempty"`
+}
+
+// PageSelect lets people tick a table's rows; its buttons run with the ticked rows' ids (comma-separated) as arg.
+type PageSelect struct {
+	Actions []PageButton `json:"actions"`
+}
+
+// PageItem is one entry of a stats, fields, cards, timeline, list, gallery or tabs block.
 type PageItem struct {
 	Label    FlexText     `json:"label,omitempty"`
 	Value    FlexText     `json:"value,omitempty"`
@@ -319,6 +363,15 @@ type PageItem struct {
 	At       string       `json:"at,omitempty"`
 	Arg      *string      `json:"arg,omitempty"`
 	Buttons  []PageButton `json:"buttons,omitempty"`
+	// Open opens a page or a link when the entry is pressed (list).
+	Open *PageLink `json:"open,omitempty"`
+	Icon string    `json:"icon,omitempty"`
+	// Avatar is a list entry's picture or letters; Image is a gallery's picture.
+	Avatar *PageImage `json:"avatar,omitempty"`
+	Image  *PageImage `json:"image,omitempty"`
+	// Count is a tab's number; Children the tab's own blocks (tabs switched without asking the module).
+	Count    *int        `json:"count,omitempty"`
+	Children []PageBlock `json:"children,omitempty"`
 }
 
 // PageColumn is a table's column.
@@ -327,13 +380,61 @@ type PageColumn struct {
 	Label string `json:"label"`
 	// Align is left (default), right or center.
 	Align string `json:"align,omitempty"`
+	// Width is xs, sm, md, lg or xl (none: shares what is left).
+	Width string `json:"width,omitempty"`
+	// Main is the column a row is titled by on a phone (default the first).
+	Main bool `json:"main,omitempty"`
+	// Hide "phone" leaves the column out on a phone.
+	Hide string `json:"hide,omitempty"`
+}
+
+// PageCell is a table's cell: a text, or {text, sub?, tone?, badge?, icon?, weight?, avatar?}.
+type PageCell struct {
+	Text   FlexText   `json:"text"`
+	Sub    string     `json:"sub,omitempty"`
+	Tone   string     `json:"tone,omitempty"`
+	Badge  bool       `json:"badge,omitempty"`
+	Icon   string     `json:"icon,omitempty"`
+	Weight string     `json:"weight,omitempty"`
+	Avatar *PageImage `json:"avatar,omitempty"`
+}
+
+// UnmarshalJSON takes a text, a number, a boolean or the object.
+func (c *PageCell) UnmarshalJSON(b []byte) error {
+	b = bytes.TrimSpace(b)
+	if len(b) > 0 && b[0] == '{' {
+		type cell PageCell
+		var v cell
+		dec := json.NewDecoder(bytes.NewReader(b))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&v); err != nil {
+			return err
+		}
+		*c = PageCell(v)
+		return nil
+	}
+	*c = PageCell{}
+	return c.Text.UnmarshalJSON(b)
+}
+
+// MarshalJSON writes a plain cell as its text.
+func (c PageCell) MarshalJSON() ([]byte, error) {
+	if c.Sub == "" && c.Tone == "" && !c.Badge && c.Icon == "" && c.Weight == "" && c.Avatar == nil {
+		return json.Marshal(string(c.Text))
+	}
+	type cell PageCell
+	return json.Marshal(cell(c))
 }
 
 // PageRow is a table's row: its cells by column key, and buttons for it.
 type PageRow struct {
-	Cells   map[string]FlexText `json:"cells"`
+	// ID is what a ticked row gives a select button.
+	ID      string              `json:"id,omitempty"`
+	Cells   map[string]PageCell `json:"cells"`
 	Buttons []PageButton        `json:"buttons,omitempty"`
 	Tone    string              `json:"tone,omitempty"`
+	// Open opens a page or a link when the row is pressed.
+	Open *PageLink `json:"open,omitempty"`
 }
 
 // PagePoint is a chart's point.
@@ -365,12 +466,48 @@ type PageBlock struct {
 	Form    string          `json:"form,omitempty"`
 	Arg     string          `json:"arg,omitempty"`
 	Values  json.RawMessage `json:"values,omitempty"`
+
+	// Containers (section, card, grid, row, split; tabs through its items) hold other blocks.
+	Children []PageBlock `json:"children,omitempty"`
+	// Aside is a split's side column.
+	Aside       []PageBlock  `json:"aside,omitempty"`
+	Description string       `json:"description,omitempty"`
+	Subtitle    string       `json:"subtitle,omitempty"`
+	Badge       *PageBadge   `json:"badge,omitempty"`
+	Icon        string       `json:"icon,omitempty"`
+	Actions     []PageButton `json:"actions,omitempty"`
+	Open        *PageLink    `json:"open,omitempty"`
+	Collapsible bool         `json:"collapsible,omitempty"`
+	Collapsed   bool         `json:"collapsed,omitempty"`
+	// Tokens: the only styling a module has.
+	Variant string `json:"variant,omitempty"`
+	Cols    int    `json:"cols,omitempty"`
+	Gap     string `json:"gap,omitempty"`
+	Size    string `json:"size,omitempty"`
+	Weight  string `json:"weight,omitempty"`
+	Align   string `json:"align,omitempty"`
+	Level   int    `json:"level,omitempty"`
+	// Table: a search field over its rows, ticking rows, and how it looks on a phone (cards or scroll).
+	Search FlexText    `json:"search,omitempty"`
+	Select *PageSelect `json:"select,omitempty"`
+	Phone  string      `json:"phone,omitempty"`
+	// Image: a picture of the data space, its caption and fit (cover or contain).
+	Image   *PageImage `json:"image,omitempty"`
+	Caption string     `json:"caption,omitempty"`
+	Fit     string     `json:"fit,omitempty"`
 }
 
 // ModulePageContent is a page as the module filled it, checked.
 type ModulePageContent struct {
-	Title  string      `json:"title,omitempty"`
-	Blocks []PageBlock `json:"blocks"`
+	Title    string       `json:"title,omitempty"`
+	Subtitle string       `json:"subtitle,omitempty"`
+	Badge    *PageBadge   `json:"badge,omitempty"`
+	Crumbs   []PageCrumb  `json:"crumbs,omitempty"`
+	Actions  []PageButton `json:"actions,omitempty"`
+	Menu     []PageButton `json:"menu,omitempty"`
+	Blocks   []PageBlock  `json:"blocks"`
+	// Icons are the drawings of the icons the page names (filled by the core).
+	Icons map[string]json.RawMessage `json:"icons,omitempty"`
 }
 
 // ModulePageGoto opens a page (the same one with a new arg, or another) after a call or a form.
@@ -391,7 +528,18 @@ type ModulePageReply struct {
 
 var (
 	pageBlockTypes = []string{"heading", "text", "notice", "stats", "fields", "table", "cards", "progress", "timeline",
-		"chart", "tabs", "buttons", "pager", "form", "divider"}
+		"chart", "tabs", "buttons", "pager", "form", "divider",
+		"section", "card", "grid", "row", "split", "list", "badge", "image", "gallery", "document", "empty"}
+	pageSizes = []string{"", "xs", "sm", "md", "lg", "xl"}
+	// pageTokenTypes say which blocks take each style token.
+	pageTokenTypes = map[string][]string{
+		"size":   {"text", "badge", "image", "stats"},
+		"gap":    {"section", "card", "grid", "row", "split", "list", "gallery"},
+		"weight": {"text"},
+		"align":  {"text", "heading", "row", "empty"},
+	}
+	pageAligns      = []string{"", "left", "center", "right"}
+	pageWeights     = []string{"", "normal", "bold"}
 	pageTones       = []string{"", "default", "muted", "info", "success", "warning", "danger"}
 	pageButtonStyle = []string{"", "default", "primary", "danger", "subtle"}
 	pageTimeRe      = regexp.MustCompile(`^([0-9]{4}-[0-9]{2}-[0-9]{2})(T([01][0-9]|2[0-3]):[0-5][0-9])?$`)
@@ -404,6 +552,10 @@ type pageCheck struct {
 	// noCall refuses call buttons: an action's answer has no page to call.
 	noCall  bool
 	problem string
+	// nodes counts the blocks met; icons and images collect what the page names.
+	nodes  int
+	icons  map[string]bool
+	images []*PageImage
 }
 
 func (c *pageCheck) bad(at, format string, a ...any) {
@@ -472,7 +624,7 @@ func (c *pageCheck) buttons(at string, bs []PageButton, max int) {
 				c.bad(p+".form", "the manifest has no form %q", b.Form)
 			}
 		case b.URL != "":
-			if !strings.HasPrefix(b.URL, "https://") && (!strings.HasPrefix(b.URL, "/") || strings.HasPrefix(b.URL, "//")) || len(b.URL) > 2000 {
+			if !validPageURL(b.URL) {
 				c.bad(p+".url", "a link is https://… or a path of this site (/…)")
 			}
 		}
@@ -489,15 +641,119 @@ func (c *pageCheck) buttons(at string, bs []PageButton, max int) {
 	}
 }
 
-func (c *pageCheck) block(at string, b PageBlock) {
+func (c *pageCheck) oneOf(at, v string, allowed []string, what string) {
+	if !slices.Contains(allowed, v) {
+		c.bad(at, "is one of %s", what)
+	}
+}
+
+func (c *pageCheck) icon(at, name string) {
+	if name == "" {
+		return
+	}
+	n := pageicons.Name(name)
+	if n == "" {
+		c.bad(at, "unknown icon %q: use a Tabler Icons outline name (gavel, file-text, bulb, …)", name)
+		return
+	}
+	if c.icons != nil {
+		c.icons[n] = true
+	}
+}
+
+func (c *pageCheck) link(at string, l *PageLink) {
+	if l == nil {
+		return
+	}
+	switch {
+	case (l.Page == "") == (l.URL == ""):
+		c.bad(at, "opens exactly one of page or url")
+	case l.Page != "":
+		if _, ok := c.man.Page(l.Page); !ok {
+			c.bad(at+".page", "the manifest has no page %q", l.Page)
+		}
+		c.arg(at+".arg", l.Arg)
+	default:
+		if !validPageURL(l.URL) {
+			c.bad(at+".url", "a link is https://… or a path of this site (/…)")
+		}
+	}
+}
+
+func validPageURL(u string) bool {
+	return (strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "/") && !strings.HasPrefix(u, "//")) && len(u) <= 2000
+}
+
+func (c *pageCheck) image(at string, img *PageImage, required bool) {
+	if img == nil {
+		if required {
+			c.bad(at, "is required: {asset: <id of a picture in the data space>}")
+		}
+		return
+	}
+	if img.Src != "" {
+		c.bad(at+".src", "is filled by the core: give asset")
+	}
+	if img.Asset < 0 || img.Asset == 0 && required {
+		c.bad(at+".asset", "is the id of a picture in the data space")
+	}
+	c.text(at+".text", img.Text, 3, false)
+	if img.Asset > 0 {
+		c.images = append(c.images, img)
+	}
+}
+
+func (c *pageCheck) badge(at string, b *PageBadge) {
+	if b != nil {
+		c.text(at+".text", string(b.Text), 40, true)
+		c.tone(at+".tone", b.Tone)
+	}
+}
+
+// children checks a container's blocks one level deeper.
+func (c *pageCheck) children(at string, bs []PageBlock, depth int, required bool) {
+	if required && len(bs) == 0 {
+		c.bad(at, "a container needs blocks")
+	}
+	for i := range bs {
+		c.block(at+"."+strconv.Itoa(i), &bs[i], depth+1)
+	}
+}
+
+func (c *pageCheck) block(at string, b *PageBlock, depth int) {
+	c.nodes++
+	if c.nodes == pageMaxNodes+1 {
+		c.bad(at, "a page has at most %d blocks in all", pageMaxNodes)
+	}
+	if depth > pageMaxDepth {
+		c.bad(at, "blocks nest at most %d deep", pageMaxDepth)
+		return
+	}
 	if !slices.Contains(pageBlockTypes, b.Type) {
 		c.bad(at+".type", "unknown block %q; blocks are %s", b.Type, strings.Join(pageBlockTypes, ", "))
 		return
 	}
 	c.tone(at+".tone", b.Tone)
+	c.oneOf(at+".size", b.Size, pageSizes, "xs, sm, md, lg, xl")
+	c.oneOf(at+".gap", b.Gap, pageSizes, "xs, sm, md, lg, xl")
+	c.oneOf(at+".align", b.Align, pageAligns, "left, center, right")
+	c.oneOf(at+".weight", b.Weight, pageWeights, "normal, bold")
+	c.icon(at+".icon", b.Icon)
+	c.badge(at+".badge", b.Badge)
+	c.link(at+".open", b.Open)
+	switch b.Type {
+	case "section", "card", "grid", "row", "split":
+	default:
+		if len(b.Children) > 0 || len(b.Aside) > 0 {
+			c.bad(at+".children", "only section, card, grid, row and split hold blocks")
+		}
+	}
 	switch b.Type {
 	case "heading":
 		c.text(at+".text", b.Text, pageMaxLine, true)
+		if b.Level < 0 || b.Level > 3 {
+			c.bad(at+".level", "is 1, 2 or 3")
+		}
 	case "text":
 		c.text(at+".text", b.Text, pageMaxText, true)
 	case "notice":
@@ -511,44 +767,20 @@ func (c *pageCheck) block(at string, b PageBlock) {
 		if len(b.Items) == 0 || len(b.Items) > max {
 			c.bad(at+".items", "1 to %d items", max)
 		}
+		if b.Cols < 0 || b.Cols > 4 {
+			c.bad(at+".cols", "is 1 to 4")
+		}
 		for i, it := range b.Items {
 			p := at + ".items." + strconv.Itoa(i)
 			c.text(p+".label", string(it.Label), pageMaxLine, true)
 			c.text(p+".value", string(it.Value), pageMaxLine, false)
 			c.text(p+".hint", it.Hint, pageMaxLine, false)
 			c.tone(p+".tone", it.Tone)
+			c.badge(p+".badge", it.Badge)
+			c.icon(p+".icon", it.Icon)
 		}
 	case "table":
-		if len(b.Columns) == 0 || len(b.Columns) > 8 {
-			c.bad(at+".columns", "1 to 8 columns")
-		}
-		keys := map[string]bool{}
-		for i, col := range b.Columns {
-			p := at + ".columns." + strconv.Itoa(i)
-			if !moduleNameRe.MatchString(col.Key) || keys[col.Key] {
-				c.bad(p+".key", "a unique key: a-z, 0-9, _")
-			}
-			keys[col.Key] = true
-			c.text(p+".label", col.Label, 60, true)
-			if !slices.Contains([]string{"", "left", "right", "center"}, col.Align) {
-				c.bad(p+".align", "is left, right or center")
-			}
-		}
-		if len(b.Rows) > 100 {
-			c.bad(at+".rows", "at most 100 rows: page through the rest with a pager")
-		}
-		c.text(at+".empty", b.Empty, pageMaxLine, false)
-		for i, r := range b.Rows {
-			p := at + ".rows." + strconv.Itoa(i)
-			for k, v := range r.Cells {
-				if !keys[k] {
-					c.bad(p+".cells."+k, "no column has this key")
-				}
-				c.text(p+".cells."+k, string(v), pageMaxLine, false)
-			}
-			c.tone(p+".tone", r.Tone)
-			c.buttons(p+".buttons", r.Buttons, pageMaxRowButtons)
-		}
+		c.table(at, b)
 	case "cards":
 		if len(b.Items) == 0 || len(b.Items) > 50 {
 			c.bad(at+".items", "1 to 50 cards")
@@ -559,10 +791,23 @@ func (c *pageCheck) block(at string, b PageBlock) {
 			c.text(p+".subtitle", it.Subtitle, pageMaxLine, false)
 			c.text(p+".text", it.Text, pageMaxText, false)
 			c.text(p+".meta", it.Meta, pageMaxLine, false)
-			if it.Badge != nil {
-				c.text(p+".badge.text", string(it.Badge.Text), 40, true)
-				c.tone(p+".badge.tone", it.Badge.Tone)
-			}
+			c.badge(p+".badge", it.Badge)
+			c.buttons(p+".buttons", it.Buttons, pageMaxRowButtons)
+		}
+	case "list":
+		if len(b.Items) == 0 || len(b.Items) > 100 {
+			c.bad(at+".items", "1 to 100 entries")
+		}
+		for i := range b.Items {
+			it := &b.Items[i]
+			p := at + ".items." + strconv.Itoa(i)
+			c.text(p+".title", string(it.Title), pageMaxLine, true)
+			c.text(p+".subtitle", it.Subtitle, pageMaxLine, false)
+			c.text(p+".meta", it.Meta, pageMaxLine, false)
+			c.badge(p+".badge", it.Badge)
+			c.icon(p+".icon", it.Icon)
+			c.image(p+".avatar", it.Avatar, false)
+			c.link(p+".open", it.Open)
 			c.buttons(p+".buttons", it.Buttons, pageMaxRowButtons)
 		}
 	case "progress":
@@ -600,12 +845,22 @@ func (c *pageCheck) block(at string, b PageBlock) {
 		if len(b.Items) < 2 || len(b.Items) > 8 {
 			c.bad(at+".items", "2 to 8 tabs")
 		}
-		for i, it := range b.Items {
+		local := slices.ContainsFunc(b.Items, func(it PageItem) bool { return it.Children != nil })
+		for i := range b.Items {
+			it := &b.Items[i]
 			p := at + ".items." + strconv.Itoa(i)
 			c.text(p+".label", string(it.Label), 40, true)
-			if it.Arg == nil {
-				c.bad(p+".arg", "is required (the page's arg when the tab is open)")
-			} else {
+			if it.Count != nil && *it.Count < 0 {
+				c.bad(p+".count", "is 0 or more")
+			}
+			switch {
+			case local && it.Arg != nil:
+				c.bad(p, "a tab has either children (its own blocks) or arg (the page asks the module), and all tabs alike")
+			case local:
+				c.children(p+".children", it.Children, depth, false)
+			case it.Arg == nil:
+				c.bad(p+".arg", "is required (the page's arg when the tab is open), or give every tab children")
+			default:
 				c.arg(p+".arg", *it.Arg)
 			}
 		}
@@ -639,39 +894,216 @@ func (c *pageCheck) block(at string, b PageBlock) {
 				c.bad(at+".values", "%v", err)
 			}
 		}
+	case "section":
+		c.text(at+".title", b.Title, pageMaxLine, false)
+		c.text(at+".description", b.Description, pageMaxText, false)
+		c.oneOf(at+".variant", b.Variant, []string{"", "card", "plain", "subtle"}, "card, plain, subtle")
+		if b.Collapsible && b.Title == "" {
+			c.bad(at+".title", "a section that folds needs a title")
+		}
+		c.buttons(at+".actions", b.Actions, 4)
+		c.children(at+".children", b.Children, depth, true)
+	case "card":
+		c.text(at+".title", b.Title, pageMaxLine, true)
+		c.text(at+".subtitle", b.Subtitle, pageMaxLine, false)
+		c.image(at+".image", b.Image, false)
+		c.buttons(at+".actions", b.Actions, 4)
+		c.children(at+".children", b.Children, depth, false)
+	case "grid":
+		if b.Cols < 0 || b.Cols > 4 {
+			c.bad(at+".cols", "is 1 to 4 (a phone shows one)")
+		}
+		c.children(at+".children", b.Children, depth, true)
+	case "row":
+		c.children(at+".children", b.Children, depth, true)
+	case "split":
+		c.children(at+".children", b.Children, depth, true)
+		c.children(at+".aside", b.Aside, depth, true)
+	case "badge":
+		c.text(at+".text", b.Text, 40, true)
+	case "image":
+		c.image(at+".image", b.Image, true)
+		c.text(at+".caption", b.Caption, pageMaxLine, false)
+		c.oneOf(at+".fit", b.Fit, []string{"", "cover", "contain"}, "cover, contain")
+	case "gallery":
+		if len(b.Items) == 0 || len(b.Items) > 30 {
+			c.bad(at+".items", "1 to 30 pictures")
+		}
+		for i := range b.Items {
+			p := at + ".items." + strconv.Itoa(i)
+			c.image(p+".image", b.Items[i].Image, true)
+			c.text(p+".text", b.Items[i].Text, pageMaxLine, false)
+		}
+	case "document":
+		c.text(at+".title", b.Title, pageMaxLine, false)
+		c.text(at+".text", b.Text, pageMaxDocument, true)
+	case "empty":
+		c.text(at+".text", b.Text, pageMaxLine, true)
+		c.text(at+".title", b.Title, pageMaxLine, false)
+		c.buttons(at+".buttons", b.Buttons, 3)
+	}
+	for token, set := range map[string]bool{"size": b.Size != "", "gap": b.Gap != "", "weight": b.Weight != "",
+		"align": b.Align != ""} {
+		if set && !slices.Contains(pageTokenTypes[token], b.Type) {
+			c.bad(at+"."+token, "%s takes no %s (only %s)", b.Type, token, strings.Join(pageTokenTypes[token], ", "))
+		}
 	}
 }
 
-// parsePageContent reads what a module answered to view:<page>: {title?, blocks} or a bare array of blocks.
-func parsePageContent(raw json.RawMessage, man ModuleManifest) (ModulePageContent, error) {
-	if len(raw) > pageMaxBytes {
-		return ModulePageContent{}, fmt.Errorf("a page is at most %d KB", pageMaxBytes>>10)
+func (c *pageCheck) table(at string, b *PageBlock) {
+	if len(b.Columns) == 0 || len(b.Columns) > 8 {
+		c.bad(at+".columns", "1 to 8 columns")
 	}
-	var out ModulePageContent
+	keys := map[string]bool{}
+	for i, col := range b.Columns {
+		p := at + ".columns." + strconv.Itoa(i)
+		if !moduleNameRe.MatchString(col.Key) || keys[col.Key] {
+			c.bad(p+".key", "a unique key: a-z, 0-9, _")
+		}
+		keys[col.Key] = true
+		c.text(p+".label", col.Label, 60, true)
+		c.oneOf(p+".align", col.Align, pageAligns, "left, right, center")
+		c.oneOf(p+".width", col.Width, pageSizes, "xs, sm, md, lg, xl")
+		c.oneOf(p+".hide", col.Hide, []string{"", "phone"}, "phone")
+	}
+	if len(b.Rows) > pageMaxRows {
+		c.bad(at+".rows", "at most %d rows: page through the rest with a pager", pageMaxRows)
+	}
+	c.text(at+".empty", b.Empty, pageMaxLine, false)
+	c.oneOf(at+".phone", b.Phone, []string{"", "cards", "scroll"}, "cards, scroll")
+	c.text(at+".search", string(b.Search), 60, false)
+	if b.Select != nil {
+		if len(b.Select.Actions) == 0 {
+			c.bad(at+".select.actions", "is required: the buttons for the ticked rows")
+		}
+		c.buttons(at+".select.actions", b.Select.Actions, 4)
+		for i, a := range b.Select.Actions {
+			if a.Call == "" {
+				c.bad(at+".select.actions."+strconv.Itoa(i), "a select button is a call (it gets the ticked rows' ids)")
+			}
+			if a.Arg != "" {
+				c.bad(at+".select.actions."+strconv.Itoa(i)+".arg", "the ticked rows' ids are its arg")
+			}
+		}
+	}
+	ids := map[string]bool{}
+	for i := range b.Rows {
+		r := &b.Rows[i]
+		p := at + ".rows." + strconv.Itoa(i)
+		for k := range r.Cells {
+			cell := r.Cells[k]
+			if !keys[k] {
+				c.bad(p+".cells."+k, "no column has this key")
+			}
+			cp := p + ".cells." + k
+			c.text(cp, string(cell.Text), pageMaxLine, false)
+			c.text(cp+".sub", cell.Sub, pageMaxLine, false)
+			c.tone(cp+".tone", cell.Tone)
+			c.icon(cp+".icon", cell.Icon)
+			c.oneOf(cp+".weight", cell.Weight, pageWeights, "normal, bold")
+			if cell.Avatar != nil {
+				c.image(cp+".avatar", cell.Avatar, false)
+				r.Cells[k] = cell
+			}
+		}
+		c.tone(p+".tone", r.Tone)
+		c.link(p+".open", r.Open)
+		c.buttons(p+".buttons", r.Buttons, pageMaxRowButtons)
+		if b.Select != nil {
+			if r.ID == "" || strings.Contains(r.ID, ",") || len(r.ID) > 40 {
+				c.bad(p+".id", "a row of a table with select needs an id (at most 40 bytes, no commas)")
+			} else if ids[r.ID] {
+				c.bad(p+".id", "is used by another row")
+			}
+			ids[r.ID] = true
+		}
+	}
+}
+
+// pageContentIn is what a module may answer to view:<page> (no icons: the core adds those).
+type pageContentIn struct {
+	Title    string       `json:"title"`
+	Subtitle string       `json:"subtitle"`
+	Badge    *PageBadge   `json:"badge"`
+	Crumbs   []PageCrumb  `json:"crumbs"`
+	Actions  []PageButton `json:"actions"`
+	Menu     []PageButton `json:"menu"`
+	Blocks   []PageBlock  `json:"blocks"`
+}
+
+// parsePageContent reads what a module answered to view:<page>: {title?, subtitle?, badge?, crumbs?, actions?, menu?,
+// blocks} or a bare array of blocks. It adds the drawings of the icons the page names; pictures keep their asset ids
+// (OpenPage turns them into addresses).
+func parsePageContent(raw json.RawMessage, man ModuleManifest) (ModulePageContent, error) {
+	c, err := checkPageContent(raw, man)
+	return c.content, err
+}
+
+// checkedPage is a page that passed the checks, with the pictures it names (pointers into content).
+type checkedPage struct {
+	content ModulePageContent
+	images  []*PageImage
+}
+
+func checkPageContent(raw json.RawMessage, man ModuleManifest) (checkedPage, error) {
+	if len(raw) > pageMaxBytes {
+		return checkedPage{}, fmt.Errorf("a page is at most %d KB", pageMaxBytes>>10)
+	}
+	var in pageContentIn
 	trim := bytes.TrimSpace(raw)
 	if len(trim) > 0 && trim[0] == '[' {
 		trim = append(append([]byte(`{"blocks":`), trim...), '}')
 	}
 	dec := json.NewDecoder(bytes.NewReader(trim))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&out); err != nil {
-		return ModulePageContent{}, fmt.Errorf("a page answers {title?, blocks: [...]} (or the array of blocks): %w", err)
+	if err := dec.Decode(&in); err != nil {
+		return checkedPage{}, fmt.Errorf("a page answers {title?, subtitle?, badge?, crumbs?, actions?, menu?, blocks: [...]} (or the array of blocks): %w", err)
 	}
-	c := pageCheck{man: man}
-	c.text("title", out.Title, 100, false)
-	if len(out.Blocks) > pageMaxBlocks {
-		c.bad("blocks", "at most %d blocks", pageMaxBlocks)
+	c := pageCheck{man: man, icons: map[string]bool{}}
+	c.text("title", in.Title, 100, false)
+	c.text("subtitle", in.Subtitle, pageMaxLine, false)
+	c.badge("badge", in.Badge)
+	if len(in.Crumbs) > 6 {
+		c.bad("crumbs", "at most 6 crumbs")
 	}
-	for i, b := range out.Blocks {
-		c.block("blocks."+strconv.Itoa(i), b)
+	for i, cr := range in.Crumbs {
+		p := "crumbs." + strconv.Itoa(i)
+		c.text(p+".label", cr.Label, 60, true)
+		if cr.Page != "" {
+			if _, ok := man.Page(cr.Page); !ok {
+				c.bad(p+".page", "the manifest has no page %q", cr.Page)
+			}
+		}
+		if cr.Arg != nil {
+			if cr.Page == "" {
+				c.bad(p+".arg", "an arg goes with a page")
+			}
+			c.arg(p+".arg", *cr.Arg)
+		}
+	}
+	c.buttons("actions", in.Actions, 4)
+	c.buttons("menu", in.Menu, 10)
+	if len(in.Blocks) > pageMaxBlocks {
+		c.bad("blocks", "at most %d blocks at the top: group them in sections", pageMaxBlocks)
+	}
+	for i := range in.Blocks {
+		c.block("blocks."+strconv.Itoa(i), &in.Blocks[i], 1)
 	}
 	if c.problem != "" {
-		return ModulePageContent{}, fmt.Errorf("the page is refused: %s", c.problem)
+		return checkedPage{}, fmt.Errorf("the page is refused: %s", c.problem)
 	}
+	out := ModulePageContent{Title: in.Title, Subtitle: in.Subtitle, Badge: in.Badge, Crumbs: in.Crumbs,
+		Actions: in.Actions, Menu: in.Menu, Blocks: in.Blocks}
 	if out.Blocks == nil {
 		out.Blocks = []PageBlock{}
 	}
-	return out, nil
+	if len(c.icons) > 0 {
+		out.Icons = map[string]json.RawMessage{}
+		for n := range c.icons {
+			out.Icons[n] = pageicons.Nodes(n)
+		}
+	}
+	return checkedPage{content: out, images: c.images}, nil
 }
 
 // parsePageReply reads what a module answered to a call or a form: {ok?, text?, errors?, goto?} or a bare string.
