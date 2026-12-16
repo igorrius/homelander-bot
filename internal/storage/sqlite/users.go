@@ -174,8 +174,14 @@ func (r Users) List(ctx context.Context, f domain.UserFilter) ([]domain.User, in
 		}
 		// ...and a searchable custom field of an ownership record of theirs (#382).
 		args = append(args, "%"+likeEscape(normSearch(raw))+"%")
+		// ...and, for a viewer with people.notes, the staff note about them.
+		notes := ""
+		if f.Notes {
+			notes = ` OR id IN (SELECT n.user_id FROM person_notes n WHERE n.search LIKE ? ESCAPE '\')`
+			args = append(args, "%"+likeEscape(normSearch(raw))+"%")
+		}
 		where = append(where, `(`+text+` LIKE ? ESCAPE '\' OR id IN (SELECT r.user_id FROM residencies r
-			JOIN premises p ON p.id = r.premise_id WHERE p.number IN (?, ?, ?)`+inHouse+`) OR id IN (`+fieldUsers+`))`)
+			JOIN premises p ON p.id = r.premise_id WHERE p.number IN (?, ?, ?)`+inHouse+`) OR id IN (`+fieldUsers+`)`+notes+`)`)
 	}
 	if f.HouseID != nil {
 		where = append(where, `id IN (SELECT r.user_id FROM residencies r JOIN premises p ON p.id = r.premise_id WHERE p.house_id = ?)`)

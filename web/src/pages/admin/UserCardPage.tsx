@@ -1,6 +1,6 @@
-import { ActionIcon, Alert, Anchor, Badge, Box, Breadcrumbs, Button, Card, Checkbox, Code, Grid, Group, List, Loader, NavLink, Select, Stack, Table, Text, TextInput, Title, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Badge, Box, Breadcrumbs, Button, Card, Checkbox, Code, Grid, Group, List, Loader, NavLink, Select, Stack, Table, Text, Textarea, TextInput, Title, Tooltip } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { IconCar, IconChevronRight, IconGavel, IconHistory, IconHome, IconId, IconMessages, IconPencil, IconShieldLock, IconTrash } from '@tabler/icons-react'
+import { IconCar, IconChevronRight, IconGavel, IconHistory, IconHome, IconId, IconLock, IconMessages, IconPencil, IconShieldLock, IconTrash } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -29,6 +29,7 @@ import { VehicleList } from './VehiclesAdminPage'
 import { useAdminVehicles } from '../../api/vehicles'
 import { useModuleEnabled } from '../../api/modules'
 import { useUserPenalties } from '../../api/penalties'
+import { usePersonNote, useSetPersonNote } from '../../api/personNotes'
 import { LabelBadges } from './LabelBadges'
 import { LabelsModal } from './LabelsModal'
 import { ResidencyEditor } from './ResidencyEditor'
@@ -89,6 +90,52 @@ function Details({ user, readOnly }: { user: AdminUser; readOnly: boolean }) {
               </Button>
             </Group>
           )}
+        </Stack>
+      </form>
+    </Card>
+  )
+}
+
+/** Staff note about the person (people.notes): free text the person never sees, found by the people search. */
+const noteMax = 4000
+
+function StaffNote({ userId }: { userId: number }) {
+  const { t, i18n } = useTranslation()
+  const note = usePersonNote(userId, true)
+  const save = useSetPersonNote(userId)
+  const saved = useSaved()
+  const [body, setBody] = useState<string | null>(null)
+  if (note.isPending) return <Loader size="sm" />
+  if (note.isError) return <Alert color="red">{errorText(t, note.error)}</Alert>
+  const value = body ?? note.data.body
+  const changed = value.trim() !== note.data.body
+  const tooLong = value.trim().length > noteMax
+  const { updatedAt, updatedBy } = note.data
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (changed && !tooLong) save.mutate(value, { onSuccess: () => { setBody(null); saved() } })
+  }
+  return (
+    <Card withBorder>
+      <form onSubmit={onSubmit}>
+        <Stack gap="sm">
+          <Group gap="xs">
+            <IconLock size={18} aria-hidden />
+            <Title order={3} size="h4">{t('admin.user.note.title')}</Title>
+          </Group>
+          <Textarea aria-label={t('admin.user.note.title')} placeholder={t('admin.user.note.placeholder')} autosize minRows={3} maxRows={12}
+            value={value} onChange={(e) => setBody(e.currentTarget.value)}
+            error={tooLong ? t('admin.user.note.tooLong', { max: noteMax }) : undefined} />
+          <Text size="xs" c="dimmed">{t('admin.user.note.hint')}</Text>
+          {updatedAt && (
+            <Text size="xs" c="dimmed">
+              {t('admin.user.note.changed', { at: formatDateTime(updatedAt, i18n.language), name: updatedBy?.name || '—' })}
+            </Text>
+          )}
+          {save.error && <Alert color="red">{errorText(t, save.error)}</Alert>}
+          <Group>
+            <Button type="submit" loading={save.isPending} disabled={!changed || tooLong}>{t('admin.user.note.save')}</Button>
+          </Group>
         </Stack>
       </form>
     </Card>
@@ -412,6 +459,7 @@ export function UserCardPage() {
   const penaltiesOn = useModuleEnabled('penalties') === true && can(me.data, 'penalties.manage')
   const vehiclesOn = useModuleEnabled('vehicles') === true && can(me.data, 'vehicles.manage')
   const consentsOn = can(me.data, 'privacy.manage')
+  const notesOn = can(me.data, 'people.notes')
   const [penaltyPage, setPenaltyPage] = useState(1)
   const penalties = useUserPenalties(id, penaltiesOn, penaltyPage)
   // Only the count, for the menu; the section loads its own list.
@@ -495,6 +543,7 @@ export function UserCardPage() {
             {panel('details', (
               <Stack>
                 <Details key={detailsKey} user={user} readOnly={readOnly} />
+                {notesOn && <StaffNote userId={user.id} />}
                 <Labels card={card.data} readOnly={readOnly} />
               </Stack>
             ))}

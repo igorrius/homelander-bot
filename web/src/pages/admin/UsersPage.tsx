@@ -31,6 +31,8 @@ export function UsersPage() {
   const roles = useRoles()
   // Inviting a person and the invitations are people.manage.
   const mayInvite = useCan('people.manage')
+  // With people.notes the search also matches the staff notes.
+  const searchNotes = useCan('people.notes')
   const invitations = mayInvite && params.get('tab') === 'invitations'
 
   const q: UserQuery = {
@@ -112,7 +114,7 @@ export function UsersPage() {
       ) : (
         <>
           <Group align="flex-end">
-            <TextInput label={t('admin.users.search')} placeholder={t('admin.users.searchHint')} value={search}
+            <TextInput label={t('admin.users.search')} placeholder={t(searchNotes ? 'admin.users.searchHintNotes' : 'admin.users.searchHint')} value={search}
               onChange={(e) => {
                 setSearch(e.currentTarget.value)
                 searchLater(e.currentTarget.value)
