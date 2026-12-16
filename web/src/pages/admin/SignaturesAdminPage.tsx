@@ -32,7 +32,7 @@ export function PeopleMultiSelect({ value, onChange, label, description, error }
   const data = [...value.map((v) => ({ value: String(v.id), label: v.name })),
     ...found.filter((u) => !value.some((v) => v.id === u.id)).map((u) => ({ value: String(u.id), label: `${u.name} · ${u.phone}` }))]
   return (
-    <MultiSelect label={label} description={description} error={error} searchable data={data} searchValue={search}
+    <MultiSelect label={label} description={description} error={error} searchable hidePickedOptions data={data} searchValue={search}
       onSearchChange={setSearch} value={value.map((v) => String(v.id))} filter={({ options }) => options}
       placeholder={t('signatures.create.searchPeople')} nothingFoundMessage={t('signatures.create.noPeople')}
       onChange={(ids) => onChange(ids.map((id) => value.find((v) => String(v.id) === id)
