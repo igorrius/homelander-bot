@@ -81,6 +81,8 @@ type Repos struct {
 	ResidentList ResidentListRepo
 	// Requests are the requests module's catalog, requests, timelines and files.
 	Requests RequestRepo
+	// Signatures stores the documents for signature (#464).
+	Signatures SignRepo
 	// Fields are the custom fields admins define and their values (#382).
 	Fields FieldRepo
 	// JoinRequests are the pending requests to join accepted chats (#389); nil: none are kept.
