@@ -18,7 +18,7 @@ export interface BlockActions {
   busy?: PageButton | null
 }
 
-function Buttons({ list, a, size = 'sm' }: { list?: PageButton[]; a: BlockActions; size?: 'xs' | 'sm' }) {
+export function Buttons({ list, a, size = 'sm' }: { list?: PageButton[]; a: BlockActions; size?: 'xs' | 'sm' }) {
   if (!list?.length) return null
   return (
     <Group gap="xs">
@@ -101,7 +101,7 @@ function Chart({ b }: { b: PageBlock }) {
   )
 }
 
-function Block({ b, a }: { b: PageBlock; a: BlockActions }) {
+export function Block({ b, a }: { b: PageBlock; a: BlockActions }) {
   const { t } = useTranslation()
   switch (b.type) {
     case 'heading':

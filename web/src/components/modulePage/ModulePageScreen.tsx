@@ -1,12 +1,12 @@
-import { Alert, Anchor, Button, Group, Loader, Modal, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Loader, Modal, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
-import { type PageBlock, type PageButton, type PageReply, type PageSurface, useCallPage, useModulePage, useMyPages } from '../../api/modulePages'
+import { type PageBlock, type PageButton, type PageReply, type PageSurface, type Tone, useCallPage, useModulePage, useMyPages } from '../../api/modulePages'
 import { errorText } from '../../lib/errors'
 import { ModuleForm } from './ModuleForm'
-import { PageBlocks } from './PageBlocks'
+import { Nodes, PageHead, type NodeActions, type PageNode } from './PageNodes'
 import { pagePath } from './pageKit'
 
 type FormOpen = { form: string; values?: Record<string, unknown>; arg: string; title: string }
@@ -65,12 +65,14 @@ export function ModulePageScreen({ surface }: { surface: Exclude<PageSurface, 'c
     <ModuleForm key={`${b.form}:${b.arg ?? arg}`} module={module} form={b.form ?? ''} values={b.values} arg={b.arg ?? arg}
       surface={surface} onDone={after} />
   )
+  const acts: NodeActions = { arg, busy: call.isPending ? pressed : null, press: (b) => (b.confirm ? setAsking(b) : run(b)),
+    go: (a) => go(page, a), form: inline, open: (l) => (l.url ? run({ label: '', url: l.url }) : go(l.page || page, l.arg ?? '')) }
+  const x = q.data as (typeof q.data & { crumbs?: { label: string; page?: string; arg?: string }[]; subtitle?: string;
+    badge?: { text: string; tone?: Tone }; actions?: PageButton[]; menu?: PageButton[] }) | undefined
   return (
     <Stack gap="lg" data-testid="module-page">
-      <Stack gap={2}>
-        {meta && <Text size="sm" c="dimmed">{pickText(meta.moduleName, i18n.language) || module}</Text>}
-        <Title order={1} size="h2">{title}</Title>
-      </Stack>
+      <PageHead title={title} subtitle={x?.subtitle} badge={x?.badge} actions={x?.actions} menu={x?.menu} a={acts}
+        crumbs={x?.crumbs ?? (meta ? [{ label: pickText(meta.moduleName, i18n.language) || module }] : undefined)} />
       {last && <Alert color={last.color} variant="light" withCloseButton onClose={() => setLast(null)} data-testid="page-reply">{last.text}</Alert>}
       {q.isPending && <Loader />}
       {q.error && (
@@ -82,8 +84,7 @@ export function ModulePageScreen({ surface }: { surface: Exclude<PageSurface, 'c
         </Alert>
       )}
       {q.data && (
-        <PageBlocks blocks={q.data.blocks}
-          actions={{ arg, busy: call.isPending ? pressed : null, press: (b) => (b.confirm ? setAsking(b) : run(b)), go: (a) => go(page, a), form: inline }} />
+        <Nodes list={q.data.blocks as PageNode[]} a={acts} />
       )}
       <Modal opened={asking !== null} onClose={() => setAsking(null)} title={asking?.label} centered>
         <Stack>
