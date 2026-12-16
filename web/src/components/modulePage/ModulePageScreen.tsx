@@ -70,10 +70,11 @@ export function ModulePageScreen({ surface }: { surface: Exclude<PageSurface, 'c
   const acts: NodeActions = { arg, busy: call.isPending ? pressed : null, press: (b) => (b.confirm ? setAsking(b) : run(b)),
     go: (a) => go(page, a), form: inline, open: (l) => (l.url ? run({ label: '', url: l.url }) : go(l.page || page, l.arg ?? '')) }
   // Without crumbs of the module's own, they lead from the module through the parent page (of a sub-page).
-  const crumbs: PageCrumb[] | undefined = q.data?.crumbs ?? (meta
+  const auto: PageCrumb[] | undefined = meta
     ? [{ label: pickText(meta.moduleName, i18n.language) || module },
         ...(parent ? [{ label: pickText(parent.title, i18n.language) || parent.name, page: parent.name }] : [])]
-    : undefined)
+    : undefined
+  const crumbs = q.data?.crumbs ?? (auto?.length === 1 && auto[0].label === title ? undefined : auto)
   return (
     <Stack gap="lg" data-testid="module-page">
       <PageHead title={title} subtitle={q.data?.subtitle} badge={q.data?.badge} actions={q.data?.actions} menu={q.data?.menu}

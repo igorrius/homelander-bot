@@ -849,6 +849,7 @@ func (c *pageCheck) block(at string, b *PageBlock, depth int) {
 			it := &b.Items[i]
 			p := at + ".items." + strconv.Itoa(i)
 			c.text(p+".label", string(it.Label), 40, true)
+			c.icon(p+".icon", it.Icon)
 			if it.Count != nil && *it.Count < 0 {
 				c.bad(p+".count", "is 0 or more")
 			}

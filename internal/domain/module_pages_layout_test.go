@@ -27,7 +27,7 @@ func TestPageLayoutAccepted(t *testing.T) {
 	       "rows":[{"id":"7","open":{"page":"question","arg":"7"},"cells":{"who":{"text":"Member","sub":"flat 3","avatar":{"asset":5}},"v":{"text":"yes","badge":true,"tone":"success","icon":"check"}}},
 	               {"id":"8","cells":{"who":"Chair","v":1}}]}]}],
 	   "aside":[{"type":"card","title":"Details","icon":"info","children":[{"type":"fields","cols":1,"items":[{"label":"Due","value":"12.01"}]}]}]},
-	  {"type":"tabs","items":[{"label":"Text","children":[{"type":"document","text":"# Minutes\n\nAgreed."}]},{"label":"Files","count":2,"children":[{"type":"empty","text":"No files"}]}]},
+	  {"type":"tabs","items":[{"label":"Text","icon":"list-check","children":[{"type":"document","text":"# Minutes\n\nAgreed."}]},{"label":"Files","count":2,"children":[{"type":"empty","text":"No files"}]}]},
 	  {"type":"gallery","items":[{"image":{"asset":5}},{"image":{"asset":6}}]}
 	 ]}`
 	got, err := checkPageContent(json.RawMessage(raw), layoutManifest())
@@ -38,7 +38,7 @@ func TestPageLayoutAccepted(t *testing.T) {
 	if c.Crumbs[0].Page != "journal" || len(c.Blocks) != 3 || len(c.Blocks[0].Aside) != 1 {
 		t.Fatalf("content = %+v", c)
 	}
-	for _, n := range []string{"users", "info", "check"} {
+	for _, n := range []string{"users", "info", "check", "list-check"} {
 		if len(c.Icons[n]) == 0 {
 			t.Errorf("icon %s not sent (have %d)", n, len(c.Icons))
 		}
