@@ -5048,8 +5048,8 @@
       "notPublished": "Not published yet",
       "unsaved": "Unsaved changes",
       "draft": "Draft",
-      "canvasHint": "Drag from a step's right edge to another step to add a transition. Click a step or a transition to change it.",
-      "selectHint": "Pick a step or a transition on the canvas to change it. New transition: drag from a step's right edge to another.",
+      "canvasHint": "New transition: drag from a step's right edge to another step. Drop it on an empty spot to get a new step with a transition to it.",
+      "selectHint": "Click a step or a transition to change it. Add a step with the \"Step\" button on the canvas, or by dragging from a step's right edge to an empty spot.",
       "legendVote": "approval",
       "legendCondition": "with a condition",
       "legendAny": "dashed: from any step",
@@ -5192,7 +5192,14 @@
         "no_draft": "There is no draft to publish."
       },
       "usedBy": "Categories: {{count}}",
-      "problemsTitle": "Problems stopping publishing: {{count}}"
+      "problemsTitle": "Problems stopping publishing: {{count}}",
+      "autoLayout": "Tidy up",
+      "autoLayoutHint": "Arrange the steps along the transitions: left to right or top to bottom, whichever fits better",
+      "undo": "Undo (Ctrl+Z)",
+      "redo": "Redo (Ctrl+Shift+Z)",
+      "fitView": "Show the whole process",
+      "problemsShort": "Problems: {{count}}",
+      "addNodeShort": "Step"
     }
   }
 }

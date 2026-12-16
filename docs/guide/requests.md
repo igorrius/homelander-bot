@@ -76,8 +76,11 @@ is always there; others are made in the editor below.
 each and its open requests. **New process** starts from scratch or from a copy of a published one; **Edit** opens
 the editor.
 
-On a computer the editor is a canvas: steps are boxes you drag, a move is an arrow you draw from one step to
-another, and the panel on the right edits what you selected. On a phone the same process is a list of steps, each
+On a computer the editor is a canvas that fills the screen: steps are boxes you drag, a move is an arrow you draw from
+one step to another, and the panel on the right edits what you selected and, when nothing is selected, lists what
+stops publishing. **Step** on the canvas adds a step in the middle of the view; drawing a move and dropping it on an
+empty spot adds a step with a move to it. **Tidy up** arranges the steps along the moves, left to right or top to
+bottom, whichever fits the screen better. Undo and redo (Ctrl+Z, Ctrl+Shift+Z) work until you leave the page. On a phone the same process is a list of steps, each
 with its moves, and the editor opens in a sheet from below. A step has a name in every language of the community, a
 kind (start, ordinary, final) and the **public step** a resident sees. A move has a label, who may take it (the
 author, the assignee, holders of a permission or of a role) and what it asks for:
