@@ -662,4 +662,28 @@ describe('UserCardPage', () => {
     await user.click(await screen.findByRole('button', { name: uk.common.confirm }))
     await waitFor(() => expect(callsTo(calls, 'POST /admin/users/5/disable')).toHaveLength(1))
   })
+
+  it('keeps a staff note for people.notes and hides it from everyone else', async () => {
+    const { calls } = mockApi(routes(userCard(), {
+      'GET /admin/users/5/note': { body: { body: 'Вміє зварювати', updatedBy: { id: 1, name: 'Адмін' }, updatedAt: '2026-12-16T10:00:00Z' } },
+      'PUT /admin/users/5/note': { body: { body: 'Вміє зварювати; не дзвонити', updatedBy: { id: 1, name: 'Адмін' }, updatedAt: '2026-12-16T11:00:00Z' } },
+    }))
+    const { user } = renderApp('/admin/users/5')
+    const box = await screen.findByRole('textbox', { name: uk.admin.user.note.title })
+    expect(box).toHaveValue('Вміє зварювати')
+    expect(screen.getByRole('button', { name: uk.admin.user.note.save })).toBeDisabled()
+    await user.type(box, '; не дзвонити')
+    await user.click(screen.getByRole('button', { name: uk.admin.user.note.save }))
+    await waitFor(() => expect(callsTo(calls, 'PUT /admin/users/5/note')).toHaveLength(1))
+    expect(callsTo(calls, 'PUT /admin/users/5/note')[0].body).toEqual({ body: 'Вміє зварювати; не дзвонити' })
+  })
+
+  it('shows no staff note without people.notes', async () => {
+    const me = { ...meAdmin, roles: [{ id: 4, key: 'r_hr', name: 'HR' }], permissions: ['people.view', 'people.manage', 'staff'] }
+    const { calls } = mockApi({ ...routes(userCard()), 'GET /me': { body: me } })
+    renderApp('/admin/users/5')
+    expect(await screen.findByRole('heading', { name: uk.admin.user.details })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: uk.admin.user.note.title })).not.toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/users/5/note')).toHaveLength(0)
+  })
 })

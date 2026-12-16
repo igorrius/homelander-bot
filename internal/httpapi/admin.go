@@ -76,6 +76,7 @@ func adminRoutes(h handlerCtx) map[string]adminRoute {
 		"GET /api/v1/admin/audit": {domain.PermAuditView, h.audit},
 	}
 	registerRoles(h, routes)
+	registerPersonNotes(h, routes)
 	registerChats(h, routes)
 	registerData(h, routes)
 	registerPages(h, routes)
@@ -312,8 +313,9 @@ func (h handlerCtx) listUsers(w http.ResponseWriter, r *http.Request) {
 	// residents or everyone else.
 	viewer, _ := CurrentUser(r)
 	// Without people.contacts the search matches no phone: a hit would tell whose number it is (spec §5.4).
-	f := domain.UserFilter{Query: q.Get("q"), NoContacts: !viewer.Can(domain.PermPeopleContacts), RoleKey: q.Get("role"),
-		Resident: queryBool(r, "resident", v)}
+	// With people.notes the search also matches the staff notes.
+	f := domain.UserFilter{Query: q.Get("q"), NoContacts: !viewer.Can(domain.PermPeopleContacts), Notes: viewer.Can(domain.PermPeopleNotes),
+		RoleKey: q.Get("role"), Resident: queryBool(r, "resident", v)}
 	switch q.Get("staff") {
 	case "":
 	case "true":

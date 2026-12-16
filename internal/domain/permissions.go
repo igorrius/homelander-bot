@@ -11,6 +11,7 @@ const (
 	PermPeopleView         Permission = "people.view"
 	PermPeopleContacts     Permission = "people.contacts"
 	PermPeopleManage       Permission = "people.manage"
+	PermPeopleNotes        Permission = "people.notes"
 	PermApplicationsReview Permission = "applications.review"
 	PermPropertyManage     Permission = "property.manage"
 	PermPeopleErase        Permission = "people.erase"
@@ -73,6 +74,7 @@ var PermissionCatalog = []PermissionDef{
 	{Key: PermPeopleView, Group: "people"},
 	{Key: PermPeopleContacts, Group: "people", Risk: true},
 	{Key: PermPeopleManage, Group: "people", Implies: []Permission{PermPeopleView}},
+	{Key: PermPeopleNotes, Group: "people", Risk: true, Implies: []Permission{PermPeopleView}},
 	{Key: PermApplicationsReview, Group: "people", Implies: []Permission{PermPeopleView}},
 	{Key: PermPropertyManage, Group: "people", Implies: []Permission{PermPeopleView}},
 	{Key: PermPeopleErase, Group: "people", Risk: true},

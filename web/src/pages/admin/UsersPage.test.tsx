@@ -69,8 +69,9 @@ describe('UsersPage', () => {
     const { calls } = mockApi(routes)
     const { user } = renderApp('/admin/users')
     const box = await screen.findByLabelText(uk.admin.users.search)
-    expect(box).toHaveAttribute('placeholder', uk.admin.users.searchHint)
-    expect(uk.admin.users.searchHint).toMatch(/квартир/)
+    // An Administrator holds people.notes: the hint says notes are searched too.
+    expect(box).toHaveAttribute('placeholder', uk.admin.users.searchHintNotes)
+    expect(uk.admin.users.searchHintNotes).toMatch(/квартир/)
     await user.type(box, '12')
     await waitFor(() => expect(lastQuery(calls).get('q')).toBe('12'))
   })
