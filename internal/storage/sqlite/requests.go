@@ -186,7 +186,7 @@ func (r Requests) SaveUrgency(ctx context.Context, u *domain.RequestUrgency) err
 
 const requestCols = `id, number, title, category_id, urgency_id, scope, premise_id, entrance_id, house_id, place_text,
 	author_user_id, author_module, on_behalf_user_id, caller_name, caller_phone, source, process, state, created_at,
-	updated_at, closed_at, duplicate_of, (SELECT count(*) FROM requests d WHERE d.duplicate_of = requests.id)`
+	updated_at, closed_at, duplicate_of, process_version, fields, (SELECT count(*) FROM requests d WHERE d.duplicate_of = requests.id)`
 
 func scanRequest(s scanner) (domain.Request, error) {
 	var (
@@ -195,12 +195,15 @@ func scanRequest(s scanner) (domain.Request, error) {
 		dup                                 sql.NullInt64
 		created, updated                    string
 		closed                              sql.NullString
+		fields                              string
 	)
 	if err := s.Scan(&x.ID, &x.Number, &x.Title, &x.CategoryID, &x.UrgencyID, &x.Scope, &premise, &entrance, &house,
 		&x.PlaceText, &author, &x.AuthorModule, &o, &x.CallerName, &x.CallerPhone, &x.Source, &x.Process, &x.State,
-		&created, &updated, &closed, &dup, &x.Duplicates); err != nil {
+		&created, &updated, &closed, &dup, &x.ProcessVersion, &fields, &x.Duplicates); err != nil {
 		return x, mapErr(err)
 	}
+	x.Fields = map[string]string{}
+	_ = json.Unmarshal([]byte(fields), &x.Fields)
 	x.DuplicateOf = intPtr(dup)
 	x.PremiseID, x.EntranceID, x.HouseID = intPtr(premise), intPtr(entrance), intPtr(house)
 	x.AuthorUserID, x.OnBehalfUserID = intPtr(author), intPtr(o)
@@ -217,10 +220,12 @@ func (r Requests) Create(ctx context.Context, x *domain.Request) error {
 	}
 	res, err := q.ExecContext(ctx, `INSERT INTO requests (number, title, category_id, urgency_id, scope, premise_id, entrance_id,
 		house_id, place_text, author_user_id, author_module, on_behalf_user_id, caller_name, caller_phone, source, process,
-		state, created_at, updated_at, closed_at, duplicate_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		state, created_at, updated_at, closed_at, duplicate_of, process_version, fields)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.Title, x.CategoryID, x.UrgencyID, x.Scope, nullInt(x.PremiseID), nullInt(x.EntranceID), nullInt(x.HouseID),
 		x.PlaceText, nullInt(x.AuthorUserID), x.AuthorModule, nullInt(x.OnBehalfUserID), x.CallerName, x.CallerPhone, x.Source,
-		x.Process, x.State, fmtTime(x.CreatedAt), fmtTime(x.UpdatedAt), fmtTimePtr(x.ClosedAt), nullInt(x.DuplicateOf))
+		x.Process, x.State, fmtTime(x.CreatedAt), fmtTime(x.UpdatedAt), fmtTimePtr(x.ClosedAt), nullInt(x.DuplicateOf),
+		max(x.ProcessVersion, 1), fieldsJSON(x.Fields))
 	if err != nil {
 		return mapErr(err)
 	}
@@ -295,11 +300,20 @@ func (r Requests) Get(ctx context.Context, id int64) (domain.Request, error) {
 // Update writes what changes on a request.
 func (r Requests) Update(ctx context.Context, x domain.Request) error {
 	if err := affected(r.DB.Q(ctx).ExecContext(ctx, `UPDATE requests SET title = ?, category_id = ?, urgency_id = ?, state = ?,
-		updated_at = ?, closed_at = ?, duplicate_of = ? WHERE id = ?`, x.Title, x.CategoryID, x.UrgencyID, x.State,
-		fmtTime(x.UpdatedAt), fmtTimePtr(x.ClosedAt), nullInt(x.DuplicateOf), x.ID)); err != nil {
+		updated_at = ?, closed_at = ?, duplicate_of = ?, process_version = ?, fields = ? WHERE id = ?`, x.Title, x.CategoryID,
+		x.UrgencyID, x.State, fmtTime(x.UpdatedAt), fmtTimePtr(x.ClosedAt), nullInt(x.DuplicateOf), max(x.ProcessVersion, 1),
+		fieldsJSON(x.Fields), x.ID)); err != nil {
 		return err
 	}
 	return r.setAssignees(ctx, x.ID, x.Assignees)
+}
+
+func fieldsJSON(m map[string]string) string {
+	if len(m) == 0 {
+		return "{}"
+	}
+	b, _ := json.Marshal(m)
+	return string(b)
 }
 
 func idsIn(col string, ids []int64, args *[]any) string {
@@ -354,6 +368,16 @@ func (r Requests) List(ctx context.Context, q domain.RequestQuery) ([]domain.Req
 	}
 	if q.State != "" {
 		where, args = append(where, `state = ?`), append(args, q.State)
+	}
+	if len(q.States) > 0 {
+		ph := make([]string, len(q.States))
+		for i, st := range q.States {
+			ph[i], args = "?", append(args, st)
+		}
+		where = append(where, `state IN (`+strings.Join(ph, ", ")+`)`)
+	}
+	if q.Process != "" {
+		where, args = append(where, `process = ?`), append(args, q.Process)
 	}
 	if q.CategoryID != 0 {
 		where, args = append(where, `category_id = ?`), append(args, q.CategoryID)
@@ -753,4 +777,151 @@ func (r Requests) BackupStats(ctx context.Context) (domain.DocumentBackupStats, 
 		FROM request_files WHERE deleted_at IS NULL AND request_id IS NOT NULL`).Scan(&s.Total, &s.BackedUp, &s.Waiting, &last)
 	s.LastError = last.String
 	return s, err
+}
+
+// ---- processes ----
+
+func scanProcessRow(s scanner) (domain.ProcessRow, error) {
+	var (
+		row       domain.ProcessRow
+		name, upd string
+		draft     sql.NullString
+		by        sql.NullInt64
+	)
+	if err := s.Scan(&row.Key, &name, &draft, &row.Published, &upd, &by); err != nil {
+		return row, mapErr(err)
+	}
+	row.Name = map[string]string{}
+	_ = json.Unmarshal([]byte(name), &row.Name)
+	if draft.Valid {
+		var p domain.Process
+		if err := json.Unmarshal([]byte(draft.String), &p); err != nil {
+			return row, err
+		}
+		row.Draft = &p
+	}
+	row.UpdatedAt, row.UpdatedBy = parseTime(upd), intPtr(by)
+	return row, nil
+}
+
+const processRowCols = `key, name, draft, published, updated_at, updated_by`
+
+// ProcessRows returns the stored processes by key.
+func (r Requests) ProcessRows(ctx context.Context) ([]domain.ProcessRow, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT `+processRowCols+` FROM request_processes ORDER BY key`)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []domain.ProcessRow{}
+	for rows.Next() {
+		row, err := scanProcessRow(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+// ProcessRow returns one stored process.
+func (r Requests) ProcessRow(ctx context.Context, key string) (domain.ProcessRow, error) {
+	return scanProcessRow(r.DB.Q(ctx).QueryRowContext(ctx, `SELECT `+processRowCols+` FROM request_processes WHERE key = ?`, key))
+}
+
+// SaveProcessRow inserts or updates a process.
+func (r Requests) SaveProcessRow(ctx context.Context, row domain.ProcessRow) error {
+	name, err := json.Marshal(row.Name)
+	if err != nil {
+		return err
+	}
+	if row.Name == nil {
+		name = []byte("{}")
+	}
+	var draft sql.NullString
+	if row.Draft != nil {
+		b, err := json.Marshal(row.Draft)
+		if err != nil {
+			return err
+		}
+		draft = sql.NullString{String: string(b), Valid: true}
+	}
+	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO request_processes (key, name, draft, published, updated_at, updated_by)
+		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET name = excluded.name, draft = excluded.draft,
+		published = excluded.published, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+		row.Key, string(name), draft, row.Published, fmtTime(row.UpdatedAt), nullInt(row.UpdatedBy))
+	return mapErr(err)
+}
+
+// DeleteProcessRow deletes a process and its versions.
+func (r Requests) DeleteProcessRow(ctx context.Context, key string) error {
+	return affected(r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM request_processes WHERE key = ?`, key))
+}
+
+// ProcessVersion returns a published version's graph.
+func (r Requests) ProcessVersion(ctx context.Context, key string, version int) (domain.Process, error) {
+	var g string
+	if err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT graph FROM request_process_versions WHERE process = ? AND version = ?`,
+		key, version).Scan(&g); err != nil {
+		return domain.Process{}, mapErr(err)
+	}
+	var p domain.Process
+	if err := json.Unmarshal([]byte(g), &p); err != nil {
+		return p, err
+	}
+	return p, nil
+}
+
+// ProcessVersions lists a process's versions, oldest first.
+func (r Requests) ProcessVersions(ctx context.Context, key string) ([]domain.ProcessVersionInfo, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT version, published_at, published_by FROM request_process_versions
+		WHERE process = ? ORDER BY version`, key)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []domain.ProcessVersionInfo{}
+	for rows.Next() {
+		var (
+			v  domain.ProcessVersionInfo
+			at string
+			by sql.NullInt64
+		)
+		if err := rows.Scan(&v.Version, &at, &by); err != nil {
+			return nil, err
+		}
+		v.PublishedAt, v.PublishedBy = parseTime(at), intPtr(by)
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// AddProcessVersion stores a published version.
+func (r Requests) AddProcessVersion(ctx context.Context, key string, version int, p domain.Process, at time.Time, by *int64) error {
+	b, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	_, err = r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO request_process_versions (process, version, graph, published_at,
+		published_by) VALUES (?, ?, ?, ?, ?)`, key, version, string(b), fmtTime(at), nullInt(by))
+	return mapErr(err)
+}
+
+// OpenStates counts a process's open requests by version and node.
+func (r Requests) OpenStates(ctx context.Context, key string) ([]domain.ProcessStateCount, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT process_version, state, count(*) FROM requests
+		WHERE process = ? AND closed_at IS NULL GROUP BY process_version, state ORDER BY process_version, state`, key)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []domain.ProcessStateCount{}
+	for rows.Next() {
+		var c domain.ProcessStateCount
+		if err := rows.Scan(&c.Version, &c.State, &c.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
 }

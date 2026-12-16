@@ -1,0 +1,62 @@
+# Requests: processes
+
+A request (a leak, a broken lift) moves through its category's **process**: a graph whose nodes are its states and
+whose edges are the steps people take. Read the current setup with `requests_setup_get` and one process with
+`requests_process_get` before changing anything.
+
+## 1. The graph
+
+```json
+{
+  "nodes": [
+    {"id": "new", "kind": "start", "name": {"uk": "Нове", "en": "New"}, "public_name": {"en": "Received"}, "x": 0, "y": 0},
+    {"id": "in_work", "name": {"en": "In progress"}, "x": 240, "y": 0},
+    {"id": "approval", "name": {"en": "Cost approval"}, "x": 480, "y": 0},
+    {"id": "closed", "kind": "final", "name": {"en": "Closed"}, "x": 720, "y": 0}
+  ],
+  "edges": [
+    {"id": "start", "from": "new", "to": "in_work", "who": ["permission:requests.dispatch"], "label": {"en": "Start"},
+     "require": [{"key": "assignee", "type": "assignee", "required": true}]},
+    {"id": "ask", "from": "in_work", "to": "approval", "who": ["assignee"], "label": {"en": "Ask for approval"},
+     "require": [{"key": "cost", "type": "number", "required": true}]},
+    {"id": "approve", "from": "approval", "to": "in_work", "label": {"en": "Approve"},
+     "approvals": {"who": ["role:board"], "count": 2}},
+    {"id": "close", "from": "in_work", "to": "closed", "who": ["permission:requests.dispatch"], "label": {"en": "Close"},
+     "require": [{"key": "outcome", "type": "textarea", "required": true, "public": true}]}
+  ]
+}
+```
+
+- **Nodes.** Exactly one `start`, at least one `final`; every node must be able to reach a final one. `name` is the
+  team's name, `public_name` (optional) what the resident reads. Ids: lowercase letters, digits, `_` and `-`. `x`/`y`
+  place it on the canvas. At most 30 nodes and 80 edges.
+- **Edges.** `from` may be `"*"`: any node that is not final (e.g. "Reject" from anywhere). `label` is the button.
+- **who** takes an edge: `author` (the resident who filed it, or the one it was filed for), `assignee`,
+  `role:<key>` (a role's key from `role_list`), `permission:<key>` (e.g. `permission:requests.dispatch`), `module`.
+  Risk-flagged permissions are refused: a process can't make a risky right useful.
+- **require**: fields the person fills when taking the edge. Types: `assignee` (sets who works it), `text`,
+  `textarea`, `files` (go to the timeline), `number`, `select` (with `options`: `[{"value": "...", "label": {...}}]`),
+  `checkbox`, `date` (kept on the request for conditions), `urgency` (changes the request's urgency). `public: true`
+  puts the value in the resident's part of the timeline; otherwise only the team sees it.
+- **when**: conditions for the edge to be offered, all of which must hold. `field` is `urgency` or `category` (their
+  ids as text) or the key of a number/select/checkbox/date field set on an earlier step. `op`: `eq`, `ne`, `gt`, `lt`
+  (`value`), `in`, `not_in` (`values`), `set`, `unset`. Two edges from one node with opposite conditions make a branch
+  (e.g. `cost gt 5000` goes to approval, `cost lt 5000` straight on).
+- **approvals** turn an edge into a vote: `who` (roles or permissions), `count` distinct people, `allow_requester`
+  (default false: whoever sent it for approval can't approve it), `reject_to` (where one rejection sends it; default:
+  back where it came from). An approval edge has no `who` or `require` of its own. A dispatcher can't move a request
+  past an approval by hand unless its source node has `manual_skip: true`.
+- The dispatcher can always move a request to any node by hand, with a comment.
+
+## 2. Drafts and versions
+
+1. `requests_process_save` stores a draft (a new process when `key` is new; give it a `name`). A draft may be
+   unfinished: the answer lists its problems, each naming a node, an edge or a field.
+2. `requests_process_validate` checks a graph without saving it.
+3. `requests_process_publish` asks an admin to publish the draft as the next version: a proposal, nothing changes
+   until they apply it in the panel. Requests already open stay on their version unless `migrate` is true; then they
+   move to the new one, and a node the new version lacks needs a target in `mapping` (`{"old_node": "new_node"}`).
+   `requests_process_get` shows where the open requests stand.
+4. A category runs on a process by its `process` key (`requests_category_save`); new requests take its latest version.
+
+Basic is built in: it can be edited but not deleted. Rolling back is publishing an older version's graph again.

@@ -3,8 +3,8 @@ package domain
 import "testing"
 
 func TestCatalogKeysUniqueAndKnown(t *testing.T) {
-	if len(PermissionCatalog) != 33 {
-		t.Fatalf("catalog has %d keys, want 33", len(PermissionCatalog))
+	if len(PermissionCatalog) != 34 {
+		t.Fatalf("catalog has %d keys, want 34", len(PermissionCatalog))
 	}
 	seen := map[Permission]bool{}
 	for _, d := range PermissionCatalog {

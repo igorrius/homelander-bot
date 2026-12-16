@@ -51,8 +51,7 @@ func (s *RequestService) Merge(ctx context.Context, u User, id, mainNumber int64
 				return err
 			}
 		}
-		proc, _ := processByKey(r.Process)
-		mproc, _ := processByKey(main.Process)
+		proc, mproc := s.procOf(ctx, r), s.procOf(ctx, main)
 		switch {
 		case main.ID == r.ID:
 			return &ValidationError{Fields: map[string]string{"main": "self"}}
@@ -132,7 +131,7 @@ func (s *RequestService) Unmerge(ctx context.Context, u User, id int64, a Actor)
 		if err != nil {
 			return err
 		}
-		proc, _ := processByKey(r.Process)
+		proc := s.procOf(ctx, r)
 		to := proc.Start()
 		entries, err := s.R.Requests.Entries(ctx, r.ID)
 		if err != nil {

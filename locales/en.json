@@ -1103,7 +1103,8 @@
       "questionnaire_cancel": "cancel the poll «{{.title}}»",
       "role_save": "change the role «{{.role}}» (permissions to add: {{.added}}, to remove: {{.removed}})",
       "role_delete": "delete the role «{{.role}}»",
-      "role_assign": "give the role «{{.role}}» to {{.phone}}"
+      "role_assign": "give the role «{{.role}}» to {{.phone}}",
+      "requests_process_publish": "publish version {{.version}} of the requests process \"{{.process}}\" (open requests moved: {{.moved}})"
     },
     "visibility": {
       "public": "everyone, including guests",

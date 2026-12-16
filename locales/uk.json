@@ -1119,7 +1119,8 @@
       "questionnaire_cancel": "скасувати опитування «{{.title}}»",
       "role_save": "змінити роль «{{.role}}» (дозволів додати: {{.added}}, прибрати: {{.removed}})",
       "role_delete": "видалити роль «{{.role}}»",
-      "role_assign": "надати роль «{{.role}}» людині з номером {{.phone}}"
+      "role_assign": "надати роль «{{.role}}» людині з номером {{.phone}}",
+      "requests_process_publish": "опублікувати версію {{.version}} процесу звернень «{{.process}}» (перенести відкритих звернень: {{.moved}})"
     },
     "visibility": {
       "public": "усі, зокрема гості",

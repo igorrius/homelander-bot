@@ -4,7 +4,7 @@ import { PageLink } from '../PageLink'
 import { useTranslation } from 'react-i18next'
 import { useComment, useFollow, usePublishEntry, useRequest, useTake, type RequestView } from '../../api/requests'
 import { errorText } from '../../lib/errors'
-import { DispatcherTools, EdgeButtons } from './actions'
+import { DispatcherTools, EdgeButtons, Votes } from './actions'
 import { CommentBox, RequestFacts, Timeline } from './parts'
 import { personName } from '../../lib/requests'
 
@@ -103,6 +103,7 @@ export function RequestDetail({ id }: { id: number }) {
         </Group>
         {follow.error && <Alert color="red">{errorText(t, follow.error)}</Alert>}
         {take.error && <Alert color="orange">{take.error.status === 409 ? t('requests.takenAlready') : errorText(t, take.error)}</Alert>}
+        {team && <Votes v={v} />}
         <MainNote v={v} base={team ? '/admin/requests' : '/my/requests'} />
         {team && <Duplicates v={v} />}
       </Stack>

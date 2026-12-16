@@ -48,35 +48,94 @@ export interface RequestPlace {
 
 export interface ProcessNode {
   id: string
-  kind?: 'start' | 'final' | ''
+  kind?: 'start' | 'final' | 'normal' | ''
   name: Texts
   public_name?: Texts
-  x: number
-  y: number
+  /** A dispatcher may move a request past this node's approvals by hand. */
+  manual_skip?: boolean
+  x?: number
+  y?: number
+}
+
+export type ProcessFieldType = 'assignee' | 'text' | 'textarea' | 'files' | 'number' | 'select' | 'checkbox' | 'date' | 'urgency'
+
+export interface ProcessOption {
+  value: string
+  label: Texts
 }
 
 export interface ProcessField {
   key: string
-  type: 'assignee' | 'textarea' | 'files'
+  type: ProcessFieldType
   label?: Texts
   required?: boolean
   public?: boolean
+  options?: ProcessOption[]
+}
+
+export type ConditionOp = 'eq' | 'ne' | 'in' | 'not_in' | 'gt' | 'lt' | 'set' | 'unset'
+
+/** A test an edge needs to be offered: a field set on an earlier step, the urgency or the category. */
+export interface ProcessCondition {
+  field: string
+  op: ConditionOp
+  value?: string
+  values?: string[]
+}
+
+/** The edge is a vote: count distinct people named by who approve it. */
+export interface ProcessApprovals {
+  who: string[]
+  count: number
+  allow_requester?: boolean
+  reject_to?: string
 }
 
 export interface ProcessEdge {
   id: string
   from: string
   to: string
-  who: string[]
+  who?: string[]
   require?: ProcessField[]
   label: Texts
+  when?: ProcessCondition[]
+  approvals?: ProcessApprovals
 }
 
 export interface Process {
-  id: string
-  version: number
+  id?: string
+  version?: number
+  name?: Texts
   nodes: ProcessNode[]
   edges: ProcessEdge[]
+}
+
+/** One thing wrong with a graph, naming where. */
+export interface ProcessProblem {
+  node?: string
+  edge?: string
+  field?: string
+  code: string
+}
+
+/** A process as its editors see it. */
+export interface ProcessInfo {
+  key: string
+  name: Texts
+  published: Process | null
+  draft: Process | null
+  versions: { version: number; publishedAt: string | null; publishedBy: number | null }[]
+  categories: number[]
+  open: { version: number; state: string; count: number }[]
+  builtIn: boolean
+  updatedAt: string | null
+}
+
+export interface PublishPreview {
+  key: string
+  version: number
+  problems: ProcessProblem[]
+  open: { version: number; state: string; count: number; missing: boolean }[]
 }
 
 /** A request in a list. */
@@ -88,6 +147,7 @@ export interface RequestItem {
   urgencyId: number
   state: string
   process: string
+  processVersion: number
   place: RequestPlace
   source: string
   authorUserId: number | null
@@ -125,7 +185,7 @@ export interface RequestFile {
   size: number
 }
 
-export type EntryKind = 'comment' | 'transition' | 'assignment' | 'system' | 'follow'
+export type EntryKind = 'comment' | 'transition' | 'assignment' | 'system' | 'follow' | 'field' | 'approval'
 
 export interface RequestEntry {
   id: number
@@ -149,6 +209,17 @@ export interface RequestEdge {
   require: ProcessField[]
 }
 
+/** A step the request waits on until enough people approve it. */
+export interface RequestVote {
+  edge: string
+  to: string
+  label: Texts
+  approved: number[]
+  need: number
+  canVote: boolean
+  voted: boolean
+}
+
 export interface RequestView extends RequestItem {
   category: RequestCategory
   urgency: RequestUrgency
@@ -160,6 +231,10 @@ export interface RequestView extends RequestItem {
   followers: number
   entries: RequestEntry[]
   edges: RequestEdge[]
+  /** The votes the request waits on (team only). */
+  approvals: RequestVote[]
+  /** Values its steps set, by field key (team only). */
+  fields: Record<string, string>
   canMove: boolean
   canAssign: boolean
   canComment: boolean
@@ -179,7 +254,8 @@ export interface RequestView extends RequestItem {
 export interface RequestCatalog {
   categories: RequestCategory[]
   urgencies: RequestUrgency[]
-  process: Process
+  /** Every published version of every process; find a request's with processOf. */
+  processes: Process[]
   /** The person files or works as staff. */
   staff: boolean
   /** The person files for others (any place, a caller). */
@@ -221,12 +297,16 @@ export interface TransitionInput {
   assignees?: number[]
   texts?: Record<string, string>
   files?: Record<string, number[]>
+  values?: Record<string, string>
+  urgencyId?: number
 }
 
 export interface RequestSetup {
   categories: RequestCategory[]
   urgencies: RequestUrgency[]
-  processes: Process[]
+  processes: ProcessInfo[]
+  fieldTypes: ProcessFieldType[]
+  conditionOps: ConditionOp[]
   icons: string[]
   colors: string[]
 }
@@ -406,7 +486,7 @@ export function useRequestSetup(enabled = true) {
   return useQuery({ queryKey: qkr.setup, enabled, queryFn: () => api<RequestSetup>('/admin/request-setup') })
 }
 
-export type CategoryInput = Omit<RequestCategory, 'id' | 'process'> & { id?: number }
+export type CategoryInput = Omit<RequestCategory, 'id' | 'process'> & { id?: number; process?: string }
 export type UrgencyInput = Omit<RequestUrgency, 'id'> & { id?: number }
 
 export function useSaveCategory() {
@@ -421,6 +501,74 @@ export function useSaveUrgency() {
   const qc = useQueryClient()
   return useMutation<RequestUrgency, ApiError, UrgencyInput>({
     mutationFn: ({ id, ...v }) => api(id ? `/admin/request-setup/urgencies/${id}` : '/admin/request-setup/urgencies', json(id ? 'PUT' : 'POST', v)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}
+
+export function useVote(id: number) {
+  const changed = useChanged()
+  return useMutation<RequestView, ApiError, { edge: string; approve: boolean; text: string }>({
+    mutationFn: (v) => api(`/me/requests/${id}/votes`, json('POST', v)),
+    onSuccess: changed,
+  })
+}
+
+// ---- processes (requests.manage) ----
+
+const procURL = (key?: string) => `/admin/request-setup/processes${key ? `/${encodeURIComponent(key)}` : ''}`
+
+export function useProcess(key: string) {
+  return useQuery({ queryKey: ['requests', 'process', key], queryFn: () => api<ProcessInfo>(procURL(key)), enabled: !!key })
+}
+
+/** Saves a draft (creating the process when key is empty); the answer lists the draft's problems. */
+export function useSaveProcess() {
+  const qc = useQueryClient()
+  return useMutation<{ process: ProcessInfo; problems: ProcessProblem[] }, ApiError, { key?: string; name?: Texts; graph: Process }>({
+    mutationFn: ({ key, ...v }) => api(procURL(key), json(key ? 'PUT' : 'POST', v)),
+    onSuccess: (r) => { qc.setQueryData(['requests', 'process', r.process.key], r.process); void qc.invalidateQueries({ queryKey: qkr.setup }) },
+  })
+}
+
+export function useValidateProcess() {
+  return useMutation<{ problems: ProcessProblem[] }, ApiError, Process>({
+    mutationFn: (graph) => api(`${procURL()}/validate`, json('POST', { graph })),
+  })
+}
+
+export function usePublishPreview(key: string, enabled: boolean) {
+  return useQuery({ queryKey: ['requests', 'process', key, 'preview'], enabled, gcTime: 0,
+    queryFn: () => api<PublishPreview>(`${procURL(key)}/publish`) })
+}
+
+export function usePublishProcess(key: string) {
+  const qc = useQueryClient()
+  return useMutation<ProcessInfo, ApiError, { migrate: boolean; mapping: Record<string, string> }>({
+    mutationFn: (v) => api(`${procURL(key)}/publish`, json('POST', v)),
+    onSuccess: (p) => { qc.setQueryData(['requests', 'process', key], p); void qc.invalidateQueries({ queryKey: qkr.all }) },
+  })
+}
+
+export function useDiscardDraft(key: string) {
+  const qc = useQueryClient()
+  return useMutation<null, ApiError, void>({
+    mutationFn: () => api(`${procURL(key)}/draft`, json('DELETE')),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
+  })
+}
+
+export function useDraftFromVersion(key: string) {
+  const qc = useQueryClient()
+  return useMutation<ProcessInfo, ApiError, number>({
+    mutationFn: (v) => api(`${procURL(key)}/draft-from/${v}`, json('POST', {})),
+    onSuccess: (p) => { qc.setQueryData(['requests', 'process', key], p); void qc.invalidateQueries({ queryKey: qkr.setup }) },
+  })
+}
+
+export function useDeleteProcess() {
+  const qc = useQueryClient()
+  return useMutation<null, ApiError, string>({
+    mutationFn: (key) => api(procURL(key), json('DELETE')),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qkr.all }),
   })
 }

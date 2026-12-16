@@ -33,7 +33,12 @@ func decodeLimit(r *http.Request, v any, n int64) error {
 func writeDomainError(w http.ResponseWriter, log *slog.Logger, err error) {
 	var ve *domain.ValidationError
 	var cr *domain.ConsentRequiredError
+	var pe *domain.ProcessError
 	switch {
+	case errors.As(err, &pe):
+		// A request process that can't be published: every problem, each naming its node or edge for the canvas.
+		WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": map[string]any{"code": "invalid_process",
+			"problems": pe.Problems}})
 	case errors.As(err, &cr):
 		// The client shows the text (GET /api/v1/me/consents/{purpose}), records consent and tries again.
 		WriteJSON(w, http.StatusConflict, map[string]any{"error": map[string]any{"code": "consent_required",

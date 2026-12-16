@@ -142,7 +142,8 @@ func newEnvWith(t *testing.T, setup func(*env)) *env {
 		t.Fatal(err)
 	}
 	e.deps.PermissionTexts = texts
-	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.RoleProposalKinds(e.deps.Roles, nil))
+	e.deps.Proposals.Kinds = domain.MergeKinds(e.deps.Proposals.Kinds, domain.RoleProposalKinds(e.deps.Roles, nil),
+		domain.RequestProposalKinds(e.deps.Requests, nil))
 	if setup != nil {
 		setup(e)
 	}

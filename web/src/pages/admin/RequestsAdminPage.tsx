@@ -10,7 +10,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { PageLink } from '../../components/PageLink'
 import { RequestForm } from '../../components/requests/RequestForm'
 import { CategoryIcon, StateBadge, UrgencyBadge } from '../../components/requests/parts'
-import { isFinal, placeText } from '../../lib/requests'
+import { boardColumns, isFinal, placeText, processOf } from '../../lib/requests'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { useCan } from '../../lib/permissions'
@@ -74,7 +74,7 @@ function RequestTable({ items, catalog }: { items: RequestItem[]; catalog: Reque
                 </Table.Td>
                 <Table.Td><Text size="sm">{placeText(t, r.place)}</Text></Table.Td>
                 <Table.Td><UrgencyBadge u={urg(r.urgencyId)} /></Table.Td>
-                <Table.Td><StateBadge p={catalog?.process} state={r.state} /></Table.Td>
+                <Table.Td><StateBadge p={processOf(catalog, r)} state={r.state} /></Table.Td>
                 <Table.Td><Text size="sm" style={{ whiteSpace: 'nowrap' }}>{formatDateTime(r.createdAt, i18n.language)}</Text></Table.Td>
               </Table.Tr>
             ))}
@@ -90,7 +90,7 @@ function RequestColumns({ items, catalog }: { items: RequestItem[]; catalog: Req
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { cat, urg } = useLookup(catalog)
-  const columns = catalog.process.nodes.filter((n) => n.kind !== 'final')
+  const columns = boardColumns(catalog)
   return (
     <ScrollArea type="auto" offsetScrollbars>
       <Group align="flex-start" wrap="nowrap" gap="sm">
@@ -99,7 +99,7 @@ function RequestColumns({ items, catalog }: { items: RequestItem[]; catalog: Req
           return (
             <Card key={n.id} withBorder bg="var(--mantine-color-default-hover)" w={240} p="xs" style={{ flex: '0 0 240px' }} data-testid={`column-${n.id}`}>
               <Group justify="space-between" mb="xs" px={4}>
-                <StateBadge p={catalog.process} state={n.id} />
+                <StateBadge p={n.p} state={n.id} />
                 <Badge variant="default" size="sm">{list.length}</Badge>
               </Group>
               <Stack gap="xs">
@@ -167,7 +167,7 @@ function Board() {
       </Group>
       {(list.isPending || catalog.isPending) && <Loader />}
       {list.isError && <Alert color="red">{errorText(t, list.error)}</Alert>}
-      {list.data && catalog.data && (columns ? <RequestColumns items={list.data.items.filter((r) => !isFinal(catalog.data.process, r.state))} catalog={catalog.data} />
+      {list.data && catalog.data && (columns ? <RequestColumns items={list.data.items.filter((r) => !isFinal(processOf(catalog.data, r), r.state))} catalog={catalog.data} />
         : list.data.items.length === 0 ? <EmptyState icon={IconTool} title={q ? t('requests.board.noMatch') : t('requests.board.empty')} hint={t('requests.board.emptyHint')} />
           : <RequestTable items={list.data.items} catalog={catalog.data} />)}
       {!columns && total > pageSize && <Pagination total={Math.ceil(total / pageSize)} value={page} onChange={setPage} />}

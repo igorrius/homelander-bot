@@ -48,6 +48,10 @@ const (
 	EntryAssignment = "assignment"
 	EntrySystem     = "system"
 	EntryFollow     = "follow"
+	// EntryField: a step set a value (a number, a choice, a checkbox, a date, the urgency); Data names the field.
+	EntryField = "field"
+	// EntryApproval: a vote on an edge that needs approvals; Data {edge, vote: approve|reject}.
+	EntryApproval = "approval"
 )
 
 // RequestUrgencyColors are the colours an urgency may take; the panel draws them.
@@ -66,7 +70,7 @@ type RequestCategory struct {
 	DefaultUrgencyID *int64
 	// ResidentsMayFile: residents choose the category themselves; otherwise only staff file it.
 	ResidentsMayFile bool
-	// Process is the key of the process its requests run on ("basic" in stage 1).
+	// Process is the key of the process its requests run on; new requests take its latest published version.
 	Process string
 	// TeamRoleIDs are the roles whose holders with requests.work see and work its requests.
 	TeamRoleIDs []int64
@@ -129,11 +133,16 @@ type Request struct {
 	CallerPhone    string
 	Source         string
 	Process        string
-	State          string
-	Assignees      []int64
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	ClosedAt       *time.Time
+	// ProcessVersion is the published version of the process the request runs on (spec §6.4).
+	ProcessVersion int
+	// Fields are the values set on its steps (a number, a choice, a checkbox), by field key; later steps' conditions
+	// read them. Texts and files are in the timeline only.
+	Fields    map[string]string
+	State     string
+	Assignees []int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	ClosedAt  *time.Time
 	// DuplicateOf is the main request this one was merged into (spec: duplicates); while set, it is closed and its
 	// people hear the main request's public news. Duplicates counts the requests merged into this one (read only).
 	DuplicateOf *int64
@@ -199,9 +208,11 @@ func RequestFileBackupName(d Document) string {
 
 // RequestQuery filters requests. Visible narrows to what one person may see; nil is everything (a dispatcher).
 type RequestQuery struct {
-	Visible    *RequestVisibility
-	Open       *bool // true: not closed; false: closed
-	State      string
+	Visible *RequestVisibility
+	Open    *bool // true: not closed; false: closed
+	State   string
+	// States keeps requests standing on any of these nodes.
+	States     []string
 	CategoryID int64
 	UrgencyID  int64
 	AssigneeID int64
@@ -211,6 +222,8 @@ type RequestQuery struct {
 	// those merged into that request.
 	HideDuplicates bool
 	DuplicateOf    int64
+	// Process keeps the requests of that process.
+	Process string
 	// Q matches the number or the title.
 	Q      string
 	Limit  int
@@ -289,6 +302,20 @@ type RequestRepo interface {
 	MarkFileDeleted(ctx context.Context, id int64, at time.Time) error
 	// AllFiles returns every live attached file, as documents.
 	AllFiles(ctx context.Context) ([]Document, error)
+
+	// ProcessRows returns the stored processes; ProcessRow one, ErrNotFound when it has no row.
+	ProcessRows(ctx context.Context) ([]ProcessRow, error)
+	ProcessRow(ctx context.Context, key string) (ProcessRow, error)
+	// SaveProcessRow inserts or updates a process's name, draft and latest version.
+	SaveProcessRow(ctx context.Context, row ProcessRow) error
+	// DeleteProcessRow deletes a process with its versions.
+	DeleteProcessRow(ctx context.Context, key string) error
+	ProcessVersion(ctx context.Context, key string, version int) (Process, error)
+	// ProcessVersions lists a process's published versions, oldest first.
+	ProcessVersions(ctx context.Context, key string) ([]ProcessVersionInfo, error)
+	AddProcessVersion(ctx context.Context, key string, version int, p Process, at time.Time, by *int64) error
+	// OpenStates counts a process's open requests by version and node.
+	OpenStates(ctx context.Context, key string) ([]ProcessStateCount, error)
 }
 
 // RequestTarget is the audit target of a request.
@@ -300,6 +327,7 @@ const (
 	ActRequestCommented      = "requests.commented"
 	ActRequestTransitioned   = "requests.transitioned"
 	ActRequestMoved          = "requests.moved"
+	ActRequestVoted          = "requests.voted"
 	ActRequestAssigned       = "requests.assigned"
 	ActRequestEntryPublished = "requests.entry_published"
 	ActRequestCategorySaved  = "requests.category_saved"

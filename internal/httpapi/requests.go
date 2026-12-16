@@ -27,6 +27,7 @@ func registerRequestsCabinet(h handlerCtx) {
 	m.Handle("POST /api/v1/me/requests/{id}/comments", RequireUser(http.HandlerFunc(h.commentRequest)))
 	m.Handle("POST /api/v1/me/requests/{id}/transitions", RequireUser(http.HandlerFunc(h.transitionRequest)))
 	m.Handle("POST /api/v1/me/requests/{id}/take", RequireUser(http.HandlerFunc(h.takeRequest)))
+	m.Handle("POST /api/v1/me/requests/{id}/votes", RequireUser(http.HandlerFunc(h.voteRequest)))
 	m.Handle("PUT /api/v1/me/requests/{id}/follow", RequireUser(http.HandlerFunc(h.followRequest)))
 	m.Handle("DELETE /api/v1/me/requests/{id}/follow", RequireUser(http.HandlerFunc(h.followRequest)))
 	m.Handle("GET /api/v1/me/requests/{id}/files/{name}", RequireUser(http.HandlerFunc(h.requestFile)))
@@ -51,6 +52,16 @@ func registerRequestsAdmin(h handlerCtx, routes map[string]adminRoute) {
 	routes["PUT /api/v1/admin/request-setup/categories/{id}"] = adminRoute{domain.PermRequestsManage, h.saveRequestCategory}
 	routes["POST /api/v1/admin/request-setup/urgencies"] = adminRoute{domain.PermRequestsManage, h.saveRequestUrgency}
 	routes["PUT /api/v1/admin/request-setup/urgencies/{id}"] = adminRoute{domain.PermRequestsManage, h.saveRequestUrgency}
+	routes["GET /api/v1/admin/request-setup/processes"] = adminRoute{domain.PermRequestsManage, h.listRequestProcesses}
+	routes["POST /api/v1/admin/request-setup/processes"] = adminRoute{domain.PermRequestsManage, h.saveRequestProcess}
+	routes["POST /api/v1/admin/request-setup/processes/validate"] = adminRoute{domain.PermRequestsManage, h.validateRequestProcess}
+	routes["GET /api/v1/admin/request-setup/processes/{key}"] = adminRoute{domain.PermRequestsManage, h.getRequestProcess}
+	routes["PUT /api/v1/admin/request-setup/processes/{key}"] = adminRoute{domain.PermRequestsManage, h.saveRequestProcess}
+	routes["DELETE /api/v1/admin/request-setup/processes/{key}"] = adminRoute{domain.PermRequestsManage, h.deleteRequestProcess}
+	routes["DELETE /api/v1/admin/request-setup/processes/{key}/draft"] = adminRoute{domain.PermRequestsManage, h.discardRequestProcess}
+	routes["POST /api/v1/admin/request-setup/processes/{key}/draft-from/{version}"] = adminRoute{domain.PermRequestsManage, h.draftRequestProcessFrom}
+	routes["GET /api/v1/admin/request-setup/processes/{key}/publish"] = adminRoute{domain.PermRequestsManage, h.previewRequestProcess}
+	routes["POST /api/v1/admin/request-setup/processes/{key}/publish"] = adminRoute{domain.PermRequestsManage, h.publishRequestProcess}
 }
 
 // ---- DTOs ----
@@ -115,6 +126,7 @@ type requestItemDTO struct {
 	UrgencyID      int64           `json:"urgencyId"`
 	State          string          `json:"state"`
 	Process        string          `json:"process"`
+	ProcessVersion int             `json:"processVersion"`
 	Place          requestPlaceDTO `json:"place"`
 	Source         string          `json:"source"`
 	AuthorUserID   *int64          `json:"authorUserId"`
@@ -139,7 +151,7 @@ func toRequestItem(r domain.Request, p domain.RequestPlace, team, own bool) requ
 		r.Assignees = []int64{}
 	}
 	return requestItemDTO{ID: r.ID, Number: r.Number, Title: r.Title, CategoryID: r.CategoryID, UrgencyID: r.UrgencyID,
-		State: r.State, Process: r.Process, Place: toRequestPlace(p), Source: r.Source, AuthorUserID: r.AuthorUserID,
+		State: r.State, Process: r.Process, ProcessVersion: max(r.ProcessVersion, 1), Place: toRequestPlace(p), Source: r.Source, AuthorUserID: r.AuthorUserID,
 		AuthorModule: r.AuthorModule, OnBehalfUserID: r.OnBehalfUserID, CallerName: r.CallerName, CallerPhone: r.CallerPhone,
 		Assignees: r.Assignees, Team: team, Own: own, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ClosedAt: r.ClosedAt,
 		DuplicateOf: r.DuplicateOf, Duplicates: r.Duplicates}
@@ -200,6 +212,17 @@ type requestEdgeDTO struct {
 	Require []domain.ProcessField `json:"require"`
 }
 
+// requestVoteDTO is a step the request waits on until enough people approve it.
+type requestVoteDTO struct {
+	Edge     string            `json:"edge"`
+	To       string            `json:"to"`
+	Label    map[string]string `json:"label"`
+	Approved []int64           `json:"approved"`
+	Need     int               `json:"need"`
+	CanVote  bool              `json:"canVote"`
+	Voted    bool              `json:"voted"`
+}
+
 type requestViewDTO struct {
 	requestItemDTO
 	Category   requestCategoryDTO `json:"category"`
@@ -209,6 +232,8 @@ type requestViewDTO struct {
 	Followers  int                `json:"followers"`
 	Entries    []requestEntryDTO  `json:"entries"`
 	Edges      []requestEdgeDTO   `json:"edges"`
+	Approvals  []requestVoteDTO   `json:"approvals"`
+	Fields     map[string]string  `json:"fields"`
 	CanMove    bool               `json:"canMove"`
 	CanAssign  bool               `json:"canAssign"`
 	CanComment bool               `json:"canComment"`
@@ -230,7 +255,17 @@ func toRequestView(v domain.RequestView) requestViewDTO {
 		Category: toRequestCategory(v.Category), Urgency: toRequestUrgency(v.Urgency), Names: map[string]string{},
 		Following: v.Following, Followers: v.Followers, Entries: []requestEntryDTO{}, Edges: []requestEdgeDTO{},
 		CanMove: v.CanMove, CanAssign: v.CanAssign, CanComment: v.CanComment, CanFollow: v.CanFollow, CanTake: v.CanTake, Process: v.Process,
-		OnBehalfPhone: v.OnBehalfPhone, CanMerge: v.CanMerge, CanUnmerge: v.CanUnmerge, DuplicateList: []requestRefDTO{}}
+		OnBehalfPhone: v.OnBehalfPhone, CanMerge: v.CanMerge, CanUnmerge: v.CanUnmerge, DuplicateList: []requestRefDTO{},
+		Approvals: []requestVoteDTO{}, Fields: map[string]string{}}
+	if v.Team {
+		for k, x := range v.Fields { // the values steps set; residents see them only in public entries
+			out.Fields[k] = x
+		}
+	}
+	for _, a := range v.Approvals {
+		out.Approvals = append(out.Approvals, requestVoteDTO{Edge: a.Edge.ID, To: a.Edge.To, Label: a.Edge.Label,
+			Approved: a.Approved, Need: a.Need, CanVote: a.CanVote, Voted: a.Voted})
+	}
 	if v.Main != nil {
 		m := toRequestRef(*v.Main)
 		out.Main = &m
@@ -360,7 +395,12 @@ func (h handlerCtx) requestCatalog(w http.ResponseWriter, r *http.Request) {
 	for _, p := range places {
 		op = append(op, toRequestPlace(p))
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "process": domain.BasicProcess,
+	procs, err := h.api.Requests.ProcessGraphs(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "processes": procs,
 		"staff": staff, "fileFor": u.Can(domain.PermRequestsFileFor), "places": op})
 }
 
@@ -495,6 +535,8 @@ type requestTransitionDTO struct {
 	Assignees []int64            `json:"assignees"`
 	Texts     map[string]string  `json:"texts"`
 	Files     map[string][]int64 `json:"files"`
+	Values    map[string]string  `json:"values"`
+	UrgencyID int64              `json:"urgencyId"`
 }
 
 func (h handlerCtx) transitionRequest(w http.ResponseWriter, r *http.Request) {
@@ -510,7 +552,31 @@ func (h handlerCtx) transitionRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.api.Requests.Transition(r.Context(), u, id, in.Edge, domain.TransitionInput{Assignees: in.Assignees,
-		Texts: in.Texts, Files: in.Files}, h.actor(r)); err != nil {
+		Texts: in.Texts, Files: in.Files, Values: in.Values, UrgencyID: in.UrgencyID}, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	h.getRequest(w, r)
+}
+
+// voteRequest approves or rejects a step that needs approvals.
+func (h handlerCtx) voteRequest(w http.ResponseWriter, r *http.Request) {
+	u, _ := CurrentUser(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		Edge    string `json:"edge"`
+		Approve bool   `json:"approve"`
+		Text    string `json:"text"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if _, err := h.api.Requests.Vote(r.Context(), u, id, in.Edge, in.Approve, in.Text, h.actor(r)); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -706,8 +772,17 @@ func (h handlerCtx) requestSetup(w http.ResponseWriter, r *http.Request) {
 	for _, u := range urgs {
 		ou = append(ou, toRequestUrgency(u))
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "processes": []domain.Process{domain.BasicProcess},
-		"icons": domain.RequestCategoryIcons, "colors": domain.RequestUrgencyColors})
+	procs, err := h.api.Requests.Processes(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	op := make([]requestProcessDTO, 0, len(procs))
+	for _, p := range procs {
+		op = append(op, toRequestProcess(p))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"categories": oc, "urgencies": ou, "processes": op,
+		"fieldTypes": domain.ProcessFieldTypes, "conditionOps": domain.ProcessConditionOps, "icons": domain.RequestCategoryIcons, "colors": domain.RequestUrgencyColors})
 }
 
 func optionalPathID(r *http.Request) (int64, error) {

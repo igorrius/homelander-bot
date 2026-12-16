@@ -11,7 +11,7 @@ The process editor, deadlines and links to other modules come in later versions.
 
 ## Who does what {#roles}
 
-Rights come from [roles](people.md#roles), as everywhere else. The module adds four permissions, in the
+Rights come from [roles](people.md#roles), as everywhere else. The module adds five permissions, in the
 **Community work** section of the role editor:
 
 | Permission | What it gives |
@@ -19,6 +19,7 @@ Rights come from [roles](people.md#roles), as everywhere else. The module adds f
 | **File requests for others** (`requests.file_for`) | file a request for a resident or a caller (a phone call), for any place |
 | **Dispatch requests** (`requests.dispatch`) | see every request, assign people, move a request to any step with a comment; includes the two around it |
 | **Work on requests** (`requests.work`) | see and work the requests of the categories whose team includes one of the person's roles, and those they are assigned to |
+| **Approve requests** (`requests.approve`) | vote on the approval steps of a process (see [Approvals](#approvals)); includes **Work on requests** |
 | **Set up requests** (`requests.manage`) | categories, urgency levels and each category's team. It is [sensitive](people.md#sensitive): a category's team sees its closed part |
 
 A resident needs no permission: anyone who lives here may file requests in the categories open to residents.
@@ -64,8 +65,48 @@ text, files). The basic process is:
 **New → Accepted → In work → Done → Closed**, and from any open step **Rejected**; the author may **cancel** a new
 request. Accepting asks for an assignee; closing and rejecting ask for a public comment, which the resident
 receives in the bot. A dispatcher may also move a request to any step, back or forward, with a comment: a request
-is a long task that goes back and forth. The process is stored as a graph (nodes and edges with positions), the
-format the visual editor will use.
+is a long task that goes back and forth. The process is stored as a graph (nodes and edges with positions).
+
+A community can keep several processes (up to 30), and each category names the one it follows. The basic process
+is always there; others are made in the editor below.
+
+## The process editor {#process-editor}
+
+**Requests → Setup → Processes** lists the processes with their version, a draft mark, the categories that use
+each and its open requests. **New process** starts from scratch or from a copy of a published one; **Edit** opens
+the editor.
+
+On a computer the editor is a canvas: steps are boxes you drag, a move is an arrow you draw from one step to
+another, and the panel on the right edits what you selected. On a phone the same process is a list of steps, each
+with its moves, and the editor opens in a sheet from below. A step has a name in every language of the community, a
+kind (start, ordinary, final) and the **public step** a resident sees. A move has a label, who may take it (the
+author, the assignee, holders of a permission or of a role) and what it asks for:
+
+| Field | What the person fills in |
+|---|---|
+| assignee, text, long text, files | as in the basic process |
+| number, date, yes/no, choice from a list | a value kept on the request (for example an estimated cost or a visit date) |
+| urgency | a new urgency level for the request |
+
+A move may also have **conditions**: it is offered only when the request's category, urgency or a value filled in
+earlier matches (equals, is one of, greater than, is set…). Conditions on two moves from the same step let one
+process branch, such as "cost over 5000 → needs approval, otherwise → in work".
+
+Changes are saved as a **draft**; nothing changes for requests until you **publish**. The editor checks the draft
+as you go and lists what would stop publishing (a step nobody can leave, a move nobody can take, a role that no
+longer exists…), with a click on each problem taking you to the step or move. Publishing makes a new version.
+Requests already open stay on the version they started with, unless you choose to move them: then you map each of
+their steps that no longer exists to a step of the new version, and each moved request gets a note in its history.
+**Versions** lets you restore an earlier version as the draft or throw the draft away. The basic process can be
+edited too; a process used by a category or by open requests can't be deleted.
+
+### Approvals {#approvals}
+
+A move can be an **approval** instead of an ordinary move: it names who votes (roles or permissions, for example a
+board), how many approvals it needs and where a rejection sends the request (by default, back where it came from).
+People with **Approve requests** in that group see the vote in the request and approve, or reject with a reason;
+when enough approve, the request takes the move by itself. The person who sent the request for approval can vote only if the move allows it. A
+dispatcher can't skip an approval by moving the request by hand, unless the step it leads to allows that.
 
 ## In the panel {#in-the-panel}
 
@@ -134,5 +175,7 @@ building remains.
 ## For AI agents {#mcp}
 
 An agent can read and change the setup (`requests_setup_get`, `requests_category_save`,
-`requests_urgency_save`) and read the numbers (`requests_stats`): open and closed requests by category, urgency and
+`requests_urgency_save`), build processes (`requests_guide` explains the graph format, then
+`requests_process_get`, `requests_process_save` for the draft and `requests_process_validate`; publishing,
+`requests_process_publish`, is a [proposal](../mcp.md#proposals) an admin applies) and read the numbers (`requests_stats`): open and closed requests by category, urgency and
 step. It never reads a request itself. See [AI agents](../mcp.md).

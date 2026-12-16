@@ -6,6 +6,7 @@ import {
 } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { pickText } from '../../api/installedModules'
 import type { TFunction } from 'i18next'
 import {
   requestFileUrl, uploadRequestFile, type Process, type RequestEntry, type RequestFile, type RequestUrgency, type RequestView,
@@ -67,11 +68,21 @@ function entryLine(t: TFunction, v: RequestView, e: RequestEntry, lang: string, 
     return ids.length ? t('requests.entry.assigned', { names: ids.map((id) => personName(v, id, t)).join(', ') }) : t('requests.entry.unassigned')
   }
   if (e.kind === 'follow') return t('requests.entry.follow')
+  if (e.kind === 'approval') return d.vote === 'approve' ? t('requests.entry.approved') : t('requests.entry.rejected')
+  if (e.kind === 'field') {
+    const label = pickText(d.label as Record<string, string> | undefined, lang) || String(d.field ?? '')
+    let value = String(d.value ?? '')
+    if (d.type === 'select') value = pickText(d.option as Record<string, string> | undefined, lang) || value
+    if (d.type === 'checkbox') value = value === 'true' ? t('common.yes') : t('common.no')
+    if (d.type === 'urgency') value = t('requests.entry.urgencyChanged')
+    return `${label}: ${value}`
+  }
   if (e.kind === 'system') {
     if (d.merged_into) return t('requests.entry.merged', { number: d.merged_into })
     if (d.duplicate) return t('requests.entry.duplicate', { number: d.duplicate })
     if (d.unmerged_from) return t('requests.entry.unmerged', { number: d.unmerged_from })
     if (d.duplicate_removed) return t('requests.entry.duplicateRemoved', { number: d.duplicate_removed })
+    if (d.process_version) return t('requests.entry.processVersion', { version: d.process_version, to: stateName(v.processGraph, String(d.to ?? ''), lang, isPublic) })
   }
   return ''
 }

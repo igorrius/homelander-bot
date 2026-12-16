@@ -156,6 +156,7 @@ func New(d Deps) http.Handler {
 		}
 		if d.Requests != nil {
 			t.addRequests(s)
+			t.addRequestProcesses(s)
 		}
 		if d.Fields != nil {
 			t.addFields(s)
@@ -229,7 +230,10 @@ func actor(req *mcp.CallToolRequest) (domain.Actor, error) {
 // toolError turns a domain error into the readable text of a tool error.
 func (t tools) toolError(err error) error {
 	var ve *domain.ValidationError
+	var pe *domain.ProcessError
 	switch {
+	case errors.As(err, &pe):
+		return errors.New("invalid process: " + strings.TrimPrefix(pe.Error(), "process: ") + " (requests_guide explains each rule)")
 	case errors.As(err, &ve):
 		parts := make([]string, 0, len(ve.Fields))
 		for f, reason := range ve.Fields {
@@ -262,9 +266,9 @@ func (t tools) toolError(err error) error {
 	case errors.Is(err, errInput):
 		return err
 	}
-	var pe plainError
-	if errors.As(err, &pe) {
-		return pe
+	var plain plainError
+	if errors.As(err, &plain) {
+		return plain
 	}
 	t.d.Log.Error("mcp tool failed", "err", err)
 	return errors.New("internal error")

@@ -18,6 +18,8 @@ DELETE /api/v1/admin/property/exports/{token} → privacy.manage
 DELETE /api/v1/admin/property/ownerships/{id} → property.manage
 DELETE /api/v1/admin/property/poas/{id} → property.manage
 DELETE /api/v1/admin/questionnaires/{id} → questionnaires.manage
+DELETE /api/v1/admin/request-setup/processes/{key} → requests.manage
+DELETE /api/v1/admin/request-setup/processes/{key}/draft → requests.manage
 DELETE /api/v1/admin/requests/{id}/merge → requests.dispatch
 DELETE /api/v1/admin/residencies/{id} → people.manage
 DELETE /api/v1/admin/roles/{id} → roles.manage
@@ -124,6 +126,9 @@ GET /api/v1/admin/reports/questionnaire/{id}/post → questionnaires.manage
 GET /api/v1/admin/reports/register/{format} → property.manage
 GET /api/v1/admin/reports/register/{id}/post → property.manage
 GET /api/v1/admin/request-setup → requests.manage
+GET /api/v1/admin/request-setup/processes → requests.manage
+GET /api/v1/admin/request-setup/processes/{key} → requests.manage
+GET /api/v1/admin/request-setup/processes/{key}/publish → requests.manage
 GET /api/v1/admin/requests → requests.work
 GET /api/v1/admin/requests/assignable → requests.dispatch
 GET /api/v1/admin/requests/premise-people → requests.file_for
@@ -269,6 +274,10 @@ POST /api/v1/admin/reports/project/{id}/post → projects.manage
 POST /api/v1/admin/reports/questionnaire/{id}/post → questionnaires.manage
 POST /api/v1/admin/reports/register/{id}/post → property.manage
 POST /api/v1/admin/request-setup/categories → requests.manage
+POST /api/v1/admin/request-setup/processes → requests.manage
+POST /api/v1/admin/request-setup/processes/validate → requests.manage
+POST /api/v1/admin/request-setup/processes/{key}/draft-from/{version} → requests.manage
+POST /api/v1/admin/request-setup/processes/{key}/publish → requests.manage
 POST /api/v1/admin/request-setup/urgencies → requests.manage
 POST /api/v1/admin/requests → requests.file_for
 POST /api/v1/admin/requests/{id}/entries/{entry}/publish → requests.work
@@ -317,6 +326,7 @@ PUT /api/v1/admin/projects/{id}/team → projects.manage
 PUT /api/v1/admin/property/documents/{id}/links → property.manage
 PUT /api/v1/admin/property/ownerships/{id}/fields → property.manage
 PUT /api/v1/admin/request-setup/categories/{id} → requests.manage
+PUT /api/v1/admin/request-setup/processes/{key} → requests.manage
 PUT /api/v1/admin/request-setup/urgencies/{id} → requests.manage
 PUT /api/v1/admin/requests/{id}/assignees → requests.dispatch
 PUT /api/v1/admin/requests/{id}/merge → requests.dispatch
