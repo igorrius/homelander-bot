@@ -1,7 +1,7 @@
 import { Accordion, Alert, Badge, Button, Card, Checkbox, Drawer, Grid, Group, Loader, Menu, Modal, Select, Stack, Table, Text } from '@mantine/core'
-import { useMediaQuery } from '@mantine/hooks'
+import { useHotkeys, useMediaQuery } from '@mantine/hooks'
 import { IconArrowRight, IconChevronDown, IconDeviceFloppy, IconHistory, IconPlus, IconRoute, IconSend, IconTrash } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
@@ -14,6 +14,7 @@ import { BackLink } from '../../components/BackLink'
 import { PageHeader } from '../../components/PageHeader'
 import { CanvasLegend, ProcessCanvas } from '../../components/requests/process/ProcessCanvas'
 import { EdgeForm, NodeForm, ProblemText } from '../../components/requests/process/ProcessForms'
+import { autoLayout } from '../../components/requests/process/layout'
 import { freshId, removeEdge, removeNode, renameNode, setKind, updateEdge, updateNode } from '../../components/requests/process/graph'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
@@ -47,6 +48,25 @@ function Inspector({ g, sel, problems, onChange, onSelect }: {
     )
   }
   return <Text size="sm" c="dimmed">{t('requests.process.selectHint')}</Text>
+}
+
+/** What stops publishing, each line leading to its step or transition. Lives in the side panel so the canvas never moves. */
+function ProblemList({ g, problems, onSelect }: { g: Process; problems: ProcessProblem[]; onSelect(s: Sel): void }) {
+  const { t, i18n } = useTranslation()
+  if (problems.length === 0) return null
+  return (
+    <Alert color="orange" title={t('requests.process.problemsTitle', { count: problems.length })} data-testid="problems">
+      <Stack gap={2}>
+        {problems.map((p, i) => (
+          <Text key={i} size="sm" style={{ cursor: p.node || p.edge ? 'pointer' : undefined }}
+            onClick={() => (p.node || p.edge) && onSelect(p.node ? { node: p.node } : { edge: p.edge })}>
+            {p.node || p.edge ? <b>{pickText(g.nodes.find((n) => n.id === p.node)?.name, i18n.language) || pickText(g.edges.find((e) => e.id === p.edge)?.label, i18n.language) || p.node || p.edge}: </b> : null}
+            <ProblemText p={p} />
+          </Text>
+        ))}
+      </Stack>
+    </Alert>
+  )
 }
 
 /** On a phone: the steps as a list, each with the transitions that leave it; tapping one opens its form. */
@@ -151,6 +171,10 @@ function Editor({ info }: { info: ProcessInfo }) {
   const narrow = useMediaQuery('(max-width: 62em)', false, { getInitialValueInEffect: false })
   const base = info.draft ?? info.published ?? { nodes: [], edges: [] }
   const [g, setG] = useState<Process>(base)
+  // Undo and redo: whole graphs, at most 50 back.
+  const [past, setPast] = useState<Process[]>([])
+  const [future, setFuture] = useState<Process[]>([])
+  const [fitKey, setFitKey] = useState(0)
   const [dirty, setDirty] = useState(false)
   const [sel, setSel] = useState<Sel>(null)
   const [problems, setProblems] = useState<ProcessProblem[]>([])
@@ -166,22 +190,53 @@ function Editor({ info }: { info: ProcessInfo }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [check])
   /** Replaces the canvas with a copy from the server (a restored version, or the published one after a discard). */
-  const reset = (x: Process) => { setG(x); setDirty(false); setSel(null); check(x, { onSuccess: (r) => setProblems(r.problems) }) }
-  const change = (x: Process) => { setG(x); setDirty(true) }
+  const reset = (x: Process) => {
+    setG(x); setDirty(false); setSel(null); setPast([]); setFuture([]); setFitKey((k) => k + 1)
+    check(x, { onSuccess: (r) => setProblems(r.problems) })
+  }
+  // Typing a name is one step back, not one per letter: changes closer than a second apart share one undo step.
+  const lastChange = useRef(0)
+  const remember = (always = false) => {
+    const now = Date.now()
+    const merge = !always && now - lastChange.current < 1000
+    lastChange.current = now
+    if (merge) return
+    setPast((p) => [...p.slice(-49), g]); setFuture([])
+  }
+  const change = (x: Process, always = false) => { remember(always); setG(x); setDirty(true) }
+  const undo = () => {
+    const prev = past.at(-1)
+    if (!prev) return
+    setPast(past.slice(0, -1)); setFuture((f) => [g, ...f]); setG(prev); setDirty(true)
+  }
+  const redo = () => {
+    const next = future[0]
+    if (!next) return
+    setFuture(future.slice(1)); setPast((p) => [...p, g]); setG(next); setDirty(true)
+  }
+  useHotkeys([['mod+Z', undo], ['mod+shift+Z', redo], ['mod+Y', redo]])
+  const tidy = (aspect: number) => { remember(true); setG(autoLayout(g, i18n.language, aspect)); setDirty(true); setFitKey((k) => k + 1) }
   const doSave = (then?: () => void) => save.mutate({ key: info.key, graph: g }, {
     onSuccess: (r) => { setProblems(r.problems); setDirty(false); then?.() },
   })
-  const addNode = () => {
+  /** A new step: where it was asked for on the canvas (on a phone, after the others), with a transition from `from`. */
+  const addNode = (at?: { x: number; y: number }, from?: string) => {
     const id = freshId('step', g.nodes.map((n) => n.id))
-    const x = Math.max(0, ...g.nodes.map((n) => n.x ?? 0)) + 240
-    change({ ...g, nodes: [...g.nodes, { id, name: { [i18n.language]: t('requests.process.newNode') }, x, y: 0 }] })
+    const pos = at ?? { x: Math.max(0, ...g.nodes.map((n) => n.x ?? 0)) + 300, y: 0 }
+    const label = t('requests.process.newNode')
+    let next: Process = { ...g, nodes: [...g.nodes, { id, name: { [i18n.language]: label }, x: pos.x, y: pos.y }] }
+    if (from) {
+      const eid = freshId('step', g.edges.map((e) => e.id))
+      next = { ...next, edges: [...next.edges, { id: eid, from, to: id, who: ['permission:requests.dispatch'], label: { [i18n.language]: label } }] }
+    }
+    change(next, true)
     setSel({ node: id })
   }
   const addEdge = (from: string, to?: string) => {
     const id = freshId('step', g.edges.map((e) => e.id))
     const target = to ?? g.nodes.find((n) => n.id !== from)?.id ?? from
     const toName = pickText(g.nodes.find((n) => n.id === target)?.name, i18n.language)
-    change({ ...g, edges: [...g.edges, { id, from, to: target, who: ['permission:requests.dispatch'], label: { [i18n.language]: toName || t('requests.process.newEdge') } }] })
+    change({ ...g, edges: [...g.edges, { id, from, to: target, who: ['permission:requests.dispatch'], label: { [i18n.language]: toName || t('requests.process.newEdge') } }] }, true)
     setSel({ edge: id })
   }
   const name = pickText(info.name, i18n.language) || info.key
@@ -191,7 +246,7 @@ function Editor({ info }: { info: ProcessInfo }) {
       <PageHeader icon={IconRoute} title={name} description={t('requests.process.editorHint')}
         actions={
           <Group gap="xs">
-            <Button variant="default" leftSection={<IconPlus size={16} />} onClick={addNode} data-testid="add-node">{t('requests.process.addNode')}</Button>
+            {narrow && <Button variant="default" leftSection={<IconPlus size={16} />} onClick={() => addNode()} data-testid="add-node">{t('requests.process.addNode')}</Button>}
             <Button variant="default" leftSection={<IconDeviceFloppy size={16} />} loading={save.isPending} disabled={!dirty} onClick={() => doSave()} data-testid="save-draft">
               {t('requests.process.saveDraft')}</Button>
             <Button leftSection={<IconSend size={16} />} disabled={!info.draft && !dirty} loading={save.isPending && publishing}
@@ -217,39 +272,40 @@ function Editor({ info }: { info: ProcessInfo }) {
           : <Badge variant="light" color="gray">{t('requests.process.notPublished')}</Badge>}
         {(info.draft || dirty) && <Badge variant="light" color="yellow">{dirty ? t('requests.process.unsaved') : t('requests.process.draft')}</Badge>}
         {info.categories.length > 0 && <Text size="xs" c="dimmed">{t('requests.process.usedBy', { count: info.categories.length })}</Text>}
+        {problems.length > 0 && (
+          <Badge variant="light" color="orange" style={{ cursor: 'pointer' }} onClick={() => setSel(null)} data-testid="problems-badge">
+            {t('requests.process.problemsShort', { count: problems.length })}</Badge>
+        )}
       </Group>
-      {problems.length > 0 && (
-        <Alert color="orange" title={t('requests.process.problemsTitle', { count: problems.length })} data-testid="problems">
-          <Stack gap={2}>
-            {problems.map((p, i) => (
-              <Text key={i} size="sm" style={{ cursor: p.node || p.edge ? 'pointer' : undefined }}
-                onClick={() => (p.node || p.edge) && setSel(p.node ? { node: p.node } : { edge: p.edge })}>
-                {p.node || p.edge ? <b>{pickText(g.nodes.find((n) => n.id === p.node)?.name, i18n.language) || pickText(g.edges.find((e) => e.id === p.edge)?.label, i18n.language) || p.node || p.edge}: </b> : null}
-                <ProblemText p={p} />
-              </Text>
-            ))}
-          </Stack>
-        </Alert>
-      )}
       {(save.error || discard.error || restore.error) && <Alert color="red">{errorText(t, (save.error ?? discard.error ?? restore.error)!)}</Alert>}
       {narrow ? (
         <>
+          <ProblemList g={g} problems={problems} onSelect={setSel} />
           <StepList g={g} problems={problems} onSelect={setSel} onAddEdge={(from) => addEdge(from)} />
           <Drawer opened={sel !== null} onClose={() => setSel(null)} position="bottom" size="90%" title={name}>
             <Inspector g={g} sel={sel} problems={problems} onChange={change} onSelect={setSel} />
           </Drawer>
         </>
       ) : (
+        // One screen: the canvas and the side panel fill the window's height and scroll inside, so the page never jumps.
         <Grid gap="md">
           <Grid.Col span={8}>
-            <Card withBorder p={0} h={620}>
-              <ProcessCanvas g={g} problems={problems} selected={sel} onSelect={setSel} onChange={change} onConnect={(a, b) => addEdge(a, b)} />
+            <Card withBorder p={0} h="calc(100dvh - 356px)" mih={480}>
+              <ProcessCanvas g={g} problems={problems} selected={sel} onSelect={setSel}
+                onMove={(x) => { setG(x); setDirty(true) }} onDragStart={() => remember(true)}
+                onConnect={(a, b) => addEdge(a, b)} onAddNode={addNode} onLayout={tidy}
+                onUndo={undo} onRedo={redo} canUndo={past.length > 0} canRedo={future.length > 0} fitKey={fitKey} />
             </Card>
-            <Group mt={6} justify="space-between"><CanvasLegend /><Text size="xs" c="dimmed">{t('requests.process.canvasHint')}</Text></Group>
+            <Group mt={6} justify="space-between" wrap="nowrap" align="flex-start"><CanvasLegend /><Text size="xs" c="dimmed" ta="right">{t('requests.process.canvasHint')}</Text></Group>
           </Grid.Col>
           <Grid.Col span={4}>
-            <Card withBorder mah={660} style={{ overflowY: 'auto' }}>
-              <Inspector g={g} sel={sel} problems={problems} onChange={change} onSelect={setSel} />
+            <Card withBorder h="calc(100dvh - 356px)" mih={480} style={{ overflowY: 'auto' }} data-testid="inspector">
+              {sel ? <Inspector g={g} sel={sel} problems={problems} onChange={change} onSelect={setSel} /> : (
+                <Stack>
+                  <ProblemList g={g} problems={problems} onSelect={setSel} />
+                  <Inspector g={g} sel={sel} problems={problems} onChange={change} onSelect={setSel} />
+                </Stack>
+              )}
             </Card>
           </Grid.Col>
         </Grid>
