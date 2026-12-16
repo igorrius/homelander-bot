@@ -101,7 +101,9 @@ func New(ctx context.Context, opt Options) (*Verifier, error) {
 func (v *Verifier) Close(ctx context.Context) error { return v.eng.Close(ctx) }
 
 // AddCerts adds certificates (intermediate CAs; tests add a whole chain).
-func (v *Verifier) AddCerts(ctx context.Context, certs ...[]byte) error { return v.eng.AddCerts(ctx, certs...) }
+func (v *Verifier) AddCerts(ctx context.Context, certs ...[]byte) error {
+	return v.eng.AddCerts(ctx, certs...)
+}
 
 // TrustList is the trusted list in use, nil before the first one loads.
 func (v *Verifier) TrustList() *uapki.TrustList {
@@ -168,9 +170,9 @@ type validationStatus struct {
 
 type etsiReport struct {
 	Reports []struct {
-		Format    string           `json:"signatureFormat"`
-		Status    validationStatus `json:"signatureValidationStatus"`
-		Signer    struct {
+		Format string           `json:"signatureFormat"`
+		Status validationStatus `json:"signatureValidationStatus"`
+		Signer struct {
 			CertID string `json:"signerCertificate"`
 		} `json:"signerInformation"`
 		SigningTime string   `json:"signingTime"`
