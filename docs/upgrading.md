@@ -49,7 +49,9 @@ every 1.x release installs by itself.
    - **Within your major line** (`1.x`):
      - Compose: `docker compose pull && docker compose up -d`.
      - Railway: nothing to do with the [one-click template](deploy-railway.md#one-click) or with
-       auto-updates on: Railway installs the release at night. Otherwise redeploy the service.
+       auto-updates on: Railway installs the release at night. Railway shows the exact version it
+       installed (for example `:1.38.0`) in **Settings → Source**; that is expected, not a pin.
+       Otherwise redeploy the service.
    - **To a new major, or from `0.x` to `1`:** first change the tag, then do the same.
      - Compose: change the tag in `compose.yaml`, for example `:0.8` → `:1`.
      - Railway from the template: service → **Settings → Source**, change the image tag, for

@@ -47,6 +47,10 @@ something from you, so it is never installed by itself: read its upgrade notes, 
 image tag in the service's **Settings → Source**. A service started before 1.0 runs `:0.7` or
 `:0.8`: change it once to `:1`. See [upgrading.md](upgrading.md).
 
+After the first night, **Settings → Source** shows an exact version such as `:1.38.0` instead of
+`:1`. That is how Railway's auto-updates work: they replace the tag with the newest release and move
+it forward each night. Nothing is pinned, and you don't need to change it back.
+
 **Your own domain.** Service → **Settings → Networking → Custom Domain**, then set `PUBLIC_URL` to
 `https://<your domain>` and redeploy.
 
@@ -218,8 +222,8 @@ Telegram ([backups.md → Ownership documents](backups.md#ownership-documents)).
 
 - **From the template:** every 1.x release installs by itself at night. To move to a new major,
   read its upgrade notes, take a backup, then change the image tag in the service's
-  **Settings → Source**, for example `:1` → `:2`. On `:0.7` or `:0.8`, change it once to `:1`. See
-  [upgrading.md](upgrading.md).
+  **Settings → Source**, for example `:1` (or the exact `:1.x.y` Railway put there) → `:2`. On
+  `:0.7` or `:0.8`, change it once to `:1`. See [upgrading.md](upgrading.md).
 - **From a release with `.railway/railway.ts`:** Railway installs new patches of your minor line by itself. To move to a new
   minor, read its upgrade notes, take a backup, change `imageTag`, then run `railway config plan`
   and `railway config apply`. The steps are in [upgrading.md](upgrading.md).
