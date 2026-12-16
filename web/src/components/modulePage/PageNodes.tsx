@@ -1,114 +1,168 @@
 import {
-  ActionIcon, Anchor, Badge, Box, Breadcrumbs, Card, Checkbox, Collapse, Grid, Group, Menu, Paper, SimpleGrid,
-  Stack, Table, Tabs, Text, TextInput, Title, UnstyledButton,
+  ActionIcon, Anchor, Avatar, Badge, Box, Breadcrumbs, Card, Checkbox, Collapse, Grid, Group, Image, Menu, Paper,
+  SimpleGrid, Stack, Table, Tabs, Text, TextInput, Title, Tooltip, UnstyledButton,
 } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { IconChevronDown, IconChevronRight, IconCopy, IconDots, IconPrinter, IconSearch } from '@tabler/icons-react'
-import { useMemo, useState, type ReactNode } from 'react'
-import type { PageBlock, PageButton, PageItem, Tone } from '../../api/modulePages'
+import { IconChevronDown, IconChevronRight, IconCopy, IconDots, IconPhotoOff, IconPrinter, IconSearch } from '@tabler/icons-react'
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { PageBlock, PageButton, PageCrumb, PageItem, Tone } from '../../api/modulePages'
 import { MiniMarkdown } from './MiniMarkdown'
 import { Block, Buttons, type BlockActions } from './PageBlocks'
 import { pageIcon, toneColor } from './pageKit'
 
 // Composable page markup (A+): containers nest any nodes; components are drawn in Homelander's own look; style comes
-// only from tokens (tone, size, weight, align, width, gap), never from CSS. Old flat blocks are nodes too.
+// only from tokens (tone, size, weight, align, width, gap), never from CSS. The old flat blocks are nodes too.
 
 type Size = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
 type Link = { page?: string; arg?: string; url?: string }
-type Cell = string | { text: string; tone?: Tone; badge?: boolean; icon?: string; sub?: string; weight?: 'bold' }
+/** A picture: src is the address the core gave it (none when the module may not show it); text is an avatar's letters. */
+type Picture = { asset?: number; src?: string; text?: string }
+type Cell = string | { text: string; sub?: string; tone?: Tone; badge?: boolean; icon?: string; weight?: 'normal' | 'bold'; avatar?: Picture }
+
+type NodeItem = Omit<PageItem, 'arg'> & {
+  arg?: string; open?: Link; icon?: string; avatar?: Picture; image?: Picture; count?: number; children?: PageNode[]
+}
 
 export interface PageNode extends Omit<PageBlock, 'type' | 'rows' | 'columns' | 'items'> {
   type: string
   children?: PageNode[]
   aside?: PageNode[]
   description?: string
+  subtitle?: string
+  badge?: { text: string; tone?: Tone }
+  icon?: string
   actions?: PageButton[]
+  open?: Link
   collapsible?: boolean
   collapsed?: boolean
-  variant?: 'plain' | 'card' | 'subtle'
-  cols?: number | { base?: number; sm?: number; lg?: number }
-  span?: number
+  variant?: 'card' | 'plain' | 'subtle'
+  cols?: number
   gap?: Size
   size?: Size
   weight?: 'normal' | 'bold'
   align?: 'left' | 'center' | 'right'
-  icon?: string
-  badge?: { text: string; tone?: Tone }
-  subtitle?: string
-  open?: Link
-  level?: 1 | 2 | 3
-  columns?: { key: string; label: string; align?: 'left' | 'center' | 'right'; width?: Size; hide?: 'phone'; main?: boolean }[]
+  level?: number
+  columns?: { key: string; label: string; align?: 'left' | 'center' | 'right'; width?: Size; main?: boolean; hide?: 'phone' }[]
   rows?: { id?: string; cells: Record<string, Cell>; open?: Link; buttons?: PageButton[]; tone?: Tone }[]
-  items?: (PageItem & { open?: Link; icon?: string; children?: PageNode[]; count?: number })[]
-  search?: boolean | string
+  items?: NodeItem[]
+  search?: string
   select?: { actions: PageButton[] }
   phone?: 'cards' | 'scroll'
+  image?: Picture
+  caption?: string
+  fit?: 'cover' | 'contain'
 }
 
 export interface NodeActions extends BlockActions {
   open(l: Link): void
 }
 
+/** The drawings of the icons a page names, as the server sent them. */
+const IconsCtx = createContext<Record<string, unknown>>({})
+
+function useIcon(name?: string) {
+  const icons = useContext(IconsCtx)
+  return name ? pageIcon(name, icons[name]) : null
+}
+
+function NodeIcon({ name, size = 18, color }: { name?: string; size?: number; color?: string }) {
+  const I = useIcon(name)
+  return I ? <I size={size} color={color} style={{ flexShrink: 0 }} /> : null
+}
+
 const widths: Record<Size, number> = { xs: 70, sm: 110, md: 160, lg: 240, xl: 360 }
+const imageHeights: Record<Size, number> = { xs: 80, sm: 140, md: 220, lg: 320, xl: 440 }
+
+function Tag({ b, size }: { b: { text: string; tone?: Tone }; size?: 'sm' | 'md' | 'lg' }) {
+  return <Badge tt="none" size={size} variant="light" color={toneColor(b.tone) ?? 'gray'} style={{ flexShrink: 0 }}>{b.text}</Badge>
+}
+
+function Pic({ p, h, fit, radius = 'md' }: { p?: Picture; h?: number; fit?: 'cover' | 'contain'; radius?: string }) {
+  const { t } = useTranslation()
+  if (!p?.src) {
+    return (
+      <Box h={h ?? 120} bg="var(--mantine-color-default-hover)" style={{ borderRadius: 8, display: 'grid', placeItems: 'center' }}>
+        <Tooltip label={t('modulePage.noPicture')}><IconPhotoOff size={24} color="var(--mantine-color-dimmed)" /></Tooltip>
+      </Box>
+    )
+  }
+  return <Image src={p.src} h={h} fit={fit ?? 'cover'} radius={radius} alt={p.text ?? ''} />
+}
+
+function Face({ p, size = 32 }: { p?: Picture; size?: number }) {
+  if (!p) return null
+  return <Avatar src={p.src} size={size} radius="xl" color="teal">{p.text}</Avatar>
+}
 
 function CellView({ c }: { c: Cell | undefined }) {
+  const Icon = useIcon(typeof c === 'object' ? c.icon : undefined)
   if (c === undefined || c === '') return <Text c="dimmed" size="sm">—</Text>
   if (typeof c === 'string') return <>{c}</>
-  const Icon = c.icon ? pageIcon(c.icon) : null
-  if (c.badge) return <Badge tt="none" variant="light" color={toneColor(c.tone) ?? 'gray'}>{c.text}</Badge>
+  if (c.badge) return <Tag b={c} />
   return (
-    <Stack gap={0}>
-      <Group gap={6} wrap="nowrap">
-        {Icon && <Icon size={16} />}
-        <Text inherit c={toneColor(c.tone)} fw={c.weight === 'bold' ? 600 : undefined}>{c.text}</Text>
-      </Group>
-      {c.sub && <Text size="xs" c="dimmed">{c.sub}</Text>}
-    </Stack>
+    <Group gap="xs" wrap="nowrap">
+      {c.avatar && <Face p={c.avatar} size={28} />}
+      <Stack gap={0}>
+        <Group gap={6} wrap="nowrap">
+          {Icon && <Icon size={16} />}
+          <Text inherit c={toneColor(c.tone)} fw={c.weight === 'bold' ? 600 : undefined}>{c.text}</Text>
+        </Group>
+        {c.sub && <Text size="xs" c="dimmed">{c.sub}</Text>}
+      </Stack>
+    </Group>
   )
 }
 
+const cellText = (c: Cell | undefined) => (c === undefined ? '' : typeof c === 'string' ? c : `${c.text} ${c.sub ?? ''}`)
+
 function SmartTable({ n, a }: { n: PageNode; a: NodeActions }) {
+  const { t } = useTranslation()
   const phone = useMediaQuery('(max-width: 48em)')
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<string[]>([])
-  const cols = n.columns ?? []
-  const text = (c: Cell | undefined) => (c === undefined ? '' : typeof c === 'string' ? c : c.text)
+  const all = n.columns ?? []
+  const cols = phone ? all.filter((c) => c.hide !== 'phone') : all
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return (n.rows ?? []).filter((r) => !q || cols.some((c) => text(r.cells[c.key]).toLowerCase().includes(q)))
-  }, [n.rows, query, cols])
+    return (n.rows ?? []).filter((r) => !q || all.some((c) => cellText(r.cells[c.key]).toLowerCase().includes(q)))
+  }, [n.rows, query, all])
   const withButtons = rows.some((r) => r.buttons?.length)
+  const withOpen = rows.some((r) => r.open)
   const main = cols.find((c) => c.main) ?? cols[0]
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
+  const placeholder = n.search && n.search !== 'true' ? n.search : t('modulePage.search')
   const top = (
     <>
       {n.search && (
-        <TextInput leftSection={<IconSearch size={16} />} placeholder={typeof n.search === 'string' ? n.search : 'Пошук'}
+        <TextInput leftSection={<IconSearch size={16} />} placeholder={placeholder} aria-label={placeholder}
           value={query} onChange={(e) => setQuery(e.currentTarget.value)} maw={phone ? undefined : 320} />
       )}
       {n.select && picked.length > 0 && (
         <Paper withBorder p="xs" radius="md" bg="var(--mantine-color-teal-light)">
           <Group justify="space-between">
-            <Text size="sm" fw={600}>Обрано: {picked.length}</Text>
+            <Text size="sm" fw={600}>{t('modulePage.picked', { count: picked.length })}</Text>
             <Buttons list={n.select.actions.map((b) => ({ ...b, arg: picked.join(',') }))} a={a} size="xs" />
           </Group>
         </Paper>
       )}
     </>
   )
-  if (rows.length === 0) return <Stack gap="xs">{top}<Text c="dimmed" size="sm">{n.empty || 'Нічого немає.'}</Text></Stack>
-  if (phone && n.phone !== 'scroll') {
+  if (rows.length === 0) return <Stack gap="xs">{top}<Text c="dimmed" size="sm">{n.empty || t('modulePage.empty')}</Text></Stack>
+  if (phone && n.phone !== 'scroll' && main) {
     return (
       <Stack gap="xs">
         {top}
         {rows.map((r, i) => (
-          <Card key={i} withBorder padding="sm" radius="md" style={{ cursor: r.open ? 'pointer' : undefined }}
+          <Card key={i} withBorder padding="sm" radius="md" c={toneColor(r.tone)} style={{ cursor: r.open ? 'pointer' : undefined }}
             onClick={() => r.open && a.open(r.open)}>
             <Group justify="space-between" wrap="nowrap" align="flex-start">
               <Group gap="sm" wrap="nowrap" align="flex-start">
-                {n.select && r.id && <Checkbox checked={picked.includes(r.id)} onChange={() => toggle(r.id!)} onClick={(e) => e.stopPropagation()} />}
+                {n.select && r.id && (
+                  <Checkbox checked={picked.includes(r.id)} onChange={() => toggle(r.id!)} onClick={(e) => e.stopPropagation()} aria-label={cellText(r.cells[main.key])} />
+                )}
                 <Box>
-                  <Text fw={600} size="sm"><CellView c={r.cells[main.key]} /></Text>
+                  <Text fw={600} size="sm" component="div"><CellView c={r.cells[main.key]} /></Text>
                   <Group gap={8} mt={4}>
                     {cols.filter((c) => c !== main).map((c) => (
                       <Group key={c.key} gap={4} wrap="nowrap">
@@ -131,12 +185,12 @@ function SmartTable({ n, a }: { n: PageNode; a: NodeActions }) {
     <Stack gap="xs">
       {top}
       <Table.ScrollContainer minWidth={480}>
-        <Table highlightOnHover withTableBorder verticalSpacing="sm">
+        <Table highlightOnHover={withOpen} withTableBorder verticalSpacing="sm">
           <Table.Thead>
             <Table.Tr>
               {n.select && <Table.Th w={40} />}
               {cols.map((c) => <Table.Th key={c.key} ta={c.align} w={c.width ? widths[c.width] : undefined}>{c.label}</Table.Th>)}
-              {(withButtons || rows.some((r) => r.open)) && <Table.Th w={withButtons ? undefined : 40} />}
+              {(withButtons || withOpen) && <Table.Th w={withButtons ? undefined : 40} />}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -146,12 +200,12 @@ function SmartTable({ n, a }: { n: PageNode; a: NodeActions }) {
                 onClick={() => r.open && a.open(r.open)}>
                 {n.select && (
                   <Table.Td onClick={(e) => e.stopPropagation()}>
-                    {r.id && <Checkbox checked={picked.includes(r.id)} onChange={() => toggle(r.id!)} />}
+                    {r.id && <Checkbox checked={picked.includes(r.id)} onChange={() => toggle(r.id!)} aria-label={main ? cellText(r.cells[main.key]) : r.id} />}
                   </Table.Td>
                 )}
                 {cols.map((c) => <Table.Td key={c.key} ta={c.align}><CellView c={r.cells[c.key]} /></Table.Td>)}
-                {(withButtons || rows.some((x) => x.open)) && (
-                  <Table.Td ta="right" onClick={(e) => e.stopPropagation()}>
+                {(withButtons || withOpen) && (
+                  <Table.Td ta="right" onClick={(e) => { if (r.buttons?.length) e.stopPropagation() }}>
                     {r.buttons?.length ? <Buttons list={r.buttons} a={a} size="xs" /> : r.open ? <IconChevronRight size={18} color="var(--mantine-color-dimmed)" /> : null}
                   </Table.Td>
                 )}
@@ -168,13 +222,14 @@ function Section({ n, a }: { n: PageNode; a: NodeActions }) {
   const [shut, setShut] = useState(!!n.collapsed)
   const head = (n.title || n.actions?.length) && (
     <Group justify="space-between" align="flex-start" wrap="nowrap">
-      <UnstyledButton disabled={!n.collapsible} onClick={() => setShut(!shut)}>
+      <UnstyledButton disabled={!n.collapsible} onClick={() => setShut(!shut)} aria-expanded={n.collapsible ? !shut : undefined}>
         <Group gap={6} wrap="nowrap">
           {n.collapsible && (shut ? <IconChevronRight size={18} /> : <IconChevronDown size={18} />)}
+          <NodeIcon name={n.icon} size={20} />
           <Box>
             <Group gap="xs">
               <Title order={3} size="h4">{n.title}</Title>
-              {n.badge && <Badge tt="none" variant="light" color={toneColor(n.badge.tone) ?? 'gray'}>{n.badge.text}</Badge>}
+              {n.badge && <Tag b={n.badge} />}
             </Group>
             {n.description && <Text size="sm" c="dimmed">{n.description}</Text>}
           </Box>
@@ -185,28 +240,130 @@ function Section({ n, a }: { n: PageNode; a: NodeActions }) {
   )
   const body = <Collapse expanded={!shut}><Nodes list={n.children ?? []} a={a} gap={n.gap} /></Collapse>
   if (n.variant === 'plain') return <Stack gap="sm">{head}{body}</Stack>
+  const edge = toneColor(n.tone)
   return (
     <Paper withBorder radius="md" p="lg" bg={n.variant === 'subtle' ? 'var(--mantine-color-default-hover)' : undefined}
-      style={n.tone ? { borderLeft: `4px solid var(--mantine-color-${toneColor(n.tone)}-filled)` } : undefined}>
+      style={edge ? { borderLeft: `4px solid var(--mantine-color-${edge}-filled)` } : undefined}>
       <Stack gap="md">{head}{body}</Stack>
     </Paper>
   )
 }
 
 function DocumentView({ n }: { n: PageNode }) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+  const copy = () => {
+    void navigator.clipboard?.writeText(n.text ?? '').then(() => setCopied(true))
+  }
+  const print = () => {
+    const f = document.createElement('iframe')
+    f.style.cssText = 'position: fixed; width: 0; height: 0; border: 0'
+    document.body.appendChild(f)
+    const d = f.contentDocument
+    if (!d) return
+    const pre = d.createElement('pre')
+    pre.style.cssText = 'font: 12pt/1.6 Georgia, "Times New Roman", serif; white-space: pre-wrap; margin: 2cm'
+    pre.textContent = n.text ?? ''
+    d.body.appendChild(pre)
+    f.contentWindow?.print()
+    setTimeout(() => f.remove(), 1000)
+  }
   return (
     <Paper withBorder radius="md" p={0}>
       <Group justify="space-between" px="md" py="xs" style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}>
         <Text fw={600} size="sm">{n.title}</Text>
         <Group gap={4}>
-          <ActionIcon variant="subtle" aria-label="copy"><IconCopy size={18} /></ActionIcon>
-          <ActionIcon variant="subtle" aria-label="print"><IconPrinter size={18} /></ActionIcon>
+          <Tooltip label={copied ? t('modulePage.copied') : t('modulePage.copy')}>
+            <ActionIcon variant="subtle" aria-label={t('modulePage.copy')} onClick={copy}><IconCopy size={18} /></ActionIcon>
+          </Tooltip>
+          <Tooltip label={t('modulePage.print')}>
+            <ActionIcon variant="subtle" aria-label={t('modulePage.print')} onClick={print}><IconPrinter size={18} /></ActionIcon>
+          </Tooltip>
         </Group>
       </Group>
       <Box p="xl" maw={760} mx="auto" style={{ fontFamily: 'Georgia, "Times New Roman", serif', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
         {n.text}
       </Box>
     </Paper>
+  )
+}
+
+function CardNode({ n, a }: { n: PageNode; a: NodeActions }) {
+  return (
+    <Card withBorder radius="md" padding="lg" h="100%" style={{ cursor: n.open ? 'pointer' : undefined }} onClick={() => n.open && a.open(n.open)}>
+      {n.image && <Card.Section mb="md"><Pic p={n.image} h={160} radius="0" /></Card.Section>}
+      <Stack gap={n.gap ?? 'sm'}>
+        <Group justify="space-between" wrap="nowrap" align="flex-start">
+          <Group gap="sm" wrap="nowrap" align="flex-start">
+            {n.icon && <IconBox><NodeIcon name={n.icon} size={20} /></IconBox>}
+            <Box>
+              <Text fw={600}>{n.title}</Text>
+              {n.subtitle && <Text size="sm" c="dimmed">{n.subtitle}</Text>}
+            </Box>
+          </Group>
+          {n.badge && <Tag b={n.badge} />}
+        </Group>
+        {n.children && n.children.length > 0 && <Nodes list={n.children} a={a} gap="sm" />}
+        {n.actions?.length ? <Box onClick={(e) => e.stopPropagation()}><Buttons list={n.actions} a={a} size="xs" /></Box> : null}
+      </Stack>
+    </Card>
+  )
+}
+
+function ListNode({ n, a }: { n: PageNode; a: NodeActions }) {
+  return (
+    <Paper withBorder radius="md">
+      {(n.items ?? []).map((it, i) => {
+        const body = (
+          <Group justify="space-between" wrap="nowrap" px="md" py="sm">
+            <Group gap="sm" wrap="nowrap">
+              {it.avatar ? <Face p={it.avatar} /> : <NodeIcon name={it.icon} size={20} color="var(--mantine-color-dimmed)" />}
+              <Box>
+                <Text size="sm" fw={600}>{it.title}</Text>
+                {it.subtitle && <Text size="xs" c="dimmed">{it.subtitle}</Text>}
+              </Box>
+            </Group>
+            <Group gap="xs" wrap="nowrap">
+              {it.meta && <Text size="xs" c="dimmed">{it.meta}</Text>}
+              {it.badge && <Tag b={it.badge} />}
+              {it.buttons?.length ? <Box onClick={(e) => e.stopPropagation()}><Buttons list={it.buttons} a={a} size="xs" /></Box> : null}
+              {it.open && <IconChevronRight size={18} color="var(--mantine-color-dimmed)" />}
+            </Group>
+          </Group>
+        )
+        const border = { borderTop: i ? '1px solid var(--mantine-color-default-border)' : undefined }
+        return it.open
+          ? <UnstyledButton key={i} w="100%" style={border} onClick={() => a.open(it.open!)}>{body}</UnstyledButton>
+          : <Box key={i} style={border}>{body}</Box>
+      })}
+    </Paper>
+  )
+}
+
+function LocalTabs({ n, a }: { n: PageNode; a: NodeActions }) {
+  return (
+    <Tabs defaultValue="t0">
+      <Tabs.List mb="md">
+        {(n.items ?? []).map((it, i) => (
+          <Tabs.Tab key={i} value={`t${i}`} leftSection={it.icon ? <NodeIcon name={it.icon} size={16} /> : undefined}
+            rightSection={it.count !== undefined ? <Badge tt="none" size="sm" circle variant="light">{it.count}</Badge> : undefined}>
+            {it.label}
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+      {(n.items ?? []).map((it, i) => <Tabs.Panel key={i} value={`t${i}`}><Nodes list={it.children ?? []} a={a} /></Tabs.Panel>)}
+    </Tabs>
+  )
+}
+
+function EmptyNode({ n, a }: { n: PageNode; a: NodeActions }) {
+  return (
+    <Stack align="center" gap="xs" py="xl" ta="center">
+      <NodeIcon name={n.icon} size={36} color="var(--mantine-color-dimmed)" />
+      {n.title && <Text fw={600}>{n.title}</Text>}
+      <Text c="dimmed" size="sm">{n.text}</Text>
+      {n.buttons?.length ? <Buttons list={n.buttons} a={a} size="sm" /> : null}
+    </Stack>
   )
 }
 
@@ -220,116 +377,90 @@ export function Node({ n, a }: { n: PageNode; a: NodeActions }): ReactNode {
           {(n.children ?? []).map((c, i) => <Box key={i}><Node n={c} a={a} /></Box>)}
         </Group>
       )
-    case 'grid': {
-      const cols = typeof n.cols === 'number' ? { base: 1, sm: n.cols } : n.cols ?? { base: 1, sm: 2 }
+    case 'grid':
       return (
-        <SimpleGrid cols={cols} spacing={n.gap ?? 'md'}>
+        <SimpleGrid cols={{ base: 1, sm: Math.min(n.cols || 2, 2), lg: n.cols || 2 }} spacing={n.gap ?? 'md'}>
           {(n.children ?? []).map((c, i) => <Box key={i}><Node n={c} a={a} /></Box>)}
         </SimpleGrid>
       )
-    }
     case 'split':
       return (
-        <Grid gap="lg">
+        <Grid gap={n.gap ?? 'lg'}>
           <Grid.Col span={{ base: 12, md: 8 }}><Nodes list={n.children ?? []} a={a} /></Grid.Col>
           <Grid.Col span={{ base: 12, md: 4 }}><Nodes list={n.aside ?? []} a={a} /></Grid.Col>
         </Grid>
       )
-    case 'card': {
-      const Icon = n.icon ? pageIcon(n.icon) : null
+    case 'card':
+      return <CardNode n={n} a={a} />
+    case 'heading': {
+      const level = n.level || 2
       return (
-        <Card withBorder radius="md" padding="lg" h="100%" style={{ cursor: n.open ? 'pointer' : undefined }} onClick={() => n.open && a.open(n.open)}>
-          <Stack gap="sm">
-            <Group justify="space-between" wrap="nowrap" align="flex-start">
-              <Group gap="sm" wrap="nowrap" align="flex-start">
-                {Icon && <ThemeIconBox><Icon size={20} /></ThemeIconBox>}
-                <Box>
-                  <Text fw={600} size={n.size ?? 'md'}>{n.title}</Text>
-                  {n.subtitle && <Text size="sm" c="dimmed">{n.subtitle}</Text>}
-                </Box>
-              </Group>
-              {n.badge && <Badge tt="none" variant="light" color={toneColor(n.badge.tone) ?? 'gray'} style={{ flexShrink: 0 }}>{n.badge.text}</Badge>}
-            </Group>
-            {n.children && <Nodes list={n.children} a={a} gap="sm" />}
-            {n.actions?.length ? <Box onClick={(e) => e.stopPropagation()}><Buttons list={n.actions} a={a} size="xs" /></Box> : null}
-          </Stack>
-        </Card>
+        <Group gap="xs">
+          <NodeIcon name={n.icon} size={level === 1 ? 24 : 20} />
+          <Title order={(level + 1) as 2 | 3 | 4} size={level === 1 ? 'h3' : level === 3 ? 'h5' : 'h4'} c={toneColor(n.tone)} ta={n.align}>{n.text}</Title>
+        </Group>
       )
     }
-    case 'heading':
-      return <Title order={(n.level ?? 2) + 1 as 2 | 3 | 4} size={n.level === 1 ? 'h3' : n.level === 3 ? 'h5' : 'h4'} c={toneColor(n.tone)}>{n.text}</Title>
     case 'text':
-      return <Text size={n.size} fw={n.weight === 'bold' ? 600 : undefined} ta={n.align} c={toneColor(n.tone)}><MiniMarkdown text={n.text ?? ''} /></Text>
-    case 'badge':
-      return <Badge tt="none" size={n.size === 'lg' ? 'lg' : 'md'} variant="light" color={toneColor(n.tone) ?? 'gray'}>{n.text}</Badge>
-    case 'fields': {
-      const cols = typeof n.cols === 'number' ? n.cols : 2
       return (
-        <SimpleGrid cols={{ base: 1, sm: cols }} spacing="lg" verticalSpacing="sm">
+        <Text component="div" size={n.size} fw={n.weight === 'bold' ? 600 : undefined} ta={n.align} c={toneColor(n.tone)}>
+          <MiniMarkdown text={n.text ?? ''} />
+        </Text>
+      )
+    case 'badge':
+      return <Box><Tag b={{ text: n.text ?? '', tone: n.tone }} size={n.size === 'lg' || n.size === 'xl' ? 'lg' : n.size === 'xs' || n.size === 'sm' ? 'sm' : 'md'} /></Box>
+    case 'fields':
+      return (
+        <SimpleGrid cols={{ base: 1, sm: n.cols || 2 }} spacing="lg" verticalSpacing="sm">
           {(n.items ?? []).map((it, i) => (
             <Box key={i}>
-              <Text size="xs" c="dimmed" fw={500}>{it.label}</Text>
-              {it.badge
-                ? <Badge tt="none" variant="light" color={toneColor(it.badge.tone) ?? 'gray'} mt={2}>{it.badge.text}</Badge>
-                : <Text fw={500} c={toneColor(it.tone)}>{it.value}</Text>}
+              <Group gap={4}>
+                <NodeIcon name={it.icon} size={14} color="var(--mantine-color-dimmed)" />
+                <Text size="xs" c="dimmed" fw={500}>{it.label}</Text>
+              </Group>
+              {it.badge ? <Box mt={2}><Tag b={it.badge} /></Box> : <Text fw={500} c={toneColor(it.tone)}>{it.value}</Text>}
+              {it.hint && <Text size="xs" c="dimmed">{it.hint}</Text>}
             </Box>
           ))}
         </SimpleGrid>
       )
-    }
     case 'table':
       return <SmartTable n={n} a={a} />
     case 'list':
-      return (
-        <Paper withBorder radius="md">
-          {(n.items ?? []).map((it, i) => {
-            const Icon = it.icon ? pageIcon(it.icon) : null
-            return (
-              <UnstyledButton key={i} w="100%" px="md" py="sm" onClick={() => it.open && a.open(it.open)}
-                style={{ borderTop: i ? '1px solid var(--mantine-color-default-border)' : undefined }}>
-                <Group justify="space-between" wrap="nowrap">
-                  <Group gap="sm" wrap="nowrap">
-                    {Icon && <Icon size={20} color="var(--mantine-color-dimmed)" />}
-                    <Box>
-                      <Text size="sm" fw={600}>{it.title}</Text>
-                      {it.subtitle && <Text size="xs" c="dimmed">{it.subtitle}</Text>}
-                    </Box>
-                  </Group>
-                  <Group gap="xs" wrap="nowrap">
-                    {it.badge && <Badge tt="none" variant="light" color={toneColor(it.badge.tone) ?? 'gray'}>{it.badge.text}</Badge>}
-                    {it.open && <IconChevronRight size={18} color="var(--mantine-color-dimmed)" />}
-                  </Group>
-                </Group>
-              </UnstyledButton>
-            )
-          })}
-        </Paper>
-      )
-    case 'tabs': {
-      // Client-side tabs when items carry children; otherwise the old arg-switching tabs.
-      if (!(n.items ?? []).some((it) => it.children)) return <Block b={n as PageBlock} a={a} />
-      const first = 't0'
-      return (
-        <Tabs defaultValue={first}>
-          <Tabs.List mb="md">
-            {(n.items ?? []).map((it, i) => (
-              <Tabs.Tab key={i} value={`t${i}`} rightSection={it.count !== undefined ? <Badge size="xs" circle variant="light">{it.count}</Badge> : undefined}>
-                {it.label}
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-          {(n.items ?? []).map((it, i) => <Tabs.Panel key={i} value={`t${i}`}><Nodes list={it.children ?? []} a={a} /></Tabs.Panel>)}
-        </Tabs>
-      )
-    }
+      return <ListNode n={n} a={a} />
+    case 'tabs':
+      // Tabs whose items hold blocks switch here; the others ask the module with their arg.
+      return (n.items ?? []).some((it) => it.children) ? <LocalTabs n={n} a={a} /> : <Block b={n as PageBlock} a={a} />
     case 'document':
       return <DocumentView n={n} />
+    case 'image':
+      return (
+        <Stack gap={4}>
+          <Pic p={n.image} h={imageHeights[n.size ?? 'md']} fit={n.fit} />
+          {n.caption && <Text size="xs" c="dimmed">{n.caption}</Text>}
+        </Stack>
+      )
+    case 'gallery':
+      return (
+        <SimpleGrid cols={{ base: 2, sm: 3, lg: 4 }} spacing={n.gap ?? 'sm'}>
+          {(n.items ?? []).map((it, i) => (
+            <Stack key={i} gap={4}>
+              {it.image?.src
+                ? <Anchor href={it.image.src} target="_blank" rel="noreferrer"><Pic p={it.image} h={140} /></Anchor>
+                : <Pic p={it.image} h={140} />}
+              {it.text && <Text size="xs" c="dimmed">{it.text}</Text>}
+            </Stack>
+          ))}
+        </SimpleGrid>
+      )
+    case 'empty':
+      return <EmptyNode n={n} a={a} />
     default:
       return <Block b={n as PageBlock} a={a} />
   }
 }
 
-function ThemeIconBox({ children }: { children: ReactNode }) {
+function IconBox({ children }: { children: ReactNode }) {
   return (
     <Box w={36} h={36} style={{ borderRadius: 8, display: 'grid', placeItems: 'center', background: 'var(--mantine-color-teal-light)', color: 'var(--mantine-color-teal-filled)', flexShrink: 0 }}>
       {children}
@@ -341,17 +472,23 @@ export function Nodes({ list, a, gap }: { list: PageNode[]; a: NodeActions; gap?
   return <Stack gap={gap ?? 'lg'}>{list.map((n, i) => <Node key={i} n={n} a={a} />)}</Stack>
 }
 
+/** A page's nodes with the drawings of the icons it names. */
+export function PageBody({ blocks, icons, a }: { blocks: PageNode[]; icons?: Record<string, unknown>; a: NodeActions }) {
+  return <IconsCtx.Provider value={icons ?? {}}><Nodes list={blocks} a={a} /></IconsCtx.Provider>
+}
+
 /** The page head: crumbs, title, subtitle, badge, the page's own actions and the overflow menu. */
 export function PageHead({ crumbs, title, subtitle, badge, actions, menu, a }: {
-  crumbs?: { label: string; page?: string; arg?: string }[]; title: string; subtitle?: string; badge?: { text: string; tone?: Tone }
+  crumbs?: PageCrumb[]; title: string; subtitle?: string; badge?: { text: string; tone?: Tone }
   actions?: PageButton[]; menu?: PageButton[]; a: NodeActions
 }) {
+  const { t } = useTranslation()
   return (
     <Stack gap={6}>
       {crumbs && crumbs.length > 0 && (
-        <Breadcrumbs separator="›" separatorMargin={6}>
-          {crumbs.map((c, i) => (c.page !== undefined
-            ? <Anchor key={i} size="sm" c="dimmed" onClick={() => a.open({ page: c.page, arg: c.arg })}>{c.label}</Anchor>
+        <Breadcrumbs separator="›" separatorMargin={6} style={{ flexWrap: 'wrap' }}>
+          {crumbs.map((c, i) => (c.page
+            ? <Anchor key={i} size="sm" c="dimmed" component="button" type="button" onClick={() => a.open({ page: c.page, arg: c.arg })}>{c.label}</Anchor>
             : <Text key={i} size="sm" c="dimmed">{c.label}</Text>))}
         </Breadcrumbs>
       )}
@@ -359,7 +496,7 @@ export function PageHead({ crumbs, title, subtitle, badge, actions, menu, a }: {
         <Box>
           <Group gap="sm" align="center">
             <Title order={1} size="h2">{title}</Title>
-            {badge && <Badge tt="none" size="lg" variant="light" color={toneColor(badge.tone) ?? 'gray'}>{badge.text}</Badge>}
+            {badge && <Tag b={badge} size="lg" />}
           </Group>
           {subtitle && <Text c="dimmed" mt={2}>{subtitle}</Text>}
         </Box>
@@ -367,7 +504,7 @@ export function PageHead({ crumbs, title, subtitle, badge, actions, menu, a }: {
           <Buttons list={actions} a={a} />
           {menu && menu.length > 0 && (
             <Menu position="bottom-end">
-              <Menu.Target><ActionIcon variant="default" size="lg" aria-label="more"><IconDots size={18} /></ActionIcon></Menu.Target>
+              <Menu.Target><ActionIcon variant="default" size="lg" aria-label={t('modulePage.more')}><IconDots size={18} /></ActionIcon></Menu.Target>
               <Menu.Dropdown>
                 {menu.map((b, i) => <Menu.Item key={i} color={b.style === 'danger' ? 'red' : undefined} onClick={() => a.press(b)}>{b.label}</Menu.Item>)}
               </Menu.Dropdown>

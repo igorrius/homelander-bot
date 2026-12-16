@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { pickText } from '../api/installedModules'
 import { type MyPage, useMyPages } from '../api/modulePages'
 import { useMyModules } from '../api/modules'
-import { pageIcon, pagePath } from '../components/modulePage/pageKit'
+import { menuPages, pageIcon, pagePath } from '../components/modulePage/pageKit'
 import type { CabinetModule } from '../api/types'
 
 /** One entry of the cabinet navigation (sidebar on wide screens, bottom bar on phones). */
@@ -53,8 +53,8 @@ export function useCabinetSections(): readonly CabinetSection[] {
  * the id the community may put in the phone bottom bar.
  */
 export function pageSections(pages: readonly MyPage[], lang: string): CabinetSection[] {
-  return pages.filter((p) => p.surfaces.includes('cabinet')).map((p) => ({
-    key: `page:${p.module}:${p.name}`, to: pagePath('cabinet', p.module, p.name), icon: pageIcon(p.icon), labelKey: '',
+  return menuPages(pages, 'cabinet').map((p) => ({
+    key: `page:${p.module}:${p.name}`, to: pagePath('cabinet', p.module, p.name), icon: pageIcon(p.icon, p.iconNodes), labelKey: '',
     label: pickText(p.title, lang) || p.name,
   }))
 }

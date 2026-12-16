@@ -651,13 +651,12 @@ func (c *pageCheck) icon(at, name string) {
 	if name == "" {
 		return
 	}
-	n := pageicons.Name(name)
-	if n == "" {
+	if pageicons.Name(name) == "" {
 		c.bad(at, "unknown icon %q: use a Tabler Icons outline name (gavel, file-text, bulb, …)", name)
 		return
 	}
 	if c.icons != nil {
-		c.icons[n] = true
+		c.icons[name] = true // keyed as the page writes it, an alias included
 	}
 }
 

@@ -11,7 +11,7 @@ function PageCard({ p }: { p: MyPage }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const q = useModulePage(p.module, p.name, '', 'card', i18n.language)
-  const icon = { C: pageIcon(p.icon) }
+  const icon = { C: pageIcon(p.icon, p.iconNodes) }
   const to = pagePath('cabinet', p.module, p.name)
   // On the home page every button leads into the page itself, where calls and forms run.
   const press = (b: PageButton) => {

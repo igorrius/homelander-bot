@@ -2,10 +2,10 @@ import {
   IconAlertTriangle, IconBell, IconBolt, IconBox, IconBuilding, IconCalendar, IconCar, IconChartBar, IconCheck, IconCheckbox,
   IconClipboard, IconClock, IconCoin, IconDroplet, IconFileText, IconFlame, IconGavel, IconHeart, IconHome, IconInfoCircle,
   IconKey, IconList, IconMap, IconMessage, IconPuzzle, IconSettings, IconShield, IconStar, IconTool, IconUser, IconUsers,
-  type Icon,
+  createReactComponent, type Icon, type IconNode,
 } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
-import type { Tone } from '../../api/modulePages'
+import type { MyPage, Tone } from '../../api/modulePages'
 
 /** The icons a module page may name (domain.PageIcons); an unknown or missing name gets the generic module icon. */
 const pageIcons: Record<string, Icon> = {
@@ -16,7 +16,21 @@ const pageIcons: Record<string, Icon> = {
   money: IconCoin, box: IconBox, map: IconMap, clock: IconClock, shield: IconShield,
 }
 
-export function pageIcon(name?: string): Icon {
+const drawn = new Map<string, Icon>()
+
+/**
+ * The icon a page or a menu names. The server sends the drawing (SVG nodes) of any icon of the whole Tabler outline
+ * set; without it, the few icons the app bundles are used, and an unknown name gets the generic module icon.
+ */
+export function pageIcon(name?: string, nodes?: unknown): Icon {
+  if (name && Array.isArray(nodes) && nodes.length > 0) {
+    let c = drawn.get(name)
+    if (!c) {
+      c = createReactComponent('outline', name, `Page${name}`, nodes as IconNode) as Icon
+      drawn.set(name, c)
+    }
+    return c
+  }
   return (name && pageIcons[name]) || IconPuzzle
 }
 
@@ -53,3 +67,12 @@ export function formErrors(t: TFunction, errors: Record<string, string> | undefi
   return out
 }
 
+
+/**
+ * The pages a menu of a surface lists: a sub-page is left out while its parent is listed there too (it opens from the
+ * parent, and its crumbs lead back); one whose parent the person can't open stands on its own.
+ */
+export function menuPages(pages: readonly MyPage[], surface: 'admin' | 'cabinet'): MyPage[] {
+  const on = pages.filter((p) => p.surfaces.includes(surface))
+  return on.filter((p) => !p.parent || !on.some((q) => q.module === p.module && q.name === p.parent))
+}

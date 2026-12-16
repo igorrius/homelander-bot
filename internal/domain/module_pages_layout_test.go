@@ -38,7 +38,7 @@ func TestPageLayoutAccepted(t *testing.T) {
 	if c.Crumbs[0].Page != "journal" || len(c.Blocks) != 3 || len(c.Blocks[0].Aside) != 1 {
 		t.Fatalf("content = %+v", c)
 	}
-	for _, n := range []string{"users", "info-circle", "check"} {
+	for _, n := range []string{"users", "info", "check"} {
 		if len(c.Icons[n]) == 0 {
 			t.Errorf("icon %s not sent (have %d)", n, len(c.Icons))
 		}

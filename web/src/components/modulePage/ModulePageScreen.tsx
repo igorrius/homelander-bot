@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
-import { type PageBlock, type PageButton, type PageReply, type PageSurface, type Tone, useCallPage, useModulePage, useMyPages } from '../../api/modulePages'
+import { type PageBlock, type PageButton, type PageCrumb, type PageReply, type PageSurface, useCallPage, useModulePage, useMyPages } from '../../api/modulePages'
 import { errorText } from '../../lib/errors'
 import { ModuleForm } from './ModuleForm'
-import { Nodes, PageHead, type NodeActions, type PageNode } from './PageNodes'
+import { PageBody, PageHead, type NodeActions, type PageNode } from './PageNodes'
 import { pagePath } from './pageKit'
 
 type FormOpen = { form: string; values?: Record<string, unknown>; arg: string; title: string }
@@ -30,7 +30,9 @@ export function ModulePageScreen({ surface }: { surface: Exclude<PageSurface, 'c
   const arg = params.get('arg') ?? ''
   const navigate = useNavigate()
   const q = useModulePage(module, page, arg, surface, i18n.language)
-  const meta = useMyPages().data?.find((p) => p.module === module && p.name === page)
+  const mine = useMyPages().data
+  const meta = mine?.find((p) => p.module === module && p.name === page)
+  const parent = meta?.parent ? mine?.find((p) => p.module === module && p.name === meta.parent) : undefined
   const call = useCallPage()
   const [asking, setAsking] = useState<PageButton | null>(null)
   const [form, setForm] = useState<FormOpen | null>(null)
@@ -67,12 +69,15 @@ export function ModulePageScreen({ surface }: { surface: Exclude<PageSurface, 'c
   )
   const acts: NodeActions = { arg, busy: call.isPending ? pressed : null, press: (b) => (b.confirm ? setAsking(b) : run(b)),
     go: (a) => go(page, a), form: inline, open: (l) => (l.url ? run({ label: '', url: l.url }) : go(l.page || page, l.arg ?? '')) }
-  const x = q.data as (typeof q.data & { crumbs?: { label: string; page?: string; arg?: string }[]; subtitle?: string;
-    badge?: { text: string; tone?: Tone }; actions?: PageButton[]; menu?: PageButton[] }) | undefined
+  // Without crumbs of the module's own, they lead from the module through the parent page (of a sub-page).
+  const crumbs: PageCrumb[] | undefined = q.data?.crumbs ?? (meta
+    ? [{ label: pickText(meta.moduleName, i18n.language) || module },
+        ...(parent ? [{ label: pickText(parent.title, i18n.language) || parent.name, page: parent.name }] : [])]
+    : undefined)
   return (
     <Stack gap="lg" data-testid="module-page">
-      <PageHead title={title} subtitle={x?.subtitle} badge={x?.badge} actions={x?.actions} menu={x?.menu} a={acts}
-        crumbs={x?.crumbs ?? (meta ? [{ label: pickText(meta.moduleName, i18n.language) || module }] : undefined)} />
+      <PageHead title={title} subtitle={q.data?.subtitle} badge={q.data?.badge} actions={q.data?.actions} menu={q.data?.menu}
+        crumbs={crumbs} a={acts} />
       {last && <Alert color={last.color} variant="light" withCloseButton onClose={() => setLast(null)} data-testid="page-reply">{last.text}</Alert>}
       {q.isPending && <Loader />}
       {q.error && (
@@ -84,7 +89,7 @@ export function ModulePageScreen({ surface }: { surface: Exclude<PageSurface, 'c
         </Alert>
       )}
       {q.data && (
-        <Nodes list={q.data.blocks as PageNode[]} a={acts} />
+        <PageBody blocks={q.data.blocks as PageNode[]} icons={q.data.icons} a={acts} />
       )}
       <Modal opened={asking !== null} onClose={() => setAsking(null)} title={asking?.label} centered>
         <Stack>

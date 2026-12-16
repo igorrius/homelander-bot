@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/igorrius/homelander-bot/internal/domain/pageicons"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,9 +27,13 @@ type ModulePageView struct {
 	Name       string            `json:"name"`
 	Title      map[string]string `json:"title"`
 	Icon       string            `json:"icon,omitempty"`
-	Surfaces   []string          `json:"surfaces"`
-	AdminGroup string            `json:"adminGroup"`
-	Card       bool              `json:"card"`
+	// IconNodes is the drawing of Icon (SVG nodes), so a menu draws any icon of the set.
+	IconNodes json.RawMessage `json:"iconNodes,omitempty"`
+	// Parent is the page this one is a sub-page of: menus show it under the parent.
+	Parent     string   `json:"parent,omitempty"`
+	Surfaces   []string `json:"surfaces"`
+	AdminGroup string   `json:"adminGroup"`
+	Card       bool     `json:"card"`
 	// Command is the page's own bot command, while the page is shown in the bot.
 	Command string `json:"command,omitempty"`
 }
@@ -76,7 +81,7 @@ func (r *ModuleRuntime) PagesFor(ctx context.Context, userID int64) ([]ModulePag
 				continue
 			}
 			out = append(out, ModulePageView{Module: m.Code, ModuleName: m.Manifest.Name, Name: p.Name, Title: p.Title,
-				Icon: p.Icon, Surfaces: surfaces, AdminGroup: p.Group(), Card: p.Card, Command: p.BotCommand()})
+				Icon: p.Icon, IconNodes: pageicons.Nodes(p.Icon), Parent: p.Parent, Surfaces: surfaces, AdminGroup: p.Group(), Card: p.Card, Command: p.BotCommand()})
 		}
 	}
 	return out, nil

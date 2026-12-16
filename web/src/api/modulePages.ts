@@ -17,6 +17,10 @@ export interface MyPage {
   name: string
   title: Record<string, string>
   icon?: string
+  /** The drawing of icon (SVG nodes of the Tabler outline set). */
+  iconNodes?: unknown
+  /** The page this one is a sub-page of: menus leave it out, its crumbs lead back to the parent. */
+  parent?: string
   surfaces: ('admin' | 'cabinet' | 'bot')[]
   /** The admin menu group it joins: residents, buildings, communication or affairs. */
   adminGroup: string
@@ -93,9 +97,23 @@ export interface PageBlock {
   values?: Record<string, unknown>
 }
 
+/** A step of a page's crumbs: a label, and the page it opens (none for the page itself). */
+export interface PageCrumb {
+  label: string
+  page?: string
+  arg?: string
+}
+
 export interface PageContent {
   title?: string
+  subtitle?: string
+  badge?: { text: string; tone?: Tone }
+  crumbs?: PageCrumb[]
+  actions?: PageButton[]
+  menu?: PageButton[]
   blocks: PageBlock[]
+  /** Icon name as the page writes it → its drawing (SVG nodes). */
+  icons?: Record<string, unknown>
 }
 
 /** What a call or a form came to. */
