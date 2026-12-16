@@ -260,25 +260,66 @@ func (b *ModuleActionsBot) page(ctx context.Context, u User, loc, code, name, ar
 	if err != nil {
 		return ButtonReply{Keep: true}, err
 	}
+	mp, _ := m.Manifest.Page(name)
 	title := c.Title
 	if title == "" {
-		if p, ok := m.Manifest.Page(name); ok {
-			title = moduleName(p.Title, loc, name)
+		title = moduleName(mp.Title, loc, name)
+	}
+	if c.Crumbs == nil && mp.Parent != "" {
+		// A sub-page without crumbs of its own leads back to its parent.
+		if pp, ok := m.Manifest.Page(mp.Parent); ok {
+			c.Crumbs = []PageCrumb{{Label: moduleName(m.Manifest.Name, loc, code)}, {Label: moduleName(pp.Title, loc, pp.Name), Page: pp.Name}}
 		}
 	}
 	r := botPage{b: b, ctx: ctx, u: u, code: code, page: name, arg: arg}
-	text, kb := r.render(title, c.Blocks)
+	text, kb := r.render(title, c)
 	if line != "" {
 		text = line + "\n\n" + text
+	}
+	clipped := clipHTML(text, botPageMaxText)
+	var nav []LinkButton
+	for i := len(c.Crumbs) - 1; i >= 0; i-- {
+		if cr := c.Crumbs[i]; cr.Page != "" {
+			back := PageButton{Label: "◀ " + cr.Label, Page: cr.Page}
+			if cr.Arg != nil {
+				back.Arg = *cr.Arg
+			}
+			if lb, ok := r.button(back, ""); ok {
+				nav = append(nav, lb)
+			}
+			break
+		}
+	}
+	if r.rich || clipped != text {
+		// What the chat leaves out, the page shows in full as a Mini App.
+		if data := r.keep(PageKey{Module: code, Page: name, Kind: "app", Arg: arg}); data != "" {
+			if app := b.siteURL("/tg/page/" + strings.TrimPrefix(data, PageButtonPrefix)); strings.HasPrefix(app, "https://") {
+				kb = append(kb, []LinkButton{{Text: t("full", nil), WebApp: app}})
+			}
+		}
 	}
 	if r.err != nil {
 		return ButtonReply{Keep: true}, r.err
 	}
-	kb = append(kb, []LinkButton{
-		{Text: t("refresh", nil), Data: r.keep(PageKey{Module: code, Page: name, Kind: "page", Arg: arg})},
-		{Text: t("menu", nil), Data: ActionButtonPrefix},
-	})
-	return ButtonReply{Text: clipHTML(text, botPageMaxText), HTML: true, Keyboard: kb}, nil
+	kb = append(kb, append(nav,
+		LinkButton{Text: t("refresh", nil), Data: r.keep(PageKey{Module: code, Page: name, Kind: "page", Arg: arg})},
+		LinkButton{Text: t("menu", nil), Data: ActionButtonPrefix},
+	))
+	return ButtonReply{Text: clipped, HTML: true, Keyboard: kb}, nil
+}
+
+// PageAppKey is the page a Mini App was opened for by key id: the person must be the one it was shown to. The key
+// names the module and where to start; every page, call and form the Mini App then asks for is checked again.
+func (b *ModuleActionsBot) PageAppKey(ctx context.Context, messenger, externalID string, id int64) (User, PageKey, error) {
+	u, err := b.user(ctx, messenger, externalID)
+	if err != nil {
+		return User{}, PageKey{}, ErrNotFound
+	}
+	k, err := b.key(ctx, u, id)
+	if err != nil || k.Kind != "app" {
+		return User{}, PageKey{}, ErrNotFound
+	}
+	return u, k, nil
 }
 
 // openKey is a key that opens a page again at arg.
@@ -300,6 +341,12 @@ type botPage struct {
 	page, arg string
 	keys      int
 	err       error
+	// lines and kb are the message so far; n numbers the rows and entries across the page; rich says the chat
+	// leaves out something the page shows in full.
+	lines []string
+	kb    [][]LinkButton
+	n     int
+	rich  bool
 }
 
 // keep stores a key and returns its data; once the message has too many keys, or storing failed, "".
@@ -379,65 +426,143 @@ func (r *botPage) row(btns []PageButton, prefix string) []LinkButton {
 	return out
 }
 
-// render is the message of a page: its blocks as text (HTML) and its buttons as keys, two to a row.
-func (r *botPage) render(title string, blocks []PageBlock) (string, [][]LinkButton) {
-	var lines []string
-	var kb [][]LinkButton
-	add := func(btns []LinkButton) {
-		for i := 0; i < len(btns); i += 2 {
-			kb = append(kb, btns[i:min(i+2, len(btns))])
-		}
-	}
+// render is the message of a page: its head and blocks as text (HTML) and its buttons as keys, two to a row.
+// Containers become bold headers over their blocks, tabs that hold blocks show every tab one after another, a table
+// becomes a numbered list, pictures become link keys; what a chat can't hold (ticking rows) marks the page rich, and
+// the page gets a key that opens it in full as a Mini App.
+func (r *botPage) render(title string, c ModulePageContent) (string, [][]LinkButton) {
 	esc := html.EscapeString
-	if title != "" {
-		lines = append(lines, "<b>"+esc(title)+"</b>", "")
+	var crumbs []string
+	for _, cr := range c.Crumbs {
+		crumbs = append(crumbs, esc(cr.Label))
 	}
-	n := 0
-	for _, bl := range blocks {
+	if len(crumbs) > 0 {
+		r.lines = append(r.lines, "<i>"+strings.Join(crumbs, " › ")+"</i>")
+	}
+	if title != "" {
+		head := "<b>" + esc(title) + "</b>"
+		if c.Badge != nil {
+			head += " " + badgeText(*c.Badge)
+		}
+		r.lines = append(r.lines, head)
+	}
+	if c.Subtitle != "" {
+		r.lines = append(r.lines, "<i>"+esc(c.Subtitle)+"</i>")
+	}
+	r.lines = append(r.lines, "")
+	r.add(r.row(c.Actions, ""))
+	r.walk(c.Blocks, 0)
+	r.add(r.row(c.Menu, ""))
+	return strings.TrimSpace(strings.Join(r.lines, "\n")), r.kb
+}
+
+// add puts keys two to a row.
+func (r *botPage) add(btns []LinkButton) {
+	for i := 0; i < len(btns); i += 2 {
+		r.kb = append(r.kb, btns[i:min(i+2, len(btns))])
+	}
+}
+
+func badgeText(b PageBadge) string {
+	return toneMark(b.Tone) + "<code>" + html.EscapeString(string(b.Text)) + "</code>"
+}
+
+// cellText is a cell as chat text.
+func cellText(c PageCell) string {
+	v := html.EscapeString(string(c.Text))
+	if v == "" {
+		return ""
+	}
+	if c.Badge {
+		v = toneMark(c.Tone) + "<code>" + v + "</code>"
+	} else if c.Weight == "bold" {
+		v = "<b>" + v + "</b>"
+	}
+	if c.Sub != "" {
+		v += " <i>(" + html.EscapeString(c.Sub) + ")</i>"
+	}
+	return v
+}
+
+// openButton is a button that follows a link of a node.
+func openButton(l *PageLink, label string) PageButton {
+	return PageButton{Label: label, Page: l.Page, Arg: l.Arg, URL: l.URL}
+}
+
+// picture is a link key to a picture the core let the page show.
+func (r *botPage) picture(img *PageImage, label string) {
+	if img == nil || img.Src == "" {
+		return
+	}
+	r.rich = true
+	if u := r.b.siteURL(img.Src); u != "" && r.keys < botPageMaxKeys {
+		r.keys++
+		r.add([]LinkButton{{Text: "🖼 " + label, URL: u}})
+	}
+}
+
+func (r *botPage) walk(blocks []PageBlock, depth int) {
+	esc := html.EscapeString
+	for i := range blocks {
+		bl := &blocks[i]
 		switch bl.Type {
 		case "heading":
-			lines = append(lines, "", "<b>"+esc(bl.Text)+"</b>")
+			r.lines = append(r.lines, "", "<b>"+esc(bl.Text)+"</b>")
 		case "text":
 			s := miniMarkdown(bl.Text)
 			if bl.Tone == "muted" {
 				s = "<i>" + s + "</i>"
+			} else if bl.Weight == "bold" {
+				s = "<b>" + s + "</b>"
 			}
-			lines = append(lines, s)
+			r.lines = append(r.lines, s)
 		case "notice":
 			s := toneIcon(bl.Tone) + " "
 			if bl.Title != "" {
 				s += "<b>" + esc(bl.Title) + "</b>\n"
 			}
-			lines = append(lines, s+miniMarkdown(bl.Text))
+			r.lines = append(r.lines, s+miniMarkdown(bl.Text))
 		case "stats", "fields":
 			for _, it := range bl.Items {
-				s := esc(string(it.Label)) + ": <b>" + esc(string(it.Value)) + "</b>"
+				v := "<b>" + esc(string(it.Value)) + "</b>"
+				if it.Badge != nil {
+					v = badgeText(*it.Badge)
+				}
+				s := esc(string(it.Label)) + ": " + v
 				if it.Hint != "" {
 					s += " <i>(" + esc(it.Hint) + ")</i>"
 				}
-				lines = append(lines, s)
+				r.lines = append(r.lines, s)
 			}
 		case "table":
 			if len(bl.Rows) == 0 && bl.Empty != "" {
-				lines = append(lines, "<i>"+esc(bl.Empty)+"</i>")
+				r.lines = append(r.lines, "<i>"+esc(bl.Empty)+"</i>")
+			}
+			if bl.Select != nil {
+				r.rich = true
 			}
 			for _, row := range bl.Rows {
-				n++
+				r.n++
+				num := strconv.Itoa(r.n)
 				var cells []string
 				for _, col := range bl.Columns {
-					if v := string(row.Cells[col.Key]); v != "" {
-						cells = append(cells, esc(v))
+					if v := cellText(row.Cells[col.Key]); v != "" {
+						cells = append(cells, v)
 					}
 				}
-				lines = append(lines, strconv.Itoa(n)+". "+toneMark(row.Tone)+strings.Join(cells, " · "))
-				add(r.row(row.Buttons, strconv.Itoa(n)+" · "))
+				r.lines = append(r.lines, num+". "+toneMark(row.Tone)+strings.Join(cells, " · "))
+				btns := row.Buttons
+				if row.Open != nil {
+					btns = append([]PageButton{openButton(row.Open, "›")}, btns...)
+				}
+				r.add(r.row(btns, num+" "))
 			}
 		case "cards":
 			for _, it := range bl.Items {
-				n++
-				s := strconv.Itoa(n) + ". <b>" + esc(string(it.Title)) + "</b>"
+				r.n++
+				s := strconv.Itoa(r.n) + ". <b>" + esc(string(it.Title)) + "</b>"
 				if it.Badge != nil {
-					s += " " + toneIcon(it.Badge.Tone) + " " + esc(string(it.Badge.Text))
+					s += " " + badgeText(*it.Badge)
 				}
 				if it.Subtitle != "" {
 					s += "\n" + esc(it.Subtitle)
@@ -448,8 +573,29 @@ func (r *botPage) render(title string, blocks []PageBlock) (string, [][]LinkButt
 				if it.Meta != "" {
 					s += "\n<i>" + esc(it.Meta) + "</i>"
 				}
-				lines = append(lines, s, "")
-				add(r.row(it.Buttons, strconv.Itoa(n)+" · "))
+				r.lines = append(r.lines, s, "")
+				r.add(r.row(it.Buttons, strconv.Itoa(r.n)+" · "))
+			}
+		case "list":
+			for _, it := range bl.Items {
+				r.n++
+				num := strconv.Itoa(r.n)
+				s := num + ". <b>" + esc(string(it.Title)) + "</b>"
+				if it.Badge != nil {
+					s += " " + badgeText(*it.Badge)
+				}
+				if it.Subtitle != "" {
+					s += " — " + esc(it.Subtitle)
+				}
+				if it.Meta != "" {
+					s += " <i>" + esc(it.Meta) + "</i>"
+				}
+				r.lines = append(r.lines, s)
+				btns := it.Buttons
+				if it.Open != nil {
+					btns = append([]PageButton{openButton(it.Open, "›")}, btns...)
+				}
+				r.add(r.row(btns, num+" "))
 			}
 		case "progress":
 			v, mx := *bl.Value, *bl.Max
@@ -457,18 +603,18 @@ func (r *botPage) render(title string, blocks []PageBlock) (string, [][]LinkButt
 			if bl.Text != "" {
 				s += " " + esc(bl.Text)
 			}
-			lines = append(lines, s)
+			r.lines = append(r.lines, s)
 		case "timeline":
 			for _, it := range bl.Items {
 				s := "<code>" + esc(strings.Replace(it.At, "T", " ", 1)) + "</code> " + toneMark(it.Tone) + esc(string(it.Title))
 				if it.Text != "" {
 					s += "\n" + miniMarkdown(it.Text)
 				}
-				lines = append(lines, s)
+				r.lines = append(r.lines, s)
 			}
 		case "chart":
 			if bl.Title != "" {
-				lines = append(lines, "<b>"+esc(bl.Title)+"</b>")
+				r.lines = append(r.lines, "<b>"+esc(bl.Title)+"</b>")
 			}
 			mx := 0.0
 			for _, p := range bl.Points {
@@ -482,8 +628,20 @@ func (r *botPage) render(title string, blocks []PageBlock) (string, [][]LinkButt
 				}
 				rows = append(rows, esc(string(p.Label))+" "+pageBar(f, 8)+" "+fmtNum(p.Value)+esc(bl.Unit))
 			}
-			lines = append(lines, strings.Join(rows, "\n"))
+			r.lines = append(r.lines, strings.Join(rows, "\n"))
 		case "tabs":
+			if slices.ContainsFunc(bl.Items, func(it PageItem) bool { return it.Children != nil }) {
+				// Tabs that hold blocks: every tab in turn, under its name.
+				for _, it := range bl.Items {
+					h := "<b>" + esc(string(it.Label)) + "</b>"
+					if it.Count != nil {
+						h += " (" + strconv.Itoa(*it.Count) + ")"
+					}
+					r.lines = append(r.lines, "", h)
+					r.walk(it.Children, depth+1)
+				}
+				break
+			}
 			var btns []PageButton
 			for _, it := range bl.Items {
 				label := string(it.Label)
@@ -492,9 +650,9 @@ func (r *botPage) render(title string, blocks []PageBlock) (string, [][]LinkButt
 				}
 				btns = append(btns, PageButton{Label: label, Page: r.page, Arg: *it.Arg})
 			}
-			add(r.row(btns, ""))
+			r.add(r.row(btns, ""))
 		case "buttons":
-			add(r.row(bl.Buttons, ""))
+			r.add(r.row(bl.Buttons, ""))
 		case "pager":
 			var btns []PageButton
 			if bl.Prev != nil {
@@ -504,9 +662,9 @@ func (r *botPage) render(title string, blocks []PageBlock) (string, [][]LinkButt
 				btns = append(btns, PageButton{Label: "▶", Page: r.page, Arg: *bl.Next})
 			}
 			if bl.Text != "" {
-				lines = append(lines, "<i>"+esc(bl.Text)+"</i>")
+				r.lines = append(r.lines, "<i>"+esc(bl.Text)+"</i>")
 			}
-			kb = append(kb, r.row(btns, ""))
+			r.kb = append(r.kb, r.row(btns, ""))
 		case "form":
 			label := r.b.RT.I18n.T(r.b.loc(r.ctx, r.u), "bot.pages.openForm", nil, nil)
 			if m, err := r.b.RT.R.InstalledModules.Get(r.ctx, r.code); err == nil {
@@ -514,12 +672,81 @@ func (r *botPage) render(title string, blocks []PageBlock) (string, [][]LinkButt
 					label = moduleName(f.Title, r.b.loc(r.ctx, r.u), f.Name)
 				}
 			}
-			add(r.row([]PageButton{{Label: label, Form: bl.Form, Arg: bl.Arg, Values: bl.Values}}, ""))
+			r.add(r.row([]PageButton{{Label: label, Form: bl.Form, Arg: bl.Arg, Values: bl.Values}}, ""))
 		case "divider":
-			lines = append(lines, "")
+			r.lines = append(r.lines, "")
+		case "section", "card":
+			h := "<b>" + esc(bl.Title) + "</b>"
+			if depth > 0 || bl.Type == "card" {
+				h = "▫️ " + h
+			}
+			if bl.Badge != nil {
+				h += " " + badgeText(*bl.Badge)
+			}
+			if bl.Title != "" {
+				r.lines = append(r.lines, "", h)
+			}
+			if bl.Subtitle != "" {
+				r.lines = append(r.lines, "<i>"+esc(bl.Subtitle)+"</i>")
+			}
+			if bl.Description != "" {
+				r.lines = append(r.lines, "<i>"+esc(bl.Description)+"</i>")
+			}
+			r.picture(bl.Image, bl.Title)
+			r.walk(bl.Children, depth+1)
+			btns := bl.Actions
+			if bl.Open != nil {
+				btns = append([]PageButton{openButton(bl.Open, "› "+bl.Title)}, btns...)
+			}
+			r.add(r.row(btns, ""))
+		case "grid", "row", "split":
+			r.walk(bl.Children, depth)
+			r.walk(bl.Aside, depth)
+		case "badge":
+			r.lines = append(r.lines, badgeText(PageBadge{Text: FlexText(bl.Text), Tone: bl.Tone}))
+		case "document":
+			if bl.Title != "" {
+				r.lines = append(r.lines, "", "<b>"+esc(bl.Title)+"</b>")
+			}
+			r.lines = append(r.lines, esc(bl.Text))
+			if utf8.RuneCountInString(bl.Text) > botPageMaxText/2 {
+				r.rich = true
+			}
+		case "empty":
+			s := "<i>" + esc(bl.Text) + "</i>"
+			if bl.Title != "" {
+				s = "<b>" + esc(bl.Title) + "</b>\n" + s
+			}
+			r.lines = append(r.lines, s)
+			r.add(r.row(bl.Buttons, ""))
+		case "image":
+			if bl.Caption != "" {
+				r.lines = append(r.lines, "<i>"+esc(bl.Caption)+"</i>")
+			}
+			label := bl.Caption
+			if label == "" {
+				label = r.b.RT.I18n.T(r.b.loc(r.ctx, r.u), "bot.pages.picture", map[string]any{"n": 1}, nil)
+			}
+			r.picture(bl.Image, label)
+		case "gallery":
+			var btns []LinkButton
+			for j, it := range bl.Items {
+				if it.Image == nil || it.Image.Src == "" || r.keys >= botPageMaxKeys {
+					continue
+				}
+				u := r.b.siteURL(it.Image.Src)
+				if u == "" {
+					continue
+				}
+				r.rich = true
+				r.keys++
+				btns = append(btns, LinkButton{Text: "🖼 " + strconv.Itoa(j+1), URL: u})
+			}
+			for j := 0; j < len(btns); j += 4 {
+				r.kb = append(r.kb, btns[j:min(j+4, len(btns))])
+			}
 		}
 	}
-	return strings.TrimSpace(strings.Join(lines, "\n")), kb
 }
 
 func toneIcon(tone string) string {

@@ -18,11 +18,17 @@ export function on_event(e) {
   if (e.type === "view:journal") {
     if (e.data.arg === "broken") throw new Error("journal offline");
     if (e.data.arg === "html") return {blocks: [{type: "html", text: "<b>x</b>"}]};
+    if (e.data.arg === "layout") return {title: "Question 12", badge: {text: "open", tone: "success"},
+      crumbs: [{label: "Board"}, {label: "Journal", page: "journal"}],
+      blocks: [{type: "section", title: "Votes", icon: "users", children: [
+        {type: "table", columns: [{key: "who", label: "Who"}, {key: "v", label: "Vote"}], select: {actions: [{label: "Remind", call: "remind"}]},
+         rows: [{id: "7", open: {page: "journal", arg: "7"}, cells: {who: "Anna", v: {text: "yes", badge: true, tone: "success"}}}]}]},
+        {type: "tabs", items: [{label: "Text", children: [{type: "text", text: "Minutes here"}]}, {label: "Files", count: 0, children: [{type: "empty", text: "No files"}]}]}]};
     const people = homelander.people.with_permission("vote");
     return {title: "Journal", blocks: [
       {type: "stats", items: [{label: "Members", value: people.length}]},
       {type: "table", columns: [{key: "q", label: "Question"}], rows: [{cells: {q: "Roof"}, buttons: [{label: "Close", call: "close", arg: "1", confirm: "Sure?"}]}]},
-      {type: "buttons", buttons: [{label: "New", form: "question", values: {title: "Draft"}}]},
+      {type: "buttons", buttons: [{label: "New", form: "question", values: {title: "Draft"}}, {label: "Layout", page: "journal", arg: "layout"}]},
       {type: "pager", next: "2"}
     ]};
   }
@@ -65,7 +71,7 @@ func TestModulePagesManifest(t *testing.T) {
 	}
 	bad := boardManifest()
 	bad.Pages = append(bad.Pages, domain.ModulePage{Name: "journal", Title: map[string]string{"en": "J"}, Permission: "nobody",
-		Surfaces: []string{"bot", "fax"}, Icon: "rocket", AdminGroup: "system", Card: true})
+		Surfaces: []string{"bot", "fax"}, Icon: "no-such-icon", AdminGroup: "system", Card: true})
 	bad.People.Read = false
 	bad.Forms[0].Fields[2].Permission = "nobody"
 	var v *domain.ValidationError
@@ -74,6 +80,38 @@ func TestModulePagesManifest(t *testing.T) {
 		v.Fields["pages.1.icon"] != "invalid" || v.Fields["pages.1.admin_group"] != "invalid" ||
 		v.Fields["pages.1.card"] != "invalid" || v.Fields["forms.0.fields"] == "" {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestModulePageParent(t *testing.T) {
+	t.Parallel()
+	title := map[string]string{"en": "x"}
+	sub := func(name, parent string) domain.ModulePage {
+		return domain.ModulePage{Name: name, Title: title, Permission: "read", Surfaces: []string{"admin"}, Parent: parent}
+	}
+	ok := boardManifest()
+	ok.Pages = append(ok.Pages, sub("question", "journal"))
+	if err := ok.Validate(nil); err != nil {
+		t.Fatalf("a sub-page: %v", err)
+	}
+	for want, pages := range map[string][]domain.ModulePage{
+		"invalid": {sub("a", "a")},
+		"unknown": {sub("a", "nope")},
+		"nested":  {sub("a", "journal"), sub("b", "a")},
+	} {
+		m := boardManifest()
+		m.Pages = append(m.Pages, pages...)
+		var v *domain.ValidationError
+		err := m.Validate(nil)
+		found := false
+		if errors.As(err, &v) {
+			for k, code := range v.Fields {
+				found = found || strings.HasSuffix(k, ".parent") && code == want
+			}
+		}
+		if !found {
+			t.Errorf("%s: err = %v", want, err)
+		}
 	}
 }
 

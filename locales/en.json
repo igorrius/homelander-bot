@@ -177,7 +177,9 @@
       "gone": "This is not available now.",
       "limited": "⏱ Too many tries. Please try again in a minute.",
       "failed": "⚠️ This didn't work. Please try again later.",
-      "openForm": "✏️ Open the form"
+      "openForm": "✏️ Open the form",
+      "full": "🔎 Open in full",
+      "picture": "Picture {{n}}"
     },
     "access": {
       "system": "the system",

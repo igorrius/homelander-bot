@@ -2,7 +2,7 @@ import { IconBell, IconBuildingCommunity, IconBuildingWarehouse, IconCar, IconCh
 import { pickText } from '../../api/installedModules'
 import type { MyPage } from '../../api/modulePages'
 import type { Summary } from '../../api/types'
-import { pageIcon, pagePath } from '../../components/modulePage/pageKit'
+import { menuPages, pageIcon, pagePath } from '../../components/modulePage/pageKit'
 
 /** A summary counter shown as a badge next to an item. */
 type BadgeKey = keyof Pick<Summary, 'pendingApplications' | 'newChats' | 'pendingProperty' | 'pendingProposals' | 'openAppeals' | 'pendingContributions' | 'pausedModules' | 'waitingRequests'>
@@ -130,7 +130,7 @@ export function badgeOf(it: AdminNavItem, summary: Summary | undefined): number 
  * items of the group its manifest names. The server checked the permission; the page checks it again when opened.
  */
 export function withModulePages(groups: AdminNavGroup[], pages: readonly MyPage[] | undefined, lang: string): AdminNavGroup[] {
-  const admin = (pages ?? []).filter((p) => p.surfaces.includes('admin'))
+  const admin = menuPages(pages ?? [], 'admin')
   if (admin.length === 0) return groups
   return groups.map((g) => {
     const mine = admin.filter((p) => g.label === `admin.navGroup.${p.adminGroup || 'affairs'}`)
@@ -138,7 +138,7 @@ export function withModulePages(groups: AdminNavGroup[], pages: readonly MyPage[
     return {
       ...g,
       items: [...g.items, ...mine.map((p) => ({
-        to: pagePath('admin', p.module, p.name), icon: pageIcon(p.icon), label: '', text: pickText(p.title, lang) || p.name,
+        to: pagePath('admin', p.module, p.name), icon: pageIcon(p.icon, p.iconNodes), label: '', text: pickText(p.title, lang) || p.name,
       }))],
     }
   })

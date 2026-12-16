@@ -24,6 +24,7 @@ func registerModulePages(h handlerCtx) {
 	m.Handle("POST /api/v1/me/forms/{module}/{form}/open", RequireUser(http.HandlerFunc(h.openForm)))
 	m.Handle("POST /api/v1/me/forms/{module}/{form}", RequireUser(http.HandlerFunc(h.submitForm)))
 	m.HandleFunc("POST /api/v1/miniapp/forms/{key}", h.miniAppForm)
+	m.HandleFunc("POST /api/v1/miniapp/pages/{key}", h.miniAppPage)
 }
 
 var pageLangRe = regexp.MustCompile(`^[a-z]{2}$`)
@@ -215,6 +216,82 @@ func (h handlerCtx) miniAppForm(w http.ResponseWriter, r *http.Request) {
 			if err := h.api.ModuleBot.AfterForm(r.Context(), acct.Type, acct.ExternalID, u, k, rep); err != nil {
 				h.s.deps.Log.Warn("the page after a form was not sent", "module", k.Module, "err", err)
 			}
+		}
+		WriteJSON(w, http.StatusOK, rep)
+	default:
+		WriteError(w, http.StatusBadRequest, "invalid_op")
+	}
+}
+
+// miniAppPage shows a page of the bot in full, as a Telegram Mini App (/tg/page/<key>): the launch data proves the
+// Telegram account, which must be the person the key was shown to. The key names the module; within it the Mini App
+// opens pages (op open), presses call buttons (op call) and fills forms (ops form_open, form_submit), each checked
+// again like in the bot.
+func (h handlerCtx) miniAppPage(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		InitData string          `json:"initData"`
+		Op       string          `json:"op"`
+		Page     string          `json:"page"`
+		Arg      *string         `json:"arg"`
+		Call     string          `json:"call"`
+		Form     string          `json:"form"`
+		Values   json.RawMessage `json:"values"`
+		Lang     string          `json:"lang"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&in); err != nil {
+		WriteError(w, http.StatusBadRequest, "invalid_json")
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("key"), 10, 64)
+	if err != nil || h.api.ModuleBot == nil {
+		WriteError(w, http.StatusNotFound, "page_unavailable")
+		return
+	}
+	acct, err := h.miniAppAccount(in.InitData)
+	if err != nil {
+		WriteError(w, http.StatusUnauthorized, "miniapp_invalid")
+		return
+	}
+	u, k, err := h.api.ModuleBot.PageAppKey(r.Context(), acct.Type, acct.ExternalID, id)
+	if err != nil {
+		WriteError(w, http.StatusNotFound, "page_unavailable")
+		return
+	}
+	page, arg := in.Page, ""
+	if page == "" {
+		page, arg = k.Page, k.Arg
+	}
+	if in.Arg != nil {
+		arg = *in.Arg
+	}
+	lang := pageLocale(in.Lang, u)
+	switch in.Op {
+	case "open":
+		c, err := h.api.Runtime.OpenPage(r.Context(), k.Module, page, arg, u.ID, domain.PageSurfaceBot, lang)
+		if err != nil {
+			h.pageError(w, err)
+			return
+		}
+		WriteJSON(w, http.StatusOK, map[string]any{"module": k.Module, "page": page, "arg": arg, "content": c})
+	case "call":
+		rep, err := h.api.Runtime.CallPage(r.Context(), k.Module, page, in.Call, arg, u.ID, domain.PageSurfaceBot, lang)
+		if err != nil {
+			h.pageError(w, err)
+			return
+		}
+		WriteJSON(w, http.StatusOK, rep)
+	case "form_open":
+		view, values, err := h.api.Runtime.FormFor(r.Context(), k.Module, in.Form, u.ID, in.Values)
+		if err != nil {
+			h.pageError(w, err)
+			return
+		}
+		WriteJSON(w, http.StatusOK, map[string]any{"form": view, "values": values})
+	case "form_submit":
+		rep, err := h.api.Runtime.SubmitForm(r.Context(), k.Module, in.Form, arg, in.Values, u.ID, domain.PageSurfaceBot, lang)
+		if err != nil {
+			h.pageError(w, err)
+			return
 		}
 		WriteJSON(w, http.StatusOK, rep)
 	default:

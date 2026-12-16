@@ -30,7 +30,8 @@ step.
   names of those whose roles hold one of its own permissions (the board's members), so "who is on the board" is
   set by roles, not by typing names.
 - It may have **pages of its own** in the panel, the cabinet and the bot, with forms, each for the holders of one of
-  its permissions. It fills them from a fixed set of blocks (tables, cards, figures, charts…), never its own HTML.
+  its permissions. It lays them out from a fixed set of parts that nest (sections, cards, columns, tabs, tables,
+  lists, documents, pictures, icons…), never its own HTML.
   See [Module pages and forms](modules.md#module-pages).
 
 ## How it works {#architecture}

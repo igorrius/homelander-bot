@@ -13,3 +13,7 @@ Third-party font: the reports embed Noto Sans (regular and bold), Copyright
 licensed under the SIL Open Font License, Version 1.1. The font files and the
 licence are in internal/report/fonts; the licence ships as NotoSans-OFL.txt
 next to this file in the release archives and the container image.
+
+Third-party icons: module pages embed the outline set of Tabler Icons, Copyright
+(c) 2020-2026 Paweł Kuna (https://github.com/tabler/tabler-icons), licensed under
+the MIT License. The data and the licence are in internal/domain/pageicons.

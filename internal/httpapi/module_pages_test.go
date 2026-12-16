@@ -78,4 +78,7 @@ func TestModulePagesAPI(t *testing.T) {
 	if r := e.do("POST", "/api/v1/miniapp/forms/1", map[string]any{"initData": "x", "op": "open"}, "", ""); r.Code != 404 && r.Code != 401 {
 		t.Errorf("mini app with bad launch data = %d %s", r.Code, r.Body)
 	}
+	if r := e.do("POST", "/api/v1/miniapp/pages/1", map[string]any{"initData": "x", "op": "open"}, "", ""); r.Code != 404 && r.Code != 401 {
+		t.Errorf("page mini app with bad launch data = %d %s", r.Code, r.Body)
+	}
 }

@@ -19,6 +19,7 @@ const FeedPostPage = lazy(() => loadFresh(() => import('./pages/cabinet/FeedPost
 const MyPenaltiesPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyPenaltiesPage')).then((m) => ({ default: m.MyPenaltiesPage })))
 const ModulePageScreen = lazy(() => loadFresh(() => import('./components/modulePage/ModulePageScreen')).then((m) => ({ default: m.ModulePageScreen })))
 const MiniAppFormPage = lazy(() => loadFresh(() => import('./pages/MiniAppFormPage')).then((m) => ({ default: m.MiniAppFormPage })))
+const MiniAppPagePage = lazy(() => loadFresh(() => import('./pages/MiniAppPagePage')).then((m) => ({ default: m.MiniAppPagePage })))
 const AdminLayout = lazy(() => loadFresh(() => import('./pages/admin/AdminLayout')).then((m) => ({ default: m.AdminLayout })))
 const ApplicationsPage = lazy(() => loadFresh(() => import('./pages/admin/ApplicationsPage')).then((m) => ({ default: m.ApplicationsPage })))
 const AuditPage = lazy(() => loadFresh(() => import('./pages/admin/AuditPage')).then((m) => ({ default: m.AuditPage })))
@@ -114,6 +115,7 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/tg/form/:key" element={<MiniAppFormPage />} />
+        <Route path="/tg/page/:key" element={<MiniAppPagePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/login/link" element={<LoginLinkPage />} />
         <Route path="/oauth/authorize" element={<OAuthAuthorizePage />} />

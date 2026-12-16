@@ -104,4 +104,6 @@ type DataRepo interface {
 type AssetRef struct {
 	Visibility Visibility
 	Owner      string
+	// Key is the item's key.
+	Key string
 }

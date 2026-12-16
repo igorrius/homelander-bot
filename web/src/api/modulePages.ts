@@ -17,6 +17,10 @@ export interface MyPage {
   name: string
   title: Record<string, string>
   icon?: string
+  /** The drawing of icon (SVG nodes of the Tabler outline set). */
+  iconNodes?: unknown
+  /** The page this one is a sub-page of: menus leave it out, its crumbs lead back to the parent. */
+  parent?: string
   surfaces: ('admin' | 'cabinet' | 'bot')[]
   /** The admin menu group it joins: residents, buildings, communication or affairs. */
   adminGroup: string
@@ -93,9 +97,23 @@ export interface PageBlock {
   values?: Record<string, unknown>
 }
 
+/** A step of a page's crumbs: a label, and the page it opens (none for the page itself). */
+export interface PageCrumb {
+  label: string
+  page?: string
+  arg?: string
+}
+
 export interface PageContent {
   title?: string
+  subtitle?: string
+  badge?: { text: string; tone?: Tone }
+  crumbs?: PageCrumb[]
+  actions?: PageButton[]
+  menu?: PageButton[]
   blocks: PageBlock[]
+  /** Icon name as the page writes it → its drawing (SVG nodes). */
+  icons?: Record<string, unknown>
 }
 
 /** What a call or a form came to. */
@@ -177,4 +195,29 @@ export function useSubmitForm() {
 /** A form opened from the bot as a Telegram Mini App: the launch data proves who fills it in. */
 export function miniAppForm<T>(key: string, body: { initData: string; op: 'open' | 'submit'; values?: Record<string, unknown>; lang: string }) {
   return api<T>(`/miniapp/forms/${enc(key)}`, { method: 'POST', body: JSON.stringify(body) })
+}
+
+/** What the full-page Mini App asks within the module its key names (op open, call, form_open, form_submit). */
+export interface MiniAppPageBody {
+  initData: string
+  op: 'open' | 'call' | 'form_open' | 'form_submit'
+  page?: string
+  arg?: string
+  call?: string
+  form?: string
+  values?: Record<string, unknown>
+  lang: string
+}
+
+/** A page opened in the full-page Mini App. */
+export interface MiniAppPageOpen {
+  module: string
+  page: string
+  arg: string
+  content: PageContent
+}
+
+/** A bot page shown in full as a Telegram Mini App (/tg/page/<key>): the launch data proves who looks at it. */
+export function miniAppPage<T>(key: string, body: MiniAppPageBody) {
+  return api<T>(`/miniapp/pages/${enc(key)}`, { method: 'POST', body: JSON.stringify(body) })
 }

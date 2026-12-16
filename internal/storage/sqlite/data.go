@@ -238,7 +238,7 @@ func (r Data) SetAssetRefs(ctx context.Context, itemID int64, assetIDs []int64) 
 
 // AssetRefs returns the visibility and owner of every item that refers to the asset.
 func (r Data) AssetRefs(ctx context.Context, assetID int64) ([]domain.AssetRef, error) {
-	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT i.visibility, coalesce(i.owner, '') FROM data_asset_refs a
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT i.visibility, coalesce(i.owner, ''), i.key FROM data_asset_refs a
 		JOIN data_items i ON i.id = a.item_id WHERE a.asset_id = ?`, assetID)
 	if err != nil {
 		return nil, err
@@ -250,7 +250,7 @@ func (r Data) AssetRefs(ctx context.Context, assetID int64) ([]domain.AssetRef, 
 			ref domain.AssetRef
 			vis string
 		)
-		if err := rows.Scan(&vis, &ref.Owner); err != nil {
+		if err := rows.Scan(&vis, &ref.Owner, &ref.Key); err != nil {
 			return nil, err
 		}
 		ref.Visibility = domain.Visibility(vis)
