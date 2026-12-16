@@ -283,6 +283,9 @@ func (s *UserService) Erase(ctx context.Context, id int64, actor Actor) error {
 		if err := s.erasePersonal(ctx, id, actor); err != nil {
 			return err
 		}
+		if err := s.eraseNote(ctx, id); err != nil {
+			return err
+		}
 		now := s.Now()
 		u.FirstName, u.LastName, u.Phone, u.Locale, u.ApplicationNote = "", "", ErasedPhone(id), "", ""
 		u.HasResidency, u.IsMCP = false, false

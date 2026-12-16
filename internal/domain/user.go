@@ -84,8 +84,10 @@ type UserFilter struct {
 	// NoContacts: the query matches no personal contact (the phone, a custom phone field), for a viewer without
 	// people.contacts (spec §5.4); names, premise numbers and other searchable fields still match.
 	NoContacts bool
-	HouseID    *int64
-	Status     *UserStatus
+	// Notes: the query also matches the staff note about a person, for a viewer with people.notes.
+	Notes   bool
+	HouseID *int64
+	Status  *UserStatus
 	// RoleKey keeps the holders of the role with this key.
 	RoleKey string
 	// HasRole keeps the holders of any role.

@@ -91,6 +91,8 @@ type Repos struct {
 	Menus MenuQueueRepo
 	// PageKeys are what the keys under module pages in the bot do (module pages); nil: pages are not in the bot.
 	PageKeys PageKeyRepo
+	// PersonNotes are the staff notes about people (people.notes); nil: none are kept.
+	PersonNotes PersonNoteRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

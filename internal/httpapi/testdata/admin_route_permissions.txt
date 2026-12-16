@@ -153,6 +153,7 @@ GET /api/v1/admin/users → people.view
 GET /api/v1/admin/users/erase-requests → privacy.manage
 GET /api/v1/admin/users/{id} → people.view
 GET /api/v1/admin/users/{id}/consents → privacy.manage
+GET /api/v1/admin/users/{id}/note → people.notes
 GET /api/v1/admin/users/{id}/penalties → penalties.manage
 GET /api/v1/admin/vehicle-calls → vehicles.manage
 GET /api/v1/admin/vehicles → vehicles.manage
@@ -338,4 +339,5 @@ PUT /api/v1/admin/site/menu → site.manage
 PUT /api/v1/admin/site/settings → site.manage
 PUT /api/v1/admin/topics/{id}/labels → chats.manage
 PUT /api/v1/admin/users/{id}/labels → people.manage
+PUT /api/v1/admin/users/{id}/note → people.notes
 PUT /api/v1/admin/vehicles/settings → vehicles.manage
