@@ -27,6 +27,7 @@ import (
 	"github.com/igorrius/homelander-bot/internal/domain"
 	"github.com/igorrius/homelander-bot/internal/httpapi"
 	"github.com/igorrius/homelander-bot/internal/i18n"
+	"github.com/igorrius/homelander-bot/internal/kep"
 	"github.com/igorrius/homelander-bot/internal/mcpserver"
 	"github.com/igorrius/homelander-bot/internal/messenger/telegram"
 	"github.com/igorrius/homelander-bot/internal/modrt"
@@ -219,8 +220,13 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	requests := &domain.RequestService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr, DefaultLocale: siteLocale,
 		Region: cfg.DefaultPhoneRegion, PublicURL: cfg.PublicURL.String(), Store: documents}
 	users.EraseHooks = append(users.EraseHooks, requests.EraseAuthor)
+	// Qualified e-signatures (#464): the engine starts on the first check, so it costs nothing while the module is off.
+	signatures := &domain.SignatureService{R: repos, Now: now, Modules: modules, Notifier: notifier, I18n: tr,
+		DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String(), Store: documents, Secret: cfg.AppSecret,
+		Verifier: kep.NewLazy(ctx, kep.Options{TrustListURL: cfg.KEPTrustListURL, Log: log})}
 	modules.Defs = []domain.ModuleDef{feed.Def(), pagesSvc.Def(), penalties.Def(), polls.Def(), property.Def(), projects.Def(),
-		vehicles.Def(), requests.Def(), domain.JoinGuardDef()}
+		vehicles.Def(), requests.Def(), signatures.Def(), domain.JoinGuardDef()}
+	users.EraseHooks = append(users.EraseHooks, signatures.EraseSigner)
 	data.Modules = modules
 	if err := modules.EnsureAll(ctx); err != nil {
 		return fmt.Errorf("module data: %w", err)
@@ -258,6 +264,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		DefaultPack: strings.ToLower(cfg.DefaultPhoneRegion), Core: domain.CorePurposes(), Locales: config.SupportedLocales,
 		PublicURL: cfg.PublicURL.String(), DefaultLocale: siteLocale, Notifier: notifier}
 	users.Privacy, projects.Privacy, property.Privacy, polls.Privacy = privacySvc, privacySvc, privacySvc, privacySvc
+	signatures.Privacy = privacySvc
 	vehicles.Privacy = privacySvc
 	if err := privacySvc.Ensure(ctx); err != nil {
 		return fmt.Errorf("privacy rules: %w", err)
@@ -458,6 +465,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	projects.WakeBackup, projects.RemoveBackup = docBackup.Wake, docBackup.Remove
 	questionnaires.FileAdded, questionnaires.RemoveBackup = docBackup.Wake, docBackup.Remove
 	requests.FileAdded = docBackup.Wake
+	signatures.FileAdded = docBackup.Wake
 
 	server := httpapi.New(cfg, httpapi.Deps{DB: rawDB, I18n: tr, Log: log, Static: web.Dist()})
 	server.Instrument(tel.Meter("homelander/http"))
@@ -482,7 +490,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		domain.RequestProposalKinds(requests, tr)), Notifier: notifier,
 		I18n: tr, DefaultLocale: siteLocale, PublicURL: cfg.PublicURL.String()}
 	api := httpapi.API{Updates: updates, Users: users, Roles: roles, Catalog: catalog, Languages: languages, Data: data, Pages: pages, SiteSettings: siteSettings, Auth: auth, Chats: chats, Labels: labels,
-		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles, Requests: requests,
+		Notifier: notifier, Modules: modules, Feed: feed, SimplePages: pagesSvc, Penalties: penalties, Polls: polls, Questionnaires: questionnaires, Stock: stock, Property: property, Fields: fields, Projects: projects, Vehicles: vehicles, Requests: requests, Signatures: signatures,
 		CommunityReports: communityReports, ReportCards: reportCards, Invites: invites, Invitations: invitations,
 		Privacy: privacySvc, Backups: backupSvc, Reports: renderer, Messenger: bot, Cfg: cfg, MCPAuth: mcpAuth, Limits: limits, Proposals: proposals,
 		Runtime: moduleRuntime, Health: tel, Dashboard: tel.Dashboard(),
@@ -554,6 +562,7 @@ func runWith(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	go domain.NewProjectStatusTimer(projects, log).Run(ctx)
 	go domain.NewVehicleCallTimer(vehicles, log).Run(ctx)
 	go domain.RunRequestUploadsCleaner(ctx, requests, log)
+	go signatures.RunChecks(ctx)
 	go leaveDue(ctx, chats, log)
 	go eraseRejectedDue(ctx, users, log)
 	if cfg.BackupDisabled {

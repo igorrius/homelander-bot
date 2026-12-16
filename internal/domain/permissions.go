@@ -36,6 +36,8 @@ const (
 	PermRequestsApprove  Permission = "requests.approve"
 	PermRequestsManage   Permission = "requests.manage"
 
+	PermSignaturesManage Permission = "signatures.manage"
+
 	PermRolesManage         Permission = "roles.manage"
 	PermStockManage         Permission = "stock.manage"
 	PermLabelsManage        Permission = "labels.manage"
@@ -95,6 +97,7 @@ var PermissionCatalog = []PermissionDef{
 	{Key: PermRequestsWork, Group: "work"},
 	{Key: PermRequestsApprove, Group: "work", Implies: []Permission{PermRequestsWork}},
 	{Key: PermRequestsManage, Group: "work", Risk: true},
+	{Key: PermSignaturesManage, Group: "work", Risk: true, Implies: []Permission{PermPeopleView}},
 
 	{Key: PermRolesManage, Group: "system", Risk: true},
 	{Key: PermStockManage, Group: "system"},

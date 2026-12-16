@@ -1,0 +1,379 @@
+// Package kep checks Ukrainian qualified electronic signatures (КЕП) for the signatures module: CAdES files checked by
+// UAPKI (github.com/igorrius/uapki-go, UAPKI compiled to WASM and run by wazero, no cgo) against the national trusted
+// list of qualified providers, with OCSP and CRLs fetched as the certificates name them.
+package kep
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	uapki "github.com/igorrius/uapki-go"
+
+	"github.com/igorrius/homelander-bot/internal/domain"
+)
+
+// DefaultTrustListURL is the national trusted list (ETSI TS 119 612) of qualified providers using DSTU algorithms,
+// published by the Central Certification Authority (ЦЗО).
+const DefaultTrustListURL = "https://czo.gov.ua/download/tl/TL-UA-DSTU.xml"
+
+// trustListSigner is the certificate the Central Certification Authority signs the trusted list with: a list signed
+// by anyone else is refused.
+//
+//go:embed czo-tl-signer.cer
+var trustListSigner []byte
+
+// maxTrustList bounds the trusted list's download.
+const maxTrustList = 32 << 20
+
+// Options configure a Verifier.
+type Options struct {
+	// TrustListURL is where the trusted list is fetched; "" is DefaultTrustListURL.
+	TrustListURL string
+	// TrustListSigners replace the embedded signer of the trusted list (tests).
+	TrustListSigners [][]byte
+	// HTTP fetches the trusted list and does UAPKI's OCSP and CRL requests; nil is uapki.NewHTTPClient, which refuses
+	// private addresses (a certificate names the URLs).
+	HTTP *http.Client
+	// Offline: no OCSP or CRL requests (tests).
+	Offline bool
+	Log     *slog.Logger
+}
+
+// Verifier is a domain.SignatureVerifier backed by one UAPKI engine.
+type Verifier struct {
+	eng  *uapki.Engine
+	http *http.Client
+	url  string
+	log  *slog.Logger
+
+	mu     sync.RWMutex
+	loaded *uapki.TrustList
+}
+
+var _ domain.SignatureVerifier = (*Verifier)(nil)
+
+// New starts the engine. The trusted list is loaded by Refresh; until it is, a chain is never trusted and checks end
+// "try again later".
+func New(ctx context.Context, opt Options) (*Verifier, error) {
+	if opt.HTTP == nil {
+		opt.HTTP = uapki.NewHTTPClient(uapki.HTTPOptions{Timeout: 30 * time.Second})
+	}
+	if opt.TrustListURL == "" {
+		opt.TrustListURL = DefaultTrustListURL
+	}
+	if opt.Log == nil {
+		opt.Log = slog.Default()
+	}
+	signers := opt.TrustListSigners
+	if signers == nil && len(trustListSigner) > 0 {
+		signers = [][]byte{trustListSigner}
+	}
+	b64 := make([]string, 0, len(signers))
+	for _, c := range signers {
+		b64 = append(b64, base64.StdEncoding.EncodeToString(c))
+	}
+	init := map[string]any{
+		"trustListCache": map[string]any{"trustListSignerCerts": b64},
+		// The signer's own certificate and its status are kept a while, so one signature's check does not ask the
+		// provider again and again.
+		"ocsp": map[string]any{"cacheTime": 30},
+	}
+	eng, err := uapki.New(ctx, uapki.Options{Offline: opt.Offline, HTTP: opt.HTTP, Init: init})
+	if err != nil {
+		return nil, fmt.Errorf("kep: start the engine: %w", err)
+	}
+	return &Verifier{eng: eng, http: opt.HTTP, url: opt.TrustListURL, log: opt.Log}, nil
+}
+
+// Close stops the engine.
+func (v *Verifier) Close(ctx context.Context) error { return v.eng.Close(ctx) }
+
+// AddCerts adds certificates (intermediate CAs; tests add a whole chain).
+func (v *Verifier) AddCerts(ctx context.Context, certs ...[]byte) error {
+	return v.eng.AddCerts(ctx, certs...)
+}
+
+// TrustList is the trusted list in use, nil before the first one loads.
+func (v *Verifier) TrustList() *uapki.TrustList {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.loaded
+}
+
+// Refresh downloads the trusted list and applies it (UAPKI checks it is signed by the list's signer and is not older
+// than the one in use).
+func (v *Verifier) Refresh(ctx context.Context) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.url, nil)
+	if err != nil {
+		return err
+	}
+	res, err := v.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("kep: trusted list: %w", err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("kep: trusted list: HTTP %d", res.StatusCode)
+	}
+	xml, err := io.ReadAll(io.LimitReader(res.Body, maxTrustList+1))
+	if err != nil {
+		return fmt.Errorf("kep: trusted list: %w", err)
+	}
+	if len(xml) > maxTrustList {
+		return errors.New("kep: trusted list: too large")
+	}
+	return v.AddTrustList(ctx, xml)
+}
+
+// AddTrustList applies a trusted list's XML.
+func (v *Verifier) AddTrustList(ctx context.Context, xml []byte) error {
+	tl, err := v.eng.AddTrustList(ctx, xml)
+	if err != nil {
+		return fmt.Errorf("kep: trusted list: %w", err)
+	}
+	v.mu.Lock()
+	v.loaded = tl
+	v.mu.Unlock()
+	v.log.Info("kep: trusted list loaded", "list", tl.ListID, "sequence", tl.SequenceNumber, "issued", tl.ListIssueDateTime,
+		"nextUpdate", tl.NextUpdate, "providers", tl.CountProviders, "trustedCerts", tl.CountTrustedCerts)
+	return nil
+}
+
+// ---- checking a signature ----
+
+type reportData struct {
+	Type  string `json:"type"`
+	Value string `json:"value"`
+}
+
+type validationStatus struct {
+	MainIndication string   `json:"mainIndication"`
+	SubIndications []string `json:"subIndications"`
+	Associated     []struct {
+		Additional struct {
+			ReportData []reportData `json:"reportData"`
+		} `json:"additionalValidationReportData"`
+	} `json:"associatedValidationReportData"`
+}
+
+type etsiReport struct {
+	Reports []struct {
+		Format string           `json:"signatureFormat"`
+		Status validationStatus `json:"signatureValidationStatus"`
+		Signer struct {
+			CertID string `json:"signerCertificate"`
+		} `json:"signerInformation"`
+		SigningTime string   `json:"signingTime"`
+		TimeStamps  []string `json:"timeStamps"`
+	} `json:"signatureValidationReports"`
+	Objects []struct {
+		ID      string `json:"id"`
+		Type    string `json:"objectType"`
+		GenTime string `json:"genTime"`
+		TSType  string `json:"timeStampType"`
+	} `json:"signatureValidationObjects"`
+}
+
+// uapkiTime reads UAPKI's "2006-01-02 15:04:05" (UTC).
+func uapkiTime(s string) *time.Time {
+	t, err := time.ParseInLocation(time.DateTime, s, time.UTC)
+	if err != nil {
+		return nil
+	}
+	return &t
+}
+
+// VerifySignature checks a CAdES signature of document: FULL-ETSI validation (ETSI EN 319 102-1) with revocation and
+// the trusted list. It does not decide whose the signature is: the caller matches the tax number.
+func (v *Verifier) VerifySignature(ctx context.Context, signature, document []byte) (domain.SignatureCheck, error) {
+	res, err := v.eng.Verify(ctx, uapki.VerifyRequest{Signature: signature, Content: document, Validation: uapki.FullETSI})
+	if err != nil {
+		return domain.SignatureCheck{}, fmt.Errorf("kep: %w", err)
+	}
+	var rep etsiReport
+	if err := json.Unmarshal(res.Raw, &rep); err != nil {
+		return domain.SignatureCheck{}, fmt.Errorf("kep: report: %w", err)
+	}
+	out := domain.SignatureCheck{Report: withoutContent(res.Raw)}
+	switch {
+	case len(rep.Reports) == 0:
+		return domain.SignatureCheck{}, errors.New("kep: no signature in the file")
+	case len(rep.Reports) > 1:
+		out.Outcome, out.Reason = domain.CheckFailed, domain.SigReasonSeveral
+		return out, nil
+	}
+	r := rep.Reports[0]
+	out.Format = r.Format
+	out.SigningTime = uapkiTime(r.SigningTime)
+	for _, o := range rep.Objects {
+		if o.Type == "timestamp" && o.TSType == "CONTENT" && slices.Contains(r.TimeStamps, o.ID) {
+			if t := uapkiTime(o.GenTime); t != nil {
+				out.SigningTime = t // a time-stamp proves the time; the claimed signing time does not
+			}
+		}
+	}
+	if r.Signer.CertID != "" {
+		if c, err := v.eng.Cert(ctx, r.Signer.CertID, nil); err == nil {
+			fillCert(&out, c)
+		}
+	}
+	// A signature with the document inside must hold exactly this document.
+	if res.Content != nil && !bytes.Equal(res.Content, document) {
+		out.Outcome, out.Reason = domain.CheckFailed, domain.SigReasonOtherDocument
+		return out, nil
+	}
+	out.Detail = strings.Join(append([]string{r.Status.MainIndication}, r.Status.SubIndications...), " ")
+	out.Outcome, out.Reason = v.outcome(r.Status)
+	return out, nil
+}
+
+// outcome reads ETSI EN 319 102-1's indication: TOTAL-PASSED passes, a revocation or time-stamp server that did not
+// answer is tried again, anything else fails with the closest reason.
+func (v *Verifier) outcome(st validationStatus) (string, string) {
+	sub := func(s ...string) bool {
+		return slices.ContainsFunc(st.SubIndications, func(x string) bool { return slices.Contains(s, x) })
+	}
+	switch st.MainIndication {
+	case "TOTAL-PASSED":
+		return domain.CheckPassed, ""
+	case "TOTAL-FAILED":
+		switch {
+		case sub("HASH_FAILURE"):
+			return domain.CheckFailed, domain.SigReasonOtherDocument
+		case sub("SIG_CRYPTO_FAILURE", "FORMAT_FAILURE", "SIG_CONSTRAINTS_FAILURE"):
+			return domain.CheckFailed, domain.SigReasonInvalid
+		case sub("REVOKED"):
+			return domain.CheckFailed, domain.SigReasonRevoked
+		}
+		return domain.CheckFailed, domain.SigReasonFailed
+	}
+	switch {
+	case sub("NO_CERTIFICATE_CHAIN_FOUND", "NO_CERTIFICATE_CHAIN_FOUND_NO_POE"):
+		if v.TrustList() == nil {
+			return domain.CheckRetry, "" // nothing is trusted until the list loads
+		}
+		return domain.CheckFailed, domain.SigReasonUntrusted
+	case sub("REVOKED_NO_POE", "REVOKED_CA_NO_POE"):
+		return domain.CheckFailed, domain.SigReasonRevoked
+	case sub("OUT_OF_BOUNDS_NO_POE", "OUT_OF_BOUNDS_NOT_REVOKED", "EXPIRED", "NOT_YET_VALID"):
+		return domain.CheckFailed, domain.SigReasonExpired
+	case sub("SIGNED_DATA_NOT_FOUND"):
+		return domain.CheckFailed, domain.SigReasonOtherDocument
+	case sub("TRY_LATER"):
+		return domain.CheckRetry, ""
+	}
+	return domain.CheckFailed, domain.SigReasonFailed
+}
+
+func fillCert(out *domain.SignatureCheck, c *uapki.Cert) {
+	out.Qualified, out.QSCD, out.TaxID = c.Qualified, c.QSCD, c.TaxID()
+	out.CertName = c.Subject["CN"]
+	if n := strings.TrimSpace(c.Subject["SN"] + " " + c.Subject["GN"]); n != "" && out.CertName == "" {
+		out.CertName = n
+	}
+	var raw struct {
+		Serial string            `json:"serialNumber"`
+		Issuer map[string]string `json:"issuer"`
+	}
+	if json.Unmarshal(c.Raw, &raw) == nil {
+		out.CertSerial = raw.Serial
+		out.CertIssuer = raw.Issuer["CN"]
+		if out.CertIssuer == "" {
+			out.CertIssuer = raw.Issuer["O"]
+		}
+	}
+}
+
+// withoutContent drops the signed document from a report: it is stored once, as the document's PDF.
+func withoutContent(raw json.RawMessage) json.RawMessage {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil {
+		return raw
+	}
+	delete(m, "content")
+	out, err := json.Marshal(m)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
+// Lazy is a Verifier started on its first check: the engine takes memory and the trusted list a download, so a
+// community that never turns the module on pays for neither. Until the engine starts (or if it cannot), checks end
+// "try again later".
+type Lazy struct {
+	opt Options
+	// ctx bounds the trusted list's refresher once the engine starts.
+	ctx context.Context
+
+	mu sync.Mutex
+	v  *Verifier
+}
+
+var _ domain.SignatureVerifier = (*Lazy)(nil)
+
+// NewLazy returns a Verifier that starts on its first use; ctx bounds the refresher it then runs.
+func NewLazy(ctx context.Context, opt Options) *Lazy {
+	if opt.Log == nil {
+		opt.Log = slog.Default()
+	}
+	return &Lazy{opt: opt, ctx: ctx}
+}
+
+func (l *Lazy) get(ctx context.Context) (*Verifier, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.v != nil {
+		return l.v, nil
+	}
+	v, err := New(ctx, l.opt)
+	if err != nil {
+		return nil, err
+	}
+	if err := v.Refresh(ctx); err != nil {
+		l.opt.Log.Warn("kep: trusted list not loaded", "err", err)
+	}
+	l.v = v
+	go v.keepFresh(l.ctx)
+	return v, nil
+}
+
+// VerifySignature starts the engine if needed and checks the signature.
+func (l *Lazy) VerifySignature(ctx context.Context, signature, document []byte) (domain.SignatureCheck, error) {
+	v, err := l.get(ctx)
+	if err != nil {
+		l.opt.Log.Error("kep: the signature engine did not start", "err", err)
+		return domain.SignatureCheck{Outcome: domain.CheckRetry, Detail: "engine"}, nil
+	}
+	return v.VerifySignature(ctx, signature, document)
+}
+
+// keepFresh refreshes the trusted list twice a day, every 15 minutes while none is loaded or a refresh fails.
+func (v *Verifier) keepFresh(ctx context.Context) {
+	for {
+		wait := 12 * time.Hour
+		if v.TrustList() == nil {
+			wait = 15 * time.Minute
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		if err := v.Refresh(ctx); err != nil {
+			v.log.Warn("kep: trusted list not refreshed", "err", err)
+		}
+	}
+}

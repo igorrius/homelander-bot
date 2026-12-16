@@ -105,6 +105,8 @@ github.com/igorrius/promtop v0.6.0 h1:nI4epQh/oTdb5/fXJxna1ZKHpCrVT58utC0ke8LuZ8
 github.com/igorrius/promtop v0.6.0/go.mod h1:Q5WL6llHDfgLyNwHMuM7U2hLt1nGSfx52Wc8z78ZOYU=
 github.com/igorrius/qjs v0.1.2 h1:YP9gWQAg2Xq+lYp4IqYQoZyqzg0rRo62Nir/CNpej8o=
 github.com/igorrius/qjs v0.1.2/go.mod h1:yf3xC3dZrBpFzWN3+6ZIQWKmqYoFZrgkmHsfyqp64zY=
+github.com/igorrius/uapki-go v0.1.0 h1:+tx8RYj/ZuIhD4LpqsEVEoVce9LZWvfjxbdYlzt6br8=
+github.com/igorrius/uapki-go v0.1.0/go.mod h1:OyB/zsU+miCPykp2naX0L5s8fIscETxSD129X24wJUM=
 github.com/klauspost/compress v1.20.5 h1:rJj5VjH4xQxbnLphg6eqUcDxRFCw1jpMdDY9qXlrwSs=
 github.com/klauspost/compress v1.20.5/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/klauspost/cpuid/v2 v2.0.1/go.mod h1:FInQzS24/EEf25PyTYn52gqo7WaD8xa0213Md/qVLRg=

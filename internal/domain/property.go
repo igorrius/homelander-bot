@@ -208,7 +208,12 @@ type Document struct {
 func (d Document) Deleted() bool { return d.DeletedAt != nil }
 
 // Ext is the file extension of the document's type.
-func (d Document) Ext() string { return documentExt[d.ContentType] }
+func (d Document) Ext() string {
+	if d.ContentType == ContentTypeSignature {
+		return "p7s"
+	}
+	return documentExt[d.ContentType]
+}
 
 // documentExt maps the allowed content types to file extensions.
 var documentExt = map[string]string{"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}

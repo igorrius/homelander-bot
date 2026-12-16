@@ -593,6 +593,31 @@
         "gone": "Request no. {{.Number}} ({{.Title}}) is no longer new",
         "notYours": "This request is not for your team"
       }
+    },
+    "signatures": {
+      "asked": "✍️ Please sign the document «{{.Title}}» with your qualified electronic signature (КЕП): open it, sign the PDF in Diia or with any КЕП and upload the signature file.",
+      "valid": "✅ Your signature of «{{.Title}}» is valid.",
+      "checked": "🔎 Your signature of «{{.Title}}» is valid. Since it is your first one here, an administrator will confirm the certificate is yours.",
+      "rejected": "⚠️ Your signature of «{{.Title}}» was not accepted: {{.Reason}}. You can sign the document again.",
+      "confirm": "🔎 {{.Name}} signed «{{.Title}}» for the first time: confirm the certificate is theirs.",
+      "completed": "🖋 Everyone signed «{{.Title}}».",
+      "open": "Open the document",
+      "reason": {
+        "unreadable": "the file is not a signature we can read",
+        "other_document": "it signs a different file, not this document",
+        "several_signers": "the file holds more than one signature",
+        "invalid": "the signature is broken",
+        "untrusted": "the certificate is not from a qualified provider on the trusted list",
+        "revoked": "the certificate was revoked",
+        "expired": "the certificate was not valid at the time of signing",
+        "failed": "the check failed",
+        "not_qualified": "it is not a qualified electronic signature",
+        "no_tax_id": "the certificate has no personal tax number",
+        "other_person": "the certificate belongs to another person",
+        "not_confirmed": "an administrator did not confirm the certificate is yours",
+        "could_not_check": "it could not be checked for a day (the certificate servers did not answer)",
+        "document_closed": "the document was withdrawn"
+      }
     }
   },
   "feed": {
@@ -727,6 +752,10 @@
       "vehicles": {
         "title": "Your cars",
         "about": "so that admins and neighbours can reach you through the bot when your car blocks a way out or something happened to it"
+      },
+      "signing": {
+        "title": "Qualified signatures",
+        "about": "so that documents you sign with a qualified electronic signature are checked: the signature must be yours"
       }
     },
     "data": {
@@ -755,7 +784,10 @@
       "chatActivity": "when you wrote in the community's chats",
       "evidence": "messages a restriction was applied for",
       "plate": "Registration plate",
-      "carName": "Car name"
+      "carName": "Car name",
+      "certificateName": "the name in your signature certificate",
+      "taxNumberHash": "a keyed hash of the tax number in your certificate (the number itself is not kept)",
+      "signatureFile": "the signature files you upload"
     },
     "bot": {
       "agree": "✅ I agree",

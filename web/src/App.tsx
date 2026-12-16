@@ -67,6 +67,10 @@ const MyRequestPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyReque
 const RequestsAdminPage = lazy(() => loadFresh(() => import('./pages/admin/RequestsAdminPage')).then((m) => ({ default: m.RequestsAdminPage })))
 const ProcessEditorPage = lazy(() => loadFresh(() => import('./pages/admin/ProcessEditorPage')).then((m) => ({ default: m.ProcessEditorPage })))
 const RequestPage = lazy(() => loadFresh(() => import('./pages/admin/RequestPage')).then((m) => ({ default: m.RequestPage })))
+const SignaturesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/SignaturesAdminPage')).then((m) => ({ default: m.SignaturesAdminPage })))
+const SignaturePage = lazy(() => loadFresh(() => import('./pages/admin/SignaturePage')).then((m) => ({ default: m.SignaturePage })))
+const MySignaturesPage = lazy(() => loadFresh(() => import('./pages/cabinet/MySignaturesPage')).then((m) => ({ default: m.MySignaturesPage })))
+const MySignaturePage = lazy(() => loadFresh(() => import('./pages/cabinet/MySignaturesPage')).then((m) => ({ default: m.MySignaturePage })))
 const VehiclesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/VehiclesAdminPage')).then((m) => ({ default: m.VehiclesAdminPage })))
 const OverviewPage = lazy(() => loadFresh(() => import('./pages/admin/OverviewPage')).then((m) => ({ default: m.OverviewPage })))
 const SiteSection = lazy(() => loadFresh(() => import('./pages/admin/SiteSection')).then((m) => ({ default: m.SiteSection })))
@@ -138,6 +142,8 @@ export default function App() {
           <Route path="requests" element={<MyRequestsPage />} />
           <Route path="requests/new" element={<MyRequestNewPage />} />
           <Route path="requests/:id" element={<MyRequestPage />} />
+          <Route path="signatures" element={<MySignaturesPage />} />
+          <Route path="signatures/:id" element={<MySignaturePage />} />
           <Route path="m/:module/:page" element={<ModulePageScreen surface="cabinet" />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
@@ -200,6 +206,8 @@ export default function App() {
           <Route path="requests" element={<RequestsAdminPage />} />
           <Route path="requests/:id" element={<RequestPage />} />
           <Route path="requests/processes/:key" element={<ProcessEditorPage />} />
+          <Route path="signatures" element={<SignaturesAdminPage />} />
+          <Route path="signatures/:id" element={<SignaturePage />} />
           <Route path="modules/projects/settings" element={<ProjectsSettings />} />
           <Route path="modules/projects/:id" element={<ProjectAdminPage />} />
           <Route path="modules/penalties/new" element={<PenaltyIssuePage />} />
