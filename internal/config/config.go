@@ -66,9 +66,9 @@ type Config struct {
 	// KEPTrustListURL is where the signatures module fetches the trusted list of qualified providers ("" = the
 	// Central Certification Authority's).
 	KEPTrustListURL string
-	SessionIdleTTL        time.Duration
-	SessionMaxTTL         time.Duration
-	LogLevel              slog.Level
+	SessionIdleTTL  time.Duration
+	SessionMaxTTL   time.Duration
+	LogLevel        slog.Level
 	// MCPRedirectURIs are the redirect URIs MCP agents may register (exact,
 	// or http://localhost:* / http://127.0.0.1:* for any loopback port).
 	MCPRedirectURIs []string
