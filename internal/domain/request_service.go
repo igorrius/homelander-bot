@@ -116,11 +116,16 @@ func (s *RequestService) SaveCategory(ctx context.Context, c RequestCategory, a 
 	if !slices.Contains(RequestCategoryIcons, c.Icon) {
 		v.add("icon", "invalid")
 	}
-	if c.Process == "" {
+	if c.Process == "" { // not given: a change keeps the category's own, a new one starts on Basic
 		c.Process = BasicProcess.ID
+		if c.ID != 0 {
+			if old, err := s.R.Requests.Category(ctx, c.ID); err == nil {
+				c.Process = old.Process
+			}
+		}
 	}
-	if _, ok := processByKey(c.Process); !ok {
-		v.add("process", "invalid")
+	if _, err := s.process(ctx, c.Process, 0); err != nil {
+		v.add("process", "invalid") // unknown, or never published
 	}
 	if c.Distribution == "" { // not given: a change keeps the category's own, a new one starts with the dispatcher
 		c.Distribution = RequestDistDispatcher
@@ -453,12 +458,12 @@ func (s *RequestService) File(ctx context.Context, u User, in NewRequest, a Acto
 		if ug, err := s.R.Requests.Urgency(ctx, urgency); err != nil || ug.Archived {
 			return &ValidationError{Fields: map[string]string{"urgencyId": "invalid"}}
 		}
-		proc, ok := processByKey(cat.Process)
-		if !ok {
-			return errors.New("requests: unknown process " + cat.Process)
+		proc, err := s.process(ctx, cat.Process, 0)
+		if err != nil {
+			return errors.New("requests: process " + cat.Process + ": " + err.Error())
 		}
 		r = Request{Title: in.Title, CategoryID: cat.ID, UrgencyID: urgency, Scope: in.Scope, PlaceText: in.PlaceText,
-			AuthorUserID: &u.ID, Source: in.Source, Process: proc.ID, State: proc.Start(), Assignees: []int64{},
+			AuthorUserID: &u.ID, Source: in.Source, Process: proc.ID, ProcessVersion: proc.Version, State: proc.Start(), Assignees: []int64{},
 			CallerName: in.CallerName, CallerPhone: in.CallerPhone, CreatedAt: s.Now(), UpdatedAt: s.Now()}
 		if err := s.place(ctx, v, staff, in, &r); err != nil {
 			return err
@@ -605,12 +610,14 @@ type RequestView struct {
 	// OnBehalfPhone is the phone of the person filed for, for the team (masked without people.contacts).
 	OnBehalfPhone string
 	// Team: the viewer sees the closed part, the caller and the assignees.
-	Team       bool
-	Own        bool
-	Following  bool
-	Followers  int
-	Entries    []RequestEntry
-	Edges      []RequestEdgeView
+	Team      bool
+	Own       bool
+	Following bool
+	Followers int
+	Entries   []RequestEntry
+	Edges     []RequestEdgeView
+	// Approvals are the votes the request waits on (the team only).
+	Approvals  []RequestApprovalView
 	CanMove    bool
 	CanAssign  bool
 	CanComment bool
@@ -656,7 +663,7 @@ func (s *RequestService) view(ctx context.Context, v requestViewer, r Request) (
 	if out.Place, err = s.placeOf(ctx, r); err != nil {
 		return out, err
 	}
-	proc, _ := processByKey(r.Process)
+	proc := s.procOf(ctx, r)
 	out.Process = proc
 	entries, err := s.R.Requests.Entries(ctx, r.ID)
 	if err != nil {
@@ -715,13 +722,17 @@ func (s *RequestService) view(ctx context.Context, v requestViewer, r Request) (
 		}
 	}
 	out.Edges = []RequestEdgeView{}
+	out.Approvals = []RequestApprovalView{}
+	if out.Team {
+		out.Approvals = s.approvalsView(v, proc, r, entries)
+	}
 	for _, e := range proc.Leaving(r.State) {
-		if v.mayTake(e, r) {
+		if e.Approvals == nil && e.Holds(r) && v.mayTake(e, r) {
 			out.Edges = append(out.Edges, RequestEdgeView{ID: e.ID, To: e.To, Label: e.Label, Require: e.Require})
 		}
 	}
 	out.CanMove, out.CanAssign = v.dispatch && r.DuplicateOf == nil, v.dispatch && !proc.Final(r.State)
-	out.CanTake = r.DuplicateOf == nil && s.mayTakeOn(v.user, out.Category, r)
+	out.CanTake = r.DuplicateOf == nil && s.mayTakeOn(ctx, v.user, out.Category, r)
 	out.CanMerge = v.dispatch && r.DuplicateOf == nil && !proc.Final(r.State)
 	out.CanUnmerge = v.dispatch && r.DuplicateOf != nil
 	if r.DuplicateOf != nil {
@@ -968,9 +979,12 @@ func (s *RequestService) WaitingCount(ctx context.Context, u User) (int, error) 
 	}
 	open := true
 	q := RequestQuery{Open: &open, Limit: 1}
+	var err error
 	switch {
 	case u.Can(PermRequestsDispatch):
-		q.State = BasicProcess.Start()
+		if q.States, err = s.startStates(ctx); err != nil {
+			return 0, err
+		}
 	case u.Can(PermRequestsWork):
 		q.AssigneeID = u.ID
 	default:

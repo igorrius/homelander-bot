@@ -32,6 +32,7 @@ const (
 	PermRequestsFileFor  Permission = "requests.file_for"
 	PermRequestsDispatch Permission = "requests.dispatch"
 	PermRequestsWork     Permission = "requests.work"
+	PermRequestsApprove  Permission = "requests.approve"
 	PermRequestsManage   Permission = "requests.manage"
 
 	PermRolesManage         Permission = "roles.manage"
@@ -90,6 +91,7 @@ var PermissionCatalog = []PermissionDef{
 	{Key: PermRequestsFileFor, Group: "work"},
 	{Key: PermRequestsDispatch, Group: "work", Implies: []Permission{PermRequestsWork, PermRequestsFileFor}},
 	{Key: PermRequestsWork, Group: "work"},
+	{Key: PermRequestsApprove, Group: "work", Implies: []Permission{PermRequestsWork}},
 	{Key: PermRequestsManage, Group: "work", Risk: true},
 
 	{Key: PermRolesManage, Group: "system", Risk: true},

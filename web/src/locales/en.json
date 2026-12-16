@@ -3118,6 +3118,10 @@
           "name": "Work on requests",
           "description": "See and work the requests assigned to you or to your category team."
         },
+        "approve": {
+          "name": "Approve request steps",
+          "description": "Vote where a requests process asks for approval by holders of this permission (e.g. costs). Sees their team's requests."
+        },
         "manage": {
           "name": "Set up requests",
           "description": "Request categories, urgencies, teams and processes."
@@ -3674,7 +3678,12 @@
         "category_saved": "Saved a request category",
         "urgency_saved": "Saved a request urgency",
         "merged": "Request marked as a duplicate",
-        "unmerged": "Duplicate split from its main request"
+        "unmerged": "Duplicate split from its main request",
+        "voted": "Vote on a request's step",
+        "process_draft_saved": "Requests process draft saved",
+        "process_published": "Requests process version published",
+        "process_deleted": "Requests process deleted",
+        "process_draft_discarded": "Requests process draft discarded"
       }
     }
   },

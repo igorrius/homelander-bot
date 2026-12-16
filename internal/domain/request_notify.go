@@ -167,7 +167,7 @@ func (s *RequestService) notifyTeam(ctx context.Context, r Request, key, text st
 // state the request is now in (with the public texts that came with it, such as the outcome). The people of its
 // duplicates hear it too, on their own request.
 func (s *RequestService) notifyResident(ctx context.Context, r Request, kind, text string, by int64) {
-	proc, _ := processByKey(r.Process)
+	proc := s.procOf(ctx, r)
 	node, _ := proc.Node(r.State)
 	seen := map[int64]bool{}
 	tell := func(about Request, ids []int64) {

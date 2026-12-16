@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -83,11 +84,189 @@ func (s *RequestService) Comment(ctx context.Context, u User, id int64, text str
 	return e, nil
 }
 
-// TransitionInput is what an edge's fields got: the assignees, texts and files by field key.
+// TransitionInput is what an edge's fields got: the assignees, texts and files by field key, the values of number,
+// select, checkbox and date fields, and the urgency.
 type TransitionInput struct {
 	Assignees []int64
 	Texts     map[string]string
 	Files     map[string][]int64
+	Values    map[string]string
+	UrgencyID int64
+}
+
+// MaxRequestFieldValue is how long a kept field value may be.
+const MaxRequestFieldValue = 200
+
+// checkFields checks what an edge asks for and returns the clean values of its value fields.
+func (s *RequestService) checkFields(ctx context.Context, edge ProcessEdge, in TransitionInput) (map[string]string, error) {
+	val := validation{}
+	values := map[string]string{}
+	for _, f := range edge.Require {
+		switch f.Type {
+		case PFieldAssignee:
+			if f.Required && len(in.Assignees) == 0 {
+				val.add(f.Key, "required")
+			}
+		case PFieldText, PFieldTextarea:
+			t, err := checkEntryText(in.Texts[f.Key])
+			switch {
+			case err != nil:
+				val.add(f.Key, "too_long")
+			case f.Required && t == "":
+				val.add(f.Key, "required")
+			case f.Type == PFieldText && strings.ContainsAny(t, "\n\r"):
+				val.add(f.Key, "invalid")
+			}
+		case PFieldFiles:
+			if f.Required && len(in.Files[f.Key]) == 0 {
+				val.add(f.Key, "required")
+			}
+			if len(in.Files[f.Key]) > MaxRequestFilesPerAdd {
+				val.add(f.Key, "too_many")
+			}
+		case PFieldUrgency:
+			if in.UrgencyID == 0 {
+				if f.Required {
+					val.add(f.Key, "required")
+				}
+				continue
+			}
+			if u, err := s.R.Requests.Urgency(ctx, in.UrgencyID); err != nil || u.Archived {
+				val.add(f.Key, "invalid")
+			}
+		default: // the value fields
+			v := strings.TrimSpace(in.Values[f.Key])
+			if v == "" || (f.Type == PFieldCheckbox && v == "false") {
+				if f.Required {
+					val.add(f.Key, "required")
+				} else if f.Type == PFieldCheckbox {
+					values[f.Key] = "false"
+				}
+				continue
+			}
+			ok := utf8.RuneCountInString(v) <= MaxRequestFieldValue
+			switch f.Type {
+			case PFieldNumber:
+				_, err := strconv.ParseFloat(v, 64)
+				ok = ok && err == nil
+			case PFieldSelect:
+				ok = ok && slices.ContainsFunc(f.Options, func(o ProcessOption) bool { return o.Value == v })
+			case PFieldCheckbox:
+				ok = v == "true"
+			case PFieldDate:
+				_, err := time.Parse(time.DateOnly, v)
+				ok = err == nil
+			}
+			if !ok {
+				val.add(f.Key, "invalid")
+				continue
+			}
+			values[f.Key] = v
+		}
+	}
+	return values, val.err()
+}
+
+// fieldText is how a kept value reads in the timeline: a select's option label, "yes"/"no" left to the reader.
+func fieldText(f ProcessField, v string) map[string]any {
+	d := map[string]any{"field": f.Key, "type": f.Type, "value": v}
+	if len(f.Label) > 0 {
+		d["label"] = f.Label
+	}
+	if f.Type == PFieldSelect {
+		for _, o := range f.Options {
+			if o.Value == v {
+				d["option"] = o.Label
+			}
+		}
+	}
+	return d
+}
+
+// moveAlong moves r along edge as u: the transition entry, then what the edge's fields got, then the request itself.
+// It returns the public texts the resident is told. Its caller checked the edge, the person and the fields.
+func (s *RequestService) moveAlong(ctx context.Context, u User, r *Request, proc Process, edge ProcessEdge, in TransitionInput,
+	values map[string]string, extra map[string]any, a Actor) ([]string, error) {
+	from := r.State
+	data := map[string]any{"from": from, "to": edge.To, "edge": edge.ID}
+	for k, v := range extra {
+		data[k] = v
+	}
+	if _, err := s.addEntry(ctx, u, *r, RequestEntry{Kind: EntryTransition, Public: true, Data: data}, nil); err != nil {
+		return nil, err
+	}
+	var publics []string
+	for _, f := range edge.Require {
+		switch f.Type {
+		case PFieldAssignee:
+			if len(in.Assignees) > 0 {
+				if err := s.assign(ctx, u, r, in.Assignees, a); err != nil {
+					return nil, err
+				}
+			}
+		case PFieldUrgency:
+			if in.UrgencyID != 0 && in.UrgencyID != r.UrgencyID {
+				r.UrgencyID = in.UrgencyID
+				if _, err := s.addEntry(ctx, u, *r, RequestEntry{Kind: EntryField, Public: f.Public,
+					Data: map[string]any{"field": f.Key, "type": f.Type, "value": strconv.FormatInt(in.UrgencyID, 10),
+						"label": f.Label, "edge": edge.ID}}, nil); err != nil {
+					return nil, err
+				}
+			}
+		case PFieldText, PFieldTextarea, PFieldFiles:
+			text := ""
+			var files []int64
+			if f.Type == PFieldFiles {
+				files = in.Files[f.Key]
+			} else {
+				text, _ = checkEntryText(in.Texts[f.Key])
+			}
+			if text == "" && len(files) == 0 {
+				continue
+			}
+			if _, err := s.addEntry(ctx, u, *r, RequestEntry{Kind: EntryComment, Public: f.Public, Text: text,
+				Data: map[string]any{"field": f.Key, "edge": edge.ID}}, files); err != nil {
+				return nil, err
+			}
+			if f.Public && text != "" {
+				publics = append(publics, text)
+			}
+		default:
+			v, ok := values[f.Key]
+			if !ok {
+				continue
+			}
+			if r.Fields == nil {
+				r.Fields = map[string]string{}
+			}
+			r.Fields[f.Key] = v
+			d := fieldText(f, v)
+			d["edge"] = edge.ID
+			if _, err := s.addEntry(ctx, u, *r, RequestEntry{Kind: EntryField, Public: f.Public, Data: d}, nil); err != nil {
+				return nil, err
+			}
+		}
+	}
+	r.State, r.UpdatedAt = edge.To, s.Now()
+	if proc.Final(edge.To) {
+		now := s.Now()
+		r.ClosedAt = &now
+	}
+	if err := s.R.Requests.Update(ctx, *r); err != nil {
+		return nil, err
+	}
+	details := map[string]any{"edge": edge.ID, "from": from, "to": edge.To}
+	for k, v := range extra {
+		details[k] = v
+	}
+	if err := s.audit(ctx, a, ActRequestTransitioned, r.ID, details); err != nil {
+		return nil, err
+	}
+	s.event(ctx, RequestTransitionedTopic, *r, map[string]any{"from_state": from, "edge": edge.ID})
+	if proc.Final(edge.To) {
+		s.event(ctx, RequestClosedTopic, *r, nil)
+	}
+	return publics, nil
 }
 
 // Transition takes an edge of the request's process.
@@ -101,7 +280,6 @@ func (s *RequestService) Transition(ctx context.Context, u User, id int64, edgeI
 	}
 	var (
 		r       Request
-		from    string
 		publics []string
 	)
 	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -111,10 +289,7 @@ func (s *RequestService) Transition(ctx context.Context, u User, id int64, edgeI
 		if r.DuplicateOf != nil {
 			return ErrConflict // a duplicate moves with its main request
 		}
-		proc, ok := processByKey(r.Process)
-		if !ok {
-			return ErrConflict
-		}
+		proc := s.procOf(ctx, r)
 		var edge ProcessEdge
 		found := false
 		for _, e := range proc.Leaving(r.State) {
@@ -122,87 +297,18 @@ func (s *RequestService) Transition(ctx context.Context, u User, id int64, edgeI
 				edge, found = e, true
 			}
 		}
-		if !found {
-			return ErrConflict // the request moved on, or the edge doesn't leave its state
+		if !found || edge.Approvals != nil || !edge.Holds(r) {
+			return ErrConflict // the request moved on, the edge doesn't leave its state, or it is a vote
 		}
 		if !v.mayTake(edge, r) {
 			return ErrForbidden
 		}
-		val := validation{}
-		for _, f := range edge.Require {
-			switch f.Type {
-			case PFieldAssignee:
-				if f.Required && len(in.Assignees) == 0 {
-					val.add(f.Key, "required")
-				}
-			case PFieldText:
-				t, err := checkEntryText(in.Texts[f.Key])
-				if err != nil {
-					val.add(f.Key, "too_long")
-				} else if f.Required && t == "" {
-					val.add(f.Key, "required")
-				}
-			case PFieldFiles:
-				if f.Required && len(in.Files[f.Key]) == 0 {
-					val.add(f.Key, "required")
-				}
-				if len(in.Files[f.Key]) > MaxRequestFilesPerAdd {
-					val.add(f.Key, "too_many")
-				}
-			}
-		}
-		if err := val.err(); err != nil {
+		values, err := s.checkFields(ctx, edge, in)
+		if err != nil {
 			return err
 		}
-		from = r.State
-		if _, err := s.addEntry(ctx, u, r, RequestEntry{Kind: EntryTransition, Public: true,
-			Data: map[string]any{"from": from, "to": edge.To, "edge": edge.ID}}, nil); err != nil {
-			return err
-		}
-		for _, f := range edge.Require {
-			switch f.Type {
-			case PFieldAssignee:
-				if len(in.Assignees) > 0 {
-					if err := s.assign(ctx, u, &r, in.Assignees, a); err != nil {
-						return err
-					}
-				}
-			case PFieldText, PFieldFiles:
-				text := ""
-				var files []int64
-				if f.Type == PFieldText {
-					text, _ = checkEntryText(in.Texts[f.Key])
-				} else {
-					files = in.Files[f.Key]
-				}
-				if text == "" && len(files) == 0 {
-					continue
-				}
-				if _, err := s.addEntry(ctx, u, r, RequestEntry{Kind: EntryComment, Public: f.Public, Text: text,
-					Data: map[string]any{"field": f.Key, "edge": edge.ID}}, files); err != nil {
-					return err
-				}
-				if f.Public && text != "" {
-					publics = append(publics, text)
-				}
-			}
-		}
-		r.State, r.UpdatedAt = edge.To, s.Now()
-		if proc.Final(edge.To) {
-			now := s.Now()
-			r.ClosedAt = &now
-		}
-		if err := s.R.Requests.Update(ctx, r); err != nil {
-			return err
-		}
-		if err := s.audit(ctx, a, ActRequestTransitioned, r.ID, map[string]any{"edge": edge.ID, "from": from, "to": edge.To}); err != nil {
-			return err
-		}
-		s.event(ctx, RequestTransitionedTopic, r, map[string]any{"from_state": from, "edge": edge.ID})
-		if proc.Final(edge.To) {
-			s.event(ctx, RequestClosedTopic, r, nil)
-		}
-		return nil
+		publics, err = s.moveAlong(ctx, u, &r, proc, edge, in, values, nil, a)
+		return err
 	})
 	if err != nil {
 		return Request{}, err
@@ -242,9 +348,16 @@ func (s *RequestService) Move(ctx context.Context, u User, id int64, to, text st
 		if r.DuplicateOf != nil {
 			return ErrConflict // a duplicate moves with its main request
 		}
-		proc, _ := processByKey(r.Process)
+		proc := s.procOf(ctx, r)
 		if _, ok := proc.Node(to); !ok || to == r.State {
 			return &ValidationError{Fields: map[string]string{"to": "invalid"}}
+		}
+		if n, _ := proc.Node(r.State); !n.ManualSkip {
+			for _, e := range proc.Leaving(r.State) {
+				if e.Approvals != nil && e.To == to {
+					return &ValidationError{Fields: map[string]string{"to": "needs_approval"}} // a vote isn't skipped by hand
+				}
+			}
 		}
 		from = r.State
 		if _, err := s.addEntry(ctx, u, r, RequestEntry{Kind: EntryTransition, Public: public, Text: text,
@@ -565,12 +678,12 @@ func takeEdge(p Process) (ProcessEdge, bool) {
 
 // mayTakeOn says whether u may take r themselves now: its category lets the team take its requests, u is on that
 // team (holds its role), and r is still new with no one on it.
-func (s *RequestService) mayTakeOn(u User, cat RequestCategory, r Request) bool {
-	proc, ok := processByKey(r.Process)
-	if !ok || !cat.TeamTakes() || !s.mayWork(u, cat) || !onTeam(u, cat) || r.State != proc.Start() || len(r.Assignees) > 0 {
+func (s *RequestService) mayTakeOn(ctx context.Context, u User, cat RequestCategory, r Request) bool {
+	proc := s.procOf(ctx, r)
+	if !cat.TeamTakes() || !s.mayWork(u, cat) || !onTeam(u, cat) || r.State != proc.Start() || len(r.Assignees) > 0 {
 		return false
 	}
-	_, ok = takeEdge(proc)
+	_, ok := takeEdge(proc)
 	return ok
 }
 
@@ -600,10 +713,10 @@ func (s *RequestService) Take(ctx context.Context, u User, id int64, a Actor) (R
 		if !cat.TeamTakes() || !s.mayWork(u, cat) || !onTeam(u, cat) {
 			return ErrForbidden
 		}
-		if !s.mayTakeOn(u, cat, r) {
+		if !s.mayTakeOn(ctx, u, cat, r) {
 			return ErrConflict // taken by someone, or moved on
 		}
-		proc, _ := processByKey(r.Process)
+		proc := s.procOf(ctx, r)
 		edge, _ := takeEdge(proc)
 		from := r.State
 		if _, err := s.addEntry(ctx, u, r, RequestEntry{Kind: EntryTransition, Public: true,
@@ -628,5 +741,161 @@ func (s *RequestService) Take(ctx context.Context, u User, id int64, a Actor) (R
 		return Request{}, err
 	}
 	s.afterCommit(ctx, func(ctx context.Context) { s.notifyResident(ctx, r, "state", "", u.ID) })
+	return r, nil
+}
+
+// ---- approvals ----
+
+// round returns the votes cast on edge since the request last moved, and who moved it there (the requester).
+func round(entries []RequestEntry, edgeID string) (approved []int64, voted map[int64]bool, requester *int64, cameFrom string) {
+	voted = map[int64]bool{}
+	start := 0
+	for i, e := range entries {
+		if e.Kind == EntryTransition {
+			start, requester = i+1, e.AuthorUserID
+			cameFrom, _ = e.Data["from"].(string)
+		}
+	}
+	for _, e := range entries[start:] {
+		if e.Kind != EntryApproval || e.AuthorUserID == nil || e.Data["edge"] != edgeID {
+			continue
+		}
+		if !voted[*e.AuthorUserID] && e.Data["vote"] == "approve" {
+			approved = append(approved, *e.AuthorUserID)
+		}
+		voted[*e.AuthorUserID] = true
+	}
+	return approved, voted, requester, cameFrom
+}
+
+// mayApprove reports whether the person may vote on an edge: named by its approvers, and not the one who asked
+// unless the process allows it.
+func (v requestViewer) mayApprove(e ProcessEdge, r Request, requester *int64) bool {
+	if e.Approvals == nil {
+		return false
+	}
+	if !e.Approvals.AllowRequester && requester != nil && *requester == v.user.ID {
+		return false
+	}
+	return v.mayTake(ProcessEdge{Who: e.Approvals.Who}, r)
+}
+
+// RequestApprovalView is a vote the request waits on, as the team sees it.
+type RequestApprovalView struct {
+	Edge     ProcessEdge
+	Approved []int64
+	Need     int
+	CanVote  bool
+	Voted    bool
+}
+
+func (s *RequestService) approvalsView(v requestViewer, proc Process, r Request, entries []RequestEntry) []RequestApprovalView {
+	out := []RequestApprovalView{}
+	if r.DuplicateOf != nil || proc.Final(r.State) {
+		return out
+	}
+	for _, e := range proc.Leaving(r.State) {
+		if e.Approvals == nil || !e.Holds(r) {
+			continue
+		}
+		approved, voted, requester, _ := round(entries, e.ID)
+		if approved == nil {
+			approved = []int64{}
+		}
+		out = append(out, RequestApprovalView{Edge: e, Approved: approved, Need: e.Approvals.Count,
+			CanVote: v.mayApprove(e, r, requester) && !voted[v.user.ID], Voted: voted[v.user.ID]})
+	}
+	return out
+}
+
+// Vote approves or rejects a step that needs approvals (spec §6.2). When the last approval needed comes in, the request
+// takes the edge; one rejection sends it to the edge's reject_to, or back where it came from. Every vote is a team
+// entry with an optional comment.
+func (s *RequestService) Vote(ctx context.Context, u User, id int64, edgeID string, approve bool, text string, a Actor) (Request, error) {
+	if err := s.Modules.Require(ctx, RequestsCode); err != nil {
+		return Request{}, err
+	}
+	text, err := checkEntryText(text)
+	if err != nil {
+		return Request{}, err
+	}
+	if !approve && text == "" {
+		return Request{}, &ValidationError{Fields: map[string]string{"text": "required"}} // say why it goes back
+	}
+	v, err := s.viewer(ctx, u)
+	if err != nil {
+		return Request{}, err
+	}
+	var (
+		r     Request
+		moved bool
+	)
+	err = s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		if r, err = s.load(ctx, v, id); err != nil {
+			return err
+		}
+		if r.DuplicateOf != nil {
+			return ErrConflict
+		}
+		proc := s.procOf(ctx, r)
+		var edge ProcessEdge
+		found := false
+		for _, e := range proc.Leaving(r.State) {
+			if e.ID == edgeID && e.Approvals != nil && e.Holds(r) {
+				edge, found = e, true
+			}
+		}
+		if !found {
+			return ErrConflict
+		}
+		entries, err := s.R.Requests.Entries(ctx, r.ID)
+		if err != nil {
+			return err
+		}
+		approved, voted, requester, cameFrom := round(entries, edge.ID)
+		if !v.mayApprove(edge, r, requester) {
+			return ErrForbidden
+		}
+		if voted[u.ID] {
+			return ErrConflict // one vote a person a round
+		}
+		vote := "reject"
+		if approve {
+			vote = "approve"
+		}
+		if _, err := s.addEntry(ctx, u, r, RequestEntry{Kind: EntryApproval, Text: text,
+			Data: map[string]any{"edge": edge.ID, "vote": vote}}, nil); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, a, ActRequestVoted, r.ID, map[string]any{"edge": edge.ID, "vote": vote}); err != nil {
+			return err
+		}
+		switch {
+		case approve && len(approved)+1 >= edge.Approvals.Count:
+			_, err = s.moveAlong(ctx, u, &r, proc, edge, TransitionInput{}, nil, map[string]any{"approved": true}, a)
+			moved = err == nil
+			return err
+		case !approve:
+			back := edge.Approvals.RejectTo
+			if _, ok := proc.Node(back); !ok {
+				back = cameFrom
+			}
+			if _, ok := proc.Node(back); !ok || back == r.State {
+				back = proc.Start()
+			}
+			_, err = s.moveAlong(ctx, u, &r, proc, ProcessEdge{ID: edge.ID, From: r.State, To: back}, TransitionInput{}, nil,
+				map[string]any{"rejected": true}, a)
+			moved = err == nil
+			return err
+		}
+		r.UpdatedAt = s.Now()
+		return s.R.Requests.Update(ctx, r)
+	})
+	if err != nil {
+		return Request{}, err
+	}
+	if moved {
+		s.afterCommit(ctx, func(ctx context.Context) { s.notifyResident(ctx, r, "state", "", u.ID) })
+	}
 	return r, nil
 }

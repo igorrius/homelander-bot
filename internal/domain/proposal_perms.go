@@ -30,6 +30,8 @@ var proposalPerms = map[string]Permission{
 	ProposalRoleSave:   PermRolesManage,
 	ProposalRoleDelete: PermRolesManage,
 	ProposalRoleAssign: PermRolesAssign,
+
+	ProposalRequestsProcessPublish: PermRequestsManage,
 }
 
 // ProposalPermission returns the permission a proposal of kind needs; ok is false for a kind the catalog does not
