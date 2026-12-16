@@ -397,3 +397,33 @@ func TestClosedInstancesFreeTheirMemory(t *testing.T) {
 		t.Fatalf("50 closed instances left %d KiB", grown>>10)
 	}
 }
+
+// So must one stopped by its time limit (qjs v0.1.2).
+func TestStoppedInstancesFreeTheirMemory(t *testing.T) {
+	e := newEngine(t)
+	run := func(n int) int64 {
+		for range n {
+			i, err := e.Load(context.Background(), `export function on_event() { for (;;) {} }`, nil, nil, Limits{Timeout: 50 * time.Millisecond})
+			if errors.Is(err, ErrTimeout) {
+				continue // a busy machine: stopped while loading
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := i.Call(context.Background(), "on_event", nil); !errors.Is(err, ErrTimeout) {
+				t.Fatal(err)
+			}
+		}
+		runtime.GC()
+		runtime.GC()
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return int64(m.HeapAlloc)
+	}
+	before := run(3)
+	grown := run(40) - before
+	t.Logf("grown by %d KiB", grown>>10)
+	if grown > 2<<20 {
+		t.Fatalf("40 stopped instances left %d KiB", grown>>10)
+	}
+}
