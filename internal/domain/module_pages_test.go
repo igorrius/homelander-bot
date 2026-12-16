@@ -18,11 +18,17 @@ export function on_event(e) {
   if (e.type === "view:journal") {
     if (e.data.arg === "broken") throw new Error("journal offline");
     if (e.data.arg === "html") return {blocks: [{type: "html", text: "<b>x</b>"}]};
+    if (e.data.arg === "layout") return {title: "Question 12", badge: {text: "open", tone: "success"},
+      crumbs: [{label: "Board"}, {label: "Journal", page: "journal"}],
+      blocks: [{type: "section", title: "Votes", icon: "users", children: [
+        {type: "table", columns: [{key: "who", label: "Who"}, {key: "v", label: "Vote"}], select: {actions: [{label: "Remind", call: "remind"}]},
+         rows: [{id: "7", open: {page: "journal", arg: "7"}, cells: {who: "Anna", v: {text: "yes", badge: true, tone: "success"}}}]}]},
+        {type: "tabs", items: [{label: "Text", children: [{type: "text", text: "Minutes here"}]}, {label: "Files", count: 0, children: [{type: "empty", text: "No files"}]}]}]};
     const people = homelander.people.with_permission("vote");
     return {title: "Journal", blocks: [
       {type: "stats", items: [{label: "Members", value: people.length}]},
       {type: "table", columns: [{key: "q", label: "Question"}], rows: [{cells: {q: "Roof"}, buttons: [{label: "Close", call: "close", arg: "1", confirm: "Sure?"}]}]},
-      {type: "buttons", buttons: [{label: "New", form: "question", values: {title: "Draft"}}]},
+      {type: "buttons", buttons: [{label: "New", form: "question", values: {title: "Draft"}}, {label: "Layout", page: "journal", arg: "layout"}]},
       {type: "pager", next: "2"}
     ]};
   }

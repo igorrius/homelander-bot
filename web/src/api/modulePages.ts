@@ -196,3 +196,28 @@ export function useSubmitForm() {
 export function miniAppForm<T>(key: string, body: { initData: string; op: 'open' | 'submit'; values?: Record<string, unknown>; lang: string }) {
   return api<T>(`/miniapp/forms/${enc(key)}`, { method: 'POST', body: JSON.stringify(body) })
 }
+
+/** What the full-page Mini App asks within the module its key names (op open, call, form_open, form_submit). */
+export interface MiniAppPageBody {
+  initData: string
+  op: 'open' | 'call' | 'form_open' | 'form_submit'
+  page?: string
+  arg?: string
+  call?: string
+  form?: string
+  values?: Record<string, unknown>
+  lang: string
+}
+
+/** A page opened in the full-page Mini App. */
+export interface MiniAppPageOpen {
+  module: string
+  page: string
+  arg: string
+  content: PageContent
+}
+
+/** A bot page shown in full as a Telegram Mini App (/tg/page/<key>): the launch data proves who looks at it. */
+export function miniAppPage<T>(key: string, body: MiniAppPageBody) {
+  return api<T>(`/miniapp/pages/${enc(key)}`, { method: 'POST', body: JSON.stringify(body) })
+}

@@ -4,7 +4,7 @@ import {
 } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { IconChevronDown, IconChevronRight, IconCopy, IconDots, IconPhotoOff, IconPrinter, IconSearch } from '@tabler/icons-react'
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, createElement, useContext, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageBlock, PageButton, PageCrumb, PageItem, Tone } from '../../api/modulePages'
 import { MiniMarkdown } from './MiniMarkdown'
@@ -68,7 +68,7 @@ function useIcon(name?: string) {
 
 function NodeIcon({ name, size = 18, color }: { name?: string; size?: number; color?: string }) {
   const I = useIcon(name)
-  return I ? <I size={size} color={color} style={{ flexShrink: 0 }} /> : null
+  return I ? createElement(I, { size, color, style: { flexShrink: 0 } }) : null
 }
 
 const widths: Record<Size, number> = { xs: 70, sm: 110, md: 160, lg: 240, xl: 360 }
@@ -96,7 +96,7 @@ function Face({ p, size = 32 }: { p?: Picture; size?: number }) {
 }
 
 function CellView({ c }: { c: Cell | undefined }) {
-  const Icon = useIcon(typeof c === 'object' ? c.icon : undefined)
+  const icon = typeof c === 'object' ? c.icon : undefined
   if (c === undefined || c === '') return <Text c="dimmed" size="sm">—</Text>
   if (typeof c === 'string') return <>{c}</>
   if (c.badge) return <Tag b={c} />
@@ -105,7 +105,7 @@ function CellView({ c }: { c: Cell | undefined }) {
       {c.avatar && <Face p={c.avatar} size={28} />}
       <Stack gap={0}>
         <Group gap={6} wrap="nowrap">
-          {Icon && <Icon size={16} />}
+          <NodeIcon name={icon} size={16} />
           <Text inherit c={toneColor(c.tone)} fw={c.weight === 'bold' ? 600 : undefined}>{c.text}</Text>
         </Group>
         {c.sub && <Text size="xs" c="dimmed">{c.sub}</Text>}
@@ -121,7 +121,7 @@ function SmartTable({ n, a }: { n: PageNode; a: NodeActions }) {
   const phone = useMediaQuery('(max-width: 48em)')
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<string[]>([])
-  const all = n.columns ?? []
+  const all = useMemo(() => n.columns ?? [], [n.columns])
   const cols = phone ? all.filter((c) => c.hide !== 'phone') : all
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()

@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -72,6 +73,32 @@ func TestModulePagesBot(t *testing.T) {
 	}
 	if f := eventFields(t, e, "board", "view:journal"); f["arg"] != `"2"` || f["surface"] != `"bot"` {
 		t.Errorf("goto opened %v", f)
+	}
+
+	// Nested layout: crumbs over the title, a back key to the crumb's page, sections as headers, a table's row opens,
+	// every local tab in turn, and ticking rows (not in a chat) gives a key that opens the page in full.
+	lay, err := pages.OnButton(ctx, "telegram", "922", "1", find(r, "Layout").Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"<i>Board › Journal</i>", "<b>Question 12</b> ✅ <code>open</code>", "<b>Votes</b>",
+		"1. Anna · ✅ <code>yes</code>", "<b>Text</b>", "Minutes here", "<b>Files</b> (0)", "No files"} {
+		if !strings.Contains(lay.Text, want) {
+			t.Errorf("layout lacks %q:\n%s", want, lay.Text)
+		}
+	}
+	find(lay, "1 ›")
+	find(lay, "◀ Journal")
+	if b := find(lay, "Open in full"); !strings.HasPrefix(b.WebApp, "https://home.example/tg/page/") {
+		t.Errorf("full page key = %+v", b)
+	} else {
+		id, _ := strconv.ParseInt(strings.TrimPrefix(b.WebApp, "https://home.example/tg/page/"), 10, 64)
+		if _, k, err := bot.PageAppKey(ctx, "telegram", "922", id); err != nil || k.Module != "board" || k.Arg != "layout" {
+			t.Errorf("app key = %+v, %v", k, err)
+		}
+		if _, _, err := bot.PageAppKey(ctx, "telegram", "921", id); err == nil {
+			t.Error("another person opens the app key")
+		}
 	}
 
 	// A key belongs to the person it was shown to; someone else's press is a stale key.
