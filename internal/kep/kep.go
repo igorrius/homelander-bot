@@ -64,7 +64,7 @@ type Verifier struct {
 
 var _ domain.SignatureVerifier = (*Verifier)(nil)
 
-// New starts the engine. The trusted list is loaded by Refresh (Run keeps it fresh); until it is, every check ends
+// New starts the engine. The trusted list is loaded by Refresh; until it is, a chain is never trusted and checks end
 // "try again later".
 func New(ctx context.Context, opt Options) (*Verifier, error) {
 	if opt.HTTP == nil {
@@ -147,22 +147,6 @@ func (v *Verifier) AddTrustList(ctx context.Context, xml []byte) error {
 	v.log.Info("kep: trusted list loaded", "list", tl.ListID, "sequence", tl.SequenceNumber, "issued", tl.ListIssueDateTime,
 		"nextUpdate", tl.NextUpdate, "providers", tl.CountProviders, "trustedCerts", tl.CountTrustedCerts)
 	return nil
-}
-
-// Run loads the trusted list and refreshes it twice a day (every 15 minutes while it fails) until ctx ends.
-func (v *Verifier) Run(ctx context.Context) {
-	for {
-		wait := 12 * time.Hour
-		if err := v.Refresh(ctx); err != nil {
-			v.log.Warn("kep: trusted list not loaded", "err", err)
-			wait = 15 * time.Minute
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(wait):
-		}
-	}
 }
 
 // ---- checking a signature ----
@@ -322,4 +306,72 @@ func withoutContent(raw json.RawMessage) json.RawMessage {
 		return raw
 	}
 	return out
+}
+
+// Lazy is a Verifier started on its first check: the engine takes memory and the trusted list a download, so a
+// community that never turns the module on pays for neither. Until the engine starts (or if it cannot), checks end
+// "try again later".
+type Lazy struct {
+	opt Options
+	// ctx bounds the trusted list's refresher once the engine starts.
+	ctx context.Context
+
+	mu sync.Mutex
+	v  *Verifier
+}
+
+var _ domain.SignatureVerifier = (*Lazy)(nil)
+
+// NewLazy returns a Verifier that starts on its first use; ctx bounds the refresher it then runs.
+func NewLazy(ctx context.Context, opt Options) *Lazy {
+	if opt.Log == nil {
+		opt.Log = slog.Default()
+	}
+	return &Lazy{opt: opt, ctx: ctx}
+}
+
+func (l *Lazy) get(ctx context.Context) (*Verifier, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.v != nil {
+		return l.v, nil
+	}
+	v, err := New(ctx, l.opt)
+	if err != nil {
+		return nil, err
+	}
+	if err := v.Refresh(ctx); err != nil {
+		l.opt.Log.Warn("kep: trusted list not loaded", "err", err)
+	}
+	l.v = v
+	go v.keepFresh(l.ctx)
+	return v, nil
+}
+
+// VerifySignature starts the engine if needed and checks the signature.
+func (l *Lazy) VerifySignature(ctx context.Context, signature, document []byte) (domain.SignatureCheck, error) {
+	v, err := l.get(ctx)
+	if err != nil {
+		l.opt.Log.Error("kep: the signature engine did not start", "err", err)
+		return domain.SignatureCheck{Outcome: domain.CheckRetry, Detail: "engine"}, nil
+	}
+	return v.VerifySignature(ctx, signature, document)
+}
+
+// keepFresh refreshes the trusted list twice a day, every 15 minutes while none is loaded or a refresh fails.
+func (v *Verifier) keepFresh(ctx context.Context) {
+	for {
+		wait := 12 * time.Hour
+		if v.TrustList() == nil {
+			wait = 15 * time.Minute
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		if err := v.Refresh(ctx); err != nil {
+			v.log.Warn("kep: trusted list not refreshed", "err", err)
+		}
+	}
 }

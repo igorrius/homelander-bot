@@ -945,3 +945,31 @@ func (s *SignatureService) RunChecks(ctx context.Context) {
 		}
 	}
 }
+
+// PersonNames are what an admin compares a certificate's name with before confirming it: the person's name in the
+// system and the names on the owner records tied to them.
+func (s *SignatureService) PersonNames(ctx context.Context, userID int64) (string, []string, error) {
+	u, err := s.R.Users.Get(ctx, userID)
+	if err != nil {
+		return "", nil, err
+	}
+	names := []string{}
+	if s.R.Property != nil {
+		owners, err := s.R.Property.OwnersByUser(ctx, userID)
+		if err != nil {
+			return "", nil, err
+		}
+		for _, o := range owners {
+			if o.Name != "" && !slices.Contains(names, o.Name) {
+				names = append(names, o.Name)
+			}
+		}
+	}
+	return personName(u), names, nil
+}
+
+// EraseSigner forgets a person's confirmed certificate when they are erased. The documents they signed keep their
+// signatures and the name they signed under: a signed document is the community's record.
+func (s *SignatureService) EraseSigner(ctx context.Context, userID int64) error {
+	return s.R.Signatures.DeleteIdentity(ctx, userID)
+}

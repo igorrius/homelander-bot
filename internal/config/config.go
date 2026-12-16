@@ -63,6 +63,9 @@ type Config struct {
 	BootstrapAdminPhone   string
 	DefaultLocale         string
 	DefaultPhoneRegion    string
+	// KEPTrustListURL is where the signatures module fetches the trusted list of qualified providers ("" = the
+	// Central Certification Authority's).
+	KEPTrustListURL string
 	SessionIdleTTL        time.Duration
 	SessionMaxTTL         time.Duration
 	LogLevel              slog.Level
@@ -194,6 +197,7 @@ func Load(getenv func(string) string) (Config, error) {
 		BootstrapAdminPhone: get("BOOTSTRAP_ADMIN_PHONE", ""),
 		DefaultLocale:       get("DEFAULT_LOCALE", "uk"),
 		DefaultPhoneRegion:  strings.ToUpper(get("DEFAULT_PHONE_REGION", "UA")),
+		KEPTrustListURL:     get("KEP_TRUST_LIST_URL", ""),
 		SessionIdleTTL:      duration("SESSION_IDLE_TTL", "168h"),
 		SessionMaxTTL:       duration("SESSION_MAX_TTL", "168h"),
 	}
