@@ -541,12 +541,12 @@ var BasicProcess = Process{
 	ID: "basic", Version: 1, Name: names("Базовий", "Basic"),
 	Nodes: []ProcessNode{
 		{ID: "new", Kind: NodeStart, Name: names("Нове", "New"), PublicName: names("Отримано", "Received"), X: 0, Y: 0},
-		{ID: "accepted", Name: names("Прийняте", "Accepted"), PublicName: names("Прийнято в роботу", "Accepted"), X: 240, Y: 0},
-		{ID: "in_work", Name: names("В роботі", "In progress"), X: 480, Y: 0},
-		{ID: "done", Name: names("Виконане", "Done"), PublicName: names("Роботи виконано", "Work done"), X: 720, Y: 0},
-		{ID: "closed", Kind: NodeFinal, Name: names("Закрите", "Closed"), X: 960, Y: 0},
-		{ID: "rejected", Kind: NodeFinal, Name: names("Відхилене", "Rejected"), X: 480, Y: 200},
-		{ID: "cancelled", Kind: NodeFinal, Name: names("Скасоване", "Cancelled"), PublicName: names("Скасовано вами", "Cancelled by you"), X: 0, Y: 200},
+		{ID: "accepted", Name: names("Прийняте", "Accepted"), PublicName: names("Прийнято в роботу", "Accepted"), X: 300, Y: 0},
+		{ID: "in_work", Name: names("В роботі", "In progress"), X: 600, Y: 0},
+		{ID: "done", Name: names("Виконане", "Done"), PublicName: names("Роботи виконано", "Work done"), X: 900, Y: 0},
+		{ID: "closed", Kind: NodeFinal, Name: names("Закрите", "Closed"), X: 1200, Y: 0},
+		{ID: "rejected", Kind: NodeFinal, Name: names("Відхилене", "Rejected"), X: 600, Y: 220},
+		{ID: "cancelled", Kind: NodeFinal, Name: names("Скасоване", "Cancelled"), PublicName: names("Скасовано вами", "Cancelled by you"), X: 0, Y: 220},
 	},
 	Edges: []ProcessEdge{
 		{ID: "accept", From: "new", To: "accepted", Who: []string{whoPerm + string(PermRequestsDispatch)},

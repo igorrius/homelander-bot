@@ -1,5 +1,7 @@
 import { Alert, Badge, Button, Card, ColorSwatch, Group, Loader, Modal, MultiSelect, Radio, Select, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core'
-import { IconPencil, IconPlus } from '@tabler/icons-react'
+import { IconPencil, IconPlus, IconRoute } from '@tabler/icons-react'
+import { useNavigate } from 'react-router'
+import { pickText } from '../../api/installedModules'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -10,10 +12,11 @@ import { CategoryIcon, UrgencyBadge } from '../../components/requests/parts'
 import { errorText, fieldErrors } from '../../lib/errors'
 import { roleName, useCan } from '../../lib/permissions'
 import { LabelSelect } from '../../components/LabelPicker'
+import { NewProcessForm } from './NewProcessForm'
 
 
 function CategoryForm({ setup, initial, onDone }: { setup: RequestSetup; initial: RequestCategory | null; onDone(): void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const roles = useRoles()
   const save = useSaveCategory()
   const canLabels = useCan('labels.manage')
@@ -29,6 +32,9 @@ function CategoryForm({ setup, initial, onDone }: { setup: RequestSetup; initial
       <Select label={t('requests.setup.defaultUrgency')} description={t('requests.setup.defaultUrgencyHint')} value={v.defaultUrgencyId ? String(v.defaultUrgencyId) : null}
         onChange={(s) => setV((x) => ({ ...x, defaultUrgencyId: s ? Number(s) : null }))} error={fields.defaultUrgencyId}
         data={setup.urgencies.filter((u) => !u.archived).map((u) => ({ value: String(u.id), label: u.name }))} />
+      <Select label={t('requests.setup.processField')} description={t('requests.setup.processFieldHint')} value={v.process ?? initial?.process ?? 'basic'}
+        allowDeselect={false} error={fields.process} onChange={(p) => p && setV((x) => ({ ...x, process: p }))} data-testid="category-process"
+        data={setup.processes.filter((p) => p.published).map((p) => ({ value: p.key, label: pickText(p.name, i18n.language) || p.key }))} />
       <MultiSelect label={t('requests.setup.team')} description={t('requests.setup.teamHint')} value={v.teamRoleIds.map(String)} error={fields.teamRoleIds}
         onChange={(ids) => setV((x) => ({ ...x, teamRoleIds: ids.map(Number) }))} searchable
         data={(roles.data ?? []).filter((r) => !r.automatic).map((r) => ({ value: String(r.id), label: roleName(t, r) }))} />
@@ -86,7 +92,9 @@ function UrgencyForm({ setup, initial, onDone }: { setup: RequestSetup; initial:
 
 /** Categories with their teams, and urgency levels. */
 export function RequestSetupTab() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const [newProc, setNewProc] = useState(false)
   const setup = useRequestSetup()
   const roles = useRoles()
   const [cat, setCat] = useState<RequestCategory | 'new' | null>(null)
@@ -154,10 +162,46 @@ export function RequestSetupTab() {
           {s.urgencies.length === 0 && <Text c="dimmed" size="sm">{t('requests.setup.noUrgencies')}</Text>}
         </Group>
       </Stack>
-      <Stack gap={4}>
-        <Title order={3} size="h4">{t('requests.setup.process')}</Title>
-        <Text size="sm" c="dimmed">{t('requests.setup.processHint')}</Text>
+      <Stack>
+        <Group justify="space-between">
+          <Stack gap={2}>
+            <Title order={3} size="h4">{t('requests.setup.processes')}</Title>
+            <Text size="sm" c="dimmed">{t('requests.setup.processesHint')}</Text>
+          </Stack>
+          <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setNewProc(true)} data-testid="new-process">{t('requests.setup.newProcess')}</Button>
+        </Group>
+        <Card withBorder p={0}>
+          <Table.ScrollContainer minWidth={560}>
+            <Table highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t('requests.setup.name')}</Table.Th>
+                  <Table.Th>{t('requests.setup.version')}</Table.Th>
+                  <Table.Th>{t('requests.setup.usedBy')}</Table.Th>
+                  <Table.Th>{t('requests.setup.openRequests')}</Table.Th>
+                  <Table.Th />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {s.processes.map((p) => (
+                  <Table.Tr key={p.key} data-testid={`setup-process-${p.key}`}>
+                    <Table.Td><Group gap="xs" wrap="nowrap"><IconRoute size={16} /><Text size="sm" fw={500}>{pickText(p.name, i18n.language) || p.key}</Text>
+                      {p.draft && <Badge size="xs" color="yellow" variant="light">{t('requests.process.draft')}</Badge>}</Group></Table.Td>
+                    <Table.Td><Text size="sm">{p.published ? `v${p.published.version}` : <Text span c="dimmed" size="sm">{t('requests.process.notPublished')}</Text>}</Text></Table.Td>
+                    <Table.Td><Text size="sm">{p.categories.map((id) => s.categories.find((c) => c.id === id)?.name).filter(Boolean).join(', ') || '—'}</Text></Table.Td>
+                    <Table.Td><Text size="sm">{p.open.reduce((a, o) => a + o.count, 0)}</Text></Table.Td>
+                    <Table.Td><Group justify="flex-end"><Button size="xs" variant="subtle" leftSection={<IconPencil size={14} />}
+                      onClick={() => void navigate(`/admin/requests/processes/${p.key}`)}>{t('requests.setup.openEditor')}</Button></Group></Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Card>
       </Stack>
+      <Modal opened={newProc} onClose={() => setNewProc(false)} title={t('requests.setup.newProcess')}>
+        {newProc && <NewProcessForm processes={s.processes} onDone={(key) => { setNewProc(false); if (key) void navigate(`/admin/requests/processes/${key}`) }} />}
+      </Modal>
       <Modal opened={cat !== null} onClose={() => setCat(null)} title={cat === 'new' ? t('requests.setup.newCategory') : t('requests.setup.editCategory')}>
         {cat !== null && <CategoryForm setup={s} initial={cat === 'new' ? null : cat} onDone={() => setCat(null)} />}
       </Modal>

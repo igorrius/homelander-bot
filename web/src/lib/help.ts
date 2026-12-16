@@ -81,6 +81,7 @@ export const helpRules: readonly HelpRule[] = [
   { path: '/admin/modules/vehicles', page: 'guide/vehicles', anchor: 'in-the-panel' },
   { path: '/admin/requests', page: 'guide/requests', anchor: 'in-the-panel', tabs: { setup: 'categories' } },
   { path: '/admin/requests/:id', page: 'guide/requests', anchor: 'parts' },
+  { path: '/admin/requests/processes/:key', page: 'guide/requests', anchor: 'process-editor' },
   { path: '/admin/modules/projects/settings', page: 'guide/projects', anchor: 'in-the-admin-panel' },
   { path: '/admin/modules/projects/:id', page: 'guide/projects', anchor: 'what-a-project-holds', tabs: { report: 'reports#project' } },
   { path: '/admin/notifications', page: 'guide/chats', anchor: 'notifications' },

@@ -9,7 +9,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { RequestDetail } from '../../components/requests/RequestDetail'
 import { RequestForm } from '../../components/requests/RequestForm'
 import { CategoryIcon, StateBadge } from '../../components/requests/parts'
-import { placeText } from '../../lib/requests'
+import { placeText, processOf } from '../../lib/requests'
 import { errorText } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 
@@ -24,7 +24,7 @@ function RequestCard({ r }: { r: RequestItem }) {
         <Stack gap={4} style={{ minWidth: 0 }}>
           <Text fw={600} lineClamp={2}>{r.title}</Text>
           <Group gap={6}>
-            <StateBadge p={catalog.data?.process} state={r.state} isPublic />
+            <StateBadge p={processOf(catalog.data, r)} state={r.state} isPublic />
             {!r.own && <Badge size="sm" variant="default">{t('requests.my.neighbours')}</Badge>}
           </Group>
           <Text size="sm" c="dimmed">№{r.number} · {cat?.name} · {formatDateTime(r.createdAt, i18n.language)}</Text>

@@ -64,6 +64,7 @@ const MyRequestsPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyRequ
 const MyRequestNewPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyRequestsPage')).then((m) => ({ default: m.MyRequestNewPage })))
 const MyRequestPage = lazy(() => loadFresh(() => import('./pages/cabinet/MyRequestsPage')).then((m) => ({ default: m.MyRequestPage })))
 const RequestsAdminPage = lazy(() => loadFresh(() => import('./pages/admin/RequestsAdminPage')).then((m) => ({ default: m.RequestsAdminPage })))
+const ProcessEditorPage = lazy(() => loadFresh(() => import('./pages/admin/ProcessEditorPage')).then((m) => ({ default: m.ProcessEditorPage })))
 const RequestPage = lazy(() => loadFresh(() => import('./pages/admin/RequestPage')).then((m) => ({ default: m.RequestPage })))
 const VehiclesAdminPage = lazy(() => loadFresh(() => import('./pages/admin/VehiclesAdminPage')).then((m) => ({ default: m.VehiclesAdminPage })))
 const OverviewPage = lazy(() => loadFresh(() => import('./pages/admin/OverviewPage')).then((m) => ({ default: m.OverviewPage })))
@@ -196,6 +197,7 @@ export default function App() {
           <Route path="modules/vehicles" element={<VehiclesAdminPage />} />
           <Route path="requests" element={<RequestsAdminPage />} />
           <Route path="requests/:id" element={<RequestPage />} />
+          <Route path="requests/processes/:key" element={<ProcessEditorPage />} />
           <Route path="modules/projects/settings" element={<ProjectsSettings />} />
           <Route path="modules/projects/:id" element={<ProjectAdminPage />} />
           <Route path="modules/penalties/new" element={<PenaltyIssuePage />} />
