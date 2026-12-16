@@ -200,7 +200,7 @@ func (s *SignatureService) Create(ctx context.Context, in SignDocInput, a Actor)
 		if err := s.storeFile(ctx, &f, d.ID, in.File.Data); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, "signatures.create", d.ID, map[string]any{"title": d.Title, "fileName": f.FileName,
+		return s.audit(ctx, a, ActSignCreate, d.ID, map[string]any{"title": d.Title, "fileName": f.FileName,
 			"sha256": d.SHA256, "signers": len(people)})
 	})
 	if err != nil {
@@ -328,7 +328,7 @@ func (s *SignatureService) SetSigners(ctx context.Context, id int64, add, addLab
 		if len(have) > MaxSigners {
 			return &ValidationError{Fields: map[string]string{"signers": "too_many"}}
 		}
-		return s.audit(ctx, a, "signatures.signers", id, map[string]any{"added": len(added), "removed": removed})
+		return s.audit(ctx, a, ActSignSigners, id, map[string]any{"added": len(added), "removed": removed})
 	})
 	if err != nil {
 		return SignDocView{}, err
@@ -369,7 +369,7 @@ func (s *SignatureService) Cancel(ctx context.Context, id int64, a Actor) (SignD
 				}
 			}
 		}
-		return s.audit(ctx, a, "signatures.cancel", id, nil)
+		return s.audit(ctx, a, ActSignCancel, id, nil)
 	})
 	if err != nil {
 		return SignDocView{}, err
@@ -414,7 +414,7 @@ func (s *SignatureService) Review(ctx context.Context, sigID int64, confirm bool
 			if err := s.R.Signatures.UpdateSignature(ctx, g); err != nil {
 				return err
 			}
-			return s.audit(ctx, a, "signatures.identity_refuse", doc.ID, map[string]any{"signature": g.ID,
+			return s.audit(ctx, a, ActSignIdentityRefuse, doc.ID, map[string]any{"signature": g.ID,
 				"user": *signer.UserID, "certName": g.CertName})
 		}
 		if other, err := s.R.Signatures.IdentityByHash(ctx, g.TaxHash); err == nil && other.UserID != *signer.UserID {
@@ -435,7 +435,7 @@ func (s *SignatureService) Review(ctx context.Context, sigID int64, confirm bool
 		if err := s.R.Signatures.UpdateSignature(ctx, g); err != nil {
 			return err
 		}
-		if err := s.audit(ctx, a, "signatures.identity_confirm", doc.ID, map[string]any{"signature": g.ID,
+		if err := s.audit(ctx, a, ActSignIdentityConfirm, doc.ID, map[string]any{"signature": g.ID,
 			"user": *signer.UserID, "certName": g.CertName}); err != nil {
 			return err
 		}
@@ -466,7 +466,7 @@ func (s *SignatureService) ForgetIdentity(ctx context.Context, userID int64, a A
 		if err := s.R.Signatures.DeleteIdentity(ctx, userID); err != nil {
 			return err
 		}
-		return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: "signatures.identity_forget",
+		return s.R.Audit.Add(ctx, AuditEntry{At: s.Now(), ActorUserID: a.UserID, Action: ActSignIdentityForget,
 			Target: UserTarget(userID), Details: a.AuditDetails(nil), IP: a.IP})
 	})
 }
@@ -591,7 +591,7 @@ func (s *SignatureService) completeIfDone(ctx context.Context, d *SignDocument) 
 	if err := s.R.Signatures.UpdateDocument(ctx, *d); err != nil {
 		return false, err
 	}
-	return true, s.audit(ctx, Actor{}, "signatures.complete", d.ID, nil)
+	return true, s.audit(ctx, Actor{}, ActSignComplete, d.ID, nil)
 }
 
 // OpenFile opens a file of a document for the panel.
@@ -755,7 +755,7 @@ func (s *SignatureService) Sign(ctx context.Context, u User, id int64, in Upload
 		if err := s.R.Signatures.CreateSignature(ctx, &g); err != nil {
 			return err
 		}
-		if err := s.audit(ctx, Actor{UserID: &u.ID}, "signatures.upload", id, map[string]any{"signature": g.ID,
+		if err := s.audit(ctx, Actor{UserID: &u.ID}, ActSignUpload, id, map[string]any{"signature": g.ID,
 			"status": g.Status, "reason": g.Reason, "certName": g.CertName, "sha256": f.SHA256}); err != nil {
 			return err
 		}
@@ -972,4 +972,23 @@ func (s *SignatureService) PersonNames(ctx context.Context, userID int64) (strin
 // signatures and the name they signed under: a signed document is the community's record.
 func (s *SignatureService) EraseSigner(ctx context.Context, userID int64) error {
 	return s.R.Signatures.DeleteIdentity(ctx, userID)
+}
+
+// ConfirmCount is how many signatures wait for the viewer to confirm a certificate (0 while the module is off or
+// without signatures.manage).
+func (s *SignatureService) ConfirmCount(ctx context.Context, u User) (int, error) {
+	if on, err := s.Modules.Enabled(ctx, SignaturesCode); err != nil || !on || !u.Can(PermSignaturesManage) {
+		return 0, err
+	}
+	docs, err := s.R.Signatures.Documents(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, d := range docs {
+		if d.State == SignDocOpen {
+			n += d.Confirm
+		}
+	}
+	return n, nil
 }

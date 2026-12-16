@@ -402,6 +402,8 @@ export interface Summary {
   pendingContributions?: number
   /** Requests waiting for the viewer: new ones for a dispatcher, their own open ones for a worker. */
   waitingRequests?: number
+  /** Signatures whose certificate waits for the viewer to confirm it is the signer's (0 while the signatures module is off). */
+  signaturesToConfirm?: number
   /** The personal data rules in force name no controller yet. */
   privacyNoController?: boolean
   /** Installed modules paused after failing too many runs in a row. */

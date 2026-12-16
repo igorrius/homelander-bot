@@ -24,6 +24,7 @@ DELETE /api/v1/admin/requests/{id}/merge → requests.dispatch
 DELETE /api/v1/admin/residencies/{id} → people.manage
 DELETE /api/v1/admin/roles/{id} → roles.manage
 DELETE /api/v1/admin/service-accounts/{id} → integrations.manage
+DELETE /api/v1/admin/signatures/identities/{user} → signatures.manage
 DELETE /api/v1/admin/simple-pages/versions/{vid} → pages.manage
 DELETE /api/v1/admin/simple-pages/{id} → pages.manage
 DELETE /api/v1/admin/site/icon → site.manage
@@ -138,6 +139,10 @@ GET /api/v1/admin/roles → staff
 GET /api/v1/admin/roles/{id}/holders → people.view
 GET /api/v1/admin/service-accounts → integrations.manage
 GET /api/v1/admin/settings/notifications → notifications.manage
+GET /api/v1/admin/signatures → signatures.manage
+GET /api/v1/admin/signatures/{id} → signatures.manage
+GET /api/v1/admin/signatures/{id}/bundle → signatures.manage
+GET /api/v1/admin/signatures/{id}/files/{file} → signatures.manage
 GET /api/v1/admin/simple-pages → pages.manage
 GET /api/v1/admin/simple-pages/settings → pages.manage
 GET /api/v1/admin/simple-pages/versions/{vid} → pages.manage
@@ -287,6 +292,9 @@ POST /api/v1/admin/resident-list/import → applications.review
 POST /api/v1/admin/roles → roles.manage
 POST /api/v1/admin/service-accounts → integrations.manage
 POST /api/v1/admin/service-accounts/{id}/token → integrations.manage
+POST /api/v1/admin/signatures → signatures.manage
+POST /api/v1/admin/signatures/{id}/cancel → signatures.manage
+POST /api/v1/admin/signatures/{id}/signatures/{sig}/review → signatures.manage
 POST /api/v1/admin/simple-pages → pages.manage
 POST /api/v1/admin/simple-pages/render → pages.manage
 POST /api/v1/admin/simple-pages/versions/{vid}/publish → pages.manage
@@ -332,6 +340,7 @@ PUT /api/v1/admin/requests/{id}/assignees → requests.dispatch
 PUT /api/v1/admin/requests/{id}/merge → requests.dispatch
 PUT /api/v1/admin/service-accounts/{id} → integrations.manage
 PUT /api/v1/admin/settings/notifications → notifications.manage
+PUT /api/v1/admin/signatures/{id}/signers → signatures.manage
 PUT /api/v1/admin/simple-pages/settings → pages.manage
 PUT /api/v1/admin/site → site.manage
 PUT /api/v1/admin/site/menu → site.manage

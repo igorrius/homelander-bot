@@ -247,6 +247,15 @@ func (h handlerCtx) summary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Signatures whose certificate waits for the viewer to confirm it is the signer's.
+	out["signaturesToConfirm"] = 0
+	if h.api.Signatures != nil {
+		u, _ := CurrentUser(r)
+		if out["signaturesToConfirm"], err = h.api.Signatures.ConfirmCount(r.Context(), u); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	// The personal data rules name no controller yet: an admin must say who it is.
 	out["privacyNoController"] = false
 	if h.api.Privacy != nil {

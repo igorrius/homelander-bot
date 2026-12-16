@@ -165,7 +165,8 @@
       "languages": "Languages",
       "vehicles": "Vehicles",
       "roles": "Roles",
-      "requests": "Requests"
+      "requests": "Requests",
+      "signatures": "Signatures"
     },
     "applications": {
       "title": "Applications",
@@ -3126,6 +3127,12 @@
           "name": "Set up requests",
           "description": "Request categories, urgencies, teams and processes."
         }
+      },
+      "signatures": {
+        "manage": {
+          "name": "Documents for signature",
+          "description": "Upload documents to be signed with qualified electronic signatures, choose the signers, confirm whose certificate a person signs with and download the signed documents. Sees the signers' certificates."
+        }
       }
     }
   },
@@ -3293,7 +3300,13 @@
     "not_a_holder": "This person can't be chosen here",
     "too_few": "Too few rows",
     "too_many_rows_list": "Too many rows",
-    "readers_need_admins": "Only an admins item has readers"
+    "readers_need_admins": "Only an admins item has readers",
+    "inactive": "This person's account is not active",
+    "unreadable": "This is not a signature file that can be read: upload the .p7s file",
+    "already_checking": "Your signature is still being checked",
+    "already_confirm": "Your signature waits for an administrator",
+    "already_valid": "You have already signed this document",
+    "other_person": "This certificate is already confirmed for another person"
   },
   "qr": {
     "title": "QR code"
@@ -3684,6 +3697,16 @@
         "process_published": "Requests process version published",
         "process_deleted": "Requests process deleted",
         "process_draft_discarded": "Requests process draft discarded"
+      },
+      "signatures": {
+        "create": "Uploaded a document for signature",
+        "signers": "Changed a document's signers",
+        "cancel": "Withdrew a document for signature",
+        "upload": "Uploaded a signature",
+        "complete": "Everyone signed a document",
+        "identity_confirm": "Confirmed whose certificate a person signs with",
+        "identity_refuse": "Refused a signer's certificate",
+        "identity_forget": "Forgot a person's confirmed certificate"
       }
     }
   },
@@ -3735,7 +3758,8 @@
       "projects": "Projects",
       "vehicles": "My cars",
       "more": "More",
-      "requests": "Requests"
+      "requests": "Requests",
+      "signatures": "Signatures"
     },
     "home": {
       "greeting": "Hello, {{name}}!",
@@ -4025,6 +4049,10 @@
     "requests": {
       "name": "Requests",
       "description": "Residents, admins and a dispatcher file requests (a leak, a stopped lift); a team accepts, assigns and closes them, with a public part for the resident and a closed part for the team."
+    },
+    "signatures": {
+      "name": "Signatures (КЕП)",
+      "description": "Documents signed with qualified electronic signatures: an admin uploads a PDF and picks the signers; each signs it in Diia or with any КЕП and uploads the signature; the server checks it against the national trusted list."
     }
   },
   "simplePage": {
@@ -5193,6 +5221,121 @@
       },
       "usedBy": "Categories: {{count}}",
       "problemsTitle": "Problems stopping publishing: {{count}}"
+    }
+  },
+  "signatures": {
+    "state": {
+      "open": "Collecting signatures",
+      "signed": "Signed",
+      "cancelled": "Withdrawn"
+    },
+    "status": {
+      "checking": "Being checked",
+      "confirm": "Waits for confirmation",
+      "valid": "Valid",
+      "rejected": "Not accepted"
+    },
+    "reason": {
+      "unreadable": "The file is not a signature that can be read (upload the .p7s file you got when signing)",
+      "other_document": "It signs a different file, not this document",
+      "several_signers": "The file holds more than one signature",
+      "invalid": "The signature is broken",
+      "untrusted": "The certificate is not from a qualified provider on the trusted list",
+      "revoked": "The certificate was revoked",
+      "expired": "The certificate was not valid at the time of signing",
+      "failed": "The check failed",
+      "not_qualified": "It is not a qualified electronic signature",
+      "no_tax_id": "The certificate has no personal tax number (an organisation's seal?)",
+      "other_person": "The certificate belongs to another person",
+      "not_confirmed": "An administrator did not confirm the certificate is the signer's",
+      "could_not_check": "It could not be checked for a day: the certificate servers did not answer",
+      "document_closed": "The document was withdrawn"
+    },
+    "facts": {
+      "cert": "{{name}}, certificate by {{issuer}}",
+      "signed": "Signed {{at}}",
+      "qualified": "qualified",
+      "qscd": "secure device",
+      "checking": "The certificate servers did not answer yet; it is checked again every 15 minutes."
+    },
+    "admin": {
+      "title": "Documents for signature",
+      "description": "Documents signed with qualified electronic signatures (КЕП): upload a PDF, pick the signers, and the server checks each signature.",
+      "new": "New document",
+      "empty": "No documents yet",
+      "emptyHint": "Upload a ready PDF (a protocol, a decision) and pick who must sign it.",
+      "document": "Document",
+      "state": "State",
+      "progress": "Signed",
+      "created": "Uploaded",
+      "signedOf": "{{signed}} of {{total}} signed",
+      "toConfirm": "Signatures waiting for confirmation: {{count}}"
+    },
+    "create": {
+      "heading": "New document for signature",
+      "file": "PDF",
+      "fileHint": "The final document: it cannot be changed once uploaded.",
+      "title": "Title",
+      "note": "Note for the signers",
+      "noteHint": "Optional: what the document is and by when to sign it.",
+      "people": "Signers",
+      "labels": "Or everyone with these labels",
+      "labelsHint": "Role and status labels work too. The people are taken once, now.",
+      "searchPeople": "Search by name or phone",
+      "noPeople": "Nobody found",
+      "frozen": "The signers are fixed when the document is made; until someone signs you can still add or remove a person.",
+      "submit": "Upload and ask to sign"
+    },
+    "doc": {
+      "bundle": "Download signed",
+      "cancel": "Withdraw",
+      "cancelConfirm": "Withdraw this document? Nobody will be able to sign it any more.",
+      "hashHint": "The PDF's fingerprint: every signature is checked against exactly these bytes.",
+      "completed": "Everyone signed on {{at}}.",
+      "cancelled": "Withdrawn on {{at}}."
+    },
+    "signers": {
+      "title": "Signers",
+      "person": "Person",
+      "signature": "Signature",
+      "waiting": "Not signed yet",
+      "download": "Download the signature file",
+      "remove": "Remove from the signers",
+      "identity": "Signs as {{name}}",
+      "forget": "Forget",
+      "forgetConfirm": "Forget this person's confirmed certificate? Their next signature will need a confirmation again.",
+      "add": "Add signers",
+      "addButton": "Add",
+      "attempts": "Uploads: {{count}}"
+    },
+    "review": {
+      "title": "{{name}} signed for the first time",
+      "intro": "Check that the certificate is this person's. Once you confirm, their later signatures are matched by the tax number in the certificate, without asking you.",
+      "cert": "Name in the certificate",
+      "person": "Name in the system",
+      "owners": "Names on their owner records",
+      "once": "Only a keyed hash of the tax number is kept, never the number.",
+      "confirm": "It is theirs",
+      "refuse": "Not theirs",
+      "refuseConfirm": "Refuse this signature? The person will be told and can sign again with their own certificate."
+    },
+    "my": {
+      "title": "Signatures",
+      "intro": "Documents you are asked to sign with your qualified electronic signature (КЕП).",
+      "empty": "Nothing to sign",
+      "download": "Download PDF",
+      "howTitle": "How to sign",
+      "how1": "Download the PDF above and keep it as it is.",
+      "how2": "Sign the file with Diia.Signature or any КЕП, for example at",
+      "how3": "Upload the signature file (.p7s) you got. A signature that holds the document inside works too.",
+      "file": "Signature file",
+      "fileHint": ".p7s",
+      "upload": "Upload the signature",
+      "confirmWait": "Your signature is valid. Since it is your first one here, an administrator will confirm the certificate is yours; you will get a message.",
+      "checkingWait": "Your signature is being checked: the certificate servers did not answer yet. You will get a message.",
+      "valid": "You signed this document. Thank you!",
+      "yours": "Your signatures",
+      "diiaLink": "Diia: signing documents"
     }
   }
 }

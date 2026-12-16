@@ -169,6 +169,13 @@ The request's page shows its step (received, accepted, work done…) and its his
 photos at any time. The bot tells you about every step and comment, and sends the outcome when the request is
 closed. See [Requests](guide/requests.md).
 
+## Signatures {#signatures}
+
+When the community asks you to sign a document with your qualified electronic signature (Diia.Signature or
+another КЕП), the bot sends a link and **Signatures** in the cabinet shows it. Download the PDF, sign it, for example
+in Diia, and upload the `.p7s` file; the system checks it and tells you the result in the bot. See
+[Documents for signature](guide/signatures.md#signing).
+
 ## A module's pages {#module-pages}
 
 A module of your community may have pages of its own, for example the board's decisions for its members. You see such a

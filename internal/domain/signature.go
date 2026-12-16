@@ -245,5 +245,17 @@ type SignatureVerifier interface {
 	VerifySignature(ctx context.Context, signature, document []byte) (SignatureCheck, error)
 }
 
+// Audit actions.
+const (
+	ActSignCreate          = "signatures.create"
+	ActSignSigners         = "signatures.signers"
+	ActSignCancel          = "signatures.cancel"
+	ActSignUpload          = "signatures.upload"
+	ActSignComplete        = "signatures.complete"
+	ActSignIdentityConfirm = "signatures.identity_confirm"
+	ActSignIdentityRefuse  = "signatures.identity_refuse"
+	ActSignIdentityForget  = "signatures.identity_forget"
+)
+
 // SignDocTarget is the audit target of a document.
 func SignDocTarget(id int64) string { return "sign_document:" + strconv.FormatInt(id, 10) }
