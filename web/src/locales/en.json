@@ -4767,7 +4767,14 @@
     "open": "Open",
     "onlyTelegram": "This form opens from the bot in Telegram.",
     "sent": "Sent.",
-    "close": "Close"
+    "close": "Close",
+    "search": "Search",
+    "picked": "Selected: {{count}}",
+    "copy": "Copy",
+    "copied": "Copied",
+    "print": "Print",
+    "more": "More",
+    "noPicture": "Picture unavailable"
   },
   "requests": {
     "someone": "Someone",
