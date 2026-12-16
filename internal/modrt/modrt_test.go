@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -369,5 +370,30 @@ export function on_event(e) {
 	call(200) // a leak of the strings alone would be over 25 MiB
 	if grown := i.MemoryBytes() - before; grown > 1<<20 {
 		t.Fatalf("memory grew by %d bytes over 200 calls (from %d)", grown, before)
+	}
+}
+
+// A closed instance gives its memory back: modules are loaded again after
+// every change, time-out and crash. Before kill closed the runtime ahead of
+// cancelling its context, each one left about 2.7 MiB.
+func TestClosedInstancesFreeTheirMemory(t *testing.T) {
+	e := newEngine(t)
+	run := func(n int) int64 {
+		for range n {
+			i, err := e.Load(context.Background(), `export function on_event() { return 1; }`, nil, nil, Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			i.Close()
+		}
+		runtime.GC()
+		runtime.GC()
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return int64(m.HeapAlloc)
+	}
+	before := run(5)
+	if grown := run(50) - before; grown > 2<<20 {
+		t.Fatalf("50 closed instances left %d KiB", grown>>10)
 	}
 }
