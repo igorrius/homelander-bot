@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -369,5 +370,60 @@ export function on_event(e) {
 	call(200) // a leak of the strings alone would be over 25 MiB
 	if grown := i.MemoryBytes() - before; grown > 1<<20 {
 		t.Fatalf("memory grew by %d bytes over 200 calls (from %d)", grown, before)
+	}
+}
+
+// A closed instance gives its memory back: modules are loaded again after
+// every change, time-out and crash. Before kill closed the runtime ahead of
+// cancelling its context, each one left about 2.7 MiB.
+func TestClosedInstancesFreeTheirMemory(t *testing.T) {
+	e := newEngine(t)
+	run := func(n int) int64 {
+		for range n {
+			i, err := e.Load(context.Background(), `export function on_event() { return 1; }`, nil, nil, Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			i.Close()
+		}
+		runtime.GC()
+		runtime.GC()
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return int64(m.HeapAlloc)
+	}
+	before := run(5)
+	if grown := run(50) - before; grown > 2<<20 {
+		t.Fatalf("50 closed instances left %d KiB", grown>>10)
+	}
+}
+
+// So must one stopped by its time limit (qjs v0.1.2).
+func TestStoppedInstancesFreeTheirMemory(t *testing.T) {
+	e := newEngine(t)
+	run := func(n int) int64 {
+		for range n {
+			i, err := e.Load(context.Background(), `export function on_event() { for (;;) {} }`, nil, nil, Limits{Timeout: 50 * time.Millisecond})
+			if errors.Is(err, ErrTimeout) {
+				continue // a busy machine: stopped while loading
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := i.Call(context.Background(), "on_event", nil); !errors.Is(err, ErrTimeout) {
+				t.Fatal(err)
+			}
+		}
+		runtime.GC()
+		runtime.GC()
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return int64(m.HeapAlloc)
+	}
+	before := run(3)
+	grown := run(40) - before
+	t.Logf("grown by %d KiB", grown>>10)
+	if grown > 2<<20 {
+		t.Fatalf("40 stopped instances left %d KiB", grown>>10)
 	}
 }

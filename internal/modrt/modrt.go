@@ -386,10 +386,11 @@ func (i *Instance) Close() {
 	i.kill()
 }
 
-// kill closes the runtime; qjs panics on a runtime its context stopped.
+// kill closes the runtime. The context is cancelled only after that: qjs
+// panics on a runtime its context stopped, before it frees the memory.
 func (i *Instance) kill() {
+	defer i.cancel()
 	defer func() { _ = recover() }()
-	i.cancel()
 	if i.rt != nil {
 		rt := i.rt
 		i.rt, i.exports = nil, nil
