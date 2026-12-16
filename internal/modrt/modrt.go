@@ -23,7 +23,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fastschema/qjs"
+	"github.com/igorrius/qjs"
 )
 
 // Host serves a module's call of the host API: name is the function
@@ -299,7 +299,7 @@ func (i *Instance) Call(ctx context.Context, fn string, arg json.RawMessage) (ou
 	if len(arg) == 0 {
 		arg = json.RawMessage("null")
 	}
-	a := parseJSON(c, string(arg))
+	a := c.ParseJSON(string(arg))
 	defer a.Free()
 	this := c.NewUndefined()
 	res, err := c.Invoke(f, this, a)
@@ -326,9 +326,9 @@ func (i *Instance) Call(ctx context.Context, fn string, arg json.RawMessage) (ou
 	if s == "" || s == "undefined" {
 		s = "null"
 	}
-	// QuickJS does not count every allocation against Memory (arrays slip
-	// through), so an instance whose WASM memory grew past four times the
-	// limit is dropped after the call and loaded afresh for the next one.
+	// A safety net under QuickJS's own limit, which counts only the JS
+	// heap: an instance whose WASM memory grew past four times the limit
+	// is dropped after the call and loaded afresh for the next one.
 	size := int64(i.rt.Mem().Size())
 	i.memory.Store(size)
 	grown = size > 4*int64(i.limits.Memory)
@@ -336,9 +336,8 @@ func (i *Instance) Call(ctx context.Context, fn string, arg json.RawMessage) (ou
 }
 
 // stringify returns JSON.stringify(v), "undefined" when it gives no string.
-// It does not use qjs's Value.JSONStringify: that frees the C string before
-// Go reads it, so the next allocation can overwrite its first bytes and a
-// result of some lengths comes back garbled.
+// It calls JSON.stringify as JavaScript, so a throwing toJSON or a cycle
+// comes back as an error.
 func stringify(rt *qjs.Runtime, v *qjs.Value) (string, error) {
 	c := rt.Context()
 	j := c.Global().GetPropertyStr("JSON")
@@ -353,30 +352,7 @@ func stringify(rt *qjs.Runtime, v *qjs.Value) (string, error) {
 	if !out.IsString() {
 		return "undefined", nil
 	}
-	return goString(rt, out), nil
-}
-
-// goString stands in for qjs's Value.String, which frees only the pointer
-// to the C string and never the string itself (JS_FreeCString): a copy of
-// every string read from the module stayed in its WASM memory.
-func goString(rt *qjs.Runtime, v *qjs.Value) string {
-	c := rt.Context()
-	p := c.Call("QJS_ToCString", c.Raw(), v.Raw()).Raw()
-	if p == 0 {
-		return ""
-	}
-	defer c.FreeHandle(p)
-	m := rt.Mem()
-	addr, size := m.UnpackPtr(p)
-	if addr == 0 {
-		return ""
-	}
-	defer c.Call("JS_FreeCString", c.Raw(), uint64(addr))
-	b, err := m.Read(addr, uint64(size))
-	if err != nil {
-		panic(err)
-	}
-	return string(b)
+	return out.String(), nil
 }
 
 // MemoryBytes is the size of the instance's WASM memory (0 when dead). It
@@ -427,21 +403,21 @@ func (i *Instance) bridge(this *qjs.This) (v *qjs.Value, err error) {
 	c := this.Context()
 	defer func() {
 		if p := recover(); p != nil {
-			v, err = newString(c, refusalJSON("internal", "the host failed")), nil
+			v, err = c.NewString(refusalJSON("internal", "the host failed")), nil
 		}
 	}()
 	args := this.Args()
-	defer func() { // qjs hands the arguments over as copies and never frees them
+	defer func() { // the arguments are ours (qjs's This.Args): free them
 		for _, a := range args {
 			a.Free()
 		}
 	}()
 	if len(args) != 2 {
-		return newString(c, refusalJSON("invalid", "bad host call")), nil
+		return c.NewString(refusalJSON("invalid", "bad host call")), nil
 	}
-	name, raw := goString(i.rt, args[0]), goString(i.rt, args[1])
+	name, raw := args[0].String(), args[1].String()
 	if len(raw) > MaxCallSize {
-		return newString(c, refusalJSON("too_large", "the arguments are larger than 1 MiB")), nil
+		return c.NewString(refusalJSON("too_large", "the arguments are larger than 1 MiB")), nil
 	}
 	// The host's time (a database, a request to a site) is not the
 	// module's: the time limit stops while the host works.
@@ -456,31 +432,14 @@ func (i *Instance) bridge(this *qjs.This) (v *qjs.Value, err error) {
 	if herr != nil {
 		var r *Refusal
 		if errors.As(herr, &r) {
-			return newString(c, refusalJSON(r.Code, r.Message)), nil
+			return c.NewString(refusalJSON(r.Code, r.Message)), nil
 		}
-		return newString(c, refusalJSON("internal", "the host failed")), nil
+		return c.NewString(refusalJSON("internal", "the host failed")), nil
 	}
 	if len(res) == 0 {
 		res = json.RawMessage("null")
 	}
-	return newString(c, `{"ok":`+string(res)+`}`), nil
-}
-
-// newString and parseJSON stand in for qjs's Context.NewString and
-// ParseJSON, which copy the Go string into the WASM heap and never free the
-// copy (ParseJSON "frees" it as a JS value, which does nothing): every event
-// and every host call leaked its JSON there, and the instance's memory only
-// grew (K7's telemetry module, 2026-12-15).
-func newString(c *qjs.Context, s string) *qjs.Value {
-	h := c.NewStringHandle(s)
-	defer c.FreeHandle(h.Raw())
-	return c.Call("QJS_NewString", c.Raw(), h.Raw())
-}
-
-func parseJSON(c *qjs.Context, s string) *qjs.Value {
-	h := c.NewStringHandle(s)
-	defer c.FreeHandle(h.Raw())
-	return c.Call("QJS_ParseJSON", c.Raw(), h.Raw())
+	return c.NewString(`{"ok":` + string(res) + `}`), nil
 }
 
 func refusalJSON(code, msg string) string {

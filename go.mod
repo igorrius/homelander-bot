@@ -5,9 +5,9 @@ go 1.27.5
 require (
 	filippo.io/age v1.4.0
 	github.com/PaulSonOfLars/gotgbot/v2 v2.0.0-rc.37
-	github.com/fastschema/qjs v0.0.6
 	github.com/igorrius/go-vein v0.1.2
 	github.com/igorrius/promtop v0.6.0
+	github.com/igorrius/qjs v0.1.0
 	github.com/klauspost/compress v1.20.5
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
