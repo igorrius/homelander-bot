@@ -305,9 +305,10 @@ and Homelander draws them on every surface in its own look (the bot as one messa
 "people": {"read": true}
 ```
 
-- `pages` (≤ 10): `name` `[a-z][a-z0-9_]*` ≤ 24; `title` by language ≤ 60; `icon` one of `gavel, vote, file, list,
-  calendar, chart, users, user, home, building, key, car, tool, bolt, droplet, flame, bell, message, clipboard,
-  check, alert, info, settings, star, heart, money, box, map, clock, shield`; `permission` one of the module's
+- `pages` (≤ 10): `name` `[a-z][a-z0-9_]*` ≤ 24; `title` by language ≤ 60; `icon` any name of the Tabler Icons
+  outline set (about 5,500: `gavel`, `file-text`, `users`, `calendar-event`, `bulb`, … as on tabler.io/icons);
+  `parent` another page of the module this one belongs under (one level): menus leave the sub-page out while its
+  parent is there, and its crumbs lead back to the parent; `permission` one of the module's
   own; `surfaces` any of `admin` (staff only), `cabinet`, `bot`; `admin_group` the panel's menu group:
   `residents`, `buildings`, `communication` or `affairs` (default); `card: true` (with `cabinet`) also shows
   the page's short form on the cabinet home; `command` (a page with `bot`) its own command in the bot's menu,
@@ -323,7 +324,7 @@ and Homelander draws them on every surface in its own look (the bot as one messa
 
 | `type` | When | `data` | Return |
 |---|---|---|---|
-| `view:<page>` | someone opens the page (or its card) | `{page, arg, surface, user, permissions, resident, locale, premises?}`; `surface` `admin`, `cabinet`, `bot` or `card` | `{title?, blocks: […]}` or the array of blocks |
+| `view:<page>` | someone opens the page (or its card) | `{page, arg, surface, user, permissions, resident, locale, premises?}`; `surface` `admin`, `cabinet`, `bot` or `card` | the page markup (below) or the array of blocks |
 | `call:<page>` | a `call` button on the page was pressed | `{page, call, arg, …as view}` | `{ok?, text?, goto?: {page?, arg}}` or a string |
 | `form:<form>` | someone sent the form | `{form, values, arg, …as view}`; `values` already checked against the fields | `{ok?, text?, errors?: {field: "why"}, goto?}` or a string |
 
@@ -333,31 +334,111 @@ button, a tab or the pager gave: an id, a filter, a page number. Every call and 
 60 opens and 20 calls or forms a minute per person. An answer outside the catalog, an error or a timeout shows "it
 didn't work" and goes to the log, with the reason.
 
-**Blocks** (≤ 60 a page, ≤ 64 KB). Every block may have `tone`: `default`, `muted`, `info`, `success`, `warning`,
-`danger`.
+### Page markup
+
+A page is a tree: **containers** hold other blocks, **components** show things. The module never brings CSS or HTML;
+look comes from a few **tokens**, so every page fits the panel, the cabinet, the phone, the dark theme and the bot.
+
+`view:<page>` answers `{title?, subtitle?, badge?: {text, tone?}, crumbs?, actions?, menu?, blocks: […]}`:
+
+- `crumbs` (≤ 6) `[{label, page?, arg?}]`: the way back, e.g. `[{"label": "Board"}, {"label": "Questions", "page":
+  "journal"}, {"label": "No. 12"}]`; the last one is the page itself. Without them a sub-page shows the module and
+  its parent. Don't make "◀ Back" buttons: crumbs are the back button (the bot gets a ◀ key from them).
+- `actions` (≤ 4) buttons beside the title, `menu` (≤ 10) buttons under "⋯".
+
+Limits: ≤ 60 blocks at the top, ≤ 400 blocks in all, nesting ≤ 6 deep, ≤ 256 KB.
+
+**Containers**
 
 | `type` | Fields |
 |---|---|
-| `heading` | `text` |
-| `text` | `text` (≤ 4000): `**bold**`, `_italic_`, `[link](https://…)`, line breaks |
+| `section` | `title?`, `description?`, `icon?`, `badge?`, `actions?` (≤ 4), `collapsible?`, `collapsed?`, `variant?` (`card` default, `plain`, `subtle`), `tone?` (a coloured edge), `gap?`, `children` |
+| `card` | `title`, `subtitle?`, `icon?`, `badge?`, `image?`, `open?`, `actions?` (≤ 4), `gap?`, `children?` |
+| `grid` | `cols` (1–4; a phone shows one), `gap?`, `children` |
+| `row` | `align?`, `gap?`, `children` side by side (they wrap on a phone) |
+| `split` | `children` (main, ⅔) and `aside` (⅓): the aside goes under the main part on a phone |
+| `tabs` | `items: [{label, icon?, count?, children}]` (2–8): switched in place. Or the old way, `items: [{label, arg}]`, `active?`: each tab opens the page with its arg |
+
+**Components**
+
+| `type` | Fields |
+|---|---|
+| `heading` | `text`, `level?` (1–3), `icon?`, `align?` |
+| `text` | `text` (≤ 4000): `**bold**`, `_italic_`, `[link](https://…)`; `size?`, `weight?`, `align?` |
 | `notice` | `text`, `title?` |
-| `stats` | `items: [{label, value, hint?, tone?}]` (≤ 8): big figures |
-| `fields` | `items: [{label, value, hint?, tone?}]` (≤ 30): label and value lines |
-| `table` | `columns: [{key, label, align?}]` (≤ 8), `rows: [{cells: {key: value}, buttons?, tone?}]` (≤ 100), `empty?` |
-| `cards` | `items: [{title, subtitle?, text?, badge?: {text, tone?}, meta?, buttons?}]` (≤ 50) |
+| `badge` | `text` (≤ 40), `size?` |
+| `stats` | `items: [{label, value, hint?, tone?}]` (≤ 8): big figures; `size?` |
+| `fields` | `items: [{label, value, hint?, tone?, badge?, icon?}]` (≤ 30), `cols?` (1–4, default 2) |
+| `table` | see below |
+| `list` | `items: [{title, subtitle?, meta?, badge?, icon?, avatar?, open?, buttons?}]` (≤ 100): a list to tap through |
+| `cards` | `items: [{title, subtitle?, text?, badge?, meta?, buttons?}]` (≤ 50) |
 | `progress` | `label`, `value`, `max`, `text?` |
 | `timeline` | `items: [{at: "YYYY-MM-DD[THH:MM]", title, text?, tone?}]` (≤ 50) |
 | `chart` | `kind: "bar" \| "line"`, `points: [{label, value}]` (≤ 60), `title?`, `unit?` |
-| `tabs` | `items: [{label, arg}]` (2–8), `active?`: each tab opens the page with its `arg` |
+| `document` | `title?`, `text` (≤ 100,000): a protocol or a letter, with copy and print |
+| `image` | `image`, `caption?`, `fit?` (`cover`, `contain`), `size?` (its height) |
+| `gallery` | `items: [{image, text?}]` (≤ 30) |
+| `empty` | `text`, `title?`, `icon?`, `buttons?`: what to show when there is nothing yet |
 | `buttons` | `buttons` (≤ 8) |
 | `pager` | `prev?`, `next?` (the args of those pages), `text?` |
 | `form` | `form` (a form's name), `arg?`, `values?`: the form drawn in the page |
 | `divider` | |
 
-A **button** (`{label, style?, confirm?, arg?}` plus exactly one of `page`, `call`, `form`, `url`; ≤ 3 in a row or
-card): `page` opens one of the module's pages with `arg`; `call` sends `call:<page>` to this page; `form` opens a
-form, prefilled with `values`; `url` is `https://…` or a path of this site. `style` is `default`, `primary`,
-`danger` or `subtle`; `confirm` is the question asked first. In the bot a form opens inside Telegram.
+**Table**: `columns: [{key, label, align?, width?, main?, hide?: "phone"}]` (≤ 8), `rows: [{id?, cells, open?,
+buttons?, tone?}]` (≤ 200), `empty?`, `search?` (`true` or the placeholder: a search box over the rows), `select?:
+{actions: [call buttons]}` (people tick rows; each action's call gets the ticked rows' `id`s, comma-separated, as
+`arg`), `phone?` (`cards`, the default: each row a card titled by the `main` column; `scroll`). A cell is a text or
+`{text, sub?, tone?, badge?: true, icon?, weight?, avatar?}`. A row with `open` is tapped as a whole: don't add an
+"Open" button.
+
+**Tokens**: `tone` `default`, `muted`, `info`, `success`, `warning`, `danger` (any block, badge, row, cell);
+`size` `xs`–`xl` (text, badge, image, stats); `gap` `xs`–`xl` (containers, list, gallery); `weight` `normal`,
+`bold` (text, cells); `align` `left`, `center`, `right` (text, heading, row, empty); `width` `xs`–`xl` (columns).
+A token on a block that doesn't take it is refused.
+
+**Links**: `open` is `{page, arg?}` (a page of this module) or `{url}` (`https://…` or a path of this site).
+
+**Icons**: any name of the Tabler Icons outline set (`icon` on pages, sections, cards, headings, list entries,
+fields, cells, tabs, empty). An unknown name is refused with the reason.
+
+**Pictures**: `{asset: <id>}` (`avatar` may add `text`, the letters shown without a picture). The picture must be in
+an item the module may read (its own data or what `data.read` names), such as an `image` column of a table, and that
+item's module must be on; otherwise the page shows an empty frame. Pictures from other sites are not allowed (they
+would see who opens the page). The admin uploads a picture (`asset_upload`) and puts its id in such a table.
+
+**In the bot** a page is one message: crumbs on top, sections as bold headers, tables and lists numbered with a key
+per row (`1 ›`), every tab one after another, pictures as keys. What a chat can't hold (ticking rows, pictures, a
+long document) gets a "🔎 Open in full" key: the whole page inside Telegram as a Mini App, with its calls and forms.
+
+A recipe for a list with a detail page:
+
+```json
+{"title": "Questions", "actions": [{"label": "New question", "form": "question", "style": "primary"}],
+ "blocks": [{"type": "table", "search": true,
+   "columns": [{"key": "n", "label": "No.", "width": "xs"}, {"key": "q", "label": "Question", "main": true},
+               {"key": "s", "label": "Status", "width": "md"}],
+   "rows": [{"id": "12", "open": {"page": "question", "arg": "12"},
+             "cells": {"n": "12", "q": {"text": "Roof repair", "sub": "until 20.12"},
+                       "s": {"text": "voting", "badge": true, "tone": "info"}}}]}]}
+```
+
+and the detail page (`"parent": "journal"` in the manifest):
+
+```json
+{"title": "Roof repair", "badge": {"text": "voting", "tone": "info"},
+ "crumbs": [{"label": "Board"}, {"label": "Questions", "page": "journal"}, {"label": "No. 12"}],
+ "actions": [{"label": "Close", "call": "close", "arg": "12", "confirm": "Close the vote?"}],
+ "blocks": [{"type": "split",
+   "children": [{"type": "section", "title": "Votes", "icon": "users", "children": [{"type": "list", "items": [
+     {"title": "Flat 3", "avatar": {"text": "F3"}, "badge": {"text": "for", "tone": "success"}}]}]}],
+   "aside": [{"type": "card", "title": "Details", "icon": "info-circle", "children": [{"type": "fields", "cols": 1,
+     "items": [{"label": "Until", "value": "20.12"}, {"label": "Quorum", "badge": {"text": "yes", "tone": "success"}}]}]}]}]}
+```
+
+A **button** (`{label, style?, confirm?, arg?}` plus exactly one of `page`, `call`, `form`, `url`; ≤ 3 in a row,
+card or list entry): `page` opens one of the module's pages with `arg`; `call` sends `call:<page>` to this page;
+`form` opens a form, prefilled with `values`; `url` is `https://…` or a path of this site. `style` is `default`,
+`primary`, `danger` or `subtle`; `confirm` is the question asked first. In the bot a form opens inside Telegram.
 
 An **action's answer** may also carry `buttons` (no `call`): where to go next, such as "Open the journal".
 

@@ -100,10 +100,26 @@ Each page is guarded by one of the module's permissions, so it appears only to p
   the page is also listed in `/services`, above the actions. The page is a message with buttons, and a form opens
   inside Telegram.
 
-The module fills a page from a fixed set of blocks (headings, text, notices, figures, tables, cards, progress, a
-timeline, charts, tabs, buttons, a pager and forms); Homelander draws them in its own look. A module never brings HTML
-or scripts of its own. Every opening, button and form is checked against the permission again on the server, and every
-button press and form sent is in the audit log.
+The module lays a page out from a fixed set of parts that nest: sections that fold, cards, columns, a side panel,
+tabs, and inside them text, figures, label–value fields, tables (search, ticking rows, a row that opens its own page,
+cards on a phone), lists, timelines, charts, documents such as protocols (copy and print), pictures and galleries.
+A page has a title with a badge, crumbs back to where it came from, and buttons beside the title. Icons come from the
+whole [Tabler Icons](https://tabler.io/icons) outline set. Homelander draws all of it in its own look, in the light and
+the dark theme and on a phone. A module never brings HTML, styles or scripts of its own.
+
+A page may be a **sub-page** of another (a question of the board's journal): the menu shows only the main page, and
+the sub-page's crumbs lead back to it.
+
+**Pictures** on a page are pictures of the community's data space that the module may read (for example an image
+column of its own table), and only while the module they belong to is on. A module can't show pictures from other
+sites: they would learn who opens the page.
+
+**In the bot** a page is one message: sections become bold headers, tables and lists numbered lines with a key for
+each, pictures keys that open them. When the page holds more than a message can (ticking rows, pictures, a long
+document), the message has a **🔎 Open in full** key that opens the whole page inside Telegram.
+
+Every opening, button and form is checked against the permission again on the server, and every button press and
+form sent is in the audit log.
 
 A form or a setting may ask for a **person**: the list offers only the people whose roles hold the permission the
 module names (never Administrators by the mere fact of being one, never all residents), so "the chair" or "a board
