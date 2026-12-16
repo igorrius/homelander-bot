@@ -209,6 +209,7 @@
       "invite": "Invite a person",
       "search": "Search",
       "searchHint": "Name, phone or apartment",
+      "searchHintNotes": "Name, phone, apartment or note",
       "clearSearch": "Clear search",
       "house": "House",
       "status": "Status",
@@ -319,6 +320,14 @@
       "noLabels": "No labels",
       "editLabels": "Edit labels",
       "labelsHint": "Messages sent to these labels come to this person in the bot.",
+      "note": {
+        "title": "Staff note",
+        "hint": "Only people given the “Staff notes” permission see it; the person never does. People search finds people by it.",
+        "placeholder": "For example: can weld; don't call after 9 pm",
+        "save": "Save note",
+        "changed": "Changed {{at}} · {{name}}",
+        "tooLong": "At most {{max}} characters."
+      },
       "premise": "Premise",
       "consents": {
         "title": "Data processing consents",
@@ -2952,6 +2961,10 @@
           "name": "Manage people",
           "description": "Invite, change and disable a person, and manage their residencies."
         },
+        "notes": {
+          "name": "Staff notes",
+          "description": "See and write staff notes about people (seen only with this permission) and find people by them."
+        },
         "erase": {
           "name": "Erase personal data",
           "description": "Erase a person's data."
@@ -3344,6 +3357,7 @@
         "erase_requested": "Asked to have data erased",
         "erase_cancelled": "Erase request taken back",
         "erase_declined": "Erase request declined",
+        "note_changed": "Staff note changed",
         "erased": "Data erased"
       },
       "channel": {

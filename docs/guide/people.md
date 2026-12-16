@@ -345,6 +345,12 @@ by an agent.
 everywhere in the panel and in the bot's messages to staff. People who manage penalties still see the messenger id
 they need to apply a penalty.
 
+**Staff notes.** A person's card can carry a free-text **Staff note** ("can weld", "don't call after 9 pm") under
+**Details**. Only staff with the **Staff notes** permission (`people.notes`) see it, write it and find people by it
+in the people search; the person never sees it, and neither do modules, AI agents or reports. The audit log records
+that the note changed and who changed it, never its text. Erasing the person's data deletes the note. Keep it to
+facts the team needs: it is personal data about the person.
+
 ### Who is a resident {#who-is-a-resident}
 
 A resident is simply an active person with at least one premise. There is no **Resident** checkbox:

@@ -3,8 +3,8 @@ package domain
 import "testing"
 
 func TestCatalogKeysUniqueAndKnown(t *testing.T) {
-	if len(PermissionCatalog) != 34 {
-		t.Fatalf("catalog has %d keys, want 34", len(PermissionCatalog))
+	if len(PermissionCatalog) != 35 {
+		t.Fatalf("catalog has %d keys, want 35", len(PermissionCatalog))
 	}
 	seen := map[Permission]bool{}
 	for _, d := range PermissionCatalog {
@@ -35,6 +35,7 @@ func TestRiskFlags(t *testing.T) {
 		PermRolesManage: true, PermPrivacyManage: true, PermIntegrationsManage: true,
 		PermModulesManage:  true, // D1: a module runs code with the data it is given
 		PermRequestsManage: true, // a process names who may act on requests (spec 2026-12-15 §8)
+		PermPeopleNotes:    true, // staff's private judgements about a person
 	}
 	got := map[Permission]bool{}
 	for _, d := range PermissionCatalog {
