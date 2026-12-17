@@ -5,7 +5,14 @@ import type { MyPage, PageContent } from '../../api/modulePages'
 import { i18n } from '../../i18n'
 import { callsTo, mockApi } from '../../test/api'
 import { renderWithProviders } from '../../test/render'
+import { usePremise } from '../../api/stock'
 import { RecordSections } from './RecordSections'
+
+/** The card's own data, as the premise card reads it. */
+function Card() {
+  usePremise(37)
+  return <RecordSections surface="premise" record={37} />
+}
 
 const register: MyPage = { module: 'register', moduleName: { en: 'Register' }, name: 'register', title: { en: 'State register' },
   icon: 'file-certificate', surfaces: ['premise'], adminGroup: 'affairs', card: false }
@@ -29,8 +36,9 @@ describe('module sections on record cards', () => {
       'GET /me/pages': { body: [register, journal] },
       'GET /me/pages/register/register': { body: content },
       'POST /me/pages/register/register/call': { body: { ok: true, text: 'Saved' } },
+      'GET /admin/premises/37': { body: { premise: { id: 37 }, residents: [] } },
     })
-    renderWithProviders(<RecordSections surface="premise" record={37} />)
+    renderWithProviders(<Card />)
     const section = await screen.findByTestId('record-section-register-register')
     expect(within(section).getByRole('heading', { name: 'State register' })).toBeInTheDocument()
     expect(await within(section).findByText('Mismatches: 1')).toBeInTheDocument()
@@ -45,6 +53,8 @@ describe('module sections on record cards', () => {
     await waitFor(() => expect(callsTo(calls, 'POST /me/pages/register/register/call')).toHaveLength(1))
     expect(callsTo(calls, 'POST /me/pages/register/register/call')[0].body).toMatchObject({ call: 'save', arg: '2', surface: 'premise', record: 37 })
     expect(await screen.findByText('Saved')).toBeInTheDocument()
+    // The module may have changed what the card shows, so the card's own data is read again.
+    await waitFor(() => expect(callsTo(calls, 'GET /admin/premises/37')).toHaveLength(2))
   })
 
   it('draws nothing when no module adds a section', async () => {

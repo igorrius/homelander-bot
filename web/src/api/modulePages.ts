@@ -181,7 +181,11 @@ export function useCallPage() {
   const qc = useQueryClient()
   return useMutation<PageReply, ApiError, { module: string; page: string; call: string; arg: string; surface: PageSurface; lang: string; record?: number }>({
     mutationFn: ({ module, page, ...body }) => api(`/me/pages/${enc(module)}/${enc(page)}/call`, { method: 'POST', body: JSON.stringify(body) }),
-    onSettled: (_r, _e, v) => void qc.invalidateQueries({ queryKey: ['me', 'pages', v.module] }),
+    onSettled: (_r, _e, v) => {
+      void qc.invalidateQueries({ queryKey: ['me', 'pages', v.module] })
+      // On a record's card the module may have changed what the card shows (a field it writes): read the card again.
+      if (v.record) void qc.invalidateQueries({ queryKey: ['admin'] })
+    },
   })
 }
 
@@ -196,7 +200,9 @@ export function useSubmitForm() {
   return useMutation<PageReply, ApiError, { module: string; form: string; values: Record<string, unknown>; arg: string; surface: PageSurface; lang: string; record?: number }>({
     mutationFn: ({ module, form, ...body }) => api(`/me/forms/${enc(module)}/${enc(form)}`, { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (r, v) => {
-      if (r.ok) void qc.invalidateQueries({ queryKey: ['me', 'pages', v.module] })
+      if (!r.ok) return
+      void qc.invalidateQueries({ queryKey: ['me', 'pages', v.module] })
+      if (v.record) void qc.invalidateQueries({ queryKey: ['admin'] })
     },
   })
 }
