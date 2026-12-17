@@ -15,6 +15,7 @@ DELETE /api/v1/admin/projects/{id}/cover → projects.manage
 DELETE /api/v1/admin/projects/{id}/stages/{stageId} → projects.manage
 DELETE /api/v1/admin/property/documents/{id} → property.manage
 DELETE /api/v1/admin/property/exports/{token} → privacy.manage
+DELETE /api/v1/admin/property/owners/{id} → property.manage
 DELETE /api/v1/admin/property/ownerships/{id} → property.manage
 DELETE /api/v1/admin/property/poas/{id} → property.manage
 DELETE /api/v1/admin/questionnaires/{id} → questionnaires.manage

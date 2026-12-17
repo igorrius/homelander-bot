@@ -184,6 +184,37 @@ func (r Fields) Find(ctx context.Context, fieldID int64, value string) ([]int64,
 	return out, rows.Err()
 }
 
+// holdsUnique keeps the values whose record holds them for the Unique rule: a rejected ownership record is a decision,
+// kept as a fact, but its values claim nothing.
+const holdsUnique = `NOT (cf.entity = 'ownership' AND EXISTS (SELECT 1 FROM ownerships o WHERE o.id = v.entity_id AND o.state = 'rejected'))`
+
+// Holders returns the records that hold this canonical text of a field (see holdsUnique).
+func (r Fields) Holders(ctx context.Context, fieldID int64, value string) ([]int64, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT v.entity_id FROM custom_field_values v JOIN custom_fields cf ON cf.id = v.field_id
+		WHERE v.field_id = ? AND v.value = ? AND `+holdsUnique+` ORDER BY v.entity_id`, fieldID, value)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+// Duplicated says whether two records hold the same value of a field (see holdsUnique).
+func (r Fields) Duplicated(ctx context.Context, fieldID int64) (bool, error) {
+	var n int
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM (SELECT 1 FROM custom_field_values v JOIN custom_fields cf
+		ON cf.id = v.field_id WHERE v.field_id = ? AND `+holdsUnique+` GROUP BY v.value HAVING count(*) > 1)`, fieldID).Scan(&n)
+	return n > 0, err
+}
+
 // Stats counts the values of every field.
 func (r Fields) Stats(ctx context.Context) ([]domain.FieldStat, error) {
 	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT field_id, count(*) FROM custom_field_values GROUP BY field_id ORDER BY field_id`)

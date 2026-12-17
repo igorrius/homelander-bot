@@ -3,8 +3,8 @@ import { useDebouncedValue, useMediaQuery } from '@mantine/hooks'
 import { IconBuildingStore, IconSearch, IconUser, IconUsers } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { useFields } from '../../../api/fields'
-import { useOwners, type OwnerFieldFilter } from '../../../api/property'
+import { fieldText, useFields } from '../../../api/fields'
+import { useOwners, type Owner, type OwnerFieldFilter } from '../../../api/property'
 import { EmptyState } from '../../../components/EmptyState'
 import { errorText } from '../../../lib/errors'
 import { useLocalized } from '../../../lib/localized'
@@ -22,9 +22,18 @@ function Owners() {
   const [debounced] = useDebouncedValue(q, 250)
   const label = useLocalized()
   const defs = useFields().data?.items ?? []
-  // ?filter=<field id>:missing|filled keeps the owners whose current record has that field empty or filled.
-  const [fid, op] = (params.get('filter') ?? '').split(':')
-  const filter: OwnerFieldFilter | undefined = Number(fid) > 0 && (op === 'missing' || op === 'filled') ? { field: Number(fid), op } : undefined
+  // ?filter=<field id>:missing|filled keeps the owners whose current record has that field empty or filled;
+  // ?filter=records:none the cards no record names (the ones that can be deleted).
+  const raw = params.get('filter') ?? ''
+  const [fid, op] = raw.split(':')
+  const filter: OwnerFieldFilter | undefined = raw === 'records:none' ? { records: 'none' }
+    : Number(fid) > 0 && (op === 'missing' || op === 'filled') ? { field: Number(fid), op } : undefined
+  const shown = defs.filter((d) => d.listColumn)
+  const columns = (o: Owner) => shown
+    .map((d) => [label(d.names), (o.fields?.[d.code] ?? []).map((v) => fieldText(d, v, label, t('common.yes'), t('common.no'))).join(', ')] as const)
+    .filter(([, v]) => v !== '')
+    .map(([n, v]) => `${n}: ${v}`)
+    .join(' · ')
   const owners = useOwners(debounced, page, pageSize, filter)
   const set = (k: string, v: string) =>
     setParams((p) => {
@@ -41,14 +50,15 @@ function Owners() {
       <Group gap="xs" align="flex-start">
         <TextInput placeholder={t('admin.property.search')} aria-label={t('admin.property.search')} leftSection={<IconSearch size={16} />}
           value={q} onChange={(e) => set('q', e.currentTarget.value)} maw={420} style={{ flex: 1 }} />
-        {defs.length > 0 && (
-          <Select aria-label={t('admin.fields.filter')} placeholder={t('admin.fields.filter')} clearable maw={320} data-testid="owners-field-filter"
-            value={filter ? `${filter.field}:${filter.op}` : null} onChange={(v) => set('filter', v ?? '')}
-            data={defs.flatMap((d) => [
+        <Select aria-label={t('admin.property.filter')} placeholder={t('admin.property.filter')} clearable maw={320} data-testid="owners-field-filter"
+          value={filter ? raw : null} onChange={(v) => set('filter', v ?? '')}
+          data={[
+            { value: 'records:none', label: t('admin.property.filterNoRecords') },
+            ...defs.flatMap((d) => [
               { value: `${d.id}:missing`, label: t('admin.fields.filterMissing', { name: label(d.names) }) },
               { value: `${d.id}:filled`, label: t('admin.fields.filterFilled', { name: label(d.names) }) },
-            ])} />
-        )}
+            ]),
+          ]} />
       </Group>
       {owners.isPending ? (
         <Loader />
@@ -66,6 +76,7 @@ function Owners() {
                   <Stack gap={0} miw={0}>
                     <Anchor component={Link} to={`/admin/property/owners/${o.id}`} fw={500} truncate="end">{o.name}</Anchor>
                     <Text size="xs" c="dimmed" truncate="end">{o.userName ? `${t('admin.property.user')}: ${o.userName}` : t('admin.property.noUser')}</Text>
+                    {columns(o) && <Text size="xs" style={{ overflowWrap: 'anywhere' }} data-testid={`owner-columns-${o.id}`}>{columns(o)}</Text>}
                   </Stack>
                 </Group>
                 <Badge variant="light" color="gray" style={{ flexShrink: 0 }}>{t('admin.property.premisesCount', { count: o.premises })}</Badge>

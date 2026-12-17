@@ -22,9 +22,11 @@ export interface Owner {
   userId: number | null
   userName: string
   notes: string
-  /** Premises the owner has records on. */
+  /** Premises the owner has records on, in any state (0 = no record names the card: it can be deleted). */
   premises: number
   createdAt: string
+  /** In the owners list: values of the fields shown in lists, from the owner's current records, by field code. */
+  fields?: Record<string, unknown[]>
 }
 
 /** What ownerships and powers of attorney share: their check against the papers. */
@@ -219,15 +221,14 @@ export function usePropertyStates(house: HouseKey | null, enabled: boolean) {
 }
 
 /** Keeps the owners whose current record has an additional field empty or filled. */
-export interface OwnerFieldFilter {
-  field: number
-  op: 'missing' | 'filled'
-}
+/** Keeps the owners whose current record has a field empty or filled, or the cards no record names ("none"). */
+export type OwnerFieldFilter = { field: number; op: 'missing' | 'filled' } | { records: 'none' }
 
-export function useOwners(q: string, page: number, pageSize = 20, field?: OwnerFieldFilter) {
+export function useOwners(q: string, page: number, pageSize = 20, filter?: OwnerFieldFilter) {
+  const params = !filter ? {} : 'records' in filter ? { records: filter.records } : { field: filter.field, fieldOp: filter.op }
   return useQuery({
-    queryKey: qkp.owners(q, page, field),
-    queryFn: () => api<Page<Owner>>(`/admin/property/owners${queryString({ q, page, pageSize, field: field?.field, fieldOp: field?.op })}`),
+    queryKey: qkp.owners(q, page, filter),
+    queryFn: () => api<Page<Owner>>(`/admin/property/owners${queryString({ q, page, pageSize, ...params })}`),
     placeholderData: keepPreviousData,
   })
 }
@@ -256,6 +257,15 @@ export function useUpdateOwner() {
   const qc = useQueryClient()
   return useMutation<OwnerCard, ApiError, OwnerInput & { id: number }>({
     mutationFn: ({ id, ...body }) => api<OwnerCard>(`/admin/property/owners/${id}`, json('PATCH', body)),
+    onSuccess: () => propertyChanged(qc),
+  })
+}
+
+/** Deletes an owner card that no record names, with a reason for the audit. */
+export function useDeleteOwner() {
+  const qc = useQueryClient()
+  return useMutation<void, ApiError, { id: number; reason: string }>({
+    mutationFn: ({ id, reason }) => api<void>(`/admin/property/owners/${id}`, json('DELETE', { reason })),
     onSuccess: () => propertyChanged(qc),
   })
 }

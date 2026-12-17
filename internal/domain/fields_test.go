@@ -280,3 +280,50 @@ func TestModuleFields(t *testing.T) {
 		t.Errorf("changed = %s", got)
 	}
 }
+
+// A rejected ownership record is a decision kept as a fact: it stays, but its unique values claim nothing, so the
+// right record can take the number; bringing the rejected one back is refused while another holds it.
+func TestUniqueIgnoresRejected(t *testing.T) {
+	t.Parallel()
+	e := newFields(t)
+	rec := e.def("record_no", domain.FieldText, domain.FieldRules{Unique: true})
+	dup := e.own(1, "Іван Зразковий", domain.Share{Num: 1, Den: 1}, "2011-11-28")
+	_, err := e.set(dup.ID, map[string]string{"record_no": `"54009687"`})
+	e.must(err)
+	_, err = e.s.RejectOwnership(ctx, dup.ID, "duplicate", e.a)
+	e.must(err)
+
+	right := e.own(1, "Іван Зразковий", domain.Share{Num: 1, Den: 1}, "2011-11-28")
+	_, err = e.set(right.ID, map[string]string{"record_no": `"54009687"`})
+	e.must(err) // the rejected record does not hold the number
+
+	// The rejected record keeps its value (a fact) and stays.
+	vals, err := e.f.Values(ctx, domain.FieldOnOwnership, []int64{dup.ID})
+	e.must(err)
+	if vals[dup.ID]["record_no"] != "54009687" {
+		t.Fatalf("rejected record lost its value: %v", vals)
+	}
+
+	// Checked again or edited, it would claim the number another record holds.
+	e.upload(1, pdfBytes, dup.ID)
+	_, err = e.s.VerifyOwnership(ctx, dup.ID, e.a)
+	valueErr(t, err, "fields.record_no", "taken")
+	_, err = e.s.UpdateOwnership(ctx, dup.ID, domain.OwnershipInput{ValidFrom: ptrOf("2011-11-29")}, e.a)
+	valueErr(t, err, "fields.record_no", "taken")
+	if o, _ := e.r.Property.Ownership(ctx, dup.ID); o.State != domain.StateRejected {
+		t.Fatalf("state = %s, want rejected", o.State)
+	}
+
+	// Turning Unique on counts only the records that hold their values.
+	_, err = e.f.UpdateDef(ctx, rec.ID, domain.FieldInput{Rules: &domain.FieldRules{}}, e.a)
+	e.must(err)
+	_, err = e.f.UpdateDef(ctx, rec.ID, domain.FieldInput{Rules: &domain.FieldRules{Unique: true}}, e.a)
+	e.must(err)
+	other := e.own(2, "Олена Приклад", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	_, err = e.f.UpdateDef(ctx, rec.ID, domain.FieldInput{Rules: &domain.FieldRules{}}, e.a)
+	e.must(err)
+	_, err = e.set(other.ID, map[string]string{"record_no": `"54009687"`})
+	e.must(err)
+	_, err = e.f.UpdateDef(ctx, rec.ID, domain.FieldInput{Rules: &domain.FieldRules{Unique: true}}, e.a)
+	valueErr(t, err, "rules.unique", "has_duplicates")
+}

@@ -10,10 +10,12 @@ import { DayInput } from '../../../components/DayInput'
 import { documentUrl, formatDay, ownershipCurrent, recordLabel, today, useDeleteDocument, usePremiseProperty, useRecordAction, type Owner,
   type Ownership, type PowerOfAttorney, type PremiseProperty as Data, type PropertyDocument, type RecordKind } from '../../../api/property'
 import { errorText } from '../../../lib/errors'
+import { useLocalized } from '../../../lib/localized'
 import { formatDateTime, formatSize } from '../../../lib/format'
 import { sumShares } from '../../../lib/share'
 import { CloseModal } from './CloseModal'
-import { FieldValuesLines, FieldValuesModal } from './FieldValues'
+import { FieldColumns, FieldValuesLines, FieldValuesModal } from './FieldValues'
+import { takenText } from './takenText'
 import { OwnershipModal } from './OwnershipModal'
 import { PoaModal } from './PoaModal'
 import { ReasonModal } from './ReasonModal'
@@ -36,6 +38,7 @@ const kindOf = (r: Rec): RecordKind => ('share' in r ? 'ownership' : 'poa')
 function RecordRow({ rec, owners, onDialog }: { rec: Rec; owners: Owner[]; onDialog(d: Dialog): void }) {
   const { t, i18n } = useTranslation()
   const defs = useOwnershipFields()
+  const label = useLocalized()
   const kind = kindOf(rec)
   const action = useRecordAction(kind)
   const owner = owners.find((o) => o.id === rec.ownerId)
@@ -45,7 +48,9 @@ function RecordRow({ rec, owners, onDialog }: { rec: Rec; owners: Owner[]; onDia
     : t('admin.property.since', { date: formatDay(rec.validFrom, lang) })
   const verify = () => action.mutate({ id: rec.id, action: 'verify' }, {
     onSuccess: () => notifications.show({ message: t('admin.property.saved'), color: 'green' }),
-    onError: (e) => notifications.show({ message: e.fields.document ? t('admin.property.verifyHint') : errorText(t, e), color: 'red' }),
+    onError: (e) => notifications.show({
+      message: e.fields.document ? t('admin.property.verifyHint') : takenText(t, e, defs, label) ?? errorText(t, e), color: 'red',
+    }),
   })
   return (
     <Group justify="space-between" gap="xs" wrap="nowrap" align="flex-start" data-testid={`record-${kind}-${rec.id}`}>
@@ -56,10 +61,11 @@ function RecordRow({ rec, owners, onDialog }: { rec: Rec; owners: Owner[]; onDia
             : <Text size="sm" c="dimmed">{`→ ${rec.repUserName || rec.repName}`}</Text>}
         </Group>
         {'scope' in rec && <Text size="xs" style={{ overflowWrap: 'anywhere' }}>{rec.scope}</Text>}
-        {'share' in rec && <FieldValuesLines rec={rec} defs={defs} />}
         <Text size="xs" c="dimmed">
           {dates} · {t('admin.property.documents')}: {rec.documentIds.length}
         </Text>
+        {'share' in rec && <FieldColumns rec={rec} defs={defs} />}
+        {'share' in rec && <FieldValuesLines rec={rec} defs={defs} />}
         {rec.state === 'verified' && rec.verifiedBy && (
           <Text size="xs" c="dimmed">{t('admin.property.verifiedBy', { name: rec.verifiedBy.name, date: formatDateTime(rec.verifiedAt, lang) })}</Text>
         )}

@@ -6,11 +6,13 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { useHouses } from '../../../api/admin'
+import { fieldText, useOwnershipFields } from '../../../api/fields'
 import { formatDay, usePropertyQueue, useRecordAction, type QueueItem } from '../../../api/property'
 import { useEntrances, type HouseKey } from '../../../api/stock'
 import { EmptyState } from '../../../components/EmptyState'
 import { errorText } from '../../../lib/errors'
 import { formatDateTime } from '../../../lib/format'
+import { useLocalized } from '../../../lib/localized'
 import { entranceLabel, orderedHouses, premisePlace } from '../../../lib/premises'
 import { ModuleGate } from '../ModuleOff'
 import { DocumentViewer } from './DocumentViewer'
@@ -38,6 +40,8 @@ export function RecordFacts({ item }: { item: QueueItem }) {
   const o = item.ownership
   const p = item.poa
   const rec = o ?? p!
+  const defs = useOwnershipFields()
+  const label = useLocalized()
   return (
     <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm" verticalSpacing="xs">
       <Fact label={t('admin.property.premise')}>
@@ -48,6 +52,9 @@ export function RecordFacts({ item }: { item: QueueItem }) {
         {item.owner.kind === 'organisation' && <Text span c="dimmed">{` · ${t('admin.property.ownerKind.organisation')}`}</Text>}
       </Fact>
       {o && <Fact label={t('admin.property.share')}>{o.share}</Fact>}
+      {o && defs.filter((d) => d.listColumn).map((d) => (
+        <Fact key={d.code} label={label(d.names)}>{fieldText(d, o.fields?.[d.code], label, t('common.yes'), t('common.no')) || '—'}</Fact>
+      ))}
       {p && <Fact label={t('admin.property.rep')}>{p.repUserName || p.repName}</Fact>}
       {p && <Fact label={t('admin.property.scope')}>{p.scope}</Fact>}
       <Fact label={t('admin.property.from')}>{formatDay(rec.validFrom, i18n.language)}</Fact>

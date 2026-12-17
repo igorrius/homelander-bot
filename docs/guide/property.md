@@ -34,7 +34,13 @@ An owner is a **Person** or an **Organisation**, with its name as in the papers 
 
 **Residents → Property → Owners** lists every owner, with a search by name or notes. An owner's
 card shows the notes, the linked user and all their records on every premise, and the powers of
-attorney they gave.
+attorney they gave: those that stand today on top, ended and rejected ones in a collapsed **History**,
+as on the premise card.
+
+A card no record names (none of any state: current, ended or rejected) can be removed with **Delete…** on
+it, with a reason; the audit log keeps the card and the reason. This happens when a record is moved to
+the real owner and the first card is left empty. The **Filter** list on Owners has **No records** to find
+such cards. A card with records stays: rejected and ended records are facts and are never deleted.
 
 ### Ownership
 
@@ -234,9 +240,13 @@ A field has:
 - a **name** in each language the community uses, and a **code** (Latin letters, digits and `_`, such as
   `property_no`) used by files, modules and the export; the code can't change later;
 - a **type**: text, number, date, yes / no, one of a list, several of a list, phone, e-mail or link;
-- **rules**: required, unique (no two records share a value), and for text a **pattern** (a regular
+- **rules**: required, unique (no two records share a value; a rejected record does not count, so the
+  right record can take the number a rejected duplicate has, and the rejected one can't be brought back
+  while the number is taken), and for text a **pattern** (a regular
   expression the whole value must match: `\d{13}` for exactly 13 digits, `\d{1,12}` for up to 12);
-- whether the **owners search** finds owners by it, whether it is a column of the [register
+- whether the **owners search** finds owners by it, whether it is **shown in lists** (next to the share and
+  date on the premise and owner cards, a dash when empty, in the checking queue and in the owners list),
+  whether it is a column of the [register
   export](#export), and whether the **owner sees it** in their cabinet (otherwise only the admin panel does).
 
 Fields sit on ownership records, not on people or premises: when a flat is sold, the new record starts
@@ -254,7 +264,7 @@ To fill values:
   can't be read; **Write** saves the valid lines. Empty cells change nothing.
 - **By a module** that you allowed to write the field (see [modules](build-a-module.md)).
 
-On **Property → Owners**, the search also finds owners by searchable fields, and the **Filter by field**
+On **Property → Owners**, the search also finds owners by searchable fields, and the **Filter**
 list keeps the owners whose current record has a field empty or filled, so you can see whose numbers are
 still missing. A field you no longer need goes to the archive: its values stay but are hidden; restore it
 to bring them back. A field with values keeps its type. Every change of a field and of a value is in the
