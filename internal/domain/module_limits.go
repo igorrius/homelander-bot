@@ -73,6 +73,7 @@ func ModuleLimits() []ModuleLimit {
 		{"Pages", fmt.Sprintf("≤ %d pages, ≤ %d forms of ≤ %d fields; an answer ≤ %d blocks at the top, ≤ %d in all, nesting ≤ %d, ≤ %s, a table ≤ %d rows, ≤ %d buttons (≤ %d a row), an arg ≤ %d characters, a text ≤ %d characters; in the bot ≤ %d characters and ≤ %d buttons",
 			moduleMaxPages, moduleMaxForms, moduleMaxFormField, pageMaxBlocks, pageMaxNodes, pageMaxDepth, size(pageMaxBytes), pageMaxRows, pageMaxButtons, pageMaxRowButtons, pageMaxArg, pageMaxText, botPageMaxText, botPageMaxKeys)},
 		{"Page use", fmt.Sprintf("one person opens ≤ %d pages and makes ≤ %d calls or forms a minute", pageOpensPerMinute, pageCallsPerMinute)},
+		{"Menu number", fmt.Sprintf("pages.badge takes a whole number 0–%d (0 or null removes it)", pageBadgeMax)},
 		{"module_test", fmt.Sprintf("≤ %d events, ≤ %s of fake time, ≤ %d recorded writes", moduleTestEvents, dur(moduleTestMaxAfter), moduleTestActions)},
 	}
 }
