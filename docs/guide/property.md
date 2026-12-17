@@ -256,6 +256,7 @@ A field has:
   premise of the owner; a dash when empty),
   whether it is a column of the [register
   export](#export), and whether the **owner sees it** in their cabinet (otherwise only the admin panel does).
+In the owners list premises go in address order; past four, the first three show and «N more» opens the rest.
 
 Fields sit on ownership records, not on people or premises: when a flat is sold, the new record starts
 empty and the old one keeps its numbers in the history. Numbers are kept as text, so leading zeros and long

@@ -134,4 +134,15 @@ describe('Additional fields', () => {
     expect(tree).toHaveTextContent('№ майна: 2892570380000')
     expect(tree).toHaveTextContent('№ запису: —')
   })
+  it('lists an owner of many premises in address order, folding all but the first three', async () => {
+    const recs = ['12', '3', '40', '7', '1'].map((n, i) => ({ id: 30 + i, premise: { ...premise, id: 50 + i, number: n }, share: '1/1', fields: {} }))
+    mockApi({ ...routes, 'GET /admin/fields': { body: { items: [], max: 100 } },
+      'GET /admin/property/owners': { body: { items: [{ ...ivan, records: recs }], total: 1 } } })
+    const { user } = renderApp('/admin/property/owners')
+    const tree = await screen.findByTestId('owner-records-1')
+    const shown = () => within(tree).getAllByTestId(/^owner-record-/).map((e) => e.getAttribute('data-testid'))
+    expect(shown()).toEqual(['owner-record-34', 'owner-record-31', 'owner-record-33']) // кв. 1, 3, 7
+    await user.click(within(tree).getByTestId('owner-records-more-1'))
+    expect(shown()).toEqual(['owner-record-34', 'owner-record-31', 'owner-record-33', 'owner-record-30', 'owner-record-32'])
+  })
 })

@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { fieldText, useFields, type FieldDef } from '../../../api/fields'
-import { useOwners, type Owner, type OwnerFieldFilter } from '../../../api/property'
+import { useOwners, type Owner, type OwnerFieldFilter, type OwnerListRecord } from '../../../api/property'
 import { premisePlace } from '../../../lib/premises'
 import { EmptyState } from '../../../components/EmptyState'
 import { errorText } from '../../../lib/errors'
@@ -51,8 +51,8 @@ function Owners() {
       <PropertyHeader view="owners" />
       <Group gap="xs" align="flex-start">
         <TextInput placeholder={t('admin.property.search')} aria-label={t('admin.property.search')} leftSection={<IconSearch size={16} />}
-          value={q} onChange={(e) => set('q', e.currentTarget.value)} maw={420} style={{ flex: 1 }} />
-        <Select aria-label={t('admin.property.filter')} placeholder={t('admin.property.filter')} clearable maw={320} data-testid="owners-field-filter"
+          value={q} onChange={(e) => set('q', e.currentTarget.value)} maw={420} miw={220} style={{ flex: 1 }} />
+        <Select aria-label={t('admin.property.filter')} placeholder={t('admin.property.filter')} clearable maw={320} miw={200} style={{ flex: 1 }} data-testid="owners-field-filter"
           value={filter ? raw : null} onChange={(v) => set('filter', v ?? '')}
           data={[
             { value: 'records:none', label: t('admin.property.filterNoRecords') },
@@ -110,31 +110,50 @@ function Owners() {
  * An owner's current records in the list as a small tree: each premise with its share, and under it, indented,
  * the fields shown in lists, one per line ("—" when empty, so a missing number is seen).
  */
+// premiseOrder sorts an owner's premises the way people read an address: house, then apartments before other types, then number.
+function premiseOrder(a: OwnerListRecord, b: OwnerListRecord): number {
+  const x = a.premise, y = b.premise
+  return x.houseName.localeCompare(y.houseName, undefined, { numeric: true })
+    || Number(x.type !== 'apartment') - Number(y.type !== 'apartment')
+    || x.type.localeCompare(y.type)
+    || x.number.localeCompare(y.number, undefined, { numeric: true })
+}
+
+const recordsFolded = 3
+
 function OwnerRecords({ owner, shown }: { owner: Owner; shown: FieldDef[] }) {
   const { t } = useTranslation()
   const label = useLocalized()
-  const recs = owner.records ?? []
+  const [open, setOpen] = useState(false)
+  const recs = [...(owner.records ?? [])].sort(premiseOrder)
   if (recs.length === 0) return null
+  // A short fold leaves nothing worth hiding: «Ще 1» costs as much room as the record itself.
+  const fold = !open && recs.length > recordsFolded + 1
+  const visible = fold ? recs.slice(0, recordsFolded) : recs
   return (
-    <Stack gap={6} mt="xs" pl={32} data-testid={`owner-records-${owner.id}`}>
-      {recs.map((r) => (
-        <Stack key={r.id} gap={0}>
-          <Group gap={6} wrap="wrap">
-            <Anchor component={Link} to={`/admin/premises/${r.premise.id}`} size="sm">{premisePlace(t, r.premise)}</Anchor>
-            <Badge variant="outline" color="gray" size="sm">{r.share}</Badge>
-          </Group>
+    <Stack gap={4} mt="xs" pl={32} data-testid={`owner-records-${owner.id}`}>
+      {visible.map((r) => (
+        <Group key={r.id} gap={6} wrap="wrap" align="baseline" data-testid={`owner-record-${r.id}`}>
+          <Anchor component={Link} to={`/admin/premises/${r.premise.id}`} size="sm">{premisePlace(t, r.premise)}</Anchor>
+          <Badge variant="outline" color="gray" size="sm" tt="none">{r.share}</Badge>
           {shown.length > 0 && (
-            <Stack gap={0} pl="md" style={{ borderLeft: '2px solid var(--mantine-color-default-border)' }}>
+            // The fields move to the next line together on a narrow screen, never split from each other.
+            <Group gap={8} wrap="wrap">
               {shown.map((d) => (
                 <Text key={d.code} size="xs" style={{ overflowWrap: 'anywhere' }}>
                   <Text span c="dimmed" size="xs">{`${label(d.names)}: `}</Text>
                   {fieldText(d, r.fields[d.code], label, t('common.yes'), t('common.no')) || '—'}
                 </Text>
               ))}
-            </Stack>
+            </Group>
           )}
-        </Stack>
+        </Group>
       ))}
+      {recs.length > recordsFolded + 1 && (
+        <Anchor component="button" type="button" size="xs" ta="left" onClick={() => setOpen(!open)} data-testid={`owner-records-more-${owner.id}`}>
+          {open ? t('admin.property.recordsLess') : t('admin.property.recordsMore', { n: recs.length - recordsFolded })}
+        </Anchor>
+      )}
     </Stack>
   )
 }

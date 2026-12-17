@@ -2172,6 +2172,8 @@
       "fieldsHeading": "Additional fields of ownership records",
       "ownerCreated": "Owner added",
       "addRecordHint": "To add a record, open the premise's card: “+ Owner” → “Existing owner”.",
+      "recordsMore": "{{n}} more ▾",
+      "recordsLess": "Show less ▴",
       "uniqueTaken": "{{names}}: another record already has this number. A rejected record with the same number cannot be brought back."
     },
     "projects": {
