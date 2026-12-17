@@ -89,6 +89,9 @@ func permissionsOf(m ModuleManifest) ModulePermissions {
 	if m.Stock.Read {
 		p.Messages = append(p.Messages, "stock_read")
 	}
+	if m.Property.Read {
+		p.Messages = append(p.Messages, "property_read")
+	}
 	if m.People.Read {
 		p.Messages = append(p.Messages, "people_read")
 	}

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { pickText } from '../../api/installedModules'
-import { type PageBlock, type PageButton, type PageCrumb, type PageReply, type PageSurface, useCallPage, useModulePage, useMyPages } from '../../api/modulePages'
+import { type PageBlock, type PageButton, type PageCrumb, type PageReply, useCallPage, useModulePage, useMyPages } from '../../api/modulePages'
 import { errorText } from '../../lib/errors'
 import { ModuleForm } from './ModuleForm'
 import { PageBody, PageHead, type NodeActions, type PageNode } from './PageNodes'
@@ -23,7 +23,7 @@ function replyAlert(t: (k: string) => string, r: PageReply): { color: string; te
  * A module's page in the panel (/admin/m/:module/:page) or the cabinet (/my/m/:module/:page): the blocks the module
  * answered, and what its buttons do. The arg is in the address, so a tab or a page of a table can be linked to.
  */
-export function ModulePageScreen({ surface }: { surface: Exclude<PageSurface, 'card'> }) {
+export function ModulePageScreen({ surface }: { surface: 'admin' | 'cabinet' }) {
   const { t, i18n } = useTranslation()
   const { module = '', page = '' } = useParams()
   const [params] = useSearchParams()

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -32,6 +33,33 @@ const (
 	PageSurfaceBot     = "bot"
 	PageSurfaceCard    = "card"
 )
+
+// Record surfaces: a page drawn as a section of a record's card in the admin panel (staff only). The event carries
+// the record ({"kind", "id"}) and nothing else of it: the module reads what its manifest allows (stock.premise,
+// property.records, fields.get), never people's details from the card.
+const (
+	PageSurfacePremise = "premise"
+	PageSurfaceOwner   = "owner"
+	PageSurfacePerson  = "person"
+)
+
+// RecordSurfaces are the cards a module page can add a section to.
+var RecordSurfaces = []string{PageSurfacePremise, PageSurfaceOwner, PageSurfacePerson}
+
+// IsRecordSurface says whether a surface is a record's card.
+func IsRecordSurface(s string) bool { return slices.Contains(RecordSurfaces, s) }
+
+type pageRecordKey struct{}
+
+// WithPageRecord tells a page event on a record surface which record's card it is drawn on.
+func WithPageRecord(ctx context.Context, id int64) context.Context {
+	return context.WithValue(ctx, pageRecordKey{}, id)
+}
+
+func pageRecord(ctx context.Context) int64 {
+	id, _ := ctx.Value(pageRecordKey{}).(int64)
+	return id
+}
 
 // Admin menu groups a module page may join (no new groups).
 var pageAdminGroups = []string{"residents", "buildings", "communication", "affairs"}
@@ -185,7 +213,7 @@ func checkPages(v validation, m *ModuleManifest) {
 			v.add(f+".surfaces", "required")
 		}
 		for j, s := range p.Surfaces {
-			if (s != PageSurfaceAdmin && s != PageSurfaceCabinet && s != PageSurfaceBot) || slices.Index(p.Surfaces, s) != j {
+			if (s != PageSurfaceAdmin && s != PageSurfaceCabinet && s != PageSurfaceBot && !IsRecordSurface(s)) || slices.Index(p.Surfaces, s) != j {
 				v.add(f+".surfaces", "invalid")
 			}
 		}

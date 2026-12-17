@@ -96,6 +96,20 @@ describe('UserCardPage', () => {
     await waitFor(() => expect(tab.textContent).toContain('2'))
   })
 
+  it('lists a module page drawn on person cards under modules and opens it for this person', async () => {
+    const { calls } = mockApi(routes(userCard(), {
+      'GET /me/pages': { body: [{ module: 'gate', moduleName: { uk: 'Ворота' }, name: 'passes', title: { uk: 'Перепустки' }, icon: 'key',
+        surfaces: ['person'], card: false }] },
+      'GET /me/pages/gate/passes': { body: { blocks: [{ type: 'text', text: 'Дві перепустки' }] } },
+    }))
+    const { user } = renderApp('/admin/users/5')
+    await user.click(await section('Перепустки'))
+    expect(await screen.findByText('Дві перепустки')).toBeInTheDocument()
+    const open = callsTo(calls, 'GET /me/pages/gate/passes')[0]
+    expect(open.query.get('surface')).toBe('person')
+    expect(open.query.get('record')).toBe('5')
+  })
+
   it('opens details for a section whose module is off', async () => {
     mockApi(routes(userCard()))
     renderApp('/admin/users/5?tab=penalties')

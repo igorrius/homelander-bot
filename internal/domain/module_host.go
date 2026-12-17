@@ -206,6 +206,8 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.stockPremise(ctx, args)
 	case "stock.premises":
 		return run.stockPremises(ctx, args)
+	case "property.ownerships":
+		return run.propertyOwnerships(ctx, args)
 	case "http.fetch":
 		return run.httpFetch(ctx, args)
 	case "http.send":

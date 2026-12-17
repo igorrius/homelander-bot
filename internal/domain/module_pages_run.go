@@ -76,7 +76,9 @@ func (r *ModuleRuntime) PagesFor(ctx context.Context, userID int64) ([]ModulePag
 			if !u.Can(ModulePermission(m.Code, p.Permission)) {
 				continue
 			}
-			surfaces := slices.DeleteFunc(slices.Clone(p.Surfaces), func(s string) bool { return s == PageSurfaceAdmin && !u.HasRole() })
+			surfaces := slices.DeleteFunc(slices.Clone(p.Surfaces), func(s string) bool {
+				return (s == PageSurfaceAdmin || IsRecordSurface(s)) && !u.HasRole()
+			})
 			if len(surfaces) == 0 {
 				continue
 			}
@@ -127,11 +129,22 @@ func formGuard(name string) func(ModuleManifest) (string, bool) {
 	}
 }
 
-// pagePayload is what every page and form event carries about who and where.
+// pagePayload is what every page and form event carries about who and where. On a record surface it also carries
+// the record ({"kind": surface, "id"}), which must exist; only staff draw record cards.
 func (r *ModuleRuntime) pagePayload(ctx context.Context, m InstalledModule, u User, surface, locale string) (map[string]any, error) {
 	perms, resident := rightsOf(m, u)
 	payload := map[string]any{"user": u.ID, "surface": surface, "locale": locale, "permissions": perms,
 		"resident": resident, "request": newRunID()}
+	if IsRecordSurface(surface) {
+		if !u.HasRole() {
+			return nil, ErrActionForbidden
+		}
+		id := pageRecord(ctx)
+		if id <= 0 || !r.recordExists(ctx, surface, id) {
+			return nil, ErrActionUnavailable
+		}
+		payload["record"] = map[string]any{"kind": surface, "id": id}
+	}
 	if m.Manifest.Stock.Read {
 		var err error
 		if payload["premises"], err = r.callerPremises(ctx, u.ID); err != nil {
@@ -139,6 +152,22 @@ func (r *ModuleRuntime) pagePayload(ctx context.Context, m InstalledModule, u Us
 		}
 	}
 	return payload, nil
+}
+
+// recordExists says whether the record a card section is drawn for is there.
+func (r *ModuleRuntime) recordExists(ctx context.Context, kind string, id int64) bool {
+	var err error
+	switch kind {
+	case PageSurfacePremise:
+		_, err = r.R.Premises.Get(ctx, id)
+	case PageSurfaceOwner:
+		_, err = r.R.Property.Owner(ctx, id)
+	case PageSurfacePerson:
+		_, err = r.R.Users.Get(ctx, id)
+	default:
+		return false
+	}
+	return err == nil
 }
 
 func (r *ModuleRuntime) pageLimited(code, kind string, userID int64, per int) bool {

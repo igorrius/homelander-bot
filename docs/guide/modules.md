@@ -99,6 +99,11 @@ Each page is guarded by one of the module's permissions, so it appears only to p
 - **In the bot**, as a command of its own in the bot's menu (such as `/board`), only for the people who may open it;
   the page is also listed in `/services`, above the actions. The page is a message with buttons, and a form opens
   inside Telegram.
+- **On a record's card in the panel** (a premise, an owner card, a person), as a section of that card, for staff
+  whose roles hold the page's permission. On the person card it is an item of the card's menu under Modules. The
+  module learns only which record the card is for, and reads the rest as far as its permissions allow (the premise's
+  number and area, ownership records without names). This is how one community adds what it needs to a card, such
+  as a check against the state register on the premise card.
 
 The module lays a page out from a fixed set of parts that nest: sections that fold, cards, columns, a side panel,
 tabs, and inside them text, figures, label–value fields, tables (search, ticking rows, a row that opens its own page,

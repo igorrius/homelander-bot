@@ -16,6 +16,7 @@ import { FieldColumns } from './FieldValues'
 import { UserSelect } from './Pickers'
 import { ReasonModal } from './ReasonModal'
 import { StateBadge } from './StateBadge'
+import { RecordSections } from '../../../components/modulePage/RecordSections'
 
 /** Changes an owner party's kind, name and notes; their records keep their state. */
 function OwnerModal({ owner, onClose }: { owner: Owner; onClose(): void }) {
@@ -199,6 +200,7 @@ function OwnerView() {
           </Stack>
         </Card>
       </SimpleGrid>
+      <RecordSections surface="owner" record={owner.id} />
       {editing && <OwnerModal owner={owner} onClose={() => setEditing(false)} />}
       {deleting && (
         <ReasonModal opened title={t('admin.property.deleteOwnerTitle')} hint={t('admin.property.deleteOwnerHint')} action={t('common.delete')}
