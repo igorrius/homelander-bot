@@ -39,8 +39,12 @@ describe('Additional fields', () => {
 
   it('lists the fields and creates one', async () => {
     const { calls } = mockApi({ ...routes, 'POST /admin/fields': { status: 201, body: field(3, 'contract_no') } })
-    const { user } = renderApp('/admin/property/fields')
+    const { user } = renderApp('/admin/property/fields') // the old address leads to the module's settings
     const list = await screen.findByTestId('fields-list')
+    expect(screen.getByRole('heading', { name: uk.admin.property.settingsTitle })).toBeInTheDocument()
+    await user.click(within(list).getAllByRole('button', { name: f.edit })[0])
+    expect(await screen.findByTestId('field-list-column')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
     expect(within(list).getByText('№ майна')).toBeInTheDocument()
     expect(within(list).getByText('property_no')).toBeInTheDocument()
     await user.click(screen.getByTestId('add-field'))
@@ -58,10 +62,11 @@ describe('Additional fields', () => {
       { line: 2, premise: '21', owner: 'Ivan Sample', outcome: 'update', changes: [{ code: 'property_no', before: '', after: '2892570380000' }], errors: {} },
       { line: 3, premise: '99', owner: '', outcome: 'error', changes: [], errors: { premise: 'unknown' } },
     ] }
-    const { calls } = mockApi({ ...routes, 'POST /admin/fields/import': (req) => ({ body: { ...result, dryRun: req.query.get('dryRun') === 'true' } }) })
-    const { user } = renderApp('/admin/property/fields')
-    await screen.findByTestId('fields-list')
-    await user.click(screen.getByRole('button', { name: f.import }))
+    const { calls } = mockApi({ ...routes, 'GET /admin/property/owners': { body: { items: [ivan], total: 1 } },
+      'POST /admin/fields/import': (req) => ({ body: { ...result, dryRun: req.query.get('dryRun') === 'true' } }) })
+    const { user } = renderApp('/admin/property/owners')
+    await screen.findByTestId('owners-list')
+    await user.click(screen.getByTestId('import-fields'))
     const modal = await screen.findByTestId('fields-import')
     await user.type(within(modal).getByLabelText(f.importPaste), 'Квартира;№ майна{enter}21;2892570380000')
     await user.click(within(modal).getByRole('button', { name: f.importCheck }))
@@ -110,18 +115,23 @@ describe('Additional fields', () => {
       'GET /admin/premises/21/property': { body: card },
       'GET /admin/property/queue': { body: { items: [{ kind: 'ownership', ownership: pending, poa: null, premise, owner: ivan, documents: [],
         shares: { day: '2026-12-01', sum: '0/1', ok: false }, grantorOwns: true }], total: 1 } },
-      'GET /admin/property/owners': { body: { items: [{ ...ivan, fields: { property_no: ['2892570380000'], record_no: ['54009687'] } }], total: 1 } },
+      'GET /admin/property/owners': { body: { items: [{ ...ivan, records: [{ id: 11, premise, share: '1/1', fields: { property_no: '2892570380000' } }] }], total: 1 } },
     })
     const { unmount } = renderApp('/admin/premises/21')
     expect(await screen.findByTestId('columns-11')).toHaveTextContent('№ майна: 2892570380000 · № запису: —')
+    expect(screen.getByTestId('edit-fields-11')).toBeInTheDocument()
     unmount()
     const queue = renderApp('/admin/property')
     await queue.user.click(await screen.findByTestId('queue-item'))
     const detail = await screen.findByTestId('queue-detail')
     expect(within(detail).getByText('54009687')).toBeInTheDocument()
     expect(within(detail).getByText('—')).toBeInTheDocument()
+    expect(within(detail).getByTestId('edit-fields-12')).toHaveTextContent(f.values) // fill the numbers next to the scan
     queue.unmount()
     renderApp('/admin/property/owners')
-    expect(await screen.findByTestId('owner-columns-1')).toHaveTextContent('№ майна: 2892570380000 · № запису: 54009687')
+    const tree = await screen.findByTestId('owner-records-1')
+    expect(tree).toHaveTextContent('21')
+    expect(tree).toHaveTextContent('№ майна: 2892570380000')
+    expect(tree).toHaveTextContent('№ запису: —')
   })
 })

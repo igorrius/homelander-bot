@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -26,6 +28,7 @@ type propEnv struct {
 	a       domain.Actor
 	dir     string
 	removed []domain.Document
+	uploads int // files uploaded through upload, each made distinct (a premise refuses a second copy of a file)
 }
 
 func newProp(t *testing.T) *propEnv {
@@ -58,6 +61,9 @@ func (p *propEnv) own(n int, name string, share domain.Share, from string) domai
 
 func (p *propEnv) upload(n int, data []byte, ownerships ...int64) domain.Document {
 	p.t.Helper()
+	if p.uploads++; p.uploads > 1 {
+		data = append(slices.Clone(data), []byte("\n%"+strconv.Itoa(p.uploads))...)
+	}
 	in := domain.UploadInput{PremiseID: p.apt(p.house, n), Kind: domain.DocExtract, FileName: "extract.pdf",
 		Data: data, OwnershipIDs: ownerships}
 	if p.s.Privacy != nil { // the admin attests they may hand over someone else's papers
@@ -631,5 +637,23 @@ func TestOwnersSearchCyrillicCase(t *testing.T) {
 		if total != 1 || list[0].ID != card.ID {
 			t.Fatalf("%q found %+v", q, list)
 		}
+	}
+}
+
+// One scan backs any number of records by linking it: a second copy of a file on the premise is refused.
+func TestUploadRefusesACopy(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	a := p.own(1, "Family Member", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	p.upload(1, pdfBytes, a.ID)
+	_, err := p.s.Upload(ctx, domain.UploadInput{PremiseID: p.apt(p.house, 1), Kind: domain.DocExtract, FileName: "again.pdf",
+		Data: pdfBytes}, p.a)
+	if !field(err, "file", "already_uploaded") {
+		t.Fatalf("second copy = %v", err)
+	}
+	// Another premise may hold the same file.
+	if _, err := p.s.Upload(ctx, domain.UploadInput{PremiseID: p.apt(p.house, 2), Kind: domain.DocExtract, FileName: "extract.pdf",
+		Data: pdfBytes}, p.a); err != nil {
+		t.Fatalf("same file on another premise = %v", err)
 	}
 }

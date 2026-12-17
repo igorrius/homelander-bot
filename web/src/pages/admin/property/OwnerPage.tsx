@@ -12,7 +12,7 @@ import { PageHeader } from '../../../components/PageHeader'
 import { errorText } from '../../../lib/errors'
 import { premisePlace } from '../../../lib/premises'
 import { ModuleGate } from '../ModuleOff'
-import { FieldColumns } from './FieldValues'
+import { FieldColumns, FieldsEdit } from './FieldValues'
 import { UserSelect } from './Pickers'
 import { OwnerModal } from './OwnerModal'
 import { ReasonModal } from './ReasonModal'
@@ -94,6 +94,7 @@ function OwnerView() {
         {place(o.premiseId)}
         <Text size="xs" c="dimmed">{`${o.share} · ${dates(o.validFrom, o.validTo)}`}</Text>
         <FieldColumns rec={o} defs={defs} />
+        <FieldsEdit rec={o} defs={defs} />
         {o.state === 'rejected' && <Text size="xs" c="red" style={{ overflowWrap: 'anywhere' }}>{t('admin.property.rejectedBecause', { reason: o.rejectReason })}</Text>}
       </Stack>
       <StateBadge state={o.state} />

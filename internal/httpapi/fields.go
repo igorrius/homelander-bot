@@ -17,7 +17,7 @@ func registerFields(h handlerCtx, routes map[string]adminRoute) {
 	routes["GET /api/v1/admin/fields"] = adminRoute{domain.PermStaff, h.listFields}
 	routes["POST /api/v1/admin/fields"] = adminRoute{domain.PermLabelsManage, h.createField}
 	routes["PATCH /api/v1/admin/fields/{id}"] = adminRoute{domain.PermLabelsManage, h.patchField}
-	routes["POST /api/v1/admin/fields/import"] = adminRoute{domain.PermLabelsManage, h.importFields}
+	routes["POST /api/v1/admin/fields/import"] = adminRoute{domain.PermPropertyManage, h.importFields} // values, as on a record
 }
 
 type fieldDTO struct {

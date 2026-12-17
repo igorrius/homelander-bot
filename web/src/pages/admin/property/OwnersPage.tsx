@@ -1,15 +1,17 @@
 import { Alert, Anchor, Badge, Button, Card, Group, Loader, Pagination, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks'
-import { IconBuildingStore, IconPlus, IconSearch, IconUser, IconUsers } from '@tabler/icons-react'
+import { IconBuildingStore, IconFileImport, IconPlus, IconSearch, IconUser, IconUsers } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { fieldText, useFields } from '../../../api/fields'
+import { fieldText, useFields, type FieldDef } from '../../../api/fields'
 import { useOwners, type Owner, type OwnerFieldFilter } from '../../../api/property'
+import { premisePlace } from '../../../lib/premises'
 import { EmptyState } from '../../../components/EmptyState'
 import { errorText } from '../../../lib/errors'
 import { useLocalized } from '../../../lib/localized'
 import { ModuleGate } from '../ModuleOff'
+import { ImportModal } from './FieldsPage'
 import { OwnerModal } from './OwnerModal'
 import { PropertyHeader } from './PropertyHeader'
 
@@ -30,14 +32,11 @@ function Owners() {
   const [fid, op] = raw.split(':')
   const filter: OwnerFieldFilter | undefined = raw === 'records:none' ? { records: 'none' }
     : Number(fid) > 0 && (op === 'missing' || op === 'filled') ? { field: Number(fid), op } : undefined
-  const shown = defs.filter((d) => d.listColumn)
-  const columns = (o: Owner) => shown
-    .map((d) => [label(d.names), (o.fields?.[d.code] ?? []).map((v) => fieldText(d, v, label, t('common.yes'), t('common.no'))).join(', ')] as const)
-    .filter(([, v]) => v !== '')
-    .map(([n, v]) => `${n}: ${v}`)
-    .join(' · ')
+  const shown = defs.filter((d) => d.listColumn && !d.archived)
   const owners = useOwners(debounced, page, pageSize, filter)
   const [creating, setCreating] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const inUse = defs.filter((d) => !d.archived)
   const set = (k: string, v: string) =>
     setParams((p) => {
       const next = new URLSearchParams(p)
@@ -62,10 +61,17 @@ function Owners() {
               { value: `${d.id}:filled`, label: t('admin.fields.filterFilled', { name: label(d.names) }) },
             ]),
           ]} />
-        <Button leftSection={<IconPlus size={16} />} variant="light" ml="auto" onClick={() => setCreating(true)} data-testid="create-owner">
-          {t('admin.property.addOwner')}</Button>
+        <Group gap="xs" ml="auto">
+          {inUse.length > 0 && (
+            <Button leftSection={<IconFileImport size={16} />} variant="default" onClick={() => setImporting(true)} data-testid="import-fields">
+              {t('admin.fields.import')}</Button>
+          )}
+          <Button leftSection={<IconPlus size={16} />} variant="light" onClick={() => setCreating(true)} data-testid="create-owner">
+            {t('admin.property.addOwner')}</Button>
+        </Group>
       </Group>
       {creating && <OwnerModal onClose={() => setCreating(false)} />}
+      {importing && <ImportModal names={new Map(inUse.map((d) => [d.code, label(d.names) || d.code]))} onClose={() => setImporting(false)} />}
       {owners.isPending ? (
         <Loader />
       ) : owners.isError ? (
@@ -82,11 +88,11 @@ function Owners() {
                   <Stack gap={0} miw={0}>
                     <Anchor component={Link} to={`/admin/property/owners/${o.id}`} fw={500} truncate="end">{o.name}</Anchor>
                     <Text size="xs" c="dimmed" truncate="end">{o.userName ? `${t('admin.property.user')}: ${o.userName}` : t('admin.property.noUser')}</Text>
-                    {columns(o) && <Text size="xs" style={{ overflowWrap: 'anywhere' }} data-testid={`owner-columns-${o.id}`}>{columns(o)}</Text>}
                   </Stack>
                 </Group>
                 <Badge variant="light" color="gray" style={{ flexShrink: 0 }}>{t('admin.property.premisesCount', { count: o.premises })}</Badge>
               </Group>
+              <OwnerRecords owner={o} shown={shown} />
             </Card>
           ))}
           {total > pageSize && (
@@ -100,6 +106,39 @@ function Owners() {
 }
 
 /** Every owner party, searchable by name, notes or searchable additional fields, 20 a page. */
+/**
+ * An owner's current records in the list as a small tree: each premise with its share, and under it, indented,
+ * the fields shown in lists, one per line ("—" when empty, so a missing number is seen).
+ */
+function OwnerRecords({ owner, shown }: { owner: Owner; shown: FieldDef[] }) {
+  const { t } = useTranslation()
+  const label = useLocalized()
+  const recs = owner.records ?? []
+  if (recs.length === 0) return null
+  return (
+    <Stack gap={6} mt="xs" pl={32} data-testid={`owner-records-${owner.id}`}>
+      {recs.map((r) => (
+        <Stack key={r.id} gap={0}>
+          <Group gap={6} wrap="wrap">
+            <Anchor component={Link} to={`/admin/premises/${r.premise.id}`} size="sm">{premisePlace(t, r.premise)}</Anchor>
+            <Badge variant="outline" color="gray" size="sm">{r.share}</Badge>
+          </Group>
+          {shown.length > 0 && (
+            <Stack gap={0} pl="md" style={{ borderLeft: '2px solid var(--mantine-color-default-border)' }}>
+              {shown.map((d) => (
+                <Text key={d.code} size="xs" style={{ overflowWrap: 'anywhere' }}>
+                  <Text span c="dimmed" size="xs">{`${label(d.names)}: `}</Text>
+                  {fieldText(d, r.fields[d.code], label, t('common.yes'), t('common.no')) || '—'}
+                </Text>
+              ))}
+            </Stack>
+          )}
+        </Stack>
+      ))}
+    </Stack>
+  )
+}
+
 export function OwnersPage() {
   return (
     <ModuleGate code="property">

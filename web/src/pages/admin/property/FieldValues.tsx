@@ -1,5 +1,6 @@
 import { Alert, Button, Group, Modal, MultiSelect, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
+import { IconPencil } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fieldText, useSetOwnershipFields, type FieldDef } from '../../../api/fields'
@@ -114,5 +115,19 @@ export function FieldValuesModal({ rec, defs, onClose }: { rec: Ownership; defs:
         </Stack>
       </form>
     </Modal>
+  )
+}
+
+/** A button that opens an ownership record's additional fields, next to where they are shown; none when no field is defined. */
+export function FieldsEdit({ rec, defs }: { rec: Ownership; defs: FieldDef[] }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  if (defs.length === 0) return null
+  return (
+    <>
+      <Button size="compact-xs" variant="subtle" leftSection={<IconPencil size={12} />} onClick={() => setOpen(true)}
+        style={{ alignSelf: 'flex-start' }} data-testid={`edit-fields-${rec.id}`}>{t('admin.fields.values')}</Button>
+      {open && <FieldValuesModal rec={rec} defs={defs} onClose={() => setOpen(false)} />}
+    </>
   )
 }

@@ -80,7 +80,7 @@ func TestEndedConsentDeletesThePersonsScans(t *testing.T) {
 	p.must(err)
 	// Someone else's record on the same flat keeps its scan.
 	other := p.own(1, "Ivan Sample", domain.Share{Num: 1, Den: 2}, "2010-01-01")
-	kept := p.upload(1, pdfBytes, other.ID)
+	kept := p.upload(1, pngBytes, other.ID) // another scan: the resident's own copy is refused
 	_, err = p.s.VerifyOwnership(ctx, rec.Ownership.ID, p.a)
 	p.must(err)
 

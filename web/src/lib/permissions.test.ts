@@ -99,7 +99,7 @@ describe('pagePermission against the server access table', () => {
     '/admin/roles': 'roles.manage',
     '/admin/statuses': 'labels.manage',
     '/admin/chats/labels': 'labels.manage',
-    '/admin/property/fields': 'labels.manage',
+    '/admin/modules/property/settings': 'labels.manage',
     '/admin/stock/import': 'stock.manage',
     '/admin/modules/polls/new': 'polls.manage',
   }
