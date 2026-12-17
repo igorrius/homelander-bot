@@ -119,12 +119,65 @@ func (r InstalledModules) KVGet(ctx context.Context, module, key string, now tim
 	return json.RawMessage(v), nil
 }
 
-// KVSet stores a key's value.
-func (r InstalledModules) KVSet(ctx context.Context, module, key string, value json.RawMessage, expires *time.Time) error {
-	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_kv (module, key, value, expires_at) VALUES (?, ?, ?, ?)
-		ON CONFLICT (module, key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at`,
-		module, key, string(value), fmtTimePtr(expires))
+// KVSet stores a key's value, written at at.
+func (r InstalledModules) KVSet(ctx context.Context, module, key string, value json.RawMessage, expires *time.Time, at time.Time) error {
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO module_kv (module, key, value, expires_at, updated_at) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (module, key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at, updated_at = excluded.updated_at`,
+		module, key, string(value), fmtTimePtr(expires), fmtTime(at))
 	return mapErr(err)
+}
+
+// KVList returns the module's keys that have not expired, without values, in
+// key order: those starting with prefix and after the key after.
+func (r InstalledModules) KVList(ctx context.Context, module, prefix, after string, limit int, now time.Time) ([]domain.ModuleKVEntry, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT key, length(CAST(value AS BLOB)), expires_at, updated_at FROM module_kv
+		WHERE module = ? AND (expires_at IS NULL OR expires_at > ?) AND substr(key, 1, ?) = ? AND key > ?
+		ORDER BY key LIMIT ?`, module, fmtTime(now), len(prefix), prefix, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []domain.ModuleKVEntry
+	for rows.Next() {
+		var e domain.ModuleKVEntry
+		var exp, upd sql.NullString
+		if err := rows.Scan(&e.Key, &e.Size, &exp, &upd); err != nil {
+			return nil, err
+		}
+		e.ExpiresAt, e.UpdatedAt = parseTimePtr(exp), parseTimePtr(upd)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// KVEntry returns a key that has not expired with its value.
+func (r InstalledModules) KVEntry(ctx context.Context, module, key string, now time.Time) (domain.ModuleKVEntry, json.RawMessage, error) {
+	e := domain.ModuleKVEntry{Key: key}
+	var v string
+	var exp, upd sql.NullString
+	err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT value, expires_at, updated_at FROM module_kv WHERE module = ? AND key = ?
+		AND (expires_at IS NULL OR expires_at > ?)`, module, key, fmtTime(now)).Scan(&v, &exp, &upd)
+	if err != nil {
+		return e, nil, mapErr(err)
+	}
+	e.Size, e.ExpiresAt, e.UpdatedAt = len(v), parseTimePtr(exp), parseTimePtr(upd)
+	return e, json.RawMessage(v), nil
+}
+
+// KVStats sums up the module's keys that have not expired.
+func (r InstalledModules) KVStats(ctx context.Context, module string, now time.Time) (domain.ModuleKVStats, error) {
+	var st domain.ModuleKVStats
+	var largestKey sql.NullString
+	q := r.DB.Q(ctx)
+	err := q.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(length(CAST(value AS BLOB))), 0) FROM module_kv
+		WHERE module = ? AND (expires_at IS NULL OR expires_at > ?)`, module, fmtTime(now)).Scan(&st.Keys, &st.Bytes)
+	if err != nil || st.Keys == 0 {
+		return st, err
+	}
+	err = q.QueryRowContext(ctx, `SELECT key, length(CAST(value AS BLOB)) AS n FROM module_kv
+		WHERE module = ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY n DESC, key LIMIT 1`, module, fmtTime(now)).Scan(&largestKey, &st.Largest)
+	st.LargestKey = largestKey.String
+	return st, err
 }
 
 // MemberTag is the tag last set for user in chat on the module's behalf.

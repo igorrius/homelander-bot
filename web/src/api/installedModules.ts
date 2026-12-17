@@ -126,6 +126,25 @@ export interface InstalledModuleView {
   activity?: ActionCall[]
   /** Who a person field of its settings may name, by module permission key. */
   people?: Record<string, { id: number; name: string }[]>
+  /** How many keys its private state (kv) holds. */
+  kvKeys?: number
+}
+
+/** One key of a module's private state (kv), without its value. */
+export interface ModuleKVEntry {
+  key: string
+  /** Bytes of the value's JSON. */
+  size: number
+  expiresAt: string | null
+  /** When the module last wrote it; null for keys written before this was kept. */
+  updatedAt: string | null
+}
+
+export interface ModuleKVPage {
+  items: ModuleKVEntry[]
+  more: boolean
+  stats: { keys: number; bytes: number; largest: number; largestKey: string }
+  limits: { maxKeys: number; maxValue: number; maxTtlSeconds: number }
 }
 
 export interface ModuleLogLine {
@@ -163,6 +182,8 @@ export const qki = {
   logs: (code: string, before: number) => ['admin', 'installed-modules', code, 'logs', before] as const,
   metrics: (code: string) => ['admin', 'installed-modules', code, 'metrics'] as const,
   version: (code: string, v: string) => ['admin', 'installed-modules', code, 'versions', v] as const,
+  kv: (code: string, prefix: string, after: string) => ['admin', 'installed-modules', code, 'kv', prefix, after] as const,
+  kvValue: (code: string, key: string) => ['admin', 'installed-modules', code, 'kv-value', key] as const,
 }
 
 /** A module an admin removed whose data waits: hidden, deleted at deleteAt unless kept. */
@@ -220,6 +241,25 @@ export function useModuleLogs(code: string, before: number) {
 
 export function useModuleMetrics(code: string, enabled: boolean) {
   return useQuery({ queryKey: qki.metrics(code), queryFn: () => api<ModuleMetrics>(`${base}/${code}/metrics`), enabled, refetchInterval: 30_000 })
+}
+
+/** A page of the module's private state: keys from prefix, after after. */
+export function useModuleKV(code: string, prefix: string, after: string) {
+  const q = new URLSearchParams({ limit: '100', prefix, after })
+  return useQuery({
+    queryKey: qki.kv(code, prefix, after),
+    queryFn: () => api<ModuleKVPage>(`${base}/${code}/kv?${q}`),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** One key of the module's private state with its value. */
+export function useModuleKVValue(code: string, key: string | null) {
+  return useQuery({
+    queryKey: qki.kvValue(code, key ?? ''),
+    queryFn: () => api<{ entry: ModuleKVEntry; value: unknown }>(`${base}/${code}/kv/value?${new URLSearchParams({ key: key ?? '' })}`),
+    enabled: key !== null,
+  })
 }
 
 export function useModuleVersion(code: string, version: string | null) {

@@ -22,6 +22,8 @@ func registerInstalledModules(h handlerCtx, routes map[string]adminRoute) {
 	routes["PUT /api/v1/admin/installed-modules/{code}/settings"] = adminRoute{domain.PermModulesManage, h.saveInstalledSettings}
 	routes["GET /api/v1/admin/installed-modules/{code}/logs"] = adminRoute{domain.PermModulesManage, h.installedLogs}
 	routes["GET /api/v1/admin/installed-modules/{code}/metrics"] = adminRoute{domain.PermModulesManage, h.installedMetrics}
+	routes["GET /api/v1/admin/installed-modules/{code}/kv"] = adminRoute{domain.PermModulesManage, h.installedKV}
+	routes["GET /api/v1/admin/installed-modules/{code}/kv/value"] = adminRoute{domain.PermModulesManage, h.installedKVValue}
 	routes["GET /api/v1/admin/installed-modules/{code}/versions/{version}"] = adminRoute{domain.PermModulesManage, h.installedVersion}
 	routes["POST /api/v1/admin/installed-modules/{code}/rollback"] = adminRoute{domain.PermModulesManage, h.rollbackInstalled}
 	routes["POST /api/v1/admin/installed-modules/{code}/run"] = adminRoute{domain.PermModulesManage, h.runInstalled}
@@ -317,9 +319,19 @@ func (h handlerCtx) writeInstalled(w http.ResponseWriter, r *http.Request, code 
 			return
 		}
 	}
+	// kvKeys: how many keys its private state holds, for the Data tab's count.
+	kvKeys := 0
+	if h.api.Runtime != nil {
+		st, err := h.api.Runtime.KVStats(r.Context(), code)
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		kvKeys = st.Keys
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"module": n.toInstalled(r, m), "manifest": m.Manifest,
 		"settings": settings, "secretsSet": secrets, "versions": vs, "data": data, "schedules": schedules,
-		"metrics": h.api.Health != nil, "activity": activity, "people": people})
+		"metrics": h.api.Health != nil, "activity": activity, "people": people, "kvKeys": kvKeys})
 }
 
 func (h handlerCtx) setInstalled(w http.ResponseWriter, r *http.Request) {
@@ -489,4 +501,48 @@ func (h handlerCtx) runInstalled(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusAccepted, map[string]any{"queued": true})
+}
+
+// moduleKVEntryDTO is one key of a module's private state.
+type moduleKVEntryDTO struct {
+	Key       string     `json:"key"`
+	Size      int        `json:"size"`
+	ExpiresAt *time.Time `json:"expiresAt"`
+	UpdatedAt *time.Time `json:"updatedAt"`
+}
+
+func kvEntryDTO(e domain.ModuleKVEntry) moduleKVEntryDTO {
+	return moduleKVEntryDTO{Key: e.Key, Size: e.Size, ExpiresAt: e.ExpiresAt, UpdatedAt: e.UpdatedAt}
+}
+
+// installedKV lists the module's private state (kv): keys with sizes and
+// times, its totals and limits. Read only: the admins see what the module
+// keeps, the module alone writes it.
+func (h handlerCtx) installedKV(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	page, err := h.api.Runtime.KVKeys(r.Context(), r.PathValue("code"), q.Get("prefix"), q.Get("after"), limit)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	items := make([]moduleKVEntryDTO, 0, len(page.Items))
+	for _, e := range page.Items {
+		items = append(items, kvEntryDTO(e))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{
+		"items": items, "more": page.More,
+		"stats":  map[string]any{"keys": page.Stats.Keys, "bytes": page.Stats.Bytes, "largest": page.Stats.Largest, "largestKey": page.Stats.LargestKey},
+		"limits": map[string]any{"maxKeys": page.Limits.MaxKeys, "maxValue": page.Limits.MaxValue, "maxTtlSeconds": page.Limits.MaxTTLSeconds},
+	})
+}
+
+// installedKVValue is one key of the module's private state with its value.
+func (h handlerCtx) installedKVValue(w http.ResponseWriter, r *http.Request) {
+	e, v, err := h.api.Runtime.KVValue(r.Context(), r.PathValue("code"), r.URL.Query().Get("key"))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"entry": kvEntryDTO(e), "value": v})
 }

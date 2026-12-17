@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -18,7 +19,20 @@ import (
 // and it is the resource moduleGuideURI.
 //
 //go:embed module_guide.md
-var moduleGuide string
+var moduleGuideSource string
+
+// moduleGuide is the guide with its limits filled in from the core's own
+// constants (domain.ModuleLimits), so it says exactly what the core refuses.
+var moduleGuide = strings.Replace(moduleGuideSource, "{{limits}}", limitsTable(domain.ModuleLimits()), 1)
+
+func limitsTable(ls []domain.ModuleLimit) string {
+	var b strings.Builder
+	b.WriteString("| What | Limit |\n|---|---|\n")
+	for _, l := range ls {
+		b.WriteString("| " + l.Area + " | " + strings.ReplaceAll(l.Limit, "|", "\\|") + " |\n")
+	}
+	return strings.TrimSuffix(b.String(), "\n")
+}
 
 const moduleGuideURI = "homelander://guide/module"
 
@@ -51,9 +65,10 @@ type (
 	}
 	installedFull struct {
 		installedOut
-		Manifest any    `json:"manifest"`
-		Source   string `json:"source"`
-		Settings any    `json:"settings" jsonschema:"the saved settings; secret fields show as ••••"`
+		Manifest any                   `json:"manifest"`
+		Source   string                `json:"source"`
+		Settings any                   `json:"settings" jsonschema:"the saved settings; secret fields show as ••••"`
+		KV       *domain.ModuleKVStats `json:"kv,omitempty" jsonschema:"what the module keeps in its private state (kv) now: keys, bytes, the largest value; read it with module_kv"`
 	}
 	moduleDraftFull struct {
 		moduleDraftOut
@@ -129,6 +144,21 @@ type (
 	moduleLogsOut struct {
 		Lines []moduleLogLine `json:"lines" jsonschema:"newest first"`
 	}
+	moduleKVIn struct {
+		Code   string `json:"code" jsonschema:"the installed module"`
+		Key    string `json:"key,omitempty" jsonschema:"one key to read with its value; none: list the keys"`
+		Prefix string `json:"prefix,omitempty" jsonschema:"list only keys starting with this"`
+		After  string `json:"after,omitempty" jsonschema:"list keys after this one (the last key of the previous page)"`
+		Limit  int    `json:"limit,omitempty" jsonschema:"keys per page, 1..500, default 100"`
+	}
+	moduleKVOut struct {
+		Keys   []domain.ModuleKVEntry `json:"keys,omitempty" jsonschema:"in key order, without values: size is the bytes of the value's JSON"`
+		More   bool                   `json:"more,omitempty"`
+		Stats  *domain.ModuleKVStats  `json:"stats,omitempty"`
+		Limits domain.ModuleKVLimits  `json:"limits" jsonschema:"what kv.set refuses past: a value's bytes, the number of keys, a TTL"`
+		Entry  *domain.ModuleKVEntry  `json:"entry,omitempty"`
+		Value  any                    `json:"value,omitempty"`
+	}
 	moduleMetricsOut struct {
 		Summary any `json:"summary" jsonschema:"a promtop.summary/v1 document with this module's metrics only"`
 	}
@@ -198,6 +228,11 @@ func (t tools) addModules(s *mcp.Server) {
 			switch {
 			case err == nil:
 				out.Installed = &installedFull{installedOut: toInstalled(m), Manifest: asJSON(m.Manifest), Source: m.Source, Settings: hideSecrets(m)}
+				st, err := d.Runtime.KVStats(ctx, in.Code)
+				if err != nil {
+					return out, err
+				}
+				out.Installed.KV = &st
 			case !isNotFound(err):
 				return out, err
 			}
@@ -291,6 +326,28 @@ func (t tools) addModules(s *mcp.Server) {
 				out.Lines = append(out.Lines, moduleLogLine{ID: l.ID, At: l.At, Level: l.Level, RunID: l.RunID, Message: l.Message, Attrs: nonEmpty(l.Attrs)})
 			}
 			return out, err
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "module_kv", Description: "Read an installed module's private state (kv), which is not in the data space: without key, its keys in order with each value's size, when it was written and when it expires, plus totals and limits; with key, that key's value. Read only: the module alone writes it. Use it to debug a module and to see how close its values come to the limits."},
+		handler(t, func(ctx context.Context, _ domain.Actor, in moduleKVIn) (moduleKVOut, error) {
+			out := moduleKVOut{Limits: domain.ModuleKVLimitsNow()}
+			if in.Limit < 0 || in.Limit > 500 {
+				return out, inputError("limit must be 1..500")
+			}
+			if in.Key != "" {
+				e, v, err := d.Runtime.KVValue(ctx, in.Code, in.Key)
+				if err != nil {
+					return out, err
+				}
+				out.Entry, out.Value = &e, decodeJSON(v)
+				return out, nil
+			}
+			page, err := d.Runtime.KVKeys(ctx, in.Code, in.Prefix, in.After, in.Limit)
+			if err != nil {
+				return out, err
+			}
+			out.Keys, out.More, out.Stats = page.Items, page.More, &page.Stats
+			return out, nil
 		}))
 
 	if d.Health == nil {

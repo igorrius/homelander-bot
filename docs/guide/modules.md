@@ -61,7 +61,11 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
   secrets are masked.
 - **Metrics**: runs, their time, memory and the module's own counters over the last minutes, kept
   in memory since the last restart; there is no history.
-- **Data**: the data items the module writes, with links to them.
+- **Data**: the data items the module writes, with links to them, and below them its **own storage
+  (kv)**: what the module keeps for itself outside the data space (its state, caches, what it already
+  sent). Read only: each key with its size against the 64 KiB limit of a value (yellow from half,
+  red from 80%), when it was written and until when it is kept; click a key to see its value. The
+  site never shows it.
 - **Versions**: every version that was installed. **Code** shows it; **Roll back** installs an
   earlier one again (settings it knows stay).
 - **Remove the module**: it stops at once, and its settings, log and versions are deleted. To stop it

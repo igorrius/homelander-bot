@@ -1,15 +1,16 @@
-import { Alert, Anchor, Badge, Button, Card, Code, Group, Loader, Modal, Spoiler, Stack, Switch, Table, Tabs, Text } from '@mantine/core'
-import { IconChartLine, IconClick, IconDatabase, IconHistory, IconKey, IconList, IconPlayerPlay, IconPlus, IconPuzzle, IconSettings, IconTrash, IconWebhook } from '@tabler/icons-react'
+import { Alert, Anchor, Badge, Button, Card, Code, Group, Loader, Modal, Progress, Spoiler, Stack, Switch, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
+import { IconChartLine, IconClick, IconDatabase, IconHistory, IconKey, IconList, IconPlayerPlay, IconPlus, IconPuzzle, IconSearch, IconSettings, IconTrash, IconWebhook } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
-  pickText, useInstalledModule, useModuleLogs, useModuleMetrics, useModuleVersion, useRemoveModule, useRollbackModule, useRunModule, useSetInstalledModule,
+  pickText, useInstalledModule, useModuleKV, useModuleKVValue, useModuleLogs, useModuleMetrics, useModuleVersion, useRemoveModule, useRollbackModule, useRunModule, useSetInstalledModule,
   type InstalledModule, type InstalledModuleView, type ModuleAction, type ModuleLogLine,
 } from '../../api/installedModules'
 import { useServiceAccounts, type ServiceAccountsView } from '../../api/serviceAccounts'
 import { BackLink } from '../../components/BackLink'
 import { ConfirmButton } from '../../components/ConfirmButton'
+import { CountBadge } from '../../components/CountBadge'
 import { LabelMultiSelect } from '../../components/LabelPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { errorText } from '../../lib/errors'
@@ -276,23 +277,148 @@ function Metrics({ code }: { code: string }) {
 
 function Data({ view }: { view: InstalledModuleView }) {
   const { t, i18n } = useTranslation()
-  if (view.data.length === 0) return <Text c="dimmed">{t('admin.installed.noData')}</Text>
   return (
-    <Stack gap="xs">
-      {!view.module.enabled && <Alert color="yellow">{t('admin.installed.dataHidden')}</Alert>}
-      <Table striped fz="sm">
-        <Table.Tbody>
-          {view.data.map((d) => (
-            <Table.Tr key={d.key}>
-              <Table.Td><Anchor component={Link} to={`/admin/data/${d.key}`} ff="monospace" size="sm">{d.key}</Anchor></Table.Td>
-              <Table.Td>{d.description}</Table.Td>
-              <Table.Td><VisibilityBadge value={d.visibility} /></Table.Td>
-              <Table.Td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(d.updatedAt, i18n.language)}</Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+    <Stack gap="xl">
+      <Stack gap="xs">
+        <Title order={4}>{t('admin.installed.dataSpace')}</Title>
+        {view.data.length === 0 ? (
+          <Text c="dimmed" size="sm">{t('admin.installed.noData')}</Text>
+        ) : (
+          <>
+            {!view.module.enabled && <Alert color="yellow">{t('admin.installed.dataHidden')}</Alert>}
+            <Table striped fz="sm">
+              <Table.Tbody>
+                {view.data.map((d) => (
+                  <Table.Tr key={d.key}>
+                    <Table.Td><Anchor component={Link} to={`/admin/data/${d.key}`} ff="monospace" size="sm">{d.key}</Anchor></Table.Td>
+                    <Table.Td>{d.description}</Table.Td>
+                    <Table.Td><VisibilityBadge value={d.visibility} /></Table.Td>
+                    <Table.Td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(d.updatedAt, i18n.language)}</Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </>
+        )}
+      </Stack>
+      <KVStore code={view.module.code} />
     </Stack>
+  )
+}
+
+const kib = (n: number) => `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KiB`
+
+/** How full a value is: grey, then yellow from half its limit, red from 80% (where the module's log warns). */
+const fillColor = (share: number) => (share >= 0.8 ? 'red' : share >= 0.5 ? 'yellow' : 'gray')
+
+/**
+ * The module's private state (kv): what it keeps for itself, outside the data space. Read only, so it is no
+ * black box: keys with their sizes against the limit, when written and until when kept, a key's value on click.
+ */
+function KVStore({ code }: { code: string }) {
+  const { t, i18n } = useTranslation()
+  const [prefix, setPrefix] = useState('')
+  // Pages: the key each page starts after ('' for the first).
+  const [pages, setPages] = useState<string[]>([''])
+  const [open, setOpen] = useState<string | null>(null)
+  const after = pages[pages.length - 1]
+  const q = useModuleKV(code, prefix, after)
+  const search = (v: string) => {
+    setPrefix(v)
+    setPages([''])
+  }
+  return (
+    <Stack gap="xs" data-testid="module-kv">
+      <Title order={4}>{t('admin.installed.kv.title')}</Title>
+      <Text size="sm" c="dimmed" maw={720}>{t('admin.installed.kv.intro')}</Text>
+      {q.isPending ? (
+        <Loader size="sm" />
+      ) : q.isError ? (
+        <Alert color="red">{errorText(t, q.error)}</Alert>
+      ) : q.data.stats.keys === 0 && prefix === '' ? (
+        <Text c="dimmed" size="sm">{t('admin.installed.kv.empty')}</Text>
+      ) : (
+        <>
+          <Text size="sm">
+            {t('admin.installed.kv.stats', { keys: q.data.stats.keys, maxKeys: q.data.limits.maxKeys, size: kib(q.data.stats.bytes) })}
+            {q.data.stats.largestKey && (
+              <>
+                {' · '}
+                {t('admin.installed.kv.largest')} <Code>{q.data.stats.largestKey}</Code>{' '}
+                <Text span c={fillColor(q.data.stats.largest / q.data.limits.maxValue) === 'gray' ? undefined : fillColor(q.data.stats.largest / q.data.limits.maxValue)} fw={600}>
+                  {t('admin.installed.kv.ofLimit', { size: kib(q.data.stats.largest), limit: kib(q.data.limits.maxValue) })}
+                </Text>
+              </>
+            )}
+          </Text>
+          <TextInput size="xs" maw={320} placeholder={t('admin.installed.kv.prefix')} value={prefix} onChange={(e) => search(e.currentTarget.value)}
+            leftSection={<IconSearch size={14} />} aria-label={t('admin.installed.kv.prefix')} />
+          <Table.ScrollContainer minWidth={560}>
+            <Table striped fz="sm" highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t('admin.installed.kv.key')}</Table.Th>
+                  <Table.Th w={200}>{t('admin.installed.kv.size')}</Table.Th>
+                  <Table.Th>{t('admin.installed.kv.updated')}</Table.Th>
+                  <Table.Th>{t('admin.installed.kv.expires')}</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {q.data.items.map((e) => {
+                  const share = e.size / q.data.limits.maxValue
+                  return (
+                    <Table.Tr key={e.key}>
+                      <Table.Td><Anchor component="button" type="button" ff="monospace" size="sm" onClick={() => setOpen(e.key)} style={{ wordBreak: 'break-all', textAlign: 'left' }}>{e.key}</Anchor></Table.Td>
+                      <Table.Td>
+                        <Group gap="xs" wrap="nowrap">
+                          <Progress value={Math.min(100, share * 100)} color={fillColor(share)} w={80} size="sm" aria-hidden />
+                          <Text size="xs" c={share >= 0.5 ? fillColor(share) : 'dimmed'} style={{ whiteSpace: 'nowrap' }}>{kib(e.size)}</Text>
+                        </Group>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: 'nowrap' }}>{e.updatedAt ? formatDateTime(e.updatedAt, i18n.language) : '—'}</Table.Td>
+                      <Table.Td style={{ whiteSpace: 'nowrap' }}>{e.expiresAt ? formatDateTime(e.expiresAt, i18n.language) : t('admin.installed.kv.forever')}</Table.Td>
+                    </Table.Tr>
+                  )
+                })}
+                {q.data.items.length === 0 && (
+                  <Table.Tr><Table.Td colSpan={4}><Text c="dimmed" size="sm">{t('admin.installed.kv.noMatch')}</Text></Table.Td></Table.Tr>
+                )}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+          <Group>
+            {pages.length > 1 && <Button variant="default" size="xs" onClick={() => setPages((p) => p.slice(0, -1))}>{t('admin.installed.kv.back')}</Button>}
+            {q.data.more && (
+              <Button variant="default" size="xs" onClick={() => setPages((p) => [...p, q.data.items[q.data.items.length - 1].key])}>{t('admin.installed.kv.next')}</Button>
+            )}
+          </Group>
+        </>
+      )}
+      <KVValueModal code={code} keyName={open} onClose={() => setOpen(null)} />
+    </Stack>
+  )
+}
+
+function KVValueModal({ code, keyName, onClose }: { code: string; keyName: string | null; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
+  const q = useModuleKVValue(code, keyName)
+  return (
+    <Modal opened={keyName !== null} onClose={onClose} size="xl" title={<Text ff="monospace" fw={600} style={{ wordBreak: 'break-all' }}>{keyName}</Text>}>
+      {q.isPending ? (
+        <Loader size="sm" />
+      ) : q.isError ? (
+        <Alert color="red">{errorText(t, q.error)}</Alert>
+      ) : (
+        <Stack gap="xs">
+          <Text size="sm" c="dimmed">
+            {kib(q.data.entry.size)}
+            {q.data.entry.updatedAt && ` · ${t('admin.installed.kv.updated')}: ${formatDateTime(q.data.entry.updatedAt, i18n.language)}`}
+            {` · ${t('admin.installed.kv.expires')}: ${q.data.entry.expiresAt ? formatDateTime(q.data.entry.expiresAt, i18n.language) : t('admin.installed.kv.forever')}`}
+          </Text>
+          <Code block fz="xs" style={{ maxHeight: '60vh', overflow: 'auto' }}>{JSON.stringify(q.data.value, null, 2)}</Code>
+        </Stack>
+      )}
+    </Modal>
   )
 }
 
@@ -411,7 +537,10 @@ export function InstalledModulePage() {
               {(q.data.manifest.actions ?? []).length > 0 && <Tabs.Tab value="actions" leftSection={<IconClick size={16} />}>{t('admin.installed.tabs.actions')}</Tabs.Tab>}
               <Tabs.Tab value="log" leftSection={<IconList size={16} />}>{t('admin.installed.tabs.log')}</Tabs.Tab>
               {q.data.metrics && <Tabs.Tab value="metrics" leftSection={<IconChartLine size={16} />}>{t('admin.installed.tabs.metrics')}</Tabs.Tab>}
-              <Tabs.Tab value="data" leftSection={<IconDatabase size={16} />}>{t('admin.installed.tabs.data')}</Tabs.Tab>
+              <Tabs.Tab value="data" leftSection={<IconDatabase size={16} />}
+                rightSection={q.data.data.length + (q.data.kvKeys ?? 0) > 0 ? <CountBadge size="xs" variant="light" n={q.data.data.length + (q.data.kvKeys ?? 0)} /> : undefined}>
+                {t('admin.installed.tabs.data')}
+              </Tabs.Tab>
               {hasHooks && <Tabs.Tab value="webhooks" leftSection={<IconWebhook size={16} />}>{t('admin.installed.tabs.webhooks')}</Tabs.Tab>}
               <Tabs.Tab value="versions" leftSection={<IconHistory size={16} />}>{t('admin.installed.tabs.versions')}</Tabs.Tab>
             </Tabs.List>
