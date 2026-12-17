@@ -2589,7 +2589,7 @@
       "last": "Last",
       "avg": "Average",
       "total": "Total",
-      "noData": "The module has not written any data yet.",
+      "noData": "The module keeps nothing in the data space.",
       "dataHidden": "The module is off: its data is not shown on the site or to residents.",
       "current": "Current",
       "viewCode": "Code",
@@ -2611,7 +2611,25 @@
       "webhookAccounts": "Service accounts that may call it",
       "noAccounts": "None yet.",
       "addAccount": "Add a service account",
-      "allAccounts": "All service accounts"
+      "allAccounts": "All service accounts",
+      "dataSpace": "In the data space",
+      "kv": {
+        "title": "Module’s own storage (kv)",
+        "intro": "What the module keeps for itself outside the data space: its private state. Only admins see it here, only the module writes it, and the site never shows it. Sizes are against the limit of one value; from 80% the module’s log warns, past the limit the module can no longer save it.",
+        "empty": "The module keeps nothing in its own storage.",
+        "stats": "{{keys}} of {{maxKeys}} keys, {{size}} in all",
+        "largest": "largest value",
+        "ofLimit": "{{size}} of {{limit}}",
+        "prefix": "Keys starting with…",
+        "key": "Key",
+        "size": "Size",
+        "updated": "Written",
+        "expires": "Kept until",
+        "forever": "no limit",
+        "noMatch": "No keys start with this.",
+        "back": "Back",
+        "next": "Next keys"
+      }
     },
     "localNetwork": {
       "title": "Local network",

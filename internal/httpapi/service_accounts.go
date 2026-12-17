@@ -18,8 +18,8 @@ const HooksPath = "/api/v1/hooks/"
 // Webhook guards: a body of at most 64 KiB; per service account 60 calls a
 // minute; per address 120 tries a minute, wrong tokens included.
 const (
-	hookMaxBody    = 64 << 10
-	hookPerAccount = 60
+	hookMaxBody    = domain.ModuleHookMaxBody
+	hookPerAccount = domain.ModuleHookPerMinute
 	hookPerIP      = 120
 )
 

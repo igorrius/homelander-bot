@@ -195,7 +195,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 	checkLocalized(v, "changes", m.Changes, 500, false)
 	m.Fields.check(v)
 	topics := map[string]bool{}
-	if len(m.Publishes) > 50 {
+	if len(m.Publishes) > moduleMaxPublishes {
 		v.add("publishes", "too_many")
 	}
 	for i, t := range m.Publishes {
@@ -212,7 +212,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 		}
 	}
 	hooks := map[string]bool{}
-	if len(m.Webhooks) > 20 {
+	if len(m.Webhooks) > moduleMaxWebhooks {
 		v.add("webhooks", "too_many")
 	}
 	for i, h := range m.Webhooks {
@@ -235,7 +235,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 	}
 	checkPatterns(v, "data.own", m.Data.Own, func(p string) bool { return p == m.Code+".*" || strings.HasPrefix(p, m.Code+".") })
 	checkPatterns(v, "data.read", m.Data.Read, func(string) bool { return true })
-	if len(m.Events) > 50 {
+	if len(m.Events) > moduleMaxEvents {
 		v.add("events", "too_many")
 	}
 	seen := map[string]bool{}
@@ -249,7 +249,7 @@ func (m *ModuleManifest) Validate(builtin []string) error {
 			v.add(f, reason)
 		}
 	}
-	if len(m.HTTP) > 20 {
+	if len(m.HTTP) > moduleMaxHosts {
 		v.add("http", "too_many")
 	}
 	for i, h := range m.HTTP {

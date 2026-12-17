@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"math/rand/v2"
+	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -58,7 +59,20 @@ type ModuleTestResult struct {
 	Log         []ModuleTestLine   `json:"log"`
 	Metrics     []ModuleTestMetric `json:"metrics"`
 	MemoryBytes int64              `json:"memory_bytes"`
-	Hash        string             `json:"hash"`
+	// KV is what the module kept in its private state by the end of the test, with warnings for what comes
+	// near a limit as the community's data grows.
+	KV   ModuleTestKV `json:"kv"`
+	Hash string       `json:"hash"`
+}
+
+// ModuleTestKV sums up a test's private state: its keys, their bytes, the
+// largest values and the warnings.
+type ModuleTestKV struct {
+	Keys     int             `json:"keys"`
+	Bytes    int             `json:"bytes"`
+	Largest  []ModuleKVEntry `json:"largest,omitempty"` // at most 5, largest first
+	Warnings []string        `json:"warnings,omitempty"`
+	Limits   ModuleKVLimits  `json:"limits"`
 }
 
 // ModuleTestRun is how one event went.
@@ -371,6 +385,7 @@ func (r *ModuleRuntime) TestDraft(ctx context.Context, code string, sc ModuleTes
 		res.Actions = append(res.Actions, a)
 	}
 	res.Metrics = append(res.Metrics, test.metrics...)
+	res.KV = test.kvSummary()
 	return res, r.keepTest(ctx, d, res)
 }
 
@@ -437,6 +452,37 @@ func (t *moduleTest) kvCount(now time.Time) int {
 		}
 	}
 	return n
+}
+
+// kvSummary sums up the test's private state. It warns from half a limit on:
+// a test runs on today's data, and a value that holds the whole community
+// grows with it.
+func (t *moduleTest) kvSummary() ModuleTestKV {
+	out := ModuleTestKV{Keys: len(t.kv), Limits: ModuleKVLimitsNow()}
+	all := make([]ModuleKVEntry, 0, len(t.kv))
+	for k, v := range t.kv {
+		out.Bytes += len(v.value)
+		all = append(all, ModuleKVEntry{Key: k, Size: len(v.value), ExpiresAt: v.expires})
+	}
+	sort.Slice(all, func(i, j int) bool {
+		if all[i].Size != all[j].Size {
+			return all[i].Size > all[j].Size
+		}
+		return all[i].Key < all[j].Key
+	})
+	for _, e := range all {
+		if msg := kvNearLimit(e.Key, e.Size, 0, moduleTestWarnShare); msg != "" {
+			out.Warnings = append(out.Warnings, msg)
+		}
+	}
+	if msg := kvNearLimit("", 0, out.Keys, moduleTestWarnShare); msg != "" {
+		out.Warnings = append(out.Warnings, msg)
+	}
+	if len(all) > 5 {
+		all = all[:5]
+	}
+	out.Largest = all
+	return out
 }
 
 // metric checks and keeps a metric the module reported in a test, under the

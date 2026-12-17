@@ -101,7 +101,14 @@ type InstalledModuleRepo interface {
 
 	// KVGet returns ErrNotFound for a missing or expired key.
 	KVGet(ctx context.Context, module, key string, now time.Time) (json.RawMessage, error)
-	KVSet(ctx context.Context, module, key string, value json.RawMessage, expires *time.Time) error
+	KVSet(ctx context.Context, module, key string, value json.RawMessage, expires *time.Time, at time.Time) error
+	// KVList returns the keys that have not expired, without values, in key order: those starting with prefix,
+	// after the key after, at most limit.
+	KVList(ctx context.Context, module, prefix, after string, limit int, now time.Time) ([]ModuleKVEntry, error)
+	// KVEntry returns a key with its value; ErrNotFound for a missing or expired key.
+	KVEntry(ctx context.Context, module, key string, now time.Time) (ModuleKVEntry, json.RawMessage, error)
+	// KVStats sums up the keys that have not expired.
+	KVStats(ctx context.Context, module string, now time.Time) (ModuleKVStats, error)
 	KVDelete(ctx context.Context, module, key string) error
 	// KVCount counts the module's keys that have not expired.
 	KVCount(ctx context.Context, module string, now time.Time) (int, error)

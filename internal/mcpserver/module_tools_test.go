@@ -55,6 +55,16 @@ func TestMCPModuleBuild(t *testing.T) {
 	if g := text(call(t, s, "module_guide", nil)); !strings.Contains(g, "on_event") || !strings.Contains(g, "module_propose") {
 		t.Errorf("guide = %.200s", g)
 	}
+	// The guide's limits come from the core's own constants: every one of them is there, none left as a placeholder.
+	g := text(call(t, s, "module_guide", nil))
+	for _, l := range domain.ModuleLimits() {
+		if !strings.Contains(g, "| "+l.Area+" | ") {
+			t.Errorf("the guide misses the limit %q", l.Area)
+		}
+	}
+	if strings.Contains(g, "{{limits}}") || !strings.Contains(g, "64 KiB a value") {
+		t.Errorf("guide limits = %q", g[strings.Index(g, "## Limits"):][:600])
+	}
 
 	// The draft is checked: unknown manifest fields, a missing export.
 	bad := powerManifest("1.0.0")
@@ -168,6 +178,24 @@ func TestMCPModuleBuild(t *testing.T) {
 	logs := ok(t, s, "module_logs", map[string]any{"code": "power"})
 	if lines := logs["lines"].([]any); len(lines) < 2 || !strings.Contains(lines[0].(map[string]any)["message"].(string), "install handled") {
 		t.Errorf("logs = %v", logs)
+	}
+
+	// The module's private state is not a black box: its keys, sizes and limits, then a key's value.
+	if st := inst["kv"].(map[string]any); st["keys"] != float64(1) || st["largest_key"] != "seen" {
+		t.Errorf("module_get kv = %v", st)
+	}
+	kv := ok(t, s, "module_kv", map[string]any{"code": "power"})
+	keys := kv["keys"].([]any)
+	if len(keys) != 1 || keys[0].(map[string]any)["key"] != "seen" || keys[0].(map[string]any)["size"] != float64(1) ||
+		keys[0].(map[string]any)["expires_at"] == nil || keys[0].(map[string]any)["updated_at"] == nil ||
+		kv["limits"].(map[string]any)["max_value"] != float64(64<<10) {
+		t.Errorf("module_kv = %v", kv)
+	}
+	if v := ok(t, s, "module_kv", map[string]any{"code": "power", "key": "seen"}); v["value"] != float64(1) {
+		t.Errorf("module_kv key = %v", v)
+	}
+	if res := call(t, s, "module_kv", map[string]any{"code": "power", "key": "nope"}); !res.IsError {
+		t.Error("a missing key read")
 	}
 
 	// An update needs a higher version; the old version stays until applied.

@@ -65,7 +65,7 @@ var toolScopes = map[string]string{
 	// Owners' names: only with the personal scope.
 	"property_export": domain.ScopePersonal, "property_import": domain.ScopePersonal,
 
-	"module_guide": domain.ScopeRead, "module_get": domain.ScopeRead, "module_logs": domain.ScopeRead, "module_metrics": domain.ScopeRead,
+	"module_guide": domain.ScopeRead, "module_get": domain.ScopeRead, "module_logs": domain.ScopeRead, "module_kv": domain.ScopeRead, "module_metrics": domain.ScopeRead,
 	"module_draft_save": domain.ScopeModules, "module_test": domain.ScopeModules, "module_propose": domain.ScopeModules,
 	"module_remove": domain.ScopeModules,
 
