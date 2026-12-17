@@ -2960,7 +2960,7 @@
       },
       "taxIdSet": "+ owner’s tax number",
       "sensitive": "Sensitive",
-      "sensitiveHint": "For tax, passport or account numbers and the like. The value is stored encrypted and never appears in lists, exports, modules or to AI agents. Only people with the “Owners’ sensitive data” permission see it, with «Show», and every look is recorded in the audit log. The mark can change only while the field has no values.",
+      "sensitiveHint": "For passport or bank account numbers and the like. The value is stored encrypted and never appears in lists, modules or to AI agents. Only people with the “Owners’ sensitive data” permission see it, with «Show» (every look is recorded in the audit log), and get it in the export. The mark can change only while the field has no values.",
       "sealedHint": "A value is entered and hidden. Type a new one to replace it; leaving it empty keeps it."
     },
     "joinRequests": {
