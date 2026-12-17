@@ -290,6 +290,27 @@ func (s *PropertyService) DeleteOwner(ctx context.Context, id int64, reason stri
 	})
 }
 
+// dropEmptyOwner removes an owner card that a change in this transaction left without any record (an ownership
+// moved to another owner, or a pending record deleted): such a card holds no fact of its own, and the records it
+// had keep their history. It is audited as owner.deleted with the record that left it ("cause").
+func (s *PropertyService) dropEmptyOwner(ctx context.Context, ownerID int64, cause string, a Actor) error {
+	o, err := s.R.Property.Owner(ctx, ownerID)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if o.Premises > 0 {
+		return nil
+	}
+	if err := s.R.Property.DeleteOwner(ctx, ownerID); err != nil {
+		return err
+	}
+	d := ownerDetails(o)
+	d["cause"] = cause
+	return s.audit(ctx, a, ActOwnerDeleted, OwnerTarget(ownerID), d)
+}
+
 // Owners lists owner parties by name.
 func (s *PropertyService) Owners(ctx context.Context, f OwnerFilter) ([]Owner, int, error) {
 	if err := s.require(ctx); err != nil {
@@ -703,6 +724,11 @@ func (s *PropertyService) UpdateOwnership(ctx context.Context, id int64, in Owne
 				return err
 			}
 		}
+		if o.OwnerID != before.OwnerID {
+			if err := s.dropEmptyOwner(ctx, before.OwnerID, OwnershipTarget(id), a); err != nil {
+				return err
+			}
+		}
 		if closed {
 			d := ownershipDetails(o, owner)
 			d["before"] = ownershipDetails(before, oldOwner)["validTo"]
@@ -827,7 +853,10 @@ func (s *PropertyService) DeleteOwnership(ctx context.Context, id int64, reason 
 		}
 		d := ownershipDetails(o, owner)
 		d["reason"], d["documents"] = r, o.DocumentIDs
-		return s.audit(ctx, a, ActOwnershipDeleted, OwnershipTarget(id), d)
+		if err := s.audit(ctx, a, ActOwnershipDeleted, OwnershipTarget(id), d); err != nil {
+			return err
+		}
+		return s.dropEmptyOwner(ctx, o.OwnerID, OwnershipTarget(id), a)
 	})
 }
 

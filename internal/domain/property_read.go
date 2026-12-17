@@ -63,6 +63,11 @@ func (s *PropertyService) UpdatePOA(ctx context.Context, id int64, in POAInput, 
 				return err
 			}
 		}
+		if p.OwnerID != before.OwnerID {
+			if err := s.dropEmptyOwner(ctx, before.OwnerID, POATarget(id), a); err != nil {
+				return err
+			}
+		}
 		if err := s.syncRights(ctx, a); err != nil {
 			return err
 		}
@@ -158,7 +163,10 @@ func (s *PropertyService) DeletePOA(ctx context.Context, id int64, reason string
 		}
 		d := poaDetails(p, owner)
 		d["reason"], d["documents"] = r, p.DocumentIDs
-		return s.audit(ctx, a, ActPOADeleted, POATarget(id), d)
+		if err := s.audit(ctx, a, ActPOADeleted, POATarget(id), d); err != nil {
+			return err
+		}
+		return s.dropEmptyOwner(ctx, p.OwnerID, POATarget(id), a)
 	})
 }
 

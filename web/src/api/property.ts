@@ -27,6 +27,15 @@ export interface Owner {
   createdAt: string
   /** In the owners list: values of the fields shown in lists, from the owner's current records, by field code. */
   fields?: Record<string, unknown[]>
+  /** In the owners list: the owner's current records, each with its premise and its values of the fields shown in lists. */
+  records?: OwnerListRecord[]
+}
+
+export interface OwnerListRecord {
+  id: number
+  premise: Premise
+  share: string
+  fields: Record<string, unknown>
 }
 
 /** What ownerships and powers of attorney share: their check against the papers. */

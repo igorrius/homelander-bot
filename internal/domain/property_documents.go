@@ -126,6 +126,9 @@ func (s *PropertyService) Upload(ctx context.Context, in UploadInput, a Actor) (
 		if err := s.needAttestation(ctx, targets, in.AttestationDocumentID); err != nil {
 			return err
 		}
+		if err := s.notUploaded(ctx, in.PremiseID, in.Data); err != nil {
+			return err
+		}
 		d, err := s.upload(ctx, in, a)
 		if err != nil {
 			return err
@@ -148,6 +151,24 @@ func (s *PropertyService) Upload(ctx context.Context, in UploadInput, a Actor) (
 		s.WakeBackup()
 	}
 	return out, nil
+}
+
+// notUploaded refuses a file the premise already has (same SHA-256, not deleted) with file: already_uploaded: one
+// scan backs any number of records by linking it, and a second copy could not be told apart from the first. A
+// resident's submission from the cabinet is not checked: they cannot see or link the premise's documents.
+func (s *PropertyService) notUploaded(ctx context.Context, premiseID int64, data []byte) error {
+	sum := sha256.Sum256(data)
+	hash := hex.EncodeToString(sum[:])
+	docs, err := s.R.Property.DocumentsByPremise(ctx, premiseID)
+	if err != nil {
+		return err
+	}
+	for _, d := range docs {
+		if !d.Deleted() && d.SHA256 == hash {
+			return &ValidationError{Fields: map[string]string{"file": "already_uploaded"}}
+		}
+	}
+	return nil
 }
 
 // upload stores a document of a premise and links it to records of that premise. The file goes to the store,

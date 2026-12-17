@@ -1,9 +1,10 @@
-import { ActionIcon, Alert, Badge, Button, Card, Checkbox, FileInput, Group, Loader, Modal, NumberInput, Select, Stack, Switch, Table, Text,
-  Textarea, TextInput } from '@mantine/core'
+import { ActionIcon, Alert, Anchor, Badge, Breadcrumbs, Button, Card, Checkbox, FileInput, Group, Loader, Modal, NumberInput, Select, Stack, Switch, Table, Text,
+  Textarea, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconFileImport, IconForms, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconForms, IconPencil, IconPlus, IconSettings, IconTrash } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { fieldTypes, useFields, useImportFields, useSaveField, type FieldDef, type FieldImportResult, type FieldOption, type FieldType,
   type FieldVisibility } from '../../../api/fields'
 import type { LocalizedText } from '../../../api/types'
@@ -12,7 +13,7 @@ import { LocalizedTextInputs } from '../../../components/LocalizedTextInputs'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { cleanLocalized, useLocalized } from '../../../lib/localized'
 import { ModuleGate } from '../ModuleOff'
-import { PropertyHeader } from './PropertyHeader'
+import { PageHeader } from '../../../components/PageHeader'
 
 const hasOptions = (t: FieldType) => t === 'single' || t === 'multiple'
 
@@ -33,6 +34,7 @@ function FieldModal({ field, onClose }: { field?: FieldDef; onClose(): void }) {
   const [visibility, setVisibility] = useState<FieldVisibility>(field?.visibility ?? 'admins')
   const [searchable, setSearchable] = useState(field?.searchable ?? true)
   const [exported, setExported] = useState(field?.export ?? true)
+  const [listColumn, setListColumn] = useState(field?.listColumn ?? false)
   const { message, fields } = useApiErrors(save.error)
   const used = (field?.filled ?? 0) > 0
   const submit = (e: FormEvent) => {
@@ -45,7 +47,7 @@ function FieldModal({ field, onClose }: { field?: FieldDef; onClose(): void }) {
     }
     save.mutate({
       ...(field ? { id: field.id } : { code: code.trim(), entity: 'ownership' as const }),
-      names: cleanLocalized(names), hint: cleanLocalized(hint), type, rules, visibility, searchable, export: exported,
+      names: cleanLocalized(names), hint: cleanLocalized(hint), type, rules, visibility, searchable, listColumn, export: exported,
       options: hasOptions(type) ? options.map((o) => ({ id: o.id.trim(), names: cleanLocalized(o.names) })) : [],
     }, {
       onSuccess: () => {
@@ -101,6 +103,8 @@ function FieldModal({ field, onClose }: { field?: FieldDef; onClose(): void }) {
             <Checkbox label={t('admin.fields.unique')} description={t('admin.fields.uniqueHint')} checked={unique}
               onChange={(e) => setUnique(e.currentTarget.checked)} error={fields['rules.unique']} />
           )}
+          <Checkbox label={t('admin.fields.listColumn')} description={t('admin.fields.listColumnHint')} checked={listColumn}
+            onChange={(e) => setListColumn(e.currentTarget.checked)} data-testid="field-list-column" />
           <Checkbox label={t('admin.fields.searchable')} description={t('admin.fields.searchableHint')} checked={searchable}
             onChange={(e) => setSearchable(e.currentTarget.checked)} />
           <Checkbox label={t('admin.fields.export')} description={t('admin.fields.exportHint')} checked={exported}
@@ -166,7 +170,7 @@ function ImportPreview({ res, names }: { res: FieldImportResult; names: Map<stri
 }
 
 /** Fills values from a CSV file or cells pasted from a spreadsheet: a preview first, then the valid lines are written. */
-function ImportModal({ names, onClose }: { names: Map<string, string>; onClose(): void }) {
+export function ImportModal({ names, onClose }: { names: Map<string, string>; onClose(): void }) {
   const { t } = useTranslation()
   const run = useImportFields()
   const [file, setFile] = useState<File | null>(null)
@@ -215,20 +219,21 @@ function Fields() {
   const list = useFields(archived)
   const save = useSaveField()
   const [editing, setEditing] = useState<FieldDef | 'new' | null>(null)
-  const [importing, setImporting] = useState(false)
   const items = list.data?.items ?? []
-  const names = new Map(items.map((d) => [d.code, label(d.names) || d.code]))
   const archive = (d: FieldDef, on: boolean) => save.mutate({ id: d.id, archived: on }, {
     onError: (e) => notifications.show({ message: errorText(t, e), color: 'red' }),
   })
   return (
     <Stack>
-      <PropertyHeader view="fields" />
+      <Breadcrumbs>
+        <Anchor component={Link} to="/admin/property">{t('admin.property.title')}</Anchor>
+        <Text>{t('admin.property.settings')}</Text>
+      </Breadcrumbs>
+      <PageHeader icon={IconSettings} title={t('admin.property.settingsTitle')} />
+      <Title order={2} size="h4">{t('admin.property.fieldsHeading')}</Title>
       <Text size="sm" c="dimmed" maw={720}>{t('admin.fields.description')}</Text>
       <Group gap="xs">
         <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')} data-testid="add-field">{t('admin.fields.add')}</Button>
-        <Button variant="light" leftSection={<IconFileImport size={16} />} onClick={() => setImporting(true)}
-          disabled={!items.some((d) => !d.archived)}>{t('admin.fields.import')}</Button>
         <Switch label={t('admin.fields.showArchived')} checked={archived} onChange={(e) => setArchived(e.currentTarget.checked)} ml="auto" />
       </Group>
       {list.isPending ? <Loader /> : list.isError ? <Alert color="red">{errorText(t, list.error)}</Alert> : items.length === 0 ? (
@@ -261,7 +266,6 @@ function Fields() {
         </Stack>
       )}
       {editing && <FieldModal field={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
-      {importing && <ImportModal names={names} onClose={() => setImporting(false)} />}
     </Stack>
   )
 }

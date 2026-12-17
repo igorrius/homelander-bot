@@ -14,7 +14,7 @@ import { useLocalized } from '../../../lib/localized'
 import { formatDateTime, formatSize } from '../../../lib/format'
 import { sumShares } from '../../../lib/share'
 import { CloseModal } from './CloseModal'
-import { FieldColumns, FieldValuesLines, FieldValuesModal } from './FieldValues'
+import { FieldColumns, FieldsEdit, FieldValuesLines, FieldValuesModal } from './FieldValues'
 import { takenText } from './takenText'
 import { OwnershipModal } from './OwnershipModal'
 import { PoaModal } from './PoaModal'
@@ -66,6 +66,7 @@ function RecordRow({ rec, owners, onDialog }: { rec: Rec; owners: Owner[]; onDia
         </Text>
         {'share' in rec && <FieldColumns rec={rec} defs={defs} />}
         {'share' in rec && <FieldValuesLines rec={rec} defs={defs} />}
+        {'share' in rec && <FieldsEdit rec={rec} defs={defs} />}
         {rec.state === 'verified' && rec.verifiedBy && (
           <Text size="xs" c="dimmed">{t('admin.property.verifiedBy', { name: rec.verifiedBy.name, date: formatDateTime(rec.verifiedAt, lang) })}</Text>
         )}

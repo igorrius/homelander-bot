@@ -210,7 +210,7 @@ POST /api/v1/admin/feed/posts → feed.publish
 POST /api/v1/admin/feed/posts/{id}/publish → feed.publish
 POST /api/v1/admin/feed/posts/{id}/unpin → feed.publish
 POST /api/v1/admin/fields → labels.manage
-POST /api/v1/admin/fields/import → labels.manage
+POST /api/v1/admin/fields/import → property.manage
 POST /api/v1/admin/houses → stock.manage
 POST /api/v1/admin/houses/{id}/premises/apply → stock.manage
 POST /api/v1/admin/installed-modules/{code}/keep-data → modules.manage

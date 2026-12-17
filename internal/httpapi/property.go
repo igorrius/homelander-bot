@@ -345,7 +345,7 @@ func (h handlerCtx) listOwners(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	cols, err := h.ownerColumns(r.Context(), n, list)
+	cols, recs, err := h.ownerColumns(r.Context(), n, list)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -354,55 +354,86 @@ func (h handlerCtx) listOwners(w http.ResponseWriter, r *http.Request) {
 		ownerDTO
 		// Fields are the values of the "shown in lists" fields on the owner's current records, by code.
 		Fields map[string][]any `json:"fields"`
+		// Records are the owner's current records, each with its premise and its "shown in lists" values.
+		Records []ownerRecordDTO `json:"records"`
 	}
 	out := make([]ownerRow, 0, len(list))
 	for _, o := range list {
-		out = append(out, ownerRow{ownerDTO: n.owner(r.Context(), o), Fields: cols[o.ID]})
+		rs := recs[o.ID]
+		if rs == nil {
+			rs = []ownerRecordDTO{}
+		}
+		out = append(out, ownerRow{ownerDTO: n.owner(r.Context(), o), Fields: cols[o.ID], Records: rs})
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "total": total})
 }
 
-// ownerColumns collects, per owner, the values of the ownership fields shown in lists (ListColumn) from their
-// current records (not rejected, not ended), each value once.
-func (h handlerCtx) ownerColumns(ctx context.Context, n *namer, owners []domain.Owner) (map[int64]map[string][]any, error) {
+// ownerRecordDTO is one current record of an owner in the owners list: where, what share, and the values of the
+// fields shown in lists (a missing one is absent).
+type ownerRecordDTO struct {
+	ID      int64          `json:"id"`
+	Premise premiseDTO     `json:"premise"`
+	Share   string         `json:"share"`
+	Fields  map[string]any `json:"fields"`
+}
+
+// ownerColumns collects, per owner, their current records (not rejected, not ended) with the values of the
+// ownership fields shown in lists (ListColumn), and those values merged per owner, each once.
+func (h handlerCtx) ownerColumns(ctx context.Context, n *namer, owners []domain.Owner) (map[int64]map[string][]any, map[int64][]ownerRecordDTO, error) {
 	out := map[int64]map[string][]any{}
-	if h.api.Fields == nil || len(owners) == 0 {
-		return out, nil
-	}
-	defs, err := h.api.Fields.Defs(ctx, domain.FieldOnOwnership, false)
-	if err != nil {
-		return nil, err
+	records := map[int64][]ownerRecordDTO{}
+	if len(owners) == 0 {
+		return out, records, nil
 	}
 	shown := map[string]bool{}
-	for _, d := range defs {
-		if d.ListColumn {
-			shown[d.Code] = true
+	if h.api.Fields != nil {
+		defs, err := h.api.Fields.Defs(ctx, domain.FieldOnOwnership, false)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, d := range defs {
+			if d.ListColumn {
+				shown[d.Code] = true
+			}
 		}
 	}
-	if len(shown) == 0 {
-		return out, nil
-	}
 	byRecord := map[int64]int64{}
-	var ids []int64
+	at := map[int64]int{} // a record's index in records[owner]
+	var ids, premises []int64
+	var all []domain.Ownership
 	for _, o := range owners {
 		recs, err := h.api.Property.CurrentOwnerships(ctx, o.ID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, x := range recs {
 			byRecord[x.ID] = o.ID
 			ids = append(ids, x.ID)
+			premises = append(premises, x.PremiseID)
+			all = append(all, x)
 		}
+	}
+	if err := n.loadPremises(ctx, premises); err != nil {
+		return nil, nil, err
+	}
+	for _, x := range all {
+		at[x.ID] = len(records[x.OwnerID])
+		records[x.OwnerID] = append(records[x.OwnerID], ownerRecordDTO{ID: x.ID, Premise: n.premise(n.premises[x.PremiseID]),
+			Share: x.Share.String(), Fields: map[string]any{}})
+	}
+	if len(shown) == 0 || len(ids) == 0 {
+		return out, records, nil
 	}
 	vals, err := h.api.Fields.Values(ctx, domain.FieldOnOwnership, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, id := range ids {
 		for code, v := range n.fieldValues(vals[id]) {
 			if !shown[code] || v == nil || v == "" {
 				continue
 			}
+			records[byRecord[id]][at[id]].Fields[code] = v
 			row := out[byRecord[id]]
 			if row == nil {
 				row = map[string][]any{}
@@ -413,7 +444,7 @@ func (h handlerCtx) ownerColumns(ctx context.Context, n *namer, owners []domain.
 			}
 		}
 	}
-	return out, nil
+	return out, records, nil
 }
 
 // ownerIn is an owner party's fields; a missing one stays, "userId": null unlinks the user.

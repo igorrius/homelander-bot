@@ -16,6 +16,7 @@ import { useLocalized } from '../../../lib/localized'
 import { entranceLabel, orderedHouses, premisePlace } from '../../../lib/premises'
 import { ModuleGate } from '../ModuleOff'
 import { DocumentViewer } from './DocumentViewer'
+import { FieldsEdit } from './FieldValues'
 import { PropertyHeader } from './PropertyHeader'
 import { ReasonModal } from './ReasonModal'
 import { StateBadge } from './StateBadge'
@@ -80,6 +81,7 @@ function QueueDetail({ item, onDone }: { item: QueueItem; onDone(): void }) {
   const kind = item.ownership ? 'ownership' : 'poa'
   const id = (item.ownership ?? item.poa!).id
   const action = useRecordAction(kind)
+  const defs = useOwnershipFields()
   const [rejecting, setRejecting] = useState(false)
   const noDocs = item.documents.length === 0
   const verify = () =>
@@ -101,6 +103,7 @@ function QueueDetail({ item, onDone }: { item: QueueItem; onDone(): void }) {
             <StateBadge state="pending" />
           </Group>
           <RecordFacts item={item} />
+          {item.ownership && <FieldsEdit rec={item.ownership} defs={defs} />}
           {item.poa && !item.grantorOwns && (
             <Alert color="yellow" p="xs" data-testid="grantor-warning"><Text size="sm">{t('admin.property.grantorNotOnRecord')}</Text></Alert>
           )}

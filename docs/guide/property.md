@@ -32,15 +32,18 @@ An owner is a **Person** or an **Organisation**, with its name as in the papers 
   a company). When they are, link them by hand on the owner's card. Under **May be:** the card
   suggests users whose name matches or whose phone is written in the owner's notes.
 
-**Residents → Property → Owners** lists every owner, with a search by name or notes. An owner's
+**Residents → Property → Owners** lists every owner, with a search by name or notes in any letter case.
+**+ Owner** there adds an owner who is not on any record yet (for example, someone who is not a user of
+the system); then add their record from the premise card: **+ Owner** → **Existing owner**. An owner's
 card shows the notes, the linked user and all their records on every premise, and the powers of
 attorney they gave: those that stand today on top, ended and rejected ones in a collapsed **History**,
 as on the premise card.
 
-A card no record names (none of any state: current, ended or rejected) can be removed with **Delete…** on
-it, with a reason; the audit log keeps the card and the reason. This happens when a record is moved to
-the real owner and the first card is left empty. The **Filter** list on Owners has **No records** to find
-such cards. A card with records stays: rejected and ended records are facts and are never deleted.
+When a change leaves a card without any record (a record moved to another owner, or a record still To
+check deleted as a mistake), the card goes with that change: it holds no fact of its own, and the audit log
+keeps it as `owner.deleted` with the record that left it. Any other card no record names (none of any
+state: current, ended or rejected), such as one added by hand, can be removed with **Delete…** on it, with
+a reason. The **Filter** list on Owners has **No records** to find such cards. A card with records stays: rejected and ended records are facts and are never deleted.
 
 ### Ownership
 
@@ -187,6 +190,9 @@ a time, no ownership submission while their ownership is verified, at most 5 sub
 - These keep the state: closing a record (its end date), attaching a document, fixing the owner's
   name, linking the owner to a user.
 - The only document of a verified record cannot be deleted or detached. Attach another one first.
+- A premise keeps one copy of a file: uploading a file it already has is refused. Attach the existing
+  document to the other record instead (one scan can back several records). To give a record to the real
+  owner, **Edit** it and pick the owner rather than adding a second record.
 - Records are never deleted. The one exception is a record still **To check** that was entered by
   mistake: an admin deletes it with a reason, and the audit log keeps the whole record.
 - Documents are deleted only by an admin, with a reason. The file disappears from the server (and
@@ -233,7 +239,8 @@ verified owners and their shares — never who they are.
 
 Your community may need to keep more about an ownership than the share and the dates: the property's
 registry number, the number of the ownership record in the state register, the number of a contract.
-**Property → Fields** (admins only) lets you add such fields yourself, with no change to the program.
+**Property → ⚙ Settings** (admins only; the old **Fields** tab address leads there) lets you add such fields
+yourself, with no change to the program.
 
 A field has:
 
@@ -244,10 +251,13 @@ A field has:
   right record can take the number a rejected duplicate has, and the rejected one can't be brought back
   while the number is taken), and for text a **pattern** (a regular
   expression the whole value must match: `\d{13}` for exactly 13 digits, `\d{1,12}` for up to 12);
-- whether the **owners search** finds owners by it, whether it is **shown in lists** (next to the share and
-  date on the premise and owner cards, a dash when empty, in the checking queue and in the owners list),
+- whether the **owners search** finds owners by it, whether it is **in the short view** (shown at once, without
+  opening the record: on the premise and owner cards, in the checking queue, and in the owners list under each
+  premise of the owner; a dash when empty),
   whether it is a column of the [register
   export](#export), and whether the **owner sees it** in their cabinet (otherwise only the admin panel does).
+
+In the owners list premises go in address order; past four, the first three show and «N more» opens the rest.
 
 Fields sit on ownership records, not on people or premises: when a flat is sold, the new record starts
 empty and the old one keeps its numbers in the history. Numbers are kept as text, so leading zeros and long
@@ -255,9 +265,10 @@ numbers stay as typed.
 
 To fill values:
 
-- **By hand**: on the premise card, the **⋯** menu of an owner's record → **Additional fields**. The
-  values show under the record.
-- **From a file**: **Property → Fields → Fill from a file**, with a CSV file or cells pasted from a
+- **By hand**: the **Additional fields** button under the record on the premise card and the owner card,
+  and next to the scan in the checking queue (also in the record's **⋯** menu). The values show under the
+  record.
+- **From a file**: **Property → Owners → Fill from a file**, with a CSV file or cells pasted from a
   spreadsheet. One line per record: a premise column (`Premise`, `Apartment`, `Квартира`, …), a house
   column if you have several houses, an owner column (`Owner`, `Власник`) if a premise has several owners,
   then a column per field named by its code or name. **Check** shows what would change and which lines

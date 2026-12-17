@@ -170,7 +170,8 @@ export default function App() {
           <Route path="property/owners" element={<OwnersPage />} />
           <Route path="property/owners/:id" element={<OwnerPage />} />
           <Route path="property/report" element={<PropertyReportPage />} />
-          <Route path="property/fields" element={<FieldsPage />} />
+          <Route path="property/fields" element={<Navigate to="/admin/modules/property/settings" replace />} />
+          <Route path="modules/property/settings" element={<FieldsPage />} />
           <Route path="property/export" element={<ExportPage />} />
           <Route path="chats" element={<ChatsPage />} />
           <Route path="chats/labels" element={<LabelsPage />} />

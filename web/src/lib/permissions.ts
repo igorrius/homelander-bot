@@ -106,7 +106,7 @@ export const pagePermission: Record<string, Permission | readonly Permission[]> 
   '/admin/stock/reports': 'reports.view',
   '/admin/premises': 'staff',
   '/admin/property': 'property.manage',
-  '/admin/property/fields': 'labels.manage',
+  '/admin/modules/property/settings': 'labels.manage',
   '/admin/property/export': 'privacy.manage',
   '/admin/chats': 'staff',
   '/admin/chats/labels': 'labels.manage',

@@ -278,4 +278,22 @@ describe('Property', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Ivan Sample' })).toBeNull())
     expect(callsTo(calls, 'GET /admin/property/owners').some((c) => c.query.get('records') === 'none')).toBe(true)
   })
+
+  it('adds an owner who is not a user from the owners list and opens their card', async () => {
+    const made: Owner = { ...olena, id: 3, name: 'Petro Sample', notes: 'abroad', premises: 0 }
+    const { calls } = mockApi({ ...routes,
+      'GET /admin/fields': { body: { items: [], max: 100 } },
+      'POST /admin/property/owners': { body: { owner: made, ownerships: [], poas: [], premises: {} } },
+      'GET /admin/property/owners/3': { body: { owner: made, ownerships: [], poas: [], premises: {} } },
+      'GET /admin/property/owners/3/suggestions': { body: [] },
+    })
+    const { user } = renderApp('/admin/property/owners')
+    await user.click(await screen.findByTestId('create-owner'))
+    const dialog = await screen.findByTestId('owner-modal')
+    await user.type(within(dialog).getByRole('textbox', { name: new RegExp(p.ownerName) }), 'Petro Sample')
+    await user.type(within(dialog).getByRole('textbox', { name: new RegExp(p.notes) }), 'abroad')
+    await user.click(within(dialog).getByRole('button', { name: uk.common.add }))
+    await waitFor(() => expect(callsTo(calls, 'POST /admin/property/owners')[0]?.body).toEqual({ kind: 'person', name: 'Petro Sample', notes: 'abroad' }))
+    expect(await screen.findByTestId('add-record-hint')).toHaveTextContent(p.addRecordHint)
+  })
 })
