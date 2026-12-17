@@ -54,7 +54,11 @@ export interface FieldImportLine {
   line: number
   premise: string
   owner: string
-  outcome: 'update' | 'same' | 'error'
+  outcome: 'create' | 'update' | 'same' | 'error'
+  /** A created record's owner card is new; its share. */
+  newOwner: boolean
+  share: string
+  warning: '' | 'shares_over'
   changes: { code: string; before: string; after: string }[]
   errors: Record<string, string>
 }
@@ -63,6 +67,8 @@ export interface FieldImportResult {
   dryRun: boolean
   fields: string[]
   ignored: string[]
+  created: number
+  newOwners: number
   updated: number
   same: number
   errors: number
@@ -114,7 +120,7 @@ export function useSetOwnershipFields() {
   })
 }
 
-/** Uploads a CSV file (or pasted cells) of values: a dry run only says what would change. */
+/** Uploads a CSV file (or pasted cells) of ownership records and values: a dry run only says what would change. */
 export function useImportFields() {
   const qc = useQueryClient()
   return useMutation<FieldImportResult, ApiError, { file: File; dryRun: boolean }>({

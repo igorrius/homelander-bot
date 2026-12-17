@@ -128,15 +128,23 @@ function ImportPreview({ res, names }: { res: FieldImportResult; names: Map<stri
   const { t } = useTranslation()
   const name = (code: string) => names.get(code) ?? code
   const reason = (r: string) => t(`validation.${r}`, { defaultValue: '' }) || t('validation.invalid')
+  const column = (k: string) => k === 'premise' ? t('admin.property.premise') : k === 'owner' ? t('admin.property.owner')
+    : t(`admin.fields.importColumn.${k}`, { defaultValue: '' }) || name(k)
   return (
     <Stack gap="xs" data-testid="fields-import-preview">
-      <Text size="sm">{t('admin.fields.importColumns', { list: res.fields.map(name).join(', ') })}</Text>
+      {res.fields.length > 0 && <Text size="sm">{t('admin.fields.importColumns', { list: res.fields.map(name).join(', ') })}</Text>}
       {res.ignored.length > 0 && <Text size="xs" c="dimmed">{t('admin.fields.importIgnored', { list: res.ignored.join(', ') })}</Text>}
       <Group gap="xs">
-        <Badge color="blue" variant="light">{t('admin.fields.importUpdated', { count: res.updated })}</Badge>
-        <Badge color="gray" variant="light">{t('admin.fields.importSame', { count: res.same })}</Badge>
-        {res.errors > 0 && <Badge color="red" variant="light">{t('admin.fields.importErrors', { count: res.errors })}</Badge>}
+        {res.created > 0 && (
+          <Badge color="green" variant="light" tt="none" data-testid="import-created">
+            {t('admin.fields.importCreated', { count: res.created })}{res.newOwners > 0 ? ` · ${t('admin.fields.importNewOwners', { count: res.newOwners })}` : ''}
+          </Badge>
+        )}
+        <Badge color="blue" variant="light" tt="none">{t('admin.fields.importUpdated', { count: res.updated })}</Badge>
+        <Badge color="gray" variant="light" tt="none">{t('admin.fields.importSame', { count: res.same })}</Badge>
+        {res.errors > 0 && <Badge color="red" variant="light" tt="none">{t('admin.fields.importErrors', { count: res.errors })}</Badge>}
       </Group>
+      {res.created > 0 && <Text size="xs" c="dimmed">{t('admin.fields.importCreatedHint')}</Text>}
       {res.lines.length > 0 && (
         <Table.ScrollContainer minWidth={480} mah={320}>
           <Table striped withTableBorder fz="xs">
@@ -155,9 +163,13 @@ function ImportPreview({ res, names }: { res: FieldImportResult; names: Map<stri
                   <Table.Td>{l.premise}</Table.Td>
                   <Table.Td>{l.owner}</Table.Td>
                   <Table.Td>
+                    {l.outcome === 'create' && (
+                      <Text size="xs" c="green" fw={500}>{t('admin.fields.newRecord', { share: l.share })}{l.newOwner ? ` · ${t('admin.fields.newOwner')}` : ''}</Text>
+                    )}
                     {l.outcome === 'error'
-                      ? <Text size="xs" c="red">{Object.entries(l.errors).map(([k, r]) => `${k === 'premise' ? t('admin.property.premise') : k === 'owner' ? t('admin.property.owner') : name(k)}: ${t(`admin.fields.importWhy.${r}`, { defaultValue: '' }) || reason(r)}`).join('; ')}</Text>
+                      ? <Text size="xs" c="red">{Object.entries(l.errors).map(([k, r]) => `${column(k)}: ${t(`admin.fields.importWhy.${r}`, { defaultValue: '' }) || reason(r)}`).join('; ')}</Text>
                       : l.changes.map((c) => <div key={c.code}>{`${name(c.code)}: ${c.before || '—'} → ${c.after || '—'}`}</div>)}
+                    {l.warning === 'shares_over' && <Text size="xs" c="orange">⚠ {t('admin.fields.sharesOver')}</Text>}
                   </Table.Td>
                 </Table.Tr>
               ))}
@@ -180,7 +192,7 @@ export function ImportModal({ names, onClose }: { names: Map<string, string>; on
   const check = () => run.mutate({ file: source(), dryRun: true }, { onSuccess: setPreview })
   const apply = () => run.mutate({ file: source(), dryRun: false }, {
     onSuccess: (res) => {
-      notifications.show({ message: t('admin.fields.imported', { count: res.updated }), color: 'green' })
+      notifications.show({ message: t('admin.fields.imported', { created: res.created, updated: res.updated }), color: 'green' })
       onClose()
     },
   })
@@ -203,8 +215,8 @@ export function ImportModal({ names, onClose }: { names: Map<string, string>; on
         {preview && <ImportPreview res={preview} names={names} />}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
-          {preview && preview.updated > 0
-            ? <Button onClick={apply} loading={run.isPending}>{t('admin.fields.importApply', { count: preview.updated })}</Button>
+          {preview && preview.created + preview.updated > 0
+            ? <Button onClick={apply} loading={run.isPending}>{t('admin.fields.importApply', { count: preview.created + preview.updated })}</Button>
             : <Button onClick={check} loading={run.isPending} disabled={!file && !pasted.trim()}>{t('admin.fields.importCheck')}</Button>}
         </Group>
       </Stack>

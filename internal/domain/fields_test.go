@@ -327,3 +327,104 @@ func TestUniqueIgnoresRejected(t *testing.T) {
 	_, err = e.f.UpdateDef(ctx, rec.ID, domain.FieldInput{Rules: &domain.FieldRules{Unique: true}}, e.a)
 	valueErr(t, err, "rules.unique", "has_duplicates")
 }
+
+func TestOwnershipImport(t *testing.T) {
+	t.Parallel()
+	e := newFields(t)
+	e.def("property_no", domain.FieldText, domain.FieldRules{Pattern: `\d{13}`})
+	e.def("record_no", domain.FieldText, domain.FieldRules{Unique: true})
+	o1 := e.own(1, "Іван Зразковий", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	first := e.own(3, "Перший Власник", domain.Share{Num: 1, Den: 2}, "2020-01-01")
+	e.own(3, "Другий Власник", domain.Share{Num: 1, Den: 2}, "2020-01-01")
+	_, err := e.set(first.ID, map[string]string{"record_no": `"A1"`})
+	e.must(err)
+
+	// A copy of a register extract with names: new records for checking, the owners' cards found or made.
+	file := "Кв;ПІБ;Частка;Дата реєстрації;Тип;record_no;property_no\n" +
+		"2;Нова Людина;1/2;15.03.1998;;111;2892570380010\n" +
+		"2;ТОВ «Дах»;1/2;1998-03-15;юридична особа;112;\n" +
+		"5;іван зразковий;1;01.02.2021;;113;\n" + // the card that has the name
+		"1;Інша Людина;1/2;01.01.2022;;;\n" + // a second owner of a premise owned whole: shares over one
+		"3;;;;;A1;2892570380020\n" + // no name: the record number finds the record
+		"6;;1;2020-01-01;;114;\n" + // no name, no record: nothing to add
+		"7;Хтось;;2020-01-01;;;\n" + // no share
+		"8;Хтось;1;1890-01-01;;;\n" + // no such day for a record
+		"9;Ще Хтось;1;2020-01-01;;A1;\n" // a record number another line gives a record
+	dry, err := e.f.ImportValues(ctx, []byte(file), true, e.a)
+	e.must(err)
+	if dry.Created != 4 || dry.NewOwners != 3 || dry.Updated != 1 || dry.Errors != 4 {
+		t.Fatalf("dry = %+v", dry)
+	}
+	byLine := map[int]domain.FieldImportLine{}
+	for _, l := range dry.Lines {
+		byLine[l.Line] = l
+	}
+	if l := byLine[2]; l.Outcome != domain.FieldLineCreate || !l.NewOwner || l.Share != "1/2" {
+		t.Fatalf("line 2 = %+v", l)
+	}
+	if l := byLine[3]; l.Outcome != domain.FieldLineCreate || l.Warning != "" {
+		t.Fatalf("line 3 = %+v", l)
+	}
+	if l := byLine[4]; l.Outcome != domain.FieldLineCreate || l.NewOwner || l.Owner != "іван зразковий" {
+		t.Fatalf("line 4 = %+v", l)
+	}
+	if l := byLine[5]; l.Outcome != domain.FieldLineCreate || l.Warning != domain.FieldWarnShares {
+		t.Fatalf("line 5 = %+v", l)
+	}
+	if l := byLine[6]; l.Outcome != domain.FieldLineUpdate || l.Owner != "Перший Власник" {
+		t.Fatalf("line 6 = %+v", l)
+	}
+	for line, want := range map[int][2]string{7: {"owner", "none"}, 8: {"share", "required"}, 9: {"validFrom", "invalid"},
+		10: {"record_no", "duplicate"}} {
+		if got := byLine[line].Errors[want[0]]; got != want[1] {
+			t.Errorf("line %d errors = %v, want %s: %s", line, byLine[line].Errors, want[0], want[1])
+		}
+	}
+	two, err := e.r.Property.OwnershipsByPremise(ctx, e.apt(e.house, 2))
+	e.must(err)
+	if len(two) != 0 {
+		t.Fatalf("a dry run added %v", two)
+	}
+
+	_, err = e.f.ImportValues(ctx, []byte(file), false, e.a)
+	e.must(err)
+	two, err = e.r.Property.OwnershipsByPremise(ctx, e.apt(e.house, 2))
+	e.must(err)
+	if len(two) != 2 || two[0].State != domain.StatePending || two[1].State != domain.StatePending {
+		t.Fatalf("premise 2 = %+v", two)
+	}
+	owners, err := e.r.Property.OwnersByID(ctx, []int64{two[0].OwnerID, two[1].OwnerID})
+	e.must(err)
+	kinds := map[string]domain.OwnerKind{}
+	for _, o := range owners {
+		kinds[o.Name] = o.Kind
+	}
+	if kinds["ТОВ «Дах»"] != domain.OwnerOrganisation || kinds["Нова Людина"] != domain.OwnerPerson {
+		t.Fatalf("owners = %v", kinds)
+	}
+	if e.details(domain.ActOwnershipCreated)["import"] != true {
+		t.Fatalf("audit = %v", e.details(domain.ActOwnershipCreated))
+	}
+	five, err := e.r.Property.OwnershipsByPremise(ctx, e.apt(e.house, 5))
+	e.must(err)
+	if len(five) != 1 || five[0].OwnerID != o1.OwnerID || five[0].ValidFrom != "2021-02-01" {
+		t.Fatalf("premise 5 = %+v", five)
+	}
+	vals, err := e.f.Values(ctx, domain.FieldOnOwnership, []int64{first.ID})
+	e.must(err)
+	if vals[first.ID]["property_no"] != "2892570380020" {
+		t.Fatalf("values = %v", vals)
+	}
+	// The same file again finds every record it added: nothing new.
+	again, err := e.f.ImportValues(ctx, []byte(file), true, e.a)
+	e.must(err)
+	if again.Created != 0 || again.Updated != 0 || again.Same != 5 {
+		t.Fatalf("again = %+v", again)
+	}
+	// A unique value a record already holds keeps the new record out.
+	taken, err := e.f.ImportValues(ctx, []byte("Кв;ПІБ;Частка;Дата;record_no\n10;Хтось Інший;1;2020-01-01;113\n"), false, e.a)
+	e.must(err)
+	if taken.Created != 0 || len(taken.Lines) != 1 || taken.Lines[0].Errors["record_no"] != "taken" {
+		t.Fatalf("taken = %+v", taken)
+	}
+}
