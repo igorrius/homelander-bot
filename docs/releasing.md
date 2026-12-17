@@ -41,7 +41,9 @@ installs itself on one-click communities:
 
 4. **Publish release.** The [Release workflow](https://github.com/igorrius/homelander-bot/blob/main/.github/workflows/release.yml) runs these jobs:
    1. **guard:** the tag is `vX.Y.Z` and on `main`;
-   2. **checks:** CI on the tagged commit;
+   2. **checks:** CI on the tagged commit, skipped when that commit has exactly the files of a merged
+      pull request whose last CI run passed (the usual case: a pull request must be up to date with
+      `main` before it merges, so CI has already checked these files);
    3. **image:** amd64 + arm64 to `ghcr.io/igorrius/homelander-bot:X.Y.Z`, signed, with provenance;
    4. **files:** binaries, `compose.yaml` pinned to `X.Y` (a pre-release: its exact version), `env.example`, `SHA256SUMS` and its
       signature, attached to the release;
