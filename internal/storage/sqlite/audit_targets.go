@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
@@ -49,7 +50,7 @@ var auditTargetKinds = map[string]auditTargetKind{
 	"proposal":        {query: `SELECT summary, 0, 0 FROM proposals WHERE id = ?`},
 	"module":          {query: `SELECT json_extract(manifest, '$.name'), 1, 0 FROM installed_modules WHERE code = ?`, byText: true},
 	"owner":           {query: `SELECT name, 0, 0 FROM property_owners WHERE id = ?`, personal: true},
-	"vehicle":         {query: `SELECT plate, 0, user_id FROM vehicles WHERE id = ?`, personal: true},
+	"vehicle":         {query: `SELECT plate_norm, 0, user_id FROM vehicles WHERE id = ?`, personal: true},
 	"invitation":      {query: `SELECT trim(first_name || ' ' || last_name), 0, 0 FROM invitations WHERE id = ?`, personal: true},
 }
 
@@ -133,7 +134,9 @@ func (r Audit) Targets(ctx context.Context, targets []string) (map[string]domain
 		}
 		t, ok, err := r.liveTarget(ctx, target)
 		if err != nil {
-			return nil, err
+			// One kind that can't be named leaves its targets raw, never the rest of the log.
+			slog.WarnContext(ctx, "audit: naming a target failed", "target", target, "err", err)
+			continue
 		}
 		if !ok {
 			continue
@@ -167,4 +170,13 @@ func (r Audit) snapshot(ctx context.Context, target string) domain.LocalizedText
 		return nil
 	}
 	return ts[target].Names
+}
+
+// AuditTargetKinds are the kinds of audit target the log names, for tests.
+func AuditTargetKinds() []string {
+	out := make([]string, 0, len(auditTargetKinds))
+	for k := range auditTargetKinds {
+		out = append(out, k)
+	}
+	return out
 }
