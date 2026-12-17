@@ -32,15 +32,18 @@ An owner is a **Person** or an **Organisation**, with its name as in the papers 
   a company). When they are, link them by hand on the owner's card. Under **May be:** the card
   suggests users whose name matches or whose phone is written in the owner's notes.
 
-**Residents → Property → Owners** lists every owner, with a search by name or notes. An owner's
+**Residents → Property → Owners** lists every owner, with a search by name or notes in any letter case.
+**+ Owner** there adds an owner who is not on any record yet (for example, someone who is not a user of
+the system); then add their record from the premise card: **+ Owner** → **Existing owner**. An owner's
 card shows the notes, the linked user and all their records on every premise, and the powers of
 attorney they gave: those that stand today on top, ended and rejected ones in a collapsed **History**,
 as on the premise card.
 
-A card no record names (none of any state: current, ended or rejected) can be removed with **Delete…** on
-it, with a reason; the audit log keeps the card and the reason. This happens when a record is moved to
-the real owner and the first card is left empty. The **Filter** list on Owners has **No records** to find
-such cards. A card with records stays: rejected and ended records are facts and are never deleted.
+When a change leaves a card without any record (a record moved to another owner, or a record still To
+check deleted as a mistake), the card goes with that change: it holds no fact of its own, and the audit log
+keeps it as `owner.deleted` with the record that left it. Any other card no record names (none of any
+state: current, ended or rejected), such as one added by hand, can be removed with **Delete…** on it, with
+a reason. The **Filter** list on Owners has **No records** to find such cards. A card with records stays: rejected and ended records are facts and are never deleted.
 
 ### Ownership
 

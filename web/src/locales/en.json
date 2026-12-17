@@ -2167,6 +2167,8 @@
       "deleteOwnerTitle": "Delete the owner card",
       "deleteOwnerHint": "No record names this owner, so the card is not needed. The audit log keeps it with your reason.",
       "ownerDeleted": "Owner card deleted",
+      "ownerCreated": "Owner added",
+      "addRecordHint": "To add a record, open the premise's card: “+ Owner” → “Existing owner”.",
       "uniqueTaken": "{{names}}: another record already has this number. A rejected record with the same number cannot be brought back."
     },
     "projects": {

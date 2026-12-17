@@ -100,7 +100,7 @@ func (r Property) Owner(ctx context.Context, id int64) (domain.Owner, error) {
 func (r Property) Owners(ctx context.Context, f domain.OwnerFilter) ([]domain.Owner, int, error) {
 	cond, args := "1 = 1", []any{}
 	for _, w := range strings.Fields(strings.ToLower(f.Query)) {
-		cond += ` AND (lower(o.name) LIKE ? ESCAPE '\' OR lower(o.notes) LIKE ? ESCAPE '\' OR o.id IN (SELECT ow.owner_id
+		cond += ` AND (fold(o.name) LIKE ? ESCAPE '\' OR fold(o.notes) LIKE ? ESCAPE '\' OR o.id IN (SELECT ow.owner_id
 			FROM custom_field_values v JOIN custom_fields cf ON cf.id = v.field_id AND cf.entity = 'ownership' AND cf.searchable = 1
 			AND cf.archived = 0 JOIN ownerships ow ON ow.id = v.entity_id WHERE v.search LIKE ? ESCAPE '\'))`
 		like := "%" + likeEscape(w) + "%"

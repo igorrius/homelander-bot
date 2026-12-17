@@ -556,22 +556,80 @@ func TestDeleteOwnerWithoutRecords(t *testing.T) {
 	if err := p.s.DeleteOwner(ctx, o.OwnerID, "moved to the real owner", p.a); !field(err, "owner", "has_records") {
 		t.Fatalf("delete with a rejected record = %v", err)
 	}
-	// The record moves to the real owner: the card is left empty.
-	_, err = p.s.UpdateOwnership(ctx, o.ID, domain.OwnershipInput{NewOwner: &domain.OwnerInput{Name: ptrOf("Real Owner")}}, p.a)
+	// A card made by hand has no records until one names it.
+	card, err := p.s.CreateOwner(ctx, domain.OwnerInput{Name: ptrOf("Real Owner")}, p.a)
 	p.must(err)
 	list, total, err := p.s.Owners(ctx, domain.OwnerFilter{NoRecords: true})
 	p.must(err)
-	if total != 1 || list[0].ID != o.OwnerID {
+	if total != 1 || list[0].ID != card.ID {
 		t.Fatalf("no records = %+v", list)
 	}
-	if err := p.s.DeleteOwner(ctx, o.OwnerID, "", p.a); !field(err, "reason", "required") {
+	if err := p.s.DeleteOwner(ctx, card.ID, "", p.a); !field(err, "reason", "required") {
 		t.Fatalf("delete without reason = %v", err)
 	}
-	p.must(p.s.DeleteOwner(ctx, o.OwnerID, "moved to the real owner", p.a))
-	if _, err := p.r.Property.Owner(ctx, o.OwnerID); !errors.Is(err, domain.ErrNotFound) {
+	p.must(p.s.DeleteOwner(ctx, card.ID, "made by mistake", p.a))
+	if _, err := p.r.Property.Owner(ctx, card.ID); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("still there: %v", err)
 	}
-	if d := p.details(domain.ActOwnerDeleted); d["reason"] != "moved to the real owner" || d["name"] != "Family Member" {
+	if d := p.details(domain.ActOwnerDeleted); d["reason"] != "made by mistake" || d["name"] != "Real Owner" {
 		t.Fatalf("audit = %v", d)
+	}
+}
+
+// A card that a change leaves without any record goes with that change: it holds no fact of its own.
+func TestEmptyOwnerCardGoes(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	gone := func(id int64, cause string) {
+		t.Helper()
+		if _, err := p.r.Property.Owner(ctx, id); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("card %d still there: %v", id, err)
+		}
+		if d := p.details(domain.ActOwnerDeleted); d["cause"] != cause {
+			t.Fatalf("audit = %v, want cause %s", d, cause)
+		}
+	}
+	// The record moves to the real owner: the family member's card goes.
+	o := p.own(1, "Family Member", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	_, err := p.s.UpdateOwnership(ctx, o.ID, domain.OwnershipInput{NewOwner: &domain.OwnerInput{Name: ptrOf("Real Owner")}}, p.a)
+	p.must(err)
+	gone(o.OwnerID, domain.OwnershipTarget(o.ID))
+
+	// A card with another record stays.
+	a := p.own(2, "Two Flats", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	b, err := p.s.CreateOwnership(ctx, domain.OwnershipInput{PremiseID: p.apt(p.house, 3), OwnerID: &a.OwnerID,
+		Share: &domain.Share{Num: 1, Den: 2}, ValidFrom: ptrOf("2020-01-01")}, p.a)
+	p.must(err)
+	_, err = p.s.UpdateOwnership(ctx, b.ID, domain.OwnershipInput{NewOwner: &domain.OwnerInput{Name: ptrOf("Buyer")}}, p.a)
+	p.must(err)
+	if _, err := p.r.Property.Owner(ctx, a.OwnerID); err != nil {
+		t.Fatalf("card with a record left = %v", err)
+	}
+
+	// A pending record deleted as a mistake takes its empty card along.
+	m := p.own(4, "Typo Name", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	p.must(p.s.DeleteOwnership(ctx, m.ID, "typed by mistake", p.a))
+	gone(m.OwnerID, domain.OwnershipTarget(m.ID))
+
+	// So does a power of attorney's grantor.
+	poa, err := p.s.CreatePOA(ctx, domain.POAInput{PremiseID: p.apt(p.house, 5), Grantor: ptrOf("Grantor Sample"), RepName: ptrOf("Rep Sample"), Scope: ptrOf("vote"),
+		ValidFrom: ptrOf("2026-01-01")}, p.a)
+	p.must(err)
+	p.must(p.s.DeletePOA(ctx, poa.ID, "typed by mistake", p.a))
+	gone(poa.OwnerID, domain.POATarget(poa.ID))
+}
+
+// The owners search finds a name in any case and script: SQLite's own lower() only folds ASCII.
+func TestOwnersSearchCyrillicCase(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	card, err := p.s.CreateOwner(ctx, domain.OwnerInput{Name: ptrOf("Ножко Олена"), Notes: ptrOf("Живе в Ірпені")}, p.a)
+	p.must(err)
+	for _, q := range []string{"но", "НОЖ", "олена ножко", "ірпен"} {
+		list, total, err := p.s.Owners(ctx, domain.OwnerFilter{Query: q})
+		p.must(err)
+		if total != 1 || list[0].ID != card.ID {
+			t.Fatalf("%q found %+v", q, list)
+		}
 	}
 }

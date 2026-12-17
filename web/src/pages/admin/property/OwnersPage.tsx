@@ -1,6 +1,7 @@
-import { Alert, Anchor, Badge, Card, Group, Loader, Pagination, Select, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Group, Loader, Pagination, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks'
-import { IconBuildingStore, IconSearch, IconUser, IconUsers } from '@tabler/icons-react'
+import { IconBuildingStore, IconPlus, IconSearch, IconUser, IconUsers } from '@tabler/icons-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { fieldText, useFields } from '../../../api/fields'
@@ -9,6 +10,7 @@ import { EmptyState } from '../../../components/EmptyState'
 import { errorText } from '../../../lib/errors'
 import { useLocalized } from '../../../lib/localized'
 import { ModuleGate } from '../ModuleOff'
+import { OwnerModal } from './OwnerModal'
 import { PropertyHeader } from './PropertyHeader'
 
 const pageSize = 20
@@ -35,6 +37,7 @@ function Owners() {
     .map(([n, v]) => `${n}: ${v}`)
     .join(' · ')
   const owners = useOwners(debounced, page, pageSize, filter)
+  const [creating, setCreating] = useState(false)
   const set = (k: string, v: string) =>
     setParams((p) => {
       const next = new URLSearchParams(p)
@@ -59,7 +62,10 @@ function Owners() {
               { value: `${d.id}:filled`, label: t('admin.fields.filterFilled', { name: label(d.names) }) },
             ]),
           ]} />
+        <Button leftSection={<IconPlus size={16} />} variant="light" ml="auto" onClick={() => setCreating(true)} data-testid="create-owner">
+          {t('admin.property.addOwner')}</Button>
       </Group>
+      {creating && <OwnerModal onClose={() => setCreating(false)} />}
       {owners.isPending ? (
         <Loader />
       ) : owners.isError ? (

@@ -1,54 +1,23 @@
-import { Accordion, Alert, Anchor, Breadcrumbs, Button, Card, Group, Loader, Modal, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from '@mantine/core'
+import { Accordion, Alert, Anchor, Breadcrumbs, Button, Card, Group, Loader, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconBuildingStore, IconLink, IconPencil, IconTrash, IconUser } from '@tabler/icons-react'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useOwnershipFields } from '../../../api/fields'
-import { formatDay, today, useDeleteOwner, useOwner, useOwnerSuggestions, useUpdateOwner, type Owner, type OwnerKind, type Ownership,
+import { formatDay, today, useDeleteOwner, useOwner, useOwnerSuggestions, useUpdateOwner, type Owner, type Ownership,
   type PowerOfAttorney } from '../../../api/property'
 import type { Premise } from '../../../api/types'
 import { PageHeader } from '../../../components/PageHeader'
-import { errorText, useApiErrors } from '../../../lib/errors'
+import { errorText } from '../../../lib/errors'
 import { premisePlace } from '../../../lib/premises'
 import { ModuleGate } from '../ModuleOff'
 import { FieldColumns } from './FieldValues'
 import { UserSelect } from './Pickers'
+import { OwnerModal } from './OwnerModal'
 import { ReasonModal } from './ReasonModal'
 import { StateBadge } from './StateBadge'
 import { RecordSections } from '../../../components/modulePage/RecordSections'
-
-/** Changes an owner party's kind, name and notes; their records keep their state. */
-function OwnerModal({ owner, onClose }: { owner: Owner; onClose(): void }) {
-  const { t } = useTranslation()
-  const update = useUpdateOwner()
-  const [kind, setKind] = useState<OwnerKind>(owner.kind)
-  const [name, setName] = useState(owner.name)
-  const [notes, setNotes] = useState(owner.notes)
-  const { message, fields } = useApiErrors(update.error)
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    update.mutate({ id: owner.id, kind, name: name.trim(), notes: notes.trim() }, { onSuccess: onClose })
-  }
-  return (
-    <Modal opened onClose={onClose} title={t('admin.property.edit')} centered>
-      <form onSubmit={submit} data-testid="owner-modal">
-        <Stack>
-          <SegmentedControl value={kind} onChange={(v) => setKind(v as OwnerKind)}
-            data={[{ value: 'person', label: t('admin.property.ownerKind.person') }, { value: 'organisation', label: t('admin.property.ownerKind.organisation') }]} />
-          <TextInput label={t('admin.property.ownerName')} required maxLength={200} value={name} onChange={(e) => setName(e.currentTarget.value)} error={fields.name} />
-          <Textarea label={t('admin.property.notes')} description={t('admin.property.notesHint')} maxLength={1000} autosize minRows={2}
-            value={notes} onChange={(e) => setNotes(e.currentTarget.value)} error={fields.notes} />
-          {message && <Alert color="red">{message}</Alert>}
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
-            <Button type="submit" loading={update.isPending} disabled={!name.trim()}>{t('common.save')}</Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
-  )
-}
 
 /** The owner's link to a user of the system: suggestions by name or phone, a search, or unlinking. */
 function UserLink({ owner }: { owner: Owner }) {
@@ -175,6 +144,7 @@ function OwnerView() {
           <Stack gap="sm">
             <Title order={3} size="h4">{t('admin.property.records')}</Title>
             {currentOwn.length === 0 && <Text size="sm" c="dimmed">{t('admin.property.noOwners')}</Text>}
+            {owner.premises === 0 && <Text size="sm" c="dimmed" data-testid="add-record-hint">{t('admin.property.addRecordHint')}</Text>}
             {currentOwn.map(ownershipRow)}
             {currentPoas.length > 0 && (
               <>
