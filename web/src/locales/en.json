@@ -2898,7 +2898,7 @@
       "filterMissing": "{{name}}: empty",
       "filterFilled": "{{name}}: filled",
       "import": "Fill from a file",
-      "importHint": "One line per ownership record: a premise column (and house, if there are several houses), then columns for fields, named by code or name. To add records that are not there yet, add the columns “Owner”, “Share” (1/2), “Registration date” and, if needed, “Kind” (person or organisation). A line without a name finds its record by a field's value or the share. Empty cells change nothing.",
+      "importHint": "One line per ownership record: a premise column (and house, if there are several houses), then columns for fields, named by code or name. To add records that are not there yet, add the columns “Owner”, “Share” (1/2), “Registration date” and, if needed, “Owner kind” (person or organisation). A line without a name finds its record by a field's value or the share. Empty cells change nothing.",
       "importFile": "CSV file",
       "importPaste": "…or paste cells from a spreadsheet",
       "importPastePlaceholder": "Premise\tOwner\tShare\tRegistration date\tField name",

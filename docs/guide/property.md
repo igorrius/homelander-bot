@@ -135,7 +135,7 @@ Every record has a **⋯** menu: **Verified**, **Reject…**, **Edit**, **Close�
 To load owners from an extract of the State Register of Real Property Rights or an old spreadsheet, open
 **Property → Owners → Fill from a file** and give it a CSV file, or paste cells from Excel or Google Sheets.
 One line per record: a premise column (and a house column if you have several houses), `Owner`, `Share`
-(`1/2`, `1`), `Registration date` (`15.03.1998` or `1998-03-15`), if needed `Kind` (`person` or
+(`1/2`, `1`), `Registration date` (`15.03.1998` or `1998-03-15`), if needed `Owner kind` (`person` or
 `organisation`; a person without it) and columns of [additional fields](#additional-fields).
 
 - A line whose record is not there yet **adds the record for checking**. If an owner card with that name
@@ -149,6 +149,7 @@ One line per record: a premise column (and a house column if you have several ho
 - **Check** shows what happens to each line: a new record (and a new owner card), fields filled, unchanged,
   or an error, plus a warning when a premise's shares would add up to more than 1. **Write** saves the valid
   lines. Up to 5000 lines per file.
+- An AI agent can do the same over [MCP](../mcp.md) (`property_import`; `property_export` gives the register the import reads back) once you give it the **Personal data** permission.
 
 ## Checking records
 

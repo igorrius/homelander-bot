@@ -80,7 +80,7 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Pages (`pages`) | write drafts of the site, of simple pages, of news posts and of advanced polls (questionnaires; never publish; publishing, closing and cancelling one are [proposals](#proposals)) |
 | Settings (`settings`) | change the site's name and texts, its languages and their translations, residency statuses, modules and their settings, labels, chats and where notices go; turning a module off, deleting a label and leaving a chat need an admin ([proposals](#proposals)) |
 | Modules (`modules`) | [build modules](#modules): save drafts, test them in a sandbox, propose installing them; only an admin installs |
-| Personal data (`personal`) | see phone numbers in the data space as they are; without it they are [masked](#masking) |
+| Personal data (`personal`) | see phone numbers in the data space as they are (without it they are [masked](#masking)); read the ownership register and import owners (`property_export`, `property_import`) |
 | Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
 | Roles (`roles`) | [read and change roles](#roles-scope): create, rename and narrow them; widening one in use, deleting a held one and giving a role are [proposals](#proposals). Never ticked by default; only an Administrator ticks it |
 
@@ -264,6 +264,9 @@ MCP_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api
 | `stock_rules_preview` | what applying rules would do: numbers to create, update and remove, numbers by entrance; changes nothing |
 | `stock_house_save`, `stock_entrance_rename`, `stock_premise_save` | create and change houses, name entrances, create and change single premises |
 | `stock_import` | create and update premises from CSV text in the [import format](guide/stock.md#import); a dry run unless `dry_run` is false |
+| `fields_list`, `fields_save` | read and define [additional fields](guide/property.md#additional-fields) of ownership records (registry numbers); defining needs `settings` |
+| `property_export` | the ownership register as CSV (owners' names, shares, starts, exported fields; no scans), audited; needs `personal` |
+| `property_import` | [import owners](guide/property.md#import) and field values from CSV (a register extract, an old table, another instance's `property_export`): a dry run unless `dry_run` is false; new records wait for a check with a scan; needs `personal` |
 | `stock_rules_apply` | save a house's rules and make its premises; a [proposal](#proposals) when it would remove premises |
 | `stock_premise_delete`, `stock_entrance_delete` | propose deleting a premise or an empty entrance |
 | `site_get`, `site_save` | read and change the community's name and welcome text per language, its language, the built-in home page's cards, the residents' phone menu (`mobile_menu`: the middle button and the order of the rest) and the site's icon (`icon_asset_id`: an image uploaded with `asset_upload`; `0` returns the default icon) |

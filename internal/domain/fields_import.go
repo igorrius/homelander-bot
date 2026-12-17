@@ -76,15 +76,15 @@ var fieldRecordHeaders = map[string]string{
 	"house": fieldColHouse, "building": fieldColHouse, "будинок": fieldColHouse, "секція": fieldColHouse, "section": fieldColHouse,
 	"premise": fieldColPremise, "apartment": fieldColPremise, "apt": fieldColPremise, "flat": fieldColPremise, "unit": fieldColPremise,
 	"квартира": fieldColPremise, "кв": fieldColPremise, "кв.": fieldColPremise, "приміщення": fieldColPremise, "№ кв.": fieldColPremise,
-	"номер квартири": fieldColPremise, "номер приміщення": fieldColPremise, "№ приміщення": fieldColPremise,
+	"номер": fieldColPremise, "number": fieldColPremise, "номер квартири": fieldColPremise, "номер приміщення": fieldColPremise, "№ приміщення": fieldColPremise,
 	"owner": fieldColOwner, "owner name": fieldColOwner, "власник": fieldColOwner, "піб": fieldColOwner, "піб власника": fieldColOwner,
 	"name": fieldColOwner, "ім'я": fieldColOwner, "назва": fieldColOwner,
 	"share": fieldColShare, "частка": fieldColShare, "доля": fieldColShare, "розмір частки": fieldColShare,
 	"from": fieldColFrom, "valid from": fieldColFrom, "since": fieldColFrom, "date": fieldColFrom, "registered": fieldColFrom,
 	"registration date": fieldColFrom, "дата": fieldColFrom, "дата реєстрації": fieldColFrom, "з": fieldColFrom,
-	"власник з": fieldColFrom, "дата набуття": fieldColFrom,
-	"kind": fieldColKind, "owner kind": fieldColKind, "type": fieldColKind, "тип": fieldColKind, "тип власника": fieldColKind,
-	"вид": fieldColKind,
+	"власник з": fieldColFrom, "дата набуття": fieldColFrom, "діє з": fieldColFrom,
+	// Not "type"/"тип": the register export's column of that name is the premise's type.
+	"kind": fieldColKind, "owner kind": fieldColKind, "тип власника": fieldColKind, "вид власника": fieldColKind, "вид": fieldColKind,
 }
 
 // ownerKinds are the words a kind cell may hold.
@@ -209,6 +209,9 @@ func (s *FieldService) ImportValues(ctx context.Context, data []byte, dryRun boo
 					continue
 				}
 				texts[d.Code] = t
+			}
+			if l.Owner == "" && cell(fieldColShare) == "" && len(texts) == 0 && len(l.Errors) == 0 {
+				continue // a premise with no owner (as the register export lists it): nothing to import
 			}
 			var share *Share
 			if raw := cell(fieldColShare); raw != "" {

@@ -340,7 +340,7 @@ func TestOwnershipImport(t *testing.T) {
 	e.must(err)
 
 	// A copy of a register extract with names: new records for checking, the owners' cards found or made.
-	file := "Кв;ПІБ;Частка;Дата реєстрації;Тип;record_no;property_no\n" +
+	file := "Кв;ПІБ;Частка;Дата реєстрації;Вид власника;record_no;property_no\n" +
 		"2;Нова Людина;1/2;15.03.1998;;111;2892570380010\n" +
 		"2;ТОВ «Дах»;1/2;1998-03-15;юридична особа;112;\n" +
 		"5;іван зразковий;1;01.02.2021;;113;\n" + // the card that has the name
@@ -426,5 +426,38 @@ func TestOwnershipImport(t *testing.T) {
 	e.must(err)
 	if taken.Created != 0 || len(taken.Lines) != 1 || taken.Lines[0].Errors["record_no"] != "taken" {
 		t.Fatalf("taken = %+v", taken)
+	}
+}
+
+// The register export of one community is a file the import reads: moving to another instance keeps the owners,
+// their shares, starts and exported fields, all for checking again there.
+func TestOwnershipImportReadsTheExport(t *testing.T) {
+	t.Parallel()
+	from := newFields(t)
+	from.def("record_no", domain.FieldText, domain.FieldRules{Unique: true})
+	a := from.own(1, "Іван Зразковий", domain.Share{Num: 1, Den: 2}, "1998-03-15")
+	from.own(1, "ТОВ «Дах»", domain.Share{Num: 1, Den: 2}, "2001-01-01")
+	from.own(2, "Олена Нова", domain.Share{Num: 1, Den: 1}, "2020-05-01")
+	_, err := from.set(a.ID, map[string]string{"record_no": `"54009687"`})
+	from.must(err)
+	x, _ := from.export(domain.ExportRequest{Lang: "uk"})
+
+	to := newFields(t)
+	to.def("record_no", domain.FieldText, domain.FieldRules{Unique: true})
+	res, err := to.f.ImportValues(ctx, x.files["register.csv"], false, to.a)
+	to.must(err)
+	if res.Created != 3 || res.NewOwners != 3 || res.Errors != 0 {
+		t.Fatalf("import = %+v", res)
+	}
+	one, err := to.r.Property.OwnershipsByPremise(ctx, to.apt(to.house, 1))
+	to.must(err)
+	i := slices.IndexFunc(one, func(o domain.Ownership) bool { return o.ValidFrom == "1998-03-15" })
+	if len(one) != 2 || i < 0 || one[i].Share != (domain.Share{Num: 1, Den: 2}) || one[i].State != domain.StatePending {
+		t.Fatalf("premise 1 = %+v", one)
+	}
+	vals, err := to.f.Values(ctx, domain.FieldOnOwnership, []int64{one[i].ID})
+	to.must(err)
+	if vals[one[i].ID]["record_no"] != "54009687" {
+		t.Fatalf("values = %v", vals)
 	}
 }

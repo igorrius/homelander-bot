@@ -2,14 +2,15 @@ package mcpserver
 
 import (
 	"context"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/igorrius/homelander-bot/internal/domain"
 )
 
-// Custom fields (#382): an agent defines the fields and sees how many records have a value; the values themselves
-// (registry numbers of owners' records) stay in the panel.
+// Custom fields (#382): an agent defines the fields and sees how many records have a value. With the personal scope it
+// also reads the ownership register (property_export) and imports owners and values (property_import).
 
 type (
 	fieldOut struct {
@@ -49,6 +50,45 @@ type (
 		Export     *bool                   `json:"export,omitempty"`
 		SortOrder  *int                    `json:"sort_order,omitempty"`
 		Archived   *bool                   `json:"archived,omitempty" jsonschema:"true archives it (hidden with its values), false restores it"`
+	}
+)
+
+type (
+	propertyExportIn struct {
+		HouseID *int64 `json:"house_id,omitempty" jsonschema:"one house (stock_overview ids); 0 for the community premises outside houses; omit for all"`
+		Day     string `json:"day,omitempty" jsonschema:"the day the register is taken on, YYYY-MM-DD; omit for today"`
+		Lang    string `json:"lang,omitempty" jsonschema:"the language of the column names and words: uk or en (default: the community's first language)"`
+	}
+	propertyExportOut struct {
+		CSV        string `json:"csv" jsonschema:"register.csv: a line per owner of each premise (a premise without one has a line with empty owner columns): house, entrance, number, type, area, owner, kind, share, valid from, state, who verified and when, documents, then the exported fields"`
+		Premises   int    `json:"premises"`
+		Ownerships int    `json:"ownerships"`
+	}
+	propertyImportIn struct {
+		CSV    string `json:"csv" jsonschema:"CSV text (comma, semicolon or tab separated; a header line first): premise column (Квартира, Номер, Premise), house column when there are several houses, then any of Власник/ПІБ/Owner, Частка/Share (1/2, 1), Дата реєстрації/Діє з/Registration date (15.03.1998 or 1998-03-15), Вид власника/Owner kind (особа, організація) and custom field columns named by code or name. property_export's file is read as it is."`
+		DryRun *bool  `json:"dry_run,omitempty" jsonschema:"true by default: say what each line would do and change nothing; false to apply"`
+	}
+	propertyImportLineOut struct {
+		Line     int               `json:"line"`
+		Premise  string            `json:"premise"`
+		Owner    string            `json:"owner,omitempty"`
+		Outcome  string            `json:"outcome" jsonschema:"create (a new record for checking), update (values change) or error"`
+		NewOwner bool              `json:"new_owner,omitempty" jsonschema:"the new record's owner card is new too"`
+		Share    string            `json:"share,omitempty"`
+		Warning  string            `json:"warning,omitempty" jsonschema:"shares_over: the premise's current shares add up to more than 1 after the line"`
+		Changes  map[string]string `json:"changes,omitempty" jsonschema:"field code → its new value"`
+		Errors   map[string]string `json:"errors,omitempty" jsonschema:"column → why: premise unknown|ambiguous|required; owner none (no record and no name to add one)|unknown|ambiguous|card_ambiguous (several owner cards with that name: add it in the panel); share, validFrom, kind required|invalid; a field's code → invalid, pattern, taken (another record has this unique value), duplicate (twice in the file), …"`
+	}
+	propertyImportOut struct {
+		DryRun    bool                    `json:"dry_run"`
+		Fields    []string                `json:"fields" jsonschema:"the custom fields the file has columns for"`
+		Ignored   []string                `json:"ignored" jsonschema:"columns that are neither the record's nor a field's"`
+		Created   int                     `json:"created"`
+		NewOwners int                     `json:"new_owners"`
+		Updated   int                     `json:"updated"`
+		Same      int                     `json:"same"`
+		Errors    int                     `json:"errors"`
+		Lines     []propertyImportLineOut `json:"lines" jsonschema:"the lines that add, change or fail, in file order (at most 1000)"`
 	}
 )
 
@@ -105,5 +145,52 @@ func (t tools) addFields(s *mcp.Server) {
 			}
 			stats, err := d.Fields.Stats(ctx)
 			return toFieldOut(f, stats[f.ID]), err
+		}))
+	if d.Fields.Property == nil {
+		return
+	}
+
+	mcp.AddTool(s, &mcp.Tool{Name: "property_export", Description: "The ownership register as CSV text, the register.csv of " +
+		"the panel's export (no scans): every premise with its current owners' names, kinds, shares, starts, check states and the " +
+		"custom fields marked for export. It holds people's names: use it for the admin's task (a check, a move to another " +
+		"system, filling numbers), never put it on a site page or in a public report. Each call is in the audit log. property_import " +
+		"reads this file back."},
+		handler(t, func(ctx context.Context, a domain.Actor, in propertyExportIn) (propertyExportOut, error) {
+			b, c, err := d.Fields.Property.RegisterCSV(ctx, domain.ExportRequest{HouseID: in.HouseID, Day: in.Day, Lang: in.Lang}, a)
+			if err != nil {
+				return propertyExportOut{}, err
+			}
+			return propertyExportOut{CSV: strings.TrimPrefix(string(b), "\ufeff"), Premises: c.Premises, Ownerships: c.Ownerships}, nil
+		}))
+
+	mcp.AddTool(s, &mcp.Tool{Name: "property_import", Description: "Import ownership records and their custom field values from " +
+		"CSV text (a register extract, an old table, or another instance's property_export), as the panel's Owners → Fill from a " +
+		"file does. dry_run is true by default: it says what each line would do and changes nothing; call again with dry_run false " +
+		"to apply, after showing the admin the preview. A line whose record is there fills its fields; a premise with several " +
+		"owners finds it by the owner's name or, without a name, by a unique field's value (a record number), any field's value " +
+		"(a property number) or the share. A line with the owner's name, share and start whose record is not there adds it, " +
+		"pending a check, on the owner card with that name or a new one. It never changes the owner, share or state of a record " +
+		"that is there and never deletes anything; a record is verified only with a scan, in the panel. Lines with errors are " +
+		"skipped. At most 5000 lines."},
+		handler(t, func(ctx context.Context, a domain.Actor, in propertyImportIn) (propertyImportOut, error) {
+			dry := in.DryRun == nil || *in.DryRun
+			r, err := d.Fields.ImportValues(ctx, []byte(in.CSV), dry, a)
+			if err != nil {
+				return propertyImportOut{}, err
+			}
+			out := propertyImportOut{DryRun: dry, Fields: r.Fields, Ignored: r.Ignored, Created: r.Created, NewOwners: r.NewOwners,
+				Updated: r.Updated, Same: r.Same, Errors: r.Errors, Lines: make([]propertyImportLineOut, 0, len(r.Lines))}
+			for _, l := range r.Lines {
+				lo := propertyImportLineOut{Line: l.Line, Premise: l.Premise, Owner: l.Owner, Outcome: l.Outcome, NewOwner: l.NewOwner,
+					Share: l.Share, Warning: l.Warning, Errors: l.Errors}
+				if len(l.Changes) > 0 {
+					lo.Changes = map[string]string{}
+					for _, c := range l.Changes {
+						lo.Changes[c.Code] = c.After
+					}
+				}
+				out.Lines = append(out.Lines, lo)
+			}
+			return out, nil
 		}))
 }
