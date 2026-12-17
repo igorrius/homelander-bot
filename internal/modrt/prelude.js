@@ -88,6 +88,9 @@
       premise: (id, locale) => host("stock.premise", [id, opt(locale)]),
       premises: (filter, limit) => host("stock.premises", [opt(filter), opt(limit)]),
     },
+    property: {
+      ownerships: (premise) => host("property.ownerships", [premise]),
+    },
     people: {
       with_permission: (key) => host("people.with_permission", [key]),
       get: (id) => host("people.get", [id]),

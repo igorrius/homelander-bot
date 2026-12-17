@@ -7,8 +7,11 @@ import type { SettingField } from './installedModules'
  * manifest and fills with blocks from a fixed catalog. The server checks the person's module permission on every call.
  */
 
-/** Where a page is opened: the admin panel, the cabinet, or its card on the cabinet home. */
-export type PageSurface = 'admin' | 'cabinet' | 'card'
+/** A record's card in the admin panel where a page can be a section: a premise, an owner, a person. */
+export type RecordSurface = 'premise' | 'owner' | 'person'
+
+/** Where a page is opened: the admin panel, the cabinet, its card on the cabinet home, or a section of a record's card. */
+export type PageSurface = 'admin' | 'cabinet' | 'card' | RecordSurface
 
 /** A page the signed-in person may open (GET /me/pages). */
 export interface MyPage {
@@ -21,7 +24,7 @@ export interface MyPage {
   iconNodes?: unknown
   /** The page this one is a sub-page of: menus leave it out, its crumbs lead back to the parent. */
   parent?: string
-  surfaces: ('admin' | 'cabinet' | 'bot')[]
+  surfaces: ('admin' | 'cabinet' | 'bot' | RecordSurface)[]
   /** The admin menu group it joins: residents, buildings, communication or affairs. */
   adminGroup: string
   /** It also has a card on the cabinet home. */
@@ -152,27 +155,37 @@ const enc = encodeURIComponent
 
 export const qkp = {
   mine: ['me', 'pages'] as const,
-  page: (module: string, page: string, arg: string, surface: PageSurface, lang: string) => ['me', 'pages', module, page, arg, surface, lang] as const,
+  page: (module: string, page: string, arg: string, surface: PageSurface, lang: string, record = 0) =>
+    ['me', 'pages', module, page, arg, surface, lang, record] as const,
 }
 
 export function useMyPages(enabled = true) {
   return useQuery({ queryKey: qkp.mine, queryFn: () => api<MyPage[]>('/me/pages'), enabled, staleTime: 60_000 })
 }
 
+/** The module pages that add a section to this kind of record card, for the signed-in staff member. */
+export function useRecordPages(surface: RecordSurface): MyPage[] {
+  return useMyPages().data?.filter((p) => p.surfaces.includes(surface)) ?? []
+}
+
 /** Opens a page: 403 page_forbidden, 404 page_unavailable, 429 page_limited, 502 page_failed come back as an ApiError. */
-export function useModulePage(module: string, page: string, arg: string, surface: PageSurface, lang: string) {
+export function useModulePage(module: string, page: string, arg: string, surface: PageSurface, lang: string, record = 0) {
   return useQuery<PageContent, ApiError>({
-    queryKey: qkp.page(module, page, arg, surface, lang),
-    queryFn: () => api(`/me/pages/${enc(module)}/${enc(page)}?${new URLSearchParams({ arg, surface, lang })}`),
+    queryKey: qkp.page(module, page, arg, surface, lang, record),
+    queryFn: () => api(`/me/pages/${enc(module)}/${enc(page)}?${new URLSearchParams({ arg, surface, lang, ...(record ? { record: String(record) } : {}) })}`),
     retry: false,
   })
 }
 
 export function useCallPage() {
   const qc = useQueryClient()
-  return useMutation<PageReply, ApiError, { module: string; page: string; call: string; arg: string; surface: PageSurface; lang: string }>({
+  return useMutation<PageReply, ApiError, { module: string; page: string; call: string; arg: string; surface: PageSurface; lang: string; record?: number }>({
     mutationFn: ({ module, page, ...body }) => api(`/me/pages/${enc(module)}/${enc(page)}/call`, { method: 'POST', body: JSON.stringify(body) }),
-    onSettled: (_r, _e, v) => void qc.invalidateQueries({ queryKey: ['me', 'pages', v.module] }),
+    onSettled: (_r, _e, v) => {
+      void qc.invalidateQueries({ queryKey: ['me', 'pages', v.module] })
+      // On a record's card the module may have changed what the card shows (a field it writes): read the card again.
+      if (v.record) void qc.invalidateQueries({ queryKey: ['admin'] })
+    },
   })
 }
 
@@ -184,10 +197,12 @@ export function useOpenForm() {
 
 export function useSubmitForm() {
   const qc = useQueryClient()
-  return useMutation<PageReply, ApiError, { module: string; form: string; values: Record<string, unknown>; arg: string; surface: PageSurface; lang: string }>({
+  return useMutation<PageReply, ApiError, { module: string; form: string; values: Record<string, unknown>; arg: string; surface: PageSurface; lang: string; record?: number }>({
     mutationFn: ({ module, form, ...body }) => api(`/me/forms/${enc(module)}/${enc(form)}`, { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (r, v) => {
-      if (r.ok) void qc.invalidateQueries({ queryKey: ['me', 'pages', v.module] })
+      if (!r.ok) return
+      void qc.invalidateQueries({ queryKey: ['me', 'pages', v.module] })
+      if (v.record) void qc.invalidateQueries({ queryKey: ['admin'] })
     },
   })
 }

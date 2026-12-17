@@ -36,6 +36,8 @@ type ModuleManifest struct {
 	Members   ModuleMembers   `json:"members,omitzero"`
 	Vehicles  ModuleVehicles  `json:"vehicles,omitzero"`
 	Stock     ModuleStock     `json:"stock,omitzero"`
+	// Property lets it read a premise's ownership records, owners as ids only (property.ownerships).
+	Property ModuleProperty `json:"property,omitzero"`
 	// Fields are the custom fields (#382) it reads and writes, by code.
 	Fields ModuleFields `json:"fields,omitzero"`
 	// HTTP are the hosts the module may call (http.fetch, http.send): names

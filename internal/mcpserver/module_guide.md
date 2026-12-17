@@ -105,6 +105,9 @@ Walk the admin through these steps. Do not skip the plan.
   can turn a premise id (from `bus:questionnaire.response`, `vehicles.lookup` or its own data) into "Apt 45,
   entrance 2". It also adds to each `button` event the premises of the person who pressed (see Events): what a
   "my flat" answer needs, without any other personal data.
+- `property`: `{"read": true}` lets it read a premise's ownership records with `property.ownerships` (shares,
+  dates, state; the owner as a card id, never a name, a phone or an account), with the values of the `fields` it
+  may read: what a register check on the premise card needs.
 - `actions`: what it offers residents in the bot and the cabinet, such as "Open the barrier" or "Status", at
   most 20: `{"name": "open", "label": {…}, "description"?: {…}, "permission": "open", "confirm"?: true,
   "cooldown_s"?: 10}`. `name` is `[a-z][a-z0-9_]*`, ≤ 24 characters; `label` ≤ 40 characters (keep it short: it is a button).
@@ -271,6 +274,7 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `fields.get(entity, id)` | the values of one record the module may read, by code: `{"property_no": "2892570380000"}`; a field without a value is left out. `entity` is `"ownership"` (an id from `fields.find` or `bus:fields.changed`). A number is a number, `yes_no` true/false, `multiple` a list of option ids, the rest strings. Throws `not_found` for a record that does not exist. Needs `fields` |
 | `fields.set(entity, id, values)` | changes values of one record: `{code: value}`, `null` clears one; only fields in `fields.write`. A text is kept as written (leading zeros and long digit strings stay), a phone is stored in international form. A value the field refuses throws `invalid` (the message says which field and why: `pattern`, `taken`, `unknown_option`, `out_of_range`, `too_long`, `required`); nothing is written then. Returns the record's readable values. Needs `fields` |
 | `fields.find(code, value)` | the records whose field has exactly this value: `[{id, premise}]` (`premise` the ownership record's premise id, for `stock.premise` or `msg.send_premise`). Needs `fields` |
+| `property.ownerships(premise)` | every ownership record of a premise (rejected and ended ones too, as facts): `[{id, premise, owner, share, share_num, share_den, state, current, valid_from, valid_to, fields}]`. `owner` is the owner card's id (the same id on another record is the same owner), never a name; `state` is `pending`, `verified` or `rejected`; `current` is true for a record that stands today (not rejected, not ended); dates are `YYYY-MM-DD`, `valid_to` `null` while open; `fields` the values of the fields the module may read (as `fields.get`). Throws `not_found` for a premise that does not exist, `module_disabled` while the Property module is off. Needs `property.read` |
 | `vehicles.normalize(plate)` | the plate in the one form the core matches: upper case, no spaces or separators, Cyrillic and Greek letters that look Latin read as Latin, other letters kept. Returns `{plate_norm, valid}` (`valid`: 2–16 letters and digits). Needs nothing |
 | `vehicles.lookup(plate)` | who registered a plate: `{registered, plate_norm, owners: [{user, vehicle, premises}]}`: `user` a Homelander user id, `vehicle` the car's id, `premises` the ids of their premises. Never names or phones. Every lookup is in the audit log. Throws `module_disabled` while the Vehicles module is off, `invalid` for something that is not a plate. Needs `vehicles.read` |
 | `vehicles.call(plate, reason, note?)` | calls every owner of the plate, as a resident's call does: they get the call in the bot and the cabinet with their buttons, and see the module's name as who calls. `reason` is `blocking`, `touched`, `lights`, `alarm` or `other` (`other` needs `note`, ≤ 200 characters). The community's limits count the module's calls (per hour, per day, the same plate again). Answers come as `bus:vehicle.call`. In **shadow mode** nothing is sent; the log says what would have been. In `module_test` nothing is sent and it returns `{called, test: true, owners}` (whom it would reach). Returns `{called: true, call, owners}`, or `{called: false, reason}` with `reason` `not_registered` or `limited`. Needs `vehicles.call` |
@@ -309,7 +313,8 @@ and Homelander draws them on every surface in its own look (the bot as one messa
   outline set (about 5,500: `gavel`, `file-text`, `users`, `calendar-event`, `bulb`, … as on tabler.io/icons);
   `parent` another page of the module this one belongs under (one level): menus leave the sub-page out while its
   parent is there, and its crumbs lead back to the parent; `permission` one of the module's
-  own; `surfaces` any of `admin` (staff only), `cabinet`, `bot`; `admin_group` the panel's menu group:
+  own; `surfaces` any of `admin` (staff only), `cabinet`, `bot`, and the record cards `premise`, `owner`,
+  `person` (staff only: a section on that card in the panel, see below); `admin_group` the panel's menu group:
   `residents`, `buildings`, `communication` or `affairs` (default); `card: true` (with `cabinet`) also shows
   the page's short form on the cabinet home; `command` (a page with `bot`) its own command in the bot's menu,
   `[a-z][a-z0-9_]*` ≤ 32, default the page's `name`: only the people who may open the page see it, and it answers
@@ -324,14 +329,23 @@ and Homelander draws them on every surface in its own look (the bot as one messa
 
 | `type` | When | `data` | Return |
 |---|---|---|---|
-| `view:<page>` | someone opens the page (or its card) | `{page, arg, surface, user, permissions, resident, locale, premises?}`; `surface` `admin`, `cabinet`, `bot` or `card` | the page markup (below) or the array of blocks |
+| `view:<page>` | someone opens the page (or its card) | `{page, arg, surface, user, permissions, resident, locale, premises?, record?}`; `surface` `admin`, `cabinet`, `bot`, `card`, `premise`, `owner` or `person`; `record` `{kind, id}` on a record card | the page markup (below) or the array of blocks |
 | `call:<page>` | a `call` button on the page was pressed | `{page, call, arg, …as view}` | `{ok?, text?, goto?: {page?, arg}}` or a string |
 | `form:<form>` | someone sent the form | `{form, values, arg, …as view}`; `values` already checked against the fields | `{ok?, text?, errors?: {field: "why"}, goto?}` or a string |
 
 The core checks the page's (or form's) permission before every one of them, and refuses everyone else; `permissions`
 lets the module check finer rights itself (only the chair may close a question). `arg` (≤ 200 bytes) is whatever a
 button, a tab or the pager gave: an id, a filter, a page number. Every call and form is in the audit log. Limits:
-60 opens and 20 calls or forms a minute per person. An answer outside the catalog, an error or a timeout shows "it
+60 opens and 20 calls or forms a minute per person.
+
+**Sections on record cards.** A page with `premise`, `owner` or `person` among its `surfaces` is drawn as a section
+of that card in the panel (a premise, an owner card, a person), for staff who hold the page's permission; on the
+person card it is an item of the card's menu under "Modules". It has no menu item of its own. Every event of it
+(view, call, form) carries `record: {kind, id}`: `kind` the card (`premise`, `owner`, `person`), `id` its id. That
+is all the module learns of the record: it reads the rest itself as far as its manifest allows (`stock.premise`,
+`property.ownerships`, `fields.get`), never names or phones from the card. The section's `badge` shows in its
+header: put the count that matters there ("Mismatches: 1"). Use it for what one community needs on a card (a
+register check, meter readings, a gate pass), rather than asking for a change in the core. An answer outside the catalog, an error or a timeout shows "it
 didn't work" and goes to the log, with the reason.
 
 ### Page markup

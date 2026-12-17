@@ -26,12 +26,12 @@ func TestModulePagesAPI(t *testing.T) {
 		Data:        domain.ModuleData{Own: []string{"board.*"}},
 		Permissions: []domain.ModuleRolePermission{{Key: "read", Name: label("Read")}},
 		Pages: []domain.ModulePage{{Name: "journal", Title: label("Journal"), Permission: "read",
-			Surfaces: []string{"admin", "cabinet"}}},
+			Surfaces: []string{"admin", "cabinet", "premise"}}},
 		Forms: []domain.ModuleForm{{Name: "note", Title: label("Note"), Permission: "read", Fields: []domain.ModuleSettingField{
 			{Key: "text", Type: domain.SettingText, Label: label("Text"), Required: true}}}}}
 	src := `export function on_event(e) {
-  if (e.type === "view:journal") return [{type: "heading", text: "On " + e.data.surface}];
-  if (e.type === "call:journal") return {text: "called " + e.data.arg};
+  if (e.type === "view:journal") return [{type: "heading", text: "On " + e.data.surface + (e.data.record ? " " + e.data.record.id : "")}];
+  if (e.type === "call:journal") return {text: "called " + e.data.arg + (e.data.record ? " on " + e.data.record.id : "")};
   if (e.type === "form:note") return "noted " + e.data.values.text;
 }`
 	if _, err := rt.Install(ctx, m, src, domain.Actor{}); err != nil {
@@ -74,6 +74,25 @@ func TestModulePagesAPI(t *testing.T) {
 	if r := e.do("POST", "/api/v1/me/forms/board/note", map[string]any{"values": map[string]any{"text": "hi"}, "surface": "cabinet"}, tok, ""); r.Code != 200 ||
 		!strings.Contains(r.Body.String(), `"text":"noted hi"`) {
 		t.Errorf("form = %d %s", r.Code, r.Body)
+	}
+	// A section on a premise's card: the record goes with the view and the call; a resident never draws one.
+	flat := e.apt(e.house, 1)
+	if r := e.do("GET", "/api/v1/me/pages/board/journal?surface=premise&record="+itoa(flat), nil, tok, ""); r.Code != 200 ||
+		!strings.Contains(r.Body.String(), `"text":"On premise `+itoa(flat)+`"`) {
+		t.Errorf("premise section = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("GET", "/api/v1/me/pages/board/journal?surface=premise", nil, tok, ""); r.Code != 404 {
+		t.Errorf("premise section without a record = %d %s", r.Code, r.Body)
+	}
+	r = e.do("POST", "/api/v1/me/pages/board/journal/call", map[string]any{"call": "x", "arg": "1", "surface": "premise", "record": flat}, tok, "")
+	if r.Code != 200 || !strings.Contains(r.Body.String(), `"text":"called 1 on `+itoa(flat)+`"`) {
+		t.Errorf("premise call = %d %s", r.Code, r.Body)
+	}
+	if err := e.r.Roles.Unassign(ctx, alice.ID, readers.ID); err != nil {
+		t.Fatal(err)
+	}
+	if r := e.do("GET", "/api/v1/me/pages/board/journal?surface=premise&record="+itoa(flat), nil, tok, ""); r.Code != 403 {
+		t.Errorf("premise section without a role = %d %s", r.Code, r.Body)
 	}
 	if r := e.do("POST", "/api/v1/miniapp/forms/1", map[string]any{"initData": "x", "op": "open"}, "", ""); r.Code != 404 && r.Code != 401 {
 		t.Errorf("mini app with bad launch data = %d %s", r.Code, r.Body)

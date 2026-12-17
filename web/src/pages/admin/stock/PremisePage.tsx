@@ -12,6 +12,7 @@ import { StatusBadge } from '../StatusBadge'
 import { PremiseProperty } from '../property/PremiseProperty'
 import { PremiseEditor } from './PremiseEditor'
 import { useCan } from '../../../lib/permissions'
+import { RecordSections } from '../../../components/modulePage/RecordSections'
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -86,6 +87,7 @@ export function PremisePage() {
         </Card>}
       </SimpleGrid>
       {mayProperty && <PremiseProperty premiseId={p.id} />}
+      <RecordSections surface="premise" record={p.id} />
     </Stack>
   )
 }

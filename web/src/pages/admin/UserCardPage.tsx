@@ -1,8 +1,8 @@
 import { ActionIcon, Alert, Anchor, Badge, Box, Breadcrumbs, Button, Card, Checkbox, Code, Grid, Group, List, Loader, NavLink, Select, Stack, Table, Text, Textarea, TextInput, Title, Tooltip } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { IconCar, IconChevronRight, IconGavel, IconHistory, IconHome, IconId, IconLock, IconMessages, IconPencil, IconShieldLock, IconTrash } from '@tabler/icons-react'
+import { IconCar, IconChevronRight, IconGavel, IconHistory, IconHome, IconId, IconLock, IconMessages, IconPencil, IconShieldLock, IconTrash, type Icon } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useMe } from '../../api/public'
@@ -36,6 +36,10 @@ import { ResidencyEditor } from './ResidencyEditor'
 import { premiseLabel, premisePlace } from '../../lib/premises'
 import { Copy, UserControls, UserSummary } from './UserSummary'
 import { UserConsents } from './UserConsents'
+import { pickText } from '../../api/installedModules'
+import { type MyPage, useRecordPages } from '../../api/modulePages'
+import { RecordSection } from '../../components/modulePage/RecordSections'
+import { pageIcon } from '../../components/modulePage/pageKit'
 
 function useSaved() {
   const { t } = useTranslation()
@@ -379,10 +383,14 @@ function Residencies({ card, readOnly }: { card: UserCard; readOnly: boolean }) 
 
 /** The sections of the card, in the order of the menu: the person's own data first, then what modules add. */
 const sections = ['details', 'apartments', 'channels', 'consents', 'history', 'vehicles', 'penalties'] as const
-type Section = (typeof sections)[number]
+type CoreSection = (typeof sections)[number]
+/** A section is one of the card's own, or a module page drawn on person cards ("m:<module>:<page>"). */
+type Section = CoreSection | `m:${string}`
 const moduleSections: readonly Section[] = ['vehicles', 'penalties']
+const isModuleSection = (s: Section) => moduleSections.includes(s) || s.startsWith('m:')
+const pageSection = (p: MyPage): Section => `m:${p.module}:${p.name}`
 
-const sectionIcons: Record<Section, typeof IconId> = {
+const sectionIcons: Record<CoreSection, typeof IconId> = {
   details: IconId,
   apartments: IconHome,
   channels: IconMessages,
@@ -392,7 +400,7 @@ const sectionIcons: Record<Section, typeof IconId> = {
   penalties: IconGavel,
 }
 
-type NavItem = { key: Section; count?: number }
+type NavItem = { key: Section; count?: number; label?: string; icon?: Icon }
 
 /**
  * The card's sections as a vertical menu: it holds any number of them (modules keep adding more), every count stays
@@ -401,8 +409,8 @@ type NavItem = { key: Section; count?: number }
 function SectionNav({ items, active, hrefFor, drill }: { items: NavItem[]; active: Section | null; hrefFor: (s: Section) => string; drill: boolean }) {
   const { t } = useTranslation()
   const groups = [
-    { label: null, items: items.filter((it) => !moduleSections.includes(it.key)) },
-    { label: t('admin.user.sectionGroups.modules'), items: items.filter((it) => moduleSections.includes(it.key)) },
+    { label: null, items: items.filter((it) => !isModuleSection(it.key)) },
+    { label: t('admin.user.sectionGroups.modules'), items: items.filter((it) => isModuleSection(it.key)) },
   ].filter((g) => g.items.length > 0)
   return (
     <Card p="xs" component="nav" aria-label={t('admin.user.sectionsNav')}>
@@ -415,7 +423,7 @@ function SectionNav({ items, active, hrefFor, drill }: { items: NavItem[]; activ
               </Text>
             )}
             {g.items.map((it) => {
-              const Icon = sectionIcons[it.key]
+              const Icon = it.icon ?? sectionIcons[it.key as CoreSection]
               return (
                 <NavLink
                   key={it.key}
@@ -423,7 +431,7 @@ function SectionNav({ items, active, hrefFor, drill }: { items: NavItem[]; activ
                   to={hrefFor(it.key)}
                   // Side by side, switching sections replaces the address; on a phone, Back returns to the menu.
                   replace={!drill}
-                  label={t(`admin.user.tabs.${it.key}`)}
+                  label={it.label ?? t(`admin.user.tabs.${it.key}`)}
                   leftSection={<Icon size={18} stroke={1.6} />}
                   rightSection={(it.count !== undefined || drill) && (
                     <Group gap={6} wrap="nowrap">
@@ -450,7 +458,7 @@ function Count({ n }: { n: number }) {
 }
 
 export function UserCardPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const id = Number(useParams().id)
   const card = useUserCard(id)
   const me = useMe()
@@ -469,8 +477,11 @@ export function UserCardPage() {
   const [params] = useSearchParams()
   const { pathname } = useLocation()
   const raw = params.get('tab')
+  // Module pages that add a section to person cards (staff only; the server checks the module permission).
+  const modulePages = useRecordPages('person')
   const on = (s: Section) => (s === 'vehicles' ? vehiclesOn : s === 'penalties' ? penaltiesOn : s === 'consents' ? consentsOn : true)
-  const chosen: Section | null = (sections as readonly string[]).includes(raw ?? '') && on(raw as Section) ? (raw as Section) : null
+  const known = (r: string) => (sections as readonly string[]).includes(r) ? on(r as Section) : modulePages.some((p) => pageSection(p) === r)
+  const chosen: Section | null = raw && known(raw) ? (raw as Section) : null
   // A phone with no section chosen (or an unknown one) shows the menu; a wide screen opens the details.
   const tab: Section | null = chosen ?? (wide || raw ? 'details' : null)
   const hrefFor = (s: Section) => {
@@ -504,10 +515,12 @@ export function UserCardPage() {
     { key: 'history' },
     ...(vehiclesOn ? [{ key: 'vehicles' as const, count: vehicles.data?.total }] : []),
     ...(penaltiesOn ? [{ key: 'penalties' as const, count: penalties.data?.total }] : []),
+    ...modulePages.map((p) => ({ key: pageSection(p), label: pickText(p.title, i18n.language) || p.name, icon: pageIcon(p.icon, p.iconNodes) })),
   ]
+  const sectionTitle = (s: Section) => navItems.find((it) => it.key === s)?.label ?? t(`admin.user.tabs.${s}`)
   const showMenu = wide || tab === null
   const panel = (s: Section, children: ReactNode) => (
-    <Box component="section" aria-label={t(`admin.user.tabs.${s}`)} hidden={tab !== s}>
+    <Box component="section" aria-label={sectionTitle(s)} hidden={tab !== s}>
       {children}
     </Box>
   )
@@ -537,7 +550,7 @@ export function UserCardPage() {
               // On a phone the menu is out of sight, so the section says what it is and how to get back.
               <Stack gap={6}>
                 <BackLink to={menuHref}>{t('admin.user.allSections')}</BackLink>
-                <Title order={2} size="h3">{t(`admin.user.tabs.${tab}`)}</Title>
+                <Title order={2} size="h3">{sectionTitle(tab)}</Title>
               </Stack>
             )}
             {panel('details', (
@@ -591,6 +604,10 @@ export function UserCardPage() {
                 </Stack>
               </Card>
             ))}
+            {modulePages.map((p) => {
+              const key = pageSection(p)
+              return <Fragment key={key}>{panel(key, tab === key && <RecordSection p={p} surface="person" record={user.id} />)}</Fragment>
+            })}
           </Stack>
         </Grid.Col>
       </Grid>

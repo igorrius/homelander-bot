@@ -42,7 +42,7 @@ func pageSurface(s string, u domain.User) (string, bool) {
 	switch s {
 	case domain.PageSurfaceCabinet, domain.PageSurfaceCard:
 		return s, true
-	case domain.PageSurfaceAdmin:
+	case domain.PageSurfaceAdmin, domain.PageSurfacePremise, domain.PageSurfaceOwner, domain.PageSurfacePerson:
 		return s, u.HasRole()
 	}
 	return "", false
@@ -85,7 +85,8 @@ func (h handlerCtx) openPage(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusForbidden, "page_forbidden")
 		return
 	}
-	c, err := h.api.Runtime.OpenPage(r.Context(), r.PathValue("module"), r.PathValue("page"), q.Get("arg"), u.ID, surface,
+	rec, _ := strconv.ParseInt(q.Get("record"), 10, 64)
+	c, err := h.api.Runtime.OpenPage(domain.WithPageRecord(r.Context(), rec), r.PathValue("module"), r.PathValue("page"), q.Get("arg"), u.ID, surface,
 		pageLocale(q.Get("lang"), u))
 	if err != nil {
 		h.pageError(w, err)
@@ -99,6 +100,8 @@ type pageCallIn struct {
 	Arg     string `json:"arg"`
 	Surface string `json:"surface"`
 	Lang    string `json:"lang"`
+	// Record is the record whose card the page is drawn on (record surfaces).
+	Record int64 `json:"record"`
 }
 
 // callPage runs a call button of a page.
@@ -114,7 +117,7 @@ func (h handlerCtx) callPage(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusForbidden, "page_forbidden")
 		return
 	}
-	rep, err := h.api.Runtime.CallPage(r.Context(), r.PathValue("module"), r.PathValue("page"), in.Call, in.Arg, u.ID, surface,
+	rep, err := h.api.Runtime.CallPage(domain.WithPageRecord(r.Context(), in.Record), r.PathValue("module"), r.PathValue("page"), in.Call, in.Arg, u.ID, surface,
 		pageLocale(in.Lang, u))
 	if err != nil {
 		h.pageError(w, err)
@@ -128,6 +131,7 @@ type formIn struct {
 	Arg     string          `json:"arg"`
 	Surface string          `json:"surface"`
 	Lang    string          `json:"lang"`
+	Record  int64           `json:"record"`
 }
 
 // openForm returns a form's fields, the choices of its person fields, and the values a button prefilled (checked).
@@ -159,7 +163,7 @@ func (h handlerCtx) submitForm(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusForbidden, "page_forbidden")
 		return
 	}
-	rep, err := h.api.Runtime.SubmitForm(r.Context(), r.PathValue("module"), r.PathValue("form"), in.Arg, in.Values, u.ID,
+	rep, err := h.api.Runtime.SubmitForm(domain.WithPageRecord(r.Context(), in.Record), r.PathValue("module"), r.PathValue("form"), in.Arg, in.Values, u.ID,
 		surface, pageLocale(in.Lang, u))
 	if err != nil {
 		h.pageError(w, err)

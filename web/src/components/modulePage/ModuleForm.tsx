@@ -56,12 +56,14 @@ export interface ModuleFormProps {
   values?: Record<string, unknown>
   arg: string
   surface: PageSurface
+  /** The record whose card the form is opened on (record surfaces). */
+  record?: number
   onDone(reply: PageReply): void
   onCancel?(): void
 }
 
 /** Opens a form of a module for the signed-in person and sends it; onDone gets an accepted answer. */
-export function ModuleForm({ module, form, values, arg, surface, onDone, onCancel }: ModuleFormProps) {
+export function ModuleForm({ module, form, values, arg, surface, record, onDone, onCancel }: ModuleFormProps) {
   const { t, i18n } = useTranslation()
   const opener = useOpenForm()
   const submit = useSubmitForm()
@@ -78,7 +80,7 @@ export function ModuleForm({ module, form, values, arg, surface, onDone, onCance
       : reply?.error ? t('errors.page_failed') : null
   return (
     <ModuleFormBody key={key} open={opener.data} pending={submit.isPending} reply={reply} failure={failure} onCancel={onCancel}
-      onSubmit={(v) => submit.mutate({ module, form, values: v, arg, surface, lang: i18n.language }, {
+      onSubmit={(v) => submit.mutate({ module, form, values: v, arg, surface, record, lang: i18n.language }, {
         onSuccess: (r) => {
           setReply(r)
           if (r.ok && !r.error) onDone(r)
