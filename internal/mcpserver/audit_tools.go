@@ -150,6 +150,14 @@ func (t tools) addAudit(s *mcp.Server) {
 					if len(names) == 0 && n.Gone {
 						names = e.TargetName
 					}
+					// A name that is a phone (an owner without a name) never goes out whole.
+					if len(names) > 0 {
+						masked := make(domain.LocalizedText, len(names))
+						for k, v := range names {
+							masked[k] = domain.MaskIfPhone(domain.User{}, v)
+						}
+						names = masked
+					}
 					if plain, one := names[""]; one && len(names) == 1 {
 						o.TargetName = plain
 					} else if len(names) > 0 {

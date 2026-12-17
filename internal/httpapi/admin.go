@@ -545,6 +545,14 @@ func toAudit(ctx context.Context, n *namer, es []domain.AuditEntry) []auditDTO {
 			if len(names) == 0 && t.Gone {
 				names = e.TargetName
 			}
+			// An owner or an invitation named by a phone shows it masked without people.contacts.
+			if len(names) > 0 {
+				masked := make(domain.LocalizedText, len(names))
+				for k, v := range names {
+					masked[k] = domain.MaskIfPhone(n.viewer, v)
+				}
+				names = masked
+			}
 			// A plain name is a string (as people's), names by language a map.
 			if plain, one := names[""]; one && len(names) == 1 {
 				d.TargetName = plain
