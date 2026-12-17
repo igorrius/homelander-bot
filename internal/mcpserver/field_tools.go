@@ -25,6 +25,7 @@ type (
 		Visibility domain.FieldVisibility `json:"visibility" jsonschema:"admins (only the panel) or self (also the owner, in the cabinet)"`
 		Searchable bool                   `json:"searchable" jsonschema:"the people and owners search finds records by the value"`
 		ListColumn bool                   `json:"list_column" jsonschema:"shown next to the record in lists"`
+		Sensitive  bool                   `json:"sensitive" jsonschema:"values sealed at rest; never listed, exported or given to modules and agents unmasked; a holder of property.sensitive opens them one at a time in the panel (audited)"`
 		Export     bool                   `json:"export" jsonschema:"a column of the ownership register export"`
 		SortOrder  int                    `json:"sort_order"`
 		Archived   bool                   `json:"archived" jsonschema:"hidden with its values; nothing is deleted"`
@@ -47,6 +48,7 @@ type (
 		Visibility *domain.FieldVisibility `json:"visibility,omitempty"`
 		Searchable *bool                   `json:"searchable,omitempty"`
 		ListColumn *bool                   `json:"list_column,omitempty"`
+		Sensitive  *bool                   `json:"sensitive,omitempty" jsonschema:"seal the values (taxpayer, passport or account numbers…); changes only while the field has no values; a sensitive field is never searchable nor shown in the cabinet"`
 		Export     *bool                   `json:"export,omitempty"`
 		SortOrder  *int                    `json:"sort_order,omitempty"`
 		Archived   *bool                   `json:"archived,omitempty" jsonschema:"true archives it (hidden with its values), false restores it"`
@@ -60,12 +62,12 @@ type (
 		Lang    string `json:"lang,omitempty" jsonschema:"the language of the column names and words: uk or en (default: the community's first language)"`
 	}
 	propertyExportOut struct {
-		CSV        string `json:"csv" jsonschema:"register.csv: a line per owner of each premise (a premise without one has a line with empty owner columns): house, entrance, number, type, area, owner, kind, share, valid from, state, who verified and when, documents, then the exported fields"`
+		CSV        string `json:"csv" jsonschema:"register.csv: a line per owner of each premise (a premise without one has a line with empty owner columns): house, entrance, number, type, area, owner, kind, the owner's taxpayer number (only when the admin who connected you holds property.sensitive), share, valid from, state, who verified and when, documents, then the exported fields"`
 		Premises   int    `json:"premises"`
 		Ownerships int    `json:"ownerships"`
 	}
 	propertyImportIn struct {
-		CSV    string `json:"csv" jsonschema:"CSV text (comma, semicolon or tab separated; a header line first): premise column (Квартира, Номер, Premise), house column when there are several houses, then any of Власник/ПІБ/Owner, Частка/Share (1/2, 1), Дата реєстрації/Діє з/Registration date (15.03.1998 or 1998-03-15), Вид власника/Owner kind (особа, організація) and custom field columns named by code or name. property_export's file is read as it is."`
+		CSV    string `json:"csv" jsonschema:"CSV text (comma, semicolon or tab separated; a header line first): premise column (Квартира, Номер, Premise), house column when there are several houses, then any of Власник/ПІБ/Owner, Частка/Share (1/2, 1), Дата реєстрації/Діє з/Registration date (15.03.1998 or 1998-03-15), Вид власника/Owner kind (особа, організація), ІПН/РНОКПП/Tax number (10 digits; needs the property.sensitive permission of the admin who connected you, else the file is refused with sensitive_forbidden) and custom field columns named by code or name. property_export's file is read as it is."`
 		DryRun *bool  `json:"dry_run,omitempty" jsonschema:"true by default: say what each line would do and change nothing; false to apply"`
 	}
 	propertyImportLineOut struct {
@@ -76,8 +78,9 @@ type (
 		NewOwner bool              `json:"new_owner,omitempty" jsonschema:"the new record's owner card is new too"`
 		Share    string            `json:"share,omitempty"`
 		Warning  string            `json:"warning,omitempty" jsonschema:"shares_over: the premise's current shares add up to more than 1 after the line"`
+		TaxID    bool              `json:"tax_id,omitempty" jsonschema:"the line gives the owner card its taxpayer number (the number is never echoed)"`
 		Changes  map[string]string `json:"changes,omitempty" jsonschema:"field code → its new value"`
-		Errors   map[string]string `json:"errors,omitempty" jsonschema:"column → why: premise unknown|ambiguous|required; owner none (no record and no name to add one)|unknown|ambiguous|card_ambiguous (several owner cards with that name: add it in the panel); share, validFrom, kind required|invalid; a field's code → invalid, pattern, taken (another record has this unique value), duplicate (twice in the file), …"`
+		Errors   map[string]string `json:"errors,omitempty" jsonschema:"column → why: premise unknown|ambiguous|required; owner none (no record and no name to add one)|unknown|ambiguous|card_ambiguous (several owner cards with that name: add it in the panel); share, validFrom, kind required|invalid; taxId invalid|taken (another owner card has it)|differs (the card has another one)|other_owner (the number's card has another name); a field's code → invalid, pattern, taken (another record has this unique value), duplicate (twice in the file), …"`
 	}
 	propertyImportOut struct {
 		DryRun    bool                    `json:"dry_run"`
@@ -85,6 +88,7 @@ type (
 		Ignored   []string                `json:"ignored" jsonschema:"columns that are neither the record's nor a field's"`
 		Created   int                     `json:"created"`
 		NewOwners int                     `json:"new_owners"`
+		TaxIDs    int                     `json:"tax_ids" jsonschema:"owner cards that get a taxpayer number"`
 		Updated   int                     `json:"updated"`
 		Same      int                     `json:"same"`
 		Errors    int                     `json:"errors"`
@@ -94,7 +98,7 @@ type (
 
 func toFieldOut(d domain.FieldDef, filled int) fieldOut {
 	return fieldOut{ID: d.ID, Code: d.Code, Entity: d.Entity, Names: d.Names, Hint: d.Hint, Type: d.Type, Options: d.Options, Rules: d.Rules,
-		Visibility: d.Visibility, Searchable: d.Searchable, ListColumn: d.ListColumn, Export: d.Export, SortOrder: d.SortOrder,
+		Visibility: d.Visibility, Searchable: d.Searchable, ListColumn: d.ListColumn, Sensitive: d.Sensitive, Export: d.Export, SortOrder: d.SortOrder,
 		Archived: d.Archived, Filled: filled}
 }
 
@@ -125,7 +129,7 @@ func (t tools) addFields(s *mcp.Server) {
 		"archived, never deleted. Use a text type with a pattern for registry numbers (digits only keeps leading zeros)."},
 		handler(t, func(ctx context.Context, a domain.Actor, in fieldSaveIn) (fieldOut, error) {
 			fi := domain.FieldInput{Code: in.Code, Entity: in.Entity, Hint: in.Hint, Type: in.Type, Options: in.Options, Rules: in.Rules,
-				Visibility: in.Visibility, Searchable: in.Searchable, ListColumn: in.ListColumn, Export: in.Export, SortOrder: in.SortOrder,
+				Visibility: in.Visibility, Searchable: in.Searchable, ListColumn: in.ListColumn, Sensitive: in.Sensitive, Export: in.Export, SortOrder: in.SortOrder,
 				Archived: in.Archived}
 			if in.ID == 0 {
 				fi.Names = in.Names
@@ -178,11 +182,11 @@ func (t tools) addFields(s *mcp.Server) {
 			if err != nil {
 				return propertyImportOut{}, err
 			}
-			out := propertyImportOut{DryRun: dry, Fields: r.Fields, Ignored: r.Ignored, Created: r.Created, NewOwners: r.NewOwners,
+			out := propertyImportOut{DryRun: dry, Fields: r.Fields, Ignored: r.Ignored, Created: r.Created, NewOwners: r.NewOwners, TaxIDs: r.TaxIDs,
 				Updated: r.Updated, Same: r.Same, Errors: r.Errors, Lines: make([]propertyImportLineOut, 0, len(r.Lines))}
 			for _, l := range r.Lines {
 				lo := propertyImportLineOut{Line: l.Line, Premise: l.Premise, Owner: l.Owner, Outcome: l.Outcome, NewOwner: l.NewOwner,
-					Share: l.Share, Warning: l.Warning, Errors: l.Errors}
+					Share: l.Share, Warning: l.Warning, TaxID: l.TaxID, Errors: l.Errors}
 				if len(l.Changes) > 0 {
 					lo.Changes = map[string]string{}
 					for _, c := range l.Changes {

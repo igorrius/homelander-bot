@@ -39,6 +39,24 @@ card shows the notes, the linked user and all their records on every premise, an
 attorney they gave: those that stand today on top, ended and rejected ones in a collapsed **History**,
 as on the premise card.
 
+#### Tax number {#tax-id}
+
+A person owner's card has **Tax number (РНОКПП)**: ten digits, checked by the checksum.
+The system knows what it is, so signing with a qualified e-signature can later match a signer to an
+owner. It is the most sensitive thing on the card, so it is guarded more closely than a name:
+
+- Only staff with the **Owners' sensitive data** permission (`property.sensitive`, risky) set, see and
+  search by it. Everyone else sees only whether it is entered.
+- The number never comes to the page with the card. **Show** asks the server for it, and each look is in
+  the [audit log](#the-audit-log) as `owner.tax_id_viewed`; a change is `owner.tax_id_changed` (without the
+  number).
+- It is stored encrypted, with a key made from `APP_SECRET`; the database keeps only a keyed hash for an
+  exact search and for the rule that two owner cards can't share a number. If `APP_SECRET` changes, stored
+  numbers can no longer be read.
+- The owners search finds a card by the full number, for staff with the permission.
+- The [import](#import) reads a `Tax number` (`ІПН`, `РНОКПП`) column and the [export](#export)
+  writes one, both only for staff with the permission. A background export never carries it.
+
 When a change leaves a card without any record (a record moved to another owner, or a record still To
 check deleted as a mistake), the card goes with that change: it holds no fact of its own, and the audit log
 keeps it as `owner.deleted` with the record that left it. Any other card no record names (none of any
@@ -149,7 +167,7 @@ One line per record: a premise column (and a house column if you have several ho
 - **Check** shows what happens to each line: a new record (and a new owner card), fields filled, unchanged,
   or an error, plus a warning when a premise's shares would add up to more than 1. **Write** saves the valid
   lines. Up to 5000 lines per file.
-- An AI agent can do the same over [MCP](../mcp.md) (`property_import`; `property_export` gives the register the import reads back) once you give it the **Personal data** permission.
+- An AI agent can do the same over [MCP](../mcp.md) (`property_import`; `property_export` gives the register the import reads back) once you give it the **Personal data** permission. Tax numbers and sensitive fields also need the person who connected the agent to hold **Owners' sensitive data**.
 
 ## Checking records
 
@@ -276,7 +294,13 @@ A field has:
   opening the record: on the premise and owner cards, in the checking queue, and in the owners list under each
   premise of the owner; a dash when empty),
   whether it is a column of the [register
-  export](#export), and whether the **owner sees it** in their cabinet (otherwise only the admin panel does).
+  export](#export), and whether the **owner sees it** in their cabinet (otherwise only the admin panel does);
+- **Sensitive**: for values such as a passport number or a bank account. Such a value is stored encrypted,
+  never comes to a page with the record (the record shows dots and **Show**, which asks the server and writes
+  `field.value_viewed` to the audit log), and only staff with the **Owners' sensitive data** permission see
+  it, fill it from a file or get it in the export (others get `•••`). Modules and AI agents learn only that it
+  is filled. A sensitive field can't be searched or shown in the cabinet, and the mark can be changed only
+  while the field has no values.
 
 In the owners list premises go in address order; past four, the first three show and «N more» opens the rest.
 

@@ -106,7 +106,8 @@ func newReportEnv(t *testing.T) *reportEnv {
 		e.deps.Reports = &domain.ReportLibrary{R: e.r, Now: now, Polls: re.polls, Projects: re.projects, Community: community, DefaultLocale: locale}
 		e.deps.Render = re.render
 		e.deps.Health = newTelemetry(t)
-		e.deps.Fields.Property = &domain.PropertyService{R: e.r, Now: now, Modules: re.modules, Location: time.UTC}
+		e.deps.Fields.Property = &domain.PropertyService{R: e.r, Now: now, Modules: re.modules, Location: time.UTC,
+			Secret: []byte("property-test-secret-0123456789abcdef")}
 	})
 	re.env = e
 	now := e.deps.Now

@@ -95,6 +95,8 @@ type Repos struct {
 	PageKeys PageKeyRepo
 	// PersonNotes are the staff notes about people (people.notes); nil: none are kept.
 	PersonNotes PersonNoteRepo
+	// OwnerTaxIDs are owners' taxpayer numbers (property.sensitive).
+	OwnerTaxIDs OwnerTaxIDRepo
 }
 
 // ViaMCP is Actor.Via for writes made by an agent through MCP.

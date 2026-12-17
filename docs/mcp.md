@@ -80,7 +80,7 @@ The consent page lists what the agent asks to do, each with a checkbox:
 | Pages (`pages`) | write drafts of the site, of simple pages, of news posts and of advanced polls (questionnaires; never publish; publishing, closing and cancelling one are [proposals](#proposals)) |
 | Settings (`settings`) | change the site's name and texts, its languages and their translations, residency statuses, modules and their settings, labels, chats and where notices go; turning a module off, deleting a label and leaving a chat need an admin ([proposals](#proposals)) |
 | Modules (`modules`) | [build modules](#modules): save drafts, test them in a sandbox, propose installing them; only an admin installs |
-| Personal data (`personal`) | see phone numbers in the data space as they are (without it they are [masked](#masking)); read the ownership register and import owners (`property_export`, `property_import`) |
+| Personal data (`personal`) | see phone numbers in the data space as they are (without it they are [masked](#masking)); read the ownership register and import owners (`property_export`, `property_import`); tax numbers and sensitive field values only when the connecting person holds `property.sensitive` |
 | Housing stock (`stock`) | set up houses, entrances, premises and floor rules; removing premises needs an admin ([proposals](#proposals)) |
 | Roles (`roles`) | [read and change roles](#roles-scope): create, rename and narrow them; widening one in use, deleting a held one and giving a role are [proposals](#proposals). Never ticked by default; only an Administrator ticks it |
 

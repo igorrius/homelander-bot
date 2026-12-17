@@ -75,6 +75,8 @@ type PropertyService struct {
 	R       Repos
 	Now     Clock
 	Modules *ModuleService
+	// Secret is APP_SECRET: owners' taxpayer numbers are sealed and hashed with keys derived from it.
+	Secret []byte
 	// Store keeps the documents' files.
 	Store DocumentStore
 	// WakeBackup asks the document backup to run now; may be nil.
@@ -317,6 +319,11 @@ func (s *PropertyService) Owners(ctx context.Context, f OwnerFilter) ([]Owner, i
 		return nil, 0, err
 	}
 	f.Today = s.Today()
+	if f.TaxSearch {
+		if v, ok := NormTaxID(f.Query); ok {
+			f.Query, f.TaxHash = "", TaxIDHash(s.Secret, v)
+		}
+	}
 	return s.R.Property.Owners(ctx, f)
 }
 

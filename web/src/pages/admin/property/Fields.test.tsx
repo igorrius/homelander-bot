@@ -15,12 +15,12 @@ const property: AdminModule = { code: 'property', nameKey: 'modules.property.nam
   defaultEnabled: true, updatedAt: null, updatedBy: null }
 const field = (id: number, code: string, over: Partial<FieldDef> = {}): FieldDef => ({
   id, code, entity: 'ownership', names: { uk: code === 'property_no' ? '№ майна' : '№ запису' }, hint: {}, type: 'text', options: [],
-  rules: {}, visibility: 'admins', searchable: true, listColumn: false, export: true, sortOrder: 0, archived: false, filled: 0,
+  rules: {}, visibility: 'admins', searchable: true, listColumn: false, sensitive: false, export: true, sortOrder: 0, archived: false, filled: 0,
   createdAt: '2026-12-11T10:00:00Z', updatedAt: '2026-12-11T10:00:00Z', ...over,
 })
 const defs = [field(1, 'property_no', { rules: { pattern: '\\d{13}' }, filled: 1 }), field(2, 'record_no')]
 const premise = premiseOf({ id: 21, houseId: 1, houseName: 'House A', number: '21', type: 'apartment' }, { floor: 3, origin: 'rule' })
-const ivan: Owner = { id: 1, kind: 'person', name: 'Ivan Sample', userId: null, userName: '', notes: '', premises: 1, createdAt: '2026-11-01T10:00:00Z' }
+const ivan: Owner = { id: 1, kind: 'person', name: 'Ivan Sample', userId: null, userName: '', notes: '', premises: 1, hasTaxId: false, createdAt: '2026-11-01T10:00:00Z' }
 const own: Ownership = { id: 11, premiseId: 21, ownerId: 1, share: '1/1', shareNum: 1, shareDen: 1, validFrom: '2020-01-01', validTo: null,
   state: 'verified', documentIds: [], verifiedBy: null, verifiedAt: null, rejectReason: '', source: 'admin', createdBy: null,
   createdAt: '2026-11-30T10:00:00Z', updatedAt: '2026-11-30T10:00:00Z', fields: { property_no: '2892570380000' } }
@@ -58,7 +58,7 @@ describe('Additional fields', () => {
   })
 
   it('previews an import of pasted cells before writing', async () => {
-    const line = { newOwner: false, share: '', warning: '' }
+    const line = { newOwner: false, share: '', warning: '', taxId: false }
     const result = { fields: ['property_no'], ignored: [], created: 1, newOwners: 1, updated: 1, same: 0, errors: 2, values: 1, lines: [
       { ...line, line: 2, premise: '21', owner: 'Ivan Sample', outcome: 'update', changes: [{ code: 'property_no', before: '', after: '2892570380000' }], errors: {} },
       { ...line, line: 3, premise: '99', owner: '', outcome: 'error', changes: [], errors: { premise: 'unknown' } },

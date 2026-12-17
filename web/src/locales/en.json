@@ -2174,7 +2174,20 @@
       "addRecordHint": "To add a record, open the premise's card: “+ Owner” → “Existing owner”.",
       "recordsMore": "{{n}} more ▾",
       "recordsLess": "Show less ▴",
-      "uniqueTaken": "{{names}}: another record already has this number. A rejected record with the same number cannot be brought back."
+      "uniqueTaken": "{{names}}: another record already has this number. A rejected record with the same number cannot be brought back.",
+      "taxId": "Tax number (РНОКПП)",
+      "taxIdSet": "entered",
+      "taxIdShow": "Show",
+      "taxIdHide": "Hide",
+      "taxIdAdd": "Add",
+      "taxIdLogged": "Every look is recorded in the audit log.",
+      "taxIdTitle": "Owner's tax number",
+      "taxIdHint": "10 digits, as on the tax card or in a qualified signature. It is stored encrypted and only people with the “Owners’ sensitive data” permission see it.",
+      "taxIdClear": "Remove the tax number",
+      "taxIdError": {
+        "invalid": "This doesn't look like a tax number: 10 digits with a correct check digit are needed.",
+        "taken": "Another owner already has this tax number."
+      }
     },
     "projects": {
       "title": "Projects",
@@ -2915,14 +2928,17 @@
         "duplicate": "the same value twice in the file",
         "card_ambiguous": "several owner cards have this name; add the record by hand",
         "taken": "another record already has this value",
-        "invalid": "can't be read"
+        "invalid": "can't be read",
+        "other_owner": "this tax number belongs to an owner with another name",
+        "differs": "the owner already has another tax number"
       },
       "fileError": {
         "no_premise": "The file has no premise column.",
         "no_fields": "No column matches a field (by code or name), and new records need the “Owner” and “Share” columns.",
         "empty": "The file has no data lines.",
         "too_many_rows": "Too many lines in one file.",
-        "invalid": "The file can't be read as CSV."
+        "invalid": "The file can't be read as CSV.",
+        "sensitive_forbidden": "Only people with the “Owners’ sensitive data” permission can import tax numbers or sensitive fields."
       },
       "filled": "Filled: {{count}}",
       "importApply": "Write ({{count}})",
@@ -2939,8 +2955,13 @@
       "importColumn": {
         "share": "Share",
         "validFrom": "Registration date",
-        "kind": "Kind"
-      }
+        "kind": "Kind",
+        "taxId": "Tax number"
+      },
+      "taxIdSet": "+ owner’s tax number",
+      "sensitive": "Sensitive",
+      "sensitiveHint": "For tax, passport or account numbers and the like. The value is stored encrypted and never appears in lists, exports, modules or to AI agents. Only people with the “Owners’ sensitive data” permission see it, with «Show», and every look is recorded in the audit log. The mark can change only while the field has no values.",
+      "sealedHint": "A value is entered and hidden. Type a new one to replace it; leaving it empty keeps it."
     },
     "joinRequests": {
       "tab": "Group requests",
@@ -3011,6 +3032,10 @@
         "manage": {
           "name": "Manage property records",
           "description": "Ownership, powers of attorney, documents and checks."
+        },
+        "sensitive": {
+          "name": "Owners' sensitive data",
+          "description": "Enter, see and search owners' tax numbers and the values of fields marked “Sensitive”. Every look is recorded in the audit log."
         }
       },
       "roles": {
@@ -3586,7 +3611,9 @@
         "created": "Owner added",
         "updated": "Owner changed",
         "linked": "Owner linked to a user",
-        "deleted": "Owner card deleted"
+        "deleted": "Owner card deleted",
+        "tax_id_changed": "Owner's tax number changed",
+        "tax_id_viewed": "Owner's tax number viewed"
       },
       "field": {
         "created": "Additional field created",
@@ -3594,7 +3621,8 @@
         "archived": "Additional field archived",
         "restored": "Additional field restored",
         "values": "Additional field values changed",
-        "imported": "Additional field values imported"
+        "imported": "Additional field values imported",
+        "value_viewed": "Sensitive field value viewed"
       },
       "ownership": {
         "created": "Ownership recorded",

@@ -17,6 +17,7 @@ func registerFields(h handlerCtx, routes map[string]adminRoute) {
 	routes["GET /api/v1/admin/fields"] = adminRoute{domain.PermStaff, h.listFields}
 	routes["POST /api/v1/admin/fields"] = adminRoute{domain.PermLabelsManage, h.createField}
 	routes["PATCH /api/v1/admin/fields/{id}"] = adminRoute{domain.PermLabelsManage, h.patchField}
+	routes["GET /api/v1/admin/property/ownerships/{id}/fields/{code}"] = adminRoute{domain.PermPropertySensitive, h.revealFieldValue}
 	routes["POST /api/v1/admin/fields/import"] = adminRoute{domain.PermPropertyManage, h.importFields} // values, as on a record
 }
 
@@ -32,6 +33,7 @@ type fieldDTO struct {
 	Visibility domain.FieldVisibility `json:"visibility"`
 	Searchable bool                   `json:"searchable"`
 	ListColumn bool                   `json:"listColumn"`
+	Sensitive  bool                   `json:"sensitive"`
 	Export     bool                   `json:"export"`
 	SortOrder  int                    `json:"sortOrder"`
 	Archived   bool                   `json:"archived"`
@@ -51,7 +53,7 @@ func toFieldDTO(d domain.FieldDef, filled int) fieldDTO {
 		hint = domain.LocalizedText{}
 	}
 	return fieldDTO{ID: d.ID, Code: d.Code, Entity: d.Entity, Names: d.Names, Hint: hint, Type: d.Type, Options: opts, Rules: d.Rules,
-		Visibility: d.Visibility, Searchable: d.Searchable, ListColumn: d.ListColumn, Export: d.Export, SortOrder: d.SortOrder,
+		Visibility: d.Visibility, Searchable: d.Searchable, ListColumn: d.ListColumn, Sensitive: d.Sensitive, Export: d.Export, SortOrder: d.SortOrder,
 		Archived: d.Archived, Filled: filled, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
 }
 
@@ -89,6 +91,7 @@ type fieldIn struct {
 	Visibility *domain.FieldVisibility `json:"visibility"`
 	Searchable *bool                   `json:"searchable"`
 	ListColumn *bool                   `json:"listColumn"`
+	Sensitive  *bool                   `json:"sensitive"`
 	Export     *bool                   `json:"export"`
 	SortOrder  *int                    `json:"sortOrder"`
 	Archived   *bool                   `json:"archived"`
@@ -96,7 +99,7 @@ type fieldIn struct {
 
 func (in fieldIn) input() domain.FieldInput {
 	return domain.FieldInput{Code: in.Code, Entity: in.Entity, Names: in.Names, Hint: in.Hint, Type: in.Type, Options: in.Options,
-		Rules: in.Rules, Visibility: in.Visibility, Searchable: in.Searchable, ListColumn: in.ListColumn, Export: in.Export,
+		Rules: in.Rules, Visibility: in.Visibility, Searchable: in.Searchable, ListColumn: in.ListColumn, Sensitive: in.Sensitive, Export: in.Export,
 		SortOrder: in.SortOrder, Archived: in.Archived}
 }
 
@@ -181,11 +184,13 @@ type fieldLineDTO struct {
 	Owner   string `json:"owner"`
 	Outcome string `json:"outcome"`
 	// NewOwner, Share: a created record's owner card is new; its share. Warning: shares_over.
-	NewOwner bool              `json:"newOwner"`
-	Share    string            `json:"share"`
-	Warning  string            `json:"warning"`
-	Changes  []fieldChangeDTO  `json:"changes"`
-	Errors   map[string]string `json:"errors"`
+	NewOwner bool   `json:"newOwner"`
+	Share    string `json:"share"`
+	Warning  string `json:"warning"`
+	// TaxID: the line gives the owner card a taxpayer number (never the number).
+	TaxID   bool              `json:"taxId"`
+	Changes []fieldChangeDTO  `json:"changes"`
+	Errors  map[string]string `json:"errors"`
 }
 
 // importFields reads a file (or pasted cells) of ownership records and their values (multipart field "file"): lines
@@ -204,7 +209,7 @@ func (h handlerCtx) importFields(w http.ResponseWriter, r *http.Request) {
 	lines := make([]fieldLineDTO, 0, len(res.Lines))
 	for _, l := range res.Lines {
 		d := fieldLineDTO{Line: l.Line, Premise: l.Premise, Owner: l.Owner, Outcome: l.Outcome, NewOwner: l.NewOwner,
-			Share: l.Share, Warning: l.Warning, Changes: []fieldChangeDTO{}, Errors: l.Errors}
+			Share: l.Share, Warning: l.Warning, TaxID: l.TaxID, Changes: []fieldChangeDTO{}, Errors: l.Errors}
 		for _, c := range l.Changes {
 			d.Changes = append(d.Changes, fieldChangeDTO{Code: c.Code, Before: c.Before, After: c.After})
 		}
@@ -214,6 +219,22 @@ func (h handlerCtx) importFields(w http.ResponseWriter, r *http.Request) {
 		lines = append(lines, d)
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"dryRun": dryRun, "fields": res.Fields, "ignored": res.Ignored, "created": res.Created,
-		"newOwners": res.NewOwners, "updated": res.Updated,
+		"newOwners": res.NewOwners, "updated": res.Updated, "taxIds": res.TaxIDs,
 		"same": res.Same, "errors": res.Errors, "values": res.Values, "lines": lines})
+}
+
+// revealFieldValue opens one sensitive field value of an ownership record (property.sensitive); every call is audited.
+func (h handlerCtx) revealFieldValue(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	v, err := h.api.Fields.RevealValue(r.Context(), domain.FieldOnOwnership, id, r.PathValue("code"), h.actor(r))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	WriteJSON(w, http.StatusOK, map[string]any{"value": v})
 }

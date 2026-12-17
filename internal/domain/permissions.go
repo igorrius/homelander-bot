@@ -77,6 +77,7 @@ var PermissionCatalog = []PermissionDef{
 	{Key: PermPeopleNotes, Group: "people", Risk: true, Implies: []Permission{PermPeopleView}},
 	{Key: PermApplicationsReview, Group: "people", Implies: []Permission{PermPeopleView}},
 	{Key: PermPropertyManage, Group: "people", Implies: []Permission{PermPeopleView}},
+	{Key: PermPropertySensitive, Group: "people", Risk: true, Implies: []Permission{PermPropertyManage}},
 	{Key: PermPeopleErase, Group: "people", Risk: true},
 	{Key: PermRolesAssign, Group: "people", Risk: true, Implies: []Permission{PermPeopleView}},
 

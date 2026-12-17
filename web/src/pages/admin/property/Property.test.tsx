@@ -5,7 +5,7 @@ import uk from '../../../locales/uk.json'
 import type { Owner, Ownership, PowerOfAttorney, PremiseProperty, PropertyDocument, QueueItem } from '../../../api/property'
 import type { AdminModule } from '../../../api/types'
 import { callsTo, mockApi } from '../../../test/api'
-import { adminRoutes, houses, premiseOf } from '../../../test/fixtures'
+import { admin as meAdmin, adminRoutes, houses, premiseOf } from '../../../test/fixtures'
 import { renderApp } from '../../../test/render'
 
 const p = uk.admin.property
@@ -16,7 +16,7 @@ function propertyModule(over: Partial<AdminModule> = {}): AdminModule {
 }
 
 const premise = premiseOf({ id: 21, houseId: 1, houseName: 'House A', number: '21', type: 'apartment' }, { floor: 3, origin: 'rule' })
-const ivan: Owner = { id: 1, kind: 'person', name: 'Ivan Sample', userId: null, userName: '', notes: 'lives abroad', premises: 1, createdAt: '2026-11-01T10:00:00Z' }
+const ivan: Owner = { id: 1, kind: 'person', name: 'Ivan Sample', userId: null, userName: '', notes: 'lives abroad', premises: 1, hasTaxId: false, createdAt: '2026-11-01T10:00:00Z' }
 const olena: Owner = { ...ivan, id: 2, name: 'Olena Sample', notes: '' }
 const check = { verifiedBy: null, verifiedAt: null, rejectReason: '', source: 'admin' as const, createdBy: { id: 1, name: 'Adam Admin' }, createdAt: '2026-11-30T10:00:00Z',
   updatedAt: '2026-11-30T10:00:00Z' }
@@ -277,6 +277,40 @@ describe('Property', () => {
     await user.click(await screen.findByRole('option', { name: p.filterNoRecords }))
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Ivan Sample' })).toBeNull())
     expect(callsTo(calls, 'GET /admin/property/owners').some((c) => c.query.get('records') === 'none')).toBe(true)
+  })
+
+  it('shows an owner\'s tax number only on «Показати», and enters one', async () => {
+    const withTax: Owner = { ...ivan, hasTaxId: true }
+    const { calls } = mockApi({ ...routes,
+      'GET /admin/property/owners/1': { body: { owner: withTax, premises: { 21: premise }, poas: [], ownerships: [own(11, ivan, 1, 1)] } },
+      'GET /admin/property/owners/1/suggestions': { body: [] },
+      'GET /admin/property/owners/1/tax-id': { body: { taxId: '1234567899' } },
+      'PUT /admin/property/owners/1/tax-id': { status: 422, body: { error: { code: 'validation', fields: { taxId: 'taken' } } } },
+    })
+    const { user } = renderApp('/admin/property/owners/1')
+    const box = await screen.findByTestId('owner-tax-id')
+    expect(within(box).getByTestId('owner-tax-id-value')).toHaveTextContent('••••••••••')
+    expect(callsTo(calls, 'GET /admin/property/owners/1/tax-id')).toHaveLength(0) // not fetched with the card
+    await user.click(within(box).getByTestId('owner-tax-id-show'))
+    expect(await within(box).findByText('1234567899')).toBeInTheDocument()
+    await user.click(within(box).getByTestId('owner-tax-id-edit'))
+    await user.type(await screen.findByTestId('owner-tax-id-input'), '1234567890')
+    await user.click(screen.getByTestId('owner-tax-id-save'))
+    expect(await screen.findByText(p.taxIdError.taken)).toBeInTheDocument()
+    expect(callsTo(calls, 'PUT /admin/property/owners/1/tax-id')[0]?.body).toEqual({ taxId: '1234567890' })
+  })
+
+  it('shows only that a tax number is entered without property.sensitive', async () => {
+    const me = { ...meAdmin, roles: [{ id: 4, key: 'r_p', name: 'Property' }], permissions: ['people.view', 'property.manage', 'staff'] }
+    const { calls } = mockApi({ ...routes, 'GET /me': { body: me },
+      'GET /admin/property/owners/1': { body: { owner: { ...ivan, hasTaxId: true }, premises: { 21: premise }, poas: [], ownerships: [own(11, ivan, 1, 1)] } },
+      'GET /admin/property/owners/1/suggestions': { body: [] },
+    })
+    renderApp('/admin/property/owners/1')
+    const box = await screen.findByTestId('owner-tax-id')
+    expect(box).toHaveTextContent(p.taxIdSet)
+    expect(within(box).queryByRole('button')).toBeNull()
+    expect(callsTo(calls, 'GET /admin/property/owners/1/tax-id')).toHaveLength(0)
   })
 
   it('adds an owner who is not a user from the owners list and opens their card', async () => {

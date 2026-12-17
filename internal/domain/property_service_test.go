@@ -36,7 +36,8 @@ func newProp(t *testing.T) *propEnv {
 	e := newEnv(t)
 	p := &propEnv{env: e, dir: t.TempDir()}
 	p.mods = &domain.ModuleService{R: e.r, Now: e.clock.Now}
-	p.s = &domain.PropertyService{R: e.r, Now: e.clock.Now, Modules: p.mods, Store: docstore.New(p.dir), Location: time.UTC}
+	p.s = &domain.PropertyService{R: e.r, Now: e.clock.Now, Modules: p.mods, Store: docstore.New(p.dir), Location: time.UTC,
+		Secret: []byte("property-test-secret-0123456789abcdef")}
 	p.s.RemoveBackup = func(_ context.Context, d domain.Document) error { p.removed = append(p.removed, d); return nil }
 	p.mods.Defs = []domain.ModuleDef{on(p.s.Def())}
 	// The module starts off; parts of the core read its stored state directly (powers of attorney).

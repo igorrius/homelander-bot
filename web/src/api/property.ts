@@ -24,6 +24,8 @@ export interface Owner {
   notes: string
   /** Premises the owner has records on, in any state (0 = no record names the card: it can be deleted). */
   premises: number
+  /** The card has a taxpayer number (ІПН); the number itself comes only from useRevealOwnerTaxId (property.sensitive). */
+  hasTaxId: boolean
   createdAt: string
   /** In the owners list: values of the fields shown in lists, from the owner's current records, by field code. */
   fields?: Record<string, unknown[]>
@@ -275,6 +277,22 @@ export function useDeleteOwner() {
   const qc = useQueryClient()
   return useMutation<void, ApiError, { id: number; reason: string }>({
     mutationFn: ({ id, reason }) => api<void>(`/admin/property/owners/${id}`, json('DELETE', { reason })),
+    onSuccess: () => propertyChanged(qc),
+  })
+}
+
+/** Opens an owner's taxpayer number (property.sensitive). Every call is written to the audit log, so it is never cached. */
+export function useRevealOwnerTaxId() {
+  return useMutation<{ taxId: string }, ApiError, number>({
+    mutationFn: (id) => api<{ taxId: string }>(`/admin/property/owners/${id}/tax-id`),
+  })
+}
+
+/** Sets, changes or (with "") clears an owner's taxpayer number (property.sensitive). */
+export function useSetOwnerTaxId() {
+  const qc = useQueryClient()
+  return useMutation<void, ApiError, { id: number; taxId: string }>({
+    mutationFn: ({ id, taxId }) => api<void>(`/admin/property/owners/${id}/tax-id`, json('PUT', { taxId })),
     onSuccess: () => propertyChanged(qc),
   })
 }

@@ -33,7 +33,8 @@ func textPtr(s sql.NullString) *string {
 
 const ownerSelect = `SELECT o.id, o.kind, o.name, o.user_id, o.notes, o.created_by, o.created_at, o.updated_at,
 	(SELECT count(DISTINCT premise_id) FROM (SELECT premise_id FROM ownerships WHERE owner_id = o.id
-		UNION SELECT premise_id FROM powers_of_attorney WHERE owner_id = o.id))
+		UNION SELECT premise_id FROM powers_of_attorney WHERE owner_id = o.id)),
+	EXISTS (SELECT 1 FROM owner_tax_ids t WHERE t.owner_id = o.id)
 	FROM property_owners o`
 
 func scanOwner(s scanner) (domain.Owner, error) {
@@ -42,7 +43,7 @@ func scanOwner(s scanner) (domain.Owner, error) {
 		user, by             sql.NullInt64
 		createdAt, updatedAt string
 	)
-	if err := s.Scan(&o.ID, &o.Kind, &o.Name, &user, &o.Notes, &by, &createdAt, &updatedAt, &o.Premises); err != nil {
+	if err := s.Scan(&o.ID, &o.Kind, &o.Name, &user, &o.Notes, &by, &createdAt, &updatedAt, &o.Premises, &o.HasTaxID); err != nil {
 		return o, mapErr(err)
 	}
 	o.UserID, o.CreatedBy = intPtr(user), intPtr(by)
@@ -114,6 +115,10 @@ func (r Property) Owners(ctx context.Context, f domain.OwnerFilter) ([]domain.Ow
 		cond += ` AND o.id IN (SELECT ow.owner_id FROM ownerships ow WHERE ow.state <> 'rejected'
 			AND (ow.valid_to IS NULL OR ow.valid_to > ?) AND ` + has + `)`
 		args = append(args, f.Today, f.FieldID)
+	}
+	if f.TaxHash != "" {
+		cond += ` AND o.id IN (SELECT owner_id FROM owner_tax_ids WHERE hash = ?)`
+		args = append(args, f.TaxHash)
 	}
 	if f.NoRecords {
 		cond += ` AND NOT EXISTS (SELECT 1 FROM ownerships WHERE owner_id = o.id) AND NOT EXISTS (SELECT 1 FROM powers_of_attorney WHERE owner_id = o.id)`

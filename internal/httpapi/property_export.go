@@ -54,6 +54,8 @@ type exportCountsDTO struct {
 	Documents        int `json:"documents"`
 	DeletedDocuments int `json:"deletedDocuments"`
 	MissingFiles     int `json:"missingFiles"`
+	TaxIDs           int `json:"taxIds,omitempty"`
+	SensitiveValues  int `json:"sensitiveValues,omitempty"`
 }
 
 func countsDTO(c domain.ExportCounts) exportCountsDTO { return exportCountsDTO(c) }

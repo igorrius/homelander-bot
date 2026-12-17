@@ -124,6 +124,8 @@ type Owner struct {
 	UpdatedAt time.Time
 	// Premises counts the premises the owner has records on (read only).
 	Premises int
+	// HasTaxID says the card has a taxpayer number (read only; the number itself is never on the card).
+	HasTaxID bool
 }
 
 // recordCheck is what ownerships and powers of attorney share: the check against the papers.
@@ -234,6 +236,10 @@ type OwnerFilter struct {
 	// NoRecords keeps the owner cards that no ownership or power of attorney names, in any state (the ones that
 	// can be deleted).
 	NoRecords bool
+	// TaxSearch lets a Query that is a whole valid taxpayer number find the card holding it (the viewer holds
+	// property.sensitive); only an exact number matches. TaxHash is that number's hash (set by the service).
+	TaxSearch bool
+	TaxHash   string
 	// Today is the day "current" is taken on (set by the service).
 	Today         string
 	Limit, Offset int
