@@ -88,6 +88,12 @@
     "linkStay": "Stay"
   },
   "admin": {
+    "moduleMark": {
+      "module": "Module “{{name}}”",
+      "version": "version {{version}}",
+      "openCard": "Click the mark to open the module's card",
+      "source": "Module “{{name}}” · version {{version}}"
+    },
     "roles": {
       "noAccess": {
         "title": "Not part of your role",
@@ -401,7 +407,8 @@
       "clearFilter": "Show all entries",
       "viaMcp": "via MCP ({{client}})",
       "viaBotLink": "with a link from the bot",
-      "moduleActor": "Module “{{name}}”"
+      "moduleActor": "Module “{{name}}”",
+      "deleted": "(deleted)"
     },
     "houses": {
       "title": "Houses",

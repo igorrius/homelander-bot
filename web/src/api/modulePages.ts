@@ -31,6 +31,10 @@ export interface MyPage {
   card: boolean
   /** The page's own bot command, while it is shown in the bot. */
   command?: string
+  /** The number the module set on the page's menu item (pages.badge); absent: none. */
+  badge?: number
+  /** The module's version, sent to staff only. */
+  moduleVersion?: string
 }
 
 export type Tone = '' | 'default' | 'muted' | 'info' | 'success' | 'warning' | 'danger'

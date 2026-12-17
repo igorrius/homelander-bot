@@ -105,6 +105,12 @@ Each page is guarded by one of the module's permissions, so it appears only to p
   number and area, ownership records without names). This is how one community adds what it needs to a card, such
   as a check against the state register on the premise card.
 
+A page's menu item in the panel may carry a **number**, like the counts next to the panel's own items ("Board
+decisions 2"): the module decides what it counts and sets it. Staff can tell a module's item from the panel's own by a
+small grey puzzle mark beside it; hovering over the mark names the module and its version, and clicking it opens the
+module's card (for those who may manage modules). The same line, **Module "…" · version …**, sits under every module
+page, card section and cabinet card, for staff only: residents never see it.
+
 The module lays a page out from a fixed set of parts that nest: sections that fold, cards, columns, a side panel,
 tabs, and inside them text, figures, label–value fields, tables (search, ticking rows, a row that opens its own page,
 cards on a phone), lists, timelines, charts, documents such as protocols (copy and print), pictures and galleries.

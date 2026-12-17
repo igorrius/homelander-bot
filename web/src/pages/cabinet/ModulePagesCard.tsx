@@ -1,9 +1,11 @@
-import { Anchor, Card, Group, Stack, Title } from '@mantine/core'
+import { Alert, Anchor, Card, Group, Stack, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { pickText } from '../../api/installedModules'
 import { type MyPage, type PageButton, useModulePage, useMyPages } from '../../api/modulePages'
+import { ModuleSource } from '../../components/modulePage/ModuleSource'
 import { PageBlocks } from '../../components/modulePage/PageBlocks'
+import { errorText } from '../../lib/errors'
 import { pageIcon, pagePath } from '../../components/modulePage/pageKit'
 
 /** One page's card: what the module answers for surface "card", and a link to the whole page. */
@@ -20,7 +22,8 @@ function PageCard({ p }: { p: MyPage }) {
       else window.open(b.url, '_blank', 'noopener')
     } else navigate(pagePath('cabinet', p.module, b.page ?? p.name, b.arg ?? ''))
   }
-  if (q.error) return null
+  // A card that failed is left out for residents; staff (who get the version) see why, and which module it is.
+  if (q.error && !p.moduleVersion) return null
   return (
     <Card data-testid={`page-card-${p.module}-${p.name}`}>
       <Stack gap="sm">
@@ -32,6 +35,8 @@ function PageCard({ p }: { p: MyPage }) {
           <Anchor component={Link} to={to} size="sm">{t('modulePage.open')}</Anchor>
         </Group>
         {q.data && <PageBlocks blocks={q.data.blocks} actions={{ arg: '', press, go: () => navigate(to), form: () => null }} />}
+        {q.error && <Alert color="red" variant="light">{errorText(t, q.error)}</Alert>}
+        <ModuleSource code={p.module} name={p.moduleName} version={p.moduleVersion} />
       </Stack>
     </Card>
   )

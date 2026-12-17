@@ -36,14 +36,18 @@ type (
 		Limit     int    `json:"limit,omitempty" jsonschema:"1..100, default 50"`
 	}
 	auditEntryOut struct {
-		ID        int64          `json:"id"`
-		At        time.Time      `json:"at"`
-		Action    string         `json:"action"`
-		Target    string         `json:"target"`
-		Actor     string         `json:"actor" jsonschema:"you (the admin who connected this agent), another_admin, module:<code> (a module by itself) or system"`
-		Agent     string         `json:"agent,omitempty" jsonschema:"the agent's name when it was done through MCP"`
-		ThisAgent bool           `json:"this_agent" jsonschema:"done by this agent (this connection)"`
-		Details   map[string]any `json:"details,omitempty"`
+		ID     int64     `json:"id"`
+		At     time.Time `json:"at"`
+		Action string    `json:"action"`
+		Target string    `json:"target"`
+		// TargetName(s) name the target for people; TargetDeleted: it no longer exists.
+		TargetName    string               `json:"target_name,omitempty" jsonschema:"the target's name, when it has one name"`
+		TargetNames   domain.LocalizedText `json:"target_names,omitempty" jsonschema:"the target's name per language, when it has them"`
+		TargetDeleted bool                 `json:"target_deleted,omitempty" jsonschema:"the object was deleted; its name is the one it had"`
+		Actor         string               `json:"actor" jsonschema:"you (the admin who connected this agent), another_admin, module:<code> (a module by itself) or system"`
+		Agent         string               `json:"agent,omitempty" jsonschema:"the agent's name when it was done through MCP"`
+		ThisAgent     bool                 `json:"this_agent" jsonschema:"done by this agent (this connection)"`
+		Details       map[string]any       `json:"details,omitempty"`
 	}
 	auditListOut struct {
 		Entries []auditEntryOut `json:"entries"`
@@ -130,9 +134,30 @@ func (t tools) addAudit(s *mcp.Server) {
 			if err != nil {
 				return auditListOut{}, err
 			}
+			targets := make([]string, 0, len(list))
+			for _, e := range list {
+				targets = append(targets, e.Target)
+			}
+			named, err := t.d.Audit.Targets(ctx, targets)
+			if err != nil {
+				return auditListOut{}, err
+			}
 			out := auditListOut{Entries: make([]auditEntryOut, 0, len(list)), Total: total}
 			for _, e := range list {
-				out.Entries = append(out.Entries, toAuditEntry(e, a))
+				o := toAuditEntry(e, a)
+				if n, ok := named[e.Target]; ok {
+					names := n.Names
+					if len(names) == 0 && n.Gone {
+						names = e.TargetName
+					}
+					if plain, one := names[""]; one && len(names) == 1 {
+						o.TargetName = plain
+					} else if len(names) > 0 {
+						o.TargetNames = names
+					}
+					o.TargetDeleted = n.Gone
+				}
+				out.Entries = append(out.Entries, o)
 			}
 			return out, nil
 		}))

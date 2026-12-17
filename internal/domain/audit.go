@@ -18,6 +18,20 @@ type AuditEntry struct {
 	Target       string
 	Details      map[string]any
 	IP           string
+	// TargetName is the name Target had when the entry was written (kept so a deleted object stays named); the
+	// repository fills it on Add for objects that are not people. A plain name is under "".
+	TargetName LocalizedText
+}
+
+// AuditTarget is what the action log knows about an entry's target: its name and, for links, the id of the record
+// it lives under (a premise for an ownership, a house for an entrance, a person for a vehicle).
+type AuditTarget struct {
+	// Names is the name now, or the last one kept when Gone. A plain name is under "".
+	Names LocalizedText
+	// Ref is the id of the record the target's page is under; 0: the target's own id is enough.
+	Ref int64
+	// Gone: the object no longer exists (Names, if any, is the name it had).
+	Gone bool
 }
 
 // AuditFilter narrows an audit listing; TargetUserID selects "user:<id>".
@@ -43,6 +57,9 @@ type AuditFilter struct {
 type AuditRepo interface {
 	Add(ctx context.Context, e AuditEntry) error
 	List(ctx context.Context, f AuditFilter) ([]AuditEntry, int, error)
+	// Targets names targets for the action log, as they are now; a deleted one by the name it had when last written
+	// to the log. Targets of a kind with no name (a data key, "site") are left out.
+	Targets(ctx context.Context, targets []string) (map[string]AuditTarget, error)
 }
 
 // Audit action names.

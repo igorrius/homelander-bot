@@ -6,6 +6,7 @@ import { pickText } from '../../api/installedModules'
 import { type MyPage, type PageButton, type PageReply, type RecordSurface, useCallPage, useModulePage, useRecordPages } from '../../api/modulePages'
 import { errorText } from '../../lib/errors'
 import { ModuleForm } from './ModuleForm'
+import { ModuleSource } from './ModuleSource'
 import { PageBody, type NodeActions, type PageNode } from './PageNodes'
 import { pageIcon, pagePath, toneColor } from './pageKit'
 
@@ -66,6 +67,7 @@ export function RecordSection({ p, surface, record, bare }: { p: MyPage; surface
       {q.isPending && <Loader size="sm" />}
       {q.error && <Text size="sm" c="dimmed">{errorText(t, q.error)}</Text>}
       {q.data && <PageBody blocks={q.data.blocks as PageNode[]} icons={q.data.icons} a={acts} />}
+      <ModuleSource code={p.module} name={p.moduleName} version={p.moduleVersion} />
       <Modal opened={asking !== null} onClose={() => setAsking(null)} title={asking?.label} centered>
         <Stack>
           <Text>{asking?.confirm}</Text>

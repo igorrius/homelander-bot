@@ -106,6 +106,11 @@ type InstalledModuleRepo interface {
 	// KVCount counts the module's keys that have not expired.
 	KVCount(ctx context.Context, module string, now time.Time) (int, error)
 
+	// SetPageBadge sets the number on a module page's menu item; 0 removes it.
+	SetPageBadge(ctx context.Context, module, page string, count int, at time.Time) error
+	// PageBadges are the numbers on module pages' menu items, by module and page.
+	PageBadges(ctx context.Context) (map[string]map[string]int, error)
+
 	// MemberTag is the tag the core last set for user in chat on the module's behalf; ErrNotFound when none.
 	MemberTag(ctx context.Context, module string, chat, user int64) (string, error)
 	// SetMemberTag records the tag the core set (or queued) for user in chat on the module's behalf.

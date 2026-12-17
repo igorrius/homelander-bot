@@ -196,6 +196,8 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.fieldsSet(ctx, args)
 	case "fields.find":
 		return run.fieldsFind(ctx, args)
+	case "pages.badge":
+		return run.pagesBadge(ctx, args)
 	case "people.with_permission":
 		return run.peopleWithPermission(ctx, args)
 	case "people.get":

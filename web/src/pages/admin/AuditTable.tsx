@@ -9,56 +9,54 @@ import { formatDateTime } from '../../lib/format'
 import { useLocalized } from '../../lib/localized'
 import { PageLink } from '../../components/PageLink'
 
-/** Where an audit target links to, by its kind ("user:5" → that user's card). */
-function targetHref(target: string): string | null {
-  if (target === 'module:feed') return '/admin/modules/feed'
-  if (target === 'module:penalties') return '/admin/modules/penalties'
-  if (target === 'module:polls') return '/admin/modules/polls'
-  const m = /^(user|house|status|chat|topic|label|feed_post|penalty|poll):(\d+)$/.exec(target)
-  if (!m) return null
-  switch (m[1]) {
-    case 'feed_post':
-      return `/admin/modules/feed/posts/${m[2]}`
-    case 'penalty':
-      return `/admin/modules/penalties/${m[2]}`
-    case 'poll':
-      return `/admin/modules/polls/${m[2]}`
-    case 'user':
-      return `/admin/users/${m[2]}`
-    case 'house':
-      return `/admin/houses/${m[2]}`
-    case 'status':
-      return '/admin/statuses'
-    case 'label':
-      return '/admin/chats/labels'
-    default:
-      return '/admin/chats'
-  }
-}
-
 /**
- * A target by name when the API sent one, linked to its page; otherwise the raw target.
- * People's names are not unique (residents choose their own), so their number stays visible.
+ * An entry's target by name, linked to its page; a deleted one by the name it had, marked as deleted; otherwise the
+ * raw target. People's names are not unique (residents choose their own), so their number stays visible.
  */
-function Target({ target, name: given }: { target: string; name: string }) {
-  const href = targetHref(target)
+function Target({ target, name: given, path, gone }: { target: string; name: string; path?: string; gone?: boolean }) {
+  const { t } = useTranslation()
   const moduleCode = /^module:(.+)$/.exec(target)?.[1] ?? ''
   const moduleName = useModuleName(moduleCode)
-  // A module is named by its own title; a feed post or a penalty is linked even without a name.
-  const name = given || (moduleCode ? moduleName : target.startsWith('feed_post:') || target.startsWith('penalty:') || target.startsWith('poll:') ? target : '')
-  if (!name || !href) return <>{target}</>
+  const name = given || (moduleCode ? moduleName : '') || (path ? target : '')
+  if (gone) {
+    return (
+      <Text span size="sm" c="dimmed">
+        {name || target} {t('admin.audit.deleted')}
+      </Text>
+    )
+  }
+  if (!name || !path) return <>{name || target}</>
   const user = /^user:(\d+)$/.exec(target)
   return (
     <>
-      <PageLink to={href}>
-        {name}
-      </PageLink>
+      <PageLink to={path}>{name}</PageLink>
       {user && (
         <Text span size="xs" c="dimmed" ml={4}>
           #{user[1]}
         </Text>
       )}
     </>
+  )
+}
+
+/** A module that acted by itself: its own name (a module an agent built) or the built-in module's, linked to its page. */
+function ModuleActor({ code, names }: { code: string; names?: Record<string, string> }) {
+  const { t, i18n } = useTranslation()
+  const looked = useModuleName(code, names)
+  // A built-in module is named by the app; one an agent built by its own name.
+  const name = !names && i18n.exists(`modules.${code}.name`) ? t(`modules.${code}.name`) : looked
+  const builtIn: Record<string, string> = {
+    feed: '/admin/modules/feed', penalties: '/admin/modules/penalties', polls: '/admin/modules/polls',
+    questionnaires: '/admin/modules/questionnaires', projects: '/admin/modules/projects', vehicles: '/admin/modules/vehicles',
+    pages: '/admin/modules/pages', requests: '/admin/requests', property: '/admin/property', signatures: '/admin/signatures',
+  }
+  const path = builtIn[code] ?? (names ? `/admin/modules/installed/${encodeURIComponent(code)}` : '')
+  const label = t('admin.audit.moduleActor', { name })
+  return (
+    <Group gap={4} wrap="nowrap">
+      <IconRobot size={16} />
+      {path ? <PageLink to={path}>{label}</PageLink> : <Text span size="sm">{label}</Text>}
+    </Group>
   )
 }
 
@@ -85,16 +83,11 @@ export function AuditTable({ entries }: { entries: AuditEntry[] }) {
               <Table.Td>{formatDateTime(e.at, i18n.language)}</Table.Td>
               <Table.Td>{action(e.action)}</Table.Td>
               <Table.Td>
-                <Target target={e.target} name={text(e.targetNames ?? {}) || e.targetName} />
+                <Target target={e.target} name={text(e.targetNames ?? {}) || e.targetName} path={e.targetPath} gone={e.targetGone} />
               </Table.Td>
               <Table.Td>
-                {e.actorService ? (
-                  <Group gap={4} wrap="nowrap">
-                    <IconRobot size={16} />
-                    <Text span size="sm">{t('admin.audit.moduleActor', { name: t(`modules.${e.actorService}.name`) })}</Text>
-                  </Group>
-                ) : null}
-                {e.actorUserId ? <Target target={`user:${e.actorUserId}`} name={e.actorName} /> : null}
+                {e.actorService ? <ModuleActor code={e.actorService} names={e.actorServiceNames} /> : null}
+                {e.actorUserId ? <Target target={`user:${e.actorUserId}`} name={e.actorName} path={e.actorName ? `/admin/users/${e.actorUserId}` : ''} /> : null}
                 {e.details?.via === 'bot_link' && (
                   <Text span size="xs" c="dimmed" ml={4}>
                     {` · ${t('admin.audit.viaBotLink')}`}

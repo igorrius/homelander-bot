@@ -88,6 +88,12 @@
     "linkStay": "Залишитися"
   },
   "admin": {
+    "moduleMark": {
+      "module": "Модуль «{{name}}»",
+      "version": "версія {{version}}",
+      "openCard": "Натисніть значок, щоб відкрити картку модуля",
+      "source": "Модуль «{{name}}» · версія {{version}}"
+    },
     "roles": {
       "noAccess": {
         "title": "Не входить у вашу роль",
@@ -401,7 +407,8 @@
       "clearFilter": "Показати всі записи",
       "viaMcp": "через MCP ({{client}})",
       "viaBotLink": "за посиланням від бота",
-      "moduleActor": "Модуль «{{name}}»"
+      "moduleActor": "Модуль «{{name}}»",
+      "deleted": "(видалено)"
     },
     "houses": {
       "title": "Будинки",

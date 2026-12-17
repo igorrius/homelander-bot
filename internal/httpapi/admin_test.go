@@ -442,3 +442,58 @@ func TestAuditModuleActor(t *testing.T) {
 		t.Errorf("audit[0] = %v", got)
 	}
 }
+
+// The action log names every kind of object it can, links it to its page, and keeps the name of one deleted since.
+func TestAuditNamesDeletedAndOtherKinds(t *testing.T) {
+	e, tok := adminEnv(t)
+	r := e.do("POST", "/api/v1/admin/roles", map[string]any{"name": "Guards", "description": "", "permissions": []string{"feed.publish"}}, tok, "")
+	if r.Code != 201 {
+		t.Fatalf("create role = %d %s", r.Code, r.Body)
+	}
+	kept := int64(r.json()["id"].(float64))
+	r = e.do("POST", "/api/v1/admin/roles", map[string]any{"name": "Night watch", "description": "", "permissions": []string{"feed.publish"}}, tok, "")
+	gone := int64(r.json()["id"].(float64))
+	if r := e.do("DELETE", "/api/v1/admin/roles/"+strconv.FormatInt(gone, 10), nil, tok, ""); r.Code != 204 && r.Code != 200 {
+		t.Fatalf("delete role = %d %s", r.Code, r.Body)
+	}
+	// An entry about a deleted object that the log never named, and one it named only in its details.
+	if err := e.r.Audit.Add(ctx, domain.AuditEntry{At: e.now, Action: "questionnaire.closed", Target: domain.QuestionnaireTarget(77)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.r.Audit.Add(ctx, domain.AuditEntry{At: e.now, Action: "project.deleted", Target: domain.ProjectTarget(78),
+		Details: map[string]any{"title": "Barrier"}}); err != nil {
+		t.Fatal(err)
+	}
+	entries, _ := items(t, e.do("GET", "/api/v1/admin/audit?pageSize=100", nil, tok, ""))
+	byTarget := map[string]map[string]any{}
+	for _, x := range entries {
+		m := x.(map[string]any)
+		if _, seen := byTarget[m["target"].(string)]; !seen {
+			byTarget[m["target"].(string)] = m
+		}
+	}
+	check := func(target, name, path string, deleted bool) {
+		t.Helper()
+		m := byTarget[target]
+		if m == nil {
+			t.Fatalf("no entry for %s", target)
+		}
+		if m["targetName"] != name || m["targetPath"] != path || m["targetGone"] != deleted {
+			t.Errorf("%s = name %v, path %v, gone %v; want %q, %q, %v", target, m["targetName"], m["targetPath"], m["targetGone"], name, path, deleted)
+		}
+	}
+	check(domain.RoleTarget(kept), "Guards", "/admin/roles/"+strconv.FormatInt(kept, 10), false)
+	check(domain.RoleTarget(gone), "Night watch", "", true)
+	check(domain.QuestionnaireTarget(77), "", "", true)
+	check(domain.ProjectTarget(78), "Barrier", "", true)
+
+	// The kept name is the one the object had when the log last wrote about it, also after a rename.
+	var row string
+	if err := e.db.DB.QueryRowContext(ctx, `SELECT target_name FROM audit_log WHERE target = ? ORDER BY id DESC LIMIT 1`,
+		domain.RoleTarget(kept)).Scan(&row); err != nil {
+		t.Fatal(err)
+	}
+	if row != `{"":"Guards"}` {
+		t.Errorf("kept name = %s", row)
+	}
+}

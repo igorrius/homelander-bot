@@ -149,6 +149,40 @@ func (r InstalledModules) KVDelete(ctx context.Context, module, key string) erro
 	return mapErr(err)
 }
 
+// SetPageBadge implements domain.InstalledModuleRepo.
+func (r InstalledModules) SetPageBadge(ctx context.Context, module, page string, count int, at time.Time) error {
+	q := r.DB.Q(ctx)
+	if count <= 0 {
+		_, err := q.ExecContext(ctx, `DELETE FROM module_page_badges WHERE module = ? AND page = ?`, module, page)
+		return mapErr(err)
+	}
+	_, err := q.ExecContext(ctx, `INSERT INTO module_page_badges (module, page, count, updated_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (module, page) DO UPDATE SET count = excluded.count, updated_at = excluded.updated_at`, module, page, count, fmtTime(at))
+	return mapErr(err)
+}
+
+// PageBadges implements domain.InstalledModuleRepo.
+func (r InstalledModules) PageBadges(ctx context.Context) (map[string]map[string]int, error) {
+	rows, err := r.DB.Q(ctx).QueryContext(ctx, `SELECT module, page, count FROM module_page_badges`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]map[string]int{}
+	for rows.Next() {
+		var module, page string
+		var n int
+		if err := rows.Scan(&module, &page, &n); err != nil {
+			return nil, err
+		}
+		if out[module] == nil {
+			out[module] = map[string]int{}
+		}
+		out[module][page] = n
+	}
+	return out, rows.Err()
+}
+
 // KVCount counts the keys that have not expired, dropping the expired ones.
 func (r InstalledModules) KVCount(ctx context.Context, module string, now time.Time) (int, error) {
 	q := r.DB.Q(ctx)
