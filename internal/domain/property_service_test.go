@@ -545,3 +545,33 @@ func TestOpenDocumentAudited(t *testing.T) {
 		t.Errorf("details = %v", got)
 	}
 }
+
+// An owner card is deleted only while no record of any state names it; the card and the reason go to the audit.
+func TestDeleteOwnerWithoutRecords(t *testing.T) {
+	t.Parallel()
+	p := newProp(t)
+	o := p.own(1, "Family Member", domain.Share{Num: 1, Den: 1}, "2020-01-01")
+	_, err := p.s.RejectOwnership(ctx, o.ID, "not the owner", p.a)
+	p.must(err)
+	if err := p.s.DeleteOwner(ctx, o.OwnerID, "moved to the real owner", p.a); !field(err, "owner", "has_records") {
+		t.Fatalf("delete with a rejected record = %v", err)
+	}
+	// The record moves to the real owner: the card is left empty.
+	_, err = p.s.UpdateOwnership(ctx, o.ID, domain.OwnershipInput{NewOwner: &domain.OwnerInput{Name: ptrOf("Real Owner")}}, p.a)
+	p.must(err)
+	list, total, err := p.s.Owners(ctx, domain.OwnerFilter{NoRecords: true})
+	p.must(err)
+	if total != 1 || list[0].ID != o.OwnerID {
+		t.Fatalf("no records = %+v", list)
+	}
+	if err := p.s.DeleteOwner(ctx, o.OwnerID, "", p.a); !field(err, "reason", "required") {
+		t.Fatalf("delete without reason = %v", err)
+	}
+	p.must(p.s.DeleteOwner(ctx, o.OwnerID, "moved to the real owner", p.a))
+	if _, err := p.r.Property.Owner(ctx, o.OwnerID); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("still there: %v", err)
+	}
+	if d := p.details(domain.ActOwnerDeleted); d["reason"] != "moved to the real owner" || d["name"] != "Family Member" {
+		t.Fatalf("audit = %v", d)
+	}
+}

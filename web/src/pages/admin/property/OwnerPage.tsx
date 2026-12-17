@@ -1,16 +1,20 @@
-import { Alert, Anchor, Breadcrumbs, Button, Card, Group, Loader, Modal, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from '@mantine/core'
+import { Accordion, Alert, Anchor, Breadcrumbs, Button, Card, Group, Loader, Modal, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconBuildingStore, IconLink, IconPencil, IconUser } from '@tabler/icons-react'
+import { IconBuildingStore, IconLink, IconPencil, IconTrash, IconUser } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
-import { formatDay, useOwner, useOwnerSuggestions, useUpdateOwner, type Owner, type OwnerKind } from '../../../api/property'
+import { Link, useNavigate, useParams } from 'react-router'
+import { useOwnershipFields } from '../../../api/fields'
+import { formatDay, today, useDeleteOwner, useOwner, useOwnerSuggestions, useUpdateOwner, type Owner, type OwnerKind, type Ownership,
+  type PowerOfAttorney } from '../../../api/property'
 import type { Premise } from '../../../api/types'
 import { PageHeader } from '../../../components/PageHeader'
 import { errorText, useApiErrors } from '../../../lib/errors'
 import { premisePlace } from '../../../lib/premises'
 import { ModuleGate } from '../ModuleOff'
+import { FieldColumns } from './FieldValues'
 import { UserSelect } from './Pickers'
+import { ReasonModal } from './ReasonModal'
 import { StateBadge } from './StateBadge'
 
 /** Changes an owner party's kind, name and notes; their records keep their state. */
@@ -90,7 +94,11 @@ function OwnerView() {
   const { t, i18n } = useTranslation()
   const id = Number(useParams().id)
   const card = useOwner(id)
+  const defs = useOwnershipFields()
+  const remove = useDeleteOwner()
+  const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   if (card.isPending) return <Loader />
   if (card.isError) return <Alert color="red">{errorText(t, card.error)}</Alert>
   const { owner, ownerships, poas, premises } = card.data
@@ -102,6 +110,35 @@ function OwnerView() {
   }
   const dates = (from: string, to: string | null) =>
     to ? t('admin.property.period', { from: formatDay(from, lang), to: formatDay(to, lang) }) : t('admin.property.since', { date: formatDay(from, lang) })
+  // As on the premise card: what stands today on top, ended and rejected records in a collapsed history.
+  const now = today()
+  const ownCurrent = (o: Ownership) => o.state !== 'rejected' && (o.validTo === null || o.validTo > now)
+  const poaCurrent = (p: PowerOfAttorney) => p.state !== 'rejected' && (p.validTo === null || p.validTo >= now)
+  const currentOwn = ownerships.filter(ownCurrent)
+  const pastOwn = ownerships.filter((o) => !ownCurrent(o))
+  const currentPoas = poas.filter(poaCurrent)
+  const pastPoas = poas.filter((p) => !poaCurrent(p))
+  const ownershipRow = (o: Ownership) => (
+    <Group key={`o${o.id}`} justify="space-between" gap="xs" wrap="nowrap" align="flex-start" data-testid={`owner-record-${o.id}`}>
+      <Stack gap={2} miw={0}>
+        {place(o.premiseId)}
+        <Text size="xs" c="dimmed">{`${o.share} · ${dates(o.validFrom, o.validTo)}`}</Text>
+        <FieldColumns rec={o} defs={defs} />
+        {o.state === 'rejected' && <Text size="xs" c="red" style={{ overflowWrap: 'anywhere' }}>{t('admin.property.rejectedBecause', { reason: o.rejectReason })}</Text>}
+      </Stack>
+      <StateBadge state={o.state} />
+    </Group>
+  )
+  const poaRow = (p: PowerOfAttorney) => (
+    <Group key={`p${p.id}`} justify="space-between" gap="xs" wrap="nowrap" align="flex-start">
+      <Stack gap={2} miw={0}>
+        {place(p.premiseId)}
+        <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>{`→ ${p.repUserName || p.repName} · ${p.scope} · ${dates(p.validFrom, p.validTo)}`}</Text>
+        {p.state === 'rejected' && <Text size="xs" c="red" style={{ overflowWrap: 'anywhere' }}>{t('admin.property.rejectedBecause', { reason: p.rejectReason })}</Text>}
+      </Stack>
+      <StateBadge state={p.state} />
+    </Group>
+  )
   return (
     <Stack>
       <Breadcrumbs>
@@ -115,7 +152,13 @@ function OwnerView() {
           <Stack gap="sm">
             <Group justify="space-between" gap="xs">
               <Title order={3} size="h4">{t('admin.property.owner')}</Title>
-              <Button size="xs" variant="light" leftSection={<IconPencil size={14} />} onClick={() => setEditing(true)}>{t('admin.property.edit')}</Button>
+              <Group gap="xs">
+                <Button size="xs" variant="light" leftSection={<IconPencil size={14} />} onClick={() => setEditing(true)}>{t('admin.property.edit')}</Button>
+                {owner.premises === 0 && (
+                  <Button size="xs" variant="light" color="red" leftSection={<IconTrash size={14} />} onClick={() => setDeleting(true)}
+                    data-testid="delete-owner">{t('admin.property.delete')}</Button>
+                )}
+              </Group>
             </Group>
             <div>
               <Text size="xs" c="dimmed">{t('admin.property.notes')}</Text>
@@ -130,34 +173,43 @@ function OwnerView() {
         <Card withBorder data-testid="owner-records">
           <Stack gap="sm">
             <Title order={3} size="h4">{t('admin.property.records')}</Title>
-            {ownerships.length === 0 && <Text size="sm" c="dimmed">{t('admin.property.noOwners')}</Text>}
-            {ownerships.map((o) => (
-              <Group key={o.id} justify="space-between" gap="xs" wrap="nowrap" align="flex-start">
-                <Stack gap={2} miw={0}>
-                  {place(o.premiseId)}
-                  <Text size="xs" c="dimmed">{`${o.share} · ${dates(o.validFrom, o.validTo)}`}</Text>
-                </Stack>
-                <StateBadge state={o.state} />
-              </Group>
-            ))}
-            {poas.length > 0 && (
+            {currentOwn.length === 0 && <Text size="sm" c="dimmed">{t('admin.property.noOwners')}</Text>}
+            {currentOwn.map(ownershipRow)}
+            {currentPoas.length > 0 && (
               <>
                 <Title order={4} size="h5" mt="xs">{t('admin.property.givenPoas')}</Title>
-                {poas.map((p) => (
-                  <Group key={p.id} justify="space-between" gap="xs" wrap="nowrap" align="flex-start">
-                    <Stack gap={2} miw={0}>
-                      {place(p.premiseId)}
-                      <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>{`→ ${p.repUserName || p.repName} · ${p.scope} · ${dates(p.validFrom, p.validTo)}`}</Text>
-                    </Stack>
-                    <StateBadge state={p.state} />
-                  </Group>
-                ))}
+                {currentPoas.map(poaRow)}
               </>
+            )}
+            {pastOwn.length + pastPoas.length > 0 && (
+              <Accordion variant="contained" chevronPosition="left" data-testid="owner-history">
+                <Accordion.Item value="history">
+                  <Accordion.Control>{t('admin.property.history', { count: pastOwn.length + pastPoas.length })}</Accordion.Control>
+                  <Accordion.Panel>
+                    <Stack gap="sm">
+                      <Text size="xs" c="dimmed">{t('admin.property.historyHint')}</Text>
+                      {pastOwn.map(ownershipRow)}
+                      {pastPoas.length > 0 && <Title order={4} size="h5">{t('admin.property.givenPoas')}</Title>}
+                      {pastPoas.map(poaRow)}
+                    </Stack>
+                  </Accordion.Panel>
+                </Accordion.Item>
+              </Accordion>
             )}
           </Stack>
         </Card>
       </SimpleGrid>
       {editing && <OwnerModal owner={owner} onClose={() => setEditing(false)} />}
+      {deleting && (
+        <ReasonModal opened title={t('admin.property.deleteOwnerTitle')} hint={t('admin.property.deleteOwnerHint')} action={t('common.delete')}
+          error={remove.error} busy={remove.isPending} onClose={() => { remove.reset(); setDeleting(false) }}
+          onConfirm={(reason) => remove.mutate({ id: owner.id, reason }, {
+            onSuccess: () => {
+              notifications.show({ message: t('admin.property.ownerDeleted'), color: 'green' })
+              void navigate('/admin/property/owners')
+            },
+          })} />
+      )}
     </Stack>
   )
 }

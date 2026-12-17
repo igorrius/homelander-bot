@@ -33,6 +33,7 @@ const (
 	ActOwnerCreated      = "owner.created"
 	ActOwnerUpdated      = "owner.updated"
 	ActOwnerLinked       = "owner.linked"
+	ActOwnerDeleted      = "owner.deleted" // a card no record of any state names, removed with a reason
 	ActOwnershipCreated  = "ownership.created"
 	ActOwnershipUpdated  = "ownership.updated"
 	ActOwnershipVerified = "ownership.verified"
@@ -262,6 +263,33 @@ func (s *PropertyService) UpdateOwner(ctx context.Context, id int64, in OwnerInp
 	return out, err
 }
 
+// DeleteOwner removes an owner card that no record names: no ownership and no power of attorney of any state,
+// current, ended or rejected (those are facts, so a card with them stays). The reason and the card go to the audit.
+func (s *PropertyService) DeleteOwner(ctx context.Context, id int64, reason string, a Actor) error {
+	if err := s.require(ctx); err != nil {
+		return err
+	}
+	r, err := checkReason(reason)
+	if err != nil {
+		return err
+	}
+	return s.R.Tx.InTx(ctx, func(ctx context.Context) error {
+		o, err := s.R.Property.Owner(ctx, id)
+		if err != nil {
+			return err
+		}
+		if o.Premises > 0 {
+			return &ValidationError{Fields: map[string]string{"owner": "has_records"}}
+		}
+		if err := s.R.Property.DeleteOwner(ctx, id); err != nil {
+			return err
+		}
+		d := ownerDetails(o)
+		d["reason"] = r
+		return s.audit(ctx, a, ActOwnerDeleted, OwnerTarget(id), d)
+	})
+}
+
 // Owners lists owner parties by name.
 func (s *PropertyService) Owners(ctx context.Context, f OwnerFilter) ([]Owner, int, error) {
 	if err := s.require(ctx); err != nil {
@@ -269,6 +297,18 @@ func (s *PropertyService) Owners(ctx context.Context, f OwnerFilter) ([]Owner, i
 	}
 	f.Today = s.Today()
 	return s.R.Property.Owners(ctx, f)
+}
+
+// CurrentOwnerships returns an owner's records that stand today: not rejected and not ended.
+func (s *PropertyService) CurrentOwnerships(ctx context.Context, ownerID int64) ([]Ownership, error) {
+	list, err := s.R.Property.OwnershipsByOwner(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	today := s.Today()
+	return slices.DeleteFunc(list, func(o Ownership) bool {
+		return o.State == StateRejected || (o.ValidTo != nil && *o.ValidTo <= today)
+	}), nil
 }
 
 // OwnersByID returns owner parties by id.
@@ -436,6 +476,46 @@ func (s *PropertyService) ownerFor(ctx context.Context, id *int64, fresh *OwnerI
 // resetCheck sends a record back to checking after what it asserts changed.
 func resetCheck(c *recordCheck) {
 	c.State, c.VerifiedBy, c.VerifiedAt, c.RejectReason = StatePending, nil, nil, ""
+}
+
+// claimUnique refuses to bring a rejected ownership back (checked again or edited) while another record holds one of
+// its unique field values: a rejected record holds none (see FieldRepo.Holders), so its value may be on another.
+func (s *PropertyService) claimUnique(ctx context.Context, id int64) error {
+	if s.R.Fields == nil {
+		return nil
+	}
+	defs, err := s.R.Fields.Defs(ctx, FieldOnOwnership, false)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for _, d := range defs {
+		if d.Rules.Unique {
+			ids = append(ids, d.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	vals, err := s.R.Fields.Values(ctx, ids, []int64{id})
+	if err != nil {
+		return err
+	}
+	v := validation{}
+	for _, x := range vals {
+		holders, err := s.R.Fields.Holders(ctx, x.FieldID, x.Value)
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(holders, func(h int64) bool { return h != id }) {
+			for _, d := range defs {
+				if d.ID == x.FieldID {
+					v.add("fields."+d.Code, "taken")
+				}
+			}
+		}
+	}
+	return v.err()
 }
 
 // --- ownerships
@@ -612,6 +692,11 @@ func (s *PropertyService) UpdateOwnership(ctx context.Context, id int64, in Owne
 		if err := s.R.Property.UpdateOwnership(ctx, &o); err != nil {
 			return err
 		}
+		if before.State == StateRejected && o.State != StateRejected {
+			if err := s.claimUnique(ctx, id); err != nil {
+				return err
+			}
+		}
 		if asserted {
 			if err := s.audit(ctx, a, ActOwnershipUpdated, OwnershipTarget(id), map[string]any{"premise": o.PremiseID,
 				"before": ownershipDetails(before, oldOwner), "after": ownershipDetails(o, owner)}); err != nil {
@@ -687,6 +772,11 @@ func (s *PropertyService) checkOwnership(ctx context.Context, id int64, state Re
 		}
 		if err := s.R.Property.UpdateOwnership(ctx, &o); err != nil {
 			return err
+		}
+		if was == StateRejected && state != StateRejected {
+			if err := s.claimUnique(ctx, id); err != nil {
+				return err
+			}
 		}
 		owner, err := s.R.Property.Owner(ctx, o.OwnerID)
 		if err != nil {

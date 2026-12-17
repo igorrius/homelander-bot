@@ -101,4 +101,27 @@ describe('Additional fields', () => {
     await waitFor(() => expect(callsTo(calls, 'GET /admin/property/owners').some((c) => c.query.get('field') === '2' &&
       c.query.get('fieldOp') === 'missing')).toBe(true))
   })
+  it('shows the fields marked for lists next to the record, in the queue and in the owners list, a dash when empty', async () => {
+    const shown = [field(1, 'property_no', { listColumn: true }), field(2, 'record_no', { listColumn: true })]
+    const pending: Ownership = { ...own, id: 12, state: 'pending', documentIds: [6], fields: { record_no: '54009687' } }
+    mockApi({ ...routes, 'GET /admin/fields': { body: { items: shown, max: 100 } },
+      'GET /admin/premises/21': { body: { premise, residents: [] } },
+      'GET /admin/stock/1': { body: { house: houses[0], rules: [], premises: [premise], entrances: [] } },
+      'GET /admin/premises/21/property': { body: card },
+      'GET /admin/property/queue': { body: { items: [{ kind: 'ownership', ownership: pending, poa: null, premise, owner: ivan, documents: [],
+        shares: { day: '2026-12-01', sum: '0/1', ok: false }, grantorOwns: true }], total: 1 } },
+      'GET /admin/property/owners': { body: { items: [{ ...ivan, fields: { property_no: ['2892570380000'], record_no: ['54009687'] } }], total: 1 } },
+    })
+    const { unmount } = renderApp('/admin/premises/21')
+    expect(await screen.findByTestId('columns-11')).toHaveTextContent('№ майна: 2892570380000 · № запису: —')
+    unmount()
+    const queue = renderApp('/admin/property')
+    await queue.user.click(await screen.findByTestId('queue-item'))
+    const detail = await screen.findByTestId('queue-detail')
+    expect(within(detail).getByText('54009687')).toBeInTheDocument()
+    expect(within(detail).getByText('—')).toBeInTheDocument()
+    queue.unmount()
+    renderApp('/admin/property/owners')
+    expect(await screen.findByTestId('owner-columns-1')).toHaveTextContent('№ майна: 2892570380000 · № запису: 54009687')
+  })
 })

@@ -6,6 +6,8 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +24,7 @@ func registerProperty(h handlerCtx, routes map[string]adminRoute) {
 	routes["POST /api/v1/admin/property/owners"] = adminRoute{domain.PermPropertyManage, h.createOwner}
 	routes["GET /api/v1/admin/property/owners/{id}"] = adminRoute{domain.PermPropertyManage, h.ownerCard}
 	routes["PATCH /api/v1/admin/property/owners/{id}"] = adminRoute{domain.PermPropertyManage, h.patchOwner}
+	routes["DELETE /api/v1/admin/property/owners/{id}"] = adminRoute{domain.PermPropertyManage, h.deleteOwner}
 	routes["GET /api/v1/admin/property/owners/{id}/suggestions"] = adminRoute{domain.PermPropertyManage, h.ownerSuggestions}
 	routes["POST /api/v1/admin/property/ownerships"] = adminRoute{domain.PermPropertyManage, h.createOwnership}
 	routes["PATCH /api/v1/admin/property/ownerships/{id}"] = adminRoute{domain.PermPropertyManage, h.patchOwnership}
@@ -322,7 +325,7 @@ func (h handlerCtx) premiseProperty(w http.ResponseWriter, r *http.Request) {
 
 func (h handlerCtx) listOwners(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	f := domain.OwnerFilter{Query: q.Get("q"), FieldOp: q.Get("fieldOp")}
+	f := domain.OwnerFilter{Query: q.Get("q"), FieldOp: q.Get("fieldOp"), NoRecords: q.Get("records") == "none"}
 	if raw := q.Get("field"); raw != "" {
 		id, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil || id <= 0 || (f.FieldOp != domain.FieldMissing && f.FieldOp != domain.FieldFilled) {
@@ -342,11 +345,75 @@ func (h handlerCtx) listOwners(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	out := make([]ownerDTO, 0, len(list))
+	cols, err := h.ownerColumns(r.Context(), n, list)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	type ownerRow struct {
+		ownerDTO
+		// Fields are the values of the "shown in lists" fields on the owner's current records, by code.
+		Fields map[string][]any `json:"fields"`
+	}
+	out := make([]ownerRow, 0, len(list))
 	for _, o := range list {
-		out = append(out, n.owner(r.Context(), o))
+		out = append(out, ownerRow{ownerDTO: n.owner(r.Context(), o), Fields: cols[o.ID]})
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"items": out, "total": total})
+}
+
+// ownerColumns collects, per owner, the values of the ownership fields shown in lists (ListColumn) from their
+// current records (not rejected, not ended), each value once.
+func (h handlerCtx) ownerColumns(ctx context.Context, n *namer, owners []domain.Owner) (map[int64]map[string][]any, error) {
+	out := map[int64]map[string][]any{}
+	if h.api.Fields == nil || len(owners) == 0 {
+		return out, nil
+	}
+	defs, err := h.api.Fields.Defs(ctx, domain.FieldOnOwnership, false)
+	if err != nil {
+		return nil, err
+	}
+	shown := map[string]bool{}
+	for _, d := range defs {
+		if d.ListColumn {
+			shown[d.Code] = true
+		}
+	}
+	if len(shown) == 0 {
+		return out, nil
+	}
+	byRecord := map[int64]int64{}
+	var ids []int64
+	for _, o := range owners {
+		recs, err := h.api.Property.CurrentOwnerships(ctx, o.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range recs {
+			byRecord[x.ID] = o.ID
+			ids = append(ids, x.ID)
+		}
+	}
+	vals, err := h.api.Fields.Values(ctx, domain.FieldOnOwnership, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		for code, v := range n.fieldValues(vals[id]) {
+			if !shown[code] || v == nil || v == "" {
+				continue
+			}
+			row := out[byRecord[id]]
+			if row == nil {
+				row = map[string][]any{}
+				out[byRecord[id]] = row
+			}
+			if !slices.ContainsFunc(row[code], func(x any) bool { return reflect.DeepEqual(x, v) }) {
+				row[code] = append(row[code], v)
+			}
+		}
+	}
+	return out, nil
 }
 
 // ownerIn is an owner party's fields; a missing one stays, "userId": null unlinks the user.
@@ -444,6 +511,27 @@ func (h handlerCtx) createOwner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeOwner(w, r, o.ID, http.StatusCreated)
+}
+
+// deleteOwner removes an owner card no record names; {"reason"} is required.
+func (h handlerCtx) deleteOwner(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if err := decode(r, &in); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if err := h.api.Property.DeleteOwner(r.Context(), id, in.Reason, h.actor(r)); err != nil {
+		h.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h handlerCtx) patchOwner(w http.ResponseWriter, r *http.Request) {

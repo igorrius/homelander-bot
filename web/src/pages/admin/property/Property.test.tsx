@@ -241,4 +241,41 @@ describe('Property', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Ivan Sample' })).toBeNull())
     expect(callsTo(calls, 'GET /admin/property/owners').some((c) => c.query.get('q') === 'olena')).toBe(true)
   })
+  it('keeps rejected and ended records in the owner card history', async () => {
+    mockApi({ ...routes,
+      'GET /admin/property/owners/1': { body: { owner: ivan, premises: { 21: premise }, poas: [], ownerships: [own(11, ivan, 1, 1),
+        own(14, ivan, 1, 1, { state: 'rejected', rejectReason: 'duplicate' }), own(15, ivan, 1, 2, { validTo: '2019-12-31', validFrom: '2010-01-01' })] } },
+      'GET /admin/property/owners/1/suggestions': { body: [] },
+    })
+    const { user } = renderApp('/admin/property/owners/1')
+    const records = await screen.findByTestId('owner-records')
+    expect(within(records).getByTestId('owner-record-11')).toBeInTheDocument()
+    expect(within(records).queryByTestId('owner-record-14')).toBeNull()
+    expect(screen.queryByTestId('delete-owner')).toBeNull() // records name the card
+    await user.click(within(records).getByRole('button', { name: /Історія \(2\)/ }))
+    expect(await within(records).findByText(/duplicate/)).toBeInTheDocument()
+    expect(within(records).getByTestId('owner-record-15')).toBeInTheDocument()
+  })
+
+  it('deletes an owner card no record names, with a reason, and filters such cards', async () => {
+    const empty: Owner = { ...olena, premises: 0 }
+    const { calls } = mockApi({ ...routes,
+      'GET /admin/property/owners/2': { body: { owner: empty, ownerships: [], poas: [], premises: {} } },
+      'GET /admin/property/owners/2/suggestions': { body: [] },
+      'DELETE /admin/property/owners/2': { status: 204 },
+      'GET /admin/property/owners': (req) => ({ body: req.query.get('records') === 'none' ? { items: [empty], total: 1 } : { items: [ivan, empty], total: 2 } }),
+      'GET /admin/fields': { body: { items: [], max: 100 } },
+    })
+    const { user } = renderApp('/admin/property/owners/2')
+    await user.click(await screen.findByTestId('delete-owner'))
+    const dialog = await screen.findByTestId('reason-modal')
+    await user.type(within(dialog).getByRole('textbox', { name: p.reason }), 'moved to the real owner')
+    await user.click(within(dialog).getByRole('button', { name: uk.common.delete }))
+    await waitFor(() => expect(callsTo(calls, 'DELETE /admin/property/owners/2')[0]?.body).toEqual({ reason: 'moved to the real owner' }))
+    expect(await screen.findByRole('link', { name: 'Ivan Sample' })).toBeInTheDocument() // back on the list
+    await user.click(screen.getByTestId('owners-field-filter'))
+    await user.click(await screen.findByRole('option', { name: p.filterNoRecords }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Ivan Sample' })).toBeNull())
+    expect(callsTo(calls, 'GET /admin/property/owners').some((c) => c.query.get('records') === 'none')).toBe(true)
+  })
 })

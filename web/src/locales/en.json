@@ -2161,7 +2161,13 @@
         }
       },
       "report": "Report",
-      "attest": "I confirm I may give the community this person’s data from these papers"
+      "attest": "I confirm I may give the community this person’s data from these papers",
+      "filter": "Filter",
+      "filterNoRecords": "No records (can be deleted)",
+      "deleteOwnerTitle": "Delete the owner card",
+      "deleteOwnerHint": "No record names this owner, so the card is not needed. The audit log keeps it with your reason.",
+      "ownerDeleted": "Owner card deleted",
+      "uniqueTaken": "{{names}}: another record already has this number. A rejected record with the same number cannot be brought back."
     },
     "projects": {
       "title": "Projects",
@@ -3319,7 +3325,8 @@
     "already_checking": "Your signature is still being checked",
     "already_confirm": "Your signature waits for an administrator",
     "already_valid": "You have already signed this document",
-    "other_person": "This certificate is already confirmed for another person"
+    "other_person": "This certificate is already confirmed for another person",
+    "has_records": "Remove all records of this owner first"
   },
   "qr": {
     "title": "QR code"
@@ -3553,7 +3560,8 @@
       "owner": {
         "created": "Owner added",
         "updated": "Owner changed",
-        "linked": "Owner linked to a user"
+        "linked": "Owner linked to a user",
+        "deleted": "Owner card deleted"
       },
       "field": {
         "created": "Additional field created",

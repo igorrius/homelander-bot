@@ -6,7 +6,10 @@ import { DayInput } from '../../../components/DayInput'
 import { ShareInput } from '../../../components/ShareInput'
 import { useSaveRecord, type Owner, type OwnerKind, type Ownership, type PropertyDocument } from '../../../api/property'
 import { useMe } from '../../../api/public'
+import { useOwnershipFields } from '../../../api/fields'
 import { useApiErrors } from '../../../lib/errors'
+import { useLocalized } from '../../../lib/localized'
+import { takenText } from './takenText'
 import { AdminAttestation } from './Attestation'
 import { othersPapers, useAdminAttestation } from './adminAttestation'
 import { formatSize } from '../../../lib/format'
@@ -60,6 +63,9 @@ export function OwnershipModal({ opened, onClose, premiseId, ownership, owners, 
   const attest = useAdminAttestation(opened && !ownership,
     docs.some((id) => othersPapers('ownership', person, documents.find((d) => d.id === id)?.uploadedBy?.id, me)), save.error)
   const { message, fields } = useApiErrors(save.error)
+  const defs = useOwnershipFields()
+  const label = useLocalized()
+  const taken = takenText(t, save.error, defs, label)
   const shareBad = num === '' || den === '' || Number(num) < 1 || Number(num) > Number(den)
   const changesAssertion = ownership && ownership.state !== 'pending' &&
     (ownerId !== ownership.ownerId || Number(num) !== ownership.shareNum || Number(den) !== ownership.shareDen || from !== ownership.validFrom)
@@ -108,7 +114,7 @@ export function OwnershipModal({ opened, onClose, premiseId, ownership, owners, 
           {!ownership && <DocumentChecks documents={documents} value={docs} onChange={setDocs} />}
           <AdminAttestation state={attest} error={save.error} tried={tried} />
           {changesAssertion && <Alert color="yellow" p="xs"><Text size="sm">{t('admin.property.resetWarning')}</Text></Alert>}
-          {(message || fields.documentIds) && <Alert color="red">{message ?? fields.documentIds}</Alert>}
+          {(taken || message || fields.documentIds) && <Alert color="red">{taken ?? message ?? fields.documentIds}</Alert>}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
             <Button type="submit" loading={save.isPending} disabled={blocked}>{t('common.save')}</Button>

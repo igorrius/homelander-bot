@@ -231,6 +231,9 @@ type OwnerFilter struct {
 	// field is empty (FieldMissing) or filled (FieldFilled).
 	FieldID int64
 	FieldOp string
+	// NoRecords keeps the owner cards that no ownership or power of attorney names, in any state (the ones that
+	// can be deleted).
+	NoRecords bool
 	// Today is the day "current" is taken on (set by the service).
 	Today         string
 	Limit, Offset int
@@ -289,6 +292,8 @@ type DocumentBackupStats struct {
 type PropertyRepo interface {
 	CreateOwner(ctx context.Context, o *Owner) error
 	UpdateOwner(ctx context.Context, o *Owner) error
+	// DeleteOwner removes an owner card (the caller checks that no record names it).
+	DeleteOwner(ctx context.Context, id int64) error
 	Owner(ctx context.Context, id int64) (Owner, error)
 	Owners(ctx context.Context, f OwnerFilter) ([]Owner, int, error)
 	OwnersByID(ctx context.Context, ids []int64) (map[int64]Owner, error)

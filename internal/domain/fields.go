@@ -146,6 +146,11 @@ type FieldRepo interface {
 	DeleteValue(ctx context.Context, fieldID, entityID int64) error
 	// Find returns the records of a field whose value is exactly this canonical text.
 	Find(ctx context.Context, fieldID int64, value string) ([]int64, error)
+	// Holders returns the records that hold this canonical text for the Unique rule: every record but a rejected
+	// ownership (a decision kept as a fact, which claims nothing).
+	Holders(ctx context.Context, fieldID int64, value string) ([]int64, error)
+	// Duplicated says whether two holders (see Holders) share a value of the field.
+	Duplicated(ctx context.Context, fieldID int64) (bool, error)
 	// Stats counts the values of every field.
 	Stats(ctx context.Context) ([]FieldStat, error)
 }
@@ -455,12 +460,12 @@ func (s *FieldService) UpdateDef(ctx context.Context, id int64, in FieldInput, a
 				}
 			}
 			if d.Rules.Unique && !before.Rules.Unique {
-				seen := map[string]bool{}
-				for _, x := range vals {
-					if seen[x.Value] {
-						return &ValidationError{Fields: map[string]string{"rules.unique": "has_duplicates"}}
-					}
-					seen[x.Value] = true
+				dup, err := s.R.Fields.Duplicated(ctx, id)
+				if err != nil {
+					return err
+				}
+				if dup {
+					return &ValidationError{Fields: map[string]string{"rules.unique": "has_duplicates"}}
 				}
 			}
 		}
@@ -974,7 +979,7 @@ func (s *FieldService) apply(ctx context.Context, entity FieldEntity, id int64, 
 			continue
 		}
 		if t != "" && d.Rules.Unique {
-			ids, err := s.R.Fields.Find(ctx, d.ID, t)
+			ids, err := s.R.Fields.Holders(ctx, d.ID, t)
 			if err != nil {
 				return nil, err
 			}

@@ -115,6 +115,9 @@ func (r Property) Owners(ctx context.Context, f domain.OwnerFilter) ([]domain.Ow
 			AND (ow.valid_to IS NULL OR ow.valid_to > ?) AND ` + has + `)`
 		args = append(args, f.Today, f.FieldID)
 	}
+	if f.NoRecords {
+		cond += ` AND NOT EXISTS (SELECT 1 FROM ownerships WHERE owner_id = o.id) AND NOT EXISTS (SELECT 1 FROM powers_of_attorney WHERE owner_id = o.id)`
+	}
 	var total int
 	if err := r.DB.Q(ctx).QueryRowContext(ctx, `SELECT count(*) FROM property_owners o WHERE `+cond, args...).Scan(&total); err != nil {
 		return nil, 0, err
@@ -126,6 +129,11 @@ func (r Property) Owners(ctx context.Context, f domain.OwnerFilter) ([]domain.Ow
 	out, err := r.owners(ctx, ownerSelect+` WHERE `+cond+` ORDER BY o.name COLLATE NOCASE, o.id LIMIT ? OFFSET ?`,
 		append(args, limit, f.Offset)...)
 	return out, total, err
+}
+
+// DeleteOwner removes an owner card.
+func (r Property) DeleteOwner(ctx context.Context, id int64) error {
+	return affected(r.DB.Q(ctx).ExecContext(ctx, `DELETE FROM property_owners WHERE id = ?`, id))
 }
 
 // OwnersByID returns the owners with these ids.

@@ -297,3 +297,43 @@ func TestAdminUploadForSomeoneElseNeedsAttestationHTTP(t *testing.T) {
 		t.Fatalf("attach with attestation = %d %s", r.Code, r.Body)
 	}
 }
+
+func TestOwnerListColumnsAndDeleteHTTP(t *testing.T) {
+	e := routeEnv(t) // with the fields
+	tok := e.login(e.mkUser("+380500000099", admin))
+	_, ownership := ownedFlat(t, e, tok)
+	if r := e.do("POST", "/api/v1/admin/fields", map[string]any{"code": "record_no", "entity": "ownership", "names": map[string]string{"en": "Record"},
+		"type": "text", "listColumn": true, "rules": map[string]any{"unique": true}}, tok, ""); r.Code != 201 {
+		t.Fatalf("field = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("PUT", fmt.Sprintf("/api/v1/admin/property/ownerships/%v/fields", ownership), map[string]any{"fields": map[string]any{
+		"record_no": "54009687"}}, tok, ""); r.Code != 200 {
+		t.Fatalf("value = %d %s", r.Code, r.Body)
+	}
+	list, _ := items(t, e.do("GET", "/api/v1/admin/property/owners?q=testowner", nil, tok, ""))
+	row := list[0].(map[string]any)
+	if fmt.Sprint(row["fields"]) != "map[record_no:[54009687]]" {
+		t.Fatalf("owner row = %v", row)
+	}
+	// A card no record names can be deleted (with a reason); one with records cannot.
+	id := row["id"].(float64)
+	if r := e.do("DELETE", fmt.Sprintf("/api/v1/admin/property/owners/%v", id), map[string]any{"reason": "x"}, tok, ""); r.Code != 422 ||
+		fieldOf(r, "owner") != "has_records" {
+		t.Fatalf("delete with records = %d %s", r.Code, r.Body)
+	}
+	r := e.do("POST", "/api/v1/admin/property/owners", map[string]any{"kind": "person", "name": "Empty Card"}, tok, "")
+	if r.Code != 201 {
+		t.Fatalf("create owner = %d %s", r.Code, r.Body)
+	}
+	empty, total := items(t, e.do("GET", "/api/v1/admin/property/owners?records=none", nil, tok, ""))
+	if total != 1 || empty[0].(map[string]any)["name"] != "Empty Card" {
+		t.Fatalf("no records = %v", empty)
+	}
+	eid := empty[0].(map[string]any)["id"].(float64)
+	if r := e.do("DELETE", fmt.Sprintf("/api/v1/admin/property/owners/%v", eid), map[string]any{"reason": "made by mistake"}, tok, ""); r.Code != 204 {
+		t.Fatalf("delete = %d %s", r.Code, r.Body)
+	}
+	if r := e.do("GET", fmt.Sprintf("/api/v1/admin/property/owners/%v", eid), nil, tok, ""); r.Code != 404 {
+		t.Fatalf("after delete = %d", r.Code)
+	}
+}

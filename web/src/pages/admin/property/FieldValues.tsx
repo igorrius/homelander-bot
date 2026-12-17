@@ -8,11 +8,27 @@ import { DayInput } from '../../../components/DayInput'
 import { useApiErrors } from '../../../lib/errors'
 import { useLocalized } from '../../../lib/localized'
 
-/** An ownership record's filled values, one "Name: value" line each. */
+/**
+ * The fields marked "shown in lists" (listColumn) of an ownership record, on one line: "Name: value · Name: —".
+ * An empty one shows a dash, so a missing number is seen at once.
+ */
+export function FieldColumns({ rec, defs }: { rec: Pick<Ownership, 'id' | 'fields'>; defs: FieldDef[] }) {
+  const { t } = useTranslation()
+  const label = useLocalized()
+  const shown = defs.filter((d) => d.listColumn)
+  if (shown.length === 0) return null
+  const text = shown
+    .map((d) => `${label(d.names)}: ${fieldText(d, rec.fields?.[d.code], label, t('common.yes'), t('common.no')) || '—'}`)
+    .join(' · ')
+  return <Text size="xs" style={{ overflowWrap: 'anywhere' }} data-testid={`columns-${rec.id}`}>{text}</Text>
+}
+
+/** An ownership record's other filled values (not shown in lists), one "Name: value" line each. */
 export function FieldValuesLines({ rec, defs }: { rec: Ownership; defs: FieldDef[] }) {
   const { t } = useTranslation()
   const label = useLocalized()
   const lines = defs
+    .filter((d) => !d.listColumn)
     .map((d) => [label(d.names), fieldText(d, rec.fields?.[d.code], label, t('common.yes'), t('common.no'))] as const)
     .filter(([, v]) => v !== '')
   if (lines.length === 0) return null
