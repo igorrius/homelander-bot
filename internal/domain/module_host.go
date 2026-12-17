@@ -196,6 +196,8 @@ func (run *moduleRun) call(ctx context.Context, name string, args []json.RawMess
 		return run.fieldsSet(ctx, args)
 	case "fields.find":
 		return run.fieldsFind(ctx, args)
+	case "pages.badge":
+		return run.pagesBadge(ctx, args)
 	case "people.with_permission":
 		return run.peopleWithPermission(ctx, args)
 	case "people.get":
@@ -519,6 +521,7 @@ func (run *moduleRun) kvSet(ctx context.Context, args []json.RawMessage) (json.R
 			return nil, modrt.Refuse("too_many", "a module keeps at most %d keys", moduleKVMaxKeys)
 		}
 		run.test.kv[key] = moduleTestKV{value: buf.Bytes(), expires: exp}
+		run.kvWarn(key, buf.Len(), 0)
 		return null, nil
 	}
 	if _, err := kv.KVGet(ctx, run.mod.Code, key, now); errors.Is(err, ErrNotFound) {
@@ -529,10 +532,20 @@ func (run *moduleRun) kvSet(ctx context.Context, args []json.RawMessage) (json.R
 		if n >= moduleKVMaxKeys {
 			return nil, modrt.Refuse("too_many", "a module keeps at most %d keys", moduleKVMaxKeys)
 		}
+		run.kvWarn("", 0, n+1)
 	} else if err != nil {
 		return nil, err
 	}
-	return null, kv.KVSet(ctx, run.mod.Code, key, buf.Bytes(), exp)
+	run.kvWarn(key, buf.Len(), 0)
+	return null, kv.KVSet(ctx, run.mod.Code, key, buf.Bytes(), exp, now)
+}
+
+// kvWarn writes a warning to the module's log when a kv value or the key
+// count comes near its limit, before the limit refuses a write.
+func (run *moduleRun) kvWarn(key string, n, keys int) {
+	if msg := kvNearLimit(key, n, keys, moduleWarnShare); msg != "" {
+		run.add("warn", msg, nil)
+	}
 }
 
 func (run *moduleRun) busPublish(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {

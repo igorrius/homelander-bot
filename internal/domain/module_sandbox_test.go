@@ -56,3 +56,43 @@ export function on_event(e) {
 		}
 	}
 }
+
+// TestModuleDraftTestKV: a test sums up the module's private state and warns
+// from half a limit on; the log warns from 80% on, before kv.set refuses.
+func TestModuleDraftTestKV(t *testing.T) {
+	t.Parallel()
+	_, rt := moduleEnv(t)
+	m := manifest("big", []string{"install", "settings.changed"}, nil, nil)
+	if _, err := rt.SaveDraft(ctx, m, `
+export function on_event(e) {
+  homelander.kv.set("small", 1);
+  homelander.kv.set("all", "x".repeat(e.type === "install" ? 40000 : 56000));
+}`, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := rt.TestDraft(ctx, "big", domain.ModuleTestScenario{Events: []domain.ModuleTestEvent{{Type: "install"}}})
+	if err != nil || !res.Passed {
+		t.Fatalf("test = %+v, %v", res, err)
+	}
+	kv := res.KV
+	if kv.Keys != 2 || len(kv.Largest) != 2 || kv.Largest[0].Key != "all" || kv.Largest[0].Size != 40002 ||
+		kv.Limits.MaxValue != 64<<10 || len(kv.Warnings) != 1 || !strings.Contains(kv.Warnings[0], `kv "all" is 39.1 KiB of the 64 KiB`) {
+		t.Errorf("kv = %+v", kv)
+	}
+	for _, l := range res.Log {
+		if l.Level == "warn" {
+			t.Errorf("warned below 80%%: %+v", l)
+		}
+	}
+	res, err = rt.TestDraft(ctx, "big", domain.ModuleTestScenario{Events: []domain.ModuleTestEvent{{Type: "install"}, {Type: "settings.changed"}}})
+	if err != nil || !res.Passed {
+		t.Fatalf("test = %+v, %v", res, err)
+	}
+	var warned bool
+	for _, l := range res.Log {
+		warned = warned || (l.Event == 1 && l.Level == "warn" && strings.Contains(l.Message, `kv "all"`))
+	}
+	if !warned {
+		t.Errorf("no warning at 56 KB: %+v", res.Log)
+	}
+}

@@ -26,8 +26,19 @@ func (r Audit) Add(ctx context.Context, e domain.AuditEntry) error {
 	if e.At.IsZero() {
 		e.At = now()
 	}
-	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO audit_log (at, actor_user_id, actor_service, action, target, details, ip)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, fmtTime(e.At), nullInt(e.ActorUserID), nullStr(e.ActorService), e.Action, e.Target, string(details), e.IP)
+	if len(e.TargetName) == 0 {
+		e.TargetName = r.snapshot(ctx, e.Target)
+	}
+	name := []byte("{}")
+	if len(e.TargetName) > 0 {
+		var err error
+		if name, err = json.Marshal(e.TargetName); err != nil {
+			return err
+		}
+	}
+	_, err := r.DB.Q(ctx).ExecContext(ctx, `INSERT INTO audit_log (at, actor_user_id, actor_service, action, target, details, ip, target_name)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, fmtTime(e.At), nullInt(e.ActorUserID), nullStr(e.ActorService), e.Action, e.Target, string(details), e.IP,
+		string(name))
 	return err
 }
 
@@ -78,7 +89,7 @@ func (r Audit) List(ctx context.Context, f domain.AuditFilter) ([]domain.AuditEn
 	if limit <= 0 {
 		limit = -1
 	}
-	rows, err := q.QueryContext(ctx, `SELECT id, at, actor_user_id, coalesce(actor_service, ''), action, target, details, ip FROM audit_log
+	rows, err := q.QueryContext(ctx, `SELECT id, at, actor_user_id, coalesce(actor_service, ''), action, target, details, ip, target_name FROM audit_log
 		WHERE `+where+` ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`, append(args, limit, f.Offset)...)
 	if err != nil {
 		return nil, 0, err
@@ -87,11 +98,12 @@ func (r Audit) List(ctx context.Context, f domain.AuditFilter) ([]domain.AuditEn
 	var out []domain.AuditEntry
 	for rows.Next() {
 		var e domain.AuditEntry
-		var at, details string
+		var at, details, name string
 		var actor sql.NullInt64
-		if err := rows.Scan(&e.ID, &at, &actor, &e.ActorService, &e.Action, &e.Target, &details, &e.IP); err != nil {
+		if err := rows.Scan(&e.ID, &at, &actor, &e.ActorService, &e.Action, &e.Target, &details, &e.IP, &name); err != nil {
 			return nil, 0, err
 		}
+		e.TargetName = targetNames(name, true)
 		e.At, e.ActorUserID = parseTime(at), intPtr(actor)
 		if err := json.Unmarshal([]byte(details), &e.Details); err != nil {
 			return nil, 0, err

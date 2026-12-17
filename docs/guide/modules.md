@@ -61,7 +61,11 @@ agents**, each with its state: **On** or **Off**, **Paused** after ten failures 
   secrets are masked.
 - **Metrics**: runs, their time, memory and the module's own counters over the last minutes, kept
   in memory since the last restart; there is no history.
-- **Data**: the data items the module writes, with links to them.
+- **Data**: the data items the module writes, with links to them, and below them its **own storage
+  (kv)**: what the module keeps for itself outside the data space (its state, caches, what it already
+  sent). Read only: each key with its size against the 64 KiB limit of a value (yellow from half,
+  red from 80%), when it was written and until when it is kept; click a key to see its value. The
+  site never shows it.
 - **Versions**: every version that was installed. **Code** shows it; **Roll back** installs an
   earlier one again (settings it knows stay).
 - **Remove the module**: it stops at once, and its settings, log and versions are deleted. To stop it
@@ -104,6 +108,12 @@ Each page is guarded by one of the module's permissions, so it appears only to p
   module learns only which record the card is for, and reads the rest as far as its permissions allow (the premise's
   number and area, ownership records without names). This is how one community adds what it needs to a card, such
   as a check against the state register on the premise card.
+
+A page's menu item in the panel may carry a **number**, like the counts next to the panel's own items ("Board
+decisions 2"): the module decides what it counts and sets it. Staff can tell a module's item from the panel's own by a
+small grey puzzle mark beside it; hovering over the mark names the module and its version, and clicking it opens the
+module's card (for those who may manage modules). The same line, **Module "…" · version …**, sits under every module
+page, card section and cabinet card, for staff only: residents never see it.
 
 The module lays a page out from a fixed set of parts that nest: sections that fold, cards, columns, a side panel,
 tabs, and inside them text, figures, label–value fields, tables (search, ticking rows, a row that opens its own page,

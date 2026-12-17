@@ -101,3 +101,86 @@ func TestModulePagesAPI(t *testing.T) {
 		t.Errorf("page mini app with bad launch data = %d %s", r.Code, r.Body)
 	}
 }
+
+// A module puts a number on its page's menu item (pages.badge); staff see the module's version, residents never do.
+func TestModulePageBadgeAndVersion(t *testing.T) {
+	e, _ := adminEnv(t)
+	eng, err := modrt.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := &domain.ModuleRuntime{R: e.r, Now: func() time.Time { return e.now }, Engine: eng, Data: e.api.Data, Modules: e.api.Modules,
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	e.api.Runtime = rt
+	e.rebuild()
+	label := func(s string) map[string]string { return map[string]string{"en": s} }
+	m := domain.ModuleManifest{Code: "board", Version: "1.4.2", API: domain.ModuleAPI, Name: label("Board"),
+		Permissions: []domain.ModuleRolePermission{{Key: "read", Name: label("Read")}},
+		Pages: []domain.ModulePage{{Name: "journal", Title: label("Journal"), Permission: "read", Surfaces: []string{"admin", "cabinet"}}},
+		Forms: []domain.ModuleForm{{Name: "count", Title: label("Count"), Permission: "read", Fields: []domain.ModuleSettingField{
+			{Key: "n", Type: domain.SettingText, Label: label("N"), Required: true}}}}}
+	src := `export function on_event(e) {
+  if (e.type === "view:journal") return [{type: "heading", text: "Journal"}];
+  if (e.type === "form:count") {
+    if (e.data.values.n === "bad") { try { homelander.pages.badge("nope", 1); } catch (err) { return err.code; } }
+    if (e.data.values.n === "frac") { try { homelander.pages.badge("journal", 1.5); } catch (err) { return err.code; } }
+    const r = homelander.pages.badge("journal", e.data.values.n === "clear" ? null : Number(e.data.values.n));
+    return "badge " + r.badge;
+  }
+}`
+	if _, err := rt.Install(ctx, m, src, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	staff := e.mkUser("+380500000092")
+	readers := e.withRole("readers", domain.ModulePermission("board", "read"))
+	if err := e.r.Roles.Assign(ctx, staff.ID, readers.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	tok := e.login(staff)
+	send := func(n, want string) {
+		t.Helper()
+		r := e.do("POST", "/api/v1/me/forms/board/count", map[string]any{"values": map[string]any{"n": n}, "surface": "admin"}, tok, "")
+		if r.Code != 200 || !strings.Contains(r.Body.String(), `"text":"`+want+`"`) {
+			t.Fatalf("form %s = %d %s", n, r.Code, r.Body)
+		}
+	}
+	pages := func() string {
+		t.Helper()
+		r := e.do("GET", "/api/v1/me/pages", nil, tok, "")
+		if r.Code != 200 {
+			t.Fatalf("pages = %d %s", r.Code, r.Body)
+		}
+		return r.Body.String()
+	}
+	if b := pages(); strings.Contains(b, `"badge"`) || !strings.Contains(b, `"moduleVersion":"1.4.2"`) {
+		t.Errorf("before = %s", b)
+	}
+	send("bad", "not_found")
+	send("frac", "invalid")
+	send("7", "badge 7")
+	if b := pages(); !strings.Contains(b, `"badge":7`) {
+		t.Errorf("after 7 = %s", b)
+	}
+	send("clear", "badge 0")
+	if b := pages(); strings.Contains(b, `"badge"`) {
+		t.Errorf("after clear = %s", b)
+	}
+
+	// A resident who may open the page in the cabinet gets no version.
+	if err := e.r.Roles.Unassign(ctx, staff.ID, readers.ID); err != nil {
+		t.Fatal(err)
+	}
+	res, err := e.r.Roles.GetByKey(ctx, domain.RoleKeyResident)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Permissions = append(res.Permissions, domain.ModulePermission("board", "read"))
+	if err := e.r.Roles.Update(ctx, &res); err != nil {
+		t.Fatal(err)
+	}
+	alice := e.mkResident("+380500000093", e.apt(e.house, 3))
+	r := e.do("GET", "/api/v1/me/pages", nil, e.login(alice), "")
+	if r.Code != 200 || !strings.Contains(r.Body.String(), `"name":"journal"`) || strings.Contains(r.Body.String(), "moduleVersion") {
+		t.Errorf("resident's pages = %d %s", r.Code, r.Body)
+	}
+}

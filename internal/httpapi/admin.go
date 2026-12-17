@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -394,17 +395,135 @@ type auditDTO struct {
 	Target      string               `json:"target"`
 	TargetName  string               `json:"targetName"`
 	TargetNames domain.LocalizedText `json:"targetNames"`
-	ActorUserID *int64               `json:"actorUserId"`
-	ActorName   string               `json:"actorName"`
-	// ActorService is the module that acted by itself, "" otherwise.
-	ActorService string         `json:"actorService"`
-	Details      map[string]any `json:"details"`
-	IP           string         `json:"ip"`
+	// TargetPath is the panel page of the target ("" when it has none or no longer exists).
+	TargetPath string `json:"targetPath"`
+	// TargetGone: the object was deleted; TargetName(s) is the name it had, if the log kept one.
+	TargetGone  bool   `json:"targetGone"`
+	ActorUserID *int64 `json:"actorUserId"`
+	ActorName   string `json:"actorName"`
+	// ActorService is the module that acted by itself, "" otherwise; ActorServiceNames is its name.
+	ActorService      string               `json:"actorService"`
+	ActorServiceNames domain.LocalizedText `json:"actorServiceNames,omitempty"`
+	Details           map[string]any       `json:"details"`
+	IP                string               `json:"ip"`
 }
 
-// toAudit adds the names of the people, houses and statuses the entries mention.
-// A name that cannot be resolved stays empty; the client then shows the raw target.
+// auditPath is the panel page of an audit target, or "" when it has none. ref is AuditTarget.Ref.
+func auditPath(target string, ref int64) string {
+	switch target {
+	case domain.SiteTarget:
+		return "/admin/site"
+	case domain.BackupTarget:
+		return "/admin/backups"
+	case domain.NotificationsTarget:
+		return "/admin/notifications"
+	case domain.PrivacyTarget:
+		return "/admin/privacy"
+	}
+	kind, raw, ok := strings.Cut(target, ":")
+	if !ok || raw == "" {
+		return ""
+	}
+	switch kind {
+	case "module":
+		switch raw {
+		case "feed", "penalties", "polls", "questionnaires", "projects", "vehicles", "pages":
+			return "/admin/modules/" + raw
+		case "requests":
+			return "/admin/requests"
+		case "property":
+			return "/admin/property"
+		case "signatures":
+			return "/admin/signatures"
+		}
+		return "/admin/modules/installed/" + url.PathEscape(raw)
+	case "request_process":
+		return "/admin/requests/processes/" + url.PathEscape(raw)
+	case "data":
+		return "/admin/data/" + url.PathEscape(raw)
+	case "language":
+		return "/admin/languages"
+	}
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id <= 0 {
+		return ""
+	}
+	n := strconv.FormatInt(id, 10)
+	r := strconv.FormatInt(ref, 10)
+	switch kind {
+	case "user":
+		return "/admin/users/" + n
+	case "house":
+		return "/admin/houses/" + n
+	case "status":
+		return "/admin/statuses"
+	case "chat", "topic":
+		return "/admin/chats"
+	case "label":
+		return "/admin/chats/labels"
+	case "role":
+		return "/admin/roles/" + n
+	case "feed_post":
+		return "/admin/modules/feed/posts/" + n
+	case "penalty":
+		return "/admin/modules/penalties/" + n
+	case "poll":
+		return "/admin/modules/polls/" + n
+	case "questionnaire":
+		return "/admin/modules/questionnaires/" + n
+	case "project":
+		return "/admin/modules/projects/" + n
+	case "simple_page":
+		return "/admin/modules/pages/" + n
+	case "page":
+		return "/admin/pages/" + n
+	case "service":
+		return "/admin/service-accounts"
+	case "premise":
+		return "/admin/premises/" + n
+	case "ownership", "poa", "document":
+		if ref > 0 {
+			return "/admin/premises/" + r
+		}
+	case "owner":
+		return "/admin/property/owners/" + n
+	case "entrance":
+		if ref > 0 {
+			return "/admin/stock/" + r
+		}
+	case "field":
+		return "/admin/property/fields"
+	case "request":
+		return "/admin/requests/" + n
+	case "sign_document":
+		return "/admin/signatures/" + n
+	case "proposal":
+		return "/admin/proposals/" + n
+	case "vehicle":
+		if ref > 0 {
+			return "/admin/users/" + r
+		}
+	case "vehicle_call":
+		return "/admin/modules/vehicles"
+	}
+	return ""
+}
+
+// toAudit adds the names and panel pages of the people and objects the entries mention. A deleted object keeps the
+// name the log kept for it, without a page; a name that cannot be resolved stays empty and the client shows the raw
+// target.
 func toAudit(ctx context.Context, n *namer, es []domain.AuditEntry) []auditDTO {
+	var targets []string
+	for _, e := range es {
+		targets = append(targets, e.Target)
+		if e.ActorService != "" {
+			targets = append(targets, domain.ModuleTarget(e.ActorService))
+		}
+	}
+	named, err := n.api.Users.AuditTargets(ctx, targets)
+	if err != nil {
+		named = nil // the log still lists the entries, with raw targets
+	}
 	out := make([]auditDTO, 0, len(es))
 	for _, e := range es {
 		d := auditDTO{ID: e.ID, At: e.At, Action: e.Action, Target: e.Target, ActorUserID: e.ActorUserID, ActorService: e.ActorService,
@@ -412,25 +531,32 @@ func toAudit(ctx context.Context, n *namer, es []domain.AuditEntry) []auditDTO {
 		if e.ActorUserID != nil {
 			d.ActorName = n.userName(ctx, *e.ActorUserID)
 		}
+		if e.ActorService != "" {
+			d.ActorServiceNames = named[domain.ModuleTarget(e.ActorService)].Names
+		}
 		kind, raw, _ := strings.Cut(e.Target, ":")
-		if id, err := strconv.ParseInt(raw, 10, 64); err == nil {
-			switch kind {
-			case "user":
-				d.TargetName = n.userName(ctx, id)
-			case "house":
-				d.TargetName = n.houses[id].Name
-			case "status":
-				d.TargetNames = n.statuses[id].Names
-			case "chat":
-				n.chatNames(ctx)
-				d.TargetName = n.chats[id]
-			case "topic":
-				n.chatNames(ctx)
-				d.TargetName = n.topics[id]
-			case "label":
-				n.chatNames(ctx)
-				d.TargetName = n.labels[id]
+		if id, err := strconv.ParseInt(raw, 10, 64); err == nil && kind == "user" {
+			d.TargetName = n.userName(ctx, id)
+			if d.TargetName != "" {
+				d.TargetPath = auditPath(e.Target, 0)
 			}
+		} else if t, ok := named[e.Target]; ok {
+			names := t.Names
+			if len(names) == 0 && t.Gone {
+				names = e.TargetName
+			}
+			// A plain name is a string (as people's), names by language a map.
+			if plain, one := names[""]; one && len(names) == 1 {
+				d.TargetName = plain
+			} else if len(names) > 0 {
+				d.TargetNames = names
+			}
+			d.TargetGone = t.Gone
+			if !t.Gone {
+				d.TargetPath = auditPath(e.Target, t.Ref)
+			}
+		} else {
+			d.TargetPath = auditPath(e.Target, 0)
 		}
 		out = append(out, d)
 	}

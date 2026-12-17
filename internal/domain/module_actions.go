@@ -125,6 +125,8 @@ type ModuleActionView struct {
 	Confirm     bool              `json:"confirm"`
 	// State is the module's status value (manifest status), when it keeps one.
 	State string `json:"state,omitempty"`
+	// ModuleVersion is the module's version, for staff only; "" for residents.
+	ModuleVersion string `json:"moduleVersion,omitempty"`
 }
 
 // ActionsFor lists the actions a person may use now: of running modules, not switched off, and guarded by a module
@@ -144,6 +146,10 @@ func (r *ModuleRuntime) ActionsFor(ctx context.Context, userID int64) ([]ModuleA
 			continue
 		}
 		var views []ModuleActionView
+		version := ""
+		if u.HasRole() {
+			version = m.Version
+		}
 		for _, a := range m.Manifest.Actions {
 			if m.ActionOff(a.Name) {
 				continue
@@ -152,7 +158,7 @@ func (r *ModuleRuntime) ActionsFor(ctx context.Context, userID int64) ([]ModuleA
 				continue
 			}
 			views = append(views, ModuleActionView{Module: m.Code, ModuleName: m.Manifest.Name, Name: a.Name, Label: a.Label,
-				Description: a.Description, Confirm: a.Confirm})
+				Description: a.Description, Confirm: a.Confirm, ModuleVersion: version})
 		}
 		if len(views) == 0 {
 			continue

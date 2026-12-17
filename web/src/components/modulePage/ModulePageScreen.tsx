@@ -6,6 +6,7 @@ import { pickText } from '../../api/installedModules'
 import { type PageBlock, type PageButton, type PageCrumb, type PageReply, useCallPage, useModulePage, useMyPages } from '../../api/modulePages'
 import { errorText } from '../../lib/errors'
 import { ModuleForm } from './ModuleForm'
+import { ModuleSource } from './ModuleSource'
 import { PageBody, PageHead, type NodeActions, type PageNode } from './PageNodes'
 import { pagePath } from './pageKit'
 
@@ -92,6 +93,7 @@ export function ModulePageScreen({ surface }: { surface: 'admin' | 'cabinet' }) 
       {q.data && (
         <PageBody blocks={q.data.blocks as PageNode[]} icons={q.data.icons} a={acts} />
       )}
+      {meta && <ModuleSource code={module} name={meta.moduleName} version={meta.moduleVersion} />}
       <Modal opened={asking !== null} onClose={() => setAsking(null)} title={asking?.label} centered>
         <Stack>
           <Text>{asking?.confirm}</Text>

@@ -36,6 +36,41 @@ type ModulePageView struct {
 	Card       bool     `json:"card"`
 	// Command is the page's own bot command, while the page is shown in the bot.
 	Command string `json:"command,omitempty"`
+	// Badge is the number the module set on the page's menu item (pages.badge); 0: none.
+	Badge int `json:"badge,omitempty"`
+	// ModuleVersion is the module's version, for staff only (so they can tell which module, at which version, made
+	// a page); "" for residents.
+	ModuleVersion string `json:"moduleVersion,omitempty"`
+}
+
+// pageBadgeMax is the largest number pages.badge takes.
+const pageBadgeMax = 99999
+
+// pagesBadge answers pages.badge(page, count): the number on one of the module's own pages' menu item, the same
+// for everyone who may open the page. The module decides what it counts; 0 or null removes the number.
+func (run *moduleRun) pagesBadge(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
+	var page string
+	var count *float64
+	if err := arg(args, 0, &page); err != nil {
+		return nil, err
+	}
+	if err := arg(args, 1, &count); err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(run.mod.Manifest.Pages, func(p ModulePage) bool { return p.Name == page }) {
+		return nil, modrt.Refuse("not_found", "the manifest has no page %q", page)
+	}
+	n := 0
+	if count != nil {
+		if *count < 0 || *count > pageBadgeMax || *count != float64(int(*count)) {
+			return nil, modrt.Refuse("invalid", "a badge is a whole number from 0 to %d", pageBadgeMax)
+		}
+		n = int(*count)
+	}
+	if err := run.rt.R.InstalledModules.SetPageBadge(ctx, run.mod.Code, page, n, run.rt.Now()); err != nil {
+		return nil, err
+	}
+	return ok(map[string]any{"page": page, "badge": n})
 }
 
 // ModuleFormView is a form as a person opens it: its fields, the choices of its person fields, and the values a
@@ -68,9 +103,17 @@ func (r *ModuleRuntime) PagesFor(ctx context.Context, userID int64) ([]ModulePag
 	if err != nil {
 		return nil, err
 	}
+	badges, err := r.R.InstalledModules.PageBadges(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for _, m := range mods {
 		if !m.Running() {
 			continue
+		}
+		version := ""
+		if u.HasRole() {
+			version = m.Version
 		}
 		for _, p := range m.Manifest.Pages {
 			if !u.Can(ModulePermission(m.Code, p.Permission)) {
@@ -83,7 +126,8 @@ func (r *ModuleRuntime) PagesFor(ctx context.Context, userID int64) ([]ModulePag
 				continue
 			}
 			out = append(out, ModulePageView{Module: m.Code, ModuleName: m.Manifest.Name, Name: p.Name, Title: p.Title,
-				Icon: p.Icon, IconNodes: pageicons.Nodes(p.Icon), Parent: p.Parent, Surfaces: surfaces, AdminGroup: p.Group(), Card: p.Card, Command: p.BotCommand()})
+				Icon: p.Icon, IconNodes: pageicons.Nodes(p.Icon), Parent: p.Parent, Surfaces: surfaces, AdminGroup: p.Group(), Card: p.Card, Command: p.BotCommand(),
+				Badge: badges[m.Code][p.Name], ModuleVersion: version})
 		}
 	}
 	return out, nil

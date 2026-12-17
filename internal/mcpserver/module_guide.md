@@ -251,7 +251,7 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `table.rows(key, filter?, limit?)` | rows `[{id, cells}]`, `filter` = `{column: value}` (equal), limit 1–1000 (default 100) |
 | `table.upsert(key, rows, {columns?, description?})` | adds rows (`{cells}`) or changes them (`{id, cells}`); `columns: [{name, label?, type}]` creates the table or changes its columns; returns the ids |
 | `table.delete(key, ids)` | removes rows |
-| `kv.get(key)` / `kv.set(key, value, ttlSeconds?)` | the module's private state, not in the data space; `null` deletes; ≤ 64 KiB a value, ≤ 10 000 keys, TTL ≤ 1 year |
+| `kv.get(key)` / `kv.set(key, value, ttlSeconds?)` | the module's private state, not in the data space; `null` deletes. Admins see it in the module's Data tab, `module_kv` reads it. Sizes and TTL: see Limits; keep one key per item or bucket, not one value for the whole community |
 | `settings.get()` | the settings |
 | `bus.publish(topic, payload)` | an event for the modules listening to it; checked against the topic's schema; returns `{delivered}` |
 | `msg.send(destination, text, {buttons?, silent?, pin?})` | posts `text` (≤ 4000 characters, plain) through the bot's outbox to a chat or forum topic, or to everyone carrying a label: its accepted chats and topics and the people an admin gave it (privately; the module never learns who); `destination` must be the value of one of the module's `destination` settings (`"chat:<id>"` or `"chat:<id>:<topic>"`), of its `label` settings (the label's id) or of its `labels` settings (a list of ids), which the admin chooses. A label that reaches nobody sends nothing, and the module's log says so. `buttons` are rows (≤ 8, ≤ 4 each) of `{text, url}` (https) or `{text, data}`: pressing one gives the module a `button` event with that `data` (≤ ~50 bytes). In **shadow mode** (every new module starts in it) the message goes to the admins privately, or to whoever carries the labels the admin chose for the module's shadow mode, saying where it would have gone. `silent: true` sends it without a notification (people see it, their phones stay quiet), such as a schedule posted at night. `pin: true` pins it in the chats it goes to (not in people's private chats, not in shadow mode), silently; the bot needs the right to pin messages there, and the "… pinned a message" line the chat shows is deleted when the bot may delete messages. Deleting a pinned message takes its pin off too. Returns `{queued, shadow, ref}`: keep `ref` (in `kv`) to edit or delete the message later. Needs `messages.send`; ≤ 10 per event, ≤ 120 an hour |
@@ -278,6 +278,7 @@ Every call is synchronous and throws `homelander.HomelanderError` (with `.code`:
 | `vehicles.normalize(plate)` | the plate in the one form the core matches: upper case, no spaces or separators, Cyrillic and Greek letters that look Latin read as Latin, other letters kept. Returns `{plate_norm, valid}` (`valid`: 2–16 letters and digits). Needs nothing |
 | `vehicles.lookup(plate)` | who registered a plate: `{registered, plate_norm, owners: [{user, vehicle, premises}]}`: `user` a Homelander user id, `vehicle` the car's id, `premises` the ids of their premises. Never names or phones. Every lookup is in the audit log. Throws `module_disabled` while the Vehicles module is off, `invalid` for something that is not a plate. Needs `vehicles.read` |
 | `vehicles.call(plate, reason, note?)` | calls every owner of the plate, as a resident's call does: they get the call in the bot and the cabinet with their buttons, and see the module's name as who calls. `reason` is `blocking`, `touched`, `lights`, `alarm` or `other` (`other` needs `note`, ≤ 200 characters). The community's limits count the module's calls (per hour, per day, the same plate again). Answers come as `bus:vehicle.call`. In **shadow mode** nothing is sent; the log says what would have been. In `module_test` nothing is sent and it returns `{called, test: true, owners}` (whom it would reach). Returns `{called: true, call, owners}`, or `{called: false, reason}` with `reason` `not_registered` or `limited`. Needs `vehicles.call` |
+| `pages.badge(page, count)` | the number on one of the module's own pages' menu item (admin panel, cabinet), like the counts next to the panel's own items: the module decides what it counts and calls this whenever that changes (on the event that changed it, or on a schedule). One number for everyone who may open the page; `0` or `null` removes it. `count` a whole number 0–99999. Returns `{page, badge}`. Needs no manifest key |
 | `people.with_permission(key)` | the people who hold the module's own permission `key` through a role (not the Residents role, not Administrators just for being one), active, sorted by name: `[{id, name}]`, at most 500. Use it instead of a list of names in a setting: "the board" is whoever has the role. Needs `people.read` |
 | `people.get(id)` | an active person: `{id, name, permissions}` (`permissions`: their keys among the module's own), or `null`. Needs `people.read` |
 | `http.fetch(url or {url, method?, headers?, body?, timeout?})` | one HTTPS request to a host in the manifest's `http`; `method` GET (default), HEAD, POST, PUT, PATCH, DELETE; `body` a string or JSON; `timeout` seconds ≤ 10. Returns `{status, headers, body, json?}` (`json` when the answer is JSON; ≤ 512 KiB). Only public addresses (or local network ones as above), redirects only to listed hosts, ≤ 5 per event; its time does not count against the run's 2 seconds. A network error throws `http_failed` or `timeout` |
@@ -337,6 +338,11 @@ The core checks the page's (or form's) permission before every one of them, and 
 lets the module check finer rights itself (only the chair may close a question). `arg` (≤ 200 bytes) is whatever a
 button, a tab or the pager gave: an id, a filter, a page number. Every call and form is in the audit log. Limits:
 60 opens and 20 calls or forms a minute per person.
+
+**A number on the menu item.** Like the panel's own items ("Requests 2"), a page's menu item may carry a number:
+the module sets it with `homelander.pages.badge(page, count)` whenever what it counts changes (open questions after
+`form:question`, unread readings on a schedule) and clears it with `0`. The core keeps it and only draws it, so an
+open menu never runs the module; everyone who may open the page sees the same number.
 
 **Sections on record cards.** A page with `premise`, `owner` or `person` among its `surfaces` is drawn as a section
 of that card in the panel (a premise, an owner card, a person), for staff who hold the page's permission; on the
@@ -466,10 +472,14 @@ not).
 
 ## Limits
 
-- One run: 2 seconds of the module's own code (host calls such as `http.fetch` do not count), 32 MiB of
-  memory; a run over time is stopped and the module reloaded.
-- Source ≤ 512 KiB; one host call's arguments ≤ 1 MiB.
-- Log: 200 lines per run, 2000 characters a line; phones, e-mails, tokens and secret settings are masked.
+Every limit the core enforces on a module, from the very constants its checks use. A write past a limit is refused
+(`too_large`, `too_many`, `invalid`, `rate_limited`) and the run fails; design for the community's size, not for
+today's test data. The core warns before that: `module_test` returns `kv` with the largest values and a warning for
+any value or key count at half its limit or more, and an installed module's log gets a `warn` line when a value or
+the key count passes 80% of its limit. Admins see the module's kv in its **Data** tab and you read it with
+`module_kv`.
+
+{{limits}}
 
 ## Testing with module_test
 
@@ -504,7 +514,10 @@ not).
 - `stock.*` reads the real housing stock. A `button` event in a test carries whatever `premises` you give it:
   `{"type": "button", "data": {"data": "who", "user": 7, "premises": [{"id": 12, "status": "owner"}]}}`.
 - The answer: `runs` (per event: `ok` or an error code with its message), `actions` (every write and
-  publication the module asked for, with arguments), `log`, `metrics`, `memory_bytes`.
+  publication the module asked for, with arguments), `log`, `metrics`, `memory_bytes`, and `kv`: the keys and
+  bytes the module kept, its 5 largest values and `warnings` for what is at half a limit or more. A warning does
+  not fail the test, but treat it as a design problem: a value holding every premise or person grows with the
+  community until `kv.set` is refused. Test with the real stock (it is read for real) to see real sizes.
 - `passed` is true when every event ran without an error. `module_propose` needs a passing test of the
   draft as it is now; saving the draft again drops the test.
 

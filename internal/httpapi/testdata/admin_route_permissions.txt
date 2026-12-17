@@ -51,6 +51,8 @@ GET /api/v1/admin/houses → staff
 GET /api/v1/admin/houses/{id} → staff
 GET /api/v1/admin/installed-modules → modules.manage
 GET /api/v1/admin/installed-modules/{code} → modules.manage
+GET /api/v1/admin/installed-modules/{code}/kv → modules.manage
+GET /api/v1/admin/installed-modules/{code}/kv/value → modules.manage
 GET /api/v1/admin/installed-modules/{code}/logs → modules.manage
 GET /api/v1/admin/installed-modules/{code}/metrics → modules.manage
 GET /api/v1/admin/installed-modules/{code}/versions/{version} → modules.manage

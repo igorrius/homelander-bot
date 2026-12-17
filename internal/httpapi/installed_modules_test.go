@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -136,6 +137,24 @@ func TestAdminInstalledModules(t *testing.T) {
 	if len(logs) == 0 {
 		t.Error("no log lines")
 	}
+	// The module's private state, read only: keys with sizes, totals, limits; then a key's value.
+	if err := e.r.InstalledModules.KVSet(ctx, "power", "svc:a", json.RawMessage(`{"n":1}`), nil, e.now); err != nil {
+		t.Fatal(err)
+	}
+	kv := e.do("GET", base+"/kv?prefix=svc:", nil, tok, "").json()
+	if ks := kv["items"].([]any); len(ks) != 1 || ks[0].(map[string]any)["key"] != "svc:a" || ks[0].(map[string]any)["size"] != float64(7) ||
+		kv["stats"].(map[string]any)["keys"] != float64(1) || kv["limits"].(map[string]any)["maxValue"] != float64(64<<10) {
+		t.Errorf("kv = %v", kv)
+	}
+	if v := e.do("GET", base+"/kv/value?key=svc:a", nil, tok, "").json(); v["value"].(map[string]any)["n"] != float64(1) {
+		t.Errorf("kv value = %v", v)
+	}
+	if r := e.do("GET", base+"/kv/value?key=nope", nil, tok, ""); r.Code != 404 {
+		t.Errorf("missing kv key = %d", r.Code)
+	}
+	if r := e.do("GET", "/api/v1/admin/installed-modules/nope/kv", nil, tok, ""); r.Code != 404 {
+		t.Errorf("kv of an unknown module = %d", r.Code)
+	}
 	met := e.do("GET", base+"/metrics", nil, tok, "")
 	if met.Code != 200 || !strings.Contains(met.Body.String(), "module_power_flips_total") || strings.Contains(met.Body.String(), "water") {
 		t.Errorf("metrics = %d %s", met.Code, met.Body)
@@ -199,7 +218,7 @@ func TestAdminModuleActions(t *testing.T) {
 	e.rebuild()
 	label := func(s string) map[string]string { return map[string]string{"en": s} }
 	m := domain.ModuleManifest{Code: "gates", Version: "1.0.0", API: domain.ModuleAPI, Name: label("Gates"),
-		Data:     domain.ModuleData{Own: []string{"gates.*"}},
+		Data:        domain.ModuleData{Own: []string{"gates.*"}},
 		Permissions: []domain.ModuleRolePermission{{Key: "use", Name: label("Use the gates")}},
 		Actions: []domain.ModuleAction{{Name: "open", Label: label("Open"), Permission: "use"},
 			{Name: "status", Label: label("Status"), Permission: "use"}}}

@@ -345,14 +345,20 @@ export interface AuditEntry {
   at: string
   action: string
   target: string
-  /** A user's or house's name when the target is one, else "". */
+  /** The target's name when it has a single one (a person, a house, a role), else "". */
   targetName: string
-  /** A residency status's names when the target is one. */
+  /** The target's names by language, when it is named per language (a status, a field). */
   targetNames: LocalizedText | null
+  /** The target's page in the panel; "" when it has none or no longer exists. */
+  targetPath?: string
+  /** The object was deleted: targetNames is the name it had, if the log kept one. */
+  targetGone?: boolean
   actorUserId: number | null
   actorName: string
   /** The module that acted by itself (its service account); absent or '' for people. */
   actorService?: string
+  /** That module's own name, for a module an agent built. */
+  actorServiceNames?: Record<string, string>
   details: Record<string, unknown> | null
   ip: string
 }

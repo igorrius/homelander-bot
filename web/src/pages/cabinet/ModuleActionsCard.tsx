@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { pickText } from '../../api/installedModules'
 import { type MyAction, useMyActions, useRunAction } from '../../api/moduleActions'
 import type { PageButton } from '../../api/modulePages'
+import { ModuleSource } from '../../components/modulePage/ModuleSource'
 import { ModuleForm } from '../../components/modulePage/ModuleForm'
 import { pagePath } from '../../components/modulePage/pageKit'
 import { useNavigate } from 'react-router'
@@ -64,6 +65,7 @@ function ModuleWidget({ code, actions }: { code: string; actions: MyAction[] }) 
             ))}
           </Group>
         )}
+        <ModuleSource code={code} name={first.moduleName} version={first.moduleVersion} />
       </Stack>
       <Modal opened={form !== null} onClose={() => setForm(null)} title={form?.label} size="lg" centered>
         {form && (

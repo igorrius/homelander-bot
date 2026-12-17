@@ -130,5 +130,8 @@ when and from which IP. Entries are never changed or deleted.
 - The actor is a person, the bot, a **Module "…"** (things a module does by itself, such as a
   penalty that ends) or an AI agent, marked **via MCP** with the client's name. An action done with a
   one-time link from the bot is marked **with a link from the bot**.
+- The **Object** is named and links to its page: a person (with their number, as names repeat), a house, a role, a
+  questionnaire, a project, a premise, a service account and so on. An object deleted since keeps the name it had,
+  marked **(deleted)**, without a link; people are never kept that way, only named while they exist.
 - To see one person's actions, open their user card: **History** shows the latest and links to the
   full list. **Show all entries** removes the filter.

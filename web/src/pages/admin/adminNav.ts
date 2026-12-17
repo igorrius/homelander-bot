@@ -25,6 +25,10 @@ export interface AdminNavItem {
   also?: string
   /** A page outside the app (the metrics dashboard), opened in a new tab. */
   external?: boolean
+  /** The number a module set on its page's item (pages.badge). */
+  count?: number
+  /** The module a page comes from, for staff to tell it apart from the panel's own items. */
+  fromModule?: { code: string; name: string; version?: string }
 }
 
 export interface AdminNavGroup {
@@ -123,7 +127,7 @@ export function isActive(it: AdminNavItem, pathname: string): boolean {
 
 /** The counter of an item, 0 when nothing waits. */
 export function badgeOf(it: AdminNavItem, summary: Summary | undefined): number {
-  return (it.badge && summary?.[it.badge]) || 0
+  return it.count ?? ((it.badge && summary?.[it.badge]) || 0)
 }
 
 /**
@@ -140,6 +144,8 @@ export function withModulePages(groups: AdminNavGroup[], pages: readonly MyPage[
       ...g,
       items: [...g.items, ...mine.map((p) => ({
         to: pagePath('admin', p.module, p.name), icon: pageIcon(p.icon, p.iconNodes), label: '', text: pickText(p.title, lang) || p.name,
+        count: p.badge ?? 0,
+        fromModule: { code: p.module, name: pickText(p.moduleName, lang) || p.module, version: p.moduleVersion },
       }))],
     }
   })

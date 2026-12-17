@@ -12,6 +12,8 @@ export interface MyAction {
   confirm: boolean
   /** The module's current state ("closed"), when it keeps one. */
   state?: string
+  /** The module's version, sent to staff only. */
+  moduleVersion?: string
 }
 
 /** What a call of an action came to: the module's answer, or the core's reason in error. */

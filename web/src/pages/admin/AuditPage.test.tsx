@@ -8,7 +8,7 @@ import { renderApp } from '../../test/render'
 
 const base = { targetName: '', targetNames: null, actorUserId: null, actorName: '', details: null, ip: '127.0.0.1' }
 const entries = [
-  { ...base, id: 2, at: '2026-11-21T09:00:00Z', action: 'user.approved', target: 'user:5', targetName: 'Olena Test', actorUserId: 1, actorName: 'Adam Admin' },
+  { ...base, id: 2, at: '2026-11-21T09:00:00Z', action: 'user.approved', target: 'user:5', targetName: 'Olena Test', targetPath: '/admin/users/5', actorUserId: 1, actorName: 'Adam Admin' },
   { ...base, id: 1, at: '2026-11-21T08:00:00Z', action: 'module.x', target: 'house:1' },
 ]
 const lastQuery = (calls: MockRequest[]) => callsTo(calls, 'GET /admin/audit').at(-1)!.query
@@ -43,7 +43,7 @@ describe('AuditPage', () => {
   })
 
   it('names a module acting by itself', async () => {
-    const byModule = [{ ...base, id: 8, at: '2026-11-29T10:00:00Z', action: 'penalty.expired', target: 'penalty:1', actorService: 'penalties' }]
+    const byModule = [{ ...base, id: 8, at: '2026-11-29T10:00:00Z', action: 'penalty.expired', target: 'penalty:1', targetPath: '/admin/modules/penalties/1', actorService: 'penalties' }]
     mockApi({ ...adminRoutes, 'GET /admin/audit': { body: { items: byModule, total: 1 } } })
     renderApp('/admin/audit')
     expect(await screen.findByText(i18n.t('admin.audit.moduleActor', { name: uk.modules.penalties.name }))).toBeInTheDocument()
@@ -53,8 +53,8 @@ describe('AuditPage', () => {
 
   it('names houses and statuses with links', async () => {
     const named = [
-      { ...base, id: 3, at: '2026-11-21T09:00:00Z', action: 'house.created', target: 'house:2', targetName: 'House B' },
-      { ...base, id: 4, at: '2026-11-21T09:00:00Z', action: 'status.updated', target: 'status:2', targetNames: { uk: 'Орендар', en: 'Tenant' } },
+      { ...base, id: 3, at: '2026-11-21T09:00:00Z', action: 'house.created', target: 'house:2', targetName: 'House B', targetPath: '/admin/houses/2' },
+      { ...base, id: 4, at: '2026-11-21T09:00:00Z', action: 'status.updated', target: 'status:2', targetNames: { uk: 'Орендар', en: 'Tenant' }, targetPath: '/admin/statuses' },
     ]
     mockApi({ ...adminRoutes, 'GET /admin/audit': { body: { items: named, total: 2 } } })
     renderApp('/admin/audit')
@@ -64,9 +64,9 @@ describe('AuditPage', () => {
 
   it('names chats, topics and labels with links', async () => {
     const named = [
-      { ...base, id: 5, at: '2026-11-21T09:00:00Z', action: 'chat.accepted', target: 'chat:3', targetName: 'Test chat' },
-      { ...base, id: 6, at: '2026-11-21T09:00:00Z', action: 'topic.renamed', target: 'topic:7', targetName: 'Test chat › Parking' },
-      { ...base, id: 7, at: '2026-11-21T09:00:00Z', action: 'label.created', target: 'label:2', targetName: 'news' },
+      { ...base, id: 5, at: '2026-11-21T09:00:00Z', action: 'chat.accepted', target: 'chat:3', targetName: 'Test chat', targetPath: '/admin/chats' },
+      { ...base, id: 6, at: '2026-11-21T09:00:00Z', action: 'topic.renamed', target: 'topic:7', targetName: 'Test chat › Parking', targetPath: '/admin/chats' },
+      { ...base, id: 7, at: '2026-11-21T09:00:00Z', action: 'label.created', target: 'label:2', targetName: 'news', targetPath: '/admin/chats/labels' },
     ]
     mockApi({ ...adminRoutes, 'GET /admin/audit': { body: { items: named, total: 3 } } })
     renderApp('/admin/audit')
@@ -77,9 +77,9 @@ describe('AuditPage', () => {
 
   it('names modules and links modules and feed posts to their pages', async () => {
     const named = [
-      { ...base, id: 8, at: '2026-11-21T09:00:00Z', action: 'module.disabled', target: 'module:feed' },
-      { ...base, id: 9, at: '2026-11-21T09:00:00Z', action: 'feed.post_published', target: 'feed_post:12' },
-      { ...base, id: 10, at: '2026-11-21T09:00:00Z', action: 'feed.post_updated', target: 'feed_post:13', targetName: 'Water is off' },
+      { ...base, id: 8, at: '2026-11-21T09:00:00Z', action: 'module.disabled', target: 'module:feed', targetPath: '/admin/modules/feed' },
+      { ...base, id: 9, at: '2026-11-21T09:00:00Z', action: 'feed.post_published', target: 'feed_post:12', targetPath: '/admin/modules/feed/posts/12' },
+      { ...base, id: 10, at: '2026-11-21T09:00:00Z', action: 'feed.post_updated', target: 'feed_post:13', targetName: 'Water is off', targetPath: '/admin/modules/feed/posts/13' },
     ]
     mockApi({ ...adminRoutes, 'GET /admin/audit': { body: { items: named, total: 3 } } })
     renderApp('/admin/audit')
@@ -88,6 +88,25 @@ describe('AuditPage', () => {
     expect(await screen.findByRole('link', { name: uk.modules.feed.name })).toHaveAttribute('href', '/admin/modules/feed')
     expect(screen.getByRole('link', { name: 'feed_post:12' })).toHaveAttribute('href', '/admin/modules/feed/posts/12')
     expect(screen.getByRole('link', { name: 'Water is off' })).toHaveAttribute('href', '/admin/modules/feed/posts/13')
+  })
+
+  it('names roles, questionnaires and modules an agent built, and marks deleted objects', async () => {
+    const named = [
+      { ...base, id: 11, at: '2026-12-17T19:19:00Z', action: 'role.updated', target: 'role:4', targetName: 'Board', targetPath: '/admin/roles/4' },
+      { ...base, id: 12, at: '2026-12-17T19:18:00Z', action: 'role.deleted', target: 'role:6', targetName: 'Guards', targetGone: true },
+      { ...base, id: 13, at: '2026-12-17T19:17:00Z', action: 'questionnaire.closed', target: 'questionnaire:9', targetGone: true },
+      { ...base, id: 14, at: '2026-12-17T19:16:00Z', action: 'module.member_removed', target: 'user:5', actorService: 'k7-residents',
+        actorServiceNames: { uk: 'Мешканці K7', en: 'K7 residents' } },
+    ]
+    mockApi({ ...adminRoutes, 'GET /admin/audit': { body: { items: named, total: 4 } } })
+    renderApp('/admin/audit')
+    expect(await screen.findByRole('link', { name: 'Board' })).toHaveAttribute('href', '/admin/roles/4')
+    // A deleted object keeps the name it had, without a link; one the log kept no name for stays raw.
+    expect(screen.getByText(`Guards ${uk.admin.audit.deleted}`)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Guards/ })).toBeNull()
+    expect(screen.getByText(`questionnaire:9 ${uk.admin.audit.deleted}`)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: i18n.t('admin.audit.moduleActor', { name: 'Мешканці K7' }) }))
+      .toHaveAttribute('href', '/admin/modules/installed/k7-residents')
   })
 
   it('pages', async () => {

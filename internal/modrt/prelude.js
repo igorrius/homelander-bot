@@ -91,6 +91,9 @@
     property: {
       ownerships: (premise) => host("property.ownerships", [premise]),
     },
+    pages: {
+      badge: (page, count) => host("pages.badge", [page, count === undefined ? null : count]),
+    },
     people: {
       with_permission: (key) => host("people.with_permission", [key]),
       get: (id) => host("people.get", [id]),

@@ -83,7 +83,7 @@ describe('InstalledModulePage', () => {
     mockApi({ ...adminRoutes, 'GET /admin/installed-modules/power': { body: view() },
       'GET /admin/service-accounts': { body: { accounts: [], hooks: [], keys: [], topics: [], hooksPath: '/api/v1/hooks/', extPath: '/api/v1/ext/' } } })
     renderApp('/admin/modules/installed/power')
-    expect(await screen.findByRole('tab', { name: uk.admin.installed.tabs.data })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: new RegExp(`^${uk.admin.installed.tabs.data}`) })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: uk.admin.installed.tabs.webhooks })).not.toBeInTheDocument()
   })
 
@@ -178,16 +178,31 @@ describe('InstalledModulePage', () => {
     await waitFor(() => expect(callsTo(calls, 'POST /admin/installed-modules/power/rollback')[0]?.body).toEqual({ version: '1.0.0' }))
   })
 
-  it('shows the log and the module data', async () => {
-    mockApi({
+  it('shows the log and the module data, its own storage included', async () => {
+    const { calls } = mockApi({
       ...adminRoutes,
-      'GET /admin/installed-modules/power': { body: view() },
+      'GET /admin/installed-modules/power': { body: { ...view(), kvKeys: 2 } },
       'GET /admin/installed-modules/power/logs': { body: { items: [{ id: 1, at: '2026-12-04T10:00:00Z', level: 'error', runId: 'abcdef123', message: 'boom', attrs: {} }], more: false } },
+      'GET /admin/installed-modules/power/kv': { body: {
+        items: [
+          { key: 'pmap', size: 56000, expiresAt: null, updatedAt: '2026-12-04T10:00:00Z' },
+          { key: 'seen', size: 1, expiresAt: '2026-12-05T10:00:00Z', updatedAt: null },
+        ],
+        more: false, stats: { keys: 2, bytes: 56001, largest: 56000, largestKey: 'pmap' }, limits: { maxKeys: 10000, maxValue: 65536, maxTtlSeconds: 31536000 },
+      } },
+      'GET /admin/installed-modules/power/kv/value': (req) => ({ body: { entry: { key: req.query.get('key'), size: 56000, expiresAt: null, updatedAt: null }, value: { '12': ['1', '2'] } } }),
     })
     const { user } = renderApp('/admin/modules/installed/power?tab=log')
     expect(await screen.findByText('boom')).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: uk.admin.installed.tabs.data }))
+    // The tab counts what the module keeps: one data item and two keys.
+    await user.click(screen.getByRole('tab', { name: new RegExp(`^${uk.admin.installed.tabs.data}\\s*3$`) }))
     expect(await screen.findByRole('link', { name: 'power.state' })).toHaveAttribute('href', '/admin/data/power.state')
+    const kv = await screen.findByTestId('module-kv')
+    expect(await within(kv).findByText('55 KiB')).toBeInTheDocument()
+    expect(within(kv).getByText(uk.admin.installed.kv.forever)).toBeInTheDocument()
+    await user.click(within(kv).getByRole('button', { name: 'pmap' }))
+    expect(await screen.findByText(/"12": \[/)).toBeInTheDocument()
+    expect(callsTo(calls, 'GET /admin/installed-modules/power/kv/value')[0]?.query.get('key')).toBe('pmap')
   })
 
   it('removes the module after a confirmation that says its data waits, and goes back to the modules', async () => {

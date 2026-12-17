@@ -63,7 +63,7 @@ export function userCard(over: Partial<AdminUser> = {}): UserCard {
     channels: [{ id: 9, type: 'telegram', externalId: '2000009', username: 'olena_test', linkedAt: '2026-11-21T10:00:00Z' }],
     residencies: resident.residencies,
     labelIds: [],
-    audit: [{ id: 1, at: '2026-11-21T09:00:00Z', action: 'user.approved', target: 'user:5', targetName: 'Olena Test', targetNames: null, actorUserId: 1, actorName: 'Adam Admin', details: null, ip: '127.0.0.1' }],
+    audit: [{ id: 1, at: '2026-11-21T09:00:00Z', action: 'user.approved', target: 'user:5', targetName: 'Olena Test', targetNames: null, targetPath: '/admin/users/5', actorUserId: 1, actorName: 'Adam Admin', details: null, ip: '127.0.0.1' }],
   }
 }
 

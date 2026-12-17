@@ -85,6 +85,35 @@ describe('module pages', () => {
     expect(await screen.findByText(uk.errors.page_forbidden)).toBeInTheDocument()
   }, 20_000)
 
+  it('shows staff the module and its version: a mark with the count on the menu item, a line under the page', async () => {
+    mockApi({
+      ...adminRoutes,
+      'GET /me': { body: admin },
+      'GET /me/pages': { body: [{ ...journal, badge: 3, moduleVersion: '1.2.0' }] },
+      'GET /me/pages/board/journal': { body: content },
+    })
+    renderApp('/admin/m/board/journal')
+    const item = await screen.findByRole('link', { name: /^Board decisions/ })
+    expect(within(item).getByTestId('module-mark-board')).toBeInTheDocument()
+    expect(item.textContent).toContain('3')
+    const source = await screen.findByTestId('module-source')
+    expect(source.textContent).toBe(i18n.t('admin.moduleMark.source', { name: 'Board', version: '1.2.0' }))
+    expect(within(source).getByRole('link')).toHaveAttribute('href', '/admin/modules/installed/board')
+    expect(withModulePages(workGroups, [{ ...journal, badge: 3 }], 'en').find((g) => g.label === 'admin.navGroup.affairs')?.items.at(-1))
+      .toMatchObject({ count: 3, fromModule: { code: 'board', name: 'Board' } })
+  }, 20_000)
+
+  it('never shows residents which module drew a page (the server sends them no version)', async () => {
+    mockApi({
+      ...residentRoutes,
+      'GET /me/pages': { body: [journal] },
+      'GET /me/pages/board/journal': { body: content },
+    })
+    renderApp('/my/m/board/journal')
+    expect(await screen.findByText('Roof repair')).toBeInTheDocument()
+    expect(screen.queryByTestId('module-source')).toBeNull()
+  }, 20_000)
+
   it('leaves a sub-page out of menus while its parent is there', () => {
     const question: MyPage = { ...journal, name: 'question', title: { en: 'Question' }, parent: 'journal' }
     expect(menuPages([journal, question], 'cabinet').map((p) => p.name)).toEqual(['journal'])

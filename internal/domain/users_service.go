@@ -1270,6 +1270,11 @@ func (s *UserService) AuditLog(ctx context.Context, f AuditFilter) ([]AuditEntry
 	return s.R.Audit.List(ctx, f)
 }
 
+// AuditTargets names the targets of audit entries for the action log (AuditRepo.Targets).
+func (s *UserService) AuditTargets(ctx context.Context, targets []string) (map[string]AuditTarget, error) {
+	return s.R.Audit.Targets(ctx, targets)
+}
+
 // recordConsent writes the applicant's consent to the membership text they saw (or the current one in
 // their language) in the application's transaction; a text replaced meanwhile asks them to look again.
 func (s *UserService) recordConsent(ctx context.Context, u User, a Application, actor Actor) error {

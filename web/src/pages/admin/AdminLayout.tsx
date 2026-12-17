@@ -1,8 +1,8 @@
-import { Alert, AppShell, Avatar, Box, Button, Collapse, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
+import { ActionIcon, Alert, AppShell, Avatar, Box, Button, Collapse, type MantineColorScheme, useMantineColorScheme, Burger, Center, Group, Indicator, Loader, Menu, NavLink, ScrollArea, Stack, Text, Title, Tooltip, UnstyledButton } from '@mantine/core'
 import { useDisclosure, useLocalStorage } from '@mantine/hooks'
-import { IconCheck, IconChevronDown, IconDeviceDesktop, IconExternalLink, IconHome, IconLogout, IconMoon, IconSun, IconUserCircle, type Icon } from '@tabler/icons-react'
+import { IconCheck, IconChevronDown, IconDeviceDesktop, IconExternalLink, IconHome, IconLogout, IconMoon, IconPuzzle, IconSun, IconUserCircle, type Icon } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, Outlet, useLocation } from 'react-router'
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { useSummary } from '../../api/admin'
 import { useAdminModules } from '../../api/modules'
 import { useLogout, useMe, useSite } from '../../api/public'
@@ -39,8 +39,58 @@ function NavItemLink({ it, badge, active, onNavigate }: { it: AdminNavItem; badg
       leftSection={<it.icon size={18} stroke={1.6} />}
       active={active}
       onClick={onNavigate}
-      rightSection={badge ? <CountBadge size="sm" n={badge} /> : undefined}
+      rightSection={
+        it.fromModule ? (
+          <Group gap={6} wrap="nowrap">
+            <ModuleMark {...it.fromModule} onNavigate={onNavigate} />
+            {badge ? <CountBadge size="sm" n={badge} /> : null}
+          </Group>
+        ) : badge ? (
+          <CountBadge size="sm" n={badge} />
+        ) : undefined
+      }
     />
+  )
+}
+
+/**
+ * The quiet mark on a module page's item: which module (and version) the item comes from, on hover; a click opens the
+ * module's card when the person may manage modules. Staff only see module pages in the panel.
+ */
+function ModuleMark({ code, name, version, onNavigate }: { code: string; name: string; version?: string; onNavigate(): void }) {
+  const { t } = useTranslation()
+  const me = useMe().data
+  const navigate = useNavigate()
+  const card = `/admin/modules/installed/${encodeURIComponent(code)}`
+  const open = canOpen(me, card)
+  const label = (
+    <>
+      <Text size="sm" fw={600}>{t('admin.moduleMark.module', { name })}</Text>
+      {version && <Text size="xs" opacity={0.8}>{t('admin.moduleMark.version', { version })}</Text>}
+      {open && <Text size="xs" opacity={0.8}>{t('admin.moduleMark.openCard')}</Text>}
+    </>
+  )
+  return (
+    <Tooltip label={label} position="right" withArrow multiline maw={260}>
+      <ActionIcon
+        component="span"
+        variant="subtle"
+        color="gray"
+        size="sm"
+        // Inside the item's own link: hidden from screen readers, which hear the module on the page itself.
+        aria-hidden
+        data-testid={`module-mark-${code}`}
+        onClick={(e) => {
+          if (!open) return
+          e.preventDefault()
+          e.stopPropagation()
+          onNavigate()
+          void navigate(card)
+        }}
+      >
+        <IconPuzzle size={15} stroke={1.6} color="var(--mantine-color-gray-5)" />
+      </ActionIcon>
+    </Tooltip>
   )
 }
 
@@ -113,7 +163,9 @@ function Nav({ onNavigate, me }: { onNavigate(): void; me: Me }) {
 function useWaiting(): boolean {
   const d = useSummary().data
   const me = useMe().data
-  return !!d && [...workGroups, ...systemGroups].some((g) => g.items.some((it) => canOpen(me, it.to) && badgeOf(it, d) > 0))
+  const { i18n } = useTranslation()
+  const pages = useMyPages().data
+  return !!d && [...withModulePages(workGroups, pages, i18n.language), ...systemGroups].some((g) => g.items.some((it) => canOpen(me, it.to) && badgeOf(it, d) > 0))
 }
 
 /** The phone menu's button. The menu is folded away there, so a dot on it says something inside waits. */
